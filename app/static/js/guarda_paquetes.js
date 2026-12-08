@@ -7,6 +7,7 @@ const pkgPreview = document.getElementById("pkg-preview");
 const pkgEsTercero = document.getElementById("pkg-es-tercero");
 const pkgBloqueResidente = document.getElementById("pkg-bloque-residente");
 const pkgBloqueTercero = document.getElementById("pkg-bloque-tercero");
+const pkgGuia = document.getElementById("pkg-guia");
 let debounceId = null;
 
 pkgEsTercero.addEventListener("change", () => {
@@ -53,6 +54,50 @@ async function cargarFoto(input, preview, setter) {
 
 document.getElementById("pkg-foto").addEventListener("change", e => cargarFoto(e.target, pkgPreview, b64 => { pkgFotoB64 = b64; }));
 
+// Cámara para el código de barras de la etiqueta: llena el número de guía
+let escanerGuia = null;
+async function detenerCamaraGuia() {
+  if (!escanerGuia) return;
+  const escaner = escanerGuia;
+  escanerGuia = null;
+  try { await escaner.stop(); escaner.clear(); } catch (err) {}
+  document.getElementById("btn-detener-camara-guia").classList.add("hidden");
+  document.getElementById("btn-cam-guia").disabled = false;
+}
+
+const btnCamGuia = document.getElementById("btn-cam-guia");
+if (btnCamGuia) {
+  btnCamGuia.addEventListener("click", async () => {
+    if (escanerGuia) return;
+    try {
+      escanerGuia = new Html5Qrcode("reader-guia", {
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.CODE_93,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.ITF,
+          Html5QrcodeSupportedFormats.QR_CODE,
+        ],
+      });
+      await escanerGuia.start({facingMode: "environment"}, {fps: 10, qrbox: {width: 300, height: 150}}, texto => {
+        pkgGuia.value = texto.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
+        detenerCamaraGuia();
+      });
+      btnCamGuia.disabled = true;
+      document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
+    } catch (err) {
+      escanerGuia = null;
+      btnCamGuia.disabled = false;
+      alert("No se pudo iniciar la cámara. Digita el número de guía.");
+    }
+  });
+  document.getElementById("btn-detener-camara-guia").addEventListener("click", detenerCamaraGuia);
+}
+
 pkgInput.addEventListener("input", () => {
   pkgResidentId.value = "";
   clearTimeout(debounceId);
@@ -93,6 +138,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       tower: document.getElementById("pkg-tercero-torre").value.trim(), apartment: document.getElementById("pkg-tercero-apto").value.trim(),
       celular: document.getElementById("pkg-tercero-celular").value.trim(),
       description: document.getElementById("pkg-desc").value,
+      numero_guia: pkgGuia.value,
       photo_b64: pkgFotoB64,
     })});
     const j = await r.json();
@@ -130,6 +176,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
   const r = await fetch("/api/packages", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
     resident_id: parseInt(pkgResidentId.value, 10),
     description: document.getElementById("pkg-desc").value,
+    numero_guia: pkgGuia.value,
     photo_b64: pkgFotoB64,
   })});
   const j = await r.json();
@@ -154,6 +201,14 @@ document.getElementById("pkg-scan-form").addEventListener("submit", e => {
   const esCorto = raw.length <= 8 && !raw.includes(".");
   buscarPaquete(esCorto ? {code: raw.toUpperCase()} : {token: raw});
   document.getElementById("pkg-code").value = "";
+});
+
+document.getElementById("pkg-guia-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const guia = document.getElementById("pkg-guia-buscar").value.trim();
+  if (!guia) return;
+  buscarPaquete({guia});
+  document.getElementById("pkg-guia-buscar").value = "";
 });
 
 function buscarPaquete(payload) {

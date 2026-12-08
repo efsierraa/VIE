@@ -602,21 +602,24 @@ def guarda_paquetes_page(
     user: User = Depends(require_page("guarda")),
     pagina: str = "1",
     pagina_e: str = "1",
+    q: str = "",
     db: Session = Depends(get_db),
 ):
+    guia_q = q.strip()
+    today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
+    start_utc, _ = day_window_utc(today_local)
+    pend_query = db.query(Package).filter(Package.status == "en_porteria")
+    ent_query = db.query(Package).filter(Package.delivered_at.isnot(None), Package.delivered_at >= start_utc)
+    if guia_q:
+        pend_query = pend_query.filter(Package.numero_guia.ilike(f"%{guia_q.upper()}%"))
+        ent_query = ent_query.filter(Package.numero_guia.ilike(f"%{guia_q.upper()}%"))
     pendientes, p_ant, p_sig = paginar(
-        db.query(Package)
-        .filter(Package.status == "en_porteria")
-        .order_by(Package.created_at.desc()),
+        pend_query.order_by(Package.created_at.desc()),
         _pagina(pagina),
         50,
     )
-    today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
-    start_utc, _ = day_window_utc(today_local)
     entregados_hoy, e_ant, e_sig = paginar(
-        db.query(Package)
-        .filter(Package.delivered_at.isnot(None), Package.delivered_at >= start_utc)
-        .order_by(Package.delivered_at.desc()),
+        ent_query.order_by(Package.delivered_at.desc()),
         _pagina(pagina_e),
         50,
     )
@@ -629,10 +632,11 @@ def guarda_paquetes_page(
             "user": user,
             "pendientes": pend_items,
             "entregados_hoy": ent_items,
+            "q": guia_q,
             "editables": {i["p"].uuid for i in pend_items + ent_items if editable_paquete(i["p"], user.id)},
             "editados": editados_en(db, {i["p"].uuid for i in pend_items + ent_items}),
-            "pager_p": pager(_pagina(pagina), p_ant, p_sig, "/guarda/paquetes", {}, "pagina"),
-            "pager_e": pager(_pagina(pagina_e), e_ant, e_sig, "/guarda/paquetes", {}, "pagina_e"),
+            "pager_p": pager(_pagina(pagina), p_ant, p_sig, "/guarda/paquetes", {"q": guia_q}, "pagina"),
+            "pager_e": pager(_pagina(pagina_e), e_ant, e_sig, "/guarda/paquetes", {"q": guia_q}, "pagina_e"),
             "tabs": nav_de("guarda", "paquetes"),
         },
     )
@@ -872,6 +876,7 @@ def admin_historial_page(
                         Package.nombre_tercero.ilike(like),
                         Package.description.ilike(like),
                         Package.short_code.ilike(like),
+                        Package.numero_guia.ilike(like),
                     )
                 )
         if torre.strip():
@@ -1114,8 +1119,8 @@ def _hoja_paquetes(wb, pkgs, usuarios):
     ws = wb.create_sheet("Paquetes")
     ws.append(
         [
-            "Fecha registro", "Destinatario", "Cédula", "Celular", "Torre", "Apartamento", "Descripción",
-            "Estado", "Entregado", "Confirmado", "Entregó", "Método",
+            "Fecha registro", "Destinatario", "Cédula", "Celular", "Torre", "Apartamento", "Número de guía",
+            "Descripción", "Estado", "Entregado", "Confirmado", "Entregó", "Método",
         ]
     )
     for p in pkgs:
@@ -1141,6 +1146,7 @@ def _hoja_paquetes(wb, pkgs, usuarios):
                 celular,
                 torre,
                 apto,
+                p.numero_guia or "",
                 p.description or "",
                 p.status,
                 entregado.strftime("%d/%m/%Y %H:%M") if entregado else "",

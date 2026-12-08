@@ -1131,16 +1131,34 @@ def regenerar_respaldo(
 FOTO_MAX_BYTES = 2_000_000
 FOTO_MIMES = ("image/jpeg", "image/png", "image/webp")
 
+GUIA_MAX = 40
+GUIA_RE = re.compile(r"^[A-Z0-9-]+$")
+
+
+def normalizar_guia(valor: str | None) -> str | None:
+    """Número de guía opcional: mayúsculas y sin espacios. Acepta letras, dígitos
+    y guiones; el formato cambia según la transportadora."""
+    guia = (valor or "").strip().upper()
+    if not guia:
+        return None
+    if len(guia) > GUIA_MAX:
+        raise ValueError(f"El número de guía no puede superar {GUIA_MAX} caracteres")
+    if not GUIA_RE.fullmatch(guia):
+        raise ValueError("El número de guía solo admite letras, dígitos y guiones")
+    return guia
+
 
 class PackageIn(BaseModel):
     resident_id: int
     description: str | None = None
+    numero_guia: str | None = None  # opcional, de la etiqueta
     photo_b64: str  # data URI: data:image/jpeg;base64,xxx
 
 
 class PackageScanIn(BaseModel):
     token: str | None = None  # QR del paquete (firmado con sal propia)
     code: str | None = None  # código corto digitado
+    guia: str | None = None  # número de guía de la etiqueta
 
 
 def decodificar_foto(data_uri: str) -> tuple[bytes, str]:
@@ -1188,6 +1206,7 @@ def package_dict(p: Package, include_photo: bool = False, include_cedula: bool =
         "uuid": p.uuid,
         "short_code": p.short_code,
         "description": p.description,
+        "numero_guia": p.numero_guia,
         "status": p.status,
         "tercero": p.tercero,
         "nombre_tercero": p.nombre_tercero,
@@ -1458,6 +1477,7 @@ def registrar_paquete(
     if description and len(description) > 200:
         raise HTTPException(400, "La descripción es demasiado larga")
     try:
+        numero_guia = normalizar_guia(data.numero_guia)
         foto, mime = decodificar_foto(data.photo_b64)
     except ValueError as e:
         raise HTTPException(400, str(e))
@@ -1467,6 +1487,7 @@ def registrar_paquete(
         short_code=_codigo_unico(db, Package),
         resident_id=residente.id,
         description=description,
+        numero_guia=numero_guia,
         photo=foto,
         photo_mime=mime,
         tower=residente.tower,
@@ -1488,7 +1509,24 @@ def escanear_paquete(
     """Muestra el paquete con su foto; no marca nada hasta que el guarda confirme la entrega."""
     verificar_limite(request, "scan-pkg", 60, 600)
     registrar_intento(request, "scan-pkg")
-    if data.code:
+    if data.guia is not None:
+        try:
+            guia = normalizar_guia(data.guia)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        if guia is None:
+            raise HTTPException(400, "Digita el número de guía del paquete")
+        pkg = (
+            db.query(Package)
+            .filter(Package.numero_guia == guia, Package.status == "en_porteria")
+            .order_by(Package.id.desc())
+            .first()
+        )
+        if pkg is None:
+            if db.query(Package.id).filter(Package.numero_guia == guia).first() is not None:
+                raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
+            raise HTTPException(400, "Número de guía no encontrado")
+    elif data.code:
         pkg = db.query(Package).filter(Package.short_code == data.code.strip().upper()).first()
         if pkg is None:
             raise HTTPException(400, "Código de paquete no válido")
@@ -1526,6 +1564,7 @@ class PackageManualIn(BaseModel):
     tower: str
     apartment: str
     description: str | None = None
+    numero_guia: str | None = None  # opcional, de la etiqueta
     photo_b64: str
 
 
@@ -1712,6 +1751,7 @@ def registrar_paquete_tercero(
     if description and len(description) > 200:
         raise HTTPException(400, "La descripción es demasiado larga")
     try:
+        numero_guia = normalizar_guia(data.numero_guia)
         foto, mime = decodificar_foto(data.photo_b64)
     except ValueError as e:
         raise HTTPException(400, str(e))
@@ -1721,6 +1761,7 @@ def registrar_paquete_tercero(
         short_code=_codigo_unico(db, Package),
         resident_id=guard.id,  # placeholder hasta que administración asigne un residente
         description=description,
+        numero_guia=numero_guia,
         photo=foto,
         photo_mime=mime,
         tercero=True,

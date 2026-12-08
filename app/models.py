@@ -78,6 +78,7 @@ class Package(Base):
     short_code = Column(String(8), unique=True, index=True)
     resident_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     description = Column(String(200))
+    numero_guia = Column(String(40), index=True)  # opcional: código de barras de la etiqueta
     photo = Column(LargeBinary)
     photo_mime = Column(String(40))
     status = Column(String(20), default="en_porteria", nullable=False)

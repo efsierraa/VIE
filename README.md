@@ -28,7 +28,7 @@ La app cubre dos flujos — **personas** (visitas QR y piscina) y **paquetes** (
 
 Probablemente la función de mayor utilidad de VIE en el día a día: recepción con foto, aviso al residente con QR de reclamo, entrega verificada y confirmación. Sin cuadernos ni llamadas.
 
-1. Llega un paquete → el **guarda** lo registra con una **foto** (comprimida en el navegador) y lo asigna al residente. Para encontrarlo busca por nombre o apellido; si va por destino, **torre y apartamento juntos**: `T4 1005`, `4 1005`, `4-1005` o `T4.1005` — torre sola o apto solo no arroja resultados (serían demasiados).
+1. Llega un paquete → el **guarda** lo registra con una **foto** (comprimida en el navegador) y lo asigna al residente. Puede capturar el **número de guía** de la etiqueta escaneando el **código de barras con la cámara** (Code128, EAN-13 o QR) o digitándolo; es opcional. Para encontrar al residente busca por nombre o apellido; si va por destino, **torre y apartamento juntos**: `T4 1005`, `4 1005`, `4-1005` o `T4.1005` — torre sola o apto solo no arroja resultados (serían demasiados).
 2. El residente ve el aviso en su app: foto, descripción, código corto y **QR para reclamarlo**.
 3. En portería el residente muestra el QR → el guarda **ve la foto** → busca el paquete → **"Marcar entregado"**. Si la entrega se hizo **escaneando el reclamo firmado**, queda registrada como **verificada por QR** (metodo_entrega): ante una disputa exonera al celador, y el guarda no puede generar ese QR (solo el residente y administración lo emiten — [docs/entrega-qr.md](docs/entrega-qr.md)).
 4. El residente **confirma la recepción** (o marca "No lo recibí" → queda en disputa para administración).

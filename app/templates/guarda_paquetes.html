@@ -5,6 +5,11 @@
 
 <h2>Pendientes por entregar</h2>
 <section class="card">
+  <form method="get" action="/guarda/paquetes" class="form inline">
+    <input name="q" value="{{ q }}" placeholder="Buscar por número de guía" autocomplete="off">
+    <button type="submit">Buscar</button>
+    {% if q %}<a class="small" href="/guarda/paquetes">Limpiar</a>{% endif %}
+  </form>
   <div class="table-wrap">
   {% if pendientes %}
   <table>
@@ -12,7 +17,7 @@
     <tbody>
     {% for item in pendientes %}
     <tr>
-      <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" target="_blank" rel="noopener">Ver imagen</a>{% endif %}</td>
+      <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" target="_blank" rel="noopener">Ver imagen</a>{% endif %}</td>
       <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.cedula %} · C.C. {{ item.cedula }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
       <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span></td>
       <td>{{ item.p.created_at|dt }}</td>
@@ -66,6 +71,17 @@
       </div>
       <p class="hint">Torre y apartamento son obligatorios: todo paquete tiene destino (viene en la etiqueta). Al reclamar se coteja el nombre con la cédula y se registra el número.</p>
     </div>
+    <label>Número de guía (opcional)
+      <input id="pkg-guia" maxlength="40" placeholder="Escanea el código de barras o digítalo" autocomplete="off">
+    </label>
+    <div class="row">
+      <button id="btn-cam-guia" type="button">Escanear código de barras</button>
+    </div>
+    <div class="camara-contenedor">
+      <div id="reader-guia" class="reader"></div>
+      <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
+    </div>
+    <p class="hint">La guía viene en la etiqueta de la transportadora. La cámara lee Code128, EAN-13 y QR; si no puede, digítala.</p>
     <label>Descripción (opcional)
       <input id="pkg-desc" maxlength="200" placeholder="Ej: caja Amazon, farmacia">
     </label>
@@ -93,6 +109,11 @@
     <input id="pkg-code" placeholder="Ej: K7M2PA" autocomplete="off">
     <button type="submit">Buscar</button>
   </form>
+  <p class="hint">También puedes buscar por el número de guía de la etiqueta:</p>
+  <form id="pkg-guia-form" class="form inline">
+    <input id="pkg-guia-buscar" maxlength="40" placeholder="Número de guía" autocomplete="off">
+    <button type="submit">Buscar guía</button>
+  </form>
   <div id="pkg-entrega"></div>
 
   <h2>No registrado (entrega con cédula)</h2>
@@ -113,7 +134,7 @@
     <tbody>
     {% for item in entregados_hoy %}
     <tr>
-      <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" target="_blank" rel="noopener">Ver imagen</a>{% else %}<br><small>Imagen borrada (30 días tras entrega)</small>{% endif %}</td>
+      <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" target="_blank" rel="noopener">Ver imagen</a>{% else %}<br><small>Imagen borrada (30 días tras entrega)</small>{% endif %}</td>
       <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.cedula %} · C.C. {{ item.cedula }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
       <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.metodo_entrega %} <span class="chip manual">{{ {"qr": "QR", "codigo": "código", "busqueda": "búsqueda"}[item.p.metodo_entrega] }}</span>{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
       <td>{{ item.p.delivered_at|dt }}</td>

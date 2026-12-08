@@ -123,6 +123,10 @@ def _ensure_schema():
     if "metodo_entrega" not in pkg_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN metodo_entrega VARCHAR(20)")
+    if "numero_guia" not in pkg_cols:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN numero_guia VARCHAR(40)")
+            conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_packages_numero_guia ON packages (numero_guia)")
     usr_cols = {c["name"] for c in insp.get_columns("users")}
     if "celular" not in usr_cols:
         with engine.begin() as conn:
