@@ -56,7 +56,46 @@ document.getElementById("pkg-foto").addEventListener("change", e => cargarFoto(e
 
 // Cámara para el código de barras de la etiqueta: llena el número de guía
 let escanerGuia = null;
+let guiaDetector = null;
+let guiaDetectorTimer = null;
+
+function usarCodigoGuia(texto) {
+  pkgGuia.value = texto.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
+  detenerCamaraGuia();
+}
+
+function detenerDetectorNativoGuia() {
+  if (guiaDetectorTimer) { clearInterval(guiaDetectorTimer); guiaDetectorTimer = null; }
+  guiaDetector = null;
+}
+
+// El lector de la librería decodifica el recuadro a su tamaño en pantalla. En
+// Android, BarcodeDetector lee el frame completo de la cámara (más resolución
+// para códigos 1D); si no existe, el escáner de la librería sigue funcionando.
+async function iniciarDetectorNativoGuia() {
+  if (!("BarcodeDetector" in window)) return;
+  try {
+    const soportados = await BarcodeDetector.getSupportedFormats();
+    const formatos = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "qr_code"]
+      .filter(f => soportados.includes(f));
+    if (!formatos.length) return;
+    const video = document.querySelector("#reader-guia video");
+    if (!video) return;
+    guiaDetector = new BarcodeDetector({formats: formatos});
+    guiaDetectorTimer = setInterval(async () => {
+      if (!guiaDetector) return;
+      try {
+        const codigos = await guiaDetector.detect(video);
+        if (codigos.length && codigos[0].rawValue) usarCodigoGuia(codigos[0].rawValue);
+      } catch (err) {}
+    }, 200);
+  } catch (err) {
+    detenerDetectorNativoGuia();
+  }
+}
+
 async function detenerCamaraGuia() {
+  detenerDetectorNativoGuia();
   if (!escanerGuia) return;
   const escaner = escanerGuia;
   escanerGuia = null;
@@ -83,12 +122,14 @@ if (btnCamGuia) {
           Html5QrcodeSupportedFormats.QR_CODE,
         ],
       });
-      await escanerGuia.start({facingMode: "environment"}, {fps: 10, qrbox: {width: 300, height: 150}}, texto => {
-        pkgGuia.value = texto.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
-        detenerCamaraGuia();
-      });
+      await escanerGuia.start(
+        {facingMode: "environment", width: {ideal: 1920}, height: {ideal: 1080}},
+        {fps: 10, qrbox: {width: 320, height: 160}},
+        texto => usarCodigoGuia(texto)
+      );
       btnCamGuia.disabled = true;
       document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
+      iniciarDetectorNativoGuia();
     } catch (err) {
       escanerGuia = null;
       btnCamGuia.disabled = false;
