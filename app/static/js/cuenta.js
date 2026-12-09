@@ -35,7 +35,9 @@ celForm.addEventListener("submit", async e => {
   btnRegen.hidden = !j.enabled;
   btnIniciar.textContent = j.enabled ? "Reconfigurar segundo factor" : "Activar segundo factor";
   btnIniciar.onclick = async () => {
-    const rs = await fetch("/api/me/2fa/setup/start", {method: "POST"});
+    const actual = prompt("Confirma tu clave actual para configurar el segundo factor");
+    if (actual === null) return;
+    const rs = await fetch("/api/me/2fa/setup/start", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({actual})});
     const sj = await rs.json();
     if (!rs.ok) { alert(sj.detail || "Error iniciando 2FA"); return; }
     box.hidden = false;
@@ -44,7 +46,9 @@ celForm.addEventListener("submit", async e => {
   };
   btnRegen.onclick = async () => {
     if (!confirm("Se invalidan los códigos anteriores. ¿Continuar?")) return;
-    const rr = await fetch("/api/me/2fa/backup/regenerar", {method: "POST"});
+    const actual = prompt("Confirma tu clave actual para regenerar los códigos");
+    if (actual === null) return;
+    const rr = await fetch("/api/me/2fa/backup/regenerar", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({actual})});
     const rj = await rr.json();
     if (rr.ok) alert("Nuevos códigos (guárdalos, solo se muestran una vez):\n" + rj.codigos_respaldo.join("\n"));
     else alert(rj.detail || "Error regenerando códigos");

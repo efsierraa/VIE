@@ -21,14 +21,14 @@
       <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.cedula %} · C.C. {{ item.cedula }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
       <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span></td>
       <td>{{ item.p.created_at|dt }}</td>
-      <td>{% if item.p.uuid in editables %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-desc="{{ item.p.description or '' }}">Editar</button>{% endif %} {% if item.p.tercero %}<button class="small" data-verqr-pkg="{{ item.p.uuid }}" data-nombre="{{ item.destinatario }}" data-cel="{{ item.celular }}">Ver QR</button>{% endif %}</td>
+      <td>{% if item.p.uuid in editables %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">Editar</button>{% endif %} {% if item.p.tercero %}<button class="small" data-verqr-pkg="{{ item.p.uuid }}" data-nombre="{{ item.destinatario }}" data-cel="{{ item.celular }}">Ver QR</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
   <p class="hint">Para entregar: escanea el QR de reclamo que presente el residente o el no registrado (queda como evidencia verificada; ante disputa exonera al celador), digita el código corto (sin esa evidencia) o usa la búsqueda por nombre para no registrados.</p>
   {% else %}
-  <p class="hint">No hay paquetes pendientes por entregar.</p>
+  <p class="hint">{% if q %}No hay paquetes pendientes con esa guía.{% else %}No hay paquetes pendientes por entregar.{% endif %}</p>
   {% endif %}
   </div>
   {% if pager_p.anterior or pager_p.siguiente %}
@@ -76,7 +76,7 @@
     </label>
     <div class="row">
       <button id="btn-cam-guia" type="button">Escanear código de barras</button>
-      <label class="button" for="pkg-guia-foto">Tomar foto del código</label>
+      <button id="btn-foto-guia" type="button">Tomar foto del código</button>
     </div>
     <input type="file" id="pkg-guia-foto" accept="image/*" capture="environment" class="hidden">
     <div id="reader-guia-archivo" class="hidden"></div>
@@ -88,10 +88,13 @@
     <label>Descripción (opcional)
       <input id="pkg-desc" maxlength="200" placeholder="Ej: caja Amazon, farmacia">
     </label>
-    <label>Foto del paquete
-      <input type="file" id="pkg-foto" accept="image/*">
-    </label>
-    <p class="hint">Toma la foto o elige una de la galería. Si la cámara guarda en HEIC, selecciona la opción "Cámara" con formato JPEG.</p>
+    <div class="row">
+      <button id="btn-foto-paquete" type="button">Tomar foto del paquete</button>
+      <button id="btn-galeria-paquete" type="button">Elegir de galería</button>
+    </div>
+    <input type="file" id="pkg-foto" accept="image/*" class="hidden">
+    <input type="file" id="pkg-foto-camara" accept="image/*" capture="environment" class="hidden">
+    <p class="hint">Toma la foto o elige una de la galería. Si la cámara guarda en HEIC, configura JPEG en la app de cámara o elige una foto de la galería.</p>
     <img id="pkg-preview" class="pkg-preview hidden" alt="Vista previa de la foto">
     <button type="submit">Registrar paquete</button>
   </form>
@@ -147,7 +150,7 @@
     </tbody>
   </table>
   {% else %}
-  <p class="hint">Sin paquetes entregados hoy.</p>
+  <p class="hint">{% if q %}Sin paquetes entregados hoy con esa guía.{% else %}Sin paquetes entregados hoy.{% endif %}</p>
   {% endif %}
   </div>
   {% if pager_e.anterior or pager_e.siguiente %}
@@ -171,6 +174,7 @@
       <label>Torre <input id="edit-p-torre" required maxlength="10"></label>
       <label>Apartamento <input id="edit-p-apto" required maxlength="10"></label>
     </div>
+    <label>Número de guía (opcional) <input id="edit-p-guia" maxlength="40"></label>
     <label>Descripción (opcional) <input id="edit-p-desc" maxlength="200"></label>
     <label>Celular (opcional) <input id="edit-p-cel" maxlength="20" inputmode="tel"></label>
     <p class="hint">Puedes editar durante 1 hora desde el registro. Toda edición queda registrada.</p>

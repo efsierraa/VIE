@@ -574,6 +574,7 @@ def test_filtro_guia_en_porteria_y_historial(client):
     page = client.get("/admin/historial", params={"tipo": "paquetes", "q": "PX123456789"})
     assert "PX123456789" in page.text
     assert "Caja con guía única" in page.text
+    assert "Caja sin guía única" not in page.text
 
 
 def test_export_incluye_numero_guia(client):
@@ -583,7 +584,12 @@ def test_export_incluye_numero_guia(client):
     rid = _residente_id(client)
     client.post(
         "/api/packages",
-        json={"resident_id": rid, "photo_b64": FOTO, "numero_guia": "EXCEL-123"},
+        json={
+            "resident_id": rid,
+            "photo_b64": FOTO,
+            "numero_guia": "EXCEL-123",
+            "description": "=1+1",
+        },
     )
     login(client, "admin1")
     r = client.get("/admin/exportar?paquetes=1")
@@ -592,5 +598,34 @@ def test_export_incluye_numero_guia(client):
     hoja = wb["Paquetes"]
     encabezados = [c.value for c in hoja[1]]
     assert "Número de guía" in encabezados
-    col = encabezados.index("Número de guía")
-    assert "EXCEL-123" in [row[col].value for row in hoja.iter_rows(min_row=2)]
+    col_guia = encabezados.index("Número de guía")
+    col_desc = encabezados.index("Descripción")
+    fila = next(row for row in hoja.iter_rows(min_row=2) if row[col_guia].value == "EXCEL-123")
+    assert fila[col_desc].value == "=1+1"
+    assert fila[col_desc].data_type == "s"  # no se exporta como fórmula
+
+
+def test_guia_ambigua_no_elige_paquete(client):
+    login(client, "guarda1")
+    rid = _residente_id(client)
+    for _ in range(2):
+        r = client.post(
+            "/api/packages",
+            json={"resident_id": rid, "photo_b64": FOTO, "numero_guia": "AMB-12345"},
+        )
+        assert r.status_code == 200
+
+    r = client.post("/api/packages/scan", json={"guia": "AMB-12345"})
+    assert r.status_code == 400
+    assert "más de un paquete" in r.json()["detail"]
+
+
+def test_guia_vacia_no_bloquea_codigo_corto(client):
+    login(client, "guarda1")
+    pkg = _registrar_paquete(client)
+    r = client.post(
+        "/api/packages/scan",
+        json={"code": pkg["short_code"], "guia": ""},
+    )
+    assert r.status_code == 200, r.json()
+    assert r.json()["package"]["uuid"] == pkg["uuid"]

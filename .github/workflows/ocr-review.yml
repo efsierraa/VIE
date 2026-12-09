@@ -1,0 +1,107 @@
+name: OpenCodeReview
+
+# Revisión automática de PRs con OpenCodeReview.
+# Configura en Settings -> Secrets and variables -> Actions:
+#   secret    OCR_LLM_URL
+#   secret    OCR_LLM_AUTH_TOKEN
+#   variable  OCR_LLM_MODEL
+#   variable  OCR_LLM_USE_ANTHROPIC  ('true' para Claude, 'false' para OpenAI-compatible)
+#
+# Sin esas credenciales el job termina en verde con un aviso, sin romper el CI.
+# Se usa `pull_request` (no `pull_request_target`): los PRs desde forks no reciben
+# secretos y el job se omite. Para revisar forks habría que cambiar el trigger y
+# habilitar la política de `pull_request_target` en Settings -> Actions -> Policies.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  # Solo los eventos que realmente revisan comparten grupo; un comentario
+  # cualquiera no debe cancelar una revisión en curso.
+  group: >-
+    ${{
+      (
+        github.event_name == 'pull_request'
+        || (
+          github.event_name == 'issue_comment'
+          && github.event.issue.pull_request
+          && github.event.comment.user.type != 'Bot'
+          && (
+            github.event.comment.author_association == 'MEMBER'
+            || github.event.comment.author_association == 'OWNER'
+            || github.event.comment.author_association == 'COLLABORATOR'
+          )
+          && (
+            startsWith(github.event.comment.body, '/open-code-review')
+            || startsWith(github.event.comment.body, '@open-code-review')
+          )
+        )
+      )
+      && format('ocr-{0}', github.event.pull_request.number || github.event.issue.number)
+      || format('noop-{0}', github.run_id)
+    }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: |
+      github.event_name == 'pull_request'
+      || (
+        github.event_name == 'issue_comment'
+        && github.event.issue.pull_request
+        && github.event.comment.user.type != 'Bot'
+        && (
+          github.event.comment.author_association == 'MEMBER'
+          || github.event.comment.author_association == 'OWNER'
+          || github.event.comment.author_association == 'COLLABORATOR'
+        )
+        && (
+          startsWith(github.event.comment.body, '/open-code-review')
+          || startsWith(github.event.comment.body, '@open-code-review')
+        )
+      )
+    env:
+      OCR_ENABLED: ${{ secrets.OCR_LLM_URL != '' && secrets.OCR_LLM_AUTH_TOKEN != '' && vars.OCR_LLM_MODEL != '' }}
+    steps:
+      - name: Aviso sin credenciales
+        if: env.OCR_ENABLED != 'true'
+        run: |
+          echo "::notice title=OpenCodeReview::Configura OCR_LLM_URL, OCR_LLM_AUTH_TOKEN y OCR_LLM_MODEL para activar la revisión automática."
+
+      - name: Resolver PR para comentario
+        id: pr-context
+        if: env.OCR_ENABLED == 'true' && github.event_name == 'issue_comment'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+            });
+            core.setOutput('base_ref', pr.data.base.ref);
+            core.setOutput('head_sha', pr.data.head.sha);
+
+      - name: OpenCodeReview
+        if: env.OCR_ENABLED == 'true'
+        uses: alibaba/open-code-review@90457245bcd4a0af3ad32856c8a4f03051c43e5f # v1.14.9
+        with:
+          llm_url: ${{ secrets.OCR_LLM_URL }}
+          llm_auth_token: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
+          llm_model: ${{ vars.OCR_LLM_MODEL }}
+          llm_use_anthropic: ${{ vars.OCR_LLM_USE_ANTHROPIC || 'false' }}
+          ocr_version: '1.14.9'
+          language: Spanish
+          effort: medium
+          max_tokens_budget: '2000000'
+          base_ref: ${{ steps.pr-context.outputs.base_ref }}
+          head_sha: ${{ steps.pr-context.outputs.head_sha }}

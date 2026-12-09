@@ -1,3 +1,4 @@
+import html
 import json
 import logging
 import os
@@ -177,8 +178,23 @@ def _ensure_schema():
         )
 
 
+def _verificar_secreto() -> None:
+    """Sin VIE_SECRET las sesiones y los QR quedan firmados con una clave pública."""
+    secreto = os.environ.get("VIE_SECRET", "")
+    if secreto and secreto != "dev-secret-change-me":
+        return
+    if os.environ.get("VIE_DEV") == "1":
+        _vie_log.warning("VIE_SECRET no configurado: modo desarrollo explícito (VIE_DEV=1)")
+        return
+    raise RuntimeError(
+        "VIE_SECRET no está configurado. Define un secreto largo en el entorno; "
+        "para desarrollo local usa VIE_DEV=1 solo si aceptas el riesgo."
+    )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    _verificar_secreto()
     _ensure_schema()
     with SessionLocal() as db:
         api.limpiar_fotos_vencidas(db)
@@ -267,7 +283,7 @@ def forbidden_handler(request: Request, exc: web.PageForbidden):
             "<title>VIE — No autorizado</title>"
             "<link rel='stylesheet' href='/static/style.css'>"
             "<body><main class='card center'><h1>No autorizado</h1>"
-            f"<p>{exc.user.nombre_completo}, tu rol no tiene acceso a esta sección.</p>"
+            f"<p>{html.escape(exc.user.nombre_completo)}, tu rol no tiene acceso a esta sección.</p>"
             "<p><a href='/'>Volver</a></p></main></body>"
         ),
         status_code=403,

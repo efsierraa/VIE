@@ -69,7 +69,7 @@ def estatico(path: str) -> str:
         return path
     cacheado = _hash_estaticos.get(path)
     if cacheado is None or cacheado[0] != mtime:
-        cacheado = (mtime, hashlib.sha1(archivo.read_bytes()).hexdigest()[:10])
+        cacheado = (mtime, hashlib.sha256(archivo.read_bytes()).hexdigest()[:10])
         _hash_estaticos[path] = cacheado
     return f"{path}?v={cacheado[1]}"
 
@@ -333,13 +333,15 @@ def login(
         return templates.TemplateResponse(
             request, "login.html", {"user": None, "error": "Usuario o clave incorrectos"}
         )
-    # SOC2 CC6.1: admin exige segundo factor
+    # 2FA activo se exige a cualquier rol. El flag solo permite desactivarlo
+    # para admin en tests; guarda/residente siempre lo conservan.
+    if user.totp_enabled and user.totp_secret and (user.role != "admin" or enforce_admin_2fa()):
+        log.info("login_pw_ok_2fa_pendiente usuario=%s", user.username)
+        response = RedirectResponse("/login/2fa", status_code=303)
+        create_pre2fa(response, user.id)
+        return response
+    # SOC2 CC6.1: admin sin 2FA debe configurarlo
     if user.role == "admin" and enforce_admin_2fa():
-        if user.totp_enabled and user.totp_secret:
-            log.info("login_pw_ok_2fa_pendiente usuario=%s", user.username)
-            response = RedirectResponse("/login/2fa", status_code=303)
-            create_pre2fa(response, user.id)
-            return response
         log.info("admin_sin_2fa_setup_requerido usuario=%s", user.username)
         response = RedirectResponse("/login/2fa-setup", status_code=303)
         create_pre2fa(response, user.id)
@@ -460,14 +462,14 @@ def login_2fa_setup(
     user.totp_backup_hashes = json.dumps([_totp.hash_respaldo(c) for c in respaldo])
     db.commit()
     log.info("setup_2fa_ok usuario=%s", user.username)
-    response = RedirectResponse(HOME[user.role], status_code=303)
-    create_session(response, user.id)
-    clear_pre2fa(response)
-    # Los códigos solo se muestran una vez: van en la sesión flash vía cookie corta no-HttpOnly? No:
-    # se renderizan en la página de confirmación inmediata.
-    return templates.TemplateResponse(
+    # Los códigos solo se muestran una vez; la sesión se crea sobre esta misma
+    # respuesta (antes se creaba en un RedirectResponse que nunca se devolvía).
+    response = templates.TemplateResponse(
         request, "login_2fa_respaldo.html", {"user": user, "codigos": respaldo}
     )
+    create_session(response, user.id)
+    clear_pre2fa(response)
+    return response
 
 
 @router.get("/logout")
@@ -1044,7 +1046,8 @@ def exportar_visitas(
             entrada = v.entry_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA)
             salida = v.exit_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if v.exit_at else None
             dur = format_duration(v.exit_at - v.entry_at) if v.exit_at and v.entry_at else ""
-            hoja_base.append(
+            _append_fila(
+                hoja_base,
                 [
                     entrada.strftime("%d/%m/%Y"),
                     entrada.strftime("%H:%M"),
@@ -1092,7 +1095,8 @@ def exportar_visitas(
         for f in filas:
             entrada = f.entry_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if f.entry_at else None
             salida = f.exit_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if f.exit_at else None
-            ws.append(
+            _append_fila(
+                ws,
                 [
                     entrada.strftime("%d/%m/%Y") if entrada else "",
                     et.get(f.id, {}).get("persona", ""),
@@ -1113,6 +1117,15 @@ def exportar_visitas(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="vie_{d1.isoformat()}_{d2.isoformat()}.xlsx"'},
     )
+
+
+def _append_fila(ws, valores) -> None:
+    """Escribe una fila y marca todo texto como tal: openpyxl convierte en
+    fórmula cualquier cadena que empiece por '=' y Excel evalúa +, - y @."""
+    ws.append(valores)
+    for celda in ws[ws.max_row]:
+        if isinstance(celda.value, str):
+            celda.data_type = "s"
 
 
 def _hoja_paquetes(wb, pkgs, usuarios):
@@ -1138,7 +1151,8 @@ def _hoja_paquetes(wb, pkgs, usuarios):
             torre = residente.tower if residente else ""
             apto = residente.apartment if residente else ""
         cedula = p.cedula_tercero or ""
-        ws.append(
+        _append_fila(
+            ws,
             [
                 creado.strftime("%d/%m/%Y %H:%M") if creado else "",
                 destinatario,

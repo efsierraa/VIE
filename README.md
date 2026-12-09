@@ -61,6 +61,9 @@ Si la app falla, el guarda registra a mano (entrada manual) o se vuelve al méto
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 
+# secreto local (no reutilizar este valor en producción)
+$env:VIE_SECRET = "dev-secret-local-cambia-esto"
+
 # crear el primer administrador
 .venv\Scripts\python seed_admin.py --usuario admin --clave una-clave-segura --nombres "María" --apellidos "Pérez"
 
@@ -81,6 +84,21 @@ Abrir http://127.0.0.1:8000
 | `VIE_COOKIE_SECURE` | `1` para cookies solo por HTTPS (producción) | `0` |
 | `VIE_RETENTION_MONTHS` | Meses de visitas finalizadas/canceladas antes de purgar | `12` |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP a admin; `0` solo tests | `1` |
+
+## CI
+
+Cada push y cada PR ejecutan `pytest` y `pip-audit` en [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+[OpenCodeReview](https://open-codereview.ai/) revisa además el diff del PR y publica los hallazgos como comentarios (`.github/workflows/ocr-review.yml`). Para activarlo, configura en GitHub → *Settings → Secrets and variables → Actions*:
+
+| Tipo | Nombre | Valor |
+|---|---|---|
+| Secret | `OCR_LLM_URL` | Endpoint del modelo (por ejemplo, `https://api.openai.com/v1/chat/completions`) |
+| Secret | `OCR_LLM_AUTH_TOKEN` | Token del proveedor |
+| Variable | `OCR_LLM_MODEL` | Nombre del modelo |
+| Variable | `OCR_LLM_USE_ANTHROPIC` | `true` para Claude; `false` o vacío para OpenAI-compatible |
+
+Sin esas credenciales el job de OCR se omite con un aviso y el CI sigue en verde. También se puede relanzar la revisión comentando `/open-code-review` en un PR.
 
 ## Despliegue gratuito
 

@@ -1054,9 +1054,15 @@ def estado_2fa(user: User = Depends(require_api()), db: Session = Depends(get_db
 
 
 @router.post("/me/2fa/setup/start")
-def iniciar_setup_2fa(user: User = Depends(require_api()), db: Session = Depends(get_db)):
+def iniciar_setup_2fa(
+    data: TwoFADisable,
+    user: User = Depends(require_api()),
+    db: Session = Depends(get_db),
+):
     from app import totp as _totp
 
+    if not verify_password(data.actual, user.password_hash):
+        raise HTTPException(400, "La clave actual es incorrecta")
     if user.totp_enabled and user.totp_secret:
         raise HTTPException(400, "El segundo factor ya está activo")
     user.totp_secret = _totp.generar_secreto()
@@ -1110,6 +1116,7 @@ def desactivar_2fa(
 
 @router.post("/me/2fa/backup/regenerar")
 def regenerar_respaldo(
+    data: TwoFADisable,
     user: User = Depends(require_api()),
     db: Session = Depends(get_db),
 ):
@@ -1117,6 +1124,8 @@ def regenerar_respaldo(
 
     from app import totp as _totp
 
+    if not verify_password(data.actual, user.password_hash):
+        raise HTTPException(400, "La clave actual es incorrecta")
     if not (user.totp_enabled and user.totp_secret):
         raise HTTPException(400, "Activa primero el segundo factor")
     respaldo = _totp.generar_respaldo()
@@ -1129,6 +1138,7 @@ def regenerar_respaldo(
 # --- Paquetes ---------------------------------------------------------------
 
 FOTO_MAX_BYTES = 2_000_000
+FOTO_MAX_PIXELES = 12_000_000
 FOTO_MIMES = ("image/jpeg", "image/png", "image/webp")
 
 GUIA_MAX = 40
@@ -1169,6 +1179,8 @@ def decodificar_foto(data_uri: str) -> tuple[bytes, str]:
     """
     from PIL import Image
 
+    if len(data_uri) > 3_000_000:
+        raise ValueError("Foto demasiado grande")
     try:
         encabezado, b64 = data_uri.split(",", 1)
     except ValueError:
@@ -1186,7 +1198,11 @@ def decodificar_foto(data_uri: str) -> tuple[bytes, str]:
         raise ValueError("Foto demasiado grande")
     try:
         img = Image.open(io.BytesIO(crudo))
+        if img.width * img.height > FOTO_MAX_PIXELES:
+            raise ValueError("La foto tiene demasiados píxeles")
         img.load()
+    except ValueError:
+        raise
     except Exception:
         raise ValueError("El archivo no es una imagen válida")
     if img.format not in ("JPEG", "PNG", "WEBP"):
@@ -1200,7 +1216,7 @@ def decodificar_foto(data_uri: str) -> tuple[bytes, str]:
     return salida.getvalue(), "image/jpeg"
 
 
-def package_dict(p: Package, include_photo: bool = False, include_cedula: bool = False) -> dict:
+def package_dict(p: Package, include_photo: bool = False, para_residente: bool = False) -> dict:
     d = {
         "id": p.id,
         "uuid": p.uuid,
@@ -1227,8 +1243,8 @@ def package_dict(p: Package, include_photo: bool = False, include_cedula: bool =
     }
     if include_photo and p.photo:
         d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
-    if include_cedula and p.foto_cedula:
-        d["cedula_data_uri"] = "data:image/jpeg;base64," + base64.b64encode(p.foto_cedula).decode()
+    if para_residente:
+        d.pop("cedula_tercero", None)
     return d
 
 
@@ -1509,19 +1525,21 @@ def escanear_paquete(
     """Muestra el paquete con su foto; no marca nada hasta que el guarda confirme la entrega."""
     verificar_limite(request, "scan-pkg", 60, 600)
     registrar_intento(request, "scan-pkg")
-    if data.guia is not None:
+    if data.guia is not None and data.guia.strip():
         try:
             guia = normalizar_guia(data.guia)
         except ValueError as e:
             raise HTTPException(400, str(e))
-        if guia is None:
-            raise HTTPException(400, "Digita el número de guía del paquete")
-        pkg = (
+        pendientes_guia = (
             db.query(Package)
             .filter(Package.numero_guia == guia, Package.status == "en_porteria")
             .order_by(Package.id.desc())
-            .first()
+            .limit(2)
+            .all()
         )
+        if len(pendientes_guia) > 1:
+            raise HTTPException(400, "Hay más de un paquete con esa guía: usa el código corto")
+        pkg = pendientes_guia[0] if pendientes_guia else None
         if pkg is None:
             if db.query(Package.id).filter(Package.numero_guia == guia).first() is not None:
                 raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
@@ -1586,6 +1604,7 @@ class EditarPaqueteIn(BaseModel):
     tower: str
     apartment: str
     description: str | None = None
+    numero_guia: str | None = None  # None = no tocar; "" = borrar
 
 
 def _registrar_edicion(db: Session, entity_type: str, entity_uuid: str, editor: User, cambios: list[str]) -> None:
@@ -1701,6 +1720,10 @@ def editar_paquete(
     if description and len(description) > 200:
         raise HTTPException(400, "La descripción es demasiado larga")
     celular = normalizar_celular(data.celular)
+    try:
+        guia = normalizar_guia(data.numero_guia) if data.numero_guia is not None else pkg.numero_guia
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
     cambios = []
     pares = (
@@ -1709,6 +1732,7 @@ def editar_paquete(
         ("celular", pkg.tercero_celular, celular),
         ("torre", pkg.tower, tower),
         ("apto", pkg.apartment, apartment),
+        ("guía", pkg.numero_guia, guia),
         ("descripción", pkg.description, description),
     )
     for etiqueta, antes, despues in pares:
@@ -1722,6 +1746,7 @@ def editar_paquete(
     pkg.tower = tower
     pkg.apartment = apartment
     pkg.description = description
+    pkg.numero_guia = guia
     _registrar_edicion(db, "paquete", pkg.uuid, user, cambios)
     db.commit()
     log.info("paquete_editado uuid=%s por=%s campos=%s", pkg.uuid, user.username, len(cambios))
@@ -1919,7 +1944,7 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
     )
     out = []
     for p in pkgs:
-        d = package_dict(p)
+        d = package_dict(p, para_residente=True)
         if p.status == "en_porteria":
             if p.photo:
                 d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
@@ -1962,7 +1987,7 @@ def paquete_pass(
         "ok": True,
         "token": token,
         "qr_data_uri": qr_pase_data_uri(token, lineas),
-        "package": package_dict(pkg, include_photo=True),
+        "package": package_dict(pkg, include_photo=True, para_residente=user.role == "residente"),
     }
 
 
