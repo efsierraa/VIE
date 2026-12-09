@@ -155,6 +155,7 @@ h2 { font-size: 1.05rem; margin: 0.2rem 0 0.8rem; }
   outline: 2px solid var(--verde);
   border-color: var(--verde);
 }
+.form .hidden { display: none; } /* vence a `.form input`/`.form img` */
 .form.inline { display: flex; gap: 0.5rem; align-items: end; }
 .form.inline button { flex-shrink: 0; white-space: nowrap; }
 .form.inline input, .form.inline select { margin-top: 0; }
