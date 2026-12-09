@@ -69,6 +69,7 @@ const FORMATOS_GUIA = [
   Html5QrcodeSupportedFormats.ITF,
   Html5QrcodeSupportedFormats.QR_CODE,
 ];
+const FORMATOS_NATIVOS = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "qr_code"];
 
 function usarCodigoGuia(texto) {
   pkgGuia.value = texto.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
@@ -87,8 +88,7 @@ async function iniciarDetectorNativoGuia() {
   if (!("BarcodeDetector" in window)) return;
   try {
     const soportados = await BarcodeDetector.getSupportedFormats();
-    const formatos = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "qr_code"]
-      .filter(f => soportados.includes(f));
+    const formatos = FORMATOS_NATIVOS.filter(f => soportados.includes(f));
     if (!formatos.length) return;
     const video = document.querySelector("#reader-guia video");
     if (!video) return;
@@ -149,21 +149,70 @@ if (btnCamGuia) {
 }
 
 // Respaldo cuando el navegador no da la cámara en vivo: foto a resolución completa
+async function reducirFotoGuia(bitmap, max = 1600) {
+  const escala = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * escala));
+  canvas.height = Math.max(1, Math.round(bitmap.height * escala));
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.92));
+  return blob ? new File([blob], "guia.jpg", {type: "image/jpeg"}) : null;
+}
+
+async function leerFotoGuia(file) {
+  let bitmap = null;
+  try { bitmap = await createImageBitmap(file); } catch (err) { console.warn("foto de guía:", err); }
+
+  // BarcodeDetector sobre la imagen original (Android); evita el reescalado del lector.
+  if (bitmap && "BarcodeDetector" in window) {
+    try {
+      const soportados = await BarcodeDetector.getSupportedFormats();
+      const formatos = FORMATOS_NATIVOS.filter(f => soportados.includes(f));
+      if (formatos.length) {
+        const codigos = await new BarcodeDetector({formats: formatos}).detect(bitmap);
+        if (codigos.length && codigos[0].rawValue) return codigos[0].rawValue;
+      }
+    } catch (err) {
+      console.warn("BarcodeDetector en foto:", err);
+    }
+  }
+
+  const archivos = [];
+  if (bitmap) {
+    try {
+      const reducida = await reducirFotoGuia(bitmap);
+      if (reducida) archivos.push(reducida);
+    } catch (err) {
+      console.warn("reducir foto de guía:", err);
+    }
+  }
+  archivos.push(file);
+
+  for (const archivo of archivos) {
+    let lector = null;
+    try {
+      lector = new Html5Qrcode("reader-guia-archivo", {formatsToSupport: FORMATOS_GUIA});
+      return await lector.scanFile(archivo, false);
+    } catch (err) {
+      console.warn("scanFile de guía:", err);
+    } finally {
+      if (lector) { try { lector.clear(); } catch (err) {} }
+    }
+  }
+  throw new Error("No se pudo leer el código en la foto");
+}
+
 const guiaFotoInput = document.getElementById("pkg-guia-foto");
 if (guiaFotoInput) {
   guiaFotoInput.addEventListener("change", async e => {
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
-    let lector = null;
     try {
-      lector = new Html5Qrcode("reader-guia-archivo", {formatsToSupport: FORMATOS_GUIA});
-      usarCodigoGuia(await lector.scanFile(file, false));
+      usarCodigoGuia(await leerFotoGuia(file));
     } catch (err) {
       console.error("lectura de guía en foto:", err);
       alert("No se pudo leer el código en la foto. Acércate más o digítalo.");
-    } finally {
-      if (lector) { try { lector.clear(); } catch (err) {} }
     }
   });
 }
