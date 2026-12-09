@@ -275,8 +275,11 @@ def create_visit(
         data.visitor_nombres, data.visitor_apellidos, data.visitor_name
     )
     subject = data.subject.strip()
+    id_number = (data.id_number or "").strip() or None
     if not visitor_name or not subject:
         raise HTTPException(400, "Nombre y asunto son obligatorios")
+    if len(subject) > 120 or (id_number and len(id_number) > 30):
+        raise HTTPException(400, "Asunto o identificación demasiado largos")
     if data.visitor_role not in VISITOR_ROLES:
         raise HTTPException(400, "Rol de visitante no válido")
     if data.hours not in VALID_HOURS:
@@ -292,7 +295,7 @@ def create_visit(
         visitor_apellidos=v_apellidos,
         visitor_celular=normalizar_celular(data.visitor_celular),
         subject=subject,
-        id_number=(data.id_number or "").strip() or None,
+        id_number=id_number,
         visitor_role=data.visitor_role,
         resident_id=user.id,
         tower=user.tower,
@@ -764,8 +767,11 @@ def manual_entry(
     subject = data.subject.strip()
     tower = data.tower.strip().upper()
     apartment = data.apartment.strip()
+    id_number = (data.id_number or "").strip() or None
     if not visitor_name or not subject or not tower or not apartment:
         raise HTTPException(400, "Nombre, asunto, torre y apartamento son obligatorios")
+    if len(subject) > 120 or len(tower) > 10 or len(apartment) > 10 or (id_number and len(id_number) > 30):
+        raise HTTPException(400, "Campo demasiado largo")
     if data.visitor_role not in VISITOR_ROLES:
         raise HTTPException(400, "Rol de visitante no válido")
 
@@ -777,7 +783,7 @@ def manual_entry(
         visitor_apellidos=v_apellidos,
         visitor_celular=normalizar_celular(data.visitor_celular),
         subject=subject,
-        id_number=(data.id_number or "").strip() or None,
+        id_number=id_number,
         visitor_role=data.visitor_role,
         resident_id=guard.id,
         tower=tower,
@@ -914,6 +920,8 @@ async def import_users_csv(
 ):
     """CSV con encabezado: nombres,apellidos,usuario,clave,rol,torre,apartamento (celular opcional)."""
     raw = await file.read()
+    if len(raw) > 2_000_000:
+        raise HTTPException(400, "El CSV no puede superar 2 MB")
     try:
         texto = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -966,6 +974,8 @@ def assign_password(
     """Asigna una clave nueva (las claves guardadas no se pueden ver, solo reemplazar)."""
     if len(data.nueva) < 8:
         raise HTTPException(400, "La clave debe tener al menos 8 caracteres")
+    if len(data.nueva.encode()) > 72:
+        raise HTTPException(400, "La clave no puede superar 72 bytes")
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(404, "Usuario no encontrado")
@@ -1026,6 +1036,8 @@ def change_my_password(
         raise HTTPException(400, "La clave actual es incorrecta")
     if len(data.nueva) < 8:
         raise HTTPException(400, "La nueva clave debe tener al menos 8 caracteres")
+    if len(data.nueva.encode()) > 72:
+        raise HTTPException(400, "La clave no puede superar 72 bytes")
     user.password_hash = hash_password(data.nueva)
     db.commit()
     log.info("clave_cambiada usuario=%s", user.username)
@@ -1658,6 +1670,8 @@ def editar_visita(
     if data.visitor_role not in VISITOR_ROLES:
         raise HTTPException(400, "Rol de visitante no válido")
     id_number = (data.id_number or "").strip() or None
+    if id_number and len(id_number) > 30:
+        raise HTTPException(400, "Identificación demasiado larga")
     celular = normalizar_celular(data.visitor_celular)
 
     cambios = []

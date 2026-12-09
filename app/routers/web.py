@@ -607,7 +607,7 @@ def guarda_paquetes_page(
     q: str = "",
     db: Session = Depends(get_db),
 ):
-    guia_q = q.strip()
+    guia_q = q.strip()[:40]
     today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
     start_utc, _ = day_window_utc(today_local)
     pend_query = db.query(Package).filter(Package.status == "en_porteria")
@@ -658,13 +658,13 @@ def piscina_page(
 ):
     abiertos = db.query(PoolAccess).filter(PoolAccess.exit_at.is_(None))
     if q.strip():
-        texto = q.strip()
+        texto = q.strip()[:60]
         condiciones = []
         destino = parse_torre_apto(texto)
         if destino:
             torre, apto = destino
             condiciones.append(and_(PoolAccess.tower == torre, PoolAccess.apartment.ilike(apto)))
-        for token in [t for t in texto.split() if not t.isdigit()]:
+        for token in [t for t in texto.split() if not t.isdigit()][:10]:
             like = f"%{token}%"
             por_nombre = or_(PoolAccess.menor_nombre.ilike(like), PoolAccess.invitado_nombre.ilike(like))
             rids = [
