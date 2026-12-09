@@ -50,6 +50,7 @@ def test_flujo_setup_y_login_con_2fa(client, monkeypatch):
     r3 = client.post("/login/2fa-setup", data={"code": code}, follow_redirects=False)
     assert r3.status_code == 200  # renderiza página de respaldo
     assert "códigos de respaldo" in r3.text.lower() or "respaldo" in r3.text.lower()
+    assert "vie_session" in r3.headers.get("set-cookie", "")  # queda autenticado
     with SessionLocal() as db:
         u = db.query(User).filter(User.username == "admin1").first()
         assert u.totp_enabled is True
@@ -114,3 +115,36 @@ def test_reset_2fa_por_admin_con_auditoria(client):
     # motivo corto se rechaza
     r2 = client.post(f"/api/users/{gid}/2fa/reset", json={"motivo": "x"})
     assert r2.status_code == 400
+
+
+def test_2fa_de_guarda_tambien_se_exige(client):
+    from app.database import SessionLocal
+    from app.models import User
+
+    with SessionLocal() as db:
+        guarda = db.query(User).filter(User.username == "guarda1").first()
+        guarda.totp_secret = _totp.generar_secreto()
+        guarda.totp_enabled = True
+        db.commit()
+        secreto = guarda.totp_secret
+    try:
+        client.get("/logout")
+        r = client.post(
+            "/login", data={"username": "guarda1", "password": "clave123"}, follow_redirects=False
+        )
+        assert r.status_code == 303
+        assert r.headers["location"] == "/login/2fa"
+
+        r = client.post(
+            "/login/2fa", data={"code": _codigo_actual(secreto)}, follow_redirects=False
+        )
+        assert r.status_code == 303
+        assert r.headers["location"] == "/guarda/paquetes"
+    finally:
+        client.get("/logout")
+        with SessionLocal() as db:
+            guarda = db.query(User).filter(User.username == "guarda1").first()
+            guarda.totp_enabled = False
+            guarda.totp_secret = None
+            guarda.totp_backup_hashes = None
+            db.commit()

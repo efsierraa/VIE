@@ -28,7 +28,7 @@ La app cubre dos flujos — **personas** (visitas QR y piscina) y **paquetes** (
 
 Probablemente la función de mayor utilidad de VIE en el día a día: recepción con foto, aviso al residente con QR de reclamo, entrega verificada y confirmación. Sin cuadernos ni llamadas.
 
-1. Llega un paquete → el **guarda** lo registra con una **foto** (comprimida en el navegador) y lo asigna al residente. Para encontrarlo busca por nombre o apellido; si va por destino, **torre y apartamento juntos**: `T4 1005`, `4 1005`, `4-1005` o `T4.1005` — torre sola o apto solo no arroja resultados (serían demasiados).
+1. Llega un paquete → el **guarda** lo registra con una **foto** (comprimida en el navegador) y lo asigna al residente. Puede capturar el **número de guía** de la etiqueta escaneando el **código de barras con la cámara** (Code128, EAN-13 o QR) o digitándolo; es opcional. Para encontrar al residente busca por nombre o apellido; si va por destino, **torre y apartamento juntos**: `T4 1005`, `4 1005`, `4-1005` o `T4.1005` — torre sola o apto solo no arroja resultados (serían demasiados).
 2. El residente ve el aviso en su app: foto, descripción, código corto y **QR para reclamarlo**.
 3. En portería el residente muestra el QR → el guarda **ve la foto** → busca el paquete → **"Marcar entregado"**. Si la entrega se hizo **escaneando el reclamo firmado**, queda registrada como **verificada por QR** (metodo_entrega): ante una disputa exonera al celador, y el guarda no puede generar ese QR (solo el residente y administración lo emiten — [docs/entrega-qr.md](docs/entrega-qr.md)).
 4. El residente **confirma la recepción** (o marca "No lo recibí" → queda en disputa para administración).
@@ -61,6 +61,9 @@ Si la app falla, el guarda registra a mano (entrada manual) o se vuelve al méto
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 
+# secreto local (no reutilizar este valor en producción)
+$env:VIE_SECRET = "dev-secret-local-cambia-esto"
+
 # crear el primer administrador
 .venv\Scripts\python seed_admin.py --usuario admin --clave una-clave-segura --nombres "María" --apellidos "Pérez"
 
@@ -81,6 +84,21 @@ Abrir http://127.0.0.1:8000
 | `VIE_COOKIE_SECURE` | `1` para cookies solo por HTTPS (producción) | `0` |
 | `VIE_RETENTION_MONTHS` | Meses de visitas finalizadas/canceladas antes de purgar | `12` |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP a admin; `0` solo tests | `1` |
+
+## CI
+
+Cada push y cada PR ejecutan `pytest` y `pip-audit` en [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+[OpenCodeReview](https://open-codereview.ai/) revisa además el diff del PR y publica los hallazgos como comentarios (`.github/workflows/ocr-review.yml`). Para activarlo, configura en GitHub → *Settings → Secrets and variables → Actions*:
+
+| Tipo | Nombre | Valor |
+|---|---|---|
+| Secret | `OCR_LLM_URL` | Endpoint del modelo (por ejemplo, `https://api.openai.com/v1/chat/completions`) |
+| Secret | `OCR_LLM_AUTH_TOKEN` | Token del proveedor |
+| Variable | `OCR_LLM_MODEL` | Nombre del modelo |
+| Variable | `OCR_LLM_USE_ANTHROPIC` | `true` para Claude; `false` o vacío para OpenAI-compatible |
+
+Sin esas credenciales el job de OCR se omite con un aviso y el CI sigue en verde. También se puede relanzar la revisión comentando `/open-code-review` en un PR.
 
 ## Despliegue gratuito
 

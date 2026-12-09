@@ -464,3 +464,168 @@ def test_export_incluye_hoja_paquetes(client):
     hoja = wb["Paquetes"]
     encabezados = [c.value for c in hoja[1]]
     assert "Destinatario" in encabezados and "Cédula" in encabezados
+
+def _residente_id(client, username="residente1"):
+    r = client.get("/api/residentes", params={"q": "Residenta"})
+    assert r.status_code == 200
+    return next(x["id"] for x in r.json()["residentes"] if x["username"] == username)
+
+
+def test_numero_guia_se_normaliza_y_es_opcional(client):
+    login(client, "guarda1")
+    rid = _residente_id(client)
+    r = client.post(
+        "/api/packages",
+        json={"resident_id": rid, "photo_b64": FOTO, "numero_guia": "  1z999aa10123456784  "},
+    )
+    assert r.status_code == 200, r.json()
+    assert r.json()["package"]["numero_guia"] == "1Z999AA10123456784"
+
+    # la guía es opcional: sin el campo el paquete se registra igual
+    r = client.post("/api/packages", json={"resident_id": rid, "photo_b64": FOTO})
+    assert r.status_code == 200
+    assert r.json()["package"]["numero_guia"] is None
+
+
+def test_numero_guia_invalido(client):
+    login(client, "guarda1")
+    rid = _residente_id(client)
+    r = client.post("/api/packages", json={"resident_id": rid, "photo_b64": FOTO, "numero_guia": "A" * 41})
+    assert r.status_code == 400
+    assert "40" in r.json()["detail"]
+
+    r = client.post(
+        "/api/packages",
+        json={"resident_id": rid, "photo_b64": FOTO, "numero_guia": "GUIA CON ESPACIO"},
+    )
+    assert r.status_code == 400
+    assert "guiones" in r.json()["detail"]
+
+
+def test_buscar_paquete_por_numero_de_guia(client):
+    login(client, "guarda1")
+    rid = _residente_id(client)
+    r = client.post(
+        "/api/packages",
+        json={"resident_id": rid, "photo_b64": FOTO, "numero_guia": "1Z999AA10123456785"},
+    )
+    pkg = r.json()["package"]
+
+    # el guarda digita la guía en minúsculas: se normaliza y encuentra el paquete
+    r = client.post("/api/packages/scan", json={"guia": "1z999aa10123456785"})
+    assert r.status_code == 200, r.json()
+    assert r.json()["package"]["uuid"] == pkg["uuid"]
+
+    r = client.post("/api/packages/scan", json={"guia": "NO-EXISTE-123"})
+    assert r.status_code == 400
+    assert "no encontrado" in r.json()["detail"]
+
+    # una guía de un paquete ya entregado no se puede volver a usar
+    client.post(f"/api/packages/{pkg['uuid']}/entregar")
+    r = client.post("/api/packages/scan", json={"guia": "1Z999AA10123456785"})
+    assert r.status_code == 400
+    assert "entregado" in r.json()["detail"]
+
+
+def test_numero_guia_en_paquete_no_registrado(client):
+    login(client, "guarda1")
+    r = client.post(
+        "/api/packages/manual",
+        json={
+            "nombres": "Guía",
+            "apellidos": "Tercero",
+            "tower": "2",
+            "apartment": "202",
+            "numero_guia": "77-888",
+            "photo_b64": FOTO,
+        },
+    )
+    assert r.status_code == 200, r.json()
+    pkg = r.json()["package"]
+    assert pkg["numero_guia"] == "77-888"
+
+    r = client.post("/api/packages/scan", json={"guia": "77-888"})
+    assert r.status_code == 200
+    assert r.json()["package"]["uuid"] == pkg["uuid"]
+
+
+def test_filtro_guia_en_porteria_y_historial(client):
+    login(client, "guarda1")
+    rid = _residente_id(client)
+    client.post(
+        "/api/packages",
+        json={
+            "resident_id": rid,
+            "photo_b64": FOTO,
+            "numero_guia": "PX123456789",
+            "description": "Caja con guía única",
+        },
+    )
+    client.post(
+        "/api/packages",
+        json={"resident_id": rid, "photo_b64": FOTO, "description": "Caja sin guía única"},
+    )
+
+    page = client.get("/guarda/paquetes", params={"q": "px123456789"})
+    assert "Caja con guía única" in page.text
+    assert "Caja sin guía única" not in page.text
+
+    login(client, "admin1")
+    page = client.get("/admin/historial", params={"tipo": "paquetes", "q": "PX123456789"})
+    assert "PX123456789" in page.text
+    assert "Caja con guía única" in page.text
+    assert "Caja sin guía única" not in page.text
+
+
+def test_export_incluye_numero_guia(client):
+    import openpyxl
+
+    login(client, "guarda1")
+    rid = _residente_id(client)
+    client.post(
+        "/api/packages",
+        json={
+            "resident_id": rid,
+            "photo_b64": FOTO,
+            "numero_guia": "EXCEL-123",
+            "description": "=1+1",
+        },
+    )
+    login(client, "admin1")
+    r = client.get("/admin/exportar?paquetes=1")
+    assert r.status_code == 200
+    wb = openpyxl.load_workbook(BytesIO(r.content))
+    hoja = wb["Paquetes"]
+    encabezados = [c.value for c in hoja[1]]
+    assert "Número de guía" in encabezados
+    col_guia = encabezados.index("Número de guía")
+    col_desc = encabezados.index("Descripción")
+    fila = next(row for row in hoja.iter_rows(min_row=2) if row[col_guia].value == "EXCEL-123")
+    assert fila[col_desc].value == "=1+1"
+    assert fila[col_desc].data_type == "s"  # no se exporta como fórmula
+
+
+def test_guia_ambigua_no_elige_paquete(client):
+    login(client, "guarda1")
+    rid = _residente_id(client)
+    for _ in range(2):
+        r = client.post(
+            "/api/packages",
+            json={"resident_id": rid, "photo_b64": FOTO, "numero_guia": "AMB-12345"},
+        )
+        assert r.status_code == 200
+
+    r = client.post("/api/packages/scan", json={"guia": "AMB-12345"})
+    assert r.status_code == 400
+    assert "más de un paquete" in r.json()["detail"]
+
+
+def test_guia_vacia_no_bloquea_codigo_corto(client):
+    login(client, "guarda1")
+    pkg = _registrar_paquete(client)
+    r = client.post(
+        "/api/packages/scan",
+        json={"code": pkg["short_code"], "guia": ""},
+    )
+    assert r.status_code == 200, r.json()
+    assert r.json()["package"]["uuid"] == pkg["uuid"]

@@ -79,3 +79,35 @@ def test_archivo_que_no_es_imagen_rechazado():
     basura = base64.b64encode(b"esto definitivamente no es una imagen").decode()
     with pytest.raises(ValueError, match="no es una imagen"):
         decodificar_foto("data:image/png;base64," + basura)
+
+
+def test_403_escapa_el_nombre_del_usuario():
+    from types import SimpleNamespace
+
+    from app.main import forbidden_handler
+
+    exc = SimpleNamespace(user=SimpleNamespace(nombre_completo="<b>Nombre</b>"))
+    respuesta = forbidden_handler(None, exc)
+    assert "&lt;b&gt;Nombre&lt;/b&gt;" in respuesta.body.decode()
+
+
+def test_arranque_exige_secreto(monkeypatch):
+    from app import main
+
+    monkeypatch.delenv("VIE_SECRET", raising=False)
+    monkeypatch.delenv("VIE_DEV", raising=False)
+    with pytest.raises(RuntimeError, match="VIE_SECRET"):
+        main._verificar_secreto()
+
+
+def test_foto_con_demasiados_pixeles_rechazada():
+    from PIL import Image
+
+    from app.routers.api import decodificar_foto
+
+    img = Image.new("RGB", (4000, 4000), "red")
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    data_uri = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+    with pytest.raises(ValueError, match="píxeles"):
+        decodificar_foto(data_uri)

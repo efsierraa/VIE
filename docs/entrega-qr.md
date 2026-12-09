@@ -17,8 +17,8 @@ portería — la misma lógica del pase de visita de un solo uso.
 | Método | Cuándo | Evidencia |
 |---|---|---|
 | `qr` | Se escaneó el reclamo firmado (residente o no registrado) | Verificación criptográfica server-side: `verify_package_token(token) == uuid` al entregar |
-| `codigo` | Se digitó el código corto de un paquete de residente | El código se imprime en la tabla de pendientes: no prueba que el residente estuviera |
-| `busqueda` | No registrado hallado por búsqueda de nombre | Se compensa con la **cédula** de quien reclama |
+| `codigo` | Se digitó el código corto o se localizó el paquete por número de guía (residente) | El código/guía se ve en la tabla de pendientes: no prueba que el residente estuviera |
+| `busqueda` | No registrado hallado por nombre o por número de guía | Se compensa con la **cédula** de quien reclama |
 | `NULL` | Entregas anteriores al registro de métodos | Sin exoneración documentada |
 
 Un token alterado o de otro paquete → **400 y no se entrega**.

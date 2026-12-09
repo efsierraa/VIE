@@ -33,6 +33,7 @@ function llenarPaquete(btn) {
   document.getElementById("edit-p-torre").value = btn.dataset.torre || "";
   document.getElementById("edit-p-apto").value = btn.dataset.apto || "";
   document.getElementById("edit-p-desc").value = btn.dataset.desc || "";
+  document.getElementById("edit-p-guia").value = btn.dataset.guia || "";
   document.getElementById("edit-p-cel").value = btn.dataset.cel || "";
   const card = document.getElementById("edit-paquete-card");
   card.classList.remove("hidden");
@@ -68,6 +69,7 @@ if (editPForm) {
       apellidos: document.getElementById("edit-p-apellidos").value.trim(),
       tower: document.getElementById("edit-p-torre").value,
       apartment: document.getElementById("edit-p-apto").value,
+      numero_guia: document.getElementById("edit-p-guia").value,
       description: document.getElementById("edit-p-desc").value,
       celular: document.getElementById("edit-p-cel").value,
     })});

@@ -21,6 +21,9 @@ def test_paginas_por_seccion_y_rol(client):
     assert "Entrada manual" not in paquetes.text
     assert "Iniciar cámara" in paquetes.text  # la entrega lee QR con cámara propia
     assert "reader-pkg" in paquetes.text
+    assert "Número de guía (opcional)" in paquetes.text
+    assert "Escanear código de barras" in paquetes.text  # la guía se lee de la etiqueta
+    assert "reader-guia" in paquetes.text
 
     # admin: tres páginas
     login(client, "admin1")

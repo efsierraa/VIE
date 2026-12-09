@@ -162,10 +162,18 @@ def test_edita_paquete_tercero(client):
     # el guarda que lo registró, dentro de la gracia
     r = client.patch(
         f"/api/packages/{pkg['uuid']}/editar",
-        json={"nombres": "Camilo José", "apellidos": "Restrepo", "tower": "4", "apartment": "1005", "description": "caja Amazon"},
+        json={
+            "nombres": "Camilo José",
+            "apellidos": "Restrepo",
+            "tower": "4",
+            "apartment": "1005",
+            "numero_guia": "guia-123",
+            "description": "caja Amazon",
+        },
     )
     assert r.status_code == 200
     assert r.json()["package"]["nombre_tercero"] == "Camilo José Restrepo"
+    assert r.json()["package"]["numero_guia"] == "GUIA-123"
 
     # fuera de gracia: el guarda ya no, el admin sí
     db = SessionLocal()
@@ -190,6 +198,20 @@ def test_edita_paquete_tercero(client):
     )
     assert r.status_code == 200
     assert r.json()["package"]["tower"] == "5"
+    assert r.json()["package"]["numero_guia"] == "GUIA-123"  # omitir no borra la guía
+
+    r = client.patch(
+        f"/api/packages/{pkg['uuid']}/editar",
+        json={
+            "nombres": "Camilo José",
+            "apellidos": "Restrepo",
+            "tower": "5",
+            "apartment": "1005",
+            "numero_guia": "",
+        },
+    )
+    assert r.status_code == 200
+    assert r.json()["package"]["numero_guia"] is None
 
 
 def test_campos_invalidos_rechazados(client):

@@ -7,6 +7,7 @@ const pkgPreview = document.getElementById("pkg-preview");
 const pkgEsTercero = document.getElementById("pkg-es-tercero");
 const pkgBloqueResidente = document.getElementById("pkg-bloque-residente");
 const pkgBloqueTercero = document.getElementById("pkg-bloque-tercero");
+const pkgGuia = document.getElementById("pkg-guia");
 let debounceId = null;
 
 pkgEsTercero.addEventListener("change", () => {
@@ -51,7 +52,190 @@ async function cargarFoto(input, preview, setter) {
   } catch (err) { alert(err.message); }
 }
 
-document.getElementById("pkg-foto").addEventListener("change", e => cargarFoto(e.target, pkgPreview, b64 => { pkgFotoB64 = b64; }));
+const pkgFotoInput = document.getElementById("pkg-foto");
+const pkgFotoCamara = document.getElementById("pkg-foto-camara");
+function alCambiarFotoPaquete(e) {
+  const input = e.target;
+  cargarFoto(input, pkgPreview, b64 => { pkgFotoB64 = b64; })
+    .finally(() => { input.value = ""; });
+}
+if (pkgFotoInput) pkgFotoInput.addEventListener("change", alCambiarFotoPaquete);
+if (pkgFotoCamara) {
+  pkgFotoCamara.addEventListener("change", alCambiarFotoPaquete);
+  document.getElementById("btn-foto-paquete").addEventListener("click", () => pkgFotoCamara.click());
+  document.getElementById("btn-galeria-paquete").addEventListener("click", () => pkgFotoInput.click());
+}
+
+// Cámara para el código de barras de la etiqueta: llena el número de guía
+let escanerGuia = null;
+let guiaDetector = null;
+let guiaDetectorTimer = null;
+const FORMATOS_GUIA = typeof Html5QrcodeSupportedFormats === "undefined" ? [] : [
+  Html5QrcodeSupportedFormats.CODE_128,
+  Html5QrcodeSupportedFormats.CODE_39,
+  Html5QrcodeSupportedFormats.CODE_93,
+  Html5QrcodeSupportedFormats.EAN_13,
+  Html5QrcodeSupportedFormats.EAN_8,
+  Html5QrcodeSupportedFormats.UPC_A,
+  Html5QrcodeSupportedFormats.UPC_E,
+  Html5QrcodeSupportedFormats.ITF,
+  Html5QrcodeSupportedFormats.QR_CODE,
+];
+const FORMATOS_NATIVOS = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "qr_code"];
+
+function usarCodigoGuia(texto) {
+  pkgGuia.value = texto.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
+  detenerCamaraGuia();
+}
+
+function detenerDetectorNativoGuia() {
+  if (guiaDetectorTimer) { clearInterval(guiaDetectorTimer); guiaDetectorTimer = null; }
+  guiaDetector = null;
+}
+
+// El lector de la librería decodifica el recuadro a su tamaño en pantalla. En
+// Android, BarcodeDetector lee el frame completo de la cámara (más resolución
+// para códigos 1D); si no existe, el escáner de la librería sigue funcionando.
+async function iniciarDetectorNativoGuia() {
+  if (!("BarcodeDetector" in window)) return;
+  try {
+    const soportados = await BarcodeDetector.getSupportedFormats();
+    const formatos = FORMATOS_NATIVOS.filter(f => soportados.includes(f));
+    if (!formatos.length) return;
+    const video = document.querySelector("#reader-guia video");
+    if (!video) return;
+    guiaDetector = new BarcodeDetector({formats: formatos});
+    guiaDetectorTimer = setInterval(async () => {
+      if (!guiaDetector) return;
+      try {
+        const codigos = await guiaDetector.detect(video);
+        if (codigos.length && codigos[0].rawValue) usarCodigoGuia(codigos[0].rawValue);
+      } catch (err) {}
+    }, 200);
+  } catch (err) {
+    detenerDetectorNativoGuia();
+  }
+}
+
+async function detenerCamaraGuia() {
+  detenerDetectorNativoGuia();
+  if (!escanerGuia) return;
+  const escaner = escanerGuia;
+  escanerGuia = null;
+  try { await escaner.stop(); escaner.clear(); } catch (err) {}
+  document.getElementById("btn-detener-camara-guia").classList.add("hidden");
+  document.getElementById("btn-cam-guia").disabled = false;
+}
+
+const btnCamGuia = document.getElementById("btn-cam-guia");
+if (btnCamGuia) {
+  btnCamGuia.addEventListener("click", async () => {
+    if (escanerGuia) return;
+    try {
+      escanerGuia = new Html5Qrcode("reader-guia", {
+        formatsToSupport: FORMATOS_GUIA,
+      });
+      await escanerGuia.start(
+        {facingMode: "environment", width: {ideal: 1920}, height: {ideal: 1080}},
+        {fps: 10, qrbox: {width: 320, height: 160}},
+        texto => usarCodigoGuia(texto)
+      );
+      btnCamGuia.disabled = true;
+      document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
+      iniciarDetectorNativoGuia();
+    } catch (err) {
+      escanerGuia = null;
+      btnCamGuia.disabled = false;
+      console.error("cámara de guía:", err);
+      const detalle = String(err);
+      let mensaje = "No se pudo iniciar la cámara.";
+      if (detalle.includes("NotAllowedError")) mensaje = "Chrome bloqueó el permiso de cámara para este sitio.";
+      else if (detalle.includes("NotFoundError")) mensaje = "No se encontró una cámara.";
+      else if (detalle.includes("NotReadableError")) mensaje = "Otra aplicación está usando la cámara.";
+      else if (detalle.includes("SecurityError") || detalle.includes("not supported")) mensaje = "Chrome exige HTTPS confiable para usar la cámara.";
+      else if (detalle.includes("OverconstrainedError")) mensaje = "La cámara no admite la resolución solicitada.";
+      alert(mensaje + " Digita el número de guía o toma una foto del código.");
+    }
+  });
+  document.getElementById("btn-detener-camara-guia").addEventListener("click", detenerCamaraGuia);
+}
+
+// Respaldo cuando el navegador no da la cámara en vivo: foto a resolución completa
+async function reducirFotoGuia(bitmap, max = 1600) {
+  const escala = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * escala));
+  canvas.height = Math.max(1, Math.round(bitmap.height * escala));
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.92));
+  return blob ? new File([blob], "guia.jpg", {type: "image/jpeg"}) : null;
+}
+
+async function leerFotoGuia(file) {
+  let bitmap = null;
+  try {
+    try { bitmap = await createImageBitmap(file); } catch (err) { console.warn("foto de guía:", err); }
+
+  // BarcodeDetector sobre la imagen original (Android); evita el reescalado del lector.
+  if (bitmap && "BarcodeDetector" in window) {
+    try {
+      const soportados = await BarcodeDetector.getSupportedFormats();
+      const formatos = FORMATOS_NATIVOS.filter(f => soportados.includes(f));
+      if (formatos.length) {
+        const codigos = await new BarcodeDetector({formats: formatos}).detect(bitmap);
+        if (codigos.length && codigos[0].rawValue) return codigos[0].rawValue;
+      }
+    } catch (err) {
+      console.warn("BarcodeDetector en foto:", err);
+    }
+  }
+
+  const archivos = [];
+  if (bitmap) {
+    try {
+      const reducida = await reducirFotoGuia(bitmap);
+      if (reducida) archivos.push(reducida);
+    } catch (err) {
+      console.warn("reducir foto de guía:", err);
+    }
+  }
+  archivos.push(file);
+
+  for (const archivo of archivos) {
+    let lector = null;
+    try {
+      lector = new Html5Qrcode("reader-guia-archivo", {formatsToSupport: FORMATOS_GUIA});
+      return await lector.scanFile(archivo, false);
+    } catch (err) {
+      console.warn("scanFile de guía:", err);
+    } finally {
+      if (lector) { try { lector.clear(); } catch (err) {} }
+    }
+  }
+    throw new Error("No se pudo leer el código en la foto");
+  } finally {
+    if (bitmap) { try { bitmap.close(); } catch (err) {} }
+  }
+}
+
+const guiaFotoInput = document.getElementById("pkg-guia-foto");
+const btnFotoGuia = document.getElementById("btn-foto-guia");
+if (btnFotoGuia && guiaFotoInput) {
+  btnFotoGuia.addEventListener("click", () => guiaFotoInput.click());
+}
+if (guiaFotoInput) {
+  guiaFotoInput.addEventListener("change", async e => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      usarCodigoGuia(await leerFotoGuia(file));
+    } catch (err) {
+      console.error("lectura de guía en foto:", err);
+      alert("No se pudo leer el código en la foto. Acércate más o digítalo.");
+    }
+  });
+}
 
 pkgInput.addEventListener("input", () => {
   pkgResidentId.value = "";
@@ -93,6 +277,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       tower: document.getElementById("pkg-tercero-torre").value.trim(), apartment: document.getElementById("pkg-tercero-apto").value.trim(),
       celular: document.getElementById("pkg-tercero-celular").value.trim(),
       description: document.getElementById("pkg-desc").value,
+      numero_guia: pkgGuia.value,
       photo_b64: pkgFotoB64,
     })});
     const j = await r.json();
@@ -130,6 +315,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
   const r = await fetch("/api/packages", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
     resident_id: parseInt(pkgResidentId.value, 10),
     description: document.getElementById("pkg-desc").value,
+    numero_guia: pkgGuia.value,
     photo_b64: pkgFotoB64,
   })});
   const j = await r.json();
@@ -154,6 +340,14 @@ document.getElementById("pkg-scan-form").addEventListener("submit", e => {
   const esCorto = raw.length <= 8 && !raw.includes(".");
   buscarPaquete(esCorto ? {code: raw.toUpperCase()} : {token: raw});
   document.getElementById("pkg-code").value = "";
+});
+
+document.getElementById("pkg-guia-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const guia = document.getElementById("pkg-guia-buscar").value.trim();
+  if (!guia) return;
+  buscarPaquete({guia});
+  document.getElementById("pkg-guia-buscar").value = "";
 });
 
 function buscarPaquete(payload) {
@@ -230,6 +424,7 @@ if (editPkgCard && editPkgForm) {
     document.getElementById("edit-p-nombres").value = btn.dataset.nombres || "";
     document.getElementById("edit-p-apellidos").value = btn.dataset.apellidos || "";
     document.getElementById("edit-p-cel").value = btn.dataset.cel || "";
+    document.getElementById("edit-p-guia").value = btn.dataset.guia || "";
     document.getElementById("edit-p-torre").value = btn.dataset.torre || "";
     document.getElementById("edit-p-apto").value = btn.dataset.apto || "";
     document.getElementById("edit-p-desc").value = btn.dataset.desc || "";
@@ -244,6 +439,7 @@ if (editPkgCard && editPkgForm) {
       celular: document.getElementById("edit-p-cel").value,
       tower: document.getElementById("edit-p-torre").value,
       apartment: document.getElementById("edit-p-apto").value,
+      numero_guia: document.getElementById("edit-p-guia").value,
       description: document.getElementById("edit-p-desc").value,
     })});
     const j = await r.json();
