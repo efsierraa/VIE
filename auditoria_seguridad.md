@@ -50,6 +50,8 @@ Para VIE el marco de referencia práctico es doble:
 - **CSRF sin tokens**: los formularios con efectos usan JSON (no enviable cross-site sin CORS) y las cookies son SameSite=Lax. Aceptado para MVP; añadir tokens si algún día hay formularios POST con efectos que no sean JSON.
 - **Códigos cortos adivinables**: 31^6 ≈ 887 millones de combinaciones + un solo uso + vigencia horaria + límite de 60 intentos/10 min por IP. Riesgo residual bajo para el contexto (portería de edificio).
 - **Limitador en memoria**: se reinicia al redeploy. Suficiente con una instancia; con varias, migrar a Redis (documentado en el módulo).
+- **Rate limit detrás del proxy de Render**: la clave es la IP de `request.client`, que puede ser la del proxy y compartir un solo bucket entre todos los usuarios. Aceptado para el piloto; si crece, configurar proxies confiables o separar el límite de login por usuario. No se cambia ahora para no confiar en cabeceras `X-Forwarded-For` falsificables.
+- **Sesiones activas tras cambiar la clave**: el cambio de clave no invalida cookies ya emitidas; viven hasta 12 h. Riesgo residual aceptado para el piloto; se corrige añadiendo una huella de la clave a la cookie firmada.
 
 ## 5. Hallazgos pendientes (política, no código)
 
