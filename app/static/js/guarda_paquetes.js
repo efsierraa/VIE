@@ -58,6 +58,17 @@ document.getElementById("pkg-foto").addEventListener("change", e => cargarFoto(e
 let escanerGuia = null;
 let guiaDetector = null;
 let guiaDetectorTimer = null;
+const FORMATOS_GUIA = [
+  Html5QrcodeSupportedFormats.CODE_128,
+  Html5QrcodeSupportedFormats.CODE_39,
+  Html5QrcodeSupportedFormats.CODE_93,
+  Html5QrcodeSupportedFormats.EAN_13,
+  Html5QrcodeSupportedFormats.EAN_8,
+  Html5QrcodeSupportedFormats.UPC_A,
+  Html5QrcodeSupportedFormats.UPC_E,
+  Html5QrcodeSupportedFormats.ITF,
+  Html5QrcodeSupportedFormats.QR_CODE,
+];
 
 function usarCodigoGuia(texto) {
   pkgGuia.value = texto.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
@@ -110,17 +121,7 @@ if (btnCamGuia) {
     if (escanerGuia) return;
     try {
       escanerGuia = new Html5Qrcode("reader-guia", {
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.CODE_93,
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.EAN_8,
-          Html5QrcodeSupportedFormats.UPC_A,
-          Html5QrcodeSupportedFormats.UPC_E,
-          Html5QrcodeSupportedFormats.ITF,
-          Html5QrcodeSupportedFormats.QR_CODE,
-        ],
+        formatsToSupport: FORMATOS_GUIA,
       });
       await escanerGuia.start(
         {facingMode: "environment", width: {ideal: 1920}, height: {ideal: 1080}},
@@ -133,10 +134,38 @@ if (btnCamGuia) {
     } catch (err) {
       escanerGuia = null;
       btnCamGuia.disabled = false;
-      alert("No se pudo iniciar la cámara. Digita el número de guía.");
+      console.error("cámara de guía:", err);
+      const nombre = err && err.name ? err.name : "";
+      let mensaje = "No se pudo iniciar la cámara.";
+      if (nombre === "NotAllowedError") mensaje = "Chrome bloqueó el permiso de cámara para este sitio.";
+      else if (nombre === "NotFoundError") mensaje = "No se encontró una cámara.";
+      else if (nombre === "NotReadableError") mensaje = "Otra aplicación está usando la cámara.";
+      else if (nombre === "SecurityError") mensaje = "Chrome exige HTTPS confiable para usar la cámara.";
+      else if (nombre === "OverconstrainedError") mensaje = "La cámara no admite la resolución solicitada.";
+      alert(mensaje + " Digita el número de guía o toma una foto del código.");
     }
   });
   document.getElementById("btn-detener-camara-guia").addEventListener("click", detenerCamaraGuia);
+}
+
+// Respaldo cuando el navegador no da la cámara en vivo: foto a resolución completa
+const guiaFotoInput = document.getElementById("pkg-guia-foto");
+if (guiaFotoInput) {
+  guiaFotoInput.addEventListener("change", async e => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    let lector = null;
+    try {
+      lector = new Html5Qrcode("reader-guia-archivo", {formatsToSupport: FORMATOS_GUIA});
+      usarCodigoGuia(await lector.scanFile(file, false));
+    } catch (err) {
+      console.error("lectura de guía en foto:", err);
+      alert("No se pudo leer el código en la foto. Acércate más o digítalo.");
+    } finally {
+      if (lector) { try { lector.clear(); } catch (err) {} }
+    }
+  });
 }
 
 pkgInput.addEventListener("input", () => {

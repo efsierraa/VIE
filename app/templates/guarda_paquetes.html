@@ -76,7 +76,10 @@
     </label>
     <div class="row">
       <button id="btn-cam-guia" type="button">Escanear código de barras</button>
+      <label class="button" for="pkg-guia-foto">Tomar foto del código</label>
     </div>
+    <input type="file" id="pkg-guia-foto" accept="image/*" capture="environment" class="hidden">
+    <div id="reader-guia-archivo" class="hidden"></div>
     <div class="camara-contenedor">
       <div id="reader-guia" class="reader"></div>
       <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
