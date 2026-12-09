@@ -76,15 +76,12 @@
     </label>
     <div class="row">
       <button id="btn-cam-guia" type="button">Escanear código de barras</button>
-      <button id="btn-foto-guia" type="button">Tomar foto del código</button>
     </div>
-    <input type="file" id="pkg-guia-foto" accept="image/*" capture="environment" class="hidden">
-    <div id="reader-guia-archivo" class="hidden"></div>
     <div class="camara-contenedor">
       <div id="reader-guia" class="reader"></div>
       <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
     </div>
-    <p class="hint">Acerca la cámara hasta que el código ocupe el ancho del recuadro. Lee Code128, EAN-13 y QR; si no puede, digítala.</p>
+    <p class="hint">Apunta la cámara al código de barras: se lee en tiempo real. Si no puede, digítalo.</p>
     <label>Descripción (opcional)
       <input id="pkg-desc" maxlength="200" placeholder="Ej: caja Amazon, farmacia">
     </label>
