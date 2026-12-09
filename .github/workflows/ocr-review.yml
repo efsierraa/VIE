@@ -103,5 +103,7 @@ jobs:
           language: Spanish
           effort: medium
           max_tokens_budget: '2000000'
+          # OpenCode Go exige un ID de sesión estable por conversación.
+          llm_extra_headers: x-opencode-session=ocr-${{ github.event.pull_request.number || github.run_id }}
           base_ref: ${{ steps.pr-context.outputs.base_ref }}
           head_sha: ${{ steps.pr-context.outputs.head_sha }}

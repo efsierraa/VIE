@@ -100,6 +100,8 @@ Cada push y cada PR ejecutan `pytest` y `pip-audit` en [`.github/workflows/ci.ym
 
 Sin esas credenciales el job de OCR se omite con un aviso y el CI sigue en verde. También se puede relanzar la revisión comentando `/open-code-review` en un PR.
 
+Si usas **OpenCode Go**, el endpoint es `https://opencode.ai/inference/go/openai/v1/chat/completions`, el modelo `deepseek-v4.1-flash` y `OCR_LLM_USE_ANTHROPIC=false`. Crea una **service account key** en OpenCode Console para CI. El workflow ya envía el header `x-opencode-session` que Go requiere.
+
 ## Despliegue gratuito
 
 El repo incluye [`render.yaml`](render.yaml): Render lee ese archivo y crea el servicio solo. La base de datos va en **Neon** (Postgres gratuito permanente).
