@@ -201,6 +201,7 @@ async def lifespan(app: FastAPI):
         api.auto_finalizar_visitas(db)  # salida automática de visitas cuyo QR ya expiró
         api.asignar_codigos_faltantes(db)  # paquetes viejos sin código (tercero pre-QR)
         api.purgar_visitas_antiguas(db)  # SOC2/CC + habeas data: retención 12 meses
+        api.purgar_paquetes_antiguos(db)  # misma retención para paquetes terminales
         api.autoconfirmar_paquetes(db)  # regla de 30 días: entregados sin confirmar
     yield
 

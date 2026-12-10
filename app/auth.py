@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import os
 
 import bcrypt
@@ -10,7 +12,8 @@ from app.models import User
 
 SESSION_COOKIE = "vie_session"
 SESSION_MAX_AGE = 12 * 3600  # 12 horas
-_serializer = URLSafeTimedSerializer(os.environ.get("VIE_SECRET", "dev-secret-change-me"), salt="vie-session-v1")
+SECRET = os.environ.get("VIE_SECRET", "dev-secret-change-me")
+_serializer = URLSafeTimedSerializer(SECRET, salt="vie-session-v1")
 
 # Pre-autenticación 2FA: corta (5 min), no autoriza nada por sí sola
 PRE2FA_COOKIE = "vie_pre2fa"
@@ -59,10 +62,15 @@ def verify_password(plain: str, password_hash: str) -> bool:
         return False
 
 
-def create_session(response, user_id: int) -> None:
+def _version_sesion(user: User) -> str:
+    """Huella de la clave: cambiar la clave invalida las cookies ya emitidas."""
+    return hmac.new(SECRET.encode(), user.password_hash.encode(), hashlib.sha256).hexdigest()[:16]
+
+
+def create_session(response, user: User) -> None:
     response.set_cookie(
         SESSION_COOKIE,
-        _serializer.dumps({"uid": user_id}),
+        _serializer.dumps({"uid": user.id, "sv": _version_sesion(user)}),
         max_age=SESSION_MAX_AGE,
         httponly=True,
         samesite="lax",
@@ -83,7 +91,12 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
     except BadSignature:
         return None
     user = db.get(User, data.get("uid"))
-    return user if user and user.active else None
+    if user is None or not user.active:
+        return None
+    version = data.get("sv")
+    if not isinstance(version, str) or not hmac.compare_digest(version, _version_sesion(user)):
+        return None
+    return user
 
 
 def require_api(*roles):
