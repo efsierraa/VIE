@@ -33,7 +33,7 @@ Probablemente la función de mayor utilidad de VIE en el día a día: recepción
 3. En portería el residente muestra el QR → el guarda **ve la foto** → busca el paquete → **"Marcar entregado"**. Si la entrega se hizo **escaneando el reclamo firmado**, queda registrada como **verificada por QR** (metodo_entrega): ante una disputa exonera al celador, y el guarda no puede generar ese QR (solo el residente y administración lo emiten — [docs/entrega-qr.md](docs/entrega-qr.md)).
 4. El residente **confirma la recepción** (o marca "No lo recibí" → queda en disputa para administración).
 5. Si no confirma en **30 días**, el paquete se **autoconfirma**; su app le muestra un **recordatorio en tiempo real** con los días que le quedan (cerrable, regla completa en [docs/paquetes-confirmacion.md](docs/paquetes-confirmacion.md)); administración inspecciona los pendientes desde el dashboard e historial.
-6. Las fotos de paquetes entregados se **borran solas 30 días después** de la entrega; las de paquetes pendientes se conservan hasta entregarse. Los registros completos quedan en el historial y en el Excel.
+6. Las fotos de paquetes entregados se **borran solas 30 días después** de la entrega; las de paquetes pendientes se conservan hasta entregarse. Los **registros de paquetes entregados, confirmados o cancelados se purgan a los 12 meses** (igual que las visitas).
 
 ### Paquetes para alguien NO registrado
 
@@ -82,12 +82,12 @@ Abrir http://127.0.0.1:8000
 | `VIE_DATABASE_URL` | URL SQLAlchemy | `sqlite:///./vie.db` |
 | `VIE_SECRET` | Secreto para firmar QR y sesiones | `dev-secret-change-me` (¡cámbialo!) |
 | `VIE_COOKIE_SECURE` | `1` para cookies solo por HTTPS (producción) | `0` |
-| `VIE_RETENTION_MONTHS` | Meses de visitas finalizadas/canceladas antes de purgar | `12` |
+| `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas y paquetes terminales | `12` |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP a admin; `0` solo tests | `1` |
 
 ## CI
 
-Cada push y cada PR ejecutan `pytest` y `pip-audit` en [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+Cada push y cada PR ejecutan `pytest` y `pip-audit` (bloqueante) en [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Las actions están fijadas por SHA y Dependabot activa auto-merge en sus PRs; el merge espera la aprobación y el CI.
 
 [OpenCodeReview](https://open-codereview.ai/) revisa además el diff del PR y publica los hallazgos como comentarios (`.github/workflows/ocr-review.yml`). Para activarlo, configura en GitHub → *Settings → Secrets and variables → Actions*:
 
@@ -170,7 +170,7 @@ Listo: entra a `https://vie-XXXX.onrender.com` con esa cuenta y crea los residen
 - Claves con bcrypt (mínimo 8), sesiones firmadas con expiración, autorización por rol y por propietario
 - 2FA TOTP obligatorio para admin ([guía](docs/2fa-admin.md)), QR firmados con HMAC (sal separada), un solo uso
 - Limitador de fuerza bruta, cabeceras de seguridad (CSP, HSTS...), fotos validadas y sin EXIF
-- Logs JSON, `/health`, retención 12m visitas + 30d fotos, CI con pytest + pip-audit, respaldos verificados
+- Logs JSON, `/health`, retención 12m visitas/paquetes + 30d fotos, CI con pytest + pip-audit, respaldos verificados
 
 Auditoría completa y mapeo a SOC 2 / Ley 1581 en [auditoria_seguridad.md](auditoria_seguridad.md). Cómo reportar una vulnerabilidad: [SECURITY.md](SECURITY.md).
 

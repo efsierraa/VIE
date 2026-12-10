@@ -1,0 +1,23 @@
+name: Dependabot auto-merge
+
+# Activa auto-merge en PRs de Dependabot. La rama main exige revisión, así que
+# el merge ocurre cuando el PR esté aprobado y el CI en verde; este workflow no
+# salta la protección de rama.
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Activar auto-merge
+        run: gh pr merge --auto --squash --delete-branch "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

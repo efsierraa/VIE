@@ -1342,6 +1342,37 @@ def purgar_visitas_antiguas(db: Session, meses: int | None = None) -> int:
     return n
 
 
+def purgar_paquetes_antiguos(db: Session, meses: int | None = None) -> int:
+    """Habeas data: purga paquetes terminales con más de N meses.
+
+    Solo estados terminales (entregado/confirmado/cancelado); en_porteria y
+    disputa se conservan. La foto ya se borra a los 30 días de la entrega.
+    """
+    import os as _os
+
+    if meses is None:
+        try:
+            meses = int(_os.environ.get("VIE_RETENTION_MONTHS", "12"))
+        except ValueError:
+            meses = 12
+    corte = utcnow() - timedelta(days=30 * meses)
+    viejos = (
+        db.query(Package)
+        .filter(
+            Package.status.in_(("entregado", "confirmado", "cancelado")),
+            Package.created_at < corte,
+        )
+        .all()
+    )
+    n = len(viejos)
+    for p in viejos:
+        db.delete(p)
+    if n:
+        db.commit()
+        log.info("retencion_paquetes_purgados=%s meses=%s corte=%s", n, meses, corte.isoformat())
+    return n
+
+
 def autoconfirmar_paquetes(db: Session) -> int:
     """Regla de autoconfirmación: un paquete 'entregado' que el residente no
     confirma en DIAS_AUTOCONFIRMACION días se confirma solo (confirmed_at = ahora).
@@ -1398,8 +1429,9 @@ def ejecutar_retencion(
 ):
     """Ejecución manual de la purga de retención (la automática corre al arrancar)."""
     n = purgar_visitas_antiguas(db)
-    log.info("retencion_manual por=%s purgadas=%s", admin.username, n)
-    return {"ok": True, "purgadas": n}
+    m = purgar_paquetes_antiguos(db)
+    log.info("retencion_manual por=%s purgadas=%s paquetes=%s", admin.username, n, m)
+    return {"ok": True, "purgadas": n, "paquetes_purgados": m}
 
 
 @router.get("/packages/{package_uuid}/foto")

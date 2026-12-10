@@ -348,7 +348,7 @@ def login(
         return response
     log.info("login_ok usuario=%s", user.username)
     response = RedirectResponse(HOME[user.role], status_code=303)
-    create_session(response, user.id)
+    create_session(response, user)
     return response
 
 
@@ -409,7 +409,7 @@ def login_2fa(
         )
     log.info("login_2fa_ok usuario=%s", user.username)
     response = RedirectResponse(HOME[user.role], status_code=303)
-    create_session(response, user.id)
+    create_session(response, user)
     clear_pre2fa(response)
     return response
 
@@ -467,7 +467,7 @@ def login_2fa_setup(
     response = templates.TemplateResponse(
         request, "login_2fa_respaldo.html", {"user": user, "codigos": respaldo}
     )
-    create_session(response, user.id)
+    create_session(response, user)
     clear_pre2fa(response)
     return response
 

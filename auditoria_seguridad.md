@@ -23,13 +23,13 @@ Para VIE el marco de referencia práctico es doble:
 | Control | Evidencia en el código | Criterio SOC 2 |
 |---|---|---|
 | Claves con hash bcrypt (nunca en texto plano) | `app/auth.py` | CC6.1 |
-| Sesiones firmadas: HttpOnly, SameSite=Lax, Secure en producción, expiración 12 h | `app/auth.py` | CC6.1 |
+| Sesiones firmadas: HttpOnly, SameSite=Lax, Secure en producción, expiración 12 h; atadas a una huella de la clave para invalidarlas al cambiarla | `app/auth.py` | CC6.1 |
 | Autorización por rol (admin/guarda/residente/piscina) y por propietario del recurso — sin IDOR: residente solo accede a sus visitas/paquetes; el rol piscina solo registra entradas y salidas del área común | `app/auth.py`, routers | CC6.2, CC6.3 |
 | QR firmados con HMAC; **sal separada por dominio** (visita ≠ paquete); un solo uso verificado en BD; vigencia en BD, no en el papel | `app/security.py`, `api.py` | CC6.1, CC6.7 |
 | Consultas parametrizadas con ORM (sin inyección SQL); SQL crudo solo en migraciones con cadenas fijas | `app/database.py`, `main.py` | CC7.1 |
 | HTTPS obligatorio (Render) + cookies Secure en producción + TLS hacia la base (Neon `sslmode=require`) | `render.yaml`, `database.py` | CC6.6 |
 | Datos mínimos: identificación del visitante opcional; visitantes no crean cuentas; el rol piscina se crea sin torre ni apartamento | `api.py` | C8.1 (privacidad) |
-| Retención: fotos de paquetes entregados se borran a los 30 días (automático); registros sin datos sensibles permanecen auditables | `api.py::limpiar_fotos_vencidas` | C8.1 |
+| Retención: fotos de paquetes entregados se borran a los 30 días; visitas y paquetes terminales se purgan a los 12 meses (automático) | `api.py::limpiar_fotos_vencidas`, `purgar_visitas_antiguas`, `purgar_paquetes_antiguos` | C8.1 |
 | Secretos por variables de entorno, nunca en el repo; `generateValue` en Render | `security.py`, `render.yaml` | CC6.1 |
 | Plan de contingencia operativo si el servicio cae (método manual de siempre) | `pitch.md`, README | A1.3 (disponibilidad) |
 
@@ -42,7 +42,7 @@ Para VIE el marco de referencia práctico es doble:
 | H3 | Media | Sin cabeceras de seguridad (CSP, nosniff, frame-options...) | Middleware en `main.py`: CSP estricta, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy (cámara solo misma origen), HSTS en producción |
 | H4 | Media | JavaScript inline en plantillas impedía una CSP sin `unsafe-inline` | Todo el JS movido a `/static/js/*.js` con `defer`; el CDN del escáner va con **SRI** (integridad verificada) |
 | H5 | Media | Política de claves débil (mínimo 6) | Mínimo **8** en API, formularios y CSV; documentado |
-| H6 | Media | Secreto por defecto (`dev-secret-change-me`) operaba en silencio si no se configuraba | Warning en el log al arrancar con el secreto por defecto |
+| H6 | Media | Secreto por defecto (`dev-secret-change-me`) operaba en silencio si no se configuraba | El arranque falla sin `VIE_SECRET`; `VIE_DEV=1` permite el modo local explícito |
 | H7 | Media | Cero trazabilidad de eventos de seguridad | Logging estructurado: logins fallidos/exitosos, cambios y asignaciones de clave, altas/bajas de cuentas, importaciones CSV, entregas y cancelaciones de paquetes |
 
 ## 4. Riesgos aceptados con justificación
@@ -51,17 +51,15 @@ Para VIE el marco de referencia práctico es doble:
 - **Códigos cortos adivinables**: 31^6 ≈ 887 millones de combinaciones + un solo uso + vigencia horaria + límite de 60 intentos/10 min por IP. Riesgo residual bajo para el contexto (portería de edificio).
 - **Limitador en memoria**: se reinicia al redeploy. Suficiente con una instancia; con varias, migrar a Redis (documentado en el módulo).
 - **Rate limit detrás del proxy de Render**: la clave es la IP de `request.client`, que puede ser la del proxy y compartir un solo bucket entre todos los usuarios. Aceptado para el piloto; si crece, configurar proxies confiables o separar el límite de login por usuario. No se cambia ahora para no confiar en cabeceras `X-Forwarded-For` falsificables.
-- **Sesiones activas tras cambiar la clave**: el cambio de clave no invalida cookies ya emitidas; viven hasta 12 h. Riesgo residual aceptado para el piloto; se corrige añadiendo una huella de la clave a la cookie firmada.
 
 ## 5. Hallazgos pendientes (política, no código)
 
 | Pendiente | Recomendación |
 |---|---|
-| Historial de visitas se conserva indefinido | Administración define retención (sugerido: 12-24 meses) y se añade purga automática |
 | Backups: Neon gratuito incluye restauración puntual (PITR) | Probar una restauración real cada trimestre y documentarla |
-| Dependencias | Dependabot semanal activado (`​.github/dependabot.yml`); añadir `pip-audit` a CI cuando exista |
+| Dependencias | Dependabot + `pip-audit` bloqueante; actions fijadas por SHA y auto-merge de Dependabot tras aprobación |
 | Cuentas inactivas | Revisión trimestral por administración (la app ya permite desactivar) |
-| 2FA para administradores | Roadmap futuro |
+| 2FA | Obligatorio para administración; opcional para los demás roles y exigido si se activa |
 | Monitoreo | Revisar los logs de Render semanalmente (7 días de retención en el plan gratis) |
 
 ## 6. Camino para formalizar SOC 2 (si algún día se exige)

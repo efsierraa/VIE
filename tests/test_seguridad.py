@@ -111,3 +111,15 @@ def test_foto_con_demasiados_pixeles_rechazada():
     data_uri = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
     with pytest.raises(ValueError, match="píxeles"):
         decodificar_foto(data_uri)
+
+
+def test_cambiar_clave_invalida_sesiones_activas(client):
+    login(client, "guarda1")
+    assert client.cookies.get("vie_session")
+
+    r = client.post("/api/me/password", json={"actual": "clave123", "nueva": "clave123"})
+    assert r.status_code == 200
+
+    # La cookie anterior ya no sirve; hay que volver a iniciar sesión.
+    assert client.get("/api/packages/mine").status_code == 401
+    login(client, "guarda1")
