@@ -35,7 +35,7 @@ def normalizar_email(valor: str | None) -> str | None:
         not separador
         or not local
         or not dominio
-        or "@" in local
+        or "@" in local  # rpartition deja los @ anteriores en la parte local
         or any(ch.isspace() for ch in correo)
         or len(etiquetas) < 2
         or any(not etiqueta for etiqueta in etiquetas)

@@ -243,6 +243,10 @@ def _crear_usuario(
         raise ValueError("Un residente requiere torre y apartamento")
     if db.query(User).filter(User.conjunto_id == conjunto_id, User.username == username).first():
         raise ValueError(f"El usuario '{username}' ya existe en este conjunto")
+    try:
+        celular = normalizar_celular(celular)
+    except ContactoInvalido as exc:
+        raise ValueError(str(exc)) from exc
     user = User(
         username=username,
         password_hash=hash_password(password),
@@ -252,7 +256,7 @@ def _crear_usuario(
         conjunto_id=conjunto_id,
         tower=tower,
         apartment=apartment,
-        celular=normalizar_celular(celular),
+        celular=celular,
     )
     db.add(user)
     db.commit()
@@ -947,7 +951,10 @@ def editar_cuenta(
         raise HTTPException(400, "Torre o apartamento demasiado largos")
     if user.role == "residente" and not (tower and apartment):
         raise HTTPException(400, "Un residente requiere torre y apartamento")
-    celular = normalizar_celular(data.celular)
+    try:
+        celular = normalizar_celular(data.celular)
+    except ContactoInvalido as exc:
+        raise HTTPException(400, str(exc)) from exc
 
     cambios = []
     pares = (
@@ -1421,7 +1428,9 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
         query = query.filter(Package.conjunto_id == conjunto_id)
     viejos = query.all()
     n = len(viejos)
-    try:
+    # Savepoint: si la purga falla, no revierte cambios ajenos que compartan
+    # la sesión (por ejemplo, visitas purgadas antes en el mismo request).
+    with db.begin_nested():
         # El log de avisos guarda el destinatario: se borra antes que su
         # paquete, en lotes para no superar el límite de parámetros de SQLite.
         # El orden deja la purga correcta aunque el FK con CASCADE no esté
@@ -1433,12 +1442,8 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
             )
         for p in viejos:
             db.delete(p)
-        if n:
-            db.commit()
-    except Exception:
-        db.rollback()
-        raise
     if n:
+        db.commit()
         log.info("retencion_paquetes_purgados=%s meses=%s corte=%s", n, meses, corte.isoformat())
     return n
 

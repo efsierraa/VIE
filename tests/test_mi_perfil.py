@@ -67,4 +67,4 @@ def test_mi_perfil_datos_solo_lectura(client):
     assert "Mis datos" in page
     assert "Residencia:" in page  # para el residente su torre·apto es su residencia, no un destino
     assert "los actualiza administración" in page
-    assert 'id="cel-form"' in page  # su celular sí se edita
+    assert 'id="contacto-form"' in page  # su celular sí se edita

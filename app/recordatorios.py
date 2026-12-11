@@ -30,7 +30,7 @@ from urllib.request import Request, urlopen
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular, normalizar_email
+from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_email
 from app.database import SessionLocal
 from app.models import NotificationLog, Package, User
 from app.utils import BOGOTA, utcnow
@@ -128,7 +128,11 @@ class AdaptadorEmail:
 
 
 class AdaptadorWhatsApp:
-    """API de Twilio para WhatsApp. Requiere Account SID, token y remitente."""
+    """API de Twilio para WhatsApp. Requiere Account SID, token y remitente.
+
+    `modo` solo etiqueta el intento en modo seco; no cambia la URL ni el
+    comportamiento del envío.
+    """
 
     def __init__(self, *, sid: str = "", token: str = "", remitente: str = "", modo: str = "sandbox"):
         self.sid = sid
@@ -153,11 +157,11 @@ class AdaptadorWhatsApp:
         crudo = (valor or "").strip()
         if crudo.lower().startswith("whatsapp:"):
             crudo = crudo[len("whatsapp:") :].strip()
-        try:
-            digitos = normalizar_celular(crudo)
-        except ContactoInvalido:
-            return ""
-        if not digitos or len(digitos) < 10:
+        # El remitente es un número de Twilio con indicativo; no se aplica la
+        # regla colombiana de `normalizar_celular` (un 10 dígitos de EE. UU.
+        # no debe convertirse en +57...).
+        digitos = "".join(ch for ch in crudo if ch.isdigit())
+        if not 11 <= len(digitos) <= 15:
             return ""
         return f"whatsapp:+{digitos}"
 
@@ -246,7 +250,12 @@ def texto_paquetes(paquetes: list[Package]) -> tuple[str, str]:
 
 
 def _destinatarios(residente: User) -> dict[str, str]:
-    """Contactos normalizados; un valor histórico inválido apaga su canal."""
+    """Contactos listos para cada canal.
+
+    Un valor histórico inválido apaga ese canal y se registra; el barrido
+    sigue con el resto. `ContactoInvalido` se captura aquí a propósito: el
+    envío es best effort y no debe detener a los demás residentes.
+    """
     destinos = {}
     for canal, valor, normalizar in (
         (CANAL_EMAIL, residente.email, normalizar_email),
@@ -308,7 +317,12 @@ def _detalle_error(exc: Exception) -> str:
         return f"SMTPException: {type(exc).__name__}"
     if isinstance(exc, OSError):
         return f"{type(exc).__name__}: error de red"
-    return f"{type(exc).__name__}: {exc}"[:500]
+    if isinstance(exc, RuntimeError) and str(exc).startswith(
+        ("Twilio respondió ", "Twilio no respondió: ")
+    ):
+        # Mensajes propios del adaptador: ya vienen sin destinatario ni URL.
+        return str(exc)
+    return type(exc).__name__
 
 
 def _reclamar(
@@ -344,17 +358,19 @@ def _reclamar(
                 db.add(fila)
                 db.flush()
         except IntegrityError:
-            # El savepoint ya se revirtió. Solo es un duplicado real si la
-            # clave intentada ya existe; un FK o un NOT NULL debe verse.
-            claves = {f.clave_unica for f in filas}
-            claves.add(fila.clave_unica)
-            existentes = {
-                clave
-                for (clave,) in db.query(NotificationLog.clave_unica)
-                .filter(NotificationLog.clave_unica.in_(claves))
-                .all()
-            }
-            if existentes != claves:
+            # El savepoint ya se revirtió, pero la instancia fallida puede
+            # seguir en `session.new`; se expulsa antes de consultar para que
+            # el autoflush no la reinserte. Solo se omite si la clave ya
+            # existe; un FK o un NOT NULL se propaga.
+            clave = fila.clave_unica
+            if fila in db:
+                db.expunge(fila)
+            existe = (
+                db.query(NotificationLog.id)
+                .filter(NotificationLog.clave_unica == clave)
+                .first()
+            )
+            if existe is None:
                 raise
             omitidos += 1
             continue
@@ -465,7 +481,7 @@ async def enviar_a_residente(
             )
         else:
             try:
-                _marcar(db, filas, ESTADO_ENVIADO, ahora=utcnow())
+                _marcar(db, filas, ESTADO_ENVIADO, ahora=momento)
             except Exception:
                 db.rollback()
                 log.exception(
@@ -512,7 +528,9 @@ async def enviar_recordatorios(
 
     Precarga paquetes, residentes y avisos recientes en tres consultas; los
     commits de reclamo por residente quedan acotados y el event loop no paga
-    una consulta por cada paquete en portería.
+    una consulta por cada paquete en portería. Cada residente se confirma
+    antes de pasar al siguiente: el rollback de uno no descarta el trabajo ya
+    confirmado de los anteriores.
     """
     propia = db is None
     if propia:

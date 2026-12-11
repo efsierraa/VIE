@@ -236,7 +236,7 @@ def test_un_canal_fallido_no_impide_el_otro(monkeypatch, residente):
             for fila in db.query(NotificationLog).filter(NotificationLog.package_id == pid).all()
         }
         assert filas["email"].estado == "error"
-        assert "fallo simulado" in filas["email"].error
+        assert filas["email"].error == "RuntimeError"
         assert filas["whatsapp"].estado == "enviado"
     assert len(whatsapp.envios) == 1
 
@@ -574,7 +574,7 @@ def test_fallo_de_red_no_rompe_el_registro(client, monkeypatch, crear_residente)
         paquete = db.query(Package).filter(Package.resident_id == uid).first()
         filas = db.query(NotificationLog).filter(NotificationLog.package_id == paquete.id).all()
         assert {fila.estado for fila in filas} == {"error"}
-        assert all("fallo simulado" in fila.error for fila in filas)
+        assert all(fila.error == "RuntimeError" for fila in filas)
 
 
 def test_email_en_mi_perfil(client, crear_residente):
@@ -666,6 +666,18 @@ def test_lifespan_cancela_el_barrido(monkeypatch):
     with TestClient(main_mod.app) as cliente:
         assert cliente.get("/health").status_code == 200
     assert cancelado == [True]
+
+
+def test_remitente_whatsapp_exige_indicativo():
+    assert recordatorios.AdaptadorWhatsApp(
+        sid="AC123", token="secreto", remitente="+14155238886"
+    ).remitente == "whatsapp:+14155238886"
+    assert recordatorios.AdaptadorWhatsApp(
+        sid="AC123", token="secreto", remitente="+573001234567"
+    ).remitente == "whatsapp:+573001234567"
+    assert recordatorios.AdaptadorWhatsApp(
+        sid="AC123", token="secreto", remitente="3001234567"
+    ).remitente == ""
 
 
 def test_adaptador_whatsapp_construye_la_peticion(monkeypatch):

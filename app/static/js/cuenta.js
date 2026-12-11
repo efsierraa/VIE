@@ -9,16 +9,20 @@ form.addEventListener("submit", async e => {
   else alert(j.detail || "Error cambiando la clave");
 });
 
-const celForm = document.getElementById("cel-form");
-if (celForm) celForm.addEventListener("submit", async e => {
+const contactoForm = document.getElementById("contacto-form");
+if (contactoForm) contactoForm.addEventListener("submit", async e => {
   e.preventDefault();
-  const celular = celForm.querySelector("input[name=celular]").value.trim();
-  const email = celForm.querySelector("input[name=email]")?.value.trim() ?? "";
+  const celular = contactoForm.querySelector("input[name=celular]").value.trim();
+  const email = contactoForm.querySelector("input[name=email]").value.trim();
   try {
     const r = await fetch("/api/perfil", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({celular, email})});
     const j = await r.json();
-    if (r.ok && j.ok) alert("Contacto guardado.");
-    else alert(j.detail || "Error guardando el contacto");
+    if (r.ok && j.ok) {
+      // El backend normaliza el celular (prefijo 57) y el correo (minúsculas).
+      contactoForm.querySelector("input[name=celular]").value = j.celular ?? "";
+      contactoForm.querySelector("input[name=email]").value = j.email ?? "";
+      alert("Contacto guardado.");
+    } else alert(j.detail || "Error guardando el contacto");
   } catch {
     alert("No se pudo guardar el contacto. Revisa tu conexión e inténtalo de nuevo.");
   }
