@@ -16,8 +16,10 @@ function idObligatorio(valor) {
 }
 
 function rutaPropia(ruta) {
-  return typeof ruta === "string" && ruta.startsWith("/") && !ruta.startsWith("//");
+  return typeof ruta === "string" && ruta.startsWith("/invitacion/") && !ruta.startsWith("/invitacion//");
 }
+
+const AVISO_ENLACE_PENDIENTE = "Hay un enlace de invitación sin copiar; se perderá. ¿Continuar?";
 
 async function pedir(url, metodo, cuerpo) {
   let respuesta;
@@ -58,10 +60,10 @@ async function guardar(url, metodo, cuerpo) {
 
 function mostrarInvitacion(ruta) {
   // Solo rutas relativas propias: nada de esquemas ni hosts externos.
-  if (!rutaPropia(ruta)) return;
+  if (!rutaPropia(ruta)) return false;
   const caja = document.getElementById("invitacion-box");
   const enlace = document.getElementById("invitacion-url");
-  if (!caja || !enlace) return;
+  if (!caja || !enlace) return false;
   const ancla = document.createElement("a");
   ancla.className = "link-largo";
   ancla.href = ruta;
@@ -70,6 +72,7 @@ function mostrarInvitacion(ruta) {
   caja.dataset.ruta = ruta;
   caja.hidden = false;
   caja.scrollIntoView({block: "center"});
+  return true;
 }
 
 function olvidarPendiente() {
@@ -89,7 +92,9 @@ function entregarInvitacion(ruta) {
     sessionStorage.setItem(CLAVE_INVITACION, ruta);
   } catch (error) {
     olvidarPendiente();
-    mostrarInvitacion(ruta);
+    if (!mostrarInvitacion(ruta)) {
+      alert("No se pudo mostrar el enlace de invitación; genera uno nuevo.");
+    }
     return;
   }
   location.reload();
@@ -174,7 +179,7 @@ document.addEventListener("submit", async evento => {
     if (form.dataset.accion === "admin") {
       const conjuntoId = idObligatorio(form.dataset.conjunto);
       if (!conjuntoId) return;
-      if (hayPendiente() && !confirm("Hay un enlace de invitación sin copiar; se perderá. ¿Continuar?")) return;
+      if (hayPendiente() && !confirm(AVISO_ENLACE_PENDIENTE)) return;
       const respuesta = await pedir(`/api/plataforma/conjuntos/${conjuntoId}/admins`, "POST", {
         nombres: datos.nombres,
         apellidos: datos.apellidos,
@@ -224,7 +229,7 @@ document.addEventListener("click", async evento => {
     if (boton.dataset.accion === "invitar") {
       const adminId = idObligatorio(boton.dataset.id);
       if (!adminId) return;
-      if (hayPendiente() && !confirm("Hay un enlace de invitación sin copiar; se perderá. ¿Continuar?")) return;
+      if (hayPendiente() && !confirm(AVISO_ENLACE_PENDIENTE)) return;
       const aviso = boton.dataset.activoActual === "1"
         ? "Se invalida el enlace anterior; la cuenta queda pendiente y pierde el segundo factor (2FA). ¿Continuar?"
         : "Se invalida el enlace anterior y se genera uno nuevo. ¿Continuar?";

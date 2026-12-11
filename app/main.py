@@ -164,9 +164,10 @@ def _sembrar_conjunto_legado() -> int | None:
             choque = conn.execute(
                 text(
                     "SELECT id, name, code FROM conjuntos "
-                    "WHERE lower(name) = lower(:n) OR lower(code) = :k LIMIT 1"
+                    "WHERE lower(name) = lower(:n) OR lower(code) = :k OR organization_id = :o "
+                    "LIMIT 1"
                 ),
-                {"n": nombre_conj, "k": codigo},
+                {"n": nombre_conj, "k": codigo, "o": org_id},
             ).first()
             if choque is not None:
                 raise RuntimeError(
@@ -214,19 +215,16 @@ def _migrar_multiconjunto() -> None:
             )
         # Nombres de tabla fijos en esta lista: no hay entrada externa en el SQL.
         with engine.begin() as conn:
-            for tabla, condicion in (
-                ("visits", "conjunto_id IS NULL"),
-                ("packages", "conjunto_id IS NULL"),
-                ("pool_access", "conjunto_id IS NULL"),
-                ("edit_logs", "conjunto_id IS NULL"),
-                ("users", "conjunto_id IS NULL AND role <> :rol"),
+            for tabla, condicion, extra in (
+                ("visits", "conjunto_id IS NULL", {}),
+                ("packages", "conjunto_id IS NULL", {}),
+                ("pool_access", "conjunto_id IS NULL", {}),
+                ("edit_logs", "conjunto_id IS NULL", {}),
+                ("users", "conjunto_id IS NULL AND role <> :rol", {"rol": ROLE_SUPERADMIN}),
             ):
-                parametros = {"c": conjunto_id}
-                if ":rol" in condicion:
-                    parametros["rol"] = ROLE_SUPERADMIN
                 conn.execute(
                     text(f"UPDATE {tabla} SET conjunto_id = :c WHERE {condicion}"),
-                    parametros,
+                    {"c": conjunto_id, **extra},
                 )
         _vie_log.info("multiconjunto_backfill conjunto=%s filas=%s", conjunto_id, pendientes)
 

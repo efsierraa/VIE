@@ -9,6 +9,8 @@ if (formInvitacion) {
     if (clave !== null && repetir !== null && clave !== repetir) {
       evento.preventDefault();
       alert("Las claves no coinciden");
+      const campo = formInvitacion.querySelector("input[name=repetir]");
+      if (campo) campo.focus();
       return;
     }
     // Un doble clic gastaría el enlace en dos POST; el segundo daría error.

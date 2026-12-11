@@ -359,7 +359,7 @@ def login_page(
 ):
     user = current_user_or_none(request, db)
     if user:
-        return RedirectResponse(HOME[user.role], status_code=303)
+        return RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
     codigo = normalizar_codigo(conjunto)
     if not CODIGO_RE.fullmatch(codigo):
         codigo = leer_conjunto(request)
@@ -379,7 +379,7 @@ def _codigo_de(user: User) -> str:
     """Código que se recuerda en la cookie: sale de la cuenta, no del formulario."""
     if user.conjunto_id and user.conjunto is not None:
         return user.conjunto.code
-    return CODIGO_PLATAFORMA
+    return CODIGO_PLATAFORMA if user.role == ROLE_SUPERADMIN else ""
 
 
 def _usuario_de_login(db: Session, codigo: str, username: str) -> User | None:
@@ -453,7 +453,7 @@ def login(
         create_pre2fa(response, user.id)
         return response
     log.info("login_ok usuario=%s conjunto=%s", user.username, codigo)
-    response = RedirectResponse(HOME[user.role], status_code=303)
+    response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
     create_session(response, user)
     recordar_conjunto(response, _codigo_de(user))
     return response
@@ -521,7 +521,7 @@ def login_2fa(
             request, "login_2fa.html", {"user": None, "error": "Código incorrecto"}
         )
     log.info("login_2fa_ok usuario=%s", user.username)
-    response = RedirectResponse(HOME[user.role], status_code=303)
+    response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
     create_session(response, user)
     clear_pre2fa(response)
     recordar_conjunto(response, _codigo_de(user))
