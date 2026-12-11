@@ -5,10 +5,10 @@
 
 <section class="card">
   <div class="tipo-links">
-    <a class="small {{ 'activa' if tipo == 'ingresos' else '' }}" href="/admin/historial?tipo=ingresos&fecha={{ f_fecha }}&estado={{ f_estado }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Ingresos</a>
-    <a class="small {{ 'activa' if tipo == 'paquetes' else '' }}" href="/admin/historial?tipo=paquetes&fecha={{ f_fecha }}&estado={{ f_estado }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Paquetes</a>
-    <a class="small {{ 'activa' if tipo == 'ambos' else '' }}" href="/admin/historial?tipo=ambos&fecha={{ f_fecha }}&estado={{ f_estado }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Ambos</a>
-    <a class="small {{ 'activa' if tipo == 'piscina' else '' }}" href="/admin/historial?tipo=piscina&fecha={{ f_fecha }}&estado={{ f_estado }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Piscina</a>
+    <a class="small {{ 'activa' if tipo == 'ingresos' else '' }}" href="/admin/historial?tipo=ingresos&fecha={{ f_fecha }}&estado={{ f_estado }}&tercero={{ f_tercero }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Ingresos</a>
+    <a class="small {{ 'activa' if tipo == 'paquetes' else '' }}" href="/admin/historial?tipo=paquetes&fecha={{ f_fecha }}&estado={{ f_estado }}&tercero={{ f_tercero }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Paquetes</a>
+    <a class="small {{ 'activa' if tipo == 'ambos' else '' }}" href="/admin/historial?tipo=ambos&fecha={{ f_fecha }}&estado={{ f_estado }}&tercero={{ f_tercero }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Ambos</a>
+    <a class="small {{ 'activa' if tipo == 'piscina' else '' }}" href="/admin/historial?tipo=piscina&fecha={{ f_fecha }}&estado={{ f_estado }}&tercero={{ f_tercero }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Piscina</a>
   </div>
 
   <form method="get" action="/admin/historial" class="form filters filtros-historial">
@@ -41,6 +41,9 @@
         <span class="campo-ayuda" id="filtro-q-ayuda">Visitante, destino, descripción o guía</span>
       </label>
     </div>
+    {% if tipo != "ingresos" and tipo != "piscina" %}
+    <label class="check"><input type="checkbox" name="tercero" value="1" {% if f_tercero == "1" %}checked{% endif %}> Solo paquetes de no registrados</label>
+    {% endif %}
     <div class="row">
       <button type="submit">Filtrar</button>
       <a class="button" href="/admin/historial">Limpiar</a>
@@ -50,6 +53,7 @@
   <form method="get" action="/admin/exportar" class="form filters exportar-historial">
     <h2>Exportar a Excel</h2>
     <p class="hint">Marca una o varias opciones y elige el rango de fechas; se descarga un archivo Excel.</p>
+    <input type="hidden" name="tercero" value="{{ f_tercero }}">
     <label class="check"><input type="checkbox" name="ingresos" value="1" {% if tipo != "paquetes" and tipo != "piscina" %}checked{% endif %}> Ingresos</label>
     <label class="check"><input type="checkbox" name="paquetes" value="1" {% if tipo != "ingresos" and tipo != "piscina" %}checked{% endif %}> Paquetes</label>
     <label class="check"><input type="checkbox" name="piscina" value="1" {% if tipo == "piscina" %}checked{% endif %}> Piscina</label>
