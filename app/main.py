@@ -103,10 +103,10 @@ def _hay_indice(conn, nombre: str) -> bool:
     """Verificación cruda de un índice por nombre (por dialecto)."""
     if engine.dialect.name == "postgresql":
         return conn.exec_driver_sql(
-            f"SELECT 1 FROM pg_indexes WHERE indexname = '{nombre}'"
+            "SELECT 1 FROM pg_indexes WHERE indexname = %s", (nombre,)
         ).first() is not None
     return conn.exec_driver_sql(
-        f"SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = '{nombre}'"
+        "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?", (nombre,)
     ).first() is not None
 
 
@@ -481,10 +481,14 @@ def _ensure_schema():
         if falta_unico:
             with engine.begin() as conn:
                 duplicados = conn.exec_driver_sql(
-                    "DELETE FROM notification_logs "
-                    "WHERE clave_unica IS NOT NULL AND id NOT IN ("
-                    "SELECT MIN(id) FROM notification_logs "
-                    "WHERE clave_unica IS NOT NULL GROUP BY clave_unica)"
+                    "DELETE FROM notification_logs WHERE id IN ("
+                    "SELECT id FROM ("
+                    "SELECT id, ROW_NUMBER() OVER ("
+                    "PARTITION BY clave_unica "
+                    "ORDER BY CASE WHEN estado = 'enviado' THEN 0 ELSE 1 END, id"
+                    ") AS posicion FROM notification_logs "
+                    "WHERE clave_unica IS NOT NULL"
+                    ") AS unicos WHERE posicion > 1)"
                 ).rowcount
             if duplicados > 0:
                 _vie_log.warning("notification_logs_duplicados=%s", duplicados)

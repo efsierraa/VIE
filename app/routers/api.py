@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app import recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
-from app.contactos import normalizar_celular, normalizar_email
+from app.contactos import ContactoInvalido, normalizar_celular, normalizar_email
 from app.database import get_db
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
@@ -894,12 +894,18 @@ def actualizar_perfil(
     torre, apto) solo los cambia administración."""
     cambios = []
     if "celular" in data.model_fields_set:
-        nuevo = normalizar_celular(data.celular)
+        try:
+            nuevo = normalizar_celular(data.celular)
+        except ContactoInvalido as exc:
+            raise HTTPException(400, str(exc)) from exc
         if (user.celular or "") != (nuevo or ""):
             cambios.append(f"celular: '{user.celular or ''}' → '{nuevo or ''}'")
         user.celular = nuevo
     if "email" in data.model_fields_set:
-        nuevo_email = normalizar_email(data.email)
+        try:
+            nuevo_email = normalizar_email(data.email)
+        except ContactoInvalido as exc:
+            raise HTTPException(400, str(exc)) from exc
         if (user.email or "") != (nuevo_email or ""):
             cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
         user.email = nuevo_email

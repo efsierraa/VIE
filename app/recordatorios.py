@@ -150,10 +150,16 @@ class AdaptadorWhatsApp:
 
     @staticmethod
     def _normalizar_remitente(valor: str) -> str:
-        valor = (valor or "").strip()
-        if valor and not valor.lower().startswith("whatsapp:"):
-            valor = "whatsapp:" + _con_prefijo_mas(valor)
-        return valor
+        crudo = (valor or "").strip()
+        if crudo.lower().startswith("whatsapp:"):
+            crudo = crudo[len("whatsapp:") :].strip()
+        try:
+            digitos = normalizar_celular(crudo)
+        except ContactoInvalido:
+            return ""
+        if not digitos or len(digitos) < 10:
+            return ""
+        return f"whatsapp:+{digitos}"
 
     @property
     def configurado(self) -> bool:
@@ -251,13 +257,20 @@ def _destinatarios(residente: User) -> dict[str, str]:
             log.warning("recordatorio_contacto_invalido canal=%s residente=%s", canal, residente.username)
             continue
         if normalizado:
-            if canal == CANAL_WHATSAPP and len(normalizado) < 10:
-                log.warning(
-                    "recordatorio_contacto_invalido canal=%s residente=%s motivo=sin_indicativo",
-                    canal,
-                    residente.username,
-                )
-                continue
+            if canal == CANAL_WHATSAPP:
+                motivo = None
+                if len(normalizado) < 10:
+                    motivo = "sin_indicativo"
+                elif len(normalizado) == 12 and normalizado.startswith("57") and normalizado[2] != "3":
+                    motivo = "no_movil"
+                if motivo:
+                    log.warning(
+                        "recordatorio_contacto_invalido canal=%s residente=%s motivo=%s",
+                        canal,
+                        residente.username,
+                        motivo,
+                    )
+                    continue
             destinos[canal] = normalizado if canal == CANAL_EMAIL else "+" + normalizado
     return destinos
 
@@ -376,6 +389,8 @@ async def enviar_a_residente(
         paquetes = _paquetes_pendientes(db, residente.id)
     if not paquetes:
         return 0
+    # El mensaje lleva el total y todos los pendientes: el residente ve el
+    # acumulado. El reclamo y la marca de aviso son por paquete elegible.
     asunto, texto = texto_paquetes(paquetes)
     destinos = _destinatarios(residente)
     fecha = fecha_bogota(momento)
@@ -414,8 +429,13 @@ async def enviar_a_residente(
         try:
             await adaptador.enviar(destinatario, asunto, texto)
         except asyncio.CancelledError:
-            # Apagado a mitad de un envío: no dejar el reclamo como "en curso".
-            _marcar(db, filas, ESTADO_ERROR, "cancelado al apagar")
+            # `to_thread` no interrumpe el envío: el hilo puede completarlo y
+            # la fila queda en error; el día siguiente puede reintentar. Se
+            # evita dejar el reclamo eternamente en "intento en curso".
+            try:
+                _marcar(db, filas, ESTADO_ERROR, "cancelado al apagar")
+            except Exception:
+                db.rollback()
             raise
         except Exception as exc:
             _marcar(db, filas, ESTADO_ERROR, _detalle_error(exc))

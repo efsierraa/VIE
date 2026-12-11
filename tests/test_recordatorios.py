@@ -243,21 +243,22 @@ def test_un_canal_fallido_no_impide_el_otro(monkeypatch, residente):
 def test_celular_legado_se_normaliza_o_se_descarta(monkeypatch, crear_residente):
     valido = crear_residente(celular="300 123 4567")
     invalido = crear_residente(celular="3001234")
+    fijo = crear_residente(celular="6012345678")
     email, whatsapp = AdaptadorFalso(), AdaptadorFalso()
     reloj = Reloj(datetime(2026, 2, 6, 15, 0))
     monkeypatch.setattr(recordatorios, "utcnow", reloj)
     adaptadores = {recordatorios.CANAL_EMAIL: email, recordatorios.CANAL_WHATSAPP: whatsapp}
 
-    for uid in (valido, invalido):
+    for uid in (valido, invalido, fijo):
         _paquete(uid)
         with SessionLocal() as db:
             asyncio.run(recordatorios.enviar_a_residente(db, db.get(User, uid), ahora=reloj(), adaptadores=adaptadores))
 
     assert len(_envios_a(whatsapp, "+573001234567")) == 1
-    assert _envios_a(whatsapp, "+123") == []
     with SessionLocal() as db:
-        ids = [p.id for p in db.query(Package).filter(Package.resident_id == invalido).all()]
-        assert db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).count() == 0
+        for uid in (invalido, fijo):
+            ids = [p.id for p in db.query(Package).filter(Package.resident_id == uid).all()]
+            assert db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).count() == 0
 
 
 def test_el_barrido_agrupa_a_cada_residente(monkeypatch, crear_residente):

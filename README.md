@@ -57,7 +57,7 @@ Un paquete en portería avisa al residente por dos canales opcionales:
 
 El mensaje incluye el código corto, el número de guía y la descripción cuando existen; nunca la foto. Solo se avisan paquetes `en_porteria`: entregados, confirmados, en disputa y cancelados quedan fuera. Los paquetes de destinatarios sin cuenta no reciben aviso automático; el guarda les sigue enviando el QR a mano.
 
-El residente configura su correo y celular en **Mi perfil**. Sin correo se intenta solo WhatsApp; sin celular, solo correo; sin ninguno, no se envía. El correo se guarda en minúsculas. Para WhatsApp, el celular debe incluir el indicativo del país: los 10 dígitos colombianos reciben el prefijo 57 y un número de 7 a 9 dígitos se omite. Cada intento queda en `notification_logs` con estado `enviado`, `error` o `seco`, y una clave única por paquete, canal y fecha de Bogotá que evita avisos repetidos el mismo día.
+El residente configura su correo y celular en **Mi perfil**. Sin correo se intenta solo WhatsApp; sin celular, solo correo; sin ninguno, no se envía. El correo se guarda en minúsculas. Para WhatsApp, el celular debe incluir el indicativo del país: los 10 dígitos colombianos que empiezan por 3 reciben el prefijo 57; los de 7 a 9 dígitos y los fijos de 10 se omiten. Cada intento queda en `notification_logs` con estado `enviado`, `error` o `seco`, y una clave única por paquete, canal y fecha de Bogotá que evita avisos repetidos el mismo día.
 
 #### Configuración de los canales
 
