@@ -394,6 +394,43 @@ label.check {
   color: #263238;
 }
 label.check input { width: auto; margin: 0; }
+
+/* Interruptor de un canal: checkbox con apariencia de switch */
+label.switch {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+  color: #263238;
+  cursor: pointer;
+}
+label.switch input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 2.6rem;
+  height: 1.4rem;
+  margin: 0;
+  border-radius: 999px;
+  background: #cfd8dc;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+label.switch input::after {
+  content: "";
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.15s;
+}
+label.switch input:checked { background: var(--verde); }
+label.switch input:checked::after { left: 1.35rem; }
+label.switch input:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 .mode-row .mode { flex: 1; background: #eceff1; color: #37474f; }
 .mode-row .mode.active { background: var(--verde); color: #fff; }
 

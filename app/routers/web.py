@@ -14,6 +14,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import and_, false, func, or_
 from sqlalchemy.orm import Session, joinedload
 
+from app import recordatorios
 from app.auth import (
     SESSION_COOKIE,
     LoginRequired,
@@ -1055,7 +1056,13 @@ def admin_page(
     return templates.TemplateResponse(
         request,
         "admin.html",
-        {"user": user, "stats": stats, "tabs": nav_de("admin", "inicio")},
+        {
+            "user": user,
+            "stats": stats,
+            "tabs": nav_de("admin", "inicio"),
+            "whatsapp_habilitado": bool(user.conjunto and user.conjunto.whatsapp_habilitado),
+            "whatsapp_configurado": recordatorios.AdaptadorWhatsApp.desde_entorno().configurado,
+        },
     )
 
 

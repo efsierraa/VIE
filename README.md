@@ -11,7 +11,7 @@ La app cubre dos flujos — **personas** (visitas QR y piscina) y **paquetes** (
 
 - **Guarda · Ingresos**: escáner de entrada/salida, entrada manual, ingresos del día, **visitas activas** (con buscador) y edición de sus ingresos manuales durante 1 hora (periodo de gracia)
 - **Guarda · Paquetes**: pendientes por entregar, registro (residentes y no registrados — todos con QR de reclamo), entrega por código/cédula, entregados del día
-- **Admin · Inicio**: métricas del día
+- **Admin · Inicio**: métricas del día y el interruptor de recordatorios por WhatsApp
 - **Admin · Cuentas**: crear cuentas (una a una o importando un CSV), asignar claves, activar/desactivar
 - **Admin · Historial**: selector de tipo (Ingresos / Paquetes / Ambos) con filtros que se adaptan (fecha, estado, texto, torre), exportación a Excel por tipo y rango de fechas, asignación de paquetes de no registrados — incluso después de entregados —, **edición a voluntad de los ingresos manuales** y **control de ediciones** (qué cambió, quién y cuándo)
 
@@ -59,6 +59,8 @@ El mensaje incluye el código corto, el número de guía y la descripción cuand
 
 El residente configura su correo y celular en **Mi perfil**. Sin correo se intenta solo WhatsApp; sin celular, solo correo; sin ninguno, no se envía. El correo se guarda en minúsculas. Para WhatsApp, el celular debe incluir el indicativo del país: los 10 dígitos colombianos que empiezan por 3 reciben el prefijo 57; los de 7 a 9 dígitos y los fijos de 10 se omiten. Cada intento queda en `notification_logs` con estado `enviado`, `error` o `seco`, y una clave única por paquete, canal y fecha de Bogotá que evita avisos repetidos el mismo día.
 
+**WhatsApp tiene costo y depende de un interruptor.** Aunque las credenciales de Twilio estén configuradas, el canal solo envía si administración enciende **Recordatorios por WhatsApp (Twilio)** en `/admin`; nace **apagado**, también para los conjuntos que ya existían. Apagado no crea filas de WhatsApp ni abre red: el correo sigue igual. Cada mensaje enviado se cobra en la cuenta de Twilio.
+
 #### Configuración de los canales
 
 | Variable | Descripción | Por defecto |
@@ -74,7 +76,7 @@ El residente configura su correo y celular en **Mi perfil**. Sin correo se inten
 | `VIE_WHATSAPP_FROM` | Remitente aprobado, con prefijo (`whatsapp:+...`) | vacío |
 | `VIE_WHATSAPP_MODO` | `sandbox` o `produccion`; etiqueta el entorno en los logs | `sandbox` |
 
-Cada canal se apaga solo si le falta su configuración. Un canal apagado queda en **modo seco**: registra el intento en `notification_logs` y en el log estructurado, pero no abre ninguna conexión.
+El correo se apaga solo si le falta su configuración. WhatsApp, además, exige el interruptor del conjunto encendido en `/admin`: apagado no hay intento, fila ni conexión. Un canal prendido sin credenciales queda en **modo seco**: registra el intento en `notification_logs` y en el log estructurado, pero no abre ninguna conexión.
 
 Twilio exige el Account SID en la URL de su API y en la autenticación básica, por eso `VIE_WHATSAPP_SID` es una variable aparte del token. En `sandbox` solo reciben los números que se unieron al sandbox de Twilio. En `produccion` hace falta un remitente de WhatsApp Business aprobado por Meta, y Twilio solo permite texto libre dentro de las 24 horas siguientes a un mensaje del destinatario; fuera de esa ventana hay que usar una plantilla aprobada. Este notificador envía texto libre: si Twilio lo rechaza, el intento queda en `NotificationLog.error` y el correo sigue funcionando.
 

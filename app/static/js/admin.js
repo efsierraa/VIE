@@ -3,20 +3,25 @@ const form = document.getElementById("user-form");
 const roleSelect = document.getElementById("role-select");
 const aptFields = document.getElementById("apt-fields");
 
-function toggleApt() {
-  aptFields.style.display = roleSelect.value === "residente" ? "" : "none";
+// admin.js también se carga en el dashboard (/admin), donde faltan estos campos.
+if (roleSelect && aptFields) {
+  const toggleApt = () => {
+    aptFields.style.display = roleSelect.value === "residente" ? "" : "none";
+  };
+  roleSelect.addEventListener("change", toggleApt);
+  toggleApt();
 }
-roleSelect.addEventListener("change", toggleApt);
-toggleApt();
 
-form.addEventListener("submit", async e => {
-  e.preventDefault();
-  const data = Object.fromEntries(new FormData(form).entries());
-  const r = await fetch("/api/users", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
-  const j = await r.json();
-  if (r.ok && j.ok) location.reload();
-  else alert(j.detail || "Error creando la cuenta");
-});
+if (form) {
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form).entries());
+    const r = await fetch("/api/users", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+    const j = await r.json();
+    if (r.ok && j.ok) location.reload();
+    else alert(j.detail || "Error creando la cuenta");
+  });
+}
 
 // Edición de cuentas: nombres, celular, torre y apto (el usuario y el rol no se tocan)
 const editCuentaCard = document.getElementById("edit-cuenta-card");
@@ -93,20 +98,48 @@ document.querySelectorAll("[data-eliminar]").forEach(btn => btn.addEventListener
   else alert(j.detail || "Error borrando la cuenta");
 }));
 
-document.getElementById("csv-form").addEventListener("submit", async e => {
-  e.preventDefault();
-  const archivo = document.getElementById("csv-file").files[0];
-  if (!archivo) return;
-  const fd = new FormData();
-  fd.append("file", archivo);
-  const r = await fetch("/api/users/csv", {method: "POST", body: fd});
-  const j = await r.json();
-  const div = document.getElementById("csv-result");
-  if (r.ok && j.ok) {
-    div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + j.creados + '</p>' +
-      (j.errores.length ? '<p class="alert error">' + j.errores.map(esc).join("<br>") + '</p>' : '');
-    if (j.creados) setTimeout(() => location.reload(), 2500);
-  } else {
-    div.innerHTML = '<p class="alert error">' + esc(j.detail || "Error importando el CSV") + '</p>';
-  }
-});
+const csvForm = document.getElementById("csv-form");
+if (csvForm) {
+  csvForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    const archivo = document.getElementById("csv-file").files[0];
+    if (!archivo) return;
+    const fd = new FormData();
+    fd.append("file", archivo);
+    const r = await fetch("/api/users/csv", {method: "POST", body: fd});
+    const j = await r.json();
+    const div = document.getElementById("csv-result");
+    if (r.ok && j.ok) {
+      div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + j.creados + '</p>' +
+        (j.errores.length ? '<p class="alert error">' + j.errores.map(esc).join("<br>") + '</p>' : '');
+      if (j.creados) setTimeout(() => location.reload(), 2500);
+    } else {
+      div.innerHTML = '<p class="alert error">' + esc(j.detail || "Error importando el CSV") + '</p>';
+    }
+  });
+}
+
+// Interruptor del canal WhatsApp del conjunto (dashboard de administración).
+const whatsappToggle = document.getElementById("whatsapp-toggle");
+if (whatsappToggle) {
+  whatsappToggle.addEventListener("change", async () => {
+    const habilitado = whatsappToggle.checked;
+    try {
+      const r = await fetch("/api/admin/whatsapp", {
+        method: "PATCH",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({habilitado}),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) {
+        whatsappToggle.checked = !habilitado;
+        alert(j.detail || "No se pudo guardar el interruptor de WhatsApp");
+        return;
+      }
+      whatsappToggle.checked = Boolean(j.habilitado);
+    } catch (error) {
+      whatsappToggle.checked = !habilitado;
+      alert("Error de red al guardar el interruptor de WhatsApp");
+    }
+  });
+}
