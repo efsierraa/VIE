@@ -80,6 +80,8 @@ El correo se apaga solo si le falta su configuración. WhatsApp, además, exige 
 
 Twilio exige el Account SID en la URL de su API y en la autenticación básica, por eso `VIE_WHATSAPP_SID` es una variable aparte del token. En `sandbox` solo reciben los números que se unieron al sandbox de Twilio. En `produccion` hace falta un remitente de WhatsApp Business aprobado por Meta, y Twilio solo permite texto libre dentro de las 24 horas siguientes a un mensaje del destinatario; fuera de esa ventana hay que usar una plantilla aprobada. Este notificador envía texto libre: si Twilio lo rechaza, el intento queda en `NotificationLog.error` y el correo sigue funcionando.
 
+La guía completa —requisitos, sandbox paso a paso, producción, seguridad y apagado— está en [docs/whatsapp-twilio.md](docs/whatsapp-twilio.md). Twilio es un servicio **pago y opcional**: sin el interruptor del conjunto encendido, VIE no envía ni cobra.
+
 ## Organizaciones y conjuntos
 
 Una instalación puede servir a varias organizaciones, y cada organización tiene uno o varios **conjuntos**. Un conjunto es una **portería**: la unidad operativa que maneja sus propias torres y edificios. `tower` sigue siendo la etiqueta interna de cada torre dentro del conjunto; la frontera de datos es el conjunto.
