@@ -195,6 +195,27 @@ def _migrar_multiconjunto() -> None:
     # índice nuevo van en una sola transacción: nunca queda a medias.
     restricciones = inspect(engine).get_unique_constraints("users")
     indices = inspect(engine).get_indexes("users")
+    ya_compuesto = any(
+        indice.get("unique") and list(indice.get("column_names") or []) == ["conjunto_id", "username"]
+        for indice in indices
+    )
+    if not ya_compuesto:
+        # Un duplicado dentro del mismo conjunto impediría crear el índice y
+        # abortaría el arranque con un error del driver: se avisa con nombres.
+        with engine.begin() as conn:
+            duplicados = conn.execute(
+                text(
+                    "SELECT conjunto_id, username, COUNT(*) FROM users "
+                    "WHERE conjunto_id IS NOT NULL "
+                    "GROUP BY conjunto_id, username HAVING COUNT(*) > 1"
+                )
+            ).all()
+        if duplicados:
+            detalle = ", ".join(f"{usuario} (conjunto {cid})" for cid, usuario, _ in duplicados[:5])
+            raise RuntimeError(
+                "Hay usuarios repetidos dentro de un mismo conjunto y no se puede crear el "
+                f"índice único: {detalle}. Corrige o elimina los duplicados y vuelve a arrancar."
+            )
     with engine.begin() as conn:
         for restriccion in restricciones:
             if list(restriccion.get("column_names") or []) != ["username"]:
@@ -209,7 +230,10 @@ def _migrar_multiconjunto() -> None:
         for indice in indices:
             if not indice.get("unique") or list(indice.get("column_names") or []) != ["username"]:
                 continue
-            conn.exec_driver_sql(f'DROP INDEX "{indice["name"]}"')
+            if indice.get("duplicates_constraint"):
+                # Índice implícito de una UNIQUE constraint: desaparece con ella.
+                continue
+            conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{indice["name"]}"')
         conn.exec_driver_sql(
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_conjunto_username ON users (conjunto_id, username)"
         )
@@ -224,6 +248,9 @@ def _migrar_multiconjunto() -> None:
             "unicidad por conjunto. Revisa permisos y vuelve a arrancar."
         )
 
+    # `pendientes` se recalcula en cada arranque: un INSERT manual con conjunto
+    # nulo lo hace verdadero y se rellena en este mismo arranque. Solo después de
+    # un backfill hace falta confirmar que no quedó nada suelto.
     if pendientes and _filas_sin_conjunto():
         raise RuntimeError(
             "Quedaron datos operativos sin conjunto después de la migración; "

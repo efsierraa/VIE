@@ -33,8 +33,6 @@ def _validar(parser, args) -> None:
         parser.error("el usuario no puede superar 50 caracteres")
     if args.reset_2fa:
         return
-    if args.clave is not None and not 8 <= len(args.clave.encode()) <= 72:
-        parser.error("la clave debe tener entre 8 y 72 bytes")
     if not (args.nombres or "").strip() or not (args.apellidos or "").strip():
         parser.error("nombres y apellidos son obligatorios")
 
@@ -64,7 +62,9 @@ def main() -> int:
     clave = None if args.reset_2fa else _resolver_clave(parser, args)
 
     # Migra la base vieja antes de tocar usuarios: una instalación existente ya
-    # tiene datos que deben quedar en su conjunto por defecto.
+    # tiene datos que deben quedar en su conjunto por defecto. Las migraciones
+    # tocan índices, así que la app no puede estar corriendo contra esta base.
+    print("Migrando el esquema: ejecuta este script con la aplicación detenida.", file=sys.stderr)
     _ensure_schema()
     db = SessionLocal()
     try:
@@ -95,6 +95,9 @@ def main() -> int:
                 role=ROLE_SUPERADMIN,
                 conjunto_id=None,
                 active=True,
+                totp_enabled=False,
+                totp_secret=None,
+                totp_backup_hashes=None,
             )
         )
         db.commit()

@@ -20,7 +20,9 @@ CONJUNTO_TEST = "test"  # código del conjunto donde viven los usuarios seed
 def conjunto_test_id() -> int:
     """Id del conjunto de los usuarios seed: todo test escribe en ese conjunto."""
     with SessionLocal() as db:
-        return db.query(Conjunto).filter(Conjunto.code == CONJUNTO_TEST).first().id
+        conjunto = db.query(Conjunto).filter(Conjunto.code == CONJUNTO_TEST).first()
+    assert conjunto is not None, f"Falta el conjunto '{CONJUNTO_TEST}': el fixture database no lo sembró"
+    return conjunto.id
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -58,4 +60,4 @@ def login(client: TestClient, username: str, password: str = "clave123", conjunt
         data={"conjunto": conjunto, "username": username, "password": password},
         follow_redirects=False,
     )
-    assert r.status_code == 303, f"login de {username} falló con {r.status_code}"
+    assert r.status_code == 303, f"login de {username} en el conjunto '{conjunto}' falló con {r.status_code}"

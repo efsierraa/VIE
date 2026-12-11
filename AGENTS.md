@@ -46,9 +46,10 @@ modificado; no autoriza un refactor masivo del frontend existente.
 - **Los errores nunca pasan silenciosamente.** Cada `fetch` revisa `r.ok` y muestra
   `detail` o un mensaje genérico con `alert`. Sin `catch` vacíos ni fallos tragados.
 - **Una sola forma obvia de hacerlo.** Reutiliza `estatico()` para versionar
-  estáticos, `esc()` local cuando construyes HTML desde JavaScript y el patrón
-  `fetch` + `alert` que ya usan los demás archivos de `app/static/js/`. No introduzcas
-  una segunda convención para lo mismo.
+  estáticos y el patrón `fetch` + `alert` que ya usan los demás archivos de
+  `app/static/js/`. No introduzcas una segunda convención para lo mismo.
+- **El DOM antes que `innerHTML`.** Construye con `createElement` y `textContent`;
+  usa `esc()` local solo cuando no haya otra forma de insertar texto en marcado.
 - **Si es difícil de explicar, es mala idea.** Sin `eval`, sin magia, sin manipular
   el estado de otra página.
 - **Los espacios importan.** 2 espacios en JS, 4 en Python, HTML indentado y una

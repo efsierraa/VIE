@@ -36,7 +36,7 @@
   <div class="card">
     <h3>{{ fila.c.name }} <span class="chip {{ '' if fila.c.active else 'status-cancelada' }}">{{ "activo" if fila.c.active else "inactivo" }}</span></h3>
     <p class="hint">Código de acceso: <code>{{ fila.c.code }}</code></p>
-    <form class="form inline" data-accion="editar-conjunto" data-id="{{ fila.c.id }}">
+    <form class="form inline" data-accion="editar-conjunto" data-id="{{ fila.c.id }}" data-activo="{{ '1' if fila.c.active else '0' }}">
       <label>Nombre <input name="nombre" required minlength="2" maxlength="120" value="{{ fila.c.name }}"></label>
       <label>Código <input name="codigo" required minlength="3" maxlength="40" autocapitalize="none" spellcheck="false" value="{{ fila.c.code }}"></label>
       <label>Activo <input type="checkbox" name="activo" {% if fila.c.active %}checked{% endif %}></label>
@@ -60,7 +60,7 @@
           <td>{{ a.u.nombre_completo }}</td>
           <td>{{ "activa" if a.u.active else "inactiva" }}</td>
           <td>
-            {% if a.u.active %}—{% elif a.pendiente %}pendiente{% elif a.vencida %}vencida{% else %}sin invitar{% endif %}
+            {% if a.pendiente %}pendiente{% elif a.vencida %}vencida{% else %}—{% endif %}
           </td>
           <td>
             <button type="button" class="small" data-accion="invitar" data-id="{{ a.u.id }}">Nueva invitación</button>

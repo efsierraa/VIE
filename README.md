@@ -165,6 +165,8 @@ Sin `VIE_SEED_CLAVE` el script pide la clave por consola. `--clave` sigue existi
 
 Entra con código `plataforma` y crea desde `/plataforma` la organización, el conjunto y su primer administrador por invitación. Ese administrador ya entra con el código del conjunto.
 
+> El seed migra el esquema (columnas e índices). Detén el servicio antes de ejecutarlo contra una base en uso.
+
 ### Importar usuarios por CSV
 
 Administración → "Importar usuarios desde CSV". Hay un archivo de ejemplo listo para copiar en la propia app: `/static/ejemplo_usuarios.csv`.

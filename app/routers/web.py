@@ -15,6 +15,7 @@ from sqlalchemy import and_, false, func, or_
 from sqlalchemy.orm import Session
 
 from app.auth import (
+    SESSION_COOKIE,
     LoginRequired,
     PageForbidden,
     clear_pre2fa,
@@ -358,11 +359,16 @@ def login_page(
     user = current_user_or_none(request, db)
     if user:
         return RedirectResponse(HOME[user.role], status_code=303)
-    return templates.TemplateResponse(
+    response = templates.TemplateResponse(
         request,
         "login.html",
         {"user": None, "conjunto": conjunto or leer_conjunto(request), "username": usuario},
     )
+    if request.cookies.get(SESSION_COOKIE):
+        # Sesión inválida (conjunto desactivado, usuario inactivo, token viejo):
+        # se borra para no arrastrarla en cada request.
+        destroy_session(response)
+    return response
 
 
 def _usuario_de_login(db: Session, codigo: str, username: str) -> User | None:
@@ -703,7 +709,7 @@ def invitacion_aceptar(
     reclamada = (
         db.query(Invitation)
         .filter(Invitation.id == inv.id, Invitation.used_at.is_(None))
-        .update({Invitation.used_at: utcnow()}, synchronize_session=False)
+        .update({Invitation.used_at: utcnow()}, synchronize_session="fetch")
     )
     if not reclamada:
         db.rollback()
