@@ -6,6 +6,8 @@ os.environ["VIE_RATE_LIMIT"] = "0"  # los tests hacen muchos intentos seguidos
 os.environ["VIE_ENFORCE_ADMIN_2FA"] = "0"  # los tests generales entran sin 2FA; test_2fa.py lo activa
 # Los tests nunca abren red de notificaciones: el .env local puede tener
 # credenciales reales y un paquete registrado dispararía un correo de verdad.
+# Se dejan vacías (no pop) para que load_dotenv, que no pisa claves existentes,
+# no las reponga desde .env.
 for _variable in (
     "VIE_SMTP_HOST",
     "VIE_SMTP_PORT",

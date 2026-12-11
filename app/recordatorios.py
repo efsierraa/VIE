@@ -230,7 +230,7 @@ def texto_paquetes(paquetes: list[Package]) -> tuple[str, str]:
         if paquete.numero_guia:
             partes.append(f"guía {paquete.numero_guia}")
         if paquete.description:
-            partes.append(paquete.description)
+            partes.append(" ".join(paquete.description.split()))
         lineas.append("· " + (" — ".join(partes) or "Paquete en portería"))
     lineas += [
         "",
@@ -448,7 +448,13 @@ async def enviar_a_residente(
                 type(exc).__name__,
             )
         else:
-            _marcar(db, filas, ESTADO_ENVIADO, ahora=utcnow())
+            try:
+                _marcar(db, filas, ESTADO_ENVIADO, ahora=utcnow())
+            except Exception:
+                db.rollback()
+                log.exception(
+                    "recordatorio_marca_falló canal=%s residente=%s", canal, residente.username
+                )
             enviados += 1
             log.info(
                 "recordatorio_enviado canal=%s paquetes=%s total=%s residente=%s",
@@ -528,6 +534,8 @@ async def enviar_recordatorios(
             )
             .all()
         }
+        # Cada residente se procesa una sola vez en este barrido: el snapshot
+        # de `avisados` no puede quedar viejo dentro del bucle.
         por_residente: dict[int, list[Package]] = {}
         for paquete in pendientes:
             por_residente.setdefault(paquete.resident_id, []).append(paquete)
