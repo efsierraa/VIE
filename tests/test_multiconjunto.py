@@ -8,6 +8,7 @@ organizaciones), para no alterar los conteos de los demás archivos.
 import base64
 import hashlib
 import io
+import re
 from datetime import timedelta
 from uuid import uuid4
 
@@ -604,3 +605,170 @@ def test_retencion_purga_solo_su_conjunto(esc):
     with SessionLocal() as db:
         assert db.query(Visit).filter(Visit.uuid == uuid_a2).first() is None
         assert db.query(Visit).filter(Visit.uuid == uuid_b2).first() is not None
+
+
+@pytest.fixture(scope="module")
+def plataforma_recuerdo():
+    """Dos organizaciones con un conjunto cada una y un superadministrador."""
+    sufijo = uuid4().hex[:6]
+    with SessionLocal() as db:
+        org_a = Organization(name=f"Org Recuerdo A {sufijo}")
+        org_b = Organization(name=f"Org Recuerdo B {sufijo}")
+        db.add_all([org_a, org_b])
+        db.flush()
+        con_a = Conjunto(name=f"Conjunto Recuerdo A {sufijo}", code=f"reca{sufijo}", organization_id=org_a.id)
+        con_b = Conjunto(name=f"Conjunto Recuerdo B {sufijo}", code=f"recb{sufijo}", organization_id=org_b.id)
+        db.add_all([con_a, con_b])
+        db.flush()
+        superadmin = User(
+            username=f"jeferec{sufijo}",
+            password_hash=hash_password("claveSuper1"),
+            nombres="Súper",
+            apellidos="Recuerdo",
+            role=ROLE_SUPERADMIN,
+            conjunto_id=None,
+            active=True,
+        )
+        db.add(superadmin)
+        db.commit()
+        datos = {
+            "org_a": org_a.id,
+            "org_b": org_b.id,
+            "con_a": con_a.id,
+            "con_b": con_b.id,
+            "usuario": superadmin.username,
+            "super_id": superadmin.id,
+        }
+    try:
+        yield datos
+    finally:
+        _borrar_conjunto(datos["con_a"])
+        _borrar_conjunto(datos["con_b"])
+        with SessionLocal() as db:
+            db.query(Organization).filter(
+                Organization.id.in_([datos["org_a"], datos["org_b"]])
+            ).delete(synchronize_session=False)
+            db.query(User).filter(User.id == datos["super_id"]).delete(synchronize_session=False)
+            db.commit()
+
+
+def _cliente_plataforma(ctx) -> TestClient:
+    client = TestClient(app)
+    login(client, ctx["usuario"], password="claveSuper1", conjunto=CODIGO_PLATAFORMA)
+    return client
+
+
+def _cookies_plataforma(respuesta) -> list[str]:
+    return [
+        valor
+        for valor in respuesta.headers.get_list("set-cookie")
+        if valor.startswith(("vie_plataforma_org=", "vie_plataforma_conjunto="))
+    ]
+
+
+def _detalle_org(html: str, org_id: int) -> str:
+    bloque = re.search(rf'<details class="card org" data-org="{org_id}"[^>]*>', html)
+    assert bloque is not None
+    return bloque.group(0)
+
+
+def _bloque_conjunto(html: str, conjunto_id: int) -> str:
+    comienzo = html.index(f'<div class="card conjunto" data-conjunto="{conjunto_id}"')
+    return html[comienzo : html.index("\n  </div>", comienzo)]
+
+
+def test_plataforma_guarda_y_lee_recomendacion(plataforma_recuerdo):
+    """El query guarda ambos ids; la visita siguiente los usa y no reescribe cookies."""
+    ctx = plataforma_recuerdo
+    client = _cliente_plataforma(ctx)
+
+    r = client.get(f"/plataforma?org={ctx['org_a']}&conjunto={ctx['con_a']}")
+    assert r.status_code == 200
+    cookies = _cookies_plataforma(r)
+    cookie_org = next(c for c in cookies if c.startswith("vie_plataforma_org="))
+    cookie_conjunto = next(c for c in cookies if c.startswith("vie_plataforma_conjunto="))
+    assert cookie_org.split(";")[0] == f"vie_plataforma_org={ctx['org_a']}"
+    assert cookie_conjunto.split(";")[0] == f"vie_plataforma_conjunto={ctx['con_a']}"
+    for cookie in (cookie_org, cookie_conjunto):
+        minusculas = cookie.lower()
+        assert "max-age=31536000" in minusculas
+        assert "httponly" in minusculas
+        assert "samesite=lax" in minusculas
+        assert "secure" not in minusculas
+    assert f'<option value="{ctx["org_a"]}" selected>' in r.text
+
+    r = client.get("/plataforma")
+    assert r.status_code == 200
+    assert _cookies_plataforma(r) == []
+    assert f'<option value="{ctx["org_a"]}" selected>' in r.text
+    detalle = _detalle_org(r.text, ctx["org_a"])
+    assert " open" in detalle
+    assert 'data-recomendada="1"' in detalle
+    assert 'data-recomendado="1"' in r.text
+    assert ">Recomendada<" in r.text
+    assert ">Recomendado<" in r.text
+    # El formulario de administrador del conjunto recomendado queda en su organización.
+    assert f'data-accion="admin" data-conjunto="{ctx["con_a"]}"' in _bloque_conjunto(r.text, ctx["con_a"])
+
+
+def test_query_gana_sobre_la_cookie(plataforma_recuerdo):
+    """?org= y ?conjunto= mandan sobre lo guardado y actualizan la recomendación."""
+    ctx = plataforma_recuerdo
+    client = _cliente_plataforma(ctx)
+    assert client.get(f"/plataforma?org={ctx['org_a']}&conjunto={ctx['con_a']}").status_code == 200
+
+    r = client.get(f"/plataforma?org={ctx['org_b']}&conjunto={ctx['con_b']}")
+    assert r.status_code == 200
+    assert f'<option value="{ctx["org_b"]}" selected>' in r.text
+    assert f'<option value="{ctx["org_a"]}" selected>' not in r.text
+    assert 'data-recomendado="1"' in _bloque_conjunto(r.text, ctx["con_b"])
+    assert 'data-recomendado="1"' not in _bloque_conjunto(r.text, ctx["con_a"])
+    cookie_org = next(c for c in _cookies_plataforma(r) if c.startswith("vie_plataforma_org="))
+    assert cookie_org.split(";")[0] == f"vie_plataforma_org={ctx['org_b']}"
+
+    r = client.get("/plataforma")
+    assert 'data-recomendada="1"' in _detalle_org(r.text, ctx["org_b"])
+    assert 'data-recomendado="1"' in _bloque_conjunto(r.text, ctx["con_b"])
+
+
+def test_ids_invalidos_se_ignoran_sin_romper(plataforma_recuerdo):
+    """Un id inexistente o malformado no persiste, no rompe y no borra la cookie."""
+    ctx = plataforma_recuerdo
+    client = _cliente_plataforma(ctx)
+
+    r = client.get("/plataforma?org=999999999&conjunto=888888888")
+    assert r.status_code == 200
+    assert _cookies_plataforma(r) == []
+    assert 'data-recomendada="1"' not in r.text
+
+    r = client.get("/plataforma?org=abc&conjunto=-1")
+    assert r.status_code == 200
+    assert _cookies_plataforma(r) == []
+
+    # Un id que ya no existe en la cookie se ignora; la página abre todas.
+    client.cookies.set("vie_plataforma_org", "999999999")
+    client.cookies.set("vie_plataforma_conjunto", "888888888")
+    r = client.get("/plataforma")
+    assert r.status_code == 200
+    assert 'data-recomendada="1"' not in r.text
+    assert 'data-recomendado="1"' not in r.text
+
+    # Un conjunto de otra organización no se guarda junto a la organización pedida.
+    client = _cliente_plataforma(ctx)
+    r = client.get(f"/plataforma?org={ctx['org_a']}&conjunto={ctx['con_b']}")
+    assert r.status_code == 200
+    assert 'data-recomendada="1"' in _detalle_org(r.text, ctx["org_a"])
+    assert 'data-recomendado="1"' not in r.text
+    nombres = [c.split("=", 1)[0] for c in _cookies_plataforma(r)]
+    assert nombres == ["vie_plataforma_org"]
+
+
+def test_cookie_secure_con_vie_cookie_secure(plataforma_recuerdo, monkeypatch):
+    """Las cookies de plataforma solo llevan Secure cuando el entorno lo pide."""
+    ctx = plataforma_recuerdo
+    client = _cliente_plataforma(ctx)
+    monkeypatch.setenv("VIE_COOKIE_SECURE", "1")
+    r = client.get(f"/plataforma?org={ctx['org_a']}&conjunto={ctx['con_a']}")
+    cookies = _cookies_plataforma(r)
+    assert len(cookies) == 2
+    assert all("secure" in cookie.lower() for cookie in cookies)

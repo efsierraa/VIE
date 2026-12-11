@@ -15,6 +15,8 @@ from sqlalchemy import and_, false, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.auth import (
+    PLATAFORMA_CONJUNTO_COOKIE,
+    PLATAFORMA_ORG_COOKIE,
     SESSION_COOKIE,
     LoginRequired,
     PageForbidden,
@@ -27,8 +29,10 @@ from app.auth import (
     etiqueta_totp,
     hash_password,
     leer_conjunto,
+    leer_id_plataforma,
     read_pre2fa,
     recordar_conjunto,
+    recordar_plataforma,
     require_page,
     verify_password,
 )
@@ -619,13 +623,28 @@ def acerca_page(request: Request, db: Session = Depends(get_db)):
 # --- Plataforma (superadministrador) -----------------------------------------
 
 
+def _id_consulta(valor: str | None) -> int | None:
+    """Id positivo de un query param; None si falta o no es un entero válido."""
+    texto = (valor or "").strip()
+    if not (texto.isascii() and texto.isdigit()):
+        return None
+    numero = int(texto)
+    return numero if numero > 0 else None
+
+
 @router.get("/plataforma", response_class=HTMLResponse)
 def plataforma_page(
     request: Request,
+    org: str | None = None,
+    conjunto: str | None = None,
     user: User = Depends(require_page(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Organizaciones, conjuntos y sus administradores. Sin datos operativos."""
+    """Organizaciones, conjuntos y sus administradores. Sin datos operativos.
+
+    `?org=` y `?conjunto=` dejan la recomendación para la próxima visita; solo
+    se guardan ids que existan. Sin query manda la cookie, y un id borrado se
+    ignora sin romper la página."""
     organizaciones = db.query(Organization).order_by(Organization.name).all()
     cuentas_admin = (
         db.query(User)
@@ -644,9 +663,11 @@ def plataforma_page(
     )
     ahora = utcnow()
     conjuntos_por_org: dict[int, list[dict]] = {}
-    for conjunto in db.query(Conjunto).order_by(Conjunto.name).all():
+    org_por_conjunto: dict[int, int] = {}
+    for fila_conjunto in db.query(Conjunto).order_by(Conjunto.name).all():
+        org_por_conjunto[fila_conjunto.id] = fila_conjunto.organization_id
         pendientes = []
-        for cuenta in admins_por_conjunto.get(conjunto.id, []):
+        for cuenta in admins_por_conjunto.get(fila_conjunto.id, []):
             inv = invitaciones.get(cuenta.id)
             viva = inv is not None and inv.used_at is None and inv.revoked_at is None
             pendientes.append(
@@ -657,15 +678,61 @@ def plataforma_page(
                     "vencida": viva and inv.expires_at <= ahora,
                 }
             )
-        conjuntos_por_org.setdefault(conjunto.organization_id, []).append(
-            {"c": conjunto, "admins": pendientes}
+        conjuntos_por_org.setdefault(fila_conjunto.organization_id, []).append(
+            {"c": fila_conjunto, "admins": pendientes}
         )
     vista = [{"o": org, "conjuntos": conjuntos_por_org.get(org.id, [])} for org in organizaciones]
-    return templates.TemplateResponse(
+    orgs_por_id = {fila_org.id: fila_org for fila_org in organizaciones}
+    org_consulta = _id_consulta(org)
+    conjunto_consulta = _id_consulta(conjunto)
+    org_valida_query = org_consulta if org_consulta in orgs_por_id else None
+    conjunto_valido_query = (
+        conjunto_consulta if conjunto_consulta in org_por_conjunto else None
+    )
+    if (
+        org_valida_query is not None
+        and conjunto_valido_query is not None
+        and org_por_conjunto[conjunto_valido_query] != org_valida_query
+    ):
+        # Un conjunto de otra organización no se guarda junto a esta.
+        conjunto_valido_query = None
+
+    org_recomendada = org_valida_query
+    conjunto_recomendado = conjunto_valido_query
+    if org_recomendada is None and conjunto_recomendado is not None:
+        org_recomendada = org_por_conjunto[conjunto_recomendado]
+    if org_recomendada is None:
+        org_cookie = leer_id_plataforma(request, PLATAFORMA_ORG_COOKIE)
+        org_recomendada = org_cookie if org_cookie in orgs_por_id else None
+    if conjunto_recomendado is None:
+        conjunto_cookie = leer_id_plataforma(request, PLATAFORMA_CONJUNTO_COOKIE)
+        if conjunto_cookie in org_por_conjunto:
+            conjunto_recomendado = conjunto_cookie
+            if org_recomendada is None:
+                org_recomendada = org_por_conjunto[conjunto_cookie]
+    if (
+        conjunto_recomendado is not None
+        and org_por_conjunto[conjunto_recomendado] != org_recomendada
+    ):
+        # El conjunto recomendado siempre pertenece a la organización abierta.
+        conjunto_recomendado = None
+
+    response = templates.TemplateResponse(
         request,
         "plataforma.html",
-        {"user": user, "organizaciones": vista, "tabs": nav_de(ROLE_SUPERADMIN, "plataforma")},
+        {
+            "user": user,
+            "organizaciones": vista,
+            "tabs": nav_de(ROLE_SUPERADMIN, "plataforma"),
+            "org_recomendada_id": org_recomendada,
+            "conjunto_recomendado_id": conjunto_recomendado,
+        },
     )
+    if org_valida_query is not None or conjunto_valido_query is not None:
+        # Solo el query escribe cookies: una visita sin parámetros solo lee.
+        org_guardada = org_recomendada if org_recomendada in orgs_por_id else None
+        recordar_plataforma(response, org_guardada, conjunto_valido_query)
+    return response
 
 
 def _invitacion_valida(db: Session, token: str) -> Invitation | None:

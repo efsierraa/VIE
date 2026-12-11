@@ -19,17 +19,36 @@
   </form>
 </section>
 
-{% for item in organizaciones %}
 <section class="card">
-  <h2>{{ item.o.name }}</h2>
-  <form class="form inline" data-accion="editar-organizacion" data-id="{{ item.o.id }}">
-    <label>Nombre <input name="nombre" required minlength="2" maxlength="120" value="{{ item.o.name }}"></label>
-    <button type="submit">Renombrar organización</button>
-  </form>
-  <form class="form inline" data-accion="conjunto" data-org="{{ item.o.id }}">
+  <h2>Nuevo conjunto</h2>
+  {% if organizaciones %}
+  <form class="form inline" data-accion="conjunto">
+    <label>Organización
+      <select name="organization_id" required>
+        {% for item in organizaciones %}
+        <option value="{{ item.o.id }}"{% if item.o.id == org_recomendada_id %} selected{% endif %}>{{ item.o.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
     <label>Conjunto <input name="nombre" required minlength="2" maxlength="120" placeholder="Ej: Torres del Parque"></label>
     <label>Código <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="3 a 40 caracteres: minúsculas, dígitos y guiones" autocapitalize="none" spellcheck="false" placeholder="Ej: parque"></label>
     <button type="submit">Crear conjunto</button>
+  </form>
+  {% else %}
+  <p class="hint">Crea una organización antes de añadir conjuntos.</p>
+  {% endif %}
+</section>
+
+{% for item in organizaciones %}
+{% set abierta = item.o.id == org_recomendada_id or not org_recomendada_id %}
+<details class="card org" data-org="{{ item.o.id }}"{% if abierta %} open{% endif %}{% if item.o.id == org_recomendada_id %} data-recomendada="1"{% endif %}>
+  <summary>
+    {{ item.o.name }}
+    {% if item.o.id == org_recomendada_id %}<span class="chip recomendada">Recomendada</span>{% endif %}
+  </summary>
+  <form class="form inline" data-accion="editar-organizacion" data-id="{{ item.o.id }}">
+    <label>Nombre <input name="nombre" required minlength="2" maxlength="120" value="{{ item.o.name }}"></label>
+    <button type="submit">Renombrar organización</button>
   </form>
 
   {% if not item.conjuntos %}
@@ -37,8 +56,8 @@
   {% endif %}
 
   {% for fila in item.conjuntos %}
-  <div class="card">
-    <h3>{{ fila.c.name }} <span class="chip {{ 'estado-activo' if fila.c.active else 'estado-inactivo' }}">{{ "activo" if fila.c.active else "inactivo" }}</span></h3>
+  <div class="card conjunto" data-conjunto="{{ fila.c.id }}"{% if fila.c.id == conjunto_recomendado_id %} data-recomendado="1"{% endif %}>
+    <h3>{{ fila.c.name }} <span class="chip {{ 'estado-activo' if fila.c.active else 'estado-inactivo' }}">{{ "activo" if fila.c.active else "inactivo" }}</span>{% if fila.c.id == conjunto_recomendado_id %} <span class="chip recomendada">Recomendado</span>{% endif %}</h3>
     <p class="hint">Código de acceso: <code>{{ fila.c.code }}</code></p>
     <form class="form inline" data-accion="editar-conjunto" data-id="{{ fila.c.id }}" data-activo-actual="{{ '1' if fila.c.active else '0' }}">
       <label>Nombre <input name="nombre" required minlength="2" maxlength="120" value="{{ fila.c.name }}"></label>
@@ -95,7 +114,7 @@
     {% endif %}
   </div>
   {% endfor %}
-</section>
+</details>
 {% endfor %}
 {% endblock %}
 

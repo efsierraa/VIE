@@ -116,6 +116,43 @@ def leer_conjunto(request: Request) -> str:
     return valor if CODIGO_RE.fullmatch(valor) else ""
 
 
+# Plataforma: última organización y conjunto abiertos. Solo ids numéricos; el
+# query param de la URL siempre gana y un id que ya no existe se ignora al leerlo.
+PLATAFORMA_ORG_COOKIE = "vie_plataforma_org"
+PLATAFORMA_CONJUNTO_COOKIE = "vie_plataforma_conjunto"
+PLATAFORMA_MAX_AGE = 365 * 24 * 3600
+
+
+def recordar_plataforma(response, org_id: int | None, conjunto_id: int | None) -> None:
+    """Guarda los ids ya validados de la última visita a /plataforma.
+
+    None no escribe nada: un id inválido del query no borra la recomendación
+    anterior. El llamador comprueba que cada id exista."""
+    for nombre, valor in (
+        (PLATAFORMA_ORG_COOKIE, org_id),
+        (PLATAFORMA_CONJUNTO_COOKIE, conjunto_id),
+    ):
+        if valor is None or valor <= 0:
+            continue
+        response.set_cookie(
+            nombre,
+            str(valor),
+            max_age=PLATAFORMA_MAX_AGE,
+            httponly=True,
+            samesite="lax",
+            secure=os.environ.get("VIE_COOKIE_SECURE") == "1",
+        )
+
+
+def leer_id_plataforma(request: Request, nombre: str) -> int | None:
+    """Id de una cookie de plataforma; None si falta o no es un entero positivo."""
+    valor = (request.cookies.get(nombre) or "").strip()
+    if not (valor.isascii() and valor.isdigit()):
+        return None
+    numero = int(valor)
+    return numero if numero > 0 else None
+
+
 def etiqueta_totp(user: User) -> str:
     """Cuenta de la app de autenticación: usuario@conjunto, único entre conjuntos.
 
