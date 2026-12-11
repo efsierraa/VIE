@@ -17,7 +17,7 @@
 <section class="card">
   <h2>Recordatorios de paquetes</h2>
   <label class="switch">
-    <input type="checkbox" id="whatsapp-toggle"{% if whatsapp_habilitado %} checked{% endif %}>
+    <input type="checkbox" id="whatsapp-toggle"{% if whatsapp_habilitado %} checked{% endif %}{% if not whatsapp_configurado %} disabled{% endif %}>
     <span>Recordatorios por WhatsApp (Twilio)</span>
   </label>
   <p class="hint">Cada mensaje por WhatsApp se cobra en la cuenta de Twilio. El correo por SMTP no depende de este interruptor.</p>

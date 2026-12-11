@@ -139,8 +139,9 @@ def _agregar_columnas_conjunto_id() -> None:
 def _agregar_whatsapp_habilitado() -> None:
     """Agrega el interruptor de WhatsApp a una base anterior a #47.
 
-    `create_all` no toca una tabla existente. El DEFAULT deja apagados también
-    los conjuntos que ya existían: nadie empieza a gastar tras el despliegue."""
+    `create_all` no toca una tabla existente. El ALTER aplica DEFAULT FALSE a la
+    tabla y llena las filas existentes, así que nadie empieza a gastar tras el
+    despliegue; en una base nueva la columna ya nace con ese default."""
     if "whatsapp_habilitado" in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
         return
     falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
