@@ -6,8 +6,7 @@
 
 <section class="plataforma-barra" aria-label="Filtros de plataforma">
   <div class="busqueda-plataforma">
-    <label for="plataforma-busqueda">Buscar</label>
-    <input type="search" id="plataforma-busqueda" autocomplete="off" spellcheck="false" placeholder="Organización, conjunto o admin…" aria-label="Buscar por organización, conjunto o administrador">
+    <input type="search" id="plataforma-busqueda" autocomplete="off" spellcheck="false" placeholder="Buscar organización, conjunto o admin…" aria-label="Buscar por organización, conjunto o administrador">
   </div>
   <label class="check"><input type="checkbox" id="plataforma-solo-pendientes"> Solo con pendientes</label>
   <p id="plataforma-contadores" class="plataforma-contadores" aria-live="polite">{{ totales.organizaciones }} {{ "organización" if totales.organizaciones == 1 else "organizaciones" }} · {{ totales.conjuntos }} {{ "conjunto" if totales.conjuntos == 1 else "conjuntos" }} · {{ totales.pendientes }} {{ "invitación pendiente" if totales.pendientes == 1 else "invitaciones pendientes" }}</p>

@@ -421,16 +421,15 @@ label.check input { width: auto; margin: 0; }
   top: 0;
   z-index: 20;
   display: grid;
-  gap: 0.5rem;
+  gap: 0.4rem;
   margin-bottom: 1rem;
-  padding: 0.7rem;
+  padding: 0.55rem 0.6rem;
   background: #fff;
   border: 1px solid var(--gris-borde);
   border-radius: var(--radio);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
-.busqueda-plataforma { display: grid; gap: 0.25rem; min-width: 0; }
-.busqueda-plataforma label { font-size: 0.85rem; color: var(--gris-texto); }
+.busqueda-plataforma { min-width: 0; }
 .busqueda-plataforma input {
   width: 100%;
   min-width: 0;
