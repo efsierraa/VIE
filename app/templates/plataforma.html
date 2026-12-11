@@ -4,6 +4,15 @@
 <h1>Plataforma</h1>
 <p class="hint">Creas organizaciones, conjuntos y sus administradores. Los datos operativos (visitas, paquetes, residentes, piscina) no se ven desde aquí.</p>
 
+<section class="plataforma-barra" aria-label="Filtros de plataforma">
+  <div class="busqueda-plataforma">
+    <label for="plataforma-busqueda">Buscar</label>
+    <input type="search" id="plataforma-busqueda" autocomplete="off" spellcheck="false" placeholder="Organización, conjunto o admin…" aria-label="Buscar por organización, conjunto o administrador">
+  </div>
+  <label class="check"><input type="checkbox" id="plataforma-solo-pendientes"> Solo con pendientes</label>
+  <p id="plataforma-contadores" class="plataforma-contadores" aria-live="polite">{{ totales.organizaciones }} {{ "organización" if totales.organizaciones == 1 else "organizaciones" }} · {{ totales.conjuntos }} {{ "conjunto" if totales.conjuntos == 1 else "conjuntos" }} · {{ totales.pendientes }} {{ "invitación pendiente" if totales.pendientes == 1 else "invitaciones pendientes" }}</p>
+</section>
+
 <div id="invitacion-box" class="card" hidden>
   <h2>Enlace de invitación</h2>
   <p class="hint">Se muestra una sola vez. Si se pierde, genera otro: el anterior deja de servir.</p>
@@ -39,12 +48,23 @@
   {% endif %}
 </section>
 
+<div id="plataforma-vacio" class="card vacio" hidden>
+  <p id="plataforma-vacio-texto" aria-live="polite">Ningún conjunto coincide con la búsqueda.</p>
+</div>
+
 {% for item in organizaciones %}
-{% set abierta = item.o.id == org_recomendada_id or not org_recomendada_id %}
-<details class="card org" data-org="{{ item.o.id }}"{% if abierta %} open{% endif %}{% if item.o.id == org_recomendada_id %} data-recomendada="1"{% endif %}>
+{% set abierta = item.o.id == org_recomendada_id %}
+<details class="card org" data-org="{{ item.o.id }}" data-buscar="{{ item.buscar }}" data-pendientes="{{ item.n_pendientes }}"{% if abierta %} open{% endif %}{% if item.o.id == org_recomendada_id %} data-recomendada="1"{% endif %}>
   <summary>
-    {{ item.o.name }}
-    {% if item.o.id == org_recomendada_id %}<span class="chip recomendada">Recomendada</span>{% endif %}
+    <span class="org-linea">
+      <span class="org-nombre">{{ item.o.name }}</span>
+      {% if item.o.id == org_recomendada_id %}<span class="chip recomendada">Recomendada</span>{% endif %}
+      <span class="org-resumen">
+        <span class="chip">{{ item.n_conjuntos }} {{ "conjunto" if item.n_conjuntos == 1 else "conjuntos" }}</span>
+        <span class="chip">{{ item.n_admins }} {{ "admin" if item.n_admins == 1 else "admins" }}</span>
+        <span class="chip {{ 'pendiente' if item.n_pendientes else '' }}">{{ item.n_pendientes }} {{ "invitación pendiente" if item.n_pendientes == 1 else "invitaciones pendientes" }}</span>
+      </span>
+    </span>
   </summary>
   <form class="form inline" data-accion="editar-organizacion" data-id="{{ item.o.id }}">
     <label>Nombre <input name="nombre" required minlength="2" maxlength="120" value="{{ item.o.name }}"></label>
@@ -56,7 +76,7 @@
   {% endif %}
 
   {% for fila in item.conjuntos %}
-  <div class="card conjunto" data-conjunto="{{ fila.c.id }}"{% if fila.c.id == conjunto_recomendado_id %} data-recomendado="1"{% endif %}>
+  <div class="card conjunto" data-conjunto="{{ fila.c.id }}" data-buscar="{{ fila.buscar }}" data-pendientes="{{ fila.n_pendientes }}"{% if fila.c.id == conjunto_recomendado_id %} data-recomendado="1"{% endif %}>
     <h3>{{ fila.c.name }} <span class="chip {{ 'estado-activo' if fila.c.active else 'estado-inactivo' }}">{{ "activo" if fila.c.active else "inactivo" }}</span>{% if fila.c.id == conjunto_recomendado_id %} <span class="chip recomendada">Recomendado</span>{% endif %}</h3>
     <p class="hint">Código de acceso: <code>{{ fila.c.code }}</code></p>
     <form class="form inline" data-accion="editar-conjunto" data-id="{{ fila.c.id }}" data-activo-actual="{{ '1' if fila.c.active else '0' }}">

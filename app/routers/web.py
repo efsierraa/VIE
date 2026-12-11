@@ -3,6 +3,7 @@ import hashlib
 import io
 import logging
 import secrets
+import unicodedata
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlencode
@@ -681,7 +682,38 @@ def plataforma_page(
         conjuntos_por_org.setdefault(fila_conjunto.organization_id, []).append(
             {"c": fila_conjunto, "admins": pendientes}
         )
-    vista = [{"o": org, "conjuntos": conjuntos_por_org.get(org.id, [])} for org in organizaciones]
+    vista = []
+    totales = {"organizaciones": 0, "conjuntos": 0, "pendientes": 0}
+    for fila_org in organizaciones:
+        conjuntos = conjuntos_por_org.get(fila_org.id, [])
+        admins_org = pendientes_org = 0
+        for fila_conjunto in conjuntos:
+            fila_conjunto["n_admins"] = len(fila_conjunto["admins"])
+            fila_conjunto["n_pendientes"] = sum(
+                1 for fila_admin in fila_conjunto["admins"] if fila_admin["pendiente"]
+            )
+            # Los textos de búsqueda se normalizan una vez aquí: el filtro del
+            # cliente solo compara, no recorre ni normaliza cada fila por tecla.
+            fila_conjunto["buscar"] = _texto_busqueda(
+                fila_conjunto["c"].name,
+                fila_conjunto["c"].code,
+                *(fila_admin["u"].username for fila_admin in fila_conjunto["admins"]),
+            )
+            admins_org += fila_conjunto["n_admins"]
+            pendientes_org += fila_conjunto["n_pendientes"]
+        vista.append(
+            {
+                "o": fila_org,
+                "conjuntos": conjuntos,
+                "n_conjuntos": len(conjuntos),
+                "n_admins": admins_org,
+                "n_pendientes": pendientes_org,
+                "buscar": _texto_busqueda(fila_org.name),
+            }
+        )
+        totales["organizaciones"] += 1
+        totales["conjuntos"] += len(conjuntos)
+        totales["pendientes"] += pendientes_org
     orgs_por_id = {fila_org.id: fila_org for fila_org in organizaciones}
     org_consulta = _id_consulta(org)
     conjunto_consulta = _id_consulta(conjunto)
@@ -726,6 +758,7 @@ def plataforma_page(
             "tabs": nav_de(ROLE_SUPERADMIN, "plataforma"),
             "org_recomendada_id": org_recomendada,
             "conjunto_recomendado_id": conjunto_recomendado,
+            "totales": totales,
         },
     )
     if org_valida_query is not None or conjunto_valido_query is not None:
@@ -733,6 +766,16 @@ def plataforma_page(
         org_guardada = org_recomendada if org_recomendada in orgs_por_id else None
         recordar_plataforma(response, org_guardada, conjunto_valido_query)
     return response
+
+
+def _texto_busqueda(*partes: str) -> str:
+    """Clave de búsqueda sin mayúsculas ni tildes para filtrar en el cliente."""
+    texto = " ".join(parte for parte in partes if parte)
+    return "".join(
+        caracter
+        for caracter in unicodedata.normalize("NFKD", texto.casefold())
+        if not unicodedata.combining(caracter)
+    )
 
 
 def _invitacion_valida(db: Session, token: str) -> Invitation | None:

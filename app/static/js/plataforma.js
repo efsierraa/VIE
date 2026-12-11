@@ -139,6 +139,111 @@ if (pendiente) {
   }
 }
 
+// El catálogo se filtra en el cliente, sin paginación en el servidor. El techo
+// previsto son ~200 conjuntos; por encima de eso habrá que paginar (otro issue).
+// Los textos ya vienen normalizados del servidor: aquí solo se compara.
+function normalizarBusqueda(texto) {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+function plural(cantidad, singular, plural) {
+  return `${cantidad} ${cantidad === 1 ? singular : plural}`;
+}
+
+const entradaBusqueda = document.getElementById("plataforma-busqueda");
+const filtroPendientes = document.getElementById("plataforma-solo-pendientes");
+const contadores = document.getElementById("plataforma-contadores");
+const vacio = document.getElementById("plataforma-vacio");
+const vacioTexto = document.getElementById("plataforma-vacio-texto");
+
+function aplicarFiltroPlataforma() {
+  if (!entradaBusqueda) return;
+  const consulta = normalizarBusqueda(entradaBusqueda.value);
+  const soloPendientes = Boolean(filtroPendientes && filtroPendientes.checked);
+  let nOrgs = 0;
+  let nConjuntos = 0;
+  let nPendientes = 0;
+
+  document.querySelectorAll("details.org").forEach(org => {
+    const coincideOrg = consulta !== "" && (org.dataset.buscar || "").includes(consulta);
+    const mostrarTodos = consulta === "" || coincideOrg;
+    let conjuntosVisibles = 0;
+    let pendientesOrg = 0;
+
+    org.querySelectorAll(".conjunto").forEach(conjunto => {
+      const coincideConjunto = consulta !== "" && (conjunto.dataset.buscar || "").includes(consulta);
+      const pendientesConjunto = Number(conjunto.dataset.pendientes || "0");
+      const visible = (mostrarTodos || coincideConjunto) && (!soloPendientes || pendientesConjunto > 0);
+      conjunto.hidden = !visible;
+      // El resaltado solo marca conjuntos que coinciden por nombre, código o
+      // admin; una organización encontrada por su nombre muestra todo sin ruido.
+      conjunto.dataset.coincide = consulta !== "" && coincideConjunto ? "1" : "";
+      if (!visible) return;
+      conjuntosVisibles += 1;
+      nConjuntos += 1;
+      pendientesOrg += pendientesConjunto;
+      nPendientes += pendientesConjunto;
+    });
+
+    const visible = (mostrarTodos || conjuntosVisibles > 0) && (!soloPendientes || pendientesOrg > 0);
+    org.hidden = !visible;
+    if (visible) nOrgs += 1;
+  });
+
+  // Buscar abre lo encontrado, pero solo cuando el resultado es corto: abrir
+  // cincuenta organizaciones porque todas comparten el prefijo sería un muro.
+  if (consulta !== "" && nOrgs > 0 && nOrgs <= 3) {
+    document.querySelectorAll("details.org:not([hidden])").forEach(org => {
+      org.open = true;
+    });
+  }
+
+  if (contadores) {
+    contadores.textContent = [
+      plural(nOrgs, "organización", "organizaciones"),
+      plural(nConjuntos, "conjunto", "conjuntos"),
+      plural(nPendientes, "invitación pendiente", "invitaciones pendientes")
+    ].join(" · ");
+  }
+
+  if (vacio && vacioTexto) {
+    vacio.hidden = !((consulta !== "" || soloPendientes) && nOrgs === 0);
+    if (vacio.hidden) return;
+    const texto = entradaBusqueda.value.trim();
+    if (consulta === "") {
+      vacioTexto.textContent = "No hay organizaciones con invitaciones pendientes.";
+    } else if (soloPendientes) {
+      vacioTexto.textContent = `Ningún conjunto coincide con «${texto}» y tiene invitaciones pendientes.`;
+    } else {
+      vacioTexto.textContent = `Ningún conjunto coincide con «${texto}».`;
+    }
+  }
+}
+
+function sincronizarBusquedaEnUrl() {
+  if (!entradaBusqueda) return;
+  const url = new URL(location.href);
+  const texto = entradaBusqueda.value.trim();
+  if (texto) url.searchParams.set("q", texto);
+  else url.searchParams.delete("q");
+  history.replaceState(null, "", url);
+}
+
+if (entradaBusqueda) {
+  const consultaInicial = new URLSearchParams(location.search).get("q");
+  if (consultaInicial) entradaBusqueda.value = consultaInicial;
+  aplicarFiltroPlataforma();
+  entradaBusqueda.addEventListener("input", () => {
+    aplicarFiltroPlataforma();
+    sincronizarBusquedaEnUrl();
+  });
+  if (filtroPendientes) filtroPendientes.addEventListener("change", aplicarFiltroPlataforma);
+  window.addEventListener("popstate", () => {
+    entradaBusqueda.value = new URLSearchParams(location.search).get("q") || "";
+    aplicarFiltroPlataforma();
+  });
+}
+
 document.addEventListener("submit", async evento => {
   const form = evento.target instanceof Element ? evento.target : null;
   if (!form || !form.matches("form[data-accion]")) return;
