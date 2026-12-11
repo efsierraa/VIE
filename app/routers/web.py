@@ -615,10 +615,21 @@ def plataforma_page(
 ):
     """Organizaciones, conjuntos y sus administradores. Sin datos operativos."""
     organizaciones = db.query(Organization).order_by(Organization.name).all()
+    cuentas_admin = (
+        db.query(User)
+        .filter(User.role == "admin", User.conjunto_id.isnot(None))
+        .order_by(User.username)
+        .all()
+    )
     admins_por_conjunto: dict[int, list[User]] = {}
-    for cuenta in db.query(User).filter(User.role == "admin").order_by(User.username).all():
+    for cuenta in cuentas_admin:
         admins_por_conjunto.setdefault(cuenta.conjunto_id, []).append(cuenta)
-    invitaciones = {i.user_id: i for i in db.query(Invitation).all()}
+    ids_admin = [cuenta.id for cuenta in cuentas_admin]
+    invitaciones = (
+        {i.user_id: i for i in db.query(Invitation).filter(Invitation.user_id.in_(ids_admin)).all()}
+        if ids_admin
+        else {}
+    )
     ahora = utcnow()
     conjuntos_por_org: dict[int, list[dict]] = {}
     for conjunto in db.query(Conjunto).order_by(Conjunto.name).all():
@@ -720,6 +731,9 @@ def invitacion_aceptar(
         return templates.TemplateResponse(
             request, "invitacion.html", _contexto_invitacion(inv, token, error)
         )
+    cuenta = inv.user
+    codigo = cuenta.conjunto.code
+    usuario_login = cuenta.username
     # Dos UPDATE condicionales: la invitación solo se reclama si sigue libre y
     # la cuenta solo se activa si sigue pendiente. Si dos envíos compiten, o si
     # la desactivaron mientras tanto, uno falla y el enlace no se reutiliza.
@@ -756,15 +770,6 @@ def invitacion_aceptar(
         return templates.TemplateResponse(
             request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
         )
-    cuenta = inv.user
-    conjunto_actual = cuenta.conjunto if cuenta is not None else None
-    if cuenta is None or conjunto_actual is None:
-        db.rollback()
-        return templates.TemplateResponse(
-            request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
-        )
-    codigo = conjunto_actual.code
-    usuario_login = cuenta.username
     db.commit()
     log.info("invitacion_aceptada usuario=%s conjunto=%s", usuario_login, codigo)
     return RedirectResponse(

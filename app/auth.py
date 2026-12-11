@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import logging
 import os
 
 import bcrypt
@@ -10,6 +11,8 @@ from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, User
 from app.tenancy import CODIGO_RE
+
+_log = logging.getLogger("vie")
 
 SESSION_COOKIE = "vie_session"
 SESSION_MAX_AGE = 12 * 3600  # 12 horas
@@ -148,7 +151,13 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
     if user.role == ROLE_SUPERADMIN:
         if user.conjunto_id is not None:
             return None
-    elif user.conjunto_id is None or user.conjunto is None or not user.conjunto.active:
+    elif user.conjunto_id is None:
+        return None
+    elif user.conjunto is None:
+        # FK huérfana: la cuenta apunta a un conjunto inexistente.
+        _log.warning("sesion_conjunto_huerfano usuario=%s conjunto=%s", user.username, user.conjunto_id)
+        return None
+    elif not user.conjunto.active:
         return None
     version = data.get("sv")
     if not isinstance(version, str) or not hmac.compare_digest(version, _version_sesion(user)):

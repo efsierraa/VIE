@@ -39,6 +39,10 @@ async function pedir(url, metodo, cuerpo) {
   }
   const crudo = await respuesta.json().catch(() => ({}));
   const datos = crudo && typeof crudo === "object" ? crudo : {};
+  if (respuesta.status === 403) {
+    alert("No tienes permisos para esta operación.");
+    return null;
+  }
   if (!respuesta.ok) {
     alert(datos.detail || "No se pudo completar la operación");
     return null;
@@ -68,6 +72,15 @@ function mostrarInvitacion(ruta) {
   caja.scrollIntoView({block: "center"});
 }
 
+function olvidarPendiente() {
+  try {
+    sessionStorage.removeItem(CLAVE_INVITACION);
+  } catch (error) {
+    return false;
+  }
+  return true;
+}
+
 // Tras crear o renovar la invitación se recarga para que la tabla de admins
 // refleje el estado pendiente; el enlace sobrevive a la recarga en sessionStorage.
 function entregarInvitacion(ruta) {
@@ -76,6 +89,7 @@ function entregarInvitacion(ruta) {
     sessionStorage.setItem(CLAVE_INVITACION, ruta);
     location.reload();
   } catch (error) {
+    olvidarPendiente();
     mostrarInvitacion(ruta);
   }
 }
@@ -106,56 +120,68 @@ document.addEventListener("submit", async evento => {
   if (!form || !form.matches("form[data-accion]")) return;
   evento.preventDefault();
   const datos = Object.fromEntries(new FormData(form).entries());
-
-  if (form.dataset.accion === "organizacion") {
-    await guardar("/api/plataforma/organizaciones", "POST", {nombre: datos.nombre});
-    return;
-  }
-
-  if (form.dataset.accion === "conjunto") {
-    const orgId = idObligatorio(form.dataset.org);
-    if (!orgId) return;
-    await guardar("/api/plataforma/conjuntos", "POST", {
-      organization_id: orgId,
-      nombre: datos.nombre,
-      codigo: datos.codigo
-    });
-    return;
-  }
-
-  if (form.dataset.accion === "editar-conjunto") {
-    const conjuntoId = idObligatorio(form.dataset.id);
-    if (!conjuntoId) return;
-    if (!datos.nombre || !datos.codigo) {
-      alert("Completa el nombre y el código del conjunto.");
+  const botonEnvio = form.querySelector("button[type=submit]");
+  if (botonEnvio) botonEnvio.disabled = true;  // un doble envío crearía dos cuentas
+  try {
+    if (form.dataset.accion === "organizacion") {
+      await guardar("/api/plataforma/organizaciones", "POST", {nombre: datos.nombre});
       return;
     }
-    const estabaActivo = form.dataset.activoActual === "1";
-    const quedaActivo = "activo" in datos;
-    if (estabaActivo && !quedaActivo &&
-        !confirm("Desmarcar «Activo» desactiva el conjunto y corta el acceso de todos sus usuarios. ¿Guardar igual?")) return;
-    // El estado solo viaja si cambió: editar el nombre no desactiva nada.
-    const cuerpo = {nombre: datos.nombre, codigo: datos.codigo};
-    if (estabaActivo !== quedaActivo) cuerpo.activo = quedaActivo;
-    await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", cuerpo);
-    return;
-  }
 
-  if (form.dataset.accion === "admin") {
-    const conjuntoId = idObligatorio(form.dataset.conjunto);
-    if (!conjuntoId) return;
-    if (hayPendiente() && !confirm("Hay un enlace de invitación sin copiar; se perderá. ¿Continuar?")) return;
-    const respuesta = await pedir(`/api/plataforma/conjuntos/${conjuntoId}/admins`, "POST", {
-      nombres: datos.nombres,
-      apellidos: datos.apellidos,
-      username: datos.username
-    });
-    if (!respuesta) return;
-    if (!rutaPropia(respuesta.invitacion_url)) {
-      alert("La cuenta quedó pendiente, pero no se recibió el enlace. Genera una nueva invitación.");
+    if (form.dataset.accion === "conjunto") {
+      const orgId = idObligatorio(form.dataset.org);
+      if (!orgId) return;
+      await guardar("/api/plataforma/conjuntos", "POST", {
+        organization_id: orgId,
+        nombre: datos.nombre,
+        codigo: datos.codigo
+      });
       return;
     }
-    entregarInvitacion(respuesta.invitacion_url);
+
+    if (form.dataset.accion === "editar-conjunto") {
+      const conjuntoId = idObligatorio(form.dataset.id);
+      if (!conjuntoId) return;
+      if (!datos.nombre || !datos.codigo) {
+        alert("Completa el nombre y el código del conjunto.");
+        return;
+      }
+      const estabaActivo = form.dataset.activoActual === "1";
+      const quedaActivo = "activo" in datos;
+      if (estabaActivo && !quedaActivo &&
+          !confirm("Desmarcar «Activo» desactiva el conjunto y corta el acceso de todos sus usuarios. ¿Guardar igual?")) {
+        const casilla = form.querySelector("input[name=activo]");
+        if (casilla) casilla.checked = estabaActivo;  // la vista vuelve al estado real
+        return;
+      }
+      // El estado solo viaja si cambió: editar el nombre no desactiva nada.
+      const cuerpo = {nombre: datos.nombre, codigo: datos.codigo};
+      if (estabaActivo !== quedaActivo) cuerpo.activo = quedaActivo;
+      await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", cuerpo);
+      return;
+    }
+
+    if (form.dataset.accion === "admin") {
+      const conjuntoId = idObligatorio(form.dataset.conjunto);
+      if (!conjuntoId) return;
+      if (hayPendiente() && !confirm("Hay un enlace de invitación sin copiar; se perderá. ¿Continuar?")) return;
+      const respuesta = await pedir(`/api/plataforma/conjuntos/${conjuntoId}/admins`, "POST", {
+        nombres: datos.nombres,
+        apellidos: datos.apellidos,
+        username: datos.username
+      });
+      if (!respuesta) return;
+      if (!rutaPropia(respuesta.invitacion_url)) {
+        alert("La cuenta quedó pendiente, pero no se recibió el enlace. Genera una nueva invitación.");
+        return;
+      }
+      entregarInvitacion(respuesta.invitacion_url);
+      return;
+    }
+
+    alert("Acción no reconocida. Recarga la página.");
+  } finally {
+    if (botonEnvio) botonEnvio.disabled = false;
   }
 });
 

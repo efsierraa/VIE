@@ -234,6 +234,14 @@ def _migrar_multiconjunto() -> None:
     # índice nuevo van en una sola transacción: nunca queda a medias.
     restricciones = inspect(engine).get_unique_constraints("users")
     indices = inspect(engine).get_indexes("users")
+    if engine.dialect.name != "postgresql":
+        for restriccion in restricciones:
+            if list(restriccion.get("column_names") or []) == ["username"]:
+                raise RuntimeError(
+                    "La base SQLite tiene una restricción única de tabla sobre users.username y "
+                    "no se puede quitar en caliente. Borra la base local (no hay datos de "
+                    "producción en SQLite) y vuelve a arrancar."
+                )
     ya_compuesto = any(
         indice.get("unique") and list(indice.get("column_names") or []) == ["conjunto_id", "username"]
         for indice in indices
@@ -259,12 +267,6 @@ def _migrar_multiconjunto() -> None:
         for restriccion in restricciones:
             if list(restriccion.get("column_names") or []) != ["username"]:
                 continue
-            if engine.dialect.name != "postgresql":
-                raise RuntimeError(
-                    "La base SQLite tiene una restricción única de tabla sobre users.username y "
-                    "no se puede quitar en caliente. Borra la base local (no hay datos de "
-                    "producción en SQLite) y vuelve a arrancar."
-                )
             conn.exec_driver_sql(f'ALTER TABLE users DROP CONSTRAINT "{restriccion["name"]}"')
         for indice in indices:
             if not indice.get("unique") or list(indice.get("column_names") or []) != ["username"]:

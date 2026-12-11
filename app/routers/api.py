@@ -2611,6 +2611,11 @@ def estado_admin(
     db: Session = Depends(get_db),
 ):
     user = _admin_de_plataforma(db, user_id)
+    if data.activo and user.conjunto is not None and not user.conjunto.active:
+        raise HTTPException(
+            400,
+            "El conjunto está inactivo: actívalo antes de reactivar sus administradores",
+        )
     invitacion = db.query(Invitation).filter(Invitation.user_id == user.id).first()
     if data.activo and (invitacion is None or invitacion.used_at is None):
         # Sin aceptación previa la clave es la aleatoria del alta: nadie puede

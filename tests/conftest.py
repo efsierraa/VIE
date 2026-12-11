@@ -22,7 +22,7 @@ def conjunto_test_id() -> int:
     with SessionLocal() as db:
         conjunto = db.query(Conjunto).filter(Conjunto.code == CONJUNTO_TEST).first()
     if conjunto is None:
-        pytest.fail(f"Falta el conjunto '{CONJUNTO_TEST}': el fixture database no lo sembró")
+        pytest.fail(f"Falta el conjunto '{CONJUNTO_TEST}': revisa el fixture database")
     return conjunto.id
 
 

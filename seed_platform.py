@@ -40,8 +40,18 @@ def _validar(parser, args) -> None:
 
 
 def _resolver_clave(parser, args) -> str:
-    """Clave desde --clave, VIE_SEED_CLAVE o consola, en ese orden."""
-    clave = args.clave or os.environ.get("VIE_SEED_CLAVE") or ""
+    """Clave desde VIE_SEED_CLAVE, --clave o consola, en ese orden."""
+    del_entorno = os.environ.get("VIE_SEED_CLAVE") or ""
+    if del_entorno:
+        clave = del_entorno
+    elif args.clave:
+        print(
+            "Aviso: --clave deja la clave en el historial del shell; usa VIE_SEED_CLAVE.",
+            file=sys.stderr,
+        )
+        clave = args.clave
+    else:
+        clave = ""
     if not clave:
         clave = getpass.getpass("Clave del superadministrador: ")
         if clave != getpass.getpass("Repite la clave: "):
@@ -68,7 +78,11 @@ def main() -> int:
     # Solo el alta migra: un reinicio de 2FA no necesita tocar índices ni datos.
     if not args.reset_2fa:
         print("Migrando el esquema: ejecuta este script con la aplicación detenida.", file=sys.stderr)
-        _ensure_schema()
+        try:
+            _ensure_schema()
+        except Exception as error:
+            print(f"No se pudo preparar el esquema: {error}", file=sys.stderr)
+            return 1
     db = SessionLocal()
     try:
         user = (
@@ -93,21 +107,20 @@ def main() -> int:
         if user is not None:
             print(f"El superadministrador '{args.usuario}' ya existe.")
             return 0
-        db.add(
-            User(
-                username=args.usuario,
-                password_hash=hash_password(clave),
-                nombres=args.nombres.strip(),
-                apellidos=args.apellidos.strip(),
-                role=ROLE_SUPERADMIN,
-                conjunto_id=None,
-                active=True,
-                totp_enabled=False,
-                totp_secret=None,
-                totp_backup_hashes=None,
-            )
+        usuario = User(
+            username=args.usuario,
+            password_hash=hash_password(clave),
+            nombres=args.nombres.strip(),
+            apellidos=args.apellidos.strip(),
+            role=ROLE_SUPERADMIN,
+            conjunto_id=None,
+            active=True,
+            totp_enabled=False,
+            totp_secret=None,
+            totp_backup_hashes=None,
         )
         try:
+            db.add(usuario)
             db.commit()
         except IntegrityError:
             db.rollback()
@@ -115,6 +128,10 @@ def main() -> int:
                 f"No se pudo crear '{args.usuario}': ya hay una cuenta que ocupa ese usuario.",
                 file=sys.stderr,
             )
+            return 1
+        except Exception as error:
+            db.rollback()
+            print(f"No se pudo crear el superadministrador: {error}", file=sys.stderr)
             return 1
         print(f"Superadministrador '{args.usuario}' creado.")
         print(f"Ingresa en /login con código `{CODIGO_PLATAFORMA}`, usuario `{args.usuario}`.")
