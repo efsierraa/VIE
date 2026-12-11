@@ -24,14 +24,14 @@ def test_limitador_frena_login_fuerza_bruta(client, monkeypatch):
     try:
         # 10 fallos permitidos: devuelven la página de login con el error
         for _ in range(10):
-            r = client.post("/login", data={"username": "admin1", "password": "incorrecta"})
+            r = client.post("/login", data={"conjunto": "test", "username": "admin1", "password": "incorrecta"})
             assert r.status_code == 200
         # el intento 11 recibe 429
-        r = client.post("/login", data={"username": "admin1", "password": "incorrecta"})
+        r = client.post("/login", data={"conjunto": "test", "username": "admin1", "password": "incorrecta"})
         assert r.status_code == 429
 
         # con la clave correcta TAMBIÉN se frena: no hay forma de distinguir
-        r = client.post("/login", data={"username": "admin1", "password": "clave123"})
+        r = client.post("/login", data={"conjunto": "test", "username": "admin1", "password": "clave123"})
         assert r.status_code == 429
     finally:
         limitador.HABILITADO = False

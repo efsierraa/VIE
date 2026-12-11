@@ -13,8 +13,10 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 
 from app.database import Base, SessionLocal, engine
-from app.models import User
+from app.models import ROLE_SUPERADMIN, User
 from app.routers import api, web
+from app.tenancy import validar_codigo
+from app.utils import utcnow
 
 
 class _JsonFormatter(logging.Formatter):
@@ -67,9 +69,146 @@ def _hay_indice_pool(conn) -> bool:
     )
 
 
+def _agregar_columnas_conjunto_id() -> None:
+    """Agrega `conjunto_id` a las tablas operativas de una base vieja.
+
+    `create_all` no toca tablas existentes: en una base anterior a multi-conjunto
+    la columna falta y el ORM la pide en cada SELECT. Va antes de cualquier
+    consulta ORM de `_ensure_schema` por eso mismo."""
+    insp = inspect(engine)
+    for tabla in ("users", "visits", "packages", "pool_access", "edit_logs"):
+        if "conjunto_id" in {c["name"] for c in insp.get_columns(tabla)}:
+            continue
+        with engine.begin() as conn:
+            conn.exec_driver_sql(f"ALTER TABLE {tabla} ADD COLUMN conjunto_id INTEGER")
+            conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS ix_{tabla}_conjunto_id ON {tabla} (conjunto_id)")
+
+
+def _sembrar_conjunto_legado() -> int | None:
+    """Conjunto por defecto para los datos viejos: el de menor id, sembrado si no hay.
+
+    Devuelve su id, o None si no hay ningún conjunto ni datos que migrar. Un
+    código inválido o reservado no se sustituye en silencio: el arranque falla."""
+    nombre_org = (os.environ.get("VIE_DEFAULT_ORG_NAME") or "Organización principal").strip()
+    nombre_conj = (os.environ.get("VIE_DEFAULT_CONJUNTO_NAME") or "Conjunto principal").strip()
+    try:
+        codigo = validar_codigo(os.environ.get("VIE_DEFAULT_CONJUNTO_CODE") or "principal")
+    except ValueError as e:
+        raise RuntimeError(f"VIE_DEFAULT_CONJUNTO_CODE no sirve para el conjunto por defecto: {e}")
+    with engine.begin() as conn:
+        fila = conn.execute(text("SELECT id FROM conjuntos ORDER BY id LIMIT 1")).first()
+        if fila is not None:
+            return fila[0]
+        org_id = conn.execute(
+            text("SELECT id FROM organizations WHERE lower(name) = lower(:n) ORDER BY id LIMIT 1"),
+            {"n": nombre_org},
+        ).scalar()
+        if org_id is None:
+            conn.execute(
+                text("INSERT INTO organizations (name, created_at) VALUES (:n, :c)"),
+                {"n": nombre_org, "c": utcnow()},
+            )
+            org_id = conn.execute(
+                text("SELECT id FROM organizations WHERE lower(name) = lower(:n) ORDER BY id LIMIT 1"),
+                {"n": nombre_org},
+            ).scalar()
+        conn.execute(
+            text(
+                "INSERT INTO conjuntos (organization_id, name, code, active, created_at) "
+                "VALUES (:o, :n, :k, :a, :c)"
+            ),
+            {"o": org_id, "n": nombre_conj, "k": codigo, "a": True, "c": utcnow()},
+        )
+        fila = conn.execute(text("SELECT id FROM conjuntos ORDER BY id LIMIT 1")).first()
+        _vie_log.info("conjunto_legado_sembrado org=%s conjunto=%s codigo=%s", nombre_org, nombre_conj, codigo)
+        return fila[0] if fila is not None else None
+
+
+def _filas_sin_conjunto() -> int:
+    """Cuántos datos operativos siguen sin conjunto (los que la app no puede servir)."""
+    with engine.begin() as conn:
+        return conn.execute(
+            text(
+                "SELECT (SELECT COUNT(*) FROM visits WHERE conjunto_id IS NULL)"
+                " + (SELECT COUNT(*) FROM packages WHERE conjunto_id IS NULL)"
+                " + (SELECT COUNT(*) FROM pool_access WHERE conjunto_id IS NULL)"
+                " + (SELECT COUNT(*) FROM edit_logs WHERE conjunto_id IS NULL)"
+                f" + (SELECT COUNT(*) FROM users WHERE conjunto_id IS NULL AND role <> '{ROLE_SUPERADMIN}')"
+            )
+        ).scalar()
+
+
+def _migrar_multiconjunto() -> None:
+    """Migración idempotente a multi-conjunto: columnas, conjunto por defecto y unicidad.
+
+    Orden obligatorio: columnas → conjunto por defecto → rellenar → índices.
+    Los datos existentes quedan en “Organización principal / Conjunto principal”
+    (nombres configurables por entorno) y ningún registro queda huérfano."""
+    _agregar_columnas_conjunto_id()
+    pendientes = _filas_sin_conjunto()
+    if pendientes:
+        conjunto_id = _sembrar_conjunto_legado()
+        if conjunto_id is None:
+            raise RuntimeError(
+                "Hay datos sin conjunto y no se pudo sembrar el conjunto por defecto: "
+                "revisa VIE_DEFAULT_ORG_NAME, VIE_DEFAULT_CONJUNTO_NAME y VIE_DEFAULT_CONJUNTO_CODE."
+            )
+        with engine.begin() as conn:
+            for tabla, condicion in (
+                ("visits", "conjunto_id IS NULL"),
+                ("packages", "conjunto_id IS NULL"),
+                ("pool_access", "conjunto_id IS NULL"),
+                ("edit_logs", "conjunto_id IS NULL"),
+                ("users", f"conjunto_id IS NULL AND role <> '{ROLE_SUPERADMIN}'"),
+            ):
+                conn.execute(
+                    text(f"UPDATE {tabla} SET conjunto_id = :c WHERE {condicion}"),
+                    {"c": conjunto_id},
+                )
+        _vie_log.info("multiconjunto_backfill conjunto=%s filas=%s", conjunto_id, pendientes)
+
+    # Usuario único por conjunto: fuera el índice global de usuario.
+    for restriccion in inspect(engine).get_unique_constraints("users"):
+        if list(restriccion.get("column_names") or []) != ["username"]:
+            continue
+        if engine.dialect.name != "postgresql":
+            raise RuntimeError(
+                "La base SQLite tiene una restricción única de tabla sobre users.username y "
+                "no se puede quitar en caliente. Borra la base local (no hay datos de "
+                "producción en SQLite) y vuelve a arrancar."
+            )
+        with engine.begin() as conn:
+            conn.exec_driver_sql(f'ALTER TABLE users DROP CONSTRAINT "{restriccion["name"]}"')
+    for indice in inspect(engine).get_indexes("users"):
+        if not indice.get("unique") or list(indice.get("column_names") or []) != ["username"]:
+            continue
+        with engine.begin() as conn:
+            conn.exec_driver_sql(f'DROP INDEX "{indice["name"]}"')
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_conjunto_username ON users (conjunto_id, username)"
+        )
+
+    if _filas_sin_conjunto():
+        raise RuntimeError(
+            "Quedaron datos operativos sin conjunto después de la migración; "
+            "revisa la base antes de arrancar la app."
+        )
+
+    # SQLite no puede imponer NOT NULL sin reconstruir la tabla; la aplicación no
+    # acepta nulos y Postgres sí lo exige en la base.
+    if engine.dialect.name == "postgresql":
+        nullable = {c["name"]: c["nullable"] for c in inspect(engine).get_columns("visits")}
+        if nullable.get("conjunto_id"):
+            with engine.begin() as conn:
+                for tabla in ("visits", "packages", "pool_access", "edit_logs"):
+                    conn.exec_driver_sql(f"ALTER TABLE {tabla} ALTER COLUMN conjunto_id SET NOT NULL")
+
+
 def _ensure_schema():
     """Crea tablas y columnas nuevas sin borrar datos existentes."""
     Base.metadata.create_all(engine)
+    _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
     insp = inspect(engine)
     cols = {c["name"] for c in insp.get_columns("users")}
     faltantes = {"nombres", "apellidos"} - cols
@@ -176,6 +315,7 @@ def _ensure_schema():
             limpiados,
             _hay_indice_pool(conn),
         )
+    _migrar_multiconjunto()
 
 
 def _verificar_secreto() -> None:

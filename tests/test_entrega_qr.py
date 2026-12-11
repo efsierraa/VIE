@@ -33,7 +33,7 @@ def _paquete_residente(client, codigo: str) -> tuple[str, str]:
     assert r.status_code == 200, r.text
     with SessionLocal() as db:
         r1 = db.query(User).filter(User.username == username).first()
-        p = Package(uuid=f"pkg-qr-{codigo}", short_code=codigo, resident_id=r1.id, description="caja qr", status="en_porteria", tower="8", apartment="802")
+        p = Package(conjunto_id=r1.conjunto_id, uuid=f"pkg-qr-{codigo}", short_code=codigo, resident_id=r1.id, description="caja qr", status="en_porteria", tower="8", apartment="802")
         db.add(p)
         db.commit()
         return p.uuid, username
@@ -43,7 +43,7 @@ def _paquete_tercero(client) -> str:
     login(client, "admin1")
     with SessionLocal() as db:
         admin = db.query(User).filter(User.username == "admin1").first()
-        p = Package(uuid="pkg-qr-tercero", resident_id=admin.id, nombre_tercero="Tercero Qr", tercero=True, tercero_nombres="Tercero", tercero_apellidos="Qr", description="caja tercero", status="en_porteria", tower="8", apartment="803")
+        p = Package(conjunto_id=admin.conjunto_id, uuid="pkg-qr-tercero", resident_id=admin.id, nombre_tercero="Tercero Qr", tercero=True, tercero_nombres="Tercero", tercero_apellidos="Qr", description="caja tercero", status="en_porteria", tower="8", apartment="803")
         db.add(p)
         db.commit()
         return p.uuid

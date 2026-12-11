@@ -5,11 +5,12 @@ from tests.conftest import login
 
 
 def _visita(db, estado="finalizada", dias=400):
-    from app.models import Visit
+    from app.models import User, Visit
     from app.utils import utcnow
 
     ahora = utcnow()
     v = Visit(
+        conjunto_id=db.get(User, 1).conjunto_id,
         uuid=str(uuid4()),
         short_code=None,
         visitor_name="Visita Vieja",
@@ -73,6 +74,7 @@ def test_purga_paquetes_terminales_antiguos():
 
         def crear(estado, dias):
             p = Package(
+                conjunto_id=residente.conjunto_id,
                 uuid=str(uuid4()),
                 short_code=None,
                 resident_id=residente.id,

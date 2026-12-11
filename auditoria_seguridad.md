@@ -59,7 +59,7 @@ Para VIE el marco de referencia práctico es doble:
 | Backups: Neon gratuito incluye restauración puntual (PITR) | Probar una restauración real cada trimestre y documentarla |
 | Dependencias | Dependabot + `pip-audit` bloqueante; actions fijadas por SHA y auto-merge de Dependabot tras aprobación |
 | Cuentas inactivas | Revisión trimestral por administración (la app ya permite desactivar) |
-| 2FA | Obligatorio para administración; opcional para los demás roles y exigido si se activa |
+| 2FA | Obligatorio para administración y plataforma; opcional para los demás roles y exigido si se activa. El superadministrador se recupera por consola (`seed_platform.py --reset-2fa`) |
 | Monitoreo | Revisar los logs de Render semanalmente (7 días de retención en el plan gratis) |
 
 ## 6. Camino para formalizar SOC 2 (si algún día se exige)

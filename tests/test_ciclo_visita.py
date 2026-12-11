@@ -111,10 +111,12 @@ def test_busqueda_de_activas_por_nombre(client):
 def _visitas_hoy_masivas(n, prefijo="Hoy"):
     """Visitas que ingresaron hoy, directo en la BD."""
     db = SessionLocal()
-    rid = db.query(User).filter(User.username == "residente1").first().id
+    residente = db.query(User).filter(User.username == "residente1").first()
+    rid = residente.id
     for i in range(1, n + 1):
         db.add(
             Visit(
+                conjunto_id=residente.conjunto_id,
                 uuid=str(uuid_mod.uuid4()),
                 visitor_name=f"{prefijo} {i:03d}",
                 subject=f"visita {i}",
@@ -162,10 +164,12 @@ def test_paginacion_activas(client):
 def test_paginacion_entregados_hoy_paquetes(client):
     login(client, "guarda1")
     db = SessionLocal()
-    gid = db.query(User).filter(User.username == "guarda1").first().id
+    guarda = db.query(User).filter(User.username == "guarda1").first()
+    gid = guarda.id
     for i in range(1, 56):
         db.add(
             Package(
+                conjunto_id=guarda.conjunto_id,
                 uuid=str(uuid_mod.uuid4()),
                 resident_id=gid,
                 tercero=True,

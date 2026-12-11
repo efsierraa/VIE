@@ -4,7 +4,7 @@ rechaza y se sugiere desactivarlas para preservar la auditoría."""
 from datetime import timedelta
 from uuid import uuid4
 
-from conftest import login
+from conftest import conjunto_test_id, login
 
 from app.database import SessionLocal
 from app.models import EditLog, Package, User, Visit
@@ -42,6 +42,7 @@ def test_rechaza_residente_con_visitas(client):
     with SessionLocal() as db:
         db.add(
             Visit(
+                conjunto_id=conjunto_test_id(),
                 uuid=str(uuid4()),
                 visitor_name="Visita Prueba",
                 subject="Entrega",
@@ -67,6 +68,7 @@ def test_rechaza_guarda_con_entradas_registradas(client):
         r1 = db.query(User).filter(User.username == "residente1").first()
         db.add(
             Visit(
+                conjunto_id=conjunto_test_id(),
                 uuid=str(uuid4()),
                 visitor_name="Visita Entrada",
                 subject="Domicilio",
@@ -89,7 +91,7 @@ def test_rechaza_residente_con_paquetes(client):
     login(client, "admin1")
     uid = _crear_cuenta(client, "borrapaquete", "residente")
     with SessionLocal() as db:
-        db.add(Package(uuid=str(uuid4()), resident_id=uid, description="Caja"))
+        db.add(Package(conjunto_id=conjunto_test_id(), uuid=str(uuid4()), resident_id=uid, description="Caja"))
         db.commit()
     r = client.delete(f"/api/users/{uid}")
     assert r.status_code == 400
@@ -102,6 +104,7 @@ def test_rechaza_guarda_con_ediciones_registradas(client):
     with SessionLocal() as db:
         db.add(
             EditLog(
+                conjunto_id=conjunto_test_id(),
                 entity_type="visita",
                 entity_uuid=str(uuid4()),
                 editor_id=uid,

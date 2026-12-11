@@ -29,6 +29,7 @@ def _limpiar_huellas():
 def _paquete(residente_id: int, status: str, dias_hace: int, codigo: str) -> Package:
     with SessionLocal() as db:
         p = Package(
+            conjunto_id=db.get(User, residente_id).conjunto_id,
             uuid=str(uuid4()),
             short_code=codigo,
             resident_id=residente_id,
@@ -108,7 +109,7 @@ def test_admin_inspecciona_entregados_sin_confirmar(client):
     with SessionLocal() as db:
         r1 = db.query(User).filter(User.username == "residente1").first()
         _paquete(r1.id, "entregado", 15, "INS1D")
-        esperados = db.query(Package).filter(Package.status == "entregado").count()
+        esperados = db.query(Package).filter(Package.conjunto_id == r1.conjunto_id, Package.status == "entregado").count()
 
     login(client, "admin1")
     page = client.get("/admin").text

@@ -19,9 +19,11 @@ def _visitas_masivas(residente_id, n, prefijo="Masiva"):
     Con entrada registrada para que aparezcan en el export de ingresos.
     """
     db = SessionLocal()
+    residente = db.get(User, residente_id)
     for i in range(1, n + 1):
         db.add(
             Visit(
+                conjunto_id=residente.conjunto_id,
                 uuid=str(uuid_mod.uuid4()),
                 visitor_name=f"{prefijo} {i:03d}",
                 subject=f"visita {i}",
@@ -95,10 +97,12 @@ def test_pendientes_guarda_paginado(client):
     gid = None
     login(client, "guarda1")
     db = SessionLocal()
-    gid = db.query(User).filter(User.username == "guarda1").first().id
+    guarda = db.query(User).filter(User.username == "guarda1").first()
+    gid = guarda.id
     for i in range(1, 56):
         db.add(
             Package(
+                conjunto_id=guarda.conjunto_id,
                 uuid=str(uuid_mod.uuid4()),
                 resident_id=gid,
                 tercero=True,

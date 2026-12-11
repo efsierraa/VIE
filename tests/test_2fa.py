@@ -22,7 +22,7 @@ def test_admin_login_exige_setup_sin_2fa(client, monkeypatch):
     from tests.conftest import login  # noqa
 
     monkeypatch.setenv("VIE_ENFORCE_ADMIN_2FA", "1")
-    r = client.post("/login", data={"username": "admin1", "password": "clave123"}, follow_redirects=False)
+    r = client.post("/login", data={"conjunto": "test", "username": "admin1", "password": "clave123"}, follow_redirects=False)
     assert r.status_code == 303
     assert r.headers["location"] == "/login/2fa-setup"
     assert "vie_pre2fa" in r.headers.get("set-cookie", "")
@@ -31,7 +31,7 @@ def test_admin_login_exige_setup_sin_2fa(client, monkeypatch):
 def test_flujo_setup_y_login_con_2fa(client, monkeypatch):
     monkeypatch.setenv("VIE_ENFORCE_ADMIN_2FA", "1")
     # 1. password -> setup
-    r = client.post("/login", data={"username": "admin1", "password": "clave123"}, follow_redirects=False)
+    r = client.post("/login", data={"conjunto": "test", "username": "admin1", "password": "clave123"}, follow_redirects=False)
     assert r.headers["location"] == "/login/2fa-setup"
     # 2. página setup muestra QR
     r2 = client.get("/login/2fa-setup")
@@ -56,7 +56,7 @@ def test_flujo_setup_y_login_con_2fa(client, monkeypatch):
         assert u.totp_enabled is True
     # 5. logout + login de nuevo -> pide 2fa
     client.get("/logout")
-    r4 = client.post("/login", data={"username": "admin1", "password": "clave123"}, follow_redirects=False)
+    r4 = client.post("/login", data={"conjunto": "test", "username": "admin1", "password": "clave123"}, follow_redirects=False)
     assert r4.headers["location"] == "/login/2fa"
     r5 = client.post("/login/2fa", data={"code": _codigo_actual(secreto)}, follow_redirects=False)
     assert r5.status_code == 303
@@ -86,12 +86,12 @@ def test_codigo_respaldo_un_solo_uso(client, monkeypatch):
         code = nuevos[0]
         secreto = u.totp_secret
     client.get("/logout")
-    client.post("/login", data={"username": "admin1", "password": "clave123"})
+    client.post("/login", data={"conjunto": "test", "username": "admin1", "password": "clave123"})
     r = client.post("/login/2fa", data={"code": code}, follow_redirects=False)
     assert r.status_code == 303
     # reutilizar el mismo respaldo falla
     client.get("/logout")
-    client.post("/login", data={"username": "admin1", "password": "clave123"})
+    client.post("/login", data={"conjunto": "test", "username": "admin1", "password": "clave123"})
     r2 = client.post("/login/2fa", data={"code": code})
     assert r2.status_code == 200
     assert "incorrecto" in r2.text.lower()
@@ -130,7 +130,7 @@ def test_2fa_de_guarda_tambien_se_exige(client):
     try:
         client.get("/logout")
         r = client.post(
-            "/login", data={"username": "guarda1", "password": "clave123"}, follow_redirects=False
+            "/login", data={"conjunto": "test", "username": "guarda1", "password": "clave123"}, follow_redirects=False
         )
         assert r.status_code == 303
         assert r.headers["location"] == "/login/2fa"

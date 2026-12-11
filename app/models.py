@@ -1,10 +1,13 @@
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, LargeBinary, String, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from app.database import Base
 from app.utils import utcnow
 
 ROLES = ("admin", "guarda", "residente", "piscina")
+ROLE_SUPERADMIN = "superadmin"  # plataforma: crea organizaciones, conjuntos y admins; sin datos operativos
+CODIGO_PLATAFORMA = "plataforma"  # código reservado del login del superadministrador
+HORAS_INVITACION = 72  # vigencia del enlace de un solo uso que define la clave del admin invitado
 VISITOR_ROLES = ("visitante", "domiciliario")
 VISIT_STATUS = ("pendiente", "dentro", "finalizada", "cancelada")
 VALID_HOURS = (1, 2, 4, 8, 12, 24, 48, 168, 360, 720)  # hasta 30 días: visitas extendidas
@@ -16,15 +19,54 @@ MINUTOS_GRACIA_EDICION = 60  # el guarda puede editar lo suyo durante 1 hora
 HORAS_VISITA_MANUAL = 1  # el pase del ingreso manual vale 1 hora; más tiempo = registro del residente
 
 
-class User(Base):
-    __tablename__ = "users"
+class Organization(Base):
+    """Dueño de uno o varios conjuntos residenciales (una inmobiliaria, p. ej.)."""
+
+    __tablename__ = "organizations"
 
     id = Column(Integer, primary_key=True)
-    username = Column(String(50), unique=True, nullable=False, index=True)
+    name = Column(String(120), unique=True, nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    conjuntos = relationship("Conjunto", back_populates="organization")
+
+
+class Conjunto(Base):
+    """Unidad operativa y frontera de datos: una portería con sus torres/edificios.
+
+    `code` es lo que se digita al entrar; `tower` sigue siendo la etiqueta interna
+    de cada torre dentro del conjunto, no el tenant."""
+
+    __tablename__ = "conjuntos"
+    __table_args__ = (UniqueConstraint("organization_id", "name", name="uq_conjuntos_org_name"),)
+
+    id = Column(Integer, primary_key=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    code = Column(String(40), unique=True, nullable=False, index=True)
+    active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    # lazy="joined": el header y el login leen siempre nombre y organización;
+    # sin esto cada request pagaba una consulta extra para pintar el conjunto.
+    organization = relationship("Organization", back_populates="conjuntos", lazy="joined")
+
+
+class User(Base):
+    __tablename__ = "users"
+    # usuario único por conjunto: el mismo nombre puede existir en dos conjuntos.
+    # La unicidad se define aquí para que una base nueva la cree con create_all.
+    __table_args__ = (Index("uq_users_conjunto_username", "conjunto_id", "username", unique=True),)
+
+    id = Column(Integer, primary_key=True)
+    username = Column(String(50), nullable=False)
     password_hash = Column(String(255), nullable=False)
     nombres = Column(String(120), nullable=False, default="")
     apellidos = Column(String(120), nullable=False, default="")
-    role = Column(String(20), nullable=False)  # admin | guarda | residente
+    role = Column(String(20), nullable=False)  # admin | guarda | residente | piscina | superadmin
+    # Frontera de datos. NULL solo en el superadministrador de plataforma, que no
+    # tiene conjunto y por eso no ve visitas, paquetes, residentes ni piscina.
+    conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), index=True)
     celular = Column(String(20))  # opcional, con WhatsApp
     tower = Column(String(10))
     apartment = Column(String(10))
@@ -35,9 +77,28 @@ class User(Base):
     totp_enabled = Column(Boolean, default=False, nullable=False)
     totp_backup_hashes = Column(Text)  # JSON con sha256 de códigos de respaldo de un solo uso
 
+    # Carga perezosa a propósito: _residente_piscina hace db.get(..., with_for_update=True)
+    # y un join externo con FOR UPDATE falla en Postgres.
+    conjunto = relationship("Conjunto")
+
     @property
     def nombre_completo(self) -> str:
         return f"{self.nombres} {self.apellidos}".strip()
+
+
+class Invitation(Base):
+    """Enlace de un solo uso que define la clave de un admin: se guarda el hash."""
+
+    __tablename__ = "invitations"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=False, index=True)
+    token_hash = Column(String(64), unique=True, nullable=False, index=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime)
+
+    user = relationship("User")
 
 
 class Visit(Base):
@@ -46,6 +107,7 @@ class Visit(Base):
     id = Column(Integer, primary_key=True)
     uuid = Column(String(36), unique=True, nullable=False, index=True)
     short_code = Column(String(8), unique=True, index=True)  # código corto para digitar en portería
+    conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
     visitor_name = Column(String(120), nullable=False)  # "Nombres Apellidos" para mostrar y buscar
     visitor_nombres = Column(String(80))  # dos campos claros: nombres y apellidos por separado
     visitor_apellidos = Column(String(80))
@@ -76,6 +138,7 @@ class Package(Base):
     id = Column(Integer, primary_key=True)
     uuid = Column(String(36), unique=True, nullable=False, index=True)
     short_code = Column(String(8), unique=True, index=True)
+    conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
     resident_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     description = Column(String(200))
     numero_guia = Column(String(40), index=True)  # opcional: código de barras de la etiqueta
@@ -126,6 +189,7 @@ class PoolAccess(Base):
 
     id = Column(Integer, primary_key=True)
     persona_tipo = Column(String(10), nullable=False)  # adulto | nino | invitado
+    conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
     resident_id = Column(Integer, ForeignKey("users.id"))  # adulto: él; niño: acompañante; invitado: padrino
     acompanante_acceso_id = Column(Integer, ForeignKey("pool_access.id"))
     menor_nombre = Column(String(80))
@@ -145,7 +209,8 @@ class EditLog(Base):
     __tablename__ = "edit_logs"
 
     id = Column(Integer, primary_key=True)
-    entity_type = Column(String(10), nullable=False)  # visita | paquete
+    conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
+    entity_type = Column(String(10), nullable=False)  # visita | paquete | usuario | conjunto
     entity_uuid = Column(String(36), nullable=False, index=True)
     editor_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     creado_at = Column(DateTime, default=utcnow, nullable=False)

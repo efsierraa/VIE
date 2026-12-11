@@ -14,12 +14,15 @@ FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADU
 def _sembrar_destinos():
     """Visitas en T1-101, T1-202, T2-202 y paquetes tercero con los mismos destinos."""
     db = SessionLocal()
-    rid = db.query(User).filter(User.username == "residente1").first().id
+    residente = db.query(User).filter(User.username == "residente1").first()
+    rid = residente.id
+    cid = residente.conjunto_id
     db.close()
     db = SessionLocal()
     for i, (t, a) in enumerate([("1", "101"), ("1", "202"), ("2", "202")]):
         db.add(
             Visit(
+                conjunto_id=cid,
                 uuid=str(uuid_mod.uuid4()),
                 visitor_name=f"Destino {i}",
                 subject=f"visita {t}-{a}",
@@ -35,6 +38,7 @@ def _sembrar_destinos():
     for i, (t, a) in enumerate([("1", "101"), ("1", "202"), ("2", "202")]):
         db.add(
             Package(
+                conjunto_id=cid,
                 uuid=str(uuid_mod.uuid4()),
                 resident_id=rid,
                 tercero=True,

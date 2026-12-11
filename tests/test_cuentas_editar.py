@@ -99,12 +99,16 @@ def test_celular_invalido_rechazado(client):
 def test_paginacion_y_busqueda_de_cuentas(client):
     from app.auth import hash_password
 
+    from conftest import conjunto_test_id
+
+    conjunto_id = conjunto_test_id()
     db = SessionLocal()
     for i in range(1, 56):
         nombre = f"Masiva{i:03d}"
         if not db.query(User).filter(User.username == f"masiva{i:03d}").first():
             db.add(
                 User(
+                    conjunto_id=conjunto_id,
                     username=f"masiva{i:03d}",
                     password_hash=hash_password("clave123"),
                     nombres=nombre,
@@ -148,10 +152,14 @@ def test_filtro_cuentas_por_rol_y_estado(client):
     login(client, "admin1")
     from app.auth import hash_password
 
+    from conftest import conjunto_test_id
+
+    conjunto_id = conjunto_test_id()
     with SessionLocal() as db:
         if not db.query(User).filter(User.username == "inactiva1").first():
             db.add(
                 User(
+                    conjunto_id=conjunto_id,
                     username="inactiva1",
                     password_hash=hash_password("clave123"),
                     nombres="Cuenta",
@@ -161,8 +169,8 @@ def test_filtro_cuentas_por_rol_y_estado(client):
                 )
             )
             db.commit()
-        esperadas_guardas = db.query(User).filter(User.role == "guarda").count()
-        esperadas_inactivas = db.query(User).filter(User.active.is_(False)).count()
+        esperadas_guardas = db.query(User).filter(User.conjunto_id == conjunto_id, User.role == "guarda").count()
+        esperadas_inactivas = db.query(User).filter(User.conjunto_id == conjunto_id, User.active.is_(False)).count()
 
     page = client.get("/admin/cuentas?rol=guarda").text
     assert f"{esperadas_guardas} cuentas (filtrado)" in page

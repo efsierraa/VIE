@@ -11,9 +11,16 @@ from fastapi.testclient import TestClient
 from app.auth import hash_password
 from app.database import Base, SessionLocal, engine
 from app.main import app
-from app.models import User
+from app.models import Conjunto, Organization, User
 
 DB_FILE = "test_vie.db"
+CONJUNTO_TEST = "test"  # código del conjunto donde viven los usuarios seed
+
+
+def conjunto_test_id() -> int:
+    """Id del conjunto de los usuarios seed: todo test escribe en ese conjunto."""
+    with SessionLocal() as db:
+        return db.query(Conjunto).filter(Conjunto.code == CONJUNTO_TEST).first().id
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -22,12 +29,14 @@ def database():
         os.remove(DB_FILE)
     Base.metadata.create_all(engine)
     db = SessionLocal()
+    org = Organization(name="Organización Test")
+    conjunto = Conjunto(name="Conjunto Test", code=CONJUNTO_TEST, organization=org)
     db.add_all(
         [
-            User(username="admin1", password_hash=hash_password("clave123"), nombres="Administración", apellidos="General", role="admin"),
-            User(username="guarda1", password_hash=hash_password("clave123"), nombres="Guarda", apellidos="de Turno", role="guarda"),
-            User(username="residente1", password_hash=hash_password("clave123"), nombres="Residenta", apellidos="Uno", role="residente", tower="1", apartment="101"),
-            User(username="residente2", password_hash=hash_password("clave123"), nombres="Residente", apellidos="Dos", role="residente", tower="2", apartment="202"),
+            User(username="admin1", password_hash=hash_password("clave123"), nombres="Administración", apellidos="General", role="admin", conjunto=conjunto),
+            User(username="guarda1", password_hash=hash_password("clave123"), nombres="Guarda", apellidos="de Turno", role="guarda", conjunto=conjunto),
+            User(username="residente1", password_hash=hash_password("clave123"), nombres="Residenta", apellidos="Uno", role="residente", conjunto=conjunto, tower="1", apartment="101"),
+            User(username="residente2", password_hash=hash_password("clave123"), nombres="Residente", apellidos="Dos", role="residente", conjunto=conjunto, tower="2", apartment="202"),
         ]
     )
     db.commit()
@@ -43,6 +52,10 @@ def client():
     return TestClient(app)
 
 
-def login(client: TestClient, username: str, password: str = "clave123"):
-    r = client.post("/login", data={"username": username, "password": password}, follow_redirects=False)
+def login(client: TestClient, username: str, password: str = "clave123", conjunto: str = CONJUNTO_TEST):
+    r = client.post(
+        "/login",
+        data={"conjunto": conjunto, "username": username, "password": password},
+        follow_redirects=False,
+    )
     assert r.status_code == 303, f"login de {username} falló con {r.status_code}"

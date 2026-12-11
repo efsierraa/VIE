@@ -5,15 +5,20 @@ import os
 import bcrypt
 from fastapi import Depends, HTTPException, Request
 from itsdangerous import BadSignature, URLSafeTimedSerializer
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
-from app.models import User
+from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, User
 
 SESSION_COOKIE = "vie_session"
 SESSION_MAX_AGE = 12 * 3600  # 12 horas
 SECRET = os.environ.get("VIE_SECRET", "dev-secret-change-me")
 _serializer = URLSafeTimedSerializer(SECRET, salt="vie-session-v1")
+
+# Código de conjunto del último login correcto: se teclea una vez y el
+# formulario lo recuerda. El query param de la URL siempre gana.
+CONJUNTO_COOKIE = "vie_conjunto"
+CONJUNTO_MAX_AGE = 365 * 24 * 3600
 
 # Pre-autenticación 2FA: corta (5 min), no autoriza nada por sí sola
 PRE2FA_COOKIE = "vie_pre2fa"
@@ -82,6 +87,31 @@ def destroy_session(response) -> None:
     response.delete_cookie(SESSION_COOKIE)
 
 
+def recordar_conjunto(response, codigo: str) -> None:
+    """Recuerda el código para el próximo login; el logout no lo borra."""
+    response.set_cookie(
+        CONJUNTO_COOKIE,
+        codigo,
+        max_age=CONJUNTO_MAX_AGE,
+        httponly=True,
+        samesite="lax",
+        secure=os.environ.get("VIE_COOKIE_SECURE") == "1",
+    )
+
+
+def leer_conjunto(request: Request) -> str:
+    """Código del último login correcto ("" si nunca entró desde este navegador)."""
+    return (request.cookies.get(CONJUNTO_COOKIE) or "").strip()
+
+
+def etiqueta_totp(user: User) -> str:
+    """Cuenta de la app de autenticación: usuario@conjunto, único entre conjuntos."""
+    if not user.conjunto_id:
+        return f"{user.username}@{CODIGO_PLATAFORMA}"
+    codigo = user.conjunto.code if user.conjunto else str(user.conjunto_id)
+    return f"{user.username}@{codigo}"
+
+
 def current_user_or_none(request: Request, db: Session) -> User | None:
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
@@ -90,8 +120,21 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
         data = _serializer.loads(token, max_age=SESSION_MAX_AGE)
     except BadSignature:
         return None
-    user = db.get(User, data.get("uid"))
+    # joinedload: el header lee nombre y organización del conjunto en cada página.
+    user = (
+        db.query(User)
+        .options(joinedload(User.conjunto))
+        .filter(User.id == data.get("uid"))
+        .first()
+    )
     if user is None or not user.active:
+        return None
+    # Un conjunto inactivo bloquea a todos sus usuarios con sesión abierta; el
+    # superadministrador nunca tiene conjunto y solo él puede no tenerlo.
+    if user.role == ROLE_SUPERADMIN:
+        if user.conjunto_id is not None:
+            return None
+    elif user.conjunto_id is None or user.conjunto is None or not user.conjunto.active:
         return None
     version = data.get("sv")
     if not isinstance(version, str) or not hmac.compare_digest(version, _version_sesion(user)):

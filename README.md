@@ -48,10 +48,37 @@ Cuando el paquete llega por transportadora para una persona sin cuenta (lo más 
 
 Si la app falla, el guarda registra a mano (entrada manual) o se vuelve al método de siempre: llamar y anotar.
 
+## Organizaciones y conjuntos
+
+Una instalación puede servir a varias organizaciones, y cada organización tiene uno o varios **conjuntos**. Un conjunto es una **portería**: la unidad operativa que maneja sus propias torres y edificios. `tower` sigue siendo la etiqueta interna de cada torre dentro del conjunto; la frontera de datos es el conjunto.
+
+- **Login**: código del conjunto + usuario. El mismo nombre de usuario puede existir en dos conjuntos, porque es único **por conjunto**. El código se escribe una vez y el navegador lo recuerda.
+- **Aislamiento**: visitas, paquetes, piscina, cuentas e historial se filtran por conjunto. Un guarda, admin o sistema de otro conjunto recibe 404 o 400, nunca datos ajenos.
+- **Conjunto inactivo**: bloquea el login y las sesiones abiertas de sus usuarios; los datos quedan intactos.
+- **Superadministración**: código reservado `plataforma`. Crea organizaciones, conjuntos y administradores, y no ve visitas, paquetes, residentes ni piscina.
+
+El primer superadministrador se crea por consola; todo lo demás se hace desde `/plataforma`:
+
+```powershell
+.venv\Scripts\python seed_platform.py --usuario jefe --clave una-clave-segura --nombres "María" --apellidos "Pérez"
+```
+
+Ingresa con código `plataforma` y ese usuario. Si el superadministrador pierde el teléfono y los códigos de respaldo, la recuperación también es por consola: `seed_platform.py --reset-2fa --usuario jefe`.
+
+### Invitación de administradores
+
+El superadministrador crea el conjunto y, dentro, un administrador por invitación:
+
+1. `/plataforma` → **Crear administrador** en el conjunto. La cuenta nace pendiente y la página muestra el enlace una sola vez.
+2. El invitado abre el enlace, define su clave y entra por el login normal con el código del conjunto. El enlace vale **72 horas** y un solo uso; se puede regenerar, y el anterior deja de servir.
+3. Administración sigue creando al resto de las cuentas —incluidos otros admins— desde **Cuentas**, con clave directa, como siempre.
+
+Los datos que ya existían se migran solos al arrancar a “Organización principal / Conjunto principal”, con código `principal`. Los nombres y el código se ajustan con las variables `VIE_DEFAULT_*`.
+
 ## Stack
 
 - **Backend**: Python + FastAPI, SQLAlchemy, SQLite (dev) / Postgres (prod)
-- **Frontend**: Jinja2 + CSS propio, sin frameworks. PWA instalable en Android
+- **Frontend**: Jinja2 + CSS propio, sin frameworks. PWA instalable en Android. El estilo sigue el Zen de Python: reglas en [AGENTS.md](AGENTS.md)
 - **QR**: firmado con HMAC (itsdangerous), uso único validado en el servidor
 - **Tests**: pytest
 
@@ -64,8 +91,8 @@ python -m venv .venv
 # secreto local (no reutilizar este valor en producción)
 $env:VIE_SECRET = "dev-secret-local-cambia-esto"
 
-# crear el primer administrador
-.venv\Scripts\python seed_admin.py --usuario admin --clave una-clave-segura --nombres "María" --apellidos "Pérez"
+# crear el superadministrador de plataforma
+.venv\Scripts\python seed_platform.py --usuario jefe --clave una-clave-segura --nombres "María" --apellidos "Pérez"
 
 # levantar el servidor
 .venv\Scripts\python -m uvicorn app.main:app --reload
@@ -83,7 +110,10 @@ Abrir http://127.0.0.1:8000
 | `VIE_SECRET` | Secreto para firmar QR y sesiones | `dev-secret-change-me` (¡cámbialo!) |
 | `VIE_COOKIE_SECURE` | `1` para cookies solo por HTTPS (producción) | `0` |
 | `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas y paquetes terminales | `12` |
-| `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP a admin; `0` solo tests | `1` |
+| `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP a admin y superadmin; `0` solo tests | `1` |
+| `VIE_DEFAULT_ORG_NAME` | Organización de los datos migrados | `Organización principal` |
+| `VIE_DEFAULT_CONJUNTO_NAME` | Conjunto de los datos migrados | `Conjunto principal` |
+| `VIE_DEFAULT_CONJUNTO_CODE` | Código de login de ese conjunto | `principal` |
 
 ## CI
 
@@ -120,14 +150,16 @@ El repo incluye [`render.yaml`](render.yaml): Render lee ese archivo y crea el s
 
 También puedes usar el botón: [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)
 
-### Paso 3 — Crear el administrador
+### Paso 3 — Crear el superadministrador
 
 Desde tu PC, apuntando a la base de producción:
 
 ```powershell
 $env:VIE_DATABASE_URL = "postgresql://...neon.tech/neondb?sslmode=require"
-.venv\Scripts\python seed_admin.py --usuario admin --clave una-clave-segura --nombres "María" --apellidos "Pérez"
+.venv\Scripts\python seed_platform.py --usuario jefe --clave una-clave-segura --nombres "María" --apellidos "Pérez"
 ```
+
+Entra con código `plataforma` y crea desde `/plataforma` la organización, el conjunto y su primer administrador por invitación. Ese administrador ya entra con el código del conjunto.
 
 ### Importar usuarios por CSV
 
@@ -139,7 +171,7 @@ Administración → "Importar usuarios desde CSV". Hay un archivo de ejemplo lis
 |---|---|---|
 | `nombres` | Sí | Nombres de pila |
 | `apellidos` | Sí | Apellidos |
-| `usuario` | Sí | Mínimo 3 caracteres, sin espacios; se guarda en minúsculas; no puede repetirse |
+| `usuario` | Sí | Mínimo 3 caracteres, sin espacios; se guarda en minúsculas; no puede repetirse dentro del conjunto |
 | `clave` | Sí | Mínimo 6 caracteres. El usuario puede cambiarla después en "Mi clave" |
 | `rol` | Sí | `residente`, `guarda`, `piscina` o `admin` |
 | `torre` | Solo residentes | Número o letra de la torre (vacía para guarda, piscina y admin) |
@@ -163,13 +195,14 @@ Sofía,Marín,smarin,clave321,piscina,,
 - Un residente sin torre y apartamento se rechaza; guarda, piscina y admin las dejan vacías.
 - Si una fila falla (usuario repetido, rol inválido, clave corta...), el resto se importa igual y al final se listan los errores con su número de línea.
 
-Listo: entra a `https://vie-XXXX.onrender.com` con esa cuenta y crea los residentes y guardas desde la pantalla de administración.
+Listo: entra a `https://vie-XXXX.onrender.com` con el código del conjunto y el administrador invitado, y crea los residentes y guardas desde la pantalla de administración.
 
 ## Seguridad
 
-- Claves con bcrypt (mínimo 8), sesiones firmadas con expiración, autorización por rol y por propietario
-- 2FA TOTP obligatorio para admin ([guía](docs/2fa-admin.md)), QR firmados con HMAC (sal separada), un solo uso
+- Claves con bcrypt (mínimo 8), sesiones firmadas con expiración, autorización por conjunto, por rol y por propietario
+- 2FA TOTP obligatorio para administración y plataforma ([guía](docs/2fa-admin.md)), QR firmados con HMAC (sal separada), un solo uso
 - Limitador de fuerza bruta, cabeceras de seguridad (CSP, HSTS...), fotos validadas y sin EXIF
+- Invitaciones de un solo uso con token hasheado y vencimiento a 72 horas
 - Logs JSON, `/health`, retención 12m visitas/paquetes + 30d fotos, CI con pytest + pip-audit, respaldos verificados
 
 Auditoría completa y mapeo a SOC 2 / Ley 1581 en [auditoria_seguridad.md](auditoria_seguridad.md). Cómo reportar una vulnerabilidad: [SECURITY.md](SECURITY.md).
