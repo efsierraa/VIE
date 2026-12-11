@@ -235,7 +235,12 @@ class NotificationLog(Base):
     # El compuesto acelera la consulta de avisos del disparo inmediato.
     __table_args__ = (
         Index("uq_notification_logs_clave_unica", "clave_unica", unique=True),
-        Index("ix_notification_logs_paquete_canal_estado", "package_id", "canal", "estado"),
+        Index(
+            "ix_notification_logs_paquete_canal_estado",
+            "package_id",
+            "canal",
+            "estado",
+        ),
     )
 
     id = Column(Integer, primary_key=True)

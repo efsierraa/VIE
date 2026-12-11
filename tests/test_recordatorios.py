@@ -126,9 +126,7 @@ def _envios_a(adaptador: AdaptadorFalso, destinatario: str) -> list[dict]:
 
 
 def test_normalizar_email_rechaza_formas_invalidas():
-    from fastapi import HTTPException
-
-    from app.contactos import MAX_LARGO_EMAIL, normalizar_email
+    from app.contactos import MAX_LARGO_EMAIL, ContactoInvalido, normalizar_email
 
     assert normalizar_email("Persona@Example.COM") == "persona@example.com"
     assert normalizar_email("") is None
@@ -144,9 +142,9 @@ def test_normalizar_email_rechaza_formas_invalidas():
         "a@-x.com",
         "a@x-.com",
     ):
-        with pytest.raises(HTTPException):
+        with pytest.raises(ContactoInvalido):
             normalizar_email(correo)
-    with pytest.raises(HTTPException):
+    with pytest.raises(ContactoInvalido):
         normalizar_email("a" * MAX_LARGO_EMAIL + "@b.com")
 
 

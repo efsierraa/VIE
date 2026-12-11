@@ -27,11 +27,10 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.contactos import normalizar_celular, normalizar_email
+from app.contactos import ContactoInvalido, normalizar_celular, normalizar_email
 from app.database import SessionLocal
 from app.models import NotificationLog, Package, User
 from app.utils import BOGOTA, utcnow
@@ -248,7 +247,7 @@ def _destinatarios(residente: User) -> dict[str, str]:
             continue
         try:
             normalizado = normalizar(valor)
-        except HTTPException:
+        except ContactoInvalido:
             log.warning("recordatorio_contacto_invalido canal=%s residente=%s", canal, residente.username)
             continue
         if normalizado:

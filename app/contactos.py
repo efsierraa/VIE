@@ -2,16 +2,20 @@
 
 Vive fuera de los routers para que el notificador de paquetes y la API de
 perfil apliquen exactamente la misma regla; un valor histórico inválido no se
-envía a Twilio ni a SMTP.
+envía a Twilio ni a SMTP. La excepción es de dominio: `main.py` la traduce a
+400 y el notificador la captura sin depender de FastAPI.
 """
 
-from fastapi import HTTPException
+
+class ContactoInvalido(ValueError):
+    """Valor de contacto que no se puede guardar ni usar para enviar."""
+
 
 MAX_LARGO_EMAIL = 120
 
 
 def normalizar_email(valor: str | None) -> str | None:
-    """Correo opcional; vacío → None. Inválido → 400. Se guarda en minúsculas.
+    """Correo opcional; vacío → None. Inválido → ContactoInvalido. Se guarda en minúsculas.
 
     Validación mínima, sin expresión regular: un `@` exacto, local y dominio
     no vacíos, sin espacios, dominio con al menos un punto, etiquetas sin
@@ -22,7 +26,7 @@ def normalizar_email(valor: str | None) -> str | None:
     if not correo:
         return None
     if len(correo) > MAX_LARGO_EMAIL:
-        raise HTTPException(400, "Correo electrónico no válido")
+        raise ContactoInvalido("Correo electrónico no válido")
     local, separador, dominio = correo.rpartition("@")
     etiquetas = dominio.split(".")
     if (
@@ -36,14 +40,14 @@ def normalizar_email(valor: str | None) -> str | None:
         or any(etiqueta.startswith("-") or etiqueta.endswith("-") for etiqueta in etiquetas)
         or etiquetas[-1].isdigit()
     ):
-        raise HTTPException(400, "Correo electrónico no válido")
+        raise ContactoInvalido("Correo electrónico no válido")
     return correo
 
 
 def normalizar_celular(cel: str | None) -> str | None:
     """Celular opcional: solo dígitos; 10 dígitos (colombiano) lleva prefijo 57.
 
-    Vacío → None (el campo nunca es obligatorio). Inválido → 400.
+    Vacío → None (el campo nunca es obligatorio). Inválido → ContactoInvalido.
     """
     digitos = "".join(ch for ch in (cel or "") if ch.isdigit())
     if not digitos:
@@ -51,5 +55,5 @@ def normalizar_celular(cel: str | None) -> str | None:
     if len(digitos) == 10:
         digitos = "57" + digitos
     if not 7 <= len(digitos) <= 15:
-        raise HTTPException(400, "Número de celular no válido (7 a 15 dígitos)")
+        raise ContactoInvalido("Número de celular no válido (7 a 15 dígitos)")
     return digitos
