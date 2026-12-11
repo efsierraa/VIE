@@ -1,3 +1,4 @@
+import asyncio
 import html
 import json
 import logging
@@ -5,7 +6,7 @@ import os
 import time
 import traceback
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -13,6 +14,8 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import OperationalError
 
+from app import recordatorios
+from app.contactos import ContactoInvalido
 from app.database import Base, SessionLocal, engine
 from app.models import ROLE_SUPERADMIN, User
 from app.routers import api, web
@@ -94,6 +97,17 @@ def _hay_indice_pool(conn) -> bool:
         ).first()
         is not None
     )
+
+
+def _hay_indice(conn, nombre: str) -> bool:
+    """Verificación cruda de un índice por nombre (por dialecto)."""
+    if engine.dialect.name == "postgresql":
+        return conn.exec_driver_sql(
+            "SELECT 1 FROM pg_indexes WHERE indexname = %s", (nombre,)
+        ).first() is not None
+    return conn.exec_driver_sql(
+        "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?", (nombre,)
+    ).first() is not None
 
 
 def _agregar_columnas_conjunto_id() -> None:
@@ -411,6 +425,9 @@ def _ensure_schema():
     if "celular" not in usr_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN celular VARCHAR(20)")
+    if "email" not in usr_cols:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN email VARCHAR(120)")
     # 2FA TOTP (SOC2 CC6.1)
     if "totp_secret" not in usr_cols:
         with engine.begin() as conn:
@@ -455,6 +472,51 @@ def _ensure_schema():
             limpiados,
             _hay_indice_pool(conn),
         )
+    # `create_all` no toca una tabla existente: si `notification_logs` nació sin
+    # la unicidad, este índice la reafirma y frena a dos instancias. Los
+    # duplicados de una versión intermedia se colapsan al intento más viejo.
+    if "notification_logs" in inspect(engine).get_table_names():
+        with engine.begin() as conn:
+            falta_unico = not _hay_indice(conn, "uq_notification_logs_clave_unica")
+        if falta_unico:
+            with engine.begin() as conn:
+                # Sin ROW_NUMBER(): las SQLite antiguas no la soportan. Se
+                # conserva el envío real más viejo o, si no hay, el más viejo.
+                duplicados = conn.exec_driver_sql(
+                    "DELETE FROM notification_logs "
+                    "WHERE clave_unica IS NOT NULL AND id NOT IN ("
+                    "SELECT MIN(id) FROM notification_logs "
+                    "WHERE clave_unica IS NOT NULL AND estado = 'enviado' "
+                    "GROUP BY clave_unica) AND id NOT IN ("
+                    "SELECT MIN(id) FROM notification_logs "
+                    "WHERE clave_unica IS NOT NULL AND clave_unica NOT IN ("
+                    "SELECT clave_unica FROM notification_logs "
+                    "WHERE clave_unica IS NOT NULL AND estado = 'enviado') "
+                    "GROUP BY clave_unica)"
+                ).rowcount
+            if duplicados > 0:
+                _vie_log.warning("notification_logs_duplicados=%s", duplicados)
+            try:
+                with engine.begin() as conn:
+                    conn.exec_driver_sql(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS uq_notification_logs_clave_unica "
+                        "ON notification_logs (clave_unica)"
+                    )
+            except OperationalError:
+                # Otro worker pudo crearlo entre la comprobación y el CREATE.
+                with engine.begin() as conn:
+                    if not _hay_indice(conn, "uq_notification_logs_clave_unica"):
+                        raise
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    "CREATE INDEX IF NOT EXISTS ix_notification_logs_paquete_canal_estado "
+                    "ON notification_logs (package_id, canal, estado)"
+                )
+        except OperationalError:
+            with engine.begin() as conn:
+                if not _hay_indice(conn, "ix_notification_logs_paquete_canal_estado"):
+                    raise
     _migrar_multiconjunto()
 
 
@@ -480,6 +542,15 @@ def _verificar_secreto() -> None:
     )
 
 
+def _reportar_barrido(tarea: asyncio.Task) -> None:
+    """Si el bucle muere fuera de lo previsto, deja rastro en el log."""
+    if tarea.cancelled():
+        return
+    error = tarea.exception()
+    if error is not None:
+        _vie_log.error("barrido_recordatorios_terminó tipo=%s", type(error).__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _verificar_secreto()
@@ -491,7 +562,15 @@ async def lifespan(app: FastAPI):
         api.purgar_visitas_antiguas(db)  # SOC2/CC + habeas data: retención 12 meses
         api.purgar_paquetes_antiguos(db)  # misma retención para paquetes terminales
         api.autoconfirmar_paquetes(db)  # regla de 30 días: entregados sin confirmar
-    yield
+    barrido = asyncio.create_task(recordatorios.bucle_recordatorios())
+    app.state.barrido_recordatorios = barrido
+    barrido.add_done_callback(_reportar_barrido)
+    try:
+        yield
+    finally:
+        barrido.cancel()
+        with suppress(asyncio.CancelledError):
+            await barrido
 
 
 class EstaticosConCache(StaticFiles):
@@ -557,6 +636,11 @@ async def cabeceras_seguridad(request: Request, call_next):
     if os.environ.get("VIE_COOKIE_SECURE") == "1":
         h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return respuesta
+
+
+@app.exception_handler(ContactoInvalido)
+async def contacto_invalido_handler(request: Request, exc: ContactoInvalido):
+    return JSONResponse({"detail": str(exc)}, status_code=400)
 
 
 @app.exception_handler(web.LoginRequired)

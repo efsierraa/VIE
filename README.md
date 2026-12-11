@@ -48,6 +48,36 @@ Cuando el paquete llega por transportadora para una persona sin cuenta (lo más 
 
 Si la app falla, el guarda registra a mano (entrada manual) o se vuelve al método de siempre: llamar y anotar.
 
+### Recordatorios automáticos de paquetes
+
+Un paquete en portería avisa al residente por dos canales opcionales:
+
+- **Al registrarlo**: cuando el guarda guarda el paquete, VIE intenta un aviso inmediato después de responder. Un fallo de red queda en el log y no afecta el registro ni la entrega.
+- **Barrido cada 60 minutos**: mientras el paquete siga `en_porteria`, envía un recordatorio cada 3 días con el total acumulado del residente ("Tienes N paquetes sin reclamar"). Los paquetes del residente se agrupan en un solo mensaje por canal.
+
+El mensaje incluye el código corto, el número de guía y la descripción cuando existen; nunca la foto. Solo se avisan paquetes `en_porteria`: entregados, confirmados, en disputa y cancelados quedan fuera. Los paquetes de destinatarios sin cuenta no reciben aviso automático; el guarda les sigue enviando el QR a mano.
+
+El residente configura su correo y celular en **Mi perfil**. Sin correo se intenta solo WhatsApp; sin celular, solo correo; sin ninguno, no se envía. El correo se guarda en minúsculas. Para WhatsApp, el celular debe incluir el indicativo del país: los 10 dígitos colombianos que empiezan por 3 reciben el prefijo 57; los de 7 a 9 dígitos y los fijos de 10 se omiten. Cada intento queda en `notification_logs` con estado `enviado`, `error` o `seco`, y una clave única por paquete, canal y fecha de Bogotá que evita avisos repetidos el mismo día.
+
+#### Configuración de los canales
+
+| Variable | Descripción | Por defecto |
+|---|---|---|
+| `VIE_SMTP_HOST` | Servidor SMTP de los avisos por correo | vacío (modo seco) |
+| `VIE_SMTP_PORT` | Puerto SMTP | `587` |
+| `VIE_SMTP_USER` | Usuario SMTP; vacío si el relay no pide autenticación | vacío |
+| `VIE_SMTP_PASSWORD` | Clave SMTP | vacío |
+| `VIE_SMTP_FROM` | Remitente de los avisos; si falta, usa `VIE_SMTP_USER` | vacío |
+| `VIE_SMTP_TLS` | `1` usa STARTTLS; `0` conecta sin cifrar | `1` |
+| `VIE_WHATSAPP_SID` | Account SID de Twilio (`AC...`) | vacío (modo seco) |
+| `VIE_WHATSAPP_TOKEN` | Auth Token de Twilio | vacío |
+| `VIE_WHATSAPP_FROM` | Remitente aprobado, con prefijo (`whatsapp:+...`) | vacío |
+| `VIE_WHATSAPP_MODO` | `sandbox` o `produccion`; etiqueta el entorno en los logs | `sandbox` |
+
+Cada canal se apaga solo si le falta su configuración. Un canal apagado queda en **modo seco**: registra el intento en `notification_logs` y en el log estructurado, pero no abre ninguna conexión.
+
+Twilio exige el Account SID en la URL de su API y en la autenticación básica, por eso `VIE_WHATSAPP_SID` es una variable aparte del token. En `sandbox` solo reciben los números que se unieron al sandbox de Twilio. En `produccion` hace falta un remitente de WhatsApp Business aprobado por Meta, y Twilio solo permite texto libre dentro de las 24 horas siguientes a un mensaje del destinatario; fuera de esa ventana hay que usar una plantilla aprobada. Este notificador envía texto libre: si Twilio lo rechaza, el intento queda en `NotificationLog.error` y el correo sigue funcionando.
+
 ## Organizaciones y conjuntos
 
 Una instalación puede servir a varias organizaciones, y cada organización tiene uno o varios **conjuntos**. Un conjunto es una **portería**: la unidad operativa que maneja sus propias torres y edificios. `tower` sigue siendo la etiqueta interna de cada torre dentro del conjunto; la frontera de datos es el conjunto.
@@ -116,6 +146,8 @@ Abrir http://127.0.0.1:8000
 | `VIE_DEFAULT_ORG_NAME` | Organización de los datos migrados | `Organización principal` |
 | `VIE_DEFAULT_CONJUNTO_NAME` | Conjunto de los datos migrados | `Conjunto principal` |
 | `VIE_DEFAULT_CONJUNTO_CODE` | Código de login de ese conjunto | `principal` |
+
+Los avisos de paquetes usan `VIE_SMTP_*` y `VIE_WHATSAPP_*`; cada variable está detallada en [Recordatorios automáticos de paquetes](#recordatorios-automáticos-de-paquetes).
 
 ## CI
 

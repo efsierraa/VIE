@@ -4,6 +4,23 @@ os.environ["VIE_DATABASE_URL"] = "sqlite:///./test_vie.db"
 os.environ["VIE_SECRET"] = "test-secret-vie"
 os.environ["VIE_RATE_LIMIT"] = "0"  # los tests hacen muchos intentos seguidos
 os.environ["VIE_ENFORCE_ADMIN_2FA"] = "0"  # los tests generales entran sin 2FA; test_2fa.py lo activa
+# Los tests nunca abren red de notificaciones: el .env local puede tener
+# credenciales reales y un paquete registrado dispararía un correo de verdad.
+# Se dejan vacías (no pop) para que load_dotenv, que no pisa claves existentes,
+# no las reponga desde .env.
+for _variable in (
+    "VIE_SMTP_HOST",
+    "VIE_SMTP_PORT",
+    "VIE_SMTP_USER",
+    "VIE_SMTP_PASSWORD",
+    "VIE_SMTP_FROM",
+    "VIE_SMTP_TLS",
+    "VIE_WHATSAPP_SID",
+    "VIE_WHATSAPP_TOKEN",
+    "VIE_WHATSAPP_FROM",
+    "VIE_WHATSAPP_MODO",
+):
+    os.environ[_variable] = ""
 
 import pytest
 from fastapi.testclient import TestClient

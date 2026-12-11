@@ -179,6 +179,21 @@ def test_csv_con_columna_celular(client):
     assert "573129990000" in page
 
 
+def test_editar_cuenta_rechaza_celular_invalido(client):
+    login(client, "admin1")
+    r = client.patch(
+        f"/api/users/{_residente1_id()}/editar",
+        json={
+            "nombres": "Residenta",
+            "apellidos": "Uno",
+            "celular": "123",
+            "tower": "1",
+            "apartment": "101",
+        },
+    )
+    assert r.status_code == 400
+
+
 def test_csv_sin_columna_celular_sigue_funcionando(client):
     login(client, "admin1")
     csv_content = (
@@ -209,7 +224,7 @@ def test_mi_celular_self_service_por_rol(client):
     assert r.json()["celular"] is None
 
     page = client.get("/cuenta").text
-    assert 'id="cel-form"' in page
+    assert 'id="contacto-form"' in page
 
 
 def test_excel_incluye_columna_celular(client):

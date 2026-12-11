@@ -10,7 +10,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import qrcode
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from PIL import Image, ImageDraw, ImageFont
 from pydantic import BaseModel
@@ -18,7 +18,9 @@ from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from app import recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
+from app.contactos import ContactoInvalido, normalizar_celular, normalizar_email
 from app.database import get_db
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
@@ -34,6 +36,7 @@ from app.models import (
     Conjunto,
     EditLog,
     Invitation,
+    NotificationLog,
     Organization,
     Package,
     PoolAccess,
@@ -150,21 +153,6 @@ def resolver_nombre(nombres: str | None, apellidos: str | None, fallback: str | 
     return completo, None, None
 
 
-def normalizar_celular(cel: str | None) -> str | None:
-    """Celular opcional: solo dígitos; 10 dígitos (colombiano) lleva prefijo 57.
-
-    Vacío → None (el campo nunca es obligatorio). Inválido → 400.
-    """
-    digitos = "".join(ch for ch in (cel or "") if ch.isdigit())
-    if not digitos:
-        return None
-    if len(digitos) == 10:
-        digitos = "57" + digitos
-    if not 7 <= len(digitos) <= 15:
-        raise HTTPException(400, "Número de celular no válido (7 a 15 dígitos)")
-    return digitos
-
-
 class VisitIn(BaseModel):
     visitor_nombres: str | None = None
     visitor_apellidos: str | None = None
@@ -215,7 +203,10 @@ class PasswordChange(BaseModel):
 
 
 class PerfilIn(BaseModel):
+    """PATCH: los campos ausentes no se tocan; `null` o `""` borran el dato."""
+
     celular: str | None = None  # opcional: cada quien actualiza el suyo
+    email: str | None = None  # opcional: recibe los avisos de paquetes
 
 
 def _crear_usuario(
@@ -252,6 +243,10 @@ def _crear_usuario(
         raise ValueError("Un residente requiere torre y apartamento")
     if db.query(User).filter(User.conjunto_id == conjunto_id, User.username == username).first():
         raise ValueError(f"El usuario '{username}' ya existe en este conjunto")
+    try:
+        celular = normalizar_celular(celular)
+    except ContactoInvalido as exc:
+        raise ValueError(str(exc)) from exc
     user = User(
         username=username,
         password_hash=hash_password(password),
@@ -261,7 +256,7 @@ def _crear_usuario(
         conjunto_id=conjunto_id,
         tower=tower,
         apartment=apartment,
-        celular=normalizar_celular(celular),
+        celular=celular,
     )
     db.add(user)
     db.commit()
@@ -898,16 +893,29 @@ def actualizar_perfil(
     user: User = Depends(require_api("residente", "guarda", "admin")),
     db: Session = Depends(get_db),
 ):
-    """Cada quien actualiza su propio celular (opcional). El resto de sus datos
-    (nombres, torre, apto) solo los cambia administración."""
-    nuevo = normalizar_celular(data.celular)
+    """Cada quien actualiza su propio celular y correo (opcionales). Un campo
+    ausente no se toca; `null` o `""` lo borra. El resto de sus datos (nombres,
+    torre, apto) solo los cambia administración."""
     cambios = []
-    if (user.celular or "") != (nuevo or ""):
-        cambios.append(f"celular: '{user.celular or ''}' → '{nuevo or ''}'")
-    user.celular = nuevo
+    if "celular" in data.model_fields_set:
+        try:
+            nuevo = normalizar_celular(data.celular)
+        except ContactoInvalido as exc:
+            raise HTTPException(400, str(exc)) from exc
+        if (user.celular or "") != (nuevo or ""):
+            cambios.append(f"celular: '{user.celular or ''}' → '{nuevo or ''}'")
+        user.celular = nuevo
+    if "email" in data.model_fields_set:
+        try:
+            nuevo_email = normalizar_email(data.email)
+        except ContactoInvalido as exc:
+            raise HTTPException(400, str(exc)) from exc
+        if (user.email or "") != (nuevo_email or ""):
+            cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
+        user.email = nuevo_email
     _registrar_edicion(db, "usuario", user.username, user, cambios)
     db.commit()
-    return {"ok": True, "celular": user.celular}
+    return {"ok": True, "celular": user.celular, "email": user.email}
 
 
 class EditarCuentaIn(BaseModel):
@@ -943,7 +951,10 @@ def editar_cuenta(
         raise HTTPException(400, "Torre o apartamento demasiado largos")
     if user.role == "residente" and not (tower and apartment):
         raise HTTPException(400, "Un residente requiere torre y apartamento")
-    celular = normalizar_celular(data.celular)
+    try:
+        celular = normalizar_celular(data.celular)
+    except ContactoInvalido as exc:
+        raise HTTPException(400, str(exc)) from exc
 
     cambios = []
     pares = (
@@ -1417,8 +1428,20 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
         query = query.filter(Package.conjunto_id == conjunto_id)
     viejos = query.all()
     n = len(viejos)
-    for p in viejos:
-        db.delete(p)
+    # Savepoint: si la purga falla, no revierte cambios ajenos que compartan
+    # la sesión (por ejemplo, visitas purgadas antes en el mismo request).
+    with db.begin_nested():
+        # El log de avisos guarda el destinatario: se borra antes que su
+        # paquete, en lotes para no superar el límite de parámetros de SQLite.
+        # El orden deja la purga correcta aunque el FK con CASCADE no esté
+        # activo.
+        for inicio in range(0, len(viejos), 500):
+            ids = [p.id for p in viejos[inicio : inicio + 500]]
+            db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).delete(
+                synchronize_session=False
+            )
+        for p in viejos:
+            db.delete(p)
     if n:
         db.commit()
         log.info("retencion_paquetes_purgados=%s meses=%s corte=%s", n, meses, corte.isoformat())
@@ -1583,6 +1606,7 @@ def buscar_residentes(
 @router.post("/packages")
 def registrar_paquete(
     data: PackageIn,
+    background: BackgroundTasks,
     guard: User = Depends(require_api("guarda")),
     db: Session = Depends(get_db),
 ):
@@ -1622,6 +1646,8 @@ def registrar_paquete(
     db.add(pkg)
     db.commit()
     db.refresh(pkg)
+    # Después de responder: un fallo de red no tumba ni retrasa al guarda.
+    background.add_task(recordatorios.notificar_paquete_nuevo, pkg.id)
     return {"ok": True, "package": package_dict(pkg)}
 
 
@@ -2280,6 +2306,8 @@ def eliminar_usuario(
             400, "Tiene historial (" + ", ".join(partes) + "); desactívala en lugar de borrarla"
         )
     username = user.username
+    # NotificationLog cuelga de Package, no de User: la comprobación de
+    # paquetes de arriba garantiza que no queden avisos huérfanos.
     # La invitación referencia la cuenta con FK única: se borra primero.
     db.query(Invitation).filter(Invitation.user_id == user.id).delete(synchronize_session=False)
     db.delete(user)

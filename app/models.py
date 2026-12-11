@@ -103,6 +103,7 @@ class User(Base):
     # tiene conjunto y por eso no ve visitas, paquetes, residentes ni piscina.
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), index=True)
     celular = Column(String(20))  # opcional, con WhatsApp
+    email = Column(String(120))  # opcional, avisos de paquetes por correo
     tower = Column(String(10))
     apartment = Column(String(10))
     active = Column(Boolean, default=True, nullable=False)
@@ -217,6 +218,39 @@ class Package(Base):
     resuelta_porteria = Column(Boolean, default=False, nullable=False)
     resuelta_residente = Column(Boolean, default=False, nullable=False)
     resuelta_at = Column(DateTime)
+
+
+class NotificationLog(Base):
+    """Aviso de un paquete por un canal: una fila por paquete, canal y fecha Bogotá.
+
+    `clave_unica` es la garantía contra dos instancias que intenten avisar lo
+    mismo el mismo día. El estado `error` también se usa como reclamo mientras
+    el envío está en curso; si el proceso cae, la fila queda así y el barrido
+    siguiente puede reintentar al día siguiente. `seco` significa que el canal
+    no tiene configuración y no se abrió red."""
+
+    __tablename__ = "notification_logs"
+    # Índice único, no solo restricción de tabla: `_ensure_schema` puede
+    # reafirmarlo con CREATE UNIQUE INDEX IF NOT EXISTS en bases existentes.
+    # El compuesto acelera la consulta de avisos del disparo inmediato.
+    __table_args__ = (
+        Index("uq_notification_logs_clave_unica", "clave_unica", unique=True),
+        Index(
+            "ix_notification_logs_paquete_canal_estado",
+            "package_id",
+            "canal",
+            "estado",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    package_id = Column(Integer, ForeignKey("packages.id", ondelete="CASCADE"), nullable=False, index=True)
+    canal = Column(String(20), nullable=False)  # email | whatsapp
+    destinatario = Column(String(120), nullable=False)
+    enviado_at = Column(DateTime, default=utcnow, nullable=False)
+    estado = Column(String(20), nullable=False)  # enviado | error | seco
+    error = Column(Text)  # detalle del fallo o del intento en curso
+    clave_unica = Column(String(80), nullable=False)  # package_id:canal:YYYY-MM-DD (Bogotá)
 
 
 class PoolAccess(Base):
