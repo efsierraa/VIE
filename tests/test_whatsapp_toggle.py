@@ -65,6 +65,7 @@ def test_patch_persiste_el_interruptor_y_audita(client, whatsapp_apagado):
     assert "Recordatorios por WhatsApp (Twilio)" in page
     assert "Sin credenciales: no se enviará." in page
     assert "id=\"whatsapp-toggle\" disabled" in page
+    assert 'class="switch-pista"' in page
     assert "id=\"whatsapp-toggle\" checked" not in page
     with SessionLocal() as db:
         assert db.get(Conjunto, cid).whatsapp_habilitado is False
