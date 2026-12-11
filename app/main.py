@@ -316,13 +316,21 @@ def _migrar_multiconjunto() -> None:
         )
 
     # SQLite no puede imponer NOT NULL sin reconstruir la tabla; la aplicación no
-    # acepta nulos y Postgres sí lo exige en la base.
+    # acepta nulos y Postgres sí lo exige en la base. Se evalúa tabla por tabla:
+    # una migración intermedia pudo dejar solo algunas sin NOT NULL.
     if engine.dialect.name == "postgresql":
-        nullable = {c["name"]: c["nullable"] for c in inspect(engine).get_columns("visits")}
-        if nullable.get("conjunto_id"):
+        tablas = ("visits", "packages", "pool_access", "edit_logs")
+        nullable = {
+            tabla: next(
+                c["nullable"] for c in inspect(engine).get_columns(tabla) if c["name"] == "conjunto_id"
+            )
+            for tabla in tablas
+        }
+        if any(nullable.values()):
             with engine.begin() as conn:
-                for tabla in ("visits", "packages", "pool_access", "edit_logs"):
-                    conn.exec_driver_sql(f"ALTER TABLE {tabla} ALTER COLUMN conjunto_id SET NOT NULL")
+                for tabla, permite_nulos in nullable.items():
+                    if permite_nulos:
+                        conn.exec_driver_sql(f"ALTER TABLE {tabla} ALTER COLUMN conjunto_id SET NOT NULL")
 
 
 def _ensure_schema():

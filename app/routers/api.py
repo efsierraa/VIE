@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pydantic import BaseModel
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
 from app.database import get_db
@@ -761,12 +761,13 @@ def escanear_qr(
     registrar_intento(request, "scan")
     if not data.token:
         raise HTTPException(400, "Falta el QR")
+    cid = exigir_conjunto(guard)
 
     visit_uuid = verify_token(data.token)
     if visit_uuid is not None:
         visit = (
             db.query(Visit)
-            .filter(Visit.uuid == visit_uuid, Visit.conjunto_id == exigir_conjunto(guard))
+            .filter(Visit.uuid == visit_uuid, Visit.conjunto_id == cid)
             .first()
         )
         if visit is not None:
@@ -778,7 +779,7 @@ def escanear_qr(
     if pkg_uuid is not None:
         pkg = (
             db.query(Package)
-            .filter(Package.uuid == pkg_uuid, Package.conjunto_id == exigir_conjunto(guard))
+            .filter(Package.uuid == pkg_uuid, Package.conjunto_id == cid)
             .first()
         )
         if pkg is None:
@@ -790,10 +791,11 @@ def escanear_qr(
             return {"tipo": "paquete", "ok": True, "package": package_dict(pkg, include_photo=True)}
         residente = (
             db.query(User)
-            .filter(User.id == pkg.resident_id, User.conjunto_id == exigir_conjunto(guard))
+            .filter(User.id == pkg.resident_id, User.conjunto_id == cid)
             .first()
         )
         if residente is None:
+            log.warning("paquete_residente_huerfano uuid=%s conjunto=%s", pkg.uuid, cid)
             raise HTTPException(404, "Paquete no encontrado")
         return {
             "tipo": "paquete",
@@ -1677,6 +1679,7 @@ def escanear_paquete(
         return {"ok": True, "package": package_dict(pkg, include_photo=True)}
     residente = db.query(User).filter(User.id == pkg.resident_id, User.conjunto_id == cid).first()
     if residente is None:
+        log.warning("paquete_residente_huerfano uuid=%s conjunto=%s", pkg.uuid, cid)
         raise HTTPException(404, "Paquete no encontrado")
     return {
         "ok": True,
@@ -2273,8 +2276,7 @@ def eliminar_usuario(
         )
     username = user.username
     # La invitación referencia la cuenta con FK única: se borra primero.
-    for inv in db.query(Invitation).filter(Invitation.user_id == user.id).all():
-        db.delete(inv)
+    db.query(Invitation).filter(Invitation.user_id == user.id).delete(synchronize_session=False)
     db.delete(user)
     db.commit()
     log.info("cuenta_eliminada username=%s por=%s", username, admin.username)
@@ -2322,8 +2324,13 @@ def _texto(valor: str, campo: str, minimo: int, maximo: int) -> str:
 
 
 def _admin_de_plataforma(db: Session, user_id: int) -> User:
-    """Administrador de conjunto; una cuenta de guarda o de otro rol es 404."""
-    user = db.get(User, user_id)
+    """Administrador de conjunto, con su conjunto cargado; otro rol es 404."""
+    user = (
+        db.query(User)
+        .options(joinedload(User.conjunto))
+        .filter(User.id == user_id)
+        .first()
+    )
     if user is None or user.role != "admin" or user.conjunto_id is None:
         raise HTTPException(404, "Administrador no encontrado")
     return user
@@ -2610,6 +2617,11 @@ def regenerar_invitacion(
 ):
     """Nuevo enlace de un solo uso; el anterior queda inválido en el acto."""
     user = _admin_de_plataforma(db, user_id)
+    if user.conjunto is None or not user.conjunto.active:
+        raise HTTPException(
+            400,
+            "El conjunto está inactivo: actívalo antes de regenerar invitaciones",
+        )
     estaba_activo = user.active
     token = _nueva_invitacion(db, user)
     if user.active:
@@ -2646,10 +2658,10 @@ def estado_admin(
     db: Session = Depends(get_db),
 ):
     user = _admin_de_plataforma(db, user_id)
-    if data.activo and user.conjunto is not None and not user.conjunto.active:
+    if data.activo and (user.conjunto is None or not user.conjunto.active):
         raise HTTPException(
             400,
-            "El conjunto está inactivo: actívalo antes de reactivar sus administradores",
+            "El conjunto no existe o está inactivo: actívalo antes de reactivar sus administradores",
         )
     invitacion = db.query(Invitation).filter(Invitation.user_id == user.id).first()
     if data.activo and (invitacion is None or invitacion.used_at is None):

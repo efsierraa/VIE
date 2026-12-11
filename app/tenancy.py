@@ -6,6 +6,8 @@ clientes. Todo endpoint que sirva a un rol de conjunto pasa por aquí.
 - Cruzar de un conjunto a otro responde 404 (nunca 403: no se revela existencia).
 - Una cuenta sin conjunto (superadministrador de plataforma) en un endpoint
   operativo recibe 403: ahí no hay nada que ocultar, simplemente no le toca.
+- El `user` que reciben estos helpers debe venir de una sesión abierta: `exigir_conjunto`
+  lee la relación `conjunto`.
 """
 
 import re

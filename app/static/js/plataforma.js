@@ -88,7 +88,10 @@ function olvidarPendiente() {
 // Tras crear o renovar la invitación se recarga para que la tabla de admins
 // refleje el estado pendiente; el enlace sobrevive a la recarga en sessionStorage.
 function entregarInvitacion(ruta) {
-  if (!rutaPropia(ruta)) return;
+  if (!rutaPropia(ruta)) {
+    alert("No se recibió un enlace de invitación válido; genera uno nuevo.");
+    return;
+  }
   try {
     sessionStorage.setItem(CLAVE_INVITACION, ruta);
   } catch (error) {
@@ -111,11 +114,9 @@ function hayPendiente() {
   }
 }
 
-function tomarPendiente() {
+function leerPendiente() {
   try {
-    const ruta = sessionStorage.getItem(CLAVE_INVITACION);
-    sessionStorage.removeItem(CLAVE_INVITACION);
-    return ruta;
+    return sessionStorage.getItem(CLAVE_INVITACION);
   } catch (error) {
     return null;
   }
@@ -129,8 +130,14 @@ function procesarInvitacion(respuesta, mensajeSinEnlace) {
   entregarInvitacion(respuesta.invitacion_url);
 }
 
-const pendiente = tomarPendiente();
-if (pendiente && rutaPropia(pendiente)) mostrarInvitacion(pendiente);
+const pendiente = leerPendiente();
+if (pendiente) {
+  if (rutaPropia(pendiente) && mostrarInvitacion(pendiente)) {
+    olvidarPendiente();
+  } else {
+    alert("No se pudo mostrar el enlace de invitación guardado; genera uno nuevo.");
+  }
+}
 
 document.addEventListener("submit", async evento => {
   const form = evento.target instanceof Element ? evento.target : null;

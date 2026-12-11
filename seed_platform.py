@@ -83,6 +83,7 @@ def main() -> int:
         try:
             _ensure_schema()
         except Exception as error:
+            traceback.print_exc()
             print(f"No se pudo preparar el esquema: {error}", file=sys.stderr)
             return 1
     db = SessionLocal()
