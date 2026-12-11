@@ -136,3 +136,21 @@ def test_solo_admin_puede_borrar(client):
         login(client, credenciales)
         r = client.delete(f"/api/users/{uid}")
         assert r.status_code == 403
+
+
+def test_no_borra_otra_cuenta_admin(client):
+    """Un admin de conjunto no borra a otro admin: la salida es desactivarla."""
+    login(client, "admin1")
+    uid = _crear_cuenta(client, "borraadmin", "admin")
+    try:
+        r = client.delete(f"/api/users/{uid}")
+        assert r.status_code == 400
+        assert "administración" in r.json()["detail"]
+
+        r = client.post(f"/api/users/{uid}/toggle")
+        assert r.status_code == 200
+        assert r.json()["active"] is False
+    finally:
+        with SessionLocal() as db:
+            db.query(User).filter(User.id == uid).delete()
+            db.commit()

@@ -2246,6 +2246,11 @@ def eliminar_usuario(
     user = usuario_conjunto(db, user_id, admin)
     if user.id == admin.id:
         raise HTTPException(400, "No puedes borrar tu propia cuenta")
+    if user.role == "admin":
+        raise HTTPException(
+            400,
+            "Una cuenta de administración no se borra: desactívala en su lugar",
+        )
     visitas = (
         db.query(Visit)
         .filter(
@@ -2340,7 +2345,10 @@ def _nueva_invitacion(db: Session, user: User) -> str:
     """Crea o renueva el enlace de un solo uso y devuelve el token crudo.
 
     Solo se guarda el sha256: si el enlace se pierde, se regenera y el anterior
-    deja de servir."""
+    deja de servir. La cuenta debe estar pendiente: un enlace para alguien que
+    ya puede entrar sería un enlace muerto."""
+    if user.active:
+        raise HTTPException(400, "La cuenta ya está activa: no necesita invitación")
     token = secrets.token_urlsafe(32)
     ahora = utcnow()
     token_hash = hashlib.sha256(token.encode()).hexdigest()
@@ -2623,7 +2631,6 @@ def regenerar_invitacion(
             "El conjunto está inactivo: actívalo antes de regenerar invitaciones",
         )
     estaba_activo = user.active
-    token = _nueva_invitacion(db, user)
     if user.active:
         # Un admin ya activo que recibe invitación vuelve a estado pendiente y
         # pierde el segundo factor: el enlace define clave y se rearma el 2FA.
@@ -2631,6 +2638,7 @@ def regenerar_invitacion(
         user.totp_secret = None
         user.totp_enabled = False
         user.totp_backup_hashes = None
+    token = _nueva_invitacion(db, user)
     motivo = "invitación regenerada" + (" (cuenta activa: queda pendiente y sin 2FA)" if estaba_activo else "")
     _registrar_edicion(
         db,
