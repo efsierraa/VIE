@@ -416,11 +416,49 @@ label.check input { width: auto; margin: 0; }
 .mode-row .mode { flex: 1; background: #eceff1; color: #37474f; }
 .mode-row .mode.active { background: var(--verde); color: #fff; }
 
+/* Plataforma: barra de filtros pegajosa, resumen plegable y búsqueda */
+.plataforma-barra {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+  padding: 0.55rem 0.6rem;
+  background: #fff;
+  border: 1px solid var(--gris-borde);
+  border-radius: var(--radio);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+.busqueda-plataforma { min-width: 0; }
+.busqueda-plataforma input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.55rem 0.6rem;
+  font-size: 1rem;
+  color: #263238;
+  background: #fff;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+}
+.busqueda-plataforma input:focus { outline: 2px solid var(--verde); border-color: var(--verde); }
+.plataforma-barra .check { font-size: 0.9rem; }
+.plataforma-contadores {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--gris-texto);
+  overflow-wrap: anywhere;
+}
 details.card summary { cursor: pointer; font-weight: 600; color: var(--verde-oscuro); }
 details.card[open] summary { margin-bottom: 0.8rem; }
 details.org[data-recomendada="1"] { border-color: var(--verde); }
+.org-linea { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.55rem; }
+.org-resumen { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; font-weight: 400; font-size: 0.78rem; }
 .conjunto[data-recomendado="1"] { border-color: var(--verde); box-shadow: 0 0 0 2px var(--verde-suave); }
+.conjunto[data-coincide="1"] { border-color: var(--alerta); box-shadow: 0 0 0 3px var(--alerta-suave); }
 .chip.recomendada { background: var(--alerta-suave); color: #8d6e00; }
+.chip.pendiente { background: var(--alerta-suave); color: #8d6e00; }
+.vacio p { margin: 0; color: var(--gris-texto); }
 
 .hidden { display: none; }
 .hint { color: var(--gris-texto); font-size: 0.85rem; }
@@ -608,6 +646,11 @@ a.github:hover { background: #000; }
     min-height: 44px;
     padding: 0.7rem 1rem;
   }
+}
+
+@media (min-width: 560px) {
+  .plataforma-barra { grid-template-columns: 1fr auto; align-items: end; }
+  .plataforma-contadores { grid-column: 1 / -1; }
 }
 
 @media (max-width: 480px) {
