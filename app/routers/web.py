@@ -67,6 +67,7 @@ HOME = {
     ROLE_SUPERADMIN: "/plataforma",
 }
 templates.env.globals["HOME"] = HOME  # el chip del usuario enlaza al inicio de su rol
+templates.env.globals["CODIGO_PATTERN"] = CODIGO_RE.pattern  # una sola regla: la del backend
 
 TIPO_LABEL = {"adulto": "Adulto", "nino": "Niño", "invitado": "Invitado"}  # el valor guardado es ASCII, la vista con ñ
 templates.env.globals["TIPO_LABEL"] = TIPO_LABEL

@@ -18,6 +18,7 @@ import argparse
 import getpass
 import os
 import sys
+import traceback
 
 from sqlalchemy.exc import IntegrityError
 
@@ -37,13 +38,15 @@ def _validar(parser, args) -> None:
         return
     if not (args.nombres or "").strip() or not (args.apellidos or "").strip():
         parser.error("nombres y apellidos son obligatorios")
+    if len(args.nombres.strip()) > 120 or len(args.apellidos.strip()) > 120:
+        parser.error("nombres o apellidos no pueden superar 120 caracteres")
 
 
 def _resolver_clave(parser, args) -> str:
     """Clave desde VIE_SEED_CLAVE, --clave o consola, en ese orden."""
-    del_entorno = os.environ.get("VIE_SEED_CLAVE") or ""
-    if del_entorno:
-        clave = del_entorno
+    clave_entorno = os.environ.get("VIE_SEED_CLAVE") or ""
+    if clave_entorno:
+        clave = clave_entorno
     elif args.clave:
         print(
             "Aviso: --clave deja la clave en el historial del shell; usa VIE_SEED_CLAVE.",
@@ -77,7 +80,7 @@ def main() -> int:
 
     # Solo el alta migra: un reinicio de 2FA no necesita tocar índices ni datos.
     if not args.reset_2fa:
-        print("Migrando el esquema: ejecuta este script con la aplicación detenida.", file=sys.stderr)
+        print("Preparando el esquema (ejecútalo con la aplicación detenida).", file=sys.stderr)
         try:
             _ensure_schema()
         except Exception as error:
@@ -131,6 +134,7 @@ def main() -> int:
             return 1
         except Exception as error:
             db.rollback()
+            traceback.print_exc()
             print(f"No se pudo crear el superadministrador: {error}", file=sys.stderr)
             return 1
         print(f"Superadministrador '{args.usuario}' creado.")

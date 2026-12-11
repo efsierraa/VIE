@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -56,7 +56,18 @@ class User(Base):
     __tablename__ = "users"
     # usuario único por conjunto: el mismo nombre puede existir en dos conjuntos.
     # La unicidad se define aquí para que una base nueva la cree con create_all.
-    __table_args__ = (Index("uq_users_conjunto_username", "conjunto_id", "username", unique=True),)
+    __table_args__ = (
+        Index("uq_users_conjunto_username", "conjunto_id", "username", unique=True),
+        # Los NULL no colisionan en el índice compuesto: el superadministrador
+        # (sin conjunto) necesita su propia unicidad de usuario.
+        Index(
+            "uq_users_superadmin_username",
+            "username",
+            unique=True,
+            sqlite_where=text("conjunto_id IS NULL"),
+            postgresql_where=text("conjunto_id IS NULL"),
+        ),
+    )
 
     id = Column(Integer, primary_key=True)
     username = Column(String(50), nullable=False)

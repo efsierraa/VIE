@@ -87,11 +87,12 @@ function entregarInvitacion(ruta) {
   if (!rutaPropia(ruta)) return;
   try {
     sessionStorage.setItem(CLAVE_INVITACION, ruta);
-    location.reload();
   } catch (error) {
     olvidarPendiente();
     mostrarInvitacion(ruta);
+    return;
   }
+  location.reload();
 }
 
 function hayPendiente() {
@@ -142,15 +143,16 @@ document.addEventListener("submit", async evento => {
     if (form.dataset.accion === "editar-conjunto") {
       const conjuntoId = idObligatorio(form.dataset.id);
       if (!conjuntoId) return;
+      const estabaActivo = form.dataset.activoActual === "1";
+      const casilla = form.querySelector("input[name=activo]");
       if (!datos.nombre || !datos.codigo) {
         alert("Completa el nombre y el código del conjunto.");
+        if (casilla) casilla.checked = estabaActivo;
         return;
       }
-      const estabaActivo = form.dataset.activoActual === "1";
       const quedaActivo = "activo" in datos;
       if (estabaActivo && !quedaActivo &&
           !confirm("Desmarcar «Activo» desactiva el conjunto y corta el acceso de todos sus usuarios. ¿Guardar igual?")) {
-        const casilla = form.querySelector("input[name=activo]");
         if (casilla) casilla.checked = estabaActivo;  // la vista vuelve al estado real
         return;
       }
@@ -230,7 +232,10 @@ document.addEventListener("click", async evento => {
         return;
       }
       entregarInvitacion(respuesta.invitacion_url);
+      return;
     }
+
+    alert("Acción no reconocida. Recarga la página.");
   } finally {
     boton.disabled = false;
   }
@@ -252,8 +257,9 @@ if (botonCopiar) {
       alert("No se pudo copiar; selecciona el enlace a mano.");
       return;
     }
-    // El token de activación no se queda en el DOM de una pestaña abierta.
+    // El token de activación no se queda en el DOM ni en sessionStorage.
     if (caja) caja.dataset.ruta = "";
+    olvidarPendiente();
     if (contenedor) contenedor.textContent = "Enlace copiado. Si se pierde, genera uno nuevo.";
     alert("Enlace copiado.");
   });

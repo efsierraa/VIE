@@ -289,6 +289,25 @@ def _migrar_multiconjunto() -> None:
             "unicidad por conjunto. Revisa permisos y vuelve a arrancar."
         )
 
+    # Superadmins (conjunto_id NULL) no colisionan en el índice compuesto.
+    with engine.begin() as conn:
+        repetidos = conn.execute(
+            text(
+                "SELECT username FROM users WHERE conjunto_id IS NULL "
+                "GROUP BY username HAVING COUNT(*) > 1"
+            )
+        ).all()
+        if repetidos:
+            detalle = ", ".join(fila[0] for fila in repetidos[:5])
+            raise RuntimeError(
+                f"Hay superadministradores con el mismo usuario: {detalle}. Corrige los "
+                "duplicados y vuelve a arrancar."
+            )
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_superadmin_username "
+            "ON users (username) WHERE conjunto_id IS NULL"
+        )
+
     # `pendientes` se recalcula en cada arranque: un INSERT manual con conjunto
     # nulo lo hace verdadero y se rellena en este mismo arranque. Solo después de
     # un backfill hace falta confirmar que no quedó nada suelto.

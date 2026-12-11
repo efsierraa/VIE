@@ -21,9 +21,9 @@ def conjunto_test_id() -> int:
     """Id del conjunto de los usuarios seed: todo test escribe en ese conjunto."""
     with SessionLocal() as db:
         conjunto = db.query(Conjunto).filter(Conjunto.code == CONJUNTO_TEST).first()
-    if conjunto is None:
-        pytest.fail(f"Falta el conjunto '{CONJUNTO_TEST}': revisa el fixture database")
-    return conjunto.id
+        if conjunto is None:
+            pytest.fail(f"Falta el conjunto '{CONJUNTO_TEST}': revisa el fixture database")
+        return conjunto.id
 
 
 @pytest.fixture(scope="session", autouse=True)

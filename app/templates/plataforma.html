@@ -24,7 +24,7 @@
   <h2>{{ item.o.name }}</h2>
   <form class="form inline" data-accion="conjunto" data-org="{{ item.o.id }}">
     <label>Conjunto <input name="nombre" required minlength="2" maxlength="120" placeholder="Ej: Torres del Parque"></label>
-    <label>Código <input name="codigo" required minlength="3" maxlength="40" pattern="[a-z0-9][a-z0-9-]{2,39}" title="3 a 40 caracteres: minúsculas, dígitos y guiones" autocapitalize="none" spellcheck="false" placeholder="Ej: parque"></label>
+    <label>Código <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="3 a 40 caracteres: minúsculas, dígitos y guiones" autocapitalize="none" spellcheck="false" placeholder="Ej: parque"></label>
     <button type="submit">Crear conjunto</button>
   </form>
 
@@ -38,7 +38,7 @@
     <p class="hint">Código de acceso: <code>{{ fila.c.code }}</code></p>
     <form class="form inline" data-accion="editar-conjunto" data-id="{{ fila.c.id }}" data-activo-actual="{{ '1' if fila.c.active else '0' }}">
       <label>Nombre <input name="nombre" required minlength="2" maxlength="120" value="{{ fila.c.name }}"></label>
-      <label>Código <input name="codigo" required minlength="3" maxlength="40" pattern="[a-z0-9][a-z0-9-]{2,39}" title="3 a 40 caracteres: minúsculas, dígitos y guiones" autocapitalize="none" spellcheck="false" value="{{ fila.c.code }}"></label>
+      <label>Código <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="3 a 40 caracteres: minúsculas, dígitos y guiones" autocapitalize="none" spellcheck="false" value="{{ fila.c.code }}"></label>
       <label>Activo <input type="checkbox" name="activo" {% if fila.c.active %}checked{% endif %}></label>
       <button type="submit">Guardar</button>
     </form>
