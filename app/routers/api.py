@@ -679,12 +679,7 @@ def _nombre_pool(db: Session, f: PoolAccess) -> str:
     if residente is None:
         # Dato huérfano (residente de otro conjunto o fila vieja sin migrar): se
         # etiqueta genérico, pero queda en el log para no degradar en silencio.
-        log.warning(
-            "piscina_residente_huerfano fila=%s residente=%s conjunto=%s",
-            f.id,
-            f.resident_id,
-            f.conjunto_id,
-        )
+        log.warning("piscina_residente_huerfano fila=%s", f.id)
         return "residente"
     return residente.nombre_completo
 
