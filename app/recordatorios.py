@@ -23,7 +23,7 @@ import ssl
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from typing import Protocol
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
@@ -190,6 +190,9 @@ class AdaptadorWhatsApp:
                 pass
             sufijo = f" ({codigo})" if codigo else ""
             raise RuntimeError(f"Twilio respondió {exc.code}{sufijo}") from exc
+        except (URLError, OSError) as exc:
+            # Sin URL ni destinatario: `_detalle_error` lo reduce a red.
+            raise RuntimeError(f"Twilio no respondió: {type(exc).__name__}") from exc
 
 
 def adaptadores_actuales() -> dict[str, Adaptador]:
@@ -254,8 +257,7 @@ def _destinatarios(residente: User) -> dict[str, str]:
         try:
             normalizado = normalizar(valor)
         except ContactoInvalido:
-            log.warning("recordatorio_contacto_invalido canal=%s residente=%s", canal, residente.username)
-            continue
+            normalizado = None
         if not normalizado:
             log.warning("recordatorio_contacto_invalido canal=%s residente=%s", canal, residente.username)
             continue
@@ -342,6 +344,18 @@ def _reclamar(
                 db.add(fila)
                 db.flush()
         except IntegrityError:
+            # El savepoint ya se revirtió. Solo es un duplicado real si la
+            # clave intentada ya existe; un FK o un NOT NULL debe verse.
+            claves = {f.clave_unica for f in filas}
+            claves.add(fila.clave_unica)
+            existentes = {
+                clave
+                for (clave,) in db.query(NotificationLog.clave_unica)
+                .filter(NotificationLog.clave_unica.in_(claves))
+                .all()
+            }
+            if existentes != claves:
+                raise
             omitidos += 1
             continue
         filas.append(fila)
@@ -381,7 +395,9 @@ async def enviar_a_residente(
     Devuelve cuántos envíos de canal se completaron. Un canal que falla no
     impide el otro: cada uno tiene su propia fila y su propio try.
     `paquetes` y `avisados` los precarga el barrido para no consultar la base
-    una vez por residente; el disparo inmediato los deja en None.
+    una vez por residente; el disparo inmediato los deja en None. `avisados`
+    es un snapshot inmutable de los envíos previos: cada residente se procesa
+    una sola vez por barrido.
     """
     momento = ahora or utcnow()
     canales = adaptadores if adaptadores is not None else adaptadores_actuales()

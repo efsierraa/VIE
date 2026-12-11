@@ -47,11 +47,12 @@ def normalizar_email(valor: str | None) -> str | None:
 
 
 def celular_para_whatsapp(cel: str | None) -> str | None:
-    """Celular listo para WhatsApp (sin +) o None si no sirve.
+    """Número listo para WhatsApp (sin +) o None si el canal no sirve.
 
-    Los 10 dígitos colombianos deben empezar por 3 (móvil); el resto de
-    longitudes se acepta como internacional, salvo los 7-9 dígitos sin
-    indicativo.
+    Solo móviles: 10–15 dígitos. Los 10 colombianos deben empezar por 3
+    (móvil) y reciben 57; los 7–9 sin indicativo y los fijos colombianos
+    (12 dígitos con 57 y área distinta de 3) se descartan. No es un error de
+    guardado: el perfil conserva el contacto, pero el recordatorio no lo usa.
     """
     digitos = normalizar_celular(cel)
     if not digitos or len(digitos) < 10:
@@ -64,7 +65,10 @@ def celular_para_whatsapp(cel: str | None) -> str | None:
 def normalizar_celular(cel: str | None) -> str | None:
     """Celular opcional: solo dígitos; 10 dígitos (colombiano) lleva prefijo 57.
 
-    Vacío → None (el campo nunca es obligatorio). Inválido → ContactoInvalido.
+    Valida el formato de contacto (7–15 dígitos), no que el número pueda
+    recibir WhatsApp: un fijo o un número sin indicativo se guardan, pero
+    `celular_para_whatsapp` los descarta para el canal. Vacío → None.
+    Inválido → ContactoInvalido.
     """
     digitos = "".join(ch for ch in (cel or "") if ch.isdigit())
     if not digitos:

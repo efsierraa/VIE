@@ -7,12 +7,13 @@ al terminar (primero los avisos, que referencian los paquetes).
 import asyncio
 import io
 from datetime import datetime, timedelta
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import IntegrityError
 
 from conftest import conjunto_test_id, login
 
@@ -240,6 +241,17 @@ def test_un_canal_fallido_no_impide_el_otro(monkeypatch, residente):
     assert len(whatsapp.envios) == 1
 
 
+def test_celular_para_whatsapp_solo_acepta_moviles():
+    from app.contactos import celular_para_whatsapp, normalizar_celular
+
+    assert normalizar_celular("3001234") == "3001234"  # contacto válido, no WhatsApp
+    assert celular_para_whatsapp("3001234") is None
+    assert celular_para_whatsapp("6012345678") is None
+    assert celular_para_whatsapp("300 123 4567") == "573001234567"
+    assert celular_para_whatsapp("+57 300 123 4567") == "573001234567"
+    assert celular_para_whatsapp("") is None
+
+
 def test_celular_legado_se_normaliza_o_se_descarta(monkeypatch, crear_residente):
     valido = crear_residente(celular="300 123 4567")
     invalido = crear_residente(celular="3001234")
@@ -308,6 +320,47 @@ def test_cancelacion_marca_el_intento_como_error(monkeypatch, crear_residente):
         fila = db.query(NotificationLog).filter(NotificationLog.package_id == pid).one()
         assert fila.estado == "error"
         assert fila.error == "cancelado al apagar"
+
+
+def test_un_error_de_ayer_no_bloquea_el_envio_de_hoy(monkeypatch, crear_residente):
+    uid = crear_residente(email="despues-error@example.com")
+    pid, codigo = _paquete(uid)
+    email = AdaptadorFalso()
+    ayer = datetime(2026, 5, 2, 15, 0)
+    hoy = ayer + timedelta(days=1)
+    monkeypatch.setattr(recordatorios, "utcnow", Reloj(hoy))
+
+    with SessionLocal() as db:
+        db.add(
+            NotificationLog(
+                package_id=pid,
+                canal="email",
+                destinatario="despues-error@example.com",
+                enviado_at=ayer,
+                estado="error",
+                error="fallo de ayer",
+                clave_unica=recordatorios.clave_unica(pid, "email", recordatorios.fecha_bogota(ayer)),
+            )
+        )
+        db.commit()
+        asyncio.run(
+            recordatorios.enviar_a_residente(
+                db,
+                db.get(User, uid),
+                ahora=hoy,
+                adaptadores={recordatorios.CANAL_EMAIL: email},
+            )
+        )
+        assert len(_envios_a(email, "despues-error@example.com")) == 1
+        assert codigo in _envios_a(email, "despues-error@example.com")[0]["texto"]
+        estados = [
+            fila.estado
+            for fila in db.query(NotificationLog)
+            .filter(NotificationLog.package_id == pid)
+            .order_by(NotificationLog.id)
+            .all()
+        ]
+        assert estados == ["error", "enviado"]
 
 
 def test_un_seco_de_ayer_no_bloquea_el_envio_de_hoy(monkeypatch, crear_residente):
@@ -388,6 +441,24 @@ def test_una_clave_duplicada_no_bloquea_los_demas_paquetes(monkeypatch, crear_re
         assert db.query(NotificationLog).filter(NotificationLog.package_id == p1).count() == 1
         fila_p2 = db.query(NotificationLog).filter(NotificationLog.package_id == p2).one()
         assert fila_p2.estado == "enviado"
+
+
+def test_reclamo_relanza_un_integrity_error_ajeno_a_la_clave(crear_residente):
+    uid = crear_residente()
+    pid, _ = _paquete(uid)
+    with SessionLocal() as db:
+        paquete = db.get(Package, pid)
+        with pytest.raises(IntegrityError):
+            recordatorios._reclamar(
+                db,
+                [paquete],
+                recordatorios.CANAL_EMAIL,
+                None,  # NOT NULL: no es una clave duplicada
+                datetime(2026, 7, 1, 15, 0),
+                "2026-07-01",
+            )
+        clave = recordatorios.clave_unica(pid, recordatorios.CANAL_EMAIL, "2026-07-01")
+        assert db.query(NotificationLog).filter(NotificationLog.clave_unica == clave).count() == 0
 
 
 def test_contacto_disponible_decide_el_canal(monkeypatch, crear_residente):
@@ -650,6 +721,19 @@ def test_adaptador_whatsapp_no_filtra_el_destinatario_en_el_error(monkeypatch):
         asyncio.run(adaptador.enviar("+573001112233", "asunto", "texto"))
     detalle = str(error.value)
     assert "63016" in detalle
+    assert "573001112233" not in detalle
+
+
+def test_adaptador_whatsapp_envuelve_un_error_de_red(monkeypatch):
+    def urlopen_falso(peticion, timeout=None):
+        raise URLError("sin red")
+
+    monkeypatch.setattr(recordatorios, "urlopen", urlopen_falso)
+    adaptador = recordatorios.AdaptadorWhatsApp(sid="AC123", token="secreto", remitente="+14155238886")
+    with pytest.raises(RuntimeError) as error:
+        asyncio.run(adaptador.enviar("+573001112233", "asunto", "texto"))
+    detalle = str(error.value)
+    assert "URLError" in detalle
     assert "573001112233" not in detalle
 
 
