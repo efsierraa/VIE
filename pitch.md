@@ -1,18 +1,18 @@
 # VIE — Vigilancia de Ingresos y Egresos
 
-> **El control de acceso de tu edificio, en un escaneo.**  
+> **El control de acceso de tu conjunto, en un escaneo.**  
 > Una app gratuita, libre y hecha con el corazón: mi tío es guarda y sé lo que es anotar de noche, bajo la lluvia, en una libreta que se acaba de mojar.
 
 ---
 
 ## 1. El problema
 
-En la mayoría de edificios residenciales, el control de acceso sigue siendo 100% manual:
+En la mayoría de conjuntos residenciales, el control de acceso sigue siendo 100% manual:
 
 - El guarda anota cada visitante en una **libreta física**: lenta, ilegible, fácil de perder.
 - Cada ingreso implica **llamar al apartamento** y esperar que alguien conteste.
 - **Cero trazabilidad**: ¿quién autorizó ese ingreso? ¿cuánto duró la visita? Nadie lo sabe con certeza.
-- La información queda en papel que **nadie audita**, y la seguridad del edificio depende de la memoria y la letra del guarda de turno.
+- La información queda en papel que **nadie audita**, y la seguridad del conjunto depende de la memoria y la letra del guarda de turno.
 
 El resultado: riesgo de seguridad real, trabajo pesado e injusto para el guarda, y nula visibilidad para administración y consejo.
 
@@ -23,7 +23,7 @@ El resultado: riesgo de seguridad real, trabajo pesado e injusto para el guarda,
 1. El **residente** genera un QR desde la app con los datos básicos de su visita.
 2. Se lo comparte al visitante por **cualquier plataforma** — WhatsApp, Telegram, SMS, correo — como **imagen** o como **código de texto**.
 3. El **guarda escanea** el QR en portería: en segundos verifica si está autorizado y registra el ingreso.
-4. Cuando el visitante sale, el guarda hace un **segundo escaneo opcional que marca la salida** — así el edificio sabe exactamente cuánto duró cada visita.
+4. Cuando el visitante sale, el guarda hace un **segundo escaneo opcional que marca la salida** — así el conjunto sabe exactamente cuánto duró cada visita.
 
 El visitante **no instala nada**. Recibe el pase — imagen o código de texto — por el canal que prefiera y lo muestra en portería.
 
@@ -52,9 +52,9 @@ El visitante **no instala nada**. Recibe el pase — imagen o código de texto �
 
 | | |
 |---|---|
-| **Objetivo** | Digitalizar y fortalecer el control de ingresos y egresos en edificios residenciales, con tecnología accesible para porterías de cualquier presupuesto. |
+| **Objetivo** | Digitalizar y fortalecer el control de ingresos y egresos en conjuntos residenciales, con tecnología accesible para porterías de cualquier presupuesto. |
 | **Propósito** | Un proyecto **social y open source** con dos motores: mejorar el portafolio profesional de quien lo desarrolla y, sobre todo, **hacerle la vida más fácil a los guardaes** — los primeros en servir y los últimos en ser escuchados. Esta app nació por mi tío, que es guarda. Es una app hecha con el corazón. |
-| **Impacto** | - **Seguridad**: trazabilidad total de quién entra, quién autorizó y cuánto duró la visita.<br>- **Dignidad laboral**: menos carga manual para el guarda, menos error humano.<br>- **Comunidad**: residentes con control real sobre quién accede a su hogar.<br>- **Software libre**: cualquier edificio puede usarlo, adaptarlo y mejorarlo. Sin licencias, sin suscripciones, sin letra pequeña — y con una comunidad que corrige bugs y añade mejoras a velocidad que ningún proveedor cerrado puede igualar. |
+| **Impacto** | - **Seguridad**: trazabilidad total de quién entra, quién autorizó y cuánto duró la visita.<br>- **Dignidad laboral**: menos carga manual para el guarda, menos error humano.<br>- **Comunidad**: residentes con control real sobre quién accede a su hogar.<br>- **Software libre**: cualquier conjunto puede usarlo, adaptarlo y mejorarlo. Sin licencias, sin suscripciones, sin letra pequeña — y con una comunidad que corrige bugs y añade mejoras a velocidad que ningún proveedor cerrado puede igualar. |
 
 ## 5. Características del MVP
 
@@ -79,7 +79,7 @@ VIE no llega a imponerse: llega a **acompañar**.
 
 - **Datos mínimos**: solo lo necesario para autorizar un ingreso. Nada de perfiles, publicidad ni venta de datos.
 - **QR efímero**: un solo uso, sin reutilización posible.
-- **Acceso controlado**: la base de datos de ingresos es administrada y supervisada exclusivamente por la administración y el consejo del edificio.
+- **Acceso controlado**: la base de datos de ingresos es administrada y supervisada exclusivamente por la administración y el consejo del conjunto.
 - **Open source = auditorable**: cualquier persona puede revisar el código y verificar qué hace con los datos. La transparencia es la mejor política de privacidad.
 
 ## 8. Roadmap futuro
@@ -97,9 +97,9 @@ Una vez consolidado el MVP, la misma lógica de códigos escaneables se extiende
 
 ## 10. Llamado a la acción
 
-VIE es **gratuita, libre y comunitaria**. Estamos buscando el **edificio piloto** donde nacer, crecer y demostrar que la seguridad residencial no necesita presupuestos gigantes: necesita buena tecnología, hecha por gente que conoce el problema de cerca.
+VIE es **gratuita, libre y comunitaria**. Estamos buscando el **conjunto piloto** donde nacer, crecer y demostrar que la seguridad residencial no necesita presupuestos gigantes: necesita buena tecnología, hecha por gente que conoce el problema de cerca.
 
-**¿Tienes un edificio, una administración o un consejo dispuesto a probarlo? Hablemos.**
+**¿Tienes un conjunto, una administración o un consejo dispuesto a probarlo? Hablemos.**
 
 ---
 

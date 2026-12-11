@@ -11,12 +11,12 @@
 
 Lo que sí se puede —y es lo que hicimos— es auditar si el **software** implementa los controles técnicos que el criterio de **Seguridad** de SOC 2 (Common Criteria CC6-CC9) espera de una aplicación web. Conclusión:
 
-> **VIE implementa hoy los controles técnicos esenciales del criterio de Seguridad** para una app de su tamaño. La conformidad formal SOC 2 exige una entidad operadora con gestión de riesgos documentada — algo que corresponde a quien despliegue y opere la app (una administración de edificio, una empresa de software), no al software libre en sí.
+> **VIE implementa hoy los controles técnicos esenciales del criterio de Seguridad** para una app de su tamaño. La conformidad formal SOC 2 exige una entidad operadora con gestión de riesgos documentada — algo que corresponde a quien despliegue y opere la app (una administración de conjunto, una empresa de software), no al software libre en sí.
 
 Para VIE el marco de referencia práctico es doble:
 
 1. **OWASP ASVS nivel 1-2**: requisitos técnicos verificables en código (donde este trabajo se enfoca).
-2. **Ley 1581/2012 (habeas data, Colombia)**: el edificio es el *responsable* del tratamiento de datos personales; VIE es la herramienta. Ver §7.
+2. **Ley 1581/2012 (habeas data, Colombia)**: la administración del conjunto es la *responsable* del tratamiento de datos personales; VIE es la herramienta. Ver §7.
 
 ## 2. Controles verificados y vigentes (lo que ya cumplía)
 
@@ -48,7 +48,7 @@ Para VIE el marco de referencia práctico es doble:
 ## 4. Riesgos aceptados con justificación
 
 - **CSRF sin tokens**: los formularios con efectos usan JSON (no enviable cross-site sin CORS) y las cookies son SameSite=Lax. Aceptado para MVP; añadir tokens si algún día hay formularios POST con efectos que no sean JSON.
-- **Códigos cortos adivinables**: 31^6 ≈ 887 millones de combinaciones + un solo uso + vigencia horaria + límite de 60 intentos/10 min por IP. Riesgo residual bajo para el contexto (portería de edificio).
+- **Códigos cortos adivinables**: 31^6 ≈ 887 millones de combinaciones + un solo uso + vigencia horaria + límite de 60 intentos/10 min por IP. Riesgo residual bajo para el contexto (portería de un conjunto).
 - **Limitador en memoria**: se reinicia al redeploy. Suficiente con una instancia; con varias, migrar a Redis (documentado en el módulo).
 - **Rate limit detrás del proxy de Render**: la clave es la IP de `request.client`, que puede ser la del proxy y compartir un solo bucket entre todos los usuarios. Aceptado para el piloto; si crece, configurar proxies confiables o separar el límite de login por usuario. No se cambia ahora para no confiar en cabeceras `X-Forwarded-For` falsificables.
 
@@ -72,11 +72,11 @@ Para VIE el marco de referencia práctico es doble:
 
 ## 7. Habeas data (Ley 1581/2012, Colombia)
 
-- **Responsable del tratamiento**: el edificio (administración/consejo) que decide implementar VIE. VIE es la herramienta (encargado técnico).
+- **Responsable del tratamiento**: el conjunto, a través de su administración y consejo, que decide implementar VIE. VIE es la herramienta (encargado técnico).
 - **Datos tratados**: nombres y apellidos, usuario, clave (hasheada), cédula *opcional* del visitante, registro de entradas/salidas, fotos de paquetes.
 - Medidas alineadas: minimización (id opcional, visitantes sin cuenta), EXIF/GPS eliminado de fotos, retención de fotos 30 días post-entrega, acceso restringido por rol, base de propiedad de la administración.
 - **Dato personal — cédula en paquetes de no registrados**: el paquete llega por transportadora, así que al registrar solo se anota el nombre del destinatario (el de la etiqueta). Al reclamar, el guarda coteja el nombre con la cédula física que presenta la persona y registra el **número de cédula como evidencia** de quién reclamó. No se almacenan fotos de cédulas. El número solo es visible para guardas en la tarjeta de entrega y para administración en el Excel.
-- **Pendiente del edificio**: aviso de privacidad en portería/recepción y autorización de tratamiento para visitantes (obligación legal del responsable, no del software).
+- **Pendiente del conjunto**: aviso de privacidad en portería/recepción y autorización de tratamiento para visitantes (obligación legal del responsable, no del software).
 
 ## 8. Cómo verificar tú mismo
 

@@ -1,6 +1,6 @@
 # VIE — Vigilancia de Ingresos y Egresos
 
-> **El control de acceso de tu edificio, en un escaneo.**
+> **El control de acceso de tu conjunto, en un escaneo.**
 > App gratuita y open source. Nació como control de **ingresos y egresos de personas**: el residente genera un pase QR de un solo uso, lo comparte por cualquier canal y el guarda valida el ingreso en segundos. Hoy también administra **paquetes** — y ese es, probablemente, su feature de mayor utilidad: cada paquete llega con foto, QR de reclamo y confirmación del residente. Se acabó el cuaderno de portería.
 
 Ver [pitch.md](pitch.md) para la idea completa, objetivos e impacto.
@@ -17,7 +17,7 @@ La app cubre dos flujos — **personas** (visitas QR y piscina) y **paquetes** (
 
 1. **Residente**: crea una visita (nombres y apellidos en campos separados, asunto, ID opcional, rol) y recibe un **QR de un solo uso** para compartir por WhatsApp — imagen y texto — junto con un **código corto de 6 caracteres**. Vigencias de 1 a 24 horas y **visitas extendidas** de 2 a 30 días (familia de visita, remodelaciones).
 2. **Guarda**: escanea el QR en portería (o digita el código corto) → registra la **entrada**. Un segundo escaneo opcional marca la **salida** y calcula la duración de la visita. Si nadie marca la salida, la app la **marca automáticamente al vencer el QR** (queda con la nota "salida automática" en el registro).
-3. **Visitas activas**: el guarda puede consultar en cualquier momento qué visitas están **dentro del edificio y vigentes** — con buscador por nombre y paginación — para cotejar "¿está registrada y activa?" aunque no reconozca al visitante.
+3. **Visitas activas**: el guarda puede consultar en cualquier momento qué visitas están **dentro del conjunto y vigentes** — con buscador por nombre y paginación — para cotejar "¿está registrada y activa?" aunque no reconozca al visitante.
 4. **Administración**: supervisa todo desde el historial con trazabilidad completa.
 
 **Celular opcional en todo**: perfiles, visitas y paquetes de terceros. Se muestra en las tablas e historiales (y en el Excel) y activa el botón **Enviar por WhatsApp** con el pase precargado — sin celular, el botón no aparece.
@@ -80,13 +80,26 @@ Twilio exige el Account SID en la URL de su API y en la autenticación básica, 
 
 ## Organizaciones y conjuntos
 
-Una instalación puede servir a varias organizaciones, y cada organización tiene uno o varios **conjuntos**. Un conjunto es una **portería**: la unidad operativa que maneja sus propias torres y edificios. `tower` sigue siendo la etiqueta interna de cada torre dentro del conjunto; la frontera de datos es el conjunto.
+Una instalación puede servir a varias organizaciones, y cada organización tiene uno o varios **conjuntos**. La frontera de datos es el conjunto.
+
+### Glosario
+
+| Término | Definición |
+|---|---|
+| **Organización** | Quien opera VIE. Puede ser una empresa de seguridad, una inmobiliaria o la administración de un conjunto; agrupa uno o varios conjuntos. |
+| **Conjunto** | El sitio administrado en VIE y su frontera de datos: agrupa sus torres o edificios y su portería. Cada conjunto tiene su propio código de acceso. |
+| **Torre / Edificio** | La etiqueta interna de una torre dentro del conjunto, guardada en el campo `tower`. No es el sitio ni una frontera de datos. |
+| **Portería** | La operación de acceso de un conjunto: el guarda valida ingresos, entrega paquetes y atiende residentes. Cada conjunto tiene la suya y sus propias cuentas. |
+| **Empresa de seguridad** | Un tipo de organización: la que aporta el personal de vigilancia. No es una entidad ni un rol del modelo; las cuentas de guarda pertenecen al conjunto, no a la empresa. |
+| **Plataforma** | La superadministración de la instalación: crea organizaciones, conjuntos y administradores, y no ve los datos operativos. Se entra con el código reservado `plataforma`. |
+
+Una organización no tiene que ser una empresa de seguridad: también puede ser una inmobiliaria o la administración del conjunto. En el modelo, "empresa de seguridad" no es una entidad ni un rol; es solo un ejemplo de quién puede operar una organización.
 
 - **Login**: código del conjunto + usuario. El mismo nombre de usuario puede existir en dos conjuntos, porque es único **por conjunto**. El código se escribe una vez y el navegador lo recuerda.
 - **Aislamiento**: visitas, paquetes, piscina, cuentas e historial se filtran por conjunto. Un guarda, admin o sistema de otro conjunto recibe 404 o 400, nunca datos ajenos.
 - **Conjunto inactivo**: bloquea el login y las sesiones abiertas de sus usuarios; los datos quedan intactos.
 - **Superadministración**: código reservado `plataforma`. Crea organizaciones, conjuntos y administradores, y no ve visitas, paquetes, residentes ni piscina.
-- **Varias empresas**: una instalación sirve a varias organizaciones (por ejemplo, varias empresas de seguridad). El superadministrador las crea y renombra desde `/plataforma`; cada una conserva sus conjuntos y sus datos.
+- **Varias organizaciones**: una instalación sirve a varias organizaciones — una empresa de seguridad, una inmobiliaria o una administración — y el superadministrador las crea y renombra desde `/plataforma`; cada una conserva sus conjuntos y sus datos.
 
 El primer superadministrador se crea por consola; todo lo demás se hace desde `/plataforma`:
 
