@@ -28,7 +28,7 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_email
 from app.database import SessionLocal
@@ -397,6 +397,17 @@ def _marcar(
     db.commit()
 
 
+def _canal_habilitado(residente: User, canal: str) -> bool:
+    """El WhatsApp exige el interruptor del conjunto; el correo no cambia.
+
+    Se consulta antes de reclamar: apagado no crea filas de WhatsApp ni toca
+    la red. Un conjunto ausente (dato corrupto) se trata como apagado."""
+    if canal != CANAL_WHATSAPP:
+        return True
+    conjunto = residente.conjunto
+    return bool(conjunto and conjunto.whatsapp_habilitado)
+
+
 async def enviar_a_residente(
     db: Session,
     residente: User,
@@ -429,6 +440,8 @@ async def enviar_a_residente(
     corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)
     enviados = 0
     for canal in CANALES:
+        if not _canal_habilitado(residente, canal):
+            continue
         destinatario = destinos.get(canal)
         adaptador = canales.get(canal)
         if not destinatario or adaptador is None:
@@ -555,7 +568,10 @@ async def enviar_recordatorios(
         ids_residentes = sorted({p.resident_id for p in pendientes})
         residentes = {
             usuario.id: usuario
-            for usuario in db.query(User).filter(User.id.in_(ids_residentes)).all()
+            for usuario in db.query(User)
+            .options(joinedload(User.conjunto))
+            .filter(User.id.in_(ids_residentes))
+            .all()
         }
         corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)
         avisados = {

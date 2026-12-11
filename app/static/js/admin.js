@@ -1,22 +1,37 @@
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// Un proxy o una sesión vencida pueden devolver HTML: sin esto, r.json() deja
+// una promesa rechazada sin mensaje para el usuario.
+async function leerJson(r) {
+  try {
+    return await r.json();
+  } catch {
+    return {};
+  }
+}
 const form = document.getElementById("user-form");
 const roleSelect = document.getElementById("role-select");
 const aptFields = document.getElementById("apt-fields");
 
-function toggleApt() {
-  aptFields.style.display = roleSelect.value === "residente" ? "" : "none";
+// admin.js también se carga en el dashboard (/admin), donde faltan estos campos.
+if (roleSelect && aptFields) {
+  const toggleApt = () => {
+    aptFields.style.display = roleSelect.value === "residente" ? "" : "none";
+  };
+  roleSelect.addEventListener("change", toggleApt);
+  toggleApt();
 }
-roleSelect.addEventListener("change", toggleApt);
-toggleApt();
 
-form.addEventListener("submit", async e => {
-  e.preventDefault();
-  const data = Object.fromEntries(new FormData(form).entries());
-  const r = await fetch("/api/users", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
-  const j = await r.json();
-  if (r.ok && j.ok) location.reload();
-  else alert(j.detail || "Error creando la cuenta");
-});
+if (form) {
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form).entries());
+    const r = await fetch("/api/users", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+    const j = await leerJson(r);
+    if (r.ok && j.ok) location.reload();
+    else alert(j.detail || "Error creando la cuenta");
+  });
+}
 
 // Edición de cuentas: nombres, celular, torre y apto (el usuario y el rol no se tocan)
 const editCuentaCard = document.getElementById("edit-cuenta-card");
@@ -42,7 +57,7 @@ if (editCuentaCard && editCuentaForm) {
       tower: document.getElementById("edit-c-torre").value,
       apartment: document.getElementById("edit-c-apto").value,
     })});
-    const j = await r.json();
+    const j = await leerJson(r);
     if (r.ok && j.ok) location.reload();
     else alert(j.detail || "Error editando la cuenta");
   });
@@ -56,7 +71,7 @@ document.querySelectorAll("[data-toggle]").forEach(btn => btn.addEventListener("
   if (!confirm("¿Seguro que quieres " + (desactivando ? "desactivar" : "activar") + " la cuenta de " + nombre + "?")) return;
   const r = await fetch("/api/users/" + btn.dataset.toggle + "/toggle", {method: "POST"});
   if (r.ok) location.reload();
-  else { const j = await r.json(); alert(j.detail || "Error"); }
+  else { const j = await leerJson(r); alert(j.detail || "Error"); }
 }));
 
 document.querySelectorAll("[data-reset]").forEach(btn => btn.addEventListener("click", async e => {
@@ -66,7 +81,7 @@ document.querySelectorAll("[data-reset]").forEach(btn => btn.addEventListener("c
   if (nueva.length < 8) { alert("Mínimo 8 caracteres"); return; }
   const r = await fetch("/api/users/" + btn.dataset.reset + "/password", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({nueva})});
   if (r.ok) alert("Clave asignada.");
-  else { const j = await r.json(); alert(j.detail || "Error"); }
+  else { const j = await leerJson(r); alert(j.detail || "Error"); }
 }));
 
 document.querySelectorAll("[data-2fa-reset]").forEach(btn => btn.addEventListener("click", async e => {
@@ -76,7 +91,7 @@ document.querySelectorAll("[data-2fa-reset]").forEach(btn => btn.addEventListene
   if (motivo.trim().length < 3) { alert("Indica el motivo (mínimo 3 caracteres)"); return; }
   if (!confirm("Se borra el segundo factor de " + btn.dataset.nombre + ". Tendrá que activarlo de nuevo. ¿Continuar?")) return;
   const r = await fetch("/api/users/" + btn.dataset["2faReset"] + "/2fa/reset", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({motivo: motivo.trim()})});
-  const j = await r.json().catch(() => ({}));
+  const j = await leerJson(r);
   if (r.ok) alert("2FA reiniciado. Quedó en el control de ediciones.");
   else alert(j.detail || "Error reiniciando 2FA");
 }));
@@ -88,25 +103,56 @@ document.querySelectorAll("[data-eliminar]").forEach(btn => btn.addEventListener
   if (escrito === null) return;
   if (escrito.trim() !== usuario) { alert("No coincide; no se borró nada"); return; }
   const r = await fetch("/api/users/" + btn.dataset.eliminar, {method: "DELETE"});
-  const j = await r.json().catch(() => ({}));
+  const j = await leerJson(r);
   if (r.ok && j.ok) location.reload();
   else alert(j.detail || "Error borrando la cuenta");
 }));
 
-document.getElementById("csv-form").addEventListener("submit", async e => {
-  e.preventDefault();
-  const archivo = document.getElementById("csv-file").files[0];
-  if (!archivo) return;
-  const fd = new FormData();
-  fd.append("file", archivo);
-  const r = await fetch("/api/users/csv", {method: "POST", body: fd});
-  const j = await r.json();
-  const div = document.getElementById("csv-result");
-  if (r.ok && j.ok) {
-    div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + j.creados + '</p>' +
-      (j.errores.length ? '<p class="alert error">' + j.errores.map(esc).join("<br>") + '</p>' : '');
-    if (j.creados) setTimeout(() => location.reload(), 2500);
-  } else {
-    div.innerHTML = '<p class="alert error">' + esc(j.detail || "Error importando el CSV") + '</p>';
-  }
-});
+const csvForm = document.getElementById("csv-form");
+if (csvForm) {
+  csvForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    const archivo = document.getElementById("csv-file").files[0];
+    if (!archivo) return;
+    const fd = new FormData();
+    fd.append("file", archivo);
+    const r = await fetch("/api/users/csv", {method: "POST", body: fd});
+    const j = await leerJson(r);
+    const div = document.getElementById("csv-result");
+    if (r.ok && j.ok) {
+      div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + j.creados + '</p>' +
+        (j.errores.length ? '<p class="alert error">' + j.errores.map(esc).join("<br>") + '</p>' : '');
+      if (j.creados) setTimeout(() => location.reload(), 2500);
+    } else {
+      div.innerHTML = '<p class="alert error">' + esc(j.detail || "Error importando el CSV") + '</p>';
+    }
+  });
+}
+
+// Interruptor del canal WhatsApp del conjunto (dashboard de administración).
+const whatsappToggle = document.getElementById("whatsapp-toggle");
+if (whatsappToggle) {
+  whatsappToggle.addEventListener("change", async () => {
+    const habilitado = whatsappToggle.checked;
+    whatsappToggle.disabled = true;
+    try {
+      const r = await fetch("/api/admin/whatsapp", {
+        method: "PATCH",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({habilitado}),
+      });
+      const j = await leerJson(r);
+      if (!r.ok || !j.ok || typeof j.habilitado !== "boolean") {
+        whatsappToggle.checked = !habilitado;
+        alert(j.detail || "No se pudo guardar el interruptor de WhatsApp");
+        return;
+      }
+      whatsappToggle.checked = j.habilitado;
+    } catch (error) {
+      whatsappToggle.checked = !habilitado;
+      alert("Error de red al guardar el interruptor de WhatsApp");
+    } finally {
+      whatsappToggle.disabled = false;
+    }
+  });
+}

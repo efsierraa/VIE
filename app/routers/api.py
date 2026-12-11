@@ -1086,6 +1086,41 @@ def reset_2fa(
     return {"ok": True}
 
 
+class WhatsAppToggleIn(BaseModel):
+    habilitado: bool
+
+
+@router.patch("/admin/whatsapp")
+def toggle_whatsapp(
+    data: WhatsAppToggleIn,
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Enciende o apaga el canal WhatsApp para el conjunto de la sesión.
+
+    No acepta un id de conjunto: administración solo puede cambiar el suyo.
+    Queda en el log estructurado y en el control de ediciones."""
+    conjunto = db.get(Conjunto, exigir_conjunto(admin))
+    if conjunto is None:
+        raise HTTPException(404, "Conjunto no encontrado")
+    conjunto.whatsapp_habilitado = data.habilitado
+    _registrar_edicion(
+        db,
+        "conjunto",
+        str(conjunto.id),
+        admin,
+        [f"WhatsApp {'habilitado' if data.habilitado else 'deshabilitado'} por {admin.username}"],
+    )
+    db.commit()
+    log.info(
+        "whatsapp_conmutado conjunto=%s habilitado=%s por=%s",
+        conjunto.id,
+        data.habilitado,
+        admin.username,
+    )
+    return {"ok": True, "habilitado": conjunto.whatsapp_habilitado}
+
+
 @router.post("/me/password")
 def change_my_password(
     request: Request,

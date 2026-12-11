@@ -15,6 +15,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import and_, false, func, or_
 from sqlalchemy.orm import Session, joinedload
 
+from app import recordatorios
 from app.auth import (
     PLATAFORMA_CONJUNTO_COOKIE,
     PLATAFORMA_ORG_COOKIE,
@@ -1173,6 +1174,8 @@ def admin_page(
             "stats": stats,
             "fecha_hoy": today_local.isoformat(),
             "tabs": nav_de("admin", "inicio"),
+            "whatsapp_habilitado": bool(user.conjunto and user.conjunto.whatsapp_habilitado),
+            "whatsapp_configurado": recordatorios.adaptadores_actuales()[recordatorios.CANAL_WHATSAPP].configurado,
         },
     )
 

@@ -20,7 +20,7 @@ from conftest import conjunto_test_id, login
 from app import recordatorios
 from app.auth import hash_password
 from app.database import SessionLocal
-from app.models import EditLog, NotificationLog, Package, User
+from app.models import Conjunto, EditLog, NotificationLog, Package, User
 
 FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 
@@ -81,6 +81,21 @@ def residente():
     uid, username = _crear_usuario(email="aviso@example.com", celular="573001112233")
     yield uid
     _borrar_usuario(uid, username)
+
+
+@pytest.fixture
+def whatsapp_habilitado():
+    """Enciende el canal en el conjunto de pruebas y restaura el valor previo."""
+    with SessionLocal() as db:
+        conjunto = db.get(Conjunto, conjunto_test_id())
+        anterior = conjunto.whatsapp_habilitado
+        conjunto.whatsapp_habilitado = True
+        db.commit()
+    yield
+    with SessionLocal() as db:
+        conjunto = db.get(Conjunto, conjunto_test_id())
+        conjunto.whatsapp_habilitado = anterior
+        db.commit()
 
 
 @pytest.fixture
@@ -156,7 +171,9 @@ def test_fecha_bogota_es_la_del_edificio():
     assert recordatorios.fecha_bogota(datetime(2026, 1, 11, 5, 0)) == "2026-01-11"
 
 
-def test_paquete_nuevo_avisa_por_canal_y_repite_a_los_tres_dias(monkeypatch, residente):
+def test_paquete_nuevo_avisa_por_canal_y_repite_a_los_tres_dias(
+    monkeypatch, residente, whatsapp_habilitado
+):
     email, whatsapp = AdaptadorFalso(), AdaptadorFalso()
     reloj = Reloj(datetime(2026, 1, 10, 15, 0))  # 10:00 Bogotá
     monkeypatch.setattr(recordatorios, "utcnow", reloj)
@@ -215,7 +232,7 @@ def test_dos_paquetes_del_mismo_residente_son_un_solo_mensaje(monkeypatch, resid
         assert db.query(NotificationLog).filter(NotificationLog.package_id.in_([p1, p2])).count() == 2
 
 
-def test_un_canal_fallido_no_impide_el_otro(monkeypatch, residente):
+def test_un_canal_fallido_no_impide_el_otro(monkeypatch, residente, whatsapp_habilitado):
     email, whatsapp = AdaptadorFalso(falla=True), AdaptadorFalso()
     reloj = Reloj(datetime(2026, 2, 2, 15, 0))
     monkeypatch.setattr(recordatorios, "utcnow", reloj)
@@ -252,7 +269,9 @@ def test_celular_para_whatsapp_solo_acepta_moviles():
     assert celular_para_whatsapp("") is None
 
 
-def test_celular_legado_se_normaliza_o_se_descarta(monkeypatch, crear_residente):
+def test_celular_legado_se_normaliza_o_se_descarta(
+    monkeypatch, crear_residente, whatsapp_habilitado
+):
     valido = crear_residente(celular="300 123 4567")
     invalido = crear_residente(celular="3001234")
     fijo = crear_residente(celular="6012345678")
@@ -461,7 +480,9 @@ def test_reclamo_relanza_un_integrity_error_ajeno_a_la_clave(crear_residente):
         assert db.query(NotificationLog).filter(NotificationLog.clave_unica == clave).count() == 0
 
 
-def test_contacto_disponible_decide_el_canal(monkeypatch, crear_residente):
+def test_contacto_disponible_decide_el_canal(
+    monkeypatch, crear_residente, whatsapp_habilitado
+):
     reloj = Reloj(datetime(2026, 2, 3, 15, 0))
     monkeypatch.setattr(recordatorios, "utcnow", reloj)
 
@@ -485,7 +506,7 @@ def test_contacto_disponible_decide_el_canal(monkeypatch, crear_residente):
         assert db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).count() == 0
 
 
-def test_sin_configuracion_es_modo_seco(monkeypatch, crear_residente):
+def test_sin_configuracion_es_modo_seco(monkeypatch, crear_residente, whatsapp_habilitado):
     uid = crear_residente(email="seco@example.com", celular="573001119999")
     pid, _ = _paquete(uid)
     reloj = Reloj(datetime(2026, 2, 4, 15, 0))
@@ -536,7 +557,9 @@ def test_solo_en_porteria_y_sin_terceros(monkeypatch, crear_residente):
         assert codigo_ajeno not in texto
 
 
-def test_registrar_paquete_dispara_aviso_sin_romper_la_respuesta(client, monkeypatch, crear_residente):
+def test_registrar_paquete_dispara_aviso_sin_romper_la_respuesta(
+    client, monkeypatch, crear_residente, whatsapp_habilitado
+):
     uid = crear_residente(email="inmediato@example.com", celular="573001117777")
     email, whatsapp = AdaptadorFalso(), AdaptadorFalso()
     monkeypatch.setattr(
@@ -555,7 +578,9 @@ def test_registrar_paquete_dispara_aviso_sin_romper_la_respuesta(client, monkeyp
     assert codigo in _envios_a(email, "inmediato@example.com")[0]["texto"]
 
 
-def test_fallo_de_red_no_rompe_el_registro(client, monkeypatch, crear_residente):
+def test_fallo_de_red_no_rompe_el_registro(
+    client, monkeypatch, crear_residente, whatsapp_habilitado
+):
     uid = crear_residente(email="caido@example.com", celular="573001116666")
     monkeypatch.setattr(
         recordatorios,
@@ -575,6 +600,71 @@ def test_fallo_de_red_no_rompe_el_registro(client, monkeypatch, crear_residente)
         filas = db.query(NotificationLog).filter(NotificationLog.package_id == paquete.id).all()
         assert {fila.estado for fila in filas} == {"error"}
         assert all(fila.error == "RuntimeError" for fila in filas)
+
+
+def test_whatsapp_apagado_no_crea_filas_ni_toca_la_red(monkeypatch, crear_residente):
+    """Con credenciales y adaptador real, apagado no envía, no registra y no abre red."""
+    uid = crear_residente(email="apagado@example.com", celular="573001110001")
+    pid, _ = _paquete(uid)
+    reloj = Reloj(datetime(2026, 8, 1, 15, 0))
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+    monkeypatch.setenv("VIE_WHATSAPP_SID", "AC123")
+    monkeypatch.setenv("VIE_WHATSAPP_TOKEN", "secreto")
+    monkeypatch.setenv("VIE_WHATSAPP_FROM", "whatsapp:+14155238886")
+
+    def red_prohibida(*args, **kwargs):
+        raise AssertionError("el canal apagado no debe abrir red")
+
+    monkeypatch.setattr(recordatorios, "urlopen", red_prohibida)
+    email = AdaptadorFalso()
+    adaptadores = {
+        recordatorios.CANAL_EMAIL: email,
+        recordatorios.CANAL_WHATSAPP: recordatorios.AdaptadorWhatsApp.desde_entorno(),
+    }
+    assert adaptadores[recordatorios.CANAL_WHATSAPP].configurado
+
+    with SessionLocal() as db:
+        conjunto = db.get(Conjunto, conjunto_test_id())
+        conjunto.whatsapp_habilitado = False
+        db.commit()
+        asyncio.run(
+            recordatorios.enviar_a_residente(
+                db, db.get(User, uid), ahora=reloj(), adaptadores=adaptadores
+            )
+        )
+        filas = db.query(NotificationLog).filter(NotificationLog.package_id == pid).all()
+        assert {fila.canal for fila in filas} == {recordatorios.CANAL_EMAIL}
+        assert all(fila.estado == "enviado" for fila in filas)
+    assert len(_envios_a(email, "apagado@example.com")) == 1
+
+
+def test_whatsapp_encendido_envia_con_adaptador(monkeypatch, crear_residente, whatsapp_habilitado):
+    uid = crear_residente(email="encendido@example.com", celular="573001110002")
+    pid, _ = _paquete(uid)
+    reloj = Reloj(datetime(2026, 8, 2, 15, 0))
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+    email, whatsapp = AdaptadorFalso(), AdaptadorFalso()
+
+    with SessionLocal() as db:
+        asyncio.run(
+            recordatorios.enviar_a_residente(
+                db,
+                db.get(User, uid),
+                ahora=reloj(),
+                adaptadores={
+                    recordatorios.CANAL_EMAIL: email,
+                    recordatorios.CANAL_WHATSAPP: whatsapp,
+                },
+            )
+        )
+        filas = db.query(NotificationLog).filter(NotificationLog.package_id == pid).all()
+        assert {fila.canal for fila in filas} == {
+            recordatorios.CANAL_EMAIL,
+            recordatorios.CANAL_WHATSAPP,
+        }
+        assert all(fila.estado == "enviado" for fila in filas)
+    assert len(_envios_a(email, "encendido@example.com")) == 1
+    assert len(_envios_a(whatsapp, "+573001110002")) == 1
 
 
 def test_email_en_mi_perfil(client, crear_residente):

@@ -69,6 +69,11 @@ class Conjunto(Base):
     name = Column(String(120), nullable=False)
     code = Column(String(40), unique=True, nullable=False, index=True)
     active = Column(Boolean, default=True, nullable=False)
+    # Canal WhatsApp (Twilio) del conjunto: nace apagado para no gastar sin
+    # decisión explícita de administración. El correo no depende de este valor.
+    whatsapp_habilitado = Column(
+        Boolean, default=False, server_default=text("false"), nullable=False
+    )
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     # lazy="joined": el header y el login leen siempre nombre y organización;
