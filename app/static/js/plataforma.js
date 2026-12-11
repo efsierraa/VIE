@@ -168,7 +168,7 @@ document.addEventListener("submit", async evento => {
     }
 
     if (form.dataset.accion === "conjunto") {
-      const orgId = idObligatorio(form.dataset.org);
+      const orgId = idObligatorio(datos.organization_id);
       if (!orgId) return;
       if (!datos.nombre || !datos.nombre.trim() || !datos.codigo || !datos.codigo.trim()) {
         alert("Completa el nombre y el código del conjunto.");
