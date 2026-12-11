@@ -41,7 +41,10 @@ HORAS_VISITA_MANUAL = 1  # el pase del ingreso manual vale 1 hora; más tiempo =
 
 
 class Organization(Base):
-    """Dueño de uno o varios conjuntos residenciales (una inmobiliaria, p. ej.)."""
+    """Operador de uno o varios conjuntos residenciales (una empresa de seguridad, p. ej.).
+
+    El dueño o administrador del conjunto es su cliente: la empresa de vigilancia
+    opera la portería y atiende varios conjuntos con la misma instalación."""
 
     __tablename__ = "organizations"
 
