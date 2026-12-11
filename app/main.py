@@ -69,8 +69,15 @@ def _ampliar_entity_uuid(eng) -> bool:
     largo = getattr(col["type"], "length", None)
     if largo is None or largo >= 80:
         return False
-    with eng.begin() as conn:
-        conn.exec_driver_sql("ALTER TABLE edit_logs ALTER COLUMN entity_uuid TYPE VARCHAR(80)")
+    try:
+        with eng.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE edit_logs ALTER COLUMN entity_uuid TYPE VARCHAR(80)")
+    except OperationalError:
+        # Otro worker pudo ampliarla entre la inspección y el ALTER.
+        col = next((c for c in inspect(eng).get_columns("edit_logs") if c["name"] == "entity_uuid"), None)
+        largo = getattr(col["type"], "length", None) if col is not None else None
+        if largo is None or largo < 80:
+            raise
     return True
 
 
@@ -449,6 +456,14 @@ def _ensure_schema():
             _hay_indice_pool(conn),
         )
     _migrar_multiconjunto()
+
+
+def preparar_esquema() -> None:
+    """Punto de entrada público para scripts de operación: crea y migra el esquema.
+
+    `_ensure_schema` es el nombre interno que usa el arranque; los scripts no
+    dependen de un símbolo privado."""
+    _ensure_schema()
 
 
 def _verificar_secreto() -> None:

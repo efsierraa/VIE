@@ -15,6 +15,10 @@ if (formInvitacion) {
     }
     // Un doble clic gastaría el enlace en dos POST; el segundo daría error.
     const boton = formInvitacion.querySelector("button[type=submit]");
-    if (boton) boton.disabled = true;
+    if (boton) {
+      boton.disabled = true;
+      // Si el navegador no navega (red caída, validador externo), se recupera.
+      setTimeout(() => { boton.disabled = false; }, 4000);
+    }
   });
 }

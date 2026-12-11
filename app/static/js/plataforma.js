@@ -250,7 +250,6 @@ document.addEventListener("click", async evento => {
     if (boton.dataset.accion === "invitar") {
       const adminId = idObligatorio(boton.dataset.id);
       if (!adminId) return;
-      if (hayPendiente() && !confirm(AVISO_ENLACE_PENDIENTE)) return;
       const aviso = boton.dataset.activoActual === "1"
         ? "Se invalida el enlace anterior; la cuenta queda pendiente y pierde el segundo factor (2FA). ¿Continuar?"
         : "Se invalida el enlace anterior y se genera uno nuevo. ¿Continuar?";

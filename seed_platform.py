@@ -24,7 +24,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.auth import hash_password
 from app.database import SessionLocal
-from app.main import _ensure_schema
+from app.main import preparar_esquema
 from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, User, validar_usuario
 
 
@@ -81,7 +81,7 @@ def main() -> int:
     if not args.reset_2fa:
         print("Preparando el esquema (ejecútalo con la aplicación detenida).", file=sys.stderr)
         try:
-            _ensure_schema()
+            preparar_esquema()
         except Exception as error:
             traceback.print_exc()
             print(f"No se pudo preparar el esquema: {error}", file=sys.stderr)
@@ -113,7 +113,13 @@ def main() -> int:
             user.totp_secret = None
             user.totp_enabled = False
             user.totp_backup_hashes = None
-            db.commit()
+            try:
+                db.commit()
+            except Exception as error:
+                db.rollback()
+                traceback.print_exc()
+                print(f"No se pudo reiniciar el 2FA: {error}", file=sys.stderr)
+                return 1
             print(f"2FA reiniciado para el superadministrador '{args.usuario}'.")
             return 0
         if user is not None:

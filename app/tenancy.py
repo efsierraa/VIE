@@ -50,8 +50,10 @@ def conjunto_por_codigo(db: Session, codigo: str) -> Conjunto | None:
 
 def exigir_conjunto(user: User) -> int:
     """Id del conjunto activo del usuario. El superadmin no tiene: 403 en lo operativo."""
+    if user.conjunto_id is None:
+        raise HTTPException(403, "Tu cuenta no pertenece a un conjunto activo")
     conjunto = user.conjunto
-    if user.conjunto_id is None or conjunto is None or not conjunto.active:
+    if conjunto is None or not conjunto.active:
         raise HTTPException(403, "Tu cuenta no pertenece a un conjunto activo")
     return user.conjunto_id
 
