@@ -11,11 +11,12 @@ MAX_LARGO_EMAIL = 120
 
 
 def normalizar_email(valor: str | None) -> str | None:
-    """Correo opcional en minúsculas; vacío → None. Inválido → 400.
+    """Correo opcional; vacío → None. Inválido → 400. Se guarda en minúsculas.
 
-    Validación manual, sin expresión regular: un `@` exacto, local y dominio
-    no vacíos, sin espacios y dominio con al menos un punto. Así el costo es
-    lineal y no depende de cuántos puntos traiga la entrada.
+    Validación mínima, sin expresión regular: un `@` exacto, local y dominio
+    no vacíos, sin espacios, dominio con al menos un punto, etiquetas sin
+    guion en los extremos y TLD no numérico. No valida todos los caracteres
+    del local ni todos los casos de RFC 5322. El costo es lineal.
     """
     correo = (valor or "").strip().lower()
     if not correo:
@@ -32,6 +33,8 @@ def normalizar_email(valor: str | None) -> str | None:
         or any(ch.isspace() for ch in correo)
         or len(etiquetas) < 2
         or any(not etiqueta for etiqueta in etiquetas)
+        or any(etiqueta.startswith("-") or etiqueta.endswith("-") for etiqueta in etiquetas)
+        or etiquetas[-1].isdigit()
     ):
         raise HTTPException(400, "Correo electrónico no válido")
     return correo

@@ -98,6 +98,24 @@ def _hay_indice_pool(conn) -> bool:
     )
 
 
+def _hay_indice_notification_logs(conn) -> bool:
+    """Verificación cruda del índice único de avisos (por dialecto)."""
+    if engine.dialect.name == "postgresql":
+        return (
+            conn.exec_driver_sql(
+                "SELECT 1 FROM pg_indexes WHERE indexname = 'uq_notification_logs_clave_unica'"
+            ).first()
+            is not None
+        )
+    return (
+        conn.exec_driver_sql(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' "
+            "AND name = 'uq_notification_logs_clave_unica'"
+        ).first()
+        is not None
+    )
+
+
 def _agregar_columnas_conjunto_id() -> None:
     """Agrega `conjunto_id` a las tablas operativas de una base vieja.
 
@@ -465,13 +483,19 @@ def _ensure_schema():
     # duplicados de una versión intermedia se colapsan al intento más viejo.
     if "notification_logs" in inspect(engine).get_table_names():
         with engine.begin() as conn:
-            duplicados = conn.exec_driver_sql(
-                "DELETE FROM notification_logs WHERE id NOT IN ("
-                "SELECT MIN(id) FROM notification_logs GROUP BY clave_unica)"
-            ).rowcount
+            duplicados = 0
+            if not _hay_indice_notification_logs(conn):
+                duplicados = conn.exec_driver_sql(
+                    "DELETE FROM notification_logs WHERE id NOT IN ("
+                    "SELECT MIN(id) FROM notification_logs GROUP BY clave_unica)"
+                ).rowcount
+                conn.exec_driver_sql(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_notification_logs_clave_unica "
+                    "ON notification_logs (clave_unica)"
+                )
             conn.exec_driver_sql(
-                "CREATE UNIQUE INDEX IF NOT EXISTS uq_notification_logs_clave_unica "
-                "ON notification_logs (clave_unica)"
+                "CREATE INDEX IF NOT EXISTS ix_notification_logs_paquete_canal_estado "
+                "ON notification_logs (package_id, canal, estado)"
             )
         if duplicados > 0:
             _vie_log.warning("notification_logs_duplicados=%s", duplicados)

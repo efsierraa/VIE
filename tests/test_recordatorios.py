@@ -5,7 +5,9 @@ base de pruebas es compartida, así que cada test crea su residente y lo borra
 al terminar (primero los avisos, que referencian los paquetes).
 """
 import asyncio
+import io
 from datetime import datetime, timedelta
+from urllib.error import HTTPError
 from urllib.parse import parse_qs
 from uuid import uuid4
 
@@ -130,7 +132,18 @@ def test_normalizar_email_rechaza_formas_invalidas():
 
     assert normalizar_email("Persona@Example.COM") == "persona@example.com"
     assert normalizar_email("") is None
-    for correo in ("sin-arroba", "a@b", "a@@b.com", "a@b..com", "a@.b.com", "a b@c.com", "a@b\n.com"):
+    for correo in (
+        "sin-arroba",
+        "a@b",
+        "a@@b.com",
+        "a@b..com",
+        "a@.b.com",
+        "a b@c.com",
+        "a@b\n.com",
+        "a@1.2",
+        "a@-x.com",
+        "a@x-.com",
+    ):
         with pytest.raises(HTTPException):
             normalizar_email(correo)
     with pytest.raises(HTTPException):
@@ -138,6 +151,7 @@ def test_normalizar_email_rechaza_formas_invalidas():
 
 
 def test_fecha_bogota_es_la_del_edificio():
+    assert recordatorios.texto_paquetes([]) == ("", "")
     # 03:00 UTC del 11 es 22:00 del 10 en Bogotá: la llave usa el día local.
     assert recordatorios.fecha_bogota(datetime(2026, 1, 11, 3, 0)) == "2026-01-10"
     assert recordatorios.fecha_bogota(datetime(2026, 1, 11, 5, 0)) == "2026-01-11"
@@ -230,7 +244,7 @@ def test_un_canal_fallido_no_impide_el_otro(monkeypatch, residente):
 
 def test_celular_legado_se_normaliza_o_se_descarta(monkeypatch, crear_residente):
     valido = crear_residente(celular="300 123 4567")
-    invalido = crear_residente(celular="123")
+    invalido = crear_residente(celular="3001234")
     email, whatsapp = AdaptadorFalso(), AdaptadorFalso()
     reloj = Reloj(datetime(2026, 2, 6, 15, 0))
     monkeypatch.setattr(recordatorios, "utcnow", reloj)
@@ -621,6 +635,23 @@ def test_adaptador_whatsapp_construye_la_peticion(monkeypatch):
     assert datos["From"] == ["whatsapp:+14155238886"]
     assert datos["To"] == ["whatsapp:+573001112233"]
     assert datos["Body"] == ["Tienes 1 paquete sin reclamar"]
+
+
+def test_adaptador_whatsapp_no_filtra_el_destinatario_en_el_error(monkeypatch):
+    def urlopen_falso(peticion, timeout=None):
+        cuerpo = (
+            b'{"code": 63016, "message": "Fuera de la ventana de 24 horas", '
+            b'"to": "whatsapp:+573001112233"}'
+        )
+        raise HTTPError(peticion.full_url, 400, "Bad Request", {}, io.BytesIO(cuerpo))
+
+    monkeypatch.setattr(recordatorios, "urlopen", urlopen_falso)
+    adaptador = recordatorios.AdaptadorWhatsApp(sid="AC123", token="secreto", remitente="+14155238886")
+    with pytest.raises(RuntimeError) as error:
+        asyncio.run(adaptador.enviar("+573001112233", "asunto", "texto"))
+    detalle = str(error.value)
+    assert "63016" in detalle
+    assert "573001112233" not in detalle
 
 
 def test_adaptador_email_usa_starttls_y_login(monkeypatch):

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import logging
 import os
 import smtplib
@@ -174,8 +175,16 @@ class AdaptadorWhatsApp:
             with urlopen(peticion, timeout=TIEMPO_ESPERA_SEGUNDOS) as respuesta:
                 respuesta.read()
         except HTTPError as exc:
-            detalle = exc.read().decode("utf-8", errors="replace")[:300]
-            raise RuntimeError(f"Twilio respondió {exc.code}: {detalle}") from exc
+            # El cuerpo de Twilio incluye el destinatario: solo se conserva el
+            # código de error, no el cuerpo ni el número.
+            codigo = None
+            try:
+                cuerpo = json.loads(exc.read().decode("utf-8", errors="replace"))
+                codigo = cuerpo.get("code")
+            except (TypeError, ValueError):
+                pass
+            sufijo = f" ({codigo})" if codigo else ""
+            raise RuntimeError(f"Twilio respondió {exc.code}{sufijo}") from exc
 
 
 def adaptadores_actuales() -> dict[str, Adaptador]:
@@ -203,6 +212,8 @@ def texto_paquetes(paquetes: list[Package]) -> tuple[str, str]:
     Incluye código corto y guía cuando existen; nunca la foto ni datos de
     contacto. El asunto es para email y lo ignora WhatsApp.
     """
+    if not paquetes:
+        return "", ""
     total = len(paquetes)
     plural = "" if total == 1 else "s"
     asunto = f"Tienes {total} paquete{plural} sin reclamar — VIE"
@@ -241,6 +252,13 @@ def _destinatarios(residente: User) -> dict[str, str]:
             log.warning("recordatorio_contacto_invalido canal=%s residente=%s", canal, residente.username)
             continue
         if normalizado:
+            if canal == CANAL_WHATSAPP and len(normalizado) < 10:
+                log.warning(
+                    "recordatorio_contacto_invalido canal=%s residente=%s motivo=sin_indicativo",
+                    canal,
+                    residente.username,
+                )
+                continue
             destinos[canal] = normalizado if canal == CANAL_EMAIL else "+" + normalizado
     return destinos
 
@@ -280,6 +298,13 @@ def _paquetes_avisados(db: Session, paquete_ids: list[int], canal: str, corte: d
     return {fila[0] for fila in filas}
 
 
+def _detalle_error(exc: Exception) -> str:
+    """Detalle sin duplicar el destinatario que ya guarda `destinatario`."""
+    if isinstance(exc, smtplib.SMTPRecipientsRefused):
+        return "SMTPRecipientsRefused: destinatario rechazado"
+    return f"{type(exc).__name__}: {exc}"[:500]
+
+
 def _reclamar(
     db: Session,
     paquetes: list[Package],
@@ -288,11 +313,13 @@ def _reclamar(
     ahora: datetime,
     fecha: str,
 ) -> list[NotificationLog]:
-    """Inserta el intento por paquete; una llave duplicada no bloquea las demás.
+    """Reclama cada paquete en un savepoint y confirma todo una sola vez.
 
     La fila nace como `error` con el detalle 'intento en curso' y se actualiza
-    tras el envío.
-    Si otra instancia ya reclamó un paquete, se descarta solo esa fila.
+    tras el envío. Si otra instancia ya reclamó un paquete, se revierte solo su
+    savepoint; el resto de la tanda sigue. Un fallo distinto de la llave
+    duplicada aborta la transacción completa, así que no quedan reclamos
+    parciales.
     """
     filas = []
     omitidos = 0
@@ -306,14 +333,16 @@ def _reclamar(
             error="intento en curso",
             clave_unica=clave_unica(paquete.id, canal, fecha),
         )
-        db.add(fila)
         try:
-            db.commit()
+            with db.begin_nested():
+                db.add(fila)
+                db.flush()
         except IntegrityError:
-            db.rollback()
             omitidos += 1
             continue
         filas.append(fila)
+    if filas:
+        db.commit()
     if omitidos:
         log.info("recordatorio_omitido canal=%s paquetes=%s motivo=clave_duplicada", canal, omitidos)
     return filas
@@ -390,7 +419,7 @@ async def enviar_a_residente(
             _marcar(db, filas, ESTADO_ERROR, "cancelado al apagar")
             raise
         except Exception as exc:
-            _marcar(db, filas, ESTADO_ERROR, f"{type(exc).__name__}: {exc}"[:500])
+            _marcar(db, filas, ESTADO_ERROR, _detalle_error(exc))
             log.warning(
                 "recordatorio_error canal=%s paquetes=%s residente=%s tipo=%s",
                 canal,

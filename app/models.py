@@ -232,7 +232,11 @@ class NotificationLog(Base):
     __tablename__ = "notification_logs"
     # Índice único, no solo restricción de tabla: `_ensure_schema` puede
     # reafirmarlo con CREATE UNIQUE INDEX IF NOT EXISTS en bases existentes.
-    __table_args__ = (Index("uq_notification_logs_clave_unica", "clave_unica", unique=True),)
+    # El compuesto acelera la consulta de avisos del disparo inmediato.
+    __table_args__ = (
+        Index("uq_notification_logs_clave_unica", "clave_unica", unique=True),
+        Index("ix_notification_logs_paquete_canal_estado", "package_id", "canal", "estado"),
+    )
 
     id = Column(Integer, primary_key=True)
     package_id = Column(Integer, ForeignKey("packages.id", ondelete="CASCADE"), nullable=False, index=True)
