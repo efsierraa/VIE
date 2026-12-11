@@ -186,7 +186,11 @@ function aplicarFiltroPlataforma() {
       nPendientes += pendientesConjunto;
     });
 
-    const visible = (mostrarTodos || conjuntosVisibles > 0) && (!soloPendientes || pendientesOrg > 0);
+    // Con el filtro de pendientes, una organización sin conjuntos nunca tiene
+    // pendientes y queda fuera aunque su nombre coincida.
+    const visible = soloPendientes
+      ? pendientesOrg > 0
+      : (mostrarTodos || conjuntosVisibles > 0);
     org.hidden = !visible;
     if (visible) nOrgs += 1;
   });
