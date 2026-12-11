@@ -345,6 +345,7 @@ small.mono { font-family: monospace; letter-spacing: 0.12em; color: var(--gris-t
 }
 a.stat { text-decoration: none; color: #263238; }
 a.stat:hover { border-color: var(--verde); }
+a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 
 /* Selector de tipo en el historial */
 .tipo-links { display: flex; gap: 0.5rem; margin-bottom: 0.8rem; }

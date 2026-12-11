@@ -1122,7 +1122,12 @@ def admin_page(
     return templates.TemplateResponse(
         request,
         "admin.html",
-        {"user": user, "stats": stats, "tabs": nav_de("admin", "inicio")},
+        {
+            "user": user,
+            "stats": stats,
+            "fecha_hoy": today_local.isoformat(),
+            "tabs": nav_de("admin", "inicio"),
+        },
     )
 
 
@@ -1200,6 +1205,7 @@ def admin_historial_page(
     tipo: str = "ambos",
     fecha: str = "",
     estado: str = "",
+    tercero: str = "",
     q: str = "",
     torre: str = "",
     apto: str = "",
@@ -1221,6 +1227,8 @@ def admin_historial_page(
             ver_paquetes = False
         if estado in PACKAGE_STATUS and estado not in VISIT_STATUS:
             ver_ingresos = False
+    if not ver_paquetes:
+        tercero = ""  # sin bloque de paquetes el filtro no aplica ni debe viajar en la URL
 
     fecha_dia = None
     if fecha:
@@ -1258,6 +1266,8 @@ def admin_historial_page(
             query = query.filter(Package.created_at >= start_utc, Package.created_at <= end_utc)
         if estado and estado in PACKAGE_STATUS:
             query = query.filter(Package.status == estado)
+        if tercero == "1":
+            query = query.filter(Package.tercero.is_(True))
         if q.strip():
             for token in q.strip().split():
                 like = f"%{token}%"
@@ -1274,7 +1284,7 @@ def admin_historial_page(
         if apto.strip():
             query = query.filter(Package.apartment == apto.strip())
         pkgs, p_ant, p_sig = paginar(query, _pagina(pagina_p), 50)
-        pager_paquetes = pager(_pagina(pagina_p), p_ant, p_sig, "/admin/historial", {"tipo": tipo, "fecha": fecha, "estado": estado, "q": q, "torre": torre, "apto": apto}, "pagina_p")
+        pager_paquetes = pager(_pagina(pagina_p), p_ant, p_sig, "/admin/historial", {"tipo": tipo, "fecha": fecha, "estado": estado, "tercero": tercero, "q": q, "torre": torre, "apto": apto}, "pagina_p")
 
     paquetes_hist = paquetes_con_nombres(db, pkgs, user.conjunto_id) if pkgs else []
     uids = {v.uuid for v in visits} | {i["p"].uuid for i in paquetes_hist}
@@ -1415,6 +1425,7 @@ def admin_historial_page(
             "pager_ed": pager_ed,
             "f_fecha": fecha,
             "f_estado": estado,
+            "f_tercero": tercero,
             "f_q": q,
             "f_torre": torre,
             "f_apto": apto,
@@ -1429,6 +1440,7 @@ def exportar_visitas(
     ingresos: str = "",
     paquetes: str = "",
     piscina: str = "",
+    tercero: str = "",
     desde: str = "",
     hasta: str = "",
     db: Session = Depends(get_db),
@@ -1503,16 +1515,14 @@ def exportar_visitas(
             )
 
     if quiere_paquetes:
-        pkgs = (
-            db.query(Package)
-            .filter(
-                Package.conjunto_id == user.conjunto_id,
-                Package.created_at >= start_utc,
-                Package.created_at <= end_utc,
-            )
-            .order_by(Package.created_at)
-            .all()
+        query_pkgs = db.query(Package).filter(
+            Package.conjunto_id == user.conjunto_id,
+            Package.created_at >= start_utc,
+            Package.created_at <= end_utc,
         )
+        if tercero == "1":
+            query_pkgs = query_pkgs.filter(Package.tercero.is_(True))
+        pkgs = query_pkgs.order_by(Package.created_at).all()
         ids_pkg = {p.resident_id for p in pkgs} | {p.delivered_by for p in pkgs if p.delivered_by}
         usuarios_pkg = (
             {

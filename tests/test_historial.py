@@ -1,6 +1,17 @@
 import base64
+import re
+import uuid as uuid_mod
+from html import unescape
+from datetime import timedelta
+from urllib.parse import parse_qs, urlparse
+
+import pytest
 
 from conftest import login
+
+from app.database import SessionLocal
+from app.models import Package, PoolAccess, User, Visit
+from app.utils import utcnow
 
 FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 
@@ -123,6 +134,208 @@ def test_formulario_movil_separa_filtros_y_exportacion(client):
         assert f'name="{nombre}"' in formulario
     assert 'name="tipo"' not in formulario  # el endpoint de exportación no lo recibe
     assert "Exportar Excel" in formulario
+def _hoy_del_dashboard(client) -> str:
+    page = client.get("/admin").text
+    match = re.search(r"/admin/historial\?tipo=ingresos&fecha=(\d{4}-\d{2}-\d{2})", page)
+    assert match, "la tarjeta de entradas de hoy no enlaza con la fecha"
+    return match.group(1)
+
+
+@pytest.fixture
+def metricas_dashboard():
+    """Datos con nombres únicos para comprobar los filtros de cada tarjeta."""
+    sufijo = uuid_mod.uuid4().hex[:8]
+    ahora = utcnow()
+    db = SessionLocal()
+    residente = db.query(User).filter(User.username == "residente1").one()
+    cid = residente.conjunto_id
+
+    def visita(nombre, estado, entrada):
+        return Visit(
+            conjunto_id=cid,
+            uuid=str(uuid_mod.uuid4()),
+            visitor_name=f"{nombre} {sufijo}",
+            subject="prueba de métricas",
+            visitor_role="visitante",
+            resident_id=residente.id,
+            tower="1",
+            apartment="101",
+            expires_at=ahora + timedelta(hours=4),
+            entry_at=entrada,
+            status=estado,
+        )
+
+    visitas = {
+        "hoy": visita("Visita Hoy", "dentro", ahora),
+        "ayer": visita("Visita Ayer", "finalizada", ahora - timedelta(days=1)),
+        "pendiente": visita("Visita Pendiente", "pendiente", None),
+    }
+
+    def paquete(descripcion, estado, tercero=False):
+        return Package(
+            conjunto_id=cid,
+            uuid=str(uuid_mod.uuid4()),
+            resident_id=residente.id,
+            description=f"{descripcion} {sufijo}",
+            status=estado,
+            tercero=tercero,
+            nombre_tercero=f"Tercero {sufijo}" if tercero else None,
+            tower="1",
+            apartment="101",
+            delivered_at=ahora if estado == "entregado" else None,
+        )
+
+    paquetes = {
+        "porteria": paquete("Portería", "en_porteria"),
+        "tercero": paquete("Sin residente", "en_porteria", tercero=True),
+        "entregado": paquete("Entregado", "entregado"),
+    }
+    piscina = PoolAccess(
+        conjunto_id=cid,
+        persona_tipo="invitado",
+        resident_id=residente.id,
+        invitado_nombre=f"Invitado Piscina {sufijo}",
+        tower="1",
+        apartment="101",
+        entry_at=ahora,
+    )
+    cuenta_activa = User(
+        username=f"tmp_act_{sufijo}",
+        password_hash="x",
+        nombres="Temporal",
+        apellidos=f"Activa {sufijo}",
+        role="residente",
+        conjunto_id=cid,
+        active=True,
+    )
+    cuenta_inactiva = User(
+        username=f"tmp_ina_{sufijo}",
+        password_hash="x",
+        nombres="Temporal",
+        apellidos=f"Inactiva {sufijo}",
+        role="residente",
+        conjunto_id=cid,
+        active=False,
+    )
+    db.add_all([*visitas.values(), *paquetes.values(), piscina, cuenta_activa, cuenta_inactiva])
+    db.commit()
+    datos = {
+        "visita_hoy": visitas["hoy"].visitor_name,
+        "visita_ayer": visitas["ayer"].visitor_name,
+        "visita_pendiente": visitas["pendiente"].visitor_name,
+        "paquete_porteria": paquetes["porteria"].description,
+        "paquete_tercero": paquetes["tercero"].description,
+        "paquete_entregado": paquetes["entregado"].description,
+        "invitado_piscina": piscina.invitado_nombre,
+        "cuenta_activa": cuenta_activa.username,
+        "cuenta_inactiva": cuenta_inactiva.username,
+        "uuids_visitas": [v.uuid for v in visitas.values()],
+        "uuids_paquetes": [p.uuid for p in paquetes.values()],
+        "piscina_id": piscina.id,
+        "usuarios": [cuenta_activa.username, cuenta_inactiva.username],
+    }
+    db.close()
+    yield datos
+    db = SessionLocal()
+    db.query(Visit).filter(Visit.uuid.in_(datos["uuids_visitas"])).delete(synchronize_session=False)
+    db.query(Package).filter(Package.uuid.in_(datos["uuids_paquetes"])).delete(synchronize_session=False)
+    db.query(PoolAccess).filter(PoolAccess.id == datos["piscina_id"]).delete()
+    db.query(User).filter(User.username.in_(datos["usuarios"])).delete(synchronize_session=False)
+    db.commit()
+    db.close()
+
+
+def test_metricas_del_dashboard_son_enlaces(client, metricas_dashboard):
+    login(client, "admin1")
+    page = client.get("/admin").text
+    assert page.count('<a class="stat"') == 8
+    assert '<div class="stat"' not in page  # ninguna tarjeta quedó sin enlace
+
+    hoy = _hoy_del_dashboard(client)
+    destinos = [
+        f"/admin/historial?tipo=ingresos&fecha={hoy}",
+        "/admin/historial?tipo=ingresos&estado=dentro",
+        "/admin/historial?tipo=ingresos&estado=pendiente",
+        "/admin/historial?tipo=paquetes&estado=en_porteria",
+        "/admin/historial?tipo=paquetes&estado=en_porteria&tercero=1",
+        "/admin/historial?tipo=piscina",
+        "/admin/historial?tipo=paquetes&estado=entregado",
+        "/admin/cuentas?estado=activa",
+    ]
+    for destino in destinos:
+        assert f'href="{destino}"' in page
+        assert client.get(destino).status_code == 200
+
+
+def test_destinos_del_dashboard_filtran(client, metricas_dashboard):
+    login(client, "admin1")
+    hoy = _hoy_del_dashboard(client)
+
+    page = client.get(f"/admin/historial?tipo=ingresos&fecha={hoy}&tercero=1").text
+    assert metricas_dashboard["visita_hoy"] in page
+    assert metricas_dashboard["visita_ayer"] not in page
+    assert "Solo paquetes de no registrados" not in page  # el filtro no aplica a ingresos
+    assert "tercero=1" not in page  # ni queda escondido en enlaces o exportación
+
+    page = client.get("/admin/historial?tipo=ingresos&estado=dentro").text
+    assert metricas_dashboard["visita_hoy"] in page
+    assert metricas_dashboard["visita_pendiente"] not in page
+
+    page = client.get("/admin/historial?tipo=ingresos&estado=pendiente").text
+    assert metricas_dashboard["visita_pendiente"] in page
+    assert metricas_dashboard["visita_hoy"] not in page
+
+    page = client.get("/admin/historial?tipo=paquetes&estado=en_porteria").text
+    assert metricas_dashboard["paquete_porteria"] in page
+    assert metricas_dashboard["paquete_tercero"] in page
+    assert metricas_dashboard["paquete_entregado"] not in page
+
+    page = client.get("/admin/historial?tipo=paquetes&estado=en_porteria&tercero=1").text
+    assert metricas_dashboard["paquete_tercero"] in page
+    assert metricas_dashboard["paquete_porteria"] not in page
+    assert "Solo paquetes de no registrados" in page
+
+    page = client.get("/admin/historial?tipo=paquetes&estado=entregado").text
+    assert metricas_dashboard["paquete_entregado"] in page
+    assert metricas_dashboard["paquete_porteria"] not in page
+
+    page = client.get("/admin/historial?tipo=piscina").text
+    assert metricas_dashboard["invitado_piscina"] in page
+
+    inactiva = metricas_dashboard["cuenta_inactiva"]
+    activa = metricas_dashboard["cuenta_activa"]
+    page = client.get("/admin/cuentas?estado=activa").text
+    assert f"<td>{inactiva}</td>" not in page
+    page = client.get(f"/admin/cuentas?estado=activa&q={activa}").text
+    assert f"<td>{activa}</td>" in page
+    page = client.get(f"/admin/cuentas?estado=activa&q={inactiva}").text
+    assert f"<td>{inactiva}</td>" not in page
+
+
+def test_paginacion_y_export_conservan_el_filtro(client, metricas_dashboard):
+    import openpyxl
+    from io import BytesIO
+
+    login(client, "admin1")
+    hoy = _hoy_del_dashboard(client)
+    page = client.get(
+        f"/admin/historial?tipo=paquetes&estado=en_porteria&tercero=1&fecha={hoy}&pagina_p=2"
+    )
+    assert page.status_code == 200
+    match = re.search(r'href="(/admin/historial\?[^"]*pagina_p=1)"', page.text)
+    assert match, "la página 2 no ofrece enlace a la anterior"
+    filtros = parse_qs(urlparse(unescape(match.group(1))).query)
+    assert filtros["tipo"] == ["paquetes"]
+    assert filtros["fecha"] == [hoy]
+    assert filtros["estado"] == ["en_porteria"]
+    assert filtros["tercero"] == ["1"]
+
+    r = client.get(f"/admin/exportar?paquetes=1&tercero=1&desde={hoy}&hasta={hoy}")
+    assert r.status_code == 200
+    hoja = openpyxl.load_workbook(BytesIO(r.content))["Paquetes"]
+    descripciones = [fila[7].value or "" for fila in hoja.iter_rows(min_row=2)]
+    assert any(metricas_dashboard["paquete_tercero"] in d for d in descripciones)
+    assert not any(metricas_dashboard["paquete_porteria"] in d for d in descripciones)
 
 
 def test_export_por_seleccion(client):
