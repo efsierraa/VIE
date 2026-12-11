@@ -143,9 +143,12 @@ def main() -> int:
         try:
             db.add(usuario)
             db.commit()
-        except IntegrityError as error:
+        except IntegrityError:
             db.rollback()
-            print(f"No se pudo crear '{args.usuario}': {error}", file=sys.stderr)
+            print(
+                f"No se pudo crear '{args.usuario}': ya existe una cuenta o una restricción lo impide.",
+                file=sys.stderr,
+            )
             return 1
         except Exception as error:
             db.rollback()

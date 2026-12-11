@@ -206,6 +206,8 @@ button.small.danger:hover { background: none; color: #a91e1e; }
 .chip.role-admin { background: #ede7f6; color: #4527a0; }
 .chip.role-superadmin { background: #263238; color: #eceff1; }
 .chip.conjunto { white-space: normal; max-width: 40ch; }
+.chip.estado-activo { background: var(--ok-suave); color: var(--ok); }
+.chip.estado-inactivo { background: var(--error-suave); color: var(--error); }
 .chip.role-guarda { background: #e0f7fa; color: #00695c; }
 .chip.role-residente { background: var(--verde-suave); color: var(--verde-oscuro); }
 .chip.role-piscina { background: #bbdefb; color: #0d47a0; }

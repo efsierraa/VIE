@@ -148,6 +148,10 @@ document.addEventListener("submit", async evento => {
   if (botonEnvio) botonEnvio.disabled = true;  // un doble envío crearía dos cuentas
   try {
     if (form.dataset.accion === "organizacion") {
+      if (!datos.nombre || !datos.nombre.trim()) {
+        alert("Escribe el nombre de la organización.");
+        return;
+      }
       await guardar("/api/plataforma/organizaciones", "POST", {nombre: datos.nombre});
       return;
     }
@@ -166,6 +170,10 @@ document.addEventListener("submit", async evento => {
     if (form.dataset.accion === "conjunto") {
       const orgId = idObligatorio(form.dataset.org);
       if (!orgId) return;
+      if (!datos.nombre || !datos.nombre.trim() || !datos.codigo || !datos.codigo.trim()) {
+        alert("Completa el nombre y el código del conjunto.");
+        return;
+      }
       await guardar("/api/plataforma/conjuntos", "POST", {
         organization_id: orgId,
         nombre: datos.nombre,

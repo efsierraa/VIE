@@ -158,6 +158,7 @@ def current_user_or_none(request: Request, db: Session) -> User | None:
         _log.warning("sesion_conjunto_huerfano usuario=%s conjunto=%s", user.username, user.conjunto_id)
         return None
     elif not user.conjunto.active:
+        _log.info("sesion_conjunto_inactivo usuario=%s conjunto=%s", user.username, user.conjunto_id)
         return None
     version = data.get("sv")
     if not isinstance(version, str) or not hmac.compare_digest(version, _version_sesion(user)):
