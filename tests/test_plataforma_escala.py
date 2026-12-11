@@ -53,6 +53,11 @@ def escala():
             org = Organization(name=f"Organización Escala {numero:02d} {sufijo}")
             db.add(org)
             orgs.append(org)
+        # Una organización sin conjuntos prueba el filtro de pendientes y la
+        # normalización de la ß, que el cliente también conserva.
+        org_vacia = Organization(name=f"Straße sin conjuntos {sufijo}")
+        db.add(org_vacia)
+        orgs.append(org_vacia)
         db.flush()
 
         conjuntos = []
@@ -95,6 +100,7 @@ def escala():
             "usuario": superadmin.username,
             "super_id": superadmin.id,
             "org_ids": [org.id for org in orgs],
+            "org_vacia": org_vacia.id,
             "conjunto_ids": [conjunto.id for conjunto in conjuntos],
             "conjunto_codes": [conjunto.code for conjunto in conjuntos],
             "admin_ids": [admin.id for admin in admins],
@@ -193,6 +199,25 @@ def test_resumen_y_claves_de_busqueda_por_fila(escala):
     assert escala["conjunto_codes"][0] in etiqueta_conjunto
     assert escala["admin_usernames"][0] in etiqueta_conjunto
     assert 'data-pendientes="1"' in etiqueta_conjunto
+
+
+def test_org_sin_conjuntos_queda_lista_para_el_filtro(escala):
+    """Sin conjuntos y sin pendientes, el cliente debe poder ocultarla."""
+    client = _cliente(escala)
+    html = client.get("/plataforma").text
+    org_vacia = escala["org_vacia"]
+    etiqueta = _etiqueta(html, rf'<details[^>]*data-org="{org_vacia}"[^>]*>')
+    assert 'data-buscar="straße sin conjuntos' in etiqueta
+    assert 'data-pendientes="0"' in etiqueta
+    assert "strasse" not in etiqueta
+
+    resumen = _etiqueta(
+        html,
+        rf'<details[^>]*data-org="{org_vacia}"[^>]*>\s*<summary>(.*?)</summary>',
+    )
+    assert "0 conjuntos" in resumen
+    assert "0 admins" in resumen
+    assert "0 invitaciones pendientes" in resumen
 
 
 def test_query_abre_solo_la_organizacion_recomendada(escala):

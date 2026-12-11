@@ -142,8 +142,9 @@ if (pendiente) {
 // El catálogo se filtra en el cliente, sin paginación en el servidor. El techo
 // previsto son ~200 conjuntos; por encima de eso habrá que paginar (otro issue).
 // Los textos ya vienen normalizados del servidor: aquí solo se compara.
+// Misma normalización que _texto_busqueda() en web.py: NFKD y minúsculas.
 function normalizarBusqueda(texto) {
-  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  return texto.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
 function plural(cantidad, singular, plural) {
@@ -192,6 +193,7 @@ function aplicarFiltroPlataforma() {
 
   // Buscar abre lo encontrado, pero solo cuando el resultado es corto: abrir
   // cincuenta organizaciones porque todas comparten el prefijo sería un muro.
+  // Un código exacto produce una sola organización y siempre la abre.
   if (consulta !== "" && nOrgs > 0 && nOrgs <= 3) {
     document.querySelectorAll("details.org:not([hidden])").forEach(org => {
       org.open = true;

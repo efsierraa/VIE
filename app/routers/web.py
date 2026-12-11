@@ -769,11 +769,14 @@ def plataforma_page(
 
 
 def _texto_busqueda(*partes: str) -> str:
-    """Clave de búsqueda sin mayúsculas ni tildes para filtrar en el cliente."""
+    """Clave de búsqueda sin mayúsculas ni tildes para filtrar en el cliente.
+
+    Debe coincidir con normalizarBusqueda() de plataforma.js: NFKD y minúsculas,
+    sin casefold (casefold convierte «ß» en «ss» y el cliente no)."""
     texto = " ".join(parte for parte in partes if parte)
     return "".join(
         caracter
-        for caracter in unicodedata.normalize("NFKD", texto.casefold())
+        for caracter in unicodedata.normalize("NFKD", texto).lower()
         if not unicodedata.combining(caracter)
     )
 
