@@ -2385,6 +2385,44 @@ def crear_organizacion(
     return {"ok": True, "organization": {"id": org.id, "name": org.name}}
 
 
+@router.patch("/plataforma/organizaciones/{organization_id}")
+def editar_organizacion(
+    organization_id: int,
+    data: OrganizacionIn,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Renombra la organización; el nombre es único sin distinguir mayúsculas."""
+    org = db.get(Organization, organization_id)
+    if org is None:
+        raise HTTPException(404, "Organización no encontrada")
+    nombre = _texto(data.nombre, "El nombre de la organización", 2, 120)
+    if nombre == org.name:
+        return {"ok": True, "organization": {"id": org.id, "name": org.name}}
+    repetido = (
+        db.query(Organization)
+        .filter(Organization.id != org.id, func.lower(Organization.name) == nombre.lower())
+        .first()
+    )
+    if repetido:
+        raise HTTPException(400, "Ya existe una organización con ese nombre")
+    anterior = org.name
+    org.name = nombre
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(400, "Ya existe una organización con ese nombre")
+    log.info(
+        "plataforma_organizacion_editada id=%s antes=%s ahora=%s por=%s",
+        org.id,
+        anterior,
+        nombre,
+        admin.username,
+    )
+    return {"ok": True, "organization": {"id": org.id, "name": org.name}}
+
+
 @router.post("/plataforma/conjuntos")
 def crear_conjunto(
     data: ConjuntoIn,

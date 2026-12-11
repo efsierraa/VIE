@@ -270,6 +270,7 @@ def test_superadmin_crea_conjunto_e_invita_admin(esc):
     sufijo = uuid4().hex[:6]
     super_usuario = f"jefe{sufijo}"
     org_id = conjunto_id = None
+    org_extra_id = None
     super_id = None
     with SessionLocal() as db:
         superadmin = User(
@@ -294,6 +295,31 @@ def test_superadmin_crea_conjunto_e_invita_admin(esc):
         r = plataforma.post("/api/plataforma/organizaciones", json={"nombre": f"Org Inv {sufijo}"})
         assert r.status_code == 200, r.text
         org_id = r.json()["organization"]["id"]
+
+        # segunda empresa de seguridad y renombre de la primera
+        r = plataforma.post(
+            "/api/plataforma/organizaciones", json={"nombre": f"Segunda Seguridad {sufijo}"}
+        )
+        assert r.status_code == 200, r.text
+        org_extra_id = r.json()["organization"]["id"]
+
+        r = plataforma.patch(
+            f"/api/plataforma/organizaciones/{org_id}",
+            json={"nombre": f"Seguridad Uno {sufijo}"},
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["organization"]["name"] == f"Seguridad Uno {sufijo}"
+
+        # el nombre repetido se rechaza sin distinguir mayúsculas
+        r = plataforma.patch(
+            f"/api/plataforma/organizaciones/{org_extra_id}",
+            json={"nombre": f"seguridad uno {sufijo}"},
+        )
+        assert r.status_code == 400
+
+        pagina = plataforma.get("/plataforma").text
+        assert f"Seguridad Uno {sufijo}" in pagina
+        assert f"Segunda Seguridad {sufijo}" in pagina
 
         r = plataforma.post(
             "/api/plataforma/conjuntos",
@@ -361,6 +387,12 @@ def test_superadmin_crea_conjunto_e_invita_admin(esc):
         elif org_id is not None:
             with SessionLocal() as db:
                 db.query(Organization).filter(Organization.id == org_id).delete(synchronize_session=False)
+                db.commit()
+        if org_extra_id is not None:
+            with SessionLocal() as db:
+                db.query(Organization).filter(Organization.id == org_extra_id).delete(
+                    synchronize_session=False
+                )
                 db.commit()
         if super_id is not None:
             with SessionLocal() as db:

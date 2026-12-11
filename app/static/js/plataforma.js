@@ -145,6 +145,17 @@ document.addEventListener("submit", async evento => {
       return;
     }
 
+    if (form.dataset.accion === "editar-organizacion") {
+      const orgId = idObligatorio(form.dataset.id);
+      if (!orgId) return;
+      if (!datos.nombre) {
+        alert("Escribe el nombre de la organización.");
+        return;
+      }
+      await guardar(`/api/plataforma/organizaciones/${orgId}`, "PATCH", {nombre: datos.nombre});
+      return;
+    }
+
     if (form.dataset.accion === "conjunto") {
       const orgId = idObligatorio(form.dataset.org);
       if (!orgId) return;

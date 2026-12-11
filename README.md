@@ -56,6 +56,7 @@ Una instalación puede servir a varias organizaciones, y cada organización tien
 - **Aislamiento**: visitas, paquetes, piscina, cuentas e historial se filtran por conjunto. Un guarda, admin o sistema de otro conjunto recibe 404 o 400, nunca datos ajenos.
 - **Conjunto inactivo**: bloquea el login y las sesiones abiertas de sus usuarios; los datos quedan intactos.
 - **Superadministración**: código reservado `plataforma`. Crea organizaciones, conjuntos y administradores, y no ve visitas, paquetes, residentes ni piscina.
+- **Varias empresas**: una instalación sirve a varias organizaciones (por ejemplo, varias empresas de seguridad). El superadministrador las crea y renombra desde `/plataforma`; cada una conserva sus conjuntos y sus datos.
 
 El primer superadministrador se crea por consola; todo lo demás se hace desde `/plataforma`:
 
