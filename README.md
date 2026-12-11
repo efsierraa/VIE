@@ -132,7 +132,7 @@ $env:VIE_SEED_CLAVE = "una-clave-segura"
 
 Abrir http://127.0.0.1:8000
 
-> La cámara del escáner solo funciona en `https://` o en `localhost`.
+> La cámara del escáner solo funciona en `https://` o en `localhost`. Para probar desde el celular, sigue [Demo local desde el celular](#demo-local-desde-el-celular).
 
 ### Variables de entorno
 
@@ -148,6 +148,54 @@ Abrir http://127.0.0.1:8000
 | `VIE_DEFAULT_CONJUNTO_CODE` | Código de login de ese conjunto | `principal` |
 
 Los avisos de paquetes usan `VIE_SMTP_*` y `VIE_WHATSAPP_*`; cada variable está detallada en [Recordatorios automáticos de paquetes](#recordatorios-automáticos-de-paquetes).
+## Demo local desde el celular
+
+Para probar el escáner en el celular, la app se sirve por HTTPS: la cámara solo funciona en un contexto seguro. En local, uvicorn usa un certificado autofirmado emitido para la IP de la LAN (`192.168.x.x`). El navegador muestra un aviso de conexión no privada ("Connection is not secure", "La conexión no es privada") porque ese certificado no tiene una cadena de confianza pública: lo firmó tu PC, no una autoridad certificadora que el navegador reconozca. **Es esperado y no es un fallo de la app.**
+
+En producción (Render), el certificado lo emite una CA pública y el navegador lo valida sin aviso. El aviso solo existe en la demo local.
+
+### Quitar el aviso con mkcert
+
+[mkcert](https://github.com/FiloSottile/mkcert) crea una CA propia, la instala en el PC y emite un certificado para la IP. El celular debe confiar en esa misma CA.
+
+Con el celular y el PC en la **misma red Wi-Fi**:
+
+1. Instala mkcert en el PC (`choco install mkcert` o el binario de [releases](https://github.com/FiloSottile/mkcert/releases)) y crea la CA local:
+
+```powershell
+mkcert -install
+```
+
+2. Emite el certificado para la IP del PC. Cambia `192.168.1.50` por la que muestre `ipconfig` (Dirección IPv4). Los archivos van fuera del repo, en tu perfil:
+
+```powershell
+mkdir $env:USERPROFILE\certs -Force
+mkcert -key-file $env:USERPROFILE\certs\192.168.1.50-key.pem `
+  -cert-file $env:USERPROFILE\certs\192.168.1.50.pem `
+  192.168.1.50
+```
+
+3. Copia la CA al celular e instálala como certificado de confianza. `mkcert -CAROOT` muestra la carpeta; el archivo es `rootCA.pem`.
+   - **Android**: Ajustes → Seguridad → Cifrado y credenciales → Instalar un certificado → Certificado de CA → elige `rootCA.pem`. La ruta cambia según el fabricante.
+   - **iOS**: envía `rootCA.pem` por AirDrop o Correo, instálalo en Ajustes → Perfil descargado y luego actívalo en Ajustes → General → Información → Ajustes de confianza de certificados.
+
+4. Reinicia uvicorn con esos archivos, escuchando en la red:
+
+```powershell
+.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 `
+  --ssl-keyfile $env:USERPROFILE\certs\192.168.1.50-key.pem `
+  --ssl-certfile $env:USERPROFILE\certs\192.168.1.50.pem
+```
+
+5. Abre `https://192.168.1.50:8000` en el celular. El aviso desaparece y la cámara funciona.
+
+Si el celular no carga la página, revisa que esté en la misma red (una red de invitados o una VLAN puede aislarlo) y que el firewall del PC permita el puerto 8000. El certificado vale para esa IP: si el router se la cambia al PC, vuelve a emitirlo.
+
+### Lo que no se hace
+
+No desactives la verificación TLS para quitar el aviso: ni `verify=False` en código, ni `curl -k`, ni flags del navegador como `--ignore-certificate-errors`, ni marcar la excepción permanente de Chrome ("You have chosen to turn off security warnings for this site"). Eso debilita la conexión y oculta un problema real; la CA de mkcert es la solución.
+
+`VIE_COOKIE_SECURE=1` se mantiene en la demo por HTTPS: con esa variable las cookies de sesión solo viajan por HTTPS. No la bajes a `0` para sortear el aviso (el aviso es del certificado, no de la cookie): el certificado de mkcert permite usar HTTPS sin aviso. En el flujo HTTP de *Desarrollo local*, en cambio, la variable va en `0`: el navegador no envía cookies `Secure` por HTTP y el login falla.
 
 ## CI
 
