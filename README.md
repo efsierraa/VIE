@@ -91,8 +91,9 @@ python -m venv .venv
 # secreto local (no reutilizar este valor en producción)
 $env:VIE_SECRET = "dev-secret-local-cambia-esto"
 
-# crear el superadministrador de plataforma
-.venv\Scripts\python seed_platform.py --usuario jefe --clave una-clave-segura --nombres "María" --apellidos "Pérez"
+# crear el superadministrador de plataforma (la clave se lee del entorno)
+$env:VIE_SEED_CLAVE = "una-clave-segura"
+.venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
 
 # levantar el servidor
 .venv\Scripts\python -m uvicorn app.main:app --reload
@@ -156,8 +157,11 @@ Desde tu PC, apuntando a la base de producción:
 
 ```powershell
 $env:VIE_DATABASE_URL = "postgresql://...neon.tech/neondb?sslmode=require"
-.venv\Scripts\python seed_platform.py --usuario jefe --clave una-clave-segura --nombres "María" --apellidos "Pérez"
+$env:VIE_SEED_CLAVE = "una-clave-segura"
+.venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
 ```
+
+Sin `VIE_SEED_CLAVE` el script pide la clave por consola. `--clave` sigue existiendo para automatización, pero deja la clave en el historial del shell y en la lista de procesos.
 
 Entra con código `plataforma` y crea desde `/plataforma` la organización, el conjunto y su primer administrador por invitación. Ese administrador ya entra con el código del conjunto.
 

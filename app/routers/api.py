@@ -676,7 +676,17 @@ def _nombre_pool(db: Session, f: PoolAccess) -> str:
     residente = (
         db.query(User).filter(User.id == f.resident_id, User.conjunto_id == f.conjunto_id).first()
     )
-    return residente.nombre_completo if residente else "residente"
+    if residente is None:
+        # Dato huérfano (residente de otro conjunto o fila vieja sin migrar): se
+        # etiqueta genérico, pero queda en el log para no degradar en silencio.
+        log.warning(
+            "piscina_residente_huerfano fila=%s residente=%s conjunto=%s",
+            f.id,
+            f.resident_id,
+            f.conjunto_id,
+        )
+        return "residente"
+    return residente.nombre_completo
 
 
 @router.post("/scan")
@@ -1735,6 +1745,7 @@ def _registrar_edicion(
         return
     destino = conjunto_id if conjunto_id is not None else editor.conjunto_id
     if destino is None:
+        log.warning("edicion_sin_conjunto entity=%s editor=%s", entity_type, editor.username)
         return
     db.add(
         EditLog(
@@ -2530,6 +2541,7 @@ def regenerar_invitacion(
 ):
     """Nuevo enlace de un solo uso; el anterior queda inválido en el acto."""
     user = _admin_de_plataforma(db, user_id)
+    estaba_activo = user.active
     token = _nueva_invitacion(db, user)
     if user.active:
         # Un admin ya activo que recibe invitación vuelve a estado pendiente y
@@ -2538,16 +2550,22 @@ def regenerar_invitacion(
         user.totp_secret = None
         user.totp_enabled = False
         user.totp_backup_hashes = None
+    motivo = "invitación regenerada" + (" (cuenta activa: queda pendiente y sin 2FA)" if estaba_activo else "")
     _registrar_edicion(
         db,
         "usuario",
         user.username,
         admin,
-        ["invitación regenerada"],
+        [motivo],
         conjunto_id=user.conjunto_id,
     )
     db.commit()
-    log.info("plataforma_invitacion_regenerada usuario=%s por=%s", user.username, admin.username)
+    log.info(
+        "plataforma_invitacion_regenerada usuario=%s estaba_activo=%s por=%s",
+        user.username,
+        estaba_activo,
+        admin.username,
+    )
     return {"ok": True, "invitacion_url": f"/invitacion/{token}"}
 
 
@@ -2559,12 +2577,16 @@ def estado_admin(
     db: Session = Depends(get_db),
 ):
     user = _admin_de_plataforma(db, user_id)
+    revocada = False
+    if not data.activo:
+        # Revocar no depende del estado actual: el enlace de un admin pendiente
+        # (active=False desde que se creó) también debe morir aquí.
+        inv = db.query(Invitation).filter(Invitation.user_id == user.id).first()
+        if inv is not None and inv.used_at is None:
+            inv.used_at = utcnow()
+            revocada = True
     if user.active != data.activo:
         user.active = data.activo
-        if not data.activo:
-            inv = db.query(Invitation).filter(Invitation.user_id == user.id).first()
-            if inv is not None and inv.used_at is None:
-                inv.used_at = utcnow()  # revocada: el enlace pendiente deja de servir
         _registrar_edicion(
             db,
             "usuario",
@@ -2580,4 +2602,7 @@ def estado_admin(
             user.username,
             admin.username,
         )
+    elif revocada:
+        db.commit()
+        log.info("plataforma_invitacion_revocada usuario=%s por=%s", user.username, admin.username)
     return {"ok": True, "active": user.active}

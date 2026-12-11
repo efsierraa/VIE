@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, User
+from app.tenancy import CODIGO_RE
 
 SESSION_COOKIE = "vie_session"
 SESSION_MAX_AGE = 12 * 3600  # 12 horas
@@ -88,10 +89,16 @@ def destroy_session(response) -> None:
 
 
 def recordar_conjunto(response, codigo: str) -> None:
-    """Recuerda el código para el próximo login; el logout no lo borra."""
+    """Recuerda el código para el próximo login; el logout no lo borra.
+
+    Solo se escribe un valor que cumpla el formato del código: la cookie nunca
+    transporta texto libre del formulario."""
+    valor = (codigo or "").strip().lower()
+    if not CODIGO_RE.fullmatch(valor):
+        return
     response.set_cookie(
         CONJUNTO_COOKIE,
-        codigo,
+        valor,
         max_age=CONJUNTO_MAX_AGE,
         httponly=True,
         samesite="lax",

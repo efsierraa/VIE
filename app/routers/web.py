@@ -509,7 +509,6 @@ def login_2fa(
     response = RedirectResponse(HOME[user.role], status_code=303)
     create_session(response, user)
     clear_pre2fa(response)
-    recordar_conjunto(response, user.conjunto.code if user.conjunto_id else CODIGO_PLATAFORMA)
     return response
 
 
@@ -568,7 +567,6 @@ def login_2fa_setup(
     )
     create_session(response, user)
     clear_pre2fa(response)
-    recordar_conjunto(response, user.conjunto.code if user.conjunto_id else CODIGO_PLATAFORMA)
     return response
 
 
@@ -700,13 +698,24 @@ def invitacion_aceptar(
         return templates.TemplateResponse(
             request, "invitacion.html", _contexto_invitacion(inv, token, error)
         )
+    # Reclama la invitación con un UPDATE condicional: si dos envíos compiten,
+    # solo el primero pasa y el segundo no llega a definir clave.
+    reclamada = (
+        db.query(Invitation)
+        .filter(Invitation.id == inv.id, Invitation.used_at.is_(None))
+        .update({Invitation.used_at: utcnow()}, synchronize_session=False)
+    )
+    if not reclamada:
+        db.rollback()
+        return templates.TemplateResponse(
+            request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
+        )
     cuenta = inv.user
     cuenta.password_hash = hash_password(clave)
     cuenta.active = True
     cuenta.totp_secret = None
     cuenta.totp_enabled = False
     cuenta.totp_backup_hashes = None
-    inv.used_at = utcnow()
     db.commit()
     codigo = cuenta.conjunto.code
     log.info("invitacion_aceptada usuario=%s conjunto=%s", cuenta.username, codigo)

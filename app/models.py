@@ -211,7 +211,8 @@ class EditLog(Base):
     id = Column(Integer, primary_key=True)
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
     entity_type = Column(String(10), nullable=False)  # visita | paquete | usuario | conjunto
-    entity_uuid = Column(String(36), nullable=False, index=True)
+    # uuid de visita/paquete, username (hasta 50) o id de conjunto: 80 cubre los tres.
+    entity_uuid = Column(String(80), nullable=False, index=True)
     editor_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     creado_at = Column(DateTime, default=utcnow, nullable=False)
     cambios = Column(Text, nullable=False)  # resumen legible: "asunto: 'x' → 'y'"

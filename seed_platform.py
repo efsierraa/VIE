@@ -4,12 +4,19 @@ El superadministrador no ve datos operativos: crea organizaciones, conjuntos y
 administradores desde /plataforma. Es la única cuenta que no pertenece a un
 conjunto y la única que se crea por consola.
 
+La clave se lee de `VIE_SEED_CLAVE` o se pide por consola; `--clave` existe para
+automatización, pero deja la clave en el historial del shell y en la lista de
+procesos, así que no se usa en equipos compartidos.
+
 Ejemplo:
-    python seed_platform.py --usuario jefe --clave una-clave-segura --nombres "María" --apellidos "Pérez"
+    $env:VIE_SEED_CLAVE = "una-clave-segura"
+    python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
     python seed_platform.py --reset-2fa --usuario jefe
 """
 
 import argparse
+import getpass
+import os
 import sys
 
 from app.auth import hash_password
@@ -26,23 +33,35 @@ def _validar(parser, args) -> None:
         parser.error("el usuario no puede superar 50 caracteres")
     if args.reset_2fa:
         return
-    if args.clave is None:
-        parser.error("--clave es obligatoria")
-    if not 8 <= len(args.clave.encode()) <= 72:
+    if args.clave is not None and not 8 <= len(args.clave.encode()) <= 72:
         parser.error("la clave debe tener entre 8 y 72 bytes")
     if not (args.nombres or "").strip() or not (args.apellidos or "").strip():
         parser.error("nombres y apellidos son obligatorios")
 
 
+def _resolver_clave(parser, args) -> str:
+    """Clave desde --clave, VIE_SEED_CLAVE o consola, en ese orden."""
+    clave = args.clave or os.environ.get("VIE_SEED_CLAVE") or ""
+    if not clave:
+        clave = getpass.getpass("Clave del superadministrador: ")
+        if clave != getpass.getpass("Repite la clave: "):
+            parser.error("las claves no coinciden")
+    # bcrypt corta en 72 bytes y aceptaría una clave truncada en silencio.
+    if not 8 <= len(clave.encode()) <= 72:
+        parser.error("la clave debe tener entre 8 y 72 bytes")
+    return clave
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Crear el superadministrador de plataforma de VIE")
     parser.add_argument("--usuario", required=True)
-    parser.add_argument("--clave")
+    parser.add_argument("--clave", help="menos seguro: queda en el historial del shell; prefiere VIE_SEED_CLAVE")
     parser.add_argument("--nombres")
     parser.add_argument("--apellidos")
     parser.add_argument("--reset-2fa", action="store_true", help="limpia el segundo factor de ese superadministrador")
     args = parser.parse_args()
     _validar(parser, args)
+    clave = None if args.reset_2fa else _resolver_clave(parser, args)
 
     # Migra la base vieja antes de tocar usuarios: una instalación existente ya
     # tiene datos que deben quedar en su conjunto por defecto.
@@ -70,7 +89,7 @@ def main() -> int:
         db.add(
             User(
                 username=args.usuario,
-                password_hash=hash_password(args.clave),
+                password_hash=hash_password(clave),
                 nombres=args.nombres.strip(),
                 apellidos=args.apellidos.strip(),
                 role=ROLE_SUPERADMIN,

@@ -54,6 +54,25 @@ def _relajar_full_name_legado(eng) -> bool:
     return True
 
 
+def _ampliar_entity_uuid(eng) -> bool:
+    """edit_logs.entity_uuid también guarda usernames e ids de conjunto, no solo uuids.
+
+    Un username puede llegar a 50 caracteres y la columna nació VARCHAR(36): en
+    Postgres el INSERT de auditoría fallaría para esos casos. Se amplía sin tocar
+    los datos; en SQLite no hay largo efectivo."""
+    if eng.dialect.name != "postgresql":
+        return False
+    col = next((c for c in inspect(eng).get_columns("edit_logs") if c["name"] == "entity_uuid"), None)
+    if col is None:
+        return False
+    largo = getattr(col["type"], "length", None)
+    if largo is None or largo >= 80:
+        return False
+    with eng.begin() as conn:
+        conn.exec_driver_sql("ALTER TABLE edit_logs ALTER COLUMN entity_uuid TYPE VARCHAR(80)")
+    return True
+
+
 def _hay_indice_pool(conn) -> bool:
     """Verificación cruda del índice anti-duplicados de piscina (por dialecto)."""
     if engine.dialect.name == "postgresql":
@@ -133,18 +152,19 @@ def _filas_sin_conjunto() -> int:
                 " + (SELECT COUNT(*) FROM packages WHERE conjunto_id IS NULL)"
                 " + (SELECT COUNT(*) FROM pool_access WHERE conjunto_id IS NULL)"
                 " + (SELECT COUNT(*) FROM edit_logs WHERE conjunto_id IS NULL)"
-                f" + (SELECT COUNT(*) FROM users WHERE conjunto_id IS NULL AND role <> '{ROLE_SUPERADMIN}')"
-            )
+                " + (SELECT COUNT(*) FROM users WHERE conjunto_id IS NULL AND role <> :rol)"
+            ),
+            {"rol": ROLE_SUPERADMIN},
         ).scalar()
 
 
 def _migrar_multiconjunto() -> None:
-    """Migración idempotente a multi-conjunto: columnas, conjunto por defecto y unicidad.
+    """Migración idempotente a multi-conjunto: conjunto por defecto, relleno y unicidad.
 
-    Orden obligatorio: columnas → conjunto por defecto → rellenar → índices.
-    Los datos existentes quedan en “Organización principal / Conjunto principal”
-    (nombres configurables por entorno) y ningún registro queda huérfano."""
-    _agregar_columnas_conjunto_id()
+    `_ensure_schema` ya dejó las columnas `conjunto_id`; el orden obligatorio es
+    conjunto por defecto → rellenar → índices. Los datos existentes quedan en
+    “Organización principal / Conjunto principal” (configurables por entorno) y
+    ningún registro queda huérfano."""
     pendientes = _filas_sin_conjunto()
     if pendientes:
         conjunto_id = _sembrar_conjunto_legado()
@@ -153,43 +173,58 @@ def _migrar_multiconjunto() -> None:
                 "Hay datos sin conjunto y no se pudo sembrar el conjunto por defecto: "
                 "revisa VIE_DEFAULT_ORG_NAME, VIE_DEFAULT_CONJUNTO_NAME y VIE_DEFAULT_CONJUNTO_CODE."
             )
+        # Nombres de tabla fijos en esta lista: no hay entrada externa en el SQL.
         with engine.begin() as conn:
             for tabla, condicion in (
                 ("visits", "conjunto_id IS NULL"),
                 ("packages", "conjunto_id IS NULL"),
                 ("pool_access", "conjunto_id IS NULL"),
                 ("edit_logs", "conjunto_id IS NULL"),
-                ("users", f"conjunto_id IS NULL AND role <> '{ROLE_SUPERADMIN}'"),
+                ("users", "conjunto_id IS NULL AND role <> :rol"),
             ):
+                parametros = {"c": conjunto_id}
+                if ":rol" in condicion:
+                    parametros["rol"] = ROLE_SUPERADMIN
                 conn.execute(
                     text(f"UPDATE {tabla} SET conjunto_id = :c WHERE {condicion}"),
-                    {"c": conjunto_id},
+                    parametros,
                 )
         _vie_log.info("multiconjunto_backfill conjunto=%s filas=%s", conjunto_id, pendientes)
 
-    # Usuario único por conjunto: fuera el índice global de usuario.
-    for restriccion in inspect(engine).get_unique_constraints("users"):
-        if list(restriccion.get("column_names") or []) != ["username"]:
-            continue
-        if engine.dialect.name != "postgresql":
-            raise RuntimeError(
-                "La base SQLite tiene una restricción única de tabla sobre users.username y "
-                "no se puede quitar en caliente. Borra la base local (no hay datos de "
-                "producción en SQLite) y vuelve a arrancar."
-            )
-        with engine.begin() as conn:
-            conn.exec_driver_sql(f'ALTER TABLE users DROP CONSTRAINT "{restriccion["name"]}"')
-    for indice in inspect(engine).get_indexes("users"):
-        if not indice.get("unique") or list(indice.get("column_names") or []) != ["username"]:
-            continue
-        with engine.begin() as conn:
-            conn.exec_driver_sql(f'DROP INDEX "{indice["name"]}"')
+    # Usuario único por conjunto: fuera el índice global de usuario. Drops e
+    # índice nuevo van en una sola transacción: nunca queda a medias.
+    restricciones = inspect(engine).get_unique_constraints("users")
+    indices = inspect(engine).get_indexes("users")
     with engine.begin() as conn:
+        for restriccion in restricciones:
+            if list(restriccion.get("column_names") or []) != ["username"]:
+                continue
+            if engine.dialect.name != "postgresql":
+                raise RuntimeError(
+                    "La base SQLite tiene una restricción única de tabla sobre users.username y "
+                    "no se puede quitar en caliente. Borra la base local (no hay datos de "
+                    "producción en SQLite) y vuelve a arrancar."
+                )
+            conn.exec_driver_sql(f'ALTER TABLE users DROP CONSTRAINT "{restriccion["name"]}"')
+        for indice in indices:
+            if not indice.get("unique") or list(indice.get("column_names") or []) != ["username"]:
+                continue
+            conn.exec_driver_sql(f'DROP INDEX "{indice["name"]}"')
         conn.exec_driver_sql(
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_conjunto_username ON users (conjunto_id, username)"
         )
 
-    if _filas_sin_conjunto():
+    compuesto = any(
+        indice.get("unique") and list(indice.get("column_names") or []) == ["conjunto_id", "username"]
+        for indice in inspect(engine).get_indexes("users")
+    )
+    if not compuesto:
+        raise RuntimeError(
+            "No se pudo crear el índice único (conjunto_id, username); la base quedó sin la "
+            "unicidad por conjunto. Revisa permisos y vuelve a arrancar."
+        )
+
+    if pendientes and _filas_sin_conjunto():
         raise RuntimeError(
             "Quedaron datos operativos sin conjunto después de la migración; "
             "revisa la base antes de arrancar la app."
@@ -224,6 +259,7 @@ def _ensure_schema():
                 u.apellidos = partes[1] if len(partes) > 1 else "-"
             db.commit()
     _relajar_full_name_legado(engine)
+    _ampliar_entity_uuid(engine)
     pkg_cols = {c["name"] for c in insp.get_columns("packages")}
     if "tercero" not in pkg_cols:
         # Postgres exige FALSE en un BOOLEAN; SQLite acepta 0

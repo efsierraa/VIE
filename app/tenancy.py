@@ -1,8 +1,11 @@
 """Frontera de datos por conjunto.
 
 Un conjunto es una portería con sus torres/edificios: la única frontera entre
-clientes. Todo endpoint que sirva a un rol de conjunto pasa por aquí, y cruzar
-de un conjunto a otro siempre responde 404 (nunca 403: no se revela existencia).
+clientes. Todo endpoint que sirva a un rol de conjunto pasa por aquí.
+
+- Cruzar de un conjunto a otro responde 404 (nunca 403: no se revela existencia).
+- Una cuenta sin conjunto (superadministrador de plataforma) en un endpoint
+  operativo recibe 403: ahí no hay nada que ocultar, simplemente no le toca.
 """
 
 import re

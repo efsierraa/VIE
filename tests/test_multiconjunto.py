@@ -310,6 +310,19 @@ def test_superadmin_crea_conjunto_e_invita_admin(esc):
         ruta = r.json()["invitacion_url"]
         nuevo_id = r.json()["user"]["id"]
 
+        # desactivar un admin pendiente revoca su enlace aunque active ya sea False
+        r = plataforma.post(
+            f"/api/plataforma/conjuntos/{conjunto_id}/admins",
+            json={"nombres": "Otro", "apellidos": "Pendiente", "username": f"pendiente{sufijo}"},
+        )
+        assert r.status_code == 200, r.text
+        pendiente_id = r.json()["user"]["id"]
+        ruta_pendiente = r.json()["invitacion_url"]
+        assert TestClient(app).get(ruta_pendiente).status_code == 200
+        r = plataforma.patch(f"/api/plataforma/admins/{pendiente_id}/estado", json={"activo": False})
+        assert r.status_code == 200, r.text
+        assert TestClient(app).get(ruta_pendiente).status_code == 404
+
         # antes de aceptar la invitación no puede entrar
         anticipado = TestClient(app)
         r = anticipado.post(
