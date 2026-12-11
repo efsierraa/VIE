@@ -1101,6 +1101,8 @@ def toggle_whatsapp(
     No acepta un id de conjunto: administración solo puede cambiar el suyo.
     Queda en el log estructurado y en el control de ediciones."""
     conjunto = db.get(Conjunto, exigir_conjunto(admin))
+    if conjunto is None:
+        raise HTTPException(404, "Conjunto no encontrado")
     conjunto.whatsapp_habilitado = data.habilitado
     _registrar_edicion(
         db,

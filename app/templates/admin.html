@@ -17,7 +17,7 @@
 <section class="card">
   <h2>Recordatorios de paquetes</h2>
   <label class="switch" for="whatsapp-toggle">
-    <input type="checkbox" id="whatsapp-toggle"{% if whatsapp_habilitado %} checked{% endif %}{% if not whatsapp_configurado %} disabled{% endif %}>
+    <input type="checkbox" id="whatsapp-toggle" role="switch"{% if whatsapp_habilitado %} checked{% endif %}{% if not whatsapp_configurado %} disabled{% endif %}>
     <span class="switch-pista" aria-hidden="true"></span>
     <span>Recordatorios por WhatsApp (Twilio)</span>
   </label>

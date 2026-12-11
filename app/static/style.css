@@ -458,6 +458,10 @@ label.switch input:checked + .switch-pista::after { left: 1.35rem; }
 label.switch:has(input:disabled) { cursor: not-allowed; }
 label.switch input:disabled + .switch-pista { opacity: 0.55; cursor: not-allowed; }
 label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verde); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  label.switch .switch-pista,
+  label.switch .switch-pista::after { transition: none; }
+}
 .mode-row .mode { flex: 1; background: #eceff1; color: #37474f; }
 .mode-row .mode.active { background: var(--verde); color: #fff; }
 

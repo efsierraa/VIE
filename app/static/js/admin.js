@@ -142,12 +142,12 @@ if (whatsappToggle) {
         body: JSON.stringify({habilitado}),
       });
       const j = await leerJson(r);
-      if (!r.ok || !j.ok) {
+      if (!r.ok || !j.ok || typeof j.habilitado !== "boolean") {
         whatsappToggle.checked = !habilitado;
         alert(j.detail || "No se pudo guardar el interruptor de WhatsApp");
         return;
       }
-      whatsappToggle.checked = Boolean(j.habilitado);
+      whatsappToggle.checked = j.habilitado;
     } catch (error) {
       whatsappToggle.checked = !habilitado;
       alert("Error de red al guardar el interruptor de WhatsApp");

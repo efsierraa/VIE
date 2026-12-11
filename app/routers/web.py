@@ -1175,7 +1175,7 @@ def admin_page(
             "fecha_hoy": today_local.isoformat(),
             "tabs": nav_de("admin", "inicio"),
             "whatsapp_habilitado": bool(user.conjunto and user.conjunto.whatsapp_habilitado),
-            "whatsapp_configurado": recordatorios.AdaptadorWhatsApp.desde_entorno().configurado,
+            "whatsapp_configurado": recordatorios.adaptadores_actuales()[recordatorios.CANAL_WHATSAPP].configurado,
         },
     )
 
