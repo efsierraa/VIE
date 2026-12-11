@@ -19,7 +19,7 @@
     {% elif user.conjunto %}
     <span class="chip" title="Conjunto">{{ user.conjunto.organization.name }} · {{ user.conjunto.name }}</span>
     {% endif %}
-    <a class="chip role-{{ user.role }}" href="{{ HOME[user.role] }}" title="Ir al inicio">{{ user.nombre_completo }} · {{ user.role }}</a>
+    <a class="chip role-{{ user.role }}" href="{{ HOME.get(user.role, '/') }}" title="Ir al inicio">{{ user.nombre_completo }} · {{ user.role }}</a>
     <a class="link" href="/cuenta">Mi perfil</a>
     <a class="link" href="/logout">Salir</a>
     {% endif %}

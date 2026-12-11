@@ -19,6 +19,8 @@ import getpass
 import os
 import sys
 
+from sqlalchemy.exc import IntegrityError
+
 from app.auth import hash_password
 from app.database import SessionLocal
 from app.main import _ensure_schema
@@ -61,16 +63,19 @@ def main() -> int:
     _validar(parser, args)
     clave = None if args.reset_2fa else _resolver_clave(parser, args)
 
-    # Migra la base vieja antes de tocar usuarios: una instalación existente ya
-    # tiene datos que deben quedar en su conjunto por defecto. Las migraciones
-    # tocan índices, así que la app no puede estar corriendo contra esta base.
-    print("Migrando el esquema: ejecuta este script con la aplicación detenida.", file=sys.stderr)
-    _ensure_schema()
+    # Solo el alta migra: un reinicio de 2FA no necesita tocar índices ni datos.
+    if not args.reset_2fa:
+        print("Migrando el esquema: ejecuta este script con la aplicación detenida.", file=sys.stderr)
+        _ensure_schema()
     db = SessionLocal()
     try:
         user = (
             db.query(User)
-            .filter(User.role == ROLE_SUPERADMIN, User.username == args.usuario)
+            .filter(
+                User.role == ROLE_SUPERADMIN,
+                User.username == args.usuario,
+                User.conjunto_id.is_(None),
+            )
             .first()
         )
         if args.reset_2fa:
@@ -100,7 +105,15 @@ def main() -> int:
                 totp_backup_hashes=None,
             )
         )
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            print(
+                f"No se pudo crear '{args.usuario}': ya hay una cuenta que ocupa ese usuario.",
+                file=sys.stderr,
+            )
+            return 1
         print(f"Superadministrador '{args.usuario}' creado.")
         print(f"Ingresa en /login con código `{CODIGO_PLATAFORMA}`, usuario `{args.usuario}`.")
         return 0

@@ -77,8 +77,10 @@ class User(Base):
     totp_enabled = Column(Boolean, default=False, nullable=False)
     totp_backup_hashes = Column(Text)  # JSON con sha256 de códigos de respaldo de un solo uso
 
-    # Carga perezosa a propósito: _residente_piscina hace db.get(..., with_for_update=True)
-    # y un join externo con FOR UPDATE falla en Postgres.
+    # Carga perezosa a propósito: `_residente_piscina` bloquea la fila del
+    # residente con db.get(..., with_for_update=True); un join externo en *esa*
+    # consulta falla en Postgres. Las cargas posteriores de `conjunto` no heredan
+    # el FOR UPDATE, así que el header y `etiqueta_totp` pueden leerlas.
     conjunto = relationship("Conjunto")
 
     @property
@@ -87,7 +89,11 @@ class User(Base):
 
 
 class Invitation(Base):
-    """Enlace de un solo uso que define la clave de un admin: se guarda el hash."""
+    """Enlace de un solo uso que define la clave de un admin: se guarda el hash.
+
+    `used_at` marca que el invitado definió su clave; `revoked_at` marca que la
+    plataforma anuló el enlace (desactivar la cuenta o regenerarlo). Son estados
+    distintos: solo `used_at` garantiza que la cuenta tenga una clave conocida."""
 
     __tablename__ = "invitations"
 
@@ -97,6 +103,7 @@ class Invitation(Base):
     created_at = Column(DateTime, default=utcnow, nullable=False)
     expires_at = Column(DateTime, nullable=False)
     used_at = Column(DateTime)
+    revoked_at = Column(DateTime)
 
     user = relationship("User")
 

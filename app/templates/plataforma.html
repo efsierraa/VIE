@@ -63,7 +63,7 @@
             {% if a.pendiente %}pendiente{% elif a.vencida %}vencida{% else %}—{% endif %}
           </td>
           <td>
-            <button type="button" class="small" data-accion="invitar" data-id="{{ a.u.id }}">Nueva invitación</button>
+            <button type="button" class="small" data-accion="invitar" data-id="{{ a.u.id }}" data-activo="{{ '1' if a.u.active else '0' }}">Nueva invitación</button>
             <button type="button" class="small {{ 'danger' if a.u.active else '' }}" data-accion="estado-admin" data-id="{{ a.u.id }}" data-activo="{{ '0' if a.u.active else '1' }}">
               {{ "Desactivar" if a.u.active else "Activar" }}
             </button>

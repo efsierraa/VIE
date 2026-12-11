@@ -65,7 +65,7 @@ def objeto_conjunto(db: Session, modelo, user: User, **filtros):
 
 def usuario_conjunto(db: Session, user_id: int, user: User) -> User:
     """Cuenta del mismo conjunto; 404 si es de otro o no existe."""
-    objetivo = db.get(User, user_id)
-    if objetivo is None or objetivo.conjunto_id != exigir_conjunto(user):
+    objetivo = objeto_conjunto(db, User, user, id=user_id)
+    if objetivo is None:
         raise HTTPException(404, "Usuario no encontrado")
     return objetivo

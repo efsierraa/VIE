@@ -15,6 +15,10 @@ function idObligatorio(valor) {
   return id;
 }
 
+function rutaPropia(ruta) {
+  return typeof ruta === "string" && ruta.startsWith("/") && !ruta.startsWith("//");
+}
+
 async function pedir(url, metodo, cuerpo) {
   let respuesta;
   try {
@@ -32,7 +36,8 @@ async function pedir(url, metodo, cuerpo) {
     location.reload();
     return null;
   }
-  const datos = await respuesta.json().catch(() => ({}));
+  const crudo = await respuesta.json().catch(() => ({}));
+  const datos = crudo && typeof crudo === "object" ? crudo : {};
   if (!respuesta.ok) {
     alert(datos.detail || "No se pudo completar la operación");
     return null;
@@ -48,7 +53,7 @@ async function guardar(url, metodo, cuerpo) {
 
 function mostrarInvitacion(ruta) {
   // Solo rutas relativas propias: nada de esquemas ni hosts externos.
-  if (typeof ruta !== "string" || !ruta.startsWith("/") || ruta.startsWith("//")) return;
+  if (!rutaPropia(ruta)) return;
   const caja = document.getElementById("invitacion-box");
   const enlace = document.getElementById("invitacion-url");
   if (!caja || !enlace) return;
@@ -65,7 +70,7 @@ function mostrarInvitacion(ruta) {
 // Tras crear o renovar la invitación se recarga para que la tabla de admins
 // refleje el estado pendiente; el enlace sobrevive a la recarga en sessionStorage.
 function entregarInvitacion(ruta) {
-  if (typeof ruta !== "string" || !ruta.startsWith("/")) return;
+  if (!rutaPropia(ruta)) return;
   try {
     sessionStorage.setItem(CLAVE_INVITACION, ruta);
     location.reload();

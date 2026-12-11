@@ -615,12 +615,13 @@ def plataforma_page(
         pendientes = []
         for cuenta in admins_por_conjunto.get(conjunto.id, []):
             inv = invitaciones.get(cuenta.id)
+            viva = inv is not None and inv.used_at is None and inv.revoked_at is None
             pendientes.append(
                 {
                     "u": cuenta,
                     "invitacion": inv,
-                    "pendiente": inv is not None and inv.used_at is None and inv.expires_at > ahora,
-                    "vencida": inv is not None and inv.used_at is None and inv.expires_at <= ahora,
+                    "pendiente": viva and inv.expires_at > ahora,
+                    "vencida": viva and inv.expires_at <= ahora,
                 }
             )
         conjuntos_por_org.setdefault(conjunto.organization_id, []).append(
@@ -643,10 +644,15 @@ def _invitacion_valida(db: Session, token: str) -> Invitation | None:
         .filter(Invitation.token_hash == hashlib.sha256(token.encode()).hexdigest())
         .first()
     )
-    if inv is None or inv.used_at is not None or inv.expires_at <= utcnow():
+    if inv is None or inv.used_at is not None or inv.revoked_at is not None:
+        return None
+    if inv.expires_at <= utcnow():
         return None
     cuenta = inv.user
     if cuenta is None or cuenta.role != "admin" or cuenta.conjunto_id is None:
+        return None
+    if cuenta.active:
+        # Quien ya puede entrar no necesita definir clave por enlace.
         return None
     conjunto_actual = cuenta.conjunto
     if conjunto_actual is None or not conjunto_actual.active:
@@ -704,11 +710,16 @@ def invitacion_aceptar(
         return templates.TemplateResponse(
             request, "invitacion.html", _contexto_invitacion(inv, token, error)
         )
-    # Reclama la invitación con un UPDATE condicional: si dos envíos compiten,
-    # solo el primero pasa y el segundo no llega a definir clave.
+    # Dos UPDATE condicionales: la invitación solo se reclama si sigue libre y
+    # la cuenta solo se activa si sigue pendiente. Si dos envíos compiten, o si
+    # la desactivaron mientras tanto, uno falla y el enlace no se reutiliza.
     reclamada = (
         db.query(Invitation)
-        .filter(Invitation.id == inv.id, Invitation.used_at.is_(None))
+        .filter(
+            Invitation.id == inv.id,
+            Invitation.used_at.is_(None),
+            Invitation.revoked_at.is_(None),
+        )
         .update({Invitation.used_at: utcnow()}, synchronize_session="fetch")
     )
     if not reclamada:
@@ -716,12 +727,26 @@ def invitacion_aceptar(
         return templates.TemplateResponse(
             request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
         )
+    activada = (
+        db.query(User)
+        .filter(User.id == inv.user_id, User.active.is_(False))
+        .update(
+            {
+                User.password_hash: hash_password(clave),
+                User.active: True,
+                User.totp_secret: None,
+                User.totp_enabled: False,
+                User.totp_backup_hashes: None,
+            },
+            synchronize_session="fetch",
+        )
+    )
+    if not activada:
+        db.rollback()
+        return templates.TemplateResponse(
+            request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
+        )
     cuenta = inv.user
-    cuenta.password_hash = hash_password(clave)
-    cuenta.active = True
-    cuenta.totp_secret = None
-    cuenta.totp_enabled = False
-    cuenta.totp_backup_hashes = None
     db.commit()
     codigo = cuenta.conjunto.code
     log.info("invitacion_aceptada usuario=%s conjunto=%s", cuenta.username, codigo)

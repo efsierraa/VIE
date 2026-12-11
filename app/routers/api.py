@@ -2353,6 +2353,7 @@ def _nueva_invitacion(db: Session, user: User) -> str:
         inv.created_at = ahora
         inv.expires_at = ahora + timedelta(hours=HORAS_INVITACION)
         inv.used_at = None
+        inv.revoked_at = None
     return token
 
 
@@ -2577,32 +2578,30 @@ def estado_admin(
     db: Session = Depends(get_db),
 ):
     user = _admin_de_plataforma(db, user_id)
-    revocada = False
-    if not data.activo:
-        # Revocar no depende del estado actual: el enlace de un admin pendiente
-        # (active=False desde que se creó) también debe morir aquí.
-        inv = db.query(Invitation).filter(Invitation.user_id == user.id).first()
-        if inv is not None and inv.used_at is None:
-            inv.used_at = utcnow()
-            revocada = True
+    invitacion = db.query(Invitation).filter(Invitation.user_id == user.id).first()
+    if data.activo and (invitacion is None or invitacion.used_at is None):
+        # Sin aceptación previa la clave es la aleatoria del alta: nadie puede
+        # entrar. Se evita dejar una cuenta "activa" inutilizable.
+        raise HTTPException(
+            400,
+            "La cuenta todavía no ha definido su clave: comparte la invitación pendiente "
+            "o genera una nueva antes de activarla",
+        )
+    cambios = []
+    if not data.activo and invitacion is not None and invitacion.revoked_at is None:
+        invitacion.revoked_at = utcnow()  # el enlace pendiente deja de servir
+        cambios.append("invitación pendiente revocada")
     if user.active != data.activo:
         user.active = data.activo
-        _registrar_edicion(
-            db,
-            "usuario",
-            user.username,
-            admin,
-            [f"cuenta {'activada' if data.activo else 'desactivada'}"],
-            conjunto_id=user.conjunto_id,
-        )
+        cambios.append(f"cuenta {'activada' if data.activo else 'desactivada'}")
+    if cambios:
+        _registrar_edicion(db, "usuario", user.username, admin, cambios, conjunto_id=user.conjunto_id)
         db.commit()
         log.info(
-            "plataforma_admin_%s usuario=%s por=%s",
+            "plataforma_admin_%s usuario=%s por=%s cambios=%s",
             "activado" if data.activo else "desactivado",
             user.username,
             admin.username,
+            cambios,
         )
-    elif revocada:
-        db.commit()
-        log.info("plataforma_invitacion_revocada usuario=%s por=%s", user.username, admin.username)
     return {"ok": True, "active": user.active}

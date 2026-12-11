@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
+from sqlalchemy.exc import OperationalError
 
 from app.database import Base, SessionLocal, engine
 from app.models import ROLE_SUPERADMIN, User
@@ -98,9 +99,19 @@ def _agregar_columnas_conjunto_id() -> None:
     for tabla in ("users", "visits", "packages", "pool_access", "edit_logs"):
         if "conjunto_id" in {c["name"] for c in insp.get_columns(tabla)}:
             continue
-        with engine.begin() as conn:
-            conn.exec_driver_sql(f"ALTER TABLE {tabla} ADD COLUMN conjunto_id INTEGER")
-            conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS ix_{tabla}_conjunto_id ON {tabla} (conjunto_id)")
+        sentencia = (
+            f"ALTER TABLE {tabla} ADD COLUMN IF NOT EXISTS conjunto_id INTEGER"
+            if engine.dialect.name == "postgresql"
+            else f"ALTER TABLE {tabla} ADD COLUMN conjunto_id INTEGER"
+        )
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(sentencia)
+                conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS ix_{tabla}_conjunto_id ON {tabla} (conjunto_id)")
+        except OperationalError:
+            # Otro worker agregó la columna entre la inspección y el ALTER.
+            if "conjunto_id" not in {c["name"] for c in inspect(engine).get_columns(tabla)}:
+                raise
 
 
 def _sembrar_conjunto_legado() -> int | None:
@@ -123,24 +134,38 @@ def _sembrar_conjunto_legado() -> int | None:
             {"n": nombre_org},
         ).scalar()
         if org_id is None:
+            # ON CONFLICT: dos procesos levantando a la vez no duplican la organización.
             conn.execute(
-                text("INSERT INTO organizations (name, created_at) VALUES (:n, :c)"),
+                text(
+                    "INSERT INTO organizations (name, created_at) VALUES (:n, :c) "
+                    "ON CONFLICT (name) DO NOTHING"
+                ),
                 {"n": nombre_org, "c": utcnow()},
             )
             org_id = conn.execute(
                 text("SELECT id FROM organizations WHERE lower(name) = lower(:n) ORDER BY id LIMIT 1"),
                 {"n": nombre_org},
             ).scalar()
+            if org_id is None:
+                raise RuntimeError(
+                    "No se pudo crear ni encontrar la organización por defecto "
+                    f"'{nombre_org}': revisa la tabla organizations."
+                )
         conn.execute(
             text(
                 "INSERT INTO conjuntos (organization_id, name, code, active, created_at) "
-                "VALUES (:o, :n, :k, :a, :c)"
+                "VALUES (:o, :n, :k, :a, :c) ON CONFLICT DO NOTHING"
             ),
             {"o": org_id, "n": nombre_conj, "k": codigo, "a": True, "c": utcnow()},
         )
         fila = conn.execute(text("SELECT id FROM conjuntos ORDER BY id LIMIT 1")).first()
+        if fila is None:
+            raise RuntimeError(
+                "No se pudo sembrar el conjunto por defecto: revisa que el código "
+                f"'{codigo}' no esté en uso con otro nombre."
+            )
         _vie_log.info("conjunto_legado_sembrado org=%s conjunto=%s codigo=%s", nombre_org, nombre_conj, codigo)
-        return fila[0] if fila is not None else None
+        return fila[0]
 
 
 def _filas_sin_conjunto() -> int:
@@ -331,6 +356,10 @@ def _ensure_schema():
             conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN numero_guia VARCHAR(40)")
             conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_packages_numero_guia ON packages (numero_guia)")
     usr_cols = {c["name"] for c in insp.get_columns("users")}
+    if "revoked_at" not in {c["name"] for c in insp.get_columns("invitations")}:
+        # La tabla nació en esta versión; una base intermedia puede no tenerla.
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE invitations ADD COLUMN revoked_at TIMESTAMP")
     if "celular" not in usr_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN celular VARCHAR(20)")
