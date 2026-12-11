@@ -480,15 +480,19 @@ def _ensure_schema():
             falta_unico = not _hay_indice(conn, "uq_notification_logs_clave_unica")
         if falta_unico:
             with engine.begin() as conn:
+                # Sin ROW_NUMBER(): las SQLite antiguas no la soportan. Se
+                # conserva el envío real más viejo o, si no hay, el más viejo.
                 duplicados = conn.exec_driver_sql(
-                    "DELETE FROM notification_logs WHERE id IN ("
-                    "SELECT id FROM ("
-                    "SELECT id, ROW_NUMBER() OVER ("
-                    "PARTITION BY clave_unica "
-                    "ORDER BY CASE WHEN estado = 'enviado' THEN 0 ELSE 1 END, id"
-                    ") AS posicion FROM notification_logs "
-                    "WHERE clave_unica IS NOT NULL"
-                    ") AS unicos WHERE posicion > 1)"
+                    "DELETE FROM notification_logs "
+                    "WHERE clave_unica IS NOT NULL AND id NOT IN ("
+                    "SELECT MIN(id) FROM notification_logs "
+                    "WHERE clave_unica IS NOT NULL AND estado = 'enviado' "
+                    "GROUP BY clave_unica) AND id NOT IN ("
+                    "SELECT MIN(id) FROM notification_logs "
+                    "WHERE clave_unica IS NOT NULL AND clave_unica NOT IN ("
+                    "SELECT clave_unica FROM notification_logs "
+                    "WHERE clave_unica IS NOT NULL AND estado = 'enviado') "
+                    "GROUP BY clave_unica)"
                 ).rowcount
             if duplicados > 0:
                 _vie_log.warning("notification_logs_duplicados=%s", duplicados)

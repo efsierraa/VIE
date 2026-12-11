@@ -450,7 +450,13 @@ async def enviar_a_residente(
         else:
             _marcar(db, filas, ESTADO_ENVIADO, ahora=utcnow())
             enviados += 1
-            log.info("recordatorio_enviado canal=%s paquetes=%s residente=%s", canal, len(filas), residente.username)
+            log.info(
+                "recordatorio_enviado canal=%s paquetes=%s total=%s residente=%s",
+                canal,
+                len(filas),
+                len(paquetes),
+                residente.username,
+            )
     return enviados
 
 

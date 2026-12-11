@@ -3,7 +3,9 @@
 Vive fuera de los routers para que el notificador de paquetes y la API de
 perfil apliquen exactamente la misma regla; un valor histórico inválido no se
 envía a Twilio ni a SMTP. La excepción es de dominio: `main.py` la traduce a
-400 y el notificador la captura sin depender de FastAPI.
+400 y el notificador la captura sin depender de FastAPI. Un llamador no HTTP
+(un job) debe capturar `ContactoInvalido`; los endpoints pueden confiar en el
+handler global.
 """
 
 
