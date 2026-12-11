@@ -430,6 +430,7 @@ label.switch input::after {
 }
 label.switch input:checked { background: var(--verde); }
 label.switch input:checked::after { left: 1.35rem; }
+label.switch input:disabled { opacity: 0.55; cursor: not-allowed; }
 label.switch input:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 .mode-row .mode { flex: 1; background: #eceff1; color: #37474f; }
 .mode-row .mode.active { background: var(--verde); color: #fff; }

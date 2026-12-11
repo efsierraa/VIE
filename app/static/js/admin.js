@@ -124,6 +124,7 @@ const whatsappToggle = document.getElementById("whatsapp-toggle");
 if (whatsappToggle) {
   whatsappToggle.addEventListener("change", async () => {
     const habilitado = whatsappToggle.checked;
+    whatsappToggle.disabled = true;
     try {
       const r = await fetch("/api/admin/whatsapp", {
         method: "PATCH",
@@ -140,6 +141,8 @@ if (whatsappToggle) {
     } catch (error) {
       whatsappToggle.checked = !habilitado;
       alert("Error de red al guardar el interruptor de WhatsApp");
+    } finally {
+      whatsappToggle.disabled = false;
     }
   });
 }
