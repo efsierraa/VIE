@@ -91,7 +91,7 @@ document.querySelectorAll("[data-2fa-reset]").forEach(btn => btn.addEventListene
   if (motivo.trim().length < 3) { alert("Indica el motivo (mínimo 3 caracteres)"); return; }
   if (!confirm("Se borra el segundo factor de " + btn.dataset.nombre + ". Tendrá que activarlo de nuevo. ¿Continuar?")) return;
   const r = await fetch("/api/users/" + btn.dataset["2faReset"] + "/2fa/reset", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({motivo: motivo.trim()})});
-  const j = await r.json().catch(() => ({}));
+  const j = await leerJson(r);
   if (r.ok) alert("2FA reiniciado. Quedó en el control de ediciones.");
   else alert(j.detail || "Error reiniciando 2FA");
 }));
@@ -103,7 +103,7 @@ document.querySelectorAll("[data-eliminar]").forEach(btn => btn.addEventListener
   if (escrito === null) return;
   if (escrito.trim() !== usuario) { alert("No coincide; no se borró nada"); return; }
   const r = await fetch("/api/users/" + btn.dataset.eliminar, {method: "DELETE"});
-  const j = await r.json().catch(() => ({}));
+  const j = await leerJson(r);
   if (r.ok && j.ok) location.reload();
   else alert(j.detail || "Error borrando la cuenta");
 }));
@@ -141,7 +141,7 @@ if (whatsappToggle) {
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({habilitado}),
       });
-      const j = await r.json().catch(() => ({}));
+      const j = await leerJson(r);
       if (!r.ok || !j.ok) {
         whatsappToggle.checked = !habilitado;
         alert(j.detail || "No se pudo guardar el interruptor de WhatsApp");
