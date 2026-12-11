@@ -36,8 +36,8 @@
           {% endif %}
         </select>
       </label>
-      <label>Buscar
-        <input name="q" id="filtro-q" aria-describedby="filtro-q-ayuda" value="{{ f_q }}" placeholder="Palabras a buscar">
+      <label><span id="filtro-q-label">Buscar</span>
+        <input name="q" id="filtro-q" aria-labelledby="filtro-q-label" aria-describedby="filtro-q-ayuda" value="{{ f_q }}" placeholder="Palabras a buscar">
         <span class="campo-ayuda" id="filtro-q-ayuda">Visitante, destino, descripción o guía</span>
       </label>
     </div>

@@ -534,7 +534,6 @@ a.github:hover { background: #000; }
   }
   .top nav {
     flex: 1 0 100%;
-    justify-content: flex-start;
     min-width: 0;
     gap: 0.2rem 0.9rem;
   }
@@ -556,24 +555,24 @@ a.github:hover { background: #000; }
     padding: 0 0.35rem;
   }
 
-  .filters .row {
+  .filtros-historial .row {
     flex-direction: column;
     align-items: stretch;
     gap: 0.8rem;
   }
-  .filters .row label {
+  .filtros-historial .row label {
     flex: 1 1 auto;
     width: 100%;
     margin-bottom: 0;
   }
-  .filters .row input,
-  .filters .row select {
+  .filtros-historial .row input,
+  .filtros-historial .row select {
     width: 100%;
     min-height: 44px;
     font-size: 16px;
   }
-  .filters .row button,
-  .filters .row .button {
+  .filtros-historial .row button,
+  .filtros-historial .row .button {
     width: 100%;
     min-height: 44px;
     padding: 0.7rem 1rem;
@@ -595,7 +594,8 @@ a.github:hover { background: #000; }
     width: 1.25rem;
     height: 1.25rem;
   }
-  .exportar-historial input[type="date"] {
+  .exportar-historial input:not([type="checkbox"]),
+  .exportar-historial select {
     min-height: 44px;
     font-size: 16px;
   }

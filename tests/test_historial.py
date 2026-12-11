@@ -104,8 +104,9 @@ def test_formulario_movil_separa_filtros_y_exportacion(client):
     page = client.get("/admin/historial?tipo=ambos").text
 
     # búsqueda con etiqueta corta y pista de qué campos consulta
-    assert "<label>Buscar" in page
+    assert 'id="filtro-q-label">Buscar</span>' in page
     assert 'id="filtro-q"' in page
+    assert 'aria-labelledby="filtro-q-label"' in page
     assert 'aria-describedby="filtro-q-ayuda"' in page
     assert "Visitante, destino, descripción o guía" in page
     assert "Texto (visitante/asunto" not in page
