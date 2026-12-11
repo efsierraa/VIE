@@ -58,7 +58,9 @@
         <tr>
           <td>{{ a.u.username }}</td>
           <td>{{ a.u.nombre_completo }}</td>
-          <td>{{ "activa" if a.u.active else "inactiva" }}</td>
+          <td>
+            {% if a.u.active %}<span class="chip status-dentro">activa</span>{% else %}<span class="chip status-cancelada">inactiva</span>{% endif %}
+          </td>
           <td>
             {% if a.pendiente %}pendiente{% elif a.vencida %}vencida{% else %}—{% endif %}
           </td>

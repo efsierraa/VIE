@@ -16,7 +16,7 @@ function idObligatorio(valor) {
 }
 
 function rutaPropia(ruta) {
-  return typeof ruta === "string" && ruta.startsWith("/invitacion/") && !ruta.startsWith("/invitacion//");
+  return typeof ruta === "string" && /^\/invitacion\/[A-Za-z0-9_-]+$/.test(ruta);
 }
 
 const AVISO_ENLACE_PENDIENTE = "Hay un enlace de invitación sin copiar; se perderá. ¿Continuar?";
@@ -46,7 +46,8 @@ async function pedir(url, metodo, cuerpo) {
     return null;
   }
   if (!respuesta.ok) {
-    alert(datos.detail || "No se pudo completar la operación");
+    const detalle = typeof datos.detail === "string" ? datos.detail : "";
+    alert(detalle || "No se pudo completar la operación");
     return null;
   }
   return datos;
@@ -94,7 +95,9 @@ function entregarInvitacion(ruta) {
     olvidarPendiente();
     if (!mostrarInvitacion(ruta)) {
       alert("No se pudo mostrar el enlace de invitación; genera uno nuevo.");
+      return;
     }
+    alert("Copia el enlace ahora: no se conservará al recargar la página.");
     return;
   }
   location.reload();

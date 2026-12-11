@@ -101,7 +101,8 @@ def main() -> int:
         except Exception as error:
             db.rollback()
             print(
-                f"No se pudo consultar la base: {error}. Ejecuta primero el alta para migrar el esquema.",
+                f"No se pudo consultar la base: {error}. Si la base es nueva, "
+                "ejecuta primero el alta para migrar el esquema.",
                 file=sys.stderr,
             )
             return 1
@@ -116,7 +117,10 @@ def main() -> int:
             print(f"2FA reiniciado para el superadministrador '{args.usuario}'.")
             return 0
         if user is not None:
-            print(f"El superadministrador '{args.usuario}' ya existe.")
+            estado = "activa" if user.active else "inactiva"
+            print(f"El superadministrador '{args.usuario}' ya existe ({estado}).")
+            if not user.active:
+                print("Actívala desde /plataforma o con una actualización directa en la base.")
             return 0
         usuario = User(
             username=args.usuario,

@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import and_, false, func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.auth import (
     SESSION_COOKIE,
@@ -402,7 +402,11 @@ def _usuario_de_login(db: Session, codigo: str, username: str) -> User | None:
         return None
     user = (
         db.query(User)
-        .filter(User.conjunto_id == conjunto_actual.id, User.username == nombre)
+        .filter(
+            User.conjunto_id == conjunto_actual.id,
+            User.username == nombre,
+            User.role != ROLE_SUPERADMIN,
+        )
         .first()
     )
     return user if user and user.active else None
@@ -465,7 +469,12 @@ def _pre2fa_user(request: Request, db: Session) -> User | None:
     uid = _read(request)
     if uid is None:
         return None
-    u = db.get(User, uid)
+    u = (
+        db.query(User)
+        .options(joinedload(User.conjunto))
+        .filter(User.id == uid)
+        .first()
+    )
     if u is None or not u.active:
         return None
     if u.role == ROLE_SUPERADMIN:
