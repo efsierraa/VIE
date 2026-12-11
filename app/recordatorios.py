@@ -1,0 +1,439 @@
+"""Recordatorios de paquetes por email y WhatsApp.
+
+Los dos canales son opcionales y se configuran por entorno. Sin configuración
+el canal queda en modo seco: el intento se registra en `NotificationLog` y en
+el log estructurado, pero no se abre ninguna conexión.
+
+El mensaje agrupa los paquetes `en_porteria` de un residente y dice el total.
+`clave_unica` (paquete + canal + fecha Bogotá) impide que dos instancias avisen
+dos veces el mismo día; la consulta de tres días evita repetir el recordatorio
+antes de tiempo. Nunca se avisan paquetes entregados, confirmados, en disputa,
+cancelados ni de terceros sin cuenta.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import logging
+import os
+import smtplib
+from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
+from typing import Protocol
+from urllib.error import HTTPError
+from urllib.parse import quote, urlencode
+from urllib.request import Request, urlopen
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.database import SessionLocal
+from app.models import NotificationLog, Package, User
+from app.utils import BOGOTA, utcnow
+
+log = logging.getLogger("vie")
+
+CANAL_EMAIL = "email"
+CANAL_WHATSAPP = "whatsapp"
+CANALES = (CANAL_EMAIL, CANAL_WHATSAPP)
+DIAS_ENTRE_RECORDATORIOS = 3
+INTERVALO_BARRIDO_SEGUNDOS = 60 * 60
+TIEMPO_ESPERA_SEGUNDOS = 15
+
+ESTADO_ENVIADO = "enviado"
+ESTADO_ERROR = "error"
+ESTADO_SECO = "seco"
+
+
+class Adaptador(Protocol):
+    """Contrato mínimo de un canal: disponible o no, y envío asíncrono."""
+
+    configurado: bool
+
+    async def enviar(self, destinatario: str, asunto: str, texto: str) -> None: ...
+
+
+def _entero_entorno(nombre: str, defecto: int) -> int:
+    try:
+        return int(os.environ.get(nombre, str(defecto)))
+    except (TypeError, ValueError):
+        return defecto
+
+
+def _con_prefijo_mas(valor: str) -> str:
+    valor = (valor or "").strip()
+    if not valor:
+        return ""
+    return valor if valor.startswith("+") else "+" + valor
+
+
+class AdaptadorEmail:
+    """SMTP con STARTTLS opcional, en un hilo para no bloquear el event loop."""
+
+    def __init__(
+        self,
+        *,
+        host: str = "",
+        puerto: int = 587,
+        usuario: str = "",
+        password: str = "",
+        remitente: str = "",
+        tls: bool = True,
+    ):
+        self.host = host
+        self.puerto = puerto
+        self.usuario = usuario
+        self.password = password
+        self.remitente = remitente
+        self.tls = tls
+
+    @classmethod
+    def desde_entorno(cls) -> "AdaptadorEmail":
+        usuario = os.environ.get("VIE_SMTP_USER", "").strip()
+        return cls(
+            host=os.environ.get("VIE_SMTP_HOST", "").strip(),
+            puerto=_entero_entorno("VIE_SMTP_PORT", 587),
+            usuario=usuario,
+            password=os.environ.get("VIE_SMTP_PASSWORD", ""),
+            remitente=os.environ.get("VIE_SMTP_FROM", "").strip() or usuario,
+            tls=os.environ.get("VIE_SMTP_TLS", "1").strip().lower() not in ("0", "false", ""),
+        )
+
+    @property
+    def configurado(self) -> bool:
+        return bool(self.host and self.remitente)
+
+    async def enviar(self, destinatario: str, asunto: str, texto: str) -> None:
+        await asyncio.to_thread(self._enviar_sync, destinatario, asunto, texto)
+
+    def _enviar_sync(self, destinatario: str, asunto: str, texto: str) -> None:
+        mensaje = EmailMessage()
+        mensaje["From"] = self.remitente
+        mensaje["To"] = destinatario
+        mensaje["Subject"] = asunto
+        mensaje.set_content(texto)
+        with smtplib.SMTP(self.host, self.puerto, timeout=TIEMPO_ESPERA_SEGUNDOS) as smtp:
+            smtp.ehlo()
+            if self.tls:
+                smtp.starttls()
+                smtp.ehlo()
+            if self.usuario and self.password:
+                smtp.login(self.usuario, self.password)
+            smtp.send_message(mensaje)
+
+
+class AdaptadorWhatsApp:
+    """API de Twilio para WhatsApp. Requiere Account SID, token y remitente."""
+
+    def __init__(self, *, sid: str = "", token: str = "", remitente: str = "", modo: str = "sandbox"):
+        self.sid = sid
+        self.token = token
+        self.remitente = self._normalizar_remitente(remitente)
+        self.modo = modo
+
+    @classmethod
+    def desde_entorno(cls) -> "AdaptadorWhatsApp":
+        modo = os.environ.get("VIE_WHATSAPP_MODO", "sandbox").strip().lower() or "sandbox"
+        if modo not in ("sandbox", "produccion"):
+            modo = "sandbox"
+        return cls(
+            sid=os.environ.get("VIE_WHATSAPP_SID", "").strip(),
+            token=os.environ.get("VIE_WHATSAPP_TOKEN", "").strip(),
+            remitente=os.environ.get("VIE_WHATSAPP_FROM", "").strip(),
+            modo=modo,
+        )
+
+    @staticmethod
+    def _normalizar_remitente(valor: str) -> str:
+        valor = (valor or "").strip()
+        if valor and not valor.lower().startswith("whatsapp:"):
+            valor = "whatsapp:" + _con_prefijo_mas(valor)
+        return valor
+
+    @property
+    def configurado(self) -> bool:
+        return bool(self.sid and self.token and self.remitente)
+
+    async def enviar(self, destinatario: str, asunto: str, texto: str) -> None:
+        await asyncio.to_thread(self._enviar_sync, destinatario, texto)
+
+    def _enviar_sync(self, destinatario: str, texto: str) -> None:
+        destino = destinatario if destinatario.startswith("whatsapp:") else "whatsapp:" + _con_prefijo_mas(destinatario)
+        datos = urlencode({"From": self.remitente, "To": destino, "Body": texto}).encode("utf-8")
+        url = f"https://api.twilio.com/2010-04-01/Accounts/{quote(self.sid, safe='')}/Messages.json"
+        peticion = Request(url, data=datos, method="POST")
+        credenciales = base64.b64encode(f"{self.sid}:{self.token}".encode("utf-8")).decode("ascii")
+        peticion.add_header("Authorization", f"Basic {credenciales}")
+        peticion.add_header("Content-Type", "application/x-www-form-urlencoded")
+        try:
+            with urlopen(peticion, timeout=TIEMPO_ESPERA_SEGUNDOS) as respuesta:
+                respuesta.read()
+        except HTTPError as exc:
+            detalle = exc.read().decode("utf-8", errors="replace")[:300]
+            raise RuntimeError(f"Twilio respondió {exc.code}: {detalle}") from exc
+
+
+def adaptadores_actuales() -> dict[str, Adaptador]:
+    """Construye los canales desde el entorno en cada barrido o disparo."""
+    return {
+        CANAL_EMAIL: AdaptadorEmail.desde_entorno(),
+        CANAL_WHATSAPP: AdaptadorWhatsApp.desde_entorno(),
+    }
+
+
+def fecha_bogota(ahora: datetime) -> str:
+    """Fecha local del edificio a partir de una hora UTC naive."""
+    momento = ahora if ahora.tzinfo else ahora.replace(tzinfo=timezone.utc)
+    return momento.astimezone(BOGOTA).date().isoformat()
+
+
+def clave_unica(package_id: int, canal: str, fecha: str) -> str:
+    """Llave diaria que hace única la combinación paquete + canal + fecha."""
+    return f"{package_id}:{canal}:{fecha}"
+
+
+def texto_paquetes(paquetes: list[Package]) -> tuple[str, str]:
+    """Asunto y cuerpo de un residente con N paquetes sin reclamar.
+
+    Incluye código corto y guía cuando existen; nunca la foto ni datos de
+    contacto. El asunto es para email y lo ignora WhatsApp.
+    """
+    total = len(paquetes)
+    plural = "" if total == 1 else "s"
+    asunto = f"Tienes {total} paquete{plural} sin reclamar — VIE"
+    lineas = [f"Tienes {total} paquete{plural} sin reclamar en portería.", ""]
+    for paquete in paquetes:
+        partes = []
+        if paquete.short_code:
+            partes.append(f"Código {paquete.short_code}")
+        if paquete.numero_guia:
+            partes.append(f"guía {paquete.numero_guia}")
+        if paquete.description:
+            partes.append(paquete.description)
+        lineas.append("· " + (" — ".join(partes) or "Paquete en portería"))
+    lineas += [
+        "",
+        "Reclámalo con tu QR o tu cédula en portería."
+        if total == 1
+        else "Reclámalos con tu QR o tu cédula en portería.",
+        "Aviso automático de VIE; no respondas a este mensaje.",
+    ]
+    return asunto, "\n".join(lineas)
+
+
+def _destinatarios(residente: User) -> dict[str, str]:
+    destinos = {}
+    if residente.email:
+        destinos[CANAL_EMAIL] = residente.email.strip()
+    if residente.celular:
+        destinos[CANAL_WHATSAPP] = _con_prefijo_mas(residente.celular)
+    return destinos
+
+
+def _paquetes_pendientes(db: Session, residente_id: int) -> list[Package]:
+    return (
+        db.query(Package)
+        .filter(
+            Package.resident_id == residente_id,
+            Package.status == "en_porteria",
+            Package.tercero.is_(False),
+        )
+        .order_by(Package.id)
+        .all()
+    )
+
+
+def _paquetes_avisados(db: Session, paquete_ids: list[int], canal: str, corte: datetime) -> set[int]:
+    if not paquete_ids:
+        return set()
+    filas = (
+        db.query(NotificationLog.package_id)
+        .filter(
+            NotificationLog.package_id.in_(paquete_ids),
+            NotificationLog.canal == canal,
+            NotificationLog.estado.in_((ESTADO_ENVIADO, ESTADO_SECO)),
+            NotificationLog.enviado_at > corte,
+        )
+        .all()
+    )
+    return {fila[0] for fila in filas}
+
+
+def _reclamar(
+    db: Session,
+    paquetes: list[Package],
+    canal: str,
+    destinatario: str,
+    ahora: datetime,
+    fecha: str,
+) -> list[NotificationLog]:
+    """Inserta el intento antes de abrir red; la llave única frena a otra instancia."""
+    filas = []
+    try:
+        for paquete in paquetes:
+            fila = NotificationLog(
+                package_id=paquete.id,
+                canal=canal,
+                destinatario=destinatario,
+                enviado_at=ahora,
+                estado=ESTADO_ERROR,
+                error="intento en curso",
+                clave_unica=clave_unica(paquete.id, canal, fecha),
+            )
+            db.add(fila)
+            filas.append(fila)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        log.info("recordatorio_omitido canal=%s paquetes=%s motivo=clave_duplicada", canal, len(paquetes))
+        return []
+    return filas
+
+
+def _marcar(db: Session, filas: list[NotificationLog], estado: str, error: str | None = None) -> None:
+    for fila in filas:
+        fila.estado = estado
+        fila.error = error
+    db.commit()
+
+
+async def enviar_a_residente(
+    db: Session,
+    residente: User,
+    *,
+    ahora: datetime | None = None,
+    adaptadores: dict[str, Adaptador] | None = None,
+) -> int:
+    """Un mensaje por residente y canal, con el total de paquetes pendientes.
+
+    Devuelve cuántos envíos de canal se completaron. Un canal que falla no
+    impide el otro: cada uno tiene su propia fila y su propio try.
+    """
+    momento = ahora or utcnow()
+    canales = adaptadores if adaptadores is not None else adaptadores_actuales()
+    paquetes = _paquetes_pendientes(db, residente.id)
+    if not paquetes:
+        return 0
+    asunto, texto = texto_paquetes(paquetes)
+    destinos = _destinatarios(residente)
+    fecha = fecha_bogota(momento)
+    corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)
+    enviados = 0
+    for canal in CANALES:
+        destinatario = destinos.get(canal)
+        adaptador = canales.get(canal)
+        if not destinatario or adaptador is None:
+            continue
+        avisados = _paquetes_avisados(db, [p.id for p in paquetes], canal, corte)
+        elegibles = [p for p in paquetes if p.id not in avisados]
+        if not elegibles:
+            continue
+        try:
+            filas = _reclamar(db, elegibles, canal, destinatario, momento, fecha)
+        except Exception:
+            db.rollback()
+            log.exception("recordatorio_reclamo_falló canal=%s residente=%s", canal, residente.username)
+            continue
+        if not filas:
+            continue
+        if not getattr(adaptador, "configurado", False):
+            _marcar(db, filas, ESTADO_SECO)
+            log.info(
+                "recordatorio_seco canal=%s paquetes=%s residente=%s modo=%s",
+                canal,
+                len(filas),
+                residente.username,
+                getattr(adaptador, "modo", ""),
+            )
+            continue
+        try:
+            await adaptador.enviar(destinatario, asunto, texto)
+        except Exception as exc:
+            _marcar(db, filas, ESTADO_ERROR, f"{type(exc).__name__}: {exc}"[:500])
+            log.warning(
+                "recordatorio_error canal=%s paquetes=%s residente=%s tipo=%s",
+                canal,
+                len(filas),
+                residente.username,
+                type(exc).__name__,
+            )
+        else:
+            _marcar(db, filas, ESTADO_ENVIADO)
+            enviados += 1
+            log.info("recordatorio_enviado canal=%s paquetes=%s residente=%s", canal, len(filas), residente.username)
+    return enviados
+
+
+async def notificar_paquete_nuevo(
+    package_id: int,
+    *,
+    ahora: datetime | None = None,
+    adaptadores: dict[str, Adaptador] | None = None,
+) -> None:
+    """Disparo inmediato tras registrar un paquete. Best effort: nunca levanta."""
+    try:
+        with SessionLocal() as db:
+            paquete = db.get(Package, package_id)
+            if paquete is None or paquete.status != "en_porteria" or paquete.tercero:
+                return
+            residente = db.get(User, paquete.resident_id)
+            if residente is None or not residente.active:
+                return
+            await enviar_a_residente(db, residente, ahora=ahora, adaptadores=adaptadores)
+    except Exception:
+        log.exception("recordatorio_inmediato_falló paquete=%s", package_id)
+
+
+async def enviar_recordatorios(
+    *,
+    ahora: datetime | None = None,
+    adaptadores: dict[str, Adaptador] | None = None,
+    db: Session | None = None,
+) -> int:
+    """Un barrido completo: agrupa por residente y envía un mensaje por canal."""
+    propia = db is None
+    if propia:
+        db = SessionLocal()
+    try:
+        momento = ahora or utcnow()
+        canales = adaptadores if adaptadores is not None else adaptadores_actuales()
+        filas = (
+            db.query(Package.resident_id)
+            .join(User, User.id == Package.resident_id)
+            .filter(
+                Package.status == "en_porteria",
+                Package.tercero.is_(False),
+                User.active.is_(True),
+            )
+            .distinct()
+            .all()
+        )
+        enviados = 0
+        for (residente_id,) in filas:
+            residente = db.get(User, residente_id)
+            if residente is None:
+                continue
+            try:
+                enviados += await enviar_a_residente(
+                    db, residente, ahora=momento, adaptadores=canales
+                )
+            except Exception:
+                db.rollback()
+                log.exception("recordatorio_barrido_falló residente_id=%s", residente_id)
+        return enviados
+    finally:
+        if propia:
+            db.close()
+
+
+async def bucle_recordatorios() -> None:
+    """Barrido periódico del lifespan; cancelar la tarea detiene el bucle."""
+    while True:
+        try:
+            await enviar_recordatorios()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("barrido_recordatorios_falló")
+        await asyncio.sleep(INTERVALO_BARRIDO_SEGUNDOS)

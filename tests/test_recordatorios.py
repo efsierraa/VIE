@@ -1,0 +1,496 @@
+"""Recordatorios automáticos de paquetes: canales, deduplicación y modo seco.
+
+Sin red ni reloj real: los adaptadores son falsos y `utcnow` se parchea. La
+base de pruebas es compartida, así que cada test crea su residente y lo borra
+al terminar (primero los avisos, que referencian los paquetes).
+"""
+import asyncio
+from datetime import datetime, timedelta
+from urllib.parse import parse_qs
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from conftest import conjunto_test_id, login
+
+from app import recordatorios
+from app.auth import hash_password
+from app.database import SessionLocal
+from app.models import EditLog, NotificationLog, Package, User
+
+FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
+
+class AdaptadorFalso:
+    def __init__(self, falla: bool = False):
+        self.configurado = True
+        self.falla = falla
+        self.envios: list[dict] = []
+
+    async def enviar(self, destinatario: str, asunto: str, texto: str) -> None:
+        if self.falla:
+            raise RuntimeError("fallo simulado")
+        self.envios.append({"destinatario": destinatario, "asunto": asunto, "texto": texto})
+
+
+class Reloj:
+    def __init__(self, momento: datetime):
+        self.momento = momento
+
+    def __call__(self) -> datetime:
+        return self.momento
+
+
+def _crear_usuario(*, email: str | None = None, celular: str | None = None) -> tuple[int, str]:
+    username = f"not{uuid4().hex[:8]}"
+    with SessionLocal() as db:
+        usuario = User(
+            username=username,
+            password_hash=hash_password("clave123"),
+            nombres="Recordatorio",
+            apellidos="Prueba",
+            role="residente",
+            conjunto_id=conjunto_test_id(),
+            tower="9",
+            apartment="901",
+            email=email,
+            celular=celular,
+        )
+        db.add(usuario)
+        db.commit()
+        return usuario.id, username
+
+
+def _borrar_usuario(uid: int, username: str) -> None:
+    with SessionLocal() as db:
+        ids = [p.id for p in db.query(Package).filter(Package.resident_id == uid).all()]
+        if ids:
+            db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).delete(synchronize_session=False)
+        db.query(Package).filter(Package.resident_id == uid).delete(synchronize_session=False)
+        db.query(EditLog).filter(EditLog.entity_uuid == username).delete(synchronize_session=False)
+        db.query(User).filter(User.id == uid).delete(synchronize_session=False)
+        db.commit()
+
+
+@pytest.fixture
+def residente():
+    uid, username = _crear_usuario(email="aviso@example.com", celular="573001112233")
+    yield uid
+    _borrar_usuario(uid, username)
+
+
+@pytest.fixture
+def crear_residente():
+    creados = []
+    def _crear(*, email: str | None = None, celular: str | None = None) -> int:
+        uid, username = _crear_usuario(email=email, celular=celular)
+        creados.append((uid, username))
+        return uid
+    yield _crear
+    for uid, username in creados:
+        _borrar_usuario(uid, username)
+
+
+def _paquete(
+    residente_id: int,
+    *,
+    status: str = "en_porteria",
+    con_guia: bool = True,
+    tercero: bool = False,
+) -> tuple[int, str]:
+    codigo = "NT" + uuid4().hex[:4].upper()
+    with SessionLocal() as db:
+        usuario = db.get(User, residente_id)
+        paquete = Package(
+            conjunto_id=usuario.conjunto_id,
+            uuid=str(uuid4()),
+            short_code=codigo,
+            resident_id=residente_id,
+            description=f"caja {codigo}",
+            numero_guia=f"GUIA-{codigo}" if con_guia else None,
+            status=status,
+            tercero=tercero,
+            tower=usuario.tower,
+            apartment=usuario.apartment,
+        )
+        db.add(paquete)
+        db.commit()
+        return paquete.id, codigo
+
+
+def _envios_a(adaptador: AdaptadorFalso, destinatario: str) -> list[dict]:
+    return [envio for envio in adaptador.envios if envio["destinatario"] == destinatario]
+
+
+def test_fecha_bogota_es_la_del_edificio():
+    # 03:00 UTC del 11 es 22:00 del 10 en Bogotá: la llave usa el día local.
+    assert recordatorios.fecha_bogota(datetime(2026, 1, 11, 3, 0)) == "2026-01-10"
+    assert recordatorios.fecha_bogota(datetime(2026, 1, 11, 5, 0)) == "2026-01-11"
+
+
+def test_paquete_nuevo_avisa_por_canal_y_repite_a_los_tres_dias(monkeypatch, residente):
+    email, whatsapp = AdaptadorFalso(), AdaptadorFalso()
+    reloj = Reloj(datetime(2026, 1, 10, 15, 0))  # 10:00 Bogotá
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+    adaptadores = {recordatorios.CANAL_EMAIL: email, recordatorios.CANAL_WHATSAPP: whatsapp}
+    pid, codigo = _paquete(residente)
+
+    asyncio.run(recordatorios.notificar_paquete_nuevo(pid, adaptadores=adaptadores))
+    assert len(email.envios) == 1
+    assert len(whatsapp.envios) == 1
+    texto = email.envios[0]["texto"]
+    assert "Tienes 1 paquete sin reclamar" in texto
+    assert codigo in texto
+    assert f"GUIA-{codigo}" in texto
+    with SessionLocal() as db:
+        filas = db.query(NotificationLog).filter(NotificationLog.package_id == pid).all()
+        assert {fila.canal for fila in filas} == {"email", "whatsapp"}
+        assert all(fila.estado == "enviado" for fila in filas)
+        assert len({fila.clave_unica for fila in filas}) == 2
+
+    # El mismo día no se repite ni por disparo inmediato ni por barrido.
+    asyncio.run(recordatorios.notificar_paquete_nuevo(pid, adaptadores=adaptadores))
+    asyncio.run(recordatorios.enviar_recordatorios(ahora=reloj(), adaptadores=adaptadores))
+    assert len(_envios_a(email, "aviso@example.com")) == 1
+    assert len(_envios_a(whatsapp, "+573001112233")) == 1
+
+    # A los tres días exactos vuelve el recordatorio.
+    reloj.momento += timedelta(days=3)
+    asyncio.run(recordatorios.enviar_recordatorios(ahora=reloj(), adaptadores=adaptadores))
+    assert len(_envios_a(email, "aviso@example.com")) == 2
+    assert len(_envios_a(whatsapp, "+573001112233")) == 2
+    with SessionLocal() as db:
+        assert db.query(NotificationLog).filter(NotificationLog.package_id == pid).count() == 4
+
+
+def test_dos_paquetes_del_mismo_residente_son_un_solo_mensaje(monkeypatch, residente):
+    email = AdaptadorFalso()
+    reloj = Reloj(datetime(2026, 2, 1, 15, 0))
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+    p1, c1 = _paquete(residente)
+    p2, c2 = _paquete(residente)
+
+    with SessionLocal() as db:
+        usuario = db.get(User, residente)
+        asyncio.run(
+            recordatorios.enviar_a_residente(
+                db,
+                usuario,
+                ahora=reloj(),
+                adaptadores={recordatorios.CANAL_EMAIL: email},
+            )
+        )
+        texto = _envios_a(email, "aviso@example.com")[0]["texto"]
+        assert len(_envios_a(email, "aviso@example.com")) == 1
+        assert "Tienes 2 paquetes sin reclamar" in texto
+        assert c1 in texto and c2 in texto
+        assert db.query(NotificationLog).filter(NotificationLog.package_id.in_([p1, p2])).count() == 2
+
+
+def test_un_canal_fallido_no_impide_el_otro(monkeypatch, residente):
+    email, whatsapp = AdaptadorFalso(falla=True), AdaptadorFalso()
+    reloj = Reloj(datetime(2026, 2, 2, 15, 0))
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+    pid, _ = _paquete(residente)
+
+    with SessionLocal() as db:
+        usuario = db.get(User, residente)
+        asyncio.run(
+            recordatorios.enviar_a_residente(
+                db,
+                usuario,
+                ahora=reloj(),
+                adaptadores={recordatorios.CANAL_EMAIL: email, recordatorios.CANAL_WHATSAPP: whatsapp},
+            )
+        )
+        filas = {
+            fila.canal: fila
+            for fila in db.query(NotificationLog).filter(NotificationLog.package_id == pid).all()
+        }
+        assert filas["email"].estado == "error"
+        assert "fallo simulado" in filas["email"].error
+        assert filas["whatsapp"].estado == "enviado"
+    assert len(whatsapp.envios) == 1
+
+
+def test_contacto_disponible_decide_el_canal(monkeypatch, crear_residente):
+    reloj = Reloj(datetime(2026, 2, 3, 15, 0))
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+
+    solo_email = crear_residente(email="solo@example.com")
+    solo_whatsapp = crear_residente(celular="573009998877")
+    sin_contacto = crear_residente()
+
+    email, whatsapp = AdaptadorFalso(), AdaptadorFalso()
+    adaptadores = {recordatorios.CANAL_EMAIL: email, recordatorios.CANAL_WHATSAPP: whatsapp}
+
+    for uid in (solo_email, solo_whatsapp, sin_contacto):
+        _paquete(uid)
+        with SessionLocal() as db:
+            asyncio.run(recordatorios.enviar_a_residente(db, db.get(User, uid), ahora=reloj(), adaptadores=adaptadores))
+
+    assert len(_envios_a(email, "solo@example.com")) == 1  # solo email → solo email
+    assert len(_envios_a(whatsapp, "+573009998877")) == 1  # solo WhatsApp → solo WhatsApp
+    # sin contacto no hay intento ni fila
+    with SessionLocal() as db:
+        ids = [p.id for p in db.query(Package).filter(Package.resident_id == sin_contacto).all()]
+        assert db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).count() == 0
+
+
+def test_sin_configuracion_es_modo_seco(monkeypatch, crear_residente):
+    uid = crear_residente(email="seco@example.com", celular="573001119999")
+    pid, _ = _paquete(uid)
+    reloj = Reloj(datetime(2026, 2, 4, 15, 0))
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+
+    def red_prohibida(*args, **kwargs):
+        raise AssertionError("el modo seco no debe abrir red")
+
+    monkeypatch.setattr(recordatorios.smtplib, "SMTP", red_prohibida)
+    monkeypatch.setattr(recordatorios, "urlopen", red_prohibida)
+    adaptadores = recordatorios.adaptadores_actuales()
+    assert not adaptadores[recordatorios.CANAL_EMAIL].configurado
+    assert not adaptadores[recordatorios.CANAL_WHATSAPP].configurado
+
+    with SessionLocal() as db:
+        asyncio.run(recordatorios.enviar_a_residente(db, db.get(User, uid), ahora=reloj(), adaptadores=adaptadores))
+        filas = db.query(NotificationLog).filter(NotificationLog.package_id == pid).all()
+        assert {fila.estado for fila in filas} == {"seco"}
+        assert all(fila.error is None for fila in filas)
+
+
+def test_solo_en_porteria_y_sin_terceros(monkeypatch, crear_residente):
+    uid = crear_residente(email="estados@example.com")
+    pid, codigo = _paquete(uid)
+    otros = [
+        _paquete(uid, status=status)[1]
+        for status in ("entregado", "confirmado", "disputa", "cancelado")
+    ]
+    _paquete(uid, tercero=True)
+    email = AdaptadorFalso()
+    reloj = Reloj(datetime(2026, 2, 5, 15, 0))
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+
+    with SessionLocal() as db:
+        asyncio.run(
+            recordatorios.enviar_a_residente(
+                db,
+                db.get(User, uid),
+                ahora=reloj(),
+                adaptadores={recordatorios.CANAL_EMAIL: email},
+            )
+        )
+        assert db.query(NotificationLog).filter(NotificationLog.package_id == pid).count() == 1
+    texto = _envios_a(email, "estados@example.com")[0]["texto"]
+    assert "Tienes 1 paquete sin reclamar" in texto
+    assert codigo in texto
+    for codigo_ajeno in otros:
+        assert codigo_ajeno not in texto
+
+
+def test_registrar_paquete_dispara_aviso_sin_romper_la_respuesta(client, monkeypatch, crear_residente):
+    uid = crear_residente(email="inmediato@example.com", celular="573001117777")
+    email, whatsapp = AdaptadorFalso(), AdaptadorFalso()
+    monkeypatch.setattr(
+        recordatorios,
+        "adaptadores_actuales",
+        lambda: {recordatorios.CANAL_EMAIL: email, recordatorios.CANAL_WHATSAPP: whatsapp},
+    )
+    monkeypatch.setattr(recordatorios, "utcnow", Reloj(datetime(2026, 3, 1, 15, 0)))
+
+    login(client, "guarda1")
+    r = client.post("/api/packages", json={"resident_id": uid, "description": "caja", "photo_b64": FOTO})
+    assert r.status_code == 200
+    codigo = r.json()["package"]["short_code"]
+    assert len(_envios_a(email, "inmediato@example.com")) == 1
+    assert len(_envios_a(whatsapp, "+573001117777")) == 1
+    assert codigo in _envios_a(email, "inmediato@example.com")[0]["texto"]
+
+
+def test_fallo_de_red_no_rompe_el_registro(client, monkeypatch, crear_residente):
+    uid = crear_residente(email="caido@example.com", celular="573001116666")
+    monkeypatch.setattr(
+        recordatorios,
+        "adaptadores_actuales",
+        lambda: {
+            recordatorios.CANAL_EMAIL: AdaptadorFalso(falla=True),
+            recordatorios.CANAL_WHATSAPP: AdaptadorFalso(falla=True),
+        },
+    )
+    monkeypatch.setattr(recordatorios, "utcnow", Reloj(datetime(2026, 3, 2, 15, 0)))
+
+    login(client, "guarda1")
+    r = client.post("/api/packages", json={"resident_id": uid, "description": "caja", "photo_b64": FOTO})
+    assert r.status_code == 200
+    with SessionLocal() as db:
+        paquete = db.query(Package).filter(Package.resident_id == uid).first()
+        filas = db.query(NotificationLog).filter(NotificationLog.package_id == paquete.id).all()
+        assert {fila.estado for fila in filas} == {"error"}
+        assert all("fallo simulado" in fila.error for fila in filas)
+
+
+def test_email_en_mi_perfil(client, crear_residente):
+    uid = crear_residente()
+    with SessionLocal() as db:
+        username = db.get(User, uid).username
+    login(client, username)
+
+    r = client.patch("/api/perfil", json={"email": "Residente@Example.COM"})
+    assert r.status_code == 200
+    assert r.json()["email"] == "residente@example.com"
+    page = client.get("/cuenta").text
+    assert 'name="email"' in page
+    assert 'value="residente@example.com"' in page
+
+    # El correo es del dueño del perfil: no aparece en la vista de otro residente
+    # ni en el buscador que usa portería.
+    login(client, "residente1")
+    assert "residente@example.com" not in client.get("/cuenta").text
+    login(client, "guarda1")
+    encontrados = client.get("/api/residentes", params={"q": username}).json()["residentes"]
+    assert encontrados and "email" not in encontrados[0]
+
+    login(client, username)
+    r = client.patch("/api/perfil", json={"email": "no-es-un-correo"})
+    assert r.status_code == 400
+    with SessionLocal() as db:
+        assert db.get(User, uid).email == "residente@example.com"
+
+    r = client.patch("/api/perfil", json={"email": ""})
+    assert r.status_code == 200
+    assert r.json()["email"] is None
+
+
+def test_bucle_de_recordatorios_se_cancela_limpio(monkeypatch):
+    llamadas = []
+
+    async def barrido_falso():
+        llamadas.append(1)
+        await asyncio.sleep(3600)
+
+    monkeypatch.setattr(recordatorios, "enviar_recordatorios", barrido_falso)
+
+    async def correr():
+        tarea = asyncio.create_task(recordatorios.bucle_recordatorios())
+        await asyncio.sleep(0)
+        tarea.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await tarea
+
+    asyncio.run(correr())
+    assert llamadas == [1]
+
+
+def test_lifespan_cancela_el_barrido(monkeypatch):
+    from app import main as main_mod
+    from app.routers import api as api_mod
+
+    cancelado = []
+
+    async def bucle_falso():
+        try:
+            while True:
+                await asyncio.sleep(3600)
+        finally:
+            cancelado.append(True)
+
+    monkeypatch.setattr(main_mod.recordatorios, "bucle_recordatorios", bucle_falso)
+    monkeypatch.setattr(main_mod, "_ensure_schema", lambda: None)
+    for nombre in (
+        "limpiar_fotos_vencidas",
+        "auto_finalizar_visitas",
+        "asignar_codigos_faltantes",
+        "purgar_visitas_antiguas",
+        "purgar_paquetes_antiguos",
+        "autoconfirmar_paquetes",
+    ):
+        monkeypatch.setattr(api_mod, nombre, lambda db: 0)
+
+    with TestClient(main_mod.app) as cliente:
+        assert cliente.get("/health").status_code == 200
+    assert cancelado == [True]
+
+
+def test_adaptador_whatsapp_construye_la_peticion(monkeypatch):
+    capturado = {}
+
+    class Respuesta:
+        status = 201
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return b"{}"
+
+    def urlopen_falso(peticion, timeout=None):
+        capturado["url"] = peticion.full_url
+        capturado["authorization"] = peticion.get_header("Authorization")
+        capturado["content_type"] = peticion.get_header("Content-type")
+        capturado["datos"] = peticion.data
+        capturado["timeout"] = timeout
+        return Respuesta()
+
+    monkeypatch.setattr(recordatorios, "urlopen", urlopen_falso)
+    adaptador = recordatorios.AdaptadorWhatsApp(
+        sid="AC123", token="secreto", remitente="+14155238886", modo="sandbox"
+    )
+    asyncio.run(adaptador.enviar("+573001112233", "asunto", "Tienes 1 paquete sin reclamar"))
+
+    assert capturado["url"] == "https://api.twilio.com/2010-04-01/Accounts/AC123/Messages.json"
+    assert capturado["authorization"].startswith("Basic ")
+    assert capturado["content_type"] == "application/x-www-form-urlencoded"
+    assert capturado["timeout"] == recordatorios.TIEMPO_ESPERA_SEGUNDOS
+    datos = parse_qs(capturado["datos"].decode("utf-8"))
+    assert datos["From"] == ["whatsapp:+14155238886"]
+    assert datos["To"] == ["whatsapp:+573001112233"]
+    assert datos["Body"] == ["Tienes 1 paquete sin reclamar"]
+
+
+def test_adaptador_email_usa_starttls_y_login(monkeypatch):
+    eventos = []
+
+    class SMTPFalso:
+        def __init__(self, host, puerto, timeout=None):
+            eventos.append(("conectar", host, puerto, timeout))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def ehlo(self):
+            eventos.append(("ehlo",))
+
+        def starttls(self):
+            eventos.append(("starttls",))
+
+        def login(self, usuario, password):
+            eventos.append(("login", usuario, password))
+
+        def send_message(self, mensaje):
+            eventos.append(("enviar", mensaje["To"], mensaje["Subject"], mensaje.get_content().strip()))
+
+    monkeypatch.setattr(recordatorios.smtplib, "SMTP", SMTPFalso)
+    adaptador = recordatorios.AdaptadorEmail(
+        host="smtp.example.com",
+        puerto=587,
+        usuario="usuario",
+        password="clave",
+        remitente="avisos@example.com",
+        tls=True,
+    )
+    asyncio.run(adaptador.enviar("destino@example.com", "Asunto", "Cuerpo"))
+
+    assert ("conectar", "smtp.example.com", 587, recordatorios.TIEMPO_ESPERA_SEGUNDOS) in eventos
+    assert ("starttls",) in eventos
+    assert ("login", "usuario", "clave") in eventos
+    enviado = next(evento for evento in eventos if evento[0] == "enviar")
+    assert enviado[1] == "destino@example.com"
+    assert enviado[2] == "Asunto"
+    assert "Cuerpo" in enviado[3]

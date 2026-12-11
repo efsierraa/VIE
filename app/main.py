@@ -1,3 +1,4 @@
+import asyncio
 import html
 import json
 import logging
@@ -5,7 +6,7 @@ import os
 import time
 import traceback
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -13,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import OperationalError
 
+from app import recordatorios
 from app.database import Base, SessionLocal, engine
 from app.models import ROLE_SUPERADMIN, User
 from app.routers import api, web
@@ -411,6 +413,9 @@ def _ensure_schema():
     if "celular" not in usr_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN celular VARCHAR(20)")
+    if "email" not in usr_cols:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN email VARCHAR(120)")
     # 2FA TOTP (SOC2 CC6.1)
     if "totp_secret" not in usr_cols:
         with engine.begin() as conn:
@@ -491,7 +496,13 @@ async def lifespan(app: FastAPI):
         api.purgar_visitas_antiguas(db)  # SOC2/CC + habeas data: retención 12 meses
         api.purgar_paquetes_antiguos(db)  # misma retención para paquetes terminales
         api.autoconfirmar_paquetes(db)  # regla de 30 días: entregados sin confirmar
-    yield
+    barrido = asyncio.create_task(recordatorios.bucle_recordatorios())
+    try:
+        yield
+    finally:
+        barrido.cancel()
+        with suppress(asyncio.CancelledError):
+            await barrido
 
 
 class EstaticosConCache(StaticFiles):

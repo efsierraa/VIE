@@ -10,7 +10,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import qrcode
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from PIL import Image, ImageDraw, ImageFont
 from pydantic import BaseModel
@@ -18,6 +18,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from app import recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
 from app.database import get_db
 from app.limitador import registrar_intento, verificar_limite
@@ -34,6 +35,7 @@ from app.models import (
     Conjunto,
     EditLog,
     Invitation,
+    NotificationLog,
     Organization,
     Package,
     PoolAccess,
@@ -150,6 +152,20 @@ def resolver_nombre(nombres: str | None, apellidos: str | None, fallback: str | 
     return completo, None, None
 
 
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+MAX_LARGO_EMAIL = 120
+
+
+def normalizar_email(valor: str | None) -> str | None:
+    """Correo opcional en minúsculas; vacío → None. Inválido → 400."""
+    correo = (valor or "").strip().lower()
+    if not correo:
+        return None
+    if len(correo) > MAX_LARGO_EMAIL or not EMAIL_RE.fullmatch(correo):
+        raise HTTPException(400, "Correo electrónico no válido")
+    return correo
+
+
 def normalizar_celular(cel: str | None) -> str | None:
     """Celular opcional: solo dígitos; 10 dígitos (colombiano) lleva prefijo 57.
 
@@ -216,6 +232,7 @@ class PasswordChange(BaseModel):
 
 class PerfilIn(BaseModel):
     celular: str | None = None  # opcional: cada quien actualiza el suyo
+    email: str | None = None  # opcional: recibe los avisos de paquetes
 
 
 def _crear_usuario(
@@ -898,16 +915,20 @@ def actualizar_perfil(
     user: User = Depends(require_api("residente", "guarda", "admin")),
     db: Session = Depends(get_db),
 ):
-    """Cada quien actualiza su propio celular (opcional). El resto de sus datos
-    (nombres, torre, apto) solo los cambia administración."""
+    """Cada quien actualiza su propio celular y correo (opcionales). El resto
+    de sus datos (nombres, torre, apto) solo los cambia administración."""
     nuevo = normalizar_celular(data.celular)
+    nuevo_email = normalizar_email(data.email)
     cambios = []
     if (user.celular or "") != (nuevo or ""):
         cambios.append(f"celular: '{user.celular or ''}' → '{nuevo or ''}'")
+    if (user.email or "") != (nuevo_email or ""):
+        cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
     user.celular = nuevo
+    user.email = nuevo_email
     _registrar_edicion(db, "usuario", user.username, user, cambios)
     db.commit()
-    return {"ok": True, "celular": user.celular}
+    return {"ok": True, "celular": user.celular, "email": user.email}
 
 
 class EditarCuentaIn(BaseModel):
@@ -1417,6 +1438,13 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
         query = query.filter(Package.conjunto_id == conjunto_id)
     viejos = query.all()
     n = len(viejos)
+    # El log de avisos guarda el destinatario: se purga con su paquete. En
+    # lotes porque SQLite limita los parámetros de un IN.
+    for inicio in range(0, len(viejos), 500):
+        ids = [p.id for p in viejos[inicio : inicio + 500]]
+        db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).delete(
+            synchronize_session=False
+        )
     for p in viejos:
         db.delete(p)
     if n:
@@ -1583,6 +1611,7 @@ def buscar_residentes(
 @router.post("/packages")
 def registrar_paquete(
     data: PackageIn,
+    background: BackgroundTasks,
     guard: User = Depends(require_api("guarda")),
     db: Session = Depends(get_db),
 ):
@@ -1622,6 +1651,8 @@ def registrar_paquete(
     db.add(pkg)
     db.commit()
     db.refresh(pkg)
+    # Después de responder: un fallo de red no tumba ni retrasa al guarda.
+    background.add_task(recordatorios.notificar_paquete_nuevo, pkg.id)
     return {"ok": True, "package": package_dict(pkg)}
 
 

@@ -20,10 +20,12 @@
   <p class="hint">Tus nombres los actualiza administración.</p>
   {% endif %}
   {% if user.conjunto %}
-  <h2>Mi celular</h2>
+  <h2>Mi celular y correo</h2>
+  <p class="hint">Los residentes reciben aquí los avisos de paquetes en portería. Ambos datos son opcionales.</p>
   <form id="cel-form" class="form">
     <label>Celular (opcional) <input name="celular" inputmode="tel" value="{{ user.celular or '' }}" placeholder="Ej: 300 123 4567"></label>
-    <button type="submit">Guardar celular</button>
+    <label>Correo electrónico (opcional) <input type="email" name="email" value="{{ user.email or '' }}" placeholder="Ej: nombre@correo.com" autocomplete="email"></label>
+    <button type="submit">Guardar contacto</button>
   </form>
   {% endif %}
   <h2>Verificación en dos pasos</h2>
