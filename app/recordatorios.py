@@ -332,15 +332,20 @@ async def enviar_a_residente(
     *,
     ahora: datetime | None = None,
     adaptadores: dict[str, Adaptador] | None = None,
+    paquetes: list[Package] | None = None,
+    avisados: set[tuple[int, str]] | None = None,
 ) -> int:
     """Un mensaje por residente y canal, con el total de paquetes pendientes.
 
     Devuelve cuántos envíos de canal se completaron. Un canal que falla no
     impide el otro: cada uno tiene su propia fila y su propio try.
+    `paquetes` y `avisados` los precarga el barrido para no consultar la base
+    una vez por residente; el disparo inmediato los deja en None.
     """
     momento = ahora or utcnow()
     canales = adaptadores if adaptadores is not None else adaptadores_actuales()
-    paquetes = _paquetes_pendientes(db, residente.id)
+    if paquetes is None:
+        paquetes = _paquetes_pendientes(db, residente.id)
     if not paquetes:
         return 0
     asunto, texto = texto_paquetes(paquetes)
@@ -353,8 +358,11 @@ async def enviar_a_residente(
         adaptador = canales.get(canal)
         if not destinatario or adaptador is None:
             continue
-        avisados = _paquetes_avisados(db, [p.id for p in paquetes], canal, corte)
-        elegibles = [p for p in paquetes if p.id not in avisados]
+        if avisados is None:
+            avisados_canal = _paquetes_avisados(db, [p.id for p in paquetes], canal, corte)
+        else:
+            avisados_canal = {paquete_id for paquete_id, otro in avisados if otro == canal}
+        elegibles = [p for p in paquetes if p.id not in avisados_canal]
         if not elegibles:
             continue
         try:
@@ -377,6 +385,10 @@ async def enviar_a_residente(
             continue
         try:
             await adaptador.enviar(destinatario, asunto, texto)
+        except asyncio.CancelledError:
+            # Apagado a mitad de un envío: no dejar el reclamo como "en curso".
+            _marcar(db, filas, ESTADO_ERROR, "cancelado al apagar")
+            raise
         except Exception as exc:
             _marcar(db, filas, ESTADO_ERROR, f"{type(exc).__name__}: {exc}"[:500])
             log.warning(
@@ -419,32 +431,64 @@ async def enviar_recordatorios(
     adaptadores: dict[str, Adaptador] | None = None,
     db: Session | None = None,
 ) -> int:
-    """Un barrido completo: agrupa por residente y envía un mensaje por canal."""
+    """Un barrido completo: agrupa por residente y envía un mensaje por canal.
+
+    Precarga paquetes, residentes y avisos recientes en tres consultas; los
+    commits de reclamo por residente quedan acotados y el event loop no paga
+    una consulta por cada paquete en portería.
+    """
     propia = db is None
     if propia:
         db = SessionLocal()
     try:
         momento = ahora or utcnow()
         canales = adaptadores if adaptadores is not None else adaptadores_actuales()
-        filas = (
-            db.query(Package.resident_id)
+        pendientes = (
+            db.query(Package)
             .join(User, User.id == Package.resident_id)
             .filter(
                 Package.status == "en_porteria",
                 Package.tercero.is_(False),
                 User.active.is_(True),
             )
-            .distinct()
+            .order_by(Package.id)
             .all()
         )
+        if not pendientes:
+            return 0
+        ids = [p.id for p in pendientes]
+        ids_residentes = sorted({p.resident_id for p in pendientes})
+        residentes = {
+            usuario.id: usuario
+            for usuario in db.query(User).filter(User.id.in_(ids_residentes)).all()
+        }
+        corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)
+        avisados = {
+            (paquete_id, canal)
+            for paquete_id, canal in db.query(NotificationLog.package_id, NotificationLog.canal)
+            .filter(
+                NotificationLog.package_id.in_(ids),
+                NotificationLog.estado == ESTADO_ENVIADO,
+                NotificationLog.enviado_at > corte,
+            )
+            .all()
+        }
+        por_residente: dict[int, list[Package]] = {}
+        for paquete in pendientes:
+            por_residente.setdefault(paquete.resident_id, []).append(paquete)
         enviados = 0
-        for (residente_id,) in filas:
-            residente = db.get(User, residente_id)
+        for residente_id, paquetes in por_residente.items():
+            residente = residentes.get(residente_id)
             if residente is None:
                 continue
             try:
                 enviados += await enviar_a_residente(
-                    db, residente, ahora=momento, adaptadores=canales
+                    db,
+                    residente,
+                    ahora=momento,
+                    adaptadores=canales,
+                    paquetes=paquetes,
+                    avisados=avisados,
                 )
             except Exception:
                 db.rollback()

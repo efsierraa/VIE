@@ -13,11 +13,15 @@ const celForm = document.getElementById("cel-form");
 if (celForm) celForm.addEventListener("submit", async e => {
   e.preventDefault();
   const celular = celForm.querySelector("input[name=celular]").value.trim();
-  const email = celForm.querySelector("input[name=email]").value.trim();
-  const r = await fetch("/api/perfil", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({celular, email})});
-  const j = await r.json();
-  if (r.ok && j.ok) alert("Contacto guardado.");
-  else alert(j.detail || "Error guardando el contacto");
+  const email = celForm.querySelector("input[name=email]")?.value.trim() ?? "";
+  try {
+    const r = await fetch("/api/perfil", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({celular, email})});
+    const j = await r.json();
+    if (r.ok && j.ok) alert("Contacto guardado.");
+    else alert(j.detail || "Error guardando el contacto");
+  } catch {
+    alert("No se pudo guardar el contacto. Revisa tu conexión e inténtalo de nuevo.");
+  }
 });
 
 // 2FA TOTP (SOC2 CC6.1): estado + setup en dos pasos

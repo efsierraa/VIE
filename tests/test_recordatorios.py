@@ -248,6 +248,55 @@ def test_celular_legado_se_normaliza_o_se_descarta(monkeypatch, crear_residente)
         assert db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).count() == 0
 
 
+def test_el_barrido_agrupa_a_cada_residente(monkeypatch, crear_residente):
+    uid1 = crear_residente(email="barrido1@example.com")
+    uid2 = crear_residente(email="barrido2@example.com")
+    _paquete(uid1)
+    _paquete(uid2)
+    email = AdaptadorFalso()
+    reloj = Reloj(datetime(2026, 6, 2, 15, 0))
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+
+    asyncio.run(
+        recordatorios.enviar_recordatorios(
+            ahora=reloj(), adaptadores={recordatorios.CANAL_EMAIL: email}
+        )
+    )
+    assert len(_envios_a(email, "barrido1@example.com")) == 1
+    assert len(_envios_a(email, "barrido2@example.com")) == 1
+
+
+def test_cancelacion_marca_el_intento_como_error(monkeypatch, crear_residente):
+    uid = crear_residente(email="cancelado@example.com")
+    pid, _ = _paquete(uid)
+    reloj = Reloj(datetime(2026, 6, 3, 15, 0))
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+
+    class AdaptadorCancelable:
+        configurado = True
+
+        async def enviar(self, destinatario, asunto, texto):
+            raise asyncio.CancelledError()
+
+    async def correr():
+        with SessionLocal() as db:
+            try:
+                await recordatorios.enviar_a_residente(
+                    db,
+                    db.get(User, uid),
+                    ahora=reloj(),
+                    adaptadores={recordatorios.CANAL_EMAIL: AdaptadorCancelable()},
+                )
+            except asyncio.CancelledError:
+                pass
+
+    asyncio.run(correr())
+    with SessionLocal() as db:
+        fila = db.query(NotificationLog).filter(NotificationLog.package_id == pid).one()
+        assert fila.estado == "error"
+        assert fila.error == "cancelado al apagar"
+
+
 def test_un_seco_de_ayer_no_bloquea_el_envio_de_hoy(monkeypatch, crear_residente):
     uid = crear_residente(email="despues-seco@example.com")
     pid, codigo = _paquete(uid)

@@ -203,6 +203,8 @@ class PasswordChange(BaseModel):
 
 
 class PerfilIn(BaseModel):
+    """PATCH: los campos ausentes no se tocan; `null` o `""` borran el dato."""
+
     celular: str | None = None  # opcional: cada quien actualiza el suyo
     email: str | None = None  # opcional: recibe los avisos de paquetes
 
@@ -887,8 +889,9 @@ def actualizar_perfil(
     user: User = Depends(require_api("residente", "guarda", "admin")),
     db: Session = Depends(get_db),
 ):
-    """Cada quien actualiza su propio celular y correo (opcionales). El resto
-    de sus datos (nombres, torre, apto) solo los cambia administración."""
+    """Cada quien actualiza su propio celular y correo (opcionales). Un campo
+    ausente no se toca; `null` o `""` lo borra. El resto de sus datos (nombres,
+    torre, apto) solo los cambia administración."""
     cambios = []
     if "celular" in data.model_fields_set:
         nuevo = normalizar_celular(data.celular)
@@ -2286,6 +2289,8 @@ def eliminar_usuario(
             400, "Tiene historial (" + ", ".join(partes) + "); desactívala en lugar de borrarla"
         )
     username = user.username
+    # NotificationLog cuelga de Package, no de User: la comprobación de
+    # paquetes de arriba garantiza que no queden avisos huérfanos.
     # La invitación referencia la cuenta con FK única: se borra primero.
     db.query(Invitation).filter(Invitation.user_id == user.id).delete(synchronize_session=False)
     db.delete(user)

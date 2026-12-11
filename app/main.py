@@ -461,12 +461,20 @@ def _ensure_schema():
             _hay_indice_pool(conn),
         )
     # `create_all` no toca una tabla existente: si `notification_logs` nació sin
-    # la unicidad, este índice la reafirma y frena a dos instancias.
-    with engine.begin() as conn:
-        conn.exec_driver_sql(
-            "CREATE UNIQUE INDEX IF NOT EXISTS uq_notification_logs_clave_unica "
-            "ON notification_logs (clave_unica)"
-        )
+    # la unicidad, este índice la reafirma y frena a dos instancias. Los
+    # duplicados de una versión intermedia se colapsan al intento más viejo.
+    if "notification_logs" in inspect(engine).get_table_names():
+        with engine.begin() as conn:
+            duplicados = conn.exec_driver_sql(
+                "DELETE FROM notification_logs WHERE id NOT IN ("
+                "SELECT MIN(id) FROM notification_logs GROUP BY clave_unica)"
+            ).rowcount
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_notification_logs_clave_unica "
+                "ON notification_logs (clave_unica)"
+            )
+        if duplicados > 0:
+            _vie_log.warning("notification_logs_duplicados=%s", duplicados)
     _migrar_multiconjunto()
 
 
