@@ -1,4 +1,5 @@
 """Interruptor de WhatsApp por conjunto: apagado por defecto, admin propio y UI."""
+import re
 from uuid import uuid4
 
 import pytest
@@ -11,6 +12,13 @@ from app.auth import hash_password
 from app.database import SessionLocal
 from app.main import app
 from app.models import Conjunto, EditLog, Organization, User
+
+
+def _toggle_input(page: str) -> str:
+    """Etiqueta del interruptor, sin depender del orden de sus atributos."""
+    match = re.search(r'<input[^>]*id="whatsapp-toggle"[^>]*>', page)
+    assert match is not None
+    return match.group(0)
 
 
 @pytest.fixture
@@ -64,9 +72,9 @@ def test_patch_persiste_el_interruptor_y_audita(client, whatsapp_apagado):
     page = client.get("/admin").text
     assert "Recordatorios por WhatsApp (Twilio)" in page
     assert "Sin credenciales: no se enviará." in page
-    assert "id=\"whatsapp-toggle\" disabled" in page
+    assert "disabled" in _toggle_input(page)
     assert 'class="switch-pista"' in page
-    assert "id=\"whatsapp-toggle\" checked" not in page
+    assert "checked" not in _toggle_input(page)
     with SessionLocal() as db:
         assert db.get(Conjunto, cid).whatsapp_habilitado is False
 
@@ -85,7 +93,7 @@ def test_patch_persiste_el_interruptor_y_audita(client, whatsapp_apagado):
         assert fila.conjunto_id == cid
         assert fila.editor.username == "admin1"
         assert "WhatsApp habilitado" in fila.cambios
-    assert "id=\"whatsapp-toggle\" checked" in client.get("/admin").text
+    assert "checked" in _toggle_input(client.get("/admin").text)
 
     r = client.patch("/api/admin/whatsapp", json={"habilitado": False})
     assert r.status_code == 200
@@ -157,9 +165,9 @@ def test_admin_de_otro_conjunto_solo_cambia_el_suyo(client, whatsapp_apagado):
             )
         # La página del conjunto propio refleja el cambio; la del conjunto de
         # pruebas sigue apagada, aunque el endpoint no recibe un id ajeno.
-        assert "id=\"whatsapp-toggle\" checked" in client.get("/admin").text
+        assert "checked" in _toggle_input(client.get("/admin").text)
         login(client, "admin1")
-        assert "id=\"whatsapp-toggle\" checked" not in client.get("/admin").text
+        assert "checked" not in _toggle_input(client.get("/admin").text)
     finally:
         with SessionLocal() as db:
             db.query(EditLog).filter(EditLog.conjunto_id == cid).delete(synchronize_session=False)
