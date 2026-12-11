@@ -15,6 +15,22 @@
 </div>
 
 <section class="card">
+  <h2>Recordatorios de paquetes</h2>
+  <label class="switch">
+    <input type="checkbox" id="whatsapp-toggle"{% if whatsapp_habilitado %} checked{% endif %}>
+    <span>Recordatorios por WhatsApp (Twilio)</span>
+  </label>
+  <p class="hint">Cada mensaje por WhatsApp se cobra en la cuenta de Twilio. El correo por SMTP no depende de este interruptor.</p>
+  {% if not whatsapp_configurado %}
+  <p class="hint">Sin credenciales: no se enviará.</p>
+  {% endif %}
+</section>
+
+<section class="card">
   <p class="hint">Usa el menú flotante (☰, abajo a la derecha) para navegar: <strong>Cuentas</strong> para crear y administrar usuarios, <strong>Historial</strong> para cotejar ingresos y paquetes con filtros y exportación a Excel.</p>
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ estatico('/static/js/admin.js') }}" defer></script>
 {% endblock %}

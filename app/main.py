@@ -136,6 +136,25 @@ def _agregar_columnas_conjunto_id() -> None:
             conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS ix_{tabla}_conjunto_id ON {tabla} (conjunto_id)")
 
 
+def _agregar_whatsapp_habilitado() -> None:
+    """Agrega el interruptor de WhatsApp a una base anterior a #47.
+
+    `create_all` no toca una tabla existente. El DEFAULT deja apagados también
+    los conjuntos que ya existían: nadie empieza a gastar tras el despliegue."""
+    if "whatsapp_habilitado" in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
+        return
+    falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                f"ALTER TABLE conjuntos ADD COLUMN whatsapp_habilitado BOOLEAN DEFAULT {falso} NOT NULL"
+            )
+    except OperationalError:
+        # Otro worker agregó la columna entre la inspección y el ALTER.
+        if "whatsapp_habilitado" not in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
+            raise
+
+
 def _sembrar_conjunto_legado() -> int | None:
     """Conjunto por defecto para los datos viejos: el de menor id, sembrado si no hay.
 
@@ -175,10 +194,11 @@ def _sembrar_conjunto_legado() -> int | None:
                 )
         conn.execute(
             text(
-                "INSERT INTO conjuntos (organization_id, name, code, active, created_at) "
-                "VALUES (:o, :n, :k, :a, :c) ON CONFLICT DO NOTHING"
+                "INSERT INTO conjuntos "
+                "(organization_id, name, code, active, whatsapp_habilitado, created_at) "
+                "VALUES (:o, :n, :k, :a, :w, :c) ON CONFLICT DO NOTHING"
             ),
-            {"o": org_id, "n": nombre_conj, "k": codigo, "a": True, "c": utcnow()},
+            {"o": org_id, "n": nombre_conj, "k": codigo, "a": True, "w": False, "c": utcnow()},
         )
         fila = conn.execute(text("SELECT id FROM conjuntos ORDER BY id LIMIT 1")).first()
         if fila is None:
@@ -358,6 +378,7 @@ def _ensure_schema():
     """Crea tablas y columnas nuevas sin borrar datos existentes."""
     Base.metadata.create_all(engine)
     _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
+    _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     insp = inspect(engine)
     cols = {c["name"] for c in insp.get_columns("users")}
     faltantes = {"nombres", "apellidos"} - cols
