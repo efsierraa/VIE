@@ -6,4 +6,4 @@
 | Neon | Postgres + PITR | Borrado, región | Respaldo lógico + prueba trimestral |
 | GitHub | Código + CI + Dependabot | Acceso | Solo admins del repo hacen merge, Dependabot semanal |
 
-Revisión anual: confirma planes, regiones y contactos. Si pasas a multi-edificio o datos sensibles extra, reevalúa planes pagos.
+Revisión anual: confirma planes, regiones y contactos. Si pasas a más conjuntos o datos sensibles extra, reevalúa planes pagos.

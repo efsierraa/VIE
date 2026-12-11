@@ -1,6 +1,6 @@
-# Política de seguridad (un edificio)
+# Política de seguridad (un conjunto)
 
-Operador: la administración del edificio. VIE es la herramienta.
+Operador: la administración del conjunto. VIE es la herramienta.
 
 1. Solo `main` en producción. Cambios por PR con CI verde (pytest + pip-audit informativo).
 2. Secretos solo en variables de entorno (`VIE_SECRET`, `VIE_DATABASE_URL`). Nunca en el repo ni en respaldos subidos a Git.
