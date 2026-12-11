@@ -512,6 +512,24 @@ def test_invitacion_vencida_o_usada_no_sirve():
         _borrar_conjunto(conjunto_id)
 
 
+def test_ensure_schema_es_idempotente():
+    """Dos arranques seguidos no duplican el conjunto ni dejan filas sin conjunto."""
+    from app.main import _ensure_schema
+
+    _ensure_schema()
+    _ensure_schema()
+    with SessionLocal() as db:
+        assert db.query(Conjunto).filter(Conjunto.code == "test").count() == 1
+        assert db.query(Visit).filter(Visit.conjunto_id.is_(None)).count() == 0
+        assert db.query(Package).filter(Package.conjunto_id.is_(None)).count() == 0
+        assert (
+            db.query(User)
+            .filter(User.conjunto_id.is_(None), User.role != ROLE_SUPERADMIN)
+            .count()
+            == 0
+        )
+
+
 def test_retencion_purga_solo_su_conjunto(esc):
     """La purga de retención de un conjunto no toca las visitas de otro."""
     viejo = utcnow() - timedelta(days=400)

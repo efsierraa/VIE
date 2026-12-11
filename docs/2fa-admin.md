@@ -39,6 +39,7 @@ Tienes 5 intentos cada 5 min. Al 6.º verás `429`. Espera y reintenta.
 
 - Ni administración ni plataforma pueden desactivar el 2FA. La API `POST /api/me/2fa/disable` lo rechaza con `400`.
 - Guarda y residente: opcional, mismo flujo desde **Mi perfil**.
+- Si la plataforma regenera la invitación de un admin activo, la cuenta queda pendiente y pierde su 2FA: al entrar tendrá que configurarlo otra vez.
 - El secreto vive en `users.totp_secret`. Solo se crea al iniciar el setup. Se activa con `totp_enabled = true` tras verificar un código.
 - La cuenta se registra en tu app como `usuario@código-del-conjunto`. Si la plataforma cambia ese código, el nombre que muestra la app cambia en la próxima reconfiguración; el secreto y los códigos ya generados siguen sirviendo.
 - Pre-sesión 2FA: cookie `vie_pre2fa`, 5 min, HttpOnly, SameSite=Lax. No autoriza nada. Solo te lleva a `/login/2fa` o `/login/2fa-setup`.

@@ -36,14 +36,14 @@
   <div class="card">
     <h3>{{ fila.c.name }} <span class="chip {{ '' if fila.c.active else 'status-cancelada' }}">{{ "activo" if fila.c.active else "inactivo" }}</span></h3>
     <p class="hint">Código de acceso: <code>{{ fila.c.code }}</code></p>
-    <form class="form inline" data-accion="editar-conjunto" data-id="{{ fila.c.id }}" data-activo="{{ '1' if fila.c.active else '0' }}">
+    <form class="form inline" data-accion="editar-conjunto" data-id="{{ fila.c.id }}" data-activo-actual="{{ '1' if fila.c.active else '0' }}">
       <label>Nombre <input name="nombre" required minlength="2" maxlength="120" value="{{ fila.c.name }}"></label>
       <label>Código <input name="codigo" required minlength="3" maxlength="40" pattern="[a-z0-9][a-z0-9-]{2,39}" title="3 a 40 caracteres: minúsculas, dígitos y guiones" autocapitalize="none" spellcheck="false" value="{{ fila.c.code }}"></label>
       <label>Activo <input type="checkbox" name="activo" {% if fila.c.active %}checked{% endif %}></label>
       <button type="submit">Guardar</button>
     </form>
     <p>
-      <button type="button" class="small {{ 'danger' if fila.c.active else '' }}" data-accion="estado-conjunto" data-id="{{ fila.c.id }}" data-activo="{{ '0' if fila.c.active else '1' }}">
+      <button type="button" class="small {{ 'danger' if fila.c.active else '' }}" data-accion="estado-conjunto" data-id="{{ fila.c.id }}" data-activo-destino="{{ '0' if fila.c.active else '1' }}">
         {{ "Desactivar conjunto" if fila.c.active else "Activar conjunto" }}
       </button>
     </p>
@@ -63,8 +63,8 @@
             {% if a.pendiente %}pendiente{% elif a.vencida %}vencida{% else %}—{% endif %}
           </td>
           <td>
-            <button type="button" class="small" data-accion="invitar" data-id="{{ a.u.id }}" data-activo="{{ '1' if a.u.active else '0' }}">Nueva invitación</button>
-            <button type="button" class="small {{ 'danger' if a.u.active else '' }}" data-accion="estado-admin" data-id="{{ a.u.id }}" data-activo="{{ '0' if a.u.active else '1' }}">
+            <button type="button" class="small" data-accion="invitar" data-id="{{ a.u.id }}" data-activo-actual="{{ '1' if a.u.active else '0' }}">Nueva invitación</button>
+            <button type="button" class="small {{ 'danger' if a.u.active else '' }}" data-accion="estado-admin" data-id="{{ a.u.id }}" data-activo-destino="{{ '0' if a.u.active else '1' }}">
               {{ "Desactivar" if a.u.active else "Activar" }}
             </button>
           </td>

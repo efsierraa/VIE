@@ -52,7 +52,7 @@ from app.models import (
 )
 from app.routers.api import parse_torre_apto, qr_data_uri, texto_recordatorio_paquetes
 from app.security import sign_package
-from app.tenancy import conjunto_por_codigo, normalizar_codigo
+from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
 from app.utils import BOGOTA, format_duration, utcnow
 
 log = logging.getLogger("vie")
@@ -359,10 +359,13 @@ def login_page(
     user = current_user_or_none(request, db)
     if user:
         return RedirectResponse(HOME[user.role], status_code=303)
+    codigo = normalizar_codigo(conjunto)
+    if not CODIGO_RE.fullmatch(codigo):
+        codigo = leer_conjunto(request)
     response = templates.TemplateResponse(
         request,
         "login.html",
-        {"user": None, "conjunto": conjunto or leer_conjunto(request), "username": usuario},
+        {"user": None, "conjunto": codigo, "username": usuario},
     )
     if request.cookies.get(SESSION_COOKIE):
         # Sesión inválida (conjunto desactivado, usuario inactivo, token viejo):
@@ -754,11 +757,18 @@ def invitacion_aceptar(
             request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
         )
     cuenta = inv.user
+    conjunto_actual = cuenta.conjunto if cuenta is not None else None
+    if cuenta is None or conjunto_actual is None:
+        db.rollback()
+        return templates.TemplateResponse(
+            request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
+        )
+    codigo = conjunto_actual.code
+    usuario_login = cuenta.username
     db.commit()
-    codigo = cuenta.conjunto.code
-    log.info("invitacion_aceptada usuario=%s conjunto=%s", cuenta.username, codigo)
+    log.info("invitacion_aceptada usuario=%s conjunto=%s", usuario_login, codigo)
     return RedirectResponse(
-        f"/login?{urlencode({'conjunto': codigo, 'usuario': cuenta.username})}", status_code=303
+        f"/login?{urlencode({'conjunto': codigo, 'usuario': usuario_login})}", status_code=303
     )
 
 

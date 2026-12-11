@@ -109,7 +109,8 @@ def recordar_conjunto(response, codigo: str) -> None:
 
 def leer_conjunto(request: Request) -> str:
     """Código del último login correcto ("" si nunca entró desde este navegador)."""
-    return (request.cookies.get(CONJUNTO_COOKIE) or "").strip()
+    valor = (request.cookies.get(CONJUNTO_COOKIE) or "").strip().lower()
+    return valor if CODIGO_RE.fullmatch(valor) else ""
 
 
 def etiqueta_totp(user: User) -> str:

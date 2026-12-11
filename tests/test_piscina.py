@@ -378,6 +378,9 @@ def test_migracion_limpia_duplicados_y_bloquea_nuevos(client):
     índice único bloquea todo reintento que llegue hasta la BD, aunque dos
     peticiones competan por insertar."""
     db = SessionLocal()
+    # Otro test pudo ejecutar ya la migración y dejar el índice creado; el
+    # duplicado histórico solo puede existir antes del índice.
+    db.connection().exec_driver_sql("DROP INDEX IF EXISTS uq_pool_nino_abierto")
     residente = db.query(User).filter(User.username == "residente2").first()
     rid = residente.id
     cid = residente.conjunto_id

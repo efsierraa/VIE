@@ -2478,6 +2478,16 @@ def editar_conjunto(
     if data.activo is not None and data.activo != conjunto.active:
         cambios.append(f"activo: {conjunto.active} → {data.activo}")
         conjunto.active = data.activo
+    if not cambios:
+        return {
+            "ok": True,
+            "conjunto": {
+                "id": conjunto.id,
+                "name": conjunto.name,
+                "code": conjunto.code,
+                "active": conjunto.active,
+            },
+        }
     _registrar_edicion(db, "conjunto", str(conjunto.id), admin, cambios, conjunto_id=conjunto.id)
     try:
         db.commit()

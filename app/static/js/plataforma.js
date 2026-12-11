@@ -32,7 +32,8 @@ async function pedir(url, metodo, cuerpo) {
     return null;
   }
   if (respuesta.status === 401) {
-    // Sesión vencida: recargar lleva al login. Un 403 se muestra como error.
+    // Sesión vencida: no hay forma de continuar sin volver a entrar.
+    alert("Tu sesión expiró. Vuelve a iniciar sesión.");
     location.reload();
     return null;
   }
@@ -121,7 +122,7 @@ document.addEventListener("submit", async evento => {
       alert("Completa el nombre y el código del conjunto.");
       return;
     }
-    const estabaActivo = form.dataset.activo === "1";
+    const estabaActivo = form.dataset.activoActual === "1";
     const quedaActivo = datos.activo === "on";
     if (estabaActivo && !quedaActivo &&
         !confirm("Desmarcar «Activo» desactiva el conjunto y corta el acceso de todos sus usuarios. ¿Guardar igual?")) return;
@@ -148,38 +149,45 @@ document.addEventListener("submit", async evento => {
 document.addEventListener("click", async evento => {
   const origen = evento.target instanceof Element ? evento.target : null;
   const boton = origen ? origen.closest("button[data-accion]") : null;
-  if (!boton || boton.form) return;  // los botones de un formulario los maneja submit
+  if (!boton || boton.form || boton.disabled) return;  // los botones de un formulario los maneja submit
 
-  if (boton.dataset.accion === "estado-conjunto") {
-    const conjuntoId = idObligatorio(boton.dataset.id);
-    if (!conjuntoId) return;
-    const activar = boton.dataset.activo === "1";
-    const pregunta = activar
-      ? "¿Activar este conjunto? Sus usuarios podrán entrar de nuevo."
-      : "¿Desactivar este conjunto? Bloquea el login y las sesiones abiertas de sus usuarios; los datos quedan intactos.";
-    if (!confirm(pregunta)) return;
-    await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", {activo: activar});
-    return;
-  }
+  // Un doble clic no dispara dos peticiones: invitar dos veces invalidaría el
+  // enlace que se acaba de mostrar.
+  boton.disabled = true;
+  try {
+    if (boton.dataset.accion === "estado-conjunto") {
+      const conjuntoId = idObligatorio(boton.dataset.id);
+      if (!conjuntoId) return;
+      const activar = boton.dataset.activoDestino === "1";
+      const pregunta = activar
+        ? "¿Activar este conjunto? Sus usuarios podrán entrar de nuevo."
+        : "¿Desactivar este conjunto? Bloquea el login y las sesiones abiertas de sus usuarios; los datos quedan intactos.";
+      if (!confirm(pregunta)) return;
+      await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", {activo: activar});
+      return;
+    }
 
-  if (boton.dataset.accion === "estado-admin") {
-    const adminId = idObligatorio(boton.dataset.id);
-    if (!adminId) return;
-    const activar = boton.dataset.activo === "1";
-    if (!activar && !confirm("¿Desactivar esta cuenta de administración? Su enlace pendiente queda revocado.")) return;
-    await guardar(`/api/plataforma/admins/${adminId}/estado`, "PATCH", {activo: activar});
-    return;
-  }
+    if (boton.dataset.accion === "estado-admin") {
+      const adminId = idObligatorio(boton.dataset.id);
+      if (!adminId) return;
+      const activar = boton.dataset.activoDestino === "1";
+      if (!activar && !confirm("¿Desactivar esta cuenta de administración? Su enlace pendiente queda revocado.")) return;
+      await guardar(`/api/plataforma/admins/${adminId}/estado`, "PATCH", {activo: activar});
+      return;
+    }
 
-  if (boton.dataset.accion === "invitar") {
-    const adminId = idObligatorio(boton.dataset.id);
-    if (!adminId) return;
-    const aviso = boton.dataset.activo === "0"
-      ? "Se invalida el enlace anterior; la cuenta queda pendiente y pierde el segundo factor (2FA). ¿Continuar?"
-      : "Se invalida el enlace anterior y se genera uno nuevo. ¿Continuar?";
-    if (!confirm(aviso)) return;
-    const respuesta = await pedir(`/api/plataforma/admins/${adminId}/invitacion`, "POST", {});
-    if (respuesta) entregarInvitacion(respuesta.invitacion_url);
+    if (boton.dataset.accion === "invitar") {
+      const adminId = idObligatorio(boton.dataset.id);
+      if (!adminId) return;
+      const aviso = boton.dataset.activoActual === "1"
+        ? "Se invalida el enlace anterior; la cuenta queda pendiente y pierde el segundo factor (2FA). ¿Continuar?"
+        : "Se invalida el enlace anterior y se genera uno nuevo. ¿Continuar?";
+      if (!confirm(aviso)) return;
+      const respuesta = await pedir(`/api/plataforma/admins/${adminId}/invitacion`, "POST", {});
+      if (respuesta) entregarInvitacion(respuesta.invitacion_url);
+    }
+  } finally {
+    boton.disabled = false;
   }
 });
 
