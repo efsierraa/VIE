@@ -170,9 +170,10 @@ def test_render_50_orgs_y_100_conjuntos(escala):
     assert 'id="plataforma-contadores"' in html
     assert 'id="plataforma-vacio"' in html
 
-    # Sin recomendación guardada no se abre ninguna organización: 50 abiertas
-    # serían justamente el muro que el issue quiere evitar.
-    assert not re.search(r'<details class="card org" data-org="\d+"[^>]*\bopen\b', html)
+    # Sin recomendación se abre solo la primera: una página totalmente plegada
+    # escondía el catálogo, y abrir las 50 reproduce el muro que el issue evita.
+    abiertas = re.findall(r'<details class="card org" data-org="\d+"[^>]*\bopen\b', html)
+    assert len(abiertas) == 1
 
 
 def test_resumen_y_claves_de_busqueda_por_fila(escala):

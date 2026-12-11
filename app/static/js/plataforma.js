@@ -144,7 +144,7 @@ if (pendiente) {
 // Los textos ya vienen normalizados del servidor: aquí solo se compara.
 // Misma normalización que _texto_busqueda() en web.py: NFKD y minúsculas.
 function normalizarBusqueda(texto) {
-  return texto.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  return texto.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 function plural(cantidad, singular, plural) {

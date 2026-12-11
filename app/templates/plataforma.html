@@ -52,7 +52,7 @@
 </div>
 
 {% for item in organizaciones %}
-{% set abierta = item.o.id == org_recomendada_id %}
+{% set abierta = item.o.id == org_recomendada_id or (not org_recomendada_id and loop.first) %}
 <details class="card org" data-org="{{ item.o.id }}" data-buscar="{{ item.buscar }}" data-pendientes="{{ item.n_pendientes }}"{% if abierta %} open{% endif %}{% if item.o.id == org_recomendada_id %} data-recomendada="1"{% endif %}>
   <summary>
     <span class="org-linea">

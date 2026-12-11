@@ -773,7 +773,7 @@ def _texto_busqueda(*partes: str) -> str:
 
     Debe coincidir con normalizarBusqueda() de plataforma.js: NFKD y minúsculas,
     sin casefold (casefold convierte «ß» en «ss» y el cliente no)."""
-    texto = " ".join(parte for parte in partes if parte)
+    texto = " ".join(" ".join((parte or "").split()) for parte in partes if parte)
     return "".join(
         caracter
         for caracter in unicodedata.normalize("NFKD", texto).lower()
