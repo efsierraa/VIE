@@ -30,7 +30,7 @@ from urllib.request import Request, urlopen
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.contactos import ContactoInvalido, normalizar_celular, normalizar_email
+from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular, normalizar_email
 from app.database import SessionLocal
 from app.models import NotificationLog, Package, User
 from app.utils import BOGOTA, utcnow
@@ -247,7 +247,7 @@ def _destinatarios(residente: User) -> dict[str, str]:
     destinos = {}
     for canal, valor, normalizar in (
         (CANAL_EMAIL, residente.email, normalizar_email),
-        (CANAL_WHATSAPP, residente.celular, normalizar_celular),
+        (CANAL_WHATSAPP, residente.celular, celular_para_whatsapp),
     ):
         if not valor:
             continue
@@ -256,22 +256,10 @@ def _destinatarios(residente: User) -> dict[str, str]:
         except ContactoInvalido:
             log.warning("recordatorio_contacto_invalido canal=%s residente=%s", canal, residente.username)
             continue
-        if normalizado:
-            if canal == CANAL_WHATSAPP:
-                motivo = None
-                if len(normalizado) < 10:
-                    motivo = "sin_indicativo"
-                elif len(normalizado) == 12 and normalizado.startswith("57") and normalizado[2] != "3":
-                    motivo = "no_movil"
-                if motivo:
-                    log.warning(
-                        "recordatorio_contacto_invalido canal=%s residente=%s motivo=%s",
-                        canal,
-                        residente.username,
-                        motivo,
-                    )
-                    continue
-            destinos[canal] = normalizado if canal == CANAL_EMAIL else "+" + normalizado
+        if not normalizado:
+            log.warning("recordatorio_contacto_invalido canal=%s residente=%s", canal, residente.username)
+            continue
+        destinos[canal] = normalizado if canal == CANAL_EMAIL else "+" + normalizado
     return destinos
 
 
@@ -314,6 +302,10 @@ def _detalle_error(exc: Exception) -> str:
     """Detalle sin duplicar el destinatario que ya guarda `destinatario`."""
     if isinstance(exc, smtplib.SMTPRecipientsRefused):
         return "SMTPRecipientsRefused: destinatario rechazado"
+    if isinstance(exc, smtplib.SMTPException):
+        return f"SMTPException: {type(exc).__name__}"
+    if isinstance(exc, OSError):
+        return f"{type(exc).__name__}: error de red"
     return f"{type(exc).__name__}: {exc}"[:500]
 
 
@@ -360,10 +352,18 @@ def _reclamar(
     return filas
 
 
-def _marcar(db: Session, filas: list[NotificationLog], estado: str, error: str | None = None) -> None:
+def _marcar(
+    db: Session,
+    filas: list[NotificationLog],
+    estado: str,
+    error: str | None = None,
+    ahora: datetime | None = None,
+) -> None:
     for fila in filas:
         fila.estado = estado
         fila.error = error
+        if estado == ESTADO_ENVIADO and ahora is not None:
+            fila.enviado_at = ahora
     db.commit()
 
 
@@ -431,7 +431,8 @@ async def enviar_a_residente(
         except asyncio.CancelledError:
             # `to_thread` no interrumpe el envío: el hilo puede completarlo y
             # la fila queda en error; el día siguiente puede reintentar. Se
-            # evita dejar el reclamo eternamente en "intento en curso".
+            # intenta marcar; si la base también falla, el barrido siguiente
+            # reintenta la fila.
             try:
                 _marcar(db, filas, ESTADO_ERROR, "cancelado al apagar")
             except Exception:
@@ -447,7 +448,7 @@ async def enviar_a_residente(
                 type(exc).__name__,
             )
         else:
-            _marcar(db, filas, ESTADO_ENVIADO)
+            _marcar(db, filas, ESTADO_ENVIADO, ahora=utcnow())
             enviados += 1
             log.info("recordatorio_enviado canal=%s paquetes=%s residente=%s", canal, len(filas), residente.username)
     return enviados

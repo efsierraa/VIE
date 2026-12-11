@@ -44,6 +44,21 @@ def normalizar_email(valor: str | None) -> str | None:
     return correo
 
 
+def celular_para_whatsapp(cel: str | None) -> str | None:
+    """Celular listo para WhatsApp (sin +) o None si no sirve.
+
+    Los 10 dígitos colombianos deben empezar por 3 (móvil); el resto de
+    longitudes se acepta como internacional, salvo los 7-9 dígitos sin
+    indicativo.
+    """
+    digitos = normalizar_celular(cel)
+    if not digitos or len(digitos) < 10:
+        return None
+    if len(digitos) == 12 and digitos.startswith("57") and digitos[2] != "3":
+        return None
+    return digitos
+
+
 def normalizar_celular(cel: str | None) -> str | None:
     """Celular opcional: solo dígitos; 10 dígitos (colombiano) lleva prefijo 57.
 

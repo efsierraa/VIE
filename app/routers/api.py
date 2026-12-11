@@ -1421,18 +1421,24 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
         query = query.filter(Package.conjunto_id == conjunto_id)
     viejos = query.all()
     n = len(viejos)
-    # El log de avisos guarda el destinatario: se borra antes que su paquete,
-    # en lotes para no superar el límite de parámetros de SQLite. El orden deja
-    # la purga correcta aunque el FK con CASCADE no esté activo.
-    for inicio in range(0, len(viejos), 500):
-        ids = [p.id for p in viejos[inicio : inicio + 500]]
-        db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).delete(
-            synchronize_session=False
-        )
-    for p in viejos:
-        db.delete(p)
+    try:
+        # El log de avisos guarda el destinatario: se borra antes que su
+        # paquete, en lotes para no superar el límite de parámetros de SQLite.
+        # El orden deja la purga correcta aunque el FK con CASCADE no esté
+        # activo.
+        for inicio in range(0, len(viejos), 500):
+            ids = [p.id for p in viejos[inicio : inicio + 500]]
+            db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).delete(
+                synchronize_session=False
+            )
+        for p in viejos:
+            db.delete(p)
+        if n:
+            db.commit()
+    except Exception:
+        db.rollback()
+        raise
     if n:
-        db.commit()
         log.info("retencion_paquetes_purgados=%s meses=%s corte=%s", n, meses, corte.isoformat())
     return n
 
