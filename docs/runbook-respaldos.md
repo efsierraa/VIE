@@ -1,4 +1,4 @@
-# Respaldos Neon — runbook (un edificio, plan gratis)
+# Respaldos Neon — runbook (multi-conjunto, plan gratis)
 
 Neon gratis incluye restauración puntual (PITR). Este runbook suma un respaldo lógico verificable para evidencia SOC2.
 
@@ -15,11 +15,11 @@ Guarda el `.sql.gz` fuera del repo (disco admin + copia). Nombra con fecha. No s
 
 1. Crea una rama de Neon o una BD `neondb_test` vacía. Copia su connection string a `VIE_RESTORE_URL`.
 2. Restaura ahí, nunca sobre producción sin ventana acordada.
-3. Levanta la app apuntando a la restaurada y verifica: login admin, historial, una foto de paquete.
+3. Levanta la app apuntando a la restaurada y verifica: login con el código de un conjunto, historial, una foto de paquete. Si es una base migrada, confirma que cada conjunto conserva sus datos.
 4. Anota en `docs/respaldos-evidencia.md`: fecha, quién, tamaño, resultado, hallazgos.
 
 ## Qué cubre
 
 - Caída lógica (borrado accidental, migración mala): respaldo lógico + PITR de Neon.
 - Caída total: Render redeploya desde Git; la base se restaura desde el `.sql.gz` o PITR.
-- Lo que no cubre el plan gratis: RPO/RTO formales, réplicas, logs >7 días. Suficiente para un edificio. Si pasas a multi-edificio, sube de plan.
+- Lo que no cubre el plan gratis: RPO/RTO formales, réplicas, logs >7 días. Suficiente para una organización pequeña con pocos conjuntos. Si crece a muchas organizaciones o conjuntos, sube de plan.

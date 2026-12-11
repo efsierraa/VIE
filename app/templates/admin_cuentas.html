@@ -11,7 +11,7 @@
       <label>Apellidos <input name="apellidos" required></label>
     </div>
     <div class="row">
-      <label>Usuario <input name="username" required></label>
+      <label>Usuario <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" title="snake_case: minúsculas y dígitos, palabras separadas por un guion bajo" autocapitalize="none" spellcheck="false" placeholder="Ej: residente_301"></label>
       <label>Clave <input name="password" type="password" required minlength="8"></label>
     </div>
     <label>Rol
@@ -69,7 +69,7 @@
       {% if f_q or f_rol or f_estado %}<a class="button" href="/admin/cuentas">Limpiar</a>{% endif %}
     </div>
   </form>
-  <p class="hint">{{ total }} cuenta{{ "" if total == 1 else "s" }}{% if f_q or f_rol or f_estado %} (filtrado){% endif %} · página {{ pager_u.pagina }} · destino escribe torre y apto juntos: T4 1005, 4-1005</p>
+  <p class="hint">Cuentas de este conjunto (<code>{{ user.conjunto.code if user.conjunto else "sin conjunto" }}</code>): {{ total }} cuenta{{ "" if total == 1 else "s" }}{% if f_q or f_rol or f_estado %} (filtrado){% endif %} · página {{ pager_u.pagina }} · destino escribe torre y apto juntos: T4 1005, 4-1005</p>
   <div class="table-wrap">
   {% if users %}
   <table>

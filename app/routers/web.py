@@ -2,6 +2,7 @@ import base64
 import hashlib
 import io
 import logging
+import secrets
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlencode
@@ -11,9 +12,10 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import and_, false, func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.auth import (
+    SESSION_COOKIE,
     LoginRequired,
     PageForbidden,
     clear_pre2fa,
@@ -22,33 +24,52 @@ from app.auth import (
     current_user_or_none,
     destroy_session,
     enforce_admin_2fa,
+    etiqueta_totp,
+    hash_password,
+    leer_conjunto,
     read_pre2fa,
+    recordar_conjunto,
     require_page,
     verify_password,
 )
 from app.database import get_db
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
+    CODIGO_PLATAFORMA,
     MINUTOS_GRACIA_EDICION,
     PACKAGE_STATUS,
+    ROLE_SUPERADMIN,
     ROLES,
+    USUARIO_RE,
     VISIT_STATUS,
+    Conjunto,
     EditLog,
+    Invitation,
+    Organization,
     Package,
     PoolAccess,
-    Visit,
     User,
+    Visit,
 )
 from app.routers.api import parse_torre_apto, qr_data_uri, texto_recordatorio_paquetes
 from app.security import sign_package
+from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
 from app.utils import BOGOTA, format_duration, utcnow
 
 log = logging.getLogger("vie")
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 
-HOME = {"admin": "/admin", "guarda": "/guarda/paquetes", "residente": "/residente", "piscina": "/piscina"}
+HOME = {
+    "admin": "/admin",
+    "guarda": "/guarda/paquetes",
+    "residente": "/residente",
+    "piscina": "/piscina",
+    ROLE_SUPERADMIN: "/plataforma",
+}
 templates.env.globals["HOME"] = HOME  # el chip del usuario enlaza al inicio de su rol
+templates.env.globals["CODIGO_PATTERN"] = CODIGO_RE.pattern  # una sola regla: la del backend
+templates.env.globals["USUARIO_PATTERN"] = USUARIO_RE.pattern
 
 TIPO_LABEL = {"adulto": "Adulto", "nino": "Niño", "invitado": "Invitado"}  # el valor guardado es ASCII, la vista con ñ
 templates.env.globals["TIPO_LABEL"] = TIPO_LABEL
@@ -88,6 +109,9 @@ NAVEGACION = {
         ("inicio", "/admin", "Inicio"),
         ("cuentas", "/admin/cuentas", "Cuentas"),
         ("historial", "/admin/historial", "Historial"),
+    ],
+    ROLE_SUPERADMIN: [
+        ("plataforma", "/plataforma", "Plataforma"),
     ],
 }
 
@@ -146,22 +170,36 @@ def editable_paquete(p, user_id: int) -> bool:
     return utcnow() - p.created_at <= timedelta(minutes=MINUTOS_GRACIA_EDICION)
 
 
-def editados_en(db: Session, uuids: set) -> set:
+def editados_en(db: Session, uuids: set, conjunto_id: int) -> set:
     """Uuids de la página que tienen al menos una edición registrada."""
     if not uuids:
         return set()
-    return {row[0] for row in db.query(EditLog.entity_uuid).filter(EditLog.entity_uuid.in_(uuids)).all()}
+    return {
+        row[0]
+        for row in db.query(EditLog.entity_uuid)
+        .filter(EditLog.entity_uuid.in_(uuids), EditLog.conjunto_id == conjunto_id)
+        .all()
+    }
 
 
-def etiquetas_piscina(db: Session, filas: list) -> dict:
+def etiquetas_piscina(db: Session, filas: list, conjunto_id: int) -> dict:
     """Etiquetas legibles para las filas de piscina: persona, vínculo y destino."""
     ids = {f.resident_id for f in filas if f.resident_id}
     ids |= {f.entry_guard_id for f in filas if f.entry_guard_id}
     ids |= {f.exit_guard_id for f in filas if f.exit_guard_id}
-    usuarios = {u.id: u for u in db.query(User).filter(User.id.in_(ids)).all()} if ids else {}
+    usuarios = (
+        {u.id: u for u in db.query(User).filter(User.id.in_(ids), User.conjunto_id == conjunto_id).all()}
+        if ids
+        else {}
+    )
     acomp_ids = {f.acompanante_acceso_id for f in filas if f.persona_tipo == "nino" and f.acompanante_acceso_id}
     acomp_filas = (
-        {a.id: a for a in db.query(PoolAccess).filter(PoolAccess.id.in_(acomp_ids)).all()}
+        {
+            a.id: a
+            for a in db.query(PoolAccess)
+            .filter(PoolAccess.id.in_(acomp_ids), PoolAccess.conjunto_id == conjunto_id)
+            .all()
+        }
         if acomp_ids
         else {}
     )
@@ -226,19 +264,23 @@ def _persona_nombre(usuarios: dict, f) -> str:
     return residente.nombre_completo if residente else "—"
 
 
-def name_map(db: Session, visits: list[Visit]) -> dict[int, str]:
+def name_map(db: Session, visits: list[Visit], conjunto_id: int) -> dict[int, str]:
     ids = {v.resident_id for v in visits} | {v.entry_guard_id for v in visits} | {v.exit_guard_id for v in visits}
     ids.discard(None)
     if not ids:
         return {}
-    users = db.query(User).filter(User.id.in_(ids)).all()
+    users = db.query(User).filter(User.id.in_(ids), User.conjunto_id == conjunto_id).all()
     return {u.id: u.nombre_completo for u in users}
 
 
-def paquetes_con_nombres(db: Session, pkgs: list[Package]) -> list[dict]:
+def paquetes_con_nombres(db: Session, pkgs: list[Package], conjunto_id: int) -> list[dict]:
     """Paquetes + datos listos para las tablas: destinatario, cédula, foto y quién entregó."""
     ids = {p.resident_id for p in pkgs} | {p.delivered_by for p in pkgs if p.delivered_by}
-    usuarios = {u.id: u for u in db.query(User).filter(User.id.in_(ids)).all()} if ids else {}
+    usuarios = (
+        {u.id: u for u in db.query(User).filter(User.id.in_(ids), User.conjunto_id == conjunto_id).all()}
+        if ids
+        else {}
+    )
     out = []
     for p in pkgs:
         residente = usuarios.get(p.resident_id)
@@ -307,48 +349,119 @@ def home(request: Request, db: Session = Depends(get_db)):
     user = current_user_or_none(request, db)
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    return RedirectResponse(HOME[user.role], status_code=303)
+    return RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
 
 
 @router.get("/login", response_class=HTMLResponse)
-def login_page(request: Request, db: Session = Depends(get_db)):
+def login_page(
+    request: Request,
+    conjunto: str = "",
+    usuario: str = "",
+    db: Session = Depends(get_db),
+):
     user = current_user_or_none(request, db)
     if user:
-        return RedirectResponse(HOME[user.role], status_code=303)
-    return templates.TemplateResponse(request, "login.html", {"user": None})
+        return RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
+    codigo = normalizar_codigo(conjunto)
+    if not CODIGO_RE.fullmatch(codigo):
+        codigo = leer_conjunto(request)
+    response = templates.TemplateResponse(
+        request,
+        "login.html",
+        {"user": None, "conjunto": codigo, "username": usuario},
+    )
+    if request.cookies.get(SESSION_COOKIE):
+        # Sesión inválida (conjunto desactivado, usuario inactivo, token viejo):
+        # se borra para no arrastrarla en cada request.
+        destroy_session(response)
+    return response
+
+
+def _codigo_de(user: User) -> str:
+    """Código que se recuerda en la cookie: sale de la cuenta, no del formulario."""
+    if user.conjunto_id and user.conjunto is not None:
+        return user.conjunto.code
+    return CODIGO_PLATAFORMA if user.role == ROLE_SUPERADMIN else ""
+
+
+def _usuario_de_login(db: Session, codigo: str, username: str) -> User | None:
+    """Usuario que corresponde al código y nombre tecleados, o None.
+
+    Cualquier fallo —código inexistente, conjunto inactivo, usuario de otro
+    conjunto— devuelve el mismo None: el login no revela qué conjuntos existen."""
+    nombre = username.strip().lower()
+    if not nombre or not codigo:
+        return None
+    if codigo == CODIGO_PLATAFORMA:
+        user = (
+            db.query(User)
+            .filter(User.role == ROLE_SUPERADMIN, User.username == nombre, User.conjunto_id.is_(None))
+            .first()
+        )
+        return user if user and user.active else None
+    conjunto_actual = conjunto_por_codigo(db, codigo)
+    if conjunto_actual is None or not conjunto_actual.active:
+        return None
+    user = (
+        db.query(User)
+        .filter(
+            User.conjunto_id == conjunto_actual.id,
+            User.username == nombre,
+            User.role != ROLE_SUPERADMIN,
+        )
+        .first()
+    )
+    return user if user and user.active else None
 
 
 @router.post("/login")
 def login(
     request: Request,
+    conjunto: str = Form(...),
     username: str = Form(...),
     password: str = Form(...),
     db: Session = Depends(get_db),
 ):
     verificar_limite(request, "login", 10, 600)
-    user = db.query(User).filter(User.username == username.strip().lower()).first()
-    if user is None or not user.active or not verify_password(password, user.password_hash):
+    codigo = normalizar_codigo(conjunto)
+    user = _usuario_de_login(db, codigo, username)
+    if user is None or not verify_password(password, user.password_hash):
         registrar_intento(request, "login")
-        log.warning("login_fallido ip=%s usuario=%s", request.client.host if request.client else "?", username)
+        log.warning(
+            "login_fallido ip=%s conjunto=%s usuario=%s",
+            request.client.host if request.client else "?",
+            codigo,
+            username,
+        )
         return templates.TemplateResponse(
-            request, "login.html", {"user": None, "error": "Usuario o clave incorrectos"}
+            request,
+            "login.html",
+            {
+                "user": None,
+                "error": "Usuario o clave incorrectos",
+                "conjunto": codigo,
+                "username": username,
+            },
         )
     # 2FA activo se exige a cualquier rol. El flag solo permite desactivarlo
-    # para admin en tests; guarda/residente siempre lo conservan.
-    if user.totp_enabled and user.totp_secret and (user.role != "admin" or enforce_admin_2fa()):
-        log.info("login_pw_ok_2fa_pendiente usuario=%s", user.username)
+    # para admin y plataforma en tests; guarda/residente siempre lo conservan.
+    if user.totp_enabled and user.totp_secret and (
+        user.role not in ("admin", ROLE_SUPERADMIN) or enforce_admin_2fa()
+    ):
+        log.info("login_pw_ok_2fa_pendiente usuario=%s conjunto=%s", user.username, codigo)
         response = RedirectResponse("/login/2fa", status_code=303)
         create_pre2fa(response, user.id)
         return response
-    # SOC2 CC6.1: admin sin 2FA debe configurarlo
-    if user.role == "admin" and enforce_admin_2fa():
-        log.info("admin_sin_2fa_setup_requerido usuario=%s", user.username)
+    # SOC2 CC6.1: administración y plataforma sin 2FA deben configurarlo
+    if user.role in ("admin", ROLE_SUPERADMIN) and enforce_admin_2fa():
+        log.info("admin_sin_2fa_setup_requerido usuario=%s conjunto=%s", user.username, codigo)
         response = RedirectResponse("/login/2fa-setup", status_code=303)
         create_pre2fa(response, user.id)
         return response
-    log.info("login_ok usuario=%s", user.username)
-    response = RedirectResponse(HOME[user.role], status_code=303)
+    log.info("login_ok usuario=%s conjunto=%s", user.username, codigo)
+    response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
     create_session(response, user)
+    recordar_conjunto(response, _codigo_de(user))
     return response
 
 
@@ -358,8 +471,19 @@ def _pre2fa_user(request: Request, db: Session) -> User | None:
     uid = _read(request)
     if uid is None:
         return None
-    u = db.get(User, uid)
-    return u if u and u.active else None
+    u = (
+        db.query(User)
+        .options(joinedload(User.conjunto))
+        .filter(User.id == uid)
+        .first()
+    )
+    if u is None or not u.active:
+        return None
+    if u.role == ROLE_SUPERADMIN:
+        return u if u.conjunto_id is None else None
+    if u.conjunto_id is None or u.conjunto is None or not u.conjunto.active:
+        return None
+    return u
 
 
 @router.get("/login/2fa", response_class=HTMLResponse)
@@ -408,9 +532,10 @@ def login_2fa(
             request, "login_2fa.html", {"user": None, "error": "Código incorrecto"}
         )
     log.info("login_2fa_ok usuario=%s", user.username)
-    response = RedirectResponse(HOME[user.role], status_code=303)
+    response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
     create_session(response, user)
     clear_pre2fa(response)
+    recordar_conjunto(response, _codigo_de(user))
     return response
 
 
@@ -426,7 +551,7 @@ def login_2fa_setup_page(request: Request, db: Session = Depends(get_db)):
     if not user.totp_secret:
         user.totp_secret = _totp.generar_secreto()
         db.commit()
-    uri = _totp.uri_aprovisionamiento(user.totp_secret, user.username)
+    uri = _totp.uri_aprovisionamiento(user.totp_secret, etiqueta_totp(user))
     return templates.TemplateResponse(
         request,
         "login_2fa_setup.html",
@@ -451,7 +576,7 @@ def login_2fa_setup(
     if not user.totp_secret or not _totp.verificar(user.totp_secret, code):
         registrar_intento(request, "login-2fa")
         log.warning("setup_2fa_fallido usuario=%s", user.username)
-        uri = _totp.uri_aprovisionamiento(user.totp_secret or "", user.username)
+        uri = _totp.uri_aprovisionamiento(user.totp_secret or "", etiqueta_totp(user))
         return templates.TemplateResponse(
             request,
             "login_2fa_setup.html",
@@ -469,6 +594,7 @@ def login_2fa_setup(
     )
     create_session(response, user)
     clear_pre2fa(response)
+    recordar_conjunto(response, _codigo_de(user))
     return response
 
 
@@ -487,6 +613,179 @@ def acerca_page(request: Request, db: Session = Depends(get_db)):
         request,
         "acerca.html",
         {"user": user, "tabs": nav_de(user.role) if user else []},
+    )
+
+
+# --- Plataforma (superadministrador) -----------------------------------------
+
+
+@router.get("/plataforma", response_class=HTMLResponse)
+def plataforma_page(
+    request: Request,
+    user: User = Depends(require_page(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Organizaciones, conjuntos y sus administradores. Sin datos operativos."""
+    organizaciones = db.query(Organization).order_by(Organization.name).all()
+    cuentas_admin = (
+        db.query(User)
+        .filter(User.role == "admin", User.conjunto_id.isnot(None))
+        .order_by(User.username)
+        .all()
+    )
+    admins_por_conjunto: dict[int, list[User]] = {}
+    for cuenta in cuentas_admin:
+        admins_por_conjunto.setdefault(cuenta.conjunto_id, []).append(cuenta)
+    ids_admin = [cuenta.id for cuenta in cuentas_admin]
+    invitaciones = (
+        {i.user_id: i for i in db.query(Invitation).filter(Invitation.user_id.in_(ids_admin)).all()}
+        if ids_admin
+        else {}
+    )
+    ahora = utcnow()
+    conjuntos_por_org: dict[int, list[dict]] = {}
+    for conjunto in db.query(Conjunto).order_by(Conjunto.name).all():
+        pendientes = []
+        for cuenta in admins_por_conjunto.get(conjunto.id, []):
+            inv = invitaciones.get(cuenta.id)
+            viva = inv is not None and inv.used_at is None and inv.revoked_at is None
+            pendientes.append(
+                {
+                    "u": cuenta,
+                    "invitacion": inv,
+                    "pendiente": viva and inv.expires_at > ahora,
+                    "vencida": viva and inv.expires_at <= ahora,
+                }
+            )
+        conjuntos_por_org.setdefault(conjunto.organization_id, []).append(
+            {"c": conjunto, "admins": pendientes}
+        )
+    vista = [{"o": org, "conjuntos": conjuntos_por_org.get(org.id, [])} for org in organizaciones]
+    return templates.TemplateResponse(
+        request,
+        "plataforma.html",
+        {"user": user, "organizaciones": vista, "tabs": nav_de(ROLE_SUPERADMIN, "plataforma")},
+    )
+
+
+def _invitacion_valida(db: Session, token: str) -> Invitation | None:
+    """Invitación usable ahora: sin usar, vigente, de un admin en un conjunto activo."""
+    if not token:
+        return None
+    inv = (
+        db.query(Invitation)
+        .filter(Invitation.token_hash == hashlib.sha256(token.encode()).hexdigest())
+        .first()
+    )
+    if inv is None or inv.used_at is not None or inv.revoked_at is not None:
+        return None
+    if inv.expires_at <= utcnow():
+        return None
+    cuenta = inv.user
+    if cuenta is None or cuenta.role != "admin" or cuenta.conjunto_id is None:
+        return None
+    if cuenta.active:
+        # Quien ya puede entrar no necesita definir clave por enlace.
+        return None
+    conjunto_actual = cuenta.conjunto
+    if conjunto_actual is None or not conjunto_actual.active:
+        return None
+    return inv
+
+
+def _contexto_invitacion(inv: Invitation | None, token: str, error: str | None = None) -> dict:
+    return {
+        "user": None,
+        "tabs": [],
+        "token": token,
+        "invitacion": inv,
+        "conjunto": inv.user.conjunto if inv else None,
+        "username": inv.user.username if inv else "",
+        "error": error,
+    }
+
+
+@router.get("/invitacion/{token}", response_class=HTMLResponse)
+def invitacion_page(request: Request, token: str, db: Session = Depends(get_db)):
+    inv = _invitacion_valida(db, token)
+    if inv is None:
+        return templates.TemplateResponse(
+            request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
+        )
+    return templates.TemplateResponse(request, "invitacion.html", _contexto_invitacion(inv, token))
+
+
+@router.post("/invitacion/{token}")
+def invitacion_aceptar(
+    request: Request,
+    token: str,
+    clave: str = Form(...),
+    repetir: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    """Define la clave del admin invitado. Sin auto-login: pasa por 2FA."""
+    verificar_limite(request, "invitacion", 10, 600)
+    inv = _invitacion_valida(db, token)
+    if inv is None:
+        return templates.TemplateResponse(
+            request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
+        )
+    if len(clave.encode()) < 8:
+        error = "La clave debe tener al menos 8 caracteres"
+    elif len(clave.encode()) > 72:
+        error = "La clave no puede superar 72 bytes"
+    elif clave != repetir:
+        error = "Las claves no coinciden"
+    else:
+        error = None
+    if error:
+        registrar_intento(request, "invitacion")
+        return templates.TemplateResponse(
+            request, "invitacion.html", _contexto_invitacion(inv, token, error)
+        )
+    cuenta = inv.user
+    codigo = cuenta.conjunto.code
+    usuario_login = cuenta.username
+    # Dos UPDATE condicionales: la invitación solo se reclama si sigue libre y
+    # la cuenta solo se activa si sigue pendiente. Si dos envíos compiten, o si
+    # la desactivaron mientras tanto, uno falla y el enlace no se reutiliza.
+    reclamada = (
+        db.query(Invitation)
+        .filter(
+            Invitation.id == inv.id,
+            Invitation.used_at.is_(None),
+            Invitation.revoked_at.is_(None),
+        )
+        .update({Invitation.used_at: utcnow()}, synchronize_session="fetch")
+    )
+    if not reclamada:
+        db.rollback()
+        return templates.TemplateResponse(
+            request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
+        )
+    activada = (
+        db.query(User)
+        .filter(User.id == inv.user_id, User.active.is_(False))
+        .update(
+            {
+                User.password_hash: hash_password(clave),
+                User.active: True,
+                User.totp_secret: None,
+                User.totp_enabled: False,
+                User.totp_backup_hashes: None,
+            },
+            synchronize_session="fetch",
+        )
+    )
+    if not activada:
+        db.rollback()
+        return templates.TemplateResponse(
+            request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
+        )
+    db.commit()
+    log.info("invitacion_aceptada usuario=%s conjunto=%s", usuario_login, codigo)
+    return RedirectResponse(
+        f"/login?{urlencode({'conjunto': codigo, 'usuario': usuario_login})}", status_code=303
     )
 
 
@@ -564,14 +863,22 @@ def guarda_page(
     start_utc, _ = day_window_utc(today_local)
     ingresos, h_ant, h_sig = paginar(
         db.query(Visit)
-        .filter(Visit.entry_at.isnot(None), Visit.entry_at >= start_utc)
+        .filter(
+            Visit.conjunto_id == user.conjunto_id,
+            Visit.entry_at.isnot(None),
+            Visit.entry_at >= start_utc,
+        )
         .order_by(Visit.entry_at.desc()),
         _pagina(pagina_h),
         50,
     )
 
     # Visitas activas: dentro del edificio y con QR aún vigente
-    activas_q = db.query(Visit).filter(Visit.status == "dentro", Visit.expires_at > utcnow())
+    activas_q = db.query(Visit).filter(
+        Visit.conjunto_id == user.conjunto_id,
+        Visit.status == "dentro",
+        Visit.expires_at > utcnow(),
+    )
     q_a = q_activas.strip()
     if q_a:
         activas_q = activas_q.filter(Visit.visitor_name.ilike(f"%{q_a}%"))
@@ -583,11 +890,11 @@ def guarda_page(
         {
             "user": user,
             "visits": ingresos,
-            "names": name_map(db, list(ingresos) + list(activas)),
+            "names": name_map(db, list(ingresos) + list(activas), user.conjunto_id),
             "activas": activas,
             "f_q_activas": q_activas,
             "editables": {v.uuid for v in list(ingresos) + list(activas) if editable_visita(v, user.id)},
-            "editados": editados_en(db, {v.uuid for v in list(ingresos) + list(activas)}),
+            "editados": editados_en(db, {v.uuid for v in list(ingresos) + list(activas)}, user.conjunto_id),
             "pager_h": pager(_pagina(pagina_h), h_ant, h_sig, "/guarda", {}, "pagina_h"),
             "pager_a": pager(_pagina(pagina_a), a_ant, a_sig, "/guarda", {"q_activas": q_a}, "pagina_a"),
             "tabs": nav_de("guarda", "ingresos"),
@@ -610,8 +917,14 @@ def guarda_paquetes_page(
     guia_q = q.strip()[:40]
     today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
     start_utc, _ = day_window_utc(today_local)
-    pend_query = db.query(Package).filter(Package.status == "en_porteria")
-    ent_query = db.query(Package).filter(Package.delivered_at.isnot(None), Package.delivered_at >= start_utc)
+    pend_query = db.query(Package).filter(
+        Package.conjunto_id == user.conjunto_id, Package.status == "en_porteria"
+    )
+    ent_query = db.query(Package).filter(
+        Package.conjunto_id == user.conjunto_id,
+        Package.delivered_at.isnot(None),
+        Package.delivered_at >= start_utc,
+    )
     if guia_q:
         pend_query = pend_query.filter(Package.numero_guia.ilike(f"%{guia_q.upper()}%"))
         ent_query = ent_query.filter(Package.numero_guia.ilike(f"%{guia_q.upper()}%"))
@@ -625,8 +938,8 @@ def guarda_paquetes_page(
         _pagina(pagina_e),
         50,
     )
-    pend_items = paquetes_con_nombres(db, pendientes)
-    ent_items = paquetes_con_nombres(db, entregados_hoy)
+    pend_items = paquetes_con_nombres(db, pendientes, user.conjunto_id)
+    ent_items = paquetes_con_nombres(db, entregados_hoy, user.conjunto_id)
     return templates.TemplateResponse(
         request,
         "guarda_paquetes.html",
@@ -636,7 +949,7 @@ def guarda_paquetes_page(
             "entregados_hoy": ent_items,
             "q": guia_q,
             "editables": {i["p"].uuid for i in pend_items + ent_items if editable_paquete(i["p"], user.id)},
-            "editados": editados_en(db, {i["p"].uuid for i in pend_items + ent_items}),
+            "editados": editados_en(db, {i["p"].uuid for i in pend_items + ent_items}, user.conjunto_id),
             "pager_p": pager(_pagina(pagina), p_ant, p_sig, "/guarda/paquetes", {"q": guia_q}, "pagina"),
             "pager_e": pager(_pagina(pagina_e), e_ant, e_sig, "/guarda/paquetes", {"q": guia_q}, "pagina_e"),
             "tabs": nav_de("guarda", "paquetes"),
@@ -656,7 +969,9 @@ def piscina_page(
     q: str = "",
     db: Session = Depends(get_db),
 ):
-    abiertos = db.query(PoolAccess).filter(PoolAccess.exit_at.is_(None))
+    abiertos = db.query(PoolAccess).filter(
+        PoolAccess.conjunto_id == user.conjunto_id, PoolAccess.exit_at.is_(None)
+    )
     if q.strip():
         texto = q.strip()[:60]
         condiciones = []
@@ -671,6 +986,7 @@ def piscina_page(
                 u.id
                 for u in db.query(User.id)
                 .filter(
+                    User.conjunto_id == user.conjunto_id,
                     User.role == "residente",
                     or_(User.nombres.ilike(like), User.apellidos.ilike(like), User.username.ilike(like)),
                 )
@@ -687,13 +1003,13 @@ def piscina_page(
     start_utc, _ = day_window_utc(today_local)
     hoy, h_ant, h_sig = paginar(
         db.query(PoolAccess)
-        .filter(PoolAccess.entry_at >= start_utc)
+        .filter(PoolAccess.conjunto_id == user.conjunto_id, PoolAccess.entry_at >= start_utc)
         .order_by(PoolAccess.entry_at.desc()),
         _pagina(pagina_h),
         50,
     )
 
-    etiquetas = etiquetas_piscina(db, list(activos) + list(hoy))
+    etiquetas = etiquetas_piscina(db, list(activos) + list(hoy), user.conjunto_id)
     return templates.TemplateResponse(
         request,
         "piscina.html",
@@ -721,15 +1037,20 @@ def admin_page(
 ):
     today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
     start_utc, _ = day_window_utc(today_local)
+    cid = user.conjunto_id
     stats = {
-        "hoy": db.query(Visit).filter(Visit.entry_at.isnot(None), Visit.entry_at >= start_utc).count(),
-        "dentro": db.query(Visit).filter(Visit.status == "dentro").count(),
-        "pendientes": db.query(Visit).filter(Visit.status == "pendiente").count(),
-        "paquetes": db.query(Package).filter(Package.status == "en_porteria").count(),
-        "sin_residente": db.query(Package).filter(Package.tercero.is_(True), Package.status == "en_porteria").count(),
-        "sin_confirmar": db.query(Package).filter(Package.status == "entregado").count(),
-        "activos": db.query(User).filter(User.active.is_(True)).count(),
-        "piscina": db.query(PoolAccess).filter(PoolAccess.exit_at.is_(None)).count(),
+        "hoy": db.query(Visit)
+        .filter(Visit.conjunto_id == cid, Visit.entry_at.isnot(None), Visit.entry_at >= start_utc)
+        .count(),
+        "dentro": db.query(Visit).filter(Visit.conjunto_id == cid, Visit.status == "dentro").count(),
+        "pendientes": db.query(Visit).filter(Visit.conjunto_id == cid, Visit.status == "pendiente").count(),
+        "paquetes": db.query(Package).filter(Package.conjunto_id == cid, Package.status == "en_porteria").count(),
+        "sin_residente": db.query(Package)
+        .filter(Package.conjunto_id == cid, Package.tercero.is_(True), Package.status == "en_porteria")
+        .count(),
+        "sin_confirmar": db.query(Package).filter(Package.conjunto_id == cid, Package.status == "entregado").count(),
+        "activos": db.query(User).filter(User.conjunto_id == cid, User.active.is_(True)).count(),
+        "piscina": db.query(PoolAccess).filter(PoolAccess.conjunto_id == cid, PoolAccess.exit_at.is_(None)).count(),
     }
     return templates.TemplateResponse(
         request,
@@ -741,7 +1062,7 @@ def admin_page(
 @router.get("/cuenta", response_class=HTMLResponse)
 def cuenta_page(
     request: Request,
-    user: User = Depends(require_page("admin", "guarda", "residente")),
+    user: User = Depends(require_page("admin", "guarda", "residente", ROLE_SUPERADMIN)),
 ):
     """Mi cuenta: celular propio y cambio de clave, para todos los roles."""
     return templates.TemplateResponse(
@@ -764,7 +1085,7 @@ def admin_cuentas_page(
     pagina: str = "1",
     db: Session = Depends(get_db),
 ):
-    query = db.query(User).order_by(User.role, User.username)
+    query = db.query(User).filter(User.conjunto_id == user.conjunto_id).order_by(User.role, User.username)
     if q.strip():
         for token in q.strip().split():
             like = f"%{token}%"
@@ -844,7 +1165,7 @@ def admin_historial_page(
     visits = []
     pager_ingresos = pager(1, False, False, "/admin/historial", {}, "pagina_v")
     if ver_ingresos:
-        query = db.query(Visit).order_by(Visit.id.desc())
+        query = db.query(Visit).filter(Visit.conjunto_id == user.conjunto_id).order_by(Visit.id.desc())
         if fecha_dia:
             start_utc, end_utc = day_window_utc(fecha_dia)
             query = query.filter(Visit.entry_at.isnot(None), Visit.entry_at >= start_utc, Visit.entry_at <= end_utc)
@@ -864,7 +1185,7 @@ def admin_historial_page(
     pkgs = []
     pager_paquetes = pager(1, False, False, "/admin/historial", {}, "pagina_p")
     if ver_paquetes:
-        query = db.query(Package).order_by(Package.id.desc())
+        query = db.query(Package).filter(Package.conjunto_id == user.conjunto_id).order_by(Package.id.desc())
         if fecha_dia:
             start_utc, end_utc = day_window_utc(fecha_dia)
             query = query.filter(Package.created_at >= start_utc, Package.created_at <= end_utc)
@@ -888,14 +1209,14 @@ def admin_historial_page(
         pkgs, p_ant, p_sig = paginar(query, _pagina(pagina_p), 50)
         pager_paquetes = pager(_pagina(pagina_p), p_ant, p_sig, "/admin/historial", {"tipo": tipo, "fecha": fecha, "estado": estado, "q": q, "torre": torre, "apto": apto}, "pagina_p")
 
-    paquetes_hist = paquetes_con_nombres(db, pkgs) if pkgs else []
+    paquetes_hist = paquetes_con_nombres(db, pkgs, user.conjunto_id) if pkgs else []
     uids = {v.uuid for v in visits} | {i["p"].uuid for i in paquetes_hist}
-    editados = editados_en(db, uids)
+    editados = editados_en(db, uids, user.conjunto_id)
 
     filas_piscina = []
     pager_piscina = pager(1, False, False, "/admin/historial", {}, "pagina_s")
     if ver_piscina:
-        query = db.query(PoolAccess).order_by(PoolAccess.id.desc())
+        query = db.query(PoolAccess).filter(PoolAccess.conjunto_id == user.conjunto_id).order_by(PoolAccess.id.desc())
         if fecha_dia:
             start_utc, end_utc = day_window_utc(fecha_dia)
             query = query.filter(PoolAccess.entry_at >= start_utc, PoolAccess.entry_at <= end_utc)
@@ -910,6 +1231,7 @@ def admin_historial_page(
                     u.id
                     for u in db.query(User)
                     .filter(
+                        User.conjunto_id == user.conjunto_id,
                         User.role == "residente",
                         or_(User.nombres.ilike(like), User.apellidos.ilike(like), User.username.ilike(like)),
                     )
@@ -927,20 +1249,55 @@ def admin_historial_page(
 
     # Control de ediciones: qué cambió, quién y cuándo
     logs, ed_ant, ed_sig = paginar(
-        db.query(EditLog).order_by(EditLog.id.desc()),
+        db.query(EditLog).filter(EditLog.conjunto_id == user.conjunto_id).order_by(EditLog.id.desc()),
         _pagina(pagina_ed),
         25,
     )
     pager_ed = pager(_pagina(pagina_ed), ed_ant, ed_sig, "/admin/historial", {"tipo": tipo}, "pagina_ed")
     l_uuids = {l.entity_uuid for l in logs}
-    v_map = {v.uuid: v.visitor_name for v in db.query(Visit).filter(Visit.uuid.in_(l_uuids))} if l_uuids else {}
-    pkgs_map = {p.uuid: p for p in db.query(Package).filter(Package.uuid.in_(l_uuids))} if l_uuids else {}
+    v_map = (
+        {
+            v.uuid: v.visitor_name
+            for v in db.query(Visit).filter(Visit.conjunto_id == user.conjunto_id, Visit.uuid.in_(l_uuids))
+        }
+        if l_uuids
+        else {}
+    )
+    pkgs_map = (
+        {
+            p.uuid: p
+            for p in db.query(Package).filter(Package.conjunto_id == user.conjunto_id, Package.uuid.in_(l_uuids))
+        }
+        if l_uuids
+        else {}
+    )
     uid_residentes = {p.resident_id for p in pkgs_map.values() if not p.tercero and p.resident_id}
-    res_map = {u.id: u.nombre_completo for u in db.query(User).filter(User.id.in_(uid_residentes))} if uid_residentes else {}
-    cuentas_map = {
-        u.username: u.nombre_completo
-        for u in db.query(User).filter(User.username.in_(l_uuids))
-    } if l_uuids else {}
+    res_map = (
+        {
+            u.id: u.nombre_completo
+            for u in db.query(User).filter(User.conjunto_id == user.conjunto_id, User.id.in_(uid_residentes))
+        }
+        if uid_residentes
+        else {}
+    )
+    cuentas_map = (
+        {
+            u.username: u.nombre_completo
+            for u in db.query(User).filter(User.conjunto_id == user.conjunto_id, User.username.in_(l_uuids))
+        }
+        if l_uuids
+        else {}
+    )
+    # Las ediciones del propio conjunto (código, nombre, estado) las hace la
+    # plataforma; el admin las ve etiquetadas con el nombre del conjunto.
+    ids_conjunto = {
+        int(log.entity_uuid)
+        for log in logs
+        if log.entity_type == "conjunto" and log.entity_uuid.isdigit()
+    }
+    conjuntos_map = (
+        {c.id: c.name for c in db.query(Conjunto).filter(Conjunto.id.in_(ids_conjunto))} if ids_conjunto else {}
+    )
 
     def _etiqueta_paquete(p: Package) -> str:
         if p.tercero:
@@ -954,6 +1311,12 @@ def admin_historial_page(
     def _etiqueta_log(l: EditLog) -> str:
         if l.entity_type == "usuario":
             return f"Cuenta de {l.entity_uuid} — {cuentas_map.get(l.entity_uuid, '?')}"
+        if l.entity_type == "conjunto":
+            try:
+                cid = int(l.entity_uuid)
+            except (TypeError, ValueError):
+                return "Conjunto"
+            return f"Conjunto {conjuntos_map.get(cid, f'#{cid}')}"
         if l.entity_uuid in v_map:
             return "Visita de " + v_map[l.entity_uuid]
         if l.entity_uuid in pkgs_map:
@@ -971,13 +1334,13 @@ def admin_historial_page(
             "ver_ingresos": ver_ingresos,
             "ver_paquetes": ver_paquetes,
             "visits": visits,
-            "names": name_map(db, visits) if visits else {},
+            "names": name_map(db, visits, user.conjunto_id) if visits else {},
             "paquetes_hist": paquetes_hist,
             "pager_ingresos": pager_ingresos,
             "pager_paquetes": pager_paquetes,
             "ver_piscina": ver_piscina,
             "filas_piscina": filas_piscina,
-            "etiquetas_piscina": etiquetas_piscina(db, filas_piscina) if filas_piscina else {},
+            "etiquetas_piscina": etiquetas_piscina(db, filas_piscina, user.conjunto_id) if filas_piscina else {},
             "pager_piscina": pager_piscina,
             "editados": editados,
             "logs": logs,
@@ -1029,11 +1392,16 @@ def exportar_visitas(
     if quiere_ingresos:
         visits = (
             db.query(Visit)
-            .filter(Visit.entry_at.isnot(None), Visit.entry_at >= start_utc, Visit.entry_at <= end_utc)
+            .filter(
+                Visit.conjunto_id == user.conjunto_id,
+                Visit.entry_at.isnot(None),
+                Visit.entry_at >= start_utc,
+                Visit.entry_at <= end_utc,
+            )
             .order_by(Visit.entry_at)
             .all()
         )
-        names = name_map(db, visits)
+        names = name_map(db, visits, user.conjunto_id)
         hoja_base.title = "Ingresos"
         hoja_base.append(
             [
@@ -1070,24 +1438,46 @@ def exportar_visitas(
     if quiere_paquetes:
         pkgs = (
             db.query(Package)
-            .filter(Package.created_at >= start_utc, Package.created_at <= end_utc)
+            .filter(
+                Package.conjunto_id == user.conjunto_id,
+                Package.created_at >= start_utc,
+                Package.created_at <= end_utc,
+            )
             .order_by(Package.created_at)
             .all()
         )
         ids_pkg = {p.resident_id for p in pkgs} | {p.delivered_by for p in pkgs if p.delivered_by}
-        usuarios_pkg = {u.id: u for u in db.query(User).filter(User.id.in_(ids_pkg)).all()} if ids_pkg else {}
+        usuarios_pkg = (
+            {
+                u.id: u
+                for u in db.query(User).filter(User.conjunto_id == user.conjunto_id, User.id.in_(ids_pkg)).all()
+            }
+            if ids_pkg
+            else {}
+        )
         _hoja_paquetes(wb, pkgs, usuarios_pkg)
 
     if quiere_piscina:
         filas = (
             db.query(PoolAccess)
-            .filter(PoolAccess.entry_at >= start_utc, PoolAccess.entry_at <= end_utc)
+            .filter(
+                PoolAccess.conjunto_id == user.conjunto_id,
+                PoolAccess.entry_at >= start_utc,
+                PoolAccess.entry_at <= end_utc,
+            )
             .order_by(PoolAccess.entry_at)
             .all()
         )
-        et = etiquetas_piscina(db, filas)
+        et = etiquetas_piscina(db, filas, user.conjunto_id)
         ids_reg = {f.entry_guard_id for f in filas if f.entry_guard_id}
-        guardias = {u.id: u.nombre_completo for u in db.query(User).filter(User.id.in_(ids_reg)).all()} if ids_reg else {}
+        guardias = (
+            {
+                u.id: u.nombre_completo
+                for u in db.query(User).filter(User.conjunto_id == user.conjunto_id, User.id.in_(ids_reg)).all()
+            }
+            if ids_reg
+            else {}
+        )
         ws = wb.create_sheet("Piscina")
         ws.append(
             ["Fecha", "Persona", "Tipo", "Vínculo", "Residencia", "Entrada", "Salida", "Duración", "Registró"]

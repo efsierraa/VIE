@@ -11,10 +11,13 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
+from sqlalchemy.exc import OperationalError
 
 from app.database import Base, SessionLocal, engine
-from app.models import User
+from app.models import ROLE_SUPERADMIN, User
 from app.routers import api, web
+from app.tenancy import validar_codigo
+from app.utils import utcnow
 
 
 class _JsonFormatter(logging.Formatter):
@@ -52,6 +55,32 @@ def _relajar_full_name_legado(eng) -> bool:
     return True
 
 
+def _ampliar_entity_uuid(eng) -> bool:
+    """edit_logs.entity_uuid también guarda usernames e ids de conjunto, no solo uuids.
+
+    Un username puede llegar a 50 caracteres y la columna nació VARCHAR(36): en
+    Postgres el INSERT de auditoría fallaría para esos casos. Se amplía sin tocar
+    los datos; en SQLite no hay largo efectivo."""
+    if eng.dialect.name != "postgresql":
+        return False
+    col = next((c for c in inspect(eng).get_columns("edit_logs") if c["name"] == "entity_uuid"), None)
+    if col is None:
+        return False
+    largo = getattr(col["type"], "length", None)
+    if largo is None or largo >= 80:
+        return False
+    try:
+        with eng.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE edit_logs ALTER COLUMN entity_uuid TYPE VARCHAR(80)")
+    except OperationalError:
+        # Otro worker pudo ampliarla entre la inspección y el ALTER.
+        col = next((c for c in inspect(eng).get_columns("edit_logs") if c["name"] == "entity_uuid"), None)
+        largo = getattr(col["type"], "length", None) if col is not None else None
+        if largo is None or largo < 80:
+            raise
+    return True
+
+
 def _hay_indice_pool(conn) -> bool:
     """Verificación cruda del índice anti-duplicados de piscina (por dialecto)."""
     if engine.dialect.name == "postgresql":
@@ -67,9 +96,254 @@ def _hay_indice_pool(conn) -> bool:
     )
 
 
+def _agregar_columnas_conjunto_id() -> None:
+    """Agrega `conjunto_id` a las tablas operativas de una base vieja.
+
+    `create_all` no toca tablas existentes: en una base anterior a multi-conjunto
+    la columna falta y el ORM la pide en cada SELECT. Va antes de cualquier
+    consulta ORM de `_ensure_schema` por eso mismo."""
+    insp = inspect(engine)
+    for tabla in ("users", "visits", "packages", "pool_access", "edit_logs"):
+        if "conjunto_id" not in {c["name"] for c in insp.get_columns(tabla)}:
+            sentencia = (
+                f"ALTER TABLE {tabla} ADD COLUMN IF NOT EXISTS conjunto_id INTEGER"
+                if engine.dialect.name == "postgresql"
+                else f"ALTER TABLE {tabla} ADD COLUMN conjunto_id INTEGER"
+            )
+            try:
+                with engine.begin() as conn:
+                    conn.exec_driver_sql(sentencia)
+            except OperationalError:
+                # Otro worker agregó la columna entre la inspección y el ALTER.
+                if "conjunto_id" not in {c["name"] for c in inspect(engine).get_columns(tabla)}:
+                    raise
+        # El índice va aparte: si la columna la creó otro worker, igual se asegura.
+        with engine.begin() as conn:
+            conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS ix_{tabla}_conjunto_id ON {tabla} (conjunto_id)")
+
+
+def _sembrar_conjunto_legado() -> int | None:
+    """Conjunto por defecto para los datos viejos: el de menor id, sembrado si no hay.
+
+    Devuelve su id, o None si no hay ningún conjunto ni datos que migrar. Un
+    código inválido o reservado no se sustituye en silencio: el arranque falla."""
+    nombre_org = (os.environ.get("VIE_DEFAULT_ORG_NAME") or "Organización principal").strip()
+    nombre_conj = (os.environ.get("VIE_DEFAULT_CONJUNTO_NAME") or "Conjunto principal").strip()
+    try:
+        codigo = validar_codigo(os.environ.get("VIE_DEFAULT_CONJUNTO_CODE") or "principal")
+    except ValueError as e:
+        raise RuntimeError(f"VIE_DEFAULT_CONJUNTO_CODE no sirve para el conjunto por defecto: {e}")
+    with engine.begin() as conn:
+        fila = conn.execute(text("SELECT id FROM conjuntos ORDER BY id LIMIT 1")).first()
+        if fila is not None:
+            return fila[0]
+        org_id = conn.execute(
+            text("SELECT id FROM organizations WHERE lower(name) = lower(:n) ORDER BY id LIMIT 1"),
+            {"n": nombre_org},
+        ).scalar()
+        if org_id is None:
+            # ON CONFLICT: dos procesos levantando a la vez no duplican la organización.
+            conn.execute(
+                text(
+                    "INSERT INTO organizations (name, created_at) VALUES (:n, :c) "
+                    "ON CONFLICT (name) DO NOTHING"
+                ),
+                {"n": nombre_org, "c": utcnow()},
+            )
+            org_id = conn.execute(
+                text("SELECT id FROM organizations WHERE lower(name) = lower(:n) ORDER BY id LIMIT 1"),
+                {"n": nombre_org},
+            ).scalar()
+            if org_id is None:
+                raise RuntimeError(
+                    "No se pudo crear ni encontrar la organización por defecto "
+                    f"'{nombre_org}': revisa la tabla organizations."
+                )
+        conn.execute(
+            text(
+                "INSERT INTO conjuntos (organization_id, name, code, active, created_at) "
+                "VALUES (:o, :n, :k, :a, :c) ON CONFLICT DO NOTHING"
+            ),
+            {"o": org_id, "n": nombre_conj, "k": codigo, "a": True, "c": utcnow()},
+        )
+        fila = conn.execute(text("SELECT id FROM conjuntos ORDER BY id LIMIT 1")).first()
+        if fila is None:
+            choque = conn.execute(
+                text(
+                    "SELECT id, name, code FROM conjuntos "
+                    "WHERE lower(name) = lower(:n) OR lower(code) = :k OR organization_id = :o "
+                    "LIMIT 1"
+                ),
+                {"n": nombre_conj, "k": codigo, "o": org_id},
+            ).first()
+            if choque is not None:
+                raise RuntimeError(
+                    "El conjunto por defecto choca con uno existente: "
+                    f"id {choque[0]} ('{choque[1]}', código '{choque[2]}'). "
+                    "Ajusta VIE_DEFAULT_CONJUNTO_NAME o VIE_DEFAULT_CONJUNTO_CODE."
+                )
+            raise RuntimeError(
+                "No se pudo sembrar el conjunto por defecto y la tabla conjuntos sigue vacía; "
+                "revisa permisos y la tabla organizations."
+            )
+        _vie_log.info("conjunto_legado_sembrado org=%s conjunto=%s codigo=%s", nombre_org, nombre_conj, codigo)
+        return fila[0]
+
+
+def _filas_sin_conjunto() -> int:
+    """Cuántos datos operativos siguen sin conjunto (los que la app no puede servir)."""
+    with engine.begin() as conn:
+        return conn.execute(
+            text(
+                "SELECT (SELECT COUNT(*) FROM visits WHERE conjunto_id IS NULL)"
+                " + (SELECT COUNT(*) FROM packages WHERE conjunto_id IS NULL)"
+                " + (SELECT COUNT(*) FROM pool_access WHERE conjunto_id IS NULL)"
+                " + (SELECT COUNT(*) FROM edit_logs WHERE conjunto_id IS NULL)"
+                " + (SELECT COUNT(*) FROM users WHERE conjunto_id IS NULL AND role <> :rol)"
+            ),
+            {"rol": ROLE_SUPERADMIN},
+        ).scalar()
+
+
+def _migrar_multiconjunto() -> None:
+    """Migración idempotente a multi-conjunto: conjunto por defecto, relleno y unicidad.
+
+    `_ensure_schema` ya dejó las columnas `conjunto_id`; el orden obligatorio es
+    conjunto por defecto → rellenar → índices. Los datos existentes quedan en
+    “Organización principal / Conjunto principal” (configurables por entorno) y
+    ningún registro queda huérfano."""
+    pendientes = _filas_sin_conjunto()
+    if pendientes:
+        conjunto_id = _sembrar_conjunto_legado()
+        if conjunto_id is None:
+            raise RuntimeError(
+                "Hay datos sin conjunto y no se pudo sembrar el conjunto por defecto: "
+                "revisa VIE_DEFAULT_ORG_NAME, VIE_DEFAULT_CONJUNTO_NAME y VIE_DEFAULT_CONJUNTO_CODE."
+            )
+        # Nombres de tabla fijos en esta lista: no hay entrada externa en el SQL.
+        with engine.begin() as conn:
+            for tabla, condicion, extra in (
+                ("visits", "conjunto_id IS NULL", {}),
+                ("packages", "conjunto_id IS NULL", {}),
+                ("pool_access", "conjunto_id IS NULL", {}),
+                ("edit_logs", "conjunto_id IS NULL", {}),
+                ("users", "conjunto_id IS NULL AND role <> :rol", {"rol": ROLE_SUPERADMIN}),
+            ):
+                conn.execute(
+                    text(f"UPDATE {tabla} SET conjunto_id = :c WHERE {condicion}"),
+                    {"c": conjunto_id, **extra},
+                )
+        _vie_log.info("multiconjunto_backfill conjunto=%s filas=%s", conjunto_id, pendientes)
+
+    # Usuario único por conjunto: fuera el índice global de usuario. Drops e
+    # índice nuevo van en una sola transacción: nunca queda a medias.
+    restricciones = inspect(engine).get_unique_constraints("users")
+    indices = inspect(engine).get_indexes("users")
+    if engine.dialect.name != "postgresql":
+        for restriccion in restricciones:
+            if list(restriccion.get("column_names") or []) == ["username"]:
+                raise RuntimeError(
+                    "La base SQLite tiene una restricción única de tabla sobre users.username y "
+                    "no se puede quitar en caliente. Borra la base local (no hay datos de "
+                    "producción en SQLite) y vuelve a arrancar."
+                )
+    ya_compuesto = any(
+        indice.get("unique") and list(indice.get("column_names") or []) == ["conjunto_id", "username"]
+        for indice in indices
+    )
+    if not ya_compuesto:
+        # Un duplicado dentro del mismo conjunto impediría crear el índice y
+        # abortaría el arranque con un error del driver: se avisa con nombres.
+        with engine.begin() as conn:
+            duplicados = conn.execute(
+                text(
+                    "SELECT conjunto_id, username, COUNT(*) FROM users "
+                    "WHERE conjunto_id IS NOT NULL "
+                    "GROUP BY conjunto_id, username HAVING COUNT(*) > 1"
+                )
+            ).all()
+        if duplicados:
+            detalle = ", ".join(f"{usuario} (conjunto {cid})" for cid, usuario, _ in duplicados[:5])
+            raise RuntimeError(
+                "Hay usuarios repetidos dentro de un mismo conjunto y no se puede crear el "
+                f"índice único: {detalle}. Corrige o elimina los duplicados y vuelve a arrancar."
+            )
+    with engine.begin() as conn:
+        for restriccion in restricciones:
+            if list(restriccion.get("column_names") or []) != ["username"]:
+                continue
+            conn.exec_driver_sql(f'ALTER TABLE users DROP CONSTRAINT "{restriccion["name"]}"')
+        for indice in indices:
+            if not indice.get("unique") or list(indice.get("column_names") or []) != ["username"]:
+                continue
+            if indice.get("duplicates_constraint"):
+                # Índice implícito de una UNIQUE constraint: desaparece con ella.
+                continue
+            conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{indice["name"]}"')
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_conjunto_username ON users (conjunto_id, username)"
+        )
+
+    compuesto = any(
+        indice.get("unique") and list(indice.get("column_names") or []) == ["conjunto_id", "username"]
+        for indice in inspect(engine).get_indexes("users")
+    )
+    if not compuesto:
+        raise RuntimeError(
+            "No se pudo crear el índice único (conjunto_id, username); la base quedó sin la "
+            "unicidad por conjunto. Revisa permisos y vuelve a arrancar."
+        )
+
+    # Superadmins (conjunto_id NULL) no colisionan en el índice compuesto.
+    with engine.begin() as conn:
+        repetidos = conn.execute(
+            text(
+                "SELECT username FROM users WHERE conjunto_id IS NULL "
+                "GROUP BY username HAVING COUNT(*) > 1"
+            )
+        ).all()
+        if repetidos:
+            detalle = ", ".join(fila[0] for fila in repetidos[:5])
+            raise RuntimeError(
+                f"Hay superadministradores con el mismo usuario: {detalle}. Corrige los "
+                "duplicados y vuelve a arrancar."
+            )
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_superadmin_username "
+            "ON users (username) WHERE conjunto_id IS NULL"
+        )
+
+    # `pendientes` se recalcula en cada arranque: un INSERT manual con conjunto
+    # nulo lo hace verdadero y se rellena en este mismo arranque. Solo después de
+    # un backfill hace falta confirmar que no quedó nada suelto.
+    if pendientes and _filas_sin_conjunto():
+        raise RuntimeError(
+            "Quedaron datos operativos sin conjunto después de la migración; "
+            "revisa la base antes de arrancar la app."
+        )
+
+    # SQLite no puede imponer NOT NULL sin reconstruir la tabla; la aplicación no
+    # acepta nulos y Postgres sí lo exige en la base. Se evalúa tabla por tabla:
+    # una migración intermedia pudo dejar solo algunas sin NOT NULL.
+    if engine.dialect.name == "postgresql":
+        tablas = ("visits", "packages", "pool_access", "edit_logs")
+        nullable = {
+            tabla: next(
+                c["nullable"] for c in inspect(engine).get_columns(tabla) if c["name"] == "conjunto_id"
+            )
+            for tabla in tablas
+        }
+        if any(nullable.values()):
+            with engine.begin() as conn:
+                for tabla, permite_nulos in nullable.items():
+                    if permite_nulos:
+                        conn.exec_driver_sql(f"ALTER TABLE {tabla} ALTER COLUMN conjunto_id SET NOT NULL")
+
+
 def _ensure_schema():
     """Crea tablas y columnas nuevas sin borrar datos existentes."""
     Base.metadata.create_all(engine)
+    _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
     insp = inspect(engine)
     cols = {c["name"] for c in insp.get_columns("users")}
     faltantes = {"nombres", "apellidos"} - cols
@@ -85,6 +359,7 @@ def _ensure_schema():
                 u.apellidos = partes[1] if len(partes) > 1 else "-"
             db.commit()
     _relajar_full_name_legado(engine)
+    _ampliar_entity_uuid(engine)
     pkg_cols = {c["name"] for c in insp.get_columns("packages")}
     if "tercero" not in pkg_cols:
         # Postgres exige FALSE en un BOOLEAN; SQLite acepta 0
@@ -129,6 +404,10 @@ def _ensure_schema():
             conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN numero_guia VARCHAR(40)")
             conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_packages_numero_guia ON packages (numero_guia)")
     usr_cols = {c["name"] for c in insp.get_columns("users")}
+    if "revoked_at" not in {c["name"] for c in insp.get_columns("invitations")}:
+        # La tabla nació en esta versión; una base intermedia puede no tenerla.
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE invitations ADD COLUMN revoked_at TIMESTAMP")
     if "celular" not in usr_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN celular VARCHAR(20)")
@@ -176,6 +455,15 @@ def _ensure_schema():
             limpiados,
             _hay_indice_pool(conn),
         )
+    _migrar_multiconjunto()
+
+
+def preparar_esquema() -> None:
+    """Punto de entrada público para scripts de operación: crea y migra el esquema.
+
+    `_ensure_schema` es el nombre interno que usa el arranque; los scripts no
+    dependen de un símbolo privado."""
+    _ensure_schema()
 
 
 def _verificar_secreto() -> None:

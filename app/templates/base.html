@@ -14,7 +14,12 @@
   <a class="brand" href="/">VIE</a>
   <nav>
     {% if user %}
-    <a class="chip role-{{ user.role }}" href="{{ HOME[user.role] }}" title="Ir al inicio">{{ user.nombre_completo }} · {{ user.role }}</a>
+    {% if user.role == "superadmin" %}
+    <span class="chip role-superadmin" title="Superadministración">Plataforma</span>
+    {% elif user.conjunto %}
+    <span class="chip conjunto" title="Conjunto">{{ user.conjunto.organization.name if user.conjunto.organization else "—" }} · {{ user.conjunto.name }}</span>
+    {% endif %}
+    <a class="chip role-{{ user.role }}" href="{{ HOME.get(user.role, '/acerca') }}" title="Ir al inicio">{{ user.nombre_completo }} · {{ user.role }}</a>
     <a class="link" href="/cuenta">Mi perfil</a>
     <a class="link" href="/logout">Salir</a>
     {% endif %}

@@ -99,12 +99,16 @@ def test_celular_invalido_rechazado(client):
 def test_paginacion_y_busqueda_de_cuentas(client):
     from app.auth import hash_password
 
+    from conftest import conjunto_test_id
+
+    conjunto_id = conjunto_test_id()
     db = SessionLocal()
     for i in range(1, 56):
         nombre = f"Masiva{i:03d}"
         if not db.query(User).filter(User.username == f"masiva{i:03d}").first():
             db.add(
                 User(
+                    conjunto_id=conjunto_id,
                     username=f"masiva{i:03d}",
                     password_hash=hash_password("clave123"),
                     nombres=nombre,
@@ -148,10 +152,14 @@ def test_filtro_cuentas_por_rol_y_estado(client):
     login(client, "admin1")
     from app.auth import hash_password
 
+    from conftest import conjunto_test_id
+
+    conjunto_id = conjunto_test_id()
     with SessionLocal() as db:
         if not db.query(User).filter(User.username == "inactiva1").first():
             db.add(
                 User(
+                    conjunto_id=conjunto_id,
                     username="inactiva1",
                     password_hash=hash_password("clave123"),
                     nombres="Cuenta",
@@ -161,8 +169,8 @@ def test_filtro_cuentas_por_rol_y_estado(client):
                 )
             )
             db.commit()
-        esperadas_guardas = db.query(User).filter(User.role == "guarda").count()
-        esperadas_inactivas = db.query(User).filter(User.active.is_(False)).count()
+        esperadas_guardas = db.query(User).filter(User.conjunto_id == conjunto_id, User.role == "guarda").count()
+        esperadas_inactivas = db.query(User).filter(User.conjunto_id == conjunto_id, User.active.is_(False)).count()
 
     page = client.get("/admin/cuentas?rol=guarda").text
     assert f"{esperadas_guardas} cuentas (filtrado)" in page
@@ -191,3 +199,34 @@ def test_filtro_persiste_en_paginacion(client):
     page = client.get("/admin/cuentas?rol=residente&pagina=2").text
     assert "rol=residente" in page  # el paginador conserva el filtro
     assert "pagina=1" in page
+
+
+def test_usuario_snake_case(client):
+    """El alta acepta snake_case y rechaza guiones, puntos y separadores dobles."""
+    login(client, "admin1")
+
+    def alta(usuario: str):
+        return client.post(
+            "/api/users",
+            json={
+                "nombres": "Cuenta",
+                "apellidos": "Snake",
+                "username": usuario,
+                "password": "clave123",
+                "role": "guarda",
+            },
+        )
+
+    for usuario in ("mal-nombre", "mal.nombre", "doble__guion", "_inicio", "1inicio"):
+        r = alta(usuario)
+        assert r.status_code == 400, usuario
+        assert "snake_case" in r.json()["detail"]
+
+    # las mayúsculas se normalizan a minúsculas
+    r = alta("Cuenta_Snake")
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        creada = db.query(User).filter(User.username == "cuenta_snake").first()
+        assert creada is not None
+        uid = creada.id
+    assert client.delete(f"/api/users/{uid}").status_code == 200

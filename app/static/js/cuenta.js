@@ -10,7 +10,7 @@ form.addEventListener("submit", async e => {
 });
 
 const celForm = document.getElementById("cel-form");
-celForm.addEventListener("submit", async e => {
+if (celForm) celForm.addEventListener("submit", async e => {
   e.preventDefault();
   const celular = celForm.querySelector("input[name=celular]").value.trim();
   const r = await fetch("/api/perfil", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({celular})});
@@ -31,7 +31,7 @@ celForm.addEventListener("submit", async e => {
   const j = await r.json();
   estado.textContent = j.enabled
     ? `Activo · códigos de respaldo restantes: ${j.respaldos_restantes}`
-    : "Inactivo. Actívalo para proteger tu cuenta (obligatorio para administración).";
+    : "Inactivo. Actívalo para proteger tu cuenta (obligatorio para administración y plataforma).";
   btnRegen.hidden = !j.enabled;
   btnIniciar.textContent = j.enabled ? "Reconfigurar segundo factor" : "Activar segundo factor";
   btnIniciar.onclick = async () => {

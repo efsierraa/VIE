@@ -32,7 +32,7 @@ def test_usuario_cambia_su_clave(client):
     assert r.status_code == 200
 
     # vuelve a entrar con la clave nueva
-    r = client.post("/login", data={"username": "cambiapw", "password": "nueva123"}, follow_redirects=False)
+    r = client.post("/login", data={"conjunto": "test", "username": "cambiapw", "password": "nueva123"}, follow_redirects=False)
     assert r.status_code == 303
 
 

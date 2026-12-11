@@ -1,6 +1,6 @@
-# 2FA para administración — activar y usar
+# 2FA para administración y plataforma — activar y usar
 
-Admin exige segundo factor (TOTP, 6 dígitos cada 30 s). Sin él no entras a `/admin`.
+Administración y plataforma exigen segundo factor (TOTP, 6 dígitos cada 30 s). Sin él no entras a `/admin` ni a `/plataforma`.
 
 ## Primera vez (activar)
 
@@ -37,9 +37,11 @@ Tienes 5 intentos cada 5 min. Al 6.º verás `429`. Espera y reintenta.
 
 ## Reglas
 
-- Admin no puede desactivar el 2FA. La API `POST /api/me/2fa/disable` lo rechaza con `400`.
+- Ni administración ni plataforma pueden desactivar el 2FA. La API `POST /api/me/2fa/disable` lo rechaza con `400`.
 - Guarda y residente: opcional, mismo flujo desde **Mi perfil**.
+- Si la plataforma regenera la invitación de un admin activo, la cuenta queda pendiente y pierde su 2FA: al entrar tendrá que configurarlo otra vez.
 - El secreto vive en `users.totp_secret`. Solo se crea al iniciar el setup. Se activa con `totp_enabled = true` tras verificar un código.
+- La cuenta se registra en tu app como `usuario@código-del-conjunto`. Si la plataforma cambia ese código, el nombre que muestra la app cambia en la próxima reconfiguración; el secreto y los códigos ya generados siguen sirviendo.
 - Pre-sesión 2FA: cookie `vie_pre2fa`, 5 min, HttpOnly, SameSite=Lax. No autoriza nada. Solo te lleva a `/login/2fa` o `/login/2fa-setup`.
 - Eventos en el log: `admin_sin_2fa_setup_requerido`, `setup_2fa_ok`, `login_2fa_ok`, `login_2fa_fallido`, `2fa_respaldo_regenerado`.
 
@@ -48,13 +50,14 @@ Tienes 5 intentos cada 5 min. Al 6.º verás `429`. Espera y reintenta.
 | Síntoma | Qué hacer |
 |---|---|
 | Código siempre inválido | Revisa la hora del teléfono (TOTP exige reloj exacto). Hay tolerancia ±30 s. Prueba el siguiente código. |
-| Perdí el teléfono y no tengo respaldos | Pide a otro admin que en **Cuentas** pulse **2FA** en tu fila e indique el motivo. Queda en log (`2fa_reiniciado`) y en el control de ediciones (`/admin/historial`). En tu próximo login repites la activación. Vía API: `POST /api/users/{id}/2fa/reset {"motivo": "…"}`. |
+| Perdí el teléfono y no tengo respaldos (administración de conjunto) | Pide a otro admin que en **Cuentas** pulse **2FA** en tu fila e indique el motivo. Queda en log (`2fa_reiniciado`) y en el control de ediciones (`/admin/historial`). En tu próximo login repites la activación. Vía API: `POST /api/users/{id}/2fa/reset {"motivo": "…"}`. |
+| Perdí el teléfono y no tengo respaldos (superadministrador de plataforma) | No hay otro admin que te reinicie: ejecuta en el servidor `seed_platform.py --reset-2fa --usuario <usuario>` y activa el segundo factor al entrar. |
 | Veo `429 Demasiados intentos` | Espera 5 min. Son 5 intentos por ventana para `/login/2fa`. |
 | QR no carga | Usa el secreto manual. Si persiste, revisa `/static` y CSP. |
 
 ## Desactivar en tests
 
-Solo para tests: `VIE_ENFORCE_ADMIN_2FA=0`. En producción siempre `1` (valor por defecto).
+Solo para tests: `VIE_ENFORCE_ADMIN_2FA=0`. Aplica a administración y a plataforma. En producción siempre `1` (valor por defecto).
 
 ## Probarlo
 

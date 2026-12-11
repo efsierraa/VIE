@@ -378,12 +378,17 @@ def test_migracion_limpia_duplicados_y_bloquea_nuevos(client):
     índice único bloquea todo reintento que llegue hasta la BD, aunque dos
     peticiones competan por insertar."""
     db = SessionLocal()
-    rid = db.query(User).filter(User.username == "residente2").first().id
-    adulto = PoolAccess(persona_tipo="adulto", resident_id=rid, tower="2", apartment="202")
+    # Otro test pudo ejecutar ya la migración y dejar el índice creado; el
+    # duplicado histórico solo puede existir antes del índice.
+    db.connection().exec_driver_sql("DROP INDEX IF EXISTS uq_pool_nino_abierto")
+    residente = db.query(User).filter(User.username == "residente2").first()
+    rid = residente.id
+    cid = residente.conjunto_id
+    adulto = PoolAccess(conjunto_id=cid, persona_tipo="adulto", resident_id=rid, tower="2", apartment="202")
     db.add(adulto)
     db.flush()
-    original = PoolAccess(persona_tipo="nino", resident_id=rid, acompanante_acceso_id=adulto.id, menor_nombre="Duplicado Test", tower="2", apartment="202")
-    gemelo = PoolAccess(persona_tipo="nino", resident_id=rid, acompanante_acceso_id=adulto.id, menor_nombre="Duplicado Test", tower="2", apartment="202")
+    original = PoolAccess(conjunto_id=cid, persona_tipo="nino", resident_id=rid, acompanante_acceso_id=adulto.id, menor_nombre="Duplicado Test", tower="2", apartment="202")
+    gemelo = PoolAccess(conjunto_id=cid, persona_tipo="nino", resident_id=rid, acompanante_acceso_id=adulto.id, menor_nombre="Duplicado Test", tower="2", apartment="202")
     db.add_all([original, gemelo])
     db.commit()
     id_viejo, id_nuevo = original.id, gemelo.id
@@ -395,7 +400,7 @@ def test_migracion_limpia_duplicados_y_bloquea_nuevos(client):
     quedan = db.query(PoolAccess).filter(PoolAccess.menor_nombre == "Duplicado Test").all()
     assert [f.id for f in quedan] == [id_viejo]
     with pytest.raises(Exception):
-        db.add(PoolAccess(persona_tipo="nino", resident_id=rid, acompanante_acceso_id=adulto.id, menor_nombre="Duplicado Test", tower="2", apartment="202"))
+        db.add(PoolAccess(conjunto_id=cid, persona_tipo="nino", resident_id=rid, acompanante_acceso_id=adulto.id, menor_nombre="Duplicado Test", tower="2", apartment="202"))
         db.commit()
     db.rollback()
     db.close()
@@ -490,10 +495,12 @@ def test_export_piscina(client):
 
 def test_paginacion_activos_piscina(client):
     db = SessionLocal()
-    rid = db.query(User).filter(User.username == "residente1").first().id
+    residente = db.query(User).filter(User.username == "residente1").first()
+    rid = residente.id
     for i in range(1, 32):
         db.add(
             PoolAccess(
+                conjunto_id=residente.conjunto_id,
                 persona_tipo="adulto",
                 resident_id=rid,
                 tower="1",

@@ -52,8 +52,10 @@ def test_acerca_primera_persona(client):
 def _paquete_legacy(client) -> str:
     """Paquete tercero creado 'antes' de la función QR: nace sin código corto."""
     db = SessionLocal()
-    gid = db.query(User).filter(User.username == "guarda1").first().id
+    guarda = db.query(User).filter(User.username == "guarda1").first()
+    gid = guarda.id
     p = Package(
+        conjunto_id=guarda.conjunto_id,
         uuid="legacy-qr-0001",
         resident_id=gid,
         tercero=True,
@@ -134,8 +136,10 @@ def test_leyenda_omite_codigo_cuando_no_existe(client):
     import uuid as uuid_mod
 
     db = SessionLocal()
-    gid = db.query(User).filter(User.username == "guarda1").first().id
+    guarda = db.query(User).filter(User.username == "guarda1").first()
+    gid = guarda.id
     pkg = Package(
+        conjunto_id=guarda.conjunto_id,
         uuid=str(uuid_mod.uuid4()),
         resident_id=gid,
         tercero=True,

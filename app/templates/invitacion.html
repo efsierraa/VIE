@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ "Enlace no válido" if not invitacion else "Define tu clave" }} — VIE{% endblock %}
+{% block content %}
+<section class="card narrow">
+  {% if not invitacion %}
+  <h1>Enlace no válido</h1>
+  <p class="hint">Este enlace se usó, venció o fue revocado. Pide a la plataforma que genere uno nuevo.</p>
+  <p><a href="/login">Ir a ingresar</a></p>
+  {% else %}
+  <h1>Define tu clave</h1>
+  <p class="hint">Cuenta <strong>{{ username }}</strong> · conjunto <strong>{{ conjunto.name }}</strong> (<code>{{ conjunto.code }}</code>).</p>
+  {% if error %}<p class="alert error">{{ error }}</p>{% endif %}
+  <form id="invitacion-form" method="post" action="/invitacion/{{ token }}" class="form">
+    <label>Clave <input name="clave" type="password" required minlength="8" autocomplete="new-password" autofocus></label>
+    <label>Repetir clave <input name="repetir" type="password" required minlength="8" autocomplete="new-password"></label>
+    <p class="hint">Entre 8 y 72 bytes: una letra acentuada ocupa 2.</p>
+    <button type="submit">Guardar clave</button>
+  </form>
+  <p class="hint">Después entrarás con el código <code>{{ conjunto.code }}</code> y tu usuario. La verificación en dos pasos se activa al entrar.</p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ estatico('/static/js/invitacion.js') }}" defer></script>
+{% endblock %}
