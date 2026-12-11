@@ -4,14 +4,15 @@
 
 const CLAVE_INVITACION = "vie_invitacion";
 
-function esc(texto) {
-  const mapa = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"};
-  return String(texto).replace(/[&<>"']/g, c => mapa[c]);
-}
-
 function idValido(valor) {
   const numero = Number(valor);
   return Number.isInteger(numero) && numero > 0 ? numero : null;
+}
+
+function idObligatorio(valor) {
+  const id = idValido(valor);
+  if (!id) alert("No se pudo identificar el registro. Recarga la página.");
+  return id;
 }
 
 async function pedir(url, metodo, cuerpo) {
@@ -24,6 +25,11 @@ async function pedir(url, metodo, cuerpo) {
     });
   } catch (error) {
     alert("No se pudo conectar con el servidor");
+    return null;
+  }
+  if (respuesta.status === 401 || respuesta.status === 403) {
+    // Sesión vencida o permiso perdido: recargar lleva al login o al 403 real.
+    location.reload();
     return null;
   }
   const datos = await respuesta.json().catch(() => ({}));
@@ -41,20 +47,25 @@ async function guardar(url, metodo, cuerpo) {
 }
 
 function mostrarInvitacion(ruta) {
-  if (!ruta) return;
+  // Solo rutas relativas propias: nada de esquemas ni hosts externos.
+  if (typeof ruta !== "string" || !ruta.startsWith("/") || ruta.startsWith("//")) return;
   const caja = document.getElementById("invitacion-box");
   const enlace = document.getElementById("invitacion-url");
   if (!caja || !enlace) return;
+  const ancla = document.createElement("a");
+  ancla.className = "link-largo";
+  ancla.href = ruta;
+  ancla.textContent = location.origin + ruta;
+  enlace.replaceChildren(ancla);
   caja.dataset.ruta = ruta;
   caja.hidden = false;
-  enlace.innerHTML = `<a class="link-largo" href="${esc(ruta)}">${esc(location.origin + ruta)}</a>`;
   caja.scrollIntoView({block: "center"});
 }
 
 // Tras crear o renovar la invitación se recarga para que la tabla de admins
 // refleje el estado pendiente; el enlace sobrevive a la recarga en sessionStorage.
 function entregarInvitacion(ruta) {
-  if (!ruta) return;
+  if (typeof ruta !== "string" || !ruta.startsWith("/")) return;
   try {
     sessionStorage.setItem(CLAVE_INVITACION, ruta);
     location.reload();
@@ -77,8 +88,8 @@ const pendiente = tomarPendiente();
 if (pendiente) mostrarInvitacion(pendiente);
 
 document.addEventListener("submit", async evento => {
-  const form = evento.target.closest("form[data-accion]");
-  if (!form) return;
+  const form = evento.target instanceof Element ? evento.target : null;
+  if (!form || !form.matches("form[data-accion]")) return;
   evento.preventDefault();
   const datos = Object.fromEntries(new FormData(form).entries());
 
@@ -88,7 +99,7 @@ document.addEventListener("submit", async evento => {
   }
 
   if (form.dataset.accion === "conjunto") {
-    const orgId = idValido(form.dataset.org);
+    const orgId = idObligatorio(form.dataset.org);
     if (!orgId) return;
     await guardar("/api/plataforma/conjuntos", "POST", {
       organization_id: orgId,
@@ -99,18 +110,21 @@ document.addEventListener("submit", async evento => {
   }
 
   if (form.dataset.accion === "editar-conjunto") {
-    const conjuntoId = idValido(form.dataset.id);
+    const conjuntoId = idObligatorio(form.dataset.id);
     if (!conjuntoId) return;
-    await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", {
-      nombre: datos.nombre,
-      codigo: datos.codigo,
-      activo: datos.activo === "on"
-    });
+    const estabaActivo = form.dataset.activo === "1";
+    const quedaActivo = datos.activo === "on";
+    if (estabaActivo && !quedaActivo &&
+        !confirm("Desmarcar «Activo» desactiva el conjunto y corta el acceso de todos sus usuarios. ¿Guardar igual?")) return;
+    // El estado solo viaja si cambió: editar el nombre no desactiva nada.
+    const cuerpo = {nombre: datos.nombre, codigo: datos.codigo};
+    if (estabaActivo !== quedaActivo) cuerpo.activo = quedaActivo;
+    await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", cuerpo);
     return;
   }
 
   if (form.dataset.accion === "admin") {
-    const conjuntoId = idValido(form.dataset.conjunto);
+    const conjuntoId = idObligatorio(form.dataset.conjunto);
     if (!conjuntoId) return;
     const respuesta = await pedir(`/api/plataforma/conjuntos/${conjuntoId}/admins`, "POST", {
       nombres: datos.nombres,
@@ -123,33 +137,39 @@ document.addEventListener("submit", async evento => {
 });
 
 document.addEventListener("click", async evento => {
-  const boton = evento.target.closest("button[data-accion]");
+  const origen = evento.target instanceof Element ? evento.target : null;
+  const boton = origen ? origen.closest("button[data-accion]") : null;
   if (!boton) return;
-  const registroId = idValido(boton.dataset.id);
 
   if (boton.dataset.accion === "estado-conjunto") {
-    if (!registroId) return;
+    const conjuntoId = idObligatorio(boton.dataset.id);
+    if (!conjuntoId) return;
     const activar = boton.dataset.activo === "1";
     const pregunta = activar
       ? "¿Activar este conjunto? Sus usuarios podrán entrar de nuevo."
       : "¿Desactivar este conjunto? Bloquea el login y las sesiones abiertas de sus usuarios; los datos quedan intactos.";
     if (!confirm(pregunta)) return;
-    await guardar(`/api/plataforma/conjuntos/${registroId}`, "PATCH", {activo: activar});
+    await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", {activo: activar});
     return;
   }
 
   if (boton.dataset.accion === "estado-admin") {
-    if (!registroId) return;
+    const adminId = idObligatorio(boton.dataset.id);
+    if (!adminId) return;
     const activar = boton.dataset.activo === "1";
     if (!activar && !confirm("¿Desactivar esta cuenta de administración? Su enlace pendiente queda revocado.")) return;
-    await guardar(`/api/plataforma/admins/${registroId}/estado`, "PATCH", {activo: activar});
+    await guardar(`/api/plataforma/admins/${adminId}/estado`, "PATCH", {activo: activar});
     return;
   }
 
   if (boton.dataset.accion === "invitar") {
-    if (!registroId) return;
-    if (!confirm("Se invalida el enlace anterior y la cuenta vuelve a estado pendiente. ¿Continuar?")) return;
-    const respuesta = await pedir(`/api/plataforma/admins/${registroId}/invitacion`, "POST", {});
+    const adminId = idObligatorio(boton.dataset.id);
+    if (!adminId) return;
+    const aviso = boton.dataset.activo === "0"
+      ? "Se invalida el enlace anterior; la cuenta queda pendiente y pierde el segundo factor (2FA). ¿Continuar?"
+      : "Se invalida el enlace anterior y se genera uno nuevo. ¿Continuar?";
+    if (!confirm(aviso)) return;
+    const respuesta = await pedir(`/api/plataforma/admins/${adminId}/invitacion`, "POST", {});
     if (respuesta) entregarInvitacion(respuesta.invitacion_url);
   }
 });
