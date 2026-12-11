@@ -37,8 +37,8 @@
         </select>
       </label>
       <label>Buscar
-        <input name="q" value="{{ f_q }}" placeholder="Palabras a buscar">
-        <span class="campo-ayuda">Visitante, destino, descripción o guía</span>
+        <input name="q" id="filtro-q" aria-describedby="filtro-q-ayuda" value="{{ f_q }}" placeholder="Palabras a buscar">
+        <span class="campo-ayuda" id="filtro-q-ayuda">Visitante, destino, descripción o guía</span>
       </label>
     </div>
     <div class="row">
@@ -48,9 +48,8 @@
   </form>
 
   <form method="get" action="/admin/exportar" class="form filters exportar-historial">
-    <input type="hidden" name="tipo" value="{{ tipo }}">
     <h2>Exportar a Excel</h2>
-    <p class="hint">Elige los datos y el rango de fechas; se descarga un archivo Excel.</p>
+    <p class="hint">Marca una o varias opciones y elige el rango de fechas; se descarga un archivo Excel.</p>
     <label class="check"><input type="checkbox" name="ingresos" value="1" {% if tipo != "paquetes" and tipo != "piscina" %}checked{% endif %}> Ingresos</label>
     <label class="check"><input type="checkbox" name="paquetes" value="1" {% if tipo != "ingresos" and tipo != "piscina" %}checked{% endif %}> Paquetes</label>
     <label class="check"><input type="checkbox" name="piscina" value="1" {% if tipo == "piscina" %}checked{% endif %}> Piscina</label>

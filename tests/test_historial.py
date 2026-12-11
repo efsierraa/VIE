@@ -105,12 +105,14 @@ def test_formulario_movil_separa_filtros_y_exportacion(client):
 
     # búsqueda con etiqueta corta y pista de qué campos consulta
     assert "<label>Buscar" in page
+    assert 'id="filtro-q"' in page
+    assert 'aria-describedby="filtro-q-ayuda"' in page
     assert "Visitante, destino, descripción o guía" in page
     assert "Texto (visitante/asunto" not in page
 
     # la exportación tiene título y ayuda propios, y va después de Filtrar/Limpiar
     assert "<h2>Exportar a Excel</h2>" in page
-    assert "Elige los datos y el rango de fechas; se descarga un archivo Excel." in page
+    assert "Marca una o varias opciones y elige el rango de fechas; se descarga un archivo Excel." in page
     assert page.index("Filtrar") < page.index("<h2>Exportar a Excel</h2>")
 
     # conserva los controles del formulario de exportación
@@ -118,6 +120,7 @@ def test_formulario_movil_separa_filtros_y_exportacion(client):
     formulario = page[inicio:page.index("</form>", inicio)]
     for nombre in ("ingresos", "paquetes", "piscina", "desde", "hasta"):
         assert f'name="{nombre}"' in formulario
+    assert 'name="tipo"' not in formulario  # el endpoint de exportación no lo recibe
     assert "Exportar Excel" in formulario
 
 
