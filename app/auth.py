@@ -116,9 +116,9 @@ def leer_conjunto(request: Request) -> str:
 def etiqueta_totp(user: User) -> str:
     """Cuenta de la app de autenticación: usuario@conjunto, único entre conjuntos.
 
-    La relación se fuerza aquí: el mismo usuario debe ver siempre la misma
-    etiqueta, no una forma corta cuando la fila no está cargada. `conjunto-N` solo
-    aparece si la fila del conjunto no existe (dato huérfano)."""
+    La relación se fuerza aquí para que la etiqueta use el código real. Si la
+    fila del conjunto no existe (FK huérfana), cae a `conjunto-<id>`: es estable
+    para ese mismo dato roto, aunque no coincida con lo registrado en la app."""
     if not user.conjunto_id:
         return f"{user.username}@{CODIGO_PLATAFORMA}"
     conjunto = user.conjunto

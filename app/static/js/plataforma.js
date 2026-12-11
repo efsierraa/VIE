@@ -80,6 +80,14 @@ function entregarInvitacion(ruta) {
   }
 }
 
+function hayPendiente() {
+  try {
+    return Boolean(sessionStorage.getItem(CLAVE_INVITACION));
+  } catch (error) {
+    return false;
+  }
+}
+
 function tomarPendiente() {
   try {
     const ruta = sessionStorage.getItem(CLAVE_INVITACION);
@@ -123,7 +131,7 @@ document.addEventListener("submit", async evento => {
       return;
     }
     const estabaActivo = form.dataset.activoActual === "1";
-    const quedaActivo = datos.activo === "on";
+    const quedaActivo = "activo" in datos;
     if (estabaActivo && !quedaActivo &&
         !confirm("Desmarcar «Activo» desactiva el conjunto y corta el acceso de todos sus usuarios. ¿Guardar igual?")) return;
     // El estado solo viaja si cambió: editar el nombre no desactiva nada.
@@ -136,12 +144,17 @@ document.addEventListener("submit", async evento => {
   if (form.dataset.accion === "admin") {
     const conjuntoId = idObligatorio(form.dataset.conjunto);
     if (!conjuntoId) return;
+    if (hayPendiente() && !confirm("Hay un enlace de invitación sin copiar; se perderá. ¿Continuar?")) return;
     const respuesta = await pedir(`/api/plataforma/conjuntos/${conjuntoId}/admins`, "POST", {
       nombres: datos.nombres,
       apellidos: datos.apellidos,
       username: datos.username
     });
     if (!respuesta) return;
+    if (!rutaPropia(respuesta.invitacion_url)) {
+      alert("La cuenta quedó pendiente, pero no se recibió el enlace. Genera una nueva invitación.");
+      return;
+    }
     entregarInvitacion(respuesta.invitacion_url);
   }
 });
@@ -179,12 +192,18 @@ document.addEventListener("click", async evento => {
     if (boton.dataset.accion === "invitar") {
       const adminId = idObligatorio(boton.dataset.id);
       if (!adminId) return;
+      if (hayPendiente() && !confirm("Hay un enlace de invitación sin copiar; se perderá. ¿Continuar?")) return;
       const aviso = boton.dataset.activoActual === "1"
         ? "Se invalida el enlace anterior; la cuenta queda pendiente y pierde el segundo factor (2FA). ¿Continuar?"
         : "Se invalida el enlace anterior y se genera uno nuevo. ¿Continuar?";
       if (!confirm(aviso)) return;
       const respuesta = await pedir(`/api/plataforma/admins/${adminId}/invitacion`, "POST", {});
-      if (respuesta) entregarInvitacion(respuesta.invitacion_url);
+      if (!respuesta) return;
+      if (!rutaPropia(respuesta.invitacion_url)) {
+        alert("La invitación se regeneró, pero no se recibió el enlace. Vuelve a intentarlo.");
+        return;
+      }
+      entregarInvitacion(respuesta.invitacion_url);
     }
   } finally {
     boton.disabled = false;
