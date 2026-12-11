@@ -460,6 +460,13 @@ def _ensure_schema():
             limpiados,
             _hay_indice_pool(conn),
         )
+    # `create_all` no toca una tabla existente: si `notification_logs` nació sin
+    # la unicidad, este índice la reafirma y frena a dos instancias.
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_notification_logs_clave_unica "
+            "ON notification_logs (clave_unica)"
+        )
     _migrar_multiconjunto()
 
 

@@ -230,7 +230,9 @@ class NotificationLog(Base):
     no tiene configuración y no se abrió red."""
 
     __tablename__ = "notification_logs"
-    __table_args__ = (UniqueConstraint("clave_unica", name="uq_notification_logs_clave_unica"),)
+    # Índice único, no solo restricción de tabla: `_ensure_schema` puede
+    # reafirmarlo con CREATE UNIQUE INDEX IF NOT EXISTS en bases existentes.
+    __table_args__ = (Index("uq_notification_logs_clave_unica", "clave_unica", unique=True),)
 
     id = Column(Integer, primary_key=True)
     package_id = Column(Integer, ForeignKey("packages.id", ondelete="CASCADE"), nullable=False, index=True)

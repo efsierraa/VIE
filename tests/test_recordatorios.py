@@ -123,6 +123,20 @@ def _envios_a(adaptador: AdaptadorFalso, destinatario: str) -> list[dict]:
     return [envio for envio in adaptador.envios if envio["destinatario"] == destinatario]
 
 
+def test_normalizar_email_rechaza_formas_invalidas():
+    from fastapi import HTTPException
+
+    from app.contactos import MAX_LARGO_EMAIL, normalizar_email
+
+    assert normalizar_email("Persona@Example.COM") == "persona@example.com"
+    assert normalizar_email("") is None
+    for correo in ("sin-arroba", "a@b", "a@@b.com", "a@b..com", "a@.b.com", "a b@c.com", "a@b\n.com"):
+        with pytest.raises(HTTPException):
+            normalizar_email(correo)
+    with pytest.raises(HTTPException):
+        normalizar_email("a" * MAX_LARGO_EMAIL + "@b.com")
+
+
 def test_fecha_bogota_es_la_del_edificio():
     # 03:00 UTC del 11 es 22:00 del 10 en Bogotá: la llave usa el día local.
     assert recordatorios.fecha_bogota(datetime(2026, 1, 11, 3, 0)) == "2026-01-10"
@@ -212,6 +226,106 @@ def test_un_canal_fallido_no_impide_el_otro(monkeypatch, residente):
         assert "fallo simulado" in filas["email"].error
         assert filas["whatsapp"].estado == "enviado"
     assert len(whatsapp.envios) == 1
+
+
+def test_celular_legado_se_normaliza_o_se_descarta(monkeypatch, crear_residente):
+    valido = crear_residente(celular="300 123 4567")
+    invalido = crear_residente(celular="123")
+    email, whatsapp = AdaptadorFalso(), AdaptadorFalso()
+    reloj = Reloj(datetime(2026, 2, 6, 15, 0))
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+    adaptadores = {recordatorios.CANAL_EMAIL: email, recordatorios.CANAL_WHATSAPP: whatsapp}
+
+    for uid in (valido, invalido):
+        _paquete(uid)
+        with SessionLocal() as db:
+            asyncio.run(recordatorios.enviar_a_residente(db, db.get(User, uid), ahora=reloj(), adaptadores=adaptadores))
+
+    assert len(_envios_a(whatsapp, "+573001234567")) == 1
+    assert _envios_a(whatsapp, "+123") == []
+    with SessionLocal() as db:
+        ids = [p.id for p in db.query(Package).filter(Package.resident_id == invalido).all()]
+        assert db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).count() == 0
+
+
+def test_un_seco_de_ayer_no_bloquea_el_envio_de_hoy(monkeypatch, crear_residente):
+    uid = crear_residente(email="despues-seco@example.com")
+    pid, codigo = _paquete(uid)
+    email = AdaptadorFalso()
+    ayer = datetime(2026, 5, 1, 15, 0)
+    hoy = ayer + timedelta(days=1)
+    monkeypatch.setattr(recordatorios, "utcnow", Reloj(hoy))
+
+    with SessionLocal() as db:
+        db.add(
+            NotificationLog(
+                package_id=pid,
+                canal="email",
+                destinatario="despues-seco@example.com",
+                enviado_at=ayer,
+                estado="seco",
+                error=None,
+                clave_unica=recordatorios.clave_unica(pid, "email", recordatorios.fecha_bogota(ayer)),
+            )
+        )
+        db.commit()
+        asyncio.run(
+            recordatorios.enviar_a_residente(
+                db,
+                db.get(User, uid),
+                ahora=hoy,
+                adaptadores={recordatorios.CANAL_EMAIL: email},
+            )
+        )
+        assert len(_envios_a(email, "despues-seco@example.com")) == 1
+        assert codigo in _envios_a(email, "despues-seco@example.com")[0]["texto"]
+        estados = [
+            fila.estado
+            for fila in db.query(NotificationLog)
+            .filter(NotificationLog.package_id == pid)
+            .order_by(NotificationLog.id)
+            .all()
+        ]
+        assert estados == ["seco", "enviado"]
+
+
+def test_una_clave_duplicada_no_bloquea_los_demas_paquetes(monkeypatch, crear_residente):
+    uid = crear_residente(email="duplicado@example.com")
+    p1, c1 = _paquete(uid)
+    p2, c2 = _paquete(uid)
+    email = AdaptadorFalso()
+    reloj = Reloj(datetime(2026, 4, 1, 15, 0))
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+    fecha = recordatorios.fecha_bogota(reloj())
+
+    with SessionLocal() as db:
+        # Otra instancia ya reclamó p1 hoy; p2 sigue libre.
+        db.add(
+            NotificationLog(
+                package_id=p1,
+                canal="email",
+                destinatario="duplicado@example.com",
+                enviado_at=reloj(),
+                estado="error",
+                error="otra instancia",
+                clave_unica=recordatorios.clave_unica(p1, "email", fecha),
+            )
+        )
+        db.commit()
+        asyncio.run(
+            recordatorios.enviar_a_residente(
+                db,
+                db.get(User, uid),
+                ahora=reloj(),
+                adaptadores={recordatorios.CANAL_EMAIL: email},
+            )
+        )
+        assert len(_envios_a(email, "duplicado@example.com")) == 1
+        texto = _envios_a(email, "duplicado@example.com")[0]["texto"]
+        assert c1 in texto and c2 in texto  # el mensaje conserva el total
+        assert db.query(NotificationLog).filter(NotificationLog.package_id == p1).count() == 1
+        fila_p2 = db.query(NotificationLog).filter(NotificationLog.package_id == p2).one()
+        assert fila_p2.estado == "enviado"
 
 
 def test_contacto_disponible_decide_el_canal(monkeypatch, crear_residente):
@@ -336,12 +450,20 @@ def test_email_en_mi_perfil(client, crear_residente):
         username = db.get(User, uid).username
     login(client, username)
 
+    r = client.patch("/api/perfil", json={"celular": "300 555 6677"})
+    assert r.status_code == 200
+    assert r.json()["celular"] == "573005556677"
+
+    # Un PATCH del correo no borra el celular (y el PATCH del celular no borra
+    # el correo): solo se toca lo que llega en el cuerpo.
     r = client.patch("/api/perfil", json={"email": "Residente@Example.COM"})
     assert r.status_code == 200
     assert r.json()["email"] == "residente@example.com"
+    assert r.json()["celular"] == "573005556677"
     page = client.get("/cuenta").text
     assert 'name="email"' in page
     assert 'value="residente@example.com"' in page
+    assert 'value="573005556677"' in page
 
     # El correo es del dueño del perfil: no aparece en la vista de otro residente
     # ni en el buscador que usa portería.
@@ -360,6 +482,7 @@ def test_email_en_mi_perfil(client, crear_residente):
     r = client.patch("/api/perfil", json={"email": ""})
     assert r.status_code == 200
     assert r.json()["email"] is None
+    assert r.json()["celular"] == "573005556677"
 
 
 def test_bucle_de_recordatorios_se_cancela_limpio(monkeypatch):
@@ -467,8 +590,8 @@ def test_adaptador_email_usa_starttls_y_login(monkeypatch):
         def ehlo(self):
             eventos.append(("ehlo",))
 
-        def starttls(self):
-            eventos.append(("starttls",))
+        def starttls(self, context=None):
+            eventos.append(("starttls", context is not None))
 
         def login(self, usuario, password):
             eventos.append(("login", usuario, password))
@@ -488,7 +611,7 @@ def test_adaptador_email_usa_starttls_y_login(monkeypatch):
     asyncio.run(adaptador.enviar("destino@example.com", "Asunto", "Cuerpo"))
 
     assert ("conectar", "smtp.example.com", 587, recordatorios.TIEMPO_ESPERA_SEGUNDOS) in eventos
-    assert ("starttls",) in eventos
+    assert ("starttls", True) in eventos
     assert ("login", "usuario", "clave") in eventos
     enviado = next(evento for evento in eventos if evento[0] == "enviar")
     assert enviado[1] == "destino@example.com"

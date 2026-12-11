@@ -18,6 +18,7 @@ import base64
 import logging
 import os
 import smtplib
+import ssl
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from typing import Protocol
@@ -25,9 +26,11 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
+from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.contactos import normalizar_celular, normalizar_email
 from app.database import SessionLocal
 from app.models import NotificationLog, Package, User
 from app.utils import BOGOTA, utcnow
@@ -116,7 +119,8 @@ class AdaptadorEmail:
         with smtplib.SMTP(self.host, self.puerto, timeout=TIEMPO_ESPERA_SEGUNDOS) as smtp:
             smtp.ehlo()
             if self.tls:
-                smtp.starttls()
+                # Contexto por defecto: verifica certificado y nombre del servidor.
+                smtp.starttls(context=ssl.create_default_context())
                 smtp.ehlo()
             if self.usuario and self.password:
                 smtp.login(self.usuario, self.password)
@@ -214,20 +218,30 @@ def texto_paquetes(paquetes: list[Package]) -> tuple[str, str]:
         lineas.append("· " + (" — ".join(partes) or "Paquete en portería"))
     lineas += [
         "",
-        "Reclámalo con tu QR o tu cédula en portería."
+        "Reclámalo con tu QR o tu código en portería."
         if total == 1
-        else "Reclámalos con tu QR o tu cédula en portería.",
+        else "Reclámalos con tu QR o tu código en portería.",
         "Aviso automático de VIE; no respondas a este mensaje.",
     ]
     return asunto, "\n".join(lineas)
 
 
 def _destinatarios(residente: User) -> dict[str, str]:
+    """Contactos normalizados; un valor histórico inválido apaga su canal."""
     destinos = {}
-    if residente.email:
-        destinos[CANAL_EMAIL] = residente.email.strip()
-    if residente.celular:
-        destinos[CANAL_WHATSAPP] = _con_prefijo_mas(residente.celular)
+    for canal, valor, normalizar in (
+        (CANAL_EMAIL, residente.email, normalizar_email),
+        (CANAL_WHATSAPP, residente.celular, normalizar_celular),
+    ):
+        if not valor:
+            continue
+        try:
+            normalizado = normalizar(valor)
+        except HTTPException:
+            log.warning("recordatorio_contacto_invalido canal=%s residente=%s", canal, residente.username)
+            continue
+        if normalizado:
+            destinos[canal] = normalizado if canal == CANAL_EMAIL else "+" + normalizado
     return destinos
 
 
@@ -245,6 +259,12 @@ def _paquetes_pendientes(db: Session, residente_id: int) -> list[Package]:
 
 
 def _paquetes_avisados(db: Session, paquete_ids: list[int], canal: str, corte: datetime) -> set[int]:
+    """Paquetes con un envío real dentro de la ventana de tres días.
+
+    `seco` y `error` son auditoría, no avisos: si el canal se configura
+    después, el primer barrido puede enviar. La clave diaria sigue impidiendo
+    un segundo intento el mismo día.
+    """
     if not paquete_ids:
         return set()
     filas = (
@@ -252,7 +272,7 @@ def _paquetes_avisados(db: Session, paquete_ids: list[int], canal: str, corte: d
         .filter(
             NotificationLog.package_id.in_(paquete_ids),
             NotificationLog.canal == canal,
-            NotificationLog.estado.in_((ESTADO_ENVIADO, ESTADO_SECO)),
+            NotificationLog.estado == ESTADO_ENVIADO,
             NotificationLog.enviado_at > corte,
         )
         .all()
@@ -268,26 +288,34 @@ def _reclamar(
     ahora: datetime,
     fecha: str,
 ) -> list[NotificationLog]:
-    """Inserta el intento antes de abrir red; la llave única frena a otra instancia."""
+    """Inserta el intento por paquete; una llave duplicada no bloquea las demás.
+
+    La fila nace como `error` con el detalle 'intento en curso' y se actualiza
+    tras el envío.
+    Si otra instancia ya reclamó un paquete, se descarta solo esa fila.
+    """
     filas = []
-    try:
-        for paquete in paquetes:
-            fila = NotificationLog(
-                package_id=paquete.id,
-                canal=canal,
-                destinatario=destinatario,
-                enviado_at=ahora,
-                estado=ESTADO_ERROR,
-                error="intento en curso",
-                clave_unica=clave_unica(paquete.id, canal, fecha),
-            )
-            db.add(fila)
-            filas.append(fila)
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        log.info("recordatorio_omitido canal=%s paquetes=%s motivo=clave_duplicada", canal, len(paquetes))
-        return []
+    omitidos = 0
+    for paquete in paquetes:
+        fila = NotificationLog(
+            package_id=paquete.id,
+            canal=canal,
+            destinatario=destinatario,
+            enviado_at=ahora,
+            estado=ESTADO_ERROR,
+            error="intento en curso",
+            clave_unica=clave_unica(paquete.id, canal, fecha),
+        )
+        db.add(fila)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            omitidos += 1
+            continue
+        filas.append(fila)
+    if omitidos:
+        log.info("recordatorio_omitido canal=%s paquetes=%s motivo=clave_duplicada", canal, omitidos)
     return filas
 
 

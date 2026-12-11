@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app import recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
+from app.contactos import normalizar_celular, normalizar_email
 from app.database import get_db
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
@@ -150,35 +151,6 @@ def resolver_nombre(nombres: str | None, apellidos: str | None, fallback: str | 
     if not completo:
         raise HTTPException(400, "Nombres y apellidos son obligatorios en campos separados")
     return completo, None, None
-
-
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-MAX_LARGO_EMAIL = 120
-
-
-def normalizar_email(valor: str | None) -> str | None:
-    """Correo opcional en minúsculas; vacío → None. Inválido → 400."""
-    correo = (valor or "").strip().lower()
-    if not correo:
-        return None
-    if len(correo) > MAX_LARGO_EMAIL or not EMAIL_RE.fullmatch(correo):
-        raise HTTPException(400, "Correo electrónico no válido")
-    return correo
-
-
-def normalizar_celular(cel: str | None) -> str | None:
-    """Celular opcional: solo dígitos; 10 dígitos (colombiano) lleva prefijo 57.
-
-    Vacío → None (el campo nunca es obligatorio). Inválido → 400.
-    """
-    digitos = "".join(ch for ch in (cel or "") if ch.isdigit())
-    if not digitos:
-        return None
-    if len(digitos) == 10:
-        digitos = "57" + digitos
-    if not 7 <= len(digitos) <= 15:
-        raise HTTPException(400, "Número de celular no válido (7 a 15 dígitos)")
-    return digitos
 
 
 class VisitIn(BaseModel):
@@ -917,15 +889,17 @@ def actualizar_perfil(
 ):
     """Cada quien actualiza su propio celular y correo (opcionales). El resto
     de sus datos (nombres, torre, apto) solo los cambia administración."""
-    nuevo = normalizar_celular(data.celular)
-    nuevo_email = normalizar_email(data.email)
     cambios = []
-    if (user.celular or "") != (nuevo or ""):
-        cambios.append(f"celular: '{user.celular or ''}' → '{nuevo or ''}'")
-    if (user.email or "") != (nuevo_email or ""):
-        cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
-    user.celular = nuevo
-    user.email = nuevo_email
+    if "celular" in data.model_fields_set:
+        nuevo = normalizar_celular(data.celular)
+        if (user.celular or "") != (nuevo or ""):
+            cambios.append(f"celular: '{user.celular or ''}' → '{nuevo or ''}'")
+        user.celular = nuevo
+    if "email" in data.model_fields_set:
+        nuevo_email = normalizar_email(data.email)
+        if (user.email or "") != (nuevo_email or ""):
+            cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
+        user.email = nuevo_email
     _registrar_edicion(db, "usuario", user.username, user, cambios)
     db.commit()
     return {"ok": True, "celular": user.celular, "email": user.email}
@@ -1438,8 +1412,9 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
         query = query.filter(Package.conjunto_id == conjunto_id)
     viejos = query.all()
     n = len(viejos)
-    # El log de avisos guarda el destinatario: se purga con su paquete. En
-    # lotes porque SQLite limita los parámetros de un IN.
+    # El log de avisos guarda el destinatario: se borra antes que su paquete,
+    # en lotes para no superar el límite de parámetros de SQLite. El orden deja
+    # la purga correcta aunque el FK con CASCADE no esté activo.
     for inicio in range(0, len(viejos), 500):
         ids = [p.id for p in viejos[inicio : inicio + 500]]
         db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).delete(
