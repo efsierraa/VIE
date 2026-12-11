@@ -99,6 +99,32 @@ def test_historial_filtros_por_tipo(client):
     assert "Visita Filtrada" not in page.text
 
 
+def test_formulario_movil_separa_filtros_y_exportacion(client):
+    login(client, "admin1")
+    page = client.get("/admin/historial?tipo=ambos").text
+
+    # búsqueda con etiqueta corta y pista de qué campos consulta
+    assert 'id="filtro-q-label">Buscar</span>' in page
+    assert 'id="filtro-q"' in page
+    assert 'aria-labelledby="filtro-q-label"' in page
+    assert 'aria-describedby="filtro-q-ayuda"' in page
+    assert "Visitante, destino, descripción o guía" in page
+    assert "Texto (visitante/asunto" not in page
+
+    # la exportación tiene título y ayuda propios, y va después de Filtrar/Limpiar
+    assert "<h2>Exportar a Excel</h2>" in page
+    assert "Marca una o varias opciones y elige el rango de fechas; se descarga un archivo Excel." in page
+    assert page.index("Filtrar") < page.index("<h2>Exportar a Excel</h2>")
+
+    # conserva los controles del formulario de exportación
+    inicio = page.index('action="/admin/exportar"')
+    formulario = page[inicio:page.index("</form>", inicio)]
+    for nombre in ("ingresos", "paquetes", "piscina", "desde", "hasta"):
+        assert f'name="{nombre}"' in formulario
+    assert 'name="tipo"' not in formulario  # el endpoint de exportación no lo recibe
+    assert "Exportar Excel" in formulario
+
+
 def test_export_por_seleccion(client):
     import openpyxl
     from io import BytesIO
