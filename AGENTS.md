@@ -11,6 +11,18 @@ tocar archivos.
 La claridad no autoriza cambiar hechos, cifras, alcances ni atribuciones. Si falta un
 dato, se marca o se pregunta; no se inventa.
 
+## Documentación por PR
+
+Toda PR actualiza `README.md`, `docs/` y `.env.example` cuando cambia comportamiento,
+configuración, interfaz o despliegue. La documentación describe el cambio tal como queda
+en el repo.
+
+Si no aplica, el cuerpo de la PR incluye **“Documentación: no aplica”** y el motivo. La
+sección no se omite: quien revisa necesita saber que se consideró.
+
+La documentación se escribe con **clarity** y no inventa cifras, alcances ni
+atribuciones. Si falta un dato, se marca o se pregunta.
+
 ## Antes de una PR
 
 Ninguna PR llega a revisión humana con hallazgos de
