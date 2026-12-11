@@ -371,6 +371,13 @@ def login_page(
     return response
 
 
+def _codigo_de(user: User) -> str:
+    """Código que se recuerda en la cookie: sale de la cuenta, no del formulario."""
+    if user.conjunto_id and user.conjunto is not None:
+        return user.conjunto.code
+    return CODIGO_PLATAFORMA
+
+
 def _usuario_de_login(db: Session, codigo: str, username: str) -> User | None:
     """Usuario que corresponde al código y nombre tecleados, o None.
 
@@ -434,19 +441,17 @@ def login(
         log.info("login_pw_ok_2fa_pendiente usuario=%s conjunto=%s", user.username, codigo)
         response = RedirectResponse("/login/2fa", status_code=303)
         create_pre2fa(response, user.id)
-        recordar_conjunto(response, codigo)
         return response
     # SOC2 CC6.1: administración y plataforma sin 2FA deben configurarlo
     if user.role in ("admin", ROLE_SUPERADMIN) and enforce_admin_2fa():
         log.info("admin_sin_2fa_setup_requerido usuario=%s conjunto=%s", user.username, codigo)
         response = RedirectResponse("/login/2fa-setup", status_code=303)
         create_pre2fa(response, user.id)
-        recordar_conjunto(response, codigo)
         return response
     log.info("login_ok usuario=%s conjunto=%s", user.username, codigo)
     response = RedirectResponse(HOME[user.role], status_code=303)
     create_session(response, user)
-    recordar_conjunto(response, codigo)
+    recordar_conjunto(response, _codigo_de(user))
     return response
 
 
@@ -515,6 +520,7 @@ def login_2fa(
     response = RedirectResponse(HOME[user.role], status_code=303)
     create_session(response, user)
     clear_pre2fa(response)
+    recordar_conjunto(response, _codigo_de(user))
     return response
 
 
@@ -573,6 +579,7 @@ def login_2fa_setup(
     )
     create_session(response, user)
     clear_pre2fa(response)
+    recordar_conjunto(response, _codigo_de(user))
     return response
 
 

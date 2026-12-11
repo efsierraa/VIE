@@ -90,7 +90,7 @@ function tomarPendiente() {
 }
 
 const pendiente = tomarPendiente();
-if (pendiente) mostrarInvitacion(pendiente);
+if (pendiente && rutaPropia(pendiente)) mostrarInvitacion(pendiente);
 
 document.addEventListener("submit", async evento => {
   const form = evento.target instanceof Element ? evento.target : null;
@@ -144,7 +144,7 @@ document.addEventListener("submit", async evento => {
 document.addEventListener("click", async evento => {
   const origen = evento.target instanceof Element ? evento.target : null;
   const boton = origen ? origen.closest("button[data-accion]") : null;
-  if (!boton) return;
+  if (!boton || boton.form) return;  // los botones de un formulario los maneja submit
 
   if (boton.dataset.accion === "estado-conjunto") {
     const conjuntoId = idObligatorio(boton.dataset.id);
@@ -183,6 +183,7 @@ const botonCopiar = document.getElementById("copiar-invitacion");
 if (botonCopiar) {
   botonCopiar.addEventListener("click", async () => {
     const caja = document.getElementById("invitacion-box");
+    const contenedor = document.getElementById("invitacion-url");
     const ruta = caja ? caja.dataset.ruta : "";
     if (!ruta) {
       alert("No hay un enlace para copiar.");
@@ -190,9 +191,13 @@ if (botonCopiar) {
     }
     try {
       await navigator.clipboard.writeText(location.origin + ruta);
-      alert("Enlace copiado.");
     } catch (error) {
       alert("No se pudo copiar; selecciona el enlace a mano.");
+      return;
     }
+    // El token de activación no se queda en el DOM de una pestaña abierta.
+    if (caja) caja.dataset.ruta = "";
+    if (contenedor) contenedor.textContent = "Enlace copiado. Si se pierde, genera uno nuevo.";
+    alert("Enlace copiado.");
   });
 }

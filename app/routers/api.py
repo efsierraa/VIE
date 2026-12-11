@@ -2406,16 +2406,21 @@ def crear_conjunto(
         raise HTTPException(400, "Ese código ya está en uso")
     conjunto = Conjunto(organization_id=org.id, name=nombre, code=codigo, active=True)
     db.add(conjunto)
-    db.flush()
-    _registrar_edicion(
-        db,
-        "conjunto",
-        str(conjunto.id),
-        admin,
-        [f"conjunto creado: {nombre} ({codigo})"],
-        conjunto_id=conjunto.id,
-    )
-    db.commit()
+    try:
+        db.flush()
+        _registrar_edicion(
+            db,
+            "conjunto",
+            str(conjunto.id),
+            admin,
+            [f"conjunto creado: {nombre} ({codigo})"],
+            conjunto_id=conjunto.id,
+        )
+        db.commit()
+    except IntegrityError:
+        # Dos altas simultáneas con el mismo nombre o código: gana la de la BD.
+        db.rollback()
+        raise HTTPException(400, "Ese nombre o código de conjunto ya está en uso")
     db.refresh(conjunto)
     log.info("plataforma_conjunto_creado id=%s nombre=%s codigo=%s por=%s", conjunto.id, nombre, codigo, admin.username)
     return {
@@ -2470,7 +2475,11 @@ def editar_conjunto(
         cambios.append(f"activo: {conjunto.active} → {data.activo}")
         conjunto.active = data.activo
     _registrar_edicion(db, "conjunto", str(conjunto.id), admin, cambios, conjunto_id=conjunto.id)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(400, "Ese nombre o código de conjunto ya está en uso")
     log.info(
         "plataforma_conjunto_editado id=%s por=%s campos=%s activo=%s",
         conjunto.id,
@@ -2515,17 +2524,22 @@ def crear_admin(
         active=False,
     )
     db.add(user)
-    db.flush()
-    token = _nueva_invitacion(db, user)
-    _registrar_edicion(
-        db,
-        "usuario",
-        username,
-        admin,
-        [f"administrador invitado: {nombres} {apellidos}"],
-        conjunto_id=conjunto.id,
-    )
-    db.commit()
+    try:
+        db.flush()
+        token = _nueva_invitacion(db, user)
+        _registrar_edicion(
+            db,
+            "usuario",
+            username,
+            admin,
+            [f"administrador invitado: {nombres} {apellidos}"],
+            conjunto_id=conjunto.id,
+        )
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(400, f"El usuario '{username}' ya existe en el conjunto")
+    db.refresh(user)
     log.info("plataforma_admin_creado usuario=%s conjunto=%s por=%s", username, conjunto.code, admin.username)
     return {
         "ok": True,

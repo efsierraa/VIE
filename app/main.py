@@ -160,9 +160,22 @@ def _sembrar_conjunto_legado() -> int | None:
         )
         fila = conn.execute(text("SELECT id FROM conjuntos ORDER BY id LIMIT 1")).first()
         if fila is None:
+            choque = conn.execute(
+                text(
+                    "SELECT id, name, code FROM conjuntos "
+                    "WHERE lower(name) = lower(:n) OR lower(code) = :k LIMIT 1"
+                ),
+                {"n": nombre_conj, "k": codigo},
+            ).first()
+            if choque is not None:
+                raise RuntimeError(
+                    "El conjunto por defecto choca con uno existente: "
+                    f"id {choque[0]} ('{choque[1]}', código '{choque[2]}'). "
+                    "Ajusta VIE_DEFAULT_CONJUNTO_NAME o VIE_DEFAULT_CONJUNTO_CODE."
+                )
             raise RuntimeError(
-                "No se pudo sembrar el conjunto por defecto: revisa que el código "
-                f"'{codigo}' no esté en uso con otro nombre."
+                "No se pudo sembrar el conjunto por defecto y la tabla conjuntos sigue vacía; "
+                "revisa permisos y la tabla organizations."
             )
         _vie_log.info("conjunto_legado_sembrado org=%s conjunto=%s codigo=%s", nombre_org, nombre_conj, codigo)
         return fila[0]

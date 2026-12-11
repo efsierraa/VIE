@@ -69,8 +69,9 @@ def verify_password(plain: str, password_hash: str) -> bool:
 
 
 def _version_sesion(user: User) -> str:
-    """Huella de la clave: cambiar la clave invalida las cookies ya emitidas."""
-    return hmac.new(SECRET.encode(), user.password_hash.encode(), hashlib.sha256).hexdigest()[:16]
+    """Huella de la clave, el rol y el conjunto: cambiarlos invalida las cookies ya emitidas."""
+    datos = f"{user.password_hash}|{user.role}|{user.conjunto_id or 0}"
+    return hmac.new(SECRET.encode(), datos.encode(), hashlib.sha256).hexdigest()[:16]
 
 
 def create_session(response, user: User) -> None:
@@ -112,10 +113,15 @@ def leer_conjunto(request: Request) -> str:
 
 
 def etiqueta_totp(user: User) -> str:
-    """Cuenta de la app de autenticación: usuario@conjunto, único entre conjuntos."""
+    """Cuenta de la app de autenticación: usuario@conjunto, único entre conjuntos.
+
+    La relación se fuerza aquí: el mismo usuario debe ver siempre la misma
+    etiqueta, no una forma corta cuando la fila no está cargada. `conjunto-N` solo
+    aparece si la fila del conjunto no existe (dato huérfano)."""
     if not user.conjunto_id:
         return f"{user.username}@{CODIGO_PLATAFORMA}"
-    codigo = user.conjunto.code if user.conjunto else str(user.conjunto_id)
+    conjunto = user.conjunto
+    codigo = conjunto.code if conjunto is not None else f"conjunto-{user.conjunto_id}"
     return f"{user.username}@{codigo}"
 
 
