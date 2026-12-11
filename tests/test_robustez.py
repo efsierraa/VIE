@@ -22,7 +22,7 @@ def test_crear_cuenta_con_campos_largos_da_400_no_500(client):
         json={"nombres": "Ok", "apellidos": "Ok", "username": "u" * 51, "password": "clave12345", "role": "guarda"},
     )
     assert r.status_code == 400
-    assert "largos" in r.json()["detail"]
+    assert "50 caracteres" in r.json()["detail"]
 
     r = client.post(
         "/api/users",

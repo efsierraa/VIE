@@ -69,7 +69,7 @@ Ingresa con código `plataforma` y ese usuario. Si el superadministrador pierde 
 
 El superadministrador crea el conjunto y, dentro, un administrador por invitación:
 
-1. `/plataforma` → **Crear administrador** en el conjunto. La cuenta nace pendiente y la página muestra el enlace una sola vez.
+1. `/plataforma` → **Crear administrador** en el conjunto (usuario en snake_case, p. ej. `admin_norte`). La cuenta nace pendiente y la página muestra el enlace una sola vez.
 2. El invitado abre el enlace, define su clave y entra por el login normal con el código del conjunto. El enlace vale **72 horas** y un solo uso; se puede regenerar, y el anterior deja de servir.
 3. Administración sigue creando al resto de las cuentas —incluidos otros admins— desde **Cuentas**, con clave directa, como siempre.
 
@@ -177,8 +177,8 @@ Administración → "Importar usuarios desde CSV". Hay un archivo de ejemplo lis
 |---|---|---|
 | `nombres` | Sí | Nombres de pila |
 | `apellidos` | Sí | Apellidos |
-| `usuario` | Sí | Mínimo 3 caracteres, sin espacios; se guarda en minúsculas; no puede repetirse dentro del conjunto |
-| `clave` | Sí | Mínimo 6 caracteres. El usuario puede cambiarla después en "Mi clave" |
+| `usuario` | Sí | snake_case: minúsculas y dígitos, palabras separadas por un guion bajo (`laura_restrepo`); 3 a 50; no puede repetirse dentro del conjunto |
+| `clave` | Sí | Mínimo 8 caracteres. El usuario puede cambiarla después en "Mi clave" |
 | `rol` | Sí | `residente`, `guarda`, `piscina` o `admin` |
 | `torre` | Solo residentes | Número o letra de la torre (vacía para guarda, piscina y admin) |
 | `apartamento` | Solo residentes | Ej: `502` (vacío para guarda, piscina y admin) |
@@ -196,6 +196,7 @@ Sofía,Marín,smarin,clave321,piscina,,
 **Reglas y consejos**
 
 - Se toleran espacios alrededor de los valores, pero lo limpio es no ponerlos.
+- El usuario va en **snake_case**: minúsculas y dígitos, palabras separadas por un solo guion bajo. Mayúsculas se convierten a minúsculas; guiones, puntos, espacios o guiones bajos seguidos se rechazan con el número de línea.
 - Codificación UTF-8. Desde Excel: "Guardar como → **CSV UTF-8 (delimitado por comas)**". Ojo: en Excel en español NO uses "CSV (delimitado por punto y coma)" — el importador espera comas (también acepta el CSV clásico de Windows, codificación cp1252).
 - Las líneas vacías se ignoran. No agregues columnas extra ni cambies el orden.
 - Un residente sin torre y apartamento se rechaza; guarda, piscina y admin las dejan vacías.

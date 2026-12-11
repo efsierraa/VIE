@@ -199,3 +199,34 @@ def test_filtro_persiste_en_paginacion(client):
     page = client.get("/admin/cuentas?rol=residente&pagina=2").text
     assert "rol=residente" in page  # el paginador conserva el filtro
     assert "pagina=1" in page
+
+
+def test_usuario_snake_case(client):
+    """El alta acepta snake_case y rechaza guiones, puntos y separadores dobles."""
+    login(client, "admin1")
+
+    def alta(usuario: str):
+        return client.post(
+            "/api/users",
+            json={
+                "nombres": "Cuenta",
+                "apellidos": "Snake",
+                "username": usuario,
+                "password": "clave123",
+                "role": "guarda",
+            },
+        )
+
+    for usuario in ("mal-nombre", "mal.nombre", "doble__guion", "_inicio", "1inicio"):
+        r = alta(usuario)
+        assert r.status_code == 400, usuario
+        assert "snake_case" in r.json()["detail"]
+
+    # las mayúsculas se normalizan a minúsculas
+    r = alta("Cuenta_Snake")
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        creada = db.query(User).filter(User.username == "cuenta_snake").first()
+        assert creada is not None
+        uid = creada.id
+    assert client.delete(f"/api/users/{uid}").status_code == 200

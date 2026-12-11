@@ -83,7 +83,7 @@
     <form class="form inline" data-accion="admin" data-conjunto="{{ fila.c.id }}">
       <label>Nombres <input name="nombres" required minlength="2" maxlength="120"></label>
       <label>Apellidos <input name="apellidos" required minlength="2" maxlength="120"></label>
-      <label>Usuario <input name="username" required minlength="3" maxlength="50" pattern="[a-z0-9._-]{3,50}" title="Minúsculas, dígitos, punto, guion y guion bajo" autocapitalize="none" spellcheck="false" placeholder="minúsculas, ej: portero1"></label>
+      <label>Usuario <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" title="snake_case: minúsculas y dígitos, palabras separadas por un guion bajo" autocapitalize="none" spellcheck="false" placeholder="Ej: admin_norte"></label>
       <button type="submit">Crear administrador</button>
     </form>
     {% else %}

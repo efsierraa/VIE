@@ -39,6 +39,7 @@ from app.models import (
     PoolAccess,
     User,
     Visit,
+    validar_usuario,
 )
 from app.security import sign_package, sign_visit, verify_package_token, verify_token
 from app.tenancy import exigir_conjunto, objeto_conjunto, usuario_conjunto, validar_codigo
@@ -232,19 +233,17 @@ def _crear_usuario(
     creado_por: str = "sistema",
 ) -> User:
     """Crea un usuario validando todo; levanta ValueError con el mensaje para el humano."""
-    username = username.strip().lower()
+    username = validar_usuario(username)
     nombres = nombres.strip()
     apellidos = apellidos.strip()
     tower = (tower or "").strip().upper() or None
     apartment = (apartment or "").strip() or None
-    if len(username) < 3:
-        raise ValueError("El usuario debe tener al menos 3 caracteres")
     if len(password) < 8:
         raise ValueError("La clave debe tener al menos 8 caracteres")
     if not nombres or not apellidos:
         raise ValueError("Nombres y apellidos son obligatorios")
-    if len(username) > 50 or len(nombres) > 120 or len(apellidos) > 120:
-        raise ValueError("Usuario o nombres demasiado largos")
+    if len(nombres) > 120 or len(apellidos) > 120:
+        raise ValueError("Nombres o apellidos demasiado largos")
     if len(tower or "") > 10 or len(apartment or "") > 10:
         raise ValueError("Torre o apartamento demasiado largos")
     if role not in ROLES:
@@ -2524,12 +2523,10 @@ def crear_admin(
         raise HTTPException(400, "El conjunto está inactivo: actívalo antes de crear administradores")
     nombres = _texto(data.nombres, "Los nombres", 2, 120)
     apellidos = _texto(data.apellidos, "Los apellidos", 2, 120)
-    username = _texto(data.username, "El usuario", 3, 50).lower()
-    if not re.fullmatch(r"[a-z0-9._-]{3,50}", username):
-        raise HTTPException(
-            400,
-            "El usuario admite minúsculas, dígitos, punto, guion y guion bajo (3 a 50 caracteres)",
-        )
+    try:
+        username = validar_usuario(data.username)
+    except ValueError as error:
+        raise HTTPException(400, str(error))
     if db.query(User).filter(User.conjunto_id == conjunto.id, User.username == username).first():
         raise HTTPException(400, f"El usuario '{username}' ya existe en el conjunto")
     user = User(

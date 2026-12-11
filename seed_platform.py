@@ -25,15 +25,14 @@ from sqlalchemy.exc import IntegrityError
 from app.auth import hash_password
 from app.database import SessionLocal
 from app.main import _ensure_schema
-from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, User
+from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, User, validar_usuario
 
 
 def _validar(parser, args) -> None:
-    args.usuario = (args.usuario or "").strip().lower()
-    if not args.usuario:
-        parser.error("el usuario no puede estar vacío")
-    if len(args.usuario) > 50:
-        parser.error("el usuario no puede superar 50 caracteres")
+    try:
+        args.usuario = validar_usuario(args.usuario)
+    except ValueError as error:
+        parser.error(str(error))
     if args.reset_2fa:
         return
     if not (args.nombres or "").strip() or not (args.apellidos or "").strip():

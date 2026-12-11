@@ -40,6 +40,7 @@ from app.models import (
     PACKAGE_STATUS,
     ROLE_SUPERADMIN,
     ROLES,
+    USUARIO_RE,
     VISIT_STATUS,
     Conjunto,
     EditLog,
@@ -68,6 +69,7 @@ HOME = {
 }
 templates.env.globals["HOME"] = HOME  # el chip del usuario enlaza al inicio de su rol
 templates.env.globals["CODIGO_PATTERN"] = CODIGO_RE.pattern  # una sola regla: la del backend
+templates.env.globals["USUARIO_PATTERN"] = USUARIO_RE.pattern
 
 TIPO_LABEL = {"adulto": "Adulto", "nino": "Niño", "invitado": "Invitado"}  # el valor guardado es ASCII, la vista con ñ
 templates.env.globals["TIPO_LABEL"] = TIPO_LABEL

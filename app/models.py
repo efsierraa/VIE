@@ -1,3 +1,5 @@
+import re
+
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import relationship
 
@@ -8,6 +10,25 @@ ROLES = ("admin", "guarda", "residente", "piscina")
 ROLE_SUPERADMIN = "superadmin"  # plataforma: crea organizaciones, conjuntos y admins; sin datos operativos
 CODIGO_PLATAFORMA = "plataforma"  # código reservado del login del superadministrador
 HORAS_INVITACION = 72  # vigencia del enlace de un solo uso que define la clave del admin invitado
+
+# Nombre de usuario en snake_case: minúsculas y dígitos, palabras separadas por
+# un único guion bajo, sin guiones bajos al inicio, al final ni seguidos.
+USUARIO_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
+
+
+def validar_usuario(valor: str) -> str:
+    """Normaliza a minúsculas y valida el snake_case; levanta ValueError con el motivo."""
+    usuario = (valor or "").strip().lower()
+    if not 3 <= len(usuario) <= 50:
+        raise ValueError("El usuario debe tener entre 3 y 50 caracteres")
+    if not USUARIO_RE.fullmatch(usuario):
+        raise ValueError(
+            "El usuario debe estar en snake_case: minúsculas y dígitos, "
+            "palabras separadas por un guion bajo (ej: admin_norte)"
+        )
+    return usuario
+
+
 VISITOR_ROLES = ("visitante", "domiciliario")
 VISIT_STATUS = ("pendiente", "dentro", "finalizada", "cancelada")
 VALID_HOURS = (1, 2, 4, 8, 12, 24, 48, 168, 360, 720)  # hasta 30 días: visitas extendidas
