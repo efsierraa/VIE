@@ -645,6 +645,9 @@ def plataforma_recuerdo():
         _borrar_conjunto(datos["con_a"])
         _borrar_conjunto(datos["con_b"])
         with SessionLocal() as db:
+            db.query(Organization).filter(
+                Organization.id.in_([datos["org_a"], datos["org_b"]])
+            ).delete(synchronize_session=False)
             db.query(User).filter(User.id == datos["super_id"]).delete(synchronize_session=False)
             db.commit()
 
