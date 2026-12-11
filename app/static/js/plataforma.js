@@ -113,6 +113,14 @@ function tomarPendiente() {
   }
 }
 
+function procesarInvitacion(respuesta, mensajeSinEnlace) {
+  if (!rutaPropia(respuesta.invitacion_url)) {
+    alert(mensajeSinEnlace);
+    return;
+  }
+  entregarInvitacion(respuesta.invitacion_url);
+}
+
 const pendiente = tomarPendiente();
 if (pendiente && rutaPropia(pendiente)) mostrarInvitacion(pendiente);
 
@@ -173,11 +181,7 @@ document.addEventListener("submit", async evento => {
         username: datos.username
       });
       if (!respuesta) return;
-      if (!rutaPropia(respuesta.invitacion_url)) {
-        alert("La cuenta quedó pendiente, pero no se recibió el enlace. Genera una nueva invitación.");
-        return;
-      }
-      entregarInvitacion(respuesta.invitacion_url);
+      procesarInvitacion(respuesta, "La cuenta quedó pendiente, pero no se recibió el enlace. Genera una nueva invitación.");
       return;
     }
 
@@ -227,11 +231,7 @@ document.addEventListener("click", async evento => {
       if (!confirm(aviso)) return;
       const respuesta = await pedir(`/api/plataforma/admins/${adminId}/invitacion`, "POST", {});
       if (!respuesta) return;
-      if (!rutaPropia(respuesta.invitacion_url)) {
-        alert("La invitación se regeneró, pero no se recibió el enlace. Vuelve a intentarlo.");
-        return;
-      }
-      entregarInvitacion(respuesta.invitacion_url);
+      procesarInvitacion(respuesta, "La invitación se regeneró, pero no se recibió el enlace. Vuelve a intentarlo.");
       return;
     }
 
@@ -257,7 +257,7 @@ if (botonCopiar) {
       alert("No se pudo copiar; selecciona el enlace a mano.");
       return;
     }
-    // El token de activación no se queda en el DOM ni en sessionStorage.
+    // Al copiar, el token se borra del DOM y de sessionStorage.
     if (caja) caja.dataset.ruta = "";
     olvidarPendiente();
     if (contenedor) contenedor.textContent = "Enlace copiado. Si se pierde, genera uno nuevo.";

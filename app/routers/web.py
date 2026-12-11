@@ -347,7 +347,7 @@ def home(request: Request, db: Session = Depends(get_db)):
     user = current_user_or_none(request, db)
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    return RedirectResponse(HOME[user.role], status_code=303)
+    return RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -1279,13 +1279,11 @@ def admin_historial_page(
     )
     # Las ediciones del propio conjunto (código, nombre, estado) las hace la
     # plataforma; el admin las ve etiquetadas con el nombre del conjunto.
-    ids_conjunto = set()
-    for l in logs:
-        if l.entity_type == "conjunto":
-            try:
-                ids_conjunto.add(int(l.entity_uuid))
-            except (TypeError, ValueError):
-                continue
+    ids_conjunto = {
+        int(log.entity_uuid)
+        for log in logs
+        if log.entity_type == "conjunto" and log.entity_uuid.isdigit()
+    }
     conjuntos_map = (
         {c.id: c.name for c in db.query(Conjunto).filter(Conjunto.id.in_(ids_conjunto))} if ids_conjunto else {}
     )

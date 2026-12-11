@@ -8,7 +8,7 @@
     <label>Código del conjunto
       <input name="conjunto" required autofocus autocomplete="organization" autocapitalize="none" spellcheck="false" value="{{ conjunto or '' }}" placeholder="Ej: principal">
     </label>
-    <p class="hint">Pídele el código a tu administración.</p>
+    <p class="hint">Pídele el código a tu administración (3 a 40 caracteres: minúsculas, dígitos y guiones).</p>
     <label>Usuario <input name="username" required autocomplete="username" value="{{ username or '' }}"></label>
     <label>Clave <input name="password" type="password" required autocomplete="current-password"></label>
     <button type="submit">Entrar</button>

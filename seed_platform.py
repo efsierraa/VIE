@@ -88,15 +88,23 @@ def main() -> int:
             return 1
     db = SessionLocal()
     try:
-        user = (
-            db.query(User)
-            .filter(
-                User.role == ROLE_SUPERADMIN,
-                User.username == args.usuario,
-                User.conjunto_id.is_(None),
+        try:
+            user = (
+                db.query(User)
+                .filter(
+                    User.role == ROLE_SUPERADMIN,
+                    User.username == args.usuario,
+                    User.conjunto_id.is_(None),
+                )
+                .first()
             )
-            .first()
-        )
+        except Exception as error:
+            db.rollback()
+            print(
+                f"No se pudo consultar la base: {error}. Ejecuta primero el alta para migrar el esquema.",
+                file=sys.stderr,
+            )
+            return 1
         if args.reset_2fa:
             if user is None:
                 print(f"No existe un superadministrador '{args.usuario}'.")
@@ -125,12 +133,9 @@ def main() -> int:
         try:
             db.add(usuario)
             db.commit()
-        except IntegrityError:
+        except IntegrityError as error:
             db.rollback()
-            print(
-                f"No se pudo crear '{args.usuario}': ya hay una cuenta que ocupa ese usuario.",
-                file=sys.stderr,
-            )
+            print(f"No se pudo crear '{args.usuario}': {error}", file=sys.stderr)
             return 1
         except Exception as error:
             db.rollback()

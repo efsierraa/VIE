@@ -122,7 +122,7 @@ def etiqueta_totp(user: User) -> str:
     La relación se fuerza aquí para que la etiqueta use el código real. Si la
     fila del conjunto no existe (FK huérfana), cae a `conjunto-<id>`: es estable
     para ese mismo dato roto, aunque no coincida con lo registrado en la app."""
-    if not user.conjunto_id:
+    if user.conjunto_id is None:
         return f"{user.username}@{CODIGO_PLATAFORMA}"
     conjunto = user.conjunto
     codigo = conjunto.code if conjunto is not None else f"conjunto-{user.conjunto_id}"

@@ -9,7 +9,11 @@
   <p class="hint">Conjunto: <strong>{{ user.conjunto.name }}</strong> · Organización: <strong>{{ user.conjunto.organization.name if user.conjunto.organization else "—" }}</strong></p>
   <p class="hint">Código de acceso: <strong>{{ user.conjunto.code }}</strong> — compártelo con quien deba entrar a este conjunto.</p>
   {% else %}
+  {% if user.role == "superadmin" %}
   <p class="hint">Superadministración de plataforma: crea organizaciones, conjuntos y administradores. No tiene datos operativos.</p>
+  {% else %}
+  <p class="hint">Tu cuenta no tiene un conjunto asignado; pide a administración que lo corrija.</p>
+  {% endif %}
   {% endif %}
   {% if user.role == "residente" %}
   <p class="hint">Residencia: <strong>T{{ user.tower }} · {{ user.apartment }}</strong></p>
