@@ -46,9 +46,11 @@ def _resolver_clave(parser, args) -> str:
         clave = getpass.getpass("Clave del superadministrador: ")
         if clave != getpass.getpass("Repite la clave: "):
             parser.error("las claves no coinciden")
-    # bcrypt corta en 72 bytes y aceptaría una clave truncada en silencio.
+    if not clave.strip():
+        parser.error("la clave no puede ser solo espacios")
+    # bcrypt corta en 72 bytes: medir bytes evita un truncado silencioso.
     if not 8 <= len(clave.encode()) <= 72:
-        parser.error("la clave debe tener entre 8 y 72 bytes")
+        parser.error("la clave debe medir entre 8 y 72 bytes (una letra acentuada ocupa 2)")
     return clave
 
 

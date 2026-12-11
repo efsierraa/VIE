@@ -21,7 +21,8 @@ def conjunto_test_id() -> int:
     """Id del conjunto de los usuarios seed: todo test escribe en ese conjunto."""
     with SessionLocal() as db:
         conjunto = db.query(Conjunto).filter(Conjunto.code == CONJUNTO_TEST).first()
-    assert conjunto is not None, f"Falta el conjunto '{CONJUNTO_TEST}': el fixture database no lo sembró"
+    if conjunto is None:
+        pytest.fail(f"Falta el conjunto '{CONJUNTO_TEST}': el fixture database no lo sembró")
     return conjunto.id
 
 

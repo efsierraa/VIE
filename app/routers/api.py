@@ -2375,7 +2375,11 @@ def crear_organizacion(
         raise HTTPException(400, "Ya existe una organización con ese nombre")
     org = Organization(name=nombre)
     db.add(org)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(400, "Ya existe una organización con ese nombre")
     db.refresh(org)
     # Una organización no tiene conjunto: solo queda el log estructurado.
     log.info("plataforma_organizacion_creada id=%s nombre=%s por=%s", org.id, org.name, admin.username)
@@ -2511,6 +2515,11 @@ def crear_admin(
     nombres = _texto(data.nombres, "Los nombres", 2, 120)
     apellidos = _texto(data.apellidos, "Los apellidos", 2, 120)
     username = _texto(data.username, "El usuario", 3, 50).lower()
+    if not re.fullmatch(r"[a-z0-9._-]{3,50}", username):
+        raise HTTPException(
+            400,
+            "El usuario admite minúsculas, dígitos, punto, guion y guion bajo (3 a 50 caracteres)",
+        )
     if db.query(User).filter(User.conjunto_id == conjunto.id, User.username == username).first():
         raise HTTPException(400, f"El usuario '{username}' ya existe en el conjunto")
     user = User(

@@ -31,8 +31,8 @@ async function pedir(url, metodo, cuerpo) {
     alert("No se pudo conectar con el servidor");
     return null;
   }
-  if (respuesta.status === 401 || respuesta.status === 403) {
-    // Sesión vencida o permiso perdido: recargar lleva al login o al 403 real.
+  if (respuesta.status === 401) {
+    // Sesión vencida: recargar lleva al login. Un 403 se muestra como error.
     location.reload();
     return null;
   }
@@ -117,6 +117,10 @@ document.addEventListener("submit", async evento => {
   if (form.dataset.accion === "editar-conjunto") {
     const conjuntoId = idObligatorio(form.dataset.id);
     if (!conjuntoId) return;
+    if (!datos.nombre || !datos.codigo) {
+      alert("Completa el nombre y el código del conjunto.");
+      return;
+    }
     const estabaActivo = form.dataset.activo === "1";
     const quedaActivo = datos.activo === "on";
     if (estabaActivo && !quedaActivo &&

@@ -11,8 +11,8 @@
   <p class="hint">Cuenta <strong>{{ username }}</strong> · conjunto <strong>{{ conjunto.name }}</strong> (<code>{{ conjunto.code }}</code>).</p>
   {% if error %}<p class="alert error">{{ error }}</p>{% endif %}
   <form id="invitacion-form" method="post" action="/invitacion/{{ token }}" class="form">
-    <label>Clave <input name="clave" type="password" required minlength="8" autocomplete="new-password" autofocus></label>
-    <label>Repetir clave <input name="repetir" type="password" required minlength="8" autocomplete="new-password"></label>
+    <label>Clave <input name="clave" type="password" required minlength="8" maxlength="72" autocomplete="new-password" autofocus></label>
+    <label>Repetir clave <input name="repetir" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
     <button type="submit">Guardar clave</button>
   </form>
   <p class="hint">Después entrarás con el código <code>{{ conjunto.code }}</code> y tu usuario. La verificación en dos pasos se activa al entrar.</p>

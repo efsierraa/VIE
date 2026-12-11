@@ -97,21 +97,22 @@ def _agregar_columnas_conjunto_id() -> None:
     consulta ORM de `_ensure_schema` por eso mismo."""
     insp = inspect(engine)
     for tabla in ("users", "visits", "packages", "pool_access", "edit_logs"):
-        if "conjunto_id" in {c["name"] for c in insp.get_columns(tabla)}:
-            continue
-        sentencia = (
-            f"ALTER TABLE {tabla} ADD COLUMN IF NOT EXISTS conjunto_id INTEGER"
-            if engine.dialect.name == "postgresql"
-            else f"ALTER TABLE {tabla} ADD COLUMN conjunto_id INTEGER"
-        )
-        try:
-            with engine.begin() as conn:
-                conn.exec_driver_sql(sentencia)
-                conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS ix_{tabla}_conjunto_id ON {tabla} (conjunto_id)")
-        except OperationalError:
-            # Otro worker agregó la columna entre la inspección y el ALTER.
-            if "conjunto_id" not in {c["name"] for c in inspect(engine).get_columns(tabla)}:
-                raise
+        if "conjunto_id" not in {c["name"] for c in insp.get_columns(tabla)}:
+            sentencia = (
+                f"ALTER TABLE {tabla} ADD COLUMN IF NOT EXISTS conjunto_id INTEGER"
+                if engine.dialect.name == "postgresql"
+                else f"ALTER TABLE {tabla} ADD COLUMN conjunto_id INTEGER"
+            )
+            try:
+                with engine.begin() as conn:
+                    conn.exec_driver_sql(sentencia)
+            except OperationalError:
+                # Otro worker agregó la columna entre la inspección y el ALTER.
+                if "conjunto_id" not in {c["name"] for c in inspect(engine).get_columns(tabla)}:
+                    raise
+        # El índice va aparte: si la columna la creó otro worker, igual se asegura.
+        with engine.begin() as conn:
+            conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS ix_{tabla}_conjunto_id ON {tabla} (conjunto_id)")
 
 
 def _sembrar_conjunto_legado() -> int | None:

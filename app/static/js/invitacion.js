@@ -4,7 +4,9 @@ const formInvitacion = document.getElementById("invitacion-form");
 if (formInvitacion) {
   formInvitacion.addEventListener("submit", evento => {
     const datos = new FormData(formInvitacion);
-    if (datos.get("clave") !== datos.get("repetir")) {
+    const clave = datos.get("clave");
+    const repetir = datos.get("repetir");
+    if (clave !== null && repetir !== null && clave !== repetir) {
       evento.preventDefault();
       alert("Las claves no coinciden");
     }
