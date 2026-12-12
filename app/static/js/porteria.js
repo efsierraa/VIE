@@ -4,6 +4,11 @@ const MSG_RESPUESTA_INVALIDA = "Respuesta inválida del servidor";
 const resultCard = document.getElementById("result");
 const resultBody = document.getElementById("result-body");
 
+// FastAPI puede devolver detail como objeto en un 422; solo se pinta texto plano
+function mensajeError(j) {
+  return j && typeof j.detail === "string" ? j.detail : "Error";
+}
+
 // Resuelve un elemento por referencia o por selector; null si no existe
 function resolverElemento(destino) {
   if (!destino) return null;
@@ -65,7 +70,8 @@ function show(html) {
 
 // Guía al usuario hacia el resultado: scroll suave + foco + destello + vibración en éxito
 function guiarA(card, exito) {
-  if (!llevarA(card)) return;
+  if (!card) return;
+  llevarA(card);  // el destello y la vibración no dependen de que el foco sea posible
   card.classList.remove("destello");
   requestAnimationFrame(() => card.classList.add("destello"));
   setTimeout(() => card.classList.remove("destello"), 1200);
@@ -86,7 +92,7 @@ async function submitScan(payload) {
       (v.id_number ? '<br>ID: ' + esc(v.id_number) : '') + '</p>');
     setTimeout(() => location.reload(), 2500);
   } else {
-    show('<p class="alert error">' + esc(j.detail || "Error") + '</p>');
+    show('<p class="alert error">' + esc(mensajeError(j)) + '</p>');
   }
 }
 
@@ -105,17 +111,17 @@ async function enviarCamara(token) {
   try {
     j = await r.json();
   } catch (err) {
-    console.error("respuesta inválida (%s):", r.status, err);
+    console.error("respuesta inválida:", r.status, err);
     show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
     return false;
   }
   if (!j || typeof j !== "object" || Array.isArray(j)) {
-    console.error("cuerpo no objeto (%s):", r.status, j);
+    console.error("cuerpo no objeto:", r.status, j);
     show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
     return false;
   }
   if (!r.ok || !j.ok) {
-    show('<p class="alert error">' + esc(j.detail || "Error") + '</p>');
+    show('<p class="alert error">' + esc(mensajeError(j)) + '</p>');
     return false;
   }
   if (j.tipo === "paquete") {

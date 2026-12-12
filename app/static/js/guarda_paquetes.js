@@ -90,7 +90,11 @@ function usarCodigoGuia(texto) {
   if (!limpio) return;
   if (limpio.length > 40) {
     detenerCamaraGuia();
-    alert("El código de barras supera los 40 caracteres de una guía. Digítala a mano.");
+    const aviso = document.getElementById("pkg-registro-ok");
+    if (aviso) {
+      aviso.innerHTML = '<p class="alert error">El código de barras supera los 40 caracteres de una guía. Digítala a mano.</p>';
+      llevarA(aviso);
+    }
     return;
   }
   pkgGuia.value = limpio;  // queda listo para registrar el paquete
@@ -295,16 +299,17 @@ async function buscarPaquete(payload) {
   try {
     j = await r.json();
   } catch (err) {
-    box.innerHTML = '<p class="alert error">Respuesta inválida del servidor</p>';
+    console.error("respuesta inválida:", r.status, err);
+    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
     return false;
   }
   if (!j || typeof j !== "object" || Array.isArray(j)) {
-    console.error("respuesta inválida (%s):", r.status, j);
+    console.error("cuerpo no objeto:", r.status, j);
     box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
     return false;
   }
   if (!r.ok || !j.ok) {
-    box.innerHTML = '<p class="alert error">' + esc(j.detail || "Error") + '</p>';
+    box.innerHTML = '<p class="alert error">' + esc(mensajeError(j)) + '</p>';
     return false;
   }
   if (!j.package) {
@@ -331,7 +336,8 @@ function enfocarSiguienteEntrega() {
   if (!destino) return;
   requestAnimationFrame(() => {
     const activo = document.activeElement;
-    if (activo && activo.matches("input, textarea, select") && activo.value.trim()) return;  // el operador ya está escribiendo
+    const valor = activo ? String(activo.value ?? "").trim() : "";
+    if (activo && activo.matches("input, textarea, select") && valor) return;  // el operador ya está escribiendo
     llevarA(destino);
   });
 }
