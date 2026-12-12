@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Residente — VIE{% endblock %}
 {% block content %}
+<h1>Mi residencia</h1>
 {% if aviso %}
 <section class="card" id="aviso-card">
   <button type="button" class="cerrar-tarjeta" data-cerrar="aviso-card" aria-label="Cerrar">✕</button>
@@ -8,7 +9,7 @@
 </section>
 {% endif %}
 {% if pendientes %}
-<h1>Paquetes en portería ({{ pendientes }})</h1>
+<h2>Paquetes en portería ({{ pendientes }})</h2>
 <section class="card">
   {% for item in paquetes %}{% if item.p.status == "en_porteria" %}
   <div class="pkg-card">
@@ -26,7 +27,7 @@
 </section>
 {% endif %}
 
-<h1>Nueva visita</h1>
+<h2>Nueva visita</h2>
 <section class="card">
   <form id="visit-form" class="form">
     <div class="row">
@@ -65,7 +66,7 @@
 
 <section id="result" class="card hidden">
   <button type="button" class="cerrar-tarjeta" data-cerrar="result" aria-label="Cerrar">✕</button>
-  <h2>Pase listo para enviar</h2>
+  <h3>Pase listo para enviar</h3>
   <p id="result-aviso" class="alert ok" role="status" aria-live="polite" aria-atomic="true" hidden></p>
   <div class="qr-box"><img id="qr-img" alt="QR de ingreso"></div>
   <p class="hint" id="pase-nota"></p>
@@ -81,7 +82,7 @@
   </div>
 </section>
 
-<h1>Mis visitas</h1>
+<h2>Mis visitas</h2>
 <section class="card">
   <div class="table-wrap">
   {% if visits %}
@@ -121,7 +122,7 @@
   {% endif %}
 </section>
 
-<h1>Mis paquetes</h1>
+<h2>Mis paquetes</h2>
 <section class="card">
   <div class="table-wrap">
   {% if paquetes %}
