@@ -125,8 +125,8 @@ function mostrarMensajeEscaner(texto, ofrecerRegistro) {
   btnGuiaRegistrarError.classList.toggle("hidden", !ofrecerRegistro);
 }
 
-// Normaliza la guía, la deja en el campo y muestra las dos acciones del guarda.
-// Devuelve true solo cuando la guía quedó lista para registrar o entregar.
+// Deja la guía normalizada en el campo, muestra las acciones y detiene la cámara.
+// Devuelve true si la guía quedó lista; el submit lo usa para devolver el foco al campo.
 function mostrarOpcionesGuia(texto) {
   const guia = normalizarGuia(texto);
   if (!guia) {
@@ -139,6 +139,9 @@ function mostrarOpcionesGuia(texto) {
     ocultarOpcionesGuia();
     mostrarAvisoGuia("La guía supera los " + MAX_GUIA + " caracteres. Revisa la etiqueta y digítala.");
     return false;
+  }
+  if (!escanerAcciones.classList.contains("hidden") && guia === escanerAcciones.dataset.guia && !guiaTimer && !guiaStream) {
+    return true;  // ya está en pantalla: los callbacks en vuelo no repiten scroll ni foco
   }
   ocultarAvisoGuia();
   pkgGuia.value = guia;
@@ -166,7 +169,7 @@ escanerAcciones.addEventListener("click", e => {
   const boton = e.target instanceof Element ? e.target.closest("[data-ir]") : null;
   if (!boton) return;
   if (boton.dataset.ir === "registrar") irARegistrar();
-  else irAEntregar();
+  else if (boton.dataset.ir === "entregar") irAEntregar();
 });
 
 function mensajeErrorCamara(err) {
@@ -234,8 +237,11 @@ if (btnCamGuia) {
   window.addEventListener("pagehide", detenerCamaraGuia);
 }
 
+let turnoConsultaEntrega = 0;  // invalida respuestas de una acción anterior
+
 // Lleva al formulario de registro y enfoca el primer campo que falta.
 function irARegistrar() {
+  turnoConsultaEntrega += 1;
   const esTercero = pkgEsTercero.checked;
   const contenedor = esTercero ? pkgBloqueTercero : pkgBloqueResidente;
   const campo = esTercero ? document.getElementById("pkg-tercero-nombres") : pkgInput;
@@ -428,10 +434,12 @@ async function irAEntregar() {
     mostrarOpcionesGuia("");
     return;
   }
+  const turno = ++turnoConsultaEntrega;
   const box = document.getElementById("pkg-entrega");
   box.innerHTML = "";
   limpiarMensajeEscaner();
   const consulta = await consultarPaquete({guia});
+  if (turno !== turnoConsultaEntrega) return;  // otra acción tomó el control mientras esperaba
   if (normalizarGuia(pkgGuia.value) !== guia) return;  // la guía cambió mientras esperaba
   if (consulta.estado === "ok") {
     mostrarConsulta(consulta, box, null);
