@@ -123,11 +123,13 @@
     {% endfor %}
     </tbody>
   </table>
-  <p class="hint">Los paquetes de no registrados pueden asignarse a un residente aunque ya se hayan entregado: queda vinculado el registro con su dueño real. Filtra Estado = <a class="small" href="/admin/historial?tipo=paquetes&estado=entregado">entregado</a> para inspeccionar los que el residente aún no confirma (se autoconfirman a los 30 días; regla en <code>docs/paquetes-confirmacion.md</code>).</p>
   {% else %}
   <p class="hint">Sin paquetes que coincidan con el filtro.</p>
   {% endif %}
   </div>
+  {% if paquetes_hist %}
+  <p class="hint">Los paquetes de no registrados pueden asignarse a un residente aunque ya se hayan entregado: queda vinculado el registro con su dueño real. Filtra Estado = <a class="small" href="/admin/historial?tipo=paquetes&estado=entregado">entregado</a> para inspeccionar los que el residente aún no confirma (se autoconfirman a los 30 días; regla en <code>docs/paquetes-confirmacion.md</code>).</p>
+  {% endif %}
   {% if pager_paquetes.anterior or pager_paquetes.siguiente %}
   <p class="paginador">
     {% if pager_paquetes.anterior %}<a class="small" href="{{ pager_paquetes.url_anterior }}">← Anterior</a>{% endif %}

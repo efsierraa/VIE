@@ -510,10 +510,11 @@ details.org[data-recomendada="1"] { border-color: var(--verde); }
 .vacio p { margin: 0; color: var(--gris-texto); }
 
 .hidden { display: none; }
+[hidden] { display: none !important; } /* vence a los display de botones y tarjetas */
 .hint { color: var(--gris-texto); font-size: 0.85rem; }
-.hint code {
-  display: block; /* el formato CSV es una sola palabra larga: se parte, no desborda */
-  word-break: break-all;
+.hint code { overflow-wrap: anywhere; }
+.hint code.bloque {
+  display: block; /* solo para textos que se leen y copian como una unidad */
   margin: 0.3rem 0;
 }
 
