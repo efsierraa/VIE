@@ -32,7 +32,10 @@ def test_paginas_por_seccion_y_rol(client):
     assert "Entrada manual" not in paquetes.text
     assert "Iniciar cámara" in paquetes.text  # la entrega lee QR con cámara propia
     assert "reader-pkg" in paquetes.text
-    assert "Número de guía (opcional)" in paquetes.text
+    assert "Escanea la guía" in paquetes.text  # la guía inicia el flujo
+    assert paquetes.text.index("Escanea la guía") < paquetes.text.index("Pendientes por entregar")
+    assert paquetes.text.count('id="pkg-guia"') == 1  # una sola entrada para la guía
+    assert "pkg-guia-buscar" not in paquetes.text  # la entrega no repite el buscador
     assert "Escanear código de barras" in paquetes.text  # la guía se lee de la etiqueta
     assert "reader-guia" in paquetes.text
 
