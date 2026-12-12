@@ -316,8 +316,11 @@ function mostrarErrorEntrega(contenedor, texto) {
 async function enviarEntrega(uuid, box, opciones, mensajeOk) {
   const contenedor = resolverElemento(box);
   if (!contenedor) return;
+  const avisoPrevio = contenedor.querySelector(".aviso-entrega");
+  if (avisoPrevio) avisoPrevio.remove();
   const boton = contenedor.querySelector("#btn-entregar");
   if (boton) boton.disabled = true;
+  let entregado = false;
   try {
     let r2;
     try {
@@ -340,8 +343,9 @@ async function enviarEntrega(uuid, box, opciones, mensajeOk) {
       return;
     }
     confirmarEntrega(contenedor, mensajeOk, uuid);
+    entregado = true;
   } finally {
-    if (boton) boton.disabled = false;
+    if (boton && !entregado) boton.disabled = false;
   }
 }
 

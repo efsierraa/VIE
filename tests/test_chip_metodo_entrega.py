@@ -18,6 +18,7 @@ CODIGOS = {
     "sin-registro": "NUL083",
     "en-porteria": "POR083",
     "otro": "OTR083",
+    "vacio": "VAC083",
 }
 TITULOS = {
     "qr": "El residente presentó el QR firmado en portería; en una disputa exonera al celador.",
@@ -54,6 +55,7 @@ def _cuatro_entregas(client):
             ("sin-registro", None, False, "entregado"),
             ("en-porteria", None, False, "en_porteria"),
             ("otro", "firma_avanzada", False, "entregado"),
+            ("vacio", "", False, "entregado"),
         ]
         for sufijo, metodo, tercero, estado in metodos:
             db.add(
@@ -139,10 +141,12 @@ def test_paquete_en_porteria_no_lleva_chip_de_metodo(client):
 def test_metodo_no_reconocido_no_se_confunde_con_entrega_antigua(client):
     _cuatro_entregas(client)
     login(client, "guarda1")
-    fila = _fila(client.get("/guarda/paquetes").text, CODIGOS["otro"])
-    assert 'class="chip metodo-sin-registro"' in fila
-    assert "Método no reconocido" in fila
-    assert "Sin método registrado" not in fila
+    page = client.get("/guarda/paquetes").text
+    for clave in ("otro", "vacio"):
+        fila = _fila(page, CODIGOS[clave])
+        assert 'class="chip metodo-sin-registro"' in fila
+        assert "Método no reconocido" in fila
+        assert "Sin método registrado" not in fila
 
 
 def test_export_explicita_el_metodo(client):
@@ -167,4 +171,5 @@ def test_export_explicita_el_metodo(client):
         "paquete sin-registro": "sin método registrado",
         "paquete en-porteria": None,
         "paquete otro": "método no reconocido",
+        "paquete vacio": "método no reconocido",
     }
