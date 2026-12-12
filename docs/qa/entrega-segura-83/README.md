@@ -59,8 +59,9 @@ columna Estado, con los cuatro chips, ya cabe a la vista.
 El diálogo es un `<dialog>` nativo abierto con `showModal()`: título **Entrega
 sin QR**, el texto «Esta entrega no tiene evidencia verificable. Queda registrada
 como alternativa y no exonera igual en una disputa. ¿Aceptas entregar sin QR?» y
-los botones **No acepto** y **Acepto la entrega**. Mide 352 × 203 px a 390 px de
-ancho y 512 × 182 px a 610 px. En ambos anchos el foco inicial es **No acepto**.
+los botones **No acepto** (secundario) y **Acepto la entrega** (primario). Mide
+352 × 205 px a 390 px de ancho y 512 × 184 px a 610 px. En ambos anchos el foco
+inicial es **No acepto**.
 
 Comportamiento comprobado en Chromium:
 

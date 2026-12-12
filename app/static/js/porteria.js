@@ -229,6 +229,7 @@ function crearDialogoEntregaSinQr() {
   acciones.className = "row";
   const no = document.createElement("button");
   no.type = "button";
+  no.className = "secundario";
   no.dataset.dialogoNo = "";
   no.textContent = "No acepto";
   const si = document.createElement("button");
@@ -304,7 +305,7 @@ async function enviarEntrega(uuid, box, opciones, mensajeOk) {
       r2 = await fetch("/api/packages/" + uuid + "/entregar", opciones);
     } catch (err) {
       console.error("entregar paquete:", err);
-      contenedor.innerHTML = '<p class="alert error">Error de conexión. Intenta de nuevo.</p>';
+      contenedor.innerHTML = '<p class="alert error">' + esc("Error de conexión. Intenta de nuevo.") + '</p>';
       return;
     }
     let j2;
