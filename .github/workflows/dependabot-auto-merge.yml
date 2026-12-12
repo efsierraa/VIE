@@ -3,6 +3,13 @@ name: Dependabot auto-merge
 # Activa auto-merge en PRs de Dependabot. La rama main exige revisión, así que
 # el merge ocurre cuando el PR esté aprobado y el CI en verde; este workflow no
 # salta la protección de rama.
+#
+# Usa pull_request_target porque necesita el token de escritura del repo base y
+# no ejecuta código del PR: no hay actions/checkout ni ningún paso que lea el
+# head. Desde el 2 de diciembre de 2026 GitHub bloquea ese evento por defecto en
+# repos públicos; sin la política de Actions descrita en
+# docs/dependabot-auto-merge.md, cada run termina en startup_failure con 0 jobs
+# y sin logs.
 on:
   pull_request_target:
     types: [opened, reopened, ready_for_review, synchronize]
