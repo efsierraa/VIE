@@ -141,6 +141,7 @@ function mostrarOpcionesGuia(texto) {
     return false;
   }
   if (!escanerAcciones.classList.contains("hidden") && guia === escanerAcciones.dataset.guia && !guiaTimer && !guiaStream) {
+    pkgGuia.value = guia;  // lo mostrado y lo que se envía quedan iguales
     return true;  // ya está en pantalla: los callbacks en vuelo no repiten scroll ni foco
   }
   ocultarAvisoGuia();
@@ -160,7 +161,8 @@ pkgGuia.addEventListener("input", () => {
   if (normalizarGuia(pkgGuia.value) !== escanerAcciones.dataset.guia) ocultarOpcionesGuia();
 });
 
-document.getElementById("guia-form").addEventListener("submit", e => {
+const formGuia = document.getElementById("guia-form");
+if (formGuia) formGuia.addEventListener("submit", e => {
   e.preventDefault();
   if (!mostrarOpcionesGuia(pkgGuia.value)) pkgGuia.focus({preventScroll: true});
 });
@@ -446,7 +448,7 @@ async function irAEntregar() {
     enfocarSiguienteEntrega();
     return;
   }
-  const texto = consulta.estado === "reintentar" ? consulta.mensaje + " Intenta de nuevo." : consulta.mensaje;
+  const texto = consulta.estado === "reintentar" ? consulta.mensaje + " Pulsa Entregar paquete para intentar de nuevo." : consulta.mensaje;
   mostrarMensajeEscaner(texto, consulta.estado === "terminal");
 }
 

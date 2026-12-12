@@ -38,6 +38,8 @@ def test_paginas_por_seccion_y_rol(client):
     assert "pkg-guia-buscar" not in paquetes.text  # la entrega no repite el buscador
     assert "Escanear código de barras" in paquetes.text  # la guía se lee de la etiqueta
     assert "reader-guia" in paquetes.text
+    for nodo in ("escaner-acciones", "escaner-guia-texto", "escaner-mensaje", "btn-guia-registrar-error", "btn-cam-guia", "reader-guia"):
+        assert paquetes.text.count(f'id="{nodo}"') == 1  # el JS cuenta con estos nodos, una sola vez
 
     # admin: tres páginas
     login(client, "admin1")
