@@ -77,13 +77,15 @@ async function pedir(url, metodo, cuerpo) {
 async function guardar(url, metodo, cuerpo, destino) {
   const datos = await pedir(url, metodo, cuerpo);
   if (!datos) return null;
-  let valor = typeof destino === "function" ? null : destino;
+  let valor = null;
   if (typeof destino === "function") {
     try {
       valor = destino(datos);
     } catch (error) {
       valor = null;  // la recarga sigue aunque falle el selector
     }
+  } else {
+    valor = destino;
   }
   if (valor) recordarDestino(valor);
   // Un filtro de búsqueda activo podría ocultar el resultado: se limpia.
@@ -422,7 +424,7 @@ document.addEventListener("click", async evento => {
       const fila = boton.closest("tr");
       const usuario = fila ? fila.dataset.usuario : "";
       await guardar(`/api/plataforma/admins/${adminId}/estado`, "PATCH", {activo: activar},
-        selectorFilaUsuario(usuario));
+        "tr" + selectorAtributo("data-admin-id", adminId));
       return;
     }
 

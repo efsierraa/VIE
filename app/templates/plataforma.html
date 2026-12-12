@@ -98,7 +98,7 @@
         <thead><tr><th>Usuario</th><th>Nombre</th><th>Cuenta</th><th>Invitación</th><th></th></tr></thead>
         <tbody>
         {% for a in fila.admins %}
-        <tr data-usuario="{{ a.u.username }}">
+        <tr data-usuario="{{ a.u.username }}" data-admin-id="{{ a.u.id }}">
           <td>{{ a.u.username }}</td>
           <td>{{ a.u.nombre_completo }}</td>
           <td>

@@ -12,6 +12,10 @@ async function leerJson(r) {
 
 // Los avisos de alta, borrado y CSV se pintan al cargar sin mover el scroll:
 // el destino ya lleva la vista a la fila o a la sección de cuentas.
+function recordarDestinoCuenta(usuario) {
+  recordarDestino(selectorFilaUsuario(usuario) || "#cuentas", "#cuentas");
+}
+
 function mostrarAvisoPendiente() {
   const aviso = document.getElementById("cuentas-aviso");
   if (!aviso) return;
@@ -45,7 +49,7 @@ if (form) {
       // validar_usuario() del backend normaliza a minúsculas; replicarlo evita
       // perder la fila si el formulario llegara con mayúsculas.
       const usuario = String(data.username || "").trim().toLowerCase();
-      recordarDestino(selectorFilaUsuario(usuario) || "#cuentas", "#cuentas");
+      recordarDestinoCuenta(usuario);
       recordarAviso(usuario ? "Cuenta creada: " + usuario + "." : "Cuenta creada.");
       location.reload();
     } else alert(j.detail || "Error creando la cuenta");
@@ -79,7 +83,7 @@ if (editCuentaCard && editCuentaForm) {
     })});
     const j = await leerJson(r);
     if (r.ok && j.ok) {
-      recordarDestino(selectorFilaUsuario(editCuentaForm.dataset.usuario), "#cuentas");
+      recordarDestinoCuenta(editCuentaForm.dataset.usuario);
       location.reload();
     } else alert(j.detail || "Error editando la cuenta");
   });
@@ -93,7 +97,7 @@ document.querySelectorAll("[data-toggle]").forEach(btn => btn.addEventListener("
   if (!confirm("¿Seguro que quieres " + (desactivando ? "desactivar" : "activar") + " la cuenta de " + nombre + "?")) return;
   const r = await fetch("/api/users/" + btn.dataset.toggle + "/toggle", {method: "POST"});
   if (r.ok) {
-    recordarDestino(selectorFilaUsuario(fila ? fila.dataset.usuario : ""), "#cuentas");
+    recordarDestinoCuenta(fila ? fila.dataset.usuario : "");
     location.reload();
   } else { const j = await leerJson(r); alert(j.detail || "Error"); }
 }));
@@ -162,7 +166,8 @@ if (csvForm) {
         return;
       }
       div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + esc(creados) + '.</p>' +
-        (errores.length ? '<p class="alert error">' + errores.map(esc).join("<br>") + '</p>' : '');
+        (errores.length ? '<p class="alert error">' + errores.map(esc).join("<br>") + '</p>' : '') +
+        (creados > 0 ? '<p class="hint">Recarga para ver las cuentas creadas.</p>' : '');
     } else {
       // Un error se muestra donde está el formulario: sin scroll ni foco.
       div.innerHTML = '<p class="alert error">' + esc(j.detail || "Error importando el CSV") + '</p>';

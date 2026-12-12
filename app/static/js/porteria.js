@@ -7,6 +7,13 @@ const MS_REINTENTO_CAMARA = 1500;
 const MS_ESPERA_STOP = 1000;
 const resultCard = document.getElementById("result");
 const resultBody = document.getElementById("result-body");
+let recargaPorteria = null;
+
+// Una sola recarga diferida: cualquier acción nueva cancela la anterior.
+function recargarPorteria() {
+  clearTimeout(recargaPorteria);
+  recargaPorteria = setTimeout(() => location.reload(), 2500);
+}
 
 // FastAPI puede devolver detail como objeto en un 422; solo se pinta texto plano
 function mensajeError(j) {
@@ -114,7 +121,7 @@ async function submitScan(payload) {
       '<p>' + quien + '<br>' +
       esc(v.subject) + '<br>Torre ' + esc(v.tower) + ' · Apto ' + esc(v.apartment) +
       (v.id_number ? '<br>ID: ' + esc(v.id_number) : '') + '</p>');
-    setTimeout(() => location.reload(), 2500);
+    recargarPorteria();
   } else {
     show('<p class="alert error">' + esc(mensajeError(j)) + '</p>');
   }
@@ -179,7 +186,7 @@ async function enviarCamara(token) {
       '<p>' + quien + '<br>' +
       esc(v.subject) + '<br>Torre ' + esc(v.tower) + ' · Apto ' + esc(v.apartment) +
       (v.id_number ? '<br>ID: ' + esc(v.id_number) : '') + '</p>');
-    setTimeout(() => location.reload(), 2500);
+    recargarPorteria();
   }
   return true;
 }
@@ -194,7 +201,6 @@ function prepararPaginaPaquetes(quitarQ = true) {
 }
 
 // Cierra una entrega: mensaje, foco y fila del paquete cuando la página recargue.
-let recargaEntrega = null;
 function confirmarEntrega(box, texto, uuid) {
   const cuerpo = resolverElemento(box);
   if (cuerpo) {
@@ -212,8 +218,7 @@ function confirmarEntrega(box, texto, uuid) {
     if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete-entregado", uuid), "#entregados-hoy");
     else recordarDestino("#entregados-hoy");
   }
-  clearTimeout(recargaEntrega);
-  recargaEntrega = setTimeout(() => location.reload(), 2500);
+  recargarPorteria();
 }
 
 function renderPaquete(j, box, token) {
