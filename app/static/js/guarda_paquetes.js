@@ -512,7 +512,12 @@ if (editPkgCard && editPkgForm) {
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.ok) {
         const uuid = editPkgForm.dataset.uuid;
-        if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete", uuid));
+        if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete", uuid), "#pendientes");
+        const actual = new URL(location.href);
+        actual.searchParams.delete("q");
+        actual.searchParams.set("pagina", "1");
+        actual.searchParams.set("pagina_e", "1");
+        history.replaceState(null, "", actual.toString());
         location.reload();
       } else alert(j.detail || "Error editando el paquete");
     } catch (error) {

@@ -8,8 +8,9 @@ function mostrarPase(j) {
     return;
   }
   const v = j.visit;
-  const codigo = v.short_code || "(sin código)";
-  const archivoCodigo = v.short_code || "pase";
+  const codigoBase = v.short_code || "";
+  const codigo = codigoBase || "(sin código)";
+  const archivoCodigo = codigoBase || "pase";
   const aviso = ocultarAviso("result-aviso");
   // Visible antes de cambiar el contenido para que aria-live lo anuncie.
   result.classList.remove("hidden");

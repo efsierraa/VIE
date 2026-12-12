@@ -5,10 +5,12 @@ const DESTINO_TABLA = "#piscina-ahora";
 const avisoPiscina = document.getElementById(AVISO_PISCINA);
 
 // El mensaje de la API viaja a la recarga y se muestra junto a la tabla.
-const avisoPendiente = consumirAviso();
-if (avisoPendiente && avisoPiscina) {
-  avisoPiscina.hidden = false;
-  avisoPiscina.textContent = avisoPendiente;
+if (avisoPiscina) {
+  const avisoPendiente = consumirAviso();
+  if (avisoPendiente) {
+    avisoPiscina.textContent = avisoPendiente;
+    avisoPiscina.hidden = false;
+  }
 }
 
 // Todos los ingresos y salidas terminan igual: aviso, tabla y recarga.

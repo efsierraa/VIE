@@ -186,19 +186,15 @@ async function enviarCamara(token) {
 
 // Cierra una entrega: mensaje, foco y fila del paquete cuando la página recargue.
 let recargaEntrega = null;
-function confirmarEntrega(box, html, uuid) {
+function confirmarEntrega(box, texto, uuid) {
   const cuerpo = resolverElemento(box);
-  if (!cuerpo) {
-    // La entrega ya quedó registrada: refresca aunque falte la caja de mensaje.
-    setTimeout(() => location.reload(), 2500);
-    return;
+  if (cuerpo) {
+    // En portería el resultado vive en la tarjeta #result; en paquetes, en su caja.
+    const card = cuerpo.closest("#result") || cuerpo;
+    cuerpo.innerHTML = '<p class="alert ok">' + esc(texto) + '</p>';
+    card.classList.remove("hidden");
+    guiarA(card, true);
   }
-  // En portería el resultado vive en la tarjeta #result; en paquetes, en su caja.
-  // `html` ya viene escapado por los llamadores (nombres, códigos y cédulas).
-  const card = cuerpo.closest("#result") || cuerpo;
-  cuerpo.innerHTML = html;
-  card.classList.remove("hidden");
-  guiarA(card, true);
   // La sección de entregados solo existe en la página de paquetes.
   const hayTabla = Boolean(document.getElementById("entregados-hoy"));
   if (hayTabla) {
@@ -207,16 +203,12 @@ function confirmarEntrega(box, html, uuid) {
     actual.searchParams.delete("q");
     actual.searchParams.set("pagina", "1");
     actual.searchParams.set("pagina_e", "1");
-    history.replaceState(null, "", actual);
+    history.replaceState(null, "", actual.toString());
     if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete-entregado", uuid), "#entregados-hoy");
     else recordarDestino("#entregados-hoy");
-    clearTimeout(recargaEntrega);
-    recargaEntrega = setTimeout(() => location.reload(), 2500);
-  } else {
-    // En portería no hay tabla que enfocar, pero el estado debe refrescarse.
-    clearTimeout(recargaEntrega);
-    recargaEntrega = setTimeout(() => location.reload(), 2500);
   }
+  clearTimeout(recargaEntrega);
+  recargaEntrega = setTimeout(() => location.reload(), 2500);
 }
 
 function renderPaquete(j, box, token) {
@@ -255,7 +247,7 @@ function renderTercero(p, box, token) {
     const r2 = await fetch("/api/packages/" + p.uuid + "/entregar", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({cedula, token})});
     const j2 = await r2.json();
     if (r2.ok && j2.ok) {
-      confirmarEntrega(box, '<p class="alert ok">Paquete entregado. Cédula registrada como evidencia' + (token ? '; reclamo verificado por QR.' : '.') + '</p>', p.uuid);
+      confirmarEntrega(box, "Paquete entregado. Cédula registrada como evidencia" + (token ? "; reclamo verificado por QR." : "."), p.uuid);
     } else {
       box.innerHTML = '<p class="alert error">' + esc(j2.detail || "Error") + '</p>';
     }
@@ -271,7 +263,7 @@ function enlazarEntregar(uuid, box, mensajeOk, confirmMsg, token) {
     const r2 = await fetch("/api/packages/" + uuid + "/entregar", opciones);
     const j2 = await r2.json();
     if (r2.ok && j2.ok) {
-      confirmarEntrega(box, '<p class="alert ok">' + esc(mensajeOk) + '</p>', uuid);
+      confirmarEntrega(box, mensajeOk, uuid);
     } else {
       box.innerHTML = '<p class="alert error">' + esc(j2.detail || "Error") + '</p>';
     }

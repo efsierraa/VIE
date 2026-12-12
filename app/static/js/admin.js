@@ -79,7 +79,7 @@ if (editCuentaCard && editCuentaForm) {
     })});
     const j = await leerJson(r);
     if (r.ok && j.ok) {
-      recordarDestino(selectorFilaUsuario(editCuentaForm.dataset.usuario));
+      recordarDestino(selectorFilaUsuario(editCuentaForm.dataset.usuario), "#cuentas");
       location.reload();
     } else alert(j.detail || "Error editando la cuenta");
   });
@@ -137,6 +137,7 @@ document.querySelectorAll("[data-eliminar]").forEach(btn => btn.addEventListener
   } else alert(j.detail || "Error borrando la cuenta");
 }));
 
+let recargaCsv = null;
 const csvForm = document.getElementById("csv-form");
 if (csvForm) {
   csvForm.addEventListener("submit", async e => {
@@ -155,7 +156,8 @@ if (csvForm) {
         recordarDestino("#cuentas");
         recordarAviso("Cuentas creadas: " + creados + ".");
         div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + esc(creados) + '.</p>';
-        setTimeout(() => location.reload(), 1200);
+        clearTimeout(recargaCsv);
+        recargaCsv = setTimeout(() => location.reload(), 1200);
         return;
       }
       div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + esc(creados) + '.</p>' +

@@ -1,5 +1,5 @@
 const form = document.getElementById("pw-form");
-form.addEventListener("submit", async e => {
+if (form) form.addEventListener("submit", async e => {
   e.preventDefault();
   ocultarAviso("pw-aviso");
   const data = Object.fromEntries(new FormData(form).entries());
