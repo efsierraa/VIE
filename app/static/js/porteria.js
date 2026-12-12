@@ -8,6 +8,7 @@ const resultBody = document.getElementById("result-body");
 function mensajeError(j) {
   if (j && typeof j.detail === "string") return j.detail;
   if (j && Array.isArray(j.detail) && j.detail[0] && typeof j.detail[0].msg === "string") return j.detail[0].msg;
+  if (j && j.detail && typeof j.detail === "object" && typeof j.detail.msg === "string") return j.detail.msg;
   return "Error";
 }
 
@@ -23,7 +24,10 @@ function liberarVideo(destino) {
   if (!cont) return;
   const video = cont.querySelector("video");
   if (video && video.srcObject && typeof video.srcObject.getTracks === "function") {
-    try { video.srcObject.getTracks().forEach(track => track.stop()); } catch (err) { console.error("liberar stream:", err); }
+    try {
+      video.srcObject.getTracks().forEach(track => track.stop());
+      video.srcObject = null;
+    } catch (err) { console.error("liberar stream:", err); }
   }
   cont.innerHTML = "";
 }
@@ -81,8 +85,27 @@ function guiarA(card, exito) {
 }
 
 async function submitScan(payload) {
-  const r = await fetch("/api/scan", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...payload, action: mode})});
-  const j = await r.json();
+  let r;
+  let j;
+  try {
+    r = await fetch("/api/scan", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...payload, action: mode})});
+  } catch (err) {
+    console.error("enviar escaneo:", err);
+    show('<p class="alert error">' + esc("Error de conexión") + '</p>');
+    return;
+  }
+  try {
+    j = await r.json();
+  } catch (err) {
+    console.error("respuesta inválida:", r.status, err);
+    show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+    return;
+  }
+  if (!j || typeof j !== "object" || Array.isArray(j)) {
+    console.error("cuerpo no objeto:", r.status, j);
+    show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+    return;
+  }
   if (r.ok && j.ok) {
     const v = j.visit;
     if (!v) {

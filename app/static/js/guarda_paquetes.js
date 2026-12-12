@@ -88,15 +88,17 @@ function detenerCamaraGuia() {
 function usarCodigoGuia(texto) {
   const limpio = texto.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
   if (!limpio) return;
+  const aviso = document.getElementById("pkg-guia-aviso");
   if (limpio.length > 40) {
     detenerCamaraGuia();
-    const aviso = document.getElementById("pkg-registro-ok");
     if (aviso) {
-      aviso.innerHTML = '<p class="alert error">El código de barras supera los 40 caracteres de una guía. Digítala a mano.</p>';
+      aviso.textContent = "El código de barras supera los 40 caracteres de una guía. Digítala a mano.";
+      aviso.classList.remove("hidden");
       llevarA(aviso);
     }
     return;
   }
+  if (aviso) aviso.classList.add("hidden");
   pkgGuia.value = limpio;  // queda listo para registrar el paquete
   const buscador = document.getElementById("pkg-guia-buscar");
   if (buscador) buscador.value = limpio;  // y para buscar uno ya recibido
@@ -370,6 +372,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       const exito = await buscarPaquete({token});
       // Un fallo no cierra el visor: la misma cámara vuelve a leer a los 1,5 s.
       if (!exito) {
+        clearTimeout(reintentoCamaraPkg);
         reintentoCamaraPkg = setTimeout(async () => {
           reintentoCamaraPkg = null;
           if (escanerPkg !== lector) return;
@@ -406,7 +409,11 @@ document.getElementById("btn-detener-camara-pkg").addEventListener("click", asyn
   procesandoCamaraPkg = false;
   clearTimeout(reintentoCamaraPkg);
   reintentoCamaraPkg = null;
-  await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
+  try {
+    await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
+  } catch (err) {
+    console.error("cerrar escáner:", err);
+  }
 });
 
 document.getElementById("tercero-form").addEventListener("submit", async e => {

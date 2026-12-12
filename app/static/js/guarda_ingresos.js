@@ -56,6 +56,7 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         return;
       }
       // Un fallo no cierra el visor: la misma cámara vuelve a leer a los 1,5 s.
+      clearTimeout(reintentoCamara);
       reintentoCamara = setTimeout(async () => {
         reintentoCamara = null;
         if (scanner !== lector) return;
@@ -84,7 +85,11 @@ document.getElementById("btn-detener-camara").addEventListener("click", async ()
   procesandoCamara = false;
   clearTimeout(reintentoCamara);
   reintentoCamara = null;
-  await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+  try {
+    await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+  } catch (err) {
+    console.error("cerrar escáner:", err);
+  }
 });
 
 document.getElementById("manual-form").addEventListener("submit", async e => {
