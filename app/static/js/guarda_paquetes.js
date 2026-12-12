@@ -18,6 +18,7 @@ const ACCION_REGISTRAR = "registrar";
 const ACCION_ENTREGAR = "entregar";
 let debounceId = null;
 let turnoConsultaEntrega = 0;  // invalida consultas de entrega de un estado anterior
+let consultandoEntrega = false;  // un doble clic no repite POST /api/packages/scan
 
 pkgEsTercero.addEventListener("change", () => {
   const tercero = pkgEsTercero.checked;
@@ -103,8 +104,10 @@ function ocultarAvisoGuia() {
 function mostrarAvisoGuia(texto) {
   const aviso = document.getElementById("pkg-guia-aviso");
   if (!aviso) return;
+  const repetido = !aviso.classList.contains("hidden") && aviso.textContent === texto;
   aviso.classList.remove("hidden");
   aviso.textContent = texto;
+  if (!repetido) irAlResultado(aviso);  // un aviso nuevo lleva la vista; los rescaneos no la mueven
 }
 
 function normalizarGuia(texto) {
@@ -144,6 +147,9 @@ function mostrarMensajeEscaner(texto, ofrecerRegistro) {
 function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false} = {}) {
   if (!escanerAcciones) return false;
   const guia = normalizarGuia(texto);
+  // Invalida la consulta en vuelo aunque la guía no cambie; las ramas de reset
+  // la invalidan otra vez a través de ocultarOpcionesGuia().
+  turnoConsultaEntrega += 1;
   if (!guia) {
     ocultarOpcionesGuia();
     mostrarAvisoGuia("Digita o escanea el número de guía.");
@@ -263,6 +269,8 @@ if (btnCamGuia) {
 function irARegistrar() {
   turnoConsultaEntrega += 1;
   const esTercero = pkgEsTercero.checked;
+  pkgBloqueResidente.classList.toggle("hidden", esTercero);
+  pkgBloqueTercero.classList.toggle("hidden", !esTercero);
   const contenedor = esTercero ? pkgBloqueTercero : pkgBloqueResidente;
   const campo = esTercero ? document.getElementById("pkg-tercero-nombres") : pkgInput;
   irAlResultado(contenedor, {enfocar: false});
@@ -448,6 +456,7 @@ async function buscarPaquete(payload) {
 
 // Busca la guía y deja lista la entrega; si falla, ofrece registrarla sin perderla.
 async function irAEntregar() {
+  if (consultandoEntrega) return;  // un segundo clic no lanza otra consulta
   const guia = normalizarGuia(pkgGuia.value);
   if (!guia) {
     mostrarOpcionesGuia("");
@@ -456,12 +465,13 @@ async function irAEntregar() {
   const turno = ++turnoConsultaEntrega;
   const box = document.getElementById("pkg-entrega");
   if (!box) return;
+  consultandoEntrega = true;
   box.innerHTML = "";
   limpiarMensajeEscaner();
-  const consulta = await consultarPaquete({guia});
-  if (turno !== turnoConsultaEntrega) return;  // otra acción tomó el control mientras esperaba
-  if (!escanerAcciones || String(escanerAcciones.dataset.guia ?? "") !== guia) return;  // la guía mostrada ya no es esta
   try {
+    const consulta = await consultarPaquete({guia});
+    if (turno !== turnoConsultaEntrega) return;  // otra acción tomó el control mientras esperaba
+    if (!escanerAcciones || String(escanerAcciones.dataset.guia ?? "") !== guia) return;  // la guía mostrada ya no es esta
     if (consulta.estado === "ok") {
       if (mostrarConsulta(consulta, box, null) === "ok") enfocarSiguienteEntrega();
       return;
@@ -471,6 +481,8 @@ async function irAEntregar() {
   } catch (err) {
     console.error("entregar paquete:", err);
     mostrarMensajeEscaner("No se pudo mostrar el paquete. Pulsa Entregar paquete para intentar de nuevo.", false);
+  } finally {
+    consultandoEntrega = false;
   }
 }
 
