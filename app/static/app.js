@@ -9,6 +9,7 @@ if ("serviceWorker" in navigator) {
 // un selector con recordarDestino() y aquí se consume en load, cuando el
 // navegador ya no puede devolver la vista al punto anterior.
 const CLAVE_DESTINO = "vie_destino";
+const CLAVE_AVISO = "vie_aviso";
 
 // Un elemento por referencia o por selector; null si no existe
 function resolverElemento(destino) {
@@ -22,16 +23,16 @@ function resolverElemento(destino) {
 }
 
 // Desplaza el resultado a la vista y, si toca, lo enfoca. Un <details> cerrado
-// escondería el destino: se abren sus ancestros antes de desplazar.
+// escondería el destino: se abre el propio y sus ancestros antes de desplazar.
 function irAlResultado(destino, {enfocar = true} = {}) {
   const el = resolverElemento(destino);
   if (!el || typeof el.scrollIntoView !== "function") return null;
-  // Un <details> cerrado escondería el destino: se abre el propio y sus ancestros.
   if (el.tagName === "DETAILS") el.open = true;
   for (let padre = el.parentElement; padre; padre = padre.parentElement) {
     if (padre.tagName === "DETAILS") padre.open = true;
   }
-  el.scrollIntoView({behavior: "smooth", block: "center"});
+  const sinMovimiento = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({behavior: sinMovimiento ? "auto" : "smooth", block: "center"});
   if (!enfocar) return el;
   if (typeof el.matches === "function" && !el.matches("button, input, select, textarea, a[href], [tabindex]")) {
     const previo = el.getAttribute("tabindex");
@@ -54,6 +55,35 @@ function avisarEnPagina(id, texto) {
   aviso.hidden = false;
   aviso.textContent = texto;
   return irAlResultado(aviso);
+}
+
+function ocultarAviso(id) {
+  const aviso = document.getElementById(id);
+  if (!aviso) return;
+  aviso.hidden = true;
+  aviso.textContent = "";
+}
+
+// Un aviso que debe verse después de una recarga viaja igual que el destino.
+function recordarAviso(texto) {
+  if (!texto) return false;
+  try {
+    sessionStorage.setItem(CLAVE_AVISO, texto);
+  } catch (error) {
+    return false;
+  }
+  return true;
+}
+
+function consumirAviso() {
+  let texto = null;
+  try {
+    texto = sessionStorage.getItem(CLAVE_AVISO);
+    if (texto) sessionStorage.removeItem(CLAVE_AVISO);
+  } catch (error) {
+    return null;
+  }
+  return texto;
 }
 
 // Guarda el destino de la próxima carga y desactiva la restauración automática
@@ -91,21 +121,25 @@ window.addEventListener("load", () => {
     return;
   }
   const elemento = irAlResultado(destino);
-  // Se restaura cuando termina el scroll suave, no antes: hacerlo en el frame
-  // siguiente podía devolver la vista al punto anterior. El timeout cubre a los
-  // navegadores sin `scrollend` y el caso de que no haga falta desplazarse.
+  // Se restaura cuando el destino ya está a la vista (o tras ~1 s si es más alto
+  // que la pantalla). Hacerlo antes podía devolver la vista al punto anterior.
   let restaurado = false;
+  let intentos = 0;
   const restaurarScroll = () => {
     if (restaurado) return;
     restaurado = true;
     if ("scrollRestoration" in history) history.scrollRestoration = "auto";
   };
-  if ("onscrollend" in window) {
-    window.addEventListener("scrollend", restaurarScroll, {once: true});
-    setTimeout(restaurarScroll, 1500);
-  } else {
-    setTimeout(restaurarScroll, 1000);
-  }
+  const esperarDestino = () => {
+    const caja = elemento ? elemento.getBoundingClientRect() : null;
+    const visible = caja && caja.top >= 0 && caja.bottom <= innerHeight;
+    if (visible || !caja || ++intentos >= 60) {
+      restaurarScroll();
+      return;
+    }
+    requestAnimationFrame(esperarDestino);
+  };
+  requestAnimationFrame(esperarDestino);
   // La página que necesita un foco más preciso (p. ej. un botón dentro del
   // resultado) ajusta el foco en este evento.
   document.dispatchEvent(new CustomEvent("vie-destino-listo", {detail: {destino, elemento}}));

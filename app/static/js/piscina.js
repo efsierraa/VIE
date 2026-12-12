@@ -1,31 +1,18 @@
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const CLAVE_AVISO = "vie_piscina_aviso";
 const avisoPiscina = document.getElementById("piscina-aviso");
 
-// El mensaje de la API viaja a la recarga: el alert bloqueaba y se perdía.
-function recordarAviso(texto) {
-  if (!texto) return;
-  try {
-    sessionStorage.setItem(CLAVE_AVISO, texto);
-  } catch (error) {
-    // Sin sessionStorage queda el resultado en la tabla, sin el mensaje.
-  }
-}
-
-function consumirAviso() {
-  try {
-    const texto = sessionStorage.getItem(CLAVE_AVISO);
-    if (texto) sessionStorage.removeItem(CLAVE_AVISO);
-    return texto;
-  } catch (error) {
-    return null;
-  }
-}
-
-const avisoPendiente = consumirAviso();
-if (avisoPendiente && avisoPiscina) {
+// El mensaje de la API viaja a la recarga y se muestra junto a la tabla.
+const avisoPendiente = avisoPiscina ? consumirAviso() : null;
+if (avisoPendiente) {
   avisoPiscina.hidden = false;
   avisoPiscina.textContent = avisoPendiente;
+}
+
+// Todos los ingresos y salidas terminan igual: aviso, tabla y recarga.
+function trasExitoPiscina(mensaje) {
+  recordarAviso(mensaje);
+  recordarDestino("#piscina-ahora");
+  location.reload();
 }
 
 const pisInput = document.getElementById("pis-residente");
@@ -128,10 +115,7 @@ async function enviar(url, cuerpo, btn, errorPorDefecto) {
     const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cuerpo)});
     const j = await r.json();
     if (r.ok && j.ok) {
-      // La tabla «En la piscina ahora» es el resultado y el mensaje sigue visible.
-      recordarAviso(j.message);
-      recordarDestino("#piscina-ahora");
-      location.reload();
+      trasExitoPiscina(j.message);
       return;
     }
     alert(j.detail || errorPorDefecto);
@@ -179,9 +163,7 @@ document.querySelectorAll("[data-salir]").forEach(btn => btn.addEventListener("c
     const r = await fetch("/api/piscina/salida/" + btn.dataset.salir, {method: "POST"});
     const j = await r.json();
     if (r.ok && j.ok) {
-      recordarAviso(j.message);
-      recordarDestino("#piscina-ahora");
-      location.reload();
+      trasExitoPiscina(j.message);
     } else alert(j.detail || "Error registrando la salida");
   } finally {
     btn.disabled = false;

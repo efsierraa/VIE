@@ -1,13 +1,7 @@
-// La confirmación vive junto al formulario; el alert se cerraba sin dejar rastro.
-function ocultar(id) {
-  const aviso = document.getElementById(id);
-  if (aviso) aviso.hidden = true;
-}
-
 const form = document.getElementById("pw-form");
 form.addEventListener("submit", async e => {
   e.preventDefault();
-  ocultar("pw-aviso");
+  ocultarAviso("pw-aviso");
   const data = Object.fromEntries(new FormData(form).entries());
   if (data.nueva !== data.repetir) { alert("Las claves nuevas no coinciden"); return; }
   const r = await fetch("/api/me/password", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({actual: data.actual, nueva: data.nueva})});
@@ -19,7 +13,7 @@ form.addEventListener("submit", async e => {
 const contactoForm = document.getElementById("contacto-form");
 if (contactoForm) contactoForm.addEventListener("submit", async e => {
   e.preventDefault();
-  ocultar("contacto-aviso");
+  ocultarAviso("contacto-aviso");
   const celular = contactoForm.querySelector("input[name=celular]").value.trim();
   const email = contactoForm.querySelector("input[name=email]").value.trim();
   try {

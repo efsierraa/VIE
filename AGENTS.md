@@ -83,8 +83,10 @@ modificado; no autoriza un refactor masivo del frontend existente.
   `history.scrollRestoration = "manual"` y lo consume en `load`. Para un foco más
   preciso dentro del resultado, escucha el evento `vie-destino-listo`. Para una
   confirmación junto al resultado, usa `avisarEnPagina(id, texto)` y deja el
-  mensaje en un contenedor con `role="status"` y `aria-live="polite"`. No copies
-  esta lógica en cada página.
+  mensaje en un contenedor con `role="status"` y `aria-live="polite"`. Si debe
+  sobrevivir una recarga, guárdalo con `recordarAviso(texto)` y recógelo con
+  `consumirAviso()`; para ocultarlo, `ocultarAviso(id)`. No copies esta lógica en
+  cada página.
 
 La CSP de `app/main.py` prohíbe scripts inline: todo JS va en un archivo servido
 desde `/static` y se enlaza con `estatico()`.

@@ -185,8 +185,12 @@ async function enviarCamara(token) {
 // Cierra una entrega: mensaje, foco y fila del paquete cuando la página recargue.
 function confirmarEntrega(box, html, uuid) {
   box.innerHTML = html;
-  guiarA(box, true);
-  if (uuid) recordarDestino('tr[data-paquete="' + CSS.escape(uuid) + '"]');
+  // En portería el resultado vive en la tarjeta #result; en paquetes, en su caja.
+  guiarA(box.closest("#result") || box, true);
+  // Sin tabla de paquetes (p. ej. /guarda) no hay fila a la que volver.
+  if (uuid && document.getElementById("pkg-entrega")) {
+    recordarDestino('tr[data-paquete="' + CSS.escape(uuid) + '"]');
+  }
   setTimeout(() => location.reload(), 2500);
 }
 
