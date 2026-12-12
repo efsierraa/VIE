@@ -134,6 +134,7 @@ function refrescarResumenGuia({anunciar = true} = {}) {
   const guia = pkgGuia.value.trim();
   // El copy vive en la plantilla; el resumen solo elige la variante.
   const textoSinGuia = resumenGuia.dataset.textoSinGuia || "";
+  const textoSinGuiaLive = resumenGuia.dataset.textoSinGuiaLive || "";
   const textoConGuia = resumenGuia.dataset.textoConGuia || "";
   const enlaceCambiar = resumenGuia.dataset.enlaceCambiar || "";
   const enlaceCapturar = resumenGuia.dataset.enlaceCapturar || "";
@@ -150,7 +151,7 @@ function refrescarResumenGuia({anunciar = true} = {}) {
   enlace.textContent = guia ? enlaceCambiar : enlaceCapturar;
   resumenGuia.append(enlace);
   if (anunciar && resumenGuiaLive) {
-    const texto = guia ? textoConGuia + " " + guia + "." : textoSinGuia;
+    const texto = guia ? textoConGuia + " " + guia + "." : textoSinGuiaLive;
     if (resumenGuiaLive.textContent !== texto) resumenGuiaLive.textContent = texto;
   }
 }
@@ -240,7 +241,7 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false}
 
 pkgGuia.addEventListener("input", () => {
   ocultarAvisoGuia();
-  refrescarResumenGuia();
+  refrescarResumenGuia({anunciar: false});  // el lector ya sigue el campo; no repetir cada tecla
   if (!escanerAcciones || escanerAcciones.classList.contains("hidden")) {
     mostrarSubmitGuia(true);
     return;
