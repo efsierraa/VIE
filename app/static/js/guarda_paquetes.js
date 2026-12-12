@@ -97,7 +97,7 @@ function usarCodigoGuia(texto) {
   const buscador = document.getElementById("pkg-guia-buscar");
   if (buscador) buscador.value = limpio;  // y para buscar uno ya recibido
   detenerCamaraGuia();
-  llevarA(document.querySelector("#pkg-guia-form button[type='submit']"));
+  llevarA("#pkg-guia-form button[type='submit']");
 }
 
 function mensajeErrorCamara(err) {
@@ -298,6 +298,10 @@ async function buscarPaquete(payload) {
     box.innerHTML = '<p class="alert error">Respuesta inválida del servidor</p>';
     return false;
   }
+  if (!j || typeof j !== "object") {
+    box.innerHTML = '<p class="alert error">Respuesta inválida del servidor</p>';
+    return false;
+  }
   if (!r.ok || !j.ok) {
     box.innerHTML = '<p class="alert error">' + esc(j.detail || "Error") + '</p>';
     return false;
@@ -306,10 +310,16 @@ async function buscarPaquete(payload) {
     box.innerHTML = '<p class="alert error">Respuesta inválida del servidor</p>';
     return false;
   }
-  if (j.package.tercero) {
-    renderTercero(j.package, box, token);  // reclamo con cédula: la foto ayuda a cotejar
-  } else {
-    renderPaquete(j, box, token);
+  try {
+    if (j.package.tercero) {
+      renderTercero(j.package, box, token);  // reclamo con cédula: la foto ayuda a cotejar
+    } else {
+      renderPaquete(j, box, token);
+    }
+  } catch (err) {
+    console.error("mostrar paquete:", err);
+    box.innerHTML = '<p class="alert error">No se pudo mostrar el paquete. Intenta de nuevo.</p>';
+    return false;
   }
   return true;
 }
@@ -328,9 +338,12 @@ function enfocarSiguienteEntrega() {
 // Cámara dedicada a los QR de paquetes de esta sección
 let escanerPkg = null;
 let procesandoCamaraPkg = false;
+let reintentoCamaraPkg = null;
 document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
   if (escanerPkg) return;
   const box = document.getElementById("pkg-entrega");
+  clearTimeout(reintentoCamaraPkg);
+  reintentoCamaraPkg = null;
   procesandoCamaraPkg = false;
   try {
     escanerPkg = new Html5Qrcode("reader-pkg");
@@ -346,16 +359,11 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
         procesandoCamaraPkg = false;
         return;
       }
-      let exito = false;
-      try {
-        exito = await buscarPaquete({token});
-      } catch (err) {
-        console.error("procesar QR de paquete:", err);
-        box.innerHTML = '<p class="alert error">No se pudo procesar el código. Intenta de nuevo.</p>';
-      }
+      const exito = await buscarPaquete({token});
       // Un fallo no cierra el visor: la misma cámara vuelve a leer a los 1,5 s.
       if (!exito) {
-        setTimeout(async () => {
+        reintentoCamaraPkg = setTimeout(async () => {
+          reintentoCamaraPkg = null;
           if (escanerPkg !== lector) return;
           try { await lector.resume(); } catch (err) { console.error("reanudar cámara:", err); }
           finally { procesandoCamaraPkg = false; }
@@ -388,6 +396,8 @@ document.getElementById("btn-detener-camara-pkg").addEventListener("click", asyn
   const detector = escanerPkg;
   escanerPkg = null;
   procesandoCamaraPkg = false;
+  clearTimeout(reintentoCamaraPkg);
+  reintentoCamaraPkg = null;
   await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
 });
 

@@ -26,7 +26,7 @@ async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
     let detenido = false;
     try {
       detenido = await Promise.race([
-        scanner.stop().then(() => true),
+        scanner.stop().then(() => true).catch(err => { console.error("detener escáner (tardío):", err); return false; }),
         new Promise(resolve => setTimeout(() => resolve(false), 1000)),
       ]);
     } catch (err) { console.error("detener escáner:", err); }
@@ -102,6 +102,10 @@ async function enviarCamara(token) {
     j = await r.json();
   } catch (err) {
     console.error("respuesta inválida:", err);
+    show('<p class="alert error">' + esc("Respuesta inválida del servidor") + '</p>');
+    return false;
+  }
+  if (!j || typeof j !== "object") {
     show('<p class="alert error">' + esc("Respuesta inválida del servidor") + '</p>');
     return false;
   }

@@ -2,6 +2,7 @@
 let mode = "entrada";
 let scanner = null;
 let procesandoCamara = false;
+let reintentoCamara = null;
 
 function setMode(m) {
   mode = m;
@@ -23,6 +24,8 @@ document.getElementById("token-form").addEventListener("submit", e => {
 
 document.getElementById("btn-cam").addEventListener("click", async () => {
   if (scanner) return;
+  clearTimeout(reintentoCamara);
+  reintentoCamara = null;
   procesandoCamara = false;
   try {
     scanner = new Html5Qrcode("reader");
@@ -53,7 +56,8 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         return;
       }
       // Un fallo no cierra el visor: la misma cámara vuelve a leer a los 1,5 s.
-      setTimeout(async () => {
+      reintentoCamara = setTimeout(async () => {
+        reintentoCamara = null;
         if (scanner !== lector) return;
         try { await lector.resume(); } catch (err) { console.error("reanudar cámara:", err); }
         finally { procesandoCamara = false; }
@@ -78,6 +82,8 @@ document.getElementById("btn-detener-camara").addEventListener("click", async ()
   const detector = scanner;
   scanner = null;
   procesandoCamara = false;
+  clearTimeout(reintentoCamara);
+  reintentoCamara = null;
   await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
 });
 
