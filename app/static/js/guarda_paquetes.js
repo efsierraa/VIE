@@ -127,7 +127,7 @@ function mostrarMensajeEscaner(texto, ofrecerRegistro) {
 
 // Deja la guía normalizada en el campo, muestra las acciones y detiene la cámara.
 // Devuelve true si la guía quedó lista; el submit lo usa para devolver el foco al campo.
-function mostrarOpcionesGuia(texto) {
+function mostrarOpcionesGuia(texto, {desdeCamara = false} = {}) {
   const guia = normalizarGuia(texto);
   if (!guia) {
     ocultarOpcionesGuia();
@@ -142,7 +142,10 @@ function mostrarOpcionesGuia(texto) {
   }
   if (!escanerAcciones.classList.contains("hidden") && guia === escanerAcciones.dataset.guia && !guiaTimer && !guiaStream) {
     pkgGuia.value = guia;  // lo mostrado y lo que se envía quedan iguales
-    return true;  // ya está en pantalla: los callbacks en vuelo no repiten scroll ni foco
+    ocultarAvisoGuia();
+    limpiarMensajeEscaner();
+    if (!desdeCamara) irAlResultado(escanerAcciones);  // un submit sí confirma la elección
+    return true;  // los callbacks en vuelo no repiten scroll ni foco
   }
   ocultarAvisoGuia();
   pkgGuia.value = guia;
@@ -222,7 +225,7 @@ async function iniciarCamaraGuia() {
       if (!guiaDetector || video.readyState < 2) return;
       try {
         const codigos = await guiaDetector.detect(video);
-        if (codigos.length && codigos[0].rawValue) mostrarOpcionesGuia(codigos[0].rawValue);
+        if (codigos.length && codigos[0].rawValue) mostrarOpcionesGuia(codigos[0].rawValue, {desdeCamara: true});
       } catch (err) {}
     }, 150);
   } catch (err) {
@@ -444,8 +447,7 @@ async function irAEntregar() {
   if (turno !== turnoConsultaEntrega) return;  // otra acción tomó el control mientras esperaba
   if (normalizarGuia(pkgGuia.value) !== guia) return;  // la guía cambió mientras esperaba
   if (consulta.estado === "ok") {
-    mostrarConsulta(consulta, box, null);
-    enfocarSiguienteEntrega();
+    if (mostrarConsulta(consulta, box, null) === "ok") enfocarSiguienteEntrega();
     return;
   }
   const texto = consulta.estado === "reintentar" ? consulta.mensaje + " Pulsa Entregar paquete para intentar de nuevo." : consulta.mensaje;
