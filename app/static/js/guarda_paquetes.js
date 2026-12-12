@@ -147,7 +147,7 @@ function refrescarResumenGuia({anunciar = true} = {}) {
   }
   contenido.append(" ");
   const enlace = document.createElement("a");
-  if (formGuia) enlace.href = "#" + formGuia.id;
+  enlace.href = formGuia ? "#" + formGuia.id : "#pkg-guia";
   enlace.dataset.guiaCambiar = "";
   enlace.textContent = guia ? enlaceCambiar : enlaceCapturar;
   contenido.append(enlace);
@@ -220,11 +220,11 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false}
   }
   const mostrada = String(escanerAcciones.dataset.guia ?? "");
   const mismoValor = !escanerAcciones.classList.contains("hidden") && guia === mostrada;
-  mostrarSubmitGuia(false);
   pkgGuia.value = guia;  // lo mostrado y lo que se envía quedan iguales
   refrescarResumenGuia();
   ocultarAvisoGuia();
   limpiarMensajeEscaner();
+  mostrarSubmitGuia(false);  // justo antes de mostrar el panel
   if (mismoValor) {
     if (guiaTimer || guiaStream) detenerCamaraGuia();  // un escaneo nuevo siempre cierra la cámara
     if (!desdeCamara) {
@@ -335,7 +335,6 @@ function irARegistrar() {
   turnoConsultaEntrega += 1;
   const guia = escanerAcciones ? String(escanerAcciones.dataset.guia ?? "") : "";
   if (guia) pkgGuia.value = guia;  // el formulario envía la guía que el panel tiene a la vista
-  refrescarResumenGuia({anunciar: false});
   ocultarOpcionesGuia();  // el panel ya cumplió: la guía sigue en el campo y en el resumen
   const esTercero = pkgEsTercero.checked;
   pkgBloqueResidente.classList.toggle("hidden", esTercero);
