@@ -10,6 +10,18 @@ async function leerJson(r) {
   }
 }
 
+// Los avisos de alta, borrado y CSV se pintan al cargar sin mover el scroll:
+// el destino ya lleva la vista a la fila o a la sección de cuentas.
+function mostrarAvisoPendiente() {
+  const aviso = document.getElementById("cuentas-aviso");
+  if (!aviso) return;
+  const texto = consumirAviso();
+  if (!texto) return;
+  aviso.hidden = false;
+  aviso.textContent = texto;
+}
+window.addEventListener("load", mostrarAvisoPendiente);
+
 const form = document.getElementById("user-form");
 const roleSelect = document.getElementById("role-select");
 const aptFields = document.getElementById("apt-fields");
@@ -32,7 +44,9 @@ if (form) {
     if (r.ok && j.ok) {
       // validar_usuario() del backend normaliza a minúsculas; replicarlo evita
       // perder la fila si el formulario llegara con mayúsculas.
-      recordarDestino(selectorFilaUsuario(String(data.username || "").trim().toLowerCase()));
+      const usuario = String(data.username || "").trim().toLowerCase();
+      recordarDestino(selectorFilaUsuario(usuario));
+      recordarAviso("Cuenta creada: " + usuario + ".");
       location.reload();
     } else alert(j.detail || "Error creando la cuenta");
   });
@@ -118,6 +132,7 @@ document.querySelectorAll("[data-eliminar]").forEach(btn => btn.addEventListener
   const j = await leerJson(r);
   if (r.ok && j.ok) {
     recordarDestino("#cuentas");
+    recordarAviso("Cuenta eliminada: " + usuario + ".");
     location.reload();
   } else alert(j.detail || "Error borrando la cuenta");
 }));
@@ -134,9 +149,17 @@ if (csvForm) {
     const j = await leerJson(r);
     const div = document.getElementById("csv-result");
     if (r.ok && j.ok) {
-      div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + esc(j.creados) + '. Actualiza la página para verlas en la lista.</p>' +
-        (j.errores.length ? '<p class="alert error">' + j.errores.map(esc).join("<br>") + '</p>' : '');
-      irAlResultado(div);
+      const creados = Number(j.creados) || 0;
+      const errores = Array.isArray(j.errores) ? j.errores : [];
+      if (creados > 0 && !errores.length) {
+        recordarDestino("#cuentas");
+        recordarAviso("Cuentas creadas: " + creados + ".");
+        div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + esc(creados) + '.</p>';
+        setTimeout(() => location.reload(), 1200);
+        return;
+      }
+      div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + esc(creados) + '.</p>' +
+        (errores.length ? '<p class="alert error">' + errores.map(esc).join("<br>") + '</p>' : '');
     } else {
       // Un error se muestra donde está el formulario: sin scroll ni foco.
       div.innerHTML = '<p class="alert error">' + esc(j.detail || "Error importando el CSV") + '</p>';

@@ -4,42 +4,51 @@ const result = document.getElementById("result");
 
 function mostrarPase(j) {
   if (!result) return;
-  ocultarAviso("result-aviso");
-  const aviso = document.getElementById("result-aviso");
+  const v = j.visit;
+  const codigo = v.short_code || "(sin código)";
+  const aviso = ocultarAviso("result-aviso");
   // Visible antes de cambiar el contenido para que aria-live lo anuncie.
   result.classList.remove("hidden");
   if (aviso) {
     aviso.hidden = false;
-    aviso.textContent = "Pase generado. Código para portería: " + j.visit.short_code + ".";
+    aviso.textContent = "Pase generado. Código para portería: " + codigo + ".";
   }
-  document.getElementById("qr-img").src = j.qr_data_uri;
-  document.getElementById("token").textContent = j.token;
-  document.getElementById("short-code").textContent = j.visit.short_code;
+  const qr = document.getElementById("qr-img");
+  if (qr) qr.src = j.qr_data_uri;
+  const token = document.getElementById("token");
+  if (token) token.textContent = j.token;
+  const corto = document.getElementById("short-code");
+  if (corto) corto.textContent = codigo;
   const nota = document.getElementById("pase-nota");
-  if (j.visit.status === "dentro") {
-    nota.textContent = "La visita ya ingresó. El QR sigue sirviendo para marcar la salida, y puedes compartir el pase para mostrar la información en portería.";
-    nota.classList.remove("hidden");
-  } else {
-    nota.textContent = "";
-    nota.classList.add("hidden");
+  if (nota) {
+    if (v.status === "dentro") {
+      nota.textContent = "La visita ya ingresó. El QR sigue sirviendo para marcar la salida, y puedes compartir el pase para mostrar la información en portería.";
+      nota.classList.remove("hidden");
+    } else {
+      nota.textContent = "";
+      nota.classList.add("hidden");
+    }
   }
-  const v = j.visit;
   const text = "Pase de ingreso VIE\n" +
     "Visitante: " + v.visitor_name + "\n" +
     "Asunto: " + v.subject + "\n" +
     "Torre " + v.tower + " — Apto " + v.apartment + "\n" +
-    "Código para portería: " + v.short_code + "\n" +
+    "Código para portería: " + codigo + "\n" +
     "Un solo uso.";
   const wa = document.getElementById("btn-wa");
-  if (v.visitor_celular) {
-    wa.classList.remove("hidden");
-    wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, text, "pase-vie-" + v.short_code + ".png");
-  } else {
-    wa.classList.add("hidden");
+  if (wa) {
+    if (v.visitor_celular) {
+      wa.classList.remove("hidden");
+      wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, text, "pase-vie-" + codigo + ".png");
+    } else {
+      wa.classList.add("hidden");
+    }
   }
   const dl = document.getElementById("btn-download");
-  dl.href = j.qr_data_uri;
-  dl.download = "pase-vie-" + j.visit.short_code + ".png";
+  if (dl) {
+    dl.href = j.qr_data_uri;
+    dl.download = "pase-vie-" + codigo + ".png";
+  }
   irAlResultado(result);
 }
 

@@ -125,7 +125,7 @@ async function enviar(url, cuerpo, btn, errorPorDefecto) {
     alert(j.detail || errorPorDefecto);
   } catch (error) {
     console.error("piscina:", error);
-    alert("Error de conexión");
+    alert(errorPorDefecto);
   } finally {
     btn.disabled = false;
   }
@@ -175,7 +175,7 @@ document.querySelectorAll("[data-salir]").forEach(btn => btn.addEventListener("c
     } else alert(j.detail || "Error registrando la salida");
   } catch (error) {
     console.error("piscina:", error);
-    alert("Error de conexión");
+    alert("Error registrando la salida");
   } finally {
     btn.disabled = false;
   }

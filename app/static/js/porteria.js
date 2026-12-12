@@ -195,10 +195,17 @@ function confirmarEntrega(box, html, uuid) {
   guiarA(card, true);
   // La sección de entregados solo existe en la página de paquetes.
   const hayTabla = Boolean(document.getElementById("entregados-hoy"));
-  if (uuid && hayTabla) {
-    recordarDestino("tr" + selectorAtributo("data-paquete", uuid));
+  if (hayTabla) {
+    // El filtro y la paginación podrían dejar la fila fuera de la página 1.
+    const actual = new URL(location.href);
+    actual.searchParams.delete("q");
+    actual.searchParams.set("pagina", "1");
+    actual.searchParams.set("pagina_e", "1");
+    history.replaceState(null, "", actual);
+    if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete", uuid), "#entregados-hoy");
+    else recordarDestino("#entregados-hoy");
+    setTimeout(() => location.reload(), 2500);
   }
-  if (hayTabla) setTimeout(() => location.reload(), 2500);
 }
 
 function renderPaquete(j, box, token) {

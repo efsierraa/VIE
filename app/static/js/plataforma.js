@@ -176,10 +176,11 @@ if (pendiente) {
   }
 }
 
-// La caja se anuncia sola; el foco va al botón que resuelve el resultado.
+// app.js ya hizo irAlResultado(..., {enfocar:false}); se cancela para que el
+// foco caiga en el botón que resuelve el resultado.
 document.addEventListener("vie-destino-listo", evento => {
   if (evento.detail.destino !== DESTINO_INVITACION) return;
-  evento.preventDefault();  // el foco va al botón, no a la caja
+  evento.preventDefault();
   const boton = document.getElementById("copiar-invitacion");
   if (boton) boton.focus({preventScroll: true});
 });
@@ -457,8 +458,7 @@ if (botonCopiar) {
     if (caja) caja.dataset.ruta = "";
     if (contenedor) contenedor.textContent = "";
     olvidarPendiente();
-    if (mostrarEstadoInvitacion(MENSAJE_ENLACE_COPIADO, "ok")) {
-      avisarEnPagina("invitacion-estado", MENSAJE_ENLACE_COPIADO);
-    }
+    const estado = mostrarEstadoInvitacion(MENSAJE_ENLACE_COPIADO, "ok");
+    if (estado) irAlResultado(estado, {enfocar: false});
   });
 }

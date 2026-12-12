@@ -9,6 +9,7 @@ if ("serviceWorker" in navigator) {
 // un selector con recordarDestino() y aquí se consume en load, cuando el
 // navegador ya no puede devolver la vista al punto anterior.
 const CLAVE_DESTINO = "vie_destino";
+const CLAVE_DESTINO_RESPALDO = "vie_destino_respaldo";
 const CLAVE_AVISO = "vie_aviso";
 
 // Un elemento por referencia o por selector; null si no existe
@@ -91,12 +92,13 @@ function avisarEnPagina(id, texto) {
   return irAlResultado(aviso);
 }
 
-// Contrato: oculta y limpia el aviso antes de una nueva acción.
+// Contrato: oculta y limpia el aviso antes de una nueva acción; devuelve el nodo.
 function ocultarAviso(id) {
   const aviso = document.getElementById(id);
-  if (!aviso) return;
+  if (!aviso) return null;
   aviso.hidden = true;
   aviso.textContent = "";
+  return aviso;
 }
 
 // Un aviso que debe verse después de una recarga viaja igual que el destino.
@@ -124,10 +126,13 @@ function consumirAviso() {
 
 // Guarda el destino de la próxima carga y desactiva la restauración automática
 // del scroll, que es justo la que competía con la caja de la invitación.
-function recordarDestino(destino) {
+// `respaldo` se usa si el selector principal no existe tras la recarga.
+function recordarDestino(destino, respaldo = null) {
   if (typeof destino !== "string" || !destino) return false;
   try {
     sessionStorage.setItem(CLAVE_DESTINO, destino);
+    if (typeof respaldo === "string" && respaldo) sessionStorage.setItem(CLAVE_DESTINO_RESPALDO, respaldo);
+    else sessionStorage.removeItem(CLAVE_DESTINO_RESPALDO);
   } catch (error) {
     return false;
   }
@@ -147,12 +152,24 @@ function consumirDestino() {
   return destino;
 }
 
+function consumirRespaldoDestino() {
+  let destino = null;
+  try {
+    destino = sessionStorage.getItem(CLAVE_DESTINO_RESPALDO);
+    if (destino) sessionStorage.removeItem(CLAVE_DESTINO_RESPALDO);
+  } catch (error) {
+    return null;
+  }
+  return destino;
+}
+
 let destinoProcesado = false;
 function procesarDestinoPendiente() {
   if (destinoProcesado) return;
   destinoProcesado = true;
   const destino = consumirDestino();
   if (!destino) {
+    consumirRespaldoDestino();
     // Un destino que no llegó a consumirse no debe dejar la entrada en manual.
     if ("scrollRestoration" in history && history.scrollRestoration === "manual") {
       history.scrollRestoration = "auto";
@@ -163,8 +180,18 @@ function procesarDestinoPendiente() {
   try {
     elemento = irAlResultado(destino, {enfocar: false});
   } catch (error) {
-    if ("scrollRestoration" in history) history.scrollRestoration = "auto";
     console.error("ir al destino:", error);
+  }
+  const respaldo = consumirRespaldoDestino();
+  if (!elemento && respaldo) {
+    try {
+      elemento = irAlResultado(respaldo, {enfocar: false});
+    } catch (error) {
+      console.error("ir al destino de respaldo:", error);
+    }
+  }
+  if (!elemento && "scrollRestoration" in history) {
+    history.scrollRestoration = "auto";
   }
   if (elemento) {
     // La página que necesita un foco más preciso (p. ej. un botón dentro del
@@ -183,13 +210,13 @@ function procesarDestinoPendiente() {
     if ("scrollRestoration" in history) history.scrollRestoration = "auto";
   };
   // Respaldo por tiempo: si la pestaña está en segundo plano, rAF no corre.
-  const respaldo = setTimeout(restaurarScroll, 1000);
+  const respaldoTiempo = setTimeout(restaurarScroll, 1000);
   const esperarDestino = () => {
     const caja = elemento ? elemento.getBoundingClientRect() : null;
     // Basta una intersección: un destino más alto que la pantalla nunca cabe entero.
     const visible = caja && caja.top < window.innerHeight && caja.bottom > 0;
     if (visible || !caja || ++intentos >= 60) {
-      clearTimeout(respaldo);
+      clearTimeout(respaldoTiempo);
       restaurarScroll();
       return;
     }
