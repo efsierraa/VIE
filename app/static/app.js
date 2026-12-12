@@ -14,12 +14,37 @@ const CLAVE_AVISO = "vie_aviso";
 // Un elemento por referencia o por selector; null si no existe
 function resolverElemento(destino) {
   if (!destino) return null;
-  if (typeof destino !== "string") return destino;
+  if (typeof destino !== "string") return destino instanceof Element ? destino : null;
   try {
     return document.querySelector(destino);
   } catch (error) {
     return null;  // un selector inválido no rompe la inicialización
   }
+}
+
+// Escapa un valor para un selector CSS entre comillas dobles.
+function selectorAtributo(atributo, valor) {
+  const escapado = String(valor).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  return "[" + atributo + '="' + escapado + '"]';
+}
+
+// Enfoca el resultado. Un contenedor recibe tabindex=-1 mientras dura la guía;
+// el atributo se retira al perder el foco o si el foco no llegó a entrar.
+function enfocarResultado(el) {
+  if (!el || typeof el.focus !== "function") return;
+  let quitarTabindex = null;
+  if (typeof el.matches === "function" && !el.matches("button, input, select, textarea, a[href], [tabindex]")) {
+    const previo = el.getAttribute("tabindex");
+    el.tabIndex = -1;
+    quitarTabindex = () => {
+      if (previo === null) el.removeAttribute("tabindex");
+      else el.setAttribute("tabindex", previo);
+      quitarTabindex = null;
+    };
+    el.addEventListener("blur", () => { if (quitarTabindex) quitarTabindex(); }, {once: true});
+  }
+  el.focus({preventScroll: true});
+  if (quitarTabindex && !el.contains(document.activeElement)) quitarTabindex();
 }
 
 // Desplaza el resultado a la vista y, si toca, lo enfoca. Un <details> cerrado
@@ -33,18 +58,7 @@ function irAlResultado(destino, {enfocar = true} = {}) {
   }
   const sinMovimiento = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   el.scrollIntoView({behavior: sinMovimiento ? "auto" : "smooth", block: "center"});
-  if (!enfocar) return el;
-  if (typeof el.matches === "function" && !el.matches("button, input, select, textarea, a[href], [tabindex]")) {
-    const previo = el.getAttribute("tabindex");
-    el.tabIndex = -1;
-    // El contenedor solo es enfocable mientras dura la guía; se devuelve el
-    // valor anterior para no alterar el orden de tabulación del documento.
-    el.addEventListener("blur", () => {
-      if (previo === null) el.removeAttribute("tabindex");
-      else el.setAttribute("tabindex", previo);
-    }, {once: true});
-  }
-  if (typeof el.focus === "function") el.focus({preventScroll: true});
+  if (enfocar) enfocarResultado(el);
   return el;
 }
 
@@ -65,10 +79,11 @@ function ocultarAviso(id) {
 }
 
 // Un aviso que debe verse después de una recarga viaja igual que el destino.
+// El texto es plano: quien lo consuma debe pintarlo con textContent.
 function recordarAviso(texto) {
   if (!texto) return false;
   try {
-    sessionStorage.setItem(CLAVE_AVISO, texto);
+    sessionStorage.setItem(CLAVE_AVISO, String(texto));
   } catch (error) {
     return false;
   }
@@ -89,7 +104,7 @@ function consumirAviso() {
 // Guarda el destino de la próxima carga y desactiva la restauración automática
 // del scroll, que es justo la que competía con la caja de la invitación.
 function recordarDestino(destino) {
-  if (!destino) return false;
+  if (typeof destino !== "string" || !destino) return false;
   try {
     sessionStorage.setItem(CLAVE_DESTINO, destino);
   } catch (error) {
@@ -120,7 +135,12 @@ window.addEventListener("load", () => {
     }
     return;
   }
-  const elemento = irAlResultado(destino);
+  const elemento = irAlResultado(destino, {enfocar: false});
+  // La página que necesita un foco más preciso (p. ej. un botón dentro del
+  // resultado) cancela el evento y mueve el foco por su cuenta.
+  const evento = new CustomEvent("vie-destino-listo", {detail: {destino, elemento}, cancelable: true});
+  document.dispatchEvent(evento);
+  if (!evento.defaultPrevented) enfocarResultado(elemento);
   // Se restaura cuando el destino ya está a la vista (o tras ~1 s si es más alto
   // que la pantalla). Hacerlo antes podía devolver la vista al punto anterior.
   let restaurado = false;
@@ -133,16 +153,13 @@ window.addEventListener("load", () => {
   const esperarDestino = () => {
     const caja = elemento ? elemento.getBoundingClientRect() : null;
     const visible = caja && caja.top >= 0 && caja.bottom <= innerHeight;
-    if (visible || !caja || ++intentos >= 60) {
+    if (visible || ++intentos >= 60) {
       restaurarScroll();
       return;
     }
     requestAnimationFrame(esperarDestino);
   };
   requestAnimationFrame(esperarDestino);
-  // La página que necesita un foco más preciso (p. ej. un botón dentro del
-  // resultado) ajusta el foco en este evento.
-  document.dispatchEvent(new CustomEvent("vie-destino-listo", {detail: {destino, elemento}}));
 });
 
 // Cerrar el menú flotante al tocar fuera de él

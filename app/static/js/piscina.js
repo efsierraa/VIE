@@ -2,8 +2,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const avisoPiscina = document.getElementById("piscina-aviso");
 
 // El mensaje de la API viaja a la recarga y se muestra junto a la tabla.
-const avisoPendiente = avisoPiscina ? consumirAviso() : null;
-if (avisoPendiente) {
+const avisoPendiente = consumirAviso();
+if (avisoPendiente && avisoPiscina) {
   avisoPiscina.hidden = false;
   avisoPiscina.textContent = avisoPendiente;
 }
@@ -111,14 +111,18 @@ function ninosValidados(valores) {
 async function enviar(url, cuerpo, btn, errorPorDefecto) {
   if (btn.disabled) return;  // un solo envío por toque: sin dobles registros
   btn.disabled = true;
+  ocultarAviso("piscina-aviso");
   try {
     const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cuerpo)});
-    const j = await r.json();
+    const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) {
-      trasExitoPiscina(j.message);
+      trasExitoPiscina(j.message || "Ingreso registrado");
       return;
     }
     alert(j.detail || errorPorDefecto);
+  } catch (error) {
+    console.error("piscina:", error);
+    alert("Error de conexión");
   } finally {
     btn.disabled = false;
   }
@@ -159,12 +163,16 @@ document.querySelectorAll("[data-salir]").forEach(btn => btn.addEventListener("c
   if (!confirm(mensaje)) return;
   if (btn.disabled) return;
   btn.disabled = true;
+  ocultarAviso("piscina-aviso");
   try {
     const r = await fetch("/api/piscina/salida/" + btn.dataset.salir, {method: "POST"});
-    const j = await r.json();
+    const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) {
-      trasExitoPiscina(j.message);
+      trasExitoPiscina(j.message || "Salida registrada");
     } else alert(j.detail || "Error registrando la salida");
+  } catch (error) {
+    console.error("piscina:", error);
+    alert("Error de conexión");
   } finally {
     btn.disabled = false;
   }

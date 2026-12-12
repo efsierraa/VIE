@@ -511,7 +511,7 @@ if (editPkgCard && editPkgForm) {
     const j = await r.json();
     if (r.ok && j.ok) {
       const uuid = editPkgForm.dataset.uuid;
-      if (uuid) recordarDestino('tr[data-paquete="' + CSS.escape(uuid) + '"]');
+      if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete", uuid));
       location.reload();
     } else alert(j.detail || "Error editando el paquete");
   });

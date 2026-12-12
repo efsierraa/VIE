@@ -109,7 +109,7 @@ function entregarInvitacion(ruta) {
     }
     // El alert bloquea: el foco se mueve después de que se cierre.
     alert("Copia el enlace ahora: no se conservará al recargar la página.");
-    irAlResultado("#invitacion-box");
+    irAlResultado("#invitacion-box", {enfocar: false});
     const boton = document.getElementById("copiar-invitacion");
     if (boton) boton.focus({preventScroll: true});
     return;
@@ -154,6 +154,7 @@ if (pendiente) {
 // La caja se anuncia sola; el foco va al botón que resuelve el resultado.
 document.addEventListener("vie-destino-listo", evento => {
   if (evento.detail.destino !== "#invitacion-box") return;
+  evento.preventDefault();  // el foco va al botón, no a la caja
   const boton = document.getElementById("copiar-invitacion");
   if (boton) boton.focus({preventScroll: true});
 });
@@ -388,7 +389,7 @@ document.addEventListener("click", async evento => {
       const fila = boton.closest("tr");
       const usuario = fila ? fila.dataset.usuario : "";
       await guardar(`/api/plataforma/admins/${adminId}/estado`, "PATCH", {activo: activar},
-        usuario ? `tr[data-usuario="${CSS.escape(usuario)}"]` : null);
+        usuario ? "tr" + selectorAtributo("data-usuario", usuario) : null);
       return;
     }
 

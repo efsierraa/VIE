@@ -11,7 +11,7 @@ async function leerJson(r) {
 }
 
 function destinoCuenta(username) {
-  return username ? 'tr[data-usuario="' + CSS.escape(username) + '"]' : null;
+  return username ? "tr" + selectorAtributo("data-usuario", username) : null;
 }
 const form = document.getElementById("user-form");
 const roleSelect = document.getElementById("role-select");
