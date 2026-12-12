@@ -88,6 +88,7 @@ function detenerCamaraGuia() {
   if (cont) cont.innerHTML = "";
   document.getElementById("btn-detener-camara-guia").classList.add("hidden");
   document.getElementById("btn-cam-guia").disabled = false;
+  document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "false");
 }
 
 function ocultarAvisoGuia() {
@@ -114,6 +115,7 @@ function limpiarMensajeEscaner() {
 
 function ocultarOpcionesGuia() {
   escanerAcciones.classList.add("hidden");
+  delete escanerAcciones.dataset.guia;
   limpiarMensajeEscaner();
 }
 
@@ -142,6 +144,7 @@ function mostrarOpcionesGuia(texto) {
   ocultarAvisoGuia();
   pkgGuia.value = guia;
   escanerGuiaTexto.textContent = guia;
+  escanerAcciones.dataset.guia = guia;
   escanerAcciones.classList.remove("hidden");
   limpiarMensajeEscaner();
   detenerCamaraGuia();
@@ -152,7 +155,7 @@ function mostrarOpcionesGuia(texto) {
 pkgGuia.addEventListener("input", () => {
   ocultarAvisoGuia();
   if (escanerAcciones.classList.contains("hidden")) return;
-  if (normalizarGuia(pkgGuia.value) !== escanerGuiaTexto.textContent) ocultarOpcionesGuia();
+  if (normalizarGuia(pkgGuia.value) !== escanerAcciones.dataset.guia) ocultarOpcionesGuia();
 });
 
 document.getElementById("guia-form").addEventListener("submit", e => {
@@ -160,8 +163,8 @@ document.getElementById("guia-form").addEventListener("submit", e => {
   mostrarOpcionesGuia(pkgGuia.value);
 });
 
-document.getElementById("escaner-acciones").addEventListener("click", e => {
-  const boton = e.target.closest("[data-ir]");
+escanerAcciones.addEventListener("click", e => {
+  const boton = e.target instanceof Element ? e.target.closest("[data-ir]") : null;
   if (!boton) return;
   if (boton.dataset.ir === "registrar") irARegistrar();
   else irAEntregar();
@@ -209,6 +212,7 @@ async function iniciarCamaraGuia() {
     cont.appendChild(video);
     await video.play();
     document.getElementById("btn-cam-guia").disabled = true;
+    document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "true");
     document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
     guiaTimer = setInterval(async () => {
       if (!guiaDetector || video.readyState < 2) return;
@@ -237,7 +241,7 @@ function irARegistrar() {
   const contenedor = esTercero ? pkgBloqueTercero : pkgBloqueResidente;
   const campo = esTercero ? document.getElementById("pkg-tercero-nombres") : pkgInput;
   irAlResultado(contenedor, {enfocar: false});
-  campo.focus({preventScroll: true});
+  if (campo) campo.focus({preventScroll: true});
 }
 
 function limpiarGuia() {
@@ -287,7 +291,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       tower: document.getElementById("pkg-tercero-torre").value.trim(), apartment: document.getElementById("pkg-tercero-apto").value.trim(),
       celular: document.getElementById("pkg-tercero-celular").value.trim(),
       description: document.getElementById("pkg-desc").value,
-      numero_guia: pkgGuia.value,
+      numero_guia: normalizarGuia(pkgGuia.value),
       photo_b64: pkgFotoB64,
     })});
     const j = await r.json();
@@ -326,7 +330,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
   const r = await fetch("/api/packages", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
     resident_id: parseInt(pkgResidentId.value, 10),
     description: document.getElementById("pkg-desc").value,
-    numero_guia: pkgGuia.value,
+    numero_guia: normalizarGuia(pkgGuia.value),
     photo_b64: pkgFotoB64,
   })});
   const j = await r.json();
