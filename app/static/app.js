@@ -4,6 +4,77 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+// --- Llevar al resultado después de una acción ---
+// Un solo lugar mueve la vista y el foco. Tras una recarga, la página guarda
+// un selector con recordarDestino() y aquí se consume en load, cuando el
+// navegador ya no puede devolver la vista al punto anterior.
+const CLAVE_DESTINO = "vie_destino";
+
+// Un elemento por referencia o por selector; null si no existe
+function resolverElemento(destino) {
+  if (!destino) return null;
+  return typeof destino === "string" ? document.querySelector(destino) : destino;
+}
+
+// Desplaza el resultado a la vista y, si toca, lo enfoca. Un <details> cerrado
+// escondería el destino: se abren sus ancestros antes de desplazar.
+function irAlResultado(destino, {enfocar = true} = {}) {
+  const el = resolverElemento(destino);
+  if (!el || typeof el.scrollIntoView !== "function") return null;
+  for (let padre = el.parentElement; padre; padre = padre.parentElement) {
+    if (padre.tagName === "DETAILS") padre.open = true;
+  }
+  el.scrollIntoView({behavior: "smooth", block: "center"});
+  if (!enfocar) return el;
+  if (typeof el.matches === "function" && !el.matches("button, input, select, textarea, a[href], [tabindex]")) {
+    el.tabIndex = -1;
+    // El contenedor solo es enfocable mientras dura la guía; no queda alterado
+    // el orden de tabulación del documento para siempre.
+    el.addEventListener("blur", () => el.removeAttribute("tabindex"), {once: true});
+  }
+  if (typeof el.focus === "function") el.focus({preventScroll: true});
+  return el;
+}
+
+// Guarda el destino de la próxima carga y desactiva la restauración automática
+// del scroll, que es justo la que competía con la caja de la invitación.
+function recordarDestino(destino) {
+  if (!destino) return false;
+  try {
+    sessionStorage.setItem(CLAVE_DESTINO, destino);
+  } catch (error) {
+    return false;
+  }
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  return true;
+}
+
+// Lee y borra el destino pendiente: se consume una sola vez.
+function consumirDestino() {
+  let destino = null;
+  try {
+    destino = sessionStorage.getItem(CLAVE_DESTINO);
+    if (destino) sessionStorage.removeItem(CLAVE_DESTINO);
+  } catch (error) {
+    return null;
+  }
+  return destino;
+}
+
+window.addEventListener("load", () => {
+  const destino = consumirDestino();
+  if (!destino) return;
+  // Desde esta carga manda la página; las navegaciones siguientes vuelven a
+  // usar la restauración normal del navegador.
+  requestAnimationFrame(() => {
+    if ("scrollRestoration" in history) history.scrollRestoration = "auto";
+  });
+  const elemento = irAlResultado(destino);
+  // La página que necesita un foco más preciso (p. ej. un botón dentro del
+  // resultado) ajusta el foco en este evento.
+  document.dispatchEvent(new CustomEvent("vie-destino-listo", {detail: {destino, elemento}}));
+});
+
 // Cerrar el menú flotante al tocar fuera de él
 document.addEventListener("click", (e) => {
   const menu = document.querySelector(".menu-flotante");

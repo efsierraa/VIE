@@ -3,6 +3,8 @@ const form = document.getElementById("visit-form");
 const result = document.getElementById("result");
 
 function mostrarPase(j) {
+  // Visible antes de cambiar el contenido para que aria-live lo anuncie.
+  result.classList.remove("hidden");
   document.getElementById("qr-img").src = j.qr_data_uri;
   document.getElementById("token").textContent = j.token;
   document.getElementById("short-code").textContent = j.visit.short_code;
@@ -31,8 +33,7 @@ function mostrarPase(j) {
   const dl = document.getElementById("btn-download");
   dl.href = j.qr_data_uri;
   dl.download = "pase-vie-" + j.visit.short_code + ".png";
-  result.classList.remove("hidden");
-  result.scrollIntoView({behavior: "smooth"});
+  irAlResultado(result);
 }
 
 form.addEventListener("submit", async (e) => {

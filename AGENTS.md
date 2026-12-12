@@ -73,6 +73,16 @@ modificado; no autoriza un refactor masivo del frontend existente.
   build: lo que sirve el navegador es lo que hay en `app/static`.
 - **Ahora mejor que nunca.** No agregues campos, pantallas ni opciones
   especulativas; el backend y la plantilla se construyen cuando la pantalla existe.
+- **El éxito lleva al resultado; el error no mueve la vista.** Tras una acción
+  exitosa, cierra lo transitorio (cámara, tarjeta de edición) y llama
+  `irAlResultado(destino)` de `app.js`: desplaza con `scrollIntoView` suave,
+  enfoca con `preventScroll` y deja `tabindex=-1` solo mientras dura la guía.
+  Si el contenido es nuevo, anúncialo con `aria-live`. Un error se muestra sin
+  desplazar ni mover el foco. Si la acción recarga, llama `recordarDestino(selector)`
+  antes de `location.reload()`: el helper lo guarda en `sessionStorage`, pone
+  `history.scrollRestoration = "manual"` y lo consume en `load`. Para un foco más
+  preciso dentro del resultado, escucha el evento `vie-destino-listo`. No copies
+  esta lógica en cada página.
 
 La CSP de `app/main.py` prohíbe scripts inline: todo JS va en un archivo servido
 desde `/static` y se enlaza con `estatico()`.

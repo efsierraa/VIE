@@ -17,12 +17,6 @@ function mensajeError(j) {
   return "Error";
 }
 
-// Resuelve un elemento por referencia o por selector; null si no existe
-function resolverElemento(destino) {
-  if (!destino) return null;
-  return typeof destino === "string" ? document.querySelector(destino) : destino;
-}
-
 // Suelta el stream cuando stop() no resuelve: detiene tracks, reemplaza por clon y el llamador hace clear() del nodo viejo en try/catch.
 function liberarVideo(destino) {
   const cont = resolverElemento(destino);
@@ -62,40 +56,25 @@ async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
   }
 }
 
-// Desplaza suavemente y enfoca: si es un contenedor le da tabindex para el teclado
-function llevarA(destino) {
-  const el = resolverElemento(destino);
-  if (!el || typeof el.scrollIntoView !== "function") return null;
-  el.scrollIntoView({behavior: "smooth", block: "center"});
-  if (typeof el.matches === "function" && !el.matches("button, input, select, textarea, a[href], [tabindex]")) {
-    el.tabIndex = -1;
-    // El contenedor solo es enfocable mientras dura la guía; no queda alterado
-    // el orden de tabulación del documento para siempre.
-    el.addEventListener("blur", () => el.removeAttribute("tabindex"), {once: true});
-  }
-  if (typeof el.focus === "function") el.focus({preventScroll: true});
-  return el;
-}
-
 function show(html) {
   if (!resultBody || !resultCard) return;
-  resultBody.innerHTML = html;
+  // Primero visible: la región aria-live solo anuncia lo que cambia a la vista.
   resultCard.classList.remove("hidden");
+  resultBody.innerHTML = html;
   guiarA(resultCard, html.includes('class="alert ok"'));
 }
 
-// Guía al usuario hacia el resultado: scroll suave + foco + destello + vibración en éxito
+// Guía al usuario hacia el resultado: en éxito, scroll suave + foco + destello
+// + vibración; en error solo destella, sin mover la vista ni robar el foco.
 function guiarA(card, exito) {
   if (!card) return;
   if (exito) {
-    llevarA(card);
-  } else if (typeof card.scrollIntoView === "function") {
-    card.scrollIntoView({behavior: "smooth", block: "center"});  // un error no roba el foco
+    irAlResultado(card);
+    if (navigator.vibrate) navigator.vibrate(50);
   }
   card.classList.remove("destello");
   requestAnimationFrame(() => card.classList.add("destello"));
   setTimeout(() => card.classList.remove("destello"), 1200);
-  if (exito && navigator.vibrate) navigator.vibrate(50);
 }
 
 async function submitScan(payload) {
@@ -240,6 +219,8 @@ function renderTercero(p, box, token) {
     const j2 = await r2.json();
     if (r2.ok && j2.ok) {
       box.innerHTML = '<p class="alert ok">Paquete entregado. Cédula registrada como evidencia' + (token ? '; reclamo verificado por QR.' : '.') + '</p>';
+      guiarA(box, true);
+      recordarDestino('tr[data-paquete="' + p.uuid + '"]');
       setTimeout(() => location.reload(), 2500);
     } else {
       box.innerHTML = '<p class="alert error">' + esc(j2.detail || "Error") + '</p>';
@@ -257,6 +238,8 @@ function enlazarEntregar(uuid, box, mensajeOk, confirmMsg, token) {
     const j2 = await r2.json();
     if (r2.ok && j2.ok) {
       box.innerHTML = '<p class="alert ok">' + esc(mensajeOk) + '</p>';
+      guiarA(box, true);
+      recordarDestino('tr[data-paquete="' + uuid + '"]');
       setTimeout(() => location.reload(), 2500);
     } else {
       box.innerHTML = '<p class="alert error">' + esc(j2.detail || "Error") + '</p>';
