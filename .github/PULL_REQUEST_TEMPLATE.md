@@ -1,6 +1,13 @@
 ## Qué cambia
 
-<!-- Resume el cambio y por qué. Enlaza el issue cuando exista. -->
+<!-- Resume el cambio y por qué. -->
+
+## Issue
+
+Closes #N
+
+<!-- Reemplaza N por el número del issue que describe el problema o la decisión. Si no
+existe, se crea antes de abrir la PR. -->
 
 ## Pruebas ejecutadas
 
@@ -16,6 +23,7 @@ Si no aplica, escribe: "Documentación: no aplica" y el motivo.
 
 ## Checklist
 
+- [ ] El cuerpo enlaza el issue con `Closes #N`.
 - [ ] Los tests pasan en local (`python -m pytest -q`).
 - [ ] OpenCodeReview no tiene hallazgos pendientes: los corregí o justifiqué en esta PR.
 - [ ] La sección de documentación está completa: archivos actualizados o “no aplica” con motivo.
