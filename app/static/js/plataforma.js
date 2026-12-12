@@ -107,10 +107,11 @@ function entregarInvitacion(ruta) {
       alert("No se pudo mostrar el enlace de invitación; genera uno nuevo.");
       return;
     }
+    // El alert bloquea: el foco se mueve después de que se cierre.
+    alert("Copia el enlace ahora: no se conservará al recargar la página.");
     irAlResultado("#invitacion-box");
     const boton = document.getElementById("copiar-invitacion");
     if (boton) boton.focus({preventScroll: true});
-    alert("Copia el enlace ahora: no se conservará al recargar la página.");
     return;
   }
   recordarDestino("#invitacion-box");

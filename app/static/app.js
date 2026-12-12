@@ -13,7 +13,12 @@ const CLAVE_DESTINO = "vie_destino";
 // Un elemento por referencia o por selector; null si no existe
 function resolverElemento(destino) {
   if (!destino) return null;
-  return typeof destino === "string" ? document.querySelector(destino) : destino;
+  if (typeof destino !== "string") return destino;
+  try {
+    return document.querySelector(destino);
+  } catch (error) {
+    return null;  // un selector inválido no rompe la inicialización
+  }
 }
 
 // Desplaza el resultado a la vista y, si toca, lo enfoca. Un <details> cerrado
@@ -21,6 +26,8 @@ function resolverElemento(destino) {
 function irAlResultado(destino, {enfocar = true} = {}) {
   const el = resolverElemento(destino);
   if (!el || typeof el.scrollIntoView !== "function") return null;
+  // Un <details> cerrado escondería el destino: se abre el propio y sus ancestros.
+  if (el.tagName === "DETAILS") el.open = true;
   for (let padre = el.parentElement; padre; padre = padre.parentElement) {
     if (padre.tagName === "DETAILS") padre.open = true;
   }
@@ -38,6 +45,15 @@ function irAlResultado(destino, {enfocar = true} = {}) {
   }
   if (typeof el.focus === "function") el.focus({preventScroll: true});
   return el;
+}
+
+// Muestra una confirmación en la página y lleva al aviso.
+function avisarEnPagina(id, texto) {
+  const aviso = document.getElementById(id);
+  if (!aviso) return null;
+  aviso.hidden = false;
+  aviso.textContent = texto;
+  return irAlResultado(aviso);
 }
 
 // Guarda el destino de la próxima carga y desactiva la restauración automática
@@ -75,11 +91,21 @@ window.addEventListener("load", () => {
     return;
   }
   const elemento = irAlResultado(destino);
-  // Se restaura después de que el scroll suave termine; hacerlo antes podía
-  // devolver la vista al punto anterior y competir con la guía.
-  setTimeout(() => {
+  // Se restaura cuando termina el scroll suave, no antes: hacerlo en el frame
+  // siguiente podía devolver la vista al punto anterior. El timeout cubre a los
+  // navegadores sin `scrollend` y el caso de que no haga falta desplazarse.
+  let restaurado = false;
+  const restaurarScroll = () => {
+    if (restaurado) return;
+    restaurado = true;
     if ("scrollRestoration" in history) history.scrollRestoration = "auto";
-  }, 1000);
+  };
+  if ("onscrollend" in window) {
+    window.addEventListener("scrollend", restaurarScroll, {once: true});
+    setTimeout(restaurarScroll, 1500);
+  } else {
+    setTimeout(restaurarScroll, 1000);
+  }
   // La página que necesita un foco más preciso (p. ej. un botón dentro del
   // resultado) ajusta el foco en este evento.
   document.dispatchEvent(new CustomEvent("vie-destino-listo", {detail: {destino, elemento}}));

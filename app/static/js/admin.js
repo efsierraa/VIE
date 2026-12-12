@@ -10,15 +10,6 @@ async function leerJson(r) {
   }
 }
 
-// Los avisos de éxito viven en la página, junto a la tabla, no solo en un alert.
-function avisarCuentas(texto) {
-  const aviso = document.getElementById("cuentas-aviso");
-  if (!aviso) return;
-  aviso.hidden = false;
-  aviso.textContent = texto;
-  irAlResultado(aviso);
-}
-
 function destinoCuenta(username) {
   return username ? 'tr[data-usuario="' + CSS.escape(username) + '"]' : null;
 }
@@ -100,7 +91,7 @@ document.querySelectorAll("[data-reset]").forEach(btn => btn.addEventListener("c
   if (nueva === null) return;
   if (nueva.length < 8) { alert("Mínimo 8 caracteres"); return; }
   const r = await fetch("/api/users/" + btn.dataset.reset + "/password", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({nueva})});
-  if (r.ok) avisarCuentas("Clave asignada a " + btn.dataset.nombre + ".");
+  if (r.ok) avisarEnPagina("cuentas-aviso", "Clave asignada a " + btn.dataset.nombre + ".");
   else { const j = await leerJson(r); alert(j.detail || "Error"); }
 }));
 
@@ -112,7 +103,7 @@ document.querySelectorAll("[data-2fa-reset]").forEach(btn => btn.addEventListene
   if (!confirm("Se borra el segundo factor de " + btn.dataset.nombre + ". Tendrá que activarlo de nuevo. ¿Continuar?")) return;
   const r = await fetch("/api/users/" + btn.dataset["2faReset"] + "/2fa/reset", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({motivo: motivo.trim()})});
   const j = await leerJson(r);
-  if (r.ok) avisarCuentas("Segundo factor reiniciado para " + btn.dataset.nombre + ". Quedó en el control de ediciones.");
+  if (r.ok) avisarEnPagina("cuentas-aviso", "Segundo factor reiniciado para " + btn.dataset.nombre + ". Quedó en el control de ediciones.");
   else alert(j.detail || "Error reiniciando 2FA");
 }));
 

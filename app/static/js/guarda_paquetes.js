@@ -510,7 +510,8 @@ if (editPkgCard && editPkgForm) {
     })});
     const j = await r.json();
     if (r.ok && j.ok) {
-      recordarDestino('tr[data-paquete="' + CSS.escape(editPkgForm.dataset.uuid) + '"]');
+      const uuid = editPkgForm.dataset.uuid;
+      if (uuid) recordarDestino('tr[data-paquete="' + CSS.escape(uuid) + '"]');
       location.reload();
     } else alert(j.detail || "Error editando el paquete");
   });

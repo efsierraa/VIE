@@ -186,7 +186,7 @@ async function enviarCamara(token) {
 function confirmarEntrega(box, html, uuid) {
   box.innerHTML = html;
   guiarA(box, true);
-  recordarDestino('tr[data-paquete="' + CSS.escape(uuid) + '"]');
+  if (uuid) recordarDestino('tr[data-paquete="' + CSS.escape(uuid) + '"]');
   setTimeout(() => location.reload(), 2500);
 }
 

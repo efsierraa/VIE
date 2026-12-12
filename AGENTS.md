@@ -81,7 +81,9 @@ modificado; no autoriza un refactor masivo del frontend existente.
   desplazar ni mover el foco. Si la acción recarga, llama `recordarDestino(selector)`
   antes de `location.reload()`: el helper lo guarda en `sessionStorage`, pone
   `history.scrollRestoration = "manual"` y lo consume en `load`. Para un foco más
-  preciso dentro del resultado, escucha el evento `vie-destino-listo`. No copies
+  preciso dentro del resultado, escucha el evento `vie-destino-listo`. Para una
+  confirmación junto al resultado, usa `avisarEnPagina(id, texto)` y deja el
+  mensaje en un contenedor con `role="status"` y `aria-live="polite"`. No copies
   esta lógica en cada página.
 
 La CSP de `app/main.py` prohíbe scripts inline: todo JS va en un archivo servido

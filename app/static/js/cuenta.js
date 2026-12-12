@@ -1,12 +1,4 @@
 // La confirmación vive junto al formulario; el alert se cerraba sin dejar rastro.
-function avisar(id, texto) {
-  const aviso = document.getElementById(id);
-  if (!aviso) return;
-  aviso.hidden = false;
-  aviso.textContent = texto;
-  irAlResultado(aviso);
-}
-
 function ocultar(id) {
   const aviso = document.getElementById(id);
   if (aviso) aviso.hidden = true;
@@ -20,7 +12,7 @@ form.addEventListener("submit", async e => {
   if (data.nueva !== data.repetir) { alert("Las claves nuevas no coinciden"); return; }
   const r = await fetch("/api/me/password", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({actual: data.actual, nueva: data.nueva})});
   const j = await r.json();
-  if (r.ok && j.ok) { avisar("pw-aviso", "Clave actualizada."); form.reset(); }
+  if (r.ok && j.ok) { avisarEnPagina("pw-aviso", "Clave actualizada."); form.reset(); }
   else alert(j.detail || "Error cambiando la clave");
 });
 
@@ -37,7 +29,7 @@ if (contactoForm) contactoForm.addEventListener("submit", async e => {
       // El backend normaliza el celular (prefijo 57) y el correo (minúsculas).
       contactoForm.querySelector("input[name=celular]").value = j.celular ?? "";
       contactoForm.querySelector("input[name=email]").value = j.email ?? "";
-      avisar("contacto-aviso", "Contacto guardado.");
+      avisarEnPagina("contacto-aviso", "Contacto guardado.");
     } else alert(j.detail || "Error guardando el contacto");
   } catch {
     alert("No se pudo guardar el contacto. Revisa tu conexión e inténtalo de nuevo.");
