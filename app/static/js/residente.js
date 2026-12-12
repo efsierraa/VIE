@@ -88,7 +88,10 @@ const visorFotoImg = document.getElementById("visor-foto-img");
 const btnCerrarFoto = visorFoto ? visorFoto.querySelector("[data-cerrar-foto]") : null;
 let disparadorFoto = null;
 
-document.querySelectorAll("[data-ampliar-foto]").forEach(btn => btn.addEventListener("click", () => {
+// Delegado: también cubre miniaturas que se agreguen sin recargar la página.
+document.addEventListener("click", e => {
+  const btn = e.target instanceof Element ? e.target.closest("[data-ampliar-foto]") : null;
+  if (!btn) return;
   const miniatura = btn.querySelector("img");
   const origen = miniatura ? miniatura.getAttribute("src") : "";
   if (!visorFoto || !visorFotoImg || !origen) return;
@@ -97,7 +100,7 @@ document.querySelectorAll("[data-ampliar-foto]").forEach(btn => btn.addEventList
   visorFotoImg.alt = btn.dataset.fotoAlt || "Foto del paquete";
   if (!visorFoto.open) visorFoto.showModal();
   if (btnCerrarFoto) btnCerrarFoto.focus();
-}));
+});
 
 if (visorFoto) {
   if (btnCerrarFoto) btnCerrarFoto.addEventListener("click", () => visorFoto.close());
