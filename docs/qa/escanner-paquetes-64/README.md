@@ -21,7 +21,7 @@ Comprobación a 390 × 844 en Chromium headless, sobre una copia de `vie_qa.db`
 - Digitación: escribir una guía y pulsar **Continuar** (o Enter) muestra las dos
   acciones. Escribir de nuevo las oculta hasta confirmar; no hay envío automático.
 - Guía vacía: aviso «Digita o escanea el número de guía.», sin acciones.
-- Guía de más de 40 caracteres: aviso, se conservan los primeros 40 y no se muestran
+- Guía de más de 40 caracteres: aviso, no se escribe la guía recortada y no se muestran
   acciones.
 - Escaneo simulado: `mostrarOpcionesGuia("AMZ-QA-001")` desde la consola, el mismo
   camino que usa el detector de la cámara. Chromium headless no expone

@@ -99,8 +99,8 @@ function ocultarAvisoGuia() {
 function mostrarAvisoGuia(texto) {
   const aviso = document.getElementById("pkg-guia-aviso");
   if (!aviso) return;
-  aviso.textContent = texto;
   aviso.classList.remove("hidden");
+  aviso.textContent = texto;
 }
 
 function normalizarGuia(texto) {
@@ -120,8 +120,8 @@ function ocultarOpcionesGuia() {
 }
 
 function mostrarMensajeEscaner(texto, ofrecerRegistro) {
-  escanerMensaje.textContent = texto;
   escanerMensaje.classList.remove("hidden");
+  escanerMensaje.textContent = texto;
   btnGuiaRegistrarError.classList.toggle("hidden", !ofrecerRegistro);
 }
 
@@ -135,17 +135,16 @@ function mostrarOpcionesGuia(texto) {
     return false;
   }
   if (guia.length > MAX_GUIA) {
-    pkgGuia.value = guia.slice(0, MAX_GUIA);
     detenerCamaraGuia();
     ocultarOpcionesGuia();
-    mostrarAvisoGuia("La guía supera los " + MAX_GUIA + " caracteres. Revisa la etiqueta.");
+    mostrarAvisoGuia("La guía supera los " + MAX_GUIA + " caracteres. Revisa la etiqueta y digítala.");
     return false;
   }
   ocultarAvisoGuia();
   pkgGuia.value = guia;
+  escanerAcciones.classList.remove("hidden");
   escanerGuiaTexto.textContent = guia;
   escanerAcciones.dataset.guia = guia;
-  escanerAcciones.classList.remove("hidden");
   limpiarMensajeEscaner();
   detenerCamaraGuia();
   irAlResultado(escanerAcciones);
