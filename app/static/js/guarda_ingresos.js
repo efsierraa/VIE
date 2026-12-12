@@ -54,6 +54,7 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         console.error("procesar QR:", err);
         show('<p class="alert error">No se pudo procesar el código. Intenta de nuevo.</p>');
       }
+      if (scanner !== lector) return;  // el operador cerró el visor mientras esperaba
       if (exito) {
         // El acierto cierra el visor; un fallo cae al reintento de abajo.
         scanner = null;

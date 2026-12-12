@@ -335,12 +335,12 @@ async function buscarPaquete(payload) {
   } catch (err) {
     console.error("respuesta inválida:", r.status, err);
     box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
-    return "reintentar";
+    return esFalloTerminal(r) ? "terminal" : "reintentar";
   }
   if (!j || typeof j !== "object" || Array.isArray(j)) {
     console.error("cuerpo no objeto:", r.status, j);
     box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
-    return "reintentar";
+    return esFalloTerminal(r) ? "terminal" : "reintentar";
   }
   if (!r.ok || !j.ok) {
     box.innerHTML = '<p class="alert error">' + esc(mensajeError(j)) + '</p>';
@@ -435,7 +435,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
     tokenFallidoPkg = null;
     try {
       await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
-    } catch (err) { console.error("cerrar escáner:", err); }
+    } catch (cerrarErr) { console.error("cerrar escáner:", cerrarErr); }
     box.innerHTML = '<p class="alert error">' + esc(mensajeErrorCamara(err)) + ' Digita el código del paquete.</p>';
   }
 });
