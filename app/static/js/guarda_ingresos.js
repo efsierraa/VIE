@@ -1,6 +1,7 @@
 // Ingresos: escáner, modos y entrada manual
 let mode = "entrada";
 let scanner = null;
+let procesandoCamara = false;
 
 function setMode(m) {
   mode = m;
@@ -22,28 +23,43 @@ document.getElementById("token-form").addEventListener("submit", e => {
 
 document.getElementById("btn-cam").addEventListener("click", async () => {
   if (scanner) return;
+  procesandoCamara = false;
   try {
     scanner = new Html5Qrcode("reader");
-    await scanner.start({facingMode: "environment"}, {fps: 10, qrbox: 250}, text => {
+    await scanner.start({facingMode: "environment"}, {fps: 10, qrbox: 250}, async text => {
+      if (!scanner || procesandoCamara) return;
+      procesandoCamara = true;
       scanner.pause(true);
-      enviarCamara(text.trim());
-      setTimeout(() => scanner.resume(), 2500);
+      const exito = await enviarCamara(text.trim());
+      if (exito) {
+        const detector = scanner;
+        scanner = null;
+        procesandoCamara = false;
+        await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam"});
+        return;
+      }
+      setTimeout(async () => {
+        if (!scanner) return;
+        try { await scanner.resume(); } catch (err) { console.error("reanudar cámara:", err); }
+        procesandoCamara = false;
+      }, 1500);
     });
+    if (!scanner) return;  // un acierto pudo cerrarla antes de que start() resolviera
     document.getElementById("btn-cam").disabled = true;
     document.getElementById("btn-detener-camara").classList.remove("hidden");
   } catch (err) {
-    show('<p class="alert error">No se pudo iniciar la cámara. Usa el código pegado o la entrada manual.</p>');
     scanner = null;
+    show('<p class="alert error">No se pudo iniciar la cámara. Usa el código pegado o la entrada manual.</p>');
   }
 });
 
 // Detener la cámara con la ✕ de la esquina
 document.getElementById("btn-detener-camara").addEventListener("click", async () => {
   if (!scanner) return;
-  try { await scanner.stop(); scanner.clear(); } catch (err) {}
+  const detector = scanner;
   scanner = null;
-  document.getElementById("btn-detener-camara").classList.add("hidden");
-  document.getElementById("btn-cam").disabled = false;
+  procesandoCamara = false;
+  await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam"});
 });
 
 document.getElementById("manual-form").addEventListener("submit", async e => {

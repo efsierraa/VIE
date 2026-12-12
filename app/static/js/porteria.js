@@ -3,6 +3,35 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const resultCard = document.getElementById("result");
 const resultBody = document.getElementById("result-body");
 
+// Resuelve un elemento por referencia o por selector; null si no existe
+function resolverElemento(destino) {
+  if (!destino) return null;
+  return typeof destino === "string" ? document.querySelector(destino) : destino;
+}
+
+// Cierra la cámara tras un acierto: idempotente, oculta la ✕ y rehabilita «Abrir cámara».
+// El llamador deja su estado de escáner en null. La interfaz se libera antes de
+// esperar a la librería: su stop() puede quedarse pendiente si el escáner estaba pausado.
+async function cerrarEscaner(scanner, {btnDetener, btnAbrir} = {}) {
+  const detener = resolverElemento(btnDetener);
+  const abrir = resolverElemento(btnAbrir);
+  if (detener) detener.classList.add("hidden");
+  if (abrir) abrir.disabled = false;
+  if (!scanner) return;
+  try { await scanner.stop(); } catch (err) { console.error("detener escáner:", err); }
+  try { scanner.clear(); } catch (err) { console.error("limpiar escáner:", err); }
+}
+
+// Desplaza suavemente y enfoca: si es un contenedor le da tabindex para el teclado
+function llevarA(destino) {
+  const el = resolverElemento(destino);
+  if (!el) return null;
+  el.scrollIntoView({behavior: "smooth", block: "center"});
+  if (!el.matches("button, input, select, textarea, a[href], [tabindex]")) el.tabIndex = -1;
+  el.focus({preventScroll: true});
+  return el;
+}
+
 function show(html) {
   if (!resultBody || !resultCard) return;
   resultBody.innerHTML = html;
@@ -10,9 +39,9 @@ function show(html) {
   guiarA(resultCard, html.includes('class="alert ok"'));
 }
 
-// Guía al usuario hacia el resultado: scroll suave + destello + vibración en éxito
+// Guía al usuario hacia el resultado: scroll suave + foco + destello + vibración en éxito
 function guiarA(card, exito) {
-  card.scrollIntoView({behavior: "smooth", block: "start"});
+  if (!llevarA(card)) return;
   card.classList.remove("destello");
   requestAnimationFrame(() => card.classList.add("destello"));
   setTimeout(() => card.classList.remove("destello"), 1200);
@@ -37,13 +66,21 @@ async function submitScan(payload) {
   }
 }
 
-// La cámara no sabe si el QR es de visita o de paquete: lo resuelve el servidor por la firma
+// La cámara no sabe si el QR es de visita o de paquete: lo resuelve el servidor por la firma.
+// Devuelve true solo cuando el acierto quedó en pantalla; false conserva la cámara para reintentar.
 async function enviarCamara(token) {
-  const r = await fetch("/api/scan/qr", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token, action: mode})});
-  const j = await r.json();
+  let r;
+  let j;
+  try {
+    r = await fetch("/api/scan/qr", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token, action: mode})});
+    j = await r.json();
+  } catch (err) {
+    show('<p class="alert error">Error de conexión</p>');
+    return false;
+  }
   if (!r.ok || !j.ok) {
     show('<p class="alert error">' + esc(j.detail || "Error") + '</p>');
-    return;
+    return false;
   }
   if (j.tipo === "paquete") {
     if (j.package.tercero) {
@@ -64,6 +101,7 @@ async function enviarCamara(token) {
       (v.id_number ? '<br>ID: ' + esc(v.id_number) : '') + '</p>');
     setTimeout(() => location.reload(), 2500);
   }
+  return true;
 }
 
 function renderPaquete(j, box, token) {

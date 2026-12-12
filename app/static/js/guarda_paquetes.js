@@ -88,8 +88,11 @@ function detenerCamaraGuia() {
 function usarCodigoGuia(texto) {
   const limpio = texto.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
   if (!limpio) return;
-  pkgGuia.value = limpio;
+  pkgGuia.value = limpio;  // queda listo para registrar el paquete
+  const buscador = document.getElementById("pkg-guia-buscar");
+  if (buscador) buscador.value = limpio;  // y para buscar uno ya recibido
   detenerCamaraGuia();
+  llevarA(document.querySelector("#pkg-guia-form button[type='submit']"));
 }
 
 function mensajeErrorCamara(err) {
@@ -251,51 +254,89 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
   }
 });
 
-document.getElementById("pkg-scan-form").addEventListener("submit", e => {
+document.getElementById("pkg-scan-form").addEventListener("submit", async e => {
   e.preventDefault();
-  const raw = document.getElementById("pkg-code").value.trim();
+  const input = document.getElementById("pkg-code");
+  const raw = input.value.trim();
   // corto (≤8 caracteres, sin puntos) se manda como código; el resto, como QR firmado
   const esCorto = raw.length <= 8 && !raw.includes(".");
-  buscarPaquete(esCorto ? {code: raw.toUpperCase()} : {token: raw});
-  document.getElementById("pkg-code").value = "";
+  const exito = await buscarPaquete(esCorto ? {code: raw.toUpperCase()} : {token: raw});
+  input.value = "";
+  if (exito) enfocarSiguienteEntrega();
 });
 
-document.getElementById("pkg-guia-form").addEventListener("submit", e => {
+document.getElementById("pkg-guia-form").addEventListener("submit", async e => {
   e.preventDefault();
-  const guia = document.getElementById("pkg-guia-buscar").value.trim();
+  const input = document.getElementById("pkg-guia-buscar");
+  const guia = input.value.trim();
   if (!guia) return;
-  buscarPaquete({guia});
-  document.getElementById("pkg-guia-buscar").value = "";
+  const exito = await buscarPaquete({guia});
+  input.value = "";
+  if (exito) enfocarSiguienteEntrega();
 });
 
-function buscarPaquete(payload) {
+// Devuelve true solo cuando el paquete quedó en pantalla; false conserva la cámara para reintentar
+async function buscarPaquete(payload) {
   const box = document.getElementById("pkg-entrega");
   const token = payload.token || null;  // el reclamo firmado viaja a la entrega como evidencia
-  fetch("/api/packages/scan", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)})
-    .then(r => r.json())
-    .then(j => {
-      if (!j.ok) { box.innerHTML = '<p class="alert error">' + esc(j.detail || "Error") + '</p>'; return; }
-      if (j.package.tercero) {
-        renderTercero(j.package, box, token);  // reclamo con cédula: la foto ayuda a cotejar
-      } else {
-        renderPaquete(j, box, token);
-      }
-    })
-    .catch(() => { box.innerHTML = '<p class="alert error">Error de conexión</p>'; });
+  let r;
+  let j;
+  try {
+    r = await fetch("/api/packages/scan", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
+    j = await r.json();
+  } catch (err) {
+    box.innerHTML = '<p class="alert error">Error de conexión</p>';
+    return false;
+  }
+  if (!r.ok || !j.ok) {
+    box.innerHTML = '<p class="alert error">' + esc(j.detail || "Error") + '</p>';
+    return false;
+  }
+  if (j.package.tercero) {
+    renderTercero(j.package, box, token);  // reclamo con cédula: la foto ayuda a cotejar
+  } else {
+    renderPaquete(j, box, token);
+  }
+  return true;
+}
+
+// Lleva el foco a la acción siguiente una vez que el resultado ya está en el DOM
+function enfocarSiguienteEntrega() {
+  requestAnimationFrame(() => {
+    llevarA(document.getElementById("tercero-cedula") || document.getElementById("btn-entregar"));
+  });
 }
 
 // Cámara dedicada a los QR de paquetes de esta sección
 let escanerPkg = null;
+let procesandoCamaraPkg = false;
 document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
   if (escanerPkg) return;
   const box = document.getElementById("pkg-entrega");
+  procesandoCamaraPkg = false;
   try {
     escanerPkg = new Html5Qrcode("reader-pkg");
-    await escanerPkg.start({facingMode: "environment"}, {fps: 10, qrbox: 250}, text => {
+    await escanerPkg.start({facingMode: "environment"}, {fps: 10, qrbox: 250}, async text => {
+      if (!escanerPkg || procesandoCamaraPkg) return;
+      procesandoCamaraPkg = true;
       escanerPkg.pause(true);
-      buscarPaquete({token: text.trim()});
-      setTimeout(() => escanerPkg.resume(), 2500);
+      const exito = await buscarPaquete({token: text.trim()});
+      if (!exito) {
+        setTimeout(async () => {
+          if (!escanerPkg) return;
+          try { await escanerPkg.resume(); } catch (err) { console.error("reanudar cámara:", err); }
+          procesandoCamaraPkg = false;
+        }, 1500);
+        return;
+      }
+      const detector = escanerPkg;
+      escanerPkg = null;
+      procesandoCamaraPkg = false;
+      const cierre = cerrarEscaner(detector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg"});
+      enfocarSiguienteEntrega();
+      await cierre;
     });
+    if (!escanerPkg) return;  // un acierto pudo cerrarla antes de que start() resolviera
     document.getElementById("btn-cam-pkg").disabled = true;
     document.getElementById("btn-detener-camara-pkg").classList.remove("hidden");
   } catch (err) {
@@ -307,10 +348,10 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
 // Detener la cámara con la ✕ de la esquina
 document.getElementById("btn-detener-camara-pkg").addEventListener("click", async () => {
   if (!escanerPkg) return;
-  try { await escanerPkg.stop(); escanerPkg.clear(); } catch (err) {}
+  const detector = escanerPkg;
   escanerPkg = null;
-  document.getElementById("btn-detener-camara-pkg").classList.add("hidden");
-  document.getElementById("btn-cam-pkg").disabled = false;
+  procesandoCamaraPkg = false;
+  await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg"});
 });
 
 document.getElementById("tercero-form").addEventListener("submit", async e => {
