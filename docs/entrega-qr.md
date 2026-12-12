@@ -28,6 +28,12 @@ entregado** (o en el campo de cédula si el destinatario no está registrado). U
 token inválido o vencido muestra el error y también cierra el visor; solo un
 fallo de red o del servidor (5xx) conserva la cámara abierta para reintentar.
 
+Si la entrega no es por QR (código corto, búsqueda de un no registrado o
+cédula), **Marcar entregado** abre el diálogo **Entrega sin QR**. «No acepto»
+tiene el foco inicial; Escape y el clic fuera también cancelan, sin enviar la
+entrega. Solo **Acepto la entrega** registra el método alternativo. El QR
+firmado conserva la confirmación simple.
+
 ## Regla de exoneración
 
 Cuando una disputa se resuelve y el paquete tiene `metodo_entrega = "qr"`:

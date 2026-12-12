@@ -1,4 +1,4 @@
-# Capturas: método de entrega en las tablas (issue #83)
+# Capturas: método de entrega y diálogo sin QR (issue #83)
 
 Comprobación a 390 × 844 y 610 × 844 (CSS) en Chrome headless, sobre una copia de
 `vie_demo.db` con los conjuntos Norte, Sur y Centro. Se usaron `guarda_norte` y
@@ -6,9 +6,11 @@ Comprobación a 390 × 844 y 610 × 844 (CSS) en Chrome headless, sobre una copi
 `VIE_SECRET=qa-wifi-secret-2026`, `VIE_ENFORCE_ADMIN_2FA=0`,
 `VIE_COOKIE_SECURE=0` y `VIE_RATE_LIMIT=0`.
 
-La copia tenía cuatro paquetes entregados hoy a `res_norte`, uno por método: `qr`,
-`codigo`, `busqueda` (no registrado) y `NULL`. Los códigos cortos usados fueron
-`QRA83A`, `COD83A`, `BUS83A` y `NUL83A`.
+Para las capturas de las tablas, una copia tenía cuatro paquetes entregados hoy a
+`res_norte`, uno por método: `qr`, `codigo`, `busqueda` (no registrado) y `NULL`,
+con los códigos `QRA83A`, `COD83A`, `BUS83A` y `NUL83A`. Para el diálogo, otra
+copia tenía cinco paquetes en portería: `CAN083`, `COD083` y `OUT083` de
+`res_norte`, `BUS083` de un no registrado y `QRA083` con reclamo firmado.
 
 | Captura | Qué muestra |
 |---|---|
@@ -16,6 +18,8 @@ La copia tenía cuatro paquetes entregados hoy a `res_norte`, uno por método: `
 | `guarda-paquetes-entregados-610.png` | La misma tabla a 610 px: paquete, destinatario, estado, método, hora y quién entregó. |
 | `admin-historial-paquetes-390.png` | `/admin/historial?tipo=paquetes` a 390 px: la columna Estado cabe en el ancho visible con los cuatro chips, el texto de autoconfirmación y el paquete. |
 | `admin-historial-paquetes-610.png` | La misma vista a 610 px. |
+| `dialogo-sin-qr-390.png` | `/guarda/paquetes` a 390 px: diálogo nativo **Entrega sin QR** abierto tras buscar `CAN083`; el foco está en **No acepto**. |
+| `dialogo-sin-qr-610.png` | El mismo diálogo a 610 px. |
 
 ## Aspecto de los chips
 
@@ -36,7 +40,7 @@ el más ancho, **Alternativa · búsqueda**, cabe dentro de la columna Estado.
 
 ## Desbordes
 
-En las cuatro capturas `document.documentElement.scrollWidth` fue igual a
+En las capturas de las tablas `document.documentElement.scrollWidth` fue igual a
 `window.innerWidth` (390 o 610): la página no se desplaza en horizontal. El
 desplazamiento ocurre solo dentro de `.table-wrap`, como ya hacía la app:
 
@@ -50,7 +54,28 @@ desplazamiento ocurre solo dentro de `.table-wrap`, como ya hacía la app:
 En las capturas a 390 px del historial la tabla queda en su posición inicial: la
 columna Estado, con los cuatro chips, ya cabe a la vista.
 
+## Diálogo de entrega sin QR
+
+El diálogo es un `<dialog>` nativo abierto con `showModal()`: título **Entrega
+sin QR**, el texto «Esta entrega no tiene evidencia verificable. Queda registrada
+como alternativa y no exonera igual en una disputa. ¿Aceptas entregar sin QR?» y
+los botones **No acepto** y **Acepto la entrega**. Mide 352 × 203 px a 390 px de
+ancho y 512 × 182 px a 610 px. En ambos anchos el foco inicial es **No acepto**.
+
+Comportamiento comprobado en Chromium:
+
+| Caso | Resultado |
+|---|---|
+| Escape sobre `CAN083` | Cierra el diálogo y devuelve el foco a **Marcar entregado**; el paquete sigue `en_porteria`. |
+| Clic en el fondo (5, 5) sobre `OUT083` | Cierra el diálogo; el paquete sigue `en_porteria`. |
+| **Acepto la entrega** sobre `COD083` | Queda `entregado` con método `codigo`; no se abre ningún `confirm` nativo. |
+| Tercero sin cédula (`BUS083`) | Un `alert` pide la cédula; no hay diálogo ni POST. |
+| Tercero con cédula `123456789` | Se abre el diálogo; al aceptar queda `entregado` con método `busqueda`. |
+| QR firmado (`QRA083`) | Se abre un único `confirm` nativo y ningún diálogo propio; queda `entregado` con método `qr`. |
+
 ## Verificación
 
 - `pytest -q`: 290 pruebas, 2 avisos.
-- Las capturas usan los cuatro valores de `metodo_entrega` que produce la app.
+- `tests/test_sintaxis_js.py` ejecuta `node --check` sobre todos los archivos JS.
+- Las capturas de las tablas usan los cuatro valores de `metodo_entrega` que
+  produce la app.

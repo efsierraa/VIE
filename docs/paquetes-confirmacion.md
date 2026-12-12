@@ -53,6 +53,10 @@ exoneración documentada.
 La regla completa del QR y de quién puede emitirlo está en
 [entrega-qr.md](entrega-qr.md).
 
+La entrega por QR conserva la confirmación simple. Cualquier otra vía abre el
+diálogo **Entrega sin QR** antes de registrar; si el guarda cancela, el paquete
+sigue en portería y no se envía nada.
+
 ## Relación con otras reglas
 
 - La **foto** del paquete entregado se borra 30 días después de la entrega

@@ -280,6 +280,21 @@ td small.auto { color: var(--gris-texto); font-style: italic; }
 .chip.metodo-alternativa { background: var(--alerta-suave); color: #8d6e00; border: 1px dashed #d9a400; }
 .chip.metodo-sin-registro { background: #eceff1; color: #546e7a; }
 
+/* Confirmación de una entrega sin QR */
+dialog.dialogo-entrega {
+  width: min(32rem, calc(100vw - 2rem));
+  border: 1px solid var(--gris-borde);
+  border-radius: 12px;
+  padding: 1rem;
+  color: #263238;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+dialog.dialogo-entrega::backdrop { background: rgba(0, 0, 0, 0.45); }
+dialog.dialogo-entrega h2 { font-size: 1.05rem; margin: 0 0 0.6rem; }
+dialog.dialogo-entrega p { margin: 0; }
+dialog.dialogo-entrega .row { margin-top: 1rem; }
+
 /* Alertas */
 .alert { padding: 0.6rem 0.8rem; border-radius: 8px; font-weight: 500; }
 .alert.error { background: var(--error-suave); color: var(--error); }

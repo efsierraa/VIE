@@ -200,6 +200,72 @@ function prepararPaginaPaquetes(quitarQ = true) {
   history.replaceState(null, "", actual.href);
 }
 
+// Diálogo accesible para una entrega sin QR. Devuelve true solo con «Acepto la entrega»;
+// Escape, el clic fuera y «No acepto» resuelven false y no envían nada.
+let dialogoEntregaSinQr = null;
+let resolverEntregaSinQr = null;
+
+function crearDialogoEntregaSinQr() {
+  if (dialogoEntregaSinQr) return dialogoEntregaSinQr;
+  const dialogo = document.createElement("dialog");
+  dialogo.id = "dialogo-entrega-sin-qr";
+  dialogo.className = "dialogo-entrega";
+  dialogo.setAttribute("aria-labelledby", "dialogo-entrega-titulo");
+  dialogo.setAttribute("aria-describedby", "dialogo-entrega-texto");
+  const titulo = document.createElement("h2");
+  titulo.id = "dialogo-entrega-titulo";
+  titulo.textContent = "Entrega sin QR";
+  const texto = document.createElement("p");
+  texto.id = "dialogo-entrega-texto";
+  texto.textContent = "Esta entrega no tiene evidencia verificable. Queda registrada como alternativa y no exonera igual en una disputa. ¿Aceptas entregar sin QR?";
+  const acciones = document.createElement("div");
+  acciones.className = "row";
+  const no = document.createElement("button");
+  no.type = "button";
+  no.dataset.dialogoNo = "";
+  no.textContent = "No acepto";
+  const si = document.createElement("button");
+  si.type = "button";
+  si.dataset.dialogoSi = "";
+  si.textContent = "Acepto la entrega";
+  acciones.append(no, si);
+  dialogo.append(titulo, texto, acciones);
+  const terminar = (acepta) => {
+    if (!dialogo.open) return;
+    dialogo.close();
+    const resolver = resolverEntregaSinQr;
+    resolverEntregaSinQr = null;
+    if (resolver) resolver(acepta);
+  };
+  no.addEventListener("click", () => terminar(false));
+  si.addEventListener("click", () => terminar(true));
+  dialogo.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    terminar(false);
+  });
+  dialogo.addEventListener("click", (event) => {
+    if (event.target !== dialogo) return;
+    // Solo el fondo: un clic dentro del relleno del diálogo no debe cancelarlo.
+    const caja = dialogo.getBoundingClientRect();
+    const fuera = event.clientX < caja.left || event.clientX > caja.right || event.clientY < caja.top || event.clientY > caja.bottom;
+    if (fuera) terminar(false);
+  });
+  document.body.append(dialogo);
+  dialogoEntregaSinQr = dialogo;
+  return dialogo;
+}
+
+function confirmarEntregaSinQr() {
+  const dialogo = crearDialogoEntregaSinQr();
+  if (dialogo.open) return Promise.resolve(false);  // un segundo clic no duplica el diálogo
+  return new Promise((resolve) => {
+    resolverEntregaSinQr = resolve;
+    dialogo.showModal();
+    const no = dialogo.querySelector("[data-dialogo-no]");
+    if (no) no.focus();
+  });
+}
+
 // Cierra una entrega: mensaje, foco y fila del paquete cuando la página recargue.
 function confirmarEntrega(box, texto, uuid) {
   const cuerpo = resolverElemento(box);
@@ -254,11 +320,21 @@ function renderTercero(p, box, token) {
   document.getElementById("btn-entregar").addEventListener("click", async () => {
     const cedula = document.getElementById("tercero-cedula").value.trim();
     if (!cedula) { alert("Digita el número de cédula de quien reclama"); return; }
-    if (!confirm("¿Confirmas que entregaste el paquete a " + nombreCompleto + " (cédula " + cedula + ")?")) return;
+    if (token) {
+      if (!confirm("¿Confirmas que entregaste el paquete a " + nombreCompleto + " (cédula " + cedula + ")?")) return;
+    } else if (!(await confirmarEntregaSinQr())) {
+      return;
+    }
     const r2 = await fetch("/api/packages/" + p.uuid + "/entregar", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({cedula, token})});
     const j2 = await r2.json();
     if (r2.ok && j2.ok) {
-      confirmarEntrega(box, "Paquete entregado. Cédula registrada como evidencia" + (token ? "; reclamo verificado por QR." : "."), p.uuid);
+      confirmarEntrega(
+        box,
+        token
+          ? "Paquete entregado. Cédula registrada como evidencia; reclamo verificado por QR."
+          : "Paquete entregado como alternativa; cédula registrada como evidencia.",
+        p.uuid
+      );
     } else {
       box.innerHTML = '<p class="alert error">' + esc(j2.detail || "Error") + '</p>';
     }
@@ -267,14 +343,18 @@ function renderTercero(p, box, token) {
 
 function enlazarEntregar(uuid, box, mensajeOk, confirmMsg, token) {
   document.getElementById("btn-entregar").addEventListener("click", async () => {
-    if (confirmMsg && !confirm(confirmMsg)) return;
+    if (token) {
+      if (confirmMsg && !confirm(confirmMsg)) return;
+    } else if (!(await confirmarEntregaSinQr())) {
+      return;
+    }
     const opciones = token
       ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token})}
       : {method: "POST"};
     const r2 = await fetch("/api/packages/" + uuid + "/entregar", opciones);
     const j2 = await r2.json();
     if (r2.ok && j2.ok) {
-      confirmarEntrega(box, mensajeOk, uuid);
+      confirmarEntrega(box, token ? mensajeOk : "Paquete entregado como alternativa. El residente debe confirmar en su app.", uuid);
     } else {
       box.innerHTML = '<p class="alert error">' + esc(j2.detail || "Error") + '</p>';
     }

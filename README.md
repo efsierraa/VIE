@@ -39,6 +39,8 @@ Probablemente la función de mayor utilidad de VIE en el día a día: recepción
 
 **Método de entrega.** El QR firmado del paquete, presentado en portería, es la **entrega segura**: queda registrado como `qr` y, ante una disputa, exonera al celador. El código corto y la búsqueda de un no registrado por nombre y cédula también permiten entregar, pero son **alternativas**: no prueban que el QR se presentó y no exoneran igual. Portería, historial y la vista del residente muestran el método junto al estado con los chips **Entrega segura · QR**, **Alternativa · código**, **Alternativa · búsqueda** y **Sin método registrado** (entregas anteriores al registro del método). La exportación a Excel usa los mismos términos en la columna **Método**.
 
+Cuando la entrega no es por QR, la app pide confirmación explícita en el diálogo **Entrega sin QR**: «No acepto» recibe el foco inicial y cancelar con Escape o un clic fuera no envía nada; solo **Acepto la entrega** registra el método alternativo. El QR conserva la confirmación simple.
+
 ### Paquetes para alguien NO registrado
 
 Cuando el paquete llega por transportadora para una persona sin cuenta (lo más probable: un residente nuevo), el guarda marca **"El destinatario NO está registrado"** al registrarlo:
