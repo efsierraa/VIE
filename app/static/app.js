@@ -170,7 +170,8 @@ function procesarDestinoPendiente() {
   };
   const esperarDestino = () => {
     const caja = elemento ? elemento.getBoundingClientRect() : null;
-    const visible = caja && caja.top >= 0 && caja.bottom <= innerHeight;
+    // Basta una intersección: un destino más alto que la pantalla nunca cabe entero.
+    const visible = caja && caja.top < innerHeight && caja.bottom > 0;
     if (visible || !caja || ++intentos >= 60) {
       restaurarScroll();
       return;
@@ -180,7 +181,7 @@ function procesarDestinoPendiente() {
   requestAnimationFrame(esperarDestino);
 }
 
-window.addEventListener("load", procesarDestinoPendiente);
+window.addEventListener("load", procesarDestinoPendiente, {once: true});
 if (document.readyState === "complete") procesarDestinoPendiente();
 
 // Cerrar el menú flotante al tocar fuera de él

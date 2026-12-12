@@ -296,7 +296,7 @@ document.addEventListener("submit", async evento => {
         return;
       }
       await guardar("/api/plataforma/organizaciones", "POST", {nombre: datos.nombre},
-        respuesta => respuesta.organization ? `details.org[data-org="${respuesta.organization.id}"]` : null);
+        respuesta => respuesta.organization ? "details.org" + selectorAtributo("data-org", respuesta.organization.id) : null);
       return;
     }
 
@@ -308,7 +308,7 @@ document.addEventListener("submit", async evento => {
         return;
       }
       await guardar(`/api/plataforma/organizaciones/${orgId}`, "PATCH", {nombre: datos.nombre},
-        `details.org[data-org="${orgId}"]`);
+        "details.org" + selectorAtributo("data-org", orgId));
       return;
     }
 
@@ -323,7 +323,7 @@ document.addEventListener("submit", async evento => {
         organization_id: orgId,
         nombre: datos.nombre,
         codigo: datos.codigo
-      }, respuesta => respuesta.conjunto ? `.conjunto[data-conjunto="${respuesta.conjunto.id}"]` : null);
+      }, respuesta => respuesta.conjunto ? ".conjunto" + selectorAtributo("data-conjunto", respuesta.conjunto.id) : null);
       return;
     }
 
@@ -347,7 +347,7 @@ document.addEventListener("submit", async evento => {
       const cuerpo = {nombre: datos.nombre, codigo: datos.codigo};
       if (estabaActivo !== quedaActivo) cuerpo.activo = quedaActivo;
       await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", cuerpo,
-        `.conjunto[data-conjunto="${conjuntoId}"]`);
+        ".conjunto" + selectorAtributo("data-conjunto", conjuntoId));
       return;
     }
 
@@ -389,7 +389,7 @@ document.addEventListener("click", async evento => {
         : "¿Desactivar este conjunto? Bloquea el login y las sesiones abiertas de sus usuarios; los datos quedan intactos.";
       if (!confirm(pregunta)) return;
       await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", {activo: activar},
-        `.conjunto[data-conjunto="${conjuntoId}"]`);
+        ".conjunto" + selectorAtributo("data-conjunto", conjuntoId));
       return;
     }
 
