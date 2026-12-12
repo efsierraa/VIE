@@ -3,6 +3,7 @@ let mode = "entrada";
 let scanner = null;
 let procesandoCamara = false;
 let reintentoCamara = null;
+let tokenFallido = null;
 
 function setMode(m) {
   mode = m;
@@ -27,11 +28,12 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
   clearTimeout(reintentoCamara);
   reintentoCamara = null;
   procesandoCamara = false;
+  tokenFallido = null;
   try {
     scanner = new Html5Qrcode("reader");
     await scanner.start({facingMode: "environment"}, {fps: 10, qrbox: 250}, async text => {
       const token = text.trim();
-      if (!scanner || !token || procesandoCamara) return;
+      if (!scanner || !token || procesandoCamara || token === tokenFallido) return;
       const lector = scanner;
       procesandoCamara = true;
       try {
@@ -50,12 +52,14 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
       }
       if (exito) {
         // El acierto cierra el visor; un fallo cae al reintento de abajo.
+        tokenFallido = null;
         scanner = null;
         procesandoCamara = false;
         await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
         return;
       }
-      // Un fallo no cierra el visor: la misma cámara vuelve a leer a los 1,5 s.
+      // Un fallo no cierra el visor: el mismo QR se ignora hasta retirarlo.
+      tokenFallido = token;
       clearTimeout(reintentoCamara);
       reintentoCamara = setTimeout(async () => {
         reintentoCamara = null;
@@ -71,6 +75,7 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
     const fallido = scanner;
     scanner = null;
     procesandoCamara = false;
+    tokenFallido = null;
     try {
       await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
     } catch (err) { console.error("cerrar escáner:", err); }
@@ -84,6 +89,7 @@ document.getElementById("btn-detener-camara").addEventListener("click", async ()
   const detector = scanner;
   scanner = null;
   procesandoCamara = false;
+  tokenFallido = null;
   clearTimeout(reintentoCamara);
   reintentoCamara = null;
   try {

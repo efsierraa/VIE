@@ -32,7 +32,7 @@ function liberarVideo(destino) {
       video.srcObject = null;
     } catch (err) { console.error("liberar stream:", err); }
   }
-  cont.innerHTML = "";
+  cont.replaceWith(cont.cloneNode(false));  // el stop() tardío limpia el nodo viejo
 }
 
 // Cierra la cámara tras un acierto: oculta la ✕ y rehabilita «Abrir cámara».
@@ -80,7 +80,11 @@ function show(html) {
 // Guía al usuario hacia el resultado: scroll suave + foco + destello + vibración en éxito
 function guiarA(card, exito) {
   if (!card) return;
-  llevarA(card);  // el destello y la vibración no dependen de que el foco sea posible
+  if (exito) {
+    llevarA(card);
+  } else if (typeof card.scrollIntoView === "function") {
+    card.scrollIntoView({behavior: "smooth", block: "center"});  // un error no roba el foco
+  }
   card.classList.remove("destello");
   requestAnimationFrame(() => card.classList.add("destello"));
   setTimeout(() => card.classList.remove("destello"), 1200);

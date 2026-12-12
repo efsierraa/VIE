@@ -92,7 +92,10 @@ function ocultarAvisoGuia() {
   if (aviso) aviso.classList.add("hidden");
 }
 
-pkgGuia.addEventListener("input", ocultarAvisoGuia);
+pkgGuia.addEventListener("input", () => {
+  delete pkgGuia.dataset.origenScan;  // el valor pasó a ser manual
+  ocultarAvisoGuia();
+});
 pkgGuiaBuscar.addEventListener("input", ocultarAvisoGuia);
 
 function usarCodigoGuia(texto) {
@@ -101,10 +104,16 @@ function usarCodigoGuia(texto) {
   const aviso = document.getElementById("pkg-guia-aviso");
   if (limpio.length > MAX_GUIA) {
     detenerCamaraGuia();
-    pkgGuia.value = "";  // no conservar una guía anterior para el registro
+    const veniaDeEscaneo = pkgGuia.dataset.origenScan === "1";
+    if (veniaDeEscaneo) {
+      pkgGuia.value = "";
+      delete pkgGuia.dataset.origenScan;
+    }
     pkgGuiaBuscar.value = limpio.slice(0, MAX_GUIA);
     if (aviso) {
-      aviso.textContent = "Se cargaron los primeros " + MAX_GUIA + " caracteres; revisa la guía.";
+      aviso.textContent = veniaDeEscaneo
+        ? "Se cargaron los primeros " + MAX_GUIA + " caracteres; revisa la guía."
+        : "Se cargaron los primeros " + MAX_GUIA + " en el buscador; se conserva la guía que digitaste.";
       aviso.classList.remove("hidden");
     }
     llevarA(pkgGuiaBuscar);
@@ -112,6 +121,7 @@ function usarCodigoGuia(texto) {
   }
   ocultarAvisoGuia();
   pkgGuia.value = limpio;  // queda listo para registrar el paquete
+  pkgGuia.dataset.origenScan = "1";  // el siguiente escaneo puede reemplazarlo
   pkgGuiaBuscar.value = limpio;  // y para buscar uno ya recibido
   detenerCamaraGuia();
   llevarA("#pkg-guia-form button[type='submit']");
@@ -299,12 +309,13 @@ document.getElementById("pkg-guia-form").addEventListener("submit", async e => {
   if (resultado === "ok") enfocarSiguienteEntrega();
 });
 
-// "ok" deja el paquete en pantalla; "terminal" es un 400 que no cambia al reintentar;
+// "ok" deja el paquete en pantalla; "terminal" no cambia al reintentar;
 // "reintentar" conserva la cámara para un fallo transitorio o un QR inválido.
 function esFalloTerminal(r, j) {
-  if (r.status !== 400) return false;
+  if (r.status !== 400 && r.status !== 404) return false;
   const detalle = mensajeError(j).toLowerCase();
-  return detalle.includes("no encontrado") || detalle.includes("no registrado") || detalle.includes("ya fue entregado");
+  return detalle.includes("no encontrado") || detalle.includes("no registrado") ||
+    detalle.includes("ya fue entregado") || detalle.includes("más de un paquete");
 }
 
 async function buscarPaquete(payload) {
@@ -370,17 +381,19 @@ function enfocarSiguienteEntrega() {
 let escanerPkg = null;
 let procesandoCamaraPkg = false;
 let reintentoCamaraPkg = null;
+let tokenFallidoPkg = null;
 document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
   if (escanerPkg) return;
   const box = document.getElementById("pkg-entrega");
   clearTimeout(reintentoCamaraPkg);
   reintentoCamaraPkg = null;
   procesandoCamaraPkg = false;
+  tokenFallidoPkg = null;
   try {
     escanerPkg = new Html5Qrcode("reader-pkg");
     await escanerPkg.start({facingMode: "environment"}, {fps: 10, qrbox: 250}, async text => {
       const token = text.trim();
-      if (!escanerPkg || !token || procesandoCamaraPkg) return;
+      if (!escanerPkg || !token || procesandoCamaraPkg || token === tokenFallidoPkg) return;
       const lector = escanerPkg;
       procesandoCamaraPkg = true;
       try {
@@ -393,6 +406,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       const resultado = await buscarPaquete({token});
       // Solo un fallo transitorio conserva el visor y vuelve a leer a los 1,5 s.
       if (resultado === "reintentar") {
+        tokenFallidoPkg = token;
         clearTimeout(reintentoCamaraPkg);
         reintentoCamaraPkg = setTimeout(async () => {
           reintentoCamaraPkg = null;
@@ -404,6 +418,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       }
       escanerPkg = null;
       procesandoCamaraPkg = false;
+      tokenFallidoPkg = null;
       // Un acierto o un error terminal cierran el visor; solo el acierto mueve el foco.
       await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
       if (resultado === "ok") enfocarSiguienteEntrega();
@@ -415,6 +430,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
     const fallido = escanerPkg;
     escanerPkg = null;
     procesandoCamaraPkg = false;
+    tokenFallidoPkg = null;
     try {
       await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
     } catch (err) { console.error("cerrar escáner:", err); }
@@ -428,6 +444,7 @@ document.getElementById("btn-detener-camara-pkg").addEventListener("click", asyn
   const detector = escanerPkg;
   escanerPkg = null;
   procesandoCamaraPkg = false;
+  tokenFallidoPkg = null;
   clearTimeout(reintentoCamaraPkg);
   reintentoCamaraPkg = null;
   try {
