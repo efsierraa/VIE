@@ -405,6 +405,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
         return;
       }
       const resultado = await buscarPaquete({token});
+      if (escanerPkg !== lector) return;  // el operador cerró el visor mientras esperaba
       // Solo un fallo transitorio conserva el visor y vuelve a leer a los 1,5 s.
       if (resultado === "reintentar") {
         tokenFallidoPkg = token;
