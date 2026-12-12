@@ -756,6 +756,18 @@ a.github:hover { background: #000; }
   }
 }
 
+/* Tablas en móvil: las acciones conservan un objetivo táctil de 44 px */
+@media (max-width: 600px) {
+  td button.small,
+  td a.small {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.45rem 0.6rem;
+    white-space: nowrap;
+  }
+}
+
 @media (min-width: 560px) {
   .plataforma-barra { grid-template-columns: 1fr auto; align-items: end; }
   .plataforma-contadores { grid-column: 1 / -1; }
