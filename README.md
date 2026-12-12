@@ -2,6 +2,8 @@
 
 > **El control de acceso de tu conjunto, en un escaneo.**
 > App gratuita y open source. Nació como control de **ingresos y egresos de personas**: el residente genera un pase QR de un solo uso, lo comparte por cualquier canal y el guarda valida el ingreso en segundos. Hoy también administra **paquetes** — y ese es, probablemente, su feature de mayor utilidad: cada paquete llega con foto, QR de reclamo y confirmación del residente. Se acabó el cuaderno de portería.
+>
+> Está pensada para **empresas de seguridad** que operan la portería de varios conjuntos: la empresa administra la operación y las cuentas de su personal, y la administración y el consejo de cada conjunto supervisan sus datos.
 
 Ver [pitch.md](pitch.md) para la idea completa, objetivos e impacto.
 

@@ -10,6 +10,8 @@ def test_acerca_es_publica_y_completa(client):
     assert "github.com/efsierraa/VIE" in r.text
     assert "pull requests" in r.text.lower()
     assert "software libre" in r.text
+    assert "empresas de seguridad" in r.text
+    assert "administración y el consejo" in r.text
     # sin sesión no hay menú flotante, pero el pie enlaza a Acerca de
     assert 'href="/acerca"' in r.text
     assert 'class="fab"' not in r.text
