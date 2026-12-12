@@ -128,6 +128,7 @@ def test_formulario_movil_separa_filtros_y_exportacion(client):
     assert "Texto (visitante/asunto" not in page
 
     # la exportación tiene título y ayuda propios, y va después de Filtrar/Limpiar
+    assert '<a class="button secundario" href="/admin/historial">Limpiar</a>' in page
     assert "<h2>Exportar a Excel</h2>" in page
     assert "Marca una o varias opciones y elige el rango de fechas; se descarga un archivo Excel." in page
     assert page.index("Filtrar") < page.index("<h2>Exportar a Excel</h2>")

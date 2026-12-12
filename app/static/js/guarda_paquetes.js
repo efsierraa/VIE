@@ -8,6 +8,10 @@ const pkgEsTercero = document.getElementById("pkg-es-tercero");
 const pkgBloqueResidente = document.getElementById("pkg-bloque-residente");
 const pkgBloqueTercero = document.getElementById("pkg-bloque-tercero");
 const pkgGuia = document.getElementById("pkg-guia");
+const formGuia = document.getElementById("guia-form");
+const btnSubmitGuia = formGuia ? formGuia.querySelector('button[type="submit"]') : null;
+const resumenGuia = document.getElementById("pkg-guia-resumen");
+const resumenGuiaLive = document.getElementById("pkg-guia-resumen-live");
 const escanerAcciones = document.getElementById("escaner-acciones");
 const escanerGuiaTexto = document.getElementById("escaner-guia-texto");
 const escanerMensaje = document.getElementById("escaner-mensaje");
@@ -117,6 +121,56 @@ function normalizarGuia(texto) {
   return String(texto ?? "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
 }
 
+// El submit es la acción manual y el fallback de teclado; mientras el panel
+// ofrece Registrar/Entregar, se oculta para no competir con esas acciones.
+function mostrarSubmitGuia(visible) {
+  if (btnSubmitGuia) btnSubmitGuia.classList.toggle("hidden", !visible);
+}
+
+// La fuente de verdad es #pkg-guia; este resumen solo la refleja en la tarjeta
+// de registro. La región viva empieza vacía para no anunciar la carga inicial.
+function refrescarResumenGuia({anunciar = true} = {}) {
+  if (!resumenGuia || !pkgGuia) return;
+  const guia = pkgGuia.value.trim();
+  // El copy vive en la plantilla; el resumen solo elige la variante.
+  const textoSinGuia = resumenGuia.dataset.textoSinGuia || "";
+  const textoSinGuiaLive = resumenGuia.dataset.textoSinGuiaLive || "";
+  const textoConGuia = resumenGuia.dataset.textoConGuia || "";
+  const textoConGuiaLive = resumenGuia.dataset.textoConGuiaLive || "";
+  const enlaceCambiar = resumenGuia.dataset.enlaceCambiar || "";
+  const enlaceCapturar = resumenGuia.dataset.enlaceCapturar || "";
+  const contenido = document.createDocumentFragment();
+  contenido.append(guia ? textoConGuia + " " : textoSinGuia);
+  if (guia) {
+    const valor = document.createElement("strong");
+    valor.textContent = guia;
+    contenido.append(valor);
+  }
+  contenido.append(" ");
+  const enlace = document.createElement("a");
+  enlace.href = formGuia ? "#" + formGuia.id : "#pkg-guia";
+  enlace.dataset.guiaCambiar = "";
+  enlace.textContent = guia ? enlaceCambiar : enlaceCapturar;
+  contenido.append(enlace);
+  resumenGuia.replaceChildren(contenido);
+  if (anunciar && resumenGuiaLive) {
+    const texto = guia ? textoConGuiaLive.replace("{guia}", guia) : textoSinGuiaLive;
+    if (resumenGuiaLive.textContent !== texto) resumenGuiaLive.textContent = texto;
+  }
+}
+
+if (resumenGuia) {
+  resumenGuia.addEventListener("click", e => {
+    const enlace = e.target instanceof Element ? e.target.closest("[data-guia-cambiar]") : null;
+    if (!enlace) return;
+    e.preventDefault();
+    ocultarOpcionesGuia();  // editar la guía invalida el panel que la mostraba
+    irAlResultado(pkgGuia);
+    pkgGuia.select();
+  });
+}
+refrescarResumenGuia({anunciar: false});
+
 function limpiarMensajeEscaner() {
   if (escanerMensaje) {
     escanerMensaje.textContent = "";
@@ -134,6 +188,7 @@ function ocultarOpcionesGuia() {
   }
   if (escanerGuiaTexto) escanerGuiaTexto.textContent = "";
   limpiarMensajeEscaner();
+  mostrarSubmitGuia(true);
 }
 
 function mostrarMensajeEscaner(texto, ofrecerRegistro) {
@@ -141,6 +196,7 @@ function mostrarMensajeEscaner(texto, ofrecerRegistro) {
   escanerMensaje.classList.remove("hidden");
   escanerMensaje.textContent = texto;
   if (btnGuiaRegistrarError) btnGuiaRegistrarError.classList.toggle("hidden", !ofrecerRegistro);
+  mostrarSubmitGuia(true);  // ante un error vuelve la acción manual
 }
 
 // Deja la guía normalizada en el campo, muestra las acciones y detiene la cámara.
@@ -166,8 +222,10 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false}
   const mostrada = String(escanerAcciones.dataset.guia ?? "");
   const mismoValor = !escanerAcciones.classList.contains("hidden") && guia === mostrada;
   pkgGuia.value = guia;  // lo mostrado y lo que se envía quedan iguales
+  refrescarResumenGuia();
   ocultarAvisoGuia();
   limpiarMensajeEscaner();
+  mostrarSubmitGuia(false);  // justo antes de mostrar el panel
   if (mismoValor) {
     if (guiaTimer || guiaStream) detenerCamaraGuia();  // un escaneo nuevo siempre cierra la cámara
     if (!desdeCamara) {
@@ -188,11 +246,14 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false}
 
 pkgGuia.addEventListener("input", () => {
   ocultarAvisoGuia();
-  if (!escanerAcciones || escanerAcciones.classList.contains("hidden")) return;
+  refrescarResumenGuia({anunciar: false});  // el lector ya sigue el campo; no repetir cada tecla
+  if (!escanerAcciones || escanerAcciones.classList.contains("hidden")) {
+    mostrarSubmitGuia(true);
+    return;
+  }
   if (normalizarGuia(pkgGuia.value) !== String(escanerAcciones.dataset.guia ?? "")) ocultarOpcionesGuia();
 });
 
-const formGuia = document.getElementById("guia-form");
 if (formGuia) formGuia.addEventListener("submit", e => {
   e.preventDefault();
   if (!mostrarOpcionesGuia(pkgGuia.value, {enfocarAccion: true})) pkgGuia.focus({preventScroll: true});
@@ -275,6 +336,7 @@ function irARegistrar() {
   turnoConsultaEntrega += 1;
   const guia = escanerAcciones ? String(escanerAcciones.dataset.guia ?? "") : "";
   if (guia) pkgGuia.value = guia;  // el formulario envía la guía que el panel tiene a la vista
+  ocultarOpcionesGuia();  // el panel ya cumplió: la guía sigue en el campo y en el resumen
   const esTercero = pkgEsTercero.checked;
   pkgBloqueResidente.classList.toggle("hidden", esTercero);
   pkgBloqueTercero.classList.toggle("hidden", !esTercero);
@@ -288,6 +350,7 @@ function limpiarGuia() {
   pkgGuia.value = "";
   ocultarOpcionesGuia();
   ocultarAvisoGuia();
+  refrescarResumenGuia({anunciar: false});  // el resultado del registro ya se anuncia aparte
 }
 
 pkgInput.addEventListener("input", () => {
@@ -483,7 +546,10 @@ async function irAEntregar() {
     if (consulta.estado === "ok") {
       // La guía no trae el token del reclamo firmado; el paquete de tercero se
       // muestra sin ese sello y la entrega se confirma con cédula.
-      if (mostrarConsulta(consulta, box, null) === "ok") enfocarSiguienteEntrega();
+      if (mostrarConsulta(consulta, box, null) === "ok") {
+        ocultarOpcionesGuia();  // el panel ya cumplió; la guía sigue en el campo y en el resumen
+        enfocarSiguienteEntrega();
+      }
       return;
     }
     const texto = consulta.estado === "reintentar" ? consulta.mensaje + ". Pulsa Entregar paquete para intentar de nuevo." : consulta.mensaje;
