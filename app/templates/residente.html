@@ -14,8 +14,8 @@
   {% for item in paquetes %}{% if item.p.status == "en_porteria" %}
   <div class="pkg-card">
     {% if item.photo %}
-    <button type="button" class="pkg-thumb-boton" data-ampliar-foto aria-label="Ampliar foto del paquete">
-      <img src="{{ item.photo }}" class="pkg-thumb" alt="Foto del paquete">
+    <button type="button" class="pkg-thumb-boton" data-ampliar-foto data-foto-alt="Foto del paquete {{ item.p.short_code }}" aria-label="Ampliar foto del paquete {{ item.p.short_code }}">
+      <img src="{{ item.photo }}" class="pkg-thumb" alt="">
     </button>
     {% endif %}
     <div class="pkg-info">

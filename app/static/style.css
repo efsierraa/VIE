@@ -454,6 +454,7 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 }
 .visor-foto-cerrar {
   position: absolute;
+  z-index: 1;
   top: 0.35rem;
   right: 0.35rem;
   width: 44px;
