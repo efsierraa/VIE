@@ -320,18 +320,26 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       if (!escanerPkg || procesandoCamaraPkg) return;
       procesandoCamaraPkg = true;
       escanerPkg.pause(true);
-      const exito = await buscarPaquete({token: text.trim()});
+      let exito = false;
+      try {
+        exito = await buscarPaquete({token: text.trim()});
+      } catch (err) {
+        console.error("procesar QR de paquete:", err);
+        box.innerHTML = '<p class="alert error">No se pudo procesar el código. Intenta de nuevo.</p>';
+      }
+      // Un fallo no cierra el visor: la misma cámara vuelve a leer a los 1,5 s.
       if (!exito) {
         setTimeout(async () => {
-          if (!escanerPkg) return;
+          if (!escanerPkg) { procesandoCamaraPkg = false; return; }
           try { await escanerPkg.resume(); } catch (err) { console.error("reanudar cámara:", err); }
-          procesandoCamaraPkg = false;
+          finally { procesandoCamaraPkg = false; }
         }, 1500);
         return;
       }
       const detector = escanerPkg;
       escanerPkg = null;
       procesandoCamaraPkg = false;
+      // Solo en éxito: un fallo deja la cámara abierta y no mueve el foco anterior.
       const cierre = cerrarEscaner(detector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg"});
       enfocarSiguienteEntrega();
       await cierre;

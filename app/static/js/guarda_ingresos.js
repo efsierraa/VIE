@@ -30,18 +30,26 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
       if (!scanner || procesandoCamara) return;
       procesandoCamara = true;
       scanner.pause(true);
-      const exito = await enviarCamara(text.trim());
+      let exito = false;
+      try {
+        exito = await enviarCamara(text.trim());
+      } catch (err) {
+        console.error("procesar QR:", err);
+        show('<p class="alert error">No se pudo procesar el código. Intenta de nuevo.</p>');
+      }
       if (exito) {
+        // El acierto cierra el visor; un fallo cae al reintento de abajo.
         const detector = scanner;
         scanner = null;
         procesandoCamara = false;
         await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam"});
         return;
       }
+      // Un fallo no cierra el visor: la misma cámara vuelve a leer a los 1,5 s.
       setTimeout(async () => {
-        if (!scanner) return;
+        if (!scanner) { procesandoCamara = false; return; }
         try { await scanner.resume(); } catch (err) { console.error("reanudar cámara:", err); }
-        procesandoCamara = false;
+        finally { procesandoCamara = false; }
       }, 1500);
     });
     if (!scanner) return;  // un acierto pudo cerrarla antes de que start() resolviera
