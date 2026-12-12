@@ -8,7 +8,7 @@
   <p><a href="/login">Ir a ingresar</a></p>
   {% else %}
   <h1>Define tu clave</h1>
-  <p class="hint">Cuenta <strong>{{ username }}</strong> · conjunto <strong>{{ conjunto.name }}</strong> (<code>{{ conjunto.code }}</code>).</p>
+  <p class="hint">Cuenta <strong>{{ username }}</strong> · conjunto <strong>{{ conjunto.name }}</strong>, código <code>{{ conjunto.code }}</code>.</p>
   {% if error %}<p class="alert error">{{ error }}</p>{% endif %}
   <form id="invitacion-form" method="post" action="/invitacion/{{ token }}" class="form">
     <label>Clave <input name="clave" type="password" required minlength="8" autocomplete="new-password" autofocus></label>
