@@ -40,6 +40,19 @@ Al arrancar la app (lifespan, junto con los demás barridos automáticos de
 - La exportación a Excel usa los mismos filtros, así que el reporte de
   "entregados sin confirmar" se puede descargar desde el mismo filtro.
 
+## Método de entrega y disputas
+
+No todas las entregas pesan igual en una disputa. Si el paquete se entregó tras
+escanear el QR firmado (`metodo_entrega = qr`), esa evidencia exonera al celador.
+Si se entregó con el código corto (`codigo`) o localizando a un no registrado por
+nombre y cédula (`busqueda`), son alternativas: no prueban que el residente
+presentó su QR y no exoneran al celador. Las entregas anteriores al registro del
+método (`NULL`) se muestran como **Sin método registrado** y tampoco tienen
+exoneración documentada.
+
+La regla completa del QR y de quién puede emitirlo está en
+[entrega-qr.md](entrega-qr.md).
+
 ## Relación con otras reglas
 
 - La **foto** del paquete entregado se borra 30 días después de la entrega

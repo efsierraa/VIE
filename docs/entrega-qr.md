@@ -47,13 +47,16 @@ Cuando una disputa se resuelve y el paquete tiene `metodo_entrega = "qr"`:
 
 ## Dónde se ve el método
 
-- Chip junto al estado en "Entregados hoy" (portería) e historial admin
-  (`QR` / `código` / `búsqueda`).
-- Hoja **Paquetes** del exportador de Excel, columna "Método".
+- Chip junto al estado en "Entregados hoy" (portería), historial admin y "Mis
+  paquetes" del residente: **Entrega segura · QR** (verde),
+  **Alternativa · código** y **Alternativa · búsqueda** (ámbar).
+- Hoja **Paquetes** del exportador de Excel, columna "Método": `QR (segura)`,
+  `código (alternativa)`, `búsqueda (alternativa)`.
 - Log JSON al entregar y al resolver disputa.
 
 ## Entregas antiguas
 
 Las entregas previas a esta funcionalidad tienen `metodo_entrega = NULL` y se
-muestran sin chip: no tienen exoneración documentada. La regla de
-autoconfirmación (`docs/paquetes-confirmacion.md`) sigue aplicando igual.
+muestran con el chip gris **Sin método registrado**: no tienen exoneración
+documentada. La regla de autoconfirmación (`docs/paquetes-confirmacion.md`)
+sigue aplicando igual.

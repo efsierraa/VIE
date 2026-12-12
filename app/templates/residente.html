@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_metodo_entrega.html" import chip_metodo_entrega %}
 {% block title %}Residente — VIE{% endblock %}
 {% block content %}
 <h1>Mi residencia</h1>
@@ -133,7 +134,7 @@
     <tr>
       <td><strong>{{ item.p.short_code }}</strong></td>
       <td><span class="observacion" title="{{ item.p.description }}">{{ item.p.description or "—" }}</span></td>
-      <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
+      <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
       <td>{{ item.p.created_at|dt }}</td>
       <td>{{ item.p.delivered_at|dt }}</td>
       <td>

@@ -37,6 +37,8 @@ Probablemente la función de mayor utilidad de VIE en el día a día: recepción
 5. Si no confirma en **30 días**, el paquete se **autoconfirma**; su app le muestra un **recordatorio en tiempo real** con los días que le quedan (cerrable, regla completa en [docs/paquetes-confirmacion.md](docs/paquetes-confirmacion.md)); administración inspecciona los pendientes desde el dashboard e historial.
 6. Las fotos de paquetes entregados se **borran solas 30 días después** de la entrega; las de paquetes pendientes se conservan hasta entregarse. Los **registros de paquetes entregados, confirmados o cancelados se purgan a los 12 meses** (igual que las visitas).
 
+**Método de entrega.** El QR firmado del paquete, presentado en portería, es la **entrega segura**: queda registrado como `qr` y, ante una disputa, exonera al celador. El código corto y la búsqueda de un no registrado por nombre y cédula también permiten entregar, pero son **alternativas**: no prueban que el QR se presentó y no exoneran igual. Portería, historial y la vista del residente muestran el método junto al estado con los chips **Entrega segura · QR**, **Alternativa · código**, **Alternativa · búsqueda** y **Sin método registrado** (entregas anteriores al registro del método). La exportación a Excel usa los mismos términos en la columna **Método**.
+
 ### Paquetes para alguien NO registrado
 
 Cuando el paquete llega por transportadora para una persona sin cuenta (lo más probable: un residente nuevo), el guarda marca **"El destinatario NO está registrado"** al registrarlo:

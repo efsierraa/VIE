@@ -1682,6 +1682,10 @@ def _hoja_paquetes(wb, pkgs, usuarios):
                 entregado.strftime("%d/%m/%Y %H:%M") if entregado else "",
                 confirmado.strftime("%d/%m/%Y %H:%M") if confirmado else "",
                 usuarios[p.delivered_by].nombre_completo if p.delivered_by and p.delivered_by in usuarios else "",
-                {"qr": "QR", "codigo": "código", "busqueda": "búsqueda"}.get(p.metodo_entrega or "", ""),
+                {
+                    "qr": "QR (segura)",
+                    "codigo": "código (alternativa)",
+                    "busqueda": "búsqueda (alternativa)",
+                }.get(p.metodo_entrega or "", "sin método registrado"),
             ]
         )

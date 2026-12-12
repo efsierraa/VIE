@@ -1,0 +1,14 @@
+{#- Chip del método con que se entregó un paquete. El QR firmado es la entrega
+    segura (exonera al celador en una disputa); código y búsqueda son
+    alternativas; NULL corresponde a entregas previas al registro del método. -#}
+{% macro chip_metodo_entrega(metodo) -%}
+{%- if metodo == "qr" -%}
+<span class="chip metodo-qr" title="El residente presentó el QR firmado en portería; en una disputa exonera al celador.">Entrega segura · QR</span>
+{%- elif metodo == "codigo" -%}
+<span class="chip metodo-alternativa" title="Se entregó con el código corto, sin QR firmado.">Alternativa · código</span>
+{%- elif metodo == "busqueda" -%}
+<span class="chip metodo-alternativa" title="No registrado localizado por nombre y cédula, sin QR.">Alternativa · búsqueda</span>
+{%- else -%}
+<span class="chip metodo-sin-registro" title="Entrega anterior al registro del método.">Sin método registrado</span>
+{%- endif -%}
+{%- endmacro %}
