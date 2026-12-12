@@ -35,7 +35,10 @@
     </div>
     <label>Asunto <input name="subject" required placeholder="Ej: visita familiar, entrega a domicilio"></label>
     <label>Identificación (opcional) <input name="id_number" placeholder="Cédula"></label>
-    <label>Celular del visitante (opcional) <input name="visitor_celular" inputmode="tel" placeholder="Ej: 300 123 4567 — activa el envío por WhatsApp"></label>
+    <label>Celular del visitante (opcional)
+      <input name="visitor_celular" inputmode="tel" placeholder="Ej: 300 123 4567" aria-describedby="residente-celular-ayuda">
+      <span class="campo-ayuda" id="residente-celular-ayuda">Activa el envío del pase por WhatsApp.</span>
+    </label>
     <label>Rol
       <select name="visitor_role">
         <option value="visitante">Visitante</option>
