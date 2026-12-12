@@ -73,9 +73,14 @@ async function enviarCamara(token) {
   let j;
   try {
     r = await fetch("/api/scan/qr", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token, action: mode})});
-    j = await r.json();
   } catch (err) {
     show('<p class="alert error">Error de conexión</p>');
+    return false;
+  }
+  try {
+    j = await r.json();
+  } catch (err) {
+    show('<p class="alert error">Respuesta inválida del servidor</p>');
     return false;
   }
   if (!r.ok || !j.ok) {

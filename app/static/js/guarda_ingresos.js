@@ -56,8 +56,12 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
     document.getElementById("btn-cam").disabled = true;
     document.getElementById("btn-detener-camara").classList.remove("hidden");
   } catch (err) {
+    const fallido = scanner;
     scanner = null;
+    procesandoCamara = false;
+    const cierre = cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam"});
     show('<p class="alert error">No se pudo iniciar la cámara. Usa el código pegado o la entrada manual.</p>');
+    await cierre;
   }
 });
 

@@ -283,9 +283,14 @@ async function buscarPaquete(payload) {
   let j;
   try {
     r = await fetch("/api/packages/scan", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
-    j = await r.json();
   } catch (err) {
     box.innerHTML = '<p class="alert error">Error de conexión</p>';
+    return false;
+  }
+  try {
+    j = await r.json();
+  } catch (err) {
+    box.innerHTML = '<p class="alert error">Respuesta inválida del servidor</p>';
     return false;
   }
   if (!r.ok || !j.ok) {
@@ -348,8 +353,12 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
     document.getElementById("btn-cam-pkg").disabled = true;
     document.getElementById("btn-detener-camara-pkg").classList.remove("hidden");
   } catch (err) {
-    box.innerHTML = '<p class="alert error">No se pudo iniciar la cámara. Digita el código del paquete.</p>';
+    const fallido = escanerPkg;
     escanerPkg = null;
+    procesandoCamaraPkg = false;
+    const cierre = cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg"});
+    box.innerHTML = '<p class="alert error">No se pudo iniciar la cámara. Digita el código del paquete.</p>';
+    await cierre;
   }
 });
 
