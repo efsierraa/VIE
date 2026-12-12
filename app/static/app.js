@@ -163,6 +163,7 @@ function procesarDestinoPendiente() {
   try {
     elemento = irAlResultado(destino, {enfocar: false});
   } catch (error) {
+    if ("scrollRestoration" in history) history.scrollRestoration = "auto";
     console.error("ir al destino:", error);
   }
   if (elemento) {
@@ -181,11 +182,14 @@ function procesarDestinoPendiente() {
     restaurado = true;
     if ("scrollRestoration" in history) history.scrollRestoration = "auto";
   };
+  // Respaldo por tiempo: si la pestaña está en segundo plano, rAF no corre.
+  const respaldo = setTimeout(restaurarScroll, 1000);
   const esperarDestino = () => {
     const caja = elemento ? elemento.getBoundingClientRect() : null;
     // Basta una intersección: un destino más alto que la pantalla nunca cabe entero.
     const visible = caja && caja.top < window.innerHeight && caja.bottom > 0;
     if (visible || !caja || ++intentos >= 60) {
+      clearTimeout(respaldo);
       restaurarScroll();
       return;
     }

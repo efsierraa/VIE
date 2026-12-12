@@ -6,10 +6,10 @@ const CLAVE_INVITACION = "vie_invitacion";
 const DESTINO_INVITACION = "#invitacion-box";
 const MENSAJE_ENLACE_COPIADO = "Enlace copiado. Si se pierde, genera uno nuevo.";
 
-function mostrarEstadoInvitacion(texto, clase) {
+function mostrarEstadoInvitacion(texto, tipo) {
   const estado = document.getElementById("invitacion-estado");
   if (!estado) return null;
-  estado.className = clase;
+  estado.className = "alert " + tipo;
   estado.hidden = false;
   estado.textContent = texto;
   return estado;
@@ -133,7 +133,7 @@ function entregarInvitacion(ruta) {
       alert("No se pudo mostrar el enlace de invitación; genera uno nuevo.");
       return;
     }
-    mostrarEstadoInvitacion("Copia el enlace ahora: no se conservará al recargar la página.", "alert error");
+    mostrarEstadoInvitacion("Copia el enlace ahora: no se conservará al recargar la página.", "error");
     irAlResultado(DESTINO_INVITACION, {enfocar: false});
     const boton = document.getElementById("copiar-invitacion");
     if (boton) boton.focus({preventScroll: true});
@@ -457,7 +457,7 @@ if (botonCopiar) {
     if (caja) caja.dataset.ruta = "";
     if (contenedor) contenedor.textContent = "";
     olvidarPendiente();
-    if (mostrarEstadoInvitacion(MENSAJE_ENLACE_COPIADO, "alert ok")) {
+    if (mostrarEstadoInvitacion(MENSAJE_ENLACE_COPIADO, "ok")) {
       avisarEnPagina("invitacion-estado", MENSAJE_ENLACE_COPIADO);
     }
   });

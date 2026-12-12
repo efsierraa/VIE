@@ -188,8 +188,8 @@ async function enviarCamara(token) {
 function confirmarEntrega(box, html, uuid) {
   const cuerpo = resolverElemento(box);
   if (!cuerpo) return;
-  // En portería el resultado vive en la tarjeta #result; en paquetes, en su card.
-  const card = cuerpo.closest("#result") || cuerpo.closest("section.card") || cuerpo;
+  // En portería el resultado vive en la tarjeta #result; en paquetes, en su caja.
+  const card = cuerpo.closest("#result") || cuerpo;
   cuerpo.innerHTML = html;
   card.classList.remove("hidden");
   guiarA(card, true);

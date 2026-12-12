@@ -4,11 +4,8 @@ const result = document.getElementById("result");
 
 function mostrarPase(j) {
   if (!result) return;
+  ocultarAviso("result-aviso");
   const aviso = document.getElementById("result-aviso");
-  if (aviso) {
-    aviso.hidden = true;
-    aviso.textContent = "";
-  }
   // Visible antes de cambiar el contenido para que aria-live lo anuncie.
   result.classList.remove("hidden");
   if (aviso) {
