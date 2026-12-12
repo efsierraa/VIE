@@ -29,10 +29,15 @@ function selectorAtributo(atributo, valor) {
   return "[" + atributo + '="' + escapado + '"]';
 }
 
+// Misma fila de cuenta en administración y plataforma.
+function selectorFilaUsuario(username) {
+  return username ? "tr" + selectorAtributo("data-usuario", username) : null;
+}
+
 // Enfoca el resultado. Un contenedor recibe tabindex=-1 mientras dura la guía;
 // el atributo se retira al perder el foco o si el foco no llegó a entrar.
 function enfocarResultado(el) {
-  if (!el || typeof el.focus !== "function") return;
+  if (!el || typeof el.focus !== "function" || el === document.activeElement) return;
   let quitarTabindex = null;
   if (typeof el.matches === "function" && !el.matches("button, input, select, textarea, a[href], [tabindex]")) {
     const previo = el.getAttribute("tabindex");
@@ -134,7 +139,10 @@ function consumirDestino() {
   return destino;
 }
 
+let destinoProcesado = false;
 function procesarDestinoPendiente() {
+  if (destinoProcesado) return;
+  destinoProcesado = true;
   const destino = consumirDestino();
   if (!destino) {
     // Un destino que no llegó a consumirse no debe dejar la entrada en manual.
@@ -163,7 +171,7 @@ function procesarDestinoPendiente() {
   const esperarDestino = () => {
     const caja = elemento ? elemento.getBoundingClientRect() : null;
     const visible = caja && caja.top >= 0 && caja.bottom <= innerHeight;
-    if (visible || ++intentos >= 60) {
+    if (visible || !caja || ++intentos >= 60) {
       restaurarScroll();
       return;
     }

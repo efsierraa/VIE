@@ -186,9 +186,11 @@ async function enviarCamara(token) {
 
 // Cierra una entrega: mensaje, foco y fila del paquete cuando la página recargue.
 function confirmarEntrega(box, html, uuid) {
+  const cuerpo = resolverElemento(box);
+  if (!cuerpo) return;
   // En portería el resultado vive en la tarjeta #result; en paquetes, en su caja.
-  const card = box.closest("#result") || box;
-  box.innerHTML = html;
+  const card = cuerpo.closest("#result") || cuerpo;
+  cuerpo.innerHTML = html;
   card.classList.remove("hidden");
   guiarA(card, true);
   // La sección de entregados solo existe en la página de paquetes.

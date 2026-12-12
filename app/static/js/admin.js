@@ -10,9 +10,6 @@ async function leerJson(r) {
   }
 }
 
-function destinoCuenta(username) {
-  return username ? "tr" + selectorAtributo("data-usuario", username) : null;
-}
 const form = document.getElementById("user-form");
 const roleSelect = document.getElementById("role-select");
 const aptFields = document.getElementById("apt-fields");
@@ -33,7 +30,9 @@ if (form) {
     const r = await fetch("/api/users", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
     const j = await leerJson(r);
     if (r.ok && j.ok) {
-      recordarDestino(destinoCuenta(String(data.username || "").trim().toLowerCase()));
+      // validar_usuario() del backend normaliza a minúsculas; replicarlo evita
+      // perder la fila si el formulario llegara con mayúsculas.
+      recordarDestino(selectorFilaUsuario(String(data.username || "").trim().toLowerCase()));
       location.reload();
     } else alert(j.detail || "Error creando la cuenta");
   });
@@ -66,7 +65,7 @@ if (editCuentaCard && editCuentaForm) {
     })});
     const j = await leerJson(r);
     if (r.ok && j.ok) {
-      recordarDestino(destinoCuenta(editCuentaForm.dataset.usuario));
+      recordarDestino(selectorFilaUsuario(editCuentaForm.dataset.usuario));
       location.reload();
     } else alert(j.detail || "Error editando la cuenta");
   });
@@ -80,13 +79,14 @@ document.querySelectorAll("[data-toggle]").forEach(btn => btn.addEventListener("
   if (!confirm("¿Seguro que quieres " + (desactivando ? "desactivar" : "activar") + " la cuenta de " + nombre + "?")) return;
   const r = await fetch("/api/users/" + btn.dataset.toggle + "/toggle", {method: "POST"});
   if (r.ok) {
-    recordarDestino(destinoCuenta(fila ? fila.dataset.usuario : ""));
+    recordarDestino(selectorFilaUsuario(fila ? fila.dataset.usuario : ""));
     location.reload();
   } else { const j = await leerJson(r); alert(j.detail || "Error"); }
 }));
 
 document.querySelectorAll("[data-reset]").forEach(btn => btn.addEventListener("click", async e => {
   e.preventDefault();
+  ocultarAviso("cuentas-aviso");
   const nueva = prompt("Nueva clave para " + btn.dataset.nombre + " (mínimo 8 caracteres):");
   if (nueva === null) return;
   if (nueva.length < 8) { alert("Mínimo 8 caracteres"); return; }
@@ -97,6 +97,7 @@ document.querySelectorAll("[data-reset]").forEach(btn => btn.addEventListener("c
 
 document.querySelectorAll("[data-2fa-reset]").forEach(btn => btn.addEventListener("click", async e => {
   e.preventDefault();
+  ocultarAviso("cuentas-aviso");
   const motivo = prompt("Motivo del reinicio de 2FA para " + btn.dataset.nombre + " (queda auditado):");
   if (motivo === null) return;
   if (motivo.trim().length < 3) { alert("Indica el motivo (mínimo 3 caracteres)"); return; }

@@ -3,6 +3,8 @@
 // el DOM/URL, sin variables globales compartidas.
 
 const CLAVE_INVITACION = "vie_invitacion";
+const DESTINO_INVITACION = "#invitacion-box";
+const MENSAJE_ENLACE_COPIADO = "Enlace copiado. Si se pierde, genera uno nuevo.";
 
 function idValido(valor) {
   const numero = Number(valor);
@@ -119,12 +121,12 @@ function entregarInvitacion(ruta) {
       estado.hidden = false;
       estado.textContent = "Copia el enlace ahora: no se conservará al recargar la página.";
     }
-    irAlResultado("#invitacion-box", {enfocar: false});
+    irAlResultado(DESTINO_INVITACION, {enfocar: false});
     const boton = document.getElementById("copiar-invitacion");
     if (boton) boton.focus({preventScroll: true});
     return;
   }
-  recordarDestino("#invitacion-box");
+  recordarDestino(DESTINO_INVITACION);
   location.reload();
 }
 
@@ -163,7 +165,7 @@ if (pendiente) {
 
 // La caja se anuncia sola; el foco va al botón que resuelve el resultado.
 document.addEventListener("vie-destino-listo", evento => {
-  if (evento.detail.destino !== "#invitacion-box") return;
+  if (evento.detail.destino !== DESTINO_INVITACION) return;
   evento.preventDefault();  // el foco va al botón, no a la caja
   const boton = document.getElementById("copiar-invitacion");
   if (boton) boton.focus({preventScroll: true});
@@ -399,7 +401,7 @@ document.addEventListener("click", async evento => {
       const fila = boton.closest("tr");
       const usuario = fila ? fila.dataset.usuario : "";
       await guardar(`/api/plataforma/admins/${adminId}/estado`, "PATCH", {activo: activar},
-        usuario ? "tr" + selectorAtributo("data-usuario", usuario) : null);
+        selectorFilaUsuario(usuario));
       return;
     }
 
@@ -445,9 +447,9 @@ if (botonCopiar) {
     const estado = document.getElementById("invitacion-estado");
     if (estado) {
       estado.className = "alert ok";
-      avisarEnPagina("invitacion-estado", "Enlace copiado. Si se pierde, genera uno nuevo.");
+      avisarEnPagina("invitacion-estado", MENSAJE_ENLACE_COPIADO);
     } else if (contenedor) {
-      contenedor.textContent = "Enlace copiado. Si se pierde, genera uno nuevo.";
+      contenedor.textContent = MENSAJE_ENLACE_COPIADO;
       if (botonCopiar) botonCopiar.focus({preventScroll: true});
     }
   });
