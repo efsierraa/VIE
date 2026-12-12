@@ -34,6 +34,31 @@ def test_acciones_del_escaner_separadas_y_jerarquizadas(client):
     assert "mostrarSubmitGuia(true)" in js  # al limpiar el panel o editar la guía
 
 
+def test_resumen_de_guia_en_registrar_paquete(client):
+    """El resumen refleja #pkg-guia sin ser un input y no anuncia la carga inicial."""
+    login(client, "guarda1")
+    page = client.get("/guarda/paquetes").text
+    inicio = page.index('id="pkg-guia-resumen"')
+    resumen = page[inicio:page.index("</p>", inicio)]
+    assert "Sin guía capturada" in resumen
+    assert "Capturar guía" in resumen
+    assert 'href="#guia-form"' in resumen
+    assert "data-guia-cambiar" in resumen
+    assert "<input" not in resumen
+    assert "aria-live" not in resumen  # la carga inicial no se anuncia
+    assert page.count('id="pkg-guia-resumen"') == 1
+
+    vivo = page[page.index('id="pkg-guia-resumen-live"'):]
+    vivo = vivo[:vivo.index(">") + 1]
+    assert 'role="status"' in vivo
+    assert 'aria-live="polite"' in vivo
+    assert page.split('id="pkg-guia-resumen-live"')[1].split(">", 1)[1].split("</span>")[0] == ""  # vacía al cargar
+
+    js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
+    assert "function refrescarResumenGuia" in js
+    assert "refrescarResumenGuia({anunciar: false});" in js
+
+
 def test_registro_paquete_residente_sin_bloqueo_html(client):
     """Flujo completo de la captura del bug: residente seleccionado + foto +
     descripcion, sin marcar tercero. El formulario se envía sin que los

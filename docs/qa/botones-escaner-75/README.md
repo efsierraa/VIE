@@ -1,4 +1,4 @@
-# Capturas: botones del escáner de guías (issue #75)
+# Capturas: botones del escáner y resumen de la guía (issues #75 y #76)
 
 Comprobación a 390 × 844 y 610 × 844 en Chromium headless, sobre una base SQLite
 de QA (conjunto Norte, usuario `guarda_norte`). La app corrió en
@@ -15,6 +15,9 @@ expone `BarcodeDetector`, así que la cámara no se abrió.
 | `despues-guia-capturada-390.png`, `despues-guia-capturada-610.png` | Guía `AMZ-QA-001` capturada: **Continuar** oculto; el panel muestra la guía y las acciones **Registrar paquete** / **Entregar paquete**. |
 | `despues-guia-editada-390.png`, `despues-guia-editada-610.png` | Al escribir de nuevo en la guía, el panel se oculta y **Continuar** vuelve. |
 | `despues-guia-vacia-390.png` | Guía vacía: aviso «Digita o escanea el número de guía.», panel limpio y **Continuar** visible. |
+| `despues-registro-sin-guia-390.png`, `despues-registro-sin-guia-610.png` | Tarjeta **Registrar paquete** sin guía: «Sin guía capturada» y enlace **Capturar guía**. |
+| `despues-registro-con-guia-390.png`, `despues-registro-con-guia-610.png` | Tarjeta **Registrar paquete** con `AMZ-QA-001`: resumen en solo lectura y enlace **Cambiar**. |
+| `despues-registro-guia-larga-390.png` | Guía de 40 caracteres: el resumen la parte en varias líneas sin desbordar la tarjeta. |
 
 ## Medición
 
@@ -38,6 +41,17 @@ no se superponen ni se tocan.
 - Guía vacía por submit o por Enter: aviso visible, panel oculto y submit visible.
 - El input de la guía nunca se oculta.
 
+## Resumen de la guía en Registrar paquete
+
+- El resumen se sincroniza al escribir en `#pkg-guia`, al capturar la guía, al
+  pulsar **Registrar paquete** y al limpiarla después de registrar.
+- **Cambiar** y **Capturar guía** llevan el foco a `#pkg-guia`.
+- La región viva `#pkg-guia-resumen-live` empieza vacía; recibe
+  «Guía capturada: …» o «Sin guía capturada.» solo cuando el valor cambia.
+- A 390 px el resumen mide 324 px y a 610 px mide 544 px;
+  `document.documentElement.scrollWidth` queda en 390 y 610. La guía de 40
+  caracteres ocupa dos líneas dentro del resumen y no desplaza la página.
+
 ## Otras pantallas
 
 - `guarda.html` y `piscina.html` no tienen una fila de botones inmediatamente
@@ -50,5 +64,5 @@ no se superponen ni se tocan.
 ## Verificación
 
 - `node --check` de `app/static/js/*.js`, `app/static/app.js` y `app/static/sw.js`.
-- `pytest -q`: 284 pruebas, 2 avisos (dependencias y adaptador de fecha de SQLite,
+- `pytest -q`: 285 pruebas, 2 avisos (dependencias y adaptador de fecha de SQLite,
   ya existentes).

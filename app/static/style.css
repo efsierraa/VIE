@@ -541,12 +541,36 @@ details.org[data-recomendada="1"] { border-color: var(--verde); }
 
 .hidden { display: none; }
 [hidden] { display: none !important; } /* vence a los display de botones y tarjetas */
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 .hint { color: var(--gris-texto); font-size: 0.85rem; }
 .hint code { overflow-wrap: anywhere; }
 .hint code.bloque {
   display: block; /* solo para textos que se leen y copian como una unidad */
   margin: 0.3rem 0;
 }
+/* Guía capturada en la tarjeta de registro: solo lectura, siempre a la vista */
+.resumen-guia {
+  margin: 0 0 0.9rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--verde-suave);
+  border-left: 3px solid var(--verde);
+  border-radius: 6px;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.resumen-guia strong { font-weight: 600; }
+.resumen-guia a { color: var(--verde-oscuro); font-weight: 600; white-space: nowrap; }
 
 .foot {
   text-align: center;

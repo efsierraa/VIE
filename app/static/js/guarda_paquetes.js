@@ -10,6 +10,8 @@ const pkgBloqueTercero = document.getElementById("pkg-bloque-tercero");
 const pkgGuia = document.getElementById("pkg-guia");
 const formGuia = document.getElementById("guia-form");
 const btnSubmitGuia = formGuia ? formGuia.querySelector('button[type="submit"]') : null;
+const resumenGuia = document.getElementById("pkg-guia-resumen");
+const resumenGuiaLive = document.getElementById("pkg-guia-resumen-live");
 const escanerAcciones = document.getElementById("escaner-acciones");
 const escanerGuiaTexto = document.getElementById("escaner-guia-texto");
 const escanerMensaje = document.getElementById("escaner-mensaje");
@@ -125,6 +127,41 @@ function mostrarSubmitGuia(visible) {
   if (btnSubmitGuia) btnSubmitGuia.classList.toggle("hidden", !visible);
 }
 
+// La fuente de verdad es #pkg-guia; este resumen solo la refleja en la tarjeta
+// de registro. La región viva empieza vacía para no anunciar la carga inicial.
+function refrescarResumenGuia({anunciar = true} = {}) {
+  if (!resumenGuia) return;
+  const guia = pkgGuia.value.trim();
+  resumenGuia.textContent = guia
+    ? "Guía capturada: "
+    : "Sin guía capturada. Puedes registrarlo sin número de guía o capturarla arriba.";
+  if (guia) {
+    const valor = document.createElement("strong");
+    valor.textContent = guia;
+    resumenGuia.append(valor);
+  }
+  resumenGuia.append(" ");
+  const enlace = document.createElement("a");
+  enlace.href = "#guia-form";
+  enlace.dataset.guiaCambiar = "";
+  enlace.textContent = guia ? "Cambiar" : "Capturar guía";
+  resumenGuia.append(enlace);
+  if (anunciar && resumenGuiaLive) {
+    const texto = guia ? "Guía capturada: " + guia + "." : "Sin guía capturada.";
+    if (resumenGuiaLive.textContent !== texto) resumenGuiaLive.textContent = texto;
+  }
+}
+
+if (resumenGuia) {
+  resumenGuia.addEventListener("click", e => {
+    const enlace = e.target instanceof Element ? e.target.closest("[data-guia-cambiar]") : null;
+    if (!enlace) return;
+    e.preventDefault();
+    irAlResultado(pkgGuia);
+  });
+}
+refrescarResumenGuia({anunciar: false});
+
 function limpiarMensajeEscaner() {
   if (escanerMensaje) {
     escanerMensaje.textContent = "";
@@ -176,6 +213,7 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false}
   const mismoValor = !escanerAcciones.classList.contains("hidden") && guia === mostrada;
   mostrarSubmitGuia(false);
   pkgGuia.value = guia;  // lo mostrado y lo que se envía quedan iguales
+  refrescarResumenGuia();
   ocultarAvisoGuia();
   limpiarMensajeEscaner();
   if (mismoValor) {
@@ -198,6 +236,7 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false}
 
 pkgGuia.addEventListener("input", () => {
   ocultarAvisoGuia();
+  refrescarResumenGuia();
   if (!escanerAcciones || escanerAcciones.classList.contains("hidden")) {
     mostrarSubmitGuia(true);
     return;
@@ -287,6 +326,7 @@ function irARegistrar() {
   turnoConsultaEntrega += 1;
   const guia = escanerAcciones ? String(escanerAcciones.dataset.guia ?? "") : "";
   if (guia) pkgGuia.value = guia;  // el formulario envía la guía que el panel tiene a la vista
+  refrescarResumenGuia();
   const esTercero = pkgEsTercero.checked;
   pkgBloqueResidente.classList.toggle("hidden", esTercero);
   pkgBloqueTercero.classList.toggle("hidden", !esTercero);
@@ -300,6 +340,7 @@ function limpiarGuia() {
   pkgGuia.value = "";
   ocultarOpcionesGuia();
   ocultarAvisoGuia();
+  refrescarResumenGuia();
 }
 
 pkgInput.addEventListener("input", () => {
