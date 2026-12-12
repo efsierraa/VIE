@@ -13,9 +13,12 @@ dato, se marca o se pregunta; no se inventa.
 
 ## Documentación por PR
 
-Toda PR actualiza `README.md`, `docs/` y `.env.example` cuando cambia comportamiento,
-configuración, interfaz o despliegue. La documentación describe el cambio tal como queda
-en el repo.
+Toda PR actualiza `README.md`, `docs/`, `.env.example` y, cuando cambia el texto de
+producto o la forma en que se presenta la app, `app/templates/acerca.html` (la página
+`/acerca`). La documentación describe el cambio tal como queda en el repo.
+
+Si el cambio afecta cómo se explica la app —quién la administra, quién la usa, qué rol
+hace qué— la página `/acerca` se actualiza en la misma PR, con `clarity`.
 
 Si no aplica, el cuerpo de la PR incluye **“Documentación: no aplica”** y el motivo. La
 sección no se omite: quien revisa necesita saber que se consideró.
