@@ -4,7 +4,8 @@
 <h1>Piscina</h1>
 
 <h2>En la piscina ahora</h2>
-<section class="card">
+<section class="card" id="piscina-ahora">
+  <p id="piscina-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   <form method="get" action="/piscina" class="form inline">
     <input name="q" value="{{ f_q }}" placeholder="Nombre o T·apto (Ej: T4 1005)" autocomplete="off">
     <button type="submit">Buscar</button>

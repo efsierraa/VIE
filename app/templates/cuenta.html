@@ -27,6 +27,7 @@
     <label>Correo electrónico (opcional) <input type="email" name="email" value="{{ user.email or '' }}" placeholder="Ej: nombre@correo.com" autocomplete="email"></label>
     <button type="submit">Guardar contacto</button>
   </form>
+  <p id="contacto-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   {% endif %}
   <h2>Verificación en dos pasos</h2>
   <p class="hint" id="2fa-estado">Cargando estado…</p>
@@ -50,6 +51,7 @@
     <label>Repetir nueva clave <input type="password" name="repetir" required minlength="8"></label>
     <button type="submit">Guardar clave</button>
   </form>
+  <p id="pw-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   <p class="hint">Si olvidaste tu clave, administración puede asignarte una nueva.</p>
 </section>
 {% endblock %}

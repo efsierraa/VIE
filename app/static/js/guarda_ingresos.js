@@ -66,12 +66,11 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         return;
       }
       if (resultado === "terminal") {
-        // Un 4xx no cambia al repetir: se cierra y se continúa por código corto.
+        // Un 4xx no cambia al repetir: se cierra y la persona decide si digita
+        // el código. El error no mueve el foco ni la vista.
         scanner = null;
         reiniciarEstadoCamara();
         await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
-        const entrada = document.getElementById("token-input");
-        if (entrada) entrada.focus();
         return;
       }
       // Un fallo transitorio no cierra el visor: el mismo QR se ignora hasta retirarlo.
@@ -167,7 +166,7 @@ if (paseCard) {
       wa.classList.add("hidden");
     }
     paseCard.classList.remove("hidden");
-    paseCard.scrollIntoView({behavior: "smooth"});
+    irAlResultado(paseCard);
   }));
 }
 
