@@ -463,7 +463,7 @@ async function buscarPaquete(payload) {
 // Busca la guía y deja lista la entrega; si falla, ofrece registrarla sin perderla.
 async function irAEntregar() {
   if (consultandoEntrega) return;  // un segundo clic no lanza otra consulta
-  const guia = normalizarGuia(pkgGuia.value);
+  const guia = String(escanerAcciones.dataset.guia ?? "");  // la guía que muestra el panel
   if (!guia) {
     mostrarOpcionesGuia("");
     return;
