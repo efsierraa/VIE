@@ -27,10 +27,14 @@ function irAlResultado(destino, {enfocar = true} = {}) {
   el.scrollIntoView({behavior: "smooth", block: "center"});
   if (!enfocar) return el;
   if (typeof el.matches === "function" && !el.matches("button, input, select, textarea, a[href], [tabindex]")) {
+    const previo = el.getAttribute("tabindex");
     el.tabIndex = -1;
-    // El contenedor solo es enfocable mientras dura la guía; no queda alterado
-    // el orden de tabulación del documento para siempre.
-    el.addEventListener("blur", () => el.removeAttribute("tabindex"), {once: true});
+    // El contenedor solo es enfocable mientras dura la guía; se devuelve el
+    // valor anterior para no alterar el orden de tabulación del documento.
+    el.addEventListener("blur", () => {
+      if (previo === null) el.removeAttribute("tabindex");
+      else el.setAttribute("tabindex", previo);
+    }, {once: true});
   }
   if (typeof el.focus === "function") el.focus({preventScroll: true});
   return el;
@@ -70,12 +74,12 @@ window.addEventListener("load", () => {
     }
     return;
   }
-  // Desde esta carga manda la página; las navegaciones siguientes vuelven a
-  // usar la restauración normal del navegador.
-  requestAnimationFrame(() => {
-    if ("scrollRestoration" in history) history.scrollRestoration = "auto";
-  });
   const elemento = irAlResultado(destino);
+  // Se restaura después de que el scroll suave termine; hacerlo antes podía
+  // devolver la vista al punto anterior y competir con la guía.
+  setTimeout(() => {
+    if ("scrollRestoration" in history) history.scrollRestoration = "auto";
+  }, 1000);
   // La página que necesita un foco más preciso (p. ej. un botón dentro del
   // resultado) ajusta el foco en este evento.
   document.dispatchEvent(new CustomEvent("vie-destino-listo", {detail: {destino, elemento}}));

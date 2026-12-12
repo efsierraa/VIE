@@ -182,6 +182,14 @@ async function enviarCamara(token) {
   return true;
 }
 
+// Cierra una entrega: mensaje, foco y fila del paquete cuando la página recargue.
+function confirmarEntrega(box, html, uuid) {
+  box.innerHTML = html;
+  guiarA(box, true);
+  recordarDestino('tr[data-paquete="' + CSS.escape(uuid) + '"]');
+  setTimeout(() => location.reload(), 2500);
+}
+
 function renderPaquete(j, box, token) {
   box.innerHTML =
     '<img src="' + j.package.photo_data_uri + '" class="pkg-preview" alt="Foto del paquete">' +
@@ -218,10 +226,7 @@ function renderTercero(p, box, token) {
     const r2 = await fetch("/api/packages/" + p.uuid + "/entregar", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({cedula, token})});
     const j2 = await r2.json();
     if (r2.ok && j2.ok) {
-      box.innerHTML = '<p class="alert ok">Paquete entregado. Cédula registrada como evidencia' + (token ? '; reclamo verificado por QR.' : '.') + '</p>';
-      guiarA(box, true);
-      recordarDestino('tr[data-paquete="' + p.uuid + '"]');
-      setTimeout(() => location.reload(), 2500);
+      confirmarEntrega(box, '<p class="alert ok">Paquete entregado. Cédula registrada como evidencia' + (token ? '; reclamo verificado por QR.' : '.') + '</p>', p.uuid);
     } else {
       box.innerHTML = '<p class="alert error">' + esc(j2.detail || "Error") + '</p>';
     }
@@ -237,10 +242,7 @@ function enlazarEntregar(uuid, box, mensajeOk, confirmMsg, token) {
     const r2 = await fetch("/api/packages/" + uuid + "/entregar", opciones);
     const j2 = await r2.json();
     if (r2.ok && j2.ok) {
-      box.innerHTML = '<p class="alert ok">' + esc(mensajeOk) + '</p>';
-      guiarA(box, true);
-      recordarDestino('tr[data-paquete="' + uuid + '"]');
-      setTimeout(() => location.reload(), 2500);
+      confirmarEntrega(box, '<p class="alert ok">' + esc(mensajeOk) + '</p>', uuid);
     } else {
       box.innerHTML = '<p class="alert error">' + esc(j2.detail || "Error") + '</p>';
     }

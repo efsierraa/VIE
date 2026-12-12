@@ -20,7 +20,7 @@ function avisarCuentas(texto) {
 }
 
 function destinoCuenta(username) {
-  return username ? 'tr[data-usuario="' + username + '"]' : null;
+  return username ? 'tr[data-usuario="' + CSS.escape(username) + '"]' : null;
 }
 const form = document.getElementById("user-form");
 const roleSelect = document.getElementById("role-select");

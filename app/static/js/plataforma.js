@@ -387,7 +387,7 @@ document.addEventListener("click", async evento => {
       const fila = boton.closest("tr");
       const usuario = fila ? fila.dataset.usuario : "";
       await guardar(`/api/plataforma/admins/${adminId}/estado`, "PATCH", {activo: activar},
-        usuario ? `tr[data-usuario="${usuario}"]` : null);
+        usuario ? `tr[data-usuario="${CSS.escape(usuario)}"]` : null);
       return;
     }
 
