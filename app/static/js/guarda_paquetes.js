@@ -144,7 +144,6 @@ function mostrarMensajeEscaner(texto, ofrecerRegistro) {
 function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false} = {}) {
   if (!escanerAcciones) return false;
   const guia = normalizarGuia(texto);
-  turnoConsultaEntrega += 1;  // una guía mostrada cancela la consulta anterior
   if (!guia) {
     ocultarOpcionesGuia();
     mostrarAvisoGuia("Digita o escanea el número de guía.");
