@@ -1,6 +1,16 @@
 // Ingresos: escáner, modos y entrada manual
 let mode = "entrada";
 let scanner = null;
+let procesandoCamara = false;
+let reintentoCamara = null;
+let tokenFallido = null;
+
+function reiniciarEstadoCamara() {
+  clearTimeout(reintentoCamara);
+  reintentoCamara = null;
+  procesandoCamara = false;
+  tokenFallido = null;
+}
 
 function setMode(m) {
   mode = m;
@@ -22,28 +32,83 @@ document.getElementById("token-form").addEventListener("submit", e => {
 
 document.getElementById("btn-cam").addEventListener("click", async () => {
   if (scanner) return;
+  reiniciarEstadoCamara();
   try {
     scanner = new Html5Qrcode("reader");
-    await scanner.start({facingMode: "environment"}, {fps: 10, qrbox: 250}, text => {
-      scanner.pause(true);
-      enviarCamara(text.trim());
-      setTimeout(() => scanner.resume(), 2500);
+    await scanner.start({facingMode: "environment"}, {fps: 10, qrbox: 250}, async text => {
+      const token = text.trim();
+      if (!scanner || !token || procesandoCamara || token === tokenFallido) return;
+      const lector = scanner;
+      procesandoCamara = true;
+      try {
+        await lector.pause(true);
+      } catch (err) {
+        console.error("pausar cámara:", err);
+        // Si la pausa falla, la cámara sigue leyendo este mismo QR: ignorarlo
+        // hasta que el visitante se retire evita reintentos en cada frame.
+        tokenFallido = token;
+        procesandoCamara = false;
+        return;
+      }
+      let resultado = "reintentar";
+      try {
+        resultado = await enviarCamara(token);
+      } catch (err) {
+        console.error("procesar QR:", err);
+        show('<p class="alert error">No se pudo procesar el código. Intenta de nuevo.</p>');
+      }
+      if (scanner !== lector) return;  // el operador cerró el visor mientras esperaba
+      if (resultado === true) {
+        // El acierto cierra el visor.
+        scanner = null;
+        reiniciarEstadoCamara();
+        await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+        return;
+      }
+      if (resultado === "terminal") {
+        // Un 4xx no cambia al repetir: se cierra y se continúa por código corto.
+        scanner = null;
+        reiniciarEstadoCamara();
+        await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+        const entrada = document.getElementById("token-input");
+        if (entrada) entrada.focus();
+        return;
+      }
+      // Un fallo transitorio no cierra el visor: el mismo QR se ignora hasta retirarlo.
+      tokenFallido = token;
+      clearTimeout(reintentoCamara);
+      reintentoCamara = setTimeout(async () => {
+        reintentoCamara = null;
+        if (scanner !== lector) return;
+        try { await lector.resume(); } catch (err) { console.error("reanudar cámara:", err); }
+        finally { if (scanner === lector) procesandoCamara = false; }
+      }, MS_REINTENTO_CAMARA);
     });
+    if (!scanner) return;  // un acierto pudo cerrarla antes de que start() resolviera
     document.getElementById("btn-cam").disabled = true;
     document.getElementById("btn-detener-camara").classList.remove("hidden");
   } catch (err) {
-    show('<p class="alert error">No se pudo iniciar la cámara. Usa el código pegado o la entrada manual.</p>');
+    const fallido = scanner;
     scanner = null;
+    reiniciarEstadoCamara();
+    try {
+      await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+    } catch (cerrarErr) { console.error("cerrar escáner:", cerrarErr); }
+    show('<p class="alert error">No se pudo iniciar la cámara. Usa el código pegado o la entrada manual.</p>');
   }
 });
 
 // Detener la cámara con la ✕ de la esquina
 document.getElementById("btn-detener-camara").addEventListener("click", async () => {
   if (!scanner) return;
-  try { await scanner.stop(); scanner.clear(); } catch (err) {}
+  const detector = scanner;
   scanner = null;
-  document.getElementById("btn-detener-camara").classList.add("hidden");
-  document.getElementById("btn-cam").disabled = false;
+  reiniciarEstadoCamara();
+  try {
+    await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+  } catch (err) {
+    console.error("cerrar escáner:", err);
+  }
 });
 
 document.getElementById("manual-form").addEventListener("submit", async e => {

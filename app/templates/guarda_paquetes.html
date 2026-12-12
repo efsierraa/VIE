@@ -82,6 +82,7 @@
       <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
     </div>
     <p class="hint">Apunta la cámara al código de barras: se lee en tiempo real. Si no puede, digítalo.</p>
+    <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
     <label>Descripción (opcional)
       <input id="pkg-desc" maxlength="200" placeholder="Ej: caja Amazon, farmacia">
     </label>
@@ -117,6 +118,7 @@
     <input id="pkg-guia-buscar" maxlength="40" placeholder="Número de guía" autocomplete="off">
     <button type="submit">Buscar guía</button>
   </form>
+  <p id="pkg-guia-aviso-buscar" class="alert error hidden" role="alert"></p>
   <div id="pkg-entrega"></div>
 
   <h2>No registrado (entrega con cédula)</h2>
