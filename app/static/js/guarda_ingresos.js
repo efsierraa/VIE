@@ -60,7 +60,7 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         reintentoCamara = null;
         if (scanner !== lector) return;
         try { await lector.resume(); } catch (err) { console.error("reanudar cámara:", err); }
-        finally { procesandoCamara = false; }
+        finally { if (scanner === lector) procesandoCamara = false; }
       }, 1500);
     });
     if (!scanner) return;  // un acierto pudo cerrarla antes de que start() resolviera

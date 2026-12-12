@@ -6,7 +6,9 @@ const resultBody = document.getElementById("result-body");
 
 // FastAPI puede devolver detail como objeto en un 422; solo se pinta texto plano
 function mensajeError(j) {
-  return j && typeof j.detail === "string" ? j.detail : "Error";
+  if (j && typeof j.detail === "string") return j.detail;
+  if (j && Array.isArray(j.detail) && j.detail[0] && typeof j.detail[0].msg === "string") return j.detail[0].msg;
+  return "Error";
 }
 
 // Resuelve un elemento por referencia o por selector; null si no existe
@@ -83,6 +85,10 @@ async function submitScan(payload) {
   const j = await r.json();
   if (r.ok && j.ok) {
     const v = j.visit;
+    if (!v) {
+      show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+      return;
+    }
     const quien = v.visitor_nombres
       ? 'Nombres: ' + esc(v.visitor_nombres) + ' · <strong>Apellidos: ' + esc(v.visitor_apellidos) + '</strong> (' + esc(v.visitor_role) + ')'
       : '<strong>' + esc(v.visitor_name) + '</strong> (' + esc(v.visitor_role) + ')';
@@ -132,6 +138,10 @@ async function enviarCamara(token) {
     if (j.package.tercero) {
       renderTercero(j.package, resultBody, token);  // reclamo con cédula: la foto ayuda a cotejar
     } else {
+      if (!j.residente) {
+        show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+        return false;
+      }
       renderPaquete(j, resultBody, token);
     }
     resultCard.classList.remove("hidden");

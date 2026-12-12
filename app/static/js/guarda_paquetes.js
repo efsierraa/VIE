@@ -267,6 +267,7 @@ document.getElementById("pkg-scan-form").addEventListener("submit", async e => {
   e.preventDefault();
   const input = document.getElementById("pkg-code");
   const raw = input.value.trim();
+  if (!raw) return;
   // corto (≤8 caracteres, sin puntos) se manda como código; el resto, como QR firmado
   const esCorto = raw.length <= 8 && !raw.includes(".");
   const exito = await buscarPaquete(esCorto ? {code: raw.toUpperCase()} : {token: raw});
@@ -373,7 +374,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
           reintentoCamaraPkg = null;
           if (escanerPkg !== lector) return;
           try { await lector.resume(); } catch (err) { console.error("reanudar cámara:", err); }
-          finally { procesandoCamaraPkg = false; }
+          finally { if (escanerPkg === lector) procesandoCamaraPkg = false; }
         }, 1500);
         return;
       }
