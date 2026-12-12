@@ -62,7 +62,7 @@ const editCuentaForm = document.getElementById("edit-cuenta-form");
 if (editCuentaCard && editCuentaForm) {
   document.querySelectorAll("[data-editar-cuenta]").forEach(btn => btn.addEventListener("click", () => {
     editCuentaForm.dataset.id = btn.dataset.editarCuenta;
-    editCuentaForm.dataset.usuario = btn.dataset.usuario;
+    editCuentaForm.dataset.usuario = String(btn.dataset.usuario || "").trim().toLowerCase();
     document.getElementById("edit-c-usuario").textContent = btn.dataset.usuario;
     document.getElementById("edit-c-nombres").value = btn.dataset.nombres || "";
     document.getElementById("edit-c-apellidos").value = btn.dataset.apellidos || "";
@@ -141,6 +141,7 @@ document.querySelectorAll("[data-eliminar]").forEach(btn => btn.addEventListener
   } else alert(j.detail || "Error borrando la cuenta");
 }));
 
+const MS_AVISO_CSV = 1200;
 let recargaCsv = null;
 const csvForm = document.getElementById("csv-form");
 if (csvForm) {
@@ -162,9 +163,10 @@ if (csvForm) {
         recordarAviso("Cuentas creadas: " + creados + ".");
         div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + esc(creados) + '.</p>';
         clearTimeout(recargaCsv);
-        recargaCsv = setTimeout(() => location.reload(), 1200);
+        recargaCsv = setTimeout(() => location.reload(), MS_AVISO_CSV);
         return;
       }
+      if (creados > 0) recordarDestino("#cuentas");
       div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + esc(creados) + '.</p>' +
         (errores.length ? '<p class="alert error">' + errores.map(esc).join("<br>") + '</p>' : '') +
         (creados > 0 ? '<p class="hint">Recarga para ver las cuentas creadas.</p>' : '');

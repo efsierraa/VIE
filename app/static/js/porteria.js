@@ -204,7 +204,8 @@ function prepararPaginaPaquetes(quitarQ = true) {
 function confirmarEntrega(box, texto, uuid) {
   const cuerpo = resolverElemento(box);
   if (cuerpo) {
-    // En portería el resultado vive en la tarjeta #result; en paquetes, en su caja.
+    // En portería el resultado vive en la tarjeta #result; en paquetes, en su caja,
+    // que ya está visible y solo cambia de contenido.
     const card = cuerpo.closest("#result") || cuerpo;
     cuerpo.innerHTML = '<p class="alert ok">' + esc(texto) + '</p>';
     card.classList.remove("hidden");

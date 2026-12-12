@@ -421,8 +421,6 @@ document.addEventListener("click", async evento => {
       if (!adminId) return;
       const activar = boton.dataset.activoDestino === "1";
       if (!activar && !confirm("¿Desactivar esta cuenta de administración? Su enlace pendiente queda revocado.")) return;
-      const fila = boton.closest("tr");
-      const usuario = fila ? fila.dataset.usuario : "";
       await guardar(`/api/plataforma/admins/${adminId}/estado`, "PATCH", {activo: activar},
         "tr" + selectorAtributo("data-admin-id", adminId));
       return;

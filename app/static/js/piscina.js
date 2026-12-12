@@ -2,6 +2,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const AVISO_PISCINA = "piscina-aviso";
 const DESTINO_AVISO = "#piscina-aviso";
 const DESTINO_TABLA = "#piscina-ahora";
+const ERROR_SALIDA = "Error registrando la salida";
 const avisoPiscina = document.getElementById(AVISO_PISCINA);
 
 // El mensaje de la API viaja a la recarga y se muestra junto a la tabla.
@@ -184,10 +185,10 @@ document.querySelectorAll("[data-salir]").forEach(btn => btn.addEventListener("c
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) {
       trasExitoPiscina(j.message || "Salida registrada");
-    } else alert(j.detail || "Error registrando la salida");
+    } else alert(j.detail || ERROR_SALIDA);
   } catch (error) {
     console.error("piscina:", error);
-    alert("Error registrando la salida");
+    alert(ERROR_SALIDA);
   } finally {
     btn.disabled = false;
   }

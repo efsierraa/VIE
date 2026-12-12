@@ -15,7 +15,9 @@ function mostrarPase(j) {
   // Visible antes de cambiar el contenido para que aria-live lo anuncie.
   result.classList.remove("hidden");
   if (aviso) {
-    aviso.textContent = "Pase generado. Código para portería: " + codigo + ".";
+    aviso.textContent = codigoBase
+      ? "Pase generado. Código para portería: " + codigoBase + "."
+      : "Pase generado.";
     aviso.hidden = false;
   }
   const qr = document.getElementById("qr-img");
@@ -38,7 +40,7 @@ function mostrarPase(j) {
     "Visitante: " + v.visitor_name + "\n" +
     "Asunto: " + v.subject + "\n" +
     "Torre " + v.tower + " — Apto " + v.apartment + "\n" +
-    "Código para portería: " + codigo + "\n" +
+    (codigoBase ? "Código para portería: " + codigoBase + "\n" : "") +
     "Un solo uso.";
   const wa = document.getElementById("btn-wa");
   if (wa) {

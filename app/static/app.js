@@ -67,7 +67,7 @@ function enfocarResultado(el) {
 // escondería el destino: se abre el propio y sus ancestros antes de desplazar.
 function irAlResultado(destino, {enfocar = true} = {}) {
   const el = resolverElemento(destino);
-  if (!el || typeof el.scrollIntoView !== "function") return null;
+  if (!el) return null;
   if (el.tagName === "DETAILS") el.open = true;
   for (let padre = el.parentElement; padre; padre = padre.parentElement) {
     if (padre.tagName === "DETAILS") padre.open = true;
@@ -78,7 +78,9 @@ function irAlResultado(destino, {enfocar = true} = {}) {
   } catch (error) {
     sinMovimiento = false;
   }
-  el.scrollIntoView({behavior: sinMovimiento ? "auto" : "smooth", block: "center"});
+  if (typeof el.scrollIntoView === "function") {
+    el.scrollIntoView({behavior: sinMovimiento ? "auto" : "smooth", block: "center"});
+  }
   if (enfocar) enfocarResultado(el);
   return el;
 }
@@ -204,9 +206,11 @@ function procesarDestinoPendiente() {
   // que la pantalla). Hacerlo antes podía devolver la vista al punto anterior.
   let restaurado = false;
   let intentos = 0;
+  let frame = null;
   const restaurarScroll = () => {
     if (restaurado) return;
     restaurado = true;
+    if (frame) cancelAnimationFrame(frame);
     if ("scrollRestoration" in history) history.scrollRestoration = "auto";
   };
   // Respaldo por tiempo: si la pestaña está en segundo plano, rAF no corre.
@@ -221,13 +225,13 @@ function procesarDestinoPendiente() {
       restaurarScroll();
       return;
     }
-    requestAnimationFrame(esperarDestino);
+    frame = requestAnimationFrame(esperarDestino);
   };
-  requestAnimationFrame(esperarDestino);
+  frame = requestAnimationFrame(esperarDestino);
 }
 
-if (document.readyState === "complete") procesarDestinoPendiente();
-else window.addEventListener("load", procesarDestinoPendiente, {once: true});
+if (document.readyState === "loading") window.addEventListener("load", procesarDestinoPendiente, {once: true});
+else procesarDestinoPendiente();
 
 // Cerrar el menú flotante al tocar fuera de él
 document.addEventListener("click", (e) => {
