@@ -277,8 +277,8 @@ td small.auto { color: var(--gris-texto); font-style: italic; }
 .chip.manual { background: var(--alerta-suave); color: #8d6e00; }
 /* Método de entrega: el QR firmado es la vía segura; código y búsqueda son alternativas. */
 .chip.metodo-qr { background: var(--verde); color: #fff; font-weight: 600; }
-.chip.metodo-alternativa { background: var(--alerta-suave); color: #8d6e00; border: 1px dashed #d9a400; }
-.chip.metodo-sin-registro { background: #eceff1; color: #546e7a; }
+.chip.metodo-alternativa { background: var(--alerta-suave); color: #8d6e00; border: 1px dashed var(--alerta); }
+.chip.metodo-sin-registro { background: #eceff1; color: var(--gris-texto); }
 
 /* Confirmación de una entrega sin QR */
 dialog.dialogo-entrega {
@@ -286,7 +286,7 @@ dialog.dialogo-entrega {
   border: 1px solid var(--gris-borde);
   border-radius: 12px;
   padding: 1rem;
-  color: #263238;
+  color: inherit;
   background: #fff;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }

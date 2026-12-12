@@ -294,7 +294,9 @@ function confirmarEntregaSinQr() {
 // Envía la entrega una sola vez: deshabilita el botón, captura red/JSON y
 // muestra el error en la misma caja sin dejar la promesa colgada.
 async function enviarEntrega(uuid, box, opciones, mensajeOk) {
-  const boton = box.querySelector("#btn-entregar") || document.getElementById("btn-entregar");
+  const contenedor = resolverElemento(box);
+  if (!contenedor) return;
+  const boton = contenedor.querySelector("#btn-entregar") || document.getElementById("btn-entregar");
   if (boton) boton.disabled = true;
   try {
     let r2;
@@ -302,7 +304,7 @@ async function enviarEntrega(uuid, box, opciones, mensajeOk) {
       r2 = await fetch("/api/packages/" + uuid + "/entregar", opciones);
     } catch (err) {
       console.error("entregar paquete:", err);
-      box.innerHTML = '<p class="alert error">Error de conexión. Intenta de nuevo.</p>';
+      contenedor.innerHTML = '<p class="alert error">Error de conexión. Intenta de nuevo.</p>';
       return;
     }
     let j2;
@@ -310,14 +312,14 @@ async function enviarEntrega(uuid, box, opciones, mensajeOk) {
       j2 = await r2.json();
     } catch (err) {
       console.error("respuesta inválida:", r2.status, err);
-      box.innerHTML = '<p class="alert error">' + MSG_RESPUESTA_INVALIDA + '</p>';
+      contenedor.innerHTML = '<p class="alert error">' + MSG_RESPUESTA_INVALIDA + '</p>';
       return;
     }
     if (!r2.ok || !j2 || typeof j2 !== "object" || Array.isArray(j2) || !j2.ok) {
-      box.innerHTML = '<p class="alert error">' + esc(mensajeError(j2)) + '</p>';
+      contenedor.innerHTML = '<p class="alert error">' + esc(mensajeError(j2)) + '</p>';
       return;
     }
-    confirmarEntrega(box, mensajeOk, uuid);
+    confirmarEntrega(contenedor, mensajeOk, uuid);
   } finally {
     if (boton) boton.disabled = false;
   }
