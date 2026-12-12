@@ -271,6 +271,8 @@ if (btnCamGuia) {
 // Lleva al formulario de registro y enfoca el primer campo que falta.
 function irARegistrar() {
   turnoConsultaEntrega += 1;
+  const guia = String(escanerAcciones.dataset.guia ?? "");
+  if (guia) pkgGuia.value = guia;  // el formulario envía la guía que el panel tiene a la vista
   const esTercero = pkgEsTercero.checked;
   pkgBloqueResidente.classList.toggle("hidden", esTercero);
   pkgBloqueTercero.classList.toggle("hidden", !esTercero);
