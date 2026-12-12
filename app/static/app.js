@@ -14,7 +14,7 @@ const CLAVE_AVISO = "vie_aviso";
 // Un elemento por referencia o por selector; null si no existe
 function resolverElemento(destino) {
   if (!destino) return null;
-  if (typeof destino !== "string") return destino instanceof Element ? destino : null;
+  if (typeof destino !== "string") return destino instanceof HTMLElement ? destino : null;
   try {
     return document.querySelector(destino);
   } catch (error) {
@@ -22,7 +22,8 @@ function resolverElemento(destino) {
   }
 }
 
-// Escapa un valor para un selector CSS entre comillas dobles.
+// Escapa un valor para un selector CSS entre comillas dobles. Los valores que
+// usan las páginas (usuario y uuid) ya vienen validados; se escapan igual.
 function selectorAtributo(atributo, valor) {
   const escapado = String(valor).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   return "[" + atributo + '="' + escapado + '"]';
@@ -41,6 +42,7 @@ function enfocarResultado(el) {
       else el.setAttribute("tabindex", previo);
       quitarTabindex = null;
     };
+    // `{once: true}`: si el nodo se elimina antes del blur, el atributo se va con él.
     el.addEventListener("blur", () => { if (quitarTabindex) quitarTabindex(); }, {once: true});
   }
   el.focus({preventScroll: true});
@@ -56,7 +58,12 @@ function irAlResultado(destino, {enfocar = true} = {}) {
   for (let padre = el.parentElement; padre; padre = padre.parentElement) {
     if (padre.tagName === "DETAILS") padre.open = true;
   }
-  const sinMovimiento = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let sinMovimiento = false;
+  try {
+    sinMovimiento = typeof matchMedia === "function" && Boolean(matchMedia("(prefers-reduced-motion: reduce)").matches);
+  } catch (error) {
+    sinMovimiento = false;
+  }
   el.scrollIntoView({behavior: sinMovimiento ? "auto" : "smooth", block: "center"});
   if (enfocar) enfocarResultado(el);
   return el;
@@ -71,6 +78,7 @@ function avisarEnPagina(id, texto) {
   return irAlResultado(aviso);
 }
 
+// Contrato: oculta y limpia el aviso antes de una nueva acción.
 function ocultarAviso(id) {
   const aviso = document.getElementById(id);
   if (!aviso) return;
@@ -126,7 +134,7 @@ function consumirDestino() {
   return destino;
 }
 
-window.addEventListener("load", () => {
+function procesarDestinoPendiente() {
   const destino = consumirDestino();
   if (!destino) {
     // Un destino que no llegó a consumirse no debe dejar la entrada en manual.
@@ -136,11 +144,13 @@ window.addEventListener("load", () => {
     return;
   }
   const elemento = irAlResultado(destino, {enfocar: false});
-  // La página que necesita un foco más preciso (p. ej. un botón dentro del
-  // resultado) cancela el evento y mueve el foco por su cuenta.
-  const evento = new CustomEvent("vie-destino-listo", {detail: {destino, elemento}, cancelable: true});
-  document.dispatchEvent(evento);
-  if (!evento.defaultPrevented) enfocarResultado(elemento);
+  if (elemento) {
+    // La página que necesita un foco más preciso (p. ej. un botón dentro del
+    // resultado) cancela el evento y mueve el foco por su cuenta.
+    const evento = new CustomEvent("vie-destino-listo", {detail: {destino, elemento}, cancelable: true});
+    document.dispatchEvent(evento);
+    if (!evento.defaultPrevented) enfocarResultado(elemento);
+  }
   // Se restaura cuando el destino ya está a la vista (o tras ~1 s si es más alto
   // que la pantalla). Hacerlo antes podía devolver la vista al punto anterior.
   let restaurado = false;
@@ -160,7 +170,10 @@ window.addEventListener("load", () => {
     requestAnimationFrame(esperarDestino);
   };
   requestAnimationFrame(esperarDestino);
-});
+}
+
+window.addEventListener("load", procesarDestinoPendiente);
+if (document.readyState === "complete") procesarDestinoPendiente();
 
 // Cerrar el menú flotante al tocar fuera de él
 document.addEventListener("click", (e) => {

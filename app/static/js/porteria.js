@@ -1,4 +1,6 @@
-// Común de portería: funciones compartidas por Ingresos y Paquetes
+// Común de portería: funciones compartidas por Ingresos y Paquetes.
+// Usa resolverElemento, irAlResultado, recordarDestino y selectorAtributo de
+// app.js, que base.html carga antes de este archivo en las dos páginas.
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MSG_RESPUESTA_INVALIDA = "Respuesta inválida del servidor";
 const MS_REINTENTO_CAMARA = 1500;
@@ -186,14 +188,15 @@ async function enviarCamara(token) {
 function confirmarEntrega(box, html, uuid) {
   // En portería el resultado vive en la tarjeta #result; en paquetes, en su caja.
   const card = box.closest("#result") || box;
-  card.classList.remove("hidden");
   box.innerHTML = html;
+  card.classList.remove("hidden");
   guiarA(card, true);
-  // Sin tabla de paquetes (p. ej. /guarda) no hay fila a la que volver.
-  if (uuid && document.getElementById("pkg-entrega")) {
+  // La sección de entregados solo existe en la página de paquetes.
+  const hayTabla = Boolean(document.getElementById("entregados-hoy"));
+  if (uuid && hayTabla) {
     recordarDestino("tr" + selectorAtributo("data-paquete", uuid));
   }
-  setTimeout(() => location.reload(), 2500);
+  if (hayTabla) setTimeout(() => location.reload(), 2500);
 }
 
 function renderPaquete(j, box, token) {

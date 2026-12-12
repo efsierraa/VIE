@@ -70,6 +70,12 @@ function mostrarInvitacion(ruta) {
   const caja = document.getElementById("invitacion-box");
   const enlace = document.getElementById("invitacion-url");
   if (!caja || !enlace) return false;
+  const estado = document.getElementById("invitacion-estado");
+  if (estado) {
+    estado.className = "alert ok";
+    estado.hidden = true;
+    estado.textContent = "";
+  }
   const ancla = document.createElement("a");
   ancla.className = "link-largo";
   ancla.href = ruta;
@@ -107,8 +113,12 @@ function entregarInvitacion(ruta) {
       alert("No se pudo mostrar el enlace de invitación; genera uno nuevo.");
       return;
     }
-    // El alert bloquea: el foco se mueve después de que se cierre.
-    alert("Copia el enlace ahora: no se conservará al recargar la página.");
+    const estado = document.getElementById("invitacion-estado");
+    if (estado) {
+      estado.className = "alert error";
+      estado.hidden = false;
+      estado.textContent = "Copia el enlace ahora: no se conservará al recargar la página.";
+    }
     irAlResultado("#invitacion-box", {enfocar: false});
     const boton = document.getElementById("copiar-invitacion");
     if (boton) boton.focus({preventScroll: true});
@@ -430,8 +440,15 @@ if (botonCopiar) {
     }
     // Al copiar, el token se borra del DOM y de sessionStorage.
     if (caja) caja.dataset.ruta = "";
+    if (contenedor) contenedor.textContent = "";
     olvidarPendiente();
-    if (contenedor) contenedor.textContent = "Enlace copiado. Si se pierde, genera uno nuevo.";
-    if (botonCopiar) botonCopiar.focus({preventScroll: true});
+    const estado = document.getElementById("invitacion-estado");
+    if (estado) {
+      estado.className = "alert ok";
+      avisarEnPagina("invitacion-estado", "Enlace copiado. Si se pierde, genera uno nuevo.");
+    } else if (contenedor) {
+      contenedor.textContent = "Enlace copiado. Si se pierde, genera uno nuevo.";
+      if (botonCopiar) botonCopiar.focus({preventScroll: true});
+    }
   });
 }
