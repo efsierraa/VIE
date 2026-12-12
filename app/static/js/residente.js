@@ -82,6 +82,32 @@ document.querySelectorAll("[data-pkgqr]").forEach(btn => btn.addEventListener("c
   if (img) img.classList.toggle("hidden");
 }));
 
+// Visor de la foto del paquete: la miniatura ya trae la imagen en un data URI.
+const visorFoto = document.getElementById("visor-foto");
+const visorFotoImg = document.getElementById("visor-foto-img");
+let disparadorFoto = null;
+
+document.querySelectorAll("[data-ampliar-foto]").forEach(btn => btn.addEventListener("click", () => {
+  const miniatura = btn.querySelector("img");
+  if (!visorFoto || !visorFotoImg || !miniatura) return;
+  disparadorFoto = btn;
+  visorFotoImg.src = miniatura.src;
+  visorFotoImg.alt = miniatura.alt || "Foto del paquete";
+  visorFoto.showModal();
+}));
+
+if (visorFoto) {
+  visorFoto.querySelector("[data-cerrar-foto]").addEventListener("click", () => visorFoto.close());
+  // El fondo del diálogo también cierra; el marco interior no.
+  visorFoto.addEventListener("click", e => { if (e.target === visorFoto) visorFoto.close(); });
+  visorFoto.addEventListener("close", () => {
+    visorFotoImg.removeAttribute("src");
+    visorFotoImg.alt = "";
+    if (disparadorFoto) disparadorFoto.focus();
+    disparadorFoto = null;
+  });
+}
+
 document.querySelectorAll("[data-confirmar]").forEach(btn => btn.addEventListener("click", async () => {
   const fila = btn.closest("tr");
   const codigo = fila && fila.querySelector("strong") ? fila.querySelector("strong").textContent.trim() : "";
