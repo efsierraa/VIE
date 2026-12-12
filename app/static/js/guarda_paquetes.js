@@ -8,6 +8,7 @@ const pkgEsTercero = document.getElementById("pkg-es-tercero");
 const pkgBloqueResidente = document.getElementById("pkg-bloque-residente");
 const pkgBloqueTercero = document.getElementById("pkg-bloque-tercero");
 const pkgGuia = document.getElementById("pkg-guia");
+const MAX_GUIA = 40;
 let debounceId = null;
 
 pkgEsTercero.addEventListener("change", () => {
@@ -85,11 +86,16 @@ function detenerCamaraGuia() {
   document.getElementById("btn-cam-guia").disabled = false;
 }
 
+pkgGuia.addEventListener("input", () => {
+  const aviso = document.getElementById("pkg-guia-aviso");
+  if (aviso) aviso.classList.add("hidden");
+});
+
 function usarCodigoGuia(texto) {
   const limpio = texto.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
   if (!limpio) return;
   const aviso = document.getElementById("pkg-guia-aviso");
-  if (limpio.length > 40) {
+  if (limpio.length > MAX_GUIA) {
     detenerCamaraGuia();
     if (aviso) {
       aviso.textContent = "El código de barras supera los 40 caracteres de una guía. Digítala a mano.";
@@ -118,6 +124,8 @@ function mensajeErrorCamara(err) {
 
 async function iniciarCamaraGuia() {
   if (guiaStream) return;
+  const aviso = document.getElementById("pkg-guia-aviso");
+  if (aviso) aviso.classList.add("hidden");
   if (!("BarcodeDetector" in window)) {
     alert("Este navegador no soporta lectura de códigos de barras en tiempo real. Digita el número de guía.");
     return;
@@ -339,8 +347,9 @@ function enfocarSiguienteEntrega() {
   if (!destino) return;
   requestAnimationFrame(() => {
     const activo = document.activeElement;
-    const valor = activo ? String(activo.value ?? "").trim() : "";
-    if (activo && activo.matches("input, textarea, select") && valor) return;  // el operador ya está escribiendo
+    if (activo && activo.matches("input, textarea, select")) {
+      if (String(activo.value ?? "").trim()) return;  // el operador ya está escribiendo
+    }
     llevarA(destino);
   });
 }
@@ -384,9 +393,8 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       escanerPkg = null;
       procesandoCamaraPkg = false;
       // Solo en éxito: un fallo deja la cámara abierta y no mueve el foco anterior.
-      const cierre = cerrarEscaner(lector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
+      await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
       enfocarSiguienteEntrega();
-      await cierre;
     });
     if (!escanerPkg) return;  // un acierto pudo cerrarla antes de que start() resolviera
     document.getElementById("btn-cam-pkg").disabled = true;
