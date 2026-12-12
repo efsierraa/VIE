@@ -73,6 +73,8 @@ body {
 
 h1 { font-size: 1.25rem; margin: 1.2rem 0 0.6rem; }
 h2 { font-size: 1.05rem; margin: 0.2rem 0 0.8rem; }
+/* Subsección dentro de una tarjeta: un escalón por debajo de la sección (h2) */
+section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 
 /* Tarjetas */
 .card {
