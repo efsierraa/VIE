@@ -18,17 +18,19 @@ async function cerrarEscaner(scanner, {btnDetener, btnAbrir} = {}) {
   if (detener) detener.classList.add("hidden");
   if (abrir) abrir.disabled = false;
   if (!scanner) return;
-  try { await scanner.stop(); } catch (err) { console.error("detener escáner:", err); }
+  let detenido = false;
+  try { await scanner.stop(); detenido = true; } catch (err) { console.error("detener escáner:", err); }
+  if (!detenido) return;  // clear() exige stop(): no se llama tras un fallo ya registrado
   try { scanner.clear(); } catch (err) { console.error("limpiar escáner:", err); }
 }
 
 // Desplaza suavemente y enfoca: si es un contenedor le da tabindex para el teclado
 function llevarA(destino) {
   const el = resolverElemento(destino);
-  if (!el) return null;
+  if (!el || typeof el.scrollIntoView !== "function") return null;
   el.scrollIntoView({behavior: "smooth", block: "center"});
-  if (!el.matches("button, input, select, textarea, a[href], [tabindex]")) el.tabIndex = -1;
-  el.focus({preventScroll: true});
+  if (typeof el.matches === "function" && !el.matches("button, input, select, textarea, a[href], [tabindex]")) el.tabIndex = -1;
+  if (typeof el.focus === "function") el.focus({preventScroll: true});
   return el;
 }
 
@@ -74,12 +76,14 @@ async function enviarCamara(token) {
   try {
     r = await fetch("/api/scan/qr", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token, action: mode})});
   } catch (err) {
+    console.error("enviar cámara:", err);
     show('<p class="alert error">Error de conexión</p>');
     return false;
   }
   try {
     j = await r.json();
   } catch (err) {
+    console.error("respuesta inválida:", err);
     show('<p class="alert error">Respuesta inválida del servidor</p>');
     return false;
   }
