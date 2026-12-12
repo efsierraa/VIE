@@ -204,6 +204,13 @@ function prepararPaginaPaquetes(quitarQ = true) {
 // Escape, el clic fuera y «No acepto» resuelven false y no envían nada.
 let dialogoEntregaSinQr = null;
 let resolverEntregaSinQr = null;
+let focoAntesEntregaSinQr = null;
+
+function restaurarFocoEntregaSinQr() {
+  const foco = focoAntesEntregaSinQr;
+  focoAntesEntregaSinQr = null;
+  if (foco && typeof foco.focus === "function") requestAnimationFrame(() => foco.focus());
+}
 
 function crearDialogoEntregaSinQr() {
   if (dialogoEntregaSinQr) return dialogoEntregaSinQr;
@@ -232,9 +239,10 @@ function crearDialogoEntregaSinQr() {
   dialogo.append(titulo, texto, acciones);
   const terminar = (acepta) => {
     if (!dialogo.open) return;
-    dialogo.close();
     const resolver = resolverEntregaSinQr;
-    resolverEntregaSinQr = null;
+    resolverEntregaSinQr = null;  // antes de close(): el evento close no debe resolver otra vez
+    dialogo.close();
+    restaurarFocoEntregaSinQr();
     if (resolver) resolver(acepta);
   };
   no.addEventListener("click", () => terminar(false));
@@ -242,6 +250,14 @@ function crearDialogoEntregaSinQr() {
   dialogo.addEventListener("cancel", (event) => {
     event.preventDefault();
     terminar(false);
+  });
+  dialogo.addEventListener("close", () => {
+    // Cierre externo: resuelve false en lugar de dejar la promesa pendiente.
+    if (!resolverEntregaSinQr) return;
+    const resolver = resolverEntregaSinQr;
+    resolverEntregaSinQr = null;
+    restaurarFocoEntregaSinQr();
+    resolver(false);
   });
   dialogo.addEventListener("click", (event) => {
     if (event.target !== dialogo) return;
@@ -260,10 +276,51 @@ function confirmarEntregaSinQr() {
   if (dialogo.open) return Promise.resolve(false);  // un segundo clic no duplica el diálogo
   return new Promise((resolve) => {
     resolverEntregaSinQr = resolve;
-    dialogo.showModal();
+    focoAntesEntregaSinQr = document.activeElement;
+    try {
+      dialogo.showModal();
+    } catch (err) {
+      console.error("abrir diálogo de entrega:", err);
+      resolverEntregaSinQr = null;
+      focoAntesEntregaSinQr = null;
+      resolve(false);
+      return;
+    }
     const no = dialogo.querySelector("[data-dialogo-no]");
     if (no) no.focus();
   });
+}
+
+// Envía la entrega una sola vez: deshabilita el botón, captura red/JSON y
+// muestra el error en la misma caja sin dejar la promesa colgada.
+async function enviarEntrega(uuid, box, opciones, mensajeOk) {
+  const boton = box.querySelector("#btn-entregar") || document.getElementById("btn-entregar");
+  if (boton) boton.disabled = true;
+  try {
+    let r2;
+    try {
+      r2 = await fetch("/api/packages/" + uuid + "/entregar", opciones);
+    } catch (err) {
+      console.error("entregar paquete:", err);
+      box.innerHTML = '<p class="alert error">Error de conexión. Intenta de nuevo.</p>';
+      return;
+    }
+    let j2;
+    try {
+      j2 = await r2.json();
+    } catch (err) {
+      console.error("respuesta inválida:", r2.status, err);
+      box.innerHTML = '<p class="alert error">' + MSG_RESPUESTA_INVALIDA + '</p>';
+      return;
+    }
+    if (!r2.ok || !j2 || typeof j2 !== "object" || Array.isArray(j2) || !j2.ok) {
+      box.innerHTML = '<p class="alert error">' + esc(mensajeError(j2)) + '</p>';
+      return;
+    }
+    confirmarEntrega(box, mensajeOk, uuid);
+  } finally {
+    if (boton) boton.disabled = false;
+  }
 }
 
 // Cierra una entrega: mensaje, foco y fila del paquete cuando la página recargue.
@@ -325,19 +382,12 @@ function renderTercero(p, box, token) {
     } else if (!(await confirmarEntregaSinQr())) {
       return;
     }
-    const r2 = await fetch("/api/packages/" + p.uuid + "/entregar", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({cedula, token})});
-    const j2 = await r2.json();
-    if (r2.ok && j2.ok) {
-      confirmarEntrega(
-        box,
-        token
-          ? "Paquete entregado. Cédula registrada como evidencia; reclamo verificado por QR."
-          : "Paquete entregado como alternativa; cédula registrada como evidencia.",
-        p.uuid
-      );
-    } else {
-      box.innerHTML = '<p class="alert error">' + esc(j2.detail || "Error") + '</p>';
-    }
+    await enviarEntrega(
+      p.uuid,
+      box,
+      {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({cedula, token})},
+      "Paquete entregado. Cédula registrada como evidencia" + (token ? "; reclamo verificado por QR." : ".")
+    );
   });
 }
 
@@ -351,12 +401,6 @@ function enlazarEntregar(uuid, box, mensajeOk, confirmMsg, token) {
     const opciones = token
       ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token})}
       : {method: "POST"};
-    const r2 = await fetch("/api/packages/" + uuid + "/entregar", opciones);
-    const j2 = await r2.json();
-    if (r2.ok && j2.ok) {
-      confirmarEntrega(box, token ? mensajeOk : "Paquete entregado como alternativa. El residente debe confirmar en su app.", uuid);
-    } else {
-      box.innerHTML = '<p class="alert error">' + esc(j2.detail || "Error") + '</p>';
-    }
+    await enviarEntrega(uuid, box, opciones, mensajeOk);
   });
 }
