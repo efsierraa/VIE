@@ -13,6 +13,9 @@ const escanerGuiaTexto = document.getElementById("escaner-guia-texto");
 const escanerMensaje = document.getElementById("escaner-mensaje");
 const btnGuiaRegistrarError = document.getElementById("btn-guia-registrar-error");
 const MAX_GUIA = pkgGuia.hasAttribute("maxlength") && pkgGuia.maxLength > 0 ? pkgGuia.maxLength : 40;
+// Contrato con la plantilla: data-ir debe ser uno de estos valores.
+const ACCION_REGISTRAR = "registrar";
+const ACCION_ENTREGAR = "entregar";
 let debounceId = null;
 let turnoConsultaEntrega = 0;  // invalida consultas de entrega de un estado anterior
 
@@ -109,28 +112,37 @@ function normalizarGuia(texto) {
 }
 
 function limpiarMensajeEscaner() {
-  escanerMensaje.textContent = "";
-  escanerMensaje.classList.add("hidden");
-  btnGuiaRegistrarError.classList.add("hidden");
+  if (escanerMensaje) {
+    escanerMensaje.textContent = "";
+    escanerMensaje.classList.add("hidden");
+  }
+  if (btnGuiaRegistrarError) btnGuiaRegistrarError.classList.add("hidden");
 }
 
+// Único punto de reset del panel; también invalida las consultas de entrega en vuelo.
 function ocultarOpcionesGuia() {
   turnoConsultaEntrega += 1;
-  escanerAcciones.classList.add("hidden");
-  delete escanerAcciones.dataset.guia;
-  escanerGuiaTexto.textContent = "";
+  if (escanerAcciones) {
+    escanerAcciones.classList.add("hidden");
+    delete escanerAcciones.dataset.guia;
+  }
+  if (escanerGuiaTexto) escanerGuiaTexto.textContent = "";
   limpiarMensajeEscaner();
 }
 
 function mostrarMensajeEscaner(texto, ofrecerRegistro) {
+  if (!escanerMensaje) return;
   escanerMensaje.classList.remove("hidden");
   escanerMensaje.textContent = texto;
-  btnGuiaRegistrarError.classList.toggle("hidden", !ofrecerRegistro);
+  if (btnGuiaRegistrarError) btnGuiaRegistrarError.classList.toggle("hidden", !ofrecerRegistro);
 }
 
 // Deja la guía normalizada en el campo, muestra las acciones y detiene la cámara.
 // Devuelve true si la guía quedó lista; el submit lo usa para devolver el foco al campo.
-function mostrarOpcionesGuia(texto, {desdeCamara = false} = {}) {
+// `desdeCamara` evita mover la vista cuando el detector repite el mismo código y
+// `enfocarAccion` deja el foco en «Registrar paquete» al confirmar la guía ya visible.
+function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false} = {}) {
+  if (!escanerAcciones) return false;
   const guia = normalizarGuia(texto);
   turnoConsultaEntrega += 1;  // una guía mostrada cancela la consulta anterior
   if (!guia) {
@@ -139,24 +151,26 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false} = {}) {
     return false;
   }
   if (guia.length > MAX_GUIA) {
-    detenerCamaraGuia();
     ocultarOpcionesGuia();
     mostrarAvisoGuia("La guía supera los " + MAX_GUIA + " caracteres. Revisa la etiqueta y digítala.");
     return false;
   }
-  if (!escanerAcciones.classList.contains("hidden") && guia === escanerAcciones.dataset.guia && !guiaTimer && !guiaStream) {
-    pkgGuia.value = guia;  // lo mostrado y lo que se envía quedan iguales
-    ocultarAvisoGuia();
-    limpiarMensajeEscaner();
-    if (!desdeCamara) irAlResultado(escanerAcciones);  // un submit sí confirma la elección
+  const mostrada = String(escanerAcciones.dataset.guia ?? "");
+  const mismoValor = !escanerAcciones.classList.contains("hidden") && guia === mostrada;
+  pkgGuia.value = guia;  // lo mostrado y lo que se envía quedan iguales
+  ocultarAvisoGuia();
+  limpiarMensajeEscaner();
+  if (mismoValor) {
+    if (guiaTimer || guiaStream) detenerCamaraGuia();  // un escaneo nuevo siempre cierra la cámara
+    if (!desdeCamara) {
+      const accion = enfocarAccion ? escanerAcciones.querySelector('[data-ir="' + ACCION_REGISTRAR + '"]') : null;
+      irAlResultado(accion || escanerAcciones);
+    }
     return true;  // los callbacks en vuelo no repiten scroll ni foco
   }
-  ocultarAvisoGuia();
-  pkgGuia.value = guia;
   escanerAcciones.classList.remove("hidden");
-  escanerGuiaTexto.textContent = guia;
+  if (escanerGuiaTexto) escanerGuiaTexto.textContent = guia;
   escanerAcciones.dataset.guia = guia;
-  limpiarMensajeEscaner();
   detenerCamaraGuia();
   irAlResultado(escanerAcciones);
   return true;
@@ -164,22 +178,21 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false} = {}) {
 
 pkgGuia.addEventListener("input", () => {
   ocultarAvisoGuia();
-  if (escanerAcciones.classList.contains("hidden")) return;
-  if (normalizarGuia(pkgGuia.value) !== escanerAcciones.dataset.guia) ocultarOpcionesGuia();
+  if (!escanerAcciones || escanerAcciones.classList.contains("hidden")) return;
+  if (normalizarGuia(pkgGuia.value) !== String(escanerAcciones.dataset.guia ?? "")) ocultarOpcionesGuia();
 });
 
 const formGuia = document.getElementById("guia-form");
 if (formGuia) formGuia.addEventListener("submit", e => {
   e.preventDefault();
-  if (!mostrarOpcionesGuia(pkgGuia.value)) pkgGuia.focus({preventScroll: true});
+  if (!mostrarOpcionesGuia(pkgGuia.value, {enfocarAccion: true})) pkgGuia.focus({preventScroll: true});
 });
 
-// Contrato con la plantilla: data-ir="registrar" | "entregar".
-escanerAcciones.addEventListener("click", e => {
+if (escanerAcciones) escanerAcciones.addEventListener("click", e => {
   const boton = e.target instanceof Element ? e.target.closest("[data-ir]") : null;
   if (!boton) return;
-  if (boton.dataset.ir === "registrar") irARegistrar();
-  else if (boton.dataset.ir === "entregar") irAEntregar();
+  if (boton.dataset.ir === ACCION_REGISTRAR) irARegistrar();
+  else if (boton.dataset.ir === ACCION_ENTREGAR) irAEntregar();
 });
 
 function mensajeErrorCamara(err) {
@@ -443,17 +456,23 @@ async function irAEntregar() {
   }
   const turno = ++turnoConsultaEntrega;
   const box = document.getElementById("pkg-entrega");
+  if (!box) return;
   box.innerHTML = "";
   limpiarMensajeEscaner();
   const consulta = await consultarPaquete({guia});
   if (turno !== turnoConsultaEntrega) return;  // otra acción tomó el control mientras esperaba
-  if (escanerAcciones.dataset.guia !== guia) return;  // la guía mostrada ya no es esta
-  if (consulta.estado === "ok") {
-    if (mostrarConsulta(consulta, box, null) === "ok") enfocarSiguienteEntrega();
-    return;
+  if (!escanerAcciones || String(escanerAcciones.dataset.guia ?? "") !== guia) return;  // la guía mostrada ya no es esta
+  try {
+    if (consulta.estado === "ok") {
+      if (mostrarConsulta(consulta, box, null) === "ok") enfocarSiguienteEntrega();
+      return;
+    }
+    const texto = consulta.estado === "reintentar" ? consulta.mensaje + ". Pulsa Entregar paquete para intentar de nuevo." : consulta.mensaje;
+    mostrarMensajeEscaner(texto, consulta.estado === "terminal");
+  } catch (err) {
+    console.error("entregar paquete:", err);
+    mostrarMensajeEscaner("No se pudo mostrar el paquete. Pulsa Entregar paquete para intentar de nuevo.", false);
   }
-  const texto = consulta.estado === "reintentar" ? consulta.mensaje + ". Pulsa Entregar paquete para intentar de nuevo." : consulta.mensaje;
-  mostrarMensajeEscaner(texto, consulta.estado === "terminal");
 }
 
 // Lleva el foco a la acción siguiente una vez que el resultado ya está en el DOM
