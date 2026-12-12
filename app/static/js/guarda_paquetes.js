@@ -122,7 +122,7 @@ function usarCodigoGuia(texto) {
       avisoBuscar.classList.remove("hidden");
     }
     const formGuia = document.getElementById("pkg-guia-form");
-    if (!formGuia || !formGuia.contains(document.activeElement)) llevarA(pkgGuiaBuscar);
+    if (!formGuia || !formGuia.contains(document.activeElement)) irAlResultado(pkgGuiaBuscar);
     return;
   }
   ocultarAvisoGuia();
@@ -132,7 +132,7 @@ function usarCodigoGuia(texto) {
   detenerCamaraGuia();
   const formGuia = document.getElementById("pkg-guia-form");
   if (!formGuia || !formGuia.contains(document.activeElement)) {
-    llevarA("#pkg-guia-form button[type='submit']");
+    irAlResultado("#pkg-guia-form button[type='submit']");
   }
 }
 
@@ -379,7 +379,7 @@ function enfocarSiguienteEntrega() {
     if (activo && activo.matches("input, textarea, select")) {
       if (String(activo.value ?? "").trim()) return;  // el operador ya está escribiendo
     }
-    llevarA(destino);
+    irAlResultado(destino);
   });
 }
 
@@ -509,8 +509,11 @@ if (editPkgCard && editPkgForm) {
       description: document.getElementById("edit-p-desc").value,
     })});
     const j = await r.json();
-    if (r.ok && j.ok) location.reload();
-    else alert(j.detail || "Error editando el paquete");
+    if (r.ok && j.ok) {
+      const uuid = editPkgForm.dataset.uuid;
+      if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete", uuid));
+      location.reload();
+    } else alert(j.detail || "Error editando el paquete");
   });
 }
 
@@ -552,6 +555,6 @@ if (pkgPaseCard) {
       wa.classList.add("hidden");
     }
     pkgPaseCard.classList.remove("hidden");
-    pkgPaseCard.scrollIntoView({behavior: "smooth"});
+    irAlResultado(pkgPaseCard);
   }));
 }

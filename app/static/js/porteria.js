@@ -1,4 +1,6 @@
-// Común de portería: funciones compartidas por Ingresos y Paquetes
+// Común de portería: funciones compartidas por Ingresos y Paquetes.
+// Usa resolverElemento, irAlResultado, recordarDestino y selectorAtributo de
+// app.js, que base.html carga antes de este archivo en las dos páginas.
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MSG_RESPUESTA_INVALIDA = "Respuesta inválida del servidor";
 const MS_REINTENTO_CAMARA = 1500;
@@ -15,12 +17,6 @@ function mensajeError(j) {
   }
   if (j && j.detail && typeof j.detail === "object" && typeof j.detail.msg === "string") return j.detail.msg;
   return "Error";
-}
-
-// Resuelve un elemento por referencia o por selector; null si no existe
-function resolverElemento(destino) {
-  if (!destino) return null;
-  return typeof destino === "string" ? document.querySelector(destino) : destino;
 }
 
 // Suelta el stream cuando stop() no resuelve: detiene tracks, reemplaza por clon y el llamador hace clear() del nodo viejo en try/catch.
@@ -62,40 +58,25 @@ async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
   }
 }
 
-// Desplaza suavemente y enfoca: si es un contenedor le da tabindex para el teclado
-function llevarA(destino) {
-  const el = resolverElemento(destino);
-  if (!el || typeof el.scrollIntoView !== "function") return null;
-  el.scrollIntoView({behavior: "smooth", block: "center"});
-  if (typeof el.matches === "function" && !el.matches("button, input, select, textarea, a[href], [tabindex]")) {
-    el.tabIndex = -1;
-    // El contenedor solo es enfocable mientras dura la guía; no queda alterado
-    // el orden de tabulación del documento para siempre.
-    el.addEventListener("blur", () => el.removeAttribute("tabindex"), {once: true});
-  }
-  if (typeof el.focus === "function") el.focus({preventScroll: true});
-  return el;
-}
-
 function show(html) {
   if (!resultBody || !resultCard) return;
-  resultBody.innerHTML = html;
+  // Primero visible: la región aria-live solo anuncia lo que cambia a la vista.
   resultCard.classList.remove("hidden");
+  resultBody.innerHTML = html;
   guiarA(resultCard, html.includes('class="alert ok"'));
 }
 
-// Guía al usuario hacia el resultado: scroll suave + foco + destello + vibración en éxito
+// Guía al usuario hacia el resultado: en éxito, scroll suave + foco + destello
+// + vibración; en error solo destella, sin mover la vista ni robar el foco.
 function guiarA(card, exito) {
   if (!card) return;
   if (exito) {
-    llevarA(card);
-  } else if (typeof card.scrollIntoView === "function") {
-    card.scrollIntoView({behavior: "smooth", block: "center"});  // un error no roba el foco
+    irAlResultado(card);
+    if (navigator.vibrate) navigator.vibrate(50);
   }
   card.classList.remove("destello");
   requestAnimationFrame(() => card.classList.add("destello"));
   setTimeout(() => card.classList.remove("destello"), 1200);
-  if (exito && navigator.vibrate) navigator.vibrate(50);
 }
 
 async function submitScan(payload) {
@@ -203,6 +184,23 @@ async function enviarCamara(token) {
   return true;
 }
 
+// Cierra una entrega: mensaje, foco y fila del paquete cuando la página recargue.
+function confirmarEntrega(box, html, uuid) {
+  const cuerpo = resolverElemento(box);
+  if (!cuerpo) return;
+  // En portería el resultado vive en la tarjeta #result; en paquetes, en su caja.
+  const card = cuerpo.closest("#result") || cuerpo;
+  cuerpo.innerHTML = html;
+  card.classList.remove("hidden");
+  guiarA(card, true);
+  // La sección de entregados solo existe en la página de paquetes.
+  const hayTabla = Boolean(document.getElementById("entregados-hoy"));
+  if (uuid && hayTabla) {
+    recordarDestino("tr" + selectorAtributo("data-paquete", uuid));
+  }
+  if (hayTabla) setTimeout(() => location.reload(), 2500);
+}
+
 function renderPaquete(j, box, token) {
   box.innerHTML =
     '<img src="' + j.package.photo_data_uri + '" class="pkg-preview" alt="Foto del paquete">' +
@@ -239,8 +237,7 @@ function renderTercero(p, box, token) {
     const r2 = await fetch("/api/packages/" + p.uuid + "/entregar", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({cedula, token})});
     const j2 = await r2.json();
     if (r2.ok && j2.ok) {
-      box.innerHTML = '<p class="alert ok">Paquete entregado. Cédula registrada como evidencia' + (token ? '; reclamo verificado por QR.' : '.') + '</p>';
-      setTimeout(() => location.reload(), 2500);
+      confirmarEntrega(box, '<p class="alert ok">Paquete entregado. Cédula registrada como evidencia' + (token ? '; reclamo verificado por QR.' : '.') + '</p>', p.uuid);
     } else {
       box.innerHTML = '<p class="alert error">' + esc(j2.detail || "Error") + '</p>';
     }
@@ -256,8 +253,7 @@ function enlazarEntregar(uuid, box, mensajeOk, confirmMsg, token) {
     const r2 = await fetch("/api/packages/" + uuid + "/entregar", opciones);
     const j2 = await r2.json();
     if (r2.ok && j2.ok) {
-      box.innerHTML = '<p class="alert ok">' + esc(mensajeOk) + '</p>';
-      setTimeout(() => location.reload(), 2500);
+      confirmarEntrega(box, '<p class="alert ok">' + esc(mensajeOk) + '</p>', uuid);
     } else {
       box.innerHTML = '<p class="alert error">' + esc(j2.detail || "Error") + '</p>';
     }

@@ -3,6 +3,8 @@
 // el DOM/URL, sin variables globales compartidas.
 
 const CLAVE_INVITACION = "vie_invitacion";
+const DESTINO_INVITACION = "#invitacion-box";
+const MENSAJE_ENLACE_COPIADO = "Enlace copiado. Si se pierde, genera uno nuevo.";
 
 function idValido(valor) {
   const numero = Number(valor);
@@ -53,9 +55,20 @@ async function pedir(url, metodo, cuerpo) {
   return datos;
 }
 
-async function guardar(url, metodo, cuerpo) {
+// Guarda y recarga con el resultado a la vista. `destino` puede ser un selector
+// fijo o una función que lo calcule con la respuesta (los ids nuevos).
+async function guardar(url, metodo, cuerpo, destino) {
   const datos = await pedir(url, metodo, cuerpo);
-  if (datos) location.reload();
+  if (!datos) return null;
+  const valor = typeof destino === "function" ? destino(datos) : destino;
+  if (valor) recordarDestino(valor);
+  // Un filtro de búsqueda activo podría ocultar el resultado: se limpia.
+  const actual = new URL(location.href);
+  if (actual.searchParams.has("q")) {
+    actual.searchParams.delete("q");
+    history.replaceState(null, "", actual);
+  }
+  location.reload();
   return datos;
 }
 
@@ -65,14 +78,22 @@ function mostrarInvitacion(ruta) {
   const caja = document.getElementById("invitacion-box");
   const enlace = document.getElementById("invitacion-url");
   if (!caja || !enlace) return false;
+  const estado = document.getElementById("invitacion-estado");
+  if (estado) {
+    estado.className = "alert ok";
+    estado.hidden = true;
+    estado.textContent = "";
+  }
   const ancla = document.createElement("a");
   ancla.className = "link-largo";
   ancla.href = ruta;
   ancla.textContent = location.origin + ruta;
+  // Visible antes de insertar el enlace para que aria-live lo anuncie.
+  caja.hidden = false;
   enlace.replaceChildren(ancla);
   caja.dataset.ruta = ruta;
-  caja.hidden = false;
-  caja.scrollIntoView({block: "center"});
+  // Sin scroll aquí: tras la recarga lo mueve el helper en load. En los flujos
+  // sin recarga, quien llama hace irAlResultado().
   return true;
 }
 
@@ -100,9 +121,18 @@ function entregarInvitacion(ruta) {
       alert("No se pudo mostrar el enlace de invitación; genera uno nuevo.");
       return;
     }
-    alert("Copia el enlace ahora: no se conservará al recargar la página.");
+    const estado = document.getElementById("invitacion-estado");
+    if (estado) {
+      estado.className = "alert error";
+      estado.hidden = false;
+      estado.textContent = "Copia el enlace ahora: no se conservará al recargar la página.";
+    }
+    irAlResultado(DESTINO_INVITACION, {enfocar: false});
+    const boton = document.getElementById("copiar-invitacion");
+    if (boton) boton.focus({preventScroll: true});
     return;
   }
+  recordarDestino(DESTINO_INVITACION);
   location.reload();
 }
 
@@ -138,6 +168,14 @@ if (pendiente) {
     alert("No se pudo mostrar el enlace de invitación guardado; genera uno nuevo.");
   }
 }
+
+// La caja se anuncia sola; el foco va al botón que resuelve el resultado.
+document.addEventListener("vie-destino-listo", evento => {
+  if (evento.detail.destino !== DESTINO_INVITACION) return;
+  evento.preventDefault();  // el foco va al botón, no a la caja
+  const boton = document.getElementById("copiar-invitacion");
+  if (boton) boton.focus({preventScroll: true});
+});
 
 // El catálogo se filtra en el cliente, sin paginación en el servidor. El techo
 // previsto son ~200 conjuntos; por encima de eso habrá que paginar (otro issue).
@@ -263,7 +301,8 @@ document.addEventListener("submit", async evento => {
         alert("Escribe el nombre de la organización.");
         return;
       }
-      await guardar("/api/plataforma/organizaciones", "POST", {nombre: datos.nombre});
+      await guardar("/api/plataforma/organizaciones", "POST", {nombre: datos.nombre},
+        respuesta => respuesta.organization ? "details.org" + selectorAtributo("data-org", respuesta.organization.id) : null);
       return;
     }
 
@@ -274,7 +313,8 @@ document.addEventListener("submit", async evento => {
         alert("Escribe el nombre de la organización.");
         return;
       }
-      await guardar(`/api/plataforma/organizaciones/${orgId}`, "PATCH", {nombre: datos.nombre});
+      await guardar(`/api/plataforma/organizaciones/${orgId}`, "PATCH", {nombre: datos.nombre},
+        "details.org" + selectorAtributo("data-org", orgId));
       return;
     }
 
@@ -289,7 +329,7 @@ document.addEventListener("submit", async evento => {
         organization_id: orgId,
         nombre: datos.nombre,
         codigo: datos.codigo
-      });
+      }, respuesta => respuesta.conjunto ? ".conjunto" + selectorAtributo("data-conjunto", respuesta.conjunto.id) : null);
       return;
     }
 
@@ -312,7 +352,8 @@ document.addEventListener("submit", async evento => {
       // El estado solo viaja si cambió: editar el nombre no desactiva nada.
       const cuerpo = {nombre: datos.nombre, codigo: datos.codigo};
       if (estabaActivo !== quedaActivo) cuerpo.activo = quedaActivo;
-      await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", cuerpo);
+      await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", cuerpo,
+        ".conjunto" + selectorAtributo("data-conjunto", conjuntoId));
       return;
     }
 
@@ -353,7 +394,8 @@ document.addEventListener("click", async evento => {
         ? "¿Activar este conjunto? Sus usuarios podrán entrar de nuevo."
         : "¿Desactivar este conjunto? Bloquea el login y las sesiones abiertas de sus usuarios; los datos quedan intactos.";
       if (!confirm(pregunta)) return;
-      await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", {activo: activar});
+      await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", {activo: activar},
+        ".conjunto" + selectorAtributo("data-conjunto", conjuntoId));
       return;
     }
 
@@ -362,7 +404,10 @@ document.addEventListener("click", async evento => {
       if (!adminId) return;
       const activar = boton.dataset.activoDestino === "1";
       if (!activar && !confirm("¿Desactivar esta cuenta de administración? Su enlace pendiente queda revocado.")) return;
-      await guardar(`/api/plataforma/admins/${adminId}/estado`, "PATCH", {activo: activar});
+      const fila = boton.closest("tr");
+      const usuario = fila ? fila.dataset.usuario : "";
+      await guardar(`/api/plataforma/admins/${adminId}/estado`, "PATCH", {activo: activar},
+        selectorFilaUsuario(usuario));
       return;
     }
 
@@ -403,8 +448,15 @@ if (botonCopiar) {
     }
     // Al copiar, el token se borra del DOM y de sessionStorage.
     if (caja) caja.dataset.ruta = "";
+    if (contenedor) contenedor.textContent = "";
     olvidarPendiente();
-    if (contenedor) contenedor.textContent = "Enlace copiado. Si se pierde, genera uno nuevo.";
-    alert("Enlace copiado.");
+    const estado = document.getElementById("invitacion-estado");
+    if (estado) {
+      estado.className = "alert ok";
+      avisarEnPagina("invitacion-estado", MENSAJE_ENLACE_COPIADO);
+    } else if (contenedor) {
+      contenedor.textContent = MENSAJE_ENLACE_COPIADO;
+      if (botonCopiar) botonCopiar.focus({preventScroll: true});
+    }
   });
 }

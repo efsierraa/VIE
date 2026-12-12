@@ -38,11 +38,12 @@
     <input type="file" id="csv-file" accept=".csv,text/csv" required>
     <button type="submit">Importar</button>
   </form>
-  <div id="csv-result"></div>
+  <div id="csv-result" role="status" aria-live="polite"></div>
 </details>
 
-<section class="card">
+<section class="card" id="cuentas">
   <h2>Cuentas</h2>
+  <p id="cuentas-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   <form method="get" action="/admin/cuentas" class="form filters">
     <div class="row">
       <label>Buscar
@@ -76,7 +77,7 @@
     <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Torre · Apto</th><th>Celular</th><th>Estado</th><th></th></tr></thead>
     <tbody>
     {% for u in users %}
-    <tr>
+    <tr data-usuario="{{ u.username }}">
       <td>{{ u.username }}</td>
       <td>{{ u.nombre_completo }}</td>
       <td><span class="chip role-{{ u.role }}">{{ u.role }}</span></td>

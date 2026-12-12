@@ -1,4 +1,22 @@
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const AVISO_PISCINA = "piscina-aviso";
+const DESTINO_AVISO = "#piscina-aviso";
+const DESTINO_TABLA = "#piscina-ahora";
+const avisoPiscina = document.getElementById(AVISO_PISCINA);
+
+// El mensaje de la API viaja a la recarga y se muestra junto a la tabla.
+const avisoPendiente = consumirAviso();
+if (avisoPendiente && avisoPiscina) {
+  avisoPiscina.hidden = false;
+  avisoPiscina.textContent = avisoPendiente;
+}
+
+// Todos los ingresos y salidas terminan igual: aviso, tabla y recarga.
+function trasExitoPiscina(mensaje) {
+  const guardado = recordarAviso(mensaje);
+  recordarDestino(guardado ? DESTINO_AVISO : DESTINO_TABLA);
+  location.reload();
+}
 
 const pisInput = document.getElementById("pis-residente");
 const pisResultados = document.getElementById("pis-resultados");
@@ -37,15 +55,6 @@ function seleccionado() {
   if (!pisResidentId.value) { alert("Busca y selecciona el residente"); return null; }
   return parseInt(pisResidentId.value, 10);
 }
-
-document.getElementById("btn-ingreso-adulto").addEventListener("click", async () => {
-  const rid = seleccionado();
-  if (rid === null) return;
-  const r = await fetch("/api/piscina/ingreso", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({resident_id: rid})});
-  const j = await r.json();
-  if (r.ok && j.ok) location.reload();
-  else alert(j.detail || "Error registrando la entrada");
-});
 
 function filaNino() {
   const div = document.createElement("div");
@@ -105,11 +114,18 @@ function ninosValidados(valores) {
 async function enviar(url, cuerpo, btn, errorPorDefecto) {
   if (btn.disabled) return;  // un solo envío por toque: sin dobles registros
   btn.disabled = true;
+  ocultarAviso(AVISO_PISCINA);
   try {
     const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cuerpo)});
-    const j = await r.json();
-    if (r.ok && j.ok) { location.reload(); return; }
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) {
+      trasExitoPiscina(j.message || "Ingreso registrado");
+      return;
+    }
     alert(j.detail || errorPorDefecto);
+  } catch (error) {
+    console.error("piscina:", error);
+    alert("Error de conexión");
   } finally {
     btn.disabled = false;
   }
@@ -150,11 +166,16 @@ document.querySelectorAll("[data-salir]").forEach(btn => btn.addEventListener("c
   if (!confirm(mensaje)) return;
   if (btn.disabled) return;
   btn.disabled = true;
+  ocultarAviso(AVISO_PISCINA);
   try {
     const r = await fetch("/api/piscina/salida/" + btn.dataset.salir, {method: "POST"});
-    const j = await r.json();
-    if (r.ok && j.ok) { alert(j.message); location.reload(); }
-    else alert(j.detail || "Error registrando la salida");
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) {
+      trasExitoPiscina(j.message || "Salida registrada");
+    } else alert(j.detail || "Error registrando la salida");
+  } catch (error) {
+    console.error("piscina:", error);
+    alert("Error de conexión");
   } finally {
     btn.disabled = false;
   }

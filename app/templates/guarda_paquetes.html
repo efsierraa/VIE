@@ -16,7 +16,7 @@
     <thead><tr><th>Paquete</th><th>Entregado a</th><th>Estado</th><th>Recibido</th><th></th></tr></thead>
     <tbody>
     {% for item in pendientes %}
-    <tr>
+    <tr data-paquete="{{ item.p.uuid }}">
       <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" target="_blank" rel="noopener">Ver imagen</a>{% endif %}</td>
       <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.cedula %} · C.C. {{ item.cedula }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
       <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span></td>
@@ -96,7 +96,7 @@
     <img id="pkg-preview" class="pkg-preview hidden" alt="Vista previa de la foto">
     <button type="submit">Registrar paquete</button>
   </form>
-  <div id="pkg-registro-ok"></div>
+  <div id="pkg-registro-ok" aria-live="polite"></div>
 </section>
 
 <section class="card">
@@ -119,7 +119,7 @@
     <button type="submit">Buscar guía</button>
   </form>
   <p id="pkg-guia-aviso-buscar" class="alert error hidden" role="alert"></p>
-  <div id="pkg-entrega"></div>
+  <div id="pkg-entrega" aria-live="polite"></div>
 
   <h2>No registrado (entrega con cédula)</h2>
   <p class="hint">Busca por nombre, compara el nombre con la cédula que presenta la persona, digita el número de cédula y marca la entrega:</p>
@@ -127,18 +127,18 @@
     <input id="tercero-q" placeholder="Nombre del destinatario" autocomplete="off">
     <button type="submit">Buscar</button>
   </form>
-  <div id="tercero-resultados"></div>
+  <div id="tercero-resultados" role="status" aria-live="polite"></div>
 </section>
 
 <h2>Entregados hoy</h2>
-<section class="card">
+<section class="card" id="entregados-hoy">
   <div class="table-wrap">
   {% if entregados_hoy %}
   <table>
     <thead><tr><th>Paquete</th><th>Entregado a</th><th>Estado</th><th>Hora</th><th>Entregó</th></tr></thead>
     <tbody>
     {% for item in entregados_hoy %}
-    <tr>
+    <tr data-paquete="{{ item.p.uuid }}">
       <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" target="_blank" rel="noopener">Ver imagen</a>{% else %}<br><small>Imagen borrada (30 días tras entrega)</small>{% endif %}</td>
       <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.cedula %} · C.C. {{ item.cedula }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
       <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.metodo_entrega %} <span class="chip manual">{{ {"qr": "QR", "codigo": "código", "busqueda": "búsqueda"}[item.p.metodo_entrega] }}</span>{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>

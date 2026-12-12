@@ -4,6 +4,186 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+// --- Llevar al resultado después de una acción ---
+// Un solo lugar mueve la vista y el foco. Tras una recarga, la página guarda
+// un selector con recordarDestino() y aquí se consume en load, cuando el
+// navegador ya no puede devolver la vista al punto anterior.
+const CLAVE_DESTINO = "vie_destino";
+const CLAVE_AVISO = "vie_aviso";
+
+// Un elemento por referencia o por selector; null si no existe
+function resolverElemento(destino) {
+  if (!destino) return null;
+  if (typeof destino !== "string") return destino instanceof HTMLElement ? destino : null;
+  try {
+    return document.querySelector(destino);
+  } catch (error) {
+    return null;  // un selector inválido no rompe la inicialización
+  }
+}
+
+// Escapa un valor para un selector CSS entre comillas dobles. Los valores que
+// usan las páginas (usuario y uuid) ya vienen validados; se escapan igual.
+function selectorAtributo(atributo, valor) {
+  const escapado = String(valor).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  return "[" + atributo + '="' + escapado + '"]';
+}
+
+// Misma fila de cuenta en administración y plataforma.
+function selectorFilaUsuario(username) {
+  return username ? "tr" + selectorAtributo("data-usuario", username) : null;
+}
+
+// Enfoca el resultado. Un contenedor recibe tabindex=-1 mientras dura la guía;
+// el atributo se retira al perder el foco o si el foco no llegó a entrar.
+function enfocarResultado(el) {
+  if (!el || typeof el.focus !== "function" || el === document.activeElement) return;
+  let quitarTabindex = null;
+  if (typeof el.matches === "function" && !el.matches("button, input, select, textarea, a[href], [tabindex]")) {
+    const previo = el.getAttribute("tabindex");
+    el.tabIndex = -1;
+    quitarTabindex = () => {
+      if (previo === null) el.removeAttribute("tabindex");
+      else el.setAttribute("tabindex", previo);
+      quitarTabindex = null;
+    };
+    // `{once: true}`: si el nodo se elimina antes del blur, el atributo se va con él.
+    el.addEventListener("blur", () => { if (quitarTabindex) quitarTabindex(); }, {once: true});
+  }
+  el.focus({preventScroll: true});
+  if (quitarTabindex && !el.contains(document.activeElement)) quitarTabindex();
+}
+
+// Desplaza el resultado a la vista y, si toca, lo enfoca. Un <details> cerrado
+// escondería el destino: se abre el propio y sus ancestros antes de desplazar.
+function irAlResultado(destino, {enfocar = true} = {}) {
+  const el = resolverElemento(destino);
+  if (!el || typeof el.scrollIntoView !== "function") return null;
+  if (el.tagName === "DETAILS") el.open = true;
+  for (let padre = el.parentElement; padre; padre = padre.parentElement) {
+    if (padre.tagName === "DETAILS") padre.open = true;
+  }
+  let sinMovimiento = false;
+  try {
+    sinMovimiento = typeof window.matchMedia === "function" && Boolean(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  } catch (error) {
+    sinMovimiento = false;
+  }
+  el.scrollIntoView({behavior: sinMovimiento ? "auto" : "smooth", block: "center"});
+  if (enfocar) enfocarResultado(el);
+  return el;
+}
+
+// Muestra una confirmación en la página y lleva al aviso.
+function avisarEnPagina(id, texto) {
+  const aviso = document.getElementById(id);
+  if (!aviso) return null;
+  aviso.hidden = false;
+  aviso.textContent = texto;
+  return irAlResultado(aviso);
+}
+
+// Contrato: oculta y limpia el aviso antes de una nueva acción.
+function ocultarAviso(id) {
+  const aviso = document.getElementById(id);
+  if (!aviso) return;
+  aviso.hidden = true;
+  aviso.textContent = "";
+}
+
+// Un aviso que debe verse después de una recarga viaja igual que el destino.
+// El texto es plano: quien lo consuma debe pintarlo con textContent.
+function recordarAviso(texto) {
+  if (!texto) return false;
+  try {
+    sessionStorage.setItem(CLAVE_AVISO, String(texto));
+  } catch (error) {
+    return false;
+  }
+  return true;
+}
+
+function consumirAviso() {
+  let texto = null;
+  try {
+    texto = sessionStorage.getItem(CLAVE_AVISO);
+    if (texto) sessionStorage.removeItem(CLAVE_AVISO);
+  } catch (error) {
+    return null;
+  }
+  return texto;
+}
+
+// Guarda el destino de la próxima carga y desactiva la restauración automática
+// del scroll, que es justo la que competía con la caja de la invitación.
+function recordarDestino(destino) {
+  if (typeof destino !== "string" || !destino) return false;
+  try {
+    sessionStorage.setItem(CLAVE_DESTINO, destino);
+  } catch (error) {
+    return false;
+  }
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  return true;
+}
+
+// Lee y borra el destino pendiente: se consume una sola vez.
+function consumirDestino() {
+  let destino = null;
+  try {
+    destino = sessionStorage.getItem(CLAVE_DESTINO);
+    if (destino) sessionStorage.removeItem(CLAVE_DESTINO);
+  } catch (error) {
+    return null;
+  }
+  return destino;
+}
+
+let destinoProcesado = false;
+function procesarDestinoPendiente() {
+  if (destinoProcesado) return;
+  destinoProcesado = true;
+  const destino = consumirDestino();
+  if (!destino) {
+    // Un destino que no llegó a consumirse no debe dejar la entrada en manual.
+    if ("scrollRestoration" in history && history.scrollRestoration === "manual") {
+      history.scrollRestoration = "auto";
+    }
+    return;
+  }
+  const elemento = irAlResultado(destino, {enfocar: false});
+  if (elemento) {
+    // La página que necesita un foco más preciso (p. ej. un botón dentro del
+    // resultado) cancela el evento y mueve el foco por su cuenta.
+    const evento = new CustomEvent("vie-destino-listo", {detail: {destino, elemento}, cancelable: true});
+    document.dispatchEvent(evento);
+    if (!evento.defaultPrevented) enfocarResultado(elemento);
+  }
+  // Se restaura cuando el destino ya está a la vista (o tras ~1 s si es más alto
+  // que la pantalla). Hacerlo antes podía devolver la vista al punto anterior.
+  let restaurado = false;
+  let intentos = 0;
+  const restaurarScroll = () => {
+    if (restaurado) return;
+    restaurado = true;
+    if ("scrollRestoration" in history) history.scrollRestoration = "auto";
+  };
+  const esperarDestino = () => {
+    const caja = elemento ? elemento.getBoundingClientRect() : null;
+    // Basta una intersección: un destino más alto que la pantalla nunca cabe entero.
+    const visible = caja && caja.top < innerHeight && caja.bottom > 0;
+    if (visible || !caja || ++intentos >= 60) {
+      restaurarScroll();
+      return;
+    }
+    requestAnimationFrame(esperarDestino);
+  };
+  requestAnimationFrame(esperarDestino);
+}
+
+window.addEventListener("load", procesarDestinoPendiente, {once: true});
+if (document.readyState === "complete") procesarDestinoPendiente();
+
 // Cerrar el menú flotante al tocar fuera de él
 document.addEventListener("click", (e) => {
   const menu = document.querySelector(".menu-flotante");

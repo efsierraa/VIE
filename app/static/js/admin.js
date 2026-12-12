@@ -9,6 +9,7 @@ async function leerJson(r) {
     return {};
   }
 }
+
 const form = document.getElementById("user-form");
 const roleSelect = document.getElementById("role-select");
 const aptFields = document.getElementById("apt-fields");
@@ -28,8 +29,12 @@ if (form) {
     const data = Object.fromEntries(new FormData(form).entries());
     const r = await fetch("/api/users", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
     const j = await leerJson(r);
-    if (r.ok && j.ok) location.reload();
-    else alert(j.detail || "Error creando la cuenta");
+    if (r.ok && j.ok) {
+      // validar_usuario() del backend normaliza a minúsculas; replicarlo evita
+      // perder la fila si el formulario llegara con mayúsculas.
+      recordarDestino(selectorFilaUsuario(String(data.username || "").trim().toLowerCase()));
+      location.reload();
+    } else alert(j.detail || "Error creando la cuenta");
   });
 }
 
@@ -39,6 +44,7 @@ const editCuentaForm = document.getElementById("edit-cuenta-form");
 if (editCuentaCard && editCuentaForm) {
   document.querySelectorAll("[data-editar-cuenta]").forEach(btn => btn.addEventListener("click", () => {
     editCuentaForm.dataset.id = btn.dataset.editarCuenta;
+    editCuentaForm.dataset.usuario = btn.dataset.usuario;
     document.getElementById("edit-c-usuario").textContent = btn.dataset.usuario;
     document.getElementById("edit-c-nombres").value = btn.dataset.nombres || "";
     document.getElementById("edit-c-apellidos").value = btn.dataset.apellidos || "";
@@ -58,8 +64,10 @@ if (editCuentaCard && editCuentaForm) {
       apartment: document.getElementById("edit-c-apto").value,
     })});
     const j = await leerJson(r);
-    if (r.ok && j.ok) location.reload();
-    else alert(j.detail || "Error editando la cuenta");
+    if (r.ok && j.ok) {
+      recordarDestino(selectorFilaUsuario(editCuentaForm.dataset.usuario));
+      location.reload();
+    } else alert(j.detail || "Error editando la cuenta");
   });
 }
 
@@ -70,29 +78,33 @@ document.querySelectorAll("[data-toggle]").forEach(btn => btn.addEventListener("
   const desactivando = btn.textContent.trim() === "Desactivar";
   if (!confirm("¿Seguro que quieres " + (desactivando ? "desactivar" : "activar") + " la cuenta de " + nombre + "?")) return;
   const r = await fetch("/api/users/" + btn.dataset.toggle + "/toggle", {method: "POST"});
-  if (r.ok) location.reload();
-  else { const j = await leerJson(r); alert(j.detail || "Error"); }
+  if (r.ok) {
+    recordarDestino(selectorFilaUsuario(fila ? fila.dataset.usuario : ""));
+    location.reload();
+  } else { const j = await leerJson(r); alert(j.detail || "Error"); }
 }));
 
 document.querySelectorAll("[data-reset]").forEach(btn => btn.addEventListener("click", async e => {
   e.preventDefault();
+  ocultarAviso("cuentas-aviso");
   const nueva = prompt("Nueva clave para " + btn.dataset.nombre + " (mínimo 8 caracteres):");
   if (nueva === null) return;
   if (nueva.length < 8) { alert("Mínimo 8 caracteres"); return; }
   const r = await fetch("/api/users/" + btn.dataset.reset + "/password", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({nueva})});
-  if (r.ok) alert("Clave asignada.");
+  if (r.ok) avisarEnPagina("cuentas-aviso", "Clave asignada a " + btn.dataset.nombre + ".");
   else { const j = await leerJson(r); alert(j.detail || "Error"); }
 }));
 
 document.querySelectorAll("[data-2fa-reset]").forEach(btn => btn.addEventListener("click", async e => {
   e.preventDefault();
+  ocultarAviso("cuentas-aviso");
   const motivo = prompt("Motivo del reinicio de 2FA para " + btn.dataset.nombre + " (queda auditado):");
   if (motivo === null) return;
   if (motivo.trim().length < 3) { alert("Indica el motivo (mínimo 3 caracteres)"); return; }
   if (!confirm("Se borra el segundo factor de " + btn.dataset.nombre + ". Tendrá que activarlo de nuevo. ¿Continuar?")) return;
   const r = await fetch("/api/users/" + btn.dataset["2faReset"] + "/2fa/reset", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({motivo: motivo.trim()})});
   const j = await leerJson(r);
-  if (r.ok) alert("2FA reiniciado. Quedó en el control de ediciones.");
+  if (r.ok) avisarEnPagina("cuentas-aviso", "Segundo factor reiniciado para " + btn.dataset.nombre + ". Quedó en el control de ediciones.");
   else alert(j.detail || "Error reiniciando 2FA");
 }));
 
@@ -104,8 +116,10 @@ document.querySelectorAll("[data-eliminar]").forEach(btn => btn.addEventListener
   if (escrito.trim() !== usuario) { alert("No coincide; no se borró nada"); return; }
   const r = await fetch("/api/users/" + btn.dataset.eliminar, {method: "DELETE"});
   const j = await leerJson(r);
-  if (r.ok && j.ok) location.reload();
-  else alert(j.detail || "Error borrando la cuenta");
+  if (r.ok && j.ok) {
+    recordarDestino("#cuentas");
+    location.reload();
+  } else alert(j.detail || "Error borrando la cuenta");
 }));
 
 const csvForm = document.getElementById("csv-form");
@@ -120,10 +134,11 @@ if (csvForm) {
     const j = await leerJson(r);
     const div = document.getElementById("csv-result");
     if (r.ok && j.ok) {
-      div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + j.creados + '</p>' +
+      div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + j.creados + '. Actualiza la página para verlas en la lista.</p>' +
         (j.errores.length ? '<p class="alert error">' + j.errores.map(esc).join("<br>") + '</p>' : '');
-      if (j.creados) setTimeout(() => location.reload(), 2500);
+      irAlResultado(div);
     } else {
+      // Un error se muestra donde está el formulario: sin scroll ni foco.
       div.innerHTML = '<p class="alert error">' + esc(j.detail || "Error importando el CSV") + '</p>';
     }
   });

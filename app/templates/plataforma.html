@@ -15,8 +15,9 @@
 <div id="invitacion-box" class="card" hidden>
   <h2>Enlace de invitación</h2>
   <p class="hint">Se muestra una sola vez. Si se pierde, genera otro: el anterior deja de servir.</p>
-  <p id="invitacion-url"></p>
+  <p id="invitacion-url" role="status" aria-live="polite"></p>
   <button type="button" id="copiar-invitacion">Copiar enlace</button>
+  <p id="invitacion-estado" class="alert ok" role="status" aria-live="polite" hidden></p>
 </div>
 
 <section class="card">
@@ -97,7 +98,7 @@
         <thead><tr><th>Usuario</th><th>Nombre</th><th>Cuenta</th><th>Invitación</th><th></th></tr></thead>
         <tbody>
         {% for a in fila.admins %}
-        <tr>
+        <tr data-usuario="{{ a.u.username }}">
           <td>{{ a.u.username }}</td>
           <td>{{ a.u.nombre_completo }}</td>
           <td>
