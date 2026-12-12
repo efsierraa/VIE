@@ -103,8 +103,10 @@ if (visorFoto) {
   // El fondo del diálogo también cierra; el marco interior no.
   visorFoto.addEventListener("click", e => { if (e.target === visorFoto) visorFoto.close(); });
   visorFoto.addEventListener("close", () => {
-    visorFotoImg.removeAttribute("src");
-    visorFotoImg.alt = "";
+    if (visorFotoImg) {
+      visorFotoImg.removeAttribute("src");
+      visorFotoImg.alt = "";
+    }
     if (disparadorFoto && disparadorFoto.isConnected) disparadorFoto.focus();
     disparadorFoto = null;
   });
