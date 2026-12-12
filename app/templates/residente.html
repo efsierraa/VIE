@@ -13,7 +13,11 @@
 <section class="card">
   {% for item in paquetes %}{% if item.p.status == "en_porteria" %}
   <div class="pkg-card">
-    {% if item.photo %}<img src="{{ item.photo }}" class="pkg-thumb" alt="Foto del paquete">{% endif %}
+    {% if item.photo %}
+    <button type="button" class="pkg-thumb-boton" data-ampliar-foto data-foto-alt="Foto del paquete {{ item.p.short_code }}" aria-label="Ampliar foto del paquete {{ item.p.short_code }}">
+      <img src="{{ item.photo }}" class="pkg-thumb" alt="">
+    </button>
+    {% endif %}
     <div class="pkg-info">
       <strong>{{ item.p.short_code }}</strong>
       {% if item.p.description %}<span>{{ item.p.description }}</span>{% endif %}
@@ -165,6 +169,13 @@
   </p>
   {% endif %}
 </section>
+
+<dialog id="visor-foto" class="visor-foto" aria-label="Foto del paquete">
+  <div class="visor-foto-marco">
+    <button type="button" class="visor-foto-cerrar" data-cerrar-foto aria-label="Cerrar">✕</button>
+    <img id="visor-foto-img" alt="">
+  </div>
+</dialog>
 {% endblock %}
 
 {% block scripts %}

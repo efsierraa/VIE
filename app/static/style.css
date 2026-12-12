@@ -398,7 +398,21 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   border-bottom: 1px solid #eef1f0;
 }
 .pkg-card:last-of-type { border-bottom: none; }
+.pkg-thumb-boton {
+  display: block;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: zoom-in;
+}
+.pkg-thumb-boton:focus-visible {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
+}
 .pkg-thumb {
+  display: block;
   width: 64px;
   height: 64px;
   object-fit: cover;
@@ -406,6 +420,54 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   border: 1px solid var(--gris-borde);
   flex-shrink: 0;
 }
+/* Visor de la foto del paquete: se abre desde la miniatura de Mi residencia */
+.visor-foto {
+  width: fit-content;
+  max-width: 96vw;
+  max-height: 92vh;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  overflow: visible;
+}
+.visor-foto::backdrop { background: rgba(0, 0, 0, 0.72); }
+.visor-foto-marco {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 96vw;
+  max-height: 92vh;
+  padding: 0.75rem;
+  border-radius: 12px;
+  background: #fff;
+}
+#visor-foto-img {
+  display: block;
+  max-width: 94vw;
+  max-height: 82vh;
+  width: auto;
+  height: auto;
+  border-radius: 8px;
+  object-fit: contain;
+}
+.visor-foto-cerrar {
+  position: absolute;
+  z-index: 1;
+  top: 0.35rem;
+  right: 0.35rem;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.visor-foto-cerrar:hover { background: #000; }
+.visor-foto-cerrar:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 .pkg-info { flex: 1; display: flex; flex-direction: column; font-size: 0.9rem; min-width: 0; }
 .pkg-info small { color: var(--gris-texto); }
 .pkg-qr {
