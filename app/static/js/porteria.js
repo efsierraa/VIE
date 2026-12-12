@@ -312,7 +312,7 @@ async function enviarEntrega(uuid, box, opciones, mensajeOk) {
       j2 = await r2.json();
     } catch (err) {
       console.error("respuesta inválida:", r2.status, err);
-      contenedor.innerHTML = '<p class="alert error">' + MSG_RESPUESTA_INVALIDA + '</p>';
+      contenedor.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
       return;
     }
     if (!r2.ok || !j2 || typeof j2 !== "object" || Array.isArray(j2) || !j2.ok) {
