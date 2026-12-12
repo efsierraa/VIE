@@ -1,5 +1,6 @@
 // Común de portería: funciones compartidas por Ingresos y Paquetes
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const MSG_RESPUESTA_INVALIDA = "Respuesta inválida del servidor";
 const resultCard = document.getElementById("result");
 const resultBody = document.getElementById("result-body");
 
@@ -14,7 +15,9 @@ function liberarVideo(destino) {
   const cont = resolverElemento(destino);
   if (!cont) return;
   const video = cont.querySelector("video");
-  if (video && video.srcObject) video.srcObject.getTracks().forEach(track => track.stop());
+  if (video && video.srcObject && typeof video.srcObject.getTracks === "function") {
+    try { video.srcObject.getTracks().forEach(track => track.stop()); } catch (err) { console.error("liberar stream:", err); }
+  }
   cont.innerHTML = "";
 }
 
@@ -24,11 +27,12 @@ function liberarVideo(destino) {
 async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
   if (scanner) {
     let detenido = false;
+    let temporizador;
     try {
       detenido = await Promise.race([
         scanner.stop().then(() => true).catch(err => { console.error("detener escáner (tardío):", err); return false; }),
-        new Promise(resolve => setTimeout(() => resolve(false), 1000)),
-      ]);
+        new Promise(resolve => { temporizador = setTimeout(() => resolve(false), 1000); }),
+      ]).finally(() => clearTimeout(temporizador));
     } catch (err) { console.error("detener escáner:", err); }
     if (detenido) {
       try { scanner.clear(); } catch (err) { console.error("limpiar escáner:", err); }
@@ -101,12 +105,13 @@ async function enviarCamara(token) {
   try {
     j = await r.json();
   } catch (err) {
-    console.error("respuesta inválida:", err);
-    show('<p class="alert error">' + esc("Respuesta inválida del servidor") + '</p>');
+    console.error("respuesta inválida (%s):", r.status, err);
+    show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
     return false;
   }
-  if (!j || typeof j !== "object") {
-    show('<p class="alert error">' + esc("Respuesta inválida del servidor") + '</p>');
+  if (!j || typeof j !== "object" || Array.isArray(j)) {
+    console.error("cuerpo no objeto (%s):", r.status, j);
+    show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
     return false;
   }
   if (!r.ok || !j.ok) {
@@ -115,7 +120,7 @@ async function enviarCamara(token) {
   }
   if (j.tipo === "paquete") {
     if (!j.package) {
-      show('<p class="alert error">' + esc("Respuesta inválida del servidor") + '</p>');
+      show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
       return false;
     }
     if (j.package.tercero) {
@@ -128,7 +133,7 @@ async function enviarCamara(token) {
   } else {
     const v = j.visit;
     if (!v) {
-      show('<p class="alert error">' + esc("Respuesta inválida del servidor") + '</p>');
+      show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
       return false;
     }
     const quien = v.visitor_nombres

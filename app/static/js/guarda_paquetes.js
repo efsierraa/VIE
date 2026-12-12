@@ -90,7 +90,7 @@ function usarCodigoGuia(texto) {
   if (!limpio) return;
   if (limpio.length > 40) {
     detenerCamaraGuia();
-    alert("El código de barras supera los 40 caracteres de una guía.");
+    alert("El código de barras supera los 40 caracteres de una guía. Digítala a mano.");
     return;
   }
   pkgGuia.value = limpio;  // queda listo para registrar el paquete
@@ -298,8 +298,9 @@ async function buscarPaquete(payload) {
     box.innerHTML = '<p class="alert error">Respuesta inválida del servidor</p>';
     return false;
   }
-  if (!j || typeof j !== "object") {
-    box.innerHTML = '<p class="alert error">Respuesta inválida del servidor</p>';
+  if (!j || typeof j !== "object" || Array.isArray(j)) {
+    console.error("respuesta inválida (%s):", r.status, j);
+    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
     return false;
   }
   if (!r.ok || !j.ok) {
@@ -307,7 +308,7 @@ async function buscarPaquete(payload) {
     return false;
   }
   if (!j.package) {
-    box.innerHTML = '<p class="alert error">Respuesta inválida del servidor</p>';
+    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
     return false;
   }
   try {
