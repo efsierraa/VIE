@@ -213,7 +213,7 @@ function restaurarFocoEntregaSinQr() {
 }
 
 function crearDialogoEntregaSinQr() {
-  if (dialogoEntregaSinQr && !dialogoEntregaSinQr.isConnected) {
+  if (dialogoEntregaSinQr && dialogoEntregaSinQr.isConnected === false) {
     // El nodo cacheado salió del DOM: resuelve el pendiente y crea otro.
     const pendiente = resolverEntregaSinQr;
     resolverEntregaSinQr = null;
@@ -241,12 +241,16 @@ function crearDialogoEntregaSinQr() {
   no.textContent = "No acepto";
   const si = document.createElement("button");
   si.type = "button";
-  si.dataset.dialogoSi = "";
   si.textContent = "Acepto la entrega";
   acciones.append(no, si);
   dialogo.append(titulo, texto, acciones);
   const terminar = (acepta) => {
-    if (!dialogo.open) return;
+    if (!dialogo.open) {
+      const pendiente = resolverEntregaSinQr;
+      resolverEntregaSinQr = null;
+      if (pendiente) pendiente(false);
+      return;
+    }
     const resolver = resolverEntregaSinQr;
     resolverEntregaSinQr = null;  // antes de close(): el evento close no debe resolver otra vez
     dialogo.close();
