@@ -62,8 +62,9 @@ function show(html) {
   if (!resultBody || !resultCard) return;
   // Primero visible: la región aria-live solo anuncia lo que cambia a la vista.
   resultCard.classList.remove("hidden");
+  resultBody.innerHTML = "";
   resultBody.innerHTML = html;
-  guiarA(resultCard, html.includes('class="alert ok"'));
+  guiarA(resultCard, Boolean(resultBody.querySelector(".alert.ok")));
 }
 
 // Guía al usuario hacia el resultado: en éxito, scroll suave + foco + destello

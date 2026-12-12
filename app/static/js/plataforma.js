@@ -454,9 +454,6 @@ if (botonCopiar) {
     if (estado) {
       estado.className = "alert ok";
       avisarEnPagina("invitacion-estado", MENSAJE_ENLACE_COPIADO);
-    } else if (contenedor) {
-      contenedor.textContent = MENSAJE_ENLACE_COPIADO;
-      if (botonCopiar) botonCopiar.focus({preventScroll: true});
     }
   });
 }

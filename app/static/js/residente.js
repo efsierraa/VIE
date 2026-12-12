@@ -3,8 +3,14 @@ const form = document.getElementById("visit-form");
 const result = document.getElementById("result");
 
 function mostrarPase(j) {
+  if (!result) return;
   // Visible antes de cambiar el contenido para que aria-live lo anuncie.
   result.classList.remove("hidden");
+  const aviso = document.getElementById("result-aviso");
+  if (aviso) {
+    aviso.hidden = false;
+    aviso.textContent = "Pase generado. Código para portería: " + j.visit.short_code + ".";
+  }
   document.getElementById("qr-img").src = j.qr_data_uri;
   document.getElementById("token").textContent = j.token;
   document.getElementById("short-code").textContent = j.visit.short_code;

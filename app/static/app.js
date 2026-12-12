@@ -50,7 +50,11 @@ function enfocarResultado(el) {
     // `{once: true}`: si el nodo se elimina antes del blur, el atributo se va con él.
     el.addEventListener("blur", () => { if (quitarTabindex) quitarTabindex(); }, {once: true});
   }
-  el.focus({preventScroll: true});
+  try {
+    el.focus({preventScroll: true});
+  } catch (error) {
+    // Si el foco falla, no dejar el tabindex colgando.
+  }
   if (quitarTabindex && !el.contains(document.activeElement)) quitarTabindex();
 }
 
