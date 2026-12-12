@@ -45,8 +45,8 @@ if (form) {
       // validar_usuario() del backend normaliza a minúsculas; replicarlo evita
       // perder la fila si el formulario llegara con mayúsculas.
       const usuario = String(data.username || "").trim().toLowerCase();
-      recordarDestino(selectorFilaUsuario(usuario), "#cuentas");
-      recordarAviso("Cuenta creada: " + usuario + ".");
+      recordarDestino(selectorFilaUsuario(usuario) || "#cuentas", "#cuentas");
+      recordarAviso(usuario ? "Cuenta creada: " + usuario + "." : "Cuenta creada.");
       location.reload();
     } else alert(j.detail || "Error creando la cuenta");
   });
@@ -142,6 +142,7 @@ const csvForm = document.getElementById("csv-form");
 if (csvForm) {
   csvForm.addEventListener("submit", async e => {
     e.preventDefault();
+    clearTimeout(recargaCsv);
     const archivo = document.getElementById("csv-file").files[0];
     if (!archivo) return;
     const fd = new FormData();

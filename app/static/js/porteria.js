@@ -184,6 +184,15 @@ async function enviarCamara(token) {
   return true;
 }
 
+// Deja la página de paquetes en la primera página; `quitarQ` limpia el filtro.
+function prepararPaginaPaquetes(quitarQ = true) {
+  const actual = new URL(location.href);
+  if (quitarQ) actual.searchParams.delete("q");
+  actual.searchParams.set("pagina", "1");
+  actual.searchParams.set("pagina_e", "1");
+  history.replaceState(null, "", actual.href);
+}
+
 // Cierra una entrega: mensaje, foco y fila del paquete cuando la página recargue.
 let recargaEntrega = null;
 function confirmarEntrega(box, texto, uuid) {
@@ -199,11 +208,7 @@ function confirmarEntrega(box, texto, uuid) {
   const hayTabla = Boolean(document.getElementById("entregados-hoy"));
   if (hayTabla) {
     // El filtro y la paginación podrían dejar la fila fuera de la página 1.
-    const actual = new URL(location.href);
-    actual.searchParams.delete("q");
-    actual.searchParams.set("pagina", "1");
-    actual.searchParams.set("pagina_e", "1");
-    history.replaceState(null, "", actual.toString());
+    prepararPaginaPaquetes();
     if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete-entregado", uuid), "#entregados-hoy");
     else recordarDestino("#entregados-hoy");
   }

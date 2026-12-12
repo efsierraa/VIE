@@ -21,7 +21,7 @@ function trasExitoPiscina(mensaje) {
   const actual = new URL(location.href);
   if (actual.searchParams.has("q")) {
     actual.searchParams.delete("q");
-    history.replaceState(null, "", actual);
+    history.replaceState(null, "", actual.href);
   }
   location.reload();
 }

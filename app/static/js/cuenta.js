@@ -23,7 +23,7 @@ if (contactoForm) contactoForm.addEventListener("submit", async e => {
   const email = contactoForm.querySelector("input[name=email]").value.trim();
   try {
     const r = await fetch("/api/perfil", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({celular, email})});
-    const j = await r.json();
+    const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) {
       // El backend normaliza el celular (prefijo 57) y el correo (minúsculas).
       contactoForm.querySelector("input[name=celular]").value = j.celular ?? "";
