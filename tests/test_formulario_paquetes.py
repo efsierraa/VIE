@@ -15,6 +15,25 @@ def test_inputs_tercero_ocultos_sin_required(client):
     assert "Digita nombres y apellidos" in js
 
 
+def test_acciones_del_escaner_separadas_y_jerarquizadas(client):
+    """La fila de la cámara se separa del formulario y Escanear es secundaria.
+    El submit sigue en el formulario: es la acción manual y el fallback de Enter."""
+    login(client, "guarda1")
+    page = client.get("/guarda/paquetes").text
+    assert '<div class="row acciones-bajo-formulario">' in page
+    assert '<button id="btn-cam-guia" type="button" class="secundario"' in page
+    inicio = page.index('id="guia-form"')
+    formulario = page[inicio:page.index("</form>", inicio)]
+    assert '<button type="submit">Continuar</button>' in formulario
+
+    css = open("app/static/style.css", encoding="utf-8").read()
+    assert ".row.acciones-bajo-formulario { margin-top: 0.6rem; }" in css
+    assert "button.secundario" in css
+    js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
+    assert "mostrarSubmitGuia(false)" in js  # al mostrar las acciones de la guía
+    assert "mostrarSubmitGuia(true)" in js  # al limpiar el panel o editar la guía
+
+
 def test_registro_paquete_residente_sin_bloqueo_html(client):
     """Flujo completo de la captura del bug: residente seleccionado + foto +
     descripcion, sin marcar tercero. El formulario se envía sin que los

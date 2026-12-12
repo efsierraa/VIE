@@ -176,6 +176,23 @@ button, .button {
 }
 button:hover, .button:hover { background: var(--verde-oscuro); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Acción secundaria: contorno sobre fondo claro, para no competir con la primaria */
+button.secundario,
+.button.secundario {
+  background: #fff;
+  color: var(--verde-oscuro);
+  border: 1px solid var(--verde);
+}
+button.secundario:hover,
+.button.secundario:hover {
+  background: var(--verde-suave);
+  color: var(--verde-oscuro);
+}
+button.secundario:focus-visible,
+.button.secundario:focus-visible {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
+}
 button.small,
 a.small {
   padding: 0.1rem 0.15rem;
@@ -192,6 +209,8 @@ button.small.danger:hover { background: none; color: #a91e1e; }
 
 .row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
 .row label { flex: 1 1 140px; min-width: 0; }
+/* Botones que continúan un formulario: separados para que no se toquen */
+.row.acciones-bajo-formulario { margin-top: 0.6rem; }
 
 /* Pista bajo un campo: la etiqueta queda corta y la ayuda explica qué buscar */
 .campo-ayuda {

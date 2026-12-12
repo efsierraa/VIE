@@ -174,6 +174,7 @@ def test_filtro_cuentas_por_rol_y_estado(client):
 
     page = client.get("/admin/cuentas?rol=guarda").text
     assert f"{esperadas_guardas} cuentas (filtrado)" in page
+    assert '<a class="button secundario" href="/admin/cuentas">Limpiar</a>' in page
     tbody = page.split("<tbody>")[1].split("</tbody>")[0]
     assert "guarda1" in tbody
     assert "residente1" not in tbody

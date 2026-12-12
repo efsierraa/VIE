@@ -8,6 +8,8 @@ const pkgEsTercero = document.getElementById("pkg-es-tercero");
 const pkgBloqueResidente = document.getElementById("pkg-bloque-residente");
 const pkgBloqueTercero = document.getElementById("pkg-bloque-tercero");
 const pkgGuia = document.getElementById("pkg-guia");
+const formGuia = document.getElementById("guia-form");
+const btnSubmitGuia = formGuia ? formGuia.querySelector('button[type="submit"]') : null;
 const escanerAcciones = document.getElementById("escaner-acciones");
 const escanerGuiaTexto = document.getElementById("escaner-guia-texto");
 const escanerMensaje = document.getElementById("escaner-mensaje");
@@ -117,6 +119,12 @@ function normalizarGuia(texto) {
   return String(texto ?? "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
 }
 
+// El submit es la acción manual y el fallback de teclado; mientras el panel
+// ofrece Registrar/Entregar, se oculta para no competir con esas acciones.
+function mostrarSubmitGuia(visible) {
+  if (btnSubmitGuia) btnSubmitGuia.classList.toggle("hidden", !visible);
+}
+
 function limpiarMensajeEscaner() {
   if (escanerMensaje) {
     escanerMensaje.textContent = "";
@@ -134,6 +142,7 @@ function ocultarOpcionesGuia() {
   }
   if (escanerGuiaTexto) escanerGuiaTexto.textContent = "";
   limpiarMensajeEscaner();
+  mostrarSubmitGuia(true);
 }
 
 function mostrarMensajeEscaner(texto, ofrecerRegistro) {
@@ -165,6 +174,7 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false}
   }
   const mostrada = String(escanerAcciones.dataset.guia ?? "");
   const mismoValor = !escanerAcciones.classList.contains("hidden") && guia === mostrada;
+  mostrarSubmitGuia(false);
   pkgGuia.value = guia;  // lo mostrado y lo que se envía quedan iguales
   ocultarAvisoGuia();
   limpiarMensajeEscaner();
@@ -188,11 +198,13 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false}
 
 pkgGuia.addEventListener("input", () => {
   ocultarAvisoGuia();
-  if (!escanerAcciones || escanerAcciones.classList.contains("hidden")) return;
+  if (!escanerAcciones || escanerAcciones.classList.contains("hidden")) {
+    mostrarSubmitGuia(true);
+    return;
+  }
   if (normalizarGuia(pkgGuia.value) !== String(escanerAcciones.dataset.guia ?? "")) ocultarOpcionesGuia();
 });
 
-const formGuia = document.getElementById("guia-form");
 if (formGuia) formGuia.addEventListener("submit", e => {
   e.preventDefault();
   if (!mostrarOpcionesGuia(pkgGuia.value, {enfocarAccion: true})) pkgGuia.focus({preventScroll: true});
