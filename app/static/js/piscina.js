@@ -74,7 +74,7 @@ function filaNino() {
   div.className = "row fila-nino";
   div.innerHTML =
     '<label>Nombres <input class="nino-nombres" maxlength="40" placeholder="Ej: Ana Sofía"></label>' +
-    '<label>Apellidos <input class="nino-apellidos" maxlength="40" placeholder="Ej: Pérez Gómez"></label>' +
+    '<label>Apellidos <input class="nino-apellidos" maxlength="40" placeholder="Ej: Pérez"></label>' +
     '<label>Edad (opcional) <input class="nino-edad" inputmode="numeric" size="3"></label>' +
     '<button type="button" class="small quitar-nino" aria-label="Quitar">✕</button>';
   return div;

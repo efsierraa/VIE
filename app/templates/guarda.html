@@ -73,7 +73,10 @@
     </div>
     <label>Asunto <input name="subject" required></label>
     <label>Identificación (opcional) <input name="id_number"></label>
-    <label>Celular (opcional) <input name="visitor_celular" inputmode="tel" placeholder="Ej: 300 123 4567 — activa el envío del pase por WhatsApp"></label>
+    <label>Celular (opcional)
+      <input name="visitor_celular" inputmode="tel" placeholder="Ej: 300 123 4567" aria-describedby="guarda-celular-ayuda">
+      <span class="campo-ayuda" id="guarda-celular-ayuda">Activa el envío del pase por WhatsApp.</span>
+    </label>
     <label>Rol
       <select name="visitor_role">
         <option value="visitante">Visitante</option>
