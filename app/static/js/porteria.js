@@ -39,25 +39,25 @@ function liberarVideo(destino) {
 // El llamador deja su estado de escáner en null. stop() puede quedarse pendiente si
 // el escáner estaba pausado: se espera un segundo y, si no resolvió, se libera el video.
 async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
-  if (scanner) {
-    let detenido = false;
-    let temporizador;
-    try {
-      detenido = await Promise.race([
-        scanner.stop().then(() => true).catch(err => { console.error("detener escáner (tardío):", err); return false; }),
-        new Promise(resolve => { temporizador = setTimeout(() => resolve(false), 1000); }),
-      ]).finally(() => clearTimeout(temporizador));
-    } catch (err) { console.error("detener escáner:", err); }
-    if (detenido) {
-      try { scanner.clear(); } catch (err) { console.error("limpiar escáner:", err); }
-    } else {
-      liberarVideo(contenedor);
-    }
-  }
   const detener = resolverElemento(btnDetener);
   const abrir = resolverElemento(btnAbrir);
   if (detener) detener.classList.add("hidden");
   if (abrir) abrir.disabled = false;
+  if (!scanner) return;
+  let detenido = false;
+  let temporizador;
+  try {
+    detenido = await Promise.race([
+      scanner.stop().then(() => true).catch(err => { console.error("detener escáner (tardío):", err); return false; }),
+      new Promise(resolve => { temporizador = setTimeout(() => resolve(false), 1000); }),
+    ]).finally(() => clearTimeout(temporizador));
+  } catch (err) { console.error("detener escáner:", err); }
+  if (detenido) {
+    try { scanner.clear(); } catch (err) { console.error("limpiar escáner:", err); }
+  } else {
+    liberarVideo(contenedor);
+    try { scanner.clear(); } catch (err) { console.error("limpiar escáner (timeout):", err); }
+  }
 }
 
 // Desplaza suavemente y enfoca: si es un contenedor le da tabindex para el teclado

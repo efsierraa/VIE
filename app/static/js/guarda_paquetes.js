@@ -8,6 +8,7 @@ const pkgEsTercero = document.getElementById("pkg-es-tercero");
 const pkgBloqueResidente = document.getElementById("pkg-bloque-residente");
 const pkgBloqueTercero = document.getElementById("pkg-bloque-tercero");
 const pkgGuia = document.getElementById("pkg-guia");
+const pkgGuiaBuscar = document.getElementById("pkg-guia-buscar");
 const MAX_GUIA = 40;
 let debounceId = null;
 
@@ -86,10 +87,13 @@ function detenerCamaraGuia() {
   document.getElementById("btn-cam-guia").disabled = false;
 }
 
-pkgGuia.addEventListener("input", () => {
+function ocultarAvisoGuia() {
   const aviso = document.getElementById("pkg-guia-aviso");
   if (aviso) aviso.classList.add("hidden");
-});
+}
+
+pkgGuia.addEventListener("input", ocultarAvisoGuia);
+pkgGuiaBuscar.addEventListener("input", ocultarAvisoGuia);
 
 function usarCodigoGuia(texto) {
   const limpio = texto.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
@@ -97,17 +101,17 @@ function usarCodigoGuia(texto) {
   const aviso = document.getElementById("pkg-guia-aviso");
   if (limpio.length > MAX_GUIA) {
     detenerCamaraGuia();
+    pkgGuiaBuscar.value = limpio.slice(0, MAX_GUIA);
     if (aviso) {
-      aviso.textContent = "El código de barras supera los 40 caracteres de una guía. Digítala a mano.";
+      aviso.textContent = "Se cargaron los primeros " + MAX_GUIA + " caracteres; revisa la guía.";
       aviso.classList.remove("hidden");
-      llevarA(aviso);
     }
+    llevarA(pkgGuiaBuscar);
     return;
   }
-  if (aviso) aviso.classList.add("hidden");
+  ocultarAvisoGuia();
   pkgGuia.value = limpio;  // queda listo para registrar el paquete
-  const buscador = document.getElementById("pkg-guia-buscar");
-  if (buscador) buscador.value = limpio;  // y para buscar uno ya recibido
+  pkgGuiaBuscar.value = limpio;  // y para buscar uno ya recibido
   detenerCamaraGuia();
   llevarA("#pkg-guia-form button[type='submit']");
 }
@@ -124,8 +128,7 @@ function mensajeErrorCamara(err) {
 
 async function iniciarCamaraGuia() {
   if (guiaStream) return;
-  const aviso = document.getElementById("pkg-guia-aviso");
-  if (aviso) aviso.classList.add("hidden");
+  ocultarAvisoGuia();
   if (!("BarcodeDetector" in window)) {
     alert("Este navegador no soporta lectura de códigos de barras en tiempo real. Digita el número de guía.");
     return;
@@ -280,22 +283,29 @@ document.getElementById("pkg-scan-form").addEventListener("submit", async e => {
   if (!raw) return;
   // corto (≤8 caracteres, sin puntos) se manda como código; el resto, como QR firmado
   const esCorto = raw.length <= 8 && !raw.includes(".");
-  const exito = await buscarPaquete(esCorto ? {code: raw.toUpperCase()} : {token: raw});
+  const resultado = await buscarPaquete(esCorto ? {code: raw.toUpperCase()} : {token: raw});
   if (input.value.trim() === raw) input.value = "";  // no borra lo que se escribió mientras esperaba
-  if (exito) enfocarSiguienteEntrega();
+  if (resultado === "ok") enfocarSiguienteEntrega();
 });
 
 document.getElementById("pkg-guia-form").addEventListener("submit", async e => {
   e.preventDefault();
-  const input = document.getElementById("pkg-guia-buscar");
+  const input = pkgGuiaBuscar;
   const guia = input.value.trim();
   if (!guia) return;
-  const exito = await buscarPaquete({guia});
+  const resultado = await buscarPaquete({guia});
   if (input.value.trim() === guia) input.value = "";
-  if (exito) enfocarSiguienteEntrega();
+  if (resultado === "ok") enfocarSiguienteEntrega();
 });
 
-// Devuelve true solo cuando el paquete quedó en pantalla; false conserva la cámara para reintentar
+// "ok" deja el paquete en pantalla; "terminal" es un 400 que no cambia al reintentar;
+// "reintentar" conserva la cámara para un fallo transitorio o un QR inválido.
+function esFalloTerminal(r, j) {
+  if (r.status !== 400) return false;
+  const detalle = mensajeError(j).toLowerCase();
+  return detalle.includes("no encontrado") || detalle.includes("no registrado") || detalle.includes("ya fue entregado");
+}
+
 async function buscarPaquete(payload) {
   const box = document.getElementById("pkg-entrega");
   const token = payload.token || null;  // el reclamo firmado viaja a la entrega como evidencia
@@ -305,27 +315,27 @@ async function buscarPaquete(payload) {
     r = await fetch("/api/packages/scan", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
   } catch (err) {
     box.innerHTML = '<p class="alert error">Error de conexión</p>';
-    return false;
+    return "reintentar";
   }
   try {
     j = await r.json();
   } catch (err) {
     console.error("respuesta inválida:", r.status, err);
     box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
-    return false;
+    return "reintentar";
   }
   if (!j || typeof j !== "object" || Array.isArray(j)) {
     console.error("cuerpo no objeto:", r.status, j);
     box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
-    return false;
+    return "reintentar";
   }
   if (!r.ok || !j.ok) {
     box.innerHTML = '<p class="alert error">' + esc(mensajeError(j)) + '</p>';
-    return false;
+    return esFalloTerminal(r, j) ? "terminal" : "reintentar";
   }
   if (!j.package) {
     box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
-    return false;
+    return "reintentar";
   }
   try {
     if (j.package.tercero) {
@@ -336,9 +346,9 @@ async function buscarPaquete(payload) {
   } catch (err) {
     console.error("mostrar paquete:", err);
     box.innerHTML = '<p class="alert error">No se pudo mostrar el paquete. Intenta de nuevo.</p>';
-    return false;
+    return "reintentar";
   }
-  return true;
+  return "ok";
 }
 
 // Lleva el foco a la acción siguiente una vez que el resultado ya está en el DOM
@@ -379,9 +389,9 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
         procesandoCamaraPkg = false;
         return;
       }
-      const exito = await buscarPaquete({token});
-      // Un fallo no cierra el visor: la misma cámara vuelve a leer a los 1,5 s.
-      if (!exito) {
+      const resultado = await buscarPaquete({token});
+      // Solo un fallo transitorio conserva el visor y vuelve a leer a los 1,5 s.
+      if (resultado === "reintentar") {
         clearTimeout(reintentoCamaraPkg);
         reintentoCamaraPkg = setTimeout(async () => {
           reintentoCamaraPkg = null;
@@ -393,9 +403,9 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       }
       escanerPkg = null;
       procesandoCamaraPkg = false;
-      // Solo en éxito: un fallo deja la cámara abierta y no mueve el foco anterior.
+      // Un acierto o un error terminal cierran el visor; solo el acierto mueve el foco.
       await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
-      enfocarSiguienteEntrega();
+      if (resultado === "ok") enfocarSiguienteEntrega();
     });
     if (!escanerPkg) return;  // un acierto pudo cerrarla antes de que start() resolviera
     document.getElementById("btn-cam-pkg").disabled = true;
@@ -404,9 +414,10 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
     const fallido = escanerPkg;
     escanerPkg = null;
     procesandoCamaraPkg = false;
-    const cierre = cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
+    try {
+      await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
+    } catch (err) { console.error("cerrar escáner:", err); }
     box.innerHTML = '<p class="alert error">No se pudo iniciar la cámara. Digita el código del paquete.</p>';
-    try { await cierre; } catch (err) { console.error("cerrar escáner:", err); }
   }
 });
 

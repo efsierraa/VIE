@@ -71,9 +71,10 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
     const fallido = scanner;
     scanner = null;
     procesandoCamara = false;
-    const cierre = cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+    try {
+      await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+    } catch (err) { console.error("cerrar escáner:", err); }
     show('<p class="alert error">No se pudo iniciar la cámara. Usa el código pegado o la entrada manual.</p>');
-    try { await cierre; } catch (err) { console.error("cerrar escáner:", err); }
   }
 });
 
