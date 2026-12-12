@@ -7,7 +7,10 @@ const resultBody = document.getElementById("result-body");
 // FastAPI puede devolver detail como objeto en un 422; solo se pinta texto plano
 function mensajeError(j) {
   if (j && typeof j.detail === "string") return j.detail;
-  if (j && Array.isArray(j.detail) && j.detail[0] && typeof j.detail[0].msg === "string") return j.detail[0].msg;
+  if (j && Array.isArray(j.detail)) {
+    const mensajes = j.detail.map(d => d && typeof d.msg === "string" ? d.msg : null).filter(Boolean);
+    if (mensajes.length) return mensajes.join("; ");
+  }
   if (j && j.detail && typeof j.detail === "object" && typeof j.detail.msg === "string") return j.detail.msg;
   return "Error";
 }

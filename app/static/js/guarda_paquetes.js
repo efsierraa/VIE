@@ -343,7 +343,8 @@ async function buscarPaquete(payload) {
 
 // Lleva el foco a la acción siguiente una vez que el resultado ya está en el DOM
 function enfocarSiguienteEntrega() {
-  const destino = document.getElementById("tercero-cedula") || document.getElementById("btn-entregar");
+  const box = document.getElementById("pkg-entrega");
+  const destino = box && (box.querySelector("#tercero-cedula") || box.querySelector("#btn-entregar"));
   if (!destino) return;
   requestAnimationFrame(() => {
     const activo = document.activeElement;
