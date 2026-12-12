@@ -213,6 +213,13 @@ function restaurarFocoEntregaSinQr() {
 }
 
 function crearDialogoEntregaSinQr() {
+  if (dialogoEntregaSinQr && !dialogoEntregaSinQr.isConnected) {
+    // El nodo cacheado salió del DOM: resuelve el pendiente y crea otro.
+    const pendiente = resolverEntregaSinQr;
+    resolverEntregaSinQr = null;
+    dialogoEntregaSinQr = null;
+    if (pendiente) pendiente(false);
+  }
   if (dialogoEntregaSinQr) return dialogoEntregaSinQr;
   const dialogo = document.createElement("dialog");
   dialogo.id = "dialogo-entrega-sin-qr";
@@ -292,12 +299,24 @@ function confirmarEntregaSinQr() {
   });
 }
 
+// Aviso de error dentro de la tarjeta: no borra el formulario ni el botón.
+function mostrarErrorEntrega(contenedor, texto) {
+  let aviso = contenedor.querySelector(".aviso-entrega");
+  if (!aviso) {
+    aviso = document.createElement("p");
+    aviso.className = "alert error aviso-entrega";
+    aviso.setAttribute("role", "alert");
+    contenedor.prepend(aviso);
+  }
+  aviso.textContent = texto;
+}
+
 // Envía la entrega una sola vez: deshabilita el botón, captura red/JSON y
 // muestra el error en la misma caja sin dejar la promesa colgada.
 async function enviarEntrega(uuid, box, opciones, mensajeOk) {
   const contenedor = resolverElemento(box);
   if (!contenedor) return;
-  const boton = contenedor.querySelector("#btn-entregar") || document.getElementById("btn-entregar");
+  const boton = contenedor.querySelector("#btn-entregar");
   if (boton) boton.disabled = true;
   try {
     let r2;
@@ -305,7 +324,7 @@ async function enviarEntrega(uuid, box, opciones, mensajeOk) {
       r2 = await fetch("/api/packages/" + uuid + "/entregar", opciones);
     } catch (err) {
       console.error("entregar paquete:", err);
-      contenedor.innerHTML = '<p class="alert error">' + esc("Error de conexión. Intenta de nuevo.") + '</p>';
+      mostrarErrorEntrega(contenedor, "Error de conexión. Intenta de nuevo.");
       return;
     }
     let j2;
@@ -313,11 +332,11 @@ async function enviarEntrega(uuid, box, opciones, mensajeOk) {
       j2 = await r2.json();
     } catch (err) {
       console.error("respuesta inválida:", r2.status, err);
-      contenedor.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
+      mostrarErrorEntrega(contenedor, MSG_RESPUESTA_INVALIDA);
       return;
     }
     if (!r2.ok || !j2 || typeof j2 !== "object" || Array.isArray(j2) || !j2.ok) {
-      contenedor.innerHTML = '<p class="alert error">' + esc(mensajeError(j2)) + '</p>';
+      mostrarErrorEntrega(contenedor, mensajeError(j2));
       return;
     }
     confirmarEntrega(contenedor, mensajeOk, uuid);
@@ -377,8 +396,11 @@ function renderTercero(p, box, token) {
     '<label>Cédula de quien reclama (se cotejan nombres y apellidos con la cédula física)' +
     '<input id="tercero-cedula" maxlength="30" inputmode="numeric" autocomplete="off"></label>' +
     '<button id="btn-entregar" type="button">Marcar entregado</button>';
-  document.getElementById("btn-entregar").addEventListener("click", async () => {
-    const cedula = document.getElementById("tercero-cedula").value.trim();
+  const cedulaInput = box.querySelector("#tercero-cedula");
+  const botonEntregar = box.querySelector("#btn-entregar");
+  if (!cedulaInput || !botonEntregar) return;
+  botonEntregar.addEventListener("click", async () => {
+    const cedula = cedulaInput.value.trim();
     if (!cedula) { alert("Digita el número de cédula de quien reclama"); return; }
     if (token) {
       if (!confirm("¿Confirmas que entregaste el paquete a " + nombreCompleto + " (cédula " + cedula + ")?")) return;
@@ -395,7 +417,9 @@ function renderTercero(p, box, token) {
 }
 
 function enlazarEntregar(uuid, box, mensajeOk, confirmMsg, token) {
-  document.getElementById("btn-entregar").addEventListener("click", async () => {
+  const boton = box.querySelector("#btn-entregar");
+  if (!boton) return;
+  boton.addEventListener("click", async () => {
     if (token) {
       if (confirmMsg && !confirm(confirmMsg)) return;
     } else if (!(await confirmarEntregaSinQr())) {
