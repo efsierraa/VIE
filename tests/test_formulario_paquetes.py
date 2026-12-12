@@ -56,6 +56,7 @@ def test_resumen_de_guia_en_registrar_paquete(client):
 
     assert 'data-texto-sin-guia="Sin guía capturada' in page
     assert 'data-texto-sin-guia-live="Sin guía capturada."' in page
+    assert 'data-texto-con-guia-live="Guía capturada: {guia}."' in page
     assert 'data-enlace-cambiar="Cambiar"' in page
 
     js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()

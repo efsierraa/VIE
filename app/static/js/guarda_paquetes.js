@@ -130,12 +130,13 @@ function mostrarSubmitGuia(visible) {
 // La fuente de verdad es #pkg-guia; este resumen solo la refleja en la tarjeta
 // de registro. La región viva empieza vacía para no anunciar la carga inicial.
 function refrescarResumenGuia({anunciar = true} = {}) {
-  if (!resumenGuia) return;
+  if (!resumenGuia || !pkgGuia) return;
   const guia = pkgGuia.value.trim();
   // El copy vive en la plantilla; el resumen solo elige la variante.
   const textoSinGuia = resumenGuia.dataset.textoSinGuia || "";
   const textoSinGuiaLive = resumenGuia.dataset.textoSinGuiaLive || "";
   const textoConGuia = resumenGuia.dataset.textoConGuia || "";
+  const textoConGuiaLive = resumenGuia.dataset.textoConGuiaLive || "";
   const enlaceCambiar = resumenGuia.dataset.enlaceCambiar || "";
   const enlaceCapturar = resumenGuia.dataset.enlaceCapturar || "";
   const contenido = document.createDocumentFragment();
@@ -153,7 +154,7 @@ function refrescarResumenGuia({anunciar = true} = {}) {
   contenido.append(enlace);
   resumenGuia.replaceChildren(contenido);
   if (anunciar && resumenGuiaLive) {
-    const texto = guia ? textoConGuia + " " + guia + "." : textoSinGuiaLive;
+    const texto = guia ? textoConGuiaLive.replace("{guia}", guia) : textoSinGuiaLive;
     if (resumenGuiaLive.textContent !== texto) resumenGuiaLive.textContent = texto;
   }
 }

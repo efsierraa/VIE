@@ -76,9 +76,10 @@
   {% set texto_sin_guia = "Sin guía capturada. Puedes registrarlo sin número de guía o capturarla arriba." %}
   {% set texto_sin_guia_live = "Sin guía capturada." %}
   {% set texto_con_guia = "Guía capturada:" %}
+  {% set texto_con_guia_live = "Guía capturada: {guia}." %}
   {% set enlace_cambiar = "Cambiar" %}
   {% set enlace_capturar = "Capturar guía" %}
-  <p id="pkg-guia-resumen" class="resumen-guia" data-texto-sin-guia="{{ texto_sin_guia }}" data-texto-sin-guia-live="{{ texto_sin_guia_live }}" data-texto-con-guia="{{ texto_con_guia }}" data-enlace-cambiar="{{ enlace_cambiar }}" data-enlace-capturar="{{ enlace_capturar }}">{{ texto_sin_guia }} <a href="#guia-form" data-guia-cambiar>{{ enlace_capturar }}</a></p>
+  <p id="pkg-guia-resumen" class="resumen-guia" data-texto-sin-guia="{{ texto_sin_guia }}" data-texto-sin-guia-live="{{ texto_sin_guia_live }}" data-texto-con-guia="{{ texto_con_guia }}" data-texto-con-guia-live="{{ texto_con_guia_live }}" data-enlace-cambiar="{{ enlace_cambiar }}" data-enlace-capturar="{{ enlace_capturar }}">{{ texto_sin_guia }} <a href="#guia-form" data-guia-cambiar>{{ enlace_capturar }}</a></p>
   <span id="pkg-guia-resumen-live" class="solo-lector" role="status" aria-live="polite" aria-atomic="true"></span>
   <form id="pkg-form" class="form">
     <label class="check">
