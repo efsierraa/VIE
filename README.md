@@ -220,6 +220,8 @@ No desactives la verificación TLS para quitar el aviso: ni `verify=False` en c�
 
 Cada push y cada PR ejecutan `pytest` y `pip-audit` (bloqueante) en [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Las actions están fijadas por SHA y Dependabot activa auto-merge en sus PRs; el merge espera la aprobación y el CI.
 
+El workflow que activa ese auto-merge, [`.github/workflows/dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml), usa `pull_request_target` porque necesita el token de escritura del repo base y no ejecuta código del PR. Desde el 2 de diciembre de 2026 GitHub bloquea ese evento por defecto en los repos públicos; el repo lo permite solo para ese archivo con una política de Actions (`Permitir pull_request_target en dependabot-auto-merge`) que no vive en Git. Si falta, cada run termina en `startup_failure`, con 0 jobs y sin logs. Para recrearla, y para ver por qué se descartaron `pull_request` y `workflow_run`, consulta [`docs/dependabot-auto-merge.md`](docs/dependabot-auto-merge.md).
+
 [OpenCodeReview](https://open-codereview.ai/) revisa además el diff del PR y publica los hallazgos como comentarios (`.github/workflows/ocr-review.yml`). Para activarlo, configura en GitHub → *Settings → Secrets and variables → Actions*:
 
 | Tipo | Nombre | Valor |
