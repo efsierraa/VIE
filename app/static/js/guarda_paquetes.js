@@ -472,11 +472,11 @@ async function irAEntregar() {
   const box = document.getElementById("pkg-entrega");
   if (!box) return;
   consultandoEntrega = true;
-  limpiarMensajeEscaner();
   try {
     const consulta = await consultarPaquete({guia});
     if (turno !== turnoConsultaEntrega) return;  // otra acción tomó el control mientras esperaba
     if (!escanerAcciones || String(escanerAcciones.dataset.guia ?? "") !== guia) return;  // la guía mostrada ya no es esta
+    limpiarMensajeEscaner();  // el aviso anterior solo se retira cuando la respuesta es la vigente
     box.innerHTML = "";  // recién cuando la respuesta es la vigente se toca la caja compartida
     if (consulta.estado === "ok") {
       if (mostrarConsulta(consulta, box, null) === "ok") enfocarSiguienteEntrega();
