@@ -93,7 +93,7 @@ document.querySelectorAll("[data-toggle]").forEach(btn => btn.addEventListener("
   if (!confirm("¿Seguro que quieres " + (desactivando ? "desactivar" : "activar") + " la cuenta de " + nombre + "?")) return;
   const r = await fetch("/api/users/" + btn.dataset.toggle + "/toggle", {method: "POST"});
   if (r.ok) {
-    recordarDestino(selectorFilaUsuario(fila ? fila.dataset.usuario : ""));
+    recordarDestino(selectorFilaUsuario(fila ? fila.dataset.usuario : ""), "#cuentas");
     location.reload();
   } else { const j = await leerJson(r); alert(j.detail || "Error"); }
 }));

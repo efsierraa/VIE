@@ -4,10 +4,15 @@ form.addEventListener("submit", async e => {
   ocultarAviso("pw-aviso");
   const data = Object.fromEntries(new FormData(form).entries());
   if (data.nueva !== data.repetir) { alert("Las claves nuevas no coinciden"); return; }
-  const r = await fetch("/api/me/password", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({actual: data.actual, nueva: data.nueva})});
-  const j = await r.json();
-  if (r.ok && j.ok) { avisarEnPagina("pw-aviso", "Clave actualizada."); form.reset(); }
-  else alert(j.detail || "Error cambiando la clave");
+  try {
+    const r = await fetch("/api/me/password", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({actual: data.actual, nueva: data.nueva})});
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) { avisarEnPagina("pw-aviso", "Clave actualizada."); form.reset(); }
+    else alert(j.detail || "Error cambiando la clave");
+  } catch (error) {
+    console.error("cambiar clave:", error);
+    alert("No se pudo cambiar la clave. Revisa tu conexión e inténtalo de nuevo.");
+  }
 });
 
 const contactoForm = document.getElementById("contacto-form");

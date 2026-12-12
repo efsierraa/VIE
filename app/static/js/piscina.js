@@ -15,6 +15,12 @@ if (avisoPendiente && avisoPiscina) {
 function trasExitoPiscina(mensaje) {
   const guardado = recordarAviso(mensaje);
   recordarDestino(guardado ? DESTINO_AVISO : DESTINO_TABLA);
+  // Un filtro activo podría ocultar el registro recién guardado.
+  const actual = new URL(location.href);
+  if (actual.searchParams.has("q")) {
+    actual.searchParams.delete("q");
+    history.replaceState(null, "", actual);
+  }
   location.reload();
 }
 

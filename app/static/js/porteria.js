@@ -194,6 +194,7 @@ function confirmarEntrega(box, html, uuid) {
     return;
   }
   // En portería el resultado vive en la tarjeta #result; en paquetes, en su caja.
+  // `html` ya viene escapado por los llamadores (nombres, códigos y cédulas).
   const card = cuerpo.closest("#result") || cuerpo;
   cuerpo.innerHTML = html;
   card.classList.remove("hidden");
@@ -207,8 +208,12 @@ function confirmarEntrega(box, html, uuid) {
     actual.searchParams.set("pagina", "1");
     actual.searchParams.set("pagina_e", "1");
     history.replaceState(null, "", actual);
-    if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete", uuid), "#entregados-hoy");
+    if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete-entregado", uuid), "#entregados-hoy");
     else recordarDestino("#entregados-hoy");
+    clearTimeout(recargaEntrega);
+    recargaEntrega = setTimeout(() => location.reload(), 2500);
+  } else {
+    // En portería no hay tabla que enfocar, pero el estado debe refrescarse.
     clearTimeout(recargaEntrega);
     recargaEntrega = setTimeout(() => location.reload(), 2500);
   }

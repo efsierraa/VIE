@@ -3,7 +3,10 @@ const form = document.getElementById("visit-form");
 const result = document.getElementById("result");
 
 function mostrarPase(j) {
-  if (!result) return;
+  if (!result) {
+    alert("No se pudo mostrar el pase. Actualiza la página e inténtalo de nuevo.");
+    return;
+  }
   const v = j.visit;
   const codigo = v.short_code || "(sin código)";
   const archivoCodigo = v.short_code || "pase";
