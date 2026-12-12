@@ -3,6 +3,35 @@
 {% block content %}
 <h1>Paquetes</h1>
 
+<section class="card" id="escaner-guia">
+  <h2>Escanea la guía</h2>
+  <form id="guia-form" class="form inline">
+    {# La guía alimenta las dos acciones; pkg-form la envía desde el JS. #}
+    <label>Guía del paquete
+      <input id="pkg-guia" maxlength="40" placeholder="Escanea el código de barras o digítalo" autocomplete="off" aria-describedby="pkg-guia-aviso">
+    </label>
+    <button type="submit">Continuar</button>
+  </form>
+  <div class="row">
+    <button id="btn-cam-guia" type="button" aria-controls="reader-guia" aria-expanded="false">Escanear código de barras</button>
+  </div>
+  <div class="camara-contenedor">
+    <div id="reader-guia" class="reader"></div>
+    <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
+  </div>
+  <p class="hint">Apunta la cámara al código de barras de la etiqueta. Si no puede, digita la guía y pulsa Continuar.</p>
+  <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
+  <div id="escaner-acciones" class="hidden">
+    <p>Guía: <strong id="escaner-guia-texto"></strong></p>
+    <div class="row">
+      <button type="button" data-ir="registrar" aria-describedby="escaner-guia-texto">Registrar paquete</button>
+      <button type="button" data-ir="entregar" aria-describedby="escaner-guia-texto">Entregar paquete</button>
+    </div>
+    <p id="escaner-mensaje" class="alert error hidden" role="alert"></p>
+    <button id="btn-guia-registrar-error" type="button" class="small hidden" data-ir="registrar" aria-describedby="escaner-guia-texto">Registrar este paquete</button>
+  </div>
+</section>
+
 <h2>Pendientes por entregar</h2>
 <section class="card" id="pendientes">
   <form method="get" action="/guarda/paquetes" class="form inline">
@@ -73,18 +102,6 @@
       </div>
       <p class="hint">Torre y apartamento son obligatorios: todo paquete tiene destino (viene en la etiqueta). Al reclamar se coteja el nombre con la cédula y se registra el número.</p>
     </div>
-    <label>Número de guía (opcional)
-      <input id="pkg-guia" maxlength="40" placeholder="Escanea el código de barras o digítalo" autocomplete="off">
-    </label>
-    <div class="row">
-      <button id="btn-cam-guia" type="button">Escanear código de barras</button>
-    </div>
-    <div class="camara-contenedor">
-      <div id="reader-guia" class="reader"></div>
-      <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
-    </div>
-    <p class="hint">Apunta la cámara al código de barras: se lee en tiempo real. Si no puede, digítalo.</p>
-    <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
     <label>Descripción (opcional)
       <input id="pkg-desc" maxlength="200" placeholder="Ej: caja Amazon, farmacia">
     </label>
@@ -115,12 +132,6 @@
     <input id="pkg-code" placeholder="Ej: K7M2PA" autocomplete="off">
     <button type="submit">Buscar</button>
   </form>
-  <p class="hint">También puedes buscar por el número de guía de la etiqueta:</p>
-  <form id="pkg-guia-form" class="form inline">
-    <input id="pkg-guia-buscar" maxlength="40" placeholder="Número de guía" autocomplete="off">
-    <button type="submit">Buscar guía</button>
-  </form>
-  <p id="pkg-guia-aviso-buscar" class="alert error hidden" role="alert"></p>
   <div id="pkg-entrega" aria-live="polite"></div>
 
   <h2>No registrado (entrega con cédula)</h2>

@@ -8,9 +8,18 @@ const pkgEsTercero = document.getElementById("pkg-es-tercero");
 const pkgBloqueResidente = document.getElementById("pkg-bloque-residente");
 const pkgBloqueTercero = document.getElementById("pkg-bloque-tercero");
 const pkgGuia = document.getElementById("pkg-guia");
-const pkgGuiaBuscar = document.getElementById("pkg-guia-buscar");
+const escanerAcciones = document.getElementById("escaner-acciones");
+const escanerGuiaTexto = document.getElementById("escaner-guia-texto");
+const escanerMensaje = document.getElementById("escaner-mensaje");
+const btnGuiaRegistrarError = document.getElementById("btn-guia-registrar-error");
 const MAX_GUIA = pkgGuia.hasAttribute("maxlength") && pkgGuia.maxLength > 0 ? pkgGuia.maxLength : 40;
+// Contrato con la plantilla: data-ir debe ser uno de estos valores.
+const ACCION_REGISTRAR = "registrar";
+const ACCION_ENTREGAR = "entregar";
+const MSG_ESCANER_INVALIDA = "Respuesta inválida del servidor";
 let debounceId = null;
+let turnoConsultaEntrega = 0;  // invalida consultas de entrega de un estado anterior
+let consultandoEntrega = false;  // un doble clic no repite POST /api/packages/scan
 
 pkgEsTercero.addEventListener("change", () => {
   const tercero = pkgEsTercero.checked;
@@ -85,56 +94,116 @@ function detenerCamaraGuia() {
   if (cont) cont.innerHTML = "";
   document.getElementById("btn-detener-camara-guia").classList.add("hidden");
   document.getElementById("btn-cam-guia").disabled = false;
+  document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "false");
 }
 
 function ocultarAvisoGuia() {
-  ["pkg-guia-aviso", "pkg-guia-aviso-buscar"].forEach(id => {
-    const aviso = document.getElementById(id);
-    if (aviso) aviso.classList.add("hidden");
-  });
+  const aviso = document.getElementById("pkg-guia-aviso");
+  if (!aviso) return;
+  aviso.classList.add("hidden");
+  aviso.textContent = "";  // que aria-describedby no anuncie un error anterior
+}
+
+function mostrarAvisoGuia(texto) {
+  const aviso = document.getElementById("pkg-guia-aviso");
+  if (!aviso) return;
+  const repetido = !aviso.classList.contains("hidden") && aviso.textContent === texto;
+  aviso.classList.remove("hidden");
+  aviso.textContent = texto;
+  if (!repetido) irAlResultado(aviso);  // un aviso nuevo lleva la vista; los rescaneos no la mueven
+}
+
+function normalizarGuia(texto) {
+  return String(texto ?? "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+}
+
+function limpiarMensajeEscaner() {
+  if (escanerMensaje) {
+    escanerMensaje.textContent = "";
+    escanerMensaje.classList.add("hidden");
+  }
+  if (btnGuiaRegistrarError) btnGuiaRegistrarError.classList.add("hidden");
+}
+
+// Único punto de reset del panel; también invalida las consultas de entrega en vuelo.
+function ocultarOpcionesGuia() {
+  turnoConsultaEntrega += 1;
+  if (escanerAcciones) {
+    escanerAcciones.classList.add("hidden");
+    delete escanerAcciones.dataset.guia;
+  }
+  if (escanerGuiaTexto) escanerGuiaTexto.textContent = "";
+  limpiarMensajeEscaner();
+}
+
+function mostrarMensajeEscaner(texto, ofrecerRegistro) {
+  if (!escanerMensaje) return;
+  escanerMensaje.classList.remove("hidden");
+  escanerMensaje.textContent = texto;
+  if (btnGuiaRegistrarError) btnGuiaRegistrarError.classList.toggle("hidden", !ofrecerRegistro);
+}
+
+// Deja la guía normalizada en el campo, muestra las acciones y detiene la cámara.
+// Devuelve true si la guía quedó lista; el submit lo usa para devolver el foco al campo.
+// `desdeCamara` evita mover la vista cuando el detector repite el mismo código y
+// `enfocarAccion` deja el foco en «Registrar paquete» al confirmar la guía ya visible.
+function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false} = {}) {
+  if (!escanerAcciones) return false;
+  const guia = normalizarGuia(texto);
+  // Invalida la consulta en vuelo aunque la guía no cambie; las ramas de reset
+  // la invalidan otra vez a través de ocultarOpcionesGuia().
+  turnoConsultaEntrega += 1;
+  if (!guia) {
+    ocultarOpcionesGuia();
+    mostrarAvisoGuia("Digita o escanea el número de guía.");
+    return false;
+  }
+  if (guia.length > MAX_GUIA) {
+    ocultarOpcionesGuia();
+    mostrarAvisoGuia("La guía supera los " + MAX_GUIA + " caracteres. Revisa la etiqueta y digítala.");
+    return false;
+  }
+  const mostrada = String(escanerAcciones.dataset.guia ?? "");
+  const mismoValor = !escanerAcciones.classList.contains("hidden") && guia === mostrada;
+  pkgGuia.value = guia;  // lo mostrado y lo que se envía quedan iguales
+  ocultarAvisoGuia();
+  limpiarMensajeEscaner();
+  if (mismoValor) {
+    if (guiaTimer || guiaStream) detenerCamaraGuia();  // un escaneo nuevo siempre cierra la cámara
+    if (!desdeCamara) {
+      const accion = enfocarAccion ? escanerAcciones.querySelector('[data-ir="' + ACCION_REGISTRAR + '"]') : null;
+      irAlResultado(accion || escanerAcciones);
+    }
+    return true;  // los callbacks en vuelo no repiten scroll ni foco
+  }
+  const box = document.getElementById("pkg-entrega");
+  if (box) box.innerHTML = "";  // el resultado anterior era de otra guía
+  escanerAcciones.classList.remove("hidden");
+  if (escanerGuiaTexto) escanerGuiaTexto.textContent = guia;
+  escanerAcciones.dataset.guia = guia;
+  detenerCamaraGuia();
+  irAlResultado(escanerAcciones);
+  return true;
 }
 
 pkgGuia.addEventListener("input", () => {
-  delete pkgGuia.dataset.origenScan;  // el valor pasó a ser manual
   ocultarAvisoGuia();
+  if (!escanerAcciones || escanerAcciones.classList.contains("hidden")) return;
+  if (normalizarGuia(pkgGuia.value) !== String(escanerAcciones.dataset.guia ?? "")) ocultarOpcionesGuia();
 });
-pkgGuiaBuscar.addEventListener("input", ocultarAvisoGuia);
 
-function usarCodigoGuia(texto) {
-  const limpio = texto.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
-  if (!limpio) return;
-  if (limpio === pkgGuia.value && pkgGuia.dataset.origenScan === "1") return;
-  const aviso = document.getElementById("pkg-guia-aviso");
-  const avisoBuscar = document.getElementById("pkg-guia-aviso-buscar");
-  if (limpio.length > MAX_GUIA) {
-    detenerCamaraGuia();
-    const veniaDeEscaneo = pkgGuia.dataset.origenScan === "1";
-    if (veniaDeEscaneo) {
-      pkgGuia.value = "";
-      delete pkgGuia.dataset.origenScan;
-    }
-    pkgGuiaBuscar.value = limpio.slice(0, MAX_GUIA);
-    if (aviso) aviso.classList.add("hidden");
-    if (avisoBuscar) {
-      avisoBuscar.textContent = veniaDeEscaneo
-        ? "Se cargaron los primeros " + MAX_GUIA + " caracteres; revisa la guía."
-        : "Se cargaron los primeros " + MAX_GUIA + " en el buscador; se conserva la guía que digitaste.";
-      avisoBuscar.classList.remove("hidden");
-    }
-    const formGuia = document.getElementById("pkg-guia-form");
-    if (!formGuia || !formGuia.contains(document.activeElement)) irAlResultado(pkgGuiaBuscar);
-    return;
-  }
-  ocultarAvisoGuia();
-  pkgGuia.value = limpio;  // queda listo para registrar el paquete
-  pkgGuia.dataset.origenScan = "1";  // el siguiente escaneo puede reemplazarlo
-  pkgGuiaBuscar.value = limpio;  // y para buscar uno ya recibido
-  detenerCamaraGuia();
-  const formGuia = document.getElementById("pkg-guia-form");
-  if (!formGuia || !formGuia.contains(document.activeElement)) {
-    irAlResultado("#pkg-guia-form button[type='submit']");
-  }
-}
+const formGuia = document.getElementById("guia-form");
+if (formGuia) formGuia.addEventListener("submit", e => {
+  e.preventDefault();
+  if (!mostrarOpcionesGuia(pkgGuia.value, {enfocarAccion: true})) pkgGuia.focus({preventScroll: true});
+});
+
+if (escanerAcciones) escanerAcciones.addEventListener("click", e => {
+  const boton = e.target instanceof Element ? e.target.closest("[data-ir]") : null;
+  if (!boton) return;
+  if (boton.dataset.ir === ACCION_REGISTRAR) irARegistrar();
+  else if (boton.dataset.ir === ACCION_ENTREGAR) irAEntregar();
+});
 
 function mensajeErrorCamara(err) {
   const detalle = String(err);
@@ -178,12 +247,13 @@ async function iniciarCamaraGuia() {
     cont.appendChild(video);
     await video.play();
     document.getElementById("btn-cam-guia").disabled = true;
+    document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "true");
     document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
     guiaTimer = setInterval(async () => {
       if (!guiaDetector || video.readyState < 2) return;
       try {
         const codigos = await guiaDetector.detect(video);
-        if (codigos.length && codigos[0].rawValue) usarCodigoGuia(codigos[0].rawValue);
+        if (codigos.length && codigos[0].rawValue) mostrarOpcionesGuia(codigos[0].rawValue, {desdeCamara: true});
       } catch (err) {}
     }, 150);
   } catch (err) {
@@ -198,6 +268,26 @@ if (btnCamGuia) {
   btnCamGuia.addEventListener("click", iniciarCamaraGuia);
   document.getElementById("btn-detener-camara-guia").addEventListener("click", detenerCamaraGuia);
   window.addEventListener("pagehide", detenerCamaraGuia);
+}
+
+// Lleva al formulario de registro y enfoca el primer campo que falta.
+function irARegistrar() {
+  turnoConsultaEntrega += 1;
+  const guia = escanerAcciones ? String(escanerAcciones.dataset.guia ?? "") : "";
+  if (guia) pkgGuia.value = guia;  // el formulario envía la guía que el panel tiene a la vista
+  const esTercero = pkgEsTercero.checked;
+  pkgBloqueResidente.classList.toggle("hidden", esTercero);
+  pkgBloqueTercero.classList.toggle("hidden", !esTercero);
+  const contenedor = esTercero ? pkgBloqueTercero : pkgBloqueResidente;
+  const campo = esTercero ? document.getElementById("pkg-tercero-nombres") : pkgInput;
+  irAlResultado(contenedor, {enfocar: false});
+  if (campo) campo.focus({preventScroll: true});
+}
+
+function limpiarGuia() {
+  pkgGuia.value = "";
+  ocultarOpcionesGuia();
+  ocultarAvisoGuia();
 }
 
 pkgInput.addEventListener("input", () => {
@@ -240,7 +330,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       tower: document.getElementById("pkg-tercero-torre").value.trim(), apartment: document.getElementById("pkg-tercero-apto").value.trim(),
       celular: document.getElementById("pkg-tercero-celular").value.trim(),
       description: document.getElementById("pkg-desc").value,
-      numero_guia: pkgGuia.value,
+      numero_guia: normalizarGuia(pkgGuia.value),
       photo_b64: pkgFotoB64,
     })});
     const j = await r.json();
@@ -262,6 +352,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       pkgInput.value = "";
       pkgEsTercero.checked = false;
       pkgEsTercero.dispatchEvent(new Event("change"));
+      limpiarGuia();
       guiarA(okBox, true);
       if (j.package.tercero_celular) {
         document.getElementById("btn-wa-tercero").addEventListener("click", () => enviarPaseWhatsapp(j.qr_data_uri, texto, "paquete-vie-" + j.package.short_code + ".png"));
@@ -278,7 +369,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
   const r = await fetch("/api/packages", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
     resident_id: parseInt(pkgResidentId.value, 10),
     description: document.getElementById("pkg-desc").value,
-    numero_guia: pkgGuia.value,
+    numero_guia: normalizarGuia(pkgGuia.value),
     photo_b64: pkgFotoB64,
   })});
   const j = await r.json();
@@ -289,6 +380,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
     pkgPreview.classList.add("hidden");
     pkgResidentId.value = "";
     pkgInput.value = "";
+    limpiarGuia();
     guiarA(okBox, true);
   } else {
     okBox.innerHTML = '<p class="alert error">' + esc(j.detail || "Error registrando el paquete") + '</p>';
@@ -308,58 +400,52 @@ document.getElementById("pkg-scan-form").addEventListener("submit", async e => {
   if (resultado === "ok") enfocarSiguienteEntrega();
 });
 
-document.getElementById("pkg-guia-form").addEventListener("submit", async e => {
-  e.preventDefault();
-  const input = pkgGuiaBuscar;
-  const guia = input.value.trim();
-  if (!guia) return;
-  const resultado = await buscarPaquete({guia});
-  if (input.value.trim() === guia) input.value = "";
-  if (resultado === "ok") enfocarSiguienteEntrega();
-});
-
 // "ok" deja el paquete en pantalla; "terminal" no cambia al reintentar el mismo código;
 // "reintentar" conserva la cámara solo para un error de red o un 5xx.
 function esFalloTerminal(r) {
   return r.status >= 400 && r.status < 500;  // incluye 400, 404, 410, 422 y 429
 }
 
-async function buscarPaquete(payload) {
-  const box = document.getElementById("pkg-entrega");
-  const token = payload.token || null;  // el reclamo firmado viaja a la entrega como evidencia
+// Consulta /api/packages/scan sin tocar el DOM: devuelve el estado y el mensaje
+// o los datos, para que cada llamador elija dónde pintarlo.
+async function consultarPaquete(payload) {
   let r;
   let j;
   try {
     r = await fetch("/api/packages/scan", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
   } catch (err) {
-    box.innerHTML = '<p class="alert error">Error de conexión</p>';
-    return "reintentar";
+    return {estado: "reintentar", mensaje: "Error de conexión"};
   }
   try {
     j = await r.json();
   } catch (err) {
     console.error("respuesta inválida:", r.status, err);
-    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
-    return esFalloTerminal(r) ? "terminal" : "reintentar";
+    return {estado: esFalloTerminal(r) ? "terminal" : "reintentar", mensaje: MSG_ESCANER_INVALIDA};
   }
   if (!j || typeof j !== "object" || Array.isArray(j)) {
     console.error("cuerpo no objeto:", r.status, j);
-    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
-    return esFalloTerminal(r) ? "terminal" : "reintentar";
+    return {estado: esFalloTerminal(r) ? "terminal" : "reintentar", mensaje: MSG_ESCANER_INVALIDA};
   }
   if (!r.ok || !j.ok) {
-    box.innerHTML = '<p class="alert error">' + esc(mensajeError(j)) + '</p>';
-    return esFalloTerminal(r) ? "terminal" : "reintentar";
+    return {estado: esFalloTerminal(r) ? "terminal" : "reintentar", mensaje: mensajeError(j)};
   }
   if (!j.package) {
-    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
-    return "reintentar";
+    return {estado: "reintentar", mensaje: MSG_ESCANER_INVALIDA};
+  }
+  return {estado: "ok", datos: j};
+}
+
+// Pinta el resultado de una consulta en la caja de entrega; devuelve el estado.
+function mostrarConsulta(consulta, box, token) {
+  if (consulta.estado !== "ok") {
+    box.innerHTML = '<p class="alert error">' + esc(consulta.mensaje) + '</p>';
+    return consulta.estado;
   }
   try {
-    if (j.package.tercero) {
-      renderTercero(j.package, box, token);  // reclamo con cédula: la foto ayuda a cotejar
+    if (consulta.datos.package.tercero) {
+      renderTercero(consulta.datos.package, box, token);  // reclamo con cédula: la foto ayuda a cotejar
     } else {
-      renderPaquete(j, box, token);
+      renderPaquete(consulta.datos, box, token);
     }
   } catch (err) {
     console.error("mostrar paquete:", err);
@@ -367,6 +453,47 @@ async function buscarPaquete(payload) {
     return "reintentar";
   }
   return "ok";
+}
+
+async function buscarPaquete(payload) {
+  turnoConsultaEntrega += 1;  // la búsqueda por código/QR toma el control de #pkg-entrega
+  const box = document.getElementById("pkg-entrega");
+  const consulta = await consultarPaquete(payload);
+  return mostrarConsulta(consulta, box, payload.token || null);  // el reclamo firmado viaja a la entrega como evidencia
+}
+
+// Busca la guía y deja lista la entrega; si falla, ofrece registrarla sin perderla.
+async function irAEntregar() {
+  if (consultandoEntrega) return;  // un segundo clic no lanza otra consulta
+  const guia = escanerAcciones ? String(escanerAcciones.dataset.guia ?? "") : "";  // la guía que muestra el panel
+  if (!guia) {
+    mostrarOpcionesGuia("");
+    return;
+  }
+  const turno = ++turnoConsultaEntrega;
+  const box = document.getElementById("pkg-entrega");
+  if (!box) return;
+  consultandoEntrega = true;
+  try {
+    const consulta = await consultarPaquete({guia});
+    if (turno !== turnoConsultaEntrega) return;  // otra acción tomó el control mientras esperaba
+    if (!escanerAcciones || String(escanerAcciones.dataset.guia ?? "") !== guia) return;  // la guía mostrada ya no es esta
+    limpiarMensajeEscaner();  // el aviso anterior solo se retira cuando la respuesta es la vigente
+    box.innerHTML = "";  // recién cuando la respuesta es la vigente se toca la caja compartida
+    if (consulta.estado === "ok") {
+      // La guía no trae el token del reclamo firmado; el paquete de tercero se
+      // muestra sin ese sello y la entrega se confirma con cédula.
+      if (mostrarConsulta(consulta, box, null) === "ok") enfocarSiguienteEntrega();
+      return;
+    }
+    const texto = consulta.estado === "reintentar" ? consulta.mensaje + ". Pulsa Entregar paquete para intentar de nuevo." : consulta.mensaje;
+    mostrarMensajeEscaner(texto, consulta.estado === "terminal");
+  } catch (err) {
+    console.error("entregar paquete:", err);
+    mostrarMensajeEscaner("No se pudo mostrar el paquete. Pulsa Entregar paquete para intentar de nuevo.", false);
+  } finally {
+    consultandoEntrega = false;
+  }
 }
 
 // Lleva el foco a la acción siguiente una vez que el resultado ya está en el DOM

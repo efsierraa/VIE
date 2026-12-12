@@ -403,6 +403,17 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 .pkg-resultados:empty { display: none; }
 .pkg-resultados button { text-align: left; background: #eceff1; color: #37474f; font-size: 0.9rem; }
 .pkg-resultados button:hover { background: #cfd8dc; }
+#escaner-acciones {
+  margin-top: 0.9rem;
+  padding: 0.7rem;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+  background: #f6f8f7;
+}
+#escaner-acciones:focus { outline: 2px solid var(--verde); outline-offset: 2px; }
+#escaner-acciones p { margin: 0 0 0.6rem; }
+#escaner-acciones .row { margin-bottom: 0.6rem; }
+#escaner-acciones strong { overflow-wrap: anywhere; }
 
 /* Checkbox de opción con texto */
 label.check {
