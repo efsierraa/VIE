@@ -14,9 +14,10 @@ jobs:
       - name: Activar auto-merge en el PR de sonda
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head test/merge-probe --state open --json number --jq '.[0].number // empty')
+          pr=$(gh pr list --head test/merge-probe --state open --json number --jq '.[0].number // empty')
           if [ -z "$pr" ]; then
             echo "Todavía no hay PR para esta rama."
             exit 0
