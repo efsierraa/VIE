@@ -52,5 +52,5 @@ columna Estado, con los cuatro chips, ya cabe a la vista.
 
 ## Verificación
 
-- `pytest -q`: 288 pruebas, 2 avisos.
-- Las capturas se tomaron después del último cambio de plantillas, CSS y pruebas.
+- `pytest -q`: 290 pruebas, 2 avisos.
+- Las capturas usan los cuatro valores de `metodo_entrega` que produce la app.

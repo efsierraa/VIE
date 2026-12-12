@@ -1667,6 +1667,14 @@ def _hoja_paquetes(wb, pkgs, usuarios):
             torre = residente.tower if residente else ""
             apto = residente.apartment if residente else ""
         cedula = p.cedula_tercero or ""
+        if p.delivered_at:
+            metodo_entrega = {
+                "qr": "QR (segura)",
+                "codigo": "código (alternativa)",
+                "busqueda": "búsqueda (alternativa)",
+            }.get(p.metodo_entrega, "sin método registrado" if p.metodo_entrega is None else "método no reconocido")
+        else:
+            metodo_entrega = ""
         _append_fila(
             ws,
             [
@@ -1682,10 +1690,6 @@ def _hoja_paquetes(wb, pkgs, usuarios):
                 entregado.strftime("%d/%m/%Y %H:%M") if entregado else "",
                 confirmado.strftime("%d/%m/%Y %H:%M") if confirmado else "",
                 usuarios[p.delivered_by].nombre_completo if p.delivered_by and p.delivered_by in usuarios else "",
-                {
-                    "qr": "QR (segura)",
-                    "codigo": "código (alternativa)",
-                    "busqueda": "búsqueda (alternativa)",
-                }.get(p.metodo_entrega or "", "sin método registrado"),
+                metodo_entrega,
             ]
         )

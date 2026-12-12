@@ -11,7 +11,14 @@ from app.models import Package, User
 from app.utils import utcnow
 
 PREFIJO = "pkg-metodo-83-"
-CODIGOS = {"qr": "QRA083", "codigo": "COD083", "busqueda": "BUS083", "sin-registro": "NUL083"}
+CODIGOS = {
+    "qr": "QRA083",
+    "codigo": "COD083",
+    "busqueda": "BUS083",
+    "sin-registro": "NUL083",
+    "en-porteria": "POR083",
+    "otro": "OTR083",
+}
 TITULOS = {
     "qr": "El residente presentó el QR firmado en portería; en una disputa exonera al celador.",
     "codigo": "Se entregó con el código corto, sin QR firmado.",
@@ -41,12 +48,14 @@ def _cuatro_entregas(client):
         guarda = db.query(User).filter(User.username == "guarda1").first()
         ahora = utcnow()
         metodos = [
-            ("qr", "qr", False),
-            ("codigo", "codigo", False),
-            ("busqueda", "busqueda", True),
-            ("sin-registro", None, False),
+            ("qr", "qr", False, "entregado"),
+            ("codigo", "codigo", False, "entregado"),
+            ("busqueda", "busqueda", True, "entregado"),
+            ("sin-registro", None, False, "entregado"),
+            ("en-porteria", None, False, "en_porteria"),
+            ("otro", "firma_avanzada", False, "entregado"),
         ]
-        for sufijo, metodo, tercero in metodos:
+        for sufijo, metodo, tercero, estado in metodos:
             db.add(
                 Package(
                     conjunto_id=admin.conjunto_id,
@@ -54,9 +63,9 @@ def _cuatro_entregas(client):
                     short_code=CODIGOS[sufijo],
                     resident_id=residente.id,
                     description=f"paquete {sufijo}",
-                    status="entregado",
+                    status=estado,
                     created_at=ahora,
-                    delivered_at=ahora,
+                    delivered_at=ahora if estado != "en_porteria" else None,
                     delivered_by=guarda.id,
                     metodo_entrega=metodo,
                     tercero=tercero,
@@ -115,6 +124,27 @@ def test_chip_metodo_en_mis_paquetes_del_residente(client):
         _assert_chip(fila, clave, clase, texto)
 
 
+def test_paquete_en_porteria_no_lleva_chip_de_metodo(client):
+    _cuatro_entregas(client)
+    for vista, usuario in [
+        ("/admin/historial?tipo=paquetes", "admin1"),
+        ("/residente", "residente1"),
+    ]:
+        login(client, usuario)
+        fila = _fila(client.get(vista).text, CODIGOS["en-porteria"])
+        assert "metodo-sin-registro" not in fila
+        assert "Sin método registrado" not in fila
+
+
+def test_metodo_no_reconocido_no_se_confunde_con_entrega_antigua(client):
+    _cuatro_entregas(client)
+    login(client, "guarda1")
+    fila = _fila(client.get("/guarda/paquetes").text, CODIGOS["otro"])
+    assert 'class="chip metodo-sin-registro"' in fila
+    assert "Método no reconocido" in fila
+    assert "Sin método registrado" not in fila
+
+
 def test_export_explicita_el_metodo(client):
     import openpyxl
 
@@ -135,4 +165,6 @@ def test_export_explicita_el_metodo(client):
         "paquete codigo": "código (alternativa)",
         "paquete busqueda": "búsqueda (alternativa)",
         "paquete sin-registro": "sin método registrado",
+        "paquete en-porteria": None,
+        "paquete otro": "método no reconocido",
     }
