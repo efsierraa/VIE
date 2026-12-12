@@ -42,7 +42,7 @@ if (form) {
     const r = await fetch("/api/users", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
     const j = await leerJson(r);
     if (r.ok && j.ok) {
-      recordarDestino(destinoCuenta(data.username));
+      recordarDestino(destinoCuenta(String(data.username || "").trim().toLowerCase()));
       location.reload();
     } else alert(j.detail || "Error creando la cuenta");
   });

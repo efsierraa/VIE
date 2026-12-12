@@ -63,7 +63,13 @@ function consumirDestino() {
 
 window.addEventListener("load", () => {
   const destino = consumirDestino();
-  if (!destino) return;
+  if (!destino) {
+    // Un destino que no llegó a consumirse no debe dejar la entrada en manual.
+    if ("scrollRestoration" in history && history.scrollRestoration === "manual") {
+      history.scrollRestoration = "auto";
+    }
+    return;
+  }
   // Desde esta carga manda la página; las navegaciones siguientes vuelven a
   // usar la restauración normal del navegador.
   requestAnimationFrame(() => {
