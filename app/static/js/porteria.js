@@ -1,6 +1,8 @@
 // Común de portería: funciones compartidas por Ingresos y Paquetes
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MSG_RESPUESTA_INVALIDA = "Respuesta inválida del servidor";
+const MS_REINTENTO_CAMARA = 1500;
+const MS_ESPERA_STOP = 1000;
 const resultCard = document.getElementById("result");
 const resultBody = document.getElementById("result-body");
 
@@ -21,7 +23,7 @@ function resolverElemento(destino) {
   return typeof destino === "string" ? document.querySelector(destino) : destino;
 }
 
-// Suelta el stream por el DOM cuando stop() no resuelve; evita dejar la cámara viva.
+// Suelta el stream cuando stop() no resuelve: detiene tracks, reemplaza por clon y el llamador hace clear() del nodo viejo en try/catch.
 function liberarVideo(destino) {
   const cont = resolverElemento(destino);
   if (!cont) return;
@@ -32,7 +34,7 @@ function liberarVideo(destino) {
       video.srcObject = null;
     } catch (err) { console.error("liberar stream:", err); }
   }
-  cont.replaceWith(cont.cloneNode(false));  // el stop() tardío limpia el nodo viejo
+  cont.replaceWith(cont.cloneNode(false));
 }
 
 // Cierra la cámara tras un acierto: oculta la ✕ y rehabilita «Abrir cámara».
@@ -49,7 +51,7 @@ async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
   try {
     detenido = await Promise.race([
       scanner.stop().then(() => true).catch(err => { console.error("detener escáner (tardío):", err); return false; }),
-      new Promise(resolve => { temporizador = setTimeout(() => resolve(false), 1000); }),
+      new Promise(resolve => { temporizador = setTimeout(() => resolve(false), MS_ESPERA_STOP); }),
     ]).finally(() => clearTimeout(temporizador));
   } catch (err) { console.error("detener escáner:", err); }
   if (detenido) {

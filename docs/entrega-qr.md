@@ -25,7 +25,8 @@ Un token alterado o de otro paquete → **400 y no se entrega**.
 
 En portería, un reclamo válido cierra la cámara y deja el foco en **Marcar
 entregado** (o en el campo de cédula si el destinatario no está registrado). Un
-token inválido o vencido conserva la cámara abierta para reintentar.
+token inválido o vencido muestra el error y también cierra el visor; solo un
+fallo de red o del servidor (5xx) conserva la cámara abierta para reintentar.
 
 ## Regla de exoneración
 

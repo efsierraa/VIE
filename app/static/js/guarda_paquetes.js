@@ -9,7 +9,7 @@ const pkgBloqueResidente = document.getElementById("pkg-bloque-residente");
 const pkgBloqueTercero = document.getElementById("pkg-bloque-tercero");
 const pkgGuia = document.getElementById("pkg-guia");
 const pkgGuiaBuscar = document.getElementById("pkg-guia-buscar");
-const MAX_GUIA = 40;
+const MAX_GUIA = pkgGuia.hasAttribute("maxlength") && pkgGuia.maxLength > 0 ? pkgGuia.maxLength : 40;
 let debounceId = null;
 
 pkgEsTercero.addEventListener("change", () => {
@@ -101,6 +101,7 @@ pkgGuiaBuscar.addEventListener("input", ocultarAvisoGuia);
 function usarCodigoGuia(texto) {
   const limpio = texto.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
   if (!limpio) return;
+  if (limpio === pkgGuia.value && pkgGuia.dataset.origenScan === "1") return;
   const aviso = document.getElementById("pkg-guia-aviso");
   if (limpio.length > MAX_GUIA) {
     detenerCamaraGuia();
@@ -124,7 +125,10 @@ function usarCodigoGuia(texto) {
   pkgGuia.dataset.origenScan = "1";  // el siguiente escaneo puede reemplazarlo
   pkgGuiaBuscar.value = limpio;  // y para buscar uno ya recibido
   detenerCamaraGuia();
-  llevarA("#pkg-guia-form button[type='submit']");
+  const formGuia = document.getElementById("pkg-guia-form");
+  if (!formGuia || !formGuia.contains(document.activeElement)) {
+    llevarA("#pkg-guia-form button[type='submit']");
+  }
 }
 
 function mensajeErrorCamara(err) {
@@ -309,13 +313,10 @@ document.getElementById("pkg-guia-form").addEventListener("submit", async e => {
   if (resultado === "ok") enfocarSiguienteEntrega();
 });
 
-// "ok" deja el paquete en pantalla; "terminal" no cambia al reintentar;
-// "reintentar" conserva la cámara para un fallo transitorio o un QR inválido.
-function esFalloTerminal(r, j) {
-  if (r.status !== 400 && r.status !== 404) return false;
-  const detalle = mensajeError(j).toLowerCase();
-  return detalle.includes("no encontrado") || detalle.includes("no registrado") ||
-    detalle.includes("ya fue entregado") || detalle.includes("más de un paquete");
+// "ok" deja el paquete en pantalla; "terminal" no cambia al reintentar el mismo código;
+// "reintentar" conserva la cámara solo para un error de red o un 5xx.
+function esFalloTerminal(r) {
+  return r.status >= 400 && r.status < 500;  // incluye 400, 404, 410, 422 y 429
 }
 
 async function buscarPaquete(payload) {
@@ -343,7 +344,7 @@ async function buscarPaquete(payload) {
   }
   if (!r.ok || !j.ok) {
     box.innerHTML = '<p class="alert error">' + esc(mensajeError(j)) + '</p>';
-    return esFalloTerminal(r, j) ? "terminal" : "reintentar";
+    return esFalloTerminal(r) ? "terminal" : "reintentar";
   }
   if (!j.package) {
     box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
@@ -413,7 +414,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
           if (escanerPkg !== lector) return;
           try { await lector.resume(); } catch (err) { console.error("reanudar cámara:", err); }
           finally { if (escanerPkg === lector) procesandoCamaraPkg = false; }
-        }, 1500);
+        }, MS_REINTENTO_CAMARA);
         return;
       }
       escanerPkg = null;
