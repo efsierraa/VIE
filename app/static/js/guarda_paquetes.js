@@ -101,6 +101,7 @@ function usarCodigoGuia(texto) {
   const aviso = document.getElementById("pkg-guia-aviso");
   if (limpio.length > MAX_GUIA) {
     detenerCamaraGuia();
+    pkgGuia.value = "";  // no conservar una guía anterior para el registro
     pkgGuiaBuscar.value = limpio.slice(0, MAX_GUIA);
     if (aviso) {
       aviso.textContent = "Se cargaron los primeros " + MAX_GUIA + " caracteres; revisa la guía.";

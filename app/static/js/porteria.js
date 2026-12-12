@@ -8,7 +8,7 @@ const resultBody = document.getElementById("result-body");
 function mensajeError(j) {
   if (j && typeof j.detail === "string") return j.detail;
   if (j && Array.isArray(j.detail)) {
-    const mensajes = j.detail.map(d => d && typeof d.msg === "string" ? d.msg : null).filter(Boolean);
+    const mensajes = j.detail.map(d => typeof d === "string" ? d : d && typeof d.msg === "string" ? d.msg : null).filter(Boolean);
     if (mensajes.length) return mensajes.join("; ");
   }
   if (j && j.detail && typeof j.detail === "object" && typeof j.detail.msg === "string") return j.detail.msg;
