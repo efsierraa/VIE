@@ -138,18 +138,20 @@ function refrescarResumenGuia({anunciar = true} = {}) {
   const textoConGuia = resumenGuia.dataset.textoConGuia || "";
   const enlaceCambiar = resumenGuia.dataset.enlaceCambiar || "";
   const enlaceCapturar = resumenGuia.dataset.enlaceCapturar || "";
-  resumenGuia.textContent = guia ? textoConGuia + " " : textoSinGuia;
+  const contenido = document.createDocumentFragment();
+  contenido.append(guia ? textoConGuia + " " : textoSinGuia);
   if (guia) {
     const valor = document.createElement("strong");
     valor.textContent = guia;
-    resumenGuia.append(valor);
+    contenido.append(valor);
   }
-  resumenGuia.append(" ");
+  contenido.append(" ");
   const enlace = document.createElement("a");
-  enlace.href = formGuia ? "#" + formGuia.id : "";
+  if (formGuia) enlace.href = "#" + formGuia.id;
   enlace.dataset.guiaCambiar = "";
   enlace.textContent = guia ? enlaceCambiar : enlaceCapturar;
-  resumenGuia.append(enlace);
+  contenido.append(enlace);
+  resumenGuia.replaceChildren(contenido);
   if (anunciar && resumenGuiaLive) {
     const texto = guia ? textoConGuia + " " + guia + "." : textoSinGuiaLive;
     if (resumenGuiaLive.textContent !== texto) resumenGuiaLive.textContent = texto;
