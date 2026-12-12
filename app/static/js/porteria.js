@@ -217,6 +217,7 @@ function crearDialogoEntregaSinQr() {
     // El nodo cacheado salió del DOM: resuelve el pendiente y crea otro.
     const pendiente = resolverEntregaSinQr;
     resolverEntregaSinQr = null;
+    focoAntesEntregaSinQr = null;
     dialogoEntregaSinQr = null;
     if (pendiente) pendiente(false);
   }
@@ -295,6 +296,11 @@ function confirmarEntregaSinQr() {
       console.error("abrir diálogo de entrega:", err);
       resolverEntregaSinQr = null;
       focoAntesEntregaSinQr = null;
+      if (dialogo.open) {
+        try { dialogo.close(); } catch (cerrarErr) { console.error("cerrar diálogo de entrega:", cerrarErr); }
+      }
+      dialogo.remove();
+      dialogoEntregaSinQr = null;
       resolve(false);
       return;
     }
