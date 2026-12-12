@@ -90,9 +90,10 @@ let disparadorFoto = null;
 
 document.querySelectorAll("[data-ampliar-foto]").forEach(btn => btn.addEventListener("click", () => {
   const miniatura = btn.querySelector("img");
-  if (!visorFoto || !visorFotoImg || !miniatura) return;
+  const origen = miniatura ? miniatura.getAttribute("src") : "";
+  if (!visorFoto || !visorFotoImg || !origen) return;
   disparadorFoto = btn;
-  visorFotoImg.src = miniatura.src;
+  visorFotoImg.src = origen;
   visorFotoImg.alt = btn.dataset.fotoAlt || "Foto del paquete";
   if (!visorFoto.open) visorFoto.showModal();
   if (btnCerrarFoto) btnCerrarFoto.focus();

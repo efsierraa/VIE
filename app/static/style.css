@@ -443,7 +443,7 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   border-radius: 12px;
   background: #fff;
 }
-.visor-foto img {
+#visor-foto-img {
   display: block;
   max-width: 94vw;
   max-height: 82vh;
@@ -467,6 +467,7 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   line-height: 1;
 }
 .visor-foto-cerrar:hover { background: #000; }
+.visor-foto-cerrar:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 .pkg-info { flex: 1; display: flex; flex-direction: column; font-size: 0.9rem; min-width: 0; }
 .pkg-info small { color: var(--gris-texto); }
 .pkg-qr {
