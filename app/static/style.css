@@ -183,8 +183,8 @@ button.secundario,
   color: var(--verde-oscuro);
   border: 1px solid var(--verde);
 }
-button.secundario:hover,
-.button.secundario:hover {
+button.secundario:not(:disabled):hover,
+.button.secundario:not(:disabled):hover {
   background: var(--verde-suave);
   color: var(--verde-oscuro);
 }

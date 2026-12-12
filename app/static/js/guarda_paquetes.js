@@ -132,9 +132,12 @@ function mostrarSubmitGuia(visible) {
 function refrescarResumenGuia({anunciar = true} = {}) {
   if (!resumenGuia) return;
   const guia = pkgGuia.value.trim();
-  resumenGuia.textContent = guia
-    ? "Guía capturada: "
-    : "Sin guía capturada. Puedes registrarlo sin número de guía o capturarla arriba.";
+  // El copy vive en la plantilla; el resumen solo elige la variante.
+  const textoSinGuia = resumenGuia.dataset.textoSinGuia || "";
+  const textoConGuia = resumenGuia.dataset.textoConGuia || "";
+  const enlaceCambiar = resumenGuia.dataset.enlaceCambiar || "";
+  const enlaceCapturar = resumenGuia.dataset.enlaceCapturar || "";
+  resumenGuia.textContent = guia ? textoConGuia + " " : textoSinGuia;
   if (guia) {
     const valor = document.createElement("strong");
     valor.textContent = guia;
@@ -144,10 +147,10 @@ function refrescarResumenGuia({anunciar = true} = {}) {
   const enlace = document.createElement("a");
   enlace.href = "#guia-form";
   enlace.dataset.guiaCambiar = "";
-  enlace.textContent = guia ? "Cambiar" : "Capturar guía";
+  enlace.textContent = guia ? enlaceCambiar : enlaceCapturar;
   resumenGuia.append(enlace);
   if (anunciar && resumenGuiaLive) {
-    const texto = guia ? "Guía capturada: " + guia + "." : "Sin guía capturada.";
+    const texto = guia ? textoConGuia + " " + guia + "." : textoSinGuia;
     if (resumenGuiaLive.textContent !== texto) resumenGuiaLive.textContent = texto;
   }
 }
@@ -158,6 +161,7 @@ if (resumenGuia) {
     if (!enlace) return;
     e.preventDefault();
     irAlResultado(pkgGuia);
+    pkgGuia.select();
   });
 }
 refrescarResumenGuia({anunciar: false});

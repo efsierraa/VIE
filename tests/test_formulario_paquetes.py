@@ -54,9 +54,14 @@ def test_resumen_de_guia_en_registrar_paquete(client):
     assert 'aria-live="polite"' in vivo
     assert page.split('id="pkg-guia-resumen-live"')[1].split(">", 1)[1].split("</span>")[0] == ""  # vacía al cargar
 
+    assert 'data-texto-sin-guia="Sin guía capturada' in page
+    assert 'data-enlace-cambiar="Cambiar"' in page
+
     js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
     assert "function refrescarResumenGuia" in js
     assert "refrescarResumenGuia({anunciar: false});" in js
+    assert "Sin guía capturada" not in js  # el copy se edita solo en la plantilla
+    assert "Guía capturada:" not in js
 
 
 def test_registro_paquete_residente_sin_bloqueo_html(client):
