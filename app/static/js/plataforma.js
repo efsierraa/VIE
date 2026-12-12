@@ -62,6 +62,12 @@ async function guardar(url, metodo, cuerpo, destino) {
   if (!datos) return null;
   const valor = typeof destino === "function" ? destino(datos) : destino;
   if (valor) recordarDestino(valor);
+  // Un filtro de búsqueda activo podría ocultar el resultado: se limpia.
+  const actual = new URL(location.href);
+  if (actual.searchParams.has("q")) {
+    actual.searchParams.delete("q");
+    history.replaceState(null, "", actual);
+  }
   location.reload();
   return datos;
 }

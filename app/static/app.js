@@ -65,7 +65,7 @@ function irAlResultado(destino, {enfocar = true} = {}) {
   }
   let sinMovimiento = false;
   try {
-    sinMovimiento = typeof matchMedia === "function" && Boolean(matchMedia("(prefers-reduced-motion: reduce)").matches);
+    sinMovimiento = typeof window.matchMedia === "function" && Boolean(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   } catch (error) {
     sinMovimiento = false;
   }
