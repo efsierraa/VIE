@@ -88,8 +88,10 @@ function detenerCamaraGuia() {
 }
 
 function ocultarAvisoGuia() {
-  const aviso = document.getElementById("pkg-guia-aviso");
-  if (aviso) aviso.classList.add("hidden");
+  ["pkg-guia-aviso", "pkg-guia-aviso-buscar"].forEach(id => {
+    const aviso = document.getElementById(id);
+    if (aviso) aviso.classList.add("hidden");
+  });
 }
 
 pkgGuia.addEventListener("input", () => {
@@ -103,6 +105,7 @@ function usarCodigoGuia(texto) {
   if (!limpio) return;
   if (limpio === pkgGuia.value && pkgGuia.dataset.origenScan === "1") return;
   const aviso = document.getElementById("pkg-guia-aviso");
+  const avisoBuscar = document.getElementById("pkg-guia-aviso-buscar");
   if (limpio.length > MAX_GUIA) {
     detenerCamaraGuia();
     const veniaDeEscaneo = pkgGuia.dataset.origenScan === "1";
@@ -111,13 +114,15 @@ function usarCodigoGuia(texto) {
       delete pkgGuia.dataset.origenScan;
     }
     pkgGuiaBuscar.value = limpio.slice(0, MAX_GUIA);
-    if (aviso) {
-      aviso.textContent = veniaDeEscaneo
+    if (aviso) aviso.classList.add("hidden");
+    if (avisoBuscar) {
+      avisoBuscar.textContent = veniaDeEscaneo
         ? "Se cargaron los primeros " + MAX_GUIA + " caracteres; revisa la guía."
         : "Se cargaron los primeros " + MAX_GUIA + " en el buscador; se conserva la guía que digitaste.";
-      aviso.classList.remove("hidden");
+      avisoBuscar.classList.remove("hidden");
     }
-    llevarA(pkgGuiaBuscar);
+    const formGuia = document.getElementById("pkg-guia-form");
+    if (!formGuia || !formGuia.contains(document.activeElement)) llevarA(pkgGuiaBuscar);
     return;
   }
   ocultarAvisoGuia();

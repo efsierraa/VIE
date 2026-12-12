@@ -67,7 +67,12 @@ function llevarA(destino) {
   const el = resolverElemento(destino);
   if (!el || typeof el.scrollIntoView !== "function") return null;
   el.scrollIntoView({behavior: "smooth", block: "center"});
-  if (typeof el.matches === "function" && !el.matches("button, input, select, textarea, a[href], [tabindex]")) el.tabIndex = -1;
+  if (typeof el.matches === "function" && !el.matches("button, input, select, textarea, a[href], [tabindex]")) {
+    el.tabIndex = -1;
+    // El contenedor solo es enfocable mientras dura la guía; no queda alterado
+    // el orden de tabulación del documento para siempre.
+    el.addEventListener("blur", () => el.removeAttribute("tabindex"), {once: true});
+  }
   if (typeof el.focus === "function") el.focus({preventScroll: true});
   return el;
 }
@@ -135,7 +140,8 @@ async function submitScan(payload) {
 }
 
 // La cámara no sabe si el QR es de visita o de paquete: lo resuelve el servidor por la firma.
-// Devuelve true solo cuando el acierto quedó en pantalla; false conserva la cámara para reintentar.
+// true: acierto en pantalla; "terminal": repetir no cambia; "reintentar": vale otro intento.
+const ESTADOS_TERMINALES = new Set([400, 404, 410, 422, 429]);
 async function enviarCamara(token) {
   let r;
   let j;
@@ -144,35 +150,36 @@ async function enviarCamara(token) {
   } catch (err) {
     console.error("enviar cámara:", err);
     show('<p class="alert error">' + esc("Error de conexión") + '</p>');
-    return false;
+    return "reintentar";
   }
   try {
     j = await r.json();
   } catch (err) {
     console.error("respuesta inválida:", r.status, err);
     show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-    return false;
+    return "reintentar";
   }
   if (!j || typeof j !== "object" || Array.isArray(j)) {
     console.error("cuerpo no objeto:", r.status, j);
     show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-    return false;
+    return "reintentar";
   }
   if (!r.ok || !j.ok) {
     show('<p class="alert error">' + esc(mensajeError(j)) + '</p>');
-    return false;
+    // 4xx es estable: repetir el mismo QR no cambia el resultado.
+    return ESTADOS_TERMINALES.has(r.status) ? "terminal" : "reintentar";
   }
   if (j.tipo === "paquete") {
     if (!j.package) {
       show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-      return false;
+      return "terminal";
     }
     if (j.package.tercero) {
       renderTercero(j.package, resultBody, token);  // reclamo con cédula: la foto ayuda a cotejar
     } else {
       if (!j.residente) {
         show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-        return false;
+        return "terminal";
       }
       renderPaquete(j, resultBody, token);
     }
@@ -182,7 +189,7 @@ async function enviarCamara(token) {
     const v = j.visit;
     if (!v) {
       show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-      return false;
+      return "terminal";
     }
     const quien = v.visitor_nombres
       ? 'Nombres: ' + esc(v.visitor_nombres) + ' · <strong>Apellidos: ' + esc(v.visitor_apellidos) + '</strong> (' + esc(v.visitor_role) + ')'

@@ -44,25 +44,37 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         await lector.pause(true);
       } catch (err) {
         console.error("pausar cámara:", err);
+        // Si la pausa falla, la cámara sigue leyendo este mismo QR: ignorarlo
+        // hasta que el visitante se retire evita reintentos en cada frame.
+        tokenFallido = token;
         procesandoCamara = false;
         return;
       }
-      let exito = false;
+      let resultado = "reintentar";
       try {
-        exito = await enviarCamara(token);
+        resultado = await enviarCamara(token);
       } catch (err) {
         console.error("procesar QR:", err);
         show('<p class="alert error">No se pudo procesar el código. Intenta de nuevo.</p>');
       }
       if (scanner !== lector) return;  // el operador cerró el visor mientras esperaba
-      if (exito) {
-        // El acierto cierra el visor; un fallo cae al reintento de abajo.
+      if (resultado === true) {
+        // El acierto cierra el visor.
         scanner = null;
         reiniciarEstadoCamara();
         await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
         return;
       }
-      // Un fallo no cierra el visor: el mismo QR se ignora hasta retirarlo.
+      if (resultado === "terminal") {
+        // Un 4xx no cambia al repetir: se cierra y se continúa por código corto.
+        scanner = null;
+        reiniciarEstadoCamara();
+        await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+        const entrada = document.getElementById("token-input");
+        if (entrada) entrada.focus();
+        return;
+      }
+      // Un fallo transitorio no cierra el visor: el mismo QR se ignora hasta retirarlo.
       tokenFallido = token;
       clearTimeout(reintentoCamara);
       reintentoCamara = setTimeout(async () => {
