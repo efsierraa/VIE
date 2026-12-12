@@ -160,7 +160,7 @@ pkgGuia.addEventListener("input", () => {
 
 document.getElementById("guia-form").addEventListener("submit", e => {
   e.preventDefault();
-  mostrarOpcionesGuia(pkgGuia.value);
+  if (!mostrarOpcionesGuia(pkgGuia.value)) pkgGuia.focus({preventScroll: true});
 });
 
 escanerAcciones.addEventListener("click", e => {
@@ -439,7 +439,8 @@ async function irAEntregar() {
     enfocarSiguienteEntrega();
     return;
   }
-  mostrarMensajeEscaner(consulta.mensaje, consulta.estado === "terminal");
+  const texto = consulta.estado === "reintentar" ? consulta.mensaje + " Intenta de nuevo." : consulta.mensaje;
+  mostrarMensajeEscaner(texto, consulta.estado === "terminal");
 }
 
 // Lleva el foco a la acción siguiente una vez que el resultado ya está en el DOM
