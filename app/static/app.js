@@ -25,6 +25,9 @@ function resolverElemento(destino) {
 // Escapa un valor para un selector CSS entre comillas dobles. Los valores que
 // usan las páginas (usuario y uuid) ya vienen validados; se escapan igual.
 function selectorAtributo(atributo, valor) {
+  if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+    return "[" + atributo + '="' + CSS.escape(String(valor)) + '"]';
+  }
   const escapado = String(valor).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   return "[" + atributo + '="' + escapado + '"]';
 }
@@ -42,13 +45,14 @@ function enfocarResultado(el) {
   if (typeof el.matches === "function" && !el.matches("button, input, select, textarea, a[href], [tabindex]")) {
     const previo = el.getAttribute("tabindex");
     el.tabIndex = -1;
+    const alPerderFoco = () => { if (quitarTabindex) quitarTabindex(); };
+    el.addEventListener("blur", alPerderFoco, {once: true});
     quitarTabindex = () => {
+      el.removeEventListener("blur", alPerderFoco);
       if (previo === null) el.removeAttribute("tabindex");
       else el.setAttribute("tabindex", previo);
       quitarTabindex = null;
     };
-    // `{once: true}`: si el nodo se elimina antes del blur, el atributo se va con él.
-    el.addEventListener("blur", () => { if (quitarTabindex) quitarTabindex(); }, {once: true});
   }
   try {
     el.focus({preventScroll: true});
@@ -155,7 +159,12 @@ function procesarDestinoPendiente() {
     }
     return;
   }
-  const elemento = irAlResultado(destino, {enfocar: false});
+  let elemento = null;
+  try {
+    elemento = irAlResultado(destino, {enfocar: false});
+  } catch (error) {
+    console.error("ir al destino:", error);
+  }
   if (elemento) {
     // La página que necesita un foco más preciso (p. ej. un botón dentro del
     // resultado) cancela el evento y mueve el foco por su cuenta.
@@ -175,7 +184,7 @@ function procesarDestinoPendiente() {
   const esperarDestino = () => {
     const caja = elemento ? elemento.getBoundingClientRect() : null;
     // Basta una intersección: un destino más alto que la pantalla nunca cabe entero.
-    const visible = caja && caja.top < innerHeight && caja.bottom > 0;
+    const visible = caja && caja.top < window.innerHeight && caja.bottom > 0;
     if (visible || !caja || ++intentos >= 60) {
       restaurarScroll();
       return;
@@ -185,8 +194,8 @@ function procesarDestinoPendiente() {
   requestAnimationFrame(esperarDestino);
 }
 
-window.addEventListener("load", procesarDestinoPendiente, {once: true});
 if (document.readyState === "complete") procesarDestinoPendiente();
+else window.addEventListener("load", procesarDestinoPendiente, {once: true});
 
 // Cerrar el menú flotante al tocar fuera de él
 document.addEventListener("click", (e) => {

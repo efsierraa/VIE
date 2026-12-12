@@ -134,7 +134,7 @@ if (csvForm) {
     const j = await leerJson(r);
     const div = document.getElementById("csv-result");
     if (r.ok && j.ok) {
-      div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + j.creados + '. Actualiza la página para verlas en la lista.</p>' +
+      div.innerHTML = '<p class="alert ok">Cuentas creadas: ' + esc(j.creados) + '. Actualiza la página para verlas en la lista.</p>' +
         (j.errores.length ? '<p class="alert error">' + j.errores.map(esc).join("<br>") + '</p>' : '');
       irAlResultado(div);
     } else {

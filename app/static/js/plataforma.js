@@ -6,6 +6,23 @@ const CLAVE_INVITACION = "vie_invitacion";
 const DESTINO_INVITACION = "#invitacion-box";
 const MENSAJE_ENLACE_COPIADO = "Enlace copiado. Si se pierde, genera uno nuevo.";
 
+function mostrarEstadoInvitacion(texto, clase) {
+  const estado = document.getElementById("invitacion-estado");
+  if (!estado) return null;
+  estado.className = clase;
+  estado.hidden = false;
+  estado.textContent = texto;
+  return estado;
+}
+
+function ocultarEstadoInvitacion() {
+  const estado = document.getElementById("invitacion-estado");
+  if (!estado) return;
+  estado.className = "alert ok";
+  estado.hidden = true;
+  estado.textContent = "";
+}
+
 function idValido(valor) {
   const numero = Number(valor);
   return Number.isInteger(numero) && numero > 0 ? numero : null;
@@ -78,12 +95,7 @@ function mostrarInvitacion(ruta) {
   const caja = document.getElementById("invitacion-box");
   const enlace = document.getElementById("invitacion-url");
   if (!caja || !enlace) return false;
-  const estado = document.getElementById("invitacion-estado");
-  if (estado) {
-    estado.className = "alert ok";
-    estado.hidden = true;
-    estado.textContent = "";
-  }
+  ocultarEstadoInvitacion();
   const ancla = document.createElement("a");
   ancla.className = "link-largo";
   ancla.href = ruta;
@@ -121,12 +133,7 @@ function entregarInvitacion(ruta) {
       alert("No se pudo mostrar el enlace de invitación; genera uno nuevo.");
       return;
     }
-    const estado = document.getElementById("invitacion-estado");
-    if (estado) {
-      estado.className = "alert error";
-      estado.hidden = false;
-      estado.textContent = "Copia el enlace ahora: no se conservará al recargar la página.";
-    }
+    mostrarEstadoInvitacion("Copia el enlace ahora: no se conservará al recargar la página.", "alert error");
     irAlResultado(DESTINO_INVITACION, {enfocar: false});
     const boton = document.getElementById("copiar-invitacion");
     if (boton) boton.focus({preventScroll: true});
@@ -450,9 +457,7 @@ if (botonCopiar) {
     if (caja) caja.dataset.ruta = "";
     if (contenedor) contenedor.textContent = "";
     olvidarPendiente();
-    const estado = document.getElementById("invitacion-estado");
-    if (estado) {
-      estado.className = "alert ok";
+    if (mostrarEstadoInvitacion(MENSAJE_ENLACE_COPIADO, "alert ok")) {
       avisarEnPagina("invitacion-estado", MENSAJE_ENLACE_COPIADO);
     }
   });

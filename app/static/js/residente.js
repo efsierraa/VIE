@@ -4,9 +4,13 @@ const result = document.getElementById("result");
 
 function mostrarPase(j) {
   if (!result) return;
+  const aviso = document.getElementById("result-aviso");
+  if (aviso) {
+    aviso.hidden = true;
+    aviso.textContent = "";
+  }
   // Visible antes de cambiar el contenido para que aria-live lo anuncie.
   result.classList.remove("hidden");
-  const aviso = document.getElementById("result-aviso");
   if (aviso) {
     aviso.hidden = false;
     aviso.textContent = "Pase generado. Código para portería: " + j.visit.short_code + ".";

@@ -62,7 +62,6 @@ function show(html) {
   if (!resultBody || !resultCard) return;
   // Primero visible: la región aria-live solo anuncia lo que cambia a la vista.
   resultCard.classList.remove("hidden");
-  resultBody.innerHTML = "";
   resultBody.innerHTML = html;
   guiarA(resultCard, Boolean(resultBody.querySelector(".alert.ok")));
 }
@@ -189,8 +188,8 @@ async function enviarCamara(token) {
 function confirmarEntrega(box, html, uuid) {
   const cuerpo = resolverElemento(box);
   if (!cuerpo) return;
-  // En portería el resultado vive en la tarjeta #result; en paquetes, en su caja.
-  const card = cuerpo.closest("#result") || cuerpo;
+  // En portería el resultado vive en la tarjeta #result; en paquetes, en su card.
+  const card = cuerpo.closest("#result") || cuerpo.closest("section.card") || cuerpo;
   cuerpo.innerHTML = html;
   card.classList.remove("hidden");
   guiarA(card, true);
