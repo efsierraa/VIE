@@ -5,6 +5,13 @@ let procesandoCamara = false;
 let reintentoCamara = null;
 let tokenFallido = null;
 
+function reiniciarEstadoCamara() {
+  clearTimeout(reintentoCamara);
+  reintentoCamara = null;
+  procesandoCamara = false;
+  tokenFallido = null;
+}
+
 function setMode(m) {
   mode = m;
   document.getElementById("mode-entrada").classList.toggle("active", m === "entrada");
@@ -25,10 +32,7 @@ document.getElementById("token-form").addEventListener("submit", e => {
 
 document.getElementById("btn-cam").addEventListener("click", async () => {
   if (scanner) return;
-  clearTimeout(reintentoCamara);
-  reintentoCamara = null;
-  procesandoCamara = false;
-  tokenFallido = null;
+  reiniciarEstadoCamara();
   try {
     scanner = new Html5Qrcode("reader");
     await scanner.start({facingMode: "environment"}, {fps: 10, qrbox: 250}, async text => {
@@ -52,9 +56,8 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
       }
       if (exito) {
         // El acierto cierra el visor; un fallo cae al reintento de abajo.
-        tokenFallido = null;
         scanner = null;
-        procesandoCamara = false;
+        reiniciarEstadoCamara();
         await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
         return;
       }
@@ -74,11 +77,10 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
   } catch (err) {
     const fallido = scanner;
     scanner = null;
-    procesandoCamara = false;
-    tokenFallido = null;
+    reiniciarEstadoCamara();
     try {
       await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
-    } catch (err) { console.error("cerrar escáner:", err); }
+    } catch (cerrarErr) { console.error("cerrar escáner:", cerrarErr); }
     show('<p class="alert error">No se pudo iniciar la cámara. Usa el código pegado o la entrada manual.</p>');
   }
 });
@@ -88,10 +90,7 @@ document.getElementById("btn-detener-camara").addEventListener("click", async ()
   if (!scanner) return;
   const detector = scanner;
   scanner = null;
-  procesandoCamara = false;
-  tokenFallido = null;
-  clearTimeout(reintentoCamara);
-  reintentoCamara = null;
+  reiniciarEstadoCamara();
   try {
     await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
   } catch (err) {

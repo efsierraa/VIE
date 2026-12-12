@@ -435,7 +435,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
     try {
       await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
     } catch (err) { console.error("cerrar escáner:", err); }
-    box.innerHTML = '<p class="alert error">No se pudo iniciar la cámara. Digita el código del paquete.</p>';
+    box.innerHTML = '<p class="alert error">' + esc(mensajeErrorCamara(err)) + ' Digita el código del paquete.</p>';
   }
 });
 
