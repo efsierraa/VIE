@@ -99,7 +99,9 @@ function detenerCamaraGuia() {
 
 function ocultarAvisoGuia() {
   const aviso = document.getElementById("pkg-guia-aviso");
-  if (aviso) aviso.classList.add("hidden");
+  if (!aviso) return;
+  aviso.classList.add("hidden");
+  aviso.textContent = "";  // que aria-describedby no anuncie un error anterior
 }
 
 function mostrarAvisoGuia(texto) {
@@ -271,7 +273,7 @@ if (btnCamGuia) {
 // Lleva al formulario de registro y enfoca el primer campo que falta.
 function irARegistrar() {
   turnoConsultaEntrega += 1;
-  const guia = String(escanerAcciones.dataset.guia ?? "");
+  const guia = escanerAcciones ? String(escanerAcciones.dataset.guia ?? "") : "";
   if (guia) pkgGuia.value = guia;  // el formulario envía la guía que el panel tiene a la vista
   const esTercero = pkgEsTercero.checked;
   pkgBloqueResidente.classList.toggle("hidden", esTercero);
@@ -463,7 +465,7 @@ async function buscarPaquete(payload) {
 // Busca la guía y deja lista la entrega; si falla, ofrece registrarla sin perderla.
 async function irAEntregar() {
   if (consultandoEntrega) return;  // un segundo clic no lanza otra consulta
-  const guia = String(escanerAcciones.dataset.guia ?? "");  // la guía que muestra el panel
+  const guia = escanerAcciones ? String(escanerAcciones.dataset.guia ?? "") : "";  // la guía que muestra el panel
   if (!guia) {
     mostrarOpcionesGuia("");
     return;
@@ -479,6 +481,8 @@ async function irAEntregar() {
     limpiarMensajeEscaner();  // el aviso anterior solo se retira cuando la respuesta es la vigente
     box.innerHTML = "";  // recién cuando la respuesta es la vigente se toca la caja compartida
     if (consulta.estado === "ok") {
+      // La guía no trae el token del reclamo firmado; el paquete de tercero se
+      // muestra sin ese sello y la entrega se confirma con cédula.
       if (mostrarConsulta(consulta, box, null) === "ok") enfocarSiguienteEntrega();
       return;
     }
