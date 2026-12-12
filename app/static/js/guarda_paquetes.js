@@ -16,6 +16,7 @@ const MAX_GUIA = pkgGuia.hasAttribute("maxlength") && pkgGuia.maxLength > 0 ? pk
 // Contrato con la plantilla: data-ir debe ser uno de estos valores.
 const ACCION_REGISTRAR = "registrar";
 const ACCION_ENTREGAR = "entregar";
+const MSG_ESCANER_INVALIDA = "Respuesta inválida del servidor";
 let debounceId = null;
 let turnoConsultaEntrega = 0;  // invalida consultas de entrega de un estado anterior
 let consultandoEntrega = false;  // un doble clic no repite POST /api/packages/scan
@@ -173,6 +174,8 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false}
     }
     return true;  // los callbacks en vuelo no repiten scroll ni foco
   }
+  const box = document.getElementById("pkg-entrega");
+  if (box) box.innerHTML = "";  // el resultado anterior era de otra guía
   escanerAcciones.classList.remove("hidden");
   if (escanerGuiaTexto) escanerGuiaTexto.textContent = guia;
   escanerAcciones.dataset.guia = guia;
@@ -413,17 +416,17 @@ async function consultarPaquete(payload) {
     j = await r.json();
   } catch (err) {
     console.error("respuesta inválida:", r.status, err);
-    return {estado: esFalloTerminal(r) ? "terminal" : "reintentar", mensaje: MSG_RESPUESTA_INVALIDA};
+    return {estado: esFalloTerminal(r) ? "terminal" : "reintentar", mensaje: MSG_ESCANER_INVALIDA};
   }
   if (!j || typeof j !== "object" || Array.isArray(j)) {
     console.error("cuerpo no objeto:", r.status, j);
-    return {estado: esFalloTerminal(r) ? "terminal" : "reintentar", mensaje: MSG_RESPUESTA_INVALIDA};
+    return {estado: esFalloTerminal(r) ? "terminal" : "reintentar", mensaje: MSG_ESCANER_INVALIDA};
   }
   if (!r.ok || !j.ok) {
     return {estado: esFalloTerminal(r) ? "terminal" : "reintentar", mensaje: mensajeError(j)};
   }
   if (!j.package) {
-    return {estado: "reintentar", mensaje: MSG_RESPUESTA_INVALIDA};
+    return {estado: "reintentar", mensaje: MSG_ESCANER_INVALIDA};
   }
   return {estado: "ok", datos: j};
 }
@@ -449,6 +452,7 @@ function mostrarConsulta(consulta, box, token) {
 }
 
 async function buscarPaquete(payload) {
+  turnoConsultaEntrega += 1;  // la búsqueda por código/QR toma el control de #pkg-entrega
   const box = document.getElementById("pkg-entrega");
   const consulta = await consultarPaquete(payload);
   return mostrarConsulta(consulta, box, payload.token || null);  // el reclamo firmado viaja a la entrega como evidencia
@@ -466,12 +470,12 @@ async function irAEntregar() {
   const box = document.getElementById("pkg-entrega");
   if (!box) return;
   consultandoEntrega = true;
-  box.innerHTML = "";
   limpiarMensajeEscaner();
   try {
     const consulta = await consultarPaquete({guia});
     if (turno !== turnoConsultaEntrega) return;  // otra acción tomó el control mientras esperaba
     if (!escanerAcciones || String(escanerAcciones.dataset.guia ?? "") !== guia) return;  // la guía mostrada ya no es esta
+    box.innerHTML = "";  // recién cuando la respuesta es la vigente se toca la caja compartida
     if (consulta.estado === "ok") {
       if (mostrarConsulta(consulta, box, null) === "ok") enfocarSiguienteEntrega();
       return;
