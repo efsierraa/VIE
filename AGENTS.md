@@ -11,6 +11,18 @@ tocar archivos.
 La claridad no autoriza cambiar hechos, cifras, alcances ni atribuciones. Si falta un
 dato, se marca o se pregunta; no se inventa.
 
+## Issue y PR obligatorios
+
+Ningún cambio se empuja directo a `main`, ni siquiera un arreglo de una línea. Todo cambio
+—código, estilos, documentación, configuración y texto de producto— nace de un issue y
+termina en un PR que lo referencia con `Closes #N` en el cuerpo.
+
+El issue describe el problema o la decisión. El PR lo enlaza y cumple el resto de estas
+reglas: escritura, documentación, revisión y frontend.
+
+Si el cambio es urgente, el issue y el PR se abren igual. La urgencia puede dejar el
+diagnóstico para después, pero no permite saltarse el proceso.
+
 ## Documentación por PR
 
 Toda PR actualiza `README.md`, `docs/`, `.env.example` y, cuando cambia el texto de
