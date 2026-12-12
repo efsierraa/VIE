@@ -40,6 +40,11 @@ no se superponen ni se tocan.
   mostrarse con la misma guía.
 - Guía vacía por submit o por Enter: aviso visible, panel oculto y submit visible.
 - El input de la guía nunca se oculta.
+- **Registrar paquete** y una entrega encontrada limpian el panel del escáner; la
+  guía sigue en el campo y en el resumen, y **Continuar** vuelve. Un error de
+  entrega mantiene el panel visible y también devuelve **Continuar**.
+- **Cambiar** y **Capturar guía** ocultan el panel vigente, enfocan `#pkg-guia` y
+  seleccionan su texto para reemplazarlo al escribir.
 
 ## Resumen de la guía en Registrar paquete
 

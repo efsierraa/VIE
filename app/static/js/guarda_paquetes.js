@@ -161,6 +161,7 @@ if (resumenGuia) {
     const enlace = e.target instanceof Element ? e.target.closest("[data-guia-cambiar]") : null;
     if (!enlace) return;
     e.preventDefault();
+    ocultarOpcionesGuia();  // editar la guía invalida el panel que la mostraba
     irAlResultado(pkgGuia);
     pkgGuia.select();
   });
@@ -192,6 +193,7 @@ function mostrarMensajeEscaner(texto, ofrecerRegistro) {
   escanerMensaje.classList.remove("hidden");
   escanerMensaje.textContent = texto;
   if (btnGuiaRegistrarError) btnGuiaRegistrarError.classList.toggle("hidden", !ofrecerRegistro);
+  mostrarSubmitGuia(true);  // ante un error vuelve la acción manual
 }
 
 // Deja la guía normalizada en el campo, muestra las acciones y detiene la cámara.
@@ -331,7 +333,8 @@ function irARegistrar() {
   turnoConsultaEntrega += 1;
   const guia = escanerAcciones ? String(escanerAcciones.dataset.guia ?? "") : "";
   if (guia) pkgGuia.value = guia;  // el formulario envía la guía que el panel tiene a la vista
-  refrescarResumenGuia();
+  refrescarResumenGuia({anunciar: false});
+  ocultarOpcionesGuia();  // el panel ya cumplió: la guía sigue en el campo y en el resumen
   const esTercero = pkgEsTercero.checked;
   pkgBloqueResidente.classList.toggle("hidden", esTercero);
   pkgBloqueTercero.classList.toggle("hidden", !esTercero);
@@ -345,7 +348,7 @@ function limpiarGuia() {
   pkgGuia.value = "";
   ocultarOpcionesGuia();
   ocultarAvisoGuia();
-  refrescarResumenGuia();
+  refrescarResumenGuia({anunciar: false});  // el resultado del registro ya se anuncia aparte
 }
 
 pkgInput.addEventListener("input", () => {
@@ -541,7 +544,10 @@ async function irAEntregar() {
     if (consulta.estado === "ok") {
       // La guía no trae el token del reclamo firmado; el paquete de tercero se
       // muestra sin ese sello y la entrega se confirma con cédula.
-      if (mostrarConsulta(consulta, box, null) === "ok") enfocarSiguienteEntrega();
+      if (mostrarConsulta(consulta, box, null) === "ok") {
+        ocultarOpcionesGuia();  // el panel ya cumplió; la guía sigue en el campo y en el resumen
+        enfocarSiguienteEntrega();
+      }
       return;
     }
     const texto = consulta.estado === "reintentar" ? consulta.mensaje + ". Pulsa Entregar paquete para intentar de nuevo." : consulta.mensaje;
