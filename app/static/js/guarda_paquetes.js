@@ -86,8 +86,13 @@ function detenerCamaraGuia() {
 }
 
 function usarCodigoGuia(texto) {
-  const limpio = texto.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
+  const limpio = texto.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
   if (!limpio) return;
+  if (limpio.length > 40) {
+    detenerCamaraGuia();
+    alert("El código de barras supera los 40 caracteres de una guía.");
+    return;
+  }
   pkgGuia.value = limpio;  // queda listo para registrar el paquete
   const buscador = document.getElementById("pkg-guia-buscar");
   if (buscador) buscador.value = limpio;  // y para buscar uno ya recibido
@@ -261,7 +266,7 @@ document.getElementById("pkg-scan-form").addEventListener("submit", async e => {
   // corto (≤8 caracteres, sin puntos) se manda como código; el resto, como QR firmado
   const esCorto = raw.length <= 8 && !raw.includes(".");
   const exito = await buscarPaquete(esCorto ? {code: raw.toUpperCase()} : {token: raw});
-  input.value = "";
+  if (input.value.trim() === raw) input.value = "";  // no borra lo que se escribió mientras esperaba
   if (exito) enfocarSiguienteEntrega();
 });
 
@@ -271,7 +276,7 @@ document.getElementById("pkg-guia-form").addEventListener("submit", async e => {
   const guia = input.value.trim();
   if (!guia) return;
   const exito = await buscarPaquete({guia});
-  input.value = "";
+  if (input.value.trim() === guia) input.value = "";
   if (exito) enfocarSiguienteEntrega();
 });
 
@@ -297,6 +302,10 @@ async function buscarPaquete(payload) {
     box.innerHTML = '<p class="alert error">' + esc(j.detail || "Error") + '</p>';
     return false;
   }
+  if (!j.package) {
+    box.innerHTML = '<p class="alert error">Respuesta inválida del servidor</p>';
+    return false;
+  }
   if (j.package.tercero) {
     renderTercero(j.package, box, token);  // reclamo con cédula: la foto ayuda a cotejar
   } else {
@@ -307,8 +316,12 @@ async function buscarPaquete(payload) {
 
 // Lleva el foco a la acción siguiente una vez que el resultado ya está en el DOM
 function enfocarSiguienteEntrega() {
+  const destino = document.getElementById("tercero-cedula") || document.getElementById("btn-entregar");
+  if (!destino) return;
   requestAnimationFrame(() => {
-    llevarA(document.getElementById("tercero-cedula") || document.getElementById("btn-entregar"));
+    const activo = document.activeElement;
+    if (activo && activo.matches("input, textarea, select") && activo.value.trim()) return;  // el operador ya está escribiendo
+    llevarA(destino);
   });
 }
 
@@ -322,12 +335,20 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
   try {
     escanerPkg = new Html5Qrcode("reader-pkg");
     await escanerPkg.start({facingMode: "environment"}, {fps: 10, qrbox: 250}, async text => {
-      if (!escanerPkg || procesandoCamaraPkg) return;
+      const token = text.trim();
+      if (!escanerPkg || !token || procesandoCamaraPkg) return;
+      const lector = escanerPkg;
       procesandoCamaraPkg = true;
-      escanerPkg.pause(true);
+      try {
+        await lector.pause(true);
+      } catch (err) {
+        console.error("pausar cámara:", err);
+        procesandoCamaraPkg = false;
+        return;
+      }
       let exito = false;
       try {
-        exito = await buscarPaquete({token: text.trim()});
+        exito = await buscarPaquete({token});
       } catch (err) {
         console.error("procesar QR de paquete:", err);
         box.innerHTML = '<p class="alert error">No se pudo procesar el código. Intenta de nuevo.</p>';
@@ -335,17 +356,16 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       // Un fallo no cierra el visor: la misma cámara vuelve a leer a los 1,5 s.
       if (!exito) {
         setTimeout(async () => {
-          if (!escanerPkg) { procesandoCamaraPkg = false; return; }
-          try { await escanerPkg.resume(); } catch (err) { console.error("reanudar cámara:", err); }
+          if (escanerPkg !== lector) return;
+          try { await lector.resume(); } catch (err) { console.error("reanudar cámara:", err); }
           finally { procesandoCamaraPkg = false; }
         }, 1500);
         return;
       }
-      const detector = escanerPkg;
       escanerPkg = null;
       procesandoCamaraPkg = false;
       // Solo en éxito: un fallo deja la cámara abierta y no mueve el foco anterior.
-      const cierre = cerrarEscaner(detector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg"});
+      const cierre = cerrarEscaner(lector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
       enfocarSiguienteEntrega();
       await cierre;
     });
@@ -356,9 +376,9 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
     const fallido = escanerPkg;
     escanerPkg = null;
     procesandoCamaraPkg = false;
-    const cierre = cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg"});
+    const cierre = cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
     box.innerHTML = '<p class="alert error">No se pudo iniciar la cámara. Digita el código del paquete.</p>';
-    await cierre;
+    try { await cierre; } catch (err) { console.error("cerrar escáner:", err); }
   }
 });
 
@@ -368,7 +388,7 @@ document.getElementById("btn-detener-camara-pkg").addEventListener("click", asyn
   const detector = escanerPkg;
   escanerPkg = null;
   procesandoCamaraPkg = false;
-  await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg"});
+  await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
 });
 
 document.getElementById("tercero-form").addEventListener("submit", async e => {

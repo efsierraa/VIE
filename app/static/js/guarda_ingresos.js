@@ -27,28 +27,35 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
   try {
     scanner = new Html5Qrcode("reader");
     await scanner.start({facingMode: "environment"}, {fps: 10, qrbox: 250}, async text => {
-      if (!scanner || procesandoCamara) return;
+      const token = text.trim();
+      if (!scanner || !token || procesandoCamara) return;
+      const lector = scanner;
       procesandoCamara = true;
-      scanner.pause(true);
+      try {
+        await lector.pause(true);
+      } catch (err) {
+        console.error("pausar cámara:", err);
+        procesandoCamara = false;
+        return;
+      }
       let exito = false;
       try {
-        exito = await enviarCamara(text.trim());
+        exito = await enviarCamara(token);
       } catch (err) {
         console.error("procesar QR:", err);
         show('<p class="alert error">No se pudo procesar el código. Intenta de nuevo.</p>');
       }
       if (exito) {
         // El acierto cierra el visor; un fallo cae al reintento de abajo.
-        const detector = scanner;
         scanner = null;
         procesandoCamara = false;
-        await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam"});
+        await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
         return;
       }
       // Un fallo no cierra el visor: la misma cámara vuelve a leer a los 1,5 s.
       setTimeout(async () => {
-        if (!scanner) { procesandoCamara = false; return; }
-        try { await scanner.resume(); } catch (err) { console.error("reanudar cámara:", err); }
+        if (scanner !== lector) return;
+        try { await lector.resume(); } catch (err) { console.error("reanudar cámara:", err); }
         finally { procesandoCamara = false; }
       }, 1500);
     });
@@ -59,9 +66,9 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
     const fallido = scanner;
     scanner = null;
     procesandoCamara = false;
-    const cierre = cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam"});
+    const cierre = cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
     show('<p class="alert error">No se pudo iniciar la cámara. Usa el código pegado o la entrada manual.</p>');
-    await cierre;
+    try { await cierre; } catch (err) { console.error("cerrar escáner:", err); }
   }
 });
 
@@ -71,7 +78,7 @@ document.getElementById("btn-detener-camara").addEventListener("click", async ()
   const detector = scanner;
   scanner = null;
   procesandoCamara = false;
-  await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam"});
+  await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
 });
 
 document.getElementById("manual-form").addEventListener("submit", async e => {

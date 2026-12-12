@@ -9,19 +9,37 @@ function resolverElemento(destino) {
   return typeof destino === "string" ? document.querySelector(destino) : destino;
 }
 
-// Cierra la cámara tras un acierto: idempotente, oculta la ✕ y rehabilita «Abrir cámara».
-// El llamador deja su estado de escáner en null. La interfaz se libera antes de
-// esperar a la librería: su stop() puede quedarse pendiente si el escáner estaba pausado.
-async function cerrarEscaner(scanner, {btnDetener, btnAbrir} = {}) {
+// Suelta el stream por el DOM cuando stop() no resuelve; evita dejar la cámara viva.
+function liberarVideo(destino) {
+  const cont = resolverElemento(destino);
+  if (!cont) return;
+  const video = cont.querySelector("video");
+  if (video && video.srcObject) video.srcObject.getTracks().forEach(track => track.stop());
+  cont.innerHTML = "";
+}
+
+// Cierra la cámara tras un acierto: oculta la ✕ y rehabilita «Abrir cámara».
+// El llamador deja su estado de escáner en null. stop() puede quedarse pendiente si
+// el escáner estaba pausado: se espera un segundo y, si no resolvió, se libera el video.
+async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
+  if (scanner) {
+    let detenido = false;
+    try {
+      detenido = await Promise.race([
+        scanner.stop().then(() => true),
+        new Promise(resolve => setTimeout(() => resolve(false), 1000)),
+      ]);
+    } catch (err) { console.error("detener escáner:", err); }
+    if (detenido) {
+      try { scanner.clear(); } catch (err) { console.error("limpiar escáner:", err); }
+    } else {
+      liberarVideo(contenedor);
+    }
+  }
   const detener = resolverElemento(btnDetener);
   const abrir = resolverElemento(btnAbrir);
   if (detener) detener.classList.add("hidden");
   if (abrir) abrir.disabled = false;
-  if (!scanner) return;
-  let detenido = false;
-  try { await scanner.stop(); detenido = true; } catch (err) { console.error("detener escáner:", err); }
-  if (!detenido) return;  // clear() exige stop(): no se llama tras un fallo ya registrado
-  try { scanner.clear(); } catch (err) { console.error("limpiar escáner:", err); }
 }
 
 // Desplaza suavemente y enfoca: si es un contenedor le da tabindex para el teclado
@@ -77,14 +95,14 @@ async function enviarCamara(token) {
     r = await fetch("/api/scan/qr", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token, action: mode})});
   } catch (err) {
     console.error("enviar cámara:", err);
-    show('<p class="alert error">Error de conexión</p>');
+    show('<p class="alert error">' + esc("Error de conexión") + '</p>');
     return false;
   }
   try {
     j = await r.json();
   } catch (err) {
     console.error("respuesta inválida:", err);
-    show('<p class="alert error">Respuesta inválida del servidor</p>');
+    show('<p class="alert error">' + esc("Respuesta inválida del servidor") + '</p>');
     return false;
   }
   if (!r.ok || !j.ok) {
@@ -92,6 +110,10 @@ async function enviarCamara(token) {
     return false;
   }
   if (j.tipo === "paquete") {
+    if (!j.package) {
+      show('<p class="alert error">' + esc("Respuesta inválida del servidor") + '</p>');
+      return false;
+    }
     if (j.package.tercero) {
       renderTercero(j.package, resultBody, token);  // reclamo con cédula: la foto ayuda a cotejar
     } else {
@@ -101,6 +123,10 @@ async function enviarCamara(token) {
     guiarA(resultCard, true);
   } else {
     const v = j.visit;
+    if (!v) {
+      show('<p class="alert error">' + esc("Respuesta inválida del servidor") + '</p>');
+      return false;
+    }
     const quien = v.visitor_nombres
       ? 'Nombres: ' + esc(v.visitor_nombres) + ' · <strong>Apellidos: ' + esc(v.visitor_apellidos) + '</strong> (' + esc(v.visitor_role) + ')'
       : '<strong>' + esc(v.visitor_name) + '</strong> (' + esc(v.visitor_role) + ')';
