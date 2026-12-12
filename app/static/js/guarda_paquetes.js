@@ -146,7 +146,7 @@ function refrescarResumenGuia({anunciar = true} = {}) {
   }
   resumenGuia.append(" ");
   const enlace = document.createElement("a");
-  enlace.href = "#guia-form";
+  enlace.href = formGuia ? "#" + formGuia.id : "";
   enlace.dataset.guiaCambiar = "";
   enlace.textContent = guia ? enlaceCambiar : enlaceCapturar;
   resumenGuia.append(enlace);

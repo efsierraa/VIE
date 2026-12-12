@@ -64,6 +64,7 @@ def test_resumen_de_guia_en_registrar_paquete(client):
     assert "Sin guía capturada" not in js  # el copy se edita solo en la plantilla
     assert "Guía capturada:" not in js
     assert "refrescarResumenGuia({anunciar: false})" in js  # el tecleo no satura la región viva
+    assert '"#guia-form"' not in js  # el destino sale de formGuia.id
 
 
 def test_registro_paquete_residente_sin_bloqueo_html(client):
