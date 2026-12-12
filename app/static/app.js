@@ -212,6 +212,7 @@ function procesarDestinoPendiente() {
   // Respaldo por tiempo: si la pestaña está en segundo plano, rAF no corre.
   const respaldoTiempo = setTimeout(restaurarScroll, 1000);
   const esperarDestino = () => {
+    if (restaurado) return;
     const caja = elemento ? elemento.getBoundingClientRect() : null;
     // Basta una intersección: un destino más alto que la pantalla nunca cabe entero.
     const visible = caja && caja.top < window.innerHeight && caja.bottom > 0;

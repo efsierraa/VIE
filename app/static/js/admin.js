@@ -45,7 +45,7 @@ if (form) {
       // validar_usuario() del backend normaliza a minúsculas; replicarlo evita
       // perder la fila si el formulario llegara con mayúsculas.
       const usuario = String(data.username || "").trim().toLowerCase();
-      recordarDestino(selectorFilaUsuario(usuario));
+      recordarDestino(selectorFilaUsuario(usuario), "#cuentas");
       recordarAviso("Cuenta creada: " + usuario + ".");
       location.reload();
     } else alert(j.detail || "Error creando la cuenta");

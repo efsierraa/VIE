@@ -6,12 +6,13 @@ function mostrarPase(j) {
   if (!result) return;
   const v = j.visit;
   const codigo = v.short_code || "(sin código)";
+  const archivoCodigo = v.short_code || "pase";
   const aviso = ocultarAviso("result-aviso");
   // Visible antes de cambiar el contenido para que aria-live lo anuncie.
   result.classList.remove("hidden");
   if (aviso) {
-    aviso.hidden = false;
     aviso.textContent = "Pase generado. Código para portería: " + codigo + ".";
+    aviso.hidden = false;
   }
   const qr = document.getElementById("qr-img");
   if (qr) qr.src = j.qr_data_uri;
@@ -39,7 +40,7 @@ function mostrarPase(j) {
   if (wa) {
     if (v.visitor_celular) {
       wa.classList.remove("hidden");
-      wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, text, "pase-vie-" + codigo + ".png");
+      wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, text, "pase-vie-" + archivoCodigo + ".png");
     } else {
       wa.classList.add("hidden");
     }
@@ -47,7 +48,7 @@ function mostrarPase(j) {
   const dl = document.getElementById("btn-download");
   if (dl) {
     dl.href = j.qr_data_uri;
-    dl.download = "pase-vie-" + codigo + ".png";
+    dl.download = "pase-vie-" + archivoCodigo + ".png";
   }
   irAlResultado(result);
 }

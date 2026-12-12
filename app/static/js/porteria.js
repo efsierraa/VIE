@@ -185,9 +185,14 @@ async function enviarCamara(token) {
 }
 
 // Cierra una entrega: mensaje, foco y fila del paquete cuando la página recargue.
+let recargaEntrega = null;
 function confirmarEntrega(box, html, uuid) {
   const cuerpo = resolverElemento(box);
-  if (!cuerpo) return;
+  if (!cuerpo) {
+    // La entrega ya quedó registrada: refresca aunque falte la caja de mensaje.
+    setTimeout(() => location.reload(), 2500);
+    return;
+  }
   // En portería el resultado vive en la tarjeta #result; en paquetes, en su caja.
   const card = cuerpo.closest("#result") || cuerpo;
   cuerpo.innerHTML = html;
@@ -204,7 +209,8 @@ function confirmarEntrega(box, html, uuid) {
     history.replaceState(null, "", actual);
     if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete", uuid), "#entregados-hoy");
     else recordarDestino("#entregados-hoy");
-    setTimeout(() => location.reload(), 2500);
+    clearTimeout(recargaEntrega);
+    recargaEntrega = setTimeout(() => location.reload(), 2500);
   }
 }
 

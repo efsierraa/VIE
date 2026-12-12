@@ -77,7 +77,14 @@ async function pedir(url, metodo, cuerpo) {
 async function guardar(url, metodo, cuerpo, destino) {
   const datos = await pedir(url, metodo, cuerpo);
   if (!datos) return null;
-  const valor = typeof destino === "function" ? destino(datos) : destino;
+  let valor = typeof destino === "function" ? null : destino;
+  if (typeof destino === "function") {
+    try {
+      valor = destino(datos);
+    } catch (error) {
+      valor = null;  // la recarga sigue aunque falle el selector
+    }
+  }
   if (valor) recordarDestino(valor);
   // Un filtro de búsqueda activo podría ocultar el resultado: se limpia.
   const actual = new URL(location.href);
@@ -179,7 +186,7 @@ if (pendiente) {
 // app.js ya hizo irAlResultado(..., {enfocar:false}); se cancela para que el
 // foco caiga en el botón que resuelve el resultado.
 document.addEventListener("vie-destino-listo", evento => {
-  if (evento.detail.destino !== DESTINO_INVITACION) return;
+  if (!evento.detail || evento.detail.destino !== DESTINO_INVITACION) return;
   evento.preventDefault();
   const boton = document.getElementById("copiar-invitacion");
   if (boton) boton.focus({preventScroll: true});
