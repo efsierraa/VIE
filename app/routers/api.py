@@ -44,7 +44,14 @@ from app.models import (
     Visit,
     validar_usuario,
 )
-from app.security import sign_package, sign_visit, verify_package_token, verify_token
+from app.security import (
+    QrToken,
+    decode_package_token,
+    decode_visit_token,
+    sign_package,
+    sign_visit,
+    token_within_validity,
+)
 from app.tenancy import exigir_conjunto, objeto_conjunto, usuario_conjunto, validar_codigo
 from app.utils import format_duration, utcnow
 
@@ -108,6 +115,16 @@ def qr_pase_data_uri(token: str, lineas: list[str]) -> str:
     buf = io.BytesIO()
     lienzo.save(buf, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def _token_de_visita_vigente(token: QrToken, visit: Visit) -> bool:
+    """La visita pendiente vence en `expires_at`; una que ya entró conserva el pase
+    para la salida, y la base decide si esa salida todavía procede."""
+    return token_within_validity(
+        token,
+        since=visit.created_at,
+        until=visit.expires_at if visit.status == "pendiente" else None,
+    )
 
 
 def visit_dict(v: Visit) -> dict:
@@ -365,6 +382,8 @@ def visit_pass(
         raise HTTPException(404, "Visita no encontrada")
     if visit.status not in ("pendiente", "dentro"):
         raise HTTPException(400, "Este pase ya fue usado o cancelado")
+    if visit.status == "pendiente" and visit.expires_at <= utcnow():
+        raise HTTPException(400, "QR expirado")
     token = sign_visit(visit.uuid)
     return {
         "ok": True,
@@ -701,16 +720,18 @@ def scan(
     else:
         if not data.token:
             raise HTTPException(400, "Falta el código o el QR")
-        visit_uuid = verify_token(data.token)
-        if visit_uuid is None:
+        token = decode_visit_token(data.token)
+        if token is None:
             raise HTTPException(400, "QR inválido o alterado")
         visit = (
             db.query(Visit)
-            .filter(Visit.uuid == visit_uuid, Visit.conjunto_id == exigir_conjunto(guard))
+            .filter(Visit.uuid == token.uuid, Visit.conjunto_id == exigir_conjunto(guard))
             .first()
         )
         if visit is None:
             raise HTTPException(400, "QR inválido o alterado")
+        if not _token_de_visita_vigente(token, visit):
+            raise HTTPException(400, "QR inválido o fuera de vigencia")
 
     return _procesar_visita(db, guard, visit, data.action)
 
@@ -758,27 +779,31 @@ def escanear_qr(
         raise HTTPException(400, "Falta el QR")
     cid = exigir_conjunto(guard)
 
-    visit_uuid = verify_token(data.token)
-    if visit_uuid is not None:
+    visit_token = decode_visit_token(data.token)
+    if visit_token is not None:
         visit = (
             db.query(Visit)
-            .filter(Visit.uuid == visit_uuid, Visit.conjunto_id == cid)
+            .filter(Visit.uuid == visit_token.uuid, Visit.conjunto_id == cid)
             .first()
         )
         if visit is not None:
             if data.action not in ("entrada", "salida"):
                 raise HTTPException(400, "Acción no válida")
+            if not _token_de_visita_vigente(visit_token, visit):
+                raise HTTPException(400, "QR de visita fuera de vigencia")
             return {**_procesar_visita(db, guard, visit, data.action), "tipo": "visita"}
 
-    pkg_uuid = verify_package_token(data.token)
-    if pkg_uuid is not None:
+    pkg_token = decode_package_token(data.token)
+    if pkg_token is not None:
         pkg = (
             db.query(Package)
-            .filter(Package.uuid == pkg_uuid, Package.conjunto_id == cid)
+            .filter(Package.uuid == pkg_token.uuid, Package.conjunto_id == cid)
             .first()
         )
         if pkg is None:
             raise HTTPException(400, "QR inválido o alterado")
+        if not token_within_validity(pkg_token, since=pkg.created_at):
+            raise HTTPException(400, "QR de paquete fuera de vigencia")
         if pkg.status != "en_porteria":
             raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
         if pkg.tercero:
@@ -1727,12 +1752,14 @@ def escanear_paquete(
     else:
         if not data.token:
             raise HTTPException(400, "Falta el código o el QR del paquete")
-        pkg_uuid = verify_package_token(data.token)
-        if pkg_uuid is None:
+        token = decode_package_token(data.token)
+        if token is None:
             raise HTTPException(400, "QR de paquete inválido o alterado")
-        pkg = db.query(Package).filter(Package.uuid == pkg_uuid, Package.conjunto_id == cid).first()
+        pkg = db.query(Package).filter(Package.uuid == token.uuid, Package.conjunto_id == cid).first()
         if pkg is None:
             raise HTTPException(400, "QR de paquete inválido o alterado")
+        if not token_within_validity(token, since=pkg.created_at):
+            raise HTTPException(400, "QR de paquete fuera de vigencia")
     if pkg.status != "en_porteria":
         raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
     if pkg.tercero:
@@ -2106,8 +2133,14 @@ def entregar_paquete(
     if pkg.status != "en_porteria":
         raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
     token = (data.token or "").strip() if data else ""
-    if token and verify_package_token(token) != pkg.uuid:
-        raise HTTPException(400, "QR de paquete inválido o alterado: no se puede entregar")
+    if token:
+        token_firmado = decode_package_token(token)
+        if (
+            token_firmado is None
+            or token_firmado.uuid != pkg.uuid
+            or not token_within_validity(token_firmado, since=pkg.created_at)
+        ):
+            raise HTTPException(400, "QR de paquete inválido, alterado o fuera de vigencia: no se puede entregar")
     es_seguro = bool(token) and not pkg.tercero
     metodo = "qr" if es_seguro else ("busqueda" if pkg.tercero else "codigo")
     if pkg.tercero:

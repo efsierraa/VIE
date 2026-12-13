@@ -25,7 +25,7 @@ Para VIE el marco de referencia práctico es doble:
 | Claves con hash bcrypt (nunca en texto plano) | `app/auth.py` | CC6.1 |
 | Sesiones firmadas: HttpOnly, SameSite=Lax, Secure en producción, expiración 12 h; atadas a una huella de la clave para invalidarlas al cambiarla | `app/auth.py` | CC6.1 |
 | Autorización por rol (admin/guarda/residente/piscina) y por propietario del recurso — sin IDOR: residente solo accede a sus visitas/paquetes; el rol piscina solo registra entradas y salidas del área común | `app/auth.py`, routers | CC6.2, CC6.3 |
-| QR firmados con HMAC; **sal separada por dominio** (visita ≠ paquete); un solo uso verificado en BD; vigencia en BD, no en el papel | `app/security.py`, `api.py` | CC6.1, CC6.7 |
+| QR firmados con HMAC; **sal separada por dominio** (visita ≠ paquete); un solo uso verificado en BD; vigencia en BD, no en el papel; **marca de tiempo de emisión validada** contra la vida del registro (margen de reloj de 5 min) | `app/security.py`, `api.py` | CC6.1, CC6.7 |
 | Consultas parametrizadas con ORM (sin inyección SQL); SQL crudo solo en migraciones con cadenas fijas | `app/database.py`, `main.py` | CC7.1 |
 | HTTPS obligatorio (Render) + cookies Secure en producción + TLS hacia la base (Neon `sslmode=require`) | `render.yaml`, `database.py` | CC6.6 |
 | Datos mínimos: identificación del visitante opcional; visitantes no crean cuentas; el rol piscina se crea sin torre ni apartamento | `api.py` | C8.1 (privacidad) |
