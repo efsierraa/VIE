@@ -142,7 +142,8 @@ if (paseHistorialCard) {
     // El QR define el alto de la tarjeta: se lleva la vista cuando ya tiene tamaño,
     // solo si sigue siendo el mismo pase y la tarjeta está abierta.
     const alTerminarImagen = () => {
-      if (pedido === paseHistorialPedido && !paseHistorialCard.classList.contains("hidden")) irAlResultado(paseHistorialCard);
+      const visible = !paseHistorialCard.classList.contains("hidden") && !paseHistorialCard.classList.contains("desvaneciendo");
+      if (pedido === paseHistorialPedido && visible) irAlResultado(paseHistorialCard);
     };
     if (paseHistorialImg.decode) paseHistorialImg.decode().then(alTerminarImagen, alTerminarImagen);
     else alTerminarImagen();
@@ -154,7 +155,9 @@ if (paseHistorialCard) {
     try {
       const j = await pedirPaseHistorial(url);
       if (pedido !== paseHistorialPedido) return;
-      mostrarPaseHistorial(armarPase(j), pedido);
+      const pase = armarPase(j);
+      if (!pase || !pase.qr) throw new Error("El servidor no devolvió el QR. Inténtalo de nuevo.");
+      mostrarPaseHistorial(pase, pedido);
     } catch (error) {
       if (pedido !== paseHistorialPedido) return;
       alert(error.message || "No se pudo abrir el QR");
@@ -190,16 +193,20 @@ if (paseHistorialCard) {
     abrirPaseHistorial("/api/packages/" + btn.dataset.verqrHistPaquete + "/pass", j => {
       const p = j.package;
       const codigo = p.short_code || "";
-      const destinatario = (p.nombre_tercero || btn.dataset.destinatario || "").trim();
+      const destinatario = p.tercero ? (p.nombre_tercero || "").trim() : "";
       let texto = "Tienes un paquete en portería (VIE)\n";
       if (destinatario && destinatario !== "—") texto += "Destinatario: " + destinatario + "\n";
       if (codigo) texto += "Código: " + codigo + "\n";
-      texto += "Presenta este QR y tu cédula para reclamarlo.";
+      texto += p.tercero
+        ? "Presenta este QR y tu cédula para reclamarlo."
+        : "Presenta este QR en portería para reclamarlo.";
       return {
         titulo: "QR de reclamo del paquete",
         qr: j.qr_data_uri,
         codigo: codigo,
-        nota: "Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula.",
+        nota: p.tercero
+          ? "Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula."
+          : "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: este QR es su evidencia de entrega.",
         avisoTercero: p.tercero,
         nombreArchivo: "paquete-vie-" + (codigo || "paquete") + ".png",
         texto: texto,
