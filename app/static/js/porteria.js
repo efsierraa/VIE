@@ -221,7 +221,7 @@ function crearDialogoEntregaSinQr() {
     // El nodo cacheado salió del DOM: resuelve el pendiente y crea otro.
     const pendiente = resolverEntregaSinQr;
     resolverEntregaSinQr = null;
-    focoAntesEntregaSinQr = null;
+    restaurarFocoEntregaSinQr();
     dialogoEntregaSinQr = null;
     if (pendiente) pendiente(false);
   }
