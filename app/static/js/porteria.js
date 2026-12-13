@@ -418,8 +418,10 @@ function renderTercero(p, box, token) {
     '<p>' + quien +
     (p.description ? '<br>' + esc(p.description) : '') + '</p>' +
     (token ? '<p class="hint">QR de paquete registrado manualmente: alternativa, no entrega segura. Coteja la cédula.</p>' : '') +
+    '<div class="form">' +
     '<label>Cédula de quien reclama (se cotejan nombres y apellidos con la cédula física)' +
     '<input id="tercero-cedula" maxlength="30" inputmode="numeric" autocomplete="off"></label>' +
+    '</div>' +
     '<button id="btn-entregar" type="button">Marcar entregado</button>';
   const cedulaInput = box.querySelector("#tercero-cedula");
   const botonEntregar = box.querySelector("#btn-entregar");
