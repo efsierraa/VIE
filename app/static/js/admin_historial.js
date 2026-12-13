@@ -118,8 +118,11 @@ if (paseHistorialCard) {
     paseHistorialDescargar.href = pase.qr;
     paseHistorialDescargar.download = pase.nombreArchivo;
     paseHistorialWa.onclick = () => enviarPaseWhatsapp(pase.qr, pase.texto, pase.nombreArchivo);
-    // El QR define el alto de la tarjeta: se lleva la vista cuando ya tiene tamaño.
-    const alTerminarImagen = () => irAlResultado(paseHistorialCard);
+    // El QR define el alto de la tarjeta: se lleva la vista cuando ya tiene tamaño,
+    // salvo que la hayan cerrado mientras cargaba.
+    const alTerminarImagen = () => {
+      if (!paseHistorialCard.classList.contains("hidden")) irAlResultado(paseHistorialCard);
+    };
     if (paseHistorialImg.decode) paseHistorialImg.decode().then(alTerminarImagen, alTerminarImagen);
     else alTerminarImagen();
   }
@@ -135,7 +138,9 @@ if (paseHistorialCard) {
       "Asunto: " + v.subject + "\n" +
       "Torre " + v.tower + " — Apto " + v.apartment + "\n";
     if (codigo) texto += "Código para portería: " + codigo + "\n";
-    texto += "Un solo uso.";
+    texto += v.status === "dentro"
+      ? "La visita ya ingresó; el QR sirve para marcar la salida."
+      : "Un solo uso.";
     mostrarPaseHistorial({
       titulo: "Pase de la visita",
       qr: j.qr_data_uri,
