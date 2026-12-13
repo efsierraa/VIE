@@ -70,7 +70,7 @@
   <div class="table-wrap">
   {% if visits %}
   <table>
-    <thead><tr><th>Visitante</th><th>Asunto</th><th>Destino</th><th>Autorizó</th><th>Estado</th><th>Entrada</th><th>Salida</th><th>Duración</th><th>Registró</th><th></th></tr></thead>
+    <thead><tr><th>Visitante</th><th>Asunto</th><th>Destino</th><th>Autorizó</th><th>Estado</th><th>Entrada</th><th>Salida</th><th>Duración</th><th>Registró</th><th><span class="solo-lector">Acciones</span></th></tr></thead>
     <tbody>
     {% for v in visits %}
     <tr>
@@ -83,7 +83,7 @@
       <td>{{ v.exit_at|dt }}</td>
       <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>
       <td>{{ names.get(v.entry_guard_id, "—") }}</td>
-      <td>{% if v.manual %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr-hist-visita="{{ v.uuid }}">Ver QR</button> {% endif %}{% if v.manual %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -108,7 +108,7 @@
   <div class="table-wrap">
   {% if paquetes_hist %}
   <table>
-    <thead><tr><th>Paquete</th><th>Entregado a</th><th>Estado</th><th>Recibido</th><th>Entregado</th><th>Confirmado</th><th>Entregó</th></tr></thead>
+    <thead><tr><th>Paquete</th><th>Entregado a</th><th>Estado</th><th>Recibido</th><th>Entregado</th><th>Confirmado</th><th>Entregó</th><th><span class="solo-lector">Acciones</span></th></tr></thead>
     <tbody>
     {% for item in paquetes_hist %}
     <tr>
@@ -119,7 +119,7 @@
       <td>{{ item.p.delivered_at|dt }}</td>
       <td>{{ item.p.confirmed_at|dt }}</td>
       <td>{{ item.entrego }}</td>
-      <td>{% if item.p.tercero and item.p.status != "cancelado" %}<button class="small" data-asignar="{{ item.p.uuid }}" data-nombre="{{ item.p.nombre_tercero }}">Asignar a residente</button>{% endif %} {% if item.p.tercero and item.p.status == "en_porteria" %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">Editar</button>{% endif %} {% if item.p.status == "disputa" and not item.p.resuelta_porteria %}<button class="small" data-resolver="{{ item.p.uuid }}">Resolver disputa</button>{% if item.p.resuelta_residente %}<br><small class="auto">El residente ya aceptó</small>{% endif %}{% endif %}</td>
+      <td>{% if item.p.status == "en_porteria" %}<button class="small" data-verqr-hist-paquete="{{ item.p.uuid }}">Ver QR</button> {% endif %}{% if item.p.tercero and item.p.status != "cancelado" %}<button class="small" data-asignar="{{ item.p.uuid }}" data-nombre="{{ item.p.nombre_tercero }}">Asignar a residente</button>{% endif %} {% if item.p.tercero and item.p.status == "en_porteria" %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">Editar</button>{% endif %} {% if item.p.status == "disputa" and not item.p.resuelta_porteria %}<button class="small" data-resolver="{{ item.p.uuid }}">Resolver disputa</button>{% if item.p.resuelta_residente %}<br><small class="auto">El residente ya aceptó</small>{% endif %}{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -205,6 +205,19 @@
   {% else %}
   <p class="hint">No se han editado registros.</p>
   {% endif %}
+</section>
+
+<section id="pase-historial-card" class="card hidden" role="status" aria-live="polite">
+  <button type="button" class="cerrar-tarjeta" data-cerrar="pase-historial-card" aria-label="Cerrar">✕</button>
+  <h2 id="pase-historial-titulo"></h2>
+  <div class="qr-box"><img id="pase-historial-img" alt=""></div>
+  <p class="short-code">Código: <strong id="pase-historial-codigo"></strong></p>
+  <p class="hint" id="pase-historial-nota"></p>
+  <p class="alert alerta hidden" id="pase-historial-tercero">La entrega se hace con cédula: el QR de un paquete de no registrado identifica el paquete, no es una entrega segura.</p>
+  <div class="row">
+    <button id="pase-historial-wa" type="button">Enviar por WhatsApp</button>
+    <a id="pase-historial-descargar" class="button" download="pase-vie.png">Descargar QR</a>
+  </div>
 </section>
 
 <section id="edit-visita-card" class="card hidden">

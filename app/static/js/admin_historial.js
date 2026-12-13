@@ -95,3 +95,134 @@ document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener
     alert(j.detail || "Error resolviendo la disputa");
   }
 }));
+
+// Ver y reenviar desde el historial el pase de una visita o el QR de un paquete.
+// Una sola tarjeta compartida; el botón de WhatsApp no depende del celular.
+const paseHistorialCard = document.getElementById("pase-historial-card");
+if (paseHistorialCard) {
+  const paseHistorialTitulo = document.getElementById("pase-historial-titulo");
+  const paseHistorialImg = document.getElementById("pase-historial-img");
+  const paseHistorialCodigo = document.getElementById("pase-historial-codigo");
+  const paseHistorialNota = document.getElementById("pase-historial-nota");
+  const paseHistorialTercero = document.getElementById("pase-historial-tercero");
+  const paseHistorialWa = document.getElementById("pase-historial-wa");
+  const paseHistorialDescargar = document.getElementById("pase-historial-descargar");
+  let paseHistorialPedido = 0;
+
+  // La tarjeta nunca comparte un pase viejo: se oculta y se limpia antes de pedir otro.
+  function ocultarPaseHistorial() {
+    paseHistorialCard.classList.add("hidden");
+    paseHistorialWa.onclick = null;
+    paseHistorialDescargar.removeAttribute("href");
+    paseHistorialDescargar.removeAttribute("download");
+    paseHistorialImg.removeAttribute("src");
+    paseHistorialImg.alt = "";
+    paseHistorialTitulo.textContent = "";
+    paseHistorialCodigo.textContent = "";
+    paseHistorialNota.textContent = "";
+    paseHistorialTercero.classList.add("hidden");
+  }
+
+  async function pedirPaseHistorial(url) {
+    let r;
+    try {
+      r = await fetch(url);
+    } catch (error) {
+      throw new Error("No se pudo conectar. Revisa la conexión e inténtalo de nuevo.");
+    }
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) return j;
+    throw new Error(j.detail || "No se pudo abrir el QR");
+  }
+
+  function mostrarPaseHistorial(pase, pedido) {
+    // El contenido va primero y la tarjeta se muestra al final, para que aria-live
+    // anuncie el pase completo.
+    paseHistorialTitulo.textContent = pase.titulo;
+    paseHistorialImg.src = pase.qr;
+    paseHistorialImg.alt = pase.titulo;
+    paseHistorialCodigo.textContent = pase.codigo || "(sin código)";
+    paseHistorialNota.textContent = pase.nota;
+    paseHistorialTercero.classList.toggle("hidden", !pase.avisoTercero);
+    paseHistorialDescargar.href = pase.qr;
+    paseHistorialDescargar.download = pase.nombreArchivo;
+    paseHistorialWa.onclick = () => enviarPaseWhatsapp(pase.qr, pase.texto, pase.nombreArchivo);
+    paseHistorialCard.classList.remove("hidden");
+    // El QR define el alto de la tarjeta: se lleva la vista cuando ya tiene tamaño,
+    // solo si sigue siendo el mismo pase y la tarjeta está abierta.
+    const alTerminarImagen = () => {
+      const visible = !paseHistorialCard.classList.contains("hidden") && !paseHistorialCard.classList.contains("desvaneciendo");
+      if (pedido === paseHistorialPedido && visible) irAlResultado(paseHistorialCard);
+    };
+    if (paseHistorialImg.decode) paseHistorialImg.decode().then(alTerminarImagen, alTerminarImagen);
+    else alTerminarImagen();
+  }
+
+  async function abrirPaseHistorial(url, armarPase) {
+    const pedido = ++paseHistorialPedido;
+    ocultarPaseHistorial();
+    try {
+      const j = await pedirPaseHistorial(url);
+      if (pedido !== paseHistorialPedido) return;
+      const pase = armarPase(j);
+      if (!pase || !pase.qr) throw new Error("El servidor no devolvió el QR. Inténtalo de nuevo.");
+      mostrarPaseHistorial(pase, pedido);
+    } catch (error) {
+      if (pedido !== paseHistorialPedido) return;
+      alert(error.message || "No se pudo abrir el QR");
+    }
+  }
+
+  document.querySelectorAll("[data-verqr-hist-visita]").forEach(btn => btn.addEventListener("click", () => {
+    abrirPaseHistorial("/api/visits/" + btn.dataset.verqrHistVisita + "/pass", j => {
+      const v = j.visit;
+      if (!v) throw new Error("El servidor no devolvió la visita. Inténtalo de nuevo.");
+      const codigo = v.short_code || "";
+      let texto = "Pase de ingreso VIE\n" +
+        "Visitante: " + v.visitor_name + "\n" +
+        "Asunto: " + v.subject + "\n" +
+        "Torre " + v.tower + " — Apto " + v.apartment + "\n";
+      if (codigo) texto += "Código para portería: " + codigo + "\n";
+      texto += v.status === "dentro"
+        ? "La visita ya ingresó; el QR sirve para marcar la salida."
+        : "Un solo uso.";
+      return {
+        titulo: "Pase de la visita",
+        qr: j.qr_data_uri,
+        codigo: codigo,
+        nota: v.status === "dentro"
+          ? "La visita ya ingresó: el QR sigue sirviendo para marcar la salida."
+          : "Muéstralo o reenvíalo al visitante mientras la visita esté activa.",
+        nombreArchivo: "pase-vie-" + (codigo || "pase") + ".png",
+        texto: texto,
+      };
+    });
+  }));
+
+  document.querySelectorAll("[data-verqr-hist-paquete]").forEach(btn => btn.addEventListener("click", () => {
+    abrirPaseHistorial("/api/packages/" + btn.dataset.verqrHistPaquete + "/pass", j => {
+      const p = j.package;
+      if (!p) throw new Error("El servidor no devolvió el paquete. Inténtalo de nuevo.");
+      const codigo = p.short_code || "";
+      const destinatario = p.tercero ? (p.nombre_tercero || "").trim() : "";
+      let texto = "Tienes un paquete en portería (VIE)\n";
+      if (destinatario && destinatario !== "—") texto += "Destinatario: " + destinatario + "\n";
+      if (p.tower && p.apartment) texto += "T" + p.tower + " · " + p.apartment + "\n";
+      if (codigo) texto += "Código: " + codigo + "\n";
+      texto += p.tercero
+        ? "Presenta este QR y tu cédula para reclamarlo."
+        : "Presenta este QR en portería para reclamarlo.";
+      return {
+        titulo: "QR de reclamo del paquete",
+        qr: j.qr_data_uri,
+        codigo: codigo,
+        nota: p.tercero
+          ? "Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula."
+          : "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: este QR es su evidencia de entrega.",
+        avisoTercero: p.tercero,
+        nombreArchivo: "paquete-vie-" + (codigo || "paquete") + ".png",
+        texto: texto,
+      };
+    });
+  }));
+}

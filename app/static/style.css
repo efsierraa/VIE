@@ -303,6 +303,7 @@ dialog.dialogo-entrega .row { margin-top: 1rem; }
 .alert { padding: 0.6rem 0.8rem; border-radius: 8px; font-weight: 500; }
 .alert.error { background: var(--error-suave); color: var(--error); }
 .alert.ok { background: var(--ok-suave); color: var(--ok); }
+.alert.alerta { background: var(--alerta-suave); color: #8d6e00; border: 1px dashed var(--alerta); }
 
 /* Enlace de invitación: una sola línea larga que debe caber sin romper el layout */
 .link-largo { word-break: break-all; }
