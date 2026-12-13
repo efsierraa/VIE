@@ -14,6 +14,7 @@ def test_visita_con_dos_campos(client):
             "subject": "visita familiar",
             "visitor_role": "visitante",
             "hours": 4,
+            "visitor_celular": "300 123 4567",
         },
     )
     assert r.status_code == 200
@@ -27,7 +28,7 @@ def test_visita_solo_con_nombre_completo_compat(client):
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_name": "Cliente Antiguo", "subject": "x", "visitor_role": "visitante", "hours": 4},
+        json={"visitor_name": "Cliente Antiguo", "subject": "x", "visitor_role": "visitante", "hours": 4, "visitor_celular": "300 123 4567"},
     )
     assert r.status_code == 200
     v = r.json()["visit"]
@@ -39,7 +40,7 @@ def test_dos_campos_incompletos_rechazados(client):
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_nombres": "Solo Nombres", "subject": "x", "visitor_role": "visitante", "hours": 4},
+        json={"visitor_nombres": "Solo Nombres", "subject": "x", "visitor_role": "visitante", "hours": 4, "visitor_celular": "300 123 4567"},
     )
     assert r.status_code == 400
     assert "separados" in r.json()["detail"]
@@ -56,6 +57,7 @@ def test_entrada_manual_con_dos_campos(client):
             "visitor_role": "domiciliario",
             "tower": "3",
             "apartment": "301",
+            "visitor_celular": "300 123 4567",
         },
     )
     assert r.status_code == 200
@@ -112,6 +114,7 @@ def test_escaneo_muestra_nombres_y_apellidos(client):
             "subject": "x",
             "visitor_role": "visitante",
             "hours": 4,
+            "visitor_celular": "300 123 4567",
         },
     )
     visit = r.json()["visit"]

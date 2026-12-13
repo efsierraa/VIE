@@ -68,7 +68,7 @@ def _datos_de_prueba(client):
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_name": "Visita Filtrada", "subject": "asunto de visita", "visitor_role": "visitante", "hours": 4},
+        json={"visitor_name": "Visita Filtrada", "subject": "asunto de visita", "visitor_role": "visitante", "hours": 4, "visitor_celular": "300 123 4567"},
     )
     assert r.status_code == 200
     login(client, "guarda1")

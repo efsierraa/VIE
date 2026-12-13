@@ -159,7 +159,7 @@ class Visit(Base):
     visitor_name = Column(String(120), nullable=False)  # "Nombres Apellidos" para mostrar y buscar
     visitor_nombres = Column(String(80))  # dos campos claros: nombres y apellidos por separado
     visitor_apellidos = Column(String(80))
-    visitor_celular = Column(String(20))  # opcional: contacto y recordatorios; no decide el botón de WhatsApp
+    visitor_celular = Column(String(20))  # obligatorio para crear/editar visitas activas; nullable por las históricas
     subject = Column(String(200), nullable=False)
     id_number = Column(String(30))
     visitor_role = Column(String(20), nullable=False)  # visitante | domiciliario

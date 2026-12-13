@@ -22,7 +22,7 @@ def test_qr_de_visita_lleva_leyenda_incrustada(client):
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_nombres": "Leyenda", "visitor_apellidos": "Incrusta", "subject": "x", "visitor_role": "visitante", "hours": 4},
+        json={"visitor_nombres": "Leyenda", "visitor_apellidos": "Incrusta", "subject": "x", "visitor_role": "visitante", "hours": 4, "visitor_celular": "300 123 4567"},
     )
     j = r.json()
 
@@ -36,7 +36,7 @@ def test_qr_manual_lleva_validez_1_hora_en_la_leyenda(client):
     login(client, "guarda1")
     r = client.post(
         "/api/visits/manual",
-        json={"visitor_nombres": "Manual", "visitor_apellidos": "Leyenda", "subject": "x", "visitor_role": "visitante", "tower": "2", "apartment": "201"},
+        json={"visitor_nombres": "Manual", "visitor_apellidos": "Leyenda", "subject": "x", "visitor_role": "visitante", "tower": "2", "apartment": "201", "visitor_celular": "300 123 4567"},
     )
     j = r.json()
     import qrcode
@@ -125,7 +125,7 @@ def _boton(html: str, ident: str) -> str:
 
 
 def test_boton_whatsapp_visible_sin_celular(client):
-    """Las plantillas no esconden el botón: el celular es un dato opcional."""
+    """Las plantillas no esconden el botón: el celular no decide la visibilidad."""
     login(client, "residente1")
     assert "hidden" not in _boton(client.get("/residente").text, "btn-wa")
 

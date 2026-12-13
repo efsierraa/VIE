@@ -10,7 +10,7 @@ from app.utils import utcnow
 def _crear_visita(client, nombre="Juan Pérez"):
     r = client.post(
         "/api/visits",
-        json={"visitor_name": nombre, "subject": "visita familiar", "visitor_role": "visitante", "hours": 12},
+        json={"visitor_name": nombre, "subject": "visita familiar", "visitor_role": "visitante", "hours": 12, "visitor_celular": "300 123 4567"},
     )
     assert r.status_code == 200, r.json()
     return r.json()
@@ -82,6 +82,7 @@ def test_entrada_manual(client):
             "visitor_role": "domiciliario",
             "tower": "3",
             "apartment": "301",
+            "visitor_celular": "300 123 4567",
         },
     )
     assert r.status_code == 200

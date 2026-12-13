@@ -5,7 +5,7 @@ def test_codigo_corto_flujo_completo(client):
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_name": "Visita con Código", "subject": "visita", "visitor_role": "visitante", "hours": 4},
+        json={"visitor_name": "Visita con Código", "subject": "visita", "visitor_role": "visitante", "hours": 4, "visitor_celular": "300 123 4567"},
     )
     assert r.status_code == 200
     j = r.json()
@@ -55,6 +55,7 @@ def test_entrada_manual_genera_codigo_para_salida(client):
             "visitor_role": "domiciliario",
             "tower": "5",
             "apartment": "502",
+            "visitor_celular": "300 123 4567",
         },
     )
     assert r.status_code == 200

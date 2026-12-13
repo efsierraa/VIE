@@ -23,6 +23,7 @@ def _visita_manual(client, nombres="Digita", apellidos="Dedo") -> dict:
             "visitor_role": "visitante",
             "tower": "2",
             "apartment": "201",
+            "visitor_celular": "300 123 4567",
         },
     )
     assert r.status_code == 200
@@ -40,6 +41,7 @@ def test_guarda_edita_su_visita_en_gracia(client):
             "visitor_role": "domiciliario",
             "tower": "2",
             "apartment": "205",
+            "visitor_celular": "300 123 4567",
         },
     )
     assert r.status_code == 200
@@ -73,6 +75,7 @@ def test_guarda_fuera_de_gracia_rechazado(client):
             "visitor_role": "visitante",
             "tower": "2",
             "apartment": "201",
+            "visitor_celular": "300 123 4567",
         },
     )
     assert r.status_code == 400
@@ -99,6 +102,7 @@ def test_guarda_no_edita_lo_ajeno(client):
             "visitor_role": "visitante",
             "tower": "2",
             "apartment": "201",
+            "visitor_celular": "300 123 4567",
         },
     )
     assert r.status_code == 403
@@ -122,6 +126,7 @@ def test_admin_edita_a_voluntad(client):
             "visitor_role": "visitante",
             "tower": "9",
             "apartment": "901",
+            "visitor_celular": "300 123 4567",
         },
     )
     assert r.status_code == 200
@@ -132,7 +137,7 @@ def test_visita_de_residente_no_editable(client):
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_nombres": "Residente", "visitor_apellidos": "Crea", "subject": "x", "visitor_role": "visitante", "hours": 4},
+        json={"visitor_nombres": "Residente", "visitor_apellidos": "Crea", "subject": "x", "visitor_role": "visitante", "hours": 4, "visitor_celular": "300 123 4567"},
     )
     visit = r.json()["visit"]
     for quien in ("guarda1", "admin1"):
@@ -146,6 +151,7 @@ def test_visita_de_residente_no_editable(client):
                 "visitor_role": "visitante",
                 "tower": "1",
                 "apartment": "101",
+                "visitor_celular": "300 123 4567",
             },
         )
         assert r.status_code == 404  # las visitas de residente no se editan aquí
@@ -226,6 +232,7 @@ def test_campos_invalidos_rechazados(client):
             "visitor_role": "visitante",
             "tower": "2",
             "apartment": "201",
+            "visitor_celular": "300 123 4567",
         },
     )
     assert r.status_code == 400
@@ -244,6 +251,7 @@ def test_control_de_ediciones_en_admin(client):
             "visitor_role": "visitante",
             "tower": "2",
             "apartment": "201",
+            "visitor_celular": "300 123 4567",
         },
     )
 

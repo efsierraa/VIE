@@ -73,9 +73,9 @@
     </div>
     <label>Asunto <input name="subject" required></label>
     <label>Identificación (opcional) <input name="id_number"></label>
-    <label>Celular (opcional)
-      <input name="visitor_celular" inputmode="tel" placeholder="Ej: 300 123 4567" aria-describedby="guarda-celular-ayuda">
-      <span class="campo-ayuda" id="guarda-celular-ayuda">Se guarda para contacto y recordatorios; no hace falta para enviar el pase.</span>
+    <label>Celular del visitante (WhatsApp)
+      <input name="visitor_celular" inputmode="tel" autocomplete="tel" required placeholder="Ej: 300 123 4567" aria-describedby="guarda-celular-ayuda">
+      <span class="campo-ayuda" id="guarda-celular-ayuda">Obligatorio para enviar el pase; debe ser un móvil con WhatsApp.</span>
     </label>
     <label>Rol
       <select name="visitor_role">
@@ -109,7 +109,7 @@
       <td>{{ v.exit_at|dt }}{% if v.salida_auto %}<br><small class="auto">salida automática</small>{% endif %}</td>
       <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>
       <td>{{ names.get(v.entry_guard_id, "—") }}</td>
-      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">Ver QR</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}">Editar</button>{% endif %}</td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">Ver QR</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -137,7 +137,10 @@
     </div>
     <label>Asunto <input id="edit-v-asunto" required maxlength="120"></label>
     <label>Identificación (opcional) <input id="edit-v-id" maxlength="30"></label>
-    <label>Celular (opcional) <input id="edit-v-cel" maxlength="20" inputmode="tel"></label>
+    <label>Celular del visitante (WhatsApp)
+      <input id="edit-v-cel" maxlength="20" inputmode="tel" autocomplete="tel" aria-describedby="edit-v-cel-ayuda">
+      <span class="campo-ayuda" id="edit-v-cel-ayuda">Obligatorio mientras la visita esté activa; debe ser un móvil con WhatsApp.</span>
+    </label>
     <label>Rol
       <select id="edit-v-rol">
         <option value="visitante">Visitante</option>

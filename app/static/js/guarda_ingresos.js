@@ -171,7 +171,9 @@ if (editCard && editForm) {
     document.getElementById("edit-v-apellidos").value = btn.dataset.apellidos || "";
     document.getElementById("edit-v-asunto").value = btn.dataset.asunto || "";
     document.getElementById("edit-v-id").value = btn.dataset.idnum || "";
-    document.getElementById("edit-v-cel").value = btn.dataset.cel || "";
+    const editCel = document.getElementById("edit-v-cel");
+    editCel.value = btn.dataset.cel || "";
+    editCel.required = ["pendiente", "dentro"].includes(btn.dataset.estado);
     document.getElementById("edit-v-rol").value = btn.dataset.rol || "visitante";
     document.getElementById("edit-v-torre").value = btn.dataset.torre || "";
     document.getElementById("edit-v-apto").value = btn.dataset.apto || "";

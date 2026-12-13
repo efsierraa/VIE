@@ -17,7 +17,7 @@ def _visita_dentro_vencida(client, nombre="Olvidada", horas=2) -> dict:
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_name": nombre, "subject": "x", "visitor_role": "visitante", "hours": horas},
+        json={"visitor_name": nombre, "subject": "x", "visitor_role": "visitante", "hours": horas, "visitor_celular": "300 123 4567"},
     )
     visit = r.json()["visit"]
     login(client, "guarda1")
@@ -70,7 +70,7 @@ def test_visita_extendida_no_se_cierra_antes(client):
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_name": "Visita Larga", "subject": "familia de visita", "visitor_role": "visitante", "hours": 168},
+        json={"visitor_name": "Visita Larga", "subject": "familia de visita", "visitor_role": "visitante", "hours": 168, "visitor_celular": "300 123 4567"},
     )
     assert r.status_code == 200
     visit = r.json()["visit"]
@@ -94,7 +94,7 @@ def test_busqueda_de_activas_por_nombre(client):
     for nombre in ("Ana Activa", "Beto Activo"):
         r = client.post(
             "/api/visits",
-            json={"visitor_name": nombre, "subject": "x", "visitor_role": "visitante", "hours": 8},
+            json={"visitor_name": nombre, "subject": "x", "visitor_role": "visitante", "hours": 8, "visitor_celular": "300 123 4567"},
         )
         visit = r.json()["visit"]
         login(client, "guarda1")
@@ -201,7 +201,7 @@ def test_export_incluye_salida_automatica(client):
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_name": "Salida Auto Export", "subject": "x", "visitor_role": "visitante", "hours": 2},
+        json={"visitor_name": "Salida Auto Export", "subject": "x", "visitor_role": "visitante", "hours": 2, "visitor_celular": "300 123 4567"},
     )
     visit = r.json()["visit"]
     login(client, "guarda1")
