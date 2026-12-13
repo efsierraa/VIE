@@ -6,10 +6,10 @@
 
 <section class="card">
   <div class="tipo-links">
-    <a class="small {{ 'activa' if tipo == 'ingresos' else '' }}" href="/admin/historial?tipo=ingresos&fecha={{ f_fecha }}&estado={{ f_estado }}&tercero={{ f_tercero }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Ingresos</a>
-    <a class="small {{ 'activa' if tipo == 'paquetes' else '' }}" href="/admin/historial?tipo=paquetes&fecha={{ f_fecha }}&estado={{ f_estado }}&tercero={{ f_tercero }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Paquetes</a>
-    <a class="small {{ 'activa' if tipo == 'ambos' else '' }}" href="/admin/historial?tipo=ambos&fecha={{ f_fecha }}&estado={{ f_estado }}&tercero={{ f_tercero }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Ambos</a>
-    <a class="small {{ 'activa' if tipo == 'piscina' else '' }}" href="/admin/historial?tipo=piscina&fecha={{ f_fecha }}&estado={{ f_estado }}&tercero={{ f_tercero }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Piscina</a>
+    <a class="small {{ 'activa' if tipo == 'ingresos' else '' }}" href="/admin/historial?tipo=ingresos&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">Ingresos</a>
+    <a class="small {{ 'activa' if tipo == 'paquetes' else '' }}" href="/admin/historial?tipo=paquetes&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">Paquetes</a>
+    <a class="small {{ 'activa' if tipo == 'ambos' else '' }}" href="/admin/historial?tipo=ambos&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">Ambos</a>
+    <a class="small {{ 'activa' if tipo == 'piscina' else '' }}" href="/admin/historial?tipo=piscina&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">Piscina</a>
   </div>
 
   <form method="get" action="/admin/historial" class="form filters filtros-historial">
