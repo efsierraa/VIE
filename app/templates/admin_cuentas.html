@@ -92,14 +92,16 @@
         {% if u.role == "residente" and not u.email and not celular_para_whatsapp(u.celular) %}<span class="chip sin-canal" title="Sin correo ni celular para WhatsApp: no recibe avisos de paquetes">Sin canal de aviso</span>{% endif %}
       </td>
       <td>{% if u.active %}<span class="chip status-dentro">activa</span>{% else %}<span class="chip status-cancelada">inactiva</span>{% endif %}</td>
-      <td>
-        <button class="small" data-editar-cuenta="{{ u.id }}" data-usuario="{{ u.username }}" data-nombres="{{ u.nombres }}" data-apellidos="{{ u.apellidos }}" data-cel="{{ u.celular or '' }}" data-email="{{ u.email or '' }}" data-torre="{{ u.tower or '' }}" data-apto="{{ u.apartment or '' }}">Editar</button>
-        {% if u.id != user.id %}
-        <button class="small" data-reset="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">Clave</button>
-        <button class="small" data-2fa-reset="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">2FA</button>
-        <button class="small" data-toggle="{{ u.id }}">{{ "Desactivar" if u.active else "Activar" }}</button>
-        <button class="small danger" data-eliminar="{{ u.id }}" data-usuario="{{ u.username }}">Eliminar</button>
-        {% endif %}
+      <td class="acciones-cuenta">
+        <div class="acciones-cuenta-botones">
+          <button class="small" data-editar-cuenta="{{ u.id }}" data-usuario="{{ u.username }}" data-nombres="{{ u.nombres }}" data-apellidos="{{ u.apellidos }}" data-cel="{{ u.celular or '' }}" data-email="{{ u.email or '' }}" data-torre="{{ u.tower or '' }}" data-apto="{{ u.apartment or '' }}">Editar</button>
+          {% if u.id != user.id %}
+          <button class="small" data-reset="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">Clave</button>
+          <button class="small" data-2fa-reset="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">2FA</button>
+          <button class="small" data-toggle="{{ u.id }}">{{ "Desactivar" if u.active else "Activar" }}</button>
+          <button class="small danger" data-eliminar="{{ u.id }}" data-usuario="{{ u.username }}">Eliminar</button>
+          {% endif %}
+        </div>
       </td>
     </tr>
     {% endfor %}

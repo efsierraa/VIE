@@ -888,6 +888,14 @@ a.github:hover { background: #000; }
     margin: 0.25rem 0.5rem 0.25rem 0;
     white-space: nowrap;
   }
+  /* Acciones de cuentas: dos columnas para que cinco botones no apilen la fila. */
+  td.acciones-cuenta { min-width: 10rem; }
+  .acciones-cuenta-botones {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(max-content, 1fr));
+    gap: 0.5rem;
+  }
+  .acciones-cuenta-botones button.small { margin: 0; }
 }
 
 @media (min-width: 560px) {

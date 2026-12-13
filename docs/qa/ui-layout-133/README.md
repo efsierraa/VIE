@@ -41,9 +41,20 @@ Los valores crudos están en `medidas.json`, tomados con `getBoundingClientRect`
 | Alto a 610 px | 18,2 px | 44 px |
 | Alto a 700 px | 18,2 px | 44 px |
 | Alto a 701 px | 18,2 px | 18,2 px |
-| Hueco vertical entre acciones envueltas, 390 px | 0 px | 8 px |
-| Hueco vertical entre acciones envueltas, 610 px | 2,4 px | 8 px |
-| Margen derecho entre acciones | 8 px | 8 px |
+| Ancho de la celda de acciones a 390 px | 101 px | 169,3 px |
+| Ancho de la celda a 610 px | 93 px | 175,8 px |
+| Alto de la fila de acciones a 390 px | 232,2 px | 160,2 px |
+| Alto de la fila a 610 px | 118,3 px | 163,4 px |
+| Disposición de los cinco botones | Una columna, cinco filas | Dos columnas, tres filas |
+| Hueco horizontal entre columnas | — | 8 px |
+| Hueco vertical entre filas | 0 px a 390 / 2,4 px a 610 | 8 px |
+| Ancho total de la tabla a 390 / 610 px | 606 / 636 px | 674 / 719 px |
+
+A 610 px el alto de la fila pasa de 118,3 px a 163,4 px porque cada acción mide 44 px;
+la rejilla de dos columnas evita que los cinco botones se apilen en una sola. La
+tabla desplaza 68 px más en 390 y 83 px más en 610 para dar a la celda el ancho de
+10 rem mínimo; el scroll interno sigue dentro de `.table-wrap` y la página no
+desborda.
 
 El corte de 44 px pasa de 600 a 700 px. Por encima de 700 px se mantiene el tamaño
 compacto de 18,2 px; en el ancho 700 la regla todavía aplica. En 700 y 701 solo se

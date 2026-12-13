@@ -16,7 +16,8 @@
             "y": 1604.7,
             "margenArriba": "0px",
             "margenAbajo": "0px",
-            "margenDerecha": "8px"
+            "margenDerecha": "8px",
+            "x": 542.9
           },
           {
             "texto": "Clave",
@@ -25,7 +26,8 @@
             "y": 1648.7,
             "margenArriba": "0px",
             "margenAbajo": "0px",
-            "margenDerecha": "8px"
+            "margenDerecha": "8px",
+            "x": 542.9
           },
           {
             "texto": "2FA",
@@ -34,7 +36,8 @@
             "y": 1692.7,
             "margenArriba": "0px",
             "margenAbajo": "0px",
-            "margenDerecha": "8px"
+            "margenDerecha": "8px",
+            "x": 542.9
           },
           {
             "texto": "Desactivar",
@@ -43,7 +46,8 @@
             "y": 1736.7,
             "margenArriba": "0px",
             "margenAbajo": "0px",
-            "margenDerecha": "8px"
+            "margenDerecha": "8px",
+            "x": 542.9
           },
           {
             "texto": "Eliminar",
@@ -52,10 +56,17 @@
             "y": 1780.7,
             "margenArriba": "0px",
             "margenAbajo": "0px",
-            "margenDerecha": "8px"
+            "margenDerecha": "8px",
+            "x": 542.9
           }
         ],
-        "huecoVertical": 0
+        "huecoVertical": 0,
+        "filaAlto": 232.2,
+        "filaAdminAlto": 63.2,
+        "celdaAncho": 101,
+        "columnasAcciones": null,
+        "huecoHorizontal": null,
+        "filasAcciones": 5
       },
       "cuenta": {
         "desbordePagina": false,
@@ -240,7 +251,8 @@
             "y": 1450.7,
             "margenArriba": "0px",
             "margenAbajo": "0px",
-            "margenDerecha": "8px"
+            "margenDerecha": "8px",
+            "x": 583.8
           },
           {
             "texto": "Clave",
@@ -249,7 +261,8 @@
             "y": 1471.3,
             "margenArriba": "0px",
             "margenAbajo": "0px",
-            "margenDerecha": "8px"
+            "margenDerecha": "8px",
+            "x": 583.8
           },
           {
             "texto": "2FA",
@@ -258,7 +271,8 @@
             "y": 1491.9,
             "margenArriba": "0px",
             "margenAbajo": "0px",
-            "margenDerecha": "8px"
+            "margenDerecha": "8px",
+            "x": 583.8
           },
           {
             "texto": "Desactivar",
@@ -267,7 +281,8 @@
             "y": 1512.5,
             "margenArriba": "0px",
             "margenAbajo": "0px",
-            "margenDerecha": "8px"
+            "margenDerecha": "8px",
+            "x": 583.8
           },
           {
             "texto": "Eliminar",
@@ -276,10 +291,17 @@
             "y": 1533.1,
             "margenArriba": "0px",
             "margenAbajo": "0px",
-            "margenDerecha": "8px"
+            "margenDerecha": "8px",
+            "x": 583.8
           }
         ],
-        "huecoVertical": 2.4
+        "huecoVertical": 2.4,
+        "filaAlto": 118.3,
+        "filaAdminAlto": 75.4,
+        "celdaAncho": 93,
+        "columnasAcciones": null,
+        "huecoHorizontal": null,
+        "filasAcciones": 5
       },
       "cuenta": {
         "desbordePagina": false,
@@ -456,56 +478,68 @@
         "paginaAncho": 390,
         "tabla": {
           "visible": 324,
-          "total": 606
+          "total": 674,
+          "scrollLeft": 0
         },
         "botones": [
           {
             "texto": "Editar",
-            "ancho": 54.7,
+            "x": 367.9,
+            "ancho": 68.3,
             "alto": 44,
-            "y": 1668.8,
-            "margenArriba": "4px",
-            "margenAbajo": "4px",
-            "margenDerecha": "8px"
+            "y": 1551.8,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
           },
           {
             "texto": "Clave",
-            "ancho": 54,
+            "x": 444.2,
+            "ancho": 83.4,
             "alto": 44,
-            "y": 1720.8,
-            "margenArriba": "4px",
-            "margenAbajo": "4px",
-            "margenDerecha": "8px"
+            "y": 1551.8,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
           },
           {
             "texto": "2FA",
-            "ancho": 43.4,
+            "x": 367.9,
+            "ancho": 68.3,
             "alto": 44,
-            "y": 1772.8,
-            "margenArriba": "4px",
-            "margenAbajo": "4px",
-            "margenDerecha": "8px"
+            "y": 1603.8,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
           },
           {
             "texto": "Desactivar",
+            "x": 444.2,
             "ancho": 83.4,
             "alto": 44,
-            "y": 1824.8,
-            "margenArriba": "4px",
-            "margenAbajo": "4px",
-            "margenDerecha": "8px"
+            "y": 1603.8,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
           },
           {
             "texto": "Eliminar",
+            "x": 367.9,
             "ancho": 68.3,
             "alto": 44,
-            "y": 1876.8,
-            "margenArriba": "4px",
-            "margenAbajo": "4px",
-            "margenDerecha": "8px"
+            "y": 1655.8,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
           }
         ],
-        "huecoVertical": 8
+        "huecoVertical": 8,
+        "filaAlto": 160.2,
+        "filaAdminAlto": 63.2,
+        "celdaAncho": 169.3,
+        "columnasAcciones": "68.3125px 83.4375px",
+        "huecoHorizontal": 8,
+        "filasAcciones": 3
       },
       "cuenta": {
         "desbordePagina": false,
@@ -680,56 +714,68 @@
         "paginaAncho": 610,
         "tabla": {
           "visible": 544,
-          "total": 650
+          "total": 719,
+          "scrollLeft": 0
         },
         "botones": [
           {
             "texto": "Editar",
-            "ancho": 54.7,
+            "x": 408.8,
+            "ancho": 68.3,
             "alto": 44,
-            "y": 1628.4,
-            "margenArriba": "4px",
-            "margenAbajo": "4px",
-            "margenDerecha": "8px"
+            "y": 1512.4,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
           },
           {
             "texto": "Clave",
-            "ancho": 54,
+            "x": 485.2,
+            "ancho": 83.4,
             "alto": 44,
-            "y": 1680.4,
-            "margenArriba": "4px",
-            "margenAbajo": "4px",
-            "margenDerecha": "8px"
+            "y": 1512.4,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
           },
           {
             "texto": "2FA",
-            "ancho": 43.4,
+            "x": 408.8,
+            "ancho": 68.3,
             "alto": 44,
-            "y": 1732.4,
-            "margenArriba": "4px",
-            "margenAbajo": "4px",
-            "margenDerecha": "8px"
+            "y": 1564.4,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
           },
           {
             "texto": "Desactivar",
+            "x": 485.2,
             "ancho": 83.4,
             "alto": 44,
-            "y": 1784.4,
-            "margenArriba": "4px",
-            "margenAbajo": "4px",
-            "margenDerecha": "8px"
+            "y": 1564.4,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
           },
           {
             "texto": "Eliminar",
+            "x": 408.8,
             "ancho": 68.3,
             "alto": 44,
-            "y": 1836.4,
-            "margenArriba": "4px",
-            "margenAbajo": "4px",
-            "margenDerecha": "8px"
+            "y": 1616.4,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
           }
         ],
-        "huecoVertical": 8
+        "huecoVertical": 8,
+        "filaAlto": 163.4,
+        "filaAdminAlto": 75.4,
+        "celdaAncho": 175.8,
+        "columnasAcciones": "68.3125px 83.4375px",
+        "huecoHorizontal": 8,
+        "filasAcciones": 3
       },
       "cuenta": {
         "desbordePagina": false,
