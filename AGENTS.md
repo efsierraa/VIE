@@ -61,6 +61,22 @@ revisión marque y se vuelve a ejecutar.
 - Si un hallazgo se rechaza, se explica en la PR con el motivo técnico; nunca se
   ignora en silencio.
 
+## Confirmación con tres workers
+
+Cuando la evidencia no alcance para tomar una decisión —un juicio de UX con señales
+contradictorias, un riesgo de seguridad o pérdida de datos, un requisito ambiguo— el
+coordinador puede convocar tres workers independientes antes de implementar o mergear.
+
+Cada worker recibe la misma pregunta y las mismas capturas, medidas o pruebas, sin ver
+el voto de los otros. Responde **confirmo**, **rechazo** o **alternativa**, con la razón
+y la evidencia que la sostiene. Decide la mayoría. Si hay empate o desacuerdo de fondo,
+la decisión vuelve al mantenedor con las tres respuestas; no se mergea por votos.
+
+El panel no reemplaza pruebas, OpenCodeReview ni revisión humana, y no se usa para
+cambios rutinarios. Para un cambio estético menor basta la inspección del coordinador y
+la captura que lo demuestre; tres workers son para decisiones que no se resuelven con
+una sola medición.
+
 ## Frontend
 
 El Zen de Python es la regla de estilo del frontend. Aplica a todo código nuevo o
