@@ -131,7 +131,7 @@ El superadministrador crea el conjunto y, dentro, un administrador por invitaci�
 2. El invitado abre el enlace, define su clave y entra por el login normal con el código del conjunto. El enlace vale **72 horas** y un solo uso; se puede regenerar, y el anterior deja de servir.
 3. Administración sigue creando al resto de las cuentas —incluidos otros admins— desde **Cuentas**, con clave directa, como siempre.
 
-Los datos que ya existían se migran solos al arrancar a “Organización principal / Conjunto principal”, con código `principal`. Los nombres y el código se ajustan con las variables `VIE_DEFAULT_*`.
+Los datos que ya existían se migran solos al arrancar a “Organización principal / Conjunto principal”, con código `principal`. Los nombres y el código se ajustan con las variables `VIE_DEFAULT_*`. El arranque también exige que los códigos de conjunto sean únicos sin distinguir mayúsculas: si una base vieja guarda `Norte` y `norte`, la aplicación no arranca y el error nombra los códigos que hay que corregir.
 
 ## Stack
 

@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app import recordatorios
 from app.contactos import ContactoInvalido
@@ -134,6 +134,105 @@ def _agregar_columnas_conjunto_id() -> None:
         # El índice va aparte: si la columna la creó otro worker, igual se asegura.
         with engine.begin() as conn:
             conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS ix_{tabla}_conjunto_id ON {tabla} (conjunto_id)")
+
+
+def _indices_unicos_sqlite(conn, tabla: str, columna: str) -> list[str]:
+    """Índices únicos explícitos sobre una sola columna, sin reflejar expresiones.
+
+    El inspector de SQLite avisa con un SAWarning al toparse con el índice
+    funcional nuevo; PRAGMA lista solo los nombres y sus columnas."""
+    nombres = []
+    for fila in conn.exec_driver_sql(f"PRAGMA index_list('{tabla}')").all():
+        nombre, unico, origen = fila[1], fila[2], fila[3]
+        if not unico or origen != "c":
+            continue  # los autoindex de UNIQUE/PK no se pueden quitar
+        columnas = [c[2] for c in conn.exec_driver_sql(f"PRAGMA index_info('{nombre}')").all()]
+        if columnas == [columna]:
+            nombres.append(nombre)
+    return nombres
+
+
+def _codigos_conjunto_repetidos(conn) -> list[tuple[int, str]]:
+    """Conjuntos cuyo código choca con otro al comparar en minúsculas."""
+    return conn.execute(
+        text(
+            "SELECT id, code FROM conjuntos WHERE lower(code) IN ("
+            "SELECT lower(code) FROM conjuntos GROUP BY lower(code) HAVING COUNT(*) > 1"
+            ") ORDER BY lower(code), id"
+        )
+    ).all()
+
+
+def _error_codigos_conjunto_repetidos(filas: list[tuple[int, str]]) -> RuntimeError:
+    """Error accionable: nombra los códigos en conflicto, no elige uno al azar."""
+    detalle = ", ".join(f"'{codigo}' (id {conjunto_id})" for conjunto_id, codigo in filas[:10])
+    if len(filas) > 10:
+        detalle += f" y {len(filas) - 10} más"
+    return RuntimeError(
+        "Hay conjuntos con el mismo código sin distinguir mayúsculas: "
+        f"{detalle}. Cambia el código de uno de ellos en conjuntos.code y vuelve a arrancar."
+    )
+
+
+def _unificar_codigos_conjunto() -> None:
+    """Unicidad de `conjuntos.code` sin distinguir mayúsculas (#116).
+
+    El login consulta con `lower(code)`; un índice único sobre esa expresión
+    frena a la base aunque un seed o una migración escriba `Norte` y `norte`.
+    Idempotente: comprueba duplicados, retira el índice case-sensitive anterior
+    y asegura el funcional en cada arranque."""
+    with engine.begin() as conn:
+        repetidos = _codigos_conjunto_repetidos(conn)
+    if repetidos:
+        raise _error_codigos_conjunto_repetidos(repetidos)
+
+    # El índice viejo sobre `code` distinguía mayúsculas y ya no hace falta.
+    # En SQLite una restricción de tabla no se puede quitar en caliente: se deja,
+    # porque no contradice al índice nuevo.
+    if engine.dialect.name == "sqlite":
+        with engine.begin() as conn:
+            for nombre in _indices_unicos_sqlite(conn, "conjuntos", "code"):
+                conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
+    else:
+        if engine.dialect.name == "postgresql":
+            for restriccion in inspect(engine).get_unique_constraints("conjuntos"):
+                if list(restriccion.get("column_names") or []) == ["code"]:
+                    with engine.begin() as conn:
+                        conn.exec_driver_sql(f'ALTER TABLE conjuntos DROP CONSTRAINT "{restriccion["name"]}"')
+        for indice in inspect(engine).get_indexes("conjuntos"):
+            if not indice.get("unique") or list(indice.get("column_names") or []) != ["code"]:
+                continue
+            if indice.get("duplicates_constraint"):
+                # Índice implícito de una UNIQUE constraint: desaparece con ella.
+                continue
+            with engine.begin() as conn:
+                conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{indice["name"]}"')
+
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_conjuntos_code_lower "
+                "ON conjuntos (lower(code))"
+            )
+    except IntegrityError:
+        # Un código en mayúsculas pudo entrar entre la comprobación y el CREATE.
+        with engine.begin() as conn:
+            repetidos = _codigos_conjunto_repetidos(conn)
+        if repetidos:
+            raise _error_codigos_conjunto_repetidos(repetidos)
+        raise
+    except OperationalError:
+        # Otro worker pudo crearlo entre la comprobación y el CREATE.
+        with engine.begin() as conn:
+            if not _hay_indice(conn, "uq_conjuntos_code_lower"):
+                raise
+
+    with engine.begin() as conn:
+        if not _hay_indice(conn, "uq_conjuntos_code_lower"):
+            raise RuntimeError(
+                "No se pudo crear el índice único de códigos de conjunto sobre "
+                "lower(code); revisa permisos y vuelve a arrancar."
+            )
 
 
 def _agregar_whatsapp_habilitado() -> None:
@@ -380,6 +479,7 @@ def _ensure_schema():
     Base.metadata.create_all(engine)
     _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
+    _unificar_codigos_conjunto()  # #116: unicidad de code sin distinguir mayúsculas
     insp = inspect(engine)
     cols = {c["name"] for c in insp.get_columns("users")}
     faltantes = {"nombres", "apellidos"} - cols

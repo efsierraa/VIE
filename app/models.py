@@ -1,6 +1,6 @@
 import re
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -67,7 +67,7 @@ class Conjunto(Base):
     id = Column(Integer, primary_key=True)
     organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
     name = Column(String(120), nullable=False)
-    code = Column(String(40), unique=True, nullable=False, index=True)
+    code = Column(String(40), nullable=False)
     active = Column(Boolean, default=True, nullable=False)
     # Canal WhatsApp (Twilio) del conjunto: nace apagado para no gastar sin
     # decisión explícita de administración. El correo no depende de este valor.
@@ -79,6 +79,12 @@ class Conjunto(Base):
     # lazy="joined": el header y el login leen siempre nombre y organización;
     # sin esto cada request pagaba una consulta extra para pintar el conjunto.
     organization = relationship("Organization", back_populates="conjuntos", lazy="joined")
+
+
+# El login busca con `lower(code)`: la unicidad tiene que ser la misma. En una
+# base nueva `create_all` crea este índice; `_ensure_schema` lo asegura en las
+# existentes y retira el índice case-sensitive anterior.
+Index("uq_conjuntos_code_lower", func.lower(Conjunto.code), unique=True)
 
 
 class User(Base):
