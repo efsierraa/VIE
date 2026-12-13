@@ -4,6 +4,7 @@ const pkgInput = document.getElementById("pkg-residente");
 const pkgResultados = document.getElementById("pkg-resultados");
 const pkgResidentId = document.getElementById("pkg-resident-id");
 const pkgPreview = document.getElementById("pkg-preview");
+const pkgPreviewBoton = document.getElementById("pkg-preview-boton");
 const pkgEsTercero = document.getElementById("pkg-es-tercero");
 const pkgBloqueResidente = document.getElementById("pkg-bloque-residente");
 const pkgBloqueTercero = document.getElementById("pkg-bloque-tercero");
@@ -57,10 +58,7 @@ function comprimirFoto(file) {
 // La vista previa es un disparador del visor; se oculta con su botón para no
 // dejar un control enfocable sin imagen.
 function alternarVistaPrevia(visible) {
-  if (!pkgPreview) return;
-  pkgPreview.classList.toggle("hidden", !visible);
-  const boton = pkgPreview.closest("[data-ampliar-imagen]");
-  if (boton) boton.classList.toggle("hidden", !visible);
+  if (pkgPreviewBoton) pkgPreviewBoton.hidden = !visible;
 }
 
 async function cargarFoto(input, setter) {
@@ -71,7 +69,7 @@ async function cargarFoto(input, setter) {
   try {
     const b64 = await comprimirFoto(file);
     setter(b64);
-    pkgPreview.src = b64;
+    if (pkgPreview) pkgPreview.src = b64;
     alternarVistaPrevia(true);
   } catch (err) { alert(err.message); }
 }

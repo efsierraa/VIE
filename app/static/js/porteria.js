@@ -392,7 +392,7 @@ function confirmarEntrega(box, texto, uuid) {
 function renderPaquete(j, box, token) {
   box.innerHTML =
     '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete" aria-label="Ampliar foto del paquete">' +
-    '<img src="' + j.package.photo_data_uri + '" class="pkg-preview" alt="">' +
+    '<img src="' + esc(j.package.photo_data_uri) + '" class="pkg-preview" alt="">' +
     '</button>' +
     '<p><strong>' + esc(j.residente.nombre) + '</strong> · Torre ' + esc(j.residente.tower) + ' · ' + esc(j.residente.apartment) +
     (j.package.description ? '<br>' + esc(j.package.description) : '') + '</p>' +
@@ -413,7 +413,7 @@ function renderTercero(p, box, token) {
     : '<strong>' + esc(p.nombre_tercero) + '</strong>';
   box.innerHTML =
     '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete" aria-label="Ampliar foto del paquete">' +
-    '<img src="' + p.photo_data_uri + '" class="pkg-preview" alt="">' +
+    '<img src="' + esc(p.photo_data_uri) + '" class="pkg-preview" alt="">' +
     '</button>' +
     '<p>' + quien +
     (p.description ? '<br>' + esc(p.description) : '') + '</p>' +
