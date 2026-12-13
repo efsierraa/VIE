@@ -81,7 +81,7 @@ def test_ver_qr_de_visita_pendiente(client):
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_name": "Revisitada", "subject": "x", "visitor_role": "visitante", "hours": 4},
+        json={"visitor_name": "Revisitada", "subject": "x", "visitor_role": "visitante", "hours": 4, "visitor_celular": "300 123 4567"},
     )
     j = r.json()
     visit_uuid = j["visit"]["uuid"]
@@ -113,7 +113,7 @@ def test_otro_residente_no_abre_pase_ajeno(client):
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_name": "Ajena", "subject": "x", "visitor_role": "visitante", "hours": 4},
+        json={"visitor_name": "Ajena", "subject": "x", "visitor_role": "visitante", "hours": 4, "visitor_celular": "300 123 4567"},
     )
     visit_uuid = r.json()["visit"]["uuid"]
     login(client, "residente2")
@@ -126,7 +126,7 @@ def test_exportar_excel(client):
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_name": "Exportada", "subject": "prueba", "visitor_role": "visitante", "hours": 4},
+        json={"visitor_name": "Exportada", "subject": "prueba", "visitor_role": "visitante", "hours": 4, "visitor_celular": "300 123 4567"},
     )
     code = r.json()["visit"]["short_code"]
     login(client, "guarda1")

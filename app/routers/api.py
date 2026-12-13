@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app import recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
-from app.contactos import ContactoInvalido, normalizar_celular, normalizar_email
+from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular, normalizar_email
 from app.database import get_db
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
@@ -170,11 +170,28 @@ def resolver_nombre(nombres: str | None, apellidos: str | None, fallback: str | 
     return completo, None, None
 
 
+def _celular_visitante(celular: str | None, *, obligatorio: bool) -> str | None:
+    """Normaliza el celular del visitante y, en visitas activas, exige un móvil.
+
+    `normalizar_celular` conserva fijos e indicativos incompletos para no
+    romper registros históricos; aquí solo pasan los números que WhatsApp
+    puede usar. El formato inválido sigue saliendo como `ContactoInvalido`,
+    que el handler global traduce a 400.
+    """
+    normalizado = normalizar_celular(celular)
+    if obligatorio and celular_para_whatsapp(normalizado) is None:
+        raise HTTPException(
+            400,
+            "El celular del visitante es obligatorio y debe ser un móvil con WhatsApp",
+        )
+    return normalizado
+
+
 class VisitIn(BaseModel):
     visitor_nombres: str | None = None
     visitor_apellidos: str | None = None
     visitor_name: str | None = None  # compatibilidad: clientes antiguos
-    visitor_celular: str | None = None  # opcional: contacto y recordatorios; no decide el botón de WhatsApp
+    visitor_celular: str | None = None  # obligatorio al crear: móvil con WhatsApp
     subject: str
     id_number: str | None = None
     visitor_role: str
@@ -191,7 +208,7 @@ class ManualIn(BaseModel):
     visitor_nombres: str | None = None
     visitor_apellidos: str | None = None
     visitor_name: str | None = None  # compatibilidad: clientes antiguos
-    visitor_celular: str | None = None  # opcional: contacto y recordatorios; no decide el botón de WhatsApp
+    visitor_celular: str | None = None  # obligatorio al crear: móvil con WhatsApp
     subject: str
     id_number: str | None = None
     visitor_role: str
@@ -306,6 +323,7 @@ def create_visit(
         raise HTTPException(400, "Vigencia no válida")
     if not user.tower or not user.apartment:
         raise HTTPException(400, "Tu cuenta no tiene torre/apartamento; pide a administración que la complete")
+    visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True)
 
     visit = Visit(
         conjunto_id=exigir_conjunto(user),
@@ -314,7 +332,7 @@ def create_visit(
         visitor_name=visitor_name,
         visitor_nombres=v_nombres,
         visitor_apellidos=v_apellidos,
-        visitor_celular=normalizar_celular(data.visitor_celular),
+        visitor_celular=visitor_celular,
         subject=subject,
         id_number=id_number,
         visitor_role=data.visitor_role,
@@ -850,6 +868,7 @@ def manual_entry(
         raise HTTPException(400, "Campo demasiado largo")
     if data.visitor_role not in VISITOR_ROLES:
         raise HTTPException(400, "Rol de visitante no válido")
+    visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True)
 
     visit = Visit(
         conjunto_id=exigir_conjunto(guard),
@@ -858,7 +877,7 @@ def manual_entry(
         visitor_name=visitor_name,
         visitor_nombres=v_nombres,
         visitor_apellidos=v_apellidos,
-        visitor_celular=normalizar_celular(data.visitor_celular),
+        visitor_celular=visitor_celular,
         subject=subject,
         id_number=id_number,
         visitor_role=data.visitor_role,
@@ -1800,7 +1819,7 @@ class EditarVisitaIn(BaseModel):
     visitor_role: str
     tower: str
     apartment: str
-    visitor_celular: str | None = None  # opcional
+    visitor_celular: str | None = None  # obligatorio si la visita está pendiente o dentro; vacío en finalizada/cancelada
 
 
 class EditarPaqueteIn(BaseModel):
@@ -1888,7 +1907,9 @@ def editar_visita(
     id_number = (data.id_number or "").strip() or None
     if id_number and len(id_number) > 30:
         raise HTTPException(400, "Identificación demasiado larga")
-    celular = normalizar_celular(data.visitor_celular)
+    celular = _celular_visitante(
+        data.visitor_celular, obligatorio=visit.status in ("pendiente", "dentro")
+    )
 
     cambios = []
     pares = (

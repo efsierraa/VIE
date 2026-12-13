@@ -184,6 +184,7 @@ def test_visita_no_cruza_conjuntos(esc):
             "subject": "Prueba de aislamiento",
             "visitor_role": "visitante",
             "hours": 4,
+            "visitor_celular": "300 123 4567",
         },
     )
     assert r.status_code == 200, r.text

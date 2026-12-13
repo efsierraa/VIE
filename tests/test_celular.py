@@ -1,14 +1,54 @@
-"""Celular opcional en todo el sistema: perfiles, visitas, paquetes tercero,
-visualización en tablas/historiales, Excel y el botón de WhatsApp, que no depende de él."""
+"""Celular del visitante obligatorio y móvil con WhatsApp en visitas activas;
+opcional en perfiles y paquetes de tercero. El botón de WhatsApp no depende de él."""
 import io
+from datetime import timedelta
+from uuid import uuid4
 
+import pytest
 from conftest import login
 
 from app.database import SessionLocal
-from app.models import User
+from app.models import EditLog, User, Visit
 from app.routers.api import normalizar_celular
+from app.utils import utcnow
 
 FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
+PREFIJO_LEGADA = "legado-celular-"
+
+
+@pytest.fixture(autouse=True)
+def _limpiar_legadas():
+    """La BD de pruebas es compartida: borra las visitas históricas creadas aquí."""
+    yield
+    with SessionLocal() as db:
+        db.query(EditLog).filter(EditLog.entity_uuid.like(f"{PREFIJO_LEGADA}%")).delete(synchronize_session=False)
+        db.query(Visit).filter(Visit.uuid.like(f"{PREFIJO_LEGADA}%")).delete(synchronize_session=False)
+        db.commit()
+
+
+def _crear_visita_legada(status: str) -> str:
+    """Visita anterior al cambio: directa en la BD, sin pasar por la validación."""
+    with SessionLocal() as db:
+        residente = db.query(User).filter(User.username == "residente1").first()
+        visit = Visit(
+            conjunto_id=residente.conjunto_id,
+            uuid=f"{PREFIJO_LEGADA}{uuid4().hex}",
+            visitor_name="Visita Legada",
+            visitor_nombres="Visita",
+            visitor_apellidos="Legada",
+            subject="registro anterior al cambio",
+            visitor_role="visitante",
+            resident_id=residente.id,
+            tower="1",
+            apartment="101",
+            status=status,
+            manual=True,
+            expires_at=utcnow() + timedelta(hours=1),
+        )
+        db.add(visit)
+        db.commit()
+        return visit.uuid
 
 
 def _residente1_id() -> int:
@@ -41,7 +81,7 @@ def test_celular_invalido_rechazado(client):
     assert "celular" in r.json()["detail"].lower()
 
 
-def test_visita_con_y_sin_celular(client):
+def test_visita_con_celular_valido_se_normaliza(client):
     login(client, "residente1")
     r = client.post(
         "/api/visits",
@@ -51,20 +91,32 @@ def test_visita_con_y_sin_celular(client):
             "visitor_celular": "300 123 4567",
         },
     )
-    v = r.json()["visit"]
-    assert v["visitor_celular"] == "573001234567"
+    assert r.status_code == 200
+    assert r.json()["visit"]["visitor_celular"] == "573001234567"  # prefijo 57
 
+
+@pytest.mark.parametrize("celular", [None, "", "601 555 0000", "1234567"])
+def test_visita_sin_movil_whatsapp_rechazada(client, celular):
+    login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_nombres": "Sin", "visitor_apellidos": "Celular", "subject": "y", "visitor_role": "visitante"},
+        json={
+            "visitor_nombres": "Sin", "visitor_apellidos": "Movil",
+            "subject": "y", "visitor_role": "visitante",
+            "visitor_celular": celular,
+        },
     )
-    assert r.json()["visit"]["visitor_celular"] is None
+    assert r.status_code == 400
+    detalle = r.json()["detail"].lower()
+    assert "celular" in detalle and "obligatorio" in detalle and "whatsapp" in detalle
 
 
 def test_formulario_residente_tiene_campo_celular(client):
     login(client, "residente1")
     page = client.get("/residente")
     assert 'name="visitor_celular"' in page.text
+    assert 'autocomplete="tel" required' in page.text
+    assert "Obligatorio para enviar el pase" in page.text
 
 
 def test_entrada_manual_con_celular_de_contacto(client):
@@ -93,10 +145,11 @@ def test_editar_visita_actualiza_celular_y_lo_registra(client):
         json={
             "visitor_nombres": "Edita", "visitor_apellidos": "Cel",
             "subject": "x", "visitor_role": "visitante", "tower": "2", "apartment": "201",
+            "visitor_celular": "300 111 2222",
         },
     )
     visit = r.json()["visit"]
-    assert visit["visitor_celular"] is None
+    assert visit["visitor_celular"] == "573001112222"
 
     r = client.patch(
         f"/api/visits/{visit['uuid']}/editar",
@@ -113,7 +166,83 @@ def test_editar_visita_actualiza_celular_y_lo_registra(client):
     login(client, "admin1")
     page = client.get("/admin/historial").text
     control = page.split("Control de ediciones")[1].split("</section>")[0]
-    assert "celular: &#39;&#39; → &#39;573004445566&#39;" in control  # el HTML escapa las comillas
+    assert "celular: &#39;573001112222&#39; → &#39;573004445566&#39;" in control  # el HTML escapa las comillas
+
+
+def test_editar_visita_activa_sin_celular_rechazada(client):
+    login(client, "guarda1")
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Activa", "visitor_apellidos": "Sin Cel",
+            "subject": "x", "visitor_role": "visitante", "tower": "2", "apartment": "201",
+            "visitor_celular": "300 111 2222",
+        },
+    )
+    visit = r.json()["visit"]
+    for celular in (None, "", "601 555 0000"):
+        r = client.patch(
+            f"/api/visits/{visit['uuid']}/editar",
+            json={
+                "visitor_nombres": "Activa", "visitor_apellidos": "Sin Cel",
+                "subject": "x", "visitor_role": "visitante",
+                "tower": "2", "apartment": "201",
+                "visitor_celular": celular,
+            },
+        )
+        assert r.status_code == 400
+        assert "obligatorio" in r.json()["detail"].lower()
+
+
+def test_entrada_manual_sin_celular_rechazada(client):
+    login(client, "guarda1")
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Manual", "visitor_apellidos": "Sin Cel",
+            "subject": "x", "visitor_role": "visitante", "tower": "2", "apartment": "201",
+            "visitor_celular": "",
+        },
+    )
+    assert r.status_code == 400
+    assert "obligatorio" in r.json()["detail"].lower()
+
+
+def test_visita_legada_finalizada_sin_celular_se_consulta_y_edita(client):
+    visit_uuid = _crear_visita_legada("finalizada")
+
+    login(client, "admin1")
+    page = client.get("/admin/historial?tipo=ingresos").text
+    assert "Visita Legada" in page  # sigue consultable
+
+    r = client.patch(
+        f"/api/visits/{visit_uuid}/editar",
+        json={
+            "visitor_nombres": "Visita", "visitor_apellidos": "Legada",
+            "subject": "corregido sin contacto", "visitor_role": "visitante",
+            "tower": "1", "apartment": "101",
+            "visitor_celular": "",
+        },
+    )
+    assert r.status_code == 200
+    assert r.json()["visit"]["visitor_celular"] is None
+
+
+def test_visita_legada_activa_puede_completar_celular(client):
+    visit_uuid = _crear_visita_legada("dentro")
+
+    login(client, "admin1")
+    r = client.patch(
+        f"/api/visits/{visit_uuid}/editar",
+        json={
+            "visitor_nombres": "Visita", "visitor_apellidos": "Legada",
+            "subject": "registro anterior al cambio", "visitor_role": "visitante",
+            "tower": "1", "apartment": "101",
+            "visitor_celular": "300 555 6677",
+        },
+    )
+    assert r.status_code == 200
+    assert r.json()["visit"]["visitor_celular"] == "573005556677"
 
 
 def test_paquete_tercero_con_celular(client):

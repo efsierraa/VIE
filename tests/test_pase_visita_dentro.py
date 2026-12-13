@@ -6,7 +6,7 @@ def _visita_dentro(client, nombre="Dentro Pase") -> dict:
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_nombres": nombre, "visitor_apellidos": "Prueba", "subject": "x", "visitor_role": "visitante", "hours": 8},
+        json={"visitor_nombres": nombre, "visitor_apellidos": "Prueba", "subject": "x", "visitor_role": "visitante", "hours": 8, "visitor_celular": "300 123 4567"},
     )
     visit = r.json()["visit"]
     login(client, "guarda1")

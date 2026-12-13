@@ -22,6 +22,7 @@ def _entrada_manual(client, nombres="Manual", apellidos="Con Pase") -> dict:
             "visitor_role": "visitante",
             "tower": "2",
             "apartment": "201",
+            "visitor_celular": "300 123 4567",
         },
     )
     assert r.status_code == 200
@@ -76,7 +77,7 @@ def test_guarda_ve_y_reenvia_el_pase_de_una_visita_activa(client):
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_nombres": "Perdio", "visitor_apellidos": "El Pase", "subject": "x", "visitor_role": "visitante", "hours": 4},
+        json={"visitor_nombres": "Perdio", "visitor_apellidos": "El Pase", "subject": "x", "visitor_role": "visitante", "hours": 4, "visitor_celular": "300 123 4567"},
     )
     visit = r.json()["visit"]
     login(client, "guarda1")

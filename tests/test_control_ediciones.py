@@ -25,6 +25,7 @@ def test_diff_id_vacio_sin_none(client):
             "tower": "2",
             "apartment": "201",
             "id_number": "1234567",
+            "visitor_celular": "300 123 4567",
         },
     )
     visit = r.json()["visit"]
@@ -41,6 +42,7 @@ def test_diff_id_vacio_sin_none(client):
             "tower": "2",
             "apartment": "201",
             "id_number": "",
+            "visitor_celular": "300 123 4567",
         },
     )
     assert r.status_code == 200

@@ -174,7 +174,7 @@ def test_camara_unificada_reconoce_ambos_qr(client):
     login(client, "residente1")
     r = client.post(
         "/api/visits",
-        json={"visitor_name": "Visita Cámara", "subject": "x", "visitor_role": "visitante", "hours": 4},
+        json={"visitor_name": "Visita Cámara", "subject": "x", "visitor_role": "visitante", "hours": 4, "visitor_celular": "300 123 4567"},
     )
     token_visita = r.json()["token"]
 

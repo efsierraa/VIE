@@ -30,7 +30,7 @@ def test_api_rechaza_roles_equivocados(client):
     assert r.status_code == 403
 
     login(client, "guarda1")
-    r = client.post("/api/visits", json={"visitor_name": "A", "subject": "B", "visitor_role": "visitante", "hours": 2})
+    r = client.post("/api/visits", json={"visitor_name": "A", "subject": "B", "visitor_role": "visitante", "hours": 2, "visitor_celular": "300 123 4567"})
     assert r.status_code == 403
     r = client.post("/api/users", json={"nombres": "X", "apellidos": "Y", "username": "xy", "password": "clave123", "role": "admin"})
     assert r.status_code == 403
