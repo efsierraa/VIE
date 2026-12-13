@@ -4,8 +4,30 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+SQLITE_POR_DEFECTO = "sqlite:///./vie.db"
+
+
+def resolver_database_url(env) -> str:
+    """URL de la base de datos, o error si producción no la define.
+
+    En producción (Render o VIE_ENV=production) SQLite sería un archivo efímero:
+    perder todo al redesplegar. Por eso la URL es obligatoria ahí.
+    """
+    url = env.get("VIE_DATABASE_URL")
+    if url:
+        return url
+    en_produccion = "RENDER" in env or env.get("VIE_ENV") == "production"
+    if en_produccion:
+        raise RuntimeError(
+            "Falta VIE_DATABASE_URL: en producción la app no arranca sobre SQLite "
+            "efímera. Configura la URL de Postgres en Render (render.yaml la marca "
+            "sync: false)."
+        )
+    return SQLITE_POR_DEFECTO
+
+
 load_dotenv()  # local: lee .env (no rastreado); en Render no existe y es un no-op
-DATABASE_URL = os.environ.get("VIE_DATABASE_URL", "sqlite:///./vie.db")
+DATABASE_URL = resolver_database_url(os.environ)
 
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(DATABASE_URL, connect_args=connect_args)
