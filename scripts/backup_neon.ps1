@@ -5,6 +5,7 @@ Respaldo lógico de Neon (Postgres) con pg_dump. Guarda un .sql.gz con fecha.
 .DESCRIPTION
 Requiere pg_dump en PATH y $env:VIE_DATABASE_URL con sslmode=require.
 El archivo es gzip real (compatible con gunzip/zcat), no un ZIP.
+No sobrescribe un respaldo existente: si ya hay uno para ese minuto, falla.
 Evidencia SOC2/CC: guarda el archivo + anota la prueba trimestral en docs/respaldos-evidencia.md
 
 .PARAMETER Destino
@@ -16,13 +17,29 @@ $env:VIE_DATABASE_URL = "postgresql://...neon.tech/neondb?sslmode=require"
 #>
 param([string]$Destino = ".\backups")
 $ErrorActionPreference = "Stop"
+
+function Remove-Temporal([string]$Ruta, [switch]$EnClaro) {
+    if (-not (Test-Path -LiteralPath $Ruta)) { return }
+    try {
+        Remove-Item -LiteralPath $Ruta -Force -ErrorAction Stop
+    } catch {
+        $detalle = if ($EnClaro) { " (contiene el volcado en claro)" } else { "" }
+        Write-Warning "No se pudo borrar el temporal $Ruta$detalle; bórralo a mano."
+    }
+}
+
 if (-not $env:VIE_DATABASE_URL) { throw "Define VIE_DATABASE_URL antes (connection string de Neon)." }
 New-Item -ItemType Directory -Path $Destino -Force | Out-Null
 $fecha = Get-Date -Format "yyyyMMdd-HHmm"
 $archivo = Join-Path $Destino "vie-$fecha.sql.gz"
+if (Test-Path -LiteralPath $archivo) {
+    throw "Ya existe $archivo; renómbralo o espera al siguiente minuto antes de repetir el respaldo."
+}
+$tempDir = [System.IO.Path]::GetTempPath()
+$tmp = Join-Path $tempDir ([guid]::NewGuid().ToString("N") + ".sql")
+$gzTmp = Join-Path $tempDir ([guid]::NewGuid().ToString("N") + ".tmp")
+$conservarGzTmp = $false
 # pg_dump a texto plano y luego gzip real (compatible con gunzip/zcat)
-$tmp = Join-Path $Destino "vie-$fecha.sql"
-$archivoEnCurso = $false
 try {
     & pg_dump $env:VIE_DATABASE_URL -f $tmp
     if ($LASTEXITCODE -ne 0) {
@@ -30,8 +47,7 @@ try {
     }
     $entrada = [System.IO.File]::OpenRead($tmp)
     try {
-        $salida = [System.IO.File]::Create($archivo)
-        $archivoEnCurso = $true
+        $salida = [System.IO.File]::Create($gzTmp)
         try {
             $gzip = New-Object System.IO.Compression.GZipStream($salida, [System.IO.Compression.CompressionMode]::Compress)
             try {
@@ -45,15 +61,21 @@ try {
     } finally {
         $entrada.Dispose()
     }
-} catch {
-    Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
-    if ($archivoEnCurso) {
-        Remove-Item -LiteralPath $archivo -Force -ErrorAction SilentlyContinue
+    try {
+        [System.IO.File]::Move($gzTmp, $archivo)
+    } catch {
+        $conservarGzTmp = $true
+        throw "No se pudo publicar $archivo; el respaldo comprimido queda en $gzTmp. Muévelo a mano."
     }
-    [Console]::Error.WriteLine("Respaldo falló: $($_.Exception.Message)")
-    exit 1
+} catch {
+    $mensaje = "Respaldo falló: $($_.Exception.Message)"
+    throw (New-Object System.Exception($mensaje, $_.Exception))
+} finally {
+    Remove-Temporal $tmp -EnClaro
+    if (-not $conservarGzTmp) {
+        Remove-Temporal $gzTmp
+    }
 }
-Remove-Item -LiteralPath $tmp
 Write-Output "Respaldo: $archivo"
 Write-Output "Restaura (prueba en BD vacía, NUNCA sobre producción sin ventana):"
 Write-Output "  `$env:VIE_RESTORE_URL = 'postgresql://.../neondb_test?sslmode=require'"
