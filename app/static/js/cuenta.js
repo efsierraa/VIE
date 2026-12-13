@@ -11,7 +11,7 @@ if (form) form.addEventListener("submit", async e => {
     else alert(j.detail || "Error cambiando la clave");
   } catch (error) {
     console.error("cambiar clave:", error);
-    alert("No se pudo cambiar la clave. Revisa tu conexión e inténtalo de nuevo.");
+    alert("No se pudo cambiar la clave. " + AVISO_SIN_CONEXION);
   }
 });
 
@@ -31,7 +31,7 @@ if (contactoForm) contactoForm.addEventListener("submit", async e => {
       avisarEnPagina("contacto-aviso", "Contacto guardado.");
     } else alert(j.detail || "Error guardando el contacto");
   } catch {
-    alert("No se pudo guardar el contacto. Revisa tu conexión e inténtalo de nuevo.");
+    alert("No se pudo guardar el contacto. " + AVISO_SIN_CONEXION);
   }
 });
 
@@ -52,7 +52,7 @@ if (contactoForm) contactoForm.addEventListener("submit", async e => {
     }
   } catch (error) {
     console.error("estado 2FA:", error);
-    estado.textContent = "No se pudo cargar el estado del segundo factor. Revisa tu conexión e inténtalo de nuevo.";
+    estado.textContent = "No se pudo cargar el estado del segundo factor. " + AVISO_SIN_CONEXION;
     return;
   }
   estado.textContent = j.enabled
@@ -75,7 +75,7 @@ if (contactoForm) contactoForm.addEventListener("submit", async e => {
       document.getElementById("2fa-secreto").textContent = sj.secreto;
     } catch (error) {
       console.error("iniciar 2FA:", error);
-      alert("No se pudo iniciar la configuración del segundo factor. Revisa tu conexión e inténtalo de nuevo.");
+      alert("No se pudo iniciar la configuración del segundo factor. " + AVISO_SIN_CONEXION);
     }
   };
   btnRegen.onclick = async () => {
@@ -92,7 +92,7 @@ if (contactoForm) contactoForm.addEventListener("submit", async e => {
       alert("Nuevos códigos (guárdalos, solo se muestran una vez):\n" + rj.codigos_respaldo.join("\n"));
     } catch (error) {
       console.error("regenerar códigos 2FA:", error);
-      alert("No se pudieron regenerar los códigos. Revisa tu conexión e inténtalo de nuevo.");
+      alert("No se pudieron regenerar los códigos. " + AVISO_SIN_CONEXION);
     }
   };
   const form2 = document.getElementById("2fa-form");
@@ -111,7 +111,7 @@ if (contactoForm) contactoForm.addEventListener("submit", async e => {
       location.reload();
     } catch (error) {
       console.error("verificar 2FA:", error);
-      alert("No se pudo activar el segundo factor. Revisa tu conexión e inténtalo de nuevo.");
+      alert("No se pudo activar el segundo factor. " + AVISO_SIN_CONEXION);
     }
   });
 })();

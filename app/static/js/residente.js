@@ -69,7 +69,7 @@ form.addEventListener("submit", async (e) => {
     j = await leerJson(r);
   } catch (error) {
     console.error("crear visita:", error);
-    alert("No se pudo crear la visita. Revisa tu conexión e inténtalo de nuevo.");
+    alert("No se pudo crear la visita. " + AVISO_SIN_CONEXION);
     return;
   }
   if (!r.ok || !j.ok) { alert(j.detail || "Error creando la visita"); return; }
@@ -85,7 +85,7 @@ document.querySelectorAll("[data-verqr]").forEach(btn => btn.addEventListener("c
     j = await leerJson(r);
   } catch (error) {
     console.error("abrir pase:", error);
-    alert("No se pudo abrir el pase. Revisa tu conexión e inténtalo de nuevo.");
+    alert("No se pudo abrir el pase. " + AVISO_SIN_CONEXION);
     return;
   }
   if (r.ok && j.ok) mostrarPase(j);

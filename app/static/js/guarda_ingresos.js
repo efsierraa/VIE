@@ -120,7 +120,7 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
     j = await leerJson(r);
   } catch (error) {
     console.error("entrada manual:", error);
-    show('<p class="alert error">No se pudo registrar la entrada. Revisa tu conexión e inténtalo de nuevo.</p>');
+    show('<p class="alert error">No se pudo registrar la entrada. ' + AVISO_SIN_CONEXION + '</p>');
     return;
   }
   if (r.ok && j.ok && j.visit && typeof j.qr_data_uri === "string") {
@@ -156,7 +156,7 @@ if (paseCard) {
       j = await leerJson(r);
     } catch (error) {
       console.error("abrir pase:", error);
-      alert("No se pudo abrir el pase. Revisa tu conexión e inténtalo de nuevo.");
+      alert("No se pudo abrir el pase. " + AVISO_SIN_CONEXION);
       return;
     }
     if (!(r.ok && j.ok && j.visit && typeof j.qr_data_uri === "string")) {
@@ -218,7 +218,7 @@ if (editCard && editForm) {
       j = await leerJson(r);
     } catch (error) {
       console.error("editar visita:", error);
-      alert("No se pudo editar la visita. Revisa tu conexión e inténtalo de nuevo.");
+      alert("No se pudo editar la visita. " + AVISO_SIN_CONEXION);
       return;
     }
     if (r.ok && j.ok) location.reload();

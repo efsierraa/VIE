@@ -14,6 +14,9 @@ async function leerJson(r) {
   }
 }
 
+// Misma frase cuando falla la red, para que el copy no se separe entre páginas.
+const AVISO_SIN_CONEXION = "Revisa tu conexión e inténtalo de nuevo.";
+
 // --- Llevar al resultado después de una acción ---
 // Un solo lugar mueve la vista y el foco. Tras una recarga, la página guarda
 // un selector con recordarDestino() y aquí se consume en load, cuando el
