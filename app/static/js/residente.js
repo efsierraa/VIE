@@ -7,6 +7,10 @@ function mostrarPase(j) {
     alert("No se pudo mostrar el pase. Actualiza la página e inténtalo de nuevo.");
     return;
   }
+  if (!j || !j.visit || typeof j.qr_data_uri !== "string" || typeof j.token !== "string") {
+    alert("No se pudo mostrar el pase. Inténtalo de nuevo.");
+    return;
+  }
   const v = j.visit;
   const codigoBase = v.short_code || "";
   const codigo = codigoBase || "(sin código)";
@@ -58,16 +62,32 @@ form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(form).entries());
   data.hours = parseInt(data.hours, 10);
-  const r = await fetch("/api/visits", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
-  const j = await r.json();
-  if (!r.ok) { alert(j.detail || "Error creando la visita"); return; }
+  let r;
+  let j;
+  try {
+    r = await fetch("/api/visits", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+    j = await leerJson(r);
+  } catch (error) {
+    console.error("crear visita:", error);
+    alert("No se pudo crear la visita. " + AVISO_SIN_CONEXION);
+    return;
+  }
+  if (!r.ok || !j.ok) { alert(j.detail || "Error creando la visita"); return; }
   mostrarPase(j);
   form.reset();
 });
 
 document.querySelectorAll("[data-verqr]").forEach(btn => btn.addEventListener("click", async () => {
-  const r = await fetch("/api/visits/" + btn.dataset.verqr + "/pass");
-  const j = await r.json();
+  let r;
+  let j;
+  try {
+    r = await fetch("/api/visits/" + btn.dataset.verqr + "/pass");
+    j = await leerJson(r);
+  } catch (error) {
+    console.error("abrir pase:", error);
+    alert("No se pudo abrir el pase. " + AVISO_SIN_CONEXION);
+    return;
+  }
   if (r.ok && j.ok) mostrarPase(j);
   else alert(j.detail || "No se pudo abrir el pase");
 }));
