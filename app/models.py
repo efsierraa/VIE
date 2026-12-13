@@ -1,0 +1,303 @@
+import re
+
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, text
+from sqlalchemy.orm import relationship
+
+from app.database import Base
+from app.utils import utcnow
+
+ROLES = ("admin", "guarda", "residente", "piscina")
+ROLE_SUPERADMIN = "superadmin"  # plataforma: crea organizaciones, conjuntos y admins; sin datos operativos
+CODIGO_PLATAFORMA = "plataforma"  # código reservado del login del superadministrador
+HORAS_INVITACION = 72  # vigencia del enlace de un solo uso que define la clave del admin invitado
+
+# Nombre de usuario en snake_case: minúsculas y dígitos, palabras separadas por
+# un único guion bajo, sin guiones bajos al inicio, al final ni seguidos.
+USUARIO_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
+
+
+def validar_usuario(valor: str) -> str:
+    """Normaliza a minúsculas y valida el snake_case; levanta ValueError con el motivo."""
+    usuario = (valor or "").strip().lower()
+    if not 3 <= len(usuario) <= 50:
+        raise ValueError("El usuario debe tener entre 3 y 50 caracteres")
+    if not USUARIO_RE.fullmatch(usuario):
+        raise ValueError(
+            "El usuario debe estar en snake_case: minúsculas y dígitos, "
+            "palabras separadas por un guion bajo (ej: admin_norte)"
+        )
+    return usuario
+
+
+VISITOR_ROLES = ("visitante", "domiciliario")
+VISIT_STATUS = ("pendiente", "dentro", "finalizada", "cancelada")
+VALID_HOURS = (1, 2, 4, 8, 12, 24, 48, 168, 360, 720)  # hasta 30 días: visitas extendidas
+PACKAGE_STATUS = ("en_porteria", "entregado", "confirmado", "disputa", "cancelado")
+DIAS_FOTO_ENTREGADA = 30
+DIAS_AUTOCONFIRMACION = 30  # entregado sin confirmar tras 30 días se confirma solo (y dispara recordatorios)
+MESES_RETENCION_VISITAS = 12  # SOC2/CC + habeas data: visitas finalizadas/canceladas se purgan tras 12 meses
+MINUTOS_GRACIA_EDICION = 60  # el guarda puede editar lo suyo durante 1 hora
+HORAS_VISITA_MANUAL = 1  # el pase del ingreso manual vale 1 hora; más tiempo = registro del residente
+
+
+class Organization(Base):
+    """Operador de uno o varios conjuntos residenciales (una empresa de seguridad, p. ej.).
+
+    El dueño o administrador del conjunto es su cliente: la empresa de vigilancia
+    opera la portería y atiende varios conjuntos con la misma instalación."""
+
+    __tablename__ = "organizations"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(120), unique=True, nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    conjuntos = relationship("Conjunto", back_populates="organization")
+
+
+class Conjunto(Base):
+    """Unidad operativa y frontera de datos: una portería con sus torres/edificios.
+
+    `code` es lo que se digita al entrar; `tower` sigue siendo la etiqueta interna
+    de cada torre dentro del conjunto, no el tenant."""
+
+    __tablename__ = "conjuntos"
+    __table_args__ = (UniqueConstraint("organization_id", "name", name="uq_conjuntos_org_name"),)
+
+    id = Column(Integer, primary_key=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    code = Column(String(40), unique=True, nullable=False, index=True)
+    active = Column(Boolean, default=True, nullable=False)
+    # Canal WhatsApp (Twilio) del conjunto: nace apagado para no gastar sin
+    # decisión explícita de administración. El correo no depende de este valor.
+    whatsapp_habilitado = Column(
+        Boolean, default=False, server_default=text("false"), nullable=False
+    )
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    # lazy="joined": el header y el login leen siempre nombre y organización;
+    # sin esto cada request pagaba una consulta extra para pintar el conjunto.
+    organization = relationship("Organization", back_populates="conjuntos", lazy="joined")
+
+
+class User(Base):
+    __tablename__ = "users"
+    # usuario único por conjunto: el mismo nombre puede existir en dos conjuntos.
+    # La unicidad se define aquí para que una base nueva la cree con create_all.
+    __table_args__ = (
+        Index("uq_users_conjunto_username", "conjunto_id", "username", unique=True),
+        # Los NULL no colisionan en el índice compuesto: el superadministrador
+        # (sin conjunto) necesita su propia unicidad de usuario.
+        Index(
+            "uq_users_superadmin_username",
+            "username",
+            unique=True,
+            sqlite_where=text("conjunto_id IS NULL"),
+            postgresql_where=text("conjunto_id IS NULL"),
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    username = Column(String(50), nullable=False)
+    password_hash = Column(String(255), nullable=False)
+    nombres = Column(String(120), nullable=False, default="")
+    apellidos = Column(String(120), nullable=False, default="")
+    role = Column(String(20), nullable=False)  # admin | guarda | residente | piscina | superadmin
+    # Frontera de datos. NULL solo en el superadministrador de plataforma, que no
+    # tiene conjunto y por eso no ve visitas, paquetes, residentes ni piscina.
+    conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), index=True)
+    celular = Column(String(20))  # opcional, con WhatsApp
+    email = Column(String(120))  # opcional, avisos de paquetes por correo
+    tower = Column(String(10))
+    apartment = Column(String(10))
+    active = Column(Boolean, default=True, nullable=False)
+    full_name = Column(String(120))  # legado: solo se usa para migrar datos viejos
+    # 2FA TOTP (SOC2 CC6.1): obligatorio para admin, opcional para el resto
+    totp_secret = Column(String(64))  # secreto base32; None = sin 2FA
+    totp_enabled = Column(Boolean, default=False, nullable=False)
+    totp_backup_hashes = Column(Text)  # JSON con sha256 de códigos de respaldo de un solo uso
+
+    # Carga perezosa a propósito: `_residente_piscina` bloquea la fila del
+    # residente con db.get(..., with_for_update=True); un join externo en *esa*
+    # consulta falla en Postgres. Las cargas posteriores de `conjunto` no heredan
+    # el FOR UPDATE, así que el header y `etiqueta_totp` pueden leerlas.
+    conjunto = relationship("Conjunto")
+
+    @property
+    def nombre_completo(self) -> str:
+        return f"{self.nombres} {self.apellidos}".strip()
+
+
+class Invitation(Base):
+    """Enlace de un solo uso que define la clave de un admin: se guarda el hash.
+
+    `used_at` marca que el invitado definió su clave; `revoked_at` marca que la
+    plataforma anuló el enlace (desactivar la cuenta o regenerarlo). Son estados
+    distintos: solo `used_at` garantiza que la cuenta tenga una clave conocida."""
+
+    __tablename__ = "invitations"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=False, index=True)
+    token_hash = Column(String(64), unique=True, nullable=False, index=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime)
+    revoked_at = Column(DateTime)
+
+    user = relationship("User")
+
+
+class Visit(Base):
+    __tablename__ = "visits"
+
+    id = Column(Integer, primary_key=True)
+    uuid = Column(String(36), unique=True, nullable=False, index=True)
+    short_code = Column(String(8), unique=True, index=True)  # código corto para digitar en portería
+    conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
+    visitor_name = Column(String(120), nullable=False)  # "Nombres Apellidos" para mostrar y buscar
+    visitor_nombres = Column(String(80))  # dos campos claros: nombres y apellidos por separado
+    visitor_apellidos = Column(String(80))
+    visitor_celular = Column(String(20))  # obligatorio para crear/editar visitas activas; nullable por las históricas
+    subject = Column(String(200), nullable=False)
+    id_number = Column(String(30))
+    visitor_role = Column(String(20), nullable=False)  # visitante | domiciliario
+
+    resident_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    tower = Column(String(10), nullable=False)
+    apartment = Column(String(10), nullable=False)
+
+    status = Column(String(20), default="pendiente", nullable=False)
+    manual = Column(Boolean, default=False, nullable=False)
+
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    entry_at = Column(DateTime)
+    exit_at = Column(DateTime)
+    salida_auto = Column(Boolean, default=False, nullable=False)  # salida marcada al expirar el QR
+    entry_guard_id = Column(Integer, ForeignKey("users.id"))
+    exit_guard_id = Column(Integer, ForeignKey("users.id"))
+
+
+class Package(Base):
+    __tablename__ = "packages"
+
+    id = Column(Integer, primary_key=True)
+    uuid = Column(String(36), unique=True, nullable=False, index=True)
+    short_code = Column(String(8), unique=True, index=True)
+    conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
+    resident_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    description = Column(String(200))
+    numero_guia = Column(String(40), index=True)  # opcional: código de barras de la etiqueta
+    photo = Column(LargeBinary)
+    photo_mime = Column(String(40))
+    status = Column(String(20), default="en_porteria", nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    delivered_at = Column(DateTime)
+    delivered_by = Column(Integer, ForeignKey("users.id"))
+    confirmed_at = Column(DateTime)
+    # evidencia de la entrega: "qr" (reclamo firmado escaneado en portería),
+    # "codigo" (código corto digitado) o "busqueda" (no registrado hallado por nombre).
+    # NULL = entregado antes del registro de métodos (sin exoneración documentada)
+    metodo_entrega = Column(String(20))
+    photo_delete_after = Column(DateTime)  # la foto se borra sola 30 días tras la entrega
+
+    # Paquete para alguien sin cuenta: se registra con el nombre del destinatario
+    # (viene en la etiqueta). Al reclamar, se coteja el nombre con la cédula física
+    # y se guarda el número de cédula de quien reclamó como evidencia.
+    tercero = Column(Boolean, default=False, nullable=False)
+    nombre_tercero = Column(String(120))  # "Nombres Apellidos" del destinatario de la etiqueta
+    tercero_nombres = Column(String(80))
+    tercero_apellidos = Column(String(80))
+    # móvil con WhatsApp del destinatario: obligatorio al registrar o editar un
+    # tercero en portería; nullable para los paquetes históricos sin número.
+    tercero_celular = Column(String(20))
+    cedula_tercero = Column(String(30), index=True)  # cédula de quien reclamó, al entregar
+
+    # Todo paquete nace con destino asociado: se copia del perfil del residente
+    # o se digita de la etiqueta (terceros). Se actualiza al asignar un residente.
+    tower = Column(String(10))
+    apartment = Column(String(10))
+
+    # Resolución de disputa a dos partes: portería (guarda o admin) y residente.
+    # El paquete pasa a confirmado solo cuando ambas aceptan.
+    resuelta_porteria = Column(Boolean, default=False, nullable=False)
+    resuelta_residente = Column(Boolean, default=False, nullable=False)
+    resuelta_at = Column(DateTime)
+
+
+class NotificationLog(Base):
+    """Aviso de un paquete por un canal: una fila por paquete, canal y fecha Bogotá.
+
+    `clave_unica` es la garantía contra dos instancias que intenten avisar lo
+    mismo el mismo día. El estado `error` también se usa como reclamo mientras
+    el envío está en curso; si el proceso cae, la fila queda así y el barrido
+    siguiente puede reintentar al día siguiente. `seco` significa que el canal
+    no tiene configuración y no se abrió red."""
+
+    __tablename__ = "notification_logs"
+    # Índice único, no solo restricción de tabla: `_ensure_schema` puede
+    # reafirmarlo con CREATE UNIQUE INDEX IF NOT EXISTS en bases existentes.
+    # El compuesto acelera la consulta de avisos del disparo inmediato.
+    __table_args__ = (
+        Index("uq_notification_logs_clave_unica", "clave_unica", unique=True),
+        Index(
+            "ix_notification_logs_paquete_canal_estado",
+            "package_id",
+            "canal",
+            "estado",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    package_id = Column(Integer, ForeignKey("packages.id", ondelete="CASCADE"), nullable=False, index=True)
+    canal = Column(String(20), nullable=False)  # email | whatsapp
+    destinatario = Column(String(120), nullable=False)
+    enviado_at = Column(DateTime, default=utcnow, nullable=False)
+    estado = Column(String(20), nullable=False)  # enviado | error | seco
+    error = Column(Text)  # detalle del fallo o del intento en curso
+    clave_unica = Column(String(80), nullable=False)  # package_id:canal:YYYY-MM-DD (Bogotá)
+
+
+class PoolAccess(Base):
+    """Registro de piscina: una fila por persona (adulto, niño o invitado).
+
+    El niño siempre entra y sale con su acompañante (vínculo fila-a-fila:
+    acompanante_acceso_id apunta a la entrada del adulto, sea residente o
+    invitado). El invitado queda ligado a un residente padrino (residente_id).
+    """
+
+    __tablename__ = "pool_access"
+
+    id = Column(Integer, primary_key=True)
+    persona_tipo = Column(String(10), nullable=False)  # adulto | nino | invitado
+    conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
+    resident_id = Column(Integer, ForeignKey("users.id"))  # adulto: él; niño: acompañante; invitado: padrino
+    acompanante_acceso_id = Column(Integer, ForeignKey("pool_access.id"))
+    menor_nombre = Column(String(80))
+    menor_edad = Column(Integer)
+    invitado_nombre = Column(String(80))
+    tower = Column(String(10))  # foto del destino al entrar
+    apartment = Column(String(10))
+    entry_at = Column(DateTime, default=utcnow, nullable=False)
+    exit_at = Column(DateTime)
+    entry_guard_id = Column(Integer, ForeignKey("users.id"))
+    exit_guard_id = Column(Integer, ForeignKey("users.id"))
+
+
+class EditLog(Base):
+    """Control de ediciones: qué cambió, quién y cuándo, en datos manuales."""
+
+    __tablename__ = "edit_logs"
+
+    id = Column(Integer, primary_key=True)
+    conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
+    entity_type = Column(String(10), nullable=False)  # visita | paquete | usuario | conjunto
+    # uuid de visita/paquete, username (hasta 50) o id de conjunto: 80 cubre los tres.
+    entity_uuid = Column(String(80), nullable=False, index=True)
+    editor_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    creado_at = Column(DateTime, default=utcnow, nullable=False)
+    cambios = Column(Text, nullable=False)  # resumen legible: "asunto: 'x' → 'y'"
+
+    editor = relationship("User")

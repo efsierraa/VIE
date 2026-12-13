@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Ingresos — Portería — VIE{% endblock %}
+{% block content %}
+<h1>Portería</h1>
+<section class="card">
+  <div class="row mode-row">
+    <button id="mode-entrada" class="mode active" type="button">Entrada</button>
+    <button id="mode-salida" class="mode" type="button">Salida</button>
+  </div>
+  <div class="camara-contenedor">
+    <div id="reader" class="reader"></div>
+    <button id="btn-detener-camara" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
+  </div>
+  <div class="row">
+    <button id="btn-cam" type="button">Iniciar cámara</button>
+  </div>
+  <p class="hint">La cámara reconoce el QR de visitas (entrada/salida) y también el QR de paquetes para entregarlos (sección Paquetes).</p>
+  <p class="hint">Si la cámara no está disponible, digita el código corto del pase o pega el código largo:</p>
+  <form id="token-form" class="form inline">
+    <input id="token-input" placeholder='Ej: K7M2PA o pega el pase completo' required autocomplete="off">
+    <button type="submit">Validar</button>
+  </form>
+</section>
+
+<section id="result" class="card hidden">
+  <button type="button" class="cerrar-tarjeta" data-cerrar="result" data-recargar aria-label="Cerrar">✕</button>
+  <div id="result-body" aria-live="polite"></div>
+</section>
+
+<h2>Visitas activas</h2>
+<section class="card">
+  <p class="hint">Dentro del conjunto y con QR vigente. Útil para cotejar si un visitante está registrado y activo:</p>
+  <form method="get" action="/guarda" class="form inline">
+    <input name="q_activas" value="{{ f_q_activas }}" placeholder="Nombre del visitante" autocomplete="off">
+    <button type="submit">Buscar</button>
+  </form>
+  <div class="table-wrap">
+  {% if activas %}
+  <table>
+    <thead><tr><th>Visitante</th><th>Destino</th><th>Entrada</th><th>Vence</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for v in activas %}
+    <tr>
+      <td>{{ v.visitor_name }}{% if v.short_code %}<br><small class="mono">{{ v.short_code }}</small>{% endif %}{% if v.visitor_celular %} <small>· {{ v.visitor_celular }}</small>{% endif %}</td>
+      <td>T{{ v.tower }} · {{ v.apartment }}</td>
+      <td>{{ v.entry_at|dt }}</td>
+      <td>{{ v.expires_at|dt }}{% if v|extendida %} <span class="chip extendida">extendida</span>{% endif %}</td>
+      <td><span class="chip status-dentro">activa</span></td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">Ver QR</button>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">Sin visitas activas.{% if f_q_activas %} Sin coincidencias para "{{ f_q_activas }}".{% endif %}</p>
+  {% endif %}
+  </div>
+  {% if pager_a.anterior or pager_a.siguiente %}
+  <p class="paginador">
+    {% if pager_a.anterior %}<a class="small" href="{{ pager_a.url_anterior }}">← Anterior</a>{% endif %}
+    <span>Página {{ pager_a.pagina }}</span>
+    {% if pager_a.siguiente %}<a class="small" href="{{ pager_a.url_siguiente }}">Siguiente →</a>{% endif %}
+  </p>
+  {% endif %}
+</section>
+
+<details class="card">
+  <summary>Entrada manual (genera un pase de 1 hora para el visitante)</summary>
+  <form id="manual-form" class="form">
+    <div class="row">
+      <label>Nombres <input name="visitor_nombres" required maxlength="80"></label>
+      <label>Apellidos <input name="visitor_apellidos" required maxlength="80"></label>
+    </div>
+    <label>Asunto <input name="subject" required></label>
+    <label>Identificación (opcional) <input name="id_number"></label>
+    <label>Celular del visitante (WhatsApp)
+      <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ej: 300 123 4567" aria-describedby="guarda-celular-ayuda">
+      <span class="campo-ayuda" id="guarda-celular-ayuda">Obligatorio para enviar el pase; debe ser un móvil con WhatsApp.</span>
+    </label>
+    <label>Rol
+      <select name="visitor_role">
+        <option value="visitante">Visitante</option>
+        <option value="domiciliario">Domiciliario</option>
+      </select>
+    </label>
+    <div class="row">
+      <label>Torre <input name="tower" required></label>
+      <label>Apartamento <input name="apartment" required></label>
+    </div>
+    <p class="hint">Al registrar la entrada, el visitante recibe un pase (QR y código) válido por <strong>1 hora</strong>: es su identificación y sirve para marcar la salida. Si necesita quedarse más tiempo, un residente debe registrarlo desde la app.</p>
+    <button type="submit">Registrar entrada manual</button>
+  </form>
+</details>
+
+<h2>Ingresos de hoy</h2>
+<section class="card">
+  <div class="table-wrap">
+  {% if visits %}
+  <table>
+    <thead><tr><th>Visitante</th><th>Asunto</th><th>Destino</th><th>Estado</th><th>Entrada</th><th>Salida</th><th>Duración</th><th>Registró</th><th></th></tr></thead>
+    <tbody>
+    {% for v in visits %}
+    <tr>
+      <td>{{ v.visitor_name }}{% if v.manual %} <span class="chip manual">manual</span>{% endif %}{% if v.uuid in editados %} <span class="chip editada">editada</span>{% endif %}{% if v.short_code %}<br><small class="mono">{{ v.short_code }}</small>{% endif %}{% if v.visitor_celular %} <small>· {{ v.visitor_celular }}</small>{% endif %}</td>
+      <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
+      <td>T{{ v.tower }} · {{ v.apartment }}</td>
+      <td><span class="chip status-{{ v.status }}">{{ v.status }}</span></td>
+      <td>{{ v.entry_at|dt }}</td>
+      <td>{{ v.exit_at|dt }}{% if v.salida_auto %}<br><small class="auto">salida automática</small>{% endif %}</td>
+      <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>
+      <td>{{ names.get(v.entry_guard_id, "—") }}</td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">Ver QR</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">Sin ingresos registrados hoy.</p>
+  {% endif %}
+  </div>
+  {% if pager_h.anterior or pager_h.siguiente %}
+  <p class="paginador">
+    {% if pager_h.anterior %}<a class="small" href="{{ pager_h.url_anterior }}">← Anterior</a>{% endif %}
+    <span>Página {{ pager_h.pagina }}</span>
+    {% if pager_h.siguiente %}<a class="small" href="{{ pager_h.url_siguiente }}">Siguiente →</a>{% endif %}
+  </p>
+  {% endif %}
+</section>
+
+<section id="edit-visita-card" class="card hidden">
+  <button type="button" class="cerrar-tarjeta" data-cerrar="edit-visita-card" aria-label="Cerrar">✕</button>
+  <h2>Editar ingreso manual</h2>
+  <form id="edit-visita-form" class="form">
+    <div class="row">
+      <label>Nombres <input id="edit-v-nombres" required maxlength="80"></label>
+      <label>Apellidos <input id="edit-v-apellidos" required maxlength="80"></label>
+    </div>
+    <label>Asunto <input id="edit-v-asunto" required maxlength="120"></label>
+    <label>Identificación (opcional) <input id="edit-v-id" maxlength="30"></label>
+    <label>Celular del visitante (WhatsApp)
+      <input id="edit-v-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required aria-describedby="edit-v-cel-ayuda">
+      <span class="campo-ayuda" id="edit-v-cel-ayuda">Obligatorio mientras la visita esté activa; debe ser un móvil con WhatsApp.</span>
+    </label>
+    <label>Rol
+      <select id="edit-v-rol">
+        <option value="visitante">Visitante</option>
+        <option value="domiciliario">Domiciliario</option>
+      </select>
+    </label>
+    <div class="row">
+      <label>Torre <input id="edit-v-torre" required maxlength="10"></label>
+      <label>Apartamento <input id="edit-v-apto" required maxlength="10"></label>
+    </div>
+    <p class="hint">Puedes editar durante 1 hora desde el ingreso. Toda edición queda registrada.</p>
+    <button type="submit">Guardar cambios</button>
+  </form>
+</section>
+
+<section id="pase-card" class="card hidden" role="status" aria-live="polite">
+  <button type="button" class="cerrar-tarjeta" data-cerrar="pase-card" aria-label="Cerrar">✕</button>
+  <h2>Pase de la visita</h2>
+  <div class="qr-box"><img id="pase-img" alt="QR de la visita"></div>
+  <p class="short-code">Código para portería: <strong id="pase-codigo"></strong></p>
+  <p class="hint">Muéstralo o reenvíalo al visitante mientras la visita esté activa: el QR sirve para marcar la salida.</p>
+  <div class="row">
+    <button id="pase-wa" type="button">Enviar por WhatsApp</button>
+    <a id="pase-descargar" class="button" download="pase-vie.png">Descargar QR</a>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
+<script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
+<script src="{{ estatico('/static/js/guarda_ingresos.js') }}" defer></script>
+{% endblock %}

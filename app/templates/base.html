@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}VIE{% endblock %}</title>
+<meta name="theme-color" content="#2e7d32">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/static/icons/icon-192.png">
+<link rel="stylesheet" href="{{ estatico('/static/style.css') }}">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">VIE</a>
+  <nav>
+    {% if user %}
+    {% if user.role == "superadmin" %}
+    <span class="chip role-superadmin" title="Superadministración">Plataforma</span>
+    {% elif user.conjunto %}
+    <span class="chip conjunto" title="Conjunto">{{ user.conjunto.organization.name if user.conjunto.organization else "—" }} · {{ user.conjunto.name }}</span>
+    {% endif %}
+    <a class="chip role-{{ user.role }}" href="{{ HOME.get(user.role, '/acerca') }}" title="Ir al inicio">{{ user.nombre_completo }} · {{ user.role }}</a>
+    <a class="link" href="/cuenta">Mi perfil</a>
+    <a class="link" href="/logout">Salir</a>
+    {% endif %}
+  </nav>
+</header>
+<main class="wrap">
+{% block content %}{% endblock %}
+</main>
+<footer class="foot">VIE — software libre (MIT) · <a href="/acerca">hecho con amor en<span class="solo-lector"> Colombia</span></a> <img class="bandera" src="/static/bandera-co.svg" alt=""></footer>
+{% if tabs %}
+<div class="menu-flotante">
+  <input type="checkbox" id="menu-toggle" class="menu-toggle">
+  <label for="menu-toggle" class="fab" title="Menú">
+    <span class="fab-abrir">☰</span><span class="fab-cerrar">✕</span>
+  </label>
+  <nav class="menu-panel">
+    {% for t in tabs %}
+    <a href="{{ t.url }}" class="{{ 'activa' if t.activa else '' }}">{{ t.nombre }}</a>
+    {% endfor %}
+    <a href="/acerca">Acerca de</a>
+  </nav>
+</div>
+{% endif %}
+<dialog id="visor-imagen" class="visor-foto" aria-label="Imagen ampliada">
+  <div class="visor-foto-marco">
+    <button type="button" class="visor-foto-cerrar" data-cerrar-imagen aria-label="Cerrar">✕</button>
+    <img id="visor-imagen-img" class="visor-foto-imagen" alt="">
+  </div>
+</dialog>
+<script src="{{ estatico('/static/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

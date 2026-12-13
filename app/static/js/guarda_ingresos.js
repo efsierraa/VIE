@@ -1,0 +1,199 @@
+// Ingresos: escáner, modos y entrada manual
+let mode = "entrada";
+let scanner = null;
+let procesandoCamara = false;
+let reintentoCamara = null;
+let tokenFallido = null;
+
+function reiniciarEstadoCamara() {
+  clearTimeout(reintentoCamara);
+  reintentoCamara = null;
+  procesandoCamara = false;
+  tokenFallido = null;
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById("mode-entrada").classList.toggle("active", m === "entrada");
+  document.getElementById("mode-salida").classList.toggle("active", m === "salida");
+}
+document.getElementById("mode-entrada").onclick = () => setMode("entrada");
+document.getElementById("mode-salida").onclick = () => setMode("salida");
+
+document.getElementById("token-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const raw = document.getElementById("token-input").value.trim();
+  // corto (≤8 caracteres, sin puntos) se manda como código; el resto, como pase firmado
+  const esCorto = raw.length <= 8 && !raw.includes(".");
+  const payload = esCorto ? {code: raw.toUpperCase()} : {token: raw};
+  submitScan(payload);
+  document.getElementById("token-input").value = "";
+});
+
+document.getElementById("btn-cam").addEventListener("click", async () => {
+  if (scanner) return;
+  reiniciarEstadoCamara();
+  try {
+    scanner = new Html5Qrcode("reader");
+    await scanner.start({facingMode: "environment"}, {fps: 10, qrbox: 250}, async text => {
+      const token = text.trim();
+      if (!scanner || !token || procesandoCamara || token === tokenFallido) return;
+      const lector = scanner;
+      procesandoCamara = true;
+      try {
+        await lector.pause(true);
+      } catch (err) {
+        console.error("pausar cámara:", err);
+        // Si la pausa falla, la cámara sigue leyendo este mismo QR: ignorarlo
+        // hasta que el visitante se retire evita reintentos en cada frame.
+        tokenFallido = token;
+        procesandoCamara = false;
+        return;
+      }
+      let resultado = "reintentar";
+      try {
+        resultado = await enviarCamara(token);
+      } catch (err) {
+        console.error("procesar QR:", err);
+        show('<p class="alert error">No se pudo procesar el código. Intenta de nuevo.</p>');
+      }
+      if (scanner !== lector) return;  // el operador cerró el visor mientras esperaba
+      if (resultado === true) {
+        // El acierto cierra el visor.
+        scanner = null;
+        reiniciarEstadoCamara();
+        await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+        return;
+      }
+      if (resultado === "terminal") {
+        // Un 4xx no cambia al repetir: se cierra y la persona decide si digita
+        // el código. El error no mueve el foco ni la vista.
+        scanner = null;
+        reiniciarEstadoCamara();
+        await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+        return;
+      }
+      // Un fallo transitorio no cierra el visor: el mismo QR se ignora hasta retirarlo.
+      tokenFallido = token;
+      clearTimeout(reintentoCamara);
+      reintentoCamara = setTimeout(async () => {
+        reintentoCamara = null;
+        if (scanner !== lector) return;
+        try { await lector.resume(); } catch (err) { console.error("reanudar cámara:", err); }
+        finally { if (scanner === lector) procesandoCamara = false; }
+      }, MS_REINTENTO_CAMARA);
+    });
+    if (!scanner) return;  // un acierto pudo cerrarla antes de que start() resolviera
+    document.getElementById("btn-cam").disabled = true;
+    document.getElementById("btn-detener-camara").classList.remove("hidden");
+  } catch (err) {
+    const fallido = scanner;
+    scanner = null;
+    reiniciarEstadoCamara();
+    try {
+      await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+    } catch (cerrarErr) { console.error("cerrar escáner:", cerrarErr); }
+    show('<p class="alert error">No se pudo iniciar la cámara. Usa el código pegado o la entrada manual.</p>');
+  }
+});
+
+// Detener la cámara con la ✕ de la esquina
+document.getElementById("btn-detener-camara").addEventListener("click", async () => {
+  if (!scanner) return;
+  const detector = scanner;
+  scanner = null;
+  reiniciarEstadoCamara();
+  try {
+    await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+  } catch (err) {
+    console.error("cerrar escáner:", err);
+  }
+});
+
+document.getElementById("manual-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target).entries());
+  const r = await fetch("/api/visits/manual", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+  const j = await r.json();
+  if (r.ok && j.ok) {
+    const v = j.visit;
+    const texto = "Pase de ingreso VIE\n" +
+      "Visitante: " + v.visitor_name + "\n" +
+      "Asunto: " + v.subject + "\n" +
+      "Torre " + v.tower + " — Apto " + v.apartment + "\n" +
+      "Código para portería: " + v.short_code + "\n" +
+      "Vigente 1 hora. Un solo uso.";
+    const btnWa = '<button type="button" class="button" id="btn-wa-manual">Enviar por WhatsApp</button>';
+    show('<p class="alert ok">' + esc(j.message) + '. Entrega el pase al visitante:</p>' +
+      '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="QR del pase"></div>' +
+      '<p class="short-code">Código para portería: <strong>' + esc(v.short_code) + '</strong></p>' +
+      '<p class="hint">El pase es válido por 1 hora: sirve para marcar la salida y, si nadie la marca, se marca sola al vencer. Para visitas más largas, un residente debe registrarlo.</p>' +
+      '<div class="row">' + btnWa + '<a class="button" download="pase-vie-' + esc(v.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar QR</a></div>');
+    e.target.reset();
+    document.getElementById("btn-wa-manual").addEventListener("click", () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png"));
+  } else {
+    show('<p class="alert error">' + esc(j.detail || "Error") + '</p>');
+  }
+});
+
+// Ver y reenviar el pase de una visita activa (pendiente o dentro)
+const paseCard = document.getElementById("pase-card");
+if (paseCard) {
+  document.querySelectorAll("[data-verqr]").forEach(btn => btn.addEventListener("click", async () => {
+    const r = await fetch("/api/visits/" + btn.dataset.verqr + "/pass");
+    const j = await r.json();
+    if (!(r.ok && j.ok)) { alert(j.detail || "No se pudo abrir el pase"); return; }
+    const v = j.visit;
+    document.getElementById("pase-img").src = j.qr_data_uri;
+    document.getElementById("pase-codigo").textContent = v.short_code;
+    document.getElementById("pase-descargar").href = j.qr_data_uri;
+    document.getElementById("pase-descargar").download = "pase-vie-" + v.short_code + ".png";
+    const texto = "Pase de ingreso VIE\n" +
+      "Visitante: " + v.visitor_name + "\n" +
+      "Asunto: " + v.subject + "\n" +
+      "Torre " + v.tower + " — Apto " + v.apartment + "\n" +
+      "Código para portería: " + v.short_code + "\n" +
+      "Un solo uso.";
+    const wa = document.getElementById("pase-wa");
+    wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png");
+    paseCard.classList.remove("hidden");
+    irAlResultado(paseCard);
+  }));
+}
+
+// Edición de ingresos manuales (gracia de 1 hora)
+const editCard = document.getElementById("edit-visita-card");
+const editForm = document.getElementById("edit-visita-form");
+if (editCard && editForm) {
+  document.querySelectorAll("[data-editar-visita]").forEach(btn => btn.addEventListener("click", () => {
+    editForm.dataset.uuid = btn.dataset.editarVisita;
+    document.getElementById("edit-v-nombres").value = btn.dataset.nombres || "";
+    document.getElementById("edit-v-apellidos").value = btn.dataset.apellidos || "";
+    document.getElementById("edit-v-asunto").value = btn.dataset.asunto || "";
+    document.getElementById("edit-v-id").value = btn.dataset.idnum || "";
+    const editCel = document.getElementById("edit-v-cel");
+    editCel.value = btn.dataset.cel || "";
+    editCel.required = ["pendiente", "dentro"].includes(btn.dataset.estado || "pendiente");
+    document.getElementById("edit-v-rol").value = btn.dataset.rol || "visitante";
+    document.getElementById("edit-v-torre").value = btn.dataset.torre || "";
+    document.getElementById("edit-v-apto").value = btn.dataset.apto || "";
+    editCard.classList.remove("hidden");
+    editCard.scrollIntoView({behavior: "smooth"});
+  }));
+  editForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    const r = await fetch("/api/visits/" + editForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
+      visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
+      visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
+      subject: document.getElementById("edit-v-asunto").value,
+      id_number: document.getElementById("edit-v-id").value,
+      visitor_celular: document.getElementById("edit-v-cel").value,
+      visitor_role: document.getElementById("edit-v-rol").value,
+      tower: document.getElementById("edit-v-torre").value,
+      apartment: document.getElementById("edit-v-apto").value,
+    })});
+    const j = await r.json();
+    if (r.ok && j.ok) location.reload();
+    else alert(j.detail || "Error editando la visita");
+  });
+}
