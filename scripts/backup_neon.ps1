@@ -23,11 +23,8 @@ function Remove-Temporal([string]$Ruta, [switch]$EnClaro) {
     try {
         Remove-Item -LiteralPath $Ruta -Force -ErrorAction Stop
     } catch {
-        if ($EnClaro) {
-            [Console]::Error.WriteLine("Aviso: no se pudo borrar el temporal $Ruta (contiene el volcado en claro); bórralo a mano.")
-        } else {
-            [Console]::Error.WriteLine("Aviso: no se pudo borrar el temporal $Ruta; bórralo a mano.")
-        }
+        $detalle = if ($EnClaro) { " (contiene el volcado en claro)" } else { "" }
+        Write-Warning "No se pudo borrar el temporal $Ruta$detalle; bórralo a mano."
     }
 }
 
@@ -38,9 +35,13 @@ $archivo = Join-Path $Destino "vie-$fecha.sql.gz"
 if (Test-Path -LiteralPath $archivo) {
     throw "Ya existe $archivo; renómbralo o espera al siguiente minuto antes de repetir el respaldo."
 }
-# pg_dump a texto plano y luego gzip real (compatible con gunzip/zcat)
 $tmp = Join-Path $Destino "vie-$fecha.sql"
-$gzTmp = "$archivo.tmp"
+$gzTmp = "$archivo.$PID.tmp"
+$temporales = @(Get-ChildItem -LiteralPath $Destino -Filter "vie-*.sql.gz.*.tmp" -File -ErrorAction SilentlyContinue)
+foreach ($temporal in $temporales) {
+    Write-Warning "Temporal de un respaldo interrumpido: $($temporal.FullName); bórralo a mano."
+}
+# pg_dump a texto plano y luego gzip real (compatible con gunzip/zcat)
 try {
     & pg_dump $env:VIE_DATABASE_URL -f $tmp
     if ($LASTEXITCODE -ne 0) {
@@ -63,13 +64,10 @@ try {
         $entrada.Dispose()
     }
     Move-Item -LiteralPath $gzTmp -Destination $archivo
-} catch {
+} finally {
     Remove-Temporal $tmp -EnClaro
     Remove-Temporal $gzTmp
-    [Console]::Error.WriteLine("Respaldo falló: $($_.Exception.Message)")
-    throw
 }
-Remove-Temporal $tmp -EnClaro
 Write-Output "Respaldo: $archivo"
 Write-Output "Restaura (prueba en BD vacía, NUNCA sobre producción sin ventana):"
 Write-Output "  `$env:VIE_RESTORE_URL = 'postgresql://.../neondb_test?sslmode=require'"
