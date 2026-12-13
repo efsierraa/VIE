@@ -1,0 +1,1067 @@
+{
+  "antes": {
+    "390": {
+      "cuentas": {
+        "desbordePagina": false,
+        "paginaAncho": 390,
+        "tabla": {
+          "visible": 324,
+          "total": 606
+        },
+        "botones": [
+          {
+            "texto": "Editar",
+            "ancho": 54.7,
+            "alto": 44,
+            "y": 1604.7,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px",
+            "x": 542.9
+          },
+          {
+            "texto": "Clave",
+            "ancho": 54,
+            "alto": 44,
+            "y": 1648.7,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px",
+            "x": 542.9
+          },
+          {
+            "texto": "2FA",
+            "ancho": 43.4,
+            "alto": 44,
+            "y": 1692.7,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px",
+            "x": 542.9
+          },
+          {
+            "texto": "Desactivar",
+            "ancho": 83.4,
+            "alto": 44,
+            "y": 1736.7,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px",
+            "x": 542.9
+          },
+          {
+            "texto": "Eliminar",
+            "ancho": 68.3,
+            "alto": 44,
+            "y": 1780.7,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px",
+            "x": 542.9
+          }
+        ],
+        "huecoVertical": 0,
+        "filaAlto": 232.2,
+        "filaAdminAlto": 63.2,
+        "celdaAncho": 101,
+        "columnasAcciones": null,
+        "huecoHorizontal": null,
+        "filasAcciones": 5
+      },
+      "cuenta": {
+        "desbordePagina": false,
+        "encabezados": [
+          {
+            "texto": "Mis datos",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "Mi celular y correo",
+            "margenArriba": "3.2px",
+            "anterior": "P",
+            "hueco": 13.6
+          },
+          {
+            "texto": "Verificación en dos pasos",
+            "margenArriba": "3.2px",
+            "anterior": "contacto-form",
+            "hueco": 3.2
+          },
+          {
+            "texto": "Cambiar mi clave",
+            "margenArriba": "3.2px",
+            "anterior": "2fa-acciones",
+            "hueco": 3.2
+          }
+        ],
+        "etiquetas": [
+          {
+            "etiqueta": "Celular (opcional)",
+            "campo": "celular",
+            "margenArriba": "4px",
+            "hueco": 4
+          },
+          {
+            "etiqueta": "Correo electrónico (opcional)",
+            "campo": "email",
+            "margenArriba": "4px",
+            "hueco": 4
+          },
+          {
+            "etiqueta": "Clave actual",
+            "campo": "actual",
+            "margenArriba": "4px",
+            "hueco": 4
+          },
+          {
+            "etiqueta": "Nueva clave",
+            "campo": "nueva",
+            "margenArriba": "4px",
+            "hueco": 4
+          }
+        ]
+      },
+      "paquetes": {
+        "desbordePagina": false,
+        "encabezados": [
+          {
+            "texto": "Escanea la guía",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "Registrar paquete",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "Entregar paquete",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "No registrado (entrega con cédula)",
+            "margenArriba": "3.2px",
+            "anterior": "pkg-entrega",
+            "hueco": 3.2
+          },
+          {
+            "texto": "Editar paquete (no registrado)",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "QR de reclamo del paquete",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          }
+        ],
+        "etiquetas": [
+          {
+            "etiqueta": "Guía del paquete",
+            "campo": "pkg-guia",
+            "margenArriba": "0px",
+            "hueco": 0
+          },
+          {
+            "etiqueta": "El destinatario NO está regist",
+            "campo": "pkg-es-tercero",
+            "margenArriba": "0px",
+            "hueco": -36.5
+          },
+          {
+            "etiqueta": "Residente",
+            "campo": "pkg-residente",
+            "margenArriba": "4px",
+            "hueco": 4
+          },
+          {
+            "etiqueta": "Descripción (opcional)",
+            "campo": "pkg-desc",
+            "margenArriba": "4px",
+            "hueco": 4
+          }
+        ]
+      },
+      "plataforma": {
+        "desbordePagina": false,
+        "organizacion": {
+          "x": 33,
+          "y": 690.5,
+          "ancho": 324,
+          "alto": 38.6,
+          "textoUtil": 300.8,
+          "opcion": "Seguridad Demo",
+          "textoOpcion": 120.1
+        },
+        "conjunto": {
+          "x": 33,
+          "y": 757.1,
+          "ancho": 324,
+          "alto": 37.6,
+          "textoUtil": 281.8,
+          "marcador": "Ej: Torres del Parque",
+          "textoMarcador": 149.4
+        },
+        "codigo": {
+          "x": 33,
+          "y": 822.7,
+          "ancho": 324,
+          "alto": 37.6,
+          "textoUtil": 281.8,
+          "marcador": "Ej: parque",
+          "textoMarcador": 72.9
+        },
+        "boton": {
+          "x": 33,
+          "y": 868.3,
+          "ancho": 324,
+          "alto": 37.2
+        },
+        "orden": [
+          "organization_id",
+          "nombre",
+          "codigo",
+          "BUTTON"
+        ],
+        "botonComparteFila": false,
+        "filasFormulario": 4
+      }
+    },
+    "610": {
+      "cuentas": {
+        "desbordePagina": false,
+        "paginaAncho": 610,
+        "tabla": {
+          "visible": 544,
+          "total": 636
+        },
+        "botones": [
+          {
+            "texto": "Editar",
+            "ancho": 40.3,
+            "alto": 18.2,
+            "y": 1450.7,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px",
+            "x": 583.8
+          },
+          {
+            "texto": "Clave",
+            "ancho": 39.6,
+            "alto": 18.2,
+            "y": 1471.3,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px",
+            "x": 583.8
+          },
+          {
+            "texto": "2FA",
+            "ancho": 29,
+            "alto": 18.2,
+            "y": 1491.9,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px",
+            "x": 583.8
+          },
+          {
+            "texto": "Desactivar",
+            "ancho": 69,
+            "alto": 18.2,
+            "y": 1512.5,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px",
+            "x": 583.8
+          },
+          {
+            "texto": "Eliminar",
+            "ancho": 53.9,
+            "alto": 18.2,
+            "y": 1533.1,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px",
+            "x": 583.8
+          }
+        ],
+        "huecoVertical": 2.4,
+        "filaAlto": 118.3,
+        "filaAdminAlto": 75.4,
+        "celdaAncho": 93,
+        "columnasAcciones": null,
+        "huecoHorizontal": null,
+        "filasAcciones": 5
+      },
+      "cuenta": {
+        "desbordePagina": false,
+        "encabezados": [
+          {
+            "texto": "Mis datos",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "Mi celular y correo",
+            "margenArriba": "3.2px",
+            "anterior": "P",
+            "hueco": 13.6
+          },
+          {
+            "texto": "Verificación en dos pasos",
+            "margenArriba": "3.2px",
+            "anterior": "contacto-form",
+            "hueco": 3.2
+          },
+          {
+            "texto": "Cambiar mi clave",
+            "margenArriba": "3.2px",
+            "anterior": "2fa-acciones",
+            "hueco": 3.2
+          }
+        ],
+        "etiquetas": [
+          {
+            "etiqueta": "Celular (opcional)",
+            "campo": "celular",
+            "margenArriba": "4px",
+            "hueco": 4
+          },
+          {
+            "etiqueta": "Correo electrónico (opcional)",
+            "campo": "email",
+            "margenArriba": "4px",
+            "hueco": 4
+          },
+          {
+            "etiqueta": "Clave actual",
+            "campo": "actual",
+            "margenArriba": "4px",
+            "hueco": 4
+          },
+          {
+            "etiqueta": "Nueva clave",
+            "campo": "nueva",
+            "margenArriba": "4px",
+            "hueco": 4
+          }
+        ]
+      },
+      "paquetes": {
+        "desbordePagina": false,
+        "encabezados": [
+          {
+            "texto": "Escanea la guía",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "Registrar paquete",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "Entregar paquete",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "No registrado (entrega con cédula)",
+            "margenArriba": "3.2px",
+            "anterior": "pkg-entrega",
+            "hueco": 3.2
+          },
+          {
+            "texto": "Editar paquete (no registrado)",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "QR de reclamo del paquete",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          }
+        ],
+        "etiquetas": [
+          {
+            "etiqueta": "Guía del paquete",
+            "campo": "pkg-guia",
+            "margenArriba": "0px",
+            "hueco": 0
+          },
+          {
+            "etiqueta": "El destinatario NO está regist",
+            "campo": "pkg-es-tercero",
+            "margenArriba": "0px",
+            "hueco": -26.5
+          },
+          {
+            "etiqueta": "Residente",
+            "campo": "pkg-residente",
+            "margenArriba": "4px",
+            "hueco": 4
+          },
+          {
+            "etiqueta": "Descripción (opcional)",
+            "campo": "pkg-desc",
+            "margenArriba": "4px",
+            "hueco": 4
+          }
+        ]
+      },
+      "plataforma": {
+        "desbordePagina": false,
+        "organizacion": {
+          "x": 33,
+          "y": 553.7,
+          "ancho": 126.6,
+          "alto": 38.6,
+          "textoUtil": 103.8,
+          "opcion": "Seguridad Demo",
+          "textoOpcion": 120.1
+        },
+        "conjunto": {
+          "x": 167.6,
+          "y": 554.7,
+          "ancho": 126.6,
+          "alto": 37.6,
+          "textoUtil": 83.8,
+          "marcador": "Ej: Torres del Parque",
+          "textoMarcador": 149.4
+        },
+        "codigo": {
+          "x": 302.2,
+          "y": 554.7,
+          "ancho": 126.6,
+          "alto": 37.6,
+          "textoUtil": 83.8,
+          "marcador": "Ej: parque",
+          "textoMarcador": 72.9
+        },
+        "boton": {
+          "x": 436.9,
+          "y": 555.1,
+          "ancho": 140.1,
+          "alto": 37.2
+        },
+        "orden": [
+          "organization_id",
+          "nombre",
+          "codigo",
+          "BUTTON"
+        ],
+        "botonComparteFila": true,
+        "filasFormulario": 1
+      }
+    }
+  },
+  "despues": {
+    "390": {
+      "cuentas": {
+        "desbordePagina": false,
+        "paginaAncho": 390,
+        "tabla": {
+          "visible": 324,
+          "total": 674,
+          "scrollLeft": 0
+        },
+        "botones": [
+          {
+            "texto": "Editar",
+            "x": 367.9,
+            "ancho": 68.3,
+            "alto": 44,
+            "y": 1551.8,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
+          },
+          {
+            "texto": "Clave",
+            "x": 444.2,
+            "ancho": 83.4,
+            "alto": 44,
+            "y": 1551.8,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
+          },
+          {
+            "texto": "2FA",
+            "x": 367.9,
+            "ancho": 68.3,
+            "alto": 44,
+            "y": 1603.8,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
+          },
+          {
+            "texto": "Desactivar",
+            "x": 444.2,
+            "ancho": 83.4,
+            "alto": 44,
+            "y": 1603.8,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
+          },
+          {
+            "texto": "Eliminar",
+            "x": 367.9,
+            "ancho": 68.3,
+            "alto": 44,
+            "y": 1655.8,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
+          }
+        ],
+        "huecoVertical": 8,
+        "filaAlto": 160.2,
+        "filaAdminAlto": 63.2,
+        "celdaAncho": 169.3,
+        "columnasAcciones": "68.3125px 83.4375px",
+        "huecoHorizontal": 8,
+        "filasAcciones": 3
+      },
+      "cuenta": {
+        "desbordePagina": false,
+        "encabezados": [
+          {
+            "texto": "Mis datos",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "Mi celular y correo",
+            "margenArriba": "12.8px",
+            "anterior": "P",
+            "hueco": 13.6
+          },
+          {
+            "texto": "Verificación en dos pasos",
+            "margenArriba": "12.8px",
+            "anterior": "contacto-form",
+            "hueco": 12.8
+          },
+          {
+            "texto": "Cambiar mi clave",
+            "margenArriba": "12.8px",
+            "anterior": "2fa-acciones",
+            "hueco": 12.8
+          }
+        ],
+        "etiquetas": [
+          {
+            "etiqueta": "Celular (opcional)",
+            "campo": "celular",
+            "margenArriba": "6.4px",
+            "hueco": 6.4
+          },
+          {
+            "etiqueta": "Correo electrónico (opcional)",
+            "campo": "email",
+            "margenArriba": "6.4px",
+            "hueco": 6.4
+          },
+          {
+            "etiqueta": "Clave actual",
+            "campo": "actual",
+            "margenArriba": "6.4px",
+            "hueco": 6.4
+          },
+          {
+            "etiqueta": "Nueva clave",
+            "campo": "nueva",
+            "margenArriba": "6.4px",
+            "hueco": 6.4
+          }
+        ]
+      },
+      "paquetes": {
+        "desbordePagina": false,
+        "encabezados": [
+          {
+            "texto": "Escanea la guía",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "Registrar paquete",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "Entregar paquete",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "No registrado (entrega con cédula)",
+            "margenArriba": "12.8px",
+            "anterior": "pkg-entrega",
+            "hueco": 12.8
+          },
+          {
+            "texto": "Editar paquete (no registrado)",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "QR de reclamo del paquete",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          }
+        ],
+        "etiquetas": [
+          {
+            "etiqueta": "Guía del paquete",
+            "campo": "pkg-guia",
+            "margenArriba": "0px",
+            "hueco": 0
+          },
+          {
+            "etiqueta": "El destinatario NO está regist",
+            "campo": "pkg-es-tercero",
+            "margenArriba": "0px",
+            "hueco": -36.5
+          },
+          {
+            "etiqueta": "Residente",
+            "campo": "pkg-residente",
+            "margenArriba": "6.4px",
+            "hueco": 6.4
+          },
+          {
+            "etiqueta": "Descripción (opcional)",
+            "campo": "pkg-desc",
+            "margenArriba": "6.4px",
+            "hueco": 6.4
+          }
+        ]
+      },
+      "plataforma": {
+        "desbordePagina": false,
+        "organizacion": {
+          "x": 33,
+          "y": 690.5,
+          "ancho": 324,
+          "alto": 38.6,
+          "textoUtil": 300.8,
+          "opcion": "Seguridad Demo",
+          "textoOpcion": 120.1
+        },
+        "conjunto": {
+          "x": 33,
+          "y": 757.1,
+          "ancho": 324,
+          "alto": 37.6,
+          "textoUtil": 281.8,
+          "marcador": "Ej: Torres del Parque",
+          "textoMarcador": 149.4
+        },
+        "codigo": {
+          "x": 33,
+          "y": 822.7,
+          "ancho": 324,
+          "alto": 37.6,
+          "textoUtil": 281.8,
+          "marcador": "Ej: parque",
+          "textoMarcador": 72.9
+        },
+        "boton": {
+          "x": 33,
+          "y": 868.3,
+          "ancho": 324,
+          "alto": 37.2
+        },
+        "orden": [
+          "organization_id",
+          "nombre",
+          "codigo",
+          "BUTTON"
+        ],
+        "botonComparteFila": false,
+        "filasFormulario": 4
+      }
+    },
+    "610": {
+      "cuentas": {
+        "desbordePagina": false,
+        "paginaAncho": 610,
+        "tabla": {
+          "visible": 544,
+          "total": 719,
+          "scrollLeft": 0
+        },
+        "botones": [
+          {
+            "texto": "Editar",
+            "x": 408.8,
+            "ancho": 68.3,
+            "alto": 44,
+            "y": 1512.4,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
+          },
+          {
+            "texto": "Clave",
+            "x": 485.2,
+            "ancho": 83.4,
+            "alto": 44,
+            "y": 1512.4,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
+          },
+          {
+            "texto": "2FA",
+            "x": 408.8,
+            "ancho": 68.3,
+            "alto": 44,
+            "y": 1564.4,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
+          },
+          {
+            "texto": "Desactivar",
+            "x": 485.2,
+            "ancho": 83.4,
+            "alto": 44,
+            "y": 1564.4,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
+          },
+          {
+            "texto": "Eliminar",
+            "x": 408.8,
+            "ancho": 68.3,
+            "alto": 44,
+            "y": 1616.4,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "0px"
+          }
+        ],
+        "huecoVertical": 8,
+        "filaAlto": 163.4,
+        "filaAdminAlto": 75.4,
+        "celdaAncho": 175.8,
+        "columnasAcciones": "68.3125px 83.4375px",
+        "huecoHorizontal": 8,
+        "filasAcciones": 3
+      },
+      "cuenta": {
+        "desbordePagina": false,
+        "encabezados": [
+          {
+            "texto": "Mis datos",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "Mi celular y correo",
+            "margenArriba": "12.8px",
+            "anterior": "P",
+            "hueco": 13.6
+          },
+          {
+            "texto": "Verificación en dos pasos",
+            "margenArriba": "12.8px",
+            "anterior": "contacto-form",
+            "hueco": 12.8
+          },
+          {
+            "texto": "Cambiar mi clave",
+            "margenArriba": "12.8px",
+            "anterior": "2fa-acciones",
+            "hueco": 12.8
+          }
+        ],
+        "etiquetas": [
+          {
+            "etiqueta": "Celular (opcional)",
+            "campo": "celular",
+            "margenArriba": "6.4px",
+            "hueco": 6.4
+          },
+          {
+            "etiqueta": "Correo electrónico (opcional)",
+            "campo": "email",
+            "margenArriba": "6.4px",
+            "hueco": 6.4
+          },
+          {
+            "etiqueta": "Clave actual",
+            "campo": "actual",
+            "margenArriba": "6.4px",
+            "hueco": 6.4
+          },
+          {
+            "etiqueta": "Nueva clave",
+            "campo": "nueva",
+            "margenArriba": "6.4px",
+            "hueco": 6.4
+          }
+        ]
+      },
+      "paquetes": {
+        "desbordePagina": false,
+        "encabezados": [
+          {
+            "texto": "Escanea la guía",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "Registrar paquete",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "Entregar paquete",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "No registrado (entrega con cédula)",
+            "margenArriba": "12.8px",
+            "anterior": "pkg-entrega",
+            "hueco": 12.8
+          },
+          {
+            "texto": "Editar paquete (no registrado)",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          },
+          {
+            "texto": "QR de reclamo del paquete",
+            "margenArriba": "3.2px",
+            "anterior": null,
+            "hueco": null
+          }
+        ],
+        "etiquetas": [
+          {
+            "etiqueta": "Guía del paquete",
+            "campo": "pkg-guia",
+            "margenArriba": "0px",
+            "hueco": 0
+          },
+          {
+            "etiqueta": "El destinatario NO está regist",
+            "campo": "pkg-es-tercero",
+            "margenArriba": "0px",
+            "hueco": -26.5
+          },
+          {
+            "etiqueta": "Residente",
+            "campo": "pkg-residente",
+            "margenArriba": "6.4px",
+            "hueco": 6.4
+          },
+          {
+            "etiqueta": "Descripción (opcional)",
+            "campo": "pkg-desc",
+            "margenArriba": "6.4px",
+            "hueco": 6.4
+          }
+        ]
+      },
+      "plataforma": {
+        "desbordePagina": false,
+        "organizacion": {
+          "x": 33,
+          "y": 553.7,
+          "ancho": 176,
+          "alto": 38.6,
+          "textoUtil": 152.8,
+          "opcion": "Seguridad Demo",
+          "textoOpcion": 120.1
+        },
+        "conjunto": {
+          "x": 217,
+          "y": 554.7,
+          "ancho": 176,
+          "alto": 37.6,
+          "textoUtil": 133.8,
+          "marcador": "Ej: Torres del Parque",
+          "textoMarcador": 149.4
+        },
+        "codigo": {
+          "x": 401,
+          "y": 554.7,
+          "ancho": 176,
+          "alto": 37.6,
+          "textoUtil": 133.8,
+          "marcador": "Ej: parque",
+          "textoMarcador": 72.9
+        },
+        "boton": {
+          "x": 33,
+          "y": 600.3,
+          "ancho": 140.1,
+          "alto": 37.2
+        },
+        "orden": [
+          "organization_id",
+          "nombre",
+          "codigo",
+          "BUTTON"
+        ],
+        "botonComparteFila": false,
+        "filasFormulario": 2
+      }
+    }
+  },
+  "corteAcciones": {
+    "nota": "Solo mide /admin/cuentas para comprobar el corte de 44 px en 700 px; las cuatro rutas completas están en 390 y 610.",
+    "700": {
+      "cuentas": {
+        "desbordePagina": false,
+        "paginaAncho": 700,
+        "tabla": {
+          "visible": 634,
+          "total": 650
+        },
+        "botones": [
+          {
+            "texto": "Editar",
+            "ancho": 54.7,
+            "alto": 44,
+            "y": 1402.2,
+            "margenArriba": "4px",
+            "margenAbajo": "4px",
+            "margenDerecha": "8px"
+          },
+          {
+            "texto": "Clave",
+            "ancho": 54,
+            "alto": 44,
+            "y": 1454.2,
+            "margenArriba": "4px",
+            "margenAbajo": "4px",
+            "margenDerecha": "8px"
+          },
+          {
+            "texto": "2FA",
+            "ancho": 43.4,
+            "alto": 44,
+            "y": 1506.2,
+            "margenArriba": "4px",
+            "margenAbajo": "4px",
+            "margenDerecha": "8px"
+          },
+          {
+            "texto": "Desactivar",
+            "ancho": 83.4,
+            "alto": 44,
+            "y": 1558.2,
+            "margenArriba": "4px",
+            "margenAbajo": "4px",
+            "margenDerecha": "8px"
+          },
+          {
+            "texto": "Eliminar",
+            "ancho": 68.3,
+            "alto": 44,
+            "y": 1610.2,
+            "margenArriba": "4px",
+            "margenAbajo": "4px",
+            "margenDerecha": "8px"
+          }
+        ],
+        "huecoVertical": 8
+      }
+    },
+    "701": {
+      "cuentas": {
+        "desbordePagina": false,
+        "paginaAncho": 701,
+        "tabla": {
+          "visible": 635,
+          "total": 636
+        },
+        "botones": [
+          {
+            "texto": "Editar",
+            "ancho": 40.3,
+            "alto": 18.2,
+            "y": 1243.6,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px"
+          },
+          {
+            "texto": "Clave",
+            "ancho": 39.6,
+            "alto": 18.2,
+            "y": 1264.2,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px"
+          },
+          {
+            "texto": "2FA",
+            "ancho": 29,
+            "alto": 18.2,
+            "y": 1284.8,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px"
+          },
+          {
+            "texto": "Desactivar",
+            "ancho": 69,
+            "alto": 18.2,
+            "y": 1305.4,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px"
+          },
+          {
+            "texto": "Eliminar",
+            "ancho": 53.9,
+            "alto": 18.2,
+            "y": 1326,
+            "margenArriba": "0px",
+            "margenAbajo": "0px",
+            "margenDerecha": "8px"
+          }
+        ],
+        "huecoVertical": 2.4
+      }
+    }
+  }
+}
