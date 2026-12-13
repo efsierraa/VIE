@@ -25,6 +25,6 @@ se esperó a que el QR decodificara y la vista quedara quieta.
 La tarjeta de contenido mide 356 px de ancho interno a 390 px y 576 px a 610 px.
 En ambas anchuras el `scrollWidth` del documento iguala al `clientWidth`, y la
 tarjeta tampoco desborda. El botón de WhatsApp quedó visible sin recortes en las
-seis capturas; en la de 390 px su borde inferior está en 650 px de los 844 px del
+seis capturas; en la de 390 px su borde inferior está en 651 px de los 844 px del
 viewport. El botón no depende del celular: los registros de la prueba no tienen
 celular y aparece igual.
