@@ -173,7 +173,7 @@ if (editCard && editForm) {
     document.getElementById("edit-v-id").value = btn.dataset.idnum || "";
     const editCel = document.getElementById("edit-v-cel");
     editCel.value = btn.dataset.cel || "";
-    editCel.required = ["pendiente", "dentro"].includes(btn.dataset.estado);
+    editCel.required = ["pendiente", "dentro"].includes(btn.dataset.estado || "pendiente");
     document.getElementById("edit-v-rol").value = btn.dataset.rol || "visitante";
     document.getElementById("edit-v-torre").value = btn.dataset.torre || "";
     document.getElementById("edit-v-apto").value = btn.dataset.apto || "";
