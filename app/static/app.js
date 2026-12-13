@@ -9,7 +9,7 @@ if ("serviceWorker" in navigator) {
 async function leerJson(r) {
   try {
     return await r.json();
-  } catch (error) {
+  } catch {
     return {};
   }
 }

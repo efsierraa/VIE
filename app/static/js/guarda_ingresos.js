@@ -140,7 +140,7 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
     e.target.reset();
     document.getElementById("btn-wa-manual").addEventListener("click", () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png"));
   } else {
-    const mensaje = r.ok ? "No se pudo registrar la entrada. Inténtalo de nuevo." : (j.detail || "No se pudo registrar la entrada. Inténtalo de nuevo.");
+    const mensaje = j.detail || "No se pudo registrar la entrada. Inténtalo de nuevo.";
     show('<p class="alert error">' + esc(mensaje) + '</p>');
   }
 });
