@@ -22,7 +22,7 @@ $fecha = Get-Date -Format "yyyyMMdd-HHmm"
 $archivo = Join-Path $Destino "vie-$fecha.sql.gz"
 # pg_dump a texto plano y luego gzip real (compatible con gunzip/zcat)
 $tmp = Join-Path $Destino "vie-$fecha.sql"
-$archivoEnCurso = $false
+$gzTmp = "$archivo.tmp"
 try {
     & pg_dump $env:VIE_DATABASE_URL -f $tmp
     if ($LASTEXITCODE -ne 0) {
@@ -30,8 +30,7 @@ try {
     }
     $entrada = [System.IO.File]::OpenRead($tmp)
     try {
-        $salida = [System.IO.File]::Create($archivo)
-        $archivoEnCurso = $true
+        $salida = [System.IO.File]::Create($gzTmp)
         try {
             $gzip = New-Object System.IO.Compression.GZipStream($salida, [System.IO.Compression.CompressionMode]::Compress)
             try {
@@ -45,15 +44,17 @@ try {
     } finally {
         $entrada.Dispose()
     }
+    Move-Item -LiteralPath $gzTmp -Destination $archivo -Force
 } catch {
     Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
-    if ($archivoEnCurso) {
-        Remove-Item -LiteralPath $archivo -Force -ErrorAction SilentlyContinue
-    }
-    [Console]::Error.WriteLine("Respaldo falló: $($_.Exception.Message)")
-    exit 1
+    Remove-Item -LiteralPath $gzTmp -Force -ErrorAction SilentlyContinue
+    throw
 }
-Remove-Item -LiteralPath $tmp
+try {
+    Remove-Item -LiteralPath $tmp -Force -ErrorAction Stop
+} catch {
+    [Console]::Error.WriteLine("Aviso: no se pudo borrar el temporal $tmp (contiene el volcado en claro); bórralo a mano.")
+}
 Write-Output "Respaldo: $archivo"
 Write-Output "Restaura (prueba en BD vacía, NUNCA sobre producción sin ventana):"
 Write-Output "  `$env:VIE_RESTORE_URL = 'postgresql://.../neondb_test?sslmode=require'"
