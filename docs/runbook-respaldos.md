@@ -10,7 +10,7 @@ $env:VIE_DATABASE_URL = "postgresql://...neon.tech/neondb?sslmode=require"
 ```
 
 Guarda el `.sql.gz` fuera del repo (disco admin + copia). Nombra con fecha. No subas respaldos a Git.
-El archivo es un gzip real, no un ZIP: se descomprime con `gunzip`/`zcat`, no con `Expand-Archive`. Si `pg_dump` falla, el script termina con error, borra el temporal y no escribe el mensaje `Respaldo:`.
+El archivo es un gzip real, no un ZIP: se descomprime con `gunzip`/`zcat`, no con `Expand-Archive`. Si `pg_dump` falla, el script termina con error, borra el temporal y no escribe el mensaje `Respaldo:`. Tampoco sobrescribe un respaldo del mismo minuto: si repites, espera o mueve el archivo anterior.
 
 ## Probar la restauración (cada trimestre)
 
