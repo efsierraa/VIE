@@ -17,22 +17,22 @@ self.addEventListener("activate", (e) => {
 });
 
 // Network-first para /static: el diseño más reciente siempre, el caché solo salva sin internet.
-// Solo se guardan GET exitosos: cache.put rechaza los demás métodos y un 4xx/5xx
-// transitorio se serviría sin red mientras el servidor siga fallando.
+// Solo se interceptan GET y solo se guardan respuestas exitosas: cache.put rechaza
+// otros métodos, y un 4xx/5xx transitorio se serviría sin red mientras el servidor falla.
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (!url.pathname.startsWith("/static/")) return;
+  if (e.request.method !== "GET" || !url.pathname.startsWith("/static/")) return;
 
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        if (e.request.method === "GET" && res.ok) {
+        if (res.ok) {
           const copy = res.clone();
           // Un fallo al cachear no debe romper la respuesta que ve el navegador.
           caches
             .open(CACHE)
             .then((c) => c.put(e.request, copy))
-            .catch(() => {});
+            .catch((err) => console.warn("No se pudo cachear", e.request.url, err));
         }
         return res;
       })
