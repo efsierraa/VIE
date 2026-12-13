@@ -647,8 +647,12 @@ details.org[data-recomendada="1"] { border-color: var(--verde); }
 .foot a {
   color: var(--verde-oscuro);
   text-decoration: none;
-  /* Subrayado propio: termina 2 px antes del avance de la «n», no en su tinta */
-  background: linear-gradient(currentColor, currentColor) no-repeat left bottom / calc(100% - 2px) 1px;
+  /* Subrayado propio: left fija el inicio y el recorte de 2 px solo toca el final.
+     El span .solo-lector es absoluto y no suma ancho al enlace. */
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: calc(100% - 2px) 1px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
