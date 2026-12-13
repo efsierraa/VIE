@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Inicio — Administración — VIE{% endblock %}
+{% block content %}
+<h1>Administración</h1>
+
+<div class="stats">
+  <a class="stat" href="/admin/historial?tipo=ingresos&fecha={{ fecha_hoy }}"><strong>{{ stats.hoy }}</strong><span>entradas hoy</span></a>
+  <a class="stat" href="/admin/historial?tipo=ingresos&estado=dentro"><strong>{{ stats.dentro }}</strong><span>dentro ahora</span></a>
+  <a class="stat" href="/admin/historial?tipo=ingresos&estado=pendiente"><strong>{{ stats.pendientes }}</strong><span>QR pendientes</span></a>
+  <a class="stat" href="/admin/historial?tipo=paquetes&estado=en_porteria"><strong>{{ stats.paquetes }}</strong><span>paquetes en portería</span></a>
+  <a class="stat" href="/admin/historial?tipo=paquetes&estado=en_porteria&tercero=1"><strong>{{ stats.sin_residente }}</strong><span>paquetes sin residente</span></a>
+  <a class="stat" href="/admin/historial?tipo=piscina"><strong>{{ stats.piscina }}</strong><span>en la piscina</span></a>
+  <a class="stat" href="/admin/historial?tipo=paquetes&estado=entregado"><strong>{{ stats.sin_confirmar }}</strong><span>entregados sin confirmar</span></a>
+  <a class="stat" href="/admin/cuentas?estado=activa"><strong>{{ stats.activos }}</strong><span>cuentas activas</span></a>
+</div>
+
+<section class="card">
+  <h2>Recordatorios de paquetes</h2>
+  <label class="switch" for="whatsapp-toggle">
+    <input type="checkbox" id="whatsapp-toggle" role="switch"{% if whatsapp_habilitado %} checked{% endif %}{% if not whatsapp_configurado %} disabled{% endif %}>
+    <span class="switch-pista" aria-hidden="true"></span>
+    <span>Recordatorios por WhatsApp (Twilio)</span>
+  </label>
+  <p class="hint">Cada mensaje por WhatsApp se cobra en la cuenta de Twilio. El correo por SMTP no depende de este interruptor.</p>
+  {% if not whatsapp_configurado %}
+  <p class="hint">Sin credenciales: no se enviará.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <p class="hint">Usa el menú flotante (☰, abajo a la derecha) para navegar: <strong>Cuentas</strong> para crear y administrar usuarios, <strong>Historial</strong> para cotejar ingresos y paquetes con filtros y exportación a Excel.</p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ estatico('/static/js/admin.js') }}" defer></script>
+{% endblock %}
