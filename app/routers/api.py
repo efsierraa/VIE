@@ -2095,10 +2095,11 @@ def entregar_paquete(
     guard: User = Depends(require_api("guarda")),
     db: Session = Depends(get_db),
 ):
-    """Entrega con evidencia: si llega el reclamo firmado (token) y pasa la
-    verificación, la entrega queda como "qr" (el residente presentó su QR en
-    portería; ante disputa exonerará al celador). Sin token queda como
-    "codigo" o "busqueda". Un token alterado invalida la entrega."""
+    """Entrega con evidencia: el QR de un residente registrado queda como "qr"
+    y exonera al celador ante una disputa. El QR de un paquete de no registrado
+    solo valida el paquete: la entrega queda como "busqueda" y exige cédula.
+    Sin token queda como "codigo" o "busqueda". Un token alterado invalida la
+    entrega."""
     pkg = objeto_conjunto(db, Package, guard, uuid=package_uuid)
     if pkg is None:
         raise HTTPException(404, "Paquete no encontrado")
@@ -2107,7 +2108,8 @@ def entregar_paquete(
     token = (data.token or "").strip() if data else ""
     if token and verify_package_token(token) != pkg.uuid:
         raise HTTPException(400, "QR de paquete inválido o alterado: no se puede entregar")
-    metodo = "qr" if token else ("busqueda" if pkg.tercero else "codigo")
+    es_seguro = bool(token) and not pkg.tercero
+    metodo = "qr" if es_seguro else ("busqueda" if pkg.tercero else "codigo")
     if pkg.tercero:
         # la cédula de quien reclama queda como evidencia; se coteja el nombre con la etiqueta
         cedula = (data.cedula or "").strip() if data else ""
@@ -2265,9 +2267,10 @@ def resolver_disputa(
         pkg.resuelta_porteria = True
         lado = "portería"
 
+    exonera = pkg.metodo_entrega == "qr" and not pkg.tercero
     cambios = [f"disputa: aceptada por {lado} ({user.username})"]
-    if pkg.metodo_entrega == "qr":
-        # la entrega se hizo con el reclamo firmado del residente: el celador queda exonerado
+    if exonera:
+        # solo el QR del residente registrado exonera al celador
         cambios.append("entrega verificada por QR (responsabilidad del residente)")
     _registrar_edicion(db, "paquete", pkg.uuid, user, cambios)
     ambos = pkg.resuelta_porteria and pkg.resuelta_residente
@@ -2277,7 +2280,7 @@ def resolver_disputa(
         pkg.resuelta_at = utcnow()
         log.info("disputa_resuelta uuid=%s por=%s metodo=%s", pkg.uuid, user.username, pkg.metodo_entrega)
     db.commit()
-    return {"ok": True, "resuelta": ambos, "exonera": pkg.metodo_entrega == "qr", "package": package_dict(pkg)}
+    return {"ok": True, "resuelta": ambos, "exonera": exonera, "package": package_dict(pkg)}
 
 
 @router.post("/users/{user_id}/toggle")

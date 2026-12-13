@@ -11,6 +11,8 @@
   --alerta: #f9a825;
   --alerta-suave: #fff8e1;
   --info-suave: #e3f2fd;
+  --superficie: #fff;
+  --gris-suave: #eceff1;
   --radio: 10px;
 }
 
@@ -238,7 +240,7 @@ button.small.danger:hover { background: none; color: #a91e1e; }
   padding: 0.15rem 0.6rem;
   font-size: 0.78rem;
   border-radius: 999px;
-  background: #eceff1;
+  background: var(--gris-suave);
   color: #37474f;
   white-space: nowrap;
 }
@@ -264,7 +266,7 @@ a.chip:hover { filter: brightness(0.95); }
 .destello { animation: destello 1.1s ease-out; }
 .chip.status-pendiente { background: var(--alerta-suave); color: #8d6e00; }
 .chip.status-dentro { background: var(--info-suave); color: #1565c0; }
-.chip.status-finalizada { background: #eceff1; color: #546e7a; }
+.chip.status-finalizada { background: var(--gris-suave); color: #546e7a; }
 .chip.status-cancelada { background: var(--error-suave); color: var(--error); }
 .chip.status-en_porteria { background: var(--alerta-suave); color: #8d6e00; }
 img.bandera { height: 1em; width: auto; vertical-align: -0.12em; border-radius: 1px; }
@@ -275,6 +277,27 @@ img.bandera { height: 1em; width: auto; vertical-align: -0.12em; border-radius: 
 .chip.editada { background: #ede7f6; color: #4527a0; }
 td small.auto { color: var(--gris-texto); font-style: italic; }
 .chip.manual { background: var(--alerta-suave); color: #8d6e00; }
+/* Método de entrega: el QR firmado es la vía segura; código y búsqueda son alternativas. */
+.chip.metodo-qr { background: var(--verde); color: #fff; font-weight: 600; }
+.chip.metodo-alternativa { background: var(--alerta-suave); color: #8d6e00; border: 1px dashed var(--alerta); }
+.chip.metodo-sin-registro { background: var(--gris-suave); color: var(--gris-texto); }
+
+/* Confirmación de una entrega sin QR */
+dialog.dialogo-entrega {
+  width: min(32rem, calc(100vw - 2rem));
+  border: 1px solid var(--gris-borde);
+  border-radius: 12px;
+  padding: 1rem;
+  color: inherit;
+  background: var(--superficie);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+dialog.dialogo-entrega::backdrop { background: rgba(0, 0, 0, 0.45); }
+dialog.dialogo-entrega h2 { font-size: 1.05rem; margin: 0 0 0.6rem; }
+dialog.dialogo-entrega p { margin: 0; }
+dialog.dialogo-entrega .row { margin-top: 1rem; }
 
 /* Alertas */
 .alert { padding: 0.6rem 0.8rem; border-radius: 8px; font-weight: 500; }

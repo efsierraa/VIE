@@ -435,6 +435,13 @@ def _ensure_schema():
     if "metodo_entrega" not in pkg_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN metodo_entrega VARCHAR(20)")
+    # El QR de un paquete de no registrado es una alternativa, no una entrega
+    # segura. Corrige filas anteriores a esta regla; el UPDATE es idempotente.
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "UPDATE packages SET metodo_entrega = 'busqueda' "
+            "WHERE tercero = TRUE AND metodo_entrega = 'qr'"
+        )
     if "numero_guia" not in pkg_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN numero_guia VARCHAR(40)")

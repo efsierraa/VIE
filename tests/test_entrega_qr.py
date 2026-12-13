@@ -1,7 +1,7 @@
-"""Entrega de paquetes verificada por QR: el reclamo firmado queda como
-metodo_entrega="qr" (exonera al celador ante disputa), el código digitado
-queda como "codigo", y el guarda no puede generar el QR de paquetes de
-residentes. Regla en docs/entrega-qr.md."""
+"""Entrega de paquetes verificada por QR: solo el reclamo firmado de un
+residente registrado queda como metodo_entrega="qr" (exonera al celador ante
+disputa). El QR de un paquete de no registrado, el código digitado y la
+búsqueda quedan como alternativas. Regla en docs/entrega-qr.md."""
 import pytest
 from conftest import login
 
@@ -123,13 +123,74 @@ def test_guarda_con_acceso_al_qr_de_tercero_y_admin_todo(client):
     login(client, "guarda1")
     r = client.get(f"/api/packages/{uuid}/pass")
     assert r.status_code == 200, r.text
-    # el tercero reclama con su QR + cédula: metodo qr
+    # el tercero reclama con su QR + cédula: el QR solo valida, la entrega es búsqueda
     r = client.post(f"/api/packages/{uuid}/entregar", json={"cedula": "987654321", "token": sign_package(uuid)})
     assert r.status_code == 200, r.text
-    assert r.json()["package"]["metodo_entrega"] == "qr"
+    assert r.json()["package"]["metodo_entrega"] == "busqueda"
 
     # admin puede ver el QR de un paquete de residente (soporte)
     login(client, "admin1")
     uuid_res, _ = _paquete_residente(client, "QRAA66")
     r = client.get(f"/api/packages/{uuid_res}/pass")
     assert r.status_code == 200, r.text
+
+
+def test_tercero_con_qr_no_exonera_en_disputa(client):
+    uuid = _paquete_tercero(client)
+    login(client, "guarda1")
+    r = client.post(
+        f"/api/packages/{uuid}/entregar",
+        json={"cedula": "987654321", "token": sign_package(uuid)},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["package"]["metodo_entrega"] == "busqueda"
+
+    # La disputa de un tercero la resuelve portería; el QR no exonera.
+    with SessionLocal() as db:
+        p = db.query(Package).filter(Package.uuid == uuid).first()
+        p.status = "disputa"
+        p.resuelta_porteria = False
+        p.resuelta_residente = False
+        db.commit()
+    r = client.post(f"/api/packages/{uuid}/resolver")
+    assert r.status_code == 200, r.text
+    assert r.json()["exonera"] is False
+    with SessionLocal() as db:
+        edit = (
+            db.query(EditLog)
+            .filter(EditLog.entity_uuid == uuid, EditLog.entity_type == "paquete")
+            .order_by(EditLog.id.desc())
+            .first()
+        )
+        assert "entrega verificada por QR" not in edit.cambios
+
+
+def test_migracion_tercero_con_qr_pasa_a_busqueda():
+    from app.main import _ensure_schema
+
+    with SessionLocal() as db:
+        admin = db.query(User).filter(User.username == "admin1").first()
+        db.add(
+            Package(
+                conjunto_id=admin.conjunto_id,
+                uuid="pkg-qr-migracion",
+                short_code="MIG083",
+                resident_id=admin.id,
+                tercero=True,
+                nombre_tercero="Tercero Migración",
+                status="entregado",
+                metodo_entrega="qr",
+            )
+        )
+        db.commit()
+
+    _ensure_schema()
+    with SessionLocal() as db:
+        p = db.query(Package).filter(Package.uuid == "pkg-qr-migracion").first()
+        assert p.metodo_entrega == "busqueda"
+
+    # Idempotente: un segundo arranque no vuelve a tocar la fila.
+    _ensure_schema()
+    with SessionLocal() as db:
+        p = db.query(Package).filter(Package.uuid == "pkg-qr-migracion").first()
+        assert p.metodo_entrega == "busqueda"
