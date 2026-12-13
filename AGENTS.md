@@ -1,0 +1,104 @@
+# VIE — reglas para agentes
+
+## Escritura
+
+Todo texto dirigido a personas pasa por la skill **clarity** antes de darse por
+terminado: README, `docs/`, avisos y textos de interfaz, mensajes de commit, descripción
+de la PR y respuestas al operador. El modo depende del material: `write` para redactar
+desde hechos del repo, `rewrite` para editar un borrador, `review` para criticar sin
+tocar archivos.
+
+La claridad no autoriza cambiar hechos, cifras, alcances ni atribuciones. Si falta un
+dato, se marca o se pregunta; no se inventa.
+
+## Issue y PR obligatorios
+
+Ningún cambio se empuja directo a `main`, ni siquiera un arreglo de una línea. Todo cambio
+—código, estilos, documentación, configuración y texto de producto— nace de un issue y
+termina en un PR que lo referencia con `Closes #N` en el cuerpo.
+
+El issue describe el problema o la decisión. El PR lo enlaza y cumple el resto de estas
+reglas: escritura, documentación, revisión y frontend.
+
+Si el cambio es urgente, el issue y el PR se abren igual. La urgencia puede dejar el
+diagnóstico para después, pero no permite saltarse el proceso.
+
+## Documentación por PR
+
+Toda PR actualiza `README.md`, `docs/`, `.env.example` y, cuando cambia el texto de
+producto o la forma en que se presenta la app, `app/templates/acerca.html` (la página
+`/acerca`). La documentación describe el cambio tal como queda en el repo.
+
+Si el cambio afecta cómo se explica la app —quién la administra, quién la usa, qué rol
+hace qué— la página `/acerca` se actualiza en la misma PR, con `clarity`.
+
+Si no aplica, el cuerpo de la PR incluye **“Documentación: no aplica”** y el motivo. La
+sección no se omite: quien revisa necesita saber que se consideró.
+
+La documentación se escribe con **clarity** y no inventa cifras, alcances ni
+atribuciones. Si falta un dato, se marca o se pregunta.
+
+## Antes de una PR
+
+Ninguna PR llega a revisión humana con hallazgos de
+[OpenCodeReview](https://open-code-review.ai/) abiertos: se corrige todo lo que la
+revisión marque y se vuelve a ejecutar.
+
+- En GitHub lo ejecuta `.github/workflows/ocr-review.yml` al abrir o actualizar la PR
+  (y con `/open-code-review` en un comentario). Sin las credenciales `OCR_LLM_*` el
+  job se omite con un aviso.
+- Ciclo obligatorio: abrir o actualizar la PR → leer los hallazgos → corregirlos y
+  subirlos → volver a ejecutar la revisión hasta que no queden hallazgos pendientes →
+  solo entonces pedir revisión humana.
+- En local, si el CLI `ocr` está instalado, pásalo sobre el diff antes de subir. Si no
+  está instalado, no lo instales a ciegas: dilo y usa la revisión de la PR.
+- Si un hallazgo se rechaza, se explica en la PR con el motivo técnico; nunca se
+  ignora en silencio.
+
+## Frontend
+
+El Zen de Python es la regla de estilo del frontend. Aplica a todo código nuevo o
+modificado; no autoriza un refactor masivo del frontend existente.
+
+- **Explícito mejor que implícito.** El estado vive en el DOM (`data-*`), en la URL o
+  en el JSON del servidor. Sin variables globales compartidas entre archivos ni
+  estado escondido en un closure.
+- **Simple mejor que complejo; complejo mejor que complicado.** Jinja2 y JavaScript
+  vanilla. Formularios que el servidor procesa cuando alcanzan; `fetch` solo cuando
+  hace falta no recargar.
+- **Plano mejor que anidado.** `async/await`, retornos tempranos y una acción por
+  `if`. Sin pirámides de callbacks ni promesas encadenadas con `.then`.
+- **La legibilidad cuenta.** Nombres del dominio en español (`guardarConjunto`,
+  `invitacion_url`), una acción por función, líneas cortas.
+- **Los errores nunca pasan silenciosamente.** Cada `fetch` revisa `r.ok` y muestra
+  `detail` o un mensaje genérico con `alert`. Sin `catch` vacíos ni fallos tragados.
+- **Una sola forma obvia de hacerlo.** Reutiliza `estatico()` para versionar
+  estáticos y el patrón `fetch` + `alert` que ya usan los demás archivos de
+  `app/static/js/`. No introduzcas una segunda convención para lo mismo.
+- **El DOM antes que `innerHTML`.** Construye con `createElement` y `textContent`;
+  usa `esc()` local solo cuando no haya otra forma de insertar texto en marcado.
+- **Si es difícil de explicar, es mala idea.** Sin `eval`, sin magia, sin manipular
+  el estado de otra página.
+- **Los espacios importan.** 2 espacios en JS, 4 en Python, HTML indentado y una
+  etiqueta o atributo por línea cuando la línea crece.
+- **La practicidad le gana a la pureza.** Sin bundler, sin framework, sin paso de
+  build: lo que sirve el navegador es lo que hay en `app/static`.
+- **Ahora mejor que nunca.** No agregues campos, pantallas ni opciones
+  especulativas; el backend y la plantilla se construyen cuando la pantalla existe.
+- **El éxito lleva al resultado; el error no mueve la vista.** Tras una acción
+  exitosa, cierra lo transitorio (cámara, tarjeta de edición) y llama
+  `irAlResultado(destino)` de `app.js`: desplaza con `scrollIntoView` suave,
+  enfoca con `preventScroll` y deja `tabindex=-1` solo mientras dura la guía.
+  Si el contenido es nuevo, anúncialo con `aria-live`. Un error se muestra sin
+  desplazar ni mover el foco. Si la acción recarga, llama `recordarDestino(selector)`
+  antes de `location.reload()`: el helper lo guarda en `sessionStorage`, pone
+  `history.scrollRestoration = "manual"` y lo consume en `load`. Para un foco más
+  preciso dentro del resultado, escucha el evento `vie-destino-listo`. Para una
+  confirmación junto al resultado, usa `avisarEnPagina(id, texto)` y deja el
+  mensaje en un contenedor con `role="status"` y `aria-live="polite"`. Si debe
+  sobrevivir una recarga, guárdalo con `recordarAviso(texto)` y recógelo con
+  `consumirAviso()`; para ocultarlo, `ocultarAviso(id)`. No copies esta lógica en
+  cada página.
+
+La CSP de `app/main.py` prohíbe scripts inline: todo JS va en un archivo servido
+desde `/static` y se enlaza con `estatico()`.

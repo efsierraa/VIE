@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% from "_metodo_entrega.html" import chip_metodo_entrega %}
+{% block title %}Residente — VIE{% endblock %}
+{% block content %}
+<h1>Mi residencia</h1>
+{% if aviso %}
+<section class="card" id="aviso-card">
+  <button type="button" class="cerrar-tarjeta" data-cerrar="aviso-card" aria-label="Cerrar">✕</button>
+  <p class="alert ok"><strong>Recordatorio:</strong> {{ aviso }}</p>
+</section>
+{% endif %}
+{% if pendientes %}
+<h2>Paquetes en portería ({{ pendientes }})</h2>
+<section class="card">
+  {% for item in paquetes %}{% if item.p.status == "en_porteria" %}
+  <div class="pkg-card">
+    {% if item.photo %}
+    <button type="button" class="pkg-thumb-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code }}" aria-label="Ampliar foto del paquete {{ item.p.short_code }}">
+      <img src="{{ item.photo }}" class="pkg-thumb" alt="">
+    </button>
+    {% endif %}
+    <div class="pkg-info">
+      <strong>{{ item.p.short_code }}</strong>
+      {% if item.p.description %}<span>{{ item.p.description }}</span>{% endif %}
+      <small>En portería desde {{ item.p.created_at|dt }}</small>
+    </div>
+    <button class="small" data-pkgqr="{{ item.p.uuid }}">Ver QR</button>
+  </div>
+  {% if item.qr %}<img id="pkgqr-{{ item.p.uuid }}" src="{{ item.qr }}" class="pkg-qr hidden" alt="QR del paquete">{% endif %}
+  {% endif %}{% endfor %}
+  <p class="hint">Muestra el QR en portería o da el código corto. El guarda verá la foto para encontrar tu paquete.</p>
+</section>
+{% endif %}
+
+<h2>Nueva visita</h2>
+<section class="card">
+  <form id="visit-form" class="form">
+    <div class="row">
+      <label>Nombres <input name="visitor_nombres" required maxlength="80" placeholder="Ej: Juan, María"></label>
+      <label>Apellidos <input name="visitor_apellidos" required maxlength="80" placeholder="Ej: Pérez Gómez"></label>
+    </div>
+    <label>Asunto <input name="subject" required placeholder="Ej: visita familiar, entrega a domicilio"></label>
+    <label>Identificación (opcional) <input name="id_number" placeholder="Cédula"></label>
+    <label>Celular del visitante (WhatsApp)
+      <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ej: 300 123 4567" aria-describedby="residente-celular-ayuda">
+      <span class="campo-ayuda" id="residente-celular-ayuda">Obligatorio para enviar el pase; debe ser un móvil con WhatsApp.</span>
+    </label>
+    <label>Rol
+      <select name="visitor_role">
+        <option value="visitante">Visitante</option>
+        <option value="domiciliario">Domiciliario</option>
+      </select>
+    </label>
+    <label>Vigencia del QR
+      <select name="hours">
+        <option value="2">2 horas</option>
+        <option value="4">4 horas</option>
+        <option value="8">8 horas</option>
+        <option value="12" selected>12 horas</option>
+        <option value="24">24 horas</option>
+        <option value="48">2 días</option>
+        <option value="168">7 días</option>
+        <option value="360">15 días</option>
+        <option value="720">30 días</option>
+      </select>
+    </label>
+    <p class="hint">Si nadie marca la salida, se marca automáticamente al vencer el QR.</p>
+    <button type="submit">Generar QR</button>
+  </form>
+</section>
+
+<section id="result" class="card hidden">
+  <button type="button" class="cerrar-tarjeta" data-cerrar="result" aria-label="Cerrar">✕</button>
+  <h3>Pase listo para enviar</h3>
+  <p id="result-aviso" class="alert ok" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+  <div class="qr-box"><img id="qr-img" alt="QR de ingreso"></div>
+  <p class="hint" id="pase-nota"></p>
+  <p class="hint">El QR es de un solo uso. El guarda lo escanea a la entrada y, si quiere, marca la salida.</p>
+  <p class="short-code">Código para portería: <strong id="short-code"></strong></p>
+  <details>
+    <summary>Código largo (por si la imagen no carga)</summary>
+    <code id="token" class="token"></code>
+  </details>
+  <div class="row">
+    <button id="btn-wa" type="button">Enviar por WhatsApp</button>
+    <a id="btn-download" class="button" download="pase-vie.png">Descargar QR</a>
+  </div>
+</section>
+
+<h2>Mis visitas</h2>
+<section class="card">
+  <div class="table-wrap">
+  {% if visits %}
+  <table>
+    <thead><tr><th>Visitante</th><th>Asunto</th><th>Código</th><th>Estado</th><th>Creada</th><th>Vence</th><th></th></tr></thead>
+    <tbody>
+    {% for v in visits %}
+      <tr>
+        <td>{{ v.visitor_name }}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}<br><small>{{ v.visitor_role }}</small></td>
+        <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
+        <td><strong>{{ v.short_code or "—" }}</strong></td>
+        <td><span class="chip status-{{ v.status }}">{{ v.status }}</span></td>
+        <td>{{ v.created_at|dt }}</td>
+        <td>{{ v.expires_at|dt }}</td>
+        <td>
+          {% if v.status in ("pendiente", "dentro") %}
+          <button class="small" data-verqr="{{ v.uuid }}">Ver QR</button>
+          {% endif %}
+          {% if v.status == "pendiente" %}
+          <button class="small danger" data-cancel="{{ v.uuid }}">Cancelar</button>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">Aún no has creado visitas.</p>
+  {% endif %}
+  </div>
+  {% if pager_v.anterior or pager_v.siguiente %}
+  <p class="paginador">
+    {% if pager_v.anterior %}<a class="small" href="{{ pager_v.url_anterior }}">← Anterior</a>{% endif %}
+    <span>Página {{ pager_v.pagina }}</span>
+    {% if pager_v.siguiente %}<a class="small" href="{{ pager_v.url_siguiente }}">Siguiente →</a>{% endif %}
+  </p>
+  {% endif %}
+</section>
+
+<h2>Mis paquetes</h2>
+<section class="card">
+  <div class="table-wrap">
+  {% if paquetes %}
+  <table>
+    <thead><tr><th>Código</th><th>Descripción</th><th>Estado</th><th>Recibido</th><th>Entregado</th><th></th></tr></thead>
+    <tbody>
+    {% for item in paquetes %}
+    <tr>
+      <td><strong>{{ item.p.short_code }}</strong></td>
+      <td><span class="observacion" title="{{ item.p.description }}">{{ item.p.description or "—" }}</span></td>
+      <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
+      <td>{{ item.p.created_at|dt }}</td>
+      <td>{{ item.p.delivered_at|dt }}</td>
+      <td>
+        {% if item.p.status == "entregado" %}
+        <button class="small" data-confirmar="{{ item.p.uuid }}">Confirmar recepción</button>
+        <button class="small danger" data-disputar="{{ item.p.uuid }}">No lo recibí</button>
+        {% elif item.p.status == "disputa" %}
+          {% if item.p.resuelta_residente %}
+          <small class="auto">Registraste tu acuerdo; falta que portería/administración confirme</small>
+          {% else %}
+          <button class="small" data-resolver="{{ item.p.uuid }}">Resolver disputa</button>
+          {% if item.p.resuelta_porteria %}<br><small class="auto">Portería ya confirmó; falta tu aceptación</small>{% endif %}
+          {% endif %}
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">Sin paquetes registrados.</p>
+  {% endif %}
+  </div>
+  {% if pager_p.anterior or pager_p.siguiente %}
+  <p class="paginador">
+    {% if pager_p.anterior %}<a class="small" href="{{ pager_p.url_anterior }}">← Anterior</a>{% endif %}
+    <span>Página {{ pager_p.pagina }}</span>
+    {% if pager_p.siguiente %}<a class="small" href="{{ pager_p.url_siguiente }}">Siguiente →</a>{% endif %}
+  </p>
+  {% endif %}
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ estatico('/static/js/residente.js') }}" defer></script>
+{% endblock %}

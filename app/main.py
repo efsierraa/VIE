@@ -1,0 +1,707 @@
+import asyncio
+import html
+import json
+import logging
+import os
+import time
+import traceback
+import uuid
+from contextlib import asynccontextmanager, suppress
+
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import inspect, text
+from sqlalchemy.exc import OperationalError
+
+from app import recordatorios
+from app.contactos import ContactoInvalido
+from app.database import Base, SessionLocal, engine
+from app.models import ROLE_SUPERADMIN, User
+from app.routers import api, web
+from app.tenancy import validar_codigo
+from app.utils import utcnow
+
+
+class _JsonFormatter(logging.Formatter):
+    """Logs JSON a stdout: Render los recoge; retención 7 días en plan gratis."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        return json.dumps(
+            {
+                "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(record.created)),
+                "level": record.levelname.lower(),
+                "logger": record.name,
+                "msg": record.getMessage(),
+            },
+            ensure_ascii=False,
+        )
+
+
+_handler = logging.StreamHandler()
+_handler.setFormatter(_JsonFormatter())
+_vie_log = logging.getLogger("vie")
+_vie_log.handlers = [_handler]
+_vie_log.setLevel(logging.INFO)
+_vie_log.propagate = False
+
+def _relajar_full_name_legado(eng) -> bool:
+    """full_name es legado: en la BD vieja (Postgres) quedó NOT NULL y provoca
+    NotNullViolation en todo INSERT de usuario nuevo (SQLite no la exige)."""
+    if eng.dialect.name != "postgresql":
+        return False
+    col = next((c for c in inspect(eng).get_columns("users") if c["name"] == "full_name"), None)
+    if col is None or col["nullable"]:
+        return False
+    with eng.begin() as conn:
+        conn.exec_driver_sql("ALTER TABLE users ALTER COLUMN full_name DROP NOT NULL")
+    return True
+
+
+def _ampliar_entity_uuid(eng) -> bool:
+    """edit_logs.entity_uuid también guarda usernames e ids de conjunto, no solo uuids.
+
+    Un username puede llegar a 50 caracteres y la columna nació VARCHAR(36): en
+    Postgres el INSERT de auditoría fallaría para esos casos. Se amplía sin tocar
+    los datos; en SQLite no hay largo efectivo."""
+    if eng.dialect.name != "postgresql":
+        return False
+    col = next((c for c in inspect(eng).get_columns("edit_logs") if c["name"] == "entity_uuid"), None)
+    if col is None:
+        return False
+    largo = getattr(col["type"], "length", None)
+    if largo is None or largo >= 80:
+        return False
+    try:
+        with eng.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE edit_logs ALTER COLUMN entity_uuid TYPE VARCHAR(80)")
+    except OperationalError:
+        # Otro worker pudo ampliarla entre la inspección y el ALTER.
+        col = next((c for c in inspect(eng).get_columns("edit_logs") if c["name"] == "entity_uuid"), None)
+        largo = getattr(col["type"], "length", None) if col is not None else None
+        if largo is None or largo < 80:
+            raise
+    return True
+
+
+def _hay_indice_pool(conn) -> bool:
+    """Verificación cruda del índice anti-duplicados de piscina (por dialecto)."""
+    if engine.dialect.name == "postgresql":
+        return (
+            conn.exec_driver_sql("SELECT 1 FROM pg_indexes WHERE indexname = 'uq_pool_nino_abierto'").first()
+            is not None
+        )
+    return (
+        conn.exec_driver_sql(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'uq_pool_nino_abierto'"
+        ).first()
+        is not None
+    )
+
+
+def _hay_indice(conn, nombre: str) -> bool:
+    """Verificación cruda de un índice por nombre (por dialecto)."""
+    if engine.dialect.name == "postgresql":
+        return conn.exec_driver_sql(
+            "SELECT 1 FROM pg_indexes WHERE indexname = %s", (nombre,)
+        ).first() is not None
+    return conn.exec_driver_sql(
+        "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?", (nombre,)
+    ).first() is not None
+
+
+def _agregar_columnas_conjunto_id() -> None:
+    """Agrega `conjunto_id` a las tablas operativas de una base vieja.
+
+    `create_all` no toca tablas existentes: en una base anterior a multi-conjunto
+    la columna falta y el ORM la pide en cada SELECT. Va antes de cualquier
+    consulta ORM de `_ensure_schema` por eso mismo."""
+    insp = inspect(engine)
+    for tabla in ("users", "visits", "packages", "pool_access", "edit_logs"):
+        if "conjunto_id" not in {c["name"] for c in insp.get_columns(tabla)}:
+            sentencia = (
+                f"ALTER TABLE {tabla} ADD COLUMN IF NOT EXISTS conjunto_id INTEGER"
+                if engine.dialect.name == "postgresql"
+                else f"ALTER TABLE {tabla} ADD COLUMN conjunto_id INTEGER"
+            )
+            try:
+                with engine.begin() as conn:
+                    conn.exec_driver_sql(sentencia)
+            except OperationalError:
+                # Otro worker agregó la columna entre la inspección y el ALTER.
+                if "conjunto_id" not in {c["name"] for c in inspect(engine).get_columns(tabla)}:
+                    raise
+        # El índice va aparte: si la columna la creó otro worker, igual se asegura.
+        with engine.begin() as conn:
+            conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS ix_{tabla}_conjunto_id ON {tabla} (conjunto_id)")
+
+
+def _agregar_whatsapp_habilitado() -> None:
+    """Agrega el interruptor de WhatsApp a una base anterior a #47.
+
+    `create_all` no toca una tabla existente. El ALTER aplica DEFAULT FALSE a la
+    tabla y llena las filas existentes, así que nadie empieza a gastar tras el
+    despliegue; en una base nueva la columna ya nace con ese default."""
+    if "whatsapp_habilitado" in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
+        return
+    falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                f"ALTER TABLE conjuntos ADD COLUMN whatsapp_habilitado BOOLEAN DEFAULT {falso} NOT NULL"
+            )
+    except OperationalError:
+        # Otro worker agregó la columna entre la inspección y el ALTER.
+        if "whatsapp_habilitado" not in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
+            raise
+
+
+def _sembrar_conjunto_legado() -> int | None:
+    """Conjunto por defecto para los datos viejos: el de menor id, sembrado si no hay.
+
+    Devuelve su id, o None si no hay ningún conjunto ni datos que migrar. Un
+    código inválido o reservado no se sustituye en silencio: el arranque falla."""
+    nombre_org = (os.environ.get("VIE_DEFAULT_ORG_NAME") or "Organización principal").strip()
+    nombre_conj = (os.environ.get("VIE_DEFAULT_CONJUNTO_NAME") or "Conjunto principal").strip()
+    try:
+        codigo = validar_codigo(os.environ.get("VIE_DEFAULT_CONJUNTO_CODE") or "principal")
+    except ValueError as e:
+        raise RuntimeError(f"VIE_DEFAULT_CONJUNTO_CODE no sirve para el conjunto por defecto: {e}")
+    with engine.begin() as conn:
+        fila = conn.execute(text("SELECT id FROM conjuntos ORDER BY id LIMIT 1")).first()
+        if fila is not None:
+            return fila[0]
+        org_id = conn.execute(
+            text("SELECT id FROM organizations WHERE lower(name) = lower(:n) ORDER BY id LIMIT 1"),
+            {"n": nombre_org},
+        ).scalar()
+        if org_id is None:
+            # ON CONFLICT: dos procesos levantando a la vez no duplican la organización.
+            conn.execute(
+                text(
+                    "INSERT INTO organizations (name, created_at) VALUES (:n, :c) "
+                    "ON CONFLICT (name) DO NOTHING"
+                ),
+                {"n": nombre_org, "c": utcnow()},
+            )
+            org_id = conn.execute(
+                text("SELECT id FROM organizations WHERE lower(name) = lower(:n) ORDER BY id LIMIT 1"),
+                {"n": nombre_org},
+            ).scalar()
+            if org_id is None:
+                raise RuntimeError(
+                    "No se pudo crear ni encontrar la organización por defecto "
+                    f"'{nombre_org}': revisa la tabla organizations."
+                )
+        conn.execute(
+            text(
+                "INSERT INTO conjuntos "
+                "(organization_id, name, code, active, whatsapp_habilitado, created_at) "
+                "VALUES (:o, :n, :k, :a, :w, :c) ON CONFLICT DO NOTHING"
+            ),
+            {"o": org_id, "n": nombre_conj, "k": codigo, "a": True, "w": False, "c": utcnow()},
+        )
+        fila = conn.execute(text("SELECT id FROM conjuntos ORDER BY id LIMIT 1")).first()
+        if fila is None:
+            choque = conn.execute(
+                text(
+                    "SELECT id, name, code FROM conjuntos "
+                    "WHERE lower(name) = lower(:n) OR lower(code) = :k OR organization_id = :o "
+                    "LIMIT 1"
+                ),
+                {"n": nombre_conj, "k": codigo, "o": org_id},
+            ).first()
+            if choque is not None:
+                raise RuntimeError(
+                    "El conjunto por defecto choca con uno existente: "
+                    f"id {choque[0]} ('{choque[1]}', código '{choque[2]}'). "
+                    "Ajusta VIE_DEFAULT_CONJUNTO_NAME o VIE_DEFAULT_CONJUNTO_CODE."
+                )
+            raise RuntimeError(
+                "No se pudo sembrar el conjunto por defecto y la tabla conjuntos sigue vacía; "
+                "revisa permisos y la tabla organizations."
+            )
+        _vie_log.info("conjunto_legado_sembrado org=%s conjunto=%s codigo=%s", nombre_org, nombre_conj, codigo)
+        return fila[0]
+
+
+def _filas_sin_conjunto() -> int:
+    """Cuántos datos operativos siguen sin conjunto (los que la app no puede servir)."""
+    with engine.begin() as conn:
+        return conn.execute(
+            text(
+                "SELECT (SELECT COUNT(*) FROM visits WHERE conjunto_id IS NULL)"
+                " + (SELECT COUNT(*) FROM packages WHERE conjunto_id IS NULL)"
+                " + (SELECT COUNT(*) FROM pool_access WHERE conjunto_id IS NULL)"
+                " + (SELECT COUNT(*) FROM edit_logs WHERE conjunto_id IS NULL)"
+                " + (SELECT COUNT(*) FROM users WHERE conjunto_id IS NULL AND role <> :rol)"
+            ),
+            {"rol": ROLE_SUPERADMIN},
+        ).scalar()
+
+
+def _migrar_multiconjunto() -> None:
+    """Migración idempotente a multi-conjunto: conjunto por defecto, relleno y unicidad.
+
+    `_ensure_schema` ya dejó las columnas `conjunto_id`; el orden obligatorio es
+    conjunto por defecto → rellenar → índices. Los datos existentes quedan en
+    “Organización principal / Conjunto principal” (configurables por entorno) y
+    ningún registro queda huérfano."""
+    pendientes = _filas_sin_conjunto()
+    if pendientes:
+        conjunto_id = _sembrar_conjunto_legado()
+        if conjunto_id is None:
+            raise RuntimeError(
+                "Hay datos sin conjunto y no se pudo sembrar el conjunto por defecto: "
+                "revisa VIE_DEFAULT_ORG_NAME, VIE_DEFAULT_CONJUNTO_NAME y VIE_DEFAULT_CONJUNTO_CODE."
+            )
+        # Nombres de tabla fijos en esta lista: no hay entrada externa en el SQL.
+        with engine.begin() as conn:
+            for tabla, condicion, extra in (
+                ("visits", "conjunto_id IS NULL", {}),
+                ("packages", "conjunto_id IS NULL", {}),
+                ("pool_access", "conjunto_id IS NULL", {}),
+                ("edit_logs", "conjunto_id IS NULL", {}),
+                ("users", "conjunto_id IS NULL AND role <> :rol", {"rol": ROLE_SUPERADMIN}),
+            ):
+                conn.execute(
+                    text(f"UPDATE {tabla} SET conjunto_id = :c WHERE {condicion}"),
+                    {"c": conjunto_id, **extra},
+                )
+        _vie_log.info("multiconjunto_backfill conjunto=%s filas=%s", conjunto_id, pendientes)
+
+    # Usuario único por conjunto: fuera el índice global de usuario. Drops e
+    # índice nuevo van en una sola transacción: nunca queda a medias.
+    restricciones = inspect(engine).get_unique_constraints("users")
+    indices = inspect(engine).get_indexes("users")
+    if engine.dialect.name != "postgresql":
+        for restriccion in restricciones:
+            if list(restriccion.get("column_names") or []) == ["username"]:
+                raise RuntimeError(
+                    "La base SQLite tiene una restricción única de tabla sobre users.username y "
+                    "no se puede quitar en caliente. Borra la base local (no hay datos de "
+                    "producción en SQLite) y vuelve a arrancar."
+                )
+    ya_compuesto = any(
+        indice.get("unique") and list(indice.get("column_names") or []) == ["conjunto_id", "username"]
+        for indice in indices
+    )
+    if not ya_compuesto:
+        # Un duplicado dentro del mismo conjunto impediría crear el índice y
+        # abortaría el arranque con un error del driver: se avisa con nombres.
+        with engine.begin() as conn:
+            duplicados = conn.execute(
+                text(
+                    "SELECT conjunto_id, username, COUNT(*) FROM users "
+                    "WHERE conjunto_id IS NOT NULL "
+                    "GROUP BY conjunto_id, username HAVING COUNT(*) > 1"
+                )
+            ).all()
+        if duplicados:
+            detalle = ", ".join(f"{usuario} (conjunto {cid})" for cid, usuario, _ in duplicados[:5])
+            raise RuntimeError(
+                "Hay usuarios repetidos dentro de un mismo conjunto y no se puede crear el "
+                f"índice único: {detalle}. Corrige o elimina los duplicados y vuelve a arrancar."
+            )
+    with engine.begin() as conn:
+        for restriccion in restricciones:
+            if list(restriccion.get("column_names") or []) != ["username"]:
+                continue
+            conn.exec_driver_sql(f'ALTER TABLE users DROP CONSTRAINT "{restriccion["name"]}"')
+        for indice in indices:
+            if not indice.get("unique") or list(indice.get("column_names") or []) != ["username"]:
+                continue
+            if indice.get("duplicates_constraint"):
+                # Índice implícito de una UNIQUE constraint: desaparece con ella.
+                continue
+            conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{indice["name"]}"')
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_conjunto_username ON users (conjunto_id, username)"
+        )
+
+    compuesto = any(
+        indice.get("unique") and list(indice.get("column_names") or []) == ["conjunto_id", "username"]
+        for indice in inspect(engine).get_indexes("users")
+    )
+    if not compuesto:
+        raise RuntimeError(
+            "No se pudo crear el índice único (conjunto_id, username); la base quedó sin la "
+            "unicidad por conjunto. Revisa permisos y vuelve a arrancar."
+        )
+
+    # Superadmins (conjunto_id NULL) no colisionan en el índice compuesto.
+    with engine.begin() as conn:
+        repetidos = conn.execute(
+            text(
+                "SELECT username FROM users WHERE conjunto_id IS NULL "
+                "GROUP BY username HAVING COUNT(*) > 1"
+            )
+        ).all()
+        if repetidos:
+            detalle = ", ".join(fila[0] for fila in repetidos[:5])
+            raise RuntimeError(
+                f"Hay superadministradores con el mismo usuario: {detalle}. Corrige los "
+                "duplicados y vuelve a arrancar."
+            )
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_superadmin_username "
+            "ON users (username) WHERE conjunto_id IS NULL"
+        )
+
+    # `pendientes` se recalcula en cada arranque: un INSERT manual con conjunto
+    # nulo lo hace verdadero y se rellena en este mismo arranque. Solo después de
+    # un backfill hace falta confirmar que no quedó nada suelto.
+    if pendientes and _filas_sin_conjunto():
+        raise RuntimeError(
+            "Quedaron datos operativos sin conjunto después de la migración; "
+            "revisa la base antes de arrancar la app."
+        )
+
+    # SQLite no puede imponer NOT NULL sin reconstruir la tabla; la aplicación no
+    # acepta nulos y Postgres sí lo exige en la base. Se evalúa tabla por tabla:
+    # una migración intermedia pudo dejar solo algunas sin NOT NULL.
+    if engine.dialect.name == "postgresql":
+        tablas = ("visits", "packages", "pool_access", "edit_logs")
+        nullable = {
+            tabla: next(
+                c["nullable"] for c in inspect(engine).get_columns(tabla) if c["name"] == "conjunto_id"
+            )
+            for tabla in tablas
+        }
+        if any(nullable.values()):
+            with engine.begin() as conn:
+                for tabla, permite_nulos in nullable.items():
+                    if permite_nulos:
+                        conn.exec_driver_sql(f"ALTER TABLE {tabla} ALTER COLUMN conjunto_id SET NOT NULL")
+
+
+def _ensure_schema():
+    """Crea tablas y columnas nuevas sin borrar datos existentes."""
+    Base.metadata.create_all(engine)
+    _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
+    _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
+    insp = inspect(engine)
+    cols = {c["name"] for c in insp.get_columns("users")}
+    faltantes = {"nombres", "apellidos"} - cols
+    if faltantes:
+        with engine.begin() as conn:
+            for col in faltantes:
+                conn.exec_driver_sql(f"ALTER TABLE users ADD COLUMN {col} VARCHAR(120)")
+        with SessionLocal() as db:
+            viejos = db.query(User).filter(User.nombres.is_(None) | User.apellidos.is_(None)).all()
+            for u in viejos:
+                partes = (u.full_name or "").strip().split(" ", 1)
+                u.nombres = partes[0] or u.username
+                u.apellidos = partes[1] if len(partes) > 1 else "-"
+            db.commit()
+    _relajar_full_name_legado(engine)
+    _ampliar_entity_uuid(engine)
+    pkg_cols = {c["name"] for c in insp.get_columns("packages")}
+    if "tercero" not in pkg_cols:
+        # Postgres exige FALSE en un BOOLEAN; SQLite acepta 0
+        falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+        with engine.begin() as conn:
+            conn.exec_driver_sql(f"ALTER TABLE packages ADD COLUMN tercero BOOLEAN DEFAULT {falso} NOT NULL")
+            conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN nombre_tercero VARCHAR(120)")
+            conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN cedula_tercero VARCHAR(30)")
+            conn.exec_driver_sql(
+                "CREATE INDEX IF NOT EXISTS ix_packages_cedula_tercero ON packages (cedula_tercero)"
+            )
+    faltan_destino = {"tower", "apartment"} - pkg_cols
+    if faltan_destino:
+        with engine.begin() as conn:
+            for col in faltan_destino:
+                conn.exec_driver_sql(f"ALTER TABLE packages ADD COLUMN {col} VARCHAR(10)")
+    if "salida_auto" not in {c["name"] for c in insp.get_columns("visits")}:
+        falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+        with engine.begin() as conn:
+            conn.exec_driver_sql(f"ALTER TABLE visits ADD COLUMN salida_auto BOOLEAN DEFAULT {falso} NOT NULL")
+    vis_cols = {c["name"] for c in insp.get_columns("visits")}
+    for col in ("visitor_nombres", "visitor_apellidos"):
+        if col not in vis_cols:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(f"ALTER TABLE visits ADD COLUMN {col} VARCHAR(80)")
+    if "visitor_celular" not in vis_cols:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE visits ADD COLUMN visitor_celular VARCHAR(20)")
+    pkg_cols = {c["name"] for c in insp.get_columns("packages")}
+    for col in ("tercero_nombres", "tercero_apellidos"):
+        if col not in pkg_cols:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(f"ALTER TABLE packages ADD COLUMN {col} VARCHAR(80)")
+    if "tercero_celular" not in pkg_cols:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN tercero_celular VARCHAR(20)")
+    if "metodo_entrega" not in pkg_cols:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN metodo_entrega VARCHAR(20)")
+    # El QR de un paquete de no registrado es una alternativa, no una entrega
+    # segura. Corrige filas anteriores a esta regla; el UPDATE es idempotente.
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "UPDATE packages SET metodo_entrega = 'busqueda' "
+            "WHERE tercero = TRUE AND metodo_entrega = 'qr'"
+        )
+    if "numero_guia" not in pkg_cols:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN numero_guia VARCHAR(40)")
+            conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_packages_numero_guia ON packages (numero_guia)")
+    usr_cols = {c["name"] for c in insp.get_columns("users")}
+    if "revoked_at" not in {c["name"] for c in insp.get_columns("invitations")}:
+        # La tabla nació en esta versión; una base intermedia puede no tenerla.
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE invitations ADD COLUMN revoked_at TIMESTAMP")
+    if "celular" not in usr_cols:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN celular VARCHAR(20)")
+    if "email" not in usr_cols:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN email VARCHAR(120)")
+    # 2FA TOTP (SOC2 CC6.1)
+    if "totp_secret" not in usr_cols:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN totp_secret VARCHAR(64)")
+    if "totp_enabled" not in usr_cols:
+        falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+        with engine.begin() as conn:
+            conn.exec_driver_sql(f"ALTER TABLE users ADD COLUMN totp_enabled BOOLEAN DEFAULT {falso} NOT NULL")
+    if "totp_backup_hashes" not in usr_cols:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN totp_backup_hashes TEXT")
+    faltan_resolucion = {"resuelta_porteria", "resuelta_residente", "resuelta_at"} - pkg_cols
+    if faltan_resolucion:
+        falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+        with engine.begin() as conn:
+            for col in faltan_resolucion:
+                if col == "resuelta_at":
+                    conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN resuelta_at TIMESTAMP")
+                else:
+                    conn.exec_driver_sql(f"ALTER TABLE packages ADD COLUMN {col} BOOLEAN DEFAULT {falso} NOT NULL")
+
+    # Piscina: un niño abierto no puede estar duplicado con el mismo acompañante
+    # (reintentos/doble toque crearon filas gemelas y contaban doble en las salidas).
+    # En cada arranque se cierran los gemelos históricos (queda el más viejo) y se
+    # asegura el índice único parcial, que bloquea duplicados a nivel de BD aunque
+    # dos peticiones compitan. La verificación del índice va por SQL crudo porque el
+    # reflejo del inspector no lo ve de forma fiable en todos los dialectos.
+    with engine.begin() as conn:
+        limpiados = conn.exec_driver_sql(
+            "DELETE FROM pool_access WHERE persona_tipo = 'nino' AND exit_at IS NULL AND id NOT IN ("
+            "SELECT MIN(id) FROM pool_access WHERE persona_tipo = 'nino' AND exit_at IS NULL "
+            "GROUP BY acompanante_acceso_id, lower(menor_nombre))"
+        ).rowcount
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_pool_nino_abierto ON pool_access "
+            "(acompanante_acceso_id, lower(menor_nombre)) "
+            "WHERE persona_tipo = 'nino' AND exit_at IS NULL"
+        )
+        _vie_log.info(
+            "pool_dedup dialeto=%s gemelos_cerrados=%s indice_nino=%s",
+            engine.dialect.name,
+            limpiados,
+            _hay_indice_pool(conn),
+        )
+    # `create_all` no toca una tabla existente: si `notification_logs` nació sin
+    # la unicidad, este índice la reafirma y frena a dos instancias. Los
+    # duplicados de una versión intermedia se colapsan al intento más viejo.
+    if "notification_logs" in inspect(engine).get_table_names():
+        with engine.begin() as conn:
+            falta_unico = not _hay_indice(conn, "uq_notification_logs_clave_unica")
+        if falta_unico:
+            with engine.begin() as conn:
+                # Sin ROW_NUMBER(): las SQLite antiguas no la soportan. Se
+                # conserva el envío real más viejo o, si no hay, el más viejo.
+                duplicados = conn.exec_driver_sql(
+                    "DELETE FROM notification_logs "
+                    "WHERE clave_unica IS NOT NULL AND id NOT IN ("
+                    "SELECT MIN(id) FROM notification_logs "
+                    "WHERE clave_unica IS NOT NULL AND estado = 'enviado' "
+                    "GROUP BY clave_unica) AND id NOT IN ("
+                    "SELECT MIN(id) FROM notification_logs "
+                    "WHERE clave_unica IS NOT NULL AND clave_unica NOT IN ("
+                    "SELECT clave_unica FROM notification_logs "
+                    "WHERE clave_unica IS NOT NULL AND estado = 'enviado') "
+                    "GROUP BY clave_unica)"
+                ).rowcount
+            if duplicados > 0:
+                _vie_log.warning("notification_logs_duplicados=%s", duplicados)
+            try:
+                with engine.begin() as conn:
+                    conn.exec_driver_sql(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS uq_notification_logs_clave_unica "
+                        "ON notification_logs (clave_unica)"
+                    )
+            except OperationalError:
+                # Otro worker pudo crearlo entre la comprobación y el CREATE.
+                with engine.begin() as conn:
+                    if not _hay_indice(conn, "uq_notification_logs_clave_unica"):
+                        raise
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    "CREATE INDEX IF NOT EXISTS ix_notification_logs_paquete_canal_estado "
+                    "ON notification_logs (package_id, canal, estado)"
+                )
+        except OperationalError:
+            with engine.begin() as conn:
+                if not _hay_indice(conn, "ix_notification_logs_paquete_canal_estado"):
+                    raise
+    _migrar_multiconjunto()
+
+
+def preparar_esquema() -> None:
+    """Punto de entrada público para scripts de operación: crea y migra el esquema.
+
+    `_ensure_schema` es el nombre interno que usa el arranque; los scripts no
+    dependen de un símbolo privado."""
+    _ensure_schema()
+
+
+def _verificar_secreto() -> None:
+    """Sin VIE_SECRET las sesiones y los QR quedan firmados con una clave pública."""
+    secreto = os.environ.get("VIE_SECRET", "")
+    if secreto and secreto != "dev-secret-change-me":
+        return
+    if os.environ.get("VIE_DEV") == "1":
+        _vie_log.warning("VIE_SECRET no configurado: modo desarrollo explícito (VIE_DEV=1)")
+        return
+    raise RuntimeError(
+        "VIE_SECRET no está configurado. Define un secreto largo en el entorno; "
+        "para desarrollo local usa VIE_DEV=1 solo si aceptas el riesgo."
+    )
+
+
+def _reportar_barrido(tarea: asyncio.Task) -> None:
+    """Si el bucle muere fuera de lo previsto, deja rastro en el log."""
+    if tarea.cancelled():
+        return
+    error = tarea.exception()
+    if error is not None:
+        _vie_log.error("barrido_recordatorios_terminó tipo=%s", type(error).__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    _verificar_secreto()
+    _ensure_schema()
+    with SessionLocal() as db:
+        api.limpiar_fotos_vencidas(db)
+        api.auto_finalizar_visitas(db)  # salida automática de visitas cuyo QR ya expiró
+        api.asignar_codigos_faltantes(db)  # paquetes viejos sin código (tercero pre-QR)
+        api.purgar_visitas_antiguas(db)  # SOC2/CC + habeas data: retención 12 meses
+        api.purgar_paquetes_antiguos(db)  # misma retención para paquetes terminales
+        api.autoconfirmar_paquetes(db)  # regla de 30 días: entregados sin confirmar
+    barrido = asyncio.create_task(recordatorios.bucle_recordatorios())
+    app.state.barrido_recordatorios = barrido
+    barrido.add_done_callback(_reportar_barrido)
+    try:
+        yield
+    finally:
+        barrido.cancel()
+        with suppress(asyncio.CancelledError):
+            await barrido
+
+
+class EstaticosConCache(StaticFiles):
+    """Sirve /static con Cache-Control explícito. Sin esta cabecera los navegadores
+    aplican caché heurístico (10% de la antigüedad del Last-Modified) y un celular
+    puede quedar horas con un JS viejo. Con URLs versionadas (?v=hash) el caché de
+    un día es seguro: contenido nuevo ⇒ URL nueva ⇒ descarga inmediata."""
+
+    def file_response(self, *args, **kwargs):
+        respuesta = super().file_response(*args, **kwargs)
+        respuesta.headers["Cache-Control"] = "public, max-age=86400"
+        return respuesta
+
+
+app = FastAPI(title="VIE — Vigilancia de Ingresos y Egresos", lifespan=lifespan)
+app.mount("/static", EstaticosConCache(directory="app/static"), name="static")
+app.include_router(web.router)
+app.include_router(api.router)
+
+
+@app.middleware("http")
+async def request_id(request: Request, call_next):
+    """Propaga X-Request-Id para correlacionar logs y respuestas."""
+    rid = request.headers.get("X-Request-Id") or uuid.uuid4().hex[:12]
+    respuesta = await call_next(request)
+    respuesta.headers["X-Request-Id"] = rid
+    return respuesta
+
+
+@app.get("/health")
+def health() -> JSONResponse:
+    """Salud pública para Render/uptime: app + base de datos + commit en vivo."""
+    version = os.environ.get("RENDER_GIT_COMMIT", "")[:10]
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return JSONResponse({"ok": True, "db": "up", "version": version})
+    except Exception:
+        _vie_log.warning("health_db_down")
+        return JSONResponse({"ok": False, "db": "down", "version": version}, status_code=503)
+
+
+@app.middleware("http")
+async def cabeceras_seguridad(request: Request, call_next):
+    """Cabeceras básicas de seguridad en todas las respuestas. Las páginas HTML
+    nunca se guardan en caché: un HTML viejo del navegador mostraba conteos y
+    botones de un estado pasado (el 'con 2' fantasma tras un exito)."""
+    respuesta = await call_next(request)
+    h = respuesta.headers
+    if respuesta.headers.get("content-type", "").startswith("text/html"):
+        h["Cache-Control"] = "no-store"
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("X-Frame-Options", "DENY")
+    h.setdefault("Referrer-Policy", "same-origin")
+    h.setdefault("Permissions-Policy", "camera=(self), geolocation=(), payment=()")
+    h.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
+        "script-src 'self' https://cdn.jsdelivr.net; connect-src 'self'; "
+        "font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; "
+        "frame-ancestors 'none'",
+    )
+    if os.environ.get("VIE_COOKIE_SECURE") == "1":
+        h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return respuesta
+
+
+@app.exception_handler(ContactoInvalido)
+async def contacto_invalido_handler(request: Request, exc: ContactoInvalido):
+    return JSONResponse({"detail": str(exc)}, status_code=400)
+
+
+@app.exception_handler(web.LoginRequired)
+def login_required_handler(request: Request, exc: web.LoginRequired):
+    return RedirectResponse("/login", status_code=303)
+
+
+@app.exception_handler(web.PageForbidden)
+def forbidden_handler(request: Request, exc: web.PageForbidden):
+    return HTMLResponse(
+        content=(
+            "<!doctype html><html lang='es'><meta charset='utf-8'>"
+            "<title>VIE — No autorizado</title>"
+            "<link rel='stylesheet' href='/static/style.css'>"
+            "<body><main class='card center'><h1>No autorizado</h1>"
+            f"<p>{html.escape(exc.user.nombre_completo)}, tu rol no tiene acceso a esta sección.</p>"
+            "<p><a href='/'>Volver</a></p></main></body>"
+        ),
+        status_code=403,
+    )
+
+
+@app.exception_handler(Exception)
+async def error_interno(request: Request, exc: Exception):
+    """Última red: un error no manejado queda en el log con traceback y contexto,
+    y el cliente recibe JSON (nunca HTML) para que el JS no rompa parseando."""
+    rid = request.headers.get("X-Request-Id", "?")
+    _vie_log.error(
+        "error_interno rid=%s metodo=%s ruta=%s traza=%s",
+        rid,
+        request.method,
+        request.url.path,
+        traceback.format_exc(limit=8),
+    )
+    return JSONResponse({"detail": "Error interno del servidor"}, status_code=500)

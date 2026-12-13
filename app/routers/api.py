@@ -1,0 +1,2854 @@
+import base64
+import binascii
+import csv
+import hashlib
+import io
+import logging
+import re
+import secrets
+from datetime import timedelta
+from uuid import uuid4
+
+import qrcode
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, Response
+from PIL import Image, ImageDraw, ImageFont
+from pydantic import BaseModel
+from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload
+
+from app import recordatorios
+from app.auth import etiqueta_totp, hash_password, require_api, verify_password
+from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular, normalizar_email
+from app.database import get_db
+from app.limitador import registrar_intento, verificar_limite
+from app.models import (
+    DIAS_AUTOCONFIRMACION,
+    DIAS_FOTO_ENTREGADA,
+    HORAS_INVITACION,
+    HORAS_VISITA_MANUAL,
+    MINUTOS_GRACIA_EDICION,
+    ROLE_SUPERADMIN,
+    ROLES,
+    VALID_HOURS,
+    VISITOR_ROLES,
+    Conjunto,
+    EditLog,
+    Invitation,
+    NotificationLog,
+    Organization,
+    Package,
+    PoolAccess,
+    User,
+    Visit,
+    validar_usuario,
+)
+from app.security import (
+    QrToken,
+    decode_package_token,
+    decode_visit_token,
+    sign_package,
+    sign_visit,
+    token_within_validity,
+)
+from app.tenancy import exigir_conjunto, objeto_conjunto, usuario_conjunto, validar_codigo
+from app.utils import format_duration, utcnow
+
+router = APIRouter(prefix="/api")
+log = logging.getLogger("vie")
+
+# Sin letras ambiguas (I, L, O se confunden con 1, 0)
+CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+def _codigo_unico(db: Session, modelo) -> str:
+    while True:
+        code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
+        if not db.query(modelo).filter(modelo.short_code == code).first():
+            return code
+
+
+def new_short_code(db: Session) -> str:
+    """Código corto de 6 caracteres, único, para digitar en portería."""
+    return _codigo_unico(db, Visit)
+
+
+def qr_data_uri(text: str) -> str:
+    img = qrcode.make(text, box_size=6, border=2)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def qr_pase_data_uri(token: str, lineas: list[str]) -> str:
+    """QR del pase con leyenda incrustada debajo: la imagen sola identifica el pase.
+
+    La leyenda usa textos cortos y fijos (código y torre·apto — nunca nombres,
+    que son de largo variable). El lienzo se ensancha si el texto lo pide y
+    centra el QR."""
+    qr = qrcode.make(token, box_size=6, border=2).convert("RGB")
+    fuente = None
+    for nombre in ("DejaVuSans-Bold.ttf", "arialbd.ttf", "Arial Bold.ttf", "arial.ttf"):
+        try:
+            fuente = ImageFont.truetype(nombre, 19)
+            break
+        except OSError:
+            continue
+    if fuente is None:
+        fuente = ImageFont.load_default(size=19)  # Pillow moderno: fuente escalable
+    medida = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    anchos = []
+    for linea in lineas:
+        caja = medida.textbbox((0, 0), linea, font=fuente)
+        anchos.append(caja[2] - caja[0] + 16)
+    ancho = max([qr.width] + anchos)
+    alto_leyenda = 34 * len(lineas) + 16
+    lienzo = Image.new("RGB", (ancho, qr.height + alto_leyenda), "white")
+    lienzo.paste(qr, ((ancho - qr.width) // 2, 0))
+    dibujo = ImageDraw.Draw(lienzo)
+    y = qr.height + 12
+    for linea in lineas:
+        caja = dibujo.textbbox((0, 0), linea, font=fuente)
+        dibujo.text(((ancho - (caja[2] - caja[0])) // 2, y), linea, fill="black", font=fuente)
+        y += 34
+    buf = io.BytesIO()
+    lienzo.save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def _token_de_visita_vigente(token: QrToken, visit: Visit) -> bool:
+    """La visita pendiente vence en `expires_at`; una que ya entró conserva el pase
+    para la salida, y la base decide si esa salida todavía procede."""
+    return token_within_validity(
+        token,
+        since=visit.created_at,
+        until=visit.expires_at if visit.status == "pendiente" else None,
+    )
+
+
+def visit_dict(v: Visit) -> dict:
+    return {
+        "id": v.id,
+        "uuid": v.uuid,
+        "short_code": v.short_code,
+        "visitor_name": v.visitor_name,
+        "visitor_nombres": v.visitor_nombres,
+        "visitor_apellidos": v.visitor_apellidos,
+        "visitor_celular": v.visitor_celular,
+        "subject": v.subject,
+        "id_number": v.id_number,
+        "visitor_role": v.visitor_role,
+        "tower": v.tower,
+        "apartment": v.apartment,
+        "status": v.status,
+        "manual": v.manual,
+        "created_at": v.created_at.isoformat() if v.created_at else None,
+        "expires_at": v.expires_at.isoformat() if v.expires_at else None,
+        "entry_at": v.entry_at.isoformat() if v.entry_at else None,
+        "exit_at": v.exit_at.isoformat() if v.exit_at else None,
+    }
+
+
+def resolver_nombre(nombres: str | None, apellidos: str | None, fallback: str | None = None) -> tuple[str, str | None, str | None]:
+    """Dos campos obligatorios y claros: nombres y apellidos por separado.
+
+    Devuelve (nombre completo, nombres, apellidos). El campo antiguo de nombre
+    completo se acepta solo para compatibilidad con clientes anteriores.
+    """
+    n = (nombres or "").strip()
+    a = (apellidos or "").strip()
+    if n or a:
+        if not n or not a:
+            raise HTTPException(400, "Nombres y apellidos son obligatorios en campos separados")
+        if len(n) > 80 or len(a) > 80:
+            raise HTTPException(400, "Nombres o apellidos demasiado largos (máximo 80)")
+        return f"{n} {a}", n, a
+    completo = (fallback or "").strip()
+    if not completo:
+        raise HTTPException(400, "Nombres y apellidos son obligatorios en campos separados")
+    return completo, None, None
+
+
+def _celular_visitante(celular: str | None, *, obligatorio: bool) -> str | None:
+    """Normaliza el celular del visitante y, en visitas activas, exige un móvil.
+
+    `normalizar_celular` conserva fijos e indicativos incompletos para no
+    romper registros históricos; aquí solo pasan los números que WhatsApp
+    puede usar. El formato inválido sigue saliendo como `ContactoInvalido`,
+    que el handler global traduce a 400.
+    """
+    normalizado = normalizar_celular(celular)
+    if obligatorio and celular_para_whatsapp(normalizado) is None:
+        raise HTTPException(
+            400,
+            "El celular del visitante es obligatorio y debe ser un móvil con WhatsApp",
+        )
+    return normalizado
+
+
+class VisitIn(BaseModel):
+    visitor_nombres: str | None = None
+    visitor_apellidos: str | None = None
+    visitor_name: str | None = None  # compatibilidad: clientes antiguos
+    visitor_celular: str | None = None  # obligatorio al crear: móvil con WhatsApp
+    subject: str
+    id_number: str | None = None
+    visitor_role: str
+    hours: int = 12
+
+
+class ScanIn(BaseModel):
+    token: str | None = None  # contenido del QR (código largo firmado)
+    code: str | None = None  # código corto digitado por el guarda
+    action: str  # entrada | salida
+
+
+class ManualIn(BaseModel):
+    visitor_nombres: str | None = None
+    visitor_apellidos: str | None = None
+    visitor_name: str | None = None  # compatibilidad: clientes antiguos
+    visitor_celular: str | None = None  # obligatorio al crear: móvil con WhatsApp
+    subject: str
+    id_number: str | None = None
+    visitor_role: str
+    tower: str
+    apartment: str
+
+
+class UserIn(BaseModel):
+    nombres: str
+    apellidos: str
+    username: str
+    password: str
+    role: str
+    tower: str | None = None
+    apartment: str | None = None
+    celular: str | None = None  # opcional
+    email: str | None = None  # opcional: avisos de paquetes
+
+
+class PasswordAssign(BaseModel):
+    nueva: str
+
+
+class PasswordChange(BaseModel):
+    actual: str
+    nueva: str
+
+
+class PerfilIn(BaseModel):
+    """PATCH: los campos ausentes no se tocan; `null` o `""` borran el dato."""
+
+    celular: str | None = None  # opcional: cada quien actualiza el suyo
+    email: str | None = None  # opcional: recibe los avisos de paquetes
+
+
+def _crear_usuario(
+    db: Session,
+    *,
+    nombres: str,
+    apellidos: str,
+    username: str,
+    password: str,
+    role: str,
+    conjunto_id: int,
+    tower: str | None = None,
+    apartment: str | None = None,
+    celular: str | None = None,
+    email: str | None = None,
+    creado_por: str = "sistema",
+) -> User:
+    """Crea un usuario validando todo; levanta ValueError con el mensaje para el humano."""
+    username = validar_usuario(username)
+    nombres = nombres.strip()
+    apellidos = apellidos.strip()
+    tower = (tower or "").strip().upper() or None
+    apartment = (apartment or "").strip() or None
+    if len(password) < 8:
+        raise ValueError("La clave debe tener al menos 8 caracteres")
+    if not nombres or not apellidos:
+        raise ValueError("Nombres y apellidos son obligatorios")
+    if len(nombres) > 120 or len(apellidos) > 120:
+        raise ValueError("Nombres o apellidos demasiado largos")
+    if len(tower or "") > 10 or len(apartment or "") > 10:
+        raise ValueError("Torre o apartamento demasiado largos")
+    if role not in ROLES:
+        raise ValueError("Rol no válido")
+    if role == "residente" and not (tower and apartment):
+        raise ValueError("Un residente requiere torre y apartamento")
+    if db.query(User).filter(User.conjunto_id == conjunto_id, User.username == username).first():
+        raise ValueError(f"El usuario '{username}' ya existe en este conjunto")
+    try:
+        celular = normalizar_celular(celular)
+        email = normalizar_email(email)
+    except ContactoInvalido as exc:
+        raise ValueError(str(exc)) from exc
+    user = User(
+        username=username,
+        password_hash=hash_password(password),
+        nombres=nombres,
+        apellidos=apellidos,
+        role=role,
+        conjunto_id=conjunto_id,
+        tower=tower,
+        apartment=apartment,
+        celular=celular,
+        email=email,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    log.info("usuario_creado username=%s rol=%s por=%s", user.username, user.role, creado_por)
+    return user
+
+
+# --- Residente -------------------------------------------------------------
+
+
+@router.post("/visits")
+def create_visit(
+    data: VisitIn,
+    user: User = Depends(require_api("residente")),
+    db: Session = Depends(get_db),
+):
+    visitor_name, v_nombres, v_apellidos = resolver_nombre(
+        data.visitor_nombres, data.visitor_apellidos, data.visitor_name
+    )
+    subject = data.subject.strip()
+    id_number = (data.id_number or "").strip() or None
+    if not visitor_name or not subject:
+        raise HTTPException(400, "Nombre y asunto son obligatorios")
+    if len(subject) > 120 or (id_number and len(id_number) > 30):
+        raise HTTPException(400, "Asunto o identificación demasiado largos")
+    if data.visitor_role not in VISITOR_ROLES:
+        raise HTTPException(400, "Rol de visitante no válido")
+    if data.hours not in VALID_HOURS:
+        raise HTTPException(400, "Vigencia no válida")
+    if not user.tower or not user.apartment:
+        raise HTTPException(400, "Tu cuenta no tiene torre/apartamento; pide a administración que la complete")
+    visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True)
+
+    visit = Visit(
+        conjunto_id=exigir_conjunto(user),
+        uuid=str(uuid4()),
+        short_code=new_short_code(db),
+        visitor_name=visitor_name,
+        visitor_nombres=v_nombres,
+        visitor_apellidos=v_apellidos,
+        visitor_celular=visitor_celular,
+        subject=subject,
+        id_number=id_number,
+        visitor_role=data.visitor_role,
+        resident_id=user.id,
+        tower=user.tower,
+        apartment=user.apartment,
+        expires_at=utcnow() + timedelta(hours=data.hours),
+    )
+    db.add(visit)
+    db.commit()
+    db.refresh(visit)
+
+    token = sign_visit(visit.uuid)
+    return {
+        "ok": True,
+        "token": token,
+        "qr_data_uri": qr_pase_data_uri(token, [f"Código: {visit.short_code}", f"T{visit.tower} · {visit.apartment}"]),
+        "visit": visit_dict(visit),
+    }
+
+
+@router.get("/visits/mine")
+def my_visits(user: User = Depends(require_api("residente")), db: Session = Depends(get_db)):
+    visits = (
+        db.query(Visit)
+        .filter(Visit.resident_id == user.id)
+        .order_by(Visit.id.desc())
+        .limit(20)
+        .all()
+    )
+    return {"ok": True, "visits": [visit_dict(v) for v in visits]}
+
+
+@router.post("/visits/{visit_uuid}/cancel")
+def cancel_visit(
+    visit_uuid: str,
+    user: User = Depends(require_api("residente")),
+    db: Session = Depends(get_db),
+):
+    visit = db.query(Visit).filter(Visit.uuid == visit_uuid).first()
+    if visit is None or visit.resident_id != user.id:
+        raise HTTPException(404, "Visita no encontrada")
+    if visit.status != "pendiente":
+        raise HTTPException(400, "Solo se puede cancelar una visita pendiente")
+    visit.status = "cancelada"
+    db.commit()
+    return {"ok": True, "visit": visit_dict(visit)}
+
+
+@router.get("/visits/{visit_uuid}/pass")
+def visit_pass(
+    visit_uuid: str,
+    user: User = Depends(require_api("residente", "guarda", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Vuelve a mostrar el pase (QR + código corto) de una visita pendiente o dentro.
+
+    El residente solo las suyas; el guarda y administración, cualquier visita activa —
+    para re-mostrar el pase cuando el visitante lo perdió. Una visita 'dentro'
+    conserva el pase: el QR sirve para marcar la salida."""
+    visit = db.query(Visit).filter(Visit.uuid == visit_uuid).first()
+    if visit is None or visit.conjunto_id != exigir_conjunto(user):
+        raise HTTPException(404, "Visita no encontrada")
+    if user.role == "residente" and visit.resident_id != user.id:
+        raise HTTPException(404, "Visita no encontrada")
+    if visit.status not in ("pendiente", "dentro"):
+        raise HTTPException(400, "Este pase ya fue usado o cancelado")
+    if visit.status == "pendiente" and visit.expires_at <= utcnow():
+        raise HTTPException(400, "QR expirado")
+    token = sign_visit(visit.uuid)
+    return {
+        "ok": True,
+        "token": token,
+        "qr_data_uri": qr_pase_data_uri(token, [f"Código: {visit.short_code}", f"T{visit.tower} · {visit.apartment}"]),
+        "visit": visit_dict(visit),
+    }
+
+
+# --- Guarda ---------------------------------------------------------------
+
+
+class NinoIn(BaseModel):
+    nombres: str
+    apellidos: str
+    edad: int | None = None
+
+
+class InvitadoPiscinaIn(BaseModel):
+    nombres: str
+    apellidos: str
+    padrino_id: int
+    ninos: list[NinoIn] = []
+
+
+class IngresoAdultoIn(BaseModel):
+    resident_id: int
+
+
+class IngresoNinoIn(BaseModel):
+    acompanante_id: int
+    ninos: list[NinoIn]
+
+
+MAX_NINOS_PISCINA = 10
+
+
+def _nombre_completo(nombres: str, apellidos: str, quien: str) -> str:
+    """Nombres y apellidos por separado (como toda la app), unidos en el nombre
+    completo que se guarda y muestra. Ambos campos son obligatorios."""
+    nombres = (nombres or "").strip()
+    apellidos = (apellidos or "").strip()
+    if not nombres:
+        raise HTTPException(400, f"Los nombres {quien} son obligatorios")
+    if not apellidos:
+        raise HTTPException(400, f"Los apellidos {quien} son obligatorios")
+    if len(nombres) > 40 or len(apellidos) > 40:
+        raise HTTPException(400, f"Nombres o apellidos {quien} demasiado largos")
+    completo = f"{nombres} {apellidos}"
+    if len(completo) > 80:
+        raise HTTPException(400, f"El nombre completo {quien} es demasiado largo")
+    return completo
+
+
+def _validar_ninos(ninos: list[NinoIn]) -> list[tuple[str, int | None]]:
+    """Reglas compartidas por acompañante residente e invitado. Devuelve la lista
+    limpia (nombre completo, edad) lista para registrar."""
+    if len(ninos) > MAX_NINOS_PISCINA:
+        raise HTTPException(400, f"Máximo {MAX_NINOS_PISCINA} niños por registro")
+    limpios = []
+    for n in ninos:
+        if n.edad is not None and not 0 <= n.edad <= 17:
+            raise HTTPException(400, "La edad del niño debe estar entre 0 y 17")
+        limpios.append((_nombre_completo(n.nombres, n.apellidos, "del niño"), n.edad))
+    return limpios
+
+
+def _residente_piscina(db: Session, resident_id: int, conjunto_id: int) -> User:
+    """Un residente activo con torre y apartamento, del conjunto del guarda: el
+    único que entra a la piscina. El candado FOR UPDATE serializa ingresos
+    concurrentes del mismo residente (doble toque en el botón): el segundo
+    espera, y al continuar ya ve los niños del primero."""
+    residente = db.get(User, resident_id, with_for_update=True)
+    if (
+        residente is None
+        or residente.role != "residente"
+        or not residente.active
+        or residente.conjunto_id != conjunto_id
+    ):
+        raise HTTPException(404, "Residente no encontrado")
+    if not residente.tower or not residente.apartment:
+        raise HTTPException(400, "El residente no tiene torre/apartamento registrado")
+    return residente
+
+
+def _abierta_adulto(db: Session, resident_id: int, conjunto_id: int):
+    """Fila 'dentro' del adulto residente (para no duplicar ni perder el vínculo).
+    Solo filas adulto: el invitado del residente no es el residente dentro."""
+    return (
+        db.query(PoolAccess)
+        .filter(
+            PoolAccess.conjunto_id == conjunto_id,
+            PoolAccess.resident_id == resident_id,
+            PoolAccess.persona_tipo == "adulto",
+            PoolAccess.exit_at.is_(None),
+        )
+        .first()
+    )
+
+
+def _fila_adulto(db: Session, residente: User, guard: User) -> PoolAccess:
+    """Reutiliza la entrada abierta del adulto o la crea (una sola acción, sin duplicados)."""
+    fila = _abierta_adulto(db, residente.id, guard.conjunto_id)
+    if fila is None:
+        fila = PoolAccess(
+            conjunto_id=guard.conjunto_id,
+            persona_tipo="adulto",
+            resident_id=residente.id,
+            tower=residente.tower,
+            apartment=residente.apartment,
+            entry_guard_id=guard.id,
+        )
+        db.add(fila)
+        db.flush()
+    return fila
+
+
+@router.post("/piscina/ingreso")
+def ingreso_piscina_adulto(
+    data: IngresoAdultoIn,
+    guard: User = Depends(require_api("piscina", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Entrada de un adulto residente a la piscina."""
+    residente = _residente_piscina(db, data.resident_id, exigir_conjunto(guard))
+    if _abierta_adulto(db, residente.id, guard.conjunto_id):
+        raise HTTPException(400, f"{residente.nombre_completo} ya está en la piscina")
+    fila = _fila_adulto(db, residente, guard)
+    db.commit()
+    log.info("piscina_ingreso adulto=%s por=%s", residente.username, guard.username)
+    return {"ok": True, "message": f"{residente.nombre_completo} entró a la piscina"}
+
+
+@router.post("/piscina/ingreso-nino")
+def ingreso_piscina_nino(
+    data: IngresoNinoIn,
+    guard: User = Depends(require_api("piscina", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Entrada de niño(s) con su acompañante residente: una sola acción registra
+    al adulto y a los niños vinculados. El niño ni entra ni sale solo."""
+    acompanante = _residente_piscina(db, data.acompanante_id, exigir_conjunto(guard))
+    limpios = _validar_ninos(data.ninos)
+    if not limpios:
+        raise HTTPException(400, "Registra al menos un niño con su acompañante")
+
+    fila_adulto = _fila_adulto(db, acompanante, guard)
+    dentro = {
+        n.lower()
+        for (n,) in db.query(PoolAccess.menor_nombre)
+        .filter(PoolAccess.acompanante_acceso_id == fila_adulto.id, PoolAccess.exit_at.is_(None))
+        .all()
+        if n
+    }
+    creados, repetidos, vistos = [], [], set()
+    for nombre, edad in limpios:
+        clave = nombre.lower()
+        if clave in dentro or clave in vistos:
+            repetidos.append(nombre)
+            continue
+        vistos.add(clave)
+        fila = PoolAccess(
+            conjunto_id=guard.conjunto_id,
+            persona_tipo="nino",
+            resident_id=acompanante.id,
+            acompanante_acceso_id=fila_adulto.id,
+            menor_nombre=nombre,
+            menor_edad=edad,
+            tower=acompanante.tower,
+            apartment=acompanante.apartment,
+            entry_guard_id=guard.id,
+        )
+        db.add(fila)
+        creados.append(nombre)
+    if not creados:
+        db.rollback()
+        raise HTTPException(400, f"Ya están en la piscina con su acompañante: {', '.join(repetidos)}")
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(400, "Ese niño ya está registrado dentro de la piscina")
+    log.info("piscina_ingreso ninos=%s con=%s por=%s", ",".join(creados), acompanante.username, guard.username)
+    message = f"{', '.join(creados)} entró a la piscina con {acompanante.nombre_completo}"
+    if repetidos:
+        message += f" (ya estaban dentro: {', '.join(repetidos)})"
+    return {"ok": True, "message": message}
+
+
+@router.post("/piscina/ingreso-invitado")
+def ingreso_piscina_invitado(
+    data: InvitadoPiscinaIn,
+    guard: User = Depends(require_api("piscina", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Entrada de un invitado adulto (con nombre) ligado a un residente padrino,
+    opcionalmente con sus niños (que quedan ligados a su fila)."""
+    padrino = _residente_piscina(db, data.padrino_id, exigir_conjunto(guard))
+    nombre = _nombre_completo(data.nombres, data.apellidos, "del invitado")
+    existente = (
+        db.query(PoolAccess)
+        .filter(
+            PoolAccess.conjunto_id == guard.conjunto_id,
+            PoolAccess.persona_tipo == "invitado",
+            PoolAccess.exit_at.is_(None),
+            func.lower(PoolAccess.invitado_nombre) == nombre.lower(),
+        )
+        .first()
+    )
+    if existente:
+        raise HTTPException(400, f"{nombre} ya está en la piscina")
+    limpios = _validar_ninos(data.ninos)
+
+    fila_inv = PoolAccess(
+        conjunto_id=guard.conjunto_id,
+        persona_tipo="invitado",
+        resident_id=padrino.id,
+        invitado_nombre=nombre,
+        tower=padrino.tower,
+        apartment=padrino.apartment,
+        entry_guard_id=guard.id,
+    )
+    db.add(fila_inv)
+    db.flush()
+    creados = [nombre]
+    vistos_inv = {nombre.lower()}
+    for nino_nombre, nino_edad in limpios:
+        clave = nino_nombre.lower()
+        if clave in vistos_inv:
+            continue
+        vistos_inv.add(clave)
+        db.add(
+            PoolAccess(
+                conjunto_id=guard.conjunto_id,
+                persona_tipo="nino",
+                resident_id=padrino.id,
+                acompanante_acceso_id=fila_inv.id,
+                menor_nombre=nino_nombre,
+                menor_edad=nino_edad,
+                tower=padrino.tower,
+                apartment=padrino.apartment,
+                entry_guard_id=guard.id,
+            )
+        )
+        creados.append(nino_nombre)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(400, f"{nombre} ya está en la piscina")
+    log.info("piscina_ingreso invitado=%s padrino=%s por=%s", nombre, padrino.username, guard.username)
+    return {
+        "ok": True,
+        "message": f"{nombre} entró a la piscina (invitado de {padrino.nombre_completo})",
+    }
+
+
+@router.post("/piscina/salida/{fila_id}")
+def salida_piscina(
+    fila_id: int,
+    guard: User = Depends(require_api("piscina", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Salida de la piscina. El niño nunca sale solo: la salida del acompañante
+    cierra al grupo (adulto + sus niños) en un solo registro."""
+    fila = (
+        db.query(PoolAccess)
+        .filter(PoolAccess.id == fila_id, PoolAccess.conjunto_id == exigir_conjunto(guard))
+        .first()
+    )
+    if fila is None or fila.exit_at is not None:
+        raise HTTPException(404, "Registro no encontrado o ya fuera de la piscina")
+
+    ahora = utcnow()
+    if fila.persona_tipo == "nino":
+        raise HTTPException(400, "Un menor solo sale con su acompañante: usa su salida en grupo")
+
+    grupo = [fila]
+    if fila.persona_tipo in ("adulto", "invitado"):
+        ninos = (
+            db.query(PoolAccess)
+            .filter(PoolAccess.acompanante_acceso_id == fila.id, PoolAccess.exit_at.is_(None))
+            .all()
+        )
+        grupo.extend(ninos)
+
+    nombres = []
+    for f in grupo:
+        f.exit_at = ahora
+        f.exit_guard_id = guard.id
+        nombres.append(_nombre_pool(db, f))
+    db.commit()
+    mensaje = f"Salió de la piscina: {', '.join(nombres)}" if len(nombres) > 1 else f"{nombres[0]} salió de la piscina"
+    log.info("piscina_salida grupo=%s por=%s", ",".join(nombres), guard.username)
+    return {"ok": True, "message": mensaje, "salidos": nombres}
+
+
+def _nombre_pool(db: Session, f: PoolAccess) -> str:
+    if f.persona_tipo == "nino":
+        return f.menor_nombre or "niño"
+    if f.persona_tipo == "invitado":
+        return f.invitado_nombre or "invitado"
+    residente = (
+        db.query(User).filter(User.id == f.resident_id, User.conjunto_id == f.conjunto_id).first()
+    )
+    if residente is None:
+        # Dato huérfano (residente de otro conjunto o fila vieja sin migrar): se
+        # etiqueta genérico, pero queda en el log para no degradar en silencio.
+        log.warning("piscina_residente_huerfano fila=%s", f.id)
+        return "residente"
+    return residente.nombre_completo
+
+
+@router.post("/scan")
+def scan(
+    request: Request,
+    data: ScanIn,
+    guard: User = Depends(require_api("guarda")),
+    db: Session = Depends(get_db),
+):
+    verificar_limite(request, "scan", 120, 600)
+    registrar_intento(request, "scan")
+    if data.action not in ("entrada", "salida"):
+        raise HTTPException(400, "Acción no válida")
+
+    if data.code:
+        visit = (
+            db.query(Visit)
+            .filter(Visit.short_code == data.code.strip().upper(), Visit.conjunto_id == exigir_conjunto(guard))
+            .first()
+        )
+        if visit is None:
+            raise HTTPException(400, "Código corto no válido")
+    else:
+        if not data.token:
+            raise HTTPException(400, "Falta el código o el QR")
+        token = decode_visit_token(data.token)
+        if token is None:
+            raise HTTPException(400, "QR inválido o alterado")
+        visit = (
+            db.query(Visit)
+            .filter(Visit.uuid == token.uuid, Visit.conjunto_id == exigir_conjunto(guard))
+            .first()
+        )
+        if visit is None:
+            raise HTTPException(400, "QR inválido o alterado")
+        if not _token_de_visita_vigente(token, visit):
+            raise HTTPException(400, "QR inválido o fuera de vigencia")
+
+    return _procesar_visita(db, guard, visit, data.action)
+
+
+def _procesar_visita(db: Session, guard: User, visit: Visit, action: str) -> dict:
+    """Transiciones de estado de la visita: entrada y salida opcional."""
+    now = utcnow()
+    if visit.status == "pendiente":
+        if now > visit.expires_at:
+            raise HTTPException(400, "QR expirado")
+        if action != "entrada":
+            raise HTTPException(400, "El visitante aún no ha ingresado")
+        visit.status = "dentro"
+        visit.entry_at = now
+        visit.entry_guard_id = guard.id
+        db.commit()
+        return {"ok": True, "message": "Entrada registrada", "visit": visit_dict(visit)}
+
+    if visit.status == "dentro":
+        if action != "salida":
+            raise HTTPException(400, "El visitante ya ingresó; usa el modo salida")
+        visit.status = "finalizada"
+        visit.exit_at = now
+        visit.exit_guard_id = guard.id
+        db.commit()
+        duration = format_duration(visit.exit_at - visit.entry_at) if visit.entry_at else "—"
+        return {"ok": True, "message": f"Salida registrada · duración de la visita: {duration}", "visit": visit_dict(visit)}
+
+    if visit.status == "finalizada":
+        raise HTTPException(400, "Visita ya finalizada")
+    raise HTTPException(400, "Visita cancelada")
+
+
+@router.post("/scan/qr")
+def escanear_qr(
+    request: Request,
+    data: ScanIn,
+    guard: User = Depends(require_api("guarda")),
+    db: Session = Depends(get_db),
+):
+    """Un solo punto para la cámara: resuelve por la firma si el QR es de visita o de paquete."""
+    verificar_limite(request, "scan", 120, 600)
+    registrar_intento(request, "scan")
+    if not data.token:
+        raise HTTPException(400, "Falta el QR")
+    cid = exigir_conjunto(guard)
+
+    visit_token = decode_visit_token(data.token)
+    if visit_token is not None:
+        visit = (
+            db.query(Visit)
+            .filter(Visit.uuid == visit_token.uuid, Visit.conjunto_id == cid)
+            .first()
+        )
+        if visit is not None:
+            if data.action not in ("entrada", "salida"):
+                raise HTTPException(400, "Acción no válida")
+            if not _token_de_visita_vigente(visit_token, visit):
+                raise HTTPException(400, "QR de visita fuera de vigencia")
+            return {**_procesar_visita(db, guard, visit, data.action), "tipo": "visita"}
+
+    pkg_token = decode_package_token(data.token)
+    if pkg_token is not None:
+        pkg = (
+            db.query(Package)
+            .filter(Package.uuid == pkg_token.uuid, Package.conjunto_id == cid)
+            .first()
+        )
+        if pkg is None:
+            raise HTTPException(400, "QR inválido o alterado")
+        if not token_within_validity(pkg_token, since=pkg.created_at):
+            raise HTTPException(400, "QR de paquete fuera de vigencia")
+        if pkg.status != "en_porteria":
+            raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
+        if pkg.tercero:
+            # el QR del tercero abre el reclamo con cédula: la foto ayuda a cotejar
+            return {"tipo": "paquete", "ok": True, "package": package_dict(pkg, include_photo=True)}
+        residente = (
+            db.query(User)
+            .filter(User.id == pkg.resident_id, User.conjunto_id == cid)
+            .first()
+        )
+        if residente is None:
+            log.warning("paquete_residente_huerfano uuid=%s conjunto=%s", pkg.uuid, cid)
+            raise HTTPException(404, "Paquete no encontrado")
+        return {
+            "tipo": "paquete",
+            "ok": True,
+            "package": package_dict(pkg, include_photo=True),
+            "residente": {
+                "nombre": residente.nombre_completo,
+                "tower": residente.tower,
+                "apartment": residente.apartment,
+            },
+        }
+
+    raise HTTPException(400, "QR inválido o alterado")
+
+
+@router.post("/visits/manual")
+def manual_entry(
+    data: ManualIn,
+    guard: User = Depends(require_api("guarda")),
+    db: Session = Depends(get_db),
+):
+    visitor_name, v_nombres, v_apellidos = resolver_nombre(
+        data.visitor_nombres, data.visitor_apellidos, data.visitor_name
+    )
+    subject = data.subject.strip()
+    tower = data.tower.strip().upper()
+    apartment = data.apartment.strip()
+    id_number = (data.id_number or "").strip() or None
+    if not visitor_name or not subject or not tower or not apartment:
+        raise HTTPException(400, "Nombre, asunto, torre y apartamento son obligatorios")
+    if len(subject) > 120 or len(tower) > 10 or len(apartment) > 10 or (id_number and len(id_number) > 30):
+        raise HTTPException(400, "Campo demasiado largo")
+    if data.visitor_role not in VISITOR_ROLES:
+        raise HTTPException(400, "Rol de visitante no válido")
+    visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True)
+
+    visit = Visit(
+        conjunto_id=exigir_conjunto(guard),
+        uuid=str(uuid4()),
+        short_code=new_short_code(db),
+        visitor_name=visitor_name,
+        visitor_nombres=v_nombres,
+        visitor_apellidos=v_apellidos,
+        visitor_celular=visitor_celular,
+        subject=subject,
+        id_number=id_number,
+        visitor_role=data.visitor_role,
+        resident_id=guard.id,
+        tower=tower,
+        apartment=apartment,
+        status="dentro",
+        manual=True,
+        expires_at=utcnow() + timedelta(hours=HORAS_VISITA_MANUAL),
+        entry_at=utcnow(),
+        entry_guard_id=guard.id,
+    )
+    db.add(visit)
+    db.commit()
+    db.refresh(visit)
+    token = sign_visit(visit.uuid)
+    return {
+        "ok": True,
+        "message": "Entrada manual registrada",
+        "token": token,
+        "qr_data_uri": qr_pase_data_uri(token, [f"Código: {visit.short_code}", f"T{visit.tower} · {visit.apartment}", "Vigente 1 hora"]),
+        "visit": visit_dict(visit),
+    }
+
+
+# --- Administración --------------------------------------------------------
+
+
+@router.post("/users")
+def create_user(
+    data: UserIn,
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    try:
+        _crear_usuario(
+            db,
+            nombres=data.nombres,
+            apellidos=data.apellidos,
+            username=data.username,
+            password=data.password,
+            role=data.role,
+            conjunto_id=exigir_conjunto(admin),
+            tower=data.tower,
+            apartment=data.apartment,
+            celular=data.celular,
+            email=data.email,
+            creado_por=admin.username,
+        )
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+@router.patch("/perfil")
+def actualizar_perfil(
+    data: PerfilIn,
+    user: User = Depends(require_api("residente", "guarda", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Cada quien actualiza su propio celular y correo (opcionales). Un campo
+    ausente no se toca; `null` o `""` lo borra. El resto de sus datos (nombres,
+    torre, apto) solo los cambia administración."""
+    cambios = []
+    if "celular" in data.model_fields_set:
+        try:
+            nuevo = normalizar_celular(data.celular)
+        except ContactoInvalido as exc:
+            raise HTTPException(400, str(exc)) from exc
+        if (user.celular or "") != (nuevo or ""):
+            cambios.append(f"celular: '{user.celular or ''}' → '{nuevo or ''}'")
+        user.celular = nuevo
+    if "email" in data.model_fields_set:
+        try:
+            nuevo_email = normalizar_email(data.email)
+        except ContactoInvalido as exc:
+            raise HTTPException(400, str(exc)) from exc
+        if (user.email or "") != (nuevo_email or ""):
+            cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
+        user.email = nuevo_email
+    _registrar_edicion(db, "usuario", user.username, user, cambios)
+    db.commit()
+    return {"ok": True, "celular": user.celular, "email": user.email}
+
+
+class EditarCuentaIn(BaseModel):
+    nombres: str
+    apellidos: str
+    celular: str | None = None  # opcional
+    email: str | None = None  # opcional: avisos de paquetes
+    tower: str | None = None
+    apartment: str | None = None
+
+
+@router.patch("/users/{user_id}/editar")
+def editar_cuenta(
+    user_id: int,
+    data: EditarCuentaIn,
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Administración corrige una cuenta: nombres, apellidos, celular, correo, torre y apartamento.
+
+    El usuario y el rol no se tocan (son la identidad); la clave y el estado tienen
+    sus propios controles. Toda edición queda en el control de ediciones."""
+    user = usuario_conjunto(db, user_id, admin)
+
+    nombres = data.nombres.strip()
+    apellidos = data.apellidos.strip()
+    if not nombres or not apellidos:
+        raise HTTPException(400, "Nombres y apellidos son obligatorios")
+    if len(nombres) > 80 or len(apellidos) > 80:
+        raise HTTPException(400, "Nombres o apellidos demasiado largos")
+    tower = (data.tower or "").strip().upper() or None
+    apartment = (data.apartment or "").strip() or None
+    if len(tower or "") > 10 or len(apartment or "") > 10:
+        raise HTTPException(400, "Torre o apartamento demasiado largos")
+    if user.role == "residente" and not (tower and apartment):
+        raise HTTPException(400, "Un residente requiere torre y apartamento")
+    try:
+        celular = normalizar_celular(data.celular)
+        email = normalizar_email(data.email)
+    except ContactoInvalido as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    cambios = []
+    pares = (
+        ("nombres", user.nombres, nombres),
+        ("apellidos", user.apellidos, apellidos),
+        ("celular", user.celular, celular),
+        ("email", user.email, email),
+        ("torre", user.tower, tower),
+        ("apto", user.apartment, apartment),
+    )
+    for etiqueta, antes, despues in pares:
+        if (antes or "") != (despues or ""):
+            cambios.append(f"{etiqueta}: '{antes or ''}' → '{despues or ''}'")
+
+    user.nombres = nombres
+    user.apellidos = apellidos
+    user.celular = celular
+    user.email = email
+    user.tower = tower
+    user.apartment = apartment
+    _registrar_edicion(db, "usuario", user.username, admin, cambios)
+    db.commit()
+    log.info("cuenta_editada username=%s por=%s campos=%s", user.username, admin.username, len(cambios))
+    return {"ok": True, "message": "Cuenta actualizada"}
+
+
+@router.post("/users/csv")
+async def import_users_csv(
+    file: UploadFile = File(...),
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """CSV con encabezado: nombres,apellidos,usuario,clave,rol,torre,apartamento
+    (celular opcional y email opcional después de celular)."""
+    raw = await file.read()
+    if len(raw) > 2_000_000:
+        raise HTTPException(400, "El CSV no puede superar 2 MB")
+    try:
+        texto = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        texto = raw.decode("cp1252", errors="replace")
+    filas = list(csv.reader(io.StringIO(texto)))
+    if not filas:
+        raise HTTPException(400, "El CSV está vacío")
+    esperado = ["nombres", "apellidos", "usuario", "clave", "rol", "torre", "apartamento"]
+    encabezado = [c.strip().lower() for c in filas[0]]
+    validos = (esperado, esperado + ["celular"], esperado + ["celular", "email"])
+    if encabezado not in validos:
+        raise HTTPException(400, "El CSV debe iniciar con la fila: " + ",".join(esperado) + " (celular y email opcionales)")
+    con_celular = len(encabezado) >= 8
+    con_email = len(encabezado) == 9
+
+    creados, errores = 0, []
+    for num, fila in enumerate(filas[1:], start=2):
+        if not any(c.strip() for c in fila):
+            continue
+        if len(fila) < 7:
+            errores.append(f"línea {num}: faltan columnas")
+            continue
+        nombres, apellidos, username, clave, rol, torre, apto = (c.strip() for c in fila[:7])
+        celular = fila[7].strip() if con_celular and len(fila) > 7 else None
+        email = fila[8].strip() if con_email and len(fila) > 8 else None
+        try:
+            _crear_usuario(
+                db,
+                nombres=nombres,
+                apellidos=apellidos,
+                username=username,
+                password=clave,
+                role=rol,
+                conjunto_id=exigir_conjunto(admin),
+                tower=torre,
+                apartment=apto,
+                celular=celular,
+                email=email,
+                creado_por=f"{admin.username} (csv)",
+            )
+            creados += 1
+        except ValueError as e:
+            errores.append(f"línea {num}: {e}")
+    log.info("csv_importado por=%s creados=%s errores=%s", admin.username, creados, len(errores))
+    return {"ok": True, "creados": creados, "errores": errores}
+
+
+@router.post("/users/{user_id}/password")
+def assign_password(
+    user_id: int,
+    data: PasswordAssign,
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Asigna una clave nueva (las claves guardadas no se pueden ver, solo reemplazar)."""
+    if len(data.nueva) < 8:
+        raise HTTPException(400, "La clave debe tener al menos 8 caracteres")
+    if len(data.nueva.encode()) > 72:
+        raise HTTPException(400, "La clave no puede superar 72 bytes")
+    user = usuario_conjunto(db, user_id, admin)
+    user.password_hash = hash_password(data.nueva)
+    db.commit()
+    log.info("clave_asignada admin=%s destino=%s", admin.username, user.username)
+    return {"ok": True}
+
+
+class TwoFAReset(BaseModel):
+    motivo: str
+
+
+@router.post("/users/{user_id}/2fa/reset")
+def reset_2fa(
+    user_id: int,
+    data: TwoFAReset,
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Reinicia el 2FA de un usuario (pérdida de teléfono). Con auditoría doble.
+
+    Limpia secreto + respaldo. El usuario repite la activación en su próximo login
+    (admin) o desde Mi perfil (otros roles). Queda en log estructurado y EditLog.
+    """
+    motivo = (data.motivo or "").strip()
+    if len(motivo) < 3:
+        raise HTTPException(400, "Indica el motivo (mínimo 3 caracteres)")
+    user = usuario_conjunto(db, user_id, admin)
+    user.totp_secret = None
+    user.totp_enabled = False
+    user.totp_backup_hashes = None
+    _registrar_edicion(
+        db,
+        "usuario",
+        user.username,
+        admin,
+        [f"2FA reiniciado por {admin.username}: {motivo}"],
+    )
+    db.commit()
+    log.info("2fa_reiniciado admin=%s destino=%s motivo=%s", admin.username, user.username, motivo)
+    return {"ok": True}
+
+
+class WhatsAppToggleIn(BaseModel):
+    habilitado: bool
+
+
+@router.patch("/admin/whatsapp")
+def toggle_whatsapp(
+    data: WhatsAppToggleIn,
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Enciende o apaga el canal WhatsApp para el conjunto de la sesión.
+
+    No acepta un id de conjunto: administración solo puede cambiar el suyo.
+    Queda en el log estructurado y en el control de ediciones."""
+    conjunto = db.get(Conjunto, exigir_conjunto(admin))
+    if conjunto is None:
+        raise HTTPException(404, "Conjunto no encontrado")
+    conjunto.whatsapp_habilitado = data.habilitado
+    _registrar_edicion(
+        db,
+        "conjunto",
+        str(conjunto.id),
+        admin,
+        [f"WhatsApp {'habilitado' if data.habilitado else 'deshabilitado'} por {admin.username}"],
+    )
+    db.commit()
+    log.info(
+        "whatsapp_conmutado conjunto=%s habilitado=%s por=%s",
+        conjunto.id,
+        data.habilitado,
+        admin.username,
+    )
+    return {"ok": True, "habilitado": conjunto.whatsapp_habilitado}
+
+
+@router.post("/me/password")
+def change_my_password(
+    request: Request,
+    data: PasswordChange,
+    user: User = Depends(require_api()),
+    db: Session = Depends(get_db),
+):
+    verificar_limite(request, "pw-me", 10, 600)
+    if not verify_password(data.actual, user.password_hash):
+        registrar_intento(request, "pw-me")
+        log.warning("cambio_clave_fallado usuario=%s ip=%s", user.username, request.client.host if request.client else "?")
+        raise HTTPException(400, "La clave actual es incorrecta")
+    if len(data.nueva) < 8:
+        raise HTTPException(400, "La nueva clave debe tener al menos 8 caracteres")
+    if len(data.nueva.encode()) > 72:
+        raise HTTPException(400, "La clave no puede superar 72 bytes")
+    user.password_hash = hash_password(data.nueva)
+    db.commit()
+    log.info("clave_cambiada usuario=%s", user.username)
+    return {"ok": True}
+
+
+# --- 2FA TOTP (SOC2 CC6.1) ----------------------------------------------------
+
+class TwoFAVerify(BaseModel):
+    code: str
+
+
+class TwoFADisable(BaseModel):
+    actual: str
+
+
+@router.get("/me/2fa/status")
+def estado_2fa(user: User = Depends(require_api()), db: Session = Depends(get_db)):
+    import json
+
+    try:
+        restantes = len(json.loads(user.totp_backup_hashes or "[]"))
+    except ValueError:
+        restantes = 0
+    return {"enabled": bool(user.totp_enabled), "respaldos_restantes": restantes}
+
+
+@router.post("/me/2fa/setup/start")
+def iniciar_setup_2fa(
+    data: TwoFADisable,
+    user: User = Depends(require_api()),
+    db: Session = Depends(get_db),
+):
+    from app import totp as _totp
+
+    if not verify_password(data.actual, user.password_hash):
+        raise HTTPException(400, "La clave actual es incorrecta")
+    if user.totp_enabled and user.totp_secret:
+        raise HTTPException(400, "El segundo factor ya está activo")
+    user.totp_secret = _totp.generar_secreto()
+    user.totp_enabled = False
+    db.commit()
+    uri = _totp.uri_aprovisionamiento(user.totp_secret, etiqueta_totp(user))
+    log.info("setup_2fa_iniciado usuario=%s", user.username)
+    return {"otpauth_uri": uri, "qr_data_uri": qr_data_uri(uri), "secreto": user.totp_secret}
+
+
+@router.post("/me/2fa/setup/verify")
+def confirmar_setup_2fa(
+    data: TwoFAVerify,
+    user: User = Depends(require_api()),
+    db: Session = Depends(get_db),
+):
+    import json
+
+    from app import totp as _totp
+
+    if not user.totp_secret or not _totp.verificar(user.totp_secret, data.code):
+        log.warning("setup_2fa_fallido usuario=%s", user.username)
+        raise HTTPException(400, "Código incorrecto")
+    user.totp_enabled = True
+    respaldo = _totp.generar_respaldo()
+    user.totp_backup_hashes = json.dumps([_totp.hash_respaldo(c) for c in respaldo])
+    db.commit()
+    log.info("setup_2fa_ok usuario=%s", user.username)
+    return {"ok": True, "codigos_respaldo": respaldo}
+
+
+@router.post("/me/2fa/disable")
+def desactivar_2fa(
+    data: TwoFADisable,
+    user: User = Depends(require_api()),
+    db: Session = Depends(get_db),
+):
+    from app.auth import enforce_admin_2fa
+
+    if user.role in ("admin", ROLE_SUPERADMIN) and enforce_admin_2fa():
+        raise HTTPException(400, "Administración y plataforma exigen segundo factor: no se puede desactivar")
+    if not verify_password(data.actual, user.password_hash):
+        raise HTTPException(400, "La clave actual es incorrecta")
+    user.totp_enabled = False
+    user.totp_secret = None
+    user.totp_backup_hashes = None
+    db.commit()
+    log.info("2fa_desactivado usuario=%s", user.username)
+    return {"ok": True}
+
+
+@router.post("/me/2fa/backup/regenerar")
+def regenerar_respaldo(
+    data: TwoFADisable,
+    user: User = Depends(require_api()),
+    db: Session = Depends(get_db),
+):
+    import json
+
+    from app import totp as _totp
+
+    if not verify_password(data.actual, user.password_hash):
+        raise HTTPException(400, "La clave actual es incorrecta")
+    if not (user.totp_enabled and user.totp_secret):
+        raise HTTPException(400, "Activa primero el segundo factor")
+    respaldo = _totp.generar_respaldo()
+    user.totp_backup_hashes = json.dumps([_totp.hash_respaldo(c) for c in respaldo])
+    db.commit()
+    log.info("2fa_respaldo_regenerado usuario=%s", user.username)
+    return {"ok": True, "codigos_respaldo": respaldo}
+
+
+# --- Paquetes ---------------------------------------------------------------
+
+FOTO_MAX_BYTES = 2_000_000
+FOTO_MAX_PIXELES = 12_000_000
+FOTO_MIMES = ("image/jpeg", "image/png", "image/webp")
+
+GUIA_MAX = 40
+GUIA_RE = re.compile(r"^[A-Z0-9-]+$")
+
+
+def normalizar_guia(valor: str | None) -> str | None:
+    """Número de guía opcional: mayúsculas y sin espacios. Acepta letras, dígitos
+    y guiones; el formato cambia según la transportadora."""
+    guia = (valor or "").strip().upper()
+    if not guia:
+        return None
+    if len(guia) > GUIA_MAX:
+        raise ValueError(f"El número de guía no puede superar {GUIA_MAX} caracteres")
+    if not GUIA_RE.fullmatch(guia):
+        raise ValueError("El número de guía solo admite letras, dígitos y guiones")
+    return guia
+
+
+class PackageIn(BaseModel):
+    resident_id: int
+    description: str | None = None
+    numero_guia: str | None = None  # opcional, de la etiqueta
+    photo_b64: str  # data URI: data:image/jpeg;base64,xxx
+
+
+class PackageScanIn(BaseModel):
+    token: str | None = None  # QR del paquete (firmado con sal propia)
+    code: str | None = None  # código corto digitado
+    guia: str | None = None  # número de guía de la etiqueta
+
+
+def decodificar_foto(data_uri: str) -> tuple[bytes, str]:
+    """Valida que sea una imagen real, quita EXIF (GPS, dispositivo) y reescala a JPEG.
+
+    La re-codificación con Pillow es la barrera de verdad: aunque el cliente
+    comprima, aquí se normaliza el tamaño y se elimina cualquier metadato.
+    """
+    from PIL import Image
+
+    if len(data_uri) > 3_000_000:
+        raise ValueError("Foto demasiado grande")
+    try:
+        encabezado, b64 = data_uri.split(",", 1)
+    except ValueError:
+        raise ValueError("Formato de foto no válido")
+    mime = encabezado[5:encabezado.find(";")] if encabezado.startswith("data:") and ";" in encabezado else "image/jpeg"
+    if mime not in FOTO_MIMES:
+        raise ValueError("Tipo de imagen no permitido")
+    try:
+        crudo = base64.b64decode(b64, validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError("Foto corrupta")
+    if not crudo:
+        raise ValueError("Foto vacía")
+    if len(crudo) > FOTO_MAX_BYTES:
+        raise ValueError("Foto demasiado grande")
+    try:
+        img = Image.open(io.BytesIO(crudo))
+        if img.width * img.height > FOTO_MAX_PIXELES:
+            raise ValueError("La foto tiene demasiados píxeles")
+        img.load()
+    except ValueError:
+        raise
+    except Exception:
+        raise ValueError("El archivo no es una imagen válida")
+    if img.format not in ("JPEG", "PNG", "WEBP"):
+        raise ValueError("Tipo de imagen no permitido")
+
+    img = img.convert("RGB")
+    if max(img.size) > 1200:
+        img.thumbnail((1200, 1200))
+    salida = io.BytesIO()
+    img.save(salida, "JPEG", quality=85)
+    return salida.getvalue(), "image/jpeg"
+
+
+def package_dict(p: Package, include_photo: bool = False, para_residente: bool = False) -> dict:
+    d = {
+        "id": p.id,
+        "uuid": p.uuid,
+        "short_code": p.short_code,
+        "description": p.description,
+        "numero_guia": p.numero_guia,
+        "status": p.status,
+        "tercero": p.tercero,
+        "nombre_tercero": p.nombre_tercero,
+        "tercero_nombres": p.tercero_nombres,
+        "tercero_apellidos": p.tercero_apellidos,
+        "tercero_celular": p.tercero_celular,
+        "cedula_tercero": p.cedula_tercero,
+        "tower": p.tower,
+        "apartment": p.apartment,
+        "created_at": p.created_at.isoformat() if p.created_at else None,
+        "delivered_at": p.delivered_at.isoformat() if p.delivered_at else None,
+        "confirmed_at": p.confirmed_at.isoformat() if p.confirmed_at else None,
+        "resuelta_porteria": p.resuelta_porteria,
+        "resuelta_residente": p.resuelta_residente,
+        "resuelta_at": p.resuelta_at.isoformat() if p.resuelta_at else None,
+        "metodo_entrega": p.metodo_entrega,
+        "photo_delete_after": p.photo_delete_after.isoformat() if p.photo_delete_after else None,
+    }
+    if include_photo and p.photo:
+        d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
+    if para_residente:
+        d.pop("cedula_tercero", None)
+    return d
+
+
+def asignar_codigos_faltantes(db: Session) -> int:
+    """Asigna código corto a paquetes sin él (creados antes de que los tercero
+    tuvieran QR de reclamo). Idempotente: los que ya tienen código no se tocan."""
+    huerfanos = db.query(Package).filter(Package.short_code.is_(None)).all()
+    for p in huerfanos:
+        p.short_code = _codigo_unico(db, Package)
+    if huerfanos:
+        db.commit()
+        log.info("codigos_asignados=%s", len(huerfanos))
+    return len(huerfanos)
+
+
+def auto_finalizar_visitas(db: Session) -> int:
+    """Salida automática: una visita 'dentro' cuyo QR ya expiró se cierra sola.
+
+    La hora de salida es la hora de expiración y queda la marca salida_auto
+    para distinguirla de una salida marcada por el guarda.
+    """
+    vencidas = (
+        db.query(Visit)
+        .filter(Visit.status == "dentro", Visit.expires_at < utcnow())
+        .all()
+    )
+    for v in vencidas:
+        v.status = "finalizada"
+        v.exit_at = v.expires_at
+        v.salida_auto = True
+    if vencidas:
+        db.commit()
+        log.info("salidas_automaticas=%s", len(vencidas))
+    return len(vencidas)
+
+
+def limpiar_fotos_vencidas(db: Session) -> int:
+    """Borra las fotos cuyo plazo (30 días tras entrega) venció; el registro queda."""
+    vencidos = (
+        db.query(Package)
+        .filter(
+            Package.photo_delete_after.isnot(None),
+            Package.photo_delete_after < utcnow(),
+            Package.photo.isnot(None),
+        )
+        .all()
+    )
+    for p in vencidos:
+        p.photo = None
+        p.photo_mime = None
+    if vencidos:
+        db.commit()
+    return len(vencidos)
+
+
+def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: int | None = None) -> int:
+    """SOC2/CC + habeas data: purga visitas finalizadas/canceladas con más de N meses.
+
+    Solo estados terminales (finalizada/cancelada) y corte por created_at.
+    Los estados pendiente/dentro nunca se purgan (siguen vigentes/operativos).
+    Los EditLog se conservan como evidencia de auditoría.
+    Con `conjunto_id` purga solo ese conjunto; sin él, todos (arranque).
+    Retorna el número de visitas eliminadas.
+    """
+    import os as _os
+
+    if meses is None:
+        try:
+            meses = int(_os.environ.get("VIE_RETENTION_MONTHS", "12"))
+        except ValueError:
+            meses = 12
+    corte = utcnow() - timedelta(days=30 * meses)
+    query = db.query(Visit).filter(Visit.status.in_(("finalizada", "cancelada")), Visit.created_at < corte)
+    if conjunto_id is not None:
+        query = query.filter(Visit.conjunto_id == conjunto_id)
+    viejas = query.all()
+    n = len(viejas)
+    for v in viejas:
+        db.delete(v)
+    if n:
+        db.commit()
+        log.info("retencion_visitas_purgadas=%s meses=%s corte=%s", n, meses, corte.isoformat())
+    return n
+
+
+def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id: int | None = None) -> int:
+    """Habeas data: purga paquetes terminales con más de N meses.
+
+    Solo estados terminales (entregado/confirmado/cancelado); en_porteria y
+    disputa se conservan. La foto ya se borra a los 30 días de la entrega.
+    """
+    import os as _os
+
+    if meses is None:
+        try:
+            meses = int(_os.environ.get("VIE_RETENTION_MONTHS", "12"))
+        except ValueError:
+            meses = 12
+    corte = utcnow() - timedelta(days=30 * meses)
+    query = db.query(Package).filter(
+        Package.status.in_(("entregado", "confirmado", "cancelado")),
+        Package.created_at < corte,
+    )
+    if conjunto_id is not None:
+        query = query.filter(Package.conjunto_id == conjunto_id)
+    viejos = query.all()
+    n = len(viejos)
+    # Savepoint: si la purga falla, no revierte cambios ajenos que compartan
+    # la sesión (por ejemplo, visitas purgadas antes en el mismo request).
+    with db.begin_nested():
+        # El log de avisos guarda el destinatario: se borra antes que su
+        # paquete, en lotes para no superar el límite de parámetros de SQLite.
+        # El orden deja la purga correcta aunque el FK con CASCADE no esté
+        # activo.
+        for inicio in range(0, len(viejos), 500):
+            ids = [p.id for p in viejos[inicio : inicio + 500]]
+            db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).delete(
+                synchronize_session=False
+            )
+        for p in viejos:
+            db.delete(p)
+    if n:
+        db.commit()
+        log.info("retencion_paquetes_purgados=%s meses=%s corte=%s", n, meses, corte.isoformat())
+    return n
+
+
+def autoconfirmar_paquetes(db: Session) -> int:
+    """Regla de autoconfirmación: un paquete 'entregado' que el residente no
+    confirma en DIAS_AUTOCONFIRMACION días se confirma solo (confirmed_at = ahora).
+
+    Solo toca entregados: disputa, en_porteria y cancelado no participan.
+    Corre al arrancar y justo antes del weeksletter de los lunes.
+    """
+    corte = utcnow() - timedelta(days=DIAS_AUTOCONFIRMACION)
+    vencidos = (
+        db.query(Package)
+        .filter(Package.status == "entregado", Package.delivered_at.isnot(None), Package.delivered_at <= corte)
+        .all()
+    )
+    for p in vencidos:
+        p.status = "confirmado"
+        p.confirmed_at = utcnow()
+    if vencidos:
+        db.commit()
+        log.info("paquetes_autoconfirmados=%s dias=%s", len(vencidos), DIAS_AUTOCONFIRMACION)
+    return len(vencidos)
+
+
+def texto_recordatorio_paquetes(db: Session, resident_id: int) -> str | None:
+    """Recordatorio en tiempo real para el residente: se calcula al cargar su
+    página con lo que hay hoy en la BD (sin tabla de avisos ni horarios).
+
+    Devuelve None si no tiene entregados sin confirmar; si tiene, el texto
+    indica cuántos son y cuántos días quedan para la autoconfirmación.
+    """
+    entregados = (
+        db.query(Package)
+        .filter(Package.resident_id == resident_id, Package.status == "entregado", Package.delivered_at.isnot(None))
+        .all()
+    )
+    if not entregados:
+        return None
+    n = len(entregados)
+    dias_transcurridos = max((utcnow() - min(p.delivered_at for p in entregados)).days, 0)
+    dias_restantes = max(DIAS_AUTOCONFIRMACION - dias_transcurridos, 0)
+    plural = "" if n == 1 else "s"
+    dia = "" if dias_restantes == 1 else "s"
+    verbo = "queda" if dias_restantes == 1 else "quedan"
+    return (
+        f"Tienes {n} paquete{plural} entregado{plural} sin confirmar. "
+        f"{verbo.capitalize()} {dias_restantes} día{dia} para confirmar la recepción; "
+        "pasado el plazo se confirma automáticamente."
+    )
+
+
+@router.post("/admin/retencion/ejecutar")
+def ejecutar_retencion(
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Ejecución manual de la purga de retención (la automática corre al arrancar)."""
+    n = purgar_visitas_antiguas(db, conjunto_id=exigir_conjunto(admin))
+    m = purgar_paquetes_antiguos(db, conjunto_id=exigir_conjunto(admin))
+    log.info("retencion_manual por=%s purgadas=%s paquetes=%s", admin.username, n, m)
+    return {"ok": True, "purgadas": n, "paquetes_purgados": m}
+
+
+@router.get("/packages/{package_uuid}/foto")
+def foto_paquete(
+    package_uuid: str,
+    user: User = Depends(require_api("guarda", "admin")),
+    db: Session = Depends(get_db),
+):
+    """La foto del paquete para cotejo. Se borra 30 días después de la entrega."""
+    pkg = objeto_conjunto(db, Package, user, uuid=package_uuid)
+    if pkg is None:
+        raise HTTPException(404, "Paquete no encontrado")
+    if not pkg.photo:
+        return HTMLResponse(
+            content=(
+                "<!doctype html><html lang='es'><head><meta charset='utf-8'>"
+                "<title>VIE — Imagen no disponible</title>"
+                "<link rel='stylesheet' href='/static/style.css'></head>"
+                "<body><main class='card narrow center'><h1>Imagen no disponible</h1>"
+                "<p>La foto se borra 30 días después de la entrega para liberar espacio. "
+                "El registro de la entrega permanece en el historial.</p>"
+                "<p><a href='/'>Volver</a></p></main></body>"
+            ),
+            status_code=404,
+        )
+    return Response(content=pkg.photo, media_type=pkg.photo_mime or "image/jpeg")
+
+
+# Torre y apto juntos: "T4 1005", "4 1005", "4-1005", "t4.1005". El apto siempre lleva dígitos.
+# Patrón lineal a propósito: `([A-Za-z0-9]*\d[A-Za-z0-9]*)` es ambiguo y CodeQL lo marcó como
+# polinómico (ReDoS) sobre la búsqueda del usuario. El "apto con al menos un dígito" se
+# verifica con `any(...isdigit())` en `parse_torre_apto`.
+TORRE_APTO_RE = re.compile(r"^(?:t([A-Za-z0-9]{1,3})|(\d{1,3}))[\s\-_.#]+([A-Za-z0-9]+)$", re.IGNORECASE)
+MAX_LARGO_BUSQUEDA = 60  # cota defensiva: ninguna búsqueda legítima de destino supera esto
+
+
+def parse_torre_apto(texto: str) -> tuple[str, str] | None:
+    """Devuelve (torre, apto) para un destino tipo T4 1005 / 4-1005 / T4.1005, o None."""
+    if not texto or len(texto) > MAX_LARGO_BUSQUEDA:
+        return None
+    m = TORRE_APTO_RE.match(texto)
+    if not m or not any(c.isdigit() for c in m.group(3)):
+        return None
+    return (m.group(1) or m.group(2)).upper(), m.group(3)
+
+
+@router.get("/residentes")
+def buscar_residentes(
+    q: str = "",
+    user: User = Depends(require_api("guarda", "piscina", "admin")),
+    db: Session = Depends(get_db),
+):
+    query = db.query(User).filter(
+        User.conjunto_id == exigir_conjunto(user),
+        User.role == "residente",
+        User.active.is_(True),
+    )
+    q = q.strip()
+    users = []
+    if q:
+        destino = parse_torre_apto(q)
+        if destino:
+            # destino exacto: torre Y apartamento, nunca uno solo
+            torre, apto = destino
+            query = query.filter(func.upper(User.tower) == torre, User.apartment.ilike(apto))
+            users = query.order_by(User.apartment, User.username).limit(10).all()
+        else:
+            # por nombre: cada palabra (con letras) debe aparecer en usuario, nombres o apellidos.
+            # los números solos no buscan: apto o torre sin su par darían demasiados resultados
+            tokens = [t for t in q.split() if not t.isdigit()]
+            if tokens:
+                for token in tokens:
+                    like = f"%{token}%"
+                    query = query.filter(
+                        or_(
+                            User.username.ilike(like),
+                            User.nombres.ilike(like),
+                            User.apellidos.ilike(like),
+                        )
+                    )
+                users = query.order_by(User.tower, User.apartment, User.username).limit(10).all()
+    return {
+        "ok": True,
+        "residentes": [
+            {
+                "id": u.id,
+                "nombre": u.nombre_completo,
+                "username": u.username,
+                "tower": u.tower,
+                "apartment": u.apartment,
+            }
+            for u in users
+        ],
+    }
+
+
+@router.post("/packages")
+def registrar_paquete(
+    data: PackageIn,
+    background: BackgroundTasks,
+    guard: User = Depends(require_api("guarda")),
+    db: Session = Depends(get_db),
+):
+    residente = (
+        db.query(User)
+        .filter(
+            User.id == data.resident_id,
+            User.conjunto_id == exigir_conjunto(guard),
+            User.role == "residente",
+            User.active.is_(True),
+        )
+        .first()
+    )
+    if residente is None:
+        raise HTTPException(400, "Residente no válido")
+    description = (data.description or "").strip() or None
+    if description and len(description) > 200:
+        raise HTTPException(400, "La descripción es demasiado larga")
+    try:
+        numero_guia = normalizar_guia(data.numero_guia)
+        foto, mime = decodificar_foto(data.photo_b64)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+    pkg = Package(
+        conjunto_id=guard.conjunto_id,
+        uuid=str(uuid4()),
+        short_code=_codigo_unico(db, Package),
+        resident_id=residente.id,
+        description=description,
+        numero_guia=numero_guia,
+        photo=foto,
+        photo_mime=mime,
+        tower=residente.tower,
+        apartment=residente.apartment,
+    )
+    db.add(pkg)
+    db.commit()
+    db.refresh(pkg)
+    # Después de responder: un fallo de red no tumba ni retrasa al guarda.
+    background.add_task(recordatorios.notificar_paquete_nuevo, pkg.id)
+    return {"ok": True, "package": package_dict(pkg)}
+
+
+@router.post("/packages/scan")
+def escanear_paquete(
+    request: Request,
+    data: PackageScanIn,
+    guard: User = Depends(require_api("guarda")),
+    db: Session = Depends(get_db),
+):
+    """Muestra el paquete con su foto; no marca nada hasta que el guarda confirme la entrega."""
+    verificar_limite(request, "scan-pkg", 60, 600)
+    registrar_intento(request, "scan-pkg")
+    cid = exigir_conjunto(guard)
+    if data.guia is not None and data.guia.strip():
+        try:
+            guia = normalizar_guia(data.guia)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        pendientes_guia = (
+            db.query(Package)
+            .filter(Package.conjunto_id == cid, Package.numero_guia == guia, Package.status == "en_porteria")
+            .order_by(Package.id.desc())
+            .limit(2)
+            .all()
+        )
+        if len(pendientes_guia) > 1:
+            raise HTTPException(400, "Hay más de un paquete con esa guía: usa el código corto")
+        pkg = pendientes_guia[0] if pendientes_guia else None
+        if pkg is None:
+            if db.query(Package.id).filter(Package.conjunto_id == cid, Package.numero_guia == guia).first() is not None:
+                raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
+            raise HTTPException(400, "Número de guía no encontrado")
+    elif data.code:
+        pkg = (
+            db.query(Package)
+            .filter(Package.short_code == data.code.strip().upper(), Package.conjunto_id == cid)
+            .first()
+        )
+        if pkg is None:
+            raise HTTPException(400, "Código de paquete no válido")
+    else:
+        if not data.token:
+            raise HTTPException(400, "Falta el código o el QR del paquete")
+        token = decode_package_token(data.token)
+        if token is None:
+            raise HTTPException(400, "QR de paquete inválido o alterado")
+        pkg = db.query(Package).filter(Package.uuid == token.uuid, Package.conjunto_id == cid).first()
+        if pkg is None:
+            raise HTTPException(400, "QR de paquete inválido o alterado")
+        if not token_within_validity(token, since=pkg.created_at):
+            raise HTTPException(400, "QR de paquete fuera de vigencia")
+    if pkg.status != "en_porteria":
+        raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
+    if pkg.tercero:
+        # el QR del tercero abre el reclamo con cédula: la foto ayuda a cotejar
+        return {"ok": True, "package": package_dict(pkg, include_photo=True)}
+    residente = db.query(User).filter(User.id == pkg.resident_id, User.conjunto_id == cid).first()
+    if residente is None:
+        log.warning("paquete_residente_huerfano uuid=%s conjunto=%s", pkg.uuid, cid)
+        raise HTTPException(404, "Paquete no encontrado")
+    return {
+        "ok": True,
+        "package": package_dict(pkg, include_photo=True),
+        "residente": {
+            "nombre": residente.nombre_completo,
+            "tower": residente.tower,
+            "apartment": residente.apartment,
+        },
+    }
+
+
+class PackageManualIn(BaseModel):
+    nombres: str | None = None
+    apellidos: str | None = None
+    nombre: str | None = None  # compatibilidad: clientes antiguos
+    celular: str | None = None  # obligatorio: móvil con WhatsApp para enviar el QR
+    tower: str
+    apartment: str
+    description: str | None = None
+    numero_guia: str | None = None  # opcional, de la etiqueta
+    photo_b64: str
+
+
+class EditarVisitaIn(BaseModel):
+    visitor_nombres: str
+    visitor_apellidos: str
+    subject: str
+    id_number: str | None = None
+    visitor_role: str
+    tower: str
+    apartment: str
+    visitor_celular: str | None = None  # obligatorio si la visita está pendiente o dentro; vacío en finalizada/cancelada
+
+
+class EditarPaqueteIn(BaseModel):
+    nombres: str
+    apellidos: str
+    celular: str | None = None  # obligatorio mientras el tercero siga en portería; vacío no borra
+    tower: str
+    apartment: str
+    description: str | None = None
+    numero_guia: str | None = None  # None = no tocar; "" = borrar
+
+
+def _registrar_edicion(
+    db: Session,
+    entity_type: str,
+    entity_uuid: str,
+    editor: User,
+    cambios: list[str],
+    conjunto_id: int | None = None,
+) -> None:
+    """Guarda en el control de ediciones qué cambió, quién y cuándo.
+
+    El conjunto es el del editor; la plataforma no tiene conjunto propio, así que
+    indica el de destino. Sin conjunto no hay dónde registrar: queda el log
+    estructurado."""
+    if not cambios:
+        return
+    destino = conjunto_id if conjunto_id is not None else editor.conjunto_id
+    if destino is None:
+        log.warning(
+            "edicion_sin_conjunto entity=%s editor=%s cambios=%s",
+            entity_type,
+            editor.username,
+            " · ".join(cambios),
+        )
+        return
+    db.add(
+        EditLog(
+            conjunto_id=destino,
+            entity_type=entity_type,
+            entity_uuid=entity_uuid,
+            editor_id=editor.id,
+            cambios=" · ".join(cambios),
+        )
+    )
+
+
+def _puede_editar(registrado_por: int | None, momento, user: User) -> bool:
+    """El guarda edita solo lo suyo dentro del periodo de gracia; el admin, a voluntad."""
+    if user.role == "admin":
+        return True
+    if registrado_por != user.id:
+        return False
+    return utcnow() - momento <= timedelta(minutes=MINUTOS_GRACIA_EDICION)
+
+
+def _celular_whatsapp_paquete(celular: str | None) -> str:
+    """Celular del destinatario de un tercero, listo para enviarle el QR.
+
+    A diferencia del perfil, aquí el número no es opcional: sin un móvil que
+    reciba WhatsApp no hay a quién avisarle. Vacío, fijo o formato inválido son
+    400. La columna sigue siendo nullable para los paquetes históricos.
+    """
+    try:
+        normalizado = normalizar_celular(celular)
+    except ContactoInvalido:
+        normalizado = None
+    if not normalizado or not celular_para_whatsapp(normalizado):
+        raise HTTPException(
+            400,
+            "El celular del destinatario es obligatorio y debe ser un móvil con WhatsApp",
+        )
+    return normalizado
+
+
+@router.patch("/visits/{visit_uuid}/editar")
+def editar_visita(
+    visit_uuid: str,
+    data: EditarVisitaIn,
+    user: User = Depends(require_api("guarda", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Edita una visita ingresada manualmente. El guarda solo lo suyo dentro de la
+    hora de gracia; administración a voluntad. Toda edición queda registrada."""
+    visit = objeto_conjunto(db, Visit, user, uuid=visit_uuid)
+    if visit is None or not visit.manual:
+        raise HTTPException(404, "Visita no encontrada o no editable (solo ingresos manuales)")
+    momento = visit.entry_at or visit.created_at
+    if not _puede_editar(visit.entry_guard_id or visit.resident_id, momento, user):
+        if (visit.entry_guard_id or visit.resident_id) != user.id:
+            raise HTTPException(403, "Solo quien registró la visita puede editarla (o administración)")
+        raise HTTPException(400, "Pasó el periodo de gracia de 1 hora; pide a administración que la edite")
+
+    completo, nombres, apellidos = resolver_nombre(data.visitor_nombres, data.visitor_apellidos)
+    subject = data.subject.strip()
+    tower = data.tower.strip().upper()
+    apartment = data.apartment.strip()
+    if not subject or not tower or not apartment:
+        raise HTTPException(400, "Asunto, torre y apartamento son obligatorios")
+    if len(subject) > 120 or len(tower) > 10 or len(apartment) > 10:
+        raise HTTPException(400, "Campo demasiado largo")
+    if data.visitor_role not in VISITOR_ROLES:
+        raise HTTPException(400, "Rol de visitante no válido")
+    id_number = (data.id_number or "").strip() or None
+    if id_number and len(id_number) > 30:
+        raise HTTPException(400, "Identificación demasiado larga")
+    celular = _celular_visitante(
+        data.visitor_celular, obligatorio=visit.status in ("pendiente", "dentro")
+    )
+
+    cambios = []
+    pares = (
+        ("nombres", visit.visitor_nombres, nombres),
+        ("apellidos", visit.visitor_apellidos, apellidos),
+        ("asunto", visit.subject, subject),
+        ("ID", visit.id_number, id_number),
+        ("rol", visit.visitor_role, data.visitor_role),
+        ("torre", visit.tower, tower),
+        ("apto", visit.apartment, apartment),
+        ("celular", visit.visitor_celular, celular),
+    )
+    for etiqueta, antes, despues in pares:
+        if (antes or "") != (despues or ""):
+            cambios.append(f"{etiqueta}: '{antes or ''}' → '{despues or ''}'")
+
+    visit.visitor_nombres = nombres
+    visit.visitor_apellidos = apellidos
+    visit.visitor_name = completo
+    visit.subject = subject
+    visit.id_number = id_number
+    visit.visitor_role = data.visitor_role
+    visit.tower = tower
+    visit.apartment = apartment
+    visit.visitor_celular = celular
+    _registrar_edicion(db, "visita", visit.uuid, user, cambios)
+    db.commit()
+    log.info("visita_editada uuid=%s por=%s campos=%s", visit.uuid, user.username, len(cambios))
+    return {"ok": True, "message": "Visita actualizada", "visit": visit_dict(visit)}
+
+
+@router.patch("/packages/{package_uuid}/editar")
+def editar_paquete(
+    package_uuid: str,
+    data: EditarPaqueteIn,
+    user: User = Depends(require_api("guarda", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Edita un paquete de tercero mientras sigue en portería. Solo cambia la
+    información (nunca confirma la entrega). Mismas reglas de gracia."""
+    pkg = objeto_conjunto(db, Package, user, uuid=package_uuid)
+    if pkg is None or not pkg.tercero:
+        raise HTTPException(404, "Paquete no encontrado o no editable (solo terceros)")
+    if pkg.status != "en_porteria":
+        raise HTTPException(400, "El paquete ya fue entregado o cancelado: su información ya no se puede editar")
+    if not _puede_editar(pkg.delivered_by or pkg.resident_id, pkg.created_at, user):
+        if (pkg.delivered_by or pkg.resident_id) != user.id:
+            raise HTTPException(403, "Solo quien registró el paquete puede editarlo (o administración)")
+        raise HTTPException(400, "Pasó el periodo de gracia de 1 hora; pide a administración que lo edite")
+
+    celular = _celular_whatsapp_paquete(data.celular)
+    completo, nombres, apellidos = resolver_nombre(data.nombres, data.apellidos)
+    tower = data.tower.strip().upper()
+    apartment = data.apartment.strip()
+    if not tower or not apartment:
+        raise HTTPException(400, "Torre y apartamento son obligatorios")
+    if len(tower) > 10 or len(apartment) > 10:
+        raise HTTPException(400, "Torre o apartamento demasiado largos")
+    description = (data.description or "").strip() or None
+    if description and len(description) > 200:
+        raise HTTPException(400, "La descripción es demasiado larga")
+    try:
+        guia = normalizar_guia(data.numero_guia) if data.numero_guia is not None else pkg.numero_guia
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+    cambios = []
+    pares = (
+        ("nombres", pkg.tercero_nombres, nombres),
+        ("apellidos", pkg.tercero_apellidos, apellidos),
+        ("celular", pkg.tercero_celular, celular),
+        ("torre", pkg.tower, tower),
+        ("apto", pkg.apartment, apartment),
+        ("guía", pkg.numero_guia, guia),
+        ("descripción", pkg.description, description),
+    )
+    for etiqueta, antes, despues in pares:
+        if (antes or "") != (despues or ""):
+            cambios.append(f"{etiqueta}: '{antes or ''}' → '{despues or ''}'")
+
+    pkg.tercero_nombres = nombres
+    pkg.tercero_apellidos = apellidos
+    pkg.nombre_tercero = completo
+    pkg.tercero_celular = celular
+    pkg.tower = tower
+    pkg.apartment = apartment
+    pkg.description = description
+    pkg.numero_guia = guia
+    _registrar_edicion(db, "paquete", pkg.uuid, user, cambios)
+    db.commit()
+    log.info("paquete_editado uuid=%s por=%s campos=%s", pkg.uuid, user.username, len(cambios))
+    return {"ok": True, "message": "Paquete actualizado", "package": package_dict(pkg)}
+
+
+@router.post("/packages/manual")
+def registrar_paquete_tercero(
+    data: PackageManualIn,
+    guard: User = Depends(require_api("guarda")),
+    db: Session = Depends(get_db),
+):
+    """Paquete para alguien sin cuenta: llega por transportadora. Se registran los nombres
+    y apellidos del destinatario (dos campos, como en la etiqueta) y su destino
+    (torre y apartamento de la etiqueta — obligatorios). Al reclamar se coteja el
+    nombre con la cédula."""
+    nombre, t_nombres, t_apellidos = resolver_nombre(data.nombres, data.apellidos, data.nombre)
+    if len(nombre) > 120:
+        raise HTTPException(400, "El nombre es demasiado largo")
+    tower = data.tower.strip().upper()
+    apartment = data.apartment.strip()
+    if not tower or not apartment:
+        raise HTTPException(400, "La torre y el apartamento del destinatario son obligatorios")
+    if len(tower) > 10 or len(apartment) > 10:
+        raise HTTPException(400, "Torre o apartamento demasiado largos")
+    description = (data.description or "").strip() or None
+    if description and len(description) > 200:
+        raise HTTPException(400, "La descripción es demasiado larga")
+    celular = _celular_whatsapp_paquete(data.celular)
+    try:
+        numero_guia = normalizar_guia(data.numero_guia)
+        foto, mime = decodificar_foto(data.photo_b64)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+    pkg = Package(
+        conjunto_id=exigir_conjunto(guard),
+        uuid=str(uuid4()),
+        short_code=_codigo_unico(db, Package),
+        resident_id=guard.id,  # placeholder hasta que administración asigne un residente
+        description=description,
+        numero_guia=numero_guia,
+        photo=foto,
+        photo_mime=mime,
+        tercero=True,
+        nombre_tercero=nombre,
+        tercero_nombres=t_nombres,
+        tercero_apellidos=t_apellidos,
+        tercero_celular=celular,
+        tower=tower,
+        apartment=apartment,
+    )
+    db.add(pkg)
+    db.commit()
+    db.refresh(pkg)
+    log.info("paquete_tercero_registrado nombre=%s por=%s", nombre, guard.username)
+    token = sign_package(pkg.uuid)
+    qr = qr_pase_data_uri(
+        token,
+        [f"Código: {pkg.short_code}", f"T{tower} · {apartment}"],
+    )
+    return {"ok": True, "token": token, "qr_data_uri": qr, "package": package_dict(pkg)}
+
+
+@router.get("/packages/terceros")
+def buscar_paquetes_terceros(
+    q: str = "",
+    guard: User = Depends(require_api("guarda")),
+    db: Session = Depends(get_db),
+):
+    """Paquetes sin residente, en portería: buscar por nombre del destinatario."""
+    query = db.query(Package).filter(
+        Package.conjunto_id == exigir_conjunto(guard),
+        Package.tercero.is_(True),
+        Package.status == "en_porteria",
+    )
+    q = q.strip()
+    if q:
+        query = query.filter(Package.nombre_tercero.ilike(f"%{q}%"))
+    pkgs = query.order_by(Package.created_at.desc()).limit(10).all()
+    return {"ok": True, "paquetes": [package_dict(p, include_photo=True) for p in pkgs]}
+
+
+class AsignarIn(BaseModel):
+    username: str
+
+
+class EntregarIn(BaseModel):
+    cedula: str | None = None  # para terceros: cédula de quien reclama (evidencia)
+    token: str | None = None  # reclamo firmado escaneado en portería: valida metodo="qr"
+
+
+@router.post("/packages/{package_uuid}/asignar")
+def asignar_paquete(
+    package_uuid: str,
+    data: AsignarIn,
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Administración vincula el paquete con el residente nuevo.
+
+    Si sigue en portería, gana QR y aparece en su app. Si ya se entregó,
+    solo queda vinculado el registro para la trazabilidad del dueño real.
+    """
+    pkg = objeto_conjunto(db, Package, admin, uuid=package_uuid)
+    if pkg is None:
+        raise HTTPException(404, "Paquete no encontrado")
+    if not pkg.tercero:
+        raise HTTPException(400, "Este paquete ya tiene residente asignado")
+    if pkg.status == "cancelado":
+        raise HTTPException(400, "No se puede asignar un paquete cancelado")
+    residente = (
+        db.query(User)
+        .filter(
+            User.conjunto_id == exigir_conjunto(admin),
+            User.username == data.username.strip().lower(),
+            User.role == "residente",
+            User.active.is_(True),
+        )
+        .first()
+    )
+    if residente is None:
+        raise HTTPException(400, "Residente no encontrado o no válido")
+    pkg.resident_id = residente.id
+    pkg.tercero = False
+    pkg.tower = residente.tower
+    pkg.apartment = residente.apartment
+    if pkg.status == "en_porteria":
+        pkg.short_code = _codigo_unico(db, Package)
+    db.commit()
+    log.info(
+        "paquete_asignado a=%s estado=%s por=%s",
+        residente.username,
+        pkg.status,
+        admin.username,
+    )
+    return {"ok": True, "package": package_dict(pkg)}
+
+
+@router.post("/packages/{package_uuid}/entregar")
+def entregar_paquete(
+    package_uuid: str,
+    data: EntregarIn | None = None,
+    guard: User = Depends(require_api("guarda")),
+    db: Session = Depends(get_db),
+):
+    """Entrega con evidencia: el QR de un residente registrado queda como "qr"
+    y exonera al celador ante una disputa. El QR de un paquete de no registrado
+    solo valida el paquete: la entrega queda como "busqueda" y exige cédula.
+    Sin token queda como "codigo" o "busqueda". Un token alterado invalida la
+    entrega."""
+    pkg = objeto_conjunto(db, Package, guard, uuid=package_uuid)
+    if pkg is None:
+        raise HTTPException(404, "Paquete no encontrado")
+    if pkg.status != "en_porteria":
+        raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
+    token = (data.token or "").strip() if data else ""
+    if token:
+        token_firmado = decode_package_token(token)
+        if (
+            token_firmado is None
+            or token_firmado.uuid != pkg.uuid
+            or not token_within_validity(token_firmado, since=pkg.created_at)
+        ):
+            raise HTTPException(400, "QR de paquete inválido, alterado o fuera de vigencia: no se puede entregar")
+    es_seguro = bool(token) and not pkg.tercero
+    metodo = "qr" if es_seguro else ("busqueda" if pkg.tercero else "codigo")
+    if pkg.tercero:
+        # la cédula de quien reclama queda como evidencia; se coteja el nombre con la etiqueta
+        cedula = (data.cedula or "").strip() if data else ""
+        if not cedula:
+            raise HTTPException(400, "Digita el número de cédula de quien reclama el paquete")
+        if len(cedula) > 30:
+            raise HTTPException(400, "Cédula demasiado larga")
+        pkg.cedula_tercero = cedula
+    pkg.status = "entregado"
+    pkg.delivered_at = utcnow()
+    pkg.delivered_by = guard.id
+    pkg.metodo_entrega = metodo
+    pkg.photo_delete_after = utcnow() + timedelta(days=DIAS_FOTO_ENTREGADA)
+    db.commit()
+    log.info("paquete_entregado codigo=%s por=%s metodo=%s", pkg.short_code or pkg.nombre_tercero, guard.username, metodo)
+    return {"ok": True, "package": package_dict(pkg)}
+
+
+@router.post("/packages/{package_uuid}/cancelar")
+def cancelar_paquete(
+    package_uuid: str,
+    guard: User = Depends(require_api("guarda")),
+    db: Session = Depends(get_db),
+):
+    """Registro erróneo: cancela y borra la foto de inmediato."""
+    pkg = objeto_conjunto(db, Package, guard, uuid=package_uuid)
+    if pkg is None:
+        raise HTTPException(404, "Paquete no encontrado")
+    if pkg.status != "en_porteria":
+        raise HTTPException(400, "Solo se puede cancelar un paquete en portería")
+    pkg.status = "cancelado"
+    pkg.photo = None
+    pkg.photo_mime = None
+    db.commit()
+    log.info("paquete_cancelado codigo=%s por=%s", pkg.short_code, guard.username)
+    return {"ok": True, "package": package_dict(pkg)}
+
+
+@router.get("/packages/mine")
+def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = Depends(get_db)):
+    pkgs = (
+        db.query(Package)
+        .filter(Package.resident_id == user.id)
+        .order_by(Package.id.desc())
+        .limit(20)
+        .all()
+    )
+    out = []
+    for p in pkgs:
+        d = package_dict(p, para_residente=True)
+        if p.status == "en_porteria":
+            if p.photo:
+                d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
+            lineas = [f"Código: {p.short_code}"] if p.short_code else []
+            if user.tower and user.apartment:
+                lineas.append(f"T{user.tower} · {user.apartment}")
+            d["qr_data_uri"] = qr_pase_data_uri(sign_package(p.uuid), lineas)
+        out.append(d)
+    pendientes = sum(1 for p in pkgs if p.status == "en_porteria")
+    return {"ok": True, "pendientes": pendientes, "packages": out}
+
+
+@router.get("/packages/{package_uuid}/pass")
+def paquete_pass(
+    package_uuid: str,
+    user: User = Depends(require_api("residente", "guarda", "admin")),
+    db: Session = Depends(get_db),
+):
+    """QR de reclamo del paquete. El residente ve el suyo; administración puede
+    re-mostrarlo (p. ej. perdido el WhatsApp). El guarda solo el de no
+    registrados, que es quien debe reenviarles el QR de reclamo: el QR de un
+    paquete de residente es su evidencia de entrega y no lo puede generar
+    quien lo entrega."""
+    pkg = objeto_conjunto(db, Package, user, uuid=package_uuid)
+    if pkg is None:
+        raise HTTPException(404, "Paquete no encontrado")
+    if user.role == "residente" and pkg.resident_id != user.id:
+        raise HTTPException(404, "Paquete no encontrado")
+    if user.role == "guarda" and not pkg.tercero:
+        raise HTTPException(403, "El QR de un paquete de residente solo lo emite el residente o administración")
+    if pkg.status != "en_porteria":
+        raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
+    token = sign_package(pkg.uuid)
+    lineas = []
+    if pkg.short_code:
+        lineas.append(f"Código: {pkg.short_code}")
+    if pkg.tower and pkg.apartment:
+        lineas.append(f"T{pkg.tower} · {pkg.apartment}")
+    return {
+        "ok": True,
+        "token": token,
+        "qr_data_uri": qr_pase_data_uri(token, lineas),
+        "package": package_dict(pkg, include_photo=True, para_residente=user.role == "residente"),
+    }
+
+
+@router.post("/packages/{package_uuid}/confirmar")
+def confirmar_paquete(
+    package_uuid: str,
+    user: User = Depends(require_api("residente")),
+    db: Session = Depends(get_db),
+):
+    pkg = db.query(Package).filter(Package.uuid == package_uuid).first()
+    if pkg is None or pkg.resident_id != user.id:
+        raise HTTPException(404, "Paquete no encontrado")
+    if pkg.status != "entregado":
+        raise HTTPException(400, "Solo se puede confirmar un paquete entregado")
+    pkg.status = "confirmado"
+    pkg.confirmed_at = utcnow()
+    db.commit()
+    return {"ok": True, "package": package_dict(pkg)}
+
+
+@router.post("/packages/{package_uuid}/disputar")
+def disputar_paquete(
+    package_uuid: str,
+    user: User = Depends(require_api("residente")),
+    db: Session = Depends(get_db),
+):
+    pkg = db.query(Package).filter(Package.uuid == package_uuid).first()
+    if pkg is None or pkg.resident_id != user.id:
+        raise HTTPException(404, "Paquete no encontrado")
+    if pkg.status != "entregado":
+        raise HTTPException(400, "Solo se puede disputar un paquete entregado")
+    pkg.status = "disputa"
+    db.commit()
+    log.info("paquete_disputado uuid=%s por=%s", pkg.uuid, user.username)
+    return {"ok": True, "package": package_dict(pkg)}
+
+
+@router.post("/packages/{package_uuid}/resolver")
+def resolver_disputa(
+    package_uuid: str,
+    user: User = Depends(require_api("residente", "guarda", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Resolución de una disputa a dos partes: portería (guarda o admin) y residente
+    deben aceptar. Cuando ambos confirman, el paquete queda como recibido."""
+    pkg = objeto_conjunto(db, Package, user, uuid=package_uuid)
+    if pkg is None:
+        raise HTTPException(404, "Paquete no encontrado")
+    if pkg.status != "disputa":
+        raise HTTPException(400, "Solo un paquete en disputa se puede resolver")
+
+    if user.role == "residente":
+        if pkg.resident_id != user.id:
+            raise HTTPException(403, "Solo el residente del paquete puede resolver su disputa")
+        if pkg.resuelta_residente:
+            raise HTTPException(400, "Ya confirmaste la resolución; falta la otra parte")
+        pkg.resuelta_residente = True
+        lado = "residente"
+    else:
+        if pkg.resuelta_porteria:
+            raise HTTPException(400, "Portería ya confirmó la resolución; falta el residente")
+        pkg.resuelta_porteria = True
+        lado = "portería"
+
+    exonera = pkg.metodo_entrega == "qr" and not pkg.tercero
+    cambios = [f"disputa: aceptada por {lado} ({user.username})"]
+    if exonera:
+        # solo el QR del residente registrado exonera al celador
+        cambios.append("entrega verificada por QR (responsabilidad del residente)")
+    _registrar_edicion(db, "paquete", pkg.uuid, user, cambios)
+    ambos = pkg.resuelta_porteria and pkg.resuelta_residente
+    if ambos:
+        pkg.status = "confirmado"
+        pkg.confirmed_at = utcnow()
+        pkg.resuelta_at = utcnow()
+        log.info("disputa_resuelta uuid=%s por=%s metodo=%s", pkg.uuid, user.username, pkg.metodo_entrega)
+    db.commit()
+    return {"ok": True, "resuelta": ambos, "exonera": exonera, "package": package_dict(pkg)}
+
+
+@router.post("/users/{user_id}/toggle")
+def toggle_user(
+    user_id: int,
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    user = usuario_conjunto(db, user_id, admin)
+    if user.id == admin.id:
+        raise HTTPException(400, "No puedes desactivar tu propia cuenta")
+    user.active = not user.active
+    db.commit()
+    log.info("cuenta_%s username=%s por=%s", "activada" if user.active else "desactivada", user.username, admin.username)
+    return {"ok": True, "active": user.active}
+
+
+@router.delete("/users/{user_id}")
+def eliminar_usuario(
+    user_id: int,
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Borra una cuenta solo si no tiene historial: visitas, paquetes y control
+    de ediciones la referencian por FK y preservarlos exige no borrarla. Con
+    historial, la alternativa es desactivarla."""
+    user = usuario_conjunto(db, user_id, admin)
+    if user.id == admin.id:
+        raise HTTPException(400, "No puedes borrar tu propia cuenta")
+    if user.role == "admin":
+        raise HTTPException(
+            400,
+            "Una cuenta de administración no se borra: desactívala en su lugar",
+        )
+    visitas = (
+        db.query(Visit)
+        .filter(
+            or_(
+                Visit.resident_id == user.id,
+                Visit.entry_guard_id == user.id,
+                Visit.exit_guard_id == user.id,
+            )
+        )
+        .count()
+    )
+    paquetes = (
+        db.query(Package)
+        .filter(or_(Package.resident_id == user.id, Package.delivered_by == user.id))
+        .count()
+    )
+    ediciones = db.query(EditLog).filter(EditLog.editor_id == user.id).count()
+    if visitas or paquetes or ediciones:
+        partes = []
+        if visitas:
+            partes.append(f"{visitas} visitas")
+        if paquetes:
+            partes.append(f"{paquetes} paquetes")
+        if ediciones:
+            partes.append(f"{ediciones} ediciones")
+        raise HTTPException(
+            400, "Tiene historial (" + ", ".join(partes) + "); desactívala en lugar de borrarla"
+        )
+    username = user.username
+    # NotificationLog cuelga de Package, no de User: la comprobación de
+    # paquetes de arriba garantiza que no queden avisos huérfanos.
+    # La invitación referencia la cuenta con FK única: se borra primero.
+    db.query(Invitation).filter(Invitation.user_id == user.id).delete(synchronize_session=False)
+    db.delete(user)
+    db.commit()
+    log.info("cuenta_eliminada username=%s por=%s", username, admin.username)
+    return {"ok": True}
+
+
+# --- Plataforma (superadministrador) -----------------------------------------
+# El superadministrador crea organizaciones, conjuntos y administradores por
+# invitación. No consulta datos operativos: aquí no hay visitas, paquetes,
+# residentes ni piscina.
+
+
+class OrganizacionIn(BaseModel):
+    nombre: str
+
+
+class ConjuntoIn(BaseModel):
+    organization_id: int
+    nombre: str
+    codigo: str
+
+
+class ConjuntoPatchIn(BaseModel):
+    nombre: str | None = None
+    codigo: str | None = None
+    activo: bool | None = None
+
+
+class AdminIn(BaseModel):
+    nombres: str
+    apellidos: str
+    username: str
+
+
+class EstadoAdminIn(BaseModel):
+    activo: bool
+
+
+def _texto(valor: str, campo: str, minimo: int, maximo: int) -> str:
+    """Texto obligatorio con largo acotado; 400 con el nombre del campo."""
+    texto = (valor or "").strip()
+    if not minimo <= len(texto) <= maximo:
+        raise HTTPException(400, f"{campo} debe tener entre {minimo} y {maximo} caracteres")
+    return texto
+
+
+def _admin_de_plataforma(db: Session, user_id: int) -> User:
+    """Administrador de conjunto, con su conjunto cargado; otro rol es 404."""
+    user = (
+        db.query(User)
+        .options(joinedload(User.conjunto))
+        .filter(User.id == user_id)
+        .first()
+    )
+    if user is None or user.role != "admin" or user.conjunto_id is None:
+        raise HTTPException(404, "Administrador no encontrado")
+    return user
+
+
+def _nueva_invitacion(db: Session, user: User) -> str:
+    """Crea o renueva el enlace de un solo uso y devuelve el token crudo.
+
+    Solo se guarda el sha256: si el enlace se pierde, se regenera y el anterior
+    deja de servir. La cuenta debe estar pendiente: un enlace para alguien que
+    ya puede entrar sería un enlace muerto."""
+    if user.active:
+        raise HTTPException(400, "La cuenta ya está activa: no necesita invitación")
+    token = secrets.token_urlsafe(32)
+    ahora = utcnow()
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    inv = db.query(Invitation).filter(Invitation.user_id == user.id).first()
+    if inv is None:
+        db.add(
+            Invitation(
+                user_id=user.id,
+                token_hash=token_hash,
+                created_at=ahora,
+                expires_at=ahora + timedelta(hours=HORAS_INVITACION),
+            )
+        )
+    else:
+        inv.token_hash = token_hash
+        inv.created_at = ahora
+        inv.expires_at = ahora + timedelta(hours=HORAS_INVITACION)
+        inv.used_at = None
+        inv.revoked_at = None
+    return token
+
+
+def _conjunto_o_404(db: Session, conjunto_id: int) -> Conjunto:
+    conjunto = db.get(Conjunto, conjunto_id)
+    if conjunto is None:
+        raise HTTPException(404, "Conjunto no encontrado")
+    return conjunto
+
+
+@router.post("/plataforma/organizaciones")
+def crear_organizacion(
+    data: OrganizacionIn,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    nombre = _texto(data.nombre, "El nombre de la organización", 2, 120)
+    if db.query(Organization).filter(func.lower(Organization.name) == nombre.lower()).first():
+        raise HTTPException(400, "Ya existe una organización con ese nombre")
+    org = Organization(name=nombre)
+    db.add(org)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(400, "Ya existe una organización con ese nombre")
+    db.refresh(org)
+    # Una organización no tiene conjunto: solo queda el log estructurado.
+    log.info("plataforma_organizacion_creada id=%s nombre=%s por=%s", org.id, org.name, admin.username)
+    return {"ok": True, "organization": {"id": org.id, "name": org.name}}
+
+
+@router.patch("/plataforma/organizaciones/{organization_id}")
+def editar_organizacion(
+    organization_id: int,
+    data: OrganizacionIn,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Renombra la organización; el nombre es único sin distinguir mayúsculas."""
+    org = db.get(Organization, organization_id)
+    if org is None:
+        raise HTTPException(404, "Organización no encontrada")
+    nombre = _texto(data.nombre, "El nombre de la organización", 2, 120)
+    if nombre == org.name:
+        return {"ok": True, "organization": {"id": org.id, "name": org.name}}
+    repetido = (
+        db.query(Organization)
+        .filter(Organization.id != org.id, func.lower(Organization.name) == nombre.lower())
+        .first()
+    )
+    if repetido:
+        raise HTTPException(400, "Ya existe una organización con ese nombre")
+    anterior = org.name
+    org.name = nombre
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(400, "Ya existe una organización con ese nombre")
+    log.info(
+        "plataforma_organizacion_editada id=%s antes=%s ahora=%s por=%s",
+        org.id,
+        anterior,
+        nombre,
+        admin.username,
+    )
+    return {"ok": True, "organization": {"id": org.id, "name": org.name}}
+
+
+@router.post("/plataforma/conjuntos")
+def crear_conjunto(
+    data: ConjuntoIn,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    org = db.get(Organization, data.organization_id)
+    if org is None:
+        raise HTTPException(404, "Organización no encontrada")
+    nombre = _texto(data.nombre, "El nombre del conjunto", 2, 120)
+    try:
+        codigo = validar_codigo(data.codigo)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if (
+        db.query(Conjunto)
+        .filter(Conjunto.organization_id == org.id, func.lower(Conjunto.name) == nombre.lower())
+        .first()
+    ):
+        raise HTTPException(400, "Ese conjunto ya existe en la organización")
+    if db.query(Conjunto).filter(func.lower(Conjunto.code) == codigo).first():
+        raise HTTPException(400, "Ese código ya está en uso")
+    conjunto = Conjunto(organization_id=org.id, name=nombre, code=codigo, active=True)
+    db.add(conjunto)
+    try:
+        db.flush()
+        _registrar_edicion(
+            db,
+            "conjunto",
+            str(conjunto.id),
+            admin,
+            [f"conjunto creado: {nombre} ({codigo})"],
+            conjunto_id=conjunto.id,
+        )
+        db.commit()
+    except IntegrityError:
+        # Dos altas simultáneas con el mismo nombre o código: gana la de la BD.
+        db.rollback()
+        raise HTTPException(400, "Ese nombre o código de conjunto ya está en uso")
+    db.refresh(conjunto)
+    log.info("plataforma_conjunto_creado id=%s nombre=%s codigo=%s por=%s", conjunto.id, nombre, codigo, admin.username)
+    return {
+        "ok": True,
+        "conjunto": {
+            "id": conjunto.id,
+            "name": conjunto.name,
+            "code": conjunto.code,
+            "active": conjunto.active,
+        },
+    }
+
+
+@router.patch("/plataforma/conjuntos/{conjunto_id}")
+def editar_conjunto(
+    conjunto_id: int,
+    data: ConjuntoPatchIn,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    conjunto = _conjunto_o_404(db, conjunto_id)
+    if data.nombre is None and data.codigo is None and data.activo is None:
+        raise HTTPException(400, "Indica al menos un campo: nombre, código o estado")
+    cambios = []
+    if data.nombre is not None:
+        nombre = _texto(data.nombre, "El nombre del conjunto", 2, 120)
+        if nombre != conjunto.name:
+            repetido = (
+                db.query(Conjunto)
+                .filter(
+                    Conjunto.organization_id == conjunto.organization_id,
+                    Conjunto.id != conjunto.id,
+                    func.lower(Conjunto.name) == nombre.lower(),
+                )
+                .first()
+            )
+            if repetido:
+                raise HTTPException(400, "Ese conjunto ya existe en la organización")
+            cambios.append(f"nombre: '{conjunto.name}' → '{nombre}'")
+            conjunto.name = nombre
+    if data.codigo is not None:
+        try:
+            codigo = validar_codigo(data.codigo)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        if codigo != conjunto.code:
+            if db.query(Conjunto).filter(Conjunto.id != conjunto.id, func.lower(Conjunto.code) == codigo).first():
+                raise HTTPException(400, "Ese código ya está en uso")
+            cambios.append(f"código: '{conjunto.code}' → '{codigo}'")
+            conjunto.code = codigo
+    if data.activo is not None and data.activo != conjunto.active:
+        cambios.append(f"activo: {conjunto.active} → {data.activo}")
+        conjunto.active = data.activo
+    if not cambios:
+        return {
+            "ok": True,
+            "conjunto": {
+                "id": conjunto.id,
+                "name": conjunto.name,
+                "code": conjunto.code,
+                "active": conjunto.active,
+            },
+        }
+    _registrar_edicion(db, "conjunto", str(conjunto.id), admin, cambios, conjunto_id=conjunto.id)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(400, "Ese nombre o código de conjunto ya está en uso")
+    log.info(
+        "plataforma_conjunto_editado id=%s por=%s campos=%s activo=%s",
+        conjunto.id,
+        admin.username,
+        len(cambios),
+        conjunto.active,
+    )
+    return {
+        "ok": True,
+        "conjunto": {
+            "id": conjunto.id,
+            "name": conjunto.name,
+            "code": conjunto.code,
+            "active": conjunto.active,
+        },
+    }
+
+
+@router.post("/plataforma/conjuntos/{conjunto_id}/admins")
+def crear_admin(
+    conjunto_id: int,
+    data: AdminIn,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    conjunto = _conjunto_o_404(db, conjunto_id)
+    if not conjunto.active:
+        raise HTTPException(400, "El conjunto está inactivo: actívalo antes de crear administradores")
+    nombres = _texto(data.nombres, "Los nombres", 2, 120)
+    apellidos = _texto(data.apellidos, "Los apellidos", 2, 120)
+    try:
+        username = validar_usuario(data.username)
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+    if db.query(User).filter(User.conjunto_id == conjunto.id, User.username == username).first():
+        raise HTTPException(400, f"El usuario '{username}' ya existe en el conjunto")
+    user = User(
+        username=username,
+        # Nadie conoce esta clave: el invitado define la suya con el enlace.
+        password_hash=hash_password(secrets.token_urlsafe(32)),
+        nombres=nombres,
+        apellidos=apellidos,
+        role="admin",
+        conjunto_id=conjunto.id,
+        active=False,
+    )
+    db.add(user)
+    try:
+        db.flush()
+        token = _nueva_invitacion(db, user)
+        _registrar_edicion(
+            db,
+            "usuario",
+            username,
+            admin,
+            [f"administrador invitado: {nombres} {apellidos}"],
+            conjunto_id=conjunto.id,
+        )
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(400, f"El usuario '{username}' ya existe en el conjunto")
+    db.refresh(user)
+    log.info("plataforma_admin_creado usuario=%s conjunto=%s por=%s", username, conjunto.code, admin.username)
+    return {
+        "ok": True,
+        "invitacion_url": f"/invitacion/{token}",
+        "user": {"id": user.id, "username": username, "nombres": nombres, "apellidos": apellidos, "active": user.active},
+    }
+
+
+@router.post("/plataforma/admins/{user_id}/invitacion")
+def regenerar_invitacion(
+    user_id: int,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Nuevo enlace de un solo uso; el anterior queda inválido en el acto."""
+    user = _admin_de_plataforma(db, user_id)
+    if user.conjunto is None or not user.conjunto.active:
+        raise HTTPException(
+            400,
+            "El conjunto está inactivo: actívalo antes de regenerar invitaciones",
+        )
+    estaba_activo = user.active
+    if user.active:
+        # Un admin ya activo que recibe invitación vuelve a estado pendiente y
+        # pierde el segundo factor: el enlace define clave y se rearma el 2FA.
+        user.active = False
+        user.totp_secret = None
+        user.totp_enabled = False
+        user.totp_backup_hashes = None
+    token = _nueva_invitacion(db, user)
+    motivo = "invitación regenerada" + (" (cuenta activa: queda pendiente y sin 2FA)" if estaba_activo else "")
+    _registrar_edicion(
+        db,
+        "usuario",
+        user.username,
+        admin,
+        [motivo],
+        conjunto_id=user.conjunto_id,
+    )
+    db.commit()
+    log.info(
+        "plataforma_invitacion_regenerada usuario=%s estaba_activo=%s por=%s",
+        user.username,
+        estaba_activo,
+        admin.username,
+    )
+    return {"ok": True, "invitacion_url": f"/invitacion/{token}"}
+
+
+@router.patch("/plataforma/admins/{user_id}/estado")
+def estado_admin(
+    user_id: int,
+    data: EstadoAdminIn,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    user = _admin_de_plataforma(db, user_id)
+    if data.activo and (user.conjunto is None or not user.conjunto.active):
+        raise HTTPException(
+            400,
+            "El conjunto no existe o está inactivo: actívalo antes de reactivar sus administradores",
+        )
+    invitacion = db.query(Invitation).filter(Invitation.user_id == user.id).first()
+    if data.activo and (invitacion is None or invitacion.used_at is None):
+        # Sin aceptación previa la clave es la aleatoria del alta: nadie puede
+        # entrar. Se evita dejar una cuenta "activa" inutilizable.
+        raise HTTPException(
+            400,
+            "La cuenta todavía no ha definido su clave: comparte la invitación pendiente "
+            "o genera una nueva antes de activarla",
+        )
+    cambios = []
+    if not data.activo and invitacion is not None and invitacion.revoked_at is None:
+        invitacion.revoked_at = utcnow()  # el enlace pendiente deja de servir
+        cambios.append("invitación pendiente revocada")
+    if user.active != data.activo:
+        user.active = data.activo
+        cambios.append(f"cuenta {'activada' if data.activo else 'desactivada'}")
+    if cambios:
+        _registrar_edicion(db, "usuario", user.username, admin, cambios, conjunto_id=user.conjunto_id)
+        db.commit()
+        log.info(
+            "plataforma_admin_%s usuario=%s por=%s cambios=%s",
+            "activado" if data.activo else "desactivado",
+            user.username,
+            admin.username,
+            cambios,
+        )
+    return {"ok": True, "active": user.active}

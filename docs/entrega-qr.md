@@ -1,0 +1,89 @@
+# Entrega de paquetes verificada por QR
+
+## La idea
+
+El QR de reclamo de un paquete de **residente registrado** lleva el **uuid firmado con
+HMAC** (`sign_package` en `app/security.py`): solo el servidor puede generarlo y nadie
+puede alterarlo. Si la entrega se marca tras escanear ese reclamo firmado en portería,
+queda la evidencia de que **el residente presentó su reclamo**. Ante una disputa "no lo
+recibí", esa evidencia **exonera al celador**: la responsabilidad de custodiar y
+presentar su QR es del residente.
+
+El QR de un paquete **registrado manualmente** también lleva el uuid firmado y se puede
+escanear, pero solo valida el paquete: la entrega se registra como `busqueda`, la cédula
+sigue siendo obligatoria y **no exonera** al celador.
+
+El QR no prueba quién sostenía el teléfono; prueba que el reclamo firmado se usó en
+portería — la misma lógica del pase de visita de un solo uso.
+
+## Método de entrega registrado (`packages.metodo_entrega`)
+
+| Método | Cuándo | Evidencia |
+|---|---|---|
+| `qr` | Se escaneó el reclamo firmado de un residente registrado | Verificación criptográfica server-side: `decode_package_token(token)` coincide con el uuid y la emisión cae dentro de la vida del paquete; exonera |
+| `codigo` | Se digitó el código corto o se localizó el paquete por número de guía (residente) | El código/guía se ve en la tabla de pendientes: no prueba que el residente estuviera |
+| `busqueda` | No registrado hallado por nombre, código o con su QR de reclamo | Se compensa con la **cédula** de quien reclama; no exonera |
+| `NULL` | Entregas anteriores al registro de métodos | Sin exoneración documentada |
+
+Un token alterado o de otro paquete → **400 y no se entrega**. Un token válido de un
+paquete con `tercero = true` se acepta, pero la entrega queda como `busqueda` y exige
+cédula: el QR de un no registrado no es una entrega segura.
+
+El QR incluye la marca de tiempo de emisión firmada. Al escanear se rechaza si esa
+marca está más de 5 minutos en el futuro o más de 5 minutos antes de la creación del
+paquete; un paquete entregado o cancelado se rechaza por su estado. No hay un
+vencimiento por antigüedad: mientras el paquete esté en portería, su QR —y una
+captura compartida— sigue sirviendo hasta la entrega. El modelo completo está en
+[SECURITY.md](../SECURITY.md).
+
+En portería, un reclamo válido cierra la cámara y deja el foco en **Marcar
+entregado** (o en el campo de cédula si el destinatario no está registrado). Un
+token inválido o vencido muestra el error y también cierra el visor; solo un
+fallo de red o del servidor (5xx) conserva la cámara abierta para reintentar.
+
+Si la entrega no es el QR de un residente registrado (código corto, búsqueda de un
+no registrado, su QR de reclamo o cédula), **Marcar entregado** abre el diálogo
+**Entrega sin QR**; para el QR de un no registrado el título es **Entrega con QR de
+no registrado** y el texto avisa que es una alternativa. «No acepto» tiene el foco
+inicial; Escape y el clic fuera también cancelan, sin enviar la entrega. Solo
+**Acepto la entrega** registra el método alternativo. El QR de un residente registrado
+conserva la confirmación simple.
+
+## Regla de exoneración
+
+Cuando una disputa se resuelve y el paquete tiene `metodo_entrega = "qr"` y
+`tercero = false`:
+
+- El **control de ediciones** registra "entrega verificada por QR (responsabilidad
+  del residente)" — permanente y visible en el historial admin.
+- El alerta de resolución lo menciona al celador.
+
+Un paquete con `tercero = true` nunca exonera, aunque una fila antigua haya quedado
+como `qr`; el arranque la corrige a `busqueda`.
+
+## Quién puede ver el QR de reclamo
+
+- **Residente**: solo el de sus paquetes.
+- **Guarda**: solo el de **no registrados** (lo necesita para reenviarles el reclamo
+  por WhatsApp). Ese QR no exonera: al escanearlo, la entrega queda como `busqueda`.
+  El QR de un paquete de residente no lo puede generar quien lo entrega — si no, la
+  evidencia no valdría nada.
+- **Administración**: todos (soporte cuando el residente pierde el WhatsApp).
+- Endpoint: `/api/packages/{uuid}/pass` (`paquete_pass` en `app/routers/api.py`).
+
+## Dónde se ve el método
+
+- Chip junto al estado en "Entregados hoy" (portería), historial admin y "Mis
+  paquetes" del residente: **Entrega segura · QR** (verde),
+  **Alternativa · código** y **Alternativa · búsqueda** (ámbar).
+- Hoja **Paquetes** del exportador de Excel, columna "Método": `QR (segura)`,
+  `código (alternativa)`, `búsqueda (alternativa)`.
+- Log JSON al entregar y al resolver disputa.
+
+## Entregas antiguas
+
+Las entregas previas a esta funcionalidad tienen `metodo_entrega = NULL` y se
+muestran con el chip gris **Sin método registrado**: no tienen exoneración
+documentada. Además, al arrancar, las filas antiguas con `tercero = true` y
+`metodo_entrega = "qr"` se convierten a `busqueda`; el `UPDATE` es idempotente. La
+regla de autoconfirmación (`docs/paquetes-confirmacion.md`) sigue aplicando igual.

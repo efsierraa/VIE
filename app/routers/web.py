@@ -1,0 +1,1698 @@
+import base64
+import hashlib
+import io
+import logging
+import secrets
+import unicodedata
+from datetime import datetime, time, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urlencode
+
+import openpyxl
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import and_, false, func, or_
+from sqlalchemy.orm import Session, joinedload
+
+from app import recordatorios
+from app.auth import (
+    PLATAFORMA_CONJUNTO_COOKIE,
+    PLATAFORMA_ORG_COOKIE,
+    SESSION_COOKIE,
+    LoginRequired,
+    PageForbidden,
+    clear_pre2fa,
+    create_pre2fa,
+    create_session,
+    current_user_or_none,
+    destroy_session,
+    enforce_admin_2fa,
+    etiqueta_totp,
+    hash_password,
+    leer_conjunto,
+    leer_id_plataforma,
+    read_pre2fa,
+    recordar_conjunto,
+    recordar_plataforma,
+    require_page,
+    verify_password,
+)
+from app.contactos import celular_para_whatsapp
+from app.database import get_db
+from app.limitador import registrar_intento, verificar_limite
+from app.models import (
+    CODIGO_PLATAFORMA,
+    MINUTOS_GRACIA_EDICION,
+    PACKAGE_STATUS,
+    ROLE_SUPERADMIN,
+    ROLES,
+    USUARIO_RE,
+    VISIT_STATUS,
+    Conjunto,
+    EditLog,
+    Invitation,
+    Organization,
+    Package,
+    PoolAccess,
+    User,
+    Visit,
+)
+from app.routers.api import parse_torre_apto, qr_data_uri, texto_recordatorio_paquetes
+from app.security import sign_package
+from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
+from app.utils import BOGOTA, format_duration, utcnow
+
+log = logging.getLogger("vie")
+router = APIRouter()
+templates = Jinja2Templates(directory="app/templates")
+
+HOME = {
+    "admin": "/admin",
+    "guarda": "/guarda/paquetes",
+    "residente": "/residente",
+    "piscina": "/piscina",
+    ROLE_SUPERADMIN: "/plataforma",
+}
+templates.env.globals["HOME"] = HOME  # el chip del usuario enlaza al inicio de su rol
+templates.env.globals["CODIGO_PATTERN"] = CODIGO_RE.pattern  # una sola regla: la del backend
+templates.env.globals["USUARIO_PATTERN"] = USUARIO_RE.pattern
+
+TIPO_LABEL = {"adulto": "Adulto", "nino": "Niño", "invitado": "Invitado"}  # el valor guardado es ASCII, la vista con ñ
+templates.env.globals["TIPO_LABEL"] = TIPO_LABEL
+templates.env.globals["celular_para_whatsapp"] = celular_para_whatsapp  # la tabla marca quién se queda sin canal
+
+_hash_estaticos: dict[str, tuple[float, str]] = {}
+
+
+def estatico(path: str) -> str:
+    """URL de un archivo estático con la versión impuesta por su contenido (?v=hash).
+    Al cambiar el archivo cambia la URL: ningún navegador sirve una versión vieja
+    de JS/CSS (sin esto, el caché heurístico del celular quedó días atrás y mostró
+    HTML nuevo con JS viejo)."""
+    rel = path.removeprefix("/static/")
+    archivo = Path("app/static") / rel
+    try:
+        mtime = archivo.stat().st_mtime
+    except OSError:
+        return path
+    cacheado = _hash_estaticos.get(path)
+    if cacheado is None or cacheado[0] != mtime:
+        cacheado = (mtime, hashlib.sha256(archivo.read_bytes()).hexdigest()[:10])
+        _hash_estaticos[path] = cacheado
+    return f"{path}?v={cacheado[1]}"
+
+
+templates.env.globals["estatico"] = estatico
+
+NAVEGACION = {
+    "guarda": [
+        ("paquetes", "/guarda/paquetes", "Paquetes"),
+        ("ingresos", "/guarda", "Ingresos"),
+    ],
+    "piscina": [
+        ("piscina", "/piscina", "Piscina"),
+    ],
+    "admin": [
+        ("inicio", "/admin", "Inicio"),
+        ("cuentas", "/admin/cuentas", "Cuentas"),
+        ("historial", "/admin/historial", "Historial"),
+    ],
+    ROLE_SUPERADMIN: [
+        ("plataforma", "/plataforma", "Plataforma"),
+    ],
+}
+
+
+def nav_de(role: str, activa: str | None = None) -> list[dict]:
+    return [
+        {"url": url, "nombre": nombre, "activa": clave == activa}
+        for clave, url, nombre in NAVEGACION.get(role, [])
+    ]
+
+
+def fmt_dt(dt) -> str:
+    """Hora UTC guardada → hora local de Bogotá para mostrar."""
+    if not dt:
+        return "—"
+    return dt.replace(tzinfo=timezone.utc).astimezone(BOGOTA).strftime("%d/%m %H:%M")
+
+
+def fmt_date(dt) -> str:
+    if not dt:
+        return "—"
+    return dt.replace(tzinfo=timezone.utc).astimezone(BOGOTA).strftime("%d/%m/%Y")
+
+
+templates.env.filters["dt"] = fmt_dt
+templates.env.filters["fdate"] = fmt_date
+templates.env.filters["dur"] = format_duration
+
+
+def es_extendida(v) -> bool:
+    """Visita extendida: vigencia mayor a 24 horas."""
+    if not v.expires_at or not v.created_at:
+        return False
+    return (v.expires_at - v.created_at) > timedelta(hours=24)
+
+
+templates.env.filters["extendida"] = es_extendida
+
+
+def editable_visita(v, user_id: int) -> bool:
+    """El guarda puede editar su ingreso manual durante el periodo de gracia."""
+    if not v.manual:
+        return False
+    if (v.entry_guard_id or v.resident_id) != user_id:
+        return False
+    momento = v.entry_at or v.created_at
+    return utcnow() - momento <= timedelta(minutes=MINUTOS_GRACIA_EDICION)
+
+
+def editable_paquete(p, user_id: int) -> bool:
+    """El guarda puede editar su paquete de tercero mientras siga en portería."""
+    if not p.tercero or p.status != "en_porteria":
+        return False
+    if (p.delivered_by or p.resident_id) != user_id:
+        return False
+    return utcnow() - p.created_at <= timedelta(minutes=MINUTOS_GRACIA_EDICION)
+
+
+def editados_en(db: Session, uuids: set, conjunto_id: int) -> set:
+    """Uuids de la página que tienen al menos una edición registrada."""
+    if not uuids:
+        return set()
+    return {
+        row[0]
+        for row in db.query(EditLog.entity_uuid)
+        .filter(EditLog.entity_uuid.in_(uuids), EditLog.conjunto_id == conjunto_id)
+        .all()
+    }
+
+
+def etiquetas_piscina(db: Session, filas: list, conjunto_id: int) -> dict:
+    """Etiquetas legibles para las filas de piscina: persona, vínculo y destino."""
+    ids = {f.resident_id for f in filas if f.resident_id}
+    ids |= {f.entry_guard_id for f in filas if f.entry_guard_id}
+    ids |= {f.exit_guard_id for f in filas if f.exit_guard_id}
+    usuarios = (
+        {u.id: u for u in db.query(User).filter(User.id.in_(ids), User.conjunto_id == conjunto_id).all()}
+        if ids
+        else {}
+    )
+    acomp_ids = {f.acompanante_acceso_id for f in filas if f.persona_tipo == "nino" and f.acompanante_acceso_id}
+    acomp_filas = (
+        {
+            a.id: a
+            for a in db.query(PoolAccess)
+            .filter(PoolAccess.id.in_(acomp_ids), PoolAccess.conjunto_id == conjunto_id)
+            .all()
+        }
+        if acomp_ids
+        else {}
+    )
+
+    def _nombre_fila(a) -> str:
+        if a is None:
+            return ""
+        if a.persona_tipo == "nino":
+            return a.menor_nombre or "niño"
+        if a.persona_tipo == "invitado":
+            return a.invitado_nombre or "invitado"
+        return _persona_nombre(usuarios, a)
+
+    def _destino(f) -> str:
+        return f"T{f.tower} · {f.apartment}" if f.tower and f.apartment else "—"
+
+    ninos_por_adulto: dict[int, list[str]] = {}
+    # misma fila puede llegar repetida (activos + hoy la incluyen); sin dedupe
+    # un niño abierto contaba doble en "Salir con N"
+    unicas = {f.id: f for f in filas}
+    for f in unicas.values():
+        if f.persona_tipo == "nino" and f.acompanante_acceso_id and f.exit_at is None:
+            ninos_por_adulto.setdefault(f.acompanante_acceso_id, []).append(f.menor_nombre or "niño")
+
+    etiquetas = {}
+    for f in unicas.values():
+        registra = ""
+        if f.entry_guard_id and f.entry_guard_id in usuarios:
+            registra = usuarios[f.entry_guard_id].nombre_completo
+        if f.persona_tipo == "nino":
+            nombre = f.menor_nombre or "niño"
+            acomp = _nombre_fila(acomp_filas.get(f.acompanante_acceso_id))
+            etiquetas[f.id] = {
+                "persona": nombre,
+                "vinculo": f"con {acomp}" if acomp else "",
+                "destino": _destino(f),
+                "ninos": [],
+                "registra": registra,
+            }
+        elif f.persona_tipo == "invitado":
+            padrino = usuarios.get(f.resident_id)
+            etiquetas[f.id] = {
+                "persona": f.invitado_nombre or "invitado",
+                "vinculo": f"invitado de {padrino.nombre_completo}" if padrino else "",
+                "destino": _destino(f),
+                "ninos": ninos_por_adulto.get(f.id, []),
+                "registra": registra,
+            }
+        else:
+            etiquetas[f.id] = {
+                "persona": _persona_nombre(usuarios, f),
+                "vinculo": "",
+                "destino": _destino(f),
+                "ninos": ninos_por_adulto.get(f.id, []),
+                "registra": registra,
+            }
+    return etiquetas
+
+
+def _persona_nombre(usuarios: dict, f) -> str:
+    residente = usuarios.get(f.resident_id) if f else None
+    return residente.nombre_completo if residente else "—"
+
+
+def name_map(db: Session, visits: list[Visit], conjunto_id: int) -> dict[int, str]:
+    ids = {v.resident_id for v in visits} | {v.entry_guard_id for v in visits} | {v.exit_guard_id for v in visits}
+    ids.discard(None)
+    if not ids:
+        return {}
+    users = db.query(User).filter(User.id.in_(ids), User.conjunto_id == conjunto_id).all()
+    return {u.id: u.nombre_completo for u in users}
+
+
+def paquetes_con_nombres(db: Session, pkgs: list[Package], conjunto_id: int) -> list[dict]:
+    """Paquetes + datos listos para las tablas: destinatario, cédula, foto y quién entregó."""
+    ids = {p.resident_id for p in pkgs} | {p.delivered_by for p in pkgs if p.delivered_by}
+    usuarios = (
+        {u.id: u for u in db.query(User).filter(User.id.in_(ids), User.conjunto_id == conjunto_id).all()}
+        if ids
+        else {}
+    )
+    out = []
+    for p in pkgs:
+        residente = usuarios.get(p.resident_id)
+        if p.tower and p.apartment:
+            destino = f"T{p.tower} · {p.apartment}"  # el destino grabado en el paquete
+        elif not p.tercero and residente:
+            destino = f"T{residente.tower} · {residente.apartment}"  # registros viejos: perfil
+        else:
+            destino = ""
+        out.append(
+            {
+                "p": p,
+                "descripcion": p.description or "",
+                "foto_disponible": p.photo is not None,
+                "destinatario": (p.nombre_tercero or "—") if p.tercero else (residente.nombre_completo if residente else "—"),
+                "cedula": p.cedula_tercero or "",
+                "celular": (p.tercero_celular or "") if p.tercero else (residente.celular if residente else ""),
+                "destino": destino,
+                "entrego": usuarios[p.delivered_by].nombre_completo if p.delivered_by and p.delivered_by in usuarios else "",
+                # inspección admin: días que lleva entregado sin confirmar (autoconfirmación a 30)
+                "dias_sin_confirmar": (utcnow() - p.delivered_at).days if p.status == "entregado" and p.delivered_at else None,
+            }
+        )
+    return out
+
+
+def day_window_utc(day) -> tuple[datetime, datetime]:
+    start = datetime.combine(day, time.min, tzinfo=BOGOTA).astimezone(timezone.utc).replace(tzinfo=None)
+    end = datetime.combine(day, time.max, tzinfo=BOGOTA).astimezone(timezone.utc).replace(tzinfo=None)
+    return start, end
+
+
+# --- Paginación (server-side, estilo Google: Anterior · Página N · Siguiente) --
+
+
+def _pagina(valor: str) -> int:
+    try:
+        return max(int(valor), 1)
+    except (TypeError, ValueError):
+        return 1
+
+
+def paginar(query, pagina: int, por: int):
+    """Slice de resultados sin COUNT: pide por+1 filas para saber si hay siguiente."""
+    items = query.offset((pagina - 1) * por).limit(por + 1).all()
+    return items[:por], pagina > 1, len(items) > por
+
+
+def pager(pagina: int, anterior: bool, siguiente: bool, ruta: str, filtros: dict, clave: str) -> dict:
+    """Contexto del paginador; los enlaces conservan todos los filtros."""
+    limpios = {k: v for k, v in filtros.items() if v}
+    return {
+        "pagina": pagina,
+        "anterior": anterior,
+        "siguiente": siguiente,
+        "url_anterior": ruta + "?" + urlencode({**limpios, clave: pagina - 1}),
+        "url_siguiente": ruta + "?" + urlencode({**limpios, clave: pagina + 1}),
+    }
+
+
+# --- Sesión ----------------------------------------------------------------
+
+
+@router.get("/", response_class=HTMLResponse)
+def home(request: Request, db: Session = Depends(get_db)):
+    user = current_user_or_none(request, db)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    return RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
+
+
+@router.get("/login", response_class=HTMLResponse)
+def login_page(
+    request: Request,
+    conjunto: str = "",
+    usuario: str = "",
+    db: Session = Depends(get_db),
+):
+    user = current_user_or_none(request, db)
+    if user:
+        return RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
+    codigo = normalizar_codigo(conjunto)
+    if not CODIGO_RE.fullmatch(codigo):
+        codigo = leer_conjunto(request)
+    response = templates.TemplateResponse(
+        request,
+        "login.html",
+        {"user": None, "conjunto": codigo, "username": usuario},
+    )
+    if request.cookies.get(SESSION_COOKIE):
+        # Sesión inválida (conjunto desactivado, usuario inactivo, token viejo):
+        # se borra para no arrastrarla en cada request.
+        destroy_session(response)
+    return response
+
+
+def _codigo_de(user: User) -> str:
+    """Código que se recuerda en la cookie: sale de la cuenta, no del formulario."""
+    if user.conjunto_id and user.conjunto is not None:
+        return user.conjunto.code
+    return CODIGO_PLATAFORMA if user.role == ROLE_SUPERADMIN else ""
+
+
+def _usuario_de_login(db: Session, codigo: str, username: str) -> User | None:
+    """Usuario que corresponde al código y nombre tecleados, o None.
+
+    Cualquier fallo —código inexistente, conjunto inactivo, usuario de otro
+    conjunto— devuelve el mismo None: el login no revela qué conjuntos existen."""
+    nombre = username.strip().lower()
+    if not nombre or not codigo:
+        return None
+    if codigo == CODIGO_PLATAFORMA:
+        user = (
+            db.query(User)
+            .filter(User.role == ROLE_SUPERADMIN, User.username == nombre, User.conjunto_id.is_(None))
+            .first()
+        )
+        return user if user and user.active else None
+    conjunto_actual = conjunto_por_codigo(db, codigo)
+    if conjunto_actual is None or not conjunto_actual.active:
+        return None
+    user = (
+        db.query(User)
+        .filter(
+            User.conjunto_id == conjunto_actual.id,
+            User.username == nombre,
+            User.role != ROLE_SUPERADMIN,
+        )
+        .first()
+    )
+    return user if user and user.active else None
+
+
+@router.post("/login")
+def login(
+    request: Request,
+    conjunto: str = Form(...),
+    username: str = Form(...),
+    password: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    verificar_limite(request, "login", 10, 600)
+    codigo = normalizar_codigo(conjunto)
+    user = _usuario_de_login(db, codigo, username)
+    if user is None or not verify_password(password, user.password_hash):
+        registrar_intento(request, "login")
+        log.warning(
+            "login_fallido ip=%s conjunto=%s usuario=%s",
+            request.client.host if request.client else "?",
+            codigo,
+            username,
+        )
+        return templates.TemplateResponse(
+            request,
+            "login.html",
+            {
+                "user": None,
+                "error": "Usuario o clave incorrectos",
+                "conjunto": codigo,
+                "username": username,
+            },
+        )
+    # 2FA activo se exige a cualquier rol. El flag solo permite desactivarlo
+    # para admin y plataforma en tests; guarda/residente siempre lo conservan.
+    if user.totp_enabled and user.totp_secret and (
+        user.role not in ("admin", ROLE_SUPERADMIN) or enforce_admin_2fa()
+    ):
+        log.info("login_pw_ok_2fa_pendiente usuario=%s conjunto=%s", user.username, codigo)
+        response = RedirectResponse("/login/2fa", status_code=303)
+        create_pre2fa(response, user.id)
+        return response
+    # SOC2 CC6.1: administración y plataforma sin 2FA deben configurarlo
+    if user.role in ("admin", ROLE_SUPERADMIN) and enforce_admin_2fa():
+        log.info("admin_sin_2fa_setup_requerido usuario=%s conjunto=%s", user.username, codigo)
+        response = RedirectResponse("/login/2fa-setup", status_code=303)
+        create_pre2fa(response, user.id)
+        return response
+    log.info("login_ok usuario=%s conjunto=%s", user.username, codigo)
+    response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
+    create_session(response, user)
+    recordar_conjunto(response, _codigo_de(user))
+    return response
+
+
+def _pre2fa_user(request: Request, db: Session) -> User | None:
+    from app.auth import read_pre2fa as _read
+
+    uid = _read(request)
+    if uid is None:
+        return None
+    u = (
+        db.query(User)
+        .options(joinedload(User.conjunto))
+        .filter(User.id == uid)
+        .first()
+    )
+    if u is None or not u.active:
+        return None
+    if u.role == ROLE_SUPERADMIN:
+        return u if u.conjunto_id is None else None
+    if u.conjunto_id is None or u.conjunto is None or not u.conjunto.active:
+        return None
+    return u
+
+
+@router.get("/login/2fa", response_class=HTMLResponse)
+def login_2fa_page(request: Request, db: Session = Depends(get_db)):
+    user = _pre2fa_user(request, db)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    return templates.TemplateResponse(request, "login_2fa.html", {"user": None})
+
+
+@router.post("/login/2fa")
+def login_2fa(
+    request: Request,
+    code: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    from app import totp as _totp
+
+    verificar_limite(request, "login-2fa", 5, 300)
+    user = _pre2fa_user(request, db)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    ok = False
+    if user.totp_secret and _totp.verificar(user.totp_secret, code):
+        ok = True
+    else:
+        # código de respaldo de un solo uso
+        import hashlib
+        import json
+
+        try:
+            guardados = json.loads(user.totp_backup_hashes or "[]")
+        except ValueError:
+            guardados = []
+        h = _totp.hash_respaldo(code)
+        if h in guardados:
+            guardados.remove(h)
+            user.totp_backup_hashes = json.dumps(guardados)
+            db.commit()
+            ok = True
+            log.info("login_2fa_respaldo_usado usuario=%s", user.username)
+    if not ok:
+        registrar_intento(request, "login-2fa")
+        log.warning("login_2fa_fallido usuario=%s", user.username)
+        return templates.TemplateResponse(
+            request, "login_2fa.html", {"user": None, "error": "Código incorrecto"}
+        )
+    log.info("login_2fa_ok usuario=%s", user.username)
+    response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
+    create_session(response, user)
+    clear_pre2fa(response)
+    recordar_conjunto(response, _codigo_de(user))
+    return response
+
+
+@router.get("/login/2fa-setup", response_class=HTMLResponse)
+def login_2fa_setup_page(request: Request, db: Session = Depends(get_db)):
+    from app import totp as _totp
+
+    user = _pre2fa_user(request, db)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    if user.totp_enabled and user.totp_secret:
+        return RedirectResponse("/login/2fa", status_code=303)
+    if not user.totp_secret:
+        user.totp_secret = _totp.generar_secreto()
+        db.commit()
+    uri = _totp.uri_aprovisionamiento(user.totp_secret, etiqueta_totp(user))
+    return templates.TemplateResponse(
+        request,
+        "login_2fa_setup.html",
+        {"user": None, "qr": qr_data_uri(uri), "secreto": user.totp_secret},
+    )
+
+
+@router.post("/login/2fa-setup")
+def login_2fa_setup(
+    request: Request,
+    code: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    import json
+
+    from app import totp as _totp
+
+    verificar_limite(request, "login-2fa", 5, 300)
+    user = _pre2fa_user(request, db)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    if not user.totp_secret or not _totp.verificar(user.totp_secret, code):
+        registrar_intento(request, "login-2fa")
+        log.warning("setup_2fa_fallido usuario=%s", user.username)
+        uri = _totp.uri_aprovisionamiento(user.totp_secret or "", etiqueta_totp(user))
+        return templates.TemplateResponse(
+            request,
+            "login_2fa_setup.html",
+            {"user": None, "qr": qr_data_uri(uri), "secreto": user.totp_secret, "error": "Código incorrecto, intenta de nuevo"},
+        )
+    user.totp_enabled = True
+    respaldo = _totp.generar_respaldo()
+    user.totp_backup_hashes = json.dumps([_totp.hash_respaldo(c) for c in respaldo])
+    db.commit()
+    log.info("setup_2fa_ok usuario=%s", user.username)
+    # Los códigos solo se muestran una vez; la sesión se crea sobre esta misma
+    # respuesta (antes se creaba en un RedirectResponse que nunca se devolvía).
+    response = templates.TemplateResponse(
+        request, "login_2fa_respaldo.html", {"user": user, "codigos": respaldo}
+    )
+    create_session(response, user)
+    clear_pre2fa(response)
+    recordar_conjunto(response, _codigo_de(user))
+    return response
+
+
+@router.get("/logout")
+def logout():
+    response = RedirectResponse("/login", status_code=303)
+    destroy_session(response)
+    return response
+
+
+@router.get("/acerca", response_class=HTMLResponse)
+def acerca_page(request: Request, db: Session = Depends(get_db)):
+    """Pública: la historia, principios y cómo colaborar. Sin sesión también."""
+    user = current_user_or_none(request, db)
+    return templates.TemplateResponse(
+        request,
+        "acerca.html",
+        {"user": user, "tabs": nav_de(user.role) if user else []},
+    )
+
+
+# --- Plataforma (superadministrador) -----------------------------------------
+
+
+def _id_consulta(valor: str | None) -> int | None:
+    """Id positivo de un query param; None si falta o no es un entero válido."""
+    texto = (valor or "").strip()
+    if not (texto.isascii() and texto.isdigit()):
+        return None
+    numero = int(texto)
+    return numero if numero > 0 else None
+
+
+@router.get("/plataforma", response_class=HTMLResponse)
+def plataforma_page(
+    request: Request,
+    org: str | None = None,
+    conjunto: str | None = None,
+    user: User = Depends(require_page(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Organizaciones, conjuntos y sus administradores. Sin datos operativos.
+
+    `?org=` y `?conjunto=` dejan la recomendación para la próxima visita; solo
+    se guardan ids que existan. Sin query manda la cookie, y un id borrado se
+    ignora sin romper la página."""
+    organizaciones = db.query(Organization).order_by(Organization.name).all()
+    cuentas_admin = (
+        db.query(User)
+        .filter(User.role == "admin", User.conjunto_id.isnot(None))
+        .order_by(User.username)
+        .all()
+    )
+    admins_por_conjunto: dict[int, list[User]] = {}
+    for cuenta in cuentas_admin:
+        admins_por_conjunto.setdefault(cuenta.conjunto_id, []).append(cuenta)
+    ids_admin = [cuenta.id for cuenta in cuentas_admin]
+    invitaciones = (
+        {i.user_id: i for i in db.query(Invitation).filter(Invitation.user_id.in_(ids_admin)).all()}
+        if ids_admin
+        else {}
+    )
+    ahora = utcnow()
+    conjuntos_por_org: dict[int, list[dict]] = {}
+    org_por_conjunto: dict[int, int] = {}
+    for fila_conjunto in db.query(Conjunto).order_by(Conjunto.name).all():
+        org_por_conjunto[fila_conjunto.id] = fila_conjunto.organization_id
+        pendientes = []
+        for cuenta in admins_por_conjunto.get(fila_conjunto.id, []):
+            inv = invitaciones.get(cuenta.id)
+            viva = inv is not None and inv.used_at is None and inv.revoked_at is None
+            pendientes.append(
+                {
+                    "u": cuenta,
+                    "invitacion": inv,
+                    "pendiente": viva and inv.expires_at > ahora,
+                    "vencida": viva and inv.expires_at <= ahora,
+                }
+            )
+        conjuntos_por_org.setdefault(fila_conjunto.organization_id, []).append(
+            {"c": fila_conjunto, "admins": pendientes}
+        )
+    vista = []
+    totales = {"organizaciones": 0, "conjuntos": 0, "pendientes": 0}
+    for fila_org in organizaciones:
+        conjuntos = conjuntos_por_org.get(fila_org.id, [])
+        admins_org = pendientes_org = 0
+        for fila_conjunto in conjuntos:
+            fila_conjunto["n_admins"] = len(fila_conjunto["admins"])
+            fila_conjunto["n_pendientes"] = sum(
+                1 for fila_admin in fila_conjunto["admins"] if fila_admin["pendiente"]
+            )
+            # Los textos de búsqueda se normalizan una vez aquí: el filtro del
+            # cliente solo compara, no recorre ni normaliza cada fila por tecla.
+            fila_conjunto["buscar"] = _texto_busqueda(
+                fila_conjunto["c"].name,
+                fila_conjunto["c"].code,
+                *(fila_admin["u"].username for fila_admin in fila_conjunto["admins"]),
+            )
+            admins_org += fila_conjunto["n_admins"]
+            pendientes_org += fila_conjunto["n_pendientes"]
+        vista.append(
+            {
+                "o": fila_org,
+                "conjuntos": conjuntos,
+                "n_conjuntos": len(conjuntos),
+                "n_admins": admins_org,
+                "n_pendientes": pendientes_org,
+                "buscar": _texto_busqueda(fila_org.name),
+            }
+        )
+        totales["organizaciones"] += 1
+        totales["conjuntos"] += len(conjuntos)
+        totales["pendientes"] += pendientes_org
+    orgs_por_id = {fila_org.id: fila_org for fila_org in organizaciones}
+    org_consulta = _id_consulta(org)
+    conjunto_consulta = _id_consulta(conjunto)
+    org_valida_query = org_consulta if org_consulta in orgs_por_id else None
+    conjunto_valido_query = (
+        conjunto_consulta if conjunto_consulta in org_por_conjunto else None
+    )
+    if (
+        org_valida_query is not None
+        and conjunto_valido_query is not None
+        and org_por_conjunto[conjunto_valido_query] != org_valida_query
+    ):
+        # Un conjunto de otra organización no se guarda junto a esta.
+        conjunto_valido_query = None
+
+    org_recomendada = org_valida_query
+    conjunto_recomendado = conjunto_valido_query
+    if org_recomendada is None and conjunto_recomendado is not None:
+        org_recomendada = org_por_conjunto[conjunto_recomendado]
+    if org_recomendada is None:
+        org_cookie = leer_id_plataforma(request, PLATAFORMA_ORG_COOKIE)
+        org_recomendada = org_cookie if org_cookie in orgs_por_id else None
+    if conjunto_recomendado is None:
+        conjunto_cookie = leer_id_plataforma(request, PLATAFORMA_CONJUNTO_COOKIE)
+        if conjunto_cookie in org_por_conjunto:
+            conjunto_recomendado = conjunto_cookie
+            if org_recomendada is None:
+                org_recomendada = org_por_conjunto[conjunto_cookie]
+    if (
+        conjunto_recomendado is not None
+        and org_por_conjunto[conjunto_recomendado] != org_recomendada
+    ):
+        # El conjunto recomendado siempre pertenece a la organización abierta.
+        conjunto_recomendado = None
+
+    response = templates.TemplateResponse(
+        request,
+        "plataforma.html",
+        {
+            "user": user,
+            "organizaciones": vista,
+            "tabs": nav_de(ROLE_SUPERADMIN, "plataforma"),
+            "org_recomendada_id": org_recomendada,
+            "conjunto_recomendado_id": conjunto_recomendado,
+            "totales": totales,
+        },
+    )
+    if org_valida_query is not None or conjunto_valido_query is not None:
+        # Solo el query escribe cookies: una visita sin parámetros solo lee.
+        org_guardada = org_recomendada if org_recomendada in orgs_por_id else None
+        recordar_plataforma(response, org_guardada, conjunto_valido_query)
+    return response
+
+
+def _texto_busqueda(*partes: str) -> str:
+    """Clave de búsqueda sin mayúsculas ni tildes para filtrar en el cliente.
+
+    Debe coincidir con normalizarBusqueda() de plataforma.js: NFKD y minúsculas,
+    sin casefold (casefold convierte «ß» en «ss» y el cliente no)."""
+    texto = " ".join(" ".join((parte or "").split()) for parte in partes if parte)
+    return "".join(
+        caracter
+        for caracter in unicodedata.normalize("NFKD", texto).lower()
+        if not unicodedata.combining(caracter)
+    )
+
+
+def _invitacion_valida(db: Session, token: str) -> Invitation | None:
+    """Invitación usable ahora: sin usar, vigente, de un admin en un conjunto activo."""
+    if not token:
+        return None
+    inv = (
+        db.query(Invitation)
+        .filter(Invitation.token_hash == hashlib.sha256(token.encode()).hexdigest())
+        .first()
+    )
+    if inv is None or inv.used_at is not None or inv.revoked_at is not None:
+        return None
+    if inv.expires_at <= utcnow():
+        return None
+    cuenta = inv.user
+    if cuenta is None or cuenta.role != "admin" or cuenta.conjunto_id is None:
+        return None
+    if cuenta.active:
+        # Quien ya puede entrar no necesita definir clave por enlace.
+        return None
+    conjunto_actual = cuenta.conjunto
+    if conjunto_actual is None or not conjunto_actual.active:
+        return None
+    return inv
+
+
+def _contexto_invitacion(inv: Invitation | None, token: str, error: str | None = None) -> dict:
+    return {
+        "user": None,
+        "tabs": [],
+        "token": token,
+        "invitacion": inv,
+        "conjunto": inv.user.conjunto if inv else None,
+        "username": inv.user.username if inv else "",
+        "error": error,
+    }
+
+
+@router.get("/invitacion/{token}", response_class=HTMLResponse)
+def invitacion_page(request: Request, token: str, db: Session = Depends(get_db)):
+    inv = _invitacion_valida(db, token)
+    if inv is None:
+        return templates.TemplateResponse(
+            request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
+        )
+    return templates.TemplateResponse(request, "invitacion.html", _contexto_invitacion(inv, token))
+
+
+@router.post("/invitacion/{token}")
+def invitacion_aceptar(
+    request: Request,
+    token: str,
+    clave: str = Form(...),
+    repetir: str = Form(...),
+    db: Session = Depends(get_db),
+):
+    """Define la clave del admin invitado. Sin auto-login: pasa por 2FA."""
+    verificar_limite(request, "invitacion", 10, 600)
+    inv = _invitacion_valida(db, token)
+    if inv is None:
+        return templates.TemplateResponse(
+            request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
+        )
+    if len(clave.encode()) < 8:
+        error = "La clave debe tener al menos 8 caracteres"
+    elif len(clave.encode()) > 72:
+        error = "La clave no puede superar 72 bytes"
+    elif clave != repetir:
+        error = "Las claves no coinciden"
+    else:
+        error = None
+    if error:
+        registrar_intento(request, "invitacion")
+        return templates.TemplateResponse(
+            request, "invitacion.html", _contexto_invitacion(inv, token, error)
+        )
+    cuenta = inv.user
+    codigo = cuenta.conjunto.code
+    usuario_login = cuenta.username
+    # Dos UPDATE condicionales: la invitación solo se reclama si sigue libre y
+    # la cuenta solo se activa si sigue pendiente. Si dos envíos compiten, o si
+    # la desactivaron mientras tanto, uno falla y el enlace no se reutiliza.
+    reclamada = (
+        db.query(Invitation)
+        .filter(
+            Invitation.id == inv.id,
+            Invitation.used_at.is_(None),
+            Invitation.revoked_at.is_(None),
+        )
+        .update({Invitation.used_at: utcnow()}, synchronize_session="fetch")
+    )
+    if not reclamada:
+        db.rollback()
+        return templates.TemplateResponse(
+            request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
+        )
+    activada = (
+        db.query(User)
+        .filter(User.id == inv.user_id, User.active.is_(False))
+        .update(
+            {
+                User.password_hash: hash_password(clave),
+                User.active: True,
+                User.totp_secret: None,
+                User.totp_enabled: False,
+                User.totp_backup_hashes: None,
+            },
+            synchronize_session="fetch",
+        )
+    )
+    if not activada:
+        db.rollback()
+        return templates.TemplateResponse(
+            request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
+        )
+    db.commit()
+    log.info("invitacion_aceptada usuario=%s conjunto=%s", usuario_login, codigo)
+    return RedirectResponse(
+        f"/login?{urlencode({'conjunto': codigo, 'usuario': usuario_login})}", status_code=303
+    )
+
+
+# --- Residente ---------------------------------------------------------------
+
+
+@router.get("/residente", response_class=HTMLResponse)
+def residente_page(
+    request: Request,
+    user: User = Depends(require_page("residente")),
+    pagina_v: str = "1",
+    pagina_p: str = "1",
+    db: Session = Depends(get_db),
+):
+    visits, v_ant, v_sig = paginar(
+        db.query(Visit).filter(Visit.resident_id == user.id).order_by(Visit.id.desc()),
+        _pagina(pagina_v),
+        25,
+    )
+    pkgs, p_ant, p_sig = paginar(
+        db.query(Package).filter(Package.resident_id == user.id).order_by(Package.id.desc()),
+        _pagina(pagina_p),
+        25,
+    )
+    paquetes = []
+    for p in pkgs:
+        en_porteria = p.status == "en_porteria"
+        paquetes.append(
+            {
+                "p": p,
+                "photo": (
+                    f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
+                    if en_porteria and p.photo
+                    else None
+                ),
+                "qr": qr_data_uri(sign_package(p.uuid)) if en_porteria else None,
+            }
+        )
+    pendientes = (
+        db.query(Package)
+        .filter(Package.resident_id == user.id, Package.status == "en_porteria")
+        .count()
+    )
+    # recordatorio en tiempo real: se calcula al cargar con lo que hay hoy
+    aviso = texto_recordatorio_paquetes(db, user.id)
+    return templates.TemplateResponse(
+        request,
+        "residente.html",
+        {
+            "user": user,
+            "visits": visits,
+            "paquetes": paquetes,
+            "pendientes": pendientes,
+            "aviso": aviso,
+            "pager_v": pager(_pagina(pagina_v), v_ant, v_sig, "/residente", {}, "pagina_v"),
+            "pager_p": pager(_pagina(pagina_p), p_ant, p_sig, "/residente", {}, "pagina_p"),
+            "tabs": [],
+        },
+    )
+
+
+# --- Guarda · Ingresos -------------------------------------------------------
+
+
+@router.get("/guarda", response_class=HTMLResponse)
+def guarda_page(
+    request: Request,
+    user: User = Depends(require_page("guarda")),
+    pagina_h: str = "1",
+    pagina_a: str = "1",
+    q_activas: str = "",
+    db: Session = Depends(get_db),
+):
+    today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
+    start_utc, _ = day_window_utc(today_local)
+    ingresos, h_ant, h_sig = paginar(
+        db.query(Visit)
+        .filter(
+            Visit.conjunto_id == user.conjunto_id,
+            Visit.entry_at.isnot(None),
+            Visit.entry_at >= start_utc,
+        )
+        .order_by(Visit.entry_at.desc()),
+        _pagina(pagina_h),
+        50,
+    )
+
+    # Visitas activas: dentro del edificio y con QR aún vigente
+    activas_q = db.query(Visit).filter(
+        Visit.conjunto_id == user.conjunto_id,
+        Visit.status == "dentro",
+        Visit.expires_at > utcnow(),
+    )
+    q_a = q_activas.strip()
+    if q_a:
+        activas_q = activas_q.filter(Visit.visitor_name.ilike(f"%{q_a}%"))
+    activas, a_ant, a_sig = paginar(activas_q.order_by(Visit.entry_at.desc()), _pagina(pagina_a), 25)
+
+    return templates.TemplateResponse(
+        request,
+        "guarda.html",
+        {
+            "user": user,
+            "visits": ingresos,
+            "names": name_map(db, list(ingresos) + list(activas), user.conjunto_id),
+            "activas": activas,
+            "f_q_activas": q_activas,
+            "editables": {v.uuid for v in list(ingresos) + list(activas) if editable_visita(v, user.id)},
+            "editados": editados_en(db, {v.uuid for v in list(ingresos) + list(activas)}, user.conjunto_id),
+            "pager_h": pager(_pagina(pagina_h), h_ant, h_sig, "/guarda", {}, "pagina_h"),
+            "pager_a": pager(_pagina(pagina_a), a_ant, a_sig, "/guarda", {"q_activas": q_a}, "pagina_a"),
+            "tabs": nav_de("guarda", "ingresos"),
+        },
+    )
+
+
+# --- Guarda · Paquetes -------------------------------------------------------
+
+
+@router.get("/guarda/paquetes", response_class=HTMLResponse)
+def guarda_paquetes_page(
+    request: Request,
+    user: User = Depends(require_page("guarda")),
+    pagina: str = "1",
+    pagina_e: str = "1",
+    q: str = "",
+    db: Session = Depends(get_db),
+):
+    guia_q = q.strip()[:40]
+    today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
+    start_utc, _ = day_window_utc(today_local)
+    pend_query = db.query(Package).filter(
+        Package.conjunto_id == user.conjunto_id, Package.status == "en_porteria"
+    )
+    ent_query = db.query(Package).filter(
+        Package.conjunto_id == user.conjunto_id,
+        Package.delivered_at.isnot(None),
+        Package.delivered_at >= start_utc,
+    )
+    if guia_q:
+        pend_query = pend_query.filter(Package.numero_guia.ilike(f"%{guia_q.upper()}%"))
+        ent_query = ent_query.filter(Package.numero_guia.ilike(f"%{guia_q.upper()}%"))
+    pendientes, p_ant, p_sig = paginar(
+        pend_query.order_by(Package.created_at.desc()),
+        _pagina(pagina),
+        50,
+    )
+    entregados_hoy, e_ant, e_sig = paginar(
+        ent_query.order_by(Package.delivered_at.desc()),
+        _pagina(pagina_e),
+        50,
+    )
+    pend_items = paquetes_con_nombres(db, pendientes, user.conjunto_id)
+    ent_items = paquetes_con_nombres(db, entregados_hoy, user.conjunto_id)
+    return templates.TemplateResponse(
+        request,
+        "guarda_paquetes.html",
+        {
+            "user": user,
+            "pendientes": pend_items,
+            "entregados_hoy": ent_items,
+            "q": guia_q,
+            "editables": {i["p"].uuid for i in pend_items + ent_items if editable_paquete(i["p"], user.id)},
+            "editados": editados_en(db, {i["p"].uuid for i in pend_items + ent_items}, user.conjunto_id),
+            "pager_p": pager(_pagina(pagina), p_ant, p_sig, "/guarda/paquetes", {"q": guia_q}, "pagina"),
+            "pager_e": pager(_pagina(pagina_e), e_ant, e_sig, "/guarda/paquetes", {"q": guia_q}, "pagina_e"),
+            "tabs": nav_de("guarda", "paquetes"),
+        },
+    )
+
+
+# --- Piscina -----------------------------------------------------------------
+
+
+@router.get("/piscina", response_class=HTMLResponse)
+def piscina_page(
+    request: Request,
+    user: User = Depends(require_page("piscina")),
+    pagina_a: str = "1",
+    pagina_h: str = "1",
+    q: str = "",
+    db: Session = Depends(get_db),
+):
+    abiertos = db.query(PoolAccess).filter(
+        PoolAccess.conjunto_id == user.conjunto_id, PoolAccess.exit_at.is_(None)
+    )
+    if q.strip():
+        texto = q.strip()[:60]
+        condiciones = []
+        destino = parse_torre_apto(texto)
+        if destino:
+            torre, apto = destino
+            condiciones.append(and_(PoolAccess.tower == torre, PoolAccess.apartment.ilike(apto)))
+        for token in [t for t in texto.split() if not t.isdigit()][:10]:
+            like = f"%{token}%"
+            por_nombre = or_(PoolAccess.menor_nombre.ilike(like), PoolAccess.invitado_nombre.ilike(like))
+            rids = [
+                u.id
+                for u in db.query(User.id)
+                .filter(
+                    User.conjunto_id == user.conjunto_id,
+                    User.role == "residente",
+                    or_(User.nombres.ilike(like), User.apellidos.ilike(like), User.username.ilike(like)),
+                )
+                .all()
+            ]
+            condiciones.append(or_(por_nombre, PoolAccess.resident_id.in_(rids)) if rids else por_nombre)
+        if condiciones:
+            abiertos = abiertos.filter(or_(*condiciones))
+        else:
+            abiertos = abiertos.filter(false())  # número sin su par (torre o apto solo): sin resultados
+    activos, a_ant, a_sig = paginar(abiertos.order_by(PoolAccess.entry_at.desc()), _pagina(pagina_a), 25)
+
+    today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
+    start_utc, _ = day_window_utc(today_local)
+    hoy, h_ant, h_sig = paginar(
+        db.query(PoolAccess)
+        .filter(PoolAccess.conjunto_id == user.conjunto_id, PoolAccess.entry_at >= start_utc)
+        .order_by(PoolAccess.entry_at.desc()),
+        _pagina(pagina_h),
+        50,
+    )
+
+    etiquetas = etiquetas_piscina(db, list(activos) + list(hoy), user.conjunto_id)
+    return templates.TemplateResponse(
+        request,
+        "piscina.html",
+        {
+            "user": user,
+            "activos": activos,
+            "hoy": hoy,
+            "etiquetas": etiquetas,
+            "f_q": q,
+            "pager_a": pager(_pagina(pagina_a), a_ant, a_sig, "/piscina", {"q": q}, "pagina_a"),
+            "pager_h": pager(_pagina(pagina_h), h_ant, h_sig, "/piscina", {}, "pagina_h"),
+            "tabs": nav_de("piscina", "piscina"),
+        },
+    )
+
+
+# --- Admin · Inicio (dashboard) ----------------------------------------------
+
+
+@router.get("/admin", response_class=HTMLResponse)
+def admin_page(
+    request: Request,
+    user: User = Depends(require_page("admin")),
+    db: Session = Depends(get_db),
+):
+    today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
+    start_utc, _ = day_window_utc(today_local)
+    cid = user.conjunto_id
+    stats = {
+        "hoy": db.query(Visit)
+        .filter(Visit.conjunto_id == cid, Visit.entry_at.isnot(None), Visit.entry_at >= start_utc)
+        .count(),
+        "dentro": db.query(Visit).filter(Visit.conjunto_id == cid, Visit.status == "dentro").count(),
+        "pendientes": db.query(Visit).filter(Visit.conjunto_id == cid, Visit.status == "pendiente").count(),
+        "paquetes": db.query(Package).filter(Package.conjunto_id == cid, Package.status == "en_porteria").count(),
+        "sin_residente": db.query(Package)
+        .filter(Package.conjunto_id == cid, Package.tercero.is_(True), Package.status == "en_porteria")
+        .count(),
+        "sin_confirmar": db.query(Package).filter(Package.conjunto_id == cid, Package.status == "entregado").count(),
+        "activos": db.query(User).filter(User.conjunto_id == cid, User.active.is_(True)).count(),
+        "piscina": db.query(PoolAccess).filter(PoolAccess.conjunto_id == cid, PoolAccess.exit_at.is_(None)).count(),
+    }
+    return templates.TemplateResponse(
+        request,
+        "admin.html",
+        {
+            "user": user,
+            "stats": stats,
+            "fecha_hoy": today_local.isoformat(),
+            "tabs": nav_de("admin", "inicio"),
+            "whatsapp_habilitado": bool(user.conjunto and user.conjunto.whatsapp_habilitado),
+            "whatsapp_configurado": recordatorios.adaptadores_actuales()[recordatorios.CANAL_WHATSAPP].configurado,
+        },
+    )
+
+
+@router.get("/cuenta", response_class=HTMLResponse)
+def cuenta_page(
+    request: Request,
+    user: User = Depends(require_page("admin", "guarda", "residente", ROLE_SUPERADMIN)),
+):
+    """Mi cuenta: celular propio y cambio de clave, para todos los roles."""
+    return templates.TemplateResponse(
+        request,
+        "cuenta.html",
+        {"user": user, "tabs": nav_de(user.role, "")},
+    )
+
+
+# --- Admin · Cuentas ---------------------------------------------------------
+
+
+@router.get("/admin/cuentas", response_class=HTMLResponse)
+def admin_cuentas_page(
+    request: Request,
+    user: User = Depends(require_page("admin")),
+    q: str = "",
+    rol: str = "",
+    estado: str = "",
+    pagina: str = "1",
+    db: Session = Depends(get_db),
+):
+    query = db.query(User).filter(User.conjunto_id == user.conjunto_id).order_by(User.role, User.username)
+    if q.strip():
+        for token in q.strip().split():
+            like = f"%{token}%"
+            query = query.filter(
+                or_(
+                    User.username.ilike(like),
+                    User.nombres.ilike(like),
+                    User.apellidos.ilike(like),
+                    User.celular.ilike(like),
+                    User.email.ilike(like),
+                    User.tower.ilike(like),
+                    User.apartment.ilike(like),
+                )
+            )
+    if rol in ROLES:
+        query = query.filter(User.role == rol)
+    if estado == "activa":
+        query = query.filter(User.active.is_(True))
+    elif estado == "inactiva":
+        query = query.filter(User.active.is_(False))
+    total = query.count()
+    users, u_ant, u_sig = paginar(query, _pagina(pagina), 50)
+    return templates.TemplateResponse(
+        request,
+        "admin_cuentas.html",
+        {
+            "user": user,
+            "users": users,
+            "f_q": q,
+            "f_rol": rol,
+            "f_estado": estado,
+            "total": total,
+            "pager_u": pager(_pagina(pagina), u_ant, u_sig, "/admin/cuentas", {"q": q, "rol": rol, "estado": estado}, "pagina"),
+            "tabs": nav_de("admin", "cuentas"),
+        },
+    )
+
+
+# --- Admin · Historial (unificado, con filtros adaptables) --------------------
+
+
+@router.get("/admin/historial", response_class=HTMLResponse)
+def admin_historial_page(
+    request: Request,
+    user: User = Depends(require_page("admin")),
+    tipo: str = "ambos",
+    fecha: str = "",
+    estado: str = "",
+    tercero: str = "",
+    q: str = "",
+    torre: str = "",
+    apto: str = "",
+    pagina_v: str = "1",
+    pagina_p: str = "1",
+    pagina_ed: str = "1",
+    pagina_s: str = "1",
+    db: Session = Depends(get_db),
+):
+    if tipo not in ("ingresos", "paquetes", "ambos", "piscina"):
+        tipo = "ambos"
+    ver_ingresos = tipo in ("ingresos", "ambos")
+    ver_paquetes = tipo in ("paquetes", "ambos")
+    ver_piscina = tipo == "piscina"
+
+    # un estado pertenece a un solo dominio: si se filtra por él, el otro dominio no aplica
+    if estado:
+        if estado in VISIT_STATUS and estado not in PACKAGE_STATUS:
+            ver_paquetes = False
+        if estado in PACKAGE_STATUS and estado not in VISIT_STATUS:
+            ver_ingresos = False
+    if not ver_paquetes:
+        tercero = ""  # sin bloque de paquetes el filtro no aplica ni debe viajar en la URL
+
+    fecha_dia = None
+    if fecha:
+        try:
+            fecha_dia = datetime.strptime(fecha, "%Y-%m-%d").date()
+        except ValueError:
+            fecha_dia = None
+
+    visits = []
+    pager_ingresos = pager(1, False, False, "/admin/historial", {}, "pagina_v")
+    if ver_ingresos:
+        query = db.query(Visit).filter(Visit.conjunto_id == user.conjunto_id).order_by(Visit.id.desc())
+        if fecha_dia:
+            start_utc, end_utc = day_window_utc(fecha_dia)
+            query = query.filter(Visit.entry_at.isnot(None), Visit.entry_at >= start_utc, Visit.entry_at <= end_utc)
+        if estado and estado in VISIT_STATUS:
+            query = query.filter(Visit.status == estado)
+        if q.strip():
+            for token in q.strip().split():
+                like = f"%{token}%"
+                query = query.filter(or_(Visit.visitor_name.ilike(like), Visit.subject.ilike(like)))
+        if torre.strip():
+            query = query.filter(Visit.tower == torre.strip().upper())
+        if apto.strip():
+            query = query.filter(Visit.apartment == apto.strip())
+        visits, v_ant, v_sig = paginar(query, _pagina(pagina_v), 50)
+        pager_ingresos = pager(_pagina(pagina_v), v_ant, v_sig, "/admin/historial", {"tipo": tipo, "fecha": fecha, "estado": estado, "q": q, "torre": torre, "apto": apto}, "pagina_v")
+
+    pkgs = []
+    pager_paquetes = pager(1, False, False, "/admin/historial", {}, "pagina_p")
+    if ver_paquetes:
+        query = db.query(Package).filter(Package.conjunto_id == user.conjunto_id).order_by(Package.id.desc())
+        if fecha_dia:
+            start_utc, end_utc = day_window_utc(fecha_dia)
+            query = query.filter(Package.created_at >= start_utc, Package.created_at <= end_utc)
+        if estado and estado in PACKAGE_STATUS:
+            query = query.filter(Package.status == estado)
+        if tercero == "1":
+            query = query.filter(Package.tercero.is_(True))
+        if q.strip():
+            for token in q.strip().split():
+                like = f"%{token}%"
+                query = query.filter(
+                    or_(
+                        Package.nombre_tercero.ilike(like),
+                        Package.description.ilike(like),
+                        Package.short_code.ilike(like),
+                        Package.numero_guia.ilike(like),
+                    )
+                )
+        if torre.strip():
+            query = query.filter(Package.tower == torre.strip().upper())
+        if apto.strip():
+            query = query.filter(Package.apartment == apto.strip())
+        pkgs, p_ant, p_sig = paginar(query, _pagina(pagina_p), 50)
+        pager_paquetes = pager(_pagina(pagina_p), p_ant, p_sig, "/admin/historial", {"tipo": tipo, "fecha": fecha, "estado": estado, "tercero": tercero, "q": q, "torre": torre, "apto": apto}, "pagina_p")
+
+    paquetes_hist = paquetes_con_nombres(db, pkgs, user.conjunto_id) if pkgs else []
+    uids = {v.uuid for v in visits} | {i["p"].uuid for i in paquetes_hist}
+    editados = editados_en(db, uids, user.conjunto_id)
+
+    filas_piscina = []
+    pager_piscina = pager(1, False, False, "/admin/historial", {}, "pagina_s")
+    if ver_piscina:
+        query = db.query(PoolAccess).filter(PoolAccess.conjunto_id == user.conjunto_id).order_by(PoolAccess.id.desc())
+        if fecha_dia:
+            start_utc, end_utc = day_window_utc(fecha_dia)
+            query = query.filter(PoolAccess.entry_at >= start_utc, PoolAccess.entry_at <= end_utc)
+        if torre.strip():
+            query = query.filter(PoolAccess.tower == torre.strip().upper())
+        if apto.strip():
+            query = query.filter(PoolAccess.apartment == apto.strip())
+        if q.strip():
+            for token in q.strip().split():
+                like = f"%{token}%"
+                rids = [
+                    u.id
+                    for u in db.query(User)
+                    .filter(
+                        User.conjunto_id == user.conjunto_id,
+                        User.role == "residente",
+                        or_(User.nombres.ilike(like), User.apellidos.ilike(like), User.username.ilike(like)),
+                    )
+                    .all()
+                ]
+                conds = [PoolAccess.menor_nombre.ilike(like), PoolAccess.invitado_nombre.ilike(like)]
+                if rids:
+                    conds.append(PoolAccess.resident_id.in_(rids))
+                query = query.filter(or_(*conds))
+        filas_piscina, s_ant, s_sig = paginar(query, _pagina(pagina_s), 50)
+        pager_piscina = pager(
+            _pagina(pagina_s), s_ant, s_sig, "/admin/historial",
+            {"tipo": tipo, "fecha": fecha, "estado": estado, "q": q, "torre": torre, "apto": apto}, "pagina_s",
+        )
+
+    # Control de ediciones: qué cambió, quién y cuándo
+    logs, ed_ant, ed_sig = paginar(
+        db.query(EditLog).filter(EditLog.conjunto_id == user.conjunto_id).order_by(EditLog.id.desc()),
+        _pagina(pagina_ed),
+        25,
+    )
+    pager_ed = pager(_pagina(pagina_ed), ed_ant, ed_sig, "/admin/historial", {"tipo": tipo}, "pagina_ed")
+    l_uuids = {l.entity_uuid for l in logs}
+    v_map = (
+        {
+            v.uuid: v.visitor_name
+            for v in db.query(Visit).filter(Visit.conjunto_id == user.conjunto_id, Visit.uuid.in_(l_uuids))
+        }
+        if l_uuids
+        else {}
+    )
+    pkgs_map = (
+        {
+            p.uuid: p
+            for p in db.query(Package).filter(Package.conjunto_id == user.conjunto_id, Package.uuid.in_(l_uuids))
+        }
+        if l_uuids
+        else {}
+    )
+    uid_residentes = {p.resident_id for p in pkgs_map.values() if not p.tercero and p.resident_id}
+    res_map = (
+        {
+            u.id: u.nombre_completo
+            for u in db.query(User).filter(User.conjunto_id == user.conjunto_id, User.id.in_(uid_residentes))
+        }
+        if uid_residentes
+        else {}
+    )
+    cuentas_map = (
+        {
+            u.username: u.nombre_completo
+            for u in db.query(User).filter(User.conjunto_id == user.conjunto_id, User.username.in_(l_uuids))
+        }
+        if l_uuids
+        else {}
+    )
+    # Las ediciones del propio conjunto (código, nombre, estado) las hace la
+    # plataforma; el admin las ve etiquetadas con el nombre del conjunto.
+    ids_conjunto = {
+        int(log.entity_uuid)
+        for log in logs
+        if log.entity_type == "conjunto" and log.entity_uuid.isdigit()
+    }
+    conjuntos_map = (
+        {c.id: c.name for c in db.query(Conjunto).filter(Conjunto.id.in_(ids_conjunto))} if ids_conjunto else {}
+    )
+
+    def _etiqueta_paquete(p: Package) -> str:
+        if p.tercero:
+            nombre = p.nombre_tercero or "sin nombre en la etiqueta"
+            sufijo = "no registrado"
+        else:
+            nombre = res_map.get(p.resident_id) or "residente sin asignar"
+            sufijo = f"código {p.short_code}" if p.short_code else "sin código"
+        return f"Paquete de {nombre} ({sufijo})"
+
+    def _etiqueta_log(l: EditLog) -> str:
+        if l.entity_type == "usuario":
+            return f"Cuenta de {l.entity_uuid} — {cuentas_map.get(l.entity_uuid, '?')}"
+        if l.entity_type == "conjunto":
+            try:
+                cid = int(l.entity_uuid)
+            except (TypeError, ValueError):
+                return "Conjunto"
+            return f"Conjunto {conjuntos_map.get(cid, f'#{cid}')}"
+        if l.entity_uuid in v_map:
+            return "Visita de " + v_map[l.entity_uuid]
+        if l.entity_uuid in pkgs_map:
+            return _etiqueta_paquete(pkgs_map[l.entity_uuid])
+        return "—"
+
+    labels = {l.entity_uuid: _etiqueta_log(l) for l in logs}
+
+    return templates.TemplateResponse(
+        request,
+        "admin_historial.html",
+        {
+            "user": user,
+            "tipo": tipo,
+            "ver_ingresos": ver_ingresos,
+            "ver_paquetes": ver_paquetes,
+            "visits": visits,
+            "names": name_map(db, visits, user.conjunto_id) if visits else {},
+            "paquetes_hist": paquetes_hist,
+            "pager_ingresos": pager_ingresos,
+            "pager_paquetes": pager_paquetes,
+            "ver_piscina": ver_piscina,
+            "filas_piscina": filas_piscina,
+            "etiquetas_piscina": etiquetas_piscina(db, filas_piscina, user.conjunto_id) if filas_piscina else {},
+            "pager_piscina": pager_piscina,
+            "editados": editados,
+            "logs": logs,
+            "labels": labels,
+            "pager_ed": pager_ed,
+            "f_fecha": fecha,
+            "f_estado": estado,
+            "f_tercero": tercero,
+            "f_q": q,
+            "f_torre": torre,
+            "f_apto": apto,
+            "tabs": nav_de("admin", "historial"),
+        },
+    )
+
+
+@router.get("/admin/exportar")
+def exportar_visitas(
+    user: User = Depends(require_page("admin")),
+    ingresos: str = "",
+    paquetes: str = "",
+    piscina: str = "",
+    tercero: str = "",
+    desde: str = "",
+    hasta: str = "",
+    db: Session = Depends(get_db),
+):
+    quiere_ingresos = ingresos == "1"
+    quiere_paquetes = paquetes == "1"
+    quiere_piscina = piscina == "1"
+    if not (quiere_ingresos or quiere_paquetes or quiere_piscina):
+        raise HTTPException(400, "Elige al menos una opción: ingresos, paquetes o piscina")
+
+    hoy = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
+    try:
+        d1 = datetime.strptime(desde, "%Y-%m-%d").date() if desde else hoy - timedelta(days=30)
+    except ValueError:
+        d1 = hoy - timedelta(days=30)
+    try:
+        d2 = datetime.strptime(hasta, "%Y-%m-%d").date() if hasta else hoy
+    except ValueError:
+        d2 = hoy
+    if d1 > d2:
+        d1, d2 = d2, d1
+    start_utc, end_utc = day_window_utc(d1)[0], day_window_utc(d2)[1]
+
+    wb = openpyxl.Workbook()
+    hoja_base = wb.active
+    if not quiere_ingresos:
+        wb.remove(hoja_base)  # sin hoja "Sheet" huérfana cuando se exporta solo paquetes
+    if quiere_ingresos:
+        visits = (
+            db.query(Visit)
+            .filter(
+                Visit.conjunto_id == user.conjunto_id,
+                Visit.entry_at.isnot(None),
+                Visit.entry_at >= start_utc,
+                Visit.entry_at <= end_utc,
+            )
+            .order_by(Visit.entry_at)
+            .all()
+        )
+        names = name_map(db, visits, user.conjunto_id)
+        hoja_base.title = "Ingresos"
+        hoja_base.append(
+            [
+                "Fecha entrada", "Hora entrada", "Visitante", "Identificación", "Celular", "Rol",
+                "Asunto", "Torre", "Apartamento", "Autorizó", "Estado",
+                "Hora salida", "Duración", "Registró", "Entrada manual",
+            ]
+        )
+        for v in visits:
+            entrada = v.entry_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA)
+            salida = v.exit_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if v.exit_at else None
+            dur = format_duration(v.exit_at - v.entry_at) if v.exit_at and v.entry_at else ""
+            _append_fila(
+                hoja_base,
+                [
+                    entrada.strftime("%d/%m/%Y"),
+                    entrada.strftime("%H:%M"),
+                    v.visitor_name,
+                    v.id_number or "",
+                    v.visitor_celular or "",
+                    v.visitor_role,
+                    v.subject,
+                    v.tower,
+                    v.apartment,
+                    names.get(v.resident_id, ""),
+                    v.status,
+                    salida.strftime("%H:%M") if salida else "",
+                    dur,
+                    names.get(v.entry_guard_id, ""),
+                    "sí" if v.manual else "no",
+                ]
+            )
+
+    if quiere_paquetes:
+        query_pkgs = db.query(Package).filter(
+            Package.conjunto_id == user.conjunto_id,
+            Package.created_at >= start_utc,
+            Package.created_at <= end_utc,
+        )
+        if tercero == "1":
+            query_pkgs = query_pkgs.filter(Package.tercero.is_(True))
+        pkgs = query_pkgs.order_by(Package.created_at).all()
+        ids_pkg = {p.resident_id for p in pkgs} | {p.delivered_by for p in pkgs if p.delivered_by}
+        usuarios_pkg = (
+            {
+                u.id: u
+                for u in db.query(User).filter(User.conjunto_id == user.conjunto_id, User.id.in_(ids_pkg)).all()
+            }
+            if ids_pkg
+            else {}
+        )
+        _hoja_paquetes(wb, pkgs, usuarios_pkg)
+
+    if quiere_piscina:
+        filas = (
+            db.query(PoolAccess)
+            .filter(
+                PoolAccess.conjunto_id == user.conjunto_id,
+                PoolAccess.entry_at >= start_utc,
+                PoolAccess.entry_at <= end_utc,
+            )
+            .order_by(PoolAccess.entry_at)
+            .all()
+        )
+        et = etiquetas_piscina(db, filas, user.conjunto_id)
+        ids_reg = {f.entry_guard_id for f in filas if f.entry_guard_id}
+        guardias = (
+            {
+                u.id: u.nombre_completo
+                for u in db.query(User).filter(User.conjunto_id == user.conjunto_id, User.id.in_(ids_reg)).all()
+            }
+            if ids_reg
+            else {}
+        )
+        ws = wb.create_sheet("Piscina")
+        ws.append(
+            ["Fecha", "Persona", "Tipo", "Vínculo", "Residencia", "Entrada", "Salida", "Duración", "Registró"]
+        )
+        for f in filas:
+            entrada = f.entry_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if f.entry_at else None
+            salida = f.exit_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if f.exit_at else None
+            _append_fila(
+                ws,
+                [
+                    entrada.strftime("%d/%m/%Y") if entrada else "",
+                    et.get(f.id, {}).get("persona", ""),
+                    TIPO_LABEL.get(f.persona_tipo, f.persona_tipo),
+                    et.get(f.id, {}).get("vinculo", ""),
+                    et.get(f.id, {}).get("destino", ""),
+                    entrada.strftime("%H:%M") if entrada else "",
+                    salida.strftime("%H:%M") if salida else "",
+                    format_duration(salida - entrada) if salida and entrada else "",
+                    guardias.get(f.entry_guard_id, ""),
+                ]
+            )
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="vie_{d1.isoformat()}_{d2.isoformat()}.xlsx"'},
+    )
+
+
+def _append_fila(ws, valores) -> None:
+    """Escribe una fila y marca todo texto como tal: openpyxl convierte en
+    fórmula cualquier cadena que empiece por '=' y Excel evalúa +, - y @."""
+    ws.append(valores)
+    for celda in ws[ws.max_row]:
+        if isinstance(celda.value, str):
+            celda.data_type = "s"
+
+
+def _hoja_paquetes(wb, pkgs, usuarios):
+    ws = wb.create_sheet("Paquetes")
+    ws.append(
+        [
+            "Fecha registro", "Destinatario", "Cédula", "Celular", "Torre", "Apartamento", "Número de guía",
+            "Descripción", "Estado", "Entregado", "Confirmado", "Entregó", "Método",
+        ]
+    )
+    for p in pkgs:
+        creado = p.created_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if p.created_at else None
+        entregado = p.delivered_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if p.delivered_at else None
+        confirmado = p.confirmed_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if p.confirmed_at else None
+        if p.tercero:
+            destinatario = (p.nombre_tercero or "") + " (no registrado)"
+            celular = p.tercero_celular or ""
+            torre, apto = p.tower or "", p.apartment or ""
+        else:
+            residente = usuarios.get(p.resident_id)
+            destinatario = residente.nombre_completo if residente else ""
+            celular = residente.celular if residente else ""
+            torre = residente.tower if residente else ""
+            apto = residente.apartment if residente else ""
+        cedula = p.cedula_tercero or ""
+        if p.delivered_at:
+            metodo_entrega = {
+                "qr": "QR (segura)",
+                "codigo": "código (alternativa)",
+                "busqueda": "búsqueda (alternativa)",
+            }.get(p.metodo_entrega, "sin método registrado" if p.metodo_entrega is None else "método no reconocido")
+        else:
+            metodo_entrega = ""
+        _append_fila(
+            ws,
+            [
+                creado.strftime("%d/%m/%Y %H:%M") if creado else "",
+                destinatario,
+                cedula,
+                celular,
+                torre,
+                apto,
+                p.numero_guia or "",
+                p.description or "",
+                p.status,
+                entregado.strftime("%d/%m/%Y %H:%M") if entregado else "",
+                confirmado.strftime("%d/%m/%Y %H:%M") if confirmado else "",
+                usuarios[p.delivered_by].nombre_completo if p.delivered_by and p.delivered_by in usuarios else "",
+                metodo_entrega,
+            ]
+        )

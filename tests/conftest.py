@@ -1,0 +1,81 @@
+import os
+
+os.environ["VIE_DATABASE_URL"] = "sqlite:///./test_vie.db"
+os.environ["VIE_SECRET"] = "test-secret-vie"
+os.environ["VIE_RATE_LIMIT"] = "0"  # los tests hacen muchos intentos seguidos
+os.environ["VIE_ENFORCE_ADMIN_2FA"] = "0"  # los tests generales entran sin 2FA; test_2fa.py lo activa
+# Los tests nunca abren red de notificaciones: el .env local puede tener
+# credenciales reales y un paquete registrado dispararía un correo de verdad.
+# Se dejan vacías (no pop) para que load_dotenv, que no pisa claves existentes,
+# no las reponga desde .env.
+for _variable in (
+    "VIE_SMTP_HOST",
+    "VIE_SMTP_PORT",
+    "VIE_SMTP_USER",
+    "VIE_SMTP_PASSWORD",
+    "VIE_SMTP_FROM",
+    "VIE_SMTP_TLS",
+    "VIE_WHATSAPP_SID",
+    "VIE_WHATSAPP_TOKEN",
+    "VIE_WHATSAPP_FROM",
+    "VIE_WHATSAPP_MODO",
+):
+    os.environ[_variable] = ""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.auth import hash_password
+from app.database import Base, SessionLocal, engine
+from app.main import app
+from app.models import Conjunto, Organization, User
+
+DB_FILE = "test_vie.db"
+CONJUNTO_TEST = "test"  # código del conjunto donde viven los usuarios seed
+
+
+def conjunto_test_id() -> int:
+    """Id del conjunto de los usuarios seed: todo test escribe en ese conjunto."""
+    with SessionLocal() as db:
+        conjunto = db.query(Conjunto).filter(Conjunto.code == CONJUNTO_TEST).first()
+        if conjunto is None:
+            pytest.fail(f"Falta el conjunto '{CONJUNTO_TEST}': revisa el fixture database")
+        return conjunto.id
+
+
+@pytest.fixture(scope="session", autouse=True)
+def database():
+    if os.path.exists(DB_FILE):
+        os.remove(DB_FILE)
+    Base.metadata.create_all(engine)
+    db = SessionLocal()
+    org = Organization(name="Organización Test")
+    conjunto = Conjunto(name="Conjunto Test", code=CONJUNTO_TEST, organization=org)
+    db.add_all(
+        [
+            User(username="admin1", password_hash=hash_password("clave123"), nombres="Administración", apellidos="General", role="admin", conjunto=conjunto),
+            User(username="guarda1", password_hash=hash_password("clave123"), nombres="Guarda", apellidos="de Turno", role="guarda", conjunto=conjunto),
+            User(username="residente1", password_hash=hash_password("clave123"), nombres="Residenta", apellidos="Uno", role="residente", conjunto=conjunto, tower="1", apartment="101"),
+            User(username="residente2", password_hash=hash_password("clave123"), nombres="Residente", apellidos="Dos", role="residente", conjunto=conjunto, tower="2", apartment="202"),
+        ]
+    )
+    db.commit()
+    db.close()
+    yield
+    engine.dispose()
+    if os.path.exists(DB_FILE):
+        os.remove(DB_FILE)
+
+
+@pytest.fixture
+def client():
+    return TestClient(app)
+
+
+def login(client: TestClient, username: str, password: str = "clave123", conjunto: str = CONJUNTO_TEST):
+    r = client.post(
+        "/login",
+        data={"conjunto": conjunto, "username": username, "password": password},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303, f"login de {username} en el conjunto '{conjunto}' falló con {r.status_code}"

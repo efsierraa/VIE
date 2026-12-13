@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+{% from "_metodo_entrega.html" import chip_metodo_entrega %}
+{% block title %}Historial — Administración — VIE{% endblock %}
+{% block content %}
+<h1>Historial</h1>
+
+<section class="card">
+  <div class="tipo-links">
+    <a class="small {{ 'activa' if tipo == 'ingresos' else '' }}" href="/admin/historial?tipo=ingresos&fecha={{ f_fecha }}&estado={{ f_estado }}&tercero={{ f_tercero }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Ingresos</a>
+    <a class="small {{ 'activa' if tipo == 'paquetes' else '' }}" href="/admin/historial?tipo=paquetes&fecha={{ f_fecha }}&estado={{ f_estado }}&tercero={{ f_tercero }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Paquetes</a>
+    <a class="small {{ 'activa' if tipo == 'ambos' else '' }}" href="/admin/historial?tipo=ambos&fecha={{ f_fecha }}&estado={{ f_estado }}&tercero={{ f_tercero }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Ambos</a>
+    <a class="small {{ 'activa' if tipo == 'piscina' else '' }}" href="/admin/historial?tipo=piscina&fecha={{ f_fecha }}&estado={{ f_estado }}&tercero={{ f_tercero }}&q={{ f_q }}&torre={{ f_torre }}&apto={{ f_apto }}">Piscina</a>
+  </div>
+
+  <form method="get" action="/admin/historial" class="form filters filtros-historial">
+    <input type="hidden" name="tipo" value="{{ tipo }}">
+    <div class="row">
+      <label>{{ "Fecha de entrada" if tipo != "paquetes" else "Fecha de registro" }}
+        <input type="date" name="fecha" value="{{ f_fecha }}">
+      </label>
+      <label>Torre <input name="torre" value="{{ f_torre }}" size="3"></label>
+      <label>Apartamento <input name="apto" value="{{ f_apto }}" size="5"></label>
+    </div>
+    <div class="row">
+      <label>Estado
+        <select name="estado">
+          <option value="">Todos</option>
+          {% if tipo != "paquetes" %}
+          {% for s in ["pendiente", "dentro", "finalizada", "cancelada"] %}
+          <option value="{{ s }}" {% if f_estado == s %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+          {% endif %}
+          {% if tipo != "ingresos" %}
+          {% for s in ["en_porteria", "entregado", "confirmado", "disputa", "cancelado"] %}
+          <option value="{{ s }}" {% if f_estado == s %}selected{% endif %}>{{ s.replace("_", " ") }}</option>
+          {% endfor %}
+          {% endif %}
+        </select>
+      </label>
+      <label><span id="filtro-q-label">Buscar</span>
+        <input name="q" id="filtro-q" aria-labelledby="filtro-q-label" aria-describedby="filtro-q-ayuda" value="{{ f_q }}" placeholder="Palabras a buscar">
+        <span class="campo-ayuda" id="filtro-q-ayuda">Visitante, destino, descripción o guía</span>
+      </label>
+    </div>
+    {% if tipo != "ingresos" and tipo != "piscina" %}
+    <label class="check"><input type="checkbox" name="tercero" value="1" {% if f_tercero == "1" %}checked{% endif %}> Solo paquetes de no registrados</label>
+    {% endif %}
+    <div class="row">
+      <button type="submit">Filtrar</button>
+      <a class="button secundario" href="/admin/historial">Limpiar</a>
+    </div>
+  </form>
+
+  <form method="get" action="/admin/exportar" class="form filters exportar-historial">
+    <h2>Exportar a Excel</h2>
+    <p class="hint">Marca una o varias opciones y elige el rango de fechas; se descarga un archivo Excel.</p>
+    <input type="hidden" name="tercero" value="{{ f_tercero }}">
+    <label class="check"><input type="checkbox" name="ingresos" value="1" {% if tipo != "paquetes" and tipo != "piscina" %}checked{% endif %}> Ingresos</label>
+    <label class="check"><input type="checkbox" name="paquetes" value="1" {% if tipo != "ingresos" and tipo != "piscina" %}checked{% endif %}> Paquetes</label>
+    <label class="check"><input type="checkbox" name="piscina" value="1" {% if tipo == "piscina" %}checked{% endif %}> Piscina</label>
+    <label>Desde <input type="date" name="desde"></label>
+    <label>Hasta <input type="date" name="hasta"></label>
+    <button type="submit">Exportar Excel</button>
+  </form>
+</section>
+
+{% if ver_ingresos %}
+<h2>Ingresos</h2>
+<section class="card">
+  <div class="table-wrap">
+  {% if visits %}
+  <table>
+    <thead><tr><th>Visitante</th><th>Asunto</th><th>Destino</th><th>Autorizó</th><th>Estado</th><th>Entrada</th><th>Salida</th><th>Duración</th><th>Registró</th><th><span class="solo-lector">Acciones</span></th></tr></thead>
+    <tbody>
+    {% for v in visits %}
+    <tr>
+      <td>{{ v.visitor_name }}{% if v.manual %} <span class="chip manual">manual</span>{% endif %}{% if v.uuid in editados %} <span class="chip editada">editada</span>{% endif %}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}</td>
+      <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
+      <td>T{{ v.tower }} · {{ v.apartment }}</td>
+      <td>{{ names.get(v.resident_id, "—") }}</td>
+      <td><span class="chip status-{{ v.status }}">{{ v.status }}</span></td>
+      <td>{{ v.entry_at|dt }}</td>
+      <td>{{ v.exit_at|dt }}</td>
+      <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>
+      <td>{{ names.get(v.entry_guard_id, "—") }}</td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr-hist-visita="{{ v.uuid }}">Ver QR</button> {% endif %}{% if v.manual %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">Sin ingresos que coincidan con el filtro.</p>
+  {% endif %}
+  </div>
+  {% if pager_ingresos.anterior or pager_ingresos.siguiente %}
+  <p class="paginador">
+    {% if pager_ingresos.anterior %}<a class="small" href="{{ pager_ingresos.url_anterior }}">← Anterior</a>{% endif %}
+    <span>Página {{ pager_ingresos.pagina }}</span>
+    {% if pager_ingresos.siguiente %}<a class="small" href="{{ pager_ingresos.url_siguiente }}">Siguiente →</a>{% endif %}
+  </p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if ver_paquetes %}
+<h2>Paquetes</h2>
+<section class="card">
+  <div class="table-wrap">
+  {% if paquetes_hist %}
+  <table>
+    <thead><tr><th>Paquete</th><th>Entregado a</th><th>Estado</th><th>Recibido</th><th>Entregado</th><th>Confirmado</th><th>Entregó</th><th><span class="solo-lector">Acciones</span></th></tr></thead>
+    <tbody>
+    {% for item in paquetes_hist %}
+    <tr>
+      <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><span class="observacion" title="{{ item.descripcion }}">{{ item.descripcion }}</span>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code or item.p.nombre_tercero }}">Ver imagen</a>{% else %}<br><small>Imagen borrada (30 días tras entrega)</small>{% endif %}</td>
+      <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.cedula %} · C.C. {{ item.cedula }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
+      <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.status == "entregado" and item.dias_sin_confirmar is not none %} <small class="auto">hace {{ item.dias_sin_confirmar }} día{{ "" if item.dias_sin_confirmar == 1 else "s" }} sin confirmar (auto a 30)</small>{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
+      <td>{{ item.p.created_at|dt }}</td>
+      <td>{{ item.p.delivered_at|dt }}</td>
+      <td>{{ item.p.confirmed_at|dt }}</td>
+      <td>{{ item.entrego }}</td>
+      <td>{% if item.p.status == "en_porteria" %}<button class="small" data-verqr-hist-paquete="{{ item.p.uuid }}">Ver QR</button> {% endif %}{% if item.p.tercero and item.p.status != "cancelado" %}<button class="small" data-asignar="{{ item.p.uuid }}" data-nombre="{{ item.p.nombre_tercero }}">Asignar a residente</button>{% endif %} {% if item.p.tercero and item.p.status == "en_porteria" %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">Editar</button>{% endif %} {% if item.p.status == "disputa" and not item.p.resuelta_porteria %}<button class="small" data-resolver="{{ item.p.uuid }}">Resolver disputa</button>{% if item.p.resuelta_residente %}<br><small class="auto">El residente ya aceptó</small>{% endif %}{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">Sin paquetes que coincidan con el filtro.</p>
+  {% endif %}
+  </div>
+  {% if paquetes_hist %}
+  <p class="hint">Los paquetes de no registrados pueden asignarse a un residente aunque ya se hayan entregado: queda vinculado el registro con su dueño real. Filtra Estado = <a class="small" href="/admin/historial?tipo=paquetes&estado=entregado">entregado</a> para inspeccionar los que el residente aún no confirma (se autoconfirman a los 30 días; regla en <code>docs/paquetes-confirmacion.md</code>).</p>
+  {% endif %}
+  {% if pager_paquetes.anterior or pager_paquetes.siguiente %}
+  <p class="paginador">
+    {% if pager_paquetes.anterior %}<a class="small" href="{{ pager_paquetes.url_anterior }}">← Anterior</a>{% endif %}
+    <span>Página {{ pager_paquetes.pagina }}</span>
+    {% if pager_paquetes.siguiente %}<a class="small" href="{{ pager_paquetes.url_siguiente }}">Siguiente →</a>{% endif %}
+  </p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if ver_piscina %}
+<h2>Piscina</h2>
+<section class="card">
+  <div class="table-wrap">
+  {% if filas_piscina %}
+  <table>
+    <thead><tr><th>Persona</th><th>Tipo</th><th>Vínculo</th><th>Destino</th><th>Entrada</th><th>Salida</th><th>Duración</th></tr></thead>
+    <tbody>
+    {% for f in filas_piscina %}
+    {% set e = etiquetas_piscina[f.id] %}
+    <tr>
+      <td><strong>{{ e.persona }}</strong></td>
+      <td><span class="chip tipo-{{ f.persona_tipo }}">{{ TIPO_LABEL[f.persona_tipo] }}</span></td>
+      <td>{{ e.vinculo or "—" }}</td>
+      <td>{{ e.destino }}</td>
+      <td>{{ f.entry_at|dt }}</td>
+      <td>{{ f.exit_at|dt }}</td>
+      <td>{% if f.entry_at and f.exit_at %}{{ (f.exit_at - f.entry_at)|dur }}{% else %}—{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">Sin registros de piscina que coincidan con el filtro.</p>
+  {% endif %}
+  </div>
+  {% if pager_piscina.anterior or pager_piscina.siguiente %}
+  <p class="paginador">
+    {% if pager_piscina.anterior %}<a class="small" href="{{ pager_piscina.url_anterior }}">← Anterior</a>{% endif %}
+    <span>Página {{ pager_piscina.pagina }}</span>
+    {% if pager_piscina.siguiente %}<a class="small" href="{{ pager_piscina.url_siguiente }}">Siguiente →</a>{% endif %}
+  </p>
+  {% endif %}
+</section>
+{% endif %}
+
+<h2>Control de ediciones</h2>
+<section class="card">
+  {% if logs %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Fecha</th><th>Editó</th><th>Registro</th><th>Cambios</th></tr></thead>
+    <tbody>
+    {% for l in logs %}
+    <tr>
+      <td>{{ l.creado_at|dt }}</td>
+      <td>{{ l.editor.username }}</td>
+      <td>{{ labels.get(l.entity_uuid, "—") }}</td>
+      <td><span class="observacion" title="{{ l.cambios }}">{{ l.cambios }}</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if pager_ed.anterior or pager_ed.siguiente %}
+  <p class="paginador">
+    {% if pager_ed.anterior %}<a class="small" href="{{ pager_ed.url_anterior }}">← Anterior</a>{% endif %}
+    <span>Página {{ pager_ed.pagina }}</span>
+    {% if pager_ed.siguiente %}<a class="small" href="{{ pager_ed.url_siguiente }}">Siguiente →</a>{% endif %}
+  </p>
+  {% endif %}
+  {% else %}
+  <p class="hint">No se han editado registros.</p>
+  {% endif %}
+</section>
+
+<section id="pase-historial-card" class="card hidden" role="status" aria-live="polite">
+  <button type="button" class="cerrar-tarjeta" data-cerrar="pase-historial-card" aria-label="Cerrar">✕</button>
+  <h2 id="pase-historial-titulo"></h2>
+  <div class="qr-box"><img id="pase-historial-img" alt=""></div>
+  <p class="short-code">Código: <strong id="pase-historial-codigo"></strong></p>
+  <p class="hint" id="pase-historial-nota"></p>
+  <p class="alert alerta hidden" id="pase-historial-tercero">La entrega se hace con cédula: el QR de un paquete de no registrado identifica el paquete, no es una entrega segura.</p>
+  <div class="row">
+    <button id="pase-historial-wa" type="button">Enviar por WhatsApp</button>
+    <a id="pase-historial-descargar" class="button" download="pase-vie.png">Descargar QR</a>
+  </div>
+</section>
+
+<section id="edit-visita-card" class="card hidden">
+  <button type="button" class="cerrar-tarjeta" data-cerrar="edit-visita-card" aria-label="Cerrar">✕</button>
+  <h2>Editar ingreso manual</h2>
+  <form id="edit-visita-form" class="form">
+    <div class="row">
+      <label>Nombres <input id="edit-v-nombres" required maxlength="80"></label>
+      <label>Apellidos <input id="edit-v-apellidos" required maxlength="80"></label>
+    </div>
+    <label>Asunto <input id="edit-v-asunto" required maxlength="120"></label>
+    <label>Identificación (opcional) <input id="edit-v-id" maxlength="30"></label>
+    <label>Celular del visitante (WhatsApp)
+      <input id="edit-v-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required aria-describedby="edit-v-cel-ayuda">
+      <span class="campo-ayuda" id="edit-v-cel-ayuda">Obligatorio mientras la visita esté activa; debe ser un móvil con WhatsApp.</span>
+    </label>
+    <label>Rol
+      <select id="edit-v-rol">
+        <option value="visitante">Visitante</option>
+        <option value="domiciliario">Domiciliario</option>
+      </select>
+    </label>
+    <div class="row">
+      <label>Torre <input id="edit-v-torre" required maxlength="10"></label>
+      <label>Apartamento <input id="edit-v-apto" required maxlength="10"></label>
+    </div>
+    <p class="hint">Toda edición queda registrada en el control de ediciones.</p>
+    <button type="submit">Guardar cambios</button>
+  </form>
+</section>
+
+<section id="edit-paquete-card" class="card hidden">
+  <button type="button" class="cerrar-tarjeta" data-cerrar="edit-paquete-card" aria-label="Cerrar">✕</button>
+  <h2>Editar paquete (no registrado)</h2>
+  <form id="edit-paquete-form" class="form">
+    <div class="row">
+      <label>Nombres <input id="edit-p-nombres" required maxlength="80"></label>
+      <label>Apellidos <input id="edit-p-apellidos" required maxlength="80"></label>
+    </div>
+    <div class="row">
+      <label>Torre <input id="edit-p-torre" required maxlength="10"></label>
+      <label>Apartamento <input id="edit-p-apto" required maxlength="10"></label>
+    </div>
+    <label>Número de guía (opcional) <input id="edit-p-guia" maxlength="40"></label>
+    <label>Descripción (opcional) <input id="edit-p-desc" maxlength="200"></label>
+    <label>Celular del destinatario (WhatsApp)
+      <input id="edit-p-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required>
+    </label>
+    <p class="hint">Obligatorio para enviar el QR; debe ser un móvil con WhatsApp. Un paquete anterior sin celular se completa aquí.</p>
+    <p class="hint">Toda edición queda registrada en el control de ediciones.</p>
+    <button type="submit">Guardar cambios</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ estatico('/static/js/admin_historial.js') }}" defer></script>
+{% endblock %}

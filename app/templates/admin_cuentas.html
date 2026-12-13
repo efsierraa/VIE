@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Cuentas — Administración — VIE{% endblock %}
+{% block content %}
+<h1>Cuentas</h1>
+
+<section class="card">
+  <h2>Nueva cuenta</h2>
+  <form id="user-form" class="form">
+    <div class="row">
+      <label>Nombres <input name="nombres" required></label>
+      <label>Apellidos <input name="apellidos" required></label>
+    </div>
+    <div class="row">
+      <label>Usuario <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" title="snake_case: minúsculas y dígitos, palabras separadas por un guion bajo" autocapitalize="none" spellcheck="false" placeholder="Ej: residente_301"></label>
+      <label>Clave <input name="password" type="password" required minlength="8"></label>
+    </div>
+    <label>Rol
+      <select name="role" id="role-select">
+        <option value="residente">Residente</option>
+        <option value="guarda">Guarda</option>
+        <option value="piscina">Guarda de piscina</option>
+        <option value="admin">Administración</option>
+      </select>
+    </label>
+    <div class="row" id="apt-fields">
+      <label>Torre <input name="tower" placeholder="Ej: 1"></label>
+      <label>Apartamento <input name="apartment" placeholder="Ej: 502"></label>
+    </div>
+    <div class="row">
+      <label>Celular (opcional) <input name="celular" inputmode="tel" placeholder="Ej: 300 123 4567"></label>
+      <label>Correo (opcional) <input name="email" type="email" autocomplete="email" placeholder="Ej: nombre@correo.com"></label>
+    </div>
+    <p class="hint">El celular y el correo son opcionales: se usan para los avisos de paquetes del residente.</p>
+    <button type="submit">Crear cuenta</button>
+  </form>
+</section>
+
+<details class="card">
+  <summary>Importar usuarios desde CSV</summary>
+  <p class="hint">Primera fila del archivo: <code class="bloque">nombres,<wbr>apellidos,<wbr>usuario,<wbr>clave,<wbr>rol,<wbr>torre,<wbr>apartamento</code> (puedes añadir una octava columna <code>celular</code> y una novena <code>email</code>, ambas opcionales; <code>email</code> va después de <code>celular</code>). El celular y el correo se usan para los avisos de paquetes. Roles: residente, guarda, piscina o admin. Un residente requiere torre y apartamento. Desde Excel: "Guardar como → CSV UTF-8 (delimitado por comas)". <a href="/static/ejemplo_usuarios.csv" download="ejemplo_usuarios.csv">Descargar ejemplo</a>.</p>
+  <form id="csv-form" class="form inline">
+    <input type="file" id="csv-file" accept=".csv,text/csv" required>
+    <button type="submit">Importar</button>
+  </form>
+  <div id="csv-result" role="status" aria-live="polite"></div>
+</details>
+
+<section class="card" id="cuentas">
+  <h2>Cuentas</h2>
+  <p id="cuentas-aviso" class="alert ok" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+  <form method="get" action="/admin/cuentas" class="form filters filtros-historial">
+    <div class="row">
+      <label>Buscar
+        <input name="q" value="{{ f_q }}" placeholder="Nombre, usuario, correo, celular o destino" autocomplete="off">
+      </label>
+      <label>Rol
+        <select name="rol">
+          <option value="">Todos</option>
+          {% for r in ("admin", "guarda", "residente") %}
+          <option value="{{ r }}" {% if f_rol == r %}selected{% endif %}>{{ r }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Estado
+        <select name="estado">
+          <option value="">Todas</option>
+          <option value="activa" {% if f_estado == "activa" %}selected{% endif %}>activa</option>
+          <option value="inactiva" {% if f_estado == "inactiva" %}selected{% endif %}>inactiva</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <button type="submit">Buscar</button>
+      {% if f_q or f_rol or f_estado %}<a class="button secundario" href="/admin/cuentas">Limpiar</a>{% endif %}
+    </div>
+  </form>
+  <p class="hint">Cuentas de este conjunto (<code>{{ user.conjunto.code if user.conjunto else "sin conjunto" }}</code>): {{ total }} cuenta{{ "" if total == 1 else "s" }}{% if f_q or f_rol or f_estado %} (filtrado){% endif %} · página {{ pager_u.pagina }} · destino escribe torre y apto juntos: T4 1005, 4-1005</p>
+  <div class="table-wrap">
+  {% if users %}
+  <table class="tabla-cuentas">
+    <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Torre · Apto</th><th>Contacto</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for u in users %}
+    <tr data-usuario="{{ u.username }}">
+      <td>{{ u.username }}</td>
+      <td>{{ u.nombre_completo }}</td>
+      <td><span class="chip role-{{ u.role }}">{{ u.role }}</span></td>
+      <td>{% if u.tower %}T{{ u.tower }} · {{ u.apartment }}{% else %}—{% endif %}</td>
+      <td class="contacto">
+        <div>{{ u.celular or "—" }}</div>
+        {% if u.email %}<div class="contacto-email">{{ u.email }}</div>{% endif %}
+        {% if u.role == "residente" and not u.email and not celular_para_whatsapp(u.celular) %}<span class="chip sin-canal" title="Sin correo ni celular para WhatsApp: no recibe avisos de paquetes">Sin canal de aviso</span>{% endif %}
+      </td>
+      <td>{% if u.active %}<span class="chip status-dentro">activa</span>{% else %}<span class="chip status-cancelada">inactiva</span>{% endif %}</td>
+      <td>
+        <button class="small" data-editar-cuenta="{{ u.id }}" data-usuario="{{ u.username }}" data-nombres="{{ u.nombres }}" data-apellidos="{{ u.apellidos }}" data-cel="{{ u.celular or '' }}" data-email="{{ u.email or '' }}" data-torre="{{ u.tower or '' }}" data-apto="{{ u.apartment or '' }}">Editar</button>
+        {% if u.id != user.id %}
+        <button class="small" data-reset="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">Clave</button>
+        <button class="small" data-2fa-reset="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">2FA</button>
+        <button class="small" data-toggle="{{ u.id }}">{{ "Desactivar" if u.active else "Activar" }}</button>
+        <button class="small danger" data-eliminar="{{ u.id }}" data-usuario="{{ u.username }}">Eliminar</button>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">Sin cuentas que coincidan con la búsqueda.</p>
+  {% endif %}
+  </div>
+  {% if pager_u.anterior or pager_u.siguiente %}
+  <p class="paginador">
+    {% if pager_u.anterior %}<a class="small" href="{{ pager_u.url_anterior }}">← Anterior</a>{% endif %}
+    <span>Página {{ pager_u.pagina }}</span>
+    {% if pager_u.siguiente %}<a class="small" href="{{ pager_u.url_siguiente }}">Siguiente →</a>{% endif %}
+  </p>
+  {% endif %}
+  <p class="hint">"Editar" corrige nombres, celular, correo y destino. "Clave" asigna una clave nueva (las claves guardadas no se pueden ver, solo reemplazar). "2FA" reinicia el segundo factor (pérdida de teléfono; queda en el control de ediciones). El usuario y el rol no se editan. "Eliminar" borra la cuenta solo si no tiene historial (visitas, paquetes o ediciones); si lo tiene, desactívala.</p>
+</section>
+
+<section id="edit-cuenta-card" class="card hidden">
+  <button type="button" class="cerrar-tarjeta" data-cerrar="edit-cuenta-card" aria-label="Cerrar">✕</button>
+  <h2>Editar cuenta de <span id="edit-c-usuario"></span></h2>
+  <form id="edit-cuenta-form" class="form">
+    <div class="row">
+      <label>Nombres <input id="edit-c-nombres" required maxlength="80"></label>
+      <label>Apellidos <input id="edit-c-apellidos" required maxlength="80"></label>
+    </div>
+    <div class="row">
+      <label>Celular (opcional) <input id="edit-c-cel" maxlength="20" inputmode="tel"></label>
+      <label>Correo (opcional) <input id="edit-c-email" type="email" maxlength="120" autocomplete="email" placeholder="Ej: nombre@correo.com"></label>
+    </div>
+    <div class="row">
+      <label>Torre <input id="edit-c-torre" maxlength="10"></label>
+      <label>Apartamento <input id="edit-c-apto" maxlength="10"></label>
+    </div>
+    <p class="hint">Un residente requiere torre y apartamento. El celular y el correo son opcionales y se usan para los avisos de paquetes. Toda edición queda registrada en el control de ediciones.</p>
+    <button type="submit">Guardar cambios</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ estatico('/static/js/admin.js') }}" defer></script>
+{% endblock %}
