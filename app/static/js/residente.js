@@ -44,12 +44,7 @@ function mostrarPase(j) {
     "Un solo uso.";
   const wa = document.getElementById("btn-wa");
   if (wa) {
-    if (v.visitor_celular) {
-      wa.classList.remove("hidden");
-      wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, text, "pase-vie-" + archivoCodigo + ".png");
-    } else {
-      wa.classList.add("hidden");
-    }
+    wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, text, "pase-vie-" + archivoCodigo + ".png");
   }
   const dl = document.getElementById("btn-download");
   if (dl) {

@@ -1,5 +1,5 @@
 """Celular opcional en todo el sistema: perfiles, visitas, paquetes tercero,
-visualización en tablas/historiales, Excel y el botón condicional de WhatsApp."""
+visualización en tablas/historiales, Excel y el botón de WhatsApp, que no depende de él."""
 import io
 
 from conftest import login
@@ -67,7 +67,7 @@ def test_formulario_residente_tiene_campo_celular(client):
     assert 'name="visitor_celular"' in page.text
 
 
-def test_entrada_manual_con_celular_para_whatsapp(client):
+def test_entrada_manual_con_celular_de_contacto(client):
     login(client, "guarda1")
     r = client.post(
         "/api/visits/manual",
@@ -254,13 +254,12 @@ def test_excel_incluye_columna_celular(client):
     assert encontrado
 
 
-def test_botones_whatsapp_solo_con_celular(client):
-    """La lógica condicional vive en el JS: solo con celular aparece el botón,
-    y el envío usa la hoja de compartir con imagen y texto juntos."""
+def test_botones_whatsapp_sin_celular(client):
+    """El celular no decide la visibilidad: ambos JS arman el botón siempre."""
     js = open("app/static/js/guarda_ingresos.js", encoding="utf-8").read()
-    assert "if (v.visitor_celular)" in js
+    assert "if (v.visitor_celular)" not in js
     assert "enviarPaseWhatsapp(" in js
 
     js = open("app/static/js/residente.js", encoding="utf-8").read()
-    assert "if (v.visitor_celular)" in js
+    assert "if (v.visitor_celular)" not in js
     assert "enviarPaseWhatsapp(" in js

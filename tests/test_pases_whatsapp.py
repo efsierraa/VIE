@@ -1,7 +1,8 @@
 """Pases unificados por WhatsApp: QR con leyenda incrustada + texto siempre juntos,
-botón condicional al celular, y QR de reclamo para paquetes de tercero."""
+botón disponible con o sin celular, y QR de reclamo para paquetes de tercero."""
 import base64
 import io
+import re
 
 from conftest import login
 
@@ -117,17 +118,35 @@ def test_guarda_reabre_qr_de_paquete_pendiente(client):
     assert r.status_code == 404
 
 
-def test_envio_whatsapp_condicional_al_celular(client):
-    """Solo con celular aparece el botón, y el envío usa la hoja de compartir
-    con imagen (pase con leyenda) + texto juntos — nunca a medias."""
+def _boton(html: str, ident: str) -> str:
+    match = re.search(rf'<button[^>]*\bid="{ident}"[^>]*>', html)
+    assert match, f"falta el botón {ident}"
+    return match.group(0)
+
+
+def test_boton_whatsapp_visible_sin_celular(client):
+    """Las plantillas no esconden el botón: el celular es un dato opcional."""
+    login(client, "residente1")
+    assert "hidden" not in _boton(client.get("/residente").text, "btn-wa")
+
+    login(client, "guarda1")
+    assert "hidden" not in _boton(client.get("/guarda").text, "pase-wa")
+    assert "hidden" not in _boton(client.get("/guarda/paquetes").text, "pkg-pase-wa")
+
+
+def test_whatsapp_sin_condicionar_al_celular(client):
+    """El botón se arma siempre; el envío usa la hoja de compartir con imagen
+    (pase con leyenda) + texto juntos — nunca a medias."""
     js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
-    assert "if (j.package.tercero_celular)" in js  # solo con celular
-    assert "enviarPaseWhatsapp(" in js
+    assert "if (j.package.tercero_celular)" not in js
+    assert "if (btn.dataset.cel)" not in js
+    assert js.count("enviarPaseWhatsapp(") >= 2  # registro y tarjeta de pase
     js = open("app/static/js/residente.js", encoding="utf-8").read()
-    assert "if (v.visitor_celular)" in js
+    assert "if (v.visitor_celular)" not in js
     assert "enviarPaseWhatsapp(" in js
     js = open("app/static/js/guarda_ingresos.js", encoding="utf-8").read()
-    assert "enviarPaseWhatsapp(" in js
+    assert "if (v.visitor_celular)" not in js
+    assert js.count("enviarPaseWhatsapp(") >= 2  # entrada manual y tarjeta de pase
 
     app = open("app/static/app.js", encoding="utf-8").read()
     assert "navigator.share({files: [archivo], text: texto})" in app  # imagen + texto juntos

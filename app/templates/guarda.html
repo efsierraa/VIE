@@ -75,7 +75,7 @@
     <label>Identificación (opcional) <input name="id_number"></label>
     <label>Celular (opcional)
       <input name="visitor_celular" inputmode="tel" placeholder="Ej: 300 123 4567" aria-describedby="guarda-celular-ayuda">
-      <span class="campo-ayuda" id="guarda-celular-ayuda">Activa el envío del pase por WhatsApp.</span>
+      <span class="campo-ayuda" id="guarda-celular-ayuda">Se guarda para contacto y recordatorios; no hace falta para enviar el pase.</span>
     </label>
     <label>Rol
       <select name="visitor_role">
@@ -160,7 +160,7 @@
   <p class="short-code">Código para portería: <strong id="pase-codigo"></strong></p>
   <p class="hint">Muéstralo o reenvíalo al visitante mientras la visita esté activa: el QR sirve para marcar la salida.</p>
   <div class="row">
-    <button id="pase-wa" type="button" class="hidden">Enviar por WhatsApp</button>
+    <button id="pase-wa" type="button">Enviar por WhatsApp</button>
     <a id="pase-descargar" class="button" download="pase-vie.png">Descargar QR</a>
   </div>
 </section>
