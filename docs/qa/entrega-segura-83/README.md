@@ -1,4 +1,4 @@
-# Capturas: método de entrega y diálogo sin QR (issue #83)
+# Capturas: método de entrega y diálogos de confirmación (issue #83)
 
 Comprobación a 390 × 844 y 610 × 844 (CSS) en Chrome headless, sobre una copia de
 `vie_demo.db` con los conjuntos Norte, Sur y Centro. Se usaron `guarda_norte` y
@@ -54,7 +54,7 @@ desplazamiento ocurre solo dentro de `.table-wrap`, como ya hacía la app:
 En las capturas a 390 px del historial la tabla queda en su posición inicial: la
 columna Estado, con los cuatro chips, ya cabe a la vista.
 
-## Diálogo de entrega sin QR
+## Diálogos de entrega sin QR
 
 El diálogo es un `<dialog>` nativo abierto con `showModal()`: título **Entrega
 sin QR**, el texto «Esta entrega no tiene evidencia verificable. Queda registrada
@@ -62,6 +62,14 @@ como alternativa y no exonera igual en una disputa. ¿Aceptas entregar sin QR?»
 los botones **No acepto** (secundario) y **Acepto la entrega** (primario). Mide
 352 × 205 px a 390 px de ancho y 512 × 184 px a 610 px. En ambos anchos el foco
 inicial es **No acepto**.
+
+Para el QR de un paquete registrado manualmente el mismo diálogo cambia el título
+a **Entrega con QR de no registrado** y el texto a «El QR de un paquete registrado
+manualmente es una alternativa, no una entrega segura: no exonera al celador.
+Coteja la cédula con la persona y confirma la entrega.». Mide 352 × 226 px a 390
+px y 512 × 184 px a 610 px; el foco inicial sigue en **No acepto** y no se abre
+ningún `confirm` nativo. Capturas: `dialogo-tercero-qr-390.png` y
+`dialogo-tercero-qr-610.png`.
 
 Comportamiento comprobado en Chromium:
 
@@ -72,11 +80,14 @@ Comportamiento comprobado en Chromium:
 | **Acepto la entrega** sobre `COD083` | Queda `entregado` con método `codigo`; no se abre ningún `confirm` nativo. |
 | Tercero sin cédula (`BUS083`) | Un `alert` pide la cédula; no hay diálogo ni POST. |
 | Tercero con cédula `123456789` | Se abre el diálogo; al aceptar queda `entregado` con método `busqueda`. |
-| QR firmado (`QRA083`) | Se abre un único `confirm` nativo y ningún diálogo propio; queda `entregado` con método `qr`. |
+| QR de un no registrado (`TER083`) + cédula | Se abre el diálogo **Entrega con QR de no registrado**, sin `confirm`; al aceptar queda `entregado` con método `busqueda` y cédula guardada. |
+| QR firmado de residente (`QRA083`) | Se abre un único `confirm` nativo y ningún diálogo propio; queda `entregado` con método `qr`. |
 
 ## Verificación
 
-- `pytest -q`: 290 pruebas, 2 avisos.
+- `pytest -q`: 292 pruebas, 2 avisos.
 - `tests/test_sintaxis_js.py` ejecuta `node --check` sobre todos los archivos JS.
 - Las capturas de las tablas usan los cuatro valores de `metodo_entrega` que
   produce la app.
+- La prueba de migración crea una fila `tercero=1, metodo_entrega='qr'`, ejecuta
+  `_ensure_schema()` dos veces y comprueba que queda en `busqueda`.

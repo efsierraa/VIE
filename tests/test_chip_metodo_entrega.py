@@ -23,7 +23,7 @@ CODIGOS = {
 TITULOS = {
     "qr": "El residente presentó el QR firmado en portería; en una disputa exonera al celador.",
     "codigo": "Se entregó con el código corto, sin QR firmado.",
-    "busqueda": "No registrado localizado por nombre y cédula, sin QR.",
+    "busqueda": "No registrado localizado por nombre o con su QR de reclamo; la cédula es la evidencia y no exonera.",
     "sin-registro": "Entrega anterior al registro del método.",
 }
 

@@ -205,6 +205,10 @@ function prepararPaginaPaquetes(quitarQ = true) {
 let dialogoEntregaSinQr = null;
 let resolverEntregaSinQr = null;
 let focoAntesEntregaSinQr = null;
+const TEXTO_ENTREGA_SIN_QR = "Esta entrega no tiene evidencia verificable. Queda registrada como alternativa y no exonera igual en una disputa. ¿Aceptas entregar sin QR?";
+const TEXTO_TERCERO_CON_QR = "El QR de un paquete registrado manualmente es una alternativa, no una entrega segura: no exonera al celador. Coteja la cédula con la persona y confirma la entrega.";
+const TITULO_ENTREGA_SIN_QR = "Entrega sin QR";
+const TITULO_TERCERO_CON_QR = "Entrega con QR de no registrado";
 
 function restaurarFocoEntregaSinQr() {
   const foco = focoAntesEntregaSinQr;
@@ -229,10 +233,10 @@ function crearDialogoEntregaSinQr() {
   dialogo.setAttribute("aria-describedby", "dialogo-entrega-texto");
   const titulo = document.createElement("h2");
   titulo.id = "dialogo-entrega-titulo";
-  titulo.textContent = "Entrega sin QR";
+  titulo.textContent = TITULO_ENTREGA_SIN_QR;
   const texto = document.createElement("p");
   texto.id = "dialogo-entrega-texto";
-  texto.textContent = "Esta entrega no tiene evidencia verificable. Queda registrada como alternativa y no exonera igual en una disputa. ¿Aceptas entregar sin QR?";
+  texto.textContent = TEXTO_ENTREGA_SIN_QR;
   const acciones = document.createElement("div");
   acciones.className = "row";
   const no = document.createElement("button");
@@ -284,9 +288,13 @@ function crearDialogoEntregaSinQr() {
   return dialogo;
 }
 
-function confirmarEntregaSinQr() {
+function confirmarEntregaSinQr(texto = TEXTO_ENTREGA_SIN_QR, tituloTexto = TITULO_ENTREGA_SIN_QR) {
   const dialogo = crearDialogoEntregaSinQr();
   if (dialogo.open) return Promise.resolve(false);  // un segundo clic no duplica el diálogo
+  const encabezado = dialogo.querySelector("#dialogo-entrega-titulo");
+  if (encabezado) encabezado.textContent = tituloTexto;
+  const parrafo = dialogo.querySelector("#dialogo-entrega-texto");
+  if (parrafo) parrafo.textContent = texto;
   return new Promise((resolve) => {
     resolverEntregaSinQr = resolve;
     focoAntesEntregaSinQr = document.activeElement;
@@ -401,12 +409,11 @@ function renderTercero(p, box, token) {
   const quien = p.tercero_nombres
     ? 'Nombres: ' + esc(p.tercero_nombres) + ' · <strong>Apellidos: ' + esc(p.tercero_apellidos) + '</strong>'
     : '<strong>' + esc(p.nombre_tercero) + '</strong>';
-  const nombreCompleto = p.tercero_nombres ? p.tercero_nombres + " " + p.tercero_apellidos : p.nombre_tercero;
   box.innerHTML =
     '<img src="' + p.photo_data_uri + '" class="pkg-preview" alt="Foto del paquete">' +
     '<p>' + quien +
     (p.description ? '<br>' + esc(p.description) : '') + '</p>' +
-    (token ? '<p class="hint">Reclamo verificado por QR.</p>' : '') +
+    (token ? '<p class="hint">QR de paquete registrado manualmente: alternativa, no entrega segura. Coteja la cédula.</p>' : '') +
     '<label>Cédula de quien reclama (se cotejan nombres y apellidos con la cédula física)' +
     '<input id="tercero-cedula" maxlength="30" inputmode="numeric" autocomplete="off"></label>' +
     '<button id="btn-entregar" type="button">Marcar entregado</button>';
@@ -416,16 +423,14 @@ function renderTercero(p, box, token) {
   botonEntregar.addEventListener("click", async () => {
     const cedula = cedulaInput.value.trim();
     if (!cedula) { alert("Digita el número de cédula de quien reclama"); return; }
-    if (token) {
-      if (!confirm("¿Confirmas que entregaste el paquete a " + nombreCompleto + " (cédula " + cedula + ")?")) return;
-    } else if (!(await confirmarEntregaSinQr())) {
-      return;
-    }
+    const mensaje = token ? TEXTO_TERCERO_CON_QR : undefined;
+    const titulo = token ? TITULO_TERCERO_CON_QR : undefined;
+    if (!(await confirmarEntregaSinQr(mensaje, titulo))) return;
     await enviarEntrega(
       p.uuid,
       box,
       {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({cedula, token})},
-      "Paquete entregado. Cédula registrada como evidencia" + (token ? "; reclamo verificado por QR." : ".")
+      "Paquete entregado. Cédula registrada como evidencia."
     );
   });
 }
