@@ -892,7 +892,7 @@ a.github:hover { background: #000; }
   td.acciones-cuenta { min-width: 10rem; }
   .acciones-cuenta-botones {
     display: grid;
-    grid-template-columns: repeat(2, minmax(max-content, 1fr));
+    grid-template-columns: repeat(2, minmax(auto, 1fr));
     gap: 0.5rem;
   }
   .acciones-cuenta-botones button.small { margin: 0; }
