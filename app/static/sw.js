@@ -1,4 +1,4 @@
-const CACHE = "vie-v3";
+const CACHE = "vie-v4";
 const ASSETS = ["/static/style.css", "/static/app.js", "/static/manifest.json"];
 
 self.addEventListener("install", (e) => {
@@ -16,18 +16,26 @@ self.addEventListener("activate", (e) => {
   );
 });
 
-// Network-first para /static: el diseño más reciente siempre, el caché solo salva sin internet
+// Network-first para /static: el diseño más reciente siempre, el caché solo salva sin internet.
+// Solo se guardan GET exitosos: cache.put rechaza los demás métodos y un 4xx/5xx
+// transitorio se serviría sin red mientras el servidor siga fallando.
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (url.pathname.startsWith("/static/")) {
-    e.respondWith(
-      fetch(e.request)
-        .then((res) => {
+  if (!url.pathname.startsWith("/static/")) return;
+
+  e.respondWith(
+    fetch(e.request)
+      .then((res) => {
+        if (e.request.method === "GET" && res.ok) {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-          return res;
-        })
-        .catch(() => caches.match(e.request))
-    );
-  }
+          // Un fallo al cachear no debe romper la respuesta que ve el navegador.
+          caches
+            .open(CACHE)
+            .then((c) => c.put(e.request, copy))
+            .catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(e.request))
+  );
 });
