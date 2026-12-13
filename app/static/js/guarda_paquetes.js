@@ -54,16 +54,25 @@ function comprimirFoto(file) {
   });
 }
 
-async function cargarFoto(input, preview, setter) {
+// La vista previa es un disparador del visor; se oculta con su botón para no
+// dejar un control enfocable sin imagen.
+function alternarVistaPrevia(visible) {
+  if (!pkgPreview) return;
+  pkgPreview.classList.toggle("hidden", !visible);
+  const boton = pkgPreview.closest("[data-ampliar-imagen]");
+  if (boton) boton.classList.toggle("hidden", !visible);
+}
+
+async function cargarFoto(input, setter) {
   const file = input.files[0];
   if (!file) return;
   setter(null);
-  preview.classList.add("hidden");
+  alternarVistaPrevia(false);
   try {
     const b64 = await comprimirFoto(file);
     setter(b64);
-    preview.src = b64;
-    preview.classList.remove("hidden");
+    pkgPreview.src = b64;
+    alternarVistaPrevia(true);
   } catch (err) { alert(err.message); }
 }
 
@@ -71,7 +80,7 @@ const pkgFotoInput = document.getElementById("pkg-foto");
 const pkgFotoCamara = document.getElementById("pkg-foto-camara");
 function alCambiarFotoPaquete(e) {
   const input = e.target;
-  cargarFoto(input, pkgPreview, b64 => { pkgFotoB64 = b64; })
+  cargarFoto(input, b64 => { pkgFotoB64 = b64; })
     .finally(() => { input.value = ""; });
 }
 if (pkgFotoInput) pkgFotoInput.addEventListener("change", alCambiarFotoPaquete);
@@ -410,7 +419,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       okBox.innerHTML += '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="QR de reclamo"></div><div class="row">' + btnWa + '<a class="button" download="paquete-vie-' + esc(j.package.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar QR</a></div>';
       e.target.reset();
       pkgFotoB64 = null;
-      pkgPreview.classList.add("hidden");
+      alternarVistaPrevia(false);
       pkgResidentId.value = "";
       pkgInput.value = "";
       pkgEsTercero.checked = false;
@@ -440,7 +449,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
     okBox.innerHTML = '<p class="alert ok">Paquete registrado con código <strong>' + esc(j.package.short_code) + '</strong>. El residente ya lo ve en su app.</p>';
     e.target.reset();
     pkgFotoB64 = null;
-    pkgPreview.classList.add("hidden");
+    alternarVistaPrevia(false);
     pkgResidentId.value = "";
     pkgInput.value = "";
     limpiarGuia();

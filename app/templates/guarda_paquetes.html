@@ -47,7 +47,7 @@
     <tbody>
     {% for item in pendientes %}
     <tr data-paquete="{{ item.p.uuid }}">
-      <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" target="_blank" rel="noopener">Ver imagen</a>{% endif %}</td>
+      <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code or item.p.nombre_tercero }}" aria-label="Ver imagen del paquete {{ item.p.short_code or item.p.nombre_tercero }}">Ver imagen</a>{% endif %}</td>
       <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.cedula %} · C.C. {{ item.cedula }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
       <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span></td>
       <td>{{ item.p.created_at|dt }}</td>
@@ -121,7 +121,9 @@
     <input type="file" id="pkg-foto" accept="image/*" class="hidden">
     <input type="file" id="pkg-foto-camara" accept="image/*" capture="environment" class="hidden">
     <p class="hint">Toma la foto o elige una de la galería. Si la cámara guarda en HEIC, configura JPEG en la app de cámara o elige una foto de la galería.</p>
-    <img id="pkg-preview" class="pkg-preview hidden" alt="Vista previa de la foto">
+    <button type="button" id="pkg-preview-boton" class="pkg-preview-boton hidden" data-ampliar-imagen data-imagen-alt="Vista previa de la foto del paquete" aria-label="Ampliar vista previa de la foto del paquete">
+      <img id="pkg-preview" class="pkg-preview" alt="">
+    </button>
     <button type="submit">Registrar paquete</button>
   </form>
   <div id="pkg-registro-ok" aria-live="polite"></div>
@@ -161,7 +163,7 @@
     <tbody>
     {% for item in entregados_hoy %}
     <tr data-paquete-entregado="{{ item.p.uuid }}">
-      <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" target="_blank" rel="noopener">Ver imagen</a>{% else %}<br><small>Imagen borrada (30 días tras entrega)</small>{% endif %}</td>
+      <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code or item.p.nombre_tercero }}" aria-label="Ver imagen del paquete {{ item.p.short_code or item.p.nombre_tercero }}">Ver imagen</a>{% else %}<br><small>Imagen borrada (30 días tras entrega)</small>{% endif %}</td>
       <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.cedula %} · C.C. {{ item.cedula }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
       <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
       <td>{{ item.p.delivered_at|dt }}</td>

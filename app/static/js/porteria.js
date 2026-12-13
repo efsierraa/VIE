@@ -391,7 +391,9 @@ function confirmarEntrega(box, texto, uuid) {
 
 function renderPaquete(j, box, token) {
   box.innerHTML =
-    '<img src="' + j.package.photo_data_uri + '" class="pkg-preview" alt="Foto del paquete">' +
+    '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete" aria-label="Ampliar foto del paquete">' +
+    '<img src="' + j.package.photo_data_uri + '" class="pkg-preview" alt="">' +
+    '</button>' +
     '<p><strong>' + esc(j.residente.nombre) + '</strong> · Torre ' + esc(j.residente.tower) + ' · ' + esc(j.residente.apartment) +
     (j.package.description ? '<br>' + esc(j.package.description) : '') + '</p>' +
     (token ? '<p class="hint">Reclamo verificado por QR: queda como evidencia de la entrega.</p>' : '') +
@@ -410,7 +412,9 @@ function renderTercero(p, box, token) {
     ? 'Nombres: ' + esc(p.tercero_nombres) + ' · <strong>Apellidos: ' + esc(p.tercero_apellidos) + '</strong>'
     : '<strong>' + esc(p.nombre_tercero) + '</strong>';
   box.innerHTML =
-    '<img src="' + p.photo_data_uri + '" class="pkg-preview" alt="Foto del paquete">' +
+    '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete" aria-label="Ampliar foto del paquete">' +
+    '<img src="' + p.photo_data_uri + '" class="pkg-preview" alt="">' +
+    '</button>' +
     '<p>' + quien +
     (p.description ? '<br>' + esc(p.description) : '') + '</p>' +
     (token ? '<p class="hint">QR de paquete registrado manualmente: alternativa, no entrega segura. Coteja la cédula.</p>' : '') +

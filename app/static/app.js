@@ -261,10 +261,53 @@ document.addEventListener("click", (e) => {
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
+  // Escape lo consume el diálogo abierto; las tarjetas del fondo no se tocan.
+  if (document.querySelector("dialog[open]")) return;
   document.querySelectorAll(".card:not(.hidden)").forEach((card) => {
     if (card.querySelector("[data-cerrar]")) cerrarTarjeta(card);
   });
 });
+
+// --- Visor único de imágenes ---
+// Cualquier [data-ampliar-imagen] abre la foto en el diálogo de base.html.
+// La URL sale del href (enlace con respaldo sin JS) o del <img> interior;
+// el data URI nunca se copia a otro atributo.
+const visorImagen = document.getElementById("visor-imagen");
+const visorImagenImg = document.getElementById("visor-imagen-img");
+const cerrarVisorImagen = visorImagen ? visorImagen.querySelector("[data-cerrar-imagen]") : null;
+let disparadorImagen = null;
+
+function urlDeImagen(disparador) {
+  const href = disparador.getAttribute("href");
+  if (href) return href;
+  const img = disparador.querySelector("img");
+  return img ? img.getAttribute("src") || "" : "";
+}
+
+if (visorImagen && visorImagenImg) {
+  document.addEventListener("click", (e) => {
+    const disparador = e.target instanceof Element ? e.target.closest("[data-ampliar-imagen]") : null;
+    if (!disparador) return;
+    const origen = urlDeImagen(disparador);
+    if (!origen) return;
+    e.preventDefault();
+    disparadorImagen = disparador;
+    visorImagenImg.src = origen;
+    visorImagenImg.alt = disparador.dataset.imagenAlt || "Imagen ampliada";
+    if (!visorImagen.open) visorImagen.showModal();
+    if (cerrarVisorImagen) cerrarVisorImagen.focus();
+  });
+  if (cerrarVisorImagen) cerrarVisorImagen.addEventListener("click", () => visorImagen.close());
+  // El fondo del diálogo cierra; el marco y la foto no.
+  visorImagen.addEventListener("click", (e) => { if (e.target === visorImagen) visorImagen.close(); });
+  visorImagen.addEventListener("close", () => {
+    visorImagenImg.removeAttribute("src");
+    visorImagenImg.alt = "";
+    const disparador = disparadorImagen;
+    disparadorImagen = null;
+    if (disparador && disparador.isConnected) disparador.focus({preventScroll: true});
+  });
+}
 
 // Volver a la página desde donde se vino (Acerca de, etc.); si no hay historial, al inicio
 document.addEventListener("click", (e) => {
