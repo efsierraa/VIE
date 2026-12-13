@@ -506,7 +506,8 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   line-height: 0;
   cursor: zoom-in;
 }
-.pkg-preview-boton:hover { background: none; }
+/* Vence al hover global de button; el botón solo contiene la foto. */
+button.pkg-preview-boton:hover { background: none; }
 .pkg-preview {
   max-width: 220px;
   width: 100%;

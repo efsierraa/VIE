@@ -298,6 +298,12 @@ if (visorImagen && visorImagenImg) {
     if (cerrarVisorImagen) cerrarVisorImagen.focus();
   });
   if (cerrarVisorImagen) cerrarVisorImagen.addEventListener("click", () => visorImagen.close());
+  // Una foto borrada o inaccesible no deja un modal vacío.
+  visorImagenImg.addEventListener("error", () => {
+    if (!visorImagen.open) return;
+    visorImagen.close();
+    alert("No se pudo cargar la imagen. Puede que ya no esté disponible.");
+  });
   // El fondo del diálogo cierra; el marco y la foto no.
   visorImagen.addEventListener("click", (e) => { if (e.target === visorImagen) visorImagen.close(); });
   visorImagen.addEventListener("close", () => {

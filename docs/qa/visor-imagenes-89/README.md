@@ -23,7 +23,7 @@ un no registrado.
 
 ## Comprobaciones
 
-Un script sobre el protocolo de DevTools ejecutó 62 aserciones sin fallas:
+Un script sobre el protocolo de DevTools ejecutó 66 aserciones sin fallas:
 
 - El visor abre desde la miniatura, desde «Ver imagen» (`href`), desde la foto del
   reclamo y desde la vista previa (`src` del `<img>`); en los dos casos la imagen
@@ -34,6 +34,8 @@ Un script sobre el protocolo de DevTools ejecutó 62 aserciones sin fallas:
   no se copia a un atributo.
 - El número de pestañas de Chromium no cambió al abrir ninguna foto; estas vistas
   no tienen `target="_blank"`.
+- Una foto que responde 404 cierra el visor y avisa «No se pudo cargar la imagen.
+  Puede que ya no esté disponible.» en lugar de dejar el modal vacío.
 - `document.documentElement.scrollWidth` fue igual a `window.innerWidth` en todas
   las vistas.
 - La imagen del visor midió 367 × 275 px a 390 px y 573 × 430 px a 610 px, sin
