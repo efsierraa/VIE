@@ -35,12 +35,9 @@ $archivo = Join-Path $Destino "vie-$fecha.sql.gz"
 if (Test-Path -LiteralPath $archivo) {
     throw "Ya existe $archivo; renómbralo o espera al siguiente minuto antes de repetir el respaldo."
 }
-$tmp = Join-Path $Destino "vie-$fecha.sql"
-$gzTmp = "$archivo.$PID.tmp"
-$temporales = @(Get-ChildItem -LiteralPath $Destino -Filter "vie-*.sql.gz.*.tmp" -File -ErrorAction SilentlyContinue)
-foreach ($temporal in $temporales) {
-    Write-Warning "Temporal de un respaldo interrumpido: $($temporal.FullName); bórralo a mano."
-}
+$tmp = [System.IO.Path]::GetTempFileName()
+$gzTmp = [System.IO.Path]::GetTempFileName()
+$conservarGzTmp = $false
 # pg_dump a texto plano y luego gzip real (compatible con gunzip/zcat)
 try {
     & pg_dump $env:VIE_DATABASE_URL -f $tmp
@@ -63,10 +60,19 @@ try {
     } finally {
         $entrada.Dispose()
     }
-    Move-Item -LiteralPath $gzTmp -Destination $archivo
+    try {
+        [System.IO.File]::Move($gzTmp, $archivo)
+    } catch {
+        $conservarGzTmp = $true
+        throw "No se pudo publicar $archivo; el respaldo comprimido queda en $gzTmp. Muévelo a mano."
+    }
+} catch {
+    throw "Respaldo falló: $($_.Exception.Message)"
 } finally {
     Remove-Temporal $tmp -EnClaro
-    Remove-Temporal $gzTmp
+    if (-not $conservarGzTmp) {
+        Remove-Temporal $gzTmp
+    }
 }
 Write-Output "Respaldo: $archivo"
 Write-Output "Restaura (prueba en BD vacía, NUNCA sobre producción sin ventana):"
