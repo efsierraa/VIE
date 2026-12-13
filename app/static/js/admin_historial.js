@@ -66,6 +66,8 @@ const editPForm = document.getElementById("edit-paquete-form");
 if (editPForm) {
   editPForm.addEventListener("submit", async e => {
     e.preventDefault();
+    const celular = document.getElementById("edit-p-cel").value.trim();
+    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el QR por WhatsApp"); return; }
     const r = await fetch("/api/packages/" + editPForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
       nombres: document.getElementById("edit-p-nombres").value.trim(),
       apellidos: document.getElementById("edit-p-apellidos").value.trim(),
@@ -73,7 +75,7 @@ if (editPForm) {
       apartment: document.getElementById("edit-p-apto").value,
       numero_guia: document.getElementById("edit-p-guia").value,
       description: document.getElementById("edit-p-desc").value,
-      celular: document.getElementById("edit-p-cel").value,
+      celular,
     })});
     const j = await r.json();
     if (r.ok && j.ok) location.reload();

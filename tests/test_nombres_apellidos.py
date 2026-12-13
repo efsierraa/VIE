@@ -76,6 +76,7 @@ def test_paquete_tercero_con_dos_campos(client):
             "apellidos": "Restrepo",
             "tower": "4",
             "apartment": "1005",
+            "celular": "311 222 3344",
             "photo_b64": FOTO,
         },
     )

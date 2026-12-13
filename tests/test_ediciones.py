@@ -161,7 +161,7 @@ def test_edita_paquete_tercero(client):
     login(client, "guarda1")
     r = client.post(
         "/api/packages/manual",
-        json={"nombres": "Camilo", "apellidos": "Restrepo", "tower": "4", "apartment": "1005", "photo_b64": FOTO},
+        json={"nombres": "Camilo", "apellidos": "Restrepo", "tower": "4", "apartment": "1005", "celular": "311 222 3344", "photo_b64": FOTO},
     )
     pkg = r.json()["package"]
 
@@ -173,6 +173,7 @@ def test_edita_paquete_tercero(client):
             "apellidos": "Restrepo",
             "tower": "4",
             "apartment": "1005",
+            "celular": "311 222 3344",
             "numero_guia": "guia-123",
             "description": "caja Amazon",
         },
@@ -192,7 +193,7 @@ def test_edita_paquete_tercero(client):
 
     r = client.patch(
         f"/api/packages/{pkg['uuid']}/editar",
-        json={"nombres": "Camilo José", "apellidos": "Restrepo", "tower": "5", "apartment": "1005"},
+        json={"nombres": "Camilo José", "apellidos": "Restrepo", "tower": "5", "apartment": "1005", "celular": "311 222 3344"},
     )
     assert r.status_code == 400
     assert "gracia" in r.json()["detail"]
@@ -200,7 +201,7 @@ def test_edita_paquete_tercero(client):
     login(client, "admin1")
     r = client.patch(
         f"/api/packages/{pkg['uuid']}/editar",
-        json={"nombres": "Camilo José", "apellidos": "Restrepo", "tower": "5", "apartment": "1005"},
+        json={"nombres": "Camilo José", "apellidos": "Restrepo", "tower": "5", "apartment": "1005", "celular": "311 222 3344"},
     )
     assert r.status_code == 200
     assert r.json()["package"]["tower"] == "5"
@@ -213,6 +214,7 @@ def test_edita_paquete_tercero(client):
             "apellidos": "Restrepo",
             "tower": "5",
             "apartment": "1005",
+            "celular": "311 222 3344",
             "numero_guia": "",
         },
     )
@@ -282,7 +284,7 @@ def test_paquete_entregado_no_editable(client):
     login(client, "guarda1")
     r = client.post(
         "/api/packages/manual",
-        json={"nombres": "Congelado", "apellidos": "Tras Entrega", "tower": "4", "apartment": "1005", "photo_b64": FOTO},
+        json={"nombres": "Congelado", "apellidos": "Tras Entrega", "tower": "4", "apartment": "1005", "celular": "311 222 3344", "photo_b64": FOTO},
     )
     pkg = r.json()["package"]
 
@@ -294,7 +296,7 @@ def test_paquete_entregado_no_editable(client):
         login(client, quien)
         r = client.patch(
             f"/api/packages/{pkg['uuid']}/editar",
-            json={"nombres": "Cambio", "apellidos": "Prohibido", "tower": "4", "apartment": "1005"},
+            json={"nombres": "Cambio", "apellidos": "Prohibido", "tower": "4", "apartment": "1005", "celular": "311 222 3344"},
         )
         assert r.status_code == 400
         assert "entregado" in r.json()["detail"]
@@ -312,13 +314,13 @@ def test_editar_paquete_no_confirma_entrega(client):
     login(client, "guarda1")
     r = client.post(
         "/api/packages/manual",
-        json={"nombres": "Sin", "apellidos": "Confirmar", "tower": "3", "apartment": "301", "photo_b64": FOTO},
+        json={"nombres": "Sin", "apellidos": "Confirmar", "tower": "3", "apartment": "301", "celular": "311 222 3344", "photo_b64": FOTO},
     )
     pkg = r.json()["package"]
 
     r = client.patch(
         f"/api/packages/{pkg['uuid']}/editar",
-        json={"nombres": "Sin", "apellidos": "Confirmar Igual", "tower": "3", "apartment": "301"},
+        json={"nombres": "Sin", "apellidos": "Confirmar Igual", "tower": "3", "apartment": "301", "celular": "311 222 3344"},
     )
     assert r.status_code == 200
     assert r.json()["package"]["status"] == "en_porteria"  # la edición no entrega

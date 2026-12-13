@@ -26,11 +26,16 @@ let debounceId = null;
 let turnoConsultaEntrega = 0;  // invalida consultas de entrega de un estado anterior
 let consultandoEntrega = false;  // un doble clic no repite POST /api/packages/scan
 
-pkgEsTercero.addEventListener("change", () => {
+// Los campos ocultos del tercero llevan `required`: `disabled` los saca de la
+// validación nativa para que no bloqueen el envío de un paquete de residente.
+function aplicarBloqueTercero() {
   const tercero = pkgEsTercero.checked;
   pkgBloqueResidente.classList.toggle("hidden", tercero);
   pkgBloqueTercero.classList.toggle("hidden", !tercero);
-});
+  pkgBloqueTercero.querySelectorAll("input").forEach(input => { input.disabled = !tercero; });
+}
+pkgEsTercero.addEventListener("change", aplicarBloqueTercero);
+aplicarBloqueTercero();
 
 function comprimirFoto(file) {
   return new Promise((resolve, reject) => {
@@ -345,8 +350,7 @@ function irARegistrar() {
   if (guia) pkgGuia.value = guia;  // el formulario envía la guía que el panel tiene a la vista
   ocultarOpcionesGuia();  // el panel ya cumplió: la guía sigue en el campo y en el resumen
   const esTercero = pkgEsTercero.checked;
-  pkgBloqueResidente.classList.toggle("hidden", esTercero);
-  pkgBloqueTercero.classList.toggle("hidden", !esTercero);
+  aplicarBloqueTercero();
   const contenedor = esTercero ? pkgBloqueTercero : pkgBloqueResidente;
   const campo = esTercero ? document.getElementById("pkg-tercero-nombres") : pkgInput;
   irAlResultado(contenedor, {enfocar: false});
@@ -389,16 +393,18 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
   if (pkgEsTercero.checked) {
     const nombres = document.getElementById("pkg-tercero-nombres").value.trim();
     const apellidos = document.getElementById("pkg-tercero-apellidos").value.trim();
+    const celular = document.getElementById("pkg-tercero-celular").value.trim();
     const torre = document.getElementById("pkg-tercero-torre").value.trim().toUpperCase();
     const apto = document.getElementById("pkg-tercero-apto").value.trim();
     if (!nombres || !apellidos) { alert("Digita nombres y apellidos del destinatario en campos separados (como en la etiqueta)"); return; }
     if (!torre || !apto) { alert("Torre y apartamento son obligatorios: vienen en la etiqueta del paquete"); return; }
+    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el QR por WhatsApp"); return; }
     if (!pkgFotoB64) { alert("Toma la foto del paquete"); return; }
     const r = await fetch("/api/packages/manual", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
       nombres,
       apellidos,
       tower: document.getElementById("pkg-tercero-torre").value.trim(), apartment: document.getElementById("pkg-tercero-apto").value.trim(),
-      celular: document.getElementById("pkg-tercero-celular").value.trim(),
+      celular,
       description: document.getElementById("pkg-desc").value,
       numero_guia: normalizarGuia(pkgGuia.value),
       photo_b64: pkgFotoB64,
@@ -694,11 +700,13 @@ if (editPkgCard && editPkgForm) {
   }));
   editPkgForm.addEventListener("submit", async e => {
     e.preventDefault();
+    const celular = document.getElementById("edit-p-cel").value.trim();
+    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el QR por WhatsApp"); return; }
     try {
       const r = await fetch("/api/packages/" + editPkgForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
         nombres: document.getElementById("edit-p-nombres").value.trim(),
         apellidos: document.getElementById("edit-p-apellidos").value.trim(),
-        celular: document.getElementById("edit-p-cel").value,
+        celular,
         tower: document.getElementById("edit-p-torre").value,
         apartment: document.getElementById("edit-p-apto").value,
         numero_guia: document.getElementById("edit-p-guia").value,
