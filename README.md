@@ -341,6 +341,19 @@ Auditoría completa y mapeo a SOC 2 / Ley 1581 en [auditoria_seguridad.md](audit
 .venv\Scripts\python -m pytest
 ```
 
+## Contribuir
+
+Cualquier persona puede abrir un issue o una PR; no hace falta autorización previa.
+Quien no tiene permiso de escritura trabaja desde un fork.
+
+El issue describe el problema o la decisión. La PR lo enlaza con `Closes #N` y sigue la
+[plantilla](.github/PULL_REQUEST_TEMPLATE.md). Antes de pedir revisión, el CI debe pasar
+y OpenCodeReview no debe tener hallazgos pendientes.
+
+Solo el mantenedor (`@efsierraa`) aprueba o fusiona PRs. Los problemas de seguridad no
+van a un issue público: usa [SECURITY.md](SECURITY.md). Las reglas completas —sobre
+documentación por PR, revisión y frontend— están en [AGENTS.md](AGENTS.md).
+
 ## Licencia
 
 [MIT](LICENSE) — úsalo, adáptalo y mejóralo. Hecho con el corazón, para los que cuidan la puerta.

@@ -23,6 +23,12 @@ reglas: escritura, documentación, revisión y frontend.
 Si el cambio es urgente, el issue y el PR se abren igual. La urgencia puede dejar el
 diagnóstico para después, pero no permite saltarse el proceso.
 
+## Merge
+
+Solo el mantenedor (`@efsierraa`) aprueba o fusiona PRs. Un agente abre la PR, la deja
+lista y se detiene: no ejecuta `gh pr merge`, no aprueba ni activa auto-merge. Un PR de
+Dependabot sigue la misma regla: espera la aprobación del mantenedor y el CI.
+
 ## Documentación por PR
 
 Toda PR actualiza `README.md`, `docs/`, `.env.example` y, cuando cambia el texto de
