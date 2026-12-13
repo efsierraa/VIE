@@ -115,6 +115,41 @@ def test_historial_filtros_por_tipo(client):
     assert "Visita Filtrada" not in page.text
 
 
+def _enlaces_de_pestanas(page):
+    bloque = page.split('<div class="tipo-links">', 1)[1].split("</div>", 1)[0]
+    return re.findall(r'href="([^"]+)"', bloque)
+
+
+def test_pestanas_del_historial_codifican_los_filtros(client):
+    login(client, "admin1")
+    page = client.get(
+        "/admin/historial?tipo=ingresos&fecha=2026-01-01&estado=x%26y&q=a%26b&torre=1%262&apto=3%264"
+    ).text
+
+    enlaces = _enlaces_de_pestanas(page)
+    assert len(enlaces) == 4
+    assert all("q=a%26b" in href for href in enlaces)
+    assert all("tercero=1" not in href for href in enlaces)
+    for href in enlaces:
+        filtros = parse_qs(urlparse(unescape(href)).query)
+        assert filtros["fecha"] == ["2026-01-01"]
+        assert filtros["estado"] == ["x&y"]
+        assert filtros["q"] == ["a&b"]
+        assert filtros["torre"] == ["1&2"]
+        assert filtros["apto"] == ["3&4"]
+
+
+def test_q_con_tercero_no_inyecta_el_filtro_en_las_pestanas(client):
+    login(client, "admin1")
+    page = client.get("/admin/historial?tipo=ingresos&q=a%26tercero%3D1").text
+
+    for href in _enlaces_de_pestanas(page):
+        assert "q=a%26tercero%3D1" in href
+        filtros = parse_qs(urlparse(unescape(href)).query)
+        assert filtros["q"] == ["a&tercero=1"]
+        assert "tercero" not in filtros
+
+
 def test_formulario_movil_separa_filtros_y_exportacion(client):
     login(client, "admin1")
     page = client.get("/admin/historial?tipo=ambos").text
