@@ -82,40 +82,6 @@ document.querySelectorAll("[data-pkgqr]").forEach(btn => btn.addEventListener("c
   if (img) img.classList.toggle("hidden");
 }));
 
-// Visor de la foto del paquete: la miniatura ya trae la imagen en un data URI.
-const visorFoto = document.getElementById("visor-foto");
-const visorFotoImg = document.getElementById("visor-foto-img");
-const btnCerrarFoto = visorFoto ? visorFoto.querySelector("[data-cerrar-foto]") : null;
-let disparadorFoto = null;
-
-// Delegado: también cubre miniaturas que se agreguen sin recargar la página.
-document.addEventListener("click", e => {
-  const btn = e.target instanceof Element ? e.target.closest("[data-ampliar-foto]") : null;
-  if (!btn) return;
-  const miniatura = btn.querySelector("img");
-  const origen = miniatura ? miniatura.getAttribute("src") : "";
-  if (!visorFoto || !visorFotoImg || !origen) return;
-  disparadorFoto = btn;
-  visorFotoImg.src = origen;
-  visorFotoImg.alt = btn.dataset.fotoAlt || "Foto del paquete";
-  if (!visorFoto.open) visorFoto.showModal();
-  if (btnCerrarFoto) btnCerrarFoto.focus();
-});
-
-if (visorFoto) {
-  if (btnCerrarFoto) btnCerrarFoto.addEventListener("click", () => visorFoto.close());
-  // El fondo del diálogo también cierra; el marco interior no.
-  visorFoto.addEventListener("click", e => { if (e.target === visorFoto) visorFoto.close(); });
-  visorFoto.addEventListener("close", () => {
-    if (visorFotoImg) {
-      visorFotoImg.removeAttribute("src");
-      visorFotoImg.alt = "";
-    }
-    if (disparadorFoto && disparadorFoto.isConnected) disparadorFoto.focus();
-    disparadorFoto = null;
-  });
-}
-
 document.querySelectorAll("[data-confirmar]").forEach(btn => btn.addEventListener("click", async () => {
   const fila = btn.closest("tr");
   const codigo = fila && fila.querySelector("strong") ? fila.querySelector("strong").textContent.trim() : "";

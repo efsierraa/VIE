@@ -430,10 +430,6 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   background: none;
   cursor: zoom-in;
 }
-.pkg-thumb-boton:focus-visible {
-  outline: 2px solid var(--verde);
-  outline-offset: 2px;
-}
 .pkg-thumb {
   display: block;
   width: 64px;
@@ -443,7 +439,9 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   border: 1px solid var(--gris-borde);
   flex-shrink: 0;
 }
-/* Visor de la foto del paquete: se abre desde la miniatura de Mi residencia */
+/* Visor único de imágenes: lo abre cualquier [data-ampliar-imagen] */
+[data-ampliar-imagen] { cursor: zoom-in; }
+[data-ampliar-imagen]:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 .visor-foto {
   width: fit-content;
   max-width: 96vw;
@@ -466,7 +464,7 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   border-radius: 12px;
   background: #fff;
 }
-#visor-foto-img {
+.visor-foto-imagen {
   display: block;
   max-width: 94vw;
   max-height: 82vh;
@@ -498,6 +496,18 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   width: 200px;
   margin: 0.5rem auto;
 }
+.pkg-preview-boton {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  line-height: 0;
+  cursor: zoom-in;
+}
+/* Vence al hover global de button; el botón solo contiene la foto. */
+button.pkg-preview-boton:hover { background: none; }
 .pkg-preview {
   max-width: 220px;
   width: 100%;
