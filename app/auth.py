@@ -52,7 +52,7 @@ def read_pre2fa(request: Request) -> int | None:
         return None
     try:
         return int(_pre2fa.loads(token, max_age=PRE2FA_MAX_AGE).get("uid"))
-    except (BadSignature, (TypeError, ValueError)):
+    except (BadSignature, TypeError, ValueError):
         return None
 
 

@@ -18,6 +18,13 @@ def test_totp_verifica_ventana():
     assert not _totp.verificar(secreto, "12345")
 
 
+def test_pre2fa_invalido_no_rompe_login(client):
+    client.cookies.set("vie_pre2fa", "token-invalido")
+    r = client.get("/login/2fa", follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/login"
+
+
 def test_admin_login_exige_setup_sin_2fa(client, monkeypatch):
     from tests.conftest import login  # noqa
 
