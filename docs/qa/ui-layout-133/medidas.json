@@ -182,7 +182,6 @@
       "plataforma": {
         "desbordePagina": false,
         "filas": 4,
-        "botonEnFilaDeCampos": false,
         "organizacion": {
           "x": 33,
           "y": 690.5,
@@ -221,7 +220,8 @@
           "nombre",
           "codigo",
           "BUTTON"
-        ]
+        ],
+        "botonComparteFila": false
       }
     },
     "610": {
@@ -406,7 +406,6 @@
       "plataforma": {
         "desbordePagina": false,
         "filas": 3,
-        "botonEnFilaDeCampos": true,
         "organizacion": {
           "x": 33,
           "y": 553.7,
@@ -445,7 +444,8 @@
           "nombre",
           "codigo",
           "BUTTON"
-        ]
+        ],
+        "botonComparteFila": true
       }
     }
   },
@@ -632,7 +632,6 @@
       "plataforma": {
         "desbordePagina": false,
         "filas": 4,
-        "botonEnFilaDeCampos": false,
         "organizacion": {
           "x": 33,
           "y": 690.5,
@@ -671,7 +670,8 @@
           "nombre",
           "codigo",
           "BUTTON"
-        ]
+        ],
+        "botonComparteFila": false
       }
     },
     "610": {
@@ -856,7 +856,6 @@
       "plataforma": {
         "desbordePagina": false,
         "filas": 3,
-        "botonEnFilaDeCampos": false,
         "organizacion": {
           "x": 33,
           "y": 553.7,
@@ -895,7 +894,8 @@
           "nombre",
           "codigo",
           "BUTTON"
-        ]
+        ],
+        "botonComparteFila": false
       }
     }
   },
