@@ -46,7 +46,9 @@ Los valores crudos están en `medidas.json`, tomados con `getBoundingClientRect`
 | Margen derecho entre acciones | 8 px | 8 px |
 
 El corte de 44 px pasa de 600 a 700 px. Por encima de 700 px se mantiene el tamaño
-compacto de 18,2 px; en el ancho 700 la regla todavía aplica.
+compacto de 18,2 px; en el ancho 700 la regla todavía aplica. En 700 y 701 solo se
+midió `/admin/cuentas` para comprobar ese corte; los valores están en
+`corteAcciones` y no se mezclan con la comparación antes/después de 390 y 610.
 
 ### «Nuevo conjunto» de `/plataforma`
 
@@ -60,6 +62,11 @@ compacto de 18,2 px; en el ancho 700 la regla todavía aplica.
 A 610 px los tres campos quedan en la primera fila y el botón en la segunda. A 390 px
 los cuatro elementos se apilan como antes. El orden de los controles no cambió:
 Organización, Conjunto, Código, botón.
+
+En anchos intermedios el formulario no desborda: a 481 y 500 px los dos primeros
+campos comparten fila y el tercero queda con el botón; a 550, 600 y 650 px los tres
+campos comparten fila y el botón va debajo; a 700 y 760 px los cuatro caben en una
+fila. El campo más angosto de esa muestra mide 156 px (550 px de ancho).
 
 ### Etiqueta y campo
 

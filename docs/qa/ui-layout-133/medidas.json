@@ -897,7 +897,10 @@
           "BUTTON"
         ]
       }
-    },
+    }
+  },
+  "corteAcciones": {
+    "nota": "Solo mide /admin/cuentas para comprobar el corte de 44 px en 700 px; las cuatro rutas completas están en 390 y 610.",
     "700": {
       "cuentas": {
         "desbordePagina": false,

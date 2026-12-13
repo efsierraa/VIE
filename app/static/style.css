@@ -79,12 +79,12 @@ h2 { font-size: 1.05rem; margin: 0.2rem 0 0.8rem; }
 section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 /* Un encabezado que sigue a contenido necesita aire; si abre la tarjeta,
    el padding ya lo separa del borde. */
-.card > p + h2,
-.card > form + h2,
-.card > div + h2,
-.card > p + h3,
-.card > form + h3,
-.card > div + h3 { margin-top: 0.8rem; }
+section.card > p + h2,
+section.card > form + h2,
+section.card > div + h2,
+section.card > p + h3,
+section.card > form + h3,
+section.card > div + h3 { margin-top: 0.8rem; }
 
 /* Tarjetas */
 .card {
