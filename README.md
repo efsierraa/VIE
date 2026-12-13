@@ -165,7 +165,8 @@ Abrir http://127.0.0.1:8000
 
 | Variable | Descripción | Por defecto |
 |---|---|---|
-| `VIE_DATABASE_URL` | URL SQLAlchemy | `sqlite:///./vie.db` |
+| `VIE_DATABASE_URL` | URL SQLAlchemy; obligatoria en producción (Render o `VIE_ENV=production`) | `sqlite:///./vie.db` solo en local |
+| `VIE_ENV` | `production` marca el entorno como producción aunque no exista `RENDER` | vacío |
 | `VIE_SECRET` | Secreto para firmar QR y sesiones | `dev-secret-change-me` (¡cámbialo!) |
 | `VIE_COOKIE_SECURE` | `1` para cookies solo por HTTPS (producción) | `0` |
 | `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas y paquetes terminales | `12` |
