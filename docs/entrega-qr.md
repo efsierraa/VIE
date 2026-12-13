@@ -20,7 +20,7 @@ portería — la misma lógica del pase de visita de un solo uso.
 
 | Método | Cuándo | Evidencia |
 |---|---|---|
-| `qr` | Se escaneó el reclamo firmado de un residente registrado | Verificación criptográfica server-side: `verify_package_token(token) == uuid` al entregar; exonera |
+| `qr` | Se escaneó el reclamo firmado de un residente registrado | Verificación criptográfica server-side: `decode_package_token(token)` coincide con el uuid y la emisión cae dentro de la vida del paquete; exonera |
 | `codigo` | Se digitó el código corto o se localizó el paquete por número de guía (residente) | El código/guía se ve en la tabla de pendientes: no prueba que el residente estuviera |
 | `busqueda` | No registrado hallado por nombre, código o con su QR de reclamo | Se compensa con la **cédula** de quien reclama; no exonera |
 | `NULL` | Entregas anteriores al registro de métodos | Sin exoneración documentada |
@@ -28,6 +28,13 @@ portería — la misma lógica del pase de visita de un solo uso.
 Un token alterado o de otro paquete → **400 y no se entrega**. Un token válido de un
 paquete con `tercero = true` se acepta, pero la entrega queda como `busqueda` y exige
 cédula: el QR de un no registrado no es una entrega segura.
+
+El QR incluye la marca de tiempo de emisión firmada. Al escanear se rechaza si esa
+marca está más de 5 minutos en el futuro o más de 5 minutos antes de la creación del
+paquete; un paquete entregado o cancelado se rechaza por su estado. No hay un
+vencimiento por antigüedad: mientras el paquete esté en portería, su QR —y una
+captura compartida— sigue sirviendo hasta la entrega. El modelo completo está en
+[SECURITY.md](../SECURITY.md).
 
 En portería, un reclamo válido cierra la cámara y deja el foco en **Marcar
 entregado** (o en el campo de cédula si el destinatario no está registrado). Un

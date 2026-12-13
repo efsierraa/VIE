@@ -18,7 +18,7 @@ Respondemos en un máximo de 7 días y publicamos el fix junto con un aviso.
 - Claves con **bcrypt**; mínimo 8 caracteres; cambio de clave por el usuario y reasignación por administración
 - Sesiones firmadas (HttpOnly, SameSite=Lax, Secure en producción, expiran a las 12 h)
 - Autorización por conjunto, por rol y por propietario del recurso (sin IDOR conocidos); cruzar de conjunto devuelve 404
-- Códigos QR firmados con HMAC y sal por dominio (visita ≠ paquete), de un solo uso, con vigencia controlada en la base de datos
+- Códigos QR firmados con HMAC y sal por dominio (visita ≠ paquete), de un solo uso, con vigencia controlada en la base de datos y marca de tiempo de emisión validada contra la vida del registro (margen de reloj de 5 min)
 - Limitador de intentos contra fuerza bruta en login, escaneos y cambios de clave
 - Fotos de paquetes validadas y re-codificadas en el servidor (sin EXIF/GPS, reescalado forzado)
 - Cabeceras de seguridad (CSP, nosniff, X-Frame-Options, Referrer-Policy, HSTS en producción)
@@ -27,6 +27,43 @@ Respondemos en un máximo de 7 días y publicamos el fix junto con un aviso.
 - Invitaciones de administrador de un solo uso: token hasheado, vigencia 72 h, enlace regenerable
 - Retención: fotos 30 días post-entrega; visitas finalizadas/canceladas 12 meses (`VIE_RETENTION_MONTHS`)
 - Salud pública `/health` + `X-Request-Id`; HTTPS obligatorio en producción; tráfico a la base cifrado
+
+## Modelo de amenaza de los QR
+
+El QR de visita y el de paquete llevan el `uuid` del registro firmado con HMAC y la
+marca de tiempo de emisión de `itsdangerous.TimestampSigner`. La firma impide alterar
+el contenido; no lo cifra: el uuid es legible por cualquiera que vea el código.
+
+**Qué protege.**
+
+- Cambiar el uuid, la marca de tiempo o la firma: el escaneo responde 400.
+- Usar un QR de visita como pase de paquete (o al revés): cada tipo tiene su propia sal.
+- Usar un QR de otro conjunto: la búsqueda filtra por el conjunto del guarda.
+- Reutilizar un pase: la base solo permite una entrada y una salida por visita, y una
+  entrega por paquete. Un pase de una visita finalizada o cancelada, o de un paquete
+  entregado o cancelado, se rechaza por su estado, no por el token.
+- Usar un token emitido fuera de la vida del registro: se rechaza si su marca de
+  tiempo supera en más de 5 minutos el reloj actual o queda más de 5 minutos antes de
+  `created_at`; en una visita pendiente, también si queda más de 5 minutos después de
+  `expires_at`. Los 5 minutos absorben relojes desfasados entre procesos.
+
+**Qué no protege.**
+
+- Compartir una captura del QR mientras el registro siga vigente. El pase es
+  compartible a propósito y no prueba quién sostiene el teléfono.
+- Generar varias copias del mismo token. La unicidad no está en el token: está en el
+  `uuid` y en el estado de la base. Un token viejo sigue sirviendo mientras su registro
+  siga vigente, que es justo lo que necesita un pase impreso o reenviado.
+- Un `VIE_SECRET` filtrado: con él se pueden firmar tokens nuevos. El estado de la base
+  sigue limitando el uso, pero la integridad de la firma deja de ser confiable.
+- Que la persona que presenta el QR sea el residente o el visitante esperado.
+
+No se agregaron tablas ni campos ni se cambió el formato del token. Los QR impresos
+antes de este cambio tienen la misma estructura (`uuid.timestamp.firma`) y siguen
+funcionando mientras el registro esté vigente. La visita vale hasta `expires_at`
+—y, si ya entró, hasta que se marque la salida o la cierre la salida automática—; el
+paquete vale mientras esté `en_porteria`, sin vencimiento por antigüedad. No se usa un
+`max_age` absoluto justamente para no invalidar pases impresos de registros vigentes.
 
 Guía 2FA admin: [docs/2fa-admin.md](docs/2fa-admin.md). Políticas base (multi-conjunto): [docs/soc2/](docs/soc2/). Respaldos: [docs/runbook-respaldos.md](docs/runbook-respaldos.md).
 
