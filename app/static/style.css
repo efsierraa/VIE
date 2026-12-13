@@ -77,6 +77,14 @@ h1 { font-size: 1.25rem; margin: 1.2rem 0 0.6rem; }
 h2 { font-size: 1.05rem; margin: 0.2rem 0 0.8rem; }
 /* Subsección dentro de una tarjeta: un escalón por debajo de la sección (h2) */
 section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
+/* Un encabezado que sigue a contenido necesita aire; si abre la tarjeta,
+   el padding ya lo separa del borde. */
+.card > p + h2,
+.card > form + h2,
+.card > div + h2,
+.card > p + h3,
+.card > form + h3,
+.card > div + h3 { margin-top: 0.8rem; }
 
 /* Tarjetas */
 .card {
@@ -148,7 +156,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 .form input, .form select {
   display: block;
   width: 100%;
-  margin-top: 0.25rem;
+  margin-top: 0.4rem;
   padding: 0.55rem 0.6rem;
   font-size: 1rem;
   border: 1px solid var(--gris-borde);
@@ -162,9 +170,12 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 .form .hidden { display: none; } /* vence a `.form input`/`.form img` */
 .form.inline { display: flex; gap: 0.5rem; align-items: end; }
 .form.inline button { flex-shrink: 0; white-space: nowrap; }
-.form.inline input, .form.inline select { margin-top: 0; }
 .form.inline label { margin-bottom: 0; flex: 1; }
 .filters { flex-wrap: wrap; }
+/* Nuevo conjunto: cada campo pide un ancho legible y la fila envuelve en vez
+   de comprimir Organización, Conjunto y Código a 127 px. */
+.form-conjunto { flex-wrap: wrap; }
+.form-conjunto label { min-width: 9rem; }
 
 button, .button {
   display: inline-block;
@@ -869,14 +880,16 @@ a.github:hover { background: #000; }
   }
 }
 
-/* Tablas en móvil: las acciones conservan un objetivo táctil de 44 px */
-@media (max-width: 600px) {
+/* Tablas en móvil: las acciones conservan un objetivo táctil de 44 px hasta 700 px
+   y, al envolverse, mantienen separación vertical y horizontal. */
+@media (max-width: 700px) {
   td button.small,
   td a.small {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
     padding: 0.45rem 0.6rem;
+    margin: 0.25rem 0.5rem 0.25rem 0;
     white-space: nowrap;
   }
 }

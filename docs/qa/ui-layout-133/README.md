@@ -1,0 +1,92 @@
+# Capturas: acciones de cuentas, formulario de plataforma y espaciado (issue #133)
+
+Comprobación a 390 × 844 y 610 × 1000 (CSS) en Chrome 159 headless por CDP, DPR 1.25,
+sobre una copia de `vie_qa.db` con el conjunto Norte. La app corrió en
+`https://127.0.0.1:8443` (main, antes) y `https://127.0.0.1:8454` (worktree, después)
+con `VIE_SECRET=qa-ui-layout-133`, `VIE_ENFORCE_ADMIN_2FA=0`, `VIE_COOKIE_SECURE=0`
+y `VIE_RATE_LIMIT=0`.
+
+Cada captura es de página completa. Las de `/admin/cuentas`
+desplazan `.table-wrap` hasta el final para dejar a la vista la columna de acciones;
+el scroll interno de la tabla no se tocó en este cambio.
+
+| Ruta y rol | Recorrido |
+|---|---|
+| `/admin/cuentas`, `admin_norte` | Sesión de administración; la fila medida es la de `guarda_norte`, que tiene las cinco acciones. |
+| `/cuenta`, `admin_norte` | Perfil con «Verificación en dos pasos» y «Cambiar mi clave» en la misma tarjeta. |
+| `/guarda/paquetes`, `guarda_norte` | Panel abierto con el código `Z55BPG`, un paquete de no registrado que ya existía en la QA. No se pulsó «Marcar entregado». |
+| `/plataforma`, `jefe` con código `plataforma` | Formulario «Nuevo conjunto» visible; no se envió. |
+
+No se creó ni modificó data para la prueba.
+
+## Capturas
+
+| Ruta | Antes 390 | Después 390 | Antes 610 | Después 610 |
+|---|---|---|---|---|
+| `/admin/cuentas` | `antes-cuentas-390.png` | `despues-cuentas-390.png` | `antes-cuentas-610.png` | `despues-cuentas-610.png` |
+| `/plataforma` | `antes-plataforma-390.png` | `despues-plataforma-390.png` | `antes-plataforma-610.png` | `despues-plataforma-610.png` |
+| `/cuenta` | `antes-cuenta-390.png` | `despues-cuenta-390.png` | `antes-cuenta-610.png` | `despues-cuenta-610.png` |
+| `/guarda/paquetes` | `antes-paquetes-390.png` | `despues-paquetes-390.png` | `antes-paquetes-610.png` | `despues-paquetes-610.png` |
+
+## Medidas
+
+Los valores crudos están en `medidas.json`, tomados con `getBoundingClientRect` y
+`getComputedStyle`.
+
+### Acciones de `/admin/cuentas`
+
+| Medida | Antes | Después |
+|---|---|---|
+| Alto de las cinco acciones a 390 px | 44 px | 44 px |
+| Alto a 610 px | 18,2 px | 44 px |
+| Alto a 700 px | 18,2 px | 44 px |
+| Alto a 701 px | 18,2 px | 18,2 px |
+| Hueco vertical entre acciones envueltas, 390 px | 0 px | 8 px |
+| Hueco vertical entre acciones envueltas, 610 px | 2,4 px | 8 px |
+| Margen derecho entre acciones | 8 px | 8 px |
+
+El corte de 44 px pasa de 600 a 700 px. Por encima de 700 px se mantiene el tamaño
+compacto de 18,2 px; en el ancho 700 la regla todavía aplica.
+
+### «Nuevo conjunto» de `/plataforma`
+
+| Medida | Antes 610 | Después 610 | Antes 390 | Después 390 |
+|---|---|---|---|---|
+| Ancho de Organización, Conjunto y Código | 126,6 px | 176 px | 324 px | 324 px |
+| Texto útil del select (ancho interior) | 105 px | 152,8 px | 300,8 px | 300,8 px |
+| Texto de la opción «Seguridad Demo» | 120,1 px, se corta | 120,1 px, cabe | cabe | cabe |
+| Botón «Crear conjunto» | Comparte fila con los campos | Fila propia debajo | Apilado | Apilado |
+
+A 610 px los tres campos quedan en la primera fila y el botón en la segunda. A 390 px
+los cuatro elementos se apilan como antes. El orden de los controles no cambió:
+Organización, Conjunto, Código, botón.
+
+### Etiqueta y campo
+
+| Medida | Antes | Después |
+|---|---|---|
+| `.form` normal: separación texto de etiqueta → campo | 4 px | 6,4 px |
+| `.form.inline`: misma separación | 0 px | 6,4 px |
+| `#tercero-cedula` dentro de su `.form` | 4 px | 6,4 px |
+
+El campo de cédula conserva el alto de 37,6 px y el `.form` que se agregó en #132;
+solo recibe el espacio nuevo de la regla general.
+
+### Encabezados
+
+| Medida | Antes | Después |
+|---|---|---|
+| `margin-top` de `h2` y `h3` dentro de tarjeta | 3,2 px | 12,8 px |
+| «Verificación en dos pasos» → bloque anterior | 3,2 px | 12,8 px |
+| «Cambiar mi clave» → bloque anterior | 3,2 px | 12,8 px |
+| «No registrado (entrega con cédula)» → bloque anterior | 3,2 px | 12,8 px |
+
+El margen superior solo se agrega cuando el encabezado sigue a un párrafo, formulario
+o bloque dentro de la tarjeta. Si el encabezado abre la tarjeta, el padding de 16 px
+sigue siendo la única separación.
+
+### Desborde
+
+`document.documentElement.scrollWidth` no superó `clientWidth` en las cuatro rutas,
+en ninguno de los dos anchos y en ninguno de los dos servidores. Las tablas siguen
+recortando dentro de `.table-wrap`, como antes.
