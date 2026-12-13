@@ -115,6 +115,50 @@ def test_migracion_falla_con_codigos_repetidos_sin_crear_el_indice(tmp_path, mon
         engine_viejo.dispose()
 
 
+def test_si_el_indice_nuevo_falla_el_anterior_sigue_en_pie(tmp_path, monkeypatch):
+    """El índice nuevo se crea antes de retirar el anterior: nunca hay un hueco sin unicidad."""
+    engine_viejo = create_engine(f"sqlite:///{tmp_path / 'atomico.db'}")
+    with engine_viejo.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TABLE conjuntos (id INTEGER PRIMARY KEY, code VARCHAR(40) NOT NULL)"
+        )
+        conn.exec_driver_sql("CREATE UNIQUE INDEX ix_conjuntos_code ON conjuntos (code)")
+        conn.exec_driver_sql("INSERT INTO conjuntos (code) VALUES ('Norte'), ('norte')")
+    monkeypatch.setattr(main_mod, "engine", engine_viejo)
+    comprobar_duplicados = main_mod._codigos_conjunto_repetidos
+    llamadas = {"cuenta": 0}
+
+    def duplicados_tras_el_choque(conn):
+        llamadas["cuenta"] += 1
+        if llamadas["cuenta"] == 1:
+            return []  # simula el duplicado que entra después del chequeo
+        return comprobar_duplicados(conn)
+
+    monkeypatch.setattr(main_mod, "_codigos_conjunto_repetidos", duplicados_tras_el_choque)
+    try:
+        with pytest.raises(RuntimeError) as error:
+            _unificar_codigos_conjunto()
+        assert "'Norte'" in str(error.value)
+        assert "'norte'" in str(error.value)
+        with engine_viejo.begin() as conn:
+            assert (
+                conn.exec_driver_sql(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'index' "
+                    "AND name = 'ix_conjuntos_code'"
+                ).first()
+                is not None
+            )
+            assert (
+                conn.exec_driver_sql(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'index' "
+                    "AND name = 'uq_conjuntos_code_lower'"
+                ).first()
+                is None
+            )
+    finally:
+        engine_viejo.dispose()
+
+
 def test_migracion_retira_el_indice_case_sensitive_anterior(tmp_path, monkeypatch):
     """Una base vieja con UNIQUE(code) directo queda solo con el índice de lower(code)."""
     engine_viejo = create_engine(f"sqlite:///{tmp_path / 'viejo.db'}")

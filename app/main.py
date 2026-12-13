@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 
 from app import recordatorios
 from app.contactos import ContactoInvalido
@@ -163,6 +163,12 @@ def _codigos_conjunto_repetidos(conn) -> list[tuple[int, str]]:
     ).all()
 
 
+_ERROR_INDICE_CODIGOS = (
+    "No se pudo crear el índice único de códigos de conjunto sobre lower(code); "
+    "revisa permisos, bloqueos y conjuntos.code, y vuelve a arrancar."
+)
+
+
 def _error_codigos_conjunto_repetidos(filas: list[tuple[int, str]]) -> RuntimeError:
     """Error accionable: nombra los códigos en conflicto, no elige uno al azar."""
     detalle = ", ".join(f"'{codigo}' (id {conjunto_id})" for conjunto_id, codigo in filas[:10])
@@ -170,8 +176,49 @@ def _error_codigos_conjunto_repetidos(filas: list[tuple[int, str]]) -> RuntimeEr
         detalle += f" y {len(filas) - 10} más"
     return RuntimeError(
         "Hay conjuntos con el mismo código sin distinguir mayúsculas: "
-        f"{detalle}. Cambia el código de uno de ellos en conjuntos.code y vuelve a arrancar."
+        f"{detalle}. Cambia el código de uno de ellos en conjuntos.code a un valor "
+        "libre y vuelve a arrancar."
     )
+
+
+def _retirar_indice_codigo_anterior() -> None:
+    """Retira la unicidad case-sensitive anterior, que ya es redundante.
+
+    El índice funcional se crea antes; si esta limpieza falla, la base conserva
+    un índice de más y la app sigue arrancando. El aviso deja el motivo en el log."""
+    try:
+        if engine.dialect.name == "sqlite":
+            with engine.begin() as conn:
+                for nombre in _indices_unicos_sqlite(conn, "conjuntos", "code"):
+                    conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
+            return
+        restricciones = [
+            restriccion["name"]
+            for restriccion in inspect(engine).get_unique_constraints("conjuntos")
+            if list(restriccion.get("column_names") or []) == ["code"]
+        ]
+        indices = [
+            indice["name"]
+            for indice in inspect(engine).get_indexes("conjuntos")
+            if indice.get("unique")
+            and list(indice.get("column_names") or []) == ["code"]
+            and not indice.get("duplicates_constraint")
+        ]
+        with engine.begin() as conn:
+            # IF EXISTS: dos workers arrancando a la vez no se estorban. En
+            # SQLite una restricción de tabla no se puede quitar en caliente.
+            for nombre in restricciones:
+                conn.exec_driver_sql(
+                    f'ALTER TABLE conjuntos DROP CONSTRAINT IF EXISTS "{nombre}"'
+                )
+            for nombre in indices:
+                conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
+    except SQLAlchemyError as error:
+        _vie_log.warning(
+            "codigos_conjunto_indice_anterior_no_retirado tipo=%s error=%s",
+            type(error).__name__,
+            error,
+        )
 
 
 def _unificar_codigos_conjunto() -> None:
@@ -179,34 +226,13 @@ def _unificar_codigos_conjunto() -> None:
 
     El login consulta con `lower(code)`; un índice único sobre esa expresión
     frena a la base aunque un seed o una migración escriba `Norte` y `norte`.
-    Idempotente: comprueba duplicados, retira el índice case-sensitive anterior
-    y asegura el funcional en cada arranque."""
+    Idempotente: comprueba duplicados, crea el índice funcional si falta y,
+    solo después, retira el índice case-sensitive anterior. Así nunca hay un
+    momento sin unicidad sobre `code`."""
     with engine.begin() as conn:
         repetidos = _codigos_conjunto_repetidos(conn)
     if repetidos:
         raise _error_codigos_conjunto_repetidos(repetidos)
-
-    # El índice viejo sobre `code` distinguía mayúsculas y ya no hace falta.
-    # En SQLite una restricción de tabla no se puede quitar en caliente: se deja,
-    # porque no contradice al índice nuevo.
-    if engine.dialect.name == "sqlite":
-        with engine.begin() as conn:
-            for nombre in _indices_unicos_sqlite(conn, "conjuntos", "code"):
-                conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
-    else:
-        if engine.dialect.name == "postgresql":
-            for restriccion in inspect(engine).get_unique_constraints("conjuntos"):
-                if list(restriccion.get("column_names") or []) == ["code"]:
-                    with engine.begin() as conn:
-                        conn.exec_driver_sql(f'ALTER TABLE conjuntos DROP CONSTRAINT "{restriccion["name"]}"')
-        for indice in inspect(engine).get_indexes("conjuntos"):
-            if not indice.get("unique") or list(indice.get("column_names") or []) != ["code"]:
-                continue
-            if indice.get("duplicates_constraint"):
-                # Índice implícito de una UNIQUE constraint: desaparece con ella.
-                continue
-            with engine.begin() as conn:
-                conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{indice["name"]}"')
 
     try:
         with engine.begin() as conn:
@@ -214,25 +240,31 @@ def _unificar_codigos_conjunto() -> None:
                 "CREATE UNIQUE INDEX IF NOT EXISTS uq_conjuntos_code_lower "
                 "ON conjuntos (lower(code))"
             )
-    except IntegrityError:
-        # Un código en mayúsculas pudo entrar entre la comprobación y el CREATE.
+    except (IntegrityError, OperationalError) as error:
+        # `IF NOT EXISTS` no es atómico frente a otro worker en Postgres. Antes
+        # de rendirse: ¿el índice ya está? Si no, el choque puede ser un
+        # duplicado que entró entre la comprobación y el CREATE.
         with engine.begin() as conn:
-            repetidos = _codigos_conjunto_repetidos(conn)
-        if repetidos:
-            raise _error_codigos_conjunto_repetidos(repetidos)
-        raise
-    except OperationalError:
-        # Otro worker pudo crearlo entre la comprobación y el CREATE.
-        with engine.begin() as conn:
-            if not _hay_indice(conn, "uq_conjuntos_code_lower"):
-                raise
+            if _hay_indice(conn, "uq_conjuntos_code_lower"):
+                _vie_log.info(
+                    "codigos_conjunto_indice_ya_existente tipo=%s", type(error).__name__
+                )
+            else:
+                _vie_log.warning(
+                    "codigos_conjunto_indice_fallo tipo=%s error=%s",
+                    type(error).__name__,
+                    error,
+                )
+                repetidos = _codigos_conjunto_repetidos(conn)
+                if repetidos:
+                    raise _error_codigos_conjunto_repetidos(repetidos) from error
+                raise RuntimeError(_ERROR_INDICE_CODIGOS) from error
 
     with engine.begin() as conn:
         if not _hay_indice(conn, "uq_conjuntos_code_lower"):
-            raise RuntimeError(
-                "No se pudo crear el índice único de códigos de conjunto sobre "
-                "lower(code); revisa permisos y vuelve a arrancar."
-            )
+            raise RuntimeError(_ERROR_INDICE_CODIGOS)
+
+    _retirar_indice_codigo_anterior()
 
 
 def _agregar_whatsapp_habilitado() -> None:

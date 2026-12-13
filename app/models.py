@@ -82,8 +82,9 @@ class Conjunto(Base):
 
 
 # El login busca con `lower(code)`: la unicidad tiene que ser la misma. En una
-# base nueva `create_all` crea este índice; `_ensure_schema` lo asegura en las
-# existentes y retira el índice case-sensitive anterior.
+# base nueva `create_all` crea este índice. En una existente `create_all` no
+# toca la tabla; lo asegura `_ensure_schema`, que retira el índice anterior y
+# crea el funcional en una sola transacción.
 Index("uq_conjuntos_code_lower", func.lower(Conjunto.code), unique=True)
 
 
