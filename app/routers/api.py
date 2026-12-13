@@ -174,7 +174,7 @@ class VisitIn(BaseModel):
     visitor_nombres: str | None = None
     visitor_apellidos: str | None = None
     visitor_name: str | None = None  # compatibilidad: clientes antiguos
-    visitor_celular: str | None = None  # opcional: activa "Enviar por WhatsApp"
+    visitor_celular: str | None = None  # opcional: contacto y recordatorios; no decide el botón de WhatsApp
     subject: str
     id_number: str | None = None
     visitor_role: str
@@ -191,7 +191,7 @@ class ManualIn(BaseModel):
     visitor_nombres: str | None = None
     visitor_apellidos: str | None = None
     visitor_name: str | None = None  # compatibilidad: clientes antiguos
-    visitor_celular: str | None = None  # opcional: activa "Enviar por WhatsApp"
+    visitor_celular: str | None = None  # opcional: contacto y recordatorios; no decide el botón de WhatsApp
     subject: str
     id_number: str | None = None
     visitor_role: str

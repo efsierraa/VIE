@@ -123,18 +123,14 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
       "Torre " + v.tower + " — Apto " + v.apartment + "\n" +
       "Código para portería: " + v.short_code + "\n" +
       "Vigente 1 hora. Un solo uso.";
-    const btnWa = v.visitor_celular
-      ? '<button type="button" class="button" id="btn-wa-manual">Enviar por WhatsApp</button>'
-      : "";
+    const btnWa = '<button type="button" class="button" id="btn-wa-manual">Enviar por WhatsApp</button>';
     show('<p class="alert ok">' + esc(j.message) + '. Entrega el pase al visitante:</p>' +
       '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="QR del pase"></div>' +
       '<p class="short-code">Código para portería: <strong>' + esc(v.short_code) + '</strong></p>' +
       '<p class="hint">El pase es válido por 1 hora: sirve para marcar la salida y, si nadie la marca, se marca sola al vencer. Para visitas más largas, un residente debe registrarlo.</p>' +
       '<div class="row">' + btnWa + '<a class="button" download="pase-vie-' + esc(v.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar QR</a></div>');
     e.target.reset();
-    if (v.visitor_celular) {
-      document.getElementById("btn-wa-manual").addEventListener("click", () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png"));
-    }
+    document.getElementById("btn-wa-manual").addEventListener("click", () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png"));
   } else {
     show('<p class="alert error">' + esc(j.detail || "Error") + '</p>');
   }
@@ -152,19 +148,14 @@ if (paseCard) {
     document.getElementById("pase-codigo").textContent = v.short_code;
     document.getElementById("pase-descargar").href = j.qr_data_uri;
     document.getElementById("pase-descargar").download = "pase-vie-" + v.short_code + ".png";
+    const texto = "Pase de ingreso VIE\n" +
+      "Visitante: " + v.visitor_name + "\n" +
+      "Asunto: " + v.subject + "\n" +
+      "Torre " + v.tower + " — Apto " + v.apartment + "\n" +
+      "Código para portería: " + v.short_code + "\n" +
+      "Un solo uso.";
     const wa = document.getElementById("pase-wa");
-    if (v.visitor_celular) {
-      const texto = "Pase de ingreso VIE\n" +
-        "Visitante: " + v.visitor_name + "\n" +
-        "Asunto: " + v.subject + "\n" +
-        "Torre " + v.tower + " — Apto " + v.apartment + "\n" +
-        "Código para portería: " + v.short_code + "\n" +
-        "Un solo uso.";
-      wa.classList.remove("hidden");
-      wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png");
-    } else {
-      wa.classList.add("hidden");
-    }
+    wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png");
     paseCard.classList.remove("hidden");
     irAlResultado(paseCard);
   }));

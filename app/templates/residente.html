@@ -43,7 +43,7 @@
     <label>Identificación (opcional) <input name="id_number" placeholder="Cédula"></label>
     <label>Celular del visitante (opcional)
       <input name="visitor_celular" inputmode="tel" placeholder="Ej: 300 123 4567" aria-describedby="residente-celular-ayuda">
-      <span class="campo-ayuda" id="residente-celular-ayuda">Activa el envío del pase por WhatsApp.</span>
+      <span class="campo-ayuda" id="residente-celular-ayuda">Se guarda para contacto y recordatorios; no hace falta para enviar el pase.</span>
     </label>
     <label>Rol
       <select name="visitor_role">
@@ -82,7 +82,7 @@
     <code id="token" class="token"></code>
   </details>
   <div class="row">
-    <button id="btn-wa" type="button" class="hidden">Enviar por WhatsApp</button>
+    <button id="btn-wa" type="button">Enviar por WhatsApp</button>
     <a id="btn-download" class="button" download="pase-vie.png">Descargar QR</a>
   </div>
 </section>

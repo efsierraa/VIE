@@ -51,7 +51,7 @@
       <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.cedula %} · C.C. {{ item.cedula }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
       <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span></td>
       <td>{{ item.p.created_at|dt }}</td>
-      <td>{% if item.p.uuid in editables %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">Editar</button>{% endif %} {% if item.p.tercero %}<button class="small" data-verqr-pkg="{{ item.p.uuid }}" data-nombre="{{ item.destinatario }}" data-cel="{{ item.celular }}">Ver QR</button>{% endif %}</td>
+      <td>{% if item.p.uuid in editables %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">Editar</button>{% endif %} {% if item.p.tercero %}<button class="small" data-verqr-pkg="{{ item.p.uuid }}" data-nombre="{{ item.destinatario }}">Ver QR</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -212,7 +212,7 @@
   <p class="short-code">Código: <strong id="pkg-pase-codigo"></strong></p>
   <p class="hint">Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula.</p>
   <div class="row">
-    <button id="pkg-pase-wa" type="button" class="hidden">Enviar por WhatsApp</button>
+    <button id="pkg-pase-wa" type="button">Enviar por WhatsApp</button>
     <a id="pkg-pase-descargar" class="button" download="paquete-vie.png">Descargar QR</a>
   </div>
 </section>

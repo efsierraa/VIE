@@ -410,10 +410,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
         "Destinatario: " + j.package.nombre_tercero + "\n" +
         "Código: " + j.package.short_code + "\n" +
         "Presenta este QR y tu cédula para reclamarlo.";
-      let btnWa = "";
-      if (j.package.tercero_celular) {
-        btnWa = '<button type="button" class="button" id="btn-wa-tercero">Enviar por WhatsApp</button>';
-      }
+      const btnWa = '<button type="button" class="button" id="btn-wa-tercero">Enviar por WhatsApp</button>';
       okBox.innerHTML += '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="QR de reclamo"></div><div class="row">' + btnWa + '<a class="button" download="paquete-vie-' + esc(j.package.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar QR</a></div>';
       e.target.reset();
       pkgFotoB64 = null;
@@ -424,9 +421,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       pkgEsTercero.dispatchEvent(new Event("change"));
       limpiarGuia();
       guiarA(okBox, true);
-      if (j.package.tercero_celular) {
-        document.getElementById("btn-wa-tercero").addEventListener("click", () => enviarPaseWhatsapp(j.qr_data_uri, texto, "paquete-vie-" + j.package.short_code + ".png"));
-      }
+      document.getElementById("btn-wa-tercero").addEventListener("click", () => enviarPaseWhatsapp(j.qr_data_uri, texto, "paquete-vie-" + j.package.short_code + ".png"));
     } else {
       okBox.innerHTML = '<p class="alert error">' + esc(j.detail || "Error registrando el paquete") + '</p>';
       guiarA(okBox, false);
@@ -754,12 +749,7 @@ if (pkgPaseCard) {
     document.getElementById("pkg-pase-descargar").href = j.qr_data_uri;
     document.getElementById("pkg-pase-descargar").download = "paquete-vie-" + p.short_code + ".png";
     const wa = document.getElementById("pkg-pase-wa");
-    if (btn.dataset.cel) {
-      wa.classList.remove("hidden");
-      wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, texto, "paquete-vie-" + p.short_code + ".png");
-    } else {
-      wa.classList.add("hidden");
-    }
+    wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, texto, "paquete-vie-" + p.short_code + ".png");
     pkgPaseCard.classList.remove("hidden");
     irAlResultado(pkgPaseCard);
   }));

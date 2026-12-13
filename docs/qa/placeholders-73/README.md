@@ -16,12 +16,15 @@ midieron después de abrir su panel o su `<details>`.
 
 | Pantalla | Campo | Antes | Corrección |
 |---|---|---|---|
-| `/guarda` | Celular (entrada manual) | `Ej: 300 123 4567 — activa el envío del pase por WhatsApp` se cortaba en «…del pas» | `Ej: 300 123 4567` y ayuda «Activa el envío del pase por WhatsApp.» |
+| `/guarda` | Celular (entrada manual) | `Ej: 300 123 4567 — activa el envío del pase por WhatsApp` se cortaba en «…del pas» | `Ej: 300 123 4567` y ayuda bajo el campo; desde #93, «Se guarda para contacto y recordatorios; no hace falta para enviar el pase.» |
 | `/residente` | Celular del visitante | se cortaba en «…por Wh» | el mismo ejemplo y la misma ayuda |
 | `/admin/cuentas` | Buscar | `Nombre, usuario, celular o destino` se cortaba en «Nombre, usuario, c» porque compartía fila con Rol y Estado | el formulario usa `filtros-historial`: a 640 px o menos los filtros se apilan y el texto cabe completo; el texto no cambia |
 | `/piscina` | Nombres del invitado | `Ej: Carlos Andrés` se cortaba en «Ej: Carlos André» | `Ej: Carlos` |
 | `/piscina` | Apellidos del invitado | `Ej: Rodríguez López` se cortaba en «Ej: Rodríguez Ló» | `Ej: Rodríguez` |
 | `/piscina` | Apellidos del niño (fila que genera `piscina.js`) | `Ej: Pérez Gómez` se recortaba 2 px | `Ej: Pérez` |
+
+Las capturas `despues-*` de esta carpeta son de #73 y conservan la ayuda anterior («Activa el
+envío del pase por WhatsApp.»); el texto vigente es el de la tabla.
 
 El resto de los `placeholder` de `app/templates/` cabe a 390 px y no cambió: inicio de sesión,
 `/cuenta`, formulario de paquetes (incluido el bloque de no registrados), historial,
