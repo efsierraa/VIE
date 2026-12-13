@@ -112,7 +112,13 @@ if (paseHistorialCard) {
     paseHistorialCard.classList.add("hidden");
     paseHistorialWa.onclick = null;
     paseHistorialDescargar.removeAttribute("href");
+    paseHistorialDescargar.removeAttribute("download");
     paseHistorialImg.removeAttribute("src");
+    paseHistorialImg.alt = "";
+    paseHistorialTitulo.textContent = "";
+    paseHistorialCodigo.textContent = "";
+    paseHistorialNota.textContent = "";
+    paseHistorialTercero.classList.add("hidden");
   }
 
   async function pedirPaseHistorial(url) {
@@ -167,6 +173,7 @@ if (paseHistorialCard) {
   document.querySelectorAll("[data-verqr-hist-visita]").forEach(btn => btn.addEventListener("click", () => {
     abrirPaseHistorial("/api/visits/" + btn.dataset.verqrHistVisita + "/pass", j => {
       const v = j.visit;
+      if (!v) throw new Error("El servidor no devolvió la visita. Inténtalo de nuevo.");
       const codigo = v.short_code || "";
       let texto = "Pase de ingreso VIE\n" +
         "Visitante: " + v.visitor_name + "\n" +
@@ -192,6 +199,7 @@ if (paseHistorialCard) {
   document.querySelectorAll("[data-verqr-hist-paquete]").forEach(btn => btn.addEventListener("click", () => {
     abrirPaseHistorial("/api/packages/" + btn.dataset.verqrHistPaquete + "/pass", j => {
       const p = j.package;
+      if (!p) throw new Error("El servidor no devolvió el paquete. Inténtalo de nuevo.");
       const codigo = p.short_code || "";
       const destinatario = p.tercero ? (p.nombre_tercero || "").trim() : "";
       let texto = "Tienes un paquete en portería (VIE)\n";
