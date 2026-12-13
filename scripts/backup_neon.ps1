@@ -35,8 +35,9 @@ $archivo = Join-Path $Destino "vie-$fecha.sql.gz"
 if (Test-Path -LiteralPath $archivo) {
     throw "Ya existe $archivo; renómbralo o espera al siguiente minuto antes de repetir el respaldo."
 }
-$tmp = [System.IO.Path]::GetTempFileName()
-$gzTmp = [System.IO.Path]::GetTempFileName()
+$tempDir = [System.IO.Path]::GetTempPath()
+$tmp = Join-Path $tempDir ([guid]::NewGuid().ToString("N") + ".sql")
+$gzTmp = Join-Path $tempDir ([guid]::NewGuid().ToString("N") + ".tmp")
 $conservarGzTmp = $false
 # pg_dump a texto plano y luego gzip real (compatible con gunzip/zcat)
 try {
@@ -67,7 +68,8 @@ try {
         throw "No se pudo publicar $archivo; el respaldo comprimido queda en $gzTmp. Muévelo a mano."
     }
 } catch {
-    throw "Respaldo falló: $($_.Exception.Message)"
+    $mensaje = "Respaldo falló: $($_.Exception.Message)"
+    throw (New-Object System.Exception($mensaje, $_.Exception))
 } finally {
     Remove-Temporal $tmp -EnClaro
     if (-not $conservarGzTmp) {
