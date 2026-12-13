@@ -134,8 +134,8 @@ if (paseHistorialCard) {
   }
 
   function mostrarPaseHistorial(pase, pedido) {
-    // Visible antes de cambiar el contenido para que aria-live lo anuncie.
-    paseHistorialCard.classList.remove("hidden");
+    // El contenido va primero y la tarjeta se muestra al final, para que aria-live
+    // anuncie el pase completo.
     paseHistorialTitulo.textContent = pase.titulo;
     paseHistorialImg.src = pase.qr;
     paseHistorialImg.alt = pase.titulo;
@@ -145,6 +145,7 @@ if (paseHistorialCard) {
     paseHistorialDescargar.href = pase.qr;
     paseHistorialDescargar.download = pase.nombreArchivo;
     paseHistorialWa.onclick = () => enviarPaseWhatsapp(pase.qr, pase.texto, pase.nombreArchivo);
+    paseHistorialCard.classList.remove("hidden");
     // El QR define el alto de la tarjeta: se lleva la vista cuando ya tiene tamaño,
     // solo si sigue siendo el mismo pase y la tarjeta está abierta.
     const alTerminarImagen = () => {
