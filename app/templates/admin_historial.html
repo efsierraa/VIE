@@ -70,7 +70,7 @@
   <div class="table-wrap">
   {% if visits %}
   <table>
-    <thead><tr><th>Visitante</th><th>Asunto</th><th>Destino</th><th>Autorizó</th><th>Estado</th><th>Entrada</th><th>Salida</th><th>Duración</th><th>Registró</th><th></th></tr></thead>
+    <thead><tr><th>Visitante</th><th>Asunto</th><th>Destino</th><th>Autorizó</th><th>Estado</th><th>Entrada</th><th>Salida</th><th>Duración</th><th>Registró</th><th><span class="solo-lector">Acciones</span></th></tr></thead>
     <tbody>
     {% for v in visits %}
     <tr>
@@ -209,7 +209,7 @@
 
 <section id="pase-historial-card" class="card hidden" role="status" aria-live="polite">
   <button type="button" class="cerrar-tarjeta" data-cerrar="pase-historial-card" aria-label="Cerrar">✕</button>
-  <h2 id="pase-historial-titulo">Pase</h2>
+  <h2 id="pase-historial-titulo"></h2>
   <div class="qr-box"><img id="pase-historial-img" alt=""></div>
   <p class="short-code">Código: <strong id="pase-historial-codigo"></strong></p>
   <p class="hint" id="pase-historial-nota"></p>

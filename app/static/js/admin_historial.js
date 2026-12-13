@@ -205,6 +205,7 @@ if (paseHistorialCard) {
       const destinatario = p.tercero ? (p.nombre_tercero || "").trim() : "";
       let texto = "Tienes un paquete en portería (VIE)\n";
       if (destinatario && destinatario !== "—") texto += "Destinatario: " + destinatario + "\n";
+      if (p.tower && p.apartment) texto += "T" + p.tower + " · " + p.apartment + "\n";
       if (codigo) texto += "Código: " + codigo + "\n";
       texto += p.tercero
         ? "Presenta este QR y tu cédula para reclamarlo."
