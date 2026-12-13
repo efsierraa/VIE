@@ -26,14 +26,18 @@
       <label>Torre <input name="tower" placeholder="Ej: 1"></label>
       <label>Apartamento <input name="apartment" placeholder="Ej: 502"></label>
     </div>
-    <label>Celular (opcional) <input name="celular" inputmode="tel" placeholder="Ej: 300 123 4567"></label>
+    <div class="row">
+      <label>Celular (opcional) <input name="celular" inputmode="tel" placeholder="Ej: 300 123 4567"></label>
+      <label>Correo (opcional) <input name="email" type="email" autocomplete="email" placeholder="Ej: nombre@correo.com"></label>
+    </div>
+    <p class="hint">El celular y el correo son opcionales: se usan para los avisos de paquetes del residente.</p>
     <button type="submit">Crear cuenta</button>
   </form>
 </section>
 
 <details class="card">
   <summary>Importar usuarios desde CSV</summary>
-  <p class="hint">Primera fila del archivo: <code class="bloque">nombres,<wbr>apellidos,<wbr>usuario,<wbr>clave,<wbr>rol,<wbr>torre,<wbr>apartamento</code> (puedes añadir una octava columna <code>celular</code>, opcional). Roles: residente, guarda, piscina o admin. Un residente requiere torre y apartamento. Desde Excel: "Guardar como → CSV UTF-8 (delimitado por comas)". <a href="/static/ejemplo_usuarios.csv" download="ejemplo_usuarios.csv">Descargar ejemplo</a>.</p>
+  <p class="hint">Primera fila del archivo: <code class="bloque">nombres,<wbr>apellidos,<wbr>usuario,<wbr>clave,<wbr>rol,<wbr>torre,<wbr>apartamento</code> (puedes añadir una octava columna <code>celular</code> y una novena <code>email</code>, ambas opcionales; <code>email</code> va después de <code>celular</code>). El celular y el correo se usan para los avisos de paquetes. Roles: residente, guarda, piscina o admin. Un residente requiere torre y apartamento. Desde Excel: "Guardar como → CSV UTF-8 (delimitado por comas)". <a href="/static/ejemplo_usuarios.csv" download="ejemplo_usuarios.csv">Descargar ejemplo</a>.</p>
   <form id="csv-form" class="form inline">
     <input type="file" id="csv-file" accept=".csv,text/csv" required>
     <button type="submit">Importar</button>
@@ -47,7 +51,7 @@
   <form method="get" action="/admin/cuentas" class="form filters filtros-historial">
     <div class="row">
       <label>Buscar
-        <input name="q" value="{{ f_q }}" placeholder="Nombre, usuario, celular o destino" autocomplete="off">
+        <input name="q" value="{{ f_q }}" placeholder="Nombre, usuario, correo, celular o destino" autocomplete="off">
       </label>
       <label>Rol
         <select name="rol">
@@ -73,8 +77,8 @@
   <p class="hint">Cuentas de este conjunto (<code>{{ user.conjunto.code if user.conjunto else "sin conjunto" }}</code>): {{ total }} cuenta{{ "" if total == 1 else "s" }}{% if f_q or f_rol or f_estado %} (filtrado){% endif %} · página {{ pager_u.pagina }} · destino escribe torre y apto juntos: T4 1005, 4-1005</p>
   <div class="table-wrap">
   {% if users %}
-  <table>
-    <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Torre · Apto</th><th>Celular</th><th>Estado</th><th></th></tr></thead>
+  <table class="tabla-cuentas">
+    <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Torre · Apto</th><th>Contacto</th><th>Estado</th><th></th></tr></thead>
     <tbody>
     {% for u in users %}
     <tr data-usuario="{{ u.username }}">
@@ -82,10 +86,14 @@
       <td>{{ u.nombre_completo }}</td>
       <td><span class="chip role-{{ u.role }}">{{ u.role }}</span></td>
       <td>{% if u.tower %}T{{ u.tower }} · {{ u.apartment }}{% else %}—{% endif %}</td>
-      <td>{{ u.celular or "—" }}</td>
+      <td class="contacto">
+        <div>{{ u.celular or "—" }}</div>
+        {% if u.email %}<div class="contacto-email">{{ u.email }}</div>{% endif %}
+        {% if u.role == "residente" and not u.email and not celular_para_whatsapp(u.celular) %}<span class="chip sin-canal" title="Sin correo ni celular para WhatsApp: no recibe avisos de paquetes">Sin canal de aviso</span>{% endif %}
+      </td>
       <td>{% if u.active %}<span class="chip status-dentro">activa</span>{% else %}<span class="chip status-cancelada">inactiva</span>{% endif %}</td>
       <td>
-        <button class="small" data-editar-cuenta="{{ u.id }}" data-usuario="{{ u.username }}" data-nombres="{{ u.nombres }}" data-apellidos="{{ u.apellidos }}" data-cel="{{ u.celular or '' }}" data-torre="{{ u.tower or '' }}" data-apto="{{ u.apartment or '' }}">Editar</button>
+        <button class="small" data-editar-cuenta="{{ u.id }}" data-usuario="{{ u.username }}" data-nombres="{{ u.nombres }}" data-apellidos="{{ u.apellidos }}" data-cel="{{ u.celular or '' }}" data-email="{{ u.email or '' }}" data-torre="{{ u.tower or '' }}" data-apto="{{ u.apartment or '' }}">Editar</button>
         {% if u.id != user.id %}
         <button class="small" data-reset="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">Clave</button>
         <button class="small" data-2fa-reset="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">2FA</button>
@@ -108,7 +116,7 @@
     {% if pager_u.siguiente %}<a class="small" href="{{ pager_u.url_siguiente }}">Siguiente →</a>{% endif %}
   </p>
   {% endif %}
-  <p class="hint">"Editar" corrige nombres, celular y destino. "Clave" asigna una clave nueva (las claves guardadas no se pueden ver, solo reemplazar). "2FA" reinicia el segundo factor (pérdida de teléfono; queda en el control de ediciones). El usuario y el rol no se editan. "Eliminar" borra la cuenta solo si no tiene historial (visitas, paquetes o ediciones); si lo tiene, desactívala.</p>
+  <p class="hint">"Editar" corrige nombres, celular, correo y destino. "Clave" asigna una clave nueva (las claves guardadas no se pueden ver, solo reemplazar). "2FA" reinicia el segundo factor (pérdida de teléfono; queda en el control de ediciones). El usuario y el rol no se editan. "Eliminar" borra la cuenta solo si no tiene historial (visitas, paquetes o ediciones); si lo tiene, desactívala.</p>
 </section>
 
 <section id="edit-cuenta-card" class="card hidden">
@@ -119,12 +127,15 @@
       <label>Nombres <input id="edit-c-nombres" required maxlength="80"></label>
       <label>Apellidos <input id="edit-c-apellidos" required maxlength="80"></label>
     </div>
-    <label>Celular (opcional) <input id="edit-c-cel" maxlength="20" inputmode="tel"></label>
+    <div class="row">
+      <label>Celular (opcional) <input id="edit-c-cel" maxlength="20" inputmode="tel"></label>
+      <label>Correo (opcional) <input id="edit-c-email" type="email" maxlength="120" autocomplete="email" placeholder="Ej: nombre@correo.com"></label>
+    </div>
     <div class="row">
       <label>Torre <input id="edit-c-torre" maxlength="10"></label>
       <label>Apartamento <input id="edit-c-apto" maxlength="10"></label>
     </div>
-    <p class="hint">Un residente requiere torre y apartamento. Toda edición queda registrada en el control de ediciones.</p>
+    <p class="hint">Un residente requiere torre y apartamento. El celular y el correo son opcionales y se usan para los avisos de paquetes. Toda edición queda registrada en el control de ediciones.</p>
     <button type="submit">Guardar cambios</button>
   </form>
 </section>

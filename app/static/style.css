@@ -275,6 +275,7 @@ img.bandera { height: 1em; width: auto; vertical-align: -0.12em; border-radius: 
 .chip.status-disputa { background: #fce4ec; color: #ad1457; }
 .chip.extendida { background: #ede7f6; color: #4527a0; }
 .chip.editada { background: #ede7f6; color: #4527a0; }
+.chip.sin-canal { background: var(--alerta-suave); color: #8d6e00; }
 td small.auto { color: var(--gris-texto); font-style: italic; }
 .chip.manual { background: var(--alerta-suave); color: #8d6e00; }
 /* Método de entrega: el QR firmado es la vía segura; código y búsqueda son alternativas. */
@@ -365,6 +366,10 @@ small.mono { font-family: monospace; letter-spacing: 0.12em; color: var(--gris-t
 /* Tablas anchas: scroll horizontal dentro de la tarjeta, sin romper el layout */
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .table-wrap table { min-width: 560px; }
+/* Cuentas: el correo es largo y va bajo el celular; se parte antes que ensanchar la tabla */
+.tabla-cuentas td.contacto { min-width: 9rem; }
+.tabla-cuentas td.contacto .contacto-email { font-size: 0.8rem; overflow-wrap: anywhere; }
+.tabla-cuentas td:last-child button { white-space: nowrap; }
 
 /* Tarjetas de estadísticas del dashboard */
 .stats {

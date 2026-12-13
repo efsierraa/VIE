@@ -225,6 +225,7 @@ class UserIn(BaseModel):
     tower: str | None = None
     apartment: str | None = None
     celular: str | None = None  # opcional
+    email: str | None = None  # opcional: avisos de paquetes
 
 
 class PasswordAssign(BaseModel):
@@ -255,6 +256,7 @@ def _crear_usuario(
     tower: str | None = None,
     apartment: str | None = None,
     celular: str | None = None,
+    email: str | None = None,
     creado_por: str = "sistema",
 ) -> User:
     """Crea un usuario validando todo; levanta ValueError con el mensaje para el humano."""
@@ -279,6 +281,7 @@ def _crear_usuario(
         raise ValueError(f"El usuario '{username}' ya existe en este conjunto")
     try:
         celular = normalizar_celular(celular)
+        email = normalizar_email(email)
     except ContactoInvalido as exc:
         raise ValueError(str(exc)) from exc
     user = User(
@@ -291,6 +294,7 @@ def _crear_usuario(
         tower=tower,
         apartment=apartment,
         celular=celular,
+        email=email,
     )
     db.add(user)
     db.commit()
@@ -924,6 +928,7 @@ def create_user(
             tower=data.tower,
             apartment=data.apartment,
             celular=data.celular,
+            email=data.email,
             creado_por=admin.username,
         )
     except ValueError as e:
@@ -966,6 +971,7 @@ class EditarCuentaIn(BaseModel):
     nombres: str
     apellidos: str
     celular: str | None = None  # opcional
+    email: str | None = None  # opcional: avisos de paquetes
     tower: str | None = None
     apartment: str | None = None
 
@@ -977,7 +983,7 @@ def editar_cuenta(
     admin: User = Depends(require_api("admin")),
     db: Session = Depends(get_db),
 ):
-    """Administración corrige una cuenta: nombres, apellidos, celular, torre y apartamento.
+    """Administración corrige una cuenta: nombres, apellidos, celular, correo, torre y apartamento.
 
     El usuario y el rol no se tocan (son la identidad); la clave y el estado tienen
     sus propios controles. Toda edición queda en el control de ediciones."""
@@ -997,6 +1003,7 @@ def editar_cuenta(
         raise HTTPException(400, "Un residente requiere torre y apartamento")
     try:
         celular = normalizar_celular(data.celular)
+        email = normalizar_email(data.email)
     except ContactoInvalido as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -1005,6 +1012,7 @@ def editar_cuenta(
         ("nombres", user.nombres, nombres),
         ("apellidos", user.apellidos, apellidos),
         ("celular", user.celular, celular),
+        ("email", user.email, email),
         ("torre", user.tower, tower),
         ("apto", user.apartment, apartment),
     )
@@ -1015,6 +1023,7 @@ def editar_cuenta(
     user.nombres = nombres
     user.apellidos = apellidos
     user.celular = celular
+    user.email = email
     user.tower = tower
     user.apartment = apartment
     _registrar_edicion(db, "usuario", user.username, admin, cambios)
@@ -1029,7 +1038,8 @@ async def import_users_csv(
     admin: User = Depends(require_api("admin")),
     db: Session = Depends(get_db),
 ):
-    """CSV con encabezado: nombres,apellidos,usuario,clave,rol,torre,apartamento (celular opcional)."""
+    """CSV con encabezado: nombres,apellidos,usuario,clave,rol,torre,apartamento
+    (celular opcional y email opcional después de celular)."""
     raw = await file.read()
     if len(raw) > 2_000_000:
         raise HTTPException(400, "El CSV no puede superar 2 MB")
@@ -1042,9 +1052,11 @@ async def import_users_csv(
         raise HTTPException(400, "El CSV está vacío")
     esperado = ["nombres", "apellidos", "usuario", "clave", "rol", "torre", "apartamento"]
     encabezado = [c.strip().lower() for c in filas[0]]
-    con_celular = len(encabezado) == 8 and encabezado[7] == "celular"
-    if encabezado != esperado and not con_celular:
-        raise HTTPException(400, "El CSV debe iniciar con la fila: " + ",".join(esperado) + " (celular opcional)")
+    validos = (esperado, esperado + ["celular"], esperado + ["celular", "email"])
+    if encabezado not in validos:
+        raise HTTPException(400, "El CSV debe iniciar con la fila: " + ",".join(esperado) + " (celular y email opcionales)")
+    con_celular = len(encabezado) >= 8
+    con_email = len(encabezado) == 9
 
     creados, errores = 0, []
     for num, fila in enumerate(filas[1:], start=2):
@@ -1055,6 +1067,7 @@ async def import_users_csv(
             continue
         nombres, apellidos, username, clave, rol, torre, apto = (c.strip() for c in fila[:7])
         celular = fila[7].strip() if con_celular and len(fila) > 7 else None
+        email = fila[8].strip() if con_email and len(fila) > 8 else None
         try:
             _crear_usuario(
                 db,
@@ -1067,6 +1080,7 @@ async def import_users_csv(
                 tower=torre,
                 apartment=apto,
                 celular=celular,
+                email=email,
                 creado_por=f"{admin.username} (csv)",
             )
             creados += 1

@@ -56,7 +56,7 @@ if (form) {
   });
 }
 
-// Edición de cuentas: nombres, celular, torre y apto (el usuario y el rol no se tocan)
+// Edición de cuentas: nombres, celular, correo, torre y apto (el usuario y el rol no se tocan)
 const editCuentaCard = document.getElementById("edit-cuenta-card");
 const editCuentaForm = document.getElementById("edit-cuenta-form");
 if (editCuentaCard && editCuentaForm) {
@@ -67,6 +67,7 @@ if (editCuentaCard && editCuentaForm) {
     document.getElementById("edit-c-nombres").value = btn.dataset.nombres || "";
     document.getElementById("edit-c-apellidos").value = btn.dataset.apellidos || "";
     document.getElementById("edit-c-cel").value = btn.dataset.cel || "";
+    document.getElementById("edit-c-email").value = btn.dataset.email || "";
     document.getElementById("edit-c-torre").value = btn.dataset.torre || "";
     document.getElementById("edit-c-apto").value = btn.dataset.apto || "";
     editCuentaCard.classList.remove("hidden");
@@ -78,6 +79,7 @@ if (editCuentaCard && editCuentaForm) {
       nombres: document.getElementById("edit-c-nombres").value.trim(),
       apellidos: document.getElementById("edit-c-apellidos").value.trim(),
       celular: document.getElementById("edit-c-cel").value,
+      email: document.getElementById("edit-c-email").value,
       tower: document.getElementById("edit-c-torre").value,
       apartment: document.getElementById("edit-c-apto").value,
     })});
