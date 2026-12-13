@@ -10,7 +10,10 @@ La regla vive en `app/static/style.css`:
 .foot a {
   color: var(--verde-oscuro);
   text-decoration: none;
-  background: linear-gradient(currentColor, currentColor) no-repeat left bottom / calc(100% - 2px) 1px;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: calc(100% - 2px) 1px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
