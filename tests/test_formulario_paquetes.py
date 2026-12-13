@@ -1,18 +1,55 @@
-"""El bloque tercero oculto no puede llevar required: el navegador no puede
-enfocar esos inputs y bloquea en silencio el envío del formulario completo."""
+"""El celular del destinatario es obligatorio, pero el bloque oculto del tercero
+no puede bloquear el envío de un paquete de residente: sus inputs nacen
+`disabled` y salen de la validación nativa hasta que se marca la casilla."""
+import re
+
 from conftest import login
 
 
-def test_inputs_tercero_ocultos_sin_required(client):
+def test_celular_tercero_obligatorio_sin_bloquear_residente(client):
     login(client, "guarda1")
     page = client.get("/guarda/paquetes")
     bloque = page.text.split('id="pkg-bloque-tercero"')[1].split('<label>Descripci')[0]
-    assert "required" not in bloque
+    entradas = re.findall(r"<input[^>]*>", bloque)
+    assert len(entradas) == 5
+    assert all("disabled" in entrada for entrada in entradas)
 
-    # la validación vive en el JS: solo aplica cuando el tercero está marcado
+    celular = next(e for e in entradas if 'id="pkg-tercero-celular"' in e)
+    assert "required" in celular
+    assert 'autocomplete="tel"' in celular
+    assert "Obligatorio para enviar el QR" in bloque
+    assert "móvil con WhatsApp" in bloque
+
+    # el navegador exige el campo; el JS avisa antes del POST y el backend
+    # valida el formato (no se duplica aquí).
     js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
+    assert "input.disabled = !tercero" in js
+    assert "El celular del destinatario es obligatorio" in js
     assert "Torre y apartamento son obligatorios" in js
     assert "Digita nombres y apellidos" in js
+
+
+def test_edicion_de_paquete_tambien_exige_celular(client):
+    login(client, "guarda1")
+    page = client.get("/guarda/paquetes").text
+    campo = re.search(r'<input[^>]*id="edit-p-cel"[^>]*>', page)
+    assert campo and "required" in campo.group(0)
+    assert 'autocomplete="tel"' in campo.group(0)
+    assert "Obligatorio para enviar el QR" in page
+
+    login(client, "admin1")
+    page = client.get("/admin/historial").text
+    campo = re.search(r'<input[^>]*id="edit-p-cel"[^>]*>', page)
+    assert campo and "required" in campo.group(0)
+    assert 'autocomplete="tel"' in campo.group(0)
+    assert "Obligatorio para enviar el QR" in page
+
+    assert "El celular del destinatario es obligatorio" in open(
+        "app/static/js/guarda_paquetes.js", encoding="utf-8"
+    ).read()
+    assert "El celular del destinatario es obligatorio" in open(
+        "app/static/js/admin_historial.js", encoding="utf-8"
+    ).read()
 
 
 def test_acciones_del_escaner_separadas_y_jerarquizadas(client):

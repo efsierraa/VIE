@@ -1803,7 +1803,7 @@ class PackageManualIn(BaseModel):
     nombres: str | None = None
     apellidos: str | None = None
     nombre: str | None = None  # compatibilidad: clientes antiguos
-    celular: str | None = None  # opcional: celular de la etiqueta
+    celular: str | None = None  # obligatorio: móvil con WhatsApp para enviar el QR
     tower: str
     apartment: str
     description: str | None = None
@@ -1825,7 +1825,7 @@ class EditarVisitaIn(BaseModel):
 class EditarPaqueteIn(BaseModel):
     nombres: str
     apellidos: str
-    celular: str | None = None  # opcional
+    celular: str | None = None  # obligatorio mientras el tercero siga en portería; vacío no borra
     tower: str
     apartment: str
     description: str | None = None
@@ -1874,6 +1874,25 @@ def _puede_editar(registrado_por: int | None, momento, user: User) -> bool:
     if registrado_por != user.id:
         return False
     return utcnow() - momento <= timedelta(minutes=MINUTOS_GRACIA_EDICION)
+
+
+def _celular_whatsapp_paquete(celular: str | None) -> str:
+    """Celular del destinatario de un tercero, listo para enviarle el QR.
+
+    A diferencia del perfil, aquí el número no es opcional: sin un móvil que
+    reciba WhatsApp no hay a quién avisarle. Vacío, fijo o formato inválido son
+    400. La columna sigue siendo nullable para los paquetes históricos.
+    """
+    try:
+        normalizado = normalizar_celular(celular)
+    except ContactoInvalido:
+        normalizado = None
+    if not normalizado or not celular_para_whatsapp(normalizado):
+        raise HTTPException(
+            400,
+            "El celular del destinatario es obligatorio y debe ser un móvil con WhatsApp",
+        )
+    return normalizado
 
 
 @router.patch("/visits/{visit_uuid}/editar")
@@ -1960,6 +1979,7 @@ def editar_paquete(
             raise HTTPException(403, "Solo quien registró el paquete puede editarlo (o administración)")
         raise HTTPException(400, "Pasó el periodo de gracia de 1 hora; pide a administración que lo edite")
 
+    celular = _celular_whatsapp_paquete(data.celular)
     completo, nombres, apellidos = resolver_nombre(data.nombres, data.apellidos)
     tower = data.tower.strip().upper()
     apartment = data.apartment.strip()
@@ -1970,7 +1990,6 @@ def editar_paquete(
     description = (data.description or "").strip() or None
     if description and len(description) > 200:
         raise HTTPException(400, "La descripción es demasiado larga")
-    celular = normalizar_celular(data.celular)
     try:
         guia = normalizar_guia(data.numero_guia) if data.numero_guia is not None else pkg.numero_guia
     except ValueError as e:
@@ -2026,6 +2045,7 @@ def registrar_paquete_tercero(
     description = (data.description or "").strip() or None
     if description and len(description) > 200:
         raise HTTPException(400, "La descripción es demasiado larga")
+    celular = _celular_whatsapp_paquete(data.celular)
     try:
         numero_guia = normalizar_guia(data.numero_guia)
         foto, mime = decodificar_foto(data.photo_b64)
@@ -2045,7 +2065,7 @@ def registrar_paquete_tercero(
         nombre_tercero=nombre,
         tercero_nombres=t_nombres,
         tercero_apellidos=t_apellidos,
-        tercero_celular=normalizar_celular(data.celular),
+        tercero_celular=celular,
         tower=tower,
         apartment=apartment,
     )

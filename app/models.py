@@ -210,7 +210,9 @@ class Package(Base):
     nombre_tercero = Column(String(120))  # "Nombres Apellidos" del destinatario de la etiqueta
     tercero_nombres = Column(String(80))
     tercero_apellidos = Column(String(80))
-    tercero_celular = Column(String(20))  # opcional, de la etiqueta: contacto del destinatario
+    # móvil con WhatsApp del destinatario: obligatorio al registrar o editar un
+    # tercero en portería; nullable para los paquetes históricos sin número.
+    tercero_celular = Column(String(20))
     cedula_tercero = Column(String(30), index=True)  # cédula de quien reclamó, al entregar
 
     # Todo paquete nace con destino asociado: se copia del perfil del residente

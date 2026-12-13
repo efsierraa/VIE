@@ -65,7 +65,7 @@ def test_paquete_tercero_genera_qr_de_reclamo(client):
     login(client, "guarda1")
     r = client.post(
         "/api/packages/manual",
-        json={"nombres": "Tercero", "apellidos": "Con QR", "tower": "4", "apartment": "1005", "photo_b64": FOTO},
+        json={"nombres": "Tercero", "apellidos": "Con QR", "tower": "4", "apartment": "1005", "celular": "311 222 3344", "photo_b64": FOTO},
     )
     j = r.json()
     p = j["package"]
@@ -89,7 +89,7 @@ def test_qr_tercero_muere_tras_entrega(client):
     login(client, "guarda1")
     r = client.post(
         "/api/packages/manual",
-        json={"nombres": "Muere", "apellidos": "Tras Entrega", "tower": "4", "apartment": "1005", "photo_b64": FOTO},
+        json={"nombres": "Muere", "apellidos": "Tras Entrega", "tower": "4", "apartment": "1005", "celular": "311 222 3344", "photo_b64": FOTO},
     )
     j = r.json()
     pkg = j["package"]
@@ -125,7 +125,7 @@ def _boton(html: str, ident: str) -> str:
 
 
 def test_boton_whatsapp_visible_sin_celular(client):
-    """Las plantillas no esconden el botón: el celular no decide la visibilidad."""
+    """Las plantillas no esconden el botón: el celular guardado no decide su visibilidad."""
     login(client, "residente1")
     assert "hidden" not in _boton(client.get("/residente").text, "btn-wa")
 

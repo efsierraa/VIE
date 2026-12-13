@@ -98,16 +98,19 @@
     <div id="pkg-bloque-tercero" class="hidden">
       <div class="row">
         <label>Nombres (de la etiqueta)
-          <input id="pkg-tercero-nombres" maxlength="80">
+          <input id="pkg-tercero-nombres" maxlength="80" disabled>
         </label>
         <label>Apellidos (de la etiqueta)
-          <input id="pkg-tercero-apellidos" maxlength="80">
+          <input id="pkg-tercero-apellidos" maxlength="80" disabled>
         </label>
       </div>
-      <label>Celular del destinatario (opcional) <input id="pkg-tercero-celular" inputmode="tel" maxlength="20" placeholder="Ej: 300 123 4567"></label>
+      <label>Celular del destinatario (WhatsApp)
+        <input id="pkg-tercero-celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Ej: 300 123 4567" required disabled>
+      </label>
+      <p class="hint">Obligatorio para enviar el QR al destinatario; debe ser un móvil con WhatsApp.</p>
       <div class="row">
-        <label>Torre <input id="pkg-tercero-torre" maxlength="10" placeholder="Ej: 4"></label>
-        <label>Apartamento <input id="pkg-tercero-apto" maxlength="10" placeholder="Ej: 1005"></label>
+        <label>Torre <input id="pkg-tercero-torre" maxlength="10" placeholder="Ej: 4" disabled></label>
+        <label>Apartamento <input id="pkg-tercero-apto" maxlength="10" placeholder="Ej: 1005" disabled></label>
       </div>
       <p class="hint">Torre y apartamento son obligatorios: todo paquete tiene destino (viene en la etiqueta). Al reclamar se coteja el nombre con la cédula y se registra el número.</p>
     </div>
@@ -199,7 +202,10 @@
     </div>
     <label>Número de guía (opcional) <input id="edit-p-guia" maxlength="40"></label>
     <label>Descripción (opcional) <input id="edit-p-desc" maxlength="200"></label>
-    <label>Celular (opcional) <input id="edit-p-cel" maxlength="20" inputmode="tel"></label>
+    <label>Celular del destinatario (WhatsApp)
+      <input id="edit-p-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required>
+    </label>
+    <p class="hint">Obligatorio para enviar el QR; debe ser un móvil con WhatsApp. Un paquete anterior sin celular se completa aquí.</p>
     <p class="hint">Puedes editar durante 1 hora desde el registro. Toda edición queda registrada.</p>
     <button type="submit">Guardar cambios</button>
   </form>

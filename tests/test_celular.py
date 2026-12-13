@@ -1,5 +1,7 @@
-"""Celular del visitante obligatorio y móvil con WhatsApp en visitas activas;
-opcional en perfiles y paquetes de tercero. El botón de WhatsApp no depende de él."""
+"""Celular del visitante y del destinatario de paquetes: normalización,
+obligatoriedad en visitas activas y paquetes de no registrados, visualización
+en tablas/historiales, Excel y el botón de WhatsApp, que no depende del número
+guardado."""
 import io
 from datetime import timedelta
 from uuid import uuid4

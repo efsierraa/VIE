@@ -22,7 +22,7 @@ La app cubre dos flujos — **personas** (visitas QR y piscina) y **paquetes** (
 3. **Visitas activas**: el guarda puede consultar en cualquier momento qué visitas están **dentro del conjunto y vigentes** — con buscador por nombre y paginación — para cotejar "¿está registrada y activa?" aunque no reconozca al visitante.
 4. **Administración**: supervisa todo desde el historial con trazabilidad completa.
 
-**Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe ser un móvil con WhatsApp, porque es el contacto al que se envía el pase. Las visitas históricas sin celular siguen consultables y editables. En perfiles y paquetes de tercero el celular sigue siendo opcional. Se muestra en las tablas e historiales (y en el Excel) y queda como contacto para recordatorios. El botón **Enviar por WhatsApp** está siempre disponible y comparte el pase con la hoja del sistema: el número guardado no decide si aparece.
+**Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe ser un móvil con WhatsApp, porque es el contacto al que se envía el pase. En paquetes de no registrados también es obligatorio para enviarle el QR al destinatario. Es opcional en perfiles. Las visitas históricas sin celular siguen consultables y editables; los paquetes históricos sin número siguen reclamables y se completan al editarlos. Se muestra en las tablas e historiales (y en el Excel) y queda como contacto para recordatorios. El botón **Enviar por WhatsApp** está siempre disponible y comparte el pase con la hoja del sistema: el número guardado no decide si aparece.
 
 **Piscina**: rol de guarda de piscina con entradas y salidas (adultos residentes, niños siempre con su acompañante — ni entran ni salen solos — y varios por adulto, registrados con nombres y apellidos, e invitados ligados a un residente padrino, también con sus niños), lista de "en la piscina" con buscador, y supervisión completa en el Historial de administración (regla completa en [docs/piscina.md](docs/piscina.md)).
 
@@ -47,12 +47,14 @@ Cuando la entrega no es el QR de un residente registrado, la app pide confirmaci
 
 Cuando el paquete llega por transportadora para una persona sin cuenta (lo más probable: un residente nuevo), el guarda marca **"El destinatario NO está registrado"** al registrarlo:
 
-1. Digita el **nombre del destinatario** (nombres y apellidos separados), su **celular (opcional)**, la **torre y el apartamento** (obligatorios — vienen en la etiqueta) y toma la **foto del paquete**. No se pide cédula al registrar — quien trajo el paquete es la transportadora
-2. El paquete **nace con un QR de reclamo y un código corto**: envíale al destinatario **el QR más el texto por WhatsApp** (la imagen lleva el código impreso); también puedes reenviarlo con **"Ver QR"** en la lista de pendientes. El celular del destinatario es opcional y no condiciona el envío.
+1. Digita el **nombre del destinatario** (nombres y apellidos separados), su **celular** (obligatorio: debe ser un móvil con WhatsApp, es el canal para enviarle el QR), la **torre y el apartamento** (obligatorios — vienen en la etiqueta) y toma la **foto del paquete**. No se pide cédula al registrar — quien trajo el paquete es la transportadora
+2. El paquete **nace con un QR de reclamo y un código corto**: envíale al destinatario **el QR más el texto por WhatsApp** (la imagen lleva el código impreso); también puedes reenviarlo con **"Ver QR"** en la lista de pendientes.
 3. Al reclamar, la persona presenta **su QR y su cédula física**: el guarda escanea (o digita el código o busca por nombre), coteja que el nombre coincida con la cédula, **digita el número de cédula** (queda como evidencia de quién reclamó) y confirma la entrega en el diálogo **Entrega sin QR**. Ese QR es una alternativa: no exonera al celador.
 4. Administración recibe la **alerta** ("paquetes sin residente" en el dashboard): registra al residente nuevo en "Nueva cuenta" y pulsa **"Asignar a residente"** → el paquete gana dueño y el residente lo ve en su app
 5. Si nunca se asigna, el paquete se entrega con la cédula y queda en el historial
 6. La foto del paquete se borra sola 30 días después de la entrega; el número de cédula queda en el registro como evidencia
+
+El **celular del destinatario** es obligatorio para registrar el paquete y para editarlo mientras siga en portería; debe ser un móvil con WhatsApp (la API rechaza fijos, números sin indicativo y formatos inválidos). Los paquetes históricos sin celular **siguen reclamables**: su QR, su código y la entrega con cédula funcionan igual, y al editarlos se puede completar el número.
 
 Si la app falla, el guarda registra a mano (entrada manual) o se vuelve al método de siempre: llamar y anotar.
 
