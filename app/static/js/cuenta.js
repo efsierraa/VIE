@@ -6,7 +6,7 @@ if (form) form.addEventListener("submit", async e => {
   if (data.nueva !== data.repetir) { alert("Las claves nuevas no coinciden"); return; }
   try {
     const r = await fetch("/api/me/password", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({actual: data.actual, nueva: data.nueva})});
-    const j = await r.json().catch(() => ({}));
+    const j = await leerJson(r);
     if (r.ok && j.ok) { avisarEnPagina("pw-aviso", "Clave actualizada."); form.reset(); }
     else alert(j.detail || "Error cambiando la clave");
   } catch (error) {
@@ -23,7 +23,7 @@ if (contactoForm) contactoForm.addEventListener("submit", async e => {
   const email = contactoForm.querySelector("input[name=email]").value.trim();
   try {
     const r = await fetch("/api/perfil", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({celular, email})});
-    const j = await r.json().catch(() => ({}));
+    const j = await leerJson(r);
     if (r.ok && j.ok) {
       // El backend normaliza el celular (prefijo 57) y el correo (minúsculas).
       contactoForm.querySelector("input[name=celular]").value = j.celular ?? "";
@@ -42,9 +42,19 @@ if (contactoForm) contactoForm.addEventListener("submit", async e => {
   const btnRegen = document.getElementById("2fa-regenerar");
   const box = document.getElementById("2fa-setup");
   if (!estado || !btnIniciar) return;
-  const r = await fetch("/api/me/2fa/status");
-  if (!r.ok) { estado.textContent = "No se pudo cargar el estado del segundo factor."; return; }
-  const j = await r.json();
+  let j;
+  try {
+    const r = await fetch("/api/me/2fa/status");
+    j = await leerJson(r);
+    if (!r.ok || typeof j.enabled !== "boolean" || typeof j.respaldos_restantes !== "number") {
+      estado.textContent = "No se pudo cargar el estado del segundo factor.";
+      return;
+    }
+  } catch (error) {
+    console.error("estado 2FA:", error);
+    estado.textContent = "No se pudo cargar el estado del segundo factor. Revisa tu conexión e inténtalo de nuevo.";
+    return;
+  }
   estado.textContent = j.enabled
     ? `Activo · códigos de respaldo restantes: ${j.respaldos_restantes}`
     : "Inactivo. Actívalo para proteger tu cuenta (obligatorio para administración y plataforma).";
@@ -53,31 +63,55 @@ if (contactoForm) contactoForm.addEventListener("submit", async e => {
   btnIniciar.onclick = async () => {
     const actual = prompt("Confirma tu clave actual para configurar el segundo factor");
     if (actual === null) return;
-    const rs = await fetch("/api/me/2fa/setup/start", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({actual})});
-    const sj = await rs.json();
-    if (!rs.ok) { alert(sj.detail || "Error iniciando 2FA"); return; }
-    box.hidden = false;
-    document.getElementById("2fa-qr").src = sj.qr_data_uri;
-    document.getElementById("2fa-secreto").textContent = sj.secreto;
+    try {
+      const rs = await fetch("/api/me/2fa/setup/start", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({actual})});
+      const sj = await leerJson(rs);
+      if (!rs.ok || !sj.qr_data_uri || !sj.secreto) {
+        alert(sj.detail || "No se pudo iniciar la configuración del segundo factor. Inténtalo de nuevo.");
+        return;
+      }
+      box.hidden = false;
+      document.getElementById("2fa-qr").src = sj.qr_data_uri;
+      document.getElementById("2fa-secreto").textContent = sj.secreto;
+    } catch (error) {
+      console.error("iniciar 2FA:", error);
+      alert("No se pudo iniciar la configuración del segundo factor. Revisa tu conexión e inténtalo de nuevo.");
+    }
   };
   btnRegen.onclick = async () => {
     if (!confirm("Se invalidan los códigos anteriores. ¿Continuar?")) return;
     const actual = prompt("Confirma tu clave actual para regenerar los códigos");
     if (actual === null) return;
-    const rr = await fetch("/api/me/2fa/backup/regenerar", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({actual})});
-    const rj = await rr.json();
-    if (rr.ok) alert("Nuevos códigos (guárdalos, solo se muestran una vez):\n" + rj.codigos_respaldo.join("\n"));
-    else alert(rj.detail || "Error regenerando códigos");
+    try {
+      const rr = await fetch("/api/me/2fa/backup/regenerar", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({actual})});
+      const rj = await leerJson(rr);
+      if (!rr.ok || !Array.isArray(rj.codigos_respaldo)) {
+        alert(rj.detail || "No se pudieron regenerar los códigos. Inténtalo de nuevo.");
+        return;
+      }
+      alert("Nuevos códigos (guárdalos, solo se muestran una vez):\n" + rj.codigos_respaldo.join("\n"));
+    } catch (error) {
+      console.error("regenerar códigos 2FA:", error);
+      alert("No se pudieron regenerar los códigos. Revisa tu conexión e inténtalo de nuevo.");
+    }
   };
   const form2 = document.getElementById("2fa-form");
   form2.addEventListener("submit", async e => {
     e.preventDefault();
     const code = new FormData(form2).get("code");
-    const rv = await fetch("/api/me/2fa/setup/verify", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({code})});
-    const vj = await rv.json();
-    if (rv.ok) {
+    try {
+      const rv = await fetch("/api/me/2fa/setup/verify", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({code})});
+      const vj = await leerJson(rv);
+      if (!rv.ok) { alert(vj.detail || "Código incorrecto"); return; }
+      if (!Array.isArray(vj.codigos_respaldo)) {
+        alert("No se pudo activar el segundo factor. Inténtalo de nuevo.");
+        return;
+      }
       alert("Segundo factor activado. Códigos de respaldo (una sola vez):\n" + vj.codigos_respaldo.join("\n"));
       location.reload();
-    } else alert(vj.detail || "Código incorrecto");
+    } catch (error) {
+      console.error("verificar 2FA:", error);
+      alert("No se pudo activar el segundo factor. Revisa tu conexión e inténtalo de nuevo.");
+    }
   });
 })();

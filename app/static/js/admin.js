@@ -1,15 +1,5 @@
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-// Un proxy o una sesión vencida pueden devolver HTML: sin esto, r.json() deja
-// una promesa rechazada sin mensaje para el usuario.
-async function leerJson(r) {
-  try {
-    return await r.json();
-  } catch {
-    return {};
-  }
-}
-
 // Los avisos de alta, borrado y CSV se pintan al cargar sin mover el scroll:
 // el destino ya lleva la vista a la fila o a la sección de cuentas.
 function recordarDestinoCuenta(usuario) {

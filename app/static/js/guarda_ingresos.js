@@ -113,9 +113,17 @@ document.getElementById("btn-detener-camara").addEventListener("click", async ()
 document.getElementById("manual-form").addEventListener("submit", async e => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target).entries());
-  const r = await fetch("/api/visits/manual", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
-  const j = await r.json();
-  if (r.ok && j.ok) {
+  let r;
+  let j;
+  try {
+    r = await fetch("/api/visits/manual", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+    j = await leerJson(r);
+  } catch (error) {
+    console.error("entrada manual:", error);
+    show('<p class="alert error">No se pudo registrar la entrada. Revisa tu conexión e inténtalo de nuevo.</p>');
+    return;
+  }
+  if (r.ok && j.ok && j.visit && typeof j.qr_data_uri === "string") {
     const v = j.visit;
     const texto = "Pase de ingreso VIE\n" +
       "Visitante: " + v.visitor_name + "\n" +
@@ -132,7 +140,8 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
     e.target.reset();
     document.getElementById("btn-wa-manual").addEventListener("click", () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png"));
   } else {
-    show('<p class="alert error">' + esc(j.detail || "Error") + '</p>');
+    const mensaje = r.ok ? "No se pudo registrar la entrada. Inténtalo de nuevo." : (j.detail || "No se pudo registrar la entrada. Inténtalo de nuevo.");
+    show('<p class="alert error">' + esc(mensaje) + '</p>');
   }
 });
 
@@ -140,9 +149,20 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
 const paseCard = document.getElementById("pase-card");
 if (paseCard) {
   document.querySelectorAll("[data-verqr]").forEach(btn => btn.addEventListener("click", async () => {
-    const r = await fetch("/api/visits/" + btn.dataset.verqr + "/pass");
-    const j = await r.json();
-    if (!(r.ok && j.ok)) { alert(j.detail || "No se pudo abrir el pase"); return; }
+    let r;
+    let j;
+    try {
+      r = await fetch("/api/visits/" + btn.dataset.verqr + "/pass");
+      j = await leerJson(r);
+    } catch (error) {
+      console.error("abrir pase:", error);
+      alert("No se pudo abrir el pase. Revisa tu conexión e inténtalo de nuevo.");
+      return;
+    }
+    if (!(r.ok && j.ok && j.visit && typeof j.qr_data_uri === "string")) {
+      alert(j.detail || "No se pudo abrir el pase");
+      return;
+    }
     const v = j.visit;
     document.getElementById("pase-img").src = j.qr_data_uri;
     document.getElementById("pase-codigo").textContent = v.short_code;
@@ -182,17 +202,25 @@ if (editCard && editForm) {
   }));
   editForm.addEventListener("submit", async e => {
     e.preventDefault();
-    const r = await fetch("/api/visits/" + editForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
-      visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
-      visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
-      subject: document.getElementById("edit-v-asunto").value,
-      id_number: document.getElementById("edit-v-id").value,
-      visitor_celular: document.getElementById("edit-v-cel").value,
-      visitor_role: document.getElementById("edit-v-rol").value,
-      tower: document.getElementById("edit-v-torre").value,
-      apartment: document.getElementById("edit-v-apto").value,
-    })});
-    const j = await r.json();
+    let r;
+    let j;
+    try {
+      r = await fetch("/api/visits/" + editForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
+        visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
+        visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
+        subject: document.getElementById("edit-v-asunto").value,
+        id_number: document.getElementById("edit-v-id").value,
+        visitor_celular: document.getElementById("edit-v-cel").value,
+        visitor_role: document.getElementById("edit-v-rol").value,
+        tower: document.getElementById("edit-v-torre").value,
+        apartment: document.getElementById("edit-v-apto").value,
+      })});
+      j = await leerJson(r);
+    } catch (error) {
+      console.error("editar visita:", error);
+      alert("No se pudo editar la visita. Revisa tu conexión e inténtalo de nuevo.");
+      return;
+    }
     if (r.ok && j.ok) location.reload();
     else alert(j.detail || "Error editando la visita");
   });

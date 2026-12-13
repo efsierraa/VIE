@@ -4,6 +4,16 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+// Un proxy, una sesión vencida o una respuesta HTML pueden romper r.json():
+// el llamador recibe {} y muestra su error en lugar de dejar una promesa rechazada.
+async function leerJson(r) {
+  try {
+    return await r.json();
+  } catch (error) {
+    return {};
+  }
+}
+
 // --- Llevar al resultado después de una acción ---
 // Un solo lugar mueve la vista y el foco. Tras una recarga, la página guarda
 // un selector con recordarDestino() y aquí se consume en load, cuando el
