@@ -38,6 +38,7 @@ from app.auth import (
     require_page,
     verify_password,
 )
+from app.contactos import celular_para_whatsapp
 from app.database import get_db
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
@@ -79,6 +80,7 @@ templates.env.globals["USUARIO_PATTERN"] = USUARIO_RE.pattern
 
 TIPO_LABEL = {"adulto": "Adulto", "nino": "Niño", "invitado": "Invitado"}  # el valor guardado es ASCII, la vista con ñ
 templates.env.globals["TIPO_LABEL"] = TIPO_LABEL
+templates.env.globals["celular_para_whatsapp"] = celular_para_whatsapp  # la tabla marca quién se queda sin canal
 
 _hash_estaticos: dict[str, tuple[float, str]] = {}
 
@@ -1216,6 +1218,7 @@ def admin_cuentas_page(
                     User.nombres.ilike(like),
                     User.apellidos.ilike(like),
                     User.celular.ilike(like),
+                    User.email.ilike(like),
                     User.tower.ilike(like),
                     User.apartment.ilike(like),
                 )

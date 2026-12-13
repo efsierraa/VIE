@@ -67,7 +67,7 @@ Un paquete en portería avisa al residente por dos canales opcionales:
 
 El mensaje incluye el código corto, el número de guía y la descripción cuando existen; nunca la foto. Solo se avisan paquetes `en_porteria`: entregados, confirmados, en disputa y cancelados quedan fuera. Los paquetes de destinatarios sin cuenta no reciben aviso automático; el guarda les sigue enviando el QR a mano.
 
-El residente configura su correo y celular en **Mi perfil**. Sin correo se intenta solo WhatsApp; sin celular, solo correo; sin ninguno, no se envía. El correo se guarda en minúsculas. Para WhatsApp, el celular debe incluir el indicativo del país: los 10 dígitos colombianos que empiezan por 3 reciben el prefijo 57; los de 7 a 9 dígitos y los fijos de 10 se omiten. Cada intento queda en `notification_logs` con estado `enviado`, `error` o `seco`, y una clave única por paquete, canal y fecha de Bogotá que evita avisos repetidos el mismo día.
+El residente configura su correo y celular en **Mi perfil**; administración también puede cargarlos al crear o editar la cuenta y en el CSV. Sin correo se intenta solo WhatsApp; sin celular, solo correo; sin ninguno, no se envía. En **Cuentas**, un residente sin correo ni celular para WhatsApp aparece marcado **Sin canal de aviso**. El correo se guarda en minúsculas. Para WhatsApp, el celular debe incluir el indicativo del país: los 10 dígitos colombianos que empiezan por 3 reciben el prefijo 57; los de 7 a 9 dígitos y los fijos de 10 se omiten. Cada intento queda en `notification_logs` con estado `enviado`, `error` o `seco`, y una clave única por paquete, canal y fecha de Bogotá que evita avisos repetidos el mismo día.
 
 **WhatsApp tiene costo y depende de un interruptor.** Aunque las credenciales de Twilio estén configuradas, el canal solo envía si administración enciende **Recordatorios por WhatsApp (Twilio)** en `/admin`; nace **apagado**, también para los conjuntos que ya existían. Apagado no crea filas de WhatsApp ni abre red: el correo sigue igual. Cada mensaje enviado se cobra en la cuenta de Twilio.
 
@@ -292,8 +292,10 @@ Administración → "Importar usuarios desde CSV". Hay un archivo de ejemplo lis
 | `rol` | Sí | `residente`, `guarda`, `piscina` o `admin` |
 | `torre` | Solo residentes | Número o letra de la torre (vacía para guarda, piscina y admin) |
 | `apartamento` | Solo residentes | Ej: `502` (vacío para guarda, piscina y admin) |
+| `celular` | No | WhatsApp de los avisos de paquetes: 7 a 15 dígitos; los 10 colombianos que empiezan por 3 reciben el prefijo 57 |
+| `email` | No | Correo de los avisos de paquetes. Solo si antes viene `celular`. Se guarda en minúsculas |
 
-Ejemplo completo:
+Ejemplo de 8 columnas, sin correo:
 
 ```csv
 nombres,apellidos,usuario,clave,rol,torre,apartamento
@@ -303,14 +305,23 @@ Laura,Restrepo,lrestrepo,clave789,residente,5,1204
 Sofía,Marín,smarin,clave321,piscina,,
 ```
 
+Con correo, el archivo agrega `celular` y `email` después de `apartamento`:
+
+```csv
+nombres,apellidos,usuario,clave,rol,torre,apartamento,celular,email
+Camila,Rojas,camilar,clave123,residente,3,301,300 123 4567,persona@correo.com
+Pedro,Gómez,pgomez,clave456,guarda,,,,
+```
+
 **Reglas y consejos**
 
 - Se toleran espacios alrededor de los valores, pero lo limpio es no ponerlos.
 - El usuario va en **snake_case**: minúsculas y dígitos, palabras separadas por un solo guion bajo. Mayúsculas se convierten a minúsculas; guiones, puntos, espacios o guiones bajos seguidos se rechazan con el número de línea.
 - Codificación UTF-8. Desde Excel: "Guardar como → **CSV UTF-8 (delimitado por comas)**". Ojo: en Excel en español NO uses "CSV (delimitado por punto y coma)" — el importador espera comas (también acepta el CSV clásico de Windows, codificación cp1252).
-- Las líneas vacías se ignoran. No agregues columnas extra ni cambies el orden.
+- Las líneas vacías se ignoran. `celular` y `email` son opcionales; si usas `email`, la columna `celular` debe venir antes. No agregues más columnas ni cambies el orden.
+- Un correo inválido rechaza solo esa fila; el resto del archivo se importa igual.
 - Un residente sin torre y apartamento se rechaza; guarda, piscina y admin las dejan vacías.
-- Si una fila falla (usuario repetido, rol inválido, clave corta...), el resto se importa igual y al final se listan los errores con su número de línea.
+- Si una fila falla (usuario repetido, rol inválido, clave corta, correo inválido...), el resto se importa igual y al final se listan los errores con su número de línea.
 
 Listo: entra a `https://vie-XXXX.onrender.com` con el código del conjunto y el administrador invitado, y crea los residentes y guardas desde la pantalla de administración.
 
