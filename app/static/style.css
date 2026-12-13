@@ -77,14 +77,9 @@ h1 { font-size: 1.25rem; margin: 1.2rem 0 0.6rem; }
 h2 { font-size: 1.05rem; margin: 0.2rem 0 0.8rem; }
 /* Subsección dentro de una tarjeta: un escalón por debajo de la sección (h2) */
 section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
-/* Un encabezado que sigue a contenido necesita aire; si abre la tarjeta,
-   el padding ya lo separa del borde. */
-section.card > p + h2,
-section.card > form + h2,
-section.card > div + h2,
-section.card > p + h3,
-section.card > form + h3,
-section.card > div + h3 { margin-top: 0.8rem; }
+/* Un encabezado que sigue a contenido necesita aire; si abre la tarjeta o
+   sigue a otro encabezado, el padding o el encabezado anterior ya separan. */
+.card > :not(.cerrar-tarjeta, h1, h2, h3) + :is(h2, h3) { margin-top: 0.8rem; }
 
 /* Tarjetas */
 .card {
@@ -170,12 +165,13 @@ section.card > div + h3 { margin-top: 0.8rem; }
 .form .hidden { display: none; } /* vence a `.form input`/`.form img` */
 .form.inline { display: flex; gap: 0.5rem; align-items: end; }
 .form.inline button { flex-shrink: 0; white-space: nowrap; }
+.form.inline input, .form.inline select { margin-top: 0; }
 .form.inline label { margin-bottom: 0; flex: 1; }
 .filters { flex-wrap: wrap; }
 /* Nuevo conjunto: cada campo pide un ancho legible y la fila envuelve en vez
    de comprimir Organización, Conjunto y Código a 127 px. */
-.form-conjunto { flex-wrap: wrap; }
-.form-conjunto label { min-width: 9rem; }
+.form.inline.form-conjunto { flex-wrap: wrap; }
+.form.inline.form-conjunto label { min-width: 9rem; }
 
 button, .button {
   display: inline-block;

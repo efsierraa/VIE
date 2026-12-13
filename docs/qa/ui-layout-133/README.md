@@ -66,18 +66,21 @@ Organización, Conjunto, Código, botón.
 En anchos intermedios el formulario no desborda: a 481 y 500 px los dos primeros
 campos comparten fila y el tercero queda con el botón; a 550, 600 y 650 px los tres
 campos comparten fila y el botón va debajo; a 700 y 760 px los cuatro caben en una
-fila. El campo más angosto de esa muestra mide 156 px (550 px de ancho).
+fila. El campo más angosto de esa muestra mide 156 px (550 px de ancho). A 390 px
+los cuatro elementos se apilan a 324 px.
 
 ### Etiqueta y campo
 
 | Medida | Antes | Después |
 |---|---|---|
 | `.form` normal: separación texto de etiqueta → campo | 4 px | 6,4 px |
-| `.form.inline`: misma separación | 0 px | 6,4 px |
+| `.form.inline`: misma separación | 0 px | 0 px (se mantiene el reset) |
 | `#tercero-cedula` dentro de su `.form` | 4 px | 6,4 px |
 
 El campo de cédula conserva el alto de 37,6 px y el `.form` que se agregó en #132;
-solo recibe el espacio nuevo de la regla general.
+solo recibe el espacio nuevo de la regla general. Los formularios en línea mantienen
+su reset de `margin-top` porque su botón se alinea por la base. Los formularios
+apilados —login, cuentas, perfil, cédula— sí cambian de 4 a 6,4 px.
 
 ### Encabezados
 
@@ -88,9 +91,11 @@ solo recibe el espacio nuevo de la regla general.
 | «Cambiar mi clave» → bloque anterior | 3,2 px | 12,8 px |
 | «No registrado (entrega con cédula)» → bloque anterior | 3,2 px | 12,8 px |
 
-El margen superior solo se agrega cuando el encabezado sigue a un párrafo, formulario
-o bloque dentro de la tarjeta. Si el encabezado abre la tarjeta, el padding de 16 px
-sigue siendo la única separación.
+El margen superior se agrega cuando el encabezado sigue a contenido dentro de una
+tarjeta, sea `<section>` o `<div>`. Si el encabezado abre la tarjeta, sigue a otro
+encabezado o a la ✕ de cierre, no se agrega: el padding de 16 px o el encabezado
+anterior ya separan. La regla usa
+`.card > :not(.cerrar-tarjeta, h1, h2, h3) + :is(h2, h3)`.
 
 ### Desborde
 
