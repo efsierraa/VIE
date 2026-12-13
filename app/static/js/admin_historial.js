@@ -93,3 +93,80 @@ document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener
     alert(j.detail || "Error resolviendo la disputa");
   }
 }));
+
+// Ver y reenviar desde el historial el pase de una visita o el QR de un paquete.
+// Una sola tarjeta compartida; el botón de WhatsApp no depende del celular.
+const paseHistorialCard = document.getElementById("pase-historial-card");
+if (paseHistorialCard) {
+  const paseHistorialTitulo = document.getElementById("pase-historial-titulo");
+  const paseHistorialImg = document.getElementById("pase-historial-img");
+  const paseHistorialCodigo = document.getElementById("pase-historial-codigo");
+  const paseHistorialNota = document.getElementById("pase-historial-nota");
+  const paseHistorialTercero = document.getElementById("pase-historial-tercero");
+  const paseHistorialWa = document.getElementById("pase-historial-wa");
+  const paseHistorialDescargar = document.getElementById("pase-historial-descargar");
+
+  function mostrarPaseHistorial(pase) {
+    // Visible antes de cambiar el contenido para que aria-live lo anuncie.
+    paseHistorialCard.classList.remove("hidden");
+    paseHistorialTitulo.textContent = pase.titulo;
+    paseHistorialImg.src = pase.qr;
+    paseHistorialImg.alt = pase.titulo;
+    paseHistorialCodigo.textContent = pase.codigo || "(sin código)";
+    paseHistorialNota.textContent = pase.nota;
+    paseHistorialTercero.classList.toggle("hidden", !pase.avisoTercero);
+    paseHistorialDescargar.href = pase.qr;
+    paseHistorialDescargar.download = pase.nombreArchivo;
+    paseHistorialWa.onclick = () => enviarPaseWhatsapp(pase.qr, pase.texto, pase.nombreArchivo);
+    // El QR define el alto de la tarjeta: se lleva la vista cuando ya tiene tamaño.
+    const alTerminarImagen = () => irAlResultado(paseHistorialCard);
+    if (paseHistorialImg.decode) paseHistorialImg.decode().then(alTerminarImagen, alTerminarImagen);
+    else alTerminarImagen();
+  }
+
+  document.querySelectorAll("[data-verqr-hist-visita]").forEach(btn => btn.addEventListener("click", async () => {
+    const r = await fetch("/api/visits/" + btn.dataset.verqrHistVisita + "/pass");
+    const j = await r.json();
+    if (!(r.ok && j.ok)) { alert(j.detail || "No se pudo abrir el QR"); return; }
+    const v = j.visit;
+    const codigo = v.short_code || "";
+    let texto = "Pase de ingreso VIE\n" +
+      "Visitante: " + v.visitor_name + "\n" +
+      "Asunto: " + v.subject + "\n" +
+      "Torre " + v.tower + " — Apto " + v.apartment + "\n";
+    if (codigo) texto += "Código para portería: " + codigo + "\n";
+    texto += "Un solo uso.";
+    mostrarPaseHistorial({
+      titulo: "Pase de la visita",
+      qr: j.qr_data_uri,
+      codigo: codigo,
+      nota: v.status === "dentro"
+        ? "La visita ya ingresó: el QR sigue sirviendo para marcar la salida."
+        : "Muéstralo o reenvíalo al visitante mientras la visita esté activa.",
+      nombreArchivo: "pase-vie-" + (codigo || "pase") + ".png",
+      texto: texto,
+    });
+  }));
+
+  document.querySelectorAll("[data-verqr-hist-paquete]").forEach(btn => btn.addEventListener("click", async () => {
+    const r = await fetch("/api/packages/" + btn.dataset.verqrHistPaquete + "/pass");
+    const j = await r.json();
+    if (!(r.ok && j.ok)) { alert(j.detail || "No se pudo abrir el QR"); return; }
+    const p = j.package;
+    const codigo = p.short_code || "";
+    const destinatario = (p.nombre_tercero || btn.dataset.destinatario || "").trim();
+    let texto = "Tienes un paquete en portería (VIE)\n";
+    if (destinatario && destinatario !== "—") texto += "Destinatario: " + destinatario + "\n";
+    if (codigo) texto += "Código: " + codigo + "\n";
+    texto += "Presenta este QR y tu cédula para reclamarlo.";
+    mostrarPaseHistorial({
+      titulo: "QR de reclamo del paquete",
+      qr: j.qr_data_uri,
+      codigo: codigo,
+      nota: "Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula.",
+      avisoTercero: p.tercero,
+      nombreArchivo: "paquete-vie-" + (codigo || "paquete") + ".png",
+      texto: texto,
+    });
+  }));
+}
