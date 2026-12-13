@@ -181,7 +181,6 @@
       },
       "plataforma": {
         "desbordePagina": false,
-        "filas": 4,
         "organizacion": {
           "x": 33,
           "y": 690.5,
@@ -197,8 +196,8 @@
           "ancho": 324,
           "alto": 37.6,
           "textoUtil": 281.8,
-          "placeholder": "Ej: Torres del Parque",
-          "textoPlaceholder": 149.4
+          "marcador": "Ej: Torres del Parque",
+          "textoMarcador": 149.4
         },
         "codigo": {
           "x": 33,
@@ -206,8 +205,8 @@
           "ancho": 324,
           "alto": 37.6,
           "textoUtil": 281.8,
-          "placeholder": "Ej: parque",
-          "textoPlaceholder": 72.9
+          "marcador": "Ej: parque",
+          "textoMarcador": 72.9
         },
         "boton": {
           "x": 33,
@@ -221,7 +220,8 @@
           "codigo",
           "BUTTON"
         ],
-        "botonComparteFila": false
+        "botonComparteFila": false,
+        "filasFormulario": 4
       }
     },
     "610": {
@@ -405,7 +405,6 @@
       },
       "plataforma": {
         "desbordePagina": false,
-        "filas": 3,
         "organizacion": {
           "x": 33,
           "y": 553.7,
@@ -421,8 +420,8 @@
           "ancho": 126.6,
           "alto": 37.6,
           "textoUtil": 83.8,
-          "placeholder": "Ej: Torres del Parque",
-          "textoPlaceholder": 149.4
+          "marcador": "Ej: Torres del Parque",
+          "textoMarcador": 149.4
         },
         "codigo": {
           "x": 302.2,
@@ -430,8 +429,8 @@
           "ancho": 126.6,
           "alto": 37.6,
           "textoUtil": 83.8,
-          "placeholder": "Ej: parque",
-          "textoPlaceholder": 72.9
+          "marcador": "Ej: parque",
+          "textoMarcador": 72.9
         },
         "boton": {
           "x": 436.9,
@@ -445,7 +444,8 @@
           "codigo",
           "BUTTON"
         ],
-        "botonComparteFila": true
+        "botonComparteFila": true,
+        "filasFormulario": 1
       }
     }
   },
@@ -631,7 +631,6 @@
       },
       "plataforma": {
         "desbordePagina": false,
-        "filas": 4,
         "organizacion": {
           "x": 33,
           "y": 690.5,
@@ -647,8 +646,8 @@
           "ancho": 324,
           "alto": 37.6,
           "textoUtil": 281.8,
-          "placeholder": "Ej: Torres del Parque",
-          "textoPlaceholder": 149.4
+          "marcador": "Ej: Torres del Parque",
+          "textoMarcador": 149.4
         },
         "codigo": {
           "x": 33,
@@ -656,8 +655,8 @@
           "ancho": 324,
           "alto": 37.6,
           "textoUtil": 281.8,
-          "placeholder": "Ej: parque",
-          "textoPlaceholder": 72.9
+          "marcador": "Ej: parque",
+          "textoMarcador": 72.9
         },
         "boton": {
           "x": 33,
@@ -671,7 +670,8 @@
           "codigo",
           "BUTTON"
         ],
-        "botonComparteFila": false
+        "botonComparteFila": false,
+        "filasFormulario": 4
       }
     },
     "610": {
@@ -855,7 +855,6 @@
       },
       "plataforma": {
         "desbordePagina": false,
-        "filas": 3,
         "organizacion": {
           "x": 33,
           "y": 553.7,
@@ -871,8 +870,8 @@
           "ancho": 176,
           "alto": 37.6,
           "textoUtil": 133.8,
-          "placeholder": "Ej: Torres del Parque",
-          "textoPlaceholder": 149.4
+          "marcador": "Ej: Torres del Parque",
+          "textoMarcador": 149.4
         },
         "codigo": {
           "x": 401,
@@ -880,8 +879,8 @@
           "ancho": 176,
           "alto": 37.6,
           "textoUtil": 133.8,
-          "placeholder": "Ej: parque",
-          "textoPlaceholder": 72.9
+          "marcador": "Ej: parque",
+          "textoMarcador": 72.9
         },
         "boton": {
           "x": 33,
@@ -895,7 +894,8 @@
           "codigo",
           "BUTTON"
         ],
-        "botonComparteFila": false
+        "botonComparteFila": false,
+        "filasFormulario": 2
       }
     }
   },

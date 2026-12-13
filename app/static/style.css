@@ -171,7 +171,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 /* Nuevo conjunto: cada campo pide un ancho legible y la fila envuelve en vez
    de comprimir Organización, Conjunto y Código a 127 px. */
 .form.inline.form-conjunto { flex-wrap: wrap; }
-.form.inline.form-conjunto label { min-width: 9rem; }
+.form.inline.form-conjunto label { min-width: min(9rem, 100%); }
 
 button, .button {
   display: inline-block;

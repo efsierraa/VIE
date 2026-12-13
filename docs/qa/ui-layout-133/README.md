@@ -67,7 +67,9 @@ En anchos intermedios el formulario no desborda: a 481 y 500 px los dos primeros
 campos comparten fila y el tercero queda con el botón; a 550, 600 y 650 px los tres
 campos comparten fila y el botón va debajo; a 700 y 760 px los cuatro caben en una
 fila. El campo más angosto de esa muestra mide 156 px (550 px de ancho). A 390 px
-los cuatro elementos se apilan a 324 px.
+los cuatro elementos se apilan a 324 px. El ancho mínimo del campo es
+`min(9rem, 100%)`, así que en una pantalla más estrecha cede con el contenedor: a
+320 px los campos miden 254 px y no desbordan.
 
 ### Etiqueta y campo
 
@@ -95,7 +97,8 @@ El margen superior se agrega cuando el encabezado sigue a contenido dentro de un
 tarjeta, sea `<section>` o `<div>`. Si el encabezado abre la tarjeta, sigue a otro
 encabezado o a la ✕ de cierre, no se agrega: el padding de 16 px o el encabezado
 anterior ya separan. La regla usa
-`.card > :not(.cerrar-tarjeta, h1, h2, h3) + :is(h2, h3)`.
+`.card > :not(.cerrar-tarjeta, h1, h2, h3) + :is(h2, h3)`. Los formularios en línea
+mantienen su reset de `margin-top`; los apilados pasan de 4 a 6,4 px.
 
 ### Desborde
 
