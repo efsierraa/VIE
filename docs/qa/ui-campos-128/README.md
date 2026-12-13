@@ -43,7 +43,7 @@ entregado**.
 Con la cédula escrita, el input enfocado mide el mismo alto y ancho, y el borde
 pasa de `rgb(215, 219, 221)` a `rgb(46, 125, 50)` con el contorno verde de 2 px.
 
-En las cuatro capturas de 390 px, `document.documentElement.scrollWidth` y
+En las capturas de 390 px, `document.documentElement.scrollWidth` y
 `clientWidth` quedaron en 375 px; a 610 px, en 595 px. El panel no desplaza la
 página en horizontal.
 
