@@ -1,7 +1,8 @@
 # Capturas: formulario de soporte y panel de reportes (issue #137)
 
 Comprobación a 390 × 844 y 610 × 1000 (CSS) en Chromium headless por CDP, DPR 1,25,
-sobre `feat/soporte-ui` apilada en `feat/soporte-api` (`cc82092`). La app corrió en
+sobre `feat/soporte-ui` apilada en `feat/soporte-api` (la punta de esa rama al
+momento de la captura). La app corrió en
 `http://127.0.0.1:8765` con SQLite (`qa_137.db`), `VIE_SECRET=qa-soporte-137`,
 `VIE_ENFORCE_ADMIN_2FA=0`, `VIE_COOKIE_SECURE=0`, `VIE_RATE_LIMIT=0` y
 `VIE_FEEDBACK_DIR` en un directorio temporal. Sin `VIE_GITHUB_TOKEN`: los reportes
