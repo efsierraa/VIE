@@ -3213,7 +3213,10 @@ async def crear_feedback(
     except Exception as error:
         db.rollback()
         for ruta in escritos:
-            ruta.unlink(missing_ok=True)
+            try:
+                ruta.unlink(missing_ok=True)
+            except OSError:
+                log.warning("feedback_limpieza_error archivo=%s", ruta.name)
         log.error(
             "feedback_guardado_error uuid=%s tipo=%s",
             feedback_uuid,

@@ -195,7 +195,10 @@ def _subir_asset(
     token: str, uploads: str, repo: str, release_id: int, adjunto
 ) -> str:
     """Sube un adjunto y devuelve su URL pública."""
-    ruta = directorio_adjuntos() / adjunto.storage_key
+    base = directorio_adjuntos()
+    ruta = (base / adjunto.storage_key).resolve()
+    if ruta.parent != base:
+        raise GithubError(f"Ruta de adjunto inválida para «{adjunto.filename}»")
     try:
         contenido = ruta.read_bytes()
     except OSError as error:
@@ -233,7 +236,7 @@ def _cuerpo(db: Session, feedback: Feedback, notas: list[str]) -> str:
         f"**Pantalla:** {feedback.page_url or '—'}",
         f"**Versión:** {feedback.app_version or '—'}",
         f"**Navegador:** {feedback.user_agent or '—'}",
-        f"**Fecha:** {feedback.created_at.isoformat() if feedback.created_at else '—'}",
+        f"**Fecha (UTC):** {feedback.created_at.isoformat() if feedback.created_at else '—'}",
         "",
         "---",
         "",
