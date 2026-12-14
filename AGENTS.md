@@ -11,6 +11,25 @@ tocar archivos.
 La claridad no autoriza cambiar hechos, cifras, alcances ni atribuciones. Si falta un
 dato, se marca o se pregunta; no se inventa.
 
+### Contexto completo en el documento en curso
+
+Quien lee no tiene el chat, el issue ni la PR: el documento debe explicarse solo. Define
+en el documento en curso los actores, términos, alcance, requisitos, estados y decisiones
+que usa. No remitas a “lo hablado” ni des por hecho que leyó otro archivo. Si un dato vive
+en otro documento, enlázalo y di qué aporta; si el documento depende de una decisión, deja
+la decisión y su motivo, no solo el resultado.
+
+Un documento sin contexto se reconoce porque usa “el sistema”, “el módulo” o “el proceso”
+sin decir cuál, o porque empieza en el paso 3.
+
+### Diagramas antes que párrafos
+
+Somos visuales. Para flujos, secuencias, estados, arquitectura, dependencias y decisiones
+usa Mermaid (bloque ` ```mermaid `), que GitHub y el chat renderizan. Para capturas,
+layouts o diagramas que Mermaid no puede dibujar, usa PNG o SVG versionados en `docs/` y
+enlázalos con texto alternativo. Un visual por idea; no repitas en prosa lo que el
+diagrama ya muestra. Si el diagrama no aclara una relación, no lo pongas.
+
 ## Issue y PR obligatorios
 
 Ningún cambio se empuja directo a `main`, ni siquiera un arreglo de una línea. Todo cambio
@@ -57,6 +76,16 @@ hace qué— la página `/acerca` se actualiza en la misma PR, con `clarity`.
 
 Si no aplica, el cuerpo de la PR incluye **“Documentación: no aplica”** y el motivo. La
 sección no se omite: quien revisa necesita saber que se consideró.
+
+### Cambios mayores
+
+Un cambio mayor no se mergea con documentación vieja. Se considera mayor: modelo de datos
+o migración, roles o permisos, autenticación, contrato de API, variables de entorno,
+despliegue, respaldos, retención, flujos o pantallas de usuario, y las integraciones de
+soporte o notificaciones. La PR actualiza en el mismo cambio todo lo afectado: `README.md`,
+`docs/`, `.env.example`, `app/templates/acerca.html`, la auditoría y los runbooks. Si algún
+documento no aplica, se dice en la sección Documentación con el motivo. “Después lo
+actualizamos” no es una opción.
 
 La documentación se escribe con **clarity** y no inventa cifras, alcances ni
 atribuciones. Si falta un dato, se marca o se pregunta.
