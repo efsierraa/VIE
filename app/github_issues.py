@@ -290,9 +290,11 @@ def crear_issue(db: Session, feedback: Feedback) -> tuple[int, str]:
             try:
                 db.commit()  # el asset ya es público: un reintento no lo repite
             except Exception:
-                # El issue se crea igual; sin la URL persistida, el reintento
-                # podría volver a subir el mismo archivo.
+                # El issue se crea igual. Se revierte el valor en memoria para
+                # que el cuerpo refleje lo que quedó en la base; la nota avisa
+                # de que el archivo sí llegó al release.
                 db.rollback()
+                adjunto.public_url = None
                 notas.append(
                     f"El adjunto «{nombre}» se subió, pero no se pudo guardar su URL"
                 )
