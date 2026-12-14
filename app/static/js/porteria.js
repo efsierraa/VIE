@@ -187,7 +187,6 @@ function activarZoomCamara(visor) {
   const control = caja ? caja.querySelector("[data-zoom-camara]") : null;
   if (!caja || !control) return;
   ocultarControlZoom(control);
-  if (!cablearZoomCamara(caja)) return;
   const pista = pistaZoomDe(visor);
   if (!pista || typeof pista.getCapabilities !== "function" || typeof pista.applyConstraints !== "function") return;
   let capacidades;
@@ -271,11 +270,11 @@ function alternarZoomCamara(control) {
 }
 
 function manejarClicZoom(event) {
-  const caja = event.currentTarget;
   const boton = event.target instanceof Element ? event.target.closest("[data-zoom]") : null;
-  if (!boton || !caja.contains(boton)) return;
+  if (!boton) return;
   const control = boton.closest("[data-zoom-camara]");
-  if (!control || control.closest(".camara-contenedor") !== caja || !zoomCamaraVisible(control)) return;
+  const caja = control ? control.closest(".camara-contenedor") : null;
+  if (!caja || !zoomCamaraVisible(control)) return;
   const actual = Number(control.dataset.indice || "0");
   const destino = boton.dataset.zoom === "menos" ? actual - 1 : actual + 1;
   aplicarNivelZoom(control, destino);
@@ -287,9 +286,11 @@ function eventoIgnoradoZoom(event) {
 }
 
 function manejarPointerUpZoom(event) {
-  const caja = event.currentTarget;
+  if (event.pointerType === "mouse" || event.isPrimary === false) return;
+  const caja = event.target instanceof Element ? event.target.closest(".camara-contenedor") : null;
+  if (!caja) return;
   const control = caja.querySelector("[data-zoom-camara]");
-  if (!control || event.pointerType === "mouse" || event.isPrimary === false) return;
+  if (!control) return;
   if (eventoIgnoradoZoom(event) || !zoomPuedeCambiar(control)) {
     limpiarToqueZoom(caja);
     return;
@@ -314,7 +315,8 @@ function manejarPointerUpZoom(event) {
 }
 
 function manejarDblclickZoom(event) {
-  const caja = event.currentTarget;
+  const caja = event.target instanceof Element ? event.target.closest(".camara-contenedor") : null;
+  if (!caja) return;
   const control = caja.querySelector("[data-zoom-camara]");
   if (!control || eventoIgnoradoZoom(event) || !zoomPuedeCambiar(control)) return;
   const ignorarHasta = Number(caja.dataset.zoomIgnorarDblclick || "0");
@@ -326,25 +328,11 @@ function manejarDblclickZoom(event) {
   alternarZoomCamara(control);
 }
 
-function cablearZoomCamara(caja) {
-  if (!caja) return false;
-  const control = caja.querySelector("[data-zoom-camara]");
-  if (!control) return false;
-  if (caja.dataset.zoomCableado === "1") return true;
-  caja.dataset.zoomCableado = "1";
-  caja.addEventListener("click", manejarClicZoom);
-  caja.addEventListener("pointerup", manejarPointerUpZoom);
-  caja.addEventListener("dblclick", manejarDblclickZoom);
-  return true;
-}
-
-function cablearZoomCamaras() {
-  document.querySelectorAll(".camara-contenedor").forEach(caja => {
-    if (caja.querySelector("[data-zoom-camara]")) cablearZoomCamara(caja);
-  });
-}
-
-cablearZoomCamaras();
+// El cableado es único y por delegación: un control o una caja reemplazados
+// siguen respondiendo sin depender de atributos copiables por cloneNode.
+document.addEventListener("click", manejarClicZoom);
+document.addEventListener("pointerup", manejarPointerUpZoom);
+document.addEventListener("dblclick", manejarDblclickZoom);
 
 // Cierra la cámara tras un acierto: oculta la ✕ y rehabilita «Abrir cámara».
 // El llamador deja su estado de escáner en null. stop() puede quedarse pendiente si
