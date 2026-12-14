@@ -29,7 +29,7 @@
 {% block content %}{% endblock %}
 </main>
 <footer class="foot">VIE — software libre (MIT) · {% if user and request.url.path.rstrip('/') not in ('/soporte', '/admin/soporte') %}<a href="/soporte">Soporte</a> · {% endif %}<a href="/acerca">hecho con amor en<span class="solo-lector"> Colombia</span></a> <img class="bandera" src="/static/bandera-co.svg" alt=""></footer>
-{% if tabs %}
+{% if tabs and request.url.path.rstrip('/') not in ('/soporte', '/admin/soporte') %}
 <div class="menu-flotante">
   <input type="checkbox" id="menu-toggle" class="menu-toggle">
   <label for="menu-toggle" class="fab" title="Menú">
