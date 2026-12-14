@@ -2,7 +2,10 @@
 {% block title %}Soporte — VIE{% endblock %}
 {% block content %}
 <h1>Soporte</h1>
-<p class="hint">Cuéntanos qué falló o qué idea tienes. El reporte llega con tu usuario, tu rol, la pantalla y la versión; no tienes que copiarlos.</p>
+ <p class="hint">Cuéntanos qué falló o qué idea tienes. El reporte llega con tu usuario, tu rol, la pantalla y la versión; no tienes que copiarlos.</p>
+ {% if user.role in ("admin", "superadmin") %}
+ <p class="hint"><a href="/admin/soporte">Ver reportes de soporte</a></p>
+ {% endif %}
 
 <form id="soporte-form" class="form card" novalidate>
   <label>Tipo de reporte

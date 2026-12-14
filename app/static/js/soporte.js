@@ -32,7 +32,7 @@
   }
 
   function mostrarError(problemas) {
-    cajaError.textContent = problemas.join(" ");
+    cajaError.textContent = problemas.join("\n");
     cajaError.hidden = false;
   }
 
@@ -291,7 +291,7 @@
     }, 1000);
   }
 
-  if (puedeGrabar) {
+  if (puedeGrabar && botonGrabar && botonCancelar && avisoGrabacion) {
     botonGrabar.addEventListener("click", () => {
       if (grabador && grabador.state !== "inactive") {
         pararGrabacion();

@@ -41,8 +41,8 @@ horizontal.
 | Botón «Enviar reporte» | 44 px de alto | 44 px |
 | «Tomar foto» y «Grabar pantalla» | 324 × 44 px cada uno, en dos filas | 267 × 44 px cada uno, en una fila |
 | «Quitar» de un adjunto | 306 × 44 px | ancho de su contenido, 44 px de alto |
-| Miniatura de imagen en el formulario | 306 × 140 px | 72 × 72 px |
-| Miniatura de imagen en administración | 174 × 90 px | 174 × 90 px |
+| Miniatura de imagen en el formulario | 96 × 96 px | 72 × 72 px |
+| Miniatura de imagen en administración | 174 × 174 px | 174 × 90 px |
 | «Reintentar» | 44 px de alto | 44 px de alto |
 | `input[type=file]` de archivos | 43,6 px de alto | 43,6 px de alto |
 
@@ -51,9 +51,9 @@ es su etiqueta, de 44 px. El input sigue siendo enfocable con teclado.
 
 ## Comprobaciones funcionales
 
-- Enviar el formulario vacío deja tres mensajes concretos en `#soporte-error`
-  (título, descripción y consentimiento), mantiene el foco en el botón de envío y
-  no usa `alert`.
+- Enviar el formulario vacío deja tres mensajes concretos, uno por línea, en
+  `#soporte-error` (título, descripción y consentimiento), mantiene el foco en el
+  botón de envío y no usa `alert`.
 - Una imagen de 14,4 MB se redujo a `grande.jpg` de 1.040.604 bytes
   (`image/jpeg`) antes de subirla; la base guardó ese nombre, tipo y tamaño. Una
   imagen de 2.279 bytes se envió sin tocar, con su nombre y `image/png` originales.
