@@ -1,0 +1,502 @@
+{
+  "/admin/cuentas@390": {
+    "inputs": [
+      37.6,
+      44
+    ],
+    "selects": [
+      38.6,
+      44
+    ],
+    "buttons": [
+      28,
+      44
+    ],
+    "summaries": [
+      21
+    ],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [
+      28
+    ],
+    "tableWraps": [
+      {
+        "cw": 324,
+        "sw": 674
+      }
+    ],
+    "doc": [
+      390,
+      390
+    ]
+  },
+  "/admin/cuentas@610": {
+    "inputs": [
+      37.6,
+      44
+    ],
+    "selects": [
+      38.6,
+      44
+    ],
+    "buttons": [
+      28,
+      44
+    ],
+    "summaries": [
+      21
+    ],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [
+      28
+    ],
+    "tableWraps": [
+      {
+        "cw": 544,
+        "sw": 719
+      }
+    ],
+    "doc": [
+      610,
+      610
+    ]
+  },
+  "/admin/historial@390": {
+    "inputs": [
+      44,
+      44
+    ],
+    "selects": [
+      44,
+      44
+    ],
+    "buttons": [
+      44,
+      45.4
+    ],
+    "summaries": [],
+    "checkLabels": [
+      20,
+      44,
+      44,
+      44
+    ],
+    "checkInputs": [
+      13,
+      20,
+      20,
+      20
+    ],
+    "pwEyes": [],
+    "tableWraps": [
+      {
+        "cw": 324,
+        "sw": 734
+      },
+      {
+        "cw": 324,
+        "sw": 770
+      }
+    ],
+    "doc": [
+      390,
+      390
+    ]
+  },
+  "/admin/historial@610": {
+    "inputs": [
+      44,
+      44
+    ],
+    "selects": [
+      44,
+      44
+    ],
+    "buttons": [
+      44,
+      45.4
+    ],
+    "summaries": [],
+    "checkLabels": [
+      20,
+      44,
+      44,
+      44
+    ],
+    "checkInputs": [
+      13,
+      20,
+      20,
+      20
+    ],
+    "pwEyes": [],
+    "tableWraps": [
+      {
+        "cw": 544,
+        "sw": 795
+      },
+      {
+        "cw": 544,
+        "sw": 812
+      }
+    ],
+    "doc": [
+      610,
+      610
+    ]
+  },
+  "/cuenta@610": {
+    "inputs": [
+      37.6,
+      37.6
+    ],
+    "selects": null,
+    "buttons": [
+      28,
+      37.2
+    ],
+    "summaries": [],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [
+      28,
+      28,
+      28
+    ],
+    "tableWraps": [],
+    "doc": [
+      610,
+      610
+    ]
+  },
+  "/guarda@390": {
+    "inputs": [
+      37.6,
+      37.6
+    ],
+    "selects": [
+      38.6,
+      38.6
+    ],
+    "buttons": [
+      37.2,
+      37.2
+    ],
+    "summaries": [
+      42
+    ],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [],
+    "tableWraps": [
+      {
+        "cw": 324,
+        "sw": 324
+      },
+      {
+        "cw": 324,
+        "sw": 324
+      }
+    ],
+    "doc": [
+      390,
+      390
+    ]
+  },
+  "/guarda@610": {
+    "inputs": [
+      37.6,
+      37.6
+    ],
+    "selects": [
+      38.6,
+      38.6
+    ],
+    "buttons": [
+      37.2,
+      37.2
+    ],
+    "summaries": [
+      21
+    ],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [],
+    "tableWraps": [
+      {
+        "cw": 544,
+        "sw": 544
+      },
+      {
+        "cw": 544,
+        "sw": 544
+      }
+    ],
+    "doc": [
+      610,
+      610
+    ]
+  },
+  "/guarda/paquetes@390": {
+    "inputs": [
+      37.6,
+      37.6
+    ],
+    "selects": null,
+    "buttons": [
+      37.2,
+      44
+    ],
+    "summaries": [],
+    "checkLabels": [
+      60
+    ],
+    "checkInputs": [
+      13
+    ],
+    "pwEyes": [],
+    "tableWraps": [
+      {
+        "cw": 324,
+        "sw": 560
+      },
+      {
+        "cw": 324,
+        "sw": 324
+      }
+    ],
+    "doc": [
+      390,
+      390
+    ]
+  },
+  "/guarda/paquetes@610": {
+    "inputs": [
+      37.6,
+      37.6
+    ],
+    "selects": null,
+    "buttons": [
+      37.2,
+      44
+    ],
+    "summaries": [],
+    "checkLabels": [
+      40
+    ],
+    "checkInputs": [
+      13
+    ],
+    "pwEyes": [],
+    "tableWraps": [
+      {
+        "cw": 544,
+        "sw": 560
+      },
+      {
+        "cw": 544,
+        "sw": 544
+      }
+    ],
+    "doc": [
+      610,
+      610
+    ]
+  },
+  "/residente@390": {
+    "inputs": [
+      37.6,
+      37.6
+    ],
+    "selects": [
+      38.6,
+      38.6
+    ],
+    "buttons": [
+      37.2,
+      44
+    ],
+    "summaries": [],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [],
+    "tableWraps": [
+      {
+        "cw": 324,
+        "sw": 560
+      },
+      {
+        "cw": 324,
+        "sw": 324
+      }
+    ],
+    "doc": [
+      390,
+      390
+    ]
+  },
+  "/residente@610": {
+    "inputs": [
+      37.6,
+      37.6
+    ],
+    "selects": [
+      38.6,
+      38.6
+    ],
+    "buttons": [
+      37.2,
+      44
+    ],
+    "summaries": [],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [],
+    "tableWraps": [
+      {
+        "cw": 544,
+        "sw": 560
+      },
+      {
+        "cw": 544,
+        "sw": 544
+      }
+    ],
+    "doc": [
+      610,
+      610
+    ]
+  },
+  "/plataforma@390": {
+    "inputs": [
+      37.6,
+      37.6
+    ],
+    "selects": [
+      38.6,
+      38.6
+    ],
+    "buttons": [
+      18.2,
+      44
+    ],
+    "summaries": [
+      68.4,
+      68.4
+    ],
+    "checkLabels": [
+      20
+    ],
+    "checkInputs": [
+      13
+    ],
+    "pwEyes": [],
+    "tableWraps": [
+      {
+        "cw": 290,
+        "sw": 560
+      },
+      {
+        "cw": 290,
+        "sw": 560
+      },
+      {
+        "cw": 290,
+        "sw": 560
+      }
+    ],
+    "doc": [
+      390,
+      390
+    ]
+  },
+  "/plataforma@610": {
+    "inputs": [
+      37.6,
+      37.6
+    ],
+    "selects": [
+      38.6,
+      38.6
+    ],
+    "buttons": [
+      18.2,
+      44
+    ],
+    "summaries": [
+      22.4,
+      22.4
+    ],
+    "checkLabels": [
+      20
+    ],
+    "checkInputs": [
+      13
+    ],
+    "pwEyes": [],
+    "tableWraps": [
+      {
+        "cw": 510,
+        "sw": 560
+      },
+      {
+        "cw": 510,
+        "sw": 560
+      },
+      {
+        "cw": 510,
+        "sw": 560
+      }
+    ],
+    "doc": [
+      610,
+      610
+    ]
+  },
+  "/login@390": {
+    "inputs": [
+      37.6,
+      37.6
+    ],
+    "selects": null,
+    "buttons": [
+      28,
+      37.2
+    ],
+    "summaries": [],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [
+      28
+    ],
+    "tableWraps": [],
+    "doc": [
+      390,
+      390
+    ]
+  },
+  "/login@610": {
+    "inputs": [
+      37.6,
+      37.6
+    ],
+    "selects": null,
+    "buttons": [
+      28,
+      37.2
+    ],
+    "summaries": [],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [
+      28
+    ],
+    "tableWraps": [],
+    "doc": [
+      610,
+      610
+    ]
+  }
+}
