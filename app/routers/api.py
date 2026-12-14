@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from app import recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular, normalizar_email
-from app.database import get_db
+from app.database import SessionLocal, get_db
 from app.github_issues import (
     GithubError,
     GithubNoConfigurado,
@@ -2965,27 +2965,75 @@ def _feedback_en_alcance(admin: User, feedback: Feedback) -> bool:
     return feedback.conjunto_id is not None and feedback.conjunto_id == exigir_conjunto(admin)
 
 
-def _publicar_en_github(db: Session, feedback: Feedback) -> None:
-    """Publica y fija el estado final. Nunca deja que GitHub produzca un 500."""
+def _guardar_estado_feedback(
+    db: Session, feedback_id: int, estado: str, mensaje: str
+) -> None:
+    """Persiste estado y error con un UPDATE directo.
+
+    No reutiliza el objeto del request: tras un `rollback` quedaría expirado y
+    un `commit` podría intentar refrescarlo. Aquí solo se necesitan el id y el
+    texto, que ya están en variables locales."""
     try:
-        crear_issue(db, feedback)
-        db.commit()
-    except GithubNoConfigurado as error:
-        feedback.status = "pendiente"
-        feedback.error = truncar_error(error.mensaje)
-        db.commit()
-    except GithubError as error:
         db.rollback()
-        feedback.status = "error"
-        feedback.error = truncar_error(error.mensaje)
+        db.query(Feedback).filter(Feedback.id == feedback_id).update(
+            {"status": estado, "error": truncar_error(mensaje)},
+            synchronize_session=False,
+        )
         db.commit()
-        log.warning("feedback_github_error uuid=%s", feedback.uuid)
     except Exception:
         db.rollback()
-        feedback.status = "error"
-        feedback.error = "Error inesperado al publicar en GitHub; el reporte quedó guardado"
-        db.commit()
-        log.exception("feedback_github_inesperado uuid=%s", feedback.uuid)
+        log.exception("feedback_estado_error id=%s", feedback_id)
+
+
+def _publicar_en_github(feedback_id: int) -> dict:
+    """Publica con una sesión propia y devuelve el estado final.
+
+    Corre en un hilo del pool, así que no comparte la `Session` del request.
+    Ningún fallo de GitHub escapa: se traduce a estado y mensaje, y el reporte
+    ya está guardado."""
+    with SessionLocal() as db:
+        feedback = (
+            db.query(Feedback)
+            .options(joinedload(Feedback.attachments))
+            .filter(Feedback.id == feedback_id)
+            .first()
+        )
+        if feedback is None:
+            return {
+                "status": "error",
+                "issue_number": None,
+                "issue_url": None,
+                "error": "Reporte no encontrado",
+            }
+        numero = feedback.issue_number
+        url = feedback.issue_url
+        try:
+            crear_issue(db, feedback)
+            numero = feedback.issue_number
+            url = feedback.issue_url
+            db.commit()
+            return {
+                "status": "enviado",
+                "issue_number": numero,
+                "issue_url": url,
+                "error": None,
+            }
+        except GithubNoConfigurado as error:
+            estado, mensaje = "pendiente", error.mensaje
+        except GithubError as error:
+            estado, mensaje = "error", error.mensaje
+            log.warning("feedback_github_error id=%s", feedback_id)
+        except Exception:
+            estado = "error"
+            mensaje = "Error inesperado al publicar en GitHub; el reporte quedó guardado"
+            log.exception("feedback_github_inesperado id=%s", feedback_id)
+        _guardar_estado_feedback(db, feedback_id, estado, mensaje)
+        return {
+            "status": estado,
+            "issue_number": numero,
+            "issue_url": url,
+            "error": truncar_error(mensaje),
+        }
 
 
 @router.post("/feedback")
@@ -3013,7 +3061,8 @@ async def crear_feedback(
     if recientes >= FEEDBACK_MAX_POR_HORA:
         raise HTTPException(
             429,
-            "Máximo 5 reportes por hora; espera un momento antes de enviar otro",
+            f"Máximo {FEEDBACK_MAX_POR_HORA} reportes por hora; "
+            "espera un momento antes de enviar otro",
         )
 
     kind = (kind or "").strip().lower()
@@ -3114,30 +3163,37 @@ async def crear_feedback(
             feedback_uuid,
             type(error).__name__,
         )
-        if isinstance(error, OSError):
-            raise HTTPException(500, "No se pudieron guardar los adjuntos") from error
-        raise
+        raise HTTPException(
+            500, "No se pudo guardar el reporte con sus adjuntos"
+        ) from error
 
+    feedback_id = feedback.id
+    feedback_uuid_resultado = feedback.uuid
+    usuario = feedback.username
+    rol = feedback.role
+    adjuntos = [
+        _adjunto_feedback_dict(feedback, adjunto) for adjunto in feedback.attachments
+    ]
+    # En SQLite una lectura abierta bloquea la escritura del hilo: se cierra la
+    # transacción antes de delegar la publicación.
+    db.rollback()
     # urllib es bloqueante y cada petición puede tardar hasta 20 s: fuera del
     # bucle de eventos para no congelar al resto de la app durante la subida.
-    await run_in_threadpool(_publicar_en_github, db, feedback)
+    resultado = await run_in_threadpool(_publicar_en_github, feedback_id)
     log.info(
         "feedback_creado uuid=%s usuario=%s rol=%s estado=%s adjuntos=%s",
-        feedback.uuid,
-        feedback.username,
-        feedback.role,
-        feedback.status,
-        len(feedback.attachments),
+        feedback_uuid_resultado,
+        usuario,
+        rol,
+        resultado["status"],
+        len(adjuntos),
     )
     return {
         "ok": True,
-        "uuid": feedback.uuid,
-        "estado": feedback.status,
-        "issue_url": feedback.issue_url,
-        "adjuntos": [
-            _adjunto_feedback_dict(feedback, adjunto)
-            for adjunto in feedback.attachments
-        ],
+        "uuid": feedback_uuid_resultado,
+        "estado": resultado["status"],
+        "issue_url": resultado["issue_url"],
+        "adjuntos": adjuntos,
     }
 
 
@@ -3192,12 +3248,14 @@ def reintentar_feedback(
             "issue_url": feedback.issue_url,
             "error": feedback.error,
         }
-    _publicar_en_github(db, feedback)
+    feedback_id = feedback.id
+    db.rollback()  # libera la lectura antes de que el hilo escriba en SQLite
+    resultado = _publicar_en_github(feedback_id)
     return {
         "ok": True,
-        "estado": feedback.status,
-        "issue_url": feedback.issue_url,
-        "error": feedback.error,
+        "estado": resultado["status"],
+        "issue_url": resultado["issue_url"],
+        "error": resultado["error"],
     }
 
 

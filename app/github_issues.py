@@ -11,6 +11,7 @@ el reporte en `error` para que administración lo reintente.
 
 import json
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -164,11 +165,20 @@ def _release(token: str, api: str, repo: str) -> int:
     return identificador
 
 
+def _nombre_asset(adjunto) -> str:
+    """Nombre ASCII para el asset: GitHub rechaza nombres problemáticos.
+
+    Conserva puntos, guiones y guiones bajos; cualquier otro carácter (espacios,
+    acentos, emojis) se vuelve `_`. El prefijo del uuid evita colisiones entre
+    dos archivos con el mismo nombre original."""
+    base = re.sub(r"[^A-Za-z0-9._-]+", "_", adjunto.filename[-200:]).strip("._-")
+    return f"{adjunto.uuid[:8]}-{base or 'adjunto'}"
+
+
 def _subir_asset(
     token: str, uploads: str, repo: str, release_id: int, adjunto
 ) -> str:
-    """Sube un adjunto y devuelve su URL pública. El nombre lleva el uuid corto
-    para que dos archivos con el mismo nombre original no colisionen."""
+    """Sube un adjunto y devuelve su URL pública."""
     ruta = directorio_adjuntos() / adjunto.storage_key
     try:
         contenido = ruta.read_bytes()
@@ -176,9 +186,7 @@ def _subir_asset(
         raise GithubError(
             f"No se pudo leer el adjunto guardado «{adjunto.filename}»"
         ) from error
-    # GitHub limita el nombre del asset a 255 caracteres; el modelo limita el
-    # nombre original a 200 y el prefijo del uuid deja margen de sobra.
-    nombre = f"{adjunto.uuid[:8]}-{adjunto.filename[-200:]}"
+    nombre = _nombre_asset(adjunto)
     url = (
         f"{uploads}/repos/{repo}/releases/{release_id}/assets"
         f"?name={urllib.parse.quote(nombre, safe='')}"
