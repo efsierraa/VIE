@@ -74,9 +74,9 @@ un párrafo sigue siendo texto y no crece. El ojo dentro del campo de clave mant
 28 × 28 px para no tapar el texto. El `input[type="file"]` no recibe el mínimo
 forzado: mantiene el botón nativo del navegador; en el formulario CSV abierto mide
 43,6 px. La regla de las etiquetas con checkbox usa `:has()`, que ya era requisito
-de la app en `label.switch:has(input:disabled)`. En navegadores sin `:has`, un
-fallback acotado a `.form.inline` mantiene el objetivo sin tocar los formularios
-apilados.
+de la app en `label.switch:has(input:disabled)`. No se añade fallback porque, sin
+`:has`, no se puede distinguir una etiqueta con checkbox sin tocar el marcado; los
+navegadores objetivo lo soportan.
 
 En `/plataforma` el checkbox «Activo» quedó con la caja en 13 × 13 px y la etiqueta
 en 44 px, igual que los filtros. Los formularios de plataforma conservan su
