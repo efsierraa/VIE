@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Soporte — VIE{% endblock %}
+{% block content %}
+<h1>Soporte</h1>
+<p class="hint">Cuéntanos qué falló o qué idea tienes. El reporte llega con tu usuario, tu rol, la pantalla y la versión; no tienes que copiarlos.</p>
+
+<form id="soporte-form" class="form card" novalidate>
+  <label>Tipo de reporte
+    <select name="kind">
+      <option value="error">Un error</option>
+      <option value="sugerencia">Una sugerencia</option>
+      <option value="otro">Otro</option>
+    </select>
+  </label>
+  <label>Título
+    <input name="title" required minlength="5" maxlength="160" placeholder="Ej: El QR no carga en el celular">
+  </label>
+  <label>Descripción
+    <textarea name="description" required minlength="20" maxlength="6000" placeholder="Qué estabas haciendo, qué esperabas y qué pasó."></textarea>
+  </label>
+  <input type="hidden" name="page_url">
+
+  <div class="soporte-archivos-campo">
+    <label for="soporte-archivos">Adjuntar imágenes o videos
+      <input id="soporte-archivos" type="file" name="archivos" multiple accept="image/png,image/jpeg,image/webp,video/webm,video/mp4,video/quicktime">
+    </label>
+    <div class="row soporte-botones">
+      <input id="soporte-foto" class="soporte-campo-oculto" type="file" accept="image/*" capture="environment">
+      <label class="button secundario" for="soporte-foto">Tomar foto</label>
+      <button type="button" id="soporte-grabar" class="secundario" hidden>Grabar pantalla</button>
+      <button type="button" id="soporte-cancelar-grabacion" class="secundario" hidden>Cancelar grabación</button>
+    </div>
+    <p class="hint" id="soporte-grabacion-aviso" role="status" aria-live="polite" hidden></p>
+    <ul id="soporte-adjuntos" class="soporte-adjuntos" aria-live="polite"></ul>
+    <p class="hint">Máximo 4 archivos. Las imágenes de más de 5 MB se reducen antes de enviarse; los videos no se modifican.</p>
+  </div>
+
+  <label class="check soporte-consentimiento">
+    <input type="checkbox" name="consentimiento" value="1" required>
+    <span>Entiendo que este reporte y sus adjuntos se publicarán en un issue público de GitHub.</span>
+  </label>
+  <p class="alert alerta soporte-privacidad">No incluyas claves, documentos de identidad ni datos de terceros.</p>
+
+  <div id="soporte-error" class="alert error" role="alert" hidden></div>
+  <div id="soporte-enviado" class="alert ok" role="status" aria-live="polite" hidden></div>
+
+  <button type="submit" id="soporte-enviar">Enviar reporte</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ estatico('/static/js/soporte.js') }}" defer></script>
+{% endblock %}

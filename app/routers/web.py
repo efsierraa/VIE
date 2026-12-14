@@ -117,9 +117,11 @@ NAVEGACION = {
         ("inicio", "/admin", "Inicio"),
         ("cuentas", "/admin/cuentas", "Cuentas"),
         ("historial", "/admin/historial", "Historial"),
+        ("soporte", "/admin/soporte", "Soporte"),
     ],
     ROLE_SUPERADMIN: [
         ("plataforma", "/plataforma", "Plataforma"),
+        ("soporte", "/soporte", "Soporte"),
     ],
 }
 
@@ -1192,6 +1194,35 @@ def cuenta_page(
         request,
         "cuenta.html",
         {"user": user, "tabs": nav_de(user.role, "")},
+    )
+
+
+# --- Soporte -----------------------------------------------------------------
+
+
+@router.get("/soporte", response_class=HTMLResponse)
+def soporte_page(
+    request: Request,
+    user: User = Depends(require_page()),
+):
+    """Reportar un error o una sugerencia: cualquier cuenta autenticada."""
+    return templates.TemplateResponse(
+        request,
+        "soporte.html",
+        {"user": user, "tabs": nav_de(user.role, "soporte")},
+    )
+
+
+@router.get("/admin/soporte", response_class=HTMLResponse)
+def admin_soporte_page(
+    request: Request,
+    user: User = Depends(require_page("admin", ROLE_SUPERADMIN)),
+):
+    """Reportes del conjunto y estado de su publicación en GitHub."""
+    return templates.TemplateResponse(
+        request,
+        "admin_soporte.html",
+        {"user": user, "tabs": nav_de(user.role, "soporte")},
     )
 
 
