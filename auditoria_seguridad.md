@@ -16,7 +16,7 @@ Lo que sí se puede —y es lo que hicimos— es auditar si el **software** impl
 Para VIE el marco de referencia práctico es doble:
 
 1. **OWASP ASVS nivel 1-2**: requisitos técnicos verificables en código (donde este trabajo se enfoca).
-2. **Ley 1581/2012 (habeas data, Colombia)**: la administración del conjunto es la *responsable* del tratamiento de datos personales; VIE es la herramienta. Ver §7.
+2. **Ley 1581/2012 (habeas data, Colombia)**: el responsable es quien decide el tratamiento. En el modelo multiempresa, la empresa de seguridad lo es de la operación que administra, y la administración y el consejo de los datos que deciden. VIE es la herramienta. Ver §7.
 
 ## 2. Controles verificados y vigentes (lo que ya cumplía)
 
@@ -72,11 +72,27 @@ Para VIE el marco de referencia práctico es doble:
 
 ## 7. Habeas data (Ley 1581/2012, Colombia)
 
-- **Responsable del tratamiento**: el conjunto, a través de su administración y consejo, que decide implementar VIE. VIE es la herramienta (encargado técnico).
-- **Datos tratados**: nombres y apellidos, usuario, clave (hasheada), cédula *opcional* del visitante, registro de entradas/salidas, fotos de paquetes.
-- Medidas alineadas: minimización (id opcional, visitantes sin cuenta), EXIF/GPS eliminado de fotos, retención de fotos 30 días post-entrega, acceso restringido por rol, base de propiedad de la administración.
-- **Dato personal — cédula en paquetes de no registrados**: el paquete llega por transportadora, así que al registrar solo se anota el nombre del destinatario (el de la etiqueta). Al reclamar, el guarda coteja el nombre con la cédula física que presenta la persona y registra el **número de cédula como evidencia** de quién reclamó. No se almacenan fotos de cédulas. El número solo es visible para guardas en la tarjeta de entrega y para administración en el Excel.
-- **Pendiente del conjunto**: aviso de privacidad en portería/recepción y autorización de tratamiento para visitantes (obligación legal del responsable, no del software).
+La Ley 1581 distingue dos figuras: el **responsable** decide sobre la base de datos y el tratamiento; el **encargado** trata por cuenta del responsable. El rol no se deduce del nombre del software ni de quién opera la portería: depende de quién define para qué se usan los datos y cómo se tratan, y de lo que diga el contrato.
+
+Con el modelo multiempresa de VIE, la **empresa de seguridad** es responsable de la operación que administra: crea organizaciones y conjuntos, gestiona las cuentas de su personal y decide cómo se registran visitas, paquetes y entregas. La **administración y el consejo** del conjunto son responsables de los datos sobre los que deciden —residentes, áreas comunes, PQRS y CCTV si el conjunto es el titular del sistema— y pueden ser corresponsables de la operación según el contrato. La supervisión del consejo, por sí sola, no la convierte en responsable.
+
+| Rol | Quién | Qué implica |
+|---|---|---|
+| Titular | residentes, visitantes, domiciliarios, guardas | Conocer, actualizar, rectificar, revocar la autorización y presentar quejas ante la SIC. |
+| Responsable | empresa de seguridad para la operación que decide; administración y consejo para los datos que deciden | Política y aviso de privacidad, autorización, atención de derechos, retención, seguridad e incidentes. |
+| Encargado | proveedor que opera VIE por cuenta de la empresa o del conjunto; Render y Neon como subencargados | Tratar solo bajo instrucciones, con contrato, medidas de seguridad y devolución o borrado al terminar. |
+
+VIE es el software. Si el proveedor que lo despliega u opera trata datos por cuenta de la empresa o del conjunto, actúa como encargado y necesita un contrato de encargo o transmisión con instrucciones, subencargados, transferencia internacional y devolución o borrado. Si la empresa o el conjunto lo autoalojan, no hay un encargado separado: el operador es el responsable.
+
+**Datos tratados**: nombres y apellidos, usuario, clave (hasheada), cédula *opcional* del visitante, registro de entradas y salidas, fotos de paquetes y, en el módulo de soporte, los datos que el usuario decida adjuntar en un reporte.
+
+**Medidas alineadas**: minimización (identificación opcional, visitantes sin cuenta), EXIF/GPS eliminado de las fotos, retención de fotos 30 días después de la entrega, acceso restringido por rol y base operada por la empresa o el conjunto.
+
+**Dato personal — cédula en paquetes de no registrados**: el paquete llega por transportadora, así que al registrar solo se anota el nombre del destinatario (el de la etiqueta). Al reclamar, el guarda coteja el nombre con la cédula física que presenta la persona y registra el **número de cédula como evidencia** de quién reclamó. No se almacenan fotos de cédulas. El número solo es visible para guardas en la tarjeta de entrega y para administración en el Excel.
+
+**Pendiente del responsable** (empresa y/o administración, no del software): aviso de privacidad en portería y recepción, autorización de tratamiento para visitantes, canal para derechos de los titulares, revisión del contrato de encargo y evaluación de registro en el RNBD cuando corresponda.
+
+El reparto final depende del contrato y de la revisión legal de cada operación. Este documento describe el modelo técnico y no sustituye asesoría jurídica.
 
 ## 8. Cómo verificar tú mismo
 
