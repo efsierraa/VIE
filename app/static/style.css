@@ -305,12 +305,12 @@ a.chip:hover { filter: brightness(0.95); }
 }
 .destello { animation: destello 1.1s ease-out; }
 .chip.status-pendiente { background: var(--alerta-suave); color: #8d6e00; }
-.chip.status-dentro { background: var(--info-suave); color: #1565c0; }
+.chip.status-dentro { background: var(--info-suave); color: var(--info-texto); }
 .chip.status-finalizada { background: var(--gris-suave); color: #546e7a; }
 .chip.status-cancelada { background: var(--error-suave); color: var(--error); }
 .chip.status-en_porteria { background: var(--alerta-suave); color: #8d6e00; }
 img.bandera { height: 1em; width: auto; vertical-align: -0.12em; border-radius: 1px; }
-.chip.status-entregado { background: var(--info-suave); color: #1565c0; }
+.chip.status-entregado { background: var(--info-suave); color: var(--info-texto); }
 .chip.status-confirmado { background: var(--ok-suave); color: var(--ok); }
 .chip.status-disputa { background: #fce4ec; color: #ad1457; }
 .chip.extendida { background: #ede7f6; color: #4527a0; }
@@ -1021,22 +1021,15 @@ a.github:hover { background: #000; }
   border-color: var(--verde);
 }
 
-/* El input de la cámara sigue siendo enfocable: el botón visible es su etiqueta. */
-.form input.soporte-campo-oculto {
-  position: absolute;
-  inset: auto;
+/* El input de la cámara usa .solo-lector; el botón visible es su etiqueta. */
+.soporte-botones > input.solo-lector {
   width: 1px;
   height: 1px;
-  min-height: 0;
-  margin: -1px;
   padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
+  margin: -1px;
   border: 0;
 }
-.soporte-botones:has(input.soporte-campo-oculto:focus-visible) label[for="soporte-foto"] {
+.soporte-botones:has(input.solo-lector:focus-visible) label[for="soporte-foto"] {
   outline: 2px solid var(--verde);
   outline-offset: 2px;
 }
@@ -1087,10 +1080,6 @@ a.github:hover { background: #000; }
   background: var(--superficie);
   border: 1px solid var(--gris-borde);
   border-radius: 8px;
-}
-#soporte-adjuntos .soporte-adjunto button.small.danger:hover {
-  background: var(--error-suave);
-  color: var(--error);
 }
 .soporte-sin-vista {
   display: block;

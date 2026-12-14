@@ -1209,7 +1209,7 @@ def soporte_page(
     return templates.TemplateResponse(
         request,
         "soporte.html",
-        {"user": user, "tabs": nav_de(user.role, "soporte")},
+        {"user": user, "tabs": nav_de(user.role, "")},
     )
 
 

@@ -45,7 +45,8 @@
 
 <section class="card">
   <h2>Soporte</h2>
-  <p>¿Algo no funciona o tienes una idea? Desde tu cuenta, <a href="/soporte">Soporte</a> envía el reporte con la pantalla, tu rol y la versión, y permite adjuntar capturas o un video corto.</p>
+  <p>¿Algo no funciona o tienes una idea? {% if user %}<a href="/soporte">Soporte</a>{% else %}Soporte{% endif %} envía el reporte con la pantalla, tu rol y la versión, y permite adjuntar capturas o un video corto.</p>
+  {% if not user %}<p class="hint">El formulario está disponible al iniciar sesión.</p>{% endif %}
   <p><strong>El reporte y sus adjuntos se publican en un issue público de GitHub.</strong> No adjuntes claves, documentos de identidad ni datos de terceros.</p>
 </section>
 

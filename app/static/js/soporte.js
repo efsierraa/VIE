@@ -4,6 +4,9 @@
 (() => {
   const form = document.getElementById("soporte-form");
   if (!form) return;
+  // La validación nativa queda como respaldo sin JS; con JS, el formulario usa
+  // los mensajes concretos de #soporte-error y no los globos del navegador.
+  form.noValidate = true;
 
   const MAX_ARCHIVOS = 4;
   const PESO_COMPRESION = 5 * 1024 * 1024;
