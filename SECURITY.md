@@ -26,6 +26,7 @@ Respondemos en un máximo de 7 días y publicamos el fix junto con un aviso.
 - Segundo factor TOTP obligatorio para administración y superadministración (con códigos de respaldo de un solo uso); reinicio por otro admin con motivo auditado, o por consola (`seed_platform.py --reset-2fa`) para el superadministrador
 - Invitaciones de administrador de un solo uso: token hasheado, vigencia 72 h, enlace regenerable
 - Retención: fotos 30 días post-entrega; visitas finalizadas/canceladas 12 meses (`VIE_RETENTION_MONTHS`)
+- Reportes de soporte: adjuntos validados y limitados, guardados fuera de `app/static`; descarga solo para administración del conjunto; el issue y los assets son públicos y exigen consentimiento; el token de GitHub vive solo en el entorno
 - Salud pública `/health` + `X-Request-Id`; HTTPS obligatorio en producción; tráfico a la base cifrado
 
 ## Modelo de amenaza de los QR

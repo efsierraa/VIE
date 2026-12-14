@@ -33,6 +33,23 @@ Para VIE el marco de referencia práctico es doble:
 | Secretos por variables de entorno, nunca en el repo; `generateValue` en Render | `security.py`, `render.yaml` | CC6.1 |
 | Plan de contingencia operativo si el servicio cae (método manual de siempre) | `pitch.md`, README | A1.3 (disponibilidad) |
 
+### Módulo de soporte
+
+Cualquier cuenta autenticada envía reportes con hasta cuatro imágenes o videos. El
+servidor valida el MIME real, los límites por archivo y el total, y limita a cinco
+reportes por hora por cuenta. Los adjuntos se guardan fuera de `app/static` con un nombre
+aleatorio y solo se descargan con sesión de administración del mismo conjunto (el
+superadministrador ve todos). El token de GitHub se lee del entorno y no se registra.
+
+El issue y los assets son públicos. El formulario exige consentimiento explícito y
+neutraliza las menciones `@`; aun así, una captura o un video puede contener datos
+personales. Es una transferencia a GitHub (EE. UU.) que debe quedar cubierta por el aviso
+de privacidad y el contrato de encargo del responsable.
+
+**Pendiente**: los reportes y adjuntos no tienen purga automática. El disco de Render es
+efímero, pero los assets ya publicados permanecen en GitHub. Falta definir plazo de
+retención y borrado.
+
 ## 3. Hallazgos corregidos en esta auditoría
 
 | ID | Severidad | Hallazgo | Corrección aplicada |
@@ -61,6 +78,7 @@ Para VIE el marco de referencia práctico es doble:
 | Cuentas inactivas | Revisión trimestral por administración (la app ya permite desactivar) |
 | 2FA | Obligatorio para administración y plataforma; opcional para los demás roles y exigido si se activa. El superadministrador se recupera por consola (`seed_platform.py --reset-2fa`) |
 | Monitoreo | Revisar los logs de Render semanalmente (7 días de retención en el plan gratis) |
+| Retención de soporte | Definir plazo y borrado de reportes y adjuntos; hoy no hay purga automática |
 
 ## 6. Camino para formalizar SOC 2 (si algún día se exige)
 
