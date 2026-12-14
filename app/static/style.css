@@ -182,6 +182,11 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   gap: 0.5rem;
   min-height: 44px;
 }
+/* Fallback acotado: sin :has, la etiqueta de un formulario en línea conserva
+   el objetivo táctil sin alterar los formularios apilados. */
+@supports not selector(:has(*)) {
+  .form.inline label { min-height: 44px; }
+}
 .form .hidden { display: none; } /* vence a `.form input`/`.form img` */
 .form.inline { display: flex; gap: 0.5rem; align-items: end; }
 .form.inline button { flex-shrink: 0; white-space: nowrap; }
@@ -451,7 +456,16 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 
 /* Selector de tipo en el historial */
 .tipo-links { display: flex; gap: 0.5rem; margin-bottom: 0.8rem; }
-.tipo-links a.small { background: #eceff1; color: #37474f; text-decoration: none; padding: 0.35rem 0.8rem; border-radius: 999px; }
+.tipo-links a.small {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  background: #eceff1;
+  color: #37474f;
+  text-decoration: none;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+}
 .tipo-links a.small:hover { background: #cfd8dc; color: #37474f; }
 .tipo-links a.small.activa { background: var(--verde); color: #fff; font-weight: 700; }
 .tipo-links a.small.activa:hover { background: var(--verde-oscuro); color: #fff; }
@@ -557,6 +571,7 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 .pkg-preview-boton {
   display: inline-block;
   max-width: 100%;
+  min-height: 0;
   padding: 0;
   border: 0;
   border-radius: 8px;
@@ -924,9 +939,6 @@ a.github:hover { background: #000; }
 
   .tipo-links { flex-wrap: wrap; }
   .tipo-links a.small {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
     padding: 0 1rem;
   }
 

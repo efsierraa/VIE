@@ -1,5 +1,9 @@
 {
   "/admin@390": {
+    "viewport": [
+      390,
+      844
+    ],
     "inputs": null,
     "selects": null,
     "buttons": null,
@@ -19,6 +23,10 @@
     ]
   },
   "/admin@610": {
+    "viewport": [
+      610,
+      1000
+    ],
     "inputs": null,
     "selects": null,
     "buttons": null,
@@ -38,6 +46,10 @@
     ]
   },
   "/admin/cuentas@390": {
+    "viewport": [
+      390,
+      844
+    ],
     "inputs": [
       37.6,
       44
@@ -157,6 +169,10 @@
     ]
   },
   "/admin/cuentas@610": {
+    "viewport": [
+      610,
+      1000
+    ],
     "inputs": [
       37.6,
       44
@@ -276,6 +292,10 @@
     ]
   },
   "/admin/historial@390": {
+    "viewport": [
+      390,
+      844
+    ],
     "inputs": [
       44,
       44
@@ -361,6 +381,10 @@
     ]
   },
   "/admin/historial@610": {
+    "viewport": [
+      610,
+      1000
+    ],
     "inputs": [
       44,
       44
@@ -446,6 +470,10 @@
     ]
   },
   "/cuenta@610": {
+    "viewport": [
+      610,
+      1000
+    ],
     "inputs": [
       37.6,
       37.6
@@ -472,6 +500,10 @@
     ]
   },
   "/guarda@390": {
+    "viewport": [
+      390,
+      844
+    ],
     "inputs": [
       37.6,
       37.6
@@ -508,6 +540,10 @@
     ]
   },
   "/guarda@610": {
+    "viewport": [
+      610,
+      1000
+    ],
     "inputs": [
       37.6,
       37.6
@@ -544,6 +580,10 @@
     ]
   },
   "/guarda/paquetes@390": {
+    "viewport": [
+      390,
+      844
+    ],
     "inputs": [
       37.6,
       37.6
@@ -588,6 +628,10 @@
     ]
   },
   "/guarda/paquetes@610": {
+    "viewport": [
+      610,
+      1000
+    ],
     "inputs": [
       37.6,
       37.6
@@ -632,6 +676,10 @@
     ]
   },
   "/residente@390": {
+    "viewport": [
+      390,
+      844
+    ],
     "inputs": [
       37.6,
       37.6
@@ -675,6 +723,10 @@
     ]
   },
   "/residente@610": {
+    "viewport": [
+      610,
+      1000
+    ],
     "inputs": [
       37.6,
       37.6
@@ -718,6 +770,10 @@
     ]
   },
   "/plataforma@390": {
+    "viewport": [
+      390,
+      844
+    ],
     "inputs": [
       37.6,
       37.6
@@ -808,6 +864,10 @@
     ]
   },
   "/plataforma@610": {
+    "viewport": [
+      610,
+      1000
+    ],
     "inputs": [
       37.6,
       37.6
@@ -898,6 +958,10 @@
     ]
   },
   "/plataforma@760": {
+    "viewport": [
+      760,
+      1000
+    ],
     "inputs": [
       37.6,
       37.6
@@ -988,6 +1052,10 @@
     ]
   },
   "/login@390": {
+    "viewport": [
+      390,
+      844
+    ],
     "inputs": [
       37.6,
       37.6
@@ -1012,6 +1080,10 @@
     ]
   },
   "/login@610": {
+    "viewport": [
+      610,
+      1000
+    ],
     "inputs": [
       37.6,
       37.6

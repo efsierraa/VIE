@@ -43,13 +43,15 @@ inicio y al final de su scroll interno.
 ## Medidas
 
 Los valores crudos están en `medidas-antes.json` y `medidas-despues.json`, tomados
-con `getBoundingClientRect` y `getComputedStyle`.
+con `getBoundingClientRect` y `getComputedStyle`. Cada entrada incluye `viewport`;
+las alturas de 44 px se repiten en 390 y 610 porque el CSS es el mismo, pero los
+anchos de tabla y el viewport distinguen cada medida.
 
 ### Objetivos táctiles
 
 | Control | Antes | Después |
 |---|---|---|
-| Inputs de `.form` (texto, fecha, archivo) | 37,6 px | 44 px |
+| Inputs de `.form` (texto y fecha; sin archivo) | 37,6 px | 44 px |
 | Selects de `.form` | 38,6 px | 44 px |
 | Botones principales | 37,2 px | 44 px |
 | `summary` de una línea (`/guarda` 610) | 21 px | 44 px |
@@ -70,10 +72,11 @@ en móvil, así que la densidad de la tabla no cambia. La paginación (`a.small`
 dentro de `.paginador`) también es un control de 44 px; el enlace inline dentro de
 un párrafo sigue siendo texto y no crece. El ojo dentro del campo de clave mantiene
 28 × 28 px para no tapar el texto. El `input[type="file"]` no recibe el mínimo
-forzado: mantiene el botón nativo del navegador. La regla de las etiquetas con
-checkbox usa `:has()`, que ya era requisito de la app en
-`label.switch:has(input:disabled)`; sin él, forzar 44 px en todas las etiquetas
-alteraría los formularios apilados.
+forzado: mantiene el botón nativo del navegador; en el formulario CSV abierto mide
+43,6 px. La regla de las etiquetas con checkbox usa `:has()`, que ya era requisito
+de la app en `label.switch:has(input:disabled)`. En navegadores sin `:has`, un
+fallback acotado a `.form.inline` mantiene el objetivo sin tocar los formularios
+apilados.
 
 En `/plataforma` el checkbox «Activo» quedó con la caja en 13 × 13 px y la etiqueta
 en 44 px, igual que los filtros. Los formularios de plataforma conservan su
