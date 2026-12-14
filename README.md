@@ -26,6 +26,14 @@ La app cubre dos flujos — **personas** (visitas QR y piscina) y **paquetes** (
 
 **Piscina**: rol de guarda de piscina con entradas y salidas (adultos residentes, niños siempre con su acompañante — ni entran ni salen solos — y varios por adulto, registrados con nombres y apellidos, e invitados ligados a un residente padrino, también con sus niños), lista de "en la piscina" con buscador, y supervisión completa en el Historial de administración (regla completa en [docs/piscina.md](docs/piscina.md)).
 
+### Soporte
+
+Cualquier cuenta autenticada abre `/soporte` y envía un reporte de tipo **error**, **sugerencia** u **otro**, con título, descripción y hasta 4 imágenes o videos. La app completa el contexto —conjunto, rol, usuario, pantalla, navegador, versión desplegada y fecha— y crea un issue `[Soporte] <título>` en `efsierraa/VIE`; los adjuntos se suben como assets del release `feedback-media`.
+
+El issue y sus adjuntos son **públicos**: el formulario exige una casilla de consentimiento y la descripción se publica con las menciones `@` neutralizadas. Los adjuntos se guardan fuera de `app/static`, con nombre aleatorio; su descarga exige sesión de administración del mismo conjunto.
+
+Sin `VIE_GITHUB_TOKEN` el reporte queda **pendiente**; si falla la creación del issue queda **error**. En ambos casos el reporte se conserva, administración lo ve en `/admin/soporte` y puede reintentarlo. Un fallo del release o de un asset no impide el issue: se crea igual con una nota en el cuerpo. Guía completa, permisos del token y diagnóstico: [docs/soporte.md](docs/soporte.md).
+
 ### Paquetes
 
 Probablemente la función de mayor utilidad de VIE en el día a día: recepción con foto, aviso al residente con QR de reclamo, entrega verificada y confirmación. Sin cuadernos ni llamadas.
@@ -174,6 +182,9 @@ Abrir http://127.0.0.1:8000
 | `VIE_DEFAULT_ORG_NAME` | Organización de los datos migrados | `Organización principal` |
 | `VIE_DEFAULT_CONJUNTO_NAME` | Conjunto de los datos migrados | `Conjunto principal` |
 | `VIE_DEFAULT_CONJUNTO_CODE` | Código de login de ese conjunto | `principal` |
+| `VIE_GITHUB_TOKEN` | Token para publicar los reportes de soporte; sin él quedan pendientes | vacío |
+| `VIE_GITHUB_REPO` | Repositorio donde se crean los issues de soporte | `efsierraa/VIE` |
+| `VIE_FEEDBACK_DIR` | Carpeta local de adjuntos, fuera de `app/static` | `data/feedback` |
 
 Los avisos de paquetes usan `VIE_SMTP_*` y `VIE_WHATSAPP_*`; cada variable está detallada en [Recordatorios automáticos de paquetes](#recordatorios-automáticos-de-paquetes).
 ## Demo local desde el celular

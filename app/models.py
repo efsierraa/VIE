@@ -308,3 +308,68 @@ class EditLog(Base):
     cambios = Column(Text, nullable=False)  # resumen legible: "asunto: 'x' → 'y'"
 
     editor = relationship("User")
+
+
+class Feedback(Base):
+    """Reporte de soporte de una cuenta: error, sugerencia u otro.
+
+    `conjunto_id` es NULL cuando lo envía el superadministrador; `user_id` puede
+    quedar NULL si la cuenta se borra, pero `username` y `role` conservan la
+    autoría. El estado refleja la publicación en GitHub, no la recepción: el
+    reporte se guarda siempre, aunque falle el issue."""
+
+    __tablename__ = "feedback"
+
+    id = Column(Integer, primary_key=True)
+    uuid = Column(String(36), unique=True, nullable=False, index=True)
+    conjunto_id = Column(
+        Integer, ForeignKey("conjuntos.id", ondelete="SET NULL"), index=True
+    )
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    username = Column(String(50), nullable=False)
+    role = Column(String(20), nullable=False)
+    kind = Column(String(20), nullable=False)  # error | sugerencia | otro
+    title = Column(String(160), nullable=False)
+    description = Column(Text, nullable=False)
+    page_url = Column(String(500), nullable=False, default="")
+    user_agent = Column(String(300), nullable=False, default="")
+    app_version = Column(String(80), nullable=False, default="dev")
+    status = Column(String(20), default="pendiente", nullable=False)  # pendiente | enviado | error
+    issue_number = Column(Integer)
+    issue_url = Column(String(300))
+    error = Column(Text)  # último fallo de GitHub, truncado y sin token
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+    attachments = relationship(
+        "FeedbackAttachment",
+        back_populates="feedback",
+        cascade="all, delete-orphan",
+        order_by="FeedbackAttachment.id",
+    )
+
+
+class FeedbackAttachment(Base):
+    """Archivo de un reporte: se guarda fuera de `app/static`, con nombre aleatorio.
+
+    `filename` es el nombre original saneado (solo para mostrar y descargar);
+    `storage_key` es el nombre aleatorio real en `VIE_FEEDBACK_DIR`."""
+
+    __tablename__ = "feedback_attachments"
+
+    id = Column(Integer, primary_key=True)
+    uuid = Column(String(36), unique=True, nullable=False, index=True)
+    feedback_id = Column(
+        Integer,
+        ForeignKey("feedback.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    filename = Column(String(200), nullable=False)
+    mime = Column(String(80), nullable=False)
+    size = Column(Integer, nullable=False)
+    storage_key = Column(String(200), nullable=False)
+    public_url = Column(String(500))  # asset ya publicado; un reintento no lo duplica
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+    feedback = relationship("Feedback", back_populates="attachments")

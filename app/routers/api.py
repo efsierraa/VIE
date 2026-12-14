@@ -4,24 +4,34 @@ import csv
 import hashlib
 import io
 import logging
+import os
 import re
 import secrets
+import threading
 from datetime import timedelta
 from uuid import uuid4
 
 import qrcode
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image, ImageDraw, ImageFont
 from pydantic import BaseModel
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
+from starlette.concurrency import run_in_threadpool
 
 from app import recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular, normalizar_email
-from app.database import get_db
+from app.database import SessionLocal, get_db
+from app.github_issues import (
+    GithubError,
+    GithubNoConfigurado,
+    crear_issue,
+    directorio_adjuntos,
+    truncar_error,
+)
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
     DIAS_AUTOCONFIRMACION,
@@ -35,6 +45,8 @@ from app.models import (
     VISITOR_ROLES,
     Conjunto,
     EditLog,
+    Feedback,
+    FeedbackAttachment,
     Invitation,
     NotificationLog,
     Organization,
@@ -2852,3 +2864,483 @@ def estado_admin(
             cambios,
         )
     return {"ok": True, "active": user.active}
+
+
+# --- Soporte ---------------------------------------------------------------
+# Cualquier cuenta autenticada reporta un error o una sugerencia. El reporte y
+# sus adjuntos se guardan primero; GitHub es un paso posterior que nunca cambia
+# la respuesta al usuario ni pierde el reporte.
+
+FEEDBACK_KINDS = ("error", "sugerencia", "otro")
+FEEDBACK_CONSENTIMIENTOS = ("1", "true", "on", "si", "sí")
+FEEDBACK_MAX_POR_HORA = 5
+FEEDBACK_MAX_ADJUNTOS = 4
+FEEDBACK_BLOQUE = 64 * 1024
+FEEDBACK_TOTAL = 25 * 1024 * 1024
+# mime: (extensión, máximo por archivo, validar con Pillow)
+FEEDBACK_MIMES = {
+    "image/png": (".png", 5 * 1024 * 1024, True),
+    "image/jpeg": (".jpg", 5 * 1024 * 1024, True),
+    "image/webp": (".webp", 5 * 1024 * 1024, True),
+    "video/webm": (".webm", 15 * 1024 * 1024, False),
+    "video/mp4": (".mp4", 15 * 1024 * 1024, False),
+    "video/quicktime": (".mov", 15 * 1024 * 1024, False),
+}
+
+
+def _texto_truncado(valor: str | None, maximo: int) -> str:
+    return (valor or "").strip()[:maximo]
+
+
+def _nombre_saneado(nombre: str | None) -> str:
+    """Nombre original para mostrar y descargar: sin rutas ni controles.
+
+    Se conservan los últimos 200 caracteres para no perder la extensión cuando
+    el nombre es largo."""
+    base = os.path.basename((nombre or "").replace("\\", "/")).strip()
+    base = re.sub(r"[\x00-\x1f\x7f]", "", base)
+    return (base or "archivo")[-200:]
+
+
+def _version_app() -> str:
+    return _texto_truncado(
+        os.environ.get("VIE_APP_VERSION") or os.environ.get("RENDER_GIT_COMMIT") or "dev",
+        80,
+    )
+
+
+async def _leer_adjunto(archivo: UploadFile, maximo: int, restante: int) -> bytes:
+    """Lee por bloques y corta al superar el archivo o el total restante."""
+    bloques = []
+    total = 0
+    while True:
+        bloque = await archivo.read(FEEDBACK_BLOQUE)
+        if not bloque:
+            return b"".join(bloques)
+        total += len(bloque)
+        if total > maximo:
+            raise HTTPException(
+                413,
+                f"El archivo supera el límite de {maximo // (1024 * 1024)} MB",
+            )
+        if total > restante:
+            raise HTTPException(
+                413,
+                f"Los adjuntos superan el total de {FEEDBACK_TOTAL // (1024 * 1024)} MB",
+            )
+        bloques.append(bloque)
+
+
+def _adjunto_feedback_dict(feedback: Feedback, adjunto: FeedbackAttachment) -> dict:
+    return {
+        "uuid": adjunto.uuid,
+        "filename": adjunto.filename,
+        "mime": adjunto.mime,
+        "size": adjunto.size,
+        "url": f"/api/feedback/{feedback.uuid}/adjunto/{adjunto.uuid}",
+    }
+
+
+def _feedback_dict(feedback: Feedback, conjunto: str | None) -> dict:
+    return {
+        "uuid": feedback.uuid,
+        "kind": feedback.kind,
+        "title": feedback.title,
+        "description": feedback.description,
+        "username": feedback.username,
+        "role": feedback.role,
+        "conjunto": conjunto,
+        "page_url": feedback.page_url,
+        "user_agent": feedback.user_agent,
+        "app_version": feedback.app_version,
+        "status": feedback.status,
+        "issue_number": feedback.issue_number,
+        "issue_url": feedback.issue_url,
+        "error": feedback.error,
+        "created_at": feedback.created_at.isoformat() if feedback.created_at else None,
+        "adjuntos": [
+            _adjunto_feedback_dict(feedback, adjunto) for adjunto in feedback.attachments
+        ],
+    }
+
+
+def _feedback_en_alcance(admin: User, feedback: Feedback) -> bool:
+    """Superadministrador ve todo; un admin solo su conjunto. Lo ajeno no existe."""
+    if admin.role == ROLE_SUPERADMIN:
+        return True
+    return feedback.conjunto_id is not None and feedback.conjunto_id == exigir_conjunto(admin)
+
+
+def _guardar_estado_feedback(
+    db: Session, feedback_id: int, estado: str, mensaje: str
+) -> None:
+    """Persiste estado y error con un UPDATE directo.
+
+    No reutiliza el objeto del request: tras un `rollback` quedaría expirado y
+    un `commit` podría intentar refrescarlo. Aquí solo se necesitan el id y el
+    texto, que ya están en variables locales."""
+    try:
+        db.rollback()
+        db.query(Feedback).filter(Feedback.id == feedback_id).update(
+            {"status": estado, "error": truncar_error(mensaje)},
+            synchronize_session=False,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        log.exception("feedback_estado_error id=%s", feedback_id)
+
+
+_publicando: set[int] = set()
+_publicando_lock = threading.Lock()
+
+
+def _publicar_en_github(feedback_id: int) -> dict:
+    """Reserva el reporte y publica una sola vez a la vez (una instancia).
+
+    Evita que un reintento de administración y la publicación original suban
+    los mismos assets o creen dos issues. El despliegue gratuito es una sola
+    instancia, igual que el limitador de intentos."""
+    with _publicando_lock:
+        if feedback_id in _publicando:
+            return {
+                "status": "pendiente",
+                "issue_number": None,
+                "issue_url": None,
+                "error": "La publicación de este reporte ya está en curso",
+            }
+        _publicando.add(feedback_id)
+    try:
+        return _publicar_en_github_sesion(feedback_id)
+    finally:
+        with _publicando_lock:
+            _publicando.discard(feedback_id)
+
+
+def _publicar_en_github_sesion(feedback_id: int) -> dict:
+    """Publica con una sesión propia y devuelve el estado final.
+
+    Corre en un hilo del pool, así que no comparte la `Session` del request.
+    Ningún fallo de GitHub escapa: se traduce a estado y mensaje, y el reporte
+    ya está guardado."""
+    with SessionLocal() as db:
+        # El bucle de assets hace commit por archivo; no hace falta expirar y
+        # recargar el reporte después de cada uno.
+        db.expire_on_commit = False
+        feedback = (
+            db.query(Feedback)
+            .options(joinedload(Feedback.attachments))
+            .filter(Feedback.id == feedback_id)
+            .first()
+        )
+        if feedback is None:
+            return {
+                "status": "error",
+                "issue_number": None,
+                "issue_url": None,
+                "error": "Reporte no encontrado",
+            }
+        numero = feedback.issue_number
+        url = feedback.issue_url
+        try:
+            crear_issue(db, feedback)
+            numero = feedback.issue_number
+            url = feedback.issue_url
+            db.commit()
+            return {
+                "status": "enviado",
+                "issue_number": numero,
+                "issue_url": url,
+                "error": None,
+            }
+        except GithubNoConfigurado as error:
+            estado, mensaje = "pendiente", error.mensaje
+        except GithubError as error:
+            estado, mensaje = "error", error.mensaje
+            log.warning("feedback_github_error id=%s", feedback_id)
+        except Exception:
+            estado = "error"
+            mensaje = "Error inesperado al publicar en GitHub; el reporte quedó guardado"
+            log.exception("feedback_github_inesperado id=%s", feedback_id)
+        _guardar_estado_feedback(db, feedback_id, estado, mensaje)
+        return {
+            "status": estado,
+            "issue_number": numero,
+            "issue_url": url,
+            "error": truncar_error(mensaje),
+        }
+
+
+@router.post("/feedback")
+async def crear_feedback(
+    request: Request,
+    kind: str = Form(...),
+    title: str = Form(...),
+    description: str = Form(...),
+    page_url: str = Form(""),
+    consentimiento: str = Form(""),
+    archivos: list[UploadFile] | None = File(None),
+    user: User = Depends(require_api(*ROLES, ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Guarda el reporte con sus adjuntos y luego intenta publicarlo en GitHub.
+
+    El consentimiento es obligatorio: el issue y los assets son públicos. Los
+    archivos se validan antes de escribir nada, así un rechazo no deja restos."""
+    hace_una_hora = utcnow() - timedelta(hours=1)
+    recientes = (
+        db.query(Feedback)
+        .filter(Feedback.user_id == user.id, Feedback.created_at >= hace_una_hora)
+        .count()
+    )
+    if recientes >= FEEDBACK_MAX_POR_HORA:
+        raise HTTPException(
+            429,
+            f"Máximo {FEEDBACK_MAX_POR_HORA} reportes por hora; "
+            "espera un momento antes de enviar otro",
+        )
+
+    kind = (kind or "").strip().lower()
+    if kind not in FEEDBACK_KINDS:
+        raise HTTPException(400, "El tipo debe ser error, sugerencia u otro")
+    title = (title or "").strip()
+    if not 5 <= len(title) <= 160:
+        raise HTTPException(400, "El título debe tener entre 5 y 160 caracteres")
+    description = (description or "").strip()
+    if not 20 <= len(description) <= 6000:
+        raise HTTPException(400, "La descripción debe tener entre 20 y 6000 caracteres")
+    if (consentimiento or "").strip().lower() not in FEEDBACK_CONSENTIMIENTOS:
+        raise HTTPException(
+            400,
+            "Debes autorizar la publicación del reporte y sus adjuntos en GitHub",
+        )
+    if archivos and len(archivos) > FEEDBACK_MAX_ADJUNTOS:
+        raise HTTPException(
+            400, f"Máximo {FEEDBACK_MAX_ADJUNTOS} adjuntos por reporte"
+        )
+
+    preparados = []
+    total = 0
+    for archivo in archivos or []:
+        mime = (archivo.content_type or "").split(";")[0].strip().lower()
+        permitido = FEEDBACK_MIMES.get(mime)
+        if permitido is None:
+            raise HTTPException(
+                400,
+                "Tipo de archivo no permitido. Adjunta imágenes PNG, JPEG o WebP, "
+                "o videos WebM, MP4 o MOV",
+            )
+        extension, maximo, es_imagen = permitido
+        datos = await _leer_adjunto(archivo, maximo, FEEDBACK_TOTAL - total)
+        if not datos:
+            raise HTTPException(400, "Un adjunto llegó vacío")
+        total += len(datos)
+        if es_imagen:
+            try:
+                with Image.open(io.BytesIO(datos)) as imagen:
+                    if imagen.width * imagen.height > FOTO_MAX_PIXELES:
+                        raise HTTPException(400, "La imagen tiene demasiados píxeles")
+                    imagen.verify()
+            except HTTPException:
+                raise
+            except Exception as error:
+                raise HTTPException(400, "El archivo no es una imagen válida") from error
+        preparados.append((datos, mime, extension, _nombre_saneado(archivo.filename)))
+
+    # Un conjunto inactivo no genera reportes que administración no podría ver.
+    # El superadministrador no tiene conjunto y sí puede reportar.
+    conjunto_id = None if user.role == ROLE_SUPERADMIN else exigir_conjunto(user)
+    feedback_uuid = str(uuid4())
+    feedback = Feedback(
+        uuid=feedback_uuid,
+        conjunto_id=conjunto_id,
+        user_id=user.id,
+        username=user.username,
+        role=user.role,
+        kind=kind,
+        title=title,
+        description=description,
+        page_url=_texto_truncado(page_url, 500),
+        user_agent=_texto_truncado(request.headers.get("user-agent"), 300),
+        app_version=_version_app(),
+        status="pendiente",
+    )
+    db.add(feedback)
+    db.flush()
+
+    directorio = directorio_adjuntos()
+    try:
+        directorio.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        db.rollback()
+        log.error(
+            "feedback_carpeta_error uuid=%s tipo=%s",
+            feedback_uuid,
+            type(error).__name__,
+        )
+        raise HTTPException(500, "No se pudo preparar la carpeta de adjuntos") from error
+
+    escritos = []
+    try:
+        for datos, mime, extension, nombre in preparados:
+            clave = secrets.token_hex(16) + extension
+            ruta = directorio / clave
+            # Se registra antes de escribir: una escritura a medias también
+            # tiene que desaparecer si falla el guardado o el commit.
+            escritos.append(ruta)
+            await run_in_threadpool(ruta.write_bytes, datos)
+            feedback.attachments.append(
+                FeedbackAttachment(
+                    uuid=str(uuid4()),
+                    filename=nombre,
+                    mime=mime,
+                    size=len(datos),
+                    storage_key=clave,
+                )
+            )
+        # Todo lo que la respuesta necesita se lee antes del commit: después la
+        # sesión expira los objetos y un refresh fallido no debe tumbar un
+        # reporte ya guardado.
+        feedback_id = feedback.id
+        feedback_uuid_resultado = feedback.uuid
+        usuario = feedback.username
+        rol = feedback.role
+        adjuntos = [
+            _adjunto_feedback_dict(feedback, adjunto)
+            for adjunto in feedback.attachments
+        ]
+        db.commit()
+    except Exception as error:
+        db.rollback()
+        for ruta in escritos:
+            try:
+                ruta.unlink(missing_ok=True)
+            except OSError:
+                log.warning("feedback_limpieza_error archivo=%s", ruta.name)
+        log.error(
+            "feedback_guardado_error uuid=%s tipo=%s",
+            feedback_uuid,
+            type(error).__name__,
+        )
+        raise HTTPException(
+            500, "No se pudo guardar el reporte con sus adjuntos"
+        ) from error
+
+    # urllib es bloqueante y cada petición puede tardar hasta 20 s: fuera del
+    # bucle de eventos para no congelar al resto de la app durante la subida.
+    resultado = await run_in_threadpool(_publicar_en_github, feedback_id)
+    log.info(
+        "feedback_creado uuid=%s usuario=%s rol=%s estado=%s adjuntos=%s",
+        feedback_uuid_resultado,
+        usuario,
+        rol,
+        resultado["status"],
+        len(adjuntos),
+    )
+    return {
+        "ok": True,
+        "uuid": feedback_uuid_resultado,
+        "estado": resultado["status"],
+        "issue_url": resultado["issue_url"],
+        "adjuntos": adjuntos,
+    }
+
+
+@router.get("/admin/feedback")
+def listar_feedback(
+    admin: User = Depends(require_api("admin", ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Reportes del conjunto, el último primero; el superadministrador ve todo."""
+    consulta = db.query(Feedback).options(joinedload(Feedback.attachments))
+    if admin.role != ROLE_SUPERADMIN:
+        consulta = consulta.filter(Feedback.conjunto_id == exigir_conjunto(admin))
+    reportes = (
+        consulta.order_by(Feedback.created_at.desc(), Feedback.id.desc())
+        .limit(200)
+        .all()
+    )
+    ids = {reporte.conjunto_id for reporte in reportes if reporte.conjunto_id}
+    nombres = {}
+    if ids:
+        nombres = dict(
+            db.query(Conjunto.id, Conjunto.name).filter(Conjunto.id.in_(ids)).all()
+        )
+    return {
+        "ok": True,
+        "reportes": [
+            _feedback_dict(reporte, nombres.get(reporte.conjunto_id))
+            for reporte in reportes
+        ],
+    }
+
+
+@router.post("/admin/feedback/{uuid}/reintentar")
+def reintentar_feedback(
+    uuid: str,
+    admin: User = Depends(require_api("admin", ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Reintenta la publicación; los assets ya subidos no se duplican."""
+    feedback = (
+        db.query(Feedback)
+        .options(joinedload(Feedback.attachments))
+        .filter(Feedback.uuid == uuid)
+        .first()
+    )
+    if feedback is None or not _feedback_en_alcance(admin, feedback):
+        raise HTTPException(404, "Reporte no encontrado")
+    if feedback.status == "enviado":
+        return {
+            "ok": True,
+            "estado": feedback.status,
+            "issue_url": feedback.issue_url,
+            "error": feedback.error,
+        }
+    feedback_id = feedback.id
+    db.rollback()  # libera la lectura antes de que el hilo escriba en SQLite
+    # Endpoint síncrono: FastAPI ya lo ejecuta en el threadpool.
+    resultado = _publicar_en_github(feedback_id)
+    return {
+        "ok": True,
+        "estado": resultado["status"],
+        "issue_url": resultado["issue_url"],
+        "error": resultado["error"],
+    }
+
+
+@router.get("/feedback/{uuid}/adjunto/{adjunto_uuid}")
+def descargar_adjunto_feedback(
+    uuid: str,
+    adjunto_uuid: str,
+    admin: User = Depends(require_api("admin", ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Descarga autenticada desde `VIE_FEEDBACK_DIR`, nunca desde `/static`."""
+    feedback = db.query(Feedback).filter(Feedback.uuid == uuid).first()
+    if feedback is None or not _feedback_en_alcance(admin, feedback):
+        raise HTTPException(404, "Reporte no encontrado")
+    adjunto = (
+        db.query(FeedbackAttachment)
+        .filter(
+            FeedbackAttachment.feedback_id == feedback.id,
+            FeedbackAttachment.uuid == adjunto_uuid,
+        )
+        .first()
+    )
+    if adjunto is None:
+        raise HTTPException(404, "Adjunto no encontrado")
+    base = directorio_adjuntos()
+    ruta = (base / adjunto.storage_key).resolve()
+    if ruta.parent != base or not ruta.is_file():
+        raise HTTPException(404, "Adjunto no encontrado")
+    return FileResponse(
+        ruta,
+        media_type=adjunto.mime,
+        filename=adjunto.filename,
+        # Solo las imágenes van inline (y ya pasaron por Pillow). Un video se
+        # descarga: no se renderiza contenido de usuario en el origen.
+        content_disposition_type=(
+            "inline" if adjunto.mime.startswith("image/") else "attachment"
+        ),
+    )

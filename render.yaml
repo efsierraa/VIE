@@ -14,3 +14,9 @@ services:
         value: "1"
       - key: VIE_DATABASE_URL
         sync: false  # pega aquí tu URL de Postgres (Neon: postgresql://...)
+      - key: VIE_GITHUB_TOKEN
+        sync: false  # token con issues:write y contents:write; sin él los reportes quedan pendientes
+      - key: VIE_GITHUB_REPO
+        value: efsierraa/VIE
+      - key: VIE_FEEDBACK_DIR
+        value: data/feedback
