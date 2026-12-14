@@ -66,9 +66,11 @@ La caja nativa del checkbox no crece: el objetivo táctil es la etiqueta, que pa
 tener 44 px como mínimo. El valor de 60 px de antes y después es la etiqueta de
 `/guarda/paquetes` a 390, que ya envolvía en dos líneas. Los `button.small` fuera
 de tabla pasan a 44 px; los de tabla conservan 18,2 px por encima de 700 px y 44 px
-en móvil, así que la densidad de la tabla no cambia. El ojo dentro del campo de
-clave mantiene 28 × 28 px para no tapar el texto. El `input[type="file"]` no recibe
-el mínimo forzado: mantiene el botón nativo del navegador.
+en móvil, así que la densidad de la tabla no cambia. La paginación (`a.small`
+dentro de `.paginador`) también es un control de 44 px; el enlace inline dentro de
+un párrafo sigue siendo texto y no crece. El ojo dentro del campo de clave mantiene
+28 × 28 px para no tapar el texto. El `input[type="file"]` no recibe el mínimo
+forzado: mantiene el botón nativo del navegador.
 
 En `/plataforma` el checkbox «Activo» quedó con la caja en 13 × 13 px y la etiqueta
 en 44 px, igual que los filtros. Los formularios de plataforma conservan su
@@ -78,7 +80,9 @@ Los `summary` de las tarjetas usan `display: flex` con `align-items: center` par
 centrar el texto en un área de al menos 44 px. Como flex elimina el marcador
 nativo de `<summary>`, el triángulo se dibuja con `::before` y gira al abrir; se
 neutraliza el marcador nativo con `list-style: none` y `::-webkit-details-marker`
-para que no aparezcan dos. El `details` mantiene su semántica.
+para que no aparezcan dos. El `details` mantiene su semántica. Con un nombre
+largo a 390, el centro del `summary` y el de `.org-linea` coinciden: el triángulo
+queda centrado con el bloque.
 
 ### Scroll de tablas
 
@@ -114,8 +118,9 @@ no cambiaron entre antes y después.
 
 ### Menú flotante
 
-El `body` pasó de 4,5 rem a 5,6 rem de relleno inferior (72 a 89,6 px). El FAB mide
-3,4 rem, deja 1,2 rem de margen y el contenido conserva 1 rem de aire.
+El `body` pasó de 4,5 rem a 5,6 rem de relleno inferior (72 a 89,6 px). La reserva
+se calcula como `calc(var(--fab-alto) + var(--fab-margen) + 1rem)` con las
+variables del FAB: 3,4 rem de alto, 1,2 rem de margen y 1 rem de aire.
 
 | Ruta y ancho | Solape pie/FAB antes | Hueco pie/FAB después |
 |---|---:|---:|
@@ -140,6 +145,4 @@ en los dos anchos, antes y después. Las tablas siguen recortando dentro de
 
 - `pytest -q`: 347 pruebas, 2 avisos.
 - `node --check`: no aplica; el cambio es solo CSS y no toca JavaScript.
-- Las capturas se tomaron después de los cambios visibles de flex y del interruptor.
-  Los ajustes posteriores (input de archivo, `list-style` y origen del giro) no
-  cambian las pantallas capturadas; las medidas se regeneraron con el CSS final.
+- Las capturas y medidas se repitieron después del último cambio de CSS.

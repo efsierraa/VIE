@@ -14,6 +14,8 @@
   --superficie: #fff;
   --gris-suave: #eceff1;
   --radio: 10px;
+  --fab-alto: 3.4rem;
+  --fab-margen: 1.2rem;
 }
 
 * { box-sizing: border-box; }
@@ -28,8 +30,8 @@ body {
   flex-direction: column;
   max-width: 100%;
   overflow-x: hidden; /* red de seguridad: nada desplaza la página lateralmente */
-  /* El FAB mide 3.4rem, deja 1.2rem de margen y el contenido pide 1rem de aire */
-  padding-bottom: 5.6rem;
+  /* Reserva para el FAB (alto + margen) y 1rem de aire bajo el pie */
+  padding-bottom: calc(var(--fab-alto) + var(--fab-margen) + 1rem);
 }
 
 /* Textos largos estilo Google: recortados a 2 líneas, click para expandir */
@@ -161,7 +163,8 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   border-radius: 8px;
   background: #fff;
 }
-/* El campo de archivo conserva su control nativo; los demás sí piden 44 px. */
+/* El input de archivo no recibe el mínimo táctil: su altura la define el
+   control nativo del navegador. */
 .form input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
 .form select { min-height: 44px; }
 .form input:focus, .form select:focus {
@@ -170,9 +173,14 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 }
 /* La caja del checkbox conserva su tamaño; el objetivo táctil es la etiqueta. */
 .form input[type="checkbox"],
-.form input[type="radio"] { width: auto; min-height: 0; }
+.form input[type="radio"] { width: auto; min-height: 0; margin-top: 0; }
 .form label:has(input[type="checkbox"]),
-.form label:has(input[type="radio"]) { min-height: 44px; }
+.form label:has(input[type="radio"]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
 .form .hidden { display: none; } /* vence a `.form input`/`.form img` */
 .form.inline { display: flex; gap: 0.5rem; align-items: end; }
 .form.inline button { flex-shrink: 0; white-space: nowrap; }
@@ -228,6 +236,8 @@ a.small {
 /* La tabla conserva su densidad; la regla móvil sube estas acciones a 44 px. */
 td button.small,
 td a.small { min-height: 0; }
+/* La paginación es un control, no un enlace inline: conserva el objetivo táctil. */
+.paginador a.small { display: inline-flex; align-items: center; min-height: 44px; }
 button.small:hover,
 a.small:hover { background: none; color: var(--verde); }
 button.small.danger { color: var(--error); }
@@ -767,8 +777,8 @@ details.org[data-recomendada="1"] { border-color: var(--verde); }
 /* Menú flotante: botón circular que despliega las secciones */
 .menu-flotante {
   position: fixed;
-  bottom: 1.2rem;
-  right: 1.2rem;
+  bottom: var(--fab-margen);
+  right: var(--fab-margen);
   z-index: 30;
 }
 .menu-toggle { display: none; }
@@ -778,8 +788,8 @@ details.org[data-recomendada="1"] { border-color: var(--verde); }
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 3.4rem;
-  height: 3.4rem;
+  width: var(--fab-alto);
+  height: var(--fab-alto);
   margin-left: auto;
   border-radius: 50%;
   background: var(--verde);
@@ -796,7 +806,7 @@ details.org[data-recomendada="1"] { border-color: var(--verde); }
 .menu-toggle:checked ~ .fab .fab-cerrar { display: inline; }
 .menu-panel {
   position: absolute;
-  bottom: 4.2rem;
+  bottom: calc(var(--fab-alto) + 0.8rem);
   right: 0;
   display: none;
   flex-direction: column;
