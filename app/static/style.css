@@ -168,9 +168,18 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   outline: 2px solid var(--verde);
   border-color: var(--verde);
 }
-/* La caja del checkbox conserva su tamaño; el objetivo táctil es la etiqueta. */
+/* La caja del checkbox conserva su tamaño; el objetivo táctil es la etiqueta.
+   Se resetean los estilos de campo de texto: padding y borde estiran la caja. */
 .form input[type="checkbox"],
-.form input[type="radio"] { width: auto; min-height: 0; margin-top: 0; }
+.form input[type="radio"] {
+  display: inline-block;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
 .form label:not(.check):not(.switch):has(input[type="checkbox"]),
 .form label:not(.check):not(.switch):has(input[type="radio"]) {
   display: flex;
