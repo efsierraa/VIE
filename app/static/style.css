@@ -1029,6 +1029,7 @@ a.github:hover { background: #000; }
   margin: -1px;
   border: 0;
 }
+.soporte-botones > input.solo-lector:focus-visible + label[for="soporte-foto"],
 .soporte-botones:has(input.solo-lector:focus-visible) label[for="soporte-foto"] {
   outline: 2px solid var(--verde);
   outline-offset: 2px;
@@ -1155,6 +1156,7 @@ a.github:hover { background: #000; }
 .soporte-reporte .soporte-adjunto {
   flex: 0 1 12rem;
   max-width: 100%;
+  min-width: 0;
   flex-direction: column;
   align-items: stretch;
 }

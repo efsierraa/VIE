@@ -2,6 +2,7 @@
 {% block title %}Soporte — VIE{% endblock %}
 {% block content %}
 <h1>Soporte</h1>
+ <noscript><p class="alert error">El formulario necesita JavaScript para adjuntar archivos y enviar el reporte. Actívalo o pide ayuda a administración.</p></noscript>
  <p class="hint">Cuéntanos qué falló o qué idea tienes. El reporte llega con tu usuario, tu rol, la pantalla y la versión; no tienes que copiarlos.</p>
  {% if user.role in ("admin", "superadmin") %}
  <p class="hint"><a href="/admin/soporte">Ver reportes de soporte</a></p>
@@ -28,7 +29,7 @@
       <input id="soporte-archivos" type="file" name="archivos" multiple accept="image/png,image/jpeg,image/webp,video/webm,video/mp4,video/quicktime">
     </label>
     <div class="row soporte-botones">
-      <input id="soporte-foto" class="solo-lector" type="file" accept="image/*" capture="environment">
+      <input id="soporte-foto" class="solo-lector" type="file" accept="image/png,image/jpeg,image/webp" capture="environment">
       <label class="button secundario" for="soporte-foto">Tomar foto</label>
       <button type="button" id="soporte-grabar" class="secundario" hidden>Grabar pantalla</button>
       <button type="button" id="soporte-cancelar-grabacion" class="secundario" hidden>Cancelar grabación</button>

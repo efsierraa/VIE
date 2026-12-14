@@ -4,8 +4,8 @@
 (() => {
   const form = document.getElementById("soporte-form");
   if (!form) return;
-  // La validación nativa queda como respaldo sin JS; con JS, el formulario usa
-  // los mensajes concretos de #soporte-error y no los globos del navegador.
+  // Con JS, el formulario usa los mensajes de #soporte-error y no los globos
+  // del navegador. Sin JS, el <noscript> de la plantilla lo explica.
   form.noValidate = true;
 
   const MAX_ARCHIVOS = 4;
@@ -153,7 +153,10 @@
     lienzo.width = ancho;
     lienzo.height = alto;
     const contexto = lienzo.getContext("2d");
-    if (!contexto) return archivo;
+    if (!contexto) {
+      if (typeof mapa.close === "function") mapa.close();
+      return archivo;
+    }
     contexto.fillStyle = "#fff";
     contexto.fillRect(0, 0, ancho, alto);
     contexto.drawImage(mapa, 0, 0, ancho, alto);
@@ -233,6 +236,7 @@
   }
 
   async function iniciarGrabacion() {
+    if (!window.confirm("La grabación se adjuntará al reporte y se publicará en GitHub. ¿Quieres grabar la pantalla?")) return;
     avisoGrabacion.hidden = true;
     avisoGrabacion.textContent = "";
     try {
@@ -302,6 +306,9 @@
         return;
       }
       iniciarGrabacion().catch(() => {
+        clearInterval(temporizador);
+        temporizador = null;
+        trozos = [];
         detenerFlujo();
         grabador = null;
         restaurarBotonGrabar();
@@ -320,6 +327,11 @@
   form.addEventListener("submit", async (evento) => {
     evento.preventDefault();
     limpiarEnviado();
+
+    if (grabador && grabador.state !== "inactive") {
+      mostrarError(["Detén la grabación antes de enviar el reporte."]);
+      return;
+    }
 
     const titulo = form.querySelector("input[name=title]").value.trim();
     const descripcion = form.querySelector("textarea[name=description]").value.trim();
@@ -354,14 +366,14 @@
       const respuesta = await fetch("/api/feedback", {method: "POST", body: datos});
       const cuerpo = await leerJson(respuesta);
       if (!respuesta.ok || !cuerpo.ok) {
-        alert(cuerpo.detail || "No se pudo enviar el reporte.");
+        mostrarError([cuerpo.detail || "No se pudo enviar el reporte."]);
         return;
       }
       form.reset();
       vaciarAdjuntos();
       mostrarEnviado(cuerpo);
     } catch {
-      alert("No se pudo enviar el reporte. " + AVISO_SIN_CONEXION);
+      mostrarError(["No se pudo enviar el reporte. " + AVISO_SIN_CONEXION]);
     } finally {
       botonEnviar.disabled = false;
       botonEnviar.textContent = etiquetaEnviar;
