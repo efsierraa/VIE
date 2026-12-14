@@ -3135,6 +3135,11 @@ async def crear_feedback(
         directorio.mkdir(parents=True, exist_ok=True)
     except OSError as error:
         db.rollback()
+        log.error(
+            "feedback_carpeta_error uuid=%s tipo=%s",
+            feedback_uuid,
+            type(error).__name__,
+        )
         raise HTTPException(500, "No se pudo preparar la carpeta de adjuntos") from error
 
     escritos = []
@@ -3153,6 +3158,17 @@ async def crear_feedback(
                     storage_key=clave,
                 )
             )
+        # Todo lo que la respuesta necesita se lee antes del commit: después la
+        # sesión expira los objetos y un refresh fallido no debe tumbar un
+        # reporte ya guardado.
+        feedback_id = feedback.id
+        feedback_uuid_resultado = feedback.uuid
+        usuario = feedback.username
+        rol = feedback.role
+        adjuntos = [
+            _adjunto_feedback_dict(feedback, adjunto)
+            for adjunto in feedback.attachments
+        ]
         db.commit()
     except Exception as error:
         db.rollback()
@@ -3167,16 +3183,6 @@ async def crear_feedback(
             500, "No se pudo guardar el reporte con sus adjuntos"
         ) from error
 
-    feedback_id = feedback.id
-    feedback_uuid_resultado = feedback.uuid
-    usuario = feedback.username
-    rol = feedback.role
-    adjuntos = [
-        _adjunto_feedback_dict(feedback, adjunto) for adjunto in feedback.attachments
-    ]
-    # En SQLite una lectura abierta bloquea la escritura del hilo: se cierra la
-    # transacción antes de delegar la publicación.
-    db.rollback()
     # urllib es bloqueante y cada petición puede tardar hasta 20 s: fuera del
     # bucle de eventos para no congelar al resto de la app durante la subida.
     resultado = await run_in_threadpool(_publicar_en_github, feedback_id)
@@ -3250,6 +3256,7 @@ def reintentar_feedback(
         }
     feedback_id = feedback.id
     db.rollback()  # libera la lectura antes de que el hilo escriba en SQLite
+    # Endpoint síncrono: FastAPI ya lo ejecuta en el threadpool.
     resultado = _publicar_en_github(feedback_id)
     return {
         "ok": True,
