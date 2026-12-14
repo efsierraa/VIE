@@ -6,6 +6,10 @@
 
   const cajaEstado = document.getElementById("admin-soporte-estado");
 
+  function anunciar(texto) {
+    if (cajaEstado) cajaEstado.textContent = texto;
+  }
+
   const ESTADO_LABEL = {pendiente: "Pendiente", enviado: "Enviado", error: "Error"};
   const TIPO_LABEL = {error: "Error", sugerencia: "Sugerencia", otro: "Otro"};
 
@@ -171,7 +175,7 @@
       boton.addEventListener("click", () => reintentar(reporte.uuid, articulo, boton));
       acciones.append(boton);
     }
-    if (acciones.childElementCount) articulo.append(acciones);
+    articulo.append(acciones);
 
     return articulo;
   }
@@ -230,7 +234,7 @@
 
     const boton = articulo.querySelector(".soporte-reintentar");
     if (boton && estado === "enviado") boton.remove();
-    cajaEstado.textContent = "Reporte actualizado.";
+    anunciar("Reporte actualizado.");
   }
 
   async function reintentar(uuid, articulo, boton) {
@@ -260,22 +264,22 @@
   }
 
   async function cargarReportes() {
-    cajaEstado.textContent = "Cargando reportes…";
+    anunciar("Cargando reportes…");
     try {
       const respuesta = await fetch("/api/admin/feedback");
       const cuerpo = await leerJson(respuesta);
       if (!respuesta.ok || !cuerpo.ok) {
-        cajaEstado.textContent = "";
+        anunciar("");
         alert(cuerpo.detail || "No se pudieron cargar los reportes.");
         return;
       }
       const reportes = Array.isArray(cuerpo.reportes) ? cuerpo.reportes : [];
       pintarReportes(reportes);
-      cajaEstado.textContent = reportes.length
+      anunciar(reportes.length
         ? reportes.length + (reportes.length === 1 ? " reporte" : " reportes")
-        : "";
+        : "");
     } catch {
-      cajaEstado.textContent = "";
+      anunciar("");
       alert("No se pudieron cargar los reportes. " + AVISO_SIN_CONEXION);
     }
   }
