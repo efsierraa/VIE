@@ -2909,8 +2909,8 @@ def _version_app() -> str:
     )
 
 
-async def _leer_adjunto(archivo: UploadFile, maximo: int) -> bytes:
-    """Lee por bloques y corta en cuanto el archivo supera su límite."""
+async def _leer_adjunto(archivo: UploadFile, maximo: int, restante: int) -> bytes:
+    """Lee por bloques y corta al superar el archivo o el total restante."""
     bloques = []
     total = 0
     while True:
@@ -2922,6 +2922,11 @@ async def _leer_adjunto(archivo: UploadFile, maximo: int) -> bytes:
             raise HTTPException(
                 413,
                 f"El archivo supera el límite de {maximo // (1024 * 1024)} MB",
+            )
+        if total > restante:
+            raise HTTPException(
+                413,
+                f"Los adjuntos superan el total de {FEEDBACK_TOTAL // (1024 * 1024)} MB",
             )
         bloques.append(bloque)
 
@@ -3126,12 +3131,10 @@ async def crear_feedback(
                 "o videos WebM, MP4 o MOV",
             )
         extension, maximo, es_imagen = permitido
-        datos = await _leer_adjunto(archivo, maximo)
+        datos = await _leer_adjunto(archivo, maximo, FEEDBACK_TOTAL - total)
         if not datos:
             raise HTTPException(400, "Un adjunto llegó vacío")
         total += len(datos)
-        if total > FEEDBACK_TOTAL:
-            raise HTTPException(413, "Los adjuntos superan el total de 25 MB")
         if es_imagen:
             try:
                 with Image.open(io.BytesIO(datos)) as imagen:

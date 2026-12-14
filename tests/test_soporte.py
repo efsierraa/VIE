@@ -426,6 +426,25 @@ def test_archivo_sobre_el_limite_responde_413(client):
     assert not carpeta.exists() or not any(carpeta.iterdir())
 
 
+def test_total_de_adjuntos_se_corta_al_leer(client, monkeypatch):
+    import app.routers.api as api_mod
+
+    monkeypatch.setattr(api_mod, "FEEDBACK_TOTAL", 10 * 1024)
+    login(client, "residente1")
+    respuesta = _enviar(
+        client,
+        archivos=[
+            ("archivos", ("uno.mp4", b"x" * 6000, "video/mp4")),
+            ("archivos", ("dos.mp4", b"x" * 6000, "video/mp4")),
+        ],
+    )
+    assert respuesta.status_code == 413, respuesta.text
+    with SessionLocal() as db:
+        assert db.query(Feedback).count() == 0
+    carpeta = Path(os.environ["VIE_FEEDBACK_DIR"])
+    assert not carpeta.exists() or not any(carpeta.iterdir())
+
+
 def test_listado_y_descarga_por_alcance(client, segundo_conjunto):
     png = _png()
     login(client, "residente1")
