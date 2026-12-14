@@ -14,6 +14,9 @@
   --superficie: #fff;
   --gris-suave: #eceff1;
   --radio: 10px;
+  --fab-alto: 3.4rem;
+  --fab-margen: 1.2rem;
+  --fab-hueco: 0.8rem;
 }
 
 * { box-sizing: border-box; }
@@ -28,7 +31,8 @@ body {
   flex-direction: column;
   max-width: 100%;
   overflow-x: hidden; /* red de seguridad: nada desplaza la página lateralmente */
-  padding-bottom: 4.5rem; /* espacio para que el menú flotante no tape el pie */
+  /* Reserva para el FAB (alto + margen) y 1rem de aire bajo el pie */
+  padding-bottom: calc(var(--fab-alto) + var(--fab-margen) + 1rem);
 }
 
 /* Textos largos estilo Google: recortados a 2 líneas, click para expandir */
@@ -100,6 +104,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   right: 0.45rem;
   width: 1.9rem;
   height: 1.9rem;
+  min-height: 0;
   border: none;
   border-radius: 50%;
   background: transparent;
@@ -122,6 +127,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   z-index: 10;
   width: 2.1rem;
   height: 2.1rem;
+  min-height: 0;
   border: none;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.55);
@@ -162,6 +168,25 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   outline: 2px solid var(--verde);
   border-color: var(--verde);
 }
+/* La caja del checkbox conserva su tamaño; el objetivo táctil es la etiqueta.
+   Se resetean los estilos de campo de texto: padding y borde estiran la caja. */
+.form input[type="checkbox"],
+.form input[type="radio"] {
+  display: inline-block;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.form label:not(.check):not(.switch):has(input[type="checkbox"]),
+.form label:not(.check):not(.switch):has(input[type="radio"]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
 .form .hidden { display: none; } /* vence a `.form input`/`.form img` */
 .form.inline { display: flex; gap: 0.5rem; align-items: end; }
 .form.inline button { flex-shrink: 0; white-space: nowrap; }
@@ -173,6 +198,8 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 .form.inline.form-conjunto { flex-wrap: wrap; }
 .form.inline.form-conjunto label { min-width: min(9rem, 100%); }
 
+/* En móvil todo botón es un objetivo táctil; en escritorio conserva su densidad.
+   Las tablas ya tienen su propia regla móvil. */
 button, .button {
   display: inline-block;
   padding: 0.6rem 1.1rem;
@@ -213,6 +240,11 @@ a.small {
   color: var(--verde-oscuro);
   text-decoration: underline;
 }
+/* La tabla conserva su densidad; la regla móvil sube estas acciones a 44 px. */
+td button.small,
+td a.small { min-height: 0; }
+/* La paginación es un control, no un enlace inline: conserva el objetivo táctil. */
+.paginador a.small { display: inline-flex; align-items: center; min-height: 44px; }
 button.small:hover,
 a.small:hover { background: none; color: var(--verde); }
 button.small.danger { color: var(--error); }
@@ -358,6 +390,7 @@ small.mono { font-family: monospace; letter-spacing: 0.12em; color: var(--gris-t
 .pw-field input { padding-right: 2.6rem; }
 .pw-eye {
   position: absolute;
+  min-height: 0; /* icono dentro del campo: crecer taparía el texto */
   right: 0.35rem;
   top: 50%;
   transform: translateY(-50%);
@@ -372,7 +405,24 @@ small.mono { font-family: monospace; letter-spacing: 0.12em; color: var(--gris-t
 .pw-eye:hover { background: none; color: var(--verde-oscuro); }
 
 /* Tablas anchas: scroll horizontal dentro de la tarjeta, sin romper el layout */
-.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  /* Sombra en el borde derecho mientras quede tabla por ver. Las capas blancas
+     con attachment local la esconden al llegar a cada extremo. Usan
+     --superficie porque .table-wrap vive dentro de .card, de fondo blanco; si
+     cambia el fondo de la tarjeta, hay que cambiar estas capas. */
+  background-image:
+    linear-gradient(to right, var(--superficie) 30%, transparent),
+    linear-gradient(to left, var(--superficie) 30%, transparent),
+    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.18), transparent),
+    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.18), transparent);
+  background-position: left center, right center, left center, right center;
+  background-color: var(--superficie);
+  background-repeat: no-repeat;
+  background-size: 40px 100%, 40px 100%, 16px 100%, 16px 100%;
+  background-attachment: local, local, scroll, scroll;
+}
 .table-wrap table { min-width: 560px; }
 /* Cuentas: el correo es largo y va bajo el celular; se parte antes que ensanchar la tabla */
 .tabla-cuentas td.contacto { min-width: 9rem; }
@@ -406,7 +456,16 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 
 /* Selector de tipo en el historial */
 .tipo-links { display: flex; gap: 0.5rem; margin-bottom: 0.8rem; }
-.tipo-links a.small { background: #eceff1; color: #37474f; text-decoration: none; padding: 0.35rem 0.8rem; border-radius: 999px; }
+.tipo-links a.small {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  background: #eceff1;
+  color: #37474f;
+  text-decoration: none;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+}
 .tipo-links a.small:hover { background: #cfd8dc; color: #37474f; }
 .tipo-links a.small.activa { background: var(--verde); color: #fff; font-weight: 700; }
 .tipo-links a.small.activa:hover { background: var(--verde-oscuro); color: #fff; }
@@ -512,6 +571,7 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
 .pkg-preview-boton {
   display: inline-block;
   max-width: 100%;
+  min-height: 0;
   padding: 0;
   border: 0;
   border-radius: 8px;
@@ -549,10 +609,11 @@ label.check {
   display: flex;
   gap: 0.5rem;
   align-items: center;
+  min-height: 44px; /* el texto y la caja comparten el objetivo táctil */
   font-size: 0.9rem;
   color: #263238;
 }
-label.check input { width: auto; margin: 0; }
+label.check input { width: auto; min-height: 0; margin: 0; }
 
 /* Interruptor de un canal: checkbox con apariencia de switch */
 label.switch {
@@ -560,6 +621,7 @@ label.switch {
   display: flex;
   gap: 0.6rem;
   align-items: center;
+  min-height: 44px;
   margin-bottom: 0.4rem;
   font-weight: 600;
   color: #263238;
@@ -570,6 +632,7 @@ label.switch input {
   position: absolute;
   width: 1px;
   height: 1px;
+  min-height: 0;
   margin: 0;
   opacity: 0;
 }
@@ -638,8 +701,36 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
   color: var(--gris-texto);
   overflow-wrap: anywhere;
 }
-details.card summary { cursor: pointer; font-weight: 600; color: var(--verde-oscuro); }
+/* El flex centra el texto; el triángulo se dibuja aparte porque flex elimina
+   el marcador nativo de <summary>. */
+details.card summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--verde-oscuro);
+}
+details.card summary::-webkit-details-marker { display: none; }
+details.card summary::before {
+  content: "";
+  flex: none;
+  width: 0;
+  height: 0;
+  margin-right: 0.5rem;
+  border-top: 0.3rem solid transparent;
+  border-bottom: 0.3rem solid transparent;
+  border-left: 0.4rem solid currentColor;
+  transform-origin: 0.2rem 0.3rem;
+  transition: transform 0.15s;
+}
+details.card summary > .org-linea { min-width: 0; }
+details.card[open] > summary::before { transform: rotate(90deg); }
 details.card[open] summary { margin-bottom: 0.8rem; }
+@media (prefers-reduced-motion: reduce) {
+  details.card summary::before { transition: none; }
+}
 details.org[data-recomendada="1"] { border-color: var(--verde); }
 .org-linea { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.55rem; }
 .org-resumen { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; font-weight: 400; font-size: 0.78rem; }
@@ -707,8 +798,8 @@ details.org[data-recomendada="1"] { border-color: var(--verde); }
 /* Menú flotante: botón circular que despliega las secciones */
 .menu-flotante {
   position: fixed;
-  bottom: 1.2rem;
-  right: 1.2rem;
+  bottom: var(--fab-margen);
+  right: var(--fab-margen);
   z-index: 30;
 }
 .menu-toggle { display: none; }
@@ -718,8 +809,8 @@ details.org[data-recomendada="1"] { border-color: var(--verde); }
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 3.4rem;
-  height: 3.4rem;
+  width: var(--fab-alto);
+  height: var(--fab-alto);
   margin-left: auto;
   border-radius: 50%;
   background: var(--verde);
@@ -736,7 +827,7 @@ details.org[data-recomendada="1"] { border-color: var(--verde); }
 .menu-toggle:checked ~ .fab .fab-cerrar { display: inline; }
 .menu-panel {
   position: absolute;
-  bottom: 4.2rem;
+  bottom: calc(var(--fab-alto) + var(--fab-hueco));
   right: 0;
   display: none;
   flex-direction: column;
@@ -850,9 +941,6 @@ a.github:hover { background: #000; }
 
   .tipo-links { flex-wrap: wrap; }
   .tipo-links a.small {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
     padding: 0 1rem;
   }
 
@@ -879,6 +967,11 @@ a.github:hover { background: #000; }
 /* Tablas en móvil: las acciones conservan un objetivo táctil de 44 px hasta 700 px
    y, al envolverse, mantienen separación vertical y horizontal. */
 @media (max-width: 700px) {
+  /* Campos y botones conservan el objetivo táctil en móvil. */
+  .form input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+  .form select { min-height: 44px; }
+  button:not(.cerrar-tarjeta):not(.cerrar-camara):not(.pw-eye):not(.pkg-thumb-boton):not(.pkg-preview-boton),
+  .button { min-height: 44px; }
   td button.small,
   td a.small {
     display: inline-flex;
