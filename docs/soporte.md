@@ -145,3 +145,9 @@ La suite `tests/test_soporte.py` lo hace con `ThreadingHTTPServer`.
 | `VIE_GITHUB_UPLOADS_URL` | Servidor de uploads; solo para pruebas | `https://uploads.github.com` |
 | `VIE_FEEDBACK_DIR` | Carpeta local de adjuntos | `data/feedback` |
 | `VIE_APP_VERSION` | Versión que se muestra en el issue; si falta se usa `RENDER_GIT_COMMIT` | vacío |
+
+## Retención
+
+Los reportes y sus adjuntos se conservan para dar seguimiento. Hoy no hay purga
+automática: si el reporte se publicó, el issue y los assets siguen en GitHub aunque
+se borre la copia local. El responsable debe definir un plazo y borrar ambos lados.

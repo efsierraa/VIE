@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Soporte — Administración — VIE{% endblock %}
+{% block content %}
+<h1>Soporte</h1>
+<p class="hint">Errores y sugerencias reportados desde la app, con sus adjuntos y el estado de publicación en GitHub.</p>
+<p id="admin-soporte-estado" class="hint" role="status" aria-live="polite">Cargando reportes…</p>
+<div id="admin-soporte-lista" aria-label="Reportes de soporte"></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ estatico('/static/js/admin_soporte.js') }}" defer></script>
+{% endblock %}

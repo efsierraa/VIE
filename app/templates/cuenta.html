@@ -53,6 +53,11 @@
   </form>
   <p id="pw-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   <p class="hint">Si olvidaste tu clave, administración puede asignarte una nueva.</p>
+  <h2>Soporte</h2>
+  <p class="hint">¿Algo no funcionó o tienes una idea? Cuéntalo en <a href="/soporte">Soporte</a>; puedes adjuntar capturas o un video corto.</p>
+  {% if user.role in ("admin", "superadmin") %}
+  <p class="hint">Revisa los reportes de soporte en <a href="/admin/soporte">Ver reportes de soporte</a>.</p>
+  {% endif %}
 </section>
 {% endblock %}
 

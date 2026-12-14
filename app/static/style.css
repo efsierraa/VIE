@@ -11,6 +11,7 @@
   --alerta: #f9a825;
   --alerta-suave: #fff8e1;
   --info-suave: #e3f2fd;
+  --info-texto: #1565c0;
   --superficie: #fff;
   --gris-suave: #eceff1;
   --radio: 10px;
@@ -304,12 +305,12 @@ a.chip:hover { filter: brightness(0.95); }
 }
 .destello { animation: destello 1.1s ease-out; }
 .chip.status-pendiente { background: var(--alerta-suave); color: #8d6e00; }
-.chip.status-dentro { background: var(--info-suave); color: #1565c0; }
+.chip.status-dentro { background: var(--info-suave); color: var(--info-texto); }
 .chip.status-finalizada { background: var(--gris-suave); color: #546e7a; }
 .chip.status-cancelada { background: var(--error-suave); color: var(--error); }
 .chip.status-en_porteria { background: var(--alerta-suave); color: #8d6e00; }
 img.bandera { height: 1em; width: auto; vertical-align: -0.12em; border-radius: 1px; }
-.chip.status-entregado { background: var(--info-suave); color: #1565c0; }
+.chip.status-entregado { background: var(--info-suave); color: var(--info-texto); }
 .chip.status-confirmado { background: var(--ok-suave); color: var(--ok); }
 .chip.status-disputa { background: #fce4ec; color: #ad1457; }
 .chip.extendida { background: #ede7f6; color: #4527a0; }
@@ -999,4 +1000,201 @@ a.github:hover { background: #000; }
 @media (max-width: 480px) {
   th, td { padding: 0.35rem 0.3rem; font-size: 0.82rem; }
   .form.inline { flex-direction: column; align-items: stretch; }
+}
+
+/* Soporte: formulario de reportes y panel de administración (issue #137) */
+#soporte-form textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.55rem 0.6rem;
+  font: inherit;
+  font-size: 1rem;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+  background: var(--superficie);
+  resize: vertical;
+  min-height: 7rem;
+}
+#soporte-form textarea:focus {
+  outline: 2px solid var(--verde);
+  border-color: var(--verde);
+}
+
+/* El input de la cámara usa .solo-lector; el botón visible es su etiqueta. */
+.soporte-botones > input.solo-lector {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  border: 0;
+}
+.soporte-botones > input.solo-lector:focus-visible + label[for="soporte-foto"],
+.soporte-botones:has(input.solo-lector:focus-visible) label[for="soporte-foto"] {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
+}
+.soporte-botones label.button { flex: 1 1 10rem; margin-bottom: 0; }
+.soporte-botones button { flex: 1 1 10rem; }
+
+.soporte-consentimiento { margin-top: 0.5rem; }
+.soporte-privacidad { margin: 0.6rem 0 0.9rem; font-size: 0.9rem; }
+#soporte-error, #soporte-enviado { margin: 0 0 0.9rem; overflow-wrap: anywhere; }
+#soporte-error { white-space: pre-wrap; }
+
+/* Lista de adjuntos: una fila por archivo en el formulario; galería en el panel. */
+.soporte-adjuntos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+  padding: 0;
+  list-style: none;
+}
+.soporte-adjuntos:empty { display: none; }
+#soporte-adjuntos { flex-direction: column; }
+.soporte-adjunto {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+  background: var(--superficie);
+}
+.soporte-adjunto-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+.soporte-adjunto-info strong { font-weight: 600; overflow-wrap: anywhere; }
+.soporte-adjunto-info small { color: var(--gris-texto); }
+.soporte-adjunto button.small.danger {
+  flex: none;
+  margin-right: 0;
+  padding: 0.35rem 0.6rem;
+  color: var(--error);
+  background: var(--superficie);
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+}
+.soporte-sin-vista {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--gris-texto);
+}
+.soporte-sin-vista a { color: var(--verde-oscuro); }
+.soporte-miniatura {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  max-width: 100%;
+  object-fit: cover;
+  border: 1px solid var(--gris-borde);
+  border-radius: 6px;
+  background: var(--gris-suave);
+}
+.soporte-video {
+  flex: none;
+  width: min(220px, 100%);
+  max-width: 100%;
+  max-height: 140px;
+  border-radius: 6px;
+  background: #000;
+}
+.soporte-adjunto figcaption {
+  font-size: 0.8rem;
+  color: var(--gris-texto);
+  overflow-wrap: anywhere;
+}
+.soporte-adjunto figcaption a { color: var(--verde-oscuro); }
+.soporte-adjunto figcaption small { font-size: inherit; }
+
+/* Reportes en administración */
+.card.soporte-reporte {
+  margin-bottom: 1rem;
+  overflow-wrap: anywhere;
+}
+.soporte-reporte-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.card.soporte-reporte h2 {
+  margin: 0.35rem 0;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.soporte-meta {
+  margin: 0 0 0.6rem;
+  font-size: 0.85rem;
+  color: var(--gris-texto);
+  overflow-wrap: anywhere;
+}
+.soporte-descripcion {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.soporte-fallo {
+  margin: 0.4rem 0;
+  font-size: 0.85rem;
+  color: var(--error);
+  overflow-wrap: anywhere;
+}
+.soporte-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+}
+.soporte-acciones:empty { display: none; }
+.soporte-reporte .soporte-adjunto {
+  flex: 0 1 12rem;
+  max-width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+}
+.soporte-reporte .soporte-miniatura {
+  width: 100%;
+  height: 90px;
+}
+.soporte-reporte .soporte-video { width: 100%; }
+
+.chip.status-enviado { background: var(--ok-suave); color: var(--ok); }
+.chip.status-error { background: var(--error-suave); color: var(--error); }
+.chip.tipo-error { background: var(--error-suave); color: var(--error); }
+.chip.tipo-sugerencia { background: var(--info-suave); color: var(--info-texto); }
+.chip.tipo-otro { background: var(--gris-suave); color: var(--gris-texto); }
+
+/* Hasta 480 px: adjuntos en una columna y sin desbordamiento horizontal. */
+@media (max-width: 480px) {
+  #soporte-adjuntos .soporte-adjunto,
+  .soporte-reporte .soporte-adjunto {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .soporte-adjunto button.small { width: 100%; min-height: 44px; }
+  #soporte-adjuntos .soporte-miniatura {
+    align-self: flex-start;
+    width: 96px;
+    height: 96px;
+    object-fit: cover;
+  }
+  .soporte-reporte .soporte-miniatura {
+    width: 100%;
+    height: auto;
+    max-height: 200px;
+    object-fit: contain;
+  }
+  .soporte-video,
+  .soporte-reporte .soporte-video {
+    width: 100%;
+    max-height: 220px;
+  }
 }
