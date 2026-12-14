@@ -67,7 +67,8 @@ tener 44 px como mínimo. El valor de 60 px de antes y después es la etiqueta d
 `/guarda/paquetes` a 390, que ya envolvía en dos líneas. Los `button.small` fuera
 de tabla pasan a 44 px; los de tabla conservan 18,2 px por encima de 700 px y 44 px
 en móvil, así que la densidad de la tabla no cambia. El ojo dentro del campo de
-clave mantiene 28 × 28 px para no tapar el texto.
+clave mantiene 28 × 28 px para no tapar el texto. El `input[type="file"]` no recibe
+el mínimo forzado: mantiene el botón nativo del navegador.
 
 En `/plataforma` el checkbox «Activo» quedó con la caja en 13 × 13 px y la etiqueta
 en 44 px, igual que los filtros. Los formularios de plataforma conservan su
@@ -75,15 +76,18 @@ disposición de #133.
 
 Los `summary` de las tarjetas usan `display: flex` con `align-items: center` para
 centrar el texto en un área de al menos 44 px. Como flex elimina el marcador
-nativo de `<summary>`, el triángulo se dibuja con `::before` y gira al abrir; el
-`details` mantiene su semántica.
+nativo de `<summary>`, el triángulo se dibuja con `::before` y gira al abrir; se
+neutraliza el marcador nativo con `list-style: none` y `::-webkit-details-marker`
+para que no aparezcan dos. El `details` mantiene su semántica.
 
 ### Scroll de tablas
 
 `.table-wrap` usa cuatro capas de fondo: dos blancas con `background-attachment:
 local` y dos sombras con `attachment: scroll`. La sombra aparece en el borde derecho
 cuando la tabla desborda y se esconde al llegar al final; no se agregó texto ni se
-tocó el contenido de las tablas.
+tocó el contenido de las tablas. Las capas blancas usan `--superficie` porque las
+tablas viven dentro de `.card`, de fondo blanco; si cambia el fondo de la tarjeta,
+hay que cambiar esas capas.
 
 | Ruta y ancho | Ancho visible | `scrollWidth` | Sombra |
 |---|---|---:|---|
@@ -136,4 +140,6 @@ en los dos anchos, antes y después. Las tablas siguen recortando dentro de
 
 - `pytest -q`: 347 pruebas, 2 avisos.
 - `node --check`: no aplica; el cambio es solo CSS y no toca JavaScript.
-- Las capturas y medidas se repitieron después del último cambio de CSS.
+- Las capturas se tomaron después de los cambios visibles de flex y del interruptor.
+  Los ajustes posteriores (input de archivo, `list-style` y origen del giro) no
+  cambian las pantallas capturadas; las medidas se regeneraron con el CSS final.

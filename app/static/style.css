@@ -154,7 +154,6 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 .form input, .form select {
   display: block;
   width: 100%;
-  min-height: 44px;
   margin-top: 0.4rem;
   padding: 0.55rem 0.6rem;
   font-size: 1rem;
@@ -162,6 +161,9 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   border-radius: 8px;
   background: #fff;
 }
+/* El campo de archivo conserva su control nativo; los demás sí piden 44 px. */
+.form input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+.form select { min-height: 44px; }
 .form input:focus, .form select:focus {
   outline: 2px solid var(--verde);
   border-color: var(--verde);
@@ -169,8 +171,8 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 /* La caja del checkbox conserva su tamaño; el objetivo táctil es la etiqueta. */
 .form input[type="checkbox"],
 .form input[type="radio"] { width: auto; min-height: 0; }
-.form label:has(> input[type="checkbox"]),
-.form label:has(> input[type="radio"]) { min-height: 44px; }
+.form label:has(input[type="checkbox"]),
+.form label:has(input[type="radio"]) { min-height: 44px; }
 .form .hidden { display: none; } /* vence a `.form input`/`.form img` */
 .form.inline { display: flex; gap: 0.5rem; align-items: end; }
 .form.inline button { flex-shrink: 0; white-space: nowrap; }
@@ -390,7 +392,9 @@ small.mono { font-family: monospace; letter-spacing: 0.12em; color: var(--gris-t
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   /* Sombra en el borde derecho mientras quede tabla por ver. Las capas blancas
-     con attachment local la esconden al llegar a cada extremo. */
+     con attachment local la esconden al llegar a cada extremo. Usan
+     --superficie porque .table-wrap vive dentro de .card, de fondo blanco; si
+     cambia el fondo de la tarjeta, hay que cambiar estas capas. */
   background:
     linear-gradient(to right, var(--superficie) 30%, rgba(255, 255, 255, 0)) left center,
     linear-gradient(to left, var(--superficie) 30%, rgba(255, 255, 255, 0)) right center,
@@ -675,10 +679,12 @@ details.card summary {
   min-height: 44px;
   display: flex;
   align-items: center;
+  list-style: none;
   cursor: pointer;
   font-weight: 600;
   color: var(--verde-oscuro);
 }
+details.card summary::-webkit-details-marker { display: none; }
 details.card summary::before {
   content: "";
   flex: none;
@@ -688,6 +694,7 @@ details.card summary::before {
   border-top: 0.3rem solid transparent;
   border-bottom: 0.3rem solid transparent;
   border-left: 0.4rem solid currentColor;
+  transform-origin: 0.2rem 50%;
   transition: transform 0.15s;
 }
 details.card summary > * { min-width: 0; }
