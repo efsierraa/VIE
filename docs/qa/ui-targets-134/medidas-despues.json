@@ -972,7 +972,7 @@
     ],
     "buttons": [
       18.2,
-      44
+      37.2
     ],
     "summaries": [
       44,
@@ -988,7 +988,7 @@
     "switch": null,
     "smalls": [
       {
-        "h": 44,
+        "h": 18.2,
         "table": false
       },
       {
@@ -1008,7 +1008,7 @@
         "table": true
       },
       {
-        "h": 44,
+        "h": 18.2,
         "table": false
       },
       {
@@ -1020,7 +1020,7 @@
         "table": true
       },
       {
-        "h": 44,
+        "h": 18.2,
         "table": false
       },
       {

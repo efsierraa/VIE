@@ -53,7 +53,7 @@ anchos de tabla y el viewport distinguen cada medida.
 |---|---|---|
 | Inputs de `.form` (texto y fecha; sin archivo) | 37,6 px | 44 px |
 | Selects de `.form` | 38,6 px | 44 px |
-| Botones principales | 37,2 px | 44 px |
+| Botones principales | 37,2 px en escritorio | 44 px a 390/610 |
 | `summary` de una línea (`/guarda` 610) | 21 px | 44 px |
 | `summary` envuelto (`/guarda` 390) | 42 px | 44 px |
 | `summary` de `/plataforma` a 610 | 22,4 px | 44 px |
@@ -67,20 +67,22 @@ anchos de tabla y el viewport distinguen cada medida.
 La caja nativa del checkbox no crece: el objetivo táctil es la etiqueta, que pasa a
 tener 44 px como mínimo. El valor de 60 px de antes y después es la etiqueta de
 `/guarda/paquetes` a 390, que ya envolvía en dos líneas. Los `button.small` fuera
-de tabla pasan a 44 px; los de tabla conservan 18,2 px por encima de 700 px y 44 px
-en móvil, así que la densidad de la tabla no cambia. La paginación (`a.small`
-dentro de `.paginador`) también es un control de 44 px; el enlace inline dentro de
-un párrafo sigue siendo texto y no crece. El ojo dentro del campo de clave mantiene
-28 × 28 px para no tapar el texto. El `input[type="file"]` no recibe el mínimo
-forzado: mantiene el botón nativo del navegador; en el formulario CSV abierto mide
-43,6 px. La regla de las etiquetas con checkbox usa `:has()`, que ya era requisito
-de la app en `label.switch:has(input:disabled)`. No se añade fallback porque, sin
-`:has`, no se puede distinguir una etiqueta con checkbox sin tocar el marcado; los
-navegadores objetivo lo soportan.
+de tabla pasan a 44 px en móvil; en escritorio conservan su altura compacta. Los de
+tabla conservan 18,2 px por encima de 700 px y 44 px en móvil, así que la densidad
+de la tabla no cambia. La paginación (`a.small` dentro de `.paginador`) también es
+un control de 44 px; el enlace inline dentro de un párrafo sigue siendo texto y no
+crece. El ojo dentro del campo de clave mantiene 28 × 28 px para no tapar el texto.
+El `input[type="file"]` no recibe el mínimo forzado: mantiene el botón nativo del
+navegador; en el formulario CSV abierto mide 43,6 px. La regla de las etiquetas
+con checkbox usa `:has()`, que ya era requisito de la app en
+`label.switch:has(input:disabled)`. No se añade fallback porque, sin `:has`, no se
+puede distinguir una etiqueta con checkbox sin tocar el marcado; los navegadores
+objetivo lo soportan.
 
 En `/plataforma` el checkbox «Activo» quedó con la caja en 13 × 13 px y la etiqueta
 en 44 px, igual que los filtros. Los formularios de plataforma conservan su
-disposición de #133.
+disposición de #133. Los botones principales vuelven a 37,2 px a partir de 701 px;
+a 390 y 610 mantienen 44 px.
 
 Los `summary` de las tarjetas usan `display: flex` con `align-items: center` para
 centrar el texto en un área de al menos 44 px. Como flex elimina el marcador

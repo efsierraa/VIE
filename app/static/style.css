@@ -193,11 +193,10 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 .form.inline.form-conjunto { flex-wrap: wrap; }
 .form.inline.form-conjunto label { min-width: min(9rem, 100%); }
 
-/* Todo botón es un objetivo táctil; .small queda para acciones secundarias y
-   las tablas lo neutralizan en td para conservar su densidad. */
+/* En móvil todo botón es un objetivo táctil; en escritorio conserva su densidad.
+   Las tablas ya tienen su propia regla móvil. */
 button, .button {
   display: inline-block;
-  min-height: 44px;
   padding: 0.6rem 1.1rem;
   font-size: 1rem;
   border: none;
@@ -658,8 +657,7 @@ label.switch input:disabled + .switch-pista { opacity: 0.55; cursor: not-allowed
 label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verde); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   label.switch .switch-pista,
-  label.switch .switch-pista::after,
-  details.card summary::before { transition: none; }
+  label.switch .switch-pista::after { transition: none; }
 }
 .mode-row .mode { flex: 1; background: #eceff1; color: #37474f; }
 .mode-row .mode.active { background: var(--verde); color: #fff; }
@@ -724,6 +722,9 @@ details.card summary::before {
 details.card summary > .org-linea { min-width: 0; }
 details.card[open] > summary::before { transform: rotate(90deg); }
 details.card[open] summary { margin-bottom: 0.8rem; }
+@media (prefers-reduced-motion: reduce) {
+  details.card summary::before { transition: none; }
+}
 details.org[data-recomendada="1"] { border-color: var(--verde); }
 .org-linea { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.55rem; }
 .org-resumen { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; font-weight: 400; font-size: 0.78rem; }
@@ -960,6 +961,8 @@ a.github:hover { background: #000; }
 /* Tablas en móvil: las acciones conservan un objetivo táctil de 44 px hasta 700 px
    y, al envolverse, mantienen separación vertical y horizontal. */
 @media (max-width: 700px) {
+  button:not(.cerrar-tarjeta):not(.cerrar-camara):not(.pw-eye):not(.pkg-thumb-boton):not(.pkg-preview-boton),
+  .button { min-height: 44px; }
   td button.small,
   td a.small {
     display: inline-flex;
