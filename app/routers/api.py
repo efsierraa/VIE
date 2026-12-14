@@ -2992,6 +2992,9 @@ def _publicar_en_github(feedback_id: int) -> dict:
     Ningún fallo de GitHub escapa: se traduce a estado y mensaje, y el reporte
     ya está guardado."""
     with SessionLocal() as db:
+        # El bucle de assets hace commit por archivo; no hace falta expirar y
+        # recargar el reporte después de cada uno.
+        db.expire_on_commit = False
         feedback = (
             db.query(Feedback)
             .options(joinedload(Feedback.attachments))
@@ -3104,7 +3107,12 @@ async def crear_feedback(
             raise HTTPException(413, "Los adjuntos superan el total de 25 MB")
         if es_imagen:
             try:
-                Image.open(io.BytesIO(datos)).verify()
+                with Image.open(io.BytesIO(datos)) as imagen:
+                    if imagen.width * imagen.height > FOTO_MAX_PIXELES:
+                        raise HTTPException(400, "La imagen tiene demasiados píxeles")
+                    imagen.verify()
+            except HTTPException:
+                raise
             except Exception as error:
                 raise HTTPException(400, "El archivo no es una imagen válida") from error
         preparados.append((datos, mime, extension, _nombre_saneado(archivo.filename)))
@@ -3295,5 +3303,9 @@ def descargar_adjunto_feedback(
         ruta,
         media_type=adjunto.mime,
         filename=adjunto.filename,
-        content_disposition_type="inline",
+        # Solo las imágenes van inline (y ya pasaron por Pillow). Un video se
+        # descarga: no se renderiza contenido de usuario en el origen.
+        content_disposition_type=(
+            "inline" if adjunto.mime.startswith("image/") else "attachment"
+        ),
     )

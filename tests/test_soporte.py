@@ -89,6 +89,7 @@ def github(monkeypatch):
         "fallar_release": False,
         "fallar_assets": False,
         "fallar_issues": False,
+        "release_carrera": False,
     }
 
     class Handler(BaseHTTPRequestHandler):
@@ -124,6 +125,10 @@ def github(monkeypatch):
                     self._responder(500, {"message": "release caído"})
                     return
                 estado["release_id"] = 42
+                if estado["release_carrera"]:
+                    # Otra petición lo creó entre el GET y este POST.
+                    self._responder(422, {"message": "already_exists"})
+                    return
                 self._responder(201, {"id": 42, "html_url": "https://github.com/release/42"})
                 return
             if ruta.path == f"/repos/{REPO}/releases/42/assets":
@@ -353,6 +358,21 @@ def test_release_caido_no_impide_el_issue(client, github):
     assert "captura.png: no se pudo publicar" in body
     with SessionLocal() as db:
         assert db.query(FeedbackAttachment).one().public_url is None
+
+
+def test_release_creado_por_otra_peticion(client, github):
+    login(client, "residente1")
+    github["release_carrera"] = True
+
+    respuesta = _enviar(
+        client,
+        archivos=[("archivos", ("captura.png", _png(), "image/png"))],
+    )
+
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json()["estado"] == "enviado"
+    assert len(github["assets"]) == 1
+    assert len(github["issues"]) == 1
 
 
 def test_asset_caido_no_impide_el_issue(client, github):

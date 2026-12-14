@@ -40,9 +40,10 @@ class GithubNoConfigurado(Exception):
 class GithubError(Exception):
     """GitHub rechazó una petición o no fue posible hablar con él."""
 
-    def __init__(self, mensaje: str):
+    def __init__(self, mensaje: str, status: int | None = None):
         super().__init__(mensaje)
         self.mensaje = mensaje
+        self.status = status
 
 
 def directorio_adjuntos() -> Path:
@@ -114,7 +115,8 @@ def _peticion(
         if permitir_404 and error.code == 404:
             return 404, b""
         raise GithubError(
-            f"GitHub {metodo} {_ruta(url)} respondió {error.code}: {detalle}"
+            f"GitHub {metodo} {_ruta(url)} respondió {error.code}: {detalle}",
+            status=error.code,
         ) from error
     except (urllib.error.URLError, TimeoutError, OSError) as error:
         motivo = getattr(error, "reason", error)
@@ -142,21 +144,35 @@ def _release(token: str, api: str, repo: str) -> int:
         permitir_404=True,
     )
     if status == 404:
-        _, cuerpo = _peticion(
-            "POST",
-            f"{api}/repos/{repo}/releases",
-            token,
-            json.dumps(
-                {
-                    "tag_name": TAG_ADJUNTOS,
-                    "name": "Adjuntos de soporte",
-                    "body": "Capturas y videos de reportes.",
-                    "prerelease": True,
-                }
-            ).encode(),
-            "application/json",
-        )
-        release = _json(cuerpo, "crear el release de adjuntos")
+        try:
+            _, cuerpo = _peticion(
+                "POST",
+                f"{api}/repos/{repo}/releases",
+                token,
+                json.dumps(
+                    {
+                        "tag_name": TAG_ADJUNTOS,
+                        "name": "Adjuntos de soporte",
+                        "body": "Capturas y videos de reportes.",
+                        "prerelease": True,
+                    }
+                ).encode(),
+                "application/json",
+            )
+            release = _json(cuerpo, "crear el release de adjuntos")
+        except GithubError as error:
+            if error.status != 422:
+                raise
+            # Otra petición creó el release entre el GET y el POST.
+            status, cuerpo = _peticion(
+                "GET",
+                f"{api}/repos/{repo}/releases/tags/{TAG_ADJUNTOS}",
+                token,
+                permitir_404=True,
+            )
+            if status == 404:
+                raise
+            release = _json(cuerpo, "consultar el release de adjuntos")
     else:
         release = _json(cuerpo, "consultar el release de adjuntos")
     identificador = release.get("id")
@@ -259,11 +275,21 @@ def crear_issue(db: Session, feedback: Feedback) -> tuple[int, str]:
 
     if release_id is not None:
         for adjunto in pendientes:
+            nombre = adjunto.filename
             try:
                 adjunto.public_url = _subir_asset(token, uploads, repo, release_id, adjunto)
-                db.commit()  # el asset ya es público: un reintento no lo repite
             except GithubError as error:
-                notas.append(f"No se pudo subir «{adjunto.filename}»: {error}")
+                notas.append(f"No se pudo subir «{nombre}»: {error}")
+                continue
+            try:
+                db.commit()  # el asset ya es público: un reintento no lo repite
+            except Exception:
+                # El issue se crea igual; sin la URL persistida, el reintento
+                # podría volver a subir el mismo archivo.
+                db.rollback()
+                notas.append(
+                    f"El adjunto «{nombre}» se subió, pero no se pudo guardar su URL"
+                )
 
     cuerpo = _cuerpo(db, feedback, notas)
     titulo = _neutralizar(f"[Soporte] {feedback.title}")
