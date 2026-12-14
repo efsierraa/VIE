@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_zoom_camara.html" import zoom_camara %}
 {% block title %}Ingresos — Portería — VIE{% endblock %}
 {% block content %}
 <h1>Portería</h1>
@@ -10,6 +11,7 @@
   <div class="camara-contenedor">
     <div id="reader" class="reader"></div>
     <button id="btn-detener-camara" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
+    {{ zoom_camara() }}
   </div>
   <div class="row">
     <button id="btn-cam" type="button">Iniciar cámara</button>

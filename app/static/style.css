@@ -142,6 +142,67 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 }
 .cerrar-camara:hover { background: var(--error); }
 
+/* Zoom de cámara: píldora discreta sobre la banda inferior del video.
+   Con bottom 4 px y botones de 44 px el borde superior queda a 48 px del pie:
+   dentro de la banda libre del marco de guía (22 % del alto del video). */
+.zoom-camara {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+.zoom-camara.hidden,
+.zoom-camara[hidden] { display: none; }
+.zoom-camara .zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+.zoom-camara .zoom-btn:hover { background: rgba(255, 255, 255, 0.18); }
+.zoom-camara .zoom-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.zoom-camara .zoom-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.zoom-camara .zoom-btn:disabled:hover { background: transparent; }
+.zoom-camara .zoom-valor {
+  display: inline-block;
+  min-width: 2.5rem;
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #fff;
+}
+.zoom-camara .zoom-estado {
+  padding: 0 4px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: #fff;
+}
+
 /* Micro-animación de salida al cerrar */
 @keyframes desvanecer {
   to { opacity: 0; transform: scale(0.99); }
@@ -356,9 +417,10 @@ th { color: var(--gris-texto); font-weight: 600; font-size: 0.8rem; text-transfo
 td small { color: var(--gris-texto); }
 
 /* Resultado del escaneo */
-.reader { width: 100%; max-width: 340px; margin: 0 auto 0.8rem; }
+.reader { width: 100%; max-width: 340px; margin: 0 auto 0.8rem; touch-action: manipulation; }
+.reader video { touch-action: manipulation; }
 #reader-guia:not(:empty) { position: relative; }
-#reader-guia video { display: block; width: 100%; border-radius: 10px; }
+#reader-guia video { display: block; width: 100%; border-radius: 10px; touch-action: manipulation; }
 #reader-guia:not(:empty)::after {
   content: ""; position: absolute; inset: 22% 6%; border: 2px solid rgba(255, 255, 255, 0.9);
   border-radius: 8px; pointer-events: none;
