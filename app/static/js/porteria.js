@@ -54,8 +54,7 @@ function esNumeroFinitoZoom(valor) {
 
 function cajaZoomDe(visor) {
   const el = resolverElemento(visor);
-  if (!el) return null;
-  return el.closest(".camara-contenedor") || el;
+  return el ? el.closest(".camara-contenedor") : null;
 }
 
 function controlZoomDe(visor) {
@@ -186,8 +185,9 @@ function ocultarZoomCamara(visor) {
 function activarZoomCamara(visor) {
   const caja = cajaZoomDe(visor);
   const control = caja ? caja.querySelector("[data-zoom-camara]") : null;
-  if (!control) return;
+  if (!caja || !control) return;
   ocultarControlZoom(control);
+  if (!cablearZoomCamara(caja)) return;
   const pista = pistaZoomDe(visor);
   if (!pista || typeof pista.getCapabilities !== "function" || typeof pista.applyConstraints !== "function") return;
   let capacidades;
@@ -218,7 +218,6 @@ function activarZoomCamara(visor) {
   control.classList.remove("hidden");
   actualizarBotonesZoom(control);
   limpiarToqueZoom(caja);
-  cablearZoomCamara(caja);
 }
 
 async function aplicarNivelZoom(control, indice) {
@@ -272,9 +271,11 @@ function alternarZoomCamara(control) {
 }
 
 function manejarClicZoom(event) {
-  const control = event.currentTarget;
+  const caja = event.currentTarget;
   const boton = event.target instanceof Element ? event.target.closest("[data-zoom]") : null;
-  if (!boton || !control.contains(boton)) return;
+  if (!boton || !caja.contains(boton)) return;
+  const control = boton.closest("[data-zoom-camara]");
+  if (!control || control.closest(".camara-contenedor") !== caja || !zoomCamaraVisible(control)) return;
   const actual = Number(control.dataset.indice || "0");
   const destino = boton.dataset.zoom === "menos" ? actual - 1 : actual + 1;
   aplicarNivelZoom(control, destino);
@@ -326,13 +327,15 @@ function manejarDblclickZoom(event) {
 }
 
 function cablearZoomCamara(caja) {
-  if (!caja || caja.dataset.zoomCableado === "1") return;
+  if (!caja) return false;
   const control = caja.querySelector("[data-zoom-camara]");
-  if (!control) return;
+  if (!control) return false;
+  if (caja.dataset.zoomCableado === "1") return true;
   caja.dataset.zoomCableado = "1";
-  control.addEventListener("click", manejarClicZoom);
+  caja.addEventListener("click", manejarClicZoom);
   caja.addEventListener("pointerup", manejarPointerUpZoom);
   caja.addEventListener("dblclick", manejarDblclickZoom);
+  return true;
 }
 
 function cablearZoomCamaras() {
