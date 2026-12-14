@@ -11,6 +11,7 @@
   --alerta: #f9a825;
   --alerta-suave: #fff8e1;
   --info-suave: #e3f2fd;
+  --info-texto: #1565c0;
   --superficie: #fff;
   --gris-suave: #eceff1;
   --radio: 10px;
@@ -1002,7 +1003,7 @@ a.github:hover { background: #000; }
 }
 
 /* Soporte: formulario de reportes y panel de administración (issue #137) */
-.form textarea {
+#soporte-form textarea {
   display: block;
   width: 100%;
   margin-top: 0.4rem;
@@ -1015,7 +1016,7 @@ a.github:hover { background: #000; }
   resize: vertical;
   min-height: 7rem;
 }
-.form textarea:focus {
+#soporte-form textarea:focus {
   outline: 2px solid var(--verde);
   border-color: var(--verde);
 }
@@ -1035,7 +1036,7 @@ a.github:hover { background: #000; }
   white-space: nowrap;
   border: 0;
 }
-.form input.soporte-campo-oculto:focus-visible + .button {
+.soporte-botones:has(input.soporte-campo-oculto:focus-visible) label[for="soporte-foto"] {
   outline: 2px solid var(--verde);
   outline-offset: 2px;
 }
@@ -1078,7 +1079,7 @@ a.github:hover { background: #000; }
 }
 .soporte-adjunto-info strong { font-weight: 600; overflow-wrap: anywhere; }
 .soporte-adjunto-info small { color: var(--gris-texto); }
-.soporte-adjunto button.small {
+.soporte-adjunto button.small.danger {
   flex: none;
   margin-right: 0;
   padding: 0.35rem 0.6rem;
@@ -1087,7 +1088,7 @@ a.github:hover { background: #000; }
   border: 1px solid var(--gris-borde);
   border-radius: 8px;
 }
-#soporte-adjuntos .soporte-adjunto button.small:hover {
+#soporte-adjuntos .soporte-adjunto button.small.danger:hover {
   background: var(--error-suave);
   color: var(--error);
 }
@@ -1161,6 +1162,7 @@ a.github:hover { background: #000; }
   gap: 0.6rem;
   margin-top: 0.7rem;
 }
+.soporte-acciones:empty { display: none; }
 .soporte-reporte .soporte-adjunto {
   flex: 0 1 12rem;
   max-width: 100%;
@@ -1176,17 +1178,17 @@ a.github:hover { background: #000; }
 .chip.status-enviado { background: var(--ok-suave); color: var(--ok); }
 .chip.status-error { background: var(--error-suave); color: var(--error); }
 .chip.tipo-error { background: var(--error-suave); color: var(--error); }
-.chip.tipo-sugerencia { background: var(--info-suave); color: #1565c0; }
-.chip.tipo-otro { background: var(--gris-suave); color: #37474f; }
+.chip.tipo-sugerencia { background: var(--info-suave); color: var(--info-texto); }
+.chip.tipo-otro { background: var(--gris-suave); color: var(--gris-texto); }
 
-/* 390 px: adjuntos en una columna y sin desbordamiento horizontal. */
+/* Hasta 480 px: adjuntos en una columna y sin desbordamiento horizontal. */
 @media (max-width: 480px) {
   #soporte-adjuntos .soporte-adjunto,
   .soporte-reporte .soporte-adjunto {
     flex-direction: column;
     align-items: stretch;
   }
-  .soporte-adjunto button.small { width: 100%; }
+  .soporte-adjunto button.small { width: 100%; min-height: 44px; }
   #soporte-adjuntos .soporte-miniatura {
     align-self: flex-start;
     width: 96px;

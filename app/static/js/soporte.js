@@ -150,6 +150,7 @@
     lienzo.width = ancho;
     lienzo.height = alto;
     const contexto = lienzo.getContext("2d");
+    if (!contexto) return archivo;
     contexto.fillStyle = "#fff";
     contexto.fillRect(0, 0, ancho, alto);
     contexto.drawImage(mapa, 0, 0, ancho, alto);
