@@ -164,10 +164,6 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   border-radius: 8px;
   background: #fff;
 }
-/* El input de archivo no recibe el mínimo táctil: su altura la define el
-   control nativo del navegador. */
-.form input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
-.form select { min-height: 44px; }
 .form input:focus, .form select:focus {
   outline: 2px solid var(--verde);
   border-color: var(--verde);
@@ -407,11 +403,12 @@ small.mono { font-family: monospace; letter-spacing: 0.12em; color: var(--gris-t
      con attachment local la esconden al llegar a cada extremo. Usan
      --superficie porque .table-wrap vive dentro de .card, de fondo blanco; si
      cambia el fondo de la tarjeta, hay que cambiar estas capas. */
-  background:
-    linear-gradient(to right, var(--superficie) 30%, transparent) left center,
-    linear-gradient(to left, var(--superficie) 30%, transparent) right center,
-    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.18), transparent) left center,
-    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.18), transparent) right center;
+  background-image:
+    linear-gradient(to right, var(--superficie) 30%, transparent),
+    linear-gradient(to left, var(--superficie) 30%, transparent),
+    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.18), transparent),
+    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.18), transparent);
+  background-position: left center, right center, left center, right center;
   background-color: var(--superficie);
   background-repeat: no-repeat;
   background-size: 40px 100%, 40px 100%, 16px 100%, 16px 100%;
@@ -961,6 +958,9 @@ a.github:hover { background: #000; }
 /* Tablas en móvil: las acciones conservan un objetivo táctil de 44 px hasta 700 px
    y, al envolverse, mantienen separación vertical y horizontal. */
 @media (max-width: 700px) {
+  /* Campos y botones conservan el objetivo táctil en móvil. */
+  .form input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+  .form select { min-height: 44px; }
   button:not(.cerrar-tarjeta):not(.cerrar-camara):not(.pw-eye):not(.pkg-thumb-boton):not(.pkg-preview-boton),
   .button { min-height: 44px; }
   td button.small,

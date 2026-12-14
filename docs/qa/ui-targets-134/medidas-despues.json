@@ -469,6 +469,36 @@
       610
     ]
   },
+  "/cuenta@390": {
+    "viewport": [
+      390,
+      844
+    ],
+    "inputs": [
+      44,
+      44
+    ],
+    "selects": null,
+    "buttons": [
+      28,
+      44
+    ],
+    "summaries": [],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [
+      28,
+      28,
+      28
+    ],
+    "switch": null,
+    "smalls": [],
+    "tableWraps": [],
+    "doc": [
+      390,
+      390
+    ]
+  },
   "/cuenta@610": {
     "viewport": [
       610,
@@ -963,12 +993,12 @@
       1000
     ],
     "inputs": [
-      44,
-      44
+      37.6,
+      37.6
     ],
     "selects": [
-      44,
-      44
+      38.6,
+      38.6
     ],
     "buttons": [
       18.2,

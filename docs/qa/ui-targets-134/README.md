@@ -51,8 +51,8 @@ anchos de tabla y el viewport distinguen cada medida.
 
 | Control | Antes | Después |
 |---|---|---|
-| Inputs de `.form` (texto y fecha; sin archivo) | 37,6 px | 44 px |
-| Selects de `.form` | 38,6 px | 44 px |
+| Inputs de `.form` (texto y fecha; sin archivo) | 37,6 px en escritorio | 44 px a 390/610 |
+| Selects de `.form` | 38,6 px en escritorio | 44 px a 390/610 |
 | Botones principales | 37,2 px en escritorio | 44 px a 390/610 |
 | `summary` de una línea (`/guarda` 610) | 21 px | 44 px |
 | `summary` envuelto (`/guarda` 390) | 42 px | 44 px |
@@ -82,7 +82,8 @@ objetivo lo soportan.
 En `/plataforma` el checkbox «Activo» quedó con la caja en 13 × 13 px y la etiqueta
 en 44 px, igual que los filtros. Los formularios de plataforma conservan su
 disposición de #133. Los botones principales vuelven a 37,2 px a partir de 701 px;
-a 390 y 610 mantienen 44 px.
+a 390 y 610 mantienen 44 px. Los inputs y selects vuelven a 37,6/38,6 px en
+escritorio; a 390 y 610 conservan 44 px.
 
 Los `summary` de las tarjetas usan `display: flex` con `align-items: center` para
 centrar el texto en un área de al menos 44 px. Como flex elimina el marcador
@@ -147,8 +148,8 @@ sigue accesible y el contenido final ya se puede desplazar por encima.
 
 ### Desborde de página
 
-`document.documentElement.scrollWidth` fue igual a `innerWidth` en las ocho rutas y
-en los dos anchos, antes y después. Las tablas siguen recortando dentro de
+`document.documentElement.scrollWidth` fue igual a `innerWidth` en las nueve rutas
+y en los dos anchos, antes y después. Las tablas siguen recortando dentro de
 `.table-wrap`.
 
 ## Verificación

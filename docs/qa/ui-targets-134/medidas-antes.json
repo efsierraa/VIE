@@ -469,6 +469,36 @@
       610
     ]
   },
+  "/cuenta@390": {
+    "viewport": [
+      390,
+      844
+    ],
+    "inputs": [
+      37.6,
+      37.6
+    ],
+    "selects": null,
+    "buttons": [
+      28,
+      37.2
+    ],
+    "summaries": [],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [
+      28,
+      28,
+      28
+    ],
+    "switch": null,
+    "smalls": [],
+    "tableWraps": [],
+    "doc": [
+      390,
+      390
+    ]
+  },
   "/cuenta@610": {
     "viewport": [
       610,
