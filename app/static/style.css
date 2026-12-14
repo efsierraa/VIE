@@ -1038,6 +1038,13 @@ a.github:hover { background: #000; }
 .soporte-botones button { flex: 1 1 10rem; }
 
 .soporte-consentimiento { margin-top: 0.5rem; }
+.texto-peligro {
+  color: var(--error);
+  background: var(--error-suave);
+  font-weight: 800;
+  padding: 0 0.2em;
+  border-radius: 3px;
+}
 .soporte-privacidad { margin: 0.6rem 0 0.9rem; font-size: 0.9rem; }
 #soporte-error, #soporte-enviado { margin: 0 0 0.9rem; overflow-wrap: anywhere; }
 #soporte-error { white-space: pre-wrap; }
