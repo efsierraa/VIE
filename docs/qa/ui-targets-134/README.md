@@ -16,6 +16,7 @@ con código `plataforma`, todas con clave `clave123`. No se creó ni modificó d
 | Ruta y rol | Antes 390 | Después 390 | Antes 610 | Después 610 |
 |---|---|---|---|---|
 | `/login`, anónimo | `antes-login-390.png` | `despues-login-390.png` | `antes-login-610.png` | `despues-login-610.png` |
+| `/admin`, `admin_norte` | `antes-admin-390.png` | `despues-admin-390.png` | `antes-admin-610.png` | `despues-admin-610.png` |
 | `/admin/cuentas`, `admin_norte` | `antes-cuentas-390.png` | `despues-cuentas-390.png` | `antes-cuentas-610.png` | `despues-cuentas-610.png` |
 | `/admin/historial`, `admin_norte` | `antes-historial-390.png` | `despues-historial-390.png` | `antes-historial-610.png` | `despues-historial-610.png` |
 | `/cuenta`, `admin_norte` | `antes-cuenta-390.png` | `despues-cuenta-390.png` | `antes-cuenta-610.png` | `despues-cuenta-610.png` |
@@ -54,7 +55,9 @@ con `getBoundingClientRect` y `getComputedStyle`.
 | `summary` de una línea (`/guarda` 610) | 21 px | 44 px |
 | `summary` envuelto (`/guarda` 390) | 42 px | 44 px |
 | `summary` de `/plataforma` a 610 | 22,4 px | 44 px |
+| `summary` de `/plataforma` a 390 | 68,4 px | 47,4 px |
 | Etiqueta de checkbox (`label.check`) | 20-60 px | mínimo 44 px |
+| Etiqueta del interruptor (`label.switch`, `/admin`) | 22,4 px | 44 px; el riel sigue en 22,4 px |
 | Caja del checkbox | 13 o 20 px | 13 o 20 px, sin cambio |
 | Ojo de clave (`.pw-eye`) | 28 × 28 px | 28 × 28 px, sin cambio |
 | Acciones de tabla (`td button.small`) | 44 px a 390/610 | 44 px, sin cambio |
@@ -62,13 +65,18 @@ con `getBoundingClientRect` y `getComputedStyle`.
 La caja nativa del checkbox no crece: el objetivo táctil es la etiqueta, que pasa a
 tener 44 px como mínimo. El valor de 60 px de antes y después es la etiqueta de
 `/guarda/paquetes` a 390, que ya envolvía en dos líneas. Los `button.small` fuera
-de una tabla siguen compactos (18,2 px); los de tabla conservan la regla móvil que
-ya tenían. El ojo dentro del campo de clave mantiene 28 × 28 px para no tapar el
-texto.
+de tabla pasan a 44 px; los de tabla conservan 18,2 px por encima de 700 px y 44 px
+en móvil, así que la densidad de la tabla no cambia. El ojo dentro del campo de
+clave mantiene 28 × 28 px para no tapar el texto.
 
 En `/plataforma` el checkbox «Activo» quedó con la caja en 13 × 13 px y la etiqueta
 en 44 px, igual que los filtros. Los formularios de plataforma conservan su
 disposición de #133.
+
+Los `summary` de las tarjetas usan `display: flex` con `align-items: center` para
+centrar el texto en un área de al menos 44 px. Como flex elimina el marcador
+nativo de `<summary>`, el triángulo se dibuja con `::before` y gira al abrir; el
+`details` mantiene su semántica.
 
 ### Scroll de tablas
 

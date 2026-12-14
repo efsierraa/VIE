@@ -1,4 +1,40 @@
 {
+  "/admin@390": {
+    "inputs": null,
+    "selects": null,
+    "buttons": null,
+    "summaries": [],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [],
+    "switch": {
+      "label": 22.4,
+      "rail": 22.4
+    },
+    "tableWraps": [],
+    "doc": [
+      390,
+      390
+    ]
+  },
+  "/admin@610": {
+    "inputs": null,
+    "selects": null,
+    "buttons": null,
+    "summaries": [],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [],
+    "switch": {
+      "label": 22.4,
+      "rail": 22.4
+    },
+    "tableWraps": [],
+    "doc": [
+      610,
+      610
+    ]
+  },
   "/admin/cuentas@390": {
     "inputs": [
       37.6,

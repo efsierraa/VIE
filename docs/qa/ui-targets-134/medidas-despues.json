@@ -1,4 +1,42 @@
 {
+  "/admin@390": {
+    "inputs": null,
+    "selects": null,
+    "buttons": null,
+    "summaries": [],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [],
+    "switch": {
+      "label": 44,
+      "rail": 22.4
+    },
+    "smalls": [],
+    "tableWraps": [],
+    "doc": [
+      390,
+      390
+    ]
+  },
+  "/admin@610": {
+    "inputs": null,
+    "selects": null,
+    "buttons": null,
+    "summaries": [],
+    "checkLabels": [],
+    "checkInputs": [],
+    "pwEyes": [],
+    "switch": {
+      "label": 44,
+      "rail": 22.4
+    },
+    "smalls": [],
+    "tableWraps": [],
+    "doc": [
+      610,
+      610
+    ]
+  },
   "/admin/cuentas@390": {
     "inputs": [
       44,
@@ -19,6 +57,93 @@
     "checkInputs": [],
     "pwEyes": [
       28
+    ],
+    "switch": null,
+    "smalls": [
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      }
     ],
     "tableWraps": [
       {
@@ -51,6 +176,93 @@
     "checkInputs": [],
     "pwEyes": [
       28
+    ],
+    "switch": null,
+    "smalls": [
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      }
     ],
     "tableWraps": [
       {
@@ -90,6 +302,49 @@
       20
     ],
     "pwEyes": [],
+    "switch": null,
+    "smalls": [
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 21.2,
+        "table": false
+      }
+    ],
     "tableWraps": [
       {
         "cw": 324,
@@ -132,6 +387,49 @@
       20
     ],
     "pwEyes": [],
+    "switch": null,
+    "smalls": [
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 21.2,
+        "table": false
+      }
+    ],
     "tableWraps": [
       {
         "cw": 544,
@@ -165,6 +463,8 @@
       28,
       28
     ],
+    "switch": null,
+    "smalls": [],
     "tableWraps": [],
     "doc": [
       610,
@@ -190,6 +490,8 @@
     "checkLabels": [],
     "checkInputs": [],
     "pwEyes": [],
+    "switch": null,
+    "smalls": [],
     "tableWraps": [
       {
         "cw": 324,
@@ -224,6 +526,8 @@
     "checkLabels": [],
     "checkInputs": [],
     "pwEyes": [],
+    "switch": null,
+    "smalls": [],
     "tableWraps": [
       {
         "cw": 544,
@@ -257,6 +561,17 @@
       13
     ],
     "pwEyes": [],
+    "switch": null,
+    "smalls": [
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      }
+    ],
     "tableWraps": [
       {
         "cw": 324,
@@ -290,6 +605,17 @@
       13
     ],
     "pwEyes": [],
+    "switch": null,
+    "smalls": [
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      }
+    ],
     "tableWraps": [
       {
         "cw": 544,
@@ -322,6 +648,17 @@
     "checkLabels": [],
     "checkInputs": [],
     "pwEyes": [],
+    "switch": null,
+    "smalls": [
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      }
+    ],
     "tableWraps": [
       {
         "cw": 324,
@@ -354,6 +691,17 @@
     "checkLabels": [],
     "checkInputs": [],
     "pwEyes": [],
+    "switch": null,
+    "smalls": [
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      }
+    ],
     "tableWraps": [
       {
         "cw": 544,
@@ -379,12 +727,12 @@
       44
     ],
     "buttons": [
-      18.2,
+      44,
       44
     ],
     "summaries": [
-      68.4,
-      68.4
+      47.4,
+      47.4
     ],
     "checkLabels": [
       44
@@ -393,6 +741,53 @@
       13
     ],
     "pwEyes": [],
+    "switch": null,
+    "smalls": [
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      }
+    ],
     "tableWraps": [
       {
         "cw": 290,
@@ -422,7 +817,7 @@
       44
     ],
     "buttons": [
-      18.2,
+      44,
       44
     ],
     "summaries": [
@@ -436,6 +831,53 @@
       13
     ],
     "pwEyes": [],
+    "switch": null,
+    "smalls": [
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 44,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": true
+      }
+    ],
     "tableWraps": [
       {
         "cw": 510,
@@ -455,6 +897,96 @@
       610
     ]
   },
+  "/plataforma@760": {
+    "inputs": [
+      44,
+      44
+    ],
+    "selects": [
+      44,
+      44
+    ],
+    "buttons": [
+      18.2,
+      44
+    ],
+    "summaries": [
+      44,
+      44
+    ],
+    "checkLabels": [
+      44
+    ],
+    "checkInputs": [
+      13
+    ],
+    "pwEyes": [],
+    "switch": null,
+    "smalls": [
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 18.2,
+        "table": true
+      },
+      {
+        "h": 18.2,
+        "table": true
+      },
+      {
+        "h": 18.2,
+        "table": true
+      },
+      {
+        "h": 18.2,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 18.2,
+        "table": true
+      },
+      {
+        "h": 18.2,
+        "table": true
+      },
+      {
+        "h": 44,
+        "table": false
+      },
+      {
+        "h": 18.2,
+        "table": true
+      },
+      {
+        "h": 18.2,
+        "table": true
+      }
+    ],
+    "tableWraps": [
+      {
+        "cw": 660,
+        "sw": 660
+      },
+      {
+        "cw": 660,
+        "sw": 660
+      },
+      {
+        "cw": 660,
+        "sw": 660
+      }
+    ],
+    "doc": [
+      760,
+      760
+    ]
+  },
   "/login@390": {
     "inputs": [
       44,
@@ -471,6 +1003,8 @@
     "pwEyes": [
       28
     ],
+    "switch": null,
+    "smalls": [],
     "tableWraps": [],
     "doc": [
       390,
@@ -493,6 +1027,8 @@
     "pwEyes": [
       28
     ],
+    "switch": null,
+    "smalls": [],
     "tableWraps": [],
     "doc": [
       610,
