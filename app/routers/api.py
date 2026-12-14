@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
+from starlette.concurrency import run_in_threadpool
 
 from app import recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
@@ -2971,12 +2972,12 @@ def _publicar_en_github(db: Session, feedback: Feedback) -> None:
         db.commit()
     except GithubNoConfigurado as error:
         feedback.status = "pendiente"
-        feedback.error = truncar_error(str(error))
+        feedback.error = truncar_error(error.mensaje)
         db.commit()
     except GithubError as error:
         db.rollback()
         feedback.status = "error"
-        feedback.error = truncar_error(str(error))
+        feedback.error = truncar_error(error.mensaje)
         db.commit()
         log.warning("feedback_github_error uuid=%s", feedback.uuid)
     except Exception:
@@ -3059,10 +3060,13 @@ async def crear_feedback(
                 raise HTTPException(400, "El archivo no es una imagen válida") from error
         preparados.append((datos, mime, extension, _nombre_saneado(archivo.filename)))
 
+    # Un conjunto inactivo no genera reportes que administración no podría ver.
+    # El superadministrador no tiene conjunto y sí puede reportar.
+    conjunto_id = None if user.role == ROLE_SUPERADMIN else exigir_conjunto(user)
     feedback_uuid = str(uuid4())
     feedback = Feedback(
         uuid=feedback_uuid,
-        conjunto_id=user.conjunto_id,
+        conjunto_id=conjunto_id,
         user_id=user.id,
         username=user.username,
         role=user.role,
@@ -3089,7 +3093,7 @@ async def crear_feedback(
         for datos, mime, extension, nombre in preparados:
             clave = secrets.token_hex(16) + extension
             ruta = directorio / clave
-            ruta.write_bytes(datos)
+            await run_in_threadpool(ruta.write_bytes, datos)
             escritos.append(ruta)
             feedback.attachments.append(
                 FeedbackAttachment(
@@ -3114,7 +3118,9 @@ async def crear_feedback(
             raise HTTPException(500, "No se pudieron guardar los adjuntos") from error
         raise
 
-    _publicar_en_github(db, feedback)
+    # urllib es bloqueante y cada petición puede tardar hasta 20 s: fuera del
+    # bucle de eventos para no congelar al resto de la app durante la subida.
+    await run_in_threadpool(_publicar_en_github, db, feedback)
     log.info(
         "feedback_creado uuid=%s usuario=%s rol=%s estado=%s adjuntos=%s",
         feedback.uuid,

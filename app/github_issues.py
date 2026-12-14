@@ -31,9 +31,17 @@ MAX_ERROR = 2000
 class GithubNoConfigurado(Exception):
     """Falta el token: el reporte queda pendiente y se puede reintentar."""
 
+    def __init__(self, mensaje: str):
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+
 
 class GithubError(Exception):
     """GitHub rechazó una petición o no fue posible hablar con él."""
+
+    def __init__(self, mensaje: str):
+        super().__init__(mensaje)
+        self.mensaje = mensaje
 
 
 def directorio_adjuntos() -> Path:
@@ -132,9 +140,7 @@ def _release(token: str, api: str, repo: str) -> int:
         token,
         permitir_404=True,
     )
-    if status != 404:
-        release = _json(cuerpo, "consultar el release de adjuntos")
-    else:
+    if status == 404:
         _, cuerpo = _peticion(
             "POST",
             f"{api}/repos/{repo}/releases",
@@ -150,6 +156,8 @@ def _release(token: str, api: str, repo: str) -> int:
             "application/json",
         )
         release = _json(cuerpo, "crear el release de adjuntos")
+    else:
+        release = _json(cuerpo, "consultar el release de adjuntos")
     identificador = release.get("id")
     if not isinstance(identificador, int):
         raise GithubError("GitHub no devolvió el id del release de adjuntos")
@@ -168,7 +176,9 @@ def _subir_asset(
         raise GithubError(
             f"No se pudo leer el adjunto guardado «{adjunto.filename}»"
         ) from error
-    nombre = f"{adjunto.uuid[:8]}-{adjunto.filename}"
+    # GitHub limita el nombre del asset a 255 caracteres; el modelo limita el
+    # nombre original a 200 y el prefijo del uuid deja margen de sobra.
+    nombre = f"{adjunto.uuid[:8]}-{adjunto.filename[-200:]}"
     url = (
         f"{uploads}/repos/{repo}/releases/{release_id}/assets"
         f"?name={urllib.parse.quote(nombre, safe='')}"
