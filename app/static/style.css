@@ -16,6 +16,7 @@
   --radio: 10px;
   --fab-alto: 3.4rem;
   --fab-margen: 1.2rem;
+  --fab-hueco: 0.8rem;
 }
 
 * { box-sizing: border-box; }
@@ -174,16 +175,12 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 /* La caja del checkbox conserva su tamaño; el objetivo táctil es la etiqueta. */
 .form input[type="checkbox"],
 .form input[type="radio"] { width: auto; min-height: 0; margin-top: 0; }
-.form label:has(input[type="checkbox"]),
-.form label:has(input[type="radio"]) {
+.form label:not(.check):not(.switch):has(input[type="checkbox"]),
+.form label:not(.check):not(.switch):has(input[type="radio"]) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   min-height: 44px;
-}
-/* Sin :has, todas las etiquetas conservan un área táctil suficiente. */
-@supports not selector(:has(*)) {
-  .form label { min-height: 44px; }
 }
 .form .hidden { display: none; } /* vence a `.form input`/`.form img` */
 .form.inline { display: flex; gap: 0.5rem; align-items: end; }
@@ -196,6 +193,8 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 .form.inline.form-conjunto { flex-wrap: wrap; }
 .form.inline.form-conjunto label { min-width: min(9rem, 100%); }
 
+/* Todo botón es un objetivo táctil; .small queda para acciones secundarias y
+   las tablas lo neutralizan en td para conservar su densidad. */
 button, .button {
   display: inline-block;
   min-height: 44px;
@@ -414,6 +413,7 @@ small.mono { font-family: monospace; letter-spacing: 0.12em; color: var(--gris-t
     linear-gradient(to left, var(--superficie) 30%, transparent) right center,
     radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.18), transparent) left center,
     radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.18), transparent) right center;
+  background-color: var(--superficie);
   background-repeat: no-repeat;
   background-size: 40px 100%, 40px 100%, 16px 100%, 16px 100%;
   background-attachment: local, local, scroll, scroll;
@@ -810,7 +810,7 @@ details.org[data-recomendada="1"] { border-color: var(--verde); }
 .menu-toggle:checked ~ .fab .fab-cerrar { display: inline; }
 .menu-panel {
   position: absolute;
-  bottom: calc(var(--fab-alto) + 0.8rem);
+  bottom: calc(var(--fab-alto) + var(--fab-hueco));
   right: 0;
   display: none;
   flex-direction: column;

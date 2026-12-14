@@ -70,7 +70,10 @@ en móvil, así que la densidad de la tabla no cambia. La paginación (`a.small`
 dentro de `.paginador`) también es un control de 44 px; el enlace inline dentro de
 un párrafo sigue siendo texto y no crece. El ojo dentro del campo de clave mantiene
 28 × 28 px para no tapar el texto. El `input[type="file"]` no recibe el mínimo
-forzado: mantiene el botón nativo del navegador.
+forzado: mantiene el botón nativo del navegador. La regla de las etiquetas con
+checkbox usa `:has()`, que ya era requisito de la app en
+`label.switch:has(input:disabled)`; sin él, forzar 44 px en todas las etiquetas
+alteraría los formularios apilados.
 
 En `/plataforma` el checkbox «Activo» quedó con la caja en 13 × 13 px y la etiqueta
 en 44 px, igual que los filtros. Los formularios de plataforma conservan su
@@ -89,9 +92,9 @@ queda centrado con el bloque.
 `.table-wrap` usa cuatro capas de fondo: dos blancas con `background-attachment:
 local` y dos sombras con `attachment: scroll`. La sombra aparece en el borde derecho
 cuando la tabla desborda y se esconde al llegar al final; no se agregó texto ni se
-tocó el contenido de las tablas. Las capas blancas usan `--superficie` porque las
-tablas viven dentro de `.card`, de fondo blanco; si cambia el fondo de la tarjeta,
-hay que cambiar esas capas.
+tocó el contenido de las tablas. La capa base y las cortinas blancas usan
+`--superficie` porque las tablas viven dentro de `.card`, de fondo blanco; si cambia
+el fondo de la tarjeta, hay que cambiar esas capas.
 
 | Ruta y ancho | Ancho visible | `scrollWidth` | Sombra |
 |---|---|---:|---|
@@ -120,7 +123,9 @@ no cambiaron entre antes y después.
 
 El `body` pasó de 4,5 rem a 5,6 rem de relleno inferior (72 a 89,6 px). La reserva
 se calcula como `calc(var(--fab-alto) + var(--fab-margen) + 1rem)` con las
-variables del FAB: 3,4 rem de alto, 1,2 rem de margen y 1 rem de aire.
+variables del FAB: 3,4 rem de alto, 1,2 rem de margen y 1 rem de aire. El panel
+abre con `calc(var(--fab-alto) + var(--fab-hueco))`, donde `--fab-hueco` es el
+0,8 rem de separación sobre el FAB.
 
 | Ruta y ancho | Solape pie/FAB antes | Hueco pie/FAB después |
 |---|---:|---:|
