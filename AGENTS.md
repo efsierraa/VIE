@@ -23,6 +23,23 @@ reglas: escritura, documentación, revisión y frontend.
 Si el cambio es urgente, el issue y el PR se abren igual. La urgencia puede dejar el
 diagnóstico para después, pero no permite saltarse el proceso.
 
+## Stacks de PRs
+
+Cuando un cambio depende de otro —una API y su interfaz, una migración y el código que
+la usa, una corrección y la prueba que la cubre— las PRs se apilan. La PR inferior apunta
+a `main`; las siguientes apuntan a la rama de la inferior, no a `main`.
+
+No se apilan cambios independientes solo para reducir el número de PRs. El stack existe
+cuando hay una dependencia real, no cuando hay prisa.
+
+- La PR inferior usa `Refs #N`; la que completa el issue usa `Closes #N`. Así el issue no
+  se cierra mientras el stack sigue abierto.
+- Cada PR declara en el cuerpo su base, de qué depende y qué PRs van encima.
+- El merge es de abajo hacia arriba. Al borrar la rama base, GitHub retargetea la
+  superior a `main`; si no lo hace, se rebasa.
+- Si la base cambia, la superior se rebasa y se vuelven a correr checks y
+  OpenCodeReview. No se mergea una superior con verificación de una base vieja.
+
 ## Merge
 
 Solo el mantenedor (`@efsierraa`) aprueba o fusiona PRs. Un agente abre la PR, la deja
