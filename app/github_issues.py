@@ -261,7 +261,10 @@ def crear_issue(db: Session, feedback: Feedback) -> tuple[int, str]:
     Los adjuntos ya publicados se reutilizan (`public_url`), así un reintento no
     duplica assets. Si el release o un asset fallan, el issue se crea igual y la
     nota queda en el cuerpo. Un fallo al crear el issue levanta `GithubError`;
-    la API decide el estado y guarda el mensaje."""
+    la API decide el estado y guarda el mensaje.
+
+    Se espera una sesión con `expire_on_commit = False`: el bucle de assets
+    hace commit por archivo y no debe recargar el reporte después de cada uno."""
     token, api, uploads, repo = _configuracion()
     notas: list[str] = []
     pendientes = [adjunto for adjunto in feedback.attachments if not adjunto.public_url]

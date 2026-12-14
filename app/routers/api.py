@@ -7,6 +7,7 @@ import logging
 import os
 import re
 import secrets
+import threading
 from datetime import timedelta
 from uuid import uuid4
 
@@ -2985,7 +2986,33 @@ def _guardar_estado_feedback(
         log.exception("feedback_estado_error id=%s", feedback_id)
 
 
+_publicando: set[int] = set()
+_publicando_lock = threading.Lock()
+
+
 def _publicar_en_github(feedback_id: int) -> dict:
+    """Reserva el reporte y publica una sola vez a la vez (una instancia).
+
+    Evita que un reintento de administración y la publicación original suban
+    los mismos assets o creen dos issues. El despliegue gratuito es una sola
+    instancia, igual que el limitador de intentos."""
+    with _publicando_lock:
+        if feedback_id in _publicando:
+            return {
+                "status": "pendiente",
+                "issue_number": None,
+                "issue_url": None,
+                "error": "La publicación de este reporte ya está en curso",
+            }
+        _publicando.add(feedback_id)
+    try:
+        return _publicar_en_github_sesion(feedback_id)
+    finally:
+        with _publicando_lock:
+            _publicando.discard(feedback_id)
+
+
+def _publicar_en_github_sesion(feedback_id: int) -> dict:
     """Publica con una sesión propia y devuelve el estado final.
 
     Corre en un hilo del pool, así que no comparte la `Session` del request.
@@ -3155,8 +3182,10 @@ async def crear_feedback(
         for datos, mime, extension, nombre in preparados:
             clave = secrets.token_hex(16) + extension
             ruta = directorio / clave
-            await run_in_threadpool(ruta.write_bytes, datos)
+            # Se registra antes de escribir: una escritura a medias también
+            # tiene que desaparecer si falla el guardado o el commit.
             escritos.append(ruta)
+            await run_in_threadpool(ruta.write_bytes, datos)
             feedback.attachments.append(
                 FeedbackAttachment(
                     uuid=str(uuid4()),
