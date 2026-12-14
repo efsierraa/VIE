@@ -4,14 +4,15 @@ import csv
 import hashlib
 import io
 import logging
+import os
 import re
 import secrets
 from datetime import timedelta
 from uuid import uuid4
 
 import qrcode
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image, ImageDraw, ImageFont
 from pydantic import BaseModel
 from sqlalchemy import func, or_
@@ -22,6 +23,13 @@ from app import recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular, normalizar_email
 from app.database import get_db
+from app.github_issues import (
+    GithubError,
+    GithubNoConfigurado,
+    crear_issue,
+    directorio_adjuntos,
+    truncar_error,
+)
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
     DIAS_AUTOCONFIRMACION,
@@ -35,6 +43,8 @@ from app.models import (
     VISITOR_ROLES,
     Conjunto,
     EditLog,
+    Feedback,
+    FeedbackAttachment,
     Invitation,
     NotificationLog,
     Organization,
@@ -2852,3 +2862,367 @@ def estado_admin(
             cambios,
         )
     return {"ok": True, "active": user.active}
+
+
+# --- Soporte ---------------------------------------------------------------
+# Cualquier cuenta autenticada reporta un error o una sugerencia. El reporte y
+# sus adjuntos se guardan primero; GitHub es un paso posterior que nunca cambia
+# la respuesta al usuario ni pierde el reporte.
+
+FEEDBACK_KINDS = ("error", "sugerencia", "otro")
+FEEDBACK_CONSENTIMIENTOS = ("1", "true", "on", "si", "sí")
+FEEDBACK_MAX_POR_HORA = 5
+FEEDBACK_MAX_ADJUNTOS = 4
+FEEDBACK_BLOQUE = 64 * 1024
+FEEDBACK_TOTAL = 25 * 1024 * 1024
+# mime: (extensión, máximo por archivo, validar con Pillow)
+FEEDBACK_MIMES = {
+    "image/png": (".png", 5 * 1024 * 1024, True),
+    "image/jpeg": (".jpg", 5 * 1024 * 1024, True),
+    "image/webp": (".webp", 5 * 1024 * 1024, True),
+    "video/webm": (".webm", 15 * 1024 * 1024, False),
+    "video/mp4": (".mp4", 15 * 1024 * 1024, False),
+    "video/quicktime": (".mov", 15 * 1024 * 1024, False),
+}
+
+
+def _texto_truncado(valor: str | None, maximo: int) -> str:
+    return (valor or "").strip()[:maximo]
+
+
+def _nombre_saneado(nombre: str | None) -> str:
+    """Nombre original para mostrar y descargar: sin rutas ni controles.
+
+    Se conservan los últimos 200 caracteres para no perder la extensión cuando
+    el nombre es largo."""
+    base = os.path.basename((nombre or "").replace("\\", "/")).strip()
+    base = re.sub(r"[\x00-\x1f\x7f]", "", base)
+    return (base or "archivo")[-200:]
+
+
+def _version_app() -> str:
+    return _texto_truncado(
+        os.environ.get("VIE_APP_VERSION") or os.environ.get("RENDER_GIT_COMMIT") or "dev",
+        80,
+    )
+
+
+async def _leer_adjunto(archivo: UploadFile, maximo: int) -> bytes:
+    """Lee por bloques y corta en cuanto el archivo supera su límite."""
+    bloques = []
+    total = 0
+    while True:
+        bloque = await archivo.read(FEEDBACK_BLOQUE)
+        if not bloque:
+            return b"".join(bloques)
+        total += len(bloque)
+        if total > maximo:
+            raise HTTPException(
+                413,
+                f"El archivo supera el límite de {maximo // (1024 * 1024)} MB",
+            )
+        bloques.append(bloque)
+
+
+def _adjunto_feedback_dict(feedback: Feedback, adjunto: FeedbackAttachment) -> dict:
+    return {
+        "uuid": adjunto.uuid,
+        "filename": adjunto.filename,
+        "mime": adjunto.mime,
+        "size": adjunto.size,
+        "url": f"/api/feedback/{feedback.uuid}/adjunto/{adjunto.uuid}",
+    }
+
+
+def _feedback_dict(feedback: Feedback, conjunto: str | None) -> dict:
+    return {
+        "uuid": feedback.uuid,
+        "kind": feedback.kind,
+        "title": feedback.title,
+        "description": feedback.description,
+        "username": feedback.username,
+        "role": feedback.role,
+        "conjunto": conjunto,
+        "page_url": feedback.page_url,
+        "user_agent": feedback.user_agent,
+        "app_version": feedback.app_version,
+        "status": feedback.status,
+        "issue_number": feedback.issue_number,
+        "issue_url": feedback.issue_url,
+        "error": feedback.error,
+        "created_at": feedback.created_at.isoformat() if feedback.created_at else None,
+        "adjuntos": [
+            _adjunto_feedback_dict(feedback, adjunto) for adjunto in feedback.attachments
+        ],
+    }
+
+
+def _feedback_en_alcance(admin: User, feedback: Feedback) -> bool:
+    """Superadministrador ve todo; un admin solo su conjunto. Lo ajeno no existe."""
+    if admin.role == ROLE_SUPERADMIN:
+        return True
+    return feedback.conjunto_id is not None and feedback.conjunto_id == exigir_conjunto(admin)
+
+
+def _publicar_en_github(db: Session, feedback: Feedback) -> None:
+    """Publica y fija el estado final. Nunca deja que GitHub produzca un 500."""
+    try:
+        crear_issue(db, feedback)
+        db.commit()
+    except GithubNoConfigurado as error:
+        feedback.status = "pendiente"
+        feedback.error = truncar_error(str(error))
+        db.commit()
+    except GithubError as error:
+        db.rollback()
+        feedback.status = "error"
+        feedback.error = truncar_error(str(error))
+        db.commit()
+        log.warning("feedback_github_error uuid=%s", feedback.uuid)
+    except Exception:
+        db.rollback()
+        feedback.status = "error"
+        feedback.error = "Error inesperado al publicar en GitHub; el reporte quedó guardado"
+        db.commit()
+        log.exception("feedback_github_inesperado uuid=%s", feedback.uuid)
+
+
+@router.post("/feedback")
+async def crear_feedback(
+    request: Request,
+    kind: str = Form(...),
+    title: str = Form(...),
+    description: str = Form(...),
+    page_url: str = Form(""),
+    consentimiento: str = Form(""),
+    archivos: list[UploadFile] | None = File(None),
+    user: User = Depends(require_api(*ROLES, ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Guarda el reporte con sus adjuntos y luego intenta publicarlo en GitHub.
+
+    El consentimiento es obligatorio: el issue y los assets son públicos. Los
+    archivos se validan antes de escribir nada, así un rechazo no deja restos."""
+    hace_una_hora = utcnow() - timedelta(hours=1)
+    recientes = (
+        db.query(Feedback)
+        .filter(Feedback.user_id == user.id, Feedback.created_at >= hace_una_hora)
+        .count()
+    )
+    if recientes >= FEEDBACK_MAX_POR_HORA:
+        raise HTTPException(
+            429,
+            "Máximo 5 reportes por hora; espera un momento antes de enviar otro",
+        )
+
+    kind = (kind or "").strip().lower()
+    if kind not in FEEDBACK_KINDS:
+        raise HTTPException(400, "El tipo debe ser error, sugerencia u otro")
+    title = (title or "").strip()
+    if not 5 <= len(title) <= 160:
+        raise HTTPException(400, "El título debe tener entre 5 y 160 caracteres")
+    description = (description or "").strip()
+    if not 20 <= len(description) <= 6000:
+        raise HTTPException(400, "La descripción debe tener entre 20 y 6000 caracteres")
+    if (consentimiento or "").strip().lower() not in FEEDBACK_CONSENTIMIENTOS:
+        raise HTTPException(
+            400,
+            "Debes autorizar la publicación del reporte y sus adjuntos en GitHub",
+        )
+    if archivos and len(archivos) > FEEDBACK_MAX_ADJUNTOS:
+        raise HTTPException(
+            400, f"Máximo {FEEDBACK_MAX_ADJUNTOS} adjuntos por reporte"
+        )
+
+    preparados = []
+    total = 0
+    for archivo in archivos or []:
+        mime = (archivo.content_type or "").split(";")[0].strip().lower()
+        permitido = FEEDBACK_MIMES.get(mime)
+        if permitido is None:
+            raise HTTPException(
+                400,
+                "Tipo de archivo no permitido. Adjunta imágenes PNG, JPEG o WebP, "
+                "o videos WebM, MP4 o MOV",
+            )
+        extension, maximo, es_imagen = permitido
+        datos = await _leer_adjunto(archivo, maximo)
+        if not datos:
+            raise HTTPException(400, "Un adjunto llegó vacío")
+        total += len(datos)
+        if total > FEEDBACK_TOTAL:
+            raise HTTPException(413, "Los adjuntos superan el total de 25 MB")
+        if es_imagen:
+            try:
+                Image.open(io.BytesIO(datos)).verify()
+            except Exception as error:
+                raise HTTPException(400, "El archivo no es una imagen válida") from error
+        preparados.append((datos, mime, extension, _nombre_saneado(archivo.filename)))
+
+    feedback_uuid = str(uuid4())
+    feedback = Feedback(
+        uuid=feedback_uuid,
+        conjunto_id=user.conjunto_id,
+        user_id=user.id,
+        username=user.username,
+        role=user.role,
+        kind=kind,
+        title=title,
+        description=description,
+        page_url=_texto_truncado(page_url, 500),
+        user_agent=_texto_truncado(request.headers.get("user-agent"), 300),
+        app_version=_version_app(),
+        status="pendiente",
+    )
+    db.add(feedback)
+    db.flush()
+
+    directorio = directorio_adjuntos()
+    try:
+        directorio.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        db.rollback()
+        raise HTTPException(500, "No se pudo preparar la carpeta de adjuntos") from error
+
+    escritos = []
+    try:
+        for datos, mime, extension, nombre in preparados:
+            clave = secrets.token_hex(16) + extension
+            ruta = directorio / clave
+            ruta.write_bytes(datos)
+            escritos.append(ruta)
+            feedback.attachments.append(
+                FeedbackAttachment(
+                    uuid=str(uuid4()),
+                    filename=nombre,
+                    mime=mime,
+                    size=len(datos),
+                    storage_key=clave,
+                )
+            )
+        db.commit()
+    except Exception as error:
+        db.rollback()
+        for ruta in escritos:
+            ruta.unlink(missing_ok=True)
+        log.error(
+            "feedback_guardado_error uuid=%s tipo=%s",
+            feedback_uuid,
+            type(error).__name__,
+        )
+        if isinstance(error, OSError):
+            raise HTTPException(500, "No se pudieron guardar los adjuntos") from error
+        raise
+
+    _publicar_en_github(db, feedback)
+    log.info(
+        "feedback_creado uuid=%s usuario=%s rol=%s estado=%s adjuntos=%s",
+        feedback.uuid,
+        feedback.username,
+        feedback.role,
+        feedback.status,
+        len(feedback.attachments),
+    )
+    return {
+        "ok": True,
+        "uuid": feedback.uuid,
+        "estado": feedback.status,
+        "issue_url": feedback.issue_url,
+        "adjuntos": [
+            _adjunto_feedback_dict(feedback, adjunto)
+            for adjunto in feedback.attachments
+        ],
+    }
+
+
+@router.get("/admin/feedback")
+def listar_feedback(
+    admin: User = Depends(require_api("admin", ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Reportes del conjunto, el último primero; el superadministrador ve todo."""
+    consulta = db.query(Feedback).options(joinedload(Feedback.attachments))
+    if admin.role != ROLE_SUPERADMIN:
+        consulta = consulta.filter(Feedback.conjunto_id == exigir_conjunto(admin))
+    reportes = (
+        consulta.order_by(Feedback.created_at.desc(), Feedback.id.desc())
+        .limit(200)
+        .all()
+    )
+    ids = {reporte.conjunto_id for reporte in reportes if reporte.conjunto_id}
+    nombres = {}
+    if ids:
+        nombres = dict(
+            db.query(Conjunto.id, Conjunto.name).filter(Conjunto.id.in_(ids)).all()
+        )
+    return {
+        "ok": True,
+        "reportes": [
+            _feedback_dict(reporte, nombres.get(reporte.conjunto_id))
+            for reporte in reportes
+        ],
+    }
+
+
+@router.post("/admin/feedback/{uuid}/reintentar")
+def reintentar_feedback(
+    uuid: str,
+    admin: User = Depends(require_api("admin", ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Reintenta la publicación; los assets ya subidos no se duplican."""
+    feedback = (
+        db.query(Feedback)
+        .options(joinedload(Feedback.attachments))
+        .filter(Feedback.uuid == uuid)
+        .first()
+    )
+    if feedback is None or not _feedback_en_alcance(admin, feedback):
+        raise HTTPException(404, "Reporte no encontrado")
+    if feedback.status == "enviado":
+        return {
+            "ok": True,
+            "estado": feedback.status,
+            "issue_url": feedback.issue_url,
+            "error": feedback.error,
+        }
+    _publicar_en_github(db, feedback)
+    return {
+        "ok": True,
+        "estado": feedback.status,
+        "issue_url": feedback.issue_url,
+        "error": feedback.error,
+    }
+
+
+@router.get("/feedback/{uuid}/adjunto/{adjunto_uuid}")
+def descargar_adjunto_feedback(
+    uuid: str,
+    adjunto_uuid: str,
+    admin: User = Depends(require_api("admin", ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Descarga autenticada desde `VIE_FEEDBACK_DIR`, nunca desde `/static`."""
+    feedback = db.query(Feedback).filter(Feedback.uuid == uuid).first()
+    if feedback is None or not _feedback_en_alcance(admin, feedback):
+        raise HTTPException(404, "Reporte no encontrado")
+    adjunto = (
+        db.query(FeedbackAttachment)
+        .filter(
+            FeedbackAttachment.feedback_id == feedback.id,
+            FeedbackAttachment.uuid == adjunto_uuid,
+        )
+        .first()
+    )
+    if adjunto is None:
+        raise HTTPException(404, "Adjunto no encontrado")
+    base = directorio_adjuntos()
+    ruta = (base / adjunto.storage_key).resolve()
+    if ruta.parent != base or not ruta.is_file():
+        raise HTTPException(404, "Adjunto no encontrado")
+    return FileResponse(
+        ruta,
+        media_type=adjunto.mime,
+        filename=adjunto.filename,
+        content_disposition_type="inline",
+    )
