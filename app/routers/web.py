@@ -117,11 +117,11 @@ NAVEGACION = {
         ("inicio", "/admin", "Inicio"),
         ("cuentas", "/admin/cuentas", "Cuentas"),
         ("historial", "/admin/historial", "Historial"),
-        ("soporte", "/admin/soporte", "Soporte"),
+        ("soporte-admin", "/admin/soporte", "Soporte"),
     ],
     ROLE_SUPERADMIN: [
         ("plataforma", "/plataforma", "Plataforma"),
-        ("soporte", "/soporte", "Soporte"),
+        ("soporte", "/admin/soporte", "Soporte"),
     ],
 }
 
@@ -1219,10 +1219,13 @@ def admin_soporte_page(
     user: User = Depends(require_page("admin", ROLE_SUPERADMIN)),
 ):
     """Reportes del conjunto y estado de su publicación en GitHub."""
+    # La entrada del panel solo existe para administración; el superadministrador
+    # no tiene una pestaña propia para /admin/soporte y no debe marcar /soporte.
+    activa = "soporte-admin" if user.role == "admin" else ""
     return templates.TemplateResponse(
         request,
         "admin_soporte.html",
-        {"user": user, "tabs": nav_de(user.role, "soporte")},
+        {"user": user, "tabs": nav_de(user.role, activa)},
     )
 
 

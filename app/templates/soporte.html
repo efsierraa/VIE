@@ -7,7 +7,7 @@
  <p class="hint"><a href="/admin/soporte">Ver reportes de soporte</a></p>
  {% endif %}
 
-<form id="soporte-form" class="form card" novalidate>
+<form id="soporte-form" class="form card">
   <label>Tipo de reporte
     <select name="kind">
       <option value="error">Un error</option>
@@ -21,14 +21,14 @@
   <label>Descripción
     <textarea name="description" required minlength="20" maxlength="6000" placeholder="Qué estabas haciendo, qué esperabas y qué pasó."></textarea>
   </label>
-  <input type="hidden" name="page_url">
+  <input type="hidden" name="page_url" autocomplete="off">
 
   <div class="soporte-archivos-campo">
     <label for="soporte-archivos">Adjuntar imágenes o videos
       <input id="soporte-archivos" type="file" name="archivos" multiple accept="image/png,image/jpeg,image/webp,video/webm,video/mp4,video/quicktime">
     </label>
     <div class="row soporte-botones">
-      <input id="soporte-foto" class="soporte-campo-oculto" type="file" accept="image/*" capture="environment">
+      <input id="soporte-foto" class="solo-lector" type="file" accept="image/*" capture="environment">
       <label class="button secundario" for="soporte-foto">Tomar foto</label>
       <button type="button" id="soporte-grabar" class="secundario" hidden>Grabar pantalla</button>
       <button type="button" id="soporte-cancelar-grabacion" class="secundario" hidden>Cancelar grabación</button>
