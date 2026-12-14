@@ -1000,3 +1000,200 @@ a.github:hover { background: #000; }
   th, td { padding: 0.35rem 0.3rem; font-size: 0.82rem; }
   .form.inline { flex-direction: column; align-items: stretch; }
 }
+
+/* Soporte: formulario de reportes y panel de administración (issue #137) */
+.form textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.55rem 0.6rem;
+  font: inherit;
+  font-size: 1rem;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+  background: var(--superficie);
+  resize: vertical;
+  min-height: 7rem;
+}
+.form textarea:focus {
+  outline: 2px solid var(--verde);
+  border-color: var(--verde);
+}
+
+/* El input de la cámara sigue siendo enfocable: el botón visible es su etiqueta. */
+.form input.soporte-campo-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.form input.soporte-campo-oculto:focus-visible + .button {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
+}
+.soporte-botones label.button { flex: 1 1 10rem; margin-bottom: 0; }
+.soporte-botones button { flex: 1 1 10rem; }
+
+.soporte-consentimiento { margin-top: 0.5rem; }
+.soporte-privacidad { margin: 0.6rem 0 0.9rem; font-size: 0.9rem; }
+#soporte-error, #soporte-enviado { margin: 0 0 0.9rem; overflow-wrap: anywhere; }
+#soporte-error { white-space: pre-wrap; }
+
+/* Lista de adjuntos: una fila por archivo en el formulario; galería en el panel. */
+.soporte-adjuntos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+  padding: 0;
+  list-style: none;
+}
+.soporte-adjuntos:empty { display: none; }
+#soporte-adjuntos { flex-direction: column; }
+.soporte-adjunto {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+  background: var(--superficie);
+}
+.soporte-adjunto-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+.soporte-adjunto-info strong { font-weight: 600; overflow-wrap: anywhere; }
+.soporte-adjunto-info small { color: var(--gris-texto); }
+.soporte-adjunto button.small {
+  flex: none;
+  margin-right: 0;
+  padding: 0.35rem 0.6rem;
+  color: var(--error);
+  background: var(--superficie);
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+}
+#soporte-adjuntos .soporte-adjunto button.small:hover {
+  background: var(--error-suave);
+  color: var(--error);
+}
+.soporte-sin-vista {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--gris-texto);
+}
+.soporte-sin-vista a { color: var(--verde-oscuro); }
+.soporte-miniatura {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  max-width: 100%;
+  object-fit: cover;
+  border: 1px solid var(--gris-borde);
+  border-radius: 6px;
+  background: var(--gris-suave);
+}
+.soporte-video {
+  flex: none;
+  width: min(220px, 100%);
+  max-width: 100%;
+  max-height: 140px;
+  border-radius: 6px;
+  background: #000;
+}
+.soporte-adjunto figcaption {
+  font-size: 0.8rem;
+  color: var(--gris-texto);
+  overflow-wrap: anywhere;
+}
+.soporte-adjunto figcaption a { color: var(--verde-oscuro); }
+
+/* Reportes en administración */
+.card.soporte-reporte {
+  margin-bottom: 1rem;
+  overflow-wrap: anywhere;
+}
+.soporte-reporte-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.card.soporte-reporte h2 {
+  margin: 0.35rem 0;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.soporte-meta {
+  margin: 0 0 0.6rem;
+  font-size: 0.85rem;
+  color: var(--gris-texto);
+  overflow-wrap: anywhere;
+}
+.soporte-descripcion {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.soporte-fallo {
+  margin: 0.4rem 0;
+  font-size: 0.85rem;
+  color: var(--error);
+  overflow-wrap: anywhere;
+}
+.soporte-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+}
+.soporte-reporte .soporte-adjunto {
+  flex: 0 1 12rem;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: stretch;
+}
+.soporte-reporte .soporte-miniatura {
+  width: 100%;
+  height: 90px;
+}
+.soporte-reporte .soporte-video { width: 100%; }
+
+.chip.status-enviado { background: var(--ok-suave); color: var(--ok); }
+.chip.status-error { background: var(--error-suave); color: var(--error); }
+.chip.tipo-error { background: var(--error-suave); color: var(--error); }
+.chip.tipo-sugerencia { background: var(--info-suave); color: #1565c0; }
+.chip.tipo-otro { background: var(--gris-suave); color: #37474f; }
+
+/* 390 px: adjuntos en una columna y sin desbordamiento horizontal. */
+@media (max-width: 480px) {
+  #soporte-adjuntos .soporte-adjunto,
+  .soporte-reporte .soporte-adjunto {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .soporte-adjunto button.small { width: 100%; }
+  .soporte-miniatura,
+  .soporte-reporte .soporte-miniatura {
+    width: 100%;
+    height: 140px;
+    max-height: none;
+    object-fit: contain;
+  }
+  .soporte-video,
+  .soporte-reporte .soporte-video {
+    width: 100%;
+    max-height: 220px;
+  }
+}

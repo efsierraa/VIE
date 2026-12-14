@@ -1,0 +1,366 @@
+// Soporte: formulario de reportes con adjuntos, cámara y grabación de pantalla.
+// El formulario siempre se envía como multipart: los archivos viven en la lista
+// local y se agregan al FormData al enviar, sin depender de input.files.
+(() => {
+  const form = document.getElementById("soporte-form");
+  if (!form) return;
+
+  const MAX_ARCHIVOS = 4;
+  const PESO_COMPRESION = 5 * 1024 * 1024;
+  const LADO_MAXIMO = 1600;
+  const MAX_SEGUNDOS_GRABACION = 30;
+
+  const campoPagina = form.querySelector("input[name=page_url]");
+  const campoConsentimiento = form.querySelector("input[name=consentimiento]");
+  const entradaArchivos = document.getElementById("soporte-archivos");
+  const entradaFoto = document.getElementById("soporte-foto");
+  const lista = document.getElementById("soporte-adjuntos");
+  const cajaError = document.getElementById("soporte-error");
+  const cajaEnviado = document.getElementById("soporte-enviado");
+  const botonEnviar = document.getElementById("soporte-enviar");
+  const botonGrabar = document.getElementById("soporte-grabar");
+  const botonCancelar = document.getElementById("soporte-cancelar-grabacion");
+  const avisoGrabacion = document.getElementById("soporte-grabacion-aviso");
+
+  const adjuntos = [];
+
+  function formatearTamano(bytes) {
+    const numero = Number(bytes) || 0;
+    if (numero < 1024) return numero + " B";
+    if (numero < 1024 * 1024) return (numero / 1024).toFixed(1).replace(".", ",") + " KB";
+    return (numero / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
+  }
+
+  function mostrarError(problemas) {
+    cajaError.textContent = problemas.join(" ");
+    cajaError.hidden = false;
+  }
+
+  function limpiarError() {
+    cajaError.hidden = true;
+    cajaError.textContent = "";
+  }
+
+  function limpiarEnviado() {
+    cajaEnviado.hidden = true;
+    cajaEnviado.textContent = "";
+  }
+
+  function crearAdjunto(entrada) {
+    const item = document.createElement("li");
+    item.className = "soporte-adjunto";
+
+    if (entrada.archivo.type.startsWith("image/")) {
+      const miniatura = document.createElement("img");
+      miniatura.className = "soporte-miniatura";
+      miniatura.src = entrada.url;
+      miniatura.alt = "Vista previa de " + entrada.archivo.name;
+      miniatura.loading = "lazy";
+      item.append(miniatura);
+    } else if (entrada.archivo.type.startsWith("video/")) {
+      const video = document.createElement("video");
+      video.className = "soporte-video";
+      video.src = entrada.url;
+      video.controls = true;
+      video.preload = "metadata";
+      // La CSP actual bloquea blob: en media; si el navegador no puede
+      // previsualizar, el archivo se envía igual y se ofrece descargarlo.
+      video.addEventListener("error", () => {
+        const info = item.querySelector(".soporte-adjunto-info");
+        if (!info || info.querySelector(".soporte-sin-vista")) return;
+        const aviso = document.createElement("small");
+        aviso.className = "soporte-sin-vista";
+        const enlace = document.createElement("a");
+        enlace.href = entrada.url;
+        enlace.download = entrada.archivo.name;
+        enlace.textContent = "Descargar video";
+        aviso.append("Vista previa no disponible. ", enlace);
+        info.append(aviso);
+      });
+      item.append(video);
+    }
+
+    const info = document.createElement("div");
+    info.className = "soporte-adjunto-info";
+    const nombre = document.createElement("strong");
+    nombre.textContent = entrada.archivo.name;
+    const tamano = document.createElement("small");
+    tamano.textContent = formatearTamano(entrada.archivo.size);
+    info.append(nombre, tamano);
+    item.append(info);
+
+    const quitar = document.createElement("button");
+    quitar.type = "button";
+    quitar.className = "small danger";
+    quitar.textContent = "Quitar";
+    quitar.addEventListener("click", () => quitarAdjunto(entrada));
+    item.append(quitar);
+
+    return item;
+  }
+
+  function quitarAdjunto(entrada) {
+    const indice = adjuntos.indexOf(entrada);
+    if (indice >= 0) adjuntos.splice(indice, 1);
+    if (entrada.nodo && entrada.nodo.parentNode) entrada.nodo.parentNode.removeChild(entrada.nodo);
+    if (entrada.url) URL.revokeObjectURL(entrada.url);
+    if (!adjuntos.length) limpiarError();
+  }
+
+  function vaciarAdjuntos() {
+    while (adjuntos.length) quitarAdjunto(adjuntos[adjuntos.length - 1]);
+  }
+
+  function agregarArchivos(nuevos) {
+    const rechazados = [];
+    for (const archivo of nuevos) {
+      if (adjuntos.length >= MAX_ARCHIVOS) {
+        rechazados.push(archivo.name);
+        continue;
+      }
+      const entrada = {archivo, url: URL.createObjectURL(archivo), nodo: null};
+      entrada.nodo = crearAdjunto(entrada);
+      adjuntos.push(entrada);
+      lista.append(entrada.nodo);
+    }
+    if (rechazados.length) {
+      mostrarError([
+        "Máximo " + MAX_ARCHIVOS + " archivos por reporte. No se agregó: " + rechazados.join(", ") + ".",
+      ]);
+    }
+  }
+
+  function alElegirArchivos(evento) {
+    const elegidos = Array.from(evento.target.files || []);
+    if (elegidos.length) agregarArchivos(elegidos);
+    evento.target.value = "";
+  }
+
+  if (entradaArchivos) entradaArchivos.addEventListener("change", alElegirArchivos);
+  if (entradaFoto) entradaFoto.addEventListener("change", alElegirArchivos);
+
+  // Una imagen de más de 5 MB se reduce en el navegador; si algo falla se
+  // envía la original para no perder la evidencia.
+  async function comprimirImagen(archivo) {
+    const mapa = await createImageBitmap(archivo);
+    const escala = Math.min(1, LADO_MAXIMO / Math.max(mapa.width, mapa.height));
+    const ancho = Math.max(1, Math.round(mapa.width * escala));
+    const alto = Math.max(1, Math.round(mapa.height * escala));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = ancho;
+    lienzo.height = alto;
+    const contexto = lienzo.getContext("2d");
+    contexto.fillStyle = "#fff";
+    contexto.fillRect(0, 0, ancho, alto);
+    contexto.drawImage(mapa, 0, 0, ancho, alto);
+    if (typeof mapa.close === "function") mapa.close();
+    const reducido = await new Promise((resolver) => lienzo.toBlob(resolver, "image/jpeg", 0.85));
+    if (!reducido) return archivo;
+    const nombre = archivo.name.replace(/\.[^.]+$/, "") + ".jpg";
+    return new File([reducido], nombre, {type: "image/jpeg", lastModified: Date.now()});
+  }
+
+  async function archivoPreparado(archivo) {
+    if (!archivo.type.startsWith("image/") || archivo.size <= PESO_COMPRESION) return archivo;
+    try {
+      return await comprimirImagen(archivo);
+    } catch {
+      return archivo;
+    }
+  }
+
+  function mostrarEnviado(datos) {
+    limpiarEnviado();
+    const mensaje = document.createElement("span");
+    mensaje.textContent = datos.estado === "enviado"
+      ? "Reporte enviado."
+      : "Reporte guardado. Administración lo enviará a GitHub.";
+    cajaEnviado.append(mensaje);
+    if (datos.issue_url) {
+      cajaEnviado.append(document.createTextNode(" "));
+      const enlace = document.createElement("a");
+      enlace.href = datos.issue_url;
+      enlace.target = "_blank";
+      enlace.rel = "noopener";
+      enlace.textContent = "Ver issue";
+      cajaEnviado.append(enlace);
+    }
+    cajaEnviado.hidden = false;
+    irAlResultado(cajaEnviado);
+  }
+
+  // --- Grabación de pantalla ------------------------------------------------
+
+  const puedeGrabar = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && window.MediaRecorder);
+  if (puedeGrabar && botonGrabar) botonGrabar.hidden = false;
+
+  let grabador = null;
+  let flujoPantalla = null;
+  let trozos = [];
+  let temporizador = null;
+  let segundos = 0;
+  let descartarGrabacion = false;
+
+  function tipoGrabacion() {
+    const tipos = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+    return tipos.find((tipo) => window.MediaRecorder.isTypeSupported(tipo)) || "";
+  }
+
+  function detenerFlujo() {
+    if (flujoPantalla) flujoPantalla.getTracks().forEach((pista) => pista.stop());
+    flujoPantalla = null;
+  }
+
+  function actualizarAvisoGrabacion() {
+    if (grabador && grabador.state === "recording") {
+      avisoGrabacion.hidden = false;
+      avisoGrabacion.textContent = "Grabando pantalla: " + segundos + " s de " + MAX_SEGUNDOS_GRABACION + " s.";
+    }
+  }
+
+  function pararGrabacion() {
+    if (grabador && grabador.state !== "inactive") grabador.stop();
+  }
+
+  function restaurarBotonGrabar() {
+    botonGrabar.textContent = "Grabar pantalla";
+    botonGrabar.disabled = false;
+    botonCancelar.hidden = true;
+  }
+
+  async function iniciarGrabacion() {
+    avisoGrabacion.hidden = true;
+    avisoGrabacion.textContent = "";
+    try {
+      flujoPantalla = await navigator.mediaDevices.getDisplayMedia({video: true, audio: false});
+    } catch {
+      avisoGrabacion.hidden = false;
+      avisoGrabacion.textContent = "No se grabó: el navegador no dio permiso para compartir la pantalla.";
+      return;
+    }
+
+    trozos = [];
+    descartarGrabacion = false;
+    try {
+      const tipo = tipoGrabacion();
+      grabador = new MediaRecorder(flujoPantalla, tipo ? {mimeType: tipo} : undefined);
+    } catch {
+      detenerFlujo();
+      grabador = null;
+      avisoGrabacion.hidden = false;
+      avisoGrabacion.textContent = "Este navegador no puede grabar la pantalla.";
+      return;
+    }
+
+    grabador.addEventListener("dataavailable", (evento) => {
+      if (evento.data && evento.data.size) trozos.push(evento.data);
+    });
+    grabador.addEventListener("stop", () => {
+      clearInterval(temporizador);
+      temporizador = null;
+      detenerFlujo();
+      const tipoSalida = grabador && grabador.mimeType ? grabador.mimeType.split(";")[0] : "video/webm";
+      const grabacion = new Blob(trozos, {type: tipoSalida});
+      trozos = [];
+      grabador = null;
+      avisoGrabacion.hidden = true;
+      avisoGrabacion.textContent = "";
+      restaurarBotonGrabar();
+      if (!descartarGrabacion && grabacion.size) {
+        const marca = new Date().toISOString().replace(/[:.]/g, "-");
+        agregarArchivos([
+          new File([grabacion], "pantalla-" + marca + ".webm", {type: "video/webm", lastModified: Date.now()}),
+        ]);
+      }
+      descartarGrabacion = false;
+    });
+    flujoPantalla.getVideoTracks().forEach((pista) => pista.addEventListener("ended", pararGrabacion));
+
+    grabador.start(1000);
+    segundos = 0;
+    botonGrabar.textContent = "Detener y adjuntar";
+    botonCancelar.hidden = false;
+    actualizarAvisoGrabacion();
+    temporizador = setInterval(() => {
+      segundos += 1;
+      if (segundos >= MAX_SEGUNDOS_GRABACION) {
+        pararGrabacion();
+        return;
+      }
+      actualizarAvisoGrabacion();
+    }, 1000);
+  }
+
+  if (puedeGrabar) {
+    botonGrabar.addEventListener("click", () => {
+      if (grabador && grabador.state !== "inactive") {
+        pararGrabacion();
+        return;
+      }
+      iniciarGrabacion().catch(() => {
+        detenerFlujo();
+        grabador = null;
+        restaurarBotonGrabar();
+        avisoGrabacion.hidden = false;
+        avisoGrabacion.textContent = "No se pudo iniciar la grabación.";
+      });
+    });
+    botonCancelar.addEventListener("click", () => {
+      descartarGrabacion = true;
+      pararGrabacion();
+    });
+  }
+
+  // --- Envío ----------------------------------------------------------------
+
+  form.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    limpiarEnviado();
+
+    const titulo = form.querySelector("input[name=title]").value.trim();
+    const descripcion = form.querySelector("textarea[name=description]").value.trim();
+    const problemas = [];
+    if (titulo.length < 5) problemas.push("El título necesita al menos 5 caracteres.");
+    if (titulo.length > 160) problemas.push("El título no puede pasar de 160 caracteres.");
+    if (descripcion.length < 20) problemas.push("La descripción necesita al menos 20 caracteres.");
+    if (descripcion.length > 6000) problemas.push("La descripción no puede pasar de 6000 caracteres.");
+    if (!campoConsentimiento.checked) problemas.push("Marca la casilla de consentimiento para publicar el reporte.");
+    if (problemas.length) {
+      mostrarError(problemas);
+      return;
+    }
+    limpiarError();
+
+    campoPagina.value = location.pathname + location.search;
+    const etiquetaEnviar = botonEnviar.textContent;
+    botonEnviar.disabled = true;
+    botonEnviar.textContent = "Enviando…";
+    try {
+      const datos = new FormData();
+      datos.append("kind", form.querySelector("select[name=kind]").value);
+      datos.append("title", titulo);
+      datos.append("description", descripcion);
+      datos.append("page_url", campoPagina.value);
+      datos.append("consentimiento", "1");
+      for (const entrada of adjuntos) {
+        const archivo = await archivoPreparado(entrada.archivo);
+        datos.append("archivos", archivo, archivo.name);
+      }
+
+      const respuesta = await fetch("/api/feedback", {method: "POST", body: datos});
+      const cuerpo = await leerJson(respuesta);
+      if (!respuesta.ok || !cuerpo.ok) {
+        alert(cuerpo.detail || "No se pudo enviar el reporte.");
+        return;
+      }
+      form.reset();
+      vaciarAdjuntos();
+      mostrarEnviado(cuerpo);
+    } catch {
+      alert("No se pudo enviar el reporte. " + AVISO_SIN_CONEXION);
+    } finally {
+      botonEnviar.disabled = false;
+      botonEnviar.textContent = etiquetaEnviar;
+    }
+  });
+})();
