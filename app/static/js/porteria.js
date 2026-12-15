@@ -51,6 +51,7 @@ const MS_ESPERA_ZOOM = 3000;
 // Niveles medidos con la guía de ensayo JTC000282490061: 1,5× y 2× leen;
 // 3× corta el código en docs/qa/zoom-digital-162/README.md.
 const NIVELES_ZOOM_DIGITAL = Object.freeze([1, 1.5, 2]);
+const NIVELES_ZOOM_DIGITAL_TEXTO = JSON.stringify(NIVELES_ZOOM_DIGITAL);
 
 function esNumeroFinitoZoom(valor) {
   return typeof valor === "number" && Number.isFinite(valor);
@@ -114,12 +115,14 @@ function pistaZoomDe(visor) {
 function aplicarZoomDigitalCaja(caja, valor) {
   if (!caja) return;
   const nivel = esNumeroFinitoZoom(valor) && valor > 1 ? valor : 1;
-  if (caja.dataset.zoomModo === "digital" && Number(caja.dataset.zoomNivel) === nivel) return;
+  if (caja.dataset.zoomModo === "digital"
+    && Number(caja.dataset.zoomNivel) === nivel
+    && caja.dataset.zoomNiveles === NIVELES_ZOOM_DIGITAL_TEXTO) return;
   // En modo digital con 1× se conservan data-zoom-nivel y --zoom-digital en 1
   // para distinguir «digital en 1×» de «sin zoom» y no heredar una escala previa.
   caja.dataset.zoomModo = "digital";
   caja.dataset.zoomNivel = String(nivel);
-  caja.dataset.zoomNiveles = JSON.stringify(NIVELES_ZOOM_DIGITAL);
+  caja.dataset.zoomNiveles = NIVELES_ZOOM_DIGITAL_TEXTO;
   caja.style.setProperty("--zoom-digital", String(nivel));
 }
 
@@ -229,9 +232,11 @@ function ocultarZoomCamara(visor) {
   ocultarControlZoom(controlZoomDe(visor));
 }
 
-function mostrarControlZoom(control, caja, modo, niveles) {
+function mostrarControlZoom(control, caja, modo, niveles, nivelInicialNativo = null) {
   if (!Array.isArray(niveles) || !niveles.length) return;
-  const nivelInicial = modo === "digital" && niveles.includes(1) ? 1 : niveles[0];
+  const nivelInicial = modo === "digital"
+    ? (niveles.includes(1) ? 1 : niveles[0])
+    : (niveles.includes(nivelInicialNativo) ? nivelInicialNativo : niveles[0]);
   const indiceInicial = Math.max(0, niveles.indexOf(nivelInicial));
   control.dataset.modo = modo;
   control.dataset.niveles = JSON.stringify(niveles);
@@ -266,7 +271,7 @@ function activarZoomCamara(visor) {
     } catch (err) {
       // Una pista que no permite consultar sus capacidades se trata como sin
       // zoom nativo: el visor conserva el zoom digital en vez de quedarse mudo.
-      console.error("capacidades de zoom de la cámara:", err);
+      console.warn("capacidades de zoom de la cámara:", err);
     }
     const zoom = capacidades && capacidades.zoom;
     if (zoom && typeof zoom === "object" && esNumeroFinitoZoom(zoom.max)) {
@@ -277,7 +282,7 @@ function activarZoomCamara(visor) {
         const niveles = calcularNivelesZoom(zoom, base);
         if (niveles.length >= 2) {
           limpiarZoomDigitalCaja(caja);
-          mostrarControlZoom(control, caja, "nativo", niveles);
+          mostrarControlZoom(control, caja, "nativo", niveles, base);
           return;
         }
       }

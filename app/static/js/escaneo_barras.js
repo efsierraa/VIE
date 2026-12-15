@@ -762,6 +762,7 @@
       estado.candidato = null;
       estado.aciertos += 1;
       respuesta.valor = crudo;
+      respuesta.error = null;
       respuesta.motivo = "lectura";
       respuesta.confirmando = false;
       return respuesta;
