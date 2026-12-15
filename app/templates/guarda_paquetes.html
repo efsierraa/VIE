@@ -22,7 +22,7 @@
     <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
     {{ zoom_camara() }}
   </div>
-  <p class="hint">Apunta la cámara al código de barras de la etiqueta. Si no puede, digita la guía y pulsa Continuar.</p>
+  <p class="hint">Apunta la cámara al código de barras de la etiqueta. El escáner mejora automáticamente imágenes borrosas o con poco contraste. Si aun así no puede, digita la guía y pulsa Continuar.</p>
   <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
   <div id="escaner-acciones" class="hidden">
     <p>Guía: <strong id="escaner-guia-texto"></strong></p>
@@ -229,6 +229,7 @@
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
-<script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
-<script src="{{ estatico('/static/js/guarda_paquetes.js') }}" defer></script>
+ <script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
+ <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
+ <script src="{{ estatico('/static/js/guarda_paquetes.js') }}" defer></script>
 {% endblock %}

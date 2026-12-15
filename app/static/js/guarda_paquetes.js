@@ -97,12 +97,14 @@ if (pkgFotoCamara) {
 const FORMATOS_GUIA = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "qr_code"];
 let guiaStream = null;
 let guiaDetector = null;
+let guiaLector = null;
 let guiaTimer = null;
 
 function detenerCamaraGuia() {
   ocultarZoomCamara("#reader-guia");
   if (guiaTimer) { clearInterval(guiaTimer); guiaTimer = null; }
   guiaDetector = null;
+  guiaLector = null;
   if (guiaStream) {
     guiaStream.getTracks().forEach(track => track.stop());
     guiaStream = null;
@@ -308,8 +310,13 @@ async function iniciarCamaraGuia() {
       return;
     }
     guiaDetector = new BarcodeDetector({formats: formatos});
+    if (!window.EscaneoBarras) {
+      guiaDetector = null;
+      alert("No se pudo cargar el lector de códigos de barras. Digita el número de guía.");
+      return;
+    }
     guiaStream = await navigator.mediaDevices.getUserMedia({
-      video: {facingMode: "environment"},
+      video: {facingMode: "environment", width: {ideal: 1920}, height: {ideal: 1080}},
       audio: false,
     });
     const video = document.createElement("video");
@@ -325,12 +332,12 @@ async function iniciarCamaraGuia() {
     document.getElementById("btn-cam-guia").disabled = true;
     document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "true");
     document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
+    guiaLector = window.EscaneoBarras.crearLector({video, detector: guiaDetector});
     guiaTimer = setInterval(async () => {
-      if (!guiaDetector || video.readyState < 2) return;
-      try {
-        const codigos = await guiaDetector.detect(video);
-        if (codigos.length && codigos[0].rawValue) mostrarOpcionesGuia(codigos[0].rawValue, {desdeCamara: true});
-      } catch (err) {}
+      const lector = guiaLector;
+      if (!lector || video.readyState < 2) return;
+      const valor = await lector.detectar();
+      if (valor && guiaLector === lector) mostrarOpcionesGuia(valor, {desdeCamara: true});
     }, 150);
   } catch (err) {
     console.error("cámara de guía:", err);

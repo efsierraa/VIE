@@ -93,6 +93,10 @@ Es probablemente la función de mayor utilidad en el día a día: recepción con
 al residente con QR de reclamo, entrega verificada y confirmación. Sin cuadernos ni
 llamadas.
 
+El escáner de la guía mejora la imagen en el navegador —escala, contraste, enfoque y
+umbral adaptativo— para leer etiquetas borrosas o de baja impresión. Detalle en
+[docs/escaneo-barras.md](docs/escaneo-barras.md).
+
 1. Llega un paquete. El **guarda** empieza en **Escanea la guía**, la primera tarjeta de
    `/guarda/paquetes`. Escanea el **código de barras** de la etiqueta (Code128, EAN-13 o
    QR) o digita el **número de guía** y pulsa **Continuar**; es opcional.
