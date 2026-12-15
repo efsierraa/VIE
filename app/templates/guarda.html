@@ -4,6 +4,7 @@
 {% block title %}Ingresos — Portería — VIE{% endblock %}
 {% block content %}
 <h1>Portería</h1>
+<p id="aviso-camara" class="alert alerta hidden" role="status" aria-live="polite"></p>
 <section class="card">
   <div class="row mode-row">
     <button id="mode-entrada" class="mode active" type="button">Entrada</button>
@@ -160,6 +161,12 @@
     <a id="pase-descargar" class="button" download="pase-vie.png">Descargar QR</a>
   </div>
 </section>
+{% include "_configuracion_camara.html" %}
+{% endblock %}
+
+{% block menu_extra %}
+<hr class="menu-separador">
+<button type="button" class="menu-accion" data-abrir-config-camara aria-haspopup="dialog" aria-controls="dialogo-config-camara">Configuración de cámara</button>
 {% endblock %}
 
 {% block scripts %}

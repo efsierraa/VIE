@@ -268,13 +268,26 @@ function procesarDestinoPendiente() {
 if (document.readyState === "loading") window.addEventListener("load", procesarDestinoPendiente, {once: true});
 else procesarDestinoPendiente();
 
-// Cerrar el menú flotante al tocar fuera de él
-document.addEventListener("click", (e) => {
+// Menú flotante: el botón hamburguesa alterna el panel; se cierra al tocar fuera.
+function cerrarMenuFlotante() {
   const menu = document.querySelector(".menu-flotante");
-  if (menu && !menu.contains(e.target)) {
-    const toggle = document.getElementById("menu-toggle");
-    if (toggle) toggle.checked = false;
+  if (!menu) return;
+  menu.classList.remove("abierto");
+  const toggle = document.getElementById("menu-toggle");
+  if (toggle) toggle.setAttribute("aria-expanded", "false");
+}
+
+document.addEventListener("click", (e) => {
+  const toggle = e.target instanceof Element ? e.target.closest("#menu-toggle") : null;
+  if (toggle) {
+    const menu = toggle.closest(".menu-flotante");
+    const abrir = !menu.classList.contains("abierto");
+    menu.classList.toggle("abierto", abrir);
+    toggle.setAttribute("aria-expanded", String(abrir));
+    return;
   }
+  const menu = document.querySelector(".menu-flotante");
+  if (menu && !menu.contains(e.target)) cerrarMenuFlotante();
 });
 
 // Cerrar tarjetas: botón ✕ (esquina superior derecha) y tecla Esc
@@ -298,6 +311,13 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   // Escape lo consume el diálogo abierto; las tarjetas del fondo no se tocan.
   if (document.querySelector("dialog[open]")) return;
+  const menu = document.querySelector(".menu-flotante.abierto");
+  if (menu) {
+    cerrarMenuFlotante();
+    const toggle = document.getElementById("menu-toggle");
+    if (toggle) toggle.focus();
+    return;
+  }
   document.querySelectorAll(".card:not(.hidden)").forEach((card) => {
     if (card.querySelector("[data-cerrar]")) cerrarTarjeta(card);
   });
