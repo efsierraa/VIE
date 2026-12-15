@@ -281,6 +281,7 @@ document.addEventListener("click", (e) => {
   const toggle = e.target instanceof Element ? e.target.closest("#menu-toggle") : null;
   if (toggle) {
     const menu = toggle.closest(".menu-flotante");
+    if (!menu) return;
     const abrir = !menu.classList.contains("abierto");
     menu.classList.toggle("abierto", abrir);
     toggle.setAttribute("aria-expanded", String(abrir));

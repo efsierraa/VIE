@@ -46,6 +46,7 @@ function liberarVideo(destino) {
 const CLAVE_CAMARA_PORTERIA = "vie_camara_id";
 const AVISO_CAMARA_AUTOMATICA = "La cámara guardada no está disponible. Se usó la cámara automática.";
 let generacionCamaras = 0;
+let ultimoDisparadorCamara = null;
 
 function leerCamaraGuardada() {
   try {
@@ -67,8 +68,8 @@ function guardarCamaraSeleccionada(deviceId) {
   }
 }
 
-function restriccionesVideoCamara(opciones = {}, usarAutomatica = false) {
-  const id = usarAutomatica ? "" : leerCamaraGuardada();
+function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
+  const id = usarAutomatica ? "" : (idCamara === null ? leerCamaraGuardada() : idCamara);
   if (id) return { deviceId: { exact: id }, ...opciones };
   return { facingMode: "environment", ...opciones };
 }
@@ -85,37 +86,57 @@ function esErrorCamaraNoDisponible(err) {
 async function iniciarConCamaraSeleccionada(iniciar, opciones = {}) {
   const id = leerCamaraGuardada();
   try {
-    return { resultado: await iniciar(restriccionesVideoCamara(opciones)), aviso: "" };
+    return { resultado: await iniciar(restriccionesVideoCamara(opciones, false, id)), aviso: "" };
   } catch (err) {
     if (!id || !esErrorCamaraNoDisponible(err)) throw err;
     console.warn("cámara seleccionada no disponible; se usa la automática:", err);
     return {
-      resultado: await iniciar(restriccionesVideoCamara(opciones, true)),
+      resultado: await iniciar(restriccionesVideoCamara(opciones, true, id)),
       aviso: AVISO_CAMARA_AUTOMATICA,
     };
+  }
+}
+
+function limpiarEscanerQr(escaner) {
+  if (!escaner) return;
+  try {
+    escaner.clear();
+  } catch (limpiarErr) {
+    console.error("limpiar escáner fallido:", limpiarErr);
   }
 }
 
 async function iniciarEscanerQrConRespaldo(contenedorId, configuracion, alEscanear, asignarEscaner) {
   const crear = () => new Html5Qrcode(contenedorId);
   const id = leerCamaraGuardada();
-  let escaner = crear();
-  asignarEscaner(escaner);
+  const iniciar = async (restricciones) => {
+    const escaner = crear();
+    try {
+      await escaner.start(restricciones, configuracion, alEscanear);
+      return escaner;
+    } catch (err) {
+      limpiarEscanerQr(escaner);
+      throw err;
+    }
+  };
   try {
-    await escaner.start(restriccionesVideoCamara(), configuracion, alEscanear);
+    const escaner = await iniciar(restriccionesVideoCamara({}, false, id));
+    asignarEscaner(escaner);
     return { escaner, aviso: "" };
   } catch (err) {
-    if (!id || !esErrorCamaraNoDisponible(err)) throw err;
+    if (!id || !esErrorCamaraNoDisponible(err)) {
+      asignarEscaner(null);
+      throw err;
+    }
     console.warn("cámara seleccionada no disponible; se usa la automática:", err);
     try {
-      escaner.clear();
-    } catch (limpiarErr) {
-      console.error("limpiar escáner fallido:", limpiarErr);
+      const escaner = await iniciar(restriccionesVideoCamara({}, true, id));
+      asignarEscaner(escaner);
+      return { escaner, aviso: AVISO_CAMARA_AUTOMATICA };
+    } catch (err2) {
+      asignarEscaner(null);
+      throw err2;
     }
-    escaner = crear();
-    asignarEscaner(escaner);
-    await escaner.start(restriccionesVideoCamara({}, true), configuracion, alEscanear);
-    return { escaner, aviso: AVISO_CAMARA_AUTOMATICA };
   }
 }
 
@@ -123,7 +144,6 @@ function ocultarAvisoCamara() {
   const aviso = document.getElementById("aviso-camara");
   if (!aviso) return;
   aviso.textContent = "";
-  aviso.classList.add("hidden");
   aviso.hidden = true;
 }
 
@@ -131,7 +151,6 @@ function mostrarAvisoCamara(texto) {
   const aviso = document.getElementById("aviso-camara");
   if (!aviso || !texto) return;
   aviso.textContent = texto;
-  aviso.classList.remove("hidden");
   aviso.hidden = false;
 }
 
@@ -145,7 +164,6 @@ function avisoConfigCamara(texto, esError = false) {
   if (!aviso) return;
   aviso.textContent = texto || "";
   aviso.hidden = !texto;
-  aviso.classList.toggle("hidden", !texto);
   aviso.classList.toggle("error", Boolean(texto && esError));
   aviso.classList.toggle("alerta", Boolean(texto && !esError));
 }
@@ -184,7 +202,7 @@ function pintarListaCamaras(camaras) {
 
 async function cargarCamarasConfig(trasPermiso = false) {
   const dialogo = document.getElementById("dialogo-config-camara");
-  if (!dialogo) return;
+  if (!dialogo || !dialogo.open) return;
   const generacion = ++generacionCamaras;
   const form = document.getElementById("config-camara-form");
   const select = document.getElementById("config-camara-select");
@@ -199,7 +217,6 @@ async function cargarCamarasConfig(trasPermiso = false) {
   if (guardar) guardar.disabled = true;
   if (permitir) {
     permitir.hidden = true;
-    permitir.classList.add("hidden");
     permitir.disabled = false;
     permitir.textContent = "Permitir cámara";
     delete permitir.dataset.accion;
@@ -222,7 +239,6 @@ async function cargarCamarasConfig(trasPermiso = false) {
       permitir.textContent = "Reintentar";
       permitir.dataset.accion = "reintentar";
       permitir.hidden = false;
-      permitir.classList.remove("hidden");
     }
     if (form) form.setAttribute("aria-busy", "false");
     return;
@@ -232,7 +248,6 @@ async function cargarCamarasConfig(trasPermiso = false) {
   const faltaPermiso = !info.hayDispositivos || info.hayEtiquetasVacias;
   if (permitir && faltaPermiso && !(trasPermiso && !info.hayDispositivos)) {
     permitir.hidden = false;
-    permitir.classList.remove("hidden");
   }
   if (!info.hayDispositivos) {
     estadoConfigCamara(trasPermiso
@@ -300,14 +315,20 @@ function inicializarConfiguracionCamara() {
           cargarCamarasConfig();
           return;
         }
+        const generacion = generacionCamaras;
         permitir.disabled = true;
         estadoConfigCamara("Permitiendo acceso a la cámara…");
         avisoConfigCamara("");
         try {
           const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          if (generacion !== generacionCamaras || !dialogo.open) {
+            stream.getTracks().forEach(track => track.stop());
+            return;
+          }
           stream.getTracks().forEach(track => track.stop());
           await cargarCamarasConfig(true);
         } catch (err) {
+          if (generacion !== generacionCamaras || !dialogo.open) return;
           console.error("permiso de cámara:", err);
           const nombre = err && err.name ? err.name : "";
           if (nombre === "NotAllowedError" || nombre === "SecurityError") {
@@ -315,7 +336,6 @@ function inicializarConfiguracionCamara() {
           } else if (nombre === "NotFoundError") {
             estadoConfigCamara("No se encontró ninguna cámara en este dispositivo.");
             permitir.hidden = true;
-            permitir.classList.add("hidden");
             const selectCamara = document.getElementById("config-camara-select");
             if (selectCamara) selectCamara.disabled = true;
             const guardarCamara = document.getElementById("config-camara-guardar");
@@ -338,13 +358,20 @@ function inicializarConfiguracionCamara() {
     dialogo.addEventListener("close", () => {
       generacionCamaras += 1;
       dialogo.dataset.focoListo = "0";
-      const toggle = document.getElementById("menu-toggle");
-      if (toggle) toggle.focus();
+      const disparador = ultimoDisparadorCamara;
+      ultimoDisparadorCamara = null;
+      if (disparador && disparador.isConnected && disparador.offsetParent !== null) {
+        disparador.focus();
+      } else {
+        const toggle = document.getElementById("menu-toggle");
+        if (toggle) toggle.focus();
+      }
     });
   }
   document.addEventListener("click", (e) => {
     const boton = e.target instanceof Element ? e.target.closest("[data-abrir-config-camara]") : null;
     if (!boton) return;
+    ultimoDisparadorCamara = boton;
     abrirConfiguracionCamara();
   });
   if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === "function") {
