@@ -755,24 +755,21 @@
         estado.intentos += 1;
         const ahora = Date.now();
         const anterior = estado.candidato;
-        if (anterior) {
-          if (ahora - anterior.visto > VIGENCIA_CANDIDATO_MS) {
+        const vigente = anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS;
+        if (vigente && confirmarCandidato(anterior)) {
+          // `inicio` marca el comienzo de la ventana de 600 ms y no se refresca;
+          // `visto` guarda la última confirmación para controlar la vigencia.
+          anterior.visto = ahora;
+          if (ahora - anterior.inicio >= ESTABILIDAD_CANDIDATO_MS) {
             estado.candidato = null;
-          } else if (confirmarCandidato(anterior)) {
-            anterior.visto = ahora;
-            if (ahora - anterior.encontrado >= ESTABILIDAD_CANDIDATO_MS) {
-              estado.candidato = null;
-              estado.ultimoError = null;
-              estado.aciertos += 1;
-              respuesta.valor = anterior.texto;
-              respuesta.motivo = "lectura";
-              return respuesta;
-            }
-            respuesta.confirmando = true;
+            estado.ultimoError = null;
+            estado.aciertos += 1;
+            respuesta.valor = anterior.texto;
+            respuesta.motivo = "lectura";
             return respuesta;
-          } else {
-            estado.candidato = null;
           }
+          respuesta.confirmando = true;
+          return respuesta;
         }
         const escaneo = escanear();
         if (estado.generacion !== generacion) {
@@ -782,17 +779,35 @@
         }
         if (escaneo.candidato) {
           estado.ultimoError = null;
-          estado.candidato = {
-            texto: escaneo.candidato.texto,
-            fila: escaneo.candidato.fila,
-            modo: escaneo.candidato.modo,
-            radio: escaneo.candidato.radio,
-            factor: escaneo.candidato.factor,
-            visto: ahora,
-            encontrado: ahora,
-          };
+          const registro = escaneo.candidato;
+          const candidato = vigente && anterior.texto === registro.texto
+            ? anterior
+            : {
+              texto: registro.texto,
+              fila: registro.fila,
+              modo: registro.modo,
+              radio: registro.radio,
+              factor: registro.factor,
+              visto: ahora,
+              inicio: ahora,
+            };
+          candidato.fila = registro.fila;
+          candidato.modo = registro.modo;
+          candidato.radio = registro.radio;
+          candidato.factor = registro.factor;
+          candidato.visto = ahora;
+          estado.candidato = candidato;
+          if (ahora - candidato.inicio >= ESTABILIDAD_CANDIDATO_MS) {
+            estado.candidato = null;
+            estado.aciertos += 1;
+            respuesta.valor = registro.texto;
+            respuesta.motivo = "lectura";
+            return respuesta;
+          }
           respuesta.confirmando = true;
+          return respuesta;
         }
+        estado.candidato = null;  // no se confirmó y el cuadro ya no lo contiene
         return respuesta;
       } catch (err) {
         estado.candidato = null;

@@ -95,7 +95,8 @@ El estado vive en `data-estado` del indicador `#indicador-guia` y de su envoltur
 `#vista-camara-guia`; el texto se anuncia con `role="status"`. En verde la píldora es
 verde sólida con texto blanco y pulso en el punto, y el marco del visor cambia a verde
 (`3 px`). El pulso se desactiva con `prefers-reduced-motion: reduce`. Al detener la
-cámara o cerrar el escáner, el indicador se oculta y el marco vuelve a blanco.
+cámara o cerrar el escáner, el indicador se oculta, ambos `data-estado` quedan en
+`inactivo` y el marco vuelve a blanco.
 
 La detección no envía el formulario ni avanza sola: el guarda elige **Registrar paquete**
 o **Entregar paquete**. El ingreso manual del campo y **Continuar** siguen disponibles si

@@ -18,6 +18,9 @@
   --fab-alto: 3.4rem;
   --fab-margen: 1.2rem;
   --fab-hueco: 0.8rem;
+  --ancho-camara: 340px;
+  --marco-guia-y: 22%;
+  --marco-guia-x: 6%;
 }
 
 * { box-sizing: border-box; }
@@ -120,7 +123,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 .cerrar-tarjeta:hover { background: var(--error-suave); color: var(--error); }
 
 /* Detener cámara: ✕ sobre el video, en la esquina superior derecha */
-.camara-contenedor { position: relative; max-width: 340px; margin-left: auto; margin-right: auto; }
+.camara-contenedor { position: relative; max-width: var(--ancho-camara); margin-left: auto; margin-right: auto; }
 .cerrar-camara {
   position: absolute;
   top: 6px;
@@ -147,7 +150,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 .camara-vista {
   position: relative;
   width: 100%;
-  max-width: 340px;
+  max-width: var(--ancho-camara);
   margin: 0 auto 0.8rem;
 }
 .camara-vista .reader { max-width: none; margin: 0; }
@@ -156,8 +159,8 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
    pide mantener la etiqueta quieta para confirmar la lectura. */
 .camara-indicador {
   position: absolute;
-  top: calc(22% + 6px);
-  left: calc(6% + 6px);
+  top: calc(var(--marco-guia-y) + 6px);
+  left: calc(var(--marco-guia-x) + 6px);
   z-index: 10;
   display: inline-flex;
   align-items: center;
@@ -493,12 +496,12 @@ th { color: var(--gris-texto); font-weight: 600; font-size: 0.8rem; text-transfo
 td small { color: var(--gris-texto); }
 
 /* Resultado del escaneo */
-.reader { width: 100%; max-width: 340px; margin: 0 auto 0.8rem; touch-action: manipulation; }
+.reader { width: 100%; max-width: var(--ancho-camara); margin: 0 auto 0.8rem; touch-action: manipulation; }
 .reader video { touch-action: manipulation; }
 #reader-guia:not(:empty) { position: relative; }
 #reader-guia video { display: block; width: 100%; border-radius: 10px; touch-action: manipulation; }
 #reader-guia:not(:empty)::after {
-  content: ""; position: absolute; inset: 22% 6%; border: 2px solid rgba(255, 255, 255, 0.9);
+  content: ""; position: absolute; inset: var(--marco-guia-y) var(--marco-guia-x); border: 2px solid rgba(255, 255, 255, 0.9);
   border-radius: 8px; pointer-events: none;
   transition: border-color 0.15s ease;
 }

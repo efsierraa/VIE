@@ -356,7 +356,7 @@ def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):
     assert "/static/js/escaneo_barras.js" in page
     assert page.index("/static/js/escaneo_barras.js") < page.index("/static/js/guarda_paquetes.js")
     assert 'id="indicador-guia"' in page
-    assert 'data-estado="rojo"' in page
+    assert 'data-estado="inactivo"' in page
     assert "Apunta al código" in page
     js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
     assert "EscaneoBarras.crearLector" in js

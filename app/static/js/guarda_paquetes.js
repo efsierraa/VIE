@@ -105,10 +105,10 @@ const vistaCamaraGuia = document.getElementById("vista-camara-guia");
 const TEXTOS_INDICADOR_GUIA = { rojo: "Apunta al código", verde: "Mantén quieto" };
 
 function fijarIndicadorGuia(estado) {
-  if (!indicadorGuia) return;
+  if (!indicadorGuia || !guiaStream) return;
   if (!Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_GUIA, estado)) estado = "rojo";
   if (indicadorGuia.dataset.estado !== estado) indicadorGuia.dataset.estado = estado;
-  indicadorGuia.classList.remove("hidden");
+  if (indicadorGuia.classList.contains("hidden")) indicadorGuia.classList.remove("hidden");
   if (vistaCamaraGuia && vistaCamaraGuia.dataset.estado !== estado) vistaCamaraGuia.dataset.estado = estado;
   const texto = TEXTOS_INDICADOR_GUIA[estado];
   if (indicadorGuiaTexto && indicadorGuiaTexto.textContent !== texto) indicadorGuiaTexto.textContent = texto;
@@ -117,7 +117,7 @@ function fijarIndicadorGuia(estado) {
 function ocultarIndicadorGuia() {
   if (!indicadorGuia) return;
   indicadorGuia.classList.add("hidden");
-  indicadorGuia.dataset.estado = "rojo";
+  indicadorGuia.dataset.estado = "inactivo";
   if (vistaCamaraGuia) vistaCamaraGuia.dataset.estado = "inactivo";
   if (indicadorGuiaTexto) indicadorGuiaTexto.textContent = TEXTOS_INDICADOR_GUIA.rojo;
 }
@@ -419,6 +419,8 @@ async function iniciarCamaraGuiaInterna() {
         // indicador vuelve a rojo; si se muestra, mostrarOpcionesGuia la detiene.
         if (!mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})) fijarIndicadorGuia("rojo");
       } else if (resultado.ejecutado) {
+        // En error o video-no-listo no hay candidato confirmable: «Apunta al
+        // código» acompaña al aviso de ayuda.
         fijarIndicadorGuia(resultado.confirmando ? "verde" : "rojo");
       } else if (resultado.motivo !== "ocupado") {
         // Una vuelta ocupada conserva el estado para no parpadear durante el
