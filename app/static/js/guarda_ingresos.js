@@ -33,9 +33,9 @@ document.getElementById("token-form").addEventListener("submit", e => {
 document.getElementById("btn-cam").addEventListener("click", async () => {
   if (scanner) return;
   reiniciarEstadoCamara();
+  ocultarAvisoCamara();
   try {
-    scanner = new Html5Qrcode("reader");
-    await scanner.start({facingMode: "environment"}, {fps: 10, qrbox: 250}, async text => {
+    const alEscanear = async text => {
       const token = text.trim();
       if (!scanner || !token || procesandoCamara || token === tokenFallido) return;
       const lector = scanner;
@@ -82,8 +82,15 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         try { await lector.resume(); } catch (err) { console.error("reanudar cámara:", err); }
         finally { if (scanner === lector) procesandoCamara = false; }
       }, MS_REINTENTO_CAMARA);
-    });
+    };
+    const inicio = await iniciarEscanerQrConRespaldo(
+      "reader",
+      {fps: 10, qrbox: 250},
+      alEscanear,
+      (nuevo) => { scanner = nuevo; }
+    );
     if (!scanner) return;  // un acierto pudo cerrarla antes de que start() resolviera
+    if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
     activarZoomCamara("#reader");
     document.getElementById("btn-cam").disabled = true;
     document.getElementById("btn-detener-camara").classList.remove("hidden");

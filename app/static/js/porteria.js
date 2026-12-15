@@ -40,6 +40,322 @@ function liberarVideo(destino) {
   cont.replaceWith(cont.cloneNode(false));
 }
 
+// --- Configuración de cámara ---
+// La preferencia es del dispositivo/navegador, no de la cuenta. Se guarda solo
+// el deviceId; nunca se envían nombres de dispositivos al servidor.
+const CLAVE_CAMARA_PORTERIA = "vie_camara_id";
+const AVISO_CAMARA_AUTOMATICA = "La cámara guardada no está disponible. Se usó la cámara automática.";
+let generacionCamaras = 0;
+
+function leerCamaraGuardada() {
+  try {
+    return localStorage.getItem(CLAVE_CAMARA_PORTERIA) || "";
+  } catch (err) {
+    console.error("leer preferencia de cámara:", err);
+    return "";
+  }
+}
+
+function guardarCamaraSeleccionada(deviceId) {
+  try {
+    if (deviceId) localStorage.setItem(CLAVE_CAMARA_PORTERIA, String(deviceId));
+    else localStorage.removeItem(CLAVE_CAMARA_PORTERIA);
+    return true;
+  } catch (err) {
+    console.error("guardar preferencia de cámara:", err);
+    return false;
+  }
+}
+
+function restriccionesVideoCamara(opciones = {}, usarAutomatica = false) {
+  const id = usarAutomatica ? "" : leerCamaraGuardada();
+  if (id) return { deviceId: { exact: id }, ...opciones };
+  return { facingMode: "environment", ...opciones };
+}
+
+function esErrorCamaraNoDisponible(err) {
+  const nombre = err && err.name ? String(err.name) : "";
+  const texto = String(err && err.message ? err.message : err || "");
+  return nombre === "OverconstrainedError"
+    || nombre === "NotFoundError"
+    || texto.includes("OverconstrainedError")
+    || texto.includes("NotFoundError");
+}
+
+async function iniciarConCamaraSeleccionada(iniciar, opciones = {}) {
+  const id = leerCamaraGuardada();
+  try {
+    return { resultado: await iniciar(restriccionesVideoCamara(opciones)), aviso: "" };
+  } catch (err) {
+    if (!id || !esErrorCamaraNoDisponible(err)) throw err;
+    console.warn("cámara seleccionada no disponible; se usa la automática:", err);
+    return {
+      resultado: await iniciar(restriccionesVideoCamara(opciones, true)),
+      aviso: AVISO_CAMARA_AUTOMATICA,
+    };
+  }
+}
+
+async function iniciarEscanerQrConRespaldo(contenedorId, configuracion, alEscanear, asignarEscaner) {
+  const crear = () => new Html5Qrcode(contenedorId);
+  const id = leerCamaraGuardada();
+  let escaner = crear();
+  asignarEscaner(escaner);
+  try {
+    await escaner.start(restriccionesVideoCamara(), configuracion, alEscanear);
+    return { escaner, aviso: "" };
+  } catch (err) {
+    if (!id || !esErrorCamaraNoDisponible(err)) throw err;
+    console.warn("cámara seleccionada no disponible; se usa la automática:", err);
+    try {
+      escaner.clear();
+    } catch (limpiarErr) {
+      console.error("limpiar escáner fallido:", limpiarErr);
+    }
+    escaner = crear();
+    asignarEscaner(escaner);
+    await escaner.start(restriccionesVideoCamara({}, true), configuracion, alEscanear);
+    return { escaner, aviso: AVISO_CAMARA_AUTOMATICA };
+  }
+}
+
+function ocultarAvisoCamara() {
+  const aviso = document.getElementById("aviso-camara");
+  if (!aviso) return;
+  aviso.textContent = "";
+  aviso.classList.add("hidden");
+  aviso.hidden = true;
+}
+
+function mostrarAvisoCamara(texto) {
+  const aviso = document.getElementById("aviso-camara");
+  if (!aviso || !texto) return;
+  aviso.textContent = texto;
+  aviso.classList.remove("hidden");
+  aviso.hidden = false;
+}
+
+function estadoConfigCamara(texto) {
+  const estado = document.getElementById("config-camara-estado");
+  if (estado) estado.textContent = texto;
+}
+
+function avisoConfigCamara(texto, esError = false) {
+  const aviso = document.getElementById("config-camara-aviso");
+  if (!aviso) return;
+  aviso.textContent = texto || "";
+  aviso.hidden = !texto;
+  aviso.classList.toggle("hidden", !texto);
+  aviso.classList.toggle("error", Boolean(texto && esError));
+  aviso.classList.toggle("alerta", Boolean(texto && !esError));
+}
+
+function agregarOpcionCamara(select, valor, texto) {
+  const opcion = document.createElement("option");
+  opcion.value = valor;
+  opcion.textContent = texto;
+  select.appendChild(opcion);
+}
+
+function pintarListaCamaras(camaras) {
+  const select = document.getElementById("config-camara-select");
+  if (!select) return { hayDispositivos: false, hayEtiquetasVacias: false };
+  select.replaceChildren();
+  agregarOpcionCamara(select, "", "Automática (la que elija el navegador)");
+  const guardada = leerCamaraGuardada();
+  let encontrada = !guardada;
+  let hayEtiquetasVacias = false;
+  camaras.forEach((camara, indice) => {
+    if (!camara.deviceId) return;
+    if (!camara.label) hayEtiquetasVacias = true;
+    agregarOpcionCamara(select, camara.deviceId, camara.label || `Cámara ${indice + 1}`);
+    if (camara.deviceId === guardada) encontrada = true;
+  });
+  const hayDispositivos = select.options.length > 1;
+  if (guardada && !encontrada) {
+    select.value = "";
+    avisoConfigCamara("La cámara guardada ya no está disponible. Elige otra o usa la automática.");
+  } else {
+    select.value = encontrada ? guardada : "";
+  }
+  select.disabled = !hayDispositivos;
+  return { hayDispositivos, hayEtiquetasVacias };
+}
+
+async function cargarCamarasConfig(trasPermiso = false) {
+  const dialogo = document.getElementById("dialogo-config-camara");
+  if (!dialogo) return;
+  const generacion = ++generacionCamaras;
+  const form = document.getElementById("config-camara-form");
+  const select = document.getElementById("config-camara-select");
+  const permitir = document.getElementById("config-camara-permitir");
+  const guardar = document.getElementById("config-camara-guardar");
+  if (form) form.setAttribute("aria-busy", "true");
+  if (select) {
+    select.replaceChildren();
+    agregarOpcionCamara(select, "", "Automática (la que elija el navegador)");
+    select.disabled = true;
+  }
+  if (guardar) guardar.disabled = true;
+  if (permitir) {
+    permitir.hidden = true;
+    permitir.classList.add("hidden");
+    permitir.disabled = false;
+    permitir.textContent = "Permitir cámara";
+    delete permitir.dataset.accion;
+  }
+  avisoConfigCamara("");
+  estadoConfigCamara("Comprobando cámaras…");
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== "function") {
+    estadoConfigCamara("La cámara requiere conexión segura (HTTPS) o localhost.");
+    if (form) form.setAttribute("aria-busy", "false");
+    return;
+  }
+  let camaras;
+  try {
+    camaras = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+  } catch (err) {
+    console.error("enumerar cámaras:", err);
+    if (generacion !== generacionCamaras || !dialogo.open) return;
+    estadoConfigCamara("No se pudo acceder a la cámara. Intenta de nuevo.");
+    if (permitir) {
+      permitir.textContent = "Reintentar";
+      permitir.dataset.accion = "reintentar";
+      permitir.hidden = false;
+      permitir.classList.remove("hidden");
+    }
+    if (form) form.setAttribute("aria-busy", "false");
+    return;
+  }
+  if (generacion !== generacionCamaras || !dialogo.open) return;
+  const info = pintarListaCamaras(camaras);
+  const faltaPermiso = !info.hayDispositivos || info.hayEtiquetasVacias;
+  if (permitir && faltaPermiso && !(trasPermiso && !info.hayDispositivos)) {
+    permitir.hidden = false;
+    permitir.classList.remove("hidden");
+  }
+  if (!info.hayDispositivos) {
+    estadoConfigCamara(trasPermiso
+      ? "No se encontró ninguna cámara en este dispositivo."
+      : "Permite el uso de la cámara para ver las cámaras disponibles.");
+  } else if (info.hayEtiquetasVacias) {
+    const total = select ? select.options.length - 1 : 0;
+    estadoConfigCamara(total === 1
+      ? "Se encontró 1 cámara. Permite el uso de la cámara para ver su nombre."
+      : `Se encontraron ${total} cámaras. Permite el uso de la cámara para ver sus nombres.`);
+  } else {
+    const total = select ? select.options.length - 1 : 0;
+    estadoConfigCamara(total === 1 ? "Se encontró 1 cámara." : `Se encontraron ${total} cámaras.`);
+  }
+  if (guardar) guardar.disabled = !(info.hayDispositivos || leerCamaraGuardada());
+  if (form) form.setAttribute("aria-busy", "false");
+  if (dialogo.open) {
+    const cerrar = document.getElementById("config-camara-cerrar");
+    const foco = select && !select.disabled ? select : (permitir && !permitir.hidden ? permitir : cerrar);
+    const activo = document.activeElement;
+    const dentro = Boolean(activo && activo !== document.body && dialogo.contains(activo));
+    if (dialogo.dataset.focoListo !== "1" || !dentro) {
+      dialogo.dataset.focoListo = "1";
+      if (foco) foco.focus();
+    }
+  }
+}
+
+function abrirConfiguracionCamara() {
+  const dialogo = document.getElementById("dialogo-config-camara");
+  if (!dialogo || dialogo.open) return;
+  if (typeof cerrarMenuFlotante === "function") cerrarMenuFlotante();
+  avisoConfigCamara("");
+  dialogo.dataset.focoListo = "0";
+  dialogo.showModal();
+  cargarCamarasConfig();
+}
+
+function inicializarConfiguracionCamara() {
+  const dialogo = document.getElementById("dialogo-config-camara");
+  if (dialogo) {
+    const cerrar = document.getElementById("config-camara-cerrar");
+    const cancelar = document.getElementById("config-camara-cancelar");
+    const form = document.getElementById("config-camara-form");
+    const select = document.getElementById("config-camara-select");
+    const permitir = document.getElementById("config-camara-permitir");
+    if (cerrar) cerrar.addEventListener("click", () => dialogo.close());
+    if (cancelar) cancelar.addEventListener("click", () => dialogo.close());
+    if (select) select.addEventListener("change", () => avisoConfigCamara(""));
+    if (form) {
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const id = select ? select.value : "";
+        if (!guardarCamaraSeleccionada(id)) {
+          avisoConfigCamara("No se pudo guardar la preferencia en este navegador.", true);
+          return;
+        }
+        dialogo.close();
+      });
+    }
+    if (permitir) {
+      permitir.addEventListener("click", async () => {
+        if (permitir.disabled) return;
+        if (permitir.dataset.accion === "reintentar") {
+          cargarCamarasConfig();
+          return;
+        }
+        permitir.disabled = true;
+        estadoConfigCamara("Permitiendo acceso a la cámara…");
+        avisoConfigCamara("");
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          stream.getTracks().forEach(track => track.stop());
+          await cargarCamarasConfig(true);
+        } catch (err) {
+          console.error("permiso de cámara:", err);
+          const nombre = err && err.name ? err.name : "";
+          if (nombre === "NotAllowedError" || nombre === "SecurityError") {
+            estadoConfigCamara("No hay permiso para usar la cámara. Actívalo en los ajustes del navegador y vuelve a intentar.");
+          } else if (nombre === "NotFoundError") {
+            estadoConfigCamara("No se encontró ninguna cámara en este dispositivo.");
+            permitir.hidden = true;
+            permitir.classList.add("hidden");
+            const selectCamara = document.getElementById("config-camara-select");
+            if (selectCamara) selectCamara.disabled = true;
+            const guardarCamara = document.getElementById("config-camara-guardar");
+            if (guardarCamara) guardarCamara.disabled = true;
+            const cerrarCamara = document.getElementById("config-camara-cerrar");
+            if (cerrarCamara) cerrarCamara.focus();
+          } else {
+            estadoConfigCamara("No se pudo acceder a la cámara. Intenta de nuevo.");
+          }
+          permitir.disabled = false;
+        }
+      });
+    }
+    dialogo.addEventListener("click", (e) => {
+      if (e.target !== dialogo) return;
+      const rect = dialogo.getBoundingClientRect();
+      const fuera = e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom;
+      if (fuera) dialogo.close();
+    });
+    dialogo.addEventListener("close", () => {
+      generacionCamaras += 1;
+      dialogo.dataset.focoListo = "0";
+      const toggle = document.getElementById("menu-toggle");
+      if (toggle) toggle.focus();
+    });
+  }
+  document.addEventListener("click", (e) => {
+    const boton = e.target instanceof Element ? e.target.closest("[data-abrir-config-camara]") : null;
+    if (!boton) return;
+    abrirConfiguracionCamara();
+  });
+  if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === "function") {
+    navigator.mediaDevices.addEventListener("devicechange", () => {
+      const dialogo = document.getElementById("dialogo-config-camara");
+      if (dialogo && dialogo.open) cargarCamarasConfig();
+    });
+  }
+}
+inicializarConfiguracionCamara();
+
 // --- Zoom de cámara ---
 // Los tres visores comparten la píldora − valor + del template _zoom_camara.html.
 // El estado preciso vive en data-* del control y de la caja; el gesto táctil
@@ -467,7 +783,11 @@ async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
   let temporizador;
   try {
     detenido = await Promise.race([
-      scanner.stop().then(() => true).catch(err => { console.error("detener escáner (tardío):", err); return false; }),
+      Promise.resolve().then(() => scanner.stop()).then(() => true).catch(err => {
+        const texto = String(err && err.message ? err.message : err || "");
+        if (!/not running|not paused/i.test(texto)) console.error("detener escáner (tardío):", err);
+        return false;
+      }),
       new Promise(resolve => { temporizador = setTimeout(() => resolve(false), MS_ESPERA_STOP); }),
     ]).finally(() => clearTimeout(temporizador));
   } catch (err) { console.error("detener escáner:", err); }
