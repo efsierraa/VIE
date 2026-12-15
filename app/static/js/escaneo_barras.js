@@ -385,10 +385,19 @@
   }
 
   // El zoom digital vive en el DOM del visor (`video.dataset.zoomDigital`).
-  // Sin valor o con 1 se decodifica el cuadro completo, como antes.
+  // Sin valor o con 1 se decodifica el cuadro completo, como antes. El tope de
+  // seguridad es 4×; si se agrega un nivel mayor en porteria.js, subir ambos.
+  const MAX_ZOOM_DIGITAL = 4;
   function zoomDigitalDeVideo(video) {
     const valor = Number(video && video.dataset && video.dataset.zoomDigital);
-    return Number.isFinite(valor) && valor > 1 ? Math.min(valor, 4) : 1;
+    return Number.isFinite(valor) && valor > 1 ? Math.min(valor, MAX_ZOOM_DIGITAL) : 1;
+  }
+
+  function zoomDigitalAplicable(video) {
+    const zoom = zoomDigitalDeVideo(video);
+    const anchoVideo = video.videoWidth || video.width || 0;
+    const altoVideo = video.videoHeight || video.height || 0;
+    return zoom > 1 && anchoVideo > 0 && altoVideo > 0 ? zoom : 1;
   }
 
   function crearLector({ video, detector = null, maxLado = MAX_LADO } = {}) {
@@ -504,8 +513,7 @@
       return true;
     }
 
-    function capturarRoi() {
-      const zoom = zoomDigitalDeVideo(video);
+    function capturarRoi(zoom) {
       const anchoVideo = video.videoWidth || video.width || 0;
       const altoVideo = video.videoHeight || video.height || 0;
       if (zoom > 1 && anchoVideo > 0 && altoVideo > 0) {
@@ -578,7 +586,7 @@
       }
     }
 
-    function configuraciones(modo) {
+    function configuraciones(modo, zoomRecorte) {
       const base = Math.max(RADIO_MINIMO, Math.min(14, Math.round(estado.ancho / 200)));
       const radios = [];
       const factores = [];
@@ -595,9 +603,13 @@
         factores.push(0.92, 0.94, 0.96, 0.90, 0.98);
       } else {
         const radiosAmpliado = [base * 4, base * 3];
-        const zoom = zoomDigitalDeVideo(video);
-        if (zoom > 1) {
-          radiosAmpliado.push(Math.round(base * 4 * zoom), Math.round(base * 3 * zoom));
+        if (zoomRecorte > 1) {
+          // El módulo crece con el recorte; los radios ampliados recuperan la
+          // lectura a 2× (validado en docs/qa/zoom-digital-162/README.md).
+          radiosAmpliado.push(
+            Math.round(base * 4 * zoomRecorte),
+            Math.round(base * 3 * zoomRecorte),
+          );
         }
         for (const radio of radiosAmpliado) {
           const limitado = Math.min(RADIO_MAXIMO, Math.max(RADIO_MINIMO, radio));
@@ -661,11 +673,11 @@
       }
     }
 
-    function escanearFilas(modo, mapa, totalFilas) {
+    function escanearFilas(modo, mapa, totalFilas, zoomRecorte) {
       // Puebla `mapa` con todas las lecturas del cuadro; `mejorCandidato`
       // elige la de más votos y menor costo para pasarla por la ventana de
       // estabilidad.
-      const combinaciones = configuraciones(modo);
+      const combinaciones = configuraciones(modo, zoomRecorte);
       for (let indice = 0; indice < totalFilas; indice += 1) {
         const fila = estado.topFilas[indice];
         const largo = prepararFilaParaModo(fila, modo);
@@ -705,11 +717,11 @@
       return mejor;
     }
 
-    function escanear() {
+    function escanear(zoomRecorte) {
       const totalFilas = elegirMejoresFilas();
       const mapa = new Map();
-      escanearFilas("nativo", mapa, totalFilas);
-      if (mapa.size === 0) escanearFilas("ampliado", mapa, totalFilas);
+      escanearFilas("nativo", mapa, totalFilas, zoomRecorte);
+      if (mapa.size === 0) escanearFilas("ampliado", mapa, totalFilas, zoomRecorte);
       return mejorCandidato(mapa);
     }
 
@@ -762,9 +774,9 @@
           respuesta.motivo = "video-no-listo";
           return respuesta;
         }
-        const zoomDigital = zoomDigitalDeVideo(video);
+        const zoomRecorte = zoomDigitalAplicable(video);
         const tieneDetector = Boolean(estado.detector && typeof estado.detector.detect === "function");
-        if (tieneDetector && zoomDigital <= 1) {
+        if (tieneDetector && zoomRecorte <= 1) {
           let crudo = null;
           try {
             crudo = primerCodigo(await estado.detector.detect(video));
@@ -797,10 +809,12 @@
           }
           return respuesta;
         }
-        capturarRoi();
+        capturarRoi(zoomRecorte);
         estado.intentos += 1;
         estado.ultimoError = null;
-        if (tieneDetector && zoomDigital > 1) {
+        if (tieneDetector && zoomRecorte > 1) {
+          // capturarRoi() dibuja el recorte escalado sobre todo el canvas
+          // (destino 0,0,ancho,alto), por lo que no quedan píxeles del cuadro anterior.
           let crudo = null;
           try {
             crudo = primerCodigo(await estado.detector.detect(estado.canvas));
@@ -833,7 +847,7 @@
           respuesta.confirmando = true;
           return respuesta;
         }
-        const registro = escanear();
+        const registro = escanear(zoomRecorte);
         if (estado.generacion !== generacion) {
           respuesta.ejecutado = false;
           respuesta.motivo = "cancelado";

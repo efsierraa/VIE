@@ -129,10 +129,10 @@ centrado indicado.
 
 | Nivel | Alimentación de cámara | Resultado | Tiempo hasta leer | Indicador verde |
 |---|---|---|---|---|
-| 1× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,91 s | Sí, capturado |
-| 1,5× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,77 s | Sí, capturado |
-| 2× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,81 s | Sí, capturado |
-| 2× | Cámara centrada y 10 % más lejos (`centrada_0.9`) | ✅ `JTC000282490061` | 0,65 s | Sí, capturado |
+| 1× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,75 s | Sí, capturado |
+| 1,5× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,63 s | Sí, capturado |
+| 2× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,67 s | Sí, capturado |
+| 2× | Cámara centrada y 10 % más lejos (`centrada_0.9`) | ✅ `JTC000282490061` | 0,81 s | Sí, capturado |
 
 Tras cada lectura el visor detuvo la cámara, ocultó y limpió el control, y mostró
 el panel con la guía en `#pkg-guia` y las acciones «Registrar paquete»/«Entregar
@@ -150,8 +150,14 @@ La rama actual aplica la corrección B1 en
 `zoomDigitalDeVideo(video) > 1` añade también los radios
 `Math.round(base * 4 * zoom)` y `Math.round(base * 3 * zoom)`. Con esa versión, el
 recorrido completo volvió a ejecutarse y la foto completa **sí lee a 2×**
-(`JTC000282490061` en 0,81 s, con indicador verde capturado), además de 1× y 1,5×.
-La lectura con cámara centrada 0,9 a 2× también sigue funcionando (0,65 s).
+(`JTC000282490061` en 0,67 s, con indicador verde capturado), además de 1× y 1,5×.
+La lectura con cámara centrada 0,9 a 2× también sigue funcionando (0,81 s).
+
+El recorrido se repitió tras los ajustes finales de revisión (`zoomDigitalAplicable`
+capturado una vez por cuadro y paso del `zoomRecorte` a `capturarRoi`/
+`configuraciones`; índice inicial correcto cuando los niveles digitales incluyen 1)
+con los mismos resultados de lectura, píldora, doble clic, limpieza y cero errores
+de consola.
 
 En todos los casos el visor detuvo la cámara, ocultó y limpió el control, y mostró
 el panel con la guía en `#pkg-guia` y las acciones «Registrar paquete»/«Entregar

@@ -221,15 +221,17 @@ function ocultarZoomCamara(visor) {
 }
 
 function mostrarControlZoom(control, caja, modo, niveles) {
+  const nivelInicial = modo === "digital" && niveles.includes(1) ? 1 : niveles[0];
+  const indiceInicial = Math.max(0, niveles.indexOf(nivelInicial));
   control.dataset.modo = modo;
   control.dataset.niveles = JSON.stringify(niveles);
-  control.dataset.indice = "0";
+  control.dataset.indice = String(indiceInicial);
   control.dataset.sesion = Date.now() + "-" + Math.random().toString(36).slice(2, 8);
   delete control.dataset.aplicando;
   delete control.dataset.error;
   control.setAttribute("aria-label", modo === "digital" ? "Zoom digital de la cámara" : "Zoom de la cámara");
-  if (modo === "digital") aplicarZoomDigitalCaja(caja, niveles[0]);
-  mostrarValorZoom(control, niveles[0]);
+  if (modo === "digital") aplicarZoomDigitalCaja(caja, nivelInicial);
+  mostrarValorZoom(control, nivelInicial);
   mostrarEstadoZoom(control, "");
   control.hidden = false;
   control.classList.remove("hidden");
