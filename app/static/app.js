@@ -322,8 +322,6 @@ document.addEventListener("keydown", (e) => {
   const menu = document.querySelector(".menu-flotante.abierto");
   if (menu) {
     cerrarMenuFlotante(menu);
-    const toggle = menu.querySelector("#menu-toggle");
-    if (toggle) toggle.focus();
     return;
   }
   document.querySelectorAll(".card:not(.hidden)").forEach((card) => {

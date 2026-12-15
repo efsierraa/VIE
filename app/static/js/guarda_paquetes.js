@@ -378,6 +378,7 @@ async function iniciarCamaraGuiaInterna() {
       {width: {ideal: 1920}, height: {ideal: 1080}}
     );
     guiaStream = inicio.resultado;
+    if (!guiaStream) throw new Error("No se pudo obtener el stream de la cámara");
     if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
     const video = document.createElement("video");
     video.playsInline = true;
