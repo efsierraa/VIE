@@ -631,6 +631,9 @@
     }
 
     function escanearFilas(modo, mapa, totalFilas) {
+      // Puebla `mapa` con todas las lecturas del cuadro; `mejorCandidato`
+      // elige la de más votos y menor costo para pasarla por la ventana de
+      // estabilidad.
       const combinaciones = configuraciones(modo);
       for (let indice = 0; indice < totalFilas; indice += 1) {
         const fila = estado.topFilas[indice];
@@ -643,10 +646,6 @@
           }
         }
       }
-      for (const registro of mapa.values()) {
-        if (registro.votos >= 2) return registro.texto;
-      }
-      return null;
     }
 
     function confirmarCandidato(candidato) {
@@ -684,6 +683,8 @@
     }
 
     function crearCandidato(registro, ahora, previo) {
+      // `inicio` es el comienzo de la ventana de 600 ms y no se refresca;
+      // `visto` es la última confirmación y controla la vigencia de 2 s.
       const mismoTexto = Boolean(previo && previo.texto === registro.texto);
       return {
         texto: registro.texto,
@@ -694,6 +695,10 @@
         visto: ahora,
         inicio: mismoTexto ? previo.inicio : ahora,
       };
+    }
+
+    function crearRespuesta(motivo = "sin-lectura", ejecutado = true) {
+      return { valor: null, ejecutado, error: null, motivo, confirmando: false };
     }
 
     function intentarLectura(candidato, ahora, respuesta) {
@@ -716,23 +721,11 @@
     async function detectar() {
       if (estado.ocupado) {
         estado.llamadasOmitidas += 1;
-        return {
-          valor: null,
-          ejecutado: false,
-          error: null,
-          motivo: "ocupado",
-          confirmando: false,
-        };
+        return crearRespuesta("ocupado", false);
       }
       estado.ocupado = true;
       const generacion = estado.generacion;
-      const respuesta = {
-        valor: null,
-        ejecutado: true,
-        error: null,
-        motivo: "sin-lectura",
-        confirmando: false,
-      };
+      const respuesta = crearRespuesta();
       try {
         if (!videoListo()) {
           respuesta.motivo = "video-no-listo";
@@ -777,9 +770,7 @@
         const anterior = estado.candidato;
         const vigente = Boolean(anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS);
         if (vigente && confirmarCandidato(anterior)) {
-          // `inicio` marca el comienzo de la ventana de 600 ms y no se refresca;
-          // `visto` guarda la última confirmación para controlar la vigencia.
-          const confirmado = Object.assign({}, anterior, { visto: ahora });
+          const confirmado = crearCandidato(anterior, ahora, anterior);
           estado.candidato = confirmado;
           if (intentarLectura(confirmado, ahora, respuesta)) return respuesta;
           respuesta.confirmando = true;
@@ -799,8 +790,9 @@
           respuesta.confirmando = true;
           return respuesta;
         }
-        // Un cuadro ruidoso no borra el candidato vigente: el indicador vuelve
-        // a rojo en esta vuelta y la ventana de 2 s decide cuándo expirarlo.
+        // Un cuadro ruidoso no borra el candidato vigente: esta respuesta queda
+        // con confirmando=false (la página lo muestra en rojo) y la vigencia
+        // de 2 s desde `visto` decide cuándo descartarlo.
         if (!vigente) estado.candidato = null;
         return respuesta;
       } catch (err) {

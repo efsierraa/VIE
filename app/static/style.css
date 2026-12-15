@@ -24,6 +24,7 @@
   --ancho-camara: 340px;
   --marco-guia-y: 22%;
   --marco-guia-x: 6%;
+  /* Separación entre el borde del marco de guía y el indicador anclado. */
   --marco-guia-hueco: 6px;
 }
 
@@ -152,15 +153,20 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 
 /* Envoltura del visor de guías: el indicador se ancla al tamaño real del
    video (máximo 340 px), no al ancho completo de la tarjeta. */
+/* La vista mantiene el límite aunque se use fuera de .camara-contenedor; su
+   alto coincide con #reader-guia (video en bloque, sin márgenes) para que el
+   marco y el indicador compartan coordenadas. */
 .camara-vista {
   position: relative;
   width: 100%;
+  max-width: var(--ancho-camara);
   margin: 0 auto 0.8rem;
 }
-.camara-vista .reader { max-width: none; margin: 0; }
+.camara-vista .reader { width: 100%; max-width: none; margin: 0; }
 
 /* Indicador de escaneo de guías: rojo mientras busca, verde cuando el lector
-   pide mantener la etiqueta quieta para confirmar la lectura. */
+   pide mantener la etiqueta quieta para confirmar la lectura. `data-estado` lo
+   alterna guarda_paquetes.js con fijarIndicadorGuia/ocultarIndicadorGuia. */
 .camara-indicador {
   position: absolute;
   top: calc(var(--marco-guia-y) + var(--marco-guia-hueco));
@@ -178,6 +184,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   font-size: 0.8rem;
   font-weight: 600;
   line-height: 1.2;
+  overflow: hidden;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
   pointer-events: none;
   transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -512,6 +519,11 @@ td small { color: var(--gris-texto); }
 .camara-vista[data-estado="verde"] #reader-guia:not(:empty)::after {
   border: 3px solid var(--verde-marco);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+.camara-vista[data-estado="rojo"] #reader-guia:not(:empty)::after,
+.camara-vista[data-estado="inactivo"] #reader-guia:not(:empty)::after {
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: none;
 }
 @media (prefers-reduced-motion: reduce) {
   #reader-guia:not(:empty)::after { transition: none; }
