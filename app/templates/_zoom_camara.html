@@ -1,5 +1,6 @@
-{#- Control de zoom nativo sobre la banda inferior del video. Nace oculto y sin
-    foco; porteria.js lo muestra solo cuando la pista de la cámara expone zoom. -#}
+{#- Control de zoom de cámara sobre la banda inferior del video. Nace oculto y
+    sin foco; porteria.js lo muestra cuando la pista expone zoom nativo o, si
+    no, como zoom digital por recorte central. -#}
 {% macro zoom_camara() -%}
 <div class="zoom-camara hidden" data-zoom-camara role="group" aria-label="Zoom de la cámara" hidden>
   <button type="button" class="zoom-btn" data-zoom="menos" aria-label="Alejar cámara" disabled>−</button>

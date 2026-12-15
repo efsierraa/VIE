@@ -76,10 +76,12 @@ cierra y el error queda a la vista; solo un fallo de red o del servidor (5xx) la
 abierta para reintentar.
 
 **Zoom de cámara**: en `/guarda` y `/guarda/paquetes`, una píldora discreta **− 1× +**
-aparece sobre la banda inferior del video mientras la cámara está activa y su pista expone
-zoom nativo. Los botones cambian el nivel y el doble toque en el video —o doble clic con
-ratón— alterna entre el nivel base y el siguiente. En escritorio o navegadores sin zoom en
-la pista, la píldora no aparece y el escaneo sigue igual. Detalle en
+aparece sobre la banda inferior del video mientras la cámara está activa. Si la pista
+expone zoom nativo, los botones aplican ese zoom; si no —como en webcams de escritorio—,
+se activa el **zoom digital** con niveles `1×`, `1,5×`, `2×` y `3×`. En el escáner de
+guías el zoom digital recorta y amplía el mismo encuadre que recibe el decodificador; en
+los visores de QR amplía la vista. El doble toque en el video —o doble clic con ratón—
+alterna entre el nivel base y el siguiente. Detalle en
 [docs/zoom-camara.md](docs/zoom-camara.md).
 
 **Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe

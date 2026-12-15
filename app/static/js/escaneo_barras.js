@@ -9,7 +9,7 @@
   const AMPLIACION = 4;
   const MAX_FILAS = 24;
   const RADIO_MINIMO = 2;
-  const RADIO_MAXIMO = 64;
+  const RADIO_MAXIMO = 128;
   const UMBRAL_EXTREMO = 0.01;
   const UMBRAL_SIMBOLO = 0.025;
   const DELTA_CANDIDATO = 0.002;
@@ -384,6 +384,44 @@
     return buscarCode128EnFila(anchos, oscuros, total);
   }
 
+  // El zoom digital vive en la caja del visor: `data-zoom-niveles` es la lista
+  // que publica porteria.js y `data-zoom-nivel` el nivel vigente. Solo se acepta
+  // un nivel de esa lista; sin valor o con 1 se decodifica el cuadro completo.
+  let cacheNivelesTexto = null;
+  let cacheNiveles = null;
+  let ultimoTextoNivelesConError = null;
+  function zoomDigitalDeVideo(video) {
+    if (!video || typeof video.closest !== "function") return 1;
+    const caja = video.closest(".camara-contenedor");
+    if (!caja || !caja.dataset) return 1;
+    const valor = Number(caja.dataset.zoomNivel);
+    if (!Number.isFinite(valor) || valor <= 1) return 1;
+    const texto = caja.dataset.zoomNiveles || "[]";
+    if (texto !== cacheNivelesTexto) {
+      try {
+        cacheNiveles = JSON.parse(texto);
+      } catch (err) {
+        cacheNiveles = null;
+        if (texto !== ultimoTextoNivelesConError) {
+          console.error("niveles de zoom digital:", err);
+          ultimoTextoNivelesConError = texto;
+        }
+      }
+      cacheNivelesTexto = texto;
+    }
+    return Array.isArray(cacheNiveles) && cacheNiveles.includes(valor) ? valor : 1;
+  }
+
+  function encuadreDigital(video, zoom) {
+    const ancho = video.videoWidth || video.width || 0;
+    const alto = video.videoHeight || video.height || 0;
+    return {
+      zoom: zoom > 1 && ancho > 0 && alto > 0 ? zoom : 1,
+      ancho,
+      alto,
+    };
+  }
+
   function crearLector({ video, detector = null, maxLado = MAX_LADO } = {}) {
     if (!video || typeof document === "undefined") {
       throw new Error("Escáner de guías: faltan video o document");
@@ -497,8 +535,24 @@
       return true;
     }
 
-    function capturarRoi() {
-      estado.contexto.drawImage(video, 0, 0, estado.ancho, estado.alto);
+    function capturarRoi(encuadre) {
+      if (encuadre.zoom > 1) {
+        const anchoRecorte = encuadre.ancho / encuadre.zoom;
+        const altoRecorte = encuadre.alto / encuadre.zoom;
+        estado.contexto.drawImage(
+          video,
+          (encuadre.ancho - anchoRecorte) / 2,
+          (encuadre.alto - altoRecorte) / 2,
+          anchoRecorte,
+          altoRecorte,
+          0,
+          0,
+          estado.ancho,
+          estado.alto,
+        );
+      } else {
+        estado.contexto.drawImage(video, 0, 0, estado.ancho, estado.alto);
+      }
       estado.imagenRoi = estado.contexto.getImageData(
         estado.xRoi,
         estado.yRoi,
@@ -552,7 +606,7 @@
       }
     }
 
-    function configuraciones(modo) {
+    function configuraciones(modo, zoomRecorte) {
       const base = Math.max(RADIO_MINIMO, Math.min(14, Math.round(estado.ancho / 200)));
       const radios = [];
       const factores = [];
@@ -568,7 +622,16 @@
         }
         factores.push(0.92, 0.94, 0.96, 0.90, 0.98);
       } else {
-        for (const radio of [base * 4, base * 3]) {
+        const radiosAmpliado = [base * 4, base * 3];
+        if (zoomRecorte > 1) {
+          // El módulo crece con el recorte; los radios ampliados recuperan la
+          // lectura a 2× (validado en docs/qa/zoom-digital-162/README.md).
+          radiosAmpliado.push(
+            Math.round(base * 4 * zoomRecorte),
+            Math.round(base * 3 * zoomRecorte),
+          );
+        }
+        for (const radio of radiosAmpliado) {
           const limitado = Math.min(RADIO_MAXIMO, Math.max(RADIO_MINIMO, radio));
           if (!radios.includes(limitado)) radios.push(limitado);
         }
@@ -576,6 +639,11 @@
       }
       const combinaciones = [];
       for (const radio of radios) for (const factor of factores) combinaciones.push([radio, factor]);
+      if (modo === "ampliado" && zoomRecorte > 2) {
+        // A 3× el código ocupa una fracción distinta del recorte; este radio
+        // intermedio recupera la lectura sin agregar falsos positivos.
+        combinaciones.push([Math.round(base * 4 * 2), 0.97]);
+      }
       return combinaciones;
     }
 
@@ -630,11 +698,11 @@
       }
     }
 
-    function escanearFilas(modo, mapa, totalFilas) {
+    function escanearFilas(modo, mapa, totalFilas, zoomRecorte) {
       // Puebla `mapa` con todas las lecturas del cuadro; `mejorCandidato`
       // elige la de más votos y menor costo para pasarla por la ventana de
       // estabilidad.
-      const combinaciones = configuraciones(modo);
+      const combinaciones = configuraciones(modo, zoomRecorte);
       for (let indice = 0; indice < totalFilas; indice += 1) {
         const fila = estado.topFilas[indice];
         const largo = prepararFilaParaModo(fila, modo);
@@ -674,11 +742,11 @@
       return mejor;
     }
 
-    function escanear() {
+    function escanear(zoomRecorte) {
       const totalFilas = elegirMejoresFilas();
       const mapa = new Map();
-      escanearFilas("nativo", mapa, totalFilas);
-      if (mapa.size === 0) escanearFilas("ampliado", mapa, totalFilas);
+      escanearFilas("nativo", mapa, totalFilas, zoomRecorte);
+      if (mapa.size === 0) escanearFilas("ampliado", mapa, totalFilas, zoomRecorte);
       return mejorCandidato(mapa);
     }
 
@@ -699,6 +767,34 @@
 
     function crearRespuesta(motivo = "sin-lectura", ejecutado = true) {
       return { valor: null, ejecutado, error: null, motivo, confirmando: false };
+    }
+
+    function entregarLecturaDirecta(crudo, respuesta) {
+      // BarcodeDetector entrega la lectura directa, igual antes y después del
+      // zoom; la ventana de estabilidad es el lector Code128 de respaldo.
+      estado.ultimoError = null;
+      estado.candidato = null;
+      estado.aciertos += 1;
+      respuesta.valor = crudo;
+      respuesta.error = null;
+      respuesta.motivo = "lectura";
+      respuesta.confirmando = false;
+      return respuesta;
+    }
+
+    async function detectarEnFuente(fuente, generacion, respuesta) {
+      let crudo = null;
+      try {
+        crudo = primerCodigo(await estado.detector.detect(fuente));
+      } catch (err) {
+        registrarError(err);
+      }
+      if (estado.generacion !== generacion) {
+        respuesta.ejecutado = false;
+        respuesta.motivo = "cancelado";
+        return { cancelado: true, crudo: null };
+      }
+      return { cancelado: false, crudo };
     }
 
     function intentarLectura(candidato, ahora, respuesta) {
@@ -731,26 +827,14 @@
           respuesta.motivo = "video-no-listo";
           return respuesta;
         }
-        if (estado.detector && typeof estado.detector.detect === "function") {
-          let crudo = null;
-          try {
-            crudo = primerCodigo(await estado.detector.detect(video));
-          } catch (err) {
-            registrarError(err);
-          }
-          if (estado.generacion !== generacion) {
-            respuesta.ejecutado = false;
-            respuesta.motivo = "cancelado";
-            return respuesta;
-          }
-          if (crudo) {
-            estado.ultimoError = null;
-            estado.candidato = null;
-            estado.aciertos += 1;
-            respuesta.valor = crudo;
-            respuesta.motivo = "lectura";
-            return respuesta;
-          }
+        estado.intentos += 1;
+        estado.ultimoError = null;
+        const zoomRecorte = zoomDigitalDeVideo(video);
+        const tieneDetector = Boolean(estado.detector && typeof estado.detector.detect === "function");
+        if (tieneDetector && zoomRecorte <= 1) {
+          const lectura = await detectarEnFuente(video, generacion, respuesta);
+          if (lectura.cancelado) return respuesta;
+          if (lectura.crudo) return entregarLecturaDirecta(lectura.crudo, respuesta);
         }
         if (estado.generacion !== generacion) {
           respuesta.ejecutado = false;
@@ -758,15 +842,29 @@
           return respuesta;
         }
         if (!prepararCuadro()) {
+          if (tieneDetector && zoomRecorte > 1) {
+            const lectura = await detectarEnFuente(video, generacion, respuesta);
+            if (lectura.cancelado) return respuesta;
+            if (lectura.crudo) return entregarLecturaDirecta(lectura.crudo, respuesta);
+          }
           if (estado.ultimoError) {
             respuesta.error = estado.ultimoError;
             respuesta.motivo = "error";
           }
           return respuesta;
         }
-        capturarRoi();
-        estado.intentos += 1;
-        estado.ultimoError = null;
+        const encuadre = encuadreDigital(video, zoomRecorte);
+        capturarRoi(encuadre);
+        if (tieneDetector && zoomRecorte > 1) {
+          // capturarRoi() dibuja el recorte escalado sobre todo el canvas
+          // (destino 0,0,ancho,alto), por lo que no quedan píxeles del cuadro anterior.
+          // El canvas ya está acotado por maxLado; el respaldo Code128 sigue
+          // disponible si el detector no encuentra el código.
+          const canvas = estado.canvas;
+          const lectura = await detectarEnFuente(canvas, generacion, respuesta);
+          if (lectura.cancelado) return respuesta;
+          if (lectura.crudo) return entregarLecturaDirecta(lectura.crudo, respuesta);
+        }
         const ahora = Date.now();
         const anterior = estado.candidato;
         const vigente = Boolean(anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS);
@@ -779,7 +877,7 @@
           respuesta.confirmando = true;
           return respuesta;
         }
-        const registro = escanear();
+        const registro = escanear(zoomRecorte);
         if (estado.generacion !== generacion) {
           respuesta.ejecutado = false;
           respuesta.motivo = "cancelado";
@@ -797,6 +895,10 @@
         // con confirmando=false (la página lo muestra en rojo) y la vigencia
         // de 2 s desde `visto` decide cuándo descartarlo.
         if (!vigente) estado.candidato = null;
+        if (estado.ultimoError && respuesta.motivo === "sin-lectura") {
+          respuesta.error = estado.ultimoError;
+          respuesta.motivo = "error";
+        }
         return respuesta;
       } catch (err) {
         estado.candidato = null;

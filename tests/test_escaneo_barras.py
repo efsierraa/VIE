@@ -223,6 +223,122 @@ const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
 """
 
 
+SCRIPT_ZOOM = r"""
+global.window = {};
+const llamadasDraw = [];
+const fuentesDetector = [];
+let lienzo = null;
+
+function crearContexto() {
+  return {
+    imageSmoothingEnabled: false,
+    imageSmoothingQuality: "",
+    drawImage(...args) { llamadasDraw.push(args); },
+    getImageData(x, y, w, h) {
+      return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
+    },
+  };
+}
+
+global.document = {
+  createElement() {
+    lienzo = { width: 0, height: 0, getContext() { return crearContexto(); } };
+    return lienzo;
+  },
+};
+
+require("./app/static/js/escaneo_barras.js");
+
+const caja = { dataset: { zoomNiveles: JSON.stringify([1, 1.5, 2, 3]) } };
+const video = {
+  videoWidth: 800,
+  videoHeight: 600,
+  readyState: 4,
+  dataset: {},
+  closest(selector) {
+    return selector === ".camara-contenedor" ? caja : null;
+  },
+};
+const detector = {
+  async detect(fuente) {
+    fuentesDetector.push(fuente);
+    return [];
+  },
+};
+
+(async () => {
+  caja.dataset.zoomNivel = "1";
+  const lectorUno = window.EscaneoBarras.crearLector({ video, detector });
+  await lectorUno.detectar();
+  const drawUno = llamadasDraw[0];
+  const fuenteUnoEsVideo = fuentesDetector[0] === video;
+  lectorUno.liberar();
+
+  llamadasDraw.length = 0;
+  fuentesDetector.length = 0;
+  caja.dataset.zoomNivel = "2";
+  const lectorDos = window.EscaneoBarras.crearLector({ video, detector });
+  await lectorDos.detectar();
+  const drawDos = llamadasDraw[0];
+  const fuenteDosEsLienzo = fuentesDetector[0] === lienzo;
+  lectorDos.liberar();
+
+  llamadasDraw.length = 0;
+  fuentesDetector.length = 0;
+  caja.dataset.zoomNivel = "3";
+  const lectorTres = window.EscaneoBarras.crearLector({ video, detector });
+  await lectorTres.detectar();
+  const drawTres = llamadasDraw[0];
+  const fuenteTresEsLienzo = fuentesDetector[0] === lienzo;
+  lectorTres.liberar();
+
+  llamadasDraw.length = 0;
+  fuentesDetector.length = 0;
+  caja.dataset.zoomNivel = "2";
+  const detectorLectura = {
+    async detect(fuente) {
+      fuentesDetector.push(fuente);
+      return [{ rawValue: "GUIA-DETECTOR-ZOOM" }];
+    },
+  };
+  const lectorDetector = window.EscaneoBarras.crearLector({ video, detector: detectorLectura });
+  const lecturaDetector = await lectorDetector.detectar();
+  const detectorUsoLienzo = fuentesDetector[0] === lienzo;
+  lectorDetector.liberar();
+
+  llamadasDraw.length = 0;
+  const videoCaja = {
+    videoWidth: 800,
+    videoHeight: 600,
+    readyState: 4,
+    dataset: {},
+    closest(selector) {
+      return selector === ".camara-contenedor"
+        ? { dataset: { zoomNivel: "2", zoomNiveles: JSON.stringify([1, 1.5, 2, 3]) } }
+        : null;
+    },
+  };
+  const lectorCaja = window.EscaneoBarras.crearLector({ video: videoCaja, detector: null });
+  await lectorCaja.detectar();
+  const drawCaja = llamadasDraw[0];
+  lectorCaja.liberar();
+
+  process.stdout.write(JSON.stringify({
+    drawUno,
+    fuenteUnoEsVideo,
+    drawDos,
+    fuenteDosEsLienzo,
+    drawTres,
+    fuenteTresEsLienzo,
+    argumentosDrawDos: drawDos ? drawDos.length : 0,
+    argumentosDrawTres: drawTres ? drawTres.length : 0,
+    lecturaDetector,
+    detectorUsoLienzo,
+    drawCaja,
+  }));
+})();
+"""
+
 SCRIPT_CANCELAR = r"""
 global.window = {};
 const contexto = {
@@ -340,6 +456,31 @@ def test_lector_confirma_code128_tras_dos_cuadros_y_conserva_resolucion():
     assert datos["aciertos"] == 1
     assert datos["liberado"] == {"ancho": 0, "alto": 0, "canvasListo": False}
     assert datos["retrato"] == {"ancho": 720, "alto": 1280}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_zoom_digital_recorta_el_cuadro_y_detecta_sobre_el_lienzo():
+    r = subprocess.run(["node", "-e", SCRIPT_ZOOM], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout)
+    assert datos["fuenteUnoEsVideo"] is True
+    assert datos["drawUno"][1:4] == [0, 0, 800]
+    assert datos["fuenteDosEsLienzo"] is True
+    assert datos["argumentosDrawDos"] == 9
+    assert datos["drawDos"][1:7] == [200, 150, 400, 300, 0, 0]
+    assert datos["drawDos"][7:9] == [800, 600]
+    assert datos["fuenteTresEsLienzo"] is True
+    assert datos["argumentosDrawTres"] == 9
+    assert datos["drawTres"][1] == pytest.approx(800 / 3)
+    assert datos["drawTres"][2] == 200
+    assert datos["drawTres"][3] == pytest.approx(800 / 3)
+    assert datos["drawTres"][4] == 200
+    assert datos["drawTres"][5:9] == [0, 0, 800, 600]
+    assert datos["lecturaDetector"]["valor"] == "GUIA-DETECTOR-ZOOM"
+    assert datos["lecturaDetector"]["motivo"] == "lectura"
+    assert datos["detectorUsoLienzo"] is True
+    assert datos["drawCaja"][1:7] == [200, 150, 400, 300, 0, 0]
+    assert datos["drawCaja"][7:9] == [800, 600]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")

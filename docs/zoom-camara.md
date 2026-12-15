@@ -2,12 +2,19 @@
 
 En portería, los códigos de barras pequeños —etiquetas de paquete impresas en tamaño
 reducido o con poco contraste— pueden quedar fuera de foco con el lente ancho de la
-cámara trasera. El zoom de cámara permite acercar el encuadre desde la app, sin acercar
-físicamente el teléfono.
+cámara trasera o de una webcam. El zoom de cámara permite acercar el encuadre desde la
+app, sin acercar físicamente el teléfono ni la etiqueta.
 
-El zoom se aplica sobre la **pista de video** (`MediaStreamTrack`) de la cámara, no sobre
-el CSS ni sobre la página: el `<video>` y el detector que lee de él reciben el encuadre
-ampliado. No agrega dependencias ni requiere configuración.
+La app usa dos mecanismos:
+
+- **Zoom nativo**: se aplica sobre la pista de video (`MediaStreamTrack`) mediante
+  `applyConstraints({advanced: [{zoom}]})`. El `<video>` y el detector reciben el encuadre
+  ampliado desde la cámara.
+- **Zoom digital**: cuando la pista no expone un rango de zoom utilizable, la app recorta
+  el centro del cuadro y lo escala. En el escáner de guías el recorte se aplica antes de
+  decodificar; los demás visores amplían la vista del video.
+
+No agrega dependencias ni requiere configuración.
 
 ## Visores
 
@@ -28,35 +35,48 @@ una cámara activa. El botón `✕` de cada visor sigue siendo el `.cerrar-camar
 
 ### Cuándo aparece
 
-El control se muestra solo si la pista del `<video>` del visor cumple todas estas
-condiciones:
+Al abrir una cámara, `activarZoomCamara()` decide el modo:
 
-- Expone `getCapabilities()` y `applyConstraints()`.
-- `getCapabilities().zoom` es un objeto con `max` numérico finito mayor que el nivel base.
-- Se pueden formar al menos dos niveles distintos.
+1. Si la pista del `<video>` expone `getCapabilities()` y `applyConstraints()`, y
+   `getCapabilities().zoom` es un objeto con `max` numérico finito mayor que el nivel base,
+   y se pueden formar al menos dos niveles distintos, se usa **zoom nativo**.
+2. En cualquier otro caso con `<video>` disponible se usa **zoom digital** con los niveles
+   `1×`, `1,5×`, `2×` y `3×`.
 
 La **pista** es el `MediaStreamTrack` que entrega `video.srcObject.getVideoTracks()[0]`,
 venga de `html5-qrcode` o de la cámara de guía. Si no hay pista, o si la pista no reporta
-zoom (escritorio, navegadores sin soporte, cámara sin esa capacidad), el control queda
-oculto sin mensaje visible y el escaneo sigue funcionando igual.
+zoom (escritorio, navegadores sin soporte, cámara sin esa capacidad), se activa el modo
+digital en lugar de ocultar el control.
 
-El **nivel base** no se asume `1×`: es `getSettings().zoom` si es un número finito; si no,
-`capabilities.zoom.min`; si tampoco existe, `1`.
+El **nivel base** nativo no se asume `1×`: es `getSettings().zoom` si es un número finito;
+si no, `capabilities.zoom.min`; si tampoco existe, `1`.
 
-Los **niveles** se construyen desde el base: `base`, `base * 2`, `base * 3` y `base * 4`
-filtrando los que superan `max`. Si la cámara informa `step`, los valores se alinean a
-ese paso; sin `step`, se redondean de forma estable. Si no hay un segundo nivel y
-`max > base`, se agrega `max` como segundo nivel. Los niveles se deduplican y ordenan; si
-solo queda el base, el control no aparece. La etiqueta muestra el nivel actual con `×`:
-los enteros sin decimales (`2×`) y los no enteros con coma (`1,5×`, hasta dos decimales).
+Los **niveles nativos** se construyen desde el base: `base`, `base * 2`, `base * 3` y
+`base * 4` filtrando los que superan `max`. Si la cámara informa `step`, los valores se
+alinean a ese paso; sin `step`, se redondean de forma estable. Si no hay un segundo nivel
+y `max > base`, se agrega `max` como segundo nivel. Los niveles se deduplican y ordenan.
+La etiqueta muestra el nivel actual con `×`: los enteros sin decimales (`2×`) y los no
+enteros con coma (`1,5×`, hasta dos decimales).
+
+### Estado en el DOM
+
+El control usa `data-*` para que el estado sea visible y comprobable:
+
+- En la píldora: `data-modo` (`nativo` o `digital`), `data-niveles` (lista JSON),
+  `data-indice`, `data-aplicando`, `data-error` y `data-sesion`.
+- En `.camara-contenedor`: `data-zoom-modo`, `data-zoom-nivel`, `data-zoom-niveles` (lista
+  de niveles permitidos que publica `porteria.js`) y la variable CSS `--zoom-digital` que
+  escala el video de la vista.
+- El lector de guías lee `data-zoom-nivel` de la caja, lo valida contra
+  `data-zoom-niveles` y solo recorta si pertenece a esa lista.
 
 ### Cambiar de nivel
 
-Los botones `−` y `+` mueven el índice un nivel abajo o arriba. El estado del control vive
-en atributos `data-*` del propio control: `data-niveles` (lista JSON), `data-indice`,
-`data-aplicando`, `data-error` y `data-sesion`. El botón `−` se deshabilita en el primer
-nivel y `+` en el último; ambos se deshabilitan mientras `data-aplicando="1"` para evitar
-dos aplicaciones simultáneas.
+Los botones `−` y `+` mueven el índice un nivel abajo o arriba. El botón `−` se deshabilita
+en el primer nivel y `+` en el último; en modo nativo ambos se deshabilitan mientras
+`data-aplicando="1"` para evitar dos aplicaciones simultáneas.
+
+#### Zoom nativo
 
 Aplicar un nivel llama a:
 
@@ -72,11 +92,36 @@ deshabilitados y la cámara sigue abierta: no se cierra el escáner ni se recarg
 página. Al cerrar la cámara y abrir una nueva, el control se reinicia en el índice 0 (el
 nivel base de la pista nueva) y se limpia el error.
 
+#### Zoom digital
+
+Sin zoom nativo, el nivel se aplica de inmediato en tres lugares coordinados:
+
+1. `.camara-contenedor[data-zoom-modo="digital"] video` se escala con
+   `transform: scale(var(--zoom-digital))` y se recorta dentro del `.reader`
+   (`overflow: hidden`), de modo que la vista muestra el centro ampliado sin desbordar.
+2. En `app/static/js/escaneo_barras.js`, `capturarRoi()` recorta el rectángulo central
+   `ancho / zoom × alto / zoom` del video y lo dibuja escalado al canvas del lector. El
+   lector añade radios de binarización proporcionales al zoom para los módulos más anchos.
+   El marco de guía y el indicador se dibujan sobre el visor ya recortado; el área que
+   decodifica el lector es la banda central de ese mismo visor, con el mismo centro.
+
+Cuando hay `BarcodeDetector`, con zoom digital se ejecuta sobre el canvas ya recortado, no
+sobre el video crudo. En los visores que usan `html5-qrcode` (`#reader` y `#reader-pkg`)
+el zoom digital amplía la vista del video; el lector de esa librería sigue analizando el
+cuadro completo, por lo que el QR debe permanecer dentro del encuadre visible.
+
+Los niveles digitales son `1×`, `1,5×`, `2×` y `3×`; el primero no recorta ni escala.
+`3×` es el máximo y recorta al tercio central, así que el código debe quedar centrado y
+con su zona de silencio dentro de ese tercio: una etiqueta cuyas barras ocupan más de un
+tercio del encuadre se corta en los bordes, y el lector exige 10 módulos de silencio a
+cada lado. El detalle de QA está en [docs/qa/zoom-digital-162/README.md](qa/zoom-digital-162/README.md).
+
 ### Doble toque y doble clic
 
 Un gesto en el visor alterna entre el nivel base (índice 0) y el siguiente (índice 1);
-desde cualquier otro nivel vuelve al 0. Se usa el mismo camino de aplicación y de error
-que los botones.
+desde cualquier otro nivel vuelve al 0. En modo digital, desde `1×` pasa a `1,5×` y un
+segundo gesto vuelve a `1×`. Se usa el mismo camino de aplicación y de error que los
+botones.
 
 - **Táctil**: dos eventos `pointerup` con `pointerType !== "mouse"` separados por 320 ms o
   menos y a 30 px o menos de distancia.
@@ -103,43 +148,46 @@ El control se oculta y se limpia en los mismos puntos en que se cierra la cámar
   `<video>` y detener las pistas. Cubre el botón `✕`, una guía detectada, el cambio de guía
   y `pagehide`.
 
-Al ocultarse se eliminan los `data-*` dinámicos del control y del gesto, se restablece la
-etiqueta a `1×`, se limpia el estado `Sin zoom` y se deshabilitan los botones. Si una
-aplicación de zoom estaba pendiente cuando la cámara se cerró o se reactivó, su resultado
-tardío se descarta para no pisar el estado de la sesión nueva.
+Al ocultarse se eliminan los `data-*` dinámicos del control y del gesto, se restablecen
+`data-zoom-modo`, `data-zoom-nivel`, `data-zoom-niveles` y `--zoom-digital`, se restablece
+la etiqueta a `1×`, se limpia el estado `Sin zoom` y se deshabilitan los botones. Si una
+aplicación de zoom nativo estaba pendiente cuando la cámara se cerró o se reactivó, su
+resultado tardío se descarta para no pisar el estado de la sesión nueva.
 
 ## Estados
 
 ```mermaid
 stateDiagram-v2
     [*] --> Cerrada
-    Cerrada --> SinZoom: inicia cámara sin zoom utilizable
-    Cerrada --> ConZoom: inicia cámara con zoom utilizable
-    ConZoom --> ConZoom: +, − o doble gesto resuelven
-    ConZoom --> ErrorZoom: applyConstraints rechaza
-    SinZoom --> Cerrada: cierre de cámara
-    ConZoom --> Cerrada: cierre de cámara
+    Cerrada --> Nativo: inicia cámara con zoom nativo utilizable
+    Cerrada --> Digital: inicia cámara sin zoom nativo
+    Nativo --> Nativo: +, − o doble gesto resuelven
+    Nativo --> ErrorZoom: applyConstraints rechaza
+    Digital --> Digital: +, − o doble gesto cambian el nivel
+    Nativo --> Cerrada: cierre de cámara
+    Digital --> Cerrada: cierre de cámara
     ErrorZoom --> Cerrada: cierre de cámara
 ```
 
 - **Cerrada**: no hay cámara activa; el control está oculto y sin foco.
-- **SinZoom**: la cámara está activa pero la pista no ofrece un rango de zoom utilizable;
-  el control sigue oculto y el escaneo funciona sin cambios.
-- **ConZoom**: la píldora está visible con el nivel base; `−`, `+` y el doble gesto cambian
-  el nivel.
-- **ErrorZoom**: `applyConstraints` rechazó el último cambio; el nivel anterior quedó
-  restaurado y la píldora muestra `Sin zoom` con los botones deshabilitados hasta que se
-  cierre la cámara.
+- **Nativo**: la píldora está visible con el nivel base; `−`, `+` y el doble gesto cambian
+  el nivel mediante `applyConstraints`.
+- **Digital**: la píldora está visible con niveles `1×`, `1,5×`, `2×` y `3×`; el video y el
+  lector de guías comparten el recorte central.
+- **ErrorZoom**: `applyConstraints` rechazó el último cambio nativo; el nivel anterior
+  quedó restaurado y la píldora muestra `Sin zoom` con los botones deshabilitados hasta
+  que se cierre la cámara.
 
 ## Soporte por navegador
 
 No hay una lista fija de navegadores: la app decide con lo que reporta la pista. En
 navegadores y dispositivos donde `MediaStreamTrack` no expone `zoom` —por ejemplo, en
-escritorio y en iOS sin esa capacidad— el control no aparece y el escáner se comporta como
-antes. En Android/Chrome con cámara que soporte zoom nativo, la píldora aparece al abrir la
-cámara. Si la pista anuncia zoom pero `applyConstraints` falla (por ejemplo, porque la
-cámara lo rechaza o lo retira), se aplica la degradación de **ErrorZoom**: se conserva el
-zoom anterior, se muestra `Sin zoom` y la cámara sigue operativa.
+escritorio y en iOS sin esa capacidad— se usa el zoom digital y la píldora aparece igual.
+En Android/Chrome con cámara que soporte zoom nativo, se usa el zoom nativo. Si la pista
+anuncia zoom pero `applyConstraints` falla (por ejemplo, porque la cámara lo rechaza o lo
+retira), se aplica la degradación de **ErrorZoom**: se conserva el zoom anterior, se
+muestra `Sin zoom` y la cámara sigue operativa. Si `getCapabilities()` lanza al
+consultar la pista, se trata como una cámara sin zoom nativo y se usa el zoom digital.
 
 ## Dónde vive el código
 
@@ -147,11 +195,15 @@ zoom anterior, se muestra `Sin zoom` y la cámara sigue operativa.
 - `app/templates/guarda.html` y `app/templates/guarda_paquetes.html`: inserción del control
   en los tres `.camara-contenedor`.
 - `app/static/js/porteria.js`: controlador compartido (`activarZoomCamara`,
-  `ocultarZoomCamara`, niveles, `applyConstraints`, estado `data-*`, gestos y cableado).
+  `ocultarZoomCamara`, niveles nativos y digitales, estado `data-*`, gestos y cableado).
+- `app/static/js/escaneo_barras.js`: recorte central del cuadro para zoom digital y
+  detección sobre el canvas recortado.
 - `app/static/js/guarda_ingresos.js` y `app/static/js/guarda_paquetes.js`: llamadas a
   `activarZoomCamara()` al abrir cada cámara y a `ocultarZoomCamara()` al cerrar la guía.
 - `app/static/style.css`: píldora `.zoom-camara`, botones `.zoom-btn`, valor `.zoom-valor`,
-  estado `.zoom-estado` y `touch-action: manipulation`.
+  estado `.zoom-estado`, recorte `.reader` y transformación de la vista digital.
 
-La verificación funcional y visual, con la capacidad de zoom simulada y las capturas a
-390 y 610 px, está en [docs/qa/zoom-camara-150/README.md](qa/zoom-camara-150/README.md).
+La verificación del zoom nativo está en
+[docs/qa/zoom-camara-150/README.md](qa/zoom-camara-150/README.md). La verificación del
+zoom digital, con imágenes de ensayo y navegador simulado, está en
+[docs/qa/zoom-digital-162/README.md](qa/zoom-digital-162/README.md).

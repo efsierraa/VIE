@@ -32,8 +32,9 @@ flowchart TD
 ## Captura y filas candidatas
 
 - `guarda_paquetes.js` abre la cámara trasera con `facingMode: "environment"` y pide una
-  resolución ideal de `1920×1080`. El botón de zoom de cámara actúa sobre la pista de
-  video antes de la captura; ver [zoom-camara.md](zoom-camara.md).
+  resolución ideal de `1920×1080`. El zoom de cámara actúa sobre la pista de video o,
+  cuando no hay zoom nativo, recorta el centro del cuadro antes de la captura; ver
+  [zoom-camara.md](zoom-camara.md).
 - El canvas dibuja el cuadro completo con el lado mayor acotado a `1920` píxeles. No se
   reduce un video vertical `1080×1920` a `960` de alto: se conserva la resolución nativa
   hasta el límite de `1920` para no perder módulos del código.
@@ -68,7 +69,9 @@ Para cada fila candidata y cada configuración:
 6. **Ampliación para baja resolución.** Si la pasada nativa no encuentra ninguna lectura,
    se repite la búsqueda sobre las mismas filas ampliadas horizontalmente `4×` con
    interpolación bicúbica. Los radios de ventana se multiplican por la amplitud
-   (`3×` y `4×` el radio base) y se prueban las fracciones `0.94`, `0.96` y `0.98`. En la
+   (`3×` y `4×` el radio base) y se prueban las fracciones `0.94`, `0.96` y `0.98`. Con
+   zoom digital mayor a `2×` se añade la combinación de radio `round(base * 4 * 2)` y
+   fracción `0.97`, que recupera la lectura a `3×` sin falsos positivos adicionales. En la
    captura de pantalla de la guía `JTC000282490061`, la fila 749 solo se decodifica con
    esta ampliación.
 
