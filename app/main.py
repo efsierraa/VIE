@@ -556,6 +556,9 @@ def _ensure_schema():
     if "visitor_celular" not in vis_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE visits ADD COLUMN visitor_celular VARCHAR(20)")
+    if "visitor_role_otro" not in vis_cols:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE visits ADD COLUMN visitor_role_otro VARCHAR(60)")
     pkg_cols = {c["name"] for c in insp.get_columns("packages")}
     for col in ("tercero_nombres", "tercero_apellidos"):
         if col not in pkg_cols:

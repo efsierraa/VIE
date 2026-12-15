@@ -75,6 +75,7 @@ form.addEventListener("submit", async (e) => {
   if (!r.ok || !j.ok) { alert(j.detail || "Error creando la visita"); return; }
   mostrarPase(j);
   form.reset();
+  sincronizarRolVisitante(document.getElementById("rol-visita"), document.getElementById("rol-visita-otro-campo"));
 });
 
 document.querySelectorAll("[data-verqr]").forEach(btn => btn.addEventListener("click", async () => {

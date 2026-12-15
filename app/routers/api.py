@@ -45,6 +45,7 @@ from app.models import (
     VALID_HOURS,
     VISITOR_ROLES,
     Conjunto,
+    etiqueta_rol_visitante,
     EditLog,
     Feedback,
     FeedbackAttachment,
@@ -153,6 +154,8 @@ def visit_dict(v: Visit) -> dict:
         "subject": v.subject,
         "id_number": v.id_number,
         "visitor_role": v.visitor_role,
+        "visitor_role_otro": v.visitor_role_otro,
+        "visitor_role_label": etiqueta_rol_visitante(v.visitor_role, v.visitor_role_otro),
         "tower": v.tower,
         "apartment": v.apartment,
         "status": v.status,
@@ -184,6 +187,21 @@ def resolver_nombre(nombres: str | None, apellidos: str | None, fallback: str | 
     return completo, None, None
 
 
+def _rol_visitante(rol: str | None, rol_otro: str | None) -> tuple[str, str | None]:
+    """Valida el rol y normaliza el detalle editable de «Otro»."""
+    valor = (rol or "").strip()
+    if valor not in VISITOR_ROLES:
+        raise HTTPException(400, "Rol de visitante no válido")
+    if valor != "otro":
+        return valor, None
+    detalle = " ".join((rol_otro or "").split())
+    if not detalle:
+        raise HTTPException(400, "Escribe el rol del visitante cuando eliges Otro")
+    if len(detalle) > 60:
+        raise HTTPException(400, "El rol del visitante es demasiado largo (máximo 60)")
+    return valor, detalle
+
+
 def _celular_visitante(celular: str | None, *, obligatorio: bool) -> str | None:
     """Normaliza el celular del visitante y, en visitas activas, exige un móvil.
 
@@ -209,6 +227,7 @@ class VisitIn(BaseModel):
     subject: str
     id_number: str | None = None
     visitor_role: str
+    visitor_role_otro: str | None = None
     hours: int = 12
 
 
@@ -226,6 +245,7 @@ class ManualIn(BaseModel):
     subject: str
     id_number: str | None = None
     visitor_role: str
+    visitor_role_otro: str | None = None
     tower: str
     apartment: str
 
@@ -355,8 +375,7 @@ def create_visit(
         raise HTTPException(400, "Nombre y asunto son obligatorios")
     if len(subject) > 120 or (id_number and len(id_number) > 30):
         raise HTTPException(400, "Asunto o identificación demasiado largos")
-    if data.visitor_role not in VISITOR_ROLES:
-        raise HTTPException(400, "Rol de visitante no válido")
+    visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
     if data.hours not in VALID_HOURS:
         raise HTTPException(400, "Vigencia no válida")
     if not user.tower or not user.apartment:
@@ -373,7 +392,8 @@ def create_visit(
         visitor_celular=visitor_celular,
         subject=subject,
         id_number=id_number,
-        visitor_role=data.visitor_role,
+        visitor_role=visitor_role,
+        visitor_role_otro=visitor_role_otro,
         resident_id=user.id,
         tower=user.tower,
         apartment=user.apartment,
@@ -904,8 +924,7 @@ def manual_entry(
         raise HTTPException(400, "Nombre, asunto, torre y apartamento son obligatorios")
     if len(subject) > 120 or len(tower) > 10 or len(apartment) > 10 or (id_number and len(id_number) > 30):
         raise HTTPException(400, "Campo demasiado largo")
-    if data.visitor_role not in VISITOR_ROLES:
-        raise HTTPException(400, "Rol de visitante no válido")
+    visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
     visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True)
 
     visit = Visit(
@@ -918,7 +937,8 @@ def manual_entry(
         visitor_celular=visitor_celular,
         subject=subject,
         id_number=id_number,
-        visitor_role=data.visitor_role,
+        visitor_role=visitor_role,
+        visitor_role_otro=visitor_role_otro,
         resident_id=guard.id,
         tower=tower,
         apartment=apartment,
@@ -1876,6 +1896,7 @@ class EditarVisitaIn(BaseModel):
     subject: str
     id_number: str | None = None
     visitor_role: str
+    visitor_role_otro: str | None = None
     tower: str
     apartment: str
     visitor_celular: str | None = None  # obligatorio si la visita está pendiente o dentro; vacío en finalizada/cancelada
@@ -1980,8 +2001,7 @@ def editar_visita(
         raise HTTPException(400, "Asunto, torre y apartamento son obligatorios")
     if len(subject) > 120 or len(tower) > 10 or len(apartment) > 10:
         raise HTTPException(400, "Campo demasiado largo")
-    if data.visitor_role not in VISITOR_ROLES:
-        raise HTTPException(400, "Rol de visitante no válido")
+    visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
     id_number = (data.id_number or "").strip() or None
     if id_number and len(id_number) > 30:
         raise HTTPException(400, "Identificación demasiado larga")
@@ -1995,7 +2015,7 @@ def editar_visita(
         ("apellidos", visit.visitor_apellidos, apellidos),
         ("asunto", visit.subject, subject),
         ("ID", visit.id_number, id_number),
-        ("rol", visit.visitor_role, data.visitor_role),
+        ("rol", etiqueta_rol_visitante(visit.visitor_role, visit.visitor_role_otro), etiqueta_rol_visitante(visitor_role, visitor_role_otro)),
         ("torre", visit.tower, tower),
         ("apto", visit.apartment, apartment),
         ("celular", visit.visitor_celular, celular),
@@ -2009,7 +2029,8 @@ def editar_visita(
     visit.visitor_name = completo
     visit.subject = subject
     visit.id_number = id_number
-    visit.visitor_role = data.visitor_role
+    visit.visitor_role = visitor_role
+    visit.visitor_role_otro = visitor_role_otro
     visit.tower = tower
     visit.apartment = apartment
     visit.visitor_celular = celular

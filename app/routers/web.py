@@ -49,6 +49,8 @@ from app.models import (
     ROLES,
     USUARIO_RE,
     VISIT_STATUS,
+    VISITOR_ROLE_LABELS,
+    VISITOR_ROLES,
     Conjunto,
     EditLog,
     Invitation,
@@ -57,6 +59,7 @@ from app.models import (
     PoolAccess,
     User,
     Visit,
+    etiqueta_rol_visitante,
 )
 from app.routers.api import parse_torre_apto, qr_data_uri, texto_recordatorio_paquetes
 from app.security import sign_package
@@ -81,6 +84,10 @@ templates.env.globals["USUARIO_PATTERN"] = USUARIO_RE.pattern
 TIPO_LABEL = {"adulto": "Adulto", "nino": "Niño", "invitado": "Invitado"}  # el valor guardado es ASCII, la vista con ñ
 templates.env.globals["TIPO_LABEL"] = TIPO_LABEL
 templates.env.globals["celular_para_whatsapp"] = celular_para_whatsapp  # la tabla marca quién se queda sin canal
+templates.env.globals["VISITOR_ROLE_OPTIONS"] = [
+    (rol, VISITOR_ROLE_LABELS[rol]) for rol in VISITOR_ROLES
+]
+templates.env.globals["rol_visitante_label"] = etiqueta_rol_visitante
 
 _hash_estaticos: dict[str, tuple[float, str]] = {}
 
@@ -1587,7 +1594,7 @@ def exportar_visitas(
                     v.visitor_name,
                     v.id_number or "",
                     v.visitor_celular or "",
-                    v.visitor_role,
+                    etiqueta_rol_visitante(v.visitor_role, v.visitor_role_otro),
                     v.subject,
                     v.tower,
                     v.apartment,

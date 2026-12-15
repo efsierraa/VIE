@@ -54,10 +54,14 @@ En el celular, las páginas se organizan con una barra de navegación inferior.
 ### Visitas
 
 1. **Residente**: crea una visita con nombres y apellidos separados, asunto, identificación
-   opcional, **celular del visitante obligatorio — móvil con WhatsApp** y rol. Recibe un
-   **QR de un solo uso** para compartir por WhatsApp —imagen y texto— junto con un
-   **código corto de 6 caracteres**. La vigencia va de 1 a 24 horas; para familia de
-   visita o remodelaciones hay **visitas extendidas** de 2 a 30 días.
+   opcional, **celular del visitante obligatorio — móvil con WhatsApp** y rol. El rol se
+   elige entre Visitante, Amigo o familiar, Domiciliario o mensajero, Trabajador o
+   técnico, Servicio doméstico, Proveedor, Salud o cuidador, Paseador de mascotas u
+   **Otro** (con un campo de texto editable); detalle en
+   [docs/roles-visitante.md](docs/roles-visitante.md). Recibe un **QR de un solo uso**
+   para compartir por WhatsApp —imagen y texto— junto con un **código corto de 6
+   caracteres**. La vigencia va de 1 a 24 horas; para familia de visita o remodelaciones
+   hay **visitas extendidas** de 2 a 30 días.
 2. **Guarda**: escanea el QR o digita el código corto y registra la **entrada**. Un
    segundo escaneo opcional marca la **salida** y calcula la duración. Si nadie marca la
    salida, la app la **marca automáticamente al vencer el QR** y agrega la nota "salida

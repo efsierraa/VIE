@@ -20,7 +20,11 @@ function llenarVisita(btn) {
   const editCel = document.getElementById("edit-v-cel");
   editCel.value = btn.dataset.cel || "";
   editCel.required = ["pendiente", "dentro"].includes(btn.dataset.estado || "pendiente");
-  document.getElementById("edit-v-rol").value = btn.dataset.rol || "visitante";
+  const rol = document.getElementById("edit-v-rol");
+  const rolOtro = document.getElementById("edit-v-rol-otro");
+  rol.value = btn.dataset.rol || "visitante";
+  rolOtro.value = btn.dataset.rolOtro || "";
+  sincronizarRolVisitante(rol, document.getElementById("edit-v-rol-otro-campo"));
   document.getElementById("edit-v-torre").value = btn.dataset.torre || "";
   document.getElementById("edit-v-apto").value = btn.dataset.apto || "";
   const card = document.getElementById("edit-visita-card");
@@ -54,6 +58,7 @@ if (editVForm) {
       id_number: document.getElementById("edit-v-id").value,
       visitor_celular: document.getElementById("edit-v-cel").value,
       visitor_role: document.getElementById("edit-v-rol").value,
+      visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
       tower: document.getElementById("edit-v-torre").value,
       apartment: document.getElementById("edit-v-apto").value,
     })});
