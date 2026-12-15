@@ -249,7 +249,16 @@ global.document = {
 
 require("./app/static/js/escaneo_barras.js");
 
-const video = { videoWidth: 800, videoHeight: 600, readyState: 4, dataset: {} };
+const caja = { dataset: { zoomNiveles: JSON.stringify([1, 1.5, 2]) } };
+const video = {
+  videoWidth: 800,
+  videoHeight: 600,
+  readyState: 4,
+  dataset: {},
+  closest(selector) {
+    return selector === ".camara-contenedor" ? caja : null;
+  },
+};
 const detector = {
   async detect(fuente) {
     fuentesDetector.push(fuente);
@@ -258,7 +267,7 @@ const detector = {
 };
 
 (async () => {
-  video.dataset.zoomDigital = "1";
+  caja.dataset.zoomNivel = "1";
   const lectorUno = window.EscaneoBarras.crearLector({ video, detector });
   await lectorUno.detectar();
   const drawUno = llamadasDraw[0];
@@ -267,7 +276,7 @@ const detector = {
 
   llamadasDraw.length = 0;
   fuentesDetector.length = 0;
-  video.dataset.zoomDigital = "2";
+  caja.dataset.zoomNivel = "2";
   const lectorDos = window.EscaneoBarras.crearLector({ video, detector });
   await lectorDos.detectar();
   const drawDos = llamadasDraw[0];
@@ -293,7 +302,9 @@ const detector = {
     readyState: 4,
     dataset: {},
     closest(selector) {
-      return selector === ".camara-contenedor" ? { dataset: { zoomNivel: "2" } } : null;
+      return selector === ".camara-contenedor"
+        ? { dataset: { zoomNivel: "2", zoomNiveles: JSON.stringify([1, 1.5, 2]) } }
+        : null;
     },
   };
   const lectorCaja = window.EscaneoBarras.crearLector({ video: videoCaja, detector: null });

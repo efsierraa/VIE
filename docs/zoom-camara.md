@@ -64,10 +64,11 @@ El control usa `data-*` para que el estado sea visible y comprobable:
 
 - En la píldora: `data-modo` (`nativo` o `digital`), `data-niveles` (lista JSON),
   `data-indice`, `data-aplicando`, `data-error` y `data-sesion`.
-- En `.camara-contenedor`: `data-zoom-modo` y `data-zoom-nivel`, además de la variable CSS
-  `--zoom-digital` que escala el video de la vista.
+- En `.camara-contenedor`: `data-zoom-modo`, `data-zoom-nivel`, `data-zoom-niveles` (lista
+  de niveles permitidos que publica `porteria.js`) y la variable CSS `--zoom-digital` que
+  escala el video de la vista.
 - En cada `<video>` del contenedor: `data-zoom-digital` con el nivel vigente. El lector de
-  guías lee ese valor al capturar el cuadro.
+  guías valida el nivel contra `data-zoom-niveles` y solo recorta si pertenece a esa lista.
 
 ### Cambiar de nivel
 
@@ -183,7 +184,8 @@ escritorio y en iOS sin esa capacidad— se usa el zoom digital y la píldora ap
 En Android/Chrome con cámara que soporte zoom nativo, se usa el zoom nativo. Si la pista
 anuncia zoom pero `applyConstraints` falla (por ejemplo, porque la cámara lo rechaza o lo
 retira), se aplica la degradación de **ErrorZoom**: se conserva el zoom anterior, se
-muestra `Sin zoom` y la cámara sigue operativa.
+muestra `Sin zoom` y la cámara sigue operativa. Si `getCapabilities()` lanza al
+consultar la pista, se trata como una cámara sin zoom nativo y se usa el zoom digital.
 
 ## Dónde vive el código
 

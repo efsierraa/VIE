@@ -114,6 +114,7 @@ function aplicarZoomDigitalCaja(caja, valor) {
   const nivel = esNumeroFinitoZoom(valor) && valor > 1 ? valor : 1;
   caja.dataset.zoomModo = "digital";
   caja.dataset.zoomNivel = String(nivel);
+  caja.dataset.zoomNiveles = JSON.stringify(NIVELES_ZOOM_DIGITAL);
   caja.style.setProperty("--zoom-digital", String(nivel));
   caja.querySelectorAll("video").forEach(video => {
     video.dataset.zoomDigital = String(nivel);
@@ -124,6 +125,7 @@ function limpiarZoomDigitalCaja(caja) {
   if (!caja) return;
   delete caja.dataset.zoomModo;
   delete caja.dataset.zoomNivel;
+  delete caja.dataset.zoomNiveles;
   caja.style.removeProperty("--zoom-digital");
   caja.querySelectorAll("video").forEach(video => {
     delete video.dataset.zoomDigital;
@@ -261,6 +263,8 @@ function activarZoomCamara(visor) {
       capacidades = pista.getCapabilities();
       if (typeof pista.getSettings === "function") ajustes = pista.getSettings() || {};
     } catch (err) {
+      // Una pista que no permite consultar sus capacidades se trata como sin
+      // zoom nativo: el visor conserva el zoom digital en vez de quedarse mudo.
       console.error("capacidades de zoom de la cámara:", err);
     }
     const zoom = capacidades && capacidades.zoom;

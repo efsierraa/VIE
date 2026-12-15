@@ -384,19 +384,23 @@
     return buscarCode128EnFila(anchos, oscuros, total);
   }
 
-  // El zoom digital vive en la caja del visor (`data-zoom-nivel`) y, como
-  // respaldo para videos creados antes de activar el zoom, en su dataset.
-  // Sin valor o con 1 se decodifica el cuadro completo, como antes.
+  // El zoom digital vive en la caja del visor: `data-zoom-niveles` es la lista
+  // que publica porteria.js y `data-zoom-nivel` el nivel vigente. Solo se acepta
+  // un nivel de esa lista; sin valor o con 1 se decodifica el cuadro completo.
   function zoomDigitalDeVideo(video) {
-    let valor = NaN;
-    if (video && typeof video.closest === "function") {
-      const caja = video.closest(".camara-contenedor");
-      if (caja && caja.dataset && caja.dataset.zoomNivel) valor = Number(caja.dataset.zoomNivel);
+    if (!video || typeof video.closest !== "function") return 1;
+    const caja = video.closest(".camara-contenedor");
+    if (!caja || !caja.dataset) return 1;
+    const valor = Number(caja.dataset.zoomNivel);
+    if (!Number.isFinite(valor) || valor <= 1) return 1;
+    let niveles;
+    try {
+      niveles = JSON.parse(caja.dataset.zoomNiveles || "[]");
+    } catch (err) {
+      console.error("niveles de zoom digital:", err);
+      return 1;
     }
-    if (!Number.isFinite(valor)) {
-      valor = Number(video && video.dataset && video.dataset.zoomDigital);
-    }
-    return Number.isFinite(valor) && valor > 1 ? valor : 1;
+    return Array.isArray(niveles) && niveles.includes(valor) ? valor : 1;
   }
 
   function encuadreDigital(video) {
@@ -829,6 +833,8 @@
         if (tieneDetector && zoomRecorte > 1) {
           // capturarRoi() dibuja el recorte escalado sobre todo el canvas
           // (destino 0,0,ancho,alto), por lo que no quedan píxeles del cuadro anterior.
+          // El canvas ya está acotado por maxLado; el respaldo Code128 sigue
+          // disponible si el detector no encuentra el código.
           let crudo = null;
           try {
             crudo = primerCodigo(await estado.detector.detect(estado.canvas));

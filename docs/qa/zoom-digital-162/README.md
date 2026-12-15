@@ -98,7 +98,7 @@ Los tres visores abrieron con cámara digital sin zoom nativo (`pistaZoom: null`
 | Doble clic en video desde 1× | Pasa a `1,5×` (índice `1`) | Pasa a `1,5×` | Pasa a `1,5×` |
 | Objetivo del doble clic | `<video>` | `<video>` | `<video>` |
 | Cierre con `✕`: control oculto (`hidden`, clase `hidden`, `display: none`) | Sí | Sí | Sí |
-| Cierre con `✕`: se borran `data-modo`, `data-niveles`, `data-indice`, caja `data-zoom-*` y `--zoom-digital` | Sí | Sí | Sí |
+| Cierre con `✕`: se borran `data-modo`, `data-niveles`, `data-indice`, caja `data-zoom-modo`/`data-zoom-nivel`/`data-zoom-niveles` y `--zoom-digital` | Sí | Sí | Sí |
 | Cierre con `✕`: video eliminado y `data-zoom-digital` borrado | Sí (`0` videos) | Sí (`0` videos) | Sí (`0` videos) |
 | Cierre con `✕`: botón «Iniciar cámara» reabilitado | Sí | Sí | Sí |
 | ARIA en digital (`control`, `−`, `+`) | «Zoom digital de la cámara», «Alejar zoom digital», «Acercar zoom digital» | igual | igual |
@@ -131,10 +131,10 @@ centrado indicado.
 
 | Nivel | Alimentación de cámara | Resultado | Tiempo hasta leer | Indicador verde |
 |---|---|---|---|---|
-| 1× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,77 s | Sí, capturado |
-| 1,5× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,75 s | Sí, capturado |
-| 2× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,66 s | Sí, capturado |
-| 2× | Cámara centrada y 10 % más lejos (`centrada_0.9`) | ✅ `JTC000282490061` | 0,67 s | Sí, capturado |
+| 1× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,63 s | Sí, capturado |
+| 1,5× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,62 s | Sí, capturado |
+| 2× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,78 s | Sí, capturado |
+| 2× | Cámara centrada y 10 % más lejos (`centrada_0.9`) | ✅ `JTC000282490061` | 0,79 s | Sí, capturado |
 
 Tras cada lectura el visor detuvo la cámara, ocultó y limpió el control, y mostró
 el panel con la guía en `#pkg-guia` y las acciones «Registrar paquete»/«Entregar
@@ -152,16 +152,16 @@ La rama actual aplica la corrección B1 en
 `zoomDigitalDeVideo(video) > 1` añade también los radios
 `Math.round(base * 4 * zoom)` y `Math.round(base * 3 * zoom)`. Con esa versión, el
 recorrido completo volvió a ejecutarse y la foto completa **sí lee a 2×**
-(`JTC000282490061` en 0,66 s, con indicador verde capturado), además de 1× y 1,5×.
-La lectura con cámara centrada 0,9 a 2× también sigue funcionando (0,67 s).
+(`JTC000282490061` en 0,78 s, con indicador verde capturado), además de 1× y 1,5×.
+La lectura con cámara centrada 0,9 a 2× también sigue funcionando (0,79 s).
 
 El recorrido se repitió tras los ajustes de revisión (`zoomDigitalAplicable`
 capturado una vez por cuadro y paso del `zoomRecorte` a `capturarRoi`/
 `configuraciones`; índice inicial correcto cuando los niveles digitales incluyen 1;
-lectura del nivel también desde `.camara-contenedor[data-zoom-nivel]`, helper de
-lectura directa de `BarcodeDetector`, etiquetas ARIA digitales y radio con zoom)
-con los mismos resultados de lectura, píldora, doble clic, limpieza y cero errores
-de consola.
+lectura del nivel desde `.camara-contenedor[data-zoom-nivel]` validada contra
+`data-zoom-niveles` publicado por `porteria.js`, helper de lectura directa de
+`BarcodeDetector`, etiquetas ARIA digitales y radio con zoom) con los mismos
+resultados de lectura, píldora, doble clic, limpieza y cero errores de consola.
 
 En todos los casos el visor detuvo la cámara, ocultó y limpió el control, y mostró
 el panel con la guía en `#pkg-guia` y las acciones «Registrar paquete»/«Entregar
