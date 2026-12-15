@@ -17,6 +17,9 @@
   const RUIDO_SILENCIO = 0.5;
   const MAX_SIMBOLOS = 45;
   const VIGENCIA_CANDIDATO_MS = 2000;
+  // El lector tiene que ver el mismo candidato durante 600 ms antes de entregarlo;
+  // así el indicador verde «Mantén quieto» permanece visible en varios cuadros.
+  const ESTABILIDAD_CANDIDATO_MS = 600;
 
   // Anchos de barra/espacio (6 dígitos por símbolo, 106 símbolos) de Code128.
   // Cada símbolo suma 11 módulos; el patrón de parada suma 13.
@@ -679,7 +682,7 @@
       if (!confirmado && mapa.size === 0) {
         confirmado = escanearFilas("ampliado", mapa, totalFilas);
       }
-      if (confirmado) return { confirmado, candidato: null };
+      if (confirmado) return { confirmado, candidato: mapa.get(confirmado) };
       return { confirmado: null, candidato: mejorCandidato(mapa) };
     }
 
@@ -752,17 +755,24 @@
         estado.intentos += 1;
         const ahora = Date.now();
         const anterior = estado.candidato;
-        if (anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS) {
-          if (confirmarCandidato(anterior)) {
+        if (anterior) {
+          if (ahora - anterior.visto > VIGENCIA_CANDIDATO_MS) {
             estado.candidato = null;
-            estado.ultimoError = null;
-            estado.aciertos += 1;
-            respuesta.valor = anterior.texto;
-            respuesta.motivo = "lectura";
+          } else if (confirmarCandidato(anterior)) {
+            anterior.visto = ahora;
+            if (ahora - anterior.encontrado >= ESTABILIDAD_CANDIDATO_MS) {
+              estado.candidato = null;
+              estado.ultimoError = null;
+              estado.aciertos += 1;
+              respuesta.valor = anterior.texto;
+              respuesta.motivo = "lectura";
+              return respuesta;
+            }
+            respuesta.confirmando = true;
             return respuesta;
+          } else {
+            estado.candidato = null;
           }
-        } else if (anterior) {
-          estado.candidato = null;
         }
         const escaneo = escanear();
         if (estado.generacion !== generacion) {
@@ -770,30 +780,16 @@
           respuesta.motivo = "cancelado";
           return respuesta;
         }
-        if (escaneo.confirmado) {
-          estado.candidato = null;
-          estado.ultimoError = null;
-          estado.aciertos += 1;
-          respuesta.valor = escaneo.confirmado;
-          respuesta.motivo = "lectura";
-          return respuesta;
-        }
         if (escaneo.candidato) {
           estado.ultimoError = null;
-          if (estado.candidato && estado.candidato.texto === escaneo.candidato.texto) {
-            estado.candidato = null;
-            estado.aciertos += 1;
-            respuesta.valor = escaneo.candidato.texto;
-            respuesta.motivo = "lectura";
-            return respuesta;
-          }
           estado.candidato = {
             texto: escaneo.candidato.texto,
             fila: escaneo.candidato.fila,
             modo: escaneo.candidato.modo,
             radio: escaneo.candidato.radio,
             factor: escaneo.candidato.factor,
-            visto: Date.now(),
+            visto: ahora,
+            encontrado: ahora,
           };
           respuesta.confirmando = true;
         }

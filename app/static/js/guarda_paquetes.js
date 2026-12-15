@@ -101,19 +101,23 @@ let guiaTimer = null;
 let guiaIniciando = false;
 const indicadorGuia = document.getElementById("indicador-guia");
 const indicadorGuiaTexto = document.getElementById("indicador-guia-texto");
+const vistaCamaraGuia = document.getElementById("vista-camara-guia");
 const TEXTOS_INDICADOR_GUIA = { rojo: "Apunta al código", verde: "Mantén quieto" };
 
 function fijarIndicadorGuia(estado) {
   if (!indicadorGuia) return;
-  indicadorGuia.dataset.estado = estado;
+  if (indicadorGuia.dataset.estado !== estado) indicadorGuia.dataset.estado = estado;
   indicadorGuia.classList.remove("hidden");
-  if (indicadorGuiaTexto) indicadorGuiaTexto.textContent = TEXTOS_INDICADOR_GUIA[estado];
+  if (vistaCamaraGuia && vistaCamaraGuia.dataset.estado !== estado) vistaCamaraGuia.dataset.estado = estado;
+  const texto = TEXTOS_INDICADOR_GUIA[estado];
+  if (indicadorGuiaTexto && indicadorGuiaTexto.textContent !== texto) indicadorGuiaTexto.textContent = texto;
 }
 
 function ocultarIndicadorGuia() {
   if (!indicadorGuia) return;
   indicadorGuia.classList.add("hidden");
   indicadorGuia.dataset.estado = "rojo";
+  if (vistaCamaraGuia) vistaCamaraGuia.dataset.estado = "inactivo";
   if (indicadorGuiaTexto) indicadorGuiaTexto.textContent = TEXTOS_INDICADOR_GUIA.rojo;
 }
 

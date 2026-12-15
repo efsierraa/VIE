@@ -120,7 +120,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 .cerrar-tarjeta:hover { background: var(--error-suave); color: var(--error); }
 
 /* Detener cámara: ✕ sobre el video, en la esquina superior derecha */
-.camara-contenedor { position: relative; }
+.camara-contenedor { position: relative; max-width: 340px; margin-left: auto; margin-right: auto; }
 .cerrar-camara {
   position: absolute;
   top: 6px;
@@ -161,28 +161,51 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   z-index: 10;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.45rem;
   max-width: calc(88% - 12px);
-  padding: 0.18rem 0.55rem;
+  padding: 0.28rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.4);
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.62);
+  background: #b71c1c;
   color: #fff;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
+  font-weight: 600;
   line-height: 1.2;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
   pointer-events: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 .camara-indicador.hidden { display: none; }
 .camara-indicador-punto {
-  width: 0.62rem;
-  height: 0.62rem;
+  position: relative;
+  width: 0.8rem;
+  height: 0.8rem;
   flex: 0 0 auto;
   border-radius: 50%;
-  background: var(--error);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
 }
-.camara-indicador[data-estado="verde"] .camara-indicador-punto {
-  background: var(--ok);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
+.camara-indicador[data-estado="verde"] {
+  background: #1b5e20;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+.camara-indicador[data-estado="verde"] .camara-indicador-punto::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  animation: pulso-indicador 1.1s ease-out infinite;
+  animation-delay: -0.35s;
+  pointer-events: none;
+}
+@keyframes pulso-indicador {
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .camara-indicador { transition: none; }
+  .camara-indicador[data-estado="verde"] .camara-indicador-punto::after { animation: none; display: none; }
 }
 
 /* Zoom de cámara: píldora discreta sobre la banda inferior del video.
@@ -477,6 +500,14 @@ td small { color: var(--gris-texto); }
 #reader-guia:not(:empty)::after {
   content: ""; position: absolute; inset: 22% 6%; border: 2px solid rgba(255, 255, 255, 0.9);
   border-radius: 8px; pointer-events: none;
+  transition: border-color 0.15s ease;
+}
+.camara-vista[data-estado="verde"] #reader-guia:not(:empty)::after {
+  border: 3px solid #43a047;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+@media (prefers-reduced-motion: reduce) {
+  #reader-guia:not(:empty)::after { transition: none; }
 }
 .qr-box { text-align: center; margin: 0.5rem 0; }
 .qr-box img { width: 220px; height: auto; border: 1px solid var(--gris-borde); border-radius: 8px; }
