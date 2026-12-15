@@ -57,6 +57,21 @@ def test_csv_no_expone_el_texto_de_una_excepcion_desconocida(client, monkeypatch
     assert "revisa los datos" in error
 
 
+def test_csv_duplicado_conserva_el_usuario_en_el_mensaje(client):
+    login(client, "admin1")
+    contenido = (
+        "nombres,apellidos,usuario,clave,rol,torre,apartamento\n"
+        "Caso,Uno,admin1,clave123,guarda,1,101\n"
+    )
+    r = client.post(
+        "/api/users/csv",
+        files={"file": ("usuarios.csv", contenido.encode("utf-8"), "text/csv")},
+    )
+    assert r.status_code == 200
+    assert r.json()["creados"] == 0
+    assert "El usuario 'admin1' ya existe" in r.json()["errores"][0]
+
+
 def test_editar_cuenta_con_datos_largos_da_400_no_500(client):
     login(client, "admin1")
     r = client.patch(

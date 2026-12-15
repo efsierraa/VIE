@@ -53,6 +53,7 @@ from app.models import (
     Package,
     PoolAccess,
     User,
+    UsuarioInvalido,
     Visit,
     validar_usuario,
 )
@@ -256,39 +257,36 @@ class PerfilIn(BaseModel):
     email: str | None = None  # opcional: recibe los avisos de paquetes
 
 
-# Mensajes de validación que sí se pueden devolver al cliente. Cualquier otro
-# ValueError de _crear_usuario puede traer texto interno (por ejemplo, de una
-# dependencia) y se queda en el log del servidor.
-_ERRORES_USUARIO_PUBLICOS = (
-    ("La clave debe tener al menos 8 caracteres", "La clave debe tener al menos 8 caracteres"),
-    ("Nombres y apellidos son obligatorios", "Nombres y apellidos son obligatorios"),
-    ("Nombres o apellidos demasiado largos", "Nombres o apellidos demasiado largos"),
-    ("Torre o apartamento demasiado largos", "Torre o apartamento demasiado largos"),
-    ("Rol no válido", "Rol no válido"),
-    ("Un residente requiere torre y apartamento", "Un residente requiere torre y apartamento"),
-    ("El usuario debe tener entre 3 y 50 caracteres", "El usuario debe tener entre 3 y 50 caracteres"),
-    (
-        "El usuario debe estar en snake_case",
-        "El usuario debe estar en snake_case: minúsculas y dígitos, palabras separadas por un guion bajo (ej: admin_norte)",
+# Mensajes públicos por código estable. Cualquier otro ValueError puede traer
+# texto interno (por ejemplo, de una dependencia) y se queda en el log.
+_MENSAJES_ERROR_USUARIO = {
+    "clave_corta": "La clave debe tener al menos 8 caracteres",
+    "nombres_obligatorios": "Nombres y apellidos son obligatorios",
+    "nombres_largos": "Nombres o apellidos demasiado largos",
+    "ubicacion_larga": "Torre o apartamento demasiado largos",
+    "rol_invalido": "Rol no válido",
+    "residente_ubicacion": "Un residente requiere torre y apartamento",
+    "username_longitud": "El usuario debe tener entre 3 y 50 caracteres",
+    "username_formato": (
+        "El usuario debe estar en snake_case: minúsculas y dígitos, "
+        "palabras separadas por un guion bajo (ej: admin_norte)"
     ),
-    ("El usuario '", "El usuario ya existe en este conjunto"),
-    ("Correo electrónico no válido", "Correo electrónico no válido"),
-    ("Número de celular no válido", "Número de celular no válido (7 a 15 dígitos)"),
-)
+    "celular_invalido": "Número de celular no válido (7 a 15 dígitos)",
+    "email_invalido": "Correo electrónico no válido",
+}
 _MENSAJE_ERROR_USUARIO_GENERICO = "No se pudo crear la cuenta: revisa los datos"
 
 
-def _mensaje_error_usuario(exc: ValueError) -> str:
-    """Traduce solo errores de validación conocidos a mensajes fijos.
+def _mensaje_error_usuario(exc: ValueError, username: str | None = None) -> str:
+    """Traduce un UsuarioInvalido por su código; nunca reenvía el texto crudo.
 
-    Nunca devuelve el texto crudo de la excepción: si el mensaje no está en la
-    lista, el detalle queda en el log y al cliente le llega un texto genérico.
+    El nombre del duplicado se toma del formulario o de la fila del CSV, no de
+    la excepción, para conservar el contexto sin filtrar datos internos.
     """
-    detalle = str(exc)
-    for prefijo, mensaje in _ERRORES_USUARIO_PUBLICOS:
-        if detalle.startswith(prefijo):
-            return mensaje
-    return _MENSAJE_ERROR_USUARIO_GENERICO
+    codigo = getattr(exc, "codigo", "")
+    if codigo == "username_duplicado" and username:
+        return f"El usuario '{username.strip().lower()}' ya existe en este conjunto"
+    return _MENSAJES_ERROR_USUARIO.get(codigo, _MENSAJE_ERROR_USUARIO_GENERICO)
 
 
 def _crear_usuario(
@@ -306,31 +304,34 @@ def _crear_usuario(
     email: str | None = None,
     creado_por: str = "sistema",
 ) -> User:
-    """Crea un usuario validando todo; levanta ValueError con el mensaje para el humano."""
+    """Crea un usuario validando todo; levanta UsuarioInvalido con el motivo."""
     username = validar_usuario(username)
     nombres = nombres.strip()
     apellidos = apellidos.strip()
     tower = (tower or "").strip().upper() or None
     apartment = (apartment or "").strip() or None
     if len(password) < 8:
-        raise ValueError("La clave debe tener al menos 8 caracteres")
+        raise UsuarioInvalido("clave_corta", "La clave debe tener al menos 8 caracteres")
     if not nombres or not apellidos:
-        raise ValueError("Nombres y apellidos son obligatorios")
+        raise UsuarioInvalido("nombres_obligatorios", "Nombres y apellidos son obligatorios")
     if len(nombres) > 120 or len(apellidos) > 120:
-        raise ValueError("Nombres o apellidos demasiado largos")
+        raise UsuarioInvalido("nombres_largos", "Nombres o apellidos demasiado largos")
     if len(tower or "") > 10 or len(apartment or "") > 10:
-        raise ValueError("Torre o apartamento demasiado largos")
+        raise UsuarioInvalido("ubicacion_larga", "Torre o apartamento demasiado largos")
     if role not in ROLES:
-        raise ValueError("Rol no válido")
+        raise UsuarioInvalido("rol_invalido", "Rol no válido")
     if role == "residente" and not (tower and apartment):
-        raise ValueError("Un residente requiere torre y apartamento")
+        raise UsuarioInvalido("residente_ubicacion", "Un residente requiere torre y apartamento")
     if db.query(User).filter(User.conjunto_id == conjunto_id, User.username == username).first():
-        raise ValueError(f"El usuario '{username}' ya existe en este conjunto")
+        raise UsuarioInvalido("username_duplicado", f"El usuario '{username}' ya existe en este conjunto")
     try:
         celular = normalizar_celular(celular)
+    except ContactoInvalido as exc:
+        raise UsuarioInvalido("celular_invalido", "Número de celular no válido (7 a 15 dígitos)") from exc
+    try:
         email = normalizar_email(email)
     except ContactoInvalido as exc:
-        raise ValueError(str(exc)) from exc
+        raise UsuarioInvalido("email_invalido", "Correo electrónico no válido") from exc
     user = User(
         username=username,
         password_hash=hash_password(password),
@@ -979,7 +980,7 @@ def create_user(
             creado_por=admin.username,
         )
     except ValueError as exc:
-        raise HTTPException(400, _mensaje_error_usuario(exc)) from exc
+        raise HTTPException(400, _mensaje_error_usuario(exc, data.username)) from exc
     return {"ok": True}
 
 
@@ -1133,7 +1134,7 @@ async def import_users_csv(
             creados += 1
         except ValueError as exc:
             log.info("csv_fila_invalida linea=%s por=%s error=%s", num, admin.username, exc)
-            errores.append(f"línea {num}: {_mensaje_error_usuario(exc)}")
+            errores.append(f"línea {num}: {_mensaje_error_usuario(exc, username)}")
     log.info("csv_importado por=%s creados=%s errores=%s", admin.username, creados, len(errores))
     return {"ok": True, "creados": creados, "errores": errores}
 
@@ -2781,7 +2782,7 @@ def crear_admin(
     try:
         username = validar_usuario(data.username)
     except ValueError as error:
-        raise HTTPException(400, str(error))
+        raise HTTPException(400, _mensaje_error_usuario(error, data.username)) from error
     if db.query(User).filter(User.conjunto_id == conjunto.id, User.username == username).first():
         raise HTTPException(400, f"El usuario '{username}' ya existe en el conjunto")
     user = User(

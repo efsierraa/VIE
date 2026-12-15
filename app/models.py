@@ -16,15 +16,24 @@ HORAS_INVITACION = 72  # vigencia del enlace de un solo uso que define la clave 
 USUARIO_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
 
 
+class UsuarioInvalido(ValueError):
+    """Error de validación con un código estable para traducirlo en la API."""
+
+    def __init__(self, codigo: str, mensaje: str):
+        super().__init__(mensaje)
+        self.codigo = codigo
+
+
 def validar_usuario(valor: str) -> str:
-    """Normaliza a minúsculas y valida el snake_case; levanta ValueError con el motivo."""
+    """Normaliza a minúsculas y valida el snake_case; levanta UsuarioInvalido."""
     usuario = (valor or "").strip().lower()
     if not 3 <= len(usuario) <= 50:
-        raise ValueError("El usuario debe tener entre 3 y 50 caracteres")
+        raise UsuarioInvalido("username_longitud", "El usuario debe tener entre 3 y 50 caracteres")
     if not USUARIO_RE.fullmatch(usuario):
-        raise ValueError(
+        raise UsuarioInvalido(
+            "username_formato",
             "El usuario debe estar en snake_case: minúsculas y dígitos, "
-            "palabras separadas por un guion bajo (ej: admin_norte)"
+            "palabras separadas por un guion bajo (ej: admin_norte)",
         )
     return usuario
 
