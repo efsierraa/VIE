@@ -10,7 +10,7 @@
   <form id="guia-form" class="form inline">
     {# La guía alimenta las dos acciones; pkg-form la envía desde el JS. #}
     <label>Guía del paquete
-      <input id="pkg-guia" maxlength="40" placeholder="Escanea el código de barras o digítalo" autocomplete="off" aria-describedby="pkg-guia-aviso">
+      <input id="pkg-guia" maxlength="40" placeholder="Escanea el código de barras o digítalo" autocomplete="off" aria-describedby="pkg-guia-ayuda pkg-guia-aviso">
     </label>
     <button type="submit">Continuar</button>
   </form>
@@ -23,7 +23,7 @@
     {{ zoom_camara() }}
   </div>
   {% set ayuda_guia = "Apunta la cámara al código de barras de la etiqueta. El escáner de la guía mejora automáticamente imágenes borrosas o con poco contraste. Si aun así no puede, digita la guía y pulsa Continuar." %}
-  <p class="hint" id="pkg-guia-ayuda" data-texto-ayuda="{{ ayuda_guia }}">{{ ayuda_guia }}</p>
+  <p class="hint" id="pkg-guia-ayuda" data-texto-ayuda="{{ ayuda_guia }}" aria-live="polite">{{ ayuda_guia }}</p>
   <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
   <div id="escaner-acciones" class="hidden">
     <p>Guía: <strong id="escaner-guia-texto"></strong></p>
@@ -231,6 +231,7 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
 <script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
+{# escaneo_barras.js debe ejecutarse antes que guarda_paquetes.js: ambos usan defer. #}
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
 <script src="{{ estatico('/static/js/guarda_paquetes.js') }}" defer></script>
 {% endblock %}

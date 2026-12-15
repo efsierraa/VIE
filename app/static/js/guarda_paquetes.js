@@ -103,7 +103,13 @@ let guiaIniciando = false;
 function detenerCamaraGuia() {
   ocultarZoomCamara("#reader-guia");
   if (guiaTimer) { clearInterval(guiaTimer); guiaTimer = null; }
-  if (guiaLector) guiaLector.liberar();
+  if (guiaLector) {
+    try {
+      guiaLector.liberar();
+    } catch (err) {
+      console.error("liberar escáner de guía:", err);
+    }
+  }
   guiaLector = null;
   if (guiaStream) {
     guiaStream.getTracks().forEach(track => track.stop());
@@ -134,7 +140,7 @@ function mostrarErrorMejoraGuia() {
   if (!nodo) return;
   if (!nodo.dataset.textoAyuda) nodo.dataset.textoAyuda = nodo.textContent;
   nodo.textContent =
-    "El escáner tuvo un problema al mejorar la imagen. Si el código no se lee, digita la guía y pulsa Continuar.";
+    "El escáner tuvo un problema al procesar la imagen. Si el código no se lee, digita la guía y pulsa Continuar.";
 }
 
 function mostrarAvisoGuia(texto) {
@@ -357,6 +363,9 @@ async function iniciarCamaraGuiaInterna() {
     document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "true");
     document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
     guiaLector = crearLector({video, detector});
+    if (!guiaLector || typeof guiaLector.detectar !== "function") {
+      throw new Error("El lector de guías no devolvió la interfaz esperada");
+    }
     let errorMejoraMostrado = false;
     let errorInesperado = false;
     guiaTimer = setInterval(async () => {

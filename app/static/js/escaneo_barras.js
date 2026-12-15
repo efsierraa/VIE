@@ -7,6 +7,8 @@
 
   const MAX_ANCHO = 1280;
   const MAX_ALTO = 960;
+  // Un video pequeño se amplía para dar más píxeles al detector; el resultado
+  // siempre queda acotado por MAX_ANCHO y MAX_ALTO.
   const ESCALA_MAXIMA = 3;
   const MS_ENTRE_MEJORAS = 250;
   const PRESUPUESTO_MS = 120;
@@ -208,6 +210,9 @@
     maxAlto = MAX_ALTO,
     msEntreMejoras = MS_ENTRE_MEJORAS,
   }) {
+    if (!video || !detector || typeof document === "undefined") {
+      throw new Error("Escáner de guías: faltan video, detector o document");
+    }
     const estado = {
       video,
       detector,
@@ -286,6 +291,7 @@
       estado.contexto = estado.canvas.getContext("2d", {willReadFrequently: true});
       if (!estado.contexto) {
         liberar();
+        registrarError(new Error("No se pudo crear el contexto 2D del canvas"));
         return false;
       }
       estado.contexto.imageSmoothingEnabled = true;
@@ -296,12 +302,13 @@
       estado.enfoque = new Uint8Array(total);
       estado.suavizado = new Uint8Array(total);
       estado.binaria = new Uint8Array(total);
-      estado.integral = new Int32Array((estado.ancho + 1) * (estado.alto + 1));
+      estado.integral = new Uint32Array((estado.ancho + 1) * (estado.alto + 1));
       estado.imagen = estado.contexto.createImageData(estado.ancho, estado.alto);
       return true;
     }
 
     async function probarVariantes(generacion) {
+      const inicio = Date.now();
       let capturada;
       try {
         if (estado.generacion !== generacion) return null;
@@ -313,13 +320,11 @@
         liberar();
         throw err;
       }
-      const inicio = Date.now();
       const varianteInicial = estado.variante;
       for (let intento = 0; intento < 4; intento += 1) {
         if (intento > 0 && Date.now() - inicio >= PRESUPUESTO_MS) break;
         if (estado.generacion !== generacion) return null;
         const tipo = (varianteInicial + intento) % 4;
-        estado.intentosMejorados += 1;
         let canal;
         try {
           if (tipo === 0) {
@@ -364,6 +369,7 @@
           throw err;
         }
         if (estado.generacion !== generacion) return null;
+        estado.intentosMejorados += 1;
         estado.variante = (tipo + 1) % 4;
         if (valor) {
           estado.aciertosMejorados += 1;
@@ -416,7 +422,12 @@
         const ahora = Date.now();
         if (ahora - estado.ultimaMejora < estado.msEntreMejoras) return respuesta;
         if (!prepararCuadro()) {
-          respuesta.motivo = "sin-canvas";
+          if (estado.ultimoError) {
+            respuesta.error = estado.ultimoError;
+            respuesta.motivo = "error";
+          } else {
+            respuesta.motivo = "sin-canvas";
+          }
           return respuesta;
         }
         if (estado.generacion !== generacion) {
@@ -424,6 +435,7 @@
           respuesta.motivo = "cancelado";
           return respuesta;
         }
+        // Cooldown: si la mejora no funciona, no se reprocesa en cada tick.
         estado.ultimaMejora = ahora;
         const valor = await probarVariantes(generacion);
         if (estado.generacion !== generacion) {
