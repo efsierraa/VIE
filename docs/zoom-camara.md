@@ -67,8 +67,8 @@ El control usa `data-*` para que el estado sea visible y comprobable:
 - En `.camara-contenedor`: `data-zoom-modo`, `data-zoom-nivel`, `data-zoom-niveles` (lista
   de niveles permitidos que publica `porteria.js`) y la variable CSS `--zoom-digital` que
   escala el video de la vista.
-- En cada `<video>` del contenedor: `data-zoom-digital` con el nivel vigente. El lector de
-  guías valida el nivel contra `data-zoom-niveles` y solo recorta si pertenece a esa lista.
+- El lector de guías lee `data-zoom-nivel` de la caja, lo valida contra
+  `data-zoom-niveles` y solo recorta si pertenece a esa lista.
 
 ### Cambiar de nivel
 
@@ -99,11 +99,11 @@ Sin zoom nativo, el nivel se aplica de inmediato en tres lugares coordinados:
 1. `.camara-contenedor[data-zoom-modo="digital"] video` se escala con
    `transform: scale(var(--zoom-digital))` y se recorta dentro del `.reader`
    (`overflow: hidden`), de modo que la vista muestra el centro ampliado sin desbordar.
-2. `data-zoom-digital` del `<video>` guarda el nivel para el lector de guías.
-3. En `app/static/js/escaneo_barras.js`, `capturarRoi()` recorta el rectángulo central
+2. En `app/static/js/escaneo_barras.js`, `capturarRoi()` recorta el rectángulo central
    `ancho / zoom × alto / zoom` del video y lo dibuja escalado al canvas del lector. El
    lector añade radios de binarización proporcionales al zoom para los módulos más anchos.
-   El marco de guía y el indicador quedan en el mismo centro que ese recorte.
+   El marco de guía y el indicador se dibujan sobre el visor ya recortado; el área que
+   decodifica el lector es la banda central de ese mismo visor, con el mismo centro.
 
 Cuando hay `BarcodeDetector`, con zoom digital se ejecuta sobre el canvas ya recortado, no
 sobre el video crudo. En los visores que usan `html5-qrcode` (`#reader` y `#reader-pkg`)
@@ -147,7 +147,7 @@ El control se oculta y se limpia en los mismos puntos en que se cierra la cámar
   y `pagehide`.
 
 Al ocultarse se eliminan los `data-*` dinámicos del control y del gesto, se restablecen
-`data-zoom-modo`, `data-zoom-nivel`, `--zoom-digital` y `data-zoom-digital`, se restablece
+`data-zoom-modo`, `data-zoom-nivel`, `data-zoom-niveles` y `--zoom-digital`, se restablece
 la etiqueta a `1×`, se limpia el estado `Sin zoom` y se deshabilitan los botones. Si una
 aplicación de zoom nativo estaba pendiente cuando la cámara se cerró o se reactivó, su
 resultado tardío se descarta para no pisar el estado de la sesión nueva.

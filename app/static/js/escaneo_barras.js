@@ -391,10 +391,7 @@
     if (!video || typeof video.closest !== "function") return 1;
     const caja = video.closest(".camara-contenedor");
     if (!caja || !caja.dataset) return 1;
-    let valor = Number(caja.dataset.zoomNivel);
-    if (!Number.isFinite(valor)) {
-      valor = Number(video.dataset && video.dataset.zoomDigital);
-    }
+    const valor = Number(caja.dataset.zoomNivel);
     if (!Number.isFinite(valor) || valor <= 1) return 1;
     let niveles;
     try {
@@ -815,6 +812,8 @@
           respuesta.motivo = "video-no-listo";
           return respuesta;
         }
+        estado.intentos += 1;
+        estado.ultimoError = null;
         const zoomRecorte = zoomDigitalDeVideo(video);
         const tieneDetector = Boolean(estado.detector && typeof estado.detector.detect === "function");
         if (tieneDetector && zoomRecorte <= 1) {
@@ -836,8 +835,6 @@
         }
         const encuadre = encuadreDigital(video, zoomRecorte);
         capturarRoi(encuadre);
-        estado.intentos += 1;
-        estado.ultimoError = null;
         if (tieneDetector && zoomRecorte > 1) {
           // capturarRoi() dibuja el recorte escalado sobre todo el canvas
           // (destino 0,0,ancho,alto), por lo que no quedan píxeles del cuadro anterior.
@@ -878,6 +875,10 @@
         // con confirmando=false (la página lo muestra en rojo) y la vigencia
         // de 2 s desde `visto` decide cuándo descartarlo.
         if (!vigente) estado.candidato = null;
+        if (estado.ultimoError) {
+          respuesta.error = estado.ultimoError;
+          respuesta.motivo = "error";
+        }
         return respuesta;
       } catch (err) {
         estado.candidato = null;

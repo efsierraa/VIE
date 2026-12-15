@@ -89,7 +89,7 @@ Los tres visores abrieron con cámara digital sin zoom nativo (`pistaZoom: null`
 | Etiqueta inicial / `data-indice` | `1×` / `0` | `1×` / `0` | `1×` / `0` |
 | `−` deshabilitado en 1× / `+` habilitado | Sí / Sí | Sí / Sí | Sí / Sí |
 | Caja: `data-zoom-modo` / `data-zoom-nivel` / `--zoom-digital` en 1× | `digital` / `1` / `1` | `digital` / `1` / `1` | `digital` / `1` / `1` |
-| Video: `data-zoom-digital` / `transform` en 1× | `1` / `matrix(1, 0, 0, 1, 0, 0)` | `1` / `matrix(1, 0, 0, 1, 0, 0)` | `1` / `matrix(1, 0, 0, 1, 0, 0)` |
+| Video: `transform` en 1× | `matrix(1, 0, 0, 1, 0, 0)` | `matrix(1, 0, 0, 1, 0, 0)` | `matrix(1, 0, 0, 1, 0, 0)` |
 | `+` una vez: etiqueta / índice / caja / video / transform | `1,5×` / `1` / `1.5` / `1.5` / `matrix(1.5, 0, 0, 1.5, 0, 0)` | igual | igual |
 | `+` dos veces: etiqueta / índice / caja / video / transform | `2×` / `2` / `2` / `2` / `matrix(2, 0, 0, 2, 0, 0)` | igual | igual |
 | En 2×: `+` deshabilitado / `−` habilitado | Sí / Sí | Sí / Sí | Sí / Sí |
@@ -99,7 +99,7 @@ Los tres visores abrieron con cámara digital sin zoom nativo (`pistaZoom: null`
 | Objetivo del doble clic | `<video>` | `<video>` | `<video>` |
 | Cierre con `✕`: control oculto (`hidden`, clase `hidden`, `display: none`) | Sí | Sí | Sí |
 | Cierre con `✕`: se borran `data-modo`, `data-niveles`, `data-indice`, caja `data-zoom-modo`/`data-zoom-nivel`/`data-zoom-niveles` y `--zoom-digital` | Sí | Sí | Sí |
-| Cierre con `✕`: video eliminado y `data-zoom-digital` borrado | Sí (`0` videos) | Sí (`0` videos) | Sí (`0` videos) |
+| Cierre con `✕`: video eliminado y estado de zoom limpio | Sí (`0` videos) | Sí (`0` videos) | Sí (`0` videos) |
 | Cierre con `✕`: botón «Iniciar cámara» reabilitado | Sí | Sí | Sí |
 | ARIA en digital (`control`, `−`, `+`) | «Zoom digital de la cámara», «Alejar zoom digital», «Acercar zoom digital» | igual | igual |
 | ARIA al cerrar | «Zoom de la cámara», «Alejar cámara», «Acercar cámara» | igual | igual |

@@ -48,6 +48,8 @@ const MS_DOBLE_TOQUE_ZOOM = 320;
 const PX_DOBLE_TOQUE_ZOOM = 30;
 const MS_IGNORAR_DBLCLICK_ZOOM = 600;
 const MS_ESPERA_ZOOM = 3000;
+// Niveles medidos con la guía de ensayo JTC000282490061: 1,5× y 2× leen;
+// 3× corta el código en docs/qa/zoom-digital-162/README.md.
 const NIVELES_ZOOM_DIGITAL = Object.freeze([1, 1.5, 2]);
 
 function esNumeroFinitoZoom(valor) {
@@ -113,13 +115,12 @@ function aplicarZoomDigitalCaja(caja, valor) {
   if (!caja) return;
   const nivel = esNumeroFinitoZoom(valor) && valor > 1 ? valor : 1;
   if (caja.dataset.zoomModo === "digital" && Number(caja.dataset.zoomNivel) === nivel) return;
+  // En modo digital con 1× se conservan data-zoom-nivel y --zoom-digital en 1
+  // para distinguir «digital en 1×» de «sin zoom» y no heredar una escala previa.
   caja.dataset.zoomModo = "digital";
   caja.dataset.zoomNivel = String(nivel);
   caja.dataset.zoomNiveles = JSON.stringify(NIVELES_ZOOM_DIGITAL);
   caja.style.setProperty("--zoom-digital", String(nivel));
-  caja.querySelectorAll("video").forEach(video => {
-    video.dataset.zoomDigital = String(nivel);
-  });
 }
 
 function limpiarZoomDigitalCaja(caja) {
@@ -128,9 +129,6 @@ function limpiarZoomDigitalCaja(caja) {
   delete caja.dataset.zoomNivel;
   delete caja.dataset.zoomNiveles;
   caja.style.removeProperty("--zoom-digital");
-  caja.querySelectorAll("video").forEach(video => {
-    delete video.dataset.zoomDigital;
-  });
 }
 
 // Niveles discretos desde el nivel base; alinea a step cuando la cámara lo
@@ -300,12 +298,15 @@ async function aplicarNivelZoom(control, indice) {
   if (indice === indiceAnterior) return;
   const caja = control.closest(".camara-contenedor");
   if (control.dataset.modo === "digital") {
+    const sesion = control.dataset.sesion;
+    if (!sesion || !zoomCamaraVisible(control) || !caja || !videoZoomDe(caja)) return;
     aplicarZoomDigitalCaja(caja, niveles[indice]);
     control.dataset.indice = String(indice);
     delete control.dataset.error;
     mostrarValorZoom(control, niveles[indice]);
     mostrarEstadoZoom(control, "");
     actualizarBotonesZoom(control);
+    limpiarToqueZoom(caja);
     return;
   }
   const pista = pistaZoomDe(caja);
