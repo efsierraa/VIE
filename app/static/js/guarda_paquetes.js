@@ -98,6 +98,7 @@ const FORMATOS_GUIA = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc
 let guiaStream = null;
 let guiaLector = null;
 let guiaTimer = null;
+let guiaIniciando = false;
 
 function detenerCamaraGuia() {
   ocultarZoomCamara("#reader-guia");
@@ -305,6 +306,16 @@ function mensajeErrorCamara(err) {
 }
 
 async function iniciarCamaraGuia() {
+  if (guiaStream || guiaIniciando) return;
+  guiaIniciando = true;
+  try {
+    await iniciarCamaraGuiaInterna();
+  } finally {
+    guiaIniciando = false;
+  }
+}
+
+async function iniciarCamaraGuiaInterna() {
   if (guiaStream) return;
   ocultarAvisoGuia();
   if (!("BarcodeDetector" in window)) {

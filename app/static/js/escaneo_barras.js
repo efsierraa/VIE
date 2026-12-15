@@ -20,7 +20,8 @@
 
   function aGrises(imagen, salida) {
     const datos = imagen.data;
-    for (let i = 0, j = 0; i < datos.length; i += 4, j += 1) {
+    const total = Math.min(salida.length, datos.length >> 2);
+    for (let i = 0, j = 0; j < total; i += 4, j += 1) {
       // Luminancia Rec. 601 con pesos enteros que suman 256.
       salida[j] = (datos[i] * 77 + datos[i + 1] * 150 + datos[i + 2] * 29) >> 8;
     }
@@ -179,7 +180,8 @@
   }
 
   function canalAImagenData(canal, destino) {
-    for (let i = 0, j = 0; i < canal.length; i += 1, j += 4) {
+    const total = Math.min(canal.length, destino.length >> 2);
+    for (let i = 0, j = 0; i < total; i += 1, j += 4) {
       const valor = canal[i];
       destino[j] = valor;
       destino[j + 1] = valor;
@@ -354,14 +356,20 @@
         }
         // El canvas puede quedar con la última variante; la próxima captura
         // lo sobrescribe con drawImage.
-        const valor = primerCodigo(await detector.detect(estado.canvas));
+        let valor = null;
+        try {
+          valor = primerCodigo(await detector.detect(estado.canvas));
+        } catch (err) {
+          estado.variante = (tipo + 1) % 4;
+          throw err;
+        }
         if (estado.generacion !== generacion) return null;
         estado.variante = (tipo + 1) % 4;
         if (valor) {
           estado.aciertosMejorados += 1;
+          estado.ultimoError = null;
           return valor;
         }
-        if (Date.now() - inicio >= PRESUPUESTO_MS) break;
       }
       return null;
     }
@@ -400,6 +408,7 @@
           return respuesta;
         }
         if (crudo) {
+          estado.ultimoError = null;
           respuesta.valor = crudo;
           respuesta.motivo = "lectura";
           return respuesta;
@@ -423,6 +432,7 @@
           return respuesta;
         }
         if (valor) {
+          estado.ultimoError = null;
           respuesta.valor = valor;
           respuesta.motivo = "lectura";
         }
