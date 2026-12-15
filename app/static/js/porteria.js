@@ -48,6 +48,7 @@ const MS_DOBLE_TOQUE_ZOOM = 320;
 const PX_DOBLE_TOQUE_ZOOM = 30;
 const MS_IGNORAR_DBLCLICK_ZOOM = 600;
 const MS_ESPERA_ZOOM = 3000;
+const NIVELES_ZOOM_DIGITAL = Object.freeze([1, 1.5, 2]);
 
 function esNumeroFinitoZoom(valor) {
   return typeof valor === "number" && Number.isFinite(valor);
@@ -93,13 +94,40 @@ function indiceZoom(control) {
 
 // La pista confiable es la del <video> del visor; sirve igual para html5-qrcode
 // y para la cámara de guía, que también monta su propio <video>.
-function pistaZoomDe(visor) {
+function videoZoomDe(visor) {
   const el = resolverElemento(visor);
   if (!el) return null;
-  const video = el.matches("video") ? el : el.querySelector("video");
+  return el.matches("video") ? el : el.querySelector("video");
+}
+
+function pistaZoomDe(visor) {
+  const video = videoZoomDe(visor);
   const stream = video && video.srcObject;
   if (!stream || typeof stream.getVideoTracks !== "function") return null;
   return stream.getVideoTracks()[0] || null;
+}
+
+// Estado de zoom digital en el DOM: la caja marca el modo/nivel y cada video
+// expone su nivel para que los decodificadores recorten el mismo encuadre.
+function aplicarZoomDigitalCaja(caja, valor) {
+  if (!caja) return;
+  const nivel = esNumeroFinitoZoom(valor) && valor > 1 ? valor : 1;
+  caja.dataset.zoomModo = "digital";
+  caja.dataset.zoomNivel = String(nivel);
+  caja.style.setProperty("--zoom-digital", String(nivel));
+  caja.querySelectorAll("video").forEach(video => {
+    video.dataset.zoomDigital = String(nivel);
+  });
+}
+
+function limpiarZoomDigitalCaja(caja) {
+  if (!caja) return;
+  delete caja.dataset.zoomModo;
+  delete caja.dataset.zoomNivel;
+  caja.style.removeProperty("--zoom-digital");
+  caja.querySelectorAll("video").forEach(video => {
+    delete video.dataset.zoomDigital;
+  });
 }
 
 // Niveles discretos desde el nivel base; alinea a step cuando la cámara lo
@@ -168,6 +196,7 @@ function limpiarToqueZoom(caja) {
 
 function ocultarControlZoom(control) {
   if (!control) return;
+  const caja = control.closest(".camara-contenedor");
   control.hidden = true;
   control.classList.add("hidden");
   delete control.dataset.niveles;
@@ -175,10 +204,13 @@ function ocultarControlZoom(control) {
   delete control.dataset.aplicando;
   delete control.dataset.error;
   delete control.dataset.sesion;
+  delete control.dataset.modo;
+  control.setAttribute("aria-label", "Zoom de la cámara");
+  limpiarZoomDigitalCaja(caja);
   mostrarValorZoom(control, 1);
   mostrarEstadoZoom(control, "");
   control.querySelectorAll(".zoom-btn").forEach(boton => { boton.disabled = true; });
-  limpiarToqueZoom(control.closest(".camara-contenedor"));
+  limpiarToqueZoom(caja);
 }
 
 // Oculta y limpia el control del visor: acepta el selector o elemento del
@@ -188,42 +220,56 @@ function ocultarZoomCamara(visor) {
   ocultarControlZoom(controlZoomDe(visor));
 }
 
-// Muestra el control solo si la pista activa reporta un rango de zoom utilizable.
-function activarZoomCamara(visor) {
-  const caja = cajaZoomDe(visor);
-  const control = caja ? caja.querySelector("[data-zoom-camara]") : null;
-  if (!caja || !control) return;
-  ocultarControlZoom(control);
-  const pista = pistaZoomDe(visor);
-  if (!pista || typeof pista.getCapabilities !== "function" || typeof pista.applyConstraints !== "function") return;
-  let capacidades;
-  let ajustes = {};
-  try {
-    capacidades = pista.getCapabilities();
-    if (typeof pista.getSettings === "function") ajustes = pista.getSettings() || {};
-  } catch (err) {
-    console.error("capacidades de zoom de la cámara:", err);
-    return;
-  }
-  const zoom = capacidades && capacidades.zoom;
-  if (!zoom || typeof zoom !== "object" || !esNumeroFinitoZoom(zoom.max)) return;
-  let base = 1;
-  if (esNumeroFinitoZoom(ajustes.zoom)) base = ajustes.zoom;
-  else if (esNumeroFinitoZoom(zoom.min)) base = zoom.min;
-  if (zoom.max <= base) return;
-  const niveles = calcularNivelesZoom(zoom, base);
-  if (niveles.length < 2) return;
+function mostrarControlZoom(control, caja, modo, niveles) {
+  control.dataset.modo = modo;
   control.dataset.niveles = JSON.stringify(niveles);
   control.dataset.indice = "0";
   control.dataset.sesion = Date.now() + "-" + Math.random().toString(36).slice(2, 8);
   delete control.dataset.aplicando;
   delete control.dataset.error;
+  control.setAttribute("aria-label", modo === "digital" ? "Zoom digital de la cámara" : "Zoom de la cámara");
+  if (modo === "digital") aplicarZoomDigitalCaja(caja, niveles[0]);
   mostrarValorZoom(control, niveles[0]);
   mostrarEstadoZoom(control, "");
   control.hidden = false;
   control.classList.remove("hidden");
   actualizarBotonesZoom(control);
   limpiarToqueZoom(caja);
+}
+
+// Usa el zoom nativo si la pista activa reporta un rango utilizable; si no,
+// activa el zoom digital como recorte central.
+function activarZoomCamara(visor) {
+  const caja = cajaZoomDe(visor);
+  const control = caja ? caja.querySelector("[data-zoom-camara]") : null;
+  if (!caja || !control) return;
+  ocultarControlZoom(control);
+  const pista = pistaZoomDe(visor);
+  if (pista && typeof pista.getCapabilities === "function" && typeof pista.applyConstraints === "function") {
+    let capacidades;
+    let ajustes = {};
+    try {
+      capacidades = pista.getCapabilities();
+      if (typeof pista.getSettings === "function") ajustes = pista.getSettings() || {};
+    } catch (err) {
+      console.error("capacidades de zoom de la cámara:", err);
+    }
+    const zoom = capacidades && capacidades.zoom;
+    if (zoom && typeof zoom === "object" && esNumeroFinitoZoom(zoom.max)) {
+      let base = 1;
+      if (esNumeroFinitoZoom(ajustes.zoom)) base = ajustes.zoom;
+      else if (esNumeroFinitoZoom(zoom.min)) base = zoom.min;
+      if (zoom.max > base) {
+        const niveles = calcularNivelesZoom(zoom, base);
+        if (niveles.length >= 2) {
+          mostrarControlZoom(control, caja, "nativo", niveles);
+          return;
+        }
+      }
+    }
+  }
+  if (!videoZoomDe(visor)) return;
+  mostrarControlZoom(control, caja, "digital", NIVELES_ZOOM_DIGITAL.slice());
 }
 
 async function aplicarNivelZoom(control, indice) {
@@ -233,6 +279,15 @@ async function aplicarNivelZoom(control, indice) {
   if (!Number.isInteger(indice) || indice < 0 || indice >= niveles.length) return;
   if (indice === indiceAnterior) return;
   const caja = control.closest(".camara-contenedor");
+  if (control.dataset.modo === "digital") {
+    aplicarZoomDigitalCaja(caja, niveles[indice]);
+    control.dataset.indice = String(indice);
+    delete control.dataset.error;
+    mostrarValorZoom(control, niveles[indice]);
+    mostrarEstadoZoom(control, "");
+    actualizarBotonesZoom(control);
+    return;
+  }
   const pista = pistaZoomDe(caja);
   if (!pista || typeof pista.applyConstraints !== "function") return;
   const sesion = control.dataset.sesion;

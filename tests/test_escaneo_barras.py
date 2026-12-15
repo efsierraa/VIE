@@ -223,6 +223,67 @@ const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
 """
 
 
+SCRIPT_ZOOM = r"""
+global.window = {};
+const llamadasDraw = [];
+const fuentesDetector = [];
+let lienzo = null;
+
+function crearContexto() {
+  return {
+    imageSmoothingEnabled: false,
+    imageSmoothingQuality: "",
+    drawImage(...args) { llamadasDraw.push(args); },
+    getImageData(x, y, w, h) {
+      return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
+    },
+  };
+}
+
+global.document = {
+  createElement() {
+    lienzo = { width: 0, height: 0, getContext() { return crearContexto(); } };
+    return lienzo;
+  },
+};
+
+require("./app/static/js/escaneo_barras.js");
+
+const video = { videoWidth: 800, videoHeight: 600, readyState: 4, dataset: {} };
+const detector = {
+  async detect(fuente) {
+    fuentesDetector.push(fuente);
+    return [];
+  },
+};
+
+(async () => {
+  video.dataset.zoomDigital = "1";
+  const lectorUno = window.EscaneoBarras.crearLector({ video, detector });
+  await lectorUno.detectar();
+  const drawUno = llamadasDraw[0];
+  const fuenteUnoEsVideo = fuentesDetector[0] === video;
+  lectorUno.liberar();
+
+  llamadasDraw.length = 0;
+  fuentesDetector.length = 0;
+  video.dataset.zoomDigital = "2";
+  const lectorDos = window.EscaneoBarras.crearLector({ video, detector });
+  await lectorDos.detectar();
+  const drawDos = llamadasDraw[0];
+  const fuenteDosEsLienzo = fuentesDetector[0] === lienzo;
+  lectorDos.liberar();
+
+  process.stdout.write(JSON.stringify({
+    drawUno,
+    fuenteUnoEsVideo,
+    drawDos,
+    fuenteDosEsLienzo,
+    argumentosDrawDos: drawDos ? drawDos.length : 0,
+  }));
+})();
+"""
+
 SCRIPT_CANCELAR = r"""
 global.window = {};
 const contexto = {
@@ -340,6 +401,19 @@ def test_lector_confirma_code128_tras_dos_cuadros_y_conserva_resolucion():
     assert datos["aciertos"] == 1
     assert datos["liberado"] == {"ancho": 0, "alto": 0, "canvasListo": False}
     assert datos["retrato"] == {"ancho": 720, "alto": 1280}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_zoom_digital_recorta_el_cuadro_y_detecta_sobre_el_lienzo():
+    r = subprocess.run(["node", "-e", SCRIPT_ZOOM], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout)
+    assert datos["fuenteUnoEsVideo"] is True
+    assert datos["drawUno"][1:4] == [0, 0, 800]
+    assert datos["fuenteDosEsLienzo"] is True
+    assert datos["argumentosDrawDos"] == 9
+    assert datos["drawDos"][1:7] == [200, 150, 400, 300, 0, 0]
+    assert datos["drawDos"][7:9] == [800, 600]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")

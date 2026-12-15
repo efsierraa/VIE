@@ -32,8 +32,9 @@ flowchart TD
 ## Captura y filas candidatas
 
 - `guarda_paquetes.js` abre la cámara trasera con `facingMode: "environment"` y pide una
-  resolución ideal de `1920×1080`. El botón de zoom de cámara actúa sobre la pista de
-  video antes de la captura; ver [zoom-camara.md](zoom-camara.md).
+  resolución ideal de `1920×1080`. El zoom de cámara actúa sobre la pista de video o,
+  cuando no hay zoom nativo, recorta el centro del cuadro antes de la captura; ver
+  [zoom-camara.md](zoom-camara.md).
 - El canvas dibuja el cuadro completo con el lado mayor acotado a `1920` píxeles. No se
   reduce un video vertical `1080×1920` a `960` de alto: se conserva la resolución nativa
   hasta el límite de `1920` para no perder módulos del código.

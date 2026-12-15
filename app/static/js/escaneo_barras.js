@@ -384,6 +384,13 @@
     return buscarCode128EnFila(anchos, oscuros, total);
   }
 
+  // El zoom digital vive en el DOM del visor (`video.dataset.zoomDigital`).
+  // Sin valor o con 1 se decodifica el cuadro completo, como antes.
+  function zoomDigitalDeVideo(video) {
+    const valor = Number(video && video.dataset && video.dataset.zoomDigital);
+    return Number.isFinite(valor) && valor > 1 ? Math.min(valor, 4) : 1;
+  }
+
   function crearLector({ video, detector = null, maxLado = MAX_LADO } = {}) {
     if (!video || typeof document === "undefined") {
       throw new Error("Escáner de guías: faltan video o document");
@@ -498,7 +505,26 @@
     }
 
     function capturarRoi() {
-      estado.contexto.drawImage(video, 0, 0, estado.ancho, estado.alto);
+      const zoom = zoomDigitalDeVideo(video);
+      const anchoVideo = video.videoWidth || video.width || 0;
+      const altoVideo = video.videoHeight || video.height || 0;
+      if (zoom > 1 && anchoVideo > 0 && altoVideo > 0) {
+        const anchoRecorte = anchoVideo / zoom;
+        const altoRecorte = altoVideo / zoom;
+        estado.contexto.drawImage(
+          video,
+          (anchoVideo - anchoRecorte) / 2,
+          (altoVideo - altoRecorte) / 2,
+          anchoRecorte,
+          altoRecorte,
+          0,
+          0,
+          estado.ancho,
+          estado.alto,
+        );
+      } else {
+        estado.contexto.drawImage(video, 0, 0, estado.ancho, estado.alto);
+      }
       estado.imagenRoi = estado.contexto.getImageData(
         estado.xRoi,
         estado.yRoi,
@@ -568,7 +594,12 @@
         }
         factores.push(0.92, 0.94, 0.96, 0.90, 0.98);
       } else {
-        for (const radio of [base * 4, base * 3]) {
+        const radiosAmpliado = [base * 4, base * 3];
+        const zoom = zoomDigitalDeVideo(video);
+        if (zoom > 1) {
+          radiosAmpliado.push(Math.round(base * 4 * zoom), Math.round(base * 3 * zoom));
+        }
+        for (const radio of radiosAmpliado) {
           const limitado = Math.min(RADIO_MAXIMO, Math.max(RADIO_MINIMO, radio));
           if (!radios.includes(limitado)) radios.push(limitado);
         }
@@ -731,7 +762,9 @@
           respuesta.motivo = "video-no-listo";
           return respuesta;
         }
-        if (estado.detector && typeof estado.detector.detect === "function") {
+        const zoomDigital = zoomDigitalDeVideo(video);
+        const tieneDetector = Boolean(estado.detector && typeof estado.detector.detect === "function");
+        if (tieneDetector && zoomDigital <= 1) {
           let crudo = null;
           try {
             crudo = primerCodigo(await estado.detector.detect(video));
@@ -767,6 +800,27 @@
         capturarRoi();
         estado.intentos += 1;
         estado.ultimoError = null;
+        if (tieneDetector && zoomDigital > 1) {
+          let crudo = null;
+          try {
+            crudo = primerCodigo(await estado.detector.detect(estado.canvas));
+          } catch (err) {
+            registrarError(err);
+          }
+          if (estado.generacion !== generacion) {
+            respuesta.ejecutado = false;
+            respuesta.motivo = "cancelado";
+            return respuesta;
+          }
+          if (crudo) {
+            estado.ultimoError = null;
+            estado.candidato = null;
+            estado.aciertos += 1;
+            respuesta.valor = crudo;
+            respuesta.motivo = "lectura";
+            return respuesta;
+          }
+        }
         const ahora = Date.now();
         const anterior = estado.candidato;
         const vigente = Boolean(anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS);
