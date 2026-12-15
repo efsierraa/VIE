@@ -45,6 +45,7 @@ function liberarVideo(destino) {
 // el deviceId; nunca se envían nombres de dispositivos al servidor.
 const CLAVE_CAMARA_PORTERIA = "vie_camara_id";
 const AVISO_CAMARA_AUTOMATICA = "La cámara guardada no está disponible. Se usó la cámara automática.";
+const ETIQUETA_CAMARA_AUTOMATICA = "Automática (la que elija el navegador)";
 let generacionCamaras = 0;
 let ultimoDisparadorCamara = null;
 
@@ -70,8 +71,8 @@ function guardarCamaraSeleccionada(deviceId) {
 
 function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
   const id = usarAutomatica ? "" : (idCamara === null ? leerCamaraGuardada() : idCamara);
-  if (id) return { deviceId: { exact: id }, ...opciones };
-  return { facingMode: "environment", ...opciones };
+  if (id) return { ...opciones, deviceId: { exact: id } };
+  return { ...opciones, facingMode: "environment" };
 }
 
 function esErrorCamaraNoDisponible(err) {
@@ -179,7 +180,7 @@ function pintarListaCamaras(camaras) {
   const select = document.getElementById("config-camara-select");
   if (!select) return { hayDispositivos: false, hayEtiquetasVacias: false };
   select.replaceChildren();
-  agregarOpcionCamara(select, "", "Automática (la que elija el navegador)");
+  agregarOpcionCamara(select, "", ETIQUETA_CAMARA_AUTOMATICA);
   const guardada = leerCamaraGuardada();
   let encontrada = !guardada;
   let hayEtiquetasVacias = false;
@@ -211,7 +212,7 @@ async function cargarCamarasConfig(trasPermiso = false) {
   if (form) form.setAttribute("aria-busy", "true");
   if (select) {
     select.replaceChildren();
-    agregarOpcionCamara(select, "", "Automática (la que elija el navegador)");
+    agregarOpcionCamara(select, "", ETIQUETA_CAMARA_AUTOMATICA);
     select.disabled = true;
   }
   if (guardar) guardar.disabled = true;
@@ -395,7 +396,7 @@ function inicializarConfiguracionCamara() {
     ultimoDisparadorCamara = boton;
     abrirConfiguracionCamara();
   });
-  if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === "function") {
+  if (dialogo && navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === "function") {
     navigator.mediaDevices.addEventListener("devicechange", () => {
       const dialogo = document.getElementById("dialogo-config-camara");
       const form = document.getElementById("config-camara-form");
