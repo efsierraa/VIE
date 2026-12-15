@@ -268,13 +268,37 @@ function procesarDestinoPendiente() {
 if (document.readyState === "loading") window.addEventListener("load", procesarDestinoPendiente, {once: true});
 else procesarDestinoPendiente();
 
-// Cerrar el menú flotante al tocar fuera de él
-document.addEventListener("click", (e) => {
-  const menu = document.querySelector(".menu-flotante");
-  if (menu && !menu.contains(e.target)) {
-    const toggle = document.getElementById("menu-toggle");
-    if (toggle) toggle.checked = false;
+// Menú flotante: el botón hamburguesa alterna el panel; se cierra al tocar fuera.
+// Cerrar depende de app.js; porteria.js la invoca antes de abrir el diálogo de cámara.
+function cerrarMenuFlotante(menu) {
+  menu = menu || document.querySelector(".menu-flotante.abierto");
+  if (!menu) return;
+  const activo = document.activeElement;
+  const panel = menu.querySelector(".menu-panel");
+  const focoEnPanel = Boolean(panel && activo && panel.contains(activo));
+  menu.classList.remove("abierto");
+  const toggle = menu.querySelector("#menu-toggle");
+  if (toggle) {
+    toggle.setAttribute("aria-expanded", "false");
+    if (focoEnPanel) toggle.focus();
   }
+}
+
+document.addEventListener("click", (e) => {
+  const toggle = e.target instanceof Element ? e.target.closest("#menu-toggle") : null;
+  if (toggle) {
+    const menu = toggle.closest(".menu-flotante");
+    if (!menu) return;
+    if (menu.classList.contains("abierto")) {
+      cerrarMenuFlotante(menu);
+      return;
+    }
+    menu.classList.add("abierto");
+    toggle.setAttribute("aria-expanded", "true");
+    return;
+  }
+  const menu = document.querySelector(".menu-flotante");
+  if (menu && !menu.contains(e.target)) cerrarMenuFlotante(menu);
 });
 
 // Cerrar tarjetas: botón ✕ (esquina superior derecha) y tecla Esc
@@ -298,6 +322,11 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   // Escape lo consume el diálogo abierto; las tarjetas del fondo no se tocan.
   if (document.querySelector("dialog[open]")) return;
+  const menu = document.querySelector(".menu-flotante.abierto");
+  if (menu) {
+    cerrarMenuFlotante(menu);
+    return;
+  }
   document.querySelectorAll(".card:not(.hidden)").forEach((card) => {
     if (card.querySelector("[data-cerrar]")) cerrarTarjeta(card);
   });

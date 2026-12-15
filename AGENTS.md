@@ -79,6 +79,14 @@ Quien coordina trabaja como orquestador: divide el trabajo en slices independien
 y los delega a workers en paralelo. El coordinador conserva el plan, la integración
 y la decisión de alcance; un worker no redefine el problema.
 
+## UI y UX
+
+Siempre que un cambio toque pantallas, diálogos, menús, formularios o flujos de
+interacción, el coordinador crea workers de UI/UX cuando lo considere necesario para
+revisar la propuesta y las capturas finales en móvil y escritorio. El coordinador integra
+los hallazgos y conserva la decisión de alcance; los workers no editan código sin
+coordinación.
+
 ## Estado de sesión
 
 `ignored/estado-sesion.md` es el traspaso entre sesiones. Se actualiza cuando cambian

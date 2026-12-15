@@ -128,6 +128,7 @@ function ocultarIndicadorGuia() {
 
 function detenerCamaraGuia() {
   ocultarZoomCamara("#reader-guia");
+  ocultarAvisoCamara();
   ocultarIndicadorGuia();
   if (guiaTimer) { clearInterval(guiaTimer); guiaTimer = null; }
   if (guiaLector) {
@@ -351,6 +352,7 @@ async function iniciarCamaraGuia() {
 async function iniciarCamaraGuiaInterna() {
   if (guiaStream) return;
   ocultarAvisoGuia();
+  ocultarAvisoCamara();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     alert("La cámara requiere HTTPS o localhost. Digita el número de guía.");
     return;
@@ -371,10 +373,13 @@ async function iniciarCamaraGuiaInterna() {
         console.error("detector de códigos de barras:", err);
       }
     }
-    guiaStream = await navigator.mediaDevices.getUserMedia({
-      video: {facingMode: "environment", width: {ideal: 1920}, height: {ideal: 1080}},
-      audio: false,
-    });
+    const inicio = await iniciarConCamaraSeleccionada(
+      restricciones => navigator.mediaDevices.getUserMedia({ video: restricciones, audio: false }),
+      {width: {ideal: 1920}, height: {ideal: 1080}}
+    );
+    guiaStream = inicio.resultado;
+    if (!guiaStream) throw new Error("No se pudo obtener el stream de la cámara");
+    if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
     const video = document.createElement("video");
     video.playsInline = true;
     video.muted = true;
@@ -700,9 +705,9 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
   reintentoCamaraPkg = null;
   procesandoCamaraPkg = false;
   tokenFallidoPkg = null;
+  ocultarAvisoCamara();
   try {
-    escanerPkg = new Html5Qrcode("reader-pkg");
-    await escanerPkg.start({facingMode: "environment"}, {fps: 10, qrbox: 250}, async text => {
+    const alEscanear = async text => {
       const token = text.trim();
       if (!escanerPkg || !token || procesandoCamaraPkg || token === tokenFallidoPkg) return;
       const lector = escanerPkg;
@@ -734,8 +739,15 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       // Un acierto o un error terminal cierran el visor; solo el acierto mueve el foco.
       await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
       if (resultado === "ok") enfocarSiguienteEntrega();
-    });
+    };
+    const inicio = await iniciarEscanerQrConRespaldo(
+      "reader-pkg",
+      {fps: 10, qrbox: 250},
+      alEscanear,
+      (nuevo) => { escanerPkg = nuevo; }
+    );
     if (!escanerPkg) return;  // un acierto pudo cerrarla antes de que start() resolviera
+    if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
     activarZoomCamara("#reader-pkg");
     document.getElementById("btn-cam-pkg").disabled = true;
     document.getElementById("btn-detener-camara-pkg").classList.remove("hidden");

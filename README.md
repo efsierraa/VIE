@@ -84,6 +84,12 @@ los visores de QR amplía la vista. El doble toque en el video —o doble clic c
 alterna entre el nivel base y el siguiente. Detalle en
 [docs/zoom-camara.md](docs/zoom-camara.md).
 
+**Configuración de cámara**: en `/guarda` y `/guarda/paquetes`, el menú flotante incluye
+**Configuración de cámara** para elegir qué cámara de video usan los tres visores en este
+dispositivo. La preferencia se guarda en el navegador; si la cámara guardada desaparece,
+la app usa la automática y lo avisa. Detalle en
+[docs/configuracion-camara.md](docs/configuracion-camara.md).
+
 **Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe
 ser un móvil con WhatsApp, porque es el canal del pase. Las visitas históricas sin celular
 siguen consultables y una visita legada activa se puede completar al editarla. En paquetes

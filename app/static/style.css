@@ -495,6 +495,35 @@ dialog.dialogo-entrega h2 { font-size: 1.05rem; margin: 0 0 0.6rem; }
 dialog.dialogo-entrega p { margin: 0; }
 dialog.dialogo-entrega .row { margin-top: 1rem; }
 
+/* Configuración de cámara: diálogo nativo abierto desde el menú flotante. */
+dialog.dialogo-camara {
+  width: min(calc(100vw - 2rem), 28rem);
+  max-width: 100%;
+  margin: auto;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  border: 1px solid var(--gris-borde);
+  border-radius: 14px;
+  padding: 1rem;
+  color: inherit;
+  background: var(--superficie);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+dialog.dialogo-camara::backdrop { background: rgba(0, 0, 0, 0.45); }
+.dialogo-camara-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+.dialogo-camara-cabecera h2 { margin: 0; font-size: 1.05rem; }
+/* El cierre del diálogo vive en la cabecera flex, no sobre una tarjeta. */
+.dialogo-camara .cerrar-tarjeta { position: static; flex: none; width: 44px; height: 44px; min-height: 44px; }
+.dialogo-camara-acciones { justify-content: flex-end; margin-top: 1rem; }
+.dialogo-camara #config-camara-permitir { margin-top: 0.5rem; }
+
 /* Alertas */
 .alert { padding: 0.6rem 0.8rem; border-radius: 8px; font-weight: 500; }
 .alert.error { background: var(--error-suave); color: var(--error); }
@@ -985,7 +1014,6 @@ details.org[data-recomendada="1"] { border-color: var(--verde); }
   right: var(--fab-margen);
   z-index: 30;
 }
-.menu-toggle { display: none; }
 .fab {
   position: relative;
   z-index: 2;
@@ -995,6 +1023,8 @@ details.org[data-recomendada="1"] { border-color: var(--verde); }
   width: var(--fab-alto);
   height: var(--fab-alto);
   margin-left: auto;
+  padding: 0;
+  border: none;
   border-radius: 50%;
   background: var(--verde);
   color: #fff;
@@ -1005,35 +1035,49 @@ details.org[data-recomendada="1"] { border-color: var(--verde); }
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 .fab:hover { background: var(--verde-oscuro); }
+.fab:focus-visible { outline: 2px solid var(--verde-oscuro); outline-offset: 2px; box-shadow: 0 0 0 2px #fff, 0 4px 12px rgba(0, 0, 0, 0.35); }
 .fab .fab-cerrar { display: none; }
-.menu-toggle:checked ~ .fab .fab-abrir { display: none; }
-.menu-toggle:checked ~ .fab .fab-cerrar { display: inline; }
+.menu-flotante.abierto .fab .fab-abrir { display: none; }
+.menu-flotante.abierto .fab .fab-cerrar { display: inline; }
 .menu-panel {
   position: absolute;
   bottom: calc(var(--fab-alto) + var(--fab-hueco));
   right: 0;
   display: none;
   flex-direction: column;
-  min-width: 11rem;
+  min-width: 13rem;
   background: #fff;
   border: 1px solid var(--gris-borde);
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
 }
-.menu-toggle:checked ~ .menu-panel { display: flex; }
-.menu-panel a {
+.menu-flotante.abierto .menu-panel { display: flex; }
+.menu-panel a,
+.menu-panel .menu-accion {
   padding: 0.75rem 1rem;
   color: #263238;
   text-decoration: none;
   font-size: 0.95rem;
 }
-.menu-panel a:hover { background: var(--verde-suave); }
+.menu-panel a:hover,
+.menu-panel .menu-accion:hover { background: var(--verde-suave); }
 .menu-panel a.activa {
   background: var(--verde-suave);
   color: var(--verde-oscuro);
   font-weight: 700;
 }
+.menu-panel .menu-accion {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.menu-panel .menu-accion:focus-visible { outline: 2px solid var(--verde); outline-offset: -2px; }
+.menu-separador { border: 0; border-top: 1px solid var(--gris-borde); margin: 0; }
 
 /* Página Acerca de */
 .acerca-hero { margin-top: 1.5rem; }
@@ -1153,6 +1197,9 @@ a.github:hover { background: #000; }
   /* Campos y botones conservan el objetivo táctil en móvil. */
   .form input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
   .form select { min-height: 44px; }
+  .dialogo-camara .row { flex-direction: column; align-items: stretch; }
+  .dialogo-camara .row button,
+  .dialogo-camara #config-camara-permitir { width: 100%; }
   button:not(.cerrar-tarjeta):not(.cerrar-camara):not(.pw-eye):not(.pkg-thumb-boton):not(.pkg-preview-boton),
   .button { min-height: 44px; }
   td button.small,
