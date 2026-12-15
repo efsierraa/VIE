@@ -128,6 +128,7 @@ function ocultarIndicadorGuia() {
 
 function detenerCamaraGuia() {
   ocultarZoomCamara("#reader-guia");
+  ocultarAvisoCamara();
   ocultarIndicadorGuia();
   if (guiaTimer) { clearInterval(guiaTimer); guiaTimer = null; }
   if (guiaLector) {

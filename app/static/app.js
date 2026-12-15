@@ -269,12 +269,19 @@ if (document.readyState === "loading") window.addEventListener("load", procesarD
 else procesarDestinoPendiente();
 
 // Menú flotante: el botón hamburguesa alterna el panel; se cierra al tocar fuera.
-function cerrarMenuFlotante() {
-  const menu = document.querySelector(".menu-flotante");
+// Depende de app.js para abrir el panel (el resto de la app también).
+function cerrarMenuFlotante(menu) {
+  menu = menu || document.querySelector(".menu-flotante.abierto") || document.querySelector(".menu-flotante");
   if (!menu) return;
+  const activo = document.activeElement;
+  const panel = menu.querySelector(".menu-panel");
+  const focoEnPanel = Boolean(panel && activo && panel.contains(activo));
   menu.classList.remove("abierto");
-  const toggle = document.getElementById("menu-toggle");
-  if (toggle) toggle.setAttribute("aria-expanded", "false");
+  const toggle = menu.querySelector("#menu-toggle");
+  if (toggle) {
+    toggle.setAttribute("aria-expanded", "false");
+    if (focoEnPanel) toggle.focus();
+  }
 }
 
 document.addEventListener("click", (e) => {
@@ -288,7 +295,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   const menu = document.querySelector(".menu-flotante");
-  if (menu && !menu.contains(e.target)) cerrarMenuFlotante();
+  if (menu && !menu.contains(e.target)) cerrarMenuFlotante(menu);
 });
 
 // Cerrar tarjetas: botón ✕ (esquina superior derecha) y tecla Esc
@@ -314,8 +321,8 @@ document.addEventListener("keydown", (e) => {
   if (document.querySelector("dialog[open]")) return;
   const menu = document.querySelector(".menu-flotante.abierto");
   if (menu) {
-    cerrarMenuFlotante();
-    const toggle = document.getElementById("menu-toggle");
+    cerrarMenuFlotante(menu);
+    const toggle = menu.querySelector("#menu-toggle");
     if (toggle) toggle.focus();
     return;
   }
