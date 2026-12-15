@@ -501,6 +501,7 @@ dialog.dialogo-camara {
   max-width: 100%;
   margin: auto;
   max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
   overflow-y: auto;
   border: 1px solid var(--gris-borde);
   border-radius: 14px;
@@ -518,6 +519,7 @@ dialog.dialogo-camara::backdrop { background: rgba(0, 0, 0, 0.45); }
   margin-bottom: 0.25rem;
 }
 .dialogo-camara-cabecera h2 { margin: 0; font-size: 1.05rem; }
+/* El cierre del diálogo vive en la cabecera flex, no sobre una tarjeta. */
 .dialogo-camara .cerrar-tarjeta { position: static; flex: none; width: 44px; height: 44px; min-height: 44px; }
 .dialogo-camara-acciones { justify-content: flex-end; margin-top: 1rem; }
 .dialogo-camara #config-camara-permitir { margin-top: 0.5rem; }

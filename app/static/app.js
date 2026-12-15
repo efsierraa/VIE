@@ -289,9 +289,12 @@ document.addEventListener("click", (e) => {
   if (toggle) {
     const menu = toggle.closest(".menu-flotante");
     if (!menu) return;
-    const abrir = !menu.classList.contains("abierto");
-    menu.classList.toggle("abierto", abrir);
-    toggle.setAttribute("aria-expanded", String(abrir));
+    if (menu.classList.contains("abierto")) {
+      cerrarMenuFlotante(menu);
+      return;
+    }
+    menu.classList.add("abierto");
+    toggle.setAttribute("aria-expanded", "true");
     return;
   }
   const menu = document.querySelector(".menu-flotante");
