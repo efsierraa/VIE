@@ -1119,12 +1119,17 @@ async def import_users_csv(
             )
             creados += 1
         except ValueError as exc:
-            log.info(
-                "csv_fila_invalida linea=%s por=%s codigo=%s",
-                num,
-                admin.username,
-                getattr(exc, "codigo", type(exc).__name__),
-            )
+            codigo = getattr(exc, "codigo", None)
+            if codigo is not None:
+                log.info("csv_fila_invalida linea=%s por=%s codigo=%s", num, admin.username, codigo)
+            else:
+                log.warning(
+                    "csv_fila_invalida linea=%s por=%s tipo=%s detalle=%s",
+                    num,
+                    admin.username,
+                    type(exc).__name__,
+                    exc,
+                )
             errores.append(f"línea {num}: {_mensaje_error_usuario(exc, username)}")
     log.info("csv_importado por=%s creados=%s errores=%s", admin.username, creados, len(errores))
     return {"ok": True, "creados": creados, "errores": errores}
@@ -2775,7 +2780,7 @@ def crear_admin(
     except ValueError as error:
         raise HTTPException(400, _mensaje_error_usuario(error, data.username)) from error
     if db.query(User).filter(User.conjunto_id == conjunto.id, User.username == username).first():
-        raise HTTPException(400, f"El usuario '{username}' ya existe en el conjunto")
+        raise HTTPException(400, f"El usuario '{username}' ya existe en este conjunto")
     user = User(
         username=username,
         # Nadie conoce esta clave: el invitado define la suya con el enlace.
@@ -2801,7 +2806,7 @@ def crear_admin(
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(400, f"El usuario '{username}' ya existe en el conjunto")
+        raise HTTPException(400, f"El usuario '{username}' ya existe en este conjunto")
     db.refresh(user)
     log.info("plataforma_admin_creado usuario=%s conjunto=%s por=%s", username, conjunto.code, admin.username)
     return {

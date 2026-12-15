@@ -39,7 +39,7 @@ class UsuarioInvalido(ValueError):
     """Error de validación con un código estable para traducirlo en la API."""
 
     def __init__(self, codigo: str):
-        super().__init__(MENSAJES_ERROR_USUARIO[codigo])
+        super().__init__(MENSAJES_ERROR_USUARIO.get(codigo, "Datos del usuario no válidos"))
         self.codigo = codigo
 
 
