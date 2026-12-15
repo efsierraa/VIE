@@ -6,8 +6,9 @@ nativo, sobre la rama `efsierraa/zoom-digital`. La implementación está en
 [`app/static/js/escaneo_barras.js`](../../../app/static/js/escaneo_barras.js);
 la documentación de producto está en [`docs/zoom-camara.md`](../../zoom-camara.md).
 
-Fecha: 2026-12-15. La ejecución de QA no modificó archivos rastreados; el resto de
-esta rama contiene el cambio de producto descrito en el issue #162.
+Fecha: 2026-12-15. Incluye la ampliación a `3×` verificada con la misma guía el mismo
+día. La ejecución de QA no modificó archivos rastreados; el resto de esta rama contiene
+el cambio de producto descrito en el issue #162.
 
 ## Entorno
 
@@ -85,18 +86,20 @@ Los tres visores abrieron con cámara digital sin zoom nativo (`pistaZoom: null`
 |---|---|---|---|
 | Píldora visible al abrir cámara | Sí | Sí | Sí |
 | `data-modo` / `data-zoom-camara` | `digital` | `digital` | `digital` |
-| `data-niveles` | `[1,1.5,2]` | `[1,1.5,2]` | `[1,1.5,2]` |
+| `data-niveles` | `[1,1.5,2,3]` | `[1,1.5,2,3]` | `[1,1.5,2,3]` |
 | Etiqueta inicial / `data-indice` | `1×` / `0` | `1×` / `0` | `1×` / `0` |
 | `−` deshabilitado en 1× / `+` habilitado | Sí / Sí | Sí / Sí | Sí / Sí |
-| Caja: `data-zoom-modo` / `data-zoom-nivel` / `data-zoom-niveles` / `--zoom-digital` en 1× | `digital` / `1` / `[1,1.5,2]` / `1` | igual | igual |
+| Caja: `data-zoom-modo` / `data-zoom-nivel` / `data-zoom-niveles` / `--zoom-digital` en 1× | `digital` / `1` / `[1,1.5,2,3]` / `1` | igual | igual |
 | Video: `data-zoom-digital` | Ausente (la caja es la única fuente) | Ausente | Ausente |
 | `.camara-contenedor` `overflow` | `hidden` | `hidden` | `hidden` |
 | Video: `transform` en 1× | `matrix(1, 0, 0, 1, 0, 0)` | `matrix(1, 0, 0, 1, 0, 0)` | `matrix(1, 0, 0, 1, 0, 0)` |
 | `+` una vez: etiqueta / índice / caja / transform | `1,5×` / `1` / `1.5` / `matrix(1.5, 0, 0, 1.5, 0, 0)` | igual | igual |
 | `+` dos veces: etiqueta / índice / caja / transform | `2×` / `2` / `2` / `matrix(2, 0, 0, 2, 0, 0)` | igual | igual |
-| En 2×: `+` deshabilitado / `−` habilitado | Sí / Sí | Sí / Sí | Sí / Sí |
+| En 2×: `+` y `−` habilitados | Sí / Sí | Sí / Sí | Sí / Sí |
+| `+` tres veces: etiqueta / índice / caja / transform | `3×` / `3` / `3` / `matrix(3, 0, 0, 3, 0, 0)` | igual | igual |
+| En 3×: `+` deshabilitado / `−` habilitado | Sí / Sí | Sí / Sí | Sí / Sí |
 | `−` desde 1,5× vuelve a `1×` y deshabilita `−` | Sí | Sí | Sí |
-| Doble clic en video desde 2× | Pasa a `1×` (índice `0`) | Pasa a `1×` | Pasa a `1×` |
+| Doble clic en video desde 2× o 3× | Pasa a `1×` (índice `0`) | Pasa a `1×` | Pasa a `1×` |
 | Doble clic en video desde 1× | Pasa a `1,5×` (índice `1`) | Pasa a `1,5×` | Pasa a `1,5×` |
 | Objetivo del doble clic | `<video>` | `<video>` | `<video>` |
 | Cierre con `✕`: control oculto (`hidden`, clase `hidden`, `display: none`) | Sí | Sí | Sí |
@@ -137,10 +140,27 @@ centrado indicado.
 | 1,5× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,62 s | Sí, capturado |
 | 2× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,67 s | Sí, capturado |
 | 2× | Cámara centrada y 10 % más lejos (`centrada_0.9`) | ✅ `JTC000282490061` | 0,66 s | Sí, capturado |
+| 3× | Foto completa 1200 × 1600 | ❌ No lee: las barras (~420 px) superan el tercio central (400 px) | — | No |
+| 3× | Cámara centrada 0,75× (`centrada_0.75`) | ✅ `JTC000282490061` | 0,78–0,80 s | Sí, capturado |
+| 3× | Cámara centrada 0,9× (`centrada_0.9`) | ❌ No lee: la zona de silencio no cabe (márgenes 41/35 px; requiere ~56 px por lado) | — | No |
 
 Tras cada lectura el visor detuvo la cámara, ocultó y limpió el control, y mostró
 el panel con la guía en `#pkg-guia` y las acciones «Registrar paquete»/«Entregar
 paquete». No se pulsó ninguna acción ni se llamó al backend de paquetes.
+
+### Corrección para 3× (radios de binarización)
+
+El recorte central de `3×` cambia la escala de las barras dentro del canvas del lector.
+Con las configuraciones que servían para `2×`, los radios probados a `3×` eran `[24, 18,
+72, 54]`; sobre el canvas real de `centrada_0.75` la fila `y=768` decodifica
+`JTC000282490061` con radios `44–48` y factor `0.98`.
+
+`configuraciones("ampliado", zoomRecorte)` añade ahora una sola combinación para
+`zoomRecorte > 2`: `[round(base * 4 * 2), 0.97]`. Se eligió `48` con `0.97` porque
+`48` con `0.94`, `0.96` o `0.98` agrega lecturas erróneas en `centrada_0.45`. En
+Chromium real sobre el código actual, `centrada_0.75` a `3×` leyó
+`JTC000282490061` en 3 de 3 intentos (0,78 / 0,80 / 0,79 s) con indicador verde
+capturado; `1×`, `1,5×`, `2×` y `2× centrada 0.9` siguieron leyendo sin cambios.
 
 ### Verificación de la corrección B1 del lector
 
@@ -197,12 +217,18 @@ sin imagen activa.
 | `guia-lectura-verde-centrada_0_9_2x-390.png` | `/guarda/paquetes`, `#reader-guia` | Cámara centrada 0,9 a 2×; guía dentro del marco, indicador verde. |
 | `guia-lectura-centrada_0_9_2x-390.png` | `/guarda/paquetes`, `#reader-guia` | Lectura de `JTC000282490061` con cámara centrada 0,9 a 2×. |
 | `guia-digital-1_5x-1100.png` | `/guarda/paquetes`, `#reader-guia` | Escritorio; `1,5×` con marco e indicador rojo. |
+| `guia-digital-3x-390.png` | `/guarda/paquetes`, `#reader-guia` | `3×`; `+` deshabilitado, `−` habilitado. |
+| `guia-digital-3x-1100.png` | `/guarda/paquetes`, `#reader-guia` | Escritorio; `3×`. |
+| `guia-lectura-verde-3x-centrada_0_75-390.png` | `/guarda/paquetes`, `#reader-guia` | Cámara centrada 0,75 a 3×; indicador verde y marco verde. |
+| `guia-lectura-3x-centrada_0_75-390.png` | `/guarda/paquetes`, `#reader-guia` | Lectura de `JTC000282490061` a 3× con cámara centrada 0,75. |
 | `pkg-digital-1x-390.png` | `/guarda/paquetes`, `#reader-pkg` | `html5-qrcode` con cámara sin zoom; píldora digital `1×`. |
 | `pkg-digital-1_5x-390.png` | `/guarda/paquetes`, `#reader-pkg` | `1,5×`, video escalado. |
 | `pkg-digital-2x-390.png` | `/guarda/paquetes`, `#reader-pkg` | `2×`, `+` deshabilitado. |
+| `pkg-digital-3x-390.png` | `/guarda/paquetes`, `#reader-pkg` | `3×`, `+` deshabilitado. |
 | `pkg-digital-2x-1100.png` | `/guarda/paquetes`, `#reader-pkg` | Escritorio; `2×`. |
 | `guarda-digital-1x-390.png` | `/guarda`, `#reader` | Ingresos con cámara sin zoom; píldora digital `1×`. |
 | `guarda-digital-2x-390.png` | `/guarda`, `#reader` | `2×`, `+` deshabilitado. |
+| `guarda-digital-3x-390.png` | `/guarda`, `#reader` | `3×`, `+` deshabilitado. |
 | `guarda-digital-1_5x-1100.png` | `/guarda`, `#reader` | Escritorio; `1,5×`. |
 
 ## Limitaciones
@@ -212,9 +238,16 @@ sin imagen activa.
 - `html5-qrcode` en `#reader` y `#reader-pkg` solo escala la vista con CSS; en esta
   QA no se probó la decodificación de un QR en esos visores, solo la píldora, los
   botones, el doble clic, la limpieza y la ausencia de errores.
-- Las lecturas de esta pasada se hicieron con la corrección B1 aplicada en
-  `app/static/js/escaneo_barras.js`; verificar que el despliegue incluya ese
-  cambio antes de dar por buena la lectura a 2×.
+- Las lecturas de esta pasada se hicieron con las correcciones B1 y de `3×` aplicadas
+  en `app/static/js/escaneo_barras.js`; verificar que el despliegue incluya esos
+  cambios antes de dar por buena la lectura a 2× y 3×.
+- A `3×` el código debe caber en el tercio central con su zona de silencio; la foto
+  completa de ensayo no lee porque sus barras superan el tercio central, y
+  `centrada_0.9` no lee porque los márgenes no alcanzan los 10 módulos de silencio.
+- En encuadres muy alejados a `3×` (`centrada_0.5` y `centrada_0.45`) las
+  configuraciones previas de binarización pueden producir lecturas espurias
+  (`5235712724760164030959`, `283024275401343719`). El añadido `[radio 48, factor 0.97]`
+  no las introduce; endurecer el filtro de candidatos queda pendiente.
 
 ## Artefactos de QA
 

@@ -249,7 +249,7 @@ global.document = {
 
 require("./app/static/js/escaneo_barras.js");
 
-const caja = { dataset: { zoomNiveles: JSON.stringify([1, 1.5, 2]) } };
+const caja = { dataset: { zoomNiveles: JSON.stringify([1, 1.5, 2, 3]) } };
 const video = {
   videoWidth: 800,
   videoHeight: 600,
@@ -283,7 +283,18 @@ const detector = {
   const fuenteDosEsLienzo = fuentesDetector[0] === lienzo;
   lectorDos.liberar();
 
+  llamadasDraw.length = 0;
   fuentesDetector.length = 0;
+  caja.dataset.zoomNivel = "3";
+  const lectorTres = window.EscaneoBarras.crearLector({ video, detector });
+  await lectorTres.detectar();
+  const drawTres = llamadasDraw[0];
+  const fuenteTresEsLienzo = fuentesDetector[0] === lienzo;
+  lectorTres.liberar();
+
+  llamadasDraw.length = 0;
+  fuentesDetector.length = 0;
+  caja.dataset.zoomNivel = "2";
   const detectorLectura = {
     async detect(fuente) {
       fuentesDetector.push(fuente);
@@ -303,7 +314,7 @@ const detector = {
     dataset: {},
     closest(selector) {
       return selector === ".camara-contenedor"
-        ? { dataset: { zoomNivel: "2", zoomNiveles: JSON.stringify([1, 1.5, 2]) } }
+        ? { dataset: { zoomNivel: "2", zoomNiveles: JSON.stringify([1, 1.5, 2, 3]) } }
         : null;
     },
   };
@@ -317,7 +328,10 @@ const detector = {
     fuenteUnoEsVideo,
     drawDos,
     fuenteDosEsLienzo,
+    drawTres,
+    fuenteTresEsLienzo,
     argumentosDrawDos: drawDos ? drawDos.length : 0,
+    argumentosDrawTres: drawTres ? drawTres.length : 0,
     lecturaDetector,
     detectorUsoLienzo,
     drawCaja,
@@ -455,6 +469,13 @@ def test_zoom_digital_recorta_el_cuadro_y_detecta_sobre_el_lienzo():
     assert datos["argumentosDrawDos"] == 9
     assert datos["drawDos"][1:7] == [200, 150, 400, 300, 0, 0]
     assert datos["drawDos"][7:9] == [800, 600]
+    assert datos["fuenteTresEsLienzo"] is True
+    assert datos["argumentosDrawTres"] == 9
+    assert datos["drawTres"][1] == pytest.approx(800 / 3)
+    assert datos["drawTres"][2] == 200
+    assert datos["drawTres"][3] == pytest.approx(800 / 3)
+    assert datos["drawTres"][4] == 200
+    assert datos["drawTres"][5:9] == [0, 0, 800, 600]
     assert datos["lecturaDetector"]["valor"] == "GUIA-DETECTOR-ZOOM"
     assert datos["lecturaDetector"]["motivo"] == "lectura"
     assert datos["detectorUsoLienzo"] is True

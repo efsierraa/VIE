@@ -69,7 +69,9 @@ Para cada fila candidata y cada configuración:
 6. **Ampliación para baja resolución.** Si la pasada nativa no encuentra ninguna lectura,
    se repite la búsqueda sobre las mismas filas ampliadas horizontalmente `4×` con
    interpolación bicúbica. Los radios de ventana se multiplican por la amplitud
-   (`3×` y `4×` el radio base) y se prueban las fracciones `0.94`, `0.96` y `0.98`. En la
+   (`3×` y `4×` el radio base) y se prueban las fracciones `0.94`, `0.96` y `0.98`. Con
+   zoom digital mayor a `2×` se añade la combinación de radio `round(base * 4 * 2)` y
+   fracción `0.97`, que recupera la lectura a `3×` sin falsos positivos adicionales. En la
    captura de pantalla de la guía `JTC000282490061`, la fila 749 solo se decodifica con
    esta ampliación.
 

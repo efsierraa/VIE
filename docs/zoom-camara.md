@@ -41,7 +41,7 @@ Al abrir una cámara, `activarZoomCamara()` decide el modo:
    `getCapabilities().zoom` es un objeto con `max` numérico finito mayor que el nivel base,
    y se pueden formar al menos dos niveles distintos, se usa **zoom nativo**.
 2. En cualquier otro caso con `<video>` disponible se usa **zoom digital** con los niveles
-   `1×`, `1,5×` y `2×`.
+   `1×`, `1,5×`, `2×` y `3×`.
 
 La **pista** es el `MediaStreamTrack` que entrega `video.srcObject.getVideoTracks()[0]`,
 venga de `html5-qrcode` o de la cámara de guía. Si no hay pista, o si la pista no reporta
@@ -110,9 +110,11 @@ sobre el video crudo. En los visores que usan `html5-qrcode` (`#reader` y `#read
 el zoom digital amplía la vista del video; el lector de esa librería sigue analizando el
 cuadro completo, por lo que el QR debe permanecer dentro del encuadre visible.
 
-Los niveles digitales son `1×`, `1,5×` y `2×`; el primero no recorta ni escala. Se
-limitaron a `2×` porque en las imágenes de ensayo el recorte central de `3×` corta la
-guía completa; el detalle está en [docs/qa/zoom-digital-162/README.md](qa/zoom-digital-162/README.md).
+Los niveles digitales son `1×`, `1,5×`, `2×` y `3×`; el primero no recorta ni escala.
+`3×` es el máximo y recorta al tercio central, así que el código debe quedar centrado y
+con su zona de silencio dentro de ese tercio: una etiqueta cuyas barras ocupan más de un
+tercio del encuadre se corta en los bordes, y el lector exige 10 módulos de silencio a
+cada lado. El detalle de QA está en [docs/qa/zoom-digital-162/README.md](qa/zoom-digital-162/README.md).
 
 ### Doble toque y doble clic
 
@@ -170,7 +172,7 @@ stateDiagram-v2
 - **Cerrada**: no hay cámara activa; el control está oculto y sin foco.
 - **Nativo**: la píldora está visible con el nivel base; `−`, `+` y el doble gesto cambian
   el nivel mediante `applyConstraints`.
-- **Digital**: la píldora está visible con niveles `1×`, `1,5×`, `2×`; el video y el
+- **Digital**: la píldora está visible con niveles `1×`, `1,5×`, `2×` y `3×`; el video y el
   lector de guías comparten el recorte central.
 - **ErrorZoom**: `applyConstraints` rechazó el último cambio nativo; el nivel anterior
   quedó restaurado y la píldora muestra `Sin zoom` con los botones deshabilitados hasta

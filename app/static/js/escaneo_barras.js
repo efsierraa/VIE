@@ -639,6 +639,11 @@
       }
       const combinaciones = [];
       for (const radio of radios) for (const factor of factores) combinaciones.push([radio, factor]);
+      if (modo === "ampliado" && zoomRecorte > 2) {
+        // A 3× el código ocupa una fracción distinta del recorte; este radio
+        // intermedio recupera la lectura sin agregar falsos positivos.
+        combinaciones.push([Math.round(base * 4 * 2), 0.97]);
+      }
       return combinaciones;
     }
 

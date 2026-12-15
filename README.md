@@ -78,7 +78,7 @@ abierta para reintentar.
 **Zoom de cámara**: en `/guarda` y `/guarda/paquetes`, una píldora discreta **− 1× +**
 aparece sobre la banda inferior del video mientras la cámara está activa. Si la pista
 expone zoom nativo, los botones aplican ese zoom; si no —como en webcams de escritorio—,
-se activa el **zoom digital** con niveles `1×`, `1,5×` y `2×`. En el escáner de
+se activa el **zoom digital** con niveles `1×`, `1,5×`, `2×` y `3×`. En el escáner de
 guías el zoom digital recorta y amplía el mismo encuadre que recibe el decodificador; en
 los visores de QR amplía la vista. El doble toque en el video —o doble clic con ratón—
 alterna entre el nivel base y el siguiente. Detalle en

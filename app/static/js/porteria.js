@@ -48,9 +48,9 @@ const MS_DOBLE_TOQUE_ZOOM = 320;
 const PX_DOBLE_TOQUE_ZOOM = 30;
 const MS_IGNORAR_DBLCLICK_ZOOM = 600;
 const MS_ESPERA_ZOOM = 3000;
-// Niveles medidos con la guía de ensayo JTC000282490061: 1,5× y 2× leen;
-// 3× corta el código en docs/qa/zoom-digital-162/README.md.
-const NIVELES_ZOOM_DIGITAL = Object.freeze([1, 1.5, 2]);
+// Niveles digitales hasta 3×. El recorte central de 3× exige centrar el código;
+// con un encuadre amplio el lector puede cortar las barras en los bordes.
+const NIVELES_ZOOM_DIGITAL = Object.freeze([1, 1.5, 2, 3]);
 const NIVELES_ZOOM_DIGITAL_TEXTO = JSON.stringify(NIVELES_ZOOM_DIGITAL);
 
 function esNumeroFinitoZoom(valor) {
