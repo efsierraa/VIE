@@ -50,13 +50,15 @@ flowchart LR
    (`77·R + 150·G + 29·B`, dividido por 256).
 4. **Contraste**: se estiran los percentiles 1 % y 99 % del histograma a `0..255`. Si la
    imagen ya es casi uniforme, se deja igual.
-5. **Variantes**: en cada intento se captura el cuadro una sola vez y se prueban las cuatro
-   variantes sobre el mismo gris y contraste:
+5. **Variantes**: en cada intento se captura el cuadro una sola vez y se prueban hasta
+   cuatro variantes sobre el mismo gris y contraste. El intento tiene un presupuesto de
+   120 ms; si se agota, el siguiente intento empieza por la variante donde quedó:
    - **Enfoque**: máscara `5·centro − arriba − abajo − izquierda − derecha`, con los
-     bordes repetidos y el resultado acotado a `0..255`.
+     bordes repetidos y el resultado acotado a `0..255`. Puede saturar zonas de bajo
+     contraste; por eso es una variante separada y no reemplaza a las demás.
    - **Umbral adaptativo**: umbral local por imagen integral; un píxel queda negro si es
      menor que el 86 % de la media de su ventana. El radio es
-     `máximo(7, mínimo(ancho, alto) / 32)`.
+     `mínimo(25, máximo(7, mínimo(ancho, alto) / 32))`.
    - **Umbral Otsu**: un umbral global que maximiza la varianza entre fondo y frente.
    - **Suavizado vertical + adaptativo**: promedio vertical con pesos `[1, 2, 1] / 4`
      para reducir arrugas y ruido de filas, seguido del umbral adaptativo.
@@ -67,26 +69,33 @@ flowchart LR
 El canvas se reutiliza cuando cambia el tamaño del video: se ajustan `width` y `height` y se
 conservan los buffers, que solo se recrean con las dimensiones nuevas. Al detener la cámara,
 `guarda_paquetes.js` llama `liberar()` para soltar el canvas, el contexto y los cinco arreglos
-de píxeles más la imagen integral. El estado interno no se expone mutable; el lector ofrece
-una copia de solo lectura con `diagnostico()`.
+de píxeles más la imagen integral. `liberar()` incrementa un contador de generación: una
+detección que estaba en vuelo comprueba ese contador después de cada `await` y se cancela sin
+tocar los buffers liberados. El estado interno no se expone mutable; el lector ofrece una
+copia de solo lectura con `diagnostico()`.
 
 ## Interfaz del módulo
 
 ```js
 const lector = window.EscaneoBarras.crearLector({video, detector});
 const resultado = await lector.detectar();
-// {valor: string|null, ejecutado: boolean, error: string|null}
+// {valor, ejecutado, error, motivo}
 const diagnostico = lector.diagnostico(); // copia congelada del estado
 lector.liberar(); // suelta canvas y buffers al cerrar la cámara
 ```
 
-`detectar()` no lanza hacia el llamador. Si el detector falla, libera el canvas y los buffers
-para que el siguiente intento los recree, guarda el último error en `resultado.error` y en
-`diagnostico().ultimoError`, registra como máximo un `console.error` cada 5 segundos, y
-devuelve `{valor: null, ejecutado: true, error: "..."}`. Si hay una detección en curso, las
-llamadas siguientes se saltan y devuelven `{valor: null, ejecutado: false, error: null}`
-(`diagnostico().llamadasOmitidas` las cuenta). `guarda_paquetes.js` usa `resultado.error`
-para cambiar una sola vez el texto de ayuda de la guía sin mover la vista.
+`detectar()` no lanza hacia el llamador. Si el detector crudo falla, registra el error y
+devuelve `{valor: null, ejecutado: true, error: "...", motivo: "error"}` sin destruir el
+canvas. Si falla una operación de canvas, libera el canvas y los buffers para que el
+siguiente intento los recree. El último error queda en `resultado.error` y en
+`diagnostico().ultimoError`; el `console.error` se limita a uno cada 5 segundos. Si hay una
+detección en curso, las llamadas siguientes se saltan y devuelven
+`{valor: null, ejecutado: false, error: null, motivo: "ocupado"}` (`diagnostico().llamadasOmitidas`
+las cuenta). `guarda_paquetes.js` usa `resultado.error` para cambiar una sola vez el texto de
+ayuda de la guía sin mover la vista.
+
+`resultado.motivo` distingue `lectura`, `sin-lectura`, `ocupado`, `cancelado`,
+`video-no-listo`, `sin-canvas` y `error`.
 
 Acepta tanto arreglos normales de resultados como resultados con forma inesperada (`null`,
 elementos vacíos o sin `rawValue`), y toma el primer `rawValue` no vacío.
@@ -105,9 +114,9 @@ elementos vacíos o sin `rawValue`), y toma el primer `rawValue` no vacío.
   leerse. El campo de la guía y **Continuar** siguen disponibles como respaldo.
 - La detección no envía el formulario ni avanza sola: el guarda elige **Registrar
   paquete** o **Entregar paquete** como antes.
-- El costo de las variantes se limita con el intervalo de 250 ms, el máximo de
-  `1280×960` y el bloqueo de llamadas solapadas. En equipos lentos se procesan menos
-  variantes por segundo, sin detener la cámara.
+- El costo de las variantes se limita con el intervalo de 250 ms, el presupuesto de 120 ms
+  por captura, el máximo de `1280×960` y el bloqueo de llamadas solapadas. En equipos lentos
+  se procesan menos variantes por segundo, sin detener la cámara.
 
 ## Verificación
 

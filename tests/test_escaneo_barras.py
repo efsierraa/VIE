@@ -21,9 +21,15 @@ const grises = Array.from(u.aGrises({
   data: new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255]),
   width: 2,
   height: 1,
-}));
-const contraste = Array.from(u.estirarContraste(Uint8Array.from([100, 110, 120, 130])));
-const uniforme = Array.from(u.estirarContraste(Uint8Array.from([100, 100, 100])));
+}, new Uint8Array(2)));
+const contraste = Array.from(u.estirarContraste(
+  Uint8Array.from([100, 110, 120, 130]),
+  new Uint8Array(4),
+));
+const uniforme = Array.from(u.estirarContraste(
+  Uint8Array.from([100, 100, 100]),
+  new Uint8Array(3),
+));
 
 const ancho = 64;
 const alto = 32;
@@ -35,12 +41,26 @@ for (let y = 0; y < alto; y += 1) {
     imagen[y * ancho + x] = valor;
   }
 }
-const adaptativa = u.umbralAdaptativo(imagen, ancho, alto);
-const otsu = Array.from(u.umbralOtsu(Uint8Array.from([20, 20, 20, 200, 200, 200]), 3, 2));
+const adaptativa = u.umbralAdaptativo(
+  imagen,
+  ancho,
+  alto,
+  new Uint8Array(ancho * alto),
+  new Int32Array((ancho + 1) * (alto + 1)),
+);
+const otsu = Array.from(u.umbralOtsu(
+  Uint8Array.from([20, 20, 20, 200, 200, 200]),
+  new Uint8Array(6),
+));
 const centro = new Uint8Array(9);
 centro[4] = 100;
-const enfoque = Array.from(u.enfocar(centro, 3, 3));
-const suavizado = Array.from(u.suavizarVertical(Uint8Array.from([0, 100, 0]), 1, 3));
+const enfoque = Array.from(u.enfocar(centro, 3, 3, new Uint8Array(9)));
+const suavizado = Array.from(u.suavizarVertical(
+  Uint8Array.from([0, 100, 0]),
+  1,
+  3,
+  new Uint8Array(3),
+));
 const rgba = Array.from(u.canalAImagenData(Uint8Array.from([10, 20]), new Uint8ClampedArray(8)));
 const codigo = u.primerCodigo([null, {rawValue: ""}, {rawValue: "GUIA-X"}]);
 const codigoInvalido = u.primerCodigo(null);
@@ -192,6 +212,64 @@ def test_lector_usa_cuadro_crudo_y_cae_a_variantes_mejoradas():
     assert datos["liberadoAlto"] == 0
     assert datos["liberadoOcupado"] is False
     assert datos["liberadoCanvas"] is False
+
+
+SCRIPT_CANCELAR = r"""
+global.window = {};
+const contexto = {
+  imageSmoothingEnabled: false,
+  imageSmoothingQuality: "",
+  createImageData(ancho, alto) {
+    return {width: ancho, height: alto, data: new Uint8ClampedArray(ancho * alto * 4)};
+  },
+  drawImage() {},
+  getImageData(anchoY, altoY, ancho, alto) {
+    return {width: ancho, height: alto, data: new Uint8ClampedArray(ancho * alto * 4)};
+  },
+  putImageData() {},
+};
+const canvas = {width: 0, height: 0, getContext() { return contexto; }};
+global.document = {createElement() { return canvas; }};
+require('./app/static/js/escaneo_barras.js');
+const video = {videoWidth: 640, videoHeight: 480};
+let resolver = null;
+const detector = {
+  async detect(fuente) {
+    if (fuente === video) return [];
+    return new Promise((resolve) => { resolver = resolve; });
+  },
+};
+(async () => {
+  const lector = window.EscaneoBarras.crearLector({
+    video,
+    detector,
+    msEntreMejoras: 0,
+  });
+  const promesa = lector.detectar();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  lector.liberar();
+  resolver([{rawValue: "GUIA-TARDE"}]);
+  const resultado = await promesa;
+  process.stdout.write(JSON.stringify({
+    resultado,
+    canvasListo: lector.diagnostico().canvasListo,
+  }));
+})();
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_liberar_durante_deteccion_cancela_sin_error():
+    r = subprocess.run(["node", "-e", SCRIPT_CANCELAR], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout)
+    assert datos["resultado"] == {
+        "valor": None,
+        "ejecutado": False,
+        "error": None,
+        "motivo": "cancelado",
+    }
+    assert datos["canvasListo"] is False
 
 
 def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):

@@ -9,10 +9,16 @@
   const MAX_ALTO = 960;
   const ESCALA_MAXIMA = 3;
   const MS_ENTRE_MEJORAS = 250;
+  const PRESUPUESTO_MS = 120;
   const RADIO_MINIMO = 7;
+  const RADIO_MAXIMO = 25;
+  // El 86 % de la media local separa barras oscuras sin borrar fondos con brillo.
   const FACTOR_ADAPTATIVO = 0.86;
+  // Percentiles de contraste: recortan sombras y brillos extremos del histograma.
+  const CORTE_BAJO = 0.01;
+  const CORTE_ALTO = 0.99;
 
-  function aGrises(imagen, salida = new Uint8Array(imagen.width * imagen.height)) {
+  function aGrises(imagen, salida) {
     const datos = imagen.data;
     for (let i = 0, j = 0; i < datos.length; i += 4, j += 1) {
       // Luminancia Rec. 601 con pesos enteros que suman 256.
@@ -21,7 +27,7 @@
     return salida;
   }
 
-  function estirarContraste(grises, salida = new Uint8Array(grises.length)) {
+  function estirarContraste(grises, salida) {
     if (!grises.length) return salida;
     const histograma = new Uint32Array(256);
     for (let i = 0; i < grises.length; i += 1) histograma[grises[i]] += 1;
@@ -29,13 +35,13 @@
     let minimo = 0;
     let maximo = 255;
     let acumulado = 0;
-    const corteBajo = total * 0.01;
+    const corteBajo = total * CORTE_BAJO;
     for (let valor = 0; valor < 256; valor += 1) {
       acumulado += histograma[valor];
       if (acumulado >= corteBajo) { minimo = valor; break; }
     }
     acumulado = 0;
-    const corteAlto = total * 0.99;
+    const corteAlto = total * CORTE_ALTO;
     for (let valor = 0; valor < 256; valor += 1) {
       acumulado += histograma[valor];
       if (acumulado >= corteAlto) { maximo = valor; break; }
@@ -54,7 +60,9 @@
     return salida;
   }
 
-  function enfocar(grises, ancho, alto, salida = new Uint8Array(grises.length)) {
+  // Kernel 5*centro - vecinos; los bordes repiten el centro. Puede saturar
+  // zonas de bajo contraste, por eso cada variante se evalúa por separado.
+  function enfocar(grises, ancho, alto, salida) {
     for (let y = 0; y < alto; y += 1) {
       for (let x = 0; x < ancho; x += 1) {
         const idx = y * ancho + x;
@@ -70,7 +78,7 @@
     return salida;
   }
 
-  function suavizarVertical(grises, ancho, alto, salida = new Uint8Array(grises.length)) {
+  function suavizarVertical(grises, ancho, alto, salida) {
     if (alto <= 1) {
       salida.set(grises);
       return salida;
@@ -92,8 +100,8 @@
     grises,
     ancho,
     alto,
-    salida = new Uint8Array(grises.length),
-    integral = new Int32Array((ancho + 1) * (alto + 1)),
+    salida,
+    integral,
   ) {
     const paso = ancho + 1;
     integral.fill(0);
@@ -104,7 +112,10 @@
         integral[(y + 1) * paso + (x + 1)] = integral[y * paso + (x + 1)] + sumaFila;
       }
     }
-    const radio = Math.max(RADIO_MINIMO, Math.round(Math.min(ancho, alto) / 32));
+    const radio = Math.min(
+      RADIO_MAXIMO,
+      Math.max(RADIO_MINIMO, Math.round(Math.min(ancho, alto) / 32)),
+    );
     for (let y = 0; y < alto; y += 1) {
       const y0 = Math.max(0, y - radio);
       const y1 = Math.min(alto - 1, y + radio);
@@ -126,8 +137,7 @@
     return salida;
   }
 
-  // ancho y alto se conservan por consistencia con las demás utilidades.
-  function umbralOtsu(grises, ancho, alto, salida = new Uint8Array(grises.length)) {
+  function umbralOtsu(grises, salida) {
     const histograma = new Uint32Array(256);
     for (let i = 0; i < grises.length; i += 1) histograma[grises[i]] += 1;
     const total = grises.length;
@@ -213,6 +223,8 @@
       binaria: null,
       integral: null,
       imagen: null,
+      variante: 0,
+      generacion: 0,
       ocupado: false,
       ultimaMejora: 0,
       ultimoError: null,
@@ -233,13 +245,13 @@
     }
 
     function liberar() {
+      estado.generacion += 1;
       estado.canvas = null;
       estado.contexto = null;
       estado.ancho = 0;
       estado.alto = 0;
+      estado.variante = 0;
       estado.ultimaMejora = 0;
-      estado.ultimoError = null;
-      estado.ultimaAlertaError = 0;
       liberarBuffers();
     }
 
@@ -285,43 +297,64 @@
       return true;
     }
 
-    async function probarVariantes() {
-      estado.contexto.drawImage(video, 0, 0, estado.ancho, estado.alto);
-      const capturada = estado.contexto.getImageData(0, 0, estado.ancho, estado.alto);
-      aGrises(capturada, estado.grises);
-      estirarContraste(estado.grises, estado.contraste);
-      for (let tipo = 0; tipo < 4; tipo += 1) {
+    async function probarVariantes(generacion) {
+      let capturada;
+      try {
+        if (estado.generacion !== generacion) return null;
+        estado.contexto.drawImage(video, 0, 0, estado.ancho, estado.alto);
+        capturada = estado.contexto.getImageData(0, 0, estado.ancho, estado.alto);
+        aGrises(capturada, estado.grises);
+        estirarContraste(estado.grises, estado.contraste);
+      } catch (err) {
+        liberar();
+        throw err;
+      }
+      const inicio = Date.now();
+      const varianteInicial = estado.variante;
+      for (let intento = 0; intento < 4; intento += 1) {
+        if (intento > 0 && Date.now() - inicio >= PRESUPUESTO_MS) break;
+        if (estado.generacion !== generacion) return null;
+        const tipo = (varianteInicial + intento) % 4;
         estado.intentosMejorados += 1;
         let canal;
-        if (tipo === 0) {
-          enfocar(estado.contraste, estado.ancho, estado.alto, estado.enfoque);
-          canal = estado.enfoque;
-        } else if (tipo === 1) {
-          umbralAdaptativo(
-            estado.contraste,
-            estado.ancho,
-            estado.alto,
-            estado.binaria,
-            estado.integral,
-          );
-          canal = estado.binaria;
-        } else if (tipo === 2) {
-          umbralOtsu(estado.contraste, estado.ancho, estado.alto, estado.binaria);
-          canal = estado.binaria;
-        } else {
-          suavizarVertical(estado.contraste, estado.ancho, estado.alto, estado.suavizado);
-          umbralAdaptativo(
-            estado.suavizado,
-            estado.ancho,
-            estado.alto,
-            estado.binaria,
-            estado.integral,
-          );
-          canal = estado.binaria;
+        try {
+          if (tipo === 0) {
+            enfocar(estado.contraste, estado.ancho, estado.alto, estado.enfoque);
+            canal = estado.enfoque;
+          } else if (tipo === 1) {
+            umbralAdaptativo(
+              estado.contraste,
+              estado.ancho,
+              estado.alto,
+              estado.binaria,
+              estado.integral,
+            );
+            canal = estado.binaria;
+          } else if (tipo === 2) {
+            umbralOtsu(estado.contraste, estado.binaria);
+            canal = estado.binaria;
+          } else {
+            suavizarVertical(estado.contraste, estado.ancho, estado.alto, estado.suavizado);
+            umbralAdaptativo(
+              estado.suavizado,
+              estado.ancho,
+              estado.alto,
+              estado.binaria,
+              estado.integral,
+            );
+            canal = estado.binaria;
+          }
+          canalAImagenData(canal, estado.imagen.data);
+          estado.contexto.putImageData(estado.imagen, 0, 0);
+        } catch (err) {
+          liberar();
+          throw err;
         }
-        canalAImagenData(canal, estado.imagen.data);
-        estado.contexto.putImageData(estado.imagen, 0, 0);
+        // El canvas puede quedar con la última variante; la próxima captura
+        // lo sobrescribe con drawImage.
         const valor = primerCodigo(await detector.detect(estado.canvas));
+        if (estado.generacion !== generacion) return null;
+        estado.variante = (tipo + 1) % 4;
         if (valor) {
           estado.aciertosMejorados += 1;
           return valor;
@@ -333,27 +366,69 @@
     async function detectar() {
       if (!detector || estado.ocupado) {
         estado.llamadasOmitidas += 1;
-        return { valor: null, ejecutado: false, error: null };
+        return { valor: null, ejecutado: false, error: null, motivo: "ocupado" };
       }
       estado.ocupado = true;
-      const respuesta = { valor: null, ejecutado: true, error: null };
+      const generacion = estado.generacion;
+      const respuesta = {
+        valor: null,
+        ejecutado: true,
+        error: null,
+        motivo: "sin-lectura",
+      };
       try {
-        const crudo = primerCodigo(await detector.detect(video));
+        let crudo = null;
+        try {
+          crudo = primerCodigo(await detector.detect(video));
+        } catch (err) {
+          estado.ultimaMejora = Date.now();
+          registrarError(err);
+          respuesta.error = estado.ultimoError;
+          respuesta.motivo = "error";
+          return respuesta;
+        }
+        if (estado.generacion !== generacion) {
+          respuesta.ejecutado = false;
+          respuesta.motivo = "cancelado";
+          return respuesta;
+        }
         if (crudo) {
           respuesta.valor = crudo;
+          respuesta.motivo = "lectura";
           return respuesta;
         }
         const ahora = Date.now();
         if (ahora - estado.ultimaMejora < estado.msEntreMejoras) return respuesta;
-        if (!prepararCuadro()) return respuesta;
+        if (!video.videoWidth || !video.videoHeight) {
+          respuesta.motivo = "video-no-listo";
+          return respuesta;
+        }
+        if (!prepararCuadro()) {
+          respuesta.motivo = "sin-canvas";
+          return respuesta;
+        }
+        if (estado.generacion !== generacion) {
+          respuesta.ejecutado = false;
+          respuesta.motivo = "cancelado";
+          return respuesta;
+        }
         estado.ultimaMejora = ahora;
-        respuesta.valor = await probarVariantes();
+        const valor = await probarVariantes(generacion);
+        if (estado.generacion !== generacion) {
+          respuesta.ejecutado = false;
+          respuesta.motivo = "cancelado";
+          return respuesta;
+        }
+        if (valor) {
+          respuesta.valor = valor;
+          respuesta.motivo = "lectura";
+        }
         return respuesta;
       } catch (err) {
-        liberar();
         estado.ultimaMejora = Date.now();
         registrarError(err);
         respuesta.error = estado.ultimoError;
+        respuesta.motivo = "error";
         return respuesta;
       } finally {
         estado.ocupado = false;
@@ -365,6 +440,7 @@
         ancho: estado.ancho,
         alto: estado.alto,
         canvasListo: Boolean(estado.canvas && estado.contexto),
+        variante: estado.variante,
         ocupado: estado.ocupado,
         ultimoError: estado.ultimoError,
         intentosMejorados: estado.intentosMejorados,
