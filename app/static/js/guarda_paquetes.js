@@ -320,7 +320,7 @@ async function iniciarCamaraGuia() {
     cont.innerHTML = "";
     cont.appendChild(video);
     await video.play();
-    if (guiaStream !== video.srcObject || !video.isConnected) return;  // se detuvo durante el await
+    if (guiaStream !== video.srcObject || !video.isConnected) return;  // se detuvo durante el await; detenerCamaraGuia ya detuvo la pista
     activarZoomCamara("#reader-guia");
     document.getElementById("btn-cam-guia").disabled = true;
     document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "true");

@@ -87,7 +87,7 @@ function formatearNivelZoom(valor) {
 }
 
 function indiceZoom(control) {
-  const valor = Number(control.dataset.indice ?? "0");
+  const valor = Number(control.dataset.indice);
   return Number.isInteger(valor) && valor >= 0 ? valor : 0;
 }
 
@@ -112,9 +112,7 @@ function calcularNivelesZoom(cap, base) {
   const alinear = (valor, haciaAbajo = false) => {
     if (!paso) return Math.round(valor * 100) / 100;
     const pasos = (haciaAbajo ? Math.floor : Math.round)((valor - min) / paso);
-    const ajustado = min + pasos * paso;
-    const decimales = Math.min(6, Math.max(0, Math.ceil(-Math.log10(paso)) + 2));
-    return Number(ajustado.toFixed(decimales));
+    return Number((min + pasos * paso).toFixed(6));
   };
   const eps = 1e-6;
   const niveles = [];
@@ -309,7 +307,7 @@ function eventoIgnoradoZoom(event) {
 }
 
 function hayZoomVisible() {
-  return Boolean(document.querySelector("[data-zoom-camara]:not(.hidden):not([hidden])"));
+  return Boolean(document.querySelector(".camara-contenedor [data-zoom-camara]:not(.hidden):not([hidden])"));
 }
 
 function manejarCancelacionToqueZoom(event) {
@@ -342,6 +340,8 @@ function manejarPointerUpZoom(event) {
   }
   limpiarToqueZoom(caja);
   event.preventDefault();
+  // limpiarToqueZoom borra la marca anterior; se fija después para que el
+  // dblclick sintetizado por el navegador no aplique el zoom dos veces.
   caja.dataset.zoomIgnorarDblclick = String(ahora);
   alternarZoomCamara(control);
 }
