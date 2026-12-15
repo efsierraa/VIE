@@ -106,6 +106,7 @@ const TEXTOS_INDICADOR_GUIA = { rojo: "Apunta al código", verde: "Mantén quiet
 
 function fijarIndicadorGuia(estado) {
   if (!indicadorGuia) return;
+  if (!Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_GUIA, estado)) estado = "rojo";
   if (indicadorGuia.dataset.estado !== estado) indicadorGuia.dataset.estado = estado;
   indicadorGuia.classList.remove("hidden");
   if (vistaCamaraGuia && vistaCamaraGuia.dataset.estado !== estado) vistaCamaraGuia.dataset.estado = estado;
@@ -414,9 +415,15 @@ async function iniciarCamaraGuiaInterna() {
         restaurarAyudaGuia();
       }
       if (resultado.valor) {
-        mostrarOpcionesGuia(resultado.valor, {desdeCamara: true});
+        // Si el lector entrega un valor inválido, la cámara sigue abierta y el
+        // indicador vuelve a rojo; si se muestra, mostrarOpcionesGuia la detiene.
+        if (!mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})) fijarIndicadorGuia("rojo");
       } else if (resultado.ejecutado) {
         fijarIndicadorGuia(resultado.confirmando ? "verde" : "rojo");
+      } else if (resultado.motivo !== "ocupado") {
+        // Una vuelta ocupada conserva el estado para no parpadear durante el
+        // sostenimiento; una cancelada o inválida vuelve a rojo.
+        fijarIndicadorGuia("rojo");
       }
     }, 150);
   } catch (err) {
