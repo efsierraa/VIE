@@ -65,11 +65,12 @@ await track.applyConstraints({advanced: [{zoom: valor}]});
 ```
 
 El índice y la etiqueta se actualizan solo si la promesa resuelve. Si `applyConstraints`
-rechaza, el índice y la etiqueta vuelven al nivel anterior, se registra el error con
-`console.error`, la píldora muestra `Sin zoom` en una región `role="status"` con
-`aria-live="polite"`, ambos botones quedan deshabilitados y la cámara sigue abierta: no
-se cierra el escáner ni se recarga la página. Al cerrar la cámara y abrir una nueva, el
-control se reinicia en el índice 0 (el nivel base de la pista nueva) y se limpia el error.
+rechaza —o no resuelve en 3 segundos, lo que se trata igual—, el índice y la etiqueta
+vuelven al nivel anterior, se registra el error con `console.error`, la píldora muestra
+`Sin zoom` en una región `role="status"` con `aria-live="polite"`, ambos botones quedan
+deshabilitados y la cámara sigue abierta: no se cierra el escáner ni se recarga la
+página. Al cerrar la cámara y abrir una nueva, el control se reinicia en el índice 0 (el
+nivel base de la pista nueva) y se limpia el error.
 
 ### Doble toque y doble clic
 

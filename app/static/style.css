@@ -159,6 +159,8 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   align-items: center;
   gap: 2px;
   padding: 0 2px;
+  max-width: calc(100% - 8px);
+  overflow: hidden;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
@@ -184,10 +186,14 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   line-height: 1;
   cursor: pointer;
 }
-.zoom-camara .zoom-btn:hover { background: rgba(255, 255, 255, 0.18); }
+@media (hover: hover) {
+  .zoom-camara .zoom-btn:hover { background: rgba(255, 255, 255, 0.18); }
+}
+.zoom-camara .zoom-btn:active { background: rgba(255, 255, 255, 0.28); }
 .zoom-camara .zoom-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .zoom-camara .zoom-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.zoom-camara .zoom-btn:disabled:hover { background: transparent; }
+.zoom-camara .zoom-btn:disabled:hover,
+.zoom-camara .zoom-btn:disabled:active { background: transparent; }
 .zoom-camara .zoom-valor {
   display: inline-block;
   min-width: 2.5rem;

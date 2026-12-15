@@ -47,6 +47,7 @@ function liberarVideo(destino) {
 const MS_DOBLE_TOQUE_ZOOM = 320;
 const PX_DOBLE_TOQUE_ZOOM = 30;
 const MS_IGNORAR_DBLCLICK_ZOOM = 600;
+const MS_ESPERA_ZOOM = 3000;
 
 function esNumeroFinitoZoom(valor) {
   return typeof valor === "number" && Number.isFinite(valor);
@@ -83,6 +84,11 @@ function leerNivelesZoom(control) {
 function formatearNivelZoom(valor) {
   const redondeado = Math.round(valor * 100) / 100;
   return String(redondeado).replace(".", ",") + "×";
+}
+
+function indiceZoom(control) {
+  const valor = Number(control.dataset.indice ?? "0");
+  return Number.isInteger(valor) && valor >= 0 ? valor : 0;
 }
 
 // La pista confiable es la del <video> del visor; sirve igual para html5-qrcode
@@ -134,9 +140,7 @@ function mostrarValorZoom(control, valor) {
   const salida = control.querySelector(".zoom-valor");
   if (!salida) return;
   const texto = formatearNivelZoom(valor);
-  const etiqueta = "Zoom actual: " + texto;
   if (salida.textContent !== texto) salida.textContent = texto;
-  if (salida.getAttribute("aria-label") !== etiqueta) salida.setAttribute("aria-label", etiqueta);
 }
 
 function mostrarEstadoZoom(control, texto) {
@@ -148,7 +152,7 @@ function mostrarEstadoZoom(control, texto) {
 
 function actualizarBotonesZoom(control) {
   const niveles = leerNivelesZoom(control);
-  const indice = Number(control.dataset.indice);
+  const indice = indiceZoom(control);
   const bloqueado = control.dataset.aplicando === "1" || control.dataset.error === "1";
   const menos = control.querySelector('[data-zoom="menos"]');
   const mas = control.querySelector('[data-zoom="mas"]');
@@ -179,7 +183,9 @@ function ocultarControlZoom(control) {
   limpiarToqueZoom(control.closest(".camara-contenedor"));
 }
 
-// Oculta y limpia el control del contenedor del visor (selector o elemento).
+// Oculta y limpia el control del visor: acepta el selector o elemento del
+// .reader o de su .camara-contenedor; si el visor no vive bajo un
+// .camara-contenedor, es un no-op.
 function ocultarZoomCamara(visor) {
   ocultarControlZoom(controlZoomDe(visor));
 }
@@ -225,27 +231,41 @@ function activarZoomCamara(visor) {
 async function aplicarNivelZoom(control, indice) {
   if (!zoomPuedeCambiar(control)) return;
   const niveles = leerNivelesZoom(control);
-  const indiceAnterior = Number(control.dataset.indice);
+  const indiceAnterior = indiceZoom(control);
   if (!Number.isInteger(indice) || indice < 0 || indice >= niveles.length) return;
-  if (!Number.isInteger(indiceAnterior) || indice === indiceAnterior) return;
+  if (indice === indiceAnterior) return;
   const caja = control.closest(".camara-contenedor");
   const pista = pistaZoomDe(caja);
   if (!pista || typeof pista.applyConstraints !== "function") return;
   const sesion = control.dataset.sesion;
+  if (!sesion) return;
   control.dataset.aplicando = "1";
   actualizarBotonesZoom(control);
   let aplicado = false;
+  let temporizadorZoom;
   try {
-    await pista.applyConstraints({advanced: [{zoom: niveles[indice]}]});
+    await Promise.race([
+      pista.applyConstraints({advanced: [{zoom: niveles[indice]}]}),
+      new Promise((_, rechazar) => {
+        temporizadorZoom = setTimeout(
+          () => rechazar(new Error("Tiempo de espera agotado al aplicar zoom")),
+          MS_ESPERA_ZOOM
+        );
+      }),
+    ]);
     aplicado = true;
   } catch (err) {
     console.error("aplicar zoom de cámara:", err);
+  } finally {
+    clearTimeout(temporizadorZoom);
   }
   // Si la cámara se cerró o se reactivó mientras la promesa estaba pendiente,
   // el estado vigente es el nuevo: no resucitar el control ni pisar su sesión.
-  if (!zoomCamaraVisible(control) || control.dataset.sesion !== sesion) return;
+  if (!zoomCamaraVisible(control) || !control.dataset.sesion || control.dataset.sesion !== sesion) return;
   if (pistaZoomDe(caja) !== pista) {
     delete control.dataset.aplicando;
+    control.dataset.indice = String(indiceAnterior);
+    mostrarValorZoom(control, niveles[indiceAnterior]);
     actualizarBotonesZoom(control);
     return;
   }
@@ -268,17 +288,17 @@ function alternarZoomCamara(control) {
   if (!zoomPuedeCambiar(control)) return;
   const niveles = leerNivelesZoom(control);
   if (niveles.length < 2) return;
-  const indice = Number(control.dataset.indice || "0");
+  const indice = indiceZoom(control);
   aplicarNivelZoom(control, indice === 0 ? 1 : 0);
 }
 
 function manejarClicZoom(event) {
   const boton = event.target instanceof Element ? event.target.closest("[data-zoom]") : null;
-  if (!boton) return;
+  if (!boton || boton.disabled) return;
   const control = boton.closest("[data-zoom-camara]");
   const caja = control ? control.closest(".camara-contenedor") : null;
   if (!caja || !zoomCamaraVisible(control)) return;
-  const actual = Number(control.dataset.indice || "0");
+  const actual = indiceZoom(control);
   const destino = boton.dataset.zoom === "menos" ? actual - 1 : actual + 1;
   aplicarNivelZoom(control, destino);
 }
@@ -290,6 +310,11 @@ function eventoIgnoradoZoom(event) {
 
 function hayZoomVisible() {
   return Boolean(document.querySelector("[data-zoom-camara]:not(.hidden):not([hidden])"));
+}
+
+function manejarCancelacionToqueZoom(event) {
+  const caja = event.target instanceof Element ? event.target.closest(".camara-contenedor") : null;
+  if (caja) limpiarToqueZoom(caja);
 }
 
 function manejarPointerUpZoom(event) {
@@ -340,6 +365,7 @@ function manejarDblclickZoom(event) {
 // siguen respondiendo sin depender de atributos copiables por cloneNode.
 document.addEventListener("click", manejarClicZoom);
 document.addEventListener("pointerup", manejarPointerUpZoom);
+document.addEventListener("pointercancel", manejarCancelacionToqueZoom);
 document.addEventListener("dblclick", manejarDblclickZoom);
 
 // Cierra la cámara tras un acierto: oculta la ✕ y rehabilita «Abrir cámara».
@@ -348,8 +374,9 @@ document.addEventListener("dblclick", manejarDblclickZoom);
 async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
   const detener = resolverElemento(btnDetener);
   const abrir = resolverElemento(btnAbrir);
-  const visorZoom = resolverElemento(contenedor) || detener;
-  if (visorZoom) ocultarZoomCamara(visorZoom);
+  const contenedorZoom = resolverElemento(contenedor) ||
+    (detener ? detener.closest(".camara-contenedor") : null);
+  if (contenedorZoom) ocultarZoomCamara(contenedorZoom);
   if (detener) detener.classList.add("hidden");
   if (abrir) abrir.disabled = false;
   if (!scanner) return;
