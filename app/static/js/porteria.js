@@ -283,7 +283,16 @@ async function cargarCamarasConfig(trasPermiso = false) {
 function abrirConfiguracionCamara() {
   const dialogo = document.getElementById("dialogo-config-camara");
   if (!dialogo || dialogo.open) return;
-  if (typeof cerrarMenuFlotante === "function") cerrarMenuFlotante();
+  if (typeof cerrarMenuFlotante === "function") {
+    cerrarMenuFlotante();
+  } else {
+    const menu = document.querySelector(".menu-flotante.abierto");
+    if (menu) {
+      menu.classList.remove("abierto");
+      const toggle = menu.querySelector("#menu-toggle");
+      if (toggle) toggle.setAttribute("aria-expanded", "false");
+    }
+  }
   avisoConfigCamara("");
   dialogo.dataset.focoListo = "0";
   dialogo.showModal();
@@ -321,6 +330,7 @@ function inicializarConfiguracionCamara() {
           return;
         }
         const generacion = generacionCamaras;
+        dialogo.dataset.permisoEnCurso = "1";
         permitir.disabled = true;
         estadoConfigCamara("Permitiendo acceso a la cámara…");
         avisoConfigCamara("");
@@ -345,16 +355,15 @@ function inicializarConfiguracionCamara() {
           } else if (nombre === "NotFoundError") {
             estadoConfigCamara("No se encontró ninguna cámara en este dispositivo.");
             permitir.hidden = true;
-            const selectCamara = document.getElementById("config-camara-select");
-            if (selectCamara) selectCamara.disabled = true;
-            const guardarCamara = document.getElementById("config-camara-guardar");
-            if (guardarCamara) guardarCamara.disabled = true;
-            const cerrarCamara = document.getElementById("config-camara-cerrar");
-            if (cerrarCamara) cerrarCamara.focus();
+            if (select) select.disabled = true;
+            if (guardar) guardar.disabled = true;
+            if (cerrar) cerrar.focus();
           } else {
             estadoConfigCamara("No se pudo acceder a la cámara. Intenta de nuevo.");
           }
           permitir.disabled = false;
+        } finally {
+          delete dialogo.dataset.permisoEnCurso;
         }
       });
     }
@@ -386,7 +395,11 @@ function inicializarConfiguracionCamara() {
   if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === "function") {
     navigator.mediaDevices.addEventListener("devicechange", () => {
       const dialogo = document.getElementById("dialogo-config-camara");
-      if (dialogo && dialogo.open) cargarCamarasConfig();
+      const form = document.getElementById("config-camara-form");
+      if (!dialogo || !dialogo.open) return;
+      if (dialogo.dataset.permisoEnCurso === "1") return;
+      if (form && form.getAttribute("aria-busy") === "true") return;
+      cargarCamarasConfig().catch(err => console.error("recargar cámaras:", err));
     });
   }
 }
@@ -822,6 +835,7 @@ async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
     detenido = await Promise.race([
       Promise.resolve().then(() => scanner.stop()).then(() => true).catch(err => {
         const texto = String(err && err.message ? err.message : err || "");
+        // Mensaje conocido de html5-qrcode al limpiar un escáner que no llegó a iniciar.
         if (/not running|not paused/i.test(texto)) console.debug("detener escáner omitido:", err);
         else console.error("detener escáner (tardío):", err);
         return false;

@@ -269,9 +269,9 @@ if (document.readyState === "loading") window.addEventListener("load", procesarD
 else procesarDestinoPendiente();
 
 // Menú flotante: el botón hamburguesa alterna el panel; se cierra al tocar fuera.
-// Depende de app.js para abrir el panel (el resto de la app también).
+// Cerrar depende de app.js; porteria.js la invoca antes de abrir el diálogo de cámara.
 function cerrarMenuFlotante(menu) {
-  menu = menu || document.querySelector(".menu-flotante.abierto") || document.querySelector(".menu-flotante");
+  menu = menu || document.querySelector(".menu-flotante.abierto");
   if (!menu) return;
   const activo = document.activeElement;
   const panel = menu.querySelector(".menu-panel");
