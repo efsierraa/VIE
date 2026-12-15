@@ -188,9 +188,13 @@ const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
   reloj = 3000000;
   const lectorPerdida = window.EscaneoBarras.crearLector({ video, detector: null });
   const perdidaPrimero = await lectorPerdida.detectar();
+  const respaldo = new Uint8Array(grisesPerdida);
   grisesPerdida.fill(245);
   reloj += 150;
   const perdidaSegundo = await lectorPerdida.detectar();
+  grisesPerdida.set(respaldo);
+  reloj += 450;
+  const perdidaTercero = await lectorPerdida.detectar();
   lectorPerdida.liberar();
 
   process.stdout.write(JSON.stringify({
@@ -202,6 +206,7 @@ const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
     directoSegundo,
     perdidaPrimero,
     perdidaSegundo,
+    perdidaTercero,
     creaciones,
     ancho: diagnostico.ancho,
     alto: diagnostico.alto,
@@ -326,6 +331,8 @@ def test_lector_confirma_code128_tras_dos_cuadros_y_conserva_resolucion():
     assert datos["perdidaPrimero"]["confirmando"] is True
     assert datos["perdidaSegundo"]["valor"] is None
     assert datos["perdidaSegundo"]["confirmando"] is False
+    assert datos["perdidaTercero"]["valor"] == "JTC000282490061"
+    assert datos["perdidaTercero"]["confirmando"] is False
     assert datos["creaciones"] == 4  # el crudo no crea canvas; sí los cuatro lectores Code128
     assert datos["ancho"] == 800
     assert datos["alto"] == 600
@@ -357,8 +364,9 @@ def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):
     assert page.index("/static/js/escaneo_barras.js") < page.index("/static/js/guarda_paquetes.js")
     assert 'id="indicador-guia"' in page
     assert 'data-estado="inactivo"' in page
-    assert "Apunta al código" in page
+    assert 'id="indicador-guia-texto"' in page
     js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
+    assert "Apunta al código" in js
     assert "EscaneoBarras.crearLector" in js
     assert "lector.detectar()" in js
     assert "guiaLector.liberar()" in js

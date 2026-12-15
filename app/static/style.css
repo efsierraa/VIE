@@ -2,6 +2,9 @@
   --verde: #2e7d32;
   --verde-oscuro: #1b5e20;
   --verde-suave: #e8f5e9;
+  --verde-indicador: var(--verde-oscuro);
+  --verde-marco: #43a047;
+  --rojo-indicador: #b71c1c;
   --gris-borde: #d7dbdd;
   --gris-texto: #5f6a6d;
   --error: #c62828;
@@ -21,6 +24,7 @@
   --ancho-camara: 340px;
   --marco-guia-y: 22%;
   --marco-guia-x: 6%;
+  --marco-guia-hueco: 6px;
 }
 
 * { box-sizing: border-box; }
@@ -123,6 +127,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 .cerrar-tarjeta:hover { background: var(--error-suave); color: var(--error); }
 
 /* Detener cámara: ✕ sobre el video, en la esquina superior derecha */
+/* Ancho compartido por los tres visores: alinea el video con ✕ y el zoom. */
 .camara-contenedor { position: relative; max-width: var(--ancho-camara); margin-left: auto; margin-right: auto; }
 .cerrar-camara {
   position: absolute;
@@ -150,7 +155,6 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 .camara-vista {
   position: relative;
   width: 100%;
-  max-width: var(--ancho-camara);
   margin: 0 auto 0.8rem;
 }
 .camara-vista .reader { max-width: none; margin: 0; }
@@ -159,8 +163,8 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
    pide mantener la etiqueta quieta para confirmar la lectura. */
 .camara-indicador {
   position: absolute;
-  top: calc(var(--marco-guia-y) + 6px);
-  left: calc(var(--marco-guia-x) + 6px);
+  top: calc(var(--marco-guia-y) + var(--marco-guia-hueco));
+  left: calc(var(--marco-guia-x) + var(--marco-guia-hueco));
   z-index: 10;
   display: inline-flex;
   align-items: center;
@@ -169,7 +173,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   padding: 0.28rem 0.7rem;
   border: 1px solid rgba(255, 255, 255, 0.4);
   border-radius: 999px;
-  background: #b71c1c;
+  background: var(--rojo-indicador);
   color: #fff;
   font-size: 0.8rem;
   font-weight: 600;
@@ -189,7 +193,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
 }
 .camara-indicador[data-estado="verde"] {
-  background: #1b5e20;
+  background: var(--verde-indicador);
   border-color: rgba(255, 255, 255, 0.4);
 }
 .camara-indicador[data-estado="verde"] .camara-indicador-punto::after {
@@ -506,7 +510,7 @@ td small { color: var(--gris-texto); }
   transition: border-color 0.15s ease;
 }
 .camara-vista[data-estado="verde"] #reader-guia:not(:empty)::after {
-  border: 3px solid #43a047;
+  border: 3px solid var(--verde-marco);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
 @media (prefers-reduced-motion: reduce) {

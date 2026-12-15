@@ -678,12 +678,32 @@
     function escanear() {
       const totalFilas = elegirMejoresFilas();
       const mapa = new Map();
-      let confirmado = escanearFilas("nativo", mapa, totalFilas);
-      if (!confirmado && mapa.size === 0) {
-        confirmado = escanearFilas("ampliado", mapa, totalFilas);
-      }
-      if (confirmado) return { confirmado, candidato: mapa.get(confirmado) };
-      return { confirmado: null, candidato: mejorCandidato(mapa) };
+      escanearFilas("nativo", mapa, totalFilas);
+      if (mapa.size === 0) escanearFilas("ampliado", mapa, totalFilas);
+      return mejorCandidato(mapa);
+    }
+
+    function crearCandidato(registro, ahora, previo) {
+      const mismoTexto = Boolean(previo && previo.texto === registro.texto);
+      return {
+        texto: registro.texto,
+        fila: registro.fila,
+        modo: registro.modo,
+        radio: registro.radio,
+        factor: registro.factor,
+        visto: ahora,
+        inicio: mismoTexto ? previo.inicio : ahora,
+      };
+    }
+
+    function intentarLectura(candidato, ahora, respuesta) {
+      if (ahora - candidato.inicio < ESTABILIDAD_CANDIDATO_MS) return false;
+      estado.candidato = null;
+      estado.ultimoError = null;
+      estado.aciertos += 1;
+      respuesta.valor = candidato.texto;
+      respuesta.motivo = "lectura";
+      return true;
     }
 
     function videoListo() {
@@ -755,59 +775,33 @@
         estado.intentos += 1;
         const ahora = Date.now();
         const anterior = estado.candidato;
-        const vigente = anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS;
+        const vigente = Boolean(anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS);
         if (vigente && confirmarCandidato(anterior)) {
           // `inicio` marca el comienzo de la ventana de 600 ms y no se refresca;
           // `visto` guarda la última confirmación para controlar la vigencia.
-          anterior.visto = ahora;
-          if (ahora - anterior.inicio >= ESTABILIDAD_CANDIDATO_MS) {
-            estado.candidato = null;
-            estado.ultimoError = null;
-            estado.aciertos += 1;
-            respuesta.valor = anterior.texto;
-            respuesta.motivo = "lectura";
-            return respuesta;
-          }
+          const confirmado = Object.assign({}, anterior, { visto: ahora });
+          estado.candidato = confirmado;
+          if (intentarLectura(confirmado, ahora, respuesta)) return respuesta;
           respuesta.confirmando = true;
           return respuesta;
         }
-        const escaneo = escanear();
+        const registro = escanear();
         if (estado.generacion !== generacion) {
           respuesta.ejecutado = false;
           respuesta.motivo = "cancelado";
           return respuesta;
         }
-        if (escaneo.candidato) {
+        if (registro) {
           estado.ultimoError = null;
-          const registro = escaneo.candidato;
-          const candidato = vigente && anterior.texto === registro.texto
-            ? anterior
-            : {
-              texto: registro.texto,
-              fila: registro.fila,
-              modo: registro.modo,
-              radio: registro.radio,
-              factor: registro.factor,
-              visto: ahora,
-              inicio: ahora,
-            };
-          candidato.fila = registro.fila;
-          candidato.modo = registro.modo;
-          candidato.radio = registro.radio;
-          candidato.factor = registro.factor;
-          candidato.visto = ahora;
+          const candidato = crearCandidato(registro, ahora, vigente ? anterior : null);
           estado.candidato = candidato;
-          if (ahora - candidato.inicio >= ESTABILIDAD_CANDIDATO_MS) {
-            estado.candidato = null;
-            estado.aciertos += 1;
-            respuesta.valor = registro.texto;
-            respuesta.motivo = "lectura";
-            return respuesta;
-          }
+          if (intentarLectura(candidato, ahora, respuesta)) return respuesta;
           respuesta.confirmando = true;
           return respuesta;
         }
-        estado.candidato = null;  // no se confirmó y el cuadro ya no lo contiene
+        // Un cuadro ruidoso no borra el candidato vigente: el indicador vuelve
+        // a rojo en esta vuelta y la ventana de 2 s decide cuándo expirarlo.
+        if (!vigente) estado.candidato = null;
         return respuesta;
       } catch (err) {
         estado.candidato = null;

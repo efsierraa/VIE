@@ -103,6 +103,7 @@ const indicadorGuia = document.getElementById("indicador-guia");
 const indicadorGuiaTexto = document.getElementById("indicador-guia-texto");
 const vistaCamaraGuia = document.getElementById("vista-camara-guia");
 const TEXTOS_INDICADOR_GUIA = { rojo: "Apunta al código", verde: "Mantén quieto" };
+const MOTIVO_LECTOR_OCUPADO = "ocupado";
 
 function fijarIndicadorGuia(estado) {
   if (!indicadorGuia || !guiaStream) return;
@@ -421,8 +422,8 @@ async function iniciarCamaraGuiaInterna() {
       } else if (resultado.ejecutado) {
         // En error o video-no-listo no hay candidato confirmable: «Apunta al
         // código» acompaña al aviso de ayuda.
-        fijarIndicadorGuia(resultado.confirmando ? "verde" : "rojo");
-      } else if (resultado.motivo !== "ocupado") {
+        fijarIndicadorGuia(resultado.confirmando === true ? "verde" : "rojo");
+      } else if (resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
         // Una vuelta ocupada conserva el estado para no parpadear durante el
         // sostenimiento; una cancelada o inválida vuelve a rojo.
         fijarIndicadorGuia("rojo");
