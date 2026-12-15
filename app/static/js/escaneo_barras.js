@@ -9,7 +9,7 @@
   const AMPLIACION = 4;
   const MAX_FILAS = 24;
   const RADIO_MINIMO = 2;
-  const RADIO_MAXIMO = 64;
+  const RADIO_MAXIMO = 128;
   const UMBRAL_EXTREMO = 0.01;
   const UMBRAL_SIMBOLO = 0.025;
   const DELTA_CANDIDATO = 0.002;
@@ -391,7 +391,10 @@
     if (!video || typeof video.closest !== "function") return 1;
     const caja = video.closest(".camara-contenedor");
     if (!caja || !caja.dataset) return 1;
-    const valor = Number(caja.dataset.zoomNivel);
+    let valor = Number(caja.dataset.zoomNivel);
+    if (!Number.isFinite(valor)) {
+      valor = Number(video.dataset && video.dataset.zoomDigital);
+    }
     if (!Number.isFinite(valor) || valor <= 1) return 1;
     let niveles;
     try {
@@ -403,8 +406,7 @@
     return Array.isArray(niveles) && niveles.includes(valor) ? valor : 1;
   }
 
-  function encuadreDigital(video) {
-    const zoom = zoomDigitalDeVideo(video);
+  function encuadreDigital(video, zoom) {
     const ancho = video.videoWidth || video.width || 0;
     const alto = video.videoHeight || video.height || 0;
     return {
@@ -758,7 +760,7 @@
 
     function entregarLecturaDirecta(crudo, respuesta) {
       // BarcodeDetector entrega la lectura directa, igual antes y después del
-      // zoom; la ventana de estabilidad es del lector Code128 de respaldo.
+      // zoom; la ventana de estabilidad es el lector Code128 de respaldo.
       estado.ultimoError = null;
       estado.candidato = null;
       estado.aciertos += 1;
@@ -766,6 +768,21 @@
       respuesta.motivo = "lectura";
       respuesta.confirmando = false;
       return respuesta;
+    }
+
+    async function detectarEnFuente(fuente, generacion, respuesta) {
+      let crudo = null;
+      try {
+        crudo = primerCodigo(await estado.detector.detect(fuente));
+      } catch (err) {
+        registrarError(err);
+      }
+      if (estado.generacion !== generacion) {
+        respuesta.ejecutado = false;
+        respuesta.motivo = "cancelado";
+        return { cancelado: true, crudo: null };
+      }
+      return { cancelado: false, crudo };
     }
 
     function intentarLectura(candidato, ahora, respuesta) {
@@ -798,22 +815,12 @@
           respuesta.motivo = "video-no-listo";
           return respuesta;
         }
-        const encuadre = encuadreDigital(video);
-        const zoomRecorte = encuadre.zoom;
+        const zoomRecorte = zoomDigitalDeVideo(video);
         const tieneDetector = Boolean(estado.detector && typeof estado.detector.detect === "function");
         if (tieneDetector && zoomRecorte <= 1) {
-          let crudo = null;
-          try {
-            crudo = primerCodigo(await estado.detector.detect(video));
-          } catch (err) {
-            registrarError(err);
-          }
-          if (estado.generacion !== generacion) {
-            respuesta.ejecutado = false;
-            respuesta.motivo = "cancelado";
-            return respuesta;
-          }
-          if (crudo) return entregarLecturaDirecta(crudo, respuesta);
+          const lectura = await detectarEnFuente(video, generacion, respuesta);
+          if (lectura.cancelado) return respuesta;
+          if (lectura.crudo) return entregarLecturaDirecta(lectura.crudo, respuesta);
         }
         if (estado.generacion !== generacion) {
           respuesta.ejecutado = false;
@@ -827,6 +834,7 @@
           }
           return respuesta;
         }
+        const encuadre = encuadreDigital(video, zoomRecorte);
         capturarRoi(encuadre);
         estado.intentos += 1;
         estado.ultimoError = null;
@@ -835,18 +843,10 @@
           // (destino 0,0,ancho,alto), por lo que no quedan píxeles del cuadro anterior.
           // El canvas ya está acotado por maxLado; el respaldo Code128 sigue
           // disponible si el detector no encuentra el código.
-          let crudo = null;
-          try {
-            crudo = primerCodigo(await estado.detector.detect(estado.canvas));
-          } catch (err) {
-            registrarError(err);
-          }
-          if (estado.generacion !== generacion) {
-            respuesta.ejecutado = false;
-            respuesta.motivo = "cancelado";
-            return respuesta;
-          }
-          if (crudo) return entregarLecturaDirecta(crudo, respuesta);
+          const canvas = estado.canvas;
+          const lectura = await detectarEnFuente(canvas, generacion, respuesta);
+          if (lectura.cancelado) return respuesta;
+          if (lectura.crudo) return entregarLecturaDirecta(lectura.crudo, respuesta);
         }
         const ahora = Date.now();
         const anterior = estado.candidato;

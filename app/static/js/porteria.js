@@ -112,6 +112,7 @@ function pistaZoomDe(visor) {
 function aplicarZoomDigitalCaja(caja, valor) {
   if (!caja) return;
   const nivel = esNumeroFinitoZoom(valor) && valor > 1 ? valor : 1;
+  if (caja.dataset.zoomModo === "digital" && Number(caja.dataset.zoomNivel) === nivel) return;
   caja.dataset.zoomModo = "digital";
   caja.dataset.zoomNivel = String(nivel);
   caja.dataset.zoomNiveles = JSON.stringify(NIVELES_ZOOM_DIGITAL);
@@ -231,6 +232,7 @@ function ocultarZoomCamara(visor) {
 }
 
 function mostrarControlZoom(control, caja, modo, niveles) {
+  if (!Array.isArray(niveles) || !niveles.length) return;
   const nivelInicial = modo === "digital" && niveles.includes(1) ? 1 : niveles[0];
   const indiceInicial = Math.max(0, niveles.indexOf(nivelInicial));
   control.dataset.modo = modo;
@@ -241,6 +243,7 @@ function mostrarControlZoom(control, caja, modo, niveles) {
   delete control.dataset.error;
   actualizarEtiquetasZoom(control, modo === "digital");
   if (modo === "digital") aplicarZoomDigitalCaja(caja, nivelInicial);
+  else limpiarZoomDigitalCaja(caja);
   mostrarValorZoom(control, nivelInicial);
   mostrarEstadoZoom(control, "");
   control.hidden = false;
