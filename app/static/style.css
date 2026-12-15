@@ -3,6 +3,7 @@
   --verde-oscuro: #1b5e20;
   --verde-suave: #e8f5e9;
   --verde-indicador: var(--verde-oscuro);
+  /* Colores del indicador medidos en docs/qa/indicador-159: 7,87:1 y 6,57:1 con blanco. */
   --verde-marco: #43a047;
   --rojo-indicador: #b71c1c;
   --gris-borde: #d7dbdd;
@@ -129,7 +130,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 
 /* Detener cámara: ✕ sobre el video, en la esquina superior derecha */
 /* Ancho compartido por los tres visores: alinea el video con ✕ y el zoom. */
-.camara-contenedor { position: relative; max-width: var(--ancho-camara); margin-left: auto; margin-right: auto; }
+.camara-contenedor { position: relative; width: 100%; max-width: var(--ancho-camara); margin-left: auto; margin-right: auto; }
 .cerrar-camara {
   position: absolute;
   top: 6px;
@@ -175,7 +176,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  max-width: calc(88% - 12px);
+  max-width: calc(100% - var(--marco-guia-x) - var(--marco-guia-x) - var(--marco-guia-hueco) - var(--marco-guia-hueco));
   padding: 0.28rem 0.7rem;
   border: 1px solid rgba(255, 255, 255, 0.4);
   border-radius: 999px;
@@ -216,10 +217,6 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 @keyframes pulso-indicador {
   0% { transform: scale(1); opacity: 0.9; }
   100% { transform: scale(2.4); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .camara-indicador { transition: none; }
-  .camara-indicador[data-estado="verde"] .camara-indicador-punto::after { animation: none; display: none; }
 }
 
 /* Zoom de cámara: píldora discreta sobre la banda inferior del video.
@@ -526,6 +523,8 @@ td small { color: var(--gris-texto); }
   box-shadow: none;
 }
 @media (prefers-reduced-motion: reduce) {
+  .camara-indicador { transition: none; }
+  .camara-indicador[data-estado="verde"] .camara-indicador-punto::after { animation: none; display: none; }
   #reader-guia:not(:empty)::after { transition: none; }
 }
 .qr-box { text-align: center; margin: 0.5rem 0; }

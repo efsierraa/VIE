@@ -766,6 +766,7 @@
         }
         capturarRoi();
         estado.intentos += 1;
+        estado.ultimoError = null;
         const ahora = Date.now();
         const anterior = estado.candidato;
         const vigente = Boolean(anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS);

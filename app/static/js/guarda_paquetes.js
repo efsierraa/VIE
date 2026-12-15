@@ -120,7 +120,7 @@ function ocultarIndicadorGuia() {
   indicadorGuia.classList.add("hidden");
   indicadorGuia.dataset.estado = "inactivo";
   if (vistaCamaraGuia) vistaCamaraGuia.dataset.estado = "inactivo";
-  if (indicadorGuiaTexto) indicadorGuiaTexto.textContent = TEXTOS_INDICADOR_GUIA.rojo;
+  if (indicadorGuiaTexto) indicadorGuiaTexto.textContent = "";
 }
 
 function detenerCamaraGuia() {
@@ -420,9 +420,12 @@ async function iniciarCamaraGuiaInterna() {
         // indicador vuelve a rojo; si se muestra, mostrarOpcionesGuia la detiene.
         if (!mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})) fijarIndicadorGuia("rojo");
       } else if (resultado.ejecutado) {
-        // En error o video-no-listo no hay candidato confirmable: «Apunta al
-        // código» acompaña al aviso de ayuda.
-        fijarIndicadorGuia(resultado.confirmando === true ? "verde" : "rojo");
+        // Solo una vuelta de búsqueda con candidato pendiente pinta verde; un
+        // error o video-no-listo deja «Apunta al código» junto al aviso.
+        const confirmando = resultado.motivo === "sin-lectura" && resultado.confirmando === true;
+        fijarIndicadorGuia(confirmando ? "verde" : "rojo");
+      } else if (resultado.motivo === "cancelado") {
+        ocultarIndicadorGuia();
       } else if (resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
         // Una vuelta ocupada conserva el estado para no parpadear durante el
         // sostenimiento; una cancelada o inválida vuelve a rojo.
