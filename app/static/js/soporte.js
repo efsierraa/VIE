@@ -121,6 +121,10 @@
         rechazados.push(archivo.name);
         continue;
       }
+      // createObjectURL solo devuelve URLs blob: generadas por el navegador.
+      // CodeQL las marca como texto del DOM en img.src/video.src/a.href
+      // (js/xss-through-dom); es un falso positivo y la alerta se descarta
+      // en GitHub, no se silencia con un comentario.
       const entrada = {archivo, url: URL.createObjectURL(archivo), nodo: null};
       entrada.nodo = crearAdjunto(entrada);
       adjuntos.push(entrada);

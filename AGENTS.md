@@ -65,6 +65,26 @@ Solo el mantenedor (`@efsierraa`) aprueba o fusiona PRs. Un agente abre la PR, l
 lista y se detiene: no ejecuta `gh pr merge`, no aprueba ni activa auto-merge. Un PR de
 Dependabot sigue la misma regla: espera la aprobación del mantenedor y el CI.
 
+## Seguridad continua
+
+Cada PR mergeada se revisa contra
+[Code Scanning](https://github.com/efsierraa/VIE/security/code-scanning). Si hay
+hallazgos abiertos, se corrigen en una PR nueva o se descartan con la justificación
+técnica registrada en la alerta. Los comentarios `codeql[...]` en el código no
+silencian el análisis.
+
+## Paralelismo
+
+Quien coordina trabaja como orquestador: divide el trabajo en slices independientes
+y los delega a workers en paralelo. El coordinador conserva el plan, la integración
+y la decisión de alcance; un worker no redefine el problema.
+
+## Estado de sesión
+
+`ignored/estado-sesion.md` es el traspaso entre sesiones. Se actualiza cuando cambian
+la rama o el commit de trabajo, las PRs abiertas, el entorno de QA, los pendientes o
+los hallazgos de seguridad. Describe el estado actual, no el historial de la sesión.
+
 ## Documentación por PR
 
 Toda PR actualiza `README.md`, `docs/`, `.env.example` y, cuando cambia el texto de

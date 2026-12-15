@@ -3,6 +3,7 @@ import re
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import relationship
 
+from app.contactos import MENSAJE_CELULAR_INVALIDO, MENSAJE_EMAIL_INVALIDO
 from app.database import Base
 from app.utils import utcnow
 
@@ -16,16 +17,39 @@ HORAS_INVITACION = 72  # vigencia del enlace de un solo uso que define la clave 
 USUARIO_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
 
 
+MENSAJES_ERROR_USUARIO = {
+    "clave_corta": "La clave debe tener al menos 8 caracteres",
+    "nombres_obligatorios": "Nombres y apellidos son obligatorios",
+    "nombres_largos": "Nombres o apellidos demasiado largos",
+    "ubicacion_larga": "Torre o apartamento demasiado largos",
+    "rol_invalido": "Rol no válido",
+    "residente_ubicacion": "Un residente requiere torre y apartamento",
+    "username_longitud": "El usuario debe tener entre 3 y 50 caracteres",
+    "username_formato": (
+        "El usuario debe estar en snake_case: minúsculas y dígitos, "
+        "palabras separadas por un guion bajo (ej: admin_norte)"
+    ),
+    "username_duplicado": "El usuario ya existe en este conjunto",
+    "celular_invalido": MENSAJE_CELULAR_INVALIDO,
+    "email_invalido": MENSAJE_EMAIL_INVALIDO,
+}
+
+
+class UsuarioInvalido(ValueError):
+    """Error de validación con un código estable para traducirlo en la API."""
+
+    def __init__(self, codigo: str):
+        super().__init__(MENSAJES_ERROR_USUARIO.get(codigo, "Datos del usuario no válidos"))
+        self.codigo = codigo
+
+
 def validar_usuario(valor: str) -> str:
-    """Normaliza a minúsculas y valida el snake_case; levanta ValueError con el motivo."""
+    """Normaliza a minúsculas y valida el snake_case; levanta UsuarioInvalido."""
     usuario = (valor or "").strip().lower()
     if not 3 <= len(usuario) <= 50:
-        raise ValueError("El usuario debe tener entre 3 y 50 caracteres")
+        raise UsuarioInvalido("username_longitud")
     if not USUARIO_RE.fullmatch(usuario):
-        raise ValueError(
-            "El usuario debe estar en snake_case: minúsculas y dígitos, "
-            "palabras separadas por un guion bajo (ej: admin_norte)"
-        )
+        raise UsuarioInvalido("username_formato")
     return usuario
 
 
