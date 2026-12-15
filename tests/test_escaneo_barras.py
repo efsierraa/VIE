@@ -127,18 +127,22 @@ const modulo = 3;
 const silencio = 14;
 const anchoCodigo = (patron.length + silencio * 2) * modulo;
 const inicioX = Math.floor((ancho - anchoCodigo) / 2);
-const grises = new Uint8Array(ancho * alto).fill(170);
-for (let y = 180; y < 300; y += 1) {
-  for (let x = 10; x < ancho - 10; x += 1) grises[y * ancho + x] = 235;
+function crearFondo() {
+  const fondo = new Uint8Array(ancho * alto).fill(170);
+  for (let y = 180; y < 300; y += 1) {
+    for (let x = 10; x < ancho - 10; x += 1) fondo[y * ancho + x] = 235;
+  }
+  return fondo;
 }
-{
-  const y = 210;
+function pintarCodigo(destino, y) {
   for (let i = 0; i < patron.length; i += 1) {
     if (patron[i] !== "1") continue;
     const inicio = inicioX + (silencio + i) * modulo;
-    for (let k = 0; k < modulo; k += 1) grises[y * ancho + inicio + k] = 20;
+    for (let k = 0; k < modulo; k += 1) destino[y * ancho + inicio + k] = 20;
   }
 }
+const grises = crearFondo();
+pintarCodigo(grises, 210);
 global.__grises = grises;
 
 const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
@@ -149,8 +153,13 @@ const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
     detector: { async detect() { return [{ rawValue: "GUIA-CRUDO" }]; } },
   }).detectar();
 
+  let reloj = 1000000;
+  Date.now = () => reloj;
   const lector = window.EscaneoBarras.crearLector({ video, detector: null });
   const primero = await lector.detectar();
+  reloj += 300;
+  const espera = await lector.detectar();
+  reloj += 500;
   const segundo = await lector.detectar();
   const diagnostico = lector.diagnostico();
   lector.liberar();
@@ -162,10 +171,42 @@ const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
   const diagnosticoRetrato = lectorRetrato.diagnostico();
   lectorRetrato.liberar();
 
+  const grisesDirecto = crearFondo();
+  pintarCodigo(grisesDirecto, 210);
+  pintarCodigo(grisesDirecto, 211);
+  global.__grises = grisesDirecto;
+  reloj = 2000000;
+  const lectorDirecto = window.EscaneoBarras.crearLector({ video, detector: null });
+  const directoPrimero = await lectorDirecto.detectar();
+  reloj += 600;
+  const directoSegundo = await lectorDirecto.detectar();
+  lectorDirecto.liberar();
+
+  const grisesPerdida = crearFondo();
+  pintarCodigo(grisesPerdida, 210);
+  global.__grises = grisesPerdida;
+  reloj = 3000000;
+  const lectorPerdida = window.EscaneoBarras.crearLector({ video, detector: null });
+  const perdidaPrimero = await lectorPerdida.detectar();
+  const respaldo = new Uint8Array(grisesPerdida);
+  grisesPerdida.fill(245);
+  reloj += 150;
+  const perdidaSegundo = await lectorPerdida.detectar();
+  grisesPerdida.set(respaldo);
+  reloj += 450;
+  const perdidaTercero = await lectorPerdida.detectar();
+  lectorPerdida.liberar();
+
   process.stdout.write(JSON.stringify({
     crudo: crudo.valor,
     primero,
+    espera,
     segundo,
+    directoPrimero,
+    directoSegundo,
+    perdidaPrimero,
+    perdidaSegundo,
+    perdidaTercero,
     creaciones,
     ancho: diagnostico.ancho,
     alto: diagnostico.alto,
@@ -277,9 +318,22 @@ def test_lector_confirma_code128_tras_dos_cuadros_y_conserva_resolucion():
     assert datos["crudo"] == "GUIA-CRUDO"
     assert datos["primero"]["valor"] is None
     assert datos["primero"]["motivo"] == "sin-lectura"
+    assert datos["primero"]["confirmando"] is True
+    assert datos["espera"]["valor"] is None
+    assert datos["espera"]["motivo"] == "sin-lectura"
+    assert datos["espera"]["confirmando"] is True
     assert datos["segundo"]["valor"] == "JTC000282490061"
     assert datos["segundo"]["motivo"] == "lectura"
-    assert datos["creaciones"] == 2  # el crudo no crea canvas; sí los dos lectores Code128
+    assert datos["segundo"]["confirmando"] is False
+    assert datos["directoPrimero"]["valor"] is None
+    assert datos["directoPrimero"]["confirmando"] is True
+    assert datos["directoSegundo"]["valor"] == "JTC000282490061"
+    assert datos["perdidaPrimero"]["confirmando"] is True
+    assert datos["perdidaSegundo"]["valor"] is None
+    assert datos["perdidaSegundo"]["confirmando"] is False
+    assert datos["perdidaTercero"]["valor"] == "JTC000282490061"
+    assert datos["perdidaTercero"]["confirmando"] is False
+    assert datos["creaciones"] == 4  # el crudo no crea canvas; sí los cuatro lectores Code128
     assert datos["ancho"] == 800
     assert datos["alto"] == 600
     assert datos["canvasListo"] is True
@@ -298,6 +352,7 @@ def test_liberar_durante_deteccion_cancela_sin_error():
         "ejecutado": False,
         "error": None,
         "motivo": "cancelado",
+        "confirmando": False,
     }
     assert datos["canvasListo"] is False
 
@@ -307,7 +362,13 @@ def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):
     page = client.get("/guarda/paquetes").text
     assert "/static/js/escaneo_barras.js" in page
     assert page.index("/static/js/escaneo_barras.js") < page.index("/static/js/guarda_paquetes.js")
+    assert 'id="indicador-guia"' in page
+    assert 'data-estado="inactivo"' in page
+    assert 'id="indicador-guia-texto"' in page
     js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
+    assert "Apunta al código" in js
     assert "EscaneoBarras.crearLector" in js
     assert "lector.detectar()" in js
     assert "guiaLector.liberar()" in js
+    assert 'id="vista-camara-guia"' in page
+    assert "vistaCamaraGuia.dataset.estado" in js

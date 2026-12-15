@@ -17,6 +17,9 @@
   const RUIDO_SILENCIO = 0.5;
   const MAX_SIMBOLOS = 45;
   const VIGENCIA_CANDIDATO_MS = 2000;
+  // El lector tiene que ver el mismo candidato durante 600 ms antes de entregarlo;
+  // así el indicador verde «Mantén quieto» permanece visible en varios cuadros.
+  const ESTABILIDAD_CANDIDATO_MS = 600;
 
   // Anchos de barra/espacio (6 dígitos por símbolo, 106 símbolos) de Code128.
   // Cada símbolo suma 11 módulos; el patrón de parada suma 13.
@@ -628,6 +631,9 @@
     }
 
     function escanearFilas(modo, mapa, totalFilas) {
+      // Puebla `mapa` con todas las lecturas del cuadro; `mejorCandidato`
+      // elige la de más votos y menor costo para pasarla por la ventana de
+      // estabilidad.
       const combinaciones = configuraciones(modo);
       for (let indice = 0; indice < totalFilas; indice += 1) {
         const fila = estado.topFilas[indice];
@@ -640,10 +646,6 @@
           }
         }
       }
-      for (const registro of mapa.values()) {
-        if (registro.votos >= 2) return registro.texto;
-      }
-      return null;
     }
 
     function confirmarCandidato(candidato) {
@@ -675,12 +677,38 @@
     function escanear() {
       const totalFilas = elegirMejoresFilas();
       const mapa = new Map();
-      let confirmado = escanearFilas("nativo", mapa, totalFilas);
-      if (!confirmado && mapa.size === 0) {
-        confirmado = escanearFilas("ampliado", mapa, totalFilas);
-      }
-      if (confirmado) return { confirmado, candidato: null };
-      return { confirmado: null, candidato: mejorCandidato(mapa) };
+      escanearFilas("nativo", mapa, totalFilas);
+      if (mapa.size === 0) escanearFilas("ampliado", mapa, totalFilas);
+      return mejorCandidato(mapa);
+    }
+
+    function crearCandidato(registro, ahora, previo) {
+      // `inicio` es el comienzo de la ventana de 600 ms y no se refresca;
+      // `visto` es la última confirmación y controla la vigencia de 2 s.
+      const mismoTexto = Boolean(previo && previo.texto === registro.texto);
+      return {
+        texto: registro.texto,
+        fila: registro.fila,
+        modo: registro.modo,
+        radio: registro.radio,
+        factor: registro.factor,
+        visto: ahora,
+        inicio: mismoTexto ? previo.inicio : ahora,
+      };
+    }
+
+    function crearRespuesta(motivo = "sin-lectura", ejecutado = true) {
+      return { valor: null, ejecutado, error: null, motivo, confirmando: false };
+    }
+
+    function intentarLectura(candidato, ahora, respuesta) {
+      if (ahora - candidato.inicio < ESTABILIDAD_CANDIDATO_MS) return false;
+      estado.candidato = null;
+      estado.ultimoError = null;
+      estado.aciertos += 1;
+      respuesta.valor = candidato.texto;
+      respuesta.motivo = "lectura";
+      return true;
     }
 
     function videoListo() {
@@ -693,11 +721,11 @@
     async function detectar() {
       if (estado.ocupado) {
         estado.llamadasOmitidas += 1;
-        return { valor: null, ejecutado: false, error: null, motivo: "ocupado" };
+        return crearRespuesta("ocupado", false);
       }
       estado.ocupado = true;
       const generacion = estado.generacion;
-      const respuesta = { valor: null, ejecutado: true, error: null, motivo: "sin-lectura" };
+      const respuesta = crearRespuesta();
       try {
         if (!videoListo()) {
           respuesta.motivo = "video-no-listo";
@@ -738,52 +766,37 @@
         }
         capturarRoi();
         estado.intentos += 1;
+        estado.ultimoError = null;
         const ahora = Date.now();
         const anterior = estado.candidato;
-        if (anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS) {
-          if (confirmarCandidato(anterior)) {
-            estado.candidato = null;
-            estado.ultimoError = null;
-            estado.aciertos += 1;
-            respuesta.valor = anterior.texto;
-            respuesta.motivo = "lectura";
-            return respuesta;
-          }
-        } else if (anterior) {
-          estado.candidato = null;
+        const vigente = Boolean(anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS);
+        if (vigente && confirmarCandidato(anterior)) {
+          // `confirmarCandidato` revisa las filas del cuadro recién capturado;
+          // `inicio` se conserva para medir la ventana completa de sostén.
+          const confirmado = crearCandidato(anterior, ahora, anterior);
+          estado.candidato = confirmado;
+          if (intentarLectura(confirmado, ahora, respuesta)) return respuesta;
+          respuesta.confirmando = true;
+          return respuesta;
         }
-        const escaneo = escanear();
+        const registro = escanear();
         if (estado.generacion !== generacion) {
           respuesta.ejecutado = false;
           respuesta.motivo = "cancelado";
           return respuesta;
         }
-        if (escaneo.confirmado) {
-          estado.candidato = null;
+        if (registro) {
           estado.ultimoError = null;
-          estado.aciertos += 1;
-          respuesta.valor = escaneo.confirmado;
-          respuesta.motivo = "lectura";
+          const candidato = crearCandidato(registro, ahora, vigente ? anterior : null);
+          estado.candidato = candidato;
+          if (intentarLectura(candidato, ahora, respuesta)) return respuesta;
+          respuesta.confirmando = true;
           return respuesta;
         }
-        if (escaneo.candidato) {
-          estado.ultimoError = null;
-          if (estado.candidato && estado.candidato.texto === escaneo.candidato.texto) {
-            estado.candidato = null;
-            estado.aciertos += 1;
-            respuesta.valor = escaneo.candidato.texto;
-            respuesta.motivo = "lectura";
-            return respuesta;
-          }
-          estado.candidato = {
-            texto: escaneo.candidato.texto,
-            fila: escaneo.candidato.fila,
-            modo: escaneo.candidato.modo,
-            radio: escaneo.candidato.radio,
-            factor: escaneo.candidato.factor,
-            visto: Date.now(),
-          };
-        }
+        // Un cuadro ruidoso no borra el candidato vigente: esta respuesta queda
+        // con confirmando=false (la página lo muestra en rojo) y la vigencia
+        // de 2 s desde `visto` decide cuándo descartarlo.
+        if (!vigente) estado.candidato = null;
         return respuesta;
       } catch (err) {
         estado.candidato = null;

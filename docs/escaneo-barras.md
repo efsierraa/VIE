@@ -24,7 +24,9 @@ flowchart TD
   N -->|sin lectura| A[Ampliación horizontal 4× bicúbica + lectura]
   N -->|lectura| P[Candidato]
   A -->|lectura| P
-  P -->|2 filas o siguiente cuadro| G
+  P --> S[Indicador verde: «Mantén quieto»]
+  S -->|mismo candidato 600 ms| G
+  S -->|se pierde el candidato| N
 ```
 
 ## Captura y filas candidatas
@@ -72,12 +74,29 @@ Para cada fila candidata y cada configuración:
 
 ## Confirmación
 
-Una lectura aislada no se entrega. Un texto candidato se confirma cuando aparece en al
-menos dos filas distintas del mismo cuadro, o cuando se repite en el cuadro siguiente:
-el lector guarda el texto, la fila y la configuración que lo encontraron y, en la
-siguiente vuelta, revisa las filas cercanas con esa misma configuración. Si el candidato
-no se repite en `2` segundos, se descarta. Esta confirmación evita entregar una guía
+Una lectura aislada no se entrega. Un texto candidato aparece cuando se lee en al menos
+dos filas distintas del mismo cuadro o cuando se repite en el cuadro siguiente; el
+lector guarda el texto, la fila y la configuración que lo encontraron y revisa las filas
+cercanas con esa misma configuración en las vueltas siguientes. Si el candidato no se
+repite durante `2` segundos, se descarta. Esta confirmación evita entregar una guía
 parcial cuando una arruga o un reflejo corta el código.
+
+El candidato también tiene que sostenerse `600 ms` (`ESTABILIDAD_CANDIDATO_MS`) antes de
+entregar la guía. La cuenta empieza cuando aparece la primera lectura, se mantiene en
+cada vuelta confirmada y se reinicia si el candidato se pierde o cambia. Una lectura
+confirmada por dos filas en el mismo cuadro pasa por la misma espera; así el indicador
+verde siempre alcanza a verse. `BarcodeDetector` sobre el video crudo sigue entregando
+la guía de inmediato porque no necesita confirmar el candidato.
+
+Mientras la cámara está abierta, el visor muestra un indicador de estado en la esquina
+superior izquierda del marco de guía: **rojo** con «Apunta al código» mientras busca, y
+**verde** con «Mantén quieto» cuando hay un candidato esperando la confirmación estable.
+El estado vive en `data-estado` del indicador `#indicador-guia` y de su envoltura
+`#vista-camara-guia`; el texto se anuncia con `role="status"`. En verde la píldora es
+verde sólida con texto blanco y pulso en el punto, y el marco del visor cambia a verde
+(`3 px`). El pulso se desactiva con `prefers-reduced-motion: reduce`. Al detener la
+cámara o cerrar el escáner, el indicador se oculta, ambos `data-estado` quedan en
+`inactivo` y el marco vuelve a blanco.
 
 La detección no envía el formulario ni avanza sola: el guarda elige **Registrar paquete**
 o **Entregar paquete**. El ingreso manual del campo y **Continuar** siguen disponibles si
@@ -88,7 +107,7 @@ el código está destruido o fuera de cuadro.
 ```js
 const lector = window.EscaneoBarras.crearLector({video, detector});
 const resultado = await lector.detectar();
-// {valor, ejecutado, error, motivo}
+// {valor, ejecutado, error, motivo, confirmando}
 const diagnostico = lector.diagnostico(); // copia congelada del estado
 lector.liberar(); // suelta canvas y buffers al cerrar la cámara
 ```
@@ -97,9 +116,11 @@ lector.liberar(); // suelta canvas y buffers al cerrar la cámara
   igual y el lector propio busca Code128; si existe, se usa primero para leer el cuadro
   crudo (y otros formatos como QR o EAN-13).
 - `detectar()` no lanza hacia el llamador. Devuelve `motivo` `lectura`, `sin-lectura`,
-  `ocupado`, `cancelado`, `video-no-listo` o `error`. Si una detección en curso no
-  terminó, las llamadas siguientes devuelven `{valor: null, ejecutado: false, error: null,
-  motivo: "ocupado"}`.
+  `ocupado`, `cancelado`, `video-no-listo` o `error`. `confirmando` es `true` cuando esta
+  vuelta encontró un candidato que espera confirmación; la página usa ese campo para
+  poner el indicador verde. Si una detección en curso no terminó, las llamadas siguientes
+  devuelven `{valor: null, ejecutado: false, error: null, motivo: "ocupado", confirmando:
+  false}`.
 - `diagnostico()` expone `ancho`, `alto`, `canvasListo`, `ocupado`, `ultimoError`,
   `intentos`, `aciertos`, `llamadasOmitidas` y `candidato`.
 - `liberar()` incrementa un contador de generación, suelta canvas, buffers y candidato, y
@@ -132,5 +153,11 @@ node --check app/static/js/escaneo_barras.js
 Las pruebas de `tests/test_escaneo_barras.py` decodifican una fila Code128 sintética,
 rechazan un código truncado y otro sin zona de silencio, y comprueban las dos capturas
 de la guía `JTC000282490061`: la foto original y la captura del escáner con ampliación
-`4×`. También verifican la confirmación en dos cuadros del lector, que no se reduzca la
-resolución vertical del video y que `liberar()` cancele una detección en vuelo.
+`4×`. También verifican que el lector mantenga `confirmando` durante la espera de
+`600 ms`, que una confirmación directa de dos filas también espere y que perder el
+candidato devuelva el indicador a rojo; además comprueban que no se reduzca la
+resolución vertical del video, que `liberar()` cancele una detección en vuelo y que la
+página de paquetes incluya el indicador y la envoltura del visor.
+
+La comprobación visual y la medición del verde están en
+[`docs/qa/indicador-159/`](qa/indicador-159/).

@@ -2,6 +2,10 @@
   --verde: #2e7d32;
   --verde-oscuro: #1b5e20;
   --verde-suave: #e8f5e9;
+  --verde-indicador: var(--verde-oscuro);
+  /* Colores del indicador medidos en docs/qa/indicador-159: 7,87:1 y 6,57:1 con blanco. */
+  --verde-marco: #43a047;
+  --rojo-indicador: #b71c1c;
   --gris-borde: #d7dbdd;
   --gris-texto: #5f6a6d;
   --error: #c62828;
@@ -18,6 +22,11 @@
   --fab-alto: 3.4rem;
   --fab-margen: 1.2rem;
   --fab-hueco: 0.8rem;
+  --ancho-camara: 340px;
+  --marco-guia-y: 22%;
+  --marco-guia-x: 6%;
+  /* Separación entre el borde del marco de guía y el indicador anclado. */
+  --marco-guia-hueco: 6px;
 }
 
 * { box-sizing: border-box; }
@@ -120,7 +129,8 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 .cerrar-tarjeta:hover { background: var(--error-suave); color: var(--error); }
 
 /* Detener cámara: ✕ sobre el video, en la esquina superior derecha */
-.camara-contenedor { position: relative; }
+/* Ancho compartido por los tres visores: alinea el video con ✕ y el zoom. */
+.camara-contenedor { position: relative; width: 100%; max-width: var(--ancho-camara); margin-left: auto; margin-right: auto; }
 .cerrar-camara {
   position: absolute;
   top: 6px;
@@ -141,6 +151,71 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   padding: 0;
 }
 .cerrar-camara:hover { background: var(--error); }
+
+/* Envoltura del visor de guías: el indicador se ancla al tamaño real del
+   video (máximo 340 px), no al ancho completo de la tarjeta. */
+/* La vista mantiene el límite aunque se use fuera de .camara-contenedor; su
+   alto coincide con #reader-guia (video en bloque, sin márgenes) para que el
+   marco y el indicador compartan coordenadas. */
+.camara-vista {
+  position: relative;
+  width: 100%;
+  max-width: var(--ancho-camara);
+  margin: 0 auto 0.8rem;
+}
+.camara-vista .reader { width: 100%; max-width: none; margin: 0; }
+
+/* Indicador de escaneo de guías: rojo mientras busca, verde cuando el lector
+   pide mantener la etiqueta quieta para confirmar la lectura. `data-estado` lo
+   alterna guarda_paquetes.js con fijarIndicadorGuia/ocultarIndicadorGuia. */
+.camara-indicador {
+  position: absolute;
+  top: calc(var(--marco-guia-y) + var(--marco-guia-hueco));
+  left: calc(var(--marco-guia-x) + var(--marco-guia-hueco));
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: calc(100% - var(--marco-guia-x) - var(--marco-guia-x) - var(--marco-guia-hueco) - var(--marco-guia-hueco));
+  padding: 0.28rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  background: var(--rojo-indicador);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.camara-indicador-punto {
+  position: relative;
+  width: 0.8rem;
+  height: 0.8rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
+}
+.camara-indicador[data-estado="verde"] {
+  background: var(--verde-indicador);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+.camara-indicador[data-estado="verde"] .camara-indicador-punto::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  animation: pulso-indicador 1.1s ease-out infinite;
+  animation-delay: -0.35s;
+  pointer-events: none;
+}
+@keyframes pulso-indicador {
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
 
 /* Zoom de cámara: píldora discreta sobre la banda inferior del video.
    Se ancla a .camara-contenedor porque html5-qrcode reescribe #reader y el
@@ -427,13 +502,28 @@ th { color: var(--gris-texto); font-weight: 600; font-size: 0.8rem; text-transfo
 td small { color: var(--gris-texto); }
 
 /* Resultado del escaneo */
-.reader { width: 100%; max-width: 340px; margin: 0 auto 0.8rem; touch-action: manipulation; }
+.reader { width: 100%; max-width: var(--ancho-camara); margin: 0 auto 0.8rem; touch-action: manipulation; }
 .reader video { touch-action: manipulation; }
 #reader-guia:not(:empty) { position: relative; }
 #reader-guia video { display: block; width: 100%; border-radius: 10px; touch-action: manipulation; }
 #reader-guia:not(:empty)::after {
-  content: ""; position: absolute; inset: 22% 6%; border: 2px solid rgba(255, 255, 255, 0.9);
+  content: ""; position: absolute; inset: var(--marco-guia-y) var(--marco-guia-x); border: 2px solid rgba(255, 255, 255, 0.9);
   border-radius: 8px; pointer-events: none;
+  transition: border-color 0.15s ease;
+}
+.camara-vista[data-estado="verde"] #reader-guia:not(:empty)::after {
+  border: 3px solid var(--verde-marco);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+.camara-vista[data-estado="rojo"] #reader-guia:not(:empty)::after,
+.camara-vista[data-estado="inactivo"] #reader-guia:not(:empty)::after {
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .camara-indicador { transition: none; }
+  .camara-indicador[data-estado="verde"] .camara-indicador-punto::after { animation: none; display: none; }
+  #reader-guia:not(:empty)::after { transition: none; }
 }
 .qr-box { text-align: center; margin: 0.5rem 0; }
 .qr-box img { width: 220px; height: auto; border: 1px solid var(--gris-borde); border-radius: 8px; }

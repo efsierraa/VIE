@@ -95,7 +95,10 @@ llamadas.
 
 El escáner de la guía usa `BarcodeDetector` cuando el navegador lo ofrece y, si el
 cuadro crudo no se lee, un lector Code128 propio con umbral adaptativo y ampliación
-bicúbica para etiquetas borrosas o de baja impresión. Detalle en
+bicúbica para etiquetas borrosas o de baja impresión. En el visor, un indicador está rojo
+con «Apunta al código» mientras busca y pasa a verde con «Mantén quieto» cuando hay que
+sostener la etiqueta: el lector exige 600 ms de lectura estable antes de confirmar la
+guía, y mientras tanto el marco del visor también se pone verde. Detalle en
 [docs/escaneo-barras.md](docs/escaneo-barras.md).
 
 1. Llega un paquete. El **guarda** empieza en **Escanea la guía**, la primera tarjeta de
