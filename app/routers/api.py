@@ -38,6 +38,7 @@ from app.models import (
     DIAS_FOTO_ENTREGADA,
     HORAS_INVITACION,
     HORAS_VISITA_MANUAL,
+    MENSAJES_ERROR_USUARIO,
     MINUTOS_GRACIA_EDICION,
     ROLE_SUPERADMIN,
     ROLES,
@@ -257,24 +258,9 @@ class PerfilIn(BaseModel):
     email: str | None = None  # opcional: recibe los avisos de paquetes
 
 
-# Mensajes públicos por código estable. Cualquier otro ValueError puede traer
-# texto interno (por ejemplo, de una dependencia) y se queda en el log.
-_MENSAJES_ERROR_USUARIO = {
-    "clave_corta": "La clave debe tener al menos 8 caracteres",
-    "nombres_obligatorios": "Nombres y apellidos son obligatorios",
-    "nombres_largos": "Nombres o apellidos demasiado largos",
-    "ubicacion_larga": "Torre o apartamento demasiado largos",
-    "rol_invalido": "Rol no válido",
-    "residente_ubicacion": "Un residente requiere torre y apartamento",
-    "username_longitud": "El usuario debe tener entre 3 y 50 caracteres",
-    "username_formato": (
-        "El usuario debe estar en snake_case: minúsculas y dígitos, "
-        "palabras separadas por un guion bajo (ej: admin_norte)"
-    ),
-    "celular_invalido": "Número de celular no válido (7 a 15 dígitos)",
-    "email_invalido": "Correo electrónico no válido",
-}
-_MENSAJE_ERROR_USUARIO_GENERICO = "No se pudo crear la cuenta: revisa los datos"
+# Cualquier otro ValueError puede traer texto interno (por ejemplo, de una
+# dependencia); el detalle se queda en el log y al cliente le llega un genérico.
+_MENSAJE_ERROR_USUARIO_GENERICO = "No se pudo completar la operación: revisa los datos"
 
 
 def _mensaje_error_usuario(exc: ValueError, username: str | None = None) -> str:
@@ -286,7 +272,7 @@ def _mensaje_error_usuario(exc: ValueError, username: str | None = None) -> str:
     codigo = getattr(exc, "codigo", "")
     if codigo == "username_duplicado" and username:
         return f"El usuario '{username.strip().lower()}' ya existe en este conjunto"
-    return _MENSAJES_ERROR_USUARIO.get(codigo, _MENSAJE_ERROR_USUARIO_GENERICO)
+    return MENSAJES_ERROR_USUARIO.get(codigo, _MENSAJE_ERROR_USUARIO_GENERICO)
 
 
 def _crear_usuario(
@@ -311,27 +297,27 @@ def _crear_usuario(
     tower = (tower or "").strip().upper() or None
     apartment = (apartment or "").strip() or None
     if len(password) < 8:
-        raise UsuarioInvalido("clave_corta", "La clave debe tener al menos 8 caracteres")
+        raise UsuarioInvalido("clave_corta")
     if not nombres or not apellidos:
-        raise UsuarioInvalido("nombres_obligatorios", "Nombres y apellidos son obligatorios")
+        raise UsuarioInvalido("nombres_obligatorios")
     if len(nombres) > 120 or len(apellidos) > 120:
-        raise UsuarioInvalido("nombres_largos", "Nombres o apellidos demasiado largos")
+        raise UsuarioInvalido("nombres_largos")
     if len(tower or "") > 10 or len(apartment or "") > 10:
-        raise UsuarioInvalido("ubicacion_larga", "Torre o apartamento demasiado largos")
+        raise UsuarioInvalido("ubicacion_larga")
     if role not in ROLES:
-        raise UsuarioInvalido("rol_invalido", "Rol no válido")
+        raise UsuarioInvalido("rol_invalido")
     if role == "residente" and not (tower and apartment):
-        raise UsuarioInvalido("residente_ubicacion", "Un residente requiere torre y apartamento")
+        raise UsuarioInvalido("residente_ubicacion")
     if db.query(User).filter(User.conjunto_id == conjunto_id, User.username == username).first():
-        raise UsuarioInvalido("username_duplicado", f"El usuario '{username}' ya existe en este conjunto")
+        raise UsuarioInvalido("username_duplicado")
     try:
         celular = normalizar_celular(celular)
     except ContactoInvalido as exc:
-        raise UsuarioInvalido("celular_invalido", "Número de celular no válido (7 a 15 dígitos)") from exc
+        raise UsuarioInvalido("celular_invalido") from exc
     try:
         email = normalizar_email(email)
     except ContactoInvalido as exc:
-        raise UsuarioInvalido("email_invalido", "Correo electrónico no válido") from exc
+        raise UsuarioInvalido("email_invalido") from exc
     user = User(
         username=username,
         password_hash=hash_password(password),
@@ -1133,7 +1119,12 @@ async def import_users_csv(
             )
             creados += 1
         except ValueError as exc:
-            log.info("csv_fila_invalida linea=%s por=%s error=%s", num, admin.username, exc)
+            log.info(
+                "csv_fila_invalida linea=%s por=%s codigo=%s",
+                num,
+                admin.username,
+                getattr(exc, "codigo", type(exc).__name__),
+            )
             errores.append(f"línea {num}: {_mensaje_error_usuario(exc, username)}")
     log.info("csv_importado por=%s creados=%s errores=%s", admin.username, creados, len(errores))
     return {"ok": True, "creados": creados, "errores": errores}

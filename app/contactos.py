@@ -13,6 +13,8 @@ class ContactoInvalido(ValueError):
     """Valor de contacto que no se puede guardar ni usar para enviar."""
 
 
+MENSAJE_EMAIL_INVALIDO = "Correo electrónico no válido"
+MENSAJE_CELULAR_INVALIDO = "Número de celular no válido (7 a 15 dígitos)"
 MAX_LARGO_EMAIL = 120
 
 
@@ -28,7 +30,7 @@ def normalizar_email(valor: str | None) -> str | None:
     if not correo:
         return None
     if len(correo) > MAX_LARGO_EMAIL:
-        raise ContactoInvalido("Correo electrónico no válido")
+        raise ContactoInvalido(MENSAJE_EMAIL_INVALIDO)
     local, separador, dominio = correo.rpartition("@")
     etiquetas = dominio.split(".")
     if (
@@ -42,7 +44,7 @@ def normalizar_email(valor: str | None) -> str | None:
         or any(etiqueta.startswith("-") or etiqueta.endswith("-") for etiqueta in etiquetas)
         or etiquetas[-1].isdigit()
     ):
-        raise ContactoInvalido("Correo electrónico no válido")
+        raise ContactoInvalido(MENSAJE_EMAIL_INVALIDO)
     return correo
 
 
@@ -76,5 +78,5 @@ def normalizar_celular(cel: str | None) -> str | None:
     if len(digitos) == 10:
         digitos = "57" + digitos
     if not 7 <= len(digitos) <= 15:
-        raise ContactoInvalido("Número de celular no válido (7 a 15 dígitos)")
+        raise ContactoInvalido(MENSAJE_CELULAR_INVALIDO)
     return digitos
