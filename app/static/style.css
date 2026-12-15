@@ -412,8 +412,9 @@ button.small.danger:hover { background: none; color: #a91e1e; }
 }
 /* El campo condicional de rol queda fuera de la etiqueta para que la ayuda
    no forme parte de su nombre accesible. */
+.campo-rol-otro { margin-bottom: 0.7rem; }
 .campo-rol-otro label { margin-bottom: 0; }
-.campo-rol-otro .campo-ayuda { margin-top: 0.2rem; margin-bottom: 0.7rem; }
+.campo-rol-otro .campo-ayuda { margin-top: 0.2rem; margin-bottom: 0; }
 
 /* Filtros del historial: la ayuda de Buscar estira su etiqueta; alinear arriba
    mantiene el select de Estado y el textbox en la misma línea. */
