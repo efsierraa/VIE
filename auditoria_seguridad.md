@@ -119,3 +119,10 @@ El reparto final depende del contrato y de la revisión legal de cada operación
 ```
 
 Revisa `SECURITY.md` (reporte de vulnerabilidades), `app/limitador.py`, `decodificar_foto()` en `app/routers/api.py` y el middleware de cabeceras en `app/main.py`.
+
+## 9. Actualización: Code Scanning (diciembre de 2026)
+
+| ID | Severidad | Hallazgo | Corrección aplicada |
+|---|---|---|---|
+| H8 | Media | `POST /api/users/csv` devolvía el texto crudo de cualquier `ValueError` al crear una cuenta, aunque una dependencia pudiera incluir detalle interno | `_mensaje_error_usuario()` traduce solo mensajes de validación conocidos; el resto queda en el log del servidor y al cliente le llega un texto genérico |
+| — | Alta (falso positivo) | `js/xss-through-dom` en `app/static/js/soporte.js`: CodeQL sigue el flujo de `input.files` a `img.src`, `video.src` y `a.href` | Las URLs nacen de `URL.createObjectURL` y siempre son `blob:`; no son HTML ni JavaScript. Se descarta con esa justificación en la alerta |

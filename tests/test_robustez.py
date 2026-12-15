@@ -13,6 +13,7 @@ import app.main as main
 from app.database import SessionLocal
 from app.main import error_interno
 from app.models import User
+from app.routers import api as api_router
 
 
 def test_crear_cuenta_con_campos_largos_da_400_no_500(client):
@@ -30,6 +31,30 @@ def test_crear_cuenta_con_campos_largos_da_400_no_500(client):
     )
     assert r.status_code == 400
     assert "Torre" in r.json()["detail"]
+
+
+def test_csv_no_expone_el_texto_de_una_excepcion_desconocida(client, monkeypatch):
+    """La importación solo devuelve mensajes de validación conocidos; el resto
+    queda en el log para no filtrar detalles internos de una dependencia."""
+    login(client, "admin1")
+
+    def fallar(*args, **kwargs):
+        raise ValueError("detalle interno en /ruta/secreta")
+
+    monkeypatch.setattr(api_router, "_crear_usuario", fallar)
+    contenido = (
+        "nombres,apellidos,usuario,clave,rol,torre,apartamento\n"
+        "Caso,Raro,caso_raro,clave123,guarda,1,101\n"
+    )
+    r = client.post(
+        "/api/users/csv",
+        files={"file": ("usuarios.csv", contenido.encode("utf-8"), "text/csv")},
+    )
+    assert r.status_code == 200
+    error = r.json()["errores"][0]
+    assert "línea 2" in error
+    assert "detalle interno" not in error
+    assert "revisa los datos" in error
 
 
 def test_editar_cuenta_con_datos_largos_da_400_no_500(client):

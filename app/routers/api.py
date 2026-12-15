@@ -256,6 +256,41 @@ class PerfilIn(BaseModel):
     email: str | None = None  # opcional: recibe los avisos de paquetes
 
 
+# Mensajes de validación que sí se pueden devolver al cliente. Cualquier otro
+# ValueError de _crear_usuario puede traer texto interno (por ejemplo, de una
+# dependencia) y se queda en el log del servidor.
+_ERRORES_USUARIO_PUBLICOS = (
+    ("La clave debe tener al menos 8 caracteres", "La clave debe tener al menos 8 caracteres"),
+    ("Nombres y apellidos son obligatorios", "Nombres y apellidos son obligatorios"),
+    ("Nombres o apellidos demasiado largos", "Nombres o apellidos demasiado largos"),
+    ("Torre o apartamento demasiado largos", "Torre o apartamento demasiado largos"),
+    ("Rol no válido", "Rol no válido"),
+    ("Un residente requiere torre y apartamento", "Un residente requiere torre y apartamento"),
+    ("El usuario debe tener entre 3 y 50 caracteres", "El usuario debe tener entre 3 y 50 caracteres"),
+    (
+        "El usuario debe estar en snake_case",
+        "El usuario debe estar en snake_case: minúsculas y dígitos, palabras separadas por un guion bajo (ej: admin_norte)",
+    ),
+    ("El usuario '", "El usuario ya existe en este conjunto"),
+    ("Correo electrónico no válido", "Correo electrónico no válido"),
+    ("Número de celular no válido", "Número de celular no válido (7 a 15 dígitos)"),
+)
+_MENSAJE_ERROR_USUARIO_GENERICO = "No se pudo crear la cuenta: revisa los datos"
+
+
+def _mensaje_error_usuario(exc: ValueError) -> str:
+    """Traduce solo errores de validación conocidos a mensajes fijos.
+
+    Nunca devuelve el texto crudo de la excepción: si el mensaje no está en la
+    lista, el detalle queda en el log y al cliente le llega un texto genérico.
+    """
+    detalle = str(exc)
+    for prefijo, mensaje in _ERRORES_USUARIO_PUBLICOS:
+        if detalle.startswith(prefijo):
+            return mensaje
+    return _MENSAJE_ERROR_USUARIO_GENERICO
+
+
 def _crear_usuario(
     db: Session,
     *,
@@ -943,8 +978,8 @@ def create_user(
             email=data.email,
             creado_por=admin.username,
         )
-    except ValueError as e:
-        raise HTTPException(400, str(e))
+    except ValueError as exc:
+        raise HTTPException(400, _mensaje_error_usuario(exc)) from exc
     return {"ok": True}
 
 
@@ -1096,8 +1131,9 @@ async def import_users_csv(
                 creado_por=f"{admin.username} (csv)",
             )
             creados += 1
-        except ValueError as e:
-            errores.append(f"línea {num}: {e}")
+        except ValueError as exc:
+            log.info("csv_fila_invalida linea=%s por=%s error=%s", num, admin.username, exc)
+            errores.append(f"línea {num}: {_mensaje_error_usuario(exc)}")
     log.info("csv_importado por=%s creados=%s errores=%s", admin.username, creados, len(errores))
     return {"ok": True, "creados": creados, "errores": errores}
 
