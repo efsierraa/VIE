@@ -1,78 +1,87 @@
-# Escaneo de guías con mejora de imagen
+# Escaneo de guías con lector Code128 propio
 
-El escáner de guías de `/guarda/paquetes` usa el `BarcodeDetector` del navegador
-sobre el video de la cámara. Una etiqueta impresa con poca resolución, poco contraste,
-arrugas, reflejos o marcas encima del código puede no leerse en el cuadro crudo, aunque
-el guarda vea el código.
+El escáner de guías de `/guarda/paquetes` lee el código de barras de la etiqueta.
+Primero usa `BarcodeDetector` del navegador sobre el video en vivo; si el cuadro crudo
+no devuelve una guía, `app/static/js/escaneo_barras.js` busca un Code128 con un lector
+propio. El lector trabaja en el navegador, sin dependencias externas y sin subir frames a
+ningún servidor.
 
-`app/static/js/escaneo_barras.js` es un módulo propio, sin dependencias externas, que se
-coloca encima del escáner actual: primero prueba el cuadro crudo y, si no encuentra un
-código, procesa el cuadro en un canvas local y vuelve a consultar al detector. No sube
-frames a ningún servidor; todo ocurre en el navegador.
+Una etiqueta de baja resolución, con arrugas, brillo o una impresión despareja puede
+leerse aunque `BarcodeDetector` no la encuentre en el cuadro crudo. La guía de ejemplo
+`JTC000282490061` está en las capturas de
+[`docs/qa/escaneo-barras-157/`](qa/escaneo-barras-157/); las dos se usan como prueba de
+regresión.
 
 ## Flujo
 
 ```mermaid
-flowchart LR
-  V[Video de la cámara] --> R[BarcodeDetector sobre el cuadro crudo]
-  R -->|rawValue| F[Guía capturada]
-  R -->|sin lectura| C[Canvas hasta 1280×960]
-  C --> G[Gris + estiramiento de contraste]
-  G --> V1[Enfoque 3×3]
-  G --> V2[Umbral adaptativo]
-  G --> V3[Umbral Otsu]
-  G --> V4[Suavizado vertical + adaptativo]
-  V1 --> D[BarcodeDetector sobre el canvas]
-  V2 --> D
-  V3 --> D
-  V4 --> D
-  D -->|rawValue| F
+flowchart TD
+  V[Video de la cámara] --> B[BarcodeDetector sobre el video]
+  B -->|rawValue| G[Guía capturada]
+  B -->|sin lectura o sin BarcodeDetector| C[Canvas en resolución nativa]
+  C --> R[50 % central del cuadro + 24 filas de mayor variación]
+  R --> N[Umbral adaptativo + lectura Code128]
+  N -->|sin lectura| A[Ampliación horizontal 4× bicúbica + lectura]
+  N -->|lectura| P[Candidato]
+  A -->|lectura| P
+  P -->|2 filas o siguiente cuadro| G
 ```
 
-## Captura y cámara
+## Captura y filas candidatas
 
-- `guarda_paquetes.js` pide la cámara trasera con `facingMode: "environment"` y una
-  resolución ideal de `1920×1080`. La resolución es una sugerencia: el navegador elige la
-  que la cámara soporte.
-- El módulo toma `videoWidth × videoHeight` y lo ajusta a un máximo de `1280×960`. Si el
-  video es más pequeño, lo amplía hasta 3 veces; si es más grande, lo reduce. La escala
-  se mantiene mientras la cámara no cambie de tamaño.
-- El botón de zoom de cámara sigue actuando sobre la pista de video antes de que el
-  módulo capture el cuadro. Ver [zoom-camara.md](zoom-camara.md).
+- `guarda_paquetes.js` abre la cámara trasera con `facingMode: "environment"` y pide una
+  resolución ideal de `1920×1080`. El botón de zoom de cámara actúa sobre la pista de
+  video antes de la captura; ver [zoom-camara.md](zoom-camara.md).
+- El canvas dibuja el cuadro completo con el lado mayor acotado a `1920` píxeles. No se
+  reduce un video vertical `1080×1920` a `960` de alto: se conserva la resolución nativa
+  hasta el límite de `1920` para no perder módulos del código.
+- El lector recorta la mitad central vertical del cuadro (de `25 %` a `75 %` de la altura)
+  y trabaja sobre todo el ancho. En esa banda calcula, para cada fila, la variación total
+  del canal verde; las filas del código concentran muchas transiciones oscuro/claro y
+  quedan entre las 24 con mayor puntaje. El resto de la escena no se decodifica.
 
-## Pipeline de mejora
+## Lectura Code128
 
-1. **Cuadro crudo**: `detector.detect(video)` se intenta en cada vuelta. Si devuelve un
-   `rawValue`, el módulo lo entrega sin procesar nada.
-2. **Captura**: si el cuadro crudo no tiene lectura y pasaron al menos 250 ms desde la
-   última mejora, se dibuja el video en un canvas fuera del DOM y se leen sus píxeles.
-3. **Gris**: se calcula la luminancia con pesos Rec. 601
-   (`77·R + 150·G + 29·B`, dividido por 256).
-4. **Contraste**: se estiran los percentiles 1 % y 99 % del histograma a `0..255`. Si la
-   imagen ya es casi uniforme, se deja igual.
-5. **Variantes**: en cada intento se captura el cuadro una sola vez y se prueban hasta
-   cuatro variantes sobre el mismo gris y contraste. El intento tiene un presupuesto de
-   120 ms; si se agota, el siguiente intento empieza por la variante donde quedó:
-   - **Enfoque**: máscara `5·centro − arriba − abajo − izquierda − derecha`, con los
-     bordes repetidos y el resultado acotado a `0..255`. Puede saturar zonas de bajo
-     contraste; por eso es una variante separada y no reemplaza a las demás.
-   - **Umbral adaptativo**: umbral local por imagen integral; un píxel queda negro si es
-     menor que el 86 % de la media de su ventana. El radio es
-     `mínimo(25, máximo(7, mínimo(ancho, alto) / 32))`.
-   - **Umbral Otsu**: un umbral global que maximiza la varianza entre fondo y frente.
-   - **Suavizado vertical + adaptativo**: promedio vertical con pesos `[1, 2, 1] / 4`
-     para reducir arrugas y ruido de filas, seguido del umbral adaptativo.
-6. **Detección**: cada variante se escribe en el canvas como imagen gris o binaria y se
-   pasa a `detector.detect(canvas)`. El primer `rawValue` no vacío gana y se devuelve sin
-   probar las restantes.
+Para cada fila candidata y cada configuración:
 
-El canvas se reutiliza cuando cambia el tamaño del video: se ajustan `width` y `height` y se
-conservan los buffers, que solo se recrean con las dimensiones nuevas. Al detener la cámara,
-`guarda_paquetes.js` llama `liberar()` para soltar el canvas, el contexto y los cinco arreglos
-de píxeles más la imagen integral. `liberar()` incrementa un contador de generación: una
-detección que estaba en vuelo comprueba ese contador después de cada `await` y se cancela sin
-tocar los buffers liberados. El estado interno no se expone mutable; el lector ofrece una
-copia de solo lectura con `diagnostico()`.
+1. **Umbral adaptativo por fila.** Un píxel es oscuro si está por debajo de una fracción
+   (`0.90`, `0.92`, `0.94`, `0.96` o `0.98`) de la media local. El radio de la ventana se
+   deriva del ancho del cuadro: `ancho / 200` píxeles, más variantes de `0.67×`, `1.5×`
+   y un píxel menos. La media local sigue sombras y brillos suaves; la fracción separa
+   barras de etiquetas con poco contraste.
+2. **Tramos.** Se convierten los píxeles binarios en anchos de barras y espacios.
+3. **Inicio, parada y silencio.** Se buscan los patrones de inicio Code128 A/B/C
+   (`103`, `104`, `105`) y el patrón de parada con un error normalizado menor o igual a
+   `0.01`. Antes del inicio y después de la parada tiene que haber al menos `10` módulos
+   de zona de silencio; los tramos oscuros menores a medio módulo se toleran como ruido
+   aislado, pero una barra real corta la zona.
+4. **Símbolos y checksum.** Para cada símbolo de 6 tramos se guardan hasta dos candidatos
+   cuyo error no supere `0.025` y estén a menos de `0.002` del mejor. Una programación
+   dinámica sobre el checksum módulo `103` elige la secuencia de costo mínimo que cumple
+   el checksum Code128. Se descartan los símbolos de inicio dentro de los datos.
+5. **Texto de guía.** Los valores se traducen según el juego activo (A, B o C, con
+   cambios de juego y Shift). La lectura se acepta si tiene entre 6 y 40 caracteres y solo
+   contiene letras, dígitos o guion (`[A-Za-z0-9-]`), que es el formato de las guías que
+   acepta el campo.
+6. **Ampliación para baja resolución.** Si la pasada nativa no encuentra ninguna lectura,
+   se repite la búsqueda sobre las mismas filas ampliadas horizontalmente `4×` con
+   interpolación bicúbica. Los radios de ventana se multiplican por la amplitud
+   (`3×` y `4×` el radio base) y se prueban las fracciones `0.94`, `0.96` y `0.98`. En la
+   captura de pantalla de la guía `JTC000282490061`, la fila 749 solo se decodifica con
+   esta ampliación.
+
+## Confirmación
+
+Una lectura aislada no se entrega. Un texto candidato se confirma cuando aparece en al
+menos dos filas distintas del mismo cuadro, o cuando se repite en el cuadro siguiente:
+el lector guarda el texto, la fila y la configuración que lo encontraron y, en la
+siguiente vuelta, revisa las filas cercanas con esa misma configuración. Si el candidato
+no se repite en `2` segundos, se descarta. Esta confirmación evita entregar una guía
+parcial cuando una arruga o un reflejo corta el código.
+
+La detección no envía el formulario ni avanza sola: el guarda elige **Registrar paquete**
+o **Entregar paquete**. El ingreso manual del campo y **Continuar** siguen disponibles si
+el código está destruido o fuera de cuadro.
 
 ## Interfaz del módulo
 
@@ -84,39 +93,34 @@ const diagnostico = lector.diagnostico(); // copia congelada del estado
 lector.liberar(); // suelta canvas y buffers al cerrar la cámara
 ```
 
-`detectar()` no lanza hacia el llamador. Si el detector crudo falla, registra el error y
-devuelve `{valor: null, ejecutado: true, error: "...", motivo: "error"}` sin destruir el
-canvas. Si falla una operación de canvas, libera el canvas y los buffers para que el
-siguiente intento los recree. El último error queda en `resultado.error` y en
-`diagnostico().ultimoError`; el `console.error` se limita a uno cada 5 segundos. Si hay una
-detección en curso, las llamadas siguientes se saltan y devuelven
-`{valor: null, ejecutado: false, error: null, motivo: "ocupado"}` (`diagnostico().llamadasOmitidas`
-las cuenta). `guarda_paquetes.js` usa `resultado.error` para cambiar una sola vez el texto de
-ayuda de la guía sin mover la vista.
-
-`resultado.motivo` distingue `lectura`, `sin-lectura`, `ocupado`, `cancelado`,
-`video-no-listo`, `sin-canvas` y `error`.
-
-Acepta tanto arreglos normales de resultados como resultados con forma inesperada (`null`,
-elementos vacíos o sin `rawValue`), y toma el primer `rawValue` no vacío.
-
-`window.EscaneoBarras.utilidades` expone las funciones puras de imagen
-(`aGrises`, `canalAImagenData`, `estirarContraste`, `enfocar`, `primerCodigo`,
-`suavizarVertical`, `umbralAdaptativo`, `umbralOtsu`) para las pruebas de píxeles sintéticos de
-`tests/test_escaneo_barras.py`.
+- `detector` es opcional. Si el navegador no trae `BarcodeDetector`, la cámara se abre
+  igual y el lector propio busca Code128; si existe, se usa primero para leer el cuadro
+  crudo (y otros formatos como QR o EAN-13).
+- `detectar()` no lanza hacia el llamador. Devuelve `motivo` `lectura`, `sin-lectura`,
+  `ocupado`, `cancelado`, `video-no-listo` o `error`. Si una detección en curso no
+  terminó, las llamadas siguientes devuelven `{valor: null, ejecutado: false, error: null,
+  motivo: "ocupado"}`.
+- `diagnostico()` expone `ancho`, `alto`, `canvasListo`, `ocupado`, `ultimoError`,
+  `intentos`, `aciertos`, `llamadasOmitidas` y `candidato`.
+- `liberar()` incrementa un contador de generación, suelta canvas, buffers y candidato, y
+  cancela una lectura que esté esperando a `BarcodeDetector`.
+- `window.EscaneoBarras.utilidades` expone `decodificarCode128(fila, opciones)` para
+  pruebas y `primerCodigo(resultados)`. `decodificarCode128` acepta una fila en grises
+  (`0..255`), opciones `radio`, `factor` y `ampliar` (por ejemplo `ampliar: 4`), y
+  devuelve `{texto, costo}` o `null`.
 
 ## Límites
 
-- El módulo no implementa un decodificador propio de códigos de barras: sigue dependiendo
-  de `BarcodeDetector` y de los formatos que ese navegador soporte. Si el navegador no lo
-  tiene, se mantiene el aviso actual y el ingreso manual de la guía.
-- Una etiqueta con barras destruidas, borradas o cubiertas en exceso puede seguir sin
-  leerse. El campo de la guía y **Continuar** siguen disponibles como respaldo.
-- La detección no envía el formulario ni avanza sola: el guarda elige **Registrar
-  paquete** o **Entregar paquete** como antes.
-- El costo de las variantes se limita con el intervalo de 250 ms, el presupuesto de 120 ms
-  por captura, el máximo de `1280×960` y el bloqueo de llamadas solapadas. En equipos lentos
-  se procesan menos variantes por segundo, sin detener la cámara.
+- El lector propio cubre **Code128**. QR, EAN-13 y los demás formatos siguen dependiendo
+  de `BarcodeDetector` cuando el navegador lo soporta.
+- La pasada propia espera códigos horizontales o con poca inclinación y etiquetas con
+  zona de silencio visible a ambos lados. Un código muy girado, tapado o con barras
+  destruidas puede no leerse; el campo de la guía sigue disponible como respaldo.
+- Las lecturas del lector propio se limitan a guías alfanuméricas o con guion de 6 a 40
+  caracteres. `BarcodeDetector` no aplica ese filtro en su lectura cruda.
+- El costo por vuelta se acota a las 24 filas de mayor variación y sus configuraciones
+  nativas o ampliadas; en un celular lento se prioriza no bloquear la vista previa sobre
+  probar todas las filas.
 
 ## Verificación
 
@@ -125,6 +129,8 @@ elementos vacíos o sin `rawValue`), y toma el primer `rawValue` no vacío.
 node --check app/static/js/escaneo_barras.js
 ```
 
-La prueba de píxeles comprueba el gris, el contraste, el enfoque, el suavizado, el umbral
-adaptativo con fondo degradado, Otsu y que el lector use el cuadro crudo cuando hay
-lectura y caiga al canvas cuando no la hay.
+Las pruebas de `tests/test_escaneo_barras.py` decodifican una fila Code128 sintética,
+rechazan un código truncado y otro sin zona de silencio, y comprueban las dos capturas
+de la guía `JTC000282490061`: la foto original y la captura del escáner con ampliación
+`4×`. También verifican la confirmación en dos cuadros del lector, que no se reduzca la
+resolución vertical del video y que `liberar()` cancele una detección en vuelo.

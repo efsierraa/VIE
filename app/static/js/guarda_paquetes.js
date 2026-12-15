@@ -324,27 +324,26 @@ async function iniciarCamaraGuia() {
 async function iniciarCamaraGuiaInterna() {
   if (guiaStream) return;
   ocultarAvisoGuia();
-  if (!("BarcodeDetector" in window)) {
-    alert("Este navegador no soporta lectura de códigos de barras en tiempo real. Digita el número de guía.");
-    return;
-  }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     alert("La cámara requiere HTTPS o localhost. Digita el número de guía.");
     return;
   }
+  const crearLector = window.EscaneoBarras && window.EscaneoBarras.crearLector;
+  if (typeof crearLector !== "function") {
+    alert("No se pudo cargar el lector de códigos de barras. Digita el número de guía.");
+    return;
+  }
   try {
-    const soportados = await BarcodeDetector.getSupportedFormats();
-    const formatos = FORMATOS_GUIA.filter(f => soportados.includes(f));
-    if (!formatos.length) {
-      alert("Este navegador no soporta códigos de barras 1D. Digita el número de guía.");
-      return;
+    let detector = null;
+    if ("BarcodeDetector" in window) {
+      try {
+        const soportados = await BarcodeDetector.getSupportedFormats();
+        const formatos = FORMATOS_GUIA.filter(f => soportados.includes(f));
+        if (formatos.length) detector = new BarcodeDetector({formats: formatos});
+      } catch (err) {
+        console.error("detector de códigos de barras:", err);
+      }
     }
-    const crearLector = window.EscaneoBarras && window.EscaneoBarras.crearLector;
-    if (typeof crearLector !== "function") {
-      alert("No se pudo cargar el lector de códigos de barras. Digita el número de guía.");
-      return;
-    }
-    const detector = new BarcodeDetector({formats: formatos});
     guiaStream = await navigator.mediaDevices.getUserMedia({
       video: {facingMode: "environment", width: {ideal: 1920}, height: {ideal: 1080}},
       audio: false,

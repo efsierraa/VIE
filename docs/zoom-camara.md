@@ -16,7 +16,7 @@ Tres visores de cámara comparten el mismo control:
 | Pantalla | Visor | Qué lee | Implementación | Cierre |
 |---|---|---|---|---|
 | `/guarda` | `#reader` | QR de visitas y de paquetes | `html5-qrcode` en `app/static/js/guarda_ingresos.js` | `cerrarEscaner()` con `#reader` |
-| `/guarda/paquetes` | `#reader-guia` | Código de barras de la guía (Code128, EAN, QR) | `BarcodeDetector` + mejora de imagen en `app/static/js/escaneo_barras.js` desde `guarda_paquetes.js` | `detenerCamaraGuia()` |
+| `/guarda/paquetes` | `#reader-guia` | Código de barras de la guía (Code128, EAN, QR) | `BarcodeDetector` + lector Code128 propio en `app/static/js/escaneo_barras.js` desde `guarda_paquetes.js` | `detenerCamaraGuia()` |
 | `/guarda/paquetes` | `#reader-pkg` | QR del paquete para entrega | `html5-qrcode` en `app/static/js/guarda_paquetes.js` | `cerrarEscaner()` con `#reader-pkg` |
 
 Cada `.camara-contenedor` recibe la píldora mediante el macro Jinja

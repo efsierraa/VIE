@@ -1,196 +1,38 @@
-// Mejora de imagen para el escáner de guías de paquetes.
-// Trabaja encima de BarcodeDetector: primero intenta el cuadro crudo y, si no
-// hay lectura, prueba variantes procesadas en un canvas local. No sube frames
-// ni usa dependencias externas.
+// Lector de códigos de barras para las guías de paquetes.
+// Primero intenta BarcodeDetector (si el navegador lo trae); si no lee el
+// cuadro crudo, busca un Code128 con umbral adaptativo sobre filas en la
+// resolución nativa del video. No sube frames ni usa dependencias externas.
 (() => {
   "use strict";
 
-  const MAX_ANCHO = 1280;
-  const MAX_ALTO = 960;
-  // Un video pequeño se amplía para dar más píxeles al detector; el resultado
-  // siempre queda acotado por MAX_ANCHO y MAX_ALTO.
-  const ESCALA_MAXIMA = 3;
-  const MS_ENTRE_MEJORAS = 250;
-  const PRESUPUESTO_MS = 120;
-  const RADIO_MINIMO = 7;
-  const RADIO_MAXIMO = 25;
-  // El 86 % de la media local separa barras oscuras sin borrar fondos con brillo.
-  const FACTOR_ADAPTATIVO = 0.86;
-  // Percentiles de contraste: recortan sombras y brillos extremos del histograma.
-  const CORTE_BAJO = 0.01;
-  const CORTE_ALTO = 0.99;
+  const MAX_LADO = 1920;
+  const AMPLIACION = 4;
+  const MAX_FILAS = 24;
+  const RADIO_MINIMO = 2;
+  const RADIO_MAXIMO = 64;
+  const UMBRAL_EXTREMO = 0.01;
+  const UMBRAL_SIMBOLO = 0.025;
+  const DELTA_CANDIDATO = 0.002;
+  const MODULOS_SILENCIO = 10;
+  const RUIDO_SILENCIO = 0.5;
+  const MAX_SIMBOLOS = 45;
+  const VIGENCIA_CANDIDATO_MS = 2000;
 
-  function aGrises(imagen, salida) {
-    const datos = imagen.data;
-    const total = Math.min(salida.length, datos.length >> 2);
-    for (let i = 0, j = 0; j < total; i += 4, j += 1) {
-      // Luminancia Rec. 601 con pesos enteros que suman 256.
-      salida[j] = (datos[i] * 77 + datos[i + 1] * 150 + datos[i + 2] * 29) >> 8;
-    }
-    return salida;
-  }
-
-  function estirarContraste(grises, salida) {
-    if (!grises.length) return salida;
-    const histograma = new Uint32Array(256);
-    for (let i = 0; i < grises.length; i += 1) histograma[grises[i]] += 1;
-    const total = grises.length;
-    let minimo = 0;
-    let maximo = 255;
-    let acumulado = 0;
-    const corteBajo = total * CORTE_BAJO;
-    for (let valor = 0; valor < 256; valor += 1) {
-      acumulado += histograma[valor];
-      if (acumulado >= corteBajo) { minimo = valor; break; }
-    }
-    acumulado = 0;
-    const corteAlto = total * CORTE_ALTO;
-    for (let valor = 0; valor < 256; valor += 1) {
-      acumulado += histograma[valor];
-      if (acumulado >= corteAlto) { maximo = valor; break; }
-    }
-    if (maximo - minimo < 8) {
-      salida.set(grises);
-      return salida;
-    }
-    const pendiente = 255 / (maximo - minimo);
-    for (let i = 0; i < grises.length; i += 1) {
-      const valor = grises[i];
-      if (valor <= minimo) salida[i] = 0;
-      else if (valor >= maximo) salida[i] = 255;
-      else salida[i] = Math.round((valor - minimo) * pendiente);
-    }
-    return salida;
-  }
-
-  // Kernel 5*centro - vecinos; los bordes repiten el centro. Puede saturar
-  // zonas de bajo contraste, por eso cada variante se evalúa por separado.
-  function enfocar(grises, ancho, alto, salida) {
-    for (let y = 0; y < alto; y += 1) {
-      for (let x = 0; x < ancho; x += 1) {
-        const idx = y * ancho + x;
-        const centro = grises[idx];
-        const arriba = y > 0 ? grises[idx - ancho] : centro;
-        const abajo = y < alto - 1 ? grises[idx + ancho] : centro;
-        const izquierda = x > 0 ? grises[idx - 1] : centro;
-        const derecha = x < ancho - 1 ? grises[idx + 1] : centro;
-        const valor = 5 * centro - arriba - abajo - izquierda - derecha;
-        salida[idx] = valor < 0 ? 0 : valor > 255 ? 255 : valor;
-      }
-    }
-    return salida;
-  }
-
-  function suavizarVertical(grises, ancho, alto, salida) {
-    if (alto <= 1) {
-      salida.set(grises);
-      return salida;
-    }
-    for (let y = 0; y < alto; y += 1) {
-      const yArriba = y > 0 ? y - 1 : y;
-      const yAbajo = y < alto - 1 ? y + 1 : y;
-      for (let x = 0; x < ancho; x += 1) {
-        const idx = y * ancho + x;
-        salida[idx] = (
-          grises[yArriba * ancho + x] + 2 * grises[idx] + grises[yAbajo * ancho + x]
-        ) >> 2;
-      }
-    }
-    return salida;
-  }
-
-  function umbralAdaptativo(
-    grises,
-    ancho,
-    alto,
-    salida,
-    integral,
-  ) {
-    const paso = ancho + 1;
-    integral.fill(0);
-    for (let y = 0; y < alto; y += 1) {
-      let sumaFila = 0;
-      for (let x = 0; x < ancho; x += 1) {
-        sumaFila += grises[y * ancho + x];
-        integral[(y + 1) * paso + (x + 1)] = integral[y * paso + (x + 1)] + sumaFila;
-      }
-    }
-    const radio = Math.min(
-      RADIO_MAXIMO,
-      Math.max(RADIO_MINIMO, Math.round(Math.min(ancho, alto) / 32)),
-    );
-    for (let y = 0; y < alto; y += 1) {
-      const y0 = Math.max(0, y - radio);
-      const y1 = Math.min(alto - 1, y + radio);
-      for (let x = 0; x < ancho; x += 1) {
-        const x0 = Math.max(0, x - radio);
-        const x1 = Math.min(ancho - 1, x + radio);
-        const suma = (
-          integral[(y1 + 1) * paso + (x1 + 1)]
-          - integral[y0 * paso + (x1 + 1)]
-          - integral[(y1 + 1) * paso + x0]
-          + integral[y0 * paso + x0]
-        );
-        const area = (y1 - y0 + 1) * (x1 - x0 + 1);
-        const media = suma / area;
-        const idx = y * ancho + x;
-        salida[idx] = grises[idx] < media * FACTOR_ADAPTATIVO ? 0 : 255;
-      }
-    }
-    return salida;
-  }
-
-  function umbralOtsu(grises, salida) {
-    const histograma = new Uint32Array(256);
-    for (let i = 0; i < grises.length; i += 1) histograma[grises[i]] += 1;
-    const total = grises.length;
-    let sumaTotal = 0;
-    for (let valor = 0; valor < 256; valor += 1) sumaTotal += valor * histograma[valor];
-    let pesoFondo = 0;
-    let sumaFondo = 0;
-    let mejorVarianza = -1;
-    let mejorUmbral = 127;
-    for (let valor = 0; valor < 256; valor += 1) {
-      pesoFondo += histograma[valor];
-      if (!pesoFondo) continue;
-      const pesoFrente = total - pesoFondo;
-      if (!pesoFrente) break;
-      sumaFondo += valor * histograma[valor];
-      const mediaFondo = sumaFondo / pesoFondo;
-      const mediaFrente = (sumaTotal - sumaFondo) / pesoFrente;
-      const varianza = pesoFondo * pesoFrente * (mediaFondo - mediaFrente) ** 2;
-      if (varianza > mejorVarianza) {
-        mejorVarianza = varianza;
-        mejorUmbral = valor;
-      }
-    }
-    for (let i = 0; i < grises.length; i += 1) {
-      salida[i] = grises[i] > mejorUmbral ? 255 : 0;
-    }
-    return salida;
-  }
-
-  function dimensionesCuadro(video, maxAncho, maxAlto) {
-    const anchoVideo = video.videoWidth || 0;
-    const altoVideo = video.videoHeight || 0;
-    if (!anchoVideo || !altoVideo) return null;
-    const escala = Math.min(maxAncho / anchoVideo, maxAlto / altoVideo, ESCALA_MAXIMA);
-    return {
-      ancho: Math.max(1, Math.round(anchoVideo * escala)),
-      alto: Math.max(1, Math.round(altoVideo * escala)),
-    };
-  }
-
-  function canalAImagenData(canal, destino) {
-    const total = Math.min(canal.length, destino.length >> 2);
-    for (let i = 0, j = 0; i < total; i += 1, j += 4) {
-      const valor = canal[i];
-      destino[j] = valor;
-      destino[j + 1] = valor;
-      destino[j + 2] = valor;
-      destino[j + 3] = 255;
-    }
-    return destino;
+  // Anchos de barra/espacio (6 dígitos por símbolo, 106 símbolos) de Code128.
+  // Cada símbolo suma 11 módulos; el patrón de parada suma 13.
+  const PATRONES_TEXTO = [
+    "2122222221222222211212231213221312221222131223121322122212132213122312121122321221321222311132221231",
+    "2212322122321122113222123121321222311231213131122232112232122131221232211232221121212321232123212111",
+    "1323131123131321112313132113132311211313231113231311112133112331132131113123113321133121313121211331",
+    "2311312131132133112131313111233113213311213121133123113321113141112214114311111112241114221211241214",
+    "2114112214122111221411241212211412241114211214221124121122111441311124111213411111124212114212124111",
+    "4212124112124211411212421112421211212141214121412121111143111341131141114113114311411113411311113141",
+    "114131311141411131211412211214211232",
+  ].join("");
+  const PATRON_PARADA = [2 / 13, 3 / 13, 3 / 13, 1 / 13, 1 / 13, 1 / 13, 2 / 13];
+  const PATRONES = new Float32Array(106 * 6);
+  for (let i = 0; i < PATRONES.length; i += 1) {
+    PATRONES[i] = (PATRONES_TEXTO.charCodeAt(i) - 48) / 11;
   }
 
   function primerCodigo(resultados) {
@@ -203,63 +45,397 @@
     return null;
   }
 
-  function crearLector({
-    video,
-    detector,
-    maxAncho = MAX_ANCHO,
-    maxAlto = MAX_ALTO,
-    msEntreMejoras = MS_ENTRE_MEJORAS,
-  }) {
-    if (!video || !detector || typeof document === "undefined") {
-      throw new Error("Escáner de guías: faltan video, detector o document");
+  function errorInicio(anchos, inicio, codigo) {
+    const suma = anchos[inicio] + anchos[inicio + 1] + anchos[inicio + 2]
+      + anchos[inicio + 3] + anchos[inicio + 4] + anchos[inicio + 5];
+    if (suma <= 0) return 9;
+    const inv = 1 / suma;
+    const base = codigo * 6;
+    let error = 0;
+    for (let k = 0; k < 6; k += 1) {
+      const diferencia = anchos[inicio + k] * inv - PATRONES[base + k];
+      error += diferencia * diferencia;
+    }
+    return error;
+  }
+
+  function errorParada(anchos, inicio) {
+    let suma = 0;
+    for (let k = 0; k < 7; k += 1) suma += anchos[inicio + k];
+    if (suma <= 0) return 9;
+    const inv = 1 / suma;
+    let error = 0;
+    for (let k = 0; k < 7; k += 1) {
+      const diferencia = anchos[inicio + k] * inv - PATRON_PARADA[k];
+      error += diferencia * diferencia;
+    }
+    return error;
+  }
+
+  function candidatosSimbolo(anchos, inicio) {
+    let suma = 0;
+    for (let k = 0; k < 6; k += 1) suma += anchos[inicio + k];
+    if (suma <= 0) return null;
+    const inv = 1 / suma;
+    let mejorError = 9;
+    let mejorValor = -1;
+    let segundoError = 9;
+    let segundoValor = -1;
+    for (let valor = 0; valor < 103; valor += 1) {
+      const base = valor * 6;
+      let error = 0;
+      for (let k = 0; k < 6; k += 1) {
+        const diferencia = anchos[inicio + k] * inv - PATRONES[base + k];
+        error += diferencia * diferencia;
+      }
+      if (error < mejorError) {
+        segundoError = mejorError;
+        segundoValor = mejorValor;
+        mejorError = error;
+        mejorValor = valor;
+      } else if (error < segundoError) {
+        segundoError = error;
+        segundoValor = valor;
+      }
+    }
+    if (mejorError > UMBRAL_SIMBOLO) return null;
+    const lista = [[mejorError, mejorValor]];
+    if (
+      segundoValor >= 0
+      && segundoError <= mejorError + DELTA_CANDIDATO
+      && segundoError <= UMBRAL_SIMBOLO
+    ) {
+      lista.push([segundoError, segundoValor]);
+    }
+    return lista;
+  }
+
+  function transcribir(valores) {
+    const inicios = { 103: "A", 104: "B", 105: "C" };
+    let modo = inicios[valores[0]];
+    if (!modo) return null;
+    let desplazado = null;
+    let texto = "";
+    for (let i = 1; i < valores.length - 1; i += 1) {
+      const valor = valores[i];
+      const actual = desplazado || modo;
+      desplazado = null;
+      if (actual === "C") {
+        if (valor < 100) {
+          texto += valor < 10 ? `0${valor}` : String(valor);
+        } else if (valor === 100) {
+          modo = "B";
+        } else if (valor === 101) {
+          modo = "A";
+        } else if (valor !== 102) {
+          return null;
+        }
+      } else if (actual === "A") {
+        if (valor < 64) {
+          texto += String.fromCharCode(valor + 32);
+        } else if (valor < 96) {
+          return null;  // caracteres de control: no son una guía
+        } else if (valor === 98) {
+          desplazado = "B";
+        } else if (valor === 99) {
+          modo = "C";
+        } else if (valor === 100) {
+          modo = "B";
+        } else if (valor !== 96 && valor !== 97 && valor !== 101 && valor !== 102) {
+          return null;
+        }
+      } else if (valor < 96) {
+        if (valor === 95) return null;  // DEL
+        texto += String.fromCharCode(valor + 32);
+      } else if (valor === 98) {
+        desplazado = "A";
+      } else if (valor === 99) {
+        modo = "C";
+      } else if (valor === 101) {
+        modo = "A";
+      } else if (valor !== 96 && valor !== 97 && valor !== 100 && valor !== 102) {
+        return null;
+      }
+    }
+    if (!/^[A-Za-z0-9-]{6,40}$/.test(texto)) return null;
+    return texto;
+  }
+
+  function silencioIzquierdo(anchos, oscuros, inicio, modulo) {
+    const necesario = MODULOS_SILENCIO * modulo;
+    let acumulado = 0;
+    for (let i = inicio - 1; i >= 0 && acumulado < necesario; i -= 1) {
+      if (oscuros[i]) {
+        if (anchos[i] > RUIDO_SILENCIO * modulo) return false;
+      } else {
+        acumulado += anchos[i];
+      }
+    }
+    return acumulado >= necesario;
+  }
+
+  function silencioDerecho(anchos, oscuros, total, inicioParada, modulo) {
+    const necesario = MODULOS_SILENCIO * modulo;
+    let acumulado = 0;
+    for (let i = inicioParada + 7; i < total && acumulado < necesario; i += 1) {
+      if (oscuros[i]) {
+        if (anchos[i] > RUIDO_SILENCIO * modulo) return false;
+      } else {
+        acumulado += anchos[i];
+      }
+    }
+    return acumulado >= necesario;
+  }
+
+  function decodificarSegmento(anchos, inicio, parada, codigoInicio, costoInicial) {
+    const simbolos = (parada - inicio) / 6;
+    if (!Number.isInteger(simbolos) || simbolos < 3 || simbolos > MAX_SIMBOLOS) return null;
+    const candidatos = new Array(simbolos - 1);
+    for (let i = 1; i < simbolos; i += 1) {
+      const lista = candidatosSimbolo(anchos, inicio + i * 6);
+      if (!lista) return null;
+      candidatos[i - 1] = lista;
+    }
+    const pasos = simbolos - 2;
+    const retroMod = new Int16Array(pasos * 103);
+    const retroVal = new Int16Array(pasos * 103);
+    let dp = new Float64Array(103);
+    let siguiente = new Float64Array(103);
+    const infinito = 1e9;
+    dp.fill(infinito);
+    dp[codigoInicio % 103] = 0;
+    for (let paso = 0; paso < pasos; paso += 1) {
+      siguiente.fill(infinito);
+      const posicion = paso + 1;
+      const desplazamiento = paso * 103;
+      const lista = candidatos[paso];
+      for (let modulo = 0; modulo < 103; modulo += 1) {
+        const costo = dp[modulo];
+        if (costo >= infinito) continue;
+        for (const [error, valor] of lista) {
+          const nuevoModulo = (modulo + posicion * valor) % 103;
+          const nuevoCosto = costo + error;
+          if (nuevoCosto < siguiente[nuevoModulo]) {
+            siguiente[nuevoModulo] = nuevoCosto;
+            retroMod[desplazamiento + nuevoModulo] = modulo;
+            retroVal[desplazamiento + nuevoModulo] = valor;
+          }
+        }
+      }
+      const cambio = dp;
+      dp = siguiente;
+      siguiente = cambio;
+    }
+    const listaChequeo = candidatos[simbolos - 2];
+    let mejor = infinito;
+    let mejorModulo = -1;
+    for (let modulo = 0; modulo < 103; modulo += 1) {
+      if (dp[modulo] >= infinito) continue;
+      for (const [error, valor] of listaChequeo) {
+        if (valor === modulo) {
+          const total = dp[modulo] + error;
+          if (total < mejor) {
+            mejor = total;
+            mejorModulo = modulo;
+          }
+          break;
+        }
+      }
+    }
+    if (mejorModulo < 0) return null;
+    const datos = new Array(pasos);
+    let modulo = mejorModulo;
+    for (let paso = pasos - 1; paso >= 0; paso -= 1) {
+      const desplazamiento = paso * 103;
+      datos[paso] = retroVal[desplazamiento + modulo];
+      modulo = retroMod[desplazamiento + modulo];
+    }
+    const valores = [codigoInicio, ...datos, mejorModulo];
+    let suma = valores[0];
+    for (let i = 1; i < valores.length - 1; i += 1) suma += i * valores[i];
+    if (suma % 103 !== mejorModulo) return null;
+    const texto = transcribir(valores);
+    if (!texto) return null;
+    return { texto, costo: costoInicial + mejor };
+  }
+
+
+  function buscarCode128EnFila(anchos, oscuros, total) {
+    let mejor = null;
+    for (let inicio = 0; inicio + 6 <= total; inicio += 1) {
+      if (!oscuros[inicio]) continue;
+      let errorIni = 9;
+      let codigoInicio = -1;
+      for (const codigo of [103, 104, 105]) {
+        const error = errorInicio(anchos, inicio, codigo);
+        if (error < errorIni) {
+          errorIni = error;
+          codigoInicio = codigo;
+        }
+      }
+      if (errorIni > UMBRAL_EXTREMO) continue;
+      let sumaInicio = 0;
+      for (let k = 0; k < 6; k += 1) sumaInicio += anchos[inicio + k];
+      const modulo = sumaInicio / 11;
+      if (modulo <= 0) continue;
+      if (!silencioIzquierdo(anchos, oscuros, inicio, modulo)) continue;
+      for (let parada = inicio + 6; parada + 7 <= total; parada += 6) {
+        if (!oscuros[parada]) continue;
+        const errorFin = errorParada(anchos, parada);
+        if (errorFin > UMBRAL_EXTREMO) continue;
+        if (!silencioDerecho(anchos, oscuros, total, parada, modulo)) continue;
+        const resultado = decodificarSegmento(
+          anchos,
+          inicio,
+          parada,
+          codigoInicio,
+          errorIni + errorFin,
+        );
+        if (resultado && (!mejor || resultado.costo < mejor.costo)) mejor = resultado;
+      }
+    }
+    return mejor;
+  }
+
+  function prefijosDe(fila, largo, prefijos) {
+    prefijos[0] = 0;
+    let suma = 0;
+    for (let x = 0; x < largo; x += 1) {
+      suma += fila[x];
+      prefijos[x + 1] = suma;
+    }
+  }
+
+  function binarizarEnRuns(fila, largo, prefijos, radio, factor, anchos, oscuros) {
+    let total = 0;
+    let anterior = false;
+    let largoRun = 0;
+    for (let x = 0; x < largo; x += 1) {
+      const desde = x - radio < 0 ? 0 : x - radio;
+      const hasta = x + radio + 1 > largo ? largo : x + radio + 1;
+      const media = (prefijos[hasta] - prefijos[desde]) / (hasta - desde);
+      const oscuro = fila[x] < media * factor;
+      if (x === 0) {
+        anterior = oscuro;
+        largoRun = 1;
+      } else if (oscuro === anterior) {
+        largoRun += 1;
+      } else {
+        anchos[total] = largoRun;
+        oscuros[total] = anterior ? 1 : 0;
+        total += 1;
+        anterior = oscuro;
+        largoRun = 1;
+      }
+    }
+    if (largo > 0) {
+      anchos[total] = largoRun;
+      oscuros[total] = anterior ? 1 : 0;
+      total += 1;
+    }
+    return total;
+  }
+
+  function nucleoCubico(t) {
+    const x = t < 0 ? -t : t;
+    if (x <= 1) return 1.5 * x * x * x - 2.5 * x * x + 1;
+    if (x < 2) return -0.5 * x * x * x + 2.5 * x * x - 4 * x + 2;
+    return 0;
+  }
+
+  function ampliarFila(origen, largo, destino, factor) {
+    const salida = largo * factor;
+    for (let j = 0; j < salida; j += 1) {
+      const sx = (j + 0.5) / factor - 0.5;
+      const base = Math.floor(sx);
+      const frac = sx - base;
+      let valor = 0;
+      for (let k = -1; k <= 2; k += 1) {
+        const indice = Math.min(largo - 1, Math.max(0, base + k));
+        valor += origen[indice] * nucleoCubico(frac - k);
+      }
+      destino[j] = valor < 0 ? 0 : valor > 255 ? 255 : valor;
+    }
+  }
+
+  // Utilidad para pruebas de píxeles: recibe una fila en grises (0..255) y
+  // devuelve la lectura Code128 con menor costo, o null.
+  function decodificarCode128(fila, opciones = {}) {
+    const radio = opciones.radio ?? 6;
+    const factor = opciones.factor ?? 0.94;
+    const ampliar = opciones.ampliar ?? 1;
+    const largo = fila.length;
+    if (!largo) return null;
+    let datos = fila;
+    let largoDatos = largo;
+    if (ampliar > 1) {
+      datos = new Float32Array(largo * ampliar);
+      ampliarFila(fila, largo, datos, ampliar);
+      largoDatos = largo * ampliar;
+    }
+    const prefijos = new Float64Array(largoDatos + 1);
+    prefijosDe(datos, largoDatos, prefijos);
+    const anchos = new Int32Array(largoDatos);
+    const oscuros = new Uint8Array(largoDatos);
+    const total = binarizarEnRuns(datos, largoDatos, prefijos, radio, factor, anchos, oscuros);
+    return buscarCode128EnFila(anchos, oscuros, total);
+  }
+
+  function crearLector({ video, detector = null, maxLado = MAX_LADO } = {}) {
+    if (!video || typeof document === "undefined") {
+      throw new Error("Escáner de guías: faltan video o document");
     }
     const estado = {
       video,
       detector,
-      maxAncho,
-      maxAlto,
-      msEntreMejoras,
-      ancho: 0,
-      alto: 0,
+      maxLado,
       canvas: null,
       contexto: null,
+      ancho: 0,
+      alto: 0,
+      anchoRoi: 0,
+      altoRoi: 0,
+      xRoi: 0,
+      yRoi: 0,
+      imagenRoi: null,
       grises: null,
-      contraste: null,
-      enfoque: null,
-      suavizado: null,
-      binaria: null,
-      integral: null,
-      imagen: null,
-      variante: 0,
+      ampliada: null,
+      prefijos: null,
+      anchos: null,
+      oscuros: null,
+      topFilas: null,
+      topPuntos: null,
       generacion: 0,
       ocupado: false,
-      ultimaMejora: 0,
       ultimoError: null,
       ultimaAlertaError: null,
-      intentosMejorados: 0,
-      aciertosMejorados: 0,
+      intentos: 0,
+      aciertos: 0,
       llamadasOmitidas: 0,
+      candidato: null,
     };
 
-    function liberarBuffers() {
-      estado.grises = null;
-      estado.contraste = null;
-      estado.enfoque = null;
-      estado.suavizado = null;
-      estado.binaria = null;
-      estado.integral = null;
-      estado.imagen = null;
-    }
-
-    function liberar() {
-      estado.generacion += 1;
+    function soltarCuadro() {
       estado.canvas = null;
       estado.contexto = null;
       estado.ancho = 0;
       estado.alto = 0;
-      estado.variante = 0;
-      estado.ultimaMejora = 0;
-      liberarBuffers();
+      estado.anchoRoi = 0;
+      estado.altoRoi = 0;
+      estado.imagenRoi = null;
+      estado.grises = null;
+      estado.ampliada = null;
+      estado.prefijos = null;
+      estado.anchos = null;
+      estado.oscuros = null;
+      estado.topFilas = null;
+      estado.topPuntos = null;
+    }
+
+    function liberar() {
+      estado.generacion += 1;
+      estado.candidato = null;
+      soltarCuadro();
     }
 
     function registrarError(err) {
@@ -272,15 +448,22 @@
       estado.ultimaAlertaError = ahora;
     }
 
+    function dimensionesVideo() {
+      const anchoVideo = video.videoWidth || video.width || 0;
+      const altoVideo = video.videoHeight || video.height || 0;
+      if (!anchoVideo || !altoVideo) return null;
+      const mayor = Math.max(anchoVideo, altoVideo);
+      const escala = mayor > estado.maxLado ? estado.maxLado / mayor : 1;
+      return {
+        ancho: Math.max(1, Math.round(anchoVideo * escala)),
+        alto: Math.max(1, Math.round(altoVideo * escala)),
+      };
+    }
+
     function prepararCuadro() {
-      const dimensiones = dimensionesCuadro(video, estado.maxAncho, estado.maxAlto);
+      const dimensiones = dimensionesVideo();
       if (!dimensiones) return false;
-      if (
-        estado.canvas
-        && estado.contexto
-        && estado.ancho === dimensiones.ancho
-        && estado.alto === dimensiones.alto
-      ) {
+      if (estado.canvas && estado.contexto && estado.ancho === dimensiones.ancho && estado.alto === dimensiones.alto) {
         return true;
       }
       if (!estado.canvas) estado.canvas = document.createElement("canvas");
@@ -288,169 +471,323 @@
       estado.canvas.height = dimensiones.alto;
       estado.ancho = dimensiones.ancho;
       estado.alto = dimensiones.alto;
-      estado.contexto = estado.canvas.getContext("2d", {willReadFrequently: true});
+      estado.contexto = estado.canvas.getContext("2d", { willReadFrequently: true });
       if (!estado.contexto) {
-        liberar();
+        soltarCuadro();
         registrarError(new Error("No se pudo crear el contexto 2D del canvas"));
         return false;
       }
       estado.contexto.imageSmoothingEnabled = true;
       estado.contexto.imageSmoothingQuality = "high";
-      const total = estado.ancho * estado.alto;
-      estado.grises = new Uint8Array(total);
-      estado.contraste = new Uint8Array(total);
-      estado.enfoque = new Uint8Array(total);
-      estado.suavizado = new Uint8Array(total);
-      estado.binaria = new Uint8Array(total);
-      estado.integral = new Uint32Array((estado.ancho + 1) * (estado.alto + 1));
-      estado.imagen = estado.contexto.createImageData(estado.ancho, estado.alto);
+      estado.xRoi = 0;
+      estado.yRoi = Math.round(estado.alto * 0.25);
+      estado.anchoRoi = estado.ancho;
+      estado.altoRoi = Math.max(1, Math.round(estado.alto * 0.5));
+      const largoAmpliado = estado.anchoRoi * AMPLIACION;
+      estado.grises = new Uint8Array(estado.anchoRoi);
+      estado.ampliada = new Float32Array(largoAmpliado);
+      estado.prefijos = new Float64Array(largoAmpliado + 1);
+      estado.anchos = new Int32Array(largoAmpliado);
+      estado.oscuros = new Uint8Array(largoAmpliado);
+      estado.topFilas = new Int32Array(MAX_FILAS);
+      estado.topPuntos = new Float32Array(MAX_FILAS);
       return true;
     }
 
-    async function probarVariantes(generacion) {
-      const inicio = Date.now();
-      let capturada;
-      try {
-        if (estado.generacion !== generacion) return null;
-        estado.contexto.drawImage(video, 0, 0, estado.ancho, estado.alto);
-        capturada = estado.contexto.getImageData(0, 0, estado.ancho, estado.alto);
-        aGrises(capturada, estado.grises);
-        estirarContraste(estado.grises, estado.contraste);
-      } catch (err) {
-        liberar();
-        throw err;
-      }
-      const varianteInicial = estado.variante;
-      for (let intento = 0; intento < 4; intento += 1) {
-        if (intento > 0 && Date.now() - inicio >= PRESUPUESTO_MS) break;
-        if (estado.generacion !== generacion) return null;
-        const tipo = (varianteInicial + intento) % 4;
-        let canal;
-        try {
-          if (tipo === 0) {
-            enfocar(estado.contraste, estado.ancho, estado.alto, estado.enfoque);
-            canal = estado.enfoque;
-          } else if (tipo === 1) {
-            umbralAdaptativo(
-              estado.contraste,
-              estado.ancho,
-              estado.alto,
-              estado.binaria,
-              estado.integral,
-            );
-            canal = estado.binaria;
-          } else if (tipo === 2) {
-            umbralOtsu(estado.contraste, estado.binaria);
-            canal = estado.binaria;
-          } else {
-            suavizarVertical(estado.contraste, estado.ancho, estado.alto, estado.suavizado);
-            umbralAdaptativo(
-              estado.suavizado,
-              estado.ancho,
-              estado.alto,
-              estado.binaria,
-              estado.integral,
-            );
-            canal = estado.binaria;
+    function capturarRoi() {
+      estado.contexto.drawImage(video, 0, 0, estado.ancho, estado.alto);
+      estado.imagenRoi = estado.contexto.getImageData(
+        estado.xRoi,
+        estado.yRoi,
+        estado.anchoRoi,
+        estado.altoRoi,
+      );
+    }
+
+    function elegirMejoresFilas() {
+      const datos = estado.imagenRoi.data;
+      const ancho = estado.anchoRoi;
+      const alto = estado.altoRoi;
+      const topFilas = estado.topFilas;
+      const topPuntos = estado.topPuntos;
+      topPuntos.fill(-1);
+      let cuenta = 0;
+      for (let y = 0; y < alto; y += 1) {
+        const base = y * ancho * 4;
+        let anterior = datos[base + 1];
+        let puntos = 0;
+        for (let x = 1; x < ancho; x += 1) {
+          const verde = datos[base + x * 4 + 1];
+          const diferencia = verde - anterior;
+          const absoluta = diferencia < 0 ? -diferencia : diferencia;
+          if (absoluta > 8) puntos += absoluta;
+          anterior = verde;
+        }
+        if (cuenta < MAX_FILAS || puntos > topPuntos[MAX_FILAS - 1]) {
+          let posicion = cuenta < MAX_FILAS ? cuenta : MAX_FILAS - 1;
+          while (posicion > 0 && puntos > topPuntos[posicion - 1]) {
+            topPuntos[posicion] = topPuntos[posicion - 1];
+            topFilas[posicion] = topFilas[posicion - 1];
+            posicion -= 1;
           }
-          canalAImagenData(canal, estado.imagen.data);
-          estado.contexto.putImageData(estado.imagen, 0, 0);
-        } catch (err) {
-          liberar();
-          throw err;
+          topPuntos[posicion] = puntos;
+          topFilas[posicion] = y;
+          if (cuenta < MAX_FILAS) cuenta += 1;
         }
-        // El canvas puede quedar con la última variante; la próxima captura
-        // lo sobrescribe con drawImage.
-        let valor = null;
-        try {
-          valor = primerCodigo(await detector.detect(estado.canvas));
-        } catch (err) {
-          estado.variante = (tipo + 1) % 4;
-          throw err;
+      }
+      return cuenta;
+    }
+
+    function extraerFila(fila) {
+      const datos = estado.imagenRoi.data;
+      const ancho = estado.anchoRoi;
+      const base = fila * ancho * 4;
+      const grises = estado.grises;
+      for (let x = 0; x < ancho; x += 1) {
+        const i = base + x * 4;
+        grises[x] = (datos[i] * 77 + datos[i + 1] * 150 + datos[i + 2] * 29) >> 8;
+      }
+    }
+
+    function configuraciones(modo) {
+      const base = Math.max(RADIO_MINIMO, Math.min(14, Math.round(estado.ancho / 200)));
+      const radios = [];
+      const factores = [];
+      if (modo === "nativo") {
+        for (const radio of [
+          base,
+          Math.max(RADIO_MINIMO, base - 1),
+          Math.round(base * 1.5),
+          Math.max(RADIO_MINIMO, Math.round(base * 0.67)),
+        ]) {
+          const limitado = Math.min(RADIO_MAXIMO, Math.max(RADIO_MINIMO, radio));
+          if (!radios.includes(limitado)) radios.push(limitado);
         }
-        if (estado.generacion !== generacion) return null;
-        estado.intentosMejorados += 1;
-        estado.variante = (tipo + 1) % 4;
-        if (valor) {
-          estado.aciertosMejorados += 1;
-          estado.ultimoError = null;
-          return valor;
+        factores.push(0.92, 0.94, 0.96, 0.90, 0.98);
+      } else {
+        for (const radio of [base * 4, base * 3]) {
+          const limitado = Math.min(RADIO_MAXIMO, Math.max(RADIO_MINIMO, radio));
+          if (!radios.includes(limitado)) radios.push(limitado);
         }
+        factores.push(0.94, 0.96, 0.98);
+      }
+      const combinaciones = [];
+      for (const radio of radios) for (const factor of factores) combinaciones.push([radio, factor]);
+      return combinaciones;
+    }
+
+    function prepararFilaParaModo(fila, modo) {
+      extraerFila(fila);
+      if (modo === "ampliado") {
+        ampliarFila(estado.grises, estado.anchoRoi, estado.ampliada, AMPLIACION);
+        prefijosDe(estado.ampliada, estado.anchoRoi * AMPLIACION, estado.prefijos);
+        return estado.anchoRoi * AMPLIACION;
+      }
+      prefijosDe(estado.grises, estado.anchoRoi, estado.prefijos);
+      return estado.anchoRoi;
+    }
+
+    function ejecutarConfiguracion(largo, radio, factor) {
+      const total = binarizarEnRuns(
+        largo > estado.anchoRoi ? estado.ampliada : estado.grises,
+        largo,
+        estado.prefijos,
+        radio,
+        factor,
+        estado.anchos,
+        estado.oscuros,
+      );
+      return buscarCode128EnFila(estado.anchos, estado.oscuros, total);
+    }
+
+    function registrarVoto(mapa, resultado, fila, modo, radio, factor) {
+      let registro = mapa.get(resultado.texto);
+      if (!registro) {
+        registro = {
+          texto: resultado.texto,
+          costo: resultado.costo,
+          fila,
+          modo,
+          radio,
+          factor,
+          filas: new Set(),
+        };
+        mapa.set(resultado.texto, registro);
+      }
+      if (!registro.filas.has(fila)) {
+        registro.filas.add(fila);
+        registro.votos = registro.filas.size;
+      }
+      if (resultado.costo < registro.costo) {
+        registro.costo = resultado.costo;
+        registro.fila = fila;
+        registro.modo = modo;
+        registro.radio = radio;
+        registro.factor = factor;
+      }
+    }
+
+    function escanearFilas(modo, mapa, totalFilas) {
+      const combinaciones = configuraciones(modo);
+      for (let indice = 0; indice < totalFilas; indice += 1) {
+        const fila = estado.topFilas[indice];
+        const largo = prepararFilaParaModo(fila, modo);
+        for (const [radio, factor] of combinaciones) {
+          const resultado = ejecutarConfiguracion(largo, radio, factor);
+          if (resultado) {
+            registrarVoto(mapa, resultado, fila, modo, radio, factor);
+            break;
+          }
+        }
+      }
+      for (const registro of mapa.values()) {
+        if (registro.votos >= 2) return registro.texto;
       }
       return null;
     }
 
+    function confirmarCandidato(candidato) {
+      const filaCentral = candidato.fila;
+      const desde = Math.max(0, filaCentral - 6);
+      const hasta = Math.min(estado.altoRoi - 1, filaCentral + 6);
+      for (let fila = desde; fila <= hasta; fila += 1) {
+        const largo = prepararFilaParaModo(fila, candidato.modo);
+        const resultado = ejecutarConfiguracion(largo, candidato.radio, candidato.factor);
+        if (resultado && resultado.texto === candidato.texto) return true;
+      }
+      return false;
+    }
+
+    function mejorCandidato(mapa) {
+      let mejor = null;
+      for (const registro of mapa.values()) {
+        if (
+          !mejor
+          || registro.votos > mejor.votos
+          || (registro.votos === mejor.votos && registro.costo < mejor.costo)
+        ) {
+          mejor = registro;
+        }
+      }
+      return mejor;
+    }
+
+    function escanear() {
+      const totalFilas = elegirMejoresFilas();
+      const mapa = new Map();
+      let confirmado = escanearFilas("nativo", mapa, totalFilas);
+      if (!confirmado && mapa.size === 0) {
+        confirmado = escanearFilas("ampliado", mapa, totalFilas);
+      }
+      if (confirmado) return { confirmado, candidato: null };
+      return { confirmado: null, candidato: mejorCandidato(mapa) };
+    }
+
+    function videoListo() {
+      const anchoVideo = video.videoWidth || video.width || 0;
+      const altoVideo = video.videoHeight || video.height || 0;
+      if (!anchoVideo || !altoVideo) return false;
+      return typeof video.readyState !== "number" || video.readyState >= 2;
+    }
+
     async function detectar() {
-      if (!detector || estado.ocupado) {
+      if (estado.ocupado) {
         estado.llamadasOmitidas += 1;
         return { valor: null, ejecutado: false, error: null, motivo: "ocupado" };
       }
       estado.ocupado = true;
       const generacion = estado.generacion;
-      const respuesta = {
-        valor: null,
-        ejecutado: true,
-        error: null,
-        motivo: "sin-lectura",
-      };
+      const respuesta = { valor: null, ejecutado: true, error: null, motivo: "sin-lectura" };
       try {
-        if (!video.videoWidth || !video.videoHeight || video.readyState < 2) {
+        if (!videoListo()) {
           respuesta.motivo = "video-no-listo";
           return respuesta;
         }
-        let crudo = null;
-        try {
-          crudo = primerCodigo(await detector.detect(video));
-        } catch (err) {
-          estado.ultimaMejora = Date.now();
-          registrarError(err);
-          respuesta.error = estado.ultimoError;
-          respuesta.motivo = "error";
-          return respuesta;
+        if (estado.detector && typeof estado.detector.detect === "function") {
+          let crudo = null;
+          try {
+            crudo = primerCodigo(await estado.detector.detect(video));
+          } catch (err) {
+            registrarError(err);
+          }
+          if (estado.generacion !== generacion) {
+            respuesta.ejecutado = false;
+            respuesta.motivo = "cancelado";
+            return respuesta;
+          }
+          if (crudo) {
+            estado.ultimoError = null;
+            estado.candidato = null;
+            estado.aciertos += 1;
+            respuesta.valor = crudo;
+            respuesta.motivo = "lectura";
+            return respuesta;
+          }
         }
         if (estado.generacion !== generacion) {
           respuesta.ejecutado = false;
           respuesta.motivo = "cancelado";
           return respuesta;
         }
-        if (crudo) {
-          estado.ultimoError = null;
-          respuesta.valor = crudo;
-          respuesta.motivo = "lectura";
-          return respuesta;
-        }
-        const ahora = Date.now();
-        if (ahora - estado.ultimaMejora < estado.msEntreMejoras) return respuesta;
         if (!prepararCuadro()) {
           if (estado.ultimoError) {
             respuesta.error = estado.ultimoError;
             respuesta.motivo = "error";
-          } else {
-            respuesta.motivo = "sin-canvas";
           }
           return respuesta;
         }
+        capturarRoi();
+        estado.intentos += 1;
+        const ahora = Date.now();
+        const anterior = estado.candidato;
+        if (anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS) {
+          if (confirmarCandidato(anterior)) {
+            estado.candidato = null;
+            estado.ultimoError = null;
+            estado.aciertos += 1;
+            respuesta.valor = anterior.texto;
+            respuesta.motivo = "lectura";
+            return respuesta;
+          }
+        } else if (anterior) {
+          estado.candidato = null;
+        }
+        const escaneo = escanear();
         if (estado.generacion !== generacion) {
           respuesta.ejecutado = false;
           respuesta.motivo = "cancelado";
           return respuesta;
         }
-        // Cooldown: si la mejora no funciona, no se reprocesa en cada tick.
-        estado.ultimaMejora = ahora;
-        const valor = await probarVariantes(generacion);
-        if (estado.generacion !== generacion) {
-          respuesta.ejecutado = false;
-          respuesta.motivo = "cancelado";
-          return respuesta;
-        }
-        if (valor) {
+        if (escaneo.confirmado) {
+          estado.candidato = null;
           estado.ultimoError = null;
-          respuesta.valor = valor;
+          estado.aciertos += 1;
+          respuesta.valor = escaneo.confirmado;
           respuesta.motivo = "lectura";
+          return respuesta;
+        }
+        if (escaneo.candidato) {
+          estado.ultimoError = null;
+          if (estado.candidato && estado.candidato.texto === escaneo.candidato.texto) {
+            estado.candidato = null;
+            estado.aciertos += 1;
+            respuesta.valor = escaneo.candidato.texto;
+            respuesta.motivo = "lectura";
+            return respuesta;
+          }
+          estado.candidato = {
+            texto: escaneo.candidato.texto,
+            fila: escaneo.candidato.fila,
+            modo: escaneo.candidato.modo,
+            radio: escaneo.candidato.radio,
+            factor: escaneo.candidato.factor,
+            visto: Date.now(),
+          };
         }
         return respuesta;
       } catch (err) {
-        estado.ultimaMejora = Date.now();
+        estado.candidato = null;
+        soltarCuadro();
         registrarError(err);
         respuesta.error = estado.ultimoError;
         respuesta.motivo = "error";
@@ -465,31 +802,24 @@
         ancho: estado.ancho,
         alto: estado.alto,
         canvasListo: Boolean(estado.canvas && estado.contexto),
-        variante: estado.variante,
         ocupado: estado.ocupado,
         ultimoError: estado.ultimoError,
-        intentosMejorados: estado.intentosMejorados,
-        aciertosMejorados: estado.aciertosMejorados,
+        intentos: estado.intentos,
+        aciertos: estado.aciertos,
         llamadasOmitidas: estado.llamadasOmitidas,
+        candidato: estado.candidato ? estado.candidato.texto : null,
       });
     }
 
     return { detectar, diagnostico, liberar };
   }
 
-  // `crearLector` es la API de la página; `utilidades` existe para las pruebas
-  // de píxeles sintéticos de tests/test_escaneo_barras.py.
   const api = {
     crearLector,
     utilidades: Object.freeze({
-      aGrises,
-      canalAImagenData,
-      estirarContraste,
-      enfocar,
+      buscarCode128EnFila,
+      decodificarCode128,
       primerCodigo,
-      suavizarVertical,
-      umbralAdaptativo,
-      umbralOtsu,
     }),
   };
   if (typeof window !== "undefined") window.EscaneoBarras = api;
