@@ -161,6 +161,8 @@ def test_formulario_movil_separa_filtros_y_exportacion(client):
     assert 'aria-describedby="filtro-q-ayuda"' in page
     assert "Visitante, destino, descripción o guía" in page
     assert "Texto (visitante/asunto" not in page
+    css = open("app/static/style.css", encoding="utf-8").read()
+    assert ".filtros-historial .row { align-items: flex-start; }" in css
 
     # la exportación tiene título y ayuda propios, y va después de Filtrar/Limpiar
     assert '<a class="button secundario" href="/admin/historial">Limpiar</a>' in page

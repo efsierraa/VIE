@@ -139,6 +139,7 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
       '<p class="hint">El pase es válido por 1 hora: sirve para marcar la salida y, si nadie la marca, se marca sola al vencer. Para visitas más largas, un residente debe registrarlo.</p>' +
       '<div class="row">' + btnWa + '<a class="button" download="pase-vie-' + esc(v.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar QR</a></div>');
     e.target.reset();
+    sincronizarRolVisitante(document.getElementById("rol-manual"), document.getElementById("rol-manual-otro-campo"));
     document.getElementById("btn-wa-manual").addEventListener("click", () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png"));
   } else {
     const mensaje = j.detail || "No se pudo registrar la entrada. Inténtalo de nuevo.";
@@ -195,7 +196,11 @@ if (editCard && editForm) {
     const editCel = document.getElementById("edit-v-cel");
     editCel.value = btn.dataset.cel || "";
     editCel.required = ["pendiente", "dentro"].includes(btn.dataset.estado || "pendiente");
-    document.getElementById("edit-v-rol").value = btn.dataset.rol || "visitante";
+    const rol = document.getElementById("edit-v-rol");
+    const rolOtro = document.getElementById("edit-v-rol-otro");
+    rol.value = btn.dataset.rol || "visitante";
+    rolOtro.value = btn.dataset.rolOtro || "";
+    sincronizarRolVisitante(rol, document.getElementById("edit-v-rol-otro-campo"));
     document.getElementById("edit-v-torre").value = btn.dataset.torre || "";
     document.getElementById("edit-v-apto").value = btn.dataset.apto || "";
     editCard.classList.remove("hidden");
@@ -213,6 +218,7 @@ if (editCard && editForm) {
         id_number: document.getElementById("edit-v-id").value,
         visitor_celular: document.getElementById("edit-v-cel").value,
         visitor_role: document.getElementById("edit-v-rol").value,
+        visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
         tower: document.getElementById("edit-v-torre").value,
         apartment: document.getElementById("edit-v-apto").value,
       })});

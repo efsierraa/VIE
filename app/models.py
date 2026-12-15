@@ -53,7 +53,36 @@ def validar_usuario(valor: str) -> str:
     return usuario
 
 
-VISITOR_ROLES = ("visitante", "domiciliario")
+VISITOR_ROLES = (
+    "visitante",
+    "familiar",
+    "domiciliario",
+    "trabajador",
+    "servicio",
+    "proveedor",
+    "salud",
+    "mascotas",
+    "otro",
+)
+VISITOR_ROLE_LABELS = {
+    "visitante": "Visitante",
+    "familiar": "Amigo o familiar",
+    "domiciliario": "Domiciliario o mensajero",
+    "trabajador": "Trabajador o técnico",
+    "servicio": "Servicio doméstico",
+    "proveedor": "Proveedor",
+    "salud": "Salud o cuidador",
+    "mascotas": "Paseador de mascotas",
+    "otro": "Otro",
+}
+
+
+def etiqueta_rol_visitante(rol: str | None, otro: str | None = None) -> str:
+    """Etiqueta legible del rol; «Otro» conserva el detalle escrito."""
+    etiqueta = VISITOR_ROLE_LABELS.get(rol or "", rol or "")
+    if rol == "otro" and otro:
+        return f"Otro: {otro}"
+    return etiqueta
 VISIT_STATUS = ("pendiente", "dentro", "finalizada", "cancelada")
 VALID_HOURS = (1, 2, 4, 8, 12, 24, 48, 168, 360, 720)  # hasta 30 días: visitas extendidas
 PACKAGE_STATUS = ("en_porteria", "entregado", "confirmado", "disputa", "cancelado")
@@ -193,7 +222,8 @@ class Visit(Base):
     visitor_celular = Column(String(20))  # obligatorio para crear/editar visitas activas; nullable por las históricas
     subject = Column(String(200), nullable=False)
     id_number = Column(String(30))
-    visitor_role = Column(String(20), nullable=False)  # visitante | domiciliario
+    visitor_role = Column(String(20), nullable=False)  # uno de VISITOR_ROLES
+    visitor_role_otro = Column(String(60))  # detalle editable cuando visitor_role == "otro"
 
     resident_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     tower = Column(String(10), nullable=False)

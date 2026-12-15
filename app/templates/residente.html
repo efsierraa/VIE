@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_metodo_entrega.html" import chip_metodo_entrega %}
+{% from "_rol_visitante.html" import campo_rol_visitante %}
 {% block title %}Residente — VIE{% endblock %}
 {% block content %}
 <h1>Mi residencia</h1>
@@ -45,12 +46,7 @@
       <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ej: 300 123 4567" aria-describedby="residente-celular-ayuda">
       <span class="campo-ayuda" id="residente-celular-ayuda">Obligatorio para enviar el pase; debe ser un móvil con WhatsApp.</span>
     </label>
-    <label>Rol
-      <select name="visitor_role">
-        <option value="visitante">Visitante</option>
-        <option value="domiciliario">Domiciliario</option>
-      </select>
-    </label>
+    {{ campo_rol_visitante("rol-visita", "rol-visita-otro") }}
     <label>Vigencia del QR
       <select name="hours">
         <option value="2">2 horas</option>
@@ -96,7 +92,7 @@
     <tbody>
     {% for v in visits %}
       <tr>
-        <td>{{ v.visitor_name }}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}<br><small>{{ v.visitor_role }}</small></td>
+        <td>{{ v.visitor_name }}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small></td>
         <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
         <td><strong>{{ v.short_code or "—" }}</strong></td>
         <td><span class="chip status-{{ v.status }}">{{ v.status }}</span></td>

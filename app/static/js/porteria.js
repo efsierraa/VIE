@@ -446,8 +446,8 @@ async function submitScan(payload) {
       return;
     }
     const quien = v.visitor_nombres
-      ? 'Nombres: ' + esc(v.visitor_nombres) + ' · <strong>Apellidos: ' + esc(v.visitor_apellidos) + '</strong> (' + esc(v.visitor_role) + ')'
-      : '<strong>' + esc(v.visitor_name) + '</strong> (' + esc(v.visitor_role) + ')';
+      ? 'Nombres: ' + esc(v.visitor_nombres) + ' · <strong>Apellidos: ' + esc(v.visitor_apellidos) + '</strong> (' + esc(v.visitor_role_label || v.visitor_role) + ')'
+      : '<strong>' + esc(v.visitor_name) + '</strong> (' + esc(v.visitor_role_label || v.visitor_role) + ')';
     show('<p class="alert ok">' + esc(j.message) + '</p>' +
       '<p>' + quien + '<br>' +
       esc(v.subject) + '<br>Torre ' + esc(v.tower) + ' · Apto ' + esc(v.apartment) +
@@ -511,8 +511,8 @@ async function enviarCamara(token) {
       return "terminal";
     }
     const quien = v.visitor_nombres
-      ? 'Nombres: ' + esc(v.visitor_nombres) + ' · <strong>Apellidos: ' + esc(v.visitor_apellidos) + '</strong> (' + esc(v.visitor_role) + ')'
-      : '<strong>' + esc(v.visitor_name) + '</strong> (' + esc(v.visitor_role) + ')';
+      ? 'Nombres: ' + esc(v.visitor_nombres) + ' · <strong>Apellidos: ' + esc(v.visitor_apellidos) + '</strong> (' + esc(v.visitor_role_label || v.visitor_role) + ')'
+      : '<strong>' + esc(v.visitor_name) + '</strong> (' + esc(v.visitor_role_label || v.visitor_role) + ')';
     show('<p class="alert ok">' + esc(j.message) + '</p>' +
       '<p>' + quien + '<br>' +
       esc(v.subject) + '<br>Torre ' + esc(v.tower) + ' · Apto ' + esc(v.apartment) +

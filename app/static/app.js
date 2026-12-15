@@ -17,6 +17,33 @@ async function leerJson(r) {
 // Misma frase cuando falla la red, para que el copy no se separe entre páginas.
 const AVISO_SIN_CONEXION = "Revisa tu conexión e inténtalo de nuevo.";
 
+// --- Rol de visitante: «Otro» muestra un campo de texto obligatorio ---
+function sincronizarRolVisitante(select, campoOtro) {
+  if (!select || !campoOtro) return;
+  const input = campoOtro.querySelector("input");
+  const esOtro = select.value === "otro";
+  campoOtro.classList.toggle("hidden", !esOtro);
+  if (!input) return;
+  input.disabled = !esOtro;
+  input.required = esOtro;
+  if (!esOtro) input.value = "";
+}
+
+function configurarRolVisitante(select, campoOtro) {
+  if (!select || !campoOtro) return;
+  select.addEventListener("change", () => sincronizarRolVisitante(select, campoOtro));
+  if (select.form) {
+    select.form.addEventListener("reset", () => {
+      setTimeout(() => sincronizarRolVisitante(select, campoOtro), 0);
+    });
+  }
+  sincronizarRolVisitante(select, campoOtro);
+}
+
+document.querySelectorAll("[data-rol-otro-campo]").forEach(select => {
+  configurarRolVisitante(select, document.getElementById(select.dataset.rolOtroCampo));
+});
+
 // --- Llevar al resultado después de una acción ---
 // Un solo lugar mueve la vista y el foco. Tras una recarga, la página guarda
 // un selector con recordarDestino() y aquí se consume en load, cuando el
