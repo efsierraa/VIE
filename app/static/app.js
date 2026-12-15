@@ -32,11 +32,6 @@ function sincronizarRolVisitante(select, campoOtro) {
 function configurarRolVisitante(select, campoOtro) {
   if (!select || !campoOtro) return;
   select.addEventListener("change", () => sincronizarRolVisitante(select, campoOtro));
-  if (select.form) {
-    select.form.addEventListener("reset", () => {
-      setTimeout(() => sincronizarRolVisitante(select, campoOtro), 0);
-    });
-  }
   sincronizarRolVisitante(select, campoOtro);
 }
 
