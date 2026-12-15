@@ -194,6 +194,14 @@ function limpiarToqueZoom(caja) {
   delete caja.dataset.zoomIgnorarDblclick;
 }
 
+function actualizarEtiquetasZoom(control, digital) {
+  control.setAttribute("aria-label", digital ? "Zoom digital de la cámara" : "Zoom de la cámara");
+  const menos = control.querySelector('[data-zoom="menos"]');
+  const mas = control.querySelector('[data-zoom="mas"]');
+  if (menos) menos.setAttribute("aria-label", digital ? "Alejar zoom digital" : "Alejar cámara");
+  if (mas) mas.setAttribute("aria-label", digital ? "Acercar zoom digital" : "Acercar cámara");
+}
+
 function ocultarControlZoom(control) {
   if (!control) return;
   const caja = control.closest(".camara-contenedor");
@@ -205,7 +213,7 @@ function ocultarControlZoom(control) {
   delete control.dataset.error;
   delete control.dataset.sesion;
   delete control.dataset.modo;
-  control.setAttribute("aria-label", "Zoom de la cámara");
+  actualizarEtiquetasZoom(control, false);
   limpiarZoomDigitalCaja(caja);
   mostrarValorZoom(control, 1);
   mostrarEstadoZoom(control, "");
@@ -229,7 +237,7 @@ function mostrarControlZoom(control, caja, modo, niveles) {
   control.dataset.sesion = Date.now() + "-" + Math.random().toString(36).slice(2, 8);
   delete control.dataset.aplicando;
   delete control.dataset.error;
-  control.setAttribute("aria-label", modo === "digital" ? "Zoom digital de la cámara" : "Zoom de la cámara");
+  actualizarEtiquetasZoom(control, modo === "digital");
   if (modo === "digital") aplicarZoomDigitalCaja(caja, nivelInicial);
   mostrarValorZoom(control, nivelInicial);
   mostrarEstadoZoom(control, "");
@@ -245,7 +253,6 @@ function activarZoomCamara(visor) {
   const caja = cajaZoomDe(visor);
   const control = caja ? caja.querySelector("[data-zoom-camara]") : null;
   if (!caja || !control) return;
-  ocultarControlZoom(control);
   const pista = pistaZoomDe(visor);
   if (pista && typeof pista.getCapabilities === "function" && typeof pista.applyConstraints === "function") {
     let capacidades;
@@ -264,13 +271,17 @@ function activarZoomCamara(visor) {
       if (zoom.max > base) {
         const niveles = calcularNivelesZoom(zoom, base);
         if (niveles.length >= 2) {
+          limpiarZoomDigitalCaja(caja);
           mostrarControlZoom(control, caja, "nativo", niveles);
           return;
         }
       }
     }
   }
-  if (!videoZoomDe(visor)) return;
+  if (!videoZoomDe(visor)) {
+    ocultarControlZoom(control);
+    return;
+  }
   mostrarControlZoom(control, caja, "digital", NIVELES_ZOOM_DIGITAL.slice());
 }
 

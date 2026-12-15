@@ -384,20 +384,30 @@
     return buscarCode128EnFila(anchos, oscuros, total);
   }
 
-  // El zoom digital vive en el DOM del visor (`video.dataset.zoomDigital`).
-  // Sin valor o con 1 se decodifica el cuadro completo, como antes. El tope de
-  // seguridad es 4×; si se agrega un nivel mayor en porteria.js, subir ambos.
-  const MAX_ZOOM_DIGITAL = 4;
+  // El zoom digital vive en la caja del visor (`data-zoom-nivel`) y, como
+  // respaldo para videos creados antes de activar el zoom, en su dataset.
+  // Sin valor o con 1 se decodifica el cuadro completo, como antes.
   function zoomDigitalDeVideo(video) {
-    const valor = Number(video && video.dataset && video.dataset.zoomDigital);
-    return Number.isFinite(valor) && valor > 1 ? Math.min(valor, MAX_ZOOM_DIGITAL) : 1;
+    let valor = NaN;
+    if (video && typeof video.closest === "function") {
+      const caja = video.closest(".camara-contenedor");
+      if (caja && caja.dataset && caja.dataset.zoomNivel) valor = Number(caja.dataset.zoomNivel);
+    }
+    if (!Number.isFinite(valor)) {
+      valor = Number(video && video.dataset && video.dataset.zoomDigital);
+    }
+    return Number.isFinite(valor) && valor > 1 ? valor : 1;
   }
 
-  function zoomDigitalAplicable(video) {
+  function encuadreDigital(video) {
     const zoom = zoomDigitalDeVideo(video);
-    const anchoVideo = video.videoWidth || video.width || 0;
-    const altoVideo = video.videoHeight || video.height || 0;
-    return zoom > 1 && anchoVideo > 0 && altoVideo > 0 ? zoom : 1;
+    const ancho = video.videoWidth || video.width || 0;
+    const alto = video.videoHeight || video.height || 0;
+    return {
+      zoom: zoom > 1 && ancho > 0 && alto > 0 ? zoom : 1,
+      ancho,
+      alto,
+    };
   }
 
   function crearLector({ video, detector = null, maxLado = MAX_LADO } = {}) {
@@ -513,16 +523,14 @@
       return true;
     }
 
-    function capturarRoi(zoom) {
-      const anchoVideo = video.videoWidth || video.width || 0;
-      const altoVideo = video.videoHeight || video.height || 0;
-      if (zoom > 1 && anchoVideo > 0 && altoVideo > 0) {
-        const anchoRecorte = anchoVideo / zoom;
-        const altoRecorte = altoVideo / zoom;
+    function capturarRoi(encuadre) {
+      if (encuadre.zoom > 1) {
+        const anchoRecorte = encuadre.ancho / encuadre.zoom;
+        const altoRecorte = encuadre.alto / encuadre.zoom;
         estado.contexto.drawImage(
           video,
-          (anchoVideo - anchoRecorte) / 2,
-          (altoVideo - altoRecorte) / 2,
+          (encuadre.ancho - anchoRecorte) / 2,
+          (encuadre.alto - altoRecorte) / 2,
           anchoRecorte,
           altoRecorte,
           0,
@@ -744,6 +752,18 @@
       return { valor: null, ejecutado, error: null, motivo, confirmando: false };
     }
 
+    function entregarLecturaDirecta(crudo, respuesta) {
+      // BarcodeDetector entrega la lectura directa, igual antes y después del
+      // zoom; la ventana de estabilidad es del lector Code128 de respaldo.
+      estado.ultimoError = null;
+      estado.candidato = null;
+      estado.aciertos += 1;
+      respuesta.valor = crudo;
+      respuesta.motivo = "lectura";
+      respuesta.confirmando = false;
+      return respuesta;
+    }
+
     function intentarLectura(candidato, ahora, respuesta) {
       if (ahora - candidato.inicio < ESTABILIDAD_CANDIDATO_MS) return false;
       estado.candidato = null;
@@ -774,7 +794,8 @@
           respuesta.motivo = "video-no-listo";
           return respuesta;
         }
-        const zoomRecorte = zoomDigitalAplicable(video);
+        const encuadre = encuadreDigital(video);
+        const zoomRecorte = encuadre.zoom;
         const tieneDetector = Boolean(estado.detector && typeof estado.detector.detect === "function");
         if (tieneDetector && zoomRecorte <= 1) {
           let crudo = null;
@@ -788,14 +809,7 @@
             respuesta.motivo = "cancelado";
             return respuesta;
           }
-          if (crudo) {
-            estado.ultimoError = null;
-            estado.candidato = null;
-            estado.aciertos += 1;
-            respuesta.valor = crudo;
-            respuesta.motivo = "lectura";
-            return respuesta;
-          }
+          if (crudo) return entregarLecturaDirecta(crudo, respuesta);
         }
         if (estado.generacion !== generacion) {
           respuesta.ejecutado = false;
@@ -809,7 +823,7 @@
           }
           return respuesta;
         }
-        capturarRoi(zoomRecorte);
+        capturarRoi(encuadre);
         estado.intentos += 1;
         estado.ultimoError = null;
         if (tieneDetector && zoomRecorte > 1) {
@@ -826,14 +840,7 @@
             respuesta.motivo = "cancelado";
             return respuesta;
           }
-          if (crudo) {
-            estado.ultimoError = null;
-            estado.candidato = null;
-            estado.aciertos += 1;
-            respuesta.valor = crudo;
-            respuesta.motivo = "lectura";
-            return respuesta;
-          }
+          if (crudo) return entregarLecturaDirecta(crudo, respuesta);
         }
         const ahora = Date.now();
         const anterior = estado.candidato;

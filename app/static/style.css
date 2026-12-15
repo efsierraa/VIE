@@ -520,6 +520,7 @@ td small { color: var(--gris-texto); }
 .camara-contenedor[data-zoom-modo="digital"] video {
   transform: scale(var(--zoom-digital, 1));
   transform-origin: center center;
+  border-radius: 0;
   transition: transform 0.15s ease;
 }
 #reader-guia:not(:empty)::after {

@@ -274,12 +274,42 @@ const detector = {
   const fuenteDosEsLienzo = fuentesDetector[0] === lienzo;
   lectorDos.liberar();
 
+  fuentesDetector.length = 0;
+  const detectorLectura = {
+    async detect(fuente) {
+      fuentesDetector.push(fuente);
+      return [{ rawValue: "GUIA-DETECTOR-ZOOM" }];
+    },
+  };
+  const lectorDetector = window.EscaneoBarras.crearLector({ video, detector: detectorLectura });
+  const lecturaDetector = await lectorDetector.detectar();
+  const detectorUsoLienzo = fuentesDetector[0] === lienzo;
+  lectorDetector.liberar();
+
+  llamadasDraw.length = 0;
+  const videoCaja = {
+    videoWidth: 800,
+    videoHeight: 600,
+    readyState: 4,
+    dataset: {},
+    closest(selector) {
+      return selector === ".camara-contenedor" ? { dataset: { zoomNivel: "2" } } : null;
+    },
+  };
+  const lectorCaja = window.EscaneoBarras.crearLector({ video: videoCaja, detector: null });
+  await lectorCaja.detectar();
+  const drawCaja = llamadasDraw[0];
+  lectorCaja.liberar();
+
   process.stdout.write(JSON.stringify({
     drawUno,
     fuenteUnoEsVideo,
     drawDos,
     fuenteDosEsLienzo,
     argumentosDrawDos: drawDos ? drawDos.length : 0,
+    lecturaDetector,
+    detectorUsoLienzo,
+    drawCaja,
   }));
 })();
 """
@@ -414,6 +444,11 @@ def test_zoom_digital_recorta_el_cuadro_y_detecta_sobre_el_lienzo():
     assert datos["argumentosDrawDos"] == 9
     assert datos["drawDos"][1:7] == [200, 150, 400, 300, 0, 0]
     assert datos["drawDos"][7:9] == [800, 600]
+    assert datos["lecturaDetector"]["valor"] == "GUIA-DETECTOR-ZOOM"
+    assert datos["lecturaDetector"]["motivo"] == "lectura"
+    assert datos["detectorUsoLienzo"] is True
+    assert datos["drawCaja"][1:7] == [200, 150, 400, 300, 0, 0]
+    assert datos["drawCaja"][7:9] == [800, 600]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
