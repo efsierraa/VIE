@@ -50,7 +50,8 @@ flowchart LR
    (`77·R + 150·G + 29·B`, dividido por 256).
 4. **Contraste**: se estiran los percentiles 1 % y 99 % del histograma a `0..255`. Si la
    imagen ya es casi uniforme, se deja igual.
-5. **Variantes**: en cada intento se prueba una de cuatro variantes, en orden circular:
+5. **Variantes**: en cada intento se captura el cuadro una sola vez y se prueban las cuatro
+   variantes sobre el mismo gris y contraste:
    - **Enfoque**: máscara `5·centro − arriba − abajo − izquierda − derecha`, con los
      bordes repetidos y el resultado acotado a `0..255`.
    - **Umbral adaptativo**: umbral local por imagen integral; un píxel queda negro si es
@@ -60,7 +61,8 @@ flowchart LR
    - **Suavizado vertical + adaptativo**: promedio vertical con pesos `[1, 2, 1] / 4`
      para reducir arrugas y ruido de filas, seguido del umbral adaptativo.
 6. **Detección**: cada variante se escribe en el canvas como imagen gris o binaria y se
-   pasa a `detector.detect(canvas)`. El primer `rawValue` no vacío gana.
+   pasa a `detector.detect(canvas)`. El primer `rawValue` no vacío gana y se devuelve sin
+   probar las restantes.
 
 El canvas se reutiliza cuando cambia el tamaño del video: se ajustan `width` y `height` y se
 conservan los buffers, que solo se recrean con las dimensiones nuevas. Al detener la cámara,
@@ -72,17 +74,22 @@ una copia de solo lectura con `diagnostico()`.
 
 ```js
 const lector = window.EscaneoBarras.crearLector({video, detector});
-const guia = await lector.detectar(); // string o null
+const resultado = await lector.detectar();
+// {valor: string|null, ejecutado: boolean, error: string|null}
 const diagnostico = lector.diagnostico(); // copia congelada del estado
 lector.liberar(); // suelta canvas y buffers al cerrar la cámara
 ```
 
-`detectar()` no lanza hacia el llamador: si el detector falla, guarda el último error en
-`diagnostico().ultimoError`, registra como máximo un `console.error` cada 5 segundos,
-devuelve `null` y la cámara sigue abierta. Acepta tanto arreglos normales de resultados como
-resultados con forma inesperada (`null`, elementos vacíos o sin `rawValue`), y toma el primer
-`rawValue` no vacío. Si hay una detección en curso, las llamadas siguientes se saltan para no
-apilar trabajo.
+`detectar()` no lanza hacia el llamador. Si el detector falla, libera el canvas y los buffers
+para que el siguiente intento los recree, guarda el último error en `resultado.error` y en
+`diagnostico().ultimoError`, registra como máximo un `console.error` cada 5 segundos, y
+devuelve `{valor: null, ejecutado: true, error: "..."}`. Si hay una detección en curso, las
+llamadas siguientes se saltan y devuelven `{valor: null, ejecutado: false, error: null}`
+(`diagnostico().llamadasOmitidas` las cuenta). `guarda_paquetes.js` usa `resultado.error`
+para cambiar una sola vez el texto de ayuda de la guía sin mover la vista.
+
+Acepta tanto arreglos normales de resultados como resultados con forma inesperada (`null`,
+elementos vacíos o sin `rawValue`), y toma el primer `rawValue` no vacío.
 
 `window.EscaneoBarras.utilidades` expone las funciones puras de imagen
 (`aGrises`, `canalAImagenData`, `estirarContraste`, `enfocar`, `primerCodigo`,

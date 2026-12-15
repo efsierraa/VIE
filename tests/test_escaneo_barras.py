@@ -131,12 +131,12 @@ const detectorCrudo = {
     detector: detectorMejora,
     msEntreMejoras: 0,
   });
-  const mejorada = await lector.detectar();
+  const resultadoMejorada = await lector.detectar();
   const inicial = lector.diagnostico();
   video.videoWidth = 1280;
   video.videoHeight = 720;
-  const segunda = await lector.detectar();
-  const crudo = await window.EscaneoBarras.crearLector({
+  const resultadoSegunda = await lector.detectar();
+  const resultadoCrudo = await window.EscaneoBarras.crearLector({
     video,
     detector: detectorCrudo,
   }).detectar();
@@ -144,9 +144,10 @@ const detectorCrudo = {
   lector.liberar();
   const liberado = lector.diagnostico();
   process.stdout.write(JSON.stringify({
-    mejorada,
-    segunda,
-    crudo,
+    mejorada: resultadoMejorada.valor,
+    ejecutada: resultadoMejorada.ejecutado,
+    segunda: resultadoSegunda.valor,
+    crudo: resultadoCrudo.valor,
     dibujos,
     puts,
     detectCanvas,
@@ -155,11 +156,13 @@ const detectorCrudo = {
     alto: canvas.height,
     anchoInicial: inicial.ancho,
     altoInicial: inicial.alto,
+    canvasListo: final.canvasListo,
     aciertos: final.aciertosMejorados,
     intentos: final.intentosMejorados,
     liberadoAncho: liberado.ancho,
     liberadoAlto: liberado.alto,
     liberadoOcupado: liberado.ocupado,
+    liberadoCanvas: liberado.canvasListo,
   }));
 })();
 """
@@ -172,6 +175,7 @@ def test_lector_usa_cuadro_crudo_y_cae_a_variantes_mejoradas():
     datos = json.loads(r.stdout)
     assert datos["crudo"] == "GUIA-CRUDO"
     assert datos["mejorada"] == "GUIA-MEJORADA"
+    assert datos["ejecutada"] is True
     assert datos["segunda"] == "GUIA-MEJORADA"
     assert datos["dibujos"] == 2
     assert datos["puts"] == 2
@@ -181,11 +185,13 @@ def test_lector_usa_cuadro_crudo_y_cae_a_variantes_mejoradas():
     assert datos["alto"] == 720
     assert datos["anchoInicial"] == 1280
     assert datos["altoInicial"] == 960
+    assert datos["canvasListo"] is True
     assert datos["aciertos"] == 2
     assert datos["intentos"] == 2
     assert datos["liberadoAncho"] == 0
     assert datos["liberadoAlto"] == 0
     assert datos["liberadoOcupado"] is False
+    assert datos["liberadoCanvas"] is False
 
 
 def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):

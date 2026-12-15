@@ -126,6 +126,7 @@
     return salida;
   }
 
+  // ancho y alto se conservan por consistencia con las demás utilidades.
   function umbralOtsu(grises, ancho, alto, salida = new Uint8Array(grises.length)) {
     const histograma = new Uint32Array(256);
     for (let i = 0; i < grises.length; i += 1) histograma[grises[i]] += 1;
@@ -212,13 +213,13 @@
       binaria: null,
       integral: null,
       imagen: null,
-      variante: 0,
       ocupado: false,
       ultimaMejora: 0,
       ultimoError: null,
       ultimaAlertaError: 0,
       intentosMejorados: 0,
       aciertosMejorados: 0,
+      llamadasOmitidas: 0,
     };
 
     function liberarBuffers() {
@@ -236,7 +237,6 @@
       estado.contexto = null;
       estado.ancho = 0;
       estado.alto = 0;
-      estado.variante = 0;
       estado.ultimaMejora = 0;
       estado.ultimoError = null;
       estado.ultimaAlertaError = 0;
@@ -285,14 +285,13 @@
       return true;
     }
 
-    async function probarVariante() {
-      const tipo = estado.variante;
-      estado.intentosMejorados += 1;
-      try {
-        estado.contexto.drawImage(video, 0, 0, estado.ancho, estado.alto);
-        const capturada = estado.contexto.getImageData(0, 0, estado.ancho, estado.alto);
-        aGrises(capturada, estado.grises);
-        estirarContraste(estado.grises, estado.contraste);
+    async function probarVariantes() {
+      estado.contexto.drawImage(video, 0, 0, estado.ancho, estado.alto);
+      const capturada = estado.contexto.getImageData(0, 0, estado.ancho, estado.alto);
+      aGrises(capturada, estado.grises);
+      estirarContraste(estado.grises, estado.contraste);
+      for (let tipo = 0; tipo < 4; tipo += 1) {
+        estado.intentosMejorados += 1;
         let canal;
         if (tipo === 0) {
           enfocar(estado.contraste, estado.ancho, estado.alto, estado.enfoque);
@@ -327,26 +326,35 @@
           estado.aciertosMejorados += 1;
           return valor;
         }
-        return null;
-      } finally {
-        estado.variante = (tipo + 1) % 4;
       }
+      return null;
     }
 
     async function detectar() {
-      if (!detector || estado.ocupado) return null;
+      if (!detector || estado.ocupado) {
+        estado.llamadasOmitidas += 1;
+        return { valor: null, ejecutado: false, error: null };
+      }
       estado.ocupado = true;
+      const respuesta = { valor: null, ejecutado: true, error: null };
       try {
         const crudo = primerCodigo(await detector.detect(video));
-        if (crudo) return crudo;
+        if (crudo) {
+          respuesta.valor = crudo;
+          return respuesta;
+        }
         const ahora = Date.now();
-        if (ahora - estado.ultimaMejora < estado.msEntreMejoras) return null;
+        if (ahora - estado.ultimaMejora < estado.msEntreMejoras) return respuesta;
+        if (!prepararCuadro()) return respuesta;
         estado.ultimaMejora = ahora;
-        if (!prepararCuadro()) return null;
-        return await probarVariante();
+        respuesta.valor = await probarVariantes();
+        return respuesta;
       } catch (err) {
+        liberar();
+        estado.ultimaMejora = Date.now();
         registrarError(err);
-        return null;
+        respuesta.error = estado.ultimoError;
+        return respuesta;
       } finally {
         estado.ocupado = false;
       }
@@ -356,11 +364,12 @@
       return Object.freeze({
         ancho: estado.ancho,
         alto: estado.alto,
-        variante: estado.variante,
+        canvasListo: Boolean(estado.canvas && estado.contexto),
         ocupado: estado.ocupado,
         ultimoError: estado.ultimoError,
         intentosMejorados: estado.intentosMejorados,
         aciertosMejorados: estado.aciertosMejorados,
+        llamadasOmitidas: estado.llamadasOmitidas,
       });
     }
 
