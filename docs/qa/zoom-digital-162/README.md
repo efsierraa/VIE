@@ -88,10 +88,12 @@ Los tres visores abrieron con cámara digital sin zoom nativo (`pistaZoom: null`
 | `data-niveles` | `[1,1.5,2]` | `[1,1.5,2]` | `[1,1.5,2]` |
 | Etiqueta inicial / `data-indice` | `1×` / `0` | `1×` / `0` | `1×` / `0` |
 | `−` deshabilitado en 1× / `+` habilitado | Sí / Sí | Sí / Sí | Sí / Sí |
-| Caja: `data-zoom-modo` / `data-zoom-nivel` / `--zoom-digital` en 1× | `digital` / `1` / `1` | `digital` / `1` / `1` | `digital` / `1` / `1` |
+| Caja: `data-zoom-modo` / `data-zoom-nivel` / `data-zoom-niveles` / `--zoom-digital` en 1× | `digital` / `1` / `[1,1.5,2]` / `1` | igual | igual |
+| Video: `data-zoom-digital` | Ausente (la caja es la única fuente) | Ausente | Ausente |
+| `.camara-contenedor` `overflow` | `hidden` | `hidden` | `hidden` |
 | Video: `transform` en 1× | `matrix(1, 0, 0, 1, 0, 0)` | `matrix(1, 0, 0, 1, 0, 0)` | `matrix(1, 0, 0, 1, 0, 0)` |
-| `+` una vez: etiqueta / índice / caja / video / transform | `1,5×` / `1` / `1.5` / `1.5` / `matrix(1.5, 0, 0, 1.5, 0, 0)` | igual | igual |
-| `+` dos veces: etiqueta / índice / caja / video / transform | `2×` / `2` / `2` / `2` / `matrix(2, 0, 0, 2, 0, 0)` | igual | igual |
+| `+` una vez: etiqueta / índice / caja / transform | `1,5×` / `1` / `1.5` / `matrix(1.5, 0, 0, 1.5, 0, 0)` | igual | igual |
+| `+` dos veces: etiqueta / índice / caja / transform | `2×` / `2` / `2` / `matrix(2, 0, 0, 2, 0, 0)` | igual | igual |
 | En 2×: `+` deshabilitado / `−` habilitado | Sí / Sí | Sí / Sí | Sí / Sí |
 | `−` desde 1,5× vuelve a `1×` y deshabilita `−` | Sí | Sí | Sí |
 | Doble clic en video desde 2× | Pasa a `1×` (índice `0`) | Pasa a `1×` | Pasa a `1×` |
@@ -131,10 +133,10 @@ centrado indicado.
 
 | Nivel | Alimentación de cámara | Resultado | Tiempo hasta leer | Indicador verde |
 |---|---|---|---|---|
-| 1× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,76 s | Sí, capturado |
-| 1,5× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,64 s | Sí, capturado |
-| 2× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,79 s | Sí, capturado |
-| 2× | Cámara centrada y 10 % más lejos (`centrada_0.9`) | ✅ `JTC000282490061` | 0,64 s | Sí, capturado |
+| 1× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,74 s | Sí, capturado |
+| 1,5× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,62 s | Sí, capturado |
+| 2× | Foto completa 1200 × 1600 | ✅ `JTC000282490061` | 0,67 s | Sí, capturado |
+| 2× | Cámara centrada y 10 % más lejos (`centrada_0.9`) | ✅ `JTC000282490061` | 0,66 s | Sí, capturado |
 
 Tras cada lectura el visor detuvo la cámara, ocultó y limpió el control, y mostró
 el panel con la guía en `#pkg-guia` y las acciones «Registrar paquete»/«Entregar
@@ -152,8 +154,8 @@ La rama actual aplica la corrección B1 en
 `zoomDigitalDeVideo(video) > 1` añade también los radios
 `Math.round(base * 4 * zoom)` y `Math.round(base * 3 * zoom)`. Con esa versión, el
 recorrido completo volvió a ejecutarse y la foto completa **sí lee a 2×**
-(`JTC000282490061` en 0,79 s, con indicador verde capturado), además de 1× y 1,5×.
-La lectura con cámara centrada 0,9 a 2× también sigue funcionando (0,64 s).
+(`JTC000282490061` en 0,67 s, con indicador verde capturado), además de 1× y 1,5×.
+La lectura con cámara centrada 0,9 a 2× también sigue funcionando (0,66 s).
 
 El recorrido se repitió tras los ajustes de revisión (`zoomDigitalAplicable`
 capturado una vez por cuadro y paso del `zoomRecorte` a `capturarRoi`/
@@ -163,8 +165,11 @@ lectura del nivel desde `.camara-contenedor[data-zoom-nivel]` validada contra
 `BarcodeDetector`, etiquetas ARIA digitales y radio con zoom; encuadre tras
 `prepararCuadro()`, `RADIO_MAXIMO=128`, lectura unificada con `detectarEnFuente()`
 y canvas capturado antes del `await`, sin trabajo de DOM repetido en zoom digital
-ni caja en modo nativo) con los mismos resultados de lectura, píldora, doble clic,
-limpieza y cero errores de consola.
+ni caja en modo nativo; caja como única fuente de `data-zoom-nivel`/`data-zoom-niveles`
+sin `data-zoom-digital` en el video, `.camara-contenedor` con `overflow: hidden`,
+`estado.intentos` homogeneizado, errores del detector reportados y validación de
+sesión/video al aplicar nivel digital) con los mismos resultados de lectura, píldora,
+doble clic, limpieza y cero errores de consola.
 
 En todos los casos el visor detuvo la cámara, ocultó y limpió el control, y mostró
 el panel con la guía en `#pkg-guia` y las acciones «Registrar paquete»/«Entregar
