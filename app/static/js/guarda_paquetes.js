@@ -104,6 +104,7 @@ function detenerCamaraGuia() {
   ocultarZoomCamara("#reader-guia");
   if (guiaTimer) { clearInterval(guiaTimer); guiaTimer = null; }
   guiaDetector = null;
+  if (guiaLector) guiaLector.liberar();
   guiaLector = null;
   if (guiaStream) {
     guiaStream.getTracks().forEach(track => track.stop());
@@ -309,12 +310,11 @@ async function iniciarCamaraGuia() {
       alert("Este navegador no soporta códigos de barras 1D. Digita el número de guía.");
       return;
     }
-    guiaDetector = new BarcodeDetector({formats: formatos});
     if (!window.EscaneoBarras) {
-      guiaDetector = null;
       alert("No se pudo cargar el lector de códigos de barras. Digita el número de guía.");
       return;
     }
+    guiaDetector = new BarcodeDetector({formats: formatos});
     guiaStream = await navigator.mediaDevices.getUserMedia({
       video: {facingMode: "environment", width: {ideal: 1920}, height: {ideal: 1080}},
       audio: false,
@@ -336,7 +336,12 @@ async function iniciarCamaraGuia() {
     guiaTimer = setInterval(async () => {
       const lector = guiaLector;
       if (!lector || video.readyState < 2) return;
-      const valor = await lector.detectar();
+      let valor = null;
+      try {
+        valor = await lector.detectar();
+      } catch (err) {
+        console.error("escaneo de guía:", err);
+      }
       if (valor && guiaLector === lector) mostrarOpcionesGuia(valor, {desdeCamara: true});
     }, 150);
   } catch (err) {

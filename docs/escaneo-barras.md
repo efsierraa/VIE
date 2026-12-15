@@ -62,24 +62,32 @@ flowchart LR
 6. **Detección**: cada variante se escribe en el canvas como imagen gris o binaria y se
    pasa a `detector.detect(canvas)`. El primer `rawValue` no vacío gana.
 
-El estado del lector —canvas, buffers, variante actual, marca de tiempo y contadores— vive
-en el objeto `estado` que devuelve `EscaneoBarras.crearLector()`. No hay estado compartido
-entre páginas ni variables globales mutables.
+El canvas se reutiliza cuando cambia el tamaño del video: se ajustan `width` y `height` y se
+conservan los buffers, que solo se recrean con las dimensiones nuevas. Al detener la cámara,
+`guarda_paquetes.js` llama `liberar()` para soltar el canvas, el contexto y los cinco arreglos
+de píxeles más la imagen integral. El estado interno no se expone mutable; el lector ofrece
+una copia de solo lectura con `diagnostico()`.
 
 ## Interfaz del módulo
 
 ```js
 const lector = window.EscaneoBarras.crearLector({video, detector});
 const guia = await lector.detectar(); // string o null
+const diagnostico = lector.diagnostico(); // copia congelada del estado
+lector.liberar(); // suelta canvas y buffers al cerrar la cámara
 ```
 
-`detectar()` no lanza hacia el llamador: si el detector falla, registra el error una sola
-vez con `console.error`, devuelve `null` y la cámara sigue abierta. Si hay una detección en
-curso, las llamadas siguientes se saltan para no apilar trabajo.
+`detectar()` no lanza hacia el llamador: si el detector falla, guarda el último error en
+`diagnostico().ultimoError`, registra como máximo un `console.error` cada 5 segundos,
+devuelve `null` y la cámara sigue abierta. Acepta tanto arreglos normales de resultados como
+resultados con forma inesperada (`null`, elementos vacíos o sin `rawValue`), y toma el primer
+`rawValue` no vacío. Si hay una detección en curso, las llamadas siguientes se saltan para no
+apilar trabajo.
 
 `window.EscaneoBarras.utilidades` expone las funciones puras de imagen
-(`aGrises`, `estirarContraste`, `enfocar`, `suavizarVertical`, `umbralAdaptativo`,
-`umbralOtsu`) para las pruebas de píxeles sintéticos de `tests/test_escaneo_barras.py`.
+(`aGrises`, `canalAImagenData`, `estirarContraste`, `enfocar`, `primerCodigo`,
+`suavizarVertical`, `umbralAdaptativo`, `umbralOtsu`) para las pruebas de píxeles sintéticos de
+`tests/test_escaneo_barras.py`.
 
 ## Límites
 

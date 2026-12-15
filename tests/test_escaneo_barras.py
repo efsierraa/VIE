@@ -41,6 +41,9 @@ const centro = new Uint8Array(9);
 centro[4] = 100;
 const enfoque = Array.from(u.enfocar(centro, 3, 3));
 const suavizado = Array.from(u.suavizarVertical(Uint8Array.from([0, 100, 0]), 1, 3));
+const rgba = Array.from(u.canalAImagenData(Uint8Array.from([10, 20]), new Uint8ClampedArray(8)));
+const codigo = u.primerCodigo([null, {rawValue: ""}, {rawValue: "GUIA-X"}]);
+const codigoInvalido = u.primerCodigo(null);
 
 process.stdout.write(JSON.stringify({
   crearLector: typeof api.crearLector,
@@ -52,6 +55,9 @@ process.stdout.write(JSON.stringify({
   otsu,
   enfoque,
   suavizado,
+  rgba,
+  codigo,
+  codigoInvalido,
 }));
 """
 
@@ -82,6 +88,9 @@ def test_mejora_de_imagen_para_codigos_de_barras():
     assert datos["enfoque"][4] == 255
     assert datos["enfoque"][0] == 0
     assert datos["suavizado"] == [25, 50, 25]
+    assert datos["rgba"] == [10, 10, 10, 255, 20, 20, 20, 255]
+    assert datos["codigo"] == "GUIA-X"
+    assert datos["codigoInvalido"] is None
 
 
 SCRIPT_LECTOR = r"""
@@ -89,6 +98,7 @@ global.window = {};
 let dibujos = 0;
 let puts = 0;
 let detectCanvas = 0;
+let creaciones = 0;
 const contexto = {
   imageSmoothingEnabled: false,
   imageSmoothingQuality: "",
@@ -102,7 +112,7 @@ const contexto = {
   putImageData() { puts += 1; },
 };
 const canvas = {width: 0, height: 0, getContext() { return contexto; }};
-global.document = {createElement() { return canvas; }};
+global.document = {createElement() { creaciones += 1; return canvas; }};
 require('./app/static/js/escaneo_barras.js');
 const video = {videoWidth: 640, videoHeight: 480};
 const detectorMejora = {
@@ -122,19 +132,34 @@ const detectorCrudo = {
     msEntreMejoras: 0,
   });
   const mejorada = await lector.detectar();
+  const inicial = lector.diagnostico();
+  video.videoWidth = 1280;
+  video.videoHeight = 720;
+  const segunda = await lector.detectar();
   const crudo = await window.EscaneoBarras.crearLector({
     video,
     detector: detectorCrudo,
   }).detectar();
+  const final = lector.diagnostico();
+  lector.liberar();
+  const liberado = lector.diagnostico();
   process.stdout.write(JSON.stringify({
     mejorada,
+    segunda,
     crudo,
     dibujos,
     puts,
     detectCanvas,
+    creaciones,
     ancho: canvas.width,
     alto: canvas.height,
-    aciertos: lector.estado.aciertosMejorados,
+    anchoInicial: inicial.ancho,
+    altoInicial: inicial.alto,
+    aciertos: final.aciertosMejorados,
+    intentos: final.intentosMejorados,
+    liberadoAncho: liberado.ancho,
+    liberadoAlto: liberado.alto,
+    liberadoOcupado: liberado.ocupado,
   }));
 })();
 """
@@ -147,12 +172,20 @@ def test_lector_usa_cuadro_crudo_y_cae_a_variantes_mejoradas():
     datos = json.loads(r.stdout)
     assert datos["crudo"] == "GUIA-CRUDO"
     assert datos["mejorada"] == "GUIA-MEJORADA"
-    assert datos["dibujos"] == 1
-    assert datos["puts"] == 1
-    assert datos["detectCanvas"] == 1
+    assert datos["segunda"] == "GUIA-MEJORADA"
+    assert datos["dibujos"] == 2
+    assert datos["puts"] == 2
+    assert datos["detectCanvas"] == 2
+    assert datos["creaciones"] == 1
     assert datos["ancho"] == 1280
-    assert datos["alto"] == 960
-    assert datos["aciertos"] == 1
+    assert datos["alto"] == 720
+    assert datos["anchoInicial"] == 1280
+    assert datos["altoInicial"] == 960
+    assert datos["aciertos"] == 2
+    assert datos["intentos"] == 2
+    assert datos["liberadoAncho"] == 0
+    assert datos["liberadoAlto"] == 0
+    assert datos["liberadoOcupado"] is False
 
 
 def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):
@@ -163,3 +196,4 @@ def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):
     js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
     assert "EscaneoBarras.crearLector" in js
     assert "lector.detectar()" in js
+    assert "guiaLector.liberar()" in js

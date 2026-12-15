@@ -167,6 +167,27 @@
     };
   }
 
+  function canalAImagenData(canal, destino) {
+    for (let i = 0, j = 0; i < canal.length; i += 1, j += 4) {
+      const valor = canal[i];
+      destino[j] = valor;
+      destino[j + 1] = valor;
+      destino[j + 2] = valor;
+      destino[j + 3] = 255;
+    }
+    return destino;
+  }
+
+  function primerCodigo(resultados) {
+    if (!Array.isArray(resultados)) return null;
+    for (const resultado of resultados) {
+      if (resultado && typeof resultado.rawValue === "string" && resultado.rawValue) {
+        return resultado.rawValue;
+      }
+    }
+    return null;
+  }
+
   function crearLector({
     video,
     detector,
@@ -194,9 +215,41 @@
       variante: 0,
       ocupado: false,
       ultimaMejora: 0,
-      errorRegistrado: false,
+      ultimoError: null,
+      ultimaAlertaError: 0,
+      intentosMejorados: 0,
       aciertosMejorados: 0,
     };
+
+    function liberarBuffers() {
+      estado.grises = null;
+      estado.contraste = null;
+      estado.enfoque = null;
+      estado.suavizado = null;
+      estado.binaria = null;
+      estado.integral = null;
+      estado.imagen = null;
+    }
+
+    function liberar() {
+      estado.canvas = null;
+      estado.contexto = null;
+      estado.ancho = 0;
+      estado.alto = 0;
+      estado.variante = 0;
+      estado.ultimaMejora = 0;
+      estado.ultimoError = null;
+      estado.ultimaAlertaError = 0;
+      liberarBuffers();
+    }
+
+    function registrarError(err) {
+      estado.ultimoError = err && err.message ? err.message : String(err);
+      const ahora = Date.now();
+      if (estado.ultimaAlertaError && ahora - estado.ultimaAlertaError < 5000) return;
+      console.error("escaneo de guías:", err);
+      estado.ultimaAlertaError = ahora;
+    }
 
     function prepararCuadro() {
       const dimensiones = dimensionesCuadro(video, estado.maxAncho, estado.maxAlto);
@@ -209,14 +262,14 @@
       ) {
         return true;
       }
+      if (!estado.canvas) estado.canvas = document.createElement("canvas");
+      estado.canvas.width = dimensiones.ancho;
+      estado.canvas.height = dimensiones.alto;
       estado.ancho = dimensiones.ancho;
       estado.alto = dimensiones.alto;
-      estado.canvas = document.createElement("canvas");
-      estado.canvas.width = estado.ancho;
-      estado.canvas.height = estado.alto;
       estado.contexto = estado.canvas.getContext("2d", {willReadFrequently: true});
       if (!estado.contexto) {
-        estado.canvas = null;
+        liberar();
         return false;
       }
       estado.contexto.imageSmoothingEnabled = true;
@@ -233,81 +286,95 @@
     }
 
     async function probarVariante() {
-      estado.contexto.drawImage(video, 0, 0, estado.ancho, estado.alto);
-      const capturada = estado.contexto.getImageData(0, 0, estado.ancho, estado.alto);
-      aGrises(capturada, estado.grises);
-      estirarContraste(estado.grises, estado.contraste);
-      const tipo = estado.variante % 4;
-      estado.variante = (estado.variante + 1) % 4;
-      let canal;
-      if (tipo === 0) {
-        enfocar(estado.contraste, estado.ancho, estado.alto, estado.enfoque);
-        canal = estado.enfoque;
-      } else if (tipo === 1) {
-        umbralAdaptativo(estado.contraste, estado.ancho, estado.alto, estado.binaria, estado.integral);
-        canal = estado.binaria;
-      } else if (tipo === 2) {
-        umbralOtsu(estado.contraste, estado.ancho, estado.alto, estado.binaria);
-        canal = estado.binaria;
-      } else {
-        suavizarVertical(estado.contraste, estado.ancho, estado.alto, estado.suavizado);
-        umbralAdaptativo(
-          estado.suavizado,
-          estado.ancho,
-          estado.alto,
-          estado.binaria,
-          estado.integral,
-        );
-        canal = estado.binaria;
+      const tipo = estado.variante;
+      estado.intentosMejorados += 1;
+      try {
+        estado.contexto.drawImage(video, 0, 0, estado.ancho, estado.alto);
+        const capturada = estado.contexto.getImageData(0, 0, estado.ancho, estado.alto);
+        aGrises(capturada, estado.grises);
+        estirarContraste(estado.grises, estado.contraste);
+        let canal;
+        if (tipo === 0) {
+          enfocar(estado.contraste, estado.ancho, estado.alto, estado.enfoque);
+          canal = estado.enfoque;
+        } else if (tipo === 1) {
+          umbralAdaptativo(
+            estado.contraste,
+            estado.ancho,
+            estado.alto,
+            estado.binaria,
+            estado.integral,
+          );
+          canal = estado.binaria;
+        } else if (tipo === 2) {
+          umbralOtsu(estado.contraste, estado.ancho, estado.alto, estado.binaria);
+          canal = estado.binaria;
+        } else {
+          suavizarVertical(estado.contraste, estado.ancho, estado.alto, estado.suavizado);
+          umbralAdaptativo(
+            estado.suavizado,
+            estado.ancho,
+            estado.alto,
+            estado.binaria,
+            estado.integral,
+          );
+          canal = estado.binaria;
+        }
+        canalAImagenData(canal, estado.imagen.data);
+        estado.contexto.putImageData(estado.imagen, 0, 0);
+        const valor = primerCodigo(await detector.detect(estado.canvas));
+        if (valor) {
+          estado.aciertosMejorados += 1;
+          return valor;
+        }
+        return null;
+      } finally {
+        estado.variante = (tipo + 1) % 4;
       }
-      const destino = estado.imagen.data;
-      for (let i = 0, j = 0; i < canal.length; i += 1, j += 4) {
-        const valor = canal[i];
-        destino[j] = valor;
-        destino[j + 1] = valor;
-        destino[j + 2] = valor;
-        destino[j + 3] = 255;
-      }
-      estado.contexto.putImageData(estado.imagen, 0, 0);
-      const codigos = await detector.detect(estado.canvas);
-      if (codigos.length && codigos[0].rawValue) {
-        estado.aciertosMejorados += 1;
-        return codigos[0].rawValue;
-      }
-      return null;
     }
 
     async function detectar() {
       if (!detector || estado.ocupado) return null;
       estado.ocupado = true;
       try {
-        const crudos = await detector.detect(video);
-        if (crudos.length && crudos[0].rawValue) return crudos[0].rawValue;
+        const crudo = primerCodigo(await detector.detect(video));
+        if (crudo) return crudo;
         const ahora = Date.now();
         if (ahora - estado.ultimaMejora < estado.msEntreMejoras) return null;
         estado.ultimaMejora = ahora;
         if (!prepararCuadro()) return null;
         return await probarVariante();
       } catch (err) {
-        if (!estado.errorRegistrado) {
-          console.error("escaneo de guías:", err);
-          estado.errorRegistrado = true;
-        }
+        registrarError(err);
         return null;
       } finally {
         estado.ocupado = false;
       }
     }
 
-    return { estado, detectar };
+    function diagnostico() {
+      return Object.freeze({
+        ancho: estado.ancho,
+        alto: estado.alto,
+        variante: estado.variante,
+        ocupado: estado.ocupado,
+        ultimoError: estado.ultimoError,
+        intentosMejorados: estado.intentosMejorados,
+        aciertosMejorados: estado.aciertosMejorados,
+      });
+    }
+
+    return { detectar, diagnostico, liberar };
   }
 
   const api = {
     crearLector,
     utilidades: Object.freeze({
       aGrises,
+      canalAImagenData,
       estirarContraste,
       enfocar,
+      primerCodigo,
       suavizarVertical,
       umbralAdaptativo,
       umbralOtsu,
