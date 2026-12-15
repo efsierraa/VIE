@@ -2,7 +2,7 @@
 
 Revisión de `/guarda` y `/guarda/paquetes` a 1100 × 900 en Chromium headless (Chrome 159) sobre la rama `efsierraa/selector-camara`, con simulación de dos cámaras y de los estados de permisos. No se modificó código de la aplicación; solo se crearon archivos en `ignored/qa-config-camara/` y este reporte con sus capturas en `docs/qa/selector-camara-164/escritorio-*.png`.
 
-Esta es la corrida final tras las correcciones de B1, B2, B3 y la decisión de producto sobre O1. Se ejecutó contra `app/static/js/porteria.js` con fecha de modificación 14:40:20.
+Esta es la corrida final tras las correcciones de B1, B2, B3 y la decisión de producto sobre O1. Se ejecutó contra el commit `c72134f` (`fix(porteria): atiende revisión del selector de cámara`), con `app/static/js/porteria.js` de fecha 14:55:52. Se regeneraron las capturas y `ignored/qa-config-camara/resultados.json` con esta revisión.
 
 ## Metodología
 
@@ -14,6 +14,7 @@ Esta es la corrida final tras las correcciones de B1, B2, B3 y la decisión de p
   - Para los visores llama al `getUserMedia` original con `{video: true}` (stream falso de Chrome) cuando la restricción pasa; los fallos simulados rechazan antes.
   - Las etiquetas vacías, los `deviceId` vacíos, la ausencia de cámaras, el error de enumeración y `navigator.mediaDevices` ausente se controlan con un estado en `localStorage` (`__qa_cam_state`).
 - **Script**: `ignored/qa-config-camara/run_qa.py` (resultados completos en `ignored/qa-config-camara/resultados.json`). Los clics de menú, diálogo y botones se hicieron con eventos de ratón/CDP donde importaba el foco o el cierre por backdrop; el resto con `element.click()` y esperas explícitas.
+- **Verificación específica de `c72134f`**: los avisos y el botón «Permitir cámara» se muestran/ocultan solo con el atributo `hidden` y siguen siendo visibles cuando corresponde (`#aviso-camara`, `#config-camara-aviso`, `#config-camara-permitir`); en fallo total de cámara QR, el botón «Iniciar cámara» queda habilitado, la ✕ de detener permanece oculta y no se publica un escáner inválido; el foco vuelve al FAB `#menu-toggle` al cerrar el diálogo (el disparador queda oculto al cerrarse el menú); el reintento de QR conserva el `deviceId` capturado una sola vez al inicio.
 - **Alcance de la simulación**: `Html5Qrcode.start` no se sustituyó; se observaron las restricciones que la librería real 2.3.8 pasa a `navigator.mediaDevices.getUserMedia`. El estado sin API se reprodujo eliminando `navigator.mediaDevices` antes de cargar la página (equivalente a un contexto no seguro; no se levantó un origen HTTP no seguro real). No se probaron cámaras físicas.
 
 ## Resultados
@@ -95,4 +96,4 @@ Todas en `docs/qa/selector-camara-164/` a 1100 × 900:
 
 ## Conclusión
 
-**100/100 comprobaciones en verde.** B1, B2 y B3 están corregidos y verificados; O1 queda cerrado con la decisión de mantener Guardar deshabilitado en los estados sin enumeración para no perder la preferencia guardada, ofreciendo «Reintentar». El selector de cámara, la persistencia, el respaldo de los tres visores, los estados de permiso y la accesibilidad del diálogo cumplen lo esperado en escritorio, sin regresiones observadas.
+**100/100 comprobaciones en verde contra `c72134f`.** B1, B2 y B3 están corregidos y verificados; O1 queda cerrado con la decisión de mantener Guardar deshabilitado en los estados sin enumeración para no perder la preferencia guardada, ofreciendo «Reintentar». El selector de cámara, la persistencia, el respaldo de los tres visores, los estados de permiso, la limpieza de escáneres fallidos y la accesibilidad del diálogo cumplen lo esperado en escritorio, sin regresiones observadas.

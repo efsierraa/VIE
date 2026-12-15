@@ -2,9 +2,14 @@
 
 Comprobación funcional, táctil y de teclado del menú **Configuración de cámara** en
 `/guarda` y `/guarda/paquetes` a **390 × 844 CSS** (DPR 2, emulación móvil y táctil de
-Chromium). Tercera pasada ejecutada el 2026-12-15 sobre el código actual, con las
-correcciones de los hallazgos móviles y de las dos regresiones A/B; se revisó de nuevo la
-apariencia de las capturas afectadas.
+Chromium). Cuarta pasada ejecutada el 2026-12-15 sobre el commit `c72134f`
+(`fix(porteria): atiende revisión del selector de cámara`), con las correcciones de los
+hallazgos móviles y de las dos regresiones A/B; se revisó de nuevo la apariencia de las
+capturas afectadas. Esta pasada confirma que los recorridos y hallazgos anteriores se
+mantienen: el uso unificado de `hidden` no altera la visibilidad ni el layout, la
+validación de generación/diálogo tras `getUserMedia` no cambia los estados de permiso y
+el foco vuelve al FAB al cerrar el diálogo (el disparador es la entrada del menú, que ya
+está oculta cuando se cierra el diálogo).
 
 ## Entorno de la prueba
 
@@ -196,7 +201,7 @@ Todas a 390 × 844 CSS (archivos 780 × 1688 px por DPR 2).
 - Script reproducible: `ignored/qa-config-camara/qa_movil.py` (recorrido principal y
   capturas) y `ignored/qa-config-camara/qa_extra.py` (foco/Tab/contexto seguro, estilos,
   error con preferencia guardada y captura del foco del FAB).
-- Resultados crudos (tercera pasada): `ignored/qa-config-camara/movil-resultados.json` y
+- Resultados crudos (cuarta pasada): `ignored/qa-config-camara/movil-resultados.json` y
   `ignored/qa-config-camara/movil-extra.json`.
 - Copia de base usada: `ignored/qa-config-camara/vie_qa.db` (descartable; no es la
   `vie_qa.db` de la raíz).
