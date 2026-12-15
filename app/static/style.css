@@ -498,6 +498,7 @@ dialog.dialogo-entrega .row { margin-top: 1rem; }
 /* Configuración de cámara: diálogo nativo abierto desde el menú flotante. */
 dialog.dialogo-camara {
   width: min(calc(100vw - 2rem), 28rem);
+  max-width: 100%;
   margin: auto;
   max-height: calc(100vh - 2rem);
   overflow-y: auto;

@@ -246,12 +246,14 @@ async function cargarCamarasConfig(trasPermiso = false) {
   if (generacion !== generacionCamaras || !dialogo.open) return;
   const info = pintarListaCamaras(camaras);
   const faltaPermiso = !info.hayDispositivos || info.hayEtiquetasVacias;
-  if (permitir && faltaPermiso && !(trasPermiso && !info.hayDispositivos)) {
-    permitir.hidden = false;
-  } else if (permitir && trasPermiso && !info.hayDispositivos) {
-    permitir.textContent = "Reintentar";
-    permitir.dataset.accion = "reintentar";
-    permitir.hidden = false;
+  if (permitir) {
+    if (trasPermiso && !info.hayDispositivos) {
+      permitir.textContent = "Reintentar";
+      permitir.dataset.accion = "reintentar";
+      permitir.hidden = false;
+    } else if (faltaPermiso) {
+      permitir.hidden = false;
+    }
   }
   if (!info.hayDispositivos) {
     estadoConfigCamara(trasPermiso
@@ -376,6 +378,7 @@ function inicializarConfiguracionCamara() {
     dialogo.addEventListener("close", () => {
       generacionCamaras += 1;
       dialogo.dataset.focoListo = "0";
+      if (form) form.setAttribute("aria-busy", "false");
       const disparador = ultimoDisparadorCamara;
       ultimoDisparadorCamara = null;
       if (disparador && disparador.isConnected && disparador.getClientRects().length > 0) {
