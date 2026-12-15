@@ -132,7 +132,11 @@ function calcularNivelesZoom(cap, base) {
 
 function mostrarValorZoom(control, valor) {
   const salida = control.querySelector(".zoom-valor");
-  if (salida) salida.textContent = formatearNivelZoom(valor);
+  if (!salida) return;
+  const texto = formatearNivelZoom(valor);
+  const etiqueta = "Zoom actual: " + texto;
+  if (salida.textContent !== texto) salida.textContent = texto;
+  if (salida.getAttribute("aria-label") !== etiqueta) salida.setAttribute("aria-label", etiqueta);
 }
 
 function mostrarEstadoZoom(control, texto) {
@@ -169,8 +173,7 @@ function ocultarControlZoom(control) {
   delete control.dataset.aplicando;
   delete control.dataset.error;
   delete control.dataset.sesion;
-  const salida = control.querySelector(".zoom-valor");
-  if (salida) salida.textContent = "1×";
+  mostrarValorZoom(control, 1);
   mostrarEstadoZoom(control, "");
   control.querySelectorAll(".zoom-btn").forEach(boton => { boton.disabled = true; });
   limpiarToqueZoom(control.closest(".camara-contenedor"));
@@ -285,8 +288,12 @@ function eventoIgnoradoZoom(event) {
     Boolean(event.target.closest("button, a, input, select, textarea, .zoom-camara, .cerrar-camara"));
 }
 
+function hayZoomVisible() {
+  return Boolean(document.querySelector("[data-zoom-camara]:not(.hidden):not([hidden])"));
+}
+
 function manejarPointerUpZoom(event) {
-  if (event.pointerType === "mouse" || event.isPrimary === false) return;
+  if (event.pointerType === "mouse" || event.isPrimary === false || !hayZoomVisible()) return;
   const caja = event.target instanceof Element ? event.target.closest(".camara-contenedor") : null;
   if (!caja) return;
   const control = caja.querySelector("[data-zoom-camara]");
@@ -315,6 +322,7 @@ function manejarPointerUpZoom(event) {
 }
 
 function manejarDblclickZoom(event) {
+  if (!hayZoomVisible()) return;
   const caja = event.target instanceof Element ? event.target.closest(".camara-contenedor") : null;
   if (!caja) return;
   const control = caja.querySelector("[data-zoom-camara]");
@@ -338,9 +346,10 @@ document.addEventListener("dblclick", manejarDblclickZoom);
 // El llamador deja su estado de escáner en null. stop() puede quedarse pendiente si
 // el escáner estaba pausado: se espera un segundo y, si no resolvió, se libera el video.
 async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
-  ocultarZoomCamara(contenedor);
   const detener = resolverElemento(btnDetener);
   const abrir = resolverElemento(btnAbrir);
+  const visorZoom = resolverElemento(contenedor) || detener;
+  if (visorZoom) ocultarZoomCamara(visorZoom);
   if (detener) detener.classList.add("hidden");
   if (abrir) abrir.disabled = false;
   if (!scanner) return;

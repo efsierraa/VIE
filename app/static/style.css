@@ -143,10 +143,12 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 .cerrar-camara:hover { background: var(--error); }
 
 /* Zoom de cámara: píldora discreta sobre la banda inferior del video.
-   Con bottom 4 px y botones de 44 px el borde superior queda a 48 px del pie;
-   en el video 4:3 medido (243/255 px de alto) el marco de guía (22 % inferior)
-   queda 5,5/8,1 px por debajo. Por debajo de ~218 px de alto la píldora de
-   44 px no cabe fuera del marco. */
+   Se ancla a .camara-contenedor porque html5-qrcode reescribe #reader y el
+   control no puede vivir dentro del lector; el contenedor mide lo mismo que
+   el visor. Con bottom 4 px y botones de 44 px el borde superior queda a
+   48 px del pie; en el video 4:3 medido (243/255 px de alto) el marco de guía
+   (22 % inferior) queda 5,5/8,1 px por debajo. Por debajo de ~218 px de alto
+   la píldora de 44 px no cabe fuera del marco. */
 .zoom-camara {
   position: absolute;
   left: 50%;

@@ -94,9 +94,10 @@ toque no active el zoom de la página.
 
 El control se oculta y se limpia en los mismos puntos en que se cierra la cámara:
 
-- `cerrarEscaner()` llama a `ocultarZoomCamara(contenedor)` antes de detener el escáner o
-  liberar el video. Cubre el botón `✕`, un acierto de escaneo, un error terminal, un fallo
-  de arranque y el reemplazo del nodo `#reader`/`#reader-pkg` por su clon.
+- `cerrarEscaner()` llama a `ocultarZoomCamara()` antes de detener el escáner o liberar el
+  video, con el contenedor del visor o, si no llega, con el botón `✕` como respaldo. Cubre
+  el botón `✕`, un acierto de escaneo, un error terminal, un fallo de arranque y el
+  reemplazo del nodo `#reader`/`#reader-pkg` por su clon.
 - `detenerCamaraGuia()` llama a `ocultarZoomCamara("#reader-guia")` antes de limpiar el
   `<video>` y detener las pistas. Cubre el botón `✕`, una guía detectada, el cambio de guía
   y `pagehide`.
