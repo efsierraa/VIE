@@ -298,13 +298,14 @@ function inicializarConfiguracionCamara() {
     const form = document.getElementById("config-camara-form");
     const select = document.getElementById("config-camara-select");
     const permitir = document.getElementById("config-camara-permitir");
+    const guardar = document.getElementById("config-camara-guardar");
     if (cerrar) cerrar.addEventListener("click", () => dialogo.close());
     if (cancelar) cancelar.addEventListener("click", () => dialogo.close());
     if (select) select.addEventListener("change", () => avisoConfigCamara(""));
     if (form) {
       form.addEventListener("submit", (e) => {
         e.preventDefault();
-        if (!select || select.disabled || form.getAttribute("aria-busy") === "true") return;
+        if (!select || select.disabled || (guardar && guardar.disabled) || form.getAttribute("aria-busy") === "true") return;
         if (!guardarCamaraSeleccionada(select.value)) {
           avisoConfigCamara("No se pudo guardar la preferencia en este navegador.", true);
           return;
