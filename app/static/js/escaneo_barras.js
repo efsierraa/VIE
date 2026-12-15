@@ -387,20 +387,29 @@
   // El zoom digital vive en la caja del visor: `data-zoom-niveles` es la lista
   // que publica porteria.js y `data-zoom-nivel` el nivel vigente. Solo se acepta
   // un nivel de esa lista; sin valor o con 1 se decodifica el cuadro completo.
+  let cacheNivelesTexto = null;
+  let cacheNiveles = null;
+  let ultimoTextoNivelesConError = null;
   function zoomDigitalDeVideo(video) {
     if (!video || typeof video.closest !== "function") return 1;
     const caja = video.closest(".camara-contenedor");
     if (!caja || !caja.dataset) return 1;
     const valor = Number(caja.dataset.zoomNivel);
     if (!Number.isFinite(valor) || valor <= 1) return 1;
-    let niveles;
-    try {
-      niveles = JSON.parse(caja.dataset.zoomNiveles || "[]");
-    } catch (err) {
-      console.error("niveles de zoom digital:", err);
-      return 1;
+    const texto = caja.dataset.zoomNiveles || "[]";
+    if (texto !== cacheNivelesTexto) {
+      try {
+        cacheNiveles = JSON.parse(texto);
+      } catch (err) {
+        cacheNiveles = null;
+        if (texto !== ultimoTextoNivelesConError) {
+          console.error("niveles de zoom digital:", err);
+          ultimoTextoNivelesConError = texto;
+        }
+      }
+      cacheNivelesTexto = texto;
     }
-    return Array.isArray(niveles) && niveles.includes(valor) ? valor : 1;
+    return Array.isArray(cacheNiveles) && cacheNiveles.includes(valor) ? valor : 1;
   }
 
   function encuadreDigital(video, zoom) {
@@ -828,6 +837,11 @@
           return respuesta;
         }
         if (!prepararCuadro()) {
+          if (tieneDetector && zoomRecorte > 1) {
+            const lectura = await detectarEnFuente(video, generacion, respuesta);
+            if (lectura.cancelado) return respuesta;
+            if (lectura.crudo) return entregarLecturaDirecta(lectura.crudo, respuesta);
+          }
           if (estado.ultimoError) {
             respuesta.error = estado.ultimoError;
             respuesta.motivo = "error";
@@ -876,7 +890,7 @@
         // con confirmando=false (la página lo muestra en rojo) y la vigencia
         // de 2 s desde `visto` decide cuándo descartarlo.
         if (!vigente) estado.candidato = null;
-        if (estado.ultimoError) {
+        if (estado.ultimoError && respuesta.motivo === "sin-lectura") {
           respuesta.error = estado.ultimoError;
           respuesta.motivo = "error";
         }

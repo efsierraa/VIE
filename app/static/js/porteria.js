@@ -234,9 +234,12 @@ function ocultarZoomCamara(visor) {
 
 function mostrarControlZoom(control, caja, modo, niveles, nivelInicialNativo = null) {
   if (!Array.isArray(niveles) || !niveles.length) return;
-  const nivelInicial = modo === "digital"
-    ? (niveles.includes(1) ? 1 : niveles[0])
-    : (niveles.includes(nivelInicialNativo) ? nivelInicialNativo : niveles[0]);
+  let nivelInicial = niveles[0];
+  if (modo === "digital") {
+    nivelInicial = niveles.includes(1) ? 1 : niveles[0];
+  } else if (niveles.includes(nivelInicialNativo)) {
+    nivelInicial = nivelInicialNativo;
+  }
   const indiceInicial = Math.max(0, niveles.indexOf(nivelInicial));
   control.dataset.modo = modo;
   control.dataset.niveles = JSON.stringify(niveles);
@@ -281,7 +284,6 @@ function activarZoomCamara(visor) {
       if (zoom.max > base) {
         const niveles = calcularNivelesZoom(zoom, base);
         if (niveles.length >= 2) {
-          limpiarZoomDigitalCaja(caja);
           mostrarControlZoom(control, caja, "nativo", niveles, base);
           return;
         }
