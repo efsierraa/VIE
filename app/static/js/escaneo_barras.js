@@ -228,7 +228,7 @@
       ocupado: false,
       ultimaMejora: 0,
       ultimoError: null,
-      ultimaAlertaError: 0,
+      ultimaAlertaError: null,
       intentosMejorados: 0,
       aciertosMejorados: 0,
       llamadasOmitidas: 0,
@@ -258,7 +258,9 @@
     function registrarError(err) {
       estado.ultimoError = err && err.message ? err.message : String(err);
       const ahora = Date.now();
-      if (estado.ultimaAlertaError && ahora - estado.ultimaAlertaError < 5000) return;
+      if (estado.ultimaAlertaError !== null && ahora - estado.ultimaAlertaError < 5000) {
+        return;
+      }
       console.error("escaneo de guías:", err);
       estado.ultimaAlertaError = ahora;
     }
@@ -359,6 +361,7 @@
           estado.aciertosMejorados += 1;
           return valor;
         }
+        if (Date.now() - inicio >= PRESUPUESTO_MS) break;
       }
       return null;
     }
@@ -377,6 +380,10 @@
         motivo: "sin-lectura",
       };
       try {
+        if (!video.videoWidth || !video.videoHeight || video.readyState < 2) {
+          respuesta.motivo = "video-no-listo";
+          return respuesta;
+        }
         let crudo = null;
         try {
           crudo = primerCodigo(await detector.detect(video));
@@ -399,10 +406,6 @@
         }
         const ahora = Date.now();
         if (ahora - estado.ultimaMejora < estado.msEntreMejoras) return respuesta;
-        if (!video.videoWidth || !video.videoHeight) {
-          respuesta.motivo = "video-no-listo";
-          return respuesta;
-        }
         if (!prepararCuadro()) {
           respuesta.motivo = "sin-canvas";
           return respuesta;
@@ -452,6 +455,8 @@
     return { detectar, diagnostico, liberar };
   }
 
+  // `crearLector` es la API de la página; `utilidades` existe para las pruebas
+  // de píxeles sintéticos de tests/test_escaneo_barras.py.
   const api = {
     crearLector,
     utilidades: Object.freeze({

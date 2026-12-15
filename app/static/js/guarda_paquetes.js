@@ -17,8 +17,6 @@ const escanerAcciones = document.getElementById("escaner-acciones");
 const escanerGuiaTexto = document.getElementById("escaner-guia-texto");
 const escanerMensaje = document.getElementById("escaner-mensaje");
 const btnGuiaRegistrarError = document.getElementById("btn-guia-registrar-error");
-const guiaAyuda = document.getElementById("pkg-guia-ayuda");
-const guiaAyudaTexto = guiaAyuda ? guiaAyuda.textContent : "";
 const MAX_GUIA = pkgGuia.hasAttribute("maxlength") && pkgGuia.maxLength > 0 ? pkgGuia.maxLength : 40;
 // Contrato con la plantilla: data-ir debe ser uno de estos valores.
 const ACCION_REGISTRAR = "registrar";
@@ -115,9 +113,7 @@ function detenerCamaraGuia() {
   document.getElementById("btn-detener-camara-guia").classList.add("hidden");
   document.getElementById("btn-cam-guia").disabled = false;
   document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "false");
-  if (guiaAyuda && guiaAyudaTexto && guiaAyuda.textContent !== guiaAyudaTexto) {
-    guiaAyuda.textContent = guiaAyudaTexto;
-  }
+  restaurarAyudaGuia();
 }
 
 function ocultarAvisoGuia() {
@@ -127,11 +123,17 @@ function ocultarAvisoGuia() {
   aviso.textContent = "";  // que aria-describedby no anuncie un error anterior
 }
 
+function restaurarAyudaGuia() {
+  const nodo = document.getElementById("pkg-guia-ayuda");
+  if (nodo && nodo.dataset.textoAyuda) nodo.textContent = nodo.dataset.textoAyuda;
+}
+
 function mostrarErrorMejoraGuia() {
-  if (guiaAyuda) {
-    guiaAyuda.textContent =
-      "El escáner tuvo un problema al mejorar la imagen. Si el código no se lee, digita la guía y pulsa Continuar.";
-  }
+  const nodo = document.getElementById("pkg-guia-ayuda");
+  if (!nodo) return;
+  if (!nodo.dataset.textoAyuda) nodo.dataset.textoAyuda = nodo.textContent;
+  nodo.textContent =
+    "El escáner tuvo un problema al mejorar la imagen. Si el código no se lee, digita la guía y pulsa Continuar.";
 }
 
 function mostrarAvisoGuia(texto) {
@@ -345,14 +347,29 @@ async function iniciarCamaraGuia() {
     document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
     guiaLector = crearLector({video, detector});
     let errorMejoraMostrado = false;
+    let errorInesperado = false;
     guiaTimer = setInterval(async () => {
       const lector = guiaLector;
       if (!lector || video.readyState < 2) return;
-      const resultado = await lector.detectar();
+      let resultado;
+      try {
+        resultado = await lector.detectar();
+      } catch (err) {
+        if (!errorInesperado) {
+          errorInesperado = true;
+          console.error("escaneo de guía:", err);
+        }
+        return;
+      }
       if (guiaLector !== lector) return;
-      if (resultado.error && !errorMejoraMostrado) {
-        errorMejoraMostrado = true;
-        mostrarErrorMejoraGuia();
+      if (resultado.error) {
+        if (!errorMejoraMostrado) {
+          errorMejoraMostrado = true;
+          mostrarErrorMejoraGuia();
+        }
+      } else if (errorMejoraMostrado) {
+        errorMejoraMostrado = false;
+        restaurarAyudaGuia();
       }
       if (resultado.valor) mostrarOpcionesGuia(resultado.valor, {desdeCamara: true});
     }, 150);
