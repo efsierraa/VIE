@@ -84,6 +84,7 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
       }, MS_REINTENTO_CAMARA);
     });
     if (!scanner) return;  // un acierto pudo cerrarla antes de que start() resolviera
+    activarZoomCamara("#reader");
     document.getElementById("btn-cam").disabled = true;
     document.getElementById("btn-detener-camara").classList.remove("hidden");
   } catch (err) {

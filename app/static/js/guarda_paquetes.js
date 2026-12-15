@@ -100,6 +100,7 @@ let guiaDetector = null;
 let guiaTimer = null;
 
 function detenerCamaraGuia() {
+  ocultarZoomCamara("#reader-guia");
   if (guiaTimer) { clearInterval(guiaTimer); guiaTimer = null; }
   guiaDetector = null;
   if (guiaStream) {
@@ -319,6 +320,8 @@ async function iniciarCamaraGuia() {
     cont.innerHTML = "";
     cont.appendChild(video);
     await video.play();
+    if (guiaStream !== video.srcObject || !video.isConnected) return;  // se detuvo durante el await; detenerCamaraGuia ya detuvo la pista
+    activarZoomCamara("#reader-guia");
     document.getElementById("btn-cam-guia").disabled = true;
     document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "true");
     document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
@@ -632,6 +635,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       if (resultado === "ok") enfocarSiguienteEntrega();
     });
     if (!escanerPkg) return;  // un acierto pudo cerrarla antes de que start() resolviera
+    activarZoomCamara("#reader-pkg");
     document.getElementById("btn-cam-pkg").disabled = true;
     document.getElementById("btn-detener-camara-pkg").classList.remove("hidden");
   } catch (err) {

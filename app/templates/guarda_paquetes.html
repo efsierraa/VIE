@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_metodo_entrega.html" import chip_metodo_entrega %}
+{% from "_zoom_camara.html" import zoom_camara %}
 {% block title %}Paquetes — Portería — VIE{% endblock %}
 {% block content %}
 <h1>Paquetes</h1>
@@ -19,6 +20,7 @@
   <div class="camara-contenedor">
     <div id="reader-guia" class="reader"></div>
     <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
+    {{ zoom_camara() }}
   </div>
   <p class="hint">Apunta la cámara al código de barras de la etiqueta. Si no puede, digita la guía y pulsa Continuar.</p>
   <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
@@ -137,6 +139,7 @@
   <div class="camara-contenedor">
     <div id="reader-pkg" class="reader"></div>
     <button id="btn-detener-camara-pkg" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
+    {{ zoom_camara() }}
   </div>
   <div class="row">
     <button id="btn-cam-pkg" type="button">Iniciar cámara</button>
