@@ -96,13 +96,21 @@ if (pkgFotoCamara) {
 // Lector de códigos de barras en tiempo real con la cámara trasera.
 const FORMATOS_GUIA = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "qr_code"];
 let guiaStream = null;
-let guiaDetector = null;
+let guiaLector = null;
 let guiaTimer = null;
+let guiaIniciando = false;
 
 function detenerCamaraGuia() {
   ocultarZoomCamara("#reader-guia");
   if (guiaTimer) { clearInterval(guiaTimer); guiaTimer = null; }
-  guiaDetector = null;
+  if (guiaLector) {
+    try {
+      guiaLector.liberar();
+    } catch (err) {
+      console.error("liberar escáner de guía:", err);
+    }
+  }
+  guiaLector = null;
   if (guiaStream) {
     guiaStream.getTracks().forEach(track => track.stop());
     guiaStream = null;
@@ -112,6 +120,7 @@ function detenerCamaraGuia() {
   document.getElementById("btn-detener-camara-guia").classList.add("hidden");
   document.getElementById("btn-cam-guia").disabled = false;
   document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "false");
+  restaurarAyudaGuia();
 }
 
 function ocultarAvisoGuia() {
@@ -119,6 +128,19 @@ function ocultarAvisoGuia() {
   if (!aviso) return;
   aviso.classList.add("hidden");
   aviso.textContent = "";  // que aria-describedby no anuncie un error anterior
+}
+
+function restaurarAyudaGuia() {
+  const nodo = document.getElementById("pkg-guia-ayuda");
+  if (nodo && nodo.dataset.textoAyuda) nodo.textContent = nodo.dataset.textoAyuda;
+}
+
+function mostrarErrorMejoraGuia() {
+  const nodo = document.getElementById("pkg-guia-ayuda");
+  if (!nodo) return;
+  if (!nodo.dataset.textoAyuda) nodo.dataset.textoAyuda = nodo.textContent;
+  nodo.textContent =
+    "El escáner tuvo un problema al procesar la imagen. Si el código no se lee, digita la guía y pulsa Continuar.";
 }
 
 function mostrarAvisoGuia(texto) {
@@ -290,26 +312,40 @@ function mensajeErrorCamara(err) {
 }
 
 async function iniciarCamaraGuia() {
+  if (guiaStream || guiaIniciando) return;
+  guiaIniciando = true;
+  try {
+    await iniciarCamaraGuiaInterna();
+  } finally {
+    guiaIniciando = false;
+  }
+}
+
+async function iniciarCamaraGuiaInterna() {
   if (guiaStream) return;
   ocultarAvisoGuia();
-  if (!("BarcodeDetector" in window)) {
-    alert("Este navegador no soporta lectura de códigos de barras en tiempo real. Digita el número de guía.");
-    return;
-  }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     alert("La cámara requiere HTTPS o localhost. Digita el número de guía.");
     return;
   }
+  const crearLector = window.EscaneoBarras && window.EscaneoBarras.crearLector;
+  if (typeof crearLector !== "function") {
+    alert("No se pudo cargar el lector de códigos de barras. Digita el número de guía.");
+    return;
+  }
   try {
-    const soportados = await BarcodeDetector.getSupportedFormats();
-    const formatos = FORMATOS_GUIA.filter(f => soportados.includes(f));
-    if (!formatos.length) {
-      alert("Este navegador no soporta códigos de barras 1D. Digita el número de guía.");
-      return;
+    let detector = null;
+    if ("BarcodeDetector" in window) {
+      try {
+        const soportados = await BarcodeDetector.getSupportedFormats();
+        const formatos = FORMATOS_GUIA.filter(f => soportados.includes(f));
+        if (formatos.length) detector = new BarcodeDetector({formats: formatos});
+      } catch (err) {
+        console.error("detector de códigos de barras:", err);
+      }
     }
-    guiaDetector = new BarcodeDetector({formats: formatos});
     guiaStream = await navigator.mediaDevices.getUserMedia({
-      video: {facingMode: "environment"},
+      video: {facingMode: "environment", width: {ideal: 1920}, height: {ideal: 1080}},
       audio: false,
     });
     const video = document.createElement("video");
@@ -325,12 +361,36 @@ async function iniciarCamaraGuia() {
     document.getElementById("btn-cam-guia").disabled = true;
     document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "true");
     document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
+    guiaLector = crearLector({video, detector});
+    if (!guiaLector || typeof guiaLector.detectar !== "function") {
+      throw new Error("El lector de guías no devolvió la interfaz esperada");
+    }
+    let errorMejoraMostrado = false;
+    let errorInesperado = false;
     guiaTimer = setInterval(async () => {
-      if (!guiaDetector || video.readyState < 2) return;
+      const lector = guiaLector;
+      if (!lector || video.readyState < 2) return;
+      let resultado;
       try {
-        const codigos = await guiaDetector.detect(video);
-        if (codigos.length && codigos[0].rawValue) mostrarOpcionesGuia(codigos[0].rawValue, {desdeCamara: true});
-      } catch (err) {}
+        resultado = await lector.detectar();
+      } catch (err) {
+        if (!errorInesperado) {
+          errorInesperado = true;
+          console.error("escaneo de guía:", err);
+        }
+        return;
+      }
+      if (guiaLector !== lector) return;
+      if (resultado.error) {
+        if (!errorMejoraMostrado) {
+          errorMejoraMostrado = true;
+          mostrarErrorMejoraGuia();
+        }
+      } else if (errorMejoraMostrado) {
+        errorMejoraMostrado = false;
+        restaurarAyudaGuia();
+      }
+      if (resultado.valor) mostrarOpcionesGuia(resultado.valor, {desdeCamara: true});
     }, 150);
   } catch (err) {
     console.error("cámara de guía:", err);

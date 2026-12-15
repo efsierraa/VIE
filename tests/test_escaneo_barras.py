@@ -1,0 +1,313 @@
+"""Pruebas del lector Code128 del escáner de guías.
+
+Las pruebas puras corren en Node sobre filas sintéticas y sobre filas reales de
+las dos capturas de la guía JTC000282490061. No necesitan cámara ni
+BarcodeDetector; la sintaxis del módulo la cubre test_sintaxis_js.py.
+"""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from conftest import login
+
+RAIZ = Path(__file__).resolve().parent.parent
+PATRON_GUIA = (
+    "1101000010010110111000110111000101000100011010011101100100111011001001110110011001110010111010011001"
+    "1001110010110010011101110010110010011101100100111011001100111010010011100110110001010001100011101011"
+)
+FOTO = RAIZ / "docs/qa/escaneo-barras-157/etiqueta-guia-JTC000282490061.png"
+CAPTURA = RAIZ / "docs/qa/escaneo-barras-157/captura-scanner-falla.png"
+
+
+SCRIPT_FILA = r"""
+const fs = require("fs");
+global.window = {};
+require("./app/static/js/escaneo_barras.js");
+const u = window.EscaneoBarras.utilidades;
+const datos = JSON.parse(fs.readFileSync(0, "utf8"));
+
+function filaDePatron(patron, modulo, silencio) {
+  const ancho = (patron.length + silencio * 2) * modulo;
+  const fila = new Float32Array(ancho).fill(235);
+  for (let i = 0; i < patron.length; i += 1) {
+    if (patron[i] !== "1") continue;
+    const inicio = (silencio + i) * modulo;
+    for (let k = 0; k < modulo; k += 1) fila[inicio + k] = 24;
+  }
+  return fila;
+}
+
+const fila = filaDePatron(datos.patron, 3, 30);
+const ok = u.decodificarCode128(fila, { radio: 6, factor: 0.94 });
+const truncada = filaDePatron(datos.patron.slice(0, -20), 3, 30);
+const sinCodigo = u.decodificarCode128(truncada, { radio: 6, factor: 0.94 });
+const sinSilencio = filaDePatron(datos.patron, 3, 1);
+const sinLectura = u.decodificarCode128(sinSilencio, { radio: 6, factor: 0.94 });
+
+process.stdout.write(JSON.stringify({
+  lectura: ok && ok.texto,
+  sinCodigo,
+  sinLectura,
+  codigo: u.primerCodigo([null, { rawValue: "" }, { rawValue: "GUIA-X" }]),
+  codigoInvalido: u.primerCodigo(null),
+}));
+"""
+
+
+SCRIPT_IMAGENES = r"""
+const fs = require("fs");
+global.window = {};
+require("./app/static/js/escaneo_barras.js");
+const u = window.EscaneoBarras.utilidades;
+const datos = JSON.parse(fs.readFileSync(0, "utf8"));
+const salida = {};
+for (const item of datos) {
+  salida[item.nombre] = u.decodificarCode128(item.fila, item.opciones);
+}
+process.stdout.write(JSON.stringify(salida));
+"""
+
+
+SCRIPT_LECTOR = r"""
+global.window = {};
+let creaciones = 0;
+
+function crearContexto(ancho, alto, grises) {
+  return {
+    imageSmoothingEnabled: false,
+    imageSmoothingQuality: "",
+    drawImage() {},
+    getImageData(x, y, w, h) {
+      const datos = new Uint8ClampedArray(w * h * 4);
+      for (let fy = 0; fy < h; fy += 1) {
+        const origen = ((y + fy) * ancho + x);
+        const destino = fy * w * 4;
+        for (let fx = 0; fx < w; fx += 1) {
+          const valor = grises ? grises[origen + fx] : 245;
+          const i = destino + fx * 4;
+          datos[i] = valor;
+          datos[i + 1] = valor;
+          datos[i + 2] = valor;
+          datos[i + 3] = 255;
+        }
+      }
+      return { width: w, height: h, data: datos };
+    },
+  };
+}
+
+function crearLienzo(grises) {
+  const lienzo = {
+    width: 0,
+    height: 0,
+    getContext() {
+      return crearContexto(lienzo.width, lienzo.height, grises);
+    },
+  };
+  return lienzo;
+}
+
+global.document = {
+  createElement() {
+    creaciones += 1;
+    return crearLienzo(global.__grises);
+  },
+};
+
+require("./app/static/js/escaneo_barras.js");
+
+const patron = PATRON;
+const ancho = 800;
+const alto = 600;
+const modulo = 3;
+const silencio = 14;
+const anchoCodigo = (patron.length + silencio * 2) * modulo;
+const inicioX = Math.floor((ancho - anchoCodigo) / 2);
+const grises = new Uint8Array(ancho * alto).fill(170);
+for (let y = 180; y < 300; y += 1) {
+  for (let x = 10; x < ancho - 10; x += 1) grises[y * ancho + x] = 235;
+}
+{
+  const y = 210;
+  for (let i = 0; i < patron.length; i += 1) {
+    if (patron[i] !== "1") continue;
+    const inicio = inicioX + (silencio + i) * modulo;
+    for (let k = 0; k < modulo; k += 1) grises[y * ancho + inicio + k] = 20;
+  }
+}
+global.__grises = grises;
+
+const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
+
+(async () => {
+  const crudo = await window.EscaneoBarras.crearLector({
+    video,
+    detector: { async detect() { return [{ rawValue: "GUIA-CRUDO" }]; } },
+  }).detectar();
+
+  const lector = window.EscaneoBarras.crearLector({ video, detector: null });
+  const primero = await lector.detectar();
+  const segundo = await lector.detectar();
+  const diagnostico = lector.diagnostico();
+  lector.liberar();
+  const liberado = lector.diagnostico();
+
+  const retrato = { videoWidth: 720, videoHeight: 1280, readyState: 4 };
+  const lectorRetrato = window.EscaneoBarras.crearLector({ video: retrato, detector: null });
+  await lectorRetrato.detectar();
+  const diagnosticoRetrato = lectorRetrato.diagnostico();
+  lectorRetrato.liberar();
+
+  process.stdout.write(JSON.stringify({
+    crudo: crudo.valor,
+    primero,
+    segundo,
+    creaciones,
+    ancho: diagnostico.ancho,
+    alto: diagnostico.alto,
+    canvasListo: diagnostico.canvasListo,
+    aciertos: diagnostico.aciertos,
+    liberado: {
+      ancho: liberado.ancho,
+      alto: liberado.alto,
+      canvasListo: liberado.canvasListo,
+    },
+    retrato: { ancho: diagnosticoRetrato.ancho, alto: diagnosticoRetrato.alto },
+  }));
+})();
+"""
+
+
+SCRIPT_CANCELAR = r"""
+global.window = {};
+const contexto = {
+  imageSmoothingEnabled: false,
+  imageSmoothingQuality: "",
+  drawImage() {},
+  getImageData(x, y, w, h) {
+    return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
+  },
+};
+const canvas = { width: 0, height: 0, getContext() { return contexto; } };
+global.document = { createElement() { return canvas; } };
+require("./app/static/js/escaneo_barras.js");
+const video = { videoWidth: 640, videoHeight: 480, readyState: 4 };
+let resolver = null;
+const detector = {
+  detect(fuente) {
+    if (fuente === video) {
+      return new Promise((resolve) => { resolver = resolve; });
+    }
+    return Promise.resolve([]);
+  },
+};
+(async () => {
+  const lector = window.EscaneoBarras.crearLector({ video, detector });
+  const promesa = lector.detectar();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  lector.liberar();
+  resolver([{ rawValue: "GUIA-TARDE" }]);
+  const resultado = await promesa;
+  process.stdout.write(JSON.stringify({
+    resultado,
+    canvasListo: lector.diagnostico().canvasListo,
+  }));
+})();
+"""
+
+
+def fila_de_imagen(ruta, y):
+    with Image.open(ruta).convert("L") as imagen:
+        return list(imagen.crop((0, y, imagen.width, y + 1)).tobytes())
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_decodifica_code128_y_rechaza_codigos_incompletos():
+    r = subprocess.run(
+        ["node", "-e", SCRIPT_FILA],
+        input=json.dumps({"patron": PATRON_GUIA}),
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout)
+    assert datos["lectura"] == "JTC000282490061"
+    assert datos["sinCodigo"] is None
+    assert datos["sinLectura"] is None
+    assert datos["codigo"] == "GUIA-X"
+    assert datos["codigoInvalido"] is None
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_decodifica_las_dos_capturas_de_la_guia():
+    datos = [
+        {
+            "nombre": "foto",
+            "fila": fila_de_imagen(FOTO, 788),
+            "opciones": {"radio": 6, "factor": 0.92},
+        },
+        {
+            "nombre": "captura",
+            "fila": fila_de_imagen(CAPTURA, 749),
+            "opciones": {"radio": 12, "factor": 0.96, "ampliar": 4},
+        },
+    ]
+    r = subprocess.run(
+        ["node", "-e", SCRIPT_IMAGENES],
+        input=json.dumps(datos),
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 0, r.stderr
+    salida = json.loads(r.stdout)
+    assert salida["foto"]["texto"] == "JTC000282490061"
+    assert salida["captura"]["texto"] == "JTC000282490061"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_lector_confirma_code128_tras_dos_cuadros_y_conserva_resolucion():
+    script = SCRIPT_LECTOR.replace("PATRON", json.dumps(PATRON_GUIA))
+    r = subprocess.run(["node", "-e", script], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout)
+    assert datos["crudo"] == "GUIA-CRUDO"
+    assert datos["primero"]["valor"] is None
+    assert datos["primero"]["motivo"] == "sin-lectura"
+    assert datos["segundo"]["valor"] == "JTC000282490061"
+    assert datos["segundo"]["motivo"] == "lectura"
+    assert datos["creaciones"] == 2  # el crudo no crea canvas; sí los dos lectores Code128
+    assert datos["ancho"] == 800
+    assert datos["alto"] == 600
+    assert datos["canvasListo"] is True
+    assert datos["aciertos"] == 1
+    assert datos["liberado"] == {"ancho": 0, "alto": 0, "canvasListo": False}
+    assert datos["retrato"] == {"ancho": 720, "alto": 1280}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_liberar_durante_deteccion_cancela_sin_error():
+    r = subprocess.run(["node", "-e", SCRIPT_CANCELAR], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout)
+    assert datos["resultado"] == {
+        "valor": None,
+        "ejecutado": False,
+        "error": None,
+        "motivo": "cancelado",
+    }
+    assert datos["canvasListo"] is False
+
+
+def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):
+    login(client, "guarda1")
+    page = client.get("/guarda/paquetes").text
+    assert "/static/js/escaneo_barras.js" in page
+    assert page.index("/static/js/escaneo_barras.js") < page.index("/static/js/guarda_paquetes.js")
+    js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
+    assert "EscaneoBarras.crearLector" in js
+    assert "lector.detectar()" in js
+    assert "guiaLector.liberar()" in js
