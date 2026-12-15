@@ -36,7 +36,7 @@
   </button>
   <nav class="menu-panel" id="menu-panel" aria-label="Secciones">
     {% for t in tabs %}
-    <a href="{{ t.url }}" class="{{ 'activa' if t.activa else '' }}">{{ t.nombre }}</a>
+    <a href="{{ t.url }}" class="{{ 'activa' if t.activa else '' }}"{% if t.activa %} aria-current="page"{% endif %}>{{ t.nombre }}</a>
     {% endfor %}
     {% block menu_extra %}{% endblock %}
     <a href="/acerca">Acerca de</a>

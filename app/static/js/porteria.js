@@ -248,6 +248,10 @@ async function cargarCamarasConfig(trasPermiso = false) {
   const faltaPermiso = !info.hayDispositivos || info.hayEtiquetasVacias;
   if (permitir && faltaPermiso && !(trasPermiso && !info.hayDispositivos)) {
     permitir.hidden = false;
+  } else if (permitir && trasPermiso && !info.hayDispositivos) {
+    permitir.textContent = "Reintentar";
+    permitir.dataset.accion = "reintentar";
+    permitir.hidden = false;
   }
   if (!info.hayDispositivos) {
     estadoConfigCamara(trasPermiso
@@ -300,8 +304,8 @@ function inicializarConfiguracionCamara() {
     if (form) {
       form.addEventListener("submit", (e) => {
         e.preventDefault();
-        const id = select ? select.value : "";
-        if (!guardarCamaraSeleccionada(id)) {
+        if (!select || select.disabled || form.getAttribute("aria-busy") === "true") return;
+        if (!guardarCamaraSeleccionada(select.value)) {
           avisoConfigCamara("No se pudo guardar la preferencia en este navegador.", true);
           return;
         }
@@ -323,6 +327,10 @@ function inicializarConfiguracionCamara() {
           const stream = await navigator.mediaDevices.getUserMedia({ video: true });
           if (generacion !== generacionCamaras || !dialogo.open) {
             stream.getTracks().forEach(track => track.stop());
+            if (dialogo.open) {
+              permitir.disabled = false;
+              estadoConfigCamara("Comprobando cámaras…");
+            }
             return;
           }
           stream.getTracks().forEach(track => track.stop());
@@ -360,7 +368,7 @@ function inicializarConfiguracionCamara() {
       dialogo.dataset.focoListo = "0";
       const disparador = ultimoDisparadorCamara;
       ultimoDisparadorCamara = null;
-      if (disparador && disparador.isConnected && disparador.offsetParent !== null) {
+      if (disparador && disparador.isConnected && disparador.getClientRects().length > 0) {
         disparador.focus();
       } else {
         const toggle = document.getElementById("menu-toggle");
@@ -803,6 +811,7 @@ async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
   const contenedorZoom = resolverElemento(contenedor) ||
     (detener ? detener.closest(".camara-contenedor") : null);
   if (contenedorZoom) ocultarZoomCamara(contenedorZoom);
+  ocultarAvisoCamara();
   if (detener) detener.classList.add("hidden");
   if (abrir) abrir.disabled = false;
   if (!scanner) return;
@@ -812,7 +821,8 @@ async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
     detenido = await Promise.race([
       Promise.resolve().then(() => scanner.stop()).then(() => true).catch(err => {
         const texto = String(err && err.message ? err.message : err || "");
-        if (!/not running|not paused/i.test(texto)) console.error("detener escáner (tardío):", err);
+        if (/not running|not paused/i.test(texto)) console.debug("detener escáner omitido:", err);
+        else console.error("detener escáner (tardío):", err);
         return false;
       }),
       new Promise(resolve => { temporizador = setTimeout(() => resolve(false), MS_ESPERA_STOP); }),
