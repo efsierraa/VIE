@@ -2,14 +2,14 @@
 
 Comprobación funcional, táctil y de teclado del menú **Configuración de cámara** en
 `/guarda` y `/guarda/paquetes` a **390 × 844 CSS** (DPR 2, emulación móvil y táctil de
-Chromium). Cuarta pasada ejecutada el 2026-12-15 sobre el commit `c72134f`
-(`fix(porteria): atiende revisión del selector de cámara`), con las correcciones de los
-hallazgos móviles y de las dos regresiones A/B; se revisó de nuevo la apariencia de las
-capturas afectadas. Esta pasada confirma que los recorridos y hallazgos anteriores se
-mantienen: el uso unificado de `hidden` no altera la visibilidad ni el layout, la
-validación de generación/diálogo tras `getUserMedia` no cambia los estados de permiso y
-el foco vuelve al FAB al cerrar el diálogo (el disparador es la entrada del menú, que ya
-está oculta cuando se cierra el diálogo).
+Chromium). Quinta pasada ejecutada el 2026-12-15 sobre el commit `a80fdc4`
+(`fix(porteria): cierra hallazgos de accesibilidad y foco del selector`), con las
+correcciones de los hallazgos móviles y regresiones anteriores. Esta pasada confirma que
+los recorridos previos se mantienen y añade la verificación de los ajustes de `a80fdc4`:
+cierre del menú con foco dentro del panel devuelto al FAB, submit bloqueado con selector
+deshabilitado o `aria-busy=true`, «Reintentar» tras conceder permiso sin cámaras, limpieza
+de `aviso-camara` al cerrar un visor, `aria-current="page"` en la pestaña activa, selector
+descrito solo por la ayuda fija y estado inicial vacío en el template.
 
 ## Entorno de la prueba
 
@@ -61,6 +61,9 @@ está oculta cuando se cierra el diálogo).
     nombres.
   - `sin_permiso`: etiquetas vacías y `getUserMedia` rechaza con `NotAllowedError`.
   - `sin_camaras`: solo `audioinput` y `getUserMedia` rechaza con `NotFoundError`.
+  - `permiso_sin_camaras`: 2 `videoinput` sin etiqueta al abrir; `getUserMedia` concede y
+    devuelve un stream de canvas, pero tras el permiso `enumerateDevices` solo devuelve
+    `audioinput` (ninguna cámara de video).
   - `error_enumerar`: `enumerateDevices` rechaza con `NotSupportedError`; en la prueba de
     recuperación se cambia el stub a `etiquetadas` antes de pulsar «Reintentar».
 
@@ -75,10 +78,11 @@ para registrar visitas/paquetes no forman parte de esta prueba.
 |---|---|
 | Menú con Enter y Espacio (FAB enfocado) | `#menu-toggle` pasa a `aria-expanded="true"`, aparece `.menu-panel`; Enter de nuevo lo cierra y `aria-expanded` vuelve a `false`. |
 | Menú con clic y con toque | Abre igual y actualiza `aria-expanded`; la entrada «Configuración de cámara» existe en ambos. |
-| Escape con menú abierto | Cierra el menú, `aria-expanded="false"` y el foco vuelve a `#menu-toggle`. |
+| Escape con menú abierto | Cierra el menú, `aria-expanded="false"` y el foco vuelve a `#menu-toggle`. Con el foco en el panel (p. ej. Tab sobre «Paquetes»), Escape cierra y devuelve el foco al FAB (`activoDespues = menu-toggle`). |
+| Pestaña activa | El enlace activo del menú lleva `aria-current="page"` en ambas páginas: «Ingresos» en `/guarda` y «Paquetes» en `/guarda/paquetes`. |
 | Entrada «Configuración de cámara» con teclado | Con Tab se llega a la entrada (acción después de las secciones) y Enter abre el diálogo; el menú se cierra (`aria-expanded="false"`). |
 | Panel del menú | Mide 208 × 179 px (13 rem); «Configuración de cámara» ocupa 206 × 44 px en una sola línea. Queda entre x=162,8 y x=370,8: cabe en 390 px. |
-| Apertura del diálogo | `<dialog>` abierto en modo modal (`:modal`), `aria-labelledby` → «Configuración de cámara», `aria-describedby` → texto de ayuda; selector etiquetado «Cámara para escanear». |
+| Apertura del diálogo | `<dialog>` abierto en modo modal (`:modal`), `aria-labelledby` → «Configuración de cámara», `aria-describedby` → texto de ayuda; selector etiquetado «Cámara para escanear» y `aria-describedby` solo con `config-camara-ayuda`. El texto inicial de `#config-camara-estado` en el HTML está vacío; «Comprobando cámaras…» se pinta al abrir. |
 | Foco inicial | Con cámaras disponibles el foco queda en `#config-camara-select`; con permiso pendiente/sin cámaras queda en `#config-camara-permitir`; si falla la enumeración queda en `#config-camara-cerrar` (foco nativo inicial). |
 | Selector | Opciones: «Automática (la que elija el navegador)» + las 2 cámaras de video; el `audioinput` se filtra. Selector deshabilitado mientras carga y con «Comprobando cámaras…». |
 | Cambio de selección con teclado real | `ArrowDown` desde Automática pasa a `cam-frontal-qa` y luego a `cam-trasera-qa`; `change` nativo actualiza el control. Antes de Guardar, `localStorage` sigue sin clave. |
@@ -87,10 +91,13 @@ para registrar visitas/paquetes no forman parte de esta prueba.
 | Guardar «Automática» | Elimina `vie_camara_id`; `restriccionesVideoCamara()` devuelve `{facingMode:"environment"}`. |
 | Cancelar | No cambia la preferencia guardada (`vie_camara_id` conserva `cam-trasera-qa`); devuelve foco al FAB. |
 | Cierre con ✕, Cancelar, Escape y backdrop | Los cuatro cierran el diálogo; el foco vuelve a `#menu-toggle`; `aria-expanded` queda en `false`. El clic en backdrop se probó con ratón real en (3, 3), fuera del rectángulo del diálogo. |
+| Submit bloqueado | Con `select.disabled=true` o `form[aria-busy="true"]`, pulsar Guardar no cierra el diálogo ni escribe `vie_camara_id` (queda `null`); el evento `submit` es ignorado por el manejador. |
 | Cámara guardada inexistente | El selector cae en Automática y aparece `role="alert"` visible: «La cámara guardada ya no está disponible. Elige otra o usa la automática.»; el foco queda en el selector. |
 | «Permitir cámara» cuando corresponde | Con etiquetas vacías el botón está visible a ancho completo (318 × 44); al pulsarlo se llama `getUserMedia({video:true})`, el stream de canvas tiene pista `video`, se enumeran de nuevo los nombres (`Cámara frontal (QA)` / `Cámara trasera (QA)`), el botón se oculta y el estado pasa a «Se encontraron 2 cámaras.». **El foco pasa al selector** (corregido). |
 | Permiso denegado | Tras `NotAllowedError` el estado muestra «No hay permiso para usar la cámara. Actívalo en los ajustes del navegador y vuelve a intentar.»; «Permitir cámara» vuelve a estar habilitado y conserva el foco. |
 | Sin cámaras | Select deshabilitado con solo «Automática» y **Guardar deshabilitado**; estado «Permite el uso de la cámara para ver las cámaras disponibles.»; «Permitir cámara» visible y enfocado. Tras `NotFoundError`: «No se encontró ninguna cámara en este dispositivo.», «Permitir cámara» se oculta, Guardar sigue deshabilitado y **el foco pasa a `#config-camara-cerrar`** (corregido). |
+| Permiso concedido sin cámaras | Con `getUserMedia` resuelto pero `enumerateDevices` sin `videoinput`: estado «No se encontró ninguna cámara en este dispositivo.», selector y Guardar deshabilitados, y aparece **Reintentar** (318 × 44) con el foco en el botón. Al restablecer la enumeración y pulsar Reintentar, carga las 2 cámaras, oculta el botón y enfoca el selector. |
+| Aviso de cámara | `cerrarEscaner(null, {contenedor:'#reader'})` con `#aviso-camara` visible deja `hidden=true` y texto vacío: el aviso se limpia al cerrar el visor. |
 | Error al enumerar | Estado «No se pudo acceder a la cámara. Intenta de nuevo.»; selector y Guardar deshabilitados; aparece el botón **Reintentar** (318 × 44). Al cambiar el stub a `etiquetadas` y pulsar Reintentar, carga las 2 cámaras, pasa a «Se encontraron 2 cámaras.», oculta el botón y enfoca el selector. |
 | Desborde horizontal a 390 px | `documentElement.scrollWidth = clientWidth = 390` y `body.scrollWidth = 390` en todos los estados de `/guarda` y `/guarda/paquetes` (menú abierto, diálogo abierto y estados de permiso/error). El diálogo mide 352 px y queda entre x=19 y x=371; el panel del menú queda entre x=162,8 y x=370,8. |
 | Consola/errores | Sin excepciones JavaScript. Los únicos `console.error` fueron los provocados por los stubs de rechazo (`permiso de cámara: NotAllowedError/NotFoundError`, `enumerar cámaras: NotSupportedError`). |
@@ -159,7 +166,8 @@ Reintentar.
 - En el estado de error de enumeración el foco inicial queda en ✕, no en Reintentar; el
   botón nuevo es visible y accesible por Tab, pero mover el foco a Reintentar haría más
   directo el reintento. El foco en ✕ es coherente con el estado inicial nativo del
-  diálogo y no es un fallo.
+  diálogo y no es un fallo. En cambio, tras conceder permiso sin cámaras el foco sí queda
+  en Reintentar.
 - Tras Guardar no hay acuse visible; el diálogo se cierra, el foco vuelve al FAB y no se
   muestra qué cámara quedó activa hasta reabrir el diálogo o iniciar la cámara. Es
   coherente con «el cambio se aplica la próxima vez», pero sigue siendo una mejora de UX
@@ -194,6 +202,7 @@ Todas a 390 × 844 CSS (archivos 780 × 1688 px por DPR 2).
 | `movil-14-guarda-reintento-recuperado-390.png` | `/guarda`: tras pulsar Reintentar con la enumeración restablecida; cámaras cargadas. |
 | `movil-11-paquetes-menu-abierto-390.png` | `/guarda/paquetes`: menú abierto con toque real, sección Paquetes activa. |
 | `movil-12-paquetes-dialogo-camaras-390.png` | `/guarda/paquetes`: mismo diálogo compartido, foco en el selector y lista de cámaras. |
+| `movil-16-guarda-reintentar-sin-camaras-390.png` | `/guarda`: permiso concedido sin cámaras; estado «No se encontró…», Guardar deshabilitado y botón Reintentar enfocado. |
 | `movil-15-guarda-fab-foco-390.png` | `/guarda`: FAB enfocado con teclado; doble anillo de foco contrastado. |
 
 ## Artefactos de la prueba
@@ -201,7 +210,7 @@ Todas a 390 × 844 CSS (archivos 780 × 1688 px por DPR 2).
 - Script reproducible: `ignored/qa-config-camara/qa_movil.py` (recorrido principal y
   capturas) y `ignored/qa-config-camara/qa_extra.py` (foco/Tab/contexto seguro, estilos,
   error con preferencia guardada y captura del foco del FAB).
-- Resultados crudos (cuarta pasada): `ignored/qa-config-camara/movil-resultados.json` y
+- Resultados crudos (quinta pasada): `ignored/qa-config-camara/movil-resultados.json` y
   `ignored/qa-config-camara/movil-extra.json`.
 - Copia de base usada: `ignored/qa-config-camara/vie_qa.db` (descartable; no es la
   `vie_qa.db` de la raíz).
