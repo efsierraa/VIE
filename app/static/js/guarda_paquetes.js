@@ -99,9 +99,27 @@ let guiaStream = null;
 let guiaLector = null;
 let guiaTimer = null;
 let guiaIniciando = false;
+const indicadorGuia = document.getElementById("indicador-guia");
+const indicadorGuiaTexto = document.getElementById("indicador-guia-texto");
+const TEXTOS_INDICADOR_GUIA = { rojo: "Apunta al código", verde: "Mantén quieto" };
+
+function fijarIndicadorGuia(estado) {
+  if (!indicadorGuia) return;
+  indicadorGuia.dataset.estado = estado;
+  indicadorGuia.classList.remove("hidden");
+  if (indicadorGuiaTexto) indicadorGuiaTexto.textContent = TEXTOS_INDICADOR_GUIA[estado];
+}
+
+function ocultarIndicadorGuia() {
+  if (!indicadorGuia) return;
+  indicadorGuia.classList.add("hidden");
+  indicadorGuia.dataset.estado = "rojo";
+  if (indicadorGuiaTexto) indicadorGuiaTexto.textContent = TEXTOS_INDICADOR_GUIA.rojo;
+}
 
 function detenerCamaraGuia() {
   ocultarZoomCamara("#reader-guia");
+  ocultarIndicadorGuia();
   if (guiaTimer) { clearInterval(guiaTimer); guiaTimer = null; }
   if (guiaLector) {
     try {
@@ -361,6 +379,7 @@ async function iniciarCamaraGuiaInterna() {
     document.getElementById("btn-cam-guia").disabled = true;
     document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "true");
     document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
+    fijarIndicadorGuia("rojo");
     guiaLector = crearLector({video, detector});
     if (!guiaLector || typeof guiaLector.detectar !== "function") {
       throw new Error("El lector de guías no devolvió la interfaz esperada");
@@ -390,7 +409,11 @@ async function iniciarCamaraGuiaInterna() {
         errorMejoraMostrado = false;
         restaurarAyudaGuia();
       }
-      if (resultado.valor) mostrarOpcionesGuia(resultado.valor, {desdeCamara: true});
+      if (resultado.valor) {
+        mostrarOpcionesGuia(resultado.valor, {desdeCamara: true});
+      } else if (resultado.ejecutado) {
+        fijarIndicadorGuia(resultado.confirmando ? "verde" : "rojo");
+      }
     }, 150);
   } catch (err) {
     console.error("cámara de guía:", err);

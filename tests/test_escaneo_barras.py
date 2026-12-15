@@ -277,8 +277,10 @@ def test_lector_confirma_code128_tras_dos_cuadros_y_conserva_resolucion():
     assert datos["crudo"] == "GUIA-CRUDO"
     assert datos["primero"]["valor"] is None
     assert datos["primero"]["motivo"] == "sin-lectura"
+    assert datos["primero"]["confirmando"] is True
     assert datos["segundo"]["valor"] == "JTC000282490061"
     assert datos["segundo"]["motivo"] == "lectura"
+    assert datos["segundo"]["confirmando"] is False
     assert datos["creaciones"] == 2  # el crudo no crea canvas; sí los dos lectores Code128
     assert datos["ancho"] == 800
     assert datos["alto"] == 600
@@ -298,6 +300,7 @@ def test_liberar_durante_deteccion_cancela_sin_error():
         "ejecutado": False,
         "error": None,
         "motivo": "cancelado",
+        "confirmando": False,
     }
     assert datos["canvasListo"] is False
 
@@ -307,6 +310,9 @@ def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):
     page = client.get("/guarda/paquetes").text
     assert "/static/js/escaneo_barras.js" in page
     assert page.index("/static/js/escaneo_barras.js") < page.index("/static/js/guarda_paquetes.js")
+    assert 'id="indicador-guia"' in page
+    assert 'data-estado="rojo"' in page
+    assert "Apunta al código" in page
     js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
     assert "EscaneoBarras.crearLector" in js
     assert "lector.detectar()" in js

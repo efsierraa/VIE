@@ -693,11 +693,23 @@
     async function detectar() {
       if (estado.ocupado) {
         estado.llamadasOmitidas += 1;
-        return { valor: null, ejecutado: false, error: null, motivo: "ocupado" };
+        return {
+          valor: null,
+          ejecutado: false,
+          error: null,
+          motivo: "ocupado",
+          confirmando: false,
+        };
       }
       estado.ocupado = true;
       const generacion = estado.generacion;
-      const respuesta = { valor: null, ejecutado: true, error: null, motivo: "sin-lectura" };
+      const respuesta = {
+        valor: null,
+        ejecutado: true,
+        error: null,
+        motivo: "sin-lectura",
+        confirmando: false,
+      };
       try {
         if (!videoListo()) {
           respuesta.motivo = "video-no-listo";
@@ -783,6 +795,7 @@
             factor: escaneo.candidato.factor,
             visto: Date.now(),
           };
+          respuesta.confirmando = true;
         }
         return respuesta;
       } catch (err) {

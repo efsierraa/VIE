@@ -142,6 +142,49 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 }
 .cerrar-camara:hover { background: var(--error); }
 
+/* Envoltura del visor de guías: el indicador se ancla al tamaño real del
+   video (máximo 340 px), no al ancho completo de la tarjeta. */
+.camara-vista {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto 0.8rem;
+}
+.camara-vista .reader { max-width: none; margin: 0; }
+
+/* Indicador de escaneo de guías: rojo mientras busca, verde cuando el lector
+   pide mantener la etiqueta quieta para confirmar la lectura. */
+.camara-indicador {
+  position: absolute;
+  top: calc(22% + 6px);
+  left: calc(6% + 6px);
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: calc(88% - 12px);
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: 0.74rem;
+  line-height: 1.2;
+  pointer-events: none;
+}
+.camara-indicador.hidden { display: none; }
+.camara-indicador-punto {
+  width: 0.62rem;
+  height: 0.62rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--error);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
+}
+.camara-indicador[data-estado="verde"] .camara-indicador-punto {
+  background: var(--ok);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
+}
+
 /* Zoom de cámara: píldora discreta sobre la banda inferior del video.
    Se ancla a .camara-contenedor porque html5-qrcode reescribe #reader y el
    control no puede vivir dentro del lector; el contenedor mide lo mismo que
