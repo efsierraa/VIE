@@ -771,6 +771,8 @@
         const anterior = estado.candidato;
         const vigente = Boolean(anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS);
         if (vigente && confirmarCandidato(anterior)) {
+          // `confirmarCandidato` revisa las filas del cuadro recién capturado;
+          // `inicio` se conserva para medir la ventana completa de sostén.
           const confirmado = crearCandidato(anterior, ahora, anterior);
           estado.candidato = confirmado;
           if (intentarLectura(confirmado, ahora, respuesta)) return respuesta;

@@ -105,21 +105,24 @@ const vistaCamaraGuia = document.getElementById("vista-camara-guia");
 const TEXTOS_INDICADOR_GUIA = { rojo: "Apunta al código", verde: "Mantén quieto" };
 const MOTIVO_LECTOR_OCUPADO = "ocupado";
 
+function escribirEstadoIndicador(estado) {
+  if (indicadorGuia && indicadorGuia.dataset.estado !== estado) indicadorGuia.dataset.estado = estado;
+  if (vistaCamaraGuia && vistaCamaraGuia.dataset.estado !== estado) vistaCamaraGuia.dataset.estado = estado;
+}
+
 function fijarIndicadorGuia(estado) {
   if (!indicadorGuia || !guiaStream) return;
-  if (!Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_GUIA, estado)) estado = "rojo";
-  if (indicadorGuia.dataset.estado !== estado) indicadorGuia.dataset.estado = estado;
+  const valido = Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_GUIA, estado) ? estado : "rojo";
+  escribirEstadoIndicador(valido);
   if (indicadorGuia.classList.contains("hidden")) indicadorGuia.classList.remove("hidden");
-  if (vistaCamaraGuia && vistaCamaraGuia.dataset.estado !== estado) vistaCamaraGuia.dataset.estado = estado;
-  const texto = TEXTOS_INDICADOR_GUIA[estado];
+  const texto = TEXTOS_INDICADOR_GUIA[valido];
   if (indicadorGuiaTexto && indicadorGuiaTexto.textContent !== texto) indicadorGuiaTexto.textContent = texto;
 }
 
 function ocultarIndicadorGuia() {
   if (!indicadorGuia) return;
   indicadorGuia.classList.add("hidden");
-  indicadorGuia.dataset.estado = "inactivo";
-  if (vistaCamaraGuia) vistaCamaraGuia.dataset.estado = "inactivo";
+  escribirEstadoIndicador("inactivo");
   if (indicadorGuiaTexto) indicadorGuiaTexto.textContent = "";
 }
 
@@ -424,8 +427,6 @@ async function iniciarCamaraGuiaInterna() {
         // error o video-no-listo deja «Apunta al código» junto al aviso.
         const confirmando = resultado.motivo === "sin-lectura" && resultado.confirmando === true;
         fijarIndicadorGuia(confirmando ? "verde" : "rojo");
-      } else if (resultado.motivo === "cancelado") {
-        ocultarIndicadorGuia();
       } else if (resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
         // Una vuelta ocupada conserva el estado para no parpadear durante el
         // sostenimiento; una cancelada o inválida vuelve a rojo.
