@@ -1,85 +1,253 @@
 # VIE — Vigilancia de Ingresos y Egresos
 
-> **El control de acceso de tu conjunto, en un escaneo.**
-> App gratuita y open source. Nació como control de **ingresos y egresos de personas**: el residente genera un pase QR de un solo uso, lo comparte por cualquier canal y el guarda valida el ingreso en segundos. Hoy también administra **paquetes** — y ese es, probablemente, su feature de mayor utilidad: cada paquete llega con foto, QR de reclamo y confirmación del residente. Se acabó el cuaderno de portería.
->
-> Está pensada para **empresas de seguridad** que operan la portería de varios conjuntos: la empresa administra la operación y las cuentas de su personal, y la administración y el consejo de cada conjunto supervisan sus datos.
+[![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
+[![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB.svg)](https://www.python.org/)
 
-Ver [pitch.md](pitch.md) para la idea completa, objetivos e impacto.
+**El control de acceso de tu conjunto, en un escaneo.**
+
+VIE es una app gratuita y open source para la portería de conjuntos residenciales. El
+residente genera un pase QR de un solo uso, el guarda lo valida en segundos y la
+administración conserva el historial. También registra paquetes con foto, aviso y QR de
+reclamo, controla la piscina y recibe reportes de soporte.
+
+Está pensada para **empresas de seguridad** que operan la portería de varios conjuntos:
+la empresa administra la operación y las cuentas de su personal, y la administración y
+el consejo de cada conjunto supervisan sus datos.
+
+La idea completa, los objetivos y el impacto están en [pitch.md](pitch.md).
+
+## Índice
+
+- [Qué es VIE](#qué-es-vie)
+- [Cómo funciona](#cómo-funciona)
+- [Organizaciones y conjuntos](#organizaciones-y-conjuntos)
+- [Stack](#stack)
+- [Empezar en local](#empezar-en-local)
+- [Demo desde el celular](#demo-desde-el-celular)
+- [Despliegue gratuito](#despliegue-gratuito)
+- [Importar usuarios por CSV](#importar-usuarios-por-csv)
+- [Seguridad](#seguridad)
+- [Tests y CI](#tests-y-ci)
+- [Contribuir](#contribuir)
+- [Licencia](#licencia)
+
+## Qué es VIE
+
+La app cubre dos flujos principales —**personas** (visitas QR y piscina) y **paquetes**— y
+suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea de portería:
+
+| Módulo | Qué resuelve |
+|---|---|
+| **Guarda · Ingresos** | Escanear entrada y salida, registrar ingresos manuales, consultar ingresos del día y visitas activas, y editar sus propios ingresos durante 1 hora |
+| **Guarda · Paquetes** | Registrar paquetes con foto, escanear guías y entregar con QR, código o cédula; pendientes y entregados del día |
+| **Admin · Inicio** | Métricas del día y el interruptor de recordatorios por WhatsApp |
+| **Admin · Cuentas** | Crear cuentas una a una o por CSV, asignar claves, activar y desactivar |
+| **Admin · Historial** | Filtrar ingresos, paquetes y piscina por tipo, fecha, estado, texto o torre; exportar a Excel; asignar paquetes incluso después de entregados; controlar ediciones (qué cambió, quién y cuándo); y reemitir el QR de visitas `pendiente` o `dentro` y de paquetes `en_porteria`, con envío por WhatsApp y descarga desde una sola tarjeta |
+| **Piscina** | Registrar entradas y salidas de adultos, niños e invitados |
+| **Soporte** | Enviar reportes con adjuntos que se convierten en issues de GitHub |
+
+En el celular, las páginas se organizan con una barra de navegación inferior.
 
 ## Cómo funciona
 
-La app cubre dos flujos — **personas** (visitas QR y piscina) y **paquetes** (recepción, reclamo y entrega) — y se organiza en **páginas por sección** con una barra de navegación inferior en el celular:
+### Visitas
 
-- **Guarda · Ingresos**: escáner de entrada/salida, entrada manual, ingresos del día, **visitas activas** (con buscador) y edición de sus ingresos manuales durante 1 hora (periodo de gracia)
-- **Guarda · Paquetes**: pendientes por entregar, registro (residentes y no registrados — todos con QR de reclamo), entrega por código/cédula, entregados del día
-- **Admin · Inicio**: métricas del día y el interruptor de recordatorios por WhatsApp
-- **Admin · Cuentas**: crear cuentas (una a una o importando un CSV), asignar claves, activar/desactivar
-- **Admin · Historial**: selector de tipo (Ingresos / Paquetes / Ambos) con filtros que se adaptan (fecha, estado, texto, torre), exportación a Excel por tipo y rango de fechas, asignación de paquetes de no registrados — incluso después de entregados —, **edición a voluntad de los ingresos manuales**, **control de ediciones** (qué cambió, quién y cuándo) y **Ver QR** para reemitir el pase de una visita `pendiente` o `dentro` y el QR de reclamo de un paquete `en_porteria`, con envío por WhatsApp y descarga desde una sola tarjeta
-
-1. **Residente**: crea una visita (nombres y apellidos en campos separados, asunto, ID opcional, **celular del visitante obligatorio — móvil con WhatsApp**, rol) y recibe un **QR de un solo uso** para compartir por WhatsApp — imagen y texto — junto con un **código corto de 6 caracteres**. Vigencias de 1 a 24 horas y **visitas extendidas** de 2 a 30 días (familia de visita, remodelaciones).
-2. **Guarda**: escanea el QR en portería (o digita el código corto) → registra la **entrada**. Un segundo escaneo opcional marca la **salida** y calcula la duración de la visita. Si nadie marca la salida, la app la **marca automáticamente al vencer el QR** (queda con la nota "salida automática" en el registro). Al leer un QR válido, la cámara se cierra y el resultado queda a la vista. Si el servidor rechaza el código con un 4xx (QR inválido, visita ya registrada), la cámara también se cierra y el error queda a la vista; solo un fallo de red o del servidor (5xx) la mantiene abierta para reintentar.
-3. **Visitas activas**: el guarda puede consultar en cualquier momento qué visitas están **dentro del conjunto y vigentes** — con buscador por nombre y paginación — para cotejar "¿está registrada y activa?" aunque no reconozca al visitante.
+1. **Residente**: crea una visita con nombres y apellidos separados, asunto, identificación
+   opcional, **celular del visitante obligatorio — móvil con WhatsApp** y rol. Recibe un
+   **QR de un solo uso** para compartir por WhatsApp —imagen y texto— junto con un
+   **código corto de 6 caracteres**. La vigencia va de 1 a 24 horas; para familia de
+   visita o remodelaciones hay **visitas extendidas** de 2 a 30 días.
+2. **Guarda**: escanea el QR o digita el código corto y registra la **entrada**. Un
+   segundo escaneo opcional marca la **salida** y calcula la duración. Si nadie marca la
+   salida, la app la **marca automáticamente al vencer el QR** y agrega la nota "salida
+   automática".
+3. **Visitas activas**: el guarda consulta en cualquier momento qué visitas están
+   **dentro del conjunto y vigentes**, con buscador por nombre y paginación.
 4. **Administración**: supervisa todo desde el historial con trazabilidad completa.
 
-**Zoom de cámara**: los visores de `/guarda` y `/guarda/paquetes` muestran una píldora discreta **− 1× +** sobre la banda inferior del video solo mientras la cámara está activa y su pista expone zoom nativo; los botones cambian el nivel y el doble toque en el video (o doble clic con ratón) alterna entre el nivel base y el siguiente. En escritorio o navegadores sin zoom en la pista la píldora no aparece y el escaneo sigue igual ([detalle](docs/zoom-camara.md)).
+Al leer un QR válido, la cámara se cierra y el resultado queda a la vista. Si el servidor
+rechaza el código con un 4xx (QR inválido, visita ya registrada), la cámara también se
+cierra y el error queda a la vista; solo un fallo de red o del servidor (5xx) la mantiene
+abierta para reintentar.
 
-**Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe ser un móvil con WhatsApp, porque es el contacto al que se envía el pase. Las visitas históricas sin celular siguen consultables y una visita legada activa se puede completar al editarla. En paquetes de no registrados el celular también es obligatorio para enviarle el QR al destinatario. Es opcional en perfiles. Los paquetes históricos sin número siguen reclamables y se completan al editarlos. Se muestra en las tablas e historiales (y en el Excel) y queda como contacto para recordatorios. El botón **Enviar por WhatsApp** está siempre disponible y comparte el pase con la hoja del sistema: el número guardado no decide si aparece.
+**Zoom de cámara**: en `/guarda` y `/guarda/paquetes`, una píldora discreta **− 1× +**
+aparece sobre la banda inferior del video mientras la cámara está activa y su pista expone
+zoom nativo. Los botones cambian el nivel y el doble toque en el video —o doble clic con
+ratón— alterna entre el nivel base y el siguiente. En escritorio o navegadores sin zoom en
+la pista, la píldora no aparece y el escaneo sigue igual. Detalle en
+[docs/zoom-camara.md](docs/zoom-camara.md).
 
-**Piscina**: rol de guarda de piscina con entradas y salidas (adultos residentes, niños siempre con su acompañante — ni entran ni salen solos — y varios por adulto, registrados con nombres y apellidos, e invitados ligados a un residente padrino, también con sus niños), lista de "en la piscina" con buscador, y supervisión completa en el Historial de administración (regla completa en [docs/piscina.md](docs/piscina.md)).
-
-### Soporte
-
-Cualquier cuenta autenticada abre `/soporte` y envía un reporte de tipo **error**, **sugerencia** u **otro**, con título, descripción y hasta 4 imágenes o videos. La app completa el contexto —conjunto, rol, usuario, pantalla, navegador, versión desplegada y fecha— y crea un issue `[Soporte] <título>` en `efsierraa/VIE`; los adjuntos se suben como assets del release `feedback-media`.
-
-El issue y sus adjuntos son **públicos**: el formulario exige una casilla de consentimiento y la descripción se publica con las menciones `@` neutralizadas. Los adjuntos se guardan fuera de `app/static`, con nombre aleatorio; su descarga exige sesión de administración del mismo conjunto.
-
-Sin `VIE_GITHUB_TOKEN` el reporte queda **pendiente**; si falla la creación del issue queda **error**. En ambos casos el reporte se conserva, administración lo ve en `/admin/soporte` y puede reintentarlo. Un fallo del release o de un asset no impide el issue: se crea igual con una nota en el cuerpo. Guía completa, permisos del token y diagnóstico: [docs/soporte.md](docs/soporte.md).
+**Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe
+ser un móvil con WhatsApp, porque es el canal del pase. Las visitas históricas sin celular
+siguen consultables y una visita legada activa se puede completar al editarla. En paquetes
+de no registrados el celular también es obligatorio para enviar el QR al destinatario. En
+perfiles es opcional. Los paquetes históricos sin número siguen reclamables y se completan
+al editarlos. El celular se muestra en tablas, historiales y Excel, y queda como contacto
+para recordatorios. **Enviar por WhatsApp** está siempre disponible y usa la hoja del
+sistema: el número guardado no decide si aparece.
 
 ### Paquetes
 
-Probablemente la función de mayor utilidad de VIE en el día a día: recepción con foto, aviso al residente con QR de reclamo, entrega verificada y confirmación. Sin cuadernos ni llamadas.
+Es probablemente la función de mayor utilidad en el día a día: recepción con foto, aviso
+al residente con QR de reclamo, entrega verificada y confirmación. Sin cuadernos ni
+llamadas.
 
-1. Llega un paquete → el **guarda** empieza en **Escanea la guía**, la primera tarjeta de `/guarda/paquetes`. Escanea el **código de barras** de la etiqueta (Code128, EAN-13 o QR) o digita el **número de guía** y pulsa **Continuar**; es opcional. La cámara se detiene al leer y la tarjeta muestra **Registrar paquete** y **Entregar paquete**, sin avanzar sola. Mientras esas acciones están a la vista, **Continuar** se oculta; vuelve al editar la guía, al limpiarla o si el envío avisa un error. Al bajar a **Registrar paquete**, la tarjeta repite la guía capturada con un enlace **Cambiar**; sin guía, recuerda que puedes registrarlo sin número o capturarla arriba con **Capturar guía**. Si el código supera los 40 caracteres, la tarjeta avisa y no escribe la guía recortada. Para registrar, añade la **foto** (comprimida en el navegador), asigna al residente y envía el formulario; la guía queda en el registro. Sin guía, el guarda va directo a **Registrar paquete**. Para encontrar al residente busca por nombre o apellido; si va por destino, **torre y apartamento juntos**: `T4 1005`, `4 1005`, `4-1005` o `T4.1005` — torre sola o apto solo no arroja resultados (serían demasiados).
-2. El residente ve el aviso en su app: foto, descripción, código corto y **QR para reclamarlo**.
-3. En portería el residente muestra el QR → el guarda **ve la foto** → busca el paquete → **"Marcar entregado"**. Al leer el QR con la cámara, esta se cierra y el foco pasa a **"Marcar entregado"** (o al campo de cédula si el destinatario no está registrado). Si el paquete no aparece, ya fue entregado o el código no es válido, la cámara también se cierra y el error queda a la vista; solo un fallo de red o del servidor (5xx) la mantiene abierta para reintentar. Si elige **Entregar paquete** en la tarjeta de la guía, la app busca el paquete y deja el foco en **Marcar entregado** (o en la cédula del no registrado); si la guía no existe o el paquete ya se entregó, muestra el error en la misma tarjeta y ofrece **Registrar este paquete** con la guía cargada. Si la entrega se hizo **escaneando el reclamo firmado**, queda registrada como **verificada por QR** (metodo_entrega): ante una disputa exonera al celador, y el guarda no puede generar ese QR (solo el residente y administración lo emiten — [docs/entrega-qr.md](docs/entrega-qr.md)).
-4. El residente **confirma la recepción** (o marca "No lo recibí" → queda en disputa para administración).
-5. Si no confirma en **30 días**, el paquete se **autoconfirma**; su app le muestra un **recordatorio en tiempo real** con los días que le quedan (cerrable, regla completa en [docs/paquetes-confirmacion.md](docs/paquetes-confirmacion.md)); administración inspecciona los pendientes desde el dashboard e historial.
-6. Las fotos de paquetes entregados se **borran solas 30 días después** de la entrega; las de paquetes pendientes se conservan hasta entregarse. Los **registros de paquetes entregados, confirmados o cancelados se purgan a los 12 meses** (igual que las visitas).
+1. Llega un paquete. El **guarda** empieza en **Escanea la guía**, la primera tarjeta de
+   `/guarda/paquetes`. Escanea el **código de barras** de la etiqueta (Code128, EAN-13 o
+   QR) o digita el **número de guía** y pulsa **Continuar**; es opcional.
+   La cámara se detiene al leer y la tarjeta muestra **Registrar paquete** y **Entregar
+   paquete**, sin avanzar sola. Mientras esas acciones están a la vista, **Continuar** se
+   oculta; vuelve al editar la guía, al limpiarla o si el envío avisa un error. Al bajar a
+   **Registrar paquete**, la tarjeta repite la guía capturada con un enlace **Cambiar**;
+   sin guía, recuerda que puedes registrarlo sin número o capturarla arriba con **Capturar
+   guía**.
+   Si el código supera los 40 caracteres, la tarjeta avisa y no escribe la guía recortada.
+   Para registrar, añade la **foto** (comprimida en el navegador), asigna al residente y
+   envía el formulario; la guía queda en el registro. Sin guía, el guarda va directo a
+   **Registrar paquete**.
+   Para encontrar al residente busca por nombre o apellido; si va por destino, **torre y
+   apartamento juntos**: `T4 1005`, `4 1005`, `4-1005` o `T4.1005`. Torre sola o apto solo
+   no arroja resultados.
+2. El residente ve el aviso en su app: foto, descripción, código corto y **QR para
+   reclamarlo**.
+3. En portería el residente muestra el QR. El guarda **ve la foto**, busca el paquete y
+   pulsa **Marcar entregado**. Al leer el QR con la cámara, esta se cierra y el foco pasa
+   a **Marcar entregado** —o al campo de cédula si el destinatario no está registrado—.
+   Si el paquete no aparece, ya fue entregado o el código no es válido, la cámara también
+   se cierra y el error queda a la vista; solo un fallo de red o del servidor (5xx) la
+   mantiene abierta para reintentar.
+   Si elige **Entregar paquete** en la tarjeta de la guía, la app busca el paquete y deja
+   el foco en **Marcar entregado** —o en la cédula del no registrado—. Si la guía no
+   existe o el paquete ya se entregó, muestra el error en la misma tarjeta y ofrece
+   **Registrar este paquete** con la guía cargada. Si la entrega se hizo **escaneando el
+   reclamo firmado**, queda registrada como **verificada por QR** (`metodo_entrega`): ante
+   una disputa exonera al celador, y el guarda no puede generar ese QR; solo el residente y
+   administración lo emiten. Ver [docs/entrega-qr.md](docs/entrega-qr.md).
+4. El residente **confirma la recepción** o marca "No lo recibí"; en ese caso el paquete
+   queda en disputa para administración.
+5. Si no confirma en **30 días**, el paquete se **autoconfirma**. Su app muestra un
+   **recordatorio en tiempo real** con los días que le quedan, cerrable. La regla completa
+   está en [docs/paquetes-confirmacion.md](docs/paquetes-confirmacion.md). Administración
+   inspecciona los pendientes desde el dashboard y el historial.
+6. Las fotos de paquetes entregados se **borran solas 30 días después** de la entrega; las
+   de paquetes pendientes se conservan hasta entregarse. Los **registros de paquetes
+   entregados, confirmados o cancelados se purgan a los 12 meses**, igual que las visitas.
 
-**Fotos dentro de la app.** La miniatura de Mi residencia, «Ver imagen» en portería y en el historial, la foto del reclamo y la vista previa antes de registrar se amplían en el mismo visor. Se cierra con la ✕, Escape o un clic en el fondo; el foco vuelve al enlace o botón que la abrió y no se abre una pestaña nueva.
+**Fotos dentro de la app.** La miniatura de Mi residencia, «Ver imagen» en portería y en el
+historial, la foto del reclamo y la vista previa antes de registrar se amplían en el mismo
+visor. Se cierra con la ✕, Escape o un clic en el fondo; el foco vuelve al enlace o botón
+que la abrió y no se abre una pestaña nueva.
 
-**Método de entrega.** El QR firmado del paquete **de un residente registrado**, presentado en portería, es la **entrega segura**: queda registrado como `qr` y, ante una disputa, exonera al celador. El código corto, la búsqueda de un no registrado por nombre y cédula y **el QR de un paquete registrado manualmente** también permiten entregar, pero son **alternativas**: no prueban que el residente presentó su QR y no exoneran igual. En un no registrado, el QR solo identifica el paquete; la cédula sigue siendo obligatoria y la entrega queda como `busqueda`. Portería, historial y la vista del residente muestran el método junto al estado con los chips **Entrega segura · QR**, **Alternativa · código**, **Alternativa · búsqueda** y **Sin método registrado** (entregas anteriores al registro del método). La exportación a Excel usa los mismos términos en la columna **Método**.
+**Método de entrega.** El QR firmado de un paquete **de un residente registrado** es la
+**entrega segura**: queda como `qr` y, ante una disputa, exonera al celador. Los demás
+métodos permiten entregar, pero son alternativas y no exoneran igual:
 
-Cuando la entrega no es el QR de un residente registrado, la app pide confirmación explícita en el diálogo **Entrega sin QR**: «No acepto» recibe el foco inicial y cancelar con Escape o un clic fuera no envía nada; solo **Acepto la entrega** registra el método alternativo. El QR de un no registrado abre el mismo diálogo con el aviso de que es una alternativa y no exonera. El QR de un residente registrado conserva la confirmación simple.
+| Método | Cómo se registra | Qué implica |
+|---|---|---|
+| QR firmado de residente registrado | `qr` | Entrega segura; exonera al celador |
+| Código corto | Alternativa · código | No prueba que el residente presentó su QR |
+| Búsqueda de no registrado por nombre y cédula | `busqueda` | La cédula es obligatoria; el QR solo identifica el paquete |
+| QR de un paquete registrado manualmente | Alternativa | No exonera igual |
 
-### Paquetes para alguien NO registrado
+Portería, historial y la vista del residente muestran el método junto al estado con los
+chips **Entrega segura · QR**, **Alternativa · código**, **Alternativa · búsqueda** y **Sin
+método registrado** (entregas anteriores al registro del método). La exportación a Excel usa
+los mismos términos en la columna **Método**.
 
-Cuando el paquete llega por transportadora para una persona sin cuenta (lo más probable: un residente nuevo), el guarda marca **"El destinatario NO está registrado"** al registrarlo:
+Cuando la entrega no es el QR de un residente registrado, la app pide confirmación
+explícita en el diálogo **Entrega sin QR**: «No acepto» recibe el foco inicial, cancelar con
+Escape o un clic fuera no envía nada, y solo **Acepto la entrega** registra el método
+alternativo. El QR de un no registrado abre el mismo diálogo con el aviso de que es una
+alternativa y no exonera. El QR de un residente registrado conserva la confirmación simple.
 
-1. Digita el **nombre del destinatario** (nombres y apellidos separados), su **celular** (obligatorio: debe ser un móvil con WhatsApp, es el canal para enviarle el QR), la **torre y el apartamento** (obligatorios — vienen en la etiqueta) y toma la **foto del paquete**. No se pide cédula al registrar — quien trajo el paquete es la transportadora
-2. El paquete **nace con un QR de reclamo y un código corto**: envíale al destinatario **el QR más el texto por WhatsApp** (la imagen lleva el código impreso); también puedes reenviarlo con **"Ver QR"** en la lista de pendientes.
-3. Al reclamar, la persona presenta **su QR y su cédula física**: el guarda escanea (o digita el código o busca por nombre), coteja que el nombre coincida con la cédula, **digita el número de cédula** (queda como evidencia de quién reclamó) y confirma la entrega en el diálogo **Entrega sin QR**. Ese QR es una alternativa: no exonera al celador.
-4. Administración recibe la **alerta** ("paquetes sin residente" en el dashboard): registra al residente nuevo en "Nueva cuenta" y pulsa **"Asignar a residente"** → el paquete gana dueño y el residente lo ve en su app
-5. Si nunca se asigna, el paquete se entrega con la cédula y queda en el historial
-6. La foto del paquete se borra sola 30 días después de la entrega; el número de cédula queda en el registro como evidencia
+#### Paquetes para alguien no registrado
 
-El **celular del destinatario** es obligatorio para registrar el paquete y para editarlo mientras siga en portería; debe ser un móvil con WhatsApp (la API rechaza fijos, números sin indicativo y formatos inválidos). Los paquetes históricos sin celular **siguen reclamables**: su QR, su código y la entrega con cédula funcionan igual, y al editarlos se puede completar el número.
+Cuando un paquete llega por transportadora para una persona sin cuenta —lo más probable, un
+residente nuevo—, el guarda marca **"El destinatario NO está registrado"**:
 
-Si la app falla, el guarda registra a mano (entrada manual) o se vuelve al método de siempre: llamar y anotar.
+1. Digita el **nombre del destinatario** (nombres y apellidos separados), su **celular**
+   (obligatorio, móvil con WhatsApp), la **torre y el apartamento** —obligatorios, vienen en
+   la etiqueta— y toma la **foto**. No se pide cédula al registrar: quien trajo el paquete
+   es la transportadora.
+2. El paquete **nace con QR de reclamo y código corto**. Envía al destinatario el QR y el
+   texto por WhatsApp; la imagen lleva el código impreso. También puedes reenviarlo con
+   **Ver QR** desde la lista de pendientes.
+3. Al reclamar, la persona presenta **su QR y su cédula física**. El guarda escanea —o
+   digita el código o busca por nombre—, coteja el nombre con la cédula, **digita el número
+   de cédula** como evidencia y confirma en **Entrega sin QR**. Ese QR es una alternativa:
+   no exonera al celador.
+4. Administración recibe la **alerta** de "paquetes sin residente" en el dashboard, registra
+   al residente en "Nueva cuenta" y pulsa **Asignar a residente**. El paquete gana dueño y
+   el residente lo ve en su app.
+5. Si nunca se asigna, el paquete se entrega con la cédula y queda en el historial.
+6. La foto se borra 30 días después de la entrega; el número de cédula queda en el registro
+   como evidencia.
+
+El **celular del destinatario** es obligatorio para registrar y editar el paquete mientras
+siga en portería; debe ser un móvil con WhatsApp (la API rechaza fijos, números sin
+indicativo y formatos inválidos). Los paquetes históricos sin celular **siguen reclamables**
+y al editarlos se puede completar el número.
+
+Si la app falla, el guarda registra a mano o vuelve al método de siempre: llamar y anotar.
+
+### Piscina
+
+El rol de piscina registra entradas y salidas de **adultos residentes**, **niños** —siempre
+con su acompañante; ni entran ni salen solos— y varios menores por adulto, con nombres y
+apellidos. Los **invitados** quedan ligados a un residente padrino y también pueden llevar
+niños. La página muestra la lista de "en la piscina" con buscador, y administración
+supervisa todo en el Historial. Regla completa en [docs/piscina.md](docs/piscina.md).
+
+### Soporte
+
+Cualquier cuenta autenticada abre `/soporte` y envía un reporte de tipo **error**,
+**sugerencia** u **otro**, con título, descripción y hasta 4 imágenes o videos. La app
+completa el contexto —conjunto, rol, usuario, pantalla, navegador, versión desplegada y
+fecha— y crea un issue `[Soporte] <título>` en `efsierraa/VIE`. Los adjuntos se suben como
+assets del release `feedback-media`.
+
+El issue y sus adjuntos son **públicos**: el formulario exige una casilla de consentimiento
+y la descripción se publica con las menciones `@` neutralizadas. Los adjuntos se guardan
+fuera de `app/static`, con nombre aleatorio, y su descarga exige sesión de administración
+del mismo conjunto.
+
+Sin `VIE_GITHUB_TOKEN` el reporte queda **pendiente**; si falla la creación del issue queda
+**error**. En ambos casos se conserva, administración lo ve en `/admin/soporte` y puede
+reintentarlo. Un fallo del release o de un asset no impide el issue: se crea igual con una
+nota en el cuerpo. Guía completa, permisos del token y diagnóstico en
+[docs/soporte.md](docs/soporte.md).
 
 ### Recordatorios automáticos de paquetes
 
 Un paquete en portería avisa al residente por dos canales opcionales:
 
-- **Al registrarlo**: cuando el guarda guarda el paquete, VIE intenta un aviso inmediato después de responder. Un fallo de red queda en el log y no afecta el registro ni la entrega.
-- **Barrido cada 60 minutos**: mientras el paquete siga `en_porteria`, envía un recordatorio cada 3 días con el total acumulado del residente ("Tienes N paquetes sin reclamar"). Los paquetes del residente se agrupan en un solo mensaje por canal.
+- **Al registrarlo**: cuando el guarda guarda el paquete, VIE intenta un aviso inmediato
+  después de responder. Un fallo de red queda en el log y no afecta el registro ni la
+  entrega.
+- **Barrido cada 60 minutos**: mientras el paquete siga `en_porteria`, envía un recordatorio
+  cada 3 días con el total acumulado del residente ("Tienes N paquetes sin reclamar"). Los
+  paquetes del residente se agrupan en un solo mensaje por canal.
 
-El mensaje incluye el código corto, el número de guía y la descripción cuando existen; nunca la foto. Solo se avisan paquetes `en_porteria`: entregados, confirmados, en disputa y cancelados quedan fuera. Los paquetes de destinatarios sin cuenta no reciben aviso automático; el guarda les sigue enviando el QR a mano.
+El mensaje incluye el código corto, el número de guía y la descripción cuando existen; nunca
+la foto. Solo se avisan paquetes `en_porteria`: entregados, confirmados, en disputa y
+cancelados quedan fuera. Los paquetes de destinatarios sin cuenta no reciben aviso
+automático; el guarda les sigue enviando el QR a mano.
 
-El residente configura su correo y celular en **Mi perfil**; administración también puede cargarlos al crear o editar la cuenta y en el CSV. Sin correo se intenta solo WhatsApp; sin celular, solo correo; sin ninguno, no se envía. En **Cuentas**, un residente sin correo ni celular para WhatsApp aparece marcado **Sin canal de aviso**. El correo se guarda en minúsculas. Para WhatsApp, el celular debe incluir el indicativo del país: los 10 dígitos colombianos que empiezan por 3 reciben el prefijo 57; los de 7 a 9 dígitos y los fijos de 10 se omiten. Cada intento queda en `notification_logs` con estado `enviado`, `error` o `seco`, y una clave única por paquete, canal y fecha de Bogotá que evita avisos repetidos el mismo día.
+El residente configura su correo y celular en **Mi perfil**; administración también puede
+cargarlos al crear o editar la cuenta y en el CSV. Sin correo se intenta solo WhatsApp; sin
+celular, solo correo; sin ninguno, no se envía. En **Cuentas**, un residente sin correo ni
+celular para WhatsApp aparece marcado **Sin canal de aviso**. El correo se guarda en
+minúsculas. Para WhatsApp, el celular debe incluir el indicativo del país: los 10 dígitos
+colombianos que empiezan por 3 reciben el prefijo 57; los de 7 a 9 dígitos y los fijos de 10
+se omiten. Cada intento queda en `notification_logs` con estado `enviado`, `error` o `seco`,
+y una clave única por paquete, canal y fecha de Bogotá evita avisos repetidos el mismo día.
 
-**WhatsApp tiene costo y depende de un interruptor.** Aunque las credenciales de Twilio estén configuradas, el canal solo envía si administración enciende **Recordatorios por WhatsApp (Twilio)** en `/admin`; nace **apagado**, también para los conjuntos que ya existían. Apagado no crea filas de WhatsApp ni abre red: el correo sigue igual. Cada mensaje enviado se cobra en la cuenta de Twilio.
+**WhatsApp tiene costo y depende de un interruptor.** Aunque las credenciales de Twilio
+estén configuradas, el canal solo envía si administración enciende **Recordatorios por
+WhatsApp (Twilio)** en `/admin`. Nace **apagado**, también para los conjuntos que ya
+existían. Apagado no crea filas de WhatsApp ni abre red; el correo sigue igual. Cada mensaje
+enviado se cobra en la cuenta de Twilio.
 
 #### Configuración de los canales
 
@@ -96,15 +264,36 @@ El residente configura su correo y celular en **Mi perfil**; administración tam
 | `VIE_WHATSAPP_FROM` | Remitente aprobado, con prefijo (`whatsapp:+...`) | vacío |
 | `VIE_WHATSAPP_MODO` | `sandbox` o `produccion`; etiqueta el entorno en los logs | `sandbox` |
 
-El correo se apaga solo si le falta su configuración. WhatsApp, además, exige el interruptor del conjunto encendido en `/admin`: apagado no hay intento, fila ni conexión. Un canal prendido sin credenciales queda en **modo seco**: registra el intento en `notification_logs` y en el log estructurado, pero no abre ninguna conexión.
+El correo se apaga solo si le falta su configuración. WhatsApp, además, exige el interruptor
+del conjunto encendido en `/admin`: apagado no hay intento, fila ni conexión. Un canal
+prendido sin credenciales queda en **modo seco**: registra el intento en
+`notification_logs` y en el log estructurado, pero no abre ninguna conexión.
 
-Twilio exige el Account SID en la URL de su API y en la autenticación básica, por eso `VIE_WHATSAPP_SID` es una variable aparte del token. En `sandbox` solo reciben los números que se unieron al sandbox de Twilio. En `produccion` hace falta un remitente de WhatsApp Business aprobado por Meta, y Twilio solo permite texto libre dentro de las 24 horas siguientes a un mensaje del destinatario; fuera de esa ventana hay que usar una plantilla aprobada. Este notificador envía texto libre: si Twilio lo rechaza, el intento queda en `NotificationLog.error` y el correo sigue funcionando.
+Twilio exige el Account SID en la URL de su API y en la autenticación básica, por eso
+`VIE_WHATSAPP_SID` es una variable aparte del token. En `sandbox` solo reciben los números
+que se unieron al sandbox de Twilio. En `produccion` hace falta un remitente de WhatsApp
+Business aprobado por Meta, y Twilio solo permite texto libre dentro de las 24 horas
+siguientes a un mensaje del destinatario; fuera de esa ventana hay que usar una plantilla
+aprobada. Este notificador envía texto libre: si Twilio lo rechaza, el intento queda en
+`NotificationLog.error` y el correo sigue funcionando.
 
-La guía completa —requisitos, sandbox paso a paso, producción, seguridad y apagado— está en [docs/whatsapp-twilio.md](docs/whatsapp-twilio.md). Twilio es un servicio **pago y opcional**: sin el interruptor del conjunto encendido, VIE no envía ni cobra.
+La guía completa —requisitos, sandbox paso a paso, producción, seguridad y apagado— está en
+[docs/whatsapp-twilio.md](docs/whatsapp-twilio.md). Twilio es un servicio **pago y
+opcional**: sin el interruptor del conjunto encendido, VIE no envía ni cobra.
 
 ## Organizaciones y conjuntos
 
-Una instalación puede servir a varias organizaciones, y cada organización tiene uno o varios **conjuntos**. La frontera de datos es el conjunto.
+Una instalación puede servir a varias organizaciones, y cada organización tiene uno o
+varios **conjuntos**. La frontera de datos es el conjunto.
+
+```mermaid
+flowchart TD
+  P[Superadministración] --> O[Organización]
+  O --> C1[Conjunto]
+  O --> C2[Conjunto]
+  C1 --> U[Cuentas: admin, guarda, residente, piscina]
+  C1 --> D[Visitas, paquetes, piscina e historial]
+```
 
 ### Glosario
 
@@ -117,13 +306,22 @@ Una instalación puede servir a varias organizaciones, y cada organización tien
 | **Empresa de seguridad** | Un tipo de organización: la que aporta el personal de vigilancia. No es una entidad ni un rol del modelo; las cuentas de guarda pertenecen al conjunto, no a la empresa. |
 | **Plataforma** | La superadministración de la instalación: crea organizaciones, conjuntos y administradores, y no ve los datos operativos. Se entra con el código reservado `plataforma`. |
 
-Una organización no tiene que ser una empresa de seguridad: también puede ser una inmobiliaria o la administración del conjunto. En el modelo, "empresa de seguridad" no es una entidad ni un rol; es solo un ejemplo de quién puede operar una organización.
+Una organización no tiene que ser una empresa de seguridad: también puede ser una
+inmobiliaria o la administración del conjunto. En el modelo, "empresa de seguridad" no es
+una entidad ni un rol; es solo un ejemplo de quién puede operar una organización.
 
-- **Login**: código del conjunto + usuario. El mismo nombre de usuario puede existir en dos conjuntos, porque es único **por conjunto**. El código se escribe una vez y el navegador lo recuerda.
-- **Aislamiento**: visitas, paquetes, piscina, cuentas e historial se filtran por conjunto. Un guarda, admin o sistema de otro conjunto recibe 404 o 400, nunca datos ajenos.
-- **Conjunto inactivo**: bloquea el login y las sesiones abiertas de sus usuarios; los datos quedan intactos.
-- **Superadministración**: código reservado `plataforma`. Crea organizaciones, conjuntos y administradores, y no ve visitas, paquetes, residentes ni piscina.
-- **Varias organizaciones**: una instalación sirve a varias organizaciones — una empresa de seguridad, una inmobiliaria o una administración — y el superadministrador las crea y renombra desde `/plataforma`; cada una conserva sus conjuntos y sus datos.
+- **Login**: código del conjunto + usuario. El mismo nombre de usuario puede existir en dos
+  conjuntos, porque es único **por conjunto**. El código se escribe una vez y el navegador lo
+  recuerda.
+- **Aislamiento**: visitas, paquetes, piscina, cuentas e historial se filtran por conjunto.
+  Un guarda, admin o sistema de otro conjunto recibe 404 o 400, nunca datos ajenos.
+- **Conjunto inactivo**: bloquea el login y las sesiones abiertas de sus usuarios; los datos
+  quedan intactos.
+- **Superadministración**: código reservado `plataforma`. Crea organizaciones, conjuntos y
+  administradores, y no ve visitas, paquetes, residentes ni piscina.
+- **Varias organizaciones**: una instalación sirve a varias organizaciones —una empresa de
+  seguridad, una inmobiliaria o una administración— y el superadministrador las crea y
+  renombra desde `/plataforma`; cada una conserva sus conjuntos y sus datos.
 
 El primer superadministrador se crea por consola; todo lo demás se hace desde `/plataforma`:
 
@@ -131,26 +329,38 @@ El primer superadministrador se crea por consola; todo lo demás se hace desde `
 .venv\Scripts\python seed_platform.py --usuario jefe --clave una-clave-segura --nombres "María" --apellidos "Pérez"
 ```
 
-Ingresa con código `plataforma` y ese usuario. Si el superadministrador pierde el teléfono y los códigos de respaldo, la recuperación también es por consola: `seed_platform.py --reset-2fa --usuario jefe`.
+Ingresa con código `plataforma` y ese usuario. Si el superadministrador pierde el teléfono y
+los códigos de respaldo, la recuperación también es por consola:
+`seed_platform.py --reset-2fa --usuario jefe`.
 
 ### Invitación de administradores
 
 El superadministrador crea el conjunto y, dentro, un administrador por invitación:
 
-1. `/plataforma` → **Crear administrador** en el conjunto (usuario en snake_case, p. ej. `admin_norte`). La cuenta nace pendiente y la página muestra el enlace una sola vez.
-2. El invitado abre el enlace, define su clave y entra por el login normal con el código del conjunto. El enlace vale **72 horas** y un solo uso; se puede regenerar, y el anterior deja de servir.
-3. Administración sigue creando al resto de las cuentas —incluidos otros admins— desde **Cuentas**, con clave directa, como siempre.
+1. `/plataforma` → **Crear administrador** en el conjunto (usuario en snake_case, p. ej.
+   `admin_norte`). La cuenta nace pendiente y la página muestra el enlace una sola vez.
+2. El invitado abre el enlace, define su clave y entra por el login normal con el código del
+   conjunto. El enlace vale **72 horas** y un solo uso; se puede regenerar, y el anterior
+   deja de servir.
+3. Administración sigue creando al resto de las cuentas —incluidos otros admins— desde
+   **Cuentas**, con clave directa, como siempre.
 
-Los datos que ya existían se migran solos al arrancar a “Organización principal / Conjunto principal”, con código `principal`. Los nombres y el código se ajustan con las variables `VIE_DEFAULT_*`. El arranque también exige que los códigos de conjunto sean únicos sin distinguir mayúsculas: si una base vieja guarda `Norte` y `norte`, la aplicación no arranca y el error nombra los códigos que hay que corregir.
+Los datos que ya existían se migran solos al arrancar a “Organización principal / Conjunto
+principal”, con código `principal`. Los nombres y el código se ajustan con las variables
+`VIE_DEFAULT_*`. El arranque también exige que los códigos de conjunto sean únicos sin
+distinguir mayúsculas: si una base vieja guarda `Norte` y `norte`, la aplicación no arranca
+y el error nombra los códigos que hay que corregir.
 
 ## Stack
 
-- **Backend**: Python + FastAPI, SQLAlchemy, SQLite (dev) / Postgres (prod)
-- **Frontend**: Jinja2 + CSS propio, sin frameworks. PWA instalable en Android. El estilo sigue el Zen de Python: reglas en [AGENTS.md](AGENTS.md)
-- **QR**: firmado con HMAC (itsdangerous), uso único validado en el servidor
-- **Tests**: pytest
+| Capa | Tecnología |
+|---|---|
+| **Backend** | Python + FastAPI, SQLAlchemy, SQLite (desarrollo) / Postgres (producción) |
+| **Frontend** | Jinja2 + CSS propio, sin frameworks. PWA instalable en Android. El estilo sigue el Zen de Python: reglas en [AGENTS.md](AGENTS.md) |
+| **QR** | Firmado con HMAC (itsdangerous), uso único validado en el servidor |
+| **Tests** | pytest |
 
-## Desarrollo local
+## Empezar en local
 
 ```powershell
 python -m venv .venv
@@ -167,9 +377,10 @@ $env:VIE_SEED_CLAVE = "una-clave-segura"
 .venv\Scripts\python -m uvicorn app.main:app --reload
 ```
 
-Abrir http://127.0.0.1:8000
+Abre `http://127.0.0.1:8000`.
 
-> La cámara del escáner solo funciona en `https://` o en `localhost`. Para probar desde el celular, sigue [Demo local desde el celular](#demo-local-desde-el-celular).
+> La cámara del escáner solo funciona en `https://` o en `localhost`. Para probar desde el
+> celular, sigue [Demo desde el celular](#demo-desde-el-celular).
 
 ### Variables de entorno
 
@@ -188,92 +399,101 @@ Abrir http://127.0.0.1:8000
 | `VIE_GITHUB_REPO` | Repositorio donde se crean los issues de soporte | `efsierraa/VIE` |
 | `VIE_FEEDBACK_DIR` | Carpeta local de adjuntos, fuera de `app/static` | `data/feedback` |
 
-Los avisos de paquetes usan `VIE_SMTP_*` y `VIE_WHATSAPP_*`; cada variable está detallada en [Recordatorios automáticos de paquetes](#recordatorios-automáticos-de-paquetes).
-## Demo local desde el celular
+Los avisos de paquetes usan `VIE_SMTP_*` y `VIE_WHATSAPP_*`; cada variable está detallada
+en [Recordatorios automáticos de paquetes](#recordatorios-automáticos-de-paquetes).
 
-Para probar el escáner en el celular, la app se sirve por HTTPS: la cámara solo funciona en un contexto seguro. En local, uvicorn usa un certificado autofirmado emitido para la IP de la LAN (`192.168.x.x`). El navegador muestra un aviso de conexión no privada ("Connection is not secure", "La conexión no es privada") porque ese certificado no tiene una cadena de confianza pública: lo firmó tu PC, no una autoridad certificadora que el navegador reconozca. **Es esperado y no es un fallo de la app.**
+## Demo desde el celular
 
-En producción (Render), el certificado lo emite una CA pública y el navegador lo valida sin aviso. El aviso solo existe en la demo local.
+Para probar el escáner en el celular, la app debe servirse por HTTPS: la cámara solo
+funciona en un contexto seguro. En local, uvicorn usa un certificado autofirmado emitido para
+la IP de la LAN (`192.168.x.x`). El navegador muestra un aviso de conexión no privada
+("Connection is not secure", "La conexión no es privada") porque el certificado lo firmó tu
+PC, no una autoridad certificadora que el navegador reconozca. **Es esperado y no es un
+fallo de la app.**
+
+En producción (Render), el certificado lo emite una CA pública y el navegador lo valida sin
+aviso. El aviso solo existe en la demo local.
 
 ### Quitar el aviso con mkcert
 
-[mkcert](https://github.com/FiloSottile/mkcert) crea una CA propia, la instala en el PC y emite un certificado para la IP. El celular debe confiar en esa misma CA.
+[mkcert](https://github.com/FiloSottile/mkcert) crea una CA propia, la instala en el PC y
+emite un certificado para la IP. El celular debe confiar en esa misma CA.
 
 Con el celular y el PC en la **misma red Wi-Fi**:
 
-1. Instala mkcert en el PC (`choco install mkcert` o el binario de [releases](https://github.com/FiloSottile/mkcert/releases)) y crea la CA local:
+1. Instala mkcert en el PC (`choco install mkcert` o el binario de
+   [releases](https://github.com/FiloSottile/mkcert/releases)) y crea la CA local:
 
-```powershell
-mkcert -install
-```
+   ```powershell
+   mkcert -install
+   ```
 
-2. Emite el certificado para la IP del PC. Cambia `192.168.1.50` por la que muestre `ipconfig` (Dirección IPv4). Los archivos van fuera del repo, en tu perfil:
+2. Emite el certificado para la IP del PC. Cambia `192.168.1.50` por la que muestre
+   `ipconfig` (Dirección IPv4). Los archivos van fuera del repo, en tu perfil:
 
-```powershell
-mkdir $env:USERPROFILE\certs -Force
-mkcert -key-file $env:USERPROFILE\certs\192.168.1.50-key.pem `
-  -cert-file $env:USERPROFILE\certs\192.168.1.50.pem `
-  192.168.1.50
-```
+   ```powershell
+   mkdir $env:USERPROFILE\certs -Force
+   mkcert -key-file $env:USERPROFILE\certs\192.168.1.50-key.pem `
+     -cert-file $env:USERPROFILE\certs\192.168.1.50.pem `
+     192.168.1.50
+   ```
 
-3. Copia la CA al celular e instálala como certificado de confianza. `mkcert -CAROOT` muestra la carpeta; el archivo es `rootCA.pem`.
-   - **Android**: Ajustes → Seguridad → Cifrado y credenciales → Instalar un certificado → Certificado de CA → elige `rootCA.pem`. La ruta cambia según el fabricante.
-   - **iOS**: envía `rootCA.pem` por AirDrop o Correo, instálalo en Ajustes → Perfil descargado y luego actívalo en Ajustes → General → Información → Ajustes de confianza de certificados.
+3. Copia la CA al celular e instálala como certificado de confianza. `mkcert -CAROOT` muestra
+   la carpeta; el archivo es `rootCA.pem`.
+   - **Android**: Ajustes → Seguridad → Cifrado y credenciales → Instalar un certificado →
+     Certificado de CA → elige `rootCA.pem`. La ruta cambia según el fabricante.
+   - **iOS**: envía `rootCA.pem` por AirDrop o Correo, instálalo en Ajustes → Perfil
+     descargado y luego actívalo en Ajustes → General → Información → Ajustes de confianza de
+     certificados.
 
 4. Reinicia uvicorn con esos archivos, escuchando en la red:
 
-```powershell
-.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 `
-  --ssl-keyfile $env:USERPROFILE\certs\192.168.1.50-key.pem `
-  --ssl-certfile $env:USERPROFILE\certs\192.168.1.50.pem
-```
+   ```powershell
+   .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 `
+     --ssl-keyfile $env:USERPROFILE\certs\192.168.1.50-key.pem `
+     --ssl-certfile $env:USERPROFILE\certs\192.168.1.50.pem
+   ```
 
 5. Abre `https://192.168.1.50:8000` en el celular. El aviso desaparece y la cámara funciona.
 
-Si el celular no carga la página, revisa que esté en la misma red (una red de invitados o una VLAN puede aislarlo) y que el firewall del PC permita el puerto 8000. El certificado vale para esa IP: si el router se la cambia al PC, vuelve a emitirlo.
+Si el celular no carga la página, revisa que esté en la misma red (una red de invitados o
+una VLAN puede aislarlo) y que el firewall del PC permita el puerto 8000. El certificado
+vale para esa IP: si el router se la cambia al PC, vuelve a emitirlo.
 
 ### Lo que no se hace
 
-No desactives la verificación TLS para quitar el aviso: ni `verify=False` en código, ni `curl -k`, ni flags del navegador como `--ignore-certificate-errors`, ni marcar la excepción permanente de Chrome ("You have chosen to turn off security warnings for this site"). Eso debilita la conexión y oculta un problema real; la CA de mkcert es la solución.
+No desactives la verificación TLS para quitar el aviso: ni `verify=False` en código, ni
+`curl -k`, ni flags del navegador como `--ignore-certificate-errors`, ni marcar la
+excepción permanente de Chrome ("You have chosen to turn off security warnings for this
+site"). Eso debilita la conexión y oculta un problema real; la CA de mkcert es la solución.
 
-`VIE_COOKIE_SECURE=1` se mantiene en la demo por HTTPS: con esa variable las cookies de sesión solo viajan por HTTPS. No la bajes a `0` para sortear el aviso (el aviso es del certificado, no de la cookie): el certificado de mkcert permite usar HTTPS sin aviso. En el flujo HTTP de *Desarrollo local*, en cambio, la variable va en `0`: el navegador no envía cookies `Secure` por HTTP y el login falla.
-
-## CI
-
-Cada push y cada PR ejecutan `pytest` y `pip-audit` (bloqueante) en [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Las actions están fijadas por SHA y Dependabot activa auto-merge en sus PRs; el merge espera la aprobación y el CI.
-
-El workflow que activa ese auto-merge, [`.github/workflows/dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml), usa `pull_request_target` porque necesita el token de escritura del repo base y no ejecuta código del PR. Desde el 2 de diciembre de 2026 GitHub bloquea ese evento por defecto en los repos públicos; el repo lo permite solo para ese archivo con una política de Actions (`Permitir pull_request_target en dependabot-auto-merge`) que no vive en Git. Si falta, cada run termina en `startup_failure`, con 0 jobs y sin logs. Para recrearla, y para ver por qué se descartaron `pull_request` y `workflow_run`, consulta [`docs/dependabot-auto-merge.md`](docs/dependabot-auto-merge.md).
-
-[OpenCodeReview](https://open-codereview.ai/) revisa además el diff del PR y publica los hallazgos como comentarios (`.github/workflows/ocr-review.yml`). Para activarlo, configura en GitHub → *Settings → Secrets and variables → Actions*:
-
-| Tipo | Nombre | Valor |
-|---|---|---|
-| Secret | `OCR_LLM_URL` | Endpoint del modelo (por ejemplo, `https://api.openai.com/v1/chat/completions`) |
-| Secret | `OCR_LLM_AUTH_TOKEN` | Token del proveedor |
-| Variable | `OCR_LLM_MODEL` | Nombre del modelo |
-| Variable | `OCR_LLM_USE_ANTHROPIC` | `true` para Claude; `false` o vacío para OpenAI-compatible |
-
-Sin esas credenciales el job de OCR se omite con un aviso y el CI sigue en verde. También se puede relanzar la revisión comentando `/open-code-review` en un PR.
-
-Si usas **OpenCode Go**, el endpoint es `https://opencode.ai/inference/go/openai/v1/chat/completions`, el modelo `deepseek-v4.1-flash` y `OCR_LLM_USE_ANTHROPIC=false`. Crea una **service account key** en OpenCode Console para CI. El workflow ya envía el header `x-opencode-session` que Go requiere.
+`VIE_COOKIE_SECURE=1` se mantiene en la demo por HTTPS: con esa variable las cookies de
+sesión solo viajan por HTTPS. No la bajes a `0` para sortear el aviso (el aviso es del
+certificado, no de la cookie): el certificado de mkcert permite usar HTTPS sin aviso. En el
+flujo HTTP de [Empezar en local](#empezar-en-local), en cambio, la variable va en `0`: el
+navegador no envía cookies `Secure` por HTTP y el login falla.
 
 ## Despliegue gratuito
 
-El repo incluye [`render.yaml`](render.yaml): Render lee ese archivo y crea el servicio solo. La base de datos va en **Neon** (Postgres gratuito permanente).
+El repo incluye [`render.yaml`](render.yaml): Render lee ese archivo y crea el servicio solo.
+La base de datos va en **Neon** (Postgres gratuito permanente).
 
 ### Paso 1 — Base de datos en Neon
 
-1. Crea cuenta en [neon.tech](https://neon.tech) (gratis, sin tarjeta)
-2. Crea un proyecto y copia el **connection string** (se ve así: `postgresql://usuario:clave@ep-xxx.aws.neon.tech/neondb?sslmode=require`)
+1. Crea cuenta en [neon.tech](https://neon.tech) (gratis, sin tarjeta).
+2. Crea un proyecto y copia el **connection string** (se ve así:
+   `postgresql://usuario:clave@ep-xxx.aws.neon.tech/neondb?sslmode=require`).
 
 ### Paso 2 — Crear el servicio en Render
 
-1. Entra a [dashboard.render.com](https://dashboard.render.com) con tu cuenta de GitHub
-2. **New + → Blueprint** → selecciona el repo `efsierraa/VIE`
-3. Render leerá `render.yaml` y pedirá el valor de `VIE_DATABASE_URL` → pega la URL de Neon
-4. **Apply** → primera compilación (~2 min). HTTPS incluido, así que la cámara del guarda funciona.
+1. Entra a [dashboard.render.com](https://dashboard.render.com) con tu cuenta de GitHub.
+2. **New + → Blueprint** → selecciona el repo `efsierraa/VIE`.
+3. Render leerá `render.yaml` y pedirá el valor de `VIE_DATABASE_URL` → pega la URL de Neon.
+4. **Apply** → primera compilación (~2 min). HTTPS incluido, así que la cámara del guarda
+   funciona.
 
-También puedes usar el botón: [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)
+También puedes usar el botón:
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)
 
 ### Paso 3 — Crear el superadministrador
 
@@ -285,17 +505,23 @@ $env:VIE_SEED_CLAVE = "una-clave-segura"
 .venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
 ```
 
-Sin `VIE_SEED_CLAVE` el script pide la clave por consola. `--clave` sigue existiendo para automatización, pero deja la clave en el historial del shell y en la lista de procesos.
+Sin `VIE_SEED_CLAVE` el script pide la clave por consola. `--clave` sigue existiendo para
+automatización, pero deja la clave en el historial del shell y en la lista de procesos.
 
-Entra con código `plataforma` y crea desde `/plataforma` la organización, el conjunto y su primer administrador por invitación. Ese administrador ya entra con el código del conjunto.
+Entra con código `plataforma` y crea desde `/plataforma` la organización, el conjunto y su
+primer administrador por invitación. Ese administrador ya entra con el código del conjunto.
 
-> El seed migra el esquema (columnas e índices). Detén el servicio antes de ejecutarlo contra una base en uso.
+> El seed migra el esquema (columnas e índices). Detén el servicio antes de ejecutarlo
+> contra una base en uso.
 
-### Importar usuarios por CSV
+## Importar usuarios por CSV
 
-Administración → "Importar usuarios desde CSV". Hay un archivo de ejemplo listo para copiar en la propia app: `/static/ejemplo_usuarios.csv`.
+Administración → "Importar usuarios desde CSV". Hay un archivo de ejemplo listo para copiar
+en la propia app: `/static/ejemplo_usuarios.csv`.
 
-**Formato**: la primera fila debe ser exactamente el encabezado, en este orden:
+### Formato
+
+La primera fila debe ser exactamente el encabezado, en este orden:
 
 | Columna | Obligatoria | Reglas |
 |---|---|---|
@@ -327,47 +553,109 @@ Camila,Rojas,camilar,clave123,residente,3,301,300 123 4567,persona@correo.com
 Pedro,Gómez,pgomez,clave456,guarda,,,,
 ```
 
-**Reglas y consejos**
+### Reglas y consejos
 
 - Se toleran espacios alrededor de los valores, pero lo limpio es no ponerlos.
-- El usuario va en **snake_case**: minúsculas y dígitos, palabras separadas por un solo guion bajo. Mayúsculas se convierten a minúsculas; guiones, puntos, espacios o guiones bajos seguidos se rechazan con el número de línea.
-- Codificación UTF-8. Desde Excel: "Guardar como → **CSV UTF-8 (delimitado por comas)**". Ojo: en Excel en español NO uses "CSV (delimitado por punto y coma)" — el importador espera comas (también acepta el CSV clásico de Windows, codificación cp1252).
-- Las líneas vacías se ignoran. `celular` y `email` son opcionales; si usas `email`, la columna `celular` debe venir antes. No agregues más columnas ni cambies el orden.
+- El usuario va en **snake_case**: minúsculas y dígitos, palabras separadas por un solo
+  guion bajo. Mayúsculas se convierten a minúsculas; guiones, puntos, espacios o guiones
+  bajos seguidos se rechazan con el número de línea.
+- Codificación UTF-8. Desde Excel: "Guardar como → **CSV UTF-8 (delimitado por comas)**".
+  Ojo: en Excel en español NO uses "CSV (delimitado por punto y coma)" — el importador espera
+  comas (también acepta el CSV clásico de Windows, codificación cp1252).
+- Las líneas vacías se ignoran. `celular` y `email` son opcionales; si usas `email`, la
+  columna `celular` debe venir antes. No agregues más columnas ni cambies el orden.
 - Un correo inválido rechaza solo esa fila; el resto del archivo se importa igual.
 - Un residente sin torre y apartamento se rechaza; guarda, piscina y admin las dejan vacías.
-- Si una fila falla (usuario repetido, rol inválido, clave corta, correo inválido...), el resto se importa igual y al final se listan los errores con su número de línea.
+- Si una fila falla (usuario repetido, rol inválido, clave corta, correo inválido...), el
+  resto se importa igual y al final se listan los errores con su número de línea.
 
-Listo: entra a `https://vie-XXXX.onrender.com` con el código del conjunto y el administrador invitado, y crea los residentes y guardas desde la pantalla de administración.
+Listo: entra a `https://vie-XXXX.onrender.com` con el código del conjunto y el
+administrador invitado, y crea los residentes y guardas desde administración.
 
 ## Seguridad
 
-- Claves con bcrypt (mínimo 8), sesiones firmadas con expiración, autorización por conjunto, por rol y por propietario
-- 2FA TOTP obligatorio para administración y plataforma ([guía](docs/2fa-admin.md)), QR firmados con HMAC (sal separada), un solo uso
-- Limitador de fuerza bruta, cabeceras de seguridad (CSP, HSTS...), fotos validadas y sin EXIF
-- Invitaciones de un solo uso con token hasheado y vencimiento a 72 horas
-- Logs JSON, `/health`, retención 12m visitas/paquetes + 30d fotos, CI con pytest + pip-audit, respaldos verificados
+- Claves con bcrypt (mínimo 8), sesiones firmadas con expiración, autorización por conjunto,
+  por rol y por propietario.
+- 2FA TOTP obligatorio para administración y plataforma ([guía](docs/2fa-admin.md)); QR
+  firmados con HMAC (sal separada) y un solo uso.
+- Limitador de fuerza bruta, cabeceras de seguridad (CSP, HSTS...), fotos validadas y sin
+  EXIF.
+- Invitaciones de un solo uso con token hasheado y vencimiento a 72 horas.
+- Logs JSON, `/health`, retención de 12 meses para visitas y paquetes, 30 días para fotos,
+  CI con pytest + pip-audit y respaldos verificados.
 
-Auditoría completa y mapeo a SOC 2 / Ley 1581 en [auditoria_seguridad.md](auditoria_seguridad.md). Cómo reportar una vulnerabilidad: [SECURITY.md](SECURITY.md).
+**Análisis estático.** CodeQL revisa `main` con [Code Scanning](https://github.com/efsierraa/VIE/security/code-scanning).
+Después de cada merge se revisan las alertas abiertas: se corrigen o se descartan con la
+justificación técnica registrada en la alerta. Los comentarios `codeql[...]` en el código no
+silencian el análisis.
 
-## Tests
+Auditoría completa y mapeo a SOC 2 / Ley 1581 en
+[auditoria_seguridad.md](auditoria_seguridad.md). Cómo reportar una vulnerabilidad:
+[SECURITY.md](SECURITY.md).
+
+## Tests y CI
 
 ```powershell
 .venv\Scripts\python -m pytest
 ```
 
+Cada push y cada PR ejecutan `pytest` y `pip-audit` (bloqueante) en
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml). Las actions están fijadas por SHA y
+Dependabot activa auto-merge en sus PRs; el merge espera la aprobación y el CI.
+
+El workflow que activa ese auto-merge,
+[`.github/workflows/dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml),
+usa `pull_request_target` porque necesita el token de escritura del repo base y no ejecuta
+código del PR. Desde el 2 de diciembre de 2026 GitHub bloquea ese evento por defecto en los
+repos públicos; el repo lo permite solo para ese archivo con una política de Actions
+(`Permitir pull_request_target en dependabot-auto-merge`) que no vive en Git. Si falta, cada
+run termina en `startup_failure`, con 0 jobs y sin logs. Para recrearla, y para ver por qué se
+descartaron `pull_request` y `workflow_run`, consulta
+[`docs/dependabot-auto-merge.md`](docs/dependabot-auto-merge.md).
+
+[OpenCodeReview](https://open-codereview.ai/) revisa además el diff del PR y publica los
+hallazgos como comentarios (`.github/workflows/ocr-review.yml`). Para activarlo, configura
+en GitHub → *Settings → Secrets and variables → Actions*:
+
+| Tipo | Nombre | Valor |
+|---|---|---|
+| Secret | `OCR_LLM_URL` | Endpoint del modelo (por ejemplo, `https://api.openai.com/v1/chat/completions`) |
+| Secret | `OCR_LLM_AUTH_TOKEN` | Token del proveedor |
+| Variable | `OCR_LLM_MODEL` | Nombre del modelo |
+| Variable | `OCR_LLM_USE_ANTHROPIC` | `true` para Claude; `false` o vacío para OpenAI-compatible |
+
+Sin esas credenciales el job de OCR se omite con un aviso y el CI sigue en verde. También se
+puede relanzar la revisión comentando `/open-code-review` en un PR.
+
+Si usas **OpenCode Go**, el endpoint es
+`https://opencode.ai/inference/go/openai/v1/chat/completions`, el modelo
+`deepseek-v4.1-flash` y `OCR_LLM_USE_ANTHROPIC=false`. Crea una **service account key** en
+OpenCode Console para CI. El workflow ya envía el header `x-opencode-session` que Go
+requiere.
+
 ## Contribuir
 
-Cualquier persona puede abrir un issue o una PR; no hace falta autorización previa.
-Quien no tiene permiso de escritura trabaja desde un fork.
+Cualquier persona puede abrir un issue o una PR; no hace falta autorización previa. Quien no
+tiene permiso de escritura trabaja desde un fork.
 
-El issue describe el problema o la decisión. La PR lo enlaza con `Closes #N` y sigue la
-[plantilla](.github/PULL_REQUEST_TEMPLATE.md). Antes de pedir revisión, el CI debe pasar
-y OpenCodeReview no debe tener hallazgos pendientes.
+El proyecto sigue estas reglas:
 
-Solo el mantenedor (`@efsierraa`) aprueba o fusiona PRs. Los problemas de seguridad no
-van a un issue público: usa [SECURITY.md](SECURITY.md). Las reglas completas —sobre
-documentación por PR, revisión y frontend— están en [AGENTS.md](AGENTS.md).
+- **Issue y PR**: todo cambio nace de un issue. La PR lo enlaza con `Closes #N` y sigue la
+  [plantilla](.github/PULL_REQUEST_TEMPLATE.md). Nunca se empuja directo a `main`.
+- **Documentación en la misma PR**: `README.md`, `docs/`, `.env.example` y `/acerca` se
+  actualizan cuando el cambio los afecta. Si no aplica, la PR lo dice con el motivo.
+- **Calidad**: antes de pedir revisión, el CI debe pasar y OpenCodeReview no debe tener
+  hallazgos pendientes. Después de cada merge se revisan las alertas de
+  [Code Scanning](#seguridad) y se corrigen o descartan con justificación.
+- **Frontend**: Jinja2 y JavaScript vanilla, sin bundler ni framework, con el Zen de Python
+  como guía de estilo.
+- **Merge**: solo el mantenedor (`@efsierraa`) aprueba o fusiona PRs.
+
+Las reglas completas —documentación, stacks de PRs, revisión con tres workers y frontend—
+están en [AGENTS.md](AGENTS.md). Los problemas de seguridad no van a un issue público: usa
+[SECURITY.md](SECURITY.md).
 
 ## Licencia
 
-[MIT](LICENSE) — úsalo, adáptalo y mejóralo. Hecho con el corazón, para los que cuidan la puerta.
+[MIT](LICENSE) — úsalo, adáptalo y mejóralo. Hecho con el corazón, para los que cuidan la
+puerta.
