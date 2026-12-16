@@ -219,7 +219,7 @@ if (paseHistorialCard) {
       texto += p.tercero
         ? "Presenta este código y tu cédula para reclamarlo."
         : "Presenta este código en portería para reclamarlo.";
-      let nota = "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: este QR es su evidencia de entrega.";
+      let nota = "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: este código QR es su evidencia de entrega.";
       if (p.tercero) nota = "Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula.";
       else if (j.formato_codigo === "barras") nota = "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: el código de barras es una alternativa válida, aunque no es tan seguro como el QR y no reemplaza la evidencia firmada.";
       return {
@@ -227,7 +227,7 @@ if (paseHistorialCard) {
         qr: j.qr_data_uri,
         formato: j.formato_codigo,
         codigo: codigo,
-        nota, 
+        nota,
         avisoTercero: p.tercero,
         nombreArchivo: "paquete-vie-" + (codigo || "paquete") + ".png",
         texto: texto,

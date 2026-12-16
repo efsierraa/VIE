@@ -48,13 +48,14 @@ if (formatoForm) formatoForm.addEventListener("submit", async e => {
   ocultarAviso("formato-aviso");
   const elegido = formatoForm.querySelector('input[name="formato-codigo"]:checked');
   const formato = elegido ? elegido.value : "";
-  if (!Object.hasOwn(ETIQUETAS_FORMATO, formato)) { alert("Elige un formato de código"); return; }
+  if (!(formato in ETIQUETAS_FORMATO)) { alert("Elige un formato de código"); return; }
   try {
     const {r, j} = await patchPerfil({formato_codigo: formato});
-    if (r.ok && j.ok && Object.hasOwn(ETIQUETAS_FORMATO, j.formato_codigo)) {
+    const guardado = String(j.formato_codigo || "").toLowerCase();
+    if (r.ok && j.ok && (guardado in ETIQUETAS_FORMATO)) {
       const radiosFormato = formatoForm.querySelectorAll('input[name="formato-codigo"]');
-      radiosFormato.forEach(radio => { radio.checked = radio.value === j.formato_codigo; });
-      avisarEnPagina("formato-aviso", "Formato guardado: " + ETIQUETAS_FORMATO[j.formato_codigo] + ".");
+      radiosFormato.forEach(radio => { radio.checked = radio.value === guardado; });
+      avisarEnPagina("formato-aviso", "Formato guardado: " + ETIQUETAS_FORMATO[guardado] + ".");
     } else {
       alert(j.detail || "No se pudo guardar el formato de código");
     }

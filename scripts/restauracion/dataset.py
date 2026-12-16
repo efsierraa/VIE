@@ -7,8 +7,6 @@ ruido, deformación local suave y cadenas de guía variables.
 import re
 from pathlib import Path
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
-from scipy.special import erf
 
 ROOT = Path(__file__).resolve().parents[2]
 JS = (ROOT / "app/static/js/escaneo_barras.js").read_text(encoding="utf-8")
@@ -54,7 +52,7 @@ def genera_perfil(rng, texto=None, L=640):
     nmod = len(bits)
     # ancho de módulo para que quepa con márgenes
     maxw = max(0.9, (L - 60.0) / nmod)
-    w = float(rng.uniform(1.15, min(3.0, maxw)))
+    w = float(rng.uniform(1.15, max(1.15, min(3.0, maxw))))
     ancho = nmod * w
     x0 = float(rng.uniform(22, max(23, L - 22 - ancho)))
     # warp suave (etiqueta curva/tilt)
@@ -73,8 +71,7 @@ def genera_perfil(rng, texto=None, L=640):
     clean = np.clip(clean, 0, 1)
     # PSF: gauss + disco + movimiento; trabajamos a 4x para aliasing y ancho de módulo
     S = 4
-    hi = np.repeat(clean, S)  # aproximación suficiente del perfil limpio a alta resolución
-    # Para no perder detalle del limpio al subir, reconstruimos desde bordes a Sx
+    # Reconstruimos desde los bordes a Sx para no perder detalle del limpio.
     Xh = (np.arange(L * S, dtype=np.float32) + 0.5) / S
     hi = np.zeros(L * S, dtype=np.float32)
     for j in range(nmod):

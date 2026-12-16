@@ -20,7 +20,11 @@ def main():
     ap.add_argument("--bin", dest="ruta_bin", default=str(ROOT / "app/static/modelo_restauracion.bin"))
     args = ap.parse_args()
     datos = torch.load(args.modelo, map_location="cpu", weights_only=True)
-    canal = int(datos.get("c", 24))
+    if not isinstance(datos, dict) or "state_dict" not in datos:
+        raise SystemExit("El checkpoint no contiene state_dict")
+    if "c" not in datos:
+        raise SystemExit("El checkpoint no declara la clave c de canales")
+    canal = int(datos["c"])
     red = Restaurador1D(canal)
     red.load_state_dict(datos["state_dict"])
     capas = []

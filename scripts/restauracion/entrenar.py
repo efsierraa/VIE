@@ -91,6 +91,13 @@ def main():
     if args.cache and Path(args.cache).exists():
         z = np.load(args.cache)
         Xtr, Ytr, Xva, Yva = z["Xtr"], z["Ytr"], z["Xva"], z["Yva"]
+        if (
+            Xtr.ndim != 3 or Xtr.shape[1:] != (1, 640)
+            or Ytr.ndim != 2 or Ytr.shape != (len(Xtr), 640)
+            or Xva.ndim != 3 or Xva.shape[1:] != (1, 640)
+            or Yva.ndim != 2 or Yva.shape != (len(Xva), 640)
+        ):
+            raise ValueError("La caché no tiene formas (N, 1, 640) / (N, 640)")
     else:
         Xtr, Ytr, _ = genera_lote(args.sinteticos, seed=10, fijos=FIJOS, fijos_frac=0.12)
         Xva, Yva, _ = genera_lote(args.validacion, seed=11, fijos=FIJOS, fijos_frac=0.25)
@@ -105,6 +112,8 @@ def main():
             perm = rng.permutation(len(Xtr))
             Xtr, Ytr = Xtr[perm], Ytr[perm]
             print("pares reales", len(xs), "augmentados", len(rx), "total", len(Xtr), flush=True)
+    if len(Xtr) == 0 or len(Xva) == 0:
+        raise ValueError("Se necesitan datos de entrenamiento y validación no vacíos")
     print("datos", round(time.time() - t0, 1), "s", flush=True)
 
     Xtr = torch.from_numpy(Xtr).to(dev)

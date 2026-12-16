@@ -4,9 +4,6 @@
   "modelo": "Restaurador1D c=24",
   "segmentos": [
     {
-      "textoEsperado": "48751783997",
-      "cuadrosProbados": 8,
-      "cuadrosConLecturaCorrecta": 4,
       "ranking": [
         [
           "48751783997",
@@ -16,7 +13,6 @@
       "cuadros": [
         {
           "frame": 49,
-          "leido": true,
           "textos": [
             "48751783997"
           ],
@@ -29,7 +25,6 @@
         },
         {
           "frame": 53,
-          "leido": true,
           "textos": [
             "48751783997"
           ],
@@ -42,19 +37,16 @@
         },
         {
           "frame": 57,
-          "leido": false,
           "textos": [],
           "detalle": {}
         },
         {
           "frame": 75,
-          "leido": false,
           "textos": [],
           "detalle": {}
         },
         {
           "frame": 103,
-          "leido": true,
           "textos": [
             "48751783997"
           ],
@@ -67,7 +59,6 @@
         },
         {
           "frame": 105,
-          "leido": true,
           "textos": [
             "48751783997"
           ],
@@ -80,23 +71,21 @@
         },
         {
           "frame": 112,
-          "leido": false,
           "textos": [],
           "detalle": {}
         },
         {
           "frame": 120,
-          "leido": false,
           "textos": [],
           "detalle": {}
         }
       ],
-      "tiempo_ms": 8826
+      "tiempo_ms": 8826,
+      "texto_esperado": "48751783997",
+      "cuadros_probados": 8,
+      "cuadros_con_lectura_correcta": 4
     },
     {
-      "textoEsperado": "JTC000272949224",
-      "cuadrosProbados": 11,
-      "cuadrosConLecturaCorrecta": 6,
       "ranking": [
         [
           "JTC000272949224",
@@ -122,19 +111,16 @@
       "cuadros": [
         {
           "frame": 148,
-          "leido": false,
           "textos": [],
           "detalle": {}
         },
         {
           "frame": 155,
-          "leido": false,
           "textos": [],
           "detalle": {}
         },
         {
           "frame": 157,
-          "leido": true,
           "textos": [
             "JTC000272949224",
             "JTF00027u9396I8",
@@ -157,7 +143,6 @@
         },
         {
           "frame": 159,
-          "leido": true,
           "textos": [
             "JTC000272949224"
           ],
@@ -170,7 +155,6 @@
         },
         {
           "frame": 162,
-          "leido": true,
           "textos": [
             "JTC000272949224",
             "JTC000272949264"
@@ -188,7 +172,6 @@
         },
         {
           "frame": 165,
-          "leido": true,
           "textos": [
             "JTC000272949224"
           ],
@@ -201,19 +184,16 @@
         },
         {
           "frame": 169,
-          "leido": false,
           "textos": [],
           "detalle": {}
         },
         {
           "frame": 175,
-          "leido": false,
           "textos": [],
           "detalle": {}
         },
         {
           "frame": 180,
-          "leido": true,
           "textos": [
             "JTC0002729492F4",
             "JTC000272949224",
@@ -236,7 +216,6 @@
         },
         {
           "frame": 185,
-          "leido": true,
           "textos": [
             "JTC000272949224",
             "JTC000272949264"
@@ -254,17 +233,16 @@
         },
         {
           "frame": 192,
-          "leido": false,
           "textos": [],
           "detalle": {}
         }
       ],
-      "tiempo_ms": 12607
+      "tiempo_ms": 12607,
+      "texto_esperado": "JTC000272949224",
+      "cuadros_probados": 11,
+      "cuadros_con_lectura_correcta": 6
     },
     {
-      "textoEsperado": "JTC000282490061",
-      "cuadrosProbados": 8,
-      "cuadrosConLecturaCorrecta": 6,
       "ranking": [
         [
           "JTC000282490061",
@@ -290,7 +268,6 @@
       "cuadros": [
         {
           "frame": 240,
-          "leido": false,
           "textos": [
             "25666164063210153031021224",
             "75736875101804153031108024"
@@ -308,13 +285,11 @@
         },
         {
           "frame": 245,
-          "leido": false,
           "textos": [],
           "detalle": {}
         },
         {
           "frame": 250,
-          "leido": true,
           "textos": [
             "JTC000282490061"
           ],
@@ -327,7 +302,6 @@
         },
         {
           "frame": 252,
-          "leido": true,
           "textos": [
             "JTC00068649M061",
             "JTC000282490061"
@@ -345,7 +319,6 @@
         },
         {
           "frame": 254,
-          "leido": true,
           "textos": [
             "JTC000282490061",
             "JTF-00282490061"
@@ -363,7 +336,6 @@
         },
         {
           "frame": 256,
-          "leido": true,
           "textos": [
             "JTC000282490061"
           ],
@@ -376,7 +348,6 @@
         },
         {
           "frame": 260,
-          "leido": true,
           "textos": [
             "JTC000282490061"
           ],
@@ -389,7 +360,6 @@
         },
         {
           "frame": 266,
-          "leido": true,
           "textos": [
             "JTC000282490061"
           ],
@@ -401,11 +371,13 @@
           }
         }
       ],
-      "tiempo_ms": 9119
+      "tiempo_ms": 9119,
+      "texto_esperado": "JTC000282490061",
+      "cuadros_probados": 8,
+      "cuadros_con_lectura_correcta": 6
     }
   ],
   "fecha": "2026-12-16",
-  "commit_evaluado": "d10584a",
   "modelo_sha256": "b1bde12abfc17730d4a464d276cb3631543f71d501be5c516745e2902c6a3809",
-  "commit_base": "d10584a"
+  "commit_referencia": "d10584a"
 }

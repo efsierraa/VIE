@@ -27,6 +27,8 @@ class Restaurador1D(nn.Module):
         self.up = nn.Upsample(scale_factor=2, mode='nearest')
     def forward(self, x):
         # x: (B, 1, L), L múltiplo de 8
+        if x.shape[-1] % 8 != 0:
+            raise ValueError(f"La longitud del perfil debe ser múltiplo de 8, recibida {x.shape[-1]}")
         e1 = self.e1(x)                     # L
         e2 = self.e2(self.pool(e1))         # L/2
         e3 = self.e3(self.pool(e2))         # L/4

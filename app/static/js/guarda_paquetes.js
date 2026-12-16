@@ -386,6 +386,7 @@ function iniciarBucleGuia(video, detector) {
   try {
     guiaLector = crearLector({video, detector});
   } catch (err) {
+    console.error("crear lector de guías:", err);
     throw errorGuia(LECTOR_BARRAS_ERROR, "El lector de guías no se pudo crear");
   }
   if (!guiaLector || typeof guiaLector.detectar !== "function") {

@@ -502,7 +502,7 @@
   // depender de la velocidad del equipo ni volver intermitente la lectura.
   const MAX_BINARIZACIONES_PASADA = 1400;
   // Restauración 1D como respaldo cuando la binarización normal no lee.
-  const INTERVALO_RESTAURACION = 6;
+  const INTERVALO_RESTAURACION_MS = 900;
   const BANDAS_POR_RESTAURACION = 2;
   const FRAMES_CONSENSO_RESTAURACION = 2;
 
@@ -579,7 +579,7 @@
       promesaModelo: null,
       modelo: null,
       enCurso: false,
-      ultimoIntento: -1000,
+      ultimoIntento: 0,
       indiceBanda: 0,
       cuentas: new Map(),
     };
@@ -600,8 +600,11 @@
       if (!api || typeof api.procesarCuadro !== "function") return null;
       if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) return null;
       const ahora = Date.now();
-      if (estado.intentos - restauracion.ultimoIntento < INTERVALO_RESTAURACION && restauracion.ultimoIntento > 0) return null;
-      restauracion.ultimoIntento = estado.intentos;
+      if (ahora - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) return null;
+      restauracion.ultimoIntento = ahora;
+      for (const [texto, cuenta] of restauracion.cuentas) {
+        if (ahora - cuenta.ultimo > VIGENCIA_CANDIDATO_MS) restauracion.cuentas.delete(texto);
+      }
       if (!restauracion.modelo) {
         const modelo = await cargarModeloRestauracion();
         if (!modelo || estado.generacion !== generacion) return null;
@@ -632,8 +635,9 @@
         }
         if (estado.generacion !== generacion) return null;
         for (const c of candidatos.values()) {
-          const cuenta = restauracion.cuentas.get(c.texto) || { texto: c.texto, frames: 0, veces: 0, costo: Infinity, inicio: ahora };
+          const cuenta = restauracion.cuentas.get(c.texto) || { texto: c.texto, frames: 0, veces: 0, costo: Infinity, inicio: ahora, ultimo: ahora };
           if (cuenta.frames === 0) cuenta.inicio = ahora;
+          cuenta.ultimo = ahora;
           cuenta.frames += 1;
           cuenta.veces += c.veces;
           cuenta.costo = Math.min(cuenta.costo, c.costo);
@@ -688,7 +692,6 @@
       estado.generacion += 1;
       estado.candidato = null;
       estado.indicePasada = 0;
-      restauracion.enCurso = false;
       restauracion.cuentas.clear();
       soltarCuadro();
     }

@@ -36,11 +36,11 @@
     "leido": "JTC000272949224",
     "estado": {
       "valor": "JTC000272949224",
-      "ind": "inactivo",
       "video": null,
-      "tiempo_s": 1.66
+      "tiempo_s": 1.66,
+      "indicador": "inactivo"
     },
-    "segundos": 1.71
+    "tiempo_s": 1.71
   },
   "errores_consola": [],
   "fecha": "2026-12-16",

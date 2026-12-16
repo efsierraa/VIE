@@ -96,6 +96,13 @@
   }
 
   function leerPesos(meta, buffer) {
+    const esperados = meta.layers.reduce(
+      (suma, capa) => suma + capa.shape.reduce((a, b) => a * b, 1),
+      0,
+    );
+    if (buffer.byteLength !== esperados * 4) {
+      throw new Error("Tamaño de pesos no coincide con el modelo");
+    }
     const flotantes = new Float32Array(buffer);
     let pos = 0;
     const red = {};
