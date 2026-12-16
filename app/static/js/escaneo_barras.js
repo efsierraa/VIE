@@ -500,6 +500,10 @@
   // Tope determinista de binarizaciones por pasada: acota el hilo principal sin
   // depender de la velocidad del equipo ni volver intermitente la lectura.
   const MAX_BINARIZACIONES_PASADA = 1400;
+  // Restauración 1D como respaldo cuando la binarización normal no lee.
+  const INTERVALO_RESTAURACION = 6;
+  const BANDAS_POR_RESTAURACION = 2;
+  const FRAMES_CONSENSO_RESTAURACION = 2;
 
   // Las pasadas verticales (columnas) cubren guías giradas 90°; se intentan
   // después de las horizontales para no gastar el presupuesto en el caso común.
@@ -569,6 +573,81 @@
       llamadasOmitidas: 0,
       candidato: null,
     };
+    const restauracion = {
+      restaurador: null,
+      promesaModelo: null,
+      modelo: null,
+      enCurso: false,
+      ultimoIntento: -1000,
+      indiceBanda: 0,
+      cuentas: new Map(),
+    };
+
+    function cargarModeloRestauracion() {
+      if (restauracion.modelo) return Promise.resolve(restauracion.modelo);
+      if (restauracion.promesaModelo) return restauracion.promesaModelo;
+      const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
+      if (!api || typeof api.cargarModelo !== "function") return Promise.resolve(null);
+      restauracion.promesaModelo = api.cargarModelo()
+        .then((modelo) => { restauracion.modelo = modelo; return modelo; })
+        .catch((err) => { console.error("cargar modelo de restauración:", err); restauracion.promesaModelo = null; return null; });
+      return restauracion.promesaModelo;
+    }
+
+    async function intentarRestauracion(generacion) {
+      const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
+      if (!api || typeof api.procesarCuadro !== "function") return null;
+      if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) return null;
+      const ahora = Date.now();
+      if (estado.intentos - restauracion.ultimoIntento < INTERVALO_RESTAURACION && restauracion.ultimoIntento > 0) return null;
+      restauracion.ultimoIntento = estado.intentos;
+      if (!restauracion.modelo) {
+        const modelo = await cargarModeloRestauracion();
+        if (!modelo || estado.generacion !== generacion) return null;
+      }
+      restauracion.enCurso = true;
+      try {
+        if (!restauracion.restaurador) restauracion.restaurador = api.crearRestaurador(restauracion.modelo);
+        const reducido = api.reducirCuadroGris(estado.cuadro, estado.ancho, estado.alto, 640);
+        const bandas = api.bandasConDesplazamiento(reducido.datos, reducido.ancho, reducido.alto, { maxBandas: 2 });
+        if (!bandas.length) return null;
+        const lote = [];
+        for (let k = 0; k < Math.min(BANDAS_POR_RESTAURACION, bandas.length); k += 1) {
+          const i = (restauracion.indiceBanda + k) % bandas.length;
+          lote.push(bandas[i]);
+        }
+        restauracion.indiceBanda = (restauracion.indiceBanda + BANDAS_POR_RESTAURACION) % bandas.length;
+        const candidatos = new Map();
+        for (const yc of lote) {
+          const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, { detX0: 0, detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * 0.78)) });
+          const salida = restauracion.restaurador.cargarPerfil(perfil);
+          if (!salida.candidatos.length) continue;
+          const mejor = salida.candidatos.slice().sort((a, b) => b.veces - a.veces || a.costo - b.costo)[0];
+          if (!mejor || !mejor.texto) continue;
+          const previo = candidatos.get(mejor.texto) || { texto: mejor.texto, veces: 0, costo: Infinity };
+          previo.veces += mejor.veces;
+          previo.costo = Math.min(previo.costo, mejor.costo);
+          candidatos.set(mejor.texto, previo);
+        }
+        if (estado.generacion !== generacion) return null;
+        for (const c of candidatos.values()) {
+          const cuenta = restauracion.cuentas.get(c.texto) || { texto: c.texto, frames: 0, veces: 0, costo: Infinity };
+          cuenta.frames += 1;
+          cuenta.veces += c.veces;
+          cuenta.costo = Math.min(cuenta.costo, c.costo);
+          restauracion.cuentas.set(c.texto, cuenta);
+        }
+        const orden = Array.from(restauracion.cuentas.values()).sort((a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo);
+        const mejor = orden[0];
+        if (mejor && mejor.frames >= FRAMES_CONSENSO_RESTAURACION) return mejor.texto;
+        return null;
+      } catch (err) {
+        console.error("restauración de códigos:", err);
+        return null;
+      } finally {
+        restauracion.enCurso = false;
+      }
+    }
 
     function soltarCuadro() {
       estado.canvas = null;
@@ -601,6 +680,8 @@
       estado.generacion += 1;
       estado.candidato = null;
       estado.indicePasada = 0;
+      restauracion.enCurso = false;
+      restauracion.cuentas.clear();
       soltarCuadro();
     }
 
@@ -1244,6 +1325,19 @@
           return respuesta;
         }
         if (!vigente) estado.candidato = null;
+        const restaurado = await intentarRestauracion(generacion);
+        if (estado.generacion !== generacion) {
+          respuesta.ejecutado = false;
+          respuesta.motivo = "cancelado";
+          return respuesta;
+        }
+        if (restaurado) {
+          estado.candidato = null;
+          estado.aciertos += 1;
+          respuesta.valor = restaurado;
+          respuesta.motivo = "lectura";
+          return respuesta;
+        }
         if (estado.ultimoError && respuesta.motivo === "sin-lectura") {
           respuesta.error = estado.ultimoError;
           respuesta.motivo = "error";

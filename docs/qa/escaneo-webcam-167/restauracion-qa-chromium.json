@@ -1,0 +1,46 @@
+{
+  "scripts": [
+    "http://127.0.0.1:8130/static/js/restauracion_barras.js?v=60927b0f86",
+    "http://127.0.0.1:8130/static/js/escaneo_barras.js?v=96b4583ed7"
+  ],
+  "modelo_navegador": [
+    {
+      "esperado": "48751783997",
+      "candidatos": [
+        {
+          "texto": "48751783997",
+          "veces": 248
+        }
+      ]
+    },
+    {
+      "esperado": "JTC000272949224",
+      "candidatos": [
+        {
+          "texto": "JTC000272949224",
+          "veces": 160
+        }
+      ]
+    },
+    {
+      "esperado": "JTC000282490061",
+      "candidatos": [
+        {
+          "texto": "JTC000282490061",
+          "veces": 83
+        }
+      ]
+    }
+  ],
+  "guia": {
+    "leido": "JTC000272949224",
+    "estado": {
+      "valor": "JTC000272949224",
+      "ind": "inactivo",
+      "video": null,
+      "tiempo": 1.33
+    },
+    "segundos": 1.41
+  },
+  "errores_consola": []
+}

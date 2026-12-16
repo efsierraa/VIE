@@ -117,12 +117,16 @@ El escáner de la guía usa `BarcodeDetector` cuando el navegador lo ofrece y, s
 lectura, un lector Code128 propio. El lector promedia cuadros estables, busca primero en
 el marco de guía y luego en el cuadro completo, aplica enfoque suave, ampliación `2×` o
 `4×` y umbral adaptativo con bordes subpíxel, contempla etiquetas giradas y exige
-consenso de filas antes de entregar la guía. En el visor, un indicador encima del marco
-está rojo con «Apunta al código» mientras busca y pasa a verde con «Mantén quieto» cuando
-hay que sostener la etiqueta: el lector exige 600 ms de lectura estable antes de confirmar
-la guía, y mientras tanto el marco del visor también se pone verde. Los visores de
-visitas y paquetes leen QR y códigos de barras. Detalle en
-[docs/escaneo-barras.md](docs/escaneo-barras.md).
+consenso de filas antes de entregar la guía. Cuando la captura sigue borrosa, un
+restaurador 1D en el navegador recupera perfiles de barras alineados, los pasa por una
+red entrenada con perfiles Code128 sintéticos y reales y solo entrega un texto cuando se
+repite en dos cuadros distintos. En el visor, un indicador encima del marco está rojo
+con «Apunta al código» mientras busca y pasa a verde con «Mantén quieto» cuando hay que
+sostener la etiqueta: el lector exige 600 ms de lectura estable antes de confirmar la
+guía, y mientras tanto el marco del visor también se pone verde. Los visores de visitas
+y paquetes leen QR y códigos de barras. Detalle en
+[docs/escaneo-barras.md](docs/escaneo-barras.md) y
+[docs/restauracion-barras.md](docs/restauracion-barras.md).
 
 1. Llega un paquete. El **guarda** empieza en **Escanea la guía**, la primera tarjeta de
    `/guarda/paquetes`. Escanea el **código de barras** de la etiqueta (Code128, EAN-13 o

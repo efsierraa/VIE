@@ -1,4 +1,4 @@
-# QA: lector de guías con webcam estándar y formato de códigos generados
+# QA: lector de guías con webcam estándar, restauración 1D y formato de códigos generados
 
 Comprobación del lector de guías con condiciones de webcam de portería (Logitech Brio
 100) y del formato de códigos generados por usuario (**QR** o **código de barras**) para
@@ -207,3 +207,43 @@ node --check app/static/js/guarda_paquetes.js
 node --check app/static/js/guarda_ingresos.js
 node --check app/static/js/cuenta.js
 ```
+
+
+## Respaldo de restauración 1D
+
+La segunda entrega de esta QA agrega el restaurador 1D descrito en
+[`docs/restauracion-barras.md`](../../restauracion-barras.md). El video de cámara
+`ignored/test_material/2026-12-16 07-25-38.mp4` contiene la fuente útil de `640×480` en
+`(618, 319)`; se muestrearon cuadros a 10 fps y se evaluó el mismo módulo JavaScript que
+carga la app (`app/static/js/restauracion_barras.js`) con los pesos
+`app/static/modelo_restauracion.bin`.
+
+El detalle por cuadro está en [`restauracion-video-167.json`](restauracion-video-167.json).
+Resumen de la votación por segmento:
+
+| Texto verdadero | Cuadros probados | Cuadros con lectura correcta | Candidato más votado |
+|---|---:|---:|---|
+| `48751783997` | 8 | 4 | `48751783997` (4) |
+| `JTC000272949224` | 11 | 6 | `JTC000272949224` (6) |
+| `JTC000282490061` | 8 | 6 | `JTC000282490061` (6) |
+
+La prueba automatizada `tests/test_restauracion_barras.py` decodifica tres perfiles
+reales extraídos de esos segmentos y falla si el modelo o el decodificador dejan de
+entregar alguno de los tres textos. Los visores siguen cargando `restauracion_barras.js`
+antes de `escaneo_barras.js`; la ruta de lectura normal de QR no cambió.
+
+
+### Prueba en Chromium del respaldo
+
+`ignored/qa167/qa_restauracion.py` abrió `/guarda/paquetes` en HeadlessChrome 159 con
+sesión de `guarda_norte`, interceptó el CDN de `html5-qrcode` con la copia local y
+comprobó el registro en [`restauracion-qa-chromium.json`](restauracion-qa-chromium.json):
+
+- Los scripts quedaron en orden `restauracion_barras.js` y después `escaneo_barras.js`.
+- `RestauracionBarras.cargarModelo()` cargó los pesos reales en el navegador y los tres
+  perfiles reales de `tests/fixtures/restauracion/perfiles.f32` decodificaron
+  `48751783997`, `JTC000272949224` y `JTC000282490061`.
+- Con una cámara simulada de `640×480` mostrando el cuadro 162 del video
+  (`ignored/qa167/frame162.png`), el visor de guías leyó `JTC000272949224` en 1,41 s.
+  La captura está en [`restauracion-guia-frame162-390.png`](restauracion-guia-frame162-390.png).
+- Errores de consola y excepciones: `0`.

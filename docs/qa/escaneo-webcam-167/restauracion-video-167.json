@@ -1,0 +1,407 @@
+{
+  "video": "ignored/test_material/2026-12-16 07-25-38.mp4",
+  "fuente": "640x480 a 10 fps (active10)",
+  "modelo": "Restaurador1D c=24",
+  "segmentos": [
+    {
+      "textoEsperado": "48751783997",
+      "cuadrosProbados": 8,
+      "cuadrosConLecturaCorrecta": 4,
+      "ranking": [
+        [
+          "48751783997",
+          4
+        ]
+      ],
+      "ms": 8826,
+      "cuadros": [
+        {
+          "frame": 49,
+          "leido": true,
+          "textos": [
+            "48751783997"
+          ],
+          "detalle": {
+            "48751783997": {
+              "veces": 248,
+              "costo": 0.009891840576034143
+            }
+          }
+        },
+        {
+          "frame": 53,
+          "leido": true,
+          "textos": [
+            "48751783997"
+          ],
+          "detalle": {
+            "48751783997": {
+              "veces": 222,
+              "costo": 0.015143237929504016
+            }
+          }
+        },
+        {
+          "frame": 57,
+          "leido": false,
+          "textos": [],
+          "detalle": {}
+        },
+        {
+          "frame": 75,
+          "leido": false,
+          "textos": [],
+          "detalle": {}
+        },
+        {
+          "frame": 103,
+          "leido": true,
+          "textos": [
+            "48751783997"
+          ],
+          "detalle": {
+            "48751783997": {
+              "veces": 220,
+              "costo": 0.016124418229300063
+            }
+          }
+        },
+        {
+          "frame": 105,
+          "leido": true,
+          "textos": [
+            "48751783997"
+          ],
+          "detalle": {
+            "48751783997": {
+              "veces": 192,
+              "costo": 0.023656077001605935
+            }
+          }
+        },
+        {
+          "frame": 112,
+          "leido": false,
+          "textos": [],
+          "detalle": {}
+        },
+        {
+          "frame": 120,
+          "leido": false,
+          "textos": [],
+          "detalle": {}
+        }
+      ]
+    },
+    {
+      "textoEsperado": "JTC000272949224",
+      "cuadrosProbados": 11,
+      "cuadrosConLecturaCorrecta": 6,
+      "ranking": [
+        [
+          "JTC000272949224",
+          6
+        ],
+        [
+          "JTC000272949264",
+          2
+        ],
+        [
+          "JTF00027u9396I8",
+          1
+        ],
+        [
+          "JTC0002729491I4",
+          1
+        ],
+        [
+          "JTC0002729492F4",
+          1
+        ]
+      ],
+      "ms": 12607,
+      "cuadros": [
+        {
+          "frame": 148,
+          "leido": false,
+          "textos": [],
+          "detalle": {}
+        },
+        {
+          "frame": 155,
+          "leido": false,
+          "textos": [],
+          "detalle": {}
+        },
+        {
+          "frame": 157,
+          "leido": true,
+          "textos": [
+            "JTC000272949224",
+            "JTF00027u9396I8",
+            "JTC0002729491I4"
+          ],
+          "detalle": {
+            "JTC000272949224": {
+              "veces": 61,
+              "costo": 0.047139156548491476
+            },
+            "JTF00027u9396I8": {
+              "veces": 1,
+              "costo": 0.11015270147027822
+            },
+            "JTC0002729491I4": {
+              "veces": 2,
+              "costo": 0.11059396910886828
+            }
+          }
+        },
+        {
+          "frame": 159,
+          "leido": true,
+          "textos": [
+            "JTC000272949224"
+          ],
+          "detalle": {
+            "JTC000272949224": {
+              "veces": 6,
+              "costo": 0.05482787561604983
+            }
+          }
+        },
+        {
+          "frame": 162,
+          "leido": true,
+          "textos": [
+            "JTC000272949224",
+            "JTC000272949264"
+          ],
+          "detalle": {
+            "JTC000272949224": {
+              "veces": 194,
+              "costo": 0.01473302424231242
+            },
+            "JTC000272949264": {
+              "veces": 1,
+              "costo": 0.07675160792580148
+            }
+          }
+        },
+        {
+          "frame": 165,
+          "leido": true,
+          "textos": [
+            "JTC000272949224"
+          ],
+          "detalle": {
+            "JTC000272949224": {
+              "veces": 249,
+              "costo": 0.010717229970943537
+            }
+          }
+        },
+        {
+          "frame": 169,
+          "leido": false,
+          "textos": [],
+          "detalle": {}
+        },
+        {
+          "frame": 175,
+          "leido": false,
+          "textos": [],
+          "detalle": {}
+        },
+        {
+          "frame": 180,
+          "leido": true,
+          "textos": [
+            "JTC0002729492F4",
+            "JTC000272949224",
+            "JTC-00272949223"
+          ],
+          "detalle": {
+            "JTC0002729492F4": {
+              "veces": 24,
+              "costo": 0.06709696970992923
+            },
+            "JTC000272949224": {
+              "veces": 208,
+              "costo": 0.02116252713360664
+            },
+            "JTC-00272949223": {
+              "veces": 4,
+              "costo": 0.06705036766460834
+            }
+          }
+        },
+        {
+          "frame": 185,
+          "leido": true,
+          "textos": [
+            "JTC000272949224",
+            "JTC000272949264"
+          ],
+          "detalle": {
+            "JTC000272949224": {
+              "veces": 25,
+              "costo": 0.046055799183282065
+            },
+            "JTC000272949264": {
+              "veces": 4,
+              "costo": 0.07715423926208499
+            }
+          }
+        },
+        {
+          "frame": 192,
+          "leido": false,
+          "textos": [],
+          "detalle": {}
+        }
+      ]
+    },
+    {
+      "textoEsperado": "JTC000282490061",
+      "cuadrosProbados": 8,
+      "cuadrosConLecturaCorrecta": 6,
+      "ranking": [
+        [
+          "JTC000282490061",
+          6
+        ],
+        [
+          "25666164063210153031021224",
+          1
+        ],
+        [
+          "75736875101804153031108024",
+          1
+        ],
+        [
+          "JTC00068649M061",
+          1
+        ],
+        [
+          "JTF-00282490061",
+          1
+        ]
+      ],
+      "ms": 9119,
+      "cuadros": [
+        {
+          "frame": 240,
+          "leido": false,
+          "textos": [
+            "25666164063210153031021224",
+            "75736875101804153031108024"
+          ],
+          "detalle": {
+            "25666164063210153031021224": {
+              "veces": 1,
+              "costo": 0.10752787304745236
+            },
+            "75736875101804153031108024": {
+              "veces": 1,
+              "costo": 0.13735266576107838
+            }
+          }
+        },
+        {
+          "frame": 245,
+          "leido": false,
+          "textos": [],
+          "detalle": {}
+        },
+        {
+          "frame": 250,
+          "leido": true,
+          "textos": [
+            "JTC000282490061"
+          ],
+          "detalle": {
+            "JTC000282490061": {
+              "veces": 7,
+              "costo": 0.0698504258107887
+            }
+          }
+        },
+        {
+          "frame": 252,
+          "leido": true,
+          "textos": [
+            "JTC00068649M061",
+            "JTC000282490061"
+          ],
+          "detalle": {
+            "JTC00068649M061": {
+              "veces": 1,
+              "costo": 0.07548832822992536
+            },
+            "JTC000282490061": {
+              "veces": 43,
+              "costo": 0.048280893503252605
+            }
+          }
+        },
+        {
+          "frame": 254,
+          "leido": true,
+          "textos": [
+            "JTC000282490061",
+            "JTF-00282490061"
+          ],
+          "detalle": {
+            "JTC000282490061": {
+              "veces": 83,
+              "costo": 0.03590453656395546
+            },
+            "JTF-00282490061": {
+              "veces": 1,
+              "costo": 0.08107414843950755
+            }
+          }
+        },
+        {
+          "frame": 256,
+          "leido": true,
+          "textos": [
+            "JTC000282490061"
+          ],
+          "detalle": {
+            "JTC000282490061": {
+              "veces": 44,
+              "costo": 0.03565240931851689
+            }
+          }
+        },
+        {
+          "frame": 260,
+          "leido": true,
+          "textos": [
+            "JTC000282490061"
+          ],
+          "detalle": {
+            "JTC000282490061": {
+              "veces": 120,
+              "costo": 0.038985008571867874
+            }
+          }
+        },
+        {
+          "frame": 266,
+          "leido": true,
+          "textos": [
+            "JTC000282490061"
+          ],
+          "detalle": {
+            "JTC000282490061": {
+              "veces": 11,
+              "costo": 0.0662319322005727
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

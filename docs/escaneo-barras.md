@@ -33,7 +33,18 @@ flowchart TD
   Y -->|sí| G
   G -->|600 ms sostenidos| L
   G -->|se pierde el candidato| R
+  X -->|sin consenso| Z[Restaurador 1D sobre bandas de filas: perfil alineado, U-Net y decodificación Code128]
+  Z -->|mismo texto en 2 cuadros| L
+  Z -->|sin acuerdo| R
 ```
+
+Cuando la binarización normal no alcanza un consenso, el lector llama al restaurador 1D
+descrito en [restauracion-barras.md](restauracion-barras.md). Ese respaldo trabaja sobre
+el mismo cuadro gris, reduce el ancho a `640` px si hace falta, extrae perfiles por
+bandas de filas alineadas, aplica una U-Net 1D entrenada con perfiles Code128 sintéticos
+y reales, y decodifica con un barrido de radios, factores y ampliaciones. Solo entrega
+un texto cuando el mismo candidato aparece en dos cuadros distintos. Se ejecuta cada
+seis llamadas a `detectar()` y no cambia la lectura normal de QR ni de los visores.
 
 Cada vuelta de `detectar()` dura lo que una pasada de la lista interna: las pasadas se
 turnan para repartir el costo y cubrir recortes, enfoques, ampliaciones y orientaciones.
@@ -128,6 +139,16 @@ guía. Si el detector no lee, el lector Code128 propio sigue disponible. En los 
 pases y paquetes el detector se instancia con los formatos lineales; el QR lo resuelve
 `html5-qrcode` sobre el mismo video.
 
+## Respaldo por restauración 1D
+
+El respaldo se activa cuando la búsqueda normal termina sin candidato y la página cargó
+`restauracion_barras.js` y los pesos `modelo_restauracion.{json,bin}`. El flujo completo
+de extracción, inferencia, entrenamiento y límites está en
+[restauracion-barras.md](restauracion-barras.md). La prueba automatizada del modelo y de
+los tres perfiles reales del video de cámara está en `tests/test_restauracion_barras.py`;
+el lector conserva sus pruebas de QR, formato por usuario y consenso en
+`tests/test_escaneo_barras.py`.
+
 ## Confirmación y verificación
 
 Un texto solo se entrega si hay evidencia suficiente:
@@ -211,8 +232,8 @@ lector.liberar();
 ## Verificación
 
 ```powershell
-.venv\Scripts\python -m pytest tests/test_escaneo_barras.py tests/test_codigos_generados.py tests/test_configuracion_camara.py tests/test_sintaxis_js.py
-node --check app/static/js/escaneo_barras.js
+.venv\Scripts\python -m pytest tests/test_escaneo_barras.py tests/test_restauracion_barras.py tests/test_codigos_generados.py tests/test_configuracion_camara.py tests/test_sintaxis_js.py
+node --check app/static/js/escaneo_barras.js app/static/js/restauracion_barras.js
 ```
 
 `tests/test_escaneo_barras.py` decodifica una fila Code128 sintética, rechaza un código
