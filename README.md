@@ -85,9 +85,12 @@ alterna entre el nivel base y el siguiente. Detalle en
 [docs/zoom-camara.md](docs/zoom-camara.md).
 
 **Configuración de cámara**: en `/guarda` y `/guarda/paquetes`, el menú flotante incluye
-**Configuración de cámara** para elegir qué cámara de video usan los tres visores en este
-dispositivo. La preferencia se guarda en el navegador; si la cámara guardada desaparece,
-la app usa la automática y lo avisa. Detalle en
+**Configuración de cámara** para elegir qué cámara de video y qué tipo de código leen los
+tres visores en este dispositivo: **Código de barras y QR** (por defecto), **Solo código
+de barras** o **Solo QR**. El código de barras usa el lector propio y funciona con una
+webcam estándar; en los visores de QR se envía el mismo token o pase firmado que llevaría
+el QR. Las preferencias se guardan en el navegador; si la cámara guardada desaparece, la
+app usa la automática y lo avisa. Detalle en
 [docs/configuracion-camara.md](docs/configuracion-camara.md).
 
 **Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe
@@ -105,12 +108,14 @@ Es probablemente la función de mayor utilidad en el día a día: recepción con
 al residente con QR de reclamo, entrega verificada y confirmación. Sin cuadernos ni
 llamadas.
 
-El escáner de la guía usa `BarcodeDetector` cuando el navegador lo ofrece y, si el
-cuadro crudo no se lee, un lector Code128 propio con umbral adaptativo y ampliación
-bicúbica para etiquetas borrosas o de baja impresión. En el visor, un indicador está rojo
-con «Apunta al código» mientras busca y pasa a verde con «Mantén quieto» cuando hay que
-sostener la etiqueta: el lector exige 600 ms de lectura estable antes de confirmar la
-guía, y mientras tanto el marco del visor también se pone verde. Detalle en
+El escáner de la guía usa `BarcodeDetector` cuando el navegador lo ofrece y, si no hay
+lectura, un lector Code128 propio. El lector promedia cuadros estables, busca primero en
+el marco de guía y luego en el cuadro completo, aplica enfoque suave, ampliación `2×` o
+`4×` y umbral adaptativo con bordes subpíxel, contempla etiquetas giradas y exige
+consenso de filas antes de entregar la guía. En el visor, un indicador encima del marco
+está rojo con «Apunta al código» mientras busca y pasa a verde con «Mantén quieto» cuando
+hay que sostener la etiqueta: el lector exige 600 ms de lectura estable antes de confirmar
+la guía, y mientras tanto el marco del visor también se pone verde. Detalle en
 [docs/escaneo-barras.md](docs/escaneo-barras.md).
 
 1. Llega un paquete. El **guarda** empieza en **Escanea la guía**, la primera tarjeta de

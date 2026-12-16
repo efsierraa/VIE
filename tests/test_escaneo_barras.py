@@ -1,9 +1,11 @@
 """Pruebas del lector Code128 del escáner de guías.
 
-Las pruebas puras corren en Node sobre filas sintéticas y sobre filas reales de
-las dos capturas de la guía JTC000282490061. No necesitan cámara ni
-BarcodeDetector; la sintaxis del módulo la cubre test_sintaxis_js.py.
+Las pruebas puras corren en Node sobre filas sintéticas, capturas reales de la guía
+JTC000282490061 y fotogramas sintéticos del caso de webcam del issue #167. No
+necesitan cámara ni BarcodeDetector; la sintaxis del módulo la cubre
+test_sintaxis_js.py.
 """
+import base64
 import json
 import shutil
 import subprocess
@@ -162,6 +164,7 @@ const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
   reloj += 500;
   const segundo = await lector.detectar();
   const diagnostico = lector.diagnostico();
+  const promediados = diagnostico.cuadrosPromediados;
   lector.liberar();
   const liberado = lector.diagnostico();
 
@@ -212,6 +215,7 @@ const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
     alto: diagnostico.alto,
     canvasListo: diagnostico.canvasListo,
     aciertos: diagnostico.aciertos,
+    promediados,
     liberado: {
       ancho: liberado.ancho,
       alto: liberado.alto,
@@ -228,6 +232,7 @@ global.window = {};
 const llamadasDraw = [];
 const fuentesDetector = [];
 let lienzo = null;
+const lienzos = [];
 
 function crearContexto() {
   return {
@@ -243,6 +248,7 @@ function crearContexto() {
 global.document = {
   createElement() {
     lienzo = { width: 0, height: 0, getContext() { return crearContexto(); } };
+    lienzos.push(lienzo);
     return lienzo;
   },
 };
@@ -268,6 +274,7 @@ const detector = {
 
 (async () => {
   caja.dataset.zoomNivel = "1";
+  lienzos.length = 0;
   const lectorUno = window.EscaneoBarras.crearLector({ video, detector });
   await lectorUno.detectar();
   const drawUno = llamadasDraw[0];
@@ -276,24 +283,28 @@ const detector = {
 
   llamadasDraw.length = 0;
   fuentesDetector.length = 0;
+  lienzos.length = 0;
   caja.dataset.zoomNivel = "2";
   const lectorDos = window.EscaneoBarras.crearLector({ video, detector });
   await lectorDos.detectar();
   const drawDos = llamadasDraw[0];
-  const fuenteDosEsLienzo = fuentesDetector[0] === lienzo;
+  const fuenteDosEsLienzo = fuentesDetector[0] === lienzos[0];
+  const detectorUsoRecorte = fuentesDetector[1] === lienzos[1] && lienzos.length === 2;
   lectorDos.liberar();
 
   llamadasDraw.length = 0;
   fuentesDetector.length = 0;
+  lienzos.length = 0;
   caja.dataset.zoomNivel = "3";
   const lectorTres = window.EscaneoBarras.crearLector({ video, detector });
   await lectorTres.detectar();
   const drawTres = llamadasDraw[0];
-  const fuenteTresEsLienzo = fuentesDetector[0] === lienzo;
+  const fuenteTresEsLienzo = fuentesDetector[0] === lienzos[0];
   lectorTres.liberar();
 
   llamadasDraw.length = 0;
   fuentesDetector.length = 0;
+  lienzos.length = 0;
   caja.dataset.zoomNivel = "2";
   const detectorLectura = {
     async detect(fuente) {
@@ -303,7 +314,7 @@ const detector = {
   };
   const lectorDetector = window.EscaneoBarras.crearLector({ video, detector: detectorLectura });
   const lecturaDetector = await lectorDetector.detectar();
-  const detectorUsoLienzo = fuentesDetector[0] === lienzo;
+  const detectorUsoLienzo = fuentesDetector[0] === lienzos[0];
   lectorDetector.liberar();
 
   llamadasDraw.length = 0;
@@ -334,6 +345,7 @@ const detector = {
     argumentosDrawTres: drawTres ? drawTres.length : 0,
     lecturaDetector,
     detectorUsoLienzo,
+    detectorUsoRecorte,
     drawCaja,
   }));
 })();
@@ -375,6 +387,118 @@ const detector = {
   }));
 })();
 """
+
+
+SCRIPT_FOTOGRAMA = r"""
+global.window = {};
+const fs = require("fs");
+const datos = JSON.parse(fs.readFileSync(0, "utf8"));
+const frame = Uint8Array.from(Buffer.from(datos.grayBase64, "base64"));
+const W = datos.ancho;
+const H = datos.alto;
+
+function crearLienzo() {
+  let ctx = null;
+  const lienzo = {
+    width: 0,
+    height: 0,
+    getContext() {
+      if (!ctx) ctx = crearContexto(lienzo);
+      return ctx;
+    },
+  };
+  return lienzo;
+}
+function crearContexto(lienzo) {
+  return {
+    imageSmoothingEnabled: true,
+    imageSmoothingQuality: "high",
+    drawImage() {},
+    getImageData(x, y, w, h) {
+      const out = new Uint8ClampedArray(w * h * 4);
+      for (let fy = 0; fy < h; fy += 1) {
+        const src = (y + fy) * W + x;
+        for (let fx = 0; fx < w; fx += 1) {
+          const v = frame[src + fx];
+          const i = (fy * w + fx) * 4;
+          out[i] = v; out[i + 1] = v; out[i + 2] = v; out[i + 3] = 255;
+        }
+      }
+      return { width: w, height: h, data: out };
+    },
+  };
+}
+global.document = { createElement() { return crearLienzo(); } };
+require("./app/static/js/escaneo_barras.js");
+const video = { videoWidth: W, videoHeight: H, width: W, height: H, readyState: 4, closest() { return null; } };
+(async () => {
+  const u = window.EscaneoBarras.utilidades;
+  const validador = datos.libre ? u.textoLibreValido : null;
+  let reloj = 1000000;
+  Date.now = () => reloj;
+  let valor = null;
+  let verdes = 0;
+  let ticks = 0;
+  const lector = window.EscaneoBarras.crearLector({ video, detector: null, validarTexto: validador });
+  for (let t = 0; t < datos.maxTicks; t += 1) {
+    ticks += 1;
+    const r = await lector.detectar();
+    if (r.confirmando) verdes += 1;
+    if (r.valor) { valor = r.valor; break; }
+    reloj += 150;
+  }
+  lector.liberar();
+  process.stdout.write(JSON.stringify({ valor, verdes, ticks }));
+})();
+"""
+
+
+def leer_fotograma(ruta, libre=False, max_ticks=24):
+    with Image.open(ruta).convert("L") as imagen:
+        datos = {
+            "ancho": imagen.width,
+            "alto": imagen.height,
+            "grayBase64": base64.b64encode(imagen.tobytes()).decode("ascii"),
+            "libre": libre,
+            "maxTicks": max_ticks,
+        }
+    r = subprocess.run(
+        ["node", "-e", SCRIPT_FOTOGRAMA],
+        input=json.dumps(datos),
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+QA_WEBCAM = RAIZ / "docs/qa/escaneo-webcam-167"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_webcam_lee_el_caso_de_porteria_sin_digitarlo():
+    """Fotogramas sintéticos con las condiciones medidas en el video de la Brio 100."""
+    casos = [
+        (QA_WEBCAM / "webcam-720p-cerca-48751783997.jpg", "48751783997"),
+        (QA_WEBCAM / "webcam-1080p-media-48751783997.jpg", "48751783997"),
+        (QA_WEBCAM / "webcam-720p-cerca-JTC000282490061.jpg", "JTC000282490061"),
+    ]
+    for ruta, esperado in casos:
+        datos = leer_fotograma(ruta)
+        assert datos["valor"] == esperado, ruta.name
+        assert datos["verdes"] >= 1, ruta.name  # el indicador verde aparece antes de entregar
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_codigo_de_barras_con_texto_libre_para_pases():
+    ruta = QA_WEBCAM / "token-code128.png"
+    libre = leer_fotograma(ruta, libre=True)
+    assert libre["valor"] == (
+        "token-de-prueba-12345678.ABCDEF.0123456789-"
+        "abcdefghijklmnopqrstuvwxyz_ABCDEFG"
+    )
+    guia = leer_fotograma(ruta, libre=False, max_ticks=12)
+    assert guia["valor"] is None  # el filtro de guías no entrega un pase como guía
 
 
 def fila_de_imagen(ruta, y):
@@ -446,9 +570,12 @@ def test_lector_confirma_code128_tras_dos_cuadros_y_conserva_resolucion():
     assert datos["directoSegundo"]["valor"] == "JTC000282490061"
     assert datos["perdidaPrimero"]["confirmando"] is True
     assert datos["perdidaSegundo"]["valor"] is None
-    assert datos["perdidaSegundo"]["confirmando"] is False
+    # Un cuadro ruidoso conserva el verde un instante (histéresis de 300 ms)
+    # para que el guardia no vea parpadear el recuadro mientras sostiene la guía.
+    assert datos["perdidaSegundo"]["confirmando"] is True
     assert datos["perdidaTercero"]["valor"] == "JTC000282490061"
     assert datos["perdidaTercero"]["confirmando"] is False
+    assert datos["promediados"] >= 2
     assert datos["creaciones"] == 4  # el crudo no crea canvas; sí los cuatro lectores Code128
     assert datos["ancho"] == 800
     assert datos["alto"] == 600
@@ -479,6 +606,7 @@ def test_zoom_digital_recorta_el_cuadro_y_detecta_sobre_el_lienzo():
     assert datos["lecturaDetector"]["valor"] == "GUIA-DETECTOR-ZOOM"
     assert datos["lecturaDetector"]["motivo"] == "lectura"
     assert datos["detectorUsoLienzo"] is True
+    assert datos["detectorUsoRecorte"] is True
     assert datos["drawCaja"][1:7] == [200, 150, 400, 300, 0, 0]
     assert datos["drawCaja"][7:9] == [800, 600]
 

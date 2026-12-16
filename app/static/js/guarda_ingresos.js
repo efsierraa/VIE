@@ -83,7 +83,7 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         finally { if (scanner === lector) procesandoCamara = false; }
       }, MS_REINTENTO_CAMARA);
     };
-    const inicio = await iniciarEscanerQrConRespaldo(
+    const inicio = await iniciarEscanerSegunModo(
       "reader",
       {fps: 10, qrbox: 250},
       alEscanear,

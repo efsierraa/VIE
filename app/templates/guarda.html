@@ -18,7 +18,7 @@
   <div class="row">
     <button id="btn-cam" type="button">Iniciar cámara</button>
   </div>
-  <p class="hint">La cámara reconoce el QR de visitas (entrada/salida) y también el QR de paquetes para entregarlos (sección Paquetes).</p>
+  <p class="hint">La cámara reconoce el QR de visitas (entrada/salida) y también el QR de paquetes para entregarlos (sección Paquetes). En Configuración de cámara puedes elegir si lee QR, código de barras o ambos.</p>
   <p class="hint">Si la cámara no está disponible, digita el código corto del pase o pega el código largo:</p>
   <form id="token-form" class="form inline">
     <input id="token-input" placeholder='Ej: K7M2PA o pega el pase completo' required autocomplete="off">
@@ -171,6 +171,7 @@
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
+<script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
 <script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
 <script src="{{ estatico('/static/js/guarda_ingresos.js') }}" defer></script>
 {% endblock %}

@@ -1,166 +1,226 @@
 # Escaneo de guías con lector Code128 propio
 
-El escáner de guías de `/guarda/paquetes` lee el código de barras de la etiqueta.
-Primero usa `BarcodeDetector` del navegador sobre el video en vivo; si el cuadro crudo
-no devuelve una guía, `app/static/js/escaneo_barras.js` busca un Code128 con un lector
-propio. El lector trabaja en el navegador, sin dependencias externas y sin subir frames a
-ningún servidor.
+El escáner de guías de `/guarda/paquetes` lee el código de barras de la etiqueta con la
+cámara del computador o del celular. La lectura ocurre en el navegador: no se suben
+cuadros al servidor y el lector no depende de bibliotecas externas. Funciona con una
+webcam estándar como la Logitech Brio 100 (1080p, foco fijo y sin zoom), que no es un
+lector dedicado.
 
-Una etiqueta de baja resolución, con arrugas, brillo o una impresión despareja puede
-leerse aunque `BarcodeDetector` no la encuentre en el cuadro crudo. La guía de ejemplo
-`JTC000282490061` está en las capturas de
-[`docs/qa/escaneo-barras-157/`](qa/escaneo-barras-157/); las dos se usan como prueba de
-regresión.
+El visor se abre con **Escanear código de barras** en la tarjeta **Escanea la guía** y
+comparte con los visores de QR la **Configuración de cámara** (cámara y tipo de código).
+El tipo de código elegido allí puede ser **Código de barras y QR** (por defecto), **Solo
+código de barras** o **Solo QR**; el detalle de cómo se aplica en los tres visores está
+en [configuracion-camara.md](configuracion-camara.md).
 
 ## Flujo
 
 ```mermaid
 flowchart TD
-  V[Video de la cámara] --> B[BarcodeDetector sobre el video]
-  B -->|rawValue| G[Guía capturada]
-  B -->|sin lectura o sin BarcodeDetector| C[Canvas en resolución nativa]
-  C --> R[50 % central del cuadro + 24 filas de mayor variación]
-  R --> N[Umbral adaptativo + lectura Code128]
-  N -->|sin lectura| A[Ampliación horizontal 4× bicúbica + lectura]
-  N -->|lectura| P[Candidato]
-  A -->|lectura| P
-  P --> S[Indicador verde: «Mantén quieto»]
-  S -->|mismo candidato 600 ms| G
-  S -->|se pierde el candidato| N
+  V[Video de la cámara] --> D{¿BarcodeDetector disponible?}
+  D -->|sí| DR[Detector sobre video crudo, canvas preparado y recorte del marco]
+  D -->|no| C[Canvas acotado a 1920 px y cuadro en gris]
+  DR -->|rawValue| L[Guía entregada]
+  DR -->|sin lectura| C
+  C --> P[Promedio de cuadros si la escena está quieta]
+  P --> R[Marco de guía y cuadro completo: filas o columnas, ambos sentidos]
+  R --> E[Enfoque suave y ampliación 1×, 2× o 4×]
+  E --> B[Umbral adaptativo subpíxel y lectura Code128 con checksum]
+  B --> A{¿Mismo texto en 2 filas o columnas?}
+  A -->|no, una sola| X[Verificar con configuración vecina]
+  X --> Y{¿Coincide el texto?}
+  Y -->|no| R
+  A -->|sí| G[Candidato: indicador y marco verdes «Mantén quieto»]
+  Y -->|sí| G
+  G -->|600 ms sostenidos| L
+  G -->|se pierde el candidato| R
 ```
 
-## Captura y filas candidatas
+Cada vuelta de `detectar()` dura lo que una pasada de la lista interna: las pasadas se
+turnan para repartir el costo y cubrir recortes, enfoques, ampliaciones y orientaciones.
+Cuando ya hay un candidato, las vueltas siguientes lo confirman sin recorrer la lista
+completa.
 
-- `guarda_paquetes.js` abre la cámara trasera con `facingMode: "environment"` y pide una
-  resolución ideal de `1920×1080`. El zoom de cámara actúa sobre la pista de video o,
-  cuando no hay zoom nativo, recorta el centro del cuadro antes de la captura; ver
-  [zoom-camara.md](zoom-camara.md).
-- El canvas dibuja el cuadro completo con el lado mayor acotado a `1920` píxeles. No se
-  reduce un video vertical `1080×1920` a `960` de alto: se conserva la resolución nativa
-  hasta el límite de `1920` para no perder módulos del código.
-- El lector recorta la mitad central vertical del cuadro (de `25 %` a `75 %` de la altura)
-  y trabaja sobre todo el ancho. En esa banda calcula, para cada fila, la variación total
-  del canal verde; las filas del código concentran muchas transiciones oscuro/claro y
-  quedan entre las 24 con mayor puntaje. El resto de la escena no se decodifica.
+## Qué ve el guardia
 
-## Lectura Code128
+El video se muestra dentro de `.camara-contenedor`. Sobre él se dibuja el **recuadro de
+guía** (`--marco-guia-x: 6 %`, `--marco-guia-y: 22 %` en `app/static/style.css`), con una
+máscara tenue fuera del recuadro para señalar la zona de lectura. El indicador de estado
+se ancla **encima del recuadro** para no tapar el código:
 
-Para cada fila candidata y cada configuración:
+- **Rojo, «Apunta al código»**: el lector busca.
+- **Verde, «Mantén quieto»**: hay un candidato estable; el recuadro también cambia a
+  verde (`3 px`). El guardia debe sostener la etiqueta quieta mientras se cumplen los
+  `600 ms` de la ventana de confirmación.
+- **Se pierde el candidato**: vuelve a rojo, salvo un parpadeo de cuadro ruidoso; en ese
+  caso el verde se conserva hasta `300 ms` para que el recuadro no titile.
 
-1. **Umbral adaptativo por fila.** Un píxel es oscuro si está por debajo de una fracción
-   (`0.90`, `0.92`, `0.94`, `0.96` o `0.98`) de la media local. El radio de la ventana se
-   deriva del ancho del cuadro: `ancho / 200` píxeles, más variantes de `0.67×`, `1.5×`
-   y un píxel menos. La media local sigue sombras y brillos suaves; la fracción separa
-   barras de etiquetas con poco contraste.
-2. **Tramos.** Se convierten los píxeles binarios en anchos de barras y espacios.
-3. **Inicio, parada y silencio.** Se buscan los patrones de inicio Code128 A/B/C
-   (`103`, `104`, `105`) y el patrón de parada con un error normalizado menor o igual a
-   `0.01`. Antes del inicio y después de la parada tiene que haber al menos `10` módulos
-   de zona de silencio; los tramos oscuros menores a medio módulo se toleran como ruido
-   aislado, pero una barra real corta la zona.
-4. **Símbolos y checksum.** Para cada símbolo de 6 tramos se guardan hasta dos candidatos
-   cuyo error no supere `0.025` y estén a menos de `0.002` del mejor. Una programación
-   dinámica sobre el checksum módulo `103` elige la secuencia de costo mínimo que cumple
-   el checksum Code128. Se descartan los símbolos de inicio dentro de los datos.
-5. **Texto de guía.** Los valores se traducen según el juego activo (A, B o C, con
-   cambios de juego y Shift). La lectura se acepta si tiene entre 6 y 40 caracteres y solo
-   contiene letras, dígitos o guion (`[A-Za-z0-9-]`), que es el formato de las guías que
-   acepta el campo.
-6. **Ampliación para baja resolución.** Si la pasada nativa no encuentra ninguna lectura,
-   se repite la búsqueda sobre las mismas filas ampliadas horizontalmente `4×` con
-   interpolación bicúbica. Los radios de ventana se multiplican por la amplitud
-   (`3×` y `4×` el radio base) y se prueban las fracciones `0.94`, `0.96` y `0.98`. Con
-   zoom digital mayor a `2×` se añade la combinación de radio `round(base * 4 * 2)` y
-   fracción `0.97`, que recupera la lectura a `3×` sin falsos positivos adicionales. En la
-   captura de pantalla de la guía `JTC000282490061`, la fila 749 solo se decodifica con
-   esta ampliación.
+La ayuda bajo el visor pide poner el código dentro del recuadro y mantener la etiqueta
+quieta. Si el texto se ve borroso, el guardia acerca o aleja la etiqueta hasta que se vea
+nítida: la Brio 100 tiene foco fijo y no tiene zoom, así que la distancia es la única
+palanca óptica disponible. Si aun así no se lee, la guía se puede digitar y **Continuar**
+sigue disponible. La cámara se detiene al leer y la tarjeta muestra **Registrar paquete**
+y **Entregar paquete**; no se envía nada solo.
 
-## Confirmación
+El recuadro y la máscara son la guía visual del recorte principal que analiza el lector.
+El lector busca primero en ese marco y, si no encuentra una lectura con consenso, amplía
+la búsqueda al cuadro completo.
 
-Una lectura aislada no se entrega. Un texto candidato aparece cuando se lee en al menos
-dos filas distintas del mismo cuadro o cuando se repite en el cuadro siguiente; el
-lector guarda el texto, la fila y la configuración que lo encontraron y revisa las filas
-cercanas con esa misma configuración en las vueltas siguientes. Si el candidato no se
-repite durante `2` segundos, se descarta. Esta confirmación evita entregar una guía
-parcial cuando una arruga o un reflejo corta el código.
+## Captura, promedio y zonas de búsqueda
 
-El candidato también tiene que sostenerse `600 ms` (`ESTABILIDAD_CANDIDATO_MS`) antes de
-entregar la guía. La cuenta empieza cuando aparece la primera lectura, se mantiene en
-cada vuelta confirmada y se reinicia si el candidato se pierde o cambia. Una lectura
-confirmada por dos filas en el mismo cuadro pasa por la misma espera; así el indicador
-verde siempre alcanza a verse. `BarcodeDetector` sobre el video crudo sigue entregando
-la guía de inmediato porque no necesita confirmar el candidato.
+- **Canvas acotado**: el video se dibuja en un canvas cuyo lado mayor no supera `1920`
+  píxeles. No se reduce un video vertical `1080×1920` a `960` de alto porque los módulos
+  del código se perderían.
+- **Zoom digital**: si el nivel digital es mayor que `1×`, el video se recorta al centro
+ (`ancho / zoom × alto / zoom`) y se escala al canvas. El lector lee
+  `data-zoom-nivel` de `.camara-contenedor`, lo valida contra `data-zoom-niveles` y usa el
+  mismo recorte visible. El detalle está en [zoom-camara.md](zoom-camara.md).
+- **Cuadro en gris**: se combinan los canales RGB con la luminancia usual
+  (`0,30 R + 0,59 G + 0,11 B`) en un `Uint8Array`.
+- **Promedio temporal**: se comparan bloques de `16×16` píxeles contra el cuadro anterior.
+  Si la diferencia media es `≤ 3` y el zoom no cambió, se promedian hasta `8` cuadros
+  consecutivos; mientras haya al menos `2`, se decodifica el promedio. Si la escena se
+  mueve o cambia el zoom, el promedio se reinicia con el cuadro crudo. Así baja el ruido
+  del sensor cuando el guardia sostiene la etiqueta quieta sin arrastrar movimiento.
+- **Líneas candidatas**: se puntúan las filas (o columnas) con la suma de gradientes
+  suavizados y acotados (`umbral 14`, `tope 64` por transición) y se eligen las `32` de
+  mayor puntaje. El suavizado y el tope evitan que el ruido de una etiqueta lavada o una
+  línea de texto ganen a las barras.
+- **Orientaciones**: cada pasada lee filas de izquierda a derecha, filas en sentido
+  inverso (código girado `180°`), columnas de arriba abajo o columnas en sentido inverso
+  (código girado `90°`). Un código inclinado en el plano sigue funcionando en filas
+  porque la inclinación escala los anchos de todos los tramos por el mismo factor.
 
-Mientras la cámara está abierta, el visor muestra un indicador de estado en la esquina
-superior izquierda del marco de guía: **rojo** con «Apunta al código» mientras busca, y
-**verde** con «Mantén quieto» cuando hay un candidato esperando la confirmación estable.
-El estado vive en `data-estado` del indicador `#indicador-guia` y de su envoltura
-`#vista-camara-guia`; el texto se anuncia con `role="status"`. En verde la píldora es
-verde sólida con texto blanco y pulso en el punto, y el marco del visor cambia a verde
-(`3 px`). El pulso se desactiva con `prefers-reduced-motion: reduce`. Al detener la
-cámara o cerrar el escáner, el indicador se oculta, ambos `data-estado` quedan en
-`inactivo` y el marco vuelve a blanco.
+## Preparación y lectura Code128
 
-La detección no envía el formulario ni avanza sola: el guarda elige **Registrar paquete**
-o **Entregar paquete**. El ingreso manual del campo y **Continuar** siguen disponibles si
-el código está destruido o fuera de cuadro.
+Para cada línea candidata y cada pasada:
+
+1. **Enfoque suave opcional.** Se aplica un unsharp de caja en una dimensión:
+   `píxel + 1,5 × (píxel − promedio_local)`, con radio `1` o `2`. Recupera bordes que la
+   cámara de foco fijo dejó suaves sin cambiar el ancho relativo de las barras.
+2. **Ampliación horizontal.** La pasada nativa usa la línea tal cual; las pasadas de
+   respaldo la amplían `2×` o `4×` con interpolación bicúbica.
+3. **Umbral adaptativo.** Un píxel es oscuro si queda por debajo de una fracción
+   (`0.97`, `0.94`, `0.90` o `0.99`) de la media local. El radio de la ventana se deriva
+   del largo de la línea (`largo / 200`) y se prueban multiplicadores de `0.33` a `12`
+   (multiplicados por la ampliación). Los radios grandes actúan como umbral casi global
+   cuando la etiqueta tiene luz despareja.
+4. **Tramos subpíxel.** En vez de contar píxeles enteros, cada transición se ubica entre
+   los centros de dos píxeles interpolando el margen contra el umbral local. Los anchos
+   de barra y espacio quedan fraccionarios, lo que reduce el error de cuantización cuando
+   el módulo mide pocos píxeles.
+5. **Inicio, parada y checksum.** Se buscan los patrones de inicio Code128 A/B/C y el de
+   parada con error normalizado menor o igual a `0.01`; la zona de silencio exige `10`
+   módulos con `1,5 px` de tolerancia de redondeo. Para cada símbolo de seis tramos se
+   guardan hasta dos candidatos (`error ≤ 0.025`, a menos de `0.002` del mejor) y una
+   programación dinámica sobre el checksum módulo `103` elige la secuencia de menor costo.
+   Se admiten hasta `128` símbolos para códigos que llevan un pase firmado completo.
+6. **Texto aceptado.** El lector de guías filtra a `[A-Za-z0-9-]{6,40}`, igual que el
+   campo de guía. Los visores de QR en modo código de barras pasan un validador de texto
+   imprimible (`textoLibreValido`, hasta `400` caracteres) porque el contenido es el mismo
+   token firmado que lleva el QR; el servidor sigue validando la firma y la vigencia.
+
+Cuando el navegador trae `BarcodeDetector`, se usa primero sobre el video crudo (solo con
+zoom `1×`), luego sobre el canvas preparado y por último sobre el recorte del marco de
+guía. Si el detector no lee, el lector Code128 propio sigue disponible. En los visores de
+QR el detector, cuando existe, se limita a formatos lineales cuando el modo es solo
+código de barras.
+
+## Confirmación y verificación
+
+Un texto solo se entrega si hay evidencia suficiente:
+
+- En una pasada, cada fila o columna vota una vez por texto. El ganador necesita al menos
+  **dos filas o columnas distintas** con el mismo texto y más votos que cualquier otro;
+  un empate se descarta.
+- Una lectura en **una sola fila** —por ejemplo, una foto con una arruga que corta las
+  barras en casi toda la altura— se acepta solo si la misma fila también la lee una
+  configuración vecina: otro radio (`±2` píxeles en la línea procesada) o factor
+  (`±0.01`). Un falso positivo aislado no sobrevive a ese segundo umbral.
+- El candidato debe sostenerse `600 ms` (`ESTABILIDAD_CANDIDATO_MS`). La cuenta empieza
+  con la primera lectura con consenso, se conserva mientras las vueltas siguientes lo
+  confirmen y se reinicia si el texto cambia. La vigencia interna es de `2 s`: un cuadro
+  ruidoso no borra el candidato, pero si no vuelve a confirmarse se descarta.
+- Si el candidato no se confirma en una vuelta, la página conserva el indicador verde
+  hasta `300 ms` (`GRACIA_CONFIRMACION_MS`) y luego vuelve a rojo.
+
+Estas reglas evitan entregar una guía falsa por un patrón que el azar o el desenfoque
+hicieron pasar el checksum. En el banco de pruebas descrito abajo, la línea base de
+`main` entregaba `4` lecturas falsas en `25` fotogramas; con consenso, verificación y
+lectura subpíxel el resultado es `0` falsas en `25` (`23` leídas correctamente).
+
+## Cámara
+
+Al abrir la cámara de guías se piden `1920×1080` como resolución ideal y se respeta la
+cámara elegida en **Configuración de cámara**; si esa cámara ya no está disponible, se
+usa la automática y se muestra el aviso correspondiente. Después de abrir el stream, si
+la pista expone `focusMode`, `exposureMode` o `whiteBalanceMode` en
+`getCapabilities()`, se aplican en modo `continuous` con `applyConstraints`; si la pista
+no los expone o los rechaza, la cámara sigue funcionando igual. La Brio 100 no expone
+enfoque continuo porque su lente es de foco fijo; por eso la interfaz pide ajustar la
+distancia cuando el código se ve borroso.
 
 ## Interfaz del módulo
 
 ```js
-const lector = window.EscaneoBarras.crearLector({video, detector});
+const lector = window.EscaneoBarras.crearLector({
+  video,                 // <video> en reproducción
+  detector,              // BarcodeDetector opcional
+  maxLado: 1920,         // lado mayor máximo del canvas
+  validarTexto: null,    // null = filtro de guía; función = texto libre (pases)
+});
 const resultado = await lector.detectar();
 // {valor, ejecutado, error, motivo, confirmando}
-const diagnostico = lector.diagnostico(); // copia congelada del estado
-lector.liberar(); // suelta canvas y buffers al cerrar la cámara
+const diagnostico = lector.diagnostico();
+lector.liberar();
 ```
 
-- `detector` es opcional. Si el navegador no trae `BarcodeDetector`, la cámara se abre
-  igual y el lector propio busca Code128; si existe, se usa primero para leer el cuadro
-  crudo (y otros formatos como QR o EAN-13).
 - `detectar()` no lanza hacia el llamador. Devuelve `motivo` `lectura`, `sin-lectura`,
-  `ocupado`, `cancelado`, `video-no-listo` o `error`. `confirmando` es `true` cuando esta
-  vuelta encontró un candidato que espera confirmación; la página usa ese campo para
-  poner el indicador verde. Si una detección en curso no terminó, las llamadas siguientes
-  devuelven `{valor: null, ejecutado: false, error: null, motivo: "ocupado", confirmando:
-  false}`.
+  `ocupado`, `cancelado`, `video-no-listo` o `error`. `confirmando` es `true` cuando hay
+  un candidato esperando la ventana de `600 ms`; la página usa ese campo para poner el
+  indicador y el marco en verde. Si una detección en curso no terminó, las llamadas
+  siguientes devuelven `{valor: null, ejecutado: false, error: null, motivo: "ocupado",
+  confirmando: false}`.
 - `diagnostico()` expone `ancho`, `alto`, `canvasListo`, `ocupado`, `ultimoError`,
-  `intentos`, `aciertos`, `llamadasOmitidas` y `candidato`.
+  `intentos`, `aciertos`, `llamadasOmitidas`, `candidato` y `cuadrosPromediados`.
 - `liberar()` incrementa un contador de generación, suelta canvas, buffers y candidato, y
   cancela una lectura que esté esperando a `BarcodeDetector`.
-- `window.EscaneoBarras.utilidades` expone `decodificarCode128(fila, opciones)` para
-  pruebas y `primerCodigo(resultados)`. `decodificarCode128` acepta una fila en grises
-  (`0..255`), opciones `radio`, `factor` y `ampliar` (por ejemplo `ampliar: 4`), y
-  devuelve `{texto, costo}` o `null`.
+- `window.EscaneoBarras.utilidades` expone `decodificarCode128(fila, opciones)`,
+  `buscarCode128EnFila(...)`, `primerCodigo(resultados)` y `textoLibreValido(texto)`.
+  `decodificarCode128` acepta opciones `radio`, `factor`, `ampliar`, `subpixel` y
+  `validarTexto`.
 
 ## Límites
 
-- El lector propio cubre **Code128**. QR, EAN-13 y los demás formatos siguen dependiendo
-  de `BarcodeDetector` cuando el navegador lo soporta.
-- La pasada propia espera códigos horizontales o con poca inclinación y etiquetas con
-  zona de silencio visible a ambos lados. Un código muy girado, tapado o con barras
-  destruidas puede no leerse; el campo de la guía sigue disponible como respaldo.
-- Las lecturas del lector propio se limitan a guías alfanuméricas o con guion de 6 a 40
-  caracteres. `BarcodeDetector` no aplica ese filtro en su lectura cruda.
-- El costo por vuelta se acota a las 24 filas de mayor variación y sus configuraciones
-  nativas o ampliadas; en un celular lento se prioriza no bloquear la vista previa sobre
-  probar todas las filas.
+- El lector Code128 propio cubre **Code128** (modos A, B y C). QR, EAN-13 y los demás
+  formatos dependen de `BarcodeDetector` en el lector propio o de `html5-qrcode` en los
+  visores y en el modo QR del visor de guías.
+- Un código muy desenfocado, con movimiento fuerte o con barras destruidas puede no
+  leerse en una pasada; si al mover la etiqueta se ve más nítido, conviene darle una
+  segunda oportunidad o digitar la guía. En el banco sintético fallan dos casos extremos:
+  desenfoque de `2,6 px` sobre un módulo de `4,1 px` y barrido horizontal de `9 px`; en
+  ambos la etiqueta conserva su tamaño pero el patrón de barras ya no se distingue.
+- El lector de guías acepta textos de `6` a `40` caracteres alfanuméricos o con guion. Un
+  QR o código de barras con otro contenido no se escribe en el campo de guía.
+- Un código de barras de pase firmado ocupa muchas más barras que una guía (`~70`
+  caracteres); necesita que el módulo mida al menos ~`2 px` en el cuadro. Si se ve muy
+  pequeño o borroso, el modo QR es más tolerante.
 
 ## Verificación
 
 ```powershell
-.venv\Scripts\python -m pytest tests/test_escaneo_barras.py tests/test_sintaxis_js.py
+.venv\Scripts\python -m pytest tests/test_escaneo_barras.py tests/test_configuracion_camara.py tests/test_sintaxis_js.py
 node --check app/static/js/escaneo_barras.js
 ```
 
-Las pruebas de `tests/test_escaneo_barras.py` decodifican una fila Code128 sintética,
-rechazan un código truncado y otro sin zona de silencio, y comprueban las dos capturas
-de la guía `JTC000282490061`: la foto original y la captura del escáner con ampliación
-`4×`. También verifican que el lector mantenga `confirmando` durante la espera de
-`600 ms`, que una confirmación directa de dos filas también espere y que perder el
-candidato devuelva el indicador a rojo; además comprueban que no se reduzca la
-resolución vertical del video, que `liberar()` cancele una detección en vuelo y que la
-página de paquetes incluya el indicador y la envoltura del visor.
+`tests/test_escaneo_barras.py` decodifica una fila Code128 sintética, rechaza un código
+truncado y otro sin zona de silencio, comprueba las dos capturas históricas de
+`JTC000282490061`, los fotogramas sintéticos del caso de webcam (`48751783997` y
+`JTC000282490061`) y el código de barras de un token de pase con texto libre. También
+verifica la espera de `600 ms`, la histéresis verde, la conservación de resolución, el
+promedio de cuadros estables, la cancelación con `liberar()` y que los tres visores usen
+el tipo de código elegido.
 
-La comprobación visual y la medición del verde están en
-[`docs/qa/indicador-159/`](qa/indicador-159/).
+La QA real en Chromium, las condiciones medidas en el video de la Brio 100 y las capturas
+están en [`docs/qa/escaneo-webcam-167/`](qa/escaneo-webcam-167/README.md). La comprobación
+visual del indicador anterior está en
+[`docs/qa/indicador-159/`](qa/indicador-159/README.md).

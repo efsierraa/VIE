@@ -6,6 +6,10 @@
   "use strict";
 
   const MAX_LADO = 1920;
+  const PATRON_TEXTO_GUIA = /^[A-Za-z0-9-]{6,40}$/;
+  function textoLibreValido(texto) {
+    return /^[\x21-\x7e]{1,400}$/.test(texto);
+  }
   const AMPLIACION = 4;
   const MAX_FILAS = 24;
   const RADIO_MINIMO = 2;
@@ -15,7 +19,7 @@
   const DELTA_CANDIDATO = 0.002;
   const MODULOS_SILENCIO = 10;
   const RUIDO_SILENCIO = 0.5;
-  const MAX_SIMBOLOS = 45;
+  const MAX_SIMBOLOS = 128;
   const VIGENCIA_CANDIDATO_MS = 2000;
   // El lector tiene que ver el mismo candidato durante 600 ms antes de entregarlo;
   // así el indicador verde «Mantén quieto» permanece visible en varios cuadros.
@@ -113,7 +117,7 @@
     return lista;
   }
 
-  function transcribir(valores) {
+  function transcribir(valores, validarTexto = null) {
     const inicios = { 103: "A", 104: "B", 105: "C" };
     let modo = inicios[valores[0]];
     if (!modo) return null;
@@ -160,12 +164,14 @@
         return null;
       }
     }
-    if (!/^[A-Za-z0-9-]{6,40}$/.test(texto)) return null;
+    if (validarTexto ? !validarTexto(texto) : !PATRON_TEXTO_GUIA.test(texto)) return null;
     return texto;
   }
 
   function silencioIzquierdo(anchos, oscuros, inicio, modulo) {
-    const necesario = MODULOS_SILENCIO * modulo;
+    // Se tolera ~1,5 px de redondeo en el borde de la zona de silencio; un
+    // código sin margen real (1 módulo) sigue rechazándose.
+    const necesario = Math.max(0, MODULOS_SILENCIO * modulo - 1.5);
     let acumulado = 0;
     for (let i = inicio - 1; i >= 0 && acumulado < necesario; i -= 1) {
       if (oscuros[i]) {
@@ -178,7 +184,7 @@
   }
 
   function silencioDerecho(anchos, oscuros, total, inicioParada, modulo) {
-    const necesario = MODULOS_SILENCIO * modulo;
+    const necesario = Math.max(0, MODULOS_SILENCIO * modulo - 1.5);
     let acumulado = 0;
     for (let i = inicioParada + 7; i < total && acumulado < necesario; i += 1) {
       if (oscuros[i]) {
@@ -190,7 +196,7 @@
     return acumulado >= necesario;
   }
 
-  function decodificarSegmento(anchos, inicio, parada, codigoInicio, costoInicial) {
+  function decodificarSegmento(anchos, inicio, parada, codigoInicio, costoInicial, validarTexto = null) {
     const simbolos = (parada - inicio) / 6;
     if (!Number.isInteger(simbolos) || simbolos < 3 || simbolos > MAX_SIMBOLOS) return null;
     const candidatos = new Array(simbolos - 1);
@@ -257,13 +263,13 @@
     let suma = valores[0];
     for (let i = 1; i < valores.length - 1; i += 1) suma += i * valores[i];
     if (suma % 103 !== mejorModulo) return null;
-    const texto = transcribir(valores);
+    const texto = transcribir(valores, validarTexto);
     if (!texto) return null;
     return { texto, costo: costoInicial + mejor };
   }
 
 
-  function buscarCode128EnFila(anchos, oscuros, total) {
+  function buscarCode128EnFila(anchos, oscuros, total, validarTexto = null) {
     let mejor = null;
     for (let inicio = 0; inicio + 6 <= total; inicio += 1) {
       if (!oscuros[inicio]) continue;
@@ -293,6 +299,7 @@
           parada,
           codigoInicio,
           errorIni + errorFin,
+          validarTexto,
         );
         if (resultado && (!mejor || resultado.costo < mejor.costo)) mejor = resultado;
       }
@@ -339,6 +346,42 @@
     return total;
   }
 
+  // Variante de binarización con bordes interpolados: cada transición se ubica
+  // entre los centros de dos píxeles según el margen contra el umbral local.
+  // Conserva los anchos fraccionarios de barras y espacios cuando el módulo
+  // mide pocos píxeles (cámara web a distancia), en lugar de redondear cada
+  // tramo a píxeles enteros.
+  function binarizarEnRunsSubpixel(fila, largo, prefijos, radio, factor, anchos, oscuros) {
+    if (largo <= 0) return 0;
+    function margen(x) {
+      const desde = x - radio < 0 ? 0 : x - radio;
+      const hasta = x + radio + 1 > largo ? largo : x + radio + 1;
+      const media = (prefijos[hasta] - prefijos[desde]) / (hasta - desde);
+      return fila[x] - media * factor;
+    }
+    let total = 0;
+    let anterior = margen(0) < 0;
+    let inicio = 0;
+    let m0 = margen(0);
+    for (let x = 0; x < largo - 1; x += 1) {
+      const m1 = margen(x + 1);
+      const oscuro = m1 < 0;
+      if (oscuro !== anterior) {
+        const corte = m0 - m1 === 0 ? x + 0.5 : x + m0 / (m0 - m1);
+        anchos[total] = corte - inicio;
+        oscuros[total] = anterior ? 1 : 0;
+        total += 1;
+        inicio = corte;
+        anterior = oscuro;
+      }
+      m0 = m1;
+    }
+    anchos[total] = largo - inicio;
+    oscuros[total] = anterior ? 1 : 0;
+    total += 1;
+    return total;
+  }
+
   function nucleoCubico(t) {
     const x = t < 0 ? -t : t;
     if (x <= 1) return 1.5 * x * x * x - 2.5 * x * x + 1;
@@ -367,6 +410,8 @@
     const radio = opciones.radio ?? 6;
     const factor = opciones.factor ?? 0.94;
     const ampliar = opciones.ampliar ?? 1;
+    const subpixel = Boolean(opciones.subpixel);
+    const validarTexto = opciones.validarTexto || null;
     const largo = fila.length;
     if (!largo) return null;
     let datos = fila;
@@ -378,10 +423,12 @@
     }
     const prefijos = new Float64Array(largoDatos + 1);
     prefijosDe(datos, largoDatos, prefijos);
-    const anchos = new Int32Array(largoDatos);
+    const anchos = new Float32Array(largoDatos);
     const oscuros = new Uint8Array(largoDatos);
-    const total = binarizarEnRuns(datos, largoDatos, prefijos, radio, factor, anchos, oscuros);
-    return buscarCode128EnFila(anchos, oscuros, total);
+    const total = subpixel
+      ? binarizarEnRunsSubpixel(datos, largoDatos, prefijos, radio, factor, anchos, oscuros)
+      : binarizarEnRuns(datos, largoDatos, prefijos, radio, factor, anchos, oscuros);
+    return buscarCode128EnFila(anchos, oscuros, total, validarTexto);
   }
 
   // El zoom digital vive en la caja del visor: `data-zoom-niveles` es la lista
@@ -422,7 +469,49 @@
     };
   }
 
-  function crearLector({ video, detector = null, maxLado = MAX_LADO } = {}) {
+  // Recorte visible del visor (#reader-guia::after). El lector busca primero
+  // ahí y después en el cuadro completo.
+  const ROI_MARCO = Object.freeze({ x: 0.06, y: 0.22, ancho: 0.88, alto: 0.56 });
+  const ROI_COMPLETO = Object.freeze({ x: 0, y: 0, ancho: 1, alto: 1 });
+  const MIN_VOTOS_CANDIDATO = 2;
+  const MAX_FILAS_PASADA = 32;
+  const AMPLIAR_CAIDA = 4;
+  const FACTORES_BINARIZACION = Object.freeze([0.97, 0.94, 0.90, 0.99]);
+  const MULTIPLICADORES_RADIO = Object.freeze([1, 4, 8, 0.5, 2, 1.5, 1.67, 0.75, 0.67, 0.33, 12]);
+  const ENFOQUE_SUAVE = Object.freeze({ radio: 1, monto: 1.5 });
+  const ENFOQUE_MEDIO = Object.freeze({ radio: 2, monto: 1.5 });
+  const UMBRAL_GRADIENTE_FILA = 14;
+  const TOPE_GRADIENTE_FILA = 64;
+  // Durante un parpadeo corto de la lectura el visor conserva el verde para no
+  // pedirle al guardia que vuelva a apuntar por un cuadro ruidoso.
+  const GRACIA_CONFIRMACION_MS = 300;
+  const BLOQUE_ESTABILIDAD = 16;
+  const DIFERENCIA_ESTABLE = 3;
+  const MAX_CUADROS_PROMEDIO = 8;
+
+  function crearPasadas() {
+    return [
+      { roi: ROI_MARCO, horizontal: true, direccion: 1, ampliar: 1, enfoque: null },
+      { roi: ROI_MARCO, horizontal: true, direccion: 1, ampliar: 1, enfoque: ENFOQUE_SUAVE },
+      { roi: ROI_MARCO, horizontal: true, direccion: 1, ampliar: 2, enfoque: ENFOQUE_SUAVE },
+      { roi: ROI_COMPLETO, horizontal: true, direccion: 1, ampliar: 1, enfoque: null },
+      { roi: ROI_COMPLETO, horizontal: true, direccion: 1, ampliar: 1, enfoque: ENFOQUE_SUAVE },
+      { roi: ROI_MARCO, horizontal: true, direccion: 1, ampliar: AMPLIAR_CAIDA, enfoque: null },
+      { roi: ROI_MARCO, horizontal: true, direccion: 1, ampliar: AMPLIAR_CAIDA, enfoque: ENFOQUE_SUAVE },
+      { roi: ROI_COMPLETO, horizontal: true, direccion: 1, ampliar: 2, enfoque: ENFOQUE_SUAVE },
+      { roi: ROI_MARCO, horizontal: true, direccion: 1, ampliar: 1, enfoque: ENFOQUE_MEDIO },
+      { roi: ROI_COMPLETO, horizontal: true, direccion: 1, ampliar: AMPLIAR_CAIDA, enfoque: null },
+      { roi: ROI_MARCO, horizontal: true, direccion: -1, ampliar: 1, enfoque: null },
+      { roi: ROI_COMPLETO, horizontal: true, direccion: -1, ampliar: 1, enfoque: null },
+      { roi: ROI_MARCO, horizontal: false, direccion: 1, ampliar: 1, enfoque: null },
+      { roi: ROI_MARCO, horizontal: false, direccion: -1, ampliar: 1, enfoque: null },
+      { roi: ROI_MARCO, horizontal: false, direccion: 1, ampliar: 1, enfoque: ENFOQUE_SUAVE },
+      { roi: ROI_COMPLETO, horizontal: false, direccion: 1, ampliar: 1, enfoque: null },
+      { roi: ROI_COMPLETO, horizontal: false, direccion: -1, ampliar: 1, enfoque: ENFOQUE_SUAVE },
+    ];
+  }
+
+  function crearLector({ video, detector = null, maxLado = MAX_LADO, validarTexto = null } = {}) {
     if (!video || typeof document === "undefined") {
       throw new Error("Escáner de guías: faltan video o document");
     }
@@ -430,22 +519,32 @@
       video,
       detector,
       maxLado,
+      validarTexto,
       canvas: null,
       contexto: null,
+      recorteCanvas: null,
+      recorteContexto: null,
       ancho: 0,
       alto: 0,
-      anchoRoi: 0,
-      altoRoi: 0,
-      xRoi: 0,
-      yRoi: 0,
-      imagenRoi: null,
-      grises: null,
+      cuadro: null,
+      cuadroAnalisis: null,
+      cuadroPromedio: null,
+      promedioTemporal: null,
+      bloquesPrevios: null,
+      bloquesActuales: null,
+      cuadrosPromedio: 0,
+      ultimoZoom: 0,
+      linea: null,
+      lineaEnfocada: null,
+      temporal: null,
       ampliada: null,
       prefijos: null,
       anchos: null,
       oscuros: null,
-      topFilas: null,
-      topPuntos: null,
+      lineasSeleccionadas: null,
+      lineasPuntajes: null,
+      pasadas: crearPasadas(),
+      indicePasada: 0,
       generacion: 0,
       ocupado: false,
       ultimoError: null,
@@ -459,23 +558,33 @@
     function soltarCuadro() {
       estado.canvas = null;
       estado.contexto = null;
+      estado.recorteCanvas = null;
+      estado.recorteContexto = null;
       estado.ancho = 0;
       estado.alto = 0;
-      estado.anchoRoi = 0;
-      estado.altoRoi = 0;
-      estado.imagenRoi = null;
-      estado.grises = null;
+      estado.cuadro = null;
+      estado.cuadroAnalisis = null;
+      estado.cuadroPromedio = null;
+      estado.promedioTemporal = null;
+      estado.bloquesPrevios = null;
+      estado.bloquesActuales = null;
+      estado.cuadrosPromedio = 0;
+      estado.ultimoZoom = 0;
+      estado.linea = null;
+      estado.lineaEnfocada = null;
+      estado.temporal = null;
       estado.ampliada = null;
       estado.prefijos = null;
       estado.anchos = null;
       estado.oscuros = null;
-      estado.topFilas = null;
-      estado.topPuntos = null;
+      estado.lineasSeleccionadas = null;
+      estado.lineasPuntajes = null;
     }
 
     function liberar() {
       estado.generacion += 1;
       estado.candidato = null;
+      estado.indicePasada = 0;
       soltarCuadro();
     }
 
@@ -520,22 +629,31 @@
       }
       estado.contexto.imageSmoothingEnabled = true;
       estado.contexto.imageSmoothingQuality = "high";
-      estado.xRoi = 0;
-      estado.yRoi = Math.round(estado.alto * 0.25);
-      estado.anchoRoi = estado.ancho;
-      estado.altoRoi = Math.max(1, Math.round(estado.alto * 0.5));
-      const largoAmpliado = estado.anchoRoi * AMPLIACION;
-      estado.grises = new Uint8Array(estado.anchoRoi);
+      const largoMayor = Math.max(estado.ancho, estado.alto);
+      const largoAmpliado = largoMayor * AMPLIAR_CAIDA;
+      estado.cuadro = new Uint8Array(estado.ancho * estado.alto);
+      estado.cuadroPromedio = new Uint8Array(estado.ancho * estado.alto);
+      estado.promedioTemporal = new Float32Array(estado.ancho * estado.alto);
+      estado.cuadroAnalisis = estado.cuadro;
+      const bloquesX = Math.ceil(estado.ancho / BLOQUE_ESTABILIDAD);
+      const bloquesY = Math.ceil(estado.alto / BLOQUE_ESTABILIDAD);
+      estado.bloquesPrevios = new Float32Array(bloquesX * bloquesY);
+      estado.bloquesActuales = new Float32Array(bloquesX * bloquesY);
+      estado.cuadrosPromedio = 0;
+      estado.ultimoZoom = 0;
+      estado.linea = new Float32Array(largoMayor);
+      estado.lineaEnfocada = new Float32Array(largoMayor);
+      estado.temporal = new Float32Array(largoMayor);
       estado.ampliada = new Float32Array(largoAmpliado);
       estado.prefijos = new Float64Array(largoAmpliado + 1);
-      estado.anchos = new Int32Array(largoAmpliado);
+      estado.anchos = new Float32Array(largoAmpliado);
       estado.oscuros = new Uint8Array(largoAmpliado);
-      estado.topFilas = new Int32Array(MAX_FILAS);
-      estado.topPuntos = new Float32Array(MAX_FILAS);
+      estado.lineasSeleccionadas = new Int32Array(MAX_FILAS_PASADA);
+      estado.lineasPuntajes = new Float64Array(MAX_FILAS_PASADA);
       return true;
     }
 
-    function capturarRoi(encuadre) {
+    function capturarCuadro(encuadre) {
       if (encuadre.zoom > 1) {
         const anchoRecorte = encuadre.ancho / encuadre.zoom;
         const altoRecorte = encuadre.alto / encuadre.zoom;
@@ -553,135 +671,227 @@
       } else {
         estado.contexto.drawImage(video, 0, 0, estado.ancho, estado.alto);
       }
-      estado.imagenRoi = estado.contexto.getImageData(
-        estado.xRoi,
-        estado.yRoi,
-        estado.anchoRoi,
-        estado.altoRoi,
-      );
+      const imagen = estado.contexto.getImageData(0, 0, estado.ancho, estado.alto);
+      const datos = imagen.data;
+      const cuadro = estado.cuadro;
+      const total = estado.ancho * estado.alto;
+      for (let i = 0, j = 0; i < total; i += 1, j += 4) {
+        cuadro[i] = (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
+      }
     }
 
-    function elegirMejoresFilas() {
-      const datos = estado.imagenRoi.data;
-      const ancho = estado.anchoRoi;
-      const alto = estado.altoRoi;
-      const topFilas = estado.topFilas;
-      const topPuntos = estado.topPuntos;
-      topPuntos.fill(-1);
-      let cuenta = 0;
-      for (let y = 0; y < alto; y += 1) {
-        const base = y * ancho * 4;
-        let anterior = datos[base + 1];
-        let puntos = 0;
-        for (let x = 1; x < ancho; x += 1) {
-          const verde = datos[base + x * 4 + 1];
-          const diferencia = verde - anterior;
-          const absoluta = diferencia < 0 ? -diferencia : diferencia;
-          if (absoluta > 8) puntos += absoluta;
-          anterior = verde;
+    function bloquesDeCuadro(origen, destino) {
+      const ancho = estado.ancho;
+      const alto = estado.alto;
+      let k = 0;
+      for (let by = 0; by < alto; by += BLOQUE_ESTABILIDAD) {
+        const yFin = Math.min(alto, by + BLOQUE_ESTABILIDAD);
+        for (let bx = 0; bx < ancho; bx += BLOQUE_ESTABILIDAD) {
+          const xFin = Math.min(ancho, bx + BLOQUE_ESTABILIDAD);
+          let suma = 0;
+          let n = 0;
+          for (let y = by; y < yFin; y += 2) {
+            const base = y * ancho;
+            for (let x = bx; x < xFin; x += 2) {
+              suma += origen[base + x];
+              n += 1;
+            }
+          }
+          destino[k] = n ? suma / n : 0;
+          k += 1;
         }
-        if (cuenta < MAX_FILAS || puntos > topPuntos[MAX_FILAS - 1]) {
-          let posicion = cuenta < MAX_FILAS ? cuenta : MAX_FILAS - 1;
-          while (posicion > 0 && puntos > topPuntos[posicion - 1]) {
-            topPuntos[posicion] = topPuntos[posicion - 1];
-            topFilas[posicion] = topFilas[posicion - 1];
+      }
+      return k;
+    }
+
+    // Promedia cuadros consecutivos solo si la escena está quieta (el guardia
+    // sostiene la etiqueta frente a la cámara). Baja el ruido del sensor sin
+    // arrastrar movimiento; si algo se mueve, vuelve al cuadro crudo.
+    function actualizarPromedio(zoom) {
+      const total = estado.ancho * estado.alto;
+      const cuadro = estado.cuadro;
+      const bloques = estado.bloquesActuales;
+      const previos = estado.bloquesPrevios;
+      const n = bloquesDeCuadro(cuadro, bloques);
+      let estable = false;
+      if (estado.ultimoZoom === zoom && estado.cuadrosPromedio > 0) {
+        let diferencia = 0;
+        for (let i = 0; i < n; i += 1) diferencia += Math.abs(bloques[i] - previos[i]);
+        estable = diferencia / n <= DIFERENCIA_ESTABLE;
+      }
+      const copia = previos;
+      estado.bloquesPrevios = bloques;
+      estado.bloquesActuales = copia;
+      estado.ultimoZoom = zoom;
+      if (!estable) {
+        estado.promedioTemporal.set(cuadro);
+        estado.cuadrosPromedio = 1;
+        estado.cuadroAnalisis = cuadro;
+        return;
+      }
+      estado.cuadrosPromedio = Math.min(estado.cuadrosPromedio + 1, MAX_CUADROS_PROMEDIO);
+      const alfa = 1 / estado.cuadrosPromedio;
+      const promedio = estado.promedioTemporal;
+      const salida = estado.cuadroPromedio;
+      for (let i = 0; i < total; i += 1) {
+        const actualizado = promedio[i] + (cuadro[i] - promedio[i]) * alfa;
+        promedio[i] = actualizado;
+        salida[i] = Math.round(actualizado);
+      }
+      estado.cuadroAnalisis = estado.cuadrosPromedio >= 2 ? salida : cuadro;
+    }
+
+    function puntajeDeLinea(cuadro, inicio, largo, paso) {
+      if (largo < 3) return 0;
+      let suma = cuadro[inicio] + cuadro[inicio + paso] + cuadro[inicio + 2 * paso];
+      let anterior = suma / 3;
+      let puntos = 0;
+      for (let i = 1; i < largo - 2; i += 1) {
+        suma += cuadro[inicio + (i + 2) * paso] - cuadro[inicio + (i - 1) * paso];
+        const actual = suma / 3;
+        const diferencia = actual - anterior;
+        const absoluta = diferencia < 0 ? -diferencia : diferencia;
+        if (absoluta > UMBRAL_GRADIENTE_FILA) {
+          puntos += absoluta > TOPE_GRADIENTE_FILA ? TOPE_GRADIENTE_FILA : absoluta;
+        }
+        anterior = actual;
+      }
+      return puntos;
+    }
+
+    function seleccionarLineas(roi, horizontal) {
+      const cuadro = estado.cuadroAnalisis;
+      const ancho = estado.ancho;
+      const alto = estado.alto;
+      const seleccionadas = estado.lineasSeleccionadas;
+      const puntajes = estado.lineasPuntajes;
+      puntajes.fill(-1);
+      let cuenta = 0;
+      let desde;
+      let hasta;
+      let largo;
+      let paso;
+      let base;
+      if (horizontal) {
+        desde = Math.max(0, Math.floor(alto * roi.y));
+        hasta = Math.min(alto, Math.ceil(alto * (roi.y + roi.alto)));
+        largo = ancho;
+        paso = 1;
+        base = 0;
+      } else {
+        desde = Math.max(0, Math.floor(ancho * roi.x));
+        hasta = Math.min(ancho, Math.ceil(ancho * (roi.x + roi.ancho)));
+        largo = alto;
+        paso = ancho;
+        base = 0;
+      }
+      for (let indice = desde; indice < hasta; indice += 1) {
+        const inicio = horizontal ? indice * ancho : indice;
+        const puntos = puntajeDeLinea(cuadro, inicio + base, largo, paso);
+        if (puntos <= 0) continue;
+        if (cuenta < MAX_FILAS_PASADA || puntos > puntajes[MAX_FILAS_PASADA - 1]) {
+          let posicion = cuenta < MAX_FILAS_PASADA ? cuenta : MAX_FILAS_PASADA - 1;
+          while (posicion > 0 && puntos > puntajes[posicion - 1]) {
+            puntajes[posicion] = puntajes[posicion - 1];
+            seleccionadas[posicion] = seleccionadas[posicion - 1];
             posicion -= 1;
           }
-          topPuntos[posicion] = puntos;
-          topFilas[posicion] = y;
-          if (cuenta < MAX_FILAS) cuenta += 1;
+          puntajes[posicion] = puntos;
+          seleccionadas[posicion] = indice;
+          if (cuenta < MAX_FILAS_PASADA) cuenta += 1;
         }
       }
       return cuenta;
     }
 
-    function extraerFila(fila) {
-      const datos = estado.imagenRoi.data;
-      const ancho = estado.anchoRoi;
-      const base = fila * ancho * 4;
-      const grises = estado.grises;
-      for (let x = 0; x < ancho; x += 1) {
-        const i = base + x * 4;
-        grises[x] = (datos[i] * 77 + datos[i + 1] * 150 + datos[i + 2] * 29) >> 8;
-      }
-    }
-
-    function configuraciones(modo, zoomRecorte) {
-      const base = Math.max(RADIO_MINIMO, Math.min(14, Math.round(estado.ancho / 200)));
-      const radios = [];
-      const factores = [];
-      if (modo === "nativo") {
-        for (const radio of [
-          base,
-          Math.max(RADIO_MINIMO, base - 1),
-          Math.round(base * 1.5),
-          Math.max(RADIO_MINIMO, Math.round(base * 0.67)),
-        ]) {
-          const limitado = Math.min(RADIO_MAXIMO, Math.max(RADIO_MINIMO, radio));
-          if (!radios.includes(limitado)) radios.push(limitado);
+    function extraerLinea(horizontal, indice, direccion) {
+      const cuadro = estado.cuadroAnalisis;
+      const ancho = estado.ancho;
+      const alto = estado.alto;
+      const destino = estado.linea;
+      if (horizontal) {
+        const base = indice * ancho;
+        if (direccion > 0) {
+          for (let x = 0; x < ancho; x += 1) destino[x] = cuadro[base + x];
+        } else {
+          for (let x = 0; x < ancho; x += 1) destino[x] = cuadro[base + ancho - 1 - x];
         }
-        factores.push(0.92, 0.94, 0.96, 0.90, 0.98);
+        return ancho;
+      }
+      if (direccion > 0) {
+        for (let y = 0; y < alto; y += 1) destino[y] = cuadro[y * ancho + indice];
       } else {
-        const radiosAmpliado = [base * 4, base * 3];
-        if (zoomRecorte > 1) {
-          // El módulo crece con el recorte; los radios ampliados recuperan la
-          // lectura a 2× (validado en docs/qa/zoom-digital-162/README.md).
-          radiosAmpliado.push(
-            Math.round(base * 4 * zoomRecorte),
-            Math.round(base * 3 * zoomRecorte),
-          );
-        }
-        for (const radio of radiosAmpliado) {
-          const limitado = Math.min(RADIO_MAXIMO, Math.max(RADIO_MINIMO, radio));
-          if (!radios.includes(limitado)) radios.push(limitado);
-        }
-        factores.push(0.94, 0.96, 0.98);
+        for (let y = 0; y < alto; y += 1) destino[y] = cuadro[(alto - 1 - y) * ancho + indice];
       }
-      const combinaciones = [];
-      for (const radio of radios) for (const factor of factores) combinaciones.push([radio, factor]);
-      if (modo === "ampliado" && zoomRecorte > 2) {
-        // A 3× el código ocupa una fracción distinta del recorte; este radio
-        // intermedio recupera la lectura sin agregar falsos positivos.
-        combinaciones.push([Math.round(base * 4 * 2), 0.97]);
-      }
-      return combinaciones;
+      return alto;
     }
 
-    function prepararFilaParaModo(fila, modo) {
-      extraerFila(fila);
-      if (modo === "ampliado") {
-        ampliarFila(estado.grises, estado.anchoRoi, estado.ampliada, AMPLIACION);
-        prefijosDe(estado.ampliada, estado.anchoRoi * AMPLIACION, estado.prefijos);
-        return estado.anchoRoi * AMPLIACION;
+    function enfocarLinea(origen, largo, radio, monto, salida) {
+      const temporal = estado.temporal;
+      const k = 2 * radio + 1;
+      let suma = 0;
+      for (let i = -radio; i <= radio; i += 1) {
+        suma += origen[Math.max(0, Math.min(largo - 1, i))];
       }
-      prefijosDe(estado.grises, estado.anchoRoi, estado.prefijos);
-      return estado.anchoRoi;
+      for (let x = 0; x < largo; x += 1) {
+        temporal[x] = suma / k;
+        const quita = origen[Math.max(0, Math.min(largo - 1, x - radio))];
+        const mete = origen[Math.max(0, Math.min(largo - 1, x + radio + 1))];
+        suma += mete - quita;
+      }
+      for (let x = 0; x < largo; x += 1) {
+        const valor = origen[x] + monto * (origen[x] - temporal[x]);
+        salida[x] = valor < 0 ? 0 : valor > 255 ? 255 : valor;
+      }
     }
 
-    function ejecutarConfiguracion(largo, radio, factor) {
-      const total = binarizarEnRuns(
-        largo > estado.anchoRoi ? estado.ampliada : estado.grises,
-        largo,
+    function prepararLinea(largoNativo, enfocar) {
+      if (!enfocar) return { datos: estado.linea, largo: largoNativo };
+      enfocarLinea(estado.linea, largoNativo, enfocar.radio, enfocar.monto, estado.lineaEnfocada);
+      return { datos: estado.lineaEnfocada, largo: largoNativo };
+    }
+
+    function binarizarYBuscar(datos, largoDatos, radio, factor) {
+      const total = binarizarEnRunsSubpixel(
+        datos,
+        largoDatos,
         estado.prefijos,
         radio,
         factor,
         estado.anchos,
         estado.oscuros,
       );
-      return buscarCode128EnFila(estado.anchos, estado.oscuros, total);
+      return buscarCode128EnFila(estado.anchos, estado.oscuros, total, estado.validarTexto);
     }
 
-    function registrarVoto(mapa, resultado, fila, modo, radio, factor) {
+    function decodificarLineaConfig(largoNativo, enfocar, ampliar, radio, factor) {
+      const preparada = prepararLinea(largoNativo, enfocar);
+      let datos = preparada.datos;
+      let largoDatos = largoNativo;
+      if (ampliar > 1) {
+        ampliarFila(preparada.datos, largoNativo, estado.ampliada, ampliar);
+        datos = estado.ampliada;
+        largoDatos = largoNativo * ampliar;
+      }
+      prefijosDe(datos, largoDatos, estado.prefijos);
+      return binarizarYBuscar(datos, largoDatos, radio, factor);
+    }
+
+    function registrarVoto(mapa, resultado, fila, pasada, radio, factor) {
       let registro = mapa.get(resultado.texto);
       if (!registro) {
         registro = {
           texto: resultado.texto,
+          votos: 0,
+          filas: new Set(),
           costo: resultado.costo,
           fila,
-          modo,
+          horizontal: pasada.horizontal,
+          direccion: pasada.direccion,
+          ampliar: pasada.ampliar,
+          enfoque: pasada.enfoque,
           radio,
           factor,
-          filas: new Set(),
         };
         mapa.set(resultado.texto, registro);
       }
@@ -692,62 +902,112 @@
       if (resultado.costo < registro.costo) {
         registro.costo = resultado.costo;
         registro.fila = fila;
-        registro.modo = modo;
         registro.radio = radio;
         registro.factor = factor;
       }
     }
 
-    function escanearFilas(modo, mapa, totalFilas, zoomRecorte) {
-      // Puebla `mapa` con todas las lecturas del cuadro; `mejorCandidato`
-      // elige la de más votos y menor costo para pasarla por la ventana de
-      // estabilidad.
-      const combinaciones = configuraciones(modo, zoomRecorte);
-      for (let indice = 0; indice < totalFilas; indice += 1) {
-        const fila = estado.topFilas[indice];
-        const largo = prepararFilaParaModo(fila, modo);
-        for (const [radio, factor] of combinaciones) {
-          const resultado = ejecutarConfiguracion(largo, radio, factor);
+    function escanearFila(largoNativo, pasada, mapa, fila) {
+      const preparada = prepararLinea(largoNativo, pasada.enfoque);
+      let datos = preparada.datos;
+      let largoDatos = largoNativo;
+      if (pasada.ampliar > 1) {
+        ampliarFila(preparada.datos, largoNativo, estado.ampliada, pasada.ampliar);
+        datos = estado.ampliada;
+        largoDatos = largoNativo * pasada.ampliar;
+      }
+      prefijosDe(datos, largoDatos, estado.prefijos);
+      const baseNativo = Math.max(RADIO_MINIMO, Math.round(largoNativo / 200));
+      const radios = [];
+      for (const multiplicador of MULTIPLICADORES_RADIO) {
+        const radio = Math.max(
+          RADIO_MINIMO,
+          Math.min(Math.floor(largoDatos / 2), Math.round(baseNativo * multiplicador * pasada.ampliar)),
+        );
+        if (!radios.includes(radio)) radios.push(radio);
+      }
+      for (const radio of radios) {
+        for (const factor of FACTORES_BINARIZACION) {
+          const resultado = binarizarYBuscar(datos, largoDatos, radio, factor);
           if (resultado) {
-            registrarVoto(mapa, resultado, fila, modo, radio, factor);
-            break;
+            registrarVoto(mapa, resultado, fila, pasada, radio, factor);
+            return;
           }
         }
       }
     }
 
-    function confirmarCandidato(candidato) {
-      const filaCentral = candidato.fila;
-      const desde = Math.max(0, filaCentral - 6);
-      const hasta = Math.min(estado.altoRoi - 1, filaCentral + 6);
-      for (let fila = desde; fila <= hasta; fila += 1) {
-        const largo = prepararFilaParaModo(fila, candidato.modo);
-        const resultado = ejecutarConfiguracion(largo, candidato.radio, candidato.factor);
-        if (resultado && resultado.texto === candidato.texto) return true;
+    function elegirGanador(mapa) {
+      const lista = Array.from(mapa.values()).sort((a, b) => b.votos - a.votos || a.costo - b.costo);
+      const primero = lista[0];
+      if (!primero) return null;
+      if (primero.votos < MIN_VOTOS_CANDIDATO) return verificarRegistroUnico(primero) ? primero : null;
+      const segundo = lista[1];
+      if (segundo && primero.votos <= segundo.votos) return null;
+      return primero;
+    }
+
+    // Una guía fotografiada con arrugas puede decodificarse en una sola fila.
+    // Antes de aceptarla se pide que la misma fila la lea también con una
+    // configuración vecina (otro radio o factor); un falso positivo aislado del
+    // azar de centrar un patrón no sobrevive a ese segundo umbral.
+    function verificarRegistroUnico(registro) {
+      const largoNativo = registro.horizontal ? estado.ancho : estado.alto;
+      extraerLinea(registro.horizontal, registro.fila, registro.direccion);
+      const preparada = prepararLinea(largoNativo, registro.enfoque);
+      let datos = preparada.datos;
+      let largoDatos = largoNativo;
+      if (registro.ampliar > 1) {
+        ampliarFila(preparada.datos, largoNativo, estado.ampliada, registro.ampliar);
+        datos = estado.ampliada;
+        largoDatos = largoNativo * registro.ampliar;
+      }
+      prefijosDe(datos, largoDatos, estado.prefijos);
+      const maximo = Math.max(RADIO_MINIMO, Math.floor(largoDatos / 2));
+      const alternativas = [];
+      for (const delta of [-2, 2]) {
+        const radio = registro.radio + delta;
+        if (radio >= RADIO_MINIMO && radio <= maximo) alternativas.push([radio, registro.factor]);
+      }
+      for (const delta of [-0.01, 0.01]) {
+        const factor = Math.round((registro.factor + delta) * 100) / 100;
+        if (factor >= 0.8 && factor <= 0.99) alternativas.push([registro.radio, factor]);
+      }
+      for (const [radio, factor] of alternativas) {
+        const resultado = binarizarYBuscar(datos, largoDatos, radio, factor);
+        if (resultado && resultado.texto === registro.texto) return true;
       }
       return false;
     }
 
-    function mejorCandidato(mapa) {
-      let mejor = null;
-      for (const registro of mapa.values()) {
-        if (
-          !mejor
-          || registro.votos > mejor.votos
-          || (registro.votos === mejor.votos && registro.costo < mejor.costo)
-        ) {
-          mejor = registro;
-        }
+    function escanearPasada(pasada) {
+      const total = seleccionarLineas(pasada.roi, pasada.horizontal);
+      const mapa = new Map();
+      for (let i = 0; i < total; i += 1) {
+        const fila = estado.lineasSeleccionadas[i];
+        const largoNativo = extraerLinea(pasada.horizontal, fila, pasada.direccion);
+        escanearFila(largoNativo, pasada, mapa, fila);
       }
-      return mejor;
+      return elegirGanador(mapa);
     }
 
-    function escanear(zoomRecorte) {
-      const totalFilas = elegirMejoresFilas();
-      const mapa = new Map();
-      escanearFilas("nativo", mapa, totalFilas, zoomRecorte);
-      if (mapa.size === 0) escanearFilas("ampliado", mapa, totalFilas, zoomRecorte);
-      return mejorCandidato(mapa);
+    function confirmarCandidato(candidato) {
+      const filaCentral = candidato.fila;
+      const limite = (candidato.horizontal ? estado.alto : estado.ancho) - 1;
+      const desde = Math.max(0, filaCentral - 6);
+      const hasta = Math.min(limite, filaCentral + 6);
+      for (let fila = desde; fila <= hasta; fila += 1) {
+        const largoNativo = extraerLinea(candidato.horizontal, fila, candidato.direccion);
+        const resultado = decodificarLineaConfig(
+          largoNativo,
+          candidato.enfoque,
+          candidato.ampliar,
+          candidato.radio,
+          candidato.factor,
+        );
+        if (resultado && resultado.texto === candidato.texto) return true;
+      }
+      return false;
     }
 
     function crearCandidato(registro, ahora, previo) {
@@ -757,7 +1017,10 @@
       return {
         texto: registro.texto,
         fila: registro.fila,
-        modo: registro.modo,
+        horizontal: registro.horizontal,
+        direccion: registro.direccion,
+        enfoque: registro.enfoque,
+        ampliar: registro.ampliar,
         radio: registro.radio,
         factor: registro.factor,
         visto: ahora,
@@ -780,6 +1043,25 @@
       respuesta.motivo = "lectura";
       respuesta.confirmando = false;
       return respuesta;
+    }
+
+    async function detectarEnRecorte(roi, generacion, respuesta) {
+      if (!estado.canvas) return { cancelado: false, crudo: null };
+      const sx = Math.round(estado.ancho * roi.x);
+      const sy = Math.round(estado.alto * roi.y);
+      const sw = Math.max(1, Math.round(estado.ancho * roi.ancho));
+      const sh = Math.max(1, Math.round(estado.alto * roi.alto));
+      if (!estado.recorteCanvas) {
+        estado.recorteCanvas = document.createElement("canvas");
+        estado.recorteCanvas.width = sw;
+        estado.recorteCanvas.height = sh;
+        estado.recorteContexto = estado.recorteCanvas.getContext("2d", { willReadFrequently: false });
+      }
+      if (!estado.recorteContexto) return { cancelado: false, crudo: null };
+      estado.recorteContexto.imageSmoothingEnabled = true;
+      estado.recorteContexto.imageSmoothingQuality = "high";
+      estado.recorteContexto.drawImage(estado.canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+      return detectarEnFuente(estado.recorteCanvas, generacion, respuesta);
     }
 
     async function detectarEnFuente(fuente, generacion, respuesta) {
@@ -812,6 +1094,12 @@
       const altoVideo = video.videoHeight || video.height || 0;
       if (!anchoVideo || !altoVideo) return false;
       return typeof video.readyState !== "number" || video.readyState >= 2;
+    }
+
+    function buscarEnPasadaSiguiente() {
+      const pasada = estado.pasadas[estado.indicePasada];
+      estado.indicePasada = (estado.indicePasada + 1) % estado.pasadas.length;
+      return escanearPasada(pasada);
     }
 
     async function detectar() {
@@ -854,30 +1142,31 @@
           return respuesta;
         }
         const encuadre = encuadreDigital(video, zoomRecorte);
-        capturarRoi(encuadre);
-        if (tieneDetector && zoomRecorte > 1) {
-          // capturarRoi() dibuja el recorte escalado sobre todo el canvas
-          // (destino 0,0,ancho,alto), por lo que no quedan píxeles del cuadro anterior.
-          // El canvas ya está acotado por maxLado; el respaldo Code128 sigue
-          // disponible si el detector no encuentra el código.
+        capturarCuadro(encuadre);
+        actualizarPromedio(zoomRecorte);
+        if (tieneDetector) {
+          // Con zoom, el canvas ya contiene el recorte escalado; sin zoom, el
+          // cuadro preparado evita depender del video crudo. Después se prueba
+          // el recorte del marco de guía cuando el navegador trae detector.
           const canvas = estado.canvas;
           const lectura = await detectarEnFuente(canvas, generacion, respuesta);
           if (lectura.cancelado) return respuesta;
           if (lectura.crudo) return entregarLecturaDirecta(lectura.crudo, respuesta);
+          const recorte = await detectarEnRecorte(ROI_MARCO, generacion, respuesta);
+          if (recorte.cancelado) return respuesta;
+          if (recorte.crudo) return entregarLecturaDirecta(recorte.crudo, respuesta);
         }
         const ahora = Date.now();
         const anterior = estado.candidato;
         const vigente = Boolean(anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS);
         if (vigente && confirmarCandidato(anterior)) {
-          // `confirmarCandidato` revisa las filas del cuadro recién capturado;
-          // `inicio` se conserva para medir la ventana completa de sostén.
           const confirmado = crearCandidato(anterior, ahora, anterior);
           estado.candidato = confirmado;
           if (intentarLectura(confirmado, ahora, respuesta)) return respuesta;
           respuesta.confirmando = true;
           return respuesta;
         }
-        const registro = escanear(zoomRecorte);
+        const registro = buscarEnPasadaSiguiente();
         if (estado.generacion !== generacion) {
           respuesta.ejecutado = false;
           respuesta.motivo = "cancelado";
@@ -891,9 +1180,12 @@
           respuesta.confirmando = true;
           return respuesta;
         }
-        // Un cuadro ruidoso no borra el candidato vigente: esta respuesta queda
-        // con confirmando=false (la página lo muestra en rojo) y la vigencia
-        // de 2 s desde `visto` decide cuándo descartarlo.
+        // Un cuadro ruidoso no borra el candidato vigente: la página conserva
+        // el verde un instante breve y la vigencia de 2 s decide cuándo soltarlo.
+        if (vigente && anterior && ahora - anterior.visto <= GRACIA_CONFIRMACION_MS) {
+          respuesta.confirmando = true;
+          return respuesta;
+        }
         if (!vigente) estado.candidato = null;
         if (estado.ultimoError && respuesta.motivo === "sin-lectura") {
           respuesta.error = estado.ultimoError;
@@ -923,6 +1215,7 @@
         aciertos: estado.aciertos,
         llamadasOmitidas: estado.llamadasOmitidas,
         candidato: estado.candidato ? estado.candidato.texto : null,
+        cuadrosPromediados: estado.cuadrosPromedio,
       });
     }
 
@@ -935,6 +1228,7 @@
       buscarCode128EnFila,
       decodificarCode128,
       primerCodigo,
+      textoLibreValido,
     }),
   };
   if (typeof window !== "undefined") window.EscaneoBarras = api;

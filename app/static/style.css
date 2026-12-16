@@ -170,8 +170,9 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
    alterna guarda_paquetes.js con fijarIndicadorGuia/ocultarIndicadorGuia. */
 .camara-indicador {
   position: absolute;
-  top: calc(var(--marco-guia-y) + var(--marco-guia-hueco));
+  top: calc(var(--marco-guia-y) - var(--marco-guia-hueco));
   left: calc(var(--marco-guia-x) + var(--marco-guia-hueco));
+  transform: translateY(-100%);
   z-index: 10;
   display: inline-flex;
   align-items: center;
@@ -523,6 +524,8 @@ dialog.dialogo-camara::backdrop { background: rgba(0, 0, 0, 0.45); }
 .dialogo-camara .cerrar-tarjeta { position: static; flex: none; width: 44px; height: 44px; min-height: 44px; }
 .dialogo-camara-acciones { justify-content: flex-end; margin-top: 1rem; }
 .dialogo-camara #config-camara-permitir { margin-top: 0.5rem; }
+.dialogo-camara .config-tipo-codigo { border: 0; padding: 0; margin: 0 0 0.6rem; min-width: 0; }
+.dialogo-camara .config-tipo-codigo legend { padding: 0; margin-bottom: 0.2rem; font-size: 0.9rem; color: var(--gris-texto); }
 
 /* Alertas */
 .alert { padding: 0.6rem 0.8rem; border-radius: 8px; font-weight: 500; }
@@ -542,6 +545,7 @@ td small { color: var(--gris-texto); }
 /* Resultado del escaneo */
 .reader { width: 100%; max-width: var(--ancho-camara); margin: 0 auto 0.8rem; touch-action: manipulation; overflow: hidden; border-radius: 10px; }
 .reader video { touch-action: manipulation; }
+.reader video.video-camara { display: block; width: 100%; border-radius: 10px; }
 #reader-guia:not(:empty) { position: relative; overflow: hidden; border-radius: 10px; }
 #reader-guia video { display: block; width: 100%; border-radius: 10px; touch-action: manipulation; }
 /* Zoom digital sin soporte nativo: la vista y el recorte del decodificador
@@ -554,9 +558,15 @@ td small { color: var(--gris-texto); }
   border-radius: 0;
   transition: transform 0.15s ease;
 }
+/* Máscara tenue fuera del recuadro: deja claro dónde debe quedar el código. */
+#reader-guia:not(:empty)::before {
+  content: ""; position: absolute; inset: var(--marco-guia-y) var(--marco-guia-x);
+  border-radius: 8px; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.28);
+  pointer-events: none; z-index: 2;
+}
 #reader-guia:not(:empty)::after {
   content: ""; position: absolute; inset: var(--marco-guia-y) var(--marco-guia-x); border: 2px solid rgba(255, 255, 255, 0.9);
-  border-radius: 8px; pointer-events: none;
+  border-radius: 8px; pointer-events: none; z-index: 3;
   transition: border-color 0.15s ease;
 }
 .camara-vista[data-estado="verde"] #reader-guia:not(:empty)::after {
