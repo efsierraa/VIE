@@ -21,7 +21,7 @@ function cargar(nombre) {
   const buffer = pesos.buffer.slice(pesos.byteOffset, pesos.byteOffset + pesos.byteLength);
   return { meta, red: api._privado.leerPesos(meta, buffer) };
 }
-const modelos = [cargar("modelo_restauracion"), cargar("modelo_restauracion_v9")];
+const modelos = [cargar("modelo_restauracion"), cargar("modelo_restauracion_v11"), cargar("modelo_restauracion_v9")];
 const restaurador = api.crearRestauradorMultiple(modelos);
 const manifest = JSON.parse(fs.readFileSync("tests/fixtures/restauracion/perfiles.json", "utf8"));
 const bruto = fs.readFileSync("tests/fixtures/restauracion/perfiles.f32");
@@ -53,6 +53,14 @@ v5.forEach((caso, i) => {
   const salida = restaurador.cargarPerfil(perfil);
   salidas.push({ texto: caso.texto, leido: salida.candidatos.some((c) => c.texto === caso.texto) });
 });
+const v7 = JSON.parse(fs.readFileSync("tests/fixtures/restauracion/perfiles_v7.json", "utf8"));
+const brutoV7 = fs.readFileSync("tests/fixtures/restauracion/perfiles_v7.f32");
+const datosV7 = new Float32Array(brutoV7.buffer.slice(brutoV7.byteOffset, brutoV7.byteOffset + brutoV7.byteLength));
+v7.forEach((caso, i) => {
+  const perfil = datosV7.slice(i * 640, (i + 1) * 640);
+  const salida = restaurador.cargarPerfil(perfil);
+  salidas.push({ texto: caso.texto, leido: salida.candidatos.some((c) => c.texto === caso.texto) });
+});
 console.log(JSON.stringify(salidas));
 if (salidas.some((s) => !s.leido)) process.exit(1);
 """
@@ -60,7 +68,7 @@ if (salidas.some((s) => !s.leido)) process.exit(1);
 
 def test_activos_del_modelo_presentes():
     assert (RAIZ / "app" / "static" / "js" / "restauracion_barras.js").is_file()
-    for nombre in ("modelo_restauracion", "modelo_restauracion_v9"):
+    for nombre in ("modelo_restauracion", "modelo_restauracion_v11"):
         assert (RAIZ / "app" / "static" / f"{nombre}.json").is_file()
         assert (RAIZ / "app" / "static" / f"{nombre}.bin").stat().st_size > 100_000
 
@@ -79,8 +87,10 @@ def test_perfiles_reales_de_los_dos_videos_se_restauran_y_decodifican():
     nuevo = json.loads((FIXTURES / "perfil_v3.json").read_text(encoding="utf-8"))
     principal = json.loads((FIXTURES / "perfiles_principal.json").read_text(encoding="utf-8"))
     v5 = json.loads((FIXTURES / "perfiles_v5.json").read_text(encoding="utf-8"))
+    v7 = json.loads((FIXTURES / "perfiles_v7.json").read_text(encoding="utf-8"))
     esperados = ({caso["texto"] for caso in manifest} | {nuevo["texto"]}
-                  | {caso["texto"] for caso in principal} | {caso["texto"] for caso in v5})
+                  | {caso["texto"] for caso in principal} | {caso["texto"] for caso in v5}
+                  | {caso["texto"] for caso in v7})
     assert esperados == {"48751783997", "JTC000272949224", "JTC000282490061"}
     resultado = subprocess.run(
         ["node", "-e", SCRIPT_NODE],
@@ -92,7 +102,7 @@ def test_perfiles_reales_de_los_dos_videos_se_restauran_y_decodifican():
     )
     assert resultado.returncode == 0, resultado.stderr + resultado.stdout
     salidas = json.loads(resultado.stdout.strip().splitlines()[-1])
-    assert len(salidas) == 10 and all(salida["leido"] for salida in salidas)
+    assert len(salidas) == 13 and all(salida["leido"] for salida in salidas)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")

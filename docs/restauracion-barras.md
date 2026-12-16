@@ -47,7 +47,8 @@ de Code128 B en la misma rejilla.
 | Archivo | Papel |
 |---|---|
 | `app/static/modelo_restauracion.json` / `.bin` | Modelo base de 517 009 pesos; resuelve los tres casos del video anterior |
-| `app/static/modelo_restauracion_v9.json` / `.bin` | Modelo entrenado con perfiles reales de los cuatro videos, sintéticos fuertes y augmentation |
+| `app/static/modelo_restauracion_v11.json` / `.bin` | Modelo para la webcam de escritorio (video `17-08-34`), entrenado con perfiles reales de los cinco videos y augmentation |
+| `app/static/modelo_restauracion_v9.json` / `.bin` | Modelo intermedio de respaldo para videos anteriores; se prueba después de v11 y antes del modelo base |
 | `app/static/js/restauracion_barras.js` | Inferencia 1D, extracción de perfiles por banda, reducción de cuadros y API pública |
 | `app/static/js/escaneo_barras.js` | Respaldo dentro de `crearLector`: se activa cuando la lectura normal no encuentra candidato |
 | `scripts/restauracion/` | Generador sintético, modelo de PyTorch, entrenamiento y exportador al navegador |
@@ -90,7 +91,7 @@ desenfoque fuerte y perfiles reales de los dos videos de cámara:
 - Sintéticos: `32 000` perfiles de la base original y `16 000` de la base fuerte
   (`sigma` hasta `8 px`, módulos de `0,95` a `3,6 px`, disco y movimiento mayores).
 - El dataset versionado vive en [`datasets/escaneo-guias/`](../datasets/escaneo-guias/README.md):
-  `254` perfiles reales curados de los cuatro videos con splits `172 train / 38 val / 44 test`,
+  `345` perfiles reales curados de los cinco videos con splits `234 train / 52 val / 59 test`,
   `3` cuadros cámara de muestra, `128` perfiles sintéticos reproducibles y una muestra
   pública MIT con su manifiesto. El validador y las pruebas detectan cambios de hashes,
   fuga entre splits o una muestra sintética no reproducible.
@@ -193,6 +194,37 @@ node --check app\static\js\restauracion_barras.js
 Los datos de video y los pares preparados no están versionados; el guion de
 `scripts/restauracion/README.md` explica cómo regenerarlos desde una captura local.
 
+
+### Webcam de escritorio: video `2026-12-16 17-08-34.mp4`
+
+Grabación OBS de 37,73 s; la cámara útil sigue siendo `640×480` en `(618,319)`. El
+foco fijo de la webcam produce desenfoque de cerca y algunos cuadros con la etiqueta
+rotada o parcialmente fuera. Se añadieron 91 perfiles curados al dataset y el modelo v11.
+QA real en Chromium sobre `/guarda/paquetes` con cámara simulada:
+
+| Cuadro | Guía | Tiempo | Verde visto |
+|---|---|---|---:|
+| 54 | `48751783997` | 4,86 s | sí |
+| 140 | `JTC000272949224` | 4,17 s | sí |
+| 294 | `JTC000282490061` | 5,23 s | sí |
+
+Errores de consola: `0`. Evidencia:
+`docs/qa/escaneo-webcam-167/restauracion-v11-qa-chromium.json` y capturas
+`restauracion-v11-guia-frame54-390.png`, `frame140` y `frame294`. El lector prueba en
+orden modelo base histórico, v11 y v9; cada uno solo se ejecuta si el anterior no da
+una lectura fuerte, para conservar los casos simples y evitar regresiones.
+
+### Inspiración de literatura reciente
+
+La búsqueda de `/autoresearch` y `/deepsearch` priorizó trabajos sobre restauración
+guiada por bordes y decodificación con verosimilitud: *An Adaptive Edge-Guided
+Dual-Network Framework for Fast QR Code Motion Deblurring* (arXiv:2510.12098), *Smart
+Inference for Multidigit Convolutional Neural Network based Barcode Decoding*
+(arXiv:2004.06297), *Blur2seq* (arXiv:2510.20539) y el *RealDefocus Benchmark for
+Defocus Deblurring* (arXiv:2607.21078). La implementación aplica esa línea con un
+modelo 1D ligero, pérdida BCE + L1, decodificador soft por verosimilitud con
+restricción de alfabeto y consenso multi-cuadro, y sigue usando datos sintéticos
+deterministas más muestras públicas para no depender solo de los videos capturados.
 
 ### Video `2026-12-16 16-38-59.mp4`
 

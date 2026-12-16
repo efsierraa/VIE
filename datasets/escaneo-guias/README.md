@@ -22,7 +22,7 @@ El dataset se trata como un activo de primera clase, no como material temporal:
 
 ## Versión actual
 
-`2026-12-16.3`: amplía los perfiles reales a **254 observaciones curadas** de los cuatro videos (172 train / 38 val / 44 test), con split temporal contiguo por video/etiqueta para evitar fuga entre cuadros vecinos; incluye el catálogo `raw-material.json` con SHA-256 de todo `ignored/test_material/`.
+`2026-12-16.4`: amplía los perfiles reales a **345 observaciones curadas** de los cinco videos (234 train / 52 val / 59 test), con split temporal contiguo por video/etiqueta; catálogo `raw-material.json` con SHA-256 de todo `ignored/test_material/`.
 
 ## Contenido
 
@@ -32,7 +32,7 @@ datasets/escaneo-guias/
 ├── raw-material.json        # catálogo SHA-256 del material crudo en ignored/test_material
 ├── validar.py
 ├── real/
-│   ├── perfiles.npz          # 254 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
+│   ├── perfiles.npz          # 345 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
 │   └── muestras/             # cuadros cámara 640×480 de los videos principales
 ├── synthetic/
 │   └── muestra_val.npz       # 128 perfiles sintéticos reproducibles con semilla 411
@@ -63,7 +63,7 @@ Cada perfil real del `.npz` tiene 640 muestras:
 - `text`, `video_id`, `frame`, `yc`, `nr`: verdad, video, cuadro, fila central y filas
   alineadas.
 - `g`: geometría ajustada `[x0, w, sigma]`; `quality`: `[corr_hp, corr_ls, corr_xy, score]`.
-- `split`: `train` (172), `val` (38) o `test` (44), asignado por `(video_id, texto)` en
+- `split`: `train` (234), `val` (52) o `test` (59), asignado por `(video_id, texto)` en
   orden temporal: primeros 70 % train, siguiente 15 % val y último 15 % test. Un cuadro
   nunca aparece en dos splits y no se separan cuadros vecinos inmediatos entre splits.
 

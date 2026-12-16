@@ -59,6 +59,17 @@
       ]
     },
     {
+      "path": "2026-12-16 17-08-34.mp4",
+      "size": 9630955,
+      "sha256": "df5bbd06a29336c5dcba77012b7b216cdd7543997cda5161be141e60e09799fe",
+      "type": "video",
+      "groundtruth": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ]
+    },
+    {
       "path": "WhatsApp Image 2026-12-15 at 06.08.14.jpeg",
       "size": 59854,
       "sha256": "69bc99ff15906662d73f25689b5b353151a0752ad9d1e4132d4736de7aced5dc",

@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "name": "escaneo-guias",
-  "version": "2026-12-16.3",
+  "version": "2026-12-16.4",
   "updated": "2026-12-16",
   "description": "Dataset 1D de perfiles Code128 para restauración/decodificación de guías con webcam: reales de tres videos de cámara, sintéticos deterministas y muestra pública de contraste.",
-  "main_video": "2026-12-16 16-38-59.mp4",
+  "main_video": "2026-12-16 17-08-34.mp4",
   "labels": [
     "48751783997",
     "JTC000272949224",
@@ -178,6 +178,52 @@
           ]
         }
       ]
+    },
+    {
+      "id": "2026-12-16 17-08-34.mp4",
+      "role": "principal_nuevo",
+      "source_path": "C:/Users/efsie/orca/VIE-efsierraa/ignored/test_material/2026-12-16 17-08-34.mp4",
+      "source_sha256": "df5bbd06a29336c5dcba77012b7b216cdd7543997cda5161be141e60e09799fe",
+      "duration_s": 37.73,
+      "resolution": [
+        1920,
+        1080
+      ],
+      "fps": 60,
+      "camera_crop": {
+        "x": 618,
+        "y": 319,
+        "width": 640,
+        "height": 480
+      },
+      "labels": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ],
+      "segments": [
+        {
+          "label": "48751783997",
+          "frames": [
+            0,
+            112
+          ]
+        },
+        {
+          "label": "JTC000272949224",
+          "frames": [
+            112,
+            220
+          ]
+        },
+        {
+          "label": "JTC000282490061",
+          "frames": [
+            218,
+            377
+          ]
+        }
+      ]
     }
   ],
   "preprocessing": {
@@ -189,16 +235,16 @@
   "real": {
     "path": "real/perfiles.npz",
     "sha256": "3c5e7c1d5ff462310879c5ec5ea1f31852a3a6662d7500acd733a8e74799b9fc",
-    "count": 254,
+    "count": 345,
     "splits": {
-      "train": 172,
-      "val": 38,
-      "test": 44
+      "train": 234,
+      "val": 52,
+      "test": 59
     },
     "by_label": {
-      "48751783997": 38,
-      "JTC000272949224": 71,
-      "JTC000282490061": 145
+      "48751783997": 59,
+      "JTC000272949224": 104,
+      "JTC000282490061": 182
     },
     "fields": [
       "x_raw",
@@ -221,7 +267,10 @@
       "real/muestras/cuadro-240-JTC000282490061.png",
       "real/muestras/v5-cuadro-040-48751783997.png",
       "real/muestras/v5-cuadro-160-JTC000272949224.png",
-      "real/muestras/v5-cuadro-240-JTC000282490061.png"
+      "real/muestras/v5-cuadro-240-JTC000282490061.png",
+      "real/muestras/v7-cuadro-080-48751783997.png",
+      "real/muestras/v7-cuadro-160-JTC000272949224.png",
+      "real/muestras/v7-cuadro-280-JTC000282490061.png"
     ]
   },
   "synthetic": {
@@ -306,15 +355,18 @@
     "public/123metro/00001.npz": "8d2b8fa3c4087e68e347e90b7d8da8df5eb03f3c0411b65a7895153f6c9d317c",
     "public/123metro/00001.png": "b8cde7fb6cd4c61ff7a63b7db8e8fd5b762d94ca2a1c9b1e6f343114d3749159",
     "public/123metro/manifest-muestra.jsonl": "6a0621601ab3d0cc94b941f39cbe47361a59d35debd375d91f61ca8b2c0dc6c5",
-    "raw-material.json": "31027de43643c8d3c57bc92e89489a3bf36170a4d533c4cad27dcc6be8ef633b",
-    "README.md": "bb77d5e4741cd14af656e9a95ab383a6320fe002083d0a8bbc52bb67939960b3",
+    "raw-material.json": "2e8af59ccb5caddf8a858994c738f9853b0b297616ac0df3370fcc24f64ce758",
+    "README.md": "a0dbe581583d7de9e26ed0f651b3a057b8aee6398040f1feea5c41fd92d1b8ae",
     "real/muestras/cuadro-038-48751783997.png": "e25cd710d9631653054b7e65a3989f95201afa329ccff7306a64500497e2ff3c",
     "real/muestras/cuadro-160-JTC000272949224.png": "62ed9ec6550cd81f6804f20acc86c9fc524072a59456a8f61f83623af934a640",
     "real/muestras/cuadro-240-JTC000282490061.png": "53dcc0729fbc6c139509013d820736cf33db1e9f1fd1b1f6b5291d5365f6ae21",
     "real/muestras/v5-cuadro-040-48751783997.png": "28415e1b37774177376b080df6641bc17a679442b02f30446913ecf7fe817ad8",
     "real/muestras/v5-cuadro-160-JTC000272949224.png": "3c36f2f9b1fedc606ef55f0577c4107915823f5c7fd0a7732d25c7f20740c4a8",
     "real/muestras/v5-cuadro-240-JTC000282490061.png": "b14c2496d0d3d2d0ed1ee7ac0c1a8250948ab98f7f2b2f30973de324dff6ad8f",
-    "real/perfiles.npz": "45e53150de545f69df41eb129bf11c27b8f3eb66cd6851da3cf53210e177b65f",
+    "real/muestras/v7-cuadro-080-48751783997.png": "3afbb48c7e94bd6933c98d919a928a0efa2a0eb8c32474bf1744b9782f43a9f8",
+    "real/muestras/v7-cuadro-160-JTC000272949224.png": "187d29441260f8bac39687cf39e6ca62b1b71fbb76af6e164d9088f5b4875518",
+    "real/muestras/v7-cuadro-280-JTC000282490061.png": "dd9eb5c1d213e9e3a0cf88ae8d756c709ac7fde1b8da75510805bd12a44dc688",
+    "real/perfiles.npz": "cdf9b78b55ad8404102f7e5cb80279849a6896795c1a4438a31acbe42fd64590",
     "synthetic/muestra_val.npz": "0a031bf07f64a7095da28b3cf0c0a5026eca0e1a3b3d7050c40e324291893d39",
     "validar.py": "38a1d649a8aa35dd5a05753db50b66e20caed3f59e18811c9ee1ba9bf392940a"
   },
@@ -325,7 +377,7 @@
   },
   "raw_material": {
     "path": "raw-material.json",
-    "sha256": "31027de43643c8d3c57bc92e89489a3bf36170a4d533c4cad27dcc6be8ef633b",
+    "sha256": "2e8af59ccb5caddf8a858994c738f9853b0b297616ac0df3370fcc24f64ce758",
     "root": "ignored/test_material"
   }
 }

@@ -191,8 +191,9 @@
     if (modelosCargados) return modelosCargados;
     if (promesaModelos) return promesaModelos;
     const urls = opciones.urls || [
-      { urlMeta: "/static/modelo_restauracion_v9.json", urlBin: "/static/modelo_restauracion_v9.bin" },
       { urlMeta: "/static/modelo_restauracion.json", urlBin: "/static/modelo_restauracion.bin" },
+      { urlMeta: "/static/modelo_restauracion_v11.json", urlBin: "/static/modelo_restauracion_v11.bin" },
+      { urlMeta: "/static/modelo_restauracion_v9.json", urlBin: "/static/modelo_restauracion_v9.bin" },
     ];
     promesaModelos = Promise.all(urls.map(async (u) => {
       const r = await Promise.all([fetch(u.urlMeta), fetch(u.urlBin)]);

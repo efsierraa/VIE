@@ -313,3 +313,25 @@ Errores de consola: `0`. Registro en `restauracion-v9-qa-chromium.json`; captura
 `restauracion-v9-guia-frame240-390.png`. El dataset se amplió a 254 observaciones reales
 curadas en `datasets/escaneo-guias/` y se catalogó todo el material crudo de
 `ignored/test_material/` en `raw-material.json`.
+
+
+## Webcam de escritorio: video 2026-12-16 17-08-34.mp4 y modelo v11
+
+Video de 37,73 s, fuente de cámara `640×480`; contiene las tres guías. Se añadieron 91
+perfiles curados al dataset (345 perfiles reales en total) y se entrenó el modelo v11
+como primera pasada para capturas de webcam con foco fijo, conservando el modelo base y
+v9 como respaldos secuenciales.
+
+`restauracion-v11-qa-chromium.json` registra la QA real en Chromium 159 sobre
+`/guarda/paquetes` con cámara simulada:
+
+| Cuadro | Guía leída | Tiempo | Verde visto |
+|---|---|---|---:|
+| 54 | `48751783997` | 4,86 s | sí |
+| 140 | `JTC000272949224` | 4,17 s | sí |
+| 294 | `JTC000282490061` | 5,23 s | sí |
+
+Errores de consola: `0`. Capturas: `restauracion-v11-guia-frame54-390.png`,
+`restauracion-v11-guia-frame140-390.png` y `restauracion-v11-guia-frame294-390.png`.
+Las pruebas automatizadas exigen además los 13 perfiles de regresión de todos los
+videos (históricos, `11-37-41`, `14-39-59`, `16-38-59` y `17-08-34`).
