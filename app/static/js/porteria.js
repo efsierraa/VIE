@@ -71,23 +71,20 @@ function guardarCamaraSeleccionada(deviceId) {
 
 const CLAVE_TIPO_CODIGO = "vie_tipo_codigo";
 const TIPOS_CODIGO = Object.freeze(["ambos", "qr", "barras"]);
-// Respaldo si el módulo EscaneoBarras no está cargado; la fuente principal es
-// EscaneoBarras.utilidades.formatosBarras y deben mantenerse alineadas.
-const FORMATOS_DETECTOR_BARRAS = Object.freeze([
-  "code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "codabar",
-]);
 const RESOLUCION_IDEAL_CAMARA = Object.freeze({
   width: { ideal: 1920 },
   height: { ideal: 1080 },
 });
 const INTERVALO_LECTURA_MS = 150;
 const DEDUPE_LECTURA_MS = 1500;
+const TIEMPO_MAX_DETECTAR_MS = 2000;
+const AVISO_BARRAS_PARCIAL = "No se pudo activar la lectura de códigos de barras; solo se leerán QR.";
 
 function formatosBarrasDetector() {
   const utilidades = window.EscaneoBarras && window.EscaneoBarras.utilidades;
   return utilidades && Array.isArray(utilidades.formatosBarras)
     ? utilidades.formatosBarras
-    : FORMATOS_DETECTOR_BARRAS;
+    : [];
 }
 
 function validadorTextoLibre() {
@@ -138,19 +135,25 @@ function aplicarControlesCamara(pista) {
     console.debug("capacidades de cámara:", err);
     return;
   }
-  const avanzadas = [];
+  const modosContinuos = [];
   for (const [clave, valor] of [
     ["focusMode", "continuous"],
     ["exposureMode", "continuous"],
     ["whiteBalanceMode", "continuous"],
   ]) {
     const modos = capacidades && capacidades[clave];
-    if (Array.isArray(modos) && modos.includes(valor)) avanzadas.push({ [clave]: valor });
+    if (Array.isArray(modos) && modos.includes(valor)) modosContinuos.push([clave, valor]);
   }
-  if (!avanzadas.length) return;
-  Promise.resolve(pista.applyConstraints({ advanced: avanzadas })).catch((err) => {
-    console.debug("controles de cámara no aplicados:", err);
-  });
+  if (!modosContinuos.length) return;
+  (async () => {
+    for (const [clave, valor] of modosContinuos) {
+      try {
+        await pista.applyConstraints({ advanced: [{ [clave]: valor }] });
+      } catch (err) {
+        console.warn("control de cámara no aplicado:", clave, err);
+      }
+    }
+  })();
 }
 
 function aplicarControlesCamaraDeVideo(video) {
@@ -191,14 +194,27 @@ function crearBucleLectorBarras(video, opciones = {}) {
   let timer = null;
   let ultimoValor = null;
   let ultimoValorMs = 0;
+  function detectarConLimite() {
+    let temporizador = null;
+    return Promise.race([
+      Promise.resolve().then(() => lector.detectar()),
+      new Promise((_, rechazar) => {
+        temporizador = setTimeout(
+          () => rechazar(new Error("Tiempo de espera agotado en el lector de barras")),
+          TIEMPO_MAX_DETECTAR_MS
+        );
+      }),
+    ]).finally(() => clearTimeout(temporizador));
+  }
   async function ejecutarTick() {
     timer = null;
     if (detenido) return;
-    if (!pausado && !enVuelo && !(typeof video.readyState === "number" && video.readyState < 2)) {
+    const oculto = typeof document !== "undefined" && document.hidden;
+    if (!pausado && !enVuelo && !oculto && !(typeof video.readyState === "number" && video.readyState < 2)) {
       enVuelo = true;
       let resultado = null;
       try {
-        resultado = await lector.detectar();
+        resultado = await detectarConLimite();
       } catch (err) {
         console.error("lector de códigos de barras:", err);
       } finally {
@@ -475,15 +491,13 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
     },
   };
   let aviso;
+  asignarEscaner(lector);
   try {
     const inicio = await iniciarEscanerQrAltaResolucion(
       contenedorId,
       configuracion,
       (texto) => { if (!detenido) alEscanear(texto); },
-      (nuevo) => {
-        qr = nuevo;
-        asignarEscaner(lector);
-      },
+      (nuevo) => { qr = nuevo; },
     );
     aviso = inicio.aviso;
   } catch (err) {
@@ -515,10 +529,10 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
     } catch (err) {
       bucle = null;
       console.error("lector de barras en visor:", err);
-      aviso = "No se pudo activar la lectura de códigos de barras; solo se leerán QR.";
+      aviso = AVISO_BARRAS_PARCIAL;
     }
   } else if (window.EscaneoBarras) {
-    aviso = "No se pudo activar la lectura de códigos de barras; solo se leerán QR.";
+    aviso = AVISO_BARRAS_PARCIAL;
   }
   return { escaner: lector, aviso };
 }

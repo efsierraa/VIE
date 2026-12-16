@@ -174,7 +174,7 @@
   function silencioIzquierdo(anchos, oscuros, inicio, modulo) {
     // Se tolera ~1,5 px de redondeo en el borde de la zona de silencio, pero
     // siempre se exige al menos un módulo: un código sin margen real se rechaza.
-    const necesario = Math.max(modulo, MODULOS_SILENCIO * modulo - 1.5);
+    const necesario = Math.max(MODULOS_SILENCIO * modulo * 0.9, MODULOS_SILENCIO * modulo - 1.5);
     let acumulado = 0;
     for (let i = inicio - 1; i >= 0 && acumulado < necesario; i -= 1) {
       if (oscuros[i]) {
@@ -187,7 +187,7 @@
   }
 
   function silencioDerecho(anchos, oscuros, total, inicioParada, modulo) {
-    const necesario = Math.max(modulo, MODULOS_SILENCIO * modulo - 1.5);
+    const necesario = Math.max(MODULOS_SILENCIO * modulo * 0.9, MODULOS_SILENCIO * modulo - 1.5);
     let acumulado = 0;
     for (let i = inicioParada + 7; i < total && acumulado < necesario; i += 1) {
       if (oscuros[i]) {
@@ -497,6 +497,8 @@
   // depender de la velocidad del equipo ni volver intermitente la lectura.
   const MAX_BINARIZACIONES_PASADA = 1400;
 
+  // Las pasadas verticales (columnas) cubren guías giradas 90°; se intentan
+  // después de las horizontales para no gastar el presupuesto en el caso común.
   function crearPasadas() {
     return [
       { roi: ROI_MARCO, horizontal: true, direccion: 1, ampliar: 1, enfoque: null },
@@ -964,6 +966,8 @@
       const lista = Array.from(mapa.values()).sort((a, b) => b.votos - a.votos || a.costo - b.costo);
       const primero = lista[0];
       if (!primero) return null;
+      // Dos o más filas distintas con el mismo texto ya son consenso suficiente;
+      // una lectura aislada exige además una configuración vecina independiente.
       if (primero.votos < MIN_VOTOS_CANDIDATO) return verificarRegistroUnico(primero) ? primero : null;
       const segundo = lista[1];
       if (segundo && primero.votos <= segundo.votos) return null;

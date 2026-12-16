@@ -94,17 +94,13 @@ if (pkgFotoCamara) {
 }
 
 // Lector de códigos de barras en tiempo real con la cámara trasera.
-const FORMATOS_GUIA = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "qr_code"];
-const FORMATOS_GUIA_BARRAS = (() => {
-  const utilidades = window.EscaneoBarras && window.EscaneoBarras.utilidades;
-  return utilidades && Array.isArray(utilidades.formatosBarras)
-    ? utilidades.formatosBarras.slice()
-    : FORMATOS_GUIA.filter(f => f !== "qr_code");
-})();
+// La lista de formatos lineales vive en `EscaneoBarras.utilidades.formatosBarras`
+// y se consulta con `formatosBarrasDetector()` de porteria.js.
 let guiaStream = null;
 let guiaLector = null;
 let guiaEscanerQr = null;
 let guiaCierreQr = null;
+let guiaGeneracion = 0;
 let guiaTimer = null;
 let guiaIniciando = false;
 const indicadorGuia = document.getElementById("indicador-guia");
@@ -135,6 +131,7 @@ function ocultarIndicadorGuia() {
 }
 
 function detenerCamaraGuia() {
+  guiaGeneracion += 1;
   ocultarZoomCamara("#reader-guia");
   ocultarAvisoCamara();
   ocultarIndicadorGuia();
@@ -170,6 +167,8 @@ function detenerCamaraGuia() {
           console.error("detener pistas del escáner QR de guía:", errorPista);
         }
       }
+      const cont = document.getElementById("reader-guia");
+      if (cont) cont.replaceChildren();
       if (guiaCierreQr === cierre) guiaCierreQr = null;
     });
     guiaCierreQr = cierre;
@@ -194,25 +193,23 @@ function ocultarAvisoGuia() {
 
 let modoGuiaActivo = "barras";
 
-function textoAyudaGuia(modo, nodo) {
-  if (!nodo) return "";
-  return modo === "qr"
+function escribirAyudaGuia(modo) {
+  const nodo = document.getElementById("pkg-guia-ayuda");
+  if (!nodo) return;
+  const texto = modo === "qr"
     ? (nodo.dataset.textoAyudaQr || nodo.dataset.textoAyuda || "")
     : (nodo.dataset.textoAyuda || "");
+  if (texto) nodo.textContent = texto;
 }
 
 function aplicarAyudaGuiaModo(modo) {
   modoGuiaActivo = modo;
   if (vistaCamaraGuia && vistaCamaraGuia.dataset) vistaCamaraGuia.dataset.modoCodigo = modo;
-  const nodo = document.getElementById("pkg-guia-ayuda");
-  const texto = textoAyudaGuia(modo, nodo);
-  if (nodo && texto) nodo.textContent = texto;
+  escribirAyudaGuia(modo);
 }
 
 function restaurarAyudaGuia() {
-  const nodo = document.getElementById("pkg-guia-ayuda");
-  const texto = textoAyudaGuia(modoGuiaActivo, nodo);
-  if (nodo && texto) nodo.textContent = texto;
+  escribirAyudaGuia(modoGuiaActivo);
 }
 
 function mensajeErrorInicioGuia(err) {
@@ -441,9 +438,8 @@ function iniciarBucleGuia(video, detector) {
         console.error("escaneo de guía:", err);
       }
       if (erroresConsecutivos >= 3) {
+        detenerCamaraGuia();
         mostrarErrorMejoraGuia();
-        if (guiaTimer) { clearInterval(guiaTimer); guiaTimer = null; }
-        fijarIndicadorGuia("rojo");
       }
       return;
     } finally {
@@ -477,17 +473,45 @@ function iniciarBucleGuia(video, detector) {
 }
 
 async function iniciarCamaraGuiaConQr(modo) {
-  const detector = modo === "ambos" ? await crearDetectorCodigo(FORMATOS_GUIA_BARRAS) : null;
+  const generacion = guiaGeneracion;
+  const detector = modo === "ambos" ? await crearDetectorCodigo(formatosBarrasDetector()) : null;
+  if (guiaGeneracion !== generacion) return;
   const alEscanearQr = (texto) => {
     if (!guiaEscanerQr) return;
     if (!mostrarOpcionesGuia(texto, {desdeCamara: true})) fijarIndicadorGuia("rojo");
   };
-  const inicio = await iniciarEscanerQrAltaResolucion(
-    "reader-guia",
-    {fps: 10},
-    alEscanearQr,
-    (nuevo) => { guiaEscanerQr = nuevo; }
-  );
+  let escanerCancelado = null;
+  let inicio;
+  try {
+    inicio = await iniciarEscanerQrAltaResolucion(
+      "reader-guia",
+      {fps: 10},
+      alEscanearQr,
+      (nuevo) => {
+        if (guiaGeneracion !== generacion) {
+          escanerCancelado = nuevo;
+          return;
+        }
+        guiaEscanerQr = nuevo;
+      }
+    );
+  } catch (err) {
+    if (escanerCancelado && typeof escanerCancelado.stop === "function") {
+      try { await escanerCancelado.stop(); } catch (errorDetener) {
+        console.error("detener escáner QR cancelado:", errorDetener);
+      }
+    }
+    throw err;
+  }
+  if (guiaGeneracion !== generacion) {
+    if (escanerCancelado && typeof escanerCancelado.stop === "function") {
+      try { await escanerCancelado.stop(); } catch (err) {
+        console.error("detener escáner QR cancelado:", err);
+      }
+    }
+    if (guiaEscanerQr) detenerCamaraGuia();
+    return;
+  }
   if (!guiaEscanerQr) throw new Error("No se pudo iniciar el escáner QR de la guía");
   if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
   const video = document.querySelector("#reader-guia video");
@@ -498,7 +522,14 @@ async function iniciarCamaraGuiaConQr(modo) {
   document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "true");
   document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
   fijarIndicadorGuia("rojo");
-  if (modo === "ambos") iniciarBucleGuia(video, detector);
+  if (modo === "ambos") {
+    try {
+      iniciarBucleGuia(video, detector);
+    } catch (err) {
+      console.error("bucle de barras en guía:", err);
+      mostrarAvisoCamara("No se pudo activar la lectura de códigos de barras; solo se leerán QR.");
+    }
+  }
 }
 
 async function iniciarCamaraGuiaInterna() {
@@ -529,7 +560,7 @@ async function iniciarCamaraGuiaInterna() {
     return;
   }
   try {
-    const detector = await crearDetectorCodigo(FORMATOS_GUIA_BARRAS);
+    const detector = await crearDetectorCodigo(formatosBarrasDetector());
     const inicio = await iniciarConCamaraSeleccionada(
       restricciones => navigator.mediaDevices.getUserMedia({ video: restricciones, audio: false }),
       {width: {ideal: 1920}, height: {ideal: 1080}}

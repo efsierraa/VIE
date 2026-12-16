@@ -120,9 +120,9 @@ El indicador verde se observó antes de entregar la guía.
 
 | Modo | Guía leída | Tiempo hasta leer | Indicador verde | Errores |
 |---|---|---|---|---|
-| `barras`, móvil | `JTC000282490061` | 0,78 s | sí, a los 0,20 s | 0 |
+| `barras`, móvil | `JTC000282490061` | 0,80 s | sí, a los 0,22 s | 0 |
 | `barras`, escritorio | `JTC000282490061` | leyó | sí | 0 |
-| `ambos` (por defecto) | `JTC000282490061` | 0,91 s | sí, a los 0,20 s | 0 |
+| `ambos` (por defecto) | `JTC000282490061` | 0,94 s | sí, a los 0,22 s | 0 |
 | `qr` con QR que contiene la guía | `JTC000282490061` | 0,06 s | no aplica (QR inmediato) | 0 |
 
 Medidas del estado verde en el viewport móvil:
@@ -146,10 +146,10 @@ luego se mostró; el tiempo se mide desde que aparece la imagen.
 
 | Nivel | Encuadre de la cámara | Guía leída | Tiempo | Verde |
 |---|---|---|---|---|
-| `1×` | foto completa | `JTC000282490061` | 0,88 s | 0,14 s |
-| `1,5×` | foto completa | `JTC000282490061` | 1,03 s | 0,30 s |
-| `2×` | foto completa | `JTC000282490061` | 0,86 s | 0,13 s |
-| `3×` | foto centrada y alejada a 0,75× alrededor de la guía | `JTC000282490061` | 0,90 s | 0,20 s |
+| `1×` | foto completa | `JTC000282490061` | 0,86 s | 0,17 s |
+| `1,5×` | foto completa | `JTC000282490061` | 0,87 s | 0,32 s |
+| `2×` | foto completa | `JTC000282490061` | 0,73 s | 0,14 s |
+| `3×` | foto centrada y alejada a 0,75× alrededor de la guía | `JTC000282490061` | 0,75 s | 0,17 s |
 
 La captura del nivel `3×` verde está en
 [`zoom-3_centrada075-verde-390.png`](zoom-3_centrada075-verde-390.png). A `3×` la foto
@@ -160,9 +160,9 @@ guardia debe centrar el código y alejar un poco la etiqueta, como en el caso en
 
 | Comprobación | Resultado |
 |---|---|
-| Cámara guardada `camara-prueba` | `getUserMedia` recibe `deviceId: {exact: "camara-prueba"}`, `width: {ideal: 1920}`, `height: {ideal: 1080}`; lee `JTC000282490061` en 0,91 s |
+| Cámara guardada `camara-prueba` | `getUserMedia` recibe `deviceId: {exact: "camara-prueba"}`, `width: {ideal: 1920}`, `height: {ideal: 1080}`; lee `JTC000282490061` en 0,81 s |
 | Cámara guardada ausente `camara-mala` | primer intento con `deviceId: {exact: "camara-mala"}` rechazado con `NotFoundError`; segundo intento con `facingMode: "environment"` y 1920×1080; aviso `La cámara guardada no está disponible. Se usó la cámara automática.`; lee la guía en 0,33 s |
-| Pista con `focusMode`, `exposureMode` y `whiteBalanceMode` | `applyConstraints({advanced: [{focusMode: "continuous"}, {exposureMode: "continuous"}, {whiteBalanceMode: "continuous"}]})`; lee la guía sin errores |
+| Pista con `focusMode`, `exposureMode` y `whiteBalanceMode` | tres llamadas a `applyConstraints`: `{advanced: [{focusMode: "continuous"}]}`, `{advanced: [{exposureMode: "continuous"}]}` y `{advanced: [{whiteBalanceMode: "continuous"}]}`; lee la guía sin errores |
 | Pista sin esas capacidades (`{}`) | la cámara abre y lee normalmente; no se registran errores |
 
 ### Visores de QR en los tres modos
@@ -176,7 +176,7 @@ de la base QA; el servidor lo validó por los mismos endpoints que un QR. No se 
 | `#reader` (`/guarda`) | `barras` | barra Code128 del token | muestra el paquete | 0,92 s |
 | `#reader` (`/guarda`) | `ambos` | QR del token | muestra el paquete | 0,09 s |
 | `#reader` (`/guarda`) | `qr` | QR del token | muestra el paquete | 0,08 s |
-| `#reader-pkg` (`/guarda/paquetes`) | `barras` | barra Code128 del token | muestra el paquete | 0,92 s |
+| `#reader-pkg` (`/guarda/paquetes`) | `barras` | barra Code128 del token | muestra el paquete | 0,91 s |
 | `#reader-pkg` (`/guarda/paquetes`) | `ambos` | QR del token | muestra el paquete | 0,08 s |
 
 Captura de `/guarda` tras leer el token en modo código de barras:
