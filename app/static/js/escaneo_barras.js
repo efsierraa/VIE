@@ -6,6 +6,9 @@
   "use strict";
 
   const MAX_LADO = 1920;
+  const FORMATOS_BARRAS = Object.freeze([
+    "code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "codabar",
+  ]);
   const PATRON_TEXTO_GUIA = /^[A-Za-z0-9-]{6,40}$/;
   function textoLibreValido(texto) {
     return /^[\x21-\x7e]{1,400}$/.test(texto);
@@ -169,9 +172,9 @@
   }
 
   function silencioIzquierdo(anchos, oscuros, inicio, modulo) {
-    // Se tolera ~1,5 px de redondeo en el borde de la zona de silencio; un
-    // código sin margen real (1 módulo) sigue rechazándose.
-    const necesario = Math.max(0, MODULOS_SILENCIO * modulo - 1.5);
+    // Se tolera ~1,5 px de redondeo en el borde de la zona de silencio, pero
+    // siempre se exige al menos un módulo: un código sin margen real se rechaza.
+    const necesario = Math.max(modulo, MODULOS_SILENCIO * modulo - 1.5);
     let acumulado = 0;
     for (let i = inicio - 1; i >= 0 && acumulado < necesario; i -= 1) {
       if (oscuros[i]) {
@@ -184,7 +187,7 @@
   }
 
   function silencioDerecho(anchos, oscuros, total, inicioParada, modulo) {
-    const necesario = Math.max(0, MODULOS_SILENCIO * modulo - 1.5);
+    const necesario = Math.max(modulo, MODULOS_SILENCIO * modulo - 1.5);
     let acumulado = 0;
     for (let i = inicioParada + 7; i < total && acumulado < necesario; i += 1) {
       if (oscuros[i]) {
@@ -367,6 +370,7 @@
       const m1 = margen(x + 1);
       const oscuro = m1 < 0;
       if (oscuro !== anterior) {
+        if (total >= anchos.length) return total;
         const corte = m0 - m1 === 0 ? x + 0.5 : x + m0 / (m0 - m1);
         anchos[total] = corte - inicio;
         oscuros[total] = anterior ? 1 : 0;
@@ -376,6 +380,7 @@
       }
       m0 = m1;
     }
+    if (total >= anchos.length) return total;
     anchos[total] = largo - inicio;
     oscuros[total] = anterior ? 1 : 0;
     total += 1;
@@ -697,6 +702,7 @@
               n += 1;
             }
           }
+          if (k >= destino.length) return k;
           destino[k] = n ? suma / n : 0;
           k += 1;
         }
@@ -917,6 +923,9 @@
         largoDatos = largoNativo * pasada.ampliar;
       }
       prefijosDe(datos, largoDatos, estado.prefijos);
+      // `baseNativo` está en píxeles de la línea sin ampliar. La binarización
+      // trabaja sobre `datos` (ya ampliado), así que el radio equivalente se
+      // multiplica por la ampliación para conservar la misma ventana física.
       const baseNativo = Math.max(RADIO_MINIMO, Math.round(largoNativo / 200));
       const radios = [];
       for (const multiplicador of MULTIPLICADORES_RADIO) {
@@ -930,6 +939,9 @@
         for (const factor of FACTORES_BINARIZACION) {
           const resultado = binarizarYBuscar(datos, largoDatos, radio, factor);
           if (resultado) {
+            // Se corta en la primera lectura válida de la fila para acotar el
+            // costo por vuelta; el consenso entre filas y la verificación de
+            // una fila aislada filtran los aciertos espurios.
             registrarVoto(mapa, resultado, fila, pasada, radio, factor);
             return;
           }
@@ -953,6 +965,8 @@
     // azar de centrar un patrón no sobrevive a ese segundo umbral.
     function verificarRegistroUnico(registro) {
       const largoNativo = registro.horizontal ? estado.ancho : estado.alto;
+      const totalLineas = registro.horizontal ? estado.alto : estado.ancho;
+      if (!Number.isInteger(registro.fila) || registro.fila < 0 || registro.fila >= totalLineas) return false;
       extraerLinea(registro.horizontal, registro.fila, registro.direccion);
       const preparada = prepararLinea(largoNativo, registro.enfoque);
       let datos = preparada.datos;
@@ -965,13 +979,20 @@
       prefijosDe(datos, largoDatos, estado.prefijos);
       const maximo = Math.max(RADIO_MINIMO, Math.floor(largoDatos / 2));
       const alternativas = [];
-      for (const delta of [-2, 2]) {
-        const radio = registro.radio + delta;
-        if (radio >= RADIO_MINIMO && radio <= maximo) alternativas.push([radio, registro.factor]);
-      }
+      const agregar = (radio, factor) => {
+        if (radio < RADIO_MINIMO || radio > maximo || factor < 0.8 || factor > 0.99) return;
+        if (radio === registro.radio && factor === registro.factor) return;
+        if (alternativas.some(([r, f]) => r === radio && f === factor)) return;
+        alternativas.push([radio, factor]);
+      };
+      for (const delta of [-2, 2]) agregar(registro.radio + delta, registro.factor);
       for (const delta of [-0.01, 0.01]) {
-        const factor = Math.round((registro.factor + delta) * 100) / 100;
-        if (factor >= 0.8 && factor <= 0.99) alternativas.push([registro.radio, factor]);
+        agregar(registro.radio, Math.round((registro.factor + delta) * 100) / 100);
+      }
+      if (!alternativas.length) {
+        agregar(Math.min(maximo, registro.radio + 2), registro.factor);
+        agregar(Math.max(RADIO_MINIMO, registro.radio - 2), registro.factor);
+        agregar(registro.radio, registro.factor === 0.97 ? 0.94 : 0.97);
       }
       for (const [radio, factor] of alternativas) {
         const resultado = binarizarYBuscar(datos, largoDatos, radio, factor);
@@ -993,7 +1014,9 @@
 
     function confirmarCandidato(candidato) {
       const filaCentral = candidato.fila;
-      const limite = (candidato.horizontal ? estado.alto : estado.ancho) - 1;
+      const totalLineas = candidato.horizontal ? estado.alto : estado.ancho;
+      if (!Number.isInteger(filaCentral) || filaCentral < 0 || filaCentral >= totalLineas) return false;
+      const limite = totalLineas - 1;
       const desde = Math.max(0, filaCentral - 6);
       const hasta = Math.min(limite, filaCentral + 6);
       for (let fila = desde; fila <= hasta; fila += 1) {
@@ -1229,6 +1252,7 @@
       decodificarCode128,
       primerCodigo,
       textoLibreValido,
+      formatosBarras: FORMATOS_BARRAS,
     }),
   };
   if (typeof window !== "undefined") window.EscaneoBarras = api;

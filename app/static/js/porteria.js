@@ -74,6 +74,17 @@ const TIPOS_CODIGO = Object.freeze(["ambos", "qr", "barras"]);
 const FORMATOS_DETECTOR_BARRAS = Object.freeze([
   "code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "codabar",
 ]);
+const RESOLUCION_IDEAL_CAMARA = Object.freeze({
+  width: { ideal: 1920 },
+  height: { ideal: 1080 },
+});
+
+function formatosBarrasDetector() {
+  const utilidades = window.EscaneoBarras && window.EscaneoBarras.utilidades;
+  return utilidades && Array.isArray(utilidades.formatosBarras)
+    ? utilidades.formatosBarras
+    : FORMATOS_DETECTOR_BARRAS;
+}
 
 function esTipoCodigoValido(valor) {
   return TIPOS_CODIGO.includes(valor);
@@ -147,6 +158,9 @@ async function crearDetectorCodigo(formatos) {
 // Bucle compartido por el visor de guías y los visores de QR cuando leen
 // códigos de barras sobre un <video> que ya está reproduciendo la cámara.
 function crearBucleLectorBarras(video, opciones = {}) {
+  if (!window.EscaneoBarras || typeof window.EscaneoBarras.crearLector !== "function") {
+    throw new Error("No se cargó el lector de códigos de barras");
+  }
   const {
     detector = null,
     validarTexto = null,
@@ -159,28 +173,42 @@ function crearBucleLectorBarras(video, opciones = {}) {
   let detenido = false;
   let enVuelo = false;
   let timer = null;
-  async function tick() {
-    if (detenido || pausado || enVuelo) return;
-    if (typeof video.readyState === "number" && video.readyState < 2) return;
-    enVuelo = true;
-    let resultado = null;
-    try {
-      resultado = await lector.detectar();
-    } catch (err) {
-      console.error("lector de códigos de barras:", err);
-    } finally {
-      enVuelo = false;
+  async function ejecutarTick() {
+    timer = null;
+    if (detenido) return;
+    if (!pausado && !enVuelo && !(typeof video.readyState === "number" && video.readyState < 2)) {
+      enVuelo = true;
+      let resultado = null;
+      try {
+        resultado = await lector.detectar();
+      } catch (err) {
+        console.error("lector de códigos de barras:", err);
+      } finally {
+        enVuelo = false;
+      }
+      if (!detenido && resultado) {
+        if (alResultado) {
+          try {
+            alResultado(resultado);
+          } catch (err) {
+            console.error("resultado del lector de barras:", err);
+          }
+        }
+        if (resultado.valor && alValor && !pausado && !detenido) {
+          try {
+            alValor(String(resultado.valor), resultado);
+          } catch (err) {
+            console.error("procesar lectura de barras:", err);
+          }
+        }
+      }
     }
-    if (detenido || !resultado) return;
-    if (alResultado) alResultado(resultado);
-    if (resultado.valor && alValor && !pausado && !detenido) {
-      alValor(String(resultado.valor), resultado);
-    }
+    if (!detenido) timer = setTimeout(ejecutarTick, intervalo);
   }
   return {
     lector,
     iniciar() {
-      if (!timer && !detenido) timer = setInterval(tick, intervalo);
+      if (!timer && !detenido) timer = setTimeout(ejecutarTick, intervalo);
     },
     pausar() {
       pausado = true;
@@ -192,7 +220,7 @@ function crearBucleLectorBarras(video, opciones = {}) {
       if (detenido) return;
       detenido = true;
       if (timer) {
-        clearInterval(timer);
+        clearTimeout(timer);
         timer = null;
       }
       try {
@@ -285,9 +313,7 @@ async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEsc
   const id = leerCamaraGuardada();
   const crear = () => new Html5Qrcode(contenedorId);
   const iniciar = async (usarAutomatica) => {
-    const restricciones = restriccionesVideoCamara(
-      { width: { ideal: 1920 }, height: { ideal: 1080 } }, usarAutomatica, id
-    );
+    const restricciones = restriccionesVideoCamara(RESOLUCION_IDEAL_CAMARA, usarAutomatica, id);
     const escaner = crear();
     try {
       await escaner.start(restricciones, { ...configuracion, videoConstraints: restricciones }, alEscanear);
@@ -303,12 +329,20 @@ async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEsc
     aplicarControlesCamaraDeVideo(document.querySelector("#" + contenedorId + " video"));
     return { escaner, aviso: "" };
   } catch (err) {
-    if (!id || !esErrorCamaraNoDisponible(err)) throw err;
+    if (!id || !esErrorCamaraNoDisponible(err)) {
+      asignarEscaner(null);
+      throw err;
+    }
     console.warn("cámara seleccionada no disponible; se usa la automática:", err);
-    const escaner = await iniciar(true);
-    asignarEscaner(escaner);
-    aplicarControlesCamaraDeVideo(document.querySelector("#" + contenedorId + " video"));
-    return { escaner, aviso: AVISO_CAMARA_AUTOMATICA };
+    try {
+      const escaner = await iniciar(true);
+      asignarEscaner(escaner);
+      aplicarControlesCamaraDeVideo(document.querySelector("#" + contenedorId + " video"));
+      return { escaner, aviso: AVISO_CAMARA_AUTOMATICA };
+    } catch (err2) {
+      asignarEscaner(null);
+      throw err2;
+    }
   }
 }
 
@@ -317,42 +351,55 @@ async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEsc
 // interfaz pause/resume/stop/clear que usa cerrarEscaner().
 async function iniciarEscanerSoloBarras(contenedorId, alEscanear, asignarEscaner) {
   if (!window.EscaneoBarras) throw new Error("No se cargó el lector de códigos de barras");
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+    throw new Error("SecurityError: la cámara requiere HTTPS o localhost.");
+  }
   const cont = document.getElementById(contenedorId);
   if (!cont) throw new Error("No se encontró el contenedor del visor");
   const inicio = await iniciarConCamaraSeleccionada(
     (restricciones) => navigator.mediaDevices.getUserMedia({ video: restricciones, audio: false }),
-    { width: { ideal: 1920 }, height: { ideal: 1080 } }
+    RESOLUCION_IDEAL_CAMARA
   );
   const stream = inicio.resultado;
-  const video = document.createElement("video");
-  video.className = "video-camara";
-  video.playsInline = true;
-  video.muted = true;
-  video.srcObject = stream;
-  cont.replaceChildren(video);
-  await video.play();
-  aplicarControlesCamaraDeVideo(video);
-  const detector = await crearDetectorCodigo(FORMATOS_DETECTOR_BARRAS);
-  const bucle = crearBucleLectorBarras(video, {
-    detector,
-    validarTexto: window.EscaneoBarras.utilidades.textoLibreValido,
-    alValor: (texto) => alEscanear(texto),
-  });
-  let detenido = false;
-  const lector = {
-    async pause() { bucle.pausar(); },
-    async resume() { bucle.reanudar(); },
-    async stop() {
-      if (detenido) return;
-      detenido = true;
-      bucle.detener();
+  try {
+    const video = document.createElement("video");
+    video.className = "video-camara";
+    video.playsInline = true;
+    video.muted = true;
+    video.srcObject = stream;
+    cont.replaceChildren(video);
+    await video.play();
+    aplicarControlesCamaraDeVideo(video);
+    const detector = await crearDetectorCodigo(formatosBarrasDetector());
+    const bucle = crearBucleLectorBarras(video, {
+      detector,
+      validarTexto: window.EscaneoBarras.utilidades.textoLibreValido,
+      alValor: (texto) => alEscanear(texto),
+    });
+    let detenido = false;
+    const lector = {
+      async pause() { bucle.pausar(); },
+      async resume() { bucle.reanudar(); },
+      async stop() {
+        if (detenido) return;
+        detenido = true;
+        bucle.detener();
+        stream.getTracks().forEach((track) => track.stop());
+      },
+      clear() { cont.replaceChildren(); },
+    };
+    asignarEscaner(lector);
+    bucle.iniciar();
+    return { escaner: lector, aviso: inicio.aviso };
+  } catch (err) {
+    try {
       stream.getTracks().forEach((track) => track.stop());
-    },
-    clear() { cont.replaceChildren(); },
-  };
-  asignarEscaner(lector);
-  bucle.iniciar();
-  return { escaner: lector, aviso: inicio.aviso };
+    } catch (errorDetener) {
+      console.error("detener cámara de barras:", errorDetener);
+    }
+    cont.replaceChildren();
+    throw err;
+  }
 }
 
 // QR + código de barras en el mismo visor: html5-qrcode dueña de la cámara y
@@ -396,18 +443,28 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
   if (detenido) return { escaner: lector, aviso: inicio.aviso };
   const video = document.querySelector("#" + contenedorId + " video");
   if (video && window.EscaneoBarras) {
-    aplicarControlesCamaraDeVideo(video);
-    const detector = await crearDetectorCodigo(FORMATOS_DETECTOR_BARRAS);
-    bucle = crearBucleLectorBarras(video, {
-      detector,
-      validarTexto: window.EscaneoBarras.utilidades.textoLibreValido,
-      alValor: (texto) => { if (!detenido) alEscanear(texto); },
-    });
-    bucle.iniciar();
+    try {
+      aplicarControlesCamaraDeVideo(video);
+      const detector = await crearDetectorCodigo(formatosBarrasDetector());
+      if (detenido) return { escaner: lector, aviso: inicio.aviso };
+      bucle = crearBucleLectorBarras(video, {
+        detector,
+        validarTexto: window.EscaneoBarras.utilidades.textoLibreValido,
+        alValor: (texto) => { if (!detenido) alEscanear(texto); },
+      });
+      bucle.iniciar();
+    } catch (err) {
+      bucle = null;
+      console.error("lector de barras en visor:", err);
+    }
   }
   return { escaner: lector, aviso: inicio.aviso };
 }
 
+// Elige el arranque según `leerTipoCodigo()`. Puede rechazar si falta
+// `EscaneoBarras`, si el contenedor no existe, si el navegador no permite
+// `getUserMedia` o si la cámara falla; los llamadores lo capturan y muestran
+// `mensajeErrorCamara` o un aviso de error al abrir la cámara.
 async function iniciarEscanerSegunModo(contenedorId, configuracion, alEscanear, asignarEscaner) {
   const modo = leerTipoCodigo();
   if (modo === "qr") return iniciarEscanerQrConRespaldo(contenedorId, configuracion, alEscanear, asignarEscaner);
@@ -619,6 +676,8 @@ function inicializarConfiguracionCamara() {
           avisoConfigCamara("No se pudo guardar la preferencia en este navegador.", true);
           return;
         }
+        // Con el selector habilitado, "Automática" ("") borra la cámara guardada
+        // de forma intencional; si está deshabilitado no se toca esa preferencia.
         if (select && !select.disabled && !guardarCamaraSeleccionada(select.value)) {
           avisoConfigCamara("No se pudo guardar la preferencia en este navegador.", true);
           return;

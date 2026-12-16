@@ -29,7 +29,7 @@
     <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
     {{ zoom_camara() }}
   </div>
-  {% set ayuda_guia = "Pon el código dentro del recuadro y mantén la etiqueta quieta. Cuando el recuadro se ponga verde, espera a que termine la lectura. Si el código se ve borroso, acerca o aleja la etiqueta hasta que se vea nítido; la cámara no tiene zoom. Si aun así no se lee, digita la guía y pulsa Continuar." %}
+  {% set ayuda_guia = "Pon el código dentro del recuadro y mantén la etiqueta quieta. Cuando el recuadro se ponga verde, espera a que termine la lectura. Si el código se ve borroso, acerca o aleja la etiqueta, o usa el zoom de la cámara. Si aun así no se lee, digita la guía y pulsa Continuar." %}
   <p class="hint" id="pkg-guia-ayuda" data-texto-ayuda="{{ ayuda_guia }}" aria-live="polite">{{ ayuda_guia }}</p>
   <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
   <div id="escaner-acciones" class="hidden">

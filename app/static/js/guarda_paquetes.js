@@ -99,6 +99,7 @@ const FORMATOS_GUIA_BARRAS = FORMATOS_GUIA.filter(f => f !== "qr_code");
 let guiaStream = null;
 let guiaLector = null;
 let guiaEscanerQr = null;
+let guiaCierreQr = null;
 let guiaTimer = null;
 let guiaIniciando = false;
 const indicadorGuia = document.getElementById("indicador-guia");
@@ -145,11 +146,15 @@ function detenerCamaraGuia() {
   guiaEscanerQr = null;
   if (qr) {
     // El escáner QR de html5-qrcode detiene la cámara y limpia el contenedor.
-    cerrarEscaner(qr, {
+    // Se guarda la promesa para que un inicio inmediato espere a que termine.
+    const cierre = cerrarEscaner(qr, {
       btnDetener: "#btn-detener-camara-guia",
       btnAbrir: "#btn-cam-guia",
       contenedor: "#reader-guia",
     }).catch(err => console.error("detener escáner QR de guía:", err));
+    guiaCierreQr = cierre.finally(() => {
+      if (guiaCierreQr === cierre) guiaCierreQr = null;
+    });
   } else if (guiaStream && typeof guiaStream.getTracks === "function") {
     guiaStream.getTracks().forEach(track => track.stop());
   }
@@ -351,9 +356,11 @@ function mensajeErrorCamara(err) {
 }
 
 async function iniciarCamaraGuia() {
-  if (guiaStream || guiaEscanerQr || guiaIniciando) return;
+  if (guiaIniciando) return;
   guiaIniciando = true;
   try {
+    if (guiaCierreQr) await guiaCierreQr;
+    if (guiaStream || guiaEscanerQr) return;
     await iniciarCamaraGuiaInterna();
   } finally {
     guiaIniciando = false;
@@ -371,9 +378,11 @@ function iniciarBucleGuia(video, detector) {
   }
   let errorMejoraMostrado = false;
   let errorInesperado = false;
+  let enVuelo = false;
   guiaTimer = setInterval(async () => {
     const lector = guiaLector;
-    if (!lector || video.readyState < 2) return;
+    if (!lector || enVuelo || video.readyState < 2) return;
+    enVuelo = true;
     let resultado;
     try {
       resultado = await lector.detectar();
@@ -383,6 +392,8 @@ function iniciarBucleGuia(video, detector) {
         console.error("escaneo de guía:", err);
       }
       return;
+    } finally {
+      enVuelo = false;
     }
     if (guiaLector !== lector) return;
     if (resultado.error) {
@@ -444,12 +455,14 @@ async function iniciarCamaraGuiaInterna() {
     alert("La cámara requiere HTTPS o localhost. Digita el número de guía.");
     return;
   }
-  const crearLector = window.EscaneoBarras && window.EscaneoBarras.crearLector;
-  if (typeof crearLector !== "function") {
-    alert("No se pudo cargar el lector de códigos de barras. Digita el número de guía.");
-    return;
-  }
   const modo = typeof leerTipoCodigo === "function" ? leerTipoCodigo() : "barras";
+  if (modo !== "qr") {
+    const crearLector = window.EscaneoBarras && window.EscaneoBarras.crearLector;
+    if (typeof crearLector !== "function") {
+      alert("No se pudo cargar el lector de códigos de barras. Digita el número de guía.");
+      return;
+    }
+  }
   if (modo !== "barras") {
     try {
       await iniciarCamaraGuiaConQr(modo);

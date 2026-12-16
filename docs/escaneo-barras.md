@@ -3,8 +3,8 @@
 El escáner de guías de `/guarda/paquetes` lee el código de barras de la etiqueta con la
 cámara del computador o del celular. La lectura ocurre en el navegador: no se suben
 cuadros al servidor y el lector no depende de bibliotecas externas. Funciona con una
-webcam estándar como la Logitech Brio 100 (1080p, foco fijo y sin zoom), que no es un
-lector dedicado.
+webcam estándar como la Logitech Brio 100 (1080p, foco fijo y sin zoom nativo), que no
+es un lector dedicado.
 
 El visor se abre con **Escanear código de barras** en la tarjeta **Escanea la guía** y
 comparte con los visores de QR la **Configuración de cámara** (cámara y tipo de código).
@@ -56,10 +56,11 @@ se ancla **encima del recuadro** para no tapar el código:
 
 La ayuda bajo el visor pide poner el código dentro del recuadro y mantener la etiqueta
 quieta. Si el texto se ve borroso, el guardia acerca o aleja la etiqueta hasta que se vea
-nítida: la Brio 100 tiene foco fijo y no tiene zoom, así que la distancia es la única
-palanca óptica disponible. Si aun así no se lee, la guía se puede digitar y **Continuar**
-sigue disponible. La cámara se detiene al leer y la tarjeta muestra **Registrar paquete**
-y **Entregar paquete**; no se envía nada solo.
+nítida o usa el zoom de la cámara. La Brio 100 tiene foco fijo y no tiene zoom nativo;
+el zoom digital de la app recorta el centro del cuadro y el lector usa ese mismo recorte.
+Si aun así no se lee, la guía se puede digitar y **Continuar** sigue disponible. La
+cámara se detiene al leer y la tarjeta muestra **Registrar paquete** y **Entregar
+paquete**; no se envía nada solo.
 
 El recuadro y la máscara son la guía visual del recorte principal que analiza el lector.
 El lector busca primero en ese marco y, si no encuentra una lectura con consenso, amplía
