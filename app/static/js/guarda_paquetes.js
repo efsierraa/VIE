@@ -402,14 +402,13 @@ function iniciarBucleGuia(video, detector) {
   }
 
   async function vuelta() {
-    const lectorActual = guiaLector;
-    if (lectorActual !== lector || video.readyState < 2) {
-      if (lectorActual === lector) programar();
+    if (guiaLector !== lector || video.readyState < 2) {
+      if (guiaLector === lector) programar();
       return;
     }
     let resultado;
     try {
-      resultado = await lectorActual.detectar();
+      resultado = await lector.detectar();
       erroresConsecutivos = 0;
     } catch (err) {
       erroresConsecutivos += 1;
@@ -425,7 +424,7 @@ function iniciarBucleGuia(video, detector) {
       }
       return;
     }
-    if (guiaLector !== lectorActual) return;
+    if (guiaLector !== lector) return;
     if (resultado.error) {
       if (!errorMejoraMostrado) {
         errorMejoraMostrado = true;
