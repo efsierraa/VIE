@@ -124,9 +124,12 @@ longitud se puntúa por error cuadrático por píxel; solo se acepta un texto si
 residuo es menor que `0,045`, además de cumplir el validador de guía y el checksum.
 
 El respaldo del visor ejecuta primero el modelo base y, si no obtiene una lectura
-fuerte, prueba el modelo v8. El indicador verde de «Mantén quieto» solo se enciende
-cuando hay un candidato pendiente y la escena está estable (`establePrevio` del
-promediador temporal); si la cámara se mueve vuelve a rojo. El respaldo usa el
+fuerte, prueba el modelo v8. El respaldo prueba cuatro bandas de fila por intento y combina coincidencia exacta
+con **consenso por carácter** entre intentos de 8 s (mayoría estricta por posición,
+soporte mínimo 0,72 y al menos 3 observaciones) para tolerar lecturas intermedias con
+un error. El indicador verde de «Mantén quieto» solo se enciende cuando hay un
+candidato pendiente y la escena está estable (`establePrevio` del promediador temporal);
+si la cámara se mueve vuelve a rojo. El respaldo usa el
 cuadro promediado cuando hay varios cuadros quietos.
 
 ## Validación
@@ -200,13 +203,14 @@ queda como respaldo) se leen las tres en la QA real de Chromium sobre
 
 | Cuadro | Guía | Tiempo | Verde visto |
 |---|---|---|---:|
-| 160 | `JTC000272949224` | 1,84 s | sí |
-| 240 | `JTC000282490061` | 2,16 s | sí |
+| 38 | `48751783997` | 3,71 s | sí |
+| 160 | `JTC000272949224` | 3,11 s | sí |
+| 240 | `JTC000282490061` | 3,05 s | sí |
 
 Errores de consola: `0`. Evidencia:
 [`restauracion-v8-qa-chromium.json`](qa/escaneo-webcam-167/restauracion-v8-qa-chromium.json)
-y capturas `restauracion-v8-guia-frame160-390.png` y
-`restauracion-v8-guia-frame240-390.png`. La prueba automatizada exige además los tres
+y capturas `restauracion-v8-guia-frame38-390.png`,
+`restauracion-v8-guia-frame160-390.png` y `restauracion-v8-guia-frame240-390.png`. La prueba automatizada exige además los tres
 perfiles del video principal y los tres casos históricos.
 
 ### Video nuevo `2026-12-16 11-37-41.mp4`

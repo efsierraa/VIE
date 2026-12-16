@@ -284,10 +284,12 @@ robusta de perfiles, el dataset versionado y los splits quedaron en
 
 | Cuadro | Guía leída | Tiempo | Verde visto |
 |---|---|---|---:|
-| 160 | `JTC000272949224` | 1,84 s | sí |
-| 240 | `JTC000282490061` | 2,16 s | sí |
+| 38 | `48751783997` | 3,71 s | sí |
+| 160 | `JTC000272949224` | 3,11 s | sí |
+| 240 | `JTC000282490061` | 3,05 s | sí |
 
 Errores de consola: `0`. Capturas:
+[`restauracion-v8-guia-frame38-390.png`](restauracion-v8-guia-frame38-390.png),
 [`restauracion-v8-guia-frame160-390.png`](restauracion-v8-guia-frame160-390.png) y
 [`restauracion-v8-guia-frame240-390.png`](restauracion-v8-guia-frame240-390.png).
 `tests/test_restauracion_barras.py` exige los tres perfiles del cuadro principal

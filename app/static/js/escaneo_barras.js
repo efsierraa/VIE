@@ -503,8 +503,9 @@
   const MAX_BINARIZACIONES_PASADA = 1400;
   // Restauración 1D como respaldo cuando la binarización normal no lee.
   const INTERVALO_RESTAURACION_MS = 900;
-  const BANDAS_POR_RESTAURACION = 2;
+  const BANDAS_POR_RESTAURACION = 4;
   const FRAMES_CONSENSO_RESTAURACION = 2;
+  const VIGENCIA_RESTAURACION_MS = 8000;
 
   // Las pasadas verticales (columnas) cubren guías giradas 90°; se intentan
   // después de las horizontales para no gastar el presupuesto en el caso común.
@@ -583,6 +584,7 @@
       indiceBanda: 0,
       verdeHasta: 0,
       cuentas: new Map(),
+      observaciones: [],
     };
 
     function cargarModeloRestauracion() {
@@ -604,19 +606,66 @@
       return restauracion.promesaModelo;
     }
 
+    function consensoCaracteres(ahora) {
+      const vigencia = VIGENCIA_RESTAURACION_MS;
+      restauracion.observaciones = restauracion.observaciones.filter((o) => ahora - o.tiempo <= vigencia);
+      const porLargo = new Map();
+      for (const obs of restauracion.observaciones) {
+        const mejores = new Map();
+        for (const c of obs.candidatos) {
+          if (!/^[A-Za-z0-9-]{6,40}$/.test(c.texto)) continue;
+          const largo = c.texto.length;
+          const prev = mejores.get(largo);
+          if (!prev || c.veces > prev.veces || (c.veces === prev.veces && c.costo < prev.costo)) {
+            mejores.set(largo, c);
+          }
+        }
+        for (const [largo, c] of mejores) {
+          if (!porLargo.has(largo)) porLargo.set(largo, []);
+          porLargo.get(largo).push(c);
+        }
+      }
+      let elegido = null;
+      for (const [largo, lista] of porLargo) {
+        if (lista.length < 3) continue;
+        let texto = "";
+        let soporte = 0;
+        let valido = true;
+        for (let pos = 0; pos < largo; pos += 1) {
+          const cuenta = new Map();
+          for (const c of lista) {
+            const ch = c.texto[pos];
+            cuenta.set(ch, (cuenta.get(ch) || 0) + 1);
+          }
+          const orden = Array.from(cuenta.entries()).sort((a, b) => b[1] - a[1]);
+          if (orden.length > 1 && orden[0][1] <= orden[1][1]) { valido = false; break; }
+          if (orden[0][1] < 2) { valido = false; break; }
+          texto += orden[0][0];
+          soporte += orden[0][1];
+        }
+        if (!valido || !/^[A-Za-z0-9-]{6,40}$/.test(texto)) continue;
+        const ratio = soporte / (largo * lista.length);
+        if (ratio < 0.72) continue;
+        const candidato = { texto, ratio, n: lista.length };
+        if (!elegido || candidato.ratio > elegido.ratio || (candidato.ratio === elegido.ratio && candidato.n > elegido.n)) {
+          elegido = candidato;
+        }
+      }
+      return elegido ? elegido.texto : null;
+    }
+
     async function intentarRestauracion(generacion) {
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       if (!api || typeof api.procesarCuadro !== "function") return null;
       if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) return null;
-      const ahora = Date.now();
-      if (ahora - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) return null;
-      restauracion.ultimoIntento = ahora;
-      for (const [texto, cuenta] of restauracion.cuentas) {
-        if (ahora - cuenta.ultimo > VIGENCIA_CANDIDATO_MS) restauracion.cuentas.delete(texto);
-      }
+      if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) return null;
       if (!restauracion.modelo) {
         const modelo = await cargarModeloRestauracion();
         if (!modelo || estado.generacion !== generacion) return null;
+      }
+      const ahora = Date.now();
+      for (const [texto, cuenta] of restauracion.cuentas) {
+        if (ahora - cuenta.ultimo > VIGENCIA_RESTAURACION_MS) restauracion.cuentas.delete(texto);
       }
       restauracion.enCurso = true;
       try {
@@ -630,7 +679,7 @@
         }
         const cuadroFuente = estado.cuadroAnalisis || estado.cuadro;
         const reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, 640);
-        const bandas = api.bandasConDesplazamiento(reducido.datos, reducido.ancho, reducido.alto, { maxBandas: 2 });
+        const bandas = api.bandasConDesplazamiento(reducido.datos, reducido.ancho, reducido.alto, { maxBandas: 4, desplazamientos: [0] });
         if (!bandas.length) return null;
         const lote = [];
         for (let k = 0; k < Math.min(BANDAS_POR_RESTAURACION, bandas.length); k += 1) {
@@ -651,7 +700,7 @@
           candidatos.set(mejor.texto, previo);
         }
         if (estado.generacion !== generacion) return null;
-        restauracion.verdeHasta = candidatos.size > 0 ? ahora + INTERVALO_RESTAURACION_MS + 250 : 0;
+        restauracion.verdeHasta = candidatos.size > 0 ? Date.now() + INTERVALO_RESTAURACION_MS + 250 : 0;
         for (const c of candidatos.values()) {
           const cuenta = restauracion.cuentas.get(c.texto) || { texto: c.texto, frames: 0, veces: 0, costo: Infinity, inicio: ahora, ultimo: ahora };
           if (cuenta.frames === 0) cuenta.inicio = ahora;
@@ -661,6 +710,11 @@
           cuenta.costo = Math.min(cuenta.costo, c.costo);
           restauracion.cuentas.set(c.texto, cuenta);
         }
+        restauracion.observaciones.push({
+          tiempo: ahora,
+          candidatos: Array.from(candidatos.values()),
+        });
+        if (restauracion.observaciones.length > 12) restauracion.observaciones.shift();
         const orden = Array.from(restauracion.cuentas.values()).sort((a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo);
         const mejor = orden[0];
         if (
@@ -670,12 +724,13 @@
         ) {
           return mejor.texto;
         }
-        return null;
+        return consensoCaracteres(Date.now());
       } catch (err) {
         console.error("restauración de códigos:", err);
         return null;
       } finally {
         restauracion.enCurso = false;
+        restauracion.ultimoIntento = Date.now();
       }
     }
 
@@ -711,6 +766,7 @@
       estado.candidato = null;
       estado.indicePasada = 0;
       restauracion.cuentas.clear();
+      restauracion.observaciones = [];
       restauracion.verdeHasta = 0;
       soltarCuadro();
     }
