@@ -443,3 +443,9 @@ document.querySelectorAll("input[type=password]").forEach(inp => {
   });
   campo.appendChild(btn);
 });
+
+
+// Alterna el estilo ancho de los códigos de barras generados (los QR conservan su tamaño).
+function aplicarFormatoCodigoImg(img, formato) {
+  if (img) img.classList.toggle("formato-barras", formato === "barras");
+}

@@ -36,6 +36,9 @@ def test_escaneo_acepta_qr_y_barras_y_perfil_elige_formato(client):
     for ruta in ("app/static/js/guarda_ingresos.js", "app/static/js/guarda_paquetes.js"):
         js = open(ruta, encoding="utf-8").read()
         assert "iniciarEscanerAmbos" in js
+    app_js = open("app/static/app.js", encoding="utf-8").read()
+    assert "function aplicarFormatoCodigoImg" in app_js
+    assert "function aplicarFormatoCodigoImg" not in porteria
     guia = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
     assert "iniciarBucleGuia" in guia
     assert "iniciarCamaraGuiaConQr" not in guia

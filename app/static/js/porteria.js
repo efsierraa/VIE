@@ -96,11 +96,7 @@ function validadorTextoLibre() {
 // (`CODIGO-timestamp`); un token firmado siempre lleva puntos.
 function esCodigoCortoEscaneado(texto) {
   const valor = String(texto || "").trim();
-  return valor.length > 0 && valor.length <= 24 && !valor.includes(".");
-}
-
-function aplicarFormatoCodigoImg(img, formato) {
-  if (img) img.classList.toggle("formato-barras", formato === "barras");
+  return /^[A-Za-z0-9]{4,8}(?:-[0-9A-Za-z]{1,12})?$/.test(valor);
 }
 
 function videoDeContenedor(contenedorId) {
@@ -310,6 +306,9 @@ async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEsc
     const restricciones = restriccionesVideoCamara(RESOLUCION_IDEAL_CAMARA, usarAutomatica, id);
     const escaner = crear();
     try {
+      // html5-qrcode exige un primer argumento verdadero, pero solo admite un
+      // `createVideoConstraints` de una clave; `videoConstraints` lleva a la vez
+      // la cámara elegida y la resolución ideal.
       await escaner.start(restricciones, { ...configuracion, videoConstraints: restricciones }, alEscanear);
       return escaner;
     } catch (err) {
@@ -340,9 +339,6 @@ async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEsc
   }
 }
 
-// Visor sin QR: cámara propia con el lector de barras (Code128 propio cuando
-// el navegador no trae BarcodeDetector). Devuelve un objeto con la misma
-// interfaz pause/resume/stop/clear que usa cerrarEscaner().
 // QR + código de barras en el mismo visor: html5-qrcode dueña de la cámara y
 // del QR; el lector de barras trabaja sobre el mismo <video>.
 async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asignarEscaner) {
@@ -353,7 +349,7 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
   let ultimaLectura = null;
   let ultimaLecturaMs = 0;
   function entregarLectura(texto) {
-    if (detenido) return;
+    if (detenido || pausaPendiente) return;
     const limpio = String(texto || "").trim();
     if (!limpio) return;
     const ahora = Date.now();

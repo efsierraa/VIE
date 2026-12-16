@@ -117,7 +117,7 @@ Para cada línea candidata y cada pasada:
    Se admiten hasta `128` símbolos para códigos que llevan un pase firmado completo.
 6. **Texto aceptado.** El lector de guías filtra a `[A-Za-z0-9-]{6,40}`, igual que el
    campo de guía. Los visores de pases y paquetes pasan un validador de texto imprimible
-   (`textoLibreValido`, hasta `400` caracteres) porque el código puede ser el token
+   (`textoLibreValido`, entre `6` y `400` caracteres imprimibles) porque el código puede ser el token
    firmado del QR o un código corto con timestamp; el servidor valida la firma o el
    código y su vigencia. El formato generado se explica en
    [codigos-generados.md](codigos-generados.md).

@@ -11,6 +11,7 @@ import io
 import re
 from datetime import timezone
 
+import qrcode
 from PIL import Image, ImageDraw, ImageFont
 
 FORMATOS_CODIGO = ("qr", "barras")
@@ -72,6 +73,12 @@ def separar_codigo_barras(valor: str):
 
 
 def timestamp_codigo_valido(timestamp, desde, ahora=None, margen: int = _MARGEN_TIMESTAMP_MS) -> bool:
+    """Valida la marca de tiempo del código de barras.
+
+    El margen de 5 minutos cubre el desfase de reloj entre la emisión y el
+    escaneo; no amplía la vigencia del pase ni del paquete, que se controla con
+    `expires_at` y el estado del registro.
+    """
     if timestamp is None:
         return True
     if ahora is None:
@@ -83,8 +90,6 @@ def timestamp_codigo_valido(timestamp, desde, ahora=None, margen: int = _MARGEN_
 
 
 def qr_data_uri(text: str) -> str:
-    import qrcode
-
     img = qrcode.make(text, box_size=6, border=2)
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -92,8 +97,6 @@ def qr_data_uri(text: str) -> str:
 
 
 def _fuente_leyenda():
-    from PIL import ImageFont
-
     for nombre in ("DejaVuSans-Bold.ttf", "arialbd.ttf", "Arial Bold.ttf", "arial.ttf"):
         try:
             return ImageFont.truetype(nombre, 19)
@@ -132,8 +135,6 @@ def _data_uri_png(imagen: Image.Image) -> str:
 
 def qr_pase_data_uri(token: str, lineas: list[str]) -> str:
     """QR del pase con leyenda incrustada debajo: la imagen sola identifica el pase."""
-    import qrcode
-
     qr = qrcode.make(token, box_size=6, border=2).convert("RGB")
     return _data_uri_png(_lienzo_con_leyenda(qr, lineas))
 

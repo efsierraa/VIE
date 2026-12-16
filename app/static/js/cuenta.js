@@ -15,6 +15,12 @@ if (form) form.addEventListener("submit", async e => {
   }
 });
 
+async function patchPerfil(payload) {
+  const r = await fetch("/api/perfil", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
+  const j = await leerJson(r);
+  return {r, j};
+}
+
 const contactoForm = document.getElementById("contacto-form");
 if (contactoForm) contactoForm.addEventListener("submit", async e => {
   e.preventDefault();
@@ -22,8 +28,7 @@ if (contactoForm) contactoForm.addEventListener("submit", async e => {
   const celular = contactoForm.querySelector("input[name=celular]").value.trim();
   const email = contactoForm.querySelector("input[name=email]").value.trim();
   try {
-    const r = await fetch("/api/perfil", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({celular, email})});
-    const j = await leerJson(r);
+    const {r, j} = await patchPerfil({celular, email});
     if (r.ok && j.ok) {
       // El backend normaliza el celular (prefijo 57) y el correo (minúsculas).
       contactoForm.querySelector("input[name=celular]").value = j.celular ?? "";
@@ -43,11 +48,10 @@ if (formatoForm) formatoForm.addEventListener("submit", async e => {
   const formato = elegido ? elegido.value : "";
   if (formato !== "qr" && formato !== "barras") { alert("Elige un formato de código"); return; }
   try {
-    const r = await fetch("/api/perfil", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({formato_codigo: formato})});
-    const j = await leerJson(r);
+    const {r, j} = await patchPerfil({formato_codigo: formato});
     if (r.ok && j.ok && (j.formato_codigo === "qr" || j.formato_codigo === "barras")) {
-      const activo = formatoForm.querySelector('input[name="formato-codigo"][value="' + j.formato_codigo + '"]');
-      if (activo) activo.checked = true;
+      const radiosFormato = formatoForm.querySelectorAll('input[name="formato-codigo"]');
+      radiosFormato.forEach(radio => { radio.checked = radio.value === j.formato_codigo; });
       avisarEnPagina("formato-aviso", j.formato_codigo === "barras"
         ? "Formato guardado: código de barras."
         : "Formato guardado: QR.");

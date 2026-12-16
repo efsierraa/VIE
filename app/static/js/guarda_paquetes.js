@@ -382,7 +382,11 @@ function iniciarBucleGuia(video, detector) {
   if (typeof crearLector !== "function") {
     throw errorGuia("LectorBarrasError", "No se pudo cargar el lector de códigos de barras");
   }
-  guiaLector = crearLector({video, detector});
+  try {
+    guiaLector = crearLector({video, detector});
+  } catch (err) {
+    throw errorGuia("LectorBarrasError", "El lector de guías no se pudo crear");
+  }
   if (!guiaLector || typeof guiaLector.detectar !== "function") {
     throw errorGuia("LectorBarrasError", "El lector de guías no devolvió la interfaz esperada");
   }
@@ -546,7 +550,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
     const apto = document.getElementById("pkg-tercero-apto").value.trim();
     if (!nombres || !apellidos) { alert("Digita nombres y apellidos del destinatario en campos separados (como en la etiqueta)"); return; }
     if (!torre || !apto) { alert("Torre y apartamento son obligatorios: vienen en la etiqueta del paquete"); return; }
-    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el QR por WhatsApp"); return; }
+    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el código por WhatsApp"); return; }
     if (!pkgFotoB64) { alert("Toma la foto del paquete"); return; }
     const r = await fetch("/api/packages/manual", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
       nombres,
@@ -563,7 +567,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       const texto = "Tienes un paquete en portería (VIE)\n" +
         "Destinatario: " + j.package.nombre_tercero + "\n" +
         "Código: " + j.package.short_code + "\n" +
-        "Presenta este QR y tu cédula para reclamarlo.";
+        "Presenta este código y tu cédula para reclamarlo.";
       const btnWa = '<button type="button" class="button" id="btn-wa-tercero">Enviar por WhatsApp</button>';
       const claseFormato = j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
       okBox.innerHTML += '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="Código de reclamo"' + claseFormato + '></div><div class="row">' + btnWa + '<a class="button" download="paquete-vie-' + esc(j.package.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar código</a></div>';
@@ -860,7 +864,7 @@ if (editPkgCard && editPkgForm) {
   editPkgForm.addEventListener("submit", async e => {
     e.preventDefault();
     const celular = document.getElementById("edit-p-cel").value.trim();
-    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el QR por WhatsApp"); return; }
+    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el código por WhatsApp"); return; }
     try {
       const r = await fetch("/api/packages/" + editPkgForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
         nombres: document.getElementById("edit-p-nombres").value.trim(),
@@ -905,12 +909,12 @@ if (pkgPaseCard) {
   document.querySelectorAll("[data-verqr-pkg]").forEach(btn => btn.addEventListener("click", async () => {
     const r = await fetch("/api/packages/" + btn.dataset.verqrPkg + "/pass");
     const j = await r.json();
-    if (!(r.ok && j.ok)) { alert(j.detail || "No se pudo abrir el QR"); return; }
+    if (!(r.ok && j.ok)) { alert(j.detail || "No se pudo abrir el código"); return; }
     const p = j.package;
     const texto = "Tienes un paquete en portería (VIE)\n" +
       "Destinatario: " + btn.dataset.nombre + "\n" +
       "Código: " + p.short_code + "\n" +
-      "Presenta este QR y tu cédula para reclamarlo.";
+      "Presenta este código y tu cédula para reclamarlo.";
     const pkgPaseImg = document.getElementById("pkg-pase-img");
     pkgPaseImg.src = j.qr_data_uri;
     aplicarFormatoCodigoImg(pkgPaseImg, j.formato_codigo);

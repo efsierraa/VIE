@@ -15,7 +15,7 @@
     "manual_generado": {
       "ok": true,
       "formato": "barras",
-      "codigo": "2WYF8N",
+      "codigo": "8HEG9R",
       "png": true
     },
     "errores": []
@@ -77,7 +77,7 @@
       "etiqueta": "1,5×",
       "fit": "stretch",
       "leido": "JTC000282490061",
-      "tiempo_s": 0.89,
+      "tiempo_s": 1.04,
       "verde": true,
       "verde_s": 0.31
     },
@@ -86,18 +86,18 @@
       "etiqueta": "2×",
       "fit": "stretch",
       "leido": "JTC000282490061",
-      "tiempo_s": 0.91,
+      "tiempo_s": 0.73,
       "verde": true,
-      "verde_s": 0.18
+      "verde_s": 0.16
     },
     "3_centrada075": {
       "zoom": 3,
       "etiqueta": "3×",
       "fit": "centrada_0.75",
       "leido": "JTC000282490061",
-      "tiempo_s": 0.74,
+      "tiempo_s": 0.75,
       "verde": true,
-      "verde_s": 0.17
+      "verde_s": 0.18
     }
   },
   "guia_escritorio": {
@@ -108,7 +108,7 @@
   },
   "camara_seleccionada": {
     "leido": "JTC000282490061",
-    "tiempo_s": 0.78,
+    "tiempo_s": 0.94,
     "llamadasGum": [
       {
         "video": {
@@ -130,7 +130,7 @@
   "camara_respaldo": {
     "aviso": "La cámara guardada no está disponible. Se usó la cámara automática.",
     "leido": "JTC000282490061",
-    "tiempo_s": 0.31,
+    "tiempo_s": 0.42,
     "llamadasGum": [
       {
         "video": {
@@ -192,28 +192,40 @@
     "barra-codigo": {
       "entrada": "barra-codigo",
       "resultado": "\n  ✕\n  Nombres: Ana · Apellidos: RodriguezCaja UI auditCédula de quien reclama (se cotejan nombres y apellidos con la cédula física)Marcar e",
-      "tiempo_s": 0.93,
+      "tiempo_s": 0.85,
       "errores": []
     },
     "qr-paquete": {
       "entrada": "qr-paquete",
-      "resultado": "\n  ✕\n  Nombres: Ana · Apellidos: RodriguezCaja UI auditQR de paquete registrado manualmente: alternativa, no entrega segura. Coteja la cédul",
+      "resultado": "\n  ✕\n  QR inválido o alterado\n",
       "tiempo_s": 0.09,
-      "errores": []
+      "errores": [
+        {
+          "tipo": "log.error",
+          "detalle": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+          "url": "http://127.0.0.1:8130/api/scan/qr"
+        }
+      ]
     }
   },
   "pkg_visores": {
     "barra-codigo": {
       "entrada": "barra-codigo",
       "resultado": "Nombres: Ana · Apellidos: RodriguezCaja UI auditCédula de quien reclama (se cotejan nombres y apellidos con la cédula física)Marcar entregad",
-      "tiempo_s": 0.86,
+      "tiempo_s": 0.84,
       "errores": []
     },
     "qr-paquete": {
       "entrada": "qr-paquete",
-      "resultado": "Nombres: Ana · Apellidos: RodriguezCaja UI auditQR de paquete registrado manualmente: alternativa, no entrega segura. Coteja la cédula.Cédul",
+      "resultado": "QR de paquete inválido o alterado",
       "tiempo_s": 0.08,
-      "errores": []
+      "errores": [
+        {
+          "tipo": "log.error",
+          "detalle": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+          "url": "http://127.0.0.1:8130/api/packages/scan"
+        }
+      ]
     }
   },
   "errores_finales": []

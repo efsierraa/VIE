@@ -87,7 +87,13 @@ CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 def _codigo_unico(db: Session, modelo) -> str:
     while True:
         code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
-        if not db.query(modelo).filter(modelo.short_code == code).first():
+        usado = db.query(modelo).filter(modelo.short_code == code).first() is not None
+        if modelo in (Visit, Package):
+            # Los códigos cortos de visitas y paquetes comparten el espacio de
+            # escaneo del guarda: no deben colisionar entre tablas.
+            usado = usado or db.query(Visit).filter(Visit.short_code == code).first() is not None
+            usado = usado or db.query(Package).filter(Package.short_code == code).first() is not None
+        if not usado:
             return code
 
 
@@ -1023,7 +1029,7 @@ def actualizar_perfil(
             cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
         user.email = nuevo_email
     if "formato_codigo" in data.model_fields_set:
-        formato = str(data.formato_codigo or "").strip().lower()
+        formato = str(data.formato_codigo or "").strip().lower() or "qr"
         if not formato_codigo_valido(formato):
             raise HTTPException(400, "Formato de código no válido")
         if (user.formato_codigo or "qr") != formato:

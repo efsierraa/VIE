@@ -116,7 +116,7 @@ están en `ignored/research167/` (material de trabajo no rastreado).
 | Opciones del grupo **Formato de los códigos que genero** | `qr` (marcada por defecto), `barras` |
 | Guardar `barras` desde la pantalla | Aviso «Formato guardado: código de barras.» |
 | Recargar `/cuenta` | La opción `barras` sigue marcada (preferencia en la base) |
-| Generar una entrada manual con la preferencia `barras` | `formato_codigo = "barras"`, imagen PNG devuelta, código corto `2WYF8N` |
+| Generar una entrada manual con la preferencia `barras` | `formato_codigo = "barras"`, imagen PNG devuelta, código corto `8HEG9R` |
 | Captura móvil | [`cuenta-formato-390.png`](cuenta-formato-390.png) |
 | Captura escritorio | [`cuenta-formato-1100.png`](cuenta-formato-1100.png) |
 
@@ -133,9 +133,9 @@ modo de código configurable.
 | Nivel | Encuadre de la cámara | Guía leída | Tiempo | Verde |
 |---|---|---|---|---|
 | `1×` | foto completa | `JTC000282490061` | 0,89 s | 0,15 s |
-| `1,5×` | foto completa | `JTC000282490061` | 0,89 s | 0,31 s |
-| `2×` | foto completa | `JTC000282490061` | 0,91 s | 0,18 s |
-| `3×` | foto centrada y alejada a 0,75× alrededor de la guía | `JTC000282490061` | 0,74 s | 0,17 s |
+| `1,5×` | foto completa | `JTC000282490061` | 1,04 s | 0,31 s |
+| `2×` | foto completa | `JTC000282490061` | 0,73 s | 0,16 s |
+| `3×` | foto centrada y alejada a 0,75× alrededor de la guía | `JTC000282490061` | 0,75 s | 0,18 s |
 
 En escritorio (1100×900) la guía también se leyó con verde (0,96 s). Medidas del estado
 verde en el viewport móvil: fondo `rgb(27, 94, 32)`, texto blanco «Mantén quieto», marco
@@ -154,8 +154,8 @@ guardia debe centrar el código y alejar un poco la etiqueta, como en el caso en
 
 | Comprobación | Resultado |
 |---|---|
-| Cámara guardada `camara-prueba` | `getUserMedia` recibe `deviceId: {exact: "camara-prueba"}`, `width: {ideal: 1920}`, `height: {ideal: 1080}`; lee `JTC000282490061` en 0,78 s |
-| Cámara guardada ausente `camara-mala` | primer intento con `deviceId: {exact: "camara-mala"}` rechazado con `NotFoundError`; segundo intento con `facingMode: "environment"` y 1920×1080; aviso `La cámara guardada no está disponible. Se usó la cámara automática.`; lee la guía en 0,31 s |
+| Cámara guardada `camara-prueba` | `getUserMedia` recibe `deviceId: {exact: "camara-prueba"}`, `width: {ideal: 1920}`, `height: {ideal: 1080}`; lee `JTC000282490061` en 0,94 s |
+| Cámara guardada ausente `camara-mala` | primer intento con `deviceId: {exact: "camara-mala"}` rechazado con `NotFoundError`; segundo intento con `facingMode: "environment"` y 1920×1080; aviso `La cámara guardada no está disponible. Se usó la cámara automática.`; lee la guía en 0,42 s |
 | Pista con `focusMode`, `exposureMode` y `whiteBalanceMode` | tres llamadas a `applyConstraints`: `{advanced: [{focusMode: "continuous"}]}`, `{advanced: [{exposureMode: "continuous"}]}` y `{advanced: [{whiteBalanceMode: "continuous"}]}`; lee la guía sin errores |
 | Pista sin esas capacidades (`{}`) | la cámara abre y lee normalmente; no se registran errores |
 
@@ -169,9 +169,9 @@ barras de prueba se generó con el formato real de la app: `Z55BPG-<timestamp ba
 
 | Visor | Entrada | Resultado | Tiempo |
 |---|---|---|---|
-| `#reader` (`/guarda`) | código de barras `Z55BPG-<timestamp>` | muestra el paquete | 0,93 s |
+| `#reader` (`/guarda`) | código de barras `Z55BPG-<timestamp>` | muestra el paquete | 0,85 s |
 | `#reader` (`/guarda`) | QR del token del paquete | muestra el paquete | 0,09 s |
-| `#reader-pkg` (`/guarda/paquetes`) | código de barras `Z55BPG-<timestamp>` | muestra el paquete | 0,86 s |
+| `#reader-pkg` (`/guarda/paquetes`) | código de barras `Z55BPG-<timestamp>` | muestra el paquete | 0,84 s |
 | `#reader-pkg` (`/guarda/paquetes`) | QR del token del paquete | muestra el paquete | 0,08 s |
 
 Captura de `/guarda` tras leer el código de barras:

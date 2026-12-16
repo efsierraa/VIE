@@ -14,7 +14,7 @@
   // acepta ASCII imprimible de 1 a 400 caracteres. El lector de guías usa por
   // defecto PATRON_TEXTO_GUIA; el servidor valida la firma y la vigencia del pase.
   function textoLibreValido(texto) {
-    return /^[\x20-\x7e]{1,400}$/.test(texto);
+    return /^[\x20-\x7e]{6,400}$/.test(texto);
   }
   const RADIO_MINIMO = 2;
   const UMBRAL_EXTREMO = 0.01;
@@ -174,7 +174,7 @@
   function silencioNecesario(modulo) {
     // 10 módulos con 1,5 px de tolerancia de redondeo y al menos 9,5 módulos
     // reales; un código sin margen de silencio sigue rechazándose.
-    return Math.max(MODULOS_SILENCIO * modulo * 0.95, MODULOS_SILENCIO * modulo - 1.5);
+    return Math.max(MODULOS_SILENCIO * modulo * 0.95, MODULOS_SILENCIO * modulo - 1.5, 1.5);
   }
 
   function silencioIzquierdo(anchos, oscuros, inicio, modulo) {
@@ -735,7 +735,11 @@
       if (estado.ultimoZoom === zoom && estado.cuadrosPromedio > 0) {
         let diferencia = 0;
         for (let i = 0; i < n; i += 1) diferencia += Math.abs(bloques[i] - previos[i]);
-        estable = diferencia / n <= DIFERENCIA_ESTABLE;
+        estable = n > 0 && diferencia / n <= DIFERENCIA_ESTABLE;
+      }
+      if (estado.ultimoZoom !== zoom) {
+        estado.cuadrosPromedio = 0;
+        estado.establePrevio = false;
       }
       const copia = previos;
       estado.bloquesPrevios = bloques;

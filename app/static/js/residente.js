@@ -36,7 +36,7 @@ function mostrarPase(j) {
   const nota = document.getElementById("pase-nota");
   if (nota) {
     if (v.status === "dentro") {
-      nota.textContent = "La visita ya ingresó. El QR sigue sirviendo para marcar la salida, y puedes compartir el pase para mostrar la información en portería.";
+      nota.textContent = "La visita ya ingresó. El código sigue sirviendo para marcar la salida, y puedes compartir el pase para mostrar la información en portería.";
       nota.classList.remove("hidden");
     } else {
       nota.textContent = "";
@@ -132,7 +132,7 @@ document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener
 document.querySelectorAll("[data-cancel]").forEach(btn => btn.addEventListener("click", async () => {
   const fila = btn.closest("tr");
   const codigo = fila && fila.querySelector("strong") ? fila.querySelector("strong").textContent.trim() : "";
-  if (!confirm("¿Cancelar la visita con código " + codigo + "? El QR dejará de funcionar y no se puede recuperar.")) return;
+  if (!confirm("¿Cancelar la visita con código " + codigo + "? El código dejará de funcionar y no se puede recuperar.")) return;
   const r = await fetch("/api/visits/" + btn.dataset.cancel + "/cancel", {method: "POST"});
   if (r.ok) location.reload();
   else { const j = await r.json(); alert(j.detail || "No se pudo cancelar"); }
