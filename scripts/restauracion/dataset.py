@@ -80,18 +80,21 @@ def genera_perfil(rng, texto=None, L=640):
         if bits[j] > 0.5:
             l, r = edges[j], edges[j + 1]
             hi += np.clip(np.minimum(r, Xh + 0.25) - np.maximum(l, Xh - 0.25), 0, 0.5) / 0.5
-    sigma = rng.uniform(0.0, 3.2)
+    if rng.random() < 0.6:
+        sigma = rng.uniform(0.0, 3.2)
+    else:
+        sigma = rng.uniform(3.0, min(8.0, max(3.2, w * 4.3)))
     if sigma > 0.05:
         krad = max(1, int(np.ceil(4 * sigma * S)))
         xk = np.arange(-krad, krad + 1, dtype=np.float32)
         g = np.exp(-0.5 * (xk / (sigma * S)) ** 2); g /= g.sum()
         hi = np.convolve(hi, g, mode='same')
     if rng.random() < 0.35:
-        kd = _psf_disco(rng.uniform(0.6, 3.0) * S)
+        kd = _psf_disco(rng.uniform(0.6, 4.5) * S)
         if kd is not None:
             hi = np.convolve(hi, kd, mode='same')
-    if rng.random() < 0.3:
-        ml = int(round(rng.uniform(1, 5) * S))
+    if rng.random() < 0.35:
+        ml = int(round(rng.uniform(1, 7) * S))
         if ml > 1:
             hi = np.convolve(hi, np.ones(ml, dtype=np.float32) / ml, mode='same')
     blurred = hi.reshape(L, S).mean(axis=1)

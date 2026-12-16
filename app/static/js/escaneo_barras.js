@@ -581,6 +581,7 @@
       enCurso: false,
       ultimoIntento: 0,
       indiceBanda: 0,
+      verdeHasta: 0,
       cuentas: new Map(),
     };
 
@@ -588,9 +589,17 @@
       if (restauracion.modelo) return Promise.resolve(restauracion.modelo);
       if (restauracion.promesaModelo) return restauracion.promesaModelo;
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
-      if (!api || typeof api.cargarModelo !== "function") return Promise.resolve(null);
-      restauracion.promesaModelo = api.cargarModelo()
-        .then((modelo) => { restauracion.modelo = modelo; return modelo; })
+      if (!api) return Promise.resolve(null);
+      let carga = null;
+      if (typeof api.cargarModelos === "function") {
+        carga = api.cargarModelos();
+      } else if (typeof api.cargarModelo === "function") {
+        carga = api.cargarModelo().then((m) => [m]);
+      } else {
+        return Promise.resolve(null);
+      }
+      restauracion.promesaModelo = carga
+        .then((modelos) => { restauracion.modelo = modelos; return modelos; })
         .catch((err) => { console.error("cargar modelo de restauración:", err); restauracion.promesaModelo = null; return null; });
       return restauracion.promesaModelo;
     }
@@ -611,8 +620,16 @@
       }
       restauracion.enCurso = true;
       try {
-        if (!restauracion.restaurador) restauracion.restaurador = api.crearRestaurador(restauracion.modelo);
-        const reducido = api.reducirCuadroGris(estado.cuadro, estado.ancho, estado.alto, 640);
+        if (!restauracion.restaurador) {
+          if (Array.isArray(restauracion.modelo) && typeof api.crearRestauradorMultiple === "function") {
+            restauracion.restaurador = api.crearRestauradorMultiple(restauracion.modelo);
+          } else {
+            const unico = Array.isArray(restauracion.modelo) ? restauracion.modelo[0] : restauracion.modelo;
+            restauracion.restaurador = api.crearRestaurador(unico);
+          }
+        }
+        const cuadroFuente = estado.cuadroAnalisis || estado.cuadro;
+        const reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, 640);
         const bandas = api.bandasConDesplazamiento(reducido.datos, reducido.ancho, reducido.alto, { maxBandas: 2 });
         if (!bandas.length) return null;
         const lote = [];
@@ -634,6 +651,7 @@
           candidatos.set(mejor.texto, previo);
         }
         if (estado.generacion !== generacion) return null;
+        restauracion.verdeHasta = candidatos.size > 0 ? ahora + INTERVALO_RESTAURACION_MS + 250 : 0;
         for (const c of candidatos.values()) {
           const cuenta = restauracion.cuentas.get(c.texto) || { texto: c.texto, frames: 0, veces: 0, costo: Infinity, inicio: ahora, ultimo: ahora };
           if (cuenta.frames === 0) cuenta.inicio = ahora;
@@ -693,6 +711,7 @@
       estado.candidato = null;
       estado.indicePasada = 0;
       restauracion.cuentas.clear();
+      restauracion.verdeHasta = 0;
       soltarCuadro();
     }
 
@@ -1293,6 +1312,7 @@
         const encuadre = encuadreDigital(video, zoomRecorte);
         capturarCuadro(encuadre);
         actualizarPromedio(zoomRecorte);
+        respuesta.estable = estado.establePrevio;
         if (tieneDetector) {
           // Con zoom, el canvas ya contiene el recorte escalado; sin zoom, el
           // cuadro preparado evita depender del video crudo. Después se prueba
@@ -1349,6 +1369,7 @@
           respuesta.motivo = "lectura";
           return respuesta;
         }
+        if (Date.now() < restauracion.verdeHasta) respuesta.confirmando = true;
         if (estado.ultimoError && respuesta.motivo === "sin-lectura") {
           respuesta.error = estado.ultimoError;
           respuesta.motivo = "error";
@@ -1391,6 +1412,9 @@
       decodificarCode128,
       primerCodigo,
       textoLibreValido,
+      patronesCode128: PATRONES_TEXTO,
+      paradaCode128: PATRON_PARADA,
+      transcribir,
       formatosBarras: FORMATOS_BARRAS,
     }),
   };

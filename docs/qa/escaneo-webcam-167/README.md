@@ -247,3 +247,26 @@ comprobó el registro en [`restauracion-qa-chromium.json`](restauracion-qa-chrom
   (`ignored/qa167/frame162.png`), el visor de guías leyó `JTC000272949224` en 1,71 s.
   La captura está en [`restauracion-guia-frame162-390.png`](restauracion-guia-frame162-390.png).
 - Errores de consola y excepciones: `0`.
+
+
+## Video nuevo 2026-12-16 11-37-41.mp4 y restaurador v3
+
+El video nuevo (`ignored/test_material/2026-12-16 11-37-41.mp4`) fue capturado en OBS
+1920×1080 a 60 fps durante 20,88 s; la fuente útil de cámara sigue siendo 640×480 en
+`(618, 319)` y contiene la guía `JTC000282490061`. Se prepararon 167 perfiles reales
+válidos; el modelo v3 se entrenó con 21 cuadros nuevos y 5 reservados para validación,
+y un ajuste posterior con los 167 se descartó porque perdió perfiles anteriores. El
+lector compuesto conserva el modelo base para no perder los tres casos anteriores.
+
+- `restauracion-v3-qa-chromium.json`: QA en Chromium 159 real de `/guarda/paquetes`
+  con cámara simulada mostrando el cuadro 42 (`ignored/qa167/frame42.png`): dos
+  modelos cargados, cuatro perfiles reales (tres del video anterior y uno del nuevo)
+  decodificados y **guía `JTC000282490061` leída en 2,84 s**, con indicador verde
+  observado y **0 errores de consola**.
+- `restauracion-v3-guia-frame42-390.png`: captura móvil del resultado.
+- Pruebas automatizadas: `tests/test_restauracion_barras.py` exige los cuatro perfiles
+  con `crearRestauradorMultiple`; falla si falta el modelo base, el v3 o la lectura
+  del texto nuevo.
+- El dataset público Code128 MIT `123metro/barcode-datasets` quedó incorporado como
+  fuente externa opcional mediante `scripts/restauracion/dataset_publico.py`; no se
+  mezcla con entrenamiento porque su README pide reservar `eval`.

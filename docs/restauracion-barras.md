@@ -46,8 +46,8 @@ de Code128 B en la misma rejilla.
 
 | Archivo | Papel |
 |---|---|
-| `app/static/modelo_restauracion.json` | Arquitectura, nombres y formas de las 34 capas |
-| `app/static/modelo_restauracion.bin` | 517 009 pesos float32 little-endian en el orden de `named_parameters` |
+| `app/static/modelo_restauracion.json` / `.bin` | Modelo base de 517 009 pesos; resuelve los tres casos del video anterior |
+| `app/static/modelo_restauracion_v3.json` / `.bin` | Modelo reentrenado con desenfoque fuerte y los 167 perfiles válidos del video nuevo |
 | `app/static/js/restauracion_barras.js` | Inferencia 1D, extracción de perfiles por banda, reducción de cuadros y API pública |
 | `app/static/js/escaneo_barras.js` | Respaldo dentro de `crearLector`: se activa cuando la lectura normal no encuentra candidato |
 | `scripts/restauracion/` | Generador sintético, modelo de PyTorch, entrenamiento y exportador al navegador |
@@ -57,6 +57,10 @@ La API del módulo es:
 ```js
 const modelo = await window.RestauracionBarras.cargarModelo();
 const restaurador = window.RestauracionBarras.crearRestaurador(modelo);
+// En la app: carga los dos modelos y los prueba en orden; el segundo se usa si
+// el primero no da una lectura fuerte. Descarga total: unos 4 MB.
+const modelos = await window.RestauracionBarras.cargarModelos();
+const multiple = window.RestauracionBarras.crearRestauradorMultiple(modelos);
 const perfil = window.RestauracionBarras.perfilDeBanda(gris, ancho, alto, yc, {
   detX0: 0,
   detX1: Math.round(ancho * 0.78),
@@ -77,6 +81,51 @@ El respaldo de `escaneo_barras.js` se ejecuta como máximo cada seis llamadas a
 texto y solo devuelve un texto cuando aparece en dos cuadros distintos. Un resultado de
 una sola banda o de un solo cuadro no se entrega. El texto sigue pasando por el validador
 de la guía (`[A-Za-z0-9-]{6,40}`) antes de llegar a la página.
+
+## Datos, sesgo y sobreajuste
+
+El entrenamiento combina la base sintética general, una ampliación sintética de
+desenfoque fuerte y perfiles reales de los dos videos de cámara:
+
+- Sintéticos: `32 000` perfiles de la base original y `16 000` de la base fuerte
+  (`sigma` hasta `8 px`, módulos de `0,95` a `3,6 px`, disco y movimiento mayores).
+- Reales: 64 pares del video anterior y 167 perfiles válidos del video nuevo
+  `2026-12-16 11-37-41.mp4` (filtrados con correlación perfil-plantilla `≥ 0,28`).
+  El modelo v3 de producción se entrenó con `32 000 + 16 000` sintéticos, los 64 pares
+  anteriores y 21 cuadros nuevos; se reservaron 5 cuadros nuevos y 3 500 sintéticos
+  para validación, con mejor pérdida `0,1682` y precisión de bits `0,9435`.
+- Se probó además un ajuste con los 167 perfiles nuevos (`modelo_restaurador_v6`):
+  la validación sintética apenas cambió (`0,1668`), pero perdió lecturas de perfiles
+  anteriores y se descartó para no sobreajustar al video nuevo.
+- Como control de no regresión se conservan los tres perfiles reales del video
+  anterior y se añadió un perfil real del video nuevo; `tests/test_restauracion_barras.py`
+  carga ambos modelos y exige los cuatro textos.
+
+Como referencia pública se añadió `scripts/restauracion/dataset_publico.py`, que
+descarga muestras de evaluación del dataset MIT [`123metro/barcode-datasets`](https://huggingface.co/datasets/123metro/barcode-datasets):
+Code128 renderizado con curvatura, pliegues y reflejos, con puntos de control y texto
+esperado. El README del dataset pide no entrenar con su conjunto `eval`; por eso se usa
+solo como banco externo de contraste y no se mezcla con el entrenamiento. Otras
+referencias públicas consultadas son [`mapo80/barcodes`](https://huggingface.co/datasets/mapo80/barcodes)
+(CC-BY-SA-4.0), la colección [`BenSouchet/barcode-datasets`](https://github.com/BenSouchet/barcode-datasets)
+y las imágenes de cámara de [ArteLab Medium Barcode 1D](https://artelab.dista.uninsubria.it/downloads/datasets/barcode/medium_barcode_1d/medium_barcode_1d.html).
+
+## Decodificación soft sobre la salida restaurada
+
+La binarización normal del lector sirve cuando la red reconstruye barras casi
+perfectas. Para cuadros con errores de borde se añadió un decodificador soft:
+estima el paso de módulo y el origen con la concentración de fases de los bordes
+(`0,5`), afina el origen contra el patrón de inicio y decodifica con programación
+dinámica sobre el checksum módulo 103 comparando la señal restaurada con los
+patrones Code128 suavizados por una PSF gaussiana de `0,8 px`. Cada hipótesis de
+longitud se puntúa por error cuadrático por píxel; solo se acepta un texto si el
+residuo es menor que `0,045`, además de cumplir el validador de guía y el checksum.
+
+El respaldo del visor ejecuta primero el modelo base y, si no obtiene una lectura
+fuerte, prueba el modelo v3. El indicador verde de «Mantén quieto» solo se enciende
+cuando hay un candidato pendiente y la escena está estable (`establePrevio` del
+promediador temporal); si la cámara se mueve vuelve a rojo. El respaldo usa el
+cuadro promediado cuando hay varios cuadros quietos.
 
 ## Validación
 
@@ -138,3 +187,20 @@ node --check app\static\js\restauracion_barras.js
 
 Los datos de video y los pares preparados no están versionados; el guion de
 `scripts/restauracion/README.md` explica cómo regenerarlos desde una captura local.
+
+
+### Video nuevo `2026-12-16 11-37-41.mp4`
+
+La fuente de cámara es 640×480 en `(618, 319)`. El perfil real de prueba se tomó del
+cuadro 42 (`yc = 224`, ventana de detección 0–500 px); el lector compuesto carga los
+dos modelos y decodifica `JTC000282490061`. En la QA real en Chromium sobre
+`/guarda/paquetes` con cámara simulada mostrando ese cuadro, la guía se leyó en
+**2,84 s**, el indicador verde se vio durante la confirmación y la consola quedó con
+**0 errores**. La captura está en
+[`docs/qa/escaneo-webcam-167/restauracion-v3-guia-frame42-390.png`](qa/escaneo-webcam-167/restauracion-v3-guia-frame42-390.png)
+y el registro en
+[`restauracion-v3-qa-chromium.json`](qa/escaneo-webcam-167/restauracion-v3-qa-chromium.json).
+El barrido automático con el modelo v3 y el decodificador soft leyó 14 de 17 cuadros
+muestreados entre los cuadros 39 y 55 (donde el código está completo y el modelo
+restaura con precisión suficiente); los cuadros muy degradados restantes siguen
+dependiendo de que el guardia acerque/estabilice la etiqueta.

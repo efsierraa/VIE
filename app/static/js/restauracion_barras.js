@@ -185,9 +185,403 @@
     return promesaCarga;
   }
 
+  let modelosCargados = null;
+  let promesaModelos = null;
+  async function cargarModelos(opciones = {}) {
+    if (modelosCargados) return modelosCargados;
+    if (promesaModelos) return promesaModelos;
+    const urls = opciones.urls || [
+      { urlMeta: "/static/modelo_restauracion.json", urlBin: "/static/modelo_restauracion.bin" },
+      { urlMeta: "/static/modelo_restauracion_v3.json", urlBin: "/static/modelo_restauracion_v3.bin" },
+    ];
+    promesaModelos = Promise.all(urls.map(async (u) => {
+      const r = await Promise.all([fetch(u.urlMeta), fetch(u.urlBin)]);
+      if (!r[0].ok || !r[1].ok) throw new Error("No se pudo cargar el modelo de restauración");
+      const meta = await r[0].json();
+      const buffer = await r[1].arrayBuffer();
+      return { meta, red: leerPesos(meta, buffer) };
+    })).then((modelos) => {
+      modelosCargados = modelos;
+      return modelos;
+    }).catch((err) => {
+      promesaModelos = null;
+      throw err;
+    });
+    return promesaModelos;
+  }
+
+  function crearRestauradorMultiple(modelos) {
+    const lista = Array.isArray(modelos) ? modelos : [modelos];
+    const restauradores = lista.map((m) => crearRestaurador(m));
+    function esFuerte(c) {
+      return c && (c.veces >= 20 || (c.resid !== undefined && c.resid < 0.045));
+    }
+    return {
+      cargarPerfil(perfil) {
+        let primero = null;
+        let respaldo = null;
+        for (const r of restauradores) {
+          const out = r.cargarPerfil(perfil);
+          if (!primero) primero = out;
+          if (out.candidatos.some(esFuerte)) return out;
+          if (!respaldo && out.candidatos.length) respaldo = out;
+        }
+        if (respaldo) return respaldo;
+        return primero || { restaurado: new Float32Array(perfil.length), candidatos: [], ranking: [] };
+      },
+      reiniciar() { for (const r of restauradores) r.reiniciar(); },
+    };
+  }
+
   function restaurarPerfil(modelo, perfil) {
     const normalizado = normalizar(perfil);
     return inferir(modelo.red, normalizado);
+  }
+
+
+  // --- Decodificación soft por máxima verosimilitud (Code128) ---
+  // Trata la salida restaurada como probabilidad de barra por píxel, ajusta la
+  // rejilla de módulos y decodifica con DP sobre el checksum módulo 103.
+  let bitsCode128Cache = null;
+  function bitsCode128(api) {
+    if (bitsCode128Cache) return bitsCode128Cache;
+    const texto = api.patronesCode128;
+    if (typeof texto !== "string" || texto.length < 106 * 6) return null;
+    const simbolos = [];
+    for (let v = 0; v < 106; v += 1) {
+      const bits = new Uint8Array(11);
+      let pos = 0;
+      for (let k = 0; k < 6; k += 1) {
+        const ancho = texto.charCodeAt(v * 6 + k) - 48;
+        if (k % 2 === 0) for (let j = 0; j < ancho; j += 1) bits[pos + j] = 1;
+        pos += ancho;
+      }
+      simbolos.push(bits);
+    }
+    const parada = new Uint8Array(13);
+    const anchosParada = [2, 3, 3, 1, 1, 1, 2];
+    let pos = 0;
+    for (let k = 0; k < 7; k += 1) {
+      if (k % 2 === 0) for (let j = 0; j < anchosParada[k]; j += 1) parada[pos + j] = 1;
+      pos += anchosParada[k];
+    }
+    bitsCode128Cache = { simbolos, parada };
+    return bitsCode128Cache;
+  }
+
+  const SIGMA_BASE_LECTURA = 0.8;
+  function tablaCostesSimbolo(r, xst, w, L, bitsLista, sigma = SIGMA_BASE_LECTURA) {
+    const i0 = Math.max(0, Math.floor(xst));
+    const i1 = Math.min(r.length, Math.ceil(xst + L * w));
+    const pLen = i1 - i0;
+    if (pLen < Math.max(4, Math.floor(w))) return null;
+    const obs = new Float32Array(pLen);
+    let obs2 = 0;
+    for (let p = 0; p < pLen; p += 1) {
+      const v = r[i0 + p];
+      obs[p] = v;
+      obs2 += v * v;
+    }
+    const mods = new Float32Array(L * pLen);
+    const dots = new Float32Array(L);
+    const gram = new Float32Array(L * L);
+    const invRaiz = 1 / (Math.SQRT2 * sigma);
+    for (let m = 0; m < L; m += 1) {
+      const l = xst + m * w;
+      const rr = l + w;
+      let dot = 0;
+      for (let p = 0; p < pLen; p += 1) {
+        const x = i0 + p + 0.5;
+        const v = 0.5 * (erf((rr - x) * invRaiz) - erf((l - x) * invRaiz));
+        mods[m * pLen + p] = v;
+        dot += v * obs[p];
+      }
+      dots[m] = dot;
+      for (let k = 0; k <= m; k += 1) {
+        let g = 0;
+        const offM = m * pLen;
+        const offK = k * pLen;
+        for (let p = 0; p < pLen; p += 1) g += mods[offM + p] * mods[offK + p];
+        gram[m * L + k] = g;
+        gram[k * L + m] = g;
+      }
+    }
+    if (!bitsLista || !bitsLista.length) return { obs2, dots, gram, L };
+    const costes = new Float32Array(bitsLista.length);
+    for (let v = 0; v < bitsLista.length; v += 1) {
+      const bits = bitsLista[v];
+      let lineal = 0;
+      let cuadratico = 0;
+      for (let m = 0; m < L; m += 1) {
+        if (!bits[m]) continue;
+        lineal += dots[m];
+        for (let k = 0; k < L; k += 1) {
+          if (bits[k]) cuadratico += gram[m * L + k];
+        }
+      }
+      costes[v] = obs2 - 2 * lineal + cuadratico;
+    }
+    return { costes };
+  }
+
+  function costoParada(r, xst, w, bitsParada) {
+    const L = 13;
+    const base = tablaCostesSimbolo(r, xst, w, L, null);
+    if (!base) return Infinity;
+    let lineal = 0;
+    let cuadratico = 0;
+    for (let m = 0; m < L; m += 1) {
+      if (!bitsParada[m]) continue;
+      lineal += base.dots[m];
+      for (let k = 0; k < L; k += 1) if (bitsParada[k]) cuadratico += base.gram[m * L + k];
+    }
+    return base.obs2 - 2 * lineal + cuadratico;
+  }
+
+  function costoSlot(r, xst, w, bitsLista) {
+    const tabla = tablaCostesSimbolo(r, xst, w, 11, bitsLista);
+    return tabla ? tabla.costes : null;
+  }
+
+  function transcribirYValidar(api, vals, validador) {
+    try {
+      const texto = api.transcribir(vals, validador);
+      return texto || null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function decodificarConGeometria(r, x0, w, nData, bits, api, validador) {
+    if (!(w > 0.5) || !(nData >= 1)) return null;
+    const totalMods = 11 * (nData + 2) + 13;
+    if (x0 < -1 || x0 + totalMods * w > r.length + 3) return null;
+    const tablas = [];
+    for (let j = 0; j < nData + 2; j += 1) {
+      const xst = x0 + j * 11 * w;
+      const t = costoSlot(r, xst, w, bits.simbolos);
+      if (!t) return null;
+      tablas.push(t);
+    }
+    const stopCost = costoParada(r, x0 + (nData + 2) * 11 * w, w, bits.parada);
+    if (!isFinite(stopCost)) return null;
+    let mejor = null;
+    for (const inicio of [103, 104, 105]) {
+      let coste = new Float64Array(103).fill(Infinity);
+      const parentV = new Int16Array(nData * 103).fill(-1);
+      const parentA = new Int16Array(nData * 103).fill(-1);
+      coste[inicio % 103] = tablas[0][inicio];
+      for (let i = 0; i < nData; i += 1) {
+        const cs = tablas[1 + i];
+        const siguiente = new Float64Array(103).fill(Infinity);
+        const base = i * 103;
+        for (let acc = 0; acc < 103; acc += 1) {
+          const c = coste[acc];
+          if (!isFinite(c)) continue;
+          for (let v = 0; v < 103; v += 1) {
+            const na = (acc + (i + 1) * v) % 103;
+            const nc = c + cs[v];
+            if (nc < siguiente[na]) {
+              siguiente[na] = nc;
+              parentV[base + na] = v;
+              parentA[base + na] = acc;
+            }
+          }
+        }
+        coste = siguiente;
+      }
+      const check = tablas[nData + 1];
+      for (let acc = 0; acc < 103; acc += 1) {
+        const c = coste[acc];
+        if (!isFinite(c)) continue;
+        const total = c + check[acc] + stopCost;
+        if (mejor && total >= mejor.costo) continue;
+        const hist = new Array(nData);
+        let actual = acc;
+        let completo = true;
+        for (let i = nData - 1; i >= 0; i -= 1) {
+          const v = parentV[i * 103 + actual];
+          if (v < 0) { completo = false; break; }
+          hist[i] = v;
+          actual = parentA[i * 103 + actual];
+        }
+        if (!completo) continue;
+        const vals = [inicio, ...hist, acc];
+        const texto = transcribirYValidar(api, vals, validador);
+        if (texto && (!mejor || total < mejor.costo)) mejor = { texto, costo: total };
+      }
+    }
+    return mejor;
+  }
+
+  function bordesPerfil(r) {
+    const e = [];
+    for (let x = 1; x < r.length; x += 1) {
+      const a = r[x - 1];
+      const b = r[x];
+      if ((a >= 0.5) !== (b >= 0.5)) {
+        const den = b - a;
+        const t = Math.abs(den) > 1e-6 ? (0.5 - a) / den : 0.5;
+        e.push(x - 1 + t);
+      }
+    }
+    return e;
+  }
+
+  function costeInicio(r, x0, w, bits) {
+    let mejor = Infinity;
+    const L = 11;
+    const i0 = Math.max(0, Math.floor(x0 - 2));
+    const i1 = Math.min(r.length, Math.ceil(x0 + L * w + 2));
+    const pLen = i1 - i0;
+    if (pLen < 5) return Infinity;
+    const obs = new Float32Array(pLen);
+    let obs2 = 0;
+    for (let p = 0; p < pLen; p += 1) { obs[p] = r[i0 + p]; obs2 += obs[p] * obs[p]; }
+    let base = null;
+    for (const v of [103, 104, 105]) {
+      const t = tablaCostesSimbolo(r, x0, w, L, null);
+      if (!t) return Infinity;
+      base = t;
+      // evaluar solo este patrón con la base ya calculada
+      let lineal = 0, cuadratico = 0;
+      const pattern = bits.simbolos[v];
+      for (let m = 0; m < L; m += 1) {
+        if (!pattern[m]) continue;
+        lineal += base.dots[m];
+        for (let k = 0; k < L; k += 1) if (pattern[k]) cuadratico += base.gram[m * L + k];
+      }
+      const c = Math.max(0, base.obs2 - 2 * lineal + cuadratico);
+      if (c < mejor) mejor = c;
+    }
+    return mejor;
+  }
+
+  function estimarGeometrias(r, bits) {
+    if (!r || r.length < 80) return null;
+    const altos = [];
+    for (let i = 0; i < r.length; i += 1) if (r[i] > 0.25) altos.push(i);
+    if (altos.length < 10) return null;
+    const clusters = [];
+    let ini = altos[0];
+    let prev = altos[0];
+    for (let k = 1; k < altos.length; k += 1) {
+      const x = altos[k];
+      if (x - prev > 24) { clusters.push([ini, prev]); ini = x; }
+      prev = x;
+    }
+    clusters.push([ini, prev]);
+    let cluster = clusters[0];
+    let mejorConteo = -1;
+    for (const cl of clusters) {
+      let n = 0;
+      for (let x = cl[0]; x <= cl[1]; x += 1) if (r[x] > 0.4) n += 1;
+      if (n > mejorConteo) { mejorConteo = n; cluster = cl; }
+    }
+    const a = cluster[0];
+    const b = cluster[1];
+    const edges = bordesPerfil(r).filter((x) => x >= a - 2 && x <= b + 3);
+    if (edges.length < 10) return null;
+    const concentracion = (w) => {
+      let c = 0, s = 0;
+      const k = 2 * Math.PI / w;
+      for (const e of edges) { c += Math.cos(k * e); s += Math.sin(k * e); }
+      return { rho: Math.hypot(c, s) / edges.length, ang: Math.atan2(s, c) };
+    };
+    let mejorW = 1.8;
+    let mejorRho = -1;
+    for (let w = 1.15; w <= 3.2; w += 0.004) {
+      const { rho } = concentracion(w);
+      if (rho > mejorRho) { mejorRho = rho; mejorW = w; }
+    }
+    const centro = mejorW;
+    for (let w = Math.max(1.1, centro - 0.01); w <= centro + 0.01; w += 0.00025) {
+      const { rho } = concentracion(w);
+      if (rho > mejorRho) { mejorRho = rho; mejorW = w; }
+    }
+    const { ang } = concentracion(mejorW);
+    let frac = ang / (2 * Math.PI);
+    frac -= Math.floor(frac);
+    let fase = frac * mejorW;
+    let k0 = Math.round((edges[0] - fase) / mejorW);
+    let xFase = fase + k0 * mejorW;
+    // Refinar x0 con el patrón de inicio, dentro de ±1.8 px del primer borde.
+    let x0 = xFase;
+    let mejorInicio = Infinity;
+    for (let dx = -1.8; dx <= 1.8 + 1e-9; dx += 0.06) {
+      const cand = edges[0] + dx;
+      if (cand < -1 || cand >= r.length) continue;
+      const c = costeInicio(r, cand, mejorW, bits);
+      if (c < mejorInicio) { mejorInicio = c; x0 = cand; }
+    }
+    const ultimo = edges[edges.length - 1];
+    const nEst = (ultimo - x0) / mejorW;
+    const candidatosN = [];
+    for (let nData = 1; nData <= 45; nData += 1) {
+      const N = 11 * (nData + 2) + 13;
+      candidatosN.push({ nData, N, dist: Math.abs(N - nEst) });
+    }
+    candidatosN.sort((p, q) => p.dist - q.dist);
+    return { x0, w: mejorW, rho: mejorRho, candidatos: candidatosN.slice(0, 2), a, b, edges };
+  }
+
+  function afinarYDecodificar(r, geom, bits, api, validador) {
+    let x0 = geom.x0;
+    let w = geom.w;
+    let pasoX = 0.34;
+    let pasoW = 0.0025;
+    let mejor = null;
+    let mejorN = geom.nData;
+    let mejorW = w;
+    const evaluar = (xx, ww, nData) => {
+      const res = decodificarConGeometria(r, xx, ww, nData, bits, api, validador);
+      if (!res) return null;
+      return { ...res, x0: xx, w: ww, nData };
+    };
+    let actual = evaluar(x0, w, geom.nData);
+    if (!actual) return null;
+    for (let ronda = 0; ronda < 3; ronda += 1) {
+      let mejorVecino = actual;
+      const vecinos = [
+        [x0 + pasoX, w], [x0 - pasoX, w], [x0, w + pasoW], [x0, w - pasoW],
+      ];
+      for (const [xx, ww] of vecinos) {
+        const cand = evaluar(xx, ww, geom.nData);
+        if (cand && cand.costo < mejorVecino.costo - 1e-6) mejorVecino = cand;
+      }
+      if (mejorVecino.costo < actual.costo - 1e-6) {
+        actual = mejorVecino;
+        x0 = actual.x0; w = actual.w;
+      } else {
+        pasoX /= 2;
+        pasoW /= 2;
+      }
+    }
+    return actual;
+  }
+
+  function decodificarPerfilGram(restaurado, api, validador) {
+    if (!api || typeof api.transcribir !== "function") return null;
+    const bits = bitsCode128(api);
+    if (!bits) return null;
+    const geom = estimarGeometrias(restaurado, bits);
+    if (!geom || !geom.candidatos.length) return null;
+    let mejor = null;
+    for (const c of geom.candidatos) {
+      const res = afinarYDecodificar(restaurado, {
+        x0: geom.x0, w: geom.w, nData: c.nData,
+      }, bits, api, validador);
+      if (!res) continue;
+      const N = 11 * (c.nData + 2) + 13;
+      const resid = res.costo / (N * res.w);
+      if (!mejor || resid < mejor.resid) {
+        mejor = { ...res, resid, N };
+      }
+    }
+    if (!mejor) return null;
+    // Un texto soft solo se acepta si la reconstrucción es muy buena.
+    if (mejor.resid > 0.045) return null;
+    return mejor;
   }
 
   function crearRestaurador(modelo) {
@@ -222,6 +616,14 @@
             }
           }
         }
+      }
+      const blando = decodificarPerfilGram(restaurado, api, (texto) => patronGuia.test(texto));
+      if (blando && blando.texto && patronGuia.test(blando.texto)) {
+        const previo = encontrados.get(blando.texto) || { texto: blando.texto, veces: 0, costo: Infinity };
+        previo.veces = Math.max(previo.veces, 6);
+        previo.costo = Math.min(previo.costo, blando.resid);
+        previo.resid = blando.resid;
+        encontrados.set(blando.texto, previo);
       }
       return Array.from(encontrados.values());
     }
@@ -445,7 +847,7 @@
 
   function bandasConDesplazamiento(gris, W, H, opciones = {}) {
     const top = opciones.maxBandas ?? 2;
-    const offsets = opciones.desplazamientos ?? [0, -12, 12, -6, 6];
+    const offsets = opciones.desplazamientos ?? [0, -6, 6, -12, 12];
     const bandas = puntajeFilas(gris, W, H).slice(0, top);
     const out = [];
     for (const b of bandas) {
@@ -476,8 +878,10 @@
 
   const api = {
     cargarModelo,
+    cargarModelos,
     restaurarPerfil,
     crearRestaurador,
+    crearRestauradorMultiple,
     inferir,
     normalizar,
     puntajeFilas,
@@ -485,6 +889,8 @@
     procesarCuadro,
     reducirCuadroGris,
     bandasConDesplazamiento,
+    decodificarPerfilGram,
+    estimarGeometrias,
     _privado: { leerPesos, erf, geluEnSitio, conv1d, maxPool2, up2, concatenar },
   };
   if (typeof window !== "undefined") window.RestauracionBarras = api;
