@@ -126,7 +126,9 @@ sostener la etiqueta: el lector exige 600 ms de lectura estable antes de confirm
 guía, y mientras tanto el marco del visor también se pone verde. Los visores de visitas
 y paquetes leen QR y códigos de barras. Detalle en
 [docs/escaneo-barras.md](docs/escaneo-barras.md) y
-[docs/restauracion-barras.md](docs/restauracion-barras.md).
+[docs/restauracion-barras.md](docs/restauracion-barras.md). El dataset versionado de
+perfiles reales, sintéticos y muestra pública de contraste, con manifiesto y validador,
+está en [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
 
 1. Llega un paquete. El **guarda** empieza en **Escanea la guía**, la primera tarjeta de
    `/guarda/paquetes`. Escanea el **código de barras** de la etiqueta (Code128, EAN-13 o

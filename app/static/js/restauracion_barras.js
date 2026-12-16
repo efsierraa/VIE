@@ -192,7 +192,7 @@
     if (promesaModelos) return promesaModelos;
     const urls = opciones.urls || [
       { urlMeta: "/static/modelo_restauracion.json", urlBin: "/static/modelo_restauracion.bin" },
-      { urlMeta: "/static/modelo_restauracion_v3.json", urlBin: "/static/modelo_restauracion_v3.bin" },
+      { urlMeta: "/static/modelo_restauracion_v8.json", urlBin: "/static/modelo_restauracion_v8.bin" },
     ];
     promesaModelos = Promise.all(urls.map(async (u) => {
       const r = await Promise.all([fetch(u.urlMeta), fetch(u.urlBin)]);
@@ -265,7 +265,10 @@
       if (k % 2 === 0) for (let j = 0; j < anchosParada[k]; j += 1) parada[pos + j] = 1;
       pos += anchosParada[k];
     }
-    bitsCode128Cache = { simbolos, parada };
+    const guia = [];
+    for (const ch of "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-") guia.push(ch.charCodeAt(0) - 32);
+    guia.sort((a, b) => a - b);
+    bitsCode128Cache = { simbolos, parada, guia };
     return bitsCode128Cache;
   }
 
@@ -352,7 +355,7 @@
     }
   }
 
-  function decodificarConGeometria(r, x0, w, nData, bits, api, validador) {
+  function decodificarConGeometria(r, x0, w, nData, bits, api, validador, opciones = {}) {
     if (!(w > 0.5) || !(nData >= 1)) return null;
     const totalMods = 11 * (nData + 2) + 13;
     if (x0 < -1 || x0 + totalMods * w > r.length + 3) return null;
@@ -365,8 +368,10 @@
     }
     const stopCost = costoParada(r, x0 + (nData + 2) * 11 * w, w, bits.parada);
     if (!isFinite(stopCost)) return null;
+    const simbolos = opciones.simbolos || null;
+    const inicios = opciones.inicios || [103, 104, 105];
     let mejor = null;
-    for (const inicio of [103, 104, 105]) {
+    for (const inicio of inicios) {
       let coste = new Float64Array(103).fill(Infinity);
       const parentV = new Int16Array(nData * 103).fill(-1);
       const parentA = new Int16Array(nData * 103).fill(-1);
@@ -378,13 +383,26 @@
         for (let acc = 0; acc < 103; acc += 1) {
           const c = coste[acc];
           if (!isFinite(c)) continue;
-          for (let v = 0; v < 103; v += 1) {
-            const na = (acc + (i + 1) * v) % 103;
-            const nc = c + cs[v];
-            if (nc < siguiente[na]) {
-              siguiente[na] = nc;
-              parentV[base + na] = v;
-              parentA[base + na] = acc;
+          if (simbolos) {
+            for (let k = 0; k < simbolos.length; k += 1) {
+              const v = simbolos[k];
+              const na = (acc + (i + 1) * v) % 103;
+              const nc = c + cs[v];
+              if (nc < siguiente[na]) {
+                siguiente[na] = nc;
+                parentV[base + na] = v;
+                parentA[base + na] = acc;
+              }
+            }
+          } else {
+            for (let v = 0; v < 103; v += 1) {
+              const na = (acc + (i + 1) * v) % 103;
+              const nc = c + cs[v];
+              if (nc < siguiente[na]) {
+                siguiente[na] = nc;
+                parentV[base + na] = v;
+                parentA[base + na] = acc;
+              }
             }
           }
         }
@@ -525,28 +543,42 @@
     return { x0, w: mejorW, rho: mejorRho, candidatos: candidatosN.slice(0, 2), a, b, edges };
   }
 
-  function afinarYDecodificar(r, geom, bits, api, validador) {
-    let x0 = geom.x0;
-    let w = geom.w;
-    let pasoX = 0.34;
-    let pasoW = 0.0025;
-    let mejor = null;
-    let mejorN = geom.nData;
-    let mejorW = w;
-    const evaluar = (xx, ww, nData) => {
-      const res = decodificarConGeometria(r, xx, ww, nData, bits, api, validador);
+  function afinarYDecodificar(r, geom, bits, api, validador, opciones = {}) {
+    const nData = geom.nData;
+    const evaluar = (xx, ww) => {
+      const res = decodificarConGeometria(r, xx, ww, nData, bits, api, validador, opciones);
       if (!res) return null;
       return { ...res, x0: xx, w: ww, nData };
     };
-    let actual = evaluar(x0, w, geom.nData);
+    let actual = evaluar(geom.x0, geom.w);
     if (!actual) return null;
+    // Búsqueda gruesa de x0: el primer borde restaurado puede estar corrido
+    // varios píxeles si la red no reconstruyó bien la primera barra.
+    let mejorX = actual;
+    for (let dx = -2.5; dx <= 2.51; dx += 0.5) {
+      if (Math.abs(dx) < 1e-6) continue;
+      const cand = evaluar(geom.x0 + dx, geom.w);
+      if (cand && cand.costo < mejorX.costo - 1e-6) mejorX = cand;
+    }
+    actual = mejorX;
+    // Búsqueda de anchura de módulo alrededor de la estimación por fases.
+    let mejorW = actual;
+    for (const dw of [-0.006, -0.003, 0.003, 0.006]) {
+      const cand = evaluar(actual.x0, geom.w + dw);
+      if (cand && cand.costo < mejorW.costo - 1e-6) mejorW = cand;
+    }
+    actual = mejorW;
+    let x0 = actual.x0;
+    let w = actual.w;
+    let pasoX = 0.34;
+    let pasoW = 0.0025;
     for (let ronda = 0; ronda < 3; ronda += 1) {
       let mejorVecino = actual;
       const vecinos = [
         [x0 + pasoX, w], [x0 - pasoX, w], [x0, w + pasoW], [x0, w - pasoW],
       ];
       for (const [xx, ww] of vecinos) {
-        const cand = evaluar(xx, ww, geom.nData);
+        const cand = evaluar(xx, ww);
         if (cand && cand.costo < mejorVecino.costo - 1e-6) mejorVecino = cand;
       }
       if (mejorVecino.costo < actual.costo - 1e-6) {
@@ -560,27 +592,37 @@
     return actual;
   }
 
-  function decodificarPerfilGram(restaurado, api, validador) {
+  function decodificarPerfilGram(restaurado, api, validador, opciones = {}) {
     if (!api || typeof api.transcribir !== "function") return null;
     const bits = bitsCode128(api);
     if (!bits) return null;
     const geom = estimarGeometrias(restaurado, bits);
     if (!geom || !geom.candidatos.length) return null;
-    let mejor = null;
-    for (const c of geom.candidatos) {
-      const res = afinarYDecodificar(restaurado, {
-        x0: geom.x0, w: geom.w, nData: c.nData,
-      }, bits, api, validador);
-      if (!res) continue;
-      const N = 11 * (c.nData + 2) + 13;
-      const resid = res.costo / (N * res.w);
-      if (!mejor || resid < mejor.resid) {
-        mejor = { ...res, resid, N };
+    const umbral = opciones.umbral ?? 0.048;
+    const intentar = (opcionesDp) => {
+      let encontrado = null;
+      for (const c of geom.candidatos) {
+        const res = afinarYDecodificar(restaurado, {
+          x0: geom.x0, w: geom.w, nData: c.nData,
+        }, bits, api, validador, opcionesDp);
+        if (!res) continue;
+        const N = 11 * (c.nData + 2) + 13;
+        const resid = res.costo / (N * res.w);
+        if (!encontrado || resid < encontrado.resid) {
+          encontrado = { ...res, resid, N };
+        }
+        if (resid <= 0.04) break;
       }
+      return encontrado;
+    };
+    let mejor = intentar({ simbolos: bits.guia, inicios: [104] });
+    if (!mejor || mejor.resid > umbral) {
+      const general = intentar({});
+      if (general && (!mejor || general.resid < mejor.resid)) mejor = general;
     }
     if (!mejor) return null;
     // Un texto soft solo se acepta si la reconstrucción es muy buena.
-    if (mejor.resid > 0.045) return null;
+    if (mejor.resid > umbral) return null;
     return mejor;
   }
 
@@ -891,7 +933,7 @@
     bandasConDesplazamiento,
     decodificarPerfilGram,
     estimarGeometrias,
-    _privado: { leerPesos, erf, geluEnSitio, conv1d, maxPool2, up2, concatenar },
+    _privado: { leerPesos, erf, geluEnSitio, conv1d, maxPool2, up2, concatenar, bitsCode128, decodificarConGeometria },
   };
   if (typeof window !== "undefined") window.RestauracionBarras = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

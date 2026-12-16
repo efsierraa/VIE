@@ -270,3 +270,26 @@ lector compuesto conserva el modelo base para no perder los tres casos anteriore
 - El dataset público Code128 MIT `123metro/barcode-datasets` quedó incorporado como
   fuente externa opcional mediante `scripts/restauracion/dataset_publico.py`; no se
   mezcla con entrenamiento porque su README pide reservar `eval`.
+
+
+## Video principal 2026-12-16 14-39-59.mp4 y modelo v8
+
+El video principal tiene 30,50 s, fuente de cámara `640×480` en `(618, 319)` y las tres
+guías en orden: `48751783997`, `JTC000272949224` y `JTC000282490061`. La curaduría
+robusta de perfiles, el dataset versionado y los splits quedaron en
+`datasets/escaneo-guias/`.
+
+`restauracion-v8-qa-chromium.json` registra la QA real en Chromium 159 de
+`/guarda/paquetes` con cámara simulada mostrando cuadros del video principal:
+
+| Cuadro | Guía leída | Tiempo | Verde visto |
+|---|---|---|---:|
+| 160 | `JTC000272949224` | 1,84 s | sí |
+| 240 | `JTC000282490061` | 2,16 s | sí |
+
+Errores de consola: `0`. Capturas:
+[`restauracion-v8-guia-frame160-390.png`](restauracion-v8-guia-frame160-390.png) y
+[`restauracion-v8-guia-frame240-390.png`](restauracion-v8-guia-frame240-390.png).
+`tests/test_restauracion_barras.py` exige los tres perfiles del cuadro principal
+(cuadros 38, 160 y 240) además de los tres casos históricos y el perfil de
+`2026-12-16 11-37-41.mp4`.

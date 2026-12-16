@@ -47,7 +47,7 @@ de Code128 B en la misma rejilla.
 | Archivo | Papel |
 |---|---|
 | `app/static/modelo_restauracion.json` / `.bin` | Modelo base de 517 009 pesos; resuelve los tres casos del video anterior |
-| `app/static/modelo_restauracion_v3.json` / `.bin` | Modelo reentrenado con desenfoque fuerte y los 167 perfiles válidos del video nuevo |
+| `app/static/modelo_restauracion_v8.json` / `.bin` | Modelo entrenado con el dataset versionado de perfiles reales de los tres videos, sintéticos fuertes y augmentation |
 | `app/static/js/restauracion_barras.js` | Inferencia 1D, extracción de perfiles por banda, reducción de cuadros y API pública |
 | `app/static/js/escaneo_barras.js` | Respaldo dentro de `crearLector`: se activa cuando la lectura normal no encuentra candidato |
 | `scripts/restauracion/` | Generador sintético, modelo de PyTorch, entrenamiento y exportador al navegador |
@@ -89,14 +89,16 @@ desenfoque fuerte y perfiles reales de los dos videos de cámara:
 
 - Sintéticos: `32 000` perfiles de la base original y `16 000` de la base fuerte
   (`sigma` hasta `8 px`, módulos de `0,95` a `3,6 px`, disco y movimiento mayores).
-- Reales: 64 pares del video anterior y 167 perfiles válidos del video nuevo
-  `2026-12-16 11-37-41.mp4` (filtrados con correlación perfil-plantilla `≥ 0,28`).
-  El modelo v3 de producción se entrenó con `32 000 + 16 000` sintéticos, los 64 pares
-  anteriores y 21 cuadros nuevos; se reservaron 5 cuadros nuevos y 3 500 sintéticos
-  para validación, con mejor pérdida `0,1682` y precisión de bits `0,9435`.
-- Se probó además un ajuste con los 167 perfiles nuevos (`modelo_restaurador_v6`):
-  la validación sintética apenas cambió (`0,1668`), pero perdió lecturas de perfiles
-  anteriores y se descartó para no sobreajustar al video nuevo.
+- El dataset versionado vive en [`datasets/escaneo-guias/`](../datasets/escaneo-guias/README.md):
+  `91` perfiles reales curados de los tres videos con splits `67 train / 15 val / 9 test`,
+  `3` cuadros cámara de muestra, `128` perfiles sintéticos reproducibles y una muestra
+  pública MIT con su manifiesto. El validador y las pruebas detectan cambios de hashes,
+  fuga entre splits o una muestra sintética no reproducible.
+- El modelo v8 parte de la familia v3/v7 y se ajusta con los `48 000` sintéticos, los
+  perfiles reales de `train` y augmentation solo de entrenamiento (96 copias con
+  desplazamiento, escala `0.92–1.08`, ruido, desenfoque leve y contraste). La
+  validación real no se aumenta; el checkpoint se elige por la suma de pérdida real y
+  sintética para no premiar memoria del conjunto de entrenamiento.
 - Como control de no regresión se conservan los tres perfiles reales del video
   anterior y se añadió un perfil real del video nuevo; `tests/test_restauracion_barras.py`
   carga ambos modelos y exige los cuatro textos.
@@ -122,7 +124,7 @@ longitud se puntúa por error cuadrático por píxel; solo se acepta un texto si
 residuo es menor que `0,045`, además de cumplir el validador de guía y el checksum.
 
 El respaldo del visor ejecuta primero el modelo base y, si no obtiene una lectura
-fuerte, prueba el modelo v3. El indicador verde de «Mantén quieto» solo se enciende
+fuerte, prueba el modelo v8. El indicador verde de «Mantén quieto» solo se enciende
 cuando hay un candidato pendiente y la escena está estable (`establePrevio` del
 promediador temporal); si la cámara se mueve vuelve a rojo. El respaldo usa el
 cuadro promediado cuando hay varios cuadros quietos.
@@ -188,6 +190,24 @@ node --check app\static\js\restauracion_barras.js
 Los datos de video y los pares preparados no están versionados; el guion de
 `scripts/restauracion/README.md` explica cómo regenerarlos desde una captura local.
 
+
+### Video principal `2026-12-16 14-39-59.mp4`
+
+El video principal contiene las tres guías. Con el modelo v8 y el decodificador soft
+restringido al alfabeto de guías (mayúsculas, dígitos y guion; el decodificador general
+queda como respaldo) se leen las tres en la QA real de Chromium sobre
+`/guarda/paquetes` con cámara simulada `640×480`:
+
+| Cuadro | Guía | Tiempo | Verde visto |
+|---|---|---|---:|
+| 160 | `JTC000272949224` | 1,84 s | sí |
+| 240 | `JTC000282490061` | 2,16 s | sí |
+
+Errores de consola: `0`. Evidencia:
+[`restauracion-v8-qa-chromium.json`](qa/escaneo-webcam-167/restauracion-v8-qa-chromium.json)
+y capturas `restauracion-v8-guia-frame160-390.png` y
+`restauracion-v8-guia-frame240-390.png`. La prueba automatizada exige además los tres
+perfiles del video principal y los tres casos históricos.
 
 ### Video nuevo `2026-12-16 11-37-41.mp4`
 
