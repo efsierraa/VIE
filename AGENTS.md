@@ -198,3 +198,11 @@ modificado; no autoriza un refactor masivo del frontend existente.
 
 La CSP de `app/main.py` prohíbe scripts inline: todo JS va en un archivo servido
 desde `/static` y se enlaza con `estatico()`.
+
+
+## Bitácora de experimentos
+
+Todo intento de datos, modelo o decodificador se registra en
+`docs/experimentos-restauracion.md`: commit, dataset, referencia, adaptación, métricas y
+decisión. La bitácora se actualiza en cada intento y el intento debe tener su propio
+commit de código, datos o modelo antes de cerrarse; los fracasos también se registran.

@@ -1,5 +1,8 @@
 # Restauración 1D de códigos de barras borrosos
 
+La bitácora de intentos, commits, modelos, adaptaciones, métricas y decisiones de este
+frente está en [`experimentos-restauracion.md`](experimentos-restauracion.md).
+
 El lector de guías de `/guarda/paquetes` y los visores de pases y paquetes usan este
 respaldo cuando la captura de la webcam llega demasiado borrosa para la binarización
 normal. El objetivo es leer la etiqueta con la cámara quieta y a su resolución habitual:
