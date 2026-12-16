@@ -25,7 +25,10 @@ function mostrarPase(j) {
     aviso.hidden = false;
   }
   const qr = document.getElementById("qr-img");
-  if (qr) qr.src = j.qr_data_uri;
+  if (qr) {
+    qr.src = j.qr_data_uri;
+    aplicarFormatoCodigoImg(qr, j.formato_codigo);
+  }
   const token = document.getElementById("token");
   if (token) token.textContent = j.token;
   const corto = document.getElementById("short-code");

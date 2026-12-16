@@ -25,11 +25,11 @@
       {% if item.p.description %}<span>{{ item.p.description }}</span>{% endif %}
       <small>En portería desde {{ item.p.created_at|dt }}</small>
     </div>
-    <button class="small" data-pkgqr="{{ item.p.uuid }}">Ver QR</button>
+    <button class="small" data-pkgqr="{{ item.p.uuid }}">Ver código</button>
   </div>
-  {% if item.qr %}<img id="pkgqr-{{ item.p.uuid }}" src="{{ item.qr }}" class="pkg-qr hidden" alt="QR del paquete">{% endif %}
+  {% if item.qr %}<img id="pkgqr-{{ item.p.uuid }}" src="{{ item.qr }}" class="pkg-qr hidden{% if item.formato == 'barras' %} formato-barras{% endif %}" alt="Código del paquete">{% endif %}
   {% endif %}{% endfor %}
-  <p class="hint">Muestra el QR en portería o da el código corto. El guarda verá la foto para encontrar tu paquete.</p>
+  <p class="hint">Muestra el código en portería o da el código corto. El guarda verá la foto para encontrar tu paquete.</p>
 </section>
 {% endif %}
 
@@ -47,7 +47,7 @@
       <span class="campo-ayuda" id="residente-celular-ayuda">Obligatorio para enviar el pase; debe ser un móvil con WhatsApp.</span>
     </label>
     {{ campo_rol_visitante("rol-visita", "rol-visita-otro") }}
-    <label>Vigencia del QR
+    <label>Vigencia del código
       <select name="hours">
         <option value="2">2 horas</option>
         <option value="4">4 horas</option>
@@ -60,8 +60,8 @@
         <option value="720">30 días</option>
       </select>
     </label>
-    <p class="hint">Si nadie marca la salida, se marca automáticamente al vencer el QR.</p>
-    <button type="submit">Generar QR</button>
+    <p class="hint">Si nadie marca la salida, se marca automáticamente al vencer.</p>
+    <button type="submit">Generar código</button>
   </form>
 </section>
 
@@ -69,9 +69,9 @@
   <button type="button" class="cerrar-tarjeta" data-cerrar="result" aria-label="Cerrar">✕</button>
   <h3>Pase listo para enviar</h3>
   <p id="result-aviso" class="alert ok" role="status" aria-live="polite" aria-atomic="true" hidden></p>
-  <div class="qr-box"><img id="qr-img" alt="QR de ingreso"></div>
+  <div class="qr-box"><img id="qr-img" alt="Código de ingreso"></div>
   <p class="hint" id="pase-nota"></p>
-  <p class="hint">El QR es de un solo uso. El guarda lo escanea a la entrada y, si quiere, marca la salida.</p>
+  <p class="hint">El código es de un solo uso. El guarda lo escanea a la entrada y, si quiere, marca la salida.</p>
   <p class="short-code">Código para portería: <strong id="short-code"></strong></p>
   <details>
     <summary>Código largo (por si la imagen no carga)</summary>
@@ -79,7 +79,7 @@
   </details>
   <div class="row">
     <button id="btn-wa" type="button">Enviar por WhatsApp</button>
-    <a id="btn-download" class="button" download="pase-vie.png">Descargar QR</a>
+    <a id="btn-download" class="button" download="pase-vie.png">Descargar código</a>
   </div>
 </section>
 
@@ -100,7 +100,7 @@
         <td>{{ v.expires_at|dt }}</td>
         <td>
           {% if v.status in ("pendiente", "dentro") %}
-          <button class="small" data-verqr="{{ v.uuid }}">Ver QR</button>
+          <button class="small" data-verqr="{{ v.uuid }}">Ver código</button>
           {% endif %}
           {% if v.status == "pendiente" %}
           <button class="small danger" data-cancel="{{ v.uuid }}">Cancelar</button>

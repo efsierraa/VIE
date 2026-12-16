@@ -1,11 +1,13 @@
-# QA: lector de guías con webcam estándar y tipo de código global (issue #167)
+# QA: lector de guías con webcam estándar y formato de códigos generados
 
 Comprobación del lector de guías con condiciones de webcam de portería (Logitech Brio
-100) y del selector global **QR / código de barras / ambos** en los tres visores. La
-implementación está en `app/static/js/escaneo_barras.js`, `app/static/js/porteria.js`,
-`app/static/js/guarda_paquetes.js`, `app/static/js/guarda_ingresos.js` y
-`app/static/js/escaneo_barras.js`; la documentación de producto está en
-[`docs/escaneo-barras.md`](../../escaneo-barras.md) y
+100) y del formato de códigos generados por usuario (**QR** o **código de barras**) para
+pases de visita y reclamos de paquete. La implementación está en
+`app/static/js/escaneo_barras.js`, `app/static/js/porteria.js`,
+`app/static/js/guarda_paquetes.js`, `app/static/js/guarda_ingresos.js`,
+`app/codigos.py` y `app/routers/api.py`; la documentación de producto está en
+[`docs/escaneo-barras.md`](../../escaneo-barras.md),
+[`docs/codigos-generados.md`](../../codigos-generados.md) y
 [`docs/configuracion-camara.md`](../../configuracion-camara.md).
 
 Fecha: 2026-12-15. La QA no modificó archivos rastreados durante la ejecución.
@@ -56,7 +58,7 @@ especular, perspectiva, movimiento y posiciones fuera del recorte central. El bu
 | Versión | Leídas | Falsas | ms/vuelta prom. / peor | Nota |
 |---|---|---|---|---|
 | Línea base `main` 7ee46c4 | 9/25 (36 %) | 4 | 20,1 / 48,1 | 24 filas, un recorte, sin subpíxel |
-| Lector nuevo | 23/25 (92 %) | 0 | 16,8 / 30,7 | consenso, verificación, subpíxel, promedio, enfoque, 180°/90° |
+| Versión final | 23/25 (92 %) | 0 | 16,8 / 32,8 | consenso, verificación, subpíxel, promedio, enfoque, 180°/90° |
 | Límite restante 1 | no lee | — | — | `muyborrosa_b`: blur 2,6 px sobre módulo de 4,1 px |
 | Límite restante 2 | no lee | — | — | `mov_b`: barrido horizontal de 9 px |
 
@@ -67,14 +69,16 @@ están en `ignored/research167/` (material de trabajo no rastreado).
 
 - App local en `http://127.0.0.1:8130` con `VIE_DATABASE_URL=sqlite:///./ignored/qa167/vie_qa_167.db`
   (copia de `vie_qa.db`), `VIE_SECRET=qa-167-secret`, `VIE_ENFORCE_ADMIN_2FA=0`,
-  `VIE_COOKIE_SECURE=0`, `VIE_RATE_LIMIT=0`.
+  `VIE_COOKIE_SECURE=0`, `VIE_RATE_LIMIT=0`. La base de la copia se migró al arrancar:
+  recibió la columna `users.formato_codigo` con valor `qr` por defecto.
 - Navegador: **HeadlessChrome 159.0.8154.59** en Windows, controlado por CDP en el
   puerto 9352, perfil propio `ignored/qa167/chrome-perfil-qa`, `deviceScaleFactor: 1`.
   Viewports 390×844 y 1100×900 CSS px. En este Chrome `'BarcodeDetector' in window` es
   `false`, así que el lector usó su respaldo Code128 propio.
 - Sesión: conjunto `norte`, usuario `guarda_norte` (clave `clave123`), login real por
   `/login`. Clics con `Input.dispatchMouseEvent` de CDP sobre las coordenadas reales de
-  los botones.
+  los botones. Las peticiones al CDN de `html5-qrcode` se sirvieron en la QA desde la
+  copia local del mismo archivo para no depender de la red.
 - Registro completo de medidas en [`resultados.json`](resultados.json). El recorrido está
   en `ignored/qa167/run_qa.py`.
 - Errores de consola y excepciones al final del recorrido: `0`.
@@ -85,11 +89,12 @@ están en `ignored/research167/` (material de trabajo no rastreado).
 
 - Chromium con la app FastAPI real y la copia de la base QA; login real.
 - HTML, CSS y JavaScript de producción, incluidos `escaneo_barras.js`, `porteria.js`,
-  los tres visores y el diálogo de configuración.
-- DOM, atributos `data-*`, estilos calculados, `getBoundingClientRect`, `getUserMedia` y
-  `applyConstraints` observados en el navegador.
+  los tres visores, `/cuenta` y la migración de base.
+- DOM, atributos `data-*`, estilos calculados, `getUserMedia` y `applyConstraints`
+  observados en el navegador; `PATCH /api/perfil` y la generación real del pase con el
+  generador de `app/codigos.py`.
 - Decodificación real de los fotogramas de la guía `JTC000282490061` y de los códigos
-  de barras/QR con los tokens firmados de la base QA.
+  de barras/QR con los tokens y códigos cortos de la base QA.
 - Capturas PNG 1:1 del viewport con `Page.captureScreenshot`.
 
 **Simulado:**
@@ -104,55 +109,44 @@ están en `ignored/research167/` (material de trabajo no rastreado).
 - No hubo cámara física en esta pasada de QA; las condiciones de la webcam salen del
   video aportado y de las especificaciones de la Brio 100.
 
-### Configuración de cámara
+### Mi perfil: formato de códigos generados
 
 | Comprobación | Resultado |
 |---|---|
-| Opciones del grupo **Tipo de código para los visores** | `ambos` (marcada por defecto), `barras`, `qr` |
-| Guardar `barras` y cerrar el diálogo | `localStorage.vie_tipo_codigo = "barras"`, diálogo cerrado |
-| Captura móvil | [`ajustes-camara-390.png`](ajustes-camara-390.png) |
-| Captura escritorio | [`ajustes-camara-1100.png`](ajustes-camara-1100.png) |
+| Opciones del grupo **Formato de los códigos que genero** | `qr` (marcada por defecto), `barras` |
+| Guardar `barras` desde la pantalla | Aviso «Formato guardado: código de barras.» |
+| Recargar `/cuenta` | La opción `barras` sigue marcada (preferencia en la base) |
+| Generar una entrada manual con la preferencia `barras` | `formato_codigo = "barras"`, imagen PNG devuelta, código corto `2WYF8N` |
+| Captura móvil | [`cuenta-formato-390.png`](cuenta-formato-390.png) |
+| Captura escritorio | [`cuenta-formato-1100.png`](cuenta-formato-1100.png) |
 
-### Visor de guías
+La generación de códigos de barras para visitas y paquetes, su decodificación con el
+lector propio y el rechazo de timestamps viejos o futuros se verifican en
+`tests/test_codigos_generados.py`.
 
-La cámara de ensayo mostró `guia-1x.jpg` (1200×1600) en el momento de abrir el visor.
-El indicador verde se observó antes de entregar la guía.
+### Visor de guías (sin selector de modo)
 
-| Modo | Guía leída | Tiempo hasta leer | Indicador verde | Errores |
-|---|---|---|---|---|
-| `barras`, móvil | `JTC000282490061` | 0,95 s | sí, a los 0,20 s | 0 |
-| `barras`, escritorio | `JTC000282490061` | leyó | sí | 0 |
-| `ambos` (por defecto) | `JTC000282490061` | 0,90 s | sí, a los 0,20 s | 0 |
-| `qr` con QR que contiene la guía | `JTC000282490061` | 0,06 s | no aplica (QR inmediato) | 0 |
-
-Medidas del estado verde en el viewport móvil:
-
-- Indicador: fondo `rgb(27, 94, 32)`, texto blanco «Mantén quieto», caja en
-  `left 57,5`, `top 489,5`, `130,2 × 26,3 px`, por encima del marco (marco del visor en
-  `top 431,1`, altura `412 px`, inset superior 22 % → borde superior del marco ~`521,7`).
-- Marco de guía: borde `3 px` color `rgb(67, 160, 71)`.
-- Máscara exterior: `box-shadow: rgba(0, 0, 0, 0.28) 0 0 0 999px`.
-
-Capturas: [`guia-barras-verde-390.png`](guia-barras-verde-390.png),
-[`guia-barras-escritorio-verde-1100.png`](guia-barras-escritorio-verde-1100.png),
-[`guia-barras-leido-390.png`](guia-barras-leido-390.png),
-[`guia-ambos-verde-390.png`](guia-ambos-verde-390.png),
-[`guia-ambos-leido-390.png`](guia-ambos-leido-390.png).
-
-### Zoom digital de la guía
-
-Modo `ambos` (por defecto). La imagen se ocultó hasta dejar el nivel de zoom aplicado, y
-luego se mostró; el tiempo se mide desde que aparece la imagen.
+La cámara de ensayo mostró `guia-1x.jpg` (1200×1600) al abrir el visor. El indicador
+verde se observó antes de entregar la guía. El visor lee siempre igual; ya no tiene un
+modo de código configurable.
 
 | Nivel | Encuadre de la cámara | Guía leída | Tiempo | Verde |
 |---|---|---|---|---|
-| `1×` | foto completa | `JTC000282490061` | 0,90 s | 0,16 s |
-| `1,5×` | foto completa | `JTC000282490061` | 0,90 s | 0,35 s |
-| `2×` | foto completa | `JTC000282490061` | 0,87 s | 0,18 s |
-| `3×` | foto centrada y alejada a 0,75× alrededor de la guía | `JTC000282490061` | 0,78 s | 0,21 s |
+| `1×` | foto completa | `JTC000282490061` | 0,89 s | 0,15 s |
+| `1,5×` | foto completa | `JTC000282490061` | 0,89 s | 0,31 s |
+| `2×` | foto completa | `JTC000282490061` | 0,91 s | 0,18 s |
+| `3×` | foto centrada y alejada a 0,75× alrededor de la guía | `JTC000282490061` | 0,74 s | 0,17 s |
+
+En escritorio (1100×900) la guía también se leyó con verde (0,96 s). Medidas del estado
+verde en el viewport móvil: fondo `rgb(27, 94, 32)`, texto blanco «Mantén quieto», marco
+de `3 px` color `rgb(67, 160, 71)`, máscara exterior `rgba(0, 0, 0, 0.28) 0 0 0 999px`.
+El indicador queda por encima del marco.
 
 La captura del nivel `3×` verde está en
-[`zoom-3_centrada075-verde-390.png`](zoom-3_centrada075-verde-390.png). A `3×` la foto
+[`guia-zoom-3_centrada075-verde-390.png`](guia-zoom-3_centrada075-verde-390.png); las del
+nivel `1×` en [`guia-verde-390.png`](guia-verde-390.png) y
+[`guia-leido-390.png`](guia-leido-390.png); la de escritorio en
+[`guia-escritorio-verde-1100.png`](guia-escritorio-verde-1100.png). A `3×` la foto
 completa no cabe en el tercio central (el código mide ~420 px y el tercio ~400 px): el
 guardia debe centrar el código y alejar un poco la etiqueta, como en el caso ensayado.
 
@@ -160,44 +154,45 @@ guardia debe centrar el código y alejar un poco la etiqueta, como en el caso en
 
 | Comprobación | Resultado |
 |---|---|
-| Cámara guardada `camara-prueba` | `getUserMedia` recibe `deviceId: {exact: "camara-prueba"}`, `width: {ideal: 1920}`, `height: {ideal: 1080}`; lee `JTC000282490061` en 0,93 s |
-| Cámara guardada ausente `camara-mala` | primer intento con `deviceId: {exact: "camara-mala"}` rechazado con `NotFoundError`; segundo intento con `facingMode: "environment"` y 1920×1080; aviso `La cámara guardada no está disponible. Se usó la cámara automática.`; lee la guía en 0,33 s |
+| Cámara guardada `camara-prueba` | `getUserMedia` recibe `deviceId: {exact: "camara-prueba"}`, `width: {ideal: 1920}`, `height: {ideal: 1080}`; lee `JTC000282490061` en 0,78 s |
+| Cámara guardada ausente `camara-mala` | primer intento con `deviceId: {exact: "camara-mala"}` rechazado con `NotFoundError`; segundo intento con `facingMode: "environment"` y 1920×1080; aviso `La cámara guardada no está disponible. Se usó la cámara automática.`; lee la guía en 0,31 s |
 | Pista con `focusMode`, `exposureMode` y `whiteBalanceMode` | tres llamadas a `applyConstraints`: `{advanced: [{focusMode: "continuous"}]}`, `{advanced: [{exposureMode: "continuous"}]}` y `{advanced: [{whiteBalanceMode: "continuous"}]}`; lee la guía sin errores |
 | Pista sin esas capacidades (`{}`) | la cámara abre y lee normalmente; no se registran errores |
 
-### Visores de QR en los tres modos
+### Visores de visitas y paquetes
 
-El contenido de los códigos de barras de prueba es el mismo token firmado de un paquete
-de la base QA; el servidor lo validó por los mismos endpoints que un QR. No se pulsó
+Los visores aceptan QR y códigos de barras sin configuración de modo. El código de
+barras de prueba se generó con el formato real de la app: `Z55BPG-<timestamp base36>`
+(código corto del paquete QA en portería y milisegundos UTC actuales), renderizado con
+`app/codigos.py`. El QR de prueba es el token firmado del mismo paquete. No se pulsó
 **Entregar** ni se cambió el estado de un paquete.
 
-| Visor | Modo | Entrada | Resultado | Tiempo |
-|---|---|---|---|---|
-| `#reader` (`/guarda`) | `barras` | barra Code128 del token | muestra el paquete | 0,93 s |
-| `#reader` (`/guarda`) | `ambos` | QR del token | muestra el paquete | 0,09 s |
-| `#reader` (`/guarda`) | `qr` | QR del token | muestra el paquete | 0,09 s |
-| `#reader-pkg` (`/guarda/paquetes`) | `barras` | barra Code128 del token | muestra el paquete | 0,91 s |
-| `#reader-pkg` (`/guarda/paquetes`) | `ambos` | QR del token | muestra el paquete | 0,08 s |
+| Visor | Entrada | Resultado | Tiempo |
+|---|---|---|---|
+| `#reader` (`/guarda`) | código de barras `Z55BPG-<timestamp>` | muestra el paquete | 0,93 s |
+| `#reader` (`/guarda`) | QR del token del paquete | muestra el paquete | 0,09 s |
+| `#reader-pkg` (`/guarda/paquetes`) | código de barras `Z55BPG-<timestamp>` | muestra el paquete | 0,86 s |
+| `#reader-pkg` (`/guarda/paquetes`) | QR del token del paquete | muestra el paquete | 0,08 s |
 
-Captura de `/guarda` tras leer el token en modo código de barras:
-[`guarda-barras-390.png`](guarda-barras-390.png).
+Captura de `/guarda` tras leer el código de barras:
+[`guarda-codigo-barras-390.png`](guarda-codigo-barras-390.png).
 
 ## Capturas
 
 | Archivo | Qué muestra |
 |---|---|
-| [`guia-barras-verde-390.png`](guia-barras-verde-390.png) | Guía en modo barras, móvil, indicador y marco verdes encima del código |
-| [`guia-barras-escritorio-verde-1100.png`](guia-barras-escritorio-verde-1100.png) | El mismo estado en 1100×900 |
-| [`guia-ambos-verde-390.png`](guia-ambos-verde-390.png) | Modo ambos (html5-qrcode + lector de barras sobre el mismo video) |
-| [`zoom-3_centrada075-verde-390.png`](zoom-3_centrada075-verde-390.png) | Nivel 3× con guía centrada y alejada; marco e indicador verdes |
-| [`ajustes-camara-390.png`](ajustes-camara-390.png) | Diálogo de configuración con el selector de tipo de código, móvil |
-| [`ajustes-camara-1100.png`](ajustes-camara-1100.png) | El mismo diálogo en escritorio |
-| [`guarda-barras-390.png`](guarda-barras-390.png) | `/guarda` tras validar el token leído desde un código de barras |
+| [`guia-verde-390.png`](guia-verde-390.png) | Guía en móvil, indicador y marco verdes encima del código |
+| [`guia-leido-390.png`](guia-leido-390.png) | Panel de acciones tras leer la guía en móvil |
+| [`guia-escritorio-verde-1100.png`](guia-escritorio-verde-1100.png) | El mismo estado verde en 1100×900 |
+| [`guia-zoom-3_centrada075-verde-390.png`](guia-zoom-3_centrada075-verde-390.png) | Nivel 3× con la guía centrada y alejada; marco e indicador verdes |
+| [`cuenta-formato-390.png`](cuenta-formato-390.png) | **Mi perfil** con el selector de formato de códigos, móvil |
+| [`cuenta-formato-1100.png`](cuenta-formato-1100.png) | El mismo selector en escritorio |
+| [`guarda-codigo-barras-390.png`](guarda-codigo-barras-390.png) | `/guarda` tras validar un código de barras generado con código corto y timestamp |
 
 ## Dónde vive la evidencia
 
-- Fotogramas de regresión: `docs/qa/escaneo-webcam-167/*.jpg`, `token-code128.png` y
-  `tests/test_escaneo_barras.py`.
+- Fotogramas de regresión: `docs/qa/escaneo-webcam-167/*.jpg`, `token-code128.png`,
+  `tests/test_escaneo_barras.py` y `tests/test_codigos_generados.py`.
 - Resultados de QA: [`resultados.json`](resultados.json); script de ejecución:
   `ignored/qa167/run_qa.py`.
 - Banco de experimentos: `ignored/research167/autoresearch.md`,
@@ -205,9 +200,10 @@ Captura de `/guarda` tras leer el token en modo código de barras:
 - Verificación local:
 
 ```powershell
-.venv\Scripts\python -m pytest tests/test_escaneo_barras.py tests/test_configuracion_camara.py tests/test_sintaxis_js.py
+.venv\Scripts\python -m pytest tests/test_escaneo_barras.py tests/test_codigos_generados.py tests/test_configuracion_camara.py tests/test_sintaxis_js.py
 node --check app/static/js/escaneo_barras.js
 node --check app/static/js/porteria.js
 node --check app/static/js/guarda_paquetes.js
 node --check app/static/js/guarda_ingresos.js
+node --check app/static/js/cuenta.js
 ```

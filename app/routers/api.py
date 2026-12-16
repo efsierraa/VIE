@@ -11,10 +11,9 @@ import threading
 from datetime import timedelta
 from uuid import uuid4
 
-import qrcode
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, Response
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 from pydantic import BaseModel
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
@@ -67,6 +66,14 @@ from app.security import (
     sign_visit,
     token_within_validity,
 )
+from app.codigos import (
+    codigo_pase_data_uri,
+    formato_codigo_valido,
+    qr_data_uri,
+    qr_pase_data_uri,
+    separar_codigo_barras,
+    timestamp_codigo_valido,
+)
 from app.tenancy import exigir_conjunto, objeto_conjunto, usuario_conjunto, validar_codigo
 from app.utils import format_duration, utcnow
 
@@ -87,49 +94,6 @@ def _codigo_unico(db: Session, modelo) -> str:
 def new_short_code(db: Session) -> str:
     """Código corto de 6 caracteres, único, para digitar en portería."""
     return _codigo_unico(db, Visit)
-
-
-def qr_data_uri(text: str) -> str:
-    img = qrcode.make(text, box_size=6, border=2)
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
-
-
-def qr_pase_data_uri(token: str, lineas: list[str]) -> str:
-    """QR del pase con leyenda incrustada debajo: la imagen sola identifica el pase.
-
-    La leyenda usa textos cortos y fijos (código y torre·apto — nunca nombres,
-    que son de largo variable). El lienzo se ensancha si el texto lo pide y
-    centra el QR."""
-    qr = qrcode.make(token, box_size=6, border=2).convert("RGB")
-    fuente = None
-    for nombre in ("DejaVuSans-Bold.ttf", "arialbd.ttf", "Arial Bold.ttf", "arial.ttf"):
-        try:
-            fuente = ImageFont.truetype(nombre, 19)
-            break
-        except OSError:
-            continue
-    if fuente is None:
-        fuente = ImageFont.load_default(size=19)  # Pillow moderno: fuente escalable
-    medida = ImageDraw.Draw(Image.new("RGB", (1, 1)))
-    anchos = []
-    for linea in lineas:
-        caja = medida.textbbox((0, 0), linea, font=fuente)
-        anchos.append(caja[2] - caja[0] + 16)
-    ancho = max([qr.width] + anchos)
-    alto_leyenda = 34 * len(lineas) + 16
-    lienzo = Image.new("RGB", (ancho, qr.height + alto_leyenda), "white")
-    lienzo.paste(qr, ((ancho - qr.width) // 2, 0))
-    dibujo = ImageDraw.Draw(lienzo)
-    y = qr.height + 12
-    for linea in lineas:
-        caja = dibujo.textbbox((0, 0), linea, font=fuente)
-        dibujo.text(((ancho - (caja[2] - caja[0])) // 2, y), linea, fill="black", font=fuente)
-        y += 34
-    buf = io.BytesIO()
-    lienzo.save(buf, format="PNG")
-    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
 def _token_de_visita_vigente(token: QrToken, visit: Visit) -> bool:
@@ -276,6 +240,7 @@ class PerfilIn(BaseModel):
 
     celular: str | None = None  # opcional: cada quien actualiza el suyo
     email: str | None = None  # opcional: recibe los avisos de paquetes
+    formato_codigo: str | None = None  # "qr" o "barras" para pases y reclamos
 
 
 # Cualquier otro ValueError puede traer texto interno (por ejemplo, de una
@@ -404,10 +369,13 @@ def create_visit(
     db.refresh(visit)
 
     token = sign_visit(visit.uuid)
+    lineas = [f"Código: {visit.short_code}", f"T{visit.tower} · {visit.apartment}"]
+    codigo_uri, formato = codigo_pase_data_uri(user, token, visit.short_code, lineas)
     return {
         "ok": True,
         "token": token,
-        "qr_data_uri": qr_pase_data_uri(token, [f"Código: {visit.short_code}", f"T{visit.tower} · {visit.apartment}"]),
+        "formato_codigo": formato,
+        "qr_data_uri": codigo_uri,
         "visit": visit_dict(visit),
     }
 
@@ -461,10 +429,13 @@ def visit_pass(
     if visit.status == "pendiente" and visit.expires_at <= utcnow():
         raise HTTPException(400, "QR expirado")
     token = sign_visit(visit.uuid)
+    lineas = [f"Código: {visit.short_code}", f"T{visit.tower} · {visit.apartment}"]
+    codigo_uri, formato = codigo_pase_data_uri(user, token, visit.short_code, lineas)
     return {
         "ok": True,
         "token": token,
-        "qr_data_uri": qr_pase_data_uri(token, [f"Código: {visit.short_code}", f"T{visit.tower} · {visit.apartment}"]),
+        "formato_codigo": formato,
+        "qr_data_uri": codigo_uri,
         "visit": visit_dict(visit),
     }
 
@@ -786,13 +757,16 @@ def scan(
         raise HTTPException(400, "Acción no válida")
 
     if data.code:
+        codigo, timestamp = separar_codigo_barras(data.code)
         visit = (
             db.query(Visit)
-            .filter(Visit.short_code == data.code.strip().upper(), Visit.conjunto_id == exigir_conjunto(guard))
+            .filter(Visit.short_code == codigo, Visit.conjunto_id == exigir_conjunto(guard))
             .first()
         )
         if visit is None:
             raise HTTPException(400, "Código corto no válido")
+        if not timestamp_codigo_valido(timestamp, visit.created_at):
+            raise HTTPException(400, "Código de barras inválido o vencido")
     else:
         if not data.token:
             raise HTTPException(400, "Falta el código o el QR")
@@ -848,13 +822,37 @@ def escanear_qr(
     guard: User = Depends(require_api("guarda")),
     db: Session = Depends(get_db),
 ):
-    """Un solo punto para la cámara: resuelve por la firma si el QR es de visita o de paquete."""
+    """Un solo punto para la cámara: resuelve QR firmado o código de barras."""
     verificar_limite(request, "scan", 120, 600)
     registrar_intento(request, "scan")
+    cid = exigir_conjunto(guard)
+    if data.code and data.code.strip():
+        codigo, timestamp = separar_codigo_barras(data.code)
+        visit = (
+            db.query(Visit)
+            .filter(Visit.short_code == codigo, Visit.conjunto_id == cid)
+            .first()
+        )
+        if visit is not None:
+            if not timestamp_codigo_valido(timestamp, visit.created_at):
+                raise HTTPException(400, "Código de barras inválido o vencido")
+            if data.action not in ("entrada", "salida"):
+                raise HTTPException(400, "Acción no válida")
+            return {**_procesar_visita(db, guard, visit, data.action), "tipo": "visita"}
+        pkg = (
+            db.query(Package)
+            .filter(Package.short_code == codigo, Package.conjunto_id == cid)
+            .first()
+        )
+        if pkg is None:
+            raise HTTPException(400, "Código no válido")
+        if not timestamp_codigo_valido(timestamp, pkg.created_at):
+            raise HTTPException(400, "Código de barras inválido o vencido")
+        if pkg.status != "en_porteria":
+            raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
+        return _respuesta_paquete_escaneo(db, pkg)
     if not data.token:
         raise HTTPException(400, "Falta el QR")
-    cid = exigir_conjunto(guard)
-
     visit_token = decode_visit_token(data.token)
     if visit_token is not None:
         visit = (
@@ -882,29 +880,34 @@ def escanear_qr(
             raise HTTPException(400, "QR de paquete fuera de vigencia")
         if pkg.status != "en_porteria":
             raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
-        if pkg.tercero:
-            # el QR del tercero abre el reclamo con cédula: la foto ayuda a cotejar
-            return {"tipo": "paquete", "ok": True, "package": package_dict(pkg, include_photo=True)}
-        residente = (
-            db.query(User)
-            .filter(User.id == pkg.resident_id, User.conjunto_id == cid)
-            .first()
-        )
-        if residente is None:
-            log.warning("paquete_residente_huerfano uuid=%s conjunto=%s", pkg.uuid, cid)
-            raise HTTPException(404, "Paquete no encontrado")
-        return {
-            "tipo": "paquete",
-            "ok": True,
-            "package": package_dict(pkg, include_photo=True),
-            "residente": {
-                "nombre": residente.nombre_completo,
-                "tower": residente.tower,
-                "apartment": residente.apartment,
-            },
-        }
+        return _respuesta_paquete_escaneo(db, pkg)
 
     raise HTTPException(400, "QR inválido o alterado")
+
+
+def _respuesta_paquete_escaneo(db: Session, pkg: Package) -> dict:
+    if pkg.tercero:
+        # el QR del tercero abre el reclamo con cédula: la foto ayuda a cotejar
+        return {"tipo": "paquete", "ok": True, "package": package_dict(pkg, include_photo=True)}
+    cid = pkg.conjunto_id
+    residente = (
+        db.query(User)
+        .filter(User.id == pkg.resident_id, User.conjunto_id == cid)
+        .first()
+    )
+    if residente is None:
+        log.warning("paquete_residente_huerfano uuid=%s conjunto=%s", pkg.uuid, cid)
+        raise HTTPException(404, "Paquete no encontrado")
+    return {
+        "tipo": "paquete",
+        "ok": True,
+        "package": package_dict(pkg, include_photo=True),
+        "residente": {
+            "nombre": residente.nombre_completo,
+            "tower": residente.tower,
+            "apartment": residente.apartment,
+        },
+    }
 
 
 @router.post("/visits/manual")
@@ -952,11 +955,14 @@ def manual_entry(
     db.commit()
     db.refresh(visit)
     token = sign_visit(visit.uuid)
+    lineas = [f"Código: {visit.short_code}", f"T{visit.tower} · {visit.apartment}", "Vigente 1 hora"]
+    codigo_uri, formato = codigo_pase_data_uri(guard, token, visit.short_code, lineas)
     return {
         "ok": True,
         "message": "Entrada manual registrada",
         "token": token,
-        "qr_data_uri": qr_pase_data_uri(token, [f"Código: {visit.short_code}", f"T{visit.tower} · {visit.apartment}", "Vigente 1 hora"]),
+        "formato_codigo": formato,
+        "qr_data_uri": codigo_uri,
         "visit": visit_dict(visit),
     }
 
@@ -993,7 +999,7 @@ def create_user(
 @router.patch("/perfil")
 def actualizar_perfil(
     data: PerfilIn,
-    user: User = Depends(require_api("residente", "guarda", "admin")),
+    user: User = Depends(require_api("residente", "guarda", "admin", "piscina", ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
     """Cada quien actualiza su propio celular y correo (opcionales). Un campo
@@ -1016,9 +1022,21 @@ def actualizar_perfil(
         if (user.email or "") != (nuevo_email or ""):
             cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
         user.email = nuevo_email
+    if "formato_codigo" in data.model_fields_set:
+        formato = str(data.formato_codigo or "").strip().lower()
+        if not formato_codigo_valido(formato):
+            raise HTTPException(400, "Formato de código no válido")
+        if (user.formato_codigo or "qr") != formato:
+            cambios.append(f"formato_codigo: '{user.formato_codigo or 'qr'}' → '{formato}'")
+        user.formato_codigo = formato
     _registrar_edicion(db, "usuario", user.username, user, cambios)
     db.commit()
-    return {"ok": True, "celular": user.celular, "email": user.email}
+    return {
+        "ok": True,
+        "celular": user.celular,
+        "email": user.email,
+        "formato_codigo": user.formato_codigo or "qr",
+    }
 
 
 class EditarCuentaIn(BaseModel):
@@ -1840,13 +1858,16 @@ def escanear_paquete(
                 raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
             raise HTTPException(400, "Número de guía no encontrado")
     elif data.code:
+        codigo, timestamp = separar_codigo_barras(data.code)
         pkg = (
             db.query(Package)
-            .filter(Package.short_code == data.code.strip().upper(), Package.conjunto_id == cid)
+            .filter(Package.short_code == codigo, Package.conjunto_id == cid)
             .first()
         )
         if pkg is None:
             raise HTTPException(400, "Código de paquete no válido")
+        if not timestamp_codigo_valido(timestamp, pkg.created_at):
+            raise HTTPException(400, "Código de barras inválido o vencido")
     else:
         if not data.token:
             raise HTTPException(400, "Falta el código o el QR del paquete")
@@ -2154,11 +2175,9 @@ def registrar_paquete_tercero(
     db.refresh(pkg)
     log.info("paquete_tercero_registrado nombre=%s por=%s", nombre, guard.username)
     token = sign_package(pkg.uuid)
-    qr = qr_pase_data_uri(
-        token,
-        [f"Código: {pkg.short_code}", f"T{tower} · {apartment}"],
-    )
-    return {"ok": True, "token": token, "qr_data_uri": qr, "package": package_dict(pkg)}
+    lineas = [f"Código: {pkg.short_code}", f"T{tower} · {apartment}"]
+    qr, formato = codigo_pase_data_uri(guard, token, pkg.short_code, lineas)
+    return {"ok": True, "token": token, "formato_codigo": formato, "qr_data_uri": qr, "package": package_dict(pkg)}
 
 
 @router.get("/packages/terceros")
@@ -2320,7 +2339,9 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
             lineas = [f"Código: {p.short_code}"] if p.short_code else []
             if user.tower and user.apartment:
                 lineas.append(f"T{user.tower} · {user.apartment}")
-            d["qr_data_uri"] = qr_pase_data_uri(sign_package(p.uuid), lineas)
+            codigo_uri, formato = codigo_pase_data_uri(user, sign_package(p.uuid), p.short_code, lineas)
+            d["qr_data_uri"] = codigo_uri
+            d["formato_codigo"] = formato
         out.append(d)
     pendientes = sum(1 for p in pkgs if p.status == "en_porteria")
     return {"ok": True, "pendientes": pendientes, "packages": out}
@@ -2352,10 +2373,12 @@ def paquete_pass(
         lineas.append(f"Código: {pkg.short_code}")
     if pkg.tower and pkg.apartment:
         lineas.append(f"T{pkg.tower} · {pkg.apartment}")
+    codigo_uri, formato = codigo_pase_data_uri(user, token, pkg.short_code, lineas)
     return {
         "ok": True,
         "token": token,
-        "qr_data_uri": qr_pase_data_uri(token, lineas),
+        "formato_codigo": formato,
+        "qr_data_uri": codigo_uri,
         "package": package_dict(pkg, include_photo=True, para_residente=user.role == "residente"),
     }
 

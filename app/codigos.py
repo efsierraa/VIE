@@ -1,0 +1,184 @@
+"""Generación de pases en QR o Code128 y lectura del código de barras corto.
+
+El formato es una preferencia de cada usuario (`users.formato_codigo`). El QR
+lleva el token firmado; el código de barras Code128 lleva el código corto con
+una marca de tiempo base36 para que cada emisión sea única. Al escanear se
+separa el código corto del timestamp y se valida que corresponda a la vida del
+registro.
+"""
+import base64
+import io
+import re
+from datetime import timezone
+
+from PIL import Image, ImageDraw, ImageFont
+
+FORMATOS_CODIGO = ("qr", "barras")
+FORMATO_DEFECTO = "qr"
+_MARGEN_TIMESTAMP_MS = 300_000
+
+# Anchos de barra/espacio (6 dígitos por símbolo, 106 símbolos) de Code128.
+_PATRONES_TEXTO = (
+    "212222222122222221121223121322131222122213122312132212221213221312231212112232122132122231113222"
+    "123122123221223211221132221231213212223112312131311222321122321221312212322112322211212123212321"
+    "232121111323131123131321112313132113132311211313231113231311112133112331132131113123113321133121"
+    "313121211331231131213113213311213131311123311321331121312113312311332111314111221411431111111224"
+    "111422121124121421141122141221112214112412122114122411142112142211241211221114413111241112134111"
+    "111242121142121241114212124112124211411212421112421211212141214121412121111143111341131141114113"
+    "114311411113411311113141114131311141411131211412211214211232"
+)
+_PATRONES = [tuple(int(c) for c in _PATRONES_TEXTO[i * 6:(i + 1) * 6]) for i in range(106)]
+_STOP = (2, 3, 3, 1, 1, 1, 2)
+
+
+def formato_codigo_valido(valor) -> bool:
+    return valor in FORMATOS_CODIGO
+
+
+def base36(numero: int) -> str:
+    digitos = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    if numero == 0:
+        return "0"
+    salida = []
+    while numero:
+        numero, resto = divmod(numero, 36)
+        salida.append(digitos[resto])
+    return "".join(reversed(salida))
+
+
+def milisegundos_utc(momento) -> int:
+    if momento.tzinfo is None:
+        momento = momento.replace(tzinfo=timezone.utc)
+    return int(momento.timestamp() * 1000)
+
+
+def codigo_barras_unico(short_code: str, momento) -> str:
+    return f"{short_code.strip().upper()}-{base36(milisegundos_utc(momento))}"
+
+
+_PATRON_CODIGO_BARRAS = re.compile(r"^([A-Z0-9]{4,12})-([0-9A-Z]{1,12})$")
+
+
+def separar_codigo_barras(valor: str):
+    """Devuelve (codigo_corto, timestamp_milisegundos|None) de un texto escaneado."""
+    texto = str(valor or "").strip().upper()
+    coincide = _PATRON_CODIGO_BARRAS.fullmatch(texto)
+    if not coincide:
+        return texto, None
+    try:
+        return coincide.group(1), int(coincide.group(2), 36)
+    except ValueError:
+        return texto, None
+
+
+def timestamp_codigo_valido(timestamp, desde, ahora=None, margen: int = _MARGEN_TIMESTAMP_MS) -> bool:
+    if timestamp is None:
+        return True
+    if ahora is None:
+        from app.utils import utcnow
+        ahora = utcnow()
+    if milisegundos_utc(desde) - margen > timestamp:
+        return False
+    return timestamp <= milisegundos_utc(ahora) + margen
+
+
+def qr_data_uri(text: str) -> str:
+    import qrcode
+
+    img = qrcode.make(text, box_size=6, border=2)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def _fuente_leyenda():
+    from PIL import ImageFont
+
+    for nombre in ("DejaVuSans-Bold.ttf", "arialbd.ttf", "Arial Bold.ttf", "arial.ttf"):
+        try:
+            return ImageFont.truetype(nombre, 19)
+        except OSError:
+            continue
+    return ImageFont.load_default(size=19)
+
+
+def _lienzo_con_leyenda(imagen: Image.Image, lineas: list[str]) -> Image.Image:
+    """Centra la imagen (QR o barras) y agrega las líneas de leyenda debajo."""
+    qr = imagen.convert("RGB")
+    fuente = _fuente_leyenda()
+    medida = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    anchos = []
+    for linea in lineas:
+        caja = medida.textbbox((0, 0), linea, font=fuente)
+        anchos.append(caja[2] - caja[0] + 16)
+    ancho = max([qr.width] + anchos)
+    alto_leyenda = 34 * len(lineas) + 16
+    lienzo = Image.new("RGB", (ancho, qr.height + alto_leyenda), "white")
+    lienzo.paste(qr, ((ancho - qr.width) // 2, 0))
+    dibujo = ImageDraw.Draw(lienzo)
+    y = qr.height + 12
+    for linea in lineas:
+        caja = dibujo.textbbox((0, 0), linea, font=fuente)
+        dibujo.text(((ancho - (caja[2] - caja[0])) // 2, y), linea, fill="black", font=fuente)
+        y += 34
+    return lienzo
+
+
+def _data_uri_png(imagen: Image.Image) -> str:
+    buf = io.BytesIO()
+    imagen.save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def qr_pase_data_uri(token: str, lineas: list[str]) -> str:
+    """QR del pase con leyenda incrustada debajo: la imagen sola identifica el pase."""
+    import qrcode
+
+    qr = qrcode.make(token, box_size=6, border=2).convert("RGB")
+    return _data_uri_png(_lienzo_con_leyenda(qr, lineas))
+
+
+def _bits_code128_b(texto: str) -> list[int]:
+    valores = [104] + [ord(c) - 32 for c in texto]
+    chequeo = (valores[0] + sum(i * v for i, v in enumerate(valores) if i > 0)) % 103
+    valores.append(chequeo)
+    bits: list[int] = []
+    for valor in valores:
+        for k, ancho in enumerate(_PATRONES[valor]):
+            bits.extend([1 if k % 2 == 0 else 0] * ancho)
+    for k, ancho in enumerate(_STOP):
+        bits.extend([1 if k % 2 == 0 else 0] * ancho)
+    return bits
+
+
+def barcode_pase_data_uri(texto: str, lineas: list[str]) -> str:
+    """Code128B del texto con zona de silencio y leyenda, para pases y reclamos."""
+    bits = _bits_code128_b(texto)
+    modulo = 2
+    alto_barras = 96
+    margen_modulos = 12
+    ancho = (len(bits) + 2 * margen_modulos) * modulo
+    alto = alto_barras + 28
+    imagen = Image.new("RGB", (ancho, alto), "white")
+    dibujo = ImageDraw.Draw(imagen)
+    x0 = margen_modulos * modulo
+    for i, bit in enumerate(bits):
+        if bit:
+            dibujo.rectangle([x0 + i * modulo, 14, x0 + (i + 1) * modulo - 1, 14 + alto_barras], fill="black")
+    return _data_uri_png(_lienzo_con_leyenda(imagen, lineas))
+
+
+def codigo_pase_data_uri(usuario, token: str, short_code: str | None, lineas: list[str], momento=None):
+    """Imagen del pase según la preferencia del usuario.
+
+    Devuelve `(data_uri, formato)`. En modo `barras` el contenido es el código
+    corto con marca de tiempo (base36); si no hay código corto, cae a QR.
+    """
+    formato = getattr(usuario, "formato_codigo", None) or FORMATO_DEFECTO
+    if formato == "barras" and short_code:
+        if momento is None:
+            from app.utils import utcnow
+            momento = utcnow()
+        contenido = codigo_barras_unico(short_code, momento)
+        return barcode_pase_data_uri(contenido, lineas), "barras"
+    return qr_pase_data_uri(token, lineas), "qr"

@@ -35,6 +35,31 @@ if (contactoForm) contactoForm.addEventListener("submit", async e => {
   }
 });
 
+const formatoForm = document.getElementById("formato-form");
+if (formatoForm) formatoForm.addEventListener("submit", async e => {
+  e.preventDefault();
+  ocultarAviso("formato-aviso");
+  const elegido = formatoForm.querySelector('input[name="formato-codigo"]:checked');
+  const formato = elegido ? elegido.value : "";
+  if (formato !== "qr" && formato !== "barras") { alert("Elige un formato de código"); return; }
+  try {
+    const r = await fetch("/api/perfil", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({formato_codigo: formato})});
+    const j = await leerJson(r);
+    if (r.ok && j.ok && (j.formato_codigo === "qr" || j.formato_codigo === "barras")) {
+      const activo = formatoForm.querySelector('input[name="formato-codigo"][value="' + j.formato_codigo + '"]');
+      if (activo) activo.checked = true;
+      avisarEnPagina("formato-aviso", j.formato_codigo === "barras"
+        ? "Formato guardado: código de barras."
+        : "Formato guardado: QR.");
+    } else {
+      alert(j.detail || "No se pudo guardar el formato de código");
+    }
+  } catch (error) {
+    console.error("guardar formato:", error);
+    alert("No se pudo guardar el formato. " + AVISO_SIN_CONEXION);
+  }
+});
+
 // 2FA TOTP (SOC2 CC6.1): estado + setup en dos pasos
 (async () => {
   const estado = document.getElementById("2fa-estado");

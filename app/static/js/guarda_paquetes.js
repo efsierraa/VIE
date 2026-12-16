@@ -98,9 +98,6 @@ if (pkgFotoCamara) {
 // y se consulta con `formatosBarrasDetector()` de porteria.js.
 let guiaStream = null;
 let guiaLector = null;
-let guiaEscanerQr = null;
-let guiaCierreQr = null;
-let guiaGeneracion = 0;
 let guiaTimer = null;
 let guiaIniciando = false;
 const indicadorGuia = document.getElementById("indicador-guia");
@@ -115,7 +112,7 @@ function escribirEstadoIndicador(estado) {
 }
 
 function fijarIndicadorGuia(estado) {
-  if (!indicadorGuia || (!guiaStream && !guiaEscanerQr)) return;
+  if (!indicadorGuia || !guiaStream) return;
   const valido = Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_GUIA, estado) ? estado : "rojo";
   escribirEstadoIndicador(valido);
   if (indicadorGuia.classList.contains("hidden")) indicadorGuia.classList.remove("hidden");
@@ -138,7 +135,6 @@ function mostrarControlesGuiaActivos() {
 }
 
 function detenerCamaraGuia() {
-  guiaGeneracion += 1;
   ocultarZoomCamara("#reader-guia");
   ocultarAvisoCamara();
   ocultarIndicadorGuia();
@@ -151,40 +147,14 @@ function detenerCamaraGuia() {
     }
   }
   guiaLector = null;
-  const qr = guiaEscanerQr;
-  guiaEscanerQr = null;
-  const streamGuia = guiaStream;
-  if (qr) {
-    // El escáner QR de html5-qrcode detiene la cámara y limpia el contenedor.
-    // Se guarda la promesa para que un inicio inmediato espere a que termine.
-    let cierre = null;
-    cierre = cerrarEscaner(qr, {
-      btnDetener: "#btn-detener-camara-guia",
-      btnAbrir: "#btn-cam-guia",
-      contenedor: "#reader-guia",
-    }).catch(err => {
-      console.error("detener escáner QR de guía:", err);
-    }).finally(() => {
-      if (streamGuia && typeof streamGuia.getTracks === "function") {
-        try {
-          streamGuia.getTracks().forEach(track => {
-            if (track.readyState !== "ended") track.stop();
-          });
-        } catch (errorPista) {
-          console.error("detener pistas del escáner QR de guía:", errorPista);
-        }
-      }
-      const cont = document.getElementById("reader-guia");
-      if (cont) cont.replaceChildren();
-      if (guiaCierreQr === cierre) guiaCierreQr = null;
-    }).catch(() => {});
-    guiaCierreQr = cierre;
-  } else if (streamGuia && typeof streamGuia.getTracks === "function") {
-    streamGuia.getTracks().forEach(track => track.stop());
+  if (guiaStream) {
+    if (typeof guiaStream.getTracks === "function") {
+      guiaStream.getTracks().forEach(track => track.stop());
+    }
+    guiaStream = null;
   }
-  guiaStream = null;
   const cont = document.getElementById("reader-guia");
-  if (cont && !qr) cont.innerHTML = "";
+  if (cont) cont.innerHTML = "";
   document.getElementById("btn-detener-camara-guia").classList.add("hidden");
   document.getElementById("btn-cam-guia").disabled = false;
   document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "false");
@@ -198,25 +168,9 @@ function ocultarAvisoGuia() {
   aviso.textContent = "";  // que aria-describedby no anuncie un error anterior
 }
 
-let modoGuiaActivo = "barras";
-
-function escribirAyudaGuia(modo) {
-  const nodo = document.getElementById("pkg-guia-ayuda");
-  if (!nodo) return;
-  const texto = modo === "qr"
-    ? (nodo.dataset.textoAyudaQr || nodo.dataset.textoAyuda || "")
-    : (nodo.dataset.textoAyuda || "");
-  if (texto) nodo.textContent = texto;
-}
-
-function aplicarAyudaGuiaModo(modo) {
-  modoGuiaActivo = modo;
-  if (vistaCamaraGuia && vistaCamaraGuia.dataset) vistaCamaraGuia.dataset.modoCodigo = modo;
-  escribirAyudaGuia(modo);
-}
-
 function restaurarAyudaGuia() {
-  escribirAyudaGuia(modoGuiaActivo);
+  const nodo = document.getElementById("pkg-guia-ayuda");
+  if (nodo && nodo.dataset.textoAyuda) nodo.textContent = nodo.dataset.textoAyuda;
 }
 
 function errorGuia(nombre, mensaje) {
@@ -228,9 +182,6 @@ function errorGuia(nombre, mensaje) {
 function mensajeErrorInicioGuia(err) {
   if (err && err.name === "LectorBarrasError") {
     return "No se pudo activar el lector de códigos. Digita el número de guía.";
-  }
-  if (err && err.name === "EscanerQrError") {
-    return "No se pudo iniciar el escáner QR. Digita el número de guía.";
   }
   return mensajeErrorCamara(err) + " Digita el número de guía.";
 }
@@ -412,13 +363,9 @@ function mensajeErrorCamara(err) {
 }
 
 async function iniciarCamaraGuia() {
-  if (guiaIniciando || guiaStream || guiaEscanerQr) return;
+  if (guiaStream || guiaIniciando) return;
   guiaIniciando = true;
   try {
-    // cerrarEscaner ya acota su espera a MS_ESPERA_STOP (1 s) y libera el video;
-    // esperar la promesa evita abrir getUserMedia mientras la pista vieja vive.
-    if (guiaCierreQr) await guiaCierreQr;
-    if (guiaStream || guiaEscanerQr) return;
     await iniciarCamaraGuiaInterna();
   } finally {
     guiaIniciando = false;
@@ -492,93 +439,23 @@ function iniciarBucleGuia(video, detector) {
   }, 150);
 }
 
-async function iniciarCamaraGuiaConQr(modo) {
-  const generacion = guiaGeneracion;
-  const detector = modo === "ambos" ? await crearDetectorCodigo(formatosBarrasDetector()) : null;
-  if (guiaGeneracion !== generacion) return;
-  const alEscanearQr = (texto) => {
-    if (!guiaEscanerQr) return;
-    if (!mostrarOpcionesGuia(texto, {desdeCamara: true})) fijarIndicadorGuia("rojo");
-  };
-  let escanerCancelado = null;
-  let inicio;
-  try {
-    inicio = await iniciarEscanerQrAltaResolucion(
-      "reader-guia",
-      {fps: 10},
-      alEscanearQr,
-      (nuevo) => {
-        if (guiaGeneracion !== generacion) {
-          escanerCancelado = nuevo;
-          return;
-        }
-        guiaEscanerQr = nuevo;
-      }
-    );
-  } catch (err) {
-    if (escanerCancelado && typeof escanerCancelado.stop === "function") {
-      try { await escanerCancelado.stop(); } catch (errorDetener) {
-        console.error("detener escáner QR cancelado:", errorDetener);
-      }
-    }
-    throw err;
-  }
-  if (guiaGeneracion !== generacion) {
-    if (escanerCancelado && typeof escanerCancelado.stop === "function") {
-      try { await escanerCancelado.stop(); } catch (err) {
-        console.error("detener escáner QR cancelado:", err);
-      }
-    }
-    if (guiaEscanerQr) detenerCamaraGuia();
-    return;
-  }
-  if (!guiaEscanerQr) throw errorGuia("EscanerQrError", "No se pudo iniciar el escáner QR de la guía");
-  if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
-  const video = document.querySelector("#reader-guia video");
-  if (!video) throw errorGuia("EscanerQrError", "El escáner QR de guía no creó su video");
-  guiaStream = video.srcObject || null;
-  aplicarControlesCamaraDeVideo(video);
-  activarZoomCamara("#reader-guia");
-  mostrarControlesGuiaActivos();
-  if (modo === "ambos") {
-    try {
-      iniciarBucleGuia(video, detector);
-    } catch (err) {
-      console.error("bucle de barras en guía:", err);
-      mostrarAvisoCamara("No se pudo activar la lectura de códigos de barras; solo se leerán QR.");
-    }
-  }
-}
 
 async function iniciarCamaraGuiaInterna() {
-  if (guiaStream || guiaEscanerQr) return;
+  if (guiaStream) return;
   ocultarAvisoGuia();
   ocultarAvisoCamara();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     alert("La cámara requiere HTTPS o localhost. Digita el número de guía.");
     return;
   }
-  const modo = typeof leerTipoCodigo === "function" ? leerTipoCodigo() : "barras";
-  aplicarAyudaGuiaModo(modo);
-  if (modo !== "qr") {
-    const crearLector = window.EscaneoBarras && window.EscaneoBarras.crearLector;
-    if (typeof crearLector !== "function") {
-      alert("No se pudo cargar el lector de códigos de barras. Digita el número de guía.");
-      return;
-    }
-  }
-  if (modo !== "barras") {
-    try {
-      await iniciarCamaraGuiaConQr(modo);
-    } catch (err) {
-      console.error("cámara de guía:", err);
-      detenerCamaraGuia();
-      alert(mensajeErrorInicioGuia(err));
-    }
+  const crearLector = window.EscaneoBarras && window.EscaneoBarras.crearLector;
+  if (typeof crearLector !== "function") {
+    alert("No se pudo cargar el lector de códigos de barras. Digita el número de guía.");
     return;
   }
   try {
-    const detector = await crearDetectorCodigo(formatosBarrasDetector());
+    const formatosGuia = [...formatosBarrasDetector(), "qr_code"];
+    const detector = await crearDetectorCodigo(formatosGuia);
     const inicio = await iniciarConCamaraSeleccionada(
       restricciones => navigator.mediaDevices.getUserMedia({ video: restricciones, audio: false }),
       {width: {ideal: 1920}, height: {ideal: 1080}}
@@ -606,9 +483,6 @@ async function iniciarCamaraGuiaInterna() {
   }
 }
 
-if (typeof leerTipoCodigo === "function") {
-  aplicarAyudaGuiaModo(leerTipoCodigo());
-}
 
 const btnCamGuia = document.getElementById("btn-cam-guia");
 if (btnCamGuia) {
@@ -691,7 +565,8 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
         "Código: " + j.package.short_code + "\n" +
         "Presenta este QR y tu cédula para reclamarlo.";
       const btnWa = '<button type="button" class="button" id="btn-wa-tercero">Enviar por WhatsApp</button>';
-      okBox.innerHTML += '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="QR de reclamo"></div><div class="row">' + btnWa + '<a class="button" download="paquete-vie-' + esc(j.package.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar QR</a></div>';
+      const claseFormato = j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
+      okBox.innerHTML += '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="Código de reclamo"' + claseFormato + '></div><div class="row">' + btnWa + '<a class="button" download="paquete-vie-' + esc(j.package.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar código</a></div>';
       e.target.reset();
       pkgFotoB64 = null;
       alternarVistaPrevia(false);
@@ -738,8 +613,8 @@ document.getElementById("pkg-scan-form").addEventListener("submit", async e => {
   const input = document.getElementById("pkg-code");
   const raw = input.value.trim();
   if (!raw) return;
-  // corto (≤8 caracteres, sin puntos) se manda como código; el resto, como QR firmado
-  const esCorto = raw.length <= 8 && !raw.includes(".");
+  // código corto o de barras (sin puntos) se manda como código; el resto, como QR firmado
+  const esCorto = esCodigoCortoEscaneado(raw);
   const resultado = await buscarPaquete(esCorto ? {code: raw.toUpperCase()} : {token: raw});
   if (input.value.trim() === raw) input.value = "";  // no borra lo que se escribió mientras esperaba
   if (resultado === "ok") enfocarSiguienteEntrega();
@@ -884,7 +759,9 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
         procesandoCamaraPkg = false;
         return;
       }
-      const resultado = await buscarPaquete({token});
+      const resultado = await buscarPaquete(
+        esCodigoCortoEscaneado(token) ? {code: token.toUpperCase()} : {token}
+      );
       if (escanerPkg !== lector) return;  // el operador cerró el visor mientras esperaba
       // Solo un fallo transitorio conserva el visor y vuelve a leer a los 1,5 s.
       if (resultado === "reintentar") {
@@ -905,7 +782,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
       if (resultado === "ok") enfocarSiguienteEntrega();
     };
-    const inicio = await iniciarEscanerSegunModo(
+    const inicio = await iniciarEscanerAmbos(
       "reader-pkg",
       {fps: 10, qrbox: 250},
       alEscanear,
@@ -1034,7 +911,9 @@ if (pkgPaseCard) {
       "Destinatario: " + btn.dataset.nombre + "\n" +
       "Código: " + p.short_code + "\n" +
       "Presenta este QR y tu cédula para reclamarlo.";
-    document.getElementById("pkg-pase-img").src = j.qr_data_uri;
+    const pkgPaseImg = document.getElementById("pkg-pase-img");
+    pkgPaseImg.src = j.qr_data_uri;
+    aplicarFormatoCodigoImg(pkgPaseImg, j.formato_codigo);
     document.getElementById("pkg-pase-codigo").textContent = p.short_code;
     document.getElementById("pkg-pase-descargar").href = j.qr_data_uri;
     document.getElementById("pkg-pase-descargar").download = "paquete-vie-" + p.short_code + ".png";

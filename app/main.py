@@ -592,6 +592,9 @@ def _ensure_schema():
     if "email" not in usr_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN email VARCHAR(120)")
+    if "formato_codigo" not in usr_cols:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN formato_codigo VARCHAR(10) DEFAULT 'qr' NOT NULL")
     # 2FA TOTP (SOC2 CC6.1)
     if "totp_secret" not in usr_cols:
         with engine.begin() as conn:

@@ -29,6 +29,17 @@
   </form>
   <p id="contacto-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   {% endif %}
+  <h2>Formato de mis códigos</h2>
+  <p class="hint">Se aplica a los pases de visita y a los códigos de reclamo de paquetes que generes, compartas o descargues. El QR lleva el token firmado; el código de barras lleva el código corto con marca de tiempo y se lee con una webcam estándar. En paquetes, la entrega con código de barras queda como alternativa y no como evidencia QR firmada. El QR de verificación en dos pasos no cambia.</p>
+  <form id="formato-form" class="form">
+    <fieldset class="config-tipo-codigo">
+      <legend>Formato de los códigos que genero</legend>
+      <label><input type="radio" name="formato-codigo" value="qr" {% if (user.formato_codigo or 'qr') != 'barras' %}checked{% endif %}> QR</label>
+      <label><input type="radio" name="formato-codigo" value="barras" {% if user.formato_codigo == 'barras' %}checked{% endif %}> Código de barras</label>
+    </fieldset>
+    <button type="submit">Guardar formato</button>
+  </form>
+  <p id="formato-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   <h2>Verificación en dos pasos</h2>
   <p class="hint" id="2fa-estado">Cargando estado…</p>
   <div id="2fa-acciones" class="form">

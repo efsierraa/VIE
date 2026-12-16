@@ -7,10 +7,10 @@ webcam estándar como la Logitech Brio 100 (1080p, foco fijo y sin zoom nativo),
 es un lector dedicado.
 
 El visor se abre con **Escanear código** en la tarjeta **Escanea la guía** y
-comparte con los visores de QR la **Configuración de cámara** (cámara y tipo de código).
-El tipo de código elegido allí puede ser **Código de barras y QR** (por defecto), **Solo
-código de barras** o **Solo QR**; el detalle de cómo se aplica en los tres visores está
-en [configuracion-camara.md](configuracion-camara.md).
+comparte con los visores de QR la **Configuración de cámara** (solo la elección de
+cámara). Todos los visores aceptan QR y códigos de barras. El formato con el que se
+generan los pases de visita y los reclamos de paquete se elige por usuario en **Mi
+perfil**; ver [codigos-generados.md](codigos-generados.md).
 
 ## Flujo
 
@@ -116,15 +116,17 @@ Para cada línea candidata y cada pasada:
    programación dinámica sobre el checksum módulo `103` elige la secuencia de menor costo.
    Se admiten hasta `128` símbolos para códigos que llevan un pase firmado completo.
 6. **Texto aceptado.** El lector de guías filtra a `[A-Za-z0-9-]{6,40}`, igual que el
-   campo de guía. Los visores de QR en modo código de barras pasan un validador de texto
-   imprimible (`textoLibreValido`, hasta `400` caracteres) porque el contenido es el mismo
-   token firmado que lleva el QR; el servidor sigue validando la firma y la vigencia.
+   campo de guía. Los visores de pases y paquetes pasan un validador de texto imprimible
+   (`textoLibreValido`, hasta `400` caracteres) porque el código puede ser el token
+   firmado del QR o un código corto con timestamp; el servidor valida la firma o el
+   código y su vigencia. El formato generado se explica en
+   [codigos-generados.md](codigos-generados.md).
 
 Cuando el navegador trae `BarcodeDetector`, se usa primero sobre el video crudo (solo con
 zoom `1×`), luego sobre el canvas preparado y por último sobre el recorte del marco de
 guía. Si el detector no lee, el lector Code128 propio sigue disponible. En los visores de
-QR el detector, cuando existe, se limita a formatos lineales cuando el modo es solo
-código de barras.
+pases y paquetes el detector se instancia con los formatos lineales; el QR lo resuelve
+`html5-qrcode` sobre el mismo video.
 
 ## Confirmación y verificación
 
@@ -209,7 +211,7 @@ lector.liberar();
 ## Verificación
 
 ```powershell
-.venv\Scripts\python -m pytest tests/test_escaneo_barras.py tests/test_configuracion_camara.py tests/test_sintaxis_js.py
+.venv\Scripts\python -m pytest tests/test_escaneo_barras.py tests/test_codigos_generados.py tests/test_configuracion_camara.py tests/test_sintaxis_js.py
 node --check app/static/js/escaneo_barras.js
 ```
 
@@ -218,8 +220,9 @@ truncado y otro sin zona de silencio, comprueba las dos capturas históricas de
 `JTC000282490061`, los fotogramas sintéticos del caso de webcam (`48751783997` y
 `JTC000282490061`) y el código de barras de un token de pase con texto libre. También
 verifica la espera de `600 ms`, la histéresis verde, la conservación de resolución, el
-promedio de cuadros estables, la cancelación con `liberar()` y que los tres visores usen
-el tipo de código elegido.
+promedio de cuadros estables, la cancelación con `liberar()` y que los visores acepten
+QR y códigos de barras sin selector de modo. El formato generado por usuario se prueba en
+`tests/test_codigos_generados.py`.
 
 La QA real en Chromium, las condiciones medidas en el video de la Brio 100 y las capturas
 están en [`docs/qa/escaneo-webcam-167/`](qa/escaneo-webcam-167/README.md). La comprobación

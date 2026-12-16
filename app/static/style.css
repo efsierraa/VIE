@@ -524,8 +524,8 @@ dialog.dialogo-camara::backdrop { background: rgba(0, 0, 0, 0.45); }
 .dialogo-camara .cerrar-tarjeta { position: static; flex: none; width: 44px; height: 44px; min-height: 44px; }
 .dialogo-camara-acciones { justify-content: flex-end; margin-top: 1rem; }
 .dialogo-camara #config-camara-permitir { margin-top: 0.5rem; }
-.dialogo-camara .config-tipo-codigo { border: 0; padding: 0; margin: 0 0 0.6rem; min-width: 0; }
-.dialogo-camara .config-tipo-codigo legend { padding: 0; margin-bottom: 0.2rem; font-size: 0.9rem; color: var(--gris-texto); }
+.config-tipo-codigo { border: 0; padding: 0; margin: 0 0 0.6rem; min-width: 0; }
+.config-tipo-codigo legend { padding: 0; margin-bottom: 0.2rem; font-size: 0.9rem; color: var(--gris-texto); }
 
 /* Alertas */
 .alert { padding: 0.6rem 0.8rem; border-radius: 8px; font-weight: 500; }
@@ -559,8 +559,7 @@ td small { color: var(--gris-texto); }
   transition: transform 0.15s ease;
 }
 /* Máscara tenue fuera del recuadro: deja claro dónde debe quedar el código. */
-#vista-camara-guia[data-modo-codigo="barras"] #reader-guia:not(:empty)::before,
-#vista-camara-guia[data-modo-codigo="ambos"] #reader-guia:not(:empty)::before {
+#reader-guia:not(:empty)::before {
   content: ""; position: absolute; inset: var(--marco-guia-y) var(--marco-guia-x);
   border-radius: 8px; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.28);
   pointer-events: none; z-index: 2;
@@ -587,6 +586,7 @@ td small { color: var(--gris-texto); }
 }
 .qr-box { text-align: center; margin: 0.5rem 0; }
 .qr-box img { width: 220px; height: auto; border: 1px solid var(--gris-borde); border-radius: 8px; }
+.qr-box img.formato-barras { width: 100%; max-width: 340px; }
 .token {
   display: block;
   word-break: break-all;
@@ -791,6 +791,7 @@ a.stat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
   width: 200px;
   margin: 0.5rem auto;
 }
+.pkg-qr.formato-barras { width: 100%; max-width: 340px; height: auto; }
 .pkg-preview-boton {
   display: inline-block;
   max-width: 100%;

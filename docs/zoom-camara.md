@@ -20,11 +20,11 @@ No agrega dependencias ni requiere configuración.
 
 Tres visores de cámara comparten el mismo control:
 
-| Pantalla | Visor | Qué lee según **Tipo de código** | Implementación | Cierre |
+| Pantalla | Visor | Qué lee | Implementación | Cierre |
 |---|---|---|---|---|
-| `/guarda` | `#reader` | QR, código de barras o ambos | `html5-qrcode` y/o `EscaneoBarras` según el modo; ver [configuracion-camara.md](configuracion-camara.md) | `cerrarEscaner()` con `#reader` |
-| `/guarda/paquetes` | `#reader-guia` | Guía por código de barras, QR o ambos | `BarcodeDetector` + lector Code128 propio; `html5-qrcode` en los modos que incluyen QR | `detenerCamaraGuia()` |
-| `/guarda/paquetes` | `#reader-pkg` | QR, código de barras o ambos | `html5-qrcode` y/o `EscaneoBarras` según el modo | `cerrarEscaner()` con `#reader-pkg` |
+| `/guarda` | `#reader` | QR y códigos de barras | `html5-qrcode` + bucle `EscaneoBarras` sobre el mismo video | `cerrarEscaner()` con `#reader` |
+| `/guarda/paquetes` | `#reader-guia` | Guía por código de barras (y QR si el navegador trae `BarcodeDetector`) | `BarcodeDetector` + lector Code128 propio | `detenerCamaraGuia()` |
+| `/guarda/paquetes` | `#reader-pkg` | QR y códigos de barras | `html5-qrcode` + bucle `EscaneoBarras` sobre el mismo video | `cerrarEscaner()` con `#reader-pkg` |
 
 Cada `.camara-contenedor` recibe la píldora mediante el macro Jinja
 `app/templates/_zoom_camara.html`. El marcado nace oculto (`hidden` y clase `.hidden`) y
@@ -104,10 +104,9 @@ Sin zoom nativo, el nivel se aplica de inmediato en tres lugares coordinados:
    lector busca primero en el marco de guía y luego en el cuadro completo de ese mismo
    recorte; las pasadas amplían la línea `1×`, `2×` o `4×` y escalan los radios de
    binarización con la ampliación y con el largo de la línea. El marco de guía y el
-   indicador se dibujan sobre el visor ya recortado, con el mismo centro. En el modo
-   **Código de barras y QR** del visor de guías, el bucle de `EscaneoBarras` lee
-   `data-zoom-nivel` de la caja y recorta el mismo centro que muestra el `<video>` de
-   `html5-qrcode`.
+   indicador se dibujan sobre el visor ya recortado, con el mismo centro. En los visores
+   que combinan `html5-qrcode` con el bucle de `EscaneoBarras`, el bucle lee
+   `data-zoom-nivel` de la caja y recorta el mismo centro que muestra el `<video>`.
 
 Cuando hay `BarcodeDetector`, con zoom digital se ejecuta sobre el canvas ya recortado, no
 sobre el video crudo. En los visores que usan `html5-qrcode` (`#reader` y `#reader-pkg`)

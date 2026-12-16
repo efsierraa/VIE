@@ -69,8 +69,6 @@ function guardarCamaraSeleccionada(deviceId) {
   }
 }
 
-const CLAVE_TIPO_CODIGO = "vie_tipo_codigo";
-const TIPOS_CODIGO = Object.freeze(["ambos", "qr", "barras"]);
 const RESOLUCION_IDEAL_CAMARA = Object.freeze({
   width: { ideal: 1920 },
   height: { ideal: 1080 },
@@ -94,34 +92,20 @@ function validadorTextoLibre() {
     : null;
 }
 
+// Un código escaneado sin puntos y corto es código corto o código de barras
+// (`CODIGO-timestamp`); un token firmado siempre lleva puntos.
+function esCodigoCortoEscaneado(texto) {
+  const valor = String(texto || "").trim();
+  return valor.length > 0 && valor.length <= 24 && !valor.includes(".");
+}
+
+function aplicarFormatoCodigoImg(img, formato) {
+  if (img) img.classList.toggle("formato-barras", formato === "barras");
+}
+
 function videoDeContenedor(contenedorId) {
   const cont = document.getElementById(contenedorId);
   return cont ? cont.querySelector("video") : null;
-}
-
-function esTipoCodigoValido(valor) {
-  return TIPOS_CODIGO.includes(valor);
-}
-
-function leerTipoCodigo() {
-  try {
-    const valor = localStorage.getItem(CLAVE_TIPO_CODIGO);
-    return esTipoCodigoValido(valor) ? valor : "ambos";
-  } catch (err) {
-    console.error("leer tipo de código:", err);
-    return "ambos";
-  }
-}
-
-function guardarTipoCodigo(valor) {
-  try {
-    if (esTipoCodigoValido(valor)) localStorage.setItem(CLAVE_TIPO_CODIGO, valor);
-    else localStorage.removeItem(CLAVE_TIPO_CODIGO);
-    return true;
-  } catch (err) {
-    console.error("guardar tipo de código:", err);
-    return false;
-  }
 }
 
 // Aplica enfoque, exposición y balance de blancos continuos cuando la pista
@@ -319,42 +303,6 @@ function limpiarEscanerQr(escaner) {
   }
 }
 
-async function iniciarEscanerQrConRespaldo(contenedorId, configuracion, alEscanear, asignarEscaner) {
-  const crear = () => new Html5Qrcode(contenedorId);
-  const id = leerCamaraGuardada();
-  const iniciar = async (restricciones) => {
-    const escaner = crear();
-    try {
-      await escaner.start(restricciones, configuracion, alEscanear);
-      return escaner;
-    } catch (err) {
-      limpiarEscanerQr(escaner);
-      throw err;
-    }
-  };
-  try {
-    const escaner = await iniciar(restriccionesVideoCamara({}, false, id));
-    asignarEscaner(escaner);
-    aplicarControlesCamaraDeVideo(videoDeContenedor(contenedorId));
-    return { escaner, aviso: "" };
-  } catch (err) {
-    if (!id || !esErrorCamaraNoDisponible(err)) {
-      asignarEscaner(null);
-      throw err;
-    }
-    console.warn("cámara seleccionada no disponible; se usa la automática:", err);
-    try {
-      const escaner = await iniciar(restriccionesVideoCamara({}, true, id));
-      asignarEscaner(escaner);
-      aplicarControlesCamaraDeVideo(videoDeContenedor(contenedorId));
-      return { escaner, aviso: AVISO_CAMARA_AUTOMATICA };
-    } catch (err2) {
-      asignarEscaner(null);
-      throw err2;
-    }
-  }
-}
-
 async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEscanear, asignarEscaner) {
   const id = leerCamaraGuardada();
   const crear = () => new Html5Qrcode(contenedorId);
@@ -395,61 +343,6 @@ async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEsc
 // Visor sin QR: cámara propia con el lector de barras (Code128 propio cuando
 // el navegador no trae BarcodeDetector). Devuelve un objeto con la misma
 // interfaz pause/resume/stop/clear que usa cerrarEscaner().
-async function iniciarEscanerSoloBarras(contenedorId, alEscanear, asignarEscaner) {
-  if (!window.EscaneoBarras) throw new Error("No se cargó el lector de códigos de barras");
-  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
-    throw new Error("SecurityError: la cámara requiere HTTPS o localhost.");
-  }
-  const cont = document.getElementById(contenedorId);
-  if (!cont) throw new Error("No se encontró el contenedor del visor");
-  const inicio = await iniciarConCamaraSeleccionada(
-    (restricciones) => navigator.mediaDevices.getUserMedia({ video: restricciones, audio: false }),
-    RESOLUCION_IDEAL_CAMARA
-  );
-  const stream = inicio.resultado;
-  try {
-    const video = document.createElement("video");
-    video.className = "video-camara";
-    video.playsInline = true;
-    video.muted = true;
-    video.srcObject = stream;
-    cont.replaceChildren(video);
-    await video.play();
-    if (!video.isConnected) throw new Error("Visor cerrado durante el inicio de la cámara");
-    aplicarControlesCamaraDeVideo(video);
-    const detector = await crearDetectorCodigo(formatosBarrasDetector());
-    if (!video.isConnected) throw new Error("Visor cerrado durante el inicio de la cámara");
-    const bucle = crearBucleLectorBarras(video, {
-      detector,
-      validarTexto: validadorTextoLibre(),
-      alValor: (texto) => alEscanear(texto),
-    });
-    let detenido = false;
-    const lector = {
-      async pause() { bucle.pausar(); },
-      async resume() { bucle.reanudar(); },
-      async stop() {
-        if (detenido) return;
-        detenido = true;
-        bucle.detener();
-        stream.getTracks().forEach((track) => track.stop());
-      },
-      clear() { cont.replaceChildren(); },
-    };
-    asignarEscaner(lector);
-    bucle.iniciar();
-    return { escaner: lector, aviso: inicio.aviso };
-  } catch (err) {
-    try {
-      stream.getTracks().forEach((track) => track.stop());
-    } catch (errorDetener) {
-      console.error("detener cámara de barras:", errorDetener);
-    }
-    cont.replaceChildren();
-    throw err;
-  }
-}
-
 // QR + código de barras en el mismo visor: html5-qrcode dueña de la cámara y
 // del QR; el lector de barras trabaja sobre el mismo <video>.
 async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asignarEscaner) {
@@ -551,18 +444,6 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
   return { escaner: lector, aviso };
 }
 
-// Elige el arranque según `leerTipoCodigo()`. `configuracion` (fps, qrbox) solo
-// aplica a los modos que usan Html5Qrcode; el modo "barras" usa su propio
-// intervalo de 150 ms. Puede rechazar si falta `EscaneoBarras`, si el contenedor
-// no existe, si el navegador no permite `getUserMedia` o si la cámara falla;
-// los llamadores lo capturan y muestran `mensajeErrorCamara` o un aviso.
-async function iniciarEscanerSegunModo(contenedorId, configuracion, alEscanear, asignarEscaner) {
-  const modo = leerTipoCodigo();
-  if (modo === "qr") return iniciarEscanerQrConRespaldo(contenedorId, configuracion, alEscanear, asignarEscaner);
-  if (modo === "barras") return iniciarEscanerSoloBarras(contenedorId, alEscanear, asignarEscaner);
-  return iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asignarEscaner);
-}
-
 function ocultarAvisoCamara() {
   const aviso = document.getElementById("aviso-camara");
   if (!aviso) return;
@@ -648,7 +529,6 @@ async function cargarCamarasConfig(trasPermiso = false) {
   estadoConfigCamara("Comprobando cámaras…");
   if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== "function") {
     estadoConfigCamara("La cámara requiere conexión segura (HTTPS) o localhost.");
-    if (guardar) guardar.disabled = false;
     if (form) form.setAttribute("aria-busy", "false");
     return;
   }
@@ -664,7 +544,6 @@ async function cargarCamarasConfig(trasPermiso = false) {
       permitir.dataset.accion = "reintentar";
       permitir.hidden = false;
     }
-    if (guardar) guardar.disabled = false;
     if (form) form.setAttribute("aria-busy", "false");
     return;
   }
@@ -693,9 +572,7 @@ async function cargarCamarasConfig(trasPermiso = false) {
     const total = select ? select.options.length - 1 : 0;
     estadoConfigCamara(total === 1 ? "Se encontró 1 cámara." : `Se encontraron ${total} cámaras.`);
   }
-  // Guardar queda habilitado aunque no haya cámara: el tipo de código también
-  // se guarda y el selector de cámara deshabilitado no toca `vie_camara_id`.
-  if (guardar) guardar.disabled = false;
+  if (guardar) guardar.disabled = !(info.hayDispositivos || leerCamaraGuardada());
   if (form) form.setAttribute("aria-busy", "false");
   if (dialogo.open) {
     const cerrar = document.getElementById("config-camara-cerrar");
@@ -707,20 +584,6 @@ async function cargarCamarasConfig(trasPermiso = false) {
       if (foco) foco.focus();
     }
   }
-}
-
-function pintarTipoCodigoConfig(valor = leerTipoCodigo()) {
-  const form = document.getElementById("config-camara-form");
-  if (!form) return;
-  const radios = form.querySelectorAll('input[name="config-camara-tipo-codigo"]');
-  radios.forEach((radio) => { radio.checked = radio.value === valor; });
-}
-
-function leerTipoCodigoForm() {
-  const form = document.getElementById("config-camara-form");
-  if (!form) return leerTipoCodigo();
-  const activo = form.querySelector('input[name="config-camara-tipo-codigo"]:checked');
-  return activo && esTipoCodigoValido(activo.value) ? activo.value : leerTipoCodigo();
 }
 
 function abrirConfiguracionCamara() {
@@ -737,7 +600,6 @@ function abrirConfiguracionCamara() {
     }
   }
   avisoConfigCamara("");
-  pintarTipoCodigoConfig();
   dialogo.dataset.focoListo = "0";
   dialogo.showModal();
   cargarCamarasConfig();
@@ -755,23 +617,11 @@ function inicializarConfiguracionCamara() {
     if (cerrar) cerrar.addEventListener("click", () => dialogo.close());
     if (cancelar) cancelar.addEventListener("click", () => dialogo.close());
     if (select) select.addEventListener("change", () => avisoConfigCamara(""));
-    const formTipo = document.getElementById("config-camara-form");
-    if (formTipo) {
-      formTipo.querySelectorAll('input[name="config-camara-tipo-codigo"]').forEach((radio) => {
-        radio.addEventListener("change", () => avisoConfigCamara(""));
-      });
-    }
     if (form) {
       form.addEventListener("submit", (e) => {
         e.preventDefault();
-        if ((guardar && guardar.disabled) || form.getAttribute("aria-busy") === "true") return;
-        if (!guardarTipoCodigo(leerTipoCodigoForm())) {
-          avisoConfigCamara("No se pudo guardar la preferencia en este navegador.", true);
-          return;
-        }
-        // Con el selector habilitado, "Automática" ("") borra la cámara guardada
-        // de forma intencional; si está deshabilitado no se toca esa preferencia.
-        if (select && !select.disabled && !guardarCamaraSeleccionada(select.value)) {
+        if (!select || select.disabled || (guardar && guardar.disabled) || form.getAttribute("aria-busy") === "true") return;
+        if (!guardarCamaraSeleccionada(select.value)) {
           avisoConfigCamara("No se pudo guardar la preferencia en este navegador.", true);
           return;
         }
@@ -1374,10 +1224,13 @@ async function submitScan(payload) {
 // true: acierto en pantalla; "terminal": repetir no cambia; "reintentar": vale otro intento.
 const ESTADOS_TERMINALES = new Set([400, 404, 410, 422, 429]);
 async function enviarCamara(token) {
+  const esCodigo = esCodigoCortoEscaneado(token);
+  const cuerpo = esCodigo ? {code: token.toUpperCase(), action: mode} : {token, action: mode};
+  const tokenFirmado = esCodigo ? null : token;
   let r;
   let j;
   try {
-    r = await fetch("/api/scan/qr", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token, action: mode})});
+    r = await fetch("/api/scan/qr", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cuerpo)});
   } catch (err) {
     console.error("enviar cámara:", err);
     show('<p class="alert error">' + esc("Error de conexión") + '</p>');
@@ -1406,13 +1259,13 @@ async function enviarCamara(token) {
       return "terminal";
     }
     if (j.package.tercero) {
-      renderTercero(j.package, resultBody, token);  // reclamo con cédula: la foto ayuda a cotejar
+      renderTercero(j.package, resultBody, tokenFirmado);  // reclamo con cédula: la foto ayuda a cotejar
     } else {
       if (!j.residente) {
         show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
         return "terminal";
       }
-      renderPaquete(j, resultBody, token);
+      renderPaquete(j, resultBody, tokenFirmado);
     }
     resultCard.classList.remove("hidden");
     guiarA(resultCard, true);

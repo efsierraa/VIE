@@ -146,6 +146,7 @@ if (paseHistorialCard) {
     paseHistorialTitulo.textContent = pase.titulo;
     paseHistorialImg.src = pase.qr;
     paseHistorialImg.alt = pase.titulo;
+    aplicarFormatoCodigoImg(paseHistorialImg, pase.formato);
     paseHistorialCodigo.textContent = pase.codigo || "(sin código)";
     paseHistorialNota.textContent = pase.nota;
     paseHistorialTercero.classList.toggle("hidden", !pase.avisoTercero);
@@ -194,6 +195,7 @@ if (paseHistorialCard) {
       return {
         titulo: "Pase de la visita",
         qr: j.qr_data_uri,
+        formato: j.formato_codigo,
         codigo: codigo,
         nota: v.status === "dentro"
           ? "La visita ya ingresó: el QR sigue sirviendo para marcar la salida."
@@ -220,6 +222,7 @@ if (paseHistorialCard) {
       return {
         titulo: "QR de reclamo del paquete",
         qr: j.qr_data_uri,
+        formato: j.formato_codigo,
         codigo: codigo,
         nota: p.tercero
           ? "Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula."

@@ -4,19 +4,11 @@
       <h2 id="config-camara-titulo">Configuración de cámara</h2>
       <button type="button" class="cerrar-tarjeta" id="config-camara-cerrar" aria-label="Cerrar">✕</button>
     </div>
-    <p id="config-camara-ayuda" class="hint">Elige la cámara y el tipo de código que leen los visores de portería en este dispositivo. Los cambios se aplican la próxima vez que inicies la cámara.</p>
+    <p id="config-camara-ayuda" class="hint">Elige la cámara que usan los visores de portería en este dispositivo. El cambio se aplica la próxima vez que inicies la cámara.</p>
     <label for="config-camara-select">Cámara para escanear</label>
     <select id="config-camara-select" name="camara" disabled aria-describedby="config-camara-ayuda">
       <option value="">Automática (la que elija el navegador)</option>
     </select>
-    {# Los valores coinciden con TIPOS_CODIGO de app/static/js/porteria.js. #}
-    <fieldset class="config-tipo-codigo" aria-describedby="config-camara-tipo-ayuda">
-      <legend>Tipo de código para los visores</legend>
-      <label><input type="radio" name="config-camara-tipo-codigo" value="ambos" checked> Código de barras y QR</label>
-      <label><input type="radio" name="config-camara-tipo-codigo" value="barras"> Solo código de barras</label>
-      <label><input type="radio" name="config-camara-tipo-codigo" value="qr"> Solo QR</label>
-    </fieldset>
-    <p id="config-camara-tipo-ayuda" class="hint">«Código de barras y QR» lee ambos formatos en los tres visores. El código de barras funciona con una webcam estándar.</p>
     <p id="config-camara-estado" class="hint" role="status" aria-live="polite"></p>
     <p id="config-camara-aviso" class="alert" role="alert" hidden></p>
     <button type="button" id="config-camara-permitir" class="secundario" hidden>Permitir cámara</button>
