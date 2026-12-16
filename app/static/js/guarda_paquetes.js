@@ -95,7 +95,12 @@ if (pkgFotoCamara) {
 
 // Lector de códigos de barras en tiempo real con la cámara trasera.
 const FORMATOS_GUIA = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "qr_code"];
-const FORMATOS_GUIA_BARRAS = FORMATOS_GUIA.filter(f => f !== "qr_code");
+const FORMATOS_GUIA_BARRAS = (() => {
+  const utilidades = window.EscaneoBarras && window.EscaneoBarras.utilidades;
+  return utilidades && Array.isArray(utilidades.formatosBarras)
+    ? utilidades.formatosBarras.slice()
+    : FORMATOS_GUIA.filter(f => f !== "qr_code");
+})();
 let guiaStream = null;
 let guiaLector = null;
 let guiaEscanerQr = null;
@@ -155,12 +160,16 @@ function detenerCamaraGuia() {
       contenedor: "#reader-guia",
     }).catch(err => {
       console.error("detener escáner QR de guía:", err);
+    }).finally(() => {
       if (streamGuia && typeof streamGuia.getTracks === "function") {
-        try { streamGuia.getTracks().forEach(track => track.stop()); } catch (errorPista) {
+        try {
+          streamGuia.getTracks().forEach(track => {
+            if (track.readyState !== "ended") track.stop();
+          });
+        } catch (errorPista) {
           console.error("detener pistas del escáner QR de guía:", errorPista);
         }
       }
-    }).finally(() => {
       if (guiaCierreQr === cierre) guiaCierreQr = null;
     });
     guiaCierreQr = cierre;
@@ -183,26 +192,27 @@ function ocultarAvisoGuia() {
   aviso.textContent = "";  // que aria-describedby no anuncie un error anterior
 }
 
-const AYUDA_GUIA_QR = "Apunta la cámara al código QR. La cámara se detiene al leerlo. Si aun así no se lee, digita la guía y pulsa Continuar.";
 let modoGuiaActivo = "barras";
+
+function textoAyudaGuia(modo, nodo) {
+  if (!nodo) return "";
+  return modo === "qr"
+    ? (nodo.dataset.textoAyudaQr || nodo.dataset.textoAyuda || "")
+    : (nodo.dataset.textoAyuda || "");
+}
 
 function aplicarAyudaGuiaModo(modo) {
   modoGuiaActivo = modo;
+  if (vistaCamaraGuia && vistaCamaraGuia.dataset) vistaCamaraGuia.dataset.modoCodigo = modo;
   const nodo = document.getElementById("pkg-guia-ayuda");
-  if (!nodo) return;
-  const texto = modo === "qr"
-    ? (nodo.dataset.textoAyudaQr || AYUDA_GUIA_QR)
-    : nodo.dataset.textoAyuda;
-  if (texto) nodo.textContent = texto;
+  const texto = textoAyudaGuia(modo, nodo);
+  if (nodo && texto) nodo.textContent = texto;
 }
 
 function restaurarAyudaGuia() {
   const nodo = document.getElementById("pkg-guia-ayuda");
-  if (!nodo) return;
-  const texto = modoGuiaActivo === "qr"
-    ? (nodo.dataset.textoAyudaQr || AYUDA_GUIA_QR)
-    : nodo.dataset.textoAyuda;
-  if (texto) nodo.textContent = texto;
+  const texto = textoAyudaGuia(modoGuiaActivo, nodo);
+  if (nodo && texto) nodo.textContent = texto;
 }
 
 function mensajeErrorInicioGuia(err) {
@@ -393,13 +403,9 @@ async function iniciarCamaraGuia() {
   if (guiaIniciando) return;
   guiaIniciando = true;
   try {
-    if (guiaCierreQr) {
-      let temporizador = null;
-      await Promise.race([
-        guiaCierreQr,
-        new Promise(resolve => { temporizador = setTimeout(resolve, 1200); }),
-      ]).finally(() => clearTimeout(temporizador));
-    }
+    // cerrarEscaner ya acota su espera a MS_ESPERA_STOP (1 s) y libera el video;
+    // esperar la promesa evita abrir getUserMedia mientras la pista vieja vive.
+    if (guiaCierreQr) await guiaCierreQr;
     if (guiaStream || guiaEscanerQr) return;
     await iniciarCamaraGuiaInterna();
   } finally {

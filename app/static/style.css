@@ -559,7 +559,8 @@ td small { color: var(--gris-texto); }
   transition: transform 0.15s ease;
 }
 /* Máscara tenue fuera del recuadro: deja claro dónde debe quedar el código. */
-#reader-guia:not(:empty)::before {
+#vista-camara-guia[data-modo-codigo="barras"] #reader-guia:not(:empty)::before,
+#vista-camara-guia[data-modo-codigo="ambos"] #reader-guia:not(:empty)::before {
   content: ""; position: absolute; inset: var(--marco-guia-y) var(--marco-guia-x);
   border-radius: 8px; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.28);
   pointer-events: none; z-index: 2;

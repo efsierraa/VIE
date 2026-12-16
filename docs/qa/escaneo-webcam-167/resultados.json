@@ -102,7 +102,7 @@
   },
   "guia_barras": {
     "leido": "JTC000282490061",
-    "tiempo_s": 0.82,
+    "tiempo_s": 0.78,
     "verde": true,
     "verde_s": 0.2,
     "leido_escritorio": "JTC000282490061",
@@ -111,9 +111,9 @@
   },
   "guia_ambos": {
     "leido": "JTC000282490061",
-    "tiempo_s": 0.93,
+    "tiempo_s": 0.91,
     "verde": true,
-    "verde_s": 0.22,
+    "verde_s": 0.2,
     "errores": []
   },
   "guia_qr": {
@@ -128,16 +128,16 @@
       "etiqueta": "1×",
       "fit": "stretch",
       "leido": "JTC000282490061",
-      "tiempo_s": 0.9,
+      "tiempo_s": 0.88,
       "verde": true,
-      "verde_s": 0.16
+      "verde_s": 0.14
     },
     "1_5": {
       "zoom": 1.5,
       "etiqueta": "1,5×",
       "fit": "stretch",
       "leido": "JTC000282490061",
-      "tiempo_s": 0.89,
+      "tiempo_s": 1.03,
       "verde": true,
       "verde_s": 0.3
     },
@@ -146,23 +146,23 @@
       "etiqueta": "2×",
       "fit": "stretch",
       "leido": "JTC000282490061",
-      "tiempo_s": 0.72,
+      "tiempo_s": 0.86,
       "verde": true,
-      "verde_s": 0.18
+      "verde_s": 0.13
     },
     "3_centrada075": {
       "zoom": 3,
       "etiqueta": "3×",
       "fit": "centrada_0.75",
       "leido": "JTC000282490061",
-      "tiempo_s": 0.89,
+      "tiempo_s": 0.9,
       "verde": true,
       "verde_s": 0.2
     }
   },
   "camara_seleccionada": {
     "leido": "JTC000282490061",
-    "tiempo_s": 0.94,
+    "tiempo_s": 0.91,
     "gumCalls": [
       {
         "audio": false,
@@ -184,7 +184,7 @@
   "camara_respaldo": {
     "aviso": "La cámara guardada no está disponible. Se usó la cámara automática.",
     "leido": "JTC000282490061",
-    "tiempo_s": 0.34,
+    "tiempo_s": 0.33,
     "gumCalls": [
       {
         "audio": false,
@@ -239,7 +239,7 @@
       "modo": "barras",
       "imagen": "barra-paquete",
       "resultado": "\n  ✕\n  Nombres: Ana · Apellidos: RodriguezCaja UI auditQR de paquete registrado manualmente: alterna",
-      "tiempo_s": 0.94
+      "tiempo_s": 0.92
     },
     {
       "modo": "ambos",
@@ -259,13 +259,13 @@
       "modo": "barras",
       "imagen": "barra-paquete",
       "resultado": "Nombres: Ana · Apellidos: RodriguezCaja UI auditQR de paquete registrado manualmente: alternativa, n",
-      "tiempo_s": 0.93
+      "tiempo_s": 0.92
     },
     {
       "modo": "ambos",
       "imagen": "qr-paquete",
       "resultado": "Nombres: Ana · Apellidos: RodriguezCaja UI auditQR de paquete registrado manualmente: alternativa, n",
-      "tiempo_s": 0.09
+      "tiempo_s": 0.08
     }
   ],
   "errores_finales": []

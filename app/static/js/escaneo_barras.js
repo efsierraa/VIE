@@ -10,6 +10,9 @@
     "code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "codabar",
   ]);
   const PATRON_TEXTO_GUIA = /^[A-Za-z0-9-]{6,40}$/;
+  // Validador para visores que leen tokens o pases firmados (no solo guías):
+  // acepta ASCII imprimible de 1 a 400 caracteres. El lector de guías usa por
+  // defecto PATRON_TEXTO_GUIA; el servidor valida la firma y la vigencia del pase.
   function textoLibreValido(texto) {
     return /^[\x20-\x7e]{1,400}$/.test(texto);
   }
@@ -490,9 +493,9 @@
   const BLOQUE_ESTABILIDAD = 16;
   const DIFERENCIA_ESTABLE = 3;
   const MAX_CUADROS_PROMEDIO = 8;
-  // Tope blando por pasada para no bloquear el hilo principal en equipos lentos;
-  // Date.now() es real en el navegador y queda fijo en las pruebas deterministas.
-  const PRESUPUESTO_MS_PASADA = 40;
+  // Tope determinista de binarizaciones por pasada: acota el hilo principal sin
+  // depender de la velocidad del equipo ni volver intermitente la lectura.
+  const MAX_BINARIZACIONES_PASADA = 1400;
 
   function crearPasadas() {
     return [
@@ -538,6 +541,7 @@
       bloquesPrevios: null,
       bloquesActuales: null,
       cuadrosPromedio: 0,
+      establePrevio: false,
       ultimoZoom: 0,
       linea: null,
       lineaEnfocada: null,
@@ -574,6 +578,7 @@
       estado.bloquesPrevios = null;
       estado.bloquesActuales = null;
       estado.cuadrosPromedio = 0;
+      estado.establePrevio = false;
       estado.ultimoZoom = 0;
       estado.linea = null;
       estado.lineaEnfocada = null;
@@ -645,6 +650,7 @@
       estado.bloquesPrevios = new Float32Array(bloquesX * bloquesY);
       estado.bloquesActuales = new Float32Array(bloquesX * bloquesY);
       estado.cuadrosPromedio = 0;
+      estado.establePrevio = false;
       estado.ultimoZoom = 0;
       estado.linea = new Float32Array(largoMayor);
       estado.lineaEnfocada = new Float32Array(largoMayor);
@@ -729,12 +735,16 @@
       estado.bloquesPrevios = bloques;
       estado.bloquesActuales = copia;
       estado.ultimoZoom = zoom;
-      if (!estable) {
+      if (!estable || !estado.establePrevio) {
+        // El primer cuadro estable de una racha reinicia la base: así una
+        // transición lenta no mezcla posiciones viejas con la nueva.
         estado.promedioTemporal.set(cuadro);
         estado.cuadrosPromedio = 1;
+        estado.establePrevio = estable;
         estado.cuadroAnalisis = cuadro;
         return;
       }
+      estado.establePrevio = true;
       estado.cuadrosPromedio = Math.min(estado.cuadrosPromedio + 1, MAX_CUADROS_PROMEDIO);
       const alfa = 1 / estado.cuadrosPromedio;
       const promedio = estado.promedioTemporal;
@@ -917,7 +927,7 @@
       }
     }
 
-    function escanearFila(largoNativo, pasada, mapa, fila) {
+    function escanearFila(largoNativo, pasada, mapa, fila, presupuesto) {
       const { datos, largoDatos } = prepararLineaConPrefijos(largoNativo, pasada.enfoque, pasada.ampliar);
       // `baseNativo` está en píxeles de la línea sin ampliar. La binarización
       // trabaja sobre `datos` (ya ampliado), así que el radio equivalente se
@@ -936,6 +946,8 @@
       }
       for (const radio of radios) {
         for (const factor of FACTORES_BINARIZACION) {
+          if (presupuesto.restantes <= 0) return;
+          presupuesto.restantes -= 1;
           const resultado = binarizarYBuscar(datos, largoDatos, radio, factor);
           if (resultado) {
             // Se corta en la primera lectura válida de la fila para acotar el
@@ -984,9 +996,13 @@
         agregar(registro.radio, Math.round((registro.factor + delta) * 100) / 100);
       }
       if (!alternativas.length) {
-        agregar(Math.min(maximo, registro.radio + 2), registro.factor);
-        agregar(Math.max(RADIO_MINIMO, registro.radio - 2), registro.factor);
-        agregar(registro.radio, registro.factor === 0.97 ? 0.94 : 0.97);
+        const factorAlterno = registro.factor === 0.97 ? 0.94 : 0.97;
+        const radioAlterno = registro.radio < maximo
+          ? registro.radio + 1
+          : Math.max(RADIO_MINIMO, registro.radio - 1);
+        agregar(radioAlterno, registro.factor);
+        agregar(registro.radio, factorAlterno);
+        agregar(radioAlterno, factorAlterno);
       }
       for (const [radio, factor] of alternativas) {
         const resultado = binarizarYBuscar(datos, largoDatos, radio, factor);
@@ -998,12 +1014,12 @@
     function escanearPasada(pasada) {
       const total = seleccionarLineas(pasada.roi, pasada.horizontal);
       const mapa = new Map();
-      const inicio = Date.now();
+      const presupuesto = { restantes: MAX_BINARIZACIONES_PASADA };
       for (let i = 0; i < total; i += 1) {
-        if (i > 0 && Date.now() - inicio >= PRESUPUESTO_MS_PASADA) break;
+        if (presupuesto.restantes <= 0) break;
         const fila = estado.lineasSeleccionadas[i];
         const largoNativo = extraerLinea(pasada.horizontal, fila, pasada.direccion);
-        escanearFila(largoNativo, pasada, mapa, fila);
+        escanearFila(largoNativo, pasada, mapa, fila, presupuesto);
       }
       return elegirGanador(mapa);
     }
