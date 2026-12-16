@@ -227,7 +227,7 @@ if (paseHistorialCard) {
         nota: p.tercero
           ? "Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula."
           : j.formato_codigo === "barras"
-            ? "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: el código de barras es una alternativa y no reemplaza el QR firmado como evidencia."
+            ? "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: el código de barras es una alternativa válida, aunque no es tan seguro como el QR y no reemplaza la evidencia firmada."
             : "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: este QR es su evidencia de entrega.",
         avisoTercero: p.tercero,
         nombreArchivo: "paquete-vie-" + (codigo || "paquete") + ".png",

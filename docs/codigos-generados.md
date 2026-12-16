@@ -70,10 +70,11 @@ flowchart TD
 
 El código de barras usa el **código corto**, no el token firmado. En visitas sirve igual
 que digitar el código corto para entrada o salida. En paquetes, escanear un código de
-barras se procesa como la entrega por código: es una alternativa y no la evidencia QR
-firmada que exonera al celador en una disputa. La pantalla de perfil lo advierte antes de
-cambiar el formato. El QR sigue siendo el formato por defecto y el único que produce la
-entrega verificada (`metodo_entrega = "qr"`).
+barras se procesa como la entrega por código: es una **alternativa válida** para reclamar
+con una webcam estándar, pero **no es tan seguro como el QR**, porque no lleva la firma
+del residente y no exonera al celador en una disputa. La pantalla de perfil lo advierte
+antes de cambiar el formato. El QR sigue siendo el formato por defecto y el único que
+produce la entrega verificada (`metodo_entrega = "qr"`).
 
 ## Dónde vive el código
 

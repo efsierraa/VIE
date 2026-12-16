@@ -932,6 +932,10 @@
       if (resultado.costo < registro.costo) {
         registro.costo = resultado.costo;
         registro.fila = fila;
+        registro.horizontal = pasada.horizontal;
+        registro.direccion = pasada.direccion;
+        registro.ampliar = pasada.ampliar;
+        registro.enfoque = pasada.enfoque;
         registro.radio = radio;
         registro.factor = factor;
       }

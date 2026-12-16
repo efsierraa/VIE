@@ -22,6 +22,7 @@ const MAX_GUIA = pkgGuia.hasAttribute("maxlength") && pkgGuia.maxLength > 0 ? pk
 const ACCION_REGISTRAR = "registrar";
 const ACCION_ENTREGAR = "entregar";
 const MSG_ESCANER_INVALIDA = "Respuesta inválida del servidor";
+const LECTOR_BARRAS_ERROR = "LectorBarrasError";
 let debounceId = null;
 let turnoConsultaEntrega = 0;  // invalida consultas de entrega de un estado anterior
 let consultandoEntrega = false;  // un doble clic no repite POST /api/packages/scan
@@ -180,7 +181,7 @@ function errorGuia(nombre, mensaje) {
 }
 
 function mensajeErrorInicioGuia(err) {
-  if (err && err.name === "LectorBarrasError") {
+  if (err && err.name === LECTOR_BARRAS_ERROR) {
     return "No se pudo activar el lector de códigos. Digita el número de guía.";
   }
   return mensajeErrorCamara(err) + " Digita el número de guía.";
@@ -380,15 +381,15 @@ function iniciarBucleGuia(video, detector) {
   }
   const crearLector = window.EscaneoBarras && window.EscaneoBarras.crearLector;
   if (typeof crearLector !== "function") {
-    throw errorGuia("LectorBarrasError", "No se pudo cargar el lector de códigos de barras");
+    throw errorGuia(LECTOR_BARRAS_ERROR, "No se pudo cargar el lector de códigos de barras");
   }
   try {
     guiaLector = crearLector({video, detector});
   } catch (err) {
-    throw errorGuia("LectorBarrasError", "El lector de guías no se pudo crear");
+    throw errorGuia(LECTOR_BARRAS_ERROR, "El lector de guías no se pudo crear");
   }
   if (!guiaLector || typeof guiaLector.detectar !== "function") {
-    throw errorGuia("LectorBarrasError", "El lector de guías no devolvió la interfaz esperada");
+    throw errorGuia(LECTOR_BARRAS_ERROR, "El lector de guías no devolvió la interfaz esperada");
   }
   let errorMejoraMostrado = false;
   let errorInesperado = false;

@@ -8,8 +8,10 @@ registro.
 """
 import base64
 import io
+import logging
 import re
 from datetime import timezone
+from functools import lru_cache
 
 import qrcode
 from PIL import Image, ImageDraw, ImageFont
@@ -17,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 FORMATOS_CODIGO = ("qr", "barras")
 FORMATO_DEFECTO = "qr"
 _MARGEN_TIMESTAMP_MS = 300_000
+log = logging.getLogger("vie")
 
 # Anchos de barra/espacio (6 dígitos por símbolo, 106 símbolos) de Code128.
 _PATRONES_TEXTO = (
@@ -96,6 +99,7 @@ def qr_data_uri(text: str) -> str:
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
+@lru_cache(maxsize=4)
 def _fuente_leyenda():
     for nombre in ("DejaVuSans-Bold.ttf", "arialbd.ttf", "Arial Bold.ttf", "arial.ttf"):
         try:
@@ -175,7 +179,10 @@ def codigo_pase_data_uri(usuario, token: str, short_code: str | None, lineas: li
     Devuelve `(data_uri, formato)`. En modo `barras` el contenido es el código
     corto con marca de tiempo (base36); si no hay código corto, cae a QR.
     """
-    formato = getattr(usuario, "formato_codigo", None) or FORMATO_DEFECTO
+    formato = str(getattr(usuario, "formato_codigo", None) or FORMATO_DEFECTO).strip().lower()
+    if not formato_codigo_valido(formato):
+        log.warning("formato_codigo desconocido %r; se usa %s", formato, FORMATO_DEFECTO)
+        formato = FORMATO_DEFECTO
     if formato == "barras" and short_code:
         if momento is None:
             from app.utils import utcnow

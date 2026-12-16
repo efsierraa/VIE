@@ -15,6 +15,9 @@ if (form) form.addEventListener("submit", async e => {
   }
 });
 
+const FORMATOS_CODIGO = new Set(["qr", "barras"]);
+const ETIQUETAS_FORMATO = {qr: "QR", barras: "código de barras"};
+
 async function patchPerfil(payload) {
   const r = await fetch("/api/perfil", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
   const j = await leerJson(r);
@@ -46,15 +49,13 @@ if (formatoForm) formatoForm.addEventListener("submit", async e => {
   ocultarAviso("formato-aviso");
   const elegido = formatoForm.querySelector('input[name="formato-codigo"]:checked');
   const formato = elegido ? elegido.value : "";
-  if (formato !== "qr" && formato !== "barras") { alert("Elige un formato de código"); return; }
+  if (!FORMATOS_CODIGO.has(formato)) { alert("Elige un formato de código"); return; }
   try {
     const {r, j} = await patchPerfil({formato_codigo: formato});
-    if (r.ok && j.ok && (j.formato_codigo === "qr" || j.formato_codigo === "barras")) {
+    if (r.ok && j.ok && FORMATOS_CODIGO.has(j.formato_codigo)) {
       const radiosFormato = formatoForm.querySelectorAll('input[name="formato-codigo"]');
       radiosFormato.forEach(radio => { radio.checked = radio.value === j.formato_codigo; });
-      avisarEnPagina("formato-aviso", j.formato_codigo === "barras"
-        ? "Formato guardado: código de barras."
-        : "Formato guardado: QR.");
+      avisarEnPagina("formato-aviso", "Formato guardado: " + ETIQUETAS_FORMATO[j.formato_codigo] + ".");
     } else {
       alert(j.detail || "No se pudo guardar el formato de código");
     }

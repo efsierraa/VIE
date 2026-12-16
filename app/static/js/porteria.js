@@ -81,7 +81,7 @@ const AVISO_BARRAS_PARCIAL = "No se pudo activar la lectura de códigos de barra
 function formatosBarrasDetector() {
   const utilidades = window.EscaneoBarras && window.EscaneoBarras.utilidades;
   return utilidades && Array.isArray(utilidades.formatosBarras)
-    ? utilidades.formatosBarras
+    ? utilidades.formatosBarras.slice()
     : [];
 }
 
@@ -92,11 +92,12 @@ function validadorTextoLibre() {
     : null;
 }
 
-// Un código escaneado sin puntos y corto es código corto o código de barras
-// (`CODIGO-timestamp`); un token firmado siempre lleva puntos.
+// El código corto generado tiene 6 caracteres; el código de barras añade
+// `-timestamp` base36. Un token firmado siempre lleva puntos y se envía como
+// `token`.
 function esCodigoCortoEscaneado(texto) {
   const valor = String(texto || "").trim();
-  return /^[A-Za-z0-9]{4,8}(?:-[0-9A-Za-z]{1,12})?$/.test(valor);
+  return /^[A-Za-z0-9]{6}(?:-[0-9A-Za-z]{1,12})?$/.test(valor);
 }
 
 function videoDeContenedor(contenedorId) {
@@ -138,7 +139,7 @@ function aplicarControlesCamara(pista) {
 
 function aplicarControlesCamaraDeVideo(video) {
   if (!video || !video.srcObject || typeof video.srcObject.getVideoTracks !== "function") return;
-  aplicarControlesCamara(video.srcObject.getVideoTracks()[0] || null);
+  aplicarControlesCamara(video.srcObject.getVideoTracks()[0] ?? null);
 }
 
 async function crearDetectorCodigo(formatos) {
@@ -171,13 +172,17 @@ function crearBucleLectorBarras(video, opciones = {}) {
   let pausado = false;
   let detenido = false;
   let enVuelo = false;
+  let deteccionPendiente = null;
   let timer = null;
   let ultimoValor = null;
   let ultimoValorMs = 0;
   function detectarConLimite() {
     let temporizador = null;
+    const promesa = Promise.resolve().then(() => lector.detectar());
+    deteccionPendiente = promesa;
+    promesa.finally(() => { if (deteccionPendiente === promesa) deteccionPendiente = null; }).catch(() => {});
     return Promise.race([
-      Promise.resolve().then(() => lector.detectar()),
+      promesa,
       new Promise((_, rechazar) => {
         temporizador = setTimeout(
           () => rechazar(new Error("Tiempo de espera agotado en el lector de barras")),
@@ -190,7 +195,7 @@ function crearBucleLectorBarras(video, opciones = {}) {
     timer = null;
     if (detenido) return;
     const oculto = typeof document !== "undefined" && document.hidden;
-    if (!pausado && !enVuelo && !oculto && !(typeof video.readyState === "number" && video.readyState < 2)) {
+    if (!pausado && !enVuelo && !deteccionPendiente && !oculto && !(typeof video.readyState === "number" && video.readyState < 2)) {
       enVuelo = true;
       let resultado = null;
       try {
