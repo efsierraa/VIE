@@ -71,6 +71,8 @@ function guardarCamaraSeleccionada(deviceId) {
 
 const CLAVE_TIPO_CODIGO = "vie_tipo_codigo";
 const TIPOS_CODIGO = Object.freeze(["ambos", "qr", "barras"]);
+// Respaldo si el módulo EscaneoBarras no está cargado; la fuente principal es
+// EscaneoBarras.utilidades.formatosBarras y deben mantenerse alineadas.
 const FORMATOS_DETECTOR_BARRAS = Object.freeze([
   "code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "codabar",
 ]);
@@ -84,6 +86,18 @@ function formatosBarrasDetector() {
   return utilidades && Array.isArray(utilidades.formatosBarras)
     ? utilidades.formatosBarras
     : FORMATOS_DETECTOR_BARRAS;
+}
+
+function validadorTextoLibre() {
+  const utilidades = window.EscaneoBarras && window.EscaneoBarras.utilidades;
+  return utilidades && typeof utilidades.textoLibreValido === "function"
+    ? utilidades.textoLibreValido
+    : null;
+}
+
+function videoDeContenedor(contenedorId) {
+  const cont = document.getElementById(contenedorId);
+  return cont ? cont.querySelector("video") : null;
 }
 
 function esTipoCodigoValido(valor) {
@@ -173,6 +187,9 @@ function crearBucleLectorBarras(video, opciones = {}) {
   let detenido = false;
   let enVuelo = false;
   let timer = null;
+  let ultimoValor = null;
+  let ultimoValorMs = 0;
+  const DEDUPE_LECTURA_MS = 1500;
   async function ejecutarTick() {
     timer = null;
     if (detenido) return;
@@ -186,7 +203,9 @@ function crearBucleLectorBarras(video, opciones = {}) {
       } finally {
         enVuelo = false;
       }
-      if (!detenido && resultado) {
+      // La pausa pudo ocurrir durante la espera (por ejemplo, al procesar otro
+      // código o al leer un QR en paralelo): no entregar una lectura tardía.
+      if (!detenido && !pausado && resultado) {
         if (alResultado) {
           try {
             alResultado(resultado);
@@ -195,10 +214,17 @@ function crearBucleLectorBarras(video, opciones = {}) {
           }
         }
         if (resultado.valor && alValor && !pausado && !detenido) {
-          try {
-            alValor(String(resultado.valor), resultado);
-          } catch (err) {
-            console.error("procesar lectura de barras:", err);
+          const texto = String(resultado.valor);
+          const ahora = Date.now();
+          const repetido = texto === ultimoValor && ahora - ultimoValorMs < DEDUPE_LECTURA_MS;
+          if (!repetido) {
+            ultimoValor = texto;
+            ultimoValorMs = ahora;
+            try {
+              alValor(texto, resultado);
+            } catch (err) {
+              console.error("procesar lectura de barras:", err);
+            }
           }
         }
       }
@@ -289,7 +315,7 @@ async function iniciarEscanerQrConRespaldo(contenedorId, configuracion, alEscane
   try {
     const escaner = await iniciar(restriccionesVideoCamara({}, false, id));
     asignarEscaner(escaner);
-    aplicarControlesCamaraDeVideo(document.querySelector("#" + contenedorId + " video"));
+    aplicarControlesCamaraDeVideo(videoDeContenedor(contenedorId));
     return { escaner, aviso: "" };
   } catch (err) {
     if (!id || !esErrorCamaraNoDisponible(err)) {
@@ -300,7 +326,7 @@ async function iniciarEscanerQrConRespaldo(contenedorId, configuracion, alEscane
     try {
       const escaner = await iniciar(restriccionesVideoCamara({}, true, id));
       asignarEscaner(escaner);
-      aplicarControlesCamaraDeVideo(document.querySelector("#" + contenedorId + " video"));
+      aplicarControlesCamaraDeVideo(videoDeContenedor(contenedorId));
       return { escaner, aviso: AVISO_CAMARA_AUTOMATICA };
     } catch (err2) {
       asignarEscaner(null);
@@ -326,7 +352,7 @@ async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEsc
   try {
     const escaner = await iniciar(false);
     asignarEscaner(escaner);
-    aplicarControlesCamaraDeVideo(document.querySelector("#" + contenedorId + " video"));
+    aplicarControlesCamaraDeVideo(videoDeContenedor(contenedorId));
     return { escaner, aviso: "" };
   } catch (err) {
     if (!id || !esErrorCamaraNoDisponible(err)) {
@@ -337,7 +363,7 @@ async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEsc
     try {
       const escaner = await iniciar(true);
       asignarEscaner(escaner);
-      aplicarControlesCamaraDeVideo(document.querySelector("#" + contenedorId + " video"));
+      aplicarControlesCamaraDeVideo(videoDeContenedor(contenedorId));
       return { escaner, aviso: AVISO_CAMARA_AUTOMATICA };
     } catch (err2) {
       asignarEscaner(null);
@@ -373,7 +399,7 @@ async function iniciarEscanerSoloBarras(contenedorId, alEscanear, asignarEscaner
     const detector = await crearDetectorCodigo(formatosBarrasDetector());
     const bucle = crearBucleLectorBarras(video, {
       detector,
-      validarTexto: window.EscaneoBarras.utilidades.textoLibreValido,
+      validarTexto: validadorTextoLibre(),
       alValor: (texto) => alEscanear(texto),
     });
     let detenido = false;
@@ -440,25 +466,29 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
       asignarEscaner(lector);
     },
   );
-  if (detenido) return { escaner: lector, aviso: inicio.aviso };
-  const video = document.querySelector("#" + contenedorId + " video");
+  let aviso = inicio.aviso;
+  if (detenido) return { escaner: lector, aviso };
+  const video = videoDeContenedor(contenedorId);
   if (video && window.EscaneoBarras) {
     try {
       aplicarControlesCamaraDeVideo(video);
       const detector = await crearDetectorCodigo(formatosBarrasDetector());
-      if (detenido) return { escaner: lector, aviso: inicio.aviso };
+      if (detenido) return { escaner: lector, aviso };
       bucle = crearBucleLectorBarras(video, {
         detector,
-        validarTexto: window.EscaneoBarras.utilidades.textoLibreValido,
+        validarTexto: validadorTextoLibre(),
         alValor: (texto) => { if (!detenido) alEscanear(texto); },
       });
       bucle.iniciar();
     } catch (err) {
       bucle = null;
       console.error("lector de barras en visor:", err);
+      aviso = "No se pudo activar la lectura de códigos de barras; solo se leerán QR.";
     }
+  } else if (window.EscaneoBarras) {
+    aviso = "No se pudo activar la lectura de códigos de barras; solo se leerán QR.";
   }
-  return { escaner: lector, aviso: inicio.aviso };
+  return { escaner: lector, aviso };
 }
 
 // Elige el arranque según `leerTipoCodigo()`. Puede rechazar si falta
@@ -602,6 +632,8 @@ async function cargarCamarasConfig(trasPermiso = false) {
     const total = select ? select.options.length - 1 : 0;
     estadoConfigCamara(total === 1 ? "Se encontró 1 cámara." : `Se encontraron ${total} cámaras.`);
   }
+  // Guardar queda habilitado aunque no haya cámara: el tipo de código también
+  // se guarda y el selector de cámara deshabilitado no toca `vie_camara_id`.
   if (guardar) guardar.disabled = false;
   if (form) form.setAttribute("aria-busy", "false");
   if (dialogo.open) {
@@ -619,14 +651,14 @@ async function cargarCamarasConfig(trasPermiso = false) {
 function pintarTipoCodigoConfig(valor = leerTipoCodigo()) {
   const form = document.getElementById("config-camara-form");
   if (!form) return;
-  const radios = form.querySelectorAll('input[name="tipo-codigo"]');
+  const radios = form.querySelectorAll('input[name="config-camara-tipo-codigo"]');
   radios.forEach((radio) => { radio.checked = radio.value === valor; });
 }
 
 function leerTipoCodigoForm() {
   const form = document.getElementById("config-camara-form");
   if (!form) return leerTipoCodigo();
-  const activo = form.querySelector('input[name="tipo-codigo"]:checked');
+  const activo = form.querySelector('input[name="config-camara-tipo-codigo"]:checked');
   return activo && esTipoCodigoValido(activo.value) ? activo.value : leerTipoCodigo();
 }
 
@@ -664,7 +696,7 @@ function inicializarConfiguracionCamara() {
     if (select) select.addEventListener("change", () => avisoConfigCamara(""));
     const formTipo = document.getElementById("config-camara-form");
     if (formTipo) {
-      formTipo.querySelectorAll('input[name="tipo-codigo"]').forEach((radio) => {
+      formTipo.querySelectorAll('input[name="config-camara-tipo-codigo"]').forEach((radio) => {
         radio.addEventListener("change", () => avisoConfigCamara(""));
       });
     }

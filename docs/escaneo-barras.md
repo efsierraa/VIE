@@ -6,7 +6,7 @@ cuadros al servidor y el lector no depende de bibliotecas externas. Funciona con
 webcam estándar como la Logitech Brio 100 (1080p, foco fijo y sin zoom nativo), que no
 es un lector dedicado.
 
-El visor se abre con **Escanear código de barras** en la tarjeta **Escanea la guía** y
+El visor se abre con **Escanear código** en la tarjeta **Escanea la guía** y
 comparte con los visores de QR la **Configuración de cámara** (cámara y tipo de código).
 El tipo de código elegido allí puede ser **Código de barras y QR** (por defecto), **Solo
 código de barras** o **Solo QR**; el detalle de cómo se aplica en los tres visores está

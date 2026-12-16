@@ -11,12 +11,9 @@
   ]);
   const PATRON_TEXTO_GUIA = /^[A-Za-z0-9-]{6,40}$/;
   function textoLibreValido(texto) {
-    return /^[\x21-\x7e]{1,400}$/.test(texto);
+    return /^[\x20-\x7e]{1,400}$/.test(texto);
   }
-  const AMPLIACION = 4;
-  const MAX_FILAS = 24;
   const RADIO_MINIMO = 2;
-  const RADIO_MAXIMO = 128;
   const UMBRAL_EXTREMO = 0.01;
   const UMBRAL_SIMBOLO = 0.025;
   const DELTA_CANDIDATO = 0.002;
@@ -493,6 +490,9 @@
   const BLOQUE_ESTABILIDAD = 16;
   const DIFERENCIA_ESTABLE = 3;
   const MAX_CUADROS_PROMEDIO = 8;
+  // Tope blando por pasada para no bloquear el hilo principal en equipos lentos;
+  // Date.now() es real en el navegador y queda fijo en las pruebas deterministas.
+  const PRESUPUESTO_MS_PASADA = 40;
 
   function crearPasadas() {
     return [
@@ -870,16 +870,20 @@
       return buscarCode128EnFila(estado.anchos, estado.oscuros, total, estado.validarTexto);
     }
 
-    function decodificarLineaConfig(largoNativo, enfocar, ampliar, radio, factor) {
+    function prepararLineaConPrefijos(largoNativo, enfocar, ampliar) {
       const preparada = prepararLinea(largoNativo, enfocar);
-      let datos = preparada.datos;
-      let largoDatos = largoNativo;
-      if (ampliar > 1) {
-        ampliarFila(preparada.datos, largoNativo, estado.ampliada, ampliar);
-        datos = estado.ampliada;
-        largoDatos = largoNativo * ampliar;
+      if (ampliar <= 1) {
+        prefijosDe(preparada.datos, largoNativo, estado.prefijos);
+        return { datos: preparada.datos, largoDatos: largoNativo };
       }
-      prefijosDe(datos, largoDatos, estado.prefijos);
+      ampliarFila(preparada.datos, largoNativo, estado.ampliada, ampliar);
+      const largoDatos = largoNativo * ampliar;
+      prefijosDe(estado.ampliada, largoDatos, estado.prefijos);
+      return { datos: estado.ampliada, largoDatos };
+    }
+
+    function decodificarLineaConfig(largoNativo, enfocar, ampliar, radio, factor) {
+      const { datos, largoDatos } = prepararLineaConPrefijos(largoNativo, enfocar, ampliar);
       return binarizarYBuscar(datos, largoDatos, radio, factor);
     }
 
@@ -914,24 +918,19 @@
     }
 
     function escanearFila(largoNativo, pasada, mapa, fila) {
-      const preparada = prepararLinea(largoNativo, pasada.enfoque);
-      let datos = preparada.datos;
-      let largoDatos = largoNativo;
-      if (pasada.ampliar > 1) {
-        ampliarFila(preparada.datos, largoNativo, estado.ampliada, pasada.ampliar);
-        datos = estado.ampliada;
-        largoDatos = largoNativo * pasada.ampliar;
-      }
-      prefijosDe(datos, largoDatos, estado.prefijos);
+      const { datos, largoDatos } = prepararLineaConPrefijos(largoNativo, pasada.enfoque, pasada.ampliar);
       // `baseNativo` está en píxeles de la línea sin ampliar. La binarización
       // trabaja sobre `datos` (ya ampliado), así que el radio equivalente se
       // multiplica por la ampliación para conservar la misma ventana física.
+      // Se evita que el radio llegue a la mitad del largo, donde la media
+      // local se satura en los bordes y las transiciones reales se pierden.
       const baseNativo = Math.max(RADIO_MINIMO, Math.round(largoNativo / 200));
+      const maximoRadio = Math.max(RADIO_MINIMO, Math.floor(largoDatos / 3));
       const radios = [];
       for (const multiplicador of MULTIPLICADORES_RADIO) {
         const radio = Math.max(
           RADIO_MINIMO,
-          Math.min(Math.floor(largoDatos / 2), Math.round(baseNativo * multiplicador * pasada.ampliar)),
+          Math.min(maximoRadio, Math.round(baseNativo * multiplicador * pasada.ampliar)),
         );
         if (!radios.includes(radio)) radios.push(radio);
       }
@@ -968,16 +967,11 @@
       const totalLineas = registro.horizontal ? estado.alto : estado.ancho;
       if (!Number.isInteger(registro.fila) || registro.fila < 0 || registro.fila >= totalLineas) return false;
       extraerLinea(registro.horizontal, registro.fila, registro.direccion);
-      const preparada = prepararLinea(largoNativo, registro.enfoque);
-      let datos = preparada.datos;
-      let largoDatos = largoNativo;
-      if (registro.ampliar > 1) {
-        ampliarFila(preparada.datos, largoNativo, estado.ampliada, registro.ampliar);
-        datos = estado.ampliada;
-        largoDatos = largoNativo * registro.ampliar;
-      }
-      prefijosDe(datos, largoDatos, estado.prefijos);
-      const maximo = Math.max(RADIO_MINIMO, Math.floor(largoDatos / 2));
+      // Se repite deliberadamente la misma fila, dirección y enfoque; solo
+      // cambia la binarización (radio o factor) para pedir una lectura
+      // independiente sin duplicar el costo de otras pasadas.
+      const { datos, largoDatos } = prepararLineaConPrefijos(largoNativo, registro.enfoque, registro.ampliar);
+      const maximo = Math.max(RADIO_MINIMO, Math.floor(largoDatos / 3));
       const alternativas = [];
       const agregar = (radio, factor) => {
         if (radio < RADIO_MINIMO || radio > maximo || factor < 0.8 || factor > 0.99) return;
@@ -1004,7 +998,9 @@
     function escanearPasada(pasada) {
       const total = seleccionarLineas(pasada.roi, pasada.horizontal);
       const mapa = new Map();
+      const inicio = Date.now();
       for (let i = 0; i < total; i += 1) {
+        if (i > 0 && Date.now() - inicio >= PRESUPUESTO_MS_PASADA) break;
         const fila = estado.lineasSeleccionadas[i];
         const largoNativo = extraerLinea(pasada.horizontal, fila, pasada.direccion);
         escanearFila(largoNativo, pasada, mapa, fila);

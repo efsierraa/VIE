@@ -144,19 +144,28 @@ function detenerCamaraGuia() {
   guiaLector = null;
   const qr = guiaEscanerQr;
   guiaEscanerQr = null;
+  const streamGuia = guiaStream;
   if (qr) {
     // El escáner QR de html5-qrcode detiene la cámara y limpia el contenedor.
     // Se guarda la promesa para que un inicio inmediato espere a que termine.
-    const cierre = cerrarEscaner(qr, {
+    let cierre = null;
+    cierre = cerrarEscaner(qr, {
       btnDetener: "#btn-detener-camara-guia",
       btnAbrir: "#btn-cam-guia",
       contenedor: "#reader-guia",
-    }).catch(err => console.error("detener escáner QR de guía:", err));
-    guiaCierreQr = cierre.finally(() => {
+    }).catch(err => {
+      console.error("detener escáner QR de guía:", err);
+      if (streamGuia && typeof streamGuia.getTracks === "function") {
+        try { streamGuia.getTracks().forEach(track => track.stop()); } catch (errorPista) {
+          console.error("detener pistas del escáner QR de guía:", errorPista);
+        }
+      }
+    }).finally(() => {
       if (guiaCierreQr === cierre) guiaCierreQr = null;
     });
-  } else if (guiaStream && typeof guiaStream.getTracks === "function") {
-    guiaStream.getTracks().forEach(track => track.stop());
+    guiaCierreQr = cierre;
+  } else if (streamGuia && typeof streamGuia.getTracks === "function") {
+    streamGuia.getTracks().forEach(track => track.stop());
   }
   guiaStream = null;
   const cont = document.getElementById("reader-guia");
@@ -174,9 +183,34 @@ function ocultarAvisoGuia() {
   aviso.textContent = "";  // que aria-describedby no anuncie un error anterior
 }
 
+const AYUDA_GUIA_QR = "Apunta la cámara al código QR. La cámara se detiene al leerlo. Si aun así no se lee, digita la guía y pulsa Continuar.";
+let modoGuiaActivo = "barras";
+
+function aplicarAyudaGuiaModo(modo) {
+  modoGuiaActivo = modo;
+  const nodo = document.getElementById("pkg-guia-ayuda");
+  if (!nodo) return;
+  const texto = modo === "qr"
+    ? (nodo.dataset.textoAyudaQr || AYUDA_GUIA_QR)
+    : nodo.dataset.textoAyuda;
+  if (texto) nodo.textContent = texto;
+}
+
 function restaurarAyudaGuia() {
   const nodo = document.getElementById("pkg-guia-ayuda");
-  if (nodo && nodo.dataset.textoAyuda) nodo.textContent = nodo.dataset.textoAyuda;
+  if (!nodo) return;
+  const texto = modoGuiaActivo === "qr"
+    ? (nodo.dataset.textoAyudaQr || AYUDA_GUIA_QR)
+    : nodo.dataset.textoAyuda;
+  if (texto) nodo.textContent = texto;
+}
+
+function mensajeErrorInicioGuia(err) {
+  const detalle = String(err && err.message ? err.message : err);
+  if (detalle.includes("lector de") || detalle.includes("No se pudo cargar el lector")) {
+    return "No se pudo activar el lector de códigos. Digita el número de guía.";
+  }
+  return mensajeErrorCamara(err) + " Digita el número de guía.";
 }
 
 function mostrarErrorMejoraGuia() {
@@ -359,7 +393,13 @@ async function iniciarCamaraGuia() {
   if (guiaIniciando) return;
   guiaIniciando = true;
   try {
-    if (guiaCierreQr) await guiaCierreQr;
+    if (guiaCierreQr) {
+      let temporizador = null;
+      await Promise.race([
+        guiaCierreQr,
+        new Promise(resolve => { temporizador = setTimeout(resolve, 1200); }),
+      ]).finally(() => clearTimeout(temporizador));
+    }
     if (guiaStream || guiaEscanerQr) return;
     await iniciarCamaraGuiaInterna();
   } finally {
@@ -378,6 +418,7 @@ function iniciarBucleGuia(video, detector) {
   }
   let errorMejoraMostrado = false;
   let errorInesperado = false;
+  let erroresConsecutivos = 0;
   let enVuelo = false;
   guiaTimer = setInterval(async () => {
     const lector = guiaLector;
@@ -386,10 +427,17 @@ function iniciarBucleGuia(video, detector) {
     let resultado;
     try {
       resultado = await lector.detectar();
+      erroresConsecutivos = 0;
     } catch (err) {
+      erroresConsecutivos += 1;
       if (!errorInesperado) {
         errorInesperado = true;
         console.error("escaneo de guía:", err);
+      }
+      if (erroresConsecutivos >= 3) {
+        mostrarErrorMejoraGuia();
+        if (guiaTimer) { clearInterval(guiaTimer); guiaTimer = null; }
+        fijarIndicadorGuia("rojo");
       }
       return;
     } finally {
@@ -434,7 +482,7 @@ async function iniciarCamaraGuiaConQr(modo) {
     alEscanearQr,
     (nuevo) => { guiaEscanerQr = nuevo; }
   );
-  if (!guiaEscanerQr) return;
+  if (!guiaEscanerQr) throw new Error("No se pudo iniciar el escáner QR de la guía");
   if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
   const video = document.querySelector("#reader-guia video");
   if (!video) throw new Error("El escáner QR de guía no creó su video");
@@ -456,6 +504,7 @@ async function iniciarCamaraGuiaInterna() {
     return;
   }
   const modo = typeof leerTipoCodigo === "function" ? leerTipoCodigo() : "barras";
+  aplicarAyudaGuiaModo(modo);
   if (modo !== "qr") {
     const crearLector = window.EscaneoBarras && window.EscaneoBarras.crearLector;
     if (typeof crearLector !== "function") {
@@ -469,7 +518,7 @@ async function iniciarCamaraGuiaInterna() {
     } catch (err) {
       console.error("cámara de guía:", err);
       detenerCamaraGuia();
-      alert(mensajeErrorCamara(err) + " Digita el número de guía.");
+      alert(mensajeErrorInicioGuia(err));
     }
     return;
   }
@@ -501,7 +550,7 @@ async function iniciarCamaraGuiaInterna() {
   } catch (err) {
     console.error("cámara de guía:", err);
     detenerCamaraGuia();
-    alert(mensajeErrorCamara(err) + " Digita el número de guía.");
+    alert(mensajeErrorInicioGuia(err));
   }
 }
 

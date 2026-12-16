@@ -11,12 +11,12 @@
   <form id="guia-form" class="form inline">
     {# La guía alimenta las dos acciones; pkg-form la envía desde el JS. #}
     <label>Guía del paquete
-      <input id="pkg-guia" maxlength="40" placeholder="Escanea el código de barras o digítalo" autocomplete="off" aria-describedby="pkg-guia-ayuda pkg-guia-aviso">
+      <input id="pkg-guia" maxlength="40" placeholder="Escanea el código o digítalo" autocomplete="off" aria-describedby="pkg-guia-ayuda pkg-guia-aviso">
     </label>
     <button type="submit">Continuar</button>
   </form>
   <div class="row acciones-bajo-formulario">
-    <button id="btn-cam-guia" type="button" class="secundario" aria-controls="reader-guia" aria-expanded="false">Escanear código de barras</button>
+    <button id="btn-cam-guia" type="button" class="secundario" aria-controls="reader-guia" aria-expanded="false">Escanear código</button>
   </div>
   <div class="camara-contenedor">
     <div id="vista-camara-guia" class="camara-vista" data-estado="inactivo">
@@ -30,7 +30,7 @@
     {{ zoom_camara() }}
   </div>
   {% set ayuda_guia = "Pon el código dentro del recuadro y mantén la etiqueta quieta. Cuando el recuadro se ponga verde, espera a que termine la lectura. Si el código se ve borroso, acerca o aleja la etiqueta, o usa el zoom de la cámara. Si aun así no se lee, digita la guía y pulsa Continuar." %}
-  <p class="hint" id="pkg-guia-ayuda" data-texto-ayuda="{{ ayuda_guia }}" aria-live="polite">{{ ayuda_guia }}</p>
+  <p class="hint" id="pkg-guia-ayuda" data-texto-ayuda="{{ ayuda_guia }}" data-texto-ayuda-qr="Apunta la cámara al código QR. La cámara se detiene al leerlo. Si aun así no se lee, digita la guía y pulsa Continuar." aria-live="polite">{{ ayuda_guia }}</p>
   <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
   <div id="escaner-acciones" class="hidden">
     <p>Guía: <strong id="escaner-guia-texto"></strong></p>

@@ -11,7 +11,7 @@ def test_paginas_de_porteria_incluyen_menu_y_dialogo_de_camara(client):
         assert 'id="config-camara-select"' in page
         assert 'id="aviso-camara"' in page
         for valor in ("ambos", "barras", "qr"):
-            assert f'name="tipo-codigo" value="{valor}"' in page
+            assert f'name="config-camara-tipo-codigo" value="{valor}"' in page
         assert "Tipo de código para los visores" in page
         assert "/static/js/escaneo_barras.js" in page
         if ruta == "/guarda":
