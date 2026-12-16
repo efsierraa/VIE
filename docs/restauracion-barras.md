@@ -47,7 +47,7 @@ de Code128 B en la misma rejilla.
 | Archivo | Papel |
 |---|---|
 | `app/static/modelo_restauracion.json` / `.bin` | Modelo base de 517 009 pesos; resuelve los tres casos del video anterior |
-| `app/static/modelo_restauracion_v8.json` / `.bin` | Modelo entrenado con el dataset versionado de perfiles reales de los tres videos, sintéticos fuertes y augmentation |
+| `app/static/modelo_restauracion_v9.json` / `.bin` | Modelo entrenado con perfiles reales de los cuatro videos, sintéticos fuertes y augmentation |
 | `app/static/js/restauracion_barras.js` | Inferencia 1D, extracción de perfiles por banda, reducción de cuadros y API pública |
 | `app/static/js/escaneo_barras.js` | Respaldo dentro de `crearLector`: se activa cuando la lectura normal no encuentra candidato |
 | `scripts/restauracion/` | Generador sintético, modelo de PyTorch, entrenamiento y exportador al navegador |
@@ -90,7 +90,7 @@ desenfoque fuerte y perfiles reales de los dos videos de cámara:
 - Sintéticos: `32 000` perfiles de la base original y `16 000` de la base fuerte
   (`sigma` hasta `8 px`, módulos de `0,95` a `3,6 px`, disco y movimiento mayores).
 - El dataset versionado vive en [`datasets/escaneo-guias/`](../datasets/escaneo-guias/README.md):
-  `91` perfiles reales curados de los tres videos con splits `67 train / 15 val / 9 test`,
+  `254` perfiles reales curados de los cuatro videos con splits `172 train / 38 val / 44 test`,
   `3` cuadros cámara de muestra, `128` perfiles sintéticos reproducibles y una muestra
   pública MIT con su manifiesto. El validador y las pruebas detectan cambios de hashes,
   fuga entre splits o una muestra sintética no reproducible.
@@ -194,7 +194,24 @@ Los datos de video y los pares preparados no están versionados; el guion de
 `scripts/restauracion/README.md` explica cómo regenerarlos desde una captura local.
 
 
-### Video principal `2026-12-16 14-39-59.mp4`
+### Video `2026-12-16 16-38-59.mp4`
+
+Video de 29,73 s con las tres guías. El modelo v9 y el lector compuesto leen las tres en
+la QA real de Chromium sobre `/guarda/paquetes` con cámara simulada:
+
+| Cuadro | Guía | Tiempo | Verde visto |
+|---|---|---|---:|
+| 40 | `48751783997` | 2,56 s | sí |
+| 160 | `JTC000272949224` | 3,75 s | sí |
+| 240 | `JTC000282490061` | 4,16 s | sí |
+
+Errores de consola: `0`. Evidencia:
+[`restauracion-v9-qa-chromium.json`](qa/escaneo-webcam-167/restauracion-v9-qa-chromium.json)
+y capturas `restauracion-v9-guia-frame40-390.png`, `frame160` y `frame240`.
+Además se añadió el catálogo `datasets/escaneo-guias/raw-material.json` con SHA-256 de
+todo `ignored/test_material/`.
+
+### Video `2026-12-16 14-39-59.mp4`
 
 El video principal contiene las tres guías. Con el modelo v8 y el decodificador soft
 restringido al alfabeto de guías (mayúsculas, dígitos y guion; el decodificador general

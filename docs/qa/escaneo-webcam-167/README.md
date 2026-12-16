@@ -295,3 +295,21 @@ Errores de consola: `0`. Capturas:
 `tests/test_restauracion_barras.py` exige los tres perfiles del cuadro principal
 (cuadros 38, 160 y 240) además de los tres casos históricos y el perfil de
 `2026-12-16 11-37-41.mp4`.
+
+
+## Video 2026-12-16 16-38-59.mp4 y modelo v9
+
+Video de 29,73 s con las tres guías. QA real en Chromium 159 sobre `/guarda/paquetes`
+con cámara simulada mostrando los cuadros 40, 160 y 240:
+
+| Cuadro | Guía leída | Tiempo | Verde visto |
+|---|---|---|---:|
+| 40 | `48751783997` | 2,56 s | sí |
+| 160 | `JTC000272949224` | 3,75 s | sí |
+| 240 | `JTC000282490061` | 4,16 s | sí |
+
+Errores de consola: `0`. Registro en `restauracion-v9-qa-chromium.json`; capturas
+`restauracion-v9-guia-frame40-390.png`, `restauracion-v9-guia-frame160-390.png` y
+`restauracion-v9-guia-frame240-390.png`. El dataset se amplió a 254 observaciones reales
+curadas en `datasets/escaneo-guias/` y se catalogó todo el material crudo de
+`ignored/test_material/` en `raw-material.json`.

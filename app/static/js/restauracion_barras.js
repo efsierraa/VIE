@@ -191,7 +191,7 @@
     if (modelosCargados) return modelosCargados;
     if (promesaModelos) return promesaModelos;
     const urls = opciones.urls || [
-      { urlMeta: "/static/modelo_restauracion_v8.json", urlBin: "/static/modelo_restauracion_v8.bin" },
+      { urlMeta: "/static/modelo_restauracion_v9.json", urlBin: "/static/modelo_restauracion_v9.bin" },
       { urlMeta: "/static/modelo_restauracion.json", urlBin: "/static/modelo_restauracion.bin" },
     ];
     promesaModelos = Promise.all(urls.map(async (u) => {

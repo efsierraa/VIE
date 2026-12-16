@@ -20,15 +20,20 @@ El dataset se trata como un activo de primera clase, no como material temporal:
    conjuntos grandes se regeneran con semilla fija y receta; la muestra de control se
    versiona para detectar cambios silenciosos del generador.
 
+## Versión actual
+
+`2026-12-16.3`: amplía los perfiles reales a **254 observaciones curadas** de los cuatro videos (172 train / 38 val / 44 test), con split temporal contiguo por video/etiqueta para evitar fuga entre cuadros vecinos; incluye el catálogo `raw-material.json` con SHA-256 de todo `ignored/test_material/`.
+
 ## Contenido
 
 ```text
 datasets/escaneo-guias/
 ├── manifest.json
+├── raw-material.json        # catálogo SHA-256 del material crudo en ignored/test_material
 ├── validar.py
 ├── real/
-│   ├── perfiles.npz          # 91 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
-│   └── muestras/             # 3 cuadros cámara 640×480 (una guía principal por cuadro)
+│   ├── perfiles.npz          # 254 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
+│   └── muestras/             # cuadros cámara 640×480 de los videos principales
 ├── synthetic/
 │   └── muestra_val.npz       # 128 perfiles sintéticos reproducibles con semilla 411
 └── public/123metro/          # 2 imágenes eval/mid + puntos de control + manifiesto de muestra (MIT)
@@ -44,10 +49,11 @@ ocupa `640×480` en `(618, 319)`. El video principal es
 - `JTC000272949224`
 - `JTC000282490061`
 
-Los otros videos secundarios son `2026-12-16 11-37-41.mp4` (20,88 s, guía
-`JTC000282490061`) y `2026-12-16 07-25-38.mp4` (32,18 s, las tres guías). Los videos
-fuente no se versionan en el repo (pesan decenas de MB); su ruta y SHA-256 quedan en el
-manifiesto.
+El video más reciente es `2026-12-16 16-38-59.mp4` (29,73 s); sus 31 perfiles
+curados se incorporaron en la versión `2026-12-16.2`. Los otros videos secundarios son
+`2026-12-16 11-37-41.mp4` (20,88 s, guía `JTC000282490061`) y `2026-12-16 07-25-38.mp4`
+(32,18 s, las tres guías). Los videos fuente no se versionan en el repo (pesan decenas
+de MB); su ruta y SHA-256 quedan en el manifiesto y en `raw-material.json`.
 
 Cada perfil real del `.npz` tiene 640 muestras:
 
@@ -57,8 +63,9 @@ Cada perfil real del `.npz` tiene 640 muestras:
 - `text`, `video_id`, `frame`, `yc`, `nr`: verdad, video, cuadro, fila central y filas
   alineadas.
 - `g`: geometría ajustada `[x0, w, sigma]`; `quality`: `[corr_hp, corr_ls, corr_xy, score]`.
-- `split`: `train` (67), `val` (15) o `test` (9), asignado por `(video_id, texto)` en
-  orden temporal. Un cuadro nunca aparece en dos splits.
+- `split`: `train` (172), `val` (38) o `test` (44), asignado por `(video_id, texto)` en
+  orden temporal: primeros 70 % train, siguiente 15 % val y último 15 % test. Un cuadro
+  nunca aparece en dos splits y no se separan cuadros vecinos inmediatos entre splits.
 
 Se descartan cuadros con geometría fuera de rango, poco ancho de código, menos de 18
 filas alineadas o correlación perfil-plantilla baja. Esa curaduría evita enseñar al
