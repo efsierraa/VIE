@@ -139,7 +139,7 @@ function detenerCamaraGuia() {
   ocultarZoomCamara("#reader-guia");
   ocultarAvisoCamara();
   ocultarIndicadorGuia();
-  if (guiaTimer) { clearInterval(guiaTimer); guiaTimer = null; }
+  if (guiaTimer) { clearTimeout(guiaTimer); guiaTimer = null; }
   if (guiaLector) {
     try {
       guiaLector.liberar();
@@ -374,7 +374,7 @@ async function iniciarCamaraGuia() {
 }
 
 function iniciarBucleGuia(video, detector) {
-  if (guiaTimer) { clearInterval(guiaTimer); guiaTimer = null; }
+  if (guiaTimer) { clearTimeout(guiaTimer); guiaTimer = null; }
   if (guiaLector) {
     try { guiaLector.liberar(); } catch (err) { console.error("liberar lector de guías:", err); }
     guiaLector = null;
@@ -391,17 +391,25 @@ function iniciarBucleGuia(video, detector) {
   if (!guiaLector || typeof guiaLector.detectar !== "function") {
     throw errorGuia(LECTOR_BARRAS_ERROR, "El lector de guías no devolvió la interfaz esperada");
   }
+  const lector = guiaLector;
   let errorMejoraMostrado = false;
   let errorInesperado = false;
   let erroresConsecutivos = 0;
-  let enVuelo = false;
-  guiaTimer = setInterval(async () => {
-    const lector = guiaLector;
-    if (!lector || enVuelo || video.readyState < 2) return;
-    enVuelo = true;
+
+  function programar() {
+    if (guiaLector !== lector) return;
+    guiaTimer = setTimeout(vuelta, 150);
+  }
+
+  async function vuelta() {
+    const lectorActual = guiaLector;
+    if (lectorActual !== lector || video.readyState < 2) {
+      if (lectorActual === lector) programar();
+      return;
+    }
     let resultado;
     try {
-      resultado = await lector.detectar();
+      resultado = await lectorActual.detectar();
       erroresConsecutivos = 0;
     } catch (err) {
       erroresConsecutivos += 1;
@@ -412,12 +420,12 @@ function iniciarBucleGuia(video, detector) {
       if (erroresConsecutivos >= 3) {
         detenerCamaraGuia();
         mostrarErrorMejoraGuia();
+      } else {
+        programar();
       }
       return;
-    } finally {
-      enVuelo = false;
     }
-    if (guiaLector !== lector) return;
+    if (guiaLector !== lectorActual) return;
     if (resultado.error) {
       if (!errorMejoraMostrado) {
         errorMejoraMostrado = true;
@@ -441,7 +449,10 @@ function iniciarBucleGuia(video, detector) {
       // sostenimiento; una cancelada o inválida vuelve a rojo.
       fijarIndicadorGuia("rojo");
     }
-  }, 150);
+    if (guiaLector === lector) programar();
+  }
+
+  programar();
 }
 
 

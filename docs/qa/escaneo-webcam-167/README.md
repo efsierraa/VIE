@@ -244,6 +244,6 @@ comprobó el registro en [`restauracion-qa-chromium.json`](restauracion-qa-chrom
   perfiles reales de `tests/fixtures/restauracion/perfiles.f32` decodificaron
   `48751783997`, `JTC000272949224` y `JTC000282490061`.
 - Con una cámara simulada de `640×480` mostrando el cuadro 162 del video
-  (`ignored/qa167/frame162.png`), el visor de guías leyó `JTC000272949224` en 1,41 s.
+  (`ignored/qa167/frame162.png`), el visor de guías leyó `JTC000272949224` en 1,71 s.
   La captura está en [`restauracion-guia-frame162-390.png`](restauracion-guia-frame162-390.png).
 - Errores de consola y excepciones: `0`.

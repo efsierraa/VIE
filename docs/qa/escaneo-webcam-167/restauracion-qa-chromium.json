@@ -1,7 +1,7 @@
 {
   "scripts": [
-    "http://127.0.0.1:8130/static/js/restauracion_barras.js?v=60927b0f86",
-    "http://127.0.0.1:8130/static/js/escaneo_barras.js?v=96b4583ed7"
+    "http://127.0.0.1:8130/static/js/restauracion_barras.js?v=55faad8f92",
+    "http://127.0.0.1:8130/static/js/escaneo_barras.js?v=0c37d16988"
   ],
   "modelo_navegador": [
     {
@@ -38,9 +38,12 @@
       "valor": "JTC000272949224",
       "ind": "inactivo",
       "video": null,
-      "tiempo": 1.33
+      "tiempo_s": 1.66
     },
-    "segundos": 1.41
+    "segundos": 1.71
   },
-  "errores_consola": []
+  "errores_consola": [],
+  "fecha": "2026-12-16",
+  "commit_base": "d10584a",
+  "modelo_sha256": "b1bde12abfc17730d4a464d276cb3631543f71d501be5c516745e2902c6a3809"
 }

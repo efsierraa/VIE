@@ -103,12 +103,14 @@
       const total = capa.shape.reduce((a, b) => a * b, 1);
       const datos = flotantes.slice(pos, pos + total);
       pos += total;
-      const [parte, campo] = capa.name.split(".").slice(-2);
-      const nombre = capa.name.replace(/\.(weight|bias)$/, "");
+      const coincide = /\.(weight|bias)$/.exec(capa.name);
+      if (!coincide) throw new Error("Capa desconocida en el modelo: " + capa.name);
+      const nombre = capa.name.slice(0, -coincide[0].length);
       if (!red[nombre]) red[nombre] = {};
-      if (campo === "weight" || capa.name.endsWith("weight")) red[nombre].peso = datos;
+      if (coincide[1] === "weight") red[nombre].peso = datos;
       else red[nombre].sesgo = datos;
     }
+    if (pos !== flotantes.length) throw new Error("Tamaño de pesos no coincide con el modelo");
     return red;
   }
 
@@ -169,7 +171,10 @@
       const red = leerPesos(meta, buffer);
       modeloCargado = { meta, red };
       return modeloCargado;
-    })();
+    })().catch((err) => {
+      promesaCarga = null;
+      throw err;
+    });
     return promesaCarga;
   }
 
@@ -362,25 +367,20 @@
       for (let x = 0; x < detW; x += 1) { hp[x] -= suma; norma += hp[x] * hp[x]; }
       norma = Math.sqrt(norma) + 1e-9;
       let mejor = -9, mejorShift = 0;
-      let anteriorCorr = 0, siguienteCorr = 0;
+      const correlaciones = new Float32Array(2 * maxShift + 1);
       for (let sh = -maxShift; sh <= maxShift; sh += 1) {
         let dot = 0;
         for (let x = Math.max(0, -sh); x < Math.min(detW, detW - sh); x += 1) dot += hp[x + sh] * refHP[x];
         const corr = dot / (norma * normaRef);
-        if (sh === mejorShift - 1) anteriorCorr = corr;
-        if (sh === mejorShift + 1) siguienteCorr = corr;
-        if (corr > mejor) { mejor = corr; mejorShift = sh; anteriorCorr = 0; siguienteCorr = 0; }
+        correlaciones[sh + maxShift] = corr;
+        if (corr > mejor) { mejor = corr; mejorShift = sh; }
       }
       if (mejor < 0.8) continue;
       let shift = mejorShift;
-      // Guardar vecinos reales para subpíxel
-      const corrEn = (sh) => {
-        let dot = 0;
-        for (let x = Math.max(0, -sh); x < Math.min(detW, detW - sh); x += 1) dot += hp[x + sh] * refHP[x];
-        return dot / (norma * normaRef);
-      };
       if (mejorShift > -maxShift && mejorShift < maxShift) {
-        const a = corrEn(mejorShift - 1), b = mejor, c = corrEn(mejorShift + 1);
+        const a = correlaciones[mejorShift - 1 + maxShift];
+        const b = correlaciones[mejorShift + maxShift];
+        const c = correlaciones[mejorShift + 1 + maxShift];
         const den = a - 2 * b + c;
         if (Math.abs(den) > 1e-9) shift += 0.5 * (a - c) / den;
       }

@@ -195,3 +195,10 @@ def test_por_defecto_qr_y_payload_unico_con_timestamp():
     assert codigo == "ABC234"
     assert ts == milisegundos_utc(momento)
     assert separar_codigo_barras("abc234") == ("ABC234", None)
+
+
+def test_separar_codigo_barras_rechaza_sufijo_mal_formado():
+    assert separar_codigo_barras("ab12cd") == ("AB12CD", None)
+    assert separar_codigo_barras("AB12CD-zzzz") == ("AB12CD", int("zzzz", 36))
+    assert separar_codigo_barras("AB12CD-mal!") == (None, None)
+    assert separar_codigo_barras("AB12CD-") == (None, None)

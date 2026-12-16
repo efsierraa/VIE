@@ -15,7 +15,6 @@ if (form) form.addEventListener("submit", async e => {
   }
 });
 
-const FORMATOS_CODIGO = new Set(["qr", "barras"]);
 const ETIQUETAS_FORMATO = {qr: "QR", barras: "código de barras"};
 
 async function patchPerfil(payload) {
@@ -49,10 +48,10 @@ if (formatoForm) formatoForm.addEventListener("submit", async e => {
   ocultarAviso("formato-aviso");
   const elegido = formatoForm.querySelector('input[name="formato-codigo"]:checked');
   const formato = elegido ? elegido.value : "";
-  if (!FORMATOS_CODIGO.has(formato)) { alert("Elige un formato de código"); return; }
+  if (!Object.hasOwn(ETIQUETAS_FORMATO, formato)) { alert("Elige un formato de código"); return; }
   try {
     const {r, j} = await patchPerfil({formato_codigo: formato});
-    if (r.ok && j.ok && FORMATOS_CODIGO.has(j.formato_codigo)) {
+    if (r.ok && j.ok && Object.hasOwn(ETIQUETAS_FORMATO, j.formato_codigo)) {
       const radiosFormato = formatoForm.querySelectorAll('input[name="formato-codigo"]');
       radiosFormato.forEach(radio => { radio.checked = radio.value === j.formato_codigo; });
       avisarEnPagina("formato-aviso", "Formato guardado: " + ETIQUETAS_FORMATO[j.formato_codigo] + ".");

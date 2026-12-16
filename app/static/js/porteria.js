@@ -97,6 +97,7 @@ function validadorTextoLibre() {
 // `token`.
 function esCodigoCortoEscaneado(texto) {
   const valor = String(texto || "").trim();
+  if (valor.includes(".") || valor.length > 25) return false;
   return /^[A-Za-z0-9]{6}(?:-[0-9A-Za-z]{1,12})?$/.test(valor);
 }
 

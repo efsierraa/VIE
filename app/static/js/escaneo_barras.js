@@ -14,7 +14,8 @@
   // acepta ASCII imprimible de 1 a 400 caracteres. El lector de guías usa por
   // defecto PATRON_TEXTO_GUIA; el servidor valida la firma y la vigencia del pase.
   function textoLibreValido(texto) {
-    return /^[\x20-\x7e]{6,400}$/.test(texto);
+    const valor = typeof texto === "string" ? texto.trim() : "";
+    return /^[\x20-\x7e]{6,400}$/.test(valor);
   }
   const RADIO_MINIMO = 2;
   const UMBRAL_EXTREMO = 0.01;
@@ -631,7 +632,8 @@
         }
         if (estado.generacion !== generacion) return null;
         for (const c of candidatos.values()) {
-          const cuenta = restauracion.cuentas.get(c.texto) || { texto: c.texto, frames: 0, veces: 0, costo: Infinity };
+          const cuenta = restauracion.cuentas.get(c.texto) || { texto: c.texto, frames: 0, veces: 0, costo: Infinity, inicio: ahora };
+          if (cuenta.frames === 0) cuenta.inicio = ahora;
           cuenta.frames += 1;
           cuenta.veces += c.veces;
           cuenta.costo = Math.min(cuenta.costo, c.costo);
@@ -639,7 +641,13 @@
         }
         const orden = Array.from(restauracion.cuentas.values()).sort((a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo);
         const mejor = orden[0];
-        if (mejor && mejor.frames >= FRAMES_CONSENSO_RESTAURACION) return mejor.texto;
+        if (
+          mejor &&
+          mejor.frames >= FRAMES_CONSENSO_RESTAURACION &&
+          Date.now() - mejor.inicio >= ESTABILIDAD_CANDIDATO_MS
+        ) {
+          return mejor.texto;
+        }
         return null;
       } catch (err) {
         console.error("restauración de códigos:", err);

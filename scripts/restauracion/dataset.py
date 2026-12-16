@@ -13,6 +13,8 @@ from scipy.special import erf
 ROOT = Path(__file__).resolve().parents[2]
 JS = (ROOT / "app/static/js/escaneo_barras.js").read_text(encoding="utf-8")
 _M = re.search(r'const PATRONES_TEXTO = \[(.*?)\]\.join\(""\);', JS, re.S)
+if _M is None:
+    raise RuntimeError("No se encontró PATRONES_TEXTO en app/static/js/escaneo_barras.js")
 _TXT = "".join(re.findall(r'"(\d+)"', _M.group(1)))
 PAT = [tuple(int(c) for c in _TXT[i*6:(i+1)*6]) for i in range(106)]
 STOP = (2, 3, 3, 1, 1, 1, 2)

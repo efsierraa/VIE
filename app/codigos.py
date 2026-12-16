@@ -64,15 +64,21 @@ _PATRON_CODIGO_BARRAS = re.compile(r"^([A-Z0-9]{4,12})-([0-9A-Z]{1,12})$")
 
 
 def separar_codigo_barras(valor: str):
-    """Devuelve (codigo_corto, timestamp_milisegundos|None) de un texto escaneado."""
+    """Devuelve (codigo_corto, timestamp_milisegundos|None) de un texto escaneado.
+
+    Un código corto digitado sin sufijo conserva timestamp None; un texto con
+    guion cuyo sufijo no cumple el patrón se rechaza completo (None, None).
+    """
     texto = str(valor or "").strip().upper()
     coincide = _PATRON_CODIGO_BARRAS.fullmatch(texto)
-    if not coincide:
-        return texto, None
-    try:
-        return coincide.group(1), int(coincide.group(2), 36)
-    except ValueError:
-        return texto, None
+    if coincide:
+        try:
+            return coincide.group(1), int(coincide.group(2), 36)
+        except ValueError:
+            return None, None
+    if "-" in texto:
+        return None, None
+    return texto, None
 
 
 def timestamp_codigo_valido(timestamp, desde, ahora=None, margen: int = _MARGEN_TIMESTAMP_MS) -> bool:

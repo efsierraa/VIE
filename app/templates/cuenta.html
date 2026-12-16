@@ -34,8 +34,8 @@
   <form id="formato-form" class="form">
     <fieldset class="config-tipo-codigo">
       <legend>Formato de los códigos que genero</legend>
-      <label><input type="radio" name="formato-codigo" value="qr" {% if (user.formato_codigo or 'qr') == 'qr' %}checked{% endif %}> QR</label>
-      <label><input type="radio" name="formato-codigo" value="barras" {% if user.formato_codigo == 'barras' %}checked{% endif %}> Código de barras</label>
+      <label><input type="radio" name="formato-codigo" value="qr" {% if (user.formato_codigo or 'qr')|lower == 'qr' %}checked{% endif %}> QR</label>
+      <label><input type="radio" name="formato-codigo" value="barras" {% if (user.formato_codigo or '')|lower == 'barras' %}checked{% endif %}> Código de barras</label>
     </fieldset>
     <button type="submit">Guardar formato</button>
   </form>
