@@ -15,6 +15,8 @@ if _M is None:
     raise RuntimeError("No se encontró PATRONES_TEXTO en app/static/js/escaneo_barras.js")
 _TXT = "".join(re.findall(r'"(\d+)"', _M.group(1)))
 PAT = [tuple(int(c) for c in _TXT[i*6:(i+1)*6]) for i in range(106)]
+if len(_TXT) != 106 * 6 or any(len(p) != 6 or sum(p) != 11 for p in PAT):
+    raise RuntimeError("PATRONES_TEXTO no contiene 106 símbolos Code128 de 6 anchos y 11 módulos")
 STOP = (2, 3, 3, 1, 1, 1, 2)
 
 def bits_code128b(texto):

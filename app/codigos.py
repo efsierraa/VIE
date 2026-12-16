@@ -112,7 +112,10 @@ def _fuente_leyenda():
             return ImageFont.truetype(nombre, 19)
         except OSError:
             continue
-    return ImageFont.load_default(size=19)
+    try:
+        return ImageFont.load_default(size=19)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def _lienzo_con_leyenda(imagen: Image.Image, lineas: list[str]) -> Image.Image:
@@ -150,6 +153,8 @@ def qr_pase_data_uri(token: str, lineas: list[str]) -> str:
 
 
 def _bits_code128_b(texto: str) -> list[int]:
+    if any(ord(c) < 32 or ord(c) > 126 for c in texto):
+        raise ValueError("El texto del código de barras debe ser ASCII imprimible")
     valores = [104] + [ord(c) - 32 for c in texto]
     chequeo = (valores[0] + sum(i * v for i, v in enumerate(valores) if i > 0)) % 103
     valores.append(chequeo)

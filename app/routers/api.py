@@ -764,6 +764,8 @@ def scan(
 
     if data.code:
         codigo, timestamp = separar_codigo_barras(data.code)
+        if codigo is None:
+            raise HTTPException(400, "Código de barras inválido o vencido")
         visit = (
             db.query(Visit)
             .filter(Visit.short_code == codigo, Visit.conjunto_id == exigir_conjunto(guard))
@@ -834,22 +836,26 @@ def escanear_qr(
     cid = exigir_conjunto(guard)
     if data.code and data.code.strip():
         codigo, timestamp = separar_codigo_barras(data.code)
+        if codigo is None:
+            raise HTTPException(400, "Código de barras inválido o vencido")
         visit = (
             db.query(Visit)
             .filter(Visit.short_code == codigo, Visit.conjunto_id == cid)
             .first()
         )
+        pkg = (
+            db.query(Package)
+            .filter(Package.short_code == codigo, Package.conjunto_id == cid)
+            .first()
+        )
+        if visit is not None and pkg is not None:
+            raise HTTPException(400, "Código ambiguo: usa el QR firmado o el código de tu registro")
         if visit is not None:
             if not timestamp_codigo_valido(timestamp, visit.created_at):
                 raise HTTPException(400, "Código de barras inválido o vencido")
             if data.action not in ("entrada", "salida"):
                 raise HTTPException(400, "Acción no válida")
             return {**_procesar_visita(db, guard, visit, data.action), "tipo": "visita"}
-        pkg = (
-            db.query(Package)
-            .filter(Package.short_code == codigo, Package.conjunto_id == cid)
-            .first()
-        )
         if pkg is None:
             raise HTTPException(400, "Código no válido")
         if not timestamp_codigo_valido(timestamp, pkg.created_at):
@@ -1865,6 +1871,8 @@ def escanear_paquete(
             raise HTTPException(400, "Número de guía no encontrado")
     elif data.code:
         codigo, timestamp = separar_codigo_barras(data.code)
+        if codigo is None:
+            raise HTTPException(400, "Código de barras inválido o vencido")
         pkg = (
             db.query(Package)
             .filter(Package.short_code == codigo, Package.conjunto_id == cid)

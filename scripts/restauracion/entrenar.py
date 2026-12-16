@@ -32,7 +32,7 @@ def cargar_reales(archivos, tamano=640):
         if not ruta.exists():
             print("aviso: no existe", ruta, flush=True)
             continue
-        z = np.load(ruta, allow_pickle=True)
+        z = np.load(ruta, allow_pickle=False)
         Xr, Yr = z["X"], z["Y"]
         if Xr.ndim == 3:
             Xr = Xr[:, 0]

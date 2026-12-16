@@ -97,8 +97,8 @@ function validadorTextoLibre() {
 // `token`.
 function esCodigoCortoEscaneado(texto) {
   const valor = String(texto || "").trim();
-  if (valor.includes(".") || valor.length > 25) return false;
-  return /^[A-Za-z0-9]{6}(?:-[0-9A-Za-z]{1,12})?$/.test(valor);
+  if (valor.includes(".") || valor.length > 26) return false;
+  return /^[A-Za-z0-9]{4,12}(?:-[0-9A-Za-z]{1,12})?$/.test(valor);
 }
 
 function videoDeContenedor(contenedorId) {
@@ -186,7 +186,10 @@ function crearBucleLectorBarras(video, opciones = {}) {
       promesa,
       new Promise((_, rechazar) => {
         temporizador = setTimeout(
-          () => rechazar(new Error("Tiempo de espera agotado en el lector de barras")),
+          () => {
+            if (deteccionPendiente === promesa) deteccionPendiente = null;
+            rechazar(new Error("Tiempo de espera agotado en el lector de barras"));
+          },
           TIEMPO_MAX_DETECTAR_MS
         );
       }),
@@ -406,7 +409,15 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
       contenedorId,
       configuracion,
       (texto) => entregarLectura(texto),
-      (nuevo) => { qr = nuevo; },
+      (nuevo) => {
+        if (detenido) {
+          if (nuevo && typeof nuevo.stop === "function") {
+            Promise.resolve(nuevo.stop()).catch(() => {});
+          }
+          return;
+        }
+        qr = nuevo;
+      },
     );
     aviso = inicio.aviso;
   } catch (err) {
@@ -428,11 +439,21 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
         await cerrarQrActivo();
         return { escaner: lector, aviso };
       }
+      if (detenido) {
+        await cerrarQrActivo();
+        return { escaner: lector, aviso };
+      }
       bucle = crearBucleLectorBarras(video, {
         detector,
         validarTexto: validadorTextoLibre(),
         alValor: (texto) => entregarLectura(texto),
       });
+      if (detenido) {
+        bucle.detener();
+        bucle = null;
+        await cerrarQrActivo();
+        return { escaner: lector, aviso };
+      }
       if (pausaPendiente) bucle.pausar();
       bucle.iniciar();
     } catch (err) {
