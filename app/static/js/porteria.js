@@ -415,8 +415,10 @@ async function iniciarEscanerSoloBarras(contenedorId, alEscanear, asignarEscaner
     video.srcObject = stream;
     cont.replaceChildren(video);
     await video.play();
+    if (!video.isConnected) throw new Error("Visor cerrado durante el inicio de la cámara");
     aplicarControlesCamaraDeVideo(video);
     const detector = await crearDetectorCodigo(formatosBarrasDetector());
+    if (!video.isConnected) throw new Error("Visor cerrado durante el inicio de la cámara");
     const bucle = crearBucleLectorBarras(video, {
       detector,
       validarTexto: validadorTextoLibre(),
@@ -455,6 +457,18 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
   let bucle = null;
   let detenido = false;
   let pausaPendiente = false;
+  let ultimaLectura = null;
+  let ultimaLecturaMs = 0;
+  function entregarLectura(texto) {
+    if (detenido) return;
+    const limpio = String(texto || "").trim();
+    if (!limpio) return;
+    const ahora = Date.now();
+    if (limpio === ultimaLectura && ahora - ultimaLecturaMs < DEDUPE_LECTURA_MS) return;
+    ultimaLectura = limpio;
+    ultimaLecturaMs = ahora;
+    alEscanear(limpio);
+  }
   async function cerrarQrActivo() {
     const actual = qr;
     qr = null;
@@ -496,7 +510,7 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
     const inicio = await iniciarEscanerQrAltaResolucion(
       contenedorId,
       configuracion,
-      (texto) => { if (!detenido) alEscanear(texto); },
+      (texto) => entregarLectura(texto),
       (nuevo) => { qr = nuevo; },
     );
     aviso = inicio.aviso;
@@ -522,7 +536,7 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
       bucle = crearBucleLectorBarras(video, {
         detector,
         validarTexto: validadorTextoLibre(),
-        alValor: (texto) => { if (!detenido) alEscanear(texto); },
+        alValor: (texto) => entregarLectura(texto),
       });
       if (pausaPendiente) bucle.pausar();
       bucle.iniciar();

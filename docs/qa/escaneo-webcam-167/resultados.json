@@ -102,18 +102,18 @@
   },
   "guia_barras": {
     "leido": "JTC000282490061",
-    "tiempo_s": 0.8,
+    "tiempo_s": 0.95,
     "verde": true,
-    "verde_s": 0.22,
+    "verde_s": 0.2,
     "leido_escritorio": "JTC000282490061",
     "verde_escritorio": true,
     "errores": []
   },
   "guia_ambos": {
     "leido": "JTC000282490061",
-    "tiempo_s": 0.94,
+    "tiempo_s": 0.9,
     "verde": true,
-    "verde_s": 0.22,
+    "verde_s": 0.2,
     "errores": []
   },
   "guia_qr": {
@@ -128,41 +128,41 @@
       "etiqueta": "1×",
       "fit": "stretch",
       "leido": "JTC000282490061",
-      "tiempo_s": 0.86,
+      "tiempo_s": 0.9,
       "verde": true,
-      "verde_s": 0.17
+      "verde_s": 0.16
     },
     "1_5": {
       "zoom": 1.5,
       "etiqueta": "1,5×",
       "fit": "stretch",
       "leido": "JTC000282490061",
-      "tiempo_s": 0.87,
+      "tiempo_s": 0.9,
       "verde": true,
-      "verde_s": 0.32
+      "verde_s": 0.35
     },
     "2": {
       "zoom": 2,
       "etiqueta": "2×",
       "fit": "stretch",
       "leido": "JTC000282490061",
-      "tiempo_s": 0.73,
+      "tiempo_s": 0.87,
       "verde": true,
-      "verde_s": 0.14
+      "verde_s": 0.18
     },
     "3_centrada075": {
       "zoom": 3,
       "etiqueta": "3×",
       "fit": "centrada_0.75",
       "leido": "JTC000282490061",
-      "tiempo_s": 0.75,
+      "tiempo_s": 0.78,
       "verde": true,
-      "verde_s": 0.17
+      "verde_s": 0.21
     }
   },
   "camara_seleccionada": {
     "leido": "JTC000282490061",
-    "tiempo_s": 0.81,
+    "tiempo_s": 0.93,
     "llamadasGum": [
       {
         "audio": false,
@@ -247,7 +247,7 @@
       "modo": "barras",
       "imagen": "barra-paquete",
       "resultado": "\n  ✕\n  Nombres: Ana · Apellidos: RodriguezCaja UI auditQR de paquete registrado manualmente: alterna",
-      "tiempo_s": 0.92
+      "tiempo_s": 0.93
     },
     {
       "modo": "ambos",
@@ -259,7 +259,7 @@
       "modo": "qr",
       "imagen": "qr-paquete",
       "resultado": "\n  ✕\n  Nombres: Ana · Apellidos: RodriguezCaja UI auditQR de paquete registrado manualmente: alterna",
-      "tiempo_s": 0.08
+      "tiempo_s": 0.09
     }
   ],
   "pkg_visores": [

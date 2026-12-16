@@ -171,10 +171,14 @@
     return texto;
   }
 
+  function silencioNecesario(modulo) {
+    // 10 módulos con 1,5 px de tolerancia de redondeo y al menos 9,5 módulos
+    // reales; un código sin margen de silencio sigue rechazándose.
+    return Math.max(MODULOS_SILENCIO * modulo * 0.95, MODULOS_SILENCIO * modulo - 1.5);
+  }
+
   function silencioIzquierdo(anchos, oscuros, inicio, modulo) {
-    // Se tolera ~1,5 px de redondeo en el borde de la zona de silencio, pero
-    // siempre se exige al menos un módulo: un código sin margen real se rechaza.
-    const necesario = Math.max(MODULOS_SILENCIO * modulo * 0.9, MODULOS_SILENCIO * modulo - 1.5);
+    const necesario = silencioNecesario(modulo);
     let acumulado = 0;
     for (let i = inicio - 1; i >= 0 && acumulado < necesario; i -= 1) {
       if (oscuros[i]) {
@@ -187,7 +191,7 @@
   }
 
   function silencioDerecho(anchos, oscuros, total, inicioParada, modulo) {
-    const necesario = Math.max(MODULOS_SILENCIO * modulo * 0.9, MODULOS_SILENCIO * modulo - 1.5);
+    const necesario = silencioNecesario(modulo);
     let acumulado = 0;
     for (let i = inicioParada + 7; i < total && acumulado < necesario; i += 1) {
       if (oscuros[i]) {
@@ -370,7 +374,7 @@
       const m1 = margen(x + 1);
       const oscuro = m1 < 0;
       if (oscuro !== anterior) {
-        if (total >= anchos.length) return total;
+        if (total + 1 >= anchos.length) return 0;
         const corte = m0 - m1 === 0 ? x + 0.5 : x + m0 / (m0 - m1);
         anchos[total] = corte - inicio;
         oscuros[total] = anterior ? 1 : 0;
@@ -380,7 +384,7 @@
       }
       m0 = m1;
     }
-    if (total >= anchos.length) return total;
+    if (total >= anchos.length) return 0;
     anchos[total] = largo - inicio;
     oscuros[total] = anterior ? 1 : 0;
     total += 1;
@@ -1092,8 +1096,14 @@
       const sh = Math.max(1, Math.round(estado.alto * roi.alto));
       if (!estado.recorteCanvas) {
         estado.recorteCanvas = document.createElement("canvas");
+        estado.recorteContexto = null;
+      }
+      if (estado.recorteCanvas.width !== sw || estado.recorteCanvas.height !== sh) {
         estado.recorteCanvas.width = sw;
         estado.recorteCanvas.height = sh;
+        estado.recorteContexto = null;
+      }
+      if (!estado.recorteContexto) {
         estado.recorteContexto = estado.recorteCanvas.getContext("2d", { willReadFrequently: false });
       }
       if (!estado.recorteContexto) return { cancelado: false, crudo: null };
