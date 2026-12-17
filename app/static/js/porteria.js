@@ -122,10 +122,17 @@ function cargarRestauracionBarras() {
     script.src = url;
     script.onload = () => {
       const cargada = apiRestauracionBarras();
-      if (cargada) resolver(cargada);
-      else rechazar(new Error("El módulo de restauración no quedó disponible"));
+      if (cargada) {
+        resolver(cargada);
+        return;
+      }
+      script.remove();
+      rechazar(new Error("El módulo de restauración no quedó disponible"));
     };
-    script.onerror = () => rechazar(new Error("No se pudo cargar el módulo de restauración"));
+    script.onerror = () => {
+      script.remove();
+      rechazar(new Error("No se pudo cargar el módulo de restauración"));
+    };
     document.head.appendChild(script);
   }).then((api) => {
     falloRestauracion = false;
@@ -139,18 +146,21 @@ function cargarRestauracionBarras() {
 }
 
 async function cargarRestauracionBarrasSiActiva() {
-  if (!preferenciaRestauracionIaActiva()) return;
+  if (!preferenciaRestauracionIaActiva()) return "";
   try {
     await cargarRestauracionBarras();
     actualizarEstadoRestauracion();
+    return "";
   } catch (err) {
     console.error("cargar restauración:", err);
     actualizarEstadoRestauracion();
+    return TEXTO_RESTAURACION_NO_DISPONIBLE;
   }
 }
 
 const TEXTO_GUARDAR_SOLO_RESTAURACION = " Puedes guardar solo la preferencia de restauración.";
 const TEXTO_RESTAURACION_NO_DISPONIBLE = "No se pudo cargar el módulo de restauración; el lector usa solo procesamiento de imágenes.";
+const TEXTO_RESTAURACION_DESACTIVADA = "Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.";
 
 function estadoRestauracionIa() {
   const api = apiRestauracionBarras();
@@ -182,10 +192,7 @@ function actualizarEstadoRestauracion() {
   }
   estado.hidden = activa;
   if (activa) return;
-  if (api) estado.textContent = api.TEXTO_RESTAURACION_DESACTIVADA;
-  else if (falloRestauracion || !estado.textContent.trim()) {
-    estado.textContent = TEXTO_RESTAURACION_NO_DISPONIBLE;
-  }
+  estado.textContent = api ? api.TEXTO_RESTAURACION_DESACTIVADA : TEXTO_RESTAURACION_DESACTIVADA;
 }
 
 function sincronizarConfigRestauracion() {
@@ -558,10 +565,13 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
       }
     },
   };
-  let aviso;
+  let aviso = "";
   asignarEscaner(lector);
   try {
-    await Promise.all([cargarHtml5Qrcode(), cargarRestauracionBarrasSiActiva()]);
+    const [, avisoRestauracion] = await Promise.all([
+      cargarHtml5Qrcode(),
+      cargarRestauracionBarrasSiActiva(),
+    ]);
     if (detenido) return { escaner: lector, aviso: "" };
     const inicio = await iniciarEscanerQrAltaResolucion(
       contenedorId,
@@ -577,10 +587,12 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
         qr = nuevo;
       },
     );
-    aviso = inicio.aviso;
+    aviso = [avisoRestauracion, inicio.aviso].filter(Boolean).join(" ");
   } catch (err) {
     // Si el visor se cerró mientras el arranque estaba en curso, no dejar el
-    // escáner QR (si alcanzó a crearse) con la cámara encendida.
+    // escáner QR (si alcanzó a crearse) con la cámara encendida ni un lector
+    // fantasma registrado en el llamador.
+    asignarEscaner(null);
     await cerrarQrActivo();
     throw err;
   }
