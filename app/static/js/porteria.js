@@ -743,13 +743,33 @@ const MS_DOBLE_TOQUE_ZOOM = 320;
 const PX_DOBLE_TOQUE_ZOOM = 30;
 const MS_IGNORAR_DBLCLICK_ZOOM = 600;
 const MS_ESPERA_ZOOM = 3000;
-// Niveles digitales hasta 3×. El recorte central de 3× exige centrar el código;
-// con un encuadre amplio el lector puede cortar las barras en los bordes.
-const NIVELES_ZOOM_DIGITAL = Object.freeze([1, 1.5, 2, 3]);
+// Niveles digitales hasta 10×. El recorte central crece con el zoom; el lector
+// de guías (`app/static/js/escaneo_barras.js`, `realzarFila`) aplica el mismo
+// encuadre y realza la fila antes de binarizarla.
+const NIVELES_ZOOM_DIGITAL = Object.freeze([1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 const NIVELES_ZOOM_DIGITAL_TEXTO = JSON.stringify(NIVELES_ZOOM_DIGITAL);
+// Una sola lista de factores relativos alimenta niveles digitales y nativos:
+// si se cambia el tope o un nivel, ambos mecanismos quedan sincronizados.
+const ZOOM_MAXIMO_RELATIVO = Math.max(...NIVELES_ZOOM_DIGITAL);
+const MULTIPLICADORES_ZOOM_NATIVO = Object.freeze(NIVELES_ZOOM_DIGITAL.slice(1));
+const NIVEL_BASE_ZOOM_DIGITAL = NIVELES_ZOOM_DIGITAL[0];
+const EPS_ZOOM = 1e-6;
 
 function esNumeroFinitoZoom(valor) {
   return typeof valor === "number" && Number.isFinite(valor);
+}
+
+function nivelDigitalSuperaBase(nivel) {
+  return esNumeroFinitoZoom(nivel) && nivel > NIVEL_BASE_ZOOM_DIGITAL + EPS_ZOOM;
+}
+
+// El nivel base es el menor de la lista: calcularNivelesZoom siempre agrega
+// `base` y ordena, y el arreglo digital empieza en NIVEL_BASE_ZOOM_DIGITAL.
+function nivelSuperaBase(niveles, indice) {
+  if (!Array.isArray(niveles) || niveles.length === 0 || !Number.isInteger(indice)) return false;
+  if (indice < 0 || indice >= niveles.length) return false;
+  if (!niveles.every(esNumeroFinitoZoom)) return false;
+  return niveles[indice] > Math.min(...niveles) + EPS_ZOOM;
 }
 
 function cajaZoomDe(visor) {
@@ -805,20 +825,32 @@ function pistaZoomDe(visor) {
   return stream.getVideoTracks()[0] || null;
 }
 
+// La mejora visual de la píldora se activa en cuanto el encuadre se acerca más
+// allá del nivel base; el CSS la aplica sobre el video de la caja.
+function aplicarMejoraZoomCaja(caja, activa) {
+  if (!caja) return;
+  if (activa) caja.dataset.zoomMejora = "1";
+  else delete caja.dataset.zoomMejora;
+}
+
 // Estado de zoom digital en el DOM: la caja marca el modo/nivel y cada video
 // expone su nivel para que los decodificadores recorten el mismo encuadre.
 function aplicarZoomDigitalCaja(caja, valor) {
   if (!caja) return;
-  const nivel = esNumeroFinitoZoom(valor) && valor > 1 ? valor : 1;
+  const nivel = nivelDigitalSuperaBase(valor) ? valor : NIVEL_BASE_ZOOM_DIGITAL;
   if (caja.dataset.zoomModo === "digital"
     && Number(caja.dataset.zoomNivel) === nivel
-    && caja.dataset.zoomNiveles === NIVELES_ZOOM_DIGITAL_TEXTO) return;
+    && caja.dataset.zoomNiveles === NIVELES_ZOOM_DIGITAL_TEXTO
+    && (caja.dataset.zoomMejora === "1") === nivelDigitalSuperaBase(nivel)) return;
   // En modo digital con 1× se conservan data-zoom-nivel y --zoom-digital en 1
   // para distinguir «digital en 1×» de «sin zoom» y no heredar una escala previa.
+  // En digital el base es fijo (NIVEL_BASE_ZOOM_DIGITAL), por eso el criterio
+  // `nivel > base` coincide con `nivelSuperaBase` del modo nativo.
   caja.dataset.zoomModo = "digital";
   caja.dataset.zoomNivel = String(nivel);
   caja.dataset.zoomNiveles = NIVELES_ZOOM_DIGITAL_TEXTO;
   caja.style.setProperty("--zoom-digital", String(nivel));
+  aplicarMejoraZoomCaja(caja, nivelDigitalSuperaBase(nivel));
 }
 
 function limpiarZoomDigitalCaja(caja) {
@@ -827,13 +859,17 @@ function limpiarZoomDigitalCaja(caja) {
   delete caja.dataset.zoomNivel;
   delete caja.dataset.zoomNiveles;
   caja.style.removeProperty("--zoom-digital");
+  aplicarMejoraZoomCaja(caja, false);
 }
 
 // Niveles discretos desde el nivel base; alinea a step cuando la cámara lo
-// publica, deduplica, ordena y usa max como segundo nivel si no hay otro.
+// publica, deduplica, ordena y usa el mayor nivel alineado hasta el tope si no
+// hay otro.
 function calcularNivelesZoom(cap, base) {
   const max = cap.max;
   if (!esNumeroFinitoZoom(max) || max <= base) return [];
+  const maxRelativo = base * ZOOM_MAXIMO_RELATIVO;
+  const tope = Math.min(max, maxRelativo);
   const min = esNumeroFinitoZoom(cap.min) ? cap.min : base;
   const paso = esNumeroFinitoZoom(cap.step) && cap.step > 0 ? cap.step : null;
   const alinear = (valor, haciaAbajo = false) => {
@@ -841,21 +877,26 @@ function calcularNivelesZoom(cap, base) {
     const pasos = (haciaAbajo ? Math.floor : Math.round)((valor - min) / paso);
     return Number((min + pasos * paso).toFixed(6));
   };
-  const eps = 1e-6;
   const niveles = [];
   const agregar = (valor) => {
-    if (!esNumeroFinitoZoom(valor) || valor < base - eps || valor > max + eps) return;
-    if (niveles.some(n => Math.abs(n - valor) < eps)) return;
+    if (!esNumeroFinitoZoom(valor) || valor < base - EPS_ZOOM || valor > tope + EPS_ZOOM) return;
+    if (niveles.some(n => Math.abs(n - valor) < EPS_ZOOM)) return;
     niveles.push(valor);
   };
   agregar(base);
-  for (const multiplicador of [2, 3, 4]) {
+  for (const multiplicador of MULTIPLICADORES_ZOOM_NATIVO) {
     const ideal = base * multiplicador;
-    if (ideal <= max + eps) agregar(alinear(ideal));
+    if (ideal <= tope + EPS_ZOOM) agregar(alinear(ideal));
   }
+  // Respaldo si los multiplicadores no produjeron segundo nivel: primero el
+  // mayor valor alineado; si el paso no deja ninguno y no recortamos `max`
+  // (tope === max), se conserva el máximo informado por la cámara, que la
+  // pista puede redondear o rechazar con ErrorZoom. Si el tope es base × 10,
+  // no se inventa un nivel fuera de la retícula: el visor usa el digital.
   if (niveles.length < 2) {
-    const maxAlineado = alinear(max, true);
-    agregar(maxAlineado > base + eps ? maxAlineado : max);
+    const maxAlineado = paso ? alinear(tope, true) : tope;
+    if (maxAlineado > base + EPS_ZOOM) agregar(maxAlineado);
+    else if (Math.abs(tope - max) <= EPS_ZOOM && max > base + EPS_ZOOM) agregar(max);
   }
   niveles.sort((a, b) => a - b);
   return niveles.length > 1 ? niveles : [];
@@ -931,7 +972,7 @@ function mostrarControlZoom(control, caja, modo, niveles, nivelInicialNativo = n
   if (!Array.isArray(niveles) || !niveles.length) return;
   let nivelInicial = niveles[0];
   if (modo === "digital") {
-    nivelInicial = niveles.includes(1) ? 1 : niveles[0];
+    nivelInicial = niveles.includes(NIVEL_BASE_ZOOM_DIGITAL) ? NIVEL_BASE_ZOOM_DIGITAL : niveles[0];
   } else if (niveles.includes(nivelInicialNativo)) {
     nivelInicial = nivelInicialNativo;
   }
@@ -944,7 +985,10 @@ function mostrarControlZoom(control, caja, modo, niveles, nivelInicialNativo = n
   delete control.dataset.error;
   actualizarEtiquetasZoom(control, modo === "digital");
   if (modo === "digital") aplicarZoomDigitalCaja(caja, nivelInicial);
-  else limpiarZoomDigitalCaja(caja);
+  else {
+    limpiarZoomDigitalCaja(caja);
+    aplicarMejoraZoomCaja(caja, nivelSuperaBase(niveles, indiceInicial));
+  }
   mostrarValorZoom(control, nivelInicial);
   mostrarEstadoZoom(control, "");
   control.hidden = false;
@@ -1042,6 +1086,7 @@ async function aplicarNivelZoom(control, indice) {
     delete control.dataset.aplicando;
     control.dataset.indice = String(indiceAnterior);
     mostrarValorZoom(control, niveles[indiceAnterior]);
+    aplicarMejoraZoomCaja(caja, nivelSuperaBase(niveles, indiceAnterior));
     actualizarBotonesZoom(control);
     return;
   }
@@ -1051,11 +1096,13 @@ async function aplicarNivelZoom(control, indice) {
     mostrarValorZoom(control, niveles[indice]);
     delete control.dataset.error;
     mostrarEstadoZoom(control, "");
+    aplicarMejoraZoomCaja(caja, nivelSuperaBase(niveles, indice));
   } else {
     control.dataset.indice = String(indiceAnterior);
     mostrarValorZoom(control, niveles[indiceAnterior]);
     control.dataset.error = "1";
     mostrarEstadoZoom(control, "Sin zoom");
+    aplicarMejoraZoomCaja(caja, nivelSuperaBase(niveles, indiceAnterior));
   }
   actualizarBotonesZoom(control);
 }

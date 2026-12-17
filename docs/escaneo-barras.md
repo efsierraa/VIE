@@ -65,6 +65,52 @@ se ancla **encima del recuadro** para no tapar el código:
 - **Se pierde el candidato**: vuelve a rojo, salvo un parpadeo de cuadro ruidoso; en ese
   caso el verde se conserva hasta `300 ms` para que el recuadro no titile.
 
+### Proceso interno de decodificación
+
+1. **Umbral adaptativo por fila.** Un píxel es oscuro si está por debajo de una fracción
+   (`0.90`, `0.92`, `0.94`, `0.96` o `0.98`) de la media local. El radio de la ventana se
+   deriva del ancho del cuadro: `ancho / 200` píxeles, más variantes de `0.67×`, `1.5×`
+   y un píxel menos. La media local sigue sombras y brillos suaves; la fracción separa
+   barras de etiquetas con poco contraste.
+2. **Tramos.** Se convierten los píxeles binarios en anchos de barras y espacios.
+3. **Inicio, parada y silencio.** Se buscan los patrones de inicio Code128 A/B/C
+   (`103`, `104`, `105`) y el patrón de parada con un error normalizado menor o igual a
+   `0.01`. Antes del inicio y después de la parada tiene que haber al menos `10` módulos
+   de zona de silencio; los tramos oscuros menores a medio módulo se toleran como ruido
+   aislado, pero una barra real corta la zona.
+4. **Símbolos, geometría y checksum.** Para cada símbolo de 6 tramos se guardan hasta dos
+   candidatos cuyo error no supere `0.025` y estén a menos de `0.002` del mejor. Antes de
+   aceptar la secuencia, cada símbolo debe sumar `11` módulos y la parada `13`, con una
+   desviación máxima de `0.30` respecto del módulo estimado al inicio (`desvioModulo()`).
+   Esta validación se activa en el lector cuando hay zoom digital mayor que `1×`; en `1×`
+   y zoom nativo no cambia el camino histórico. Descarta coincidencias numéricas sobre
+   barras fundidas que aparecían al recortar mucho (por ejemplo a `4×` o `5×`) aunque el
+   checksum diera bien. Una programación
+   dinámica sobre el checksum módulo `103` elige la secuencia de costo mínimo que cumple
+   el checksum Code128. Se descartan los símbolos de inicio dentro de los datos.
+5. **Texto de guía.** Los valores se traducen según el juego activo (A, B o C, con
+   cambios de juego y Shift). La lectura se acepta si tiene entre 6 y 40 caracteres y solo
+   contiene letras, dígitos o guion (`[A-Za-z0-9-]`), que es el formato de las guías que
+   acepta el campo.
+6. **Ampliación y realce para baja resolución.** Si la pasada nativa no encuentra ninguna
+   lectura, se repite la búsqueda sobre las mismas filas ampliadas horizontalmente `4×` con
+   interpolación bicúbica. Los radios de ventana se multiplican por la amplitud
+   (`3×` y `4×` el radio base) y se prueban las fracciones `0.94`, `0.96` y `0.98`. Con
+   zoom digital mayor a `2×` se añade la combinación de radio `round(base * 4 * 2)` y
+   fracción `0.97`, que recupera la lectura a `3×`. En la captura de pantalla de la guía
+   `JTC000282490061`, la fila 749 solo se decodifica con esta ampliación.
+7. **Realce de fila con zoom digital.** Cuando el visor tiene un nivel digital mayor que
+   `1×` y la opción `realceFilas` está activa (por defecto), cada fila en grises pasa por
+   `realzarFila()` antes de binarizarse: un unsharp 1D de 3 vecinos que mueve el borde hacia
+   su extremo local sin salir del rango de vecinos, para no crear halos. El realce no
+   cambia el recorte; la vista usa además el filtro CSS `contrast(1.08) brightness(1.03)`.
+
+La ampliación a `10×` y las pruebas de lecturas con recorte alto están en
+[docs/experimentos-zoom.md](experimentos-zoom.md): el realce conserva las guías
+históricas y la validación de ancho elimina las lecturas espurias de `4×` a `6×`, pero el
+zoom digital no puede inventar resolución cuando el código ocupa menos de dos píxeles por
+módulo en el cuadro de la cámara.
+
 La ayuda bajo el visor pide poner el código dentro del recuadro y mantener la etiqueta
 quieta. Si el texto se ve borroso, el guardia acerca o aleja la etiqueta hasta que se vea
 nítida o usa el zoom de la cámara. La Brio 100 tiene foco fijo y no tiene zoom nativo;
@@ -197,6 +243,14 @@ const resultado = await lector.detectar();
 const diagnostico = lector.diagnostico();
 lector.liberar();
 ```
+
+- `detector` es opcional. Si el navegador no trae `BarcodeDetector`, la cámara se abre
+  igual y el lector propio busca Code128; si existe, se usa primero para leer el cuadro
+  crudo (y otros formatos como QR o EAN-13).
+- `realceFilas` es opcional y vale `true` por defecto; con zoom digital mayor que `1×`
+  activa el realce 1D de filas descrito arriba. Solo se desactiva en pruebas comparativas;
+  no controla el filtro visual del `<video>` (eso lo hace `data-zoom-mejora` en
+  `porteria.js`).
 
 - `detectar()` no lanza hacia el llamador. Devuelve `motivo` `lectura`, `sin-lectura`,
   `ocupado`, `cancelado`, `video-no-listo` o `error`. `confirmando` es `true` cuando hay

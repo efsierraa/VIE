@@ -28,6 +28,14 @@
   // El lector tiene que ver el mismo candidato durante 600 ms antes de entregarlo;
   // así el indicador verde «Mantén quieto» permanece visible en varios cuadros.
   const ESTABILIDAD_CANDIDATO_MS = 600;
+  // Realce suave de fila para zoom digital: unsharp 3-tap limitado al rango
+  // local para no crear halos que confundan la binarización.
+  const MEJORA_ZOOM_FUERZA = 0.35;
+  // Validación geométrica Code128: cada símbolo suma 11 módulos y la parada
+  // 13. El centinela de entrada inválida es mayor que el máximo para que la
+  // comparación contra el umbral lo rechace.
+  const DESVIO_MODULO_MAXIMO = 0.30;
+  const DESVIO_MODULO_INVALIDO = 9;
 
   // Anchos de barra/espacio (6 dígitos por símbolo, 106 símbolos) de Code128.
   // Cada símbolo suma 11 módulos; el patrón de parada suma 13.
@@ -204,9 +212,47 @@
     return acumulado >= necesario;
   }
 
-  function decodificarSegmento(anchos, inicio, parada, codigoInicio, costoInicial, validarTexto = null) {
+  // Valida sus propias entradas porque también se expone como utilidad de pruebas;
+  // `parada + 7 <= anchos.length` repite el límite del bucle de búsqueda a propósito
+  // para que la utilidad siga siendo segura si se llama directamente. Devuelve la
+  // desviación máxima o `DESVIO_MODULO_INVALIDO` (9): ambos valores se comparan
+  // contra `DESVIO_MODULO_MAXIMO` como cualquier desviación alta.
+  function desvioModulo(anchos, inicio, parada, modulo) {
+    if (!anchos || !Number.isFinite(modulo) || modulo <= 0) return DESVIO_MODULO_INVALIDO;
+    if (!Number.isInteger(inicio) || !Number.isInteger(parada) || inicio < 0) return DESVIO_MODULO_INVALIDO;
+    const delta = parada - inicio;
+    if (delta <= 0 || delta % 6 !== 0) return DESVIO_MODULO_INVALIDO;
+    const simbolos = delta / 6;
+    if (simbolos < 1 || parada + 7 > anchos.length) return DESVIO_MODULO_INVALIDO;
+    let maximo = 0;
+    for (let simbolo = 0; simbolo < simbolos; simbolo += 1) {
+      let suma = 0;
+      for (let k = 0; k < 6; k += 1) {
+        const ancho = anchos[inicio + simbolo * 6 + k];
+        if (!Number.isFinite(ancho)) return DESVIO_MODULO_INVALIDO;
+        suma += ancho;
+      }
+      const desvio = Math.abs(suma / (11 * modulo) - 1);
+      if (desvio > maximo) maximo = desvio;
+    }
+    let sumaFin = 0;
+    for (let k = 0; k < 7; k += 1) {
+      const ancho = anchos[parada + k];
+      if (!Number.isFinite(ancho)) return DESVIO_MODULO_INVALIDO;
+      sumaFin += ancho;
+    }
+    const desvioFin = Math.abs(sumaFin / (13 * modulo) - 1);
+    if (desvioFin > maximo) maximo = desvioFin;
+    return maximo;
+  }
+
+  function decodificarSegmento(anchos, inicio, parada, codigoInicio, costoInicial, validarTexto = null, moduloBase = 0, validarGeometria = false) {
     const simbolos = (parada - inicio) / 6;
     if (!Number.isInteger(simbolos) || simbolos < 3 || simbolos > MAX_SIMBOLOS) return null;
+    if (validarGeometria) {
+      const desvio = desvioModulo(anchos, inicio, parada, moduloBase);
+      if (desvio === DESVIO_MODULO_INVALIDO || desvio > DESVIO_MODULO_MAXIMO) return null;
+    }
     const candidatos = new Array(simbolos - 1);
     for (let i = 1; i < simbolos; i += 1) {
       const lista = candidatosSimbolo(anchos, inicio + i * 6);
@@ -277,7 +323,7 @@
   }
 
 
-  function buscarCode128EnFila(anchos, oscuros, total, validarTexto = null) {
+  function buscarCode128EnFila(anchos, oscuros, total, validarTexto = null, validarGeometria = false) {
     let mejor = null;
     for (let inicio = 0; inicio + 6 <= total; inicio += 1) {
       if (!oscuros[inicio]) continue;
@@ -308,6 +354,8 @@
           codigoInicio,
           errorIni + errorFin,
           validarTexto,
+          modulo,
+          validarGeometria,
         );
         if (resultado && (!mejor || resultado.costo < mejor.costo)) mejor = resultado;
       }
@@ -414,6 +462,47 @@
     }
   }
 
+  // Realce 1D anti-halo para filas ampliadas por zoom digital. Toma la fila en
+  // grises `origen`, escribe el resultado en `destino` y no modifica `origen`.
+  // `fuerza` se documenta en [0, 1]; fuera de rango usa el valor por defecto o
+  // satura a 1. Si `origen` y `destino` son el mismo buffer, se copia primero.
+  function realzarFila(origen, ancho, destino, fuerza = MEJORA_ZOOM_FUERZA) {
+    if (!origen || !destino || !Number.isInteger(ancho) || ancho <= 0) return;
+    if (origen.length < ancho || destino.length < ancho) return;
+    if (origen === destino) {
+      const copia = new Float32Array(ancho);
+      for (let i = 0; i < ancho; i += 1) copia[i] = origen[i];
+      realzarFila(copia, ancho, destino, fuerza);
+      return;
+    }
+    if (ancho === 1) {
+      const crudo = origen[0];
+      const unico = Number.isFinite(crudo) ? Math.round(crudo) : 0;
+      destino[0] = unico < 0 ? 0 : unico > 255 ? 255 : unico;
+      return;
+    }
+    const fuerzaSegura = Number.isFinite(fuerza) && fuerza >= 0
+      ? Math.min(1, fuerza)
+      : MEJORA_ZOOM_FUERZA;
+    for (let x = 0; x < ancho; x += 1) {
+      const crudo = origen[x];
+      const centro = Number.isFinite(crudo) ? crudo : 0;
+      const crudoIzq = origen[x > 0 ? x - 1 : 0];
+      const crudoDer = origen[x < ancho - 1 ? x + 1 : ancho - 1];
+      const izquierda = Number.isFinite(crudoIzq) ? crudoIzq : 0;
+      const derecha = Number.isFinite(crudoDer) ? crudoDer : 0;
+      const minimo = Math.min(izquierda, centro, derecha);
+      const maximo = Math.max(izquierda, centro, derecha);
+      const desenfoque = (izquierda + 2 * centro + derecha) / 4;
+      let valor = centro + fuerzaSegura * (centro - desenfoque);
+      if (valor < minimo) valor = minimo;
+      else if (valor > maximo) valor = maximo;
+      if (valor < 0) valor = 0;
+      else if (valor > 255) valor = 255;
+      destino[x] = Math.round(valor);
+    }
+  }
+
   // Utilidad para pruebas de píxeles: recibe una fila en grises (0..255) y
   // devuelve la lectura Code128 con menor costo, o null.
   function decodificarCode128(fila, opciones = {}) {
@@ -422,6 +511,7 @@
     const ampliar = opciones.ampliar ?? 1;
     const subpixel = Boolean(opciones.subpixel);
     const validarTexto = opciones.validarTexto || null;
+    const validarGeometria = opciones.validarGeometria === true;
     const largo = fila.length;
     if (!largo) return null;
     let datos = fila;
@@ -438,7 +528,7 @@
     const total = subpixel
       ? binarizarEnRunsSubpixel(datos, largoDatos, prefijos, radio, factor, anchos, oscuros)
       : binarizarEnRuns(datos, largoDatos, prefijos, radio, factor, anchos, oscuros);
-    return buscarCode128EnFila(anchos, oscuros, total, validarTexto);
+    return buscarCode128EnFila(anchos, oscuros, total, validarTexto, validarGeometria);
   }
 
   // El zoom digital vive en la caja del visor: `data-zoom-niveles` es la lista
@@ -532,7 +622,7 @@
     ];
   }
 
-  function crearLector({ video, detector = null, maxLado = MAX_LADO, validarTexto = null } = {}) {
+  function crearLector({ video, detector = null, maxLado = MAX_LADO, validarTexto = null, realceFilas = true } = {}) {
     if (!video || typeof document === "undefined") {
       throw new Error("Escáner de guías: faltan video o document");
     }
@@ -541,6 +631,7 @@
       detector,
       maxLado,
       validarTexto,
+      realceFilas,
       canvas: null,
       contexto: null,
       recorteCanvas: null,
@@ -557,6 +648,7 @@
       establePrevio: false,
       ultimoZoom: 0,
       linea: null,
+      lineaRealce: null,
       lineaEnfocada: null,
       temporal: null,
       ampliada: null,
@@ -797,6 +889,7 @@
       estado.establePrevio = false;
       estado.ultimoZoom = 0;
       estado.linea = null;
+      estado.lineaRealce = null;
       estado.lineaEnfocada = null;
       estado.temporal = null;
       estado.ampliada = null;
@@ -874,6 +967,7 @@
       estado.establePrevio = false;
       estado.ultimoZoom = 0;
       estado.linea = new Float32Array(largoMayor);
+      estado.lineaRealce = new Float32Array(largoMayor);
       estado.lineaEnfocada = new Float32Array(largoMayor);
       estado.temporal = new Float32Array(largoMayor);
       estado.ampliada = new Float32Array(largoAmpliado);
@@ -1087,8 +1181,13 @@
     }
 
     function prepararLinea(largoNativo, enfocar) {
-      if (!enfocar) return { datos: estado.linea, largo: largoNativo };
-      enfocarLinea(estado.linea, largoNativo, enfocar.radio, enfocar.monto, estado.lineaEnfocada);
+      let base = estado.linea;
+      if (estado.realceFilas && estado.ultimoZoom > 1) {
+        realzarFila(base, largoNativo, estado.lineaRealce, MEJORA_ZOOM_FUERZA);
+        base = estado.lineaRealce;
+      }
+      if (!enfocar) return { datos: base, largo: largoNativo };
+      enfocarLinea(base, largoNativo, enfocar.radio, enfocar.monto, estado.lineaEnfocada);
       return { datos: estado.lineaEnfocada, largo: largoNativo };
     }
 
@@ -1515,6 +1614,8 @@
       buscarCode128EnFila,
       decodificarCode128,
       primerCodigo,
+      realzarFila,
+      desvioModulo,
       textoLibreValido,
       patronesCode128: PATRONES_TEXTO,
       paradaCode128: PATRON_PARADA,

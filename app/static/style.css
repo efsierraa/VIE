@@ -564,6 +564,13 @@ td small { color: var(--gris-texto); }
   border-radius: 8px; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.28);
   pointer-events: none; z-index: 2;
 }
+/* Realce visible al acercar: contraste y brillo baratos en la vista. La
+   nitidez para leer la aporta el realce 1D del lector de guías. En los visores
+   html5-qrcode el filtro es solo visual: esa librería sigue leyendo el cuadro
+   completo (ver docs/zoom-camara.md). */
+.camara-contenedor[data-zoom-mejora="1"] video {
+  filter: contrast(1.08) brightness(1.03);
+}
 #reader-guia:not(:empty)::after {
   content: ""; position: absolute; inset: var(--marco-guia-y) var(--marco-guia-x); border: 2px solid rgba(255, 255, 255, 0.9);
   border-radius: 8px; pointer-events: none; z-index: 3;
