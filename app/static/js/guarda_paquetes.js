@@ -440,11 +440,9 @@ function iniciarBucleGuia(video, detector) {
       // indicador vuelve a rojo; si se muestra, mostrarOpcionesGuia la detiene.
       if (!mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})) fijarIndicadorGuia("rojo");
     } else if (resultado.ejecutado) {
-      // Solo una vuelta de búsqueda con candidato pendiente pinta verde; un
-      // error o video-no-listo deja «Apunta al código» junto al aviso.
-      const confirmando = resultado.motivo === "sin-lectura"
-        && resultado.confirmando === true
-        && resultado.estable !== false;
+      // `confirmando` ya incluye calidad, estabilidad de escena e histéresis;
+      // `resultado.estable` queda solo como diagnóstico del cuadro actual.
+      const confirmando = resultado.motivo === "sin-lectura" && resultado.confirmando === true;
       fijarIndicadorGuia(confirmando ? "verde" : "rojo");
     } else if (resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
       // Una vuelta ocupada conserva el estado para no parpadear durante el

@@ -29,10 +29,10 @@ flowchart TD
   A -->|no, una sola| X[Verificar con configuración vecina]
   X --> Y{¿Coincide el texto?}
   Y -->|no| R
-  A -->|sí| G[Candidato: indicador y marco verdes «Mantén quieto»]
+  A -->|sí| G[Candidato con calidad suficiente y escena estable: verde «Mantén quieto»]
   Y -->|sí| G
   G -->|600 ms sostenidos| L
-  G -->|se pierde el candidato| R
+  G -->|se pierde la calidad o la escena se mueve| R
   X -->|sin consenso| Z[Restaurador 1D sobre bandas de filas: perfil alineado, U-Net y decodificación Code128]
   Z -->|mismo texto en 2 cuadros| L
   Z -->|sin acuerdo| R
@@ -44,7 +44,7 @@ el mismo cuadro gris, reduce el ancho a `640` px si hace falta, extrae perfiles 
 bandas de filas alineadas, aplica una U-Net 1D entrenada con perfiles Code128 sintéticos
 y reales, y decodifica con un barrido de radios, factores y ampliaciones. Solo entrega
 un texto cuando el mismo candidato aparece en dos cuadros distintos. Se ejecuta cada
-seis llamadas a `detectar()` y no cambia la lectura normal de QR ni de los visores.
+`400 ms` (`INTERVALO_RESTAURACION_MS`) y no cambia la lectura normal de QR ni de los visores.
 
 Cada vuelta de `detectar()` dura lo que una pasada de la lista interna: las pasadas se
 turnan para repartir el costo y cubrir recortes, enfoques, ampliaciones y orientaciones.
@@ -58,12 +58,16 @@ guía** (`--marco-guia-x: 6 %`, `--marco-guia-y: 22 %` en `app/static/style.css`
 máscara tenue fuera del recuadro para señalar la zona de lectura. El indicador de estado
 se ancla **encima del recuadro** para no tapar el código:
 
-- **Rojo, «Apunta al código»**: el lector busca.
-- **Verde, «Mantén quieto»**: hay un candidato estable; el recuadro también cambia a
-  verde (`3 px`). El guardia debe sostener la etiqueta quieta mientras se cumplen los
-  `600 ms` de la ventana de confirmación.
-- **Se pierde el candidato**: vuelve a rojo, salvo un parpadeo de cuadro ruidoso; en ese
-  caso el verde se conserva hasta `300 ms` para que el recuadro no titile.
+- **Rojo, «Apunta al código»**: el lector busca, o la lectura todavía no tiene calidad
+  suficiente para sostener el verde.
+- **Verde, «Mantén quieto»**: hay un candidato con calidad suficiente (`≥ 0,48` en la
+  escala de `0` a `1`) y la escena está estable; el recuadro también cambia a verde
+  (`3 px`). El guardia debe sostener la etiqueta quieta mientras se cumplen los `600 ms`
+  de la ventana de confirmación.
+- **Se pierde el candidato o la escena se mueve**: el verde se conserva hasta `450 ms`
+  (`GRACIA_INDICADOR_MS`) desde la última lectura confiable y hasta `300 ms`
+  (`GRACIA_MOVIMIENTO_MS`) si la escena se mueve; después vuelve a rojo. La calidad de la
+  lectura sale del costo del decodificador Code128 o del residuo del restaurador 1D.
 
 ### Proceso interno de decodificación
 
@@ -210,8 +214,19 @@ Un texto solo se entrega si hay evidencia suficiente:
   con la primera lectura con consenso, se conserva mientras las vueltas siguientes lo
   confirmen y se reinicia si el texto cambia. La vigencia interna es de `2 s`: un cuadro
   ruidoso no borra el candidato, pero si no vuelve a confirmarse se descarta.
-- Si el candidato no se confirma en una vuelta, la página conserva el indicador verde
-  hasta `300 ms` (`GRACIA_CONFIRMACION_MS`) y luego vuelve a rojo.
+- El indicador verde usa la calidad de la lectura, no solo la duración del candidato.
+  `calidadCode128(costo, símbolos)` normaliza el costo del decodificador con
+  `1 - (costo / (símbolos + 1)) / 0.025`, acotado entre `0` y `1`. En el restaurador,
+  `calidadResiduo(resid)` lleva el umbral fuerte `0,048` a `0,5`, el objetivo `0,04`
+  a `1` y el aceptable `0,075` a `0`. Entrar en verde exige `calidad ≥ 0,48` y escena
+  estable; una vez verde, la
+  histéresis lo mantiene con `calidad ≥ 0,25`, tolera hasta `450 ms` sin una lectura
+  nueva y cae si la escena se mueve más de `300 ms` o el texto cambia. El valor suavizado
+  (`60 %` anterior, `40 %` nuevo) se expone en `resultado.calidad`.
+- El lote de bandas del restaurador rota entre intentos y la inferencia puede tardar más
+  que el intervalo. Si un intento no incluye la banda del código, el candidato reciente
+  sostiene el indicador con su última calidad durante ese intento fallido; dos intentos
+  seguidos sin la banda lo sueltan.
 
 Estas reglas evitan entregar una guía falsa por un patrón que el azar o el desenfoque
 hicieron pasar el checksum. En el banco de pruebas descrito abajo, la línea base de
@@ -239,7 +254,7 @@ const lector = window.EscaneoBarras.crearLector({
   validarTexto: null,    // null = filtro de guía; función = texto libre (pases)
 });
 const resultado = await lector.detectar();
-// {valor, ejecutado, error, motivo, confirmando}
+// {valor, ejecutado, error, motivo, confirmando, calidad, estable}
 const diagnostico = lector.diagnostico();
 lector.liberar();
 ```
@@ -253,17 +268,21 @@ lector.liberar();
   `porteria.js`).
 
 - `detectar()` no lanza hacia el llamador. Devuelve `motivo` `lectura`, `sin-lectura`,
-  `ocupado`, `cancelado`, `video-no-listo` o `error`. `confirmando` es `true` cuando hay
-  un candidato esperando la ventana de `600 ms`; la página usa ese campo para poner el
-  indicador y el marco en verde. Si una detección en curso no terminó, las llamadas
-  siguientes devuelven `{valor: null, ejecutado: false, error: null, motivo: "ocupado",
-  confirmando: false}`.
+  `ocupado`, `cancelado`, `video-no-listo` o `error`. `confirmando` es `true` cuando el
+  indicador debe estar verde: la lectura tiene calidad suficiente, la escena está
+  estable y se mantiene la histéresis de la descripción anterior. `calidad` es el valor
+  suavizado de `0` a `1` y `estable` es la estabilidad del cuadro actual. La página pinta
+  el indicador y el marco con `confirmando`. Si una detección en curso no terminó, las
+  llamadas siguientes devuelven `{valor: null, ejecutado: false, error: null,
+  motivo: "ocupado", confirmando: false, calidad: 0}`.
 - `diagnostico()` expone `ancho`, `alto`, `canvasListo`, `ocupado`, `ultimoError`,
-  `intentos`, `aciertos`, `llamadasOmitidas`, `candidato` y `cuadrosPromediados`.
+  `intentos`, `aciertos`, `llamadasOmitidas`, `candidato`, `calidad`,
+  `estadoIndicador` (`"verde"` o `"rojo"`) y `cuadrosPromediados`.
 - `liberar()` incrementa un contador de generación, suelta canvas, buffers y candidato, y
   cancela una lectura que esté esperando a `BarcodeDetector`.
 - `window.EscaneoBarras.utilidades` expone `decodificarCode128(fila, opciones)`,
-  `buscarCode128EnFila(...)`, `primerCodigo(resultados)` y `textoLibreValido(texto)`.
+  `buscarCode128EnFila(...)`, `primerCodigo(resultados)`, `textoLibreValido(texto)`,
+  `calidadCode128(costo, simbolos)` y `calidadResiduo(resid)`.
   `decodificarCode128` acepta opciones `radio`, `factor`, `ampliar`, `subpixel` y
   `validarTexto`.
 
@@ -294,12 +313,15 @@ node --check app/static/js/escaneo_barras.js app/static/js/restauracion_barras.j
 truncado y otro sin zona de silencio, comprueba las dos capturas históricas de
 `JTC000282490061`, los fotogramas sintéticos del caso de webcam (`48751783997` y
 `JTC000282490061`) y el código de barras de un token de pase con texto libre. También
-verifica la espera de `600 ms`, la histéresis verde, la conservación de resolución, el
-promedio de cuadros estables, la cancelación con `liberar()` y que los visores acepten
-QR y códigos de barras sin selector de modo. El formato generado por usuario se prueba en
+verifica la espera de `600 ms`, la histéresis verde, el umbral de calidad del lector y
+del restaurador, la conservación de resolución, el promedio de cuadros estables, la
+cancelación con `liberar()` y que los visores acepten QR y códigos de barras sin selector
+de modo. El formato generado por usuario se prueba en
 `tests/test_codigos_generados.py`.
 
 La QA real en Chromium, las condiciones medidas en el video de la Brio 100 y las capturas
 están en [`docs/qa/escaneo-webcam-167/`](qa/escaneo-webcam-167/README.md). La comprobación
-visual del indicador anterior está en
+del indicador con calidad, histéresis y consulta a la base está en
+[`docs/qa/indicador-foco-172/`](qa/indicador-foco-172/README.md). La comprobación visual
+del indicador anterior está en
 [`docs/qa/indicador-159/`](qa/indicador-159/README.md).

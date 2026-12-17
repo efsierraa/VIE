@@ -1,0 +1,121 @@
+{
+  "intervalo_ms": 150,
+  "casos": [
+    {
+      "archivo": "v10_frame40.png",
+      "version": 10,
+      "frame": 40,
+      "esperado": "48751783997",
+      "valor_leido": "48751783997",
+      "verde_ms": 750,
+      "max_racha": 5,
+      "transiciones": [
+        {
+          "t_s": 0.0,
+          "verde": false,
+          "calidad": 1,
+          "valor": null
+        },
+        {
+          "t_s": 0.15,
+          "verde": true,
+          "calidad": 1,
+          "valor": null
+        },
+        {
+          "t_s": 0.9,
+          "verde": false,
+          "calidad": 1,
+          "valor": "48751783997"
+        }
+      ]
+    },
+    {
+      "archivo": "v10_frame300.png",
+      "version": 10,
+      "frame": 300,
+      "esperado": "JTC000272949224",
+      "valor_leido": "JTC000272949224",
+      "verde_ms": 750,
+      "max_racha": 5,
+      "transiciones": [
+        {
+          "t_s": 0.0,
+          "verde": false,
+          "calidad": 0.718,
+          "valor": null
+        },
+        {
+          "t_s": 0.15,
+          "verde": true,
+          "calidad": 0.718,
+          "valor": null
+        },
+        {
+          "t_s": 0.9,
+          "verde": false,
+          "calidad": 0.718,
+          "valor": "JTC000272949224"
+        }
+      ]
+    },
+    {
+      "archivo": "v10_frame515.png",
+      "version": 10,
+      "frame": 515,
+      "esperado": "JTC000282490061",
+      "valor_leido": "JTC000282490061",
+      "verde_ms": 750,
+      "max_racha": 5,
+      "transiciones": [
+        {
+          "t_s": 0.0,
+          "verde": false,
+          "calidad": 1,
+          "valor": null
+        },
+        {
+          "t_s": 0.15,
+          "verde": true,
+          "calidad": 1,
+          "valor": null
+        },
+        {
+          "t_s": 0.9,
+          "verde": false,
+          "calidad": 1,
+          "valor": "JTC000282490061"
+        }
+      ]
+    },
+    {
+      "archivo": "v8_frame280.png",
+      "version": 8,
+      "frame": 280,
+      "esperado": "JTC000272949224",
+      "valor_leido": "JTC000272949224",
+      "verde_ms": 300,
+      "max_racha": 2,
+      "transiciones": [
+        {
+          "t_s": 0.0,
+          "verde": false,
+          "calidad": 1,
+          "valor": null
+        },
+        {
+          "t_s": 0.15,
+          "verde": true,
+          "calidad": 1,
+          "valor": null
+        },
+        {
+          "t_s": 0.45,
+          "verde": false,
+          "calidad": 0.442,
+          "valor": "JTC000272949224"
+        }
+      ]
+    }
+  ]
+}

@@ -125,10 +125,12 @@ consenso de filas antes de entregar la guía. Cuando la captura sigue borrosa, u
 restaurador 1D en el navegador recupera perfiles de barras alineados, los pasa por una
 red entrenada con perfiles Code128 sintéticos y reales y solo entrega un texto cuando se
 repite en dos cuadros distintos. En el visor, un indicador encima del marco está rojo
-con «Apunta al código» mientras busca y pasa a verde con «Mantén quieto» cuando hay que
-sostener la etiqueta: el lector exige 600 ms de lectura estable antes de confirmar la
-guía, y mientras tanto el marco del visor también se pone verde. Los visores de visitas
-y paquetes leen QR y códigos de barras. Detalle en
+con «Apunta al código» mientras busca y pasa a verde con «Mantén quieto» cuando la
+lectura tiene calidad suficiente y la escena está quieta; el indicador usa el costo del
+decodificador o el residuo del restaurador, conserva el verde con histéresis durante la
+ventana de 600 ms y también pone verde el marco del visor. Si la calidad cae o la cámara
+se mueve, vuelve a rojo. Los visores de visitas y paquetes leen QR y códigos de barras.
+Detalle en
 [docs/escaneo-barras.md](docs/escaneo-barras.md) y
 [docs/restauracion-barras.md](docs/restauracion-barras.md). El dataset versionado de
 perfiles reales, sintéticos y muestra pública de contraste, con manifiesto y validador,

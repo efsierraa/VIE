@@ -4,6 +4,17 @@
 (() => {
   "use strict";
 
+  // Umbrales del decodificador blando. Contrato que consume el indicador:
+  // `aceptable` (límite de consenso), `fuerte` (puntaje 0,5) y `objetivo`
+  // (puntaje 1). `corteFuerte` es interno del restaurador y no lo lee el
+  // indicador.
+  const UMBRALES_RESIDUO = Object.freeze({
+    aceptable: 0.075,
+    fuerte: 0.048,
+    corteFuerte: 0.045,
+    objetivo: 0.04,
+  });
+
   let modeloCargado = null;
   let promesaCarga = null;
 
@@ -218,7 +229,7 @@
     const lista = Array.isArray(modelos) ? modelos : [modelos];
     const restauradores = lista.map((m) => crearRestaurador(m));
     function esFuerte(c) {
-      return c && (c.veces >= 20 || (c.resid !== undefined && c.resid < 0.045));
+      return c && (c.veces >= 20 || (c.resid !== undefined && c.resid < UMBRALES_RESIDUO.corteFuerte));
     }
     return {
       cargarPerfil(perfil) {
@@ -600,6 +611,17 @@
     return actual;
   }
 
+  function aplicarMejorDuro(destino, costo, simbolos) {
+    if (!Number.isFinite(costo)) return;
+    const mejoraCosto = !Number.isFinite(destino.costo) || costo < destino.costo;
+    const mismaCostoMasSimbolos = costo === destino.costo
+      && Number.isFinite(simbolos)
+      && simbolos > (Number.isFinite(destino.simbolos) ? destino.simbolos : 0);
+    if (!mejoraCosto && !mismaCostoMasSimbolos) return;
+    destino.costo = costo;
+    destino.simbolos = Number.isFinite(simbolos) ? simbolos : 0;
+  }
+
   function decodificarPerfilGram(restaurado, api, validador, opciones = {}) {
     if (!api || typeof api.transcribir !== "function") return null;
     const bits = bitsCode128(api);
@@ -608,7 +630,7 @@
     if (!geom) return null;
     const candidatos = opciones.largo ? [{ nData: opciones.largo }] : geom.candidatos;
     if (!candidatos.length) return null;
-    const umbral = opciones.umbral ?? 0.048;
+    const umbral = opciones.umbral ?? UMBRALES_RESIDUO.fuerte;
     const intentar = (opcionesDp) => {
       let encontrado = null;
       for (const c of candidatos) {
@@ -621,7 +643,7 @@
         if (!encontrado || resid < encontrado.resid) {
           encontrado = { ...res, resid, N };
         }
-        if (resid <= 0.04) break;
+        if (resid <= UMBRALES_RESIDUO.objetivo) break;
       }
       return encontrado;
     };
@@ -692,9 +714,10 @@
                 validarTexto: (texto) => patronGuia.test(texto),
               });
               if (r && r.texto && patronGuia.test(r.texto)) {
-                const previo = encontrados.get(r.texto) || { texto: r.texto, veces: 0, costo: Infinity };
+                const previo = encontrados.get(r.texto)
+                  || { texto: r.texto, veces: 0, costo: Infinity, simbolos: 0 };
                 previo.veces += 1;
-                previo.costo = Math.min(previo.costo, r.costo || 0);
+                aplicarMejorDuro(previo, r.costo, r.simbolos);
                 encontrados.set(r.texto, previo);
               }
             }
@@ -703,22 +726,31 @@
       }
       const blando = decodificarPerfilGram(restaurado, api, (texto) => patronGuia.test(texto));
       if (blando && blando.texto && patronGuia.test(blando.texto)) {
-        const previo = encontrados.get(blando.texto) || { texto: blando.texto, veces: 0, costo: Infinity };
+        const previo = encontrados.get(blando.texto)
+          || { texto: blando.texto, veces: 0, costo: Infinity, simbolos: 0 };
         previo.veces = Math.max(previo.veces, 6);
-        previo.costo = Math.min(previo.costo, blando.resid);
-        previo.resid = blando.resid;
+        if (Number.isFinite(blando.resid)) {
+          previo.resid = Math.min(Number.isFinite(previo.resid) ? previo.resid : Infinity, blando.resid);
+        }
         encontrados.set(blando.texto, previo);
       }
       return Array.from(encontrados.values());
     }
     function registrar(candidatos) {
       for (const c of candidatos) {
-        const actual = votos.get(c.texto) || { texto: c.texto, veces: 0, costo: Infinity };
+        const actual = votos.get(c.texto)
+          || { texto: c.texto, veces: 0, costo: Infinity, simbolos: 0 };
         actual.veces += 1;
-        actual.costo = Math.min(actual.costo, c.costo);
+        aplicarMejorDuro(actual, c.costo, c.simbolos);
+        if (Number.isFinite(c.resid)) {
+          actual.resid = Math.min(Number.isFinite(actual.resid) ? actual.resid : Infinity, c.resid);
+        }
         votos.set(c.texto, actual);
       }
-      return Array.from(votos.values()).sort((a, b) => b.veces - a.veces || a.costo - b.costo);
+      const ordenCosto = (c) => (Number.isFinite(c.costo) ? c.costo : (Number.isFinite(c.resid) ? c.resid : Infinity));
+      return Array.from(votos.values()).sort(
+        (a, b) => b.veces - a.veces || ordenCosto(a) - ordenCosto(b) || String(a.texto).localeCompare(String(b.texto))
+      );
     }
     return {
       cargarPerfil(perfil) {
@@ -1039,6 +1071,7 @@
     puntajeFilas,
     perfilDeBanda,
     procesarCuadro,
+    umbralesResiduo: UMBRALES_RESIDUO,
     reducirCuadroGris,
     mejorarCuadroGris,
     bandasConDesplazamiento,

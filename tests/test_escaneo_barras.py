@@ -50,13 +50,16 @@ const sinCodigo = u.decodificarCode128(truncada, { radio: 6, factor: 0.94 });
 const sinSilencio = filaDePatron(datos.patron, 3, 1);
 const sinLectura = u.decodificarCode128(sinSilencio, { radio: 6, factor: 0.94 });
 
-process.stdout.write(JSON.stringify({
-  lectura: ok && ok.texto,
-  sinCodigo,
-  sinLectura,
-  codigo: u.primerCodigo([null, { rawValue: "" }, { rawValue: "GUIA-X" }]),
-  codigoInvalido: u.primerCodigo(null),
-}));
+ process.stdout.write(JSON.stringify({
+   lectura: ok && ok.texto,
+   sinCodigo,
+   sinLectura,
+   codigo: u.primerCodigo([null, { rawValue: "" }, { rawValue: "GUIA-X" }]),
+   codigoInvalido: u.primerCodigo(null),
+   calidadLimpia: u.calidadCode128(ok.costo, ok.simbolos),
+   calidadResiduoFuerte: u.calidadResiduo(0.024),
+   calidadResiduoDebil: u.calidadResiduo(0.06),
+ }));
 """
 
 
@@ -389,6 +392,174 @@ const detector = {
 """
 
 
+SCRIPT_INDICADOR = r"""
+global.window = {};
+function crearContexto(ancho, alto, grises) {
+  return {
+    imageSmoothingEnabled: false,
+    imageSmoothingQuality: "",
+    drawImage() {},
+    getImageData(x, y, w, h) {
+      const datos = new Uint8ClampedArray(w * h * 4);
+      for (let fy = 0; fy < h; fy += 1) {
+        const origen = ((y + fy) * ancho + x);
+        const destino = fy * w * 4;
+        for (let fx = 0; fx < w; fx += 1) {
+          const valor = grises ? grises[origen + fx] : 245;
+          const i = destino + fx * 4;
+          datos[i] = valor;
+          datos[i + 1] = valor;
+          datos[i + 2] = valor;
+          datos[i + 3] = 255;
+        }
+      }
+      return { width: w, height: h, data: datos };
+    },
+  };
+}
+function crearLienzo() {
+  const lienzo = {
+    width: 0,
+    height: 0,
+    getContext() {
+      return crearContexto(lienzo.width, lienzo.height, global.__grises);
+    },
+  };
+  return lienzo;
+}
+global.document = { createElement() { return crearLienzo(); } };
+require("./app/static/js/escaneo_barras.js");
+const patron = PATRON;
+const ancho = 800;
+const alto = 600;
+const modulo = 3;
+const silencio = 14;
+const anchoCodigo = (patron.length + silencio * 2) * modulo;
+const inicioX = Math.floor((ancho - anchoCodigo) / 2);
+const grises = new Uint8Array(ancho * alto).fill(170);
+for (let y = 180; y < 300; y += 1) {
+  for (let x = 10; x < ancho - 10; x += 1) grises[y * ancho + x] = 235;
+}
+for (let i = 0; i < patron.length; i += 1) {
+  if (patron[i] !== "1") continue;
+  const inicio = inicioX + (silencio + i) * modulo;
+  for (let k = 0; k < modulo; k += 1) grises[210 * ancho + inicio + k] = 20;
+}
+global.__grises = grises;
+const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
+(async () => {
+  let reloj = 100000;
+  Date.now = () => reloj;
+  const lector = window.EscaneoBarras.crearLector({ video, detector: null });
+  const pasos = [];
+  async function paso(nombre) {
+    const r = await lector.detectar();
+    pasos.push({
+      nombre,
+      confirmando: r.confirmando,
+      valor: r.valor,
+      calidad: r.calidad,
+      estable: r.estable,
+      estado: lector.diagnostico().estadoIndicador,
+    });
+    reloj += 150;
+  }
+  await paso("inicio");
+  await paso("estable");
+  const respaldo = new Uint8Array(grises);
+  grises.fill(245);
+  await paso("perdida150");
+  await paso("perdida300");
+  await paso("perdida450");
+  grises.set(respaldo);
+  lector.liberar();
+  process.stdout.write(JSON.stringify({ pasos }));
+})();
+"""
+
+
+SCRIPT_CALIDAD_MODELO = r"""
+global.window = {};
+const ancho = 640;
+const alto = 480;
+let contexto = null;
+const lienzo = {
+  width: 0,
+  height: 0,
+  getContext() {
+    if (!contexto) {
+      contexto = {
+        imageSmoothingEnabled: false,
+        imageSmoothingQuality: "",
+        drawImage() {},
+        getImageData(x, y, w, h) {
+          const datos = new Uint8ClampedArray(w * h * 4);
+          for (let i = 0; i < datos.length; i += 4) {
+            datos[i] = 240;
+            datos[i + 1] = 240;
+            datos[i + 2] = 240;
+            datos[i + 3] = 255;
+          }
+          return { width: w, height: h, data: datos };
+        },
+      };
+    }
+    return contexto;
+  },
+};
+global.document = { createElement() { return lienzo; } };
+require("./app/static/js/escaneo_barras.js");
+let residActual = 0.06;
+window.RestauracionBarras = {
+  cargarModelos: async () => [{}],
+  procesarCuadro() {},
+  crearRestauradorMultiple() {
+    return { cargarPerfil() { return { candidatos: [] }; } };
+  },
+  crearRestaurador() {
+    return { cargarPerfil() { return { candidatos: [] }; } };
+  },
+  reducirCuadroGris(gris, W, H) {
+    return { datos: gris, ancho: W, alto: H };
+  },
+  puntajeFilas() { return [240]; },
+  perfilDeBanda() { return new Float32Array(640); },
+  restaurarPerfil() { return new Float32Array(640); },
+  decodificarPerfilGram() {
+    return { texto: "JTC000282490061", costo: 1, resid: residActual, N: 200 };
+  },
+  decodificarLongitudAutomatica() { return null; },
+};
+const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
+(async () => {
+  let reloj = 2000000;
+  Date.now = () => reloj;
+  const lectorDebil = window.EscaneoBarras.crearLector({ video, detector: null });
+  const debil = [];
+  residActual = 0.06;
+  for (let t = 0; t < 6; t += 1) {
+    const r = await lectorDebil.detectar();
+    debil.push({ confirmando: r.confirmando, valor: r.valor, calidad: r.calidad });
+    reloj += 150;
+  }
+  lectorDebil.liberar();
+
+  reloj = 3000000;
+  residActual = 0.04;
+  const lectorFuerte = window.EscaneoBarras.crearLector({ video, detector: null });
+  const fuerte = [];
+  for (let t = 0; t < 7; t += 1) {
+    const r = await lectorFuerte.detectar();
+    fuerte.push({ confirmando: r.confirmando, valor: r.valor, calidad: r.calidad });
+    if (t === 2) residActual = 0.08;
+    reloj += 150;
+  }
+  lectorFuerte.liberar();
+  process.stdout.write(JSON.stringify({ debil, fuerte }));
+})();
+"""
+
+
 SCRIPT_FOTOGRAMA = r"""
 global.window = {};
 const fs = require("fs");
@@ -521,6 +692,9 @@ def test_decodifica_code128_y_rechaza_codigos_incompletos():
     assert datos["sinLectura"] is None
     assert datos["codigo"] == "GUIA-X"
     assert datos["codigoInvalido"] is None
+    assert datos["calidadLimpia"] == pytest.approx(1.0, abs=0.01)
+    assert datos["calidadResiduoFuerte"] > 0.9
+    assert datos["calidadResiduoDebil"] < 0.48
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
@@ -558,21 +732,23 @@ def test_lector_confirma_code128_tras_dos_cuadros_y_conserva_resolucion():
     assert datos["crudo"] == "GUIA-CRUDO"
     assert datos["primero"]["valor"] is None
     assert datos["primero"]["motivo"] == "sin-lectura"
-    assert datos["primero"]["confirmando"] is True
+    # El primer cuadro aún no tiene estabilidad de escena; el verde entra en
+    # cuanto la escena se aquieta y la calidad de la lectura supera el umbral.
+    assert datos["primero"]["confirmando"] is False
+    assert datos["primero"]["calidad"] > 0.9
     assert datos["espera"]["valor"] is None
-    assert datos["espera"]["motivo"] == "sin-lectura"
     assert datos["espera"]["confirmando"] is True
+    assert datos["espera"]["motivo"] == "sin-lectura"
     assert datos["segundo"]["valor"] == "JTC000282490061"
     assert datos["segundo"]["motivo"] == "lectura"
     assert datos["segundo"]["confirmando"] is False
     assert datos["directoPrimero"]["valor"] is None
-    assert datos["directoPrimero"]["confirmando"] is True
+    assert datos["directoPrimero"]["confirmando"] is False
     assert datos["directoSegundo"]["valor"] == "JTC000282490061"
-    assert datos["perdidaPrimero"]["confirmando"] is True
+    assert datos["perdidaPrimero"]["valor"] is None
+    assert datos["perdidaPrimero"]["confirmando"] is False
     assert datos["perdidaSegundo"]["valor"] is None
-    # Un cuadro ruidoso conserva el verde un instante (histéresis de 300 ms)
-    # para que el guardia no vea parpadear el recuadro mientras sostiene la guía.
-    assert datos["perdidaSegundo"]["confirmando"] is True
+    assert datos["perdidaSegundo"]["confirmando"] is False
     assert datos["perdidaTercero"]["valor"] == "JTC000282490061"
     assert datos["perdidaTercero"]["confirmando"] is False
     assert datos["promediados"] >= 2
@@ -622,8 +798,46 @@ def test_liberar_durante_deteccion_cancela_sin_error():
         "error": None,
         "motivo": "cancelado",
         "confirmando": False,
+        "calidad": 0,
     }
     assert datos["canvasListo"] is False
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_indicador_verde_sostiene_histéresis_y_cae_con_el_movimiento():
+    script = SCRIPT_INDICADOR.replace("PATRON", json.dumps(PATRON_GUIA))
+    r = subprocess.run(["node", "-e", script], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    pasos = {p["nombre"]: p for p in json.loads(r.stdout)["pasos"]}
+    assert pasos["inicio"]["confirmando"] is False
+    assert pasos["estable"]["confirmando"] is True
+    assert pasos["estable"]["calidad"] > 0.9
+    assert pasos["estable"]["estado"] == "verde"
+    assert pasos["perdida150"]["confirmando"] is True
+    assert pasos["perdida300"]["confirmando"] is True
+    assert pasos["perdida450"]["confirmando"] is False
+    assert pasos["perdida450"]["estado"] == "rojo"
+    assert all(p["valor"] is None for p in pasos.values())
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_indicador_verde_usa_la_calidad_del_modelo_de_restauracion():
+    r = subprocess.run(["node", "-e", SCRIPT_CALIDAD_MODELO], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout)
+    # Con residuo 0,06 la lectura queda por debajo del umbral de entrada:
+    # el indicador nunca se pone verde, aunque el modelo devuelva un texto.
+    assert all(not t["confirmando"] for t in datos["debil"])
+    assert all(t["valor"] is None for t in datos["debil"])
+    # Con residuo 0,04 el verde entra y se sostiene al perder la lectura;
+    # al volver a un residuo fuera de rango (0,08) el verde cae solo, sin entregar nada.
+    fuerte = datos["fuerte"]
+    assert fuerte[1]["confirmando"] is True
+    assert fuerte[1]["calidad"] > 0.5
+    assert fuerte[2]["confirmando"] is True
+    assert any(t["confirmando"] for t in fuerte[3:])
+    assert fuerte[-1]["confirmando"] is False
+    assert all(t["valor"] is None for t in fuerte)
 
 
 def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):
