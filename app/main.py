@@ -596,13 +596,24 @@ def _ensure_schema():
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN formato_codigo VARCHAR(10) DEFAULT 'barras' NOT NULL")
     # Solo administración elige formato; el resto siempre usa código de barras.
+    # Normaliza solo si quedan filas que lo necesiten para no escribir en cada arranque.
+    filtro_formato = (
+        "formato_codigo IS NULL OR formato_codigo NOT IN ('qr', 'barras') "
+        "OR (role <> 'admin' AND formato_codigo <> 'barras')"
+    )
     with engine.begin() as conn:
-        conn.exec_driver_sql(
-            "UPDATE users SET formato_codigo = 'barras' "
-            "WHERE role <> 'admin' AND formato_codigo <> 'barras'"
-        )
+        if conn.exec_driver_sql(f"SELECT 1 FROM users WHERE {filtro_formato} LIMIT 1").first() is not None:
+            conn.exec_driver_sql(
+                f"UPDATE users SET formato_codigo = 'barras' WHERE {filtro_formato}"
+            )
         if engine.dialect.name == "postgresql":
-            conn.exec_driver_sql("ALTER TABLE users ALTER COLUMN formato_codigo SET DEFAULT 'barras'")
+            default_actual = conn.exec_driver_sql(
+                "SELECT column_default FROM information_schema.columns "
+                "WHERE table_schema = current_schema() AND table_name = 'users' "
+                "AND column_name = 'formato_codigo'"
+            ).scalar()
+            if default_actual is None or "barras" not in str(default_actual):
+                conn.exec_driver_sql("ALTER TABLE users ALTER COLUMN formato_codigo SET DEFAULT 'barras'")
     # 2FA TOTP (SOC2 CC6.1)
     if "totp_secret" not in usr_cols:
         with engine.begin() as conn:

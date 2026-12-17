@@ -9,9 +9,9 @@ es un lector dedicado.
 El visor se abre con **Escanear código** en la tarjeta **Escanea la guía** y
 comparte con los visores de QR la **Configuración de cámara** (solo la elección de
 cámara). Todos los visores aceptan QR y códigos de barras. El formato con el que se
-generan los pases de visita y los reclamos de paquete lo elige administración en **Mi
-perfil**; residentes y guardas generan siempre código de barras, el formato por defecto.
-Ver [codigos-generados.md](codigos-generados.md).
+generan los pases de visita y los reclamos de paquete lo elige la administración del
+conjunto en **Mi perfil**; residentes y guardas generan siempre código de barras, el
+formato por defecto. Ver [codigos-generados.md](codigos-generados.md).
 
 ## Flujo
 

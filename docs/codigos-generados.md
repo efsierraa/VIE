@@ -2,13 +2,14 @@
 
 Los pases de visita y los códigos de reclamo de paquetes se generan en dos formatos
 posibles: **QR** o **código de barras Code128**. El formato por defecto es el código de
-barras. Solo administración puede cambiarlo; residentes, guardas y los demás roles generan
-siempre código de barras. Los visores de portería aceptan ambos formatos siempre.
+barras. Solo la administración del conjunto (rol `admin`) puede cambiarlo; residentes,
+guardas y la superadministración de plataforma no tienen la opción y generan siempre
+código de barras. Los visores de portería aceptan ambos formatos siempre.
 
 ## Dónde se elige
 
-En **Mi perfil** (`/cuenta`), sección **Formato de mis códigos**, visible solo para cuentas
-con rol `admin`, hay dos opciones excluyentes:
+En **Mi perfil** (`/cuenta`), sección **Formato de mis códigos**, la administración del
+conjunto (rol `admin`) tiene dos opciones excluyentes:
 
 - **Código de barras** (valor `barras`, predeterminado): el código lleva el código corto
   con una marca de tiempo.
@@ -18,9 +19,16 @@ La preferencia se guarda por usuario en `users.formato_codigo` y se lee y escrib
 `PATCH /api/perfil` (`{"formato_codigo": "qr"|"barras"}`). Solo el rol `admin` puede
 enviar ese campo; cualquier otro rol recibe `403` y sus códigos se generan siempre en
 formato `barras`, aunque la fila tenga otro valor. Los cambios quedan registrados en el
-control de ediciones. El formato elegido por administración aplica a los códigos que
-administración genera, reemite, comparte por WhatsApp o descarga para visitantes y
-paquetes:
+control de ediciones.
+
+El resto de las cuentas ve la misma sección con un aviso: residentes, guardas y demás
+roles operativos leen que sus códigos se emiten siempre como código de barras, y la
+superadministración de plataforma lee que no genera pases ni reclamos y que el formato lo
+elige la administración de cada conjunto. Esas cuentas no tienen radios ni botón de
+guardado.
+
+El formato elegido por administración aplica a los códigos que administración genera,
+reemite, comparte por WhatsApp o descarga para visitantes y paquetes:
 
 | Pantalla / acción | Rol que genera | Formato efectivo | Punto de generación |
 |---|---|---|---|
@@ -83,12 +91,13 @@ antes de cambiar el formato. El código de barras es el formato por defecto; el 
 - `app/codigos.py`: generador QR y Code128, `formato_efectivo`, `codigo_barras_unico`,
   separación y validación del timestamp.
 - `app/models.py` y `app/main.py`: columna `users.formato_codigo`, migración con valor
-  por defecto `barras` y normalización de los roles que no son `admin`.
+  por defecto `barras` y normalización de los roles que no son `admin` y de los valores
+  fuera de `qr`/`barras`.
 - `app/routers/api.py`: `PATCH /api/perfil` (solo `admin` cambia `formato_codigo`),
   generación en los endpoints de visitas y paquetes, y lectura de códigos cortos o con
   timestamp en `/api/scan`, `/api/scan/qr` y `/api/packages/scan`.
 - `app/templates/cuenta.html` y `app/static/js/cuenta.js`: selector **Formato de mis
-  códigos**, visible solo para administración.
+  códigos** solo para administración; aviso de formato fijo para el resto de las cuentas.
 - Plantillas y JS de residente, guarda, paquetes, administración y `porteria.js`: formato
   de imagen, etiquetas «Ver código» / «Descargar código» y detección de código corto o
   barras al escanear.

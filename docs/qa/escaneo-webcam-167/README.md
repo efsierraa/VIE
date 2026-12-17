@@ -113,17 +113,19 @@ están en `ignored/research167/` (material de trabajo no rastreado).
 ### Mi perfil: formato de códigos generados
 
 El formato solo lo elige una cuenta con rol `admin`: la sección **Formato de mis
-códigos** aparece en `/cuenta` únicamente para administración, con **Código de barras**
-marcado por defecto. Residentes y guardas no ven la sección, reciben `403` si envían
-`formato_codigo` a `PATCH /api/perfil` y generan siempre código de barras.
+códigos** aparece en `/cuenta` con el selector para administración, con **Código de
+barras** marcado por defecto. Residentes y guardas ven la sección con el aviso de que sus
+códigos se emiten siempre como código de barras y sin radios ni botón; reciben `403` si
+envían `formato_codigo` a `PATCH /api/perfil`. La superadministración de plataforma ve el
+aviso de que no genera pases ni reclamos.
 
 Comprobación en Chromium con la copia QA y el código actual:
 
 | Usuario | Sección **Formato de mis códigos** | Radios | Capturas |
 |---|---|---|---|
-| `admin_qa` | Visible | `qr` sin marcar, `barras` marcada | [`cuenta-formato-admin-390.png`](cuenta-formato-admin-390.png), [`cuenta-formato-admin-1100.png`](cuenta-formato-admin-1100.png) |
-| `guarda_qa` | Ausente | Ninguno | [`cuenta-sin-formato-guarda-390.png`](cuenta-sin-formato-guarda-390.png), [`cuenta-sin-formato-guarda-1100.png`](cuenta-sin-formato-guarda-1100.png) |
-| `residente_qa` | Ausente | Ninguno | [`cuenta-sin-formato-residente-390.png`](cuenta-sin-formato-residente-390.png) |
+| `admin_qa` | Selector visible | `qr` sin marcar, `barras` marcada | [`cuenta-formato-admin-390.png`](cuenta-formato-admin-390.png), [`cuenta-formato-admin-1100.png`](cuenta-formato-admin-1100.png) |
+| `guarda_qa` | Aviso de formato fijo | Ninguno | [`cuenta-sin-formato-guarda-390.png`](cuenta-sin-formato-guarda-390.png), [`cuenta-sin-formato-guarda-1100.png`](cuenta-sin-formato-guarda-1100.png) |
+| `residente_qa` | Aviso de formato fijo | Ninguno | [`cuenta-sin-formato-residente-390.png`](cuenta-sin-formato-residente-390.png) |
 
 La generación de códigos de barras para visitas y paquetes, la restricción del selector a
 administración, su decodificación con el lector propio y el rechazo de timestamps viejos o
@@ -193,9 +195,9 @@ Captura de `/guarda` tras leer el código de barras:
 | [`guarda-codigo-barras-390.png`](guarda-codigo-barras-390.png) | `/guarda` tras validar un código de barras generado con código corto y timestamp |
 | [`cuenta-formato-admin-390.png`](cuenta-formato-admin-390.png) | **Mi perfil** de administración con el selector visible y **Código de barras** marcado, móvil |
 | [`cuenta-formato-admin-1100.png`](cuenta-formato-admin-1100.png) | El mismo selector en escritorio |
-| [`cuenta-sin-formato-guarda-390.png`](cuenta-sin-formato-guarda-390.png) | **Mi perfil** de guarda sin la sección de formato, móvil |
-| [`cuenta-sin-formato-guarda-1100.png`](cuenta-sin-formato-guarda-1100.png) | **Mi perfil** de guarda sin la sección de formato, escritorio |
-| [`cuenta-sin-formato-residente-390.png`](cuenta-sin-formato-residente-390.png) | **Mi perfil** de residente sin la sección de formato, móvil |
+| [`cuenta-sin-formato-guarda-390.png`](cuenta-sin-formato-guarda-390.png) | **Mi perfil** de guarda con el aviso de formato fijo y sin selector, móvil |
+| [`cuenta-sin-formato-guarda-1100.png`](cuenta-sin-formato-guarda-1100.png) | **Mi perfil** de guarda con el aviso de formato fijo y sin selector, escritorio |
+| [`cuenta-sin-formato-residente-390.png`](cuenta-sin-formato-residente-390.png) | **Mi perfil** de residente con el aviso de formato fijo y sin selector, móvil |
 
 ## Dónde vive la evidencia
 

@@ -89,12 +89,15 @@ def test_formato_solo_para_admin_y_por_defecto_barras(client):
     login(client, "residente1")
     page = client.get("/cuenta").text
     assert 'id="formato-form"' not in page
-    assert "Formato de mis códigos" not in page
+    assert 'name="formato-codigo"' not in page
+    assert "se emiten siempre como código de barras" in page
     assert client.patch("/api/perfil", json={"formato_codigo": "qr"}).status_code == 403
 
     login(client, "guarda1")
     page = client.get("/cuenta").text
     assert 'id="formato-form"' not in page
+    assert 'name="formato-codigo"' not in page
+    assert "se emiten siempre como código de barras" in page
     assert client.patch("/api/perfil", json={"formato_codigo": "qr"}).status_code == 403
 
     login(client, "admin1")
