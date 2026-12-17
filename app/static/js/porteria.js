@@ -85,7 +85,7 @@ function restauracionIaPermitida() {
 
 function guardarPreferenciaRestauracionIa(activa) {
   const api = apiRestauracionBarras();
-  if (!api || typeof api.guardarRestauracionIa !== "function") return false;
+  if (!api || typeof api.guardarRestauracionIa !== "function") return true;
   return api.guardarRestauracionIa(activa);
 }
 
@@ -630,6 +630,7 @@ async function cargarCamarasConfig(trasPermiso = false) {
     const total = select ? select.options.length - 1 : 0;
     estadoConfigCamara(total === 1 ? "Se encontró 1 cámara." : `Se encontraron ${total} cámaras.`);
   }
+  // Habilitar Guardar aunque no haya cámara: la preferencia de restauración sí se puede cambiar.
   if (guardar) guardar.disabled = false;
   if (form) form.setAttribute("aria-busy", "false");
   if (dialogo.open) {
@@ -682,6 +683,8 @@ function inicializarConfiguracionCamara() {
       form.addEventListener("submit", (e) => {
         e.preventDefault();
         if ((guardar && guardar.disabled) || form.getAttribute("aria-busy") === "true") return;
+        // Guardar sigue disponible sin cámara para aplicar el cambio de restauración;
+        // si el selector está deshabilitado no se toca la preferencia de cámara.
         const camaraDisponible = Boolean(select && !select.disabled);
         if (camaraDisponible && !guardarCamaraSeleccionada(select.value)) {
           avisoConfigCamara("No se pudo guardar la preferencia en este navegador.", true);
@@ -778,8 +781,8 @@ function inicializarConfiguracionCamara() {
 }
 inicializarConfiguracionCamara();
 window.addEventListener("storage", (e) => {
-  const clave = (window.RestauracionBarras && window.RestauracionBarras.CLAVE_RESTAURACION_IA) || "vie_restauracion_ia";
-  if (e.key !== clave) return;
+  const api = apiRestauracionBarras();
+  if (!api || e.key !== api.CLAVE_RESTAURACION_IA) return;
   actualizarEstadoRestauracion();
   sincronizarConfigRestauracion();
 });

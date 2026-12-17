@@ -161,10 +161,8 @@ const api = require("./app/static/js/restauracion_barras.js");
   const guardadoOff = api.guardarRestauracionIa(false);
   const valorOff = store.get(api.CLAVE_RESTAURACION_IA);
   const apagada = api.restauracionIaActiva();
-  let errorModelo = null;
-  try { await api.cargarModelo(); } catch (err) { errorModelo = err.message; }
-  let errorModelos = null;
-  try { await api.cargarModelos(); } catch (err) { errorModelos = err.message; }
+  const modeloApagado = await api.cargarModelo();
+  const modelosApagados = await api.cargarModelos();
   const fetchApagada = fetchCount;
   const guardadoOn = api.guardarRestauracionIa(true);
   const valorOn = store.get(api.CLAVE_RESTAURACION_IA);
@@ -173,7 +171,7 @@ const api = require("./app/static/js/restauracion_barras.js");
   const mejorado = api.mejorarCuadroGris(gris, 64, 64);
   const mejorarOk = mejorado.length === gris.length && mejorado !== gris;
   process.stdout.write(JSON.stringify({
-    inicial, guardadoOff, valorOff, apagada, errorModelo, errorModelos,
+    inicial, guardadoOff, valorOff, apagada, modeloApagado, modelosApagados,
     fetchApagada, guardadoOn, valorOn, activa: api.restauracionIaActiva(), mejorarOk,
   }));
 })();
@@ -187,8 +185,8 @@ const api = require("./app/static/js/restauracion_barras.js");
     assert datos["guardadoOff"] is True
     assert datos["valorOff"] == "0"
     assert datos["apagada"] is False
-    assert "desactivada" in datos["errorModelo"]
-    assert "desactivada" in datos["errorModelos"]
+    assert datos["modeloApagado"] is None
+    assert datos["modelosApagados"] is None
     assert datos["fetchApagada"] == 0
     assert datos["guardadoOn"] is True
     assert datos["valorOn"] == "1"

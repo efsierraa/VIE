@@ -16,11 +16,10 @@ def test_paginas_de_porteria_incluyen_menu_y_dialogo_de_camara(client):
         assert 'id="estado-restauracion"' in page
         assert "Restauración experimental con IA" in page
         assert "/static/js/escaneo_barras.js" in page
-        assert page.index("/static/js/restauracion_barras.js") < page.index("/static/js/porteria.js")
-        if ruta == "/guarda":
-            assert page.index("/static/js/escaneo_barras.js") < page.index("/static/js/porteria.js")
-        else:
-            assert page.index("/static/js/escaneo_barras.js") < page.index("/static/js/guarda_paquetes.js")
+        assert page.index("/static/js/restauracion_barras.js") < page.index("/static/js/escaneo_barras.js")
+        assert page.index("/static/js/escaneo_barras.js") < page.index("/static/js/porteria.js")
+        if ruta == "/guarda/paquetes":
+            assert page.index("/static/js/porteria.js") < page.index("/static/js/guarda_paquetes.js")
 
 
 def test_escaneo_acepta_qr_y_barras_y_perfil_elige_formato(client):

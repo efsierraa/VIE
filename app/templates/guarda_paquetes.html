@@ -244,9 +244,9 @@
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
-{# restauracion_barras.js debe ir antes que porteria.js (lee la preferencia de restauración); escaneo_barras.js, antes que guarda_paquetes.js. #}
+{# Mismo orden que guarda.html: restauracion_barras.js antes que porteria.js (lee la preferencia de restauración) y escaneo_barras.js antes que guarda_paquetes.js. #}
 <script src="{{ estatico('/static/js/restauracion_barras.js') }}" defer></script>
-<script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
+<script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
 <script src="{{ estatico('/static/js/guarda_paquetes.js') }}" defer></script>
 {% endblock %}

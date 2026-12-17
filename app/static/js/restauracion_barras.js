@@ -197,7 +197,7 @@
   }
 
   async function cargarModelo(opciones = {}) {
-    if (!restauracionIaActiva()) throw new Error("La restauración experimental con IA está desactivada");
+    if (!restauracionIaActiva()) return null;
     if (modeloCargado) return modeloCargado;
     if (promesaCarga) return promesaCarga;
     promesaCarga = (async () => {
@@ -224,7 +224,7 @@
   let modelosCargados = null;
   let promesaModelos = null;
   async function cargarModelos(opciones = {}) {
-    if (!restauracionIaActiva()) throw new Error("La restauración experimental con IA está desactivada");
+    if (!restauracionIaActiva()) return null;
     if (modelosCargados) return modelosCargados;
     if (promesaModelos) return promesaModelos;
     const urls = opciones.urls || [

@@ -25,7 +25,7 @@ leen y escriben esa preferencia.
 Cuando está desactivada:
 
 - `EscaneoBarras` no llama a `cargarModelo()` ni `cargarModelos()`, y esas funciones
-  rechazan la carga antes de hacer `fetch` de `modelo_restauracion*.json/.bin`.
+  devuelven `null` antes de hacer `fetch` de `modelo_restauracion*.json/.bin`.
 - No se ejecuta la red neuronal ni se crean cuentas de candidatos, votos u
   observaciones de consenso de restauración; el estado de restauración se vacía.
 - El lector Code128 por filas, las pasadas de imagen y `mejorarCuadroGris` siguen

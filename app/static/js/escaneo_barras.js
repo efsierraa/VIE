@@ -660,17 +660,13 @@
   const FRAMES_CONSENSO_RESTAURACION = 2;
   const VIGENCIA_RESTAURACION_MS = 8000;
   const VIGENCIA_CONSENSO_MS = 14000;
-  const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
 
   function restauracionExperimentalActiva() {
     const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
     if (api && typeof api.restauracionIaActiva === "function") return api.restauracionIaActiva();
-    try {
-      if (typeof localStorage === "undefined") return true;
-      return localStorage.getItem(CLAVE_RESTAURACION_IA) !== "0";
-    } catch (err) {
-      return true;
-    }
+    // Respaldo solo para pruebas que cargan escaneo_barras.js sin restauracion_barras.js:
+    // sin módulo no hay modelos que descargar ni preferencia que leer.
+    return true;
   }
 
   // Las pasadas verticales (columnas) cubren guías giradas 90°; se intentan
@@ -798,11 +794,13 @@
       return resultadoRestauracion();
     }
 
-    function reiniciarRestauracion() {
+    function descartarEstadoRestauracion() {
+      // Solo descarta votos y observaciones acumulados; conserva el modelo cargado.
       restauracion.cuentas.clear();
       restauracion.observaciones = [];
       restauracion.indiceLegacy = 0;
       restauracion.indiceBanda = 0;
+      return resultadoRestauracionVacio();
     }
 
     function esMejorCandidatoRestauracion(candidato, actual) {
@@ -1005,19 +1003,13 @@
     async function intentarRestauracion(generacion) {
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
-      if (!restauracionExperimentalActiva()) {
-        reiniciarRestauracion();
-        return resultadoRestauracionVacio();
-      }
+      if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion();
       if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) return resultadoRestauracionVacio();
       if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) return resultadoRestauracionVacio();
       if (!restauracion.modelo) {
         const modelo = await cargarModeloRestauracion();
         if (!modelo || estado.generacion !== generacion) return resultadoRestauracionVacio();
-        if (!restauracionExperimentalActiva()) {
-          reiniciarRestauracion();
-          return resultadoRestauracionVacio();
-        }
+        if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion();
       }
       const ahora = Date.now();
       for (const [texto, cuenta] of restauracion.cuentas) {
@@ -1227,7 +1219,7 @@
       estado.generacion += 1;
       estado.candidato = null;
       estado.indicePasada = 0;
-      reiniciarRestauracion();
+      descartarEstadoRestauracion();
       reiniciarIndicador();
       soltarCuadro();
     }

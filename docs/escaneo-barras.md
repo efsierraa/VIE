@@ -283,8 +283,8 @@ lector.liberar();
   `vie_restauracion_ia` (`"0"` desactivada; ausente o `"1"` activada). El lector lee la
   preferencia en cada intento de respaldo; si está desactivada devuelve sin leer ni
   cargar modelos y vacía las cuentas y observaciones de restauración. Las funciones
-  `RestauracionBarras.cargarModelo()` y `cargarModelos()` también rechazan la carga
-  cuando la preferencia está desactivada.
+  `RestauracionBarras.cargarModelo()` y `cargarModelos()` también devuelven `null` sin
+  hacer `fetch` cuando la preferencia está desactivada.
 - `detectar()` no lanza hacia el llamador. Devuelve `motivo` `lectura`, `sin-lectura`,
   `ocupado`, `cancelado`, `video-no-listo` o `error`. `confirmando` es `true` cuando el
   indicador debe estar verde: la lectura tiene calidad suficiente, la escena está
