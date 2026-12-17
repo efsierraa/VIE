@@ -597,15 +597,19 @@ def _ensure_schema():
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN formato_codigo VARCHAR(10) DEFAULT 'barras' NOT NULL")
     # Solo administración elige formato; el resto siempre usa código de barras.
     # Normaliza solo si quedan filas que lo necesiten para no escribir en cada arranque.
-    filtro_formato = (
-        "formato_codigo IS NULL OR formato_codigo NOT IN ('qr', 'barras') "
-        "OR (COALESCE(role, '') <> 'admin' AND COALESCE(formato_codigo, '') <> 'barras')"
-    )
+    filtro_formato = "formato_codigo IS NULL OR formato_codigo NOT IN ('qr', 'barras')"
+    if "role" in usr_cols:
+        filtro_formato += (
+            " OR (COALESCE(role, '') <> 'admin' AND COALESCE(formato_codigo, '') <> 'barras')"
+        )
     with engine.begin() as conn:
         if conn.exec_driver_sql(f"SELECT 1 FROM users WHERE {filtro_formato} LIMIT 1").first() is not None:
             conn.exec_driver_sql(
                 f"UPDATE users SET formato_codigo = 'barras' WHERE {filtro_formato}"
             )
+        # SQLite no permite cambiar el DEFAULT de una columna existente sin
+        # reconstruir la tabla; las cuentas nuevas reciben 'barras' por el
+        # default del modelo y la normalización anterior cubre las filas actuales.
         if engine.dialect.name == "postgresql":
             default_actual = conn.exec_driver_sql(
                 "SELECT column_default FROM information_schema.columns "

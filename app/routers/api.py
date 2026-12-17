@@ -248,7 +248,7 @@ class PerfilIn(BaseModel):
 
     celular: str | None = None  # opcional: cada quien actualiza el suyo
     email: str | None = None  # opcional: recibe los avisos de paquetes
-    formato_codigo: str | None = None  # "qr" o "barras" para pases y reclamos
+    formato_codigo: str | None = None  # "qr" o "barras"; null o "" restablece barras
 
 
 # Cualquier otro ValueError puede traer texto interno (por ejemplo, de una
@@ -1017,8 +1017,10 @@ def actualizar_perfil(
     db: Session = Depends(get_db),
 ):
     """Cada quien actualiza su propio celular y correo (opcionales). Un campo
-    ausente no se toca; `null` o `""` lo borra. El resto de sus datos (nombres,
-    torre, apto) solo los cambia administración."""
+    ausente no se toca; `null` o `""` lo borra. En `formato_codigo`, solo
+    administración puede enviarlo y `null` o `""` restablece el valor por
+    defecto (`barras`). El resto de sus datos (nombres, torre, apto) solo los
+    cambia administración."""
     cambios = []
     if "celular" in data.model_fields_set:
         try:
