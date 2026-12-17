@@ -404,9 +404,9 @@
     "public/123metro/00000.png": "0f752bd1d49292ae0d8012a4c59a7ba6e3a7197a14fba29c20bcbeacf0a2a478",
     "public/123metro/00001.npz": "8d2b8fa3c4087e68e347e90b7d8da8df5eb03f3c0411b65a7895153f6c9d317c",
     "public/123metro/00001.png": "b8cde7fb6cd4c61ff7a63b7db8e8fd5b762d94ca2a1c9b1e6f343114d3749159",
-    "public/123metro/manifest-muestra.jsonl": "6a0621601ab3d0cc94b941f39cbe47361a59d35debd375d91f61ca8b2c0dc6c5",
-    "raw-material.json": "b11eaa511aee7f4190a0884be7d5bf6dd86f449ff960d9a70c72d26a18609e83",
-    "README.md": "25dd59fd7a1dc142da4696648175e02ff3f73a31063e313bf4dc7a7332ad9eb3",
+    "public/123metro/manifest-muestra.jsonl": "e984ae4f0e1ac1abe6b8fa7d5c913717cf32ea89cea4c4e133cbc58676d4c730",
+    "raw-material.json": "c8d8bb3a0136deaa75f97c7a775d6437149adca7a8237a715db077bab3874a5f",
+    "README.md": "0db652f4497c973719a4fc3e98abd081538768aa2e001633fadb3b128471b716",
     "real/muestras/cuadro-038-48751783997.png": "e25cd710d9631653054b7e65a3989f95201afa329ccff7306a64500497e2ff3c",
     "real/muestras/cuadro-160-JTC000272949224.png": "62ed9ec6550cd81f6804f20acc86c9fc524072a59456a8f61f83623af934a640",
     "real/muestras/cuadro-240-JTC000282490061.png": "53dcc0729fbc6c139509013d820736cf33db1e9f1fd1b1f6b5291d5365f6ae21",
@@ -431,7 +431,7 @@
   },
   "raw_material": {
     "path": "raw-material.json",
-    "sha256": "b11eaa511aee7f4190a0884be7d5bf6dd86f449ff960d9a70c72d26a18609e83",
+    "sha256": "c8d8bb3a0136deaa75f97c7a775d6437149adca7a8237a715db077bab3874a5f",
     "root": "ignored/test_material"
   }
 }
