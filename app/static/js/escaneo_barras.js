@@ -957,6 +957,8 @@
         return Promise.resolve(null);
       }
       let promesa;
+      // La comparación de identidad evita que una promesa obsoleta, tras
+      // desactivar la preferencia o liberar el lector, escriba el modelo.
       promesa = carga
         .then((modelos) => {
           if (!modelos || !restauracionExperimentalActiva() || restauracion.promesaModelo !== promesa) {
