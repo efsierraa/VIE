@@ -71,6 +71,10 @@ function guardarCamaraSeleccionada(deviceId) {
 
 // La restauración experimental con IA es también una preferencia del
 // dispositivo/navegador: comparte la clave con restauracion_barras.js.
+const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
+let promesaRestauracionBarras = null;
+let falloRestauracion = false;
+
 function apiRestauracionBarras() {
   const api = window.RestauracionBarras;
   if (!api) return null;
@@ -82,12 +86,63 @@ function apiRestauracionBarras() {
   return tieneLectura && tieneGuardado && tieneClave && tieneTexto && tieneLiberacion ? api : null;
 }
 
+function preferenciaRestauracionIaActiva() {
+  const api = apiRestauracionBarras();
+  if (api) return Boolean(api.restauracionIaActiva());
+  try {
+    return localStorage.getItem(CLAVE_RESTAURACION_IA) === "1";
+  } catch (err) {
+    return false;
+  }
+}
+
+// La librería de restauración pesa y está apagada por defecto: solo se descarga
+// al abrir la cámara con la preferencia activa o al abrir la configuración.
+function cargarRestauracionBarras() {
+  const api = apiRestauracionBarras();
+  if (api) return Promise.resolve(api);
+  if (promesaRestauracionBarras) return promesaRestauracionBarras;
+  const estado = document.getElementById("estado-restauracion");
+  const url = estado ? estado.dataset.moduloRestauracion : "";
+  if (!url) return Promise.reject(new Error("Falta la URL del módulo de restauración"));
+  promesaRestauracionBarras = new Promise((resolver, rechazar) => {
+    const script = document.createElement("script");
+    script.src = url;
+    script.onload = () => {
+      const cargada = apiRestauracionBarras();
+      if (cargada) resolver(cargada);
+      else rechazar(new Error("El módulo de restauración no quedó disponible"));
+    };
+    script.onerror = () => rechazar(new Error("No se pudo cargar el módulo de restauración"));
+    document.head.appendChild(script);
+  }).then((api) => {
+    falloRestauracion = false;
+    return api;
+  }).catch((err) => {
+    promesaRestauracionBarras = null;
+    falloRestauracion = true;
+    throw err;
+  });
+  return promesaRestauracionBarras;
+}
+
+async function cargarRestauracionBarrasSiActiva() {
+  if (!preferenciaRestauracionIaActiva()) return;
+  try {
+    await cargarRestauracionBarras();
+    actualizarEstadoRestauracion();
+  } catch (err) {
+    console.error("cargar restauración:", err);
+    actualizarEstadoRestauracion();
+  }
+}
+
 const TEXTO_GUARDAR_SOLO_RESTAURACION = " Puedes guardar solo la preferencia de restauración.";
 const TEXTO_RESTAURACION_NO_DISPONIBLE = "No se pudo cargar el módulo de restauración; el lector usa solo procesamiento de imágenes.";
 
 function estadoRestauracionIa() {
   const api = apiRestauracionBarras();
-  return { api, activa: api ? Boolean(api.restauracionIaActiva()) : false };
+  return { api, activa: preferenciaRestauracionIaActiva() };
 }
 
 function guardarPreferenciaRestauracionIa(activa) {
@@ -106,14 +161,17 @@ function guardarPreferenciaRestauracionIa(activa) {
 function actualizarEstadoRestauracion() {
   const estado = document.getElementById("estado-restauracion");
   if (!estado) return;
-  const { api, activa } = estadoRestauracionIa();
-  if (!api) {
+  const api = apiRestauracionBarras();
+  const activa = preferenciaRestauracionIaActiva();
+  if (falloRestauracion && activa) {
     estado.hidden = false;
     estado.textContent = TEXTO_RESTAURACION_NO_DISPONIBLE;
     return;
   }
   estado.hidden = activa;
-  estado.textContent = activa ? "" : api.TEXTO_RESTAURACION_DESACTIVADA;
+  if (activa) return;
+  if (api) estado.textContent = api.TEXTO_RESTAURACION_DESACTIVADA;
+  else if (!estado.textContent.trim()) estado.textContent = TEXTO_RESTAURACION_NO_DISPONIBLE;
 }
 
 function sincronizarConfigRestauracion() {
@@ -364,7 +422,35 @@ function limpiarEscanerQr(escaner) {
   }
 }
 
+const HTML5_QRCODE_URL = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
+const HTML5_QRCODE_INTEGRITY = "sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+";
+let promesaHtml5Qrcode = null;
+
+// La librería QR pesa más que el resto de la página: se descarga al abrir la
+// cámara, no al cargar portería. Un fallo de red deja reintentar en el próximo clic.
+function cargarHtml5Qrcode() {
+  if (typeof Html5Qrcode === "function") return Promise.resolve();
+  if (promesaHtml5Qrcode) return promesaHtml5Qrcode;
+  promesaHtml5Qrcode = new Promise((resolver, rechazar) => {
+    const script = document.createElement("script");
+    script.src = HTML5_QRCODE_URL;
+    script.integrity = HTML5_QRCODE_INTEGRITY;
+    script.crossOrigin = "anonymous";
+    script.onload = () => {
+      if (typeof Html5Qrcode === "function") resolver();
+      else rechazar(new Error("El lector QR no quedó disponible"));
+    };
+    script.onerror = () => rechazar(new Error("No se pudo cargar el lector QR"));
+    document.head.appendChild(script);
+  }).catch((err) => {
+    promesaHtml5Qrcode = null;
+    throw err;
+  });
+  return promesaHtml5Qrcode;
+}
+
 async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEscanear, asignarEscaner) {
+  await cargarHtml5Qrcode();
   const id = leerCamaraGuardada();
   const crear = () => new Html5Qrcode(contenedorId);
   const iniciar = async (usarAutomatica) => {
@@ -461,6 +547,8 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
   let aviso;
   asignarEscaner(lector);
   try {
+    await Promise.all([cargarHtml5Qrcode(), cargarRestauracionBarrasSiActiva()]);
+    if (detenido) return { escaner: lector, aviso: "" };
     const inicio = await iniciarEscanerQrAltaResolucion(
       contenedorId,
       configuracion,
@@ -693,10 +781,24 @@ function abrirConfiguracionCamara() {
     }
   }
   avisoConfigCamara("");
-  sincronizarConfigRestauracion();
   dialogo.dataset.focoListo = "0";
   dialogo.showModal();
-  cargarCamarasConfig();
+  if (apiRestauracionBarras()) {
+    sincronizarConfigRestauracion();
+    cargarCamarasConfig();
+    return;
+  }
+  // El módulo define la preferencia de restauración: se pide antes de habilitar
+  // la casilla y de decidir si Guardar está disponible sin cámara.
+  cargarRestauracionBarras()
+    .catch((err) => console.error("cargar restauración:", err))
+    .finally(() => {
+      // actualizarEstadoRestauracion muestra el aviso si el módulo no cargó.
+      if (!dialogo.open) return;
+      actualizarEstadoRestauracion();
+      sincronizarConfigRestauracion();
+      cargarCamarasConfig();
+    });
 }
 
 function inicializarConfiguracionCamara() {
@@ -832,16 +934,18 @@ function inicializarConfiguracionCamara() {
         return;
       }
       if (!esLocal) return;
-      const api = apiRestauracionBarras();
       // key === null corresponde a localStorage.clear() de otra pestaña.
-      if (!api || (e.key !== null && e.key !== api.CLAVE_RESTAURACION_IA)) return;
+      if (e.key !== null && e.key !== CLAVE_RESTAURACION_IA) return;
       actualizarEstadoRestauracion();
       const casilla = document.getElementById("config-camara-restauracion-ia");
       if (!dialogo.open || !casilla || !casilla.dataset.editado) {
         sincronizarConfigRestauracion();
       }
-      if (!estadoRestauracionIa().activa && typeof api.liberarModelosCargados === "function") {
-        api.liberarModelosCargados();
+      if (preferenciaRestauracionIaActiva()) {
+        cargarRestauracionBarrasSiActiva();
+      } else {
+        const api = apiRestauracionBarras();
+        if (api && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
       }
     });
   }

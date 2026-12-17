@@ -5,7 +5,8 @@
 {% block content %}
 <h1>Paquetes</h1>
 <p id="aviso-camara" class="alert alerta" role="status" hidden></p>
-<p id="estado-restauracion" class="hint" role="status" aria-live="polite" hidden></p>
+{# El módulo se carga al abrir la cámara o la configuración, no al entrar a la página. #}
+<p id="estado-restauracion" class="hint" role="status" aria-live="polite" data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}">Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.</p>
 
 <section class="card" id="escaner-guia">
   <h2>Escanea la guía</h2>
@@ -243,9 +244,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
-{# Mismo orden que guarda.html: restauracion_barras.js define la API de preferencia para porteria.js; escaneo_barras.js y porteria.js se cargan antes que guarda_paquetes.js. #}
-<script src="{{ estatico('/static/js/restauracion_barras.js') }}" defer></script>
+{# Mismo orden que guarda.html: escaneo_barras.js y porteria.js se cargan antes que guarda_paquetes.js. #}
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
 <script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
 <script src="{{ estatico('/static/js/guarda_paquetes.js') }}" defer></script>

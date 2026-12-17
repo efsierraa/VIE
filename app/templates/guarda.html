@@ -5,7 +5,8 @@
 {% block content %}
 <h1>Portería</h1>
 <p id="aviso-camara" class="alert alerta" role="status" hidden></p>
-<p id="estado-restauracion" class="hint" role="status" aria-live="polite" hidden></p>
+{# El módulo se carga al abrir la cámara o la configuración, no al entrar a la página. #}
+<p id="estado-restauracion" class="hint" role="status" aria-live="polite" data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}">Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.</p>
 <section class="card">
   <div class="row mode-row">
     <button id="mode-entrada" class="mode active" type="button">Entrada</button>
@@ -171,8 +172,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
-<script src="{{ estatico('/static/js/restauracion_barras.js') }}" defer></script>
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
 <script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
 <script src="{{ estatico('/static/js/guarda_ingresos.js') }}" defer></script>

@@ -408,7 +408,7 @@ y el error nombra los códigos que hay que corregir.
 | Capa | Tecnología |
 |---|---|
 | **Backend** | Python + FastAPI, SQLAlchemy, SQLite (desarrollo) / Postgres (producción) |
-| **Frontend** | Jinja2 + CSS propio, sin frameworks. PWA instalable en Android. El estilo sigue el Zen de Python: reglas en [AGENTS.md](AGENTS.md) |
+| **Frontend** | Jinja2 + CSS propio, sin frameworks. PWA instalable en Android. Estáticos con hash de contenido, gzip y service worker con caché primero para URLs versionadas. El estilo sigue el Zen de Python: reglas en [AGENTS.md](AGENTS.md) |
 | **QR** | Firmado con HMAC (itsdangerous), uso único validado en el servidor |
 | **Tests** | pytest |
 

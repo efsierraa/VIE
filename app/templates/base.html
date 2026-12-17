@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="VIE: control de acceso para la portería de conjuntos residenciales con pases QR de un solo uso, paquetes, piscina y soporte.">
 <title>{% block title %}VIE{% endblock %}</title>
 <meta name="theme-color" content="#2e7d32">
 <link rel="manifest" href="/static/manifest.json">
@@ -28,7 +29,7 @@
 <main class="wrap">
 {% block content %}{% endblock %}
 </main>
-<footer class="foot">VIE — software libre (MIT) · {% if user and request.url.path.rstrip('/') not in ('/soporte', '/admin/soporte') %}<a href="/soporte">Soporte</a> · {% endif %}<a href="/acerca">hecho con amor en<span class="solo-lector"> Colombia</span></a> <img class="bandera" src="/static/bandera-co.svg" alt=""></footer>
+<footer class="foot">VIE — software libre (MIT) · {% if user and request.url.path.rstrip('/') not in ('/soporte', '/admin/soporte') %}<a href="/soporte">Soporte</a> · {% endif %}<a href="/acerca">hecho con amor en<span class="solo-lector"> Colombia</span></a> <img class="bandera" src="/static/bandera-co.svg" alt="" width="30" height="20"></footer>
 {% if tabs and request.url.path.rstrip('/') not in ('/soporte', '/admin/soporte') %}
 <div class="menu-flotante">
   <button type="button" id="menu-toggle" class="fab" aria-label="Menú" aria-expanded="false" aria-controls="menu-panel">

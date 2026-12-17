@@ -9,6 +9,7 @@ import uuid
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
@@ -781,16 +782,27 @@ async def lifespan(app: FastAPI):
 class EstaticosConCache(StaticFiles):
     """Sirve /static con Cache-Control explícito. Sin esta cabecera los navegadores
     aplican caché heurístico (10% de la antigüedad del Last-Modified) y un celular
-    puede quedar horas con un JS viejo. Con URLs versionadas (?v=hash) el caché de
-    un día es seguro: contenido nuevo ⇒ URL nueva ⇒ descarga inmediata."""
+    puede quedar horas con un JS viejo.
 
-    def file_response(self, *args, **kwargs):
-        respuesta = super().file_response(*args, **kwargs)
-        respuesta.headers["Cache-Control"] = "public, max-age=86400"
+    Las URLs que traen `?v=hash` no cambian de contenido sin cambiar de URL: se
+    cachean un año como inmutables. Los demás estáticos (iconos, bandera, manifest)
+    conservan un día. `sw.js` se revalida siempre para que el service worker nuevo
+    llegue en la siguiente visita."""
+
+    def file_response(self, full_path, stat_result, scope, status_code=200):
+        respuesta = super().file_response(full_path, stat_result, scope, status_code)
+        if str(scope.get("path", "")).endswith("/sw.js"):
+            respuesta.headers["Cache-Control"] = "no-cache"
+        elif b"v=" in scope.get("query_string", b""):
+            respuesta.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            respuesta.headers["Cache-Control"] = "public, max-age=86400"
         return respuesta
 
 
 app = FastAPI(title="VIE — Vigilancia de Ingresos y Egresos", lifespan=lifespan)
+# Comprime HTML, CSS, JS y JSON; los binarios y las imágenes ya comprimidas se excluyen.
+app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
 app.mount("/static", EstaticosConCache(directory="app/static"), name="static")
 app.include_router(web.router)
 app.include_router(api.router)
