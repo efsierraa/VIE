@@ -91,10 +91,11 @@ píxeles que la cámara entregue al recorte; detalle y bitácora en
 **Configuración de cámara**: en `/guarda` y `/guarda/paquetes`, el menú flotante incluye
 **Configuración de cámara** para elegir qué cámara de video usan los tres visores en este
 dispositivo y para activar o desactivar la **restauración experimental con IA**. Ambas
-preferencias se guardan en el navegador. La restauración está activada por defecto; si se
-desactiva, el lector no descarga ni ejecuta los modelos y sigue leyendo con el lector
-Code128 y el procesamiento de imágenes. La página muestra el aviso cuando está
-desactivada. Si la cámara guardada desaparece, la app usa la automática y lo avisa.
+preferencias se guardan en el navegador. La restauración está desactivada por defecto; al
+activarla, el lector descarga y ejecuta los modelos cuando la captura sigue borrosa.
+Mientras está desactivada, lee solo con el lector Code128 y el procesamiento de imágenes,
+y la página muestra el aviso. Si la cámara guardada desaparece, la app usa la automática y
+lo avisa.
 Detalle en [docs/configuracion-camara.md](docs/configuracion-camara.md).
 
 **Formato de códigos generados**: en **Mi perfil** (`/cuenta`), solo la administración del

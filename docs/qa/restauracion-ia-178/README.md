@@ -3,6 +3,9 @@
 Comprobación en Chromium headless contra la app con una base temporal y la cuenta
 `guarda_qa` del conjunto `qa`.
 
+Nota: desde el issue #180 la casilla inicia desmarcada y la restauración está
+desactivada por defecto; esta página conserva la evidencia de la comprobación de #178.
+
 | Comprobación | Resultado |
 |---|---|
 | `/guarda/paquetes` al iniciar la sesión | La casilla **Restauración experimental con IA** aparece marcada; la línea `#estado-restauracion` está oculta |
