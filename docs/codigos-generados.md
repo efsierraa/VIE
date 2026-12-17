@@ -1,33 +1,42 @@
 # Códigos generados: QR o código de barras
 
 Los pases de visita y los códigos de reclamo de paquetes se generan en dos formatos
-posibles: **QR** o **código de barras Code128**. La elección es una preferencia de cada
-usuario, no del lector de cámaras: quien genera, comparte o descarga el pase decide cómo
-se representa. Los visores de portería aceptan ambos formatos siempre.
+posibles: **QR** o **código de barras Code128**. El formato por defecto es el código de
+barras. Solo la administración del conjunto (rol `admin`) puede cambiarlo; el resto de
+los roles usa siempre código de barras. Los visores de portería aceptan ambos formatos
+siempre.
 
 ## Dónde se elige
 
-En **Mi perfil** (`/cuenta`), sección **Formato de mis códigos**, hay dos opciones
-excluyentes:
+En **Mi perfil** (`/cuenta`), sección **Formato de mis códigos**, la administración del
+conjunto (rol `admin`) tiene dos opciones excluyentes:
 
-- **QR** (valor `qr`, predeterminado): el código lleva el token firmado que ya usaba la
-  app.
-- **Código de barras** (valor `barras`): el código lleva el código corto con una marca de
-  tiempo.
+- **Código de barras** (valor `barras`, predeterminado): el código lleva el código corto
+  con una marca de tiempo.
+- **QR** (valor `qr`): el código lleva el token firmado que ya usaba la app.
 
-La preferencia se guarda por usuario en `users.formato_codigo`, se lee y escribe con
-`PATCH /api/perfil` (`{"formato_codigo": "qr"|"barras"}`) y queda registrada en el control
-de ediciones cuando cambia. Aplica a los códigos que ese usuario genera, reemite,
-comparte por WhatsApp o descarga para visitantes y paquetes:
+La preferencia se guarda por usuario en `users.formato_codigo` y se lee y escribe con
+`PATCH /api/perfil` (`{"formato_codigo": "qr"|"barras"}`). Solo el rol `admin` puede
+enviar ese campo; cualquier otro rol recibe `403` y sus códigos se generan siempre en
+formato `barras`, aunque la fila tenga otro valor. Los cambios quedan registrados en el
+control de ediciones.
 
-| Pantalla / acción | Punto de generación |
-|---|---|
-| Residente crea o muestra un pase de visita | `POST /api/visits`, `GET /api/visits/{uuid}/pass` |
-| Guarda registra una entrada manual o reenvía un pase | `POST /api/visits/manual`, `GET /api/visits/{uuid}/pass` |
-| Administración reemite un pase de visita | `GET /api/visits/{uuid}/pass` |
-| Residente ve el código de un paquete en portería | `GET /api/packages/mine` y `/residente` |
-| Guarda o administración muestra el reclamo de un paquete | `GET /api/packages/{uuid}/pass` |
-| Guarda registra un paquete de no registrado | `POST /api/packages/manual` |
+El resto de las cuentas ve la sección **Formato de los códigos** con un aviso: solo la
+administración del conjunto puede elegir entre código de barras y QR, y los códigos de
+pases y reclamos se emiten siempre como código de barras. Esas cuentas no tienen radios
+ni botón de guardado.
+
+El formato elegido por administración aplica a los códigos que administración genera,
+reemite, comparte por WhatsApp o descarga para visitantes y paquetes:
+
+| Pantalla / acción | Rol que genera | Formato efectivo | Punto de generación |
+|---|---|---|---|
+| Residente crea o muestra un pase de visita | Residente | `barras` | `POST /api/visits`, `GET /api/visits/{uuid}/pass` |
+| Guarda registra una entrada manual o reenvía un pase | Guarda | `barras` | `POST /api/visits/manual`, `GET /api/visits/{uuid}/pass` |
+| Administración reemite un pase de visita | Admin | El de su perfil (`barras` por defecto) | `GET /api/visits/{uuid}/pass` |
+| Residente ve el código de un paquete en portería | Residente | `barras` | `GET /api/packages/mine` y `/residente` |
+| Guarda o administración muestra el reclamo de un paquete | Guarda o admin | `barras` para el guarda; el del perfil para administración | `GET /api/packages/{uuid}/pass` |
+| Guarda registra un paquete de no registrado | Guarda | `barras` | `POST /api/packages/manual` |
 
 El QR para activar la verificación en dos pasos (`/api/me/2fa/setup/start`) no cambia:
 siempre es QR.
@@ -36,16 +45,16 @@ siempre es QR.
 
 ```mermaid
 flowchart TD
-  P[Preferencia del usuario: qr o barras] --> Q{¿Formato?}
-  Q -->|qr| T[Token firmado con uuid y timestamp]
-  Q -->|barras| B[Código corto + '-' + timestamp UTC en milisegundos base36]
+  A[Cuenta que genera el código] --> B{¿Es admin con formato qr?}
+  B -->|sí| T[Token firmado con uuid y timestamp]
+  B -->|no| C[Código corto + '-' + timestamp UTC en milisegundos base36]
   T --> I[PNG con leyenda: Código y torre·apto]
-  B --> I
+  C --> I
   I --> S[El guarda escanea con cámara: QR o Code128]
   S --> L{¿Es código corto o barras?}
   L -->|no| V[Validar token firmado]
-  L -->|sí| C[Buscar código corto en visitas o paquetes]
-  C --> U[Validar timestamp dentro de la vida del registro]
+  L -->|sí| C2[Buscar código corto en visitas o paquetes]
+  C2 --> U[Validar timestamp dentro de la vida del registro]
   U --> R[Procesar entrada/salida o mostrar paquete]
 ```
 
@@ -73,19 +82,21 @@ que digitar el código corto para entrada o salida. En paquetes, escanear un có
 barras se procesa como la entrega por código: es una **alternativa válida** para reclamar
 con una webcam estándar, pero **no es tan seguro como el QR**, porque no lleva la firma
 del residente y no exonera al celador en una disputa. La pantalla de perfil lo advierte
-antes de cambiar el formato. El QR sigue siendo el formato por defecto y el único que
-produce la entrega verificada (`metodo_entrega = "qr"`).
+antes de cambiar el formato. El código de barras es el formato por defecto; el QR es el
+único que produce la entrega verificada (`metodo_entrega = "qr"`).
 
 ## Dónde vive el código
 
-- `app/codigos.py`: generador QR y Code128, `codigo_barras_unico`, separación y
-  validación del timestamp.
-- `app/models.py` y `app/main.py`: columna `users.formato_codigo` y migración.
-- `app/routers/api.py`: `PATCH /api/perfil`, generación en los endpoints de visitas y
-  paquetes, y lectura de códigos cortos o con timestamp en `/api/scan`, `/api/scan/qr` y
-  `/api/packages/scan`.
+- `app/codigos.py`: generador QR y Code128, `formato_efectivo`, `codigo_barras_unico`,
+  separación y validación del timestamp.
+- `app/models.py` y `app/main.py`: columna `users.formato_codigo`, migración con valor
+  por defecto `barras` y normalización de los roles que no son `admin` y de los valores
+  fuera de `qr`/`barras`.
+- `app/routers/api.py`: `PATCH /api/perfil` (solo `admin` cambia `formato_codigo`),
+  generación en los endpoints de visitas y paquetes, y lectura de códigos cortos o con
+  timestamp en `/api/scan`, `/api/scan/qr` y `/api/packages/scan`.
 - `app/templates/cuenta.html` y `app/static/js/cuenta.js`: selector **Formato de mis
-  códigos**.
+  códigos** solo para administración; aviso de formato fijo para el resto de las cuentas.
 - Plantillas y JS de residente, guarda, paquetes, administración y `porteria.js`: formato
   de imagen, etiquetas «Ver código» / «Descargar código» y detección de código corto o
   barras al escanear.
@@ -98,9 +109,10 @@ produce la entrega verificada (`metodo_entrega = "qr"`).
 .venv\Scripts\python -m pytest tests/test_codigos_generados.py tests/test_configuracion_camara.py tests/test_escaneo_barras.py
 ```
 
-`tests/test_codigos_generados.py` guarda la preferencia desde `/cuenta`, genera un pase de
-visita y un reclamo de paquete en código de barras, decodifica la imagen generada con el
-lector Code128 propio, prueba que el timestamp hace único cada código y que un timestamp
-viejo o futuro se rechaza, y comprueba que los códigos cortos sin timestamp siguen
-funcionando. La QA en Chromium está en
+`tests/test_codigos_generados.py` comprueba que solo administración ve y guarda la
+preferencia, que residentes y guardas reciben `403` y generan siempre código de barras
+aunque la fila tenga otro valor, que el formato por defecto es `barras`, y que un pase de
+visita y un reclamo de paquete se decodifican con el lector Code128 propio. También prueba
+que el timestamp hace único cada código, que un timestamp viejo o futuro se rechaza y que
+los códigos cortos sin timestamp siguen funcionando. La QA en Chromium está en
 [`docs/qa/escaneo-webcam-167/README.md`](qa/escaneo-webcam-167/README.md).

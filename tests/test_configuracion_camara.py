@@ -44,6 +44,9 @@ def test_escaneo_acepta_qr_y_barras_y_perfil_elige_formato(client):
     assert "iniciarCamaraGuiaConQr" not in guia
     login(client, "residente1")
     cuenta = client.get("/cuenta").text
+    assert 'id="formato-form"' not in cuenta
+    login(client, "admin1")
+    cuenta = client.get("/cuenta").text
     assert 'id="formato-form"' in cuenta
     assert 'name="formato-codigo" value="qr"' in cuenta
     assert 'name="formato-codigo" value="barras"' in cuenta

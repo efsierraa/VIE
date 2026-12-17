@@ -170,7 +170,8 @@ class User(Base):
     celular = Column(String(20))  # opcional, con WhatsApp
     email = Column(String(120))  # opcional, avisos de paquetes por correo
     # Formato de los códigos que este usuario genera para pases y reclamos.
-    formato_codigo = Column(String(10), nullable=False, default="qr", server_default="qr")
+    # Solo administración lo elige; el valor por defecto es el código de barras.
+    formato_codigo = Column(String(10), nullable=False, default="barras", server_default="barras")
     tower = Column(String(10))
     apartment = Column(String(10))
     active = Column(Boolean, default=True, nullable=False)

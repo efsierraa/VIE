@@ -1,9 +1,10 @@
 """Generación de pases en QR o Code128 y lectura del código de barras corto.
 
-El formato es una preferencia de cada usuario (`users.formato_codigo`). El QR
-lleva el token firmado; el código de barras Code128 lleva el código corto con
-una marca de tiempo base36 para que cada emisión sea única. Al escanear se
-separa el código corto del timestamp y se valida que corresponda a la vida del
+El formato se guarda por usuario (`users.formato_codigo`), pero solo
+administración puede cambiarlo. Residentes, guardas y demás roles generan
+siempre el formato por defecto: código de barras Code128 con el código corto y
+una marca de tiempo base36. El QR lleva el token firmado. Al escanear se separa
+el código corto del timestamp y se valida que corresponda a la vida del
 registro.
 """
 import base64
@@ -17,7 +18,7 @@ import qrcode
 from PIL import Image, ImageDraw, ImageFont
 
 FORMATOS_CODIGO = ("qr", "barras")
-FORMATO_DEFECTO = "qr"
+FORMATO_DEFECTO = "barras"
 _MARGEN_TIMESTAMP_MS = 300_000
 log = logging.getLogger("vie")
 
@@ -37,6 +38,21 @@ _STOP = (2, 3, 3, 1, 1, 1, 2)
 
 def formato_codigo_valido(valor) -> bool:
     return valor in FORMATOS_CODIGO
+
+
+def formato_efectivo(usuario) -> str:
+    """Formato con el que se generan los códigos de `usuario`.
+
+    Solo el rol `admin` puede elegir entre QR y código de barras; cualquier
+    otro rol usa siempre `FORMATO_DEFECTO`, aunque la fila tenga otro valor.
+    """
+    if getattr(usuario, "role", None) != "admin":
+        return FORMATO_DEFECTO
+    formato = str(getattr(usuario, "formato_codigo", None) or FORMATO_DEFECTO).strip().lower()
+    if not formato_codigo_valido(formato):
+        log.warning("formato_codigo desconocido %r; se usa %s", formato, FORMATO_DEFECTO)
+        return FORMATO_DEFECTO
+    return formato
 
 
 def base36(numero: int) -> str:
@@ -185,15 +201,12 @@ def barcode_pase_data_uri(texto: str, lineas: list[str]) -> str:
 
 
 def codigo_pase_data_uri(usuario, token: str, short_code: str | None, lineas: list[str], momento=None):
-    """Imagen del pase según la preferencia del usuario.
+    """Imagen del pase según el formato efectivo del usuario.
 
     Devuelve `(data_uri, formato)`. En modo `barras` el contenido es el código
     corto con marca de tiempo (base36); si no hay código corto, cae a QR.
     """
-    formato = str(getattr(usuario, "formato_codigo", None) or FORMATO_DEFECTO).strip().lower()
-    if not formato_codigo_valido(formato):
-        log.warning("formato_codigo desconocido %r; se usa %s", formato, FORMATO_DEFECTO)
-        formato = FORMATO_DEFECTO
+    formato = formato_efectivo(usuario)
     if formato == "barras" and short_code:
         if momento is None:
             from app.utils import utcnow

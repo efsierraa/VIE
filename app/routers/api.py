@@ -67,8 +67,10 @@ from app.security import (
     token_within_validity,
 )
 from app.codigos import (
+    FORMATO_DEFECTO,
     codigo_pase_data_uri,
     formato_codigo_valido,
+    formato_efectivo,
     qr_data_uri,
     qr_pase_data_uri,
     separar_codigo_barras,
@@ -246,7 +248,7 @@ class PerfilIn(BaseModel):
 
     celular: str | None = None  # opcional: cada quien actualiza el suyo
     email: str | None = None  # opcional: recibe los avisos de paquetes
-    formato_codigo: str | None = None  # "qr" o "barras" para pases y reclamos
+    formato_codigo: str | None = None  # "qr" o "barras"; null o "" restablece barras
 
 
 # Cualquier otro ValueError puede traer texto interno (por ejemplo, de una
@@ -1015,8 +1017,10 @@ def actualizar_perfil(
     db: Session = Depends(get_db),
 ):
     """Cada quien actualiza su propio celular y correo (opcionales). Un campo
-    ausente no se toca; `null` o `""` lo borra. El resto de sus datos (nombres,
-    torre, apto) solo los cambia administración."""
+    ausente no se toca; `null` o `""` lo borra. En `formato_codigo`, solo
+    administración puede enviarlo y `null` o `""` restablece el valor por
+    defecto (`barras`). El resto de sus datos (nombres, torre, apto) solo los
+    cambia administración."""
     cambios = []
     if "celular" in data.model_fields_set:
         try:
@@ -1035,11 +1039,14 @@ def actualizar_perfil(
             cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
         user.email = nuevo_email
     if "formato_codigo" in data.model_fields_set:
-        formato = str(data.formato_codigo or "").strip().lower() or "qr"
+        # Solo el rol admin del conjunto elige formato; superadmin no tiene datos operativos.
+        if user.role != "admin":
+            raise HTTPException(403, "Solo la administración del conjunto puede elegir el formato de los códigos")
+        formato = str(data.formato_codigo or "").strip().lower() or FORMATO_DEFECTO
         if not formato_codigo_valido(formato):
             raise HTTPException(400, "Formato de código no válido")
-        if (user.formato_codigo or "qr") != formato:
-            cambios.append(f"formato_codigo: '{user.formato_codigo or 'qr'}' → '{formato}'")
+        if (user.formato_codigo or FORMATO_DEFECTO) != formato:
+            cambios.append(f"formato_codigo: '{user.formato_codigo or FORMATO_DEFECTO}' → '{formato}'")
         user.formato_codigo = formato
     _registrar_edicion(db, "usuario", user.username, user, cambios)
     db.commit()
@@ -1047,7 +1054,7 @@ def actualizar_perfil(
         "ok": True,
         "celular": user.celular,
         "email": user.email,
-        "formato_codigo": user.formato_codigo or "qr",
+        "formato_codigo": formato_efectivo(user),
     }
 
 
