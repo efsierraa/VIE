@@ -470,8 +470,7 @@ async function iniciarCamaraGuiaInterna() {
     return;
   }
   try {
-    const promesaRestauracion = cargarRestauracionBarrasSiActiva()
-      .catch((err) => { console.error("cargar restauración:", err); return ""; });
+    const promesaRestauracion = cargarRestauracionBarrasSiActiva();
     const formatosGuia = [...formatosBarrasDetector(), "qr_code"];
     const detector = await crearDetectorCodigo(formatosGuia);
     const inicio = await iniciarConCamaraSeleccionada(
@@ -480,7 +479,8 @@ async function iniciarCamaraGuiaInterna() {
     );
     guiaStream = inicio.resultado;
     if (!guiaStream) throw new Error("No se pudo obtener el stream de la cámara");
-    if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
+    const avisoGuia = inicio.aviso;
+    if (avisoGuia) mostrarAvisoCamara(avisoGuia);
     const video = document.createElement("video");
     video.playsInline = true;
     video.muted = true;
@@ -495,8 +495,8 @@ async function iniciarCamaraGuiaInterna() {
     mostrarControlesGuiaActivos();
     iniciarBucleGuia(video, detector);
     promesaRestauracion.then((avisoRestauracion) => {
-      const aviso = [avisoRestauracion, inicio.aviso].filter(Boolean).join(" ");
-      if (aviso && guiaStream) mostrarAvisoCamara(aviso);
+      if (!avisoRestauracion || !guiaStream) return;
+      mostrarAvisoCamara([avisoRestauracion, avisoGuia].filter(Boolean).join(" "));
     });
   } catch (err) {
     console.error("cámara de guía:", err);

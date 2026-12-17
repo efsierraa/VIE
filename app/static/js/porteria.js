@@ -77,6 +77,7 @@ const MENSAJE_SCRIPT_NO_CARGADO = "No se pudo cargar ";
 const MENSAJE_SCRIPT_TIEMPO_AGOTADO = "Tiempo de espera agotado al cargar ";
 let promesaRestauracionBarras = null;
 let falloRestauracion = false;
+let textoRestauracionDesactivada = "";
 
 function apiRestauracionBarras() {
   const api = window.RestauracionBarras;
@@ -184,6 +185,9 @@ function cargarRestauracionBarras() {
   return promesaRestauracionBarras;
 }
 
+const TEXTO_GUARDAR_SOLO_RESTAURACION = " Puedes guardar solo la preferencia de restauración.";
+const TEXTO_RESTAURACION_NO_DISPONIBLE = "No se pudo cargar el módulo de restauración; el lector usa solo procesamiento de imágenes.";
+
 async function cargarRestauracionBarrasSiActiva() {
   if (!preferenciaRestauracionIaActiva()) return "";
   try {
@@ -196,10 +200,6 @@ async function cargarRestauracionBarrasSiActiva() {
     return TEXTO_RESTAURACION_NO_DISPONIBLE;
   }
 }
-
-const TEXTO_GUARDAR_SOLO_RESTAURACION = " Puedes guardar solo la preferencia de restauración.";
-const TEXTO_RESTAURACION_NO_DISPONIBLE = "No se pudo cargar el módulo de restauración; el lector usa solo procesamiento de imágenes.";
-const TEXTO_RESTAURACION_DESACTIVADA = "Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.";
 
 function estadoRestauracionIa() {
   const api = apiRestauracionBarras();
@@ -224,6 +224,7 @@ function actualizarEstadoRestauracion() {
   if (!estado) return;
   const api = apiRestauracionBarras();
   const activa = preferenciaRestauracionIaActiva();
+  if (api) falloRestauracion = false;
   if (falloRestauracion && activa) {
     estado.hidden = false;
     estado.textContent = TEXTO_RESTAURACION_NO_DISPONIBLE;
@@ -231,7 +232,7 @@ function actualizarEstadoRestauracion() {
   }
   estado.hidden = activa;
   if (activa) return;
-  estado.textContent = api ? api.TEXTO_RESTAURACION_DESACTIVADA : TEXTO_RESTAURACION_DESACTIVADA;
+  estado.textContent = api ? api.TEXTO_RESTAURACION_DESACTIVADA : textoRestauracionDesactivada;
 }
 
 function sincronizarConfigRestauracion() {
@@ -546,6 +547,8 @@ async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEsc
 
 // QR + código de barras en el mismo visor: html5-qrcode dueña de la cámara y
 // del QR; el lector de barras trabaja sobre el mismo <video>.
+// Rechaza si html5-qrcode no carga (los llamadores muestran el error de cámara);
+// un fallo de restauración no bloquea: viaja en el aviso si el visor arranca.
 async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asignarEscaner) {
   let qr = null;
   let bucle = null;
@@ -867,15 +870,9 @@ function abrirConfiguracionCamara() {
 }
 
 function inicializarConfiguracionCamara() {
-  actualizarEstadoRestauracion();
-  // El texto inicial se pinta en la plantilla para no retrasar el LCP; la región
-  // viva se registra aquí, ya sincronizada con la preferencia, para no anunciar
-  // "desactivada" cuando el dispositivo la tiene activa.
   const estadoRestauracion = document.getElementById("estado-restauracion");
-  if (estadoRestauracion) {
-    estadoRestauracion.setAttribute("role", "status");
-    estadoRestauracion.setAttribute("aria-live", "polite");
-  }
+  if (estadoRestauracion) textoRestauracionDesactivada = estadoRestauracion.textContent.trim();
+  actualizarEstadoRestauracion();
   const dialogo = document.getElementById("dialogo-config-camara");
   if (dialogo) {
     const cerrar = document.getElementById("config-camara-cerrar");
