@@ -46,6 +46,53 @@
     PATRONES[i] = (PATRONES_TEXTO.charCodeAt(i) - 48) / 11;
   }
 
+  function limitar01(valor) {
+    if (!Number.isFinite(valor)) return 0;
+    return valor < 0 ? 0 : valor > 1 ? 1 : valor;
+  }
+
+  // Calidad de una lectura Code128 a partir del costo del mismo decodificador.
+  // `costo` acumula el error al cuadrado de inicio, símbolos, checksum y parada;
+  // se normaliza por símbolo para que guías cortas y largas comparen igual.
+  function calidadCode128(costo, simbolos) {
+    if (!Number.isFinite(costo)) return 0;
+    const n = Math.max(1, Number.isFinite(simbolos) ? simbolos : 1) + 1;
+    return limitar01(1 - (costo / n) / UMBRAL_SIMBOLO);
+  }
+
+  function umbralesResiduo() {
+    const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
+    const publicados = api && api.umbralesResiduo ? api.umbralesResiduo : null;
+    const fuerte = publicados && Number.isFinite(publicados.fuerte)
+      ? publicados.fuerte
+      : RESIDUO_FUERTE;
+    const aceptable = publicados && Number.isFinite(publicados.aceptable)
+      ? publicados.aceptable
+      : RESIDUO_ACEPTABLE;
+    const objetivoPublicado = publicados && Number.isFinite(publicados.objetivo)
+      ? publicados.objetivo
+      : RESIDUO_OBJETIVO;
+    return {
+      fuerte,
+      aceptable: Math.max(aceptable, fuerte),
+      objetivo: Math.min(objetivoPublicado, fuerte),
+    };
+  }
+
+  // Calidad del restaurador 1D: su decodificador blando devuelve `resid`, el
+  // error cuadrático por píxel de la reconstrucción. El umbral fuerte vale
+  // 0,5, el objetivo (0,04 o mejor) vale 1 y el aceptable vale 0.
+  function calidadResiduo(resid) {
+    if (!Number.isFinite(resid)) return 0;
+    const umbrales = umbralesResiduo();
+    if (resid <= umbrales.fuerte) {
+      const rango = Math.max(1e-6, umbrales.fuerte - umbrales.objetivo);
+      return limitar01(0.5 + ((umbrales.fuerte - resid) / rango) * 0.5);
+    }
+    const rango = Math.max(1e-6, umbrales.aceptable - umbrales.fuerte);
+    return limitar01(((umbrales.aceptable - resid) / rango) * 0.5);
+  }
+
   function primerCodigo(resultados) {
     if (!Array.isArray(resultados)) return null;
     for (const resultado of resultados) {
@@ -273,7 +320,7 @@
     if (suma % 103 !== mejorModulo) return null;
     const texto = transcribir(valores, validarTexto);
     if (!texto) return null;
-    return { texto, costo: costoInicial + mejor };
+    return { texto, costo: costoInicial + mejor, simbolos };
   }
 
 
@@ -492,9 +539,25 @@
   const ENFOQUE_MEDIO = Object.freeze({ radio: 2, monto: 1.5 });
   const UMBRAL_GRADIENTE_FILA = 14;
   const TOPE_GRADIENTE_FILA = 64;
-  // Durante un parpadeo corto de la lectura el visor conserva el verde para no
-  // pedirle al guardia que vuelva a apuntar por un cuadro ruidoso.
-  const GRACIA_CONFIRMACION_MS = 300;
+  // El indicador verde combina la calidad de la lectura con la estabilidad de
+  // la escena. Entrar exige una lectura fuerte y quieta; una vez verde, la
+  // histéresis tolera cuadros flojos breves sin pedirle al guardia que vuelva a
+  // apuntar, y cae si el código cambia, la escena se mueve, la calidad se pierde
+  // o el tiempo sin una lectura confiable supera la gracia. Sin estabilidad
+  // sostenida el verde tampoco se renueva.
+  const CALIDAD_ENTRADA_VERDE = 0.48;
+  const CALIDAD_PERMANENCIA_VERDE = 0.25;
+  const GRACIA_INDICADOR_MS = 450;
+  const GRACIA_MOVIMIENTO_MS = 300;
+  // Un intento fallido del restaurador conserva el verde; dos intentos
+  // seguidos sin la banda lo sueltan, aunque el candidato siga vigente 2 s.
+  const MAX_INTENTOS_FALLIDOS_INDICADOR = 1;
+  const MAX_CUENTAS_RESTAURACION = 16;
+  // Valores de respaldo si `RestauracionBarras` no está cargado (pruebas);
+  // la fuente principal es `RestauracionBarras.umbralesResiduo`.
+  const RESIDUO_ACEPTABLE = 0.075;
+  const RESIDUO_FUERTE = 0.048;
+  const RESIDUO_OBJETIVO = 0.04;
   const BLOQUE_ESTABILIDAD = 16;
   const DIFERENCIA_ESTABLE = 3;
   const MAX_CUADROS_PROMEDIO = 8;
@@ -575,6 +638,15 @@
       aciertos: 0,
       llamadasOmitidas: 0,
       candidato: null,
+      indicador: {
+        verde: false,
+        texto: null,
+        calidad: 0,
+        ultimoVisto: 0,
+        ultimoEstable: 0,
+        verdeHasta: 0,
+        ultimaSenal: null,
+      },
     };
     const restauracion = {
       restaurador: null,
@@ -585,10 +657,158 @@
       indiceBanda: 0,
       indiceLegacy: 0,
       modeloPrincipal: null,
-      verdeHasta: 0,
       cuentas: new Map(),
       observaciones: [],
     };
+
+    function reiniciarIndicador() {
+      const indicador = estado.indicador;
+      indicador.verde = false;
+      indicador.texto = null;
+      indicador.calidad = 0;
+      indicador.ultimoVisto = 0;
+      indicador.ultimoEstable = 0;
+      indicador.verdeHasta = 0;
+      indicador.ultimaSenal = null;
+    }
+
+    function calidadCandidatoRestauracion(candidato) {
+      if (!candidato || !candidato.texto) return 0;
+      if (Number.isFinite(candidato.resid)) return calidadResiduo(candidato.resid);
+      if (Number.isFinite(candidato.costo) && Number.isFinite(candidato.simbolos)) {
+        return calidadCode128(candidato.costo, candidato.simbolos);
+      }
+      return 0;
+    }
+
+    function resultadoRestauracion({
+      texto = null,
+      calidad = 0,
+      calidadCandidato = 0,
+      textoCandidato = null,
+    } = {}) {
+      return { texto, calidad, calidadCandidato, textoCandidato };
+    }
+
+    function resultadoRestauracionVacio() {
+      return resultadoRestauracion();
+    }
+
+    function esMejorCandidatoRestauracion(candidato, actual) {
+      const calidadCandidato = Number.isFinite(candidato.calidad) ? candidato.calidad : 0;
+      const calidadActual = Number.isFinite(actual.calidad) ? actual.calidad : 0;
+      if (calidadCandidato !== calidadActual) return calidadCandidato > calidadActual;
+      const costoCandidato = Number.isFinite(candidato.costo) ? candidato.costo : Infinity;
+      const costoActual = Number.isFinite(actual.costo) ? actual.costo : Infinity;
+      if (costoCandidato !== costoActual) return costoCandidato < costoActual;
+      return String(candidato.texto) < String(actual.texto);
+    }
+
+    function indicadorMovido(indicador, ahora) {
+      return indicador.ultimoEstable === 0
+        || ahora - indicador.ultimoEstable > GRACIA_MOVIMIENTO_MS;
+    }
+
+    function evaluarApagadoIndicador(indicador, ahora) {
+      if (!indicador.verde) return;
+      if (ahora >= indicador.verdeHasta || indicadorMovido(indicador, ahora)) {
+        indicador.verde = false;
+        indicador.verdeHasta = 0;
+        indicador.ultimaSenal = null;
+      }
+    }
+
+    function elevarSenalPendiente(indicador, ahora, estable) {
+      const senal = indicador.ultimaSenal;
+      if (!senal) return false;
+      if (ahora - senal.tiempo > GRACIA_INDICADOR_MS) {
+        indicador.ultimaSenal = null;
+        return false;
+      }
+      if (
+        !estable
+        || senal.texto !== indicador.texto
+        || senal.calidad < CALIDAD_ENTRADA_VERDE
+      ) {
+        return false;
+      }
+      indicador.verde = true;
+      indicador.ultimoEstable = ahora;
+      indicador.ultimoVisto = ahora;
+      indicador.verdeHasta = ahora + GRACIA_INDICADOR_MS;
+      indicador.ultimaSenal = null;
+      return true;
+    }
+
+    function anotarSenalIndicador(ahora, texto, calidad, estable) {
+      if (!texto || !Number.isFinite(calidad)) return;
+      const indicador = estado.indicador;
+      const valor = limitar01(calidad);
+      if (indicador.texto !== texto) {
+        if (indicador.verde && valor < CALIDAD_ENTRADA_VERDE) {
+          indicador.verde = false;
+          indicador.verdeHasta = 0;
+          indicador.ultimaSenal = null;
+          return;
+        }
+        indicador.texto = texto;
+        indicador.calidad = valor;
+        indicador.verde = false;
+        indicador.ultimoVisto = 0;
+        indicador.verdeHasta = 0;
+        indicador.ultimaSenal = null;
+      } else {
+        indicador.calidad = limitar01(indicador.calidad * 0.6 + valor * 0.4);
+      }
+      indicador.ultimoVisto = ahora;
+      if (estable) indicador.ultimoEstable = ahora;
+      if (indicador.verde) {
+        indicador.ultimaSenal = null;
+        if (estable && valor >= CALIDAD_PERMANENCIA_VERDE) {
+          indicador.verdeHasta = Math.max(indicador.verdeHasta, ahora + GRACIA_INDICADOR_MS);
+        }
+        evaluarApagadoIndicador(indicador, ahora);
+        return;
+      }
+      if (elevarSenalPendiente(indicador, ahora, estable)) return;
+      if (estable) {
+        indicador.ultimaSenal = null;
+        if (valor >= CALIDAD_ENTRADA_VERDE) {
+          indicador.verde = true;
+          indicador.ultimoEstable = ahora;
+          indicador.ultimoVisto = ahora;
+          indicador.verdeHasta = ahora + GRACIA_INDICADOR_MS;
+        }
+        return;
+      }
+      // Lectura fuerte en un cuadro aún inestable: se guarda como señal
+      // pendiente; el verde entra cuando la escena se aquieta, sin esperar
+      // al siguiente intento del modelo.
+      if (valor >= CALIDAD_ENTRADA_VERDE) {
+        indicador.ultimaSenal = { texto, calidad: valor, tiempo: ahora };
+      }
+    }
+
+    function publicarIndicador(ahora, estable, respuesta) {
+      const indicador = estado.indicador;
+      if (estable) indicador.ultimoEstable = ahora;
+      const estabaVerde = indicador.verde;
+      evaluarApagadoIndicador(indicador, ahora);
+      // Si el verde acaba de caducar en este cuadro, no se reenciende con la
+      // misma señal pendiente y se descarta para evitar un rojo→verde dentro
+      // del mismo cuadro.
+      if (!indicador.verde) {
+        if (!estabaVerde) elevarSenalPendiente(indicador, ahora, estable);
+        else indicador.ultimaSenal = null;
+      }
+      if (!indicador.verde && indicador.texto && ahora - indicador.ultimoVisto > VIGENCIA_CANDIDATO_MS) {
+        indicador.texto = null;
+        indicador.calidad = 0;
+        indicador.ultimaSenal = null;
+      }
+      respuesta.confirmando = indicador.verde;
+      respuesta.calidad = indicador.calidad;
+    }
 
     function cargarModeloRestauracion() {
       if (restauracion.modelo) return Promise.resolve(restauracion.modelo);
@@ -653,26 +873,38 @@
         if (!valido || !/^[A-Za-z0-9-]{6,40}$/.test(texto)) continue;
         const ratio = soporte / (largo * lista.length);
         if (ratio < 0.72) continue;
-        const candidato = { texto, ratio, n: lista.length };
+        let calidad = Infinity;
+        for (const c of lista) {
+          const valor = Number.isFinite(c.calidad) ? c.calidad : 0;
+          if (valor < calidad) calidad = valor;
+        }
+        const candidato = {
+          texto,
+          ratio,
+          n: lista.length,
+          calidad: Number.isFinite(calidad) ? calidad : 0,
+        };
         if (!elegido || candidato.ratio > elegido.ratio || (candidato.ratio === elegido.ratio && candidato.n > elegido.n)) {
           elegido = candidato;
         }
       }
-      return elegido ? elegido.texto : null;
+      return elegido;
     }
 
     async function intentarRestauracion(generacion) {
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
-      if (!api || typeof api.procesarCuadro !== "function") return null;
-      if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) return null;
-      if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) return null;
+      if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
+      if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) return resultadoRestauracionVacio();
+      if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) return resultadoRestauracionVacio();
       if (!restauracion.modelo) {
         const modelo = await cargarModeloRestauracion();
-        if (!modelo || estado.generacion !== generacion) return null;
+        if (!modelo || estado.generacion !== generacion) return resultadoRestauracionVacio();
       }
       const ahora = Date.now();
       for (const [texto, cuenta] of restauracion.cuentas) {
-        if (ahora - cuenta.ultimo > VIGENCIA_RESTAURACION_MS) restauracion.cuentas.delete(texto);
+        if (ahora - cuenta.ultimo > VIGENCIA_RESTAURACION_MS) {
+          restauracion.cuentas.delete(texto);
+        }
       }
       restauracion.enCurso = true;
       try {
@@ -691,6 +923,7 @@
         const perfiles = [];
         const util = typeof window !== "undefined" && window.EscaneoBarras ? window.EscaneoBarras.utilidades : null;
         const validador = (texto) => /^[A-Za-z0-9-]{6,40}$/.test(texto);
+        const umbrales = umbralesResiduo();
         const cuadrosBandas = [reducido.datos];
         if (typeof api.mejorarCuadroGris === "function") {
           cuadrosBandas.push(api.mejorarCuadroGris(reducido.datos, reducido.ancho, reducido.alto));
@@ -709,19 +942,25 @@
             if (restauracion.modeloPrincipal && typeof api.restaurarPerfil === "function") {
               const restaurado = api.restaurarPerfil(restauracion.modeloPrincipal, perfil);
               if (util && typeof api.decodificarPerfilGram === "function") {
-                let blando = api.decodificarPerfilGram(restaurado, util, validador, { umbral: 0.075 });
+                let blando = api.decodificarPerfilGram(restaurado, util, validador, { umbral: umbrales.aceptable });
                 if (typeof api.decodificarLongitudAutomatica === "function") {
-                  const porLongitud = api.decodificarLongitudAutomatica(restaurado, util, validador, { umbral: 0.075 });
+                  const porLongitud = api.decodificarLongitudAutomatica(restaurado, util, validador, { umbral: umbrales.aceptable });
                   if (porLongitud && (!blando || porLongitud.resid < blando.resid)) blando = porLongitud;
                 }
-                if (blando && blando.texto && validador(blando.texto)) {
-                  const datos = { texto: blando.texto, veces: 20, costo: blando.costo, resid: blando.resid };
-                  if (blando.resid <= 0.048) {
-                    const previo = candidatos.get(blando.texto) || { texto: blando.texto, veces: 0, costo: Infinity };
+                if (blando && blando.texto && validador(blando.texto) && Number.isFinite(blando.resid)) {
+                  const calidad = calidadResiduo(blando.resid);
+                  const datos = { texto: blando.texto, veces: 20, costo: blando.costo, resid: blando.resid, calidad };
+                  if (blando.resid <= umbrales.fuerte) {
+                    const previo = candidatos.get(blando.texto)
+                      || { texto: blando.texto, veces: 0, costo: Infinity, resid: Infinity, calidad: 0 };
                     previo.veces += 20;
-                    previo.costo = Math.min(previo.costo, blando.costo);
+                    if (Number.isFinite(blando.costo)) {
+                      previo.costo = Math.min(previo.costo, blando.costo);
+                    }
+                    previo.resid = Math.min(previo.resid, blando.resid);
+                    previo.calidad = Math.max(previo.calidad, calidad);
                     candidatos.set(blando.texto, previo);
-                  } else if (blando.resid <= 0.075) {
+                  } else if (blando.resid <= umbrales.aceptable) {
                     sueltos.push(datos);
                   }
                 }
@@ -730,29 +969,55 @@
           }
           if (candidatos.size || sueltos.length) break;
         }
-        if (!perfiles.length) return null;
+        if (!perfiles.length) return resultadoRestauracionVacio();
         if (!candidatos.size && !sueltos.length && perfiles.length && restauracion.restaurador) {
           const elegido = perfiles[restauracion.indiceLegacy % perfiles.length];
           restauracion.indiceLegacy += 1;
           const salida = restauracion.restaurador.cargarPerfil(elegido.perfil);
           for (const c of salida.candidatos) {
             if (!c.texto) continue;
-            const previo = candidatos.get(c.texto) || { texto: c.texto, veces: 0, costo: Infinity };
-            previo.veces += c.veces;
-            previo.costo = Math.min(previo.costo, c.costo);
+            const previo = candidatos.get(c.texto)
+              || { texto: c.texto, veces: 0, costo: Infinity, resid: Infinity, calidad: 0 };
+            const calidad = calidadCandidatoRestauracion(c);
+            previo.veces += Number.isFinite(c.veces) ? c.veces : 0;
+            if (Number.isFinite(c.costo)) previo.costo = Math.min(previo.costo, c.costo);
+            if (Number.isFinite(c.resid)) previo.resid = Math.min(previo.resid, c.resid);
+            previo.calidad = Math.max(previo.calidad, calidad);
             candidatos.set(c.texto, previo);
           }
         }
-        if (estado.generacion !== generacion) return null;
-        restauracion.verdeHasta = candidatos.size > 0 ? Date.now() + INTERVALO_RESTAURACION_MS + 250 : 0;
+        if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+        let mejorActual = null;
         for (const c of candidatos.values()) {
-          const cuenta = restauracion.cuentas.get(c.texto) || { texto: c.texto, frames: 0, veces: 0, costo: Infinity, inicio: ahora, ultimo: ahora };
+          if (!mejorActual || esMejorCandidatoRestauracion(c, mejorActual)) mejorActual = c;
+        }
+        let mejorCalidad = mejorActual ? mejorActual.calidad : 0;
+        let textoCandidato = mejorActual ? mejorActual.texto : null;
+        for (const cuenta of restauracion.cuentas.values()) {
+          if (!candidatos.has(cuenta.texto)) {
+            cuenta.fallos = Math.min((cuenta.fallos || 0) + 1, MAX_INTENTOS_FALLIDOS_INDICADOR + 1);
+          }
+        }
+        for (const c of candidatos.values()) {
+          const cuenta = restauracion.cuentas.get(c.texto)
+            || { texto: c.texto, frames: 0, veces: 0, costo: Infinity, ultimaCalidad: 0, fallos: 0, inicio: ahora, ultimo: ahora };
           if (cuenta.frames === 0) cuenta.inicio = ahora;
           cuenta.ultimo = ahora;
           cuenta.frames += 1;
-          cuenta.veces += c.veces;
-          cuenta.costo = Math.min(cuenta.costo, c.costo);
+          cuenta.veces += Number.isFinite(c.veces) ? c.veces : 0;
+          if (Number.isFinite(c.costo)) cuenta.costo = Math.min(cuenta.costo, c.costo);
+          cuenta.ultimaCalidad = c.calidad;
+          cuenta.fallos = 0;
           restauracion.cuentas.set(c.texto, cuenta);
+        }
+        const excedente = restauracion.cuentas.size - MAX_CUENTAS_RESTAURACION;
+        if (excedente > 0) {
+          const viejas = Array.from(restauracion.cuentas.values())
+            .filter((cuenta) => !candidatos.has(cuenta.texto))
+            .sort((a, b) => a.ultimo - b.ultimo);
+          for (let i = 0; i < excedente && i < viejas.length; i += 1) {
+            restauracion.cuentas.delete(viejas[i].texto);
+          }
         }
         for (const s of sueltos) {
           restauracion.observaciones.push({ tiempo: ahora, candidatos: [s] });
@@ -763,17 +1028,47 @@
         while (restauracion.observaciones.length > 160) restauracion.observaciones.shift();
         const orden = Array.from(restauracion.cuentas.values()).sort((a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo);
         const mejor = orden[0];
+        const ahoraFinal = Date.now();
+        if (!textoCandidato) {
+          // El lote de bandas rota cada intento y la inferencia puede tardar
+          // más que el intervalo: si esta vuelta no incluyó la banda del
+          // código, el candidato reciente sostiene el verde con su última
+          // calidad durante un intento fallido, no por un reloj corto.
+          let reciente = null;
+          for (const cuenta of restauracion.cuentas.values()) {
+            if ((cuenta.fallos || 0) > MAX_INTENTOS_FALLIDOS_INDICADOR) continue;
+            const candidatoCuenta = {
+              texto: cuenta.texto,
+              calidad: cuenta.ultimaCalidad,
+              costo: cuenta.costo,
+            };
+            if (!reciente || esMejorCandidatoRestauracion(candidatoCuenta, reciente)) {
+              reciente = candidatoCuenta;
+            }
+          }
+          if (reciente && reciente.calidad >= CALIDAD_PERMANENCIA_VERDE) {
+            textoCandidato = reciente.texto;
+            mejorCalidad = reciente.calidad;
+          }
+        }
         if (
           mejor &&
           mejor.frames >= FRAMES_CONSENSO_RESTAURACION &&
-          Date.now() - mejor.inicio >= ESTABILIDAD_CANDIDATO_MS
+          ahoraFinal - mejor.inicio >= ESTABILIDAD_CANDIDATO_MS
         ) {
-          return mejor.texto;
+          return resultadoRestauracion({
+            texto: mejor.texto,
+            calidad: Number.isFinite(mejor.ultimaCalidad) ? mejor.ultimaCalidad : mejorCalidad,
+          });
         }
-        return consensoCaracteres(Date.now());
+        const consenso = consensoCaracteres(ahoraFinal);
+        if (consenso) {
+          return resultadoRestauracion({ texto: consenso.texto, calidad: consenso.calidad });
+        }
+        return resultadoRestauracion({ calidadCandidato: mejorCalidad, textoCandidato });
       } catch (err) {
         console.error("restauración de códigos:", err);
-        return null;
+        return resultadoRestauracionVacio();
       } finally {
         restauracion.enCurso = false;
         restauracion.ultimoIntento = Date.now();
@@ -796,6 +1091,7 @@
       estado.cuadrosPromedio = 0;
       estado.establePrevio = false;
       estado.ultimoZoom = 0;
+      reiniciarIndicador();
       estado.linea = null;
       estado.lineaEnfocada = null;
       estado.temporal = null;
@@ -813,9 +1109,9 @@
       estado.indicePasada = 0;
       restauracion.cuentas.clear();
       restauracion.observaciones = [];
-      restauracion.verdeHasta = 0;
       restauracion.indiceLegacy = 0;
       restauracion.indiceBanda = 0;
+      reiniciarIndicador();
       soltarCuadro();
     }
 
@@ -873,6 +1169,7 @@
       estado.cuadrosPromedio = 0;
       estado.establePrevio = false;
       estado.ultimoZoom = 0;
+      reiniciarIndicador();
       estado.linea = new Float32Array(largoMayor);
       estado.lineaEnfocada = new Float32Array(largoMayor);
       estado.temporal = new Float32Array(largoMayor);
@@ -1123,13 +1420,16 @@
     }
 
     function registrarVoto(mapa, resultado, fila, pasada, radio, factor) {
+      const calidad = calidadCode128(resultado.costo, resultado.simbolos);
       let registro = mapa.get(resultado.texto);
-      if (!registro) {
+      const nuevo = !registro;
+      if (nuevo) {
         registro = {
           texto: resultado.texto,
           votos: 0,
           filas: new Set(),
           costo: resultado.costo,
+          calidad,
           fila,
           horizontal: pasada.horizontal,
           direccion: pasada.direccion,
@@ -1144,15 +1444,20 @@
         registro.filas.add(fila);
         registro.votos = registro.filas.size;
       }
-      if (resultado.costo < registro.costo) {
-        registro.costo = resultado.costo;
-        registro.fila = fila;
-        registro.horizontal = pasada.horizontal;
-        registro.direccion = pasada.direccion;
-        registro.ampliar = pasada.ampliar;
-        registro.enfoque = pasada.enfoque;
-        registro.radio = radio;
-        registro.factor = factor;
+      if (!nuevo) {
+        const mejorCalidad = calidad > registro.calidad;
+        const mismaCalidadMenorCosto = calidad === registro.calidad && resultado.costo < registro.costo;
+        if (mejorCalidad || mismaCalidadMenorCosto) {
+          registro.costo = resultado.costo;
+          registro.calidad = calidad;
+          registro.fila = fila;
+          registro.horizontal = pasada.horizontal;
+          registro.direccion = pasada.direccion;
+          registro.ampliar = pasada.ampliar;
+          registro.enfoque = pasada.enfoque;
+          registro.radio = radio;
+          registro.factor = factor;
+        }
       }
     }
 
@@ -1258,10 +1563,11 @@
     function confirmarCandidato(candidato) {
       const filaCentral = candidato.fila;
       const totalLineas = candidato.horizontal ? estado.alto : estado.ancho;
-      if (!Number.isInteger(filaCentral) || filaCentral < 0 || filaCentral >= totalLineas) return false;
+      if (!Number.isInteger(filaCentral) || filaCentral < 0 || filaCentral >= totalLineas) return null;
       const limite = totalLineas - 1;
       const desde = Math.max(0, filaCentral - 6);
       const hasta = Math.min(limite, filaCentral + 6);
+      let mejor = null;
       for (let fila = desde; fila <= hasta; fila += 1) {
         const largoNativo = extraerLinea(candidato.horizontal, fila, candidato.direccion);
         const resultado = decodificarLineaConfig(
@@ -1271,15 +1577,20 @@
           candidato.radio,
           candidato.factor,
         );
-        if (resultado && resultado.texto === candidato.texto) return true;
+        if (!resultado || resultado.texto !== candidato.texto) continue;
+        const calidad = calidadCode128(resultado.costo, resultado.simbolos);
+        if (!mejor || calidad > mejor.calidad) mejor = { ...resultado, calidad };
       }
-      return false;
+      return mejor;
     }
 
-    function crearCandidato(registro, ahora, previo) {
+    function crearCandidato(registro, ahora, previo, calidad = null) {
       // `inicio` es el comienzo de la ventana de 600 ms y no se refresca;
       // `visto` es la última confirmación y controla la vigencia de 2 s.
       const mismoTexto = Boolean(previo && previo.texto === registro.texto);
+      let calidadFinal = registro.calidad;
+      if (Number.isFinite(calidad)) calidadFinal = calidad;
+      if (!Number.isFinite(calidadFinal)) calidadFinal = 0;
       return {
         texto: registro.texto,
         fila: registro.fila,
@@ -1289,18 +1600,20 @@
         ampliar: registro.ampliar,
         radio: registro.radio,
         factor: registro.factor,
+        calidad: calidadFinal,
         visto: ahora,
         inicio: mismoTexto ? previo.inicio : ahora,
       };
     }
 
     function crearRespuesta(motivo = "sin-lectura", ejecutado = true) {
-      return { valor: null, ejecutado, error: null, motivo, confirmando: false };
+      return { valor: null, ejecutado, error: null, motivo, confirmando: false, calidad: 0 };
     }
 
     function entregarLecturaDirecta(crudo, respuesta) {
       // BarcodeDetector entrega la lectura directa, igual antes y después del
-      // zoom; la ventana de estabilidad es el lector Code128 de respaldo.
+      // zoom; no expone un puntaje de calidad, así que `calidad` queda en 0 y
+      // la ventana de estabilidad es el lector Code128 de respaldo.
       estado.ultimoError = null;
       estado.candidato = null;
       estado.aciertos += 1;
@@ -1308,6 +1621,7 @@
       respuesta.error = null;
       respuesta.motivo = "lectura";
       respuesta.confirmando = false;
+      reiniciarIndicador();
       return respuesta;
     }
 
@@ -1358,6 +1672,8 @@
       estado.aciertos += 1;
       respuesta.valor = candidato.texto;
       respuesta.motivo = "lectura";
+      respuesta.calidad = candidato.calidad;
+      reiniciarIndicador();
       return true;
     }
 
@@ -1385,6 +1701,8 @@
       try {
         if (!videoListo()) {
           respuesta.motivo = "video-no-listo";
+          publicarIndicador(Date.now(), false, respuesta);
+          respuesta.confirmando = false;
           return respuesta;
         }
         estado.intentos += 1;
@@ -1411,12 +1729,15 @@
             respuesta.error = estado.ultimoError;
             respuesta.motivo = "error";
           }
+          publicarIndicador(Date.now(), false, respuesta);
+          respuesta.confirmando = false;
           return respuesta;
         }
         const encuadre = encuadreDigital(video, zoomRecorte);
         capturarCuadro(encuadre);
         actualizarPromedio(zoomRecorte);
-        respuesta.estable = estado.establePrevio;
+        const estableCuadro = estado.establePrevio;
+        respuesta.estable = estableCuadro;
         if (tieneDetector) {
           // Con zoom, el canvas ya contiene el recorte escalado; sin zoom, el
           // cuadro preparado evita depender del video crudo. Después se prueba
@@ -1432,11 +1753,13 @@
         const ahora = Date.now();
         const anterior = estado.candidato;
         const vigente = Boolean(anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS);
-        if (vigente && confirmarCandidato(anterior)) {
-          const confirmado = crearCandidato(anterior, ahora, anterior);
+        const confirmadoLectura = vigente ? confirmarCandidato(anterior) : null;
+        if (vigente && confirmadoLectura) {
+          const confirmado = crearCandidato(anterior, ahora, anterior, confirmadoLectura.calidad);
           estado.candidato = confirmado;
+          anotarSenalIndicador(ahora, confirmado.texto, confirmado.calidad, estableCuadro);
           if (intentarLectura(confirmado, ahora, respuesta)) return respuesta;
-          respuesta.confirmando = true;
+          publicarIndicador(ahora, estableCuadro, respuesta);
           return respuesta;
         }
         const registro = buscarEnPasadaSiguiente();
@@ -1449,16 +1772,15 @@
           estado.ultimoError = null;
           const candidato = crearCandidato(registro, ahora, vigente ? anterior : null);
           estado.candidato = candidato;
+          anotarSenalIndicador(ahora, candidato.texto, candidato.calidad, estableCuadro);
           if (intentarLectura(candidato, ahora, respuesta)) return respuesta;
-          respuesta.confirmando = true;
+          publicarIndicador(ahora, estableCuadro, respuesta);
           return respuesta;
         }
-        // Un cuadro ruidoso no borra el candidato vigente: la página conserva
-        // el verde un instante breve y la vigencia de 2 s decide cuándo soltarlo.
-        if (vigente && anterior && ahora - anterior.visto <= GRACIA_CONFIRMACION_MS) {
-          respuesta.confirmando = true;
-          return respuesta;
-        }
+        // Un cuadro ruidoso no borra el candidato vigente: la vigencia de 2 s
+        // decide cuándo soltarlo y la histéresis del indicador conserva el
+        // verde solo mientras la última lectura siga siendo confiable. La
+        // confirmación fallida no renueva la señal ni el verde.
         if (!vigente) estado.candidato = null;
         const restaurado = await intentarRestauracion(generacion);
         if (estado.generacion !== generacion) {
@@ -1466,14 +1788,25 @@
           respuesta.motivo = "cancelado";
           return respuesta;
         }
-        if (restaurado) {
+        const ahoraRestauracion = Date.now();
+        if (restaurado.texto) {
           estado.candidato = null;
           estado.aciertos += 1;
-          respuesta.valor = restaurado;
+          respuesta.valor = restaurado.texto;
           respuesta.motivo = "lectura";
+          respuesta.calidad = restaurado.calidad || 0;
+          reiniciarIndicador();
           return respuesta;
         }
-        if (Date.now() < restauracion.verdeHasta) respuesta.confirmando = true;
+        if (restaurado.textoCandidato && restaurado.calidadCandidato >= CALIDAD_PERMANENCIA_VERDE) {
+          anotarSenalIndicador(
+            ahoraRestauracion,
+            restaurado.textoCandidato,
+            restaurado.calidadCandidato,
+            estableCuadro,
+          );
+        }
+        publicarIndicador(ahoraRestauracion, estableCuadro, respuesta);
         if (estado.ultimoError && respuesta.motivo === "sin-lectura") {
           respuesta.error = estado.ultimoError;
           respuesta.motivo = "error";
@@ -1502,6 +1835,9 @@
         aciertos: estado.aciertos,
         llamadasOmitidas: estado.llamadasOmitidas,
         candidato: estado.candidato ? estado.candidato.texto : null,
+        calidad: estado.indicador.calidad,
+        estadoIndicador: estado.indicador.verde ? "verde" : "rojo",
+        estable: estado.establePrevio,
         cuadrosPromediados: estado.cuadrosPromedio,
       });
     }
@@ -1516,6 +1852,8 @@
       decodificarCode128,
       primerCodigo,
       textoLibreValido,
+      calidadCode128,
+      calidadResiduo,
       patronesCode128: PATRONES_TEXTO,
       paradaCode128: PATRON_PARADA,
       transcribir,
