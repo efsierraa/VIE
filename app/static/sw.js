@@ -31,18 +31,19 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || url.origin !== self.location.origin || !url.pathname.startsWith("/static/")) return;
 
   const version = url.searchParams.get("v");
-  if (version && /^[0-9a-f]{1,64}$/.test(version)) {
+  if (version && /^[0-9a-f]{10}$/.test(version)) {
     e.respondWith(
       caches.match(e.request).then((cacheada) => {
         if (cacheada) return cacheada;
         return fetch(e.request)
           .then((res) => {
-            guardarEnCache(e.request, res);
+            // Un 4xx/5xx no se guarda: el siguiente intento vuelve a la red.
+            if (res.ok) guardarEnCache(e.request, res);
             return res;
           })
           .catch((err) => {
             console.warn("No se pudo cargar sin caché", e.request.url, err);
-            return new Response("", { status: 504, statusText: "Recurso no disponible sin conexión" });
+            throw err;
           });
       })
     );
@@ -52,9 +53,11 @@ self.addEventListener("fetch", (e) => {
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        guardarEnCache(e.request, res);
+        if (res.ok) guardarEnCache(e.request, res);
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(e.request).then(
+        (cacheada) => cacheada || new Response("", { status: 504, statusText: "Recurso no disponible sin conexión" })
+      ))
   );
 });

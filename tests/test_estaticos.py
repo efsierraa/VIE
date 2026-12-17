@@ -16,7 +16,7 @@ def test_estaticos_versionados_son_inmutables(client):
 
 
 def test_parametro_de_otra_clave_no_recibe_cache_inmutable(client):
-    for query in ("av=abcdef0123", "dev=2", "v=nohex", "v="):
+    for query in ("av=abcdef0123", "dev=2", "v=nohex", "v=", "v=123456789"):
         r = client.get(f"/static/js/piscina.js?{query}")
         assert r.status_code == 200
         assert r.headers["cache-control"] == "public, max-age=86400", query

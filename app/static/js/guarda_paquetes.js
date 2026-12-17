@@ -469,10 +469,8 @@ async function iniciarCamaraGuiaInterna() {
     alert("No se pudo cargar el lector de códigos de barras. Digita el número de guía.");
     return;
   }
-  if (typeof cargarRestauracionBarrasSiActiva === "function") {
-    await cargarRestauracionBarrasSiActiva();
-  }
   try {
+    await cargarRestauracionBarrasSiActiva();
     const formatosGuia = [...formatosBarrasDetector(), "qr_code"];
     const detector = await crearDetectorCodigo(formatosGuia);
     const inicio = await iniciarConCamaraSeleccionada(

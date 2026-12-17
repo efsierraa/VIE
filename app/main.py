@@ -797,7 +797,7 @@ class EstaticosConCache(StaticFiles):
             if (
                 separador
                 and clave == b"v"
-                and 1 <= len(valor) <= 64
+                and len(valor) == 10
                 and all(c in b"0123456789abcdef" for c in valor)
             ):
                 return True
