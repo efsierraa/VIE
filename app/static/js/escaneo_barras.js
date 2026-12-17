@@ -664,8 +664,9 @@
   function restauracionExperimentalActiva() {
     const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
     if (api && typeof api.restauracionIaActiva === "function") return api.restauracionIaActiva();
-    // Sin la API de preferencia no se asume la restauración activada.
-    return false;
+    // Mismo valor por defecto que el módulo (activada); si el módulo no existe,
+    // intentarRestauracion ya retorna antes de llegar aquí.
+    return true;
   }
 
   // Las pasadas verticales (columnas) cubren guías giradas 90°; se intentan
@@ -818,6 +819,7 @@
         restauracion.modeloPrincipal = null;
         restauracion.restaurador = null;
         restauracion.promesaModelo = null;
+        restauracion.ultimoIntento = Date.now();
         const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
         if (api && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
       }
@@ -960,7 +962,8 @@
       // desactivar la preferencia o liberar el lector, escriba el modelo.
       promesa = carga
         .then((modelos) => {
-          const sinModelos = !modelos || (Array.isArray(modelos) && !modelos.length);
+          const sinModelos = !modelos
+            || (Array.isArray(modelos) && (!modelos.length || !modelos[0] || !modelos[0].red));
           if (sinModelos || !restauracionExperimentalActiva() || restauracion.promesaModelo !== promesa) {
             if (restauracion.promesaModelo === promesa) restauracion.promesaModelo = null;
             return null;

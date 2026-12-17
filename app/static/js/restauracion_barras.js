@@ -215,12 +215,14 @@
   async function cargarModelo(opciones = {}) {
     if (!restauracionIaActiva()) {
       modeloCargado = null;
+      promesaCarga = null;
       return null;
     }
     if (modeloCargado) return modeloCargado;
     if (promesaCarga) return promesaCarga;
     const generacion = generacionModelos;
-    promesaCarga = (async () => {
+    let promesa;
+    promesa = (async () => {
       let meta = opciones.meta;
       let buffer = opciones.buffer;
       if (!meta || !buffer) {
@@ -232,23 +234,27 @@
         buffer = await rb.arrayBuffer();
       }
       const red = leerPesos(meta, buffer);
-      if (!restauracionIaActiva() || generacion !== generacionModelos) {
-        modeloCargado = null;
-        promesaCarga = null;
+      if (!restauracionIaActiva() || generacion !== generacionModelos) return null;
+      return { meta, red };
+    })().then((modelo) => {
+      if (!modelo || !restauracionIaActiva() || generacion !== generacionModelos) {
+        if (promesaCarga === promesa) promesaCarga = null;
         return null;
       }
-      modeloCargado = { meta, red };
-      return modeloCargado;
-    })().catch((err) => {
-      promesaCarga = null;
+      modeloCargado = modelo;
+      return modelo;
+    }).catch((err) => {
+      if (promesaCarga === promesa) promesaCarga = null;
       throw err;
     });
-    return promesaCarga;
+    promesaCarga = promesa;
+    return promesa;
   }
 
   async function cargarModelos(opciones = {}) {
     if (!restauracionIaActiva()) {
       modelosCargados = null;
+      promesaModelos = null;
       return null;
     }
     if (modelosCargados) return modelosCargados;
@@ -262,24 +268,32 @@
       { urlMeta: "/static/modelo_restauracion_v11.json", urlBin: "/static/modelo_restauracion_v11.bin" },
       { urlMeta: "/static/modelo_restauracion_v9.json", urlBin: "/static/modelo_restauracion_v9.bin" },
     ];
-    promesaModelos = Promise.all(urls.map(async (u) => {
+    let promesa;
+    promesa = Promise.all(urls.map(async (u) => {
+      if (!restauracionIaActiva() || generacion !== generacionModelos) return null;
       const r = await Promise.all([fetch(u.urlMeta), fetch(u.urlBin)]);
       if (!r[0].ok || !r[1].ok) throw new Error("No se pudo cargar el modelo de restauración");
       const meta = await r[0].json();
       const buffer = await r[1].arrayBuffer();
+      if (!restauracionIaActiva() || generacion !== generacionModelos) return null;
       return { meta, red: leerPesos(meta, buffer) };
     })).then((modelos) => {
-      if (!restauracionIaActiva() || generacion !== generacionModelos) {
-        promesaModelos = null;
+      if (!restauracionIaActiva() || generacion !== generacionModelos
+        || !modelos || modelos.some((m) => !m || !m.red)) {
+        if (promesaModelos === promesa) {
+          promesaModelos = null;
+          modelosCargados = null;
+        }
         return null;
       }
       modelosCargados = modelos;
       return modelos;
     }).catch((err) => {
-      promesaModelos = null;
+      if (promesaModelos === promesa) promesaModelos = null;
       throw err;
     });
-    return promesaModelos;
+    promesaModelos = promesa;
+    return promesa;
   }
 
   function crearRestauradorMultiple(modelos) {

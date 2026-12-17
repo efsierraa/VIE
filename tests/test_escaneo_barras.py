@@ -512,7 +512,7 @@ require("./app/static/js/escaneo_barras.js");
 let residActual = 0.06;
 window.RestauracionBarras = {
   restauracionIaActiva: () => true,
-  cargarModelos: async () => [{}],
+  cargarModelos: async () => [{ red: {} }],
   procesarCuadro() {},
   crearRestauradorMultiple() {
     return { cargarPerfil() { return { candidatos: [] }; } };

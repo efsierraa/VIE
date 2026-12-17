@@ -81,11 +81,12 @@ function apiRestauracionBarras() {
   return tieneLectura && tieneGuardado && tieneClave && tieneTexto ? api : null;
 }
 
+const TEXTO_GUARDAR_SOLO_RESTAURACION = " Puedes guardar solo la preferencia de restauración.";
+const TEXTO_RESTAURACION_NO_DISPONIBLE = "No se pudo cargar el módulo de restauración; el lector usa solo procesamiento de imágenes.";
+
 function estadoRestauracionIa() {
   const api = apiRestauracionBarras();
-  // Sin restauracion_barras.js no hay modelos que ejecutar; se asume el valor
-  // por defecto del módulo (activada).
-  return { api, activa: api ? Boolean(api.restauracionIaActiva()) : true };
+  return { api, activa: api ? Boolean(api.restauracionIaActiva()) : false };
 }
 
 function restauracionIaPermitida() {
@@ -109,8 +110,13 @@ function actualizarEstadoRestauracion() {
   const estado = document.getElementById("estado-restauracion");
   if (!estado) return;
   const { api, activa } = estadoRestauracionIa();
+  if (!api) {
+    estado.hidden = false;
+    estado.textContent = TEXTO_RESTAURACION_NO_DISPONIBLE;
+    return;
+  }
   estado.hidden = activa;
-  estado.textContent = activa ? "" : (api ? api.TEXTO_RESTAURACION_DESACTIVADA : "");
+  estado.textContent = activa ? "" : api.TEXTO_RESTAURACION_DESACTIVADA;
 }
 
 function sincronizarConfigRestauracion() {
@@ -586,7 +592,7 @@ function finalizarCargaCamaras(form, guardar, puedeGuardar = true) {
 }
 
 function hayCasillaRestauracion() {
-  return Boolean(document.getElementById("config-camara-restauracion-ia"));
+  return Boolean(document.getElementById("config-camara-restauracion-ia") && apiRestauracionBarras());
 }
 
 async function cargarCamarasConfig(trasPermiso = false) {
@@ -614,7 +620,7 @@ async function cargarCamarasConfig(trasPermiso = false) {
   estadoConfigCamara("Comprobando cámaras…");
   if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== "function") {
     estadoConfigCamara("La cámara requiere conexión segura (HTTPS) o localhost."
-      + (hayCasillaRestauracion() ? " Puedes guardar solo la preferencia de restauración." : ""));
+      + (hayCasillaRestauracion() ? TEXTO_GUARDAR_SOLO_RESTAURACION : ""));
     finalizarCargaCamaras(form, guardar, hayCasillaRestauracion());
     return;
   }
@@ -625,7 +631,7 @@ async function cargarCamarasConfig(trasPermiso = false) {
     console.error("enumerar cámaras:", err);
     if (generacion !== generacionCamaras || !dialogo.open) return;
     estadoConfigCamara("No se pudo acceder a la cámara. Intenta de nuevo."
-      + (hayCasillaRestauracion() ? " Puedes guardar solo la preferencia de restauración." : ""));
+      + (hayCasillaRestauracion() ? TEXTO_GUARDAR_SOLO_RESTAURACION : ""));
     if (permitir) {
       permitir.textContent = "Reintentar";
       permitir.dataset.accion = "reintentar";
@@ -724,6 +730,11 @@ function inicializarConfiguracionCamara() {
           avisoConfigCamara("No se pudo guardar la preferencia en este navegador.", true);
           return;
         }
+        if (restauracionIa && restauracionIa.disabled
+          && restauracionIa.checked !== restauracionIaPermitida()) {
+          avisoConfigCamara("La restauración no se pudo cambiar en este navegador.", true);
+          return;
+        }
         if (restauracionIa && !restauracionIa.disabled
           && restauracionIa.checked !== restauracionIaPermitida()
           && !guardarPreferenciaRestauracionIa(restauracionIa.checked)) {
@@ -789,6 +800,7 @@ function inicializarConfiguracionCamara() {
       generacionCamaras += 1;
       dialogo.dataset.focoListo = "0";
       if (form) form.setAttribute("aria-busy", "false");
+      if (restauracionIa) delete restauracionIa.dataset.editado;
       const disparador = ultimoDisparadorCamara;
       ultimoDisparadorCamara = null;
       if (disparador && disparador.isConnected && disparador.getClientRects().length > 0) {
@@ -807,13 +819,13 @@ function inicializarConfiguracionCamara() {
   });
   if (dialogo) {
     window.addEventListener("storage", (e) => {
-      let almacen = null;
+      let esSession = false;
       try {
-        almacen = window.localStorage;
+        esSession = Boolean(e.storageArea && e.storageArea === window.sessionStorage);
       } catch (err) {
-        return;
+        esSession = false;
       }
-      if (e.storageArea && e.storageArea !== almacen) return;
+      if (esSession) return;
       const api = apiRestauracionBarras();
       // key === null corresponde a localStorage.clear() de otra pestaña.
       if (!api || (e.key !== null && e.key !== api.CLAVE_RESTAURACION_IA)) return;
