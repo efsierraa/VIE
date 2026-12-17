@@ -99,11 +99,9 @@ function guardarPreferenciaRestauracionIa(activa) {
     return false;
   }
   const escrito = api.guardarRestauracionIa(activa);
-  if (!escrito) {
-    console.error("guardar preferencia de restauración: no se pudo escribir en este navegador");
-    return false;
-  }
+  if (!escrito) return false;
   if (!activa && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
+  actualizarEstadoRestauracion();
   return true;
 }
 
@@ -112,7 +110,7 @@ function actualizarEstadoRestauracion() {
   if (!estado) return;
   const { api, activa } = estadoRestauracionIa();
   estado.hidden = activa;
-  estado.textContent = activa || !api ? "" : api.TEXTO_RESTAURACION_DESACTIVADA;
+  estado.textContent = activa ? "" : (api ? api.TEXTO_RESTAURACION_DESACTIVADA : "");
 }
 
 function sincronizarConfigRestauracion() {
@@ -615,7 +613,8 @@ async function cargarCamarasConfig(trasPermiso = false) {
   avisoConfigCamara("");
   estadoConfigCamara("Comprobando cámaras…");
   if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== "function") {
-    estadoConfigCamara("La cámara requiere conexión segura (HTTPS) o localhost.");
+    estadoConfigCamara("La cámara requiere conexión segura (HTTPS) o localhost."
+      + (hayCasillaRestauracion() ? " Puedes guardar solo la preferencia de restauración." : ""));
     finalizarCargaCamaras(form, guardar, hayCasillaRestauracion());
     return;
   }
@@ -625,7 +624,8 @@ async function cargarCamarasConfig(trasPermiso = false) {
   } catch (err) {
     console.error("enumerar cámaras:", err);
     if (generacion !== generacionCamaras || !dialogo.open) return;
-    estadoConfigCamara("No se pudo acceder a la cámara. Intenta de nuevo.");
+    estadoConfigCamara("No se pudo acceder a la cámara. Intenta de nuevo."
+      + (hayCasillaRestauracion() ? " Puedes guardar solo la preferencia de restauración." : ""));
     if (permitir) {
       permitir.textContent = "Reintentar";
       permitir.dataset.accion = "reintentar";

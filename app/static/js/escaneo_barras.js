@@ -960,7 +960,8 @@
       // desactivar la preferencia o liberar el lector, escriba el modelo.
       promesa = carga
         .then((modelos) => {
-          if (!modelos || !restauracionExperimentalActiva() || restauracion.promesaModelo !== promesa) {
+          const sinModelos = !modelos || (Array.isArray(modelos) && !modelos.length);
+          if (sinModelos || !restauracionExperimentalActiva() || restauracion.promesaModelo !== promesa) {
             if (restauracion.promesaModelo === promesa) restauracion.promesaModelo = null;
             return null;
           }
@@ -1259,7 +1260,8 @@
       estado.generacion += 1;
       estado.candidato = null;
       estado.indicePasada = 0;
-      descartarEstadoRestauracion();
+      if (restauracionExperimentalActiva()) descartarEstadoRestauracion();
+      else descartarEstadoRestauracion(true);
       reiniciarIndicador();
       soltarCuadro();
     }
