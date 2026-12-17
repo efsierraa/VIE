@@ -27,6 +27,7 @@
   // válida por azar sobre barras fundidas reparte los tramos con desviaciones
   // mucho mayores; este límite las descarta sin tocar lecturas reales.
   const DESVIO_MODULO_MAXIMO = 0.30;
+  const DESVIO_MODULO_INVALIDO = 9;
 
   // Anchos de barra/espacio (6 dígitos por símbolo, 106 símbolos) de Code128.
   // Cada símbolo suma 11 módulos; el patrón de parada suma 13.
@@ -197,12 +198,14 @@
     return acumulado >= necesario;
   }
 
+  // Valida sus propias entradas porque también se expone como utilidad de pruebas.
   function desvioModulo(anchos, inicio, parada, modulo) {
-    if (!anchos || !Number.isFinite(modulo) || modulo <= 0) return 9;
-    if (!Number.isInteger(inicio) || !Number.isInteger(parada) || inicio < 0) return 9;
-    const simbolos = (parada - inicio) / 6;
-    if (!Number.isInteger(simbolos) || simbolos < 1) return 9;
-    if (parada + 7 > anchos.length) return 9;
+    if (!anchos || !Number.isFinite(modulo) || modulo <= 0) return DESVIO_MODULO_INVALIDO;
+    if (!Number.isInteger(inicio) || !Number.isInteger(parada) || inicio < 0) return DESVIO_MODULO_INVALIDO;
+    const delta = parada - inicio;
+    if (delta <= 0 || delta % 6 !== 0) return DESVIO_MODULO_INVALIDO;
+    const simbolos = delta / 6;
+    if (simbolos < 1 || parada + 7 > anchos.length) return DESVIO_MODULO_INVALIDO;
     let maximo = 0;
     for (let simbolo = 0; simbolo < simbolos; simbolo += 1) {
       let suma = 0;
@@ -399,6 +402,7 @@
       destino[0] = origen[0];
       return;
     }
+    const fuerzaSegura = Number.isFinite(fuerza) && fuerza >= 0 ? fuerza : MEJORA_ZOOM_FUERZA;
     for (let x = 0; x < ancho; x += 1) {
       const centro = origen[x];
       const izquierda = origen[x > 0 ? x - 1 : 0];
@@ -406,7 +410,7 @@
       const minimo = Math.min(izquierda, centro, derecha);
       const maximo = Math.max(izquierda, centro, derecha);
       const desenfoque = (izquierda + 2 * centro + derecha) / 4;
-      let valor = centro + fuerza * (centro - desenfoque);
+      let valor = centro + fuerzaSegura * (centro - desenfoque);
       if (valor < minimo) valor = minimo;
       else if (valor > maximo) valor = maximo;
       if (valor < 0) valor = 0;
@@ -705,6 +709,9 @@
       return combinaciones;
     }
 
+    // El perfil devuelto vive en un buffer del estado y solo es válido hasta la
+    // siguiente llamada a prepararFilaParaModo; ejecutarConfiguracion debe
+    // consumirlo de forma síncrona antes de preparar otra fila.
     function prepararFilaParaModo(fila, modo, zoomRecorte) {
       extraerFila(fila);
       let perfil = estado.grises;

@@ -555,8 +555,12 @@ td small { color: var(--gris-texto); }
   border-radius: 0;
   transition: transform 0.15s ease;
 }
-/* Realce visible al acercar: unsharp suave y algo de contraste. */
+/* Realce visible al acercar: unsharp suave y algo de contraste. La base
+   conserva contraste/brillo aunque la página no incluya el SVG global. */
 .camara-contenedor[data-zoom-mejora="1"] video {
+  filter: contrast(1.08) brightness(1.03);
+}
+html[data-filtro-zoom="1"] .camara-contenedor[data-zoom-mejora="1"] video {
   filter: contrast(1.08) brightness(1.03) url(#zoom-mejora-nitidez);
 }
 #reader-guia:not(:empty)::after {

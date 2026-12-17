@@ -421,11 +421,20 @@ const MS_ESPERA_ZOOM = 3000;
 // de guías aplica el mismo encuadre y realza la fila antes de binarizarla.
 const NIVELES_ZOOM_DIGITAL = Object.freeze([1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 const NIVELES_ZOOM_DIGITAL_TEXTO = JSON.stringify(NIVELES_ZOOM_DIGITAL);
-const MULTIPLICADORES_ZOOM_NATIVO = Object.freeze([1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-const ZOOM_MAXIMO_RELATIVO = 10;
+const ZOOM_MAXIMO_RELATIVO = NIVELES_ZOOM_DIGITAL[NIVELES_ZOOM_DIGITAL.length - 1];
+const MULTIPLICADORES_ZOOM_NATIVO = Object.freeze(NIVELES_ZOOM_DIGITAL.slice(1));
+const EPS_ZOOM = 1e-6;
 
 function esNumeroFinitoZoom(valor) {
   return typeof valor === "number" && Number.isFinite(valor);
+}
+
+function nivelSuperaBase(niveles, indice) {
+  return Array.isArray(niveles)
+    && niveles.length > 0
+    && indice >= 0
+    && indice < niveles.length
+    && niveles[indice] > niveles[0] + EPS_ZOOM;
 }
 
 function cajaZoomDe(visor) {
@@ -517,7 +526,8 @@ function limpiarZoomDigitalCaja(caja) {
 }
 
 // Niveles discretos desde el nivel base; alinea a step cuando la cámara lo
-// publica, deduplica, ordena y usa max como segundo nivel si no hay otro.
+// publica, deduplica, ordena y usa el mayor nivel alineado hasta el tope si no
+// hay otro.
 function calcularNivelesZoom(cap, base) {
   const max = cap.max;
   if (!esNumeroFinitoZoom(max) || max <= base) return [];
@@ -530,22 +540,22 @@ function calcularNivelesZoom(cap, base) {
     const pasos = (haciaAbajo ? Math.floor : Math.round)((valor - min) / paso);
     return Number((min + pasos * paso).toFixed(6));
   };
-  const eps = 1e-6;
   const niveles = [];
   const agregar = (valor) => {
-    if (!esNumeroFinitoZoom(valor) || valor < base - eps || valor > tope + eps) return;
-    if (niveles.some(n => Math.abs(n - valor) < eps)) return;
+    if (!esNumeroFinitoZoom(valor) || valor < base - EPS_ZOOM || valor > tope + EPS_ZOOM) return;
+    if (niveles.some(n => Math.abs(n - valor) < EPS_ZOOM)) return;
     niveles.push(valor);
   };
   agregar(base);
   for (const multiplicador of MULTIPLICADORES_ZOOM_NATIVO) {
     const ideal = base * multiplicador;
-    if (ideal <= tope + eps) agregar(alinear(ideal));
+    if (ideal <= tope + EPS_ZOOM) agregar(alinear(ideal));
   }
+  // Si el paso informado no deja ningún nivel alineado por encima del base
+  // dentro del tope, no se inventa uno fuera de la retícula: el visor usa digital.
   if (niveles.length < 2) {
-    const maxAlineado = alinear(tope, true);
-    if (maxAlineado > base + eps) agregar(maxAlineado);
-    else if (!paso) agregar(tope);
+    const maxAlineado = paso ? alinear(tope, true) : tope;
+    if (maxAlineado > base + EPS_ZOOM) agregar(maxAlineado);
   }
   niveles.sort((a, b) => a - b);
   return niveles.length > 1 ? niveles : [];
@@ -636,7 +646,7 @@ function mostrarControlZoom(control, caja, modo, niveles, nivelInicialNativo = n
   if (modo === "digital") aplicarZoomDigitalCaja(caja, nivelInicial);
   else {
     limpiarZoomDigitalCaja(caja);
-    aplicarMejoraZoomCaja(caja, niveles[indiceInicial] > niveles[0] + 1e-6);
+    aplicarMejoraZoomCaja(caja, nivelSuperaBase(niveles, indiceInicial));
   }
   mostrarValorZoom(control, nivelInicial);
   mostrarEstadoZoom(control, "");
@@ -735,7 +745,7 @@ async function aplicarNivelZoom(control, indice) {
     delete control.dataset.aplicando;
     control.dataset.indice = String(indiceAnterior);
     mostrarValorZoom(control, niveles[indiceAnterior]);
-    aplicarMejoraZoomCaja(caja, niveles[indiceAnterior] > niveles[0] + 1e-6);
+    aplicarMejoraZoomCaja(caja, nivelSuperaBase(niveles, indiceAnterior));
     actualizarBotonesZoom(control);
     return;
   }
@@ -745,13 +755,13 @@ async function aplicarNivelZoom(control, indice) {
     mostrarValorZoom(control, niveles[indice]);
     delete control.dataset.error;
     mostrarEstadoZoom(control, "");
-    aplicarMejoraZoomCaja(caja, niveles[indice] > niveles[0] + 1e-6);
+    aplicarMejoraZoomCaja(caja, nivelSuperaBase(niveles, indice));
   } else {
     control.dataset.indice = String(indiceAnterior);
     mostrarValorZoom(control, niveles[indiceAnterior]);
     control.dataset.error = "1";
     mostrarEstadoZoom(control, "Sin zoom");
-    aplicarMejoraZoomCaja(caja, niveles[indiceAnterior] > niveles[0] + 1e-6);
+    aplicarMejoraZoomCaja(caja, nivelSuperaBase(niveles, indiceAnterior));
   }
   actualizarBotonesZoom(control);
 }

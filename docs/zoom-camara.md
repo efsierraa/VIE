@@ -58,9 +58,10 @@ Los **niveles nativos** se construyen desde el base con los multiplicadores `1,5
 `3`, `4`, `5`, `6`, `7`, `8`, `9` y `10`, descartando los que superan `max` o `base × 10`.
 Si la cámara informa `step`, los valores se alinean a ese paso; sin `step`, se redondean
 de forma estable. Si no hay un segundo nivel, se agrega el mayor valor alineado al paso
-que supere el base y no exceda `max` ni `base × 10` (sin `step`, el mayor valor permitido).
-Cuando el paso de la cámara no deja ningún nivel válido por encima del base, no se
-muestra zoom nativo y se usa el digital hasta `10×`. Los niveles se deduplican y ordenan. La etiqueta muestra el nivel actual con `×`: los enteros sin
+que supere el base y no exceda `max` ni `base × 10` (sin `step`, se usa el tope permitido).
+Cuando el paso de la cámara no deja ningún nivel alineado por encima del base, no se
+inventa un valor fuera de la retícula: no se muestra zoom nativo y se usa el digital hasta
+`10×`. Los niveles se deduplican y ordenan. La etiqueta muestra el nivel actual con `×`: los enteros sin
 decimales (`2×`) y los no enteros con coma (`1,5×`, hasta dos decimales).
 
 ### Estado en el DOM
@@ -114,7 +115,9 @@ Sin zoom nativo, el nivel se aplica de inmediato en tres lugares coordinados:
 3. Cuando `data-zoom-mejora="1"`, el `<video>` recibe el filtro CSS
    `contrast(1.08) brightness(1.03) url(#zoom-mejora-nitidez)`; el filtro SVG
    `zoom-mejora-nitidez` (unsharp de 3×3 en `app/templates/base.html`) mejora el borde
-   visible sin agregar dependencias. Al volver al nivel base se retira el atributo y el
+   visible sin agregar dependencias. `base.html` marca `html[data-filtro-zoom="1"]`; una
+   página sin esa marca conserva al menos `contrast(1.08) brightness(1.03)` y no depende
+   de una referencia SVG ausente. Al volver al nivel base se retira el atributo y el
    filtro desaparece.
 4. En el lector de guías, con zoom digital mayor que `1×` y la opción `mejora` activa
    (por defecto), `realzarFila()` aplica un unsharp 1D anti-halo sobre la fila en grises
