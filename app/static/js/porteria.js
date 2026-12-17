@@ -418,12 +418,13 @@ const PX_DOBLE_TOQUE_ZOOM = 30;
 const MS_IGNORAR_DBLCLICK_ZOOM = 600;
 const MS_ESPERA_ZOOM = 3000;
 // Niveles digitales hasta 10×. El recorte central crece con el zoom; el lector
-// de guías aplica el mismo encuadre y realza la fila antes de binarizarla.
+// de guías (`app/static/js/escaneo_barras.js`, `realzarFila`) aplica el mismo
+// encuadre y realza la fila antes de binarizarla.
 const NIVELES_ZOOM_DIGITAL = Object.freeze([1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 const NIVELES_ZOOM_DIGITAL_TEXTO = JSON.stringify(NIVELES_ZOOM_DIGITAL);
 // Una sola lista de factores relativos alimenta niveles digitales y nativos:
 // si se cambia el tope o un nivel, ambos mecanismos quedan sincronizados.
-const ZOOM_MAXIMO_RELATIVO = NIVELES_ZOOM_DIGITAL[NIVELES_ZOOM_DIGITAL.length - 1];
+const ZOOM_MAXIMO_RELATIVO = Math.max(...NIVELES_ZOOM_DIGITAL);
 const MULTIPLICADORES_ZOOM_NATIVO = Object.freeze(NIVELES_ZOOM_DIGITAL.slice(1));
 const NIVEL_BASE_ZOOM_DIGITAL = NIVELES_ZOOM_DIGITAL[0];
 const EPS_ZOOM = 1e-6;

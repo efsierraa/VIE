@@ -215,12 +215,20 @@
     let maximo = 0;
     for (let simbolo = 0; simbolo < simbolos; simbolo += 1) {
       let suma = 0;
-      for (let k = 0; k < 6; k += 1) suma += anchos[inicio + simbolo * 6 + k];
+      for (let k = 0; k < 6; k += 1) {
+        const ancho = anchos[inicio + simbolo * 6 + k];
+        if (!Number.isFinite(ancho)) return DESVIO_MODULO_INVALIDO;
+        suma += ancho;
+      }
       const desvio = Math.abs(suma / (11 * modulo) - 1);
       if (desvio > maximo) maximo = desvio;
     }
     let sumaFin = 0;
-    for (let k = 0; k < 7; k += 1) sumaFin += anchos[parada + k];
+    for (let k = 0; k < 7; k += 1) {
+      const ancho = anchos[parada + k];
+      if (!Number.isFinite(ancho)) return DESVIO_MODULO_INVALIDO;
+      sumaFin += ancho;
+    }
     const desvioFin = Math.abs(sumaFin / (13 * modulo) - 1);
     if (desvioFin > maximo) maximo = desvioFin;
     return maximo;
@@ -402,16 +410,29 @@
 
   // Realce 1D anti-halo para filas ampliadas por zoom digital. Toma la fila en
   // grises `origen`, escribe el resultado en `destino` y no modifica `origen`.
+  // `fuerza` se documenta en [0, 1]; fuera de rango usa el valor por defecto o
+  // satura a 1. Si `origen` y `destino` son el mismo buffer, se copia primero.
   function realzarFila(origen, ancho, destino, fuerza = MEJORA_ZOOM_FUERZA) {
     if (!origen || !destino || !Number.isInteger(ancho) || ancho <= 0) return;
     if (origen.length < ancho || destino.length < ancho) return;
+    if (origen === destino) {
+      const copia = new Uint8Array(ancho);
+      for (let i = 0; i < ancho; i += 1) {
+        const valor = origen[i];
+        copia[i] = Number.isFinite(valor) ? Math.max(0, Math.min(255, Math.round(valor))) : 0;
+      }
+      realzarFila(copia, ancho, destino, fuerza);
+      return;
+    }
     if (ancho === 1) {
       const crudo = origen[0];
       const unico = Number.isFinite(crudo) ? Math.round(crudo) : 0;
       destino[0] = unico < 0 ? 0 : unico > 255 ? 255 : unico;
       return;
     }
-    const fuerzaSegura = Number.isFinite(fuerza) && fuerza >= 0 ? fuerza : MEJORA_ZOOM_FUERZA;
+    const fuerzaSegura = Number.isFinite(fuerza) && fuerza >= 0
+      ? Math.min(1, fuerza)
+      : MEJORA_ZOOM_FUERZA;
     for (let x = 0; x < ancho; x += 1) {
       const crudo = origen[x];
       const centro = Number.isFinite(crudo) ? crudo : 0;
@@ -723,9 +744,10 @@
       return combinaciones;
     }
 
-    // El perfil devuelto vive en un buffer del estado y solo es válido hasta la
-    // siguiente llamada a prepararFilaParaModo; ejecutarConfiguracion debe
-    // consumirlo de forma síncrona antes de preparar otra fila.
+    // Devuelve { perfil, largo } para la configuración actual. `perfil` apunta a
+    // un buffer del estado (grises, grisesRealce o ampliada) y solo es válido
+    // hasta la siguiente llamada a prepararFilaParaModo; quien llama lo consume
+    // de forma síncrona en ejecutarConfiguracion antes de preparar otra fila.
     function prepararFilaParaModo(fila, modo, zoomRecorte) {
       extraerFila(fila);
       let perfil = estado.grises;

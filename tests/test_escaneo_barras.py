@@ -535,6 +535,12 @@ const destinoNan = new Uint8Array(origenNan.length);
 u.realzarFila(origenNan, origenNan.length, destinoNan);
 const destinoNanUno = new Uint8Array(1);
 u.realzarFila(Float32Array.from([NaN]), 1, destinoNanUno);
+const enSitio = Uint8Array.from([100, 100, 130, 170, 200, 200]);
+u.realzarFila(enSitio, enSitio.length, enSitio);
+const fuerzaAlta = new Uint8Array(origen.length);
+const fuerzaUno = new Uint8Array(origen.length);
+u.realzarFila(origen, origen.length, fuerzaAlta, 50);
+u.realzarFila(origen, origen.length, fuerzaUno, 1);
 // Un símbolo de 6 tramos que suma 33 px (11 × 3) más una parada de 39 px (13 × 3).
 const anchosOk = new Array(6).fill(3 * 11 / 6).concat(new Array(7).fill(3 * 13 / 7));
 const ok = u.desvioModulo(anchosOk, 0, 6, 3);
@@ -548,6 +554,9 @@ process.stdout.write(JSON.stringify({
   fuerzaInvalida: Array.from(destinoFuerzaInvalida),
   nan: Array.from(destinoNan),
   nanUno: Array.from(destinoNanUno),
+  enSitio: Array.from(enSitio),
+  fuerzaAlta: Array.from(fuerzaAlta),
+  fuerzaUno: Array.from(fuerzaUno),
   ok,
   malo,
   invalidos: [
@@ -557,6 +566,7 @@ process.stdout.write(JSON.stringify({
     u.desvioModulo(anchosOk, 0, 5, 3),
     u.desvioModulo(anchosOk.slice(0, 4), 0, 6, 3),
     u.desvioModulo(null, 0, 6, 3),
+    u.desvioModulo([NaN, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3], 0, 6, 3),
   ],
 }));
 """
@@ -578,9 +588,11 @@ def test_realce_de_fila_no_crea_halos_y_mantiene_el_borde():
     assert datos["fuerzaInvalida"] == datos["destino"]
     assert all(0 <= v <= 255 for v in datos["nan"])
     assert datos["nanUno"] == [0]
+    assert datos["enSitio"] == [100, 100, 129, 171, 200, 200]
+    assert datos["fuerzaAlta"] == datos["fuerzaUno"]
     assert datos["ok"] < 1e-6
     assert datos["malo"] > 0.3
-    assert datos["invalidos"] == [9, 9, 9, 9, 9, 9]
+    assert datos["invalidos"] == [9, 9, 9, 9, 9, 9, 9]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
