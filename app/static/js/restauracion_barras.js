@@ -192,6 +192,7 @@
     if (promesaModelos) return promesaModelos;
     const urls = opciones.urls || [
       { urlMeta: "/static/modelo_restauracion.json", urlBin: "/static/modelo_restauracion.bin" },
+      { urlMeta: "/static/modelo_restauracion_v19.json", urlBin: "/static/modelo_restauracion_v19.bin" },
       { urlMeta: "/static/modelo_restauracion_v17.json", urlBin: "/static/modelo_restauracion_v17.bin" },
       { urlMeta: "/static/modelo_restauracion_v12.json", urlBin: "/static/modelo_restauracion_v12.bin" },
       { urlMeta: "/static/modelo_restauracion_v11.json", urlBin: "/static/modelo_restauracion_v11.bin" },

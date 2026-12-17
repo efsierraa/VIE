@@ -110,3 +110,14 @@ Las búsquedas se hicieron con `alpha_search` (alphaXiv) y
 `feynman_science_database_search` (OpenAlex/Semantic Scholar) el 2026-12-17. Los
 identificadores y URLs primarios están en
 `outputs/deep-research-restauracion-2026-12-17.provenance.md`.
+
+
+## Actualización 2026-12-17: video `22-07-31` y tercera guía
+
+El video nuevo contiene tres tracking numbers y añade 237 perfiles al dataset
+(`2026-12-16.8`, 1 003 reales). La segunda y tercera guía siguen teniendo más
+desenfoque que la primera; v18/v19 mejoran la lectura al añadir esos perfiles y
+mantener el consenso por carácter. La tercera guía sigue siendo el caso limitante
+(lectura en 10 intentos en simulación y 3,87 s en QA con cuadro favorable); el
+siguiente experimento recomendado por la literatura burst es registrar perfiles de
+varios cuadros con fase subpíxel y estimar la PSF antes de decodificar.

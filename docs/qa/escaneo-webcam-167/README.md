@@ -358,3 +358,11 @@ sobre los cuadros 0, 271 y 442: `48751783997` en 3,78 s, `JTC000272949224` en 3,
 La simulación de video cada 1 s (`ignored/research167_v9/autoresearch.sh`) lee las tres
 guías en 3, 4 y 10 intentos sin lecturas incorrectas previas. El desenfoque extremo de
 un cuadro aislado sigue dependiendo del consenso temporal.
+
+
+## Video `2026-12-16 22-07-31.mp4` (modelo v19, 2026-12-17)
+
+QA Chromium con v19 sobre los cuadros 40, 300 y 515: `48751783997` en 2,22 s,
+`JTC000272949224` en 2,14 s y `JTC000282490061` en 3,87 s, con verde y 0 errores
+(`restauracion-v14-qa-chromium.json`, capturas `restauracion-v14-guia-frame{40,300,515}-390.png`).
+La regresión del video `17-08-34` se mantuvo 3/3 (`restauracion-v17-old-qa-chromium.json`).

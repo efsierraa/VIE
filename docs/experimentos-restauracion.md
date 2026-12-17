@@ -35,12 +35,14 @@ flowchart LR
   V9 --> V11[v11 · e8d2276]
   V11 --> V12[v12 · este commit]
   V12 --> V17[v17 · este commit]
-  V17 --> PROD[Producción: base → v17 → v12 → v11 → v9]
+  V17 --> V18[v18/v19 · dataset .8]
+  V18 --> PROD[Producción: base → v19 → v17 → v12 → v11 → v9]
   D1[Dataset .1 · 91 perfiles] --> V8
   D3[Dataset .3 · 254 perfiles] --> V9
   D4[Dataset .4 · 345 perfiles] --> V11
   D5[Dataset .5 · 482 perfiles · 17-31-53] --> V12
   D6[Dataset .6/.7 · 766 perfiles · 20-55-16] --> V17
+  D7[Dataset .8 · 1003 perfiles · 22-07-31] --> V18
 ```
 
 La ruta rápida de producción usa v12 y candidatos soft de umbral ampliado para el
@@ -324,6 +326,36 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
   decodificación secuencial.
 - **Decisión**: `keep`; siguiente límite es el burst 1D con registro subpíxel de
   perfiles y PSF estimada por cuadro.
+
+### E13. v18: video `22-07-31` y dataset `2026-12-16.8`
+
+- **Artefacto**: `ignored/restauracion_proto/modelo_restaurador_v18.pt` (ep1/val y
+  ep5 para lectura).
+- **Datos**: 237 perfiles nuevos del video `22-07-31` (250 antes de guarda de
+  splits; 754 train / 126 val / 123 test en dataset total 1 003); entrenamiento con
+  todos los perfiles de los dos videos nuevos + train de videos previos (851 reales),
+  32 000 + 16 000 sintéticos, 48 copias de augmentation por real; iniciado desde v17,
+  14 épocas, lr 2.5e-4.
+- **Métricas**: mejor validación vieja+sintética 0.3174 (ep1). En el video nuevo,
+  v18 ep5 lee por cuadro guía1 63/95 train y 12/12 val y 4/12 test; guía2 28/33 train
+  y 4/6 val; guía3 36/66 train, 3/6 val y 1/7 test (v17: 18/95, 0/6, 3/66, 0/6, 0/7).
+- **Simulación**: v18 ep5 lee las tres guías en 2, 7 y 19 intentos; ep1 no alcanzaba
+  guía2/3 en el muestreo cada 1 s.
+- **Decisión**: ep5 se usa como base de v19 por lectura del dominio nuevo; el tradeoff
+  de validación vieja queda registrado.
+
+### E14. v19: ajuste corto con validación de videos nuevos
+
+- **Commit**: el commit que añade `modelo_restauracion_v19.{json,bin}`, dataset `.8`,
+  QA v14 y documentación.
+- **Datos/entrenamiento**: desde v18 ep5, 10 épocas, lr 1.5e-4, mismos 851 reales +
+  sintéticos; validación = 126 perfiles de todos los videos (incluye los dos nuevos)
+  para no optimizar solo el dominio viejo; test sigue fuera de validación.
+- **Métricas**: mejor score 0.2737 en época 2; simulate video cada1s: guía1 en 2
+  intentos, guía2 en 7 y guía3 en 10 intentos, `wrongFirst=null`.
+- **QA Chromium**: cuadros 40, 300 y 515 leídos en 2,22 s, 2,14 s y 3,87 s, verde y
+  0 errores; regresión `17-08-34` 3/3 con verde y 0 errores.
+- **Decisión**: `keep` en producción.
 
 ### D0. Documentación y organización del dataset
 

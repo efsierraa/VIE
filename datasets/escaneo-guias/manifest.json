@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "name": "escaneo-guias",
-  "version": "2026-12-16.7",
+  "version": "2026-12-16.8",
   "updated": "2026-12-16",
   "description": "Dataset 1D de perfiles Code128 para restauración/decodificación de guías con webcam: reales de tres videos de cámara, sintéticos deterministas y muestra pública de contraste.",
-  "main_video": "2026-12-16 20-55-16.mp4",
+  "main_video": "2026-12-16 22-07-31.mp4",
   "labels": [
     "48751783997",
     "JTC000272949224",
@@ -273,7 +273,7 @@
     },
     {
       "id": "2026-12-16 20-55-16.mp4",
-      "role": "principal",
+      "role": "secundario",
       "source_path": "ignored/test_material/2026-12-16 20-55-16.mp4",
       "duration_s": 53.38,
       "resolution": [
@@ -316,6 +316,52 @@
         }
       ],
       "source_sha256": "60a2bacb1576a4a6544c73d7ebdb166d7903490fd21391ef6d923aa8ddece355"
+    },
+    {
+      "id": "2026-12-16 22-07-31.mp4",
+      "role": "principal",
+      "source_path": "ignored/test_material/2026-12-16 22-07-31.mp4",
+      "duration_s": 67.57,
+      "resolution": [
+        1920,
+        1080
+      ],
+      "fps": 60,
+      "camera_crop": {
+        "x": 618,
+        "y": 319,
+        "width": 640,
+        "height": 480
+      },
+      "labels": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ],
+      "segments": [
+        {
+          "label": "48751783997",
+          "frames": [
+            30,
+            220
+          ]
+        },
+        {
+          "label": "JTC000272949224",
+          "frames": [
+            270,
+            430
+          ]
+        },
+        {
+          "label": "JTC000282490061",
+          "frames": [
+            455,
+            665
+          ]
+        }
+      ],
+      "source_sha256": "4eb95499f37ea22904e988049707f0373902cef24d44b07584ab1a71851ae00b"
     }
   ],
   "preprocessing": {
@@ -326,17 +372,17 @@
   },
   "real": {
     "path": "real/perfiles.npz",
-    "sha256": "3ae3bb9b0687a688cc1a0308e2c9643be5489c823532269a4b6a78232f58face",
-    "count": 766,
+    "sha256": "5353edc55b499da1606494f6fb85de396c351094d5da2beaf940a7b8beb15be9",
+    "count": 1003,
     "splits": {
-      "train": 560,
-      "val": 102,
-      "test": 104
+      "train": 754,
+      "val": 126,
+      "test": 123
     },
     "by_label": {
-      "48751783997": 252,
-      "JTC000272949224": 206,
-      "JTC000282490061": 308
+      "48751783997": 371,
+      "JTC000272949224": 245,
+      "JTC000282490061": 387
     },
     "fields": [
       "x_raw",
@@ -351,8 +397,8 @@
       "yc",
       "nr"
     ],
-    "quality_filter": "histórico: width >= 260 px, filas >= 18, corr_hp >= 0.45, corr_xy >= 0.38, w >= 1.2; v8 (2026-12-16.5): width >= 220 px, filas >= 12, corr_hp >= 0.35, corr_xy >= 0.28, w >= 1.1 ; video 20-55-16: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8",
-    "split_policy": "videos previos: temporal contiguo por (video_id, texto); video 20-55-16: bloques de 8 perfiles con patrón alterno 70/15/15 y eliminación de vecinos inmediatos entre splits",
+    "quality_filter": "histórico: width >= 260 px, filas >= 18, corr_hp >= 0.45, corr_xy >= 0.38, w >= 1.2; v8 (2026-12-16.5): width >= 220 px, filas >= 12, corr_hp >= 0.35, corr_xy >= 0.28, w >= 1.1 ; video 20-55-16: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; video 22-07-31: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8",
+    "split_policy": "videos previos: temporal contiguo o bloques por video; videos 20-55-16 y 22-07-31: bloques de 8 perfiles con patrón alterno 70/15/15 y eliminación de vecinos inmediatos entre splits",
     "sample_frames": [
       "real/muestras/cuadro-038-48751783997.png",
       "real/muestras/cuadro-160-JTC000272949224.png",
@@ -369,7 +415,10 @@
       "real/muestras/v8-cuadro-456-JTC000282490061.png",
       "real/muestras/v9-cuadro-000-48751783997.png",
       "real/muestras/v9-cuadro-292-JTC000272949224.png",
-      "real/muestras/v9-cuadro-460-JTC000282490061.png"
+      "real/muestras/v9-cuadro-460-JTC000282490061.png",
+      "real/muestras/v10-cuadro-040-48751783997.png",
+      "real/muestras/v10-cuadro-300-JTC000272949224.png",
+      "real/muestras/v10-cuadro-520-JTC000282490061.png"
     ]
   },
   "synthetic": {
@@ -454,8 +503,8 @@
     "public/123metro/00001.npz": "8d2b8fa3c4087e68e347e90b7d8da8df5eb03f3c0411b65a7895153f6c9d317c",
     "public/123metro/00001.png": "b8cde7fb6cd4c61ff7a63b7db8e8fd5b762d94ca2a1c9b1e6f343114d3749159",
     "public/123metro/manifest-muestra.jsonl": "e984ae4f0e1ac1abe6b8fa7d5c913717cf32ea89cea4c4e133cbc58676d4c730",
-    "raw-material.json": "c914871b14e87b968453855c9a2fe275c5d42ce56dd0253a5decf7ae464cf1b2",
-    "README.md": "49e765c4bee29a1fab074f8904fb6066ee5e855963382f2b14a9d0fa9f7d1f9b",
+    "raw-material.json": "a936e16bd8e357d43ff7eb334cef86de1fc3896beb20651eeb7b04a7a30353ec",
+    "README.md": "0db0b1795ecb6e204fbd5f211d16ae411dfebe73b0a0aba14d7420a3de9cffb2",
     "real/muestras/cuadro-038-48751783997.png": "e25cd710d9631653054b7e65a3989f95201afa329ccff7306a64500497e2ff3c",
     "real/muestras/cuadro-160-JTC000272949224.png": "62ed9ec6550cd81f6804f20acc86c9fc524072a59456a8f61f83623af934a640",
     "real/muestras/cuadro-240-JTC000282490061.png": "53dcc0729fbc6c139509013d820736cf33db1e9f1fd1b1f6b5291d5365f6ae21",
@@ -465,7 +514,7 @@
     "real/muestras/v7-cuadro-080-48751783997.png": "3afbb48c7e94bd6933c98d919a928a0efa2a0eb8c32474bf1744b9782f43a9f8",
     "real/muestras/v7-cuadro-160-JTC000272949224.png": "187d29441260f8bac39687cf39e6ca62b1b71fbb76af6e164d9088f5b4875518",
     "real/muestras/v7-cuadro-280-JTC000282490061.png": "dd9eb5c1d213e9e3a0cf88ae8d756c709ac7fde1b8da75510805bd12a44dc688",
-    "real/perfiles.npz": "3ae3bb9b0687a688cc1a0308e2c9643be5489c823532269a4b6a78232f58face",
+    "real/perfiles.npz": "5353edc55b499da1606494f6fb85de396c351094d5da2beaf940a7b8beb15be9",
     "synthetic/muestra_val.npz": "0a031bf07f64a7095da28b3cf0c0a5026eca0e1a3b3d7050c40e324291893d39",
     "validar.py": "38a1d649a8aa35dd5a05753db50b66e20caed3f59e18811c9ee1ba9bf392940a",
     "real/muestras/v8-cuadro-080-48751783997.png": "3c230a4aa0aec7b2d0ca709c1e1f9acce4925a7a35303d862035efe870454ec8",
@@ -474,7 +523,10 @@
     "real/muestras/v8-cuadro-456-JTC000282490061.png": "0857e2daff892322737e5f6ec89e45d214a44d881c310e35ff57c42b9081f363",
     "real/muestras/v9-cuadro-000-48751783997.png": "365983d7faa2844b07e8af50eb132db3c79ca3069158657eb7bda5f754f612d7",
     "real/muestras/v9-cuadro-292-JTC000272949224.png": "c8e731f59f3c8d1ea21364f549bebf8c5e4c7810c82111d094f87e35c5e57385",
-    "real/muestras/v9-cuadro-460-JTC000282490061.png": "6bae4ddcb813758a18fa3f9b263e520c0a791cc48734642c7be05e02dc1dada6"
+    "real/muestras/v9-cuadro-460-JTC000282490061.png": "6bae4ddcb813758a18fa3f9b263e520c0a791cc48734642c7be05e02dc1dada6",
+    "real/muestras/v10-cuadro-040-48751783997.png": "0c92c90e0f85925a262551b52e993599e59896754a4c38517c9b7f7847edd8be",
+    "real/muestras/v10-cuadro-300-JTC000272949224.png": "e4be5ffc176b88231b0150c323f4c4c9c1e0e154329d6304024291600d235351",
+    "real/muestras/v10-cuadro-520-JTC000282490061.png": "12108019c322bce07483ac20b93eac678c1852891229430d8cc23c9a5c8cf1a0"
   },
   "maintenance": {
     "rule": "dataset primero: cambios con manifiesto, checksums, validación y sin fuga entre splits",
@@ -483,7 +535,7 @@
   },
   "raw_material": {
     "path": "raw-material.json",
-    "sha256": "c914871b14e87b968453855c9a2fe275c5d42ce56dd0253a5decf7ae464cf1b2",
+    "sha256": "a936e16bd8e357d43ff7eb334cef86de1fc3896beb20651eeb7b04a7a30353ec",
     "root": "ignored/test_material"
   }
 }
