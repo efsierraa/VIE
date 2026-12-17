@@ -810,11 +810,12 @@
         restauracion.indiceBanda = 0;
         restauracion.restaurador = null;
       }
-      if (restauracion.promesaModelo !== null) restauracion.promesaModelo = null;
+      const teniaPromesa = restauracion.promesaModelo !== null;
+      if (teniaPromesa) restauracion.promesaModelo = null;
       const habiaModelo = restauracion.modelo
         || restauracion.modeloPrincipal
         || habiaRestaurador;
-      if (liberarModelo && habiaModelo) {
+      if (liberarModelo && (habiaModelo || teniaPromesa)) {
         restauracion.modelo = null;
         restauracion.modeloPrincipal = null;
         restauracion.restaurador = null;

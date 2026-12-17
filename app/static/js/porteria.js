@@ -78,7 +78,8 @@ function apiRestauracionBarras() {
   const tieneGuardado = typeof api.guardarRestauracionIa === "function";
   const tieneClave = typeof api.CLAVE_RESTAURACION_IA === "string";
   const tieneTexto = typeof api.TEXTO_RESTAURACION_DESACTIVADA === "string";
-  return tieneLectura && tieneGuardado && tieneClave && tieneTexto ? api : null;
+  const tieneLiberacion = typeof api.liberarModelosCargados === "function";
+  return tieneLectura && tieneGuardado && tieneClave && tieneTexto && tieneLiberacion ? api : null;
 }
 
 const TEXTO_GUARDAR_SOLO_RESTAURACION = " Puedes guardar solo la preferencia de restauración.";
@@ -781,7 +782,9 @@ function inicializarConfiguracionCamara() {
           if (nombre === "NotAllowedError" || nombre === "SecurityError") {
             estadoConfigCamara("No hay permiso para usar la cámara. Actívalo en los ajustes del navegador y vuelve a intentar.");
           } else if (nombre === "NotFoundError") {
-            estadoConfigCamara("No se encontró ninguna cámara en este dispositivo.");
+            sincronizarConfigRestauracion();
+            estadoConfigCamara("No se encontró ninguna cámara en este dispositivo."
+              + (hayCasillaRestauracion() ? TEXTO_GUARDAR_SOLO_RESTAURACION : ""));
             permitir.hidden = true;
             if (select) select.disabled = true;
             if (guardar) guardar.disabled = !hayCasillaRestauracion();
@@ -830,7 +833,7 @@ function inicializarConfiguracionCamara() {
         esLocal = !e.storageArea || e.storageArea === window.localStorage;
         if (!esLocal && e.storageArea === window.sessionStorage) return;
       } catch (err) {
-        esLocal = true;
+        return;
       }
       if (!esLocal) return;
       const api = apiRestauracionBarras();
