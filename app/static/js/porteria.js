@@ -590,7 +590,11 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
       cargarHtml5Qrcode(),
       cargarRestauracionBarrasSiActiva(),
     ]);
-    if (detenido) return { escaner: lector, aviso: "" };
+    if (detenido) {
+      asignarEscaner(null);
+      await cerrarQrActivo();
+      return { escaner: null, aviso: "" };
+    }
     const inicio = await iniciarEscanerQrAltaResolucion(
       contenedorId,
       configuracion,
@@ -615,8 +619,9 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
     throw err;
   }
   if (detenido) {
+    asignarEscaner(null);
     await cerrarQrActivo();
-    return { escaner: lector, aviso };
+    return { escaner: null, aviso: "" };
   }
   const video = videoDeContenedor(contenedorId);
   if (video && window.EscaneoBarras) {
@@ -637,10 +642,11 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
         alValor: (texto) => entregarLectura(texto),
       });
       if (detenido) {
+        asignarEscaner(null);
         bucle.detener();
         bucle = null;
         await cerrarQrActivo();
-        return { escaner: lector, aviso };
+        return { escaner: null, aviso: "" };
       }
       if (pausaPendiente) bucle.pausar();
       bucle.iniciar();
