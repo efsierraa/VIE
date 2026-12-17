@@ -90,10 +90,6 @@ function estadoRestauracionIa() {
   return { api, activa: api ? Boolean(api.restauracionIaActiva()) : false };
 }
 
-function restauracionIaPermitida() {
-  return estadoRestauracionIa().activa;
-}
-
 function guardarPreferenciaRestauracionIa(activa) {
   const api = apiRestauracionBarras();
   if (!api) {
