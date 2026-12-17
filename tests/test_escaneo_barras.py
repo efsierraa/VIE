@@ -511,6 +511,7 @@ global.document = { createElement() { return lienzo; } };
 require("./app/static/js/escaneo_barras.js");
 let residActual = 0.06;
 window.RestauracionBarras = {
+  restauracionIaActiva: () => true,
   cargarModelos: async () => [{}],
   procesarCuadro() {},
   crearRestauradorMultiple() {

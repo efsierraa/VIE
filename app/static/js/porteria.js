@@ -818,8 +818,12 @@ function inicializarConfiguracionCamara() {
       // key === null corresponde a localStorage.clear() de otra pestaña.
       if (!api || (e.key !== null && e.key !== api.CLAVE_RESTAURACION_IA)) return;
       actualizarEstadoRestauracion();
-      if (!dialogo.open || !restauracionIa || !restauracionIa.dataset.editado) {
+      const casilla = document.getElementById("config-camara-restauracion-ia");
+      if (!dialogo.open || !casilla || !casilla.dataset.editado) {
         sincronizarConfigRestauracion();
+      }
+      if (!estadoRestauracionIa().activa && typeof api.liberarModelosCargados === "function") {
+        api.liberarModelosCargados();
       }
     });
   }

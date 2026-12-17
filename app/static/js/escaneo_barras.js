@@ -664,9 +664,8 @@
   function restauracionExperimentalActiva() {
     const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
     if (api && typeof api.restauracionIaActiva === "function") return api.restauracionIaActiva();
-    // Respaldo solo para pruebas que cargan escaneo_barras.js sin restauracion_barras.js:
-    // sin módulo no hay modelos que descargar ni preferencia que leer.
-    return true;
+    // Sin la API de preferencia no se asume la restauración activada.
+    return false;
   }
 
   // Las pasadas verticales (columnas) cubren guías giradas 90°; se intentan
