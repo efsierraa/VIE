@@ -530,6 +530,11 @@ const destinoCortoPorAncho = new Uint8Array([9, 9, 9, 9]);
 u.realzarFila(origenCorto, 4, destinoCortoPorAncho);
 const destinoFuerzaInvalida = new Uint8Array(origen.length);
 u.realzarFila(origen, origen.length, destinoFuerzaInvalida, NaN);
+const origenNan = Float32Array.from([NaN, 100, 130, 170, 200, NaN]);
+const destinoNan = new Uint8Array(origenNan.length);
+u.realzarFila(origenNan, origenNan.length, destinoNan);
+const destinoNanUno = new Uint8Array(1);
+u.realzarFila(Float32Array.from([NaN]), 1, destinoNanUno);
 // Un símbolo de 6 tramos que suma 33 px (11 × 3) más una parada de 39 px (13 × 3).
 const anchosOk = new Array(6).fill(3 * 11 / 6).concat(new Array(7).fill(3 * 13 / 7));
 const ok = u.desvioModulo(anchosOk, 0, 6, 3);
@@ -541,6 +546,8 @@ process.stdout.write(JSON.stringify({
   corto: Array.from(destinoCorto),
   cortoPorAncho: Array.from(destinoCortoPorAncho),
   fuerzaInvalida: Array.from(destinoFuerzaInvalida),
+  nan: Array.from(destinoNan),
+  nanUno: Array.from(destinoNanUno),
   ok,
   malo,
   invalidos: [
@@ -569,6 +576,8 @@ def test_realce_de_fila_no_crea_halos_y_mantiene_el_borde():
     assert datos["corto"] == [77]
     assert datos["cortoPorAncho"] == [9, 9, 9, 9]
     assert datos["fuerzaInvalida"] == datos["destino"]
+    assert all(0 <= v <= 255 for v in datos["nan"])
+    assert datos["nanUno"] == [0]
     assert datos["ok"] < 1e-6
     assert datos["malo"] > 0.3
     assert datos["invalidos"] == [9, 9, 9, 9, 9, 9]

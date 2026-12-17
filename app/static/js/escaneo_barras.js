@@ -23,9 +23,11 @@
   // Realce suave de la fila en grises cuando hay zoom digital: unsharpen 3-tap
   // con límite local para no crear halos que confundan la binarización.
   const MEJORA_ZOOM_FUERZA = 0.35;
-  // Los símbolos Code128 miden 11 módulos y la parada 13. Una coincidencia
-  // válida por azar sobre barras fundidas reparte los tramos con desviaciones
-  // mucho mayores; este límite las descarta sin tocar lecturas reales.
+  // Validación geométrica de Code128: cada símbolo suma 11 módulos y la parada
+  // 13. Una coincidencia válida por azar sobre barras fundidas reparte los
+  // tramos con desviaciones mucho mayores; este límite las descarta sin tocar
+  // lecturas reales. El centinela de entrada inválida es mayor que el máximo
+  // para que cualquier comparación contra el umbral lo rechace.
   const DESVIO_MODULO_MAXIMO = 0.30;
   const DESVIO_MODULO_INVALIDO = 9;
 
@@ -200,7 +202,9 @@
 
   // Valida sus propias entradas porque también se expone como utilidad de pruebas;
   // `parada + 7 <= anchos.length` repite el límite del bucle de búsqueda a propósito
-  // para que la utilidad siga siendo segura si se llama directamente.
+  // para que la utilidad siga siendo segura si se llama directamente. Devuelve la
+  // desviación máxima o `DESVIO_MODULO_INVALIDO` (9): ambos valores se comparan
+  // contra `DESVIO_MODULO_MAXIMO` como cualquier desviación alta.
   function desvioModulo(anchos, inicio, parada, modulo) {
     if (!anchos || !Number.isFinite(modulo) || modulo <= 0) return DESVIO_MODULO_INVALIDO;
     if (!Number.isInteger(inicio) || !Number.isInteger(parada) || inicio < 0) return DESVIO_MODULO_INVALIDO;
@@ -402,15 +406,19 @@
     if (!origen || !destino || !Number.isInteger(ancho) || ancho <= 0) return;
     if (origen.length < ancho || destino.length < ancho) return;
     if (ancho === 1) {
-      const unico = Math.round(origen[0]);
+      const crudo = origen[0];
+      const unico = Number.isFinite(crudo) ? Math.round(crudo) : 0;
       destino[0] = unico < 0 ? 0 : unico > 255 ? 255 : unico;
       return;
     }
     const fuerzaSegura = Number.isFinite(fuerza) && fuerza >= 0 ? fuerza : MEJORA_ZOOM_FUERZA;
     for (let x = 0; x < ancho; x += 1) {
-      const centro = origen[x];
-      const izquierda = origen[x > 0 ? x - 1 : 0];
-      const derecha = origen[x < ancho - 1 ? x + 1 : ancho - 1];
+      const crudo = origen[x];
+      const centro = Number.isFinite(crudo) ? crudo : 0;
+      const crudoIzq = origen[x > 0 ? x - 1 : 0];
+      const crudoDer = origen[x < ancho - 1 ? x + 1 : ancho - 1];
+      const izquierda = Number.isFinite(crudoIzq) ? crudoIzq : 0;
+      const derecha = Number.isFinite(crudoDer) ? crudoDer : 0;
       const minimo = Math.min(izquierda, centro, derecha);
       const maximo = Math.max(izquierda, centro, derecha);
       const desenfoque = (izquierda + 2 * centro + derecha) / 4;

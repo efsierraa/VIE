@@ -421,14 +421,19 @@ const MS_ESPERA_ZOOM = 3000;
 // de guías aplica el mismo encuadre y realza la fila antes de binarizarla.
 const NIVELES_ZOOM_DIGITAL = Object.freeze([1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 const NIVELES_ZOOM_DIGITAL_TEXTO = JSON.stringify(NIVELES_ZOOM_DIGITAL);
+// Una sola lista de factores relativos alimenta niveles digitales y nativos:
+// si se cambia el tope o un nivel, ambos mecanismos quedan sincronizados.
 const ZOOM_MAXIMO_RELATIVO = NIVELES_ZOOM_DIGITAL[NIVELES_ZOOM_DIGITAL.length - 1];
 const MULTIPLICADORES_ZOOM_NATIVO = Object.freeze(NIVELES_ZOOM_DIGITAL.slice(1));
+const NIVEL_BASE_ZOOM_DIGITAL = NIVELES_ZOOM_DIGITAL[0];
 const EPS_ZOOM = 1e-6;
 
 function esNumeroFinitoZoom(valor) {
   return typeof valor === "number" && Number.isFinite(valor);
 }
 
+// El nivel base es el menor de la lista: calcularNivelesZoom siempre agrega
+// `base` y ordena, y el arreglo digital empieza en NIVEL_BASE_ZOOM_DIGITAL.
 function nivelSuperaBase(niveles, indice) {
   if (!Array.isArray(niveles) || niveles.length === 0 || !Number.isInteger(indice)) return false;
   if (indice < 0 || indice >= niveles.length) return false;
@@ -501,18 +506,20 @@ function aplicarMejoraZoomCaja(caja, activa) {
 // expone su nivel para que los decodificadores recorten el mismo encuadre.
 function aplicarZoomDigitalCaja(caja, valor) {
   if (!caja) return;
-  const nivel = esNumeroFinitoZoom(valor) && valor > 1 ? valor : 1;
+  const nivel = esNumeroFinitoZoom(valor) && valor > NIVEL_BASE_ZOOM_DIGITAL ? valor : NIVEL_BASE_ZOOM_DIGITAL;
   if (caja.dataset.zoomModo === "digital"
     && Number(caja.dataset.zoomNivel) === nivel
     && caja.dataset.zoomNiveles === NIVELES_ZOOM_DIGITAL_TEXTO
-    && (caja.dataset.zoomMejora === "1") === (nivel > 1)) return;
+    && (caja.dataset.zoomMejora === "1") === (nivel > NIVEL_BASE_ZOOM_DIGITAL)) return;
   // En modo digital con 1× se conservan data-zoom-nivel y --zoom-digital en 1
   // para distinguir «digital en 1×» de «sin zoom» y no heredar una escala previa.
+  // En digital el base es fijo (NIVEL_BASE_ZOOM_DIGITAL), por eso el criterio
+  // `nivel > base` coincide con `nivelSuperaBase` del modo nativo.
   caja.dataset.zoomModo = "digital";
   caja.dataset.zoomNivel = String(nivel);
   caja.dataset.zoomNiveles = NIVELES_ZOOM_DIGITAL_TEXTO;
   caja.style.setProperty("--zoom-digital", String(nivel));
-  aplicarMejoraZoomCaja(caja, nivel > 1);
+  aplicarMejoraZoomCaja(caja, nivel > NIVEL_BASE_ZOOM_DIGITAL);
 }
 
 function limpiarZoomDigitalCaja(caja) {
@@ -558,7 +565,7 @@ function calcularNivelesZoom(cap, base) {
   if (niveles.length < 2) {
     const maxAlineado = paso ? alinear(tope, true) : tope;
     if (maxAlineado > base + EPS_ZOOM) agregar(maxAlineado);
-    else if (tope === max && max > base + EPS_ZOOM) agregar(max);
+    else if (Math.abs(tope - max) <= EPS_ZOOM && max > base + EPS_ZOOM) agregar(max);
   }
   niveles.sort((a, b) => a - b);
   return niveles.length > 1 ? niveles : [];
@@ -634,7 +641,7 @@ function mostrarControlZoom(control, caja, modo, niveles, nivelInicialNativo = n
   if (!Array.isArray(niveles) || !niveles.length) return;
   let nivelInicial = niveles[0];
   if (modo === "digital") {
-    nivelInicial = niveles.includes(1) ? 1 : niveles[0];
+    nivelInicial = niveles.includes(NIVEL_BASE_ZOOM_DIGITAL) ? NIVEL_BASE_ZOOM_DIGITAL : niveles[0];
   } else if (niveles.includes(nivelInicialNativo)) {
     nivelInicial = nivelInicialNativo;
   }

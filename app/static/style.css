@@ -555,7 +555,9 @@ td small { color: var(--gris-texto); }
   transition: transform 0.15s ease;
 }
 /* Realce visible al acercar: contraste y brillo baratos en la vista. La
-   nitidez para leer la aporta el realce 1D del lector de guías. */
+   nitidez para leer la aporta el realce 1D del lector de guías. En los visores
+   html5-qrcode el filtro es solo visual: esa librería sigue leyendo el cuadro
+   completo (ver docs/zoom-camara.md). */
 .camara-contenedor[data-zoom-mejora="1"] video {
   filter: contrast(1.08) brightness(1.03);
 }
