@@ -67,10 +67,11 @@ from app.security import (
     token_within_validity,
 )
 from app.codigos import (
+    FORMATO_DEFECTO,
     codigo_pase_data_uri,
     formato_codigo_valido,
+    formato_efectivo,
     qr_data_uri,
-    qr_pase_data_uri,
     separar_codigo_barras,
     timestamp_codigo_valido,
 )
@@ -1035,11 +1036,13 @@ def actualizar_perfil(
             cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
         user.email = nuevo_email
     if "formato_codigo" in data.model_fields_set:
-        formato = str(data.formato_codigo or "").strip().lower() or "qr"
+        if user.role != "admin":
+            raise HTTPException(403, "Solo administración puede elegir el formato de los códigos")
+        formato = str(data.formato_codigo or "").strip().lower() or FORMATO_DEFECTO
         if not formato_codigo_valido(formato):
             raise HTTPException(400, "Formato de código no válido")
-        if (user.formato_codigo or "qr") != formato:
-            cambios.append(f"formato_codigo: '{user.formato_codigo or 'qr'}' → '{formato}'")
+        if (user.formato_codigo or FORMATO_DEFECTO) != formato:
+            cambios.append(f"formato_codigo: '{user.formato_codigo or FORMATO_DEFECTO}' → '{formato}'")
         user.formato_codigo = formato
     _registrar_edicion(db, "usuario", user.username, user, cambios)
     db.commit()
@@ -1047,7 +1050,7 @@ def actualizar_perfil(
         "ok": True,
         "celular": user.celular,
         "email": user.email,
-        "formato_codigo": user.formato_codigo or "qr",
+        "formato_codigo": formato_efectivo(user),
     }
 
 

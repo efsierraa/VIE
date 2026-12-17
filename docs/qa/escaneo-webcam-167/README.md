@@ -70,7 +70,8 @@ están en `ignored/research167/` (material de trabajo no rastreado).
 - App local en `http://127.0.0.1:8130` con `VIE_DATABASE_URL=sqlite:///./ignored/qa167/vie_qa_167.db`
   (copia de `vie_qa.db`), `VIE_SECRET=qa-167-secret`, `VIE_ENFORCE_ADMIN_2FA=0`,
   `VIE_COOKIE_SECURE=0`, `VIE_RATE_LIMIT=0`. La base de la copia se migró al arrancar:
-  recibió la columna `users.formato_codigo` con valor `qr` por defecto.
+  recibió la columna `users.formato_codigo` (en esa corrida con `qr` por defecto; el
+  código actual usa `barras` por defecto y restringe la elección a administración).
 - Navegador: **HeadlessChrome 159.0.8154.59** en Windows, controlado por CDP en el
   puerto 9352, perfil propio `ignored/qa167/chrome-perfil-qa`, `deviceScaleFactor: 1`.
   Viewports 390×844 y 1100×900 CSS px. En este Chrome `'BarcodeDetector' in window` es
@@ -111,18 +112,22 @@ están en `ignored/research167/` (material de trabajo no rastreado).
 
 ### Mi perfil: formato de códigos generados
 
-| Comprobación | Resultado |
-|---|---|
-| Opciones del grupo **Formato de los códigos que genero** | `qr` (marcada por defecto), `barras` |
-| Guardar `barras` desde la pantalla | Aviso «Formato guardado: código de barras.» |
-| Recargar `/cuenta` | La opción `barras` sigue marcada (preferencia en la base) |
-| Generar una entrada manual con la preferencia `barras` | `formato_codigo = "barras"`, imagen PNG devuelta, código corto `8HEG9R` |
-| Captura móvil | [`cuenta-formato-390.png`](cuenta-formato-390.png) |
-| Captura escritorio | [`cuenta-formato-1100.png`](cuenta-formato-1100.png) |
+El formato solo lo elige una cuenta con rol `admin`: la sección **Formato de mis
+códigos** aparece en `/cuenta` únicamente para administración, con **Código de barras**
+marcado por defecto. Residentes y guardas no ven la sección, reciben `403` si envían
+`formato_codigo` a `PATCH /api/perfil` y generan siempre código de barras.
 
-La generación de códigos de barras para visitas y paquetes, su decodificación con el
-lector propio y el rechazo de timestamps viejos o futuros se verifican en
-`tests/test_codigos_generados.py`.
+Comprobación en Chromium con la copia QA y el código actual:
+
+| Usuario | Sección **Formato de mis códigos** | Radios | Capturas |
+|---|---|---|---|
+| `admin_qa` | Visible | `qr` sin marcar, `barras` marcada | [`cuenta-formato-admin-390.png`](cuenta-formato-admin-390.png), [`cuenta-formato-admin-1100.png`](cuenta-formato-admin-1100.png) |
+| `guarda_qa` | Ausente | Ninguno | [`cuenta-sin-formato-guarda-390.png`](cuenta-sin-formato-guarda-390.png), [`cuenta-sin-formato-guarda-1100.png`](cuenta-sin-formato-guarda-1100.png) |
+| `residente_qa` | Ausente | Ninguno | [`cuenta-sin-formato-residente-390.png`](cuenta-sin-formato-residente-390.png) |
+
+La generación de códigos de barras para visitas y paquetes, la restricción del selector a
+administración, su decodificación con el lector propio y el rechazo de timestamps viejos o
+futuros se verifican en `tests/test_codigos_generados.py`.
 
 ### Visor de guías (sin selector de modo)
 
@@ -185,9 +190,12 @@ Captura de `/guarda` tras leer el código de barras:
 | [`guia-leido-390.png`](guia-leido-390.png) | Panel de acciones tras leer la guía en móvil |
 | [`guia-escritorio-verde-1100.png`](guia-escritorio-verde-1100.png) | El mismo estado verde en 1100×900 |
 | [`guia-zoom-3_centrada075-verde-390.png`](guia-zoom-3_centrada075-verde-390.png) | Nivel 3× con la guía centrada y alejada; marco e indicador verdes |
-| [`cuenta-formato-390.png`](cuenta-formato-390.png) | **Mi perfil** con el selector de formato de códigos, móvil |
-| [`cuenta-formato-1100.png`](cuenta-formato-1100.png) | El mismo selector en escritorio |
 | [`guarda-codigo-barras-390.png`](guarda-codigo-barras-390.png) | `/guarda` tras validar un código de barras generado con código corto y timestamp |
+| [`cuenta-formato-admin-390.png`](cuenta-formato-admin-390.png) | **Mi perfil** de administración con el selector visible y **Código de barras** marcado, móvil |
+| [`cuenta-formato-admin-1100.png`](cuenta-formato-admin-1100.png) | El mismo selector en escritorio |
+| [`cuenta-sin-formato-guarda-390.png`](cuenta-sin-formato-guarda-390.png) | **Mi perfil** de guarda sin la sección de formato, móvil |
+| [`cuenta-sin-formato-guarda-1100.png`](cuenta-sin-formato-guarda-1100.png) | **Mi perfil** de guarda sin la sección de formato, escritorio |
+| [`cuenta-sin-formato-residente-390.png`](cuenta-sin-formato-residente-390.png) | **Mi perfil** de residente sin la sección de formato, móvil |
 
 ## Dónde vive la evidencia
 

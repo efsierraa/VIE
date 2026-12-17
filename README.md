@@ -94,13 +94,14 @@ dispositivo. La preferencia se guarda en el navegador; si la cámara guardada de
 la app usa la automática y lo avisa. Detalle en
 [docs/configuracion-camara.md](docs/configuracion-camara.md).
 
-**Formato de códigos generados**: en **Mi perfil** (`/cuenta`), cada usuario elige si sus
-pases de visita y reclamos de paquete se generan como **QR** (por defecto) o como
-**código de barras** Code128. El código de barras lleva el código corto con una marca de
-tiempo única; los visores aceptan ambos formatos y el código de barras funciona con una
-webcam estándar. En paquetes, el código de barras es una alternativa válida para reclamar,
-aunque no es tan seguro como el QR firmado y no exonera al celador en una disputa. Detalle
-en [docs/codigos-generados.md](docs/codigos-generados.md).
+**Formato de códigos generados**: en **Mi perfil** (`/cuenta`), solo administración elige
+si los pases de visita y reclamos de paquete que genera salen como **código de barras**
+Code128 (por defecto) o como **QR**; residentes y guardas generan siempre código de
+barras. El código de barras lleva el código corto con una marca de tiempo única; los
+visores aceptan ambos formatos y el código de barras funciona con una webcam estándar. En
+paquetes, el código de barras es una alternativa válida para reclamar, aunque no es tan
+seguro como el QR firmado y no exonera al celador en una disputa. Detalle en
+[docs/codigos-generados.md](docs/codigos-generados.md).
 
 **Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe
 ser un móvil con WhatsApp, porque es el canal del pase. Las visitas históricas sin celular

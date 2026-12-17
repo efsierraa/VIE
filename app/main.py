@@ -594,7 +594,15 @@ def _ensure_schema():
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN email VARCHAR(120)")
     if "formato_codigo" not in usr_cols:
         with engine.begin() as conn:
-            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN formato_codigo VARCHAR(10) DEFAULT 'qr' NOT NULL")
+            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN formato_codigo VARCHAR(10) DEFAULT 'barras' NOT NULL")
+    # Solo administración elige formato; el resto siempre usa código de barras.
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "UPDATE users SET formato_codigo = 'barras' "
+            "WHERE role <> 'admin' AND formato_codigo <> 'barras'"
+        )
+        if engine.dialect.name == "postgresql":
+            conn.exec_driver_sql("ALTER TABLE users ALTER COLUMN formato_codigo SET DEFAULT 'barras'")
     # 2FA TOTP (SOC2 CC6.1)
     if "totp_secret" not in usr_cols:
         with engine.begin() as conn:

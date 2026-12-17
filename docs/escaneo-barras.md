@@ -9,8 +9,9 @@ es un lector dedicado.
 El visor se abre con **Escanear código** en la tarjeta **Escanea la guía** y
 comparte con los visores de QR la **Configuración de cámara** (solo la elección de
 cámara). Todos los visores aceptan QR y códigos de barras. El formato con el que se
-generan los pases de visita y los reclamos de paquete se elige por usuario en **Mi
-perfil**; ver [codigos-generados.md](codigos-generados.md).
+generan los pases de visita y los reclamos de paquete lo elige administración en **Mi
+perfil**; residentes y guardas generan siempre código de barras, el formato por defecto.
+Ver [codigos-generados.md](codigos-generados.md).
 
 ## Flujo
 
@@ -196,8 +197,9 @@ El respaldo se activa cuando la búsqueda normal termina sin candidato y la pág
 de extracción, inferencia, entrenamiento y límites está en
 [restauracion-barras.md](restauracion-barras.md). La prueba automatizada del modelo y de
 los tres perfiles reales del video de cámara está en `tests/test_restauracion_barras.py`;
-el lector conserva sus pruebas de QR, formato por usuario y consenso en
-`tests/test_escaneo_barras.py`.
+el lector conserva sus pruebas de QR y consenso en `tests/test_escaneo_barras.py`; la
+restricción del formato a administración y su valor por defecto están en
+`tests/test_codigos_generados.py`.
 
 ## Confirmación y verificación
 
