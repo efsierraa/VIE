@@ -61,9 +61,20 @@ cuando hay una dependencia real, no cuando hay prisa.
 
 ## Merge
 
-Solo el mantenedor (`@efsierraa`) aprueba o fusiona PRs. Un agente abre la PR, la deja
-lista y se detiene: no ejecuta `gh pr merge`, no aprueba ni activa auto-merge. Un PR de
-Dependabot sigue la misma regla: espera la aprobación del mantenedor y el CI.
+Solo el mantenedor (`@efsierraa`) aprueba PRs. Un agente no aprueba PRs ni activa
+auto-merge por iniciativa propia.
+
+Un agente puede ejecutar `gh pr merge` cuando el mantenedor aprobó la PR o pidió el merge
+de forma explícita y le autorizó usar sus credenciales. Antes de mergear, el agente verifica
+que:
+
+- los checks requeridos y Code Scanning estén en verde;
+- no queden hallazgos abiertos de OpenCodeReview;
+- en un stack, el merge respete el orden de abajo hacia arriba.
+
+Si falta alguna condición, el agente no mergea y lo dice. Un PR de Dependabot sigue la
+misma regla: espera la aprobación del mantenedor y el CI; con su autorización, el agente
+puede ejecutar el merge.
 
 ## Seguridad continua
 
