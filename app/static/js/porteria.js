@@ -433,6 +433,10 @@ function esNumeroFinitoZoom(valor) {
   return typeof valor === "number" && Number.isFinite(valor);
 }
 
+function nivelDigitalSuperaBase(nivel) {
+  return esNumeroFinitoZoom(nivel) && nivel > NIVEL_BASE_ZOOM_DIGITAL + EPS_ZOOM;
+}
+
 // El nivel base es el menor de la lista: calcularNivelesZoom siempre agrega
 // `base` y ordena, y el arreglo digital empieza en NIVEL_BASE_ZOOM_DIGITAL.
 function nivelSuperaBase(niveles, indice) {
@@ -507,11 +511,11 @@ function aplicarMejoraZoomCaja(caja, activa) {
 // expone su nivel para que los decodificadores recorten el mismo encuadre.
 function aplicarZoomDigitalCaja(caja, valor) {
   if (!caja) return;
-  const nivel = esNumeroFinitoZoom(valor) && valor > NIVEL_BASE_ZOOM_DIGITAL ? valor : NIVEL_BASE_ZOOM_DIGITAL;
+  const nivel = nivelDigitalSuperaBase(valor) ? valor : NIVEL_BASE_ZOOM_DIGITAL;
   if (caja.dataset.zoomModo === "digital"
     && Number(caja.dataset.zoomNivel) === nivel
     && caja.dataset.zoomNiveles === NIVELES_ZOOM_DIGITAL_TEXTO
-    && (caja.dataset.zoomMejora === "1") === (nivel > NIVEL_BASE_ZOOM_DIGITAL)) return;
+    && (caja.dataset.zoomMejora === "1") === nivelDigitalSuperaBase(nivel)) return;
   // En modo digital con 1× se conservan data-zoom-nivel y --zoom-digital en 1
   // para distinguir «digital en 1×» de «sin zoom» y no heredar una escala previa.
   // En digital el base es fijo (NIVEL_BASE_ZOOM_DIGITAL), por eso el criterio
@@ -520,7 +524,7 @@ function aplicarZoomDigitalCaja(caja, valor) {
   caja.dataset.zoomNivel = String(nivel);
   caja.dataset.zoomNiveles = NIVELES_ZOOM_DIGITAL_TEXTO;
   caja.style.setProperty("--zoom-digital", String(nivel));
-  aplicarMejoraZoomCaja(caja, nivel > NIVEL_BASE_ZOOM_DIGITAL);
+  aplicarMejoraZoomCaja(caja, nivelDigitalSuperaBase(nivel));
 }
 
 function limpiarZoomDigitalCaja(caja) {

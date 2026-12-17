@@ -237,7 +237,10 @@
   function decodificarSegmento(anchos, inicio, parada, codigoInicio, costoInicial, moduloBase, validarGeometria) {
     const simbolos = (parada - inicio) / 6;
     if (!Number.isInteger(simbolos) || simbolos < 3 || simbolos > MAX_SIMBOLOS) return null;
-    if (validarGeometria && desvioModulo(anchos, inicio, parada, moduloBase) > DESVIO_MODULO_MAXIMO) return null;
+    if (validarGeometria) {
+      const desvio = desvioModulo(anchos, inicio, parada, moduloBase);
+      if (desvio === DESVIO_MODULO_INVALIDO || desvio > DESVIO_MODULO_MAXIMO) return null;
+    }
     const candidatos = new Array(simbolos - 1);
     for (let i = 1; i < simbolos; i += 1) {
       const lista = candidatosSimbolo(anchos, inicio + i * 6);
@@ -416,11 +419,8 @@
     if (!origen || !destino || !Number.isInteger(ancho) || ancho <= 0) return;
     if (origen.length < ancho || destino.length < ancho) return;
     if (origen === destino) {
-      const copia = new Uint8Array(ancho);
-      for (let i = 0; i < ancho; i += 1) {
-        const valor = origen[i];
-        copia[i] = Number.isFinite(valor) ? Math.max(0, Math.min(255, Math.round(valor))) : 0;
-      }
+      const copia = new Float32Array(ancho);
+      for (let i = 0; i < ancho; i += 1) copia[i] = origen[i];
       realzarFila(copia, ancho, destino, fuerza);
       return;
     }
