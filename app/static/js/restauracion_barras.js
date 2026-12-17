@@ -17,6 +17,8 @@
 
   let modeloCargado = null;
   let promesaCarga = null;
+  let modelosCargados = null;
+  let promesaModelos = null;
 
   // Preferencia del dispositivo/navegador: la restauración experimental con IA
   // está activada por defecto y solo se desactiva con el valor explícito "0".
@@ -46,6 +48,8 @@
   }
 
   function liberarModelosCargados() {
+    // Suelta los cachés y desreferencia promesas en vuelo: si la preferencia
+    // sigue apagada no se guardan y, al reactivarla, se recarga desde cero.
     modeloCargado = null;
     modelosCargados = null;
     promesaCarga = null;
@@ -238,8 +242,6 @@
     return promesaCarga;
   }
 
-  let modelosCargados = null;
-  let promesaModelos = null;
   async function cargarModelos(opciones = {}) {
     if (!restauracionIaActiva()) {
       modelosCargados = null;

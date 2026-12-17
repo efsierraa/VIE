@@ -797,11 +797,12 @@
     function descartarEstadoRestauracion(liberarModelo = false) {
       // Descarta votos, observaciones y restaurador activo; si se desactiva la
       // preferencia, también suelta el modelo y el caché del módulo.
+      const habiaRestaurador = restauracion.restaurador !== null;
       const habiaEstado = restauracion.cuentas.size > 0
         || restauracion.observaciones.length > 0
         || restauracion.indiceLegacy !== 0
         || restauracion.indiceBanda !== 0
-        || restauracion.restaurador !== null;
+        || habiaRestaurador;
       if (habiaEstado) {
         restauracion.cuentas.clear();
         restauracion.observaciones = [];
@@ -811,7 +812,7 @@
       }
       const habiaModelo = restauracion.modelo
         || restauracion.modeloPrincipal
-        || restauracion.restaurador
+        || habiaRestaurador
         || restauracion.promesaModelo;
       if (liberarModelo && habiaModelo) {
         restauracion.modelo = null;
@@ -1039,7 +1040,12 @@
       if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) return resultadoRestauracionVacio();
       if (!restauracion.modelo) {
         const modelo = await cargarModeloRestauracion();
-        if (!modelo || estado.generacion !== generacion) return resultadoRestauracionVacio();
+        if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+        if (!modelo) {
+          return restauracionExperimentalActiva()
+            ? descartarEstadoRestauracion()
+            : descartarEstadoRestauracion(true);
+        }
         if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       }
       const ahora = Date.now();
