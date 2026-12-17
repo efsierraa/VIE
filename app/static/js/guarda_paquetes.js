@@ -360,6 +360,7 @@ function mensajeErrorCamara(err) {
   if (detalle.includes("NotReadableError")) return "Otra aplicación está usando la cámara.";
   if (detalle.includes("SecurityError")) return "La cámara requiere HTTPS o localhost.";
   if (detalle.includes("OverconstrainedError")) return "La cámara no admite la configuración solicitada.";
+  if (detalle.includes("lector QR")) return "No se pudo cargar el lector QR. Revisa tu conexión e inténtalo de nuevo.";
   return "No se pudo iniciar la cámara.";
 }
 
@@ -479,6 +480,7 @@ async function iniciarCamaraGuiaInterna() {
     );
     guiaStream = inicio.resultado;
     if (!guiaStream) throw new Error("No se pudo obtener el stream de la cámara");
+    const streamInicial = guiaStream;
     const avisoGuia = inicio.aviso;
     if (avisoGuia) mostrarAvisoCamara(avisoGuia);
     const video = document.createElement("video");
@@ -494,10 +496,12 @@ async function iniciarCamaraGuiaInterna() {
     activarZoomCamara("#reader-guia");
     mostrarControlesGuiaActivos();
     iniciarBucleGuia(video, detector);
-    promesaRestauracion.then((avisoRestauracion) => {
-      if (!avisoRestauracion || !guiaStream) return;
-      mostrarAvisoCamara([avisoRestauracion, avisoGuia].filter(Boolean).join(" "));
-    });
+    promesaRestauracion
+      .then((avisoRestauracion) => {
+        if (!avisoRestauracion || guiaStream !== streamInicial) return;
+        mostrarAvisoCamara([avisoRestauracion, avisoGuia].filter(Boolean).join(" "));
+      })
+      .catch((err) => console.error("aviso restauración:", err));
   } catch (err) {
     console.error("cámara de guía:", err);
     detenerCamaraGuia();

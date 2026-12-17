@@ -72,12 +72,15 @@ function guardarCamaraSeleccionada(deviceId) {
 // La restauración experimental con IA es también una preferencia del
 // dispositivo/navegador: comparte la clave con restauracion_barras.js.
 const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
+const RUTA_MODULO_RESTAURACION = "/static/js/restauracion_barras.js";
 const TEXTO_SCRIPT_NO_DISPONIBLE = "El script no quedó disponible";
-const MENSAJE_SCRIPT_NO_CARGADO = "No se pudo cargar ";
-const MENSAJE_SCRIPT_TIEMPO_AGOTADO = "Tiempo de espera agotado al cargar ";
+const MENSAJE_SCRIPT_NO_CARGADO = "No se pudo cargar el script";
+const MENSAJE_SCRIPT_TIEMPO_AGOTADO = "Tiempo de espera agotado al cargar el script";
 let promesaRestauracionBarras = null;
 let falloRestauracion = false;
 let textoRestauracionDesactivada = "";
+const estadoInicialRestauracion = document.getElementById("estado-restauracion");
+if (estadoInicialRestauracion) textoRestauracionDesactivada = estadoInicialRestauracion.textContent.trim();
 
 function apiRestauracionBarras() {
   const api = window.RestauracionBarras;
@@ -114,7 +117,7 @@ function urlModuloRestauracionValida(url) {
   try {
     const destino = new URL(url, window.location.origin);
     if (destino.origin !== window.location.origin) return "";
-    if (destino.pathname !== "/static/js/restauracion_barras.js") return "";
+    if (destino.pathname !== RUTA_MODULO_RESTAURACION) return "";
     return destino.pathname + destino.search;
   } catch (err) {
     return "";
@@ -152,8 +155,14 @@ function cargarScript(url, { integrity = "", crossOrigin = "", validar = null, e
       script.remove();
       resolver();
     };
-    script.onerror = () => fallar(MENSAJE_SCRIPT_NO_CARGADO + url);
-    temporizador = setTimeout(() => fallar(MENSAJE_SCRIPT_TIEMPO_AGOTADO + url), MS_CARGA_SCRIPT);
+    script.onerror = () => {
+      console.warn("No se pudo cargar script", url);
+      fallar(MENSAJE_SCRIPT_NO_CARGADO);
+    };
+    temporizador = setTimeout(() => {
+      console.warn("Tiempo de espera agotado al cargar script", url);
+      fallar(MENSAJE_SCRIPT_TIEMPO_AGOTADO);
+    }, MS_CARGA_SCRIPT);
     document.head.appendChild(script);
   });
 }
@@ -499,7 +508,8 @@ function cargarHtml5Qrcode() {
     errorInvalido: "El lector QR no quedó disponible",
   }).catch((err) => {
     promesaHtml5Qrcode = null;
-    throw err;
+    console.error("cargar lector QR:", err);
+    throw new Error("No se pudo cargar el lector QR");
   });
   return promesaHtml5Qrcode;
 }
@@ -870,8 +880,6 @@ function abrirConfiguracionCamara() {
 }
 
 function inicializarConfiguracionCamara() {
-  const estadoRestauracion = document.getElementById("estado-restauracion");
-  if (estadoRestauracion) textoRestauracionDesactivada = estadoRestauracion.textContent.trim();
   actualizarEstadoRestauracion();
   const dialogo = document.getElementById("dialogo-config-camara");
   if (dialogo) {
