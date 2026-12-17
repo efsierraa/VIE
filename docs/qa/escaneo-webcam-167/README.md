@@ -114,18 +114,18 @@ están en `ignored/research167/` (material de trabajo no rastreado).
 
 El formato solo lo elige una cuenta con rol `admin`: la sección **Formato de mis
 códigos** aparece en `/cuenta` con el selector para administración, con **Código de
-barras** marcado por defecto. Residentes y guardas ven la sección con el aviso de que sus
-códigos se emiten siempre como código de barras y sin radios ni botón; reciben `403` si
-envían `formato_codigo` a `PATCH /api/perfil`. La superadministración de plataforma ve el
-aviso de que no genera pases ni reclamos.
+barras** marcado por defecto. Residentes y guardas ven **Formato de los códigos** con el
+aviso de que sus códigos se emiten siempre como código de barras y sin radios ni botón;
+reciben `403` si envían `formato_codigo` a `PATCH /api/perfil`. Piscina y la
+superadministración de plataforma leen en esa sección que no generan pases ni reclamos.
 
 Comprobación en Chromium con la copia QA y el código actual:
 
-| Usuario | Sección **Formato de mis códigos** | Radios | Capturas |
+| Usuario | Sección de formato en `/cuenta` | Radios | Capturas |
 |---|---|---|---|
 | `admin_qa` | Selector visible | `qr` sin marcar, `barras` marcada | [`cuenta-formato-admin-390.png`](cuenta-formato-admin-390.png), [`cuenta-formato-admin-1100.png`](cuenta-formato-admin-1100.png) |
-| `guarda_qa` | Aviso de formato fijo | Ninguno | [`cuenta-sin-formato-guarda-390.png`](cuenta-sin-formato-guarda-390.png), [`cuenta-sin-formato-guarda-1100.png`](cuenta-sin-formato-guarda-1100.png) |
-| `residente_qa` | Aviso de formato fijo | Ninguno | [`cuenta-sin-formato-residente-390.png`](cuenta-sin-formato-residente-390.png) |
+| `guarda_qa` | **Formato de los códigos** con aviso de formato fijo | Ninguno | [`cuenta-sin-formato-guarda-390.png`](cuenta-sin-formato-guarda-390.png), [`cuenta-sin-formato-guarda-1100.png`](cuenta-sin-formato-guarda-1100.png) |
+| `residente_qa` | **Formato de los códigos** con aviso de formato fijo | Ninguno | [`cuenta-sin-formato-residente-390.png`](cuenta-sin-formato-residente-390.png) |
 
 La generación de códigos de barras para visitas y paquetes, la restricción del selector a
 administración, su decodificación con el lector propio y el rechazo de timestamps viejos o

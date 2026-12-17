@@ -1038,7 +1038,7 @@ def actualizar_perfil(
         user.email = nuevo_email
     if "formato_codigo" in data.model_fields_set:
         if user.role != "admin":
-            raise HTTPException(403, "Solo administración puede elegir el formato de los códigos")
+            raise HTTPException(403, "Solo la administración del conjunto puede elegir el formato de los códigos")
         formato = str(data.formato_codigo or "").strip().lower() or FORMATO_DEFECTO
         if not formato_codigo_valido(formato):
             raise HTTPException(400, "Formato de código no válido")

@@ -29,9 +29,9 @@
   </form>
   <p id="contacto-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   {% endif %}
-  <h2>Formato de mis códigos</h2>
   {% if user.role == "admin" %}
-  <p class="hint">Solo administración del conjunto puede elegir el formato de los pases de visita y de los códigos de reclamo de paquetes que genere, comparta o descargue; residentes, guardas y superadministración de plataforma no tienen esta opción. El valor predeterminado es el código de barras, que lleva el código corto con marca de tiempo y se lee con una webcam estándar. El QR lleva el token firmado. En paquetes, el código de barras es una alternativa válida para reclamar, aunque no es tan seguro como el QR: no lleva la firma del residente y no exonera al celador en una disputa. El QR de verificación en dos pasos no cambia.</p>
+  <h2>Formato de mis códigos</h2>
+  <p class="hint">Solo administración del conjunto puede elegir el formato de los pases de visita y de los códigos de reclamo de paquetes que genere, comparta o descargue; residentes, guardas, piscina y superadministración de plataforma no tienen esta opción. El valor predeterminado es el código de barras, que lleva el código corto con marca de tiempo y se lee con una webcam estándar. El QR lleva el token firmado. En paquetes, el código de barras es una alternativa válida para reclamar, aunque no es tan seguro como el QR: no lleva la firma del residente y no exonera al celador en una disputa. El QR de verificación en dos pasos no cambia.</p>
   {% set formato_actual = (user.formato_codigo or 'barras')|lower %}
   <form id="formato-form" class="form">
     <fieldset class="config-tipo-codigo">
@@ -42,9 +42,11 @@
     <button type="submit">Guardar formato</button>
   </form>
   <p id="formato-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
-  {% elif user.role == "superadmin" %}
-  <p class="hint">La superadministración de plataforma no genera pases ni reclamos; el formato de los códigos lo elige la administración de cada conjunto.</p>
+  {% elif user.role in ("superadmin", "piscina") %}
+  <h2>Formato de los códigos</h2>
+  <p class="hint">Esta cuenta no genera pases ni reclamos; el formato de los códigos lo elige la administración de cada conjunto.</p>
   {% else %}
+  <h2>Formato de los códigos</h2>
   <p class="hint">Los códigos que generes se emiten siempre como código de barras. Solo administración del conjunto puede elegir entre código de barras y QR.</p>
   {% endif %}
   <h2>Verificación en dos pasos</h2>
