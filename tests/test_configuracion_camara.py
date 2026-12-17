@@ -55,6 +55,7 @@ def test_escaneo_acepta_qr_y_barras_y_perfil_elige_formato(client):
     login(client, "admin1")
     cuenta = client.get("/cuenta").text
     assert 'id="formato-form"' in cuenta
+    assert 'class="config-opcion-bloque"' in cuenta
     assert 'name="formato-codigo" value="qr"' in cuenta
     assert 'name="formato-codigo" value="barras"' in cuenta
     cuenta_js = open("app/static/js/cuenta.js", encoding="utf-8").read()

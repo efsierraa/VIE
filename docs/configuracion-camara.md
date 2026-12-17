@@ -36,7 +36,9 @@ El diálogo **Configuración de cámara** (`#dialogo-config-camara`, en
   una cámara guardada que ya no está disponible.
 
 El cambio de cámara se aplica la próxima vez que se inicia una cámara; no reinicia un
-visor que ya esté abierto. El cambio de la restauración experimental se aplica en el
+visor que ya esté abierto. Si no hay cámara disponible o falla la enumeración, **Guardar**
+sigue habilitado cuando existe la casilla de restauración: aplica solo esa preferencia y
+no modifica `vie_camara_id`. El cambio de la restauración experimental se aplica en el
 siguiente intento de respaldo del lector, también en un visor abierto. Cuando la
 restauración está desactivada, `/guarda` y `/guarda/paquetes` muestran la línea
 `#estado-restauracion`: «Restauración experimental con IA desactivada: el lector usa solo
