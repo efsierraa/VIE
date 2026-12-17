@@ -98,13 +98,25 @@ function preferenciaRestauracionIaActiva() {
 
 // La librería de restauración pesa y está apagada por defecto: solo se descarga
 // al abrir la cámara con la preferencia activa o al abrir la configuración.
+function urlModuloRestauracionValida(url) {
+  if (!url || typeof url !== "string") return "";
+  try {
+    const destino = new URL(url, window.location.origin);
+    if (destino.origin !== window.location.origin) return "";
+    if (destino.pathname !== "/static/js/restauracion_barras.js") return "";
+    return destino.pathname + destino.search;
+  } catch (err) {
+    return "";
+  }
+}
+
 function cargarRestauracionBarras() {
   const api = apiRestauracionBarras();
   if (api) return Promise.resolve(api);
   if (promesaRestauracionBarras) return promesaRestauracionBarras;
   const estado = document.getElementById("estado-restauracion");
-  const url = estado ? estado.dataset.moduloRestauracion : "";
-  if (!url) return Promise.reject(new Error("Falta la URL del módulo de restauración"));
+  const url = urlModuloRestauracionValida(estado ? estado.dataset.moduloRestauracion : "");
+  if (!url) return Promise.reject(new Error("URL del módulo de restauración no válida"));
   promesaRestauracionBarras = new Promise((resolver, rechazar) => {
     const script = document.createElement("script");
     script.src = url;
@@ -171,7 +183,9 @@ function actualizarEstadoRestauracion() {
   estado.hidden = activa;
   if (activa) return;
   if (api) estado.textContent = api.TEXTO_RESTAURACION_DESACTIVADA;
-  else if (!estado.textContent.trim()) estado.textContent = TEXTO_RESTAURACION_NO_DISPONIBLE;
+  else if (falloRestauracion || !estado.textContent.trim()) {
+    estado.textContent = TEXTO_RESTAURACION_NO_DISPONIBLE;
+  }
 }
 
 function sincronizarConfigRestauracion() {

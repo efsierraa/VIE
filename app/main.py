@@ -789,11 +789,25 @@ class EstaticosConCache(StaticFiles):
     conservan un día. `sw.js` se revalida siempre para que el service worker nuevo
     llegue en la siguiente visita."""
 
+    @staticmethod
+    def _url_versionada(scope) -> bool:
+        """Solo `?v=<hash hexadecimal>` exacto recibe caché inmutable."""
+        for parte in scope.get("query_string", b"").split(b"&"):
+            clave, separador, valor = parte.partition(b"=")
+            if (
+                separador
+                and clave == b"v"
+                and 1 <= len(valor) <= 64
+                and all(c in b"0123456789abcdef" for c in valor)
+            ):
+                return True
+        return False
+
     def file_response(self, full_path, stat_result, scope, status_code=200):
         respuesta = super().file_response(full_path, stat_result, scope, status_code)
         if str(scope.get("path", "")).endswith("/sw.js"):
             respuesta.headers["Cache-Control"] = "no-cache"
-        elif b"v=" in scope.get("query_string", b""):
+        elif self._url_versionada(scope):
             respuesta.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         else:
             respuesta.headers["Cache-Control"] = "public, max-age=86400"
@@ -802,6 +816,9 @@ class EstaticosConCache(StaticFiles):
 
 app = FastAPI(title="VIE — Vigilancia de Ingresos y Egresos", lifespan=lifespan)
 # Comprime HTML, CSS, JS y JSON; los binarios y las imágenes ya comprimidas se excluyen.
+# Se registra antes de los @app.middleware para quedar como capa externa: comprime la
+# respuesta final, incluidos los estáticos, y conserva las cabeceras de seguridad y
+# X-Request-Id que añaden los middleware internos.
 app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
 app.mount("/static", EstaticosConCache(directory="app/static"), name="static")
 app.include_router(web.router)
