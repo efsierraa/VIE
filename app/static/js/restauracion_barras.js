@@ -841,9 +841,13 @@
     let normaRef = 0;
     for (let x = 0; x < detW; x += 1) { refHP[x] -= mediaRefSum; normaRef += refHP[x] * refHP[x]; }
     normaRef = Math.sqrt(normaRef) + 1e-9;
-    const acumulado = new Float64Array(W);
+    const roiX0 = Math.max(0, opciones.roiX0 ?? 0);
+    const roiX1 = Math.min(W - 1, opciones.roiX1 ?? (W - 1));
+    const anchoRoi = Math.max(1, roiX1 - roiX0);
+    const acumulado = new Float64Array(640);
     let usados = 0;
     const maxShift = Math.max(4, Math.round(24 * W / 640));
+    const indice = (x) => Math.max(0, Math.min(W - 1, x));
     for (let y = Math.max(0, yc - rf); y <= Math.min(H - 1, yc + rf); y += 1) {
       const off = y * W;
       const fila = new Float32Array(detW);
@@ -874,35 +878,102 @@
         const den = a - 2 * b + c;
         if (Math.abs(den) > 1e-9) shift += 0.5 * (a - c) / den;
       }
-      // Tomar la fila desplazada respecto de la referencia: 255 - gris (barras claras)
-      for (let x = 0; x < W; x += 1) {
-        const mx = x + shift;
+      // Muestrear la ROI (o el ancho completo) a 640 con la fila desplazada.
+      for (let x = 0; x < 640; x += 1) {
+        const mx = roiX0 + (x * anchoRoi) / 639 + shift;
         const i0 = Math.floor(mx);
         const frac = mx - i0;
-        const v0 = gris[off + Math.max(0, Math.min(W - 1, i0))];
-        const v1 = gris[off + Math.max(0, Math.min(W - 1, i0 + 1))];
+        const v0 = gris[off + indice(i0)];
+        const v1 = gris[off + indice(i0 + 1)];
         acumulado[x] += 255 - (v0 * (1 - frac) + v1 * frac);
       }
       usados += 1;
     }
-    if (!usados) {
-      for (let x = 0; x < W; x += 1) acumulado[x] = 255 - gris[offRef + x];
-      usados = 1;
-    }
     const perfil = new Float32Array(640);
-    if (W === 640) {
-      for (let x = 0; x < 640; x += 1) perfil[x] = acumulado[x] / usados;
-    } else {
+    if (!usados) {
       for (let x = 0; x < 640; x += 1) {
-        const mx = x * (W - 1) / 639;
+        const mx = roiX0 + (x * anchoRoi) / 639;
         const i0 = Math.floor(mx), frac = mx - i0;
-        const v0 = acumulado[i0] / usados, v1 = acumulado[Math.min(W - 1, i0 + 1)] / usados;
+        const v0 = 255 - gris[offRef + indice(i0)];
+        const v1 = 255 - gris[offRef + indice(i0 + 1)];
         perfil[x] = v0 * (1 - frac) + v1 * frac;
       }
+      return perfil;
     }
+    for (let x = 0; x < 640; x += 1) perfil[x] = acumulado[x] / usados;
     return perfil;
   }
 
+
+  // Mejora de cuadro en tiempo real para cámara: normaliza iluminación local
+  // (Retinex-lite), adapta el contraste por varianza local y aplica unsharp
+  // suave. Trabaja sobre el recorte reducido (640 px) para no cargar el video.
+  function mejorarCuadroGris(gris, W, H, opciones = {}) {
+    const L = W * H;
+    if (!L) return gris;
+    const S = W + 1;
+    const I = new Float64Array((H + 1) * S);
+    const I2 = new Float64Array((H + 1) * S);
+    for (let y = 0; y < H; y += 1) {
+      let rs = 0, rq = 0;
+      const off = y * W;
+      const prev = y * S;
+      const cur = (y + 1) * S;
+      for (let x = 0; x < W; x += 1) {
+        const v = gris[off + x];
+        rs += v; rq += v * v;
+        I[cur + x + 1] = I[prev + x + 1] + rs;
+        I2[cur + x + 1] = I2[prev + x + 1] + rq;
+      }
+    }
+    const radio = Math.max(6, Math.round((opciones.radio ?? 18) * W / 640));
+    const objetivo = opciones.objetivo ?? 22;
+    const fuerza = opciones.fuerza ?? 0.9;
+    const tmp = new Float32Array(L);
+    for (let y = 0; y < H; y += 1) {
+      const y0 = Math.max(0, y - radio), y1 = Math.min(H - 1, y + radio);
+      const r0 = y0 * S, r1 = (y1 + 1) * S;
+      for (let x = 0; x < W; x += 1) {
+        const x0 = Math.max(0, x - radio), x1 = Math.min(W - 1, x + radio);
+        const n = (x1 - x0 + 1) * (y1 - y0 + 1);
+        const suma = I[r1 + x1 + 1] - I[r0 + x1 + 1] - I[r1 + x0] + I[r0 + x0];
+        const suma2 = I2[r1 + x1 + 1] - I2[r0 + x1 + 1] - I2[r1 + x0] + I2[r0 + x0];
+        const media = suma / n;
+        const varianza = Math.max(0, suma2 / n - media * media);
+        const desvio = Math.sqrt(varianza);
+        const ganancia = Math.max(1, Math.min(2.4, objetivo / (desvio + 6)));
+        const diff = gris[y * W + x] - media;
+        tmp[y * W + x] = 128 + diff * ganancia * fuerza;
+      }
+    }
+    // Unsharp suave con núcleo 3x3 (caja) y estirado global por percentiles.
+    const hist = new Uint32Array(256);
+    const out = new Uint8Array(L);
+    for (let y = 0; y < H; y += 1) {
+      const yu = Math.max(0, y - 1) * W, yd = Math.min(H - 1, y + 1) * W, yc = y * W;
+      for (let x = 0; x < W; x += 1) {
+        const xl = Math.max(0, x - 1), xr = Math.min(W - 1, x + 1);
+        const media = (tmp[yu + xl] + tmp[yu + x] + tmp[yu + xr]
+          + tmp[yc + xl] + tmp[yc + x] + tmp[yc + xr]
+          + tmp[yd + xl] + tmp[yd + x] + tmp[yd + xr]) / 9;
+        const v = Math.max(0, Math.min(255, tmp[yc + x] + 0.45 * (tmp[yc + x] - media)));
+        out[yc + x] = Math.round(v);
+        hist[out[yc + x]] += 1;
+      }
+    }
+    const p2 = Math.floor(L * 0.02), p98 = Math.floor(L * 0.98);
+    let acc = 0, lo = 0, hi = 255;
+    for (let i = 0; i < 256; i += 1) { acc += hist[i]; if (acc >= p2) { lo = i; break; } }
+    acc = 0;
+    for (let i = 0; i < 256; i += 1) { acc += hist[i]; if (acc >= p98) { hi = i; break; } }
+    if (hi - lo > 24) {
+      const factor = 244 / (hi - lo);
+      for (let i = 0; i < L; i += 1) {
+        out[i] = Math.max(0, Math.min(255, Math.round((out[i] - lo) * factor + 6)));
+      }
+    }
+    return out;
+  }
 
   function reducirCuadroGris(gris, W, H, anchoObjetivo = 640) {
     if (W <= anchoObjetivo) return { datos: gris, ancho: W, alto: H };
@@ -969,6 +1040,7 @@
     perfilDeBanda,
     procesarCuadro,
     reducirCuadroGris,
+    mejorarCuadroGris,
     bandasConDesplazamiento,
     decodificarPerfilGram,
     decodificarLongitudAutomatica,

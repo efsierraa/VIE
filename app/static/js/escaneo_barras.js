@@ -686,43 +686,51 @@
         }
         const cuadroFuente = estado.cuadroAnalisis || estado.cuadro;
         const reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, 640);
-        const bandas = api.puntajeFilas(reducido.datos, reducido.ancho, reducido.alto);
-        if (!bandas.length) return null;
-        const maxLote = Math.min(bandas.length, BANDAS_POR_RESTAURACION);
-        const inicioBanda = maxLote ? (restauracion.indiceBanda % bandas.length) : 0;
-        const lote = [];
-        for (let k = 0; k < maxLote; k += 1) lote.push(bandas[(inicioBanda + k) % bandas.length]);
-        restauracion.indiceBanda = (restauracion.indiceBanda + 2) % bandas.length;
         const candidatos = new Map();
         const sueltos = [];
         const perfiles = [];
         const util = typeof window !== "undefined" && window.EscaneoBarras ? window.EscaneoBarras.utilidades : null;
         const validador = (texto) => /^[A-Za-z0-9-]{6,40}$/.test(texto);
-        for (const yc of lote) {
-          const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, { detX0: 0, detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * 0.78)) });
-          perfiles.push({ yc, perfil });
-          if (restauracion.modeloPrincipal && typeof api.restaurarPerfil === "function") {
-            const restaurado = api.restaurarPerfil(restauracion.modeloPrincipal, perfil);
-            if (util && typeof api.decodificarPerfilGram === "function") {
-              let blando = api.decodificarPerfilGram(restaurado, util, validador, { umbral: 0.075 });
-              if (typeof api.decodificarLongitudAutomatica === "function") {
-                const porLongitud = api.decodificarLongitudAutomatica(restaurado, util, validador, { umbral: 0.075 });
-                if (porLongitud && (!blando || porLongitud.resid < blando.resid)) blando = porLongitud;
-              }
-              if (blando && blando.texto && validador(blando.texto)) {
-                const datos = { texto: blando.texto, veces: 20, costo: blando.costo, resid: blando.resid };
-                if (blando.resid <= 0.048) {
-                  const previo = candidatos.get(blando.texto) || { texto: blando.texto, veces: 0, costo: Infinity };
-                  previo.veces += 20;
-                  previo.costo = Math.min(previo.costo, blando.costo);
-                  candidatos.set(blando.texto, previo);
-                } else if (blando.resid <= 0.075) {
-                  sueltos.push(datos);
+        const cuadrosBandas = [reducido.datos];
+        if (typeof api.mejorarCuadroGris === "function") {
+          cuadrosBandas.push(api.mejorarCuadroGris(reducido.datos, reducido.ancho, reducido.alto));
+        }
+        for (const cuadroBandas of cuadrosBandas) {
+          const bandas = api.puntajeFilas(cuadroBandas, reducido.ancho, reducido.alto);
+          if (!bandas.length) continue;
+          const maxLote = Math.min(bandas.length, BANDAS_POR_RESTAURACION);
+          const inicioBanda = maxLote ? (restauracion.indiceBanda % bandas.length) : 0;
+          const lote = [];
+          for (let k = 0; k < maxLote; k += 1) lote.push(bandas[(inicioBanda + k) % bandas.length]);
+          restauracion.indiceBanda = (restauracion.indiceBanda + 2) % bandas.length;
+          for (const yc of lote) {
+            const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, { detX0: 0, detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * 0.78)) });
+            perfiles.push({ yc, perfil });
+            if (restauracion.modeloPrincipal && typeof api.restaurarPerfil === "function") {
+              const restaurado = api.restaurarPerfil(restauracion.modeloPrincipal, perfil);
+              if (util && typeof api.decodificarPerfilGram === "function") {
+                let blando = api.decodificarPerfilGram(restaurado, util, validador, { umbral: 0.075 });
+                if (typeof api.decodificarLongitudAutomatica === "function") {
+                  const porLongitud = api.decodificarLongitudAutomatica(restaurado, util, validador, { umbral: 0.075 });
+                  if (porLongitud && (!blando || porLongitud.resid < blando.resid)) blando = porLongitud;
+                }
+                if (blando && blando.texto && validador(blando.texto)) {
+                  const datos = { texto: blando.texto, veces: 20, costo: blando.costo, resid: blando.resid };
+                  if (blando.resid <= 0.048) {
+                    const previo = candidatos.get(blando.texto) || { texto: blando.texto, veces: 0, costo: Infinity };
+                    previo.veces += 20;
+                    previo.costo = Math.min(previo.costo, blando.costo);
+                    candidatos.set(blando.texto, previo);
+                  } else if (blando.resid <= 0.075) {
+                    sueltos.push(datos);
+                  }
                 }
               }
             }
           }
+          if (candidatos.size || sueltos.length) break;
         }
+        if (!perfiles.length) return null;
         if (!candidatos.size && !sueltos.length && perfiles.length && restauracion.restaurador) {
           const elegido = perfiles[restauracion.indiceLegacy % perfiles.length];
           restauracion.indiceLegacy += 1;

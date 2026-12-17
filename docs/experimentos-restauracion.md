@@ -36,6 +36,7 @@ flowchart LR
   V11 --> V12[v12 · este commit]
   V12 --> V17[v17 · este commit]
   V17 --> V18[v18/v19 · dataset .8]
+  V18 --> V20[v20 · descartado]
   V18 --> PROD[Producción: base → v19 → v17 → v12 → v11 → v9]
   D1[Dataset .1 · 91 perfiles] --> V8
   D3[Dataset .3 · 254 perfiles] --> V9
@@ -43,6 +44,7 @@ flowchart LR
   D5[Dataset .5 · 482 perfiles · 17-31-53] --> V12
   D6[Dataset .6/.7 · 766 perfiles · 20-55-16] --> V17
   D7[Dataset .8 · 1003 perfiles · 22-07-31] --> V18
+  D8[Dataset .9 · 1186 perfiles · 22-33-30] --> V20
 ```
 
 La ruta rápida de producción usa v12 y candidatos soft de umbral ampliado para el
@@ -356,6 +358,36 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
 - **QA Chromium**: cuadros 40, 300 y 515 leídos en 2,22 s, 2,14 s y 3,87 s, verde y
   0 errores; regresión `17-08-34` 3/3 con verde y 0 errores.
 - **Decisión**: `keep` en producción.
+
+### E15. v20: video `22-33-30` y dataset `2026-12-16.9`; descartado
+
+- **Artefacto**: `ignored/research167_v11/modelo_restaurador_v20.pt` (no desplegado).
+- **Datos**: 183 perfiles nuevos de `22-33-30` (65/35/91 antes de guarda; 61/35/87
+  versionados) y total 1 186 reales (907 train / 144 val / 135 test); entrenamiento
+  desde v19 con perfiles de los tres videos nuevos + videos previos, 8 épocas,
+  lr 1.5e-4, 1 034 reales y sintéticos; validación con todos los `val`.
+- **Métricas**: mejor score 0.2642 (época 3), pero en el video nuevo la tercera guía
+  solo decodificó 3/72 en train con geometría verdadera, y la simulación de video no
+  leyó las guías 2/3; el modelo no superó a v19.
+- **Decisión**: descartado; el fallo queda registrado. El dataset se conserva con
+  la limitación documentada.
+
+### E16. Preproceso en tiempo real y fallback de bandas
+
+- **Commit**: el commit que añade `mejorarCuadroGris`, la búsqueda de respaldo en
+  bandas mejoradas y el dataset `.9`.
+- **Método**: iluminación local Retinex-lite por caja, ganancia adaptativa por
+  varianza local, unsharp 3×3 suave y estiramiento por percentiles; coste ~11–24 ms
+  por cuadro 640×480. Se usa para detectar bandas solo cuando la pasada sobre el
+  cuadro crudo no obtiene candidatos; los perfiles se siguen extrayendo del cuadro
+  original para no romper la distribución del restaurador.
+- **Medición**: sin fallback, la simulación del video `22-33-30` con v19 no leía la
+  segunda guía; con bandas mejoradas la segunda se leyó en 16 intentos y la regresión
+  del video `17-08-34` permaneció 3/3. La tercera guía sigue siendo el límite físico
+  en cuadros de ~1 px/módulo.
+- **Literatura**: `outputs/deep-research-restauracion-2026-12-17.md` actualizado con
+  CLAHE/Retinex, RRNet, baja luz móvil, unsharp y enfoque en tiempo real.
+- **Decisión**: `keep` como fallback y base para el futuro burst 1D.
 
 ### D0. Documentación y organización del dataset
 

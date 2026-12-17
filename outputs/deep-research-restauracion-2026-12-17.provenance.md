@@ -20,3 +20,14 @@
   10.1109/TPAMI.2019.2927311, 10.3390/electronics14071298,
   10.1109/ICIP46576.2022.9897371.
 - No se usó `public/123metro/eval` para entrenamiento.
+
+- arXiv:2003.10822 — https://arxiv.org/abs/2003.10822
+- arXiv:2604.16010 — https://arxiv.org/abs/2604.16010
+- arXiv:2601.01865 — https://arxiv.org/abs/2601.01865
+- arXiv:2507.19574 — https://arxiv.org/abs/2507.19574
+- arXiv:2507.01838 — https://arxiv.org/abs/2507.01838
+- arXiv:2512.02965 — https://arxiv.org/abs/2512.02965
+- arXiv:2512.21975 — https://arxiv.org/abs/2512.21975
+- arXiv:2408.07932 — https://arxiv.org/abs/2408.07932
+- arXiv:2501.09718 — https://arxiv.org/abs/2501.09718
+- arXiv:2510.12098 — https://arxiv.org/abs/2510.12098

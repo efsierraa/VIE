@@ -121,3 +121,18 @@ mantener el consenso por carácter. La tercera guía sigue siendo el caso limita
 (lectura en 10 intentos en simulación y 3,87 s en QA con cuadro favorable); el
 siguiente experimento recomendado por la literatura burst es registrar perfiles de
 varios cuadros con fase subpíxel y estimar la PSF antes de decodificar.
+
+
+## Actualización 2026-12-17 (2): preproceso en tiempo real
+
+Nuevas fuentes consultadas: Pre-processing Image using Brightening, CLAHE and
+Retinex (arXiv:2003.10822), IA-CLAHE (arXiv:2604.16010), RRNet (arXiv:2601.01865),
+Tuning adaptive gamma correction (arXiv:2507.19574), MobileIE (arXiv:2507.01838),
+UltraFast-LiNET (arXiv:2512.02965), RT-Focuser (arXiv:2512.21975), MobileMEF
+(arXiv:2408.07932) y FLOL (arXiv:2501.09718). Ideas aplicadas: normalización local
+de iluminación + contraste adaptativo + unsharp suave a 640×480 (11–24 ms), usando
+la versión mejorada como respaldo de detección de bandas y conservando el cuadro
+original para no alterar al restaurador. Las fuentes de IA-CLAHE y RRNet recuerdan
+que el preproceso debe ser adaptativo y barato; los modelos móviles de baja luz
+refuerzan que no conviene una red de realce pesada en el navegador. Resultados y
+límites están en `docs/experimentos-restauracion.md` (E15–E16).

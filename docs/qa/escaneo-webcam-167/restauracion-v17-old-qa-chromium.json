@@ -5,21 +5,21 @@
       "esperado": "48751783997",
       "leido": "48751783997",
       "verde": true,
-      "segundos": 3.37
+      "segundos": 2.25
     },
     {
       "frame": 140,
       "esperado": "JTC000272949224",
       "leido": "JTC000272949224",
       "verde": true,
-      "segundos": 4.61
+      "segundos": 2.37
     },
     {
       "frame": 294,
       "esperado": "JTC000282490061",
       "leido": "JTC000282490061",
       "verde": true,
-      "segundos": 2.66
+      "segundos": 2.2
     }
   ],
   "errores": []

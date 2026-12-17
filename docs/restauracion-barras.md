@@ -97,7 +97,7 @@ desenfoque fuerte y perfiles reales de los dos videos de cámara:
 - Sintéticos: `32 000` perfiles de la base original y `16 000` de la base fuerte
   (`sigma` hasta `8 px`, módulos de `0,95` a `3,6 px`, disco y movimiento mayores).
 - El dataset versionado vive en [`datasets/escaneo-guias/`](../datasets/escaneo-guias/README.md):
-  `1 003` perfiles reales curados de ocho videos con splits `754 train / 126 val / 123 test`,
+  `1 186` perfiles reales curados de nueve videos con splits `907 train / 144 val / 135 test`,
   `3` cuadros cámara de muestra, `128` perfiles sintéticos reproducibles y una muestra
   pública MIT con su manifiesto. El validador y las pruebas detectan cambios de hashes,
   fuga entre splits o una muestra sintética no reproducible.
@@ -356,3 +356,26 @@ cuadros 40, 300 y 515: `48751783997` en 2,22 s, `JTC000272949224` en 2,14 s y
 (`restauracion-v17-old-qa-chromium.json`) sigue en 3/3 con verde y 0 errores.
 El límite sigue siendo la lectura de la tercera guía en cuadros aislados: depende
 del consenso entre cuadros y la literatura de burst 1D queda como siguiente paso.
+
+
+### Video `2026-12-16 22-33-30.mp4` y preproceso en tiempo real (2026-12-17)
+
+El dataset `2026-12-16.9` añade **183 perfiles reales** del video (65 de primera
+guía, 35 de segunda y 91 de tercera antes de guarda; 61/35/87 en el split versionado)
+y llega a 1 186 perfiles. El video muestra la tercera guía más pequeña/desenfocada
+(módulos cercanos a 1 px en algunos cuadros), por lo que se añadió
+`mejorarCuadroGris` en `restauracion_barras.js`: normalización local de iluminación
+tipo Retinex-lite, contraste adaptativo por varianza local, suavizado/unsharp suave
+y estirado global por percentiles. En el intento de restauración se usan los
+perfiles del cuadro original; si la ruta cruda no produce candidatos, se repite la
+detección de bandas sobre el cuadro mejorado como respaldo. Esto evita cambiar la
+distribución de entrada del modelo cuando el cuadro original ya funciona (la prueba
+de regresión del video `17-08-34` y QA de `22-07-31` siguen 3/3).
+
+El modelo v20 entrenado con el dataset `.9` quedó descartado (no mejoró la lectura
+de la tercera guía en el video nuevo; la información de algunos cuadros está por
+debajo de lo recuperable con un solo perfil). La siguiente iteración debe combinar
+varios cuadros con registro subpíxel/PSF (burst 1D) y usar la mejora en tiempo real
+también para el visor de cámara. La velocidad medida de `mejorarCuadroGris` es
+~11–24 ms a 640×480 en JS puro. La revisión de literatura de preproceso está en
+`outputs/deep-research-restauracion-2026-12-17.md`.
