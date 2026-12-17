@@ -68,7 +68,7 @@ if (salidas.some((s) => !s.leido)) process.exit(1);
 
 def test_activos_del_modelo_presentes():
     assert (RAIZ / "app" / "static" / "js" / "restauracion_barras.js").is_file()
-    for nombre in ("modelo_restauracion", "modelo_restauracion_v11", "modelo_restauracion_v12"):
+    for nombre in ("modelo_restauracion", "modelo_restauracion_v11", "modelo_restauracion_v12", "modelo_restauracion_v17"):
         assert (RAIZ / "app" / "static" / f"{nombre}.json").is_file()
         assert (RAIZ / "app" / "static" / f"{nombre}.bin").stat().st_size > 100_000
 
@@ -103,6 +103,45 @@ def test_perfiles_reales_de_los_dos_videos_se_restauran_y_decodifican():
     assert resultado.returncode == 0, resultado.stderr + resultado.stdout
     salidas = json.loads(resultado.stdout.strip().splitlines()[-1])
     assert len(salidas) == 13 and all(salida["leido"] for salida in salidas)
+
+
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_perfiles_nuevos_v9_con_longitud_automatica():
+    resultado = subprocess.run(
+        ["node", "-e", r"""
+const fs = require("fs");
+global.window = {}; global.document = {};
+require("./app/static/js/escaneo_barras.js");
+const api = require("./app/static/js/restauracion_barras.js");
+const meta = JSON.parse(fs.readFileSync("app/static/modelo_restauracion_v17.json", "utf8"));
+const pesos = fs.readFileSync("app/static/modelo_restauracion_v17.bin");
+const buffer = pesos.buffer.slice(pesos.byteOffset, pesos.byteOffset + pesos.byteLength);
+const modelo = { meta, red: api._privado.leerPesos(meta, buffer) };
+const manifest = JSON.parse(fs.readFileSync("tests/fixtures/restauracion/perfiles_v9.json", "utf8"));
+const bruto = fs.readFileSync("tests/fixtures/restauracion/perfiles_v9.f32");
+const datos = new Float32Array(bruto.buffer.slice(bruto.byteOffset, bruto.byteOffset + bruto.byteLength));
+const util = window.EscaneoBarras.utilidades;
+const validador = (t) => /^[A-Za-z0-9-]{6,40}$/.test(t);
+const salidas = manifest.map((caso, i) => {
+  const perfil = datos.slice(i * 640, (i + 1) * 640);
+  const restaurado = api.restaurarPerfil(modelo, perfil);
+  const d = api.decodificarLongitudAutomatica(restaurado, util, validador, { umbral: 0.075 });
+  return { esperado: caso.texto, leido: d ? d.texto : null, ok: Boolean(d && d.texto === caso.texto) };
+});
+console.log(JSON.stringify(salidas));
+if (salidas.some((s) => !s.ok)) process.exit(1);
+"""],
+        cwd=RAIZ,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+    )
+    assert resultado.returncode == 0, resultado.stderr + resultado.stdout
+    salidas = json.loads(resultado.stdout.strip().splitlines()[-1])
+    assert len(salidas) == 3 and all(salida["ok"] for salida in salidas)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")

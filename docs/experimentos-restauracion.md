@@ -34,11 +34,13 @@ flowchart LR
   V9 --> V10[v10 · descartado]
   V9 --> V11[v11 · e8d2276]
   V11 --> V12[v12 · este commit]
-  V12 --> PROD[Producción: base → v12 → v11 → v9]
+  V12 --> V17[v17 · este commit]
+  V17 --> PROD[Producción: base → v17 → v12 → v11 → v9]
   D1[Dataset .1 · 91 perfiles] --> V8
   D3[Dataset .3 · 254 perfiles] --> V9
   D4[Dataset .4 · 345 perfiles] --> V11
   D5[Dataset .5 · 482 perfiles · 17-31-53] --> V12
+  D6[Dataset .6/.7 · 766 perfiles · 20-55-16] --> V17
 ```
 
 La ruta rápida de producción usa v12 y candidatos soft de umbral ampliado para el
@@ -265,6 +267,63 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
 - **Decisión**: experimento `bloqueado` para uso general; no se afirma lectura
   universal. Los datos y scripts quedan como pista para un futuro alineador con
   geometría de plantillas de start/stop.
+
+### E9. v15: video 20-55-16 con split temporal contiguo
+
+- **Artefacto**: `ignored/restauracion_proto/modelo_restaurador_v15.pt` (no versionado en app).
+- **Datos**: dataset `2026-12-16.6` (482 previos + 299 perfiles del video nuevo,
+  split contiguo 70/15/15); 540 train / 118 val / 16 épocas, lr 3e-4; iniciado en v12.
+- **Métricas**: mejor score 0.3098 (val real 0.4505, acc 0.8181; sintética 0.1691,
+  acc 0.9436); en el video nuevo la guía1 entrenaba pero val/test generalizaba mal
+  (guía3 0/23 exactas por cuadro en val/test). En votación por frames del video, la
+  guía2 mejoró de 0 a 11–12/24 y la guía3 quedó 0/23.
+- **Decisión**: descartado como checkpoint productivo; sirvió para diagnosticar el
+  cambio de dominio entre cuadros lejanos y cercanos.
+
+### E10. v16: bloques temporales de 8 perfiles con guarda
+
+- **Artefacto**: `ignored/restauracion_proto/modelo_restaurador_v16.pt` (no
+  desplegado en app).
+- **Datos**: `2026-12-16.7`, splits por bloques alternos de 8 perfiles con eliminación
+  de vecinos inmediatos entre splits; 560 train / 102 val; v16 ep1 (mejor validación)
+  y ep5 (más lectura en entrenamiento).
+- **Métricas**: mejor score 0.3000 (val real 0.4309, acc 0.8323; sintética 0.1692,
+  acc 0.9433). Guía1 val 12/17 exactas; guía2 train 28/65 y test 1/6; guía3
+  train 3/61 (ep1) / 20/61 (ep5); el resto de la cadena no generalizaba aún a la
+  guía3.
+- **Decisión**: base para v17; no se usa en producción.
+
+### E11. v17: entrenamiento con todos los perfiles del video nuevo
+
+- **Commit**: el commit que añade `modelo_restauracion_v17.{json,bin}`, dataset `.7`,
+  `decodificarLongitudAutomatica` y consenso ampliado.
+- **Datos**: 614 reales de entrenamiento (todos los perfiles nuevos + train de videos
+  previos), validación en 73 perfiles de videos viejos + 4 000 sintéticos; 32 000 +
+  16 000 sintéticos y 48 copias de augmentation por real; inicializado desde v16 ep5,
+  16 épocas, lr 3e-4.
+- **Métricas**: mejor validación vieja+sintética 0.3133 en época 1; guía1 val/test
+  exactas 12/17 y 6/13; guía2 test 1/6; guía3 val/test 2/6 y 3/6 exactas (antes 0/23).
+  En votación de todos los frames del video: votos de caracteres exactos en las tres
+  guías con ratio 0.89–1.0 usando candidatos de residuo ≤ 0.06.
+- **Decisión**: `keep` como modelo principal.
+
+### E12. Longitud automática, bandas rotatorias y consenso
+
+- **Commit**: el mismo commit de v17.
+- **Cambios**: `decodificarLongitudAutomatica` usa `costeInicio` + `costoParada` para
+  elegir la longitud probable (159/281 top1, 151 exactos en el test offline); umbral
+  de banda relativo 0.985 (recuerdo top4 269/284 vs 255/284); ventana rotatoria de 4
+  bandas sobre 6; consenso por carácter con candidatos de residuo ≤ 0.075 y ventana
+  de 14 s.
+- **Simulación de video** (`autoresearch.sh`, stride 10): guía1 leída en 3 intentos,
+  guía2 en 4, guía3 en 10; `wrongFirst=null`.
+- **QA Chromium**: cuadros 0, 271 y 442 leídos en 3,78 s, 3,99 s y 2,32 s, verde y 0
+  errores (`docs/qa/escaneo-webcam-167/restauracion-v13-qa-chromium.json`).
+- **Literatura**: ver `outputs/deep-research-restauracion-2026-12-17.md` y su
+  `.provenance.md`; inspirado en burst/multi-frame SR, edge-guided restoration y
+  decodificación secuencial.
+- **Decisión**: `keep`; siguiente límite es el burst 1D con registro subpíxel de
+  perfiles y PSF estimada por cuadro.
 
 ### D0. Documentación y organización del dataset
 

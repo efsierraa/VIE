@@ -192,6 +192,7 @@
     if (promesaModelos) return promesaModelos;
     const urls = opciones.urls || [
       { urlMeta: "/static/modelo_restauracion.json", urlBin: "/static/modelo_restauracion.bin" },
+      { urlMeta: "/static/modelo_restauracion_v17.json", urlBin: "/static/modelo_restauracion_v17.bin" },
       { urlMeta: "/static/modelo_restauracion_v12.json", urlBin: "/static/modelo_restauracion_v12.bin" },
       { urlMeta: "/static/modelo_restauracion_v11.json", urlBin: "/static/modelo_restauracion_v11.bin" },
       { urlMeta: "/static/modelo_restauracion_v9.json", urlBin: "/static/modelo_restauracion_v9.bin" },
@@ -332,9 +333,9 @@
     return { costes };
   }
 
-  function costoParada(r, xst, w, bitsParada) {
+  function costoParada(r, xst, w, bitsParada, sigma = SIGMA_BASE_LECTURA) {
     const L = 13;
-    const base = tablaCostesSimbolo(r, xst, w, L, null);
+    const base = tablaCostesSimbolo(r, xst, w, L, null, sigma);
     if (!base) return Infinity;
     let lineal = 0;
     let cuadratico = 0;
@@ -346,8 +347,8 @@
     return base.obs2 - 2 * lineal + cuadratico;
   }
 
-  function costoSlot(r, xst, w, bitsLista) {
-    const tabla = tablaCostesSimbolo(r, xst, w, 11, bitsLista);
+  function costoSlot(r, xst, w, bitsLista, sigma = SIGMA_BASE_LECTURA) {
+    const tabla = tablaCostesSimbolo(r, xst, w, 11, bitsLista, sigma);
     return tabla ? tabla.costes : null;
   }
 
@@ -364,14 +365,15 @@
     if (!(w > 0.5) || !(nData >= 1)) return null;
     const totalMods = 11 * (nData + 2) + 13;
     if (x0 < -1 || x0 + totalMods * w > r.length + 3) return null;
+    const sigma = opciones.sigma ?? SIGMA_BASE_LECTURA;
     const tablas = [];
     for (let j = 0; j < nData + 2; j += 1) {
       const xst = x0 + j * 11 * w;
-      const t = costoSlot(r, xst, w, bits.simbolos);
+      const t = costoSlot(r, xst, w, bits.simbolos, sigma);
       if (!t) return null;
       tablas.push(t);
     }
-    const stopCost = costoParada(r, x0 + (nData + 2) * 11 * w, w, bits.parada);
+    const stopCost = costoParada(r, x0 + (nData + 2) * 11 * w, w, bits.parada, sigma);
     if (!isFinite(stopCost)) return null;
     const simbolos = opciones.simbolos || null;
     const inicios = opciones.inicios || [103, 104, 105];
@@ -622,15 +624,47 @@
       }
       return encontrado;
     };
-    let mejor = intentar({ simbolos: bits.guia, inicios: [104] });
+    const extraDp = opciones.sigma ? { sigma: opciones.sigma } : {};
+    let mejor = intentar({ simbolos: bits.guia, inicios: [104], ...extraDp });
     if (!mejor || mejor.resid > umbral) {
-      const general = intentar({});
+      const general = intentar({ ...extraDp });
       if (general && (!mejor || general.resid < mejor.resid)) mejor = general;
     }
     if (!mejor) return null;
     // Un texto soft solo se acepta si la reconstrucción es muy buena.
     if (mejor.resid > umbral) return null;
     return mejor;
+  }
+
+  // Estima la longitud probable del código usando los patrones de inicio y
+  // parada, y decodifica el perfil con la geometría ya estimada. Sirve para
+  // etiquetas muy borrosas donde el estimador de fases confunde la longitud.
+  function decodificarLongitudAutomatica(restaurado, api, validador, opciones = {}) {
+    const bits = bitsCode128(api);
+    if (!bits) return null;
+    const geom = estimarGeometrias(restaurado, bits, opciones.candidatosN || 2);
+    if (!geom) return null;
+    const x0 = geom.x0, w = geom.w;
+    const ci = costeInicio(restaurado, x0, w, bits);
+    if (!isFinite(ci)) return null;
+    const maxN = opciones.maxLargo || 45;
+    let mejorLargo = 0;
+    let mejorCoste = Infinity;
+    for (let nData = 3; nData <= maxN; nData += 1) {
+      const xstop = x0 + 11 * (nData + 2) * w;
+      const N = 11 * (nData + 2) + 13;
+      if (x0 + N * w > restaurado.length + 3) break;
+      const cp = costoParada(restaurado, xstop, w, bits.parada);
+      if (!isFinite(cp)) continue;
+      const coste = ci / (11 * w) + cp / (13 * w);
+      if (coste < mejorCoste) { mejorCoste = coste; mejorLargo = nData; }
+    }
+    if (!mejorLargo) return null;
+    const res = decodificarPerfilGram(restaurado, api, validador, {
+      ...opciones, largo: mejorLargo,
+    });
+    if (!res) return null;
+    return { ...res, largo: mejorLargo };
   }
 
   function crearRestaurador(modelo) {
@@ -760,7 +794,7 @@
       const base = suavizarBox(suaveFila, x1, radio);
       let anterior = false, tr = 0;
       for (let x = 0; x < x1; x += 1) {
-        const oscuro = suaveFila[x] < base[x] * 0.98;
+        const oscuro = suaveFila[x] < base[x] * 0.985;
         if (x > 0 && oscuro !== anterior) tr += 1;
         anterior = oscuro;
       }
@@ -936,6 +970,7 @@
     reducirCuadroGris,
     bandasConDesplazamiento,
     decodificarPerfilGram,
+    decodificarLongitudAutomatica,
     estimarGeometrias,
     _privado: { leerPesos, erf, geluEnSitio, conv1d, maxPool2, up2, concatenar, bitsCode128, decodificarConGeometria, costeInicio, costoParada },
   };

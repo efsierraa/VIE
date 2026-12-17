@@ -347,3 +347,14 @@ los tres con indicador verde y 0 errores de consola. Evidencia:
 `restauracion-v12-guia-frame80-390.png`, `restauracion-v12-guia-frame280-390.png`,
 `restauracion-v12-guia-frame456-390.png`. La lectura de cuadros aislados muy borrosos
 de la segunda y tercera guía sigue dependiendo del consenso entre cuadros.
+
+
+## Video `2026-12-16 20-55-16.mp4` (modelo v17, 2026-12-17)
+
+Con v17, longitud automática, bandas rotatorias y consenso por carácter, QA Chromium
+sobre los cuadros 0, 271 y 442: `48751783997` en 3,78 s, `JTC000272949224` en 3,99 s y
+`JTC000282490061` en 2,32 s, todos con indicador verde y 0 errores. Evidencia:
+`restauracion-v13-qa-chromium.json` y capturas `restauracion-v13-guia-frame{0,271,442}-390.png`.
+La simulación de video cada 1 s (`ignored/research167_v9/autoresearch.sh`) lee las tres
+guías en 3, 4 y 10 intentos sin lecturas incorrectas previas. El desenfoque extremo de
+un cuadro aislado sigue dependiendo del consenso temporal.

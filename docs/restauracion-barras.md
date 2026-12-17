@@ -50,7 +50,8 @@ de Code128 B en la misma rejilla.
 | Archivo | Papel |
 |---|---|
 | `app/static/modelo_restauracion.json` / `.bin` | Modelo base de 517 009 pesos; resuelve los tres casos del video anterior |
-| `app/static/modelo_restauracion_v12.json` / `.bin` | Modelo entrenado con el dataset `2026-12-16.5` y el video `17-31-53`; se prueba primero en la ruta rápida de restauración |
+| `app/static/modelo_restauracion_v17.json` / `.bin` | Modelo del dataset `2026-12-16.7` con los perfiles de `20-55-16`; primera pasada de la ruta rápida |
+| `app/static/modelo_restauracion_v12.json` / `.bin` | Modelo del video `17-31-53`; se conserva como respaldo de la secuencia |
 | `app/static/modelo_restauracion_v11.json` / `.bin` | Modelo para la webcam de escritorio (video `17-08-34`), se conserva como respaldo de la secuencia |
 | `app/static/modelo_restauracion_v9.json` / `.bin` | Modelo intermedio de respaldo para videos anteriores; se prueba después de v11 y antes del modelo base |
 | `app/static/js/restauracion_barras.js` | Inferencia 1D, extracción de perfiles por banda, reducción de cuadros y API pública |
@@ -95,7 +96,7 @@ desenfoque fuerte y perfiles reales de los dos videos de cámara:
 - Sintéticos: `32 000` perfiles de la base original y `16 000` de la base fuerte
   (`sigma` hasta `8 px`, módulos de `0,95` a `3,6 px`, disco y movimiento mayores).
 - El dataset versionado vive en [`datasets/escaneo-guias/`](../datasets/escaneo-guias/README.md):
-  `482` perfiles reales curados de seis videos con splits `330 train / 73 val / 79 test`,
+  `766` perfiles reales curados de siete videos con splits `560 train / 102 val / 104 test`,
   `3` cuadros cámara de muestra, `128` perfiles sintéticos reproducibles y una muestra
   pública MIT con su manifiesto. El validador y las pruebas detectan cambios de hashes,
   fuga entre splits o una muestra sintética no reproducible.
@@ -307,3 +308,31 @@ Las capturas están en `restauracion-v12-guia-frame80-390.png`,
 El límite conocido es que cuadros aislados muy degradados de la segunda/tercera guía
 siguen dependiendo del consenso temporal; no se declara lectura universal cuadro a
 cuadro.
+
+
+### Video `2026-12-16 20-55-16.mp4` (modelo v17, 2026-12-17)
+
+El video de 53,38 s contiene las tres guías; la primera etiqueta tiene perfiles más
+nítidos y las guías segunda y tercera están desenfocadas en casi todos los cuadros
+(`sigma/w` ≈ 2–3), por lo que un lector de un solo cuadro puede alucinar cadenas
+Code128 incorrectas. El dataset `2026-12-16.7` añade **284 perfiles reales** del video
+y el modelo v17 se entrenó con perfiles nuevos, videos previos y sintéticos. El lector
+combina:
+
+- bandas con umbral relativo `0.985` y ventana rotatoria sobre las 6 mejores;
+- modelo v17 con restauración 1D por banda;
+- `decodificarLongitudAutomatica`, que elige la longitud probable con los patrones de
+  inicio y parada y luego decodifica con el DP soft;
+- consenso por carácter entre cuadros con residuo ≤ `0.075` (mayoría estricta, soporte
+  ≥ 2, ratio ≥ `0.72`), y `VIGENCIA_CONSENSO_MS = 14000`;
+- respaldo secuencial base → v17 → v12 → v11 → v9.
+
+En simulación de video cada 1 s (`autoresearch.sh`), las guías se leen en 3, 4 y 10
+intentos respectivamente, sin lecturas incorrectas previas. QA Chromium con los cuadros
+0, 271 y 442 (`restauracion-v13-qa-chromium.json`): `48751783997` en 3,78 s,
+`JTC000272949224` en 3,99 s y `JTC000282490061` en 2,32 s, con verde y 0 errores.
+La literatura que guía esta iteración está en
+[`outputs/deep-research-restauracion-2026-12-17.md`](../outputs/deep-research-restauracion-2026-12-17.md).
+El límite conocido es que el desenfoque extremo de un cuadro aislado no se recupera
+sin consenso temporal; el siguiente paso es un burst 1D con registro subpíxel de
+perfiles antes de decodificar.

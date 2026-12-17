@@ -502,10 +502,11 @@
   // depender de la velocidad del equipo ni volver intermitente la lectura.
   const MAX_BINARIZACIONES_PASADA = 1400;
   // Restauración 1D como respaldo cuando la binarización normal no lee.
-  const INTERVALO_RESTAURACION_MS = 900;
+  const INTERVALO_RESTAURACION_MS = 400;
   const BANDAS_POR_RESTAURACION = 4;
   const FRAMES_CONSENSO_RESTAURACION = 2;
   const VIGENCIA_RESTAURACION_MS = 8000;
+  const VIGENCIA_CONSENSO_MS = 14000;
 
   // Las pasadas verticales (columnas) cubren guías giradas 90°; se intentan
   // después de las horizontales para no gastar el presupuesto en el caso común.
@@ -582,6 +583,8 @@
       enCurso: false,
       ultimoIntento: 0,
       indiceBanda: 0,
+      indiceLegacy: 0,
+      modeloPrincipal: null,
       verdeHasta: 0,
       cuentas: new Map(),
       observaciones: [],
@@ -603,7 +606,7 @@
       restauracion.promesaModelo = carga
         .then((modelos) => {
           restauracion.modelo = modelos;
-          restauracion.modeloV12 = Array.isArray(modelos) ? (modelos[1] || modelos[0]) : modelos;
+          restauracion.modeloPrincipal = Array.isArray(modelos) ? (modelos[1] || modelos[0]) : modelos;
           return modelos;
         })
         .catch((err) => { console.error("cargar modelo de restauración:", err); restauracion.promesaModelo = null; return null; });
@@ -611,7 +614,7 @@
     }
 
     function consensoCaracteres(ahora) {
-      const vigencia = VIGENCIA_RESTAURACION_MS;
+      const vigencia = VIGENCIA_CONSENSO_MS;
       restauracion.observaciones = restauracion.observaciones.filter((o) => ahora - o.tiempo <= vigencia);
       const porLargo = new Map();
       for (const obs of restauracion.observaciones) {
@@ -685,7 +688,11 @@
         const reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, 640);
         const bandas = api.puntajeFilas(reducido.datos, reducido.ancho, reducido.alto);
         if (!bandas.length) return null;
-        const lote = bandas.slice(0, BANDAS_POR_RESTAURACION);
+        const maxLote = Math.min(bandas.length, BANDAS_POR_RESTAURACION);
+        const inicioBanda = maxLote ? (restauracion.indiceBanda % bandas.length) : 0;
+        const lote = [];
+        for (let k = 0; k < maxLote; k += 1) lote.push(bandas[(inicioBanda + k) % bandas.length]);
+        restauracion.indiceBanda = (restauracion.indiceBanda + 2) % bandas.length;
         const candidatos = new Map();
         const sueltos = [];
         const perfiles = [];
@@ -694,10 +701,14 @@
         for (const yc of lote) {
           const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, { detX0: 0, detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * 0.78)) });
           perfiles.push({ yc, perfil });
-          if (restauracion.modeloV12 && typeof api.restaurarPerfil === "function") {
-            const restaurado = api.restaurarPerfil(restauracion.modeloV12, perfil);
+          if (restauracion.modeloPrincipal && typeof api.restaurarPerfil === "function") {
+            const restaurado = api.restaurarPerfil(restauracion.modeloPrincipal, perfil);
             if (util && typeof api.decodificarPerfilGram === "function") {
-              const blando = api.decodificarPerfilGram(restaurado, util, validador, { umbral: 0.075 });
+              let blando = api.decodificarPerfilGram(restaurado, util, validador, { umbral: 0.075 });
+              if (typeof api.decodificarLongitudAutomatica === "function") {
+                const porLongitud = api.decodificarLongitudAutomatica(restaurado, util, validador, { umbral: 0.075 });
+                if (porLongitud && (!blando || porLongitud.resid < blando.resid)) blando = porLongitud;
+              }
               if (blando && blando.texto && validador(blando.texto)) {
                 const datos = { texto: blando.texto, veces: 20, costo: blando.costo, resid: blando.resid };
                 if (blando.resid <= 0.048) {
@@ -705,14 +716,14 @@
                   previo.veces += 20;
                   previo.costo = Math.min(previo.costo, blando.costo);
                   candidatos.set(blando.texto, previo);
-                } else {
+                } else if (blando.resid <= 0.075) {
                   sueltos.push(datos);
                 }
               }
             }
           }
         }
-        if (!candidatos.size && perfiles.length && restauracion.restaurador) {
+        if (!candidatos.size && !sueltos.length && perfiles.length && restauracion.restaurador) {
           const elegido = perfiles[restauracion.indiceLegacy % perfiles.length];
           restauracion.indiceLegacy += 1;
           const salida = restauracion.restaurador.cargarPerfil(elegido.perfil);
@@ -741,7 +752,7 @@
         if (candidatos.size) {
           restauracion.observaciones.push({ tiempo: ahora, candidatos: Array.from(candidatos.values()) });
         }
-        while (restauracion.observaciones.length > 60) restauracion.observaciones.shift();
+        while (restauracion.observaciones.length > 160) restauracion.observaciones.shift();
         const orden = Array.from(restauracion.cuentas.values()).sort((a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo);
         const mejor = orden[0];
         if (
@@ -796,6 +807,7 @@
       restauracion.observaciones = [];
       restauracion.verdeHasta = 0;
       restauracion.indiceLegacy = 0;
+      restauracion.indiceBanda = 0;
       soltarCuadro();
     }
 
