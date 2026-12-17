@@ -21,14 +21,14 @@ El diálogo **Configuración de cámara** (`#dialogo-config-camara`, en
 - **Cámara para escanear**: **Automática (la que elija el navegador)** o una de las
   cámaras de video disponibles. Se guarda en `localStorage` con la clave `vie_camara_id`
   y solo contiene el `deviceId` elegido.
-- **Restauración experimental con IA**: casilla activada por defecto. Se guarda en
+- **Restauración experimental con IA**: casilla desactivada por defecto. Se guarda en
   `localStorage` con la clave `vie_restauracion_ia` (`"1"` activada, `"0"`
-  desactivada). La preferencia es del dispositivo y se aplica a los visores de `/guarda` y
-  `/guarda/paquetes`. Si se desactiva, el lector no solicita
-  `modelo_restauracion*.json/.bin`, no ejecuta la red neuronal y no crea votos ni consenso
-  de restauración; el lector Code128, las pasadas de imagen y `mejorarCuadroGris` siguen
-  disponibles. Al activarla se conserva la ruta actual de restauración, respaldo y
-  consenso temporal.
+  desactivada; si la clave no existe, está desactivada). La preferencia es del dispositivo
+  y se aplica a los visores de `/guarda` y `/guarda/paquetes`. Mientras está desactivada,
+  el lector no solicita `modelo_restauracion*.json/.bin`, no ejecuta la red neuronal y no
+  crea votos ni consenso de restauración; el lector Code128, las pasadas de imagen y
+  `mejorarCuadroGris` siguen disponibles. Al activarla se conserva la ruta actual de
+  restauración, respaldo y consenso temporal.
 - El botón **Permitir cámara**, visible cuando el navegador todavía no entrega nombres o
   identificadores de dispositivos.
 - Los botones **Cancelar** y **Guardar**.

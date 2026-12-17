@@ -145,7 +145,7 @@ if (salidas.some((s) => !s.ok)) process.exit(1);
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
-def test_preferencia_restauracion_ia_por_defecto_y_bloqueo_de_modelos():
+def test_preferencia_restauracion_ia_desactivada_por_defecto_y_bloqueo_de_modelos():
     script = r"""
 global.window = {}; global.document = {};
 const store = new Map();
@@ -181,7 +181,7 @@ const api = require("./app/static/js/restauracion_barras.js");
     )
     assert resultado.returncode == 0, resultado.stderr
     datos = json.loads(resultado.stdout.strip().splitlines()[-1])
-    assert datos["inicial"] is True
+    assert datos["inicial"] is False
     assert datos["guardadoOff"] is True
     assert datos["valorOff"] == "0"
     assert datos["apagada"] is False

@@ -280,7 +280,7 @@ lector.liberar();
   `porteria.js`).
 
 - La restauración experimental se controla con la preferencia del dispositivo
-  `vie_restauracion_ia` (`"0"` desactivada; ausente o `"1"` activada). El lector lee la
+  `vie_restauracion_ia` (`"1"` activada; `"0"` o ausente desactivada). El lector lee la
   preferencia en cada intento de respaldo; si está desactivada devuelve sin leer ni
   cargar modelos y vacía las cuentas y observaciones de restauración. Las funciones
   `RestauracionBarras.cargarModelo()` y `cargarModelos()` también devuelven `null` sin

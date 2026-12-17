@@ -22,16 +22,16 @@
   let generacionModelos = 0;
 
   // Preferencia del dispositivo/navegador: la restauración experimental con IA
-  // está activada por defecto y solo se desactiva con el valor explícito "0".
+  // está desactivada por defecto y solo se activa con el valor explícito "1".
   const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
   const TEXTO_RESTAURACION_DESACTIVADA = "Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.";
 
   function restauracionIaActiva() {
     try {
-      if (typeof localStorage === "undefined") return true;
-      return localStorage.getItem(CLAVE_RESTAURACION_IA) !== "0";
+      if (typeof localStorage === "undefined") return false;
+      return localStorage.getItem(CLAVE_RESTAURACION_IA) === "1";
     } catch (err) {
-      return true;
+      return false;
     }
   }
 

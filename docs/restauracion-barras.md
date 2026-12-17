@@ -16,11 +16,12 @@ el navegador. El archivo de pesos pesa unos 2 MB y se carga una sola vez por pá
 
 La restauración con IA es experimental y se puede desactivar en **Configuración de
 cámara** (`#dialogo-config-camara`), en el menú flotante de `/guarda` y
-`/guarda/paquetes`. La casilla **Restauración experimental con IA** está activada por
+`/guarda/paquetes`. La casilla **Restauración experimental con IA** está desactivada por
 defecto; la preferencia es del dispositivo y del navegador, se guarda en `localStorage`
-con la clave `vie_restauracion_ia` (`"1"` activada, `"0"` desactivada) y se aplica a los
-tres visores. `RestauracionBarras.restauracionIaActiva()` y `guardarRestauracionIa()`
-leen y escriben esa preferencia.
+con la clave `vie_restauracion_ia` (`"1"` activada, `"0"` desactivada; ausente equivale a
+desactivada) y se aplica a los tres visores.
+`RestauracionBarras.restauracionIaActiva()` y `guardarRestauracionIa()` leen y escriben
+esa preferencia.
 
 Cuando está desactivada:
 

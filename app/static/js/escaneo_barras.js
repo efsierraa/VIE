@@ -664,9 +664,9 @@
   function restauracionExperimentalActiva() {
     const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
     if (api && typeof api.restauracionIaActiva === "function") return api.restauracionIaActiva();
-    // Mismo valor por defecto que el módulo (activada); si el módulo no existe,
+    // Mismo valor por defecto que el módulo (desactivada); si el módulo no existe,
     // intentarRestauracion ya retorna antes de llegar aquí.
-    return true;
+    return false;
   }
 
   // Las pasadas verticales (columnas) cubren guías giradas 90°; se intentan
