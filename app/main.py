@@ -608,22 +608,31 @@ def _ensure_schema():
             conn.exec_driver_sql(
                 f"UPDATE users SET formato_codigo = 'barras' WHERE {filtro_formato}"
             )
-        # SQLite no permite cambiar el DEFAULT de una columna existente sin
-        # reconstruir la tabla; las cuentas nuevas reciben 'barras' por el
-        # default del modelo y la normalización anterior cubre las filas actuales.
-        if engine.dialect.name == "postgresql":
-            default_actual = conn.exec_driver_sql(
-                "SELECT column_default FROM information_schema.columns "
-                "WHERE table_schema = current_schema() AND table_name = 'users' "
-                "AND column_name = 'formato_codigo'"
-            ).scalar()
-            texto_default = str(default_actual or "")
-            if "'" in texto_default:
-                default_limpio = texto_default.split("'", 1)[1].split("'", 1)[0].strip().lower()
-            else:
-                default_limpio = texto_default.strip().lower()
-            if default_limpio != "barras":
-                conn.exec_driver_sql("ALTER TABLE users ALTER COLUMN formato_codigo SET DEFAULT 'barras'")
+    # SQLite no permite cambiar el DEFAULT de una columna existente sin
+    # reconstruir la tabla; las cuentas nuevas reciben 'barras' por el
+    # default del modelo y la normalización anterior cubre las filas actuales.
+    if engine.dialect.name == "postgresql":
+        consulta_default = (
+            "SELECT column_default FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = 'users' "
+            "AND column_name = 'formato_codigo'"
+        )
+        for intento in range(2):
+            try:
+                with engine.begin() as conn:
+                    default_actual = conn.exec_driver_sql(consulta_default).scalar()
+                    texto_default = str(default_actual or "")
+                    if "'" in texto_default:
+                        default_limpio = texto_default.split("'", 1)[1].split("'", 1)[0].strip().lower()
+                    else:
+                        default_limpio = texto_default.strip().lower()
+                    if default_limpio != "barras":
+                        conn.exec_driver_sql("ALTER TABLE users ALTER COLUMN formato_codigo SET DEFAULT 'barras'")
+                break
+            except OperationalError:
+                # Otro worker pudo cambiar el default entre la lectura y el ALTER.
+                if intento == 1:
+                    raise
     # 2FA TOTP (SOC2 CC6.1)
     if "totp_secret" not in usr_cols:
         with engine.begin() as conn:
