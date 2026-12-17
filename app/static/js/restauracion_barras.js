@@ -272,7 +272,7 @@
     promesa = Promise.all(urls.map(async (u) => {
       if (!restauracionIaActiva() || generacion !== generacionModelos) return null;
       const r = await Promise.all([fetch(u.urlMeta), fetch(u.urlBin)]);
-      if (!r[0].ok || !r[1].ok) throw new Error("No se pudo cargar el modelo de restauración");
+      if (!r[0].ok || !r[1].ok) throw new Error("No se pudo cargar el modelo de restauración: " + u.urlMeta);
       const meta = await r[0].json();
       const buffer = await r[1].arrayBuffer();
       if (!restauracionIaActiva() || generacion !== generacionModelos) return null;

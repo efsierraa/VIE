@@ -9,16 +9,16 @@
     <select id="config-camara-select" name="camara" disabled aria-describedby="config-camara-ayuda">
       <option value="">Automática (la que elija el navegador)</option>
     </select>
+    <p id="config-camara-estado" class="hint" role="status" aria-live="polite"></p>
+    <p id="config-camara-aviso" class="alert" role="alert" hidden></p>
     <fieldset class="config-opcion-bloque">
       <legend>Restauración de códigos borrosos</legend>
-      <p id="config-camara-restauracion-ayuda" class="hint">La inteligencia artificial (IA) descarga modelos al navegador para intentar leer códigos borrosos. Si la desactivas, el lector usa solo procesamiento de imágenes. La preferencia se guarda en este dispositivo.</p>
+      <div id="config-camara-restauracion-ayuda" class="hint">La inteligencia artificial (IA) descarga modelos al navegador para intentar leer códigos borrosos. Si la desactivas, el lector usa solo procesamiento de imágenes.</div>
       <label class="check" for="config-camara-restauracion-ia">
         <input type="checkbox" id="config-camara-restauracion-ia" name="restauracion_ia" disabled aria-describedby="config-camara-restauracion-ayuda">
         Restauración experimental con IA
       </label>
     </fieldset>
-    <p id="config-camara-estado" class="hint" role="status" aria-live="polite"></p>
-    <p id="config-camara-aviso" class="alert" role="alert" hidden></p>
     <button type="button" id="config-camara-permitir" class="secundario" hidden>Permitir cámara</button>
     <div class="row dialogo-camara-acciones">
       <button type="button" id="config-camara-cancelar" class="secundario">Cancelar</button>

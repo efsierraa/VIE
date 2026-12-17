@@ -810,15 +810,14 @@
         restauracion.indiceBanda = 0;
         restauracion.restaurador = null;
       }
+      if (restauracion.promesaModelo !== null) restauracion.promesaModelo = null;
       const habiaModelo = restauracion.modelo
         || restauracion.modeloPrincipal
-        || habiaRestaurador
-        || restauracion.promesaModelo;
+        || habiaRestaurador;
       if (liberarModelo && habiaModelo) {
         restauracion.modelo = null;
         restauracion.modeloPrincipal = null;
         restauracion.restaurador = null;
-        restauracion.promesaModelo = null;
         restauracion.ultimoIntento = Date.now();
         const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
         if (api && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
@@ -1049,6 +1048,7 @@
         const modelo = await cargarModeloRestauracion();
         if (estado.generacion !== generacion) return resultadoRestauracionVacio();
         if (!modelo) {
+          restauracion.ultimoIntento = Date.now();
           return restauracionExperimentalActiva()
             ? descartarEstadoRestauracion()
             : descartarEstadoRestauracion(true);
