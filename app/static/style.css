@@ -224,7 +224,6 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
    48 px del pie; en el video 4:3 medido (243/255 px de alto) el marco de guía
    (22 % inferior) queda 5,5/8,1 px por debajo. Por debajo de ~218 px de alto
    la píldora de 44 px no cabe fuera del marco. */
-.filtro-zoom-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
 .zoom-camara {
   position: absolute;
   left: 50%;
@@ -555,13 +554,10 @@ td small { color: var(--gris-texto); }
   border-radius: 0;
   transition: transform 0.15s ease;
 }
-/* Realce visible al acercar: unsharp suave y algo de contraste. La base
-   conserva contraste/brillo aunque la página no incluya el SVG global. */
+/* Realce visible al acercar: contraste y brillo baratos en la vista. La
+   nitidez para leer la aporta el realce 1D del lector de guías. */
 .camara-contenedor[data-zoom-mejora="1"] video {
   filter: contrast(1.08) brightness(1.03);
-}
-html[data-filtro-zoom="1"] .camara-contenedor[data-zoom-mejora="1"] video {
-  filter: contrast(1.08) brightness(1.03) url(#zoom-mejora-nitidez);
 }
 #reader-guia:not(:empty)::after {
   content: ""; position: absolute; inset: var(--marco-guia-y) var(--marco-guia-x); border: 2px solid rgba(255, 255, 255, 0.9);

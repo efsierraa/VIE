@@ -198,7 +198,9 @@
     return acumulado >= necesario;
   }
 
-  // Valida sus propias entradas porque también se expone como utilidad de pruebas.
+  // Valida sus propias entradas porque también se expone como utilidad de pruebas;
+  // `parada + 7 <= anchos.length` repite el límite del bucle de búsqueda a propósito
+  // para que la utilidad siga siendo segura si se llama directamente.
   function desvioModulo(anchos, inicio, parada, modulo) {
     if (!anchos || !Number.isFinite(modulo) || modulo <= 0) return DESVIO_MODULO_INVALIDO;
     if (!Number.isInteger(inicio) || !Number.isInteger(parada) || inicio < 0) return DESVIO_MODULO_INVALIDO;
@@ -220,10 +222,10 @@
     return maximo;
   }
 
-  function decodificarSegmento(anchos, inicio, parada, codigoInicio, costoInicial, moduloBase) {
+  function decodificarSegmento(anchos, inicio, parada, codigoInicio, costoInicial, moduloBase, validarGeometria) {
     const simbolos = (parada - inicio) / 6;
     if (!Number.isInteger(simbolos) || simbolos < 3 || simbolos > MAX_SIMBOLOS) return null;
-    if (desvioModulo(anchos, inicio, parada, moduloBase) > DESVIO_MODULO_MAXIMO) return null;
+    if (validarGeometria && desvioModulo(anchos, inicio, parada, moduloBase) > DESVIO_MODULO_MAXIMO) return null;
     const candidatos = new Array(simbolos - 1);
     for (let i = 1; i < simbolos; i += 1) {
       const lista = candidatosSimbolo(anchos, inicio + i * 6);
@@ -294,7 +296,7 @@
   }
 
 
-  function buscarCode128EnFila(anchos, oscuros, total) {
+  function buscarCode128EnFila(anchos, oscuros, total, validarGeometria = false) {
     let mejor = null;
     for (let inicio = 0; inicio + 6 <= total; inicio += 1) {
       if (!oscuros[inicio]) continue;
@@ -325,6 +327,7 @@
           codigoInicio,
           errorIni + errorFin,
           modulo,
+          validarGeometria,
         );
         if (resultado && (!mejor || resultado.costo < mejor.costo)) mejor = resultado;
       }
@@ -399,7 +402,8 @@
     if (!origen || !destino || !Number.isInteger(ancho) || ancho <= 0) return;
     if (origen.length < ancho || destino.length < ancho) return;
     if (ancho === 1) {
-      destino[0] = origen[0];
+      const unico = Math.round(origen[0]);
+      destino[0] = unico < 0 ? 0 : unico > 255 ? 255 : unico;
       return;
     }
     const fuerzaSegura = Number.isFinite(fuerza) && fuerza >= 0 ? fuerza : MEJORA_ZOOM_FUERZA;
@@ -439,7 +443,7 @@
     const anchos = new Int32Array(largoDatos);
     const oscuros = new Uint8Array(largoDatos);
     const total = binarizarEnRuns(datos, largoDatos, prefijos, radio, factor, anchos, oscuros);
-    return buscarCode128EnFila(anchos, oscuros, total);
+    return buscarCode128EnFila(anchos, oscuros, total, opciones.validarGeometria === true);
   }
 
   // El zoom digital vive en la caja del visor: `data-zoom-niveles` es la lista
@@ -480,7 +484,9 @@
     };
   }
 
-  function crearLector({ video, detector = null, maxLado = MAX_LADO, mejora = true } = {}) {
+  // `realceFilas` activa solo el realce 1D de filas del lector; el filtro visual
+  // del video lo controla `data-zoom-mejora` desde porteria.js.
+  function crearLector({ video, detector = null, maxLado = MAX_LADO, realceFilas = true } = {}) {
     if (!video || typeof document === "undefined") {
       throw new Error("Escáner de guías: faltan video o document");
     }
@@ -499,7 +505,7 @@
       imagenRoi: null,
       grises: null,
       grisesRealce: null,
-      mejora,
+      realceFilas,
       ampliada: null,
       prefijos: null,
       anchos: null,
@@ -587,7 +593,7 @@
       estado.altoRoi = Math.max(1, Math.round(estado.alto * 0.5));
       const largoAmpliado = estado.anchoRoi * AMPLIACION;
       estado.grises = new Uint8Array(estado.anchoRoi);
-      estado.grisesRealce = new Uint8Array(estado.anchoRoi);
+      estado.grisesRealce = estado.realceFilas ? new Uint8Array(estado.anchoRoi) : null;
       estado.ampliada = new Float32Array(largoAmpliado);
       estado.prefijos = new Float64Array(largoAmpliado + 1);
       estado.anchos = new Int32Array(largoAmpliado);
@@ -715,7 +721,7 @@
     function prepararFilaParaModo(fila, modo, zoomRecorte) {
       extraerFila(fila);
       let perfil = estado.grises;
-      if (estado.mejora && zoomRecorte > 1) {
+      if (estado.realceFilas && estado.grisesRealce && zoomRecorte > 1) {
         realzarFila(estado.grises, estado.anchoRoi, estado.grisesRealce);
         perfil = estado.grisesRealce;
       }
@@ -729,7 +735,7 @@
       return { perfil, largo: estado.anchoRoi };
     }
 
-    function ejecutarConfiguracion(perfil, largo, radio, factor) {
+    function ejecutarConfiguracion(perfil, largo, radio, factor, validarGeometria) {
       const total = binarizarEnRuns(
         perfil,
         largo,
@@ -739,7 +745,7 @@
         estado.anchos,
         estado.oscuros,
       );
-      return buscarCode128EnFila(estado.anchos, estado.oscuros, total);
+      return buscarCode128EnFila(estado.anchos, estado.oscuros, total, validarGeometria);
     }
 
     function registrarVoto(mapa, resultado, fila, modo, radio, factor) {
@@ -774,11 +780,12 @@
       // elige la de más votos y menor costo para pasarla por la ventana de
       // estabilidad.
       const combinaciones = configuraciones(modo, zoomRecorte);
+      const validarGeometria = zoomRecorte > 1;
       for (let indice = 0; indice < totalFilas; indice += 1) {
         const fila = estado.topFilas[indice];
         const { perfil, largo } = prepararFilaParaModo(fila, modo, zoomRecorte);
         for (const [radio, factor] of combinaciones) {
-          const resultado = ejecutarConfiguracion(perfil, largo, radio, factor);
+          const resultado = ejecutarConfiguracion(perfil, largo, radio, factor, validarGeometria);
           if (resultado) {
             registrarVoto(mapa, resultado, fila, modo, radio, factor);
             break;
@@ -791,9 +798,10 @@
       const filaCentral = candidato.fila;
       const desde = Math.max(0, filaCentral - 6);
       const hasta = Math.min(estado.altoRoi - 1, filaCentral + 6);
+      const validarGeometria = zoomRecorte > 1;
       for (let fila = desde; fila <= hasta; fila += 1) {
         const { perfil, largo } = prepararFilaParaModo(fila, candidato.modo, zoomRecorte);
-        const resultado = ejecutarConfiguracion(perfil, largo, candidato.radio, candidato.factor);
+        const resultado = ejecutarConfiguracion(perfil, largo, candidato.radio, candidato.factor, validarGeometria);
         if (resultado && resultado.texto === candidato.texto) return true;
       }
       return false;

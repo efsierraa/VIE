@@ -47,7 +47,7 @@ Hallazgos que guiaron el diseño:
   decodificador, por lo que el lector necesita su propio realce si se quiere mejorar la
   lectura.
 
-Decisión: aplicar un realce **visible** en la vista (unsharp SVG suave + contraste) y un
+Decisión: aplicar un realce **visible** económico en la vista (contraste y brillo) y un
 realce **1D anti-halo** en las filas del lector de guías cuando hay zoom digital; no
 prometer recuperación de resolución perdida con un solo cuadro. El brief con las fuentes
 está en `outputs/deep-research-zoom-webcam-10x-2026-12-16.md`.
@@ -103,7 +103,8 @@ está en `outputs/deep-research-zoom-webcam-10x-2026-12-16.md`.
   positivos de `4×`, `5×` y `6×` tenían `0.51` o más.
 - **Medidas después**:
   - Mismos casos `1×`, `1.5×`, `2×`, `3×` centrada `0.75` y `2×` centrada `0.9`:
-    lectura correcta de `JTC000282490061`.
+    lectura correcta de `JTC000282490061`. La validación de geometría se aplica solo con
+    zoom digital mayor que `1×`, de modo que `1×` y nativo conservan su camino histórico.
   - `4×`, `5×` y `6×` con las escalas que antes daban falso positivo: sin lectura,
     motivo `sin-lectura`.
   - `10×`: sin lectura y sin falsos positivos.
@@ -124,7 +125,7 @@ está en `outputs/deep-research-zoom-webcam-10x-2026-12-16.md`.
   - En `#reader-guia`, diez clics en `+` recorren `1.5×` a `10×`; en `10×`, `+` queda
     deshabilitado, `−` habilitado, `transform: matrix(10, 0, 0, 10, 0, 0)`,
     `data-zoom-nivel="10"`, `--zoom-digital: 10` y el filtro calculado es
-    `contrast(1.08) brightness(1.03) url("#zoom-mejora-nitidez")`.
+    `contrast(1.08) brightness(1.03)`.
   - `−` baja a `9×`; doble clic en el video vuelve a `1×`, elimina
     `data-zoom-mejora` y deja `filter: none`.
   - Al cerrar con `✕` la píldora se oculta y se limpian `data-zoom-modo`,
@@ -137,14 +138,28 @@ está en `outputs/deep-research-zoom-webcam-10x-2026-12-16.md`.
 - **Decisión**: `keep`; el detalle está en
   [docs/qa/zoom-webcam-10x/README.md](qa/zoom-webcam-10x/README.md).
 
+## E5. Ajustes tras revisión de OpenCodeReview (2026-12-17)
+
+- **Cambios**: la validación `desvioModulo()` se activa solo con zoom digital mayor que
+  `1×` para no tocar lecturas nativas; la opción del lector pasó a llamarse `realceFilas`;
+  se validan longitudes, fuerzas y entradas de las utilidades públicas; los niveles
+  nativos derivan del tope único y conservan `max` como respaldo cuando el `step` no deja
+  un nivel alineado (salvo cuando el tope es `base × 10`); se retiró el filtro SVG
+  `feConvolveMatrix` del `<video>` por costo/dom y la vista usa `contrast(1.08)
+  brightness(1.03)`; la nitidez de lectura queda en `realzarFila()`.
+- **Verificación**: `pytest -q` 391 passed; banco Chromium: lecturas correctas en `1×`,
+  `2×`, `3×` centrada `0.75`, y sin lectura ni falsos positivos en `4×`, `5×` y `10×`;
+  QA de los tres visores repetida con 0 errores de consola.
+- **Decisión**: `keep`; el cambio visible es menor y el lector conserva la mejora 1D.
+
 ## Límites actuales y siguientes ideas
 
 - `10×` es útil para acercar la vista y para QR o códigos cortos cuando la cámara entrega
   detalle suficiente. En una webcam de `1200×1600`, una guía Code128 larga que ocupa la
   décima parte del cuadro no tiene módulos resolubles; el usuario debe bajar el zoom o
   acercar la etiqueta.
-- Pendiente evaluar en hardware real: latencia del filtro SVG sobre webcams de gama baja,
-  `getUserMedia` con enfoque continuo y lecturas de QR en `html5-qrcode` a `10×` (en esos
+- Pendiente evaluar en hardware real: latencia del realce de vista y del lector con
+  `getUserMedia` de enfoque continuo y lecturas de QR en `html5-qrcode` a `10×` (en esos
   dos visores el zoom digital solo cambia la vista; la librería sigue leyendo el cuadro
   completo).
 - Ideas para una siguiente iteración: promediar varios cuadros estables (burst) con

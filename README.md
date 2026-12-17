@@ -79,10 +79,10 @@ abierta para reintentar.
 aparece sobre la banda inferior del video mientras la cámara está activa. Si la pista
 expone zoom nativo, los botones aplican ese zoom hasta `10×` respecto del nivel base; si
 no —como en webcams de escritorio—, se activa el **zoom digital** con niveles `1×`, `1,5×`,
-`2×`, `3×`, `4×`, `5×`, `6×`, `7×`, `8×`, `9×` y `10×`. Al acercar se aplica un realce de
-imagen visible (contraste y nitidez) y, en el escáner de guías, un realce 1D sobre las
-filas antes de binarizarlas y una validación del ancho de símbolo para descartar lecturas
-espurias. El zoom digital recorta y amplía el mismo encuadre que recibe el decodificador;
+`2×`, `3×`, `4×`, `5×`, `6×`, `7×`, `8×`, `9×` y `10×`. Al acercar se aplica un realce
+visible de contraste y brillo en la vista y, en el escáner de guías, un realce 1D sobre las
+filas antes de binarizarlas y una validación del ancho de símbolo (con zoom digital) para
+descartar lecturas espurias. El zoom digital recorta y amplía el mismo encuadre que recibe el decodificador;
 en los visores de QR amplía la vista. El doble toque en el video —o doble clic con
 ratón— alterna entre el nivel base y el siguiente. El límite de lectura depende de los
 píxeles que la cámara entregue al recorte; detalle y bitácora en

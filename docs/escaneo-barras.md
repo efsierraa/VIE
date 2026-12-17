@@ -62,8 +62,10 @@ Para cada fila candidata y cada configuración:
    candidatos cuyo error no supere `0.025` y estén a menos de `0.002` del mejor. Antes de
    aceptar la secuencia, cada símbolo debe sumar `11` módulos y la parada `13`, con una
    desviación máxima de `0.30` respecto del módulo estimado al inicio (`desvioModulo()`).
-   Esto descarta coincidencias numéricas sobre barras fundidas que aparecían al recortar
-   mucho (por ejemplo a `4×` o `5×`) aunque el checksum diera bien. Una programación
+   Esta validación se activa en el lector cuando hay zoom digital mayor que `1×`; en `1×`
+   y zoom nativo no cambia el camino histórico. Descarta coincidencias numéricas sobre
+   barras fundidas que aparecían al recortar mucho (por ejemplo a `4×` o `5×`) aunque el
+   checksum diera bien. Una programación
    dinámica sobre el checksum módulo `103` elige la secuencia de costo mínimo que cumple
    el checksum Code128. Se descartan los símbolos de inicio dentro de los datos.
 5. **Texto de guía.** Los valores se traducen según el juego activo (A, B o C, con
@@ -78,10 +80,10 @@ Para cada fila candidata y cada configuración:
    fracción `0.97`, que recupera la lectura a `3×`. En la captura de pantalla de la guía
    `JTC000282490061`, la fila 749 solo se decodifica con esta ampliación.
 7. **Realce de fila con zoom digital.** Cuando el visor tiene un nivel digital mayor que
-   `1×` y la opción `mejora` está activa (por defecto), cada fila en grises pasa por
+   `1×` y la opción `realceFilas` está activa (por defecto), cada fila en grises pasa por
    `realzarFila()` antes de binarizarse: un unsharp 1D de 3 vecinos que mueve el borde hacia
    su extremo local sin salir del rango de vecinos, para no crear halos. El realce no
-   cambia el recorte; la vista usa además el filtro CSS `zoom-mejora-nitidez`.
+   cambia el recorte; la vista usa además el filtro CSS `contrast(1.08) brightness(1.03)`.
 
 La ampliación a `10×` y las pruebas de lecturas con recorte alto están en
 [docs/experimentos-zoom.md](experimentos-zoom.md): el realce conserva las guías
@@ -132,8 +134,10 @@ lector.liberar(); // suelta canvas y buffers al cerrar la cámara
 - `detector` es opcional. Si el navegador no trae `BarcodeDetector`, la cámara se abre
   igual y el lector propio busca Code128; si existe, se usa primero para leer el cuadro
   crudo (y otros formatos como QR o EAN-13).
-- `mejora` es opcional y vale `true` por defecto; con zoom digital mayor que `1×` activa
-  el realce 1D de filas descrito arriba. Solo se desactiva en pruebas comparativas.
+- `realceFilas` es opcional y vale `true` por defecto; con zoom digital mayor que `1×`
+  activa el realce 1D de filas descrito arriba. Solo se desactiva en pruebas comparativas;
+  no controla el filtro visual del `<video>` (eso lo hace `data-zoom-mejora` en
+  `porteria.js`).
 - `detectar()` no lanza hacia el llamador. Devuelve `motivo` `lectura`, `sin-lectura`,
   `ocupado`, `cancelado`, `video-no-listo` o `error`. `confirmando` es `true` cuando esta
   vuelta encontró un candidato que espera confirmación; la página usa ese campo para

@@ -430,11 +430,10 @@ function esNumeroFinitoZoom(valor) {
 }
 
 function nivelSuperaBase(niveles, indice) {
-  return Array.isArray(niveles)
-    && niveles.length > 0
-    && indice >= 0
-    && indice < niveles.length
-    && niveles[indice] > niveles[0] + EPS_ZOOM;
+  if (!Array.isArray(niveles) || niveles.length === 0 || !Number.isInteger(indice)) return false;
+  if (indice < 0 || indice >= niveles.length) return false;
+  if (!niveles.every(esNumeroFinitoZoom)) return false;
+  return niveles[indice] > Math.min(...niveles) + EPS_ZOOM;
 }
 
 function cajaZoomDe(visor) {
@@ -551,11 +550,15 @@ function calcularNivelesZoom(cap, base) {
     const ideal = base * multiplicador;
     if (ideal <= tope + EPS_ZOOM) agregar(alinear(ideal));
   }
-  // Si el paso informado no deja ningún nivel alineado por encima del base
-  // dentro del tope, no se inventa uno fuera de la retícula: el visor usa digital.
+  // Respaldo si los multiplicadores no produjeron segundo nivel: primero el
+  // mayor valor alineado; si el paso no deja ninguno y no recortamos `max`
+  // (tope === max), se conserva el máximo informado por la cámara, que la
+  // pista puede redondear o rechazar con ErrorZoom. Si el tope es base × 10,
+  // no se inventa un nivel fuera de la retícula: el visor usa el digital.
   if (niveles.length < 2) {
     const maxAlineado = paso ? alinear(tope, true) : tope;
     if (maxAlineado > base + EPS_ZOOM) agregar(maxAlineado);
+    else if (tope === max && max > base + EPS_ZOOM) agregar(max);
   }
   niveles.sort((a, b) => a - b);
   return niveles.length > 1 ? niveles : [];

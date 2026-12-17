@@ -58,10 +58,12 @@ Los **niveles nativos** se construyen desde el base con los multiplicadores `1,5
 `3`, `4`, `5`, `6`, `7`, `8`, `9` y `10`, descartando los que superan `max` o `base × 10`.
 Si la cámara informa `step`, los valores se alinean a ese paso; sin `step`, se redondean
 de forma estable. Si no hay un segundo nivel, se agrega el mayor valor alineado al paso
-que supere el base y no exceda `max` ni `base × 10` (sin `step`, se usa el tope permitido).
-Cuando el paso de la cámara no deja ningún nivel alineado por encima del base, no se
-inventa un valor fuera de la retícula: no se muestra zoom nativo y se usa el digital hasta
-`10×`. Los niveles se deduplican y ordenan. La etiqueta muestra el nivel actual con `×`: los enteros sin
+que supere el base y no exceda `max` ni `base × 10`. Si con `step` no existe ninguno y
+`max` no quedó recortado por `base × 10`, se conserva `max` informado por la cámara como
+respaldo (la pista puede redondearlo o rechazarlo con `ErrorZoom`). Si el tope artificial
+`base × 10` no deja ningún nivel alineado por encima del base, no se inventa un valor
+fuera de la retícula: se usa el zoom digital hasta `10×`. Los niveles se deduplican y
+ordenan. La etiqueta muestra el nivel actual con `×`: los enteros sin
 decimales (`2×`) y los no enteros con coma (`1,5×`, hasta dos decimales).
 
 ### Estado en el DOM
@@ -113,13 +115,11 @@ Sin zoom nativo, el nivel se aplica de inmediato en tres lugares coordinados:
    El marco de guía y el indicador se dibujan sobre el visor ya recortado; el área que
    decodifica el lector es la banda central de ese mismo visor, con el mismo centro.
 3. Cuando `data-zoom-mejora="1"`, el `<video>` recibe el filtro CSS
-   `contrast(1.08) brightness(1.03) url(#zoom-mejora-nitidez)`; el filtro SVG
-   `zoom-mejora-nitidez` (unsharp de 3×3 en `app/templates/base.html`) mejora el borde
-   visible sin agregar dependencias. `base.html` marca `html[data-filtro-zoom="1"]`; una
-   página sin esa marca conserva al menos `contrast(1.08) brightness(1.03)` y no depende
-   de una referencia SVG ausente. Al volver al nivel base se retira el atributo y el
-   filtro desaparece.
-4. En el lector de guías, con zoom digital mayor que `1×` y la opción `mejora` activa
+   `contrast(1.08) brightness(1.03)`: es económico, se aplica solo a la vista acotada del
+   visor y no agrega dependencias ni filtros SVG por cuadro. La nitidez de lectura la
+   aporta el realce 1D del lector, no la vista. Al volver al nivel base se retira el
+   atributo y el filtro desaparece.
+4. En el lector de guías, con zoom digital mayor que `1×` y la opción `realceFilas` activa
    (por defecto), `realzarFila()` aplica un unsharp 1D anti-halo sobre la fila en grises
    antes de binarizarla: mueve los bordes borrosos hacia su extremo local sin salirse del
    rango de los vecinos, de modo que no crea halos que crucen el umbral adaptativo.
@@ -139,21 +139,23 @@ El recorte no aumenta la resolución óptica de la cámara: amplía los píxeles
 Para que un Code128 se pueda leer, sus barras deben ocupar en el cuadro original al menos
 unos dos píxeles por módulo; en una webcam de `1200×1600`, a `10×` el recorte central mide
 `120×160` px, suficiente para un QR o para un código corto si la cámara entrega detalle,
-pero no para una guía Code128 larga que ocupa la décima parte del encuadre. El realce
-mejora la nitidez visible y los bordes de lo que sí está dentro del recorte; si faltan
-píxeles, hay que bajar el zoom o acercar la etiqueta. Esta comprobación está en
-[docs/experimentos-zoom.md](experimentos-zoom.md).
+pero no para una guía Code128 larga que ocupa la décima parte del encuadre. El realce de
+contraste del visor y el realce 1D del lector mejoran los bordes de lo que sí está dentro
+del recorte; si faltan píxeles, hay que bajar el zoom o acercar la etiqueta. Esta
+comprobación está en [docs/experimentos-zoom.md](experimentos-zoom.md).
 
 ### Lecturas espurias con zoom alto
 
 Al subir el zoom, los radios de binarización crecen y una imagen borrosa puede parecerse
-a una secuencia Code128 con checksum válido por azar. Para que eso no entre como guía, el
-lector valida la geometría de cada símbolo: cada símbolo Code128 debe sumar `11` módulos y
-la parada `13`, con una desviación máxima de `0.30` respecto del módulo estimado en el
-patrón de inicio (`desvioModulo()`). Una lectura que no cumple esa consistencia se
-descarta aunque el checksum dé bien. Además, el lector mantiene la confirmación de `600 ms`
-y la repetición en filas o cuadros que ya existían. La regresión de lectura y los casos de
-`4×` a `10×` están en [docs/experimentos-zoom.md](experimentos-zoom.md).
+a una secuencia Code128 con checksum válido por azar. Para que eso no entre como guía,
+cuando hay zoom digital mayor que `1×` el lector valida la geometría de cada símbolo: cada
+símbolo Code128 debe sumar `11` módulos y la parada `13`, con una desviación máxima de
+`0.30` respecto del módulo estimado en el patrón de inicio (`desvioModulo()`). Una lectura
+que no cumple esa consistencia se descarta aunque el checksum dé bien. En `1×` y con zoom
+nativo la validación no se aplica, de modo que las lecturas históricas conservan su camino
+anterior. Además, el lector mantiene la confirmación de `600 ms` y la repetición en filas o
+cuadros que ya existían. La regresión de lectura y los casos de `4×` a `10×` están en
+[docs/experimentos-zoom.md](experimentos-zoom.md).
 
 El detalle de QA de la ampliación a `10×` está en
 [docs/qa/zoom-webcam-10x/README.md](qa/zoom-webcam-10x/README.md); el QA histórico de la
@@ -238,8 +240,6 @@ consultar la pista, se trata como una cámara sin zoom nativo y se usa el zoom d
 ## Dónde vive el código
 
 - `app/templates/_zoom_camara.html`: macro de la píldora.
-- `app/templates/base.html`: definición del filtro SVG `zoom-mejora-nitidez` que usa el
-  realce visible.
 - `app/templates/guarda.html` y `app/templates/guarda_paquetes.html`: inserción del control
   en los tres `.camara-contenedor`.
 - `app/static/js/porteria.js`: controlador compartido (`activarZoomCamara`,
@@ -252,7 +252,7 @@ consultar la pista, se trata como una cámara sin zoom nativo y se usa el zoom d
   `activarZoomCamara()` al abrir cada cámara y a `ocultarZoomCamara()` al cerrar la guía.
 - `app/static/style.css`: píldora `.zoom-camara`, botones `.zoom-btn`, valor `.zoom-valor`,
   estado `.zoom-estado`, recorte `.reader`, transformación de la vista digital y filtro de
-  realce `[data-zoom-mejora="1"]`.
+  contraste/brillo `[data-zoom-mejora="1"]`.
 
 La verificación del zoom nativo está en
 [docs/qa/zoom-camara-150/README.md](qa/zoom-camara-150/README.md). La verificación del

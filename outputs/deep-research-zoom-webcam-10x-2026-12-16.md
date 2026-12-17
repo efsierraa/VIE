@@ -38,13 +38,14 @@ utilidad para escanear sin romper la lectura existente ni agregar dependencias.
   `10×`; el primer nivel no recorta ni aplica filtro.
 - **Vista**: al superar el nivel base se marca `data-zoom-mejora="1"` en
   `.camara-contenedor` y el `<video>` recibe
-  `filter: contrast(1.08) brightness(1.03) url(#zoom-mejora-nitidez)`. El filtro SVG
-  `zoom-mejora-nitidez` es un unsharp de 3×3 definido una vez en `base.html`; se retira
-  al volver al nivel base y al cerrar la cámara.
+  `filter: contrast(1.08) brightness(1.03)`; el filtro se retira al volver al nivel base y
+  al cerrar la cámara. Se descartó un filtro SVG `feConvolveMatrix` por su costo por
+  cuadro sobre el video; la nitidez de lectura queda en el realce 1D del lector.
 - **Lector de guías**: con zoom digital mayor que `1×`, `realzarFila()` aplica un unsharp
   1D anti-halo sobre la fila en grises antes de binarizar. No reemplaza el umbral
-  adaptativo ni la ampliación 4×; convive con ellos. `desvioModulo()` rechaza símbolos con
-  ancho inconsistente y elimina las lecturas falsas de `4×`–`6×`.
+  adaptativo ni la ampliación 4×; convive con ellos. Con zoom digital mayor que `1×`,
+  `desvioModulo()` rechaza símbolos con ancho inconsistente y elimina las lecturas falsas
+  de `4×`–`6×`; en `1×` y nativo no se aplica para no alterar lecturas existentes.
 - **Visores QR (`html5-qrcode`)**: el zoom digital y el filtro amplían y mejoran la vista;
   el decodificador de la librería sigue analizando el cuadro completo. Para `BarcodeDetector`
   en el escáner de guías, el canvas recortado es el que se le entrega.

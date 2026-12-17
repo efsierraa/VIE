@@ -34,7 +34,7 @@ Fecha: 2026-12-16.
 | Transformación del video en `10×` | `matrix(10, 0, 0, 10, 0, 0)` | igual | igual |
 | `data-zoom-nivel` / `--zoom-digital` en `10×` | `10` / `10` | `10` / `10` | `10` / `10` |
 | `data-zoom-mejora` en `10×` | `1` | `1` | `1` |
-| Filtro calculado en `10×` | `contrast(1.08) brightness(1.03) url("#zoom-mejora-nitidez")` | igual | igual |
+| Filtro calculado en `10×` | `contrast(1.08) brightness(1.03)` | igual | igual |
 | `−` desde `10×` | baja a `9×` | — | — |
 | Doble clic en el video desde `9×` | vuelve a `1×`, quita `data-zoom-mejora` y deja `filter: none` | — | — |
 | Cierre con `✕` | píldora oculta; se limpian `data-zoom-modo`, `data-zoom-nivel`, `data-zoom-mejora` y `--zoom-digital` | — | — |
@@ -60,8 +60,8 @@ Todas son PNG reales del viewport capturados por CDP.
 
 La lectura real del lector de guías con el realce activo se probó en Chromium con la
 guía `JTC000282490061`: sigue leyendo en `1×`, `1.5×`, `2×` y `3×` con el encuadre del
-QA histórico (`docs/qa/zoom-digital-162/`), y rechaza los falsos positivos que aparecían
-al alejar la etiqueta y recortar `4×`–`6×`. A `10×` una guía Code128 larga que ocupa la
+QA histórico (`docs/qa/zoom-digital-162/`), y con zoom digital rechaza los falsos
+positivos que aparecían al alejar la etiqueta y recortar `4×`–`6×`. A `10×` una guía Code128 larga que ocupa la
 décima parte del cuadro no se lee en una cámara de `1200 × 1600`: el recorte no tiene
 suficientes píxeles por módulo; bajar el zoom o acercar la etiqueta es la acción correcta.
 El detalle de esos experimentos está en [`docs/experimentos-zoom.md`](../../experimentos-zoom.md).

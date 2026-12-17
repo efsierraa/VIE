@@ -35,8 +35,9 @@ incluye su DOI o identificador persistente en el brief.
 - Shi et al. (2025), DOI https://doi.org/10.3390/electronics14071298.
   Aporta: deblurring multi-escala guiado por bordes para códigos.
 - MDN, https://developer.mozilla.org/en-US/docs/Web/SVG/Guides/Applying_SVG_effects_to_HTML_content
-  y resultado de búsqueda sobre SVG filters en HTML. Aporta: mecanismo de filtro SVG para
-  el realce visible; verificado empíricamente en la QA Chromium del repositorio.
+  y resultado de búsqueda sobre SVG filters en HTML. Se evaluó un filtro SVG para el
+  realce visible y se descartó por costo por cuadro; el cambio final usa contraste y
+  brillo CSS y el realce 1D del lector.
 
 ## Evidencia local
 

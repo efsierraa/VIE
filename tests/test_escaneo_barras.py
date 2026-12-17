@@ -405,12 +405,12 @@ def test_decodifica_las_dos_capturas_de_la_guia():
         {
             "nombre": "foto",
             "fila": fila_de_imagen(FOTO, 788),
-            "opciones": {"radio": 6, "factor": 0.92},
+            "opciones": {"radio": 6, "factor": 0.92, "validarGeometria": True},
         },
         {
             "nombre": "captura",
             "fila": fila_de_imagen(CAPTURA, 749),
-            "opciones": {"radio": 12, "factor": 0.96, "ampliar": 4},
+            "opciones": {"radio": 12, "factor": 0.96, "ampliar": 4, "validarGeometria": True},
         },
     ]
     r = subprocess.run(
