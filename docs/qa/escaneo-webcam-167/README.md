@@ -335,3 +335,15 @@ Errores de consola: `0`. Capturas: `restauracion-v11-guia-frame54-390.png`,
 `restauracion-v11-guia-frame140-390.png` y `restauracion-v11-guia-frame294-390.png`.
 Las pruebas automatizadas exigen además los 13 perfiles de regresión de todos los
 videos (históricos, `11-37-41`, `14-39-59`, `16-38-59` y `17-08-34`).
+
+
+## Video `2026-12-16 17-31-53.mp4` (modelo v12, 2026-12-16)
+
+Con el modelo v12 y el lector con consenso temporal/soft se probaron los cuadros 80,
+280 y 456 del recorte de cámara mediante Chromium y una cámara simulada. Resultado:
+`48751783997` en 2,40 s, `JTC000272949224` en 2,66 s y `JTC000282490061` en 2,66 s,
+los tres con indicador verde y 0 errores de consola. Evidencia:
+`restauracion-v12-qa-chromium.json` y capturas
+`restauracion-v12-guia-frame80-390.png`, `restauracion-v12-guia-frame280-390.png`,
+`restauracion-v12-guia-frame456-390.png`. La lectura de cuadros aislados muy borrosos
+de la segunda y tercera guía sigue dependiendo del consenso entre cuadros.

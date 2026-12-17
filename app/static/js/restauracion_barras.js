@@ -192,6 +192,7 @@
     if (promesaModelos) return promesaModelos;
     const urls = opciones.urls || [
       { urlMeta: "/static/modelo_restauracion.json", urlBin: "/static/modelo_restauracion.bin" },
+      { urlMeta: "/static/modelo_restauracion_v12.json", urlBin: "/static/modelo_restauracion_v12.bin" },
       { urlMeta: "/static/modelo_restauracion_v11.json", urlBin: "/static/modelo_restauracion_v11.bin" },
       { urlMeta: "/static/modelo_restauracion_v9.json", urlBin: "/static/modelo_restauracion_v9.bin" },
     ];
@@ -221,14 +222,17 @@
       cargarPerfil(perfil) {
         let primero = null;
         let respaldo = null;
-        for (const r of restauradores) {
-          const out = r.cargarPerfil(perfil);
+        let restauradoAcumulador = null;
+        for (let i = 0; i < restauradores.length; i += 1) {
+          const out = restauradores[i].cargarPerfil(perfil);
+          if (i === 1) restauradoAcumulador = out.restaurado;
           if (!primero) primero = out;
-          if (out.candidatos.some(esFuerte)) return out;
+          if (out.candidatos.some(esFuerte)) return { ...out, restauradoAcumulador };
           if (!respaldo && out.candidatos.length) respaldo = out;
         }
-        if (respaldo) return respaldo;
-        return primero || { restaurado: new Float32Array(perfil.length), candidatos: [], ranking: [] };
+        if (respaldo) return { ...respaldo, restauradoAcumulador };
+        const base = primero || { restaurado: new Float32Array(perfil.length), candidatos: [], ranking: [] };
+        return { ...base, restauradoAcumulador };
       },
       reiniciar() { for (const r of restauradores) r.reiniciar(); },
     };
@@ -476,7 +480,7 @@
     return mejor;
   }
 
-  function estimarGeometrias(r, bits) {
+  function estimarGeometrias(r, bits, nCandidatos = 2) {
     if (!r || r.length < 80) return null;
     const altos = [];
     for (let i = 0; i < r.length; i += 1) if (r[i] > 0.25) altos.push(i);
@@ -541,7 +545,7 @@
       candidatosN.push({ nData, N, dist: Math.abs(N - nEst) });
     }
     candidatosN.sort((p, q) => p.dist - q.dist);
-    return { x0, w: mejorW, rho: mejorRho, candidatos: candidatosN.slice(0, 2), a, b, edges };
+    return { x0, w: mejorW, rho: mejorRho, candidatos: candidatosN.slice(0, nCandidatos), a, b, edges };
   }
 
   function afinarYDecodificar(r, geom, bits, api, validador, opciones = {}) {
@@ -597,12 +601,14 @@
     if (!api || typeof api.transcribir !== "function") return null;
     const bits = bitsCode128(api);
     if (!bits) return null;
-    const geom = estimarGeometrias(restaurado, bits);
-    if (!geom || !geom.candidatos.length) return null;
+    const geom = estimarGeometrias(restaurado, bits, opciones.candidatosN || 2);
+    if (!geom) return null;
+    const candidatos = opciones.largo ? [{ nData: opciones.largo }] : geom.candidatos;
+    if (!candidatos.length) return null;
     const umbral = opciones.umbral ?? 0.048;
     const intentar = (opcionesDp) => {
       let encontrado = null;
-      for (const c of geom.candidatos) {
+      for (const c of candidatos) {
         const res = afinarYDecodificar(restaurado, {
           x0: geom.x0, w: geom.w, nData: c.nData,
         }, bits, api, validador, opcionesDp);
@@ -685,6 +691,7 @@
         const candidatos = decodificarPerfilRestaurado(restaurado);
         return { restaurado, candidatos, ranking: registrar(candidatos) };
       },
+      decodificarRestaurado(restaurado) { return decodificarPerfilRestaurado(restaurado); },
       votos,
       reiniciar() { votos.clear(); },
     };
@@ -737,10 +744,10 @@
   }
 
   function puntajeFilas(gris, W, H) {
-    const x1 = Math.floor(W * 0.75);
-    const y0 = Math.floor(H * 0.22);
-    const y1 = Math.floor(H * 0.78);
-    const radio = Math.max(6, Math.round(35 * W / 640));
+    const x1 = W;
+    const y0 = Math.max(0, Math.floor(H * 70 / 480));
+    const y1 = Math.min(H, Math.floor(H * 420 / 480));
+    const radio = Math.max(4, Math.round(20 * W / 640));
     const fila = new Float32Array(x1);
     const suaveFila = new Float32Array(x1);
     const puntajes = new Float32Array(H);
@@ -774,14 +781,10 @@
       if (suave[y] >= suave[y - 1] && suave[y] >= suave[y + 1] && suave[y] > 0) candidatos.push(y);
     }
     candidatos.sort((a, b) => suave[b] - suave[a]);
-    // incluir el máximo de transiciones por fila (donde suele caer el centro del código)
-    let yMax = y0;
-    for (let y = y0 + 1; y < y1; y += 1) if (puntajes[y] > puntajes[yMax]) yMax = y;
-    const ordenados = [yMax, ...candidatos];
     const elegidos = [];
-    for (const y of ordenados) {
+    for (const y of candidatos) {
       if (elegidos.every((e) => Math.abs(e - y) >= separacion)) elegidos.push(y);
-      if (elegidos.length >= 5) break;
+      if (elegidos.length >= 6) break;
     }
     return elegidos;
   }
@@ -805,7 +808,7 @@
     normaRef = Math.sqrt(normaRef) + 1e-9;
     const acumulado = new Float64Array(W);
     let usados = 0;
-    const maxShift = Math.max(2, Math.round(4 * W / 640));
+    const maxShift = Math.max(4, Math.round(24 * W / 640));
     for (let y = Math.max(0, yc - rf); y <= Math.min(H - 1, yc + rf); y += 1) {
       const off = y * W;
       const fila = new Float32Array(detW);
@@ -934,7 +937,7 @@
     bandasConDesplazamiento,
     decodificarPerfilGram,
     estimarGeometrias,
-    _privado: { leerPesos, erf, geluEnSitio, conv1d, maxPool2, up2, concatenar, bitsCode128, decodificarConGeometria },
+    _privado: { leerPesos, erf, geluEnSitio, conv1d, maxPool2, up2, concatenar, bitsCode128, decodificarConGeometria, costeInicio, costoParada },
   };
   if (typeof window !== "undefined") window.RestauracionBarras = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

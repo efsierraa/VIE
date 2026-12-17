@@ -33,14 +33,17 @@ flowchart LR
   V8 --> V9[v9 · 637b004]
   V9 --> V10[v10 · descartado]
   V9 --> V11[v11 · e8d2276]
-  V11 --> PROD[Producción: base → v11 → v9]
+  V11 --> V12[v12 · este commit]
+  V12 --> PROD[Producción: base → v12 → v11 → v9]
   D1[Dataset .1 · 91 perfiles] --> V8
   D3[Dataset .3 · 254 perfiles] --> V9
   D4[Dataset .4 · 345 perfiles] --> V11
+  D5[Dataset .5 · 482 perfiles · 17-31-53] --> V12
 ```
 
-El lector de producción no usa un solo modelo: prueba el modelo base histórico, luego
-v11 y luego v9; solo pasa al siguiente si el anterior no da una lectura fuerte. Esta
+La ruta rápida de producción usa v12 y candidatos soft de umbral ampliado para el
+consenso por carácter; la secuencia de respaldo prueba base histórico, v11 y v9 y solo
+pasa al siguiente si el anterior no da una lectura fuerte. Esta
 selección secuencial existe para conservar los casos simples y evitar regresiones entre
 videos.
 
@@ -195,6 +198,73 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
   exige los 13 perfiles de regresión de los cinco videos: históricos, `11-37-41`,
   `14-39-59`, `16-38-59` y `17-08-34`.
 - **Decisión**: `keep` como primera pasada para webcam de escritorio.
+
+### E5. v12: dataset `2026-12-16.5` y video `17-31-53`
+
+- **Commit**: el commit que introduce esta entrada y el modelo
+  `app/static/modelo_restauracion_v12.{json,bin}`.
+- **Dataset**: `2026-12-16.5`, 482 perfiles reales de seis videos (`330 train / 73 val /
+ 79 test`); 137 perfiles nuevos del video `17-31-53` (59 de `48751783997`, 25 de
+  `JTC000272949224`, 53 de `JTC000282490061`) con criterio de calidad explícito para
+  este dominio (`width >= 220 px`, `nr >= 12`, `corr_hp >= 0.35`, `corr_xy >= 0.28`,
+  `w >= 1.1`). Se añadieron `raw-material.json`, muestras `v8-cuadro-*` y la validación
+  actualizada.
+- **Modelo**: `Restaurador1D(24)`, 517 009 parámetros, inicializado desde v11; 330
+  reales × 48 copias de augmentation + 48 000 sintéticos = 63 840 entradas de train y
+  4 960 de validación; 14 épocas, lr 4e-4, weight decay 1e-3; semilla 51/53.
+- **Métricas**: mejor época 1, score 0.3066; precisión real 0.8257; precisión sintética
+  0.9435. El mejor checkpoint se eligió por score de validación real+sintética.
+- **Cambios de decodificador y extracción**: bandas con recorrido horizontal completo y
+  rango vertical 70–420; alineación de filas con desplazamiento máximo de 24 px;
+  decodificador soft con opción de longitud forzada para votación por carácter y umbral
+  ampliado `0.075` en la ruta rápida; se conserva la secuencia de respaldo base/v11/v9.
+- **QA Chromium**: cuadros 80, 280 y 456 del video, leídos en 2,40 s, 2,66 s y 2,66 s,
+  verde y 0 errores (`restauracion-v12-qa-chromium.json`). La lectura en video continuo
+  depende del consenso temporal; los cuadros muy degradados no se leen aislados.
+- **Decisión**: `keep` para la ruta rápida de la webcam.
+
+### E6. v13: especialista de dominio v8; descartado
+
+- **Commit**: sin checkpoint versionado; entrenamiento local
+  `ignored/restauracion_proto/train_v13.py`, log `train_v13.log`.
+- **Datos**: perfiles v8 train/val del split temporal (`96/21`), 48 000 sintéticos
+  fuertes+base; augment fijo 80 copias por perfil.
+- **Entrenamiento**: inicializado desde v11, 28 épocas, lr 3e-4, 31 680 entradas.
+- **Métricas**: mejor `valV8` 0.4683 / acc 0.8360 en época 1; en épocas posteriores
+  subió a 0.5757 con acc 0.8371 (sobreajuste al conjunto real pequeño, sin mejora de
+  validación sintética).
+- **Decisión**: descartado; no se exporta. El fracaso se conserva para no repetir un
+  especialista con augment fijo y validación escasa.
+
+### E7. v14: fine-tune de alta calidad; descartado
+
+- **Commit**: sin checkpoint versionado; entrenamiento local `train_v14.py`, log
+  `train_v14.log`.
+- **Datos**: perfiles v8 con `corr_xy >= 0.45` (67 train / 16 val), 28 000 sintéticos;
+  augment online distinto por época (escala, desplazamiento, blur, contraste, ruido),
+  semilla 61/91.
+- **Entrenamiento**: inicializado desde v12, 20 épocas, lr 1.5e-4, 34 432 entradas por
+  época.
+- **Métricas**: mejor `valV8` 0.4266 / acc 0.8292 en época 1; empeoró después hasta
+  0.4580 / 0.8333 en época 20. El error de validación no justificó sustituir v12.
+- **Decisión**: descartado; no se exporta.
+
+### E8. Experimentos de alineación multicuadro y consenso; conclusión de límites
+
+- **Commit**: sin modelo versionado; prototipos en
+  `ignored/research167_v8/{stack_restaurado.py,sim_fast2.js,sim_voto_force.js}` y
+  artefactos de QA/branch en `ignored/`.
+- **Idea**: alinear perfiles restaurados con escala/desplazamiento y promediarlos;
+  el promedio con geometría conocida decodifica las tres guías (correlación 0.897–0.971
+  frente al patrón limpio), pero la geometría estimada en navegador por fase de bordes
+  falla en frames muy borrosos y el registro por correlación confunde perfiles.
+  Se descartó la ruta de acumulador en producción porque agregaba latencia y un texto
+  incorrecto podía repetirse desde un cuadro estático.
+- **Alternativa conservada**: decodificador soft con umbral ampliado y consenso por
+  carácter sobre candidatos de varios cuadros; respaldo multi-modelo.
+- **Decisión**: experimento `bloqueado` para uso general; no se afirma lectura
+  universal. Los datos y scripts quedan como pista para un futuro alineador con
+  geometría de plantillas de start/stop.
 
 ### D0. Documentación y organización del dataset
 

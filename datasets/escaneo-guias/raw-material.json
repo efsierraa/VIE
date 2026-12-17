@@ -122,6 +122,17 @@
       "size": 112724,
       "sha256": "ec212e6d65fcdb0263a3d23b1729b2a77d1c871718022ef6a6f5df5b36955a19",
       "type": "image"
+    },
+    {
+      "path": "2026-12-16 17-31-53.mp4",
+      "size": 14279393,
+      "sha256": "4f74e9597524d596bb95c05ab5bc0dadff9ce9f811dae99864e6834cb89c9d19",
+      "type": "video",
+      "groundtruth": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ]
     }
   ]
 }

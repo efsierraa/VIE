@@ -601,7 +601,11 @@
         return Promise.resolve(null);
       }
       restauracion.promesaModelo = carga
-        .then((modelos) => { restauracion.modelo = modelos; return modelos; })
+        .then((modelos) => {
+          restauracion.modelo = modelos;
+          restauracion.modeloV12 = Array.isArray(modelos) ? (modelos[1] || modelos[0]) : modelos;
+          return modelos;
+        })
         .catch((err) => { console.error("cargar modelo de restauración:", err); restauracion.promesaModelo = null; return null; });
       return restauracion.promesaModelo;
     }
@@ -679,25 +683,46 @@
         }
         const cuadroFuente = estado.cuadroAnalisis || estado.cuadro;
         const reducido = api.reducirCuadroGris(cuadroFuente, estado.ancho, estado.alto, 640);
-        const bandas = api.bandasConDesplazamiento(reducido.datos, reducido.ancho, reducido.alto, { maxBandas: 4, desplazamientos: [0] });
+        const bandas = api.puntajeFilas(reducido.datos, reducido.ancho, reducido.alto);
         if (!bandas.length) return null;
-        const lote = [];
-        for (let k = 0; k < Math.min(BANDAS_POR_RESTAURACION, bandas.length); k += 1) {
-          const i = (restauracion.indiceBanda + k) % bandas.length;
-          lote.push(bandas[i]);
-        }
-        restauracion.indiceBanda = (restauracion.indiceBanda + BANDAS_POR_RESTAURACION) % bandas.length;
+        const lote = bandas.slice(0, BANDAS_POR_RESTAURACION);
         const candidatos = new Map();
+        const sueltos = [];
+        const perfiles = [];
+        const util = typeof window !== "undefined" && window.EscaneoBarras ? window.EscaneoBarras.utilidades : null;
+        const validador = (texto) => /^[A-Za-z0-9-]{6,40}$/.test(texto);
         for (const yc of lote) {
           const perfil = api.perfilDeBanda(reducido.datos, reducido.ancho, reducido.alto, yc, { detX0: 0, detX1: Math.min(reducido.ancho, Math.round(reducido.ancho * 0.78)) });
-          const salida = restauracion.restaurador.cargarPerfil(perfil);
-          if (!salida.candidatos.length) continue;
-          const mejor = salida.candidatos.slice().sort((a, b) => b.veces - a.veces || a.costo - b.costo)[0];
-          if (!mejor || !mejor.texto) continue;
-          const previo = candidatos.get(mejor.texto) || { texto: mejor.texto, veces: 0, costo: Infinity };
-          previo.veces += mejor.veces;
-          previo.costo = Math.min(previo.costo, mejor.costo);
-          candidatos.set(mejor.texto, previo);
+          perfiles.push({ yc, perfil });
+          if (restauracion.modeloV12 && typeof api.restaurarPerfil === "function") {
+            const restaurado = api.restaurarPerfil(restauracion.modeloV12, perfil);
+            if (util && typeof api.decodificarPerfilGram === "function") {
+              const blando = api.decodificarPerfilGram(restaurado, util, validador, { umbral: 0.075 });
+              if (blando && blando.texto && validador(blando.texto)) {
+                const datos = { texto: blando.texto, veces: 20, costo: blando.costo, resid: blando.resid };
+                if (blando.resid <= 0.048) {
+                  const previo = candidatos.get(blando.texto) || { texto: blando.texto, veces: 0, costo: Infinity };
+                  previo.veces += 20;
+                  previo.costo = Math.min(previo.costo, blando.costo);
+                  candidatos.set(blando.texto, previo);
+                } else {
+                  sueltos.push(datos);
+                }
+              }
+            }
+          }
+        }
+        if (!candidatos.size && perfiles.length && restauracion.restaurador) {
+          const elegido = perfiles[restauracion.indiceLegacy % perfiles.length];
+          restauracion.indiceLegacy += 1;
+          const salida = restauracion.restaurador.cargarPerfil(elegido.perfil);
+          for (const c of salida.candidatos) {
+            if (!c.texto) continue;
+            const previo = candidatos.get(c.texto) || { texto: c.texto, veces: 0, costo: Infinity };
+            previo.veces += c.veces;
+            previo.costo = Math.min(previo.costo, c.costo);
+            candidatos.set(c.texto, previo);
+          }
         }
         if (estado.generacion !== generacion) return null;
         restauracion.verdeHasta = candidatos.size > 0 ? Date.now() + INTERVALO_RESTAURACION_MS + 250 : 0;
@@ -710,11 +735,13 @@
           cuenta.costo = Math.min(cuenta.costo, c.costo);
           restauracion.cuentas.set(c.texto, cuenta);
         }
-        restauracion.observaciones.push({
-          tiempo: ahora,
-          candidatos: Array.from(candidatos.values()),
-        });
-        if (restauracion.observaciones.length > 12) restauracion.observaciones.shift();
+        for (const s of sueltos) {
+          restauracion.observaciones.push({ tiempo: ahora, candidatos: [s] });
+        }
+        if (candidatos.size) {
+          restauracion.observaciones.push({ tiempo: ahora, candidatos: Array.from(candidatos.values()) });
+        }
+        while (restauracion.observaciones.length > 60) restauracion.observaciones.shift();
         const orden = Array.from(restauracion.cuentas.values()).sort((a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo);
         const mejor = orden[0];
         if (
@@ -768,6 +795,7 @@
       restauracion.cuentas.clear();
       restauracion.observaciones = [];
       restauracion.verdeHasta = 0;
+      restauracion.indiceLegacy = 0;
       soltarCuadro();
     }
 

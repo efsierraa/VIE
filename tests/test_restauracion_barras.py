@@ -68,7 +68,7 @@ if (salidas.some((s) => !s.leido)) process.exit(1);
 
 def test_activos_del_modelo_presentes():
     assert (RAIZ / "app" / "static" / "js" / "restauracion_barras.js").is_file()
-    for nombre in ("modelo_restauracion", "modelo_restauracion_v11"):
+    for nombre in ("modelo_restauracion", "modelo_restauracion_v11", "modelo_restauracion_v12"):
         assert (RAIZ / "app" / "static" / f"{nombre}.json").is_file()
         assert (RAIZ / "app" / "static" / f"{nombre}.bin").stat().st_size > 100_000
 

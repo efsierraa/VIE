@@ -1,0 +1,26 @@
+{
+  "casos": [
+    {
+      "frame": 80,
+      "esperado": "48751783997",
+      "leido": "48751783997",
+      "verde": true,
+      "segundos": 2.4
+    },
+    {
+      "frame": 280,
+      "esperado": "JTC000272949224",
+      "leido": "JTC000272949224",
+      "verde": true,
+      "segundos": 2.66
+    },
+    {
+      "frame": 456,
+      "esperado": "JTC000282490061",
+      "leido": "JTC000282490061",
+      "verde": true,
+      "segundos": 2.66
+    }
+  ],
+  "errores": []
+}
