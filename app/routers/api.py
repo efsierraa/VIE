@@ -72,6 +72,7 @@ from app.codigos import (
     formato_codigo_valido,
     formato_efectivo,
     qr_data_uri,
+    qr_pase_data_uri,
     separar_codigo_barras,
     timestamp_codigo_valido,
 )

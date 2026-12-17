@@ -25,11 +25,23 @@ def test_qr_de_visita_lleva_leyenda_incrustada(client):
         json={"visitor_nombres": "Leyenda", "visitor_apellidos": "Incrusta", "subject": "x", "visitor_role": "visitante", "hours": 4, "visitor_celular": "300 123 4567"},
     )
     j = r.json()
+    assert j["formato_codigo"] == "barras"  # formato por defecto
+    assert _alto_qr(j["qr_data_uri"]) > 124  # barras (124 px) + leyenda
 
-    # la imagen compuesta mide más que un QR cuadrado del mismo token
-    import qrcode
-    desnudo = qrcode.make(j["token"], box_size=6, border=2)
-    assert _alto_qr(j["qr_data_uri"]) > desnudo.height
+    # administración puede reemitir el pase como QR; la imagen compuesta mide
+    # más que un QR cuadrado del mismo token
+    login(client, "admin1")
+    try:
+        client.patch("/api/perfil", json={"formato_codigo": "qr"})
+        r = client.get(f"/api/visits/{j['visit']['uuid']}/pass")
+        assert r.status_code == 200
+        pase = r.json()
+        assert pase["formato_codigo"] == "qr"
+        import qrcode
+        desnudo = qrcode.make(pase["token"], box_size=6, border=2)
+        assert _alto_qr(pase["qr_data_uri"]) > desnudo.height
+    finally:
+        client.patch("/api/perfil", json={"formato_codigo": "barras"})
 
 
 def test_qr_manual_lleva_validez_1_hora_en_la_leyenda(client):
@@ -39,9 +51,19 @@ def test_qr_manual_lleva_validez_1_hora_en_la_leyenda(client):
         json={"visitor_nombres": "Manual", "visitor_apellidos": "Leyenda", "subject": "x", "visitor_role": "visitante", "tower": "2", "apartment": "201", "visitor_celular": "300 123 4567"},
     )
     j = r.json()
-    import qrcode
-    desnudo = qrcode.make(j["token"], box_size=6, border=2)
-    assert _alto_qr(j["qr_data_uri"]) > desnudo.height  # tres líneas de leyenda
+    assert j["formato_codigo"] == "barras"
+    login(client, "admin1")
+    try:
+        client.patch("/api/perfil", json={"formato_codigo": "qr"})
+        r = client.get(f"/api/visits/{j['visit']['uuid']}/pass")
+        assert r.status_code == 200
+        pase = r.json()
+        assert pase["formato_codigo"] == "qr"
+        import qrcode
+        desnudo = qrcode.make(pase["token"], box_size=6, border=2)
+        assert _alto_qr(pase["qr_data_uri"]) > desnudo.height  # tres líneas de leyenda
+    finally:
+        client.patch("/api/perfil", json={"formato_codigo": "barras"})
 
 
 def test_placeholder_y_botones_limpios(client):
@@ -72,7 +94,8 @@ def test_paquete_tercero_genera_qr_de_reclamo(client):
     assert p["short_code"]  # ahora el tercero tiene código corto
     assert j["qr_data_uri"].startswith("data:image/png")
     assert j["token"]
-    assert _alto_qr(j["qr_data_uri"]) > 300  # leyenda incrustada
+    assert j["formato_codigo"] == "barras"
+    assert _alto_qr(j["qr_data_uri"]) > 124  # barras + leyenda incrustada
 
     # entrega por código corto digitado: el flujo con cédula
     r = client.post("/api/packages/scan", json={"code": p["short_code"]})
@@ -83,6 +106,18 @@ def test_paquete_tercero_genera_qr_de_reclamo(client):
     # y por escaneo del QR (token firmado)
     r = client.post("/api/packages/scan", json={"token": j["token"]})
     assert r.status_code == 200
+
+    # administración reemite el reclamo como QR con leyenda incrustada
+    login(client, "admin1")
+    try:
+        client.patch("/api/perfil", json={"formato_codigo": "qr"})
+        r = client.get(f"/api/packages/{p['uuid']}/pass")
+        assert r.status_code == 200
+        pase = r.json()
+        assert pase["formato_codigo"] == "qr"
+        assert _alto_qr(pase["qr_data_uri"]) > 300
+    finally:
+        client.patch("/api/perfil", json={"formato_codigo": "barras"})
 
 
 def test_qr_tercero_muere_tras_entrega(client):
