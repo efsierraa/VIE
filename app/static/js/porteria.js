@@ -509,7 +509,9 @@ function cargarHtml5Qrcode() {
   }).catch((err) => {
     promesaHtml5Qrcode = null;
     console.error("cargar lector QR:", err);
-    throw new Error("No se pudo cargar el lector QR");
+    const error = new Error("No se pudo cargar el lector QR");
+    error.name = "LectorQrError";
+    throw error;
   });
   return promesaHtml5Qrcode;
 }

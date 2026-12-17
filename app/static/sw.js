@@ -28,6 +28,13 @@ function guardarEnCache(request, res) {
     .catch((err) => console.warn("No se pudo cachear", request.url, err));
 }
 
+function obtenerDeRed(request) {
+  return fetch(request).then((res) => {
+    if (!res.ok) return res;
+    return guardarEnCache(request, res).then(() => res);
+  });
+}
+
 // Solo se interceptan GET de este origen bajo /static.
 // Las URLs con ?v=hash son inmutables: caché primero y sin viaje de red.
 // Las demás (manifest, iconos, bandera) usan red primero y el caché salva sin internet.
@@ -40,15 +47,7 @@ self.addEventListener("fetch", (e) => {
   if (version && /^[0-9a-f]{10}$/.test(version)) {
     e.respondWith(
       caches.match(e.request)
-        .then((cacheada) => {
-          if (cacheada) return cacheada;
-          return fetch(e.request)
-            .then((res) => {
-              // Un 4xx/5xx no se guarda: el siguiente intento vuelve a la red.
-              if (res.ok) e.waitUntil(guardarEnCache(e.request, res));
-              return res;
-            });
-        })
+        .then((cacheada) => cacheada || obtenerDeRed(e.request))
         .catch((err) => {
           console.warn("No se pudo cargar sin caché", e.request.url, err);
           return respuestaSinConexion();
@@ -58,16 +57,12 @@ self.addEventListener("fetch", (e) => {
   }
 
   e.respondWith(
-    fetch(e.request)
-      .then((res) => {
-        if (res.ok) e.waitUntil(guardarEnCache(e.request, res));
-        return res;
-      })
+    obtenerDeRed(e.request)
       .catch((err) => {
         console.warn("No se pudo cargar sin caché", e.request.url, err);
-        return caches.match(e.request).then(
-          (cacheada) => cacheada || respuestaSinConexion()
-        );
+        return caches.match(e.request)
+          .then((cacheada) => cacheada || respuestaSinConexion())
+          .catch(() => respuestaSinConexion());
       })
   );
 });

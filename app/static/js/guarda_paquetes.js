@@ -354,13 +354,15 @@ if (escanerAcciones) escanerAcciones.addEventListener("click", e => {
 });
 
 function mensajeErrorCamara(err) {
+  if (err && err.name === "LectorQrError") {
+    return "No se pudo cargar el lector QR. Revisa tu conexión e inténtalo de nuevo.";
+  }
   const detalle = String(err);
   if (detalle.includes("NotAllowedError")) return "Chrome bloqueó el permiso de cámara para este sitio.";
   if (detalle.includes("NotFoundError")) return "No se encontró una cámara.";
   if (detalle.includes("NotReadableError")) return "Otra aplicación está usando la cámara.";
   if (detalle.includes("SecurityError")) return "La cámara requiere HTTPS o localhost.";
   if (detalle.includes("OverconstrainedError")) return "La cámara no admite la configuración solicitada.";
-  if (detalle.includes("lector QR")) return "No se pudo cargar el lector QR. Revisa tu conexión e inténtalo de nuevo.";
   return "No se pudo iniciar la cámara.";
 }
 
