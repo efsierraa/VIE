@@ -57,10 +57,10 @@ si no, `capabilities.zoom.min`; si tampoco existe, `1`.
 Los **niveles nativos** se construyen desde el base con los multiplicadores `1,5`, `2`,
 `3`, `4`, `5`, `6`, `7`, `8`, `9` y `10`, descartando los que superan `max` o `base × 10`.
 Si la cámara informa `step`, los valores se alinean a ese paso; sin `step`, se redondean
-de forma estable. Si no hay un segundo nivel y `max > base`, se agrega el mayor valor
-permitido (hasta `base × 10`) como segundo nivel. Los niveles se deduplican y ordenan. Si
-la cámara no permite acercar más allá del nivel base, no se muestra zoom nativo y se usa
-el digital hasta `10×`. La etiqueta muestra el nivel actual con `×`: los enteros sin
+de forma estable. Si no hay un segundo nivel, se agrega el mayor valor alineado al paso
+que supere el base y no exceda `max` ni `base × 10` (sin `step`, el mayor valor permitido).
+Cuando el paso de la cámara no deja ningún nivel válido por encima del base, no se
+muestra zoom nativo y se usa el digital hasta `10×`. Los niveles se deduplican y ordenan. La etiqueta muestra el nivel actual con `×`: los enteros sin
 decimales (`2×`) y los no enteros con coma (`1,5×`, hasta dos decimales).
 
 ### Estado en el DOM

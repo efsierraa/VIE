@@ -544,7 +544,8 @@ function calcularNivelesZoom(cap, base) {
   }
   if (niveles.length < 2) {
     const maxAlineado = alinear(tope, true);
-    agregar(maxAlineado > base + eps ? maxAlineado : tope);
+    if (maxAlineado > base + eps) agregar(maxAlineado);
+    else if (!paso) agregar(tope);
   }
   niveles.sort((a, b) => a - b);
   return niveles.length > 1 ? niveles : [];

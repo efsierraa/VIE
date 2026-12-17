@@ -198,9 +198,12 @@
   }
 
   function desvioModulo(anchos, inicio, parada, modulo) {
-    if (!(modulo > 0)) return 9;
-    let maximo = 0;
+    if (!anchos || !Number.isFinite(modulo) || modulo <= 0) return 9;
+    if (!Number.isInteger(inicio) || !Number.isInteger(parada) || inicio < 0) return 9;
     const simbolos = (parada - inicio) / 6;
+    if (!Number.isInteger(simbolos) || simbolos < 1) return 9;
+    if (parada + 7 > anchos.length) return 9;
+    let maximo = 0;
     for (let simbolo = 0; simbolo < simbolos; simbolo += 1) {
       let suma = 0;
       for (let k = 0; k < 6; k += 1) suma += anchos[inicio + simbolo * 6 + k];
@@ -390,7 +393,8 @@
   // Realce 1D anti-halo para filas ampliadas por zoom digital. Toma la fila en
   // grises `origen`, escribe el resultado en `destino` y no modifica `origen`.
   function realzarFila(origen, ancho, destino, fuerza = MEJORA_ZOOM_FUERZA) {
-    if (!origen || !destino || ancho <= 0) return;
+    if (!origen || !destino || !Number.isInteger(ancho) || ancho <= 0) return;
+    if (origen.length < ancho || destino.length < ancho) return;
     if (ancho === 1) {
       destino[0] = origen[0];
       return;
@@ -710,16 +714,17 @@
       }
       if (modo === "ampliado") {
         ampliarFila(perfil, estado.anchoRoi, estado.ampliada, AMPLIACION);
-        prefijosDe(estado.ampliada, estado.anchoRoi * AMPLIACION, estado.prefijos);
-        return estado.anchoRoi * AMPLIACION;
+        const largo = estado.anchoRoi * AMPLIACION;
+        prefijosDe(estado.ampliada, largo, estado.prefijos);
+        return { perfil: estado.ampliada, largo };
       }
       prefijosDe(perfil, estado.anchoRoi, estado.prefijos);
-      return estado.anchoRoi;
+      return { perfil, largo: estado.anchoRoi };
     }
 
-    function ejecutarConfiguracion(largo, radio, factor) {
+    function ejecutarConfiguracion(perfil, largo, radio, factor) {
       const total = binarizarEnRuns(
-        largo > estado.anchoRoi ? estado.ampliada : estado.grises,
+        perfil,
         largo,
         estado.prefijos,
         radio,
@@ -764,9 +769,9 @@
       const combinaciones = configuraciones(modo, zoomRecorte);
       for (let indice = 0; indice < totalFilas; indice += 1) {
         const fila = estado.topFilas[indice];
-        const largo = prepararFilaParaModo(fila, modo, zoomRecorte);
+        const { perfil, largo } = prepararFilaParaModo(fila, modo, zoomRecorte);
         for (const [radio, factor] of combinaciones) {
-          const resultado = ejecutarConfiguracion(largo, radio, factor);
+          const resultado = ejecutarConfiguracion(perfil, largo, radio, factor);
           if (resultado) {
             registrarVoto(mapa, resultado, fila, modo, radio, factor);
             break;
@@ -780,8 +785,8 @@
       const desde = Math.max(0, filaCentral - 6);
       const hasta = Math.min(estado.altoRoi - 1, filaCentral + 6);
       for (let fila = desde; fila <= hasta; fila += 1) {
-        const largo = prepararFilaParaModo(fila, candidato.modo, zoomRecorte);
-        const resultado = ejecutarConfiguracion(largo, candidato.radio, candidato.factor);
+        const { perfil, largo } = prepararFilaParaModo(fila, candidato.modo, zoomRecorte);
+        const resultado = ejecutarConfiguracion(perfil, largo, candidato.radio, candidato.factor);
         if (resultado && resultado.texto === candidato.texto) return true;
       }
       return false;

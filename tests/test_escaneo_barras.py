@@ -525,6 +525,9 @@ u.realzarFila(origen, origen.length, destino);
 const corto = Uint8Array.from([77]);
 const destinoCorto = new Uint8Array(1);
 u.realzarFila(corto, 1, destinoCorto);
+const origenCorto = Uint8Array.from([10, 20]);
+const destinoCortoPorAncho = new Uint8Array([9, 9, 9, 9]);
+u.realzarFila(origenCorto, 4, destinoCortoPorAncho);
 // Un símbolo de 6 tramos que suma 33 px (11 × 3) más una parada de 39 px (13 × 3).
 const anchosOk = new Array(6).fill(3 * 11 / 6).concat(new Array(7).fill(3 * 13 / 7));
 const ok = u.desvioModulo(anchosOk, 0, 6, 3);
@@ -534,8 +537,16 @@ process.stdout.write(JSON.stringify({
   origen: Array.from(origen),
   destino: Array.from(destino),
   corto: Array.from(destinoCorto),
+  cortoPorAncho: Array.from(destinoCortoPorAncho),
   ok,
   malo,
+  invalidos: [
+    u.desvioModulo(anchosOk, 0, 6, Infinity),
+    u.desvioModulo(anchosOk, 0, 6, NaN),
+    u.desvioModulo(anchosOk, 0, 7, 3),
+    u.desvioModulo(anchosOk.slice(0, 4), 0, 6, 3),
+    u.desvioModulo(null, 0, 6, 3),
+  ],
 }));
 """
 
@@ -552,8 +563,10 @@ def test_realce_de_fila_no_crea_halos_y_mantiene_el_borde():
     assert datos["destino"][2] < 130
     assert datos["destino"][3] > 170
     assert datos["corto"] == [77]
+    assert datos["cortoPorAncho"] == [9, 9, 9, 9]
     assert datos["ok"] < 1e-6
     assert datos["malo"] > 0.3
+    assert datos["invalidos"] == [9, 9, 9, 9, 9]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
