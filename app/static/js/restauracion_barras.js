@@ -48,6 +48,8 @@
   function liberarModelosCargados() {
     modeloCargado = null;
     modelosCargados = null;
+    promesaCarga = null;
+    promesaModelos = null;
   }
 
   function erf(x) {

@@ -809,10 +809,15 @@
         restauracion.indiceBanda = 0;
         restauracion.restaurador = null;
       }
-      if (liberarModelo && (restauracion.modelo || restauracion.modeloPrincipal || restauracion.restaurador)) {
+      const habiaModelo = restauracion.modelo
+        || restauracion.modeloPrincipal
+        || restauracion.restaurador
+        || restauracion.promesaModelo;
+      if (liberarModelo && habiaModelo) {
         restauracion.modelo = null;
         restauracion.modeloPrincipal = null;
         restauracion.restaurador = null;
+        restauracion.promesaModelo = null;
         const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
         if (api && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
       }
@@ -944,18 +949,28 @@
       if (typeof api.cargarModelos === "function") {
         carga = api.cargarModelos();
       } else if (typeof api.cargarModelo === "function") {
-        carga = api.cargarModelo().then((m) => [m]);
+        carga = api.cargarModelo().then((m) => (m ? [m] : null));
       } else {
         return Promise.resolve(null);
       }
-      restauracion.promesaModelo = carga
+      let promesa;
+      promesa = carga
         .then((modelos) => {
+          if (!modelos || !restauracionExperimentalActiva() || restauracion.promesaModelo !== promesa) {
+            if (restauracion.promesaModelo === promesa) restauracion.promesaModelo = null;
+            return null;
+          }
           restauracion.modelo = modelos;
           restauracion.modeloPrincipal = Array.isArray(modelos) ? (modelos[1] || modelos[0]) : modelos;
           return modelos;
         })
-        .catch((err) => { console.error("cargar modelo de restauración:", err); restauracion.promesaModelo = null; return null; });
-      return restauracion.promesaModelo;
+        .catch((err) => {
+          console.error("cargar modelo de restauración:", err);
+          if (restauracion.promesaModelo === promesa) restauracion.promesaModelo = null;
+          return null;
+        });
+      restauracion.promesaModelo = promesa;
+      return promesa;
     }
 
     function consensoCaracteres(ahora) {

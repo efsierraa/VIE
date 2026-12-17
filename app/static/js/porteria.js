@@ -71,11 +71,6 @@ function guardarCamaraSeleccionada(deviceId) {
 
 // La restauración experimental con IA es también una preferencia del
 // dispositivo/navegador: comparte la clave con restauracion_barras.js.
-const TEXTO_RESTAURACION_DESACTIVADA = (window.RestauracionBarras
-  && typeof window.RestauracionBarras.TEXTO_RESTAURACION_DESACTIVADA === "string")
-  ? window.RestauracionBarras.TEXTO_RESTAURACION_DESACTIVADA
-  : "";
-
 function apiRestauracionBarras() {
   const api = window.RestauracionBarras;
   if (!api) return null;
@@ -100,21 +95,29 @@ function guardarPreferenciaRestauracionIa(activa) {
     return false;
   }
   const guardado = api.guardarRestauracionIa(activa);
-  if (!guardado) console.error("guardar preferencia de restauración: no se pudo escribir en este navegador");
-  return guardado;
+  if (!guardado) {
+    console.error("guardar preferencia de restauración: no se pudo escribir en este navegador");
+    return false;
+  }
+  if (!activa && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
+  return true;
 }
 
 function actualizarEstadoRestauracion() {
   const estado = document.getElementById("estado-restauracion");
   if (!estado) return;
-  const activa = restauracionIaPermitida();
+  const api = apiRestauracionBarras();
+  const activa = api ? api.restauracionIaActiva() : true;
   estado.hidden = activa;
-  estado.textContent = activa ? "" : TEXTO_RESTAURACION_DESACTIVADA;
+  estado.textContent = activa || !api ? "" : api.TEXTO_RESTAURACION_DESACTIVADA;
 }
 
 function sincronizarConfigRestauracion() {
   const checkbox = document.getElementById("config-camara-restauracion-ia");
-  if (checkbox) checkbox.checked = restauracionIaPermitida();
+  if (!checkbox) return;
+  const api = apiRestauracionBarras();
+  checkbox.disabled = !api;
+  checkbox.checked = api ? api.restauracionIaActiva() : true;
 }
 
 const RESOLUCION_IDEAL_CAMARA = Object.freeze({
@@ -811,6 +814,7 @@ function inicializarConfiguracionCamara() {
 inicializarConfiguracionCamara();
 window.addEventListener("storage", (e) => {
   const api = apiRestauracionBarras();
+  // key === null corresponde a localStorage.clear() de otra pestaña.
   if (!api || (e.key !== null && e.key !== api.CLAVE_RESTAURACION_IA)) return;
   actualizarEstadoRestauracion();
   sincronizarConfigRestauracion();
