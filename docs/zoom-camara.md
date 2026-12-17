@@ -3,7 +3,10 @@
 En portería, los códigos de barras pequeños —etiquetas de paquete impresas en tamaño
 reducido o con poco contraste— pueden quedar fuera de foco con el lente ancho de la
 cámara trasera o de una webcam. El zoom de cámara permite acercar el encuadre desde la
-app, sin acercar físicamente el teléfono ni la etiqueta.
+app, sin acercar físicamente el teléfono ni la etiqueta, hasta `10×` respecto del nivel
+base. En la cámara web de escritorio, que normalmente no expone zoom nativo, se activa el
+zoom digital con todos los niveles hasta `10×`; al acercar se aplica un realce de imagen
+para que el encuadre ampliado conserve nitidez.
 
 La app usa dos mecanismos:
 
@@ -41,7 +44,7 @@ Al abrir una cámara, `activarZoomCamara()` decide el modo:
    `getCapabilities().zoom` es un objeto con `max` numérico finito mayor que el nivel base,
    y se pueden formar al menos dos niveles distintos, se usa **zoom nativo**.
 2. En cualquier otro caso con `<video>` disponible se usa **zoom digital** con los niveles
-   `1×`, `1,5×`, `2×` y `3×`.
+   `1×`, `1,5×`, `2×`, `3×`, `4×`, `5×`, `6×`, `7×`, `8×`, `9×` y `10×`.
 
 La **pista** es el `MediaStreamTrack` que entrega `video.srcObject.getVideoTracks()[0]`,
 venga de `html5-qrcode` o de la cámara de guía. Si no hay pista, o si la pista no reporta
@@ -51,12 +54,17 @@ digital en lugar de ocultar el control.
 El **nivel base** nativo no se asume `1×`: es `getSettings().zoom` si es un número finito;
 si no, `capabilities.zoom.min`; si tampoco existe, `1`.
 
-Los **niveles nativos** se construyen desde el base: `base`, `base * 2`, `base * 3` y
-`base * 4` filtrando los que superan `max`. Si la cámara informa `step`, los valores se
-alinean a ese paso; sin `step`, se redondean de forma estable. Si no hay un segundo nivel
-y `max > base`, se agrega `max` como segundo nivel. Los niveles se deduplican y ordenan.
-La etiqueta muestra el nivel actual con `×`: los enteros sin decimales (`2×`) y los no
-enteros con coma (`1,5×`, hasta dos decimales).
+Los **niveles nativos** se construyen desde el base con los multiplicadores `1,5`, `2`,
+`3`, `4`, `5`, `6`, `7`, `8`, `9` y `10`, descartando los que superan `max` o `base × 10`.
+Si la cámara informa `step`, los valores se alinean a ese paso; sin `step`, se redondean
+de forma estable. Si no hay un segundo nivel, se agrega el mayor valor alineado al paso
+que supere el base y no exceda `max` ni `base × 10`. Si con `step` no existe ninguno y
+`max` no quedó recortado por `base × 10`, se conserva `max` informado por la cámara como
+respaldo (la pista puede redondearlo o rechazarlo con `ErrorZoom`). Si el tope artificial
+`base × 10` no deja ningún nivel alineado por encima del base, no se inventa un valor
+fuera de la retícula: se usa el zoom digital hasta `10×`. Los niveles se deduplican y
+ordenan. La etiqueta muestra el nivel actual con `×`: los enteros sin
+decimales (`2×`) y los no enteros con coma (`1,5×`, hasta dos decimales).
 
 ### Estado en el DOM
 
@@ -65,10 +73,12 @@ El control usa `data-*` para que el estado sea visible y comprobable:
 - En la píldora: `data-modo` (`nativo` o `digital`), `data-niveles` (lista JSON),
   `data-indice`, `data-aplicando`, `data-error` y `data-sesion`.
 - En `.camara-contenedor`: `data-zoom-modo`, `data-zoom-nivel`, `data-zoom-niveles` (lista
-  de niveles permitidos que publica `porteria.js`) y la variable CSS `--zoom-digital` que
-  escala el video de la vista.
+  de niveles permitidos que publica `porteria.js`), `data-zoom-mejora="1"` cuando el nivel
+  vigente supera el base (y se elimina al volver al base) y la variable CSS
+  `--zoom-digital` que escala el video de la vista.
 - El lector de guías lee `data-zoom-nivel` de la caja, lo valida contra
-  `data-zoom-niveles` y solo recorta si pertenece a esa lista.
+  `data-zoom-niveles` y solo recorta si pertenece a esa lista. El atributo
+  `data-zoom-mejora` controla el realce visual del `<video>` y no altera el recorte.
 
 ### Cambiar de nivel
 
@@ -104,17 +114,53 @@ Sin zoom nativo, el nivel se aplica de inmediato en tres lugares coordinados:
    lector añade radios de binarización proporcionales al zoom para los módulos más anchos.
    El marco de guía y el indicador se dibujan sobre el visor ya recortado; el área que
    decodifica el lector es la banda central de ese mismo visor, con el mismo centro.
+3. Cuando `data-zoom-mejora="1"`, el `<video>` recibe el filtro CSS
+   `contrast(1.08) brightness(1.03)`: es económico, se aplica solo a la vista acotada del
+   visor y no agrega dependencias ni filtros SVG por cuadro. La nitidez de lectura la
+   aporta el realce 1D del lector, no la vista. Al volver al nivel base se retira el
+   atributo y el filtro desaparece.
+4. En el lector de guías, con zoom digital mayor que `1×` y la opción `realceFilas` activa
+   (por defecto), `realzarFila()` aplica un unsharp 1D anti-halo sobre la fila en grises
+   antes de binarizarla: mueve los bordes borrosos hacia su extremo local sin salirse del
+   rango de los vecinos, de modo que no crea halos que crucen el umbral adaptativo.
 
 Cuando hay `BarcodeDetector`, con zoom digital se ejecuta sobre el canvas ya recortado, no
 sobre el video crudo. En los visores que usan `html5-qrcode` (`#reader` y `#reader-pkg`)
 el zoom digital amplía la vista del video; el lector de esa librería sigue analizando el
 cuadro completo, por lo que el QR debe permanecer dentro del encuadre visible.
 
-Los niveles digitales son `1×`, `1,5×`, `2×` y `3×`; el primero no recorta ni escala.
-`3×` es el máximo y recorta al tercio central, así que el código debe quedar centrado y
-con su zona de silencio dentro de ese tercio: una etiqueta cuyas barras ocupan más de un
-tercio del encuadre se corta en los bordes, y el lector exige 10 módulos de silencio a
-cada lado. El detalle de QA está en [docs/qa/zoom-digital-162/README.md](qa/zoom-digital-162/README.md).
+Los niveles digitales son `1×`, `1,5×`, `2×`, `3×`, `4×`, `5×`, `6×`, `7×`, `8×`, `9×` y
+`10×`; el primero no recorta ni escala. Con zoom `z` se conserva el `1/z` central del
+cuadro: a `3×`, un tercio; a `10×`, una décima parte. El código debe quedar centrado y con
+su zona de silencio dentro de ese recorte, porque una etiqueta cuyas barras superan el
+ancho visible se corta en los bordes y el lector exige 10 módulos de silencio a cada lado.
+
+El recorte no aumenta la resolución óptica de la cámara: amplía los píxeles disponibles.
+Para que un Code128 se pueda leer, sus barras deben ocupar en el cuadro original al menos
+unos dos píxeles por módulo; en una webcam de `1200×1600`, a `10×` el recorte central mide
+`120×160` px, suficiente para un QR o para un código corto si la cámara entrega detalle,
+pero no para una guía Code128 larga que ocupa la décima parte del encuadre. El realce de
+contraste del visor y el realce 1D del lector mejoran los bordes de lo que sí está dentro
+del recorte; si faltan píxeles, hay que bajar el zoom o acercar la etiqueta. Esta
+comprobación está en [docs/experimentos-zoom.md](experimentos-zoom.md).
+
+### Lecturas espurias con zoom alto
+
+Al subir el zoom, los radios de binarización crecen y una imagen borrosa puede parecerse
+a una secuencia Code128 con checksum válido por azar. Para que eso no entre como guía,
+cuando hay zoom digital mayor que `1×` el lector valida la geometría de cada símbolo: cada
+símbolo Code128 debe sumar `11` módulos y la parada `13`, con una desviación máxima de
+`0.30` respecto del módulo estimado en el patrón de inicio (`desvioModulo()`). Una lectura
+que no cumple esa consistencia se descarta aunque el checksum dé bien. En `1×` y con zoom
+nativo la validación no se aplica, de modo que las lecturas históricas conservan su camino
+anterior. Además, el lector mantiene la confirmación de `600 ms` y la repetición en filas o
+cuadros que ya existían. La regresión de lectura y los casos de `4×` a `10×` están en
+[docs/experimentos-zoom.md](experimentos-zoom.md).
+
+El detalle de QA de la ampliación a `10×` está en
+[docs/qa/zoom-webcam-10x/README.md](qa/zoom-webcam-10x/README.md); el QA histórico de la
+primera versión digital de `3×` está en
+[docs/qa/zoom-digital-162/README.md](qa/zoom-digital-162/README.md).
 
 ### Doble toque y doble clic
 
@@ -149,8 +195,9 @@ El control se oculta y se limpia en los mismos puntos en que se cierra la cámar
   y `pagehide`.
 
 Al ocultarse se eliminan los `data-*` dinámicos del control y del gesto, se restablecen
-`data-zoom-modo`, `data-zoom-nivel`, `data-zoom-niveles` y `--zoom-digital`, se restablece
-la etiqueta a `1×`, se limpia el estado `Sin zoom` y se deshabilitan los botones. Si una
+`data-zoom-modo`, `data-zoom-nivel`, `data-zoom-niveles`, `data-zoom-mejora` y
+`--zoom-digital`, se restablece la etiqueta a `1×`, se limpia el estado `Sin zoom` y se
+deshabilitan los botones. Si una
 aplicación de zoom nativo estaba pendiente cuando la cámara se cerró o se reactivó, su
 resultado tardío se descarta para no pisar el estado de la sesión nueva.
 
@@ -172,8 +219,9 @@ stateDiagram-v2
 - **Cerrada**: no hay cámara activa; el control está oculto y sin foco.
 - **Nativo**: la píldora está visible con el nivel base; `−`, `+` y el doble gesto cambian
   el nivel mediante `applyConstraints`.
-- **Digital**: la píldora está visible con niveles `1×`, `1,5×`, `2×` y `3×`; el video y el
-  lector de guías comparten el recorte central.
+- **Digital**: la píldora está visible con niveles `1×`, `1,5×`, `2×`, `3×`, `4×`, `5×`,
+  `6×`, `7×`, `8×`, `9×` y `10×`; el video y el lector de guías comparten el recorte
+  central y el realce se activa al superar `1×`.
 - **ErrorZoom**: `applyConstraints` rechazó el último cambio nativo; el nivel anterior
   quedó restaurado y la píldora muestra `Sin zoom` con los botones deshabilitados hasta
   que se cierre la cámara.
@@ -195,15 +243,19 @@ consultar la pista, se trata como una cámara sin zoom nativo y se usa el zoom d
 - `app/templates/guarda.html` y `app/templates/guarda_paquetes.html`: inserción del control
   en los tres `.camara-contenedor`.
 - `app/static/js/porteria.js`: controlador compartido (`activarZoomCamara`,
-  `ocultarZoomCamara`, niveles nativos y digitales, estado `data-*`, gestos y cableado).
-- `app/static/js/escaneo_barras.js`: recorte central del cuadro para zoom digital y
-  detección sobre el canvas recortado.
+  `ocultarZoomCamara`, niveles nativos hasta `10×`, niveles digitales, estado `data-*`,
+  gestos y cableado).
+- `app/static/js/escaneo_barras.js`: recorte central del cuadro para zoom digital,
+  `realzarFila()` sobre las filas con zoom, `desvioModulo()` para descartar lecturas
+  espurias y detección sobre el canvas recortado.
 - `app/static/js/guarda_ingresos.js` y `app/static/js/guarda_paquetes.js`: llamadas a
   `activarZoomCamara()` al abrir cada cámara y a `ocultarZoomCamara()` al cerrar la guía.
 - `app/static/style.css`: píldora `.zoom-camara`, botones `.zoom-btn`, valor `.zoom-valor`,
-  estado `.zoom-estado`, recorte `.reader` y transformación de la vista digital.
+  estado `.zoom-estado`, recorte `.reader`, transformación de la vista digital y filtro de
+  contraste/brillo `[data-zoom-mejora="1"]`.
 
 La verificación del zoom nativo está en
 [docs/qa/zoom-camara-150/README.md](qa/zoom-camara-150/README.md). La verificación del
-zoom digital, con imágenes de ensayo y navegador simulado, está en
-[docs/qa/zoom-digital-162/README.md](qa/zoom-digital-162/README.md).
+zoom digital hasta `10×`, con navegador simulado, está en
+[docs/qa/zoom-webcam-10x/README.md](qa/zoom-webcam-10x/README.md). La bitácora de
+experimentos, lecturas y límites está en [docs/experimentos-zoom.md](experimentos-zoom.md).
