@@ -10,10 +10,42 @@ def test_paginas_de_porteria_incluyen_menu_y_dialogo_de_camara(client):
         assert 'id="dialogo-config-camara"' in page
         assert 'id="config-camara-select"' in page
         assert 'id="aviso-camara"' in page
+        assert "config-camara-tipo-codigo" not in page
+        assert "/static/js/escaneo_barras.js" in page
+        if ruta == "/guarda":
+            assert page.index("/static/js/escaneo_barras.js") < page.index("/static/js/porteria.js")
+        else:
+            assert page.index("/static/js/escaneo_barras.js") < page.index("/static/js/guarda_paquetes.js")
 
 
-def test_otras_paginas_no_muestran_configuracion_de_camara(client):
-    login(client, "admin1")
-    page = client.get("/admin").text
-    assert "data-abrir-config-camara" not in page
-    assert "dialogo-config-camara" not in page
+def test_escaneo_acepta_qr_y_barras_y_perfil_elige_formato(client):
+    porteria = open("app/static/js/porteria.js", encoding="utf-8").read()
+    for texto in (
+        "iniciarEscanerAmbos",
+        "iniciarEscanerQrAltaResolucion",
+        "aplicarControlesCamara",
+        "focusMode",
+        "exposureMode",
+        "whiteBalanceMode",
+        "textoLibreValido",
+        "esCodigoCortoEscaneado",
+    ):
+        assert texto in porteria
+    assert "vie_tipo_codigo" not in porteria
+    assert "iniciarEscanerSegunModo" not in porteria
+    for ruta in ("app/static/js/guarda_ingresos.js", "app/static/js/guarda_paquetes.js"):
+        js = open(ruta, encoding="utf-8").read()
+        assert "iniciarEscanerAmbos" in js
+    app_js = open("app/static/app.js", encoding="utf-8").read()
+    assert "function aplicarFormatoCodigoImg" in app_js
+    assert "function aplicarFormatoCodigoImg" not in porteria
+    guia = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
+    assert "iniciarBucleGuia" in guia
+    assert "iniciarCamaraGuiaConQr" not in guia
+    login(client, "residente1")
+    cuenta = client.get("/cuenta").text
+    assert 'id="formato-form"' in cuenta
+    assert 'name="formato-codigo" value="qr"' in cuenta
+    assert 'name="formato-codigo" value="barras"' in cuenta
+    cuenta_js = open("app/static/js/cuenta.js", encoding="utf-8").read()
+    assert "formato_codigo" in cuenta_js

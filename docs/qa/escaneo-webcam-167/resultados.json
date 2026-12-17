@@ -1,0 +1,232 @@
+{
+  "perfil_formato": {
+    "radios": [
+      {
+        "v": "qr",
+        "c": true
+      },
+      {
+        "v": "barras",
+        "c": false
+      }
+    ],
+    "aviso": "Formato guardado: código de barras.",
+    "persistio_barras": true,
+    "manual_generado": {
+      "ok": true,
+      "formato": "barras",
+      "codigo": "8HEG9R",
+      "png": true
+    },
+    "errores": []
+  },
+  "verde_estilo": {
+    "guia_zoom_3_centrada075": {
+      "bg": "rgb(27, 94, 32)",
+      "color": "rgb(255, 255, 255)",
+      "texto": "Mantén quieto",
+      "pill": {
+        "left": 57.5,
+        "top": 81.5,
+        "width": 130.2,
+        "height": 26.3
+      },
+      "reader": {
+        "left": 33,
+        "top": 23.1,
+        "width": 309,
+        "height": 412
+      },
+      "marcoBorde": "3px",
+      "marcoColor": "rgb(67, 160, 71)",
+      "mascara": "rgba(0, 0, 0, 0.28) 0px 0px 0px 999px"
+    },
+    "guia_escritorio": {
+      "bg": "rgb(27, 94, 32)",
+      "color": "rgb(255, 255, 255)",
+      "texto": "Mantén quieto",
+      "pill": {
+        "left": 398.9,
+        "top": 353,
+        "width": 130.2,
+        "height": 26.3
+      },
+      "reader": {
+        "left": 372.5,
+        "top": 285.5,
+        "width": 340,
+        "height": 453.3
+      },
+      "marcoBorde": "3px",
+      "marcoColor": "rgb(67, 160, 71)",
+      "mascara": "rgba(0, 0, 0, 0.28) 0px 0px 0px 999px"
+    }
+  },
+  "zoom": {
+    "1": {
+      "zoom": 1,
+      "etiqueta": "1×",
+      "fit": "stretch",
+      "leido": "JTC000282490061",
+      "tiempo_s": 0.89,
+      "verde": true,
+      "verde_s": 0.15
+    },
+    "1_5": {
+      "zoom": 1.5,
+      "etiqueta": "1,5×",
+      "fit": "stretch",
+      "leido": "JTC000282490061",
+      "tiempo_s": 1.04,
+      "verde": true,
+      "verde_s": 0.31
+    },
+    "2": {
+      "zoom": 2,
+      "etiqueta": "2×",
+      "fit": "stretch",
+      "leido": "JTC000282490061",
+      "tiempo_s": 0.73,
+      "verde": true,
+      "verde_s": 0.16
+    },
+    "3_centrada075": {
+      "zoom": 3,
+      "etiqueta": "3×",
+      "fit": "centrada_0.75",
+      "leido": "JTC000282490061",
+      "tiempo_s": 0.75,
+      "verde": true,
+      "verde_s": 0.18
+    }
+  },
+  "guia_escritorio": {
+    "leido": "JTC000282490061",
+    "tiempo_s": 0.96,
+    "verde": true,
+    "errores": []
+  },
+  "camara_seleccionada": {
+    "leido": "JTC000282490061",
+    "tiempo_s": 0.94,
+    "llamadasGum": [
+      {
+        "video": {
+          "width": {
+            "ideal": 1920
+          },
+          "height": {
+            "ideal": 1080
+          },
+          "deviceId": {
+            "exact": "camara-prueba"
+          }
+        },
+        "audio": false
+      }
+    ],
+    "errores": []
+  },
+  "camara_respaldo": {
+    "aviso": "La cámara guardada no está disponible. Se usó la cámara automática.",
+    "leido": "JTC000282490061",
+    "tiempo_s": 0.42,
+    "llamadasGum": [
+      {
+        "video": {
+          "width": {
+            "ideal": 1920
+          },
+          "height": {
+            "ideal": 1080
+          },
+          "deviceId": {
+            "exact": "camara-mala"
+          }
+        },
+        "audio": false
+      },
+      {
+        "video": {
+          "width": {
+            "ideal": 1920
+          },
+          "height": {
+            "ideal": 1080
+          },
+          "facingMode": "environment"
+        },
+        "audio": false
+      }
+    ],
+    "errores": []
+  },
+  "controles_camara": {
+    "leido": "JTC000282490061",
+    "llamadasApply": [
+      {
+        "advanced": [
+          {
+            "focusMode": "continuous"
+          }
+        ]
+      },
+      {
+        "advanced": [
+          {
+            "exposureMode": "continuous"
+          }
+        ]
+      },
+      {
+        "advanced": [
+          {
+            "whiteBalanceMode": "continuous"
+          }
+        ]
+      }
+    ],
+    "errores": []
+  },
+  "guard_visores": {
+    "barra-codigo": {
+      "entrada": "barra-codigo",
+      "resultado": "\n  ✕\n  Nombres: Ana · Apellidos: RodriguezCaja UI auditCédula de quien reclama (se cotejan nombres y apellidos con la cédula física)Marcar e",
+      "tiempo_s": 0.85,
+      "errores": []
+    },
+    "qr-paquete": {
+      "entrada": "qr-paquete",
+      "resultado": "\n  ✕\n  QR inválido o alterado\n",
+      "tiempo_s": 0.09,
+      "errores": [
+        {
+          "tipo": "log.error",
+          "detalle": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+          "url": "http://127.0.0.1:8130/api/scan/qr"
+        }
+      ]
+    }
+  },
+  "pkg_visores": {
+    "barra-codigo": {
+      "entrada": "barra-codigo",
+      "resultado": "Nombres: Ana · Apellidos: RodriguezCaja UI auditCédula de quien reclama (se cotejan nombres y apellidos con la cédula física)Marcar entregad",
+      "tiempo_s": 0.84,
+      "errores": []
+    },
+    "qr-paquete": {
+      "entrada": "qr-paquete",
+      "resultado": "QR de paquete inválido o alterado",
+      "tiempo_s": 0.08,
+      "errores": [
+        {
+          "tipo": "log.error",
+          "detalle": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+          "url": "http://127.0.0.1:8130/api/packages/scan"
+        }
+      ]
+    }
+  },
+  "errores_finales": []
+}

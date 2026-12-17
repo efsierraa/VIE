@@ -1,0 +1,171 @@
+{
+  "schema_version": "1.0",
+  "root": "ignored/test_material",
+  "updated": "2026-12-16",
+  "note": "Catálogo de material crudo local; los archivos originales no se versionan por tamaño. Los perfiles curados y cuadros de muestra viven en real/.",
+  "files": [
+    {
+      "path": "2026-12-15 17-47-39.mp4",
+      "size": 9054270,
+      "sha256": "e2f566663bf3d15c7f7a62fb8066507b197b9e2de7cef65684d8ae8890ecbf54",
+      "type": "video"
+    },
+    {
+      "path": "2026-12-16 06-35-49.mp4",
+      "size": 7315469,
+      "sha256": "6783f4bb6734b640f0ddac4d98f8d63b46cc487f5d5d0d82582e8edd24a0f4ed",
+      "type": "video"
+    },
+    {
+      "path": "2026-12-16 07-25-38.mp4",
+      "size": 10546794,
+      "sha256": "06b7d4a5feb4432cfd0e09f384a3c54b169bbb57ad62e6da3e50ed28db2fad58",
+      "type": "video",
+      "groundtruth": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ]
+    },
+    {
+      "path": "2026-12-16 11-37-41.mp4",
+      "size": 4621598,
+      "sha256": "05ae85a25cbec7d660fd6e410c75f4107d2474c080939813dc7d022e6058ba38",
+      "type": "video",
+      "groundtruth": [
+        "JTC000282490061"
+      ]
+    },
+    {
+      "path": "2026-12-16 14-39-59.mp4",
+      "size": 8573640,
+      "sha256": "32cff24b201fca70ee6cdbb2a2bd5399a17cb35a57f94b37cd5a4adf049a18c7",
+      "type": "video",
+      "groundtruth": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ]
+    },
+    {
+      "path": "2026-12-16 16-38-59.mp4",
+      "size": 10058832,
+      "sha256": "f793d9338257329592293c2dccc560c89fc918ab418008ef47b49fed1ce8688e",
+      "type": "video",
+      "groundtruth": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ]
+    },
+    {
+      "path": "2026-12-16 17-08-34.mp4",
+      "size": 9630955,
+      "sha256": "df5bbd06a29336c5dcba77012b7b216cdd7543997cda5161be141e60e09799fe",
+      "type": "video",
+      "groundtruth": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ]
+    },
+    {
+      "path": "WhatsApp Image 2026-12-15 at 06.08.14.jpeg",
+      "size": 59854,
+      "sha256": "69bc99ff15906662d73f25689b5b353151a0752ad9d1e4132d4736de7aced5dc",
+      "type": "image"
+    },
+    {
+      "path": "WhatsApp Image 2026-12-15 at 06.08.142.jpeg",
+      "size": 144940,
+      "sha256": "94c2e0999c53132ab52a2c3bf27101535ef7fd12d4eda5f5fbf1159d7bcb225d",
+      "type": "image"
+    },
+    {
+      "path": "WhatsApp Video 2026-12-15 at 08.14.08.mp4",
+      "size": 3496213,
+      "sha256": "6b59cfa62a82ae28b85a61738acf6cd299e51b61ceb46d63e743f58daab0313a",
+      "type": "video"
+    },
+    {
+      "path": "zoom-digital/guia-1_5x.jpg",
+      "size": 378882,
+      "sha256": "7f3706ef047546210b1969629284fd674cd7556cbfc5630d4fe051c7cbbe845c",
+      "type": "image"
+    },
+    {
+      "path": "zoom-digital/guia-1x.jpg",
+      "size": 267905,
+      "sha256": "9100e018b3d86ae6c4a288361865157ac95835703acede9d106e161cbcb82436",
+      "type": "image"
+    },
+    {
+      "path": "zoom-digital/guia-2x.jpg",
+      "size": 350746,
+      "sha256": "a404363a9ed686ecdb3c9f6e158a8ee4d960ffc85b1d02e6f08401649e524219",
+      "type": "image"
+    },
+    {
+      "path": "zoom-digital/guia-3x.jpg",
+      "size": 366029,
+      "sha256": "32445988df3de2340aab5d59016592d9488727eb7ec745afe985352ffd9e7680",
+      "type": "image"
+    },
+    {
+      "path": "zoom-digital/video-frame10-1x.jpg",
+      "size": 127846,
+      "sha256": "bc22ed1894422fb137c8b8c611a236ffceb3a9d14a882ab8a38a78b30133dfb9",
+      "type": "image"
+    },
+    {
+      "path": "zoom-digital/video-frame10-2x.jpg",
+      "size": 112724,
+      "sha256": "ec212e6d65fcdb0263a3d23b1729b2a77d1c871718022ef6a6f5df5b36955a19",
+      "type": "image"
+    },
+    {
+      "path": "2026-12-16 17-31-53.mp4",
+      "size": 14279393,
+      "sha256": "4f74e9597524d596bb95c05ab5bc0dadff9ce9f811dae99864e6834cb89c9d19",
+      "type": "video",
+      "groundtruth": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ]
+    },
+    {
+      "path": "2026-12-16 20-55-16.mp4",
+      "size": 15712122,
+      "sha256": "60a2bacb1576a4a6544c73d7ebdb166d7903490fd21391ef6d923aa8ddece355",
+      "type": "video",
+      "groundtruth": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ]
+    },
+    {
+      "path": "2026-12-16 22-07-31.mp4",
+      "size": 20274123,
+      "sha256": "4eb95499f37ea22904e988049707f0373902cef24d44b07584ab1a71851ae00b",
+      "type": "video",
+      "groundtruth": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ]
+    },
+    {
+      "path": "2026-12-16 22-33-30.mp4",
+      "size": 21449181,
+      "sha256": "54d4926b673c6dedfffb4c959c9d9bbbd735d901569c8b7cec99ed260f034c16",
+      "type": "video",
+      "groundtruth": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ]
+    }
+  ]
+}

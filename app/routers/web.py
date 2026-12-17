@@ -62,6 +62,7 @@ from app.models import (
     etiqueta_rol_visitante,
 )
 from app.routers.api import parse_torre_apto, qr_data_uri, texto_recordatorio_paquetes
+from app.codigos import codigo_pase_data_uri
 from app.security import sign_package
 from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
 from app.utils import BOGOTA, format_duration, utcnow
@@ -938,6 +939,13 @@ def residente_page(
     paquetes = []
     for p in pkgs:
         en_porteria = p.status == "en_porteria"
+        qr_uri = None
+        formato = "qr"
+        if en_porteria:
+            lineas = [f"Código: {p.short_code}"] if p.short_code else []
+            if user.tower and user.apartment:
+                lineas.append(f"T{user.tower} · {user.apartment}")
+            qr_uri, formato = codigo_pase_data_uri(user, sign_package(p.uuid), p.short_code, lineas)
         paquetes.append(
             {
                 "p": p,
@@ -946,7 +954,8 @@ def residente_page(
                     if en_porteria and p.photo
                     else None
                 ),
-                "qr": qr_data_uri(sign_package(p.uuid)) if en_porteria else None,
+                "qr": qr_uri,
+                "formato": formato,
             }
         )
     pendientes = (

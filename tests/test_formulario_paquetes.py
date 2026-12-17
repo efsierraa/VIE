@@ -17,7 +17,7 @@ def test_celular_tercero_obligatorio_sin_bloquear_residente(client):
     celular = next(e for e in entradas if 'id="pkg-tercero-celular"' in e)
     assert "required" in celular
     assert 'autocomplete="tel"' in celular
-    assert "Obligatorio para enviar el QR" in bloque
+    assert "Obligatorio para enviar el código" in bloque
     assert "móvil con WhatsApp" in bloque
 
     # el navegador exige el campo; el JS avisa antes del POST y el backend
@@ -35,14 +35,14 @@ def test_edicion_de_paquete_tambien_exige_celular(client):
     campo = re.search(r'<input[^>]*id="edit-p-cel"[^>]*>', page)
     assert campo and "required" in campo.group(0)
     assert 'autocomplete="tel"' in campo.group(0)
-    assert "Obligatorio para enviar el QR" in page
+    assert "Obligatorio para enviar el código" in page
 
     login(client, "admin1")
     page = client.get("/admin/historial").text
     campo = re.search(r'<input[^>]*id="edit-p-cel"[^>]*>', page)
     assert campo and "required" in campo.group(0)
     assert 'autocomplete="tel"' in campo.group(0)
-    assert "Obligatorio para enviar el QR" in page
+    assert "Obligatorio para enviar el código" in page
 
     assert "El celular del destinatario es obligatorio" in open(
         "app/static/js/guarda_paquetes.js", encoding="utf-8"

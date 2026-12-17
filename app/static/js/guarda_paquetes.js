@@ -22,6 +22,7 @@ const MAX_GUIA = pkgGuia.hasAttribute("maxlength") && pkgGuia.maxLength > 0 ? pk
 const ACCION_REGISTRAR = "registrar";
 const ACCION_ENTREGAR = "entregar";
 const MSG_ESCANER_INVALIDA = "Respuesta inválida del servidor";
+const LECTOR_BARRAS_ERROR = "LectorBarrasError";
 let debounceId = null;
 let turnoConsultaEntrega = 0;  // invalida consultas de entrega de un estado anterior
 let consultandoEntrega = false;  // un doble clic no repite POST /api/packages/scan
@@ -94,7 +95,8 @@ if (pkgFotoCamara) {
 }
 
 // Lector de códigos de barras en tiempo real con la cámara trasera.
-const FORMATOS_GUIA = ["code_128", "code_39", "code_93", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "qr_code"];
+// La lista de formatos lineales vive en `EscaneoBarras.utilidades.formatosBarras`
+// y se consulta con `formatosBarrasDetector()` de porteria.js.
 let guiaStream = null;
 let guiaLector = null;
 let guiaTimer = null;
@@ -126,11 +128,18 @@ function ocultarIndicadorGuia() {
   if (indicadorGuiaTexto) indicadorGuiaTexto.textContent = "";
 }
 
+function mostrarControlesGuiaActivos() {
+  document.getElementById("btn-cam-guia").disabled = true;
+  document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "true");
+  document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
+  fijarIndicadorGuia("rojo");
+}
+
 function detenerCamaraGuia() {
   ocultarZoomCamara("#reader-guia");
   ocultarAvisoCamara();
   ocultarIndicadorGuia();
-  if (guiaTimer) { clearInterval(guiaTimer); guiaTimer = null; }
+  if (guiaTimer) { clearTimeout(guiaTimer); guiaTimer = null; }
   if (guiaLector) {
     try {
       guiaLector.liberar();
@@ -140,7 +149,9 @@ function detenerCamaraGuia() {
   }
   guiaLector = null;
   if (guiaStream) {
-    guiaStream.getTracks().forEach(track => track.stop());
+    if (typeof guiaStream.getTracks === "function") {
+      guiaStream.getTracks().forEach(track => track.stop());
+    }
     guiaStream = null;
   }
   const cont = document.getElementById("reader-guia");
@@ -161,6 +172,19 @@ function ocultarAvisoGuia() {
 function restaurarAyudaGuia() {
   const nodo = document.getElementById("pkg-guia-ayuda");
   if (nodo && nodo.dataset.textoAyuda) nodo.textContent = nodo.dataset.textoAyuda;
+}
+
+function errorGuia(nombre, mensaje) {
+  const err = new Error(mensaje);
+  err.name = nombre;
+  return err;
+}
+
+function mensajeErrorInicioGuia(err) {
+  if (err && err.name === LECTOR_BARRAS_ERROR) {
+    return "No se pudo activar el lector de códigos. Digita el número de guía.";
+  }
+  return mensajeErrorCamara(err) + " Digita el número de guía.";
 }
 
 function mostrarErrorMejoraGuia() {
@@ -349,6 +373,89 @@ async function iniciarCamaraGuia() {
   }
 }
 
+function iniciarBucleGuia(video, detector) {
+  if (guiaTimer) { clearTimeout(guiaTimer); guiaTimer = null; }
+  if (guiaLector) {
+    try { guiaLector.liberar(); } catch (err) { console.error("liberar lector de guías:", err); }
+    guiaLector = null;
+  }
+  const crearLector = window.EscaneoBarras && window.EscaneoBarras.crearLector;
+  if (typeof crearLector !== "function") {
+    throw errorGuia(LECTOR_BARRAS_ERROR, "No se pudo cargar el lector de códigos de barras");
+  }
+  try {
+    guiaLector = crearLector({video, detector});
+  } catch (err) {
+    console.error("crear lector de guías:", err);
+    throw errorGuia(LECTOR_BARRAS_ERROR, "El lector de guías no se pudo crear");
+  }
+  if (!guiaLector || typeof guiaLector.detectar !== "function") {
+    throw errorGuia(LECTOR_BARRAS_ERROR, "El lector de guías no devolvió la interfaz esperada");
+  }
+  const lector = guiaLector;
+  let errorMejoraMostrado = false;
+  let errorInesperado = false;
+  let erroresConsecutivos = 0;
+
+  function programar() {
+    if (guiaLector !== lector) return;
+    guiaTimer = setTimeout(vuelta, 150);
+  }
+
+  async function vuelta() {
+    if (guiaLector !== lector || video.readyState < 2) {
+      if (guiaLector === lector) programar();
+      return;
+    }
+    let resultado;
+    try {
+      resultado = await lector.detectar();
+      erroresConsecutivos = 0;
+    } catch (err) {
+      erroresConsecutivos += 1;
+      if (!errorInesperado) {
+        errorInesperado = true;
+        console.error("escaneo de guía:", err);
+      }
+      if (erroresConsecutivos >= 3) {
+        detenerCamaraGuia();
+        mostrarErrorMejoraGuia();
+      } else {
+        programar();
+      }
+      return;
+    }
+    if (guiaLector !== lector) return;
+    if (resultado.error) {
+      if (!errorMejoraMostrado) {
+        errorMejoraMostrado = true;
+        mostrarErrorMejoraGuia();
+      }
+    } else if (errorMejoraMostrado) {
+      errorMejoraMostrado = false;
+      restaurarAyudaGuia();
+    }
+    if (resultado.valor) {
+      // Si el lector entrega un valor inválido, la cámara sigue abierta y el
+      // indicador vuelve a rojo; si se muestra, mostrarOpcionesGuia la detiene.
+      if (!mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})) fijarIndicadorGuia("rojo");
+    } else if (resultado.ejecutado) {
+      // `confirmando` ya incluye calidad, estabilidad de escena e histéresis;
+      // `resultado.estable` queda solo como diagnóstico del cuadro actual.
+      const confirmando = resultado.motivo === "sin-lectura" && resultado.confirmando === true;
+      fijarIndicadorGuia(confirmando ? "verde" : "rojo");
+    } else if (resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
+      // Una vuelta ocupada conserva el estado para no parpadear durante el
+      // sostenimiento; una cancelada o inválida vuelve a rojo.
+      fijarIndicadorGuia("rojo");
+    }
+    if (guiaLector === lector) programar();
+  }
+
+  programar();
+}
+
+
 async function iniciarCamaraGuiaInterna() {
   if (guiaStream) return;
   ocultarAvisoGuia();
@@ -363,16 +470,8 @@ async function iniciarCamaraGuiaInterna() {
     return;
   }
   try {
-    let detector = null;
-    if ("BarcodeDetector" in window) {
-      try {
-        const soportados = await BarcodeDetector.getSupportedFormats();
-        const formatos = FORMATOS_GUIA.filter(f => soportados.includes(f));
-        if (formatos.length) detector = new BarcodeDetector({formats: formatos});
-      } catch (err) {
-        console.error("detector de códigos de barras:", err);
-      }
-    }
+    const formatosGuia = [...formatosBarrasDetector(), "qr_code"];
+    const detector = await crearDetectorCodigo(formatosGuia);
     const inicio = await iniciarConCamaraSeleccionada(
       restricciones => navigator.mediaDevices.getUserMedia({ video: restricciones, audio: false }),
       {width: {ideal: 1920}, height: {ideal: 1080}}
@@ -389,61 +488,17 @@ async function iniciarCamaraGuiaInterna() {
     cont.appendChild(video);
     await video.play();
     if (guiaStream !== video.srcObject || !video.isConnected) return;  // se detuvo durante el await; detenerCamaraGuia ya detuvo la pista
+    aplicarControlesCamaraDeVideo(video);
     activarZoomCamara("#reader-guia");
-    document.getElementById("btn-cam-guia").disabled = true;
-    document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "true");
-    document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
-    fijarIndicadorGuia("rojo");
-    guiaLector = crearLector({video, detector});
-    if (!guiaLector || typeof guiaLector.detectar !== "function") {
-      throw new Error("El lector de guías no devolvió la interfaz esperada");
-    }
-    let errorMejoraMostrado = false;
-    let errorInesperado = false;
-    guiaTimer = setInterval(async () => {
-      const lector = guiaLector;
-      if (!lector || video.readyState < 2) return;
-      let resultado;
-      try {
-        resultado = await lector.detectar();
-      } catch (err) {
-        if (!errorInesperado) {
-          errorInesperado = true;
-          console.error("escaneo de guía:", err);
-        }
-        return;
-      }
-      if (guiaLector !== lector) return;
-      if (resultado.error) {
-        if (!errorMejoraMostrado) {
-          errorMejoraMostrado = true;
-          mostrarErrorMejoraGuia();
-        }
-      } else if (errorMejoraMostrado) {
-        errorMejoraMostrado = false;
-        restaurarAyudaGuia();
-      }
-      if (resultado.valor) {
-        // Si el lector entrega un valor inválido, la cámara sigue abierta y el
-        // indicador vuelve a rojo; si se muestra, mostrarOpcionesGuia la detiene.
-        if (!mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})) fijarIndicadorGuia("rojo");
-      } else if (resultado.ejecutado) {
-        // Solo una vuelta de búsqueda con candidato pendiente pinta verde; un
-        // error o video-no-listo deja «Apunta al código» junto al aviso.
-        const confirmando = resultado.motivo === "sin-lectura" && resultado.confirmando === true;
-        fijarIndicadorGuia(confirmando ? "verde" : "rojo");
-      } else if (resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
-        // Una vuelta ocupada conserva el estado para no parpadear durante el
-        // sostenimiento; una cancelada o inválida vuelve a rojo.
-        fijarIndicadorGuia("rojo");
-      }
-    }, 150);
+    mostrarControlesGuiaActivos();
+    iniciarBucleGuia(video, detector);
   } catch (err) {
     console.error("cámara de guía:", err);
     detenerCamaraGuia();
-    alert(mensajeErrorCamara(err) + " Digita el número de guía.");
+    alert(mensajeErrorInicioGuia(err));
   }
 }
+
 
 const btnCamGuia = document.getElementById("btn-cam-guia");
 if (btnCamGuia) {
@@ -507,7 +562,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
     const apto = document.getElementById("pkg-tercero-apto").value.trim();
     if (!nombres || !apellidos) { alert("Digita nombres y apellidos del destinatario en campos separados (como en la etiqueta)"); return; }
     if (!torre || !apto) { alert("Torre y apartamento son obligatorios: vienen en la etiqueta del paquete"); return; }
-    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el QR por WhatsApp"); return; }
+    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el código por WhatsApp"); return; }
     if (!pkgFotoB64) { alert("Toma la foto del paquete"); return; }
     const r = await fetch("/api/packages/manual", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
       nombres,
@@ -524,9 +579,10 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       const texto = "Tienes un paquete en portería (VIE)\n" +
         "Destinatario: " + j.package.nombre_tercero + "\n" +
         "Código: " + j.package.short_code + "\n" +
-        "Presenta este QR y tu cédula para reclamarlo.";
+        "Presenta este código y tu cédula para reclamarlo.";
       const btnWa = '<button type="button" class="button" id="btn-wa-tercero">Enviar por WhatsApp</button>';
-      okBox.innerHTML += '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="QR de reclamo"></div><div class="row">' + btnWa + '<a class="button" download="paquete-vie-' + esc(j.package.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar QR</a></div>';
+      const claseFormato = j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
+      okBox.innerHTML += '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="Código de reclamo"' + claseFormato + '></div><div class="row">' + btnWa + '<a class="button" download="paquete-vie-' + esc(j.package.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar código</a></div>';
       e.target.reset();
       pkgFotoB64 = null;
       alternarVistaPrevia(false);
@@ -573,8 +629,8 @@ document.getElementById("pkg-scan-form").addEventListener("submit", async e => {
   const input = document.getElementById("pkg-code");
   const raw = input.value.trim();
   if (!raw) return;
-  // corto (≤8 caracteres, sin puntos) se manda como código; el resto, como QR firmado
-  const esCorto = raw.length <= 8 && !raw.includes(".");
+  // código corto o de barras (sin puntos) se manda como código; el resto, como QR firmado
+  const esCorto = esCodigoCortoEscaneado(raw);
   const resultado = await buscarPaquete(esCorto ? {code: raw.toUpperCase()} : {token: raw});
   if (input.value.trim() === raw) input.value = "";  // no borra lo que se escribió mientras esperaba
   if (resultado === "ok") enfocarSiguienteEntrega();
@@ -719,7 +775,9 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
         procesandoCamaraPkg = false;
         return;
       }
-      const resultado = await buscarPaquete({token});
+      const resultado = await buscarPaquete(
+        esCodigoCortoEscaneado(token) ? {code: token.toUpperCase()} : {token}
+      );
       if (escanerPkg !== lector) return;  // el operador cerró el visor mientras esperaba
       // Solo un fallo transitorio conserva el visor y vuelve a leer a los 1,5 s.
       if (resultado === "reintentar") {
@@ -740,7 +798,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
       if (resultado === "ok") enfocarSiguienteEntrega();
     };
-    const inicio = await iniciarEscanerQrConRespaldo(
+    const inicio = await iniciarEscanerAmbos(
       "reader-pkg",
       {fps: 10, qrbox: 250},
       alEscanear,
@@ -818,7 +876,7 @@ if (editPkgCard && editPkgForm) {
   editPkgForm.addEventListener("submit", async e => {
     e.preventDefault();
     const celular = document.getElementById("edit-p-cel").value.trim();
-    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el QR por WhatsApp"); return; }
+    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el código por WhatsApp"); return; }
     try {
       const r = await fetch("/api/packages/" + editPkgForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
         nombres: document.getElementById("edit-p-nombres").value.trim(),
@@ -863,13 +921,15 @@ if (pkgPaseCard) {
   document.querySelectorAll("[data-verqr-pkg]").forEach(btn => btn.addEventListener("click", async () => {
     const r = await fetch("/api/packages/" + btn.dataset.verqrPkg + "/pass");
     const j = await r.json();
-    if (!(r.ok && j.ok)) { alert(j.detail || "No se pudo abrir el QR"); return; }
+    if (!(r.ok && j.ok)) { alert(j.detail || "No se pudo abrir el código"); return; }
     const p = j.package;
     const texto = "Tienes un paquete en portería (VIE)\n" +
       "Destinatario: " + btn.dataset.nombre + "\n" +
       "Código: " + p.short_code + "\n" +
-      "Presenta este QR y tu cédula para reclamarlo.";
-    document.getElementById("pkg-pase-img").src = j.qr_data_uri;
+      "Presenta este código y tu cédula para reclamarlo.";
+    const pkgPaseImg = document.getElementById("pkg-pase-img");
+    pkgPaseImg.src = j.qr_data_uri;
+    aplicarFormatoCodigoImg(pkgPaseImg, j.formato_codigo);
     document.getElementById("pkg-pase-codigo").textContent = p.short_code;
     document.getElementById("pkg-pase-descargar").href = j.qr_data_uri;
     document.getElementById("pkg-pase-descargar").download = "paquete-vie-" + p.short_code + ".png";

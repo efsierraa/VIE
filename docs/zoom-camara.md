@@ -25,9 +25,9 @@ Tres visores de cámara comparten el mismo control:
 
 | Pantalla | Visor | Qué lee | Implementación | Cierre |
 |---|---|---|---|---|
-| `/guarda` | `#reader` | QR de visitas y de paquetes | `html5-qrcode` en `app/static/js/guarda_ingresos.js` | `cerrarEscaner()` con `#reader` |
-| `/guarda/paquetes` | `#reader-guia` | Código de barras de la guía (Code128, EAN, QR) | `BarcodeDetector` + lector Code128 propio en `app/static/js/escaneo_barras.js` desde `guarda_paquetes.js` | `detenerCamaraGuia()` |
-| `/guarda/paquetes` | `#reader-pkg` | QR del paquete para entrega | `html5-qrcode` en `app/static/js/guarda_paquetes.js` | `cerrarEscaner()` con `#reader-pkg` |
+| `/guarda` | `#reader` | QR y códigos de barras | `html5-qrcode` + bucle `EscaneoBarras` sobre el mismo video | `cerrarEscaner()` con `#reader` |
+| `/guarda/paquetes` | `#reader-guia` | Guía por código de barras (y QR si el navegador trae `BarcodeDetector`) | `BarcodeDetector` + lector Code128 propio | `detenerCamaraGuia()` |
+| `/guarda/paquetes` | `#reader-pkg` | QR y códigos de barras | `html5-qrcode` + bucle `EscaneoBarras` sobre el mismo video | `cerrarEscaner()` con `#reader-pkg` |
 
 Cada `.camara-contenedor` recibe la píldora mediante el macro Jinja
 `app/templates/_zoom_camara.html`. El marcado nace oculto (`hidden` y clase `.hidden`) y
@@ -109,7 +109,7 @@ Sin zoom nativo, el nivel se aplica de inmediato en tres lugares coordinados:
 1. `.camara-contenedor[data-zoom-modo="digital"] video` se escala con
    `transform: scale(var(--zoom-digital))` y se recorta dentro del `.reader`
    (`overflow: hidden`), de modo que la vista muestra el centro ampliado sin desbordar.
-2. En `app/static/js/escaneo_barras.js`, `capturarRoi()` recorta el rectángulo central
+2. En `app/static/js/escaneo_barras.js`, `capturarCuadro()` recorta el rectángulo central
    `ancho / zoom × alto / zoom` del video y lo dibuja escalado al canvas del lector. El
    lector añade radios de binarización proporcionales al zoom para los módulos más anchos.
    El marco de guía y el indicador se dibujan sobre el visor ya recortado; el área que
@@ -123,6 +123,13 @@ Sin zoom nativo, el nivel se aplica de inmediato en tres lugares coordinados:
    (por defecto), `realzarFila()` aplica un unsharp 1D anti-halo sobre la fila en grises
    antes de binarizarla: mueve los bordes borrosos hacia su extremo local sin salirse del
    rango de los vecinos, de modo que no crea halos que crucen el umbral adaptativo.
+
+   lector busca primero en el marco de guía y luego en el cuadro completo de ese mismo
+   recorte; las pasadas amplían la línea `1×`, `2×` o `4×` y escalan los radios de
+   binarización con la ampliación y con el largo de la línea. El marco de guía y el
+   indicador se dibujan sobre el visor ya recortado, con el mismo centro. En los visores
+   que combinan `html5-qrcode` con el bucle de `EscaneoBarras`, el bucle lee
+   `data-zoom-nivel` de la caja y recorta el mismo centro que muestra el `<video>`.
 
 Cuando hay `BarcodeDetector`, con zoom digital se ejecuta sobre el canvas ya recortado, no
 sobre el video crudo. En los visores que usan `html5-qrcode` (`#reader` y `#reader-pkg`)
@@ -259,3 +266,7 @@ La verificación del zoom nativo está en
 zoom digital hasta `10×`, con navegador simulado, está en
 [docs/qa/zoom-webcam-10x/README.md](qa/zoom-webcam-10x/README.md). La bitácora de
 experimentos, lecturas y límites está en [docs/experimentos-zoom.md](experimentos-zoom.md).
+zoom digital, con imágenes de ensayo y navegador simulado, está en
+[docs/qa/zoom-digital-162/README.md](qa/zoom-digital-162/README.md). La lectura de
+`JTC000282490061` con el lector actual en los niveles `1×`, `1,5×`, `2×` y `3×` se midió
+en [`docs/qa/escaneo-webcam-167/README.md`](qa/escaneo-webcam-167/README.md).

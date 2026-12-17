@@ -5,7 +5,7 @@ document.querySelectorAll("[data-asignar]").forEach(btn => btn.addEventListener(
   if (!username) return;
   const r = await fetch("/api/packages/" + btn.dataset.asignar + "/asignar", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({username: username.trim()})});
   const j = await r.json();
-  if (r.ok && j.ok) alert("Paquete asignado: el residente ya lo ve con su QR en la app.");
+  if (r.ok && j.ok) alert("Paquete asignado: el residente ya lo ve con su código en la app.");
   else alert(j.detail || "Error asignando el paquete");
 }));
 
@@ -72,7 +72,7 @@ if (editPForm) {
   editPForm.addEventListener("submit", async e => {
     e.preventDefault();
     const celular = document.getElementById("edit-p-cel").value.trim();
-    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el QR por WhatsApp"); return; }
+    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el código por WhatsApp"); return; }
     const r = await fetch("/api/packages/" + editPForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
       nombres: document.getElementById("edit-p-nombres").value.trim(),
       apellidos: document.getElementById("edit-p-apellidos").value.trim(),
@@ -137,7 +137,7 @@ if (paseHistorialCard) {
     }
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) return j;
-    throw new Error(j.detail || "No se pudo abrir el QR");
+    throw new Error(j.detail || "No se pudo abrir el código");
   }
 
   function mostrarPaseHistorial(pase, pedido) {
@@ -146,6 +146,7 @@ if (paseHistorialCard) {
     paseHistorialTitulo.textContent = pase.titulo;
     paseHistorialImg.src = pase.qr;
     paseHistorialImg.alt = pase.titulo;
+    aplicarFormatoCodigoImg(paseHistorialImg, pase.formato);
     paseHistorialCodigo.textContent = pase.codigo || "(sin código)";
     paseHistorialNota.textContent = pase.nota;
     paseHistorialTercero.classList.toggle("hidden", !pase.avisoTercero);
@@ -170,11 +171,11 @@ if (paseHistorialCard) {
       const j = await pedirPaseHistorial(url);
       if (pedido !== paseHistorialPedido) return;
       const pase = armarPase(j);
-      if (!pase || !pase.qr) throw new Error("El servidor no devolvió el QR. Inténtalo de nuevo.");
+      if (!pase || !pase.qr) throw new Error("El servidor no devolvió el código. Inténtalo de nuevo.");
       mostrarPaseHistorial(pase, pedido);
     } catch (error) {
       if (pedido !== paseHistorialPedido) return;
-      alert(error.message || "No se pudo abrir el QR");
+      alert(error.message || "No se pudo abrir el código");
     }
   }
 
@@ -189,14 +190,15 @@ if (paseHistorialCard) {
         "Torre " + v.tower + " — Apto " + v.apartment + "\n";
       if (codigo) texto += "Código para portería: " + codigo + "\n";
       texto += v.status === "dentro"
-        ? "La visita ya ingresó; el QR sirve para marcar la salida."
+        ? "La visita ya ingresó; el código sirve para marcar la salida."
         : "Un solo uso.";
       return {
         titulo: "Pase de la visita",
         qr: j.qr_data_uri,
+        formato: j.formato_codigo,
         codigo: codigo,
         nota: v.status === "dentro"
-          ? "La visita ya ingresó: el QR sigue sirviendo para marcar la salida."
+          ? "La visita ya ingresó: el código sigue sirviendo para marcar la salida."
           : "Muéstralo o reenvíalo al visitante mientras la visita esté activa.",
         nombreArchivo: "pase-vie-" + (codigo || "pase") + ".png",
         texto: texto,
@@ -215,15 +217,17 @@ if (paseHistorialCard) {
       if (p.tower && p.apartment) texto += "T" + p.tower + " · " + p.apartment + "\n";
       if (codigo) texto += "Código: " + codigo + "\n";
       texto += p.tercero
-        ? "Presenta este QR y tu cédula para reclamarlo."
-        : "Presenta este QR en portería para reclamarlo.";
+        ? "Presenta este código y tu cédula para reclamarlo."
+        : "Presenta este código en portería para reclamarlo.";
+      let nota = "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: este código QR es su evidencia de entrega.";
+      if (p.tercero) nota = "Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula.";
+      else if (j.formato_codigo === "barras") nota = "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: el código de barras es una alternativa válida, aunque no es tan seguro como el QR y no reemplaza la evidencia firmada.";
       return {
-        titulo: "QR de reclamo del paquete",
+        titulo: "Código de reclamo del paquete",
         qr: j.qr_data_uri,
+        formato: j.formato_codigo,
         codigo: codigo,
-        nota: p.tercero
-          ? "Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula."
-          : "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: este QR es su evidencia de entrega.",
+        nota,
         avisoTercero: p.tercero,
         nombreArchivo: "paquete-vie-" + (codigo || "paquete") + ".png",
         texto: texto,

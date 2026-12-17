@@ -69,6 +69,207 @@ function guardarCamaraSeleccionada(deviceId) {
   }
 }
 
+const RESOLUCION_IDEAL_CAMARA = Object.freeze({
+  width: { ideal: 1920 },
+  height: { ideal: 1080 },
+});
+const INTERVALO_LECTURA_MS = 150;
+const DEDUPE_LECTURA_MS = 1500;
+const TIEMPO_MAX_DETECTAR_MS = 2000;
+const AVISO_BARRAS_PARCIAL = "No se pudo activar la lectura de códigos de barras; solo se leerán QR.";
+
+function formatosBarrasDetector() {
+  const utilidades = window.EscaneoBarras && window.EscaneoBarras.utilidades;
+  return utilidades && Array.isArray(utilidades.formatosBarras)
+    ? utilidades.formatosBarras.slice()
+    : [];
+}
+
+function validadorTextoLibre() {
+  const utilidades = window.EscaneoBarras && window.EscaneoBarras.utilidades;
+  return utilidades && typeof utilidades.textoLibreValido === "function"
+    ? utilidades.textoLibreValido
+    : null;
+}
+
+// El código corto generado tiene 6 caracteres; el código de barras añade
+// `-timestamp` base36. Un token firmado siempre lleva puntos y se envía como
+// `token`.
+function esCodigoCortoEscaneado(texto) {
+  const valor = String(texto || "").trim();
+  if (valor.includes(".") || valor.length > 26) return false;
+  return /^[A-Za-z0-9]{4,12}(?:-[0-9A-Za-z]{1,12})?$/.test(valor);
+}
+
+function videoDeContenedor(contenedorId) {
+  const cont = document.getElementById(contenedorId);
+  return cont ? cont.querySelector("video") : null;
+}
+
+// Aplica enfoque, exposición y balance de blancos continuos cuando la pista
+// los expone; una cámara que no los trae sigue funcionando igual.
+function aplicarControlesCamara(pista) {
+  if (!pista || typeof pista.getCapabilities !== "function" || typeof pista.applyConstraints !== "function") return;
+  let capacidades;
+  try {
+    capacidades = pista.getCapabilities();
+  } catch (err) {
+    console.debug("capacidades de cámara:", err);
+    return;
+  }
+  const modosContinuos = [];
+  for (const [clave, valor] of [
+    ["focusMode", "continuous"],
+    ["exposureMode", "continuous"],
+    ["whiteBalanceMode", "continuous"],
+  ]) {
+    const modos = capacidades && capacidades[clave];
+    if (Array.isArray(modos) && modos.includes(valor)) modosContinuos.push([clave, valor]);
+  }
+  if (!modosContinuos.length) return;
+  (async () => {
+    for (const [clave, valor] of modosContinuos) {
+      try {
+        await pista.applyConstraints({ advanced: [{ [clave]: valor }] });
+      } catch (err) {
+        console.warn("control de cámara no aplicado:", clave, err);
+      }
+    }
+  })();
+}
+
+function aplicarControlesCamaraDeVideo(video) {
+  if (!video || !video.srcObject || typeof video.srcObject.getVideoTracks !== "function") return;
+  aplicarControlesCamara(video.srcObject.getVideoTracks()[0] ?? null);
+}
+
+async function crearDetectorCodigo(formatos) {
+  if (typeof BarcodeDetector !== "function") return null;
+  try {
+    const soportados = await BarcodeDetector.getSupportedFormats();
+    const filtrados = formatos.filter((formato) => soportados.includes(formato));
+    if (!filtrados.length) return null;
+    return new BarcodeDetector({ formats: filtrados });
+  } catch (err) {
+    console.error("detector de códigos de barras:", err);
+    return null;
+  }
+}
+
+// Bucle compartido por el visor de guías y los visores de QR cuando leen
+// códigos de barras sobre un <video> que ya está reproduciendo la cámara.
+function crearBucleLectorBarras(video, opciones = {}) {
+  if (!window.EscaneoBarras || typeof window.EscaneoBarras.crearLector !== "function") {
+    throw new Error("No se cargó el lector de códigos de barras");
+  }
+  const {
+    detector = null,
+    validarTexto = null,
+    alResultado = null,
+    alValor = null,
+    intervalo = INTERVALO_LECTURA_MS,
+  } = opciones;
+  const lector = window.EscaneoBarras.crearLector({ video, detector, validarTexto });
+  let pausado = false;
+  let detenido = false;
+  let enVuelo = false;
+  let deteccionPendiente = null;
+  let timer = null;
+  let ultimoValor = null;
+  let ultimoValorMs = 0;
+  function detectarConLimite() {
+    let temporizador = null;
+    const promesa = Promise.resolve().then(() => lector.detectar());
+    deteccionPendiente = promesa;
+    promesa.finally(() => { if (deteccionPendiente === promesa) deteccionPendiente = null; }).catch(() => {});
+    return Promise.race([
+      promesa,
+      new Promise((_, rechazar) => {
+        temporizador = setTimeout(
+          () => {
+            if (deteccionPendiente === promesa) deteccionPendiente = null;
+            rechazar(new Error("Tiempo de espera agotado en el lector de barras"));
+          },
+          TIEMPO_MAX_DETECTAR_MS
+        );
+      }),
+    ]).finally(() => clearTimeout(temporizador));
+  }
+  async function ejecutarTick() {
+    timer = null;
+    if (detenido) return;
+    const oculto = typeof document !== "undefined" && document.hidden;
+    if (!pausado && !enVuelo && !deteccionPendiente && !oculto && !(typeof video.readyState === "number" && video.readyState < 2)) {
+      enVuelo = true;
+      let resultado = null;
+      try {
+        resultado = await detectarConLimite();
+      } catch (err) {
+        console.error("lector de códigos de barras:", err);
+      } finally {
+        enVuelo = false;
+      }
+      // La pausa pudo ocurrir durante la espera (por ejemplo, al procesar otro
+      // código o al leer un QR en paralelo): no entregar una lectura tardía.
+      if (!detenido && !pausado && resultado) {
+        if (alResultado) {
+          try {
+            alResultado(resultado);
+          } catch (err) {
+            console.error("resultado del lector de barras:", err);
+          }
+        }
+        if (resultado.valor && alValor && !pausado && !detenido) {
+          const texto = String(resultado.valor);
+          const ahora = Date.now();
+          const repetido = texto === ultimoValor && ahora - ultimoValorMs < DEDUPE_LECTURA_MS;
+          if (!repetido) {
+            ultimoValor = texto;
+            ultimoValorMs = ahora;
+            try {
+              const retorno = alValor(texto);
+              if (retorno && typeof retorno.then === "function") {
+                retorno.catch(err => console.error("procesar lectura de barras:", err));
+              }
+            } catch (err) {
+              console.error("procesar lectura de barras:", err);
+            }
+          }
+        }
+      }
+    }
+    if (!detenido) timer = setTimeout(ejecutarTick, intervalo);
+  }
+  return {
+    lector,
+    iniciar() {
+      if (!timer && !detenido) timer = setTimeout(ejecutarTick, intervalo);
+    },
+    pausar() {
+      pausado = true;
+    },
+    reanudar() {
+      pausado = false;
+    },
+    detener() {
+      if (detenido) return;
+      detenido = true;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      try {
+        lector.liberar();
+      } catch (err) {
+        console.error("liberar lector de barras:", err);
+      }
+    },
+    get detenido() {
+      return detenido;
+    },
+  };
+}
+
 function restriccionesVideoCamara(opciones = {}, usarAutomatica = false, idCamara = null) {
   const id = usarAutomatica ? "" : (idCamara === null ? leerCamaraGuardada() : idCamara);
   if (id) return { ...opciones, deviceId: { exact: id } };
@@ -107,13 +308,17 @@ function limpiarEscanerQr(escaner) {
   }
 }
 
-async function iniciarEscanerQrConRespaldo(contenedorId, configuracion, alEscanear, asignarEscaner) {
-  const crear = () => new Html5Qrcode(contenedorId);
+async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEscanear, asignarEscaner) {
   const id = leerCamaraGuardada();
-  const iniciar = async (restricciones) => {
+  const crear = () => new Html5Qrcode(contenedorId);
+  const iniciar = async (usarAutomatica) => {
+    const restricciones = restriccionesVideoCamara(RESOLUCION_IDEAL_CAMARA, usarAutomatica, id);
     const escaner = crear();
     try {
-      await escaner.start(restricciones, configuracion, alEscanear);
+      // html5-qrcode exige un primer argumento verdadero, pero solo admite un
+      // `createVideoConstraints` de una clave; `videoConstraints` lleva a la vez
+      // la cámara elegida y la resolución ideal.
+      await escaner.start(restricciones, { ...configuracion, videoConstraints: restricciones }, alEscanear);
       return escaner;
     } catch (err) {
       limpiarEscanerQr(escaner);
@@ -121,8 +326,9 @@ async function iniciarEscanerQrConRespaldo(contenedorId, configuracion, alEscane
     }
   };
   try {
-    const escaner = await iniciar(restriccionesVideoCamara({}, false, id));
+    const escaner = await iniciar(false);
     asignarEscaner(escaner);
+    aplicarControlesCamaraDeVideo(videoDeContenedor(contenedorId));
     return { escaner, aviso: "" };
   } catch (err) {
     if (!id || !esErrorCamaraNoDisponible(err)) {
@@ -131,14 +337,134 @@ async function iniciarEscanerQrConRespaldo(contenedorId, configuracion, alEscane
     }
     console.warn("cámara seleccionada no disponible; se usa la automática:", err);
     try {
-      const escaner = await iniciar(restriccionesVideoCamara({}, true, id));
+      const escaner = await iniciar(true);
       asignarEscaner(escaner);
+      aplicarControlesCamaraDeVideo(videoDeContenedor(contenedorId));
       return { escaner, aviso: AVISO_CAMARA_AUTOMATICA };
     } catch (err2) {
       asignarEscaner(null);
       throw err2;
     }
   }
+}
+
+// QR + código de barras en el mismo visor: html5-qrcode dueña de la cámara y
+// del QR; el lector de barras trabaja sobre el mismo <video>.
+async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asignarEscaner) {
+  let qr = null;
+  let bucle = null;
+  let detenido = false;
+  let pausaPendiente = false;
+  let ultimaLectura = null;
+  let ultimaLecturaMs = 0;
+  function entregarLectura(texto) {
+    if (detenido || pausaPendiente) return;
+    const limpio = String(texto || "").trim();
+    if (!limpio) return;
+    const ahora = Date.now();
+    if (limpio === ultimaLectura && ahora - ultimaLecturaMs < DEDUPE_LECTURA_MS) return;
+    ultimaLectura = limpio;
+    ultimaLecturaMs = ahora;
+    alEscanear(limpio);
+  }
+  async function cerrarQrActivo() {
+    const actual = qr;
+    qr = null;
+    if (!actual || typeof actual.stop !== "function") return;
+    try {
+      await actual.stop();
+    } catch (err) {
+      console.error("detener escáner QR:", err);
+    }
+  }
+  const lector = {
+    async pause(pausarVideo = true) {
+      pausaPendiente = true;
+      if (bucle) bucle.pausar();
+      if (qr && typeof qr.pause === "function") return qr.pause(pausarVideo);
+    },
+    async resume() {
+      pausaPendiente = false;
+      if (qr && typeof qr.resume === "function") await qr.resume();
+      if (bucle) bucle.reanudar();
+    },
+    async stop() {
+      if (detenido) return;
+      detenido = true;
+      if (bucle) bucle.detener();
+      await cerrarQrActivo();
+    },
+    clear() {
+      if (qr && typeof qr.clear === "function") qr.clear();
+      else {
+        const cont = document.getElementById(contenedorId);
+        if (cont) cont.replaceChildren();
+      }
+    },
+  };
+  let aviso;
+  asignarEscaner(lector);
+  try {
+    const inicio = await iniciarEscanerQrAltaResolucion(
+      contenedorId,
+      configuracion,
+      (texto) => entregarLectura(texto),
+      (nuevo) => {
+        if (detenido) {
+          if (nuevo && typeof nuevo.stop === "function") {
+            Promise.resolve(nuevo.stop()).catch(() => {});
+          }
+          return;
+        }
+        qr = nuevo;
+      },
+    );
+    aviso = inicio.aviso;
+  } catch (err) {
+    // Si el visor se cerró mientras el arranque estaba en curso, no dejar el
+    // escáner QR (si alcanzó a crearse) con la cámara encendida.
+    await cerrarQrActivo();
+    throw err;
+  }
+  if (detenido) {
+    await cerrarQrActivo();
+    return { escaner: lector, aviso };
+  }
+  const video = videoDeContenedor(contenedorId);
+  if (video && window.EscaneoBarras) {
+    try {
+      aplicarControlesCamaraDeVideo(video);
+      const detector = await crearDetectorCodigo(formatosBarrasDetector());
+      if (detenido) {
+        await cerrarQrActivo();
+        return { escaner: lector, aviso };
+      }
+      if (detenido) {
+        await cerrarQrActivo();
+        return { escaner: lector, aviso };
+      }
+      bucle = crearBucleLectorBarras(video, {
+        detector,
+        validarTexto: validadorTextoLibre(),
+        alValor: (texto) => entregarLectura(texto),
+      });
+      if (detenido) {
+        bucle.detener();
+        bucle = null;
+        await cerrarQrActivo();
+        return { escaner: lector, aviso };
+      }
+      if (pausaPendiente) bucle.pausar();
+      bucle.iniciar();
+    } catch (err) {
+      bucle = null;
+      console.error("lector de barras en visor:", err);
+      aviso = AVISO_BARRAS_PARCIAL;
+    }
+  } else if (window.EscaneoBarras) {
+    aviso = AVISO_BARRAS_PARCIAL;
+  }
+  return { escaner: lector, aviso };
 }
 
 function ocultarAvisoCamara() {
@@ -968,10 +1294,13 @@ async function submitScan(payload) {
 // true: acierto en pantalla; "terminal": repetir no cambia; "reintentar": vale otro intento.
 const ESTADOS_TERMINALES = new Set([400, 404, 410, 422, 429]);
 async function enviarCamara(token) {
+  const esCodigo = esCodigoCortoEscaneado(token);
+  const cuerpo = esCodigo ? {code: token.toUpperCase(), action: mode} : {token, action: mode};
+  const tokenFirmado = esCodigo ? null : token;
   let r;
   let j;
   try {
-    r = await fetch("/api/scan/qr", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token, action: mode})});
+    r = await fetch("/api/scan/qr", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cuerpo)});
   } catch (err) {
     console.error("enviar cámara:", err);
     show('<p class="alert error">' + esc("Error de conexión") + '</p>');
@@ -1000,13 +1329,13 @@ async function enviarCamara(token) {
       return "terminal";
     }
     if (j.package.tercero) {
-      renderTercero(j.package, resultBody, token);  // reclamo con cédula: la foto ayuda a cotejar
+      renderTercero(j.package, resultBody, tokenFirmado);  // reclamo con cédula: la foto ayuda a cotejar
     } else {
       if (!j.residente) {
         show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
         return "terminal";
       }
-      renderPaquete(j, resultBody, token);
+      renderPaquete(j, resultBody, tokenFirmado);
     }
     resultCard.classList.remove("hidden");
     guiarA(resultCard, true);

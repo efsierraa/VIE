@@ -1,0 +1,32 @@
+{
+  "scripts": [
+    "http://127.0.0.1:8130/static/js/restauracion_barras.js?v=c2a6b18cc3",
+    "http://127.0.0.1:8130/static/js/escaneo_barras.js?v=df856f81c3"
+  ],
+  "modelos": 2,
+  "perfiles": [
+    {
+      "esperado": "48751783997",
+      "ok": true
+    },
+    {
+      "esperado": "JTC000272949224",
+      "ok": true
+    },
+    {
+      "esperado": "JTC000282490061",
+      "ok": true
+    },
+    {
+      "esperado": "JTC000282490061",
+      "ok": true
+    }
+  ],
+  "tiempo_lectura_s": 2.84,
+  "guia": {
+    "leido": "JTC000282490061",
+    "verde_visto": true,
+    "segundos": 2.84
+  },
+  "errores": []
+}

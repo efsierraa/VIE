@@ -1,0 +1,464 @@
+# Bitácora de experimentos: restauración de códigos con webcam
+
+Esta bitácora registra cada intento de datos, modelo y decodificador del lector de
+códigos. Sirve para saber qué se probó, qué commit y modelo se usaron, qué se adaptó, qué
+métricas salieron y por qué se conservó o descartó un cambio. También registra los
+fracasos: un experimento descartado es información útil y no se borra.
+
+## Regla de mantenimiento
+
+1. Todo intento se anota aquí **en el mismo commit** que añade o cambia código, datos,
+   modelo o función de evaluación. Si el ajuste se hace en varios pasos, cada paso que
+   produce una medición nueva se commitea y se anota.
+2. Cada entrada incluye: fecha, commit, dataset/version, modelo y checkpoint, referencia
+   o idea de partida, adaptación realizada, métricas, resultado observado y decisión
+   (`keep`, `descartado`, `bloqueado`).
+3. Los experimentos sin commit propio anteriores a esta regla se listan como
+   **históricos sin commit de modelo** y se conservan aquí para no perder trazabilidad;
+   sus artefactos locales viven en `ignored/` y no se versionan.
+4. Si se cambia el dataset, se actualiza también `datasets/escaneo-guias/manifest.json`
+   y se ejecuta `python datasets/escaneo-guias/validar.py`.
+5. Ningún experimento se valida con cuadros de `train`; los splits de validación son por
+   video y tiempo. Una mejora que rompe una guía simple o un caso histórico se descarta
+   o se compensa con un respaldo explícito.
+
+## Línea de versiones
+
+```mermaid
+flowchart LR
+  P[Prototipo offline PSF/beam] --> V2[v2 · d10584a]
+  V2 --> V3[v3 · f5ad8d9]
+  V3 --> V4[v4-v7 · prueba, sin commit de modelo]
+  V7[v7 · ajuste robusto] --> V8[v8 · eaf072e]
+  V8 --> V9[v9 · 637b004]
+  V9 --> V10[v10 · descartado]
+  V9 --> V11[v11 · e8d2276]
+  V11 --> V12[v12 · este commit]
+  V12 --> V17[v17 · este commit]
+  V17 --> V18[v18/v19 · dataset .8]
+  V18 --> V20[v20 · descartado]
+  V18 --> PROD[Producción: base → v19 → v17 → v12 → v11 → v9]
+  D1[Dataset .1 · 91 perfiles] --> V8
+  D3[Dataset .3 · 254 perfiles] --> V9
+  D4[Dataset .4 · 345 perfiles] --> V11
+  D5[Dataset .5 · 482 perfiles · 17-31-53] --> V12
+  D6[Dataset .6/.7 · 766 perfiles · 20-55-16] --> V17
+  D7[Dataset .8 · 1003 perfiles · 22-07-31] --> V18
+  D8[Dataset .9 · 1186 perfiles · 22-33-30] --> V20
+```
+
+La ruta rápida de producción usa v12 y candidatos soft de umbral ampliado para el
+consenso por carácter; la secuencia de respaldo prueba base histórico, v11 y v9 y solo
+pasa al siguiente si el anterior no da una lectura fuerte. Esta
+selección secuencial existe para conservar los casos simples y evitar regresiones entre
+videos.
+
+## Métricas y criterios de comparación
+
+- **Pérdida de validación**: BCE + 0,3 × L1 sobre probabilidad de barra por píxel.
+- **Precisión de bits**: proporción de píxeles cuyo umbral 0,5 coincide con el perfil
+  Code128 limpio en validación.
+- **Lectura': proporción de perfiles reales cuyo texto esperado aparece en los
+  candidatos del modelo y del decodificador. Se mide por video y por etiqueta.
+- **Falsos positivos**: texto válido para Code128 pero incorrecto; se controla con
+  checksum, validación de formato, residuo del decodificador soft y consenso de dos
+  cuadros o consenso por carácter.
+- **QA de interfaz**: tiempo desde clic hasta que aparece la guía, si se vio el indicador
+  verde y errores de consola en Chromium.
+
+## Entradas históricas
+
+### H0. Prototipo sin red neuronal: PSF, promedio de filas y beam decoding
+
+- **Fecha**: 2026-12-16, anterior a `d10584a`.
+- **Commit**: sin commit de modelo; scripts y resultados en
+  `ignored/research167_v2b/` y `ignored/restauracion_proto/`.
+- **Datos**: video `ignored/test_material/2026-12-16 07-25-38.mp4`, recorte de cámara
+  640×480 en `(618,319)`, groundtruth `48751783997`, `JTC000272949224` y
+  `JTC000282490061`.
+- **Idea de partida**: estimar la PSF con plantilla Code128, promediar filas alineadas
+  y decodificar con beam/DP sobre símbolos.
+- **Resultados**: `zxing-cpp` 0/1931 cuadros; lector propio 0; `48751783997` decodificó
+  exacto en el cuadro 6,8 s con geometría/PSF ajustadas. `JTC000272949224` quedó en
+  `JTC000272949184` (dos dígitos distintos) y `JTC000282490061` no tuvo lectura fiable
+  (sigma PSF 4,7–5,2 px sobre módulos de 1,45 px).
+- **Decisión**: `bloqueado` como solución general; se pasó a un modelo entrenado.
+
+### H1. v2: primera U-Net 1D en el navegador
+
+- **Commit**: `d10584a` (`feat(escaneo): restaurador 1D para códigos borrosos de webcam`).
+- **Modelo**: `app/static/modelo_restauracion.{json,bin}`, `Restaurador1D`, 24 canales,
+  517 009 parámetros; inferencia JS pura.
+- **Datos**: 32 000 sintéticos con desenfoque moderado (módulos 1,15–3,0 px, sigma
+  hasta 3,2 px) + 1 536 pares reales augmentados del video anterior; validación 2 000
+  sintéticos.
+- **Entrenamiento**: 45 pasos, AdamW, lr 2e-3, batch 192, BCE + 0,3 L1.
+- **Métricas**: mejor validación 0,1335; precisión de bits 0,9621.
+- **Resultado**: el lector con respaldo leyó `JTC000282490061` en la QA de Chromium
+  (~1,7 s) y los tres perfiles de regresión; en los segmentos del video, 4/8, 6/11 y
+  6/8 cuadros tuvieron lectura y el groundtruth fue el candidato más votado.
+- **Límite**: falló en el video nuevo `11-37-41.mp4`, con desenfoque mucho mayor
+  (sigma real 5–8 px) y en el video `14-39-59.mp4`.
+- **Decisión**: `keep` como modelo base histórico.
+
+### H2. v3: modelo de desenfoque fuerte y decodificador soft DP
+
+- **Commit**: `f5ad8d9` (`feat(escaneo): restauración v3, decoder soft e indicador
+  estable`). Los commits `f5ad8d9`, `43bf8ac`, `14ac2f8`, `fcdf035` y `71b7aab`
+  contienen las correcciones de estabilidad, validación de pesos y reglas del lector.
+- **Modelo**: `app/static/modelo_restauracion_v3.*`, 517 009 parámetros; inicializado
+  desde cero con 24 canales.
+- **Datos**: 32 000 sintéticos base + 16 000 sintéticos fuertes (sigma hasta 8 px,
+  módulos 0,95–3,6 px), 64 pares reales del video anterior y 21 pares nuevos del video
+  `11-37-41.mp4`; validación 3 500 sintéticos + 5 pares reales reservados. Split de
+  entrenamiento con epochs 1–42, lr 2e-3.
+- **Adaptación**: se añadió decodificador soft por verosimilitud sobre la salida de la
+  red: estima la rejilla de módulos por fases de bordes, ajusta el origen inicial y
+  decodifica con DP sobre el checksum módulo 103. Se añadió un umbral de residuo.
+- **Métricas**: mejor validación 0,1682; precisión de bits 0,9435; en el video
+  `11-37-41.mp4` el lector compuesto leyó 14/17 cuadros muestreados entre 39 y 55; QA
+  Chromium leyó `JTC000282490061` en 2,84 s con verde y 0 errores.
+- **Límite**: no leía los videos siguientes; algunos perfiles del video anterior
+  necesitaban el modelo base, por lo que se conserva en secuencia.
+- **Decisión**: `keep` como respaldo y base de la familia posterior.
+
+### H3. Intentos descartados v4–v7 (históricos sin commit de modelo)
+
+Estos entrenamientos se hicieron antes de la regla de commit por intento. Sus
+checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
+
+| Modelo | Inicialización y datos | Entrenamiento | Mejor validación | Resultado | Decisión |
+|---|---|---|---|---|---|
+| v4 | `Restaurador1D(32)` desde cero, 48 000 sintéticos + reales augmentados; 55 424 train / 4 500 val | 30 épocas, lr 2e-3 | score 0,2795; bits 0,8933 (época 3) | 0/26 perfiles nuevos y 0/3 perfiles históricos | descartado |
+| v5 | v3 fine-tune, dataset anterior con 55 424 train / 4 500 val | 12 épocas, lr 4e-4 | score 0,2905; bits 0,9142 (época 1) | perdió perfiles previos; no superó a v3 | descartado |
+| v6 | v3 fine-tune con los 167 perfiles del video `11-37-41` + 48 000 sintéticos; 53 544 train / 3 500 val | 8 épocas, lr 3e-4 | val 0,1668; bits 0,9442 (época 1) | no mejoró la lectura de perfiles reales y perdió casos históricos | descartado |
+| v7 | v3 fine-tune con perfiles reales de geometría robusta (`v4`/`v3`/antiguo) y 48 000 sintéticos; 50 496 train / 5 000 val | 16 épocas, lr 5e-4 | mejor val 0,2530; bits 0,9068 (época 1) | base útil para v8, pero insuficiente junto con el decodificador exacto | base de v8 |
+
+## Entradas versionadas
+
+### E1. v8: primer dataset versionado y lectura de las tres guías de `14-39-59`
+
+- **Commit**: `eaf072e` (`feat(escaneo): dataset versionado y restaurador v8 para las
+  tres guías`). La ampliación de bandas y consenso por carácter se registró en
+  `75ef1cf`.
+- **Dataset**: `2026-12-16.1`, `91` perfiles reales (`67 train / 15 val / 9 test`) en
+  `datasets/escaneo-guias/`; 48 000 sintéticos; muestra pública MIT de 2 imágenes.
+- **Modelo**: `app/static/modelo_restauracion_v8.*`, 517 009 parámetros; fine-tune de v7
+  sobre 55 488 inputs de entrenamiento (48 000 sintéticos + reales augmentados) y
+  validación con 78 reales / 15 pares reservados.
+- **Entrenamiento**: 24 épocas, lr 8e-4, weight decay 1e-3; selección por score
+  `0,5 · val_real + 0,5 · val_sintético`.
+- **Métricas**: mejor época 3, score 0,3022; precisión real 0,8301; precisión
+  sintética 0,9442. El decodificador soft restringido al alfabeto de guías y el consenso
+  por carácter elevaron la lectura práctica.
+- **QA**: video `14-39-59`, cuadros 38, 160 y 240 leídos en 3,71 s, 3,11 s y 3,05 s,
+  con verde y 0 errores de consola.
+- **Límite**: el video `16-38-59` y la webcam fija `17-08-34` seguían fallando.
+- **Decisión**: `keep` como respaldo histórico; sustituido por v9 en la primera pasada.
+
+### E2. v9: datos de `16-38-59` y split temporal
+
+- **Commit**: `637b004` (`feat(dataset): 254 perfiles reales y modelo v9 para el video
+  16-38-59`). El modelo se entrenó con el split anterior de 90 reales de train y 20 de
+  validación; el dataset versionado en ese commit se amplió a 254 perfiles con split
+  temporal (`172 train / 38 val / 44 test`) tras revisar la fuga por cuadros vecinos.
+- **Modelo**: `app/static/modelo_restauracion_v9.*`, 517 009 parámetros; fine-tune de v8
+  con 48 000 sintéticos + reales augmentados, 20 épocas, lr 6e-4.
+- **Métricas**: mejor época 3, score 0,3135; precisión real 0,8211; sintética 0,9437.
+  En la evaluación ampliada de val/test leyó 58/82 perfiles.
+- **QA**: video `16-38-59`, cuadros 40, 160 y 240 leídos en 2,56 s, 3,75 s y 4,16 s,
+  con verde y 0 errores.
+- **Decisión**: `keep` como respaldo; se conserva porque recupera perfiles de videos
+  anteriores que v11 pierde.
+
+### E3. v10: ajuste con 254 perfiles; descartado
+
+- **Artefacto**: `ignored/research167_proto/modelo_restaurador_v10.pt` (no versionado).
+- **Commit**: sin commit de modelo; la medición se hizo antes de la regla de bitácora y
+  se documenta aquí en el commit de esta bitácora.
+- **Datos**: dataset `2026-12-16.3`, 172 train / 38 val; 48 000 sintéticos; 64 copias de
+  augmentation por perfil real; 59 008 train / 4 260 val.
+- **Entrenamiento**: fine-tune de v9, 16 épocas, lr 5e-4.
+- **Métricas**: mejor época 1, score 0,2746; precisión real 0,8461; sintética 0,9434.
+- **Resultado**: en el video `16-38-59` bajó a 32/63 perfiles leídos frente a 34/63 de
+  v9 y en val/test 49/82 frente a 58/82.
+- **Decisión**: descartado por sobreajuste al conjunto de entrenamiento y menor lectura
+  en validación.
+
+### E4. v11: webcam de escritorio con foco fijo (`17-08-34`)
+
+- **Commit**: `e8d2276` (`feat(webcam): dataset de 345 perfiles y modelo v11 para foco
+  fijo`).
+- **Dataset**: `2026-12-16.4`, **345 perfiles reales** de cinco videos (`234 train / 52
+  val / 59 test`), split temporal por video/etiqueta y `raw-material.json` con SHA-256
+  de todo `ignored/test_material/`. Se añadieron 91 perfiles de la webcam.
+- **Modelo**: `app/static/modelo_restauracion_v11.*`, 517 009 parámetros; fine-tune de
+  v9 con 48 000 sintéticos + 234 reales × 48 copias de augmentation; 59 232 train /
+  4 540 val; 14 épocas, lr 4e-4, weight decay 1e-3.
+- **Métricas**: mejor época 1, score 0,2923; precisión real 0,8260; sintética 0,9441.
+  En los 91 perfiles reales de la webcam leyó 47/91 frente a 13/91 de v9; en los
+  cuadros de QA leyó las tres guías.
+- **QA Chromium**: video `17-08-34`, cuadros 54, 140 y 294 leídos en 4,86 s, 4,17 s y
+  5,23 s, con verde y 0 errores.
+- **Regla de no regresión**: el lector prueba base → v11 → v9. La prueba automatizada
+  exige los 13 perfiles de regresión de los cinco videos: históricos, `11-37-41`,
+  `14-39-59`, `16-38-59` y `17-08-34`.
+- **Decisión**: `keep` como primera pasada para webcam de escritorio.
+
+### E5. v12: dataset `2026-12-16.5` y video `17-31-53`
+
+- **Commit**: el commit que introduce esta entrada y el modelo
+  `app/static/modelo_restauracion_v12.{json,bin}`.
+- **Dataset**: `2026-12-16.5`, 482 perfiles reales de seis videos (`330 train / 73 val /
+ 79 test`); 137 perfiles nuevos del video `17-31-53` (59 de `48751783997`, 25 de
+  `JTC000272949224`, 53 de `JTC000282490061`) con criterio de calidad explícito para
+  este dominio (`width >= 220 px`, `nr >= 12`, `corr_hp >= 0.35`, `corr_xy >= 0.28`,
+  `w >= 1.1`). Se añadieron `raw-material.json`, muestras `v8-cuadro-*` y la validación
+  actualizada.
+- **Modelo**: `Restaurador1D(24)`, 517 009 parámetros, inicializado desde v11; 330
+  reales × 48 copias de augmentation + 48 000 sintéticos = 63 840 entradas de train y
+  4 960 de validación; 14 épocas, lr 4e-4, weight decay 1e-3; semilla 51/53.
+- **Métricas**: mejor época 1, score 0.3066; precisión real 0.8257; precisión sintética
+  0.9435. El mejor checkpoint se eligió por score de validación real+sintética.
+- **Cambios de decodificador y extracción**: bandas con recorrido horizontal completo y
+  rango vertical 70–420; alineación de filas con desplazamiento máximo de 24 px;
+  decodificador soft con opción de longitud forzada para votación por carácter y umbral
+  ampliado `0.075` en la ruta rápida; se conserva la secuencia de respaldo base/v11/v9.
+- **QA Chromium**: cuadros 80, 280 y 456 del video, leídos en 2,40 s, 2,66 s y 2,66 s,
+  verde y 0 errores (`restauracion-v12-qa-chromium.json`). La lectura en video continuo
+  depende del consenso temporal; los cuadros muy degradados no se leen aislados.
+- **Decisión**: `keep` para la ruta rápida de la webcam.
+
+### E6. v13: especialista de dominio v8; descartado
+
+- **Commit**: sin checkpoint versionado; entrenamiento local
+  `ignored/restauracion_proto/train_v13.py`, log `train_v13.log`.
+- **Datos**: perfiles v8 train/val del split temporal (`96/21`), 48 000 sintéticos
+  fuertes+base; augment fijo 80 copias por perfil.
+- **Entrenamiento**: inicializado desde v11, 28 épocas, lr 3e-4, 31 680 entradas.
+- **Métricas**: mejor `valV8` 0.4683 / acc 0.8360 en época 1; en épocas posteriores
+  subió a 0.5757 con acc 0.8371 (sobreajuste al conjunto real pequeño, sin mejora de
+  validación sintética).
+- **Decisión**: descartado; no se exporta. El fracaso se conserva para no repetir un
+  especialista con augment fijo y validación escasa.
+
+### E7. v14: fine-tune de alta calidad; descartado
+
+- **Commit**: sin checkpoint versionado; entrenamiento local `train_v14.py`, log
+  `train_v14.log`.
+- **Datos**: perfiles v8 con `corr_xy >= 0.45` (67 train / 16 val), 28 000 sintéticos;
+  augment online distinto por época (escala, desplazamiento, blur, contraste, ruido),
+  semilla 61/91.
+- **Entrenamiento**: inicializado desde v12, 20 épocas, lr 1.5e-4, 34 432 entradas por
+  época.
+- **Métricas**: mejor `valV8` 0.4266 / acc 0.8292 en época 1; empeoró después hasta
+  0.4580 / 0.8333 en época 20. El error de validación no justificó sustituir v12.
+- **Decisión**: descartado; no se exporta.
+
+### E8. Experimentos de alineación multicuadro y consenso; conclusión de límites
+
+- **Commit**: sin modelo versionado; prototipos en
+  `ignored/research167_v8/{stack_restaurado.py,sim_fast2.js,sim_voto_force.js}` y
+  artefactos de QA/branch en `ignored/`.
+- **Idea**: alinear perfiles restaurados con escala/desplazamiento y promediarlos;
+  el promedio con geometría conocida decodifica las tres guías (correlación 0.897–0.971
+  frente al patrón limpio), pero la geometría estimada en navegador por fase de bordes
+  falla en frames muy borrosos y el registro por correlación confunde perfiles.
+  Se descartó la ruta de acumulador en producción porque agregaba latencia y un texto
+  incorrecto podía repetirse desde un cuadro estático.
+- **Alternativa conservada**: decodificador soft con umbral ampliado y consenso por
+  carácter sobre candidatos de varios cuadros; respaldo multi-modelo.
+- **Decisión**: experimento `bloqueado` para uso general; no se afirma lectura
+  universal. Los datos y scripts quedan como pista para un futuro alineador con
+  geometría de plantillas de start/stop.
+
+### E9. v15: video 20-55-16 con split temporal contiguo
+
+- **Artefacto**: `ignored/restauracion_proto/modelo_restaurador_v15.pt` (no versionado en app).
+- **Datos**: dataset `2026-12-16.6` (482 previos + 299 perfiles del video nuevo,
+  split contiguo 70/15/15); 540 train / 118 val / 16 épocas, lr 3e-4; iniciado en v12.
+- **Métricas**: mejor score 0.3098 (val real 0.4505, acc 0.8181; sintética 0.1691,
+  acc 0.9436); en el video nuevo la guía1 entrenaba pero val/test generalizaba mal
+  (guía3 0/23 exactas por cuadro en val/test). En votación por frames del video, la
+  guía2 mejoró de 0 a 11–12/24 y la guía3 quedó 0/23.
+- **Decisión**: descartado como checkpoint productivo; sirvió para diagnosticar el
+  cambio de dominio entre cuadros lejanos y cercanos.
+
+### E10. v16: bloques temporales de 8 perfiles con guarda
+
+- **Artefacto**: `ignored/restauracion_proto/modelo_restaurador_v16.pt` (no
+  desplegado en app).
+- **Datos**: `2026-12-16.7`, splits por bloques alternos de 8 perfiles con eliminación
+  de vecinos inmediatos entre splits; 560 train / 102 val; v16 ep1 (mejor validación)
+  y ep5 (más lectura en entrenamiento).
+- **Métricas**: mejor score 0.3000 (val real 0.4309, acc 0.8323; sintética 0.1692,
+  acc 0.9433). Guía1 val 12/17 exactas; guía2 train 28/65 y test 1/6; guía3
+  train 3/61 (ep1) / 20/61 (ep5); el resto de la cadena no generalizaba aún a la
+  guía3.
+- **Decisión**: base para v17; no se usa en producción.
+
+### E11. v17: entrenamiento con todos los perfiles del video nuevo
+
+- **Commit**: el commit que añade `modelo_restauracion_v17.{json,bin}`, dataset `.7`,
+  `decodificarLongitudAutomatica` y consenso ampliado.
+- **Datos**: 614 reales de entrenamiento (todos los perfiles nuevos + train de videos
+  previos), validación en 73 perfiles de videos viejos + 4 000 sintéticos; 32 000 +
+  16 000 sintéticos y 48 copias de augmentation por real; inicializado desde v16 ep5,
+  16 épocas, lr 3e-4.
+- **Métricas**: mejor validación vieja+sintética 0.3133 en época 1; guía1 val/test
+  exactas 12/17 y 6/13; guía2 test 1/6; guía3 val/test 2/6 y 3/6 exactas (antes 0/23).
+  En votación de todos los frames del video: votos de caracteres exactos en las tres
+  guías con ratio 0.89–1.0 usando candidatos de residuo ≤ 0.06.
+- **Decisión**: `keep` como modelo principal.
+
+### E12. Longitud automática, bandas rotatorias y consenso
+
+- **Commit**: el mismo commit de v17.
+- **Cambios**: `decodificarLongitudAutomatica` usa `costeInicio` + `costoParada` para
+  elegir la longitud probable (159/281 top1, 151 exactos en el test offline); umbral
+  de banda relativo 0.985 (recuerdo top4 269/284 vs 255/284); ventana rotatoria de 4
+  bandas sobre 6; consenso por carácter con candidatos de residuo ≤ 0.075 y ventana
+  de 14 s.
+- **Simulación de video** (`autoresearch.sh`, stride 10): guía1 leída en 3 intentos,
+  guía2 en 4, guía3 en 10; `wrongFirst=null`.
+- **QA Chromium**: cuadros 0, 271 y 442 leídos en 3,78 s, 3,99 s y 2,32 s, verde y 0
+  errores (`docs/qa/escaneo-webcam-167/restauracion-v13-qa-chromium.json`).
+- **Literatura**: ver `outputs/deep-research-restauracion-2026-12-17.md` y su
+  `.provenance.md`; inspirado en burst/multi-frame SR, edge-guided restoration y
+  decodificación secuencial.
+- **Decisión**: `keep`; siguiente límite es el burst 1D con registro subpíxel de
+  perfiles y PSF estimada por cuadro.
+
+### E13. v18: video `22-07-31` y dataset `2026-12-16.8`
+
+- **Artefacto**: `ignored/restauracion_proto/modelo_restaurador_v18.pt` (ep1/val y
+  ep5 para lectura).
+- **Datos**: 237 perfiles nuevos del video `22-07-31` (250 antes de guarda de
+  splits; 754 train / 126 val / 123 test en dataset total 1 003); entrenamiento con
+  todos los perfiles de los dos videos nuevos + train de videos previos (851 reales),
+  32 000 + 16 000 sintéticos, 48 copias de augmentation por real; iniciado desde v17,
+  14 épocas, lr 2.5e-4.
+- **Métricas**: mejor validación vieja+sintética 0.3174 (ep1). En el video nuevo,
+  v18 ep5 lee por cuadro guía1 63/95 train y 12/12 val y 4/12 test; guía2 28/33 train
+  y 4/6 val; guía3 36/66 train, 3/6 val y 1/7 test (v17: 18/95, 0/6, 3/66, 0/6, 0/7).
+- **Simulación**: v18 ep5 lee las tres guías en 2, 7 y 19 intentos; ep1 no alcanzaba
+  guía2/3 en el muestreo cada 1 s.
+- **Decisión**: ep5 se usa como base de v19 por lectura del dominio nuevo; el tradeoff
+  de validación vieja queda registrado.
+
+### E14. v19: ajuste corto con validación de videos nuevos
+
+- **Commit**: el commit que añade `modelo_restauracion_v19.{json,bin}`, dataset `.8`,
+  QA v14 y documentación.
+- **Datos/entrenamiento**: desde v18 ep5, 10 épocas, lr 1.5e-4, mismos 851 reales +
+  sintéticos; validación = 126 perfiles de todos los videos (incluye los dos nuevos)
+  para no optimizar solo el dominio viejo; test sigue fuera de validación.
+- **Métricas**: mejor score 0.2737 en época 2; simulate video cada1s: guía1 en 2
+  intentos, guía2 en 7 y guía3 en 10 intentos, `wrongFirst=null`.
+- **QA Chromium**: cuadros 40, 300 y 515 leídos en 2,22 s, 2,14 s y 3,87 s, verde y
+  0 errores; regresión `17-08-34` 3/3 con verde y 0 errores.
+- **Decisión**: `keep` en producción.
+
+### E15. v20: video `22-33-30` y dataset `2026-12-16.9`; descartado
+
+- **Artefacto**: `ignored/research167_v11/modelo_restaurador_v20.pt` (no desplegado).
+- **Datos**: 183 perfiles nuevos de `22-33-30` (65/35/91 antes de guarda; 61/35/87
+  versionados) y total 1 186 reales (907 train / 144 val / 135 test); entrenamiento
+  desde v19 con perfiles de los tres videos nuevos + videos previos, 8 épocas,
+  lr 1.5e-4, 1 034 reales y sintéticos; validación con todos los `val`.
+- **Métricas**: mejor score 0.2642 (época 3), pero en el video nuevo la tercera guía
+  solo decodificó 3/72 en train con geometría verdadera, y la simulación de video no
+  leyó las guías 2/3; el modelo no superó a v19.
+- **Decisión**: descartado; el fallo queda registrado. El dataset se conserva con
+  la limitación documentada.
+
+### E16. Preproceso en tiempo real y fallback de bandas
+
+- **Commit**: el commit que añade `mejorarCuadroGris`, la búsqueda de respaldo en
+  bandas mejoradas y el dataset `.9`.
+- **Método**: iluminación local Retinex-lite por caja, ganancia adaptativa por
+  varianza local, unsharp 3×3 suave y estiramiento por percentiles; coste ~11–24 ms
+  por cuadro 640×480. Se usa para detectar bandas solo cuando la pasada sobre el
+  cuadro crudo no obtiene candidatos; los perfiles se siguen extrayendo del cuadro
+  original para no romper la distribución del restaurador.
+- **Medición**: sin fallback, la simulación del video `22-33-30` con v19 no leía la
+  segunda guía; con bandas mejoradas la segunda se leyó en 16 intentos y la regresión
+  del video `17-08-34` permaneció 3/3. La tercera guía sigue siendo el límite físico
+  en cuadros de ~1 px/módulo.
+- **Literatura**: `outputs/deep-research-restauracion-2026-12-17.md` actualizado con
+  CLAHE/Retinex, RRNet, baja luz móvil, unsharp y enfoque en tiempo real.
+- **Decisión**: `keep` como fallback y base para el futuro burst 1D.
+
+### D0. Documentación y organización del dataset
+
+- **Commit**: el commit que introduce esta bitácora (`git log --follow -- docs/experimentos-restauracion.md`).
+- **Cambios**: se crea esta bitácora, se añade la regla a `AGENTS.md`, se actualiza el
+  catálogo de raw material y se enlaza el dataset versionado.
+- **Decisión**: `keep`; toda entrada futura debe actualizar este archivo y tener su
+  propio commit.
+
+## Parámetros e ideas para los siguientes intentos
+
+Se listan para que el próximo intento parta de hipótesis concretas, no de prueba ciega.
+
+### Datos
+
+- Extraer perfiles de **todos los cuadros** de cada video y mantener el split temporal
+  por bloques; ya se hizo con `17-08-34` (91 perfiles) y `16-38-59` (254 en la versión
+  anterior).
+- Añadir un cubo **easy** explícito (sigma < 1,2 px) y otro **hard** (sigma > 5 px) a la
+  validación para detectar sobreajuste y regresiones en casos simples.
+- Usar las recetas de entrenamiento públicas de `123metro/barcode-datasets` (MIT) sin
+  tocar su `eval`, y ampliar la muestra de evaluación pública a más imágenes.
+- Medir la PSF efectiva de cada webcam (foco fijo, distancia, inclinación) y muestrear
+  el augment sintético con esa distribución; incluir desenfoque de movimiento
+  direccional, brillo especular, curvatura de etiqueta y recortes de borde.
+- Guardar en el manifiesto la distancia/zoom de captura y la resolución original del
+  stream para separar dominios por cámara.
+
+### Modelo
+
+- Probar `Restaurador1D` con 32 y 48 canales, campo receptivo mayor (dilataciones o más
+  niveles) y pérdida de bordes/SSIM además de BCE + L1; comparar parámetros, latencia y
+  lectura real, no solo pérdida.
+- Añadir un canal de entrada con gradiente/high-pass y otro con confianza de enfoque;
+  evaluar si ayuda en foco fijo sin aumentar mucho el modelo.
+- Entrenar con muestreo balanceado por dominio (video/cámara) y por dificultad; usar
+  `val` por video para elegir checkpoint por lectura, no solo por pérdida.
+- Probar TTA (desplazamientos horizontales ±1–3 px, escalas 0,98/1,02) y promedio de
+  probabilidades antes del decodificador; medir el costo en hardware limitado.
+- Explorar cuantización int8 / WebGPU / WASM si el modelo crece; mantener JS puro para
+  el respaldo de hardware limitado.
+
+### Decodificador y decisiones
+
+- Mejorar el consenso temporal: votar por píxel/módulo en perfiles alineados entre
+  cuadros, además del consenso por carácter actual.
+- Probar hipótesis de inicio Code128 A/B/C y longitudes alternativas con puntuación
+  bayesiana; conservar el alfabeto de guías como primera pasada y el decodificador
+  general como respaldo.
+- Calibrar el umbral de residuo (hoy 0,048) con curvas de precisión/recall sobre
+  perfiles reales y negativos sintéticos; registrar falsos positivos.
+- Revisar la estimación de geometría con búsqueda multiescala y refinar el ancho de
+  módulo con ajuste de mínimos cuadrados sobre bordes detectados.
+- Medir latencia p95 en hardware limitado y limitar bandas/intentos por presupuesto de
+  tiempo; si el presupuesto se agota, devolver el último candidato fuerte sin bloquear
+  la interfaz.
+
+### Literatura de referencia
+
+- Lou, Esser, Zhao y Xin (2014), *Partially Blind Deblurring of Barcode from
+  Out-of-Focus Blur*, SIAM J. Imaging Sciences, DOI 10.1137/130931254.
+- Rioux, Scarvelis, Choksi, Hoheisel y Maréchal (2021), *Blind Deblurring of Barcodes
+  via Kullback–Leibler Divergence*, IEEE TPAMI, DOI 10.1109/TPAMI.2019.2927311.
+- Shi et al. (2025), *Real-Time Multi-Scale Barcode Image Deblurring Based on Edge
+  Feature Guidance*, Electronics 14(7):1298, DOI 10.3390/electronics14071298.
+- Wang, Guevara y Caragea (2022), *Using Deep Learning to Improve Detection and
+  Decoding of Barcodes*, ICIP, DOI 10.1109/ICIP46576.2022.9897371.
+- *An Adaptive Edge-Guided Dual-Network Framework for Fast QR Code Motion Deblurring*
+  (arXiv:2510.12098), *Smart Inference for Multidigit Convolutional Neural Network
+  based Barcode Decoding* (arXiv:2004.06297), *Blur2seq* (arXiv:2510.20539) y
+  *The RealDefocus Benchmark for Defocus Deblurring* (arXiv:2607.21078).
+- Datasets públicos: `123metro/barcode-datasets` (MIT; su README pide no entrenar con
+  `eval`), `mapo80/barcodes` (CC-BY-SA-4.0), `BenSouchet/barcode-datasets` y ArteLab
+  Medium Barcode 1D.

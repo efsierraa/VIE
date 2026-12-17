@@ -1,0 +1,593 @@
+{
+  "schema_version": "1.0",
+  "name": "escaneo-guias",
+  "version": "2026-12-16.9",
+  "updated": "2026-12-16",
+  "description": "Dataset 1D de perfiles Code128 para restauración/decodificación de guías con webcam: reales de tres videos de cámara, sintéticos deterministas y muestra pública de contraste.",
+  "main_video": "2026-12-16 22-33-30.mp4",
+  "labels": [
+    "48751783997",
+    "JTC000272949224",
+    "JTC000282490061"
+  ],
+  "videos": [
+    {
+      "id": "2026-12-16 14-39-59.mp4",
+      "role": "secundario",
+      "source_path": "ignored/test_material/2026-12-16 14-39-59.mp4",
+      "duration_s": 30.5,
+      "resolution": [
+        1920,
+        1080
+      ],
+      "fps": 60,
+      "camera_crop": {
+        "x": 618,
+        "y": 319,
+        "width": 640,
+        "height": 480
+      },
+      "labels": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ],
+      "segments": [
+        {
+          "label": "48751783997",
+          "frames": [
+            0,
+            87
+          ]
+        },
+        {
+          "label": "JTC000272949224",
+          "frames": [
+            85,
+            201
+          ]
+        },
+        {
+          "label": "JTC000282490061",
+          "frames": [
+            198,
+            272
+          ]
+        }
+      ],
+      "source_sha256": "32cff24b201fca70ee6cdbb2a2bd5399a17cb35a57f94b37cd5a4adf049a18c7"
+    },
+    {
+      "id": "2026-12-16 11-37-41.mp4",
+      "role": "secundario",
+      "source_path": "ignored/test_material/2026-12-16 11-37-41.mp4",
+      "duration_s": 20.88,
+      "resolution": [
+        1920,
+        1080
+      ],
+      "fps": 60,
+      "camera_crop": {
+        "x": 618,
+        "y": 319,
+        "width": 640,
+        "height": 480
+      },
+      "labels": [
+        "JTC000282490061"
+      ],
+      "segments": [
+        {
+          "label": "JTC000282490061",
+          "frames": [
+            0,
+            209
+          ]
+        }
+      ],
+      "source_sha256": "05ae85a25cbec7d660fd6e410c75f4107d2474c080939813dc7d022e6058ba38"
+    },
+    {
+      "id": "2026-12-16 07-25-38.mp4",
+      "role": "secundario",
+      "source_path": "ignored/test_material/2026-12-16 07-25-38.mp4",
+      "duration_s": 32.18,
+      "resolution": [
+        1920,
+        1080
+      ],
+      "fps": 60,
+      "camera_crop": {
+        "x": 618,
+        "y": 319,
+        "width": 640,
+        "height": 480
+      },
+      "labels": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ],
+      "segments": [
+        {
+          "label": "48751783997",
+          "frames": [
+            0,
+            132
+          ]
+        },
+        {
+          "label": "JTC000272949224",
+          "frames": [
+            128,
+            212
+          ]
+        },
+        {
+          "label": "JTC000282490061",
+          "frames": [
+            208,
+            310
+          ]
+        }
+      ],
+      "source_sha256": "06b7d4a5feb4432cfd0e09f384a3c54b169bbb57ad62e6da3e50ed28db2fad58"
+    },
+    {
+      "id": "2026-12-16 16-38-59.mp4",
+      "role": "principal_nuevo",
+      "source_path": "ignored/test_material/2026-12-16 16-38-59.mp4",
+      "source_sha256": "f793d9338257329592293c2dccc560c89fc918ab418008ef47b49fed1ce8688e",
+      "duration_s": 29.73,
+      "resolution": [
+        1920,
+        1080
+      ],
+      "fps": 60,
+      "camera_crop": {
+        "x": 618,
+        "y": 319,
+        "width": 640,
+        "height": 480
+      },
+      "labels": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ],
+      "segments": [
+        {
+          "label": "48751783997",
+          "frames": [
+            8,
+            96
+          ]
+        },
+        {
+          "label": "JTC000272949224",
+          "frames": [
+            116,
+            202
+          ]
+        },
+        {
+          "label": "JTC000282490061",
+          "frames": [
+            198,
+            285
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-12-16 17-08-34.mp4",
+      "role": "secundario",
+      "source_path": "C:/Users/efsie/orca/VIE-efsierraa/ignored/test_material/2026-12-16 17-08-34.mp4",
+      "source_sha256": "df5bbd06a29336c5dcba77012b7b216cdd7543997cda5161be141e60e09799fe",
+      "duration_s": 37.73,
+      "resolution": [
+        1920,
+        1080
+      ],
+      "fps": 60,
+      "camera_crop": {
+        "x": 618,
+        "y": 319,
+        "width": 640,
+        "height": 480
+      },
+      "labels": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ],
+      "segments": [
+        {
+          "label": "48751783997",
+          "frames": [
+            0,
+            112
+          ]
+        },
+        {
+          "label": "JTC000272949224",
+          "frames": [
+            112,
+            220
+          ]
+        },
+        {
+          "label": "JTC000282490061",
+          "frames": [
+            218,
+            377
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2026-12-16 17-31-53.mp4",
+      "role": "secundario",
+      "source_path": "ignored/test_material/2026-12-16 17-31-53.mp4",
+      "duration_s": 54.57,
+      "resolution": [
+        1920,
+        1080
+      ],
+      "fps": 60,
+      "camera_crop": {
+        "x": 618,
+        "y": 319,
+        "width": 640,
+        "height": 480
+      },
+      "labels": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ],
+      "segments": [
+        {
+          "label": "48751783997",
+          "frames": [
+            18,
+            225
+          ]
+        },
+        {
+          "label": "JTC000272949224",
+          "frames": [
+            225,
+            378
+          ]
+        },
+        {
+          "label": "JTC000282490061",
+          "frames": [
+            365,
+            538
+          ]
+        }
+      ],
+      "source_sha256": "4f74e9597524d596bb95c05ab5bc0dadff9ce9f811dae99864e6834cb89c9d19"
+    },
+    {
+      "id": "2026-12-16 20-55-16.mp4",
+      "role": "secundario",
+      "source_path": "ignored/test_material/2026-12-16 20-55-16.mp4",
+      "duration_s": 53.38,
+      "resolution": [
+        1920,
+        1080
+      ],
+      "fps": 60,
+      "camera_crop": {
+        "x": 618,
+        "y": 319,
+        "width": 640,
+        "height": 480
+      },
+      "labels": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ],
+      "segments": [
+        {
+          "label": "48751783997",
+          "frames": [
+            0,
+            190
+          ]
+        },
+        {
+          "label": "JTC000272949224",
+          "frames": [
+            210,
+            390
+          ]
+        },
+        {
+          "label": "JTC000282490061",
+          "frames": [
+            395,
+            525
+          ]
+        }
+      ],
+      "source_sha256": "60a2bacb1576a4a6544c73d7ebdb166d7903490fd21391ef6d923aa8ddece355"
+    },
+    {
+      "id": "2026-12-16 22-07-31.mp4",
+      "role": "secundario",
+      "source_path": "ignored/test_material/2026-12-16 22-07-31.mp4",
+      "duration_s": 67.57,
+      "resolution": [
+        1920,
+        1080
+      ],
+      "fps": 60,
+      "camera_crop": {
+        "x": 618,
+        "y": 319,
+        "width": 640,
+        "height": 480
+      },
+      "labels": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ],
+      "segments": [
+        {
+          "label": "48751783997",
+          "frames": [
+            30,
+            220
+          ]
+        },
+        {
+          "label": "JTC000272949224",
+          "frames": [
+            270,
+            430
+          ]
+        },
+        {
+          "label": "JTC000282490061",
+          "frames": [
+            455,
+            665
+          ]
+        }
+      ],
+      "source_sha256": "4eb95499f37ea22904e988049707f0373902cef24d44b07584ab1a71851ae00b"
+    },
+    {
+      "id": "2026-12-16 22-33-30.mp4",
+      "role": "principal",
+      "source_path": "ignored/test_material/2026-12-16 22-33-30.mp4",
+      "duration_s": 63.92,
+      "resolution": [
+        1920,
+        1080
+      ],
+      "fps": 60,
+      "camera_crop": {
+        "x": 618,
+        "y": 319,
+        "width": 640,
+        "height": 480
+      },
+      "labels": [
+        "48751783997",
+        "JTC000272949224",
+        "JTC000282490061"
+      ],
+      "segments": [
+        {
+          "label": "48751783997",
+          "frames": [
+            30,
+            175
+          ]
+        },
+        {
+          "label": "JTC000272949224",
+          "frames": [
+            190,
+            355
+          ]
+        },
+        {
+          "label": "JTC000282490061",
+          "frames": [
+            390,
+            635
+          ]
+        }
+      ],
+      "source_sha256": "54d4926b673c6dedfffb4c959c9d9bbbd735d901569c8b7cec99ed260f034c16"
+    }
+  ],
+  "preprocessing": {
+    "profile_width": 640,
+    "normalization": "percentiles 2/98 a [0, 1.3]",
+    "clean_target": "cobertura Code128B unidimensional suavizada con sigma=0.45 px sobre la rejilla de 640",
+    "profile_extraction": "promedio alineado de filas por correlación cruzada normalizada >= 0.8; ventana de detección 0-500/640 px"
+  },
+  "real": {
+    "path": "real/perfiles.npz",
+    "sha256": "bbed53867a22784d51639addc7dee7f487415cb740ac14f9b8e7cdfb7722d532",
+    "count": 1186,
+    "splits": {
+      "train": 907,
+      "val": 144,
+      "test": 135
+    },
+    "by_label": {
+      "48751783997": 432,
+      "JTC000272949224": 280,
+      "JTC000282490061": 474
+    },
+    "fields": [
+      "x_raw",
+      "x_norm",
+      "y",
+      "text",
+      "video_id",
+      "frame",
+      "split",
+      "g",
+      "quality",
+      "yc",
+      "nr"
+    ],
+    "quality_filter": "histórico: width >= 260 px, filas >= 18, corr_hp >= 0.45, corr_xy >= 0.38, w >= 1.2; v8 (2026-12-16.5): width >= 220 px, filas >= 12, corr_hp >= 0.35, corr_xy >= 0.28, w >= 1.1 ; video 20-55-16: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; video 22-07-31: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8 ; video 22-33-30: width >= 120 px, filas >= 10, corr_hp >= 0.36, corr_xy (mayor entre perfil completo y zona del código) >= 0.30, w >= 0.8",
+    "split_policy": "videos previos: temporal contiguo o bloques por video; videos 20-55-16, 22-07-31 y 22-33-30: bloques de 8 perfiles con patrón alterno 70/15/15 y eliminación de vecinos inmediatos entre splits",
+    "sample_frames": [
+      "real/muestras/cuadro-038-48751783997.png",
+      "real/muestras/cuadro-160-JTC000272949224.png",
+      "real/muestras/cuadro-240-JTC000282490061.png",
+      "real/muestras/v5-cuadro-040-48751783997.png",
+      "real/muestras/v5-cuadro-160-JTC000272949224.png",
+      "real/muestras/v5-cuadro-240-JTC000282490061.png",
+      "real/muestras/v7-cuadro-080-48751783997.png",
+      "real/muestras/v7-cuadro-160-JTC000272949224.png",
+      "real/muestras/v7-cuadro-280-JTC000282490061.png",
+      "real/muestras/v8-cuadro-080-48751783997.png",
+      "real/muestras/v8-cuadro-280-JTC000272949224.png",
+      "real/muestras/v8-cuadro-460-JTC000282490061.png",
+      "real/muestras/v8-cuadro-456-JTC000282490061.png",
+      "real/muestras/v9-cuadro-000-48751783997.png",
+      "real/muestras/v9-cuadro-292-JTC000272949224.png",
+      "real/muestras/v9-cuadro-460-JTC000282490061.png",
+      "real/muestras/v10-cuadro-040-48751783997.png",
+      "real/muestras/v10-cuadro-300-JTC000272949224.png",
+      "real/muestras/v10-cuadro-520-JTC000282490061.png",
+      "real/muestras/v11-cuadro-040-48751783997.png",
+      "real/muestras/v11-cuadro-300-JTC000272949224.png",
+      "real/muestras/v11-cuadro-500-JTC000282490061.png"
+    ]
+  },
+  "synthetic": {
+    "path": "synthetic/muestra_val.npz",
+    "sha256": "0a031bf07f64a7095da28b3cf0c0a5026eca0e1a3b3d7050c40e324291893d39",
+    "generator": "scripts/restauracion/dataset.py",
+    "seed_sample": 411,
+    "count_sample": 128,
+    "fijos": [
+      "48751783997",
+      "JTC000272949224",
+      "JTC000282490061"
+    ],
+    "spec": {
+      "width": 640,
+      "module_px": [
+        0.95,
+        3.6
+      ],
+      "sigma_mixture": {
+        "60%": [
+          0,
+          3.2
+        ],
+        "40%": [
+          3.0,
+          8.0
+        ]
+      },
+      "defocus_radius_px": [
+        0.6,
+        4.5
+      ],
+      "motion_px": [
+        1,
+        7
+      ]
+    },
+    "training_base": {
+      "cache": "ignored/restauracion_proto/cache_datos640.npz",
+      "samples": 32000,
+      "seed": 10
+    },
+    "training_strong": {
+      "cache": "ignored/restauracion_proto/cache_fuerte.npz",
+      "samples": 16000,
+      "seed": 21
+    }
+  },
+  "public": [
+    {
+      "name": "123metro/barcode-datasets",
+      "url": "https://huggingface.co/datasets/123metro/barcode-datasets",
+      "license": "MIT",
+      "subset": "synthetic/v1/eval/mid (muestra de 2 imágenes y puntos de control)",
+      "role": "evaluación/contraste; no se mezcla con entrenamiento porque su README pide no usar eval para entrenar",
+      "path": "public/123metro",
+      "files": [
+        "00000.png",
+        "00000.npz",
+        "00001.png",
+        "00001.npz",
+        "manifest-muestra.jsonl"
+      ]
+    },
+    {
+      "name": "mapo80/barcodes",
+      "url": "https://huggingface.co/datasets/mapo80/barcodes",
+      "license": "CC-BY-SA-4.0",
+      "role": "catálogo de referencia"
+    },
+    {
+      "name": "ArteLab Medium Barcode 1D",
+      "url": "https://artelab.dista.uninsubria.it/downloads/datasets/barcode/medium_barcode_1d/medium_barcode_1d.html",
+      "license": "académica; citar ArteLab",
+      "role": "catálogo de referencia"
+    }
+  ],
+  "files": {
+    "public/123metro/00000.npz": "b9f0bde1c10fd3961a02d0116eedd2a2705a2a36af6ad4b0ae0c4b51bddaeab6",
+    "public/123metro/00000.png": "0f752bd1d49292ae0d8012a4c59a7ba6e3a7197a14fba29c20bcbeacf0a2a478",
+    "public/123metro/00001.npz": "8d2b8fa3c4087e68e347e90b7d8da8df5eb03f3c0411b65a7895153f6c9d317c",
+    "public/123metro/00001.png": "b8cde7fb6cd4c61ff7a63b7db8e8fd5b762d94ca2a1c9b1e6f343114d3749159",
+    "public/123metro/manifest-muestra.jsonl": "e984ae4f0e1ac1abe6b8fa7d5c913717cf32ea89cea4c4e133cbc58676d4c730",
+    "raw-material.json": "ecdf8aabf1b775e27ecfcd85019398f2e0c59fe283b9afced9331d36d522e66e",
+    "README.md": "53f33fdfe315ac0693da61a65b77770a32de15705924735a6ca45da3653ba062",
+    "real/muestras/cuadro-038-48751783997.png": "e25cd710d9631653054b7e65a3989f95201afa329ccff7306a64500497e2ff3c",
+    "real/muestras/cuadro-160-JTC000272949224.png": "62ed9ec6550cd81f6804f20acc86c9fc524072a59456a8f61f83623af934a640",
+    "real/muestras/cuadro-240-JTC000282490061.png": "53dcc0729fbc6c139509013d820736cf33db1e9f1fd1b1f6b5291d5365f6ae21",
+    "real/muestras/v5-cuadro-040-48751783997.png": "28415e1b37774177376b080df6641bc17a679442b02f30446913ecf7fe817ad8",
+    "real/muestras/v5-cuadro-160-JTC000272949224.png": "3c36f2f9b1fedc606ef55f0577c4107915823f5c7fd0a7732d25c7f20740c4a8",
+    "real/muestras/v5-cuadro-240-JTC000282490061.png": "b14c2496d0d3d2d0ed1ee7ac0c1a8250948ab98f7f2b2f30973de324dff6ad8f",
+    "real/muestras/v7-cuadro-080-48751783997.png": "3afbb48c7e94bd6933c98d919a928a0efa2a0eb8c32474bf1744b9782f43a9f8",
+    "real/muestras/v7-cuadro-160-JTC000272949224.png": "187d29441260f8bac39687cf39e6ca62b1b71fbb76af6e164d9088f5b4875518",
+    "real/muestras/v7-cuadro-280-JTC000282490061.png": "dd9eb5c1d213e9e3a0cf88ae8d756c709ac7fde1b8da75510805bd12a44dc688",
+    "real/perfiles.npz": "bbed53867a22784d51639addc7dee7f487415cb740ac14f9b8e7cdfb7722d532",
+    "synthetic/muestra_val.npz": "0a031bf07f64a7095da28b3cf0c0a5026eca0e1a3b3d7050c40e324291893d39",
+    "validar.py": "38a1d649a8aa35dd5a05753db50b66e20caed3f59e18811c9ee1ba9bf392940a",
+    "real/muestras/v8-cuadro-080-48751783997.png": "3c230a4aa0aec7b2d0ca709c1e1f9acce4925a7a35303d862035efe870454ec8",
+    "real/muestras/v8-cuadro-280-JTC000272949224.png": "9983032f3d4436be0abee0373e58dfef7cd3f686ebf57c9b14e8c6562f2763a7",
+    "real/muestras/v8-cuadro-460-JTC000282490061.png": "b4f8db81afe8430ca2f3e45bb0b66de86c14ed3a9876509b55fde74d1a044940",
+    "real/muestras/v8-cuadro-456-JTC000282490061.png": "0857e2daff892322737e5f6ec89e45d214a44d881c310e35ff57c42b9081f363",
+    "real/muestras/v9-cuadro-000-48751783997.png": "365983d7faa2844b07e8af50eb132db3c79ca3069158657eb7bda5f754f612d7",
+    "real/muestras/v9-cuadro-292-JTC000272949224.png": "c8e731f59f3c8d1ea21364f549bebf8c5e4c7810c82111d094f87e35c5e57385",
+    "real/muestras/v9-cuadro-460-JTC000282490061.png": "6bae4ddcb813758a18fa3f9b263e520c0a791cc48734642c7be05e02dc1dada6",
+    "real/muestras/v10-cuadro-040-48751783997.png": "0c92c90e0f85925a262551b52e993599e59896754a4c38517c9b7f7847edd8be",
+    "real/muestras/v10-cuadro-300-JTC000272949224.png": "e4be5ffc176b88231b0150c323f4c4c9c1e0e154329d6304024291600d235351",
+    "real/muestras/v10-cuadro-520-JTC000282490061.png": "12108019c322bce07483ac20b93eac678c1852891229430d8cc23c9a5c8cf1a0",
+    "real/muestras/v11-cuadro-040-48751783997.png": "7114b6fd153c38179c7bca674dd9bfd3421bc82a700673cda5730a0ca35f9c91",
+    "real/muestras/v11-cuadro-300-JTC000272949224.png": "d745f962ff428013ef28724dedc0db1ece5928d1d3f856995e34881daf8d4b83",
+    "real/muestras/v11-cuadro-500-JTC000282490061.png": "34b838022c9a3711e0e35c6cd49ae7eac0ea846364278bce426ec4c5ff926439"
+  },
+  "maintenance": {
+    "rule": "dataset primero: cambios con manifiesto, checksums, validación y sin fuga entre splits",
+    "validation_command": ".venv/Scripts/python datasets/escaneo-guias/validar.py",
+    "augmentation": "entrenamiento: desplazamientos, escala horizontal 0.92-1.08, ruido, desenfoque leve y contraste; validación sin augmentation"
+  },
+  "raw_material": {
+    "path": "raw-material.json",
+    "sha256": "ecdf8aabf1b775e27ecfcd85019398f2e0c59fe283b9afced9331d36d522e66e",
+    "root": "ignored/test_material"
+  }
+}

@@ -129,6 +129,13 @@ actualizamos” no es una opción.
 La documentación se escribe con **clarity** y no inventa cifras, alcances ni
 atribuciones. Si falta un dato, se marca o se pregunta.
 
+## Resolver comentarios de revisión
+
+Cuando se corrige o rechaza un hallazgo de revisión (OpenCodeReview u otro), hay que
+responder en el hilo explicando el arreglo o el motivo técnico y resolver el
+comentario en GitHub (`resolveReviewThread`) en la misma tarea. No basta con dejar el
+cambio en el código: ningún hilo de revisión queda abierto si ya fue resuelto.
+
 ## Antes de una PR
 
 Ninguna PR llega a revisión humana con hallazgos de
@@ -209,3 +216,11 @@ modificado; no autoriza un refactor masivo del frontend existente.
 
 La CSP de `app/main.py` prohíbe scripts inline: todo JS va en un archivo servido
 desde `/static` y se enlaza con `estatico()`.
+
+
+## Bitácora de experimentos
+
+Todo intento de datos, modelo o decodificador se registra en
+`docs/experimentos-restauracion.md`: commit, dataset, referencia, adaptación, métricas y
+decisión. La bitácora se actualiza en cada intento y el intento debe tener su propio
+commit de código, datos o modelo antes de cerrarse; los fracasos también se registran.

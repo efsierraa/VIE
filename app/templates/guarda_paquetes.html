@@ -11,12 +11,12 @@
   <form id="guia-form" class="form inline">
     {# La guía alimenta las dos acciones; pkg-form la envía desde el JS. #}
     <label>Guía del paquete
-      <input id="pkg-guia" maxlength="40" placeholder="Escanea el código de barras o digítalo" autocomplete="off" aria-describedby="pkg-guia-ayuda pkg-guia-aviso">
+      <input id="pkg-guia" maxlength="40" placeholder="Escanea el código o digítalo" autocomplete="off" aria-describedby="pkg-guia-ayuda pkg-guia-aviso">
     </label>
     <button type="submit">Continuar</button>
   </form>
   <div class="row acciones-bajo-formulario">
-    <button id="btn-cam-guia" type="button" class="secundario" aria-controls="reader-guia" aria-expanded="false">Escanear código de barras</button>
+    <button id="btn-cam-guia" type="button" class="secundario" aria-controls="reader-guia" aria-expanded="false">Escanear código</button>
   </div>
   <div class="camara-contenedor">
     <div id="vista-camara-guia" class="camara-vista" data-estado="inactivo">
@@ -29,7 +29,7 @@
     <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
     {{ zoom_camara() }}
   </div>
-  {% set ayuda_guia = "Apunta la cámara al código de barras de la etiqueta. El escáner de la guía mejora automáticamente imágenes borrosas o con poco contraste. Si aun así no puede, digita la guía y pulsa Continuar." %}
+  {% set ayuda_guia = "Pon el código dentro del recuadro y mantén la etiqueta quieta. Cuando el recuadro se ponga verde, espera a que termine la lectura. Si el código se ve borroso, acerca o aleja la etiqueta, o usa el zoom de la cámara. Si aun así no se lee, digita la guía y pulsa Continuar." %}
   <p class="hint" id="pkg-guia-ayuda" data-texto-ayuda="{{ ayuda_guia }}" aria-live="polite">{{ ayuda_guia }}</p>
   <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
   <div id="escaner-acciones" class="hidden">
@@ -61,7 +61,7 @@
       <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.cedula %} · C.C. {{ item.cedula }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
       <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span></td>
       <td>{{ item.p.created_at|dt }}</td>
-      <td>{% if item.p.uuid in editables %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">Editar</button>{% endif %} {% if item.p.tercero %}<button class="small" data-verqr-pkg="{{ item.p.uuid }}" data-nombre="{{ item.destinatario }}">Ver QR</button>{% endif %}</td>
+      <td>{% if item.p.uuid in editables %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">Editar</button>{% endif %} {% if item.p.tercero %}<button class="small" data-verqr-pkg="{{ item.p.uuid }}" data-nombre="{{ item.destinatario }}">Ver código</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -71,7 +71,7 @@
   {% endif %}
   </div>
   {% if pendientes %}
-  <p class="hint">Para entregar: escanea el QR de reclamo del residente registrado (entrega segura; ante disputa exonera al celador) o digita su código corto (alternativa). Para un no registrado, escanea su QR, digita su código o búscalo por nombre, y confirma con la cédula: es una alternativa y no exonera.</p>
+  <p class="hint">Para entregar: escanea el QR de reclamo firmado del residente registrado (entrega segura; ante disputa exonera al celador) o digita su código corto o de barras (alternativa válida; no exonera en una disputa). Para un no registrado, escanea su código, dígitalo o búscalo por nombre, y confirma con la cédula: es una alternativa y no exonera.</p>
   {% endif %}
   {% if pager_p.anterior or pager_p.siguiente %}
   <p class="paginador">
@@ -95,7 +95,7 @@
   <form id="pkg-form" class="form">
     <label class="check">
       <input type="checkbox" id="pkg-es-tercero">
-      El destinatario NO está registrado (se le envía un QR de reclamo por WhatsApp; la entrega se hace con cédula)
+      El destinatario NO está registrado (se le envía un código de reclamo por WhatsApp; la entrega se hace con cédula)
     </label>
     <div id="pkg-bloque-residente">
       <label>Residente
@@ -117,7 +117,7 @@
       <label>Celular del destinatario (WhatsApp)
         <input id="pkg-tercero-celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Ej: 300 123 4567" required disabled>
       </label>
-      <p class="hint">Obligatorio para enviar el QR al destinatario; debe ser un móvil con WhatsApp.</p>
+      <p class="hint">Obligatorio para enviar el código al destinatario; debe ser un móvil con WhatsApp.</p>
       <div class="row">
         <label>Torre <input id="pkg-tercero-torre" maxlength="10" placeholder="Ej: 4" disabled></label>
         <label>Apartamento <input id="pkg-tercero-apto" maxlength="10" placeholder="Ej: 1005" disabled></label>
@@ -152,7 +152,7 @@
   <div class="row">
     <button id="btn-cam-pkg" type="button">Iniciar cámara</button>
   </div>
-  <p class="hint">Digita el código que muestra el residente o escanea el QR del paquete con la cámara:</p>
+  <p class="hint">Digita el código que muestra el residente o escanea con la cámara el código del paquete. La cámara lee códigos QR y de barras.</p>
   <form id="pkg-scan-form" class="form inline">
     <input id="pkg-code" placeholder="Ej: K7M2PA" autocomplete="off">
     <button type="submit">Buscar</button>
@@ -216,7 +216,7 @@
     <label>Celular del destinatario (WhatsApp)
       <input id="edit-p-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required>
     </label>
-    <p class="hint">Obligatorio para enviar el QR; debe ser un móvil con WhatsApp. Un paquete anterior sin celular se completa aquí.</p>
+    <p class="hint">Obligatorio para enviar el código; debe ser un móvil con WhatsApp. Un paquete anterior sin celular se completa aquí.</p>
     <p class="hint">Puedes editar durante 1 hora desde el registro. Toda edición queda registrada.</p>
     <button type="submit">Guardar cambios</button>
   </form>
@@ -224,13 +224,13 @@
 
 <section id="pkg-pase-card" class="card hidden" role="status" aria-live="polite">
   <button type="button" class="cerrar-tarjeta" data-cerrar="pkg-pase-card" aria-label="Cerrar">✕</button>
-  <h2>QR de reclamo del paquete</h2>
-  <div class="qr-box"><img id="pkg-pase-img" alt="QR del paquete"></div>
+  <h2>Código de reclamo del paquete</h2>
+  <div class="qr-box"><img id="pkg-pase-img" alt="Código del paquete"></div>
   <p class="short-code">Código: <strong id="pkg-pase-codigo"></strong></p>
   <p class="hint">Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula.</p>
   <div class="row">
     <button id="pkg-pase-wa" type="button">Enviar por WhatsApp</button>
-    <a id="pkg-pase-descargar" class="button" download="paquete-vie.png">Descargar QR</a>
+    <a id="pkg-pase-descargar" class="button" download="paquete-vie.png">Descargar código</a>
   </div>
 </section>
 {% include "_configuracion_camara.html" %}
@@ -244,7 +244,8 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
 <script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
-{# escaneo_barras.js debe ejecutarse antes que guarda_paquetes.js: ambos usan defer. #}
+{# restauracion_barras.js y escaneo_barras.js deben ejecutarse antes que guarda_paquetes.js: usan defer. #}
+<script src="{{ estatico('/static/js/restauracion_barras.js') }}" defer></script>
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
 <script src="{{ estatico('/static/js/guarda_paquetes.js') }}" defer></script>
 {% endblock %}

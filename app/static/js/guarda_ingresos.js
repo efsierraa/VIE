@@ -23,8 +23,8 @@ document.getElementById("mode-salida").onclick = () => setMode("salida");
 document.getElementById("token-form").addEventListener("submit", e => {
   e.preventDefault();
   const raw = document.getElementById("token-input").value.trim();
-  // corto (≤8 caracteres, sin puntos) se manda como código; el resto, como pase firmado
-  const esCorto = raw.length <= 8 && !raw.includes(".");
+  // código corto o de barras (sin puntos) se manda como código; el resto, como pase firmado
+  const esCorto = esCodigoCortoEscaneado(raw);
   const payload = esCorto ? {code: raw.toUpperCase()} : {token: raw};
   submitScan(payload);
   document.getElementById("token-input").value = "";
@@ -83,7 +83,7 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         finally { if (scanner === lector) procesandoCamara = false; }
       }, MS_REINTENTO_CAMARA);
     };
-    const inicio = await iniciarEscanerQrConRespaldo(
+    const inicio = await iniciarEscanerAmbos(
       "reader",
       {fps: 10, qrbox: 250},
       alEscanear,
@@ -140,11 +140,12 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
       "Código para portería: " + v.short_code + "\n" +
       "Vigente 1 hora. Un solo uso.";
     const btnWa = '<button type="button" class="button" id="btn-wa-manual">Enviar por WhatsApp</button>';
+    const claseFormato = j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
     show('<p class="alert ok">' + esc(j.message) + '. Entrega el pase al visitante:</p>' +
-      '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="QR del pase"></div>' +
+      '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="Código del pase"' + claseFormato + '></div>' +
       '<p class="short-code">Código para portería: <strong>' + esc(v.short_code) + '</strong></p>' +
       '<p class="hint">El pase es válido por 1 hora: sirve para marcar la salida y, si nadie la marca, se marca sola al vencer. Para visitas más largas, un residente debe registrarlo.</p>' +
-      '<div class="row">' + btnWa + '<a class="button" download="pase-vie-' + esc(v.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar QR</a></div>');
+      '<div class="row">' + btnWa + '<a class="button" download="pase-vie-' + esc(v.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar código</a></div>');
     e.target.reset();
     sincronizarRolVisitante(document.getElementById("rol-manual"), document.getElementById("rol-manual-otro-campo"));
     document.getElementById("btn-wa-manual").addEventListener("click", () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png"));
@@ -173,7 +174,9 @@ if (paseCard) {
       return;
     }
     const v = j.visit;
-    document.getElementById("pase-img").src = j.qr_data_uri;
+    const paseImg = document.getElementById("pase-img");
+    paseImg.src = j.qr_data_uri;
+    aplicarFormatoCodigoImg(paseImg, j.formato_codigo);
     document.getElementById("pase-codigo").textContent = v.short_code;
     document.getElementById("pase-descargar").href = j.qr_data_uri;
     document.getElementById("pase-descargar").download = "pase-vie-" + v.short_code + ".png";

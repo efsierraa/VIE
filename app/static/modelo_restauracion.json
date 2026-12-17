@@ -1,0 +1,245 @@
+{
+ "arch": "Restaurador1D",
+ "c": 24,
+ "layers": [
+  {
+   "name": "e1.conv1.weight",
+   "shape": [
+    24,
+    1,
+    7
+   ]
+  },
+  {
+   "name": "e1.conv1.bias",
+   "shape": [
+    24
+   ]
+  },
+  {
+   "name": "e1.conv2.weight",
+   "shape": [
+    24,
+    24,
+    3
+   ]
+  },
+  {
+   "name": "e1.conv2.bias",
+   "shape": [
+    24
+   ]
+  },
+  {
+   "name": "e2.conv1.weight",
+   "shape": [
+    48,
+    24,
+    5
+   ]
+  },
+  {
+   "name": "e2.conv1.bias",
+   "shape": [
+    48
+   ]
+  },
+  {
+   "name": "e2.conv2.weight",
+   "shape": [
+    48,
+    48,
+    3
+   ]
+  },
+  {
+   "name": "e2.conv2.bias",
+   "shape": [
+    48
+   ]
+  },
+  {
+   "name": "e3.conv1.weight",
+   "shape": [
+    96,
+    48,
+    5
+   ]
+  },
+  {
+   "name": "e3.conv1.bias",
+   "shape": [
+    96
+   ]
+  },
+  {
+   "name": "e3.conv2.weight",
+   "shape": [
+    96,
+    96,
+    3
+   ]
+  },
+  {
+   "name": "e3.conv2.bias",
+   "shape": [
+    96
+   ]
+  },
+  {
+   "name": "e4.conv1.weight",
+   "shape": [
+    144,
+    96,
+    5
+   ]
+  },
+  {
+   "name": "e4.conv1.bias",
+   "shape": [
+    144
+   ]
+  },
+  {
+   "name": "e4.conv2.weight",
+   "shape": [
+    144,
+    144,
+    3
+   ]
+  },
+  {
+   "name": "e4.conv2.bias",
+   "shape": [
+    144
+   ]
+  },
+  {
+   "name": "bot.conv1.weight",
+   "shape": [
+    144,
+    144,
+    3
+   ]
+  },
+  {
+   "name": "bot.conv1.bias",
+   "shape": [
+    144
+   ]
+  },
+  {
+   "name": "bot.conv2.weight",
+   "shape": [
+    144,
+    144,
+    3
+   ]
+  },
+  {
+   "name": "bot.conv2.bias",
+   "shape": [
+    144
+   ]
+  },
+  {
+   "name": "d3.conv1.weight",
+   "shape": [
+    96,
+    240,
+    5
+   ]
+  },
+  {
+   "name": "d3.conv1.bias",
+   "shape": [
+    96
+   ]
+  },
+  {
+   "name": "d3.conv2.weight",
+   "shape": [
+    96,
+    96,
+    3
+   ]
+  },
+  {
+   "name": "d3.conv2.bias",
+   "shape": [
+    96
+   ]
+  },
+  {
+   "name": "d2.conv1.weight",
+   "shape": [
+    48,
+    144,
+    5
+   ]
+  },
+  {
+   "name": "d2.conv1.bias",
+   "shape": [
+    48
+   ]
+  },
+  {
+   "name": "d2.conv2.weight",
+   "shape": [
+    48,
+    48,
+    3
+   ]
+  },
+  {
+   "name": "d2.conv2.bias",
+   "shape": [
+    48
+   ]
+  },
+  {
+   "name": "d1.conv1.weight",
+   "shape": [
+    24,
+    72,
+    5
+   ]
+  },
+  {
+   "name": "d1.conv1.bias",
+   "shape": [
+    24
+   ]
+  },
+  {
+   "name": "d1.conv2.weight",
+   "shape": [
+    24,
+    24,
+    3
+   ]
+  },
+  {
+   "name": "d1.conv2.bias",
+   "shape": [
+    24
+   ]
+  },
+  {
+   "name": "out.weight",
+   "shape": [
+    1,
+    24,
+    3
+   ]
+  },
+  {
+   "name": "out.bias",
+   "shape": [
+    1
+   ]
+  }
+ ],
+ "total": 517009
+}

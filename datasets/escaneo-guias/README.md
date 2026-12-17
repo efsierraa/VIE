@@ -1,0 +1,118 @@
+# Dataset `escaneo-guias`
+
+Dataset versionado del lector/restaurador Code128 de VIE. Reúne **perfiles reales de
+cámara**, **perfiles sintéticos deterministas** y **una muestra pública de contraste**.
+El manifiesto [`manifest.json`](manifest.json) es la fuente de verdad: procedencia,
+etiquetas, splits, receta del sintético, licencias y SHA-256 de cada archivo.
+
+## Regla de mantenimiento
+
+El dataset se trata como un activo de primera clase, no como material temporal:
+
+1. Todo cambio de datos actualiza `manifest.json`, incrementa `version` y recalcula los
+   SHA-256 de `files`.
+2. Ejecutar `.venv/Scripts/python datasets/escaneo-guias/validar.py` y la prueba
+   `tests/test_dataset_escaneo.py`; ambos fallan ante archivos alterados, splits con
+   fuga, etiquetas fuera del groundtruth o una muestra sintética no reproducible.
+3. No se mezclan filas de `public/*/eval` en entrenamiento. Esas muestras son banco de
+   contraste y conservan su licencia y atribución.
+4. Los datos públicos y sintéticos se documentan y versionan igual que los reales. Los
+   conjuntos grandes se regeneran con semilla fija y receta; la muestra de control se
+   versiona para detectar cambios silenciosos del generador.
+
+## Versión actual
+
+`2026-12-16.9`: añade el video `2026-12-16 22-33-30.mp4` (63,92 s, tres guías) con **183 perfiles reales curados** y llega a **1 186 observaciones reales** (907 train / 144 val / 135 test) de nueve videos. Los tres videos nuevos usan bloques temporales de 8 perfiles con patrón alterno 70/15/15 y eliminación de vecinos inmediatos entre splits; catálogo `raw-material.json` con SHA-256 de todo `ignored/test_material/`. Es el video principal actual.
+
+## Contenido
+
+```text
+datasets/escaneo-guias/
+├── manifest.json
+├── raw-material.json        # catálogo SHA-256 del material crudo en ignored/test_material
+├── validar.py
+├── real/
+│   ├── perfiles.npz          # 1 186 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
+│   └── muestras/             # cuadros cámara 640×480 de los videos principales
+├── synthetic/
+│   └── muestra_val.npz       # 128 perfiles sintéticos reproducibles con semilla 411
+└── public/123metro/          # 2 imágenes eval/mid + puntos de control + manifiesto de muestra (MIT)
+```
+
+### Reales
+
+Los videos de entrada se capturaron con OBS a 1920×1080 y 60 fps; la cámara útil
+ocupa `640×480` en `(618, 319)`. El video principal actual es
+`ignored/test_material/2026-12-16 22-33-30.mp4` (63,92 s) con las tres guías y
+183 perfiles; los videos anteriores `22-07-31` (237), `20-55-16` (284),
+`17-31-53` (137), `17-08-34` (91), `16-38-59` (63), `14-39-59` (81),
+`11-37-41` (74) y `07-25-38` (36) conservan sus perfiles. Las guías son:
+
+- `48751783997`
+- `JTC000272949224`
+- `JTC000282490061`
+
+En `2026-12-16.9` se añadieron perfiles de `22-33-30` con el mismo criterio relajado
+(`w >= 0.8`, `width >= 120`, `filas >= 10`, `corr_hp >= 0.36`, `corr_xy >= 0.30`).
+En `2026-12-16.6`/`.7` se admitieron perfiles del video `20-55-16` con criterio
+propio (`width >= 120 px`, `filas >= 10`, `corr_hp >= 0.36`, `corr_xy` como máximo
+entre perfil completo y zona del código >= 0.30, `w >= 0.8`) para incluir las guías
+borrosas y los primeros cuadros del video; los videos previos mantienen su criterio. Los videos fuente no se versionan en el repo (pesan decenas de MB);
+su ruta y SHA-256 quedan en el manifiesto y en `raw-material.json`.
+
+Cada perfil real del `.npz` tiene 640 muestras:
+
+- `x_raw`: perfil de tinta tal como sale de la extracción (rango aproximado 0–255).
+- `x_norm`: `x_raw` normalizado con percentiles 2/98 a `[0, 1.3]`, usado por el modelo.
+- `y`: patrón Code128B limpio suavizado (`sigma = 0.45 px`) en la misma rejilla.
+- `text`, `video_id`, `frame`, `yc`, `nr`: verdad, video, cuadro, fila central y filas
+  alineadas.
+- `g`: geometría ajustada `[x0, w, sigma]`; `quality`: `[corr_hp, corr_ls, corr_xy, score]`.
+- `split`: `train` (907), `val` (144) o `test` (135); en videos previos por bloques
+temporales y en `20-55-16`/`22-07-31`/`22-33-30` por bloques alternos con guarda de
+vecinos, descritos en `manifest.json`
+  orden temporal: primeros 70 % train, siguiente 15 % val y último 15 % test. Un cuadro
+  nunca aparece en dos splits y no se separan cuadros vecinos inmediatos entre splits.
+
+Se descartan cuadros con geometría fuera de rango, poco ancho de código, menos de 18
+filas alineadas o correlación perfil-plantilla baja. Esa curaduría evita enseñar al
+modelo una etiqueta limpia desalineada de un perfil borroso.
+
+### Sintéticos
+
+`scripts/restauracion/dataset.py` genera perfiles Code128B con longitudes variables,
+módulos de `0,95–3,6 px`, desenfoque gaussiano/disco/movimiento, deformación suave e
+iluminación/ruido variables. La receta usada para entrenamiento se documenta en
+`manifest.json`: `32 000` muestras base y `16 000` con desenfoque fuerte (`sigma` hasta
+`8 px` en la mezcla). `synthetic/muestra_val.npz` fija semilla 411 y 128 muestras; el
+validador regenera esas muestras y compara los arreglos para detectar cambios
+silenciosos del generador.
+
+### Público
+
+`public/123metro/` contiene dos muestras de `synthetic/v1/eval/mid` del dataset MIT
+[`123metro/barcode-datasets`](https://huggingface.co/datasets/123metro/barcode-datasets):
+imágenes Code128 con curvatura/pliegues/reflejos, puntos de control `src_norm`/`dst_norm`
+y filas de manifiesto con texto esperado. Se incluye como referencia de evaluación; su
+README indica no entrenar con `eval`, así que el pipeline no las mezcla con `train`.
+Otras fuentes catalogadas: `mapo80/barcodes` (CC-BY-SA-4.0), `BenSouchet/barcode-datasets`
+y ArteLab Medium Barcode 1D.
+
+## Entrenamiento y no sobreajuste
+
+- Los splits `val` y `test` nunca se aumentan ni se usan para actualizar pesos.
+- El augmentation se aplica solo a `train`: desplazamientos, escala horizontal
+  `0.92–1.08`, ruido, desenfoque leve y cambios de contraste.
+- La selección de checkpoint usa el error de validación real más el sintético; una
+  época que memoriza entrenamiento sin mejorar validación no se guarda.
+- El modelo base anterior se conserva como primera pasada para los casos históricos; el
+  modelo nuevo solo se ejecuta si el primero no da una lectura fuerte, evitando
+  regresiones y gasto innecesario.
+
+## Comandos
+
+```powershell
+.venv\Scripts\python datasets\escaneo-guias\validar.py
+.venv\Scripts\python -m pytest -q tests\test_dataset_escaneo.py tests\test_restauracion_barras.py
+python scripts\restauracion\dataset_publico.py --bucket mid --muestras 5
+```

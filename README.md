@@ -94,6 +94,14 @@ dispositivo. La preferencia se guarda en el navegador; si la cámara guardada de
 la app usa la automática y lo avisa. Detalle en
 [docs/configuracion-camara.md](docs/configuracion-camara.md).
 
+**Formato de códigos generados**: en **Mi perfil** (`/cuenta`), cada usuario elige si sus
+pases de visita y reclamos de paquete se generan como **QR** (por defecto) o como
+**código de barras** Code128. El código de barras lleva el código corto con una marca de
+tiempo única; los visores aceptan ambos formatos y el código de barras funciona con una
+webcam estándar. En paquetes, el código de barras es una alternativa válida para reclamar,
+aunque no es tan seguro como el QR firmado y no exonera al celador en una disputa. Detalle
+en [docs/codigos-generados.md](docs/codigos-generados.md).
+
 **Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe
 ser un móvil con WhatsApp, porque es el canal del pase. Las visitas históricas sin celular
 siguen consultables y una visita legada activa se puede completar al editarla. En paquetes
@@ -109,13 +117,24 @@ Es probablemente la función de mayor utilidad en el día a día: recepción con
 al residente con QR de reclamo, entrega verificada y confirmación. Sin cuadernos ni
 llamadas.
 
-El escáner de la guía usa `BarcodeDetector` cuando el navegador lo ofrece y, si el
-cuadro crudo no se lee, un lector Code128 propio con umbral adaptativo y ampliación
-bicúbica para etiquetas borrosas o de baja impresión. En el visor, un indicador está rojo
-con «Apunta al código» mientras busca y pasa a verde con «Mantén quieto» cuando hay que
-sostener la etiqueta: el lector exige 600 ms de lectura estable antes de confirmar la
-guía, y mientras tanto el marco del visor también se pone verde. Detalle en
-[docs/escaneo-barras.md](docs/escaneo-barras.md).
+El escáner de la guía usa `BarcodeDetector` cuando el navegador lo ofrece y, si no hay
+lectura, un lector Code128 propio. El lector promedia cuadros estables, busca primero en
+el marco de guía y luego en el cuadro completo, aplica enfoque suave, ampliación `2×` o
+`4×` y umbral adaptativo con bordes subpíxel, contempla etiquetas giradas y exige
+consenso de filas antes de entregar la guía. Cuando la captura sigue borrosa, un
+restaurador 1D en el navegador recupera perfiles de barras alineados, los pasa por una
+red entrenada con perfiles Code128 sintéticos y reales y solo entrega un texto cuando se
+repite en dos cuadros distintos. En el visor, un indicador encima del marco está rojo
+con «Apunta al código» mientras busca y pasa a verde con «Mantén quieto» cuando la
+lectura tiene calidad suficiente y la escena está quieta; el indicador usa el costo del
+decodificador o el residuo del restaurador, conserva el verde con histéresis durante la
+ventana de 600 ms y también pone verde el marco del visor. Si la calidad cae o la cámara
+se mueve, vuelve a rojo. Los visores de visitas y paquetes leen QR y códigos de barras.
+Detalle en
+[docs/escaneo-barras.md](docs/escaneo-barras.md) y
+[docs/restauracion-barras.md](docs/restauracion-barras.md). El dataset versionado de
+perfiles reales, sintéticos y muestra pública de contraste, con manifiesto y validador,
+está en [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
 
 1. Llega un paquete. El **guarda** empieza en **Escanea la guía**, la primera tarjeta de
    `/guarda/paquetes`. Escanea el **código de barras** de la etiqueta (Code128, EAN-13 o

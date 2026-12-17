@@ -15,6 +15,14 @@ if (form) form.addEventListener("submit", async e => {
   }
 });
 
+const ETIQUETAS_FORMATO = {qr: "QR", barras: "código de barras"};
+
+async function patchPerfil(payload) {
+  const r = await fetch("/api/perfil", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
+  const j = await leerJson(r);
+  return {r, j};
+}
+
 const contactoForm = document.getElementById("contacto-form");
 if (contactoForm) contactoForm.addEventListener("submit", async e => {
   e.preventDefault();
@@ -22,8 +30,7 @@ if (contactoForm) contactoForm.addEventListener("submit", async e => {
   const celular = contactoForm.querySelector("input[name=celular]").value.trim();
   const email = contactoForm.querySelector("input[name=email]").value.trim();
   try {
-    const r = await fetch("/api/perfil", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({celular, email})});
-    const j = await leerJson(r);
+    const {r, j} = await patchPerfil({celular, email});
     if (r.ok && j.ok) {
       // El backend normaliza el celular (prefijo 57) y el correo (minúsculas).
       contactoForm.querySelector("input[name=celular]").value = j.celular ?? "";
@@ -32,6 +39,29 @@ if (contactoForm) contactoForm.addEventListener("submit", async e => {
     } else alert(j.detail || "Error guardando el contacto");
   } catch {
     alert("No se pudo guardar el contacto. " + AVISO_SIN_CONEXION);
+  }
+});
+
+const formatoForm = document.getElementById("formato-form");
+if (formatoForm) formatoForm.addEventListener("submit", async e => {
+  e.preventDefault();
+  ocultarAviso("formato-aviso");
+  const elegido = formatoForm.querySelector('input[name="formato-codigo"]:checked');
+  const formato = elegido ? elegido.value : "";
+  if (!Object.prototype.hasOwnProperty.call(ETIQUETAS_FORMATO, formato)) { alert("Elige un formato de código"); return; }
+  try {
+    const {r, j} = await patchPerfil({formato_codigo: formato});
+    const guardado = String(j.formato_codigo || "").toLowerCase();
+    if (r.ok && j.ok && Object.prototype.hasOwnProperty.call(ETIQUETAS_FORMATO, guardado)) {
+      const radiosFormato = formatoForm.querySelectorAll('input[name="formato-codigo"]');
+      radiosFormato.forEach(radio => { radio.checked = radio.value === guardado; });
+      avisarEnPagina("formato-aviso", "Formato guardado: " + ETIQUETAS_FORMATO[guardado] + ".");
+    } else {
+      alert(j.detail || "No se pudo guardar el formato de código");
+    }
+  } catch (error) {
+    console.error("guardar formato:", error);
+    alert("No se pudo guardar el formato. " + AVISO_SIN_CONEXION);
   }
 });
 

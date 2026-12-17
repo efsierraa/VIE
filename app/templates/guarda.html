@@ -18,7 +18,7 @@
   <div class="row">
     <button id="btn-cam" type="button">Iniciar cámara</button>
   </div>
-  <p class="hint">La cámara reconoce el QR de visitas (entrada/salida) y también el QR de paquetes para entregarlos (sección Paquetes).</p>
+  <p class="hint">La cámara reconoce códigos QR y de barras para visitas (entrada/salida) y paquetes (sección Paquetes).</p>
   <p class="hint">Si la cámara no está disponible, digita el código corto del pase o pega el código largo:</p>
   <form id="token-form" class="form inline">
     <input id="token-input" placeholder='Ej: K7M2PA o pega el pase completo' required autocomplete="off">
@@ -50,7 +50,7 @@
       <td>{{ v.entry_at|dt }}</td>
       <td>{{ v.expires_at|dt }}{% if v|extendida %} <span class="chip extendida">extendida</span>{% endif %}</td>
       <td><span class="chip status-dentro">activa</span></td>
-      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">Ver QR</button>{% endif %}</td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">Ver código</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -86,7 +86,7 @@
       <label>Torre <input name="tower" required></label>
       <label>Apartamento <input name="apartment" required></label>
     </div>
-    <p class="hint">Al registrar la entrada, el visitante recibe un pase (QR y código) válido por <strong>1 hora</strong>: es su identificación y sirve para marcar la salida. Si necesita quedarse más tiempo, un residente debe registrarlo desde la app.</p>
+    <p class="hint">Al registrar la entrada, el visitante recibe un pase (QR o código de barras, según tu perfil) válido por <strong>1 hora</strong>: es su identificación y sirve para marcar la salida. Si necesita quedarse más tiempo, un residente debe registrarlo desde la app.</p>
     <button type="submit">Registrar entrada manual</button>
   </form>
 </details>
@@ -108,7 +108,7 @@
       <td>{{ v.exit_at|dt }}{% if v.salida_auto %}<br><small class="auto">salida automática</small>{% endif %}</td>
       <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>
       <td>{{ names.get(v.entry_guard_id, "—") }}</td>
-      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">Ver QR</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">Ver código</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -153,12 +153,12 @@
 <section id="pase-card" class="card hidden" role="status" aria-live="polite">
   <button type="button" class="cerrar-tarjeta" data-cerrar="pase-card" aria-label="Cerrar">✕</button>
   <h2>Pase de la visita</h2>
-  <div class="qr-box"><img id="pase-img" alt="QR de la visita"></div>
+  <div class="qr-box"><img id="pase-img" alt="Código de la visita"></div>
   <p class="short-code">Código para portería: <strong id="pase-codigo"></strong></p>
-  <p class="hint">Muéstralo o reenvíalo al visitante mientras la visita esté activa: el QR sirve para marcar la salida.</p>
+  <p class="hint">Muéstralo o reenvíalo al visitante mientras la visita esté activa: el código sirve para marcar la salida.</p>
   <div class="row">
     <button id="pase-wa" type="button">Enviar por WhatsApp</button>
-    <a id="pase-descargar" class="button" download="pase-vie.png">Descargar QR</a>
+    <a id="pase-descargar" class="button" download="pase-vie.png">Descargar código</a>
   </div>
 </section>
 {% include "_configuracion_camara.html" %}
@@ -171,6 +171,8 @@
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" integrity="sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" crossorigin="anonymous"></script>
+<script src="{{ estatico('/static/js/restauracion_barras.js') }}" defer></script>
+<script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
 <script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
 <script src="{{ estatico('/static/js/guarda_ingresos.js') }}" defer></script>
 {% endblock %}

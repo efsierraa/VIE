@@ -1,0 +1,386 @@
+# Restauración 1D de códigos de barras borrosos
+
+La bitácora de intentos, commits, modelos, adaptaciones, métricas y decisiones de este
+frente está en [`experimentos-restauracion.md`](experimentos-restauracion.md).
+
+El lector de guías de `/guarda/paquetes` y los visores de pases y paquetes usan este
+respaldo cuando la captura de la webcam llega demasiado borrosa para la binarización
+normal. El objetivo es leer la etiqueta con la cámara quieta y a su resolución habitual:
+no pide más resolución, no mueve la etiqueta al foco y no sube cuadros al servidor.
+
+La entrada es un cuadro gris de la cámara; la salida es un texto Code128 con checksum
+válido y evidencia repetida en dos cuadros distintos. El modelo y la inferencia corren en
+el navegador. El archivo de pesos pesa unos 2 MB y se carga una sola vez por página.
+
+## Cómo se forma la señal
+
+```mermaid
+flowchart TD
+  F[Cuadro gris de la cámara] --> R[Reducir a 640 px de ancho si hace falta]
+  R --> B[Puntuar filas por transiciones y elegir bandas candidatas]
+  B --> D[Extraer un perfil 1D por banda: recorte 0-78 %, alineación y promedio de filas]
+  D --> N[Normalizar el perfil a la rejilla de 640 muestras]
+  N --> U[Restaurador1D: U-Net 1D de 24 canales y 517 009 parámetros]
+  U --> P[Perfil restaurado a la rejilla de 640 muestras]
+  P --> L[Decodificar Code128 con umbral adaptativo, ampliaciones 1x/2x/4x y barrido de radios y factores]
+  L --> C[Candidato por perfil con veces y costo]
+  C --> V{¿Mismo texto en dos cuadros distintos?}
+  V -->|sí| S[Entregar la guía o el pase]
+  V -->|no| F
+```
+
+La banda horizontal se elige en la zona entre el 22 % y el 78 % del alto. Se prueban
+desplazamientos `0`, `±12` y `±6` px alrededor de las dos bandas con más transiciones
+suavizadas. El perfil de cada banda toma la franja central de `±16` filas a escala 640,
+estima la componente de alta frecuencia de una fila de referencia, alinea cada fila por
+correlación cruzada normalizada (`≥ 0,8`) con desplazamientos de `±4` px y promedia las
+filas alineadas. El resultado se invierte (barras claras sobre fondo oscuro) y se
+normaliza a media cero y desviación estándar uno.
+
+El modelo es una U-Net 1D con cuatro niveles de reducción (`24`, `48`, `96` y `144`
+canales), conexiones de salto y salida sigmoidea por muestra. Se entrenó con perfiles
+sintéticos de Code128 B con módulos de `1,15` a `3,0` px, desenfoque gaussiano, de disco,
+de movimiento y desalineación local, cambios de iluminación y ruido; además usa pares
+reales del video de cámara `ignored/test_material/2026-12-16 07-25-38.mp4` preparados por
+el cuaderno de investigación. La etiqueta de entrenamiento es el patrón binario limpio
+de Code128 B en la misma rejilla.
+
+## Archivos e interfaz
+
+| Archivo | Papel |
+|---|---|
+| `app/static/modelo_restauracion.json` / `.bin` | Modelo base de 517 009 pesos; resuelve los tres casos del video anterior |
+| `app/static/modelo_restauracion_v19.json` / `.bin` | Modelo del dataset `2026-12-16.8` con perfiles de `20-55-16`, `22-07-31` y videos previos; primera pasada de la ruta rápida |
+| `app/static/modelo_restauracion_v17.json` / `.bin` | Modelo del video `20-55-16`; respaldo de la secuencia |
+| `app/static/modelo_restauracion_v12.json` / `.bin` | Modelo del video `17-31-53`; se conserva como respaldo de la secuencia |
+| `app/static/modelo_restauracion_v11.json` / `.bin` | Modelo para la webcam de escritorio (video `17-08-34`), se conserva como respaldo de la secuencia |
+| `app/static/modelo_restauracion_v9.json` / `.bin` | Modelo intermedio de respaldo para videos anteriores; se prueba después de v11 y antes del modelo base |
+| `app/static/js/restauracion_barras.js` | Inferencia 1D, extracción de perfiles por banda, reducción de cuadros y API pública |
+| `app/static/js/escaneo_barras.js` | Respaldo dentro de `crearLector`: se activa cuando la lectura normal no encuentra candidato |
+| `scripts/restauracion/` | Generador sintético, modelo de PyTorch, entrenamiento y exportador al navegador |
+
+La API del módulo es:
+
+```js
+const modelo = await window.RestauracionBarras.cargarModelo();
+const restaurador = window.RestauracionBarras.crearRestaurador(modelo);
+// En la app: carga los dos modelos y los prueba en orden; el segundo se usa si
+// el primero no da una lectura fuerte. Descarga total: unos 4 MB.
+const modelos = await window.RestauracionBarras.cargarModelos();
+const multiple = window.RestauracionBarras.crearRestauradorMultiple(modelos);
+const perfil = window.RestauracionBarras.perfilDeBanda(gris, ancho, alto, yc, {
+  detX0: 0,
+  detX1: Math.round(ancho * 0.78),
+});
+const salida = restaurador.cargarPerfil(perfil);
+// salida.restaurado: Float32Array de 640 probabilidades de barra
+// salida.candidatos: [{ texto, veces, costo }, ...]
+```
+
+`procesarCuadro(modelo, gris, ancho, alto, opciones)` agrupa la selección de bandas, la
+extracción, la restauración y el ranking. `reducirCuadroGris(gris, W, H, 640)` interpola
+bilinealmente un cuadro mayor para que el modelo siempre reciba la escala para la que fue
+entrenado. `bandasConDesplazamiento(gris, W, H, { maxBandas: 2 })` devuelve las bandas
+con sus desplazamientos.
+
+El respaldo de `escaneo_barras.js` se ejecuta como máximo cada `400 ms`
+(`INTERVALO_RESTAURACION_MS`). En cada intento procesa hasta cuatro bandas rotativas,
+actualiza una cuenta por texto y solo devuelve un texto cuando aparece en dos cuadros
+distintos. Un resultado de una sola banda o de un solo cuadro no se entrega. El texto
+sigue pasando por el validador de la guía (`[A-Za-z0-9-]{6,40}`) antes de llegar a la
+página.
+
+## Datos, sesgo y sobreajuste
+
+El entrenamiento combina la base sintética general, una ampliación sintética de
+desenfoque fuerte y perfiles reales de los dos videos de cámara:
+
+- Sintéticos: `32 000` perfiles de la base original y `16 000` de la base fuerte
+  (`sigma` hasta `8 px`, módulos de `0,95` a `3,6 px`, disco y movimiento mayores).
+- El dataset versionado vive en [`datasets/escaneo-guias/`](../datasets/escaneo-guias/README.md):
+  `1 186` perfiles reales curados de nueve videos con splits `907 train / 144 val / 135 test`,
+  `3` cuadros cámara de muestra, `128` perfiles sintéticos reproducibles y una muestra
+  pública MIT con su manifiesto. El validador y las pruebas detectan cambios de hashes,
+  fuga entre splits o una muestra sintética no reproducible.
+- El modelo v8 parte de la familia v3/v7 y se ajusta con los `48 000` sintéticos, los
+  perfiles reales de `train` y augmentation solo de entrenamiento (96 copias con
+  desplazamiento, escala `0.92–1.08`, ruido, desenfoque leve y contraste). La
+  validación real no se aumenta; el checkpoint se elige por la suma de pérdida real y
+  sintética para no premiar memoria del conjunto de entrenamiento.
+- Como control de no regresión se conservan los tres perfiles reales del video
+  anterior y se añadió un perfil real del video nuevo; `tests/test_restauracion_barras.py`
+  carga ambos modelos y exige los cuatro textos.
+
+Como referencia pública se añadió `scripts/restauracion/dataset_publico.py`, que
+descarga muestras de evaluación del dataset MIT [`123metro/barcode-datasets`](https://huggingface.co/datasets/123metro/barcode-datasets):
+Code128 renderizado con curvatura, pliegues y reflejos, con puntos de control y texto
+esperado. El README del dataset pide no entrenar con su conjunto `eval`; por eso se usa
+solo como banco externo de contraste y no se mezcla con el entrenamiento. Otras
+referencias públicas consultadas son [`mapo80/barcodes`](https://huggingface.co/datasets/mapo80/barcodes)
+(CC-BY-SA-4.0), la colección [`BenSouchet/barcode-datasets`](https://github.com/BenSouchet/barcode-datasets)
+y las imágenes de cámara de [ArteLab Medium Barcode 1D](https://artelab.dista.uninsubria.it/downloads/datasets/barcode/medium_barcode_1d/medium_barcode_1d.html).
+
+## Decodificación soft sobre la salida restaurada
+
+La binarización normal del lector sirve cuando la red reconstruye barras casi
+perfectas. Para cuadros con errores de borde se añadió un decodificador soft:
+estima el paso de módulo y el origen con la concentración de fases de los bordes
+(`0,5`), afina el origen contra el patrón de inicio y decodifica con programación
+dinámica sobre el checksum módulo 103 comparando la señal restaurada con los
+patrones Code128 suavizados por una PSF gaussiana de `0,8 px`. Cada hipótesis de
+longitud se puntúa por error cuadrático por píxel; solo se acepta un texto si el
+residuo es menor que `0,045`, además de cumplir el validador de guía y el checksum.
+
+El respaldo del visor prueba cuatro bandas de fila por intento y combina coincidencia
+exacta con **consenso por carácter** entre intentos de 8 s (mayoría estricta por
+posición, soporte mínimo 0,72 y al menos 3 observaciones) para tolerar lecturas
+intermedias con un error. El indicador verde de «Mantén quieto» usa la calidad que
+devuelve el decodificador blando del modelo: `calidadResiduo(resid)` lleva el umbral
+fuerte `0,048` a `0,5`, el objetivo `0,04` a `1` y el aceptable `0,075` a `0`; una
+lectura fuerte solo enciende el
+verde si la escena está estable (`establePrevio` del promediador temporal) y la calidad
+supera `0,48`. Una vez verde, la histéresis mantiene el verde con calidad `≥ 0,25`, usando
+la última calidad conocida cuando un intento rota las bandas y no incluye la del código.
+Si la cámara se mueve más de `300 ms` o el código cambia, vuelve a rojo. El respaldo usa
+el cuadro promediado cuando hay varios cuadros quietos.
+
+## Validación
+
+### Base sintética y caso de webcam
+
+La generación sintética no descarga imágenes ni servicios externos: usa las tablas
+Code128 B de `app/static/js/escaneo_barras.js` y degrada los perfiles con las condiciones
+medidas en los videos aportados. El entrenamiento se hizo en una GPU NVIDIA RTX 5070
+(`torch 2.11.0+cu128`) con 45 pasos, lote 192 y semilla fija. El mejor punto de
+validación quedó con pérdida `0,1335` y precisión de bits `0,9621` sobre la validación
+sintética.
+
+### Video de cámara `2026-12-16 07-25-38.mp4`
+
+La fuente útil del video OBS es la cámara de `640×480` en `(618, 319)`. Se muestrearon
+cuadros a 10 fps y se probaron los tres textos verdaderos con las bandas y
+desplazamientos del módulo. El JSON completo de cada cuadro está en
+[`docs/qa/escaneo-webcam-167/restauracion-video-167.json`](qa/escaneo-webcam-167/restauracion-video-167.json).
+
+| Texto verdadero | Cuadros probados | Cuadros con lectura correcta | Mejor candidato global |
+|---|---:|---:|---|
+| `48751783997` | 8 | 4 | `48751783997` (4 cuadros) |
+| `JTC000272949224` | 11 | 6 | `JTC000272949224` (6 cuadros) |
+| `JTC000282490061` | 8 | 6 | `JTC000282490061` (6 cuadros) |
+
+Las lecturas correctas aparecen en cuadros distintos y ninguna lectura incorrecta quedó
+primero en la votación de su segmento. Algunos cuadros no producen lectura, pero el
+mismo texto se repite en varios cuadros del segmento. La prueba automatizada
+`tests/test_restauracion_barras.py` usa tres perfiles reales extraídos de esos segmentos
+(`tests/fixtures/restauracion/perfiles.f32` y `perfiles.json`): falla si el modelo o el
+decodificador dejan de entregar `48751783997`, `JTC000272949224` o `JTC000282490061`.
+
+## Hardware limitado
+
+La inferencia es JavaScript puro con `Float32Array` y `Uint8Array`; no requiere WebGL,
+WASM, servidor ni dependencias de red después de descargar los dos archivos del modelo.
+El tamaño descargado es unos 2 MB y la memoria de trabajo se mantiene en unos pocos
+arrays de 640 muestras por perfil. En el equipo de desarrollo cada perfil tarda unos
+`90-110 ms` en Node; en un equipo viejo o un celular el costo puede ser varias veces
+mayor, por lo que el respaldo se ejecuta con cadencia reducida y fuera de la primera
+lectura normal. Si el dispositivo es muy lento, la interfaz sigue funcionando con la
+cámara y el lector normal; la restauración es una segunda oportunidad, no un requisito
+para abrir la cámara.
+
+## Reproducir
+
+```powershell
+# Entrenar desde cero con la base sintética y los pares reales preparados
+ignored\rest-venv\Scripts\python.exe scripts\restauracion\entrenar.py --pasos 45 `
+  --datos-video ignored\restauracion_proto\datos_video.npz ignored\restauracion_proto\datos_video2.npz ignored\restauracion_proto\datos_video3.npz
+
+# Exportar el checkpoint al formato del navegador
+ignored\rest-venv\Scripts\python.exe scripts\restauracion\exportar_web.py
+
+# Verificar el módulo y las pruebas del lector
+.venv\Scripts\python -m pytest -q tests\test_restauracion_barras.py tests\test_escaneo_barras.py tests\test_sintaxis_js.py
+node --check app\static\js\restauracion_barras.js
+```
+
+Los datos de video y los pares preparados no están versionados; el guion de
+`scripts/restauracion/README.md` explica cómo regenerarlos desde una captura local.
+
+
+### Webcam de escritorio: video `2026-12-16 17-08-34.mp4`
+
+Grabación OBS de 37,73 s; la cámara útil sigue siendo `640×480` en `(618,319)`. El
+foco fijo de la webcam produce desenfoque de cerca y algunos cuadros con la etiqueta
+rotada o parcialmente fuera. Se añadieron 91 perfiles curados al dataset y el modelo v11.
+QA real en Chromium sobre `/guarda/paquetes` con cámara simulada:
+
+| Cuadro | Guía | Tiempo | Verde visto |
+|---|---|---|---:|
+| 54 | `48751783997` | 4,86 s | sí |
+| 140 | `JTC000272949224` | 4,17 s | sí |
+| 294 | `JTC000282490061` | 5,23 s | sí |
+
+Errores de consola: `0`. Evidencia:
+`docs/qa/escaneo-webcam-167/restauracion-v11-qa-chromium.json` y capturas
+`restauracion-v11-guia-frame54-390.png`, `frame140` y `frame294`. El lector prueba en
+orden modelo base histórico, v11 y v9; cada uno solo se ejecuta si el anterior no da
+una lectura fuerte, para conservar los casos simples y evitar regresiones.
+
+### Inspiración de literatura reciente
+
+La búsqueda de `/autoresearch` y `/deepsearch` priorizó trabajos sobre restauración
+guiada por bordes y decodificación con verosimilitud: *An Adaptive Edge-Guided
+Dual-Network Framework for Fast QR Code Motion Deblurring* (arXiv:2510.12098), *Smart
+Inference for Multidigit Convolutional Neural Network based Barcode Decoding*
+(arXiv:2004.06297), *Blur2seq* (arXiv:2510.20539) y el *RealDefocus Benchmark for
+Defocus Deblurring* (arXiv:2607.21078). La implementación aplica esa línea con un
+modelo 1D ligero, pérdida BCE + L1, decodificador soft por verosimilitud con
+restricción de alfabeto y consenso multi-cuadro, y sigue usando datos sintéticos
+deterministas más muestras públicas para no depender solo de los videos capturados.
+
+### Video `2026-12-16 16-38-59.mp4`
+
+Video de 29,73 s con las tres guías. El modelo v9 y el lector compuesto leen las tres en
+la QA real de Chromium sobre `/guarda/paquetes` con cámara simulada:
+
+| Cuadro | Guía | Tiempo | Verde visto |
+|---|---|---|---:|
+| 40 | `48751783997` | 2,56 s | sí |
+| 160 | `JTC000272949224` | 3,75 s | sí |
+| 240 | `JTC000282490061` | 4,16 s | sí |
+
+Errores de consola: `0`. Evidencia:
+[`restauracion-v9-qa-chromium.json`](qa/escaneo-webcam-167/restauracion-v9-qa-chromium.json)
+y capturas `restauracion-v9-guia-frame40-390.png`, `frame160` y `frame240`.
+Además se añadió el catálogo `datasets/escaneo-guias/raw-material.json` con SHA-256 de
+todo `ignored/test_material/`.
+
+### Video `2026-12-16 14-39-59.mp4`
+
+El video principal contiene las tres guías. Con el modelo v8 y el decodificador soft
+restringido al alfabeto de guías (mayúsculas, dígitos y guion; el decodificador general
+queda como respaldo) se leen las tres en la QA real de Chromium sobre
+`/guarda/paquetes` con cámara simulada `640×480`:
+
+| Cuadro | Guía | Tiempo | Verde visto |
+|---|---|---|---:|
+| 38 | `48751783997` | 3,71 s | sí |
+| 160 | `JTC000272949224` | 3,11 s | sí |
+| 240 | `JTC000282490061` | 3,05 s | sí |
+
+Errores de consola: `0`. Evidencia:
+[`restauracion-v8-qa-chromium.json`](qa/escaneo-webcam-167/restauracion-v8-qa-chromium.json)
+y capturas `restauracion-v8-guia-frame38-390.png`,
+`restauracion-v8-guia-frame160-390.png` y `restauracion-v8-guia-frame240-390.png`. La prueba automatizada exige además los tres
+perfiles del video principal y los tres casos históricos.
+
+### Video nuevo `2026-12-16 11-37-41.mp4`
+
+La fuente de cámara es 640×480 en `(618, 319)`. El perfil real de prueba se tomó del
+cuadro 42 (`yc = 224`, ventana de detección 0–500 px); el lector compuesto carga los
+dos modelos y decodifica `JTC000282490061`. En la QA real en Chromium sobre
+`/guarda/paquetes` con cámara simulada mostrando ese cuadro, la guía se leyó en
+**2,84 s**, el indicador verde se vio durante la confirmación y la consola quedó con
+**0 errores**. La captura está en
+[`docs/qa/escaneo-webcam-167/restauracion-v3-guia-frame42-390.png`](qa/escaneo-webcam-167/restauracion-v3-guia-frame42-390.png)
+y el registro en
+[`restauracion-v3-qa-chromium.json`](qa/escaneo-webcam-167/restauracion-v3-qa-chromium.json).
+El barrido automático con el modelo v3 y el decodificador soft leyó 14 de 17 cuadros
+muestreados entre los cuadros 39 y 55 (donde el código está completo y el modelo
+restaura con precisión suficiente); los cuadros muy degradados restantes siguen
+dependiendo de que el guardia acerque/estabilice la etiqueta.
+
+
+### Video `2026-12-16 17-31-53.mp4`
+
+Video de 54,57 s con las tres guías en un entorno con pantallas, reflejos y etiquetas
+inclinadas; la segunda y tercera guía tienen desenfoque y perspectiva que impiden
+leerlas con un solo cuadro en la mayoría de los intentos. El dataset
+`2026-12-16.5` incorpora **137 perfiles nuevos** del video hasta 482 reales
+(`330 train / 73 val / 79 test`) y se entrenó el modelo v12 (517 009 parámetros,
+`score 0.3066`, precisión real 0.8257, sintética 0.9435). El lector combina:
+
+- detección de bandas con recorrido horizontal completo y separación de picos ajustada;
+- extracción de perfiles con alineación de filas hasta ±24 px para etiquetas giradas;
+- ruta rápida v12 con decodificador soft de umbral ampliado (`0.075`) para alimentar
+  el consenso por carácter de cuadros consecutivos;
+- respaldo de los modelos base/v11/v9 en una banda por intento para no perder los casos
+  históricos.
+
+QA Chromium (`docs/qa/escaneo-webcam-167/restauracion-v12-qa-chromium.json`) con los
+cuadros 80, 280 y 456 del video: `48751783997` en 2,40 s, `JTC000272949224` en 2,66 s y
+`JTC000282490061` en 2,66 s, los tres con indicador verde y 0 errores de consola.
+Las capturas están en `restauracion-v12-guia-frame80-390.png`,
+`restauracion-v12-guia-frame280-390.png` y `restauracion-v12-guia-frame456-390.png`.
+El límite conocido es que cuadros aislados muy degradados de la segunda/tercera guía
+siguen dependiendo del consenso temporal; no se declara lectura universal cuadro a
+cuadro.
+
+
+### Video `2026-12-16 20-55-16.mp4` (modelo v17, 2026-12-17)
+
+El video de 53,38 s contiene las tres guías; la primera etiqueta tiene perfiles más
+nítidos y las guías segunda y tercera están desenfocadas en casi todos los cuadros
+(`sigma/w` ≈ 2–3), por lo que un lector de un solo cuadro puede alucinar cadenas
+Code128 incorrectas. El dataset `2026-12-16.7` añade **284 perfiles reales** del video
+y el modelo v17 se entrenó con perfiles nuevos, videos previos y sintéticos. El lector
+combina:
+
+- bandas con umbral relativo `0.985` y ventana rotatoria sobre las 6 mejores;
+- modelo v17 con restauración 1D por banda;
+- `decodificarLongitudAutomatica`, que elige la longitud probable con los patrones de
+  inicio y parada y luego decodifica con el DP soft;
+- consenso por carácter entre cuadros con residuo ≤ `0.075` (mayoría estricta, soporte
+  ≥ 2, ratio ≥ `0.72`), y `VIGENCIA_CONSENSO_MS = 14000`;
+- respaldo secuencial base → v17 → v12 → v11 → v9.
+
+En simulación de video cada 1 s (`autoresearch.sh`), las guías se leen en 3, 4 y 10
+intentos respectivamente, sin lecturas incorrectas previas. QA Chromium con los cuadros
+0, 271 y 442 (`restauracion-v13-qa-chromium.json`): `48751783997` en 3,78 s,
+`JTC000272949224` en 3,99 s y `JTC000282490061` en 2,32 s, con verde y 0 errores.
+La literatura que guía esta iteración está en
+[`outputs/deep-research-restauracion-2026-12-17.md`](../outputs/deep-research-restauracion-2026-12-17.md).
+El límite conocido es que el desenfoque extremo de un cuadro aislado no se recupera
+sin consenso temporal; el siguiente paso es un burst 1D con registro subpíxel de
+perfiles antes de decodificar.
+
+
+### Video `2026-12-16 22-07-31.mp4` (modelo v19, 2026-12-17)
+
+Video de 67,57 s con las tres guías, grabado con mayor duración por guía y con la
+tercera especialmente difícil también desde cámara de celular. El dataset
+`2026-12-16.8` añade **237 perfiles reales** (127 de la primera guía, 41 de la
+segunda y 82 de la tercera antes del filtro de calidad; 237 tras guarda de splits)
+y llega a 1 003 perfiles. v18 partió de v17 con los perfiles nuevos; v19 es un ajuste
+corto desde v18 ep5 con validación que incluye los videos nuevos y mantiene el
+respaldo de los modelos previos. v19 lee las tres guías en la simulación de video
+cada 1 s en 2, 7 y 10 intentos respectivamente, sin lecturas incorrectas previas.
+
+QA Chromium (`docs/qa/escaneo-webcam-167/restauracion-v14-qa-chromium.json`) con
+cuadros 40, 300 y 515: `48751783997` en 2,22 s, `JTC000272949224` en 2,14 s y
+`JTC000282490061` en 3,87 s, verde y 0 errores. La regresión del video `17-08-34`
+(`restauracion-v17-old-qa-chromium.json`) sigue en 3/3 con verde y 0 errores.
+El límite sigue siendo la lectura de la tercera guía en cuadros aislados: depende
+del consenso entre cuadros y la literatura de burst 1D queda como siguiente paso.
+
+
+### Video `2026-12-16 22-33-30.mp4` y preproceso en tiempo real (2026-12-17)
+
+El dataset `2026-12-16.9` añade **183 perfiles reales** del video (65 de primera
+guía, 35 de segunda y 91 de tercera antes de guarda; 61/35/87 en el split versionado)
+y llega a 1 186 perfiles. El video muestra la tercera guía más pequeña/desenfocada
+(módulos cercanos a 1 px en algunos cuadros), por lo que se añadió
+`mejorarCuadroGris` en `restauracion_barras.js`: normalización local de iluminación
+tipo Retinex-lite, contraste adaptativo por varianza local, suavizado/unsharp suave
+y estirado global por percentiles. En el intento de restauración se usan los
+perfiles del cuadro original; si la ruta cruda no produce candidatos, se repite la
+detección de bandas sobre el cuadro mejorado como respaldo. Esto evita cambiar la
+distribución de entrada del modelo cuando el cuadro original ya funciona (la prueba
+de regresión del video `17-08-34` y QA de `22-07-31` siguen 3/3).
+
+El modelo v20 entrenado con el dataset `.9` quedó descartado (no mejoró la lectura
+de la tercera guía en el video nuevo; la información de algunos cuadros está por
+debajo de lo recuperable con un solo perfil). La siguiente iteración debe combinar
+varios cuadros con registro subpíxel/PSF (burst 1D) y usar la mejora en tiempo real
+también para el visor de cámara. La velocidad medida de `mejorarCuadroGris` es
+~11–24 ms a 640×480 en JS puro. La revisión de literatura de preproceso está en
+`outputs/deep-research-restauracion-2026-12-17.md`.
