@@ -354,6 +354,9 @@ if (escanerAcciones) escanerAcciones.addEventListener("click", e => {
 });
 
 function mensajeErrorCamara(err) {
+  if (err && err.name === "LectorQrError") {
+    return "No se pudo cargar el lector QR. Revisa tu conexión e inténtalo de nuevo.";
+  }
   const detalle = String(err);
   if (detalle.includes("NotAllowedError")) return "Chrome bloqueó el permiso de cámara para este sitio.";
   if (detalle.includes("NotFoundError")) return "No se encontró una cámara.";
@@ -470,6 +473,7 @@ async function iniciarCamaraGuiaInterna() {
     return;
   }
   try {
+    const promesaRestauracion = cargarRestauracionBarrasSiActiva();
     const formatosGuia = [...formatosBarrasDetector(), "qr_code"];
     const detector = await crearDetectorCodigo(formatosGuia);
     const inicio = await iniciarConCamaraSeleccionada(
@@ -478,7 +482,9 @@ async function iniciarCamaraGuiaInterna() {
     );
     guiaStream = inicio.resultado;
     if (!guiaStream) throw new Error("No se pudo obtener el stream de la cámara");
-    if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
+    const streamInicial = guiaStream;
+    const avisoGuia = inicio.aviso;
+    if (avisoGuia) mostrarAvisoCamara(avisoGuia);
     const video = document.createElement("video");
     video.playsInline = true;
     video.muted = true;
@@ -492,6 +498,12 @@ async function iniciarCamaraGuiaInterna() {
     activarZoomCamara("#reader-guia");
     mostrarControlesGuiaActivos();
     iniciarBucleGuia(video, detector);
+    promesaRestauracion
+      .then((avisoRestauracion) => {
+        if (!avisoRestauracion || guiaStream !== streamInicial) return;
+        mostrarAvisoCamara([avisoRestauracion, avisoGuia].filter(Boolean).join(" "));
+      })
+      .catch((err) => console.error("aviso restauración:", err));
   } catch (err) {
     console.error("cámara de guía:", err);
     detenerCamaraGuia();

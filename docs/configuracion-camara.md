@@ -69,7 +69,8 @@ flowchart TD
   `EscaneoBarras` sobre el mismo `<video>` para códigos de barras lineales. El primero que
   lea entrega el texto al flujo existente; si el texto es un código corto o un código de
   barras con timestamp, se envía como `code`; si es un token firmado, se envía como
-  `token`.
+  `token`. La librería `html5-qrcode` no se descarga al entrar a la página: `porteria.js`
+  la pide al abrir la cámara y verifica su integridad con SRI.
 - **`#reader-guia`**: usa la cámara propia del visor con `EscaneoBarras` (Code128
   propio) y `BarcodeDetector` para formatos que el navegador soporte, incluido QR. El
   indicador rojo/verde y el recuadro de lectura son los del visor de guías.
@@ -94,7 +95,9 @@ flowchart TD
   la cámara elegida (o `facingMode: "environment"`) con la resolución ideal
   `1920×1080`.
 - `iniciarEscanerAmbos(...)`: arranca `iniciarEscanerQrAltaResolucion` y enlaza el bucle
-  de `EscaneoBarras` sobre el mismo video; lo usan `#reader` y `#reader-pkg`.
+  de `EscaneoBarras` sobre el mismo video; lo usan `#reader` y `#reader-pkg`. Antes de
+  arrancar espera la carga de `html5-qrcode` y, si `vie_restauracion_ia` está activa, la
+  de `restauracion_barras.js`.
 - `crearBucleLectorBarras(video, opciones)`: temporizador de `150 ms` que crea el lector
   sobre un `<video>` existente y expone `iniciar`, `pausar`, `reanudar` y `detener`.
 - `crearDetectorCodigo(formatos)`: crea `BarcodeDetector` con los formatos soportados o
@@ -103,6 +106,13 @@ flowchart TD
   `exposureMode` o `whiteBalanceMode` con valor `continuous`, los aplica con
   `applyConstraints({advanced: [...]})`; si la pista no los expone o los rechaza, la
   cámara sigue funcionando igual.
+
+El módulo `restauracion_barras.js` tampoco se descarga al entrar a `/guarda` o
+`/guarda/paquetes`. Su URL versionada viaja en `data-modulo-restauracion` de
+`#estado-restauracion`; `porteria.js` lo carga al abrir **Configuración de cámara** o al
+iniciar una cámara con la preferencia activa. Sin el módulo, `escaneo_barras.js` sigue
+leyendo Code128 con el procesamiento de imagen normal. El texto inicial de
+`#estado-restauracion` se renderiza en la plantilla para que se vea sin esperar a JavaScript.
 
 Si la cámara guardada falla al iniciar con `OverconstrainedError` o `NotFoundError`, el
 visor reintenta una vez con la cámara automática (`facingMode: "environment"`), muestra el
@@ -148,7 +158,7 @@ dispositivos. La lista de opciones se construye con `document.createElement` y
 - `app/templates/base.html`: menú flotante accesible y bloque `menu_extra`.
 - `app/templates/_configuracion_camara.html`: diálogo compartido de configuración.
 - `app/templates/guarda.html` y `app/templates/guarda_paquetes.html`: entrada de menú,
-  diálogo, aviso de cámara y carga de `escaneo_barras.js`.
+  diálogo, aviso de cámara, estado de restauración y carga de `escaneo_barras.js`.
 - `app/static/js/porteria.js`: diálogo, enumeración, persistencia y helpers de arranque.
 - `app/static/js/guarda_ingresos.js` y `app/static/js/guarda_paquetes.js`: uso de los
   helpers en los tres visores.

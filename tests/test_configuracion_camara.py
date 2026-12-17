@@ -16,7 +16,9 @@ def test_paginas_de_porteria_incluyen_menu_y_dialogo_de_camara(client):
         assert 'id="estado-restauracion"' in page
         assert "Restauración experimental con IA" in page
         assert "/static/js/escaneo_barras.js" in page
-        assert page.index("/static/js/restauracion_barras.js") < page.index("/static/js/escaneo_barras.js")
+        assert 'data-modulo-restauracion="/static/js/restauracion_barras.js?v=' in page
+        assert '<script src="/static/js/restauracion_barras.js' not in page
+        assert page.index("data-modulo-restauracion") < page.index("/static/js/escaneo_barras.js")
         assert page.index("/static/js/escaneo_barras.js") < page.index("/static/js/porteria.js")
         if ruta == "/guarda/paquetes":
             assert page.index("/static/js/porteria.js") < page.index("/static/js/guarda_paquetes.js")
