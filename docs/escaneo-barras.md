@@ -7,11 +7,11 @@ webcam estándar como la Logitech Brio 100 (1080p, foco fijo y sin zoom nativo),
 es un lector dedicado.
 
 El visor se abre con **Escanear código** en la tarjeta **Escanea la guía** y
-comparte con los visores de QR la **Configuración de cámara** (solo la elección de
-cámara). Todos los visores aceptan QR y códigos de barras. El formato con el que se
-generan los pases de visita y los reclamos de paquete lo elige la administración del
-conjunto en **Mi perfil**; el resto de los roles usa siempre código de barras, el formato
-por defecto. Ver [codigos-generados.md](codigos-generados.md).
+comparte con los visores de QR la **Configuración de cámara** (la elección de cámara y
+la restauración experimental con IA). Todos los visores aceptan QR y códigos de barras.
+El formato con el que se generan los pases de visita y los reclamos de paquete lo elige
+la administración del conjunto en **Mi perfil**; el resto de los roles usa siempre código
+de barras, el formato por defecto. Ver [codigos-generados.md](codigos-generados.md).
 
 ## Flujo
 
@@ -34,13 +34,20 @@ flowchart TD
   Y -->|sí| G
   G -->|600 ms sostenidos| L
   G -->|se pierde la calidad o la escena se mueve| R
-  X -->|sin consenso| Z[Restaurador 1D sobre bandas de filas: perfil alineado, U-Net y decodificación Code128]
+  X -->|sin consenso| IA{¿Restauración experimental con IA activada?}
+  IA -->|no| R
+  IA -->|sí| Z[Restaurador 1D sobre bandas de filas: perfil alineado, U-Net y decodificación Code128]
   Z -->|mismo texto en 2 cuadros| L
   Z -->|sin acuerdo| R
 ```
 
-Cuando la binarización normal no alcanza un consenso, el lector llama al restaurador 1D
-descrito en [restauracion-barras.md](restauracion-barras.md). Ese respaldo trabaja sobre
+Cuando la binarización normal no alcanza un consenso y la restauración experimental con
+IA está activada, el lector llama al restaurador 1D descrito en
+[restauracion-barras.md](restauracion-barras.md). Si la restauración está desactivada en
+**Configuración de cámara**, el lector no solicita los archivos
+`modelo_restauracion*.json/.bin`, no ejecuta la red neuronal y no acumula cuentas ni
+consenso de restauración; el lector Code128, las pasadas de imagen y `mejorarCuadroGris`
+siguen disponibles. Ese respaldo trabaja sobre
 el mismo cuadro gris, reduce el ancho a `640` px si hace falta, extrae perfiles por
 bandas de filas alineadas, aplica una U-Net 1D entrenada con perfiles Code128 sintéticos
 y reales, y decodifica con un barrido de radios, factores y ampliaciones. Solo entrega
@@ -56,8 +63,11 @@ completa.
 
 El video se muestra dentro de `.camara-contenedor`. Sobre él se dibuja el **recuadro de
 guía** (`--marco-guia-x: 6 %`, `--marco-guia-y: 22 %` en `app/static/style.css`), con una
-máscara tenue fuera del recuadro para señalar la zona de lectura. El indicador de estado
-se ancla **encima del recuadro** para no tapar el código:
+máscara tenue fuera del recuadro para señalar la zona de lectura. Si la restauración
+experimental con IA está desactivada, arriba de la página aparece la línea
+`#estado-restauracion` —«Restauración experimental con IA desactivada: el lector usa solo
+procesamiento de imágenes.»—; el flujo de escaneo no cambia. El indicador de estado se
+ancla **encima del recuadro** para no tapar el código:
 
 - **Rojo, «Apunta al código»**: el lector busca, o la lectura todavía no tiene calidad
   suficiente para sostener el verde.
@@ -269,6 +279,12 @@ lector.liberar();
   no controla el filtro visual del `<video>` (eso lo hace `data-zoom-mejora` en
   `porteria.js`).
 
+- La restauración experimental se controla con la preferencia del dispositivo
+  `vie_restauracion_ia` (`"0"` desactivada; ausente o `"1"` activada). El lector lee la
+  preferencia en cada intento de respaldo; si está desactivada devuelve sin leer ni
+  cargar modelos y vacía las cuentas y observaciones de restauración. Las funciones
+  `RestauracionBarras.cargarModelo()` y `cargarModelos()` también rechazan la carga
+  cuando la preferencia está desactivada.
 - `detectar()` no lanza hacia el llamador. Devuelve `motivo` `lectura`, `sin-lectura`,
   `ocupado`, `cancelado`, `video-no-listo` o `error`. `confirmando` es `true` cuando el
   indicador debe estar verde: la lectura tiene calidad suficiente, la escena está

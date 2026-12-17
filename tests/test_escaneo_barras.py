@@ -560,6 +560,116 @@ const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
 """
 
 
+SCRIPT_RESTAURACION_IA_DESHABILITADA = r"""
+global.window = {};
+let grises = null;
+const store = new Map([["vie_restauracion_ia", "0"]]);
+global.localStorage = {
+  getItem(clave) { return store.has(clave) ? store.get(clave) : null; },
+  setItem(clave, valor) { store.set(clave, String(valor)); },
+};
+let fetchCount = 0;
+global.fetch = async () => { fetchCount += 1; throw new Error("no debe descargar modelos"); };
+function crearContexto(ancho, alto) {
+  return {
+    imageSmoothingEnabled: false,
+    imageSmoothingQuality: "",
+    drawImage() {},
+    getImageData(x, y, w, h) {
+      const datos = new Uint8ClampedArray(w * h * 4);
+      for (let fy = 0; fy < h; fy += 1) {
+        const origen = (y + fy) * ancho + x;
+        const destino = fy * w * 4;
+        for (let fx = 0; fx < w; fx += 1) {
+          const valor = grises ? grises[origen + fx] : 240;
+          const i = destino + fx * 4;
+          datos[i] = valor;
+          datos[i + 1] = valor;
+          datos[i + 2] = valor;
+          datos[i + 3] = 255;
+        }
+      }
+      return { width: w, height: h, data: datos };
+    },
+  };
+}
+function crearLienzo(ancho, alto) {
+  return {
+    width: 0,
+    height: 0,
+    getContext() { return crearContexto(ancho, alto); },
+  };
+}
+global.document = { createElement() { return crearLienzo(800, 600); } };
+require("./app/static/js/escaneo_barras.js");
+const rest = require("./app/static/js/restauracion_barras.js");
+const llamadas = {
+  cargarModelo: 0,
+  cargarModelos: 0,
+  procesarCuadro: 0,
+  reducirCuadroGris: 0,
+  mejorarCuadroGris: 0,
+  puntajeFilas: 0,
+  crearRestaurador: 0,
+  crearRestauradorMultiple: 0,
+};
+for (const nombre of Object.keys(llamadas)) {
+  const original = rest[nombre];
+  rest[nombre] = function (...args) {
+    llamadas[nombre] += 1;
+    return original.apply(this, args);
+  };
+}
+const patron = PATRON;
+const ancho = 800;
+const alto = 600;
+const modulo = 3;
+const silencio = 14;
+const anchoCodigo = (patron.length + silencio * 2) * modulo;
+const inicioX = Math.floor((ancho - anchoCodigo) / 2);
+const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
+(async () => {
+  let reloj = 1000000;
+  Date.now = () => reloj;
+  grises = new Uint8Array(ancho * alto).fill(170);
+  const lectorBlanco = window.EscaneoBarras.crearLector({ video, detector: null });
+  for (let i = 0; i < 4; i += 1) {
+    await lectorBlanco.detectar();
+    reloj += 150;
+  }
+  lectorBlanco.liberar();
+  const llamadasTrasBlanco = { ...llamadas };
+  const fetchTrasBlanco = fetchCount;
+  grises = new Uint8Array(ancho * alto).fill(170);
+  for (let y = 180; y < 300; y += 1) {
+    for (let x = 10; x < ancho - 10; x += 1) grises[y * ancho + x] = 235;
+  }
+  for (const y of [210, 211]) {
+    for (let i = 0; i < patron.length; i += 1) {
+      if (patron[i] !== "1") continue;
+      const inicio = inicioX + (silencio + i) * modulo;
+      for (let k = 0; k < modulo; k += 1) grises[y * ancho + inicio + k] = 20;
+    }
+  }
+  reloj = 2000000;
+  const lectorNitido = window.EscaneoBarras.crearLector({ video, detector: null });
+  const primero = await lectorNitido.detectar();
+  reloj += 600;
+  const segundo = await lectorNitido.detectar();
+  lectorNitido.liberar();
+  process.stdout.write(JSON.stringify({
+    llamadasTrasBlanco,
+    fetchTrasBlanco,
+    primero,
+    segundo,
+    llamadas,
+    fetchCount,
+    activa: rest.restauracionIaActiva(),
+  }));
+})();
+"""
+
+
 SCRIPT_FOTOGRAMA = r"""
 global.window = {};
 const fs = require("fs");
@@ -838,6 +948,22 @@ def test_indicador_verde_usa_la_calidad_del_modelo_de_restauracion():
     assert any(t["confirmando"] for t in fuerte[3:])
     assert fuerte[-1]["confirmando"] is False
     assert all(t["valor"] is None for t in fuerte)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_con_restauracion_ia_desactivada_no_carga_modelos_y_lee_code128():
+    script = SCRIPT_RESTAURACION_IA_DESHABILITADA.replace("PATRON", json.dumps(PATRON_GUIA))
+    r = subprocess.run(["node", "-e", script], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout)
+    assert datos["activa"] is False
+    assert datos["fetchTrasBlanco"] == 0
+    assert datos["fetchCount"] == 0
+    assert all(v == 0 for v in datos["llamadasTrasBlanco"].values())
+    assert all(v == 0 for v in datos["llamadas"].values())
+    assert datos["primero"]["valor"] is None
+    assert datos["segundo"]["valor"] == "JTC000282490061"
+    assert datos["segundo"]["motivo"] == "lectura"
 
 
 def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):

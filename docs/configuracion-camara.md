@@ -1,10 +1,11 @@
 # Configuración de cámara
 
 Los tres visores de portería usan la cámara del dispositivo y comparten la preferencia
-de qué cámara usar. La preferencia es del dispositivo y del navegador, no de la cuenta;
-no se envían nombres de dispositivos al servidor. Los visores aceptan tanto códigos QR
-como códigos de barras; el formato de los pases y reclamos generados se elige en **Mi
-perfil** (ver [codigos-generados.md](codigos-generados.md)).
+de qué cámara usar y si se usa la restauración experimental con IA. Ambas preferencias
+son del dispositivo y del navegador, no de la cuenta; no se envían nombres de
+dispositivos al servidor. Los visores aceptan tanto códigos QR como códigos de barras;
+el formato de los pases y reclamos generados se elige en **Mi perfil** (ver
+[codigos-generados.md](codigos-generados.md)).
 
 | Pantalla | Visor | Uso |
 |---|---|---|
@@ -20,20 +21,35 @@ El diálogo **Configuración de cámara** (`#dialogo-config-camara`, en
 - **Cámara para escanear**: **Automática (la que elija el navegador)** o una de las
   cámaras de video disponibles. Se guarda en `localStorage` con la clave `vie_camara_id`
   y solo contiene el `deviceId` elegido.
+- **Restauración experimental con IA**: casilla activada por defecto. Se guarda en
+  `localStorage` con la clave `vie_restauracion_ia` (`"1"` activada, `"0"`
+  desactivada). La preferencia es del dispositivo y se aplica a los visores de `/guarda` y
+  `/guarda/paquetes`. Si se desactiva, el lector no solicita
+  `modelo_restauracion*.json/.bin`, no ejecuta la red neuronal y no crea votos ni consenso
+  de restauración; el lector Code128, las pasadas de imagen y `mejorarCuadroGris` siguen
+  disponibles. Al activarla se conserva la ruta actual de restauración, respaldo y
+  consenso temporal.
 - El botón **Permitir cámara**, visible cuando el navegador todavía no entrega nombres o
   identificadores de dispositivos.
 - Los botones **Cancelar** y **Guardar**.
 - Una línea de estado (`role="status"`) y un aviso (`role="alert"`) para errores o para
   una cámara guardada que ya no está disponible.
 
-El cambio se aplica la próxima vez que se inicia una cámara; no reinicia un visor que ya
-esté abierto. El formato de los códigos generados (QR o código de barras con código corto
-y timestamp) no se configura aquí: cada usuario lo elige en **Mi perfil**.
+El cambio de cámara se aplica la próxima vez que se inicia una cámara; no reinicia un
+visor que ya esté abierto. El cambio de la restauración experimental se aplica en el
+siguiente intento de respaldo del lector, también en un visor abierto. Cuando la
+restauración está desactivada, `/guarda` y `/guarda/paquetes` muestran la línea
+`#estado-restauracion`: «Restauración experimental con IA desactivada: el lector usa solo
+procesamiento de imágenes.». El formato de los códigos generados (QR o código de barras
+con código corto y timestamp) no se configura aquí: cada usuario lo elige en **Mi perfil**.
+La evidencia de QA del interruptor está en
+[docs/qa/restauracion-ia-178/README.md](qa/restauracion-ia-178/README.md).
 
 ```mermaid
 flowchart TD
   A[Menú flotante] -->|Configuración de cámara| B[Abrir diálogo]
-  B --> C{¿API de cámara disponible?}
+  B --> R[Leer localStorage vie_restauracion_ia]
+  R --> C{¿API de cámara disponible?}
   C -->|No| D[Pedir HTTPS o localhost]
   C -->|Sí| E[enumerateDevices]
   E --> F{¿Hay deviceId y etiquetas?}
@@ -41,7 +57,7 @@ flowchart TD
   G -->|Permitir cámara| H[getUserMedia temporal y detener pistas]
   H --> E
   F -->|Lista disponible| I[Seleccionar cámara guardada o Automática]
-  I -->|Guardar| J[localStorage vie_camara_id]
+  I -->|Guardar| J[localStorage vie_camara_id y vie_restauracion_ia]
   J --> K[Cerrar diálogo]
 ```
 
@@ -62,6 +78,11 @@ flowchart TD
 
 - `leerCamaraGuardada()` y `guardarCamaraSeleccionada(deviceId)`: leen y escriben
   `vie_camara_id` con manejo de errores (por ejemplo, modo privado).
+- `restauracionIaPermitida()`, `guardarPreferenciaRestauracionIa(activa)`,
+  `actualizarEstadoRestauracion()` y `sincronizarConfigRestauracion()`: leen, guardan y
+  pintan la preferencia `vie_restauracion_ia` a través de
+  `RestauracionBarras.restauracionIaActiva()` y `guardarRestauracionIa()`. La preferencia
+  solo se guarda al pulsar **Guardar**; **Cancelar** descarta el cambio.
 - `restriccionesVideoCamara(opciones, usarAutomatica)`: devuelve
   `{deviceId: {exact: id}, ...opciones}` si hay una cámara guardada; si no,
   `{facingMode: "environment", ...opciones}`.

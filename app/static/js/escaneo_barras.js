@@ -660,6 +660,18 @@
   const FRAMES_CONSENSO_RESTAURACION = 2;
   const VIGENCIA_RESTAURACION_MS = 8000;
   const VIGENCIA_CONSENSO_MS = 14000;
+  const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
+
+  function restauracionExperimentalActiva() {
+    const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
+    if (api && typeof api.restauracionIaActiva === "function") return api.restauracionIaActiva();
+    try {
+      if (typeof localStorage === "undefined") return true;
+      return localStorage.getItem(CLAVE_RESTAURACION_IA) !== "0";
+    } catch (err) {
+      return true;
+    }
+  }
 
   // Las pasadas verticales (columnas) cubren guías giradas 90°; se intentan
   // después de las horizontales para no gastar el presupuesto en el caso común.
@@ -784,6 +796,13 @@
 
     function resultadoRestauracionVacio() {
       return resultadoRestauracion();
+    }
+
+    function reiniciarRestauracion() {
+      restauracion.cuentas.clear();
+      restauracion.observaciones = [];
+      restauracion.indiceLegacy = 0;
+      restauracion.indiceBanda = 0;
     }
 
     function esMejorCandidatoRestauracion(candidato, actual) {
@@ -986,11 +1005,19 @@
     async function intentarRestauracion(generacion) {
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
+      if (!restauracionExperimentalActiva()) {
+        reiniciarRestauracion();
+        return resultadoRestauracionVacio();
+      }
       if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) return resultadoRestauracionVacio();
       if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) return resultadoRestauracionVacio();
       if (!restauracion.modelo) {
         const modelo = await cargarModeloRestauracion();
         if (!modelo || estado.generacion !== generacion) return resultadoRestauracionVacio();
+        if (!restauracionExperimentalActiva()) {
+          reiniciarRestauracion();
+          return resultadoRestauracionVacio();
+        }
       }
       const ahora = Date.now();
       for (const [texto, cuenta] of restauracion.cuentas) {
@@ -1200,10 +1227,7 @@
       estado.generacion += 1;
       estado.candidato = null;
       estado.indicePasada = 0;
-      restauracion.cuentas.clear();
-      restauracion.observaciones = [];
-      restauracion.indiceLegacy = 0;
-      restauracion.indiceBanda = 0;
+      reiniciarRestauracion();
       reiniciarIndicador();
       soltarCuadro();
     }

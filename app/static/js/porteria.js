@@ -69,6 +69,39 @@ function guardarCamaraSeleccionada(deviceId) {
   }
 }
 
+// La restauración experimental con IA es también una preferencia del
+// dispositivo/navegador: comparte la clave con restauracion_barras.js.
+const TEXTO_RESTAURACION_DESACTIVADA = "Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.";
+
+function apiRestauracionBarras() {
+  const api = window.RestauracionBarras;
+  return api && typeof api.restauracionIaActiva === "function" ? api : null;
+}
+
+function restauracionIaPermitida() {
+  const api = apiRestauracionBarras();
+  return api ? api.restauracionIaActiva() : true;
+}
+
+function guardarPreferenciaRestauracionIa(activa) {
+  const api = apiRestauracionBarras();
+  if (!api || typeof api.guardarRestauracionIa !== "function") return false;
+  return api.guardarRestauracionIa(activa);
+}
+
+function actualizarEstadoRestauracion() {
+  const estado = document.getElementById("estado-restauracion");
+  if (!estado) return;
+  const activa = restauracionIaPermitida();
+  estado.hidden = activa;
+  estado.textContent = activa ? "" : TEXTO_RESTAURACION_DESACTIVADA;
+}
+
+function sincronizarConfigRestauracion() {
+  const checkbox = document.getElementById("config-camara-restauracion-ia");
+  if (checkbox) checkbox.checked = restauracionIaPermitida();
+}
+
 const RESOLUCION_IDEAL_CAMARA = Object.freeze({
   width: { ideal: 1920 },
   height: { ideal: 1080 },
@@ -553,6 +586,7 @@ async function cargarCamarasConfig(trasPermiso = false) {
   if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== "function") {
     estadoConfigCamara("La cámara requiere conexión segura (HTTPS) o localhost.");
     if (form) form.setAttribute("aria-busy", "false");
+    if (guardar) guardar.disabled = false;
     return;
   }
   let camaras;
@@ -568,6 +602,7 @@ async function cargarCamarasConfig(trasPermiso = false) {
       permitir.hidden = false;
     }
     if (form) form.setAttribute("aria-busy", "false");
+    if (guardar) guardar.disabled = false;
     return;
   }
   if (generacion !== generacionCamaras || !dialogo.open) return;
@@ -595,7 +630,7 @@ async function cargarCamarasConfig(trasPermiso = false) {
     const total = select ? select.options.length - 1 : 0;
     estadoConfigCamara(total === 1 ? "Se encontró 1 cámara." : `Se encontraron ${total} cámaras.`);
   }
-  if (guardar) guardar.disabled = !(info.hayDispositivos || leerCamaraGuardada());
+  if (guardar) guardar.disabled = false;
   if (form) form.setAttribute("aria-busy", "false");
   if (dialogo.open) {
     const cerrar = document.getElementById("config-camara-cerrar");
@@ -623,12 +658,14 @@ function abrirConfiguracionCamara() {
     }
   }
   avisoConfigCamara("");
+  sincronizarConfigRestauracion();
   dialogo.dataset.focoListo = "0";
   dialogo.showModal();
   cargarCamarasConfig();
 }
 
 function inicializarConfiguracionCamara() {
+  actualizarEstadoRestauracion();
   const dialogo = document.getElementById("dialogo-config-camara");
   if (dialogo) {
     const cerrar = document.getElementById("config-camara-cerrar");
@@ -637,17 +674,24 @@ function inicializarConfiguracionCamara() {
     const select = document.getElementById("config-camara-select");
     const permitir = document.getElementById("config-camara-permitir");
     const guardar = document.getElementById("config-camara-guardar");
+    const restauracionIa = document.getElementById("config-camara-restauracion-ia");
     if (cerrar) cerrar.addEventListener("click", () => dialogo.close());
     if (cancelar) cancelar.addEventListener("click", () => dialogo.close());
     if (select) select.addEventListener("change", () => avisoConfigCamara(""));
     if (form) {
       form.addEventListener("submit", (e) => {
         e.preventDefault();
-        if (!select || select.disabled || (guardar && guardar.disabled) || form.getAttribute("aria-busy") === "true") return;
-        if (!guardarCamaraSeleccionada(select.value)) {
+        if ((guardar && guardar.disabled) || form.getAttribute("aria-busy") === "true") return;
+        const camaraDisponible = Boolean(select && !select.disabled);
+        if (camaraDisponible && !guardarCamaraSeleccionada(select.value)) {
           avisoConfigCamara("No se pudo guardar la preferencia en este navegador.", true);
           return;
         }
+        if (restauracionIa && !guardarPreferenciaRestauracionIa(restauracionIa.checked)) {
+          avisoConfigCamara("No se pudo guardar la preferencia de restauración en este navegador.", true);
+          return;
+        }
+        actualizarEstadoRestauracion();
         dialogo.close();
       });
     }
@@ -685,7 +729,6 @@ function inicializarConfiguracionCamara() {
             estadoConfigCamara("No se encontró ninguna cámara en este dispositivo.");
             permitir.hidden = true;
             if (select) select.disabled = true;
-            if (guardar) guardar.disabled = true;
             if (cerrar) cerrar.focus();
           } else {
             estadoConfigCamara("No se pudo acceder a la cámara. Intenta de nuevo.");
@@ -734,6 +777,12 @@ function inicializarConfiguracionCamara() {
   }
 }
 inicializarConfiguracionCamara();
+window.addEventListener("storage", (e) => {
+  const clave = (window.RestauracionBarras && window.RestauracionBarras.CLAVE_RESTAURACION_IA) || "vie_restauracion_ia";
+  if (e.key !== clave) return;
+  actualizarEstadoRestauracion();
+  sincronizarConfigRestauracion();
+});
 
 // --- Zoom de cámara ---
 // Los tres visores comparten la píldora − valor + del template _zoom_camara.html.

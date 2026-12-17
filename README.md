@@ -90,9 +90,12 @@ píxeles que la cámara entregue al recorte; detalle y bitácora en
 
 **Configuración de cámara**: en `/guarda` y `/guarda/paquetes`, el menú flotante incluye
 **Configuración de cámara** para elegir qué cámara de video usan los tres visores en este
-dispositivo. La preferencia se guarda en el navegador; si la cámara guardada desaparece,
-la app usa la automática y lo avisa. Detalle en
-[docs/configuracion-camara.md](docs/configuracion-camara.md).
+dispositivo y para activar o desactivar la **restauración experimental con IA**. Ambas
+preferencias se guardan en el navegador. La restauración está activada por defecto; si se
+desactiva, el lector no descarga ni ejecuta los modelos y sigue leyendo con el lector
+Code128 y el procesamiento de imágenes. La página muestra el aviso cuando está
+desactivada. Si la cámara guardada desaparece, la app usa la automática y lo avisa.
+Detalle en [docs/configuracion-camara.md](docs/configuracion-camara.md).
 
 **Formato de códigos generados**: en **Mi perfil** (`/cuenta`), solo la administración del
 conjunto elige si los pases de visita y reclamos de paquete que genera salen como **código
@@ -123,10 +126,13 @@ El escáner de la guía usa `BarcodeDetector` cuando el navegador lo ofrece y, s
 lectura, un lector Code128 propio. El lector promedia cuadros estables, busca primero en
 el marco de guía y luego en el cuadro completo, aplica enfoque suave, ampliación `2×` o
 `4×` y umbral adaptativo con bordes subpíxel, contempla etiquetas giradas y exige
-consenso de filas antes de entregar la guía. Cuando la captura sigue borrosa, un
-restaurador 1D en el navegador recupera perfiles de barras alineados, los pasa por una
-red entrenada con perfiles Code128 sintéticos y reales y solo entrega un texto cuando se
-repite en dos cuadros distintos. En el visor, un indicador encima del marco está rojo
+consenso de filas antes de entregar la guía. Cuando la captura sigue borrosa y la
+restauración experimental con IA está activada, un restaurador 1D en el navegador
+recupera perfiles de barras alineados, los pasa por una red entrenada con perfiles
+Code128 sintéticos y reales y solo entrega un texto cuando se repite en dos cuadros
+distintos. Si esa restauración se desactiva en **Configuración de cámara**, no se
+descargan los modelos ni se ejecuta la red; el lector sigue usando Code128 y las pasadas
+de imagen. En el visor, un indicador encima del marco está rojo
 con «Apunta al código» mientras busca y pasa a verde con «Mantén quieto» cuando la
 lectura tiene calidad suficiente y la escena está quieta; el indicador usa el costo del
 decodificador o el residuo del restaurador, conserva el verde con histéresis durante la

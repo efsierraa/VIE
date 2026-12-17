@@ -18,6 +18,30 @@
   let modeloCargado = null;
   let promesaCarga = null;
 
+  // Preferencia del dispositivo/navegador: la restauración experimental con IA
+  // está activada por defecto y solo se desactiva con el valor explícito "0".
+  const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
+
+  function restauracionIaActiva() {
+    try {
+      if (typeof localStorage === "undefined") return true;
+      return localStorage.getItem(CLAVE_RESTAURACION_IA) !== "0";
+    } catch (err) {
+      return true;
+    }
+  }
+
+  function guardarRestauracionIa(activa) {
+    try {
+      if (typeof localStorage === "undefined") return false;
+      localStorage.setItem(CLAVE_RESTAURACION_IA, activa ? "1" : "0");
+      return true;
+    } catch (err) {
+      console.error("guardar preferencia de restauración:", err);
+      return false;
+    }
+  }
+
   function erf(x) {
     const signo = x < 0 ? -1 : 1;
     const ax = Math.abs(x);
@@ -173,6 +197,7 @@
   }
 
   async function cargarModelo(opciones = {}) {
+    if (!restauracionIaActiva()) throw new Error("La restauración experimental con IA está desactivada");
     if (modeloCargado) return modeloCargado;
     if (promesaCarga) return promesaCarga;
     promesaCarga = (async () => {
@@ -199,6 +224,7 @@
   let modelosCargados = null;
   let promesaModelos = null;
   async function cargarModelos(opciones = {}) {
+    if (!restauracionIaActiva()) throw new Error("La restauración experimental con IA está desactivada");
     if (modelosCargados) return modelosCargados;
     if (promesaModelos) return promesaModelos;
     const urls = opciones.urls || [
@@ -1061,6 +1087,9 @@
   }
 
   const api = {
+    CLAVE_RESTAURACION_IA,
+    restauracionIaActiva,
+    guardarRestauracionIa,
     cargarModelo,
     cargarModelos,
     restaurarPerfil,

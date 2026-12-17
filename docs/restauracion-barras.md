@@ -12,6 +12,31 @@ La entrada es un cuadro gris de la cámara; la salida es un texto Code128 con ch
 válido y evidencia repetida en dos cuadros distintos. El modelo y la inferencia corren en
 el navegador. El archivo de pesos pesa unos 2 MB y se carga una sola vez por página.
 
+## Interruptor de la restauración experimental
+
+La restauración con IA es experimental y se puede desactivar en **Configuración de
+cámara** (`#dialogo-config-camara`), en el menú flotante de `/guarda` y
+`/guarda/paquetes`. La casilla **Restauración experimental con IA** está activada por
+defecto; la preferencia es del dispositivo y del navegador, se guarda en `localStorage`
+con la clave `vie_restauracion_ia` (`"1"` activada, `"0"` desactivada) y se aplica a los
+tres visores. `RestauracionBarras.restauracionIaActiva()` y `guardarRestauracionIa()`
+leen y escriben esa preferencia.
+
+Cuando está desactivada:
+
+- `EscaneoBarras` no llama a `cargarModelo()` ni `cargarModelos()`, y esas funciones
+  rechazan la carga antes de hacer `fetch` de `modelo_restauracion*.json/.bin`.
+- No se ejecuta la red neuronal ni se crean cuentas de candidatos, votos u
+  observaciones de consenso de restauración; el estado de restauración se vacía.
+- El lector Code128 por filas, las pasadas de imagen y `mejorarCuadroGris` siguen
+  disponibles; la lectura de QR y de códigos de barras nítidos no cambia.
+- `/guarda` y `/guarda/paquetes` muestran `#estado-restauracion` con el aviso
+  «Restauración experimental con IA desactivada: el lector usa solo procesamiento de
+  imágenes.». El aviso no cambia el flujo de escaneo.
+
+Cuando está activada se conserva la ruta actual: carga diferida de los modelos, ruta
+rápida con el modelo principal, respaldo y consenso temporal entre cuadros.
+
 ## Cómo se forma la señal
 
 ```mermaid
@@ -62,6 +87,8 @@ de Code128 B en la misma rejilla.
 La API del módulo es:
 
 ```js
+const activa = window.RestauracionBarras.restauracionIaActiva();
+window.RestauracionBarras.guardarRestauracionIa(false); // guarda "0" en vie_restauracion_ia
 const modelo = await window.RestauracionBarras.cargarModelo();
 const restaurador = window.RestauracionBarras.crearRestaurador(modelo);
 // En la app: carga los dos modelos y los prueba en orden; el segundo se usa si
