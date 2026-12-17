@@ -1039,6 +1039,7 @@ def actualizar_perfil(
             cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
         user.email = nuevo_email
     if "formato_codigo" in data.model_fields_set:
+        # Solo el rol admin del conjunto elige formato; superadmin no tiene datos operativos.
         if user.role != "admin":
             raise HTTPException(403, "Solo la administración del conjunto puede elegir el formato de los códigos")
         formato = str(data.formato_codigo or "").strip().lower() or FORMATO_DEFECTO
