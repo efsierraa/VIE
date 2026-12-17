@@ -20,6 +20,13 @@
   // El lector tiene que ver el mismo candidato durante 600 ms antes de entregarlo;
   // así el indicador verde «Mantén quieto» permanece visible en varios cuadros.
   const ESTABILIDAD_CANDIDATO_MS = 600;
+  // Realce suave de la fila en grises cuando hay zoom digital: unsharpen 3-tap
+  // con límite local para no crear halos que confundan la binarización.
+  const MEJORA_ZOOM_FUERZA = 0.35;
+  // Los símbolos Code128 miden 11 módulos y la parada 13. Una coincidencia
+  // válida por azar sobre barras fundidas reparte los tramos con desviaciones
+  // mucho mayores; este límite las descarta sin tocar lecturas reales.
+  const DESVIO_MODULO_MAXIMO = 0.30;
 
   // Anchos de barra/espacio (6 dígitos por símbolo, 106 símbolos) de Code128.
   // Cada símbolo suma 11 módulos; el patrón de parada suma 13.
@@ -190,9 +197,27 @@
     return acumulado >= necesario;
   }
 
-  function decodificarSegmento(anchos, inicio, parada, codigoInicio, costoInicial) {
+  function desvioModulo(anchos, inicio, parada, modulo) {
+    if (!(modulo > 0)) return 9;
+    let maximo = 0;
+    const simbolos = (parada - inicio) / 6;
+    for (let simbolo = 0; simbolo < simbolos; simbolo += 1) {
+      let suma = 0;
+      for (let k = 0; k < 6; k += 1) suma += anchos[inicio + simbolo * 6 + k];
+      const desvio = Math.abs(suma / (11 * modulo) - 1);
+      if (desvio > maximo) maximo = desvio;
+    }
+    let sumaFin = 0;
+    for (let k = 0; k < 7; k += 1) sumaFin += anchos[parada + k];
+    const desvioFin = Math.abs(sumaFin / (13 * modulo) - 1);
+    if (desvioFin > maximo) maximo = desvioFin;
+    return maximo;
+  }
+
+  function decodificarSegmento(anchos, inicio, parada, codigoInicio, costoInicial, moduloBase) {
     const simbolos = (parada - inicio) / 6;
     if (!Number.isInteger(simbolos) || simbolos < 3 || simbolos > MAX_SIMBOLOS) return null;
+    if (desvioModulo(anchos, inicio, parada, moduloBase) > DESVIO_MODULO_MAXIMO) return null;
     const candidatos = new Array(simbolos - 1);
     for (let i = 1; i < simbolos; i += 1) {
       const lista = candidatosSimbolo(anchos, inicio + i * 6);
@@ -293,6 +318,7 @@
           parada,
           codigoInicio,
           errorIni + errorFin,
+          modulo,
         );
         if (resultado && (!mejor || resultado.costo < mejor.costo)) mejor = resultado;
       }
@@ -361,6 +387,30 @@
     }
   }
 
+  // Realce 1D anti-halo para filas ampliadas por zoom digital. Toma la fila en
+  // grises `origen`, escribe el resultado en `destino` y no modifica `origen`.
+  function realzarFila(origen, ancho, destino, fuerza = MEJORA_ZOOM_FUERZA) {
+    if (!origen || !destino || ancho <= 0) return;
+    if (ancho === 1) {
+      destino[0] = origen[0];
+      return;
+    }
+    for (let x = 0; x < ancho; x += 1) {
+      const centro = origen[x];
+      const izquierda = origen[x > 0 ? x - 1 : 0];
+      const derecha = origen[x < ancho - 1 ? x + 1 : ancho - 1];
+      const minimo = Math.min(izquierda, centro, derecha);
+      const maximo = Math.max(izquierda, centro, derecha);
+      const desenfoque = (izquierda + 2 * centro + derecha) / 4;
+      let valor = centro + fuerza * (centro - desenfoque);
+      if (valor < minimo) valor = minimo;
+      else if (valor > maximo) valor = maximo;
+      if (valor < 0) valor = 0;
+      else if (valor > 255) valor = 255;
+      destino[x] = Math.round(valor);
+    }
+  }
+
   // Utilidad para pruebas de píxeles: recibe una fila en grises (0..255) y
   // devuelve la lectura Code128 con menor costo, o null.
   function decodificarCode128(fila, opciones = {}) {
@@ -422,7 +472,7 @@
     };
   }
 
-  function crearLector({ video, detector = null, maxLado = MAX_LADO } = {}) {
+  function crearLector({ video, detector = null, maxLado = MAX_LADO, mejora = true } = {}) {
     if (!video || typeof document === "undefined") {
       throw new Error("Escáner de guías: faltan video o document");
     }
@@ -440,6 +490,8 @@
       yRoi: 0,
       imagenRoi: null,
       grises: null,
+      grisesRealce: null,
+      mejora,
       ampliada: null,
       prefijos: null,
       anchos: null,
@@ -465,6 +517,7 @@
       estado.altoRoi = 0;
       estado.imagenRoi = null;
       estado.grises = null;
+      estado.grisesRealce = null;
       estado.ampliada = null;
       estado.prefijos = null;
       estado.anchos = null;
@@ -526,6 +579,7 @@
       estado.altoRoi = Math.max(1, Math.round(estado.alto * 0.5));
       const largoAmpliado = estado.anchoRoi * AMPLIACION;
       estado.grises = new Uint8Array(estado.anchoRoi);
+      estado.grisesRealce = new Uint8Array(estado.anchoRoi);
       estado.ampliada = new Float32Array(largoAmpliado);
       estado.prefijos = new Float64Array(largoAmpliado + 1);
       estado.anchos = new Int32Array(largoAmpliado);
@@ -647,14 +701,19 @@
       return combinaciones;
     }
 
-    function prepararFilaParaModo(fila, modo) {
+    function prepararFilaParaModo(fila, modo, zoomRecorte) {
       extraerFila(fila);
+      let perfil = estado.grises;
+      if (estado.mejora && zoomRecorte > 1) {
+        realzarFila(estado.grises, estado.anchoRoi, estado.grisesRealce);
+        perfil = estado.grisesRealce;
+      }
       if (modo === "ampliado") {
-        ampliarFila(estado.grises, estado.anchoRoi, estado.ampliada, AMPLIACION);
+        ampliarFila(perfil, estado.anchoRoi, estado.ampliada, AMPLIACION);
         prefijosDe(estado.ampliada, estado.anchoRoi * AMPLIACION, estado.prefijos);
         return estado.anchoRoi * AMPLIACION;
       }
-      prefijosDe(estado.grises, estado.anchoRoi, estado.prefijos);
+      prefijosDe(perfil, estado.anchoRoi, estado.prefijos);
       return estado.anchoRoi;
     }
 
@@ -705,7 +764,7 @@
       const combinaciones = configuraciones(modo, zoomRecorte);
       for (let indice = 0; indice < totalFilas; indice += 1) {
         const fila = estado.topFilas[indice];
-        const largo = prepararFilaParaModo(fila, modo);
+        const largo = prepararFilaParaModo(fila, modo, zoomRecorte);
         for (const [radio, factor] of combinaciones) {
           const resultado = ejecutarConfiguracion(largo, radio, factor);
           if (resultado) {
@@ -716,12 +775,12 @@
       }
     }
 
-    function confirmarCandidato(candidato) {
+    function confirmarCandidato(candidato, zoomRecorte) {
       const filaCentral = candidato.fila;
       const desde = Math.max(0, filaCentral - 6);
       const hasta = Math.min(estado.altoRoi - 1, filaCentral + 6);
       for (let fila = desde; fila <= hasta; fila += 1) {
-        const largo = prepararFilaParaModo(fila, candidato.modo);
+        const largo = prepararFilaParaModo(fila, candidato.modo, zoomRecorte);
         const resultado = ejecutarConfiguracion(largo, candidato.radio, candidato.factor);
         if (resultado && resultado.texto === candidato.texto) return true;
       }
@@ -868,7 +927,7 @@
         const ahora = Date.now();
         const anterior = estado.candidato;
         const vigente = Boolean(anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS);
-        if (vigente && confirmarCandidato(anterior)) {
+        if (vigente && confirmarCandidato(anterior, zoomRecorte)) {
           // `confirmarCandidato` revisa las filas del cuadro recién capturado;
           // `inicio` se conserva para medir la ventana completa de sostén.
           const confirmado = crearCandidato(anterior, ahora, anterior);
@@ -935,6 +994,8 @@
       buscarCode128EnFila,
       decodificarCode128,
       primerCodigo,
+      realzarFila,
+      desvioModulo,
     }),
   };
   if (typeof window !== "undefined") window.EscaneoBarras = api;

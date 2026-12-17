@@ -77,12 +77,16 @@ abierta para reintentar.
 
 **Zoom de cámara**: en `/guarda` y `/guarda/paquetes`, una píldora discreta **− 1× +**
 aparece sobre la banda inferior del video mientras la cámara está activa. Si la pista
-expone zoom nativo, los botones aplican ese zoom; si no —como en webcams de escritorio—,
-se activa el **zoom digital** con niveles `1×`, `1,5×`, `2×` y `3×`. En el escáner de
-guías el zoom digital recorta y amplía el mismo encuadre que recibe el decodificador; en
-los visores de QR amplía la vista. El doble toque en el video —o doble clic con ratón—
-alterna entre el nivel base y el siguiente. Detalle en
-[docs/zoom-camara.md](docs/zoom-camara.md).
+expone zoom nativo, los botones aplican ese zoom hasta `10×` respecto del nivel base; si
+no —como en webcams de escritorio—, se activa el **zoom digital** con niveles `1×`, `1,5×`,
+`2×`, `3×`, `4×`, `5×`, `6×`, `7×`, `8×`, `9×` y `10×`. Al acercar se aplica un realce de
+imagen visible (contraste y nitidez) y, en el escáner de guías, un realce 1D sobre las
+filas antes de binarizarlas y una validación del ancho de símbolo para descartar lecturas
+espurias. El zoom digital recorta y amplía el mismo encuadre que recibe el decodificador;
+en los visores de QR amplía la vista. El doble toque en el video —o doble clic con
+ratón— alterna entre el nivel base y el siguiente. El límite de lectura depende de los
+píxeles que la cámara entregue al recorte; detalle y bitácora en
+[docs/zoom-camara.md](docs/zoom-camara.md) y [docs/experimentos-zoom.md](docs/experimentos-zoom.md).
 
 **Configuración de cámara**: en `/guarda` y `/guarda/paquetes`, el menú flotante incluye
 **Configuración de cámara** para elegir qué cámara de video usan los tres visores en este

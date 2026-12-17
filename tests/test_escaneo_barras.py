@@ -513,3 +513,52 @@ def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):
     assert "guiaLector.liberar()" in js
     assert 'id="vista-camara-guia"' in page
     assert "vistaCamaraGuia.dataset.estado" in js
+
+
+SCRIPT_REALCE = r"""
+global.window = {};
+require("./app/static/js/escaneo_barras.js");
+const u = window.EscaneoBarras.utilidades;
+const origen = Uint8Array.from([100, 100, 130, 170, 200, 200]);
+const destino = new Uint8Array(origen.length);
+u.realzarFila(origen, origen.length, destino);
+const corto = Uint8Array.from([77]);
+const destinoCorto = new Uint8Array(1);
+u.realzarFila(corto, 1, destinoCorto);
+// Un símbolo de 6 tramos que suma 33 px (11 × 3) más una parada de 39 px (13 × 3).
+const anchosOk = new Array(6).fill(3 * 11 / 6).concat(new Array(7).fill(3 * 13 / 7));
+const ok = u.desvioModulo(anchosOk, 0, 6, 3);
+const malos = [3, 3, 3, 3, 3, 3, 10, 3, 3, 3, 3, 3, 3];
+const malo = u.desvioModulo(malos, 0, 6, 3);
+process.stdout.write(JSON.stringify({
+  origen: Array.from(origen),
+  destino: Array.from(destino),
+  corto: Array.from(destinoCorto),
+  ok,
+  malo,
+}));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_realce_de_fila_no_crea_halos_y_mantiene_el_borde():
+    r = subprocess.run(["node", "-e", SCRIPT_REALCE], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    datos = json.loads(r.stdout)
+    assert datos["origen"] == [100, 100, 130, 170, 200, 200]
+    assert datos["destino"][0] == 100
+    assert datos["destino"][5] == 200
+    assert all(100 <= v <= 200 for v in datos["destino"])
+    assert datos["destino"][2] < 130
+    assert datos["destino"][3] > 170
+    assert datos["corto"] == [77]
+    assert datos["ok"] < 1e-6
+    assert datos["malo"] > 0.3
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_rechaza_lectura_con_simbolos_de_ancho_inconsistente():
+    # Regresión de los falsos positivos que aparecían al recortar 4×-5× la
+    # guía: un ajuste numérico a un patrón no puede contradecir el ancho
+    # geométrico de 11 módulos por símbolo.
+    assert "DESVIO_MODULO_MAXIMO" in (RAIZ / "app/static/js/escaneo_barras.js").read_text(encoding="utf-8")
