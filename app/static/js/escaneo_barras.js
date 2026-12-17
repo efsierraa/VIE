@@ -950,6 +950,8 @@
       if (typeof api.cargarModelos === "function") {
         carga = api.cargarModelos();
       } else if (typeof api.cargarModelo === "function") {
+        // La rama legada de un solo modelo también se normaliza a arreglo para
+        // compartir el mismo contrato con el resto del flujo.
         carga = api.cargarModelo().then((m) => (m ? [m] : null));
       } else {
         return Promise.resolve(null);
@@ -1035,8 +1037,8 @@
     async function intentarRestauracion(generacion) {
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
-      if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) return resultadoRestauracionVacio();
+      if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) return resultadoRestauracionVacio();
       if (!restauracion.modelo) {
         const modelo = await cargarModeloRestauracion();

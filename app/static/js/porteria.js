@@ -805,7 +805,7 @@ function inicializarConfiguracionCamara() {
       // key === null corresponde a localStorage.clear() de otra pestaña.
       if (!api || (e.key !== null && e.key !== api.CLAVE_RESTAURACION_IA)) return;
       actualizarEstadoRestauracion();
-      sincronizarConfigRestauracion();
+      if (!dialogo.open) sincronizarConfigRestauracion();
     });
   }
   if (dialogo && navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === "function") {
