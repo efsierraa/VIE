@@ -72,6 +72,9 @@ function guardarCamaraSeleccionada(deviceId) {
 // La restauración experimental con IA es también una preferencia del
 // dispositivo/navegador: comparte la clave con restauracion_barras.js.
 const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
+const TEXTO_SCRIPT_NO_DISPONIBLE = "El script no quedó disponible";
+const MENSAJE_SCRIPT_NO_CARGADO = "No se pudo cargar ";
+const MENSAJE_SCRIPT_TIEMPO_AGOTADO = "Tiempo de espera agotado al cargar ";
 let promesaRestauracionBarras = null;
 let falloRestauracion = false;
 
@@ -86,11 +89,16 @@ function apiRestauracionBarras() {
   return tieneLectura && tieneGuardado && tieneClave && tieneTexto && tieneLiberacion ? api : null;
 }
 
+function claveRestauracionIa() {
+  const api = apiRestauracionBarras();
+  return api ? api.CLAVE_RESTAURACION_IA : CLAVE_RESTAURACION_IA;
+}
+
 function preferenciaRestauracionIaActiva() {
   const api = apiRestauracionBarras();
   if (api) return Boolean(api.restauracionIaActiva());
   try {
-    return localStorage.getItem(CLAVE_RESTAURACION_IA) === "1";
+    return localStorage.getItem(claveRestauracionIa()) === "1";
   } catch (err) {
     return false;
   }
@@ -112,7 +120,7 @@ function urlModuloRestauracionValida(url) {
   }
 }
 
-function cargarScript(url, { integrity = "", crossOrigin = "", validar = null, errorInvalido = "El script no quedó disponible" } = {}) {
+function cargarScript(url, { integrity = "", crossOrigin = "", validar = null, errorInvalido = TEXTO_SCRIPT_NO_DISPONIBLE } = {}) {
   return new Promise((resolver, rechazar) => {
     const script = document.createElement("script");
     let terminado = false;
@@ -140,10 +148,11 @@ function cargarScript(url, { integrity = "", crossOrigin = "", validar = null, e
       }
       terminado = true;
       limpiar();
+      script.remove();
       resolver();
     };
-    script.onerror = () => fallar("No se pudo cargar " + url);
-    temporizador = setTimeout(() => fallar("Tiempo de espera agotado al cargar " + url), MS_CARGA_SCRIPT);
+    script.onerror = () => fallar(MENSAJE_SCRIPT_NO_CARGADO + url);
+    temporizador = setTimeout(() => fallar(MENSAJE_SCRIPT_TIEMPO_AGOTADO + url), MS_CARGA_SCRIPT);
     document.head.appendChild(script);
   });
 }
@@ -154,7 +163,12 @@ function cargarRestauracionBarras() {
   if (promesaRestauracionBarras) return promesaRestauracionBarras;
   const estado = document.getElementById("estado-restauracion");
   const url = urlModuloRestauracionValida(estado ? estado.dataset.moduloRestauracion : "");
-  if (!url) return Promise.reject(new Error("URL del módulo de restauración no válida"));
+  if (!url) {
+    falloRestauracion = true;
+    promesaRestauracionBarras = null;
+    actualizarEstadoRestauracion();
+    return Promise.reject(new Error("URL del módulo de restauración no válida"));
+  }
   promesaRestauracionBarras = cargarScript(url, {
     validar: () => Boolean(apiRestauracionBarras()),
     errorInvalido: "El módulo de restauración no quedó disponible",
@@ -164,6 +178,7 @@ function cargarRestauracionBarras() {
   }).catch((err) => {
     promesaRestauracionBarras = null;
     falloRestauracion = true;
+    actualizarEstadoRestauracion();
     throw err;
   });
   return promesaRestauracionBarras;
@@ -993,7 +1008,7 @@ function inicializarConfiguracionCamara() {
       }
       if (!esLocal) return;
       // key === null corresponde a localStorage.clear() de otra pestaña.
-      if (e.key !== null && e.key !== CLAVE_RESTAURACION_IA) return;
+      if (e.key !== null && e.key !== claveRestauracionIa()) return;
       actualizarEstadoRestauracion();
       const casilla = document.getElementById("config-camara-restauracion-ia");
       if (!dialogo.open || !casilla || !casilla.dataset.editado) {

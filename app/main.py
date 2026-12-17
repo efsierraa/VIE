@@ -805,7 +805,7 @@ class EstaticosConCache(StaticFiles):
 
     def file_response(self, full_path, stat_result, scope, status_code=200):
         respuesta = super().file_response(full_path, stat_result, scope, status_code)
-        if str(scope.get("path", "")).endswith("/sw.js"):
+        if os.path.basename(str(full_path)) == "sw.js":
             respuesta.headers["Cache-Control"] = "no-cache"
         elif self._url_versionada(scope):
             respuesta.headers["Cache-Control"] = "public, max-age=31536000, immutable"
