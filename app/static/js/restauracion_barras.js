@@ -21,6 +21,7 @@
   // Preferencia del dispositivo/navegador: la restauración experimental con IA
   // está activada por defecto y solo se desactiva con el valor explícito "0".
   const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
+  const TEXTO_RESTAURACION_DESACTIVADA = "Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.";
 
   function restauracionIaActiva() {
     try {
@@ -33,6 +34,8 @@
 
   function guardarRestauracionIa(activa) {
     try {
+      // Sin localStorage no hay persistencia entre sesiones; se devuelve false
+      // para que el diálogo avise y no cierre como si se hubiera guardado.
       if (typeof localStorage === "undefined") return false;
       localStorage.setItem(CLAVE_RESTAURACION_IA, activa ? "1" : "0");
       return true;
@@ -40,6 +43,11 @@
       console.error("guardar preferencia de restauración:", err);
       return false;
     }
+  }
+
+  function liberarModelosCargados() {
+    modeloCargado = null;
+    modelosCargados = null;
   }
 
   function erf(x) {
@@ -197,7 +205,10 @@
   }
 
   async function cargarModelo(opciones = {}) {
-    if (!restauracionIaActiva()) return null;
+    if (!restauracionIaActiva()) {
+      modeloCargado = null;
+      return null;
+    }
     if (modeloCargado) return modeloCargado;
     if (promesaCarga) return promesaCarga;
     promesaCarga = (async () => {
@@ -212,6 +223,10 @@
         buffer = await rb.arrayBuffer();
       }
       const red = leerPesos(meta, buffer);
+      if (!restauracionIaActiva()) {
+        promesaCarga = null;
+        return null;
+      }
       modeloCargado = { meta, red };
       return modeloCargado;
     })().catch((err) => {
@@ -224,7 +239,10 @@
   let modelosCargados = null;
   let promesaModelos = null;
   async function cargarModelos(opciones = {}) {
-    if (!restauracionIaActiva()) return null;
+    if (!restauracionIaActiva()) {
+      modelosCargados = null;
+      return null;
+    }
     if (modelosCargados) return modelosCargados;
     if (promesaModelos) return promesaModelos;
     const urls = opciones.urls || [
@@ -242,6 +260,10 @@
       const buffer = await r[1].arrayBuffer();
       return { meta, red: leerPesos(meta, buffer) };
     })).then((modelos) => {
+      if (!restauracionIaActiva()) {
+        promesaModelos = null;
+        return null;
+      }
       modelosCargados = modelos;
       return modelos;
     }).catch((err) => {
@@ -1088,8 +1110,10 @@
 
   const api = {
     CLAVE_RESTAURACION_IA,
+    TEXTO_RESTAURACION_DESACTIVADA,
     restauracionIaActiva,
     guardarRestauracionIa,
+    liberarModelosCargados,
     cargarModelo,
     cargarModelos,
     restaurarPerfil,

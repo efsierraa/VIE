@@ -794,12 +794,28 @@
       return resultadoRestauracion();
     }
 
-    function descartarEstadoRestauracion() {
-      // Solo descarta votos y observaciones acumulados; conserva el modelo cargado.
-      restauracion.cuentas.clear();
-      restauracion.observaciones = [];
-      restauracion.indiceLegacy = 0;
-      restauracion.indiceBanda = 0;
+    function descartarEstadoRestauracion(liberarModelo = false) {
+      // Descarta votos, observaciones y restaurador activo; si se desactiva la
+      // preferencia, también suelta el modelo y el caché del módulo.
+      const habiaEstado = restauracion.cuentas.size > 0
+        || restauracion.observaciones.length > 0
+        || restauracion.indiceLegacy !== 0
+        || restauracion.indiceBanda !== 0
+        || restauracion.restaurador !== null;
+      if (habiaEstado) {
+        restauracion.cuentas.clear();
+        restauracion.observaciones = [];
+        restauracion.indiceLegacy = 0;
+        restauracion.indiceBanda = 0;
+        restauracion.restaurador = null;
+      }
+      if (liberarModelo && (restauracion.modelo || restauracion.modeloPrincipal || restauracion.restaurador)) {
+        restauracion.modelo = null;
+        restauracion.modeloPrincipal = null;
+        restauracion.restaurador = null;
+        const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
+        if (api && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
+      }
       return resultadoRestauracionVacio();
     }
 
@@ -1003,13 +1019,13 @@
     async function intentarRestauracion(generacion) {
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
-      if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion();
+      if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) return resultadoRestauracionVacio();
       if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) return resultadoRestauracionVacio();
       if (!restauracion.modelo) {
         const modelo = await cargarModeloRestauracion();
         if (!modelo || estado.generacion !== generacion) return resultadoRestauracionVacio();
-        if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion();
+        if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       }
       const ahora = Date.now();
       for (const [texto, cuenta] of restauracion.cuentas) {

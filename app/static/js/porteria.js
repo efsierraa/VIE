@@ -71,14 +71,19 @@ function guardarCamaraSeleccionada(deviceId) {
 
 // La restauración experimental con IA es también una preferencia del
 // dispositivo/navegador: comparte la clave con restauracion_barras.js.
-const TEXTO_RESTAURACION_DESACTIVADA = "Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.";
+const TEXTO_RESTAURACION_DESACTIVADA = (window.RestauracionBarras
+  && typeof window.RestauracionBarras.TEXTO_RESTAURACION_DESACTIVADA === "string")
+  ? window.RestauracionBarras.TEXTO_RESTAURACION_DESACTIVADA
+  : "";
 
 function apiRestauracionBarras() {
   const api = window.RestauracionBarras;
   if (!api) return null;
   const tieneLectura = typeof api.restauracionIaActiva === "function";
   const tieneGuardado = typeof api.guardarRestauracionIa === "function";
-  return tieneLectura && tieneGuardado ? api : null;
+  const tieneClave = typeof api.CLAVE_RESTAURACION_IA === "string";
+  const tieneTexto = typeof api.TEXTO_RESTAURACION_DESACTIVADA === "string";
+  return tieneLectura && tieneGuardado && tieneClave && tieneTexto ? api : null;
 }
 
 function restauracionIaPermitida() {
@@ -703,12 +708,17 @@ function inicializarConfiguracionCamara() {
         if ((guardar && guardar.disabled) || form.getAttribute("aria-busy") === "true") return;
         // Guardar sigue disponible sin cámara para aplicar el cambio de restauración;
         // si el selector está deshabilitado no se toca la preferencia de cámara.
+        if (!restauracionIa) {
+          avisoConfigCamara("No se encontró la casilla de restauración en este formulario.", true);
+          return;
+        }
         const camaraDisponible = Boolean(select && !select.disabled);
-        if (camaraDisponible && !guardarCamaraSeleccionada(select.value)) {
+        if (camaraDisponible && select.value !== leerCamaraGuardada()
+          && !guardarCamaraSeleccionada(select.value)) {
           avisoConfigCamara("No se pudo guardar la preferencia en este navegador.", true);
           return;
         }
-        if (restauracionIa && restauracionIa.checked !== restauracionIaPermitida()
+        if (restauracionIa.checked !== restauracionIaPermitida()
           && !guardarPreferenciaRestauracionIa(restauracionIa.checked)) {
           avisoConfigCamara("No se pudo guardar la preferencia de restauración en este navegador.", true);
           return;
