@@ -1,0 +1,74 @@
+{
+  "casos": [
+    {
+      "frame": 40,
+      "esperado": "48751783997",
+      "valor_leido": "48751783997",
+      "tiempo_s": 2.152,
+      "verde_ms": 342.5,
+      "transiciones": [
+        {
+          "t_s": 0.004,
+          "estado": "inactivo",
+          "texto": ""
+        },
+        {
+          "t_s": 0.045,
+          "estado": "rojo",
+          "texto": "Apunta al código"
+        },
+        {
+          "t_s": 1.148,
+          "estado": "verde",
+          "texto": "Mantén quieto"
+        },
+        {
+          "t_s": 2.152,
+          "estado": "inactivo",
+          "texto": ""
+        }
+      ],
+      "capturas": {
+        "rojo": true,
+        "verde": true
+      },
+      "db_consulta": "Nombres: Ana · Apellidos: Rodriguez\nCaja UI audit\n\nCédula de quien reclama (se cotejan nombres y apellidos con la cédula física)\nMarcar entregado"
+    },
+    {
+      "frame": 515,
+      "esperado": "JTC000282490061",
+      "valor_leido": "JTC000282490061",
+      "tiempo_s": 3.327,
+      "verde_ms": 1522.7,
+      "transiciones": [
+        {
+          "t_s": 0.003,
+          "estado": "inactivo",
+          "texto": ""
+        },
+        {
+          "t_s": 0.044,
+          "estado": "rojo",
+          "texto": "Apunta al código"
+        },
+        {
+          "t_s": 1.101,
+          "estado": "verde",
+          "texto": "Mantén quieto"
+        },
+        {
+          "t_s": 3.327,
+          "estado": "inactivo",
+          "texto": ""
+        }
+      ],
+      "capturas": {
+        "rojo": true,
+        "verde": true
+      },
+      "db_consulta": null
+    }
+  ],
+  "errores": [],
+  "db": "vie_qa_foco.db"
+}

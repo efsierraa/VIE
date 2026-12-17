@@ -83,11 +83,12 @@ bilinealmente un cuadro mayor para que el modelo siempre reciba la escala para l
 entrenado. `bandasConDesplazamiento(gris, W, H, { maxBandas: 2 })` devuelve las bandas
 con sus desplazamientos.
 
-El respaldo de `escaneo_barras.js` se ejecuta como máximo cada seis llamadas a
-`detectar()`. En cada intento procesa dos bandas rotativas, actualiza una cuenta por
-texto y solo devuelve un texto cuando aparece en dos cuadros distintos. Un resultado de
-una sola banda o de un solo cuadro no se entrega. El texto sigue pasando por el validador
-de la guía (`[A-Za-z0-9-]{6,40}`) antes de llegar a la página.
+El respaldo de `escaneo_barras.js` se ejecuta como máximo cada `400 ms`
+(`INTERVALO_RESTAURACION_MS`). En cada intento procesa hasta cuatro bandas rotativas,
+actualiza una cuenta por texto y solo devuelve un texto cuando aparece en dos cuadros
+distintos. Un resultado de una sola banda o de un solo cuadro no se entrega. El texto
+sigue pasando por el validador de la guía (`[A-Za-z0-9-]{6,40}`) antes de llegar a la
+página.
 
 ## Datos, sesgo y sobreajuste
 
@@ -130,14 +131,18 @@ patrones Code128 suavizados por una PSF gaussiana de `0,8 px`. Cada hipótesis d
 longitud se puntúa por error cuadrático por píxel; solo se acepta un texto si el
 residuo es menor que `0,045`, además de cumplir el validador de guía y el checksum.
 
-El respaldo del visor ejecuta primero el modelo base y, si no obtiene una lectura
-fuerte, prueba el modelo v8. El respaldo prueba cuatro bandas de fila por intento y combina coincidencia exacta
-con **consenso por carácter** entre intentos de 8 s (mayoría estricta por posición,
-soporte mínimo 0,72 y al menos 3 observaciones) para tolerar lecturas intermedias con
-un error. El indicador verde de «Mantén quieto» solo se enciende cuando hay un
-candidato pendiente y la escena está estable (`establePrevio` del promediador temporal);
-si la cámara se mueve vuelve a rojo. El respaldo usa el
-cuadro promediado cuando hay varios cuadros quietos.
+El respaldo del visor prueba cuatro bandas de fila por intento y combina coincidencia
+exacta con **consenso por carácter** entre intentos de 8 s (mayoría estricta por
+posición, soporte mínimo 0,72 y al menos 3 observaciones) para tolerar lecturas
+intermedias con un error. El indicador verde de «Mantén quieto» usa la calidad que
+devuelve el decodificador blando del modelo: `calidadResiduo(resid)` lleva el umbral
+fuerte `0,048` a `0,5`, el objetivo `0,04` a `1` y el aceptable `0,075` a `0`; una
+lectura fuerte solo enciende el
+verde si la escena está estable (`establePrevio` del promediador temporal) y la calidad
+supera `0,48`. Una vez verde, la histéresis mantiene el verde con calidad `≥ 0,25`, usando
+la última calidad conocida cuando un intento rota las bandas y no incluye la del código.
+Si la cámara se mueve más de `300 ms` o el código cambia, vuelve a rojo. El respaldo usa
+el cuadro promediado cuando hay varios cuadros quietos.
 
 ## Validación
 
