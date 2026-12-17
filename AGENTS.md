@@ -118,6 +118,13 @@ actualizamos” no es una opción.
 La documentación se escribe con **clarity** y no inventa cifras, alcances ni
 atribuciones. Si falta un dato, se marca o se pregunta.
 
+## Resolver comentarios de revisión
+
+Cuando se corrige o rechaza un hallazgo de revisión (OpenCodeReview u otro), hay que
+responder en el hilo explicando el arreglo o el motivo técnico y resolver el
+comentario en GitHub (`resolveReviewThread`) en la misma tarea. No basta con dejar el
+cambio en el código: ningún hilo de revisión queda abierto si ya fue resuelto.
+
 ## Antes de una PR
 
 Ninguna PR llega a revisión humana con hallazgos de
