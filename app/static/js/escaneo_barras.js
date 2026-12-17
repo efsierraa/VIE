@@ -661,6 +661,14 @@
   const VIGENCIA_RESTAURACION_MS = 8000;
   const VIGENCIA_CONSENSO_MS = 14000;
 
+  function restauracionExperimentalActiva() {
+    const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
+    if (api && typeof api.restauracionIaActiva === "function") return api.restauracionIaActiva();
+    // Mismo valor por defecto que el módulo (activada); si el módulo no existe,
+    // intentarRestauracion ya retorna antes de llegar aquí.
+    return true;
+  }
+
   // Las pasadas verticales (columnas) cubren guías giradas 90°; se intentan
   // después de las horizontales para no gastar el presupuesto en el caso común.
   function crearPasadas() {
@@ -784,6 +792,38 @@
 
     function resultadoRestauracionVacio() {
       return resultadoRestauracion();
+    }
+
+    function descartarEstadoRestauracion(liberarModelo = false) {
+      // Descarta votos, observaciones y restaurador activo; si se desactiva la
+      // preferencia, también suelta el modelo y el caché del módulo.
+      const habiaRestaurador = restauracion.restaurador !== null;
+      const habiaEstado = restauracion.cuentas.size > 0
+        || restauracion.observaciones.length > 0
+        || restauracion.indiceLegacy !== 0
+        || restauracion.indiceBanda !== 0
+        || habiaRestaurador;
+      if (habiaEstado) {
+        restauracion.cuentas.clear();
+        restauracion.observaciones = [];
+        restauracion.indiceLegacy = 0;
+        restauracion.indiceBanda = 0;
+        restauracion.restaurador = null;
+      }
+      const teniaPromesa = restauracion.promesaModelo !== null;
+      if (teniaPromesa) restauracion.promesaModelo = null;
+      const habiaModelo = restauracion.modelo
+        || restauracion.modeloPrincipal
+        || habiaRestaurador;
+      if (liberarModelo && (habiaModelo || teniaPromesa)) {
+        restauracion.modelo = null;
+        restauracion.modeloPrincipal = null;
+        restauracion.restaurador = null;
+        restauracion.ultimoIntento = Date.now();
+        const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
+        if (api && typeof api.liberarModelosCargados === "function") api.liberarModelosCargados();
+      }
+      return resultadoRestauracionVacio();
     }
 
     function esMejorCandidatoRestauracion(candidato, actual) {
@@ -911,18 +951,34 @@
       if (typeof api.cargarModelos === "function") {
         carga = api.cargarModelos();
       } else if (typeof api.cargarModelo === "function") {
-        carga = api.cargarModelo().then((m) => [m]);
+        // La rama legada de un solo modelo también se normaliza a arreglo para
+        // compartir el mismo contrato con el resto del flujo.
+        carga = api.cargarModelo().then((m) => (m ? [m] : null));
       } else {
         return Promise.resolve(null);
       }
-      restauracion.promesaModelo = carga
+      let promesa;
+      // La comparación de identidad evita que una promesa obsoleta, tras
+      // desactivar la preferencia o liberar el lector, escriba el modelo.
+      promesa = carga
         .then((modelos) => {
+          const sinModelos = !modelos
+            || (Array.isArray(modelos) && (!modelos.length || !modelos[0] || !modelos[0].red));
+          if (sinModelos || !restauracionExperimentalActiva() || restauracion.promesaModelo !== promesa) {
+            if (restauracion.promesaModelo === promesa) restauracion.promesaModelo = null;
+            return null;
+          }
           restauracion.modelo = modelos;
           restauracion.modeloPrincipal = Array.isArray(modelos) ? (modelos[1] || modelos[0]) : modelos;
           return modelos;
         })
-        .catch((err) => { console.error("cargar modelo de restauración:", err); restauracion.promesaModelo = null; return null; });
-      return restauracion.promesaModelo;
+        .catch((err) => {
+          console.error("cargar modelo de restauración:", err);
+          if (restauracion.promesaModelo === promesa) restauracion.promesaModelo = null;
+          return null;
+        });
+      restauracion.promesaModelo = promesa;
+      return promesa;
     }
 
     function consensoCaracteres(ahora) {
@@ -987,10 +1043,18 @@
       const api = typeof window !== "undefined" ? window.RestauracionBarras : null;
       if (!api || typeof api.procesarCuadro !== "function") return resultadoRestauracionVacio();
       if (restauracion.enCurso || !estado.cuadro || !estado.ancho || !estado.alto) return resultadoRestauracionVacio();
+      if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       if (Date.now() - restauracion.ultimoIntento < INTERVALO_RESTAURACION_MS) return resultadoRestauracionVacio();
       if (!restauracion.modelo) {
         const modelo = await cargarModeloRestauracion();
-        if (!modelo || estado.generacion !== generacion) return resultadoRestauracionVacio();
+        if (estado.generacion !== generacion) return resultadoRestauracionVacio();
+        if (!modelo) {
+          restauracion.ultimoIntento = Date.now();
+          return restauracionExperimentalActiva()
+            ? descartarEstadoRestauracion()
+            : descartarEstadoRestauracion(true);
+        }
+        if (!restauracionExperimentalActiva()) return descartarEstadoRestauracion(true);
       }
       const ahora = Date.now();
       for (const [texto, cuenta] of restauracion.cuentas) {
@@ -1200,10 +1264,8 @@
       estado.generacion += 1;
       estado.candidato = null;
       estado.indicePasada = 0;
-      restauracion.cuentas.clear();
-      restauracion.observaciones = [];
-      restauracion.indiceLegacy = 0;
-      restauracion.indiceBanda = 0;
+      if (restauracionExperimentalActiva()) descartarEstadoRestauracion();
+      else descartarEstadoRestauracion(true);
       reiniciarIndicador();
       soltarCuadro();
     }

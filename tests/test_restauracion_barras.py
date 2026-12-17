@@ -145,6 +145,56 @@ if (salidas.some((s) => !s.ok)) process.exit(1);
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_preferencia_restauracion_ia_por_defecto_y_bloqueo_de_modelos():
+    script = r"""
+global.window = {}; global.document = {};
+const store = new Map();
+global.localStorage = {
+  getItem(clave) { return store.has(clave) ? store.get(clave) : null; },
+  setItem(clave, valor) { store.set(clave, String(valor)); },
+};
+let fetchCount = 0;
+global.fetch = async () => { fetchCount += 1; throw new Error("no debe descargar modelos"); };
+const api = require("./app/static/js/restauracion_barras.js");
+(async () => {
+  const inicial = api.restauracionIaActiva();
+  const guardadoOff = api.guardarRestauracionIa(false);
+  const valorOff = store.get(api.CLAVE_RESTAURACION_IA);
+  const apagada = api.restauracionIaActiva();
+  const modeloApagado = await api.cargarModelo();
+  const modelosApagados = await api.cargarModelos();
+  const fetchApagada = fetchCount;
+  const guardadoOn = api.guardarRestauracionIa(true);
+  const valorOn = store.get(api.CLAVE_RESTAURACION_IA);
+  const gris = new Uint8Array(64 * 64);
+  for (let i = 0; i < gris.length; i += 1) gris[i] = i % 256;
+  const mejorado = api.mejorarCuadroGris(gris, 64, 64);
+  const mejorarOk = mejorado.length === gris.length && mejorado !== gris;
+  process.stdout.write(JSON.stringify({
+    inicial, guardadoOff, valorOff, apagada, modeloApagado, modelosApagados,
+    fetchApagada, guardadoOn, valorOn, activa: api.restauracionIaActiva(), mejorarOk,
+  }));
+})();
+"""
+    resultado = subprocess.run(
+        ["node", "-e", script], cwd=RAIZ, capture_output=True, text=True, timeout=60
+    )
+    assert resultado.returncode == 0, resultado.stderr
+    datos = json.loads(resultado.stdout.strip().splitlines()[-1])
+    assert datos["inicial"] is True
+    assert datos["guardadoOff"] is True
+    assert datos["valorOff"] == "0"
+    assert datos["apagada"] is False
+    assert datos["modeloApagado"] is None
+    assert datos["modelosApagados"] is None
+    assert datos["fetchApagada"] == 0
+    assert datos["guardadoOn"] is True
+    assert datos["valorOn"] == "1"
+    assert datos["activa"] is True
+    assert datos["mejorarOk"] is True
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
 def test_reducir_cuadro_gris_conserva_dimensiones_proporcionales():
     script = r"""
 const fs = require("fs");

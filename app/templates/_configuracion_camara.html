@@ -4,13 +4,21 @@
       <h2 id="config-camara-titulo">Configuración de cámara</h2>
       <button type="button" class="cerrar-tarjeta" id="config-camara-cerrar" aria-label="Cerrar">✕</button>
     </div>
-    <p id="config-camara-ayuda" class="hint">Elige la cámara que usan los visores de portería en este dispositivo. El cambio se aplica la próxima vez que inicies la cámara.</p>
+    <p id="config-camara-ayuda" class="hint">Elige la cámara y la restauración que usan los visores de portería y paquetes en este dispositivo. El cambio de cámara se aplica la próxima vez que inicies la cámara; el de restauración, en el siguiente intento del lector.</p>
     <label for="config-camara-select">Cámara para escanear</label>
     <select id="config-camara-select" name="camara" disabled aria-describedby="config-camara-ayuda">
       <option value="">Automática (la que elija el navegador)</option>
     </select>
     <p id="config-camara-estado" class="hint" role="status" aria-live="polite"></p>
     <p id="config-camara-aviso" class="alert" role="alert" hidden></p>
+    <fieldset class="config-opcion-bloque">
+      <legend>Restauración de códigos borrosos</legend>
+      <div id="config-camara-restauracion-ayuda" class="hint">La inteligencia artificial (IA) descarga modelos al navegador para intentar leer códigos borrosos. Si la desactivas, el lector usa solo procesamiento de imágenes.</div>
+      <label class="check" for="config-camara-restauracion-ia">
+        <input type="checkbox" id="config-camara-restauracion-ia" name="restauracion_ia" disabled aria-describedby="config-camara-restauracion-ayuda">
+        Restauración experimental con IA
+      </label>
+    </fieldset>
     <button type="button" id="config-camara-permitir" class="secundario" hidden>Permitir cámara</button>
     <div class="row dialogo-camara-acciones">
       <button type="button" id="config-camara-cancelar" class="secundario">Cancelar</button>
