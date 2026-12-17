@@ -115,9 +115,9 @@ están en `ignored/research167/` (material de trabajo no rastreado).
 El formato solo lo elige una cuenta con rol `admin`: la sección **Formato de mis
 códigos** aparece en `/cuenta` con el selector para administración, con **Código de
 barras** marcado por defecto. Residentes y guardas ven **Formato de los códigos** con el
-aviso de que sus códigos se emiten siempre como código de barras y sin radios ni botón;
-reciben `403` si envían `formato_codigo` a `PATCH /api/perfil`. Piscina y la
-superadministración de plataforma leen en esa sección que no generan pases ni reclamos.
+aviso de que solo administración elige y que los códigos se emiten siempre como código de
+barras, sin radios ni botón; reciben `403` si envían `formato_codigo` a
+`PATCH /api/perfil`. El resto de las cuentas ve el mismo aviso.
 
 Comprobación en Chromium con la copia QA y el código actual:
 

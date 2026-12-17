@@ -62,7 +62,7 @@ from app.models import (
     etiqueta_rol_visitante,
 )
 from app.routers.api import parse_torre_apto, qr_data_uri, texto_recordatorio_paquetes
-from app.codigos import codigo_pase_data_uri
+from app.codigos import codigo_pase_data_uri, formato_efectivo
 from app.security import sign_package
 from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
 from app.utils import BOGOTA, format_duration, utcnow
@@ -1209,7 +1209,11 @@ def cuenta_page(
     return templates.TemplateResponse(
         request,
         "cuenta.html",
-        {"user": user, "tabs": nav_de(user.role, "")},
+        {
+            "user": user,
+            "tabs": nav_de(user.role, ""),
+            "formato_codigo_efectivo": formato_efectivo(user),
+        },
     )
 
 

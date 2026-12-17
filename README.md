@@ -96,13 +96,13 @@ la app usa la automática y lo avisa. Detalle en
 
 **Formato de códigos generados**: en **Mi perfil** (`/cuenta`), solo la administración del
 conjunto elige si los pases de visita y reclamos de paquete que genera salen como **código
-de barras** Code128 (por defecto) o como **QR**; residentes, guardas y demás roles
-operativos generan siempre código de barras, y la superadministración de plataforma no
-opera visitas ni paquetes. El código de barras lleva el código corto con una marca de
-tiempo única; los visores aceptan ambos formatos y el código de barras funciona con una
-webcam estándar. En paquetes, el código de barras es una alternativa válida para reclamar,
-aunque no es tan seguro como el QR firmado y no exonera al celador en una disputa. Detalle
-en [docs/codigos-generados.md](docs/codigos-generados.md).
+de barras** Code128 (por defecto) o como **QR**; el resto de los roles usa siempre código
+de barras, y la superadministración de plataforma no opera visitas ni paquetes. El código
+de barras lleva el código corto con una marca de tiempo única; los visores aceptan ambos
+formatos y el código de barras funciona con una webcam estándar. En paquetes, el código de
+barras es una alternativa válida para reclamar, aunque no es tan seguro como el QR firmado
+y no exonera al celador en una disputa. Detalle en
+[docs/codigos-generados.md](docs/codigos-generados.md).
 
 **Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe
 ser un móvil con WhatsApp, porque es el canal del pase. Las visitas históricas sin celular

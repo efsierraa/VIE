@@ -2,10 +2,9 @@
 
 Los pases de visita y los códigos de reclamo de paquetes se generan en dos formatos
 posibles: **QR** o **código de barras Code128**. El formato por defecto es el código de
-barras. Solo la administración del conjunto (rol `admin`) puede cambiarlo; residentes,
-guardas, piscina y demás roles operativos generan siempre código de barras, y la
-superadministración de plataforma no tiene la opción. Los visores de portería aceptan
-ambos formatos siempre.
+barras. Solo la administración del conjunto (rol `admin`) puede cambiarlo; el resto de
+los roles usa siempre código de barras. Los visores de portería aceptan ambos formatos
+siempre.
 
 ## Dónde se elige
 
@@ -22,11 +21,10 @@ enviar ese campo; cualquier otro rol recibe `403` y sus códigos se generan siem
 formato `barras`, aunque la fila tenga otro valor. Los cambios quedan registrados en el
 control de ediciones.
 
-El resto de las cuentas ve la sección **Formato de los códigos** con un aviso: residentes,
-guardas y demás roles operativos leen que sus códigos se emiten siempre como código de
-barras; piscina y la superadministración de plataforma leen que no generan pases ni
-reclamos y que el formato lo elige la administración de cada conjunto. Esas cuentas no
-tienen radios ni botón de guardado.
+El resto de las cuentas ve la sección **Formato de los códigos** con un aviso: solo la
+administración del conjunto puede elegir entre código de barras y QR, y los códigos de
+pases y reclamos se emiten siempre como código de barras. Esas cuentas no tienen radios
+ni botón de guardado.
 
 El formato elegido por administración aplica a los códigos que administración genera,
 reemite, comparte por WhatsApp o descarga para visitantes y paquetes:
