@@ -26,11 +26,29 @@ def resolver_database_url(env) -> str:
     return SQLITE_POR_DEFECTO
 
 
+TIEMPO_CONEXION_SEGUNDOS = 10
+
+
+def opciones_conexion(url: str) -> dict:
+    """Argumentos de conexión por motor.
+
+    En Postgres el timeout evita que un arranque quede colgado esperando a la
+    base (Neon suspendido o red caída) antes de abrir el puerto HTTP.
+    """
+    if url.startswith("sqlite"):
+        return {"check_same_thread": False}
+    return {"connect_timeout": TIEMPO_CONEXION_SEGUNDOS}
+
+
 load_dotenv()  # local: lee .env (no rastreado); en Render no existe y es un no-op
 DATABASE_URL = resolver_database_url(os.environ)
 
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(DATABASE_URL, connect_args=connect_args)
+es_sqlite = DATABASE_URL.startswith("sqlite")
+engine = create_engine(
+    DATABASE_URL,
+    connect_args=opciones_conexion(DATABASE_URL),
+    pool_pre_ping=not es_sqlite,
+)
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
 Base = declarative_base()
 

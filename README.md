@@ -627,6 +627,22 @@ Listo: entra a `https://vie-XXXX.onrender.com` con el código del conjunto y el
 administrador invitado (o crea residentes y guardas por CSV), y configura las integraciones
 de mensajes en `/plataforma` cuando quieras envíos automáticos.
 
+### Despertar del servicio gratuito
+
+Render suspende el servicio gratuito tras 15 minutos sin tráfico y lo reactiva con la
+siguiente visita; el primer arranque tarda alrededor de un minuto. Al arrancar, la app abre
+el puerto HTTP sin esperar a las migraciones: la preparación de la base corre en segundo
+plano, `/health` y `/static` responden de inmediato, y las demás rutas esperan hasta que el
+esquema está listo (o devuelven 503 con `Retry-After` si la espera supera 60 segundos). La
+conexión a Postgres tiene un timeout de 10 segundos y los errores de conexión se reintentan
+cada 5 segundos, para que un Neon suspendido no deje el arranque colgado sin abrir el
+puerto.
+
+Si el servicio responde `503` con `x-render-routing: hibernate-wake-error`, Render no logró
+despertar la instancia (por ejemplo, por agotar las 750 horas gratuitas del mes o por una
+falla del proveedor). Revisa los logs y el estado del servicio en Render; este
+comportamiento de la app no evita la suspensión del plan gratuito.
+
 ## Seguridad
 
 - Claves con bcrypt (mínimo 8), sesiones firmadas con expiración, autorización por conjunto,

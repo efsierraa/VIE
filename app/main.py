@@ -13,7 +13,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
-from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, InterfaceError, OperationalError, SQLAlchemyError
 
 from app import integraciones, recordatorios
 from app.contactos import ContactoInvalido
@@ -785,9 +785,13 @@ def _reportar_barrido(tarea: asyncio.Task) -> None:
         _vie_log.error("barrido_recordatorios_terminó tipo=%s", type(error).__name__)
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    _verificar_secreto()
+REINTENTO_ARRANQUE_SEGUNDOS = 5
+ESPERA_ESQUEMA_SEGUNDOS = 60
+RUTAS_SIN_ESQUEMA = ("/health", "/favicon.ico", "/robots.txt")
+
+
+def _trabajo_arranque() -> None:
+    """Migra el esquema y hace las limpiezas iniciales (bloqueante, va en un hilo)."""
     _ensure_schema()
     integraciones.importar_credenciales_heredadas()
     with SessionLocal() as db:
@@ -797,6 +801,110 @@ async def lifespan(app: FastAPI):
         api.purgar_visitas_antiguas(db)  # SOC2/CC + habeas data: retención 12 meses
         api.purgar_paquetes_antiguos(db)  # misma retención para paquetes terminales
         api.autoconfirmar_paquetes(db)  # regla de 30 días: entregados sin confirmar
+
+
+async def _preparar_arranque(app: FastAPI) -> None:
+    """Prepara la base sin bloquear el arranque de Uvicorn.
+
+    Uvicorn no abre el puerto hasta que el lifespan retorna. Si las migraciones
+    corren dentro del lifespan, Render no detecta el puerto durante el despertar
+    del servicio gratuito y responde 503 hibernate-wake-error. Esta tarea corre
+    las migraciones en un hilo y reintenta solo los errores de conexión.
+    """
+    while True:
+        try:
+            await asyncio.to_thread(_trabajo_arranque)
+        except asyncio.CancelledError:
+            raise
+        except (OperationalError, InterfaceError) as error:
+            _vie_log.error(
+                "arranque_db_reintento tipo=%s error=%s",
+                type(error).__name__,
+                error,
+            )
+            await asyncio.sleep(REINTENTO_ARRANQUE_SEGUNDOS)
+            continue
+        except Exception as error:
+            app.state.arranque_fallido = True
+            _vie_log.error(
+                "arranque_db_fallo tipo=%s error=%s traza=%s",
+                type(error).__name__,
+                error,
+                traceback.format_exc(limit=8),
+            )
+            return
+        app.state.esquema_listo.set()
+        _vie_log.info("arranque_listo")
+        return
+
+
+def _reportar_arranque(tarea: asyncio.Task) -> None:
+    """Si la preparación muere fuera de lo previsto, deja rastro en el log."""
+    if tarea.cancelled():
+        return
+    error = tarea.exception()
+    if error is not None:
+        _vie_log.error("arranque_terminó tipo=%s", type(error).__name__)
+
+
+class EsperarEsquemaMiddleware:
+    """Retiene las rutas que usan la base hasta que termina el arranque.
+
+    /health y los estáticos responden de inmediato para que el puerto quede
+    vivo aunque la base tarde. El resto espera a la migración, o recibe 503 con
+    Retry-After si excede el límite o el arranque falló.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    @staticmethod
+    def _ruta_libre(path: str) -> bool:
+        return path.startswith("/static/") or path in RUTAS_SIN_ESQUEMA
+
+    @staticmethod
+    async def _responder_503(scope, receive, send, detalle: str) -> None:
+        respuesta = JSONResponse(
+            {"detail": detalle},
+            status_code=503,
+            headers={"Retry-After": "5"},
+        )
+        await respuesta(scope, receive, send)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and not self._ruta_libre(scope.get("path", "")):
+            estado = scope["app"].state
+            evento = getattr(estado, "esquema_listo", None)
+            if evento is not None and not evento.is_set():
+                if getattr(estado, "arranque_fallido", False):
+                    await self._responder_503(
+                        scope,
+                        receive,
+                        send,
+                        "No se pudo preparar la base de datos. Revisa los logs del servicio.",
+                    )
+                    return
+                try:
+                    await asyncio.wait_for(evento.wait(), timeout=ESPERA_ESQUEMA_SEGUNDOS)
+                except asyncio.TimeoutError:
+                    await self._responder_503(
+                        scope,
+                        receive,
+                        send,
+                        "La aplicación está preparando la base de datos. Reintenta en unos segundos.",
+                    )
+                    return
+        await self.app(scope, receive, send)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    _verificar_secreto()
+    app.state.esquema_listo = asyncio.Event()
+    app.state.arranque_fallido = False
+    preparacion = asyncio.create_task(_preparar_arranque(app))
+    app.state.preparacion = preparacion
+    preparacion.add_done_callback(_reportar_arranque)
     barrido = asyncio.create_task(recordatorios.bucle_recordatorios())
     app.state.barrido_recordatorios = barrido
     barrido.add_done_callback(_reportar_barrido)
@@ -804,8 +912,11 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         barrido.cancel()
+        preparacion.cancel()
         with suppress(asyncio.CancelledError):
             await barrido
+        with suppress(asyncio.CancelledError):
+            await preparacion
 
 
 class EstaticosConCache(StaticFiles):
@@ -844,6 +955,9 @@ class EstaticosConCache(StaticFiles):
 
 
 app = FastAPI(title="VIE — Vigilancia de Ingresos y Egresos", lifespan=lifespan)
+# Espera al esquema antes de las rutas que usan la base, pero después de los
+# middleware externos para que el 503 conserve cabeceras de seguridad y X-Request-Id.
+app.add_middleware(EsperarEsquemaMiddleware)
 # Comprime HTML, CSS, JS y JSON; los binarios y las imágenes ya comprimidas se excluyen.
 # Se registra antes de los @app.middleware para quedar como capa externa: comprime la
 # respuesta final, incluidos los estáticos, y conserva las cabeceras de seguridad y
