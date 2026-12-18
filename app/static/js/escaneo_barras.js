@@ -26,7 +26,7 @@
   const MAX_SIMBOLOS = 128;
   const VIGENCIA_CANDIDATO_MS = 2000;
   // El lector tiene que ver el mismo candidato durante 600 ms antes de entregarlo;
-  // así el indicador verde «Mantén quieto» permanece visible en varios cuadros.
+  // así el semáforo verde «Mantén quieto» permanece visible en varios cuadros.
   const ESTABILIDAD_CANDIDATO_MS = 600;
   // Realce suave de fila para zoom digital: unsharp 3-tap limitado al rango
   // local para no crear halos que confundan la binarización.
@@ -99,6 +99,184 @@
     }
     const rango = Math.max(1e-6, umbrales.aceptable - umbrales.fuerte);
     return limitar01(((umbrales.aceptable - resid) / rango) * 0.5);
+  }
+
+  // Semáforo de foco del marco de guía. Se calcula sobre la imagen gris, sin
+  // esperar a que el decodificador lea: las barras verticales de un código
+  // producen transiciones horizontales alternantes repetidas en muchas filas.
+  // La compuerta de cobertura vertical separa barras de texto, ruido y paño.
+  const FOCO = Object.freeze({
+    anchoCanonico: 640,
+    gradienteRacha: 2.5,
+    rachaMinima: 40,
+    factorContraste: 0.03,
+    contrasteMinimo: 25,
+    coberturaMinima: 0.18,
+    verde: 2.0,
+    amarillo: 0.8,
+    verdeSostener: 1.4,
+    amarilloSostener: 0.6,
+    consistencia: 2,
+  });
+
+  function percentilHistograma(hist, total, fraccion) {
+    if (total <= 0) return 0;
+    const objetivo = Math.max(1, Math.round(total * fraccion));
+    let acumulado = 0;
+    for (let i = 0; i < hist.length; i += 1) {
+      acumulado += hist[i];
+      if (acumulado >= objetivo) return i;
+    }
+    return hist.length - 1;
+  }
+
+  function medirFoco(gris, ancho, alto, memoria = null) {
+    const vacio = {
+      puntaje: 0,
+      puerta: false,
+      contraste: 0,
+      cobertura: 0,
+      transiciones: 0,
+      gradiente: 0,
+    };
+    if (!gris || !ancho || !alto) return vacio;
+    const roiX0 = Math.max(0, Math.floor(ancho * ROI_MARCO.x));
+    const roiY0 = Math.max(0, Math.floor(alto * ROI_MARCO.y));
+    const roiX1 = Math.min(ancho, Math.floor(ancho * (ROI_MARCO.x + ROI_MARCO.ancho)));
+    const roiY1 = Math.min(alto, Math.floor(alto * (ROI_MARCO.y + ROI_MARCO.alto)));
+    const anchoRoi = roiX1 - roiX0;
+    const altoRoi = roiY1 - roiY0;
+    if (anchoRoi < 2 || altoRoi < 2) return vacio;
+    const escala = FOCO.anchoCanonico / ancho;
+    const rw = Math.max(2, Math.round(anchoRoi * escala));
+    const rh = Math.max(2, Math.round(altoRoi * escala));
+    const memo = memoria || {};
+    if (!memo.roi || memo.roi.length !== rw * rh) {
+      memo.roi = new Uint8Array(rw * rh);
+      memo.hist = new Uint32Array(256);
+      memo.filas = new Uint16Array(rh);
+      memo.filasOrden = new Uint16Array(rh);
+    }
+    const roi = memo.roi;
+    const hist = memo.hist;
+    hist.fill(0);
+    const pasoX = anchoRoi / rw;
+    const pasoY = altoRoi / rh;
+    if (pasoX === 1 && pasoY === 1) {
+      for (let y = 0; y < rh; y += 1) {
+        const origen = (roiY0 + y) * ancho + roiX0;
+        const destino = y * rw;
+        for (let x = 0; x < rw; x += 1) {
+          const valor = gris[origen + x];
+          roi[destino + x] = valor;
+          hist[valor] += 1;
+        }
+      }
+    } else {
+      for (let y = 0; y < rh; y += 1) {
+        const fy = roiY0 + (y + 0.5) * pasoY - 0.5;
+        const y0 = Math.max(0, Math.min(alto - 1, Math.floor(fy)));
+        const y1 = Math.min(alto - 1, y0 + 1);
+        const ty = Math.max(0, Math.min(1, fy - y0));
+        const destino = y * rw;
+        for (let x = 0; x < rw; x += 1) {
+          const fx = roiX0 + (x + 0.5) * pasoX - 0.5;
+          const x0 = Math.max(0, Math.min(ancho - 1, Math.floor(fx)));
+          const x1 = Math.min(ancho - 1, x0 + 1);
+          const tx = Math.max(0, Math.min(1, fx - x0));
+          const p00 = gris[y0 * ancho + x0];
+          const p10 = gris[y0 * ancho + x1];
+          const p01 = gris[y1 * ancho + x0];
+          const p11 = gris[y1 * ancho + x1];
+          const arriba = p00 + (p10 - p00) * tx;
+          const abajo = p01 + (p11 - p01) * tx;
+          const valor = Math.round(arriba + (abajo - arriba) * ty);
+          roi[destino + x] = valor;
+          hist[valor] += 1;
+        }
+      }
+    }
+    const total = rw * rh;
+    const p5 = percentilHistograma(hist, total, 0.05);
+    const p95 = percentilHistograma(hist, total, 0.95);
+    const contraste = p95 - p5;
+    const umbral = Math.max(FOCO.gradienteRacha, FOCO.factorContraste * contraste);
+    const filas = memo.filas;
+    for (let y = 0; y < rh; y += 1) {
+      const base = y * rw;
+      let signo = 0;
+      let transiciones = 0;
+      for (let x = 0; x < rw - 1; x += 1) {
+        const g = roi[base + x + 1] - roi[base + x];
+        if (g > umbral) {
+          if (signo < 0) transiciones += 1;
+          signo = 1;
+        } else if (g < -umbral) {
+          if (signo > 0) transiciones += 1;
+          signo = -1;
+        }
+      }
+      filas[y] = transiciones;
+    }
+    const filasOrden = memo.filasOrden;
+    filasOrden.set(filas);
+    filasOrden.sort();
+    const transiciones = filasOrden[Math.min(rh - 1, Math.floor(rh * 0.75))];
+    let columnasConRacha = 0;
+    let sumaGradiente = 0;
+    let cuentaGradiente = 0;
+    const columnas = rw - 1;
+    for (let x = 0; x < columnas; x += 1) {
+      let signo = 0;
+      let largo = 0;
+      let suma = 0;
+      let maximo = 0;
+      for (let y = 0; y < rh; y += 1) {
+        const idx = y * rw + x;
+        const g = roi[idx + 1] - roi[idx];
+        const abs = g < 0 ? -g : g;
+        if (abs > FOCO.gradienteRacha) {
+          const actual = g > 0 ? 1 : -1;
+          if (actual === signo) {
+            largo += 1;
+            suma += abs;
+          } else {
+            if (largo >= FOCO.rachaMinima) {
+              sumaGradiente += suma;
+              cuentaGradiente += largo;
+            }
+            signo = actual;
+            largo = 1;
+            suma = abs;
+          }
+        } else {
+          if (largo >= FOCO.rachaMinima) {
+            sumaGradiente += suma;
+            cuentaGradiente += largo;
+          }
+          signo = 0;
+          largo = 0;
+          suma = 0;
+        }
+        if (largo > maximo) maximo = largo;
+      }
+      if (largo >= FOCO.rachaMinima) {
+        sumaGradiente += suma;
+        cuentaGradiente += largo;
+      }
+      if (maximo >= FOCO.rachaMinima) columnasConRacha += 1;
+    }
+    const cobertura = columnas > 0 ? columnasConRacha / columnas : 0;
+    const gradiente = cuentaGradiente > 0 ? sumaGradiente / cuentaGradiente : 0;
+    const puerta = contraste >= FOCO.contrasteMinimo && cobertura >= FOCO.coberturaMinima;
+    const puntaje = puerta ? (transiciones * gradiente) / Math.max(contraste, 1) : 0;
+    return { puntaje, puerta, contraste, cobertura, transiciones, gradiente };
+  }
+
+  function clasificarFoco(puntaje, puerta) {
+    if (!puerta || !Number.isFinite(puntaje) || puntaje < FOCO.amarillo) return "rojo";
+    if (puntaje >= FOCO.verde) return "verde";
+    return "amarillo";
   }
 
   function primerCodigo(resultados) {
@@ -629,19 +807,6 @@
   const ENFOQUE_MEDIO = Object.freeze({ radio: 2, monto: 1.5 });
   const UMBRAL_GRADIENTE_FILA = 14;
   const TOPE_GRADIENTE_FILA = 64;
-  // El indicador verde combina la calidad de la lectura con la estabilidad de
-  // la escena. Entrar exige una lectura fuerte y quieta; una vez verde, la
-  // histéresis tolera cuadros flojos breves sin pedirle al guardia que vuelva a
-  // apuntar, y cae si el código cambia, la escena se mueve, la calidad se pierde
-  // o el tiempo sin una lectura confiable supera la gracia. Sin estabilidad
-  // sostenida el verde tampoco se renueva.
-  const CALIDAD_ENTRADA_VERDE = 0.48;
-  const CALIDAD_PERMANENCIA_VERDE = 0.25;
-  const GRACIA_INDICADOR_MS = 450;
-  const GRACIA_MOVIMIENTO_MS = 300;
-  // Un intento fallido del restaurador conserva el verde; dos intentos
-  // seguidos sin la banda lo sueltan, aunque el candidato siga vigente 2 s.
-  const MAX_INTENTOS_FALLIDOS_INDICADOR = 1;
   const MAX_CUENTAS_RESTAURACION = 16;
   // Valores de respaldo si `RestauracionBarras` no está cargado (pruebas);
   // la fuente principal es `RestauracionBarras.umbralesResiduo`.
@@ -738,14 +903,12 @@
       aciertos: 0,
       llamadasOmitidas: 0,
       candidato: null,
-      indicador: {
-        verde: false,
-        texto: null,
-        calidad: 0,
-        ultimoVisto: 0,
-        ultimoEstable: 0,
-        verdeHasta: 0,
-        ultimaSenal: null,
+      focoMemo: {},
+      foco: {
+        estado: "rojo",
+        puntaje: 0,
+        pendiente: null,
+        pendienteCuenta: 0,
       },
     };
     const restauracion = {
@@ -761,15 +924,12 @@
       observaciones: [],
     };
 
-    function reiniciarIndicador() {
-      const indicador = estado.indicador;
-      indicador.verde = false;
-      indicador.texto = null;
-      indicador.calidad = 0;
-      indicador.ultimoVisto = 0;
-      indicador.ultimoEstable = 0;
-      indicador.verdeHasta = 0;
-      indicador.ultimaSenal = null;
+    function reiniciarFoco() {
+      const foco = estado.foco;
+      foco.estado = "rojo";
+      foco.puntaje = 0;
+      foco.pendiente = null;
+      foco.pendienteCuenta = 0;
     }
 
     function calidadCandidatoRestauracion(candidato) {
@@ -781,13 +941,8 @@
       return 0;
     }
 
-    function resultadoRestauracion({
-      texto = null,
-      calidad = 0,
-      calidadCandidato = 0,
-      textoCandidato = null,
-    } = {}) {
-      return { texto, calidad, calidadCandidato, textoCandidato };
+    function resultadoRestauracion({ texto = null, calidad = 0 } = {}) {
+      return { texto, calidad };
     }
 
     function resultadoRestauracionVacio() {
@@ -836,110 +991,47 @@
       return String(candidato.texto) < String(actual.texto);
     }
 
-    function indicadorMovido(indicador, ahora) {
-      return indicador.ultimoEstable === 0
-        || ahora - indicador.ultimoEstable > GRACIA_MOVIMIENTO_MS;
+    function objetivoFoco(puntaje, puerta) {
+      const actual = estado.foco.estado;
+      if (!puerta || puntaje < FOCO.amarilloSostener) return "rojo";
+      if (actual === "verde") {
+        return puntaje >= FOCO.verdeSostener ? "verde" : "amarillo";
+      }
+      if (puntaje >= FOCO.verde) return "verde";
+      if (puntaje >= FOCO.amarillo) return "amarillo";
+      // Una vez amarillo, el código puede seguir a la vista aunque el puntaje
+      // baje un poco antes de volver a rojo.
+      return actual === "amarillo" ? "amarillo" : "rojo";
     }
 
-    function evaluarApagadoIndicador(indicador, ahora) {
-      if (!indicador.verde) return;
-      if (ahora >= indicador.verdeHasta || indicadorMovido(indicador, ahora)) {
-        indicador.verde = false;
-        indicador.verdeHasta = 0;
-        indicador.ultimaSenal = null;
-      }
-    }
-
-    function elevarSenalPendiente(indicador, ahora, estable) {
-      const senal = indicador.ultimaSenal;
-      if (!senal) return false;
-      if (ahora - senal.tiempo > GRACIA_INDICADOR_MS) {
-        indicador.ultimaSenal = null;
-        return false;
-      }
-      if (
-        !estable
-        || senal.texto !== indicador.texto
-        || senal.calidad < CALIDAD_ENTRADA_VERDE
-      ) {
-        return false;
-      }
-      indicador.verde = true;
-      indicador.ultimoEstable = ahora;
-      indicador.ultimoVisto = ahora;
-      indicador.verdeHasta = ahora + GRACIA_INDICADOR_MS;
-      indicador.ultimaSenal = null;
-      return true;
-    }
-
-    function anotarSenalIndicador(ahora, texto, calidad, estable) {
-      if (!texto || !Number.isFinite(calidad)) return;
-      const indicador = estado.indicador;
-      const valor = limitar01(calidad);
-      if (indicador.texto !== texto) {
-        if (indicador.verde && valor < CALIDAD_ENTRADA_VERDE) {
-          indicador.verde = false;
-          indicador.verdeHasta = 0;
-          indicador.ultimaSenal = null;
-          return;
-        }
-        indicador.texto = texto;
-        indicador.calidad = valor;
-        indicador.verde = false;
-        indicador.ultimoVisto = 0;
-        indicador.verdeHasta = 0;
-        indicador.ultimaSenal = null;
-      } else {
-        indicador.calidad = limitar01(indicador.calidad * 0.6 + valor * 0.4);
-      }
-      indicador.ultimoVisto = ahora;
-      if (estable) indicador.ultimoEstable = ahora;
-      if (indicador.verde) {
-        indicador.ultimaSenal = null;
-        if (estable && valor >= CALIDAD_PERMANENCIA_VERDE) {
-          indicador.verdeHasta = Math.max(indicador.verdeHasta, ahora + GRACIA_INDICADOR_MS);
-        }
-        evaluarApagadoIndicador(indicador, ahora);
+    function actualizarFoco(medicion) {
+      const foco = estado.foco;
+      const puerta = Boolean(medicion && medicion.puerta && Number.isFinite(medicion.puntaje));
+      const valor = puerta ? Math.max(0, medicion.puntaje) : 0;
+      foco.puntaje = valor;
+      const objetivo = objetivoFoco(valor, puerta);
+      if (objetivo === foco.estado) {
+        foco.pendiente = null;
+        foco.pendienteCuenta = 0;
         return;
       }
-      if (elevarSenalPendiente(indicador, ahora, estable)) return;
-      if (estable) {
-        indicador.ultimaSenal = null;
-        if (valor >= CALIDAD_ENTRADA_VERDE) {
-          indicador.verde = true;
-          indicador.ultimoEstable = ahora;
-          indicador.ultimoVisto = ahora;
-          indicador.verdeHasta = ahora + GRACIA_INDICADOR_MS;
+      if (objetivo === foco.pendiente) {
+        foco.pendienteCuenta += 1;
+        if (foco.pendienteCuenta >= FOCO.consistencia) {
+          foco.estado = objetivo;
+          foco.pendiente = null;
+          foco.pendienteCuenta = 0;
         }
         return;
       }
-      // Lectura fuerte en un cuadro aún inestable: se guarda como señal
-      // pendiente; el verde entra cuando la escena se aquieta, sin esperar
-      // al siguiente intento del modelo.
-      if (valor >= CALIDAD_ENTRADA_VERDE) {
-        indicador.ultimaSenal = { texto, calidad: valor, tiempo: ahora };
-      }
+      foco.pendiente = objetivo;
+      foco.pendienteCuenta = 1;
     }
 
-    function publicarIndicador(ahora, estable, respuesta) {
-      const indicador = estado.indicador;
-      if (estable) indicador.ultimoEstable = ahora;
-      const estabaVerde = indicador.verde;
-      evaluarApagadoIndicador(indicador, ahora);
-      // Si el verde acaba de caducar en este cuadro, no se reenciende con la
-      // misma señal pendiente y se descarta para evitar un rojo→verde dentro
-      // del mismo cuadro.
-      if (!indicador.verde) {
-        if (!estabaVerde) elevarSenalPendiente(indicador, ahora, estable);
-        else indicador.ultimaSenal = null;
-      }
-      if (!indicador.verde && indicador.texto && ahora - indicador.ultimoVisto > VIGENCIA_CANDIDATO_MS) {
-        indicador.texto = null;
-        indicador.calidad = 0;
-        indicador.ultimaSenal = null;
-      }
-      respuesta.confirmando = indicador.verde;
-      respuesta.calidad = indicador.calidad;
+    function publicarFoco(respuesta, medicion) {
+      if (medicion) actualizarFoco(medicion);
+      respuesta.estadoFoco = estado.foco.estado;
+      respuesta.enfoque = estado.foco.puntaje;
     }
 
     function cargarModeloRestauracion() {
@@ -1147,23 +1239,16 @@
         for (const c of candidatos.values()) {
           if (!mejorActual || esMejorCandidatoRestauracion(c, mejorActual)) mejorActual = c;
         }
-        let mejorCalidad = mejorActual ? mejorActual.calidad : 0;
-        let textoCandidato = mejorActual ? mejorActual.texto : null;
-        for (const cuenta of restauracion.cuentas.values()) {
-          if (!candidatos.has(cuenta.texto)) {
-            cuenta.fallos = Math.min((cuenta.fallos || 0) + 1, MAX_INTENTOS_FALLIDOS_INDICADOR + 1);
-          }
-        }
+        const mejorCalidad = mejorActual ? mejorActual.calidad : 0;
         for (const c of candidatos.values()) {
           const cuenta = restauracion.cuentas.get(c.texto)
-            || { texto: c.texto, frames: 0, veces: 0, costo: Infinity, ultimaCalidad: 0, fallos: 0, inicio: ahora, ultimo: ahora };
+            || { texto: c.texto, frames: 0, veces: 0, costo: Infinity, ultimaCalidad: 0, inicio: ahora, ultimo: ahora };
           if (cuenta.frames === 0) cuenta.inicio = ahora;
           cuenta.ultimo = ahora;
           cuenta.frames += 1;
           cuenta.veces += Number.isFinite(c.veces) ? c.veces : 0;
           if (Number.isFinite(c.costo)) cuenta.costo = Math.min(cuenta.costo, c.costo);
           cuenta.ultimaCalidad = c.calidad;
-          cuenta.fallos = 0;
           restauracion.cuentas.set(c.texto, cuenta);
         }
         const excedente = restauracion.cuentas.size - MAX_CUENTAS_RESTAURACION;
@@ -1185,28 +1270,6 @@
         const orden = Array.from(restauracion.cuentas.values()).sort((a, b) => b.frames - a.frames || b.veces - a.veces || a.costo - b.costo);
         const mejor = orden[0];
         const ahoraFinal = Date.now();
-        if (!textoCandidato) {
-          // El lote de bandas rota cada intento y la inferencia puede tardar
-          // más que el intervalo: si esta vuelta no incluyó la banda del
-          // código, el candidato reciente sostiene el verde con su última
-          // calidad durante un intento fallido, no por un reloj corto.
-          let reciente = null;
-          for (const cuenta of restauracion.cuentas.values()) {
-            if ((cuenta.fallos || 0) > MAX_INTENTOS_FALLIDOS_INDICADOR) continue;
-            const candidatoCuenta = {
-              texto: cuenta.texto,
-              calidad: cuenta.ultimaCalidad,
-              costo: cuenta.costo,
-            };
-            if (!reciente || esMejorCandidatoRestauracion(candidatoCuenta, reciente)) {
-              reciente = candidatoCuenta;
-            }
-          }
-          if (reciente && reciente.calidad >= CALIDAD_PERMANENCIA_VERDE) {
-            textoCandidato = reciente.texto;
-            mejorCalidad = reciente.calidad;
-          }
-        }
         if (
           mejor &&
           mejor.frames >= FRAMES_CONSENSO_RESTAURACION &&
@@ -1221,7 +1284,7 @@
         if (consenso) {
           return resultadoRestauracion({ texto: consenso.texto, calidad: consenso.calidad });
         }
-        return resultadoRestauracion({ calidadCandidato: mejorCalidad, textoCandidato });
+        return resultadoRestauracionVacio();
       } catch (err) {
         console.error("restauración de códigos:", err);
         return resultadoRestauracionVacio();
@@ -1247,7 +1310,8 @@
       estado.cuadrosPromedio = 0;
       estado.establePrevio = false;
       estado.ultimoZoom = 0;
-      reiniciarIndicador();
+      estado.focoMemo = {};
+      reiniciarFoco();
       estado.linea = null;
       estado.lineaRealce = null;
       estado.lineaEnfocada = null;
@@ -1266,7 +1330,7 @@
       estado.indicePasada = 0;
       if (restauracionExperimentalActiva()) descartarEstadoRestauracion();
       else descartarEstadoRestauracion(true);
-      reiniciarIndicador();
+      reiniciarFoco();
       soltarCuadro();
     }
 
@@ -1324,7 +1388,8 @@
       estado.cuadrosPromedio = 0;
       estado.establePrevio = false;
       estado.ultimoZoom = 0;
-      reiniciarIndicador();
+      reiniciarFoco();
+      estado.focoMemo = {};
       estado.linea = new Float32Array(largoMayor);
       estado.lineaRealce = new Float32Array(largoMayor);
       estado.lineaEnfocada = new Float32Array(largoMayor);
@@ -1768,7 +1833,7 @@
     }
 
     function crearRespuesta(motivo = "sin-lectura", ejecutado = true) {
-      return { valor: null, ejecutado, error: null, motivo, confirmando: false, calidad: 0 };
+      return { valor: null, ejecutado, error: null, motivo, estadoFoco: "rojo", enfoque: 0, calidad: 0 };
     }
 
     function entregarLecturaDirecta(crudo, respuesta) {
@@ -1781,8 +1846,8 @@
       respuesta.valor = crudo;
       respuesta.error = null;
       respuesta.motivo = "lectura";
-      respuesta.confirmando = false;
-      reiniciarIndicador();
+      reiniciarFoco();
+      publicarFoco(respuesta);
       return respuesta;
     }
 
@@ -1834,7 +1899,8 @@
       respuesta.valor = candidato.texto;
       respuesta.motivo = "lectura";
       respuesta.calidad = candidato.calidad;
-      reiniciarIndicador();
+      reiniciarFoco();
+      publicarFoco(respuesta);
       return true;
     }
 
@@ -1862,8 +1928,7 @@
       try {
         if (!videoListo()) {
           respuesta.motivo = "video-no-listo";
-          publicarIndicador(Date.now(), false, respuesta);
-          respuesta.confirmando = false;
+          publicarFoco(respuesta, { puerta: false, puntaje: 0 });
           return respuesta;
         }
         estado.intentos += 1;
@@ -1890,13 +1955,13 @@
             respuesta.error = estado.ultimoError;
             respuesta.motivo = "error";
           }
-          publicarIndicador(Date.now(), false, respuesta);
-          respuesta.confirmando = false;
+          publicarFoco(respuesta, { puerta: false, puntaje: 0 });
           return respuesta;
         }
         const encuadre = encuadreDigital(video, zoomRecorte);
         capturarCuadro(encuadre);
         actualizarPromedio(zoomRecorte);
+        const medicion = medirFoco(estado.cuadro, estado.ancho, estado.alto, estado.focoMemo);
         const estableCuadro = estado.establePrevio;
         respuesta.estable = estableCuadro;
         if (tieneDetector) {
@@ -1918,9 +1983,8 @@
         if (vigente && confirmadoLectura) {
           const confirmado = crearCandidato(anterior, ahora, anterior, confirmadoLectura.calidad);
           estado.candidato = confirmado;
-          anotarSenalIndicador(ahora, confirmado.texto, confirmado.calidad, estableCuadro);
           if (intentarLectura(confirmado, ahora, respuesta)) return respuesta;
-          publicarIndicador(ahora, estableCuadro, respuesta);
+          publicarFoco(respuesta, medicion);
           return respuesta;
         }
         const registro = buscarEnPasadaSiguiente();
@@ -1933,15 +1997,12 @@
           estado.ultimoError = null;
           const candidato = crearCandidato(registro, ahora, vigente ? anterior : null);
           estado.candidato = candidato;
-          anotarSenalIndicador(ahora, candidato.texto, candidato.calidad, estableCuadro);
           if (intentarLectura(candidato, ahora, respuesta)) return respuesta;
-          publicarIndicador(ahora, estableCuadro, respuesta);
+          publicarFoco(respuesta, medicion);
           return respuesta;
         }
         // Un cuadro ruidoso no borra el candidato vigente: la vigencia de 2 s
-        // decide cuándo soltarlo y la histéresis del indicador conserva el
-        // verde solo mientras la última lectura siga siendo confiable. La
-        // confirmación fallida no renueva la señal ni el verde.
+        // decide cuándo soltarlo.
         if (!vigente) estado.candidato = null;
         const restaurado = await intentarRestauracion(generacion);
         if (estado.generacion !== generacion) {
@@ -1949,25 +2010,17 @@
           respuesta.motivo = "cancelado";
           return respuesta;
         }
-        const ahoraRestauracion = Date.now();
         if (restaurado.texto) {
           estado.candidato = null;
           estado.aciertos += 1;
           respuesta.valor = restaurado.texto;
           respuesta.motivo = "lectura";
           respuesta.calidad = restaurado.calidad || 0;
-          reiniciarIndicador();
+          reiniciarFoco();
+          publicarFoco(respuesta);
           return respuesta;
         }
-        if (restaurado.textoCandidato && restaurado.calidadCandidato >= CALIDAD_PERMANENCIA_VERDE) {
-          anotarSenalIndicador(
-            ahoraRestauracion,
-            restaurado.textoCandidato,
-            restaurado.calidadCandidato,
-            estableCuadro,
-          );
-        }
-        publicarIndicador(ahoraRestauracion, estableCuadro, respuesta);
+        publicarFoco(respuesta, medicion);
         if (estado.ultimoError && respuesta.motivo === "sin-lectura") {
           respuesta.error = estado.ultimoError;
           respuesta.motivo = "error";
@@ -1979,6 +2032,7 @@
         registrarError(err);
         respuesta.error = estado.ultimoError;
         respuesta.motivo = "error";
+        publicarFoco(respuesta);
         return respuesta;
       } finally {
         estado.ocupado = false;
@@ -1996,8 +2050,8 @@
         aciertos: estado.aciertos,
         llamadasOmitidas: estado.llamadasOmitidas,
         candidato: estado.candidato ? estado.candidato.texto : null,
-        calidad: estado.indicador.calidad,
-        estadoIndicador: estado.indicador.verde ? "verde" : "rojo",
+        enfoque: estado.foco.puntaje,
+        estadoIndicador: estado.foco.estado,
         estable: estado.establePrevio,
         cuadrosPromediados: estado.cuadrosPromedio,
       });
@@ -2017,6 +2071,9 @@
       textoLibreValido,
       calidadCode128,
       calidadResiduo,
+      medirFoco,
+      clasificarFoco,
+      parametrosFoco: FOCO,
       patronesCode128: PATRONES_TEXTO,
       paradaCode128: PATRON_PARADA,
       transcribir,

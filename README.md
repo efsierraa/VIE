@@ -133,12 +133,14 @@ recupera perfiles de barras alineados, los pasa por una red entrenada con perfil
 Code128 sintéticos y reales y solo entrega un texto cuando se repite en dos cuadros
 distintos. Si esa restauración se desactiva en **Configuración de cámara**, no se
 descargan los modelos ni se ejecuta la red; el lector sigue usando Code128 y las pasadas
-de imagen. En el visor, un indicador encima del marco está rojo
-con «Apunta al código» mientras busca y pasa a verde con «Mantén quieto» cuando la
-lectura tiene calidad suficiente y la escena está quieta; el indicador usa el costo del
-decodificador o el residuo del restaurador, conserva el verde con histéresis durante la
-ventana de 600 ms y también pone verde el marco del visor. Si la calidad cae o la cámara
-se mueve, vuelve a rojo. Los visores de visitas y paquetes leen QR y códigos de barras.
+de imagen. En el visor, un semáforo encima del marco indica el foco de la imagen antes
+de que el lector entregue la guía: rojo con «Apunta al código» cuando no reconoce un
+código en el marco, amarillo con «Acerca y sostén» cuando el código está a la vista pero
+aún se ve borroso o movido, y verde con «Mantén quieto» cuando las barras están enfocadas;
+el recuadro también cambia a amarillo discontinuo o verde. El semáforo mide la imagen
+del marco (transiciones horizontales de las barras y coherencia vertical), no depende de
+una lectura previa y exige dos vueltas consecutivas para cambiar de estado. Los visores
+de visitas y paquetes leen QR y códigos de barras.
 Detalle en
 [docs/escaneo-barras.md](docs/escaneo-barras.md) y
 [docs/restauracion-barras.md](docs/restauracion-barras.md). El dataset versionado de

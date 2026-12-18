@@ -6,6 +6,9 @@
   /* Colores del indicador medidos en docs/qa/indicador-159: 7,87:1 y 6,57:1 con blanco. */
   --verde-marco: #43a047;
   --rojo-indicador: #b71c1c;
+  /* Amarillo del semáforo: texto oscuro mide 9,58:1 sobre #f9a825. */
+  --amarillo-indicador: #f9a825;
+  --amarillo-texto: #111111;
   --gris-borde: #d7dbdd;
   --gris-texto: #5f6a6d;
   --error: #c62828;
@@ -165,9 +168,9 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 }
 .camara-vista .reader { width: 100%; max-width: none; margin: 0; }
 
-/* Indicador de escaneo de guías: rojo mientras busca, verde cuando el lector
-   pide mantener la etiqueta quieta para confirmar la lectura. `data-estado` lo
-   alterna guarda_paquetes.js con fijarIndicadorGuia/ocultarIndicadorGuia. */
+/* Semáforo de foco de guías: rojo sin código, amarillo con código pero foco
+   mejorable y verde con el código enfocado. `data-estado` lo alterna
+   guarda_paquetes.js con fijarIndicadorGuia/ocultarIndicadorGuia. */
 .camara-indicador {
   position: absolute;
   top: calc(var(--marco-guia-y) - var(--marco-guia-hueco));
@@ -186,7 +189,7 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   font-size: 0.8rem;
   font-weight: 600;
   line-height: 1.2;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.5);
   pointer-events: none;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
@@ -198,6 +201,22 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
+}
+.camara-indicador[data-estado="rojo"] .camara-indicador-punto {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.camara-indicador[data-estado="amarillo"] {
+  background: var(--amarillo-indicador);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: var(--amarillo-texto);
+}
+.camara-indicador[data-estado="amarillo"] .camara-indicador-punto {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 2px;
+  background: var(--amarillo-texto);
+  box-shadow: none;
 }
 .camara-indicador[data-estado="verde"] {
   background: var(--verde-indicador);
@@ -580,10 +599,18 @@ td small { color: var(--gris-texto); }
   border: 3px solid var(--verde-marco);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
+.camara-vista[data-estado="amarillo"] #reader-guia:not(:empty)::after {
+  border: 3px dashed var(--amarillo-indicador);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
 .camara-vista[data-estado="rojo"] #reader-guia:not(:empty)::after,
 .camara-vista[data-estado="inactivo"] #reader-guia:not(:empty)::after {
   border: 2px solid rgba(255, 255, 255, 0.9);
   box-shadow: none;
+}
+@media (max-width: 560px) {
+  /* El FAB fijo ocupa la franja inferior derecha; la ayuda no entra ahí. */
+  #pkg-guia-ayuda { padding-right: calc(var(--fab-alto) + var(--fab-hueco) + var(--fab-margen)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .camara-indicador { transition: none; }

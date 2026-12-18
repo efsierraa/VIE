@@ -73,7 +73,9 @@ flowchart TD
   la pide al abrir la cámara y verifica su integridad con SRI.
 - **`#reader-guia`**: usa la cámara propia del visor con `EscaneoBarras` (Code128
   propio) y `BarcodeDetector` para formatos que el navegador soporte, incluido QR. El
-  indicador rojo/verde y el recuadro de lectura son los del visor de guías.
+  semáforo de foco rojo/amarillo/verde y el recuadro de lectura son los del visor de
+  guías; el estado se calcula sobre la imagen del marco (ver
+  [escaneo-barras.md](escaneo-barras.md)).
 
 ## Arranque de cámara y respaldo
 

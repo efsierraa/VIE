@@ -22,6 +22,8 @@ flowchart TD
   D -->|no| C[Canvas acotado a 1920 px y cuadro en gris]
   DR -->|rawValue| L[Guía entregada]
   DR -->|sin lectura| C
+  C --> F[Semáforo de foco sobre el marco: mide nitidez de barras en la imagen]
+  F --> S[Rojo, amarillo o verde con dos vueltas de consistencia]
   C --> P[Promedio de cuadros si la escena está quieta]
   P --> R[Marco de guía y cuadro completo: filas o columnas, ambos sentidos]
   R --> E[Enfoque suave y ampliación 1×, 2× o 4×]
@@ -30,16 +32,18 @@ flowchart TD
   A -->|no, una sola| X[Verificar con configuración vecina]
   X --> Y{¿Coincide el texto?}
   Y -->|no| R
-  A -->|sí| G[Candidato con calidad suficiente y escena estable: verde «Mantén quieto»]
-  Y -->|sí| G
-  G -->|600 ms sostenidos| L
-  G -->|se pierde la calidad o la escena se mueve| R
+  A -->|sí| K[Candidato válido]
+  Y -->|sí| K
+  K -->|600 ms sostenidos| L
   X -->|sin consenso| IA{¿Restauración experimental con IA activada?}
   IA -->|no| R
   IA -->|sí| Z[Restaurador 1D sobre bandas de filas: perfil alineado, U-Net y decodificación Code128]
   Z -->|mismo texto en 2 cuadros| L
   Z -->|sin acuerdo| R
 ```
+
+El semáforo de foco depende solo de la imagen del marco y se actualiza en cada vuelta;
+no espera a que el decodificador entregue un candidato ni a que el restaurador termine.
 
 Cuando la binarización normal no alcanza un consenso y la restauración experimental con
 IA está activada, el lector llama al restaurador 1D descrito en
@@ -66,19 +70,37 @@ guía** (`--marco-guia-x: 6 %`, `--marco-guia-y: 22 %` en `app/static/style.css`
 máscara tenue fuera del recuadro para señalar la zona de lectura. Si la restauración
 experimental con IA está desactivada, arriba de la página aparece la línea
 `#estado-restauracion` —«Restauración experimental con IA desactivada: el lector usa solo
-procesamiento de imágenes.»—; el flujo de escaneo no cambia. El indicador de estado se
-ancla **encima del recuadro** para no tapar el código:
+procesamiento de imágenes.»—; el flujo de escaneo no cambia. El semáforo de foco se
+ancla **encima del recuadro** para no tapar el código y combina color, texto y forma;
+el recuadro del visor también cambia de estilo:
 
-- **Rojo, «Apunta al código»**: el lector busca, o la lectura todavía no tiene calidad
-  suficiente para sostener el verde.
-- **Verde, «Mantén quieto»**: hay un candidato con calidad suficiente (`≥ 0,48` en la
-  escala de `0` a `1`) y la escena está estable; el recuadro también cambia a verde
-  (`3 px`). El guardia debe sostener la etiqueta quieta mientras se cumplen los `600 ms`
-  de la ventana de confirmación.
-- **Se pierde el candidato o la escena se mueve**: el verde se conserva hasta `450 ms`
-  (`GRACIA_INDICADOR_MS`) desde la última lectura confiable y hasta `300 ms`
-  (`GRACIA_MOVIMIENTO_MS`) si la escena se mueve; después vuelve a rojo. La calidad de la
-  lectura sale del costo del decodificador Code128 o del residuo del restaurador 1D.
+| Estado | Texto | Señal visual | Qué significa |
+|---|---|---|---|
+| **Rojo** | «Apunta al código» | Fondo `#b71c1c`, texto blanco y punto hueco; marco blanco de 2 px | No hay un código reconocible en el marco, o la imagen no tiene contraste suficiente. |
+| **Amarillo** | «Acerca y sostén» | Fondo `#f9a825`, texto `#111111`, punto cuadrado oscuro; marco ámbar discontinuo de 3 px | Hay barras de código en el marco, pero se ven borrosas o movidas: falta nitidez o la etiqueta no está quieta. |
+| **Verde** | «Mantén quieto» | Fondo `#1b5e20`, texto blanco, punto blanco con pulso; marco verde de 3 px | El código está enfocado y estable; el guardia sostiene la etiqueta mientras se cumplen los `600 ms` de confirmación. |
+
+El semáforo no depende de una lectura previa: el verde aparece en cuanto la imagen del
+marco tiene barras nítidas, aunque el decodificador todavía no haya entregado la guía. El
+estado cambia solo tras dos vueltas consecutivas (`150 ms` por vuelta) con el mismo
+objetivo y conserva histéresis para no parpadear:
+
+```mermaid
+stateDiagram-v2
+  [*] --> Rojo
+  Rojo --> Verde: 2 vueltas con S >= 2,0 y compuerta
+  Rojo --> Amarillo: 2 vueltas con 0,8 <= S < 2,0
+  Verde --> Amarillo: 2 vueltas con 0,6 <= S < 1,4
+  Verde --> Rojo: 2 vueltas con compuerta fallida o S < 0,6
+  Amarillo --> Verde: 2 vueltas con S >= 2,0
+  Amarillo --> Rojo: 2 vueltas con compuerta fallida o S < 0,6
+```
+
+El pulso del punto verde y las transiciones se desactivan con
+`prefers-reduced-motion: reduce`. Al leer la guía o detener la cámara, el semáforo se
+oculta y el estado vuelve a rojo. El indicador mantiene `role="status"` y
+`aria-live="polite"`; el texto cambia en cada estado para que el estado no dependa solo
+del color.
 
 ### Proceso interno de decodificación
 
@@ -226,19 +248,29 @@ Un texto solo se entrega si hay evidencia suficiente:
   con la primera lectura con consenso, se conserva mientras las vueltas siguientes lo
   confirmen y se reinicia si el texto cambia. La vigencia interna es de `2 s`: un cuadro
   ruidoso no borra el candidato, pero si no vuelve a confirmarse se descarta.
-- El indicador verde usa la calidad de la lectura, no solo la duración del candidato.
-  `calidadCode128(costo, símbolos)` normaliza el costo del decodificador con
-  `1 - (costo / (símbolos + 1)) / 0.025`, acotado entre `0` y `1`. En el restaurador,
-  `calidadResiduo(resid)` lleva el umbral fuerte `0,048` a `0,5`, el objetivo `0,04`
-  a `1` y el aceptable `0,075` a `0`. Entrar en verde exige `calidad ≥ 0,48` y escena
-  estable; una vez verde, la
-  histéresis lo mantiene con `calidad ≥ 0,25`, tolera hasta `450 ms` sin una lectura
-  nueva y cae si la escena se mueve más de `300 ms` o el texto cambia. El valor suavizado
-  (`60 %` anterior, `40 %` nuevo) se expone en `resultado.calidad`.
-- El lote de bandas del restaurador rota entre intentos y la inferencia puede tardar más
-  que el intervalo. Si un intento no incluye la banda del código, el candidato reciente
-  sostiene el indicador con su última calidad durante ese intento fallido; dos intentos
-  seguidos sin la banda lo sueltan.
+- El semáforo de foco se calcula con `medirFoco(gris, ancho, alto, memoria)` sobre el
+  cuadro crudo y el ROI del marco (`x: 6 %`, `y: 22 %`, ancho `88 %`, alto `56 %`). El
+  cuadro se normaliza a `640` px de ancho para que los umbrales no dependan de la
+  resolución de la cámara. En el ROI se calcula:
+  - `R`: contraste robusto `P95 - P5` de los píxeles grises.
+  - `T = max(2,5; 0,03 · R)`: umbral de transición horizontal.
+  - `F`: percentil 75 de las transiciones de signo por fila con `|gx| > T`.
+  - `C`: fracción de columnas con una racha vertical de al menos `40` filas del mismo
+    signo con `|gx| > 2,5`.
+  - `G`: gradiente horizontal medio `|gx|` en los píxeles de esas rachas.
+  La compuerta exige `R ≥ 25` y `C ≥ 0,18`; con ella se obtiene
+  `S = F · G / max(R, 1)`. `S ≥ 2,0` es verde, `0,8 ≤ S < 2,0` es amarillo y el resto
+  (o una compuerta fallida) es rojo. Verde se sostiene con `S ≥ 1,4` y amarillo con
+  `S ≥ 0,6`; cada cambio exige `2` vueltas consecutivas.
+- Las compuertas de cobertura vertical y contraste descartan texto, ruido, paño plano y
+  código fuera del marco. Un código demasiado pequeño, inclinado o con barras muy
+  borrosas puede quedarse en amarillo o rojo aunque el restaurador 1D logre leerlo; el
+  semáforo es una señal de foco, no una prueba de que exista una lectura.
+- `calidadCode128(costo, símbolos)` y `calidadResiduo(resid)` siguen disponibles para
+  ordenar candidatos y para la entrega del restaurador, pero no iluminan el semáforo.
+  `calidadCode128` normaliza el costo con `1 - (costo / (símbolos + 1)) / 0.025` y
+  `calidadResiduo` lleva el umbral fuerte `0,048` a `0,5`, el objetivo `0,04` a `1` y el
+  aceptable `0,075` a `0`.
 
 Estas reglas evitan entregar una guía falsa por un patrón que el azar o el desenfoque
 hicieron pasar el checksum. En el banco de pruebas descrito abajo, la línea base de
@@ -266,7 +298,7 @@ const lector = window.EscaneoBarras.crearLector({
   validarTexto: null,    // null = filtro de guía; función = texto libre (pases)
 });
 const resultado = await lector.detectar();
-// {valor, ejecutado, error, motivo, confirmando, calidad, estable}
+// {valor, ejecutado, error, motivo, estadoFoco, enfoque, calidad, estable}
 const diagnostico = lector.diagnostico();
 lector.liberar();
 ```
@@ -286,23 +318,25 @@ lector.liberar();
   `RestauracionBarras.cargarModelo()` y `cargarModelos()` también devuelven `null` sin
   hacer `fetch` cuando la preferencia está desactivada.
 - `detectar()` no lanza hacia el llamador. Devuelve `motivo` `lectura`, `sin-lectura`,
-  `ocupado`, `cancelado`, `video-no-listo` o `error`. `confirmando` es `true` cuando el
-  indicador debe estar verde: la lectura tiene calidad suficiente, la escena está
-  estable y se mantiene la histéresis de la descripción anterior. `calidad` es el valor
-  suavizado de `0` a `1` y `estable` es la estabilidad del cuadro actual. La página pinta
-  el indicador y el marco con `confirmando`. Si una detección en curso no terminó, las
-  llamadas siguientes devuelven `{valor: null, ejecutado: false, error: null,
-  motivo: "ocupado", confirmando: false, calidad: 0}`.
+  `ocupado`, `cancelado`, `video-no-listo` o `error`. `estadoFoco` es `"rojo"`,
+  `"amarillo"` o `"verde"` según el semáforo de foco de la imagen; `enfoque` es el
+  puntaje `S` de la vuelta (`0` si la compuerta falla). `calidad` es la calidad del
+  decodificador o del restaurador cuando se entrega una lectura y `estable` es la
+  estabilidad del cuadro actual. La página pinta el indicador y el marco con
+  `estadoFoco`. Si una detección en curso no terminó, las llamadas siguientes devuelven
+  `{valor: null, ejecutado: false, error: null, motivo: "ocupado", estadoFoco: "rojo",
+  enfoque: 0, calidad: 0}`.
 - `diagnostico()` expone `ancho`, `alto`, `canvasListo`, `ocupado`, `ultimoError`,
-  `intentos`, `aciertos`, `llamadasOmitidas`, `candidato`, `calidad`,
-  `estadoIndicador` (`"verde"` o `"rojo"`) y `cuadrosPromediados`.
+  `intentos`, `aciertos`, `llamadasOmitidas`, `candidato`, `enfoque`,
+  `estadoIndicador` (`"rojo"`, `"amarillo"` o `"verde"`) y `cuadrosPromediados`.
 - `liberar()` incrementa un contador de generación, suelta canvas, buffers y candidato, y
   cancela una lectura que esté esperando a `BarcodeDetector`.
 - `window.EscaneoBarras.utilidades` expone `decodificarCode128(fila, opciones)`,
   `buscarCode128EnFila(...)`, `primerCodigo(resultados)`, `textoLibreValido(texto)`,
-  `calidadCode128(costo, simbolos)` y `calidadResiduo(resid)`.
-  `decodificarCode128` acepta opciones `radio`, `factor`, `ampliar`, `subpixel` y
-  `validarTexto`.
+  `calidadCode128(costo, simbolos)`, `calidadResiduo(resid)`,
+  `medirFoco(gris, ancho, alto, memoria)`, `clasificarFoco(puntaje, puerta)` y
+  `parametrosFoco`. `decodificarCode128` acepta opciones `radio`, `factor`, `ampliar`,
+  `subpixel` y `validarTexto`.
 
 ## Límites
 
@@ -319,6 +353,12 @@ lector.liberar();
 - Un código de barras de pase firmado ocupa muchas más barras que una guía (`~70`
   caracteres); necesita que el módulo mida al menos ~`2 px` en el cuadro. Si se ve muy
   pequeño o borroso, el modo QR es más tolerante.
+- El semáforo exige rachas verticales de al menos `40` filas en el ROI normalizado a
+  `640` px de ancho. Un código muy lejano, muy inclinado o con barras de altura menor
+  puede quedar en rojo o amarillo aunque el decodificador logre leerlo con ayuda del
+  restaurador; en las muestras reales del dataset la calibración deja 9 verdes, 2
+  amarillos y 11 rojos. El umbral es conservador y evita que texto o ruido enciendan el
+  verde.
 
 ## Verificación
 
@@ -331,15 +371,17 @@ node --check app/static/js/escaneo_barras.js app/static/js/restauracion_barras.j
 truncado y otro sin zona de silencio, comprueba las dos capturas históricas de
 `JTC000282490061`, los fotogramas sintéticos del caso de webcam (`48751783997` y
 `JTC000282490061`) y el código de barras de un token de pase con texto libre. También
-verifica la espera de `600 ms`, la histéresis verde, el umbral de calidad del lector y
-del restaurador, la conservación de resolución, el promedio de cuadros estables, la
-cancelación con `liberar()` y que los visores acepten QR y códigos de barras sin selector
-de modo. El formato generado por usuario se prueba en
-`tests/test_codigos_generados.py`.
+verifica la espera de `600 ms`, los tres estados del semáforo de foco, la histéresis de
+dos vueltas, la clasificación de muestras reales con desenfoque creciente y sin código,
+que el verde aparezca sin lectura previa y en fotogramas de webcam, la conservación de
+resolución, el promedio de cuadros estables, la cancelación con `liberar()` y que los
+visores acepten QR y códigos de barras sin selector de modo. El formato generado por
+usuario se prueba en `tests/test_codigos_generados.py`.
 
 La QA real en Chromium, las condiciones medidas en el video de la Brio 100 y las capturas
-están en [`docs/qa/escaneo-webcam-167/`](qa/escaneo-webcam-167/README.md). La comprobación
-del indicador con calidad, histéresis y consulta a la base está en
-[`docs/qa/indicador-foco-172/`](qa/indicador-foco-172/README.md). La comprobación visual
-del indicador anterior está en
+están en [`docs/qa/escaneo-webcam-167/`](qa/escaneo-webcam-167/README.md). La simulación
+y las capturas del semáforo de foco están en
+[`docs/qa/indicador-foco-186/`](qa/indicador-foco-186/README.md). Las comprobaciones
+anteriores del indicador (calidad de lectura y versión roja/verde) se conservan en
+[`docs/qa/indicador-foco-172/`](qa/indicador-foco-172/README.md) y
 [`docs/qa/indicador-159/`](qa/indicador-159/README.md).

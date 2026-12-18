@@ -162,15 +162,13 @@ residuo es menor que `0,045`, además de cumplir el validador de guía y el chec
 El respaldo del visor prueba cuatro bandas de fila por intento y combina coincidencia
 exacta con **consenso por carácter** entre intentos de 8 s (mayoría estricta por
 posición, soporte mínimo 0,72 y al menos 3 observaciones) para tolerar lecturas
-intermedias con un error. El indicador verde de «Mantén quieto» usa la calidad que
-devuelve el decodificador blando del modelo: `calidadResiduo(resid)` lleva el umbral
-fuerte `0,048` a `0,5`, el objetivo `0,04` a `1` y el aceptable `0,075` a `0`; una
-lectura fuerte solo enciende el
-verde si la escena está estable (`establePrevio` del promediador temporal) y la calidad
-supera `0,48`. Una vez verde, la histéresis mantiene el verde con calidad `≥ 0,25`, usando
-la última calidad conocida cuando un intento rota las bandas y no incluye la del código.
-Si la cámara se mueve más de `300 ms` o el código cambia, vuelve a rojo. El respaldo usa
-el cuadro promediado cuando hay varios cuadros quietos.
+intermedias con un error. El restaurador puntúa sus lecturas con
+`calidadResiduo(resid)`: lleva el umbral fuerte `0,048` a `0,5`, el objetivo `0,04` a `1`
+y el aceptable `0,075` a `0`; esa calidad se usa para ordenar candidatos y para el
+consenso de entrega. El semáforo de foco del visor no depende de esta calidad ni de que
+el restaurador lea: se calcula sobre la imagen del marco de guía y se describe en
+[escaneo-barras.md](escaneo-barras.md). El respaldo usa el cuadro promediado cuando hay
+varios cuadros quietos.
 
 ## Validación
 

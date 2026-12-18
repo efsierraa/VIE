@@ -104,7 +104,11 @@ let guiaIniciando = false;
 const indicadorGuia = document.getElementById("indicador-guia");
 const indicadorGuiaTexto = document.getElementById("indicador-guia-texto");
 const vistaCamaraGuia = document.getElementById("vista-camara-guia");
-const TEXTOS_INDICADOR_GUIA = { rojo: "Apunta al código", verde: "Mantén quieto" };
+const TEXTOS_INDICADOR_GUIA = {
+  rojo: "Apunta al código",
+  amarillo: "Acerca y sostén",
+  verde: "Mantén quieto",
+};
 const MOTIVO_LECTOR_OCUPADO = "ocupado";
 
 function escribirEstadoIndicador(estado) {
@@ -440,17 +444,15 @@ function iniciarBucleGuia(video, detector) {
     }
     if (resultado.valor) {
       // Si el lector entrega un valor inválido, la cámara sigue abierta y el
-      // indicador vuelve a rojo; si se muestra, mostrarOpcionesGuia la detiene.
-      if (!mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})) fijarIndicadorGuia("rojo");
-    } else if (resultado.ejecutado) {
-      // `confirmando` ya incluye calidad, estabilidad de escena e histéresis;
-      // `resultado.estable` queda solo como diagnóstico del cuadro actual.
-      const confirmando = resultado.motivo === "sin-lectura" && resultado.confirmando === true;
-      fijarIndicadorGuia(confirmando ? "verde" : "rojo");
+      // indicador refleja el foco del cuadro; si se muestra, mostrarOpcionesGuia
+      // la detiene.
+      if (!mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})) {
+        fijarIndicadorGuia(resultado.estadoFoco || "rojo");
+      }
     } else if (resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
-      // Una vuelta ocupada conserva el estado para no parpadear durante el
-      // sostenimiento; una cancelada o inválida vuelve a rojo.
-      fijarIndicadorGuia("rojo");
+      // El estado viene del análisis de la imagen del marco, no de una lectura.
+      // Una vuelta ocupada conserva el estado para no parpadear.
+      fijarIndicadorGuia(resultado.estadoFoco || "rojo");
     }
     if (guiaLector === lector) programar();
   }
