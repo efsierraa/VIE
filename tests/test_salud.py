@@ -171,6 +171,19 @@ def test_error_de_conexion_transitorio():
     assert main_mod._error_de_conexion(ValueError("dato inválido")) is False
 
 
+def test_lifespan_reinicia_estado(monkeypatch):
+    monkeypatch.setattr(main_mod, "_trabajo_arranque", lambda parada=None: None)
+
+    for _ in range(2):
+        with TestClient(main_mod.app) as cliente:
+            for _ in range(100):
+                if main_mod.app.state.arranque_terminado.is_set():
+                    break
+                time.sleep(0.01)
+            assert main_mod.app.state.arranque_ok is True
+            assert cliente.get("/login").status_code == 200
+
+
 def test_arranque_timeout_marca_estado(monkeypatch):
     liberar = threading.Event()
 

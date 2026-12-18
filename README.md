@@ -633,7 +633,7 @@ Render suspende el servicio gratuito tras 15 minutos sin tráfico y lo reactiva 
 siguiente visita; el primer arranque tarda alrededor de un minuto. Al arrancar, la app abre
 el puerto HTTP sin esperar a las migraciones: la preparación de la base corre en segundo
 plano, `/health` y `/static` responden de inmediato, y las demás rutas esperan hasta que el
-esquema está listo (o devuelven 503 con `Retry-After` si la espera supera 60 segundos). La
+esquema está listo (o devuelven 503 con `Retry-After` si la espera supera 75 segundos). La
 conexión a Postgres tiene un timeout de 10 segundos, cada intento de arranque se corta a
 los 60 segundos y los errores de conexión se reintentan cada 5 segundos hasta 12 intentos,
 para que un Neon suspendido no deje el arranque colgado sin abrir el puerto. Si se agotan

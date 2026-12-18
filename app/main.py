@@ -798,10 +798,10 @@ def _reportar_barrido(tarea: asyncio.Task) -> None:
 
 REINTENTO_ARRANQUE_SEGUNDOS = 5
 MAX_INTENTOS_ARRANQUE = 12
-ESPERA_ESQUEMA_SEGUNDOS = 60
+ESPERA_ESQUEMA_SEGUNDOS = 75
 ESPERA_INTENTO_ARRANQUE_SEGUNDOS = 60
 ESPERA_APAGADO_SEGUNDOS = 2
-RUTAS_SIN_ESQUEMA = ("/health", "/favicon.ico", "/robots.txt")
+RUTAS_SIN_ESQUEMA = ("/health",)
 _CREDENCIALES_URL = re.compile(r"(://[^:/@\s]+):[^@\s]*@")
 _PASSWORD_EN_TEXTO = re.compile(
     r"(?i)((?:password|passwd|pwd|secret|token)\w*\s*=\s*)\S+"
@@ -971,7 +971,12 @@ def _reportar_arranque(tarea: asyncio.Task) -> None:
     except asyncio.CancelledError:
         return
     if error is not None:
-        _vie_log.error("arranque_terminó tipo=%s", type(error).__name__)
+        _vie_log.error(
+            "arranque_terminó tipo=%s error=%s traza=%s",
+            type(error).__name__,
+            _sin_credenciales(str(error))[:300],
+            _sin_credenciales("".join(traceback.format_exception(error)))[:2000],
+        )
 
 
 class EsperarEsquemaMiddleware:

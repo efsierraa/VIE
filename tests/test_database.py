@@ -1,6 +1,6 @@
 import pytest
 
-from app.database import TIEMPO_CONEXION_SEGUNDOS, opciones_conexion, resolver_database_url
+from app.database import TIEMPO_CONEXION_SEGUNDOS, argumentos_conexion, resolver_database_url
 
 
 def test_sin_senales_de_produccion_usa_sqlite():
@@ -20,12 +20,12 @@ def test_url_definida_gana_en_produccion(senal):
     assert resolver_database_url({**senal, "VIE_DATABASE_URL": url}) == url
 
 
-def test_opciones_conexion():
-    assert opciones_conexion("sqlite:///./vie.db") == {"check_same_thread": False}
-    assert opciones_conexion("postgresql://usuario:clave@host/db") == {
+def test_argumentos_conexion():
+    assert argumentos_conexion("sqlite:///./vie.db") == {"check_same_thread": False}
+    assert argumentos_conexion("postgresql://usuario:clave@host/db") == {
         "connect_timeout": TIEMPO_CONEXION_SEGUNDOS
     }
-    assert opciones_conexion("postgres://usuario:clave@host/db") == {
+    assert argumentos_conexion("postgres://usuario:clave@host/db") == {
         "connect_timeout": TIEMPO_CONEXION_SEGUNDOS
     }
-    assert opciones_conexion("mysql+pymysql://usuario:clave@host/db") == {}
+    assert argumentos_conexion("mysql+pymysql://usuario:clave@host/db") == {}
