@@ -161,48 +161,52 @@ async def enviar_invitacion(
         email = normalizar_email(user.email) if user.email else None
     except ContactoInvalido:
         email = None
-    if email and getattr(conjunto, "email_habilitado", True) and getattr(
-        email_adapter, "habilitado_global", True
+    if (
+        email
+        and email_adapter is not None
+        and getattr(conjunto, "email_habilitado", True)
+        and getattr(email_adapter, "habilitado_global", True)
     ):
-        if email_adapter is not None:
-            if not getattr(email_adapter, "configurado", False):
-                _agregar_intento(resultado, recordatorios.CANAL_EMAIL, ESTADO_NO_CONFIGURADO, "SMTP no configurado")
+        if not getattr(email_adapter, "configurado", False):
+            _agregar_intento(resultado, recordatorios.CANAL_EMAIL, ESTADO_NO_CONFIGURADO, "SMTP no configurado")
+        else:
+            try:
+                await email_adapter.enviar(email, asunto, texto)
+            except Exception as exc:
+                _agregar_intento(resultado, recordatorios.CANAL_EMAIL, ESTADO_ERROR, _detalle(exc))
             else:
-                try:
-                    await email_adapter.enviar(email, asunto, texto)
-                except Exception as exc:
-                    _agregar_intento(resultado, recordatorios.CANAL_EMAIL, ESTADO_ERROR, _detalle(exc))
-                else:
-                    _agregar_intento(resultado, recordatorios.CANAL_EMAIL, ESTADO_ENVIADO)
-                    envio.update({"estado": ESTADO_ENVIADO, "canal": recordatorios.CANAL_EMAIL, "detalle": ""})
-                    log.info("invitacion_enviada canal=%s usuario=%s", recordatorios.CANAL_EMAIL, user.username)
-                    return resultado
+                _agregar_intento(resultado, recordatorios.CANAL_EMAIL, ESTADO_ENVIADO)
+                envio.update({"estado": ESTADO_ENVIADO, "canal": recordatorios.CANAL_EMAIL, "detalle": ""})
+                log.info("invitacion_enviada canal=%s usuario=%s", recordatorios.CANAL_EMAIL, user.username)
+                return resultado
 
     try:
         whatsapp = celular_para_whatsapp(user.celular)
     except ContactoInvalido:
         whatsapp = None
-    if whatsapp and getattr(conjunto, "whatsapp_habilitado", False) and getattr(
-        whatsapp_adapter, "habilitado_global", True
+    if (
+        whatsapp
+        and whatsapp_adapter is not None
+        and getattr(conjunto, "whatsapp_habilitado", False)
+        and getattr(whatsapp_adapter, "habilitado_global", True)
     ):
-        if whatsapp_adapter is not None:
-            if not getattr(whatsapp_adapter, "configurado", False):
-                _agregar_intento(resultado, recordatorios.CANAL_WHATSAPP, ESTADO_NO_CONFIGURADO, "WhatsApp no configurado")
-            else:
-                try:
-                    if hasattr(whatsapp_adapter, "enviar_invitacion"):
-                        await whatsapp_adapter.enviar_invitacion(
-                            whatsapp, asunto, texto, variables=variables
-                        )
-                    else:
-                        await whatsapp_adapter.enviar(whatsapp, asunto, texto)
-                except Exception as exc:
-                    _agregar_intento(resultado, recordatorios.CANAL_WHATSAPP, ESTADO_ERROR, _detalle(exc))
+        if not getattr(whatsapp_adapter, "configurado", False):
+            _agregar_intento(resultado, recordatorios.CANAL_WHATSAPP, ESTADO_NO_CONFIGURADO, "WhatsApp no configurado")
+        else:
+            try:
+                if hasattr(whatsapp_adapter, "enviar_invitacion"):
+                    await whatsapp_adapter.enviar_invitacion(
+                        whatsapp, asunto, texto, variables=variables
+                    )
                 else:
-                    _agregar_intento(resultado, recordatorios.CANAL_WHATSAPP, ESTADO_ENVIADO)
-                    envio.update({"estado": ESTADO_ENVIADO, "canal": recordatorios.CANAL_WHATSAPP, "detalle": ""})
-                    log.info("invitacion_enviada canal=%s usuario=%s", recordatorios.CANAL_WHATSAPP, user.username)
-                    return resultado
+                    await whatsapp_adapter.enviar(whatsapp, asunto, texto)
+            except Exception as exc:
+                _agregar_intento(resultado, recordatorios.CANAL_WHATSAPP, ESTADO_ERROR, _detalle(exc))
+            else:
+                _agregar_intento(resultado, recordatorios.CANAL_WHATSAPP, ESTADO_ENVIADO)
+                envio.update({"estado": ESTADO_ENVIADO, "canal": recordatorios.CANAL_WHATSAPP, "detalle": ""})
+                log.info("invitacion_enviada canal=%s usuario=%s", recordatorios.CANAL_WHATSAPP, user.username)
+                return resultado
 
     intentos = envio["intentos"]
     if not intentos:

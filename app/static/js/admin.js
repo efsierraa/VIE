@@ -65,6 +65,8 @@ if (form) {
           location.reload();
         }
       } else alert(j.detail || "Error creando la cuenta");
+    } catch (error) {
+      alert("Error de red al crear la cuenta; recarga la página antes de reintentar para no duplicarla.");
     } finally {
       liberarBoton(boton);
     }
@@ -88,6 +90,8 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach(btn => btn.addEv
     } else {
       alert("La invitación se regeneró, pero no se recibió el enlace. Vuelve a intentarlo.");
     }
+  } catch (error) {
+    alert("Error de red al regenerar la invitación; revisa la lista antes de reintentar.");
   } finally {
     liberarBoton(btn);
   }

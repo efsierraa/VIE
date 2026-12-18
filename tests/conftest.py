@@ -102,7 +102,7 @@ def crear_cuenta_activa(
     """
     username = username.strip().lower()
     with SessionLocal() as db:
-        cid = conjunto_id or conjunto_test_id()
+        cid = conjunto_test_id() if conjunto_id is None else conjunto_id
         existente = (
             db.query(User)
             .filter(User.conjunto_id == cid, User.username == username)

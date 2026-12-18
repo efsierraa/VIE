@@ -282,7 +282,7 @@ def _agregar_whatsapp_habilitado() -> None:
             conn.exec_driver_sql(
                 f"ALTER TABLE conjuntos ADD COLUMN whatsapp_habilitado BOOLEAN DEFAULT {falso} NOT NULL"
             )
-    except OperationalError:
+    except SQLAlchemyError:
         # Otro worker agregó la columna entre la inspección y el ALTER.
         if "whatsapp_habilitado" not in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
             raise
@@ -301,7 +301,7 @@ def _agregar_email_habilitado() -> None:
             conn.exec_driver_sql(
                 f"ALTER TABLE conjuntos ADD COLUMN email_habilitado BOOLEAN DEFAULT {verdadero} NOT NULL"
             )
-    except OperationalError:
+    except SQLAlchemyError:
         # Otro worker agregó la columna entre la inspección y el ALTER.
         if "email_habilitado" not in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
             raise

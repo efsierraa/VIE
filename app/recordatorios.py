@@ -504,13 +504,14 @@ def _marcar(
 def _canal_habilitado(residente: User, canal: str, adaptador: Adaptador | None = None) -> bool:
     """Interruptor del conjunto + maestro global; apagado no reclama ni toca red.
 
-    Un conjunto ausente (dato corrupto) se trata como apagado. Los adaptadores
-    inyectados en pruebas no traen `habilitado_global` y se consideran activos."""
+    Un conjunto ausente (dato corrupto) mantiene el correo como antes y apaga
+    WhatsApp. Los adaptadores inyectados en pruebas no traen `habilitado_global`
+    y se consideran activos."""
     if adaptador is not None and not getattr(adaptador, "habilitado_global", True):
         return False
     conjunto = residente.conjunto
     if conjunto is None:
-        return False
+        return canal == CANAL_EMAIL
     if canal == CANAL_WHATSAPP:
         return bool(conjunto.whatsapp_habilitado)
     if canal == CANAL_EMAIL:

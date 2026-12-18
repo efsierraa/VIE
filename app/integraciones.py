@@ -289,6 +289,7 @@ def contexto_ui(db: Session, *, base_peticion: str | None = None) -> dict:
     public_url_efectiva, public_url_origen = resolver_url_publica(
         reg, base_peticion=base_peticion
     )
+    faltan_plantillas = twilio["modo"] == "produccion" and twilio["credenciales_ok"]
     return {
         "public_url": reg.public_url,
         "public_url_efectiva": public_url_efectiva,
@@ -303,6 +304,12 @@ def contexto_ui(db: Session, *, base_peticion: str | None = None) -> dict:
         "whatsapp_efectivo": bool(reg.whatsapp_maestro_habilitado and twilio["configurado"]),
         "smtp": smtp,
         "twilio": twilio,
+        "whatsapp_falta_plantilla_invitacion": bool(
+            faltan_plantillas and not reg.plantilla_invitacion_sid
+        ),
+        "whatsapp_falta_plantilla_paquete": bool(
+            faltan_plantillas and not reg.plantilla_paquete_sid
+        ),
         "actualizado_por": reg.actualizado_por,
         "actualizado_at": reg.actualizado_at,
     }
@@ -472,6 +479,9 @@ def importar_credenciales_heredadas(db: Session | None = None) -> bool:
             ):
                 log.warning("credenciales_heredadas_sin_clave: no se importaron")
             return False
+        # La importación es solo inicial: si la clave de cifrado cambia o falta,
+        # el panel pide reingresar las credenciales; no se reimportan variables
+        # heredadas sobre un cifrado existente para no resucitar valores viejos.
         cambiado = False
         if not reg.smtp_cifrado and hay_smtp:
             reg.smtp_cifrado = cifrar(smtp)

@@ -273,14 +273,19 @@ document.addEventListener("submit", async evento => {
     }
 
     if (form.dataset.accion === "smtp") {
+      const puerto = Number(datos.smtp_port);
+      if (!Number.isInteger(puerto) || puerto < 1 || puerto > 65535) {
+        alert("El puerto SMTP debe ser un número entre 1 y 65535.");
+        return;
+      }
       const cuerpo = {
         smtp_host: datos.smtp_host || "",
-        smtp_port: Number(datos.smtp_port || 0) || 587,
+        smtp_port: puerto,
         smtp_user: datos.smtp_user || "",
-        smtp_password: datos.smtp_password || "",
         smtp_from: datos.smtp_from || "",
         smtp_tls: Boolean(form.querySelector("input[name=smtp_tls]") && form.querySelector("input[name=smtp_tls]").checked),
       };
+      if (datos.smtp_password) cuerpo.smtp_password = datos.smtp_password;
       const maestro = form.querySelector("input[name=email_maestro_habilitado]");
       if (maestro && !maestro.disabled) cuerpo.email_maestro_habilitado = maestro.checked;
       await guardar("/api/plataforma/integraciones", "PATCH", cuerpo, "#integraciones");
@@ -363,12 +368,15 @@ document.addEventListener("click", async evento => {
   const origen = evento.target instanceof Element ? evento.target : null;
   const boton = origen ? origen.closest("button[data-probar-integracion]") : null;
   if (!boton || boton.disabled) return;
+  const etiquetasCanal = {email: "correo", whatsapp: "WhatsApp"};
   boton.disabled = true;
+  ocultarAviso("integraciones-aviso");
   try {
     const canal = boton.dataset.probarIntegracion;
     const respuesta = await pedir("/api/plataforma/integraciones/probar", "POST", {canal});
     if (!respuesta) return;
-    avisarEnPagina("integraciones-aviso", "Conexión de " + (canal === "email" ? "correo" : "WhatsApp") + " correcta.");
+    const etiqueta = etiquetasCanal[respuesta.canal || canal] || canal;
+    avisarEnPagina("integraciones-aviso", "Conexión de " + etiqueta + " correcta.");
   } finally {
     boton.disabled = false;
   }

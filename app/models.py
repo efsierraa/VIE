@@ -434,6 +434,8 @@ class FeedbackAttachment(Base):
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     feedback = relationship("Feedback", back_populates="attachments")
+
+
 class IntegrationSetting(Base):
     """Configuración global de mensajería (singleton id=1).
 

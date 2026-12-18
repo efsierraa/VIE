@@ -29,25 +29,39 @@ function ocultarEstadoInvitacion() {
   estado.textContent = "";
 }
 
-function datosInvitacion(respuesta) {
-  if (!respuesta || !rutaPropia(respuesta.invitacion_url)) return null;
-  const contacto = respuesta.contacto && typeof respuesta.contacto === "object"
-    ? {email: String(respuesta.contacto.email || ""), whatsapp: String(respuesta.contacto.whatsapp || "")}
+function normalizarInvitacion(datos) {
+  if (typeof datos === "string") datos = {ruta: datos};
+  if (!datos || typeof datos !== "object") return null;
+  const contacto = datos.contacto && typeof datos.contacto === "object"
+    ? {email: String(datos.contacto.email || ""), whatsapp: String(datos.contacto.whatsapp || "")}
     : {email: "", whatsapp: ""};
-  const conjunto = respuesta.conjunto && typeof respuesta.conjunto === "object"
-    ? {nombre: String(respuesta.conjunto.nombre || ""), codigo: String(respuesta.conjunto.codigo || "")}
+  const conjunto = datos.conjunto && typeof datos.conjunto === "object"
+    ? {nombre: String(datos.conjunto.nombre || ""), codigo: String(datos.conjunto.codigo || "")}
     : null;
-  const envio = respuesta.envio && typeof respuesta.envio === "object"
-    ? {estado: String(respuesta.envio.estado || ""), canal: respuesta.envio.canal || null, detalle: String(respuesta.envio.detalle || "")}
+  const envio = datos.envio && typeof datos.envio === "object"
+    ? {estado: String(datos.envio.estado || ""), canal: datos.envio.canal || null, detalle: String(datos.envio.detalle || "")}
     : {estado: "", canal: null, detalle: ""};
   return {
-    ruta: respuesta.invitacion_url,
-    url_publica: typeof respuesta.url_publica === "string" ? respuesta.url_publica : "",
+    ruta: typeof datos.ruta === "string" ? datos.ruta : "",
+    url_publica: typeof datos.url_publica === "string" ? datos.url_publica : "",
     contacto,
-    username: String(respuesta.username || ""),
+    username: String(datos.username || ""),
     conjunto,
     envio,
   };
+}
+
+function datosInvitacion(respuesta) {
+  if (!respuesta || typeof respuesta !== "object") return null;
+  const datos = normalizarInvitacion({
+    ruta: respuesta.invitacion_url,
+    url_publica: respuesta.url_publica,
+    contacto: respuesta.contacto,
+    username: respuesta.username,
+    conjunto: respuesta.conjunto,
+    envio: respuesta.envio,
+  });
+  return datos && rutaPropia(datos.ruta) ? datos : null;
 }
 
 function urlInvitacionAbsoluta(datos) {
@@ -70,18 +84,18 @@ function textoInvitacionManual(datos) {
 function textoEnvioInvitacion(envio) {
   if (!envio) return "";
   if (envio.estado === "enviado") {
-    return envio.canal === "email"
-      ? "Invitación enviada por correo."
-      : envio.canal === "whatsapp"
-        ? "Invitación enviada por WhatsApp."
-        : "Invitación enviada.";
+    const porCanal = {
+      email: "Invitación enviada por correo.",
+      whatsapp: "Invitación enviada por WhatsApp.",
+    };
+    return porCanal[envio.canal] || "Invitación enviada.";
   }
   const detalle = envio.detalle ? envio.detalle.replace(/[.]+$/, "") + ". " : "";
   return "No se envió automáticamente: " + detalle + "Usa el enlace manual.";
 }
 
 function mostrarInvitacion(datos) {
-  if (typeof datos === "string") datos = {ruta: datos, url_publica: "", contacto: {email: "", whatsapp: ""}, envio: {estado: ""}};
+  datos = normalizarInvitacion(datos);
   if (!datos || !rutaPropia(datos.ruta)) return false;
   const caja = document.getElementById("invitacion-box");
   const enlace = document.getElementById("invitacion-url");
@@ -111,10 +125,11 @@ function mostrarInvitacion(datos) {
   const envioTexto = textoEnvioInvitacion(datos.envio);
   const envioEl = document.getElementById("invitacion-envio");
   if (envioEl) {
-    const estadoEnvio = datos.envio && datos.envio.estado;
-    envioEl.className = estadoEnvio === "enviado"
-      ? "alert ok"
-      : (estadoEnvio === "error" ? "alert error" : "alert alerta");
+    const estadoEnvio = datos.envio.estado;
+    let claseEnvio = "alert alerta";
+    if (estadoEnvio === "enviado") claseEnvio = "alert ok";
+    else if (estadoEnvio === "error") claseEnvio = "alert error";
+    envioEl.className = claseEnvio;
     const avisoLocal = !datos.url_publica && location.protocol !== "https:"
       ? " El enlace manual usa una dirección local o HTTP; el destinatario debe poder abrirla."
       : "";
@@ -124,8 +139,9 @@ function mostrarInvitacion(datos) {
   const texto = textoInvitacionManual(datos);
   const wa = document.getElementById("compartir-whatsapp");
   if (wa) {
-    if (datos.contacto && datos.contacto.whatsapp) {
-      wa.href = "https://wa.me/" + encodeURIComponent(datos.contacto.whatsapp) + "?text=" + encodeURIComponent(texto);
+    const numero = String(datos.contacto.whatsapp || "").replace(/\D/g, "");
+    if (numero) {
+      wa.href = "https://wa.me/" + numero + "?text=" + encodeURIComponent(texto);
       wa.hidden = false;
     } else {
       wa.removeAttribute("href");
@@ -150,9 +166,8 @@ function olvidarPendiente() {
   try {
     sessionStorage.removeItem(CLAVE_INVITACION);
   } catch (error) {
-    return false;
+    // Sin sessionStorage no hay nada que limpiar.
   }
-  return true;
 }
 
 function hayPendiente() {
@@ -175,7 +190,7 @@ function leerPendiente() {
 }
 
 function entregarInvitacion(datos) {
-  const payload = typeof datos === "string" ? {ruta: datos, url_publica: "", contacto: {email: "", whatsapp: ""}, envio: {estado: ""}} : datos;
+  const payload = normalizarInvitacion(datos);
   if (!payload || !rutaPropia(payload.ruta)) {
     alert("No se recibió un enlace de invitación válido; genera uno nuevo.");
     return;
