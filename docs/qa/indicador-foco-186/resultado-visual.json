@@ -1,0 +1,120 @@
+{
+  "navegador": "Chromium headless",
+  "camaraSimulada": "canvas 640x480 con cuadro-038-48751783997.png; blur CSS 2.5px para amarillo y fondo plano para rojo",
+  "viewports": [
+    {
+      "nombre": "movil",
+      "viewport": [
+        390,
+        844
+      ],
+      "estados": {
+        "rojo": {
+          "texto": "Apunta al código",
+          "fondo": "rgb(183, 28, 28)",
+          "color": "rgb(255, 255, 255)",
+          "puntoFondo": "rgba(0, 0, 0, 0)",
+          "puntoRadio": "50%",
+          "marcoBorde": "2px solid rgba(255, 255, 255, 0.9)",
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false,
+          "pill": {
+            "left": 58.4,
+            "top": 465.5,
+            "width": 144.0,
+            "height": 26.3
+          }
+        },
+        "amarillo": {
+          "texto": "Sostén, acerca o aleja",
+          "fondo": "rgb(249, 168, 37)",
+          "color": "rgb(17, 17, 17)",
+          "puntoFondo": "rgb(17, 17, 17)",
+          "puntoRadio": "2px",
+          "marcoBorde": "3px dashed rgb(249, 168, 37)",
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false,
+          "pill": {
+            "left": 58.4,
+            "top": 465.5,
+            "width": 166.7,
+            "height": 26.3
+          }
+        },
+        "verde": {
+          "texto": "Mantén quieto",
+          "fondo": "rgb(27, 94, 32)",
+          "color": "rgb(255, 255, 255)",
+          "puntoFondo": "rgb(255, 255, 255)",
+          "puntoRadio": "50%",
+          "marcoBorde": "3px solid rgb(67, 160, 71)",
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false,
+          "pill": {
+            "left": 58.4,
+            "top": 465.5,
+            "width": 130.2,
+            "height": 26.3
+          }
+        }
+      }
+    },
+    {
+      "nombre": "escritorio",
+      "viewport": [
+        1100,
+        900
+      ],
+      "estados": {
+        "rojo": {
+          "texto": "Apunta al código",
+          "fondo": "rgb(183, 28, 28)",
+          "color": "rgb(255, 255, 255)",
+          "puntoFondo": "rgba(0, 0, 0, 0)",
+          "puntoRadio": "50%",
+          "marcoBorde": "2px solid rgba(255, 255, 255, 0.9)",
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false,
+          "pill": {
+            "left": 406.4,
+            "top": 280.9,
+            "width": 144.0,
+            "height": 26.3
+          }
+        },
+        "amarillo": {
+          "texto": "Sostén, acerca o aleja",
+          "fondo": "rgb(249, 168, 37)",
+          "color": "rgb(17, 17, 17)",
+          "puntoFondo": "rgb(17, 17, 17)",
+          "puntoRadio": "2px",
+          "marcoBorde": "3px dashed rgb(249, 168, 37)",
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false,
+          "pill": {
+            "left": 406.4,
+            "top": 280.9,
+            "width": 166.7,
+            "height": 26.3
+          }
+        },
+        "verde": {
+          "texto": "Mantén quieto",
+          "fondo": "rgb(27, 94, 32)",
+          "color": "rgb(255, 255, 255)",
+          "puntoFondo": "rgb(255, 255, 255)",
+          "puntoRadio": "50%",
+          "marcoBorde": "3px solid rgb(67, 160, 71)",
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false,
+          "pill": {
+            "left": 406.4,
+            "top": 280.9,
+            "width": 130.2,
+            "height": 26.3
+          }
+        }
+      }
+    }
+  ]
+}

@@ -12,7 +12,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from conftest import login
 
@@ -146,8 +146,11 @@ function pintarCodigo(destino, y) {
     for (let k = 0; k < modulo; k += 1) destino[y * ancho + inicio + k] = 20;
   }
 }
+function pintarBanda(destino, y0, y1) {
+  for (let y = y0; y <= y1; y += 1) pintarCodigo(destino, y);
+}
 const grises = crearFondo();
-pintarCodigo(grises, 210);
+pintarBanda(grises, 190, 300);
 global.__grises = grises;
 
 const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
@@ -392,174 +395,72 @@ const detector = {
 """
 
 
-SCRIPT_INDICADOR = r"""
+SCRIPT_FOCO_SECUENCIA = r"""
 global.window = {};
-function crearContexto(ancho, alto, grises) {
-  return {
-    imageSmoothingEnabled: false,
-    imageSmoothingQuality: "",
-    drawImage() {},
-    getImageData(x, y, w, h) {
-      const datos = new Uint8ClampedArray(w * h * 4);
-      for (let fy = 0; fy < h; fy += 1) {
-        const origen = ((y + fy) * ancho + x);
-        const destino = fy * w * 4;
-        for (let fx = 0; fx < w; fx += 1) {
-          const valor = grises ? grises[origen + fx] : 245;
-          const i = destino + fx * 4;
-          datos[i] = valor;
-          datos[i + 1] = valor;
-          datos[i + 2] = valor;
-          datos[i + 3] = 255;
-        }
-      }
-      return { width: w, height: h, data: datos };
-    },
-  };
-}
+const fs = require("fs");
+const datos = JSON.parse(fs.readFileSync(0, "utf8"));
+const frames = datos.frames.map((f) => ({
+  ...f,
+  bytes: Uint8Array.from(Buffer.from(f.b64, "base64")),
+}));
+if (!frames.length) throw new Error("sin fotogramas");
+let actual = frames[0];
+const W = actual.w;
+const H = actual.h;
 function crearLienzo() {
+  let ctx = null;
   const lienzo = {
     width: 0,
     height: 0,
     getContext() {
-      return crearContexto(lienzo.width, lienzo.height, global.__grises);
+      if (!ctx) ctx = crearContexto();
+      return ctx;
     },
   };
   return lienzo;
 }
+function crearContexto() {
+  return {
+    imageSmoothingEnabled: true,
+    imageSmoothingQuality: "high",
+    drawImage() {},
+    getImageData(x, y, w, h) {
+      const out = new Uint8ClampedArray(w * h * 4);
+      const frame = actual.bytes;
+      for (let fy = 0; fy < h; fy += 1) {
+        const src = (y + fy) * W + x;
+        for (let fx = 0; fx < w; fx += 1) {
+          const v = frame[src + fx];
+          const i = (fy * w + fx) * 4;
+          out[i] = v; out[i + 1] = v; out[i + 2] = v; out[i + 3] = 255;
+        }
+      }
+      return { width: w, height: h, data: out };
+    },
+  };
+}
 global.document = { createElement() { return crearLienzo(); } };
 require("./app/static/js/escaneo_barras.js");
-const patron = PATRON;
-const ancho = 800;
-const alto = 600;
-const modulo = 3;
-const silencio = 14;
-const anchoCodigo = (patron.length + silencio * 2) * modulo;
-const inicioX = Math.floor((ancho - anchoCodigo) / 2);
-const grises = new Uint8Array(ancho * alto).fill(170);
-for (let y = 180; y < 300; y += 1) {
-  for (let x = 10; x < ancho - 10; x += 1) grises[y * ancho + x] = 235;
-}
-for (let i = 0; i < patron.length; i += 1) {
-  if (patron[i] !== "1") continue;
-  const inicio = inicioX + (silencio + i) * modulo;
-  for (let k = 0; k < modulo; k += 1) grises[210 * ancho + inicio + k] = 20;
-}
-global.__grises = grises;
-const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
+const video = { videoWidth: W, videoHeight: H, width: W, height: H, readyState: 4, closest() { return null; } };
 (async () => {
-  let reloj = 100000;
+  let reloj = 1000000;
   Date.now = () => reloj;
-  const lector = window.EscaneoBarras.crearLector({ video, detector: null });
-  const pasos = [];
-  async function paso(nombre) {
-    const r = await lector.detectar();
-    pasos.push({
-      nombre,
-      confirmando: r.confirmando,
-      valor: r.valor,
-      calidad: r.calidad,
-      estable: r.estable,
-      estado: lector.diagnostico().estadoIndicador,
-    });
-    reloj += 150;
-  }
-  await paso("inicio");
-  await paso("estable");
-  const respaldo = new Uint8Array(grises);
-  grises.fill(245);
-  await paso("perdida150");
-  await paso("perdida300");
-  await paso("perdida450");
-  grises.set(respaldo);
-  lector.liberar();
-  process.stdout.write(JSON.stringify({ pasos }));
-})();
-"""
-
-
-SCRIPT_CALIDAD_MODELO = r"""
-global.window = {};
-const ancho = 640;
-const alto = 480;
-let contexto = null;
-const lienzo = {
-  width: 0,
-  height: 0,
-  getContext() {
-    if (!contexto) {
-      contexto = {
-        imageSmoothingEnabled: false,
-        imageSmoothingQuality: "",
-        drawImage() {},
-        getImageData(x, y, w, h) {
-          const datos = new Uint8ClampedArray(w * h * 4);
-          for (let i = 0; i < datos.length; i += 4) {
-            datos[i] = 240;
-            datos[i + 1] = 240;
-            datos[i + 2] = 240;
-            datos[i + 3] = 255;
-          }
-          return { width: w, height: h, data: datos };
-        },
-      };
+  const lector = window.EscaneoBarras.crearLector({ video, detector: null, validarTexto: () => false });
+  const out = [];
+  for (const paso of datos.pasos) {
+    const frame = frames.find((f) => f.name === paso.frame);
+    if (!frame) throw new Error("fotograma desconocido: " + paso.frame);
+    actual = frame;
+    for (let i = 0; i < paso.ticks; i += 1) {
+      const r = await lector.detectar();
+      out.push({ frame: paso.frame, estado: r.estadoFoco, enfoque: r.enfoque, valor: r.valor });
+      reloj += 150;
     }
-    return contexto;
-  },
-};
-global.document = { createElement() { return lienzo; } };
-require("./app/static/js/escaneo_barras.js");
-let residActual = 0.06;
-window.RestauracionBarras = {
-  restauracionIaActiva: () => true,
-  cargarModelos: async () => [{ red: {} }],
-  procesarCuadro() {},
-  crearRestauradorMultiple() {
-    return { cargarPerfil() { return { candidatos: [] }; } };
-  },
-  crearRestaurador() {
-    return { cargarPerfil() { return { candidatos: [] }; } };
-  },
-  reducirCuadroGris(gris, W, H) {
-    return { datos: gris, ancho: W, alto: H };
-  },
-  puntajeFilas() { return [240]; },
-  perfilDeBanda() { return new Float32Array(640); },
-  restaurarPerfil() { return new Float32Array(640); },
-  decodificarPerfilGram() {
-    return { texto: "JTC000282490061", costo: 1, resid: residActual, N: 200 };
-  },
-  decodificarLongitudAutomatica() { return null; },
-};
-const video = { videoWidth: ancho, videoHeight: alto, readyState: 4 };
-(async () => {
-  let reloj = 2000000;
-  Date.now = () => reloj;
-  const lectorDebil = window.EscaneoBarras.crearLector({ video, detector: null });
-  const debil = [];
-  residActual = 0.06;
-  for (let t = 0; t < 6; t += 1) {
-    const r = await lectorDebil.detectar();
-    debil.push({ confirmando: r.confirmando, valor: r.valor, calidad: r.calidad });
-    reloj += 150;
   }
-  lectorDebil.liberar();
-
-  reloj = 3000000;
-  residActual = 0.04;
-  const lectorFuerte = window.EscaneoBarras.crearLector({ video, detector: null });
-  const fuerte = [];
-  for (let t = 0; t < 7; t += 1) {
-    const r = await lectorFuerte.detectar();
-    fuerte.push({ confirmando: r.confirmando, valor: r.valor, calidad: r.calidad });
-    if (t === 2) residActual = 0.08;
-    reloj += 150;
-  }
-  lectorFuerte.liberar();
-  process.stdout.write(JSON.stringify({ debil, fuerte }));
+  lector.liberar();
+  process.stdout.write(JSON.stringify(out));
 })();
 """
-
 
 SCRIPT_RESTAURACION_IA_DESHABILITADA = r"""
 global.window = {};
@@ -725,7 +626,7 @@ const video = { videoWidth: W, videoHeight: H, width: W, height: H, readyState: 
   for (let t = 0; t < datos.maxTicks; t += 1) {
     ticks += 1;
     const r = await lector.detectar();
-    if (r.confirmando) verdes += 1;
+    if (r.estadoFoco === "verde") verdes += 1;
     if (r.valor) { valor = r.valor; break; }
     reloj += 150;
   }
@@ -754,6 +655,31 @@ def leer_fotograma(ruta, libre=False, max_ticks=24):
     return json.loads(r.stdout)
 
 
+def simular_foco(fotogramas, pasos):
+    serializados = []
+    for nombre, imagen in fotogramas.items():
+        if not isinstance(imagen, Image.Image):
+            imagen = Image.open(imagen)
+        imagen = imagen.convert("L")
+        serializados.append({
+            "name": nombre,
+            "w": imagen.width,
+            "h": imagen.height,
+            "b64": base64.b64encode(imagen.tobytes()).decode("ascii"),
+        })
+    r = subprocess.run(
+        ["node", "-e", SCRIPT_FOCO_SECUENCIA],
+        input=json.dumps({"frames": serializados, "pasos": pasos}),
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+REAL = RAIZ / "datasets/escaneo-guias/real/muestras"
+CUADRO_VERDE = REAL / "cuadro-038-48751783997.png"
+CUADRO_AMARILLO = REAL / "v10-cuadro-520-JTC000282490061.png"
 QA_WEBCAM = RAIZ / "docs/qa/escaneo-webcam-167"
 
 
@@ -843,25 +769,25 @@ def test_lector_confirma_code128_tras_dos_cuadros_y_conserva_resolucion():
     assert datos["crudo"] == "GUIA-CRUDO"
     assert datos["primero"]["valor"] is None
     assert datos["primero"]["motivo"] == "sin-lectura"
-    # El primer cuadro aún no tiene estabilidad de escena; el verde entra en
-    # cuanto la escena se aquieta y la calidad de la lectura supera el umbral.
-    assert datos["primero"]["confirmando"] is False
-    assert datos["primero"]["calidad"] > 0.9
+    # El primer cuadro queda en rojo mientras el semáforo confirma el foco; el
+    # verde aparece en la vuelta siguiente, antes de entregar la guía.
+    assert datos["primero"]["estadoFoco"] == "rojo"
+    assert datos["primero"]["enfoque"] > 2
     assert datos["espera"]["valor"] is None
-    assert datos["espera"]["confirmando"] is True
+    assert datos["espera"]["estadoFoco"] == "verde"
     assert datos["espera"]["motivo"] == "sin-lectura"
     assert datos["segundo"]["valor"] == "JTC000282490061"
     assert datos["segundo"]["motivo"] == "lectura"
-    assert datos["segundo"]["confirmando"] is False
+    assert datos["segundo"]["estadoFoco"] == "rojo"
     assert datos["directoPrimero"]["valor"] is None
-    assert datos["directoPrimero"]["confirmando"] is False
+    assert datos["directoPrimero"]["estadoFoco"] == "rojo"
     assert datos["directoSegundo"]["valor"] == "JTC000282490061"
     assert datos["perdidaPrimero"]["valor"] is None
-    assert datos["perdidaPrimero"]["confirmando"] is False
+    assert datos["perdidaPrimero"]["estadoFoco"] == "rojo"
     assert datos["perdidaSegundo"]["valor"] is None
-    assert datos["perdidaSegundo"]["confirmando"] is False
+    assert datos["perdidaSegundo"]["estadoFoco"] == "rojo"
     assert datos["perdidaTercero"]["valor"] == "JTC000282490061"
-    assert datos["perdidaTercero"]["confirmando"] is False
+    assert datos["perdidaTercero"]["estadoFoco"] == "rojo"
     assert datos["promediados"] >= 2
     assert datos["creaciones"] == 4  # el crudo no crea canvas; sí los cuatro lectores Code128
     assert datos["ancho"] == 800
@@ -908,47 +834,73 @@ def test_liberar_durante_deteccion_cancela_sin_error():
         "ejecutado": False,
         "error": None,
         "motivo": "cancelado",
-        "confirmando": False,
+        "estadoFoco": "rojo",
+        "enfoque": 0,
         "calidad": 0,
     }
     assert datos["canvasListo"] is False
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
-def test_indicador_verde_sostiene_histéresis_y_cae_con_el_movimiento():
-    script = SCRIPT_INDICADOR.replace("PATRON", json.dumps(PATRON_GUIA))
-    r = subprocess.run(["node", "-e", script], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
-    pasos = {p["nombre"]: p for p in json.loads(r.stdout)["pasos"]}
-    assert pasos["inicio"]["confirmando"] is False
-    assert pasos["estable"]["confirmando"] is True
-    assert pasos["estable"]["calidad"] > 0.9
-    assert pasos["estable"]["estado"] == "verde"
-    assert pasos["perdida150"]["confirmando"] is True
-    assert pasos["perdida300"]["confirmando"] is True
-    assert pasos["perdida450"]["confirmando"] is False
-    assert pasos["perdida450"]["estado"] == "rojo"
-    assert all(p["valor"] is None for p in pasos.values())
+def test_semaforo_de_foco_clasifica_tres_estados_con_histeresis():
+    base = Image.open(CUADRO_VERDE).convert("L")
+    amarillo = Image.open(CUADRO_AMARILLO).convert("L")
+    vacio = Image.new("L", base.size, 210)
+    datos = simular_foco(
+        {"verde": base, "amarillo": amarillo, "vacio": vacio},
+        [
+            {"frame": "vacio", "ticks": 2},
+            {"frame": "verde", "ticks": 2},
+            {"frame": "vacio", "ticks": 3},
+            {"frame": "amarillo", "ticks": 2},
+            {"frame": "vacio", "ticks": 2},
+        ],
+    )
+    assert [d["estado"] for d in datos] == [
+        "rojo", "rojo",
+        "rojo", "verde",
+        "rojo", "rojo", "rojo",
+        "rojo", "amarillo",
+        "rojo", "rojo",
+    ]
+    # El verde y el amarillo aparecen sin una lectura del decodificador.
+    assert all(d["valor"] is None for d in datos)
+    assert datos[3]["enfoque"] > 2
+    assert 0.8 <= datos[8]["enfoque"] < 2
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
-def test_indicador_verde_usa_la_calidad_del_modelo_de_restauracion():
-    r = subprocess.run(["node", "-e", SCRIPT_CALIDAD_MODELO], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
-    datos = json.loads(r.stdout)
-    # Con residuo 0,06 la lectura queda por debajo del umbral de entrada:
-    # el indicador nunca se pone verde, aunque el modelo devuelva un texto.
-    assert all(not t["confirmando"] for t in datos["debil"])
-    assert all(t["valor"] is None for t in datos["debil"])
-    # Con residuo 0,04 el verde entra y se sostiene al perder la lectura;
-    # al volver a un residuo fuera de rango (0,08) el verde cae solo, sin entregar nada.
-    fuerte = datos["fuerte"]
-    assert fuerte[1]["confirmando"] is True
-    assert fuerte[1]["calidad"] > 0.5
-    assert fuerte[2]["confirmando"] is True
-    assert any(t["confirmando"] for t in fuerte[3:])
-    assert fuerte[-1]["confirmando"] is False
-    assert all(t["valor"] is None for t in fuerte)
+def test_semaforo_de_foco_es_alcanzable_y_responde_al_desenfoque():
+    base = Image.open(CUADRO_VERDE).convert("L")
+    fotogramas = {
+        "nitido": base,
+        "borroso": base.filter(ImageFilter.GaussianBlur(2.5)),
+        "muy_borroso": base.filter(ImageFilter.GaussianBlur(5.0)),
+        "vacio": Image.new("L", base.size, 210),
+    }
+    datos = simular_foco(
+        fotogramas,
+        [
+            {"frame": "nitido", "ticks": 2},
+            {"frame": "borroso", "ticks": 2},
+            {"frame": "muy_borroso", "ticks": 2},
+            {"frame": "vacio", "ticks": 2},
+        ],
+    )
+    assert [d["estado"] for d in datos] == [
+        "rojo", "verde",
+        "verde", "amarillo",
+        "amarillo", "rojo",
+        "rojo", "rojo",
+    ]
+    for ruta in (
+        QA_WEBCAM / "webcam-720p-cerca-48751783997.jpg",
+        QA_WEBCAM / "webcam-1080p-media-48751783997.jpg",
+        QA_WEBCAM / "webcam-720p-cerca-JTC000282490061.jpg",
+    ):
+        imagen = Image.open(ruta).convert("L")
+        salida = simular_foco({"camara": imagen}, [{"frame": "camara", "ticks": 2}])
+        assert [d["estado"] for d in salida] == ["rojo", "verde"], ruta.name
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
@@ -975,8 +927,11 @@ def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):
     assert 'id="indicador-guia"' in page
     assert 'data-estado="inactivo"' in page
     assert 'id="indicador-guia-texto"' in page
+    assert "El indicador empieza en rojo" in page
     js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
     assert "Apunta al código" in js
+    assert "Sostén, acerca o aleja" in js
+    assert "Mantén quieto" in js
     assert "EscaneoBarras.crearLector" in js
     assert "lector.detectar()" in js
     assert "guiaLector.liberar()" in js

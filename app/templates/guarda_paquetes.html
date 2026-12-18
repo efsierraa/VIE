@@ -23,7 +23,7 @@
   <div class="camara-contenedor">
     <div id="vista-camara-guia" class="camara-vista" data-estado="inactivo">
       <div id="reader-guia" class="reader"></div>
-      <span id="indicador-guia" class="camara-indicador hidden" data-estado="inactivo" role="status" aria-live="polite">
+      <span id="indicador-guia" class="camara-indicador hidden" data-estado="inactivo" role="status" aria-live="polite" aria-atomic="true">
         <span class="camara-indicador-punto" aria-hidden="true"></span>
         <span id="indicador-guia-texto"></span>
       </span>
@@ -31,7 +31,7 @@
     <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
     {{ zoom_camara() }}
   </div>
-  {% set ayuda_guia = "Pon el código dentro del recuadro y mantén la etiqueta quieta. Cuando el recuadro se ponga verde, espera a que termine la lectura. Si el código se ve borroso, acerca o aleja la etiqueta, o usa el zoom de la cámara. Si aun así no se lee, digita la guía y pulsa Continuar." %}
+  {% set ayuda_guia = "Pon el código dentro del recuadro. El indicador empieza en rojo; pasa a amarillo cuando el código está a la vista pero borroso o movido (sostén la etiqueta y acércala o aléjala, o usa el zoom) y a verde cuando está enfocado (mantén la etiqueta quieta hasta que termine la lectura). Si aun así no se lee, digita la guía y pulsa Continuar." %}
   <p class="hint" id="pkg-guia-ayuda" data-texto-ayuda="{{ ayuda_guia }}" aria-live="polite">{{ ayuda_guia }}</p>
   <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
   <div id="escaner-acciones" class="hidden">

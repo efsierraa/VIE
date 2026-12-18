@@ -104,8 +104,19 @@ let guiaIniciando = false;
 const indicadorGuia = document.getElementById("indicador-guia");
 const indicadorGuiaTexto = document.getElementById("indicador-guia-texto");
 const vistaCamaraGuia = document.getElementById("vista-camara-guia");
-const TEXTOS_INDICADOR_GUIA = { rojo: "Apunta al código", verde: "Mantén quieto" };
+const TEXTOS_INDICADOR_GUIA = {
+  rojo: "Apunta al código",
+  amarillo: "Sostén, acerca o aleja",
+  verde: "Mantén quieto",
+};
 const MOTIVO_LECTOR_OCUPADO = "ocupado";
+
+function estadoVisibleGuia(resultado, guiaMostrada) {
+  if (guiaMostrada) return null;
+  if (!resultado.ejecutado || resultado.valor || resultado.motivo === "error") return "rojo";
+  const foco = resultado.estadoFoco;
+  return Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_GUIA, foco) ? foco : "rojo";
+}
 
 function escribirEstadoIndicador(estado) {
   if (indicadorGuia && indicadorGuia.dataset.estado !== estado) indicadorGuia.dataset.estado = estado;
@@ -438,19 +449,14 @@ function iniciarBucleGuia(video, detector) {
       errorMejoraMostrado = false;
       restaurarAyudaGuia();
     }
-    if (resultado.valor) {
-      // Si el lector entrega un valor inválido, la cámara sigue abierta y el
-      // indicador vuelve a rojo; si se muestra, mostrarOpcionesGuia la detiene.
-      if (!mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})) fijarIndicadorGuia("rojo");
-    } else if (resultado.ejecutado) {
-      // `confirmando` ya incluye calidad, estabilidad de escena e histéresis;
-      // `resultado.estable` queda solo como diagnóstico del cuadro actual.
-      const confirmando = resultado.motivo === "sin-lectura" && resultado.confirmando === true;
-      fijarIndicadorGuia(confirmando ? "verde" : "rojo");
-    } else if (resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
-      // Una vuelta ocupada conserva el estado para no parpadear durante el
-      // sostenimiento; una cancelada o inválida vuelve a rojo.
-      fijarIndicadorGuia("rojo");
+    const guiaMostrada = Boolean(
+      resultado.valor && mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})
+    );
+    if (resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
+      // Una vuelta cancelada, un valor inválido o un error dejan el semáforo
+      // en rojo; una vuelta ocupada conserva el estado.
+      const estadoVisible = estadoVisibleGuia(resultado, guiaMostrada);
+      if (estadoVisible) fijarIndicadorGuia(estadoVisible);
     }
     if (guiaLector === lector) programar();
   }
