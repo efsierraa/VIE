@@ -322,6 +322,12 @@ conjunto, credenciales heredadas y diagnóstico— está en
 [docs/integraciones.md](docs/integraciones.md). Los costos, sandbox, producción y
 verificación de Twilio están en [docs/whatsapp-twilio.md](docs/whatsapp-twilio.md).
 
+El plan gratuito de Render bloquea la salida a los puertos SMTP `25`, `465` y `587`: con él
+el correo no puede conectar con Gmail ni otro servidor, y las invitaciones usan el enlace
+manual. Gmail sirve como SMTP gratis con verificación en dos pasos, contraseña de
+aplicación y un límite de alrededor de 500 destinatarios por día. Requisitos y alternativas
+en [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
+
 ## Organizaciones y conjuntos
 
 Una instalación puede servir a varias organizaciones, y cada organización tiene uno o
@@ -447,7 +453,8 @@ Abre `http://127.0.0.1:8000`.
 
 La mensajería se configura desde `/plataforma → Integraciones de mensajes`. Las variables
 `VIE_SMTP_*` y `VIE_WHATSAPP_*` solo se importan una vez al arrancar si la base aún no tiene
-credenciales; la guía completa está en [docs/integraciones.md](docs/integraciones.md).
+credenciales; la guía completa está en [docs/integraciones.md](docs/integraciones.md). En
+planes gratuitos de Render los puertos SMTP `25`, `465` y `587` están bloqueados.
 
 ## Demo desde el celular
 
@@ -546,6 +553,14 @@ La base de datos va en **Neon** (Postgres gratuito permanente).
 
 También puedes usar el botón:
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)
+
+> **Correo SMTP en el plan gratuito.** Render bloquea la salida a los puertos `25`, `465` y
+> `587` en servicios web gratuitos. `Probar conexión` y los envíos SMTP fallan con
+> `OSError: error de red` aunque Gmail esté bien configurado; las invitaciones quedan
+> disponibles como enlace manual. Para correo automático, sube el servicio a un plan pagado
+> de Render (permite `465` y `587`) o integra un proveedor por API HTTPS, que hoy no está
+> implementado. Requisitos de Gmail y alternativas en
+> [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
 
 ### Paso 3 — Crear el superadministrador
 
