@@ -1,9 +1,9 @@
 {
   "navegador": "Chromium headless",
-  "camaraSimulada": "canvas 640x480 con cuadro-038-48751783997.png; blur CSS 2.5px para amarillo y fondo plano para rojo",
+  "cámaraSimulada": "canvas 640x480 con cuadro-038-48751783997.png; blur CSS 2.5px para amarillo y fondo plano para rojo",
   "viewports": [
     {
-      "nombre": "movil",
+      "nombre": "móvil",
       "viewport": [
         390,
         844
@@ -16,14 +16,14 @@
           "puntoFondo": "rgba(0, 0, 0, 0)",
           "puntoRadio": "50%",
           "marcoBorde": "2px solid rgba(255, 255, 255, 0.9)",
-          "pildora": {
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false,
+          "píldora": {
             "x": 58.4,
             "y": 465.5,
             "ancho": 144.0,
             "alto": 26.3
-          },
-          "seSolapaConZoom": false,
-          "seSolapaConCerrar": false
+          }
         },
         "amarillo": {
           "texto": "Acerca y sostén",
@@ -32,14 +32,14 @@
           "puntoFondo": "rgb(17, 17, 17)",
           "puntoRadio": "2px",
           "marcoBorde": "3px dashed rgb(249, 168, 37)",
-          "pildora": {
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false,
+          "píldora": {
             "x": 58.4,
             "y": 465.5,
             "ancho": 132.5,
             "alto": 26.3
-          },
-          "seSolapaConZoom": false,
-          "seSolapaConCerrar": false
+          }
         },
         "verde": {
           "texto": "Mantén quieto",
@@ -48,14 +48,14 @@
           "puntoFondo": "rgb(255, 255, 255)",
           "puntoRadio": "50%",
           "marcoBorde": "3px solid rgb(67, 160, 71)",
-          "pildora": {
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false,
+          "píldora": {
             "x": 58.4,
             "y": 465.5,
             "ancho": 130.2,
             "alto": 26.3
-          },
-          "seSolapaConZoom": false,
-          "seSolapaConCerrar": false
+          }
         }
       }
     },
@@ -73,14 +73,14 @@
           "puntoFondo": "rgba(0, 0, 0, 0)",
           "puntoRadio": "50%",
           "marcoBorde": "2px solid rgba(255, 255, 255, 0.9)",
-          "pildora": {
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false,
+          "píldora": {
             "x": 406.4,
             "y": 280.9,
             "ancho": 144.0,
             "alto": 26.3
-          },
-          "seSolapaConZoom": false,
-          "seSolapaConCerrar": false
+          }
         },
         "amarillo": {
           "texto": "Acerca y sostén",
@@ -89,14 +89,14 @@
           "puntoFondo": "rgb(17, 17, 17)",
           "puntoRadio": "2px",
           "marcoBorde": "3px dashed rgb(249, 168, 37)",
-          "pildora": {
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false,
+          "píldora": {
             "x": 406.4,
             "y": 280.9,
             "ancho": 132.5,
             "alto": 26.3
-          },
-          "seSolapaConZoom": false,
-          "seSolapaConCerrar": false
+          }
         },
         "verde": {
           "texto": "Mantén quieto",
@@ -105,14 +105,14 @@
           "puntoFondo": "rgb(255, 255, 255)",
           "puntoRadio": "50%",
           "marcoBorde": "3px solid rgb(67, 160, 71)",
-          "pildora": {
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false,
+          "píldora": {
             "x": 406.4,
             "y": 280.9,
             "ancho": 130.2,
             "alto": 26.3
-          },
-          "seSolapaConZoom": false,
-          "seSolapaConCerrar": false
+          }
         }
       }
     }

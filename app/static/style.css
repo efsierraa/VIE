@@ -593,7 +593,7 @@ td small { color: var(--gris-texto); }
 #reader-guia:not(:empty)::after {
   content: ""; position: absolute; inset: var(--marco-guia-y) var(--marco-guia-x); border: 2px solid rgba(255, 255, 255, 0.9);
   border-radius: 8px; pointer-events: none; z-index: 3;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, border-width 0.15s ease;
 }
 .camara-vista[data-estado="verde"] #reader-guia:not(:empty)::after {
   border: 3px solid var(--verde-marco);
@@ -1479,5 +1479,5 @@ a.github:hover { background: #000; }
 
 @media (max-width: 560px) {
   /* Mientras la ayuda pasa por la franja inferior derecha, no queda bajo el FAB. */
-  #pkg-guia-ayuda { padding-right: calc(var(--fab-alto) + var(--fab-hueco) + var(--fab-margen)); }
+  #pkg-guia-ayuda { padding-right: calc(var(--fab-alto) + var(--fab-margen)); }
 }

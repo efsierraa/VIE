@@ -105,6 +105,8 @@
   // esperar a que el decodificador lea: las barras verticales de un código
   // producen transiciones horizontales alternantes repetidas en muchas filas.
   // La compuerta de cobertura vertical separa barras de texto, ruido y paño.
+  // Valores calibrados sobre las muestras reales y variantes de
+  // docs/qa/indicador-foco-186/simulacion.json.
   const FOCO = Object.freeze({
     anchoCanonico: 640,
     gradienteRacha: 2.5,
@@ -138,32 +140,7 @@
     return hist.length - 1;
   }
 
-  function medirFoco(gris, ancho, alto, memoria = null) {
-    if (!gris || !ancho || !alto) return FOCO_VACIO;
-    const roiX0 = Math.max(0, Math.floor(ancho * ROI_MARCO.x));
-    const roiY0 = Math.max(0, Math.floor(alto * ROI_MARCO.y));
-    const roiX1 = Math.min(ancho, Math.floor(ancho * (ROI_MARCO.x + ROI_MARCO.ancho)));
-    const roiY1 = Math.min(alto, Math.floor(alto * (ROI_MARCO.y + ROI_MARCO.alto)));
-    const anchoRoi = roiX1 - roiX0;
-    const altoRoi = roiY1 - roiY0;
-    if (anchoRoi < 2 || altoRoi < 2) return FOCO_VACIO;
-    const escala = FOCO.anchoCanonico / ancho;
-    const rw = Math.max(2, Math.round(anchoRoi * escala));
-    const rh = Math.max(2, Math.round(altoRoi * escala));
-    const memo = memoria || {};
-    if (!memo.roi || memo.ancho !== ancho || memo.alto !== alto || memo.rw !== rw || memo.rh !== rh) {
-      memo.ancho = ancho;
-      memo.alto = alto;
-      memo.rw = rw;
-      memo.rh = rh;
-      memo.roi = new Uint8Array(rw * rh);
-      memo.hist = new Uint32Array(256);
-      // Cada fila tiene como máximo rw - 1 transiciones (0..rw-1); las filas
-      // del ROI (`rh`) son la cantidad de muestras que caen en esos bins.
-      memo.histTransiciones = new Uint32Array(Math.max(2, rw));
-    }
-    const roi = memo.roi;
-    const hist = memo.hist;
+  function muestrearRoiFoco(gris, ancho, alto, roi, hist, roiX0, roiY0, anchoRoi, altoRoi, rw, rh) {
     hist.fill(0);
     const pasoX = anchoRoi / rw;
     const pasoY = altoRoi / rh;
@@ -177,36 +154,34 @@
           hist[valor] += 1;
         }
       }
-    } else {
-      for (let y = 0; y < rh; y += 1) {
-        const fy = roiY0 + (y + 0.5) * pasoY - 0.5;
-        const y0 = Math.max(0, Math.min(alto - 1, Math.floor(fy)));
-        const y1 = Math.min(alto - 1, y0 + 1);
-        const ty = Math.max(0, Math.min(1, fy - y0));
-        const destino = y * rw;
-        for (let x = 0; x < rw; x += 1) {
-          const fx = roiX0 + (x + 0.5) * pasoX - 0.5;
-          const x0 = Math.max(0, Math.min(ancho - 1, Math.floor(fx)));
-          const x1 = Math.min(ancho - 1, x0 + 1);
-          const tx = Math.max(0, Math.min(1, fx - x0));
-          const p00 = gris[y0 * ancho + x0];
-          const p10 = gris[y0 * ancho + x1];
-          const p01 = gris[y1 * ancho + x0];
-          const p11 = gris[y1 * ancho + x1];
-          const arriba = p00 + (p10 - p00) * tx;
-          const abajo = p01 + (p11 - p01) * tx;
-          const valor = Math.round(arriba + (abajo - arriba) * ty);
-          roi[destino + x] = valor;
-          hist[valor] += 1;
-        }
+      return;
+    }
+    for (let y = 0; y < rh; y += 1) {
+      const fy = roiY0 + (y + 0.5) * pasoY - 0.5;
+      const y0 = Math.max(0, Math.min(alto - 1, Math.floor(fy)));
+      const y1 = Math.min(alto - 1, y0 + 1);
+      const ty = Math.max(0, Math.min(1, fy - y0));
+      const destino = y * rw;
+      for (let x = 0; x < rw; x += 1) {
+        const fx = roiX0 + (x + 0.5) * pasoX - 0.5;
+        const x0 = Math.max(0, Math.min(ancho - 1, Math.floor(fx)));
+        const x1 = Math.min(ancho - 1, x0 + 1);
+        const tx = Math.max(0, Math.min(1, fx - x0));
+        const p00 = gris[y0 * ancho + x0];
+        const p10 = gris[y0 * ancho + x1];
+        const p01 = gris[y1 * ancho + x0];
+        const p11 = gris[y1 * ancho + x1];
+        const arriba = p00 + (p10 - p00) * tx;
+        const abajo = p01 + (p11 - p01) * tx;
+        const valor = Math.round(arriba + (abajo - arriba) * ty);
+        roi[destino + x] = valor;
+        hist[valor] += 1;
       }
     }
-    const total = rw * rh;
-    const p5 = percentilHistograma(hist, total, 0.05);
-    const p95 = percentilHistograma(hist, total, 0.95);
-    const contraste = p95 - p5;
+  }
+
+  function transicionesFoco(roi, rw, rh, contraste, histTransiciones) {
     const umbral = Math.max(FOCO.gradienteRacha, FOCO.factorContraste * contraste);
-    const histTransiciones = memo.histTransiciones;
     histTransiciones.fill(0);
     for (let y = 0; y < rh; y += 1) {
       const base = y * rw;
@@ -222,19 +197,18 @@
           signo = -1;
         }
       }
-      const indice = Math.min(transiciones, histTransiciones.length - 1);
-      histTransiciones[indice] += 1;
+      histTransiciones[Math.min(transiciones, histTransiciones.length - 1)] += 1;
     }
     const objetivoFilas = Math.max(1, Math.floor(rh * 0.75) + 1);
-    let acumuladoFilas = 0;
-    let transiciones = histTransiciones.length - 1;
+    let acumulado = 0;
     for (let i = 0; i < histTransiciones.length; i += 1) {
-      acumuladoFilas += histTransiciones[i];
-      if (acumuladoFilas >= objetivoFilas) {
-        transiciones = i;
-        break;
-      }
+      acumulado += histTransiciones[i];
+      if (acumulado >= objetivoFilas) return i;
     }
+    return histTransiciones.length - 1;
+  }
+
+  function rachasFoco(roi, rw, rh, salida) {
     let columnasConRacha = 0;
     let sumaGradiente = 0;
     let cuentaGradiente = 0;
@@ -279,14 +253,56 @@
       }
       if (maximo >= FOCO.rachaMinima) columnasConRacha += 1;
     }
-    const cobertura = columnas > 0 ? columnasConRacha / columnas : 0;
-    const gradiente = cuentaGradiente > 0 ? sumaGradiente / cuentaGradiente : 0;
+    salida.cobertura = columnas > 0 ? columnasConRacha / columnas : 0;
+    salida.gradiente = cuentaGradiente > 0 ? sumaGradiente / cuentaGradiente : 0;
+  }
+
+  function medirFoco(gris, ancho, alto, memoria = null) {
+    if (!gris || !Number.isInteger(ancho) || !Number.isInteger(alto) || ancho < 2 || alto < 2) {
+      return FOCO_VACIO;
+    }
+    if (typeof gris.length !== "number" || gris.length < ancho * alto) return FOCO_VACIO;
+    const roiX0 = Math.max(0, Math.floor(ancho * ROI_MARCO.x));
+    const roiY0 = Math.max(0, Math.floor(alto * ROI_MARCO.y));
+    const roiX1 = Math.min(ancho, Math.floor(ancho * (ROI_MARCO.x + ROI_MARCO.ancho)));
+    const roiY1 = Math.min(alto, Math.floor(alto * (ROI_MARCO.y + ROI_MARCO.alto)));
+    const anchoRoi = roiX1 - roiX0;
+    const altoRoi = roiY1 - roiY0;
+    if (anchoRoi < 2 || altoRoi < 2) return FOCO_VACIO;
+    const escala = Math.min(1, FOCO.anchoCanonico / ancho);
+    const rw = Math.max(2, Math.min(anchoRoi, Math.round(anchoRoi * escala)));
+    const rh = Math.max(2, Math.min(altoRoi, Math.round(altoRoi * escala)));
+    const memo = memoria || {};
+    if (!memo.roi || memo.ancho !== ancho || memo.alto !== alto || memo.rw !== rw || memo.rh !== rh) {
+      memo.ancho = ancho;
+      memo.alto = alto;
+      memo.rw = rw;
+      memo.rh = rh;
+      memo.roi = new Uint8Array(rw * rh);
+      memo.hist = new Uint32Array(256);
+      // Con rw columnas hay como máximo rw - 2 transiciones por fila; las rh
+      // filas se acumulan como muestras en los bins 0..rw-2.
+      memo.histTransiciones = new Uint32Array(Math.max(2, rw - 1));
+      memo.rachas = { cobertura: 0, gradiente: 0 };
+    }
+    const roi = memo.roi;
+    muestrearRoiFoco(gris, ancho, alto, roi, memo.hist, roiX0, roiY0, anchoRoi, altoRoi, rw, rh);
+    const total = rw * rh;
+    const p5 = percentilHistograma(memo.hist, total, 0.05);
+    const p95 = percentilHistograma(memo.hist, total, 0.95);
+    const contraste = p95 - p5;
+    const transiciones = transicionesFoco(roi, rw, rh, contraste, memo.histTransiciones);
+    rachasFoco(roi, rw, rh, memo.rachas);
+    const cobertura = memo.rachas.cobertura;
+    const gradiente = memo.rachas.gradiente;
     const puerta = contraste >= FOCO.contrasteMinimo && cobertura >= FOCO.coberturaMinima;
     const puntaje = puerta ? (transiciones * gradiente) / Math.max(contraste, 1) : 0;
     return { puntaje, puerta, contraste, cobertura, transiciones, gradiente };
   }
 
   function clasificarFoco(puntaje, puerta) {
+    // Guarda defensiva para llamadores externos de utilidades: un puntaje no
+    // finito o una compuerta cerrada nunca salen del rojo.
     if (!puerta || !Number.isFinite(puntaje) || puntaje < FOCO.amarillo) return "rojo";
     if (puntaje >= FOCO.verde) return "verde";
     return "amarillo";
@@ -1375,7 +1391,6 @@
       if (estado.canvas && estado.contexto && estado.ancho === dimensiones.ancho && estado.alto === dimensiones.alto) {
         return true;
       }
-      const mismasDimensiones = estado.ancho === dimensiones.ancho && estado.alto === dimensiones.alto;
       if (!estado.canvas) estado.canvas = document.createElement("canvas");
       estado.canvas.width = dimensiones.ancho;
       estado.canvas.height = dimensiones.alto;
@@ -1402,7 +1417,7 @@
       estado.cuadrosPromedio = 0;
       estado.establePrevio = false;
       estado.ultimoZoom = 0;
-      if (!mismasDimensiones) reiniciarFoco();
+      reiniciarFoco();
       estado.linea = new Float32Array(largoMayor);
       estado.lineaRealce = new Float32Array(largoMayor);
       estado.lineaEnfocada = new Float32Array(largoMayor);
@@ -1868,6 +1883,8 @@
       respuesta.valor = crudo;
       respuesta.error = null;
       respuesta.motivo = "lectura";
+      // La lectura cierra el visor; reiniciar evita publicar un verde obsoleto
+      // si el llamador mantiene la cámara abierta para mostrar un error.
       reiniciarFoco();
       publicarFoco(respuesta);
       return respuesta;
@@ -1921,6 +1938,7 @@
       respuesta.valor = candidato.texto;
       respuesta.motivo = "lectura";
       respuesta.calidad = candidato.calidad;
+      // La lectura cierra el visor; reiniciar evita publicar un verde obsoleto.
       reiniciarFoco();
       publicarFoco(respuesta);
       return true;
@@ -1950,6 +1968,7 @@
       try {
         if (!videoListo()) {
           respuesta.motivo = "video-no-listo";
+          reiniciarFoco();
           publicarFoco(respuesta);
           return respuesta;
         }
@@ -1977,6 +1996,7 @@
             respuesta.error = estado.ultimoError;
             respuesta.motivo = "error";
           }
+          reiniciarFoco();
           publicarFoco(respuesta);
           return respuesta;
         }
@@ -2050,12 +2070,13 @@
           respuesta.motivo = "error";
         }
         return respuesta;
-      } catch (err) {
+        } catch (err) {
         estado.candidato = null;
         soltarCuadro();
         registrarError(err);
         respuesta.error = estado.ultimoError;
         respuesta.motivo = "error";
+        reiniciarFoco();
         publicarFoco(respuesta);
         return respuesta;
       } finally {

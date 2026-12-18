@@ -446,9 +446,13 @@ function iniciarBucleGuia(video, detector) {
       resultado.valor && mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})
     );
     if (!guiaMostrada && resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
-      // Un valor inválido deja el semáforo en rojo; sin valor, manda el estado
-      // de foco del marco. Una vuelta ocupada conserva el estado.
-      fijarIndicadorGuia(resultado.valor ? "rojo" : (resultado.estadoFoco || "rojo"));
+      // Una vuelta cancelada o un valor inválido dejan el semáforo en rojo;
+      // sin valor, manda el estado de foco del marco. Una vuelta ocupada
+      // conserva el estado.
+      const estadoVisible = !resultado.ejecutado || resultado.valor
+        ? "rojo"
+        : (resultado.estadoFoco || "rojo");
+      fijarIndicadorGuia(estadoVisible);
     }
     if (guiaLector === lector) programar();
   }
