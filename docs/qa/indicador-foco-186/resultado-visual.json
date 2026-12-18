@@ -1,9 +1,9 @@
 {
   "navegador": "Chromium headless",
-  "cámaraSimulada": "canvas 640x480 con cuadro-038-48751783997.png; blur CSS 2.5px para amarillo y fondo plano para rojo",
+  "camaraSimulada": "canvas 640x480 con cuadro-038-48751783997.png; blur CSS 2.5px para amarillo y fondo plano para rojo",
   "viewports": [
     {
-      "nombre": "móvil",
+      "nombre": "movil",
       "viewport": [
         390,
         844
@@ -18,15 +18,15 @@
           "marcoBorde": "2px solid rgba(255, 255, 255, 0.9)",
           "seSolapaConZoom": false,
           "seSolapaConCerrar": false,
-          "píldora": {
-            "x": 58.4,
-            "y": 465.5,
-            "ancho": 144.0,
-            "alto": 26.3
+          "pill": {
+            "left": 58.4,
+            "top": 465.5,
+            "width": 144.0,
+            "height": 26.3
           }
         },
         "amarillo": {
-          "texto": "Acerca y sostén",
+          "texto": "Sostén, acerca o aleja",
           "fondo": "rgb(249, 168, 37)",
           "color": "rgb(17, 17, 17)",
           "puntoFondo": "rgb(17, 17, 17)",
@@ -34,11 +34,11 @@
           "marcoBorde": "3px dashed rgb(249, 168, 37)",
           "seSolapaConZoom": false,
           "seSolapaConCerrar": false,
-          "píldora": {
-            "x": 58.4,
-            "y": 465.5,
-            "ancho": 132.5,
-            "alto": 26.3
+          "pill": {
+            "left": 58.4,
+            "top": 465.5,
+            "width": 166.7,
+            "height": 26.3
           }
         },
         "verde": {
@@ -50,11 +50,11 @@
           "marcoBorde": "3px solid rgb(67, 160, 71)",
           "seSolapaConZoom": false,
           "seSolapaConCerrar": false,
-          "píldora": {
-            "x": 58.4,
-            "y": 465.5,
-            "ancho": 130.2,
-            "alto": 26.3
+          "pill": {
+            "left": 58.4,
+            "top": 465.5,
+            "width": 130.2,
+            "height": 26.3
           }
         }
       }
@@ -75,15 +75,15 @@
           "marcoBorde": "2px solid rgba(255, 255, 255, 0.9)",
           "seSolapaConZoom": false,
           "seSolapaConCerrar": false,
-          "píldora": {
-            "x": 406.4,
-            "y": 280.9,
-            "ancho": 144.0,
-            "alto": 26.3
+          "pill": {
+            "left": 406.4,
+            "top": 280.9,
+            "width": 144.0,
+            "height": 26.3
           }
         },
         "amarillo": {
-          "texto": "Acerca y sostén",
+          "texto": "Sostén, acerca o aleja",
           "fondo": "rgb(249, 168, 37)",
           "color": "rgb(17, 17, 17)",
           "puntoFondo": "rgb(17, 17, 17)",
@@ -91,11 +91,11 @@
           "marcoBorde": "3px dashed rgb(249, 168, 37)",
           "seSolapaConZoom": false,
           "seSolapaConCerrar": false,
-          "píldora": {
-            "x": 406.4,
-            "y": 280.9,
-            "ancho": 132.5,
-            "alto": 26.3
+          "pill": {
+            "left": 406.4,
+            "top": 280.9,
+            "width": 166.7,
+            "height": 26.3
           }
         },
         "verde": {
@@ -107,11 +107,11 @@
           "marcoBorde": "3px solid rgb(67, 160, 71)",
           "seSolapaConZoom": false,
           "seSolapaConCerrar": false,
-          "píldora": {
-            "x": 406.4,
-            "y": 280.9,
-            "ancho": 130.2,
-            "alto": 26.3
+          "pill": {
+            "left": 406.4,
+            "top": 280.9,
+            "width": 130.2,
+            "height": 26.3
           }
         }
       }

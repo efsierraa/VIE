@@ -930,7 +930,7 @@ def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):
     assert "El indicador empieza en rojo" in page
     js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
     assert "Apunta al código" in js
-    assert "Acerca y sostén" in js
+    assert "Sostén, acerca o aleja" in js
     assert "Mantén quieto" in js
     assert "EscaneoBarras.crearLector" in js
     assert "lector.detectar()" in js

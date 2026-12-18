@@ -135,7 +135,7 @@ distintos. Si esa restauración se desactiva en **Configuración de cámara**, n
 descargan los modelos ni se ejecuta la red; el lector sigue usando Code128 y las pasadas
 de imagen. En el visor, un semáforo encima del marco indica el foco de la imagen antes
 de que el lector entregue la guía: rojo con «Apunta al código» cuando no reconoce un
-código en el marco, amarillo con «Acerca y sostén» cuando el código está a la vista pero
+código en el marco, amarillo con «Sostén, acerca o aleja» cuando el código está a la vista pero
 aún se ve borroso o movido, y verde con «Mantén quieto» cuando las barras están enfocadas;
 el recuadro también cambia a amarillo discontinuo o verde. El semáforo mide la imagen
 del marco (transiciones horizontales de las barras y coherencia vertical), no depende de

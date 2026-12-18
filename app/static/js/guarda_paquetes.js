@@ -106,7 +106,7 @@ const indicadorGuiaTexto = document.getElementById("indicador-guia-texto");
 const vistaCamaraGuia = document.getElementById("vista-camara-guia");
 const TEXTOS_INDICADOR_GUIA = {
   rojo: "Apunta al código",
-  amarillo: "Acerca y sostén",
+  amarillo: "Sostén, acerca o aleja",
   verde: "Mantén quieto",
 };
 const MOTIVO_LECTOR_OCUPADO = "ocupado";
@@ -449,7 +449,7 @@ function iniciarBucleGuia(video, detector) {
       // Una vuelta cancelada o un valor inválido dejan el semáforo en rojo;
       // sin valor, manda el estado de foco del marco. Una vuelta ocupada
       // conserva el estado.
-      const estadoVisible = !resultado.ejecutado || resultado.valor
+      const estadoVisible = (!resultado.ejecutado || resultado.valor)
         ? "rojo"
         : (resultado.estadoFoco || "rojo");
       fijarIndicadorGuia(estadoVisible);

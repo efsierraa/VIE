@@ -21,7 +21,7 @@ El semáforo nuevo mide el foco de la imagen del marco:
 
 - **Rojo, «Apunta al código»**: no hay un código reconocible en el marco o la imagen no
   tiene contraste suficiente.
-- **Amarillo, «Acerca y sostén»**: hay barras de código en el marco, pero la nitidez aún
+- **Amarillo, «Sostén, acerca o aleja»**: hay barras de código en el marco, pero la nitidez aún
   no alcanza el óptimo.
 - **Verde, «Mantén quieto»**: las barras están enfocadas; el guardia sostiene la etiqueta
   mientras se cumplen los `600 ms` de confirmación.
@@ -123,10 +123,10 @@ Medidas completas en [`resultado-visual.json`](resultado-visual.json). Resumen:
 | Estado | Texto | Fondo / texto | Punto y marco | Contraste texto/fondo |
 |---|---|---|---|---:|
 | Rojo | «Apunta al código» | `#b71c1c` / `#ffffff` | Anillo hueco; marco blanco de 2 px | 6,57:1 |
-| Amarillo | «Acerca y sostén» | `#f9a825` / `#111111` | Cuadrado oscuro; marco ámbar discontinuo de 3 px | 9,58:1 |
+| Amarillo | «Sostén, acerca o aleja» | `#f9a825` / `#111111` | Cuadrado oscuro; marco ámbar discontinuo de 3 px | 9,58:1 |
 | Verde | «Mantén quieto» | `#1b5e20` / `#ffffff` | Punto blanco con pulso; marco verde de 3 px | 7,87:1 |
 
-En ambos viewports la píldora mide entre `130,2` y `144,0` px de ancho y `26,3` px de
+En ambos viewports la píldora mide entre `130,2` y `166,7` px de ancho y `26,3` px de
 alto (`390×844`: `x=58,4`, `y=465,5`; `1100×900`: `x=406,4`, `y=280,9`). No se solapa
 con el botón ✕ ni con la píldora de zoom en ninguno de los tres estados.
 
@@ -135,7 +135,7 @@ Capturas de la app real:
 | Archivo | Estado |
 |---|---|
 | [`rojo-390.png`](rojo-390.png) | Móvil, cámara abierta sin código, «Apunta al código» |
-| [`amarillo-390.png`](amarillo-390.png) | Móvil, código desenfocado, «Acerca y sostén» y marco discontinuo |
+| [`amarillo-390.png`](amarillo-390.png) | Móvil, código desenfocado, «Sostén, acerca o aleja» y marco discontinuo |
 | [`verde-390.png`](verde-390.png) | Móvil, código enfocado, «Mantén quieto» y marco verde |
 | [`rojo-1100.png`](rojo-1100.png) | Escritorio, cámara abierta sin código |
 | [`amarillo-1100.png`](amarillo-1100.png) | Escritorio, código desenfocado |

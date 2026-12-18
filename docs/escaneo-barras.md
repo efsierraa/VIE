@@ -77,7 +77,7 @@ el recuadro del visor también cambia de estilo:
 | Estado | Texto | Señal visual | Qué significa |
 |---|---|---|---|
 | **Rojo** | «Apunta al código» | Fondo `#b71c1c`, texto blanco y punto hueco; marco blanco de 2 px | No hay un código reconocible en el marco, o la imagen no tiene contraste suficiente. |
-| **Amarillo** | «Acerca y sostén» | Fondo `#f9a825`, texto `#111111`, punto cuadrado oscuro; marco ámbar discontinuo de 3 px | Hay barras de código en el marco, pero se ven borrosas o movidas: falta nitidez o la etiqueta no está quieta. |
+| **Amarillo** | «Sostén, acerca o aleja» | Fondo `#f9a825`, texto `#111111`, punto cuadrado oscuro; marco ámbar discontinuo de 3 px | Hay barras de código en el marco, pero se ven borrosas o movidas: falta nitidez o la etiqueta no está quieta. |
 | **Verde** | «Mantén quieto» | Fondo `#1b5e20`, texto blanco, punto blanco con pulso; marco verde de 3 px | El código está enfocado y estable; el guardia sostiene la etiqueta mientras se cumplen los `600 ms` de confirmación. |
 
 El semáforo no depende de una lectura previa: el verde aparece en cuanto la imagen del
