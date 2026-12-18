@@ -2,7 +2,7 @@
 y control de ediciones (qué cambió, quién y cuándo)."""
 from datetime import timedelta
 
-from conftest import login
+from conftest import crear_cuenta_activa, login
 from sqlalchemy import text
 
 from app.database import SessionLocal
@@ -86,12 +86,7 @@ def test_guarda_no_edita_lo_ajeno(client):
     visit = _visita_manual(client, "Ajeno", "Otro")
 
     # otro guarda lo intenta
-    login(client, "admin1")
-    r = client.post(
-        "/api/users",
-        json={"nombres": "Guarda Dos", "apellidos": "Noche", "username": "guarda2", "password": "clave123", "role": "guarda"},
-    )
-    assert r.status_code == 200
+    crear_cuenta_activa("guarda2", nombres="Guarda Dos", apellidos="Noche", role="guarda")
     login(client, "guarda2")
     r = client.patch(
         f"/api/visits/{visit['uuid']}/editar",

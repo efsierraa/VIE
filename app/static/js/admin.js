@@ -29,22 +29,69 @@ if (roleSelect && aptFields) {
   toggleApt();
 }
 
+function bloquearBoton(btn) {
+  if (!btn) return;
+  btn.disabled = true;
+  btn.setAttribute("aria-busy", "true");
+}
+
+function liberarBoton(btn) {
+  if (!btn) return;
+  btn.disabled = false;
+  btn.removeAttribute("aria-busy");
+}
+
 if (form) {
   form.addEventListener("submit", async e => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(form).entries());
-    const r = await fetch("/api/users", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
-    const j = await leerJson(r);
-    if (r.ok && j.ok) {
-      // validar_usuario() del backend normaliza a minúsculas; replicarlo evita
-      // perder la fila si el formulario llegara con mayúsculas.
-      const usuario = String(data.username || "").trim().toLowerCase();
-      recordarDestinoCuenta(usuario);
-      recordarAviso(usuario ? "Cuenta creada: " + usuario + "." : "Cuenta creada.");
-      location.reload();
-    } else alert(j.detail || "Error creando la cuenta");
+    if (!String(data.email || "").trim() && !String(data.celular || "").trim()) {
+      alert("Indica al menos un correo o un celular con WhatsApp: sin contacto no se puede enviar la invitación.");
+      return;
+    }
+    if (typeof hayPendiente === "function" && hayPendiente() && !confirm(AVISO_ENLACE_PENDIENTE)) return;
+    const boton = form.querySelector("button[type=submit]");
+    bloquearBoton(boton);
+    try {
+      const r = await fetch("/api/users", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+      const j = await leerJson(r);
+      if (r.ok && j.ok) {
+        if (typeof procesarInvitacion === "function") {
+          procesarInvitacion(j, "La cuenta quedó pendiente, pero no se recibió el enlace. Genera una nueva invitación.");
+        } else {
+          const usuario = String(data.username || "").trim().toLowerCase();
+          recordarDestinoCuenta(usuario);
+          recordarAviso(usuario ? "Cuenta creada: " + usuario + "." : "Cuenta creada.");
+          location.reload();
+        }
+      } else alert(j.detail || "Error creando la cuenta");
+    } finally {
+      liberarBoton(boton);
+    }
   });
 }
+
+document.querySelectorAll("[data-reenviar-invitacion]").forEach(btn => btn.addEventListener("click", async e => {
+  e.preventDefault();
+  if (typeof hayPendiente === "function" && hayPendiente() && !confirm(AVISO_ENLACE_PENDIENTE)) return;
+  if (!confirm("Se invalida el enlace anterior y se genera uno nuevo. ¿Continuar?")) return;
+  bloquearBoton(btn);
+  try {
+    const r = await fetch("/api/users/" + btn.dataset.reenviarInvitacion + "/invitacion", {method: "POST"});
+    const j = await leerJson(r);
+    if (!r.ok || !j.ok) {
+      alert(j.detail || "Error regenerando la invitación");
+      return;
+    }
+    if (typeof procesarInvitacion === "function") {
+      procesarInvitacion(j, "La invitación se regeneró, pero no se recibió el enlace. Vuelve a intentarlo.");
+    } else {
+      alert("La invitación se regeneró, pero no se recibió el enlace. Vuelve a intentarlo.");
+    }
+  } finally {
+    liberarBoton(btn);
+  }
+}));
 
 // Edición de cuentas: nombres, celular, correo, torre y apto (el usuario y el rol no se tocan)
 const editCuentaCard = document.getElementById("edit-cuenta-card");
@@ -169,30 +216,33 @@ if (csvForm) {
   });
 }
 
-// Interruptor del canal WhatsApp del conjunto (dashboard de administración).
-const whatsappToggle = document.getElementById("whatsapp-toggle");
-if (whatsappToggle) {
-  whatsappToggle.addEventListener("change", async () => {
-    const habilitado = whatsappToggle.checked;
-    whatsappToggle.disabled = true;
+// Interruptores de canal del conjunto (dashboard de administración).
+function configurarToggleCanal(input, url, nombre) {
+  if (!input) return;
+  input.addEventListener("change", async () => {
+    const habilitado = input.checked;
+    input.disabled = true;
     try {
-      const r = await fetch("/api/admin/whatsapp", {
+      const r = await fetch(url, {
         method: "PATCH",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({habilitado}),
       });
       const j = await leerJson(r);
       if (!r.ok || !j.ok || typeof j.habilitado !== "boolean") {
-        whatsappToggle.checked = !habilitado;
-        alert(j.detail || "No se pudo guardar el interruptor de WhatsApp");
+        input.checked = !habilitado;
+        alert(j.detail || "No se pudo guardar el interruptor de " + nombre);
         return;
       }
-      whatsappToggle.checked = j.habilitado;
+      input.checked = j.habilitado;
     } catch (error) {
-      whatsappToggle.checked = !habilitado;
-      alert("Error de red al guardar el interruptor de WhatsApp");
+      input.checked = !habilitado;
+      alert("Error de red al guardar el interruptor de " + nombre);
     } finally {
-      whatsappToggle.disabled = false;
+      input.disabled = false;
     }
   });
 }
+
+configurarToggleCanal(document.getElementById("whatsapp-toggle"), "/api/admin/whatsapp", "WhatsApp");
+configurarToggleCanal(document.getElementById("email-toggle"), "/api/admin/email", "correo");

@@ -1,29 +1,21 @@
 """Administración edita cuentas (nombres, celular, torre, apto) con control de
 ediciones, y la lista de cuentas tiene buscador y paginación."""
-from conftest import login
+from conftest import crear_cuenta_activa, login
 
 from app.database import SessionLocal
 from app.models import EditLog, User
 
 
 def _cuenta(client) -> int:
-    db = SessionLocal()
-    existente = db.query(User).filter(User.username == "cuentaedit").first()
-    if existente:
-        uid = existente.id
-        db.close()
-        login(client, "admin1")  # el fixture client es nuevo por test: siempre iniciar sesión
-        return uid
-    db.close()
-    login(client, "admin1")
-    r = client.post(
-        "/api/users",
-        json={"nombres": "Cuenta", "apellidos": "Editable", "username": "cuentaedit", "password": "clave123", "role": "residente", "tower": "7", "apartment": "701"},
+    uid = crear_cuenta_activa(
+        "cuentaedit",
+        nombres="Cuenta",
+        apellidos="Editable",
+        role="residente",
+        tower="7",
+        apartment="701",
     )
-    assert r.status_code == 200
-    db = SessionLocal()
-    uid = db.query(User).filter(User.username == "cuentaedit").first().id
-    db.close()
+    login(client, "admin1")
     return uid
 
 
@@ -213,8 +205,8 @@ def test_usuario_snake_case(client):
                 "nombres": "Cuenta",
                 "apellidos": "Snake",
                 "username": usuario,
-                "password": "clave123",
                 "role": "guarda",
+                "email": "snake@example.com",
             },
         )
 
@@ -223,11 +215,13 @@ def test_usuario_snake_case(client):
         assert r.status_code == 400, usuario
         assert "snake_case" in r.json()["detail"]
 
-    # las mayúsculas se normalizan a minúsculas
+    # las mayúsculas se normalizan a minúsculas y la cuenta nace pendiente
     r = alta("Cuenta_Snake")
     assert r.status_code == 200, r.text
+    assert r.json()["invitacion_url"].startswith("/invitacion/")
     with SessionLocal() as db:
         creada = db.query(User).filter(User.username == "cuenta_snake").first()
         assert creada is not None
+        assert creada.active is False
         uid = creada.id
     assert client.delete(f"/api/users/{uid}").status_code == 200

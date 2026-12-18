@@ -6,7 +6,9 @@ al terminar (primero los avisos, que referencian los paquetes).
 """
 import asyncio
 import io
+import json
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs
 from uuid import uuid4
@@ -17,10 +19,10 @@ from sqlalchemy.exc import IntegrityError
 
 from conftest import conjunto_test_id, login
 
-from app import recordatorios
+from app import integraciones, recordatorios
 from app.auth import hash_password
 from app.database import SessionLocal
-from app.models import Conjunto, EditLog, NotificationLog, Package, User
+from app.models import Conjunto, EditLog, IntegrationSetting, NotificationLog, Package, User
 
 FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 
@@ -96,6 +98,50 @@ def whatsapp_habilitado():
         conjunto = db.get(Conjunto, conjunto_test_id())
         conjunto.whatsapp_habilitado = anterior
         db.commit()
+
+
+@pytest.fixture
+def integracion_limpia(monkeypatch):
+    """Deja la configuración global sin credenciales y restaura la previa."""
+    monkeypatch.setenv("VIE_CREDENTIALS_KEY", "clave-recordatorios-prueba")
+    with SessionLocal() as db:
+        existente = db.get(IntegrationSetting, 1)
+        original = (
+            None
+            if existente is None
+            else {
+                columna.name: getattr(existente, columna.name)
+                for columna in IntegrationSetting.__table__.columns
+            }
+        )
+        reg = integraciones.obtener(db)
+        reg.public_url = ""
+        reg.email_maestro_habilitado = True
+        reg.smtp_cifrado = None
+        reg.smtp_heredado = False
+        reg.whatsapp_maestro_habilitado = False
+        reg.twilio_cifrado = None
+        reg.twilio_heredado = False
+        reg.whatsapp_modo = "sandbox"
+        reg.plantilla_invitacion_sid = ""
+        reg.plantilla_paquete_sid = ""
+        db.commit()
+    try:
+        yield
+    finally:
+        with SessionLocal() as db:
+            reg = db.get(IntegrationSetting, 1)
+            if original is None:
+                if reg is not None:
+                    db.delete(reg)
+                    db.commit()
+            else:
+                if reg is None:
+                    reg = IntegrationSetting(id=1)
+                    db.add(reg)
+                for campo, valor in original.items():
+                    setattr(reg, campo, valor)
+                db.commit()
 
 
 @pytest.fixture
@@ -506,10 +552,51 @@ def test_contacto_disponible_decide_el_canal(
         assert db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).count() == 0
 
 
-def test_sin_configuracion_es_modo_seco(monkeypatch, crear_residente, whatsapp_habilitado):
+def test_sin_configuracion_es_modo_seco(
+    monkeypatch, crear_residente, whatsapp_habilitado, integracion_limpia
+):
     uid = crear_residente(email="seco@example.com", celular="573001119999")
     pid, _ = _paquete(uid)
     reloj = Reloj(datetime(2026, 2, 4, 15, 0))
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+
+    def red_prohibida(*args, **kwargs):
+        raise AssertionError("el modo seco no debe abrir red")
+
+    monkeypatch.setattr(recordatorios.smtplib, "SMTP", red_prohibida)
+    monkeypatch.setattr(recordatorios, "urlopen", red_prohibida)
+    adaptadores = recordatorios.adaptadores_actuales()
+    email = adaptadores[recordatorios.CANAL_EMAIL]
+    whatsapp = adaptadores[recordatorios.CANAL_WHATSAPP]
+    assert not email.configurado
+    assert not whatsapp.configurado
+    assert email.habilitado_global is True  # el correo nace encendido
+    assert whatsapp.habilitado_global is False  # WhatsApp nace apagado
+
+    with SessionLocal() as db:
+        asyncio.run(recordatorios.enviar_a_residente(db, db.get(User, uid), ahora=reloj(), adaptadores=adaptadores))
+        filas = {
+            fila.canal: fila
+            for fila in db.query(NotificationLog).filter(NotificationLog.package_id == pid).all()
+        }
+        # El maestro de WhatsApp apagado ni siquiera reclama fila.
+        assert set(filas) == {recordatorios.CANAL_EMAIL}
+        assert filas[recordatorios.CANAL_EMAIL].estado == "seco"
+        assert filas[recordatorios.CANAL_EMAIL].error is None
+
+
+def test_ambos_canales_en_seco_si_maestros_estan_encendidos(
+    monkeypatch, crear_residente, whatsapp_habilitado, integracion_limpia
+):
+    with SessionLocal() as db:
+        reg = db.get(IntegrationSetting, 1)
+        reg.email_maestro_habilitado = True
+        reg.whatsapp_maestro_habilitado = True
+        db.commit()
+
+    uid = crear_residente(email="seco2@example.com", celular="573001118888")
+    pid, _ = _paquete(uid)
+    reloj = Reloj(datetime(2026, 2, 7, 15, 0))
     monkeypatch.setattr(recordatorios, "utcnow", reloj)
 
     def red_prohibida(*args, **kwargs):
@@ -524,6 +611,10 @@ def test_sin_configuracion_es_modo_seco(monkeypatch, crear_residente, whatsapp_h
     with SessionLocal() as db:
         asyncio.run(recordatorios.enviar_a_residente(db, db.get(User, uid), ahora=reloj(), adaptadores=adaptadores))
         filas = db.query(NotificationLog).filter(NotificationLog.package_id == pid).all()
+        assert {fila.canal for fila in filas} == {
+            recordatorios.CANAL_EMAIL,
+            recordatorios.CANAL_WHATSAPP,
+        }
         assert {fila.estado for fila in filas} == {"seco"}
         assert all(fila.error is None for fila in filas)
 
@@ -602,40 +693,59 @@ def test_fallo_de_red_no_rompe_el_registro(
         assert all(fila.error == "RuntimeError" for fila in filas)
 
 
-def test_whatsapp_apagado_no_crea_filas_ni_toca_la_red(monkeypatch, crear_residente):
+def test_whatsapp_apagado_no_crea_filas_ni_toca_la_red(
+    monkeypatch, crear_residente, integracion_limpia
+):
     """Con credenciales y adaptador real, apagado no envía, no registra y no abre red."""
+    with SessionLocal() as db:
+        integraciones.guardar_whatsapp(
+            db,
+            sid="AC123",
+            token="secreto",
+            remitente="+14155238886",
+            modo="sandbox",
+            plantilla_invitacion_sid="",
+            plantilla_paquete_sid="",
+            habilitado=True,
+            por="prueba",
+        )
     uid = crear_residente(email="apagado@example.com", celular="573001110001")
     pid, _ = _paquete(uid)
     reloj = Reloj(datetime(2026, 8, 1, 15, 0))
     monkeypatch.setattr(recordatorios, "utcnow", reloj)
-    monkeypatch.setenv("VIE_WHATSAPP_SID", "AC123")
-    monkeypatch.setenv("VIE_WHATSAPP_TOKEN", "secreto")
-    monkeypatch.setenv("VIE_WHATSAPP_FROM", "whatsapp:+14155238886")
 
     def red_prohibida(*args, **kwargs):
         raise AssertionError("el canal apagado no debe abrir red")
 
     monkeypatch.setattr(recordatorios, "urlopen", red_prohibida)
     email = AdaptadorFalso()
-    adaptadores = {
-        recordatorios.CANAL_EMAIL: email,
-        recordatorios.CANAL_WHATSAPP: recordatorios.AdaptadorWhatsApp.desde_entorno(),
-    }
-    assert adaptadores[recordatorios.CANAL_WHATSAPP].configurado
-
     with SessionLocal() as db:
         conjunto = db.get(Conjunto, conjunto_test_id())
+        anterior = conjunto.whatsapp_habilitado
         conjunto.whatsapp_habilitado = False
         db.commit()
-        asyncio.run(
-            recordatorios.enviar_a_residente(
-                db, db.get(User, uid), ahora=reloj(), adaptadores=adaptadores
+    try:
+        adaptadores = recordatorios.adaptadores_actuales()
+        adaptadores[recordatorios.CANAL_EMAIL] = email
+        whatsapp = adaptadores[recordatorios.CANAL_WHATSAPP]
+        assert whatsapp.configurado
+        assert whatsapp.habilitado_global
+
+        with SessionLocal() as db:
+            asyncio.run(
+                recordatorios.enviar_a_residente(
+                    db, db.get(User, uid), ahora=reloj(), adaptadores=adaptadores
+                )
             )
-        )
-        filas = db.query(NotificationLog).filter(NotificationLog.package_id == pid).all()
-        assert {fila.canal for fila in filas} == {recordatorios.CANAL_EMAIL}
-        assert all(fila.estado == "enviado" for fila in filas)
-    assert len(_envios_a(email, "apagado@example.com")) == 1
+            filas = db.query(NotificationLog).filter(NotificationLog.package_id == pid).all()
+            assert {fila.canal for fila in filas} == {recordatorios.CANAL_EMAIL}
+            assert all(fila.estado == "enviado" for fila in filas)
+        assert len(_envios_a(email, "apagado@example.com")) == 1
+    finally:
+        with SessionLocal() as db:
+            conjunto = db.get(Conjunto, conjunto_test_id())
+            conjunto.whatsapp_habilitado = anterior
+            db.commit()
 
 
 def test_whatsapp_encendido_envia_con_adaptador(monkeypatch, crear_residente, whatsapp_habilitado):
@@ -665,6 +775,131 @@ def test_whatsapp_encendido_envia_con_adaptador(monkeypatch, crear_residente, wh
         assert all(fila.estado == "enviado" for fila in filas)
     assert len(_envios_a(email, "encendido@example.com")) == 1
     assert len(_envios_a(whatsapp, "+573001110002")) == 1
+
+
+def test_whatsapp_produccion_sin_plantilla_no_abre_red_y_registra_error(
+    monkeypatch, crear_residente, whatsapp_habilitado
+):
+    uid = crear_residente(email="respaldo@example.com", celular="573001113333")
+    pid, _ = _paquete(uid)
+    reloj = Reloj(datetime(2026, 8, 3, 15, 0))
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+
+    def red_prohibida(*args, **kwargs):
+        raise AssertionError("sin plantilla no debe abrir red")
+
+    monkeypatch.setattr(recordatorios, "urlopen", red_prohibida)
+    email = AdaptadorFalso()
+    whatsapp = recordatorios.AdaptadorWhatsApp(
+        sid="AC123",
+        token="secreto",
+        remitente="+14155238886",
+        modo="produccion",
+        plantilla_paquete_sid="",
+    )
+    with SessionLocal() as db:
+        asyncio.run(
+            recordatorios.enviar_a_residente(
+                db,
+                db.get(User, uid),
+                ahora=reloj(),
+                adaptadores={
+                    recordatorios.CANAL_EMAIL: email,
+                    recordatorios.CANAL_WHATSAPP: whatsapp,
+                },
+            )
+        )
+        filas = {
+            fila.canal: fila
+            for fila in db.query(NotificationLog).filter(NotificationLog.package_id == pid).all()
+        }
+        assert filas[recordatorios.CANAL_WHATSAPP].estado == "error"
+        assert (
+            filas[recordatorios.CANAL_WHATSAPP].error
+            == "Plantilla de aviso de paquete no configurada"
+        )
+        assert filas[recordatorios.CANAL_EMAIL].estado == "enviado"
+    assert len(_envios_a(email, "respaldo@example.com")) == 1
+
+
+def test_whatsapp_produccion_con_plantilla_envia_content_sid_y_variables(monkeypatch):
+    capturado = {}
+
+    class Respuesta:
+        status = 201
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return b"{}"
+
+    def urlopen_falso(peticion, timeout=None):
+        capturado["url"] = peticion.full_url
+        capturado["datos"] = peticion.data
+        return Respuesta()
+
+    monkeypatch.setattr(recordatorios, "urlopen", urlopen_falso)
+    adaptador = recordatorios.AdaptadorWhatsApp(
+        sid="AC123",
+        token="secreto",
+        remitente="+14155238886",
+        modo="produccion",
+        plantilla_paquete_sid="HXpaquete",
+    )
+    paquete = SimpleNamespace(
+        short_code="NT1234", numero_guia="GUIA-NT1234", description="caja azul"
+    )
+    asyncio.run(
+        adaptador.enviar_paquete("+573001112233", "asunto", "texto", [paquete])
+    )
+
+    assert capturado["url"] == "https://api.twilio.com/2010-04-01/Accounts/AC123/Messages.json"
+    datos = parse_qs(capturado["datos"].decode("utf-8"))
+    assert datos["From"] == ["whatsapp:+14155238886"]
+    assert datos["To"] == ["whatsapp:+573001112233"]
+    assert datos["ContentSid"] == ["HXpaquete"]
+    assert "Body" not in datos
+    assert json.loads(datos["ContentVariables"][0]) == {
+        "1": "1",
+        "2": "Código NT1234 — guía GUIA-NT1234 — caja azul",
+    }
+
+
+def test_ambos_canales_disponibles_envian_cuando_corresponde(
+    monkeypatch, crear_residente, whatsapp_habilitado
+):
+    uid = crear_residente(email="ambos@example.com", celular="573001114444")
+    pid, _ = _paquete(uid)
+    reloj = Reloj(datetime(2026, 8, 4, 15, 0))
+    monkeypatch.setattr(recordatorios, "utcnow", reloj)
+    email, whatsapp = AdaptadorFalso(), AdaptadorFalso()
+    email.habilitado_global = True
+    whatsapp.habilitado_global = True
+
+    with SessionLocal() as db:
+        asyncio.run(
+            recordatorios.enviar_a_residente(
+                db,
+                db.get(User, uid),
+                ahora=reloj(),
+                adaptadores={
+                    recordatorios.CANAL_EMAIL: email,
+                    recordatorios.CANAL_WHATSAPP: whatsapp,
+                },
+            )
+        )
+        filas = db.query(NotificationLog).filter(NotificationLog.package_id == pid).all()
+        assert {fila.canal for fila in filas} == {
+            recordatorios.CANAL_EMAIL,
+            recordatorios.CANAL_WHATSAPP,
+        }
+        assert all(fila.estado == "enviado" for fila in filas)
+    assert len(_envios_a(email, "ambos@example.com")) == 1
+    assert len(_envios_a(whatsapp, "+573001114444")) == 1
 
 
 def test_email_en_mi_perfil(client, crear_residente):

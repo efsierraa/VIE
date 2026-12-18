@@ -20,14 +20,14 @@ def test_crear_cuenta_con_campos_largos_da_400_no_500(client):
     login(client, "admin1")
     r = client.post(
         "/api/users",
-        json={"nombres": "Ok", "apellidos": "Ok", "username": "u" * 51, "password": "clave12345", "role": "guarda"},
+        json={"nombres": "Ok", "apellidos": "Ok", "username": "u" * 51, "role": "guarda", "email": "u@example.com"},
     )
     assert r.status_code == 400
     assert "50 caracteres" in r.json()["detail"]
 
     r = client.post(
         "/api/users",
-        json={"nombres": "Ok", "apellidos": "Ok", "username": "torrelarga", "password": "clave12345", "role": "residente", "tower": "T" * 11, "apartment": "101"},
+        json={"nombres": "Ok", "apellidos": "Ok", "username": "torrelarga", "role": "residente", "tower": "T" * 11, "apartment": "101", "email": "torrelarga@example.com"},
     )
     assert r.status_code == 400
     assert "Torre" in r.json()["detail"]
@@ -106,15 +106,16 @@ def test_crear_cuenta_sin_columna_legado_full_name(client):
             "nombres": "Elena",
             "apellidos": "Oyola",
             "username": "eoyola",
-            "password": "clave12345",
             "role": "guarda",
             "celular": "573203912140",
         },
     )
     assert r.status_code == 200, r.text
+    assert r.json()["invitacion_url"].startswith("/invitacion/")
     with SessionLocal() as db:
         u = db.query(User).filter(User.username == "eoyola").first()
         assert u is not None
+        assert u.active is False
         assert u.nombres == "Elena"
         assert u.apellidos == "Oyola"
         assert u.full_name is None

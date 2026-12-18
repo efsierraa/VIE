@@ -332,7 +332,12 @@ def test_superadmin_crea_conjunto_e_invita_admin(esc):
 
         r = plataforma.post(
             f"/api/plataforma/conjuntos/{conjunto_id}/admins",
-            json={"nombres": "Nuevo", "apellidos": "Administrador", "username": f"nuevoadmin{sufijo}"},
+            json={
+                "nombres": "Nuevo",
+                "apellidos": "Administrador",
+                "username": f"nuevoadmin{sufijo}",
+                "email": f"nuevoadmin{sufijo}@example.com",
+            },
         )
         assert r.status_code == 200, r.text
         ruta = r.json()["invitacion_url"]
@@ -341,7 +346,12 @@ def test_superadmin_crea_conjunto_e_invita_admin(esc):
         # desactivar un admin pendiente revoca su enlace aunque active ya sea False
         r = plataforma.post(
             f"/api/plataforma/conjuntos/{conjunto_id}/admins",
-            json={"nombres": "Otro", "apellidos": "Pendiente", "username": f"pendiente{sufijo}"},
+            json={
+                "nombres": "Otro",
+                "apellidos": "Pendiente",
+                "username": f"pendiente{sufijo}",
+                "celular": "300 123 4567",
+            },
         )
         assert r.status_code == 200, r.text
         pendiente_id = r.json()["user"]["id"]

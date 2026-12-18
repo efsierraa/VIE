@@ -1,23 +1,18 @@
-from conftest import login
+from conftest import crear_cuenta_activa, login
 
 from app.database import SessionLocal
 from app.models import User
 
 
 def _crear(client, username, role="residente", tower="7", apartment="701"):
-    r = client.post(
-        "/api/users",
-        json={
-            "nombres": "Prueba",
-            "apellidos": "Nueva",
-            "username": username,
-            "password": "clave123",
-            "role": role,
-            "tower": tower,
-            "apartment": apartment,
-        },
+    return crear_cuenta_activa(
+        username,
+        nombres="Prueba",
+        apellidos="Nueva",
+        role=role,
+        tower=tower,
+        apartment=apartment,
     )
-    assert r.status_code == 200, r.json()
 
 
 def test_usuario_cambia_su_clave(client):

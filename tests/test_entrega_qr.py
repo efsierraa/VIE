@@ -3,7 +3,7 @@ residente registrado queda como metodo_entrega="qr" (exonera al celador ante
 disputa). El QR de un paquete de no registrado, el código digitado y la
 búsqueda quedan como alternativas. Regla en docs/entrega-qr.md."""
 import pytest
-from conftest import login
+from conftest import crear_cuenta_activa, login
 
 from app.database import SessionLocal
 from app.models import EditLog, Package, User
@@ -25,12 +25,15 @@ def _limpiar_huellas():
 def _paquete_residente(client, codigo: str) -> tuple[str, str]:
     """Crea residente fresco + su paquete en portería. Devuelve (uuid, username)."""
     username = f"qrres{codigo.lower()}"
-    login(client, "admin1")
-    r = client.post(
-        "/api/users",
-        json={"nombres": "Prueba", "apellidos": "Qr", "username": username, "password": "clave12345", "role": "residente", "tower": "8", "apartment": "802"},
+    crear_cuenta_activa(
+        username,
+        nombres="Prueba",
+        apellidos="Qr",
+        role="residente",
+        password="clave12345",
+        tower="8",
+        apartment="802",
     )
-    assert r.status_code == 200, r.text
     with SessionLocal() as db:
         r1 = db.query(User).filter(User.username == username).first()
         p = Package(conjunto_id=r1.conjunto_id, uuid=f"pkg-qr-{codigo}", short_code=codigo, resident_id=r1.id, description="caja qr", status="en_porteria", tower="8", apartment="802")

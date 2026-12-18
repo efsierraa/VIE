@@ -15,15 +15,27 @@
 </div>
 
 <section class="card">
-  <h2>Recordatorios de paquetes</h2>
+  <h2>Recordatorios y avisos</h2>
   <label class="switch" for="whatsapp-toggle">
-    <input type="checkbox" id="whatsapp-toggle" role="switch"{% if whatsapp_habilitado %} checked{% endif %}{% if not whatsapp_configurado %} disabled{% endif %}>
+    <input type="checkbox" id="whatsapp-toggle" role="switch" aria-describedby="ayuda-canales"{% if whatsapp_habilitado %} checked{% endif %}{% if not whatsapp_configurado or not whatsapp_maestro_habilitado %} disabled{% endif %}>
     <span class="switch-pista" aria-hidden="true"></span>
-    <span>Recordatorios por WhatsApp (Twilio)</span>
+    <span>Avisos e invitaciones por WhatsApp (Twilio)</span>
   </label>
-  <p class="hint">Cada mensaje por WhatsApp se cobra en la cuenta de Twilio. El correo por SMTP no depende de este interruptor.</p>
+  <label class="switch" for="email-toggle">
+    <input type="checkbox" id="email-toggle" role="switch" aria-describedby="ayuda-canales"{% if email_habilitado %} checked{% endif %}{% if not email_configurado or not email_maestro_habilitado %} disabled{% endif %}>
+    <span class="switch-pista" aria-hidden="true"></span>
+    <span>Avisos e invitaciones por correo</span>
+  </label>
+  <p id="ayuda-canales" class="hint">Cada mensaje por WhatsApp se cobra en la cuenta de Twilio. El correo no cobra por mensaje. En avisos de paquetes se envían ambos canales cuando están activos y la cuenta tiene el contacto. En invitaciones se intenta primero el correo y WhatsApp queda como respaldo: nunca se envían los dos si el primero tuvo éxito.</p>
   {% if not whatsapp_configurado %}
-  <p class="hint">Sin credenciales: no se enviará.</p>
+  <p class="hint">Sin credenciales o plantillas de WhatsApp: no se enviará.</p>
+  {% elif not whatsapp_maestro_habilitado %}
+  <p class="hint">WhatsApp está desactivado en Plataforma: no se enviará.</p>
+  {% endif %}
+  {% if not email_configurado %}
+  <p class="hint">Sin credenciales SMTP: no se enviará.</p>
+  {% elif not email_maestro_habilitado %}
+  <p class="hint">El correo está desactivado en Plataforma: no se enviará.</p>
   {% endif %}
 </section>
 

@@ -5,7 +5,7 @@ from datetime import timedelta
 
 import pytest
 
-from conftest import login
+from conftest import crear_cuenta_activa, login
 
 from app.database import SessionLocal
 from app.main import _ensure_schema
@@ -14,12 +14,7 @@ from app.utils import utcnow
 
 
 def _piscina(client):
-    login(client, "admin1")
-    r = client.post(
-        "/api/users",
-        json={"nombres": "Guarda", "apellidos": "Piscina", "username": "piscina1", "password": "clave123", "role": "piscina"},
-    )
-    assert r.status_code in (200, 400)  # 400 si ya existe (BD compartida): igual sirve
+    crear_cuenta_activa("piscina1", nombres="Guarda", apellidos="Piscina", role="piscina")
     login(client, "piscina1")
     db = SessionLocal()
     rid = db.query(User).filter(User.username == "residente1").first().id
@@ -528,9 +523,24 @@ def test_cuentas_ofrece_rol_piscina(client):
 
     r = client.post(
         "/api/users",
-        json={"nombres": "Pool", "apellidos": "Dos", "username": "piscina2", "password": "clave123", "role": "piscina"},
+        json={
+            "nombres": "Pool",
+            "apellidos": "Dos",
+            "username": "piscina2",
+            "role": "piscina",
+            "email": "piscina2@example.com",
+        },
     )
-    assert r.status_code == 200
+    assert r.status_code == 200, r.text
+    invitacion_url = r.json()["invitacion_url"]
+    assert invitacion_url.startswith("/invitacion/")
+    token = invitacion_url.rsplit("/", 1)[1]
+    r = client.post(
+        f"/invitacion/{token}",
+        data={"clave": "clave123", "repetir": "clave123"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303, r.text
     login(client, "piscina2")
     page = client.get("/piscina")
     assert page.status_code == 200

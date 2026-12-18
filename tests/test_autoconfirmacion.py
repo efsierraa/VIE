@@ -5,7 +5,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
-from conftest import login
+from conftest import crear_cuenta_activa, login
 
 from app.database import SessionLocal
 from app.models import Package, User
@@ -46,14 +46,15 @@ def _paquete(residente_id: int, status: str, dias_hace: int, codigo: str) -> Pac
 
 def _residente_fresco(client, username: str) -> int:
     """Residente sin paquetes previos: el weeksletter queda determinístico."""
-    login(client, "admin1")
-    r = client.post(
-        "/api/users",
-        json={"nombres": "Prueba", "apellidos": "Semanal", "username": username, "password": "clave12345", "role": "residente", "tower": "8", "apartment": "801"},
+    return crear_cuenta_activa(
+        username,
+        nombres="Prueba",
+        apellidos="Semanal",
+        role="residente",
+        password="clave12345",
+        tower="8",
+        apartment="801",
     )
-    assert r.status_code == 200, r.text
-    with SessionLocal() as db:
-        return db.query(User).filter(User.username == username).first().id
 
 
 def test_autoconfirmacion_a_30_dias(client):

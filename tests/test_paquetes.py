@@ -2,7 +2,7 @@ import base64
 from datetime import timedelta
 from io import BytesIO
 
-from conftest import login
+from conftest import crear_cuenta_activa, login
 
 from app.database import SessionLocal
 from app.models import Package
@@ -266,14 +266,14 @@ def test_paquete_tercero_asignar_a_residente_nuevo(client):
 
     # administración registra al residente nuevo y asigna el paquete
     login(client, "admin1")
-    r = client.post(
-        "/api/users",
-        json={
-            "nombres": "Vecino", "apellidos": "Nuevo", "username": "vecinonuevo",
-            "password": "clave123", "role": "residente", "tower": "6", "apartment": "601",
-        },
+    crear_cuenta_activa(
+        "vecinonuevo",
+        nombres="Vecino",
+        apellidos="Nuevo",
+        role="residente",
+        tower="6",
+        apartment="601",
     )
-    assert r.status_code == 200
     r = client.post(f"/api/packages/{pkg['uuid']}/asignar", json={"username": "vecinonuevo"})
     assert r.status_code == 200
     j = r.json()["package"]
@@ -303,14 +303,14 @@ def test_asignar_paquete_tercero_ya_entregado(client):
     client.post(f"/api/packages/{pkg['uuid']}/entregar", json={"cedula": "44332211"})
 
     login(client, "admin1")
-    r = client.post(
-        "/api/users",
-        json={
-            "nombres": "Dueña", "apellidos": "Real", "username": "duenareal",
-            "password": "clave123", "role": "residente", "tower": "8", "apartment": "802",
-        },
+    crear_cuenta_activa(
+        "duenareal",
+        nombres="Dueña",
+        apellidos="Real",
+        role="residente",
+        tower="8",
+        apartment="802",
     )
-    assert r.status_code == 200
     r = client.post(f"/api/packages/{pkg['uuid']}/asignar", json={"username": "duenareal"})
     assert r.status_code == 200
     j = r.json()["package"]
