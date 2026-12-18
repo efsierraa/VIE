@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "root": "ignored/test_material",
-  "updated": "2026-12-17",
+  "updated": "2026-12-18",
   "note": "Catálogo de material crudo local; los archivos originales no se versionan por tamaño. Los perfiles curados y cuadros de muestra viven en real/.",
   "files": [
     {
@@ -174,6 +174,24 @@
       "type": "video",
       "groundtruth": [
         "48849795524"
+      ]
+    },
+    {
+      "path": "2026-12-18 14-22-14.mp4",
+      "size": 5747495,
+      "sha256": "faf62b74d1020ba8dbb60fef92bc96ebc65e2d0765163f4dd59d6f49672cf4c1",
+      "type": "video",
+      "groundtruth": [
+        "48856449971"
+      ]
+    },
+    {
+      "path": "2026-12-18 14-22-46.mp4",
+      "size": 9292341,
+      "sha256": "18936115011f9460cdb7da3bc2e8f1e2a755d7c676ab6eeddf8a5c36b3903e92",
+      "type": "video",
+      "groundtruth": [
+        "48856449945"
       ]
     }
   ]
