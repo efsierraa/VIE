@@ -112,7 +112,7 @@
       <label>Remitente <input name="smtp_from" value="{{ integracion.smtp.remitente }}" placeholder="avisos@ejemplo.com" required></label>
       <label class="check"><input name="smtp_tls" type="checkbox"{% if integracion.smtp.tls %} checked{% endif %}> Usar STARTTLS</label>
     </div>
-    <label class="check"><input name="email_maestro_habilitado" type="checkbox"{% if integracion.email_maestro_habilitado and integracion.email_configurado %} checked{% endif %}{% if not integracion.email_configurado %} disabled{% endif %}> Activar correo en la instalación</label>
+    <label class="check"><input name="email_maestro_habilitado" type="checkbox"{% if integracion.email_maestro_habilitado and integracion.email_configurado %} checked{% endif %}{% if not integracion.email_configurado %} disabled{% endif %}> Activar correo para toda la plataforma</label>
     {% if integracion.smtp.heredado %}<p class="hint">Credenciales importadas de variables de entorno. Guarda para confirmarlas.</p>{% endif %}
     <p class="hint">Correo no cobra por mensaje. Si SMTP no está configurado, el correo figura apagado; al guardar credenciales válidas, el maestro queda encendido por defecto.</p>
     <div class="row">

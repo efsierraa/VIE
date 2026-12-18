@@ -60,7 +60,7 @@ En la misma página, completa **Correo (SMTP)**:
 
 Pulsa **Guardar correo** y después **Probar conexión**. La prueba abre una conexión SMTP, hace STARTTLS si está marcado, inicia sesión si hay usuario y contraseña, y confirma la conexión; no envía un correo.
 
-- El interruptor maestro **Activar correo en la instalación** queda deshabilitado mientras no haya credenciales guardadas. Al guardar las primeras credenciales, el maestro queda encendido por defecto.
+- El interruptor maestro **Activar correo para toda la plataforma** queda deshabilitado mientras no haya credenciales guardadas. Al guardar las primeras credenciales, el maestro queda encendido por defecto.
 - Si el maestro está apagado o no hay SMTP, el correo figura apagado y no se envía.
 - El correo no cobra por mensaje desde la app, pero el proveedor SMTP puede aplicar límites o cobros según su plan.
 
