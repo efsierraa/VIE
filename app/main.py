@@ -803,6 +803,7 @@ ESPERA_INTENTO_ARRANQUE_SEGUNDOS = 60
 ESPERA_APAGADO_SEGUNDOS = 2
 RUTAS_SIN_ESQUEMA = ("/health",)
 _CREDENCIALES_URL = re.compile(r"(://)[^/\s]*@")
+_QUERY_URL = re.compile(r"(\?)[^\s\"')]+")
 _PASSWORD_EN_TEXTO = re.compile(
     r"""(?ix)
     ((?:password|passwd|pwd|secret|token)\s*=\s*)
@@ -812,8 +813,9 @@ _PASSWORD_EN_TEXTO = re.compile(
 
 
 def _sin_credenciales(texto: str) -> str:
-    """Quita usuario:clave de URLs y password=... antes de escribir un log."""
+    """Quita usuario:clave, query strings y password=... antes de escribir un log."""
     texto = _CREDENCIALES_URL.sub(r"\1:***@", texto)
+    texto = _QUERY_URL.sub(r"\1***", texto)
     return _PASSWORD_EN_TEXTO.sub(r"\1***", texto)
 
 
@@ -927,7 +929,9 @@ async def _preparar_arranque(app: FastAPI) -> None:
     corren dentro del lifespan, Render no detecta el puerto durante el despertar
     del servicio gratuito y responde 503 hibernate-wake-error. Esta tarea corre
     las migraciones en un hilo y reintenta solo los errores de conexión, hasta
-    `MAX_INTENTOS_ARRANQUE`; después marca el arranque como fallido.
+    `MAX_INTENTOS_ARRANQUE`; si un intento vence, no se relanza otro hilo
+    mientras el anterior siga vivo: la tarea tardía marca la app lista si
+    termina bien.
     """
     loop = asyncio.get_running_loop()
     parada = getattr(app.state, "parada_arranque", None)
@@ -939,14 +943,14 @@ async def _preparar_arranque(app: FastAPI) -> None:
             futuro, hilo = _lanzar_trabajo_arranque(loop, parada)
             app.state.hilo_arranque = hilo
             try:
-                await asyncio.wait_for(
-                    asyncio.shield(futuro),
+                completado, _ = await asyncio.wait(
+                    {futuro},
                     timeout=ESPERA_INTENTO_ARRANQUE_SEGUNDOS,
                 )
             except asyncio.CancelledError:
                 futuro.cancel()
                 raise
-            except asyncio.TimeoutError:
+            if not completado:
                 app.state.arranque_timeout = True
                 if fin is not None:
                     fin.set()
@@ -960,6 +964,8 @@ async def _preparar_arranque(app: FastAPI) -> None:
                     _marcar_listo_tardio(app, futuro, parada)
                 )
                 return
+            try:
+                futuro.result()
             except Exception as error:
                 if not _error_de_conexion(error):
                     _vie_log.error(
@@ -987,6 +993,7 @@ async def _preparar_arranque(app: FastAPI) -> None:
                 if parada is not None and parada.is_set():
                     return
                 app.state.arranque_ok = True
+                app.state.arranque_timeout = False
                 _vie_log.info("arranque_listo")
                 return
     finally:
@@ -1055,15 +1062,6 @@ class EsperarEsquemaMiddleware:
                     )
                     return
                 if not evento.is_set():
-                    preparacion = getattr(estado, "preparacion", None)
-                    if preparacion is not None and preparacion.done():
-                        detalle = (
-                            "El servicio se está apagando. Reintenta en unos segundos."
-                            if preparacion.cancelled()
-                            else "No se pudo preparar la base de datos. Revisa los logs del servicio."
-                        )
-                        await self._responder_503(scope, receive, send, detalle)
-                        return
                     try:
                         await asyncio.wait_for(evento.wait(), timeout=ESPERA_ESQUEMA_SEGUNDOS)
                     except asyncio.TimeoutError:

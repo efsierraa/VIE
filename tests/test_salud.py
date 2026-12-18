@@ -167,7 +167,7 @@ def test_error_sin_credenciales():
     assert "abc" not in redactado
     assert "con espacios" not in redactado
     assert "host=y" in redactado
-    assert "sslmode=require" in redactado
+    assert "sslmode" not in redactado
     assert "secreto" not in main_mod._sin_credenciales(
         "postgresql://usuario:cl@ve@host/db"
     )
