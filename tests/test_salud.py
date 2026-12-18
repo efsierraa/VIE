@@ -31,7 +31,7 @@ def test_arranque_lento_no_bloquea_health_y_retiene_rutas(monkeypatch):
     iniciado = threading.Event()
     liberar = threading.Event()
 
-    def trabajo_lento():
+    def trabajo_lento(parada=None):
         iniciado.set()
         liberar.wait(timeout=5)
 
@@ -54,9 +54,10 @@ def test_arranque_lento_no_bloquea_health_y_retiene_rutas(monkeypatch):
 
             liberar.set()
             for _ in range(100):
-                if main_mod.app.state.esquema_listo.is_set():
+                if main_mod.app.state.arranque_terminado.is_set():
                     break
                 time.sleep(0.02)
+            assert main_mod.app.state.arranque_ok is True
             assert cliente.get("/login").status_code == 200
     finally:
         liberar.set()
@@ -65,7 +66,7 @@ def test_arranque_lento_no_bloquea_health_y_retiene_rutas(monkeypatch):
 def test_arranque_reintenta_error_de_conexion(monkeypatch):
     intentos = []
 
-    def trabajo():
+    def trabajo(parada=None):
         intentos.append(1)
         if len(intentos) == 1:
             raise OperationalError("SELECT 1", {}, Exception("sin red"))
@@ -75,21 +76,26 @@ def test_arranque_reintenta_error_de_conexion(monkeypatch):
 
     async def correr():
         app = SimpleNamespace(
-            state=SimpleNamespace(esquema_listo=asyncio.Event(), arranque_fallido=False)
+            state=SimpleNamespace(
+                arranque_terminado=asyncio.Event(),
+                arranque_ok=False,
+                arranque_fallido=False,
+            )
         )
         await main_mod._preparar_arranque(app)
         return app
 
     app = asyncio.run(correr())
     assert len(intentos) == 2
-    assert app.state.esquema_listo.is_set()
+    assert app.state.arranque_terminado.is_set()
+    assert app.state.arranque_ok is True
     assert app.state.arranque_fallido is False
 
 
 def test_arranque_agota_reintentos(monkeypatch):
     intentos = []
 
-    def trabajo():
+    def trabajo(parada=None):
         intentos.append(1)
         raise OperationalError("SELECT 1", {}, Exception("sin red"))
 
@@ -99,14 +105,19 @@ def test_arranque_agota_reintentos(monkeypatch):
 
     async def correr():
         app = SimpleNamespace(
-            state=SimpleNamespace(esquema_listo=asyncio.Event(), arranque_fallido=False)
+            state=SimpleNamespace(
+                arranque_terminado=asyncio.Event(),
+                arranque_ok=False,
+                arranque_fallido=False,
+            )
         )
         await main_mod._preparar_arranque(app)
         return app
 
     app = asyncio.run(correr())
     assert len(intentos) == 2
-    assert app.state.esquema_listo.is_set() is False
+    assert app.state.arranque_terminado.is_set()
+    assert app.state.arranque_ok is False
     assert app.state.arranque_fallido is True
 
 
@@ -114,7 +125,7 @@ def test_apagado_no_espera_al_hilo_de_arranque(monkeypatch):
     iniciado = threading.Event()
     liberar = threading.Event()
 
-    def trabajo_bloqueado():
+    def trabajo_bloqueado(parada=None):
         iniciado.set()
         liberar.wait(timeout=5)
 
@@ -126,3 +137,13 @@ def test_apagado_no_espera_al_hilo_de_arranque(monkeypatch):
         assert time.monotonic() - inicio < 2
     finally:
         liberar.set()
+
+
+def test_rutas_libres_normalizadas():
+    libre = main_mod.EsperarEsquemaMiddleware._ruta_libre
+    assert libre("/health")
+    assert libre("/static/app.js")
+    assert libre("/static/../login") is False
+    assert libre("/static/%2e%2e/login") is False
+    assert libre("/staticx") is False
+    assert libre("/login") is False

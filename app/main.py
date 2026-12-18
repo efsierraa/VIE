@@ -3,11 +3,13 @@ import html
 import json
 import logging
 import os
+import posixpath
 import threading
 import time
 import traceback
 import uuid
 from contextlib import asynccontextmanager, suppress
+from urllib.parse import unquote
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.gzip import GZipMiddleware
@@ -793,21 +795,43 @@ ESPERA_APAGADO_SEGUNDOS = 2
 RUTAS_SIN_ESQUEMA = ("/health", "/favicon.ico", "/robots.txt")
 
 
-def _trabajo_arranque() -> None:
-    """Migra el esquema y hace las limpiezas iniciales (bloqueante, va en un hilo)."""
+def _trabajo_arranque(parada: threading.Event | None = None) -> None:
+    """Migra el esquema y hace las limpiezas iniciales (bloqueante, va en un hilo).
+
+    `parada` se consulta entre limpiezas para abandonar un apagado sin empezar
+    más trabajo; `_ensure_schema` no se interrumpe a mitad de una migración.
+    """
+    detener = parada.is_set if parada is not None else lambda: False
+    if detener():
+        return
     _ensure_schema()
     integraciones.importar_credenciales_heredadas()
     with SessionLocal() as db:
+        if detener():
+            return
         api.limpiar_fotos_vencidas(db)
+        if detener():
+            return
         api.auto_finalizar_visitas(db)  # salida automática de visitas cuyo QR ya expiró
+        if detener():
+            return
         api.asignar_codigos_faltantes(db)  # paquetes viejos sin código (tercero pre-QR)
+        if detener():
+            return
         api.purgar_visitas_antiguas(db)  # SOC2/CC + habeas data: retención 12 meses
+        if detener():
+            return
         api.purgar_paquetes_antiguos(db)  # misma retención para paquetes terminales
+        if detener():
+            return
         api.autoconfirmar_paquetes(db)  # regla de 30 días: entregados sin confirmar
 
 
-def _lanzar_trabajo_arranque(loop: asyncio.AbstractEventLoop) -> asyncio.Future:
-    """Corre `_trabajo_arranque` en un hilo daemon y devuelve un Future.
+def _lanzar_trabajo_arranque(
+    loop: asyncio.AbstractEventLoop,
+    parada: threading.Event | None,
+) -> tuple[asyncio.Future, threading.Thread]:
+    """Corre `_trabajo_arranque` en un hilo daemon y devuelve el Future y el hilo.
 
     Un hilo daemon evita que el apagado de Uvicorn espere a una migración que
     sigue viva en el executor por defecto. Si el event loop ya cerró, el hilo
@@ -826,7 +850,7 @@ def _lanzar_trabajo_arranque(loop: asyncio.AbstractEventLoop) -> asyncio.Future:
     def correr():
         error = None
         try:
-            _trabajo_arranque()
+            _trabajo_arranque(parada)
         except Exception as exc:
             error = exc
         try:
@@ -834,12 +858,13 @@ def _lanzar_trabajo_arranque(loop: asyncio.AbstractEventLoop) -> asyncio.Future:
         except RuntimeError:
             pass
 
-    threading.Thread(
+    hilo = threading.Thread(
         target=correr,
         name="vie-arranque-db",
         daemon=True,
-    ).start()
-    return futuro
+    )
+    hilo.start()
+    return futuro, hilo
 
 
 async def _preparar_arranque(app: FastAPI) -> None:
@@ -852,38 +877,45 @@ async def _preparar_arranque(app: FastAPI) -> None:
     `MAX_INTENTOS_ARRANQUE`; después marca el arranque como fallido.
     """
     loop = asyncio.get_running_loop()
-    for intento in range(1, MAX_INTENTOS_ARRANQUE + 1):
-        try:
-            await _lanzar_trabajo_arranque(loop)
-        except asyncio.CancelledError:
-            raise
-        except (OperationalError, InterfaceError) as error:
-            ultimo = intento == MAX_INTENTOS_ARRANQUE
-            _vie_log.error(
-                "arranque_db_%s intento=%s/%s tipo=%s error=%s",
-                "fallo" if ultimo else "reintento",
-                intento,
-                MAX_INTENTOS_ARRANQUE,
-                type(error).__name__,
-                error,
-            )
-            if ultimo:
+    parada = getattr(app.state, "parada_arranque", None)
+    try:
+        for intento in range(1, MAX_INTENTOS_ARRANQUE + 1):
+            futuro, hilo = _lanzar_trabajo_arranque(loop, parada)
+            app.state.hilo_arranque = hilo
+            try:
+                await futuro
+            except asyncio.CancelledError:
+                futuro.cancel()
+                raise
+            except (OperationalError, InterfaceError) as error:
+                ultimo = intento == MAX_INTENTOS_ARRANQUE
+                _vie_log.error(
+                    "arranque_db_%s intento=%s/%s tipo=%s error=%s",
+                    "fallo" if ultimo else "reintento",
+                    intento,
+                    MAX_INTENTOS_ARRANQUE,
+                    type(error).__name__,
+                    error,
+                )
+                if ultimo:
+                    app.state.arranque_fallido = True
+                    return
+                await asyncio.sleep(REINTENTO_ARRANQUE_SEGUNDOS)
+            except Exception as error:
                 app.state.arranque_fallido = True
+                _vie_log.error(
+                    "arranque_db_fallo tipo=%s error=%s traza=%s",
+                    type(error).__name__,
+                    error,
+                    traceback.format_exc(limit=8),
+                )
                 return
-            await asyncio.sleep(REINTENTO_ARRANQUE_SEGUNDOS)
-        except Exception as error:
-            app.state.arranque_fallido = True
-            _vie_log.error(
-                "arranque_db_fallo tipo=%s error=%s traza=%s",
-                type(error).__name__,
-                error,
-                traceback.format_exc(limit=8),
-            )
-            return
-        else:
-            app.state.esquema_listo.set()
-            _vie_log.info("arranque_listo")
-            return
+            else:
+                app.state.arranque_ok = True
+                _vie_log.info("arranque_listo")
+                return
+    finally:
+        app.state.arranque_terminado.set()
 
 
 def _reportar_arranque(tarea: asyncio.Task) -> None:
@@ -911,7 +943,12 @@ class EsperarEsquemaMiddleware:
 
     @staticmethod
     def _ruta_libre(path: str) -> bool:
-        return path.startswith("/static/") or path in RUTAS_SIN_ESQUEMA
+        normalizado = posixpath.normpath(unquote(path))
+        return (
+            normalizado in RUTAS_SIN_ESQUEMA
+            or normalizado == "/static"
+            or normalizado.startswith("/static/")
+        )
 
     @staticmethod
     async def _responder_503(scope, receive, send, detalle: str) -> None:
@@ -925,34 +962,35 @@ class EsperarEsquemaMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http" and not self._ruta_libre(scope.get("path", "")):
             estado = scope["app"].state
-            evento = getattr(estado, "esquema_listo", None)
-            if evento is not None and not evento.is_set():
-                preparacion = getattr(estado, "preparacion", None)
-                if getattr(estado, "arranque_fallido", False):
-                    await self._responder_503(
-                        scope,
-                        receive,
-                        send,
-                        "No se pudo preparar la base de datos. Revisa los logs del servicio.",
-                    )
-                    return
-                if preparacion is not None and preparacion.done():
+            evento = getattr(estado, "arranque_terminado", None)
+            if evento is not None:
+                if not evento.is_set():
+                    preparacion = getattr(estado, "preparacion", None)
+                    if preparacion is not None and preparacion.done():
+                        await self._responder_503(
+                            scope,
+                            receive,
+                            send,
+                            "No se pudo preparar la base de datos. Revisa los logs del servicio.",
+                        )
+                        return
+                    try:
+                        await asyncio.wait_for(evento.wait(), timeout=ESPERA_ESQUEMA_SEGUNDOS)
+                    except asyncio.TimeoutError:
+                        await self._responder_503(
+                            scope,
+                            receive,
+                            send,
+                            "La aplicación está preparando la base de datos. Reintenta en unos segundos.",
+                        )
+                        return
+                if not getattr(estado, "arranque_ok", False):
                     detalle = (
                         "El servicio se está apagando. Reintenta en unos segundos."
-                        if preparacion.cancelled()
+                        if getattr(estado, "cerrando", False)
                         else "No se pudo preparar la base de datos. Revisa los logs del servicio."
                     )
                     await self._responder_503(scope, receive, send, detalle)
-                    return
-                try:
-                    await asyncio.wait_for(evento.wait(), timeout=ESPERA_ESQUEMA_SEGUNDOS)
-                except asyncio.TimeoutError:
-                    await self._responder_503(
-                        scope,
-                        receive,
-                        send,
-                        "La aplicación está preparando la base de datos. Reintenta en unos segundos.",
-                    )
                     return
         await self.app(scope, receive, send)
 
@@ -960,8 +998,11 @@ class EsperarEsquemaMiddleware:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _verificar_secreto()
-    app.state.esquema_listo = asyncio.Event()
+    app.state.arranque_terminado = asyncio.Event()
+    app.state.arranque_ok = False
     app.state.arranque_fallido = False
+    app.state.cerrando = False
+    app.state.parada_arranque = threading.Event()
     preparacion = asyncio.create_task(_preparar_arranque(app))
     app.state.preparacion = preparacion
     preparacion.add_done_callback(_reportar_arranque)
@@ -971,16 +1012,22 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        app.state.cerrando = True
+        app.state.parada_arranque.set()
         barrido.cancel()
         preparacion.cancel()
         with suppress(asyncio.CancelledError):
             await barrido
         with suppress(asyncio.CancelledError, asyncio.TimeoutError):
             await asyncio.wait_for(preparacion, timeout=ESPERA_APAGADO_SEGUNDOS)
+        hilo = getattr(app.state, "hilo_arranque", None)
+        if hilo is not None and hilo.is_alive():
+            _vie_log.warning("apagado_con_arranque_en_curso")
         # Sin lifespan activo (por ejemplo, TestClient sin contexto) no hay
         # preparación pendiente que esperar; el siguiente lifespan crea estado nuevo.
-        app.state.esquema_listo = None
+        app.state.arranque_terminado = None
         app.state.preparacion = None
+        app.state.hilo_arranque = None
 
 
 class EstaticosConCache(StaticFiles):
