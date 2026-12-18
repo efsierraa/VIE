@@ -890,7 +890,10 @@ def _reportar_arranque(tarea: asyncio.Task) -> None:
     """Si la preparación muere fuera de lo previsto, deja rastro en el log."""
     if tarea.cancelled():
         return
-    error = tarea.exception()
+    try:
+        error = tarea.exception()
+    except asyncio.CancelledError:
+        return
     if error is not None:
         _vie_log.error("arranque_terminó tipo=%s", type(error).__name__)
 
@@ -925,15 +928,21 @@ class EsperarEsquemaMiddleware:
             evento = getattr(estado, "esquema_listo", None)
             if evento is not None and not evento.is_set():
                 preparacion = getattr(estado, "preparacion", None)
-                if getattr(estado, "arranque_fallido", False) or (
-                    preparacion is not None and preparacion.done()
-                ):
+                if getattr(estado, "arranque_fallido", False):
                     await self._responder_503(
                         scope,
                         receive,
                         send,
                         "No se pudo preparar la base de datos. Revisa los logs del servicio.",
                     )
+                    return
+                if preparacion is not None and preparacion.done():
+                    detalle = (
+                        "El servicio se está apagando. Reintenta en unos segundos."
+                        if preparacion.cancelled()
+                        else "No se pudo preparar la base de datos. Revisa los logs del servicio."
+                    )
+                    await self._responder_503(scope, receive, send, detalle)
                     return
                 try:
                     await asyncio.wait_for(evento.wait(), timeout=ESPERA_ESQUEMA_SEGUNDOS)

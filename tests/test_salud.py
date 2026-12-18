@@ -47,6 +47,9 @@ def test_arranque_lento_no_bloquea_health_y_retiene_rutas(monkeypatch):
             r = cliente.get("/login")
             assert r.status_code == 503
             assert r.headers.get("retry-after") == "5"
+            encabezados = {k.lower(): v for k, v in r.headers.items()}
+            assert "x-request-id" in encabezados
+            assert "content-security-policy" in encabezados
             assert time.monotonic() - inicio < 2
 
             liberar.set()

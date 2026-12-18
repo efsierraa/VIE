@@ -37,7 +37,9 @@ def opciones_conexion(url: str) -> dict:
     """
     if url.startswith("sqlite"):
         return {"check_same_thread": False}
-    return {"connect_timeout": TIEMPO_CONEXION_SEGUNDOS}
+    if url.startswith("postgresql"):
+        return {"connect_timeout": TIEMPO_CONEXION_SEGUNDOS}
+    return {}
 
 
 load_dotenv()  # local: lee .env (no rastreado); en Render no existe y es un no-op
