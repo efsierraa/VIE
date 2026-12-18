@@ -192,11 +192,9 @@ def test_lifespan_reinicia_estado(monkeypatch):
             assert cliente.get("/login").status_code == 200
 
 
-def test_arranque_timeout_marca_estado(monkeypatch):
-    liberar = threading.Event()
-
+def test_arranque_timeout_se_recupera(monkeypatch):
     def trabajo(parada=None):
-        liberar.wait(timeout=5)
+        time.sleep(0.15)
 
     monkeypatch.setattr(main_mod, "_trabajo_arranque", trabajo)
     monkeypatch.setattr(main_mod, "ESPERA_INTENTO_ARRANQUE_SEGUNDOS", 0.05)
@@ -213,11 +211,7 @@ def test_arranque_timeout_marca_estado(monkeypatch):
         await main_mod._preparar_arranque(app)
         return app
 
-    try:
-        app = asyncio.run(correr())
-    finally:
-        liberar.set()
+    app = asyncio.run(correr())
     assert app.state.arranque_terminado.is_set()
-    assert app.state.arranque_ok is False
-    assert app.state.arranque_timeout is True
-    assert app.state.parada_arranque.is_set()
+    assert app.state.arranque_ok is True
+    assert app.state.arranque_timeout is False

@@ -912,23 +912,39 @@ async def _preparar_arranque(app: FastAPI) -> None:
             app.state.hilo_arranque = hilo
             try:
                 await asyncio.wait_for(
-                    futuro,
+                    asyncio.shield(futuro),
                     timeout=ESPERA_INTENTO_ARRANQUE_SEGUNDOS,
                 )
             except asyncio.CancelledError:
                 futuro.cancel()
                 raise
             except asyncio.TimeoutError:
-                futuro.cancel()
-                if parada is not None:
-                    parada.set()
                 app.state.arranque_timeout = True
+                if fin is not None:
+                    fin.set()
                 _vie_log.error(
-                    "arranque_db_timeout intento=%s/%s segundos=%s hilo_abandonado=true",
+                    "arranque_db_timeout intento=%s/%s segundos=%s espera_en_segundo_plano=true",
                     intento,
                     MAX_INTENTOS_ARRANQUE,
                     ESPERA_INTENTO_ARRANQUE_SEGUNDOS,
                 )
+                try:
+                    await futuro
+                except asyncio.CancelledError:
+                    futuro.cancel()
+                    raise
+                except Exception as error:
+                    _vie_log.error(
+                        "arranque_db_fallo_tardio tipo=%s error=%s",
+                        type(error).__name__,
+                        _sin_credenciales(str(error))[:300],
+                    )
+                    return
+                if parada is not None and parada.is_set():
+                    return
+                app.state.arranque_ok = True
+                app.state.arranque_timeout = False
+                _vie_log.info("arranque_listo")
                 return
             except Exception as error:
                 if not _error_de_conexion(error):
@@ -977,9 +993,7 @@ def _reportar_arranque(tarea: asyncio.Task) -> None:
             "arranque_terminó tipo=%s error=%s traza=%s",
             type(error).__name__,
             _sin_credenciales(str(error))[:300],
-            _sin_credenciales(
-                "".join(traceback.format_exception(error, limit=8))
-            )[:2000],
+            _sin_credenciales("".join(traceback.format_exception(error)))[:2000],
         )
 
 
