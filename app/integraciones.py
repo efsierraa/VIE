@@ -362,6 +362,7 @@ def guardar_smtp(
 ) -> IntegrationSetting:
     reg = obtener(db, commit=commit)
     actual = descifrar(reg.smtp_cifrado) or {}
+    tenia_smtp = _smtp_configurado(actual)
     host_limpio = (host or "").strip()
     remitente_limpio = (remitente or "").strip()
     if not host_limpio or not remitente_limpio:
@@ -390,6 +391,8 @@ def guardar_smtp(
     reg.smtp_heredado = False
     if habilitado is not None:
         reg.email_maestro_habilitado = bool(habilitado)
+    elif not tenia_smtp and _smtp_configurado(datos):
+        reg.email_maestro_habilitado = True
     _marcar(reg, por)
     if commit:
         db.commit()
@@ -398,17 +401,25 @@ def guardar_smtp(
     return reg
 
 
-def _normalizar_remitente_guardado(valor: str | None) -> str:
+def normalizar_remitente_whatsapp(valor: str | None) -> str:
+    """Remitente Twilio normalizado (`whatsapp:+...`) o vacío si no sirve."""
     crudo = (valor or "").strip()
     if crudo.lower().startswith("whatsapp:"):
         crudo = crudo[len("whatsapp:") :].strip()
     con_mas = crudo.startswith("+")
     digitos = "".join(ch for ch in crudo if ch.isdigit())
     if not 8 <= len(digitos) <= 15 or (len(digitos) < 11 and not con_mas):
+        return ""
+    return f"whatsapp:+{digitos}"
+
+
+def _normalizar_remitente_guardado(valor: str | None) -> str:
+    normalizado = normalizar_remitente_whatsapp(valor)
+    if not normalizado:
         raise IntegracionInvalida(
             "El remitente de WhatsApp debe incluir indicativo (por ejemplo whatsapp:+14155238886)"
         )
-    return f"whatsapp:+{digitos}"
+    return normalizado
 
 
 def guardar_whatsapp(

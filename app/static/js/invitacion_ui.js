@@ -102,7 +102,6 @@ function mostrarInvitacion(datos) {
   const enlace = document.getElementById("invitacion-url");
   if (!caja || !enlace) return false;
   const url = urlInvitacionAbsoluta(datos);
-  if (!url) return false;
   ocultarEstadoInvitacion();
   const ancla = document.createElement("a");
   ancla.className = "link-largo";
@@ -110,7 +109,6 @@ function mostrarInvitacion(datos) {
   ancla.textContent = url;
   caja.hidden = false;
   enlace.replaceChildren(ancla);
-  caja.dataset.invitacion = JSON.stringify(datos);
 
   const destinoEl = document.getElementById("invitacion-destino");
   if (destinoEl) {
@@ -131,8 +129,8 @@ function mostrarInvitacion(datos) {
     if (estadoEnvio === "enviado") claseEnvio = "alert ok";
     else if (estadoEnvio === "error") claseEnvio = "alert error";
     envioEl.className = claseEnvio;
-    const avisoLocal = !datos.url_publica && location.protocol !== "https:"
-      ? " El enlace manual usa una dirección local o HTTP; el destinatario debe poder abrirla."
+    const avisoLocal = !datos.url_publica
+      ? " El enlace manual usa el origen de esta página; si no es la dirección pública, el destinatario no podrá abrirlo."
       : "";
     envioEl.textContent = envioTexto + avisoLocal;
   }
@@ -251,21 +249,14 @@ document.addEventListener("vie-destino-listo", evento => {
 const botonCopiarInvitacion = document.getElementById("copiar-invitacion");
 if (botonCopiarInvitacion) {
   botonCopiarInvitacion.addEventListener("click", async () => {
-    const caja = document.getElementById("invitacion-box");
-    if (!caja || !caja.dataset.invitacion) {
-      alert("No hay un enlace para copiar.");
-      return;
-    }
-    let datos;
-    try {
-      datos = JSON.parse(caja.dataset.invitacion);
-    } catch (error) {
-      alert("No hay un enlace para copiar.");
-      return;
-    }
-    const url = urlInvitacionAbsoluta(datos);
+    const ancla = document.querySelector("#invitacion-url a");
+    const url = ancla ? ancla.href : "";
     if (!url) {
       alert("No hay un enlace para copiar.");
+      return;
+    }
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+      alert("No se pudo copiar; selecciona el enlace a mano.");
       return;
     }
     try {

@@ -116,13 +116,17 @@ class AdaptadorEmail:
 
     def _abrir_smtp(self):
         smtp = smtplib.SMTP(self.host, self.puerto, timeout=TIEMPO_ESPERA_SEGUNDOS)
-        smtp.ehlo()
-        if self.tls:
-            # Contexto por defecto: verifica certificado y nombre del servidor.
-            smtp.starttls(context=ssl.create_default_context())
+        try:
             smtp.ehlo()
-        if self.usuario and self.password:
-            smtp.login(self.usuario, self.password)
+            if self.tls:
+                # Contexto por defecto: verifica certificado y nombre del servidor.
+                smtp.starttls(context=ssl.create_default_context())
+                smtp.ehlo()
+            if self.usuario and self.password:
+                smtp.login(self.usuario, self.password)
+        except Exception:
+            smtp.close()
+            raise
         return smtp
 
     async def probar(self) -> None:
@@ -165,17 +169,10 @@ class AdaptadorWhatsApp:
 
     @staticmethod
     def _normalizar_remitente(valor: str) -> str:
-        crudo = (valor or "").strip()
-        if crudo.lower().startswith("whatsapp:"):
-            crudo = crudo[len("whatsapp:") :].strip()
         # El remitente es un número de Twilio con indicativo; no se aplica la
         # regla colombiana de `normalizar_celular` (un 10 dígitos de EE. UU.
         # no debe convertirse en +57...).
-        con_mas = crudo.startswith("+")
-        digitos = "".join(ch for ch in crudo if ch.isdigit())
-        if not 8 <= len(digitos) <= 15 or (len(digitos) < 11 and not con_mas):
-            return ""
-        return f"whatsapp:+{digitos}"
+        return integraciones.normalizar_remitente_whatsapp(valor)
 
     @property
     def configurado(self) -> bool:
@@ -195,6 +192,8 @@ class AdaptadorWhatsApp:
     async def enviar_paquete(
         self, destinatario: str, asunto: str, texto: str, paquetes: list[Package]
     ) -> None:
+        if not paquetes:
+            return
         if self.modo == "produccion":
             if not self.plantilla_paquete_sid:
                 raise PlantillaNoConfigurada("Plantilla de aviso de paquete no configurada")
@@ -327,6 +326,8 @@ def _partes_paquete(paquete: Package) -> list[str]:
 
 def resumen_paquetes(paquetes: list[Package]) -> str:
     """Una línea con códigos, guías y descripciones para la variable {{2}}."""
+    if not paquetes:
+        return ""
     texto = " | ".join(
         " — ".join(_partes_paquete(paquete)) or "Paquete en portería"
         for paquete in paquetes

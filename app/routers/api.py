@@ -1264,10 +1264,14 @@ async def regenerate_user_invitation(
         )
     try:
         token = invitaciones.nueva_invitacion(db, user)
+        _registrar_edicion(db, "usuario", user.username, admin, ["invitación regenerada"])
+        db.commit()
     except ValueError as exc:
+        db.rollback()
         raise HTTPException(400, str(exc)) from exc
-    _registrar_edicion(db, "usuario", user.username, admin, ["invitación regenerada"])
-    db.commit()
+    except Exception:
+        db.rollback()
+        raise
     db.refresh(user)
     resultado = await invitaciones.enviar_invitacion(
         db, user, token, base_peticion=str(request.base_url)

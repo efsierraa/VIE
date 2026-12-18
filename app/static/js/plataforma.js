@@ -45,6 +45,15 @@ async function pedir(url, metodo, cuerpo) {
   return datos;
 }
 
+function entregarRespuestaInvitacion(respuesta, mensajeSinEnlace) {
+  if (typeof procesarInvitacion === "function") {
+    procesarInvitacion(respuesta, mensajeSinEnlace);
+    return;
+  }
+  alert(mensajeSinEnlace);
+  location.reload();
+}
+
 // Guarda y recarga con el resultado a la vista. `destino` puede ser un selector
 // fijo o una función que lo calcule con la respuesta (los ids nuevos).
 async function guardar(url, metodo, cuerpo, destino) {
@@ -255,7 +264,7 @@ document.addEventListener("submit", async evento => {
     if (form.dataset.accion === "admin") {
       const conjuntoId = idObligatorio(form.dataset.conjunto);
       if (!conjuntoId) return;
-      if (hayPendiente() && !confirm(AVISO_ENLACE_PENDIENTE)) return;
+      if (typeof hayPendiente === "function" && hayPendiente() && !confirm(AVISO_ENLACE_PENDIENTE)) return;
       const respuesta = await pedir(`/api/plataforma/conjuntos/${conjuntoId}/admins`, "POST", {
         nombres: datos.nombres,
         apellidos: datos.apellidos,
@@ -264,7 +273,7 @@ document.addEventListener("submit", async evento => {
         email: datos.email || ""
       });
       if (!respuesta) return;
-      procesarInvitacion(respuesta, "La cuenta quedó pendiente, pero no se recibió el enlace. Genera una nueva invitación.");
+      entregarRespuestaInvitacion(respuesta, "La cuenta quedó pendiente, pero no se recibió el enlace. Genera una nueva invitación.");
       return;
     }
 
@@ -355,7 +364,7 @@ document.addEventListener("click", async evento => {
       if (!confirm(aviso)) return;
       const respuesta = await pedir(`/api/plataforma/admins/${adminId}/invitacion`, "POST", {});
       if (!respuesta) return;
-      procesarInvitacion(respuesta, "La invitación se regeneró, pero no se recibió el enlace. Vuelve a intentarlo.");
+      entregarRespuestaInvitacion(respuesta, "La invitación se regeneró, pero no se recibió el enlace. Vuelve a intentarlo.");
       return;
     }
 

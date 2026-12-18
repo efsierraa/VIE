@@ -347,10 +347,18 @@ def _sembrar_conjunto_legado() -> int | None:
         conn.execute(
             text(
                 "INSERT INTO conjuntos "
-                "(organization_id, name, code, active, whatsapp_habilitado, created_at) "
-                "VALUES (:o, :n, :k, :a, :w, :c) ON CONFLICT DO NOTHING"
+                "(organization_id, name, code, active, whatsapp_habilitado, email_habilitado, created_at) "
+                "VALUES (:o, :n, :k, :a, :w, :e, :c) ON CONFLICT DO NOTHING"
             ),
-            {"o": org_id, "n": nombre_conj, "k": codigo, "a": True, "w": False, "c": utcnow()},
+            {
+                "o": org_id,
+                "n": nombre_conj,
+                "k": codigo,
+                "a": True,
+                "w": False,
+                "e": True,
+                "c": utcnow(),
+            },
         )
         fila = conn.execute(text("SELECT id FROM conjuntos ORDER BY id LIMIT 1")).first()
         if fila is None:

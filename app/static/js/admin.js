@@ -52,10 +52,12 @@ if (form) {
     if (typeof hayPendiente === "function" && hayPendiente() && !confirm(AVISO_ENLACE_PENDIENTE)) return;
     const boton = form.querySelector("button[type=submit]");
     bloquearBoton(boton);
+    let exito = false;
     try {
       const r = await fetch("/api/users", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
       const j = await leerJson(r);
       if (r.ok && j.ok) {
+        exito = true;
         if (typeof procesarInvitacion === "function") {
           procesarInvitacion(j, "La cuenta quedó pendiente, pero no se recibió el enlace. Genera una nueva invitación.");
         } else {
@@ -72,7 +74,7 @@ if (form) {
     } catch (error) {
       alert("Error de red al crear la cuenta; recarga la página antes de reintentar para no duplicarla.");
     } finally {
-      liberarBoton(boton);
+      if (!exito) liberarBoton(boton);
     }
   });
 }
@@ -80,8 +82,9 @@ if (form) {
 document.querySelectorAll("[data-reenviar-invitacion]").forEach(btn => btn.addEventListener("click", async e => {
   e.preventDefault();
   if (typeof hayPendiente === "function" && hayPendiente() && !confirm(AVISO_ENLACE_PENDIENTE)) return;
-  if (!confirm("Se invalida el enlace anterior y se genera uno nuevo. ¿Continuar?")) return;
+  if (!confirm("Se invalida el enlace anterior de " + (btn.dataset.nombre || "esta cuenta") + " y se genera uno nuevo. ¿Continuar?")) return;
   bloquearBoton(btn);
+  let exito = false;
   try {
     const r = await fetch("/api/users/" + btn.dataset.reenviarInvitacion + "/invitacion", {method: "POST"});
     const j = await leerJson(r);
@@ -89,6 +92,7 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach(btn => btn.addEv
       alert(j.detail || "Error regenerando la invitación");
       return;
     }
+    exito = true;
     if (typeof procesarInvitacion === "function") {
       procesarInvitacion(j, "La invitación se regeneró, pero no se recibió el enlace. Vuelve a intentarlo.");
     } else {
@@ -98,7 +102,7 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach(btn => btn.addEv
   } catch (error) {
     alert("Error de red al regenerar la invitación; revisa la lista antes de reintentar.");
   } finally {
-    liberarBoton(btn);
+    if (!exito) liberarBoton(btn);
   }
 }));
 
