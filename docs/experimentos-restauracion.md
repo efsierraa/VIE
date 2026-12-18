@@ -46,6 +46,7 @@ flowchart LR
   D7[Dataset .8 · 1003 perfiles · 22-07-31] --> V18
   D8[Dataset .9 · 1186 perfiles · 22-33-30] --> V20
   D9[Dataset .10 · 1337 perfiles · 19-12-39] --> DATOS
+  D10[Dataset .11 · 1551 perfiles · 14-22-14/46] --> DATOS
 ```
 
 La ruta rápida de producción usa v12 y candidatos soft de umbral ampliado para el
@@ -402,6 +403,18 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
   (cambio solo de dataset y trazabilidad).
 - **Decisión**: `keep`; la etiqueta nueva queda disponible para futuros
   entrenamientos y QA sin alterar el modelo desplegado.
+
+### E18. Dataset `2026-12-18.11`: videos `14-22-14` y `14-22-46`
+
+- **Commit**: el commit que añade el dataset `.11`, este documento y las pruebas.
+- **Datos**: dos videos OBS 1920×1080@60 con una etiqueta STI1 cada uno:
+  `2026-12-18 14-22-14.mp4` (24,35 s, guía `48856449971`) y
+  `2026-12-18 14-22-46.mp4` (33,18 s, guía `48856449945`). Tras filtro de calidad
+  y guarda de vecinos: 45 y 169 perfiles (214 nuevos), total **1 551 perfiles
+  reales** de doce videos (`1 190 train / 189 val / 172 test`).
+- **Métricas**: validador de dataset OK; no se entrenó modelo en este intento.
+- **Decisión**: `keep`; nuevas guías disponibles para futuras evaluaciones y
+  entrenamientos.
 
 ### D0. Documentación y organización del dataset
 

@@ -126,7 +126,7 @@ desenfoque fuerte y perfiles reales de los dos videos de cámara:
 - Sintéticos: `32 000` perfiles de la base original y `16 000` de la base fuerte
   (`sigma` hasta `8 px`, módulos de `0,95` a `3,6 px`, disco y movimiento mayores).
 - El dataset versionado vive en [`datasets/escaneo-guias/`](../datasets/escaneo-guias/README.md):
-  `1 337` perfiles reales curados de diez videos con splits `1 022 train / 162 val / 153 test`,
+  `1 551` perfiles reales curados de doce videos con splits `1 190 train / 189 val / 172 test`,
   `3` cuadros cámara de muestra, `128` perfiles sintéticos reproducibles y una muestra
   pública MIT con su manifiesto. El validador y las pruebas detectan cambios de hashes,
   fuga entre splits o una muestra sintética no reproducible.
@@ -423,3 +423,13 @@ con SHA-256, `manifest.json` añade la etiqueta a `labels` y las muestras nuevas
 están en `real/muestras/v12-cuadro-{010,100,200}-48849795524.png`. No se reentrenó
 el modelo en este cambio; validación: `datasets/escaneo-guias/validar.py` OK y
 pruebas de dataset en verde.
+
+
+### Videos `2026-12-18 14-22-14.mp4` y `14-22-46.mp4` (dataset `.11`)
+
+El dataset `2026-12-18.11` añade dos videos con etiquetas STI1 y tracking numbers
+nuevos: `14-22-14` (24,35 s, guía `48856449971`, 45 perfiles) y `14-22-46`
+(33,18 s, guía `48856449945`, 169 perfiles). En total suma **214 perfiles reales**
+y llega a **1 551** de doce videos (`1 190 train / 189 val / 172 test`). El catálogo
+`raw-material.json`, el manifiesto, las muestras y las pruebas del dataset quedaron
+actualizados; no se reentrenó el modelo en este cambio.

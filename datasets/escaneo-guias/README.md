@@ -22,7 +22,7 @@ El dataset se trata como un activo de primera clase, no como material temporal:
 
 ## Versión actual
 
-`2026-12-17.10`: añade el video `2026-12-17 19-12-39.mp4` (23,52 s, una guía nueva `48849795524`) con **151 perfiles reales curados** y llega a **1 337 observaciones reales** (1 022 train / 162 val / 153 test) de diez videos. El video nuevo usa bloques temporales de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos; catálogo `raw-material.json` con SHA-256 de todo `ignored/test_material/`. Es el video principal actual.
+`2026-12-18.11`: añade dos videos nuevos, `2026-12-18 14-22-14.mp4` (24,35 s, guía `48856449971`, 45 perfiles) y `2026-12-18 14-22-46.mp4` (33,18 s, guía `48856449945`, 169 perfiles); **214 perfiles reales nuevos** y total de **1 551 observaciones reales** (1 190 train / 189 val / 172 test) de doce videos. Los videos nuevos usan bloques temporales de 8 perfiles con patrón alterno 70/15/15 y guarda de vecinos; catálogo `raw-material.json` con SHA-256 de todo `ignored/test_material/`. El video principal actual es `14-22-46.mp4`.
 
 ## Contenido
 
@@ -32,7 +32,7 @@ datasets/escaneo-guias/
 ├── raw-material.json        # catálogo SHA-256 del material crudo en ignored/test_material
 ├── validar.py
 ├── real/
-│   ├── perfiles.npz          # 1 337 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
+│   ├── perfiles.npz          # 1 551 perfiles reales: x_raw, x_norm, y, etiqueta, video, frame, split, geometría, calidad
 │   └── muestras/             # cuadros cámara 640×480 de los videos principales
 ├── synthetic/
 │   └── muestra_val.npz       # 128 perfiles sintéticos reproducibles con semilla 411
@@ -43,8 +43,8 @@ datasets/escaneo-guias/
 
 Los videos de entrada se capturaron con OBS a 1920×1080 y 60 fps; la cámara útil
 ocupa `640×480` en `(618, 319)`. El video principal actual es
-`ignored/test_material/2026-12-17 19-12-39.mp4` (23,52 s) con la guía nueva
-`48849795524` y 151 perfiles; los videos anteriores `22-33-30` (183), `22-07-31` (237), `20-55-16` (284),
+`ignored/test_material/2026-12-18 14-22-46.mp4` (33,18 s) con la guía
+`48856449945` y 169 perfiles; los videos anteriores `14-22-14` (45), `19-12-39` (151), `22-33-30` (183), `22-07-31` (237), `20-55-16` (284),
 `17-31-53` (137), `17-08-34` (91), `16-38-59` (63), `14-39-59` (81),
 `11-37-41` (74) y `07-25-38` (36) conservan sus perfiles. Las guías son:
 
@@ -52,6 +52,8 @@ ocupa `640×480` en `(618, 319)`. El video principal actual es
 - `JTC000272949224`
 - `JTC000282490061`
 - `48849795524` (video `19-12-39`)
+- `48856449971` (video `14-22-14`)
+- `48856449945` (video `14-22-46`)
 
 En `2026-12-16.9` se añadieron perfiles de `22-33-30` con el mismo criterio relajado
 (`w >= 0.8`, `width >= 120`, `filas >= 10`, `corr_hp >= 0.36`, `corr_xy >= 0.30`).
@@ -69,9 +71,9 @@ Cada perfil real del `.npz` tiene 640 muestras:
 - `text`, `video_id`, `frame`, `yc`, `nr`: verdad, video, cuadro, fila central y filas
   alineadas.
 - `g`: geometría ajustada `[x0, w, sigma]`; `quality`: `[corr_hp, corr_ls, corr_xy, score]`.
-- `split`: `train` (1 022), `val` (162) o `test` (153); en videos previos por bloques
-temporales y en `20-55-16`/`22-07-31`/`22-33-30`/`19-12-39` por bloques alternos con
-guarda de vecinos, descritos en `manifest.json`
+- `split`: `train` (1 190), `val` (189) o `test` (172); en videos previos por bloques
+temporales y en los videos nuevos por bloques alternos con guarda de vecinos,
+descritos en `manifest.json`
   orden temporal: primeros 70 % train, siguiente 15 % val y último 15 % test. Un cuadro
   nunca aparece en dos splits y no se separan cuadros vecinos inmediatos entre splits.
 
