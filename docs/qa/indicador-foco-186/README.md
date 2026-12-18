@@ -32,9 +32,9 @@ stateDiagram-v2
   Rojo --> Verde: 2 vueltas con S >= 2,0 y compuerta
   Rojo --> Amarillo: 2 vueltas con 0,8 <= S < 2,0
   Verde --> Amarillo: 2 vueltas con 0,6 <= S < 1,4
-  Verde --> Rojo: 2 vueltas con compuerta fallida o S < 0,6
+  Verde --> Rojo: compuerta fallida (inmediato) o 2 vueltas con S < 0,6
   Amarillo --> Verde: 2 vueltas con S >= 2,0
-  Amarillo --> Rojo: 2 vueltas con compuerta fallida o S < 0,6
+  Amarillo --> Rojo: compuerta fallida (inmediato) o 2 vueltas con S < 0,6
 ```
 
 La métrica vive en `medirFoco()` y `clasificarFoco()` de
@@ -52,9 +52,10 @@ La métrica vive en `medirFoco()` y `clasificarFoco()` de
 - Umbrales: verde `S ≥ 2,0`, amarillo `0,8 ≤ S < 2,0`, rojo `S < 0,8` o compuerta
   fallida. Verde se sostiene con `S ≥ 1,4` y amarillo con `S ≥ 0,6`.
 
-Cada cambio de estado exige dos vueltas consecutivas de `150 ms`. El estado no usa la
-calidad del decodificador ni del restaurador, y no depende de que haya una lectura
-exitosa.
+Cada cambio de estado exige dos vueltas consecutivas de `150 ms`, salvo que la compuerta
+se cierre (sin código o sin contraste), que devuelve a rojo en la misma vuelta. El estado
+no usa la calidad del decodificador ni del restaurador, y no depende de que haya una
+lectura exitosa.
 
 ## Simulación de la métrica
 
@@ -101,8 +102,8 @@ corresponden a códigos con muchas barras nítidas en el cuadro.
 
 La prueba automática
 `test_semaforo_de_foco_clasifica_tres_estados_con_histeresis` verifica además la
-secuencia `rojo → verde → rojo → amarillo → rojo` con una vuelta de gracia y sin ninguna
-lectura del decodificador.
+secuencia `rojo → verde → rojo → amarillo → rojo` con la caída inmediata al cerrar la
+compuerta y sin ninguna lectura del decodificador.
 
 ## QA visual en Chromium
 

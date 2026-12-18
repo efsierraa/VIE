@@ -81,9 +81,10 @@ el recuadro del visor también cambia de estilo:
 | **Verde** | «Mantén quieto» | Fondo `#1b5e20`, texto blanco, punto blanco con pulso; marco verde de 3 px | El código está enfocado y estable; el guardia sostiene la etiqueta mientras se cumplen los `600 ms` de confirmación. |
 
 El semáforo no depende de una lectura previa: el verde aparece en cuanto la imagen del
-marco tiene barras nítidas, aunque el decodificador todavía no haya entregado la guía. El
-estado cambia solo tras dos vueltas consecutivas (`150 ms` por vuelta) con el mismo
-objetivo y conserva histéresis para no parpadear:
+marco tiene barras nítidas, aunque el decodificador todavía no haya entregado la guía. Los
+cambios de estado exigen dos vueltas consecutivas (`150 ms` por vuelta) con el mismo
+objetivo, salvo cerrar la compuerta (sin código o sin contraste), que devuelve a rojo en
+la misma vuelta:
 
 ```mermaid
 stateDiagram-v2
@@ -91,9 +92,9 @@ stateDiagram-v2
   Rojo --> Verde: 2 vueltas con S >= 2,0 y compuerta
   Rojo --> Amarillo: 2 vueltas con 0,8 <= S < 2,0
   Verde --> Amarillo: 2 vueltas con 0,6 <= S < 1,4
-  Verde --> Rojo: 2 vueltas con compuerta fallida o S < 0,6
+  Verde --> Rojo: compuerta fallida (inmediato) o 2 vueltas con S < 0,6
   Amarillo --> Verde: 2 vueltas con S >= 2,0
-  Amarillo --> Rojo: 2 vueltas con compuerta fallida o S < 0,6
+  Amarillo --> Rojo: compuerta fallida (inmediato) o 2 vueltas con S < 0,6
 ```
 
 El pulso del punto verde y las transiciones se desactivan con
@@ -249,7 +250,8 @@ Un texto solo se entrega si hay evidencia suficiente:
   confirmen y se reinicia si el texto cambia. La vigencia interna es de `2 s`: un cuadro
   ruidoso no borra el candidato, pero si no vuelve a confirmarse se descarta.
 - El semáforo de foco se calcula con `medirFoco(gris, ancho, alto, memoria)` sobre el
-  cuadro crudo y el ROI del marco (`x: 6 %`, `y: 22 %`, ancho `88 %`, alto `56 %`). El
+  cuadro crudo (no el promedio temporal, para reaccionar al desenfoque) y el ROI del
+  marco (`x: 6 %`, `y: 22 %`, ancho `88 %`, alto `56 %`). El
   cuadro se normaliza a `640` px de ancho para que los umbrales no dependan de la
   resolución de la cámara. En el ROI se calcula:
   - `R`: contraste robusto `P95 - P5` de los píxeles grises.
@@ -261,7 +263,8 @@ Un texto solo se entrega si hay evidencia suficiente:
   La compuerta exige `R ≥ 25` y `C ≥ 0,18`; con ella se obtiene
   `S = F · G / max(R, 1)`. `S ≥ 2,0` es verde, `0,8 ≤ S < 2,0` es amarillo y el resto
   (o una compuerta fallida) es rojo. Verde se sostiene con `S ≥ 1,4` y amarillo con
-  `S ≥ 0,6`; cada cambio exige `2` vueltas consecutivas.
+  `S ≥ 0,6`; cada cambio exige `2` vueltas consecutivas, salvo cerrar la compuerta
+  (sin código o sin contraste), que devuelve a rojo en la misma vuelta.
 - Las compuertas de cobertura vertical y contraste descartan texto, ruido, paño plano y
   código fuera del marco. Un código demasiado pequeño, inclinado o con barras muy
   borrosas puede quedarse en amarillo o rojo aunque el restaurador 1D logre leerlo; el

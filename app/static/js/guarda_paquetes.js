@@ -111,6 +111,13 @@ const TEXTOS_INDICADOR_GUIA = {
 };
 const MOTIVO_LECTOR_OCUPADO = "ocupado";
 
+function estadoVisibleGuia(resultado, guiaMostrada) {
+  if (guiaMostrada) return null;
+  if (!resultado.ejecutado || resultado.valor || resultado.motivo === "error") return "rojo";
+  const foco = resultado.estadoFoco;
+  return Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_GUIA, foco) ? foco : "rojo";
+}
+
 function escribirEstadoIndicador(estado) {
   if (indicadorGuia && indicadorGuia.dataset.estado !== estado) indicadorGuia.dataset.estado = estado;
   if (vistaCamaraGuia && vistaCamaraGuia.dataset.estado !== estado) vistaCamaraGuia.dataset.estado = estado;
@@ -445,14 +452,11 @@ function iniciarBucleGuia(video, detector) {
     const guiaMostrada = Boolean(
       resultado.valor && mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})
     );
-    if (!guiaMostrada && resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
-      // Una vuelta cancelada o un valor inválido dejan el semáforo en rojo;
-      // sin valor, manda el estado de foco del marco. Una vuelta ocupada
-      // conserva el estado.
-      const estadoVisible = (!resultado.ejecutado || resultado.valor || resultado.motivo === "error")
-        ? "rojo"
-        : (resultado.estadoFoco || "rojo");
-      fijarIndicadorGuia(estadoVisible);
+    if (resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
+      // Una vuelta cancelada, un valor inválido o un error dejan el semáforo
+      // en rojo; una vuelta ocupada conserva el estado.
+      const estadoVisible = estadoVisibleGuia(resultado, guiaMostrada);
+      if (estadoVisible) fijarIndicadorGuia(estadoVisible);
     }
     if (guiaLector === lector) programar();
   }

@@ -859,9 +859,9 @@ def test_semaforo_de_foco_clasifica_tres_estados_con_histeresis():
     assert [d["estado"] for d in datos] == [
         "rojo", "rojo",
         "rojo", "verde",
-        "verde", "rojo", "rojo",
+        "rojo", "rojo", "rojo",
         "rojo", "amarillo",
-        "amarillo", "rojo",
+        "rojo", "rojo",
     ]
     # El verde y el amarillo aparecen sin una lectura del decodificador.
     assert all(d["valor"] is None for d in datos)

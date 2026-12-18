@@ -139,7 +139,8 @@ código en el marco, amarillo con «Sostén, acerca o aleja» cuando el código 
 aún se ve borroso o movido, y verde con «Mantén quieto» cuando las barras están enfocadas;
 el recuadro también cambia a amarillo discontinuo o verde. El semáforo mide la imagen
 del marco (transiciones horizontales de las barras y coherencia vertical), no depende de
-una lectura previa y exige dos vueltas consecutivas para cambiar de estado. Los visores
+una lectura previa y exige dos vueltas consecutivas para cambiar de estado, salvo quedar
+sin código o sin contraste, que vuelve a rojo en la misma vuelta. Los visores
 de visitas y paquetes leen QR y códigos de barras.
 Detalle en
 [docs/escaneo-barras.md](docs/escaneo-barras.md) y

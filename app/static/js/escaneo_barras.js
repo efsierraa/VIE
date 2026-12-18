@@ -280,8 +280,9 @@
       memo.rh = rh;
       memo.roi = new Uint8Array(rw * rh);
       memo.hist = new Uint32Array(256);
-      // Con rw columnas hay como máximo rw - 2 transiciones por fila; las rh
-      // filas se acumulan como muestras en los bins 0..rw-2.
+      // Con rw columnas hay rw - 1 diferencias y la primera no cuenta como
+      // transición: máximo rw - 2. Los bins son 0..rw-2 y las rh filas se
+      // acumulan como muestras; el clamp defensivo nunca recorta una fila real.
       memo.histTransiciones = new Uint32Array(Math.max(2, rw - 1));
       memo.rachas = { cobertura: 0, gradiente: 0 };
     }
@@ -1038,7 +1039,16 @@
     function actualizarFoco(medicion) {
       const foco = estado.foco;
       const puerta = Boolean(medicion && medicion.puerta && Number.isFinite(medicion.puntaje));
-      const valor = puerta ? Math.max(0, medicion.puntaje) : 0;
+      if (!puerta) {
+        // Sin código o sin contraste no hay foco que sostener: apagar en la
+        // misma vuelta evita publicar un estado obsoleto.
+        foco.puntaje = 0;
+        foco.estado = "rojo";
+        foco.pendiente = null;
+        foco.pendienteCuenta = 0;
+        return;
+      }
+      const valor = Math.max(0, medicion.puntaje);
       foco.puntaje = valor;
       const objetivo = objetivoFoco(valor, puerta);
       if (objetivo === foco.estado) {
@@ -2020,7 +2030,8 @@
           if (recorte.crudo) return entregarLecturaDirecta(recorte.crudo, respuesta);
         }
         // El detector puede entregar la lectura sin pasar por el semáforo; si
-        // no lo hizo, esta vuelta mide el foco una sola vez.
+        // no lo hizo, esta vuelta mide el foco una sola vez sobre el cuadro
+        // crudo: el promedio temporal de cuadros retrasa la caída al desenfocar.
         const medicion = medirFoco(estado.cuadro, estado.ancho, estado.alto, estado.focoMemo);
         const ahora = Date.now();
         const anterior = estado.candidato;
