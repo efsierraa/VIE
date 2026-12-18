@@ -17,7 +17,14 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
-from sqlalchemy.exc import IntegrityError, InterfaceError, OperationalError, SQLAlchemyError
+from sqlalchemy.exc import (
+    DBAPIError,
+    IntegrityError,
+    InterfaceError,
+    OperationalError,
+    SQLAlchemyError,
+    TimeoutError as SQLAlchemyTimeoutError,
+)
 
 from app import integraciones, recordatorios
 from app.contactos import ContactoInvalido
@@ -807,6 +814,18 @@ def _sin_credenciales(texto: str) -> str:
     return _PASSWORD_EN_TEXTO.sub(r"\1***", texto)
 
 
+def _error_de_conexion(error: Exception) -> bool:
+    """Error transitorio de conexión/pool que justifica reintentar el arranque."""
+    if isinstance(
+        error,
+        (OperationalError, InterfaceError, OSError, SQLAlchemyTimeoutError),
+    ):
+        return True
+    return isinstance(error, DBAPIError) and bool(
+        getattr(error, "connection_invalidated", False)
+    )
+
+
 def _trabajo_arranque(parada: threading.Event | None = None) -> None:
     """Migra el esquema y hace las limpiezas iniciales (bloqueante, va en un hilo).
 
@@ -900,6 +919,7 @@ async def _preparar_arranque(app: FastAPI) -> None:
                 raise
             except asyncio.TimeoutError:
                 futuro.cancel()
+                app.state.arranque_timeout = True
                 _vie_log.error(
                     "arranque_db_timeout intento=%s/%s segundos=%s",
                     intento,
@@ -907,7 +927,15 @@ async def _preparar_arranque(app: FastAPI) -> None:
                     ESPERA_INTENTO_ARRANQUE_SEGUNDOS,
                 )
                 return
-            except (OperationalError, InterfaceError) as error:
+            except Exception as error:
+                if not _error_de_conexion(error):
+                    _vie_log.error(
+                        "arranque_db_fallo tipo=%s error=%s traza=%s",
+                        type(error).__name__,
+                        _sin_credenciales(str(error))[:300],
+                        _sin_credenciales(traceback.format_exc(limit=8))[:2000],
+                    )
+                    return
                 ultimo = intento == MAX_INTENTOS_ARRANQUE
                 _vie_log.error(
                     "arranque_db_%s intento=%s/%s tipo=%s error=%s",
@@ -922,14 +950,6 @@ async def _preparar_arranque(app: FastAPI) -> None:
                 await asyncio.sleep(REINTENTO_ARRANQUE_SEGUNDOS)
                 if parada is not None and parada.is_set():
                     return
-            except Exception as error:
-                _vie_log.error(
-                    "arranque_db_fallo tipo=%s error=%s traza=%s",
-                    type(error).__name__,
-                    _sin_credenciales(str(error))[:300],
-                    _sin_credenciales(traceback.format_exc(limit=8))[:2000],
-                )
-                return
             else:
                 if getattr(app.state, "cerrando", False) or (
                     parada is not None and parada.is_set()
@@ -1017,11 +1037,18 @@ class EsperarEsquemaMiddleware:
                         )
                         return
                 if not getattr(estado, "arranque_ok", False):
-                    detalle = (
-                        "El servicio se está apagando. Reintenta en unos segundos."
-                        if getattr(estado, "cerrando", False)
-                        else "No se pudo preparar la base de datos. Revisa los logs del servicio."
-                    )
+                    if getattr(estado, "cerrando", False):
+                        detalle = "El servicio se está apagando. Reintenta en unos segundos."
+                    elif getattr(estado, "arranque_timeout", False):
+                        detalle = (
+                            "La base de datos está tardando demasiado. "
+                            "Reintenta en unos segundos."
+                        )
+                    else:
+                        detalle = (
+                            "No se pudo preparar la base de datos. "
+                            "Revisa los logs del servicio."
+                        )
                     await self._responder_503(scope, receive, send, detalle)
                     return
         await self.app(scope, receive, send)
@@ -1032,6 +1059,7 @@ async def lifespan(app: FastAPI):
     _verificar_secreto()
     app.state.arranque_terminado = asyncio.Event()
     app.state.arranque_ok = False
+    app.state.arranque_timeout = False
     app.state.cerrando = False
     app.state.parada_arranque = threading.Event()
     preparacion = asyncio.create_task(_preparar_arranque(app))
@@ -1060,6 +1088,7 @@ async def lifespan(app: FastAPI):
         app.state.preparacion = None
         app.state.hilo_arranque = None
         app.state.arranque_ok = False
+        app.state.arranque_timeout = False
         app.state.cerrando = False
         app.state.parada_arranque = None
 

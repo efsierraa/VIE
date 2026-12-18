@@ -4,7 +4,11 @@ import time
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import (
+    DBAPIError,
+    OperationalError,
+    TimeoutError as SQLAlchemyTimeoutError,
+)
 
 from app import main as main_mod
 
@@ -155,3 +159,42 @@ def test_error_sin_credenciales():
     assert "clave" not in redactado
     assert "abc" not in redactado
     assert "usuario" in redactado
+
+
+def test_error_de_conexion_transitorio():
+    assert main_mod._error_de_conexion(OperationalError("SELECT 1", {}, Exception()))
+    assert main_mod._error_de_conexion(
+        DBAPIError("SELECT 1", {}, Exception(), connection_invalidated=True)
+    )
+    assert main_mod._error_de_conexion(SQLAlchemyTimeoutError("pool"))
+    assert main_mod._error_de_conexion(OSError("socket")) is True
+    assert main_mod._error_de_conexion(ValueError("dato inválido")) is False
+
+
+def test_arranque_timeout_marca_estado(monkeypatch):
+    liberar = threading.Event()
+
+    def trabajo(parada=None):
+        liberar.wait(timeout=5)
+
+    monkeypatch.setattr(main_mod, "_trabajo_arranque", trabajo)
+    monkeypatch.setattr(main_mod, "ESPERA_INTENTO_ARRANQUE_SEGUNDOS", 0.05)
+
+    async def correr():
+        app = SimpleNamespace(
+            state=SimpleNamespace(
+                arranque_terminado=asyncio.Event(),
+                arranque_ok=False,
+                arranque_timeout=False,
+            )
+        )
+        await main_mod._preparar_arranque(app)
+        return app
+
+    try:
+        app = asyncio.run(correr())
+    finally:
+        liberar.set()
+    assert app.state.arranque_terminado.is_set()
+    assert app.state.arranque_ok is False
+    assert app.state.arranque_timeout is True
