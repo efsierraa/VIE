@@ -635,8 +635,9 @@ el puerto HTTP sin esperar a las migraciones: la preparación de la base corre e
 plano, `/health` y `/static` responden de inmediato, y las demás rutas esperan hasta que el
 esquema está listo (o devuelven 503 con `Retry-After` si la espera supera 60 segundos). La
 conexión a Postgres tiene un timeout de 10 segundos y los errores de conexión se reintentan
-cada 5 segundos, para que un Neon suspendido no deje el arranque colgado sin abrir el
-puerto.
+cada 5 segundos hasta 12 intentos, para que un Neon suspendido no deje el arranque colgado
+sin abrir el puerto. Si se agotan los intentos, las rutas devuelven 503 de inmediato y el
+log registra `arranque_db_fallo`.
 
 Si el servicio responde `503` con `x-render-routing: hibernate-wake-error`, Render no logró
 despertar la instancia (por ejemplo, por agotar las 750 horas gratuitas del mes o por una
