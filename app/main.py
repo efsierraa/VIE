@@ -802,9 +802,9 @@ ESPERA_ESQUEMA_SEGUNDOS = 75
 ESPERA_INTENTO_ARRANQUE_SEGUNDOS = 60
 ESPERA_APAGADO_SEGUNDOS = 2
 RUTAS_SIN_ESQUEMA = ("/health",)
-_CREDENCIALES_URL = re.compile(r"(://[^:/@\s]+):[^@\s]*@")
+_CREDENCIALES_URL = re.compile(r"(://)[^/\s]*@")
 _PASSWORD_EN_TEXTO = re.compile(
-    r"(?i)((?:password|passwd|pwd|secret|token)\w*\s*=\s*)\S+"
+    r"(?i)((?:password|passwd|pwd|secret|token)\s*=\s*)[^\s&]+"
 )
 
 
@@ -924,7 +924,7 @@ async def _preparar_arranque(app: FastAPI) -> None:
                     parada.set()
                 app.state.arranque_timeout = True
                 _vie_log.error(
-                    "arranque_db_timeout intento=%s/%s segundos=%s",
+                    "arranque_db_timeout intento=%s/%s segundos=%s hilo_abandonado=true",
                     intento,
                     MAX_INTENTOS_ARRANQUE,
                     ESPERA_INTENTO_ARRANQUE_SEGUNDOS,
@@ -1093,14 +1093,15 @@ async def lifespan(app: FastAPI):
             _vie_log.warning("apagado_con_arranque_en_curso")
         # Sin lifespan activo (por ejemplo, TestClient sin contexto) no hay
         # preparación pendiente que esperar; el siguiente lifespan crea estado nuevo.
-        if preparacion.done():
-            app.state.arranque_terminado = None
-            app.state.preparacion = None
-            app.state.hilo_arranque = None
-            app.state.arranque_ok = False
-            app.state.arranque_timeout = False
-            app.state.cerrando = False
-            app.state.parada_arranque = None
+        # La tarea captura su propio evento de fin, así que puede limpiarse aunque
+        # su cancelación siga pendiente.
+        app.state.arranque_terminado = None
+        app.state.preparacion = None
+        app.state.hilo_arranque = None
+        app.state.arranque_ok = False
+        app.state.arranque_timeout = False
+        app.state.cerrando = False
+        app.state.parada_arranque = None
 
 
 class EstaticosConCache(StaticFiles):

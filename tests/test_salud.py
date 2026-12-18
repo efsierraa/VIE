@@ -152,13 +152,21 @@ def test_rutas_libres_normalizadas():
 
 
 def test_error_sin_credenciales():
-    texto = "postgresql://usuario:secreto@host/db password=otro pwd=clave token=abc"
+    texto = (
+        "postgresql://usuario:secreto@host/db?password=query&sslmode=require "
+        "host=x password=dsn pwd=clave token=abc"
+    )
     redactado = main_mod._sin_credenciales(texto)
     assert "secreto" not in redactado
-    assert "otro" not in redactado
+    assert "usuario" not in redactado
+    assert "query" not in redactado
+    assert "dsn" not in redactado
     assert "clave" not in redactado
     assert "abc" not in redactado
-    assert "usuario" in redactado
+    assert "sslmode=require" in redactado
+    assert "secreto" not in main_mod._sin_credenciales(
+        "postgresql://usuario:cl@ve@host/db"
+    )
 
 
 def test_error_de_conexion_transitorio():
