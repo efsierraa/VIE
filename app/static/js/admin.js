@@ -101,6 +101,8 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach(btn => btn.addEv
     }
   } catch (error) {
     alert("Error de red al regenerar la invitación; revisa la lista antes de reintentar.");
+    exito = true;
+    location.reload();
   } finally {
     if (!exito) liberarBoton(btn);
   }

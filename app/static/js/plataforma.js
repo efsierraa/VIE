@@ -50,7 +50,18 @@ function entregarRespuestaInvitacion(respuesta, mensajeSinEnlace) {
     procesarInvitacion(respuesta, mensajeSinEnlace);
     return;
   }
-  alert(mensajeSinEnlace);
+  const ruta = respuesta && typeof respuesta.invitacion_url === "string" && /^\/invitacion\/[A-Za-z0-9_-]+$/.test(respuesta.invitacion_url)
+    ? respuesta.invitacion_url
+    : "";
+  if (ruta) {
+    const guardada = respuesta && typeof respuesta.url_publica === "string"
+      ? respuesta.url_publica.replace(/\/+$/, "")
+      : "";
+    const base = /^https?:\/\//i.test(guardada) ? guardada : location.origin;
+    prompt("No se pudo mostrar la caja de invitación. Copia el enlace:", base + ruta);
+  } else {
+    alert(mensajeSinEnlace);
+  }
   location.reload();
 }
 
@@ -389,10 +400,10 @@ document.addEventListener("click", async evento => {
       alert("La prueba de conexión no respondió correctamente; revisa la configuración guardada.");
       return;
     }
-    const etiqueta = etiquetasCanal[respuesta.canal || canal] || canal;
+    const etiqueta = etiquetasCanal[canal] || canal;
     avisarEnPagina("integraciones-aviso", "Conexión de " + etiqueta + " correcta.");
   } catch (error) {
-    alert("No se pudo probar la conexión; revisa la conexión al servidor.");
+    avisarEnPagina("integraciones-aviso", "No se pudo completar la prueba de conexión.");
   } finally {
     boton.disabled = false;
   }

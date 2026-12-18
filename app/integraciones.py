@@ -27,6 +27,12 @@ log = logging.getLogger("vie")
 
 ID_INTEGRACION = 1
 MAX_URL_PUBLICA = 300
+MAX_SMTP_HOST = 200
+MAX_SMTP_REMITENTE = 320
+MAX_SMTP_USUARIO = 200
+MAX_SMTP_PASSWORD = 500
+MAX_TWILIO_TOKEN = 500
+MAX_PLANTILLA_SID = 100
 SMTP_PUERTO_DEFECTO = 587
 WHATSAPP_MODOS = ("sandbox", "produccion")
 
@@ -373,11 +379,15 @@ def guardar_smtp(
         raise IntegracionInvalida("El puerto SMTP no es válido") from exc
     if not 1 <= puerto_limpio <= 65535:
         raise IntegracionInvalida("El puerto SMTP no es válido")
-    if len(host_limpio) > 200 or len(remitente_limpio) > 320 or len((usuario or "").strip()) > 200:
+    if (
+        len(host_limpio) > MAX_SMTP_HOST
+        or len(remitente_limpio) > MAX_SMTP_REMITENTE
+        or len((usuario or "").strip()) > MAX_SMTP_USUARIO
+    ):
         raise IntegracionInvalida("Los datos SMTP son demasiado largos")
     clave_actual = str(actual.get("password") or "")
     clave_nueva = clave_actual if not (password or "").strip() else password
-    if len(clave_nueva) > 500:
+    if len(clave_nueva) > MAX_SMTP_PASSWORD:
         raise IntegracionInvalida("La contraseña SMTP es demasiado larga")
     datos = {
         "host": host_limpio,
@@ -444,12 +454,14 @@ def guardar_whatsapp(
     token_nuevo = token_actual if not (token or "").strip() else token.strip()
     if not token_nuevo:
         raise IntegracionInvalida("El Auth Token de Twilio es obligatorio")
-    if len(token_nuevo) > 500:
+    if len(token_nuevo) > MAX_TWILIO_TOKEN:
         raise IntegracionInvalida("El Auth Token de Twilio es demasiado largo")
-    remitente_crudo = (
-        remitente if remitente is not None else str(actual.get("remitente") or "")
-    )
-    remitente_limpio = _normalizar_remitente_guardado(remitente_crudo)
+    if remitente is None:
+        remitente_limpio = str(actual.get("remitente") or "").strip()
+        if not remitente_limpio:
+            raise IntegracionInvalida("El remitente de WhatsApp es obligatorio")
+    else:
+        remitente_limpio = _normalizar_remitente_guardado(remitente)
     modo_limpio = (modo if modo is not None else (reg.whatsapp_modo or "sandbox")).strip().lower()
     if modo_limpio not in WHATSAPP_MODOS:
         raise IntegracionInvalida("El modo de WhatsApp debe ser sandbox o produccion")
@@ -465,7 +477,7 @@ def guardar_whatsapp(
     )
     inv = (inv or "").strip()
     paq = (paq or "").strip()
-    if len(inv) > 100 or len(paq) > 100:
+    if len(inv) > MAX_PLANTILLA_SID or len(paq) > MAX_PLANTILLA_SID:
         raise IntegracionInvalida("El SID de plantilla es demasiado largo")
     datos = {
         "sid": sid_limpio,
@@ -524,10 +536,20 @@ def importar_credenciales_heredadas(db: Session | None = None) -> bool:
             reg.whatsapp_modo = twilio["modo"]
             cambiado = True
         if not cambiado:
+            if (reg.smtp_cifrado and hay_smtp) or (reg.twilio_cifrado and hay_twilio):
+                log.warning(
+                    "credenciales_heredadas_no_importadas: hay cifrado existente"
+                )
             return False
+        smtp_heredado = bool(reg.smtp_heredado)
+        twilio_heredado = bool(reg.twilio_heredado)
         _marcar(reg, "sistema")
         db.commit()
-        log.info("credenciales_heredadas_importadas smtp=%s whatsapp=%s", bool(reg.smtp_heredado), bool(reg.twilio_heredado))
+        log.info(
+            "credenciales_heredadas_importadas smtp=%s whatsapp=%s",
+            smtp_heredado,
+            twilio_heredado,
+        )
         return True
     finally:
         if propia:

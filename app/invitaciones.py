@@ -191,7 +191,12 @@ async def enviar_invitacion(
         and getattr(conjunto, "whatsapp_habilitado", False)
         and getattr(whatsapp_adapter, "habilitado_global", True)
     ):
-        if not getattr(whatsapp_adapter, "configurado", False):
+        configurado = getattr(
+            whatsapp_adapter,
+            "configurado_invitacion",
+            getattr(whatsapp_adapter, "configurado", False),
+        )
+        if not configurado:
             _agregar_intento(resultado, recordatorios.CANAL_WHATSAPP, ESTADO_NO_CONFIGURADO, "WhatsApp no configurado")
         else:
             try:

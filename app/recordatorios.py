@@ -157,7 +157,7 @@ class AdaptadorWhatsApp:
     ):
         self.sid = sid
         self.token = token
-        self.remitente = self._normalizar_remitente(remitente)
+        self.remitente = integraciones.normalizar_remitente_whatsapp(remitente)
         self.modo = modo
         self.habilitado_global = habilitado_global
         self.plantilla_invitacion_sid = plantilla_invitacion_sid
@@ -167,20 +167,21 @@ class AdaptadorWhatsApp:
     def desde_entorno(cls) -> "AdaptadorWhatsApp":
         return cls(**integraciones.twilio_desde_entorno())
 
-    @staticmethod
-    def _normalizar_remitente(valor: str) -> str:
-        # El remitente es un número de Twilio con indicativo; no se aplica la
-        # regla colombiana de `normalizar_celular` (un 10 dígitos de EE. UU.
-        # no debe convertirse en +57...).
-        return integraciones.normalizar_remitente_whatsapp(valor)
-
     @property
     def configurado(self) -> bool:
-        if not (self.sid and self.token and self.remitente):
+        return bool(self.sid and self.token and self.remitente)
+
+    @property
+    def configurado_paquete(self) -> bool:
+        if not self.configurado:
             return False
-        if self.modo == "produccion":
-            return bool(self.plantilla_invitacion_sid and self.plantilla_paquete_sid)
-        return True
+        return self.modo != "produccion" or bool(self.plantilla_paquete_sid)
+
+    @property
+    def configurado_invitacion(self) -> bool:
+        if not self.configurado:
+            return False
+        return self.modo != "produccion" or bool(self.plantilla_invitacion_sid)
 
     async def enviar(self, destinatario: str, asunto: str, texto: str) -> None:
         if self.modo == "produccion":
@@ -581,7 +582,10 @@ async def enviar_a_residente(
             continue
         if not filas:
             continue
-        if not getattr(adaptador, "configurado", False):
+        configurado = getattr(adaptador, "configurado", False)
+        if canal == CANAL_WHATSAPP:
+            configurado = getattr(adaptador, "configurado_paquete", configurado)
+        if not configurado:
             _marcar(db, filas, ESTADO_SECO)
             log.info(
                 "recordatorio_seco canal=%s paquetes=%s residente=%s modo=%s",

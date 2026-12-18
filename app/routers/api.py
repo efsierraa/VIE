@@ -1038,7 +1038,10 @@ async def create_user(
             active=False,
             commit=False,
         )
-        token = invitaciones.nueva_invitacion(db, user)
+        try:
+            token = invitaciones.nueva_invitacion(db, user)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
         db.commit()
         db.refresh(user)
     except HTTPException:
