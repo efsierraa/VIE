@@ -27,7 +27,9 @@
       "transiciones": 53,
       "gradiente": 7.939395453409943,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "cuadro-160-JTC000272949224.png",
@@ -38,7 +40,9 @@
       "transiciones": 32,
       "gradiente": 6.344192216981132,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "cuadro-240-JTC000282490061.png",
@@ -49,7 +53,9 @@
       "transiciones": 15,
       "gradiente": 5.475736209041892,
       "estado": "rojo",
-      "motivo": "compuerta fallida"
+      "motivo": "compuerta fallida",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v10-cuadro-040-48751783997.png",
@@ -60,7 +66,9 @@
       "transiciones": 39,
       "gradiente": 10.51573891414358,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v10-cuadro-300-JTC000272949224.png",
@@ -71,7 +79,9 @@
       "transiciones": 9,
       "gradiente": 7.165437302423604,
       "estado": "rojo",
-      "motivo": "compuerta fallida"
+      "motivo": "compuerta fallida",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v10-cuadro-520-JTC000282490061.png",
@@ -82,7 +92,9 @@
       "transiciones": 14,
       "gradiente": 8.6110045276648,
       "estado": "amarillo",
-      "motivo": "0,8 <= puntaje < 2,0"
+      "motivo": "0,8 <= puntaje < 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v11-cuadro-040-48751783997.png",
@@ -93,7 +105,9 @@
       "transiciones": 46,
       "gradiente": 18.778721502011624,
       "estado": "rojo",
-      "motivo": "compuerta fallida"
+      "motivo": "compuerta fallida",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v11-cuadro-300-JTC000272949224.png",
@@ -104,7 +118,9 @@
       "transiciones": 26,
       "gradiente": 14.341397849462366,
       "estado": "rojo",
-      "motivo": "compuerta fallida"
+      "motivo": "compuerta fallida",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v11-cuadro-500-JTC000282490061.png",
@@ -115,7 +131,9 @@
       "transiciones": 26,
       "gradiente": 17.702696078431373,
       "estado": "rojo",
-      "motivo": "compuerta fallida"
+      "motivo": "compuerta fallida",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v5-cuadro-040-48751783997.png",
@@ -126,7 +144,9 @@
       "transiciones": 45,
       "gradiente": 7.022200723051072,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v5-cuadro-160-JTC000272949224.png",
@@ -137,7 +157,9 @@
       "transiciones": 47,
       "gradiente": 5.904174884944116,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v5-cuadro-240-JTC000282490061.png",
@@ -148,7 +170,9 @@
       "transiciones": 11,
       "gradiente": 5.8636664460622105,
       "estado": "rojo",
-      "motivo": "compuerta fallida"
+      "motivo": "compuerta fallida",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v7-cuadro-080-48751783997.png",
@@ -159,7 +183,9 @@
       "transiciones": 47,
       "gradiente": 6.695089404857219,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v7-cuadro-160-JTC000272949224.png",
@@ -170,7 +196,9 @@
       "transiciones": 24,
       "gradiente": 4.983271375464684,
       "estado": "rojo",
-      "motivo": "compuerta fallida"
+      "motivo": "compuerta fallida",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v7-cuadro-280-JTC000282490061.png",
@@ -181,7 +209,9 @@
       "transiciones": 6,
       "gradiente": 5.046187683284457,
       "estado": "rojo",
-      "motivo": "compuerta fallida"
+      "motivo": "compuerta fallida",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v8-cuadro-080-48751783997.png",
@@ -192,7 +222,9 @@
       "transiciones": 60,
       "gradiente": 7.239257340999869,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v8-cuadro-280-JTC000272949224.png",
@@ -203,7 +235,9 @@
       "transiciones": 21,
       "gradiente": 6.438775510204081,
       "estado": "rojo",
-      "motivo": "compuerta fallida"
+      "motivo": "compuerta fallida",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v8-cuadro-456-JTC000282490061.png",
@@ -214,7 +248,9 @@
       "transiciones": 13,
       "gradiente": 8.253696886504024,
       "estado": "rojo",
-      "motivo": "puntaje < 0,8"
+      "motivo": "puntaje < 0,8",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v8-cuadro-460-JTC000282490061.png",
@@ -225,7 +261,9 @@
       "transiciones": 15,
       "gradiente": 9.240766152086907,
       "estado": "amarillo",
-      "motivo": "0,8 <= puntaje < 2,0"
+      "motivo": "0,8 <= puntaje < 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v9-cuadro-000-48751783997.png",
@@ -236,7 +274,9 @@
       "transiciones": 38,
       "gradiente": 10.242424242424242,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v9-cuadro-292-JTC000272949224.png",
@@ -247,7 +287,9 @@
       "transiciones": 43,
       "gradiente": 5.598214285714286,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "v9-cuadro-460-JTC000282490061.png",
@@ -258,7 +300,9 @@
       "transiciones": 6,
       "gradiente": 4.834834834834835,
       "estado": "rojo",
-      "motivo": "compuerta fallida"
+      "motivo": "compuerta fallida",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     }
   ],
   "fotogramasWebcam": [
@@ -271,7 +315,9 @@
       "transiciones": 126,
       "gradiente": 59.497841154414274,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 1920,
+      "altoEntrada": 1080
     },
     {
       "archivo": "webcam-720p-cerca-48751783997.jpg",
@@ -282,7 +328,9 @@
       "transiciones": 152,
       "gradiente": 34.73157141396585,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 1280,
+      "altoEntrada": 720
     },
     {
       "archivo": "webcam-720p-cerca-JTC000282490061.jpg",
@@ -293,7 +341,9 @@
       "transiciones": 146,
       "gradiente": 41.00751004016064,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 1280,
+      "altoEntrada": 720
     }
   ],
   "variantesDesenfoque": [
@@ -306,7 +356,9 @@
       "transiciones": 53,
       "gradiente": 7.939395453409943,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "cuadro-038 blur 0.8",
@@ -317,7 +369,9 @@
       "transiciones": 49,
       "gradiente": 7.118909038433787,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "cuadro-038 blur 1.5",
@@ -328,7 +382,9 @@
       "transiciones": 39,
       "gradiente": 5.636454782434329,
       "estado": "verde",
-      "motivo": "puntaje >= 2,0"
+      "motivo": "puntaje >= 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "cuadro-038 blur 2.5",
@@ -339,7 +395,9 @@
       "transiciones": 28,
       "gradiente": 4.762173149773631,
       "estado": "amarillo",
-      "motivo": "0,8 <= puntaje < 2,0"
+      "motivo": "0,8 <= puntaje < 2,0",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "cuadro-038 blur 4.0",
@@ -350,7 +408,9 @@
       "transiciones": 14,
       "gradiente": 4.235342079905122,
       "estado": "rojo",
-      "motivo": "puntaje < 0,8"
+      "motivo": "puntaje < 0,8",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "cuadro-038 blur 5.0",
@@ -361,7 +421,9 @@
       "transiciones": 12,
       "gradiente": 4.3256641366223905,
       "estado": "rojo",
-      "motivo": "puntaje < 0,8"
+      "motivo": "puntaje < 0,8",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     },
     {
       "archivo": "fondo plano",
@@ -372,7 +434,11 @@
       "transiciones": 0,
       "gradiente": 0,
       "estado": "rojo",
-      "motivo": "compuerta fallida"
+      "motivo": "compuerta fallida",
+      "anchoEntrada": 640,
+      "altoEntrada": 480
     }
-  ]
+  ],
+  "anchoCanonico": 640,
+  "notaVariantes": "La variante cuadro-038 blur 2.5 es la que corresponde al estado amarillo de resultado-visual.json."
 }

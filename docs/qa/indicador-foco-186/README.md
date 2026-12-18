@@ -83,7 +83,9 @@ inclinado se quedan en rojo o amarillo de forma conservadora.
 | `webcam-720p-cerca-JTC000282490061.jpg` | 1280×720 | 38,38 | verde |
 
 La normalización a `640` px de ancho mantiene los umbrales estables frente a cámaras de
-720p y 1080p.
+720p y 1080p; las transiciones se cuentan sobre el ROI ya normalizado (~`563 × 202` px
+en 16:9), no sobre la resolución nativa. Los recuentos altos de estos fotogramas
+corresponden a códigos con muchas barras nítidas en el cuadro.
 
 ### Desenfoque y fondo plano sobre `cuadro-038`
 

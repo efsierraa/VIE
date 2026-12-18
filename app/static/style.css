@@ -608,10 +608,6 @@ td small { color: var(--gris-texto); }
   border: 2px solid rgba(255, 255, 255, 0.9);
   box-shadow: none;
 }
-@media (max-width: 560px) {
-  /* El FAB fijo ocupa la franja inferior derecha; la ayuda no entra ahí. */
-  #pkg-guia-ayuda { padding-right: calc(var(--fab-alto) + var(--fab-hueco) + var(--fab-margen)); }
-}
 @media (prefers-reduced-motion: reduce) {
   .camara-indicador { transition: none; }
   .camara-indicador[data-estado="verde"] .camara-indicador-punto::after { animation: none; display: none; }
@@ -1479,4 +1475,9 @@ a.github:hover { background: #000; }
     width: 100%;
     max-height: 220px;
   }
+}
+
+@media (max-width: 560px) {
+  /* Mientras la ayuda pasa por la franja inferior derecha, no queda bajo el FAB. */
+  #pkg-guia-ayuda { padding-right: calc(var(--fab-alto) + var(--fab-hueco) + var(--fab-margen)); }
 }

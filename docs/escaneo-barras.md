@@ -354,7 +354,8 @@ lector.liberar();
   caracteres); necesita que el módulo mida al menos ~`2 px` en el cuadro. Si se ve muy
   pequeño o borroso, el modo QR es más tolerante.
 - El semáforo exige rachas verticales de al menos `40` filas en el ROI normalizado a
-  `640` px de ancho. Un código muy lejano, muy inclinado o con barras de altura menor
+  `640` px de ancho (con 16:9 el ROI mide unos `202` px de alto, así que `40` filas son
+  cerca del `20 %` de su altura). Un código muy lejano, muy inclinado o con barras de altura menor
   puede quedar en rojo o amarillo aunque el decodificador logre leerlo con ayuda del
   restaurador; en las muestras reales del dataset la calibración deja 9 verdes, 2
   amarillos y 11 rojos. El umbral es conservador y evita que texto o ruido enciendan el

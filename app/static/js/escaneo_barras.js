@@ -118,6 +118,14 @@
     amarilloSostener: 0.6,
     consistencia: 2,
   });
+  const FOCO_VACIO = Object.freeze({
+    puntaje: 0,
+    puerta: false,
+    contraste: 0,
+    cobertura: 0,
+    transiciones: 0,
+    gradiente: 0,
+  });
 
   function percentilHistograma(hist, total, fraccion) {
     if (total <= 0) return 0;
@@ -131,22 +139,14 @@
   }
 
   function medirFoco(gris, ancho, alto, memoria = null) {
-    const vacio = {
-      puntaje: 0,
-      puerta: false,
-      contraste: 0,
-      cobertura: 0,
-      transiciones: 0,
-      gradiente: 0,
-    };
-    if (!gris || !ancho || !alto) return vacio;
+    if (!gris || !ancho || !alto) return FOCO_VACIO;
     const roiX0 = Math.max(0, Math.floor(ancho * ROI_MARCO.x));
     const roiY0 = Math.max(0, Math.floor(alto * ROI_MARCO.y));
     const roiX1 = Math.min(ancho, Math.floor(ancho * (ROI_MARCO.x + ROI_MARCO.ancho)));
     const roiY1 = Math.min(alto, Math.floor(alto * (ROI_MARCO.y + ROI_MARCO.alto)));
     const anchoRoi = roiX1 - roiX0;
     const altoRoi = roiY1 - roiY0;
-    if (anchoRoi < 2 || altoRoi < 2) return vacio;
+    if (anchoRoi < 2 || altoRoi < 2) return FOCO_VACIO;
     const escala = FOCO.anchoCanonico / ancho;
     const rw = Math.max(2, Math.round(anchoRoi * escala));
     const rh = Math.max(2, Math.round(altoRoi * escala));
@@ -158,8 +158,9 @@
       memo.rh = rh;
       memo.roi = new Uint8Array(rw * rh);
       memo.hist = new Uint32Array(256);
-      // Cada fila tiene como máximo rw - 1 transiciones (0..rw-1).
-      memo.histFilas = new Uint16Array(rw);
+      // Cada fila tiene como máximo rw - 1 transiciones (0..rw-1); las filas
+      // del ROI (`rh`) son la cantidad de muestras que caen en esos bins.
+      memo.histTransiciones = new Uint32Array(Math.max(2, rw));
     }
     const roi = memo.roi;
     const hist = memo.hist;
@@ -205,8 +206,8 @@
     const p95 = percentilHistograma(hist, total, 0.95);
     const contraste = p95 - p5;
     const umbral = Math.max(FOCO.gradienteRacha, FOCO.factorContraste * contraste);
-    const histFilas = memo.histFilas;
-    histFilas.fill(0);
+    const histTransiciones = memo.histTransiciones;
+    histTransiciones.fill(0);
     for (let y = 0; y < rh; y += 1) {
       const base = y * rw;
       let signo = 0;
@@ -221,14 +222,14 @@
           signo = -1;
         }
       }
-      const indice = Math.min(transiciones, histFilas.length - 1);
-      histFilas[indice] += 1;
+      const indice = Math.min(transiciones, histTransiciones.length - 1);
+      histTransiciones[indice] += 1;
     }
     const objetivoFilas = Math.max(1, Math.floor(rh * 0.75) + 1);
     let acumuladoFilas = 0;
-    let transiciones = histFilas.length - 1;
-    for (let i = 0; i < histFilas.length; i += 1) {
-      acumuladoFilas += histFilas[i];
+    let transiciones = histTransiciones.length - 1;
+    for (let i = 0; i < histTransiciones.length; i += 1) {
+      acumuladoFilas += histTransiciones[i];
       if (acumuladoFilas >= objetivoFilas) {
         transiciones = i;
         break;
