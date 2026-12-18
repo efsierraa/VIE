@@ -804,7 +804,10 @@ ESPERA_APAGADO_SEGUNDOS = 2
 RUTAS_SIN_ESQUEMA = ("/health",)
 _CREDENCIALES_URL = re.compile(r"(://)[^/\s]*@")
 _PASSWORD_EN_TEXTO = re.compile(
-    r"(?i)((?:password|passwd|pwd|secret|token)\s*=\s*)[^\s&]+"
+    r"""(?ix)
+    ((?:password|passwd|pwd|secret|token)\s*=\s*)
+    (?:'[^']*'|"[^"]*"|[^\s&;]+)
+    """
 )
 
 
@@ -892,6 +895,31 @@ def _lanzar_trabajo_arranque(
     return futuro, hilo
 
 
+async def _marcar_listo_tardio(
+    app: FastAPI,
+    futuro: asyncio.Future,
+    parada: threading.Event | None,
+) -> None:
+    """Si un intento vencido termina bien después, deja la app lista."""
+    try:
+        await futuro
+    except asyncio.CancelledError:
+        futuro.cancel()
+        raise
+    except Exception as error:
+        _vie_log.error(
+            "arranque_db_fallo_tardio tipo=%s error=%s",
+            type(error).__name__,
+            _sin_credenciales(str(error))[:300],
+        )
+        return
+    if parada is not None and parada.is_set():
+        return
+    app.state.arranque_ok = True
+    app.state.arranque_timeout = False
+    _vie_log.info("arranque_listo")
+
+
 async def _preparar_arranque(app: FastAPI) -> None:
     """Prepara la base sin bloquear el arranque de Uvicorn.
 
@@ -928,23 +956,9 @@ async def _preparar_arranque(app: FastAPI) -> None:
                     MAX_INTENTOS_ARRANQUE,
                     ESPERA_INTENTO_ARRANQUE_SEGUNDOS,
                 )
-                try:
-                    await futuro
-                except asyncio.CancelledError:
-                    futuro.cancel()
-                    raise
-                except Exception as error:
-                    _vie_log.error(
-                        "arranque_db_fallo_tardio tipo=%s error=%s",
-                        type(error).__name__,
-                        _sin_credenciales(str(error))[:300],
-                    )
-                    return
-                if parada is not None and parada.is_set():
-                    return
-                app.state.arranque_ok = True
-                app.state.arranque_timeout = False
-                _vie_log.info("arranque_listo")
+                app.state.tarea_tardia = asyncio.create_task(
+                    _marcar_listo_tardio(app, futuro, parada)
+                )
                 return
             except Exception as error:
                 if not _error_de_conexion(error):
@@ -1010,7 +1024,8 @@ class EsperarEsquemaMiddleware:
 
     @staticmethod
     def _ruta_libre(path: str) -> bool:
-        normalizado = posixpath.normpath("/" + unquote(path).lstrip("/"))
+        limpio = unquote(path).replace("\\", "/")
+        normalizado = posixpath.normpath("/" + limpio.lstrip("/"))
         return (
             normalizado in RUTAS_SIN_ESQUEMA
             or normalizado == "/static"
@@ -1085,6 +1100,7 @@ async def lifespan(app: FastAPI):
     app.state.arranque_timeout = False
     app.state.cerrando = False
     app.state.parada_arranque = threading.Event()
+    app.state.tarea_tardia = None
     preparacion = asyncio.create_task(_preparar_arranque(app))
     app.state.preparacion = preparacion
     preparacion.add_done_callback(_reportar_arranque)
@@ -1102,6 +1118,11 @@ async def lifespan(app: FastAPI):
             await barrido
         with suppress(asyncio.CancelledError, asyncio.TimeoutError):
             await asyncio.wait_for(preparacion, timeout=ESPERA_APAGADO_SEGUNDOS)
+        tardia = getattr(app.state, "tarea_tardia", None)
+        if tardia is not None:
+            tardia.cancel()
+            with suppress(asyncio.CancelledError, asyncio.TimeoutError):
+                await asyncio.wait_for(tardia, timeout=ESPERA_APAGADO_SEGUNDOS)
         hilo = getattr(app.state, "hilo_arranque", None)
         if hilo is not None and hilo.is_alive():
             _vie_log.warning("apagado_con_arranque_en_curso")
@@ -1111,6 +1132,7 @@ async def lifespan(app: FastAPI):
         # su cancelación siga pendiente.
         app.state.arranque_terminado = None
         app.state.preparacion = None
+        app.state.tarea_tardia = None
         app.state.hilo_arranque = None
         app.state.arranque_ok = False
         app.state.arranque_timeout = False

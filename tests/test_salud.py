@@ -147,6 +147,7 @@ def test_rutas_libres_normalizadas():
     assert libre("/static/app.js")
     assert libre("/static/../login") is False
     assert libre("/static/%2e%2e/login") is False
+    assert libre("/static\\..\\login") is False
     assert libre("/staticx") is False
     assert libre("/login") is False
 
@@ -154,7 +155,8 @@ def test_rutas_libres_normalizadas():
 def test_error_sin_credenciales():
     texto = (
         "postgresql://usuario:secreto@host/db?password=query&sslmode=require "
-        "host=x password=dsn pwd=clave token=abc"
+        "host=x password=dsn pwd=clave token=abc "
+        "password='con espacios' password=fin;host=y"
     )
     redactado = main_mod._sin_credenciales(texto)
     assert "secreto" not in redactado
@@ -163,6 +165,8 @@ def test_error_sin_credenciales():
     assert "dsn" not in redactado
     assert "clave" not in redactado
     assert "abc" not in redactado
+    assert "con espacios" not in redactado
+    assert "host=y" in redactado
     assert "sslmode=require" in redactado
     assert "secreto" not in main_mod._sin_credenciales(
         "postgresql://usuario:cl@ve@host/db"
@@ -205,10 +209,13 @@ def test_arranque_timeout_se_recupera(monkeypatch):
                 arranque_terminado=asyncio.Event(),
                 arranque_ok=False,
                 arranque_timeout=False,
+                tarea_tardia=None,
                 parada_arranque=threading.Event(),
             )
         )
         await main_mod._preparar_arranque(app)
+        if app.state.tarea_tardia is not None:
+            await app.state.tarea_tardia
         return app
 
     app = asyncio.run(correr())
