@@ -84,7 +84,7 @@ Pulsa **Guardar WhatsApp** y luego **Probar conexión**. La prueba consulta la c
 ### Sandbox y producción
 
 - **Sandbox:** Twilio permite texto libre, pero solo entrega a los números que se unieron al sandbox desde la consola de Twilio. Es útil para probar sin remitente aprobado. No uses sandbox para residentes reales.
-- **Producción:** se necesita un remitente aprobado por Meta y plantillas de mensaje aprobadas. VIE usa siempre plantillas en producción, también para invitaciones y avisos de paquete. Si falta la plantilla correspondiente, la app no abre la conexión con Twilio; el intento queda con error y se usa el respaldo (correo o enlace manual).
+- **Producción:** se necesita un remitente aprobado por Meta y plantillas de mensaje aprobadas. VIE usa siempre plantillas en producción, también para invitaciones y avisos de paquete. Si falta la plantilla correspondiente, la app no abre la conexión con Twilio; el canal queda sin configurar, el intento se registra como **seco** y se usa el respaldo (correo o enlace manual).
 
 Los pasos de cuenta, sandbox, remitente aprobado, costos y apagado están en [`docs/whatsapp-twilio.md`](whatsapp-twilio.md).
 
@@ -136,7 +136,7 @@ La invitación vence a las 72 horas, sirve una sola vez y la cuenta solo se acti
 - Hay un intento inmediato al registrar el paquete y recordatorios mientras siga en portería, con una ventana de tres días entre avisos reales.
 - Si ambos canales están encendidos y el residente tiene los dos contactos, se envían **WhatsApp y también correo** en cada aviso y recordatorio. WhatsApp es el canal principal; un fallo en uno no impide intentar el otro.
 - El mensaje incluye total de paquetes, códigos cortos, guías y descripciones; nunca la foto ni datos de contacto de terceros.
-- Sin credenciales pero con el canal encendido, un intento queda en modo **seco** en `notification_logs` y no abre red. Si el envío falla, queda como **error** con un detalle sin destinatario ni secretos.
+- Sin credenciales, o en producción sin las dos plantillas, pero con el canal encendido, un intento queda en modo **seco** en `notification_logs` y no abre red. Si el envío falla, queda como **error** con un detalle sin destinatario ni secretos.
 
 ## Importación de variables heredadas
 

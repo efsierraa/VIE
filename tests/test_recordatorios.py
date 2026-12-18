@@ -28,6 +28,8 @@ FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADU
 
 
 class AdaptadorFalso:
+    habilitado_global = True
+
     def __init__(self, falla: bool = False):
         self.configurado = True
         self.falla = falla
@@ -364,6 +366,7 @@ def test_cancelacion_marca_el_intento_como_error(monkeypatch, crear_residente):
 
     class AdaptadorCancelable:
         configurado = True
+        habilitado_global = True
 
         async def enviar(self, destinatario, asunto, texto):
             raise asyncio.CancelledError()
@@ -777,7 +780,7 @@ def test_whatsapp_encendido_envia_con_adaptador(monkeypatch, crear_residente, wh
     assert len(_envios_a(whatsapp, "+573001110002")) == 1
 
 
-def test_whatsapp_produccion_sin_plantilla_no_abre_red_y_registra_error(
+def test_whatsapp_produccion_sin_plantilla_no_abre_red_y_registra_seco(
     monkeypatch, crear_residente, whatsapp_habilitado
 ):
     uid = crear_residente(email="respaldo@example.com", celular="573001113333")
@@ -813,11 +816,8 @@ def test_whatsapp_produccion_sin_plantilla_no_abre_red_y_registra_error(
             fila.canal: fila
             for fila in db.query(NotificationLog).filter(NotificationLog.package_id == pid).all()
         }
-        assert filas[recordatorios.CANAL_WHATSAPP].estado == "error"
-        assert (
-            filas[recordatorios.CANAL_WHATSAPP].error
-            == "Plantilla de aviso de paquete no configurada"
-        )
+        assert filas[recordatorios.CANAL_WHATSAPP].estado == "seco"
+        assert filas[recordatorios.CANAL_WHATSAPP].error is None
         assert filas[recordatorios.CANAL_EMAIL].estado == "enviado"
     assert len(_envios_a(email, "respaldo@example.com")) == 1
 

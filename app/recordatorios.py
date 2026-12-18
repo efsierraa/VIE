@@ -41,10 +41,11 @@ log = logging.getLogger("vie")
 
 CANAL_EMAIL = "email"
 CANAL_WHATSAPP = "whatsapp"
-CANALES = (CANAL_WHATSAPP, CANAL_EMAIL)  # WhatsApp es el canal principal
+CANALES = (CANAL_EMAIL, CANAL_WHATSAPP)
 DIAS_ENTRE_RECORDATORIOS = 3
 INTERVALO_BARRIDO_SEGUNDOS = 60 * 60
 TIEMPO_ESPERA_SEGUNDOS = 15
+MAX_RESUMEN_PAQUETES = 512
 
 ESTADO_ENVIADO = "enviado"
 ESTADO_ERROR = "error"
@@ -170,14 +171,19 @@ class AdaptadorWhatsApp:
         # El remitente es un número de Twilio con indicativo; no se aplica la
         # regla colombiana de `normalizar_celular` (un 10 dígitos de EE. UU.
         # no debe convertirse en +57...).
+        con_mas = crudo.startswith("+")
         digitos = "".join(ch for ch in crudo if ch.isdigit())
-        if not 11 <= len(digitos) <= 15:
+        if not 8 <= len(digitos) <= 15 or (len(digitos) < 11 and not con_mas):
             return ""
         return f"whatsapp:+{digitos}"
 
     @property
     def configurado(self) -> bool:
-        return bool(self.sid and self.token and self.remitente)
+        if not (self.sid and self.token and self.remitente):
+            return False
+        if self.modo == "produccion":
+            return bool(self.plantilla_invitacion_sid and self.plantilla_paquete_sid)
+        return True
 
     async def enviar(self, destinatario: str, asunto: str, texto: str) -> None:
         if self.modo == "produccion":
@@ -321,10 +327,13 @@ def _partes_paquete(paquete: Package) -> list[str]:
 
 def resumen_paquetes(paquetes: list[Package]) -> str:
     """Una línea con códigos, guías y descripciones para la variable {{2}}."""
-    return " | ".join(
+    texto = " | ".join(
         " — ".join(_partes_paquete(paquete)) or "Paquete en portería"
         for paquete in paquetes
     )
+    if len(texto) <= MAX_RESUMEN_PAQUETES:
+        return texto
+    return texto[: MAX_RESUMEN_PAQUETES - 1] + "…"
 
 
 def texto_paquetes(paquetes: list[Package]) -> tuple[str, str]:
@@ -505,9 +514,8 @@ def _canal_habilitado(residente: User, canal: str, adaptador: Adaptador | None =
     """Interruptor del conjunto + maestro global; apagado no reclama ni toca red.
 
     Un conjunto ausente (dato corrupto) mantiene el correo como antes y apaga
-    WhatsApp. Los adaptadores inyectados en pruebas no traen `habilitado_global`
-    y se consideran activos."""
-    if adaptador is not None and not getattr(adaptador, "habilitado_global", True):
+    WhatsApp."""
+    if adaptador is not None and not adaptador.habilitado_global:
         return False
     conjunto = residente.conjunto
     if conjunto is None:

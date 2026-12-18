@@ -61,7 +61,11 @@ if (form) {
         } else {
           const usuario = String(data.username || "").trim().toLowerCase();
           recordarDestinoCuenta(usuario);
-          recordarAviso(usuario ? "Cuenta creada: " + usuario + "." : "Cuenta creada.");
+          recordarAviso(
+            usuario
+              ? "Cuenta pendiente: " + usuario + ". Reenvía la invitación para obtener el enlace."
+              : "Cuenta pendiente: reenvía la invitación para obtener el enlace."
+          );
           location.reload();
         }
       } else alert(j.detail || "Error creando la cuenta");
@@ -89,6 +93,7 @@ document.querySelectorAll("[data-reenviar-invitacion]").forEach(btn => btn.addEv
       procesarInvitacion(j, "La invitación se regeneró, pero no se recibió el enlace. Vuelve a intentarlo.");
     } else {
       alert("La invitación se regeneró, pero no se recibió el enlace. Vuelve a intentarlo.");
+      location.reload();
     }
   } catch (error) {
     alert("Error de red al regenerar la invitación; revisa la lista antes de reintentar.");

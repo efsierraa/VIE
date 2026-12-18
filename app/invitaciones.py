@@ -86,10 +86,11 @@ def datos_mensaje(user: User, conjunto: Conjunto, url: str) -> tuple[str, str, d
 
 
 def contacto_manual(user: User) -> dict[str, str]:
-    return {
-        "email": user.email or "",
-        "whatsapp": celular_para_whatsapp(user.celular) or "",
-    }
+    try:
+        whatsapp = celular_para_whatsapp(user.celular) or ""
+    except ContactoInvalido:
+        whatsapp = ""
+    return {"email": user.email or "", "whatsapp": whatsapp}
 
 
 def _resultado(user: User, token: str, reg, conjunto: Conjunto | None) -> dict:
@@ -210,15 +211,9 @@ async def enviar_invitacion(
         if not email and not whatsapp:
             envio["estado"] = ESTADO_SIN_CONTACTO
             envio["detalle"] = "La cuenta no tiene correo ni celular válido para WhatsApp"
-        elif not email and not getattr(conjunto, "whatsapp_habilitado", False):
-            envio["estado"] = ESTADO_NO_CONFIGURADO
-            envio["detalle"] = "No hay un canal habilitado para enviar la invitación"
-        elif email and not getattr(conjunto, "email_habilitado", True):
-            envio["estado"] = ESTADO_NO_CONFIGURADO
-            envio["detalle"] = "Los canales de envío están apagados para este conjunto"
         else:
             envio["estado"] = ESTADO_NO_CONFIGURADO
-            envio["detalle"] = "No hay un canal configurado para enviar la invitación"
+            envio["detalle"] = "No hay un canal habilitado y configurado para enviar la invitación"
         return resultado
 
     errores = [i["detalle"] for i in intentos if i["estado"] == ESTADO_ERROR and i["detalle"]]

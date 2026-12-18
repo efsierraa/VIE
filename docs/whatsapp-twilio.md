@@ -121,10 +121,10 @@ VIE pasa las variables posicionales en este orden:
 | Aviso de paquete | `{{1}}` total de paquetes sin reclamar · `{{2}}` resumen con código corto, guía y descripción separados por ` | ` |
 
 Si falta el SID de la plantilla correspondiente, VIE **no abre la conexión con Twilio**:
-marca el intento como error y usa el respaldo (correo en avisos de paquete; correo,
-WhatsApp como segundo intento o enlace manual en invitaciones). Si Twilio rechaza el
-mensaje, el intento queda en `notification_logs` con estado `error` y el otro canal sigue
-funcionando.
+el canal queda sin configurar, el intento se registra como `seco` y usa el respaldo
+(correo en avisos de paquete; correo, WhatsApp como segundo intento o enlace manual en
+invitaciones). Si Twilio rechaza el mensaje, el intento queda en `notification_logs` con
+estado `error` y el otro canal sigue funcionando.
 
 Referencias oficiales:
 
@@ -175,8 +175,8 @@ Cada intento de WhatsApp de un paquete deja una fila en `notification_logs` con
 | `estado` | Qué significa |
 |---|---|
 | `enviado` | Twilio aceptó la petición. La entrega final y la lectura se consultan en la consola de Twilio. |
-| `error` | El envío falló. `error` guarda el detalle: `Twilio respondió <código> (<code>)` si Twilio devolvió un error, `Twilio no respondió: ...` si fue un fallo de red, o `Plantilla de ... no configurada` si faltó el SID y no se llamó a Twilio. |
-| `seco` | Faltan credenciales. Se registró el intento, no se abrió red y no hay cobro. |
+| `error` | El envío falló. `error` guarda el detalle: `Twilio respondió <código> (<code>)` si Twilio devolvió un error o `Twilio no respondió: ...` si fue un fallo de red. |
+| `seco` | Faltan credenciales o, en producción, alguna de las dos plantillas. Se registró el intento, no se abrió red y no hay cobro. |
 
 El log estructurado (JSON) registra `recordatorio_enviado`, `recordatorio_error`,
 `recordatorio_seco` y `recordatorio_omitido`, con canal, cantidad de paquetes y residente.

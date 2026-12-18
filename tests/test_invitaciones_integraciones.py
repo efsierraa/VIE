@@ -273,6 +273,9 @@ def test_contexto_ui_expone_url_efectiva_origen_y_cifrado(db_tmp, monkeypatch):
     assert ui["public_url_efectiva"] == "https://vie.example.com"
     assert ui["public_url_origen"] == "peticion"
     assert ui["cifrado_configurado"] is True
+    assert ui["credenciales_ilegibles"] is False
+    assert ui["whatsapp_falta_plantilla_invitacion"] is False
+    assert ui["whatsapp_falta_plantilla_paquete"] is False
     for clave in (
         "public_url",
         "public_url_sugerida",
@@ -297,6 +300,34 @@ def test_contexto_ui_expone_url_efectiva_origen_y_cifrado(db_tmp, monkeypatch):
     monkeypatch.delenv("VIE_CREDENTIALS_KEY", raising=False)
     ui = integraciones.contexto_ui(db)
     assert ui["cifrado_configurado"] is False
+
+
+def test_contexto_ui_avisa_credenciales_ilegibles_y_plantillas(db_tmp, monkeypatch):
+    db, _, _ = db_tmp
+    integraciones.guardar_whatsapp(
+        db,
+        sid="AC123",
+        token="secreto",
+        remitente="+14155238886",
+        modo="produccion",
+        plantilla_invitacion_sid="HXINV",
+        plantilla_paquete_sid="",
+        habilitado=False,
+        por="prueba",
+    )
+    ui = integraciones.contexto_ui(db)
+    assert ui["whatsapp_falta_plantilla_invitacion"] is False
+    assert ui["whatsapp_falta_plantilla_paquete"] is True
+    monkeypatch.setenv("VIE_CREDENTIALS_KEY", "otra-clave")
+    ui = integraciones.contexto_ui(db)
+    assert ui["credenciales_ilegibles"] is True
+    assert ui["whatsapp_configurado"] is False
+
+
+def test_contacto_manual_tolera_celular_invalido(db_tmp):
+    _, user, _ = db_tmp
+    user.celular = "12"
+    assert invitaciones.contacto_manual(user)["whatsapp"] == ""
 
 
 def test_credenciales_cifradas_y_url_validada(db_tmp):

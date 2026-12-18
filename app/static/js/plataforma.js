@@ -187,7 +187,8 @@ document.addEventListener("submit", async evento => {
   if (!form || !form.matches("form[data-accion]")) return;
   evento.preventDefault();
   const datos = Object.fromEntries(new FormData(form).entries());
-  const botonEnvio = form.querySelector("button[type=submit]");
+  const submitter = evento.submitter instanceof Element ? evento.submitter : null;
+  const botonEnvio = submitter || form.querySelector("button[type=submit]");
   if (botonEnvio) botonEnvio.disabled = true;  // un doble envío crearía dos cuentas
   try {
     if (form.dataset.accion === "organizacion") {
@@ -375,8 +376,14 @@ document.addEventListener("click", async evento => {
     const canal = boton.dataset.probarIntegracion;
     const respuesta = await pedir("/api/plataforma/integraciones/probar", "POST", {canal});
     if (!respuesta) return;
+    if (!respuesta.ok) {
+      alert("La prueba de conexión no respondió correctamente; revisa la configuración guardada.");
+      return;
+    }
     const etiqueta = etiquetasCanal[respuesta.canal || canal] || canal;
     avisarEnPagina("integraciones-aviso", "Conexión de " + etiqueta + " correcta.");
+  } catch (error) {
+    alert("No se pudo probar la conexión; revisa la conexión al servidor.");
   } finally {
     boton.disabled = false;
   }

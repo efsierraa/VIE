@@ -2619,13 +2619,12 @@ def toggle_user(
     user = usuario_conjunto(db, user_id, admin)
     if user.id == admin.id:
         raise HTTPException(400, "No puedes desactivar tu propia cuenta")
-    if not user.active:
-        inv = db.query(Invitation).filter(Invitation.user_id == user.id).first()
-        if inv is not None and inv.used_at is None:
-            raise HTTPException(
-                400,
-                "La cuenta está pendiente de aceptar la invitación; comparte o regenera el enlace",
-            )
+    inv = db.query(Invitation).filter(Invitation.user_id == user.id).first()
+    if inv is not None and inv.used_at is None:
+        raise HTTPException(
+            400,
+            "La cuenta está pendiente de aceptar la invitación; comparte o regenera el enlace",
+        )
     user.active = not user.active
     db.commit()
     log.info("cuenta_%s username=%s por=%s", "activada" if user.active else "desactivada", user.username, admin.username)
@@ -3196,6 +3195,11 @@ def actualizar_integraciones(
     except IntegracionInvalida as exc:
         db.rollback()
         raise HTTPException(400, str(exc)) from exc
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            409, "La configuración cambió mientras se guardaba; inténtalo de nuevo"
+        ) from exc
     log.info("integraciones_actualizadas campos=%s por=%s", ",".join(sorted(campos)), admin.username)
     return {"ok": True, "integracion": integraciones.contexto_ui(db)}
 
@@ -3208,6 +3212,7 @@ async def probar_integracion(
 ):
     """Prueba credenciales guardadas sin enviar mensajes a usuarios."""
     verificar_limite(request, "probar-integracion", 10, 60)
+    registrar_intento(request, "probar-integracion")
     if data.canal not in (recordatorios.CANAL_EMAIL, recordatorios.CANAL_WHATSAPP):
         raise HTTPException(400, "Canal no válido")
     adaptadores = recordatorios.adaptadores_actuales()

@@ -17,7 +17,15 @@ from app import main as main_mod
 from app.auth import hash_password
 from app.database import SessionLocal
 from app.main import app
-from app.models import Conjunto, EditLog, IntegrationSetting, Organization, User
+from app.models import (
+    CODIGO_PLATAFORMA,
+    ROLE_SUPERADMIN,
+    Conjunto,
+    EditLog,
+    IntegrationSetting,
+    Organization,
+    User,
+)
 
 
 def _switch_input(page: str, elemento_id: str) -> str:
@@ -192,6 +200,58 @@ def test_migracion_agrega_el_correo_encendido(tmp_path, monkeypatch):
             )
     finally:
         engine.dispose()
+
+
+def _guardar_whatsapp_produccion(
+    plantilla_invitacion: str, plantilla_paquete: str
+) -> None:
+    with SessionLocal() as db:
+        integraciones.guardar_whatsapp(
+            db,
+            sid="AC123",
+            token="secreto",
+            remitente="+14155238886",
+            modo="produccion",
+            plantilla_invitacion_sid=plantilla_invitacion,
+            plantilla_paquete_sid=plantilla_paquete,
+            habilitado=True,
+            por="prueba",
+        )
+
+
+def test_plataforma_avisa_plantillas_whatsapp_faltantes(
+    client, integracion_limpia
+):
+    username = f"jefe_plantillas_{uuid4().hex[:8]}"
+    with SessionLocal() as db:
+        db.add(
+            User(
+                username=username,
+                password_hash=hash_password("clave123"),
+                nombres="Jefe",
+                apellidos="Prueba",
+                role=ROLE_SUPERADMIN,
+                active=True,
+            )
+        )
+        db.commit()
+    try:
+        login(client, username, password="clave123", conjunto=CODIGO_PLATAFORMA)
+        _guardar_whatsapp_produccion("", "")
+        page = client.get("/plataforma").text
+        assert "En producción falta la plantilla de invitación y la plantilla de aviso de paquete." in page
+        _guardar_whatsapp_produccion("HXINV", "")
+        page = client.get("/plataforma").text
+        assert "En producción falta la plantilla de aviso de paquete." in page
+        _guardar_whatsapp_produccion("HXINV", "HXPAQ")
+        page = client.get("/plataforma").text
+        assert "En producción falta" not in page
+    finally:
+        with SessionLocal() as db:
+            db.query(User).filter(User.username == username).delete(
+                synchronize_session=False
+            )
+            db.commit()
 
 
 def test_admin_deshabilita_interruptores_sin_credenciales(

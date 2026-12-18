@@ -69,13 +69,18 @@ def descifrar(token: str | None) -> dict | None:
     return datos if isinstance(datos, dict) else None
 
 
-def obtener(db: Session, *, crear: bool = True) -> IntegrationSetting:
+def obtener(
+    db: Session, *, crear: bool = True, commit: bool = True
+) -> IntegrationSetting:
     """Fila única de configuración; la crea si falta y se puede escribir."""
     reg = db.get(IntegrationSetting, ID_INTEGRACION)
     if reg is not None or not crear:
         return reg
     reg = IntegrationSetting(id=ID_INTEGRACION)
     db.add(reg)
+    if not commit:
+        db.flush()
+        return reg
     try:
         db.commit()
         db.refresh(reg)
@@ -332,7 +337,7 @@ def estado_admin(db: Session) -> dict:
 def guardar_publica(
     db: Session, valor: str | None, *, por: str, commit: bool = True
 ) -> IntegrationSetting:
-    reg = obtener(db)
+    reg = obtener(db, commit=commit)
     reg.public_url = validar_url_publica(valor)
     _marcar(reg, por)
     if commit:
@@ -355,7 +360,7 @@ def guardar_smtp(
     por: str,
     commit: bool = True,
 ) -> IntegrationSetting:
-    reg = obtener(db)
+    reg = obtener(db, commit=commit)
     actual = descifrar(reg.smtp_cifrado) or {}
     host_limpio = (host or "").strip()
     remitente_limpio = (remitente or "").strip()
@@ -397,8 +402,9 @@ def _normalizar_remitente_guardado(valor: str | None) -> str:
     crudo = (valor or "").strip()
     if crudo.lower().startswith("whatsapp:"):
         crudo = crudo[len("whatsapp:") :].strip()
+    con_mas = crudo.startswith("+")
     digitos = "".join(ch for ch in crudo if ch.isdigit())
-    if not 11 <= len(digitos) <= 15:
+    if not 8 <= len(digitos) <= 15 or (len(digitos) < 11 and not con_mas):
         raise IntegracionInvalida(
             "El remitente de WhatsApp debe incluir indicativo (por ejemplo whatsapp:+14155238886)"
         )
@@ -418,7 +424,7 @@ def guardar_whatsapp(
     por: str,
     commit: bool = True,
 ) -> IntegrationSetting:
-    reg = obtener(db)
+    reg = obtener(db, commit=commit)
     actual = descifrar(reg.twilio_cifrado) or {}
     sid_limpio = (sid if sid is not None else str(actual.get("sid") or "")).strip()
     if not sid_limpio:

@@ -80,7 +80,7 @@
 
   <form class="form" data-accion="url-publica">
     <h3>URL pública</h3>
-    <label>URL pública (https, sin ruta) <input name="public_url" type="url" pattern="https://[^\s/?#]+/?" title="URL HTTPS sin ruta ni parámetros" value="{{ integracion.public_url or integracion.public_url_sugerida }}" placeholder="https://vie.onrender.com"></label>
+    <label>URL pública (https, sin ruta) <input name="public_url" type="url" pattern="https://[^\s/?#]+/?" title="URL HTTPS sin ruta ni parámetros" value="{{ (integracion.public_url | default('')) or (integracion.public_url_sugerida | default('')) }}" placeholder="https://vie.onrender.com"></label>
     {% if integracion.public_url_sugerida and not integracion.public_url %}
     <p class="hint">Render propone <code>{{ integracion.public_url_sugerida }}</code>. Revísala y guarda para confirmarla.</p>
     {% endif %}
