@@ -442,12 +442,13 @@ function iniciarBucleGuia(video, detector) {
       errorMejoraMostrado = false;
       restaurarAyudaGuia();
     }
-    if (resultado.valor && mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})) {
-      // La guía ya se mostró y la cámara se detuvo.
-    } else if (resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
-      // El estado viene del análisis de la imagen del marco, no de una lectura.
-      // Una vuelta ocupada conserva el estado para no parpadear.
-      fijarIndicadorGuia(resultado.estadoFoco || "rojo");
+    const guiaMostrada = Boolean(
+      resultado.valor && mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})
+    );
+    if (!guiaMostrada && resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
+      // Un valor inválido deja el semáforo en rojo; sin valor, manda el estado
+      // de foco del marco. Una vuelta ocupada conserva el estado.
+      fijarIndicadorGuia(resultado.valor ? "rojo" : (resultado.estadoFoco || "rojo"));
     }
     if (guiaLector === lector) programar();
   }

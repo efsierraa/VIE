@@ -151,11 +151,14 @@
     const rw = Math.max(2, Math.round(anchoRoi * escala));
     const rh = Math.max(2, Math.round(altoRoi * escala));
     const memo = memoria || {};
-    if (!memo.roi || memo.rw !== rw || memo.rh !== rh) {
+    if (!memo.roi || memo.ancho !== ancho || memo.alto !== alto || memo.rw !== rw || memo.rh !== rh) {
+      memo.ancho = ancho;
+      memo.alto = alto;
       memo.rw = rw;
       memo.rh = rh;
       memo.roi = new Uint8Array(rw * rh);
       memo.hist = new Uint32Array(256);
+      // Cada fila tiene como máximo rw - 1 transiciones (0..rw-1).
       memo.histFilas = new Uint16Array(rw);
     }
     const roi = memo.roi;
@@ -223,7 +226,7 @@
     }
     const objetivoFilas = Math.max(1, Math.floor(rh * 0.75) + 1);
     let acumuladoFilas = 0;
-    let transiciones = 0;
+    let transiciones = histFilas.length - 1;
     for (let i = 0; i < histFilas.length; i += 1) {
       acumuladoFilas += histFilas[i];
       if (acumuladoFilas >= objetivoFilas) {
@@ -1002,15 +1005,17 @@
 
     function objetivoFoco(puntaje, puerta) {
       const actual = estado.foco.estado;
-      if (!puerta || puntaje < FOCO.amarilloSostener) return "rojo";
-      if (actual === "verde") {
-        return puntaje >= FOCO.verdeSostener ? "verde" : "amarillo";
+      const base = clasificarFoco(puntaje, puerta);
+      if (base === "rojo") {
+        // Una vez amarillo, el código puede seguir a la vista aunque el puntaje
+        // baje un poco antes de volver a rojo.
+        return actual === "amarillo" && puerta && puntaje >= FOCO.amarilloSostener
+          ? "amarillo"
+          : "rojo";
       }
-      if (puntaje >= FOCO.verde) return "verde";
-      if (puntaje >= FOCO.amarillo) return "amarillo";
-      // Una vez amarillo, el código puede seguir a la vista aunque el puntaje
-      // baje un poco antes de volver a rojo.
-      return actual === "amarillo" ? "amarillo" : "rojo";
+      if (base === "verde") return "verde";
+      if (actual === "verde" && puntaje >= FOCO.verdeSostener) return "verde";
+      return "amarillo";
     }
 
     function actualizarFoco(medicion) {
@@ -1480,6 +1485,7 @@
       if (estado.ultimoZoom !== zoom) {
         estado.cuadrosPromedio = 0;
         estado.establePrevio = false;
+        reiniciarFoco();
       }
       const copia = previos;
       estado.bloquesPrevios = bloques;
@@ -1976,7 +1982,6 @@
         const encuadre = encuadreDigital(video, zoomRecorte);
         capturarCuadro(encuadre);
         actualizarPromedio(zoomRecorte);
-        const medicion = medirFoco(estado.cuadro, estado.ancho, estado.alto, estado.focoMemo);
         const estableCuadro = estado.establePrevio;
         respuesta.estable = estableCuadro;
         if (tieneDetector) {
@@ -1991,6 +1996,9 @@
           if (recorte.cancelado) return respuesta;
           if (recorte.crudo) return entregarLecturaDirecta(recorte.crudo, respuesta);
         }
+        // El detector puede entregar la lectura sin pasar por el semáforo; si
+        // no lo hizo, esta vuelta mide el foco una sola vez.
+        const medicion = medirFoco(estado.cuadro, estado.ancho, estado.alto, estado.focoMemo);
         const ahora = Date.now();
         const anterior = estado.candidato;
         const vigente = Boolean(anterior && ahora - anterior.visto <= VIGENCIA_CANDIDATO_MS);
