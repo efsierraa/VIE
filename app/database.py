@@ -2,6 +2,7 @@ import os
 
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 SQLITE_POR_DEFECTO = "sqlite:///./vie.db"
@@ -26,11 +27,38 @@ def resolver_database_url(env) -> str:
     return SQLITE_POR_DEFECTO
 
 
+TIEMPO_CONEXION_SEGUNDOS = 10
+
+
+def _motor_de(url: str) -> str:
+    """Nombre de dialecto normalizado: `postgres://` y `postgresql://` son iguales."""
+    motor = make_url(url).get_backend_name()
+    return "postgresql" if motor == "postgres" else motor
+
+
+def argumentos_conexion(url: str) -> dict:
+    """Argumentos de conexión por motor.
+
+    En Postgres el timeout evita que un arranque quede colgado esperando a la
+    base (Neon suspendido o red caída) antes de abrir el puerto HTTP.
+    """
+    motor = _motor_de(url)
+    if motor == "sqlite":
+        return {"check_same_thread": False}
+    if motor == "postgresql":
+        return {"connect_timeout": TIEMPO_CONEXION_SEGUNDOS}
+    return {}
+
+
 load_dotenv()  # local: lee .env (no rastreado); en Render no existe y es un no-op
 DATABASE_URL = resolver_database_url(os.environ)
+MOTOR_DATABASE = _motor_de(DATABASE_URL)
 
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(DATABASE_URL, connect_args=connect_args)
+engine = create_engine(
+    DATABASE_URL,
+    connect_args=argumentos_conexion(DATABASE_URL),
+    pool_pre_ping=MOTOR_DATABASE == "postgresql",
+)
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
 Base = declarative_base()
 

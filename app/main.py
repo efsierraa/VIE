@@ -3,17 +3,28 @@ import html
 import json
 import logging
 import os
+import posixpath
+import re
+import threading
 import time
 import traceback
 import uuid
 from contextlib import asynccontextmanager, suppress
+from urllib.parse import unquote
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
-from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
+from sqlalchemy.exc import (
+    DBAPIError,
+    IntegrityError,
+    InterfaceError,
+    OperationalError,
+    SQLAlchemyError,
+    TimeoutError as SQLAlchemyTimeoutError,
+)
 
 from app import integraciones, recordatorios
 from app.contactos import ContactoInvalido
@@ -785,27 +796,346 @@ def _reportar_barrido(tarea: asyncio.Task) -> None:
         _vie_log.error("barrido_recordatorios_terminó tipo=%s", type(error).__name__)
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    _verificar_secreto()
+REINTENTO_ARRANQUE_SEGUNDOS = 5
+MAX_INTENTOS_ARRANQUE = 12
+ESPERA_ESQUEMA_SEGUNDOS = 75
+ESPERA_INTENTO_ARRANQUE_SEGUNDOS = 60
+ESPERA_APAGADO_SEGUNDOS = 2
+RUTAS_SIN_ESQUEMA = ("/health",)
+_CREDENCIALES_URL = re.compile(r"(://)[^/\s]*@")
+_QUERY_URL = re.compile(r"(\?)[^\s\"')]+")
+_PASSWORD_EN_TEXTO = re.compile(
+    r"""(?ix)
+    ((?:password|passwd|pwd|secret|token)\s*=\s*)
+    (?:'[^']*'|"[^"]*"|[^\s&;]+)
+    """
+)
+
+
+def _sin_credenciales(texto: str) -> str:
+    """Quita usuario:clave, query strings y password=... antes de escribir un log."""
+    texto = _CREDENCIALES_URL.sub(r"\1:***@", texto)
+    texto = _QUERY_URL.sub(r"\1***", texto)
+    return _PASSWORD_EN_TEXTO.sub(r"\1***", texto)
+
+
+def _error_de_conexion(error: Exception) -> bool:
+    """Error transitorio de conexión/pool que justifica reintentar el arranque."""
+    if isinstance(
+        error,
+        (OperationalError, InterfaceError, OSError, SQLAlchemyTimeoutError),
+    ):
+        return True
+    return isinstance(error, DBAPIError) and bool(
+        getattr(error, "connection_invalidated", False)
+    )
+
+
+def _trabajo_arranque(parada: threading.Event | None = None) -> None:
+    """Migra el esquema y hace las limpiezas iniciales (bloqueante, va en un hilo).
+
+    `parada` se consulta entre limpiezas para abandonar un apagado sin empezar
+    más trabajo; `_ensure_schema` no se interrumpe a mitad de una migración.
+    """
+    detener = parada.is_set if parada is not None else lambda: False
+    if detener():
+        return
     _ensure_schema()
     integraciones.importar_credenciales_heredadas()
     with SessionLocal() as db:
-        api.limpiar_fotos_vencidas(db)
-        api.auto_finalizar_visitas(db)  # salida automática de visitas cuyo QR ya expiró
-        api.asignar_codigos_faltantes(db)  # paquetes viejos sin código (tercero pre-QR)
-        api.purgar_visitas_antiguas(db)  # SOC2/CC + habeas data: retención 12 meses
-        api.purgar_paquetes_antiguos(db)  # misma retención para paquetes terminales
-        api.autoconfirmar_paquetes(db)  # regla de 30 días: entregados sin confirmar
+        limpiezas = (
+            api.limpiar_fotos_vencidas,
+            api.auto_finalizar_visitas,  # salida automática de visitas cuyo QR ya expiró
+            api.asignar_codigos_faltantes,  # paquetes viejos sin código (tercero pre-QR)
+            api.purgar_visitas_antiguas,  # SOC2/CC + habeas data: retención 12 meses
+            api.purgar_paquetes_antiguos,  # misma retención para paquetes terminales
+            api.autoconfirmar_paquetes,  # regla de 30 días: entregados sin confirmar
+        )
+        for limpieza in limpiezas:
+            if detener():
+                return
+            limpieza(db)
+
+
+def _lanzar_trabajo_arranque(
+    loop: asyncio.AbstractEventLoop,
+    parada: threading.Event | None,
+) -> tuple[asyncio.Future, threading.Thread]:
+    """Corre `_trabajo_arranque` en un hilo daemon y devuelve el Future y el hilo.
+
+    Un hilo daemon evita que el apagado de Uvicorn espere a una migración que
+    sigue viva en el executor por defecto. Si el event loop ya cerró, el hilo
+    termina sin notificar a nadie.
+    """
+    futuro = loop.create_future()
+
+    def cumplir(resultado, error):
+        if futuro.done():
+            return
+        if error is not None:
+            futuro.set_exception(error)
+        else:
+            futuro.set_result(resultado)
+
+    def correr():
+        error = None
+        try:
+            _trabajo_arranque(parada)
+        except BaseException as exc:
+            error = exc
+        try:
+            loop.call_soon_threadsafe(cumplir, None, error)
+        except RuntimeError:
+            _vie_log.warning("arranque_hilo_sin_event_loop")
+
+    hilo = threading.Thread(
+        target=correr,
+        name="vie-arranque-db",
+        daemon=True,
+    )
+    hilo.start()
+    return futuro, hilo
+
+
+async def _marcar_listo_tardio(
+    app: FastAPI,
+    futuro: asyncio.Future,
+    parada: threading.Event | None,
+) -> None:
+    """Si un intento vencido termina bien después, deja la app lista."""
+    try:
+        await futuro
+    except asyncio.CancelledError:
+        futuro.cancel()
+        raise
+    except Exception as error:
+        _vie_log.error(
+            "arranque_db_fallo_tardio tipo=%s error=%s",
+            type(error).__name__,
+            _sin_credenciales(str(error))[:300],
+        )
+        return
+    if parada is not None and parada.is_set():
+        return
+    app.state.arranque_ok = True
+    app.state.arranque_timeout = False
+    _vie_log.info("arranque_listo")
+
+
+async def _preparar_arranque(app: FastAPI) -> None:
+    """Prepara la base sin bloquear el arranque de Uvicorn.
+
+    Uvicorn no abre el puerto hasta que el lifespan retorna. Si las migraciones
+    corren dentro del lifespan, Render no detecta el puerto durante el despertar
+    del servicio gratuito y responde 503 hibernate-wake-error. Esta tarea corre
+    las migraciones en un hilo y reintenta solo los errores de conexión, hasta
+    `MAX_INTENTOS_ARRANQUE`; si un intento vence, no se relanza otro hilo
+    mientras el anterior siga vivo: la tarea tardía marca la app lista si
+    termina bien.
+    """
+    loop = asyncio.get_running_loop()
+    parada = getattr(app.state, "parada_arranque", None)
+    fin = getattr(app.state, "arranque_terminado", None)
+    try:
+        for intento in range(1, MAX_INTENTOS_ARRANQUE + 1):
+            if parada is not None and parada.is_set():
+                return
+            futuro, hilo = _lanzar_trabajo_arranque(loop, parada)
+            app.state.hilo_arranque = hilo
+            try:
+                completado, _ = await asyncio.wait(
+                    {futuro},
+                    timeout=ESPERA_INTENTO_ARRANQUE_SEGUNDOS,
+                )
+            except asyncio.CancelledError:
+                futuro.cancel()
+                raise
+            if not completado:
+                app.state.arranque_timeout = True
+                if fin is not None:
+                    fin.set()
+                _vie_log.error(
+                    "arranque_db_timeout intento=%s/%s segundos=%s espera_en_segundo_plano=true",
+                    intento,
+                    MAX_INTENTOS_ARRANQUE,
+                    ESPERA_INTENTO_ARRANQUE_SEGUNDOS,
+                )
+                app.state.tarea_tardia = asyncio.create_task(
+                    _marcar_listo_tardio(app, futuro, parada)
+                )
+                return
+            try:
+                futuro.result()
+            except Exception as error:
+                if not _error_de_conexion(error):
+                    _vie_log.error(
+                        "arranque_db_fallo tipo=%s error=%s traza=%s",
+                        type(error).__name__,
+                        _sin_credenciales(str(error))[:300],
+                        _sin_credenciales(traceback.format_exc(limit=8))[:2000],
+                    )
+                    return
+                ultimo = intento == MAX_INTENTOS_ARRANQUE
+                _vie_log.error(
+                    "arranque_db_%s intento=%s/%s tipo=%s error=%s",
+                    "fallo" if ultimo else "reintento",
+                    intento,
+                    MAX_INTENTOS_ARRANQUE,
+                    type(error).__name__,
+                    _sin_credenciales(str(error))[:300],
+                )
+                if ultimo or (parada is not None and parada.is_set()):
+                    return
+                await asyncio.sleep(REINTENTO_ARRANQUE_SEGUNDOS)
+                if parada is not None and parada.is_set():
+                    return
+            else:
+                if parada is not None and parada.is_set():
+                    return
+                app.state.arranque_ok = True
+                app.state.arranque_timeout = False
+                _vie_log.info("arranque_listo")
+                return
+    finally:
+        if fin is not None:
+            fin.set()
+
+
+def _reportar_arranque(tarea: asyncio.Task) -> None:
+    """Si la preparación muere fuera de lo previsto, deja rastro en el log."""
+    if tarea.cancelled():
+        return
+    try:
+        error = tarea.exception()
+    except asyncio.CancelledError:
+        return
+    if error is not None:
+        _vie_log.error(
+            "arranque_terminó tipo=%s error=%s traza=%s",
+            type(error).__name__,
+            _sin_credenciales(str(error))[:300],
+            _sin_credenciales("".join(traceback.format_exception(error)))[:2000],
+        )
+
+
+class EsperarEsquemaMiddleware:
+    """Retiene las rutas que usan la base hasta que termina el arranque.
+
+    /health y los estáticos responden de inmediato para que el puerto quede
+    vivo aunque la base tarde. El resto espera a la migración, o recibe 503 con
+    Retry-After si excede el límite o el arranque falló.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    @staticmethod
+    def _ruta_libre(path: str) -> bool:
+        limpio = unquote(path).replace("\\", "/")
+        normalizado = posixpath.normpath("/" + limpio.lstrip("/"))
+        return (
+            normalizado in RUTAS_SIN_ESQUEMA
+            or normalizado == "/static"
+            or normalizado.startswith("/static/")
+        )
+
+    @staticmethod
+    async def _responder_503(scope, receive, send, detalle: str) -> None:
+        respuesta = JSONResponse(
+            {"detail": detalle},
+            status_code=503,
+            headers={"Retry-After": "5"},
+        )
+        await respuesta(scope, receive, send)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and not self._ruta_libre(scope.get("path", "")):
+            estado = scope["app"].state
+            evento = getattr(estado, "arranque_terminado", None)
+            if evento is not None:
+                if getattr(estado, "cerrando", False):
+                    await self._responder_503(
+                        scope,
+                        receive,
+                        send,
+                        "El servicio se está apagando. Reintenta en unos segundos.",
+                    )
+                    return
+                if not evento.is_set():
+                    try:
+                        await asyncio.wait_for(evento.wait(), timeout=ESPERA_ESQUEMA_SEGUNDOS)
+                    except asyncio.TimeoutError:
+                        await self._responder_503(
+                            scope,
+                            receive,
+                            send,
+                            "La aplicación está preparando la base de datos. Reintenta en unos segundos.",
+                        )
+                        return
+                if not getattr(estado, "arranque_ok", False):
+                    if getattr(estado, "cerrando", False):
+                        detalle = "El servicio se está apagando. Reintenta en unos segundos."
+                    elif getattr(estado, "arranque_timeout", False):
+                        detalle = (
+                            "La base de datos está tardando demasiado. "
+                            "Reintenta en unos segundos."
+                        )
+                    else:
+                        detalle = (
+                            "No se pudo preparar la base de datos. "
+                            "Revisa los logs del servicio."
+                        )
+                    await self._responder_503(scope, receive, send, detalle)
+                    return
+        await self.app(scope, receive, send)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    _verificar_secreto()
+    app.state.arranque_terminado = asyncio.Event()
+    app.state.arranque_ok = False
+    app.state.arranque_timeout = False
+    app.state.cerrando = False
+    app.state.parada_arranque = threading.Event()
+    app.state.tarea_tardia = None
+    preparacion = asyncio.create_task(_preparar_arranque(app))
+    app.state.preparacion = preparacion
+    preparacion.add_done_callback(_reportar_arranque)
     barrido = asyncio.create_task(recordatorios.bucle_recordatorios())
     app.state.barrido_recordatorios = barrido
     barrido.add_done_callback(_reportar_barrido)
     try:
         yield
     finally:
+        app.state.cerrando = True
+        app.state.parada_arranque.set()
         barrido.cancel()
+        preparacion.cancel()
         with suppress(asyncio.CancelledError):
             await barrido
+        with suppress(asyncio.CancelledError, asyncio.TimeoutError):
+            await asyncio.wait_for(preparacion, timeout=ESPERA_APAGADO_SEGUNDOS)
+        tardia = getattr(app.state, "tarea_tardia", None)
+        if tardia is not None:
+            tardia.cancel()
+            with suppress(asyncio.CancelledError, asyncio.TimeoutError):
+                await asyncio.wait_for(tardia, timeout=ESPERA_APAGADO_SEGUNDOS)
+        hilo = getattr(app.state, "hilo_arranque", None)
+        if hilo is not None and hilo.is_alive():
+            _vie_log.warning("apagado_con_arranque_en_curso")
+        # Sin lifespan activo (por ejemplo, TestClient sin contexto) no hay
+        # preparación pendiente que esperar; el siguiente lifespan crea estado nuevo.
+        # La tarea captura su propio evento de fin, así que puede limpiarse aunque
+        # su cancelación siga pendiente.
+        app.state.arranque_terminado = None
+        app.state.preparacion = None
+        app.state.tarea_tardia = None
+        app.state.hilo_arranque = None
+        app.state.arranque_ok = False
+        app.state.arranque_timeout = False
+        app.state.cerrando = False
+        app.state.parada_arranque = None
 
 
 class EstaticosConCache(StaticFiles):
@@ -844,6 +1174,9 @@ class EstaticosConCache(StaticFiles):
 
 
 app = FastAPI(title="VIE — Vigilancia de Ingresos y Egresos", lifespan=lifespan)
+# Espera al esquema antes de las rutas que usan la base, pero después de los
+# middleware externos para que el 503 conserve cabeceras de seguridad y X-Request-Id.
+app.add_middleware(EsperarEsquemaMiddleware)
 # Comprime HTML, CSS, JS y JSON; los binarios y las imágenes ya comprimidas se excluyen.
 # Se registra antes de los @app.middleware para quedar como capa externa: comprime la
 # respuesta final, incluidos los estáticos, y conserva las cabeceras de seguridad y
