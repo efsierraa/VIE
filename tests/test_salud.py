@@ -199,6 +199,7 @@ def test_arranque_timeout_marca_estado(monkeypatch):
                 arranque_terminado=asyncio.Event(),
                 arranque_ok=False,
                 arranque_timeout=False,
+                parada_arranque=threading.Event(),
             )
         )
         await main_mod._preparar_arranque(app)
@@ -211,3 +212,4 @@ def test_arranque_timeout_marca_estado(monkeypatch):
     assert app.state.arranque_terminado.is_set()
     assert app.state.arranque_ok is False
     assert app.state.arranque_timeout is True
+    assert app.state.parada_arranque.is_set()

@@ -903,6 +903,7 @@ async def _preparar_arranque(app: FastAPI) -> None:
     """
     loop = asyncio.get_running_loop()
     parada = getattr(app.state, "parada_arranque", None)
+    fin = getattr(app.state, "arranque_terminado", None)
     try:
         for intento in range(1, MAX_INTENTOS_ARRANQUE + 1):
             if parada is not None and parada.is_set():
@@ -919,6 +920,8 @@ async def _preparar_arranque(app: FastAPI) -> None:
                 raise
             except asyncio.TimeoutError:
                 futuro.cancel()
+                if parada is not None:
+                    parada.set()
                 app.state.arranque_timeout = True
                 _vie_log.error(
                     "arranque_db_timeout intento=%s/%s segundos=%s",
@@ -951,15 +954,14 @@ async def _preparar_arranque(app: FastAPI) -> None:
                 if parada is not None and parada.is_set():
                     return
             else:
-                if getattr(app.state, "cerrando", False) or (
-                    parada is not None and parada.is_set()
-                ):
+                if parada is not None and parada.is_set():
                     return
                 app.state.arranque_ok = True
                 _vie_log.info("arranque_listo")
                 return
     finally:
-        app.state.arranque_terminado.set()
+        if fin is not None:
+            fin.set()
 
 
 def _reportar_arranque(tarea: asyncio.Task) -> None:
@@ -975,7 +977,9 @@ def _reportar_arranque(tarea: asyncio.Task) -> None:
             "arranque_terminó tipo=%s error=%s traza=%s",
             type(error).__name__,
             _sin_credenciales(str(error))[:300],
-            _sin_credenciales("".join(traceback.format_exception(error)))[:2000],
+            _sin_credenciales(
+                "".join(traceback.format_exception(error, limit=8))
+            )[:2000],
         )
 
 
@@ -1089,13 +1093,14 @@ async def lifespan(app: FastAPI):
             _vie_log.warning("apagado_con_arranque_en_curso")
         # Sin lifespan activo (por ejemplo, TestClient sin contexto) no hay
         # preparación pendiente que esperar; el siguiente lifespan crea estado nuevo.
-        app.state.arranque_terminado = None
-        app.state.preparacion = None
-        app.state.hilo_arranque = None
-        app.state.arranque_ok = False
-        app.state.arranque_timeout = False
-        app.state.cerrando = False
-        app.state.parada_arranque = None
+        if preparacion.done():
+            app.state.arranque_terminado = None
+            app.state.preparacion = None
+            app.state.hilo_arranque = None
+            app.state.arranque_ok = False
+            app.state.arranque_timeout = False
+            app.state.cerrando = False
+            app.state.parada_arranque = None
 
 
 class EstaticosConCache(StaticFiles):
