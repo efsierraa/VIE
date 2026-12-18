@@ -151,11 +151,12 @@
     const rw = Math.max(2, Math.round(anchoRoi * escala));
     const rh = Math.max(2, Math.round(altoRoi * escala));
     const memo = memoria || {};
-    if (!memo.roi || memo.roi.length !== rw * rh) {
+    if (!memo.roi || memo.rw !== rw || memo.rh !== rh) {
+      memo.rw = rw;
+      memo.rh = rh;
       memo.roi = new Uint8Array(rw * rh);
       memo.hist = new Uint32Array(256);
-      memo.filas = new Uint16Array(rh);
-      memo.filasOrden = new Uint16Array(rh);
+      memo.histFilas = new Uint16Array(rw);
     }
     const roi = memo.roi;
     const hist = memo.hist;
@@ -201,7 +202,8 @@
     const p95 = percentilHistograma(hist, total, 0.95);
     const contraste = p95 - p5;
     const umbral = Math.max(FOCO.gradienteRacha, FOCO.factorContraste * contraste);
-    const filas = memo.filas;
+    const histFilas = memo.histFilas;
+    histFilas.fill(0);
     for (let y = 0; y < rh; y += 1) {
       const base = y * rw;
       let signo = 0;
@@ -216,12 +218,19 @@
           signo = -1;
         }
       }
-      filas[y] = transiciones;
+      const indice = Math.min(transiciones, histFilas.length - 1);
+      histFilas[indice] += 1;
     }
-    const filasOrden = memo.filasOrden;
-    filasOrden.set(filas);
-    filasOrden.sort();
-    const transiciones = filasOrden[Math.min(rh - 1, Math.floor(rh * 0.75))];
+    const objetivoFilas = Math.max(1, Math.floor(rh * 0.75) + 1);
+    let acumuladoFilas = 0;
+    let transiciones = 0;
+    for (let i = 0; i < histFilas.length; i += 1) {
+      acumuladoFilas += histFilas[i];
+      if (acumuladoFilas >= objetivoFilas) {
+        transiciones = i;
+        break;
+      }
+    }
     let columnasConRacha = 0;
     let sumaGradiente = 0;
     let cuentaGradiente = 0;
@@ -1310,8 +1319,6 @@
       estado.cuadrosPromedio = 0;
       estado.establePrevio = false;
       estado.ultimoZoom = 0;
-      estado.focoMemo = {};
-      reiniciarFoco();
       estado.linea = null;
       estado.lineaRealce = null;
       estado.lineaEnfocada = null;
@@ -1362,6 +1369,7 @@
       if (estado.canvas && estado.contexto && estado.ancho === dimensiones.ancho && estado.alto === dimensiones.alto) {
         return true;
       }
+      const mismasDimensiones = estado.ancho === dimensiones.ancho && estado.alto === dimensiones.alto;
       if (!estado.canvas) estado.canvas = document.createElement("canvas");
       estado.canvas.width = dimensiones.ancho;
       estado.canvas.height = dimensiones.alto;
@@ -1388,8 +1396,7 @@
       estado.cuadrosPromedio = 0;
       estado.establePrevio = false;
       estado.ultimoZoom = 0;
-      reiniciarFoco();
-      estado.focoMemo = {};
+      if (!mismasDimensiones) reiniciarFoco();
       estado.linea = new Float32Array(largoMayor);
       estado.lineaRealce = new Float32Array(largoMayor);
       estado.lineaEnfocada = new Float32Array(largoMayor);
@@ -1833,7 +1840,15 @@
     }
 
     function crearRespuesta(motivo = "sin-lectura", ejecutado = true) {
-      return { valor: null, ejecutado, error: null, motivo, estadoFoco: "rojo", enfoque: 0, calidad: 0 };
+      return {
+        valor: null,
+        ejecutado,
+        error: null,
+        motivo,
+        estadoFoco: estado.foco.estado,
+        enfoque: estado.foco.puntaje,
+        calidad: 0,
+      };
     }
 
     function entregarLecturaDirecta(crudo, respuesta) {
@@ -1928,7 +1943,7 @@
       try {
         if (!videoListo()) {
           respuesta.motivo = "video-no-listo";
-          publicarFoco(respuesta, { puerta: false, puntaje: 0 });
+          publicarFoco(respuesta);
           return respuesta;
         }
         estado.intentos += 1;
@@ -1955,7 +1970,7 @@
             respuesta.error = estado.ultimoError;
             respuesta.motivo = "error";
           }
-          publicarFoco(respuesta, { puerta: false, puntaje: 0 });
+          publicarFoco(respuesta);
           return respuesta;
         }
         const encuadre = encuadreDigital(video, zoomRecorte);

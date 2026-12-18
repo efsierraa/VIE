@@ -12,12 +12,12 @@
     "amarilloSostener": 0.6,
     "consistencia": 2
   },
-  "resumen_muestras_reales": {
+  "resumenMuestrasReales": {
     "verde": 9,
     "rojo": 11,
     "amarillo": 2
   },
-  "muestras_reales": [
+  "muestrasReales": [
     {
       "archivo": "cuadro-038-48751783997.png",
       "puntaje": 4.125372147360068,
@@ -26,7 +26,8 @@
       "cobertura": 0.49466192170818507,
       "transiciones": 53,
       "gradiente": 7.939395453409943,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     },
     {
       "archivo": "cuadro-160-JTC000272949224.png",
@@ -36,7 +37,8 @@
       "cobertura": 0.2313167259786477,
       "transiciones": 32,
       "gradiente": 6.344192216981132,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     },
     {
       "archivo": "cuadro-240-JTC000282490061.png",
@@ -46,7 +48,8 @@
       "cobertura": 0.08185053380782918,
       "transiciones": 15,
       "gradiente": 5.475736209041892,
-      "estado": "rojo"
+      "estado": "rojo",
+      "motivo": "compuerta fallida"
     },
     {
       "archivo": "v10-cuadro-040-48751783997.png",
@@ -56,7 +59,8 @@
       "cobertura": 0.3185053380782918,
       "transiciones": 39,
       "gradiente": 10.51573891414358,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     },
     {
       "archivo": "v10-cuadro-300-JTC000272949224.png",
@@ -66,7 +70,8 @@
       "cobertura": 0.1708185053380783,
       "transiciones": 9,
       "gradiente": 7.165437302423604,
-      "estado": "rojo"
+      "estado": "rojo",
+      "motivo": "compuerta fallida"
     },
     {
       "archivo": "v10-cuadro-520-JTC000282490061.png",
@@ -76,7 +81,8 @@
       "cobertura": 0.3238434163701068,
       "transiciones": 14,
       "gradiente": 8.6110045276648,
-      "estado": "amarillo"
+      "estado": "amarillo",
+      "motivo": "0,8 <= puntaje < 2,0"
     },
     {
       "archivo": "v11-cuadro-040-48751783997.png",
@@ -86,7 +92,8 @@
       "cobertura": 0.07473309608540925,
       "transiciones": 46,
       "gradiente": 18.778721502011624,
-      "estado": "rojo"
+      "estado": "rojo",
+      "motivo": "compuerta fallida"
     },
     {
       "archivo": "v11-cuadro-300-JTC000272949224.png",
@@ -96,7 +103,8 @@
       "cobertura": 0.046263345195729534,
       "transiciones": 26,
       "gradiente": 14.341397849462366,
-      "estado": "rojo"
+      "estado": "rojo",
+      "motivo": "compuerta fallida"
     },
     {
       "archivo": "v11-cuadro-500-JTC000282490061.png",
@@ -106,7 +114,8 @@
       "cobertura": 0.10498220640569395,
       "transiciones": 26,
       "gradiente": 17.702696078431373,
-      "estado": "rojo"
+      "estado": "rojo",
+      "motivo": "compuerta fallida"
     },
     {
       "archivo": "v5-cuadro-040-48751783997.png",
@@ -116,7 +125,8 @@
       "cobertura": 0.40569395017793597,
       "transiciones": 45,
       "gradiente": 7.022200723051072,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     },
     {
       "archivo": "v5-cuadro-160-JTC000272949224.png",
@@ -126,7 +136,8 @@
       "cobertura": 0.18683274021352314,
       "transiciones": 47,
       "gradiente": 5.904174884944116,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     },
     {
       "archivo": "v5-cuadro-240-JTC000282490061.png",
@@ -136,7 +147,8 @@
       "cobertura": 0.051601423487544484,
       "transiciones": 11,
       "gradiente": 5.8636664460622105,
-      "estado": "rojo"
+      "estado": "rojo",
+      "motivo": "compuerta fallida"
     },
     {
       "archivo": "v7-cuadro-080-48751783997.png",
@@ -146,7 +158,8 @@
       "cobertura": 0.46619217081850534,
       "transiciones": 47,
       "gradiente": 6.695089404857219,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     },
     {
       "archivo": "v7-cuadro-160-JTC000272949224.png",
@@ -156,7 +169,8 @@
       "cobertura": 0.03914590747330961,
       "transiciones": 24,
       "gradiente": 4.983271375464684,
-      "estado": "rojo"
+      "estado": "rojo",
+      "motivo": "compuerta fallida"
     },
     {
       "archivo": "v7-cuadro-280-JTC000282490061.png",
@@ -166,7 +180,8 @@
       "cobertura": 0.04804270462633452,
       "transiciones": 6,
       "gradiente": 5.046187683284457,
-      "estado": "rojo"
+      "estado": "rojo",
+      "motivo": "compuerta fallida"
     },
     {
       "archivo": "v8-cuadro-080-48751783997.png",
@@ -176,7 +191,8 @@
       "cobertura": 0.498220640569395,
       "transiciones": 60,
       "gradiente": 7.239257340999869,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     },
     {
       "archivo": "v8-cuadro-280-JTC000272949224.png",
@@ -186,7 +202,8 @@
       "cobertura": 0.09430604982206406,
       "transiciones": 21,
       "gradiente": 6.438775510204081,
-      "estado": "rojo"
+      "estado": "rojo",
+      "motivo": "compuerta fallida"
     },
     {
       "archivo": "v8-cuadro-456-JTC000282490061.png",
@@ -196,7 +213,8 @@
       "cobertura": 0.3594306049822064,
       "transiciones": 13,
       "gradiente": 8.253696886504024,
-      "estado": "rojo"
+      "estado": "rojo",
+      "motivo": "puntaje < 0,8"
     },
     {
       "archivo": "v8-cuadro-460-JTC000282490061.png",
@@ -206,7 +224,8 @@
       "cobertura": 0.40569395017793597,
       "transiciones": 15,
       "gradiente": 9.240766152086907,
-      "estado": "amarillo"
+      "estado": "amarillo",
+      "motivo": "0,8 <= puntaje < 2,0"
     },
     {
       "archivo": "v9-cuadro-000-48751783997.png",
@@ -216,7 +235,8 @@
       "cobertura": 0.22419928825622776,
       "transiciones": 38,
       "gradiente": 10.242424242424242,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     },
     {
       "archivo": "v9-cuadro-292-JTC000272949224.png",
@@ -226,7 +246,8 @@
       "cobertura": 0.20818505338078291,
       "transiciones": 43,
       "gradiente": 5.598214285714286,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     },
     {
       "archivo": "v9-cuadro-460-JTC000282490061.png",
@@ -236,10 +257,11 @@
       "cobertura": 0.012455516014234875,
       "transiciones": 6,
       "gradiente": 4.834834834834835,
-      "estado": "rojo"
+      "estado": "rojo",
+      "motivo": "compuerta fallida"
     }
   ],
-  "fotogramas_webcam": [
+  "fotogramasWebcam": [
     {
       "archivo": "webcam-1080p-media-48751783997.jpg",
       "puntaje": 51.70157231349102,
@@ -248,7 +270,8 @@
       "cobertura": 0.3309608540925267,
       "transiciones": 126,
       "gradiente": 59.497841154414274,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     },
     {
       "archivo": "webcam-720p-cerca-48751783997.jpg",
@@ -258,7 +281,8 @@
       "cobertura": 0.48134991119005327,
       "transiciones": 152,
       "gradiente": 34.73157141396585,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     },
     {
       "archivo": "webcam-720p-cerca-JTC000282490061.jpg",
@@ -268,10 +292,11 @@
       "cobertura": 0.5630550621669627,
       "transiciones": 146,
       "gradiente": 41.00751004016064,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     }
   ],
-  "variantes_desenfoque": [
+  "variantesDesenfoque": [
     {
       "archivo": "cuadro-038 blur 0",
       "puntaje": 4.125372147360068,
@@ -280,7 +305,8 @@
       "cobertura": 0.49466192170818507,
       "transiciones": 53,
       "gradiente": 7.939395453409943,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     },
     {
       "archivo": "cuadro-038 blur 0.8",
@@ -290,7 +316,8 @@
       "cobertura": 0.5,
       "transiciones": 49,
       "gradiente": 7.118909038433787,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     },
     {
       "archivo": "cuadro-038 blur 1.5",
@@ -300,7 +327,8 @@
       "cobertura": 0.5444839857651246,
       "transiciones": 39,
       "gradiente": 5.636454782434329,
-      "estado": "verde"
+      "estado": "verde",
+      "motivo": "puntaje >= 2,0"
     },
     {
       "archivo": "cuadro-038 blur 2.5",
@@ -310,7 +338,8 @@
       "cobertura": 0.4804270462633452,
       "transiciones": 28,
       "gradiente": 4.762173149773631,
-      "estado": "amarillo"
+      "estado": "amarillo",
+      "motivo": "0,8 <= puntaje < 2,0"
     },
     {
       "archivo": "cuadro-038 blur 4.0",
@@ -320,7 +349,8 @@
       "cobertura": 0.30604982206405695,
       "transiciones": 14,
       "gradiente": 4.235342079905122,
-      "estado": "rojo"
+      "estado": "rojo",
+      "motivo": "puntaje < 0,8"
     },
     {
       "archivo": "cuadro-038 blur 5.0",
@@ -330,7 +360,8 @@
       "cobertura": 0.18149466192170818,
       "transiciones": 12,
       "gradiente": 4.3256641366223905,
-      "estado": "rojo"
+      "estado": "rojo",
+      "motivo": "puntaje < 0,8"
     },
     {
       "archivo": "fondo plano",
@@ -340,7 +371,8 @@
       "cobertura": 0,
       "transiciones": 0,
       "gradiente": 0,
-      "estado": "rojo"
+      "estado": "rojo",
+      "motivo": "compuerta fallida"
     }
   ]
 }

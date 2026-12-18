@@ -1,21 +1,29 @@
 {
-  "navegador": "Chromium headless administrado por omp",
-  "app": "http://127.0.0.1:8146/guarda/paquetes",
-  "camara": "canvas 640x480 con cuadro-038-48751783997.png; blur CSS 2.5px para amarillo y fondo plano para rojo",
+  "navegador": "Chromium headless",
+  "camaraSimulada": "canvas 640x480 con cuadro-038-48751783997.png; blur CSS 2.5px para amarillo y fondo plano para rojo",
   "viewports": [
     {
       "nombre": "movil",
-      "viewport": [390, 844],
+      "viewport": [
+        390,
+        844
+      ],
       "estados": {
         "rojo": {
           "texto": "Apunta al código",
           "fondo": "rgb(183, 28, 28)",
           "color": "rgb(255, 255, 255)",
           "puntoFondo": "rgba(0, 0, 0, 0)",
+          "puntoRadio": "50%",
           "marcoBorde": "2px solid rgba(255, 255, 255, 0.9)",
-          "pill": [58.4, 465.5, 144.0, 26.3],
-          "solapaZoom": false,
-          "solapaCerrar": false
+          "pildora": {
+            "x": 58.4,
+            "y": 465.5,
+            "ancho": 144.0,
+            "alto": 26.3
+          },
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false
         },
         "amarillo": {
           "texto": "Acerca y sostén",
@@ -24,35 +32,55 @@
           "puntoFondo": "rgb(17, 17, 17)",
           "puntoRadio": "2px",
           "marcoBorde": "3px dashed rgb(249, 168, 37)",
-          "pill": [58.4, 465.5, 132.5, 26.3],
-          "solapaZoom": false,
-          "solapaCerrar": false
+          "pildora": {
+            "x": 58.4,
+            "y": 465.5,
+            "ancho": 132.5,
+            "alto": 26.3
+          },
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false
         },
         "verde": {
           "texto": "Mantén quieto",
           "fondo": "rgb(27, 94, 32)",
           "color": "rgb(255, 255, 255)",
           "puntoFondo": "rgb(255, 255, 255)",
+          "puntoRadio": "50%",
           "marcoBorde": "3px solid rgb(67, 160, 71)",
-          "pill": [58.4, 465.5, 130.2, 26.3],
-          "solapaZoom": false,
-          "solapaCerrar": false
+          "pildora": {
+            "x": 58.4,
+            "y": 465.5,
+            "ancho": 130.2,
+            "alto": 26.3
+          },
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false
         }
       }
     },
     {
       "nombre": "escritorio",
-      "viewport": [1100, 900],
+      "viewport": [
+        1100,
+        900
+      ],
       "estados": {
         "rojo": {
           "texto": "Apunta al código",
           "fondo": "rgb(183, 28, 28)",
           "color": "rgb(255, 255, 255)",
           "puntoFondo": "rgba(0, 0, 0, 0)",
+          "puntoRadio": "50%",
           "marcoBorde": "2px solid rgba(255, 255, 255, 0.9)",
-          "pill": [406.4, 280.9, 144.0, 26.3],
-          "solapaZoom": false,
-          "solapaCerrar": false
+          "pildora": {
+            "x": 406.4,
+            "y": 280.9,
+            "ancho": 144.0,
+            "alto": 26.3
+          },
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false
         },
         "amarillo": {
           "texto": "Acerca y sostén",
@@ -61,19 +89,30 @@
           "puntoFondo": "rgb(17, 17, 17)",
           "puntoRadio": "2px",
           "marcoBorde": "3px dashed rgb(249, 168, 37)",
-          "pill": [406.4, 280.9, 132.5, 26.3],
-          "solapaZoom": false,
-          "solapaCerrar": false
+          "pildora": {
+            "x": 406.4,
+            "y": 280.9,
+            "ancho": 132.5,
+            "alto": 26.3
+          },
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false
         },
         "verde": {
           "texto": "Mantén quieto",
           "fondo": "rgb(27, 94, 32)",
           "color": "rgb(255, 255, 255)",
           "puntoFondo": "rgb(255, 255, 255)",
+          "puntoRadio": "50%",
           "marcoBorde": "3px solid rgb(67, 160, 71)",
-          "pill": [406.4, 280.9, 130.2, 26.3],
-          "solapaZoom": false,
-          "solapaCerrar": false
+          "pildora": {
+            "x": 406.4,
+            "y": 280.9,
+            "ancho": 130.2,
+            "alto": 26.3
+          },
+          "seSolapaConZoom": false,
+          "seSolapaConCerrar": false
         }
       }
     }

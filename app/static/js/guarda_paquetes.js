@@ -442,13 +442,8 @@ function iniciarBucleGuia(video, detector) {
       errorMejoraMostrado = false;
       restaurarAyudaGuia();
     }
-    if (resultado.valor) {
-      // Si el lector entrega un valor inválido, la cámara sigue abierta y el
-      // indicador refleja el foco del cuadro; si se muestra, mostrarOpcionesGuia
-      // la detiene.
-      if (!mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})) {
-        fijarIndicadorGuia(resultado.estadoFoco || "rojo");
-      }
+    if (resultado.valor && mostrarOpcionesGuia(resultado.valor, {desdeCamara: true})) {
+      // La guía ya se mostró y la cámara se detuvo.
     } else if (resultado.motivo !== MOTIVO_LECTOR_OCUPADO) {
       // El estado viene del análisis de la imagen del marco, no de una lectura.
       // Una vuelta ocupada conserva el estado para no parpadear.
