@@ -449,7 +449,7 @@ function iniciarBucleGuia(video, detector) {
       // Una vuelta cancelada o un valor inválido dejan el semáforo en rojo;
       // sin valor, manda el estado de foco del marco. Una vuelta ocupada
       // conserva el estado.
-      const estadoVisible = (!resultado.ejecutado || resultado.valor)
+      const estadoVisible = (!resultado.ejecutado || resultado.valor || resultado.motivo === "error")
         ? "rojo"
         : (resultado.estadoFoco || "rojo");
       fijarIndicadorGuia(estadoVisible);

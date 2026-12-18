@@ -1042,6 +1042,8 @@
       foco.puntaje = valor;
       const objetivo = objetivoFoco(valor, puerta);
       if (objetivo === foco.estado) {
+        // Incluye la permanencia de amarillo y verde: si el objetivo coincide
+        // con el estado actual no se exige otra vuelta de consistencia.
         foco.pendiente = null;
         foco.pendienteCuenta = 0;
         return;
@@ -2070,7 +2072,7 @@
           respuesta.motivo = "error";
         }
         return respuesta;
-        } catch (err) {
+      } catch (err) {
         estado.candidato = null;
         soltarCuadro();
         registrarError(err);
