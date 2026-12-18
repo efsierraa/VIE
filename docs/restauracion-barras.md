@@ -126,7 +126,7 @@ desenfoque fuerte y perfiles reales de los dos videos de cámara:
 - Sintéticos: `32 000` perfiles de la base original y `16 000` de la base fuerte
   (`sigma` hasta `8 px`, módulos de `0,95` a `3,6 px`, disco y movimiento mayores).
 - El dataset versionado vive en [`datasets/escaneo-guias/`](../datasets/escaneo-guias/README.md):
-  `1 186` perfiles reales curados de nueve videos con splits `907 train / 144 val / 135 test`,
+  `1 337` perfiles reales curados de diez videos con splits `1 022 train / 162 val / 153 test`,
   `3` cuadros cámara de muestra, `128` perfiles sintéticos reproducibles y una muestra
   pública MIT con su manifiesto. El validador y las pruebas detectan cambios de hashes,
   fuga entre splits o una muestra sintética no reproducible.
@@ -412,3 +412,16 @@ varios cuadros con registro subpíxel/PSF (burst 1D) y usar la mejora en tiempo 
 también para el visor de cámara. La velocidad medida de `mejorarCuadroGris` es
 ~11–24 ms a 640×480 en JS puro. La revisión de literatura de preproceso está en
 `outputs/deep-research-restauracion-2026-12-17.md`.
+
+
+### Video `2026-12-17 19-12-39.mp4` (nueva guía `48849795524`)
+
+Video de 23,52 s con una única etiqueta STI1 y tracking number nuevo
+`48849795524` (11 dígitos, Code128B). El dataset `2026-12-17.10` añade **151
+perfiles reales** tras el filtro de calidad y guarda de vecinos (163 seleccionados
+antes de la guarda; split por bloques 115 train / 18 val / 18 test) y llega a
+**1 337 perfiles** de diez videos. `raw-material.json` registra el video original
+con SHA-256, `manifest.json` añade la etiqueta a `labels` y las muestras nuevas
+están en `real/muestras/v12-cuadro-{010,100,200}-48849795524.png`. No se reentrenó
+el modelo en este cambio; validación: `datasets/escaneo-guias/validar.py` OK y
+pruebas de dataset en verde.

@@ -45,6 +45,7 @@ flowchart LR
   D6[Dataset .6/.7 · 766 perfiles · 20-55-16] --> V17
   D7[Dataset .8 · 1003 perfiles · 22-07-31] --> V18
   D8[Dataset .9 · 1186 perfiles · 22-33-30] --> V20
+  D9[Dataset .10 · 1337 perfiles · 19-12-39] --> DATOS
 ```
 
 La ruta rápida de producción usa v12 y candidatos soft de umbral ampliado para el
@@ -388,6 +389,19 @@ checkpoints y logs están en `ignored/restauracion_proto/` y no se desplegaron.
 - **Literatura**: `outputs/deep-research-restauracion-2026-12-17.md` actualizado con
   CLAHE/Retinex, RRNet, baja luz móvil, unsharp y enfoque en tiempo real.
 - **Decisión**: `keep` como fallback y base para el futuro burst 1D.
+
+### E17. Dataset `2026-12-17.10`: video `19-12-39` y guía `48849795524`
+
+- **Commit**: el commit que añade el dataset `.10`, este documento y las pruebas.
+- **Datos**: video `ignored/test_material/2026-12-17 19-12-39.mp4` (OBS 1920×1080@60,
+  23,52 s, recorte de cámara 640×480 en `(618,319)`), etiqueta STI1 con Code128B
+  `48849795524`; 163 perfiles pasaron el extractor robusto/filtro y 151 quedaron
+  tras eliminar vecinos inmediatos entre splits (115 train / 18 val / 18 test).
+  Total **1 337 perfiles reales** de diez videos (1 022 train / 162 val / 153 test).
+- **Métricas**: validador de dataset OK; no se entrenó modelo en este intento
+  (cambio solo de dataset y trazabilidad).
+- **Decisión**: `keep`; la etiqueta nueva queda disponible para futuros
+  entrenamientos y QA sin alterar el modelo desplegado.
 
 ### D0. Documentación y organización del dataset
 

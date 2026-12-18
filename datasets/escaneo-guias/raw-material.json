@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "root": "ignored/test_material",
-  "updated": "2026-12-16",
+  "updated": "2026-12-17",
   "note": "Catálogo de material crudo local; los archivos originales no se versionan por tamaño. Los perfiles curados y cuadros de muestra viven en real/.",
   "files": [
     {
@@ -165,6 +165,15 @@
         "48751783997",
         "JTC000272949224",
         "JTC000282490061"
+      ]
+    },
+    {
+      "path": "2026-12-17 19-12-39.mp4",
+      "size": 5587536,
+      "sha256": "a2392b138287d335adf7045cbc81cabcdbc2db759eaff69aacc5132a3dab8f98",
+      "type": "video",
+      "groundtruth": [
+        "48849795524"
       ]
     }
   ]
