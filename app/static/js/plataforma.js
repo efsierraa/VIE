@@ -295,12 +295,12 @@ document.addEventListener("submit", async evento => {
     if (form.dataset.accion === "whatsapp") {
       const cuerpo = {
         whatsapp_sid: datos.whatsapp_sid || "",
-        whatsapp_token: datos.whatsapp_token || "",
         whatsapp_from: datos.whatsapp_from || "",
         whatsapp_modo: datos.whatsapp_modo || "sandbox",
         plantilla_invitacion_sid: datos.plantilla_invitacion_sid || "",
         plantilla_paquete_sid: datos.plantilla_paquete_sid || "",
       };
+      if (datos.whatsapp_token) cuerpo.whatsapp_token = datos.whatsapp_token;
       const maestro = form.querySelector("input[name=whatsapp_maestro_habilitado]");
       if (maestro && !maestro.disabled) cuerpo.whatsapp_maestro_habilitado = maestro.checked;
       await guardar("/api/plataforma/integraciones", "PATCH", cuerpo, "#integraciones");

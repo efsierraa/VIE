@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import binascii
 import csv
@@ -3127,7 +3128,9 @@ def actualizar_integraciones(
         raise HTTPException(400, "No hay cambios para guardar")
     try:
         if "public_url" in campos:
-            integraciones.guardar_publica(db, data.public_url, por=admin.username)
+            integraciones.guardar_publica(
+                db, data.public_url, por=admin.username, commit=False
+            )
         smtp_campos = {
             "email_maestro_habilitado",
             "smtp_host",
@@ -3153,6 +3156,7 @@ def actualizar_integraciones(
                     else None
                 ),
                 por=admin.username,
+                commit=False,
             )
         whatsapp_campos = {
             "whatsapp_maestro_habilitado",
@@ -3186,7 +3190,9 @@ def actualizar_integraciones(
                     else None
                 ),
                 por=admin.username,
+                commit=False,
             )
+        db.commit()
     except IntegracionInvalida as exc:
         db.rollback()
         raise HTTPException(400, str(exc)) from exc
@@ -3196,10 +3202,12 @@ def actualizar_integraciones(
 
 @router.post("/plataforma/integraciones/probar")
 async def probar_integracion(
+    request: Request,
     data: ProbarIntegracionIn,
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
 ):
     """Prueba credenciales guardadas sin enviar mensajes a usuarios."""
+    verificar_limite(request, "probar-integracion", 10, 60)
     if data.canal not in (recordatorios.CANAL_EMAIL, recordatorios.CANAL_WHATSAPP):
         raise HTTPException(400, "Canal no válido")
     adaptadores = recordatorios.adaptadores_actuales()
@@ -3210,7 +3218,12 @@ async def probar_integracion(
             "No hay credenciales válidas guardadas para este canal; guárdalas primero",
         )
     try:
-        await adaptador.probar()
+        await asyncio.wait_for(
+            adaptador.probar(), timeout=recordatorios.TIEMPO_ESPERA_SEGUNDOS + 2
+        )
+    except asyncio.TimeoutError as exc:
+        log.warning("integracion_prueba_tiempo_agotado canal=%s por=%s", data.canal, admin.username)
+        raise HTTPException(400, "La prueba de conexión superó el tiempo máximo") from exc
     except Exception as exc:
         log.warning("integracion_prueba_fallida canal=%s por=%s tipo=%s", data.canal, admin.username, type(exc).__name__)
         raise HTTPException(400, recordatorios.detalle_error(exc)) from exc

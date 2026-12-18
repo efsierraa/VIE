@@ -73,6 +73,9 @@
   {% if not (integracion.cifrado_configurado | default(true)) %}
   <p class="alert alerta" role="status">Falta la variable <code>VIE_CREDENTIALS_KEY</code>: sin ella no se pueden guardar credenciales. Los formularios siguen visibles, pero los cambios de credenciales no se almacenarán hasta definirla.</p>
   {% endif %}
+  {% if integracion.credenciales_ilegibles | default(false) %}
+  <p class="alert error" role="status">Hay credenciales guardadas que no se pueden descifrar con la clave actual. Vuelve a ingresarlas en el formulario correspondiente.</p>
+  {% endif %}
   <p id="integraciones-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
 
   <form class="form" data-accion="url-publica">

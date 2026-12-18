@@ -255,6 +255,7 @@ def smtp_publico(reg: IntegrationSetting | None) -> dict:
     cfg = smtp_guardado(reg)
     return {
         "configurado": _smtp_configurado(cfg),
+        "ilegible": bool(reg and reg.smtp_cifrado and cfg is None),
         "host": (cfg or {}).get("host", ""),
         "puerto": (cfg or {}).get("puerto", SMTP_PUERTO_DEFECTO),
         "usuario": (cfg or {}).get("usuario", ""),
@@ -270,6 +271,7 @@ def twilio_publico(reg: IntegrationSetting | None) -> dict:
     modo = (cfg or {}).get("modo") or (reg.whatsapp_modo if reg else "sandbox") or "sandbox"
     return {
         "configurado": _twilio_configurado(reg, cfg) if reg else False,
+        "ilegible": bool(reg and reg.twilio_cifrado and cfg is None),
         "credenciales_ok": _twilio_credenciales_ok(cfg),
         "sid": (cfg or {}).get("sid", ""),
         "remitente": (cfg or {}).get("remitente", ""),
@@ -296,6 +298,7 @@ def contexto_ui(db: Session, *, base_peticion: str | None = None) -> dict:
         "public_url_origen": public_url_origen,
         "public_url_sugerida": url_publica_sugerida(),
         "cifrado_configurado": _clave_fernet() is not None,
+        "credenciales_ilegibles": bool(smtp["ilegible"] or twilio["ilegible"]),
         "email_maestro_habilitado": bool(reg.email_maestro_habilitado),
         "email_configurado": smtp["configurado"],
         "email_efectivo": bool(reg.email_maestro_habilitado and smtp["configurado"]),
@@ -326,13 +329,16 @@ def estado_admin(db: Session) -> dict:
     }
 
 
-def guardar_publica(db: Session, valor: str | None, *, por: str) -> IntegrationSetting:
+def guardar_publica(
+    db: Session, valor: str | None, *, por: str, commit: bool = True
+) -> IntegrationSetting:
     reg = obtener(db)
     reg.public_url = validar_url_publica(valor)
     _marcar(reg, por)
-    db.commit()
-    db.refresh(reg)
-    log.info("integracion_url_publica_actualizada por=%s", por)
+    if commit:
+        db.commit()
+        db.refresh(reg)
+        log.info("integracion_url_publica_actualizada por=%s", por)
     return reg
 
 
@@ -347,6 +353,7 @@ def guardar_smtp(
     tls: bool | None,
     habilitado: bool | None,
     por: str,
+    commit: bool = True,
 ) -> IntegrationSetting:
     reg = obtener(db)
     actual = descifrar(reg.smtp_cifrado) or {}
@@ -364,6 +371,8 @@ def guardar_smtp(
         raise IntegracionInvalida("Los datos SMTP son demasiado largos")
     clave_actual = str(actual.get("password") or "")
     clave_nueva = clave_actual if not (password or "").strip() else password
+    if len(clave_nueva) > 500:
+        raise IntegracionInvalida("La contraseña SMTP es demasiado larga")
     datos = {
         "host": host_limpio,
         "puerto": puerto_limpio,
@@ -377,9 +386,10 @@ def guardar_smtp(
     if habilitado is not None:
         reg.email_maestro_habilitado = bool(habilitado)
     _marcar(reg, por)
-    db.commit()
-    db.refresh(reg)
-    log.info("integracion_smtp_actualizada por=%s", por)
+    if commit:
+        db.commit()
+        db.refresh(reg)
+        log.info("integracion_smtp_actualizada por=%s", por)
     return reg
 
 
@@ -406,6 +416,7 @@ def guardar_whatsapp(
     plantilla_paquete_sid: str | None,
     habilitado: bool | None,
     por: str,
+    commit: bool = True,
 ) -> IntegrationSetting:
     reg = obtener(db)
     actual = descifrar(reg.twilio_cifrado) or {}
@@ -416,6 +427,8 @@ def guardar_whatsapp(
     token_nuevo = token_actual if not (token or "").strip() else token.strip()
     if not token_nuevo:
         raise IntegracionInvalida("El Auth Token de Twilio es obligatorio")
+    if len(token_nuevo) > 500:
+        raise IntegracionInvalida("El Auth Token de Twilio es demasiado largo")
     remitente_crudo = (
         remitente if remitente is not None else str(actual.get("remitente") or "")
     )
@@ -451,9 +464,10 @@ def guardar_whatsapp(
     if habilitado is not None:
         reg.whatsapp_maestro_habilitado = bool(habilitado)
     _marcar(reg, por)
-    db.commit()
-    db.refresh(reg)
-    log.info("integracion_whatsapp_actualizada por=%s modo=%s", por, modo_limpio)
+    if commit:
+        db.commit()
+        db.refresh(reg)
+        log.info("integracion_whatsapp_actualizada por=%s modo=%s", por, modo_limpio)
     return reg
 
 

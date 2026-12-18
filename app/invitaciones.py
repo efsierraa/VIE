@@ -194,12 +194,9 @@ async def enviar_invitacion(
             _agregar_intento(resultado, recordatorios.CANAL_WHATSAPP, ESTADO_NO_CONFIGURADO, "WhatsApp no configurado")
         else:
             try:
-                if hasattr(whatsapp_adapter, "enviar_invitacion"):
-                    await whatsapp_adapter.enviar_invitacion(
-                        whatsapp, asunto, texto, variables=variables
-                    )
-                else:
-                    await whatsapp_adapter.enviar(whatsapp, asunto, texto)
+                await whatsapp_adapter.enviar_invitacion(
+                    whatsapp, asunto, texto, variables=variables
+                )
             except Exception as exc:
                 _agregar_intento(resultado, recordatorios.CANAL_WHATSAPP, ESTADO_ERROR, _detalle(exc))
             else:

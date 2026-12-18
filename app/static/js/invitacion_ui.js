@@ -66,7 +66,8 @@ function datosInvitacion(respuesta) {
 
 function urlInvitacionAbsoluta(datos) {
   if (!datos || !rutaPropia(datos.ruta)) return "";
-  const base = datos.url_publica ? datos.url_publica.replace(/\/+$/, "") : location.origin;
+  const guardada = typeof datos.url_publica === "string" ? datos.url_publica.replace(/\/+$/, "") : "";
+  const base = /^https?:\/\//i.test(guardada) ? guardada : location.origin;
   return base + datos.ruta;
 }
 
@@ -150,9 +151,12 @@ function mostrarInvitacion(datos) {
   }
   const correo = document.getElementById("compartir-email");
   if (correo) {
-    if (datos.contacto && datos.contacto.email) {
+    const email = String(datos.contacto.email || "").trim();
+    const separador = email.lastIndexOf("@");
+    if (separador > 0 && email.indexOf("@") === separador) {
       const asunto = "Define tu clave en VIE";
-      correo.href = "mailto:" + datos.contacto.email + "?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(texto);
+      const destino = encodeURIComponent(email.slice(0, separador)) + "@" + encodeURIComponent(email.slice(separador + 1));
+      correo.href = "mailto:" + destino + "?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(texto);
       correo.hidden = false;
     } else {
       correo.removeAttribute("href");
@@ -183,10 +187,18 @@ function leerPendiente() {
     const crudo = sessionStorage.getItem(CLAVE_INVITACION);
     if (!crudo) return null;
     const datos = JSON.parse(crudo);
-    return datos && rutaPropia(datos.ruta) ? datos : null;
+    if (datos && rutaPropia(datos.ruta)) return datos;
+    olvidarPendiente();
+    return null;
   } catch (error) {
+    olvidarPendiente();
     return null;
   }
+}
+
+function enfocarBotonCopiar() {
+  const boton = document.getElementById("copiar-invitacion");
+  if (boton) boton.focus({preventScroll: true});
 }
 
 function entregarInvitacion(datos) {
@@ -205,8 +217,7 @@ function entregarInvitacion(datos) {
     }
     mostrarEstadoInvitacion("Copia el enlace ahora: no se conservará al recargar la página.", "error");
     irAlResultado(DESTINO_INVITACION, {enfocar: false});
-    const boton = document.getElementById("copiar-invitacion");
-    if (boton) boton.focus({preventScroll: true});
+    enfocarBotonCopiar();
     return;
   }
   recordarDestino(DESTINO_INVITACION);
@@ -234,8 +245,7 @@ if (pendienteInvitacion) {
 document.addEventListener("vie-destino-listo", evento => {
   if (!evento.detail || evento.detail.destino !== DESTINO_INVITACION) return;
   evento.preventDefault();
-  const boton = document.getElementById("copiar-invitacion");
-  if (boton) boton.focus({preventScroll: true});
+  enfocarBotonCopiar();
 });
 
 const botonCopiarInvitacion = document.getElementById("copiar-invitacion");
