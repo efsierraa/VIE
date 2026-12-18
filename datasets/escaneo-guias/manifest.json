@@ -2,8 +2,8 @@
   "schema_version": "1.0",
   "name": "escaneo-guias",
   "version": "2026-12-17.10",
-  "updated": "2026-12-16",
-  "description": "Dataset 1D de perfiles Code128 para restauración/decodificación de guías con webcam: reales de tres videos de cámara, sintéticos deterministas y muestra pública de contraste.",
+  "updated": "2026-12-17",
+  "description": "Dataset 1D de perfiles Code128 para restauración/decodificación de guías con webcam: perfiles reales curados de los videos de cámara, sintéticos deterministas y muestra pública de contraste.",
   "main_video": "2026-12-17 19-12-39.mp4",
   "labels": [
     "48751783997",
@@ -136,7 +136,7 @@
     },
     {
       "id": "2026-12-16 16-38-59.mp4",
-      "role": "principal_nuevo",
+      "role": "secundario",
       "source_path": "ignored/test_material/2026-12-16 16-38-59.mp4",
       "source_sha256": "f793d9338257329592293c2dccc560c89fc918ab418008ef47b49fed1ce8688e",
       "duration_s": 29.73,
@@ -587,7 +587,7 @@
     "public/123metro/00001.npz": "8d2b8fa3c4087e68e347e90b7d8da8df5eb03f3c0411b65a7895153f6c9d317c",
     "public/123metro/00001.png": "b8cde7fb6cd4c61ff7a63b7db8e8fd5b762d94ca2a1c9b1e6f343114d3749159",
     "public/123metro/manifest-muestra.jsonl": "e984ae4f0e1ac1abe6b8fa7d5c913717cf32ea89cea4c4e133cbc58676d4c730",
-    "raw-material.json": "7d93399ddfeec81200f7d8c4f5f4eedd14b302df630c2eb0183b3761919cc57a",
+    "raw-material.json": "ee925ebacd84646ac64d21c230fbf1674723b7e276de87d8a74d65a73afdb1a0",
     "README.md": "c8e70b922eaa10d0594324f7626cdcea19e65695dec713cc83a866698b00fe21",
     "real/muestras/cuadro-038-48751783997.png": "e25cd710d9631653054b7e65a3989f95201afa329ccff7306a64500497e2ff3c",
     "real/muestras/cuadro-160-JTC000272949224.png": "62ed9ec6550cd81f6804f20acc86c9fc524072a59456a8f61f83623af934a640",
@@ -625,7 +625,7 @@
   },
   "raw_material": {
     "path": "raw-material.json",
-    "sha256": "7d93399ddfeec81200f7d8c4f5f4eedd14b302df630c2eb0183b3761919cc57a",
+    "sha256": "ee925ebacd84646ac64d21c230fbf1674723b7e276de87d8a74d65a73afdb1a0",
     "root": "ignored/test_material"
   }
 }
