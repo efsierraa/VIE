@@ -79,7 +79,6 @@ def test_arranque_reintenta_error_de_conexion(monkeypatch):
             state=SimpleNamespace(
                 arranque_terminado=asyncio.Event(),
                 arranque_ok=False,
-                arranque_fallido=False,
             )
         )
         await main_mod._preparar_arranque(app)
@@ -89,7 +88,6 @@ def test_arranque_reintenta_error_de_conexion(monkeypatch):
     assert len(intentos) == 2
     assert app.state.arranque_terminado.is_set()
     assert app.state.arranque_ok is True
-    assert app.state.arranque_fallido is False
 
 
 def test_arranque_agota_reintentos(monkeypatch):
@@ -108,7 +106,6 @@ def test_arranque_agota_reintentos(monkeypatch):
             state=SimpleNamespace(
                 arranque_terminado=asyncio.Event(),
                 arranque_ok=False,
-                arranque_fallido=False,
             )
         )
         await main_mod._preparar_arranque(app)
@@ -118,7 +115,6 @@ def test_arranque_agota_reintentos(monkeypatch):
     assert len(intentos) == 2
     assert app.state.arranque_terminado.is_set()
     assert app.state.arranque_ok is False
-    assert app.state.arranque_fallido is True
 
 
 def test_apagado_no_espera_al_hilo_de_arranque(monkeypatch):
@@ -147,3 +143,11 @@ def test_rutas_libres_normalizadas():
     assert libre("/static/%2e%2e/login") is False
     assert libre("/staticx") is False
     assert libre("/login") is False
+
+
+def test_error_sin_credenciales():
+    texto = "postgresql://usuario:secreto@host/db password=otro"
+    redactado = main_mod._sin_credenciales(texto)
+    assert "secreto" not in redactado
+    assert "otro" not in redactado
+    assert "usuario" in redactado

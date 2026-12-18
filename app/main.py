@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import posixpath
+import re
 import threading
 import time
 import traceback
@@ -793,6 +794,14 @@ MAX_INTENTOS_ARRANQUE = 12
 ESPERA_ESQUEMA_SEGUNDOS = 60
 ESPERA_APAGADO_SEGUNDOS = 2
 RUTAS_SIN_ESQUEMA = ("/health", "/favicon.ico", "/robots.txt")
+_CREDENCIALES_URL = re.compile(r"(://[^:/@\s]+):[^@\s]*@")
+_PASSWORD_EN_TEXTO = re.compile(r"(?i)(password\s*=\s*)\S+")
+
+
+def _sin_credenciales(texto: str) -> str:
+    """Quita usuario:clave de URLs y password=... antes de escribir un log."""
+    texto = _CREDENCIALES_URL.sub(r"\1:***@", texto)
+    return _PASSWORD_EN_TEXTO.sub(r"\1***", texto)
 
 
 def _trabajo_arranque(parada: threading.Event | None = None) -> None:
@@ -807,24 +816,18 @@ def _trabajo_arranque(parada: threading.Event | None = None) -> None:
     _ensure_schema()
     integraciones.importar_credenciales_heredadas()
     with SessionLocal() as db:
-        if detener():
-            return
-        api.limpiar_fotos_vencidas(db)
-        if detener():
-            return
-        api.auto_finalizar_visitas(db)  # salida automática de visitas cuyo QR ya expiró
-        if detener():
-            return
-        api.asignar_codigos_faltantes(db)  # paquetes viejos sin código (tercero pre-QR)
-        if detener():
-            return
-        api.purgar_visitas_antiguas(db)  # SOC2/CC + habeas data: retención 12 meses
-        if detener():
-            return
-        api.purgar_paquetes_antiguos(db)  # misma retención para paquetes terminales
-        if detener():
-            return
-        api.autoconfirmar_paquetes(db)  # regla de 30 días: entregados sin confirmar
+        limpiezas = (
+            api.limpiar_fotos_vencidas,
+            api.auto_finalizar_visitas,  # salida automática de visitas cuyo QR ya expiró
+            api.asignar_codigos_faltantes,  # paquetes viejos sin código (tercero pre-QR)
+            api.purgar_visitas_antiguas,  # SOC2/CC + habeas data: retención 12 meses
+            api.purgar_paquetes_antiguos,  # misma retención para paquetes terminales
+            api.autoconfirmar_paquetes,  # regla de 30 días: entregados sin confirmar
+        )
+        for limpieza in limpiezas:
+            if detener():
+                return
+            limpieza(db)
 
 
 def _lanzar_trabajo_arranque(
@@ -895,19 +898,17 @@ async def _preparar_arranque(app: FastAPI) -> None:
                     intento,
                     MAX_INTENTOS_ARRANQUE,
                     type(error).__name__,
-                    error,
+                    _sin_credenciales(str(error))[:300],
                 )
                 if ultimo:
-                    app.state.arranque_fallido = True
                     return
                 await asyncio.sleep(REINTENTO_ARRANQUE_SEGUNDOS)
             except Exception as error:
-                app.state.arranque_fallido = True
                 _vie_log.error(
                     "arranque_db_fallo tipo=%s error=%s traza=%s",
                     type(error).__name__,
-                    error,
-                    traceback.format_exc(limit=8),
+                    _sin_credenciales(str(error))[:300],
+                    _sin_credenciales(traceback.format_exc(limit=8))[:2000],
                 )
                 return
             else:
@@ -964,6 +965,14 @@ class EsperarEsquemaMiddleware:
             estado = scope["app"].state
             evento = getattr(estado, "arranque_terminado", None)
             if evento is not None:
+                if getattr(estado, "cerrando", False):
+                    await self._responder_503(
+                        scope,
+                        receive,
+                        send,
+                        "El servicio se está apagando. Reintenta en unos segundos.",
+                    )
+                    return
                 if not evento.is_set():
                     preparacion = getattr(estado, "preparacion", None)
                     if preparacion is not None and preparacion.done():
@@ -1000,7 +1009,6 @@ async def lifespan(app: FastAPI):
     _verificar_secreto()
     app.state.arranque_terminado = asyncio.Event()
     app.state.arranque_ok = False
-    app.state.arranque_fallido = False
     app.state.cerrando = False
     app.state.parada_arranque = threading.Event()
     preparacion = asyncio.create_task(_preparar_arranque(app))
