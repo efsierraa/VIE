@@ -138,6 +138,8 @@ def test_apagado_no_espera_al_hilo_de_arranque(monkeypatch):
 def test_rutas_libres_normalizadas():
     libre = main_mod.EsperarEsquemaMiddleware._ruta_libre
     assert libre("/health")
+    assert libre("/health/")
+    assert libre("//health")
     assert libre("/static/app.js")
     assert libre("/static/../login") is False
     assert libre("/static/%2e%2e/login") is False
@@ -146,8 +148,10 @@ def test_rutas_libres_normalizadas():
 
 
 def test_error_sin_credenciales():
-    texto = "postgresql://usuario:secreto@host/db password=otro"
+    texto = "postgresql://usuario:secreto@host/db password=otro pwd=clave token=abc"
     redactado = main_mod._sin_credenciales(texto)
     assert "secreto" not in redactado
     assert "otro" not in redactado
+    assert "clave" not in redactado
+    assert "abc" not in redactado
     assert "usuario" in redactado

@@ -25,4 +25,7 @@ def test_opciones_conexion():
     assert opciones_conexion("postgresql://usuario:clave@host/db") == {
         "connect_timeout": TIEMPO_CONEXION_SEGUNDOS
     }
+    assert opciones_conexion("postgres://usuario:clave@host/db") == {
+        "connect_timeout": TIEMPO_CONEXION_SEGUNDOS
+    }
     assert opciones_conexion("mysql+pymysql://usuario:clave@host/db") == {}
