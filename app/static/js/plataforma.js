@@ -2,27 +2,6 @@
 // Cada formulario y botón declara su acción en data-accion; el estado vive en
 // el DOM/URL, sin variables globales compartidas.
 
-const CLAVE_INVITACION = "vie_invitacion";
-const DESTINO_INVITACION = "#invitacion-box";
-const MENSAJE_ENLACE_COPIADO = "Enlace copiado. Si se pierde, genera uno nuevo.";
-
-function mostrarEstadoInvitacion(texto, tipo) {
-  const estado = document.getElementById("invitacion-estado");
-  if (!estado) return null;
-  estado.className = "alert " + tipo;
-  estado.hidden = false;
-  estado.textContent = texto;
-  return estado;
-}
-
-function ocultarEstadoInvitacion() {
-  const estado = document.getElementById("invitacion-estado");
-  if (!estado) return;
-  estado.className = "alert ok";
-  estado.hidden = true;
-  estado.textContent = "";
-}
-
 function idValido(valor) {
   const numero = Number(valor);
   return Number.isInteger(numero) && numero > 0 ? numero : null;
@@ -33,12 +12,6 @@ function idObligatorio(valor) {
   if (!id) alert("No se pudo identificar el registro. Recarga la página.");
   return id;
 }
-
-function rutaPropia(ruta) {
-  return typeof ruta === "string" && /^\/invitacion\/[A-Za-z0-9_-]+$/.test(ruta);
-}
-
-const AVISO_ENLACE_PENDIENTE = "Hay un enlace de invitación sin copiar; se perderá. ¿Continuar?";
 
 async function pedir(url, metodo, cuerpo) {
   let respuesta;
@@ -72,6 +45,26 @@ async function pedir(url, metodo, cuerpo) {
   return datos;
 }
 
+function entregarRespuestaInvitacion(respuesta, mensajeSinEnlace) {
+  if (typeof procesarInvitacion === "function") {
+    procesarInvitacion(respuesta, mensajeSinEnlace);
+    return;
+  }
+  const ruta = respuesta && typeof respuesta.invitacion_url === "string" && /^\/invitacion\/[A-Za-z0-9_-]+$/.test(respuesta.invitacion_url)
+    ? respuesta.invitacion_url
+    : "";
+  if (ruta) {
+    const guardada = respuesta && typeof respuesta.url_publica === "string"
+      ? respuesta.url_publica.replace(/\/+$/, "")
+      : "";
+    const base = /^https?:\/\//i.test(guardada) ? guardada : location.origin;
+    prompt("No se pudo mostrar la caja de invitación. Copia el enlace:", base + ruta);
+  } else {
+    alert(mensajeSinEnlace);
+  }
+  location.reload();
+}
+
 // Guarda y recarga con el resultado a la vista. `destino` puede ser un selector
 // fijo o una función que lo calcule con la respuesta (los ids nuevos).
 async function guardar(url, metodo, cuerpo, destino) {
@@ -97,102 +90,6 @@ async function guardar(url, metodo, cuerpo, destino) {
   location.reload();
   return datos;
 }
-
-function mostrarInvitacion(ruta) {
-  // Solo rutas relativas propias: nada de esquemas ni hosts externos.
-  if (!rutaPropia(ruta)) return false;
-  const caja = document.getElementById("invitacion-box");
-  const enlace = document.getElementById("invitacion-url");
-  if (!caja || !enlace) return false;
-  ocultarEstadoInvitacion();
-  const ancla = document.createElement("a");
-  ancla.className = "link-largo";
-  ancla.href = ruta;
-  ancla.textContent = location.origin + ruta;
-  // Visible antes de insertar el enlace para que aria-live lo anuncie.
-  caja.hidden = false;
-  enlace.replaceChildren(ancla);
-  caja.dataset.ruta = ruta;
-  // Sin scroll aquí: tras la recarga lo mueve el helper en load. En los flujos
-  // sin recarga, quien llama hace irAlResultado().
-  return true;
-}
-
-function olvidarPendiente() {
-  try {
-    sessionStorage.removeItem(CLAVE_INVITACION);
-  } catch (error) {
-    return false;
-  }
-  return true;
-}
-
-// Tras crear o renovar la invitación se recarga para que la tabla de admins
-// refleje el estado pendiente; el enlace sobrevive a la recarga en sessionStorage.
-function entregarInvitacion(ruta) {
-  if (!rutaPropia(ruta)) {
-    alert("No se recibió un enlace de invitación válido; genera uno nuevo.");
-    return;
-  }
-  try {
-    sessionStorage.setItem(CLAVE_INVITACION, ruta);
-  } catch (error) {
-    olvidarPendiente();
-    if (!mostrarInvitacion(ruta)) {
-      alert("No se pudo mostrar el enlace de invitación; genera uno nuevo.");
-      return;
-    }
-    mostrarEstadoInvitacion("Copia el enlace ahora: no se conservará al recargar la página.", "error");
-    irAlResultado(DESTINO_INVITACION, {enfocar: false});
-    const boton = document.getElementById("copiar-invitacion");
-    if (boton) boton.focus({preventScroll: true});
-    return;
-  }
-  recordarDestino(DESTINO_INVITACION);
-  location.reload();
-}
-
-function hayPendiente() {
-  try {
-    return Boolean(sessionStorage.getItem(CLAVE_INVITACION));
-  } catch (error) {
-    return false;
-  }
-}
-
-function leerPendiente() {
-  try {
-    return sessionStorage.getItem(CLAVE_INVITACION);
-  } catch (error) {
-    return null;
-  }
-}
-
-function procesarInvitacion(respuesta, mensajeSinEnlace) {
-  if (!rutaPropia(respuesta.invitacion_url)) {
-    alert(mensajeSinEnlace);
-    return;
-  }
-  entregarInvitacion(respuesta.invitacion_url);
-}
-
-const pendiente = leerPendiente();
-if (pendiente) {
-  if (rutaPropia(pendiente) && mostrarInvitacion(pendiente)) {
-    olvidarPendiente();
-  } else {
-    alert("No se pudo mostrar el enlace de invitación guardado; genera uno nuevo.");
-  }
-}
-
-// app.js ya hizo irAlResultado(..., {enfocar:false}); se cancela para que el
-// foco caiga en el botón que resuelve el resultado.
-document.addEventListener("vie-destino-listo", evento => {
-  if (!evento.detail || evento.detail.destino !== DESTINO_INVITACION) return;
-  evento.preventDefault();
-  const boton = document.getElementById("copiar-invitacion");
-  if (boton) boton.focus({preventScroll: true});
-});
 
 // El catálogo se filtra en el cliente, sin paginación en el servidor. El techo
 // previsto son ~200 conjuntos; por encima de eso habrá que paginar (otro issue).
@@ -310,7 +207,8 @@ document.addEventListener("submit", async evento => {
   if (!form || !form.matches("form[data-accion]")) return;
   evento.preventDefault();
   const datos = Object.fromEntries(new FormData(form).entries());
-  const botonEnvio = form.querySelector("button[type=submit]");
+  const submitter = evento.submitter instanceof Element ? evento.submitter : null;
+  const botonEnvio = submitter || form.querySelector("button[type=submit]");
   if (botonEnvio) botonEnvio.disabled = true;  // un doble envío crearía dos cuentas
   try {
     if (form.dataset.accion === "organizacion") {
@@ -377,14 +275,56 @@ document.addEventListener("submit", async evento => {
     if (form.dataset.accion === "admin") {
       const conjuntoId = idObligatorio(form.dataset.conjunto);
       if (!conjuntoId) return;
-      if (hayPendiente() && !confirm(AVISO_ENLACE_PENDIENTE)) return;
+      if (typeof hayPendiente === "function" && hayPendiente() && !confirm(AVISO_ENLACE_PENDIENTE)) return;
       const respuesta = await pedir(`/api/plataforma/conjuntos/${conjuntoId}/admins`, "POST", {
         nombres: datos.nombres,
         apellidos: datos.apellidos,
-        username: datos.username
+        username: datos.username,
+        celular: datos.celular || "",
+        email: datos.email || ""
       });
       if (!respuesta) return;
-      procesarInvitacion(respuesta, "La cuenta quedó pendiente, pero no se recibió el enlace. Genera una nueva invitación.");
+      entregarRespuestaInvitacion(respuesta, "La cuenta quedó pendiente, pero no se recibió el enlace. Genera una nueva invitación.");
+      return;
+    }
+
+    if (form.dataset.accion === "url-publica") {
+      await guardar("/api/plataforma/integraciones", "PATCH", {public_url: datos.public_url || ""}, "#integraciones");
+      return;
+    }
+
+    if (form.dataset.accion === "smtp") {
+      const puerto = Number(datos.smtp_port);
+      if (!Number.isInteger(puerto) || puerto < 1 || puerto > 65535) {
+        alert("El puerto SMTP debe ser un número entre 1 y 65535.");
+        return;
+      }
+      const cuerpo = {
+        smtp_host: datos.smtp_host || "",
+        smtp_port: puerto,
+        smtp_user: datos.smtp_user || "",
+        smtp_from: datos.smtp_from || "",
+        smtp_tls: Boolean(form.querySelector("input[name=smtp_tls]") && form.querySelector("input[name=smtp_tls]").checked),
+      };
+      if (datos.smtp_password) cuerpo.smtp_password = datos.smtp_password;
+      const maestro = form.querySelector("input[name=email_maestro_habilitado]");
+      if (maestro && !maestro.disabled) cuerpo.email_maestro_habilitado = maestro.checked;
+      await guardar("/api/plataforma/integraciones", "PATCH", cuerpo, "#integraciones");
+      return;
+    }
+
+    if (form.dataset.accion === "whatsapp") {
+      const cuerpo = {
+        whatsapp_sid: datos.whatsapp_sid || "",
+        whatsapp_from: datos.whatsapp_from || "",
+        whatsapp_modo: datos.whatsapp_modo || "sandbox",
+        plantilla_invitacion_sid: datos.plantilla_invitacion_sid || "",
+        plantilla_paquete_sid: datos.plantilla_paquete_sid || "",
+      };
+      if (datos.whatsapp_token) cuerpo.whatsapp_token = datos.whatsapp_token;
+      const maestro = form.querySelector("input[name=whatsapp_maestro_habilitado]");
+      if (maestro && !maestro.disabled) cuerpo.whatsapp_maestro_habilitado = maestro.checked;
+      await guardar("/api/plataforma/integraciones", "PATCH", cuerpo, "#integraciones");
       return;
     }
 
@@ -435,7 +375,7 @@ document.addEventListener("click", async evento => {
       if (!confirm(aviso)) return;
       const respuesta = await pedir(`/api/plataforma/admins/${adminId}/invitacion`, "POST", {});
       if (!respuesta) return;
-      procesarInvitacion(respuesta, "La invitación se regeneró, pero no se recibió el enlace. Vuelve a intentarlo.");
+      entregarRespuestaInvitacion(respuesta, "La invitación se regeneró, pero no se recibió el enlace. Vuelve a intentarlo.");
       return;
     }
 
@@ -445,27 +385,26 @@ document.addEventListener("click", async evento => {
   }
 });
 
-const botonCopiar = document.getElementById("copiar-invitacion");
-if (botonCopiar) {
-  botonCopiar.addEventListener("click", async () => {
-    const caja = document.getElementById("invitacion-box");
-    const contenedor = document.getElementById("invitacion-url");
-    const ruta = caja ? caja.dataset.ruta : "";
-    if (!ruta) {
-      alert("No hay un enlace para copiar.");
+document.addEventListener("click", async evento => {
+  const origen = evento.target instanceof Element ? evento.target : null;
+  const boton = origen ? origen.closest("button[data-probar-integracion]") : null;
+  if (!boton || boton.disabled) return;
+  const etiquetasCanal = {email: "correo", whatsapp: "WhatsApp"};
+  boton.disabled = true;
+  ocultarAviso("integraciones-aviso");
+  try {
+    const canal = boton.dataset.probarIntegracion;
+    const respuesta = await pedir("/api/plataforma/integraciones/probar", "POST", {canal});
+    if (!respuesta) return;
+    if (!respuesta.ok) {
+      alert("La prueba de conexión no respondió correctamente; revisa la configuración guardada.");
       return;
     }
-    try {
-      await navigator.clipboard.writeText(location.origin + ruta);
-    } catch (error) {
-      alert("No se pudo copiar; selecciona el enlace a mano.");
-      return;
-    }
-    // Al copiar, el token se borra del DOM y de sessionStorage.
-    if (caja) caja.dataset.ruta = "";
-    if (contenedor) contenedor.textContent = "";
-    olvidarPendiente();
-    const estado = mostrarEstadoInvitacion(MENSAJE_ENLACE_COPIADO, "ok");
-    if (estado) irAlResultado(estado, {enfocar: false});
-  });
-}
+    const etiqueta = etiquetasCanal[canal] || canal;
+    avisarEnPagina("integraciones-aviso", "Conexión de " + etiqueta + " correcta.");
+  } catch (error) {
+    avisarEnPagina("integraciones-aviso", "No se pudo completar la prueba de conexión.");
+  } finally {
+    boton.disabled = false;
+  }
+});

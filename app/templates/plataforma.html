@@ -12,13 +12,7 @@
   <p id="plataforma-contadores" class="plataforma-contadores" aria-live="polite">{{ totales.organizaciones }} {{ "organización" if totales.organizaciones == 1 else "organizaciones" }} · {{ totales.conjuntos }} {{ "conjunto" if totales.conjuntos == 1 else "conjuntos" }} · {{ totales.pendientes }} {{ "invitación pendiente" if totales.pendientes == 1 else "invitaciones pendientes" }}</p>
 </section>
 
-<div id="invitacion-box" class="card" hidden>
-  <h2>Enlace de invitación</h2>
-  <p class="hint">Se muestra una sola vez. Si se pierde, genera otro: el anterior deja de servir.</p>
-  <p id="invitacion-url" role="status" aria-live="polite"></p>
-  <button type="button" id="copiar-invitacion">Copiar enlace</button>
-  <p id="invitacion-estado" class="alert ok" role="status" aria-live="polite" hidden></p>
-</div>
+{% include "_invitacion_box.html" %}
 
 <section class="card">
   <h2>Nueva organización</h2>
@@ -51,6 +45,117 @@
 <div id="plataforma-vacio" class="card vacio" hidden>
   <p id="plataforma-vacio-texto" aria-live="polite">Ningún conjunto coincide con la búsqueda.</p>
 </div>
+
+<details class="card" id="integraciones">
+  <summary>
+    <span class="integracion-linea">
+      <span>Integraciones de mensajes</span>
+      <span class="integracion-resumen">
+        {% set url_origen = integracion.public_url_origen | default("") %}
+        {% set url_efectiva = integracion.public_url_efectiva | default("") %}
+        {% set url_chips = {
+          "guardada": ("estado-activo", "URL guardada"),
+          "render": ("url-respaldo", "URL de Render"),
+          "peticion": ("url-respaldo", "URL de la petición")
+        } %}
+        {% set url_chip = url_chips.get(url_origen) %}
+        {% if url_chip %}
+        <span class="chip {{ url_chip[0] }}"{% if url_efectiva %} title="{{ url_efectiva }}"{% endif %}>{{ url_chip[1] }}</span>
+        {% else %}
+        <span class="chip pendiente">Sin URL HTTPS</span>
+        {% endif %}
+        <span class="chip {{ 'estado-activo' if integracion.email_efectivo else 'estado-inactivo' }}">Correo {{ "activo" if integracion.email_efectivo else "inactivo" }}</span>
+        <span class="chip {{ 'estado-activo' if integracion.whatsapp_efectivo else 'estado-inactivo' }}">WhatsApp {{ "activo" if integracion.whatsapp_efectivo else "inactivo" }}</span>
+      </span>
+    </span>
+  </summary>
+  <p class="hint">Configura la URL pública, el correo SMTP y WhatsApp con Twilio. Las credenciales se guardan cifradas y nunca se muestran completas. La guía paso a paso está en <code>docs/integraciones.md</code>.</p>
+  {% if not (integracion.cifrado_configurado | default(true)) %}
+  <p class="alert alerta" role="status">Falta la variable <code>VIE_CREDENTIALS_KEY</code>: sin ella no se pueden guardar credenciales. Los formularios siguen visibles, pero los cambios de credenciales no se almacenarán hasta definirla.</p>
+  {% endif %}
+  {% if integracion.credenciales_ilegibles | default(false) %}
+  <p class="alert error" role="status">Hay credenciales guardadas que no se pueden descifrar con la clave actual. Vuelve a ingresarlas en el formulario correspondiente.</p>
+  {% endif %}
+  <p id="integraciones-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
+
+  <form class="form" data-accion="url-publica">
+    <h3>URL pública</h3>
+    <label>URL pública (https, sin ruta) <input name="public_url" type="url" pattern="https://[^\s/?#]+/?" title="URL HTTPS sin ruta ni parámetros" value="{{ (integracion.public_url | default('')) or (integracion.public_url_sugerida | default('')) }}" placeholder="https://vie.onrender.com"></label>
+    {% if integracion.public_url_sugerida and not integracion.public_url %}
+    <p class="hint">Render propone <code>{{ integracion.public_url_sugerida }}</code>. Revísala y guarda para confirmarla.</p>
+    {% endif %}
+    {% set url_ayudas = {
+      "guardada": "Hay una URL guardada",
+      "render": "No hay URL guardada: se está usando la URL de Render (RENDER_EXTERNAL_URL)",
+      "peticion": "No hay URL guardada: se está usando la URL HTTPS de esta petición"
+    } %}
+    {% if url_origen in url_ayudas %}
+    <p class="hint">{{ url_ayudas[url_origen] }}{% if url_efectiva %} (<code>{{ url_efectiva }}</code>){% endif %}.{% if url_origen == "guardada" %} Se usa en todos los enlaces de invitación.{% else %} Guárdala aquí para fijarla.{% endif %}</p>
+    {% else %}
+    <p class="hint">No hay una URL pública HTTPS disponible. Guarda una válida para enviar enlaces automáticos.</p>
+    {% endif %}
+    <p class="hint">Prioridad: URL guardada aquí &gt; <code>RENDER_EXTERNAL_URL</code> &gt; URL HTTPS de la petición actual. Sin una URL HTTPS válida no se envían enlaces automáticos y solo se usa el enlace manual.</p>
+    <button type="submit">Guardar URL</button>
+  </form>
+
+  <form class="form" data-accion="smtp">
+    <h3>Correo (SMTP)</h3>
+    <div class="row">
+      <label>Servidor <input name="smtp_host" value="{{ integracion.smtp.host }}" placeholder="smtp.ejemplo.com" required></label>
+      <label>Puerto <input name="smtp_port" type="number" min="1" max="65535" value="{{ integracion.smtp.puerto }}" required></label>
+    </div>
+    <div class="row">
+      <label>Usuario <input name="smtp_user" value="{{ integracion.smtp.usuario }}" autocomplete="off"></label>
+      <label>Contraseña <input name="smtp_password" type="password" autocomplete="new-password" placeholder="{{ 'Dejar vacío para conservar' if integracion.smtp.tiene_password else 'Sin autenticación si está vacío' }}"></label>
+    </div>
+    <div class="row">
+      <label>Remitente <input name="smtp_from" value="{{ integracion.smtp.remitente }}" placeholder="avisos@ejemplo.com" required></label>
+      <label class="check"><input name="smtp_tls" type="checkbox"{% if integracion.smtp.tls %} checked{% endif %}> Usar STARTTLS</label>
+    </div>
+    <label class="check"><input name="email_maestro_habilitado" type="checkbox"{% if integracion.email_maestro_habilitado and integracion.email_configurado %} checked{% endif %}{% if not integracion.email_configurado %} disabled{% endif %}> Activar correo en la instalación</label>
+    {% if integracion.smtp.heredado %}<p class="hint">Credenciales importadas de variables de entorno. Guarda para confirmarlas.</p>{% endif %}
+    <p class="hint">Correo no cobra por mensaje. Si SMTP no está configurado, el correo figura apagado; al guardar credenciales válidas, el maestro queda encendido por defecto.</p>
+    <div class="row">
+      <button type="submit">Guardar correo</button>
+      <button type="button" class="button secundario" data-probar-integracion="email">Probar conexión</button>
+    </div>
+    <p class="hint">La prueba de conexión usa las credenciales guardadas, no los campos sin guardar.</p>
+  </form>
+
+  <form class="form" data-accion="whatsapp">
+    <h3>WhatsApp (Twilio)</h3>
+    <div class="row">
+      <label>Account SID <input name="whatsapp_sid" value="{{ integracion.twilio.sid }}" autocomplete="off" placeholder="AC..." required></label>
+      <label>Auth Token <input name="whatsapp_token" type="password" autocomplete="new-password" placeholder="{{ 'Dejar vacío para conservar' if integracion.twilio.tiene_token else 'Token de Twilio' }}"></label>
+    </div>
+    <div class="row">
+      <label>Remitente <input name="whatsapp_from" value="{{ integracion.twilio.remitente }}" placeholder="whatsapp:+14155238886" required></label>
+      <label>Modo
+        <select name="whatsapp_modo">
+          <option value="sandbox"{% if integracion.twilio.modo == "sandbox" %} selected{% endif %}>Sandbox (texto libre)</option>
+          <option value="produccion"{% if integracion.twilio.modo == "produccion" %} selected{% endif %}>Producción (solo plantillas)</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <label>Plantilla de invitación (SID) <input name="plantilla_invitacion_sid" value="{{ integracion.twilio.plantilla_invitacion_sid }}" placeholder="HX..."></label>
+      <label>Plantilla de aviso de paquete (SID) <input name="plantilla_paquete_sid" value="{{ integracion.twilio.plantilla_paquete_sid }}" placeholder="HX..."></label>
+    </div>
+    {% set falta_invitacion = integracion.whatsapp_falta_plantilla_invitacion | default(false) %}
+    {% set falta_paquete = integracion.whatsapp_falta_plantilla_paquete | default(false) %}
+    {% if falta_invitacion or falta_paquete %}
+    <p class="alert alerta" role="status">En producción falta {% if falta_invitacion and falta_paquete %}la plantilla de invitación y la plantilla de aviso de paquete{% elif falta_invitacion %}la plantilla de invitación{% else %}la plantilla de aviso de paquete{% endif %}. Sin ambas no se envía WhatsApp.</p>
+    {% endif %}
+    <label class="check"><input name="whatsapp_maestro_habilitado" type="checkbox"{% if integracion.whatsapp_maestro_habilitado and integracion.whatsapp_configurado %} checked{% endif %}{% if not integracion.whatsapp_configurado %} disabled{% endif %}> Activar WhatsApp en la instalación</label>
+    {% if integracion.twilio.heredado %}<p class="hint">Credenciales importadas de variables de entorno. Guarda para confirmarlas.</p>{% endif %}
+    <p class="hint">Cada mensaje de WhatsApp se cobra en Twilio. En producción se envían solo plantillas aprobadas por Meta; si falta una plantilla, no se abre la conexión y queda el respaldo. Sandbox solo entrega a números unidos al sandbox.</p>
+    <div class="row">
+      <button type="submit">Guardar WhatsApp</button>
+      <button type="button" class="button secundario" data-probar-integracion="whatsapp">Probar conexión</button>
+    </div>
+    <p class="hint">La prueba de conexión usa las credenciales guardadas, no los campos sin guardar.</p>
+  </form>
+</details>
 
 {% for item in organizaciones %}
 {% set abierta = item.o.id == org_recomendada_id or (not org_recomendada_id and loop.first) %}
@@ -105,10 +210,10 @@
             {% if a.u.active %}<span class="chip estado-activo">activa</span>{% else %}<span class="chip estado-inactivo">inactiva</span>{% endif %}
           </td>
           <td>
-            {% if a.pendiente %}pendiente{% elif a.vencida %}vencida{% else %}—{% endif %}
+            {% if a.pendiente %}<span class="chip pendiente">pendiente</span>{% elif a.vencida %}<span class="chip">vencida</span>{% elif a.revocada | default(false) %}<span class="chip estado-inactivo">revocada</span>{% else %}—{% endif %}
           </td>
           <td>
-            <button type="button" class="small" data-accion="invitar" data-id="{{ a.u.id }}" data-activo-actual="{{ '1' if a.u.active else '0' }}">Nueva invitación</button>
+            <button type="button" class="small" data-accion="invitar" data-id="{{ a.u.id }}" data-activo-actual="{{ '1' if a.u.active else '0' }}">{{ "Reenviar invitación" if a.pendiente or a.vencida or (a.revocada | default(false)) else "Nueva invitación" }}</button>
             <button type="button" class="small {{ 'danger' if a.u.active else '' }}" data-accion="estado-admin" data-id="{{ a.u.id }}" data-activo-destino="{{ '0' if a.u.active else '1' }}">
               {{ "Desactivar" if a.u.active else "Activar" }}
             </button>
@@ -123,12 +228,15 @@
     {% endif %}
 
     {% if fila.c.active %}
-    <form class="form inline" data-accion="admin" data-conjunto="{{ fila.c.id }}">
+    <form class="form inline form-conjunto" data-accion="admin" data-conjunto="{{ fila.c.id }}">
       <label>Nombres <input name="nombres" required minlength="2" maxlength="120"></label>
       <label>Apellidos <input name="apellidos" required minlength="2" maxlength="120"></label>
       <label>Usuario <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" title="snake_case: minúsculas y dígitos, palabras separadas por un guion bajo" autocapitalize="none" spellcheck="false" placeholder="Ej: admin_norte"></label>
+      <label>Celular (WhatsApp) <input name="celular" inputmode="tel" placeholder="Ej: 300 123 4567"></label>
+      <label>Correo <input name="email" type="email" autocomplete="email" placeholder="Ej: admin@correo.com"></label>
       <button type="submit">Crear administrador</button>
     </form>
+    <p class="hint">Indica al menos un correo o un celular móvil con WhatsApp: allí se envía la invitación para definir la clave. La cuenta queda pendiente hasta aceptarla.</p>
     {% else %}
     <p class="hint">Activa el conjunto para crear administradores.</p>
     {% endif %}
@@ -139,5 +247,6 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ estatico('/static/js/invitacion_ui.js') }}" defer></script>
 <script src="{{ estatico('/static/js/plataforma.js') }}" defer></script>
 {% endblock %}

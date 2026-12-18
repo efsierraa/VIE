@@ -1,8 +1,10 @@
 """Recordatorios de paquetes por email y WhatsApp.
 
-Los dos canales son opcionales y se configuran por entorno. Sin configuración
+Los dos canales se configuran en la base desde `/plataforma`; las variables de
+entorno solo se importan una vez como credenciales heredadas. Sin configuración
 el canal queda en modo seco: el intento se registra en `NotificationLog` y en
-el log estructurado, pero no se abre ninguna conexión.
+el log estructurado, pero no se abre ninguna conexión. En producción WhatsApp
+usa plantillas aprobadas; en sandbox se permite texto libre.
 
 El mensaje agrupa los paquetes `en_porteria` de un residente y dice el total.
 `clave_unica` (paquete + canal + fecha Bogotá) impide que dos instancias avisen
@@ -17,7 +19,6 @@ import asyncio
 import base64
 import json
 import logging
-import os
 import smtplib
 import ssl
 from datetime import datetime, timedelta, timezone
@@ -30,6 +31,7 @@ from urllib.request import Request, urlopen
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from app import integraciones
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_email
 from app.database import SessionLocal
 from app.models import NotificationLog, Package, User
@@ -43,25 +45,24 @@ CANALES = (CANAL_EMAIL, CANAL_WHATSAPP)
 DIAS_ENTRE_RECORDATORIOS = 3
 INTERVALO_BARRIDO_SEGUNDOS = 60 * 60
 TIEMPO_ESPERA_SEGUNDOS = 15
+MAX_RESUMEN_PAQUETES = 512
 
 ESTADO_ENVIADO = "enviado"
 ESTADO_ERROR = "error"
 ESTADO_SECO = "seco"
 
 
+class PlantillaNoConfigurada(RuntimeError):
+    """Producción exige plantilla aprobada; no se abre red sin ella."""
+
+
 class Adaptador(Protocol):
     """Contrato mínimo de un canal: disponible o no, y envío asíncrono."""
 
     configurado: bool
+    habilitado_global: bool
 
     async def enviar(self, destinatario: str, asunto: str, texto: str) -> None: ...
-
-
-def _entero_entorno(nombre: str, defecto: int) -> int:
-    try:
-        return int(os.environ.get(nombre, str(defecto)))
-    except (TypeError, ValueError):
-        return defecto
 
 
 def _con_prefijo_mas(valor: str) -> str:
@@ -83,6 +84,7 @@ class AdaptadorEmail:
         password: str = "",
         remitente: str = "",
         tls: bool = True,
+        habilitado_global: bool = True,
     ):
         self.host = host
         self.puerto = puerto
@@ -90,18 +92,11 @@ class AdaptadorEmail:
         self.password = password
         self.remitente = remitente
         self.tls = tls
+        self.habilitado_global = habilitado_global
 
     @classmethod
     def desde_entorno(cls) -> "AdaptadorEmail":
-        usuario = os.environ.get("VIE_SMTP_USER", "").strip()
-        return cls(
-            host=os.environ.get("VIE_SMTP_HOST", "").strip(),
-            puerto=_entero_entorno("VIE_SMTP_PORT", 587),
-            usuario=usuario,
-            password=os.environ.get("VIE_SMTP_PASSWORD", ""),
-            remitente=os.environ.get("VIE_SMTP_FROM", "").strip() or usuario,
-            tls=os.environ.get("VIE_SMTP_TLS", "1").strip().lower() not in ("0", "false", ""),
-        )
+        return cls(**integraciones.smtp_desde_entorno())
 
     @property
     def configurado(self) -> bool:
@@ -116,7 +111,12 @@ class AdaptadorEmail:
         mensaje["To"] = destinatario
         mensaje["Subject"] = asunto
         mensaje.set_content(texto)
-        with smtplib.SMTP(self.host, self.puerto, timeout=TIEMPO_ESPERA_SEGUNDOS) as smtp:
+        with self._abrir_smtp() as smtp:
+            smtp.send_message(mensaje)
+
+    def _abrir_smtp(self):
+        smtp = smtplib.SMTP(self.host, self.puerto, timeout=TIEMPO_ESPERA_SEGUNDOS)
+        try:
             smtp.ehlo()
             if self.tls:
                 # Contexto por defecto: verifica certificado y nombre del servidor.
@@ -124,7 +124,17 @@ class AdaptadorEmail:
                 smtp.ehlo()
             if self.usuario and self.password:
                 smtp.login(self.usuario, self.password)
-            smtp.send_message(mensaje)
+        except Exception:
+            smtp.close()
+            raise
+        return smtp
+
+    async def probar(self) -> None:
+        await asyncio.to_thread(self._probar_sync)
+
+    def _probar_sync(self) -> None:
+        with self._abrir_smtp() as smtp:
+            smtp.noop()
 
 
 class AdaptadorWhatsApp:
@@ -134,52 +144,98 @@ class AdaptadorWhatsApp:
     comportamiento del envío.
     """
 
-    def __init__(self, *, sid: str = "", token: str = "", remitente: str = "", modo: str = "sandbox"):
+    def __init__(
+        self,
+        *,
+        sid: str = "",
+        token: str = "",
+        remitente: str = "",
+        modo: str = "sandbox",
+        habilitado_global: bool = True,
+        plantilla_invitacion_sid: str = "",
+        plantilla_paquete_sid: str = "",
+    ):
         self.sid = sid
         self.token = token
-        self.remitente = self._normalizar_remitente(remitente)
+        self.remitente = integraciones.normalizar_remitente_whatsapp(remitente)
         self.modo = modo
+        self.habilitado_global = habilitado_global
+        self.plantilla_invitacion_sid = plantilla_invitacion_sid
+        self.plantilla_paquete_sid = plantilla_paquete_sid
 
     @classmethod
     def desde_entorno(cls) -> "AdaptadorWhatsApp":
-        modo = os.environ.get("VIE_WHATSAPP_MODO", "sandbox").strip().lower() or "sandbox"
-        if modo not in ("sandbox", "produccion"):
-            modo = "sandbox"
-        return cls(
-            sid=os.environ.get("VIE_WHATSAPP_SID", "").strip(),
-            token=os.environ.get("VIE_WHATSAPP_TOKEN", "").strip(),
-            remitente=os.environ.get("VIE_WHATSAPP_FROM", "").strip(),
-            modo=modo,
-        )
-
-    @staticmethod
-    def _normalizar_remitente(valor: str) -> str:
-        crudo = (valor or "").strip()
-        if crudo.lower().startswith("whatsapp:"):
-            crudo = crudo[len("whatsapp:") :].strip()
-        # El remitente es un número de Twilio con indicativo; no se aplica la
-        # regla colombiana de `normalizar_celular` (un 10 dígitos de EE. UU.
-        # no debe convertirse en +57...).
-        digitos = "".join(ch for ch in crudo if ch.isdigit())
-        if not 11 <= len(digitos) <= 15:
-            return ""
-        return f"whatsapp:+{digitos}"
+        return cls(**integraciones.twilio_desde_entorno())
 
     @property
     def configurado(self) -> bool:
         return bool(self.sid and self.token and self.remitente)
 
-    async def enviar(self, destinatario: str, asunto: str, texto: str) -> None:
-        await asyncio.to_thread(self._enviar_sync, destinatario, texto)
+    @property
+    def configurado_paquete(self) -> bool:
+        if not self.configurado:
+            return False
+        return self.modo != "produccion" or bool(self.plantilla_paquete_sid)
 
-    def _enviar_sync(self, destinatario: str, texto: str) -> None:
-        destino = destinatario if destinatario.startswith("whatsapp:") else "whatsapp:" + _con_prefijo_mas(destinatario)
-        datos = urlencode({"From": self.remitente, "To": destino, "Body": texto}).encode("utf-8")
-        url = f"https://api.twilio.com/2010-04-01/Accounts/{quote(self.sid, safe='')}/Messages.json"
-        peticion = Request(url, data=datos, method="POST")
+    @property
+    def configurado_invitacion(self) -> bool:
+        if not self.configurado:
+            return False
+        return self.modo != "produccion" or bool(self.plantilla_invitacion_sid)
+
+    async def enviar(self, destinatario: str, asunto: str, texto: str) -> None:
+        if self.modo == "produccion":
+            raise PlantillaNoConfigurada(
+                "En producción la app solo envía plantillas aprobadas de WhatsApp"
+            )
+        await asyncio.to_thread(self._enviar_texto_sync, destinatario, texto)
+
+    async def enviar_paquete(
+        self, destinatario: str, asunto: str, texto: str, paquetes: list[Package]
+    ) -> None:
+        if not paquetes:
+            return
+        if self.modo == "produccion":
+            if not self.plantilla_paquete_sid:
+                raise PlantillaNoConfigurada("Plantilla de aviso de paquete no configurada")
+            variables = {"1": str(len(paquetes)), "2": resumen_paquetes(paquetes)}
+            await asyncio.to_thread(
+                self._enviar_plantilla_sync, destinatario, self.plantilla_paquete_sid, variables
+            )
+            return
+        await self.enviar(destinatario, asunto, texto)
+
+    async def enviar_invitacion(
+        self, destinatario: str, asunto: str, texto: str, *, variables: dict[str, str]
+    ) -> None:
+        if self.modo == "produccion":
+            if not self.plantilla_invitacion_sid:
+                raise PlantillaNoConfigurada("Plantilla de invitación no configurada")
+            await asyncio.to_thread(
+                self._enviar_plantilla_sync,
+                destinatario,
+                self.plantilla_invitacion_sid,
+                variables,
+            )
+            return
+        await self.enviar(destinatario, asunto, texto)
+
+    async def probar(self) -> None:
+        await asyncio.to_thread(self._probar_sync)
+
+    def _destino(self, destinatario: str) -> str:
+        return (
+            destinatario
+            if destinatario.startswith("whatsapp:")
+            else "whatsapp:" + _con_prefijo_mas(destinatario)
+        )
+
+    def _peticion_twilio(self, url: str, *, datos: bytes | None = None) -> None:
+        peticion = Request(url, data=datos, method="POST" if datos is not None else "GET")
         credenciales = base64.b64encode(f"{self.sid}:{self.token}".encode("utf-8")).decode("ascii")
         peticion.add_header("Authorization", f"Basic {credenciales}")
-        peticion.add_header("Content-Type", "application/x-www-form-urlencoded")
+        if datos is not None:
+            peticion.add_header("Content-Type", "application/x-www-form-urlencoded")
         try:
             with urlopen(peticion, timeout=TIEMPO_ESPERA_SEGUNDOS) as respuesta:
                 respuesta.read()
@@ -195,16 +251,56 @@ class AdaptadorWhatsApp:
             sufijo = f" ({codigo})" if codigo else ""
             raise RuntimeError(f"Twilio respondió {exc.code}{sufijo}") from exc
         except (URLError, OSError) as exc:
-            # Sin URL ni destinatario: `_detalle_error` lo reduce a red.
+            # Sin URL ni destinatario: `detalle_error` lo reduce a red.
             raise RuntimeError(f"Twilio no respondió: {type(exc).__name__}") from exc
+
+    def _url_mensajes(self) -> str:
+        return f"https://api.twilio.com/2010-04-01/Accounts/{quote(self.sid, safe='')}/Messages.json"
+
+    def _enviar_texto_sync(self, destinatario: str, texto: str) -> None:
+        datos = urlencode(
+            {"From": self.remitente, "To": self._destino(destinatario), "Body": texto}
+        ).encode("utf-8")
+        self._peticion_twilio(self._url_mensajes(), datos=datos)
+
+    def _enviar_plantilla_sync(
+        self, destinatario: str, sid: str, variables: dict[str, str]
+    ) -> None:
+        datos = urlencode(
+            {
+                "From": self.remitente,
+                "To": self._destino(destinatario),
+                "ContentSid": sid,
+                "ContentVariables": json.dumps(variables, ensure_ascii=False),
+            }
+        ).encode("utf-8")
+        self._peticion_twilio(self._url_mensajes(), datos=datos)
+
+    def _probar_sync(self) -> None:
+        if not self.sid or not self.token:
+            raise RuntimeError("Faltan credenciales de Twilio")
+        url = f"https://api.twilio.com/2010-04-01/Accounts/{quote(self.sid, safe='')}.json"
+        self._peticion_twilio(url)
 
 
 def adaptadores_actuales() -> dict[str, Adaptador]:
-    """Construye los canales desde el entorno en cada barrido o disparo."""
-    return {
-        CANAL_EMAIL: AdaptadorEmail.desde_entorno(),
-        CANAL_WHATSAPP: AdaptadorWhatsApp.desde_entorno(),
-    }
+    """Construye los canales desde la configuración global guardada."""
+    with SessionLocal() as db:
+        reg = integraciones.obtener(db, crear=True)
+        smtp = integraciones.smtp_guardado(reg) or {}
+        twilio = integraciones.twilio_guardado(reg) or {}
+        return {
+            CANAL_EMAIL: AdaptadorEmail(
+                **smtp,
+                habilitado_global=bool(reg.email_maestro_habilitado),
+            ),
+            CANAL_WHATSAPP: AdaptadorWhatsApp(
+                **twilio,
+                habilitado_global=bool(reg.whatsapp_maestro_habilitado),
+                plantilla_invitacion_sid=reg.plantilla_invitacion_sid or "",
+                plantilla_paquete_sid=reg.plantilla_paquete_sid or "",
+            ),
+        }
 
 
 def fecha_bogota(ahora: datetime) -> str:
@@ -216,6 +312,30 @@ def fecha_bogota(ahora: datetime) -> str:
 def clave_unica(package_id: int, canal: str, fecha: str) -> str:
     """Llave diaria que hace única la combinación paquete + canal + fecha."""
     return f"{package_id}:{canal}:{fecha}"
+
+
+def _partes_paquete(paquete: Package) -> list[str]:
+    partes = []
+    if paquete.short_code:
+        partes.append(f"Código {paquete.short_code}")
+    if paquete.numero_guia:
+        partes.append(f"guía {paquete.numero_guia}")
+    if paquete.description:
+        partes.append(" ".join(paquete.description.split()))
+    return partes
+
+
+def resumen_paquetes(paquetes: list[Package]) -> str:
+    """Una línea con códigos, guías y descripciones para la variable {{2}}."""
+    if not paquetes:
+        return ""
+    texto = " | ".join(
+        " — ".join(_partes_paquete(paquete)) or "Paquete en portería"
+        for paquete in paquetes
+    )
+    if len(texto) <= MAX_RESUMEN_PAQUETES:
+        return texto
+    return texto[: MAX_RESUMEN_PAQUETES - 1] + "…"
 
 
 def texto_paquetes(paquetes: list[Package]) -> tuple[str, str]:
@@ -231,14 +351,7 @@ def texto_paquetes(paquetes: list[Package]) -> tuple[str, str]:
     asunto = f"Tienes {total} paquete{plural} sin reclamar — VIE"
     lineas = [f"Tienes {total} paquete{plural} sin reclamar en portería.", ""]
     for paquete in paquetes:
-        partes = []
-        if paquete.short_code:
-            partes.append(f"Código {paquete.short_code}")
-        if paquete.numero_guia:
-            partes.append(f"guía {paquete.numero_guia}")
-        if paquete.description:
-            partes.append(" ".join(paquete.description.split()))
-        lineas.append("· " + (" — ".join(partes) or "Paquete en portería"))
+        lineas.append("· " + (" — ".join(_partes_paquete(paquete)) or "Paquete en portería"))
     lineas += [
         "",
         "Reclámalo con tu QR o tu código en portería."
@@ -309,8 +422,10 @@ def _paquetes_avisados(db: Session, paquete_ids: list[int], canal: str, corte: d
     return {fila[0] for fila in filas}
 
 
-def _detalle_error(exc: Exception) -> str:
+def detalle_error(exc: Exception) -> str:
     """Detalle sin duplicar el destinatario que ya guarda `destinatario`."""
+    if isinstance(exc, PlantillaNoConfigurada):
+        return str(exc)
     if isinstance(exc, smtplib.SMTPRecipientsRefused):
         return "SMTPRecipientsRefused: destinatario rechazado"
     if isinstance(exc, smtplib.SMTPException):
@@ -318,7 +433,7 @@ def _detalle_error(exc: Exception) -> str:
     if isinstance(exc, OSError):
         return f"{type(exc).__name__}: error de red"
     if isinstance(exc, RuntimeError) and str(exc).startswith(
-        ("Twilio respondió ", "Twilio no respondió: ")
+        ("Twilio respondió ", "Twilio no respondió: ", "En producción la app solo envía")
     ):
         # Mensajes propios del adaptador: ya vienen sin destinatario ni URL.
         return str(exc)
@@ -397,15 +512,21 @@ def _marcar(
     db.commit()
 
 
-def _canal_habilitado(residente: User, canal: str) -> bool:
-    """El WhatsApp exige el interruptor del conjunto; el correo no cambia.
+def _canal_habilitado(residente: User, canal: str, adaptador: Adaptador | None = None) -> bool:
+    """Interruptor del conjunto + maestro global; apagado no reclama ni toca red.
 
-    Se consulta antes de reclamar: apagado no crea filas de WhatsApp ni toca
-    la red. Un conjunto ausente (dato corrupto) se trata como apagado."""
-    if canal != CANAL_WHATSAPP:
-        return True
+    Un conjunto ausente (dato corrupto) mantiene el correo como antes y apaga
+    WhatsApp."""
+    if adaptador is not None and not adaptador.habilitado_global:
+        return False
     conjunto = residente.conjunto
-    return bool(conjunto and conjunto.whatsapp_habilitado)
+    if conjunto is None:
+        return canal == CANAL_EMAIL
+    if canal == CANAL_WHATSAPP:
+        return bool(conjunto.whatsapp_habilitado)
+    if canal == CANAL_EMAIL:
+        return bool(getattr(conjunto, "email_habilitado", True))
+    return False
 
 
 async def enviar_a_residente(
@@ -440,11 +561,11 @@ async def enviar_a_residente(
     corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)
     enviados = 0
     for canal in CANALES:
-        if not _canal_habilitado(residente, canal):
-            continue
         destinatario = destinos.get(canal)
         adaptador = canales.get(canal)
         if not destinatario or adaptador is None:
+            continue
+        if not _canal_habilitado(residente, canal, adaptador):
             continue
         if avisados is None:
             avisados_canal = _paquetes_avisados(db, [p.id for p in paquetes], canal, corte)
@@ -461,7 +582,10 @@ async def enviar_a_residente(
             continue
         if not filas:
             continue
-        if not getattr(adaptador, "configurado", False):
+        configurado = getattr(adaptador, "configurado", False)
+        if canal == CANAL_WHATSAPP:
+            configurado = getattr(adaptador, "configurado_paquete", configurado)
+        if not configurado:
             _marcar(db, filas, ESTADO_SECO)
             log.info(
                 "recordatorio_seco canal=%s paquetes=%s residente=%s modo=%s",
@@ -472,7 +596,10 @@ async def enviar_a_residente(
             )
             continue
         try:
-            await adaptador.enviar(destinatario, asunto, texto)
+            if hasattr(adaptador, "enviar_paquete"):
+                await adaptador.enviar_paquete(destinatario, asunto, texto, paquetes)
+            else:
+                await adaptador.enviar(destinatario, asunto, texto)
         except asyncio.CancelledError:
             # `to_thread` no interrumpe el envío: el hilo puede completarlo y
             # la fila queda en error; el día siguiente puede reintentar. Se
@@ -484,7 +611,7 @@ async def enviar_a_residente(
                 db.rollback()
             raise
         except Exception as exc:
-            _marcar(db, filas, ESTADO_ERROR, _detalle_error(exc))
+            _marcar(db, filas, ESTADO_ERROR, detalle_error(exc))
             log.warning(
                 "recordatorio_error canal=%s paquetes=%s residente=%s tipo=%s",
                 canal,

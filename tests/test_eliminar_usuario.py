@@ -4,7 +4,7 @@ rechaza y se sugiere desactivarlas para preservar la auditoría."""
 from datetime import timedelta
 from uuid import uuid4
 
-from conftest import conjunto_test_id, login
+from conftest import conjunto_test_id, crear_cuenta_activa, login
 
 from app.database import SessionLocal
 from app.models import EditLog, Package, User, Visit
@@ -17,13 +17,16 @@ def _id_de(username: str) -> int:
 
 
 def _crear_cuenta(client, username: str, role: str) -> int:
-    data = {"nombres": "Prueba", "apellidos": "Borrar", "username": username, "password": "clave12345", "role": role}
-    if role == "residente":
-        data["tower"] = "9"
-        data["apartment"] = "901"
-    r = client.post("/api/users", json=data)
-    assert r.status_code == 200, r.text
-    return _id_de(username)
+    uid = crear_cuenta_activa(
+        username,
+        nombres="Prueba",
+        apellidos="Borrar",
+        role=role,
+        tower="9" if role == "residente" else None,
+        apartment="901" if role == "residente" else None,
+    )
+    login(client, "admin1")
+    return uid
 
 
 def test_borra_cuenta_sin_historial(client):

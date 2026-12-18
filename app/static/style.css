@@ -994,6 +994,9 @@ details.card[open] summary { margin-bottom: 0.8rem; }
 details.org[data-recomendada="1"] { border-color: var(--verde); }
 .org-linea { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.55rem; }
 .org-resumen { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; font-weight: 400; font-size: 0.78rem; }
+.integracion-linea { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.55rem; min-width: 0; }
+.integracion-resumen { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; font-weight: 400; font-size: 0.78rem; }
+.chip.url-respaldo { background: var(--info-suave); color: var(--info-texto); }
 .conjunto[data-recomendado="1"] { border-color: var(--verde); box-shadow: 0 0 0 2px var(--verde-suave); }
 .conjunto[data-coincide="1"] { border-color: var(--alerta); box-shadow: 0 0 0 3px var(--alerta-suave); }
 .chip.recomendada { background: var(--alerta-suave); color: #8d6e00; }

@@ -1,21 +1,20 @@
 """Cuentas: administración carga el correo y ve quién se queda sin canal de aviso.
 
-El correo y el celular siguen siendo opcionales: estas pruebas fijan que el alta
-no los exige y que la tabla distingue a un residente sin ningún canal.
+El alta individual exige al menos un contacto para invitar (correo o celular);
+el CSV conserva ambos opcionales. La tabla distingue a un residente sin canal.
 """
-from conftest import login
+from conftest import crear_cuenta_activa, login
 
 from app.database import SessionLocal
 from app.models import User
 
 
-def _crear(client, username: str, *, email: str | None = None, celular: str | None = None, role: str = "residente") -> None:
+def _crear(client, username: str, *, email: str | None = None, celular: str | None = None, role: str = "residente") -> dict:
     login(client, "admin1")
     datos = {
         "nombres": "Contacto",
         "apellidos": username,
         "username": username,
-        "password": "clave123",
         "role": role,
         "tower": "8" if role == "residente" else "",
         "apartment": "801" if role == "residente" else "",
@@ -26,6 +25,7 @@ def _crear(client, username: str, *, email: str | None = None, celular: str | No
         datos["celular"] = celular
     r = client.post("/api/users", json=datos)
     assert r.status_code == 200, r.text
+    return r.json()
 
 
 def _usuario(username: str) -> User | None:
@@ -39,9 +39,12 @@ def _fila(page: str, username: str) -> str:
 
 
 def test_alta_con_correo_lo_guarda_en_minusculas(client):
-    _crear(client, "contacto_alta", email="Persona@Example.COM")
+    respuesta = _crear(client, "contacto_alta", email="Persona@Example.COM")
+    assert respuesta["invitacion_url"].startswith("/invitacion/")
 
-    assert _usuario("contacto_alta").email == "persona@example.com"
+    cuenta = _usuario("contacto_alta")
+    assert cuenta.email == "persona@example.com"
+    assert cuenta.active is False
 
     page = client.get("/admin/cuentas?q=contacto_alta").text
     assert "persona@example.com" in page
@@ -57,7 +60,6 @@ def test_alta_con_correo_invalido(client):
             "nombres": "Contacto",
             "apellidos": "Invalido",
             "username": "contacto_invalido",
-            "password": "clave123",
             "role": "residente",
             "tower": "8",
             "apartment": "801",
@@ -139,7 +141,8 @@ def test_csv_de_nueve_columnas_exige_email_en_la_novena(client):
 
 
 def test_marca_sin_canal_para_residente_sin_correo_ni_celular(client):
-    _crear(client, "contacto_sin_canal")
+    login(client, "admin1")
+    crear_cuenta_activa("contacto_sin_canal", role="residente", tower="8", apartment="801")
 
     page = client.get("/admin/cuentas?q=contacto_sin_canal").text
     assert "Sin canal de aviso" in _fila(page, "contacto_sin_canal")
@@ -148,7 +151,8 @@ def test_marca_sin_canal_para_residente_sin_correo_ni_celular(client):
 def test_residente_con_canal_y_otros_roles_no_llevan_la_marca(client):
     _crear(client, "contacto_con_correo", email="canal@example.com")
     _crear(client, "contacto_con_celular", celular="300 123 4567")
-    _crear(client, "contacto_guarda", role="guarda")
+    login(client, "admin1")
+    crear_cuenta_activa("contacto_guarda", role="guarda", nombres="Contacto", apellidos="Guarda")
 
     for username in ("contacto_con_correo", "contacto_con_celular", "contacto_guarda"):
         page = client.get(f"/admin/cuentas?q={username}").text

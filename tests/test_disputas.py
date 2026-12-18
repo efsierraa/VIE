@@ -1,6 +1,6 @@
 """Resolución de disputas a dos partes: portería (guarda o admin) y residente
 deben aceptar; cuando ambos confirman, el paquete queda como recibido."""
-from conftest import login
+from conftest import crear_cuenta_activa, login
 
 from app.database import SessionLocal
 from app.models import EditLog, Package
@@ -74,12 +74,14 @@ def test_resolucion_admin_y_residente(client):
 
 def test_residente_ajeno_no_resuelve(client):
     pkg = _paquete_en_disputa(client)
-    login(client, "admin1")
-    r = client.post(
-        "/api/users",
-        json={"nombres": "Resi Dos", "apellidos": "B", "username": "residenteB", "password": "clave123", "role": "residente", "tower": "2", "apartment": "202"},
+    crear_cuenta_activa(
+        "residenteB",
+        nombres="Resi Dos",
+        apellidos="B",
+        role="residente",
+        tower="2",
+        apartment="202",
     )
-    assert r.status_code == 200
     login(client, "residenteB")
     r = client.post(f"/api/packages/{pkg['uuid']}/resolver")
     assert r.status_code == 403

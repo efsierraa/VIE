@@ -283,12 +283,18 @@ def test_crear_cuenta_con_celular(client):
         "/api/users",
         json={
             "nombres": "Perfil", "apellidos": "Con Cel",
-            "username": "perfilcel", "password": "clave123",
+            "username": "perfilcel",
             "role": "residente", "tower": "5", "apartment": "501",
             "celular": "310 777 8899",
         },
     )
-    assert r.status_code == 200
+    assert r.status_code == 200, r.text
+    assert r.json()["invitacion_url"].startswith("/invitacion/")
+    with SessionLocal() as db:
+        cuenta = db.query(User).filter(User.username == "perfilcel").first()
+        assert cuenta is not None
+        assert cuenta.active is False
+        assert cuenta.celular == "573107778899"
     page = client.get("/admin/cuentas").text
     assert "573107778899" in page  # columna Celular de la tabla
 

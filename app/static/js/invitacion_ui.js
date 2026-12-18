@@ -1,0 +1,271 @@
+// Caja compartida de invitación: plataforma y cuentas de administración.
+// El token vive solo en sessionStorage mientras se recarga para actualizar la
+// tabla; al mostrarlo se consume. El enlace manual usa la URL pública guardada
+// o, si aún no existe, el origen actual del navegador.
+
+const CLAVE_INVITACION = "vie_invitacion";
+const DESTINO_INVITACION = "#invitacion-box";
+const MENSAJE_ENLACE_COPIADO = "Enlace copiado. Si se pierde, genera uno nuevo.";
+const AVISO_ENLACE_PENDIENTE = "Hay un enlace de invitación sin copiar; se perderá. ¿Continuar?";
+
+function rutaPropia(ruta) {
+  return typeof ruta === "string" && /^\/invitacion\/[A-Za-z0-9_-]+$/.test(ruta);
+}
+
+function mostrarEstadoInvitacion(texto, tipo) {
+  const estado = document.getElementById("invitacion-estado");
+  if (!estado) return null;
+  estado.className = "alert " + tipo;
+  estado.hidden = false;
+  estado.textContent = texto;
+  return estado;
+}
+
+function ocultarEstadoInvitacion() {
+  const estado = document.getElementById("invitacion-estado");
+  if (!estado) return;
+  estado.className = "alert ok";
+  estado.hidden = true;
+  estado.textContent = "";
+}
+
+function normalizarInvitacion(datos) {
+  if (typeof datos === "string") datos = {ruta: datos};
+  if (!datos || typeof datos !== "object") return null;
+  const contacto = datos.contacto && typeof datos.contacto === "object"
+    ? {email: String(datos.contacto.email || ""), whatsapp: String(datos.contacto.whatsapp || "")}
+    : {email: "", whatsapp: ""};
+  const conjunto = datos.conjunto && typeof datos.conjunto === "object"
+    ? {nombre: String(datos.conjunto.nombre || ""), codigo: String(datos.conjunto.codigo || "")}
+    : null;
+  const envio = datos.envio && typeof datos.envio === "object"
+    ? {estado: String(datos.envio.estado || ""), canal: datos.envio.canal || null, detalle: String(datos.envio.detalle || "")}
+    : {estado: "", canal: null, detalle: ""};
+  return {
+    ruta: typeof datos.ruta === "string" ? datos.ruta : "",
+    url_publica: typeof datos.url_publica === "string" ? datos.url_publica : "",
+    contacto,
+    username: String(datos.username || ""),
+    conjunto,
+    envio,
+  };
+}
+
+function datosInvitacion(respuesta) {
+  if (!respuesta || typeof respuesta !== "object") return null;
+  const datos = normalizarInvitacion({
+    ruta: respuesta.invitacion_url,
+    url_publica: respuesta.url_publica,
+    contacto: respuesta.contacto,
+    username: respuesta.username,
+    conjunto: respuesta.conjunto,
+    envio: respuesta.envio,
+  });
+  return datos && rutaPropia(datos.ruta) ? datos : null;
+}
+
+function urlInvitacionAbsoluta(datos) {
+  if (!datos || !rutaPropia(datos.ruta)) return "";
+  const guardada = typeof datos.url_publica === "string" ? datos.url_publica.replace(/\/+$/, "") : "";
+  const base = /^https?:\/\//i.test(guardada) ? guardada : location.origin;
+  return base + datos.ruta;
+}
+
+function textoInvitacionManual(datos) {
+  const url = urlInvitacionAbsoluta(datos);
+  const partes = [];
+  if (datos.conjunto && datos.conjunto.nombre) {
+    partes.push(datos.conjunto.nombre + (datos.conjunto.codigo ? " (código " + datos.conjunto.codigo + ")" : ""));
+  }
+  if (datos.username) partes.push("usuario " + datos.username);
+  const identidad = partes.length ? " para " + partes.join(" · ") : "";
+  return "Hola, define tu clave en VIE" + identidad + ": " + url + ". El enlace vence en 72 horas y sirve una sola vez.";
+}
+
+function textoEnvioInvitacion(envio) {
+  if (!envio) return "";
+  if (envio.estado === "enviado") {
+    const porCanal = {
+      email: "Invitación enviada por correo.",
+      whatsapp: "Invitación enviada por WhatsApp.",
+    };
+    return porCanal[envio.canal] || "Invitación enviada.";
+  }
+  const detalle = envio.detalle ? envio.detalle.replace(/[.]+$/, "") + ". " : "";
+  return "No se envió automáticamente: " + detalle + "Usa el enlace manual.";
+}
+
+function mostrarInvitacion(datos) {
+  datos = normalizarInvitacion(datos);
+  if (!datos || !rutaPropia(datos.ruta)) return false;
+  const caja = document.getElementById("invitacion-box");
+  const enlace = document.getElementById("invitacion-url");
+  if (!caja || !enlace) return false;
+  const url = urlInvitacionAbsoluta(datos);
+  ocultarEstadoInvitacion();
+  const ancla = document.createElement("a");
+  ancla.className = "link-largo";
+  ancla.href = url;
+  ancla.textContent = url;
+  caja.hidden = false;
+  enlace.replaceChildren(ancla);
+
+  const destinoEl = document.getElementById("invitacion-destino");
+  if (destinoEl) {
+    const partes = [];
+    if (datos.username) partes.push("usuario " + datos.username);
+    if (datos.conjunto && datos.conjunto.nombre) {
+      partes.push("conjunto " + datos.conjunto.nombre + (datos.conjunto.codigo ? " (código " + datos.conjunto.codigo + ")" : ""));
+    }
+    destinoEl.textContent = partes.length ? "Invitación para " + partes.join(" · ") + "." : "";
+    destinoEl.hidden = !partes.length;
+  }
+
+  const envioTexto = textoEnvioInvitacion(datos.envio);
+  const envioEl = document.getElementById("invitacion-envio");
+  if (envioEl) {
+    const estadoEnvio = datos.envio.estado;
+    let claseEnvio = "alert alerta";
+    if (estadoEnvio === "enviado") claseEnvio = "alert ok";
+    else if (estadoEnvio === "error") claseEnvio = "alert error";
+    envioEl.className = claseEnvio;
+    const avisoLocal = !datos.url_publica
+      ? " El enlace manual usa el origen de esta página; si no es la dirección pública, el destinatario no podrá abrirlo."
+      : "";
+    envioEl.textContent = envioTexto + avisoLocal;
+  }
+
+  const texto = textoInvitacionManual(datos);
+  const wa = document.getElementById("compartir-whatsapp");
+  if (wa) {
+    const numero = String(datos.contacto.whatsapp || "").replace(/\D/g, "");
+    if (numero) {
+      wa.href = "https://wa.me/" + numero + "?text=" + encodeURIComponent(texto);
+      wa.hidden = false;
+    } else {
+      wa.removeAttribute("href");
+      wa.hidden = true;
+    }
+  }
+  const correo = document.getElementById("compartir-email");
+  if (correo) {
+    const email = String(datos.contacto.email || "").trim();
+    const separador = email.lastIndexOf("@");
+    if (separador > 0 && email.indexOf("@") === separador) {
+      const asunto = "Define tu clave en VIE";
+      const destino = encodeURIComponent(email.slice(0, separador)) + "@" + encodeURIComponent(email.slice(separador + 1));
+      correo.href = "mailto:" + destino + "?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(texto);
+      correo.hidden = false;
+    } else {
+      correo.removeAttribute("href");
+      correo.hidden = true;
+    }
+  }
+  return true;
+}
+
+function olvidarPendiente() {
+  try {
+    sessionStorage.removeItem(CLAVE_INVITACION);
+  } catch (error) {
+    // Sin sessionStorage no hay nada que limpiar.
+  }
+}
+
+function hayPendiente() {
+  try {
+    return Boolean(sessionStorage.getItem(CLAVE_INVITACION));
+  } catch (error) {
+    return false;
+  }
+}
+
+function leerPendiente() {
+  try {
+    const crudo = sessionStorage.getItem(CLAVE_INVITACION);
+    if (!crudo) return null;
+    const datos = JSON.parse(crudo);
+    if (datos && rutaPropia(datos.ruta)) return datos;
+    olvidarPendiente();
+    return null;
+  } catch (error) {
+    olvidarPendiente();
+    return null;
+  }
+}
+
+function enfocarBotonCopiar() {
+  const boton = document.getElementById("copiar-invitacion");
+  if (boton) boton.focus({preventScroll: true});
+}
+
+function entregarInvitacion(datos) {
+  const payload = normalizarInvitacion(datos);
+  if (!payload || !rutaPropia(payload.ruta)) {
+    alert("No se recibió un enlace de invitación válido; genera uno nuevo.");
+    return;
+  }
+  try {
+    sessionStorage.setItem(CLAVE_INVITACION, JSON.stringify(payload));
+  } catch (error) {
+    olvidarPendiente();
+    if (!mostrarInvitacion(payload)) {
+      alert("No se pudo mostrar el enlace de invitación; genera uno nuevo.");
+      return;
+    }
+    mostrarEstadoInvitacion("Copia el enlace ahora: no se conservará al recargar la página.", "error");
+    irAlResultado(DESTINO_INVITACION, {enfocar: false});
+    enfocarBotonCopiar();
+    return;
+  }
+  recordarDestino(DESTINO_INVITACION);
+  location.reload();
+}
+
+function procesarInvitacion(respuesta, mensajeSinEnlace) {
+  const datos = datosInvitacion(respuesta);
+  if (!datos) {
+    alert(mensajeSinEnlace);
+    location.reload();
+    return;
+  }
+  entregarInvitacion(datos);
+}
+
+const pendienteInvitacion = leerPendiente();
+if (pendienteInvitacion) {
+  olvidarPendiente();
+  if (!mostrarInvitacion(pendienteInvitacion)) {
+    alert("No se pudo mostrar el enlace de invitación guardado; genera uno nuevo.");
+  }
+}
+
+document.addEventListener("vie-destino-listo", evento => {
+  if (!evento.detail || evento.detail.destino !== DESTINO_INVITACION) return;
+  evento.preventDefault();
+  enfocarBotonCopiar();
+});
+
+const botonCopiarInvitacion = document.getElementById("copiar-invitacion");
+if (botonCopiarInvitacion) {
+  botonCopiarInvitacion.addEventListener("click", async () => {
+    const ancla = document.querySelector("#invitacion-url a");
+    const url = ancla ? ancla.href : "";
+    if (!url) {
+      alert("No hay un enlace para copiar.");
+      return;
+    }
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+      alert("No se pudo copiar; selecciona el enlace a mano.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch (error) {
+      alert("No se pudo copiar; selecciona el enlace a mano.");
+      return;
+    }
+    const estado = mostrarEstadoInvitacion(MENSAJE_ENLACE_COPIADO, "ok");
+    if (estado) irAlResultado(estado, {enfocar: false});
+  });
+}

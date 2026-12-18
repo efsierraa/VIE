@@ -1,0 +1,168 @@
+# Integraciones de mensajes: correo, WhatsApp e invitaciones
+
+VIE envía dos tipos de mensaje:
+
+- **Invitaciones** para que una cuenta nueva defina su clave.
+- **Avisos de paquetes** para residentes con paquetes en portería.
+
+El **superadministrador de plataforma** configura la URL pública y las credenciales de correo y WhatsApp en `/plataforma → Integraciones de mensajes`. Cada **administrador de conjunto** decide qué canales usa su conjunto en `/admin`. Esta guía describe esa configuración de principio a fin.
+
+## Flujo general
+
+```mermaid
+flowchart LR
+  A["/plataforma · Integraciones"] --> B["URL pública https"]
+  A --> C["SMTP guardado y probado"]
+  A --> D["Twilio guardado, probado y con plantillas"]
+  B --> E["Envío de invitaciones"]
+  C --> F["Interruptor maestro de correo"]
+  D --> G["Interruptor maestro de WhatsApp"]
+  F --> H["/admin · interruptor de correo del conjunto"]
+  G --> I["/admin · interruptor de WhatsApp del conjunto"]
+  H --> E
+  H --> J["Avisos de paquetes"]
+  I --> E
+  I --> J
+```
+
+La configuración no se guarda en variables de entorno una vez importada: vive en la base de datos. Las credenciales se cifran con `VIE_CREDENTIALS_KEY` y nunca se devuelven completas al navegador.
+
+## Antes de empezar
+
+1. **Clave de cifrado.** Define `VIE_CREDENTIALS_KEY` en el entorno de la app (en Render, como variable generada por `render.yaml`; en local, en `.env`). Es una clave estable: si se pierde o cambia, las credenciales guardadas no se pueden descifrar y el panel pide reingresarlas.
+2. **URL pública HTTPS.** La base de los enlaces puede venir de tres fuentes, en este orden de prioridad: la URL guardada en el panel, `RENDER_EXTERNAL_URL` si Render la inyecta (por ejemplo, `https://vie.onrender.com`) y el origen HTTPS de la petición actual. La URL debe ser `https://`, sin ruta, query ni parámetros. Un subdominio de Render no tiene costo; un dominio propio se configura en Render y se paga al registrador.
+3. **Acceso de superadministrador.** Entra con el código de plataforma `plataforma` y abre `/plataforma`. Si todavía no existe el superadministrador, créalo con `seed_platform.py` como explica el [README](../README.md#despliegue-gratuito).
+
+> Si `VIE_CREDENTIALS_KEY` no está definida, el panel no puede guardar credenciales. La URL pública y los interruptores se pueden editar, pero los canales quedan sin configurar.
+
+## Paso 1 — URL pública
+
+En `/plataforma`, abre **Integraciones de mensajes** y revisa **URL pública**.
+
+- Es la base de los enlaces que salen por correo o WhatsApp: `https://tu-dominio/invitacion/<token>`.
+- La URL efectiva se elige en este orden: la URL guardada en el panel; si no hay, `RENDER_EXTERNAL_URL` cuando Render la inyecta; si tampoco existe, el origen HTTPS de la petición actual. Una URL guardada de dominio propio siempre tiene prioridad sobre la de Render.
+- En Render ya no hace falta guardar la URL para usar `RENDER_EXTERNAL_URL` como respaldo: la app la toma automáticamente. Si quieres confirmar la URL propuesta o usar un dominio propio, pulsa **Guardar URL**.
+- Si ninguna de las tres fuentes ofrece una URL HTTPS válida —sin URL guardada, sin `RENDER_EXTERNAL_URL` y con la app abierta por HTTP local, por ejemplo—, no se envían invitaciones automáticas: el intento queda como `sin_url`. El enlace manual sigue disponible y, en HTTP local, usa el origen actual del navegador.
+- Cambiar la URL no invalida invitaciones ya emitidas; solo cambia la base de los enlaces nuevos.
+
+## Paso 2 — Correo (SMTP)
+
+En la misma página, completa **Correo (SMTP)**:
+
+| Campo | Qué significa |
+|---|---|
+| Servidor | Host SMTP del proveedor, por ejemplo `smtp.ejemplo.com` |
+| Puerto | Normalmente `587` con STARTTLS |
+| Usuario | Usuario de autenticación SMTP; puede quedar vacío si el servidor no exige autenticación |
+| Contraseña | Contraseña o clave de aplicación. Si ya hay una guardada, déjala vacía para conservarla |
+| Remitente | Dirección que aparece como `From`. Debe estar autorizada por el proveedor |
+| Usar STARTTLS | Actívalo para puertos como `587`. Desactívalo solo si el proveedor usa otra configuración |
+
+Pulsa **Guardar correo** y después **Probar conexión**. La prueba abre una conexión SMTP, hace STARTTLS si está marcado, inicia sesión si hay usuario y contraseña, y confirma la conexión; no envía un correo.
+
+- El interruptor maestro **Activar correo en la instalación** queda deshabilitado mientras no haya credenciales guardadas. Al guardar las primeras credenciales, el maestro queda encendido por defecto.
+- Si el maestro está apagado o no hay SMTP, el correo figura apagado y no se envía.
+- El correo no cobra por mensaje desde la app, pero el proveedor SMTP puede aplicar límites o cobros según su plan.
+
+La configuración SMTP es global para toda la instalación. Cada administrador de conjunto puede apagar el correo de su conjunto en `/admin`.
+
+## Paso 3 — WhatsApp con Twilio
+
+En **WhatsApp (Twilio)** completa:
+
+| Campo | Valor |
+|---|---|
+| Account SID | El `Account SID` de Twilio (`AC...`) |
+| Auth Token | El token de Twilio. Si ya hay uno guardado, déjalo vacío para conservarlo |
+| Remitente | Número de Twilio en formato `whatsapp:+<indicativo><número>`, por ejemplo `whatsapp:+14155238886` |
+| Modo | `Sandbox` para pruebas o `Producción` para envíos reales |
+| Plantilla de invitación (SID) | SID de la plantilla aprobada para invitaciones (`HX...`); obligatoria en producción |
+| Plantilla de aviso de paquete (SID) | SID de la plantilla aprobada para avisos de paquetes (`HX...`); obligatoria en producción |
+
+Pulsa **Guardar WhatsApp** y luego **Probar conexión**. La prueba consulta la cuenta de Twilio con las credenciales guardadas; no envía un mensaje.
+
+### Sandbox y producción
+
+- **Sandbox:** Twilio permite texto libre, pero solo entrega a los números que se unieron al sandbox desde la consola de Twilio. Es útil para probar sin remitente aprobado. No uses sandbox para residentes reales.
+- **Producción:** se necesita un remitente aprobado por Meta y plantillas de mensaje aprobadas. VIE usa siempre plantillas en producción, también para invitaciones y avisos de paquete. Si falta la plantilla correspondiente, la app no abre la conexión con Twilio; el canal queda sin configurar, el intento se registra como **seco** y se usa el respaldo (correo o enlace manual).
+
+Los pasos de cuenta, sandbox, remitente aprobado, costos y apagado están en [`docs/whatsapp-twilio.md`](whatsapp-twilio.md).
+
+### Plantillas y variables
+
+La plantilla se crea y aprueba en Twilio/Meta fuera de VIE. En VIE solo se guardan los SID y se envían las variables en este orden:
+
+| Uso | Variables posicionales |
+|---|---|
+| Invitación | `{{1}}` nombre del conjunto · `{{2}}` código del conjunto · `{{3}}` usuario · `{{4}}` enlace absoluto de invitación · `{{5}}` vencimiento (`72 horas`) |
+| Aviso de paquete | `{{1}}` total de paquetes sin reclamar · `{{2}}` resumen de paquetes con código corto, guía y descripción separados por ` | ` |
+
+Por ejemplo, una plantilla de invitación puede decir: «Hola, tu cuenta {{3}} en {{1}} (código {{2}}) está lista. Define tu clave en {{4}}; vence en {{5}}». El texto exacto lo define la plantilla aprobada; VIE solo sustituye las variables.
+
+- El interruptor maestro **Activar WhatsApp en la instalación** nace apagado y se habilita cuando las credenciales están configuradas; en producción también deben estar los dos SID de plantilla.
+- Cada mensaje enviado se cobra en la cuenta de Twilio. Meta puede cobrar por conversación o plantilla según el país y la categoría.
+- Los interruptores de WhatsApp por conjunto nacen apagados. Apagar el maestro o el interruptor del conjunto evita nuevos intentos.
+
+## Paso 4 — Activar por conjunto
+
+Cada administrador de conjunto entra a `/admin` y ve dos interruptores en **Recordatorios y avisos**:
+
+- **Recordatorios por WhatsApp (Twilio)**: apagado por defecto.
+- **Avisos e invitaciones por correo**: encendido por defecto, siempre que el maestro y SMTP estén configurados.
+
+Reglas:
+
+- Un interruptor se muestra deshabilitado si falta la configuración o el interruptor maestro global está apagado.
+- Si el superadministrador apaga el maestro global, ningún conjunto usa ese canal. Al reactivarlo, se conserva la elección de cada conjunto.
+- El correo y WhatsApp son independientes: se puede activar uno sin el otro. Los cambios quedan en el control de ediciones y en el log estructurado.
+
+## Qué se envía en cada caso
+
+### Invitaciones
+
+Toda alta individual —desde `/admin/cuentas` o desde `/plataforma`— crea la cuenta **inactiva** y exige al menos un contacto: correo o celular móvil con WhatsApp. El CSV de administración sigue creando cuentas activas con su columna `clave`.
+
+1. La app intenta primero **correo** si la cuenta tiene correo, el canal está encendido y SMTP está configurado.
+2. Si no hay correo, el correo está apagado o el envío falla, intenta **WhatsApp** si hay celular válido y el canal está encendido.
+3. Nunca envía ambos si el primero tuvo éxito.
+4. Si ambos fallan o no están disponibles, no revierte la cuenta: muestra el **enlace de invitación** una sola vez con los botones **Copiar enlace**, **Abrir WhatsApp** y **Abrir correo**. Esos botones no usan la API ni cobran mensajes.
+5. No hay reintentos automáticos. El administrador puede corregir el contacto o la configuración y pulsar **Reenviar invitación** (o **Nueva invitación** en plataforma); el enlace nuevo invalida el anterior.
+
+La invitación vence a las 72 horas, sirve una sola vez y la cuenta solo se activa cuando la persona define su clave en `/invitacion/<token>`. Mientras esté pendiente no se puede asignar clave manualmente ni activar con el botón de estado.
+
+### Avisos de paquetes
+
+- Se avisa solo a **residentes con cuenta** cuando un paquete queda `en_porteria`. No se avisa a terceros sin cuenta ni por entrega, confirmación o disputa.
+- Hay un intento inmediato al registrar el paquete y recordatorios mientras siga en portería, con una ventana de tres días entre avisos reales.
+- Si ambos canales están encendidos y el residente tiene los dos contactos, se envían **WhatsApp y también correo** en cada aviso y recordatorio. WhatsApp es el canal principal; un fallo en uno no impide intentar el otro.
+- El mensaje incluye total de paquetes, códigos cortos, guías y descripciones; nunca la foto ni datos de contacto de terceros.
+- Sin credenciales, o en producción sin las dos plantillas, pero con el canal encendido, un intento queda en modo **seco** en `notification_logs` y no abre red. Si el envío falla, queda como **error** con un detalle sin destinatario ni secretos.
+
+## Importación de variables heredadas
+
+Antes de existir este panel, SMTP y Twilio se configuraban con `VIE_SMTP_*` y `VIE_WHATSAPP_*`. Al arrancar una versión nueva:
+
+- Si la base todavía no tiene credenciales y `VIE_CREDENTIALS_KEY` está definida, la app importa una sola vez las variables de entorno que encuentre.
+- Las credenciales importadas aparecen marcadas en el panel como heredadas. Al guardar el formulario correspondiente se confirman o reemplazan y dejan de ser heredadas.
+- Después de la importación, la app no vuelve a leer esas variables para mensajería; el panel es la única fuente.
+- El maestro de correo queda encendido si hay SMTP válido. El maestro de WhatsApp nace apagado, pero los interruptores por conjunto conservan el valor que ya tenían.
+
+## Credenciales y auditoría
+
+- Las credenciales SMTP y Twilio se guardan cifradas en la tabla `integration_settings` con una clave derivada de `VIE_CREDENTIALS_KEY`.
+- El panel muestra los campos no secretos y deja vacíos contraseña y token; si se envían vacíos, se conserva el valor guardado. Nunca se devuelven completos por la API.
+- Cada cambio queda registrado con el usuario que lo hizo y la fecha de actualización, además del log estructurado del servidor (`integracion_*`).
+- Si cambia `VIE_CREDENTIALS_KEY`, las credenciales existentes no se descifran; hay que volver a ingresarlas.
+- Si sospechas una filtración de Twilio, rota el Auth Token en la consola de Twilio, guárdalo en el panel y prueba la conexión.
+
+## Diagnóstico
+
+1. **No se envía ninguna invitación automáticamente:** el estado del intento dice `sin_url` cuando no hay ninguna URL pública HTTPS utilizable (sin URL guardada, sin `RENDER_EXTERNAL_URL` y con la app abierta por HTTP), o `no_configurado`/`error` cuando faltan canales o fallan. Revisa la URL guardada, `RENDER_EXTERNAL_URL` o que la app se abra por HTTPS, además del canal encendido en `/admin`, el interruptor maestro y las credenciales configuradas. El panel muestra el motivo en el estado del intento y siempre deja el enlace manual.
+2. **Correo no configurado:** guarda SMTP y pulsa **Probar conexión**. Revisa host, puerto, TLS, usuario y remitente autorizado.
+3. **WhatsApp no configurado o falla:** revisa SID, token, remitente `whatsapp:+...`, modo y plantillas. En producción sin plantilla aprobada no se llama a Twilio.
+4. **Twilio responde 401/403:** credenciales incorrectas o permisos insuficientes. **404:** remitente o cuenta no disponible. **Error de red:** revisa salida a `api.twilio.com`.
+5. **Envío real falló pero el otro canal sigue:** es el comportamiento esperado; cada canal registra su propio estado.
+6. **Avisos de paquete:** consulta `notification_logs` (`estado`: `enviado`, `error`, `seco`) y `clave_unica` por paquete, canal y fecha de Bogotá.
+7. **Invitaciones:** el estado de la cuenta en `/admin/cuentas` muestra `pendiente de invitación`, `invitación vencida` o `invitación revocada`. Regenera el enlace si hace falta; el anterior deja de servir.
+
+La configuración de Soporte con GitHub es independiente de esta guía; consulta [`docs/soporte.md`](soporte.md).

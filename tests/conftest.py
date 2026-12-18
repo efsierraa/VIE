@@ -19,6 +19,8 @@ for _variable in (
     "VIE_WHATSAPP_TOKEN",
     "VIE_WHATSAPP_FROM",
     "VIE_WHATSAPP_MODO",
+    "VIE_CREDENTIALS_KEY",
+    "RENDER_EXTERNAL_URL",
 ):
     os.environ[_variable] = ""
 
@@ -79,3 +81,49 @@ def login(client: TestClient, username: str, password: str = "clave123", conjunt
         follow_redirects=False,
     )
     assert r.status_code == 303, f"login de {username} en el conjunto '{conjunto}' falló con {r.status_code}"
+
+
+def crear_cuenta_activa(
+    username: str,
+    *,
+    role: str = "residente",
+    nombres: str = "Prueba",
+    apellidos: str = "Prueba",
+    password: str = "clave123",
+    tower: str | None = None,
+    apartment: str | None = None,
+    celular: str | None = None,
+    email: str | None = None,
+    conjunto_id: int | None = None,
+) -> int:
+    """Alta directa en BD para pruebas que solo necesitan una cuenta operativa.
+
+    No usa la API de invitación: las pruebas de altas conservan su propio flujo.
+    """
+    username = username.strip().lower()
+    with SessionLocal() as db:
+        cid = conjunto_test_id() if conjunto_id is None else conjunto_id
+        existente = (
+            db.query(User)
+            .filter(User.conjunto_id == cid, User.username == username)
+            .first()
+        )
+        if existente is not None:
+            return existente.id
+        cuenta = User(
+            username=username,
+            password_hash=hash_password(password),
+            nombres=nombres,
+            apellidos=apellidos,
+            role=role,
+            conjunto_id=cid,
+            tower=tower,
+            apartment=apartment,
+            celular=celular,
+            email=email,
+            active=True,
+        )
+        db.add(cuenta)
+        db.commit()
+        db.refresh(cuenta)
+        return cuenta.id

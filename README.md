@@ -22,6 +22,7 @@ La idea completa, los objetivos y el impacto están en [pitch.md](pitch.md).
 - [Qué es VIE](#qué-es-vie)
 - [Cómo funciona](#cómo-funciona)
 - [Organizaciones y conjuntos](#organizaciones-y-conjuntos)
+- [Invitaciones y recordatorios automáticos](#invitaciones-y-recordatorios-automáticos)
 - [Stack](#stack)
 - [Empezar en local](#empezar-en-local)
 - [Demo desde el celular](#demo-desde-el-celular)
@@ -41,8 +42,8 @@ suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea 
 |---|---|
 | **Guarda · Ingresos** | Escanear entrada y salida, registrar ingresos manuales, consultar ingresos del día y visitas activas, y editar sus propios ingresos durante 1 hora |
 | **Guarda · Paquetes** | Registrar paquetes con foto, escanear guías y entregar con QR, código o cédula; pendientes y entregados del día |
-| **Admin · Inicio** | Métricas del día y el interruptor de recordatorios por WhatsApp |
-| **Admin · Cuentas** | Crear cuentas una a una o por CSV, asignar claves, activar y desactivar |
+| **Admin · Inicio** | Métricas del día y los interruptores de correo y WhatsApp del conjunto |
+| **Admin · Cuentas** | Crear cuentas con invitación por correo/WhatsApp o por CSV, reenviar invitaciones, asignar claves y activar o desactivar |
 | **Admin · Historial** | Filtrar ingresos, paquetes y piscina por tipo, fecha, estado, texto o torre; exportar a Excel; asignar paquetes incluso después de entregados; controlar ediciones (qué cambió, quién y cuándo); y reemitir el QR de visitas `pendiente` o `dentro` y de paquetes `en_porteria`, con envío por WhatsApp y descarga desde una sola tarjeta |
 | **Piscina** | Registrar entradas y salidas de adultos, niños e invitados |
 | **Soporte** | Enviar reportes con adjuntos que se convierten en issues de GitHub |
@@ -273,68 +274,53 @@ reintentarlo. Un fallo del release o de un asset no impide el issue: se crea igu
 nota en el cuerpo. Guía completa, permisos del token y diagnóstico en
 [docs/soporte.md](docs/soporte.md).
 
-### Recordatorios automáticos de paquetes
+### Invitaciones y recordatorios automáticos
 
-Un paquete en portería avisa al residente por dos canales opcionales:
+Las altas individuales —cualquier rol desde `/admin/cuentas` y administradores desde
+`/plataforma`— crean una cuenta **inactiva** con al menos un contacto (correo o celular
+móvil con WhatsApp) y envían una invitación para definir la clave. La invitación dura
+**72 horas**, sirve una sola vez y se regenera desde la misma cuenta; mientras esté
+pendiente no se puede asignar clave ni activar manualmente. El CSV de administración conserva
+su columna `clave` y crea cuentas activas.
 
-- **Al registrarlo**: cuando el guarda guarda el paquete, VIE intenta un aviso inmediato
-  después de responder. Un fallo de red queda en el log y no afecta el registro ni la
-  entrega.
-- **Barrido cada 60 minutos**: mientras el paquete siga `en_porteria`, envía un recordatorio
-  cada 3 días con el total acumulado del residente ("Tienes N paquetes sin reclamar"). Los
-  paquetes del residente se agrupan en un solo mensaje por canal.
+La invitación intenta primero **correo**; si falta, está apagado o falla, intenta
+**WhatsApp**. Nunca envía ambos si el primero tuvo éxito. Siempre se muestra el enlace
+manual una vez con **Copiar enlace**, **Abrir WhatsApp** y **Abrir correo**; si la API no
+está configurada o falla, la cuenta no se revierte y el enlace queda disponible.
 
-El mensaje incluye el código corto, el número de guía y la descripción cuando existen; nunca
-la foto. Solo se avisan paquetes `en_porteria`: entregados, confirmados, en disputa y
-cancelados quedan fuera. Los paquetes de destinatarios sin cuenta no reciben aviso
-automático; el guarda les sigue enviando el QR a mano.
+Un paquete `en_porteria` avisa al residente con cuenta de inmediato y recuerda mientras
+siga pendiente, con ventana de tres días entre avisos reales. Si ambos canales están
+encendidos y hay contactos, se envían WhatsApp y correo en cada aviso; WhatsApp es el canal
+principal y un fallo no bloquea al otro. No se avisa a terceros sin cuenta ni por entrega,
+confirmación o disputa. El mensaje incluye total, código corto, guía y descripción; nunca
+la foto.
 
-El residente configura su correo y celular en **Mi perfil**; administración también puede
-cargarlos al crear o editar la cuenta y en el CSV. Sin correo se intenta solo WhatsApp; sin
-celular, solo correo; sin ninguno, no se envía. En **Cuentas**, un residente sin correo ni
-celular para WhatsApp aparece marcado **Sin canal de aviso**. El correo se guarda en
-minúsculas. Para WhatsApp, el celular debe incluir el indicativo del país: los 10 dígitos
-colombianos que empiezan por 3 reciben el prefijo 57; los de 7 a 9 dígitos y los fijos de 10
-se omiten. Cada intento queda en `notification_logs` con estado `enviado`, `error` o `seco`,
-y una clave única por paquete, canal y fecha de Bogotá evita avisos repetidos el mismo día.
+**Configuración.** El superadministrador configura en `/plataforma → Integraciones de
+mensajes` la URL pública HTTPS, SMTP y Twilio, guarda las credenciales cifradas con
+`VIE_CREDENTIALS_KEY`, y puede probar cada conexión. En `/admin`, cada administrador de
+conjunto enciende o apaga **correo** y **WhatsApp** para su conjunto: el correo nace
+encendido y WhatsApp nace apagado. El maestro de correo queda encendido cuando SMTP está
+configurado; el maestro de WhatsApp nace apagado. Para los enlaces de invitación, la URL
+efectiva sigue esta prioridad: la URL guardada en el panel, `RENDER_EXTERNAL_URL` de Render
+si está definida y es válida, y el origen HTTPS de la petición actual. Si no hay ninguna
+URL pública HTTPS, no se envían enlaces automáticos y el enlace manual queda disponible;
+en HTTP local ese enlace manual usa el origen del navegador.
 
-**WhatsApp tiene costo y depende de un interruptor.** Aunque las credenciales de Twilio
-estén configuradas, el canal solo envía si administración enciende **Recordatorios por
-WhatsApp (Twilio)** en `/admin`. Nace **apagado**, también para los conjuntos que ya
-existían. Apagado no crea filas de WhatsApp ni abre red; el correo sigue igual. Cada mensaje
-enviado se cobra en la cuenta de Twilio.
+Cada mensaje de WhatsApp se cobra en la cuenta de Twilio y Meta puede cobrar por
+conversación o plantilla. En producción la app envía siempre plantillas aprobadas por Meta
+para invitaciones y avisos de paquete; si falta la plantilla, no abre la conexión con
+Twilio y usa el respaldo. El sandbox permite texto libre solo a números unidos al sandbox.
+Twilio exige además consentimiento del destinatario.
 
-#### Configuración de los canales
+Los intentos de paquete quedan en `notification_logs` con estado `enviado`, `error` o
+`seco`, y una clave única por paquete, canal y fecha de Bogotá evita avisos repetidos el
+mismo día. El correo se guarda en minúsculas; para WhatsApp, los 10 dígitos colombianos que
+empiezan por 3 reciben el prefijo 57, y los fijos o números sin indicativo se omiten.
 
-| Variable | Descripción | Por defecto |
-|---|---|---|
-| `VIE_SMTP_HOST` | Servidor SMTP de los avisos por correo | vacío (modo seco) |
-| `VIE_SMTP_PORT` | Puerto SMTP | `587` |
-| `VIE_SMTP_USER` | Usuario SMTP; vacío si el relay no pide autenticación | vacío |
-| `VIE_SMTP_PASSWORD` | Clave SMTP | vacío |
-| `VIE_SMTP_FROM` | Remitente de los avisos; si falta, usa `VIE_SMTP_USER` | vacío |
-| `VIE_SMTP_TLS` | `1` usa STARTTLS; `0` conecta sin cifrar | `1` |
-| `VIE_WHATSAPP_SID` | Account SID de Twilio (`AC...`) | vacío (modo seco) |
-| `VIE_WHATSAPP_TOKEN` | Auth Token de Twilio | vacío |
-| `VIE_WHATSAPP_FROM` | Remitente aprobado, con prefijo (`whatsapp:+...`) | vacío |
-| `VIE_WHATSAPP_MODO` | `sandbox` o `produccion`; etiqueta el entorno en los logs | `sandbox` |
-
-El correo se apaga solo si le falta su configuración. WhatsApp, además, exige el interruptor
-del conjunto encendido en `/admin`: apagado no hay intento, fila ni conexión. Un canal
-prendido sin credenciales queda en **modo seco**: registra el intento en
-`notification_logs` y en el log estructurado, pero no abre ninguna conexión.
-
-Twilio exige el Account SID en la URL de su API y en la autenticación básica, por eso
-`VIE_WHATSAPP_SID` es una variable aparte del token. En `sandbox` solo reciben los números
-que se unieron al sandbox de Twilio. En `produccion` hace falta un remitente de WhatsApp
-Business aprobado por Meta, y Twilio solo permite texto libre dentro de las 24 horas
-siguientes a un mensaje del destinatario; fuera de esa ventana hay que usar una plantilla
-aprobada. Este notificador envía texto libre: si Twilio lo rechaza, el intento queda en
-`NotificationLog.error` y el correo sigue funcionando.
-
-La guía completa —requisitos, sandbox paso a paso, producción, seguridad y apagado— está en
-[docs/whatsapp-twilio.md](docs/whatsapp-twilio.md). Twilio es un servicio **pago y
-opcional**: sin el interruptor del conjunto encendido, VIE no envía ni cobra.
+La guía paso a paso —URL pública, SMTP, Twilio, variables de plantilla, activación por
+conjunto, credenciales heredadas y diagnóstico— está en
+[docs/integraciones.md](docs/integraciones.md). Los costos, sandbox, producción y
+verificación de Twilio están en [docs/whatsapp-twilio.md](docs/whatsapp-twilio.md).
 
 ## Organizaciones y conjuntos
 
@@ -388,17 +374,21 @@ Ingresa con código `plataforma` y ese usuario. Si el superadministrador pierde 
 los códigos de respaldo, la recuperación también es por consola:
 `seed_platform.py --reset-2fa --usuario jefe`.
 
-### Invitación de administradores
+### Invitaciones de cuentas
 
-El superadministrador crea el conjunto y, dentro, un administrador por invitación:
+Desde `/plataforma`, el superadministrador crea la organización, el conjunto y su primer
+administrador con al menos un contacto (correo o celular móvil con WhatsApp). La cuenta
+nace pendiente y la app intenta enviar la invitación automáticamente; también muestra el
+enlace una sola vez para copiarlo o abrirlo en WhatsApp o correo.
 
-1. `/plataforma` → **Crear administrador** en el conjunto (usuario en snake_case, p. ej.
-   `admin_norte`). La cuenta nace pendiente y la página muestra el enlace una sola vez.
-2. El invitado abre el enlace, define su clave y entra por el login normal con el código del
-   conjunto. El enlace vale **72 horas** y un solo uso; se puede regenerar, y el anterior
-   deja de servir.
-3. Administración sigue creando al resto de las cuentas —incluidos otros admins— desde
-   **Cuentas**, con clave directa, como siempre.
+Administración del conjunto crea al resto de las cuentas desde **Cuentas** con el mismo
+flujo de invitación: residente, guarda, piscina o admin. El invitado abre el enlace, define
+su clave (8 a 72 bytes), queda activo y entra por el login normal con el código del
+conjunto. El enlace vale **72 horas** y un solo uso; **Reenviar invitación** o **Nueva
+invitación** genera uno nuevo e invalida el anterior. Desactivar la cuenta revoca el enlace
+pendiente. Mientras la cuenta esté pendiente no se puede usar «Clave» ni activarla.
+
+El CSV de administración sigue creando cuentas activas con su columna `clave`.
 
 Los datos que ya existían se migran solos al arrancar a “Organización principal / Conjunto
 principal”, con código `principal`. Los nombres y el código se ajustan con las variables
@@ -444,6 +434,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_DATABASE_URL` | URL SQLAlchemy; obligatoria en producción (Render o `VIE_ENV=production`) | `sqlite:///./vie.db` solo en local |
 | `VIE_ENV` | `production` marca el entorno como producción aunque no exista `RENDER` | vacío |
 | `VIE_SECRET` | Secreto para firmar QR y sesiones | `dev-secret-change-me` (¡cámbialo!) |
+| `VIE_CREDENTIALS_KEY` | Clave para cifrar las credenciales SMTP/Twilio guardadas desde el panel | vacío |
 | `VIE_COOKIE_SECURE` | `1` para cookies solo por HTTPS (producción) | `0` |
 | `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas y paquetes terminales | `12` |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP a admin y superadmin; `0` solo tests | `1` |
@@ -454,8 +445,9 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_GITHUB_REPO` | Repositorio donde se crean los issues de soporte | `efsierraa/VIE` |
 | `VIE_FEEDBACK_DIR` | Carpeta local de adjuntos, fuera de `app/static` | `data/feedback` |
 
-Los avisos de paquetes usan `VIE_SMTP_*` y `VIE_WHATSAPP_*`; cada variable está detallada
-en [Recordatorios automáticos de paquetes](#recordatorios-automáticos-de-paquetes).
+La mensajería se configura desde `/plataforma → Integraciones de mensajes`. Las variables
+`VIE_SMTP_*` y `VIE_WHATSAPP_*` solo se importan una vez al arrancar si la base aún no tiene
+credenciales; la guía completa está en [docs/integraciones.md](docs/integraciones.md).
 
 ## Demo desde el celular
 
@@ -545,7 +537,12 @@ La base de datos va en **Neon** (Postgres gratuito permanente).
 2. **New + → Blueprint** → selecciona el repo `efsierraa/VIE`.
 3. Render leerá `render.yaml` y pedirá el valor de `VIE_DATABASE_URL` → pega la URL de Neon.
 4. **Apply** → primera compilación (~2 min). HTTPS incluido, así que la cámara del guarda
-   funciona.
+   funciona. Render asigna una URL como `https://vie.onrender.com` y expone
+   `RENDER_EXTERNAL_URL`: la app la usa automáticamente como respaldo para los enlaces de
+   invitación aunque no guardes una URL. Si quieres confirmar una URL o usar un dominio
+   propio, guárdala en `/plataforma → Integraciones de mensajes`; la URL guardada tiene
+   prioridad sobre la de Render. `render.yaml` también genera `VIE_CREDENTIALS_KEY` para
+   cifrar las credenciales que guardes desde el panel.
 
 También puedes usar el botón:
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)
@@ -620,12 +617,15 @@ Pedro,Gómez,pgomez,clave456,guarda,,,,
 - Las líneas vacías se ignoran. `celular` y `email` son opcionales; si usas `email`, la
   columna `celular` debe venir antes. No agregues más columnas ni cambies el orden.
 - Un correo inválido rechaza solo esa fila; el resto del archivo se importa igual.
+- El CSV crea cuentas activas con la clave indicada. Para cuentas nuevas una a una, usa
+  **Crear cuenta** en `/admin/cuentas`: quedan pendientes hasta aceptar su invitación.
 - Un residente sin torre y apartamento se rechaza; guarda, piscina y admin las dejan vacías.
 - Si una fila falla (usuario repetido, rol inválido, clave corta, correo inválido...), el
   resto se importa igual y al final se listan los errores con su número de línea.
 
 Listo: entra a `https://vie-XXXX.onrender.com` con el código del conjunto y el
-administrador invitado, y crea los residentes y guardas desde administración.
+administrador invitado (o crea residentes y guardas por CSV), y configura las integraciones
+de mensajes en `/plataforma` cuando quieras envíos automáticos.
 
 ## Seguridad
 

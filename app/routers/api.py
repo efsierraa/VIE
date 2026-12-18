@@ -1,7 +1,7 @@
+import asyncio
 import base64
 import binascii
 import csv
-import hashlib
 import io
 import logging
 import os
@@ -20,7 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
-from app import recordatorios
+from app import integraciones, invitaciones, recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular, normalizar_email
 from app.database import SessionLocal, get_db
@@ -31,11 +31,11 @@ from app.github_issues import (
     directorio_adjuntos,
     truncar_error,
 )
+from app.integraciones import IntegracionInvalida
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
     DIAS_AUTOCONFIRMACION,
     DIAS_FOTO_ENTREGADA,
-    HORAS_INVITACION,
     HORAS_VISITA_MANUAL,
     MENSAJES_ERROR_USUARIO,
     MINUTOS_GRACIA_EDICION,
@@ -226,12 +226,11 @@ class UserIn(BaseModel):
     nombres: str
     apellidos: str
     username: str
-    password: str
     role: str
     tower: str | None = None
     apartment: str | None = None
-    celular: str | None = None  # opcional
-    email: str | None = None  # opcional: avisos de paquetes
+    celular: str | None = None  # contacto opcional; se exige uno para invitar
+    email: str | None = None  # contacto opcional; se exige uno para invitar
 
 
 class PasswordAssign(BaseModel):
@@ -268,6 +267,29 @@ def _mensaje_error_usuario(exc: ValueError, username: str | None = None) -> str:
     return MENSAJES_ERROR_USUARIO.get(codigo, _MENSAJE_ERROR_USUARIO_GENERICO)
 
 
+def _contactos_invitacion(
+    celular: str | None, email: str | None
+) -> tuple[str | None, str | None]:
+    """Normaliza el contacto de una cuenta por invitar; exige uno utilizable."""
+    try:
+        cel = normalizar_celular(celular)
+        em = normalizar_email(email)
+    except ContactoInvalido as exc:
+        raise HTTPException(400, str(exc)) from exc
+    whatsapp = celular_para_whatsapp(cel) if cel else None
+    if cel and whatsapp is None:
+        raise HTTPException(
+            400,
+            "El celular debe ser un móvil con WhatsApp; déjalo vacío y usa un correo",
+        )
+    if not whatsapp and not em:
+        raise HTTPException(
+            400,
+            "Indica un correo o un celular con WhatsApp para enviar la invitación",
+        )
+    return cel, em
+
+
 def _crear_usuario(
     db: Session,
     *,
@@ -282,6 +304,8 @@ def _crear_usuario(
     celular: str | None = None,
     email: str | None = None,
     creado_por: str = "sistema",
+    active: bool = True,
+    commit: bool = True,
 ) -> User:
     """Crea un usuario validando todo; levanta UsuarioInvalido con el motivo."""
     username = validar_usuario(username)
@@ -322,10 +346,14 @@ def _crear_usuario(
         apartment=apartment,
         celular=celular,
         email=email,
+        active=active,
     )
     db.add(user)
-    db.commit()
-    db.refresh(user)
+    if commit:
+        db.commit()
+        db.refresh(user)
+    else:
+        db.flush()
     log.info("usuario_creado username=%s rol=%s por=%s", user.username, user.role, creado_por)
     return user
 
@@ -985,29 +1013,57 @@ def manual_entry(
 
 
 @router.post("/users")
-def create_user(
+async def create_user(
     data: UserIn,
+    request: Request,
     admin: User = Depends(require_api("admin")),
     db: Session = Depends(get_db),
 ):
+    """Toda alta individual nace pendiente y recibe una invitación de un solo uso."""
+    celular, email = _contactos_invitacion(data.celular, data.email)
     try:
-        _crear_usuario(
+        user = _crear_usuario(
             db,
             nombres=data.nombres,
             apellidos=data.apellidos,
             username=data.username,
-            password=data.password,
+            password=secrets.token_urlsafe(32),
             role=data.role,
             conjunto_id=exigir_conjunto(admin),
             tower=data.tower,
             apartment=data.apartment,
-            celular=data.celular,
-            email=data.email,
+            celular=celular,
+            email=email,
             creado_por=admin.username,
+            active=False,
+            commit=False,
         )
+        try:
+            token = invitaciones.nueva_invitacion(db, user)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        db.commit()
+        db.refresh(user)
+    except HTTPException:
+        db.rollback()
+        raise
     except ValueError as exc:
+        db.rollback()
         raise HTTPException(400, _mensaje_error_usuario(exc, data.username)) from exc
-    return {"ok": True}
+    except Exception:
+        db.rollback()
+        raise
+    resultado = await invitaciones.enviar_invitacion(
+        db, user, token, base_peticion=str(request.base_url)
+    )
+    log.info(
+        "usuario_invitado username=%s rol=%s por=%s envio=%s",
+        user.username,
+        user.role,
+        admin.username,
+        resultado["envio"]["estado"],
+    )
+    return {"ok": True, **resultado}
 
 
 @router.patch("/perfil")
@@ -1192,6 +1248,46 @@ async def import_users_csv(
     return {"ok": True, "creados": creados, "errores": errores}
 
 
+@router.post("/users/{user_id}/invitacion")
+async def regenerate_user_invitation(
+    user_id: int,
+    request: Request,
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Genera un enlace nuevo para una cuenta pendiente; invalida el anterior."""
+    user = usuario_conjunto(db, user_id, admin)
+    if user.active:
+        raise HTTPException(400, "La cuenta ya está activa: no necesita invitación")
+    inv = db.query(Invitation).filter(Invitation.user_id == user.id).first()
+    if inv is None or inv.used_at is not None:
+        raise HTTPException(
+            400,
+            "La cuenta no tiene una invitación pendiente; asígnale una clave si la necesitas",
+        )
+    try:
+        token = invitaciones.nueva_invitacion(db, user)
+        _registrar_edicion(db, "usuario", user.username, admin, ["invitación regenerada"])
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(400, str(exc)) from exc
+    except Exception:
+        db.rollback()
+        raise
+    db.refresh(user)
+    resultado = await invitaciones.enviar_invitacion(
+        db, user, token, base_peticion=str(request.base_url)
+    )
+    log.info(
+        "invitacion_regenerada username=%s por=%s envio=%s",
+        user.username,
+        admin.username,
+        resultado["envio"]["estado"],
+    )
+    return {"ok": True, **resultado}
+
+
 @router.post("/users/{user_id}/password")
 def assign_password(
     user_id: int,
@@ -1205,6 +1301,12 @@ def assign_password(
     if len(data.nueva.encode()) > 72:
         raise HTTPException(400, "La clave no puede superar 72 bytes")
     user = usuario_conjunto(db, user_id, admin)
+    inv = db.query(Invitation).filter(Invitation.user_id == user.id).first()
+    if inv is not None and inv.used_at is None:
+        raise HTTPException(
+            400,
+            "La cuenta está pendiente de aceptar la invitación; no se puede asignar clave manualmente",
+        )
     user.password_hash = hash_password(data.nueva)
     db.commit()
     log.info("clave_asignada admin=%s destino=%s", admin.username, user.username)
@@ -1246,39 +1348,73 @@ def reset_2fa(
     return {"ok": True}
 
 
-class WhatsAppToggleIn(BaseModel):
+class CanalToggleIn(BaseModel):
     habilitado: bool
 
 
-@router.patch("/admin/whatsapp")
-def toggle_whatsapp(
-    data: WhatsAppToggleIn,
-    admin: User = Depends(require_api("admin")),
-    db: Session = Depends(get_db),
-):
-    """Enciende o apaga el canal WhatsApp para el conjunto de la sesión.
-
-    No acepta un id de conjunto: administración solo puede cambiar el suyo.
-    Queda en el log estructurado y en el control de ediciones."""
+def _toggle_canal_conjunto(
+    data: CanalToggleIn,
+    admin: User,
+    db: Session,
+    *,
+    campo: str,
+    etiqueta: str,
+    evento: str,
+) -> dict:
     conjunto = db.get(Conjunto, exigir_conjunto(admin))
     if conjunto is None:
         raise HTTPException(404, "Conjunto no encontrado")
-    conjunto.whatsapp_habilitado = data.habilitado
+    setattr(conjunto, campo, data.habilitado)
     _registrar_edicion(
         db,
         "conjunto",
         str(conjunto.id),
         admin,
-        [f"WhatsApp {'habilitado' if data.habilitado else 'deshabilitado'} por {admin.username}"],
+        [f"{etiqueta} {'habilitado' if data.habilitado else 'deshabilitado'} por {admin.username}"],
     )
     db.commit()
     log.info(
-        "whatsapp_conmutado conjunto=%s habilitado=%s por=%s",
+        "%s conjunto=%s habilitado=%s por=%s",
+        evento,
         conjunto.id,
         data.habilitado,
         admin.username,
     )
-    return {"ok": True, "habilitado": conjunto.whatsapp_habilitado}
+    return {"ok": True, "habilitado": bool(getattr(conjunto, campo))}
+
+
+@router.patch("/admin/whatsapp")
+def toggle_whatsapp(
+    data: CanalToggleIn,
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Enciende o apaga WhatsApp para el conjunto de la sesión (no acepta id)."""
+    return _toggle_canal_conjunto(
+        data,
+        admin,
+        db,
+        campo="whatsapp_habilitado",
+        etiqueta="WhatsApp",
+        evento="whatsapp_conmutado",
+    )
+
+
+@router.patch("/admin/email")
+def toggle_email(
+    data: CanalToggleIn,
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Enciende o apaga correo para el conjunto de la sesión (no acepta id)."""
+    return _toggle_canal_conjunto(
+        data,
+        admin,
+        db,
+        campo="email_habilitado",
+        etiqueta="Correo",
+        evento="correo_conmutado",
+    )
 
 
 @router.post("/me/password")
@@ -2490,6 +2626,12 @@ def toggle_user(
     user = usuario_conjunto(db, user_id, admin)
     if user.id == admin.id:
         raise HTTPException(400, "No puedes desactivar tu propia cuenta")
+    inv = db.query(Invitation).filter(Invitation.user_id == user.id).first()
+    if inv is not None and inv.used_at is None:
+        raise HTTPException(
+            400,
+            "La cuenta está pendiente de aceptar la invitación; comparte o regenera el enlace",
+        )
     user.active = not user.active
     db.commit()
     log.info("cuenta_%s username=%s por=%s", "activada" if user.active else "desactivada", user.username, admin.username)
@@ -2578,6 +2720,8 @@ class AdminIn(BaseModel):
     nombres: str
     apellidos: str
     username: str
+    celular: str | None = None
+    email: str | None = None
 
 
 class EstadoAdminIn(BaseModel):
@@ -2603,36 +2747,6 @@ def _admin_de_plataforma(db: Session, user_id: int) -> User:
     if user is None or user.role != "admin" or user.conjunto_id is None:
         raise HTTPException(404, "Administrador no encontrado")
     return user
-
-
-def _nueva_invitacion(db: Session, user: User) -> str:
-    """Crea o renueva el enlace de un solo uso y devuelve el token crudo.
-
-    Solo se guarda el sha256: si el enlace se pierde, se regenera y el anterior
-    deja de servir. La cuenta debe estar pendiente: un enlace para alguien que
-    ya puede entrar sería un enlace muerto."""
-    if user.active:
-        raise HTTPException(400, "La cuenta ya está activa: no necesita invitación")
-    token = secrets.token_urlsafe(32)
-    ahora = utcnow()
-    token_hash = hashlib.sha256(token.encode()).hexdigest()
-    inv = db.query(Invitation).filter(Invitation.user_id == user.id).first()
-    if inv is None:
-        db.add(
-            Invitation(
-                user_id=user.id,
-                token_hash=token_hash,
-                created_at=ahora,
-                expires_at=ahora + timedelta(hours=HORAS_INVITACION),
-            )
-        )
-    else:
-        inv.token_hash = token_hash
-        inv.created_at = ahora
-        inv.expires_at = ahora + timedelta(hours=HORAS_INVITACION)
-        inv.used_at = None
-        inv.revoked_at = None
-    return token
 
 
 def _conjunto_o_404(db: Session, conjunto_id: int) -> Conjunto:
@@ -2829,9 +2943,10 @@ def editar_conjunto(
 
 
 @router.post("/plataforma/conjuntos/{conjunto_id}/admins")
-def crear_admin(
+async def crear_admin(
     conjunto_id: int,
     data: AdminIn,
+    request: Request,
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
@@ -2840,6 +2955,7 @@ def crear_admin(
         raise HTTPException(400, "El conjunto está inactivo: actívalo antes de crear administradores")
     nombres = _texto(data.nombres, "Los nombres", 2, 120)
     apellidos = _texto(data.apellidos, "Los apellidos", 2, 120)
+    celular, email = _contactos_invitacion(data.celular, data.email)
     try:
         username = validar_usuario(data.username)
     except ValueError as error:
@@ -2854,12 +2970,14 @@ def crear_admin(
         apellidos=apellidos,
         role="admin",
         conjunto_id=conjunto.id,
+        celular=celular,
+        email=email,
         active=False,
     )
     db.add(user)
     try:
         db.flush()
-        token = _nueva_invitacion(db, user)
+        token = invitaciones.nueva_invitacion(db, user)
         _registrar_edicion(
             db,
             "usuario",
@@ -2873,17 +2991,27 @@ def crear_admin(
         db.rollback()
         raise HTTPException(400, f"El usuario '{username}' ya existe en este conjunto")
     db.refresh(user)
-    log.info("plataforma_admin_creado usuario=%s conjunto=%s por=%s", username, conjunto.code, admin.username)
+    resultado = await invitaciones.enviar_invitacion(
+        db, user, token, base_peticion=str(request.base_url)
+    )
+    log.info(
+        "plataforma_admin_creado usuario=%s conjunto=%s por=%s envio=%s",
+        username,
+        conjunto.code,
+        admin.username,
+        resultado["envio"]["estado"],
+    )
     return {
         "ok": True,
-        "invitacion_url": f"/invitacion/{token}",
+        **resultado,
         "user": {"id": user.id, "username": username, "nombres": nombres, "apellidos": apellidos, "active": user.active},
     }
 
 
 @router.post("/plataforma/admins/{user_id}/invitacion")
-def regenerar_invitacion(
+async def regenerar_invitacion(
     user_id: int,
+    request: Request,
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
@@ -2902,7 +3030,10 @@ def regenerar_invitacion(
         user.totp_secret = None
         user.totp_enabled = False
         user.totp_backup_hashes = None
-    token = _nueva_invitacion(db, user)
+    try:
+        token = invitaciones.nueva_invitacion(db, user)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     motivo = "invitación regenerada" + (" (cuenta activa: queda pendiente y sin 2FA)" if estaba_activo else "")
     _registrar_edicion(
         db,
@@ -2913,13 +3044,18 @@ def regenerar_invitacion(
         conjunto_id=user.conjunto_id,
     )
     db.commit()
+    db.refresh(user)
+    resultado = await invitaciones.enviar_invitacion(
+        db, user, token, base_peticion=str(request.base_url)
+    )
     log.info(
-        "plataforma_invitacion_regenerada usuario=%s estaba_activo=%s por=%s",
+        "plataforma_invitacion_regenerada usuario=%s estaba_activo=%s por=%s envio=%s",
         user.username,
         estaba_activo,
         admin.username,
+        resultado["envio"]["estado"],
     )
-    return {"ok": True, "invitacion_url": f"/invitacion/{token}"}
+    return {"ok": True, **resultado}
 
 
 @router.patch("/plataforma/admins/{user_id}/estado")
@@ -2962,6 +3098,149 @@ def estado_admin(
             cambios,
         )
     return {"ok": True, "active": user.active}
+
+
+class IntegracionIn(BaseModel):
+    public_url: str | None = None
+    email_maestro_habilitado: bool | None = None
+    smtp_host: str | None = None
+    smtp_port: int | None = None
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None
+    smtp_tls: bool | None = None
+    whatsapp_maestro_habilitado: bool | None = None
+    whatsapp_sid: str | None = None
+    whatsapp_token: str | None = None
+    whatsapp_from: str | None = None
+    whatsapp_modo: str | None = None
+    plantilla_invitacion_sid: str | None = None
+    plantilla_paquete_sid: str | None = None
+
+
+class ProbarIntegracionIn(BaseModel):
+    canal: str
+
+
+@router.patch("/plataforma/integraciones")
+def actualizar_integraciones(
+    data: IntegracionIn,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Guarda URL pública, SMTP o Twilio; credenciales solo se reemplazan si llegan."""
+    campos = set(data.model_fields_set)
+    if not campos:
+        raise HTTPException(400, "No hay cambios para guardar")
+    try:
+        if "public_url" in campos:
+            integraciones.guardar_publica(
+                db, data.public_url, por=admin.username, commit=False
+            )
+        smtp_campos = {
+            "email_maestro_habilitado",
+            "smtp_host",
+            "smtp_port",
+            "smtp_user",
+            "smtp_password",
+            "smtp_from",
+            "smtp_tls",
+        }
+        if campos & smtp_campos:
+            actual = integraciones.smtp_publico(integraciones.obtener(db))
+            integraciones.guardar_smtp(
+                db,
+                host=data.smtp_host if "smtp_host" in campos else actual["host"],
+                puerto=data.smtp_port if "smtp_port" in campos else actual["puerto"],
+                usuario=data.smtp_user if "smtp_user" in campos else actual["usuario"],
+                password=data.smtp_password if "smtp_password" in campos else None,
+                remitente=data.smtp_from if "smtp_from" in campos else actual["remitente"],
+                tls=data.smtp_tls if "smtp_tls" in campos else actual["tls"],
+                habilitado=(
+                    data.email_maestro_habilitado
+                    if "email_maestro_habilitado" in campos
+                    else None
+                ),
+                por=admin.username,
+                commit=False,
+            )
+        whatsapp_campos = {
+            "whatsapp_maestro_habilitado",
+            "whatsapp_sid",
+            "whatsapp_token",
+            "whatsapp_from",
+            "whatsapp_modo",
+            "plantilla_invitacion_sid",
+            "plantilla_paquete_sid",
+        }
+        if campos & whatsapp_campos:
+            integraciones.guardar_whatsapp(
+                db,
+                sid=data.whatsapp_sid if "whatsapp_sid" in campos else None,
+                token=data.whatsapp_token if "whatsapp_token" in campos else None,
+                remitente=data.whatsapp_from if "whatsapp_from" in campos else None,
+                modo=data.whatsapp_modo if "whatsapp_modo" in campos else None,
+                plantilla_invitacion_sid=(
+                    data.plantilla_invitacion_sid
+                    if "plantilla_invitacion_sid" in campos
+                    else None
+                ),
+                plantilla_paquete_sid=(
+                    data.plantilla_paquete_sid
+                    if "plantilla_paquete_sid" in campos
+                    else None
+                ),
+                habilitado=(
+                    data.whatsapp_maestro_habilitado
+                    if "whatsapp_maestro_habilitado" in campos
+                    else None
+                ),
+                por=admin.username,
+                commit=False,
+            )
+        db.commit()
+    except IntegracionInvalida as exc:
+        db.rollback()
+        raise HTTPException(400, str(exc)) from exc
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            409, "La configuración cambió mientras se guardaba; inténtalo de nuevo"
+        ) from exc
+    log.info("integraciones_actualizadas campos=%s por=%s", ",".join(sorted(campos)), admin.username)
+    return {"ok": True, "integracion": integraciones.contexto_ui(db)}
+
+
+@router.post("/plataforma/integraciones/probar")
+async def probar_integracion(
+    request: Request,
+    data: ProbarIntegracionIn,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+):
+    """Prueba credenciales guardadas sin enviar mensajes a usuarios."""
+    verificar_limite(request, "probar-integracion", 10, 60)
+    registrar_intento(request, "probar-integracion")
+    if data.canal not in (recordatorios.CANAL_EMAIL, recordatorios.CANAL_WHATSAPP):
+        raise HTTPException(400, "Canal no válido")
+    adaptadores = recordatorios.adaptadores_actuales()
+    adaptador = adaptadores.get(data.canal)
+    if adaptador is None or not getattr(adaptador, "configurado", False):
+        raise HTTPException(
+            400,
+            "No hay credenciales válidas guardadas para este canal; guárdalas primero",
+        )
+    try:
+        await asyncio.wait_for(
+            adaptador.probar(), timeout=recordatorios.TIEMPO_ESPERA_SEGUNDOS + 2
+        )
+    except asyncio.TimeoutError as exc:
+        log.warning("integracion_prueba_tiempo_agotado canal=%s por=%s", data.canal, admin.username)
+        raise HTTPException(400, "La prueba de conexión superó el tiempo máximo") from exc
+    except Exception as exc:
+        log.warning("integracion_prueba_fallida canal=%s por=%s tipo=%s", data.canal, admin.username, type(exc).__name__)
+        raise HTTPException(400, recordatorios.detalle_error(exc)) from exc
+    log.info("integracion_probada canal=%s por=%s ok=true", data.canal, admin.username)
+    return {"ok": True, "canal": data.canal}
 
 
 # --- Soporte ---------------------------------------------------------------

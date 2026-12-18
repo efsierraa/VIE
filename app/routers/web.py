@@ -15,7 +15,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import and_, false, func, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app import recordatorios
+from app import integraciones
 from app.auth import (
     PLATAFORMA_CONJUNTO_COOKIE,
     PLATAFORMA_ORG_COOKIE,
@@ -690,6 +690,9 @@ def plataforma_page(
                     "invitacion": inv,
                     "pendiente": viva and inv.expires_at > ahora,
                     "vencida": viva and inv.expires_at <= ahora,
+                    "revocada": bool(
+                        inv is not None and inv.used_at is None and inv.revoked_at is not None
+                    ),
                 }
             )
         conjuntos_por_org.setdefault(fila_conjunto.organization_id, []).append(
@@ -772,6 +775,9 @@ def plataforma_page(
             "org_recomendada_id": org_recomendada,
             "conjunto_recomendado_id": conjunto_recomendado,
             "totales": totales,
+            "integracion": integraciones.contexto_ui(
+                db, base_peticion=str(request.base_url)
+            ),
         },
     )
     if org_valida_query is not None or conjunto_valido_query is not None:
@@ -808,7 +814,7 @@ def _invitacion_valida(db: Session, token: str) -> Invitation | None:
     if inv.expires_at <= utcnow():
         return None
     cuenta = inv.user
-    if cuenta is None or cuenta.role != "admin" or cuenta.conjunto_id is None:
+    if cuenta is None or cuenta.role not in ROLES or cuenta.conjunto_id is None:
         return None
     if cuenta.active:
         # Quien ya puede entrar no necesita definir clave por enlace.
@@ -827,6 +833,7 @@ def _contexto_invitacion(inv: Invitation | None, token: str, error: str | None =
         "invitacion": inv,
         "conjunto": inv.user.conjunto if inv else None,
         "username": inv.user.username if inv else "",
+        "rol": inv.user.role if inv else "",
         "error": error,
     }
 
@@ -849,7 +856,7 @@ def invitacion_aceptar(
     repetir: str = Form(...),
     db: Session = Depends(get_db),
 ):
-    """Define la clave del admin invitado. Sin auto-login: pasa por 2FA."""
+    """Define la clave de la cuenta invitada. Sin auto-login."""
     verificar_limite(request, "invitacion", 10, 600)
     inv = _invitacion_valida(db, token)
     if inv is None:
@@ -1186,6 +1193,8 @@ def admin_page(
         "activos": db.query(User).filter(User.conjunto_id == cid, User.active.is_(True)).count(),
         "piscina": db.query(PoolAccess).filter(PoolAccess.conjunto_id == cid, PoolAccess.exit_at.is_(None)).count(),
     }
+    canales = integraciones.estado_admin(db)
+    conjunto = user.conjunto
     return templates.TemplateResponse(
         request,
         "admin.html",
@@ -1194,8 +1203,22 @@ def admin_page(
             "stats": stats,
             "fecha_hoy": today_local.isoformat(),
             "tabs": nav_de("admin", "inicio"),
-            "whatsapp_habilitado": bool(user.conjunto and user.conjunto.whatsapp_habilitado),
-            "whatsapp_configurado": recordatorios.adaptadores_actuales()[recordatorios.CANAL_WHATSAPP].configurado,
+            "email_habilitado": bool(
+                conjunto
+                and conjunto.email_habilitado
+                and canales["email_configurado"]
+                and canales["email_maestro_habilitado"]
+            ),
+            "email_configurado": canales["email_configurado"],
+            "email_maestro_habilitado": canales["email_maestro_habilitado"],
+            "whatsapp_habilitado": bool(
+                conjunto
+                and conjunto.whatsapp_habilitado
+                and canales["whatsapp_configurado"]
+                and canales["whatsapp_maestro_habilitado"]
+            ),
+            "whatsapp_configurado": canales["whatsapp_configurado"],
+            "whatsapp_maestro_habilitado": canales["whatsapp_maestro_habilitado"],
         },
     )
 
@@ -1285,12 +1308,20 @@ def admin_cuentas_page(
         query = query.filter(User.active.is_(False))
     total = query.count()
     users, u_ant, u_sig = paginar(query, _pagina(pagina), 50)
+    ids = [u.id for u in users]
+    invitaciones = (
+        {i.user_id: i for i in db.query(Invitation).filter(Invitation.user_id.in_(ids)).all()}
+        if ids
+        else {}
+    )
     return templates.TemplateResponse(
         request,
         "admin_cuentas.html",
         {
             "user": user,
             "users": users,
+            "invitaciones": invitaciones,
+            "ahora": utcnow(),
             "f_q": q,
             "f_rol": rol,
             "f_estado": estado,

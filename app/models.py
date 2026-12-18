@@ -122,10 +122,14 @@ class Conjunto(Base):
     name = Column(String(120), nullable=False)
     code = Column(String(40), nullable=False)
     active = Column(Boolean, default=True, nullable=False)
-    # Canal WhatsApp (Twilio) del conjunto: nace apagado para no gastar sin
-    # decisión explícita de administración. El correo no depende de este valor.
+    # Interruptores por conjunto: WhatsApp nace apagado (tiene costo) y correo
+    # nace encendido (sin costo por mensaje); los maestros globales viven en
+    # IntegrationSetting. Si el maestro o las credenciales faltan, no se envía.
     whatsapp_habilitado = Column(
         Boolean, default=False, server_default=text("false"), nullable=False
+    )
+    email_habilitado = Column(
+        Boolean, default=True, server_default=text("true"), nullable=False
     )
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
@@ -430,3 +434,29 @@ class FeedbackAttachment(Base):
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     feedback = relationship("Feedback", back_populates="attachments")
+
+
+class IntegrationSetting(Base):
+    """Configuración global de mensajería (singleton id=1).
+
+    Las credenciales viven cifradas con VIE_CREDENTIALS_KEY; la URL pública y
+    los interruptores maestros son datos operativos. Los secretos nunca se
+    devuelven al cliente y los cambios quedan con autor y fecha.
+    """
+
+    __tablename__ = "integration_settings"
+
+    id = Column(Integer, primary_key=True)
+    public_url = Column(String(300), nullable=False, default="")
+    email_maestro_habilitado = Column(Boolean, default=True, nullable=False)
+    smtp_cifrado = Column(Text)
+    smtp_heredado = Column(Boolean, default=False, nullable=False)
+    whatsapp_maestro_habilitado = Column(Boolean, default=False, nullable=False)
+    twilio_cifrado = Column(Text)
+    twilio_heredado = Column(Boolean, default=False, nullable=False)
+    whatsapp_modo = Column(String(20), default="sandbox", nullable=False)
+    plantilla_invitacion_sid = Column(String(100), default="", nullable=False)
+    plantilla_paquete_sid = Column(String(100), default="", nullable=False)
+    actualizado_por = Column(String(50))
+    actualizado_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+

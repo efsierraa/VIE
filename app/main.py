@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 
-from app import recordatorios
+from app import integraciones, recordatorios
 from app.contactos import ContactoInvalido
 from app.database import Base, SessionLocal, engine
 from app.models import ROLE_SUPERADMIN, User
@@ -282,9 +282,28 @@ def _agregar_whatsapp_habilitado() -> None:
             conn.exec_driver_sql(
                 f"ALTER TABLE conjuntos ADD COLUMN whatsapp_habilitado BOOLEAN DEFAULT {falso} NOT NULL"
             )
-    except OperationalError:
+    except SQLAlchemyError:
         # Otro worker agregó la columna entre la inspección y el ALTER.
         if "whatsapp_habilitado" not in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
+            raise
+
+
+def _agregar_email_habilitado() -> None:
+    """Agrega el interruptor de correo por conjunto a una base existente.
+
+    Nace encendido porque el correo no tiene costo por mensaje; si SMTP no está
+    configurado o el maestro global está apagado, el envío no ocurre igual."""
+    if "email_habilitado" in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
+        return
+    verdadero = "TRUE" if engine.dialect.name == "postgresql" else "1"
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                f"ALTER TABLE conjuntos ADD COLUMN email_habilitado BOOLEAN DEFAULT {verdadero} NOT NULL"
+            )
+    except SQLAlchemyError:
+        # Otro worker agregó la columna entre la inspección y el ALTER.
+        if "email_habilitado" not in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
             raise
 
 
@@ -328,10 +347,18 @@ def _sembrar_conjunto_legado() -> int | None:
         conn.execute(
             text(
                 "INSERT INTO conjuntos "
-                "(organization_id, name, code, active, whatsapp_habilitado, created_at) "
-                "VALUES (:o, :n, :k, :a, :w, :c) ON CONFLICT DO NOTHING"
+                "(organization_id, name, code, active, whatsapp_habilitado, email_habilitado, created_at) "
+                "VALUES (:o, :n, :k, :a, :w, :e, :c) ON CONFLICT DO NOTHING"
             ),
-            {"o": org_id, "n": nombre_conj, "k": codigo, "a": True, "w": False, "c": utcnow()},
+            {
+                "o": org_id,
+                "n": nombre_conj,
+                "k": codigo,
+                "a": True,
+                "w": False,
+                "e": True,
+                "c": utcnow(),
+            },
         )
         fila = conn.execute(text("SELECT id FROM conjuntos ORDER BY id LIMIT 1")).first()
         if fila is None:
@@ -512,6 +539,7 @@ def _ensure_schema():
     Base.metadata.create_all(engine)
     _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
+    _agregar_email_habilitado()  # base anterior: correo nace encendido
     _unificar_codigos_conjunto()  # #116: unicidad de code sin distinguir mayúsculas
     insp = inspect(engine)
     cols = {c["name"] for c in insp.get_columns("users")}
@@ -761,6 +789,7 @@ def _reportar_barrido(tarea: asyncio.Task) -> None:
 async def lifespan(app: FastAPI):
     _verificar_secreto()
     _ensure_schema()
+    integraciones.importar_credenciales_heredadas()
     with SessionLocal() as db:
         api.limpiar_fotos_vencidas(db)
         api.auto_finalizar_visitas(db)  # salida automática de visitas cuyo QR ya expiró
