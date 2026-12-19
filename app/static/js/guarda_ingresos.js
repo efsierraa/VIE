@@ -337,7 +337,7 @@ if (editCard && editForm) {
         id_tipo: docEdit.tipo,
         id_metodo: docEdit.metodo,
         id_firma: docEdit.firma,
-        id_contenido: docEdit.contenido || "",
+        ...(docEdit.contenido ? {id_contenido: docEdit.contenido} : {}),
         visitor_celular: document.getElementById("edit-v-cel").value,
         visitor_role: document.getElementById("edit-v-rol").value,
         visitor_role_otro: document.getElementById("edit-v-rol-otro").value,

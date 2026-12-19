@@ -66,6 +66,11 @@ capturas y código. Se aplicaron:
 | Un campo de escaneo fuera del diálogo podía recibir la ráfaga | `lector_usb.js` exige que el campo `[data-lector-usb]` esté dentro de `dialog[open]` cuando hay un diálogo abierto. |
 | El cotejo no exigía el mismo formato registrado | La API agrega `formato_ok` (PDF417/QR/MRZ) a la comparación y al mensaje de no coincidencia. |
 | Contenido hecho solo de NUL podía saltarse el análisis del servidor | Las visitas, ediciones y entregas envían cualquier contenido no vacío (aunque sea solo NUL o espacios) al analizador; nunca aceptan una firma del cliente sin contenido analizado. |
+| El QR no ligaba el número escrito a la evidencia y el cotejo podía declarar coincidencia sin comprobarlo | En cotejo de QR la interfaz pide el número, el servidor lo normaliza y lo compara con `cedula_tercero`; sin número responde `requiere_numero: true` y no registra cotejo. |
+| Firmas legadas del contenido crudo (PR #206) dejarían de cotejar | El endpoint acepta la firma legada solo si coincide con el texto crudo exacto (`firma_legada: true`); las nuevas usan la firma canónica. |
+| Cualquier `<dialog open>` con un campo `data-lector-usb` recibía la ráfaga | El lector exige `dialog[open][data-lector-usb-dialogo]`; el diálogo de cotejo lleva el atributo. |
+| El historial de cotejos se cargaba entero en cada render | `_ultimas_verificaciones` agrega en SQL (`MAX(id)` y `COUNT`) y trae solo la última fila por paquete. |
+| Sólo se ocultaban disputas resueltas por estado | «Disputas abiertas» filtra además `resuelta_at IS NULL`. |
 
 ## Resultados
 
@@ -90,7 +95,7 @@ capturas y código. Se aplicaron:
   administración.
 - **Errores de consola:** 0 en ambos navegadores.
 - **Capturas:** 6 «antes» y 18 «después» a 390 y 1100 px.
-- **Pruebas automáticas:** `tests/test_documentos_identidad.py` (66 pruebas, incluye
+- **Pruebas automáticas:** `tests/test_documentos_identidad.py` (67 pruebas, incluye
   historial append-only, privacidad de los tres endpoints de residente, disputa de días
   anteriores en portería, rechazo de contenido solo NUL con firma del cliente, límite de
   largo y formato del cotejo, y columnas nuevas del Excel), `tests/test_lector_usb.py`

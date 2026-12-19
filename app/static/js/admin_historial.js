@@ -75,7 +75,7 @@ if (editVForm) {
       id_tipo: docEdit.tipo,
       id_metodo: docEdit.metodo,
       id_firma: docEdit.firma,
-      id_contenido: docEdit.contenido || "",
+      ...(docEdit.contenido ? {id_contenido: docEdit.contenido} : {}),
       visitor_celular: document.getElementById("edit-v-cel").value,
       visitor_role: document.getElementById("edit-v-rol").value,
       visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
@@ -109,11 +109,6 @@ if (editPForm) {
 }
 
 // Resolución de disputas a dos partes (lado portería/administración)
-function normalizarContextoConfirmacion(texto) {
-  const limpio = String(texto || "").replace(/\s+/g, " ").trim().slice(0, 240);
-  return limpio ? "\n\n" + limpio : "";
-}
-
 document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener("click", async () => {
   const contexto = normalizarContextoConfirmacion(btn.dataset.contexto);
   if (!confirm("¿Confirmas que la disputa quedó resuelta? El residente también debe confirmar la recepción." + contexto)) return;

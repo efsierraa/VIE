@@ -13,16 +13,16 @@
       "boton": true,
       "botonManual": false,
       "chipCodigo": true,
-      "texto": "5TR4GMQA verificación despuésVer imagen Res Norte Demo · C.C. 1150940755 Documento por código · T1 · 101 Cotejar documento disputa Alternativa · búsqueda 19/12 16:23 Guarda Norte DemoResolver disputa",
+      "texto": "44BCYBQA verificación despuésVer imagen Res Norte Demo · C.C. 1150940755 Documento por código · T1 · 101 Cotejar documento disputa Alternativa · búsqueda 19/12 16:35 Guarda Norte DemoResolver disputa",
       "manualTexto": "manual-chip"
     },
     "disputas_abiertas": {
-      "texto": "Paquetes en disputa aunque la entrega sea de días anteriores. Antes de resolver, puedes cotejar el documento de quien reclamó con la evidencia guardada al entregar. PaqueteEntregado aEstadoHoraEntregó 5TR4GMQA verificación despuésVer imagen Res Norte Demo · C.C. 1150940755 Documento por código · T1 · 101 Cotejar documento disputa Alternativa · búsqueda 19/12 16:23 Guarda Norte DemoResolver disputa 6SJKXJQA verificación después manualVer imagen Res Norte Demo · C.C. 1020304050 Documento manual · no verificable · T1 · 101 Sin firma de código: no se puede cotejar de nuevo. disputa Alternativa · búsqueda 17/12 16:23 Guarda Norte DemoResolver disputa",
+      "texto": "Paquetes en disputa aunque la entrega sea de días anteriores. Antes de resolver, puedes cotejar el documento de quien reclamó con la evidencia guardada al entregar. PaqueteEntregado aEstadoHoraEntregó 44BCYBQA verificación despuésVer imagen Res Norte Demo · C.C. 1150940755 Documento por código · T1 · 101 Cotejar documento disputa Alternativa · búsqueda 19/12 16:35 Guarda Norte DemoResolver disputa UZKKPAQA verificación después manualVer imagen Res Norte Demo · C.C. 1020304050 Documento manual · no verificable · T1 · 101 Sin firma de código: no se puede cotejar de nuevo. disputa Alternativa · búsqueda 17/12 16:35 Guarda Norte DemoResolver disputa",
       "resolver": true,
       "manual": true
     },
     "dialogo": {
-      "resumen": "Paquete 5TR4GM · Res Norte Demo · T1 · 101 · entregado 19/12 16:23. Evidencia de la entrega: C.C. 1150940755 · código de la cédula. Se compara el documento presentado con esa evidencia; no valida la identidad ni consulta a la Registraduría o Migración.",
+      "resumen": "Paquete 44BCYB · Res Norte Demo · T1 · 101 · entregado 19/12 16:35. Evidencia de la entrega: C.C. 1150940755 · código de la cédula. Se compara el documento presentado con esa evidencia; no valida la identidad ni consulta a la Registraduría o Migración.",
       "numExiste": true,
       "numReadOnly": true,
       "escanear": "Escanear documento",
@@ -40,7 +40,7 @@
       "clase": "alert ok",
       "hidden": false
     },
-    "fila_verificada": "5TR4GMQA verificación despuésVer imagen Res Norte Demo · C.C. 1150940755 Documento por código · T1 · 101 Documento cotejado: coincide · código PDF417 · Guarda Norte Demo · 19/12 16:23 (2 veces) Cotejar documento disputa Alternativa · búsqueda 19/12 16:23 Guarda Norte DemoResolver disputa",
+    "fila_verificada": "44BCYB editadoQA verificación despuésVer imagen Res Norte Demo · C.C. 1150940755 Documento por código · T1 · 101 Documento cotejado: coincide · código PDF417 · Guarda Norte Demo · 19/12 16:35 (2 veces) Cotejar documento disputa Alternativa · búsqueda 19/12 16:35 Guarda Norte DemoResolver disputa",
     "guarda_boton_390": {
       "left": 44.390625,
       "right": 178.5,
@@ -50,17 +50,17 @@
       "tablaScroll": 0
     },
     "resultado_no_coincide": {
-      "texto": "El código escaneado corresponde a otro número de documento; no coincide con la evidencia de la entrega. Documento presentado: C.C. 51907053 · DAYFENIX GABRIELA VALENCIA BENITEZ.",
+      "texto": "El código escaneado no coincide con la firma guardada de la entrega. Documento presentado: C.C. 51907053 · DAYFENIX GABRIELA VALENCIA BENITEZ.",
       "clase": "alert error"
     },
     "fila_admin": {
       "boton": true,
       "botonManual": false,
-      "texto": "5TR4GM editadoQA verificación despuésVer imagen Res Norte Demo · C.C. 1150940755 Documento por código · T1 · 101 Documento cotejado: NO coincide · código PDF417 · Guarda Norte Demo · 19/12 16:23 (3 veces) Cotejar documento disputa Alternativa · búsqueda 19/12 16:23 19/12 16:23 — Guarda Norte Demo Resolver disputa"
+      "texto": "44BCYB editadoQA verificación despuésVer imagen Res Norte Demo · C.C. 1150940755 Documento por código · T1 · 101 Documento cotejado: NO coincide · código PDF417 · Guarda Norte Demo · 19/12 16:35 (3 veces) Cotejar documento disputa Alternativa · búsqueda 19/12 16:35 19/12 16:35 — Guarda Norte Demo Resolver disputa"
     },
     "dialogo_admin": {
       "foco": "verificar-numero",
-      "resumen": "Paquete 5TR4GM · Res Norte Demo · T1 · 101 · entregado 19/12 16:23. Evidencia de la entrega: C.C. 1150940755 · código de la cédula. Se compara el documento presentado con esa evidencia; no valida la identidad ni consulta a la Registraduría o Migración.",
+      "resumen": "Paquete 44BCYB · Res Norte Demo · T1 · 101 · entregado 19/12 16:35. Evidencia de la entrega: C.C. 1150940755 · código de la cédula. Se compara el documento presentado con esa evidencia; no valida la identidad ni consulta a la Registraduría o Migración.",
       "usbCampo": true
     },
     "admin_boton_390": {

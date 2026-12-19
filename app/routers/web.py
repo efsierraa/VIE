@@ -301,21 +301,32 @@ def _ultimas_verificaciones(db: Session, pkgs: list[Package], conjunto_id: int) 
     ids = [p.id for p in pkgs]
     if not ids:
         return {}, {}
-    filas = (
-        db.query(PackageDocumentCheck)
+    resumen = (
+        db.query(
+            PackageDocumentCheck.package_id,
+            func.max(PackageDocumentCheck.id).label("ultimo"),
+            func.count(PackageDocumentCheck.id).label("total"),
+        )
         .filter(
             PackageDocumentCheck.conjunto_id == conjunto_id,
             PackageDocumentCheck.package_id.in_(ids),
         )
-        .order_by(PackageDocumentCheck.id.asc())
+        .group_by(PackageDocumentCheck.package_id)
         .all()
     )
-    ultimas: dict[int, PackageDocumentCheck] = {}
-    conteo: dict[int, int] = {}
-    for fila in filas:
-        ultimas[fila.package_id] = fila
-        conteo[fila.package_id] = conteo.get(fila.package_id, 0) + 1
-    return ultimas, conteo
+    ultimos_ids = [fila.ultimo for fila in resumen]
+    conteo = {fila.package_id: fila.total for fila in resumen}
+    if not ultimos_ids:
+        return {}, conteo
+    filas = (
+        db.query(PackageDocumentCheck)
+        .filter(
+            PackageDocumentCheck.conjunto_id == conjunto_id,
+            PackageDocumentCheck.id.in_(ultimos_ids),
+        )
+        .all()
+    )
+    return {fila.package_id: fila for fila in filas}, conteo
 
 
 def paquetes_con_nombres(db: Session, pkgs: list[Package], conjunto_id: int) -> list[dict]:
@@ -1055,7 +1066,9 @@ def residente_page(
             "user": user,
             "visits": visits,
             "paquetes": paquetes,
-            "hay_entrega_alternativa": any(item["evidencia_doc"] for item in paquetes),
+            "hay_entrega_alternativa": any(
+                item["evidencia_doc"] and item["p"].delivered_at for item in paquetes
+            ),
             "pendientes": pendientes,
             "aviso": aviso,
             "pager_v": pager(_pagina(pagina_v), v_ant, v_sig, "/residente", {}, "pagina_v"),
@@ -1161,7 +1174,9 @@ def guarda_paquetes_page(
         50,
     )
     disputas_q = db.query(Package).filter(
-        Package.conjunto_id == user.conjunto_id, Package.status == "disputa"
+        Package.conjunto_id == user.conjunto_id,
+        Package.status == "disputa",
+        Package.resuelta_at.is_(None),
     )
     if guia_q:
         disputas_q = disputas_q.filter(Package.numero_guia.ilike(f"%{guia_q.upper()}%"))
@@ -1181,8 +1196,16 @@ def guarda_paquetes_page(
             "disputas_guardia": disp_items,
             "pager_d": pager(_pagina(pagina_d), d_ant, d_sig, "/guarda/paquetes", {"q": guia_q}, "pagina_d"),
             "q": guia_q,
-            "editables": {i["p"].uuid for i in pend_items + ent_items if editable_paquete(i["p"], user.id)},
-            "editados": editados_en(db, {i["p"].uuid for i in pend_items + ent_items}, user.conjunto_id),
+            "editables": {
+                i["p"].uuid
+                for i in pend_items + ent_items + disp_items
+                if editable_paquete(i["p"], user.id)
+            },
+            "editados": editados_en(
+                db,
+                {i["p"].uuid for i in pend_items + ent_items + disp_items},
+                user.conjunto_id,
+            ),
             "pager_p": pager(_pagina(pagina), p_ant, p_sig, "/guarda/paquetes", {"q": guia_q}, "pagina"),
             "pager_e": pager(_pagina(pagina_e), e_ant, e_sig, "/guarda/paquetes", {"q": guia_q}, "pagina_e"),
             "tabs": nav_de("guarda", "paquetes"),

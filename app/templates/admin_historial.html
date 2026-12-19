@@ -108,7 +108,7 @@
 <h2>Paquetes</h2>
 <section class="card">
   <p class="hint">En entregas de no registrados, «Cotejar documento» vuelve a escanear la cédula y compara el código con la evidencia guardada al entregar; no valida la identidad ni consulta a la Registraduría o Migración. Los documentos digitados a mano no tienen firma de código y no se pueden cotejar de nuevo. Las entregas con QR firmado del residente no usan este cotejo: el residente reclamó con su QR firmado.</p>
-  <div class="table-wrap tabla-wrap-cartas">
+  <div class="table-wrap{% if paquetes_hist %} tabla-wrap-cartas{% endif %}">
   {% if paquetes_hist %}
   <table class="tabla-cartas tabla-acciones-fija">
     <thead><tr><th>Paquete</th><th>Entregado a</th><th>Estado</th><th>Recibido</th><th>Entregado</th><th>Confirmado</th><th>Entregó</th><th><span class="solo-lector">Acciones</span></th></tr></thead>

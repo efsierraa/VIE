@@ -9,7 +9,7 @@
 {% macro fila_guardado(item) -%}
 <tr data-paquete-entregado="{{ item.p.uuid }}" data-paquete-fila="{{ item.p.uuid }}">
   <td data-etiqueta="Paquete">{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code or item.p.nombre_tercero }}">Ver imagen</a>{% else %}<br><small>Imagen borrada (30 días tras entrega)</small>{% endif %}</td>
-  <td data-etiqueta="Entregado a">{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.documento %} · {{ item.documento }} {{ chip_metodo_documento(item.metodo_doc) }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}
+  <td data-etiqueta="Entregado a">{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.documento %} · {{ item.documento }} {{ chip_metodo_documento(item.metodo_doc) }}{% elif item.metodo_doc %} · {{ chip_metodo_documento(item.metodo_doc) }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}
     {% if item.doc_verificado_at %}<br><small class="verificacion-doc {{ 'ok' if item.doc_verificado_coincide else 'error' }}">Documento cotejado: {{ 'coincide' if item.doc_verificado_coincide else 'NO coincide' }}{% if item.doc_verificado_formato %} · {{ item.doc_verificado_formato }}{% endif %}{% if item.doc_verificado_por %} · {{ item.doc_verificado_por }}{% endif %} · {{ item.doc_verificado_at|dt }}{% if item.doc_verificaciones > 1 %} ({{ item.doc_verificaciones }} veces){% endif %}</small>{% endif %}
     {% if item.documento and not item.doc_verificable %}<br><small class="nota-manual">Sin firma de código: no se puede cotejar de nuevo.</small>{% endif %}
     {% if item.doc_verificable %}<br><button class="small" type="button" data-verificar-documento="{{ item.p.uuid }}" data-documento="{{ item.documento }}" data-tipo="{{ item.tipo_doc }}" data-metodo="{{ item.metodo_doc }}" data-contexto="Paquete {{ item.p.short_code or item.p.nombre_tercero or '—' }} · {{ item.destinatario }}{% if item.destino %} · {{ item.destino }}{% endif %} · entregado {{ item.p.delivered_at|dt }}" aria-label="Cotejar documento del paquete {{ item.p.short_code or item.p.nombre_tercero or item.p.uuid }}">Cotejar documento</button>{% endif %}
@@ -21,6 +21,7 @@
 {%- endmacro %}
 
 <h1>Paquetes</h1>
+{% if q %}<p class="hint">Filtro de guía «{{ q }}» aplicado a pendientes, disputas abiertas y entregados de hoy.</p>{% endif %}
 <p id="aviso-camara" class="alert alerta" role="status" hidden></p>
 
 <section class="card" id="escaner-guia">

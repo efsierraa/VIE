@@ -134,8 +134,13 @@ entregar. El cotejo usa el mismo análisis del servidor: se envía el contenido 
 (por cámara, lector 2D o pegado, hasta 4096 caracteres) y el servidor calcula la firma
 canónica y la compara en tiempo constante con `firma_doc_tercero`; también exige que el
 formato re-analizado sea el mismo método registrado en la entrega (`pdf417`, `qr` o
-`mrz`) y, si el documento trae número, que coincida con `cedula_tercero`. No se descifra
-ningún QR ni se consulta a la Registraduría o Migración.
+`mrz`) y, si el documento trae número, que coincida con `cedula_tercero`. En PDF417 y
+MRZ el número sale del código; en QR el código no trae el número en claro, así que la
+interfaz pide escribirlo y el servidor lo normaliza y lo compara con `cedula_tercero`
+antes de declarar coincidencia (`requiere_numero` mientras falte). Para registros
+creados con la firma anterior del contenido crudo (PR #206), el cotejo acepta además esa
+firma legada solo si el texto presentado coincide exactamente; las firmas nuevas son
+canónicas. No se descifra ningún QR ni se consulta a la Registraduría o Migración.
 
 ```mermaid
 sequenceDiagram
@@ -172,10 +177,12 @@ sequenceDiagram
   queda fija al borde derecho.
 - **Diálogo:** identifica el paquete y el destinatario, abre con el foco en el campo
   **Número leído del documento** y acepta cámara, pegado o la ráfaga de un lector USB 2D
-  en modo teclado. Ese campo es de solo lectura y está marcado para el lector USB; el
-  capturador de portería o el de administración entrega la lectura aunque el diálogo
-  esté abierto. En los formularios normales el lector USB sigue consumiendo solo
-  PDF417/MRZ fuertes para no confundir teclas con un código.
+  en modo teclado. Ese campo es de solo lectura salvo tras leer el QR, donde se habilita
+  para escribir el número que aparece en el documento y cotejarlo; está marcado para el
+  lector USB dentro de `dialog[open][data-lector-usb-dialogo]`. El capturador de portería
+  o el de administración entrega la lectura aunque el diálogo esté abierto. En los
+  formularios normales el lector USB sigue consumiendo solo PDF417/MRZ fuertes para no
+  confundir teclas con un código.
 - **Privacidad en la respuesta:** `POST /api/packages/{uuid}/confirmar`, `/disputar` y
   `/resolver` devuelven el paquete con `para_residente=True` cuando quien llama es
   residente; no incluyen `cedula_tercero` ni `firma_doc_tercero`.

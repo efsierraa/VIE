@@ -30,9 +30,11 @@ from app.documentos import (
     analizar_codigo,
     etiqueta_metodo,
     etiqueta_tipo,
+    firma_codigo,
     firmas_coinciden,
     normalizar_documento,
     normalizar_documento_con_codigo,
+    normalizar_numero,
 )
 from app.github_issues import (
     GithubError,
@@ -140,6 +142,13 @@ def _documento_de_visita(
         return normalizar_documento_con_codigo(
             tipo=data.id_tipo, contenido=contenido, numero=data.id_number
         )
+    # Sin contenido no se acepta ninguna firma ni método de código del cliente.
+    if (data.id_firma or "").strip() or (data.id_metodo or "").strip().lower() in (
+        "pdf417",
+        "qr",
+        "mrz",
+    ):
+        raise DocumentoInvalido("Falta el contenido del código escaneado para registrar la evidencia")
     tipo, numero, metodo, firma = normalizar_documento(
         tipo=data.id_tipo,
         numero=data.id_number,
@@ -147,8 +156,6 @@ def _documento_de_visita(
         firma=data.id_firma,
         original_numero=original_numero,
     )
-    if metodo in ("pdf417", "qr", "mrz"):
-        raise DocumentoInvalido("Falta el contenido del código escaneado para registrar la evidencia")
     return tipo, numero, metodo, firma
 
 
@@ -2488,6 +2495,7 @@ class EntregarIn(BaseModel):
 class VerificarDocumentoIn(BaseModel):
     tipo: str | None = None
     contenido: str = Field(max_length=LARGO_MAXIMO_CONTENIDO)
+    numero: str | None = Field(default=None, max_length=30)
 
 
 @router.post("/packages/{package_uuid}/asignar")
@@ -2576,14 +2584,18 @@ def entregar_paquete(
                     numero=data.cedula if data else None,
                 )
             else:
+                if ((data.firma_documento if data else None) or "").strip() or (
+                    (data.metodo_documento if data else None) or ""
+                ).strip().lower() in ("pdf417", "qr", "mrz"):
+                    raise DocumentoInvalido(
+                        "Falta el contenido del código escaneado para registrar la evidencia"
+                    )
                 tipo_doc, numero_doc, metodo_doc, firma_doc = normalizar_documento(
                     tipo=data.tipo_documento if data else None,
                     numero=data.cedula if data else None,
                     metodo=data.metodo_documento if data else None,
                     firma=data.firma_documento if data else None,
                 )
-                if metodo_doc in ("pdf417", "qr", "mrz"):
-                    raise DocumentoInvalido("Falta el contenido del código escaneado para registrar la evidencia")
         except DocumentoInvalido as exc:
             raise HTTPException(400, str(exc))
         if not numero_doc:
@@ -2635,14 +2647,44 @@ def verificar_documento_paquete(
         raise HTTPException(400, str(exc))
     tipo_esperado = (pkg.tipo_doc_tercero or "CC").upper()
     tipo_ok = resultado["tipo"] == tipo_esperado
-    formato_ok = resultado["formato"] == (pkg.metodo_doc_tercero or "").strip().lower()
+    formato = resultado["formato"]
+    formato_ok = formato == (pkg.metodo_doc_tercero or "").strip().lower()
+    firma_legada = False
     firma_ok = firmas_coinciden(pkg.firma_doc_tercero, resultado["firma"])
+    if not firma_ok:
+        # Compatibilidad con firmas del contenido crudo guardadas antes de la
+        # firma canónica (PR #206): solo coinciden con el mismo texto exacto.
+        firma_legada = firmas_coinciden(pkg.firma_doc_tercero, firma_codigo(data.contenido))
+        firma_ok = firma_legada
     numero = resultado.get("numero")
+    numero_presentado = numero
     numero_ok = None
-    if numero is not None:
+    escrito = (data.numero or "").strip() if formato == "qr" else ""
+    if formato == "qr":
+        if escrito:
+            try:
+                escrito_norm = normalizar_numero(tipo_esperado, escrito)
+            except DocumentoInvalido:
+                escrito_norm = None
+            numero_presentado = escrito_norm or escrito[:30]
+            numero_ok = bool(escrito_norm) and escrito_norm == (pkg.cedula_tercero or "")
+        else:
+            numero_presentado = None
+    elif numero is not None:
         numero_ok = numero == (pkg.cedula_tercero or "")
-    coincide = bool(firma_ok and tipo_ok and formato_ok and numero_ok is not False)
-    if coincide:
+    base_ok = bool(firma_ok and tipo_ok and formato_ok)
+    requiere_numero = bool(base_ok and formato == "qr" and not escrito)
+    coincide = bool(
+        base_ok
+        and not requiere_numero
+        and (numero_ok is True if formato == "qr" else numero_ok is not False)
+    )
+    if requiere_numero:
+        mensaje = (
+            "El QR coincide con la evidencia de la entrega; escribe el número que "
+            "aparece en el documento para completar el cotejo."
+        )
+    elif coincide:
         mensaje = "El código escaneado coincide con la evidencia de la entrega."
     elif not formato_ok:
         mensaje = (
@@ -2651,10 +2693,32 @@ def verificar_documento_paquete(
         )
     elif not tipo_ok:
         mensaje = "El código escaneado es de otro tipo de documento que el registrado en la entrega."
+    elif not firma_ok:
+        mensaje = "El código escaneado no coincide con la firma guardada de la entrega."
     elif numero_ok is False:
-        mensaje = "El código escaneado corresponde a otro número de documento; no coincide con la evidencia de la entrega."
+        if formato == "qr":
+            mensaje = "El número escrito no coincide con el documento registrado en la entrega."
+        else:
+            mensaje = "El código escaneado corresponde a otro número de documento; no coincide con la evidencia de la entrega."
     else:
         mensaje = "El código escaneado NO coincide con la evidencia de la entrega."
+    if requiere_numero:
+        return {
+            "ok": True,
+            "verificable": True,
+            "coincide": False,
+            "requiere_numero": True,
+            "firma_coincide": firma_ok,
+            "firma_legada": firma_legada,
+            "tipo_coincide": tipo_ok,
+            "formato_coincide": formato_ok,
+            "numero_coincide": numero_ok,
+            "formato": formato,
+            "tipo": resultado["tipo"],
+            "numero": numero_presentado,
+            "nombre_completo": resultado.get("nombre_completo"),
+            "mensaje": mensaje,
+        }
     db.add(
         PackageDocumentCheck(
             conjunto_id=pkg.conjunto_id,
@@ -2677,20 +2741,22 @@ def verificar_documento_paquete(
     )
     db.commit()
     log.info(
-        "paquete_documento_verificado uuid=%s por=%s coincide=%s formato=%s",
-        pkg.uuid, user.username, coincide, resultado["formato"],
+        "paquete_documento_verificado uuid=%s por=%s coincide=%s formato=%s legada=%s",
+        pkg.uuid, user.username, coincide, formato, firma_legada,
     )
     return {
         "ok": True,
         "verificable": True,
         "coincide": coincide,
+        "requiere_numero": False,
         "firma_coincide": firma_ok,
+        "firma_legada": firma_legada,
         "tipo_coincide": tipo_ok,
         "formato_coincide": formato_ok,
         "numero_coincide": numero_ok,
-        "formato": resultado["formato"],
+        "formato": formato,
         "tipo": resultado["tipo"],
-        "numero": numero,
+        "numero": numero_presentado,
         "nombre_completo": resultado.get("nombre_completo"),
         "mensaje": mensaje,
     }

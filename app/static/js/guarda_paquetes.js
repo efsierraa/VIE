@@ -1016,11 +1016,6 @@ if (editPkgCard && editPkgForm) {
 }
 
 // Resolución de disputas a dos partes (lado portería/administración)
-function normalizarContextoConfirmacion(texto) {
-  const limpio = String(texto || "").replace(/\s+/g, " ").trim().slice(0, 240);
-  return limpio ? "\n\n" + limpio : "";
-}
-
 document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener("click", async () => {
   const contexto = normalizarContextoConfirmacion(btn.dataset.contexto);
   if (!confirm("¿Confirmas que la disputa quedó resuelta? El residente también debe confirmar la recepción." + contexto)) return;

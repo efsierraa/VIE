@@ -5,7 +5,6 @@
   "use strict";
 
   const dialogo = document.getElementById("dialogo-verificar-documento");
-  if (!dialogo) return;
   const resumen = document.getElementById("verificar-resumen");
   const contenedor = document.getElementById("verificar-id");
   const resultado = document.getElementById("verificar-resultado");
@@ -13,6 +12,12 @@
   const cerrarAbajo = document.getElementById("verificar-cerrar-abajo");
   const textarea = document.getElementById("verificar-contenido");
   const compararTexto = document.getElementById("verificar-comparar-texto");
+  if (
+    !dialogo || !resumen || !contenedor || !resultado ||
+    !cerrarArriba || !cerrarAbajo || !textarea || !compararTexto
+  ) {
+    return;
+  }
   const ETIQUETAS_METODO = {
     pdf417: "código de la cédula",
     qr: "QR (evidencia)",
@@ -88,7 +93,7 @@
     return texto;
   }
 
-  async function comparar(uuid, contenido) {
+  async function comparar(uuid, contenido, numero = "") {
     const valor = String(contenido || "");
     const token = ++tokenComparacion;
     if (compararTexto) compararTexto.disabled = true;
@@ -105,7 +110,7 @@
       r = await fetch("/api/packages/" + encodeURIComponent(uuid) + "/verificar-documento", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tipo: tipoStored, contenido: valor }),
+        body: JSON.stringify({ tipo: tipoStored, contenido: valor, numero: String(numero || "") }),
       });
       j = await leerRespuesta(r);
     } catch (err) {
@@ -123,14 +128,20 @@
       mostrarResultado("error", mensajeError(j));
       return;
     }
-    huboVerificacion = true;
-    uuidVerificado = uuid;
     if (j.verificable === false) {
       mostrarResultado("alerta", j.mensaje || "Esta entrega no tiene firma de código para cotejar de nuevo.");
-    } else if (j.coincide) {
-      mostrarResultado("ok", textoResultado(j));
+    } else if (j.requiere_numero) {
+      mostrarResultado("alerta", j.mensaje || "Escribe el número que aparece en el documento para completar el cotejo.");
+      const numero = contenedor.querySelector("[data-id-numero]");
+      if (numero) numero.focus({ preventScroll: true });
     } else {
-      mostrarResultado("error", textoResultado(j));
+      huboVerificacion = true;
+      uuidVerificado = uuid;
+      if (j.coincide) {
+        mostrarResultado("ok", textoResultado(j));
+      } else {
+        mostrarResultado("error", textoResultado(j));
+      }
     }
     const numeroInput = contenedor.querySelector("[data-id-numero]");
     if (numeroInput && j.numero) numeroInput.value = j.numero;
@@ -177,18 +188,18 @@
       ayuda: "Escanea el documento de quien reclamó. La app analiza el código y lo compara con la evidencia guardada; puedes usar la cámara o un lector 2D con el foco en el campo Número leído.",
       ayudaEscanear: "Escanear documento",
       modoVerificacion: true,
-      alCapturar: (captura) => comparar(uuidActual, captura.contenido),
+      alCapturar: (captura) => comparar(uuidActual, captura.contenido, captura.numero),
       alIniciarCaptura: () => {
         if (!dialogo.open) return;
         tokenComparacion += 1;
         if (compararTexto) compararTexto.disabled = true;
         mostrarResultado("alerta", "Analizando el documento presentado…");
       },
-      alErrorCaptura: (mensaje) => {
+      alErrorLectura: (mensaje) => {
         if (!dialogo.open) return;
         tokenComparacion += 1;
         if (compararTexto) compararTexto.disabled = false;
-        mostrarResultado("error", mensaje || "No se pudo analizar el código. Inténtalo de nuevo.");
+        mostrarResultado("error", "Lectura del documento: " + (mensaje || "no se pudo leer el código. Inténtalo de nuevo."));
       },
       alResetCaptura: () => {
         if (!dialogo.open) return;
@@ -246,7 +257,7 @@
   // diálogo de cotejo instala su propio capturador para aceptar la ráfaga del
   // lector 2D cuando el foco está en Número.
   function instalarLectorUsb() {
-    if (!window.LectorUSB || document.querySelector("[data-destino-lector]")) return;
+    if (!window.LectorUSB || LectorUSB.tieneCapturador(document)) return;
     try {
       capturadorUsbCotejo = LectorUSB.crearCapturador({
         alEscanear: (texto) => {
@@ -261,9 +272,9 @@
     }
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", instalarLectorUsb, { once: true });
-  } else {
+  if (document.readyState === "complete") {
     instalarLectorUsb();
+  } else {
+    document.addEventListener("DOMContentLoaded", instalarLectorUsb, { once: true });
   }
 })();

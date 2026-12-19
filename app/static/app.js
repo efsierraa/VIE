@@ -17,6 +17,12 @@ async function leerJson(r) {
 // Misma frase cuando falla la red, para que el copy no se separe entre páginas.
 const AVISO_SIN_CONEXION = "Revisa tu conexión e inténtalo de nuevo.";
 
+// Contexto breve para los confirm de disputas: una línea, sin saltos ni exceso.
+function normalizarContextoConfirmacion(texto) {
+  const limpio = String(texto || "").replace(/\s+/g, " ").trim().slice(0, 240);
+  return limpio ? "\n\n" + limpio : "";
+}
+
 // --- Rol de visitante: «Otro» muestra un campo de texto obligatorio ---
 function sincronizarRolVisitante(select, campoOtro) {
   if (!select || !campoOtro) return;

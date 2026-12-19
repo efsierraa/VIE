@@ -1236,19 +1236,35 @@ def test_entrega_y_verificacion_con_qr_y_mrz(client):
     entregado = r.json()["package"]
     assert entregado["metodo_doc_tercero"] == "qr"
     assert entregado["firma_doc_tercero"] == analizar_codigo("CC", qr)["firma"]
+    # El QR no trae el número en claro: sin número no se declara coincidencia.
     r = client.post(
         f"/api/packages/{pkg['uuid']}/verificar-documento",
         json={"tipo": "CC", "contenido": qr},
     )
-    assert r.status_code == 200 and r.json()["coincide"] is True
+    assert r.status_code == 200
+    j = r.json()
+    assert j["requiere_numero"] is True and j["coincide"] is False
+    assert j["numero_coincide"] is None and j["firma_coincide"] is True
     r = client.post(
         f"/api/packages/{pkg['uuid']}/verificar-documento",
-        json={"tipo": "CC", "contenido": "https://example.invalid/qr-otro-" + "z" * 64},
+        json={"tipo": "CC", "contenido": qr, "numero": "1020304050"},
+    )
+    assert r.status_code == 200 and r.json()["coincide"] is True
+    assert r.json()["numero_coincide"] is True
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": qr, "numero": "999999"},
+    )
+    assert r.status_code == 200 and r.json()["coincide"] is False
+    assert r.json()["numero_coincide"] is False
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": "https://example.invalid/qr-otro-" + "z" * 64, "numero": "1020304050"},
     )
     assert r.status_code == 200 and r.json()["coincide"] is False
     r = client.post(
         f"/api/packages/{pkg['uuid']}/verificar-documento",
-        json={"tipo": "CE", "contenido": qr},
+        json={"tipo": "CE", "contenido": qr, "numero": "1020304050"},
     )
     assert r.status_code == 200 and r.json()["coincide"] is False
     assert r.json()["tipo_coincide"] is False
@@ -1377,3 +1393,25 @@ def test_verificar_documento_valida_largo_y_formato(client):
     j = r.json()
     assert j["formato_coincide"] is False and j["coincide"] is False
     assert "otro formato" in j["mensaje"].lower()
+
+
+def test_verificar_documento_acepta_firma_legada_del_contenido_crudo(client):
+    from app.documentos import firma_codigo
+    from app.database import SessionLocal
+    from app.models import Package
+
+    login(client, "guarda1")
+    pkg = _crear_tercero(client, descripcion="QA firma legada")
+    assert _entregar_pdf(client, pkg["uuid"]).status_code == 200
+    with SessionLocal() as db:
+        fila = db.query(Package).filter(Package.uuid == pkg["uuid"]).first()
+        fila.firma_doc_tercero = firma_codigo(_pdf417_texto())
+        db.commit()
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": _pdf417_texto()},
+    )
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["coincide"] is True and j["firma_legada"] is True
+    assert j["firma_coincide"] is True

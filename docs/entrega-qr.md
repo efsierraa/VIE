@@ -68,7 +68,9 @@ el número y, si se recibió por código, la firma HMAC del PDF417, del QR o de 
 Ante una disputa, portería o administración pueden volver a escanear o pegar el
 documento de quien reclamó y la app lo analiza en el servidor y lo compara con esa
 firma; el resultado queda en `package_document_checks` (append-only) con quién, cuándo,
-formato y si coincidió. El residente ve el resultado sin el número ni la firma. El
+formato y si coincidió. Como el QR no trae el número en claro, al cotejarlo la interfaz
+pide escribir el número del documento y el servidor lo compara con el registrado antes de
+declarar coincidencia. El residente ve el resultado sin el número ni la firma. El
 cotejo no valida la identidad ni consulta a la Registraduría o Migración. Si el
 documento se digitó a mano no hay firma que comparar; la interfaz lo explica y no ofrece
 el botón. Detalle en [docs/documentos-identidad.md](documentos-identidad.md#cotejo-posterior-y-disputas).

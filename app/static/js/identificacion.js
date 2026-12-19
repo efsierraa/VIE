@@ -49,6 +49,9 @@
     pistaQr: "El QR no trae número en claro",
     capturado: "Código capturado. Comparando con la evidencia…",
     lecturaCorta: "La lectura es demasiado corta para un documento. Escanea o pega el código completo.",
+    qrLeido: "QR capturado. Escribe el número que aparece en el documento para cotejarlo con la evidencia.",
+    qrEscribiendo: "Número escrito. Cotejando con la evidencia…",
+    qrSinNumero: "Escribe el número que aparece en el documento para cotejar el QR.",
   };
 
   let secuencia = 0;
@@ -187,7 +190,9 @@
 
   function numeroEditable(inst) {
     const tipo = tipoActual(inst);
-    if (inst.opciones.modoVerificacion) return false;
+    if (inst.opciones.modoVerificacion) {
+      return inst.estado.metodo === "qr" && Boolean(inst.estado.firma);
+    }
     if (tipo === "PAS") return true;
     return inst.modo === "manual" || (Boolean(inst.estado.firma) && inst.estado.metodo === "qr");
   }
@@ -232,7 +237,15 @@
     actualizarInterfaz(inst);
   }
 
+  function cancelarProgramacionQr(inst) {
+    if (inst.temporizadorQr) {
+      clearTimeout(inst.temporizadorQr);
+      inst.temporizadorQr = null;
+    }
+  }
+
   function reiniciarCapturaVerificacion(inst) {
+    cancelarProgramacionQr(inst);
     inst.tokenAnalisis += 1;
     inst.analizando = false;
     inst.estado.firma = "";
@@ -341,13 +354,49 @@
     }
   }
 
-  function aplicarLectura(inst, datos, contenido = "") {
+  function emitirCapturaVerificacion(inst, token) {
+    if (typeof inst.opciones.alCapturar !== "function") return;
+    const captura = {
+      tipo: tipoActual(inst),
+      numero: inst.estado.numero || "",
+      metodo: inst.estado.metodo,
+      firma: inst.estado.firma,
+      formato: inst.estado.metodo,
+      contenido: inst.estado.contenido,
+    };
+    Promise.resolve()
+      .then(() => {
+        if (inst.destruido || token !== inst.tokenAnalisis) return;
+        return inst.opciones.alCapturar(captura);
+      })
+      .catch((err) => console.error("captura para verificación:", err));
+  }
+
+  function programarComparacionQr(inst) {
+    cancelarProgramacionQr(inst);
+    const token = inst.tokenAnalisis;
+    inst.temporizadorQr = setTimeout(() => {
+      inst.temporizadorQr = null;
+      if (
+        inst.destruido ||
+        token !== inst.tokenAnalisis ||
+        inst.estado.metodo !== "qr" ||
+        !inst.estado.firma ||
+        !inst.estado.numero
+      ) {
+        return;
+      }
+      emitirCapturaVerificacion(inst, token);
+    }, 350);
+  }
+
+  function aplicarLectura(inst, datos, contenido = "", token = null) {
     const formato = datos.formato;
     const formatosValidos = ["pdf417", "mrz", "qr"];
     if (!formatosValidos.includes(formato)) {
       const mensaje = "El código leído no es un documento válido para cotejar.";
       marcarEstado(inst, mensaje, "error");
-      if (inst.opciones.modoVerificacion) notificarEvento(inst, "alErrorCaptura", mensaje);
+      notificarEvento(inst, "alErrorLectura", mensaje);
       return;
     }
     if (datos.tipo && TEXTOS[datos.tipo] && datos.tipo !== tipoActual(inst)) {
@@ -361,29 +410,27 @@
         inst.estado.numero = "";
         inst.numeroInput.value = "";
         inst.estado.metodo = "qr";
-      } else {
-        inst.estado.numero = datos.numero || "";
-        inst.estado.metodo = formato;
-        inst.numeroInput.value = inst.estado.numero;
+        inst.modo = "codigo";
+        actualizarOcultos(inst);
+        inst.contenedor.dataset.metodo = formato;
+        marcarEstado(inst, TEXTOS_VERIFICACION.qrLeido, "aviso");
+        actualizarInterfaz(inst);
+        inst.numeroInput.focus({ preventScroll: true });
+        // Se compara enseguida firma, tipo y formato; si todo coincide, el
+        // servidor responde requiere_numero y el campo habilitado pide escribir
+        // el número para completar el cotejo.
+        emitirCapturaVerificacion(inst, token);
+        return;
       }
+      inst.estado.numero = datos.numero || "";
+      inst.estado.metodo = formato;
+      inst.numeroInput.value = inst.estado.numero;
       inst.modo = "codigo";
       actualizarOcultos(inst);
       inst.contenedor.dataset.metodo = formato;
       marcarEstado(inst, TEXTOS_VERIFICACION.capturado, "");
       actualizarInterfaz(inst);
-      if (typeof inst.opciones.alCapturar === "function") {
-        const captura = {
-          tipo: tipoActual(inst),
-          numero: inst.estado.numero || "",
-          metodo: inst.estado.metodo,
-          firma: inst.estado.firma,
-          formato,
-          contenido: inst.estado.contenido,
-        };
-        Promise.resolve()
-          .then(() => inst.opciones.alCapturar(captura))
-          .catch((err) => console.error("captura para verificación:", err));
-      }
+      emitirCapturaVerificacion(inst, token);
       return;
     }
     if (formato === "pdf417" || formato === "mrz") {
@@ -429,6 +476,7 @@
       marcarEstado(inst, "Ya hay un código en análisis; espera un momento.", "aviso");
       return false;
     }
+    cancelarProgramacionQr(inst);
     inst.analizando = true;
     const token = ++inst.tokenAnalisis;
     if (inst.opciones.modoVerificacion) notificarEvento(inst, "alIniciarCaptura");
@@ -446,17 +494,17 @@
       if (!r.ok || !j.ok) {
         const mensaje = mensajeError(j);
         marcarEstado(inst, mensaje, "error");
-        if (inst.opciones.modoVerificacion) notificarEvento(inst, "alErrorCaptura", mensaje);
+        if (inst.opciones.modoVerificacion) notificarEvento(inst, "alErrorLectura", mensaje);
         return false;
       }
-      aplicarLectura(inst, j, contenido);
+      aplicarLectura(inst, j, contenido, token);
       return true;
     } catch (err) {
       if (token !== inst.tokenAnalisis || inst.destruido) return false;
       console.error("analizar documento:", err);
       const mensaje = "No se pudo analizar el código. Revisa tu conexión o digita el número.";
       marcarEstado(inst, mensaje, "error");
-      if (inst.opciones.modoVerificacion) notificarEvento(inst, "alErrorCaptura", mensaje);
+      if (inst.opciones.modoVerificacion) notificarEvento(inst, "alErrorLectura", mensaje);
       return false;
     } finally {
       if (token === inst.tokenAnalisis) inst.analizando = false;
@@ -664,6 +712,7 @@
       procesandoEscaneo: false,
       analizando: false,
       tokenAnalisis: 0,
+      temporizadorQr: null,
       destruido: false,
     };
 
@@ -705,6 +754,19 @@
 
     numeroInput.addEventListener("input", () => {
       const valor = numeroInput.value.trim();
+      if (inst.opciones.modoVerificacion) {
+        if (inst.estado.metodo !== "qr" || !inst.estado.firma) return;
+        inst.estado.numero = valor;
+        actualizarOcultos(inst);
+        cancelarProgramacionQr(inst);
+        if (!valor) {
+          marcarEstado(inst, TEXTOS_VERIFICACION.qrSinNumero, "aviso");
+          return;
+        }
+        marcarEstado(inst, TEXTOS_VERIFICACION.qrEscribiendo, "");
+        programarComparacionQr(inst);
+        return;
+      }
       inst.estado.numero = valor;
       if (inst.estado.firma && inst.estado.metodo === "qr") {
         actualizarOcultos(inst);
@@ -893,6 +955,7 @@
     const inst = instanciaDe(raiz);
     if (!inst) return;
     if (ultimoEnfocado === inst) ultimoEnfocado = null;
+    cancelarProgramacionQr(inst);
     inst.tokenAnalisis += 1;
     inst.analizando = false;
     if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
@@ -955,7 +1018,7 @@
     if (inst.opciones.modoVerificacion) {
       if (valor.trim().length < 16) {
         marcarEstado(inst, TEXTOS_VERIFICACION.lecturaCorta, "error");
-        notificarEvento(inst, "alErrorCaptura", TEXTOS_VERIFICACION.lecturaCorta);
+        notificarEvento(inst, "alErrorLectura", TEXTOS_VERIFICACION.lecturaCorta);
         return true;
       }
     } else if (!esCodigoDocumentoFuerte(valor)) {
@@ -976,6 +1039,7 @@
       inst = contenedor ? instancias.get(contenedor) : null;
     }
     if (!inst) return;
+    cancelarProgramacionQr(inst);
     inst.destruido = true;
     inst.tokenAnalisis += 1;
     inst.analizando = false;
