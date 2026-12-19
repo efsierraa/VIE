@@ -311,8 +311,13 @@ if (editCard && editForm) {
   }));
   editForm.addEventListener("submit", async e => {
     e.preventDefault();
-    const docEdit = Identificacion.leer(editForm);
-    if (!docEdit) return;
+    const docEdit = window.Identificacion
+      ? Identificacion.leer(editForm)
+      : {numero: document.getElementById("edit-v-id").value, tipo: "CC", metodo: "", firma: ""};
+    if (!docEdit) {
+      alert("No se pudo leer el formulario de identificación.");
+      return;
+    }
     let r;
     let j;
     try {

@@ -1906,12 +1906,18 @@ function renderPaquete(j, box, token) {
 }
 
 function etiquetaTipoDocumento(tipo) {
+  if (window.Identificacion && typeof Identificacion.etiquetaTipo === "function") {
+    return Identificacion.etiquetaTipo(tipo);
+  }
   if (tipo === "CE") return "C.E.";
   if (tipo === "PAS") return "Pasaporte";
   return "C.C.";
 }
 
 function textoMetodoDocumento(metodo) {
+  if (window.Identificacion && typeof Identificacion.etiquetaMetodo === "function") {
+    return Identificacion.etiquetaMetodo(metodo);
+  }
   if (metodo === "pdf417") return "código de la cédula";
   if (metodo === "qr") return "QR como evidencia";
   if (metodo === "mrz") return "franja del documento";

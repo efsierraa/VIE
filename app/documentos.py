@@ -432,7 +432,11 @@ def _mrz_td1(compacto: str) -> dict | None:
     if not nacimiento or not vencimiento:
         return None
     # En la cédula digital el NUIP (10 dígitos) viaja en los datos opcionales
-    # de la línea 2; el campo de número de la línea 1 solo trae 9 posiciones.
+    # de la línea 2; el campo de número de la línea 1 solo trae 9 posiciones y
+    # su dígito de control no cubre ese NUIP opcional. El número devuelto desde
+    # los datos opcionales es evidencia de lectura, no pasa por el dígito de
+    # control de la línea 1; el dígito compuesto tampoco se exige porque el
+    # emisor colombiano no sigue siempre el cálculo estándar.
     opcional = l2[18:29].replace("<", "")
     digitos_opcionales = re.sub(r"\D", "", opcional)
     numero = campo_numero.lstrip("0") or campo_numero
@@ -531,10 +535,8 @@ def parse_mrz(texto: str) -> dict | None:
 
 def _parece_mrz(texto: str) -> bool:
     compacto = re.sub(r"[^A-Z0-9<]", "", texto.upper())
-    if "<<" in compacto:
-        return True
-    # Un texto cualquiera que empiece por dos letras y un país (por ejemplo
-    # «CEDULA-QR-…») no es una MRZ: se exige el prefijo de documento y largo.
+    # Ser MRZ exige largo de documento y prefijo de tipo + país; un QR opaco
+    # que contenga «<<» por casualidad no debe rechazarse como MRZ inválida.
     return len(compacto) >= 60 and bool(re.match(r"^(?:ID|I<|IC|AC|P<)[A-Z]{3}", compacto))
 
 

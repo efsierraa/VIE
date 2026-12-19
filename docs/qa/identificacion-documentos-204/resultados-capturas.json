@@ -1,5 +1,11 @@
 {
-  "modo": "despues",
+  "modo": "todo",
+  "antes": {
+    "paginas": {
+      "guarda_manual_overflow_390": 0,
+      "paquetes_reclamo_overflow_390": 0
+    }
+  },
   "despues": {
     "paginas": {
       "guarda_manual_overflow_390": 0,

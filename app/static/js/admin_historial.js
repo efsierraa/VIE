@@ -60,8 +60,13 @@ const editVForm = document.getElementById("edit-visita-form");
 if (editVForm) {
   editVForm.addEventListener("submit", async e => {
     e.preventDefault();
-    const docEdit = Identificacion.leer(editVForm);
-    if (!docEdit) return;
+    const docEdit = window.Identificacion
+      ? Identificacion.leer(editVForm)
+      : {numero: document.getElementById("edit-v-id").value, tipo: "CC", metodo: "", firma: ""};
+    if (!docEdit) {
+      alert("No se pudo leer el formulario de identificación.");
+      return;
+    }
     const r = await fetch("/api/visits/" + editVForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
       visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
       visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),

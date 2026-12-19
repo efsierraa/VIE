@@ -20,6 +20,7 @@
     qr: "QR (evidencia)",
     mrz: "franja del documento",
   };
+  const ETIQUETAS_TIPO_CORTAS = { CC: "C.C.", CE: "C.E.", PAS: "Pasaporte" };
 
   const TEXTOS = {
     CC: {
@@ -242,6 +243,18 @@
     return Promise.resolve();
   }
 
+  function evaluarCoincidencia(inst, esperadoTexto, leido, lugar) {
+    const resultado = compararNombres(esperadoTexto, leido);
+    inst.contenedor.dataset.coincide = resultado === "completa" ? "si" : (resultado === "parcial" ? "parcial" : "no");
+    if (resultado === "completa") {
+      marcarCotejo(inst, "Los nombres coinciden con " + lugar + ".", "ok");
+    } else if (resultado === "parcial") {
+      marcarCotejo(inst, "Coincidencia parcial de nombres: compara el documento con " + lugar + " (" + leido + ").", "aviso");
+    } else {
+      marcarCotejo(inst, "Los nombres NO coinciden con " + lugar + ": revisa el documento. El documento dice: " + leido + ".", "error");
+    }
+  }
+
   function compararYCotejar(inst, datos) {
     const nombres = (datos.nombres || "").trim();
     const apellidos = (datos.apellidos || "").trim();
@@ -257,11 +270,7 @@
         marcarCotejo(inst, "El documento trae: " + leido + ".", "");
         return;
       }
-      const resultado = compararNombres(esperadoTexto, leido);
-      inst.contenedor.dataset.coincide = resultado === "completa" ? "si" : (resultado === "parcial" ? "parcial" : "no");
-      if (resultado === "completa") marcarCotejo(inst, "Los nombres coinciden con la etiqueta.", "ok");
-      else if (resultado === "parcial") marcarCotejo(inst, "Coincidencia parcial de nombres: compara la cédula con la etiqueta (" + leido + ").", "aviso");
-      else marcarCotejo(inst, "Los nombres NO coinciden con la etiqueta: revisa la cédula. El documento dice: " + leido + ".", "error");
+      evaluarCoincidencia(inst, esperadoTexto, leido, "la etiqueta");
       return;
     }
     const campoNombres = inst.opciones.nombresId ? document.getElementById(inst.opciones.nombresId) : null;
@@ -276,11 +285,7 @@
       return;
     }
     const actual = [campoNombres ? campoNombres.value : "", campoApellidos ? campoApellidos.value : ""].join(" ");
-    const resultado = compararNombres(actual, leido);
-    inst.contenedor.dataset.coincide = resultado === "completa" ? "si" : (resultado === "parcial" ? "parcial" : "no");
-    if (resultado === "completa") marcarCotejo(inst, "Los nombres coinciden con los escritos en el formulario.", "ok");
-    else if (resultado === "parcial") marcarCotejo(inst, "Coincidencia parcial de nombres: compara el documento con el formulario (" + leido + ").", "aviso");
-    else marcarCotejo(inst, "Los nombres NO coinciden con los del formulario: revisa el documento. El documento dice: " + leido + ".", "error");
+    evaluarCoincidencia(inst, actual, leido, "el formulario");
   }
 
   function avisoQrSinNombres(inst) {
@@ -387,17 +392,16 @@
     marcarEstado(inst, "Apunta al código del reverso del documento…", "");
     try {
       await cargarHtml5Qrcode();
-      if (generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
+      if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
         if (generacion === inst.generacionCamara) detenerCamara(inst);
         return;
       }
-      const formatos = window.Html5QrcodeSupportedFormats || {};
-      const soportados = [formatos.QR_CODE ?? 0, formatos.PDF_417 ?? 11];
-      const lector = new window.Html5Qrcode(inst.reader.id, {
-        formatsToSupport: soportados,
-        verbose: false,
-        useBarCodeDetectorIfSupported: true,
-      });
+      const formatos = window.Html5QrcodeSupportedFormats;
+      const opcionesLector = { verbose: false, useBarCodeDetectorIfSupported: true };
+      if (formatos && typeof formatos.QR_CODE === "number" && typeof formatos.PDF_417 === "number") {
+        opcionesLector.formatsToSupport = [formatos.QR_CODE, formatos.PDF_417];
+      }
+      const lector = new window.Html5Qrcode(inst.reader.id, opcionesLector);
       inst.escaner = lector;
       const id = camaraGuardada();
       const opcionesVideo = id ? { deviceId: { exact: id } } : { facingMode: "environment" };
@@ -410,10 +414,12 @@
         qrbox,
         videoConstraints: { ...opcionesVideo, width: { ideal: 1920 }, height: { ideal: 1080 } },
       };
+      let respaldoAutomatico = false;
       try {
         await lector.start(opcionesVideo, configuracion, (texto) => alLeerCodigo(inst, lector, texto), () => {});
       } catch (err) {
         if (!id) throw err;
+        respaldoAutomatico = true;
         const alterna = { facingMode: "environment" };
         await lector.start(
           alterna,
@@ -422,11 +428,15 @@
           () => {}
         );
       }
-      if (generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
+      if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
         try { await lector.stop(); } catch (err) { /* ya detenido */ }
         try { lector.clear(); } catch (err) { /* nodo ya retirado */ }
         if (generacion === inst.generacionCamara) detenerCamara(inst);
         return;
+      }
+      if (respaldoAutomatico) {
+        try { localStorage.removeItem(CLAVE_CAMARA); } catch (err) { /* sin almacenamiento */ }
+        marcarEstado(inst, "La cámara guardada no está disponible. Se usó la cámara automática. Apunta al código del reverso del documento…", "aviso");
       }
       actualizarInterfaz(inst);
     } catch (err) {
@@ -833,6 +843,14 @@
     return ultimoEnfocado && ultimoEnfocado.contenedor.isConnected ? ultimoEnfocado : null;
   }
 
+  function etiquetaTipo(tipo) {
+    return ETIQUETAS_TIPO_CORTAS[String(tipo || "CC").toUpperCase()] || ETIQUETAS_TIPO_CORTAS.CC;
+  }
+
+  function etiquetaMetodo(metodo) {
+    return ETIQUETAS_METODO[String(metodo || "").trim().toLowerCase()] || "digitado a mano";
+  }
+
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", inicializar);
@@ -851,6 +869,8 @@
     destruir,
     recibirLectura,
     instanciaEnfocada,
+    etiquetaTipo,
+    etiquetaMetodo,
     tipos: TIPOS.slice(),
   };
 })();

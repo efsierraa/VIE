@@ -705,3 +705,54 @@ def test_entrega_tercero_revalida_numero_contra_el_tipo(client):
     )
     assert r.status_code == 400
     assert "pasaporte" in r.json()["detail"].lower()
+
+
+def test_qr_opaco_con_doble_menor_no_se_toma_por_mrz_invalida():
+    texto = "https://example.invalid/qr-opaco?" + "<<" + "A" * 60
+    datos = analizar_codigo("CC", texto)
+    assert datos["formato"] == "qr"
+    assert datos["numero"] is None
+
+
+def test_editar_visita_legada_con_numero_invalido_conserva_registro(client):
+    from app.database import SessionLocal
+    from app.models import Visit
+
+    login(client, "guarda1")
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Legado",
+            "visitor_apellidos": "Invalido",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1234567",
+        },
+    )
+    v = r.json()["visit"]
+    with SessionLocal() as db:
+        fila = db.query(Visit).filter(Visit.uuid == v["uuid"]).first()
+        fila.id_number = "LEG-ABC"  # valor histórico que hoy no cumple el formato
+        db.commit()
+    login(client, "admin1")
+    r = client.patch(
+        f"/api/visits/{v['uuid']}/editar",
+        json={
+            "visitor_nombres": "Legado",
+            "visitor_apellidos": "Invalido",
+            "subject": "asunto nuevo",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "LEG-ABC",
+            "id_tipo": "CC",
+            "id_metodo": "manual",
+            "id_firma": "",
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["visit"]["id_number"] == "LEG-ABC"

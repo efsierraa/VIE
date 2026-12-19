@@ -320,7 +320,7 @@ def paquetes_con_nombres(db: Session, pkgs: list[Package], conjunto_id: int) -> 
                 "destinatario": (p.nombre_tercero or "—") if p.tercero else (residente.nombre_completo if residente else "—"),
                 "cedula": p.cedula_tercero or "",
                 "documento": etiqueta_documento(p.tipo_doc_tercero, p.cedula_tercero),
-                "tipo_doc": p.tipo_doc_tercero or "CC",
+                "tipo_doc": (p.tipo_doc_tercero or "CC") if p.cedula_tercero else "",
                 "metodo_doc": p.metodo_doc_tercero or "",
                 "celular": (p.tercero_celular or "") if p.tercero else (residente.celular if residente else ""),
                 "destino": destino,
