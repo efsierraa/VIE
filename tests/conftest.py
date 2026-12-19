@@ -12,6 +12,10 @@ if _url_pruebas:
         raise RuntimeError(
             "VIE_TEST_DATABASE_URL debe apuntar a una base de pruebas cuyo nombre contenga 'test'"
         )
+    if os.environ.get("VIE_TEST_DB_RESET") != "1":
+        raise RuntimeError(
+            "Define VIE_TEST_DB_RESET=1 para confirmar que la suite puede borrar el esquema de esa base"
+        )
     os.environ["VIE_DATABASE_URL"] = _url_pruebas
 else:
     os.environ["VIE_DATABASE_URL"] = "sqlite:///./test_vie.db"
@@ -82,6 +86,8 @@ def database():
     db.commit()
     db.close()
     yield
+    if engine.dialect.name != "sqlite":
+        Base.metadata.drop_all(engine)
     engine.dispose()
     if engine.dialect.name == "sqlite" and os.path.exists(DB_FILE):
         os.remove(DB_FILE)
