@@ -64,7 +64,7 @@ Pulsa **Guardar correo** y después **Probar conexión**. La prueba abre una con
 - Si el maestro está apagado o no hay SMTP, el correo figura apagado y no se envía.
 - El correo no cobra por mensaje desde la app, pero el proveedor SMTP puede aplicar límites o cobros según su plan.
 
-La configuración SMTP es global para toda la instalación. Cada administrador de conjunto puede apagar el correo de su conjunto en `/admin`.
+La configuración SMTP es global para toda la plataforma. Cada administrador de conjunto puede apagar el correo de su conjunto en `/admin`.
 
 ### Requisitos del proveedor y de red
 
@@ -85,7 +85,7 @@ El servidor donde corre la app necesita abrir conexiones salientes a los puertos
 
 Gmail limita el envío a alrededor de 500 destinatarios por día en cuentas gratuitas ([límites de Gmail](https://support.google.com/mail/answer/22839)). Si el remitente no es la cuenta autenticada ni un alias verificado, Gmail lo reescribe. Las cuentas de Google Workspace ya no aceptan usuario y contraseña en apps de terceros: exigen OAuth 2.0, que VIE no implementa.
 
-**Alternativas en Render gratuito:** subir el servicio a un plan pagado y conservar Gmail u otro SMTP; o usar un proveedor con API HTTPS en el puerto 443 (Resend, Brevo), que exige agregar esa integración al código porque VIE solo envía por SMTP. Para comprobar solo las credenciales, `Probar conexión` funciona desde una instalación local, donde los puertos SMTP no están bloqueados.
+**Alternativas en Render gratuito:** subir el servicio a un plan pagado y conservar Gmail u otro SMTP; o usar un proveedor con API HTTPS en el puerto 443 (Resend, Brevo), que exige agregar esa integración al código porque VIE solo envía por SMTP. Para comprobar solo las credenciales, `Probar conexión` funciona desde una instancia local de VIE, donde los puertos SMTP no están bloqueados.
 
 ## Paso 3 — WhatsApp con Twilio
 
@@ -120,7 +120,7 @@ La plantilla se crea y aprueba en Twilio/Meta fuera de VIE. En VIE solo se guard
 
 Por ejemplo, una plantilla de invitación puede decir: «Hola, tu cuenta {{3}} en {{1}} (código {{2}}) está lista. Define tu clave en {{4}}; vence en {{5}}». El texto exacto lo define la plantilla aprobada; VIE solo sustituye las variables.
 
-- El interruptor maestro **Activar WhatsApp en la instalación** nace apagado y se habilita cuando las credenciales están configuradas; en producción también deben estar los dos SID de plantilla.
+- El interruptor maestro **Activar WhatsApp para toda la plataforma** nace apagado y se habilita cuando las credenciales están configuradas; en producción también deben estar los dos SID de plantilla.
 - Cada mensaje enviado se cobra en la cuenta de Twilio. Meta puede cobrar por conversación o plantilla según el país y la categoría.
 - Los interruptores de WhatsApp por conjunto nacen apagados. Apagar el maestro o el interruptor del conjunto evita nuevos intentos.
 

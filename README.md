@@ -330,8 +330,9 @@ en [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-r
 
 ## Organizaciones y conjuntos
 
-Una instalación puede servir a varias organizaciones, y cada organización tiene uno o
-varios **conjuntos**. La frontera de datos es el conjunto.
+Una instalación —un despliegue de VIE que corre en un servidor— puede servir a varias
+organizaciones, y cada organización tiene uno o varios **conjuntos**. La frontera de datos
+es el conjunto.
 
 ```mermaid
 flowchart TD
@@ -351,6 +352,7 @@ flowchart TD
 | **Torre / Edificio** | La etiqueta interna de una torre dentro del conjunto, guardada en el campo `tower`. No es el sitio ni una frontera de datos. |
 | **Portería** | La operación de acceso de un conjunto: el guarda valida ingresos, entrega paquetes y atiende residentes. Cada conjunto tiene la suya y sus propias cuentas. |
 | **Empresa de seguridad** | Un tipo de organización: la que aporta el personal de vigilancia. No es una entidad ni un rol del modelo; las cuentas de guarda pertenecen al conjunto, no a la empresa. |
+| **Instalación** | El despliegue de VIE que corre en un servidor y sirve a una o varias organizaciones. Los interruptores maestros «para toda la plataforma» aplican a la instalación completa. |
 | **Plataforma** | La superadministración de la instalación: crea organizaciones, conjuntos y administradores, y no ve los datos operativos. Se entra con el código reservado `plataforma`. |
 
 Una organización no tiene que ser una empresa de seguridad: también puede ser una
