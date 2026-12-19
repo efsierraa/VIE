@@ -66,6 +66,27 @@ Pulsa **Guardar correo** y después **Probar conexión**. La prueba abre una con
 
 La configuración SMTP es global para toda la instalación. Cada administrador de conjunto puede apagar el correo de su conjunto en `/admin`.
 
+### Requisitos del proveedor y de red
+
+El servidor donde corre la app necesita abrir conexiones salientes a los puertos SMTP del proveedor.
+
+**Render gratuito.** Los servicios web gratuitos bloquean la salida a los puertos `25`, `465` y `587` desde el 26 de septiembre de 2025. `Probar conexión` falla con `OSError: error de red` aunque el usuario y la contraseña sean correctos. Los planes pagados permiten `465` y `587`; el puerto `25` está bloqueado en todos los servicios ([Outbound Connection Limits](https://render.com/docs/outbound-connections)).
+
+**Gmail gratis.** Una cuenta personal de Gmail sirve como SMTP sin costo, con verificación en dos pasos activa y una contraseña de aplicación de 16 caracteres creada en <https://myaccount.google.com/apppasswords>. No sirve la contraseña normal de la cuenta.
+
+| Campo | Valor |
+|---|---|
+| Servidor | `smtp.gmail.com` |
+| Puerto | `587` |
+| Usuario | La dirección completa de Gmail |
+| Contraseña | Contraseña de aplicación de 16 caracteres, sin espacios |
+| Remitente | La misma dirección del usuario, o un alias verificado en Gmail |
+| Usar STARTTLS | Activado |
+
+Gmail limita el envío a alrededor de 500 destinatarios por día en cuentas gratuitas ([límites de Gmail](https://support.google.com/mail/answer/22839)). Si el remitente no es la cuenta autenticada ni un alias verificado, Gmail lo reescribe. Las cuentas de Google Workspace ya no aceptan usuario y contraseña en apps de terceros: exigen OAuth 2.0, que VIE no implementa.
+
+**Alternativas en Render gratuito:** subir el servicio a un plan pagado y conservar Gmail u otro SMTP; o usar un proveedor con API HTTPS en el puerto 443 (Resend, Brevo), que exige agregar esa integración al código porque VIE solo envía por SMTP. Para comprobar solo las credenciales, `Probar conexión` funciona desde una instalación local, donde los puertos SMTP no están bloqueados.
+
 ## Paso 3 — WhatsApp con Twilio
 
 En **WhatsApp (Twilio)** completa:
@@ -158,7 +179,7 @@ Antes de existir este panel, SMTP y Twilio se configuraban con `VIE_SMTP_*` y `V
 ## Diagnóstico
 
 1. **No se envía ninguna invitación automáticamente:** el estado del intento dice `sin_url` cuando no hay ninguna URL pública HTTPS utilizable (sin URL guardada, sin `RENDER_EXTERNAL_URL` y con la app abierta por HTTP), o `no_configurado`/`error` cuando faltan canales o fallan. Revisa la URL guardada, `RENDER_EXTERNAL_URL` o que la app se abra por HTTPS, además del canal encendido en `/admin`, el interruptor maestro y las credenciales configuradas. El panel muestra el motivo en el estado del intento y siempre deja el enlace manual.
-2. **Correo no configurado:** guarda SMTP y pulsa **Probar conexión**. Revisa host, puerto, TLS, usuario y remitente autorizado.
+2. **Correo no configurado:** guarda SMTP y pulsa **Probar conexión**. Revisa host, puerto, TLS, usuario y remitente autorizado. Si en Render la prueba devuelve `OSError: error de red`, revisa el plan del servicio: el plan gratuito bloquea los puertos `25`, `465` y `587` (ver [Requisitos del proveedor y de red](#requisitos-del-proveedor-y-de-red)).
 3. **WhatsApp no configurado o falla:** revisa SID, token, remitente `whatsapp:+...`, modo y plantillas. En producción sin plantilla aprobada no se llama a Twilio.
 4. **Twilio responde 401/403:** credenciales incorrectas o permisos insuficientes. **404:** remitente o cuenta no disponible. **Error de red:** revisa salida a `api.twilio.com`.
 5. **Envío real falló pero el otro canal sigue:** es el comportamiento esperado; cada canal registra su propio estado.
