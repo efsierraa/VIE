@@ -114,15 +114,17 @@ disputa. Detalle en [docs/codigos-generados.md](docs/codigos-generados.md).
 **Lector USB de códigos de barras**: en `/guarda` y `/guarda/paquetes`, un lector USB en
 modo teclado (USB-KB) es el método predeterminado para leer códigos de barras. El lector
 de referencia es el **SAT LD101R PLUS 1D láser USB**, que de fábrica envía el código como
-teclado y termina con Enter; el lector de la app reconoce esa ráfaga y procesa la lectura
-aunque el foco no esté en el campo de código. En `/guarda` lee pases de visita (entrada y
-salida, incluidos los pases generados como código de barras en vez de QR) y códigos de
-reclamo de paquetes. En `/guarda/paquetes`, el selector **Guía del paquete / Código de
-entrega** indica a dónde va la próxima lectura. Si la cámara está abierta, se detiene al
-recibir la lectura del lector. El navegador no puede enumerar un lector HID de teclado:
-la app lo trata como método predeterminado y no muestra un estado de «conectado»; la
-cámara queda disponible como botón de respaldo. Detalle y verificación en
-[docs/escaneo-barras.md](docs/escaneo-barras.md) y
+teclado y termina con Enter; el lector de la app reconoce esa ráfaga (con sufijo Enter,
+Tab o sin sufijo tras `120 ms` de silencio) y procesa la lectura aunque el foco no esté en
+el campo de código. Funciona con lectores USB o Bluetooth que emulan teclado; los que solo
+usan USB-COM/serie o HID POS necesitan configurarse en modo teclado. En `/guarda` lee
+pases de visita (entrada y salida, incluidos los pases generados como código de barras en
+vez de QR) y códigos de reclamo de paquetes. En `/guarda/paquetes`, el selector **Guía del
+paquete / Código de entrega** indica a dónde va la próxima lectura. Si la cámara está
+abierta, se detiene al recibir la lectura del lector. El navegador no puede enumerar un
+lector HID de teclado: la app lo trata como método predeterminado y no muestra un estado
+de «conectado»; la cámara queda disponible como botón de respaldo. Detalle y verificación
+en [docs/escaneo-barras.md](docs/escaneo-barras.md) y
 [docs/qa/lector-usb-202/README.md](docs/qa/lector-usb-202/README.md).
 
 **Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe

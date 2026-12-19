@@ -12,6 +12,7 @@
   const MS_PROMEDIO_MAX = 50;
   const MS_DEDUPE = 700;
   const MS_IGNORAR_TERMINAL = 150;
+  const MS_SILENCIO_SIN_SUFIJO = 120;
   const MODIFICADORES = new Set(["Shift", "CapsLock", "AltGraph"]);
 
   function esTerminal(e) {
@@ -142,8 +143,13 @@
     let ignorarHasta = 0;
     let ultimoTexto = "";
     let ultimoTextoMs = 0;
+    let temporizadorSufijo = null;
 
     function reiniciar() {
+      if (temporizadorSufijo) {
+        clearTimeout(temporizadorSufijo);
+        temporizadorSufijo = null;
+      }
       buffer = "";
       inicio = 0;
       ultimo = 0;
@@ -185,6 +191,15 @@
 
     function entregar(texto, terminal) {
       const ahora = Date.now();
+      if (hayDialogoAbierto(documento)) {
+        // La ráfaga se dirigía a un diálogo modal: no se entrega ni activa
+        // el botón o control enfocado; se restaura el estado del formulario.
+        const restauracion = snapshot;
+        reiniciar();
+        ignorarHasta = ahora + MS_IGNORAR_TERMINAL;
+        if (restauracion) restaurarEstadoCampo(restauracion);
+        return;
+      }
       const activo = documento.activeElement;
       const dentroCampo = esCampoEscaneo(activo);
       const restauracion = snapshot;
@@ -205,6 +220,21 @@
       }
     }
 
+    function programarSufijo() {
+      clearTimeout(temporizadorSufijo);
+      temporizadorSufijo = null;
+      if (!rafagaValida()) return;
+      temporizadorSufijo = setTimeout(() => {
+        temporizadorSufijo = null;
+        if (destruido || pausado) return;
+        if (!rafagaValida()) {
+          reiniciar();
+          return;
+        }
+        entregar(buffer, "silencio");
+      }, MS_SILENCIO_SIN_SUFIJO);
+    }
+
     function alPulsar(e) {
       if (destruido || pausado) return;
       if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) {
@@ -213,7 +243,6 @@
       }
       if (MODIFICADORES.has(e.key) || e.repeat) return;
       const ahora = Date.now();
-      const dialogoAbierto = hayDialogoAbierto(documento);
       if (esTerminal(e)) {
         if (ahora < ignorarHasta) {
           e.preventDefault();
@@ -225,15 +254,6 @@
           const texto = buffer;
           e.preventDefault();
           e.stopPropagation();
-          if (dialogoAbierto) {
-            // La ráfaga se dirigía a un diálogo modal: no se entrega ni activa
-            // el botón o control enfocado; se restaura el estado del formulario.
-            const restauracion = snapshot;
-            reiniciar();
-            ignorarHasta = ahora + MS_IGNORAR_TERMINAL;
-            if (restauracion) restaurarEstadoCampo(restauracion);
-            return;
-          }
           entregar(texto, e.key);
           return;
         }
@@ -276,6 +296,7 @@
           snapshot = null;
         }
       }
+      programarSufijo();
     }
 
     documento.addEventListener("keydown", alPulsar, true);

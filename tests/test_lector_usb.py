@@ -232,7 +232,21 @@ const resultados = {};
   };
 }
 
-console.log(JSON.stringify(resultados));
+// 7. Lector configurado sin sufijo: entrega tras 120 ms de silencio.
+{
+  const doc = crearDocumento();
+  const lecturas = [];
+  LectorUSB.crearCapturador({documento: doc, alEscanear: texto => lecturas.push(texto)});
+  ahora += 1000;
+  for (const caracter of "K7M2PA") {
+    ahora += 5;
+    doc.keydown(evento(caracter));
+  }
+  setTimeout(() => {
+    resultados.sinSufijo = {lecturas};
+    console.log(JSON.stringify(resultados));
+  }, 180);
+}
 """
 
 
@@ -265,6 +279,7 @@ def test_capturador_usb_detecta_rafaga_y_no_ensucia_otros_campos():
         "segundoEnterPrevenido": True,
         "repetidoPrevenido": True,
     }
+    assert datos["sinSufijo"] == {"lecturas": ["K7M2PA"]}
 
 
 def test_pagina_de_ingresos_declara_lector_usb_predeterminado(client):

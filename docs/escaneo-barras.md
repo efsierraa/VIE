@@ -21,7 +21,7 @@ siempre código de barras, el formato por defecto. Ver
 
 ```mermaid
 flowchart TD
-  K[Lector USB escribe código + Enter o Tab] --> M{¿Diálogo modal abierto?}
+  K[Lector USB escribe código + Enter, Tab o pausa] --> M{¿Diálogo modal abierto?}
   M -->|sí| X[Ignorar]
   M -->|no| R{¿Ráfaga rápida de 4+ caracteres?}
   R -->|no| T[Teclado normal]
@@ -38,8 +38,11 @@ navegador no puede enumerarlo antes de una lectura: la interfaz lo presenta como
 predeterminado, no afirma que esté conectado y deja la cámara visible como respaldo.
 
 - Reconoce una ráfaga de al menos `4` caracteres imprimibles con huecos máximos de `90 ms`
-  y promedio de `50 ms`, terminada en Enter o Tab. La escritura humana lenta no se
-  intercepta.
+  y promedio de `50 ms`, terminada en Enter, Tab o, si el lector no configura sufijo,
+  tras `120 ms` de silencio. La escritura humana lenta no se intercepta.
+- Funciona con lectores que emulan un teclado (USB-KB o Bluetooth HID) y envían el código
+  como ASCII. Un lector configurado solo en USB-COM/serie, HID POS o un protocolo propio
+  no se captura por teclado; se cambia a modo teclado en su manual o se usa la cámara.
 - Al recibir la lectura evita el Enter/Tab nativo para que no se dispare el botón o
   formulario que tenga el foco. Si el foco estaba en una búsqueda o un select ajeno,
   restaura su valor; si estaba en un campo `[data-lector-usb]`, la página toma el texto y
