@@ -52,7 +52,7 @@ def _paquete_legado() -> str:
         guarda = db.query(User).filter(User.username == "guarda1").first()
         pkg = Package(
             conjunto_id=guarda.conjunto_id,
-            uuid=f"pkg-cel-{uuid4().hex}",
+            uuid=f"pkg-{uuid4().hex}",
             short_code="LC" + uuid4().hex[:4].upper(),
             resident_id=guarda.id,
             nombre_tercero="Legado Sin Celular",
