@@ -24,9 +24,12 @@ function normalizarContextoConfirmacion(texto) {
   const limpio = String(texto || "")
     .replace(/[\u0000-\u001f\u007f]+/g, " ")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 240);
-  return limpio ? "\n\n" + limpio : "";
+    .trim();
+  if (!limpio) return "";
+  if (limpio.length <= 300) return "\n\n" + limpio;
+  const recorte = limpio.slice(0, 299);
+  const espacio = recorte.lastIndexOf(" ");
+  return "\n\n" + (espacio > 80 ? recorte.slice(0, espacio) : recorte) + "…";
 }
 
 // Campos de documento que viajan en un PATCH de visita; sin contenido si no se

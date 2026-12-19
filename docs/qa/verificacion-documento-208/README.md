@@ -71,6 +71,9 @@ capturas y código. Se aplicaron:
 
 | El historial de cotejos se cargaba entero en cada render | `_ultimas_verificaciones` agrega en SQL (`MAX(id)` y `COUNT`) y trae solo la última fila por paquete. |
 | Sólo se ocultaban disputas resueltas por estado | «Disputas abiertas» filtra además `resuelta_at IS NULL`. |
+| El historial de cotejos podía quedar bloqueado al borrar una cuenta y las filas de disputa podían confundir selectores | `package_id` usa `ON DELETE CASCADE`, `verifier_id` es nullable con `SET NULL`; el selector de recarga y de portería se prefija por sección; el resumen de «Entregado a» y el contexto de confirmación se comparten en macros/JS. |
+| La lectura de QR de cotejo no pedía el número y el lector USB podía confundir teclas | El servidor exige número normalizado para declarar coincidencia en QR (`requiere_numero`), la UI habilita el campo tras leer el QR, y una ráfaga numérica en ese campo se toma como número escrito; el formato y la firma se validan en servidor. |
+| Faltaban guardas de lectura y de ciclo de vida en JS | Lecturas de `Identificacion.leer` en edición/entrega/residente van en `try/catch`; el diálogo espera a `DOMContentLoaded`, registra capturadores por documento y los destruye en `pagehide`; las respuestas de cotejo se invalidan por token y se valida el paquete antes del `fetch`. |
 
 ## Resultados
 
