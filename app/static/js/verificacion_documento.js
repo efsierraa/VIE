@@ -22,6 +22,7 @@
     pdf417: "código de la cédula",
     qr: "QR (evidencia)",
     mrz: "franja del documento",
+    foto: "foto del documento",
     manual: "digitado a mano",
   };
 

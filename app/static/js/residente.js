@@ -74,7 +74,7 @@ form.addEventListener("submit", async (e) => {
   }
   if (docVisita) {
     const usaDocumento = Boolean(
-      docVisita.numero || docVisita.foto || docVisita.firma || docVisita.contenido || docVisita.evidenciaPrevia
+      docVisita.numero || docVisita.foto || docVisita.firma || docVisita.contenido
     );
     if (usaDocumento && (!docVisita.numero || !window.Identificacion.evidenciaPresente(docVisita))) {
       Identificacion.marcarError(form, "Falta evidencia: escribe el número y escanea el código o toma una foto de soporte.");

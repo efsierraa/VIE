@@ -1994,7 +1994,11 @@ function renderTercero(p, box, token) {
       }
       return;
     }
-    const porCodigo = Boolean(doc.firma && ["pdf417", "qr", "mrz"].includes(doc.metodo));
+    const porCodigo = Boolean(doc.firma && (
+      window.Identificacion && typeof Identificacion.esMetodoCodigo === "function"
+        ? Identificacion.esMetodoCodigo(doc.metodo)
+        : ["pdf417", "qr", "mrz"].includes(doc.metodo)
+    ));
     const porFoto = !porCodigo && Boolean(doc.foto);
     let mensaje = token ? TEXTO_TERCERO_CON_QR : undefined;
     let titulo = token ? TITULO_TERCERO_CON_QR : undefined;

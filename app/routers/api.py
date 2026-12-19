@@ -1930,19 +1930,18 @@ def limpiar_fotos_vencidas(db: Session) -> int:
     return len(vencidos)
 
 
-def limpiar_fotos_documento_vencidas(db: Session) -> int:
-    """Borra las fotos de soporte de identidad al cumplir su retención (12 meses)."""
-    vencidas = (
-        db.query(DocumentEvidencePhoto)
-        .filter(DocumentEvidencePhoto.expires_at < utcnow())
-        .all()
+def limpiar_fotos_documento_vencidas(db: Session, conjunto_id: int | None = None) -> int:
+    """Borra en bloque las fotos de soporte vencidas, sin cargar los blobs."""
+    query = db.query(DocumentEvidencePhoto).filter(
+        DocumentEvidencePhoto.expires_at < utcnow()
     )
-    for fila in vencidas:
-        db.delete(fila)
-    if vencidas:
+    if conjunto_id is not None:
+        query = query.filter(DocumentEvidencePhoto.conjunto_id == conjunto_id)
+    n = query.delete(synchronize_session=False)
+    if n:
         db.commit()
-        log.info("fotos_documento_purgadas=%s", len(vencidas))
-    return len(vencidas)
+        log.info("fotos_documento_purgadas=%s", n)
+    return n
 
 
 def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: int | None = None) -> int:
@@ -2088,7 +2087,7 @@ def ejecutar_retencion(
     """Ejecución manual de la purga de retención (la automática corre al arrancar)."""
     n = purgar_visitas_antiguas(db, conjunto_id=exigir_conjunto(admin))
     m = purgar_paquetes_antiguos(db, conjunto_id=exigir_conjunto(admin))
-    f = limpiar_fotos_documento_vencidas(db)
+    f = limpiar_fotos_documento_vencidas(db, conjunto_id=exigir_conjunto(admin))
     log.info(
         "retencion_manual por=%s purgadas=%s paquetes=%s fotos_doc=%s",
         admin.username, n, m, f,
@@ -2533,8 +2532,18 @@ def editar_visita(
         else:
             tipo_entrada = (data.id_tipo or "").strip().upper() or tipo_previo
             numero_entrada = (data.id_number or "").strip() or None
+
+            def _norm_numero(tipo, valor):
+                if not valor:
+                    return ""
+                try:
+                    return normalizar_numero(tipo, valor) or ""
+                except DocumentoInvalido:
+                    return valor.strip()
+
             mismo_documento = (
-                (numero_entrada or "") == (visit.id_number or "").strip()
+                _norm_numero(tipo_entrada, numero_entrada)
+                == _norm_numero(tipo_previo, visit.id_number)
                 and tipo_entrada == tipo_previo
             )
             contenido_edicion = data.id_contenido or ""
@@ -2874,12 +2883,6 @@ def entregar_paquete(
     if pkg.tercero:
         # El documento de quien reclama queda como evidencia; se coteja el nombre con la etiqueta.
         contenido_doc = (data.contenido_documento if data else None) or ""
-        if data is not None:
-            try:
-                tipo_previo = normalizar_tipo(data.tipo_documento)
-                normalizar_numero(tipo_previo, data.cedula)
-            except DocumentoInvalido as exc:
-                raise HTTPException(400, str(exc))
         try:
             foto_doc = _procesar_foto_documento(
                 data.foto_documento_b64 if data else None
@@ -2898,6 +2901,12 @@ def entregar_paquete(
                     firma=foto_doc[2],
                 )
             else:
+                if data is not None:
+                    try:
+                        tipo_previo = normalizar_tipo(data.tipo_documento)
+                        normalizar_numero(tipo_previo, data.cedula)
+                    except DocumentoInvalido as exc:
+                        raise HTTPException(400, str(exc))
                 if (
                     ((data.firma_documento if data else None) or "").strip()
                     or ((data.metodo_documento if data else None) or "").strip().lower()

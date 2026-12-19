@@ -59,7 +59,7 @@
   const TEXTOS_FOTO = {
     sinCodigo: "Sin código legible: toma una foto del documento. Se guarda cifrada 12 meses y solo la ven guarda y administración.",
     conCodigo: "Foto de soporte opcional: puedes tomarla como respaldo. Se guarda cifrada 12 meses y solo la ven guarda y administración.",
-    lista: "Foto de soporte lista. Se guardará cifrada 12 meses; solo la ven guarda y administración.",
+    lista: "Foto de soporte lista para guardar. Se guardará cifrada 12 meses; solo la ven guarda y administración.",
     pasaporte: "Toma una foto de la página de datos del pasaporte. El chip NFC no se lee en el navegador.",
     faltante: "Falta evidencia: escanea el código del documento o toma una foto de soporte.",
     errorTipo: "La foto debe ser JPEG, PNG o WEBP.",
@@ -209,6 +209,15 @@
     if (inst.fotoHidden) inst.fotoHidden.value = inst.estado.foto || "";
   }
 
+  function blobADataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const lector = new FileReader();
+      lector.onload = () => resolve(String(lector.result || ""));
+      lector.onerror = () => reject(new Error(TEXTOS_FOTO.errorLeer));
+      lector.readAsDataURL(blob);
+    });
+  }
+
   function comprimirFotoDocumento(file) {
     return new Promise((resolve, reject) => {
       if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type || "")) {
@@ -221,12 +230,12 @@
       }
       const url = URL.createObjectURL(file);
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         try {
           if (!img.naturalWidth || !img.naturalHeight) {
             throw new Error(TEXTOS_FOTO.errorLeer);
           }
-          const max = 1600;
+          const max = 1500;
           const escala = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
           const w = Math.max(1, Math.round(img.naturalWidth * escala));
           const h = Math.max(1, Math.round(img.naturalHeight * escala));
@@ -235,11 +244,14 @@
           canvas.height = h;
           canvas.getContext("2d").drawImage(img, 0, 0, w, h);
           let calidad = 0.85;
-          let data = canvas.toDataURL("image/jpeg", calidad);
-          while (data.length > 2_800_000 && calidad > 0.5) {
+          const aBlob = (q) => new Promise((res) => canvas.toBlob(res, "image/jpeg", q));
+          let blob = await aBlob(calidad);
+          while (blob && blob.size > 2_000_000 && calidad > 0.5) {
             calidad -= 0.1;
-            data = canvas.toDataURL("image/jpeg", calidad);
+            blob = await aBlob(calidad);
           }
+          if (!blob || blob.size > 2_300_000) throw new Error(TEXTOS_FOTO.errorGrande);
+          const data = await blobADataUrl(blob);
           if (data.length > 2_900_000) throw new Error(TEXTOS_FOTO.errorGrande);
           resolve(data);
         } catch (err) {
@@ -265,7 +277,12 @@
   }
 
   function actualizarFotoUI(inst) {
-    if (!inst.accionesFoto) return;
+    if (
+      !inst.accionesFoto || !inst.ayudaFoto || !inst.fotoImg ||
+      !inst.botonFoto || !inst.fotoPreview || !inst.fotoExistenteLink
+    ) {
+      return;
+    }
     const visible = !inst.opciones.modoVerificacion && inst.opciones.conFoto !== false;
     inst.accionesFoto.hidden = !visible;
     if (!visible) return;
@@ -286,9 +303,19 @@
   function limpiarEvidenciaPrevia(inst) {
     inst.estado.evidenciaPrevia = "";
     inst.estado.fotoExistente = "";
-    inst.estado.numeroOriginal = null;
-    inst.estado.fotoOriginal = "";
     actualizarFotoUI(inst);
+  }
+
+  function restaurarEvidenciaSiVuelveAlOriginal(inst, valor) {
+    const volvio = inst.estado.numeroOriginal !== null
+      && valor === inst.estado.numeroOriginal
+      && tipoActual(inst) === inst.estado.tipoOriginal;
+    if (!volvio || inst.estado.firma || inst.estado.foto) return false;
+    if (!inst.estado.evidenciaOriginal && !inst.estado.fotoOriginal) return false;
+    inst.estado.evidenciaPrevia = inst.estado.evidenciaOriginal;
+    inst.estado.fotoExistente = inst.estado.fotoOriginal;
+    actualizarFotoUI(inst);
+    return true;
   }
 
   function numeroEditable(inst) {
@@ -714,6 +741,9 @@
       fotoExistente: "",
       evidenciaPrevia: "",
       numeroOriginal: null,
+      tipoOriginal: "",
+      evidenciaOriginal: "",
+      fotoOriginal: "",
     };
 
     const fieldset = crear("fieldset", { class: "form campo-id-conjunto" });
@@ -912,7 +942,10 @@
       inst.estado.foto = "";
       inst.estado.fotoExistente = "";
       inst.estado.evidenciaPrevia = "";
+      inst.estado.evidenciaOriginal = "";
+      inst.estado.fotoOriginal = "";
       inst.estado.numeroOriginal = null;
+      inst.estado.tipoOriginal = "";
       inst.fotoHidden.value = "";
       inst.fotoArchivo.value = "";
       inst.estado.metodo = teniaNumero ? "manual" : "";
@@ -961,6 +994,8 @@
         limpiarEvidenciaPrevia(inst);
         delete contenedor.dataset.metodo;
         delete contenedor.dataset.coincide;
+      } else if (!inst.estado.firma && !inst.estado.foto) {
+        restaurarEvidenciaSiVuelveAlOriginal(inst, valor);
       }
       inst.estado.numero = valor;
       if (inst.estado.firma && inst.estado.metodo === "qr") {
@@ -992,7 +1027,7 @@
         actualizarInterfaz(inst);
         marcarEstado(
           inst,
-          valor ? `Foto de soporte lista. ${TEXTOS_FOTO.lista}` : TEXTOS_FOTO.faltante,
+          valor ? TEXTOS_FOTO.lista : TEXTOS_FOTO.faltante,
           valor ? "ok" : "aviso"
         );
         return;
@@ -1026,15 +1061,15 @@
       if (inst.estado.firma && inst.estado.metodo === "qr") {
         marcarEstado(inst, "Escribe el número que aparece en la cédula; el QR queda como evidencia.", "ok");
       } else if (inst.estado.foto) {
-        marcarEstado(inst, "Escribe el número tal como aparece en el documento; la foto de soporte queda adjunta.", "");
+        marcarEstado(inst, "Escribe el número tal como aparece en el documento; la foto de soporte queda lista para guardar.", "");
       } else {
         marcarEstado(inst, "Escribe el número. Si el documento no tiene código legible, toma una foto de soporte.", "");
       }
     });
 
     botonFoto.addEventListener("click", () => {
-      if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
       inst.fotoArchivo.click();
+      if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
     });
 
     inst.fotoArchivo.addEventListener("change", async () => {
@@ -1055,7 +1090,8 @@
           if (
             previaCodigo &&
             inst.estado.numeroOriginal !== null &&
-            inst.numeroInput.value.trim() === inst.estado.numeroOriginal
+            inst.numeroInput.value.trim() === inst.estado.numeroOriginal &&
+            tipoActual(inst) === inst.estado.tipoOriginal
           ) {
             inst.estado.metodo = "";
             inst.estado.firma = "";
@@ -1221,6 +1257,9 @@
     inst.estado.foto = "";
     inst.estado.fotoExistente = datos.fotoUrl || "";
     inst.estado.evidenciaPrevia = datos.evidenciaPrevia || "";
+    inst.estado.tipoOriginal = inst.estado.tipo;
+    inst.estado.evidenciaOriginal = inst.estado.evidenciaPrevia;
+    inst.estado.fotoOriginal = inst.estado.fotoExistente;
     inst.fotoHidden.value = "";
     inst.fotoArchivo.value = "";
     const tienePrevia = Boolean(inst.estado.evidenciaPrevia || inst.estado.fotoExistente);
@@ -1276,6 +1315,9 @@
     inst.estado.fotoExistente = "";
     inst.estado.evidenciaPrevia = "";
     inst.estado.numeroOriginal = null;
+    inst.estado.evidenciaOriginal = "";
+    inst.estado.fotoOriginal = "";
+    inst.estado.tipoOriginal = "";
     inst.fotoHidden.value = "";
     inst.fotoArchivo.value = "";
     inst.modo = "codigo";
@@ -1386,7 +1428,13 @@
   }
 
   function etiquetaMetodo(metodo) {
-    return ETIQUETAS_METODO[String(metodo || "").trim().toLowerCase()] || "método no reconocido";
+    const clave = String(metodo || "").trim().toLowerCase();
+    if (!clave) return ETIQUETAS_METODO.manual;
+    return ETIQUETAS_METODO[clave] || "método no reconocido";
+  }
+
+  function esMetodoCodigo(metodo) {
+    return METODOS_CODIGO.has(String(metodo || "").trim().toLowerCase());
   }
 
   function evidenciaPresente(doc) {
@@ -1425,6 +1473,7 @@
     etiquetaMetodo,
     fijarEstado,
     evidenciaPresente,
+    esMetodoCodigo,
     minimoLecturaDocumento: MIN_LECTURA_DOCUMENTO,
     tipos: TIPOS.slice(),
   };
