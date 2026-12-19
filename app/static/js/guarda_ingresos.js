@@ -212,14 +212,22 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
     show('<p class="alert error">No se pudo leer la identificación del formulario. Inténtalo de nuevo.</p>');
     return;
   }
-  if (docManual) {
-    data.id_tipo = docManual.tipo;
-    data.id_number = docManual.numero;
-    data.id_metodo = docManual.metodo;
-    data.id_firma = docManual.firma;
-    if (docManual.contenido) data.id_contenido = docManual.contenido;
-    else delete data.id_contenido;
+  if (!docManual || !docManual.numero || !window.Identificacion.evidenciaPresente(docManual)) {
+    if (window.Identificacion) {
+      Identificacion.marcarError(e.target, "Falta evidencia: escanea el código del documento o toma una foto de soporte.");
+    } else {
+      show('<p class="alert error">Falta evidencia: escanea el código del documento o toma una foto de soporte.</p>');
+    }
+    return;
   }
+  data.id_tipo = docManual.tipo;
+  data.id_number = docManual.numero;
+  data.id_metodo = docManual.metodo;
+  data.id_firma = docManual.firma;
+  if (docManual.contenido) data.id_contenido = docManual.contenido;
+  else delete data.id_contenido;
+  if (docManual.foto) data.id_foto_b64 = docManual.foto;
+  else delete data.id_foto_b64;
   let r;
   let j;
   try {
@@ -306,8 +314,8 @@ if (editCard && editForm) {
       Identificacion.establecer(editForm, {
         tipo: btn.dataset.idtipo || "CC",
         numero: btn.dataset.idnum || "",
-        metodo: btn.dataset.idmetodo || "",
-        firma: btn.dataset.idfirma || "",
+        evidenciaPrevia: btn.dataset.idmetodo || "",
+        fotoUrl: btn.dataset.fotoUrl || "",
       });
     } else {
       document.getElementById("edit-v-id").value = btn.dataset.idnum || "";

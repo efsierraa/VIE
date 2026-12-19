@@ -121,11 +121,19 @@ recomendada y predeterminada es **recibir el documento por su código**:
   se guarda un **HMAC-SHA-256** como firma (evidencia) sin guardar el contenido crudo;
   luego se escribe el número que aparece en el documento. La **zona MRZ** TD1/TD3 se valida
   si llega como texto (dígitos de control), no por OCR de cámara.
-- **Pasaporte**: el número se digita. El chip **NFC** del pasaporte electrónico (ICAO
-  9303) no se puede leer desde un navegador web: Web NFC solo maneja NDEF y el acceso
-  ISO-DEP no está disponible; la interfaz lo dice al elegir Pasaporte.
+- **Pasaporte**: el número se digita y se toma una **foto de soporte** de la página de
+  datos. El chip **NFC** del pasaporte electrónico (ICAO 9303) no se puede leer desde
+  un navegador web: Web NFC solo maneja NDEF y el acceso ISO-DEP no está disponible; la
+  interfaz lo dice al elegir Pasaporte.
+- **Foto de soporte**: si el documento no tiene código legible, la foto es obligatoria;
+  con código escaneado es opcional. El servidor valida y re-codifica el JPEG sin
+  EXIF/GPS, la guarda cifrada en la tabla aparte `document_evidence_photos` durante 12
+  meses y la muestra solo a guarda y administración; el residente no la ve. La entrada
+  manual de un invitado no registrado y el reclamo de un paquete de no registrado
+  exigen código o foto, no solo el número digitado.
 
-La opción **Digitar número** sigue disponible como alternativa. El tipo de documento, el
+La opción **Digitar número** sigue disponible como alternativa, pero sin código exige
+la foto de soporte y no se puede cerrar un registro manual solo con el número. El tipo de documento, el
 método (`manual`, `pdf417`, `qr`, `mrz`) y la firma del código se guardan como evidencia
 en visitas y en la entrega de paquetes de no registrados; las tablas y el Excel muestran
 tipo y método. En una disputa, portería o administración pueden **cotejar de nuevo** el
@@ -732,8 +740,9 @@ comportamiento de la app no evita la suspensión del plan gratuito.
 - Limitador de fuerza bruta, cabeceras de seguridad (CSP, HSTS...), fotos validadas y sin
   EXIF.
 - Invitaciones de un solo uso con token hasheado y vencimiento a 72 horas.
-- Logs JSON, `/health`, retención de 12 meses para visitas y paquetes, 30 días para fotos,
-  CI con pytest + pip-audit y respaldos verificados.
+- Logs JSON, `/health`, retención de 12 meses para visitas y paquetes, 30 días para
+  fotos de paquetes y 12 meses para fotos de soporte de documento (cifradas), CI con
+  pytest + pip-audit y respaldos verificados.
 
 **Análisis estático.** CodeQL revisa `main` con [Code Scanning](https://github.com/efsierraa/VIE/security/code-scanning).
 Después de cada merge se revisan las alertas abiertas: se corrigen o se descartan con la

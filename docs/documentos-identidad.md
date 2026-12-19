@@ -13,9 +13,9 @@ navegador) está en
 
 | Tipo | Código guardado | Número | Qué hace VIE |
 |---|---|---|---|
-| Cédula de ciudadanía (predeterminado) | `CC` | 3 a 10 dígitos | Recibe por PDF417 de la cédula amarilla o por el QR de la cédula digital; también permite digitar |
-| Cédula de extranjería | `CE` | 3 a 15 letras o dígitos | Recibe por el QR de la cédula de extranjería (se guarda como evidencia) y pide el número |
-| Pasaporte | `PAS` | 4 a 20 letras o dígitos | El número se digita; el chip NFC no se lee desde el navegador |
+| Cédula de ciudadanía (predeterminado) | `CC` | 3 a 10 dígitos | Recibe por PDF417 de la cédula amarilla o por el QR de la cédula digital; si no hay código legible, foto de soporte |
+| Cédula de extranjería | `CE` | 3 a 15 letras o dígitos | Recibe por el QR de la cédula de extranjería (se guarda como evidencia) y pide el número; si no hay código, foto de soporte |
+| Pasaporte | `PAS` | 4 a 20 letras o dígitos | El número se digita y se toma una foto de la página de datos como soporte; el chip NFC no se lee desde el navegador |
 
 Sin tipo explícito, la API toma `CC`: los registros históricos con `id_number` o
 `cedula_tercero` se leen como cédula de ciudadanía.
@@ -95,17 +95,59 @@ y la Web Smart Card API solo existe en ChromeOS para Isolated Web Apps. Por eso,
 elegir **Pasaporte**, VIE oculta el botón de escanear, explica que el chip NFC no se puede
 leer desde el navegador y pide digitar el número tal como aparece en el documento.
 
+## Foto de soporte del documento
+
+Cuando el documento no tiene un código legible (pasaporte, cédula dañada o
+documento sin código) o cuando el operador quiere un respaldo adicional, el
+campo **Identificación** permite **Tomar foto del documento**:
+
+- La foto se elige con la cámara del teléfono (`capture="environment"`) o un
+  archivo JPEG/PNG/WEBP, se comprime en el navegador y el servidor la valida de
+  nuevo con Pillow: límite de tamaño y píxeles, re-codificación a JPEG y
+  eliminación de EXIF/GPS. No se guarda formato HEIC ni el original.
+- **Obligatoria** cuando no hay código legible; **opcional** cuando ya se
+  escaneó un PDF417, QR o MRZ. Sin código, el método queda como `foto` y el
+  servidor calcula un HMAC-SHA-256 de integridad sobre el JPEG normalizado
+  (`firma_foto_documento`). Con código, el método y la firma son los del código
+  y la foto queda como respaldo.
+- La imagen se guarda **cifrada** (Fernet con clave derivada de `VIE_SECRET`) en
+  la tabla `document_evidence_photos`, separada de la foto del paquete y de su
+  borrado a 30 días. Se asocia a una visita o paquete por `entity_type` y
+  `entity_uuid`, y vence a los **12 meses** (`expires_at`), purgándose con el
+  barrido de arranque, la retención manual o la purga del registro dueño.
+- La foto solo la pueden ver **guarda o administración del mismo conjunto** en
+  `GET /api/visits/{uuid}/documento-foto` y
+  `GET /api/packages/{uuid}/documento-foto`, con `Cache-Control: private,
+  no-store` y registro de la consulta en el log. No se incrusta en HTML/JSON ni
+  se expone al residente; la lista muestra un enlace «Ver foto del documento».
+- La foto es soporte de revisión humana: no se descifra ningún QR, no se hace
+  reconocimiento biométrico ni se valida la autenticidad del documento. El
+  cotejo posterior de código sigue siendo solo para métodos `pdf417`, `qr` y
+  `mrz`; para `foto` el cotejo responde `verificable: false`.
+- La clave de cifrado se deriva de `VIE_SECRET`: cambiar el secreto impide
+  descifrar fotos existentes (se conservan hasta su vencimiento o purga).
+- En `/guarda` la entrada manual de un invitado no registrado exige evidencia:
+  código legible si existe o foto si no lo hay; no se cierra solo con el número
+  digitado. En el reclamo de un paquete de no registrado ocurre lo mismo. En
+  la nueva visita del residente la identificación sigue siendo opcional si no
+  se aporta ningún dato, pero si se escribe número o se adjunta foto se exige
+  la evidencia correspondiente; al editar, cambiar o quitar el documento exige
+  escanear el código o tomar una foto nueva y conserva la evidencia si el
+  documento no cambia.
+
 ## Evidencia guardada
 
 | Campo en visitas | Campo en paquetes | Valores |
 |---|---|---|
 | `id_tipo` | `tipo_doc_tercero` | `CC`, `CE`, `PAS` |
-| `id_metodo` | `metodo_doc_tercero` | `manual`, `pdf417`, `qr`, `mrz` |
-| `id_firma` | `firma_doc_tercero` | HMAC-SHA-256 (64 hex) del código escaneado; vacío si fue manual |
+| `id_metodo` | `metodo_doc_tercero` | `manual` (legado), `pdf417`, `qr`, `mrz`, `foto` |
+| `id_firma` | `firma_doc_tercero` | HMAC-SHA-256 (64 hex) del código escaneado o de la foto normalizada; vacío en registros manuales históricos |
+| `document_evidence_photos` | `document_evidence_photos` | Foto cifrada, MIME, quién la tomó, fecha de captura y vencimiento a 12 meses |
 
 Método y firma deben ser coherentes: un método de código exige la firma que devolvió
-`/api/documentos/analizar`; un número sin firma es `manual`; `pdf417` solo aplica a `CC`
-y `qr` no aplica a `PAS`. El servidor analiza el contenido recibido para calcular la firma: en PDF417 sobre `pdf417\n{número}`, en MRZ sobre `mrz\n{formato}\n{número}` y en QR sobre `qr\n{contenido}`; no se acepta una firma enviada por el cliente sin el contenido. La clave del HMAC se deriva de `VIE_SECRET`. El HMAC es determinista: el mismo código
+`/api/documentos/analizar`; un método `foto` exige la foto normalizada y su firma de
+integridad calculada por el servidor; un número sin firma es `manual` (solo legado);
+`pdf417` solo aplica a `CC` y `qr` no aplica a `PAS`. El servidor analiza el contenido recibido para calcular la firma: en PDF417 sobre `pdf417\n{número}`, en MRZ sobre `mrz\n{formato}\n{número}` y en QR sobre `qr\n{contenido}`; no se acepta una firma enviada por el cliente sin el contenido. La clave del HMAC se deriva de `VIE_SECRET`. El HMAC es determinista: el mismo código
 produce la misma firma en lecturas repetidas y en dos despliegues que compartan el mismo
 secreto; la firma no se puede invertir sin la clave, pero no promete resistencia a
 correlación. Cambiar `VIE_SECRET` hace que las firmas nuevas difieran de las antiguas (el
@@ -118,9 +160,12 @@ como `manual` sin firma.
 ## Privacidad
 
 El QR cifrado de la cédula digital puede contener datos biométricos, que la Ley 1581 de
-2012 clasifica como datos sensibles. VIE no guarda el contenido crudo del QR ni de la
-cédula: guarda un HMAC con la clave del servidor y solo los campos necesarios para
-cotejar la entrega (tipo, número, nombres del visitante o destinatario). El HMAC es
+2012 clasifica como datos sensibles. VIE no guarda el contenido crudo del QR ni el
+contenido del código escaneado: guarda un HMAC con la clave del servidor y solo los
+campos necesarios para cotejar la entrega (tipo, número, nombres del visitante o
+destinatario). La foto de soporte, cuando se captura, se guarda cifrada en una tabla
+aparte, se restringe a guarda/administración y se purga a los 12 meses o con el
+registro; nunca se expone en las respuestas del residente. El HMAC es
 determinista (misma entrada y mismo secreto dan la misma firma), así que no se promete
 que impida correlacionar lecturas; su ventaja es no almacenar biometría ni el contenido
 crudo. El número y los nombres ya se guardaban antes de esta función en visitas y en la

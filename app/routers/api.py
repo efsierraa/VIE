@@ -27,15 +27,23 @@ from app.database import SessionLocal, get_db
 from app.documentos import (
     LARGO_MAXIMO_CONTENIDO,
     METODOS_CODIGO,
+    METODOS_EVIDENCIA,
     DocumentoInvalido,
     analizar_codigo,
     etiqueta_metodo,
     etiqueta_tipo,
     firma_codigo,
+    firma_foto_documento,
     firmas_coinciden,
     normalizar_documento,
     normalizar_documento_con_codigo,
     normalizar_numero,
+    normalizar_tipo,
+)
+from app.evidencia_foto import (
+    FotoDocumentoInvalida,
+    cifrar_foto_documento,
+    descifrar_foto_documento,
 )
 from app.github_issues import (
     GithubError,
@@ -48,6 +56,7 @@ from app.integraciones import IntegracionInvalida
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
     DIAS_AUTOCONFIRMACION,
+    DIAS_FOTO_DOCUMENTO,
     DIAS_FOTO_ENTREGADA,
     HORAS_VISITA_MANUAL,
     MENSAJES_ERROR_USUARIO,
@@ -57,6 +66,7 @@ from app.models import (
     VALID_HOURS,
     VISITOR_ROLES,
     Conjunto,
+    DocumentEvidencePhoto,
     etiqueta_rol_visitante,
     EditLog,
     Feedback,
@@ -128,24 +138,113 @@ def _token_de_visita_vigente(token: QrToken, visit: Visit) -> bool:
     )
 
 
-def _documento_de_visita(
-    data, original_numero: str | None = None
-) -> tuple[str | None, str | None, str | None, str | None]:
-    """Evidencia de documento de una visita, analizada en el servidor si viene el código.
+def _procesar_foto_documento(data_uri: str | None) -> tuple[bytes, str, str] | None:
+    """Valida, re-codifica (sin EXIF), cifra y firma la foto de soporte.
 
-    Un `id_contenido` no vacío (aunque sean solo NUL o espacios) siempre pasa por
-    el analizador del servidor y deriva tipo, número, método y firma; el
-    analizador rechaza el contenido vacío. Sin contenido no se acepta una firma
-    de código.
+    Devuelve (jpeg cifrado, mime, firma HMAC de integridad) o None si no se envió.
+    """
+    if not (data_uri or "").strip():
+        return None
+    try:
+        jpeg, mime = decodificar_foto(data_uri, max_lado=1600)
+    except ValueError as exc:
+        raise DocumentoInvalido(f"La foto del documento no es válida: {exc}") from exc
+    firma = firma_foto_documento(jpeg)
+    return cifrar_foto_documento(jpeg), mime, firma
+
+
+def _guardar_foto_documento(
+    db: Session,
+    *,
+    conjunto_id: int,
+    entity_type: str,
+    entity_uuid: str,
+    foto_info: tuple[bytes, str, str],
+    uploaded_by: User,
+) -> None:
+    """Crea o reemplaza la foto de soporte; el vencimiento se renueva a 12 meses."""
+    ahora = utcnow()
+    fila = (
+        db.query(DocumentEvidencePhoto)
+        .filter(
+            DocumentEvidencePhoto.conjunto_id == conjunto_id,
+            DocumentEvidencePhoto.entity_type == entity_type,
+            DocumentEvidencePhoto.entity_uuid == entity_uuid,
+        )
+        .first()
+    )
+    if fila is None:
+        fila = DocumentEvidencePhoto(
+            conjunto_id=conjunto_id,
+            entity_type=entity_type,
+            entity_uuid=entity_uuid,
+        )
+        db.add(fila)
+    fila.image = foto_info[0]
+    fila.mime = foto_info[1]
+    fila.created_by_id = uploaded_by.id
+    fila.created_at = ahora
+    fila.expires_at = ahora + timedelta(days=DIAS_FOTO_DOCUMENTO)
+
+
+def _eliminar_foto_documento(
+    db: Session, *, conjunto_id: int, entity_type: str, entity_uuid: str
+) -> None:
+    db.query(DocumentEvidencePhoto).filter(
+        DocumentEvidencePhoto.conjunto_id == conjunto_id,
+        DocumentEvidencePhoto.entity_type == entity_type,
+        DocumentEvidencePhoto.entity_uuid == entity_uuid,
+    ).delete(synchronize_session=False)
+
+
+def fotos_documento_presentes(
+    db: Session, entity_type: str, uuids: list[str], conjunto_id: int
+) -> set[str]:
+    """UUIDs con foto de soporte, sin cargar ni descifrar las imágenes."""
+    if not uuids:
+        return set()
+    filas = (
+        db.query(DocumentEvidencePhoto.entity_uuid)
+        .filter(
+            DocumentEvidencePhoto.conjunto_id == conjunto_id,
+            DocumentEvidencePhoto.entity_type == entity_type,
+            DocumentEvidencePhoto.entity_uuid.in_(uuids),
+        )
+        .all()
+    )
+    return {fila[0] for fila in filas}
+
+
+def _documento_de_visita(
+    data,
+    original_numero: str | None = None,
+    *,
+    foto_info: tuple[bytes, str, str] | None = None,
+    evidencia_obligatoria: bool = False,
+) -> tuple[str | None, str | None, str | None, str | None]:
+    """Evidencia de documento: código analizado o foto validada por el servidor.
+
+    Sin código, la foto de soporte es la evidencia (método ``foto``); si no hay
+    foto y la evidencia es obligatoria se rechaza. No se acepta una firma ni un
+    método de código enviados por el cliente sin su contenido.
     """
     contenido = data.id_contenido or ""
     if contenido:
         return normalizar_documento_con_codigo(
             tipo=data.id_tipo, contenido=contenido, numero=data.id_number
         )
-    # Sin contenido no se acepta ninguna firma ni método de código del cliente.
-    if (data.id_firma or "").strip() or (data.id_metodo or "").strip().lower() in METODOS_CODIGO:
-        raise DocumentoInvalido("Falta el contenido del código escaneado para registrar la evidencia")
+    if foto_info is not None:
+        return normalizar_documento(
+            tipo=data.id_tipo,
+            numero=data.id_number,
+            metodo="foto",
+            firma=foto_info[2],
+        )
+    # Sin contenido ni foto no se acepta firma/método de código del cliente.
+    if (data.id_firma or "").strip() or (data.id_metodo or "").strip().lower() in METODOS_EVIDENCIA:
+        raise DocumentoInvalido("Falta el contenido del código o la foto de soporte del documento")
+    if evidencia_obligatoria:
+        raise DocumentoInvalido("Escanea el código del documento o toma una foto de soporte")
     tipo, numero, metodo, firma = normalizar_documento(
         tipo=data.id_tipo,
         numero=data.id_number,
@@ -246,6 +345,7 @@ class VisitIn(BaseModel):
     id_metodo: str | None = None  # manual, pdf417, qr o mrz
     id_firma: str | None = None  # HMAC del código escaneado (evidencia)
     id_contenido: str | None = None  # contenido leído; el servidor lo analiza y no lo guarda
+    id_foto_b64: str | None = Field(default=None, max_length=3_000_000)
     visitor_role: str
     visitor_role_otro: str | None = None
     hours: int = 12
@@ -285,6 +385,7 @@ class ManualIn(BaseModel):
     id_metodo: str | None = None
     id_firma: str | None = None
     id_contenido: str | None = None
+    id_foto_b64: str | None = Field(default=None, max_length=3_000_000)
     visitor_role: str
     visitor_role_otro: str | None = None
     tower: str
@@ -444,16 +545,28 @@ def create_visit(
         raise HTTPException(400, "Nombre y asunto son obligatorios")
     if len(subject) > 120:
         raise HTTPException(400, "Asunto demasiado largo")
-    try:
-        id_tipo, id_number, id_metodo, id_firma = _documento_de_visita(data)
-    except DocumentoInvalido as exc:
-        raise HTTPException(400, str(exc))
     visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
     if data.hours not in VALID_HOURS:
         raise HTTPException(400, "Vigencia no válida")
     if not user.tower or not user.apartment:
         raise HTTPException(400, "Tu cuenta no tiene torre/apartamento; pide a administración que la complete")
     visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True)
+    tiene_documento = bool(
+        (data.id_number or "").strip()
+        or (data.id_contenido or "").strip()
+        or (data.id_foto_b64 or "").strip()
+        or (data.id_metodo or "").strip()
+        or (data.id_firma or "").strip()
+    )
+    try:
+        foto_info = _procesar_foto_documento(data.id_foto_b64)
+        id_tipo, id_number, id_metodo, id_firma = _documento_de_visita(
+            data,
+            foto_info=foto_info,
+            evidencia_obligatoria=tiene_documento,
+        )
+    except DocumentoInvalido as exc:
+        raise HTTPException(400, str(exc))
 
     visit = Visit(
         conjunto_id=exigir_conjunto(user),
@@ -476,6 +589,16 @@ def create_visit(
         expires_at=utcnow() + timedelta(hours=data.hours),
     )
     db.add(visit)
+    db.flush()
+    if foto_info:
+        _guardar_foto_documento(
+            db,
+            conjunto_id=visit.conjunto_id,
+            entity_type="visita",
+            entity_uuid=visit.uuid,
+            foto_info=foto_info,
+            uploaded_by=user,
+        )
     db.commit()
     db.refresh(visit)
 
@@ -1043,12 +1166,15 @@ def manual_entry(
         raise HTTPException(400, "Nombre, asunto, torre y apartamento son obligatorios")
     if len(subject) > 120 or len(tower) > 10 or len(apartment) > 10:
         raise HTTPException(400, "Campo demasiado largo")
-    try:
-        id_tipo, id_number, id_metodo, id_firma = _documento_de_visita(data)
-    except DocumentoInvalido as exc:
-        raise HTTPException(400, str(exc))
     visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
     visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True)
+    try:
+        foto_info = _procesar_foto_documento(data.id_foto_b64)
+        id_tipo, id_number, id_metodo, id_firma = _documento_de_visita(
+            data, foto_info=foto_info, evidencia_obligatoria=True
+        )
+    except DocumentoInvalido as exc:
+        raise HTTPException(400, str(exc))
 
     visit = Visit(
         conjunto_id=exigir_conjunto(guard),
@@ -1075,6 +1201,16 @@ def manual_entry(
         entry_guard_id=guard.id,
     )
     db.add(visit)
+    db.flush()
+    if foto_info:
+        _guardar_foto_documento(
+            db,
+            conjunto_id=visit.conjunto_id,
+            entity_type="visita",
+            entity_uuid=visit.uuid,
+            foto_info=foto_info,
+            uploaded_by=guard,
+        )
     db.commit()
     db.refresh(visit)
     token = sign_visit(visit.uuid)
@@ -1659,7 +1795,7 @@ class PackageScanIn(BaseModel):
     guia: str | None = None  # número de guía de la etiqueta
 
 
-def decodificar_foto(data_uri: str) -> tuple[bytes, str]:
+def decodificar_foto(data_uri: str, max_lado: int = 1200) -> tuple[bytes, str]:
     """Valida que sea una imagen real, quita EXIF (GPS, dispositivo) y reescala a JPEG.
 
     La re-codificación con Pillow es la barrera de verdad: aunque el cliente
@@ -1697,8 +1833,8 @@ def decodificar_foto(data_uri: str) -> tuple[bytes, str]:
         raise ValueError("Tipo de imagen no permitido")
 
     img = img.convert("RGB")
-    if max(img.size) > 1200:
-        img.thumbnail((1200, 1200))
+    if max(img.size) > max_lado:
+        img.thumbnail((max_lado, max_lado))
     salida = io.BytesIO()
     img.save(salida, "JPEG", quality=85)
     return salida.getvalue(), "image/jpeg"
@@ -1794,6 +1930,21 @@ def limpiar_fotos_vencidas(db: Session) -> int:
     return len(vencidos)
 
 
+def limpiar_fotos_documento_vencidas(db: Session) -> int:
+    """Borra las fotos de soporte de identidad al cumplir su retención (12 meses)."""
+    vencidas = (
+        db.query(DocumentEvidencePhoto)
+        .filter(DocumentEvidencePhoto.expires_at < utcnow())
+        .all()
+    )
+    for fila in vencidas:
+        db.delete(fila)
+    if vencidas:
+        db.commit()
+        log.info("fotos_documento_purgadas=%s", len(vencidas))
+    return len(vencidas)
+
+
 def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: int | None = None) -> int:
     """SOC2/CC + habeas data: purga visitas finalizadas/canceladas con más de N meses.
 
@@ -1816,6 +1967,12 @@ def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: 
         query = query.filter(Visit.conjunto_id == conjunto_id)
     viejas = query.all()
     n = len(viejas)
+    for inicio in range(0, len(viejas), 500):
+        uuids = [v.uuid for v in viejas[inicio : inicio + 500]]
+        db.query(DocumentEvidencePhoto).filter(
+            DocumentEvidencePhoto.entity_type == "visita",
+            DocumentEvidencePhoto.entity_uuid.in_(uuids),
+        ).delete(synchronize_session=False)
     for v in viejas:
         db.delete(v)
     if n:
@@ -1861,6 +2018,11 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
             db.query(PackageDocumentCheck).filter(PackageDocumentCheck.package_id.in_(ids)).delete(
                 synchronize_session=False
             )
+            uuids_lote = [p.uuid for p in viejos[inicio : inicio + 500]]
+            db.query(DocumentEvidencePhoto).filter(
+                DocumentEvidencePhoto.entity_type == "paquete",
+                DocumentEvidencePhoto.entity_uuid.in_(uuids_lote),
+            ).delete(synchronize_session=False)
         for p in viejos:
             db.delete(p)
     if n:
@@ -1926,8 +2088,17 @@ def ejecutar_retencion(
     """Ejecución manual de la purga de retención (la automática corre al arrancar)."""
     n = purgar_visitas_antiguas(db, conjunto_id=exigir_conjunto(admin))
     m = purgar_paquetes_antiguos(db, conjunto_id=exigir_conjunto(admin))
-    log.info("retencion_manual por=%s purgadas=%s paquetes=%s", admin.username, n, m)
-    return {"ok": True, "purgadas": n, "paquetes_purgados": m}
+    f = limpiar_fotos_documento_vencidas(db)
+    log.info(
+        "retencion_manual por=%s purgadas=%s paquetes=%s fotos_doc=%s",
+        admin.username, n, m, f,
+    )
+    return {
+        "ok": True,
+        "purgadas": n,
+        "paquetes_purgados": m,
+        "fotos_documento_purgadas": f,
+    }
 
 
 @router.get("/packages/{package_uuid}/foto")
@@ -1953,7 +2124,78 @@ def foto_paquete(
             ),
             status_code=404,
         )
-    return Response(content=pkg.photo, media_type=pkg.photo_mime or "image/jpeg")
+    return Response(
+        content=pkg.photo,
+        media_type=pkg.photo_mime or "image/jpeg",
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+def _respuesta_foto_documento(
+    db: Session, *, entity_type: str, entity_uuid: str, conjunto_id: int, user: User
+) -> Response:
+    """Devuelve la foto descifrada solo a guarda/admin y deja registro del acceso."""
+    fila = (
+        db.query(DocumentEvidencePhoto)
+        .filter(
+            DocumentEvidencePhoto.conjunto_id == conjunto_id,
+            DocumentEvidencePhoto.entity_type == entity_type,
+            DocumentEvidencePhoto.entity_uuid == entity_uuid,
+        )
+        .first()
+    )
+    if fila is None:
+        raise HTTPException(404, "Foto de soporte no disponible")
+    try:
+        jpeg = descifrar_foto_documento(fila.image)
+    except FotoDocumentoInvalida as exc:
+        log.error("foto_documento_ilegible entidad=%s uuid=%s", entity_type, entity_uuid)
+        raise HTTPException(404, "Foto de soporte no disponible") from exc
+    log.info(
+        "foto_documento_vista entidad=%s uuid=%s por=%s",
+        entity_type, entity_uuid, user.username,
+    )
+    return Response(
+        content=jpeg,
+        media_type=fila.mime or "image/jpeg",
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.get("/visits/{visit_uuid}/documento-foto")
+def foto_documento_visita(
+    visit_uuid: str,
+    user: User = Depends(require_api("guarda", "admin")),
+    db: Session = Depends(get_db),
+):
+    visit = objeto_conjunto(db, Visit, user, uuid=visit_uuid)
+    if visit is None:
+        raise HTTPException(404, "Visita no encontrada")
+    return _respuesta_foto_documento(
+        db,
+        entity_type="visita",
+        entity_uuid=visit.uuid,
+        conjunto_id=visit.conjunto_id,
+        user=user,
+    )
+
+
+@router.get("/packages/{package_uuid}/documento-foto")
+def foto_documento_paquete(
+    package_uuid: str,
+    user: User = Depends(require_api("guarda", "admin")),
+    db: Session = Depends(get_db),
+):
+    pkg = objeto_conjunto(db, Package, user, uuid=package_uuid)
+    if pkg is None:
+        raise HTTPException(404, "Paquete no encontrado")
+    return _respuesta_foto_documento(
+        db,
+        entity_type="paquete",
+        entity_uuid=pkg.uuid,
+        conjunto_id=pkg.conjunto_id,
+        user=user,
+    )
 
 
 # Torre y apto juntos: "T4 1005", "4 1005", "4-1005", "t4.1005". El apto siempre lleva dígitos.
@@ -2167,6 +2409,7 @@ class EditarVisitaIn(BaseModel):
     id_metodo: str | None = None
     id_firma: str | None = None
     id_contenido: str | None = None
+    id_foto_b64: str | None = Field(default=None, max_length=3_000_000)
     visitor_role: str
     visitor_role_otro: str | None = None
     tower: str
@@ -2274,30 +2517,69 @@ def editar_visita(
     if len(subject) > 120 or len(tower) > 10 or len(apartment) > 10:
         raise HTTPException(400, "Campo demasiado largo")
     visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
+    foto_info = None
+    conservar_foto = True
+    tipo_previo = (visit.id_tipo or "CC").strip().upper()
+    metodo_previo = (visit.id_metodo or "").strip().lower()
     try:
-        tipo_previo = visit.id_tipo or "CC"
-        tipo_entrada = (data.id_tipo or "").strip().upper() or tipo_previo
-        numero_entrada = (data.id_number or "").strip() or None
-        mismo_numero = bool(visit.id_number) and numero_entrada == (visit.id_number or "").strip()
-        mismo_tipo = tipo_entrada == tipo_previo.upper()
-        sin_metodo_nuevo = not (data.id_metodo or "").strip() and not (data.id_firma or "").strip()
-        metodo_previo = (visit.id_metodo or "").strip().lower()
-        firma_previo = (visit.id_firma or "").strip().lower()
-        firma_entrante = (data.id_firma or "").strip().lower()
-        misma_evidencia = (
-            bool(firma_previo)
-            and metodo_previo in METODOS_CODIGO
-            and (data.id_metodo or "").strip().lower() == metodo_previo
-            and firma_entrante == firma_previo
+        foto_info = _procesar_foto_documento(data.id_foto_b64)
+        datos_id = any(
+            getattr(data, campo) is not None
+            for campo in ("id_number", "id_tipo", "id_metodo", "id_firma", "id_contenido", "id_foto_b64")
         )
-        contenido_edicion = data.id_contenido or ""
-        if mismo_numero and mismo_tipo and not contenido_edicion and (sin_metodo_nuevo or misma_evidencia):
-            # Editar otro campo no borra la evidencia del código ya recibido.
-            id_tipo, id_number, id_metodo, id_firma = tipo_previo, visit.id_number, visit.id_metodo, visit.id_firma
+        if not datos_id:
+            # Cliente parcial: editar otros campos no toca el documento ni su foto.
+            id_tipo, id_number, id_metodo, id_firma = visit.id_tipo, visit.id_number, visit.id_metodo, visit.id_firma
         else:
-            id_tipo, id_number, id_metodo, id_firma = _documento_de_visita(
-                data, original_numero=visit.id_number if mismo_tipo else None
+            tipo_entrada = (data.id_tipo or "").strip().upper() or tipo_previo
+            numero_entrada = (data.id_number or "").strip() or None
+            mismo_documento = (
+                (numero_entrada or "") == (visit.id_number or "").strip()
+                and tipo_entrada == tipo_previo
             )
+            contenido_edicion = data.id_contenido or ""
+            sin_metodo_nuevo = not (data.id_metodo or "").strip() and not (data.id_firma or "").strip()
+            firma_previo = (visit.id_firma or "").strip().lower()
+            firma_entrante = (data.id_firma or "").strip().lower()
+            misma_evidencia = (
+                bool(firma_previo)
+                and metodo_previo in METODOS_EVIDENCIA
+                and (data.id_metodo or "").strip().lower() == metodo_previo
+                and firma_entrante == firma_previo
+            )
+            conservar_evidencia = (
+                mismo_documento
+                and not contenido_edicion
+                and (sin_metodo_nuevo or misma_evidencia)
+            )
+            if conservar_evidencia and (metodo_previo in METODOS_CODIGO or not foto_info):
+                # Editar otro campo (o añadir foto opcional) conserva la evidencia
+                # anterior, incluidos los registros históricos sin firma.
+                id_tipo, id_number, id_metodo, id_firma = (
+                    visit.id_tipo,
+                    visit.id_number,
+                    visit.id_metodo,
+                    visit.id_firma,
+                )
+                conservar_foto = True
+            elif contenido_edicion or foto_info:
+                id_tipo, id_number, id_metodo, id_firma = _documento_de_visita(
+                    data,
+                    original_numero=visit.id_number if mismo_documento else None,
+                    foto_info=foto_info,
+                    evidencia_obligatoria=True,
+                )
+                # Un código nuevo del mismo documento conserva la foto opcional;
+                # si el documento cambia sin foto nueva, la foto anterior se borra.
+                conservar_foto = mismo_documento and not foto_info
+            else:
+                if (data.id_firma or "").strip() or (data.id_metodo or "").strip().lower() in METODOS_EVIDENCIA:
+                    raise DocumentoInvalido(
+                        "Falta el contenido del código o la foto de soporte del documento"
+                    )
+                raise DocumentoInvalido(
+                    "Para cambiar o registrar el documento escanea su código o toma una foto de soporte"
+                )
     except DocumentoInvalido as exc:
         raise HTTPException(400, str(exc))
     celular = _celular_visitante(
@@ -2334,6 +2616,21 @@ def editar_visita(
     visit.tower = tower
     visit.apartment = apartment
     visit.visitor_celular = celular
+    if foto_info:
+        _guardar_foto_documento(
+            db,
+            conjunto_id=visit.conjunto_id,
+            entity_type="visita",
+            entity_uuid=visit.uuid,
+            foto_info=foto_info,
+            uploaded_by=user,
+        )
+        cambios.append("Foto de soporte del documento: actualizada (cifrada, 12 meses)")
+    elif not conservar_foto:
+        _eliminar_foto_documento(
+            db, conjunto_id=visit.conjunto_id, entity_type="visita", entity_uuid=visit.uuid
+        )
+        cambios.append("Foto de soporte del documento: eliminada")
     _registrar_edicion(db, "visita", visit.uuid, user, cambios)
     db.commit()
     log.info("visita_editada uuid=%s por=%s campos=%s", visit.uuid, user.username, len(cambios))
@@ -2485,9 +2782,10 @@ class AsignarIn(BaseModel):
 class EntregarIn(BaseModel):
     cedula: str | None = None  # número del documento de quien reclama (CC, CE o PAS)
     tipo_documento: str | None = None  # CC (por defecto), CE o PAS
-    metodo_documento: str | None = None  # manual, pdf417, qr o mrz
-    firma_documento: str | None = None  # HMAC del código escaneado
+    metodo_documento: str | None = None  # manual, pdf417, qr, mrz o foto
+    firma_documento: str | None = None  # HMAC del código escaneado o de la foto
     contenido_documento: str | None = None  # contenido leído; el servidor lo analiza y no lo guarda
+    foto_documento_b64: str | None = Field(default=None, max_length=3_000_000)
     token: str | None = None  # reclamo firmado escaneado en portería: valida metodo="qr"
 
 
@@ -2572,28 +2870,44 @@ def entregar_paquete(
             raise HTTPException(400, "QR de paquete inválido, alterado o fuera de vigencia: no se puede entregar")
     es_seguro = bool(token) and not pkg.tercero
     metodo = "qr" if es_seguro else ("busqueda" if pkg.tercero else "codigo")
+    foto_doc = None
     if pkg.tercero:
         # El documento de quien reclama queda como evidencia; se coteja el nombre con la etiqueta.
         contenido_doc = (data.contenido_documento if data else None) or ""
+        if data is not None:
+            try:
+                tipo_previo = normalizar_tipo(data.tipo_documento)
+                normalizar_numero(tipo_previo, data.cedula)
+            except DocumentoInvalido as exc:
+                raise HTTPException(400, str(exc))
         try:
+            foto_doc = _procesar_foto_documento(
+                data.foto_documento_b64 if data else None
+            )
             if contenido_doc:
                 tipo_doc, numero_doc, metodo_doc, firma_doc = normalizar_documento_con_codigo(
                     tipo=data.tipo_documento if data else None,
                     contenido=contenido_doc,
                     numero=data.cedula if data else None,
                 )
-            else:
-                if ((data.firma_documento if data else None) or "").strip() or (
-                    (data.metodo_documento if data else None) or ""
-                ).strip().lower() in METODOS_CODIGO:
-                    raise DocumentoInvalido(
-                        "Falta el contenido del código escaneado para registrar la evidencia"
-                    )
+            elif foto_doc is not None:
                 tipo_doc, numero_doc, metodo_doc, firma_doc = normalizar_documento(
                     tipo=data.tipo_documento if data else None,
                     numero=data.cedula if data else None,
-                    metodo=data.metodo_documento if data else None,
-                    firma=data.firma_documento if data else None,
+                    metodo="foto",
+                    firma=foto_doc[2],
+                )
+            else:
+                if (
+                    ((data.firma_documento if data else None) or "").strip()
+                    or ((data.metodo_documento if data else None) or "").strip().lower()
+                    in METODOS_EVIDENCIA
+                ):
+                    raise DocumentoInvalido(
+                        "Falta el contenido del código o la foto de soporte del documento"
+                    )
+                raise DocumentoInvalido(
+                    "Escanea el código de la cédula o documento de quien reclama, o toma una foto de soporte"
                 )
         except DocumentoInvalido as exc:
             raise HTTPException(400, str(exc))
@@ -2603,6 +2917,15 @@ def entregar_paquete(
         pkg.tipo_doc_tercero = tipo_doc
         pkg.metodo_doc_tercero = metodo_doc
         pkg.firma_doc_tercero = firma_doc
+        if foto_doc:
+            _guardar_foto_documento(
+                db,
+                conjunto_id=pkg.conjunto_id,
+                entity_type="paquete",
+                entity_uuid=pkg.uuid,
+                foto_info=foto_doc,
+                uploaded_by=guard,
+            )
     pkg.status = "entregado"
     pkg.delivered_at = utcnow()
     pkg.delivered_by = guard.id
@@ -2649,13 +2972,20 @@ def verificar_documento_paquete(
         raise HTTPException(400, "Este paquete no tiene un documento de quien reclama registrado")
     metodo_guardado = (pkg.metodo_doc_tercero or "").strip().lower()
     if not pkg.firma_doc_tercero or metodo_guardado not in METODOS_CODIGO:
+        if metodo_guardado == "foto":
+            mensaje = (
+                "La entrega se registró con una foto de soporte; no hay código para cotejar de nuevo. "
+                "La foto solo la pueden revisar guarda y administración mientras esté vigente."
+            )
+        else:
+            mensaje = "La entrega se registró con el número digitado a mano; no hay firma de código para verificar de nuevo."
         return {
             "ok": True,
             "verificable": False,
             "coincide": False,
             "tipo": pkg.tipo_doc_tercero or "CC",
             "metodo": metodo_guardado or "manual",
-            "mensaje": "La entrega se registró con el número digitado a mano; no hay firma de código para verificar de nuevo.",
+            "mensaje": mensaje,
         }
     try:
         resultado = analizar_codigo(data.tipo or pkg.tipo_doc_tercero or "CC", data.contenido)

@@ -43,6 +43,7 @@ function datosDocumentoVisita(doc) {
     id_firma: doc.firma,
   };
   if (doc.contenido) datos.id_contenido = doc.contenido;
+  if (doc.foto) datos.id_foto_b64 = doc.foto;
   return datos;
 }
 

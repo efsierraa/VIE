@@ -7,6 +7,8 @@ import pytest
 
 from conftest import login
 
+FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
 ROLES_CON_ETIQUETA = {
     "visitante": "Visitante",
     "familiar": "Amigo o familiar",
@@ -42,6 +44,9 @@ def _visita_manual(client, **cambios):
         "tower": "2",
         "apartment": "201",
         "visitor_celular": "300 123 4567",
+        "id_number": "1020304050",
+        "id_tipo": "CC",
+        "id_foto_b64": FOTO,
     }
     datos.update(cambios)
     return client.post("/api/visits/manual", json=datos)

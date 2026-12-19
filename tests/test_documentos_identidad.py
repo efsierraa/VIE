@@ -9,6 +9,8 @@ import pytest
 from conftest import login
 
 from app import documentos
+FOTO_DOC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
 from app.documentos import (
     DocumentoInvalido,
     analizar_codigo,
@@ -306,6 +308,7 @@ def test_visita_residente_con_cedula_de_extranjeria(client):
             "visitor_celular": "300 123 4567",
             "id_number": "ab 123456",
             "id_tipo": "CE",
+            "id_foto_b64": FOTO_DOC,
             "hours": 4,
         },
     )
@@ -313,7 +316,7 @@ def test_visita_residente_con_cedula_de_extranjeria(client):
     v = r.json()["visit"]
     assert v["id_number"] == "AB123456"
     assert v["id_tipo"] == "CE"
-    assert v["id_metodo"] == "manual"
+    assert v["id_metodo"] == "foto"
 
 
 def test_editar_visita_conserva_evidencia_si_no_cambia_el_documento(client):
@@ -376,26 +379,30 @@ def test_editar_visita_cambiar_numero_pasa_a_manual(client):
         },
     )
     v = r.json()["visit"]
+    cambio_sin_evidencia = {
+        "visitor_nombres": "Cambio",
+        "visitor_apellidos": "Numero",
+        "subject": "x",
+        "visitor_role": "visitante",
+        "tower": "2",
+        "apartment": "201",
+        "visitor_celular": "300 123 4567",
+        "id_number": "99887766",
+        "id_tipo": "CC",
+        "id_metodo": "",
+        "id_firma": "",
+    }
+    r = client.patch(f"/api/visits/{v['uuid']}/editar", json=cambio_sin_evidencia)
+    assert r.status_code == 400
+    assert "foto" in r.json()["detail"].lower()
     r = client.patch(
         f"/api/visits/{v['uuid']}/editar",
-        json={
-            "visitor_nombres": "Cambio",
-            "visitor_apellidos": "Numero",
-            "subject": "x",
-            "visitor_role": "visitante",
-            "tower": "2",
-            "apartment": "201",
-            "visitor_celular": "300 123 4567",
-            "id_number": "99887766",
-            "id_tipo": "CC",
-            "id_metodo": "",
-            "id_firma": "",
-        },
+        json={**cambio_sin_evidencia, "id_foto_b64": FOTO_DOC},
     )
     assert r.status_code == 200, r.text
     v = r.json()["visit"]
     assert v["id_number"] == "99887766"
-    assert v["id_metodo"] == "manual"
+    assert v["id_metodo"] == "foto"
 
 
 def test_entrega_paquete_tercero_guarda_tipo_y_metodo(client):
@@ -570,10 +577,26 @@ def test_cambiar_tipo_en_edicion_descarta_la_firma(client):
             "id_firma": "",
         },
     )
+    assert r.status_code == 400
+    r = client.patch(
+        f"/api/visits/{v['uuid']}/editar",
+        json={
+            "visitor_nombres": "Cambio",
+            "visitor_apellidos": "Tipo",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1150940755",
+            "id_tipo": "PAS",
+            "id_foto_b64": FOTO_DOC,
+        },
+    )
     assert r.status_code == 200, r.text
     editada = r.json()["visit"]
     assert editada["id_tipo"] == "PAS"
-    assert editada["id_metodo"] == "manual"
+    assert editada["id_metodo"] == "foto"
 
 
 def test_export_excel_incluye_tipo_y_metodo_del_documento(client):
@@ -595,6 +618,7 @@ def test_export_excel_incluye_tipo_y_metodo_del_documento(client):
             "visitor_celular": "300 123 4567",
             "id_number": "AB12345",
             "id_tipo": "CE",
+            "id_foto_b64": FOTO_DOC,
         },
     )
     assert r.status_code == 200, r.text
@@ -613,7 +637,7 @@ def test_export_excel_incluye_tipo_y_metodo_del_documento(client):
     pkg = r.json()["package"]
     r = client.post(
         f"/api/packages/{pkg['uuid']}/entregar",
-        json={"cedula": "AB12345", "tipo_documento": "CE"},
+        json={"cedula": "AB12345", "tipo_documento": "CE", "foto_documento_b64": FOTO_DOC},
     )
     assert r.status_code == 200, r.text
 
@@ -627,7 +651,7 @@ def test_export_excel_incluye_tipo_y_metodo_del_documento(client):
     metodo_col = encabezados.index("Método de identificación")
     fila = next(f for f in hoja.iter_rows(min_row=2, values_only=True) if f[2] == "QA Export Doc")
     assert fila[tipo_col] == "Cédula de extranjería"
-    assert fila[metodo_col] == "manual"
+    assert fila[metodo_col] == "foto del documento"
 
     hoja = wb["Paquetes"]
     encabezados = [c.value for c in hoja[1]]
@@ -635,7 +659,7 @@ def test_export_excel_incluye_tipo_y_metodo_del_documento(client):
     metodo_col = encabezados.index("Método de identificación")
     fila = next(f for f in hoja.iter_rows(min_row=2, values_only=True) if f[7] == "QA export doc")
     assert fila[tipo_col] == "Cédula de extranjería"
-    assert fila[metodo_col] == "manual"
+    assert fila[metodo_col] == "foto del documento"
 
 
 def test_pdf417_sin_nulos_rechaza_bloque_de_digitos_implausible():
@@ -677,6 +701,7 @@ def test_editar_visita_cambiar_a_pasaporte_revalida_el_numero(client):
             "visitor_celular": "300 123 4567",
             "id_number": "123",
             "id_tipo": "CC",
+            "id_foto_b64": FOTO_DOC,
         },
     )
     assert r.status_code == 200, r.text
@@ -693,8 +718,7 @@ def test_editar_visita_cambiar_a_pasaporte_revalida_el_numero(client):
             "visitor_celular": "300 123 4567",
             "id_number": "123",
             "id_tipo": "PAS",
-            "id_metodo": "",
-            "id_firma": "",
+            "id_foto_b64": FOTO_DOC,
         },
     )
     assert r.status_code == 400
@@ -740,8 +764,10 @@ def test_editar_visita_legada_con_numero_invalido_conserva_registro(client):
             "apartment": "201",
             "visitor_celular": "300 123 4567",
             "id_number": "1234567",
+            "id_foto_b64": FOTO_DOC,
         },
     )
+    assert r.status_code == 200, r.text
     v = r.json()["visit"]
     with SessionLocal() as db:
         fila = db.query(Visit).filter(Visit.uuid == v["uuid"]).first()
@@ -760,8 +786,6 @@ def test_editar_visita_legada_con_numero_invalido_conserva_registro(client):
             "visitor_celular": "300 123 4567",
             "id_number": "LEG-ABC",
             "id_tipo": "CC",
-            "id_metodo": "manual",
-            "id_firma": "",
         },
     )
     assert r.status_code == 200, r.text
@@ -921,8 +945,10 @@ def test_editar_visita_con_contenido_reanaliza_y_sin_contenido_rechaza_codigo(cl
             "visitor_celular": "300 123 4567",
             "id_number": "1150940755",
             "id_tipo": "CC",
+            "id_foto_b64": FOTO_DOC,
         },
     )
+    assert r.status_code == 200, r.text
     v = r.json()["visit"]
     r = client.patch(
         f"/api/visits/{v['uuid']}/editar",
@@ -1047,10 +1073,10 @@ def test_verificar_documento_coincide_no_coincide_y_manual(client):
         assert checks[-1].created_at is not None
         assert all(c.formato == "pdf417" for c in checks)
     # Evidencia manual: no verificable.
-    pkg_manual = _crear_tercero(client, descripcion="QA manual sin firma")
+    pkg_manual = _crear_tercero(client, descripcion="QA foto sin código")
     r = client.post(
         f"/api/packages/{pkg_manual['uuid']}/entregar",
-        json={"cedula": "1020304050", "tipo_documento": "CC"},
+        json={"cedula": "1020304050", "tipo_documento": "CC", "foto_documento_b64": FOTO_DOC},
     )
     assert r.status_code == 200, r.text
     r = client.post(
@@ -1060,7 +1086,7 @@ def test_verificar_documento_coincide_no_coincide_y_manual(client):
     assert r.status_code == 200
     j = r.json()
     assert j["verificable"] is False and j["coincide"] is False
-    assert "digitado a mano" in j["mensaje"].lower()
+    assert "foto de soporte" in j["mensaje"].lower()
 
     # Un residente no puede verificar.
     login(client, "residente1")
@@ -1332,7 +1358,7 @@ def test_contenido_solo_nul_no_acepta_firma_del_cliente(client):
         "id_number": "1020304050",
         "id_tipo": "CC",
     }
-    r = client.post("/api/visits/manual", json={**base, "id_metodo": "manual"})
+    r = client.post("/api/visits/manual", json={**base, "id_foto_b64": FOTO_DOC})
     assert r.status_code == 200, r.text
     r = client.patch(
         f"/api/visits/{r.json()['visit']['uuid']}/editar",
@@ -1425,3 +1451,288 @@ def test_verificar_documento_acepta_firma_legada_del_contenido_crudo(client):
             .first()
         )
         assert "firma legada" in edicion.cambios
+
+
+# --- Foto de soporte del documento (issue #210) ---------------------------
+
+def _crear_visita_manual_ok(client, *, nombres="Foto", apellidos="Soporte", extra=None):
+    payload = {
+        "visitor_nombres": nombres,
+        "visitor_apellidos": apellidos,
+        "subject": "x",
+        "visitor_role": "visitante",
+        "tower": "2",
+        "apartment": "201",
+        "visitor_celular": "300 123 4567",
+        "id_number": "1020304050",
+        "id_tipo": "CC",
+        "id_foto_b64": FOTO_DOC,
+    }
+    if extra:
+        payload.update(extra)
+    return client.post("/api/visits/manual", json=payload)
+
+
+def test_registro_manual_exige_evidencia_y_foto_cifrada(client):
+    from app.database import SessionLocal
+    from app.evidencia_foto import descifrar_foto_documento
+    from app.models import DocumentEvidencePhoto, Visit
+
+    login(client, "guarda1")
+    base = {
+        "visitor_nombres": "Sin",
+        "visitor_apellidos": "Evidencia",
+        "subject": "x",
+        "visitor_role": "visitante",
+        "tower": "2",
+        "apartment": "201",
+        "visitor_celular": "300 123 4567",
+    }
+    r = client.post("/api/visits/manual", json=base)
+    assert r.status_code == 400
+    assert "evidencia" in r.json()["detail"].lower() or "foto" in r.json()["detail"].lower()
+    r = client.post(
+        "/api/visits/manual", json={**base, "id_number": "1020304050", "id_tipo": "CC"}
+    )
+    assert r.status_code == 400
+
+    r = _crear_visita_manual_ok(client)
+    assert r.status_code == 200, r.text
+    visit = r.json()["visit"]
+    assert visit["id_metodo"] == "foto"
+    assert visit["id_number"] == "1020304050"
+
+    with SessionLocal() as db:
+        fila = db.query(Visit).filter(Visit.uuid == visit["uuid"]).first()
+        assert fila.id_firma is not None
+        foto = (
+            db.query(DocumentEvidencePhoto)
+            .filter(DocumentEvidencePhoto.entity_uuid == visit["uuid"])
+            .first()
+        )
+        assert foto is not None
+        assert foto.image[:7] != b"\x89PNG\r\n\x1a"  # no es la imagen cruda
+        jpeg = descifrar_foto_documento(foto.image)
+        assert jpeg and jpeg[:2] == b"\xff\xd8"
+        assert FOTO_DOC.encode() not in foto.image
+
+    # La foto se sirve solo a guarda/admin del conjunto, con no-store.
+    r = client.get(f"/api/visits/{visit['uuid']}/documento-foto")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("image/jpeg")
+    assert "no-store" in r.headers.get("cache-control", "")
+    assert r.content[:2] == b"\xff\xd8"
+    page = client.get("/guarda").text
+    assert f"/api/visits/{visit['uuid']}/documento-foto" in page
+    assert "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB" not in page
+
+    login(client, "residente1")
+    assert client.get(f"/api/visits/{visit['uuid']}/documento-foto").status_code == 403
+    login(client, "admin1")
+    assert client.get(f"/api/visits/{visit['uuid']}/documento-foto").status_code == 200
+
+
+def test_paquete_tercero_exige_codigo_o_foto_y_privacidad(client):
+    from app.database import SessionLocal
+    from app.evidencia_foto import descifrar_foto_documento
+    from app.models import DocumentEvidencePhoto, Package
+
+    login(client, "guarda1")
+    pkg = _crear_tercero(client, descripcion="QA foto paquete")
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/entregar",
+        json={"cedula": "1020304050", "tipo_documento": "CC"},
+    )
+    assert r.status_code == 400
+    assert "cédula" in r.json()["detail"].lower() or "documento" in r.json()["detail"].lower()
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/entregar",
+        json={
+            "cedula": "1020304050",
+            "tipo_documento": "CC",
+            "foto_documento_b64": FOTO_DOC,
+        },
+    )
+    assert r.status_code == 200, r.text
+    j = r.json()["package"]
+    assert j["metodo_doc_tercero"] == "foto"
+    assert j["firma_doc_tercero"]
+
+    with SessionLocal() as db:
+        foto = (
+            db.query(DocumentEvidencePhoto)
+            .filter(DocumentEvidencePhoto.entity_uuid == pkg["uuid"])
+            .first()
+        )
+        assert foto is not None
+        assert descifrar_foto_documento(foto.image)[:2] == b"\xff\xd8"
+        p = db.query(Package).filter(Package.uuid == pkg["uuid"]).first()
+        assert p.firma_doc_tercero == j["firma_doc_tercero"]
+        assert not hasattr(p, "foto_doc_tercero")
+
+    # El cotejo de código no está disponible para una foto, y la foto no se expone al residente.
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": _pdf417_texto()},
+    )
+    assert r.status_code == 200
+    assert r.json()["verificable"] is False
+    assert "foto de soporte" in r.json()["mensaje"].lower()
+    assert client.get(f"/api/packages/{pkg['uuid']}/documento-foto").status_code == 200
+    login(client, "residente1")
+    r = client.post(f"/api/packages/{pkg['uuid']}/asignar", json={"username": "residente1"})
+    assert r.status_code == 403
+    # El residente no ve el endpoint ni el enlace de la foto de soporte.
+    page = client.get("/residente").text
+    assert "/documento-foto" not in page
+    assert client.get(f"/api/packages/{pkg['uuid']}/documento-foto").status_code == 403
+    login(client, "admin1")
+    assert client.get(f"/api/packages/{pkg['uuid']}/documento-foto").status_code == 200
+
+
+def test_foto_pasaporte_y_retencion_12_meses(client):
+    from datetime import timedelta
+
+    from app.database import SessionLocal
+    from app.models import DocumentEvidencePhoto, Visit
+    from app.routers.api import limpiar_fotos_documento_vencidas
+    from app.utils import utcnow
+
+    login(client, "guarda1")
+    r = _crear_visita_manual_ok(
+        client,
+        nombres="Pasaporte",
+        apellidos="Foto",
+        extra={"id_number": "AB1234567", "id_tipo": "PAS"},
+    )
+    assert r.status_code == 200, r.text
+    visit = r.json()["visit"]
+    assert visit["id_tipo"] == "PAS" and visit["id_metodo"] == "foto"
+    with SessionLocal() as db:
+        foto = (
+            db.query(DocumentEvidencePhoto)
+            .filter(DocumentEvidencePhoto.entity_uuid == visit["uuid"])
+            .first()
+        )
+        assert foto is not None
+        assert foto.expires_at > utcnow() + timedelta(days=360)
+        foto.expires_at = utcnow() - timedelta(minutes=1)
+        db.commit()
+        assert limpiar_fotos_documento_vencidas(db) >= 1
+        assert (
+            db.query(DocumentEvidencePhoto)
+            .filter(DocumentEvidencePhoto.entity_uuid == visit["uuid"])
+            .first()
+            is None
+        )
+        assert db.query(Visit).filter(Visit.uuid == visit["uuid"]).first() is not None
+
+
+def test_foto_invalida_rechazada(client):
+    login(client, "guarda1")
+    r = _crear_visita_manual_ok(client, extra={"id_foto_b64": "data:text/plain;base64,AAAA"})
+    assert r.status_code == 400
+    assert "foto" in r.json()["detail"].lower()
+
+
+def test_editar_conserva_foto_y_exige_nueva_al_cambiar_documento(client):
+    from app.database import SessionLocal
+    from app.models import DocumentEvidencePhoto
+
+    login(client, "guarda1")
+    r = _crear_visita_manual_ok(client)
+    assert r.status_code == 200, r.text
+    visit = r.json()["visit"]
+    # Editar otro campo sin tocar la identificación conserva la foto.
+    r = client.patch(
+        f"/api/visits/{visit['uuid']}/editar",
+        json={
+            "visitor_nombres": "Foto",
+            "visitor_apellidos": "Soporte",
+            "subject": "otro asunto",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1020304050",
+            "id_tipo": "CC",
+        },
+    )
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        assert (
+            db.query(DocumentEvidencePhoto)
+            .filter(DocumentEvidencePhoto.entity_uuid == visit["uuid"])
+            .count()
+            == 1
+        )
+    # Cambiar el número sin evidencia nueva se rechaza.
+    r = client.patch(
+        f"/api/visits/{visit['uuid']}/editar",
+        json={
+            "visitor_nombres": "Foto",
+            "visitor_apellidos": "Soporte",
+            "subject": "otro asunto",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "99887766",
+            "id_tipo": "CC",
+        },
+    )
+    assert r.status_code == 400
+    # Con foto nueva sí se actualiza.
+    r = client.patch(
+        f"/api/visits/{visit['uuid']}/editar",
+        json={
+            "visitor_nombres": "Foto",
+            "visitor_apellidos": "Soporte",
+            "subject": "otro asunto",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "99887766",
+            "id_tipo": "CC",
+            "id_foto_b64": FOTO_DOC,
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["visit"]["id_number"] == "99887766"
+    assert r.json()["visit"]["id_metodo"] == "foto"
+
+
+def test_codigo_con_foto_opcional_conserva_firma_de_codigo(client):
+    login(client, "guarda1")
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Codigo",
+            "visitor_apellidos": "Con Foto",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1150940755",
+            "id_tipo": "CC",
+            "id_contenido": _pdf417_texto(),
+            "id_foto_b64": FOTO_DOC,
+        },
+    )
+    assert r.status_code == 200, r.text
+    v = r.json()["visit"]
+    assert v["id_metodo"] == "pdf417"
+    from app.database import SessionLocal
+    from app.models import DocumentEvidencePhoto, Visit
+
+    with SessionLocal() as db:
+        fila = db.query(Visit).filter(Visit.uuid == v["uuid"]).first()
+        assert fila.id_firma == analizar_codigo("CC", _pdf417_texto())["firma"]
+        assert (
+            db.query(DocumentEvidencePhoto)
+            .filter(DocumentEvidencePhoto.entity_uuid == v["uuid"])
+            .count()
+            == 1
+        )

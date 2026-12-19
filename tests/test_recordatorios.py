@@ -980,6 +980,7 @@ def test_lifespan_cancela_el_barrido(monkeypatch):
     monkeypatch.setattr(main_mod, "_ensure_schema", lambda: None)
     for nombre in (
         "limpiar_fotos_vencidas",
+        "limpiar_fotos_documento_vencidas",
         "auto_finalizar_visitas",
         "asignar_codigos_faltantes",
         "purgar_visitas_antiguas",

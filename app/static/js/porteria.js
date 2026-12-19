@@ -1921,7 +1921,8 @@ function textoMetodoDocumento(metodo) {
   if (metodo === "pdf417") return "código de la cédula";
   if (metodo === "qr") return "QR (evidencia)";
   if (metodo === "mrz") return "franja del documento";
-  return "digitado a mano";
+  if (metodo === "foto") return "foto del documento";
+  return "método no reconocido";
 }
 
 function renderTercero(p, box, token) {
@@ -1943,9 +1944,16 @@ function renderTercero(p, box, token) {
   if (!contenedorId || !botonEntregar) return;
   if (window.Identificacion) {
     Identificacion.montar(contenedorId, {
-      campos: {numero: "cedula", tipo: "tipo_documento", metodo: "metodo_documento", firma: "firma_documento"},
+      campos: {
+        numero: "cedula",
+        tipo: "tipo_documento",
+        metodo: "metodo_documento",
+        firma: "firma_documento",
+        foto: "foto_documento_b64",
+      },
       etiqueta: "Documento de quien reclama",
       obligatorio: true,
+      conFoto: true,
       numeroId: "tercero-cedula",
       compararCon: {
         nombres: p.tercero_nombres || p.nombre_tercero || "",
@@ -1975,7 +1983,19 @@ function renderTercero(p, box, token) {
       else alert("Digita o escanea el número del documento de quien reclama");
       return;
     }
-    const porCodigo = Boolean(doc.metodo && doc.metodo !== "manual");
+    const evidenciaOk = window.Identificacion
+      ? Identificacion.evidenciaPresente(doc)
+      : Boolean(doc.firma && doc.metodo && doc.metodo !== "manual");
+    if (!evidenciaOk) {
+      if (window.Identificacion) {
+        Identificacion.marcarError(box, "Falta evidencia: escanea el código del documento o toma una foto de soporte.");
+      } else {
+        alert("Falta evidencia: escanea el código del documento o toma una foto de soporte.");
+      }
+      return;
+    }
+    const porCodigo = Boolean(doc.firma && ["pdf417", "qr", "mrz"].includes(doc.metodo));
+    const porFoto = !porCodigo && Boolean(doc.foto);
     let mensaje = token ? TEXTO_TERCERO_CON_QR : undefined;
     let titulo = token ? TITULO_TERCERO_CON_QR : undefined;
     if (!token) {
@@ -1984,9 +2004,14 @@ function renderTercero(p, box, token) {
         mensaje = "Documento recibido por " + textoMetodoDocumento(doc.metodo) + ": " +
           etiquetaTipoDocumento(doc.tipo) + " " + numero + " (firma guardada como evidencia). " +
           "La entrega de un no registrado sigue siendo una alternativa y no exonera como el QR de un residente. ¿Confirmas la entrega?";
+      } else if (porFoto) {
+        titulo = "Entrega con documento (foto de soporte)";
+        mensaje = "Documento recibido con foto de soporte: " + etiquetaTipoDocumento(doc.tipo) + " " + numero +
+          ". La foto queda cifrada 12 meses y solo la ven guarda y administración. " +
+          "La entrega de un no registrado sigue siendo una alternativa y no exonera como el QR de un residente. ¿Confirmas la entrega?";
       } else {
-        titulo = TITULO_ENTREGA_SIN_QR;
-        mensaje = "El documento se digitó a mano, sin evidencia de código escaneado. Esta entrega queda como alternativa y no exonera igual en una disputa. ¿Aceptas entregar sin QR?";
+        alert("Falta evidencia: escanea el código del documento o toma una foto de soporte.");
+        return;
       }
     }
     if (!(await confirmarEntregaSinQr(mensaje, titulo))) return;
@@ -1999,6 +2024,7 @@ function renderTercero(p, box, token) {
         metodo_documento: doc.metodo,
         firma_documento: doc.firma,
         contenido_documento: doc.contenido || "",
+        foto_documento_b64: doc.foto || "",
         token,
       })},
       "Paquete entregado. Documento registrado como evidencia."

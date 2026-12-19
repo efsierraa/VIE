@@ -41,7 +41,7 @@
       <label>Nombres <input id="visit-nombres" name="visitor_nombres" required maxlength="80" placeholder="Ej: Juan, María"></label>
       <label>Apellidos <input id="visit-apellidos" name="visitor_apellidos" required maxlength="80" placeholder="Ej: Pérez Gómez"></label>
     </div>
-    <label>Asunto <input name="subject" required placeholder="Ej: visita familiar, entrega a domicilio"></label>
+    <label>Asunto <input name="subject" required maxlength="120" placeholder="Ej: visita familiar, entrega a domicilio"></label>
     {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta="Identificación", nombres_id="visit-nombres", apellidos_id="visit-apellidos", ayuda="Método recomendado. Si tienes la cédula del visitante a mano, escanea su código (la cédula digital pide escribir el número y guarda el código como evidencia). Si no, usa «Digitar número».") }}
     <label>Celular del visitante (WhatsApp)
       <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ej: 300 123 4567" aria-describedby="residente-celular-ayuda">

@@ -139,7 +139,7 @@ def test_paquete_legado_sin_celular_sigue_reclamable(client):
     assert r.status_code == 200
     assert r.json()["package"]["uuid"] == uuid
 
-    r = client.post(f"/api/packages/{uuid}/entregar", json={"cedula": "99887766"})
+    r = client.post(f"/api/packages/{uuid}/entregar", json={ "foto_documento_b64": FOTO,"cedula": "99887766"})
     assert r.status_code == 200
     assert r.json()["package"]["metodo_entrega"] == "busqueda"
     assert r.json()["package"]["cedula_tercero"] == "99887766"

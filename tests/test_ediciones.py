@@ -16,7 +16,7 @@ def _visita_manual(client, nombres="Digita", apellidos="Dedo") -> dict:
     login(client, "guarda1")
     r = client.post(
         "/api/visits/manual",
-        json={
+        json={ "id_number": "1020304050", "id_tipo": "CC", "id_foto_b64": FOTO,
             "visitor_nombres": nombres,
             "visitor_apellidos": apellidos,
             "subject": "visita sin QR",
@@ -284,7 +284,7 @@ def test_paquete_entregado_no_editable(client):
     pkg = r.json()["package"]
 
     # entrega con cédula
-    r = client.post(f"/api/packages/{pkg['uuid']}/entregar", json={"cedula": "123456789"})
+    r = client.post(f"/api/packages/{pkg['uuid']}/entregar", json={"cedula": "123456789", "foto_documento_b64": FOTO})
     assert r.status_code == 200
 
     for quien in ("guarda1", "admin1"):

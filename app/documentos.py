@@ -38,13 +38,16 @@ TIPOS_DOCUMENTO = {
     "PAS": "Pasaporte",
 }
 ETIQUETAS_DOCUMENTO = {"CC": "C.C.", "CE": "C.E.", "PAS": "Pasaporte"}
-METODOS_DOCUMENTO = ("manual", "pdf417", "qr", "mrz")
-METODOS_CODIGO = frozenset(METODOS_DOCUMENTO) - {"manual"}
+METODOS_DOCUMENTO = ("manual", "pdf417", "qr", "mrz", "foto")
+METODOS_CODIGO = frozenset({"pdf417", "qr", "mrz"})
+METODOS_FOTO = frozenset({"foto"})
+METODOS_EVIDENCIA = METODOS_CODIGO | METODOS_FOTO
 ETIQUETAS_METODO = {
     "manual": "manual",
     "pdf417": "código PDF417",
     "qr": "QR (firma)",
     "mrz": "zona MRZ",
+    "foto": "foto del documento",
 }
 TIPO_DEFECTO = "CC"
 LARGO_MAXIMO_NUMERO = 30
@@ -157,7 +160,7 @@ def normalizar_metodo(
             raise DocumentoInvalido("Un documento recibido por código no puede quedar como manual")
         return metodo
     if not firma:
-        raise DocumentoInvalido("Falta la firma del código escaneado")
+        raise DocumentoInvalido("Falta la firma de la evidencia del documento")
     if metodo == "pdf417" and tipo != "CC":
         raise DocumentoInvalido("El PDF417 solo aplica a la cédula de ciudadanía")
     if metodo == "qr" and tipo == "PAS":
@@ -241,6 +244,13 @@ def firma_codigo(contenido: str) -> str:
     """
     clave = hashlib.sha256(f"{SECRET}:vie-documento".encode("utf-8")).digest()
     return hmac.new(clave, str(contenido).encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()
+
+
+def firma_foto_documento(jpeg: bytes) -> str:
+    """HMAC de integridad de la foto normalizada (no es una validación de identidad)."""
+    if not jpeg:
+        raise DocumentoInvalido("La foto del documento está vacía")
+    return firma_codigo("foto\n" + hashlib.sha256(jpeg).hexdigest())
 
 
 def firmas_coinciden(almacenada: str | None, calculada: str | None) -> bool:

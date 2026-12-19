@@ -42,6 +42,7 @@ from app.contactos import celular_para_whatsapp
 from app.database import get_db
 from app.documentos import (
     METODOS_CODIGO,
+    METODOS_EVIDENCIA,
     etiqueta_documento,
     etiqueta_metodo,
     etiqueta_tipo,
@@ -69,7 +70,12 @@ from app.models import (
     Visit,
     etiqueta_rol_visitante,
 )
-from app.routers.api import parse_torre_apto, qr_data_uri, texto_recordatorio_paquetes
+from app.routers.api import (
+    fotos_documento_presentes,
+    parse_torre_apto,
+    qr_data_uri,
+    texto_recordatorio_paquetes,
+)
 from app.codigos import codigo_pase_data_uri, formato_efectivo
 from app.security import sign_package
 from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
@@ -337,8 +343,8 @@ def _ultimas_verificaciones(db: Session, pkgs: list[Package], conjunto_id: int) 
 
 def _contexto_paquetes(
     db: Session, pkgs: list[Package], conjunto_id: int
-) -> tuple[dict[int, PackageDocumentCheck], dict[int, int], dict[int, User]]:
-    """Verificaciones y usuarios necesarios para las tablas de una página."""
+) -> tuple[dict[int, PackageDocumentCheck], dict[int, int], dict[int, User], set[str]]:
+    """Verificaciones, usuarios y fotos de soporte necesarios para las tablas."""
     ultimas, conteo = _ultimas_verificaciones(db, pkgs, conjunto_id)
     ids = {p.resident_id for p in pkgs} | {p.delivered_by for p in pkgs if p.delivered_by}
     ids |= {c.verifier_id for c in ultimas.values() if c.verifier_id}
@@ -347,7 +353,10 @@ def _contexto_paquetes(
         if ids
         else {}
     )
-    return ultimas, conteo, usuarios
+    fotos = fotos_documento_presentes(
+        db, "paquete", [p.uuid for p in pkgs], conjunto_id
+    )
+    return ultimas, conteo, usuarios, fotos
 
 
 def paquetes_con_nombres(
@@ -356,7 +365,7 @@ def paquetes_con_nombres(
     """Paquetes + datos listos para las tablas: destinatario, cédula, foto y quién entregó."""
     if contexto is None:
         contexto = _contexto_paquetes(db, pkgs, conjunto_id)
-    ultimas, conteo_verificaciones, usuarios = contexto
+    ultimas, conteo_verificaciones, usuarios, fotos_doc = contexto
     out = []
     for p in pkgs:
         residente = usuarios.get(p.resident_id)
@@ -382,6 +391,7 @@ def paquetes_con_nombres(
                     and p.firma_doc_tercero
                     and (p.metodo_doc_tercero or "").strip().lower() in METODOS_CODIGO
                 ),
+                "foto_documento": p.uuid in fotos_doc,
                 "doc_verificado_at": ultima.created_at if ultima else None,
                 "doc_verificado_coincide": ultima.coincide if ultima else None,
                 "doc_verificado_por": (
@@ -1011,14 +1021,15 @@ def _evidencia_documento_residente(p: Package) -> tuple[str, bool]:
         return "", False
     tipo = etiqueta_tipo(p.tipo_doc_tercero)
     metodo = (p.metodo_doc_tercero or "").strip().lower()
-    if p.firma_doc_tercero and metodo in METODOS_CODIGO:
+    if p.firma_doc_tercero and metodo in METODOS_EVIDENCIA:
         descripcion = {
             "pdf417": "recibido por código de la cédula",
             "qr": "recibido por QR (evidencia)",
             "mrz": "recibido por la franja del documento",
+            "foto": "recibido con foto de soporte (revisión visual de portería/administración)",
         }.get(metodo, "recibido por código")
         texto = f"Documento de quien reclamó: {tipo} · {descripcion}"
-        codigo = True
+        codigo = metodo in METODOS_CODIGO
     else:
         texto = f"Documento de quien reclamó: {tipo} · digitado a mano · no se puede verificar de nuevo"
         codigo = False
@@ -1137,13 +1148,18 @@ def guarda_page(
         activas_q = activas_q.filter(Visit.visitor_name.ilike(f"%{q_a}%"))
     activas, a_ant, a_sig = paginar(activas_q.order_by(Visit.entry_at.desc()), _pagina(pagina_a), 25)
 
+    visitas_pagina = list(ingresos) + list(activas)
+    fotos_documento = fotos_documento_presentes(
+        db, "visita", [v.uuid for v in visitas_pagina], user.conjunto_id
+    )
     return templates.TemplateResponse(
         request,
         "guarda.html",
         {
             "user": user,
             "visits": ingresos,
-            "names": name_map(db, list(ingresos) + list(activas), user.conjunto_id),
+            "names": name_map(db, visitas_pagina, user.conjunto_id),
+            "fotos_documento": fotos_documento,
             "activas": activas,
             "f_q_activas": q_activas,
             "editables": {v.uuid for v in list(ingresos) + list(activas) if editable_visita(v, user.id)},
@@ -1563,6 +1579,9 @@ def admin_historial_page(
         pager_paquetes = pager(_pagina(pagina_p), p_ant, p_sig, "/admin/historial", {"tipo": tipo, "fecha": fecha, "estado": estado, "tercero": tercero, "q": q, "torre": torre, "apto": apto}, "pagina_p")
 
     paquetes_hist = paquetes_con_nombres(db, pkgs, user.conjunto_id) if pkgs else []
+    fotos_documento = fotos_documento_presentes(
+        db, "visita", [v.uuid for v in visits], user.conjunto_id
+    )
     uids = {v.uuid for v in visits} | {i["p"].uuid for i in paquetes_hist}
     editados = editados_en(db, uids, user.conjunto_id)
 
@@ -1687,6 +1706,7 @@ def admin_historial_page(
             "ver_ingresos": ver_ingresos,
             "ver_paquetes": ver_paquetes,
             "visits": visits,
+            "fotos_documento": fotos_documento,
             "names": name_map(db, visits, user.conjunto_id) if visits else {},
             "paquetes_hist": paquetes_hist,
             "pager_ingresos": pager_ingresos,

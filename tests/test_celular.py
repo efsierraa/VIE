@@ -125,7 +125,7 @@ def test_entrada_manual_con_celular_de_contacto(client):
     login(client, "guarda1")
     r = client.post(
         "/api/visits/manual",
-        json={
+        json={ "id_number": "1020304050", "id_tipo": "CC", "id_foto_b64": FOTO,
             "visitor_nombres": "Manual", "visitor_apellidos": "Whats",
             "subject": "x", "visitor_role": "visitante",
             "tower": "2", "apartment": "201",
@@ -144,7 +144,7 @@ def test_editar_visita_actualiza_celular_y_lo_registra(client):
     login(client, "guarda1")
     r = client.post(
         "/api/visits/manual",
-        json={
+        json={ "id_number": "1020304050", "id_tipo": "CC", "id_foto_b64": FOTO,
             "visitor_nombres": "Edita", "visitor_apellidos": "Cel",
             "subject": "x", "visitor_role": "visitante", "tower": "2", "apartment": "201",
             "visitor_celular": "300 111 2222",
@@ -175,7 +175,7 @@ def test_editar_visita_activa_sin_celular_rechazada(client):
     login(client, "guarda1")
     r = client.post(
         "/api/visits/manual",
-        json={
+        json={ "id_number": "1020304050", "id_tipo": "CC", "id_foto_b64": FOTO,
             "visitor_nombres": "Activa", "visitor_apellidos": "Sin Cel",
             "subject": "x", "visitor_role": "visitante", "tower": "2", "apartment": "201",
             "visitor_celular": "300 111 2222",
@@ -200,7 +200,7 @@ def test_entrada_manual_sin_celular_rechazada(client):
     login(client, "guarda1")
     r = client.post(
         "/api/visits/manual",
-        json={
+        json={ "id_number": "1020304050", "id_tipo": "CC", "id_foto_b64": FOTO,
             "visitor_nombres": "Manual", "visitor_apellidos": "Sin Cel",
             "subject": "x", "visitor_role": "visitante", "tower": "2", "apartment": "201",
             "visitor_celular": "",
