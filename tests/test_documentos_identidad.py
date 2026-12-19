@@ -756,3 +756,24 @@ def test_editar_visita_legada_con_numero_invalido_conserva_registro(client):
     )
     assert r.status_code == 200, r.text
     assert r.json()["visit"]["id_number"] == "LEG-ABC"
+
+
+def test_firma_sin_metodo_se_rechaza():
+    with pytest.raises(DocumentoInvalido):
+        normalizar_documento(numero="1020304050", firma="a" * 64)
+
+
+def test_pdf417_sin_segundo_nombre():
+    crudo = _pdf417_crudo(nom2="")
+    for texto in (crudo.decode("latin-1"), re.sub(rb"\x00{2,}", b"\x00", crudo).decode("latin-1")):
+        datos = parse_pdf417(texto)
+        assert datos is not None
+        assert datos["nombres"] == "DAYFENIX"
+        assert datos["apellidos"] == "VALENCIA BENITEZ"
+        assert datos["fecha_nacimiento"] == "1991-07-29"
+
+
+def test_mrz_td1_concatenada_con_prefijo():
+    texto = "XYZ" + _td1().replace("\n", "")
+    datos = parse_mrz(texto)
+    assert datos and datos["numero"] == "1234567890"

@@ -1919,7 +1919,7 @@ function textoMetodoDocumento(metodo) {
     return Identificacion.etiquetaMetodo(metodo);
   }
   if (metodo === "pdf417") return "código de la cédula";
-  if (metodo === "qr") return "QR como evidencia";
+  if (metodo === "qr") return "QR (evidencia)";
   if (metodo === "mrz") return "franja del documento";
   return "digitado a mano";
 }
@@ -1959,7 +1959,7 @@ function renderTercero(p, box, token) {
   botonEntregar.addEventListener("click", async () => {
     const doc = window.Identificacion
       ? Identificacion.leer(box)
-      : {tipo: "CC", numero: (box.querySelector("#tercero-cedula") || {}).value || "", metodo: "", firma: ""};
+      : {tipo: "CC", numero: (box.querySelector("#tercero-cedula") || {}).value || "", metodo: "manual", firma: ""};
     const numero = String((doc && doc.numero) || "").trim();
     if (!numero) {
       if (window.Identificacion) Identificacion.marcarError(box, "Escribe o escanea el número del documento de quien reclama.");

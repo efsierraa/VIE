@@ -140,7 +140,9 @@ def normalizar_metodo(
         raise DocumentoInvalido("Escribe el número del documento")
     metodo = (valor or "").strip().lower()
     if not metodo:
-        return "manual" if not firma else "qr"
+        if firma:
+            raise DocumentoInvalido("Indica el método del documento recibido por código")
+        return "manual"
     if metodo not in METODOS_DOCUMENTO:
         raise DocumentoInvalido("Método de documento no válido")
     if metodo == "manual":
@@ -264,12 +266,16 @@ def _partes_pdf417(data: bytes, *, con_desplazamientos: bool) -> dict | None:
                 apellido1 = campo_doc[10:]
             apellido2 = partes[3].decode("latin-1", "ignore")
             nombre1 = partes[4].decode("latin-1", "ignore")
-            nombre2 = _limpiar_nombre(partes[5].decode("latin-1", "ignore"))
-            if not nombre2:
-                # El campo vacío de segundo nombre vuelve a insertar el
-                # separador para que los índices de género y fecha no se corran.
-                partes.insert(5, b"\x00")
-            resto = partes[6].decode("latin-1", "ignore")
+            resto_crudo = partes[5].decode("latin-1", "ignore")
+            nombre2 = _limpiar_nombre(resto_crudo)
+            resto = partes[6].decode("latin-1", "ignore") if len(partes) > 6 else ""
+            if not nombre2 or len(resto) < 18:
+                # Cuando el segundo nombre está vacío, los NUL se colapsan y
+                # el bloque de género/fecha queda en partes[5]; se reconoce por
+                # su forma (dígito de género en la posición 1 y año en 2..6).
+                if len(resto_crudo) >= 18 and resto_crudo[1:2] in ("M", "F") and resto_crudo[2:6].isdigit():
+                    resto = resto_crudo
+                    nombre2 = ""
         except (IndexError, UnicodeDecodeError):
             return None
         del tarjeta

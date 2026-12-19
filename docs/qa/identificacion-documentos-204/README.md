@@ -96,7 +96,7 @@ autónoma:
 
 ### Pruebas automáticas
 
-- `tests/test_documentos_identidad.py`: 48 pruebas (parser PDF417 con NUL, colapsado y
+- `tests/test_documentos_identidad.py`: 51 pruebas (parser PDF417 con NUL, colapsado y
   sin NUL; MRZ TD1/TD3 con ruido y dígitos de control; normalización de tipos y
   métodos; API; persistencia; edición conservando evidencia; cambio de tipo).
 - Suite completa local: ver el cuerpo de la PR.

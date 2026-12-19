@@ -54,7 +54,6 @@
       Object.entries(atributos).forEach(([clave, valor]) => {
         if (valor === null || valor === undefined || valor === false) return;
         if (clave === "class") el.className = valor;
-        else if (clave === "text") el.textContent = valor;
         else el.setAttribute(clave, valor === true ? "" : String(valor));
       });
     }
@@ -419,6 +418,11 @@
         await lector.start(opcionesVideo, configuracion, (texto) => alLeerCodigo(inst, lector, texto), () => {});
       } catch (err) {
         if (!id) throw err;
+        if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
+          try { await lector.stop(); } catch (stopErr) { /* sin iniciar */ }
+          try { lector.clear(); } catch (clearErr) { /* sin nodo */ }
+          return;
+        }
         respaldoAutomatico = true;
         const alterna = { facingMode: "environment" };
         await lector.start(
@@ -741,6 +745,7 @@
   function establecer(raiz, datos = {}) {
     const inst = instanciaDe(raiz);
     if (!inst) return null;
+    if (ultimoEnfocado === inst && document.activeElement !== inst.numeroInput) ultimoEnfocado = null;
     inst.tokenAnalisis += 1;
     inst.analizando = false;
     const tipo = String(datos.tipo || "CC").toUpperCase();
@@ -751,6 +756,11 @@
     inst.estado.firma = datos.firma || "";
     inst.estado.metodo = String(datos.metodo || "").trim().toLowerCase() || (inst.estado.numero ? "manual" : "");
     if (inst.estado.firma && !inst.estado.metodo) inst.estado.metodo = "qr";
+    if (inst.tipoSelect.value === "PAS" && inst.estado.firma && inst.estado.metodo !== "mrz") {
+      // Un pasaporte solo tiene evidencia de código si vino de una MRZ TD3.
+      inst.estado.firma = "";
+      inst.estado.metodo = inst.estado.numero ? "manual" : "";
+    }
     if (inst.estado.numero && !inst.estado.firma) inst.modo = "manual";
     else inst.modo = inst.estado.firma ? "codigo" : (inst.tipoSelect.value === "PAS" ? "manual" : "codigo");
     aplicarTipo(inst);
@@ -770,6 +780,7 @@
   function reiniciar(raiz) {
     const inst = instanciaDe(raiz);
     if (!inst) return;
+    if (ultimoEnfocado === inst) ultimoEnfocado = null;
     inst.tokenAnalisis += 1;
     inst.analizando = false;
     if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
@@ -813,9 +824,15 @@
   // consume si el foco está en el campo Número de una identificación.
   function recibirLectura(texto) {
     if (!esCodigoDocumentoFuerte(texto)) return false;
-    const inst = ultimoEnfocado;
-    if (!inst || !inst.contenedor.isConnected || inst.contenedor.offsetParent === null) return false;
-    if (document.activeElement !== inst.numeroInput) return false;
+    const activo = document.activeElement;
+    let inst = null;
+    for (const candidata of instancias.values()) {
+      if (candidata.contenedor.isConnected && candidata.numeroInput === activo) {
+        inst = candidata;
+        break;
+      }
+    }
+    if (!inst) return false;
     if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
     analizarContenido(inst, texto);
     return true;

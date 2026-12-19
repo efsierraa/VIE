@@ -1523,8 +1523,6 @@ a.github:hover { background: #000; }
 }
 .campo-id-conjunto .opcional { color: var(--gris-texto); }
 .campo-id-conjunto > .campo-id-ayuda[hidden],
-.campo-id-conjunto > .campo-id-estado[hidden],
-.campo-id-conjunto > .campo-id-cotejo[hidden],
 .campo-id-conjunto > .camara-contenedor[hidden],
 .campo-id-conjunto .campo-id-acciones > button[hidden] { display: none !important; }
 .campo-id-fila {
