@@ -146,7 +146,7 @@
     {% if falta_invitacion or falta_paquete %}
     <p class="alert alerta" role="status">En producción falta {% if falta_invitacion and falta_paquete %}la plantilla de invitación y la plantilla de aviso de paquete{% elif falta_invitacion %}la plantilla de invitación{% else %}la plantilla de aviso de paquete{% endif %}. Sin ambas no se envía WhatsApp.</p>
     {% endif %}
-    <label class="check"><input name="whatsapp_maestro_habilitado" type="checkbox"{% if integracion.whatsapp_maestro_habilitado and integracion.whatsapp_configurado %} checked{% endif %}{% if not integracion.whatsapp_configurado %} disabled{% endif %}> Activar WhatsApp en la instalación</label>
+    <label class="check"><input name="whatsapp_maestro_habilitado" type="checkbox"{% if integracion.whatsapp_maestro_habilitado and integracion.whatsapp_configurado %} checked{% endif %}{% if not integracion.whatsapp_configurado %} disabled{% endif %}> Activar WhatsApp para toda la plataforma</label>
     {% if integracion.twilio.heredado %}<p class="hint">Credenciales importadas de variables de entorno. Guarda para confirmarlas.</p>{% endif %}
     <p class="hint">Cada mensaje de WhatsApp se cobra en Twilio. En producción se envían solo plantillas aprobadas por Meta; si falta una plantilla, no se abre la conexión y queda el respaldo. Sandbox solo entrega a números unidos al sandbox.</p>
     <div class="row">

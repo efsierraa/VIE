@@ -97,7 +97,7 @@ class Organization(Base):
     """Operador de uno o varios conjuntos residenciales (una empresa de seguridad, p. ej.).
 
     El dueño o administrador del conjunto es su cliente: la empresa de vigilancia
-    opera la portería y atiende varios conjuntos con la misma instalación."""
+    opera la portería y atiende varios conjuntos en el mismo despliegue de VIE."""
 
     __tablename__ = "organizations"
 
