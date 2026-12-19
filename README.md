@@ -708,9 +708,12 @@ Auditoría completa y mapeo a SOC 2 / Ley 1581 en
 .venv\Scripts\python -m pytest
 ```
 
-Cada push y cada PR ejecutan `pytest` y `pip-audit` (bloqueante) en
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml). Las actions están fijadas por SHA y
-Dependabot activa auto-merge en sus PRs; el merge espera la aprobación y el CI.
+Cada push y cada PR ejecutan en [`.github/workflows/ci.yml`](.github/workflows/ci.yml) la
+suite completa de `pytest` contra SQLite y contra PostgreSQL, además de `pip-audit`. Los
+checks requeridos son `tests` y `pip-audit`: una actualización de dependencias que rompa
+PostgreSQL o introduzca una vulnerabilidad conocida no se fusiona. Las actions están fijadas
+por SHA y Dependabot activa auto-merge en sus PRs; el merge espera la aprobación humana y
+esos checks.
 
 El workflow que activa ese auto-merge,
 [`.github/workflows/dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml),
@@ -734,7 +737,9 @@ en GitHub → *Settings → Secrets and variables → Actions*:
 | Variable | `OCR_LLM_USE_ANTHROPIC` | `true` para Claude; `false` o vacío para OpenAI-compatible |
 
 Sin esas credenciales el job de OCR se omite con un aviso y el CI sigue en verde. También se
-puede relanzar la revisión comentando `/open-code-review` en un PR.
+puede relanzar la revisión comentando `/open-code-review` en un PR. OpenCodeReview revisa el
+diff con un modelo; no ejecuta la app ni reemplaza los tests. En PRs de Dependabot el job se
+omite porque GitHub no entrega secrets a workflows `pull_request` disparados por Dependabot.
 
 Si usas **OpenCode Go**, el endpoint es
 `https://opencode.ai/inference/go/openai/v1/chat/completions`, el modelo

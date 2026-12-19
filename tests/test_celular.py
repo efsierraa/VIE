@@ -16,7 +16,7 @@ from app.utils import utcnow
 
 FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 
-PREFIJO_LEGADA = "legado-celular-"
+PREFIJO_LEGADA = "legado-"
 
 
 @pytest.fixture(autouse=True)
@@ -35,7 +35,7 @@ def _crear_visita_legada(status: str) -> str:
         residente = db.query(User).filter(User.username == "residente1").first()
         visit = Visit(
             conjunto_id=residente.conjunto_id,
-            uuid=f"{PREFIJO_LEGADA}{uuid4().hex}",
+            uuid=f"{PREFIJO_LEGADA}{uuid4().hex[:29]}",
             visitor_name="Visita Legada",
             visitor_nombres="Visita",
             visitor_apellidos="Legada",

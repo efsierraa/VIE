@@ -1,8 +1,9 @@
 name: Dependabot auto-merge
 
-# Activa auto-merge en PRs de Dependabot. La rama main exige revisión, así que
-# el merge ocurre cuando el PR esté aprobado y el CI en verde; este workflow no
-# salta la protección de rama.
+# Activa auto-merge en PRs de Dependabot. La rama main exige revisión y los
+# checks requeridos (tests en SQLite y PostgreSQL, y pip-audit), así que el merge
+# ocurre cuando el PR esté aprobado y el CI en verde; este workflow no salta la
+# protección de rama.
 #
 # Usa pull_request_target porque necesita el token de escritura del repo base y
 # no ejecuta código del PR: no hay actions/checkout ni ningún paso que lea el

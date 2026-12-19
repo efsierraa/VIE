@@ -25,7 +25,7 @@ from app.security import (
 )
 from app.utils import utcnow
 
-PREFIJO = "qr-seg-"
+PREFIJO = "qrs-"
 
 
 @pytest.fixture(autouse=True)

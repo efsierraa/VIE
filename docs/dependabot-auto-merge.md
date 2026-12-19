@@ -1,6 +1,18 @@
 # Auto-merge de Dependabot
 
-[`.github/workflows/dependabot-auto-merge.yml`](../.github/workflows/dependabot-auto-merge.yml) activa auto-merge (`gh pr merge --auto --squash --delete-branch`) en los PRs que abre Dependabot. No aprueba ni salta la protección: `main` exige una aprobación y el check `tests`, así que el merge ocurre cuando ambos se cumplen.
+[`.github/workflows/dependabot-auto-merge.yml`](../.github/workflows/dependabot-auto-merge.yml) activa auto-merge (`gh pr merge --auto --squash --delete-branch`) en los PRs que abre Dependabot. No aprueba ni salta la protección: `main` exige una aprobación y los checks requeridos `tests` y `pip-audit`, así que el merge ocurre cuando todos se cumplen.
+
+## Qué prueba el CI antes del merge
+
+El check requerido `tests` corre la suite completa dos veces: contra SQLite y contra PostgreSQL. Producción usa PostgreSQL, así que una actualización de SQLAlchemy, psycopg, FastAPI o uvicorn que rompa el arranque, las migraciones o una consulta no llega a `main`. `pip-audit` es también un check requerido: una vulnerabilidad conocida bloquea el merge aunque el resto del CI pase.
+
+La aprobación sigue siendo humana. Antes de aprobar un PR de Dependabot, revisa las notas de la versión y confirma que el cambio y sus checks corresponden a lo esperado.
+
+## Qué no cubre
+
+OpenCodeReview revisa el diff con un modelo; no instala dependencias, no ejecuta la app y no sustituye los tests. Además, GitHub no entrega los secrets del repositorio a workflows `pull_request` disparados por Dependabot, así que el job de OCR se omite en esos PRs. Hacerlo correr exigiría `pull_request_target` o `workflow_run`, y aun así solo revisaría el cambio de versión.
+
+El CI no levanta un despliegue de vista previa ni ejecuta pruebas de navegador. Las versiones de `requirements.txt` usan rangos `>=`; una instalación en Render puede resolver una versión más nueva que la probada en el PR. Para cerrar ese hueco hace falta fijar las versiones en un lockfile y desplegar desde él.
 
 ## Por qué usa `pull_request_target`
 
