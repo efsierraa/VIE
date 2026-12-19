@@ -325,11 +325,11 @@ def _pdf417_sin_nulos(data: bytes) -> dict | None:
             digitos.append(byte)
         else:
             break
-    if len(digitos) < 10:
+    if len(digitos) < 10 or len(digitos) > 18:
         return None
     crudo = digitos[-10:].decode("ascii")
     numero = crudo.lstrip("0") or crudo
-    if len(numero) < 4:
+    if not NUMERO_CC_RE.fullmatch(numero):
         return None
     return {
         "formato": "pdf417",
@@ -347,8 +347,12 @@ def parse_pdf417(texto: str) -> dict | None:
     if b"PubDSK_" not in data:
         return None
     # Desplazamientos fijos cuando el encabezado está en su posición canónica.
-    if len(data) >= 168 and data[16:23] == b"PubDSK_":
-        resultado = _partes_pdf417(data, con_desplazamientos=True)
+    pos_encabezado = data.find(b"PubDSK_")
+    base = pos_encabezado - 16 if pos_encabezado >= 0 else -1
+    if base >= 0 and len(data) >= base + 168:
+        # Se permite un prefijo (por ejemplo un BOM) antes del encabezado:
+        # los desplazamientos son relativos a PubDSK_.
+        resultado = _partes_pdf417(data[base:], con_desplazamientos=True)
         if resultado:
             return resultado
     resultado = _partes_pdf417(data, con_desplazamientos=False)
@@ -432,7 +436,9 @@ def _mrz_td1(compacto: str) -> dict | None:
     opcional = l2[18:29].replace("<", "")
     digitos_opcionales = re.sub(r"\D", "", opcional)
     numero = campo_numero.lstrip("0") or campo_numero
-    if len(digitos_opcionales) >= 6:
+    # Solo un NUIP completo de 10 dígitos reemplaza el número de la línea 1;
+    # un dato opcional parcialmente leído no debe truncar el número validado.
+    if len(digitos_opcionales) == 10:
         numero = digitos_opcionales.lstrip("0") or digitos_opcionales
     nombres, apellidos = _nombres_mrz(l3)
     return {

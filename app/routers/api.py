@@ -2253,7 +2253,7 @@ def editar_visita(
                 numero=data.id_number,
                 metodo=data.id_metodo,
                 firma=data.id_firma,
-                original_numero=visit.id_number,
+                original_numero=visit.id_number if mismo_tipo else None,
             )
     except DocumentoInvalido as exc:
         raise HTTPException(400, str(exc))
@@ -2530,7 +2530,6 @@ def entregar_paquete(
                 numero=data.cedula if data else None,
                 metodo=data.metodo_documento if data else None,
                 firma=data.firma_documento if data else None,
-                original_numero=pkg.cedula_tercero,
             )
         except DocumentoInvalido as exc:
             raise HTTPException(400, str(exc))

@@ -83,9 +83,15 @@
       script.async = true;
       script.onload = () => {
         if (typeof window.Html5Qrcode === "function") resolve();
-        else reject(new Error("El lector QR no quedó disponible"));
+        else {
+          script.remove();
+          reject(new Error("El lector QR no quedó disponible"));
+        }
       };
-      script.onerror = () => reject(new Error("No se pudo cargar el lector QR"));
+      script.onerror = () => {
+        script.remove();
+        reject(new Error("No se pudo cargar el lector QR"));
+      };
       document.head.append(script);
     }).catch((err) => {
       promesaHtml5Qrcode = null;
@@ -179,7 +185,7 @@
     inst.numeroInput.inputMode = tipo === "CC" ? "numeric" : "text";
     inst.numeroInput.placeholder = textos.pistaNumero;
     inst.numeroInput.readOnly = !numeroEditable(inst);
-    inst.numeroInput.required = Boolean(inst.opciones.obligatorio || (inst.estado.firma && !inst.numeroInput.value.trim()));
+    inst.numeroInput.required = Boolean(inst.opciones.obligatorio);
 
     inst.botonEscanear.hidden = !conEscaneo;
     inst.botonEscanear.textContent = inst.camaraAbierta ? "Detener cámara" : (inst.opciones.ayudaEscanear || textos.escanear);
@@ -328,9 +334,8 @@
     }
     inst.analizando = true;
     const token = ++inst.tokenAnalisis;
-    // Un escaneo nuevo reemplaza cualquier evidencia anterior; si falla, el
-    // número queda como digitado a mano y se dice en el estado.
-    descartarFirma(inst);
+    // La evidencia anterior se conserva hasta que el nuevo código se valide:
+    // si el análisis falla o se descarta, el estado previo queda intacto.
     marcarEstado(inst, "Analizando el código…", "");
     try {
       const r = await fetch("/api/documentos/analizar", {
@@ -356,12 +361,18 @@
     }
   }
 
-  function alLeerCodigo(inst, lector, texto) {
+  async function alLeerCodigo(inst, lector, texto) {
     if (inst.escaner !== lector || inst.procesandoEscaneo) return;
     inst.procesandoEscaneo = true;
-    detenerCamara(inst).then(() => analizarContenido(inst, texto)).finally(() => {
+    try {
+      await detenerCamara(inst);
+      await analizarContenido(inst, texto);
+    } catch (err) {
+      console.error("lectura de código de documento:", err);
+      marcarEstado(inst, "No se pudo procesar el código leído. Digita el número del documento.", "error");
+    } finally {
       inst.procesandoEscaneo = false;
-    });
+    }
   }
 
   async function iniciarCamara(inst) {
@@ -728,7 +739,7 @@
     inst.numeroInput.value = datos.numero || "";
     inst.estado.numero = inst.numeroInput.value.trim();
     inst.estado.firma = datos.firma || "";
-    inst.estado.metodo = datos.metodo || (inst.estado.numero ? "manual" : "");
+    inst.estado.metodo = String(datos.metodo || "").trim().toLowerCase() || (inst.estado.numero ? "manual" : "");
     if (inst.estado.firma && !inst.estado.metodo) inst.estado.metodo = "qr";
     if (inst.estado.numero && !inst.estado.firma) inst.modo = "manual";
     else inst.modo = inst.estado.firma ? "codigo" : (inst.tipoSelect.value === "PAS" ? "manual" : "codigo");
@@ -783,9 +794,9 @@
   // paquete sigue su flujo normal.
   function esCodigoDocumentoFuerte(texto) {
     const valor = String(texto || "");
-    if (valor.includes("PubDSK_")) return true;
+    if (valor.includes("PubDSK_")) return valor.length >= LARGO_CODIGO_MINIMO;
     const compacto = valor.toUpperCase().replace(/[^A-Z0-9<]/g, "");
-    return compacto.includes("<<");
+    return compacto.length >= 44 && compacto.includes("<<");
   }
 
   // Un lector USB en modo teclado puede enviar el código como ráfaga. Solo se

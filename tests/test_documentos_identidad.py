@@ -626,3 +626,82 @@ def test_export_excel_incluye_tipo_y_metodo_del_documento(client):
     fila = next(f for f in hoja.iter_rows(min_row=2, values_only=True) if f[7] == "QA export doc")
     assert fila[tipo_col] == "Cédula de extranjería"
     assert fila[metodo_col] == "manual"
+
+
+def test_pdf417_sin_nulos_rechaza_bloque_de_digitos_implausible():
+    assert parse_pdf417("PubDSK_1" + "1" * 25) is None
+    # Un número de 10 dígitos válido sigue pasando.
+    assert parse_pdf417("PubDSK_1" + "366525" + "1150940755")["numero"] == "1150940755"
+
+
+def test_pdf417_con_prefijo_antes_del_encabezado_conserva_desplazamientos():
+    datos = parse_pdf417("\ufeff" + _pdf417_texto())
+    assert datos is not None
+    assert datos["numero"] == "1150940755"
+    assert datos["nombres"] == "DAYFENIX GABRIELA"
+
+
+def test_mrz_td1_dato_opcional_parcial_no_trunca_el_numero():
+    # Línea 2 con solo 6 dígitos en los datos opcionales: no debe reemplazar
+    # el número validado de la línea 1 ("12").
+    l1 = "ICCOL0000000123" + "05001" + "<" * 10
+    l2 = "0403151F3203190COL123456<<<<<0"
+    l3 = "WALTEROS<<LAURA".ljust(30, "<")
+    assert len(l1) == 30 and len(l2) == 30 and len(l3) == 30
+    datos = parse_mrz("\n".join([l1, l2, l3]))
+    assert datos is not None
+    assert datos["numero"] == "12"
+
+
+def test_editar_visita_cambiar_a_pasaporte_revalida_el_numero(client):
+    login(client, "guarda1")
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Revalida",
+            "visitor_apellidos": "Tipo",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "123",
+            "id_tipo": "CC",
+        },
+    )
+    assert r.status_code == 200, r.text
+    v = r.json()["visit"]
+    r = client.patch(
+        f"/api/visits/{v['uuid']}/editar",
+        json={
+            "visitor_nombres": "Revalida",
+            "visitor_apellidos": "Tipo",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "123",
+            "id_tipo": "PAS",
+            "id_metodo": "",
+            "id_firma": "",
+        },
+    )
+    assert r.status_code == 400
+    assert "pasaporte" in r.json()["detail"].lower()
+
+
+def test_entrega_tercero_revalida_numero_contra_el_tipo(client):
+    FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    login(client, "guarda1")
+    r = client.post(
+        "/api/packages/manual",
+        json={"nombres": "Revalida", "apellidos": "Paquete", "tower": "4", "apartment": "1005", "celular": "311 222 3344", "photo_b64": FOTO},
+    )
+    pkg = r.json()["package"]
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/entregar",
+        json={"cedula": "123", "tipo_documento": "PAS"},
+    )
+    assert r.status_code == 400
+    assert "pasaporte" in r.json()["detail"].lower()
