@@ -1,0 +1,467 @@
+"""Documentos de identidad: tipos, códigos de cédula y evidencia.
+
+Cubre el parser PDF417 (con y sin NUL), la MRZ TD1/TD3, la firma HMAC, la
+validación de tipos/métodos y su persistencia en visitas y paquetes.
+"""
+import re
+
+import pytest
+from conftest import login
+
+from app import documentos
+from app.documentos import (
+    DocumentoInvalido,
+    analizar_codigo,
+    digito_control_mrz,
+    normalizar_documento,
+    parse_mrz,
+    parse_pdf417,
+)
+
+
+def _pdf417_crudo(
+    *,
+    numero="1150940755",
+    ap1="VALENCIA",
+    ap2="BENITEZ",
+    nom1="DAYFENIX",
+    nom2="GABRIELA",
+    fecha="19910729",
+):
+    data = bytearray(b"\x00" * 531)
+    data[0:2] = b"03"
+    data[2:10] = b"26497872"
+    data[16:24] = b"PubDSK_1"
+    data[40:48] = b"366525\x00\x00"
+    data[48:58] = numero.encode("ascii").rjust(10, b"0")[:10]
+    data[58:80] = ap1.encode("ascii").ljust(22, b"\x00")
+    data[81:104] = ap2.encode("ascii").ljust(23, b"\x00")
+    data[104:127] = nom1.encode("ascii").ljust(23, b"\x00")
+    data[127:150] = nom2.encode("ascii").ljust(23, b"\x00")
+    data[150:151] = b"0"
+    data[151:152] = b"F"
+    data[152:160] = fecha.encode("ascii")
+    data[160:162] = b"31"
+    data[162:165] = b"019"
+    data[165:166] = b"0"
+    data[166:168] = b"A+"
+    return bytes(data)
+
+
+def _pdf417_texto(**kwargs):
+    return _pdf417_crudo(**kwargs).decode("latin-1")
+
+
+def _cd(texto):
+    return str(digito_control_mrz(texto))
+
+
+def _td1(*, numero_linea1="000000012", numero_opcional="1234567890", nacimiento="040315", vence="320319", nombres="WALTEROS<<LAURA"):
+    l1 = "ICCOL" + numero_linea1 + _cd(numero_linea1.lstrip("0")) + "05001" + "<" * 10
+    l2 = nacimiento + _cd(nacimiento) + "F" + vence + _cd(vence) + "COL" + numero_opcional + "<" + "0"
+    l3 = (nombres + "<" * 30)[:30]
+    assert len(l1) == 30 and len(l2) == 30 and len(l3) == 30
+    return "\n".join([l1, l2, l3])
+
+
+def _td3(*, numero="AB1234567", nacimiento="900101", vence="320101", nombres="PEREZ<<JUAN<CARLOS"):
+    l1 = ("P<COL" + nombres + "<" * 44)[:44]
+    l2 = numero + _cd(numero) + "COL" + nacimiento + _cd(nacimiento) + "M" + vence + _cd(vence) + "<" * 14 + "<" + "0"
+    assert len(l1) == 44 and len(l2) == 44
+    return "\n".join([l1, l2])
+
+
+# --- PDF417 ---------------------------------------------------------------
+
+def test_pdf417_con_desplazamientos_fijos():
+    datos = parse_pdf417(_pdf417_texto())
+    assert datos == {
+        "formato": "pdf417",
+        "numero": "1150940755",
+        "nombres": "DAYFENIX GABRIELA",
+        "apellidos": "VALENCIA BENITEZ",
+        "nombre_completo": "DAYFENIX GABRIELA VALENCIA BENITEZ",
+        "fecha_nacimiento": "1991-07-29",
+    }
+
+
+def test_pdf417_con_nulos_colapsados_por_lector_usb():
+    crudo = _pdf417_crudo()
+    colapsado = re.sub(rb"\x00{2,}", b"\x00", crudo).decode("latin-1")
+    datos = parse_pdf417(colapsado)
+    assert datos["numero"] == "1150940755"
+    assert datos["nombres"] == "DAYFENIX GABRIELA"
+    assert datos["apellidos"] == "VALENCIA BENITEZ"
+
+
+def test_pdf417_quita_ceros_a_la_izquierda_del_numero():
+    datos = parse_pdf417(_pdf417_texto(numero="051907053"))
+    assert datos["numero"] == "51907053"
+
+
+def test_pdf417_rechaza_texto_ajeno():
+    assert parse_pdf417("esto no es una cédula") is None
+    assert parse_pdf417("PubDSK_1 sin estructura") is None
+
+
+def test_analizar_codigo_pdf417_devuelve_firma_estable():
+    primero = analizar_codigo("CC", _pdf417_texto())
+    segundo = analizar_codigo("CC", _pdf417_texto())
+    assert primero["formato"] == "pdf417"
+    assert primero["numero"] == "1150940755"
+    assert re.fullmatch(r"[0-9a-f]{64}", primero["firma"])
+    assert primero["firma"] == segundo["firma"]
+    assert analizar_codigo("CC", _pdf417_texto(ap1="OTRO"))["firma"] != primero["firma"]
+    assert "DATE" not in primero
+
+
+def test_analizar_codigo_qr_cifrado_queda_como_firma():
+    qr = "https://example.invalid/qr-cifrado-" + "a" * 80
+    datos = analizar_codigo("CC", qr)
+    assert datos["formato"] == "qr"
+    assert datos["numero"] is None
+    assert re.fullmatch(r"[0-9a-f]{64}", datos["firma"])
+    assert "Escribe el número" in datos["mensaje"]
+
+
+def test_analizar_codigo_rechaza_codigo_vacio_o_muy_largo():
+    with pytest.raises(DocumentoInvalido):
+        analizar_codigo("CC", "   ")
+    with pytest.raises(DocumentoInvalido):
+        analizar_codigo("CC", "x" * 5000)
+
+
+def test_analizar_codigo_pasaporte_sin_codigo_pide_digitar():
+    with pytest.raises(DocumentoInvalido) as exc:
+        analizar_codigo("PAS", "un texto cualquiera de QR")
+    assert "digita" in str(exc.value).lower()
+
+
+def test_analizar_codigo_pdf417_danado_no_se_toma_como_qr():
+    with pytest.raises(DocumentoInvalido):
+        analizar_codigo("CC", "PubDSK_1" + "x" * 40)
+
+
+# --- MRZ -------------------------------------------------------------------
+
+def test_mrz_td1_colombiana_lee_nuip_de_datos_opcionales():
+    datos = parse_mrz(_td1())
+    assert datos["mrz_formato"] == "TD1"
+    assert datos["numero"] == "1234567890"
+    assert datos["nombres"] == "LAURA"
+    assert datos["apellidos"] == "WALTEROS"
+    assert datos["fecha_nacimiento"] == "2004-03-15"
+    assert datos["fecha_vencimiento"] == "2032-03-19"
+
+
+def test_mrz_td1_tolera_ultima_linea_de_29_caracteres():
+    texto = _td1()
+    lineas = texto.splitlines()
+    lineas[2] = lineas[2].rstrip("<")
+    assert len(lineas[2]) < 28
+    datos = parse_mrz("\n".join(lineas))
+    assert datos and datos["numero"] == "1234567890"
+
+
+def test_mrz_td1_rechaza_digito_de_nacimiento_invalido():
+    texto = _td1()
+    lineas = texto.splitlines()
+    # Cambia el dígito de control de la fecha de nacimiento por uno incorrecto.
+    l2 = lineas[1]
+    malo = "9" if l2[6] != "9" else "8"
+    lineas[1] = l2[:6] + malo + l2[7:]
+    assert parse_mrz("\n".join(lineas)) is None
+
+
+def test_mrz_td3_pasaporte():
+    datos = parse_mrz(_td3())
+    assert datos["mrz_formato"] == "TD3"
+    assert datos["numero"] == "AB1234567"
+    assert datos["nombres"] == "JUAN CARLOS"
+    assert datos["apellidos"] == "PEREZ"
+    assert datos["fecha_nacimiento"] == "1990-01-01"
+    assert datos["fecha_vencimiento"] == "2032-01-01"
+    analizado = analizar_codigo("PAS", _td3())
+    assert analizado["tipo"] == "PAS"
+    assert analizado["formato"] == "mrz"
+    assert analizado["numero"] == "AB1234567"
+
+
+# --- Normalización y métodos ----------------------------------------------
+
+def test_tipo_por_defecto_es_cedula_de_ciudadania():
+    assert normalizar_documento(numero="1020304050") == ("CC", "1020304050", "manual", None)
+
+
+def test_sin_numero_ni_firma_no_hay_documento():
+    assert normalizar_documento(tipo="CE", numero="") == (None, None, None, None)
+
+
+def test_numero_cc_compacta_espacios_y_puntos():
+    assert normalizar_documento(numero=" 1.020.304.050 ") == ("CC", "1020304050", "manual", None)
+
+
+@pytest.mark.parametrize("tipo,numero", [("CC", "ABC123"), ("CC", "12"), ("CC", "12345678901"), ("CE", "12"), ("PAS", "AB1")])
+def test_numeros_invalidos_por_tipo(tipo, numero):
+    with pytest.raises(DocumentoInvalido):
+        normalizar_documento(tipo=tipo, numero=numero)
+
+
+def test_tipos_ce_y_pasaporte_aceptan_alfanumerico():
+    assert normalizar_documento(tipo="CE", numero="ab 123456")[1] == "AB123456"
+    assert normalizar_documento(tipo="PAS", numero="ab123456")[1] == "AB123456"
+
+
+def test_legado_conserva_numero_original_sin_revalidar():
+    assert normalizar_documento(numero="CC-12345", original_numero="CC-12345")[1] == "CC-12345"
+
+
+def test_firma_invalida_se_rechaza():
+    with pytest.raises(DocumentoInvalido):
+        normalizar_documento(numero="1020304050", metodo="qr", firma="no-es-firma")
+
+
+def test_metodo_codigo_exige_firma_y_numero():
+    firma = "a" * 64
+    with pytest.raises(DocumentoInvalido):
+        normalizar_documento(numero="1020304050", metodo="qr")
+    with pytest.raises(DocumentoInvalido):
+        normalizar_documento(metodo="qr", firma=firma)
+    assert normalizar_documento(numero="1020304050", metodo="qr", firma=firma) == (
+        "CC", "1020304050", "qr", firma,
+    )
+
+
+def test_pdf417_solo_aplica_a_cc_y_qr_no_a_pasaporte():
+    firma = "b" * 64
+    with pytest.raises(DocumentoInvalido):
+        normalizar_documento(tipo="CE", numero="123456", metodo="pdf417", firma=firma)
+    with pytest.raises(DocumentoInvalido):
+        normalizar_documento(tipo="PAS", numero="AB123456", metodo="qr", firma=firma)
+
+
+def test_metodo_manual_no_admite_firma():
+    with pytest.raises(DocumentoInvalido):
+        normalizar_documento(numero="1020304050", metodo="manual", firma="c" * 64)
+
+
+# --- API y persistencia ----------------------------------------------------
+
+def test_api_analizar_documento_requiere_sesion(client):
+    r = client.post("/api/documentos/analizar", json={"tipo": "CC", "contenido": "x"})
+    assert r.status_code == 401
+
+
+def test_api_analizar_documento_pdf417_y_error(client):
+    login(client, "guarda1")
+    r = client.post("/api/documentos/analizar", json={"tipo": "CC", "contenido": _pdf417_texto()})
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["formato"] == "pdf417"
+    assert j["numero"] == "1150940755"
+    r = client.post("/api/documentos/analizar", json={"tipo": "CC", "contenido": "   "})
+    assert r.status_code == 400
+
+
+def test_visita_manual_guarda_tipo_metodo_y_firma(client):
+    login(client, "guarda1")
+    analizado = analizar_codigo("CC", _pdf417_texto())
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Dayfenix Gabriela",
+            "visitor_apellidos": "Valencia Benitez",
+            "subject": "cotejo de cédula",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": analizado["numero"],
+            "id_tipo": "CC",
+            "id_metodo": "pdf417",
+            "id_firma": analizado["firma"],
+        },
+    )
+    assert r.status_code == 200, r.text
+    v = r.json()["visit"]
+    assert v["id_number"] == "1150940755"
+    assert v["id_tipo"] == "CC"
+    assert v["id_metodo"] == "pdf417"
+
+
+def test_visita_residente_con_cedula_de_extranjeria(client):
+    login(client, "residente1")
+    r = client.post(
+        "/api/visits",
+        json={
+            "visitor_nombres": "Ana",
+            "visitor_apellidos": "Mora",
+            "subject": "visita",
+            "visitor_role": "visitante",
+            "visitor_celular": "300 123 4567",
+            "id_number": "ab 123456",
+            "id_tipo": "CE",
+            "hours": 4,
+        },
+    )
+    assert r.status_code == 200, r.text
+    v = r.json()["visit"]
+    assert v["id_number"] == "AB123456"
+    assert v["id_tipo"] == "CE"
+    assert v["id_metodo"] == "manual"
+
+
+def test_editar_visita_conserva_evidencia_si_no_cambia_el_documento(client):
+    login(client, "guarda1")
+    analizado = analizar_codigo("CC", _pdf417_texto())
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Evidencia",
+            "visitor_apellidos": "Intacta",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1150940755",
+            "id_tipo": "CC",
+            "id_metodo": "pdf417",
+            "id_firma": analizado["firma"],
+        },
+    )
+    v = r.json()["visit"]
+    r = client.patch(
+        f"/api/visits/{v['uuid']}/editar",
+        json={
+            "visitor_nombres": "Evidencia",
+            "visitor_apellidos": "Intacta",
+            "subject": "otro asunto",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1150940755",
+            "id_tipo": "CC",
+            "id_metodo": "",
+            "id_firma": "",
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["visit"]["id_metodo"] == "pdf417"
+
+
+def test_editar_visita_cambiar_numero_pasa_a_manual(client):
+    login(client, "guarda1")
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Cambio",
+            "visitor_apellidos": "Numero",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1150940755",
+            "id_tipo": "CC",
+            "id_metodo": "qr",
+            "id_firma": "a" * 64,
+        },
+    )
+    v = r.json()["visit"]
+    r = client.patch(
+        f"/api/visits/{v['uuid']}/editar",
+        json={
+            "visitor_nombres": "Cambio",
+            "visitor_apellidos": "Numero",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "99887766",
+            "id_tipo": "CC",
+            "id_metodo": "",
+            "id_firma": "",
+        },
+    )
+    assert r.status_code == 200, r.text
+    v = r.json()["visit"]
+    assert v["id_number"] == "99887766"
+    assert v["id_metodo"] == "manual"
+
+
+def test_entrega_paquete_tercero_guarda_tipo_y_metodo(client):
+    FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    login(client, "guarda1")
+    r = client.post(
+        "/api/packages/manual",
+        json={
+            "nombres": "Nuevo",
+            "apellidos": "Vecino",
+            "tower": "4",
+            "apartment": "1005",
+            "celular": "311 222 3344",
+            "photo_b64": FOTO,
+        },
+    )
+    pkg = r.json()["package"]
+    analizado = analizar_codigo("CC", _pdf417_texto())
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/entregar",
+        json={
+            "cedula": analizado["numero"],
+            "tipo_documento": "CC",
+            "metodo_documento": "pdf417",
+            "firma_documento": analizado["firma"],
+        },
+    )
+    assert r.status_code == 200, r.text
+    entregado = r.json()["package"]
+    assert entregado["cedula_tercero"] == "1150940755"
+    assert entregado["tipo_doc_tercero"] == "CC"
+    assert entregado["metodo_doc_tercero"] == "pdf417"
+
+
+def test_entrega_paquete_tercero_rechaza_tipo_invalido(client):
+    FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    login(client, "guarda1")
+    r = client.post(
+        "/api/packages/manual",
+        json={"nombres": "Tipo", "apellidos": "Invalido", "tower": "4", "apartment": "1005", "celular": "311 222 3344", "photo_b64": FOTO},
+    )
+    pkg = r.json()["package"]
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/entregar",
+        json={"cedula": "123456", "tipo_documento": "XX"},
+    )
+    assert r.status_code == 400
+    assert "Tipo de documento" in r.json()["detail"]
+    # El paquete sigue en portería tras el rechazo.
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/entregar",
+        json={"cedula": "1234567", "tipo_documento": "PAS", "metodo_documento": "qr", "firma_documento": "a" * 64},
+    )
+    assert r.status_code == 400
+    r = client.get("/api/packages/terceros", params={"q": "Tipo"})
+    assert any(p["uuid"] == pkg["uuid"] for p in r.json()["paquetes"])
+
+
+def test_pdf417_sin_nulos_extrae_el_numero():
+    crudo = re.sub(rb"\x00+", b"", _pdf417_crudo()).decode("latin-1")
+    datos = parse_pdf417(crudo)
+    assert datos is not None
+    assert datos["numero"] == "1150940755"
+    assert datos["nombres"] == ""
+    assert datos["sin_nombres"] is True
+    analizado = analizar_codigo("CC", crudo)
+    assert analizado["formato"] == "pdf417"
+    assert analizado["numero"] == "1150940755"
+
+
+def test_mrz_td1_con_texto_alrededor():
+    texto = "Encabezado del OCR\n" + _td1() + "\npie de página\n"
+    datos = parse_mrz(texto)
+    assert datos and datos["numero"] == "1234567890"
+    assert datos["nombres"] == "LAURA"

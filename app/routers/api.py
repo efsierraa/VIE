@@ -24,6 +24,13 @@ from app import integraciones, invitaciones, recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular, normalizar_email
 from app.database import SessionLocal, get_db
+from app.documentos import (
+    DocumentoInvalido,
+    analizar_codigo,
+    etiqueta_metodo,
+    etiqueta_tipo,
+    normalizar_documento,
+)
 from app.github_issues import (
     GithubError,
     GithubNoConfigurado,
@@ -125,6 +132,8 @@ def visit_dict(v: Visit) -> dict:
         "visitor_celular": v.visitor_celular,
         "subject": v.subject,
         "id_number": v.id_number,
+        "id_tipo": v.id_tipo,
+        "id_metodo": v.id_metodo,
         "visitor_role": v.visitor_role,
         "visitor_role_otro": v.visitor_role_otro,
         "visitor_role_label": etiqueta_rol_visitante(v.visitor_role, v.visitor_role_otro),
@@ -198,9 +207,29 @@ class VisitIn(BaseModel):
     visitor_celular: str | None = None  # obligatorio al crear: móvil con WhatsApp
     subject: str
     id_number: str | None = None
+    id_tipo: str | None = None  # CC (por defecto), CE o PAS
+    id_metodo: str | None = None  # manual, pdf417, qr o mrz
+    id_firma: str | None = None  # HMAC del código escaneado (evidencia)
     visitor_role: str
     visitor_role_otro: str | None = None
     hours: int = 12
+
+
+class DocumentoIn(BaseModel):
+    tipo: str | None = None
+    contenido: str
+
+
+@router.post("/documentos/analizar")
+def analizar_documento(
+    data: DocumentoIn,
+    user: User = Depends(require_api("guarda", "admin", "residente")),
+):
+    """Interpreta el código de una cédula: PDF417, MRZ o QR como firma."""
+    try:
+        return analizar_codigo(data.tipo, data.contenido)
+    except DocumentoInvalido as exc:
+        raise HTTPException(400, str(exc))
 
 
 class ScanIn(BaseModel):
@@ -216,6 +245,9 @@ class ManualIn(BaseModel):
     visitor_celular: str | None = None  # obligatorio al crear: móvil con WhatsApp
     subject: str
     id_number: str | None = None
+    id_tipo: str | None = None
+    id_metodo: str | None = None
+    id_firma: str | None = None
     visitor_role: str
     visitor_role_otro: str | None = None
     tower: str
@@ -371,11 +403,16 @@ def create_visit(
         data.visitor_nombres, data.visitor_apellidos, data.visitor_name
     )
     subject = data.subject.strip()
-    id_number = (data.id_number or "").strip() or None
     if not visitor_name or not subject:
         raise HTTPException(400, "Nombre y asunto son obligatorios")
-    if len(subject) > 120 or (id_number and len(id_number) > 30):
-        raise HTTPException(400, "Asunto o identificación demasiado largos")
+    if len(subject) > 120:
+        raise HTTPException(400, "Asunto demasiado largo")
+    try:
+        id_tipo, id_number, id_metodo, id_firma = normalizar_documento(
+            tipo=data.id_tipo, numero=data.id_number, metodo=data.id_metodo, firma=data.id_firma
+        )
+    except DocumentoInvalido as exc:
+        raise HTTPException(400, str(exc))
     visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
     if data.hours not in VALID_HOURS:
         raise HTTPException(400, "Vigencia no válida")
@@ -393,6 +430,9 @@ def create_visit(
         visitor_celular=visitor_celular,
         subject=subject,
         id_number=id_number,
+        id_tipo=id_tipo,
+        id_metodo=id_metodo,
+        id_firma=id_firma,
         visitor_role=visitor_role,
         visitor_role_otro=visitor_role_otro,
         resident_id=user.id,
@@ -964,11 +1004,16 @@ def manual_entry(
     subject = data.subject.strip()
     tower = data.tower.strip().upper()
     apartment = data.apartment.strip()
-    id_number = (data.id_number or "").strip() or None
     if not visitor_name or not subject or not tower or not apartment:
         raise HTTPException(400, "Nombre, asunto, torre y apartamento son obligatorios")
-    if len(subject) > 120 or len(tower) > 10 or len(apartment) > 10 or (id_number and len(id_number) > 30):
+    if len(subject) > 120 or len(tower) > 10 or len(apartment) > 10:
         raise HTTPException(400, "Campo demasiado largo")
+    try:
+        id_tipo, id_number, id_metodo, id_firma = normalizar_documento(
+            tipo=data.id_tipo, numero=data.id_number, metodo=data.id_metodo, firma=data.id_firma
+        )
+    except DocumentoInvalido as exc:
+        raise HTTPException(400, str(exc))
     visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
     visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True)
 
@@ -982,6 +1027,9 @@ def manual_entry(
         visitor_celular=visitor_celular,
         subject=subject,
         id_number=id_number,
+        id_tipo=id_tipo,
+        id_metodo=id_metodo,
+        id_firma=id_firma,
         visitor_role=visitor_role,
         visitor_role_otro=visitor_role_otro,
         resident_id=guard.id,
@@ -1637,6 +1685,9 @@ def package_dict(p: Package, include_photo: bool = False, para_residente: bool =
         "tercero_apellidos": p.tercero_apellidos,
         "tercero_celular": p.tercero_celular,
         "cedula_tercero": p.cedula_tercero,
+        "tipo_doc_tercero": p.tipo_doc_tercero,
+        "metodo_doc_tercero": p.metodo_doc_tercero,
+        "firma_doc_tercero": p.firma_doc_tercero,
         "tower": p.tower,
         "apartment": p.apartment,
         "created_at": p.created_at.isoformat() if p.created_at else None,
@@ -1652,6 +1703,9 @@ def package_dict(p: Package, include_photo: bool = False, para_residente: bool =
         d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
     if para_residente:
         d.pop("cedula_tercero", None)
+        d.pop("tipo_doc_tercero", None)
+        d.pop("metodo_doc_tercero", None)
+        d.pop("firma_doc_tercero", None)
     return d
 
 
@@ -2073,6 +2127,9 @@ class EditarVisitaIn(BaseModel):
     visitor_apellidos: str
     subject: str
     id_number: str | None = None
+    id_tipo: str | None = None
+    id_metodo: str | None = None
+    id_firma: str | None = None
     visitor_role: str
     visitor_role_otro: str | None = None
     tower: str
@@ -2180,9 +2237,26 @@ def editar_visita(
     if len(subject) > 120 or len(tower) > 10 or len(apartment) > 10:
         raise HTTPException(400, "Campo demasiado largo")
     visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
-    id_number = (data.id_number or "").strip() or None
-    if id_number and len(id_number) > 30:
-        raise HTTPException(400, "Identificación demasiado larga")
+    try:
+        tipo_previo = visit.id_tipo or "CC"
+        tipo_entrada = (data.id_tipo or "").strip().upper() or tipo_previo
+        numero_entrada = (data.id_number or "").strip() or None
+        mismo_numero = bool(visit.id_number) and numero_entrada == (visit.id_number or "").strip()
+        mismo_tipo = tipo_entrada == tipo_previo.upper()
+        sin_metodo_nuevo = not (data.id_metodo or "").strip() and not (data.id_firma or "").strip()
+        if mismo_numero and mismo_tipo and sin_metodo_nuevo:
+            # Editar otro campo no borra la evidencia del código ya recibido.
+            id_tipo, id_number, id_metodo, id_firma = tipo_previo, visit.id_number, visit.id_metodo, visit.id_firma
+        else:
+            id_tipo, id_number, id_metodo, id_firma = normalizar_documento(
+                tipo=tipo_entrada,
+                numero=data.id_number,
+                metodo=data.id_metodo,
+                firma=data.id_firma,
+                original_numero=visit.id_number,
+            )
+    except DocumentoInvalido as exc:
+        raise HTTPException(400, str(exc))
     celular = _celular_visitante(
         data.visitor_celular, obligatorio=visit.status in ("pendiente", "dentro")
     )
@@ -2193,6 +2267,8 @@ def editar_visita(
         ("apellidos", visit.visitor_apellidos, apellidos),
         ("asunto", visit.subject, subject),
         ("ID", visit.id_number, id_number),
+        ("Tipo de ID", etiqueta_tipo(visit.id_tipo), etiqueta_tipo(id_tipo)),
+        ("Método de ID", etiqueta_metodo(visit.id_metodo), etiqueta_metodo(id_metodo)),
         ("rol", etiqueta_rol_visitante(visit.visitor_role, visit.visitor_role_otro), etiqueta_rol_visitante(visitor_role, visitor_role_otro)),
         ("torre", visit.tower, tower),
         ("apto", visit.apartment, apartment),
@@ -2207,6 +2283,9 @@ def editar_visita(
     visit.visitor_name = completo
     visit.subject = subject
     visit.id_number = id_number
+    visit.id_tipo = id_tipo
+    visit.id_metodo = id_metodo
+    visit.id_firma = id_firma
     visit.visitor_role = visitor_role
     visit.visitor_role_otro = visitor_role_otro
     visit.tower = tower
@@ -2361,7 +2440,10 @@ class AsignarIn(BaseModel):
 
 
 class EntregarIn(BaseModel):
-    cedula: str | None = None  # para terceros: cédula de quien reclama (evidencia)
+    cedula: str | None = None  # número del documento de quien reclama (CC, CE o PAS)
+    tipo_documento: str | None = None  # CC (por defecto), CE o PAS
+    metodo_documento: str | None = None  # manual, pdf417, qr o mrz
+    firma_documento: str | None = None  # HMAC del código escaneado
     token: str | None = None  # reclamo firmado escaneado en portería: valida metodo="qr"
 
 
@@ -2441,13 +2523,23 @@ def entregar_paquete(
     es_seguro = bool(token) and not pkg.tercero
     metodo = "qr" if es_seguro else ("busqueda" if pkg.tercero else "codigo")
     if pkg.tercero:
-        # la cédula de quien reclama queda como evidencia; se coteja el nombre con la etiqueta
-        cedula = (data.cedula or "").strip() if data else ""
-        if not cedula:
-            raise HTTPException(400, "Digita el número de cédula de quien reclama el paquete")
-        if len(cedula) > 30:
-            raise HTTPException(400, "Cédula demasiado larga")
-        pkg.cedula_tercero = cedula
+        # El documento de quien reclama queda como evidencia; se coteja el nombre con la etiqueta.
+        try:
+            tipo_doc, numero_doc, metodo_doc, firma_doc = normalizar_documento(
+                tipo=data.tipo_documento if data else None,
+                numero=data.cedula if data else None,
+                metodo=data.metodo_documento if data else None,
+                firma=data.firma_documento if data else None,
+                original_numero=pkg.cedula_tercero,
+            )
+        except DocumentoInvalido as exc:
+            raise HTTPException(400, str(exc))
+        if not numero_doc:
+            raise HTTPException(400, "Digita el número de cédula o del documento de quien reclama el paquete")
+        pkg.cedula_tercero = numero_doc
+        pkg.tipo_doc_tercero = tipo_doc
+        pkg.metodo_doc_tercero = metodo_doc
+        pkg.firma_doc_tercero = firma_doc
     pkg.status = "entregado"
     pkg.delivered_at = utcnow()
     pkg.delivered_by = guard.id
