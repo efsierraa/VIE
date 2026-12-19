@@ -65,7 +65,7 @@
     try {
       if (elemento.form && typeof elemento.form.querySelectorAll === "function") {
         for (const campo of elemento.form.querySelectorAll('input[type="hidden"]')) {
-          if (campo.type === "hidden") agregar(campo);
+          agregar(campo);
         }
       }
       // El selector de rol controla el campo «Otro»; si el typeahead lo toca,

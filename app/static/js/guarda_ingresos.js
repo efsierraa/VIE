@@ -107,6 +107,9 @@ document.getElementById("token-form").addEventListener("submit", async e => {
     input.value = "";
     actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LISTO);
   } else if (resultado === "ocupado") {
+    if (capturadorLectorUsb && typeof capturadorLectorUsb.reiniciarDedupe === "function") {
+      capturadorLectorUsb.reiniciarDedupe();
+    }
     actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_OCUPADO);
   } else if (resultado === "terminal") {
     actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_RECHAZADO);

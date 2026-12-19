@@ -1596,6 +1596,7 @@ function guiarA(card, exito) {
 // procesandoCodigoPorteria es una exclusión global de la página: cámara,
 // formulario y lector USB compiten por el mismo endpoint /api/scan/qr.
 const ESTADOS_TERMINALES = new Set([400, 404, 410, 422, 429]);
+const MS_ESPERA_ESCANEO = 15000;
 let procesandoCodigoPorteria = false;
 async function procesarCodigoPorteria(texto) {
   const raw = String(texto || "").trim();
@@ -1613,22 +1614,37 @@ async function ejecutarCodigoPorteria(raw) {
   const esCodigo = esCodigoCortoEscaneado(raw);
   const cuerpo = esCodigo ? {code: raw.toUpperCase(), action: mode} : {token: raw, action: mode};
   const tokenFirmado = esCodigo ? null : raw;
+  const control = typeof AbortController === "function" ? new AbortController() : null;
+  const limite = control ? setTimeout(() => control.abort(), MS_ESPERA_ESCANEO) : null;
+  const avisoRed = err => {
+    if (err && err.name === "AbortError") return "Tiempo de espera agotado. " + AVISO_SIN_CONEXION;
+    return AVISO_SIN_CONEXION;
+  };
   let r;
   let j;
   try {
-    r = await fetch("/api/scan/qr", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cuerpo)});
+    r = await fetch("/api/scan/qr", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(cuerpo),
+      ...(control ? {signal: control.signal} : {}),
+    });
   } catch (err) {
+    if (limite) clearTimeout(limite);
     console.error("procesar código de portería:", err);
-    show('<p class="alert error">' + esc("Error de conexión") + '</p>');
+    show('<p class="alert error">' + esc(avisoRed(err)) + '</p>');
     return "reintentar";
   }
   try {
     j = await r.json();
   } catch (err) {
+    if (limite) clearTimeout(limite);
     console.error("respuesta inválida:", r.status, err);
-    show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+    const texto = err && err.name === "AbortError" ? avisoRed(err) : MSG_RESPUESTA_INVALIDA;
+    show('<p class="alert error">' + esc(texto) + '</p>');
     return "reintentar";
   }
+  if (limite) clearTimeout(limite);
   if (!j || typeof j !== "object" || Array.isArray(j)) {
     console.error("cuerpo no objeto:", r.status, j);
     show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');

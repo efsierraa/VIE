@@ -732,7 +732,8 @@ document.getElementById("pkg-scan-form").addEventListener("submit", async e => {
   const raw = input.value.trim();
   if (!raw) return;
   const resultado = await procesarCodigoEntrega(raw);
-  if (resultado !== "ocupado" && input.value.trim() === raw) input.value = "";  // no borra lo que se escribió mientras esperaba
+  // «ocupado» conserva el valor para que el operador no pierda el código; en éxito se limpia.
+  if (resultado !== "ocupado" && input.value.trim() === raw) input.value = "";
   if (resultado === "ok" && destinoLector === "entrega") enfocarSiguienteEntrega();
 });
 
@@ -1055,7 +1056,6 @@ async function procesarLecturaLectorUsb(texto) {
   try {
     if (destinoLector === "guia") {
       detenerCamaraGuia();
-      turnoConsultaEntrega += 1;  // invalida una búsqueda de entrega en vuelo
       await detenerCamaraPkg();
       if (destinoLector !== "guia") {
         actualizarEstadoLectorUsb(textoLectorUsbDestino());
@@ -1082,7 +1082,7 @@ async function procesarLecturaLectorUsb(texto) {
     }
     if (resultado === "ok") {
       if (pkgCode) pkgCode.value = "";
-      if (destinoLector === "entrega") enfocarSiguienteEntrega();
+      enfocarSiguienteEntrega();
       actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LISTO);
     } else if (resultado === "ocupado") {
       if (capturadorLectorUsb && typeof capturadorLectorUsb.reiniciarDedupe === "function") {
