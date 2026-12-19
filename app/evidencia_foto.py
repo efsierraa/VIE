@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+from functools import lru_cache
 
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -18,21 +19,22 @@ class FotoDocumentoInvalida(ValueError):
     """La foto cifrada no se pudo descifrar o el contenido no es válido."""
 
 
-def _clave_fernet() -> bytes:
+@lru_cache(maxsize=1)
+def _fernet() -> Fernet:
     digest = hashlib.sha256(f"{SECRET}:vie-documento-foto".encode("utf-8")).digest()
-    return base64.urlsafe_b64encode(digest)
+    return Fernet(base64.urlsafe_b64encode(digest))
 
 
 def cifrar_foto_documento(jpeg: bytes) -> bytes:
     if not jpeg:
         raise ValueError("La foto del documento está vacía")
-    return Fernet(_clave_fernet()).encrypt(jpeg)
+    return _fernet().encrypt(jpeg)
 
 
 def descifrar_foto_documento(cifrada: bytes | None) -> bytes | None:
     if not cifrada:
         return None
     try:
-        return Fernet(_clave_fernet()).decrypt(bytes(cifrada))
+        return _fernet().decrypt(bytes(cifrada))
     except InvalidToken as exc:
         raise FotoDocumentoInvalida("La foto de soporte no se pudo descifrar") from exc

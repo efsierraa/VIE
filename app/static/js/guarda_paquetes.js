@@ -860,7 +860,8 @@ async function irAEntregar() {
 function enfocarSiguienteEntrega() {
   const box = document.getElementById("pkg-entrega");
   const resultados = document.getElementById("tercero-resultados");
-  const activo = resultados && resultados.querySelector("[data-id-numero], [data-id-escanear]:not([hidden]), #btn-entregar")
+  const selectores = "[data-id-numero], [data-id-escanear]:not([hidden]), #tercero-cedula, #btn-entregar";
+  const activo = resultados && resultados.querySelector(selectores)
     ? resultados
     : box;
   const destino = activo && (

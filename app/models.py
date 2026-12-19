@@ -1,6 +1,6 @@
 import re
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, func, text
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import relationship
 
 from app.contactos import MENSAJE_CELULAR_INVALIDO, MENSAJE_EMAIL_INVALIDO
@@ -319,6 +319,10 @@ class DocumentEvidencePhoto(Base):
     __table_args__ = (
         UniqueConstraint(
             "conjunto_id", "entity_type", "entity_uuid", name="uq_document_photos_entity"
+        ),
+        CheckConstraint(
+            "entity_type IN ('visita', 'paquete')",
+            name="ck_document_photos_entity_type",
         ),
     )
 

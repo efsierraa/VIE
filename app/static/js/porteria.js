@@ -2008,14 +2008,12 @@ function renderTercero(p, box, token) {
         mensaje = "Documento recibido por " + textoMetodoDocumento(doc.metodo) + ": " +
           etiquetaTipoDocumento(doc.tipo) + " " + numero + " (firma guardada como evidencia). " +
           "La entrega de un no registrado sigue siendo una alternativa y no exonera como el QR de un residente. ¿Confirmas la entrega?";
-      } else if (porFoto) {
+      } else {
+        // evidenciaOk ya garantizó firma de código o foto.
         titulo = "Entrega con documento (foto de soporte)";
         mensaje = "Documento recibido con foto de soporte: " + etiquetaTipoDocumento(doc.tipo) + " " + numero +
           ". La foto queda cifrada 12 meses y solo la ven guarda y administración. " +
           "La entrega de un no registrado sigue siendo una alternativa y no exonera como el QR de un residente. ¿Confirmas la entrega?";
-      } else {
-        alert("Falta evidencia: escanea el código del documento o toma una foto de soporte.");
-        return;
       }
     }
     if (!(await confirmarEntregaSinQr(mensaje, titulo))) return;

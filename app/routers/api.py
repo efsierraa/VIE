@@ -1944,6 +1944,20 @@ def limpiar_fotos_documento_vencidas(db: Session, conjunto_id: int | None = None
     return n
 
 
+def _borrar_fotos_documento_por_registros(db: Session, tipo: str, registros: list) -> None:
+    """Borra fotos correlacionando (conjunto_id, uuid) de cada registro purgado."""
+    por_conjunto: dict[int, list[str]] = {}
+    for r in registros:
+        por_conjunto.setdefault(r.conjunto_id, []).append(r.uuid)
+    for cid, uuids in por_conjunto.items():
+        for inicio in range(0, len(uuids), 400):
+            db.query(DocumentEvidencePhoto).filter(
+                DocumentEvidencePhoto.entity_type == tipo,
+                DocumentEvidencePhoto.conjunto_id == cid,
+                DocumentEvidencePhoto.entity_uuid.in_(uuids[inicio : inicio + 400]),
+            ).delete(synchronize_session=False)
+
+
 def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: int | None = None) -> int:
     """SOC2/CC + habeas data: purga visitas finalizadas/canceladas con más de N meses.
 
@@ -1966,13 +1980,7 @@ def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: 
         query = query.filter(Visit.conjunto_id == conjunto_id)
     viejas = query.all()
     n = len(viejas)
-    for inicio in range(0, len(viejas), 500):
-        lote = viejas[inicio : inicio + 500]
-        db.query(DocumentEvidencePhoto).filter(
-            DocumentEvidencePhoto.entity_type == "visita",
-            DocumentEvidencePhoto.entity_uuid.in_([v.uuid for v in lote]),
-            DocumentEvidencePhoto.conjunto_id.in_({v.conjunto_id for v in lote}),
-        ).delete(synchronize_session=False)
+    _borrar_fotos_documento_por_registros(db, "visita", viejas)
     for v in viejas:
         db.delete(v)
     if n:
@@ -2018,12 +2026,7 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
             db.query(PackageDocumentCheck).filter(PackageDocumentCheck.package_id.in_(ids)).delete(
                 synchronize_session=False
             )
-            lote = viejos[inicio : inicio + 500]
-            db.query(DocumentEvidencePhoto).filter(
-                DocumentEvidencePhoto.entity_type == "paquete",
-                DocumentEvidencePhoto.entity_uuid.in_([p.uuid for p in lote]),
-                DocumentEvidencePhoto.conjunto_id.in_({p.conjunto_id for p in lote}),
-            ).delete(synchronize_session=False)
+        _borrar_fotos_documento_por_registros(db, "paquete", viejos)
         for p in viejos:
             db.delete(p)
     if n:

@@ -1704,12 +1704,10 @@ small.nota-manual { color: var(--gris-texto); }
   gap: 0.5rem;
   margin-top: 0.4rem;
 }
-.campo-id-foto-acciones[hidden],
-.campo-id-foto-vista[hidden],
-.campo-id-foto-acciones a[hidden] { display: none; }
 .campo-id-foto-acciones > button,
 .campo-id-foto-vista button { min-height: 44px; }
-.campo-id-foto-acciones a.small {
+.campo-id-foto-acciones a.small,
+.campo-id-foto-vista a.small {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
