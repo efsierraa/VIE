@@ -177,7 +177,7 @@ def normalizar_documento_con_codigo(
     QR el código no trae número y se exige el escrito. Así la firma guardada
     siempre proviene de un código analizado por el servidor.
     """
-    if not (contenido or "").strip("\x00 \t\r\n\n"):
+    if not (contenido or "").strip("\x00 \t\r\n"):
         raise DocumentoInvalido("Falta el contenido del código escaneado")
     resultado = analizar_codigo(tipo, contenido)
     tipo_codigo = resultado["tipo"]

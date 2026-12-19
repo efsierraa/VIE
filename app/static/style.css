@@ -1610,7 +1610,7 @@ dialog.dialogo-verificar::backdrop { background: rgba(0, 0, 0, 0.45); }
 }
 .dialogo-verificar-cabecera h2 { margin: 0; font-size: 1.05rem; }
 .dialogo-verificar .cerrar-tarjeta { position: static; flex: none; width: 44px; height: 44px; min-height: 44px; }
-.dialogo-verificar .alerts { margin: 0.5rem 0; }
+.dialogo-verificar .alert { margin: 0.5rem 0; }
 .dialogo-verificar .verificar-texto { margin-top: 0.8rem; font-size: 0.9rem; }
 .dialogo-verificar .verificar-texto summary { cursor: pointer; color: var(--verde-oscuro); min-height: 44px; display: flex; align-items: center; }
 .dialogo-verificar .verificar-texto label { display: block; margin: 0.35rem 0 0.6rem; font-size: 0.9rem; color: var(--gris-texto); }
@@ -1637,6 +1637,8 @@ dialog.dialogo-verificar::backdrop { background: rgba(0, 0, 0, 0.45); }
 
 /* Tablas de paquetes: acciones fijas en escritorio y tarjetas en móvil. */
 small.nota-manual { color: var(--gris-texto); }
+/* La tabla vive sobre --superficie (como .table-wrap); la celda fija usa el
+   mismo fondo para tapar las columnas que pasan por debajo al hacer scroll. */
 .tabla-acciones-fija td:last-child {
   position: sticky;
   right: 0;

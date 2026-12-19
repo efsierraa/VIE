@@ -135,7 +135,7 @@
     <thead><tr><th>Código</th><th>Descripción</th><th>Estado</th><th>Recibido</th><th>Entregado</th><th></th></tr></thead>
     <tbody>
     {% for item in paquetes %}
-    <tr data-paquete-fila="{{ item.p.uuid }}">
+    <tr>
       <td data-etiqueta="Código"><strong>{{ item.p.short_code }}</strong></td>
       <td data-etiqueta="Descripción"><span class="observacion" title="{{ item.p.description }}">{{ item.p.description or "—" }}</span>
         {% if item.evidencia_doc %}<br><small class="evidencia-doc">{{ item.evidencia_doc }}</small>{% endif %}

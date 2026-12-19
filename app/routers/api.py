@@ -2283,10 +2283,11 @@ def editar_visita(
         sin_metodo_nuevo = not (data.id_metodo or "").strip() and not (data.id_firma or "").strip()
         metodo_previo = (visit.id_metodo or "").strip().lower()
         firma_previo = (visit.id_firma or "").strip().lower()
+        firma_entrante = (data.id_firma or "").strip().lower()
         misma_evidencia = (
             bool(firma_previo)
             and (data.id_metodo or "").strip().lower() == metodo_previo
-            and (data.id_firma or "").strip().lower() == firma_previo
+            and firma_entrante == firma_previo
         )
         contenido_edicion = data.id_contenido or ""
         if mismo_numero and mismo_tipo and not contenido_edicion and (sin_metodo_nuevo or misma_evidencia):
@@ -2734,7 +2735,7 @@ def verificar_documento_paquete(
         user,
         [
             f"cotejo de documento: {'coincide' if coincide else 'no coincide'} "
-            f"({resultado['formato']})"
+            f"({resultado['formato']}{' · firma legada' if firma_legada else ''})"
         ],
     )
     db.commit()

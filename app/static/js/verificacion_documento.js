@@ -32,6 +32,7 @@
   let huboVerificacion = false;
   let capturadorUsbCotejo = null;
   let tokenComparacion = 0;
+  let seccionOrigen = "";
 
   function leerRespuesta(r) {
     if (typeof window.leerJson === "function") return window.leerJson(r);
@@ -104,6 +105,12 @@
       mostrarResultado("error", "No se recibió el contenido del documento.");
       return;
     }
+    if (valor.trim().length < 16) {
+      if (compararTexto) compararTexto.disabled = false;
+      limpiarEstadoComponente();
+      mostrarResultado("error", "La lectura es demasiado corta para un documento. Escanea o pega el código completo.");
+      return;
+    }
     mostrarResultado("alerta", "Comparando con la evidencia…");
     let r;
     let j;
@@ -161,6 +168,7 @@
     limpiar();
     huboVerificacion = false;
     abridor = btn;
+    seccionOrigen = btn.closest("section[id]") ? btn.closest("section[id]").id : "";
     uuidActual = uuid;
     tipoStored = (btn.dataset.tipo || "CC").toUpperCase();
     const documento = normalizarTexto(btn.dataset.documento, 160) || "documento registrado";
@@ -189,7 +197,15 @@
       ayuda: "Escanea el documento de quien reclamó. La app analiza el código y lo compara con la evidencia guardada; puedes usar la cámara o un lector 2D con el foco en el campo Número leído.",
       ayudaEscanear: "Escanear documento",
       modoVerificacion: true,
-      alCapturar: (captura) => comparar(uuidActual, captura.contenido, captura.numero),
+      alCapturar: (captura) => {
+        comparar(uuidActual, captura.contenido, captura.numero).catch((err) => {
+          console.error("cotejar captura:", err);
+          if (!dialogo.open) return;
+          tokenComparacion += 1;
+          if (compararTexto) compararTexto.disabled = false;
+          mostrarResultado("error", "No se pudo cotejar el documento. Revisa tu conexión e inténtalo de nuevo.");
+        });
+      },
       alIniciarCaptura: () => {
         if (!dialogo.open) return;
         tokenComparacion += 1;
@@ -201,12 +217,6 @@
         tokenComparacion += 1;
         if (compararTexto) compararTexto.disabled = false;
         mostrarResultado("error", "Lectura del documento: " + (mensaje || "no se pudo leer el código. Inténtalo de nuevo."));
-      },
-      alResetCaptura: () => {
-        if (!dialogo.open) return;
-        tokenComparacion += 1;
-        if (compararTexto) compararTexto.disabled = false;
-        mostrarResultado("", "");
       },
     });
     Identificacion.establecer(contenedor, { tipo: tipoStored, numero: "", metodo: "", firma: "" });
@@ -237,11 +247,13 @@
     const verificado = huboVerificacion;
     const uuid = uuidVerificado;
     const volverA = abridor;
+    const seccion = seccionOrigen;
     limpiar();
     if (verificado) {
       try {
         if (uuid && typeof window.recordarDestino === "function" && typeof window.selectorAtributo === "function") {
-          window.recordarDestino("tr" + window.selectorAtributo("data-paquete-fila", uuid));
+          const fila = "tr" + window.selectorAtributo("data-paquete-fila", uuid);
+          window.recordarDestino(seccion ? "#" + seccion + " " + fila : fila, "main");
         }
       } catch (err) {
         console.error("recordar fila tras cotejar:", err);

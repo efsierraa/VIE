@@ -60,9 +60,14 @@ const editVForm = document.getElementById("edit-visita-form");
 if (editVForm) {
   editVForm.addEventListener("submit", async e => {
     e.preventDefault();
-    const docEdit = window.Identificacion
-      ? Identificacion.leer(editVForm)
-      : {numero: document.getElementById("edit-v-id").value, tipo: "CC", metodo: "", firma: ""};
+    let docEdit = null;
+    try {
+      docEdit = window.Identificacion
+        ? Identificacion.leer(editVForm)
+        : {numero: document.getElementById("edit-v-id").value, tipo: "CC", metodo: "", firma: ""};
+    } catch (err) {
+      console.error("leer identificación:", err);
+    }
     if (!docEdit) {
       alert("No se pudo leer el formulario de identificación.");
       return;

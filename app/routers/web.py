@@ -1004,7 +1004,7 @@ def _evidencia_documento_residente(p: Package) -> tuple[str, bool]:
             "pdf417": "recibido por código de la cédula",
             "qr": "recibido por QR (evidencia)",
             "mrz": "recibido por la franja del documento",
-        }[metodo]
+        }.get(metodo, "recibido por código")
         texto = f"Documento de quien reclamó: {tipo} · {descripcion}"
         codigo = True
     else:

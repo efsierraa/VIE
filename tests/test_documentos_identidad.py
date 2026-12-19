@@ -1415,3 +1415,13 @@ def test_verificar_documento_acepta_firma_legada_del_contenido_crudo(client):
     j = r.json()
     assert j["coincide"] is True and j["firma_legada"] is True
     assert j["firma_coincide"] is True
+    from app.models import EditLog
+
+    with SessionLocal() as db:
+        edicion = (
+            db.query(EditLog)
+            .filter(EditLog.entity_uuid == pkg["uuid"])
+            .order_by(EditLog.id.desc())
+            .first()
+        )
+        assert "firma legada" in edicion.cambios

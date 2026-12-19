@@ -210,7 +210,8 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
     data.id_number = docManual.numero;
     data.id_metodo = docManual.metodo;
     data.id_firma = docManual.firma;
-    data.id_contenido = docManual.contenido || "";
+    if (docManual.contenido) data.id_contenido = docManual.contenido;
+    else delete data.id_contenido;
   }
   let r;
   let j;
@@ -319,9 +320,14 @@ if (editCard && editForm) {
   }));
   editForm.addEventListener("submit", async e => {
     e.preventDefault();
-    const docEdit = window.Identificacion
-      ? Identificacion.leer(editForm)
-      : {numero: document.getElementById("edit-v-id").value, tipo: "CC", metodo: "", firma: ""};
+    let docEdit = null;
+    try {
+      docEdit = window.Identificacion
+        ? Identificacion.leer(editForm)
+        : {numero: document.getElementById("edit-v-id").value, tipo: "CC", metodo: "", firma: ""};
+    } catch (err) {
+      console.error("leer identificación:", err);
+    }
     if (!docEdit) {
       alert("No se pudo leer el formulario de identificación.");
       return;

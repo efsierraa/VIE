@@ -70,7 +70,8 @@ form.addEventListener("submit", async (e) => {
     data.id_number = docVisita.numero;
     data.id_metodo = docVisita.metodo;
     data.id_firma = docVisita.firma;
-    data.id_contenido = docVisita.contenido || "";
+    if (docVisita.contenido) data.id_contenido = docVisita.contenido;
+    else delete data.id_contenido;
   }
   data.hours = parseInt(data.hours, 10);
   let r;

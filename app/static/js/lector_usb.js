@@ -209,9 +209,7 @@
       const activo = documento.activeElement;
       const dialogoAbierto = hayDialogoAbierto(documento);
       const enDialogo = Boolean(
-        activo &&
-        typeof activo.closest === "function" &&
-        activo.closest("dialog[open][data-lector-usb-dialogo]")
+        activo && typeof activo.closest === "function" && activo.closest("dialog[open]")
       );
       const dentroCampo = esCampoEscaneo(activo) && (!dialogoAbierto || enDialogo);
       if (dialogoAbierto && !dentroCampo) {

@@ -17,15 +17,22 @@ async function leerJson(r) {
 // Misma frase cuando falla la red, para que el copy no se separe entre páginas.
 const AVISO_SIN_CONEXION = "Revisa tu conexión e inténtalo de nuevo.";
 
-// Contexto breve para los confirm de disputas: una línea, sin saltos ni exceso.
+// Contexto breve para los confirm de disputas: una línea, sin controles ni
+// saltos. Solo se muestra con textContent/confirm, nunca se inserta como HTML;
+// el atributo de origen lo escapa Jinja con el autoescape de HTML.
 function normalizarContextoConfirmacion(texto) {
-  const limpio = String(texto || "").replace(/\s+/g, " ").trim().slice(0, 240);
+  const limpio = String(texto || "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 240);
   return limpio ? "\n\n" + limpio : "";
 }
 
 // Campos de documento que viajan en un PATCH de visita; sin contenido si no se
 // escaneó un código nuevo (el backend conserva la evidencia anterior).
 function datosDocumentoVisita(doc) {
+  if (!doc) return {};
   const datos = {
     id_number: doc.numero,
     id_tipo: doc.tipo,

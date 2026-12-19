@@ -244,29 +244,7 @@
     }
   }
 
-  function reiniciarCapturaVerificacion(inst) {
-    cancelarProgramacionQr(inst);
-    inst.tokenAnalisis += 1;
-    inst.analizando = false;
-    inst.estado.firma = "";
-    inst.estado.contenido = "";
-    inst.estado.metodo = "";
-    inst.estado.numero = "";
-    inst.numeroInput.value = "";
-    delete inst.contenedor.dataset.metodo;
-    delete inst.contenedor.dataset.coincide;
-    actualizarOcultos(inst);
-    notificarEvento(inst, "alResetCaptura");
-  }
-
   function descartarFirma(inst) {
-    if (inst.opciones.modoVerificacion) {
-      reiniciarCapturaVerificacion(inst);
-      marcarCotejo(inst, "", "");
-      marcarEstado(inst, "", "");
-      if (inst.botonEscanear) actualizarInterfaz(inst);
-      return;
-    }
     inst.estado.firma = "";
     inst.estado.contenido = "";
     inst.estado.metodo = inst.numeroInput.value.trim() ? "manual" : "";
@@ -369,7 +347,10 @@
         if (inst.destruido || token !== inst.tokenAnalisis) return;
         return inst.opciones.alCapturar(captura);
       })
-      .catch((err) => console.error("captura para verificación:", err));
+      .catch((err) => {
+        console.error("captura para verificación:", err);
+        notificarEvento(inst, "alErrorLectura", "No se pudo procesar la captura del documento.");
+      });
   }
 
   function programarComparacionQr(inst) {
@@ -722,15 +703,6 @@
       const anterior = inst.estado.tipo;
       const nuevo = tipoActual(inst);
       if (anterior === nuevo) return;
-      if (inst.opciones.modoVerificacion) {
-        inst.estado.tipo = nuevo;
-        reiniciarCapturaVerificacion(inst);
-        inst.modo = "codigo";
-        aplicarTipo(inst);
-        marcarCotejo(inst, "", "");
-        marcarEstado(inst, "", "");
-        return;
-      }
       const teniaFirma = Boolean(inst.estado.firma);
       const teniaNumero = Boolean(inst.numeroInput.value.trim());
       if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);

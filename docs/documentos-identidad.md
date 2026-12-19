@@ -179,7 +179,7 @@ sequenceDiagram
   **Número leído del documento** y acepta cámara, pegado o la ráfaga de un lector USB 2D
   en modo teclado. Ese campo es de solo lectura salvo tras leer el QR, donde se habilita
   para escribir el número que aparece en el documento y cotejarlo; está marcado para el
-  lector USB dentro de `dialog[open][data-lector-usb-dialogo]`. El capturador de portería
+  lector USB dentro de `dialog[open]`. El capturador de portería
   o el de administración entrega la lectura aunque el diálogo esté abierto. En los
   formularios normales el lector USB sigue consumiendo solo PDF417/MRZ fuertes para no
   confundir teclas con un código.

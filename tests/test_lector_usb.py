@@ -128,7 +128,7 @@ const resultados = {};
     value: "",
     isConnected: true,
     matches(selector) { return selector === "[data-lector-usb]"; },
-    closest(selector) { return selector === "dialog[open][data-lector-usb-dialogo]" ? {} : null; },
+    closest(selector) { return selector === "dialog[open]" ? {} : null; },
   };
   const lecturas = [];
   LectorUSB.crearCapturador({
