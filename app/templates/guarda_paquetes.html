@@ -92,7 +92,7 @@
     {% for item in pendientes %}
     <tr data-paquete="{{ item.p.uuid }}">
       <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code or item.p.nombre_tercero }}">Ver imagen</a>{% endif %}</td>
-      <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.cedula %} · C.C. {{ item.cedula }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
+      <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.documento %} · {{ item.documento }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
       <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span></td>
       <td>{{ item.p.created_at|dt }}</td>
       <td>{% if item.p.uuid in editables %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">Editar</button>{% endif %} {% if item.p.tercero %}<button class="small" data-verqr-pkg="{{ item.p.uuid }}" data-nombre="{{ item.destinatario }}">Ver código</button>{% endif %}</td>
@@ -180,8 +180,8 @@
   <h2>Entregar paquete</h2>
   <p class="hint">Para entregar el código, elige el destino «Código de entrega» en la sección de escaneo y usa el lector USB o la cámara. Si el destinatario no está registrado, búscalo por nombre y confirma con su cédula:</p>
 
-  <h3>No registrado (entrega con cédula)</h3>
-  <p class="hint">Busca por nombre, compara el nombre con la cédula que presenta la persona, digita el número de cédula y marca la entrega:</p>
+  <h3>No registrado (entrega con documento)</h3>
+  <p class="hint">Busca por nombre, compara el nombre con el documento que presenta la persona, recíbelo por su código o digita el número y marca la entrega:</p>
   <form id="tercero-form" class="form inline">
     <input id="tercero-q" placeholder="Nombre del destinatario" autocomplete="off">
     <button type="submit">Buscar</button>
@@ -199,7 +199,7 @@
     {% for item in entregados_hoy %}
     <tr data-paquete-entregado="{{ item.p.uuid }}">
       <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code or item.p.nombre_tercero }}">Ver imagen</a>{% else %}<br><small>Imagen borrada (30 días tras entrega)</small>{% endif %}</td>
-      <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.cedula %} · C.C. {{ item.cedula }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
+      <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.documento %} · {{ item.documento }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
       <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
       <td>{{ item.p.delivered_at|dt }}</td>
       <td>{{ item.entrego }}{% if item.p.status == "disputa" and not item.p.resuelta_porteria %}<br><button class="small" data-resolver="{{ item.p.uuid }}">Resolver disputa</button>{% if item.p.resuelta_residente %}<br><small class="auto">El residente ya aceptó; falta portería</small>{% endif %}{% endif %}</td>
@@ -265,6 +265,7 @@
 {% block scripts %}
 {# Mismo orden que guarda.html: porteria.js define los helpers del lector USB; lector_usb.js expone LectorUSB; guarda_paquetes.js los usa al final. #}
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
+<script src="{{ estatico('/static/js/identificacion.js') }}" defer></script>
 <script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
 <script src="{{ estatico('/static/js/lector_usb.js') }}" defer></script>
 <script src="{{ estatico('/static/js/guarda_paquetes.js') }}" defer></script>

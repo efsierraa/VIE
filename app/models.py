@@ -229,6 +229,12 @@ class Visit(Base):
     visitor_celular = Column(String(20))  # obligatorio para crear/editar visitas activas; nullable por las históricas
     subject = Column(String(200), nullable=False)
     id_number = Column(String(30))
+    # Documento de identidad: tipo (CC, CE, PAS), método de recepción
+    # (manual, pdf417, qr, mrz) y firma HMAC del código escaneado. NULL en
+    # registros anteriores equivale a cédula de ciudadanía digitada a mano.
+    id_tipo = Column(String(8))
+    id_metodo = Column(String(16))
+    id_firma = Column(String(64))
     visitor_role = Column(String(20), nullable=False)  # uno de VISITOR_ROLES
     visitor_role_otro = Column(String(60))  # detalle editable cuando visitor_role == "otro"
 
@@ -282,6 +288,10 @@ class Package(Base):
     # tercero en portería; nullable para los paquetes históricos sin número.
     tercero_celular = Column(String(20))
     cedula_tercero = Column(String(30), index=True)  # cédula de quien reclamó, al entregar
+    # Tipo, método y firma del documento de quien reclamó (misma semántica que Visit).
+    tipo_doc_tercero = Column(String(8))
+    metodo_doc_tercero = Column(String(16))
+    firma_doc_tercero = Column(String(64))
 
     # Todo paquete nace con destino asociado: se copia del perfil del residente
     # o se digita de la etiqueta (terceros). Se actualiza al asignar un residente.

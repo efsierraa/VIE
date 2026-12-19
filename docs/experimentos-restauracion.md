@@ -489,3 +489,33 @@ Se listan para que el próximo intento parta de hipótesis concretas, no de prue
 - Datasets públicos: `123metro/barcode-datasets` (MIT; su README pide no entrenar con
   `eval`), `mapo80/barcodes` (CC-BY-SA-4.0), `BenSouchet/barcode-datasets` y ArteLab
   Medium Barcode 1D.
+
+## 2026-12-19 — Lector de documentos de identidad (issue #204)
+
+- **Commit:** `8b5e75d` (parser, API y evidencia); la corrección de la heurística de
+  detección de MRZ tras el QA de cámara va en el siguiente commit de la PR #204.
+- **Dataset:** banco local `ignored/autoresearch-identificacion/bench.py` con 16 casos:
+  PDF417 con NUL, colapsado, sin segundo nombre, con ceros a la izquierda, con acentos,
+  truncado a 530 bytes y sin NUL (lector HID); MRZ TD1 colombiana, sin relleno en la
+  línea 3, estándar, concatenada, con ruido y con dígito de control inválido; MRZ TD3
+  normal, concatenada y con ruido.
+- **Referencia:** `Eitol/colombian-cedula-reader` (desplazamientos del PDF417 de la
+  cédula amarilla), `Eitol/colombian_cedula_mrz_reader` (TD1 colombiana; NUIP de 10
+  dígitos en los datos opcionales de la línea 2), ICAO Doc 9303 Partes 4, 5, 10 y 11
+  (TD1, TD3, ISO-DEP y BAC/PACE), Registraduría (QR cifrado de la cédula digital) y
+  Migración Colombia (código bidimensional y MRZ de la cédula de extranjería). El brief
+  citado está en `outputs/identificacion-documentos-co.md`.
+- **Adaptación:** parser propio en `app/documentos.py`: PDF417 por desplazamientos fijos
+  o por partes separadas por NUL; extracción del número en PDF417 sin NUL; MRZ TD1
+  colombiana tolerante a la línea 3 recortada y con búsqueda de la ventana válida entre
+  ruido de OCR; TD3; firma HMAC-SHA-256 del contenido del código con `VIE_SECRET` (no se
+  guarda el QR crudo). Pruebas en `tests/test_documentos_identidad.py`.
+- **Métricas:** bench v1 12/16 (0.75; dos fallos eran expectativas mal armadas del
+  propio banco y se corrigieron); bench v2 14/16 (0.875); H1 ventana de líneas MRZ
+  15/16 (0.9375, keep); H3 tomar los primeros 10 dígitos tras `PubDSK_1` devolvía la
+  tarjeta dactilar (descartada); H2 tomar los últimos 10 dígitos del bloque tras
+  `PubDSK_1` 16/16 (1.0, keep). QA funcional en navegador: 30/30 comprobaciones.
+- **Decisión:** keep. El QR de la cédula digital y de extranjería no se descifra ni se
+  valida contra la entidad emisora; el chip NFC del pasaporte no se lee desde el
+  navegador (Web NFC es solo NDEF). Documentado en `docs/documentos-identidad.md` y en
+  `docs/qa/identificacion-documentos-204/README.md`.

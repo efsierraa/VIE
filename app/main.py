@@ -694,6 +694,30 @@ def _ensure_schema():
                 else:
                     conn.exec_driver_sql(f"ALTER TABLE packages ADD COLUMN {col} BOOLEAN DEFAULT {falso} NOT NULL")
 
+    # Documento de identidad: tipo, método y firma (issue #204). Columnas
+    # nullable: los registros anteriores quedan sin tipo y se leen como CC.
+    columnas_documento = {
+        "visits": {
+            "id_tipo": "VARCHAR(8)",
+            "id_metodo": "VARCHAR(16)",
+            "id_firma": "VARCHAR(64)",
+        },
+        "packages": {
+            "tipo_doc_tercero": "VARCHAR(8)",
+            "metodo_doc_tercero": "VARCHAR(16)",
+            "firma_doc_tercero": "VARCHAR(64)",
+        },
+    }
+    for tabla, columnas in columnas_documento.items():
+        existentes = {c["name"] for c in inspect(engine).get_columns(tabla)}
+        faltantes_doc = [nombre for nombre in columnas if nombre not in existentes]
+        if faltantes_doc:
+            with engine.begin() as conn:
+                for nombre in faltantes_doc:
+                    conn.exec_driver_sql(
+                        f"ALTER TABLE {tabla} ADD COLUMN {nombre} {columnas[nombre]}"
+                    )
+
     # Piscina: un niño abierto no puede estar duplicado con el mismo acompañante
     # (reintentos/doble toque crearon filas gemelas y contaban doble en las salidas).
     # En cada arranque se cierran los gemelos históricos (queda el más viejo) y se
