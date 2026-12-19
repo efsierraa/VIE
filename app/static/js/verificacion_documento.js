@@ -22,7 +22,6 @@
     pdf417: "código de la cédula",
     qr: "QR (evidencia)",
     mrz: "franja del documento",
-    foto: "foto del documento",
     manual: "digitado a mano",
   };
 
@@ -179,7 +178,7 @@
     const metodo = btn.dataset.metodo || "";
     const contexto = normalizarTexto(btn.dataset.contexto, 300);
     const detallesPegado = dialogo.querySelector(".verificar-texto");
-    if (detallesPegado) detallesPegado.open = metodo === "mrz";
+    if (detallesPegado) detallesPegado.open = metodo === "mrz" || metodo === "qr";
     resumen.textContent = (contexto ? contexto + ". " : "") +
       "Evidencia de la entrega: " + documento +
       (metodo ? " · " + (ETIQUETAS_METODO[metodo] || metodo) : "") +

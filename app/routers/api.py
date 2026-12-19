@@ -2585,7 +2585,7 @@ def editar_visita(
                 )
                 # Un código nuevo del mismo documento conserva la foto opcional;
                 # si el documento cambia sin foto nueva, la foto anterior se borra.
-                conservar_foto = mismo_documento and not foto_info
+                conservar_foto = mismo_documento
             else:
                 if (data.id_firma or "").strip() or (data.id_metodo or "").strip().lower() in METODOS_EVIDENCIA:
                     raise DocumentoInvalido(

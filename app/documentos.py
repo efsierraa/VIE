@@ -40,8 +40,7 @@ TIPOS_DOCUMENTO = {
 ETIQUETAS_DOCUMENTO = {"CC": "C.C.", "CE": "C.E.", "PAS": "Pasaporte"}
 METODOS_DOCUMENTO = ("manual", "pdf417", "qr", "mrz", "foto")
 METODOS_CODIGO = frozenset({"pdf417", "qr", "mrz"})
-METODOS_FOTO = frozenset({"foto"})
-METODOS_EVIDENCIA = METODOS_CODIGO | METODOS_FOTO
+METODOS_EVIDENCIA = METODOS_CODIGO | {"foto"}
 ETIQUETAS_METODO = {
     "manual": "manual",
     "pdf417": "código PDF417",

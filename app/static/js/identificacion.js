@@ -224,7 +224,7 @@
         reject(new Error(TEXTOS_FOTO.errorTipo));
         return;
       }
-      if (file.size > 20 * 1024 * 1024) {
+      if (file.size > 10 * 1024 * 1024) {
         reject(new Error(TEXTOS_FOTO.errorGrande));
         return;
       }
@@ -246,11 +246,13 @@
           let calidad = 0.85;
           const aBlob = (q) => new Promise((res) => canvas.toBlob(res, "image/jpeg", q));
           let blob = await aBlob(calidad);
-          while (blob && blob.size > 2_000_000 && calidad > 0.5) {
+          if (!blob) throw new Error(TEXTOS_FOTO.errorLeer);
+          for (let intento = 0; blob && blob.size > 2_000_000 && intento < 4; intento += 1) {
             calidad -= 0.1;
             blob = await aBlob(calidad);
           }
-          if (!blob || blob.size > 2_300_000) throw new Error(TEXTOS_FOTO.errorGrande);
+          if (!blob) throw new Error(TEXTOS_FOTO.errorLeer);
+          if (blob.size > 2_300_000) throw new Error(TEXTOS_FOTO.errorGrande);
           const data = await blobADataUrl(blob);
           if (data.length > 2_900_000) throw new Error(TEXTOS_FOTO.errorGrande);
           resolve(data);
@@ -303,6 +305,18 @@
   function limpiarEvidenciaPrevia(inst) {
     inst.estado.evidenciaPrevia = "";
     inst.estado.fotoExistente = "";
+    actualizarFotoUI(inst);
+  }
+
+  // Un código nuevo reemplaza la evidencia previa; se fija como referencia
+  // para que editar el número no restaure una evidencia de otro documento.
+  function fijarEvidenciaDeCodigo(inst) {
+    inst.estado.evidenciaPrevia = "";
+    inst.estado.fotoExistente = "";
+    inst.estado.evidenciaOriginal = "";
+    inst.estado.fotoOriginal = "";
+    inst.estado.numeroOriginal = inst.estado.numero;
+    inst.estado.tipoOriginal = inst.estado.tipo;
     actualizarFotoUI(inst);
   }
 
@@ -547,6 +561,7 @@
       inst.estado.metodo = formato;
       inst.numeroInput.value = inst.estado.numero;
       inst.modo = "codigo";
+      fijarEvidenciaDeCodigo(inst);
       actualizarOcultos(inst);
       inst.contenedor.dataset.metodo = formato;
       marcarEstado(inst, TEXTOS_VERIFICACION.capturado, "");
@@ -586,6 +601,7 @@
       inst.estado.numero = "";
       inst.numeroInput.value = "";
     }
+    fijarEvidenciaDeCodigo(inst);
     actualizarOcultos(inst);
     inst.contenedor.dataset.metodo = "qr";
     avisoQrSinNombres(inst);
@@ -1121,6 +1137,7 @@
         // La evidencia de código sigue vigente.
       } else if (inst.estado.evidenciaPrevia) {
         inst.estado.metodo = "";
+        inst.estado.fotoExistente = inst.estado.fotoOriginal;
       } else {
         inst.estado.metodo = inst.numeroInput.value.trim() ? "manual" : "";
       }

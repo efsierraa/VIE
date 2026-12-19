@@ -27,7 +27,7 @@ def _fernet() -> Fernet:
 
 def cifrar_foto_documento(jpeg: bytes) -> bytes:
     if not jpeg:
-        raise ValueError("La foto del documento está vacía")
+        raise FotoDocumentoInvalida("La foto del documento está vacía")
     return _fernet().encrypt(jpeg)
 
 
