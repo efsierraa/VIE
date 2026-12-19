@@ -317,12 +317,21 @@
       return;
     }
     // QR de cédula digital o de extranjería: se guarda como evidencia; no trae el número.
+    const metodoPrevio = inst.estado.metodo;
+    const numeroDeCodigoPrevio = (metodoPrevio === "pdf417" || metodoPrevio === "mrz") && Boolean(inst.estado.numero);
     inst.estado.metodo = "qr";
     inst.modo = "codigo";
+    if (numeroDeCodigoPrevio) {
+      // El número del PDF417/MRZ pertenecía a otro código; no debe viajar con la firma del QR.
+      inst.estado.numero = "";
+      inst.numeroInput.value = "";
+    }
     actualizarOcultos(inst);
     inst.contenedor.dataset.metodo = "qr";
     avisoQrSinNombres(inst);
-    if (inst.estado.numero) {
+    if (numeroDeCodigoPrevio) {
+      marcarEstado(inst, "QR guardado como evidencia (la app no lo valida con la Registraduría). Se limpió el número leído antes; escribe el número que aparece en la cédula.", "ok");
+    } else if (inst.estado.numero) {
       marcarEstado(inst, "QR guardado como evidencia (la app no lo valida con la Registraduría). Confirma que el número escrito coincide con la cédula.", "ok");
     } else {
       marcarEstado(inst, "QR guardado como evidencia (la app no lo valida con la Registraduría). Escribe el número que aparece en la cédula.", "ok");
@@ -380,7 +389,7 @@
   }
 
   async function iniciarCamara(inst) {
-    if (inst.camaraAbierta || inst.navegadorListo) return;
+    if (inst.camaraAbierta || inst.navegadorListo || inst.escaner) return;
     inst.navegadorListo = true;
     inst.camaraAbierta = true;
     inst.generacionCamara += 1;
@@ -815,9 +824,10 @@
   // paquete sigue su flujo normal.
   function esCodigoDocumentoFuerte(texto) {
     const valor = String(texto || "");
-    if (valor.includes("PubDSK_")) return valor.length >= LARGO_CODIGO_MINIMO;
+    const posPdf = valor.indexOf("PubDSK_");
+    if (posPdf >= 0) return posPdf <= 32 && valor.length >= 120;
     const compacto = valor.toUpperCase().replace(/[^A-Z0-9<]/g, "");
-    return compacto.length >= 44 && compacto.includes("<<");
+    return /^(?:ID|I<|IC|AC|P<)[A-Z]{3}/.test(compacto) && compacto.length >= 60;
   }
 
   // Un lector USB en modo teclado puede enviar el código como ráfaga. Solo se

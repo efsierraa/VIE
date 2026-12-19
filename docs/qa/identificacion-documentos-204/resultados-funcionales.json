@@ -1,153 +1,153 @@
 {
-  "checks": [
+  "comprobaciones": [
     {
       "caso": "componente montado con cédula de ciudadanía por defecto",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "método recomendado visible: escanear código y número de solo lectura",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "Digitar número activa el modo manual y enfoca el número",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "lector USB consume PDF417 con el campo Número enfocado",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "PDF417 llena número, método y firma",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "PDF417 autocompleta nombres y apellidos vacíos",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "PDF417 anuncia lectura y nombres completados",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "tras PDF417 el número queda de solo lectura hasta pedir edición",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "visita manual persiste número, tipo, método y firma",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "formulario se reinicia tras registrar",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "código dañado muestra error con role alert y sin firma",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "editar el número descarta la evidencia y lo avisa",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "pasaporte: sin escaneo y explica que el NFC no se lee en el navegador",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "CE: botón de escaneo específico y teclado alfanumérico",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "paquete QA creado",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "reclamo: cotejo de nombres coincide con la etiqueta en verde",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "reclamo: número, tipo e id correctos",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "diálogo de entrega reconoce el documento recibido por código",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "entrega de tercero persiste documento, tipo, método y firma",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "nombres distintos se marcan como error con role alert",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "cámara abierta: botón sigue habilitado como Detener cámara y ✕ de 44 px",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "clic en Detener cámara cierra el visor y restaura el texto",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "Escape cierra la cámara de identificación",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "sin errores de consola inesperados en el primer navegador",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "cámara lee el QR de la cédula y lo guarda como evidencia",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "QR: método qr, firma de 64 hex y foco en el número editable",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "QR: recuerda que no trae nombres y hay que comparar",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "QR + número escrito conserva la firma y lo anuncia",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "visita con QR persiste número, tipo, método qr y firma",
-      "ok": true,
+      "superada": true,
       "detalle": null
     },
     {
       "caso": "sin errores de consola inesperados en el navegador QR",
-      "ok": true,
+      "superada": true,
       "detalle": null
     }
   ]

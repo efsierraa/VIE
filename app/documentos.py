@@ -251,7 +251,6 @@ def _partes_pdf417(data: bytes, *, con_desplazamientos: bool) -> dict | None:
         if len(partes) < 7:
             return None
         try:
-            tarjeta = partes[2][:8].decode("latin-1", "ignore")
             if len(partes[2]) > 8:
                 numero = _numero_documento(partes[2].decode("latin-1", "ignore")[10:18])
                 apellido1 = partes[2].decode("latin-1", "ignore")[18:]
@@ -276,9 +275,8 @@ def _partes_pdf417(data: bytes, *, con_desplazamientos: bool) -> dict | None:
                 if len(resto_crudo) >= 18 and resto_crudo[1:2] in ("M", "F") and resto_crudo[2:6].isdigit():
                     resto = resto_crudo
                     nombre2 = ""
-        except (IndexError, UnicodeDecodeError):
+        except IndexError:
             return None
-        del tarjeta
         if len(resto) < 18:
             return None
         genero = resto[1:2]

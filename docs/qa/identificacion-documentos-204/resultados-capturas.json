@@ -1,13 +1,13 @@
 {
   "modo": "todo",
   "antes": {
-    "paginas": {
+    "páginas": {
       "guarda_manual_overflow_390": 0,
       "paquetes_reclamo_overflow_390": 0
     }
   },
-  "despues": {
-    "paginas": {
+  "después": {
+    "páginas": {
       "guarda_manual_overflow_390": 0,
       "paquetes_reclamo_overflow_390": 0
     }

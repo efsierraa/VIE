@@ -14,5 +14,5 @@
      {% if numero_id %}data-numero-id="{{ numero_id }}"{% endif %}
      {% if nombres_id %}data-nombres-id="{{ nombres_id }}"{% endif %}
      {% if apellidos_id %}data-apellidos-id="{{ apellidos_id }}"{% endif %}
-     {% if ayuda %}data-ayuda="{{ ayuda }}"{% endif %}></div>
+     {% if ayuda %}data-ayuda="{{ ayuda|e }}"{% endif %}></div>
 {%- endmacro %}
