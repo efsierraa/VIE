@@ -23,6 +23,19 @@ function normalizarContextoConfirmacion(texto) {
   return limpio ? "\n\n" + limpio : "";
 }
 
+// Campos de documento que viajan en un PATCH de visita; sin contenido si no se
+// escaneó un código nuevo (el backend conserva la evidencia anterior).
+function datosDocumentoVisita(doc) {
+  const datos = {
+    id_number: doc.numero,
+    id_tipo: doc.tipo,
+    id_metodo: doc.metodo,
+    id_firma: doc.firma,
+  };
+  if (doc.contenido) datos.id_contenido = doc.contenido;
+  return datos;
+}
+
 // --- Rol de visitante: «Otro» muestra un campo de texto obligatorio ---
 function sincronizarRolVisitante(select, campoOtro) {
   if (!select || !campoOtro) return;

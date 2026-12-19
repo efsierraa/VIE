@@ -316,9 +316,11 @@ class PackageDocumentCheck(Base):
     __tablename__ = "package_document_checks"
     id = Column(Integer, primary_key=True)
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
-    package_id = Column(Integer, ForeignKey("packages.id"), nullable=False, index=True)
+    package_id = Column(
+        Integer, ForeignKey("packages.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     package_uuid = Column(String(36), nullable=False, index=True)
-    verifier_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    verifier_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     formato = Column(String(16))
     coincide = Column(Boolean, nullable=False)
     created_at = Column(DateTime, default=utcnow, nullable=False)

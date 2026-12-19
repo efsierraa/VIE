@@ -40,7 +40,13 @@ from app.auth import (
 )
 from app.contactos import celular_para_whatsapp
 from app.database import get_db
-from app.documentos import etiqueta_documento, etiqueta_metodo, etiqueta_tipo, nombre_tipo
+from app.documentos import (
+    METODOS_CODIGO,
+    etiqueta_documento,
+    etiqueta_metodo,
+    etiqueta_tipo,
+    nombre_tipo,
+)
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
     CODIGO_PLATAFORMA,
@@ -333,7 +339,7 @@ def paquetes_con_nombres(db: Session, pkgs: list[Package], conjunto_id: int) -> 
     """Paquetes + datos listos para las tablas: destinatario, cédula, foto y quién entregó."""
     ultimas, conteo_verificaciones = _ultimas_verificaciones(db, pkgs, conjunto_id)
     ids = {p.resident_id for p in pkgs} | {p.delivered_by for p in pkgs if p.delivered_by}
-    ids |= {c.verifier_id for c in ultimas.values()}
+    ids |= {c.verifier_id for c in ultimas.values() if c.verifier_id}
     usuarios = (
         {u.id: u for u in db.query(User).filter(User.id.in_(ids), User.conjunto_id == conjunto_id).all()}
         if ids
@@ -359,7 +365,11 @@ def paquetes_con_nombres(db: Session, pkgs: list[Package], conjunto_id: int) -> 
                 "documento": etiqueta_documento(p.tipo_doc_tercero, p.cedula_tercero),
                 "tipo_doc": (p.tipo_doc_tercero or "CC") if p.cedula_tercero else "",
                 "metodo_doc": p.metodo_doc_tercero or "",
-                "doc_verificable": bool(p.firma_doc_tercero) and (p.metodo_doc_tercero or "") in ("pdf417", "qr", "mrz"),
+                "doc_verificable": bool(
+                    p.cedula_tercero
+                    and p.firma_doc_tercero
+                    and (p.metodo_doc_tercero or "").strip().lower() in METODOS_CODIGO
+                ),
                 "doc_verificado_at": ultima.created_at if ultima else None,
                 "doc_verificado_coincide": ultima.coincide if ultima else None,
                 "doc_verificado_por": (
@@ -989,7 +999,7 @@ def _evidencia_documento_residente(p: Package) -> tuple[str, bool]:
         return "", False
     tipo = etiqueta_tipo(p.tipo_doc_tercero)
     metodo = (p.metodo_doc_tercero or "").strip().lower()
-    if p.firma_doc_tercero and metodo in ("pdf417", "qr", "mrz"):
+    if p.firma_doc_tercero and metodo in METODOS_CODIGO:
         descripcion = {
             "pdf417": "recibido por código de la cédula",
             "qr": "recibido por QR (evidencia)",
@@ -1851,6 +1861,9 @@ def _append_fila(ws, valores) -> None:
 
 
 def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None):
+    """Hoja Paquetes; `db` y `conjunto_id` van juntos para incluir los cotejos."""
+    if (db is None) != (conjunto_id is None):
+        raise ValueError("_hoja_paquetes necesita db y conjunto_id juntos")
     ws = wb.create_sheet("Paquetes")
     ws.append(
         [
@@ -1862,11 +1875,12 @@ def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None):
     )
     verificaciones: dict[int, PackageDocumentCheck] = {}
     conteo_verif: dict[int, int] = {}
+    usuarios_hoja = usuarios
     if db is not None and pkgs and conjunto_id is not None:
         verificaciones, conteo_verif = _ultimas_verificaciones(db, list(pkgs), conjunto_id)
         ids_verif = {c.verifier_id for c in verificaciones.values() if c.verifier_id}
         if ids_verif:
-            usuarios = {
+            usuarios_hoja = {
                 **usuarios,
                 **{
                     u.id: u
@@ -1885,7 +1899,7 @@ def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None):
             celular = p.tercero_celular or ""
             torre, apto = p.tower or "", p.apartment or ""
         else:
-            residente = usuarios.get(p.resident_id)
+            residente = usuarios_hoja.get(p.resident_id)
             destinatario = residente.nombre_completo if residente else ""
             celular = residente.celular if residente else ""
             torre = residente.tower if residente else ""
@@ -1913,7 +1927,7 @@ def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None):
                 p.status,
                 entregado.strftime("%d/%m/%Y %H:%M") if entregado else "",
                 confirmado.strftime("%d/%m/%Y %H:%M") if confirmado else "",
-                usuarios[p.delivered_by].nombre_completo if p.delivered_by and p.delivered_by in usuarios else "",
+                usuarios_hoja[p.delivered_by].nombre_completo if p.delivered_by and p.delivered_by in usuarios_hoja else "",
                 metodo_entrega,
                 nombre_tipo(p.tipo_doc_tercero) if p.cedula_tercero else "",
                 etiqueta_metodo(p.metodo_doc_tercero),
@@ -1922,8 +1936,8 @@ def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None):
                     ultima.created_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA).strftime("%d/%m/%Y %H:%M")
                 ) if ultima else "",
                 (
-                    usuarios[ultima.verifier_id].nombre_completo
-                    if ultima and ultima.verifier_id in usuarios
+                    usuarios_hoja[ultima.verifier_id].nombre_completo
+                    if ultima and ultima.verifier_id in usuarios_hoja
                     else ""
                 ),
                 etiqueta_metodo(ultima.formato) if ultima else "",

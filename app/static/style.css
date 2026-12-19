@@ -1637,7 +1637,6 @@ dialog.dialogo-verificar::backdrop { background: rgba(0, 0, 0, 0.45); }
 
 /* Tablas de paquetes: acciones fijas en escritorio y tarjetas en móvil. */
 small.nota-manual { color: var(--gris-texto); }
-.tabla-acciones-fija th:last-child,
 .tabla-acciones-fija td:last-child {
   position: sticky;
   right: 0;
@@ -1673,7 +1672,6 @@ small.nota-manual { color: var(--gris-texto); }
     background: var(--superficie);
   }
   .tabla-cartas td,
-  .tabla-acciones-fija th:last-child,
   .tabla-acciones-fija td:last-child {
     position: static;
     border: 0;

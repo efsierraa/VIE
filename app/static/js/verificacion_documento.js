@@ -96,6 +96,7 @@
   async function comparar(uuid, contenido, numero = "") {
     const valor = String(contenido || "");
     const token = ++tokenComparacion;
+    if (!dialogo.open || uuid !== uuidActual) return;
     if (compararTexto) compararTexto.disabled = true;
     if (!valor.trim()) {
       if (compararTexto) compararTexto.disabled = false;
@@ -266,7 +267,13 @@
           if (limpio && window.Identificacion) Identificacion.recibirLectura(limpio);
         },
       });
-      capturadorUsbCotejo.pausar();
+      if (capturadorUsbCotejo) {
+        capturadorUsbCotejo.pausar();
+        window.addEventListener("pagehide", () => {
+          if (capturadorUsbCotejo) capturadorUsbCotejo.destruir();
+          capturadorUsbCotejo = null;
+        }, { once: true });
+      }
     } catch (err) {
       console.error("iniciar lector USB de cotejo:", err);
     }

@@ -363,7 +363,7 @@
   }
 
   function tieneCapturador(documento = typeof document !== "undefined" ? document : null) {
-    return Boolean(documento && capturadoresPorDocumento.get(documento));
+    return Boolean(documento && (capturadoresPorDocumento.get(documento) || 0) > 0);
   }
 
   if (typeof window !== "undefined") window.LectorUSB = {crearCapturador, tieneCapturador};

@@ -29,7 +29,9 @@
 <span class="chip doc-codigo" title="La franja del documento se guardó como evidencia; se puede cotejar de nuevo con la franja.">Documento por franja</span>
 {%- elif metodo == "manual" -%}
 <span class="chip doc-manual" title="Número digitado a mano; no hay firma de código y no se puede cotejar de nuevo.">Documento manual · no verificable</span>
-{%- else -%}
+{%- elif not metodo -%}
 <span class="chip doc-manual" title="Registro anterior al método del documento; no hay firma de código.">Documento sin firma</span>
+{%- else -%}
+<span class="chip doc-manual" title="Método de documento no reconocido por esta versión.">Documento no reconocido</span>
 {%- endif -%}
 {%- endmacro %}

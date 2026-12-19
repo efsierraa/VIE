@@ -1881,7 +1881,7 @@ function confirmarEntrega(box, texto, uuid) {
   if (hayTabla) {
     // El filtro y la paginación podrían dejar la fila fuera de la página 1.
     prepararPaginaPaquetes();
-    if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete-entregado", uuid), "#entregados-hoy");
+    if (uuid) recordarDestino("#entregados-hoy tr" + selectorAtributo("data-paquete-entregado", uuid), "#entregados-hoy");
     else recordarDestino("#entregados-hoy");
   }
   recargarPorteria();

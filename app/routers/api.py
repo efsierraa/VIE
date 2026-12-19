@@ -26,6 +26,7 @@ from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_ce
 from app.database import SessionLocal, get_db
 from app.documentos import (
     LARGO_MAXIMO_CONTENIDO,
+    METODOS_CODIGO,
     DocumentoInvalido,
     analizar_codigo,
     etiqueta_metodo,
@@ -143,11 +144,7 @@ def _documento_de_visita(
             tipo=data.id_tipo, contenido=contenido, numero=data.id_number
         )
     # Sin contenido no se acepta ninguna firma ni método de código del cliente.
-    if (data.id_firma or "").strip() or (data.id_metodo or "").strip().lower() in (
-        "pdf417",
-        "qr",
-        "mrz",
-    ):
+    if (data.id_firma or "").strip() or (data.id_metodo or "").strip().lower() in METODOS_CODIGO:
         raise DocumentoInvalido("Falta el contenido del código escaneado para registrar la evidencia")
     tipo, numero, metodo, firma = normalizar_documento(
         tipo=data.id_tipo,
@@ -2586,7 +2583,7 @@ def entregar_paquete(
             else:
                 if ((data.firma_documento if data else None) or "").strip() or (
                     (data.metodo_documento if data else None) or ""
-                ).strip().lower() in ("pdf417", "qr", "mrz"):
+                ).strip().lower() in METODOS_CODIGO:
                     raise DocumentoInvalido(
                         "Falta el contenido del código escaneado para registrar la evidencia"
                     )
@@ -2632,13 +2629,14 @@ def verificar_documento_paquete(
         raise HTTPException(404, "Paquete no encontrado")
     if not pkg.delivered_at or not pkg.cedula_tercero:
         raise HTTPException(400, "Este paquete no tiene un documento de quien reclama registrado")
-    if not pkg.firma_doc_tercero or (pkg.metodo_doc_tercero or "manual") == "manual":
+    metodo_guardado = (pkg.metodo_doc_tercero or "").strip().lower()
+    if not pkg.firma_doc_tercero or metodo_guardado not in METODOS_CODIGO:
         return {
             "ok": True,
             "verificable": False,
             "coincide": False,
             "tipo": pkg.tipo_doc_tercero or "CC",
-            "metodo": pkg.metodo_doc_tercero or "manual",
+            "metodo": metodo_guardado or "manual",
             "mensaje": "La entrega se registró con el número digitado a mano; no hay firma de código para verificar de nuevo.",
         }
     try:
@@ -2651,9 +2649,9 @@ def verificar_documento_paquete(
     formato_ok = formato == (pkg.metodo_doc_tercero or "").strip().lower()
     firma_legada = False
     firma_ok = firmas_coinciden(pkg.firma_doc_tercero, resultado["firma"])
-    if not firma_ok:
+    if not firma_ok and formato_ok:
         # Compatibilidad con firmas del contenido crudo guardadas antes de la
-        # firma canónica (PR #206): solo coinciden con el mismo texto exacto.
+        # firma canónica (PR #206), solo con el mismo método y texto exacto.
         firma_legada = firmas_coinciden(pkg.firma_doc_tercero, firma_codigo(data.contenido))
         firma_ok = firma_legada
     numero = resultado.get("numero")

@@ -392,12 +392,14 @@
 
   function aplicarLectura(inst, datos, contenido = "", token = null) {
     const formato = datos.formato;
-    const formatosValidos = ["pdf417", "mrz", "qr"];
-    if (!formatosValidos.includes(formato)) {
-      const mensaje = "El código leído no es un documento válido para cotejar.";
-      marcarEstado(inst, mensaje, "error");
-      notificarEvento(inst, "alErrorLectura", mensaje);
-      return;
+    if (inst.opciones.modoVerificacion) {
+      const formatosValidos = ["pdf417", "mrz", "qr"];
+      if (!formatosValidos.includes(formato)) {
+        const mensaje = "El código leído no es un documento válido para cotejar.";
+        marcarEstado(inst, mensaje, "error");
+        notificarEvento(inst, "alErrorLectura", mensaje);
+        return;
+      }
     }
     if (datos.tipo && TEXTOS[datos.tipo] && datos.tipo !== tipoActual(inst)) {
       inst.tipoSelect.value = datos.tipo;
