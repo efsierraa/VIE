@@ -43,6 +43,14 @@
     },
   };
 
+  const TEXTOS_VERIFICACION = {
+    etiquetaNumero: "Número leído del documento",
+    pistaNumero: "Se llena al escanear",
+    pistaQr: "El QR no trae número en claro",
+    capturado: "Código capturado. Comparando con la evidencia…",
+    lecturaCorta: "La lectura es demasiado corta para un documento. Escanea o pega el código completo.",
+  };
+
   let secuencia = 0;
   let promesaHtml5Qrcode = null;
   let ultimoEnfocado = null;
@@ -164,6 +172,14 @@
     else inst.cotejoEl.setAttribute("role", "status");
   }
 
+  function notificarEvento(inst, nombre, dato) {
+    const fn = inst.opciones[nombre];
+    if (typeof fn !== "function") return;
+    Promise.resolve()
+      .then(() => fn(dato))
+      .catch((err) => console.error("evento de verificación:", err));
+  }
+
   function actualizarOcultos(inst) {
     inst.metodoInput.value = inst.estado.metodo || "";
     inst.firmaInput.value = inst.estado.firma || "";
@@ -184,7 +200,13 @@
     const enCodigo = inst.modo === "codigo" && !esPasaporte;
 
     inst.numeroInput.inputMode = tipo === "CC" ? "numeric" : "text";
-    inst.numeroInput.placeholder = inst.opciones.modoVerificacion ? "Se llena al escanear" : textos.pistaNumero;
+    if (inst.opciones.modoVerificacion) {
+      inst.numeroInput.placeholder = inst.estado.metodo === "qr"
+        ? TEXTOS_VERIFICACION.pistaQr
+        : TEXTOS_VERIFICACION.pistaNumero;
+    } else {
+      inst.numeroInput.placeholder = textos.pistaNumero;
+    }
     inst.numeroInput.readOnly = !numeroEditable(inst);
     inst.numeroInput.required = Boolean(inst.opciones.obligatorio);
     inst.tipoSelect.disabled = Boolean(inst.opciones.modoVerificacion);
@@ -210,7 +232,28 @@
     actualizarInterfaz(inst);
   }
 
+  function reiniciarCapturaVerificacion(inst) {
+    inst.tokenAnalisis += 1;
+    inst.analizando = false;
+    inst.estado.firma = "";
+    inst.estado.contenido = "";
+    inst.estado.metodo = "";
+    inst.estado.numero = "";
+    inst.numeroInput.value = "";
+    delete inst.contenedor.dataset.metodo;
+    delete inst.contenedor.dataset.coincide;
+    actualizarOcultos(inst);
+    notificarEvento(inst, "alResetCaptura");
+  }
+
   function descartarFirma(inst) {
+    if (inst.opciones.modoVerificacion) {
+      reiniciarCapturaVerificacion(inst);
+      marcarCotejo(inst, "", "");
+      marcarEstado(inst, "", "");
+      if (inst.botonEscanear) actualizarInterfaz(inst);
+      return;
+    }
     inst.estado.firma = "";
     inst.estado.contenido = "";
     inst.estado.metodo = inst.numeroInput.value.trim() ? "manual" : "";
@@ -300,6 +343,13 @@
 
   function aplicarLectura(inst, datos, contenido = "") {
     const formato = datos.formato;
+    const formatosValidos = ["pdf417", "mrz", "qr"];
+    if (!formatosValidos.includes(formato)) {
+      const mensaje = "El código leído no es un documento válido para cotejar.";
+      marcarEstado(inst, mensaje, "error");
+      if (inst.opciones.modoVerificacion) notificarEvento(inst, "alErrorCaptura", mensaje);
+      return;
+    }
     if (datos.tipo && TEXTOS[datos.tipo] && datos.tipo !== tipoActual(inst)) {
       inst.tipoSelect.value = datos.tipo;
     }
@@ -307,19 +357,19 @@
     inst.estado.firma = datos.firma || "";
     inst.estado.contenido = contenido || "";
     if (inst.opciones.modoVerificacion) {
-      if (formato === "pdf417" || formato === "mrz") {
-        inst.estado.numero = datos.numero || "";
-        inst.estado.metodo = formato;
-        inst.numeroInput.value = inst.estado.numero;
-      } else {
+      if (formato === "qr") {
         inst.estado.numero = "";
         inst.numeroInput.value = "";
         inst.estado.metodo = "qr";
+      } else {
+        inst.estado.numero = datos.numero || "";
+        inst.estado.metodo = formato;
+        inst.numeroInput.value = inst.estado.numero;
       }
       inst.modo = "codigo";
       actualizarOcultos(inst);
       inst.contenedor.dataset.metodo = formato;
-      marcarEstado(inst, "Código capturado. Comparando con la evidencia…", "");
+      marcarEstado(inst, TEXTOS_VERIFICACION.capturado, "");
       actualizarInterfaz(inst);
       if (typeof inst.opciones.alCapturar === "function") {
         const captura = {
@@ -381,6 +431,7 @@
     }
     inst.analizando = true;
     const token = ++inst.tokenAnalisis;
+    if (inst.opciones.modoVerificacion) notificarEvento(inst, "alIniciarCaptura");
     // La evidencia anterior se conserva hasta que el nuevo código se valide:
     // si el análisis falla o se descarta, el estado previo queda intacto.
     marcarEstado(inst, "Analizando el código…", "");
@@ -393,7 +444,9 @@
       const j = await leerRespuesta(r);
       if (token !== inst.tokenAnalisis || inst.destruido) return false;
       if (!r.ok || !j.ok) {
-        marcarEstado(inst, mensajeError(j), "error");
+        const mensaje = mensajeError(j);
+        marcarEstado(inst, mensaje, "error");
+        if (inst.opciones.modoVerificacion) notificarEvento(inst, "alErrorCaptura", mensaje);
         return false;
       }
       aplicarLectura(inst, j, contenido);
@@ -401,7 +454,9 @@
     } catch (err) {
       if (token !== inst.tokenAnalisis || inst.destruido) return false;
       console.error("analizar documento:", err);
-      marcarEstado(inst, "No se pudo analizar el código. Revisa tu conexión o digita el número.", "error");
+      const mensaje = "No se pudo analizar el código. Revisa tu conexión o digita el número.";
+      marcarEstado(inst, mensaje, "error");
+      if (inst.opciones.modoVerificacion) notificarEvento(inst, "alErrorCaptura", mensaje);
       return false;
     } finally {
       if (token === inst.tokenAnalisis) inst.analizando = false;
@@ -513,7 +568,7 @@
     etiquetaTipo.append(tipoSelect);
 
     const etiquetaNumero = crear("label");
-    etiquetaNumero.append(crear("span", null, opciones.modoVerificacion ? "Número leído del documento" : "Número"));
+    etiquetaNumero.append(crear("span", null, opciones.modoVerificacion ? TEXTOS_VERIFICACION.etiquetaNumero : "Número"));
     const numeroInput = crear("input", {
       type: "text",
       name: campos.numero || "id_number",
@@ -616,6 +671,15 @@
       const anterior = inst.estado.tipo;
       const nuevo = tipoActual(inst);
       if (anterior === nuevo) return;
+      if (inst.opciones.modoVerificacion) {
+        inst.estado.tipo = nuevo;
+        reiniciarCapturaVerificacion(inst);
+        inst.modo = "codigo";
+        aplicarTipo(inst);
+        marcarCotejo(inst, "", "");
+        marcarEstado(inst, "", "");
+        return;
+      }
       const teniaFirma = Boolean(inst.estado.firma);
       const teniaNumero = Boolean(inst.numeroInput.value.trim());
       if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
@@ -886,9 +950,17 @@
     if (!inst) return false;
     // En una identificación normal solo se consume un PDF417/MRZ fuerte para no
     // confundir tecleo rápido con un código. En el diálogo de cotejo el foco
-    // está en un campo de solo lectura dedicado: cualquier lectura del lector
-    // 2D (incluido el QR de la cédula digital) se analiza y compara.
-    if (!inst.opciones.modoVerificacion && !esCodigoDocumentoFuerte(valor)) return false;
+    // está en un campo de solo lectura dedicado: cualquier lectura completa del
+    // lector 2D (incluido el QR de la cédula digital) se analiza y compara.
+    if (inst.opciones.modoVerificacion) {
+      if (valor.trim().length < 16) {
+        marcarEstado(inst, TEXTOS_VERIFICACION.lecturaCorta, "error");
+        notificarEvento(inst, "alErrorCaptura", TEXTOS_VERIFICACION.lecturaCorta);
+        return true;
+      }
+    } else if (!esCodigoDocumentoFuerte(valor)) {
+      return false;
+    }
     if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
     analizarContenido(inst, valor);
     return true;
@@ -926,8 +998,10 @@
 
   function fijarEstado(raiz, texto, tipo = "") {
     const inst = instanciaDe(raiz);
-    if (!inst) return;
-    marcarEstado(inst, texto || "", tipo || "");
+    if (!inst) return false;
+    const clase = ["", "ok", "aviso", "error"].includes(String(tipo || "")) ? String(tipo || "") : "";
+    marcarEstado(inst, texto || "", clase);
+    return true;
   }
 
   if (typeof document !== "undefined") {

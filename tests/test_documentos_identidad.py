@@ -1279,3 +1279,101 @@ def test_entrega_y_verificacion_con_qr_y_mrz(client):
     # La MRZ TD3 identifica el pasaporte aunque la petición pida comparar como CC.
     assert r.status_code == 200 and r.json()["coincide"] is True
     assert r.json()["tipo"] == "PAS" and r.json()["tipo_coincide"] is True
+
+
+def test_contenido_solo_nul_no_acepta_firma_del_cliente(client):
+    """Un contenido no vacío aunque sea solo NUL siempre pasa por el analizador."""
+    login(client, "guarda1")
+    firma_cliente = "a" * 64
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Nul",
+            "visitor_apellidos": "Cliente",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1020304050",
+            "id_tipo": "CC",
+            "id_metodo": "qr",
+            "id_firma": firma_cliente,
+            "id_contenido": "\x00\x00",
+        },
+    )
+    assert r.status_code == 400
+    assert "contenido" in r.json()["detail"].lower()
+
+    base = {
+        "visitor_nombres": "Nul",
+        "visitor_apellidos": "Cliente",
+        "subject": "x",
+        "visitor_role": "visitante",
+        "tower": "2",
+        "apartment": "201",
+        "visitor_celular": "300 123 4567",
+        "id_number": "1020304050",
+        "id_tipo": "CC",
+    }
+    r = client.post("/api/visits/manual", json={**base, "id_metodo": "manual"})
+    assert r.status_code == 200, r.text
+    r = client.patch(
+        f"/api/visits/{r.json()['visit']['uuid']}/editar",
+        json={
+            **base,
+            "id_metodo": "qr",
+            "id_firma": firma_cliente,
+            "id_contenido": "\x00\x00",
+        },
+    )
+    assert r.status_code == 400
+    assert "contenido" in r.json()["detail"].lower()
+
+    pkg = _crear_tercero(client, descripcion="QA NUL cliente")
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/entregar",
+        json={
+            "cedula": "1020304050",
+            "tipo_documento": "CC",
+            "metodo_documento": "qr",
+            "firma_documento": firma_cliente,
+            "contenido_documento": "\x00\x00",
+        },
+    )
+    assert r.status_code == 400
+    assert "contenido" in r.json()["detail"].lower()
+
+
+def test_verificar_documento_valida_largo_y_formato(client):
+    login(client, "guarda1")
+    pkg = _crear_tercero(client, descripcion="QA verificación largo")
+    assert _entregar_pdf(client, pkg["uuid"]).status_code == 200
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": "x" * 4097},
+    )
+    assert r.status_code == 422
+
+    qr = "https://example.invalid/qr-codigo-" + "z" * 40
+    pkg_qr = _crear_tercero(client, descripcion="QA verificación formato")
+    r = client.post(
+        f"/api/packages/{pkg_qr['uuid']}/entregar",
+        json={"cedula": "1020304050", "tipo_documento": "CC", "contenido_documento": qr},
+    )
+    assert r.status_code == 200, r.text
+    from app.database import SessionLocal
+    from app.models import Package
+
+    with SessionLocal() as db:
+        fila = db.query(Package).filter(Package.uuid == pkg_qr["uuid"]).first()
+        fila.metodo_doc_tercero = "pdf417"
+        db.commit()
+    r = client.post(
+        f"/api/packages/{pkg_qr['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": qr},
+    )
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["formato_coincide"] is False and j["coincide"] is False
+    assert "otro formato" in j["mensaje"].lower()

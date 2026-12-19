@@ -26,6 +26,7 @@
   let abridor = null;
   let huboVerificacion = false;
   let capturadorUsbCotejo = null;
+  let tokenComparacion = 0;
 
   function leerRespuesta(r) {
     if (typeof window.leerJson === "function") return window.leerJson(r);
@@ -44,6 +45,10 @@
     resultado.hidden = !texto;
   }
 
+  function normalizarTexto(texto, maximo) {
+    return String(texto || "").replace(/\s+/g, " ").trim().slice(0, maximo);
+  }
+
   function limpiarEstadoComponente() {
     if (window.Identificacion && typeof Identificacion.fijarEstado === "function") {
       Identificacion.fijarEstado(contenedor, "", "");
@@ -51,14 +56,17 @@
   }
 
   function limpiar() {
+    tokenComparacion += 1;
     if (capturadorUsbCotejo) capturadorUsbCotejo.pausar();
     if (window.Identificacion) Identificacion.destruir(contenedor);
     contenedor.replaceChildren();
     if (textarea) textarea.value = "";
+    if (compararTexto) compararTexto.disabled = false;
     resultado.hidden = true;
     resultado.textContent = "";
     uuidVerificado = null;
     uuidActual = null;
+    abridor = null;
   }
 
   function etiquetaTipoCorta(tipo) {
@@ -80,9 +88,12 @@
     return texto;
   }
 
-  async function comparar(uuid, tipo, contenido) {
+  async function comparar(uuid, contenido) {
     const valor = String(contenido || "");
+    const token = ++tokenComparacion;
+    if (compararTexto) compararTexto.disabled = true;
     if (!valor.trim()) {
+      if (compararTexto) compararTexto.disabled = false;
       limpiarEstadoComponente();
       mostrarResultado("error", "No se recibió el contenido del documento.");
       return;
@@ -94,17 +105,19 @@
       r = await fetch("/api/packages/" + encodeURIComponent(uuid) + "/verificar-documento", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tipo: tipoStored || tipo, contenido: valor }),
+        body: JSON.stringify({ tipo: tipoStored, contenido: valor }),
       });
       j = await leerRespuesta(r);
     } catch (err) {
       console.error("cotejar documento:", err);
-      if (!dialogo.open) return;
+      if (!dialogo.open || token !== tokenComparacion || uuid !== uuidActual) return;
+      if (compararTexto) compararTexto.disabled = false;
       limpiarEstadoComponente();
       mostrarResultado("error", "No se pudo cotejar el documento. Revisa tu conexión e inténtalo de nuevo.");
       return;
     }
-    if (!dialogo.open) return;
+    if (!dialogo.open || token !== tokenComparacion || uuid !== uuidActual) return;
+    if (compararTexto) compararTexto.disabled = false;
     limpiarEstadoComponente();
     if (!r.ok || !j.ok) {
       mostrarResultado("error", mensajeError(j));
@@ -128,14 +141,19 @@
       alert("No se pudo cargar el escáner de documentos. Recarga la página e inténtalo de nuevo.");
       return;
     }
+    const uuid = btn.dataset.verificarDocumento || "";
+    if (!uuid) {
+      alert("No se pudo identificar el paquete para cotejar el documento.");
+      return;
+    }
     limpiar();
     huboVerificacion = false;
     abridor = btn;
-    uuidActual = btn.dataset.verificarDocumento || "";
+    uuidActual = uuid;
     tipoStored = (btn.dataset.tipo || "CC").toUpperCase();
-    const documento = btn.dataset.documento || "documento registrado";
+    const documento = normalizarTexto(btn.dataset.documento, 160) || "documento registrado";
     const metodo = btn.dataset.metodo || "";
-    const contexto = (btn.dataset.contexto || "").trim();
+    const contexto = normalizarTexto(btn.dataset.contexto, 300);
     resumen.textContent = (contexto ? contexto + ". " : "") +
       "Evidencia de la entrega: " + documento +
       (metodo ? " · " + (ETIQUETAS_METODO[metodo] || metodo) : "") +
@@ -159,7 +177,25 @@
       ayuda: "Escanea el documento de quien reclamó. La app analiza el código y lo compara con la evidencia guardada; puedes usar la cámara o un lector 2D con el foco en el campo Número leído.",
       ayudaEscanear: "Escanear documento",
       modoVerificacion: true,
-      alCapturar: (captura) => comparar(uuidActual, tipoStored, captura.contenido),
+      alCapturar: (captura) => comparar(uuidActual, captura.contenido),
+      alIniciarCaptura: () => {
+        if (!dialogo.open) return;
+        tokenComparacion += 1;
+        if (compararTexto) compararTexto.disabled = true;
+        mostrarResultado("alerta", "Analizando el documento presentado…");
+      },
+      alErrorCaptura: (mensaje) => {
+        if (!dialogo.open) return;
+        tokenComparacion += 1;
+        if (compararTexto) compararTexto.disabled = false;
+        mostrarResultado("error", mensaje || "No se pudo analizar el código. Inténtalo de nuevo.");
+      },
+      alResetCaptura: () => {
+        if (!dialogo.open) return;
+        tokenComparacion += 1;
+        if (compararTexto) compararTexto.disabled = false;
+        mostrarResultado("", "");
+      },
     });
     Identificacion.establecer(contenedor, { tipo: tipoStored, numero: "", metodo: "", firma: "" });
     requestAnimationFrame(() => {
@@ -182,17 +218,18 @@
   cerrarArriba.addEventListener("click", cerrar);
   cerrarAbajo.addEventListener("click", cerrar);
   compararTexto.addEventListener("click", () => {
-    comparar(uuidActual, tipoStored, textarea ? textarea.value : "");
+    comparar(uuidActual, textarea ? textarea.value : "");
   });
 
   dialogo.addEventListener("close", () => {
     const verificado = huboVerificacion;
     const uuid = uuidVerificado;
+    const volverA = abridor;
     limpiar();
     if (verificado) {
       try {
-        if (uuid && typeof recordarDestino === "function" && typeof selectorAtributo === "function") {
-          recordarDestino("tr" + selectorAtributo("data-paquete-fila", uuid));
+        if (uuid && typeof window.recordarDestino === "function" && typeof window.selectorAtributo === "function") {
+          window.recordarDestino("tr" + window.selectorAtributo("data-paquete-fila", uuid));
         }
       } catch (err) {
         console.error("recordar fila tras cotejar:", err);
@@ -200,8 +237,9 @@
       location.reload();
       return;
     }
-    if (abridor && abridor.isConnected) requestAnimationFrame(() => abridor.focus({ preventScroll: true }));
-    abridor = null;
+    if (volverA && volverA.isConnected) {
+      requestAnimationFrame(() => volverA.focus({ preventScroll: true }));
+    }
   });
 
   // En páginas sin el lector USB de portería (p. ej. administración), el

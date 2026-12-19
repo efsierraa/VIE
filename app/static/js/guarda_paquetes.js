@@ -1016,9 +1016,14 @@ if (editPkgCard && editPkgForm) {
 }
 
 // Resolución de disputas a dos partes (lado portería/administración)
+function normalizarContextoConfirmacion(texto) {
+  const limpio = String(texto || "").replace(/\s+/g, " ").trim().slice(0, 240);
+  return limpio ? "\n\n" + limpio : "";
+}
+
 document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener("click", async () => {
-  const contexto = btn.dataset.contexto ? "\n\n" + btn.dataset.contexto : "";
-  if (!confirm("¿Confirmas que la disputa quedó resuelta? El residente también debe aceptar." + contexto)) return;
+  const contexto = normalizarContextoConfirmacion(btn.dataset.contexto);
+  if (!confirm("¿Confirmas que la disputa quedó resuelta? El residente también debe confirmar la recepción." + contexto)) return;
   const r = await fetch("/api/packages/" + btn.dataset.resolver + "/resolver", {method: "POST"});
   const j = await r.json();
   if (r.ok && j.ok) {

@@ -201,8 +201,12 @@
       }
       const ahora = Date.now();
       const activo = documento.activeElement;
-      const dentroCampo = esCampoEscaneo(activo);
-      if (hayDialogoAbierto(documento) && !dentroCampo) {
+      const dialogoAbierto = hayDialogoAbierto(documento);
+      const enDialogo = Boolean(
+        activo && typeof activo.closest === "function" && activo.closest("dialog[open]")
+      );
+      const dentroCampo = esCampoEscaneo(activo) && (!dialogoAbierto || enDialogo);
+      if (dialogoAbierto && !dentroCampo) {
         // La ráfaga se dirigía a un diálogo modal sin un campo de escaneo
         // enfocado: no se entrega ni activa el botón o control enfocado; se
         // restaura el estado del formulario. Un campo [data-lector-usb] dentro

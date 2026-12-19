@@ -205,7 +205,13 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target).entries());
   const docManual = window.Identificacion ? Identificacion.leer(e.target) : null;
-  if (docManual) data.id_contenido = docManual.contenido || "";
+  if (docManual) {
+    data.id_tipo = docManual.tipo;
+    data.id_number = docManual.numero;
+    data.id_metodo = docManual.metodo;
+    data.id_firma = docManual.firma;
+    data.id_contenido = docManual.contenido || "";
+  }
   let r;
   let j;
   try {

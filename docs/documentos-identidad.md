@@ -131,10 +131,11 @@ entrega de paquetes de no registrados.
 Cuando el residente disputa la entrega de un paquete de no registrado, portería o
 administración pueden **cotejar de nuevo** el documento con la evidencia guardada al
 entregar. El cotejo usa el mismo análisis del servidor: se envía el contenido escaneado
-(por cámara, lector 2D o pegado) y el servidor calcula la firma canónica y la compara en
-tiempo constante con `firma_doc_tercero`; si el documento trae número, también verifica
-que coincida con `cedula_tercero`. No se descifra ningún QR ni se consulta a la
-Registraduría o Migración.
+(por cámara, lector 2D o pegado, hasta 4096 caracteres) y el servidor calcula la firma
+canónica y la compara en tiempo constante con `firma_doc_tercero`; también exige que el
+formato re-analizado sea el mismo método registrado en la entrega (`pdf417`, `qr` o
+`mrz`) y, si el documento trae número, que coincida con `cedula_tercero`. No se descifra
+ningún QR ni se consulta a la Registraduría o Migración.
 
 ```mermaid
 sequenceDiagram

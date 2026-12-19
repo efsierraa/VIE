@@ -14,7 +14,7 @@ from uuid import uuid4
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
@@ -25,6 +25,7 @@ from app.auth import etiqueta_totp, hash_password, require_api, verify_password
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular, normalizar_email
 from app.database import SessionLocal, get_db
 from app.documentos import (
+    LARGO_MAXIMO_CONTENIDO,
     DocumentoInvalido,
     analizar_codigo,
     etiqueta_metodo,
@@ -124,22 +125,27 @@ def _token_de_visita_vigente(token: QrToken, visit: Visit) -> bool:
     )
 
 
-def _documento_de_visita(data) -> tuple[str | None, str | None, str | None, str | None]:
+def _documento_de_visita(
+    data, original_numero: str | None = None
+) -> tuple[str | None, str | None, str | None, str | None]:
     """Evidencia de documento de una visita, analizada en el servidor si viene el código.
 
-    Si llega `id_contenido`, el servidor analiza el código y deriva tipo, número,
-    método y firma; no acepta una firma de código sin su contenido.
+    Un `id_contenido` no vacío (aunque sean solo NUL o espacios) siempre pasa por
+    el analizador del servidor y deriva tipo, número, método y firma; el
+    analizador rechaza el contenido vacío. Sin contenido no se acepta una firma
+    de código.
     """
     contenido = data.id_contenido or ""
-    if contenido.strip("\x00 \t\r\n"):
+    if contenido:
         return normalizar_documento_con_codigo(
-            tipo=data.id_tipo, contenido=data.id_contenido, numero=data.id_number
+            tipo=data.id_tipo, contenido=contenido, numero=data.id_number
         )
     tipo, numero, metodo, firma = normalizar_documento(
         tipo=data.id_tipo,
         numero=data.id_number,
         metodo=data.id_metodo,
         firma=data.id_firma,
+        original_numero=original_numero,
     )
     if metodo in ("pdf417", "qr", "mrz"):
         raise DocumentoInvalido("Falta el contenido del código escaneado para registrar la evidencia")
@@ -2278,24 +2284,14 @@ def editar_visita(
             and (data.id_metodo or "").strip().lower() == metodo_previo
             and (data.id_firma or "").strip().lower() == firma_previo
         )
-        contenido_edicion = (data.id_contenido or "").strip("\x00 \t\r\n")
+        contenido_edicion = data.id_contenido or ""
         if mismo_numero and mismo_tipo and not contenido_edicion and (sin_metodo_nuevo or misma_evidencia):
             # Editar otro campo no borra la evidencia del código ya recibido.
             id_tipo, id_number, id_metodo, id_firma = tipo_previo, visit.id_number, visit.id_metodo, visit.id_firma
-        elif contenido_edicion:
-            id_tipo, id_number, id_metodo, id_firma = normalizar_documento_con_codigo(
-                tipo=tipo_entrada, contenido=data.id_contenido, numero=data.id_number
-            )
         else:
-            id_tipo, id_number, id_metodo, id_firma = normalizar_documento(
-                tipo=tipo_entrada,
-                numero=data.id_number,
-                metodo=data.id_metodo,
-                firma=data.id_firma,
-                original_numero=visit.id_number if mismo_tipo else None,
+            id_tipo, id_number, id_metodo, id_firma = _documento_de_visita(
+                data, original_numero=visit.id_number if mismo_tipo else None
             )
-            if id_metodo in ("pdf417", "qr", "mrz"):
-                raise DocumentoInvalido("Falta el contenido del código escaneado para registrar la evidencia")
     except DocumentoInvalido as exc:
         raise HTTPException(400, str(exc))
     celular = _celular_visitante(
@@ -2491,7 +2487,7 @@ class EntregarIn(BaseModel):
 
 class VerificarDocumentoIn(BaseModel):
     tipo: str | None = None
-    contenido: str
+    contenido: str = Field(max_length=LARGO_MAXIMO_CONTENIDO)
 
 
 @router.post("/packages/{package_uuid}/asignar")
@@ -2573,7 +2569,7 @@ def entregar_paquete(
         # El documento de quien reclama queda como evidencia; se coteja el nombre con la etiqueta.
         contenido_doc = (data.contenido_documento if data else None) or ""
         try:
-            if contenido_doc.strip("\x00 \t\r\n"):
+            if contenido_doc:
                 tipo_doc, numero_doc, metodo_doc, firma_doc = normalizar_documento_con_codigo(
                     tipo=data.tipo_documento if data else None,
                     contenido=contenido_doc,
@@ -2639,14 +2635,20 @@ def verificar_documento_paquete(
         raise HTTPException(400, str(exc))
     tipo_esperado = (pkg.tipo_doc_tercero or "CC").upper()
     tipo_ok = resultado["tipo"] == tipo_esperado
+    formato_ok = resultado["formato"] == (pkg.metodo_doc_tercero or "").strip().lower()
     firma_ok = firmas_coinciden(pkg.firma_doc_tercero, resultado["firma"])
     numero = resultado.get("numero")
     numero_ok = None
     if numero is not None:
         numero_ok = numero == (pkg.cedula_tercero or "")
-    coincide = bool(firma_ok and tipo_ok and numero_ok is not False)
+    coincide = bool(firma_ok and tipo_ok and formato_ok and numero_ok is not False)
     if coincide:
         mensaje = "El código escaneado coincide con la evidencia de la entrega."
+    elif not formato_ok:
+        mensaje = (
+            "El documento se presentó en otro formato que el registrado en la entrega; "
+            "no coincide con la evidencia."
+        )
     elif not tipo_ok:
         mensaje = "El código escaneado es de otro tipo de documento que el registrado en la entrega."
     elif numero_ok is False:
@@ -2684,6 +2686,7 @@ def verificar_documento_paquete(
         "coincide": coincide,
         "firma_coincide": firma_ok,
         "tipo_coincide": tipo_ok,
+        "formato_coincide": formato_ok,
         "numero_coincide": numero_ok,
         "formato": resultado["formato"],
         "tipo": resultado["tipo"],

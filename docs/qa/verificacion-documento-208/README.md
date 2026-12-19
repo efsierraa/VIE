@@ -62,6 +62,10 @@ capturas y código. Se aplicaron:
 | El cotejo prometía verificar más de lo que hace | Textos visibles usan «Cotejar documento»; el diálogo y las tablas aclaran que compara con la evidencia guardada y no valida la identidad ni consulta a la Registraduría o Migración. |
 | El QR de la cédula digital no se auto-consumía por lector 2D en el diálogo | `Identificacion.recibirLectura` acepta cualquier lectura no vacía solo cuando el foco está en el campo de solo lectura del modo cotejo; en los formularios normales sigue exigiendo PDF417/MRZ fuerte. |
 | El estado de cotejo anterior quedaba visible durante el análisis | `Identificacion.fijarEstado` limpia el estado intermedio antes de mostrar el resultado; el selector de tipo queda deshabilitado en modo cotejo. |
+| Respuestas viejas o dobles envíos podían pisar el cotejo | `verificacion_documento.js` usa un token por comparación, invalida respuestas si cambió el paquete o se cerró el diálogo y deshabilita el botón mientras hay una petición; el análisis avisa inicio y error al diálogo para limpiar el resultado anterior. |
+| Un campo de escaneo fuera del diálogo podía recibir la ráfaga | `lector_usb.js` exige que el campo `[data-lector-usb]` esté dentro de `dialog[open]` cuando hay un diálogo abierto. |
+| El cotejo no exigía el mismo formato registrado | La API agrega `formato_ok` (PDF417/QR/MRZ) a la comparación y al mensaje de no coincidencia. |
+| Contenido hecho solo de NUL podía saltarse el análisis del servidor | Las visitas, ediciones y entregas envían cualquier contenido no vacío (aunque sea solo NUL o espacios) al analizador; nunca aceptan una firma del cliente sin contenido analizado. |
 
 ## Resultados
 
@@ -86,14 +90,15 @@ capturas y código. Se aplicaron:
   administración.
 - **Errores de consola:** 0 en ambos navegadores.
 - **Capturas:** 6 «antes» y 18 «después» a 390 y 1100 px.
-- **Pruebas automáticas:** `tests/test_documentos_identidad.py` (64 pruebas, incluye
+- **Pruebas automáticas:** `tests/test_documentos_identidad.py` (66 pruebas, incluye
   historial append-only, privacidad de los tres endpoints de residente, disputa de días
-  anteriores en portería y columnas nuevas del Excel) y `tests/test_lector_usb.py`
-  (ráfaga en diálogo con campo de escaneo enfocado). Suite completa en el cuerpo de la
-  PR. **Nota:** la primera corrida completa encontró una prueba previa
-  (`test_admin_pases.py`) que buscaba `<tr>` sin atributos; se ajustó el selector de la
-  prueba para aceptar los atributos nuevos de fila. El parche de `_fila` quedó en el
-  PR.
+  anteriores en portería, rechazo de contenido solo NUL con firma del cliente, límite de
+  largo y formato del cotejo, y columnas nuevas del Excel), `tests/test_lector_usb.py`
+  (ráfaga en diálogo con campo de escaneo dentro del diálogo y fuera de él) y
+  `tests/test_retencion.py` (los cotejos se purgan con el paquete). **Nota:** la primera
+  corrida completa encontró una prueba previa (`test_admin_pases.py`) que buscaba `<tr>`
+  sin atributos; se ajustó el selector de la prueba para aceptar los atributos nuevos de
+  fila.
 
 ## Límites conocidos
 

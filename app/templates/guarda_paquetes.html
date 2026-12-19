@@ -3,6 +3,9 @@
 {% from "_zoom_camara.html" import zoom_camara %}
 {% block title %}Paquetes — Portería — VIE{% endblock %}
 {% block content %}
+{#- Contrato: item viene de paquetes_con_nombres (p, destinatario, celular,
+    documento, tipo_doc, metodo_doc, doc_verificable, doc_verificado_*,
+    doc_verificaciones, destino, entrego, descripcion, foto_disponible). -#}
 {% macro fila_guardado(item) -%}
 <tr data-paquete-entregado="{{ item.p.uuid }}" data-paquete-fila="{{ item.p.uuid }}">
   <td data-etiqueta="Paquete">{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code or item.p.nombre_tercero }}">Ver imagen</a>{% else %}<br><small>Imagen borrada (30 días tras entrega)</small>{% endif %}</td>

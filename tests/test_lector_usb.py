@@ -128,6 +128,7 @@ const resultados = {};
     value: "",
     isConnected: true,
     matches(selector) { return selector === "[data-lector-usb]"; },
+    closest(selector) { return selector === "dialog[open]" ? {} : null; },
   };
   const lecturas = [];
   LectorUSB.crearCapturador({
@@ -139,6 +140,22 @@ const resultados = {};
     lecturas,
     terminalPrevenido: eventos[eventos.length - 1].defaultPrevented,
   };
+}
+
+// 3c. Un campo de escaneo fuera del diálogo abierto no recibe la ráfaga.
+{
+  const doc = crearDocumento();
+  doc.dialogoAbierto = true;
+  doc.activeElement = {
+    value: "",
+    isConnected: true,
+    matches(selector) { return selector === "[data-lector-usb]"; },
+    closest() { return null; },
+  };
+  const lecturas = [];
+  LectorUSB.crearCapturador({documento: doc, alEscanear: texto => lecturas.push(texto)});
+  escribir(doc, "1150940755");
+  resultados.dialogoCampoFuera = {lecturas};
 }
 
 // 4. Con foco en una búsqueda, restaura el valor y no deja el código escrito.
@@ -311,6 +328,7 @@ def test_capturador_usb_detecta_rafaga_y_no_ensucia_otros_campos():
         "lecturas": [{"texto": "1150940755", "dentroCampo": True}],
         "terminalPrevenido": True,
     }
+    assert datos["dialogoCampoFuera"] == {"lecturas": []}
     assert datos["campoAjeno"]["lecturas"] == ["JTC000282490061"]
     assert datos["campoAjeno"]["valor"] == "Pérez"
     assert datos["campoAjeno"]["algunPrevenido"] is True

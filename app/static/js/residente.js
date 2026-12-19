@@ -65,7 +65,13 @@ form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(form).entries());
   const docVisita = window.Identificacion ? Identificacion.leer(form) : null;
-  if (docVisita) data.id_contenido = docVisita.contenido || "";
+  if (docVisita) {
+    data.id_tipo = docVisita.tipo;
+    data.id_number = docVisita.numero;
+    data.id_metodo = docVisita.metodo;
+    data.id_firma = docVisita.firma;
+    data.id_contenido = docVisita.contenido || "";
+  }
   data.hours = parseInt(data.hours, 10);
   let r;
   let j;

@@ -131,7 +131,7 @@
   <p class="hint">En una entrega alternativa la evidencia es el documento de quien reclamó, no tu QR firmado; confirma solo si recibiste el paquete. El cotejo posterior, cuando hay firma de código, lo hacen portería o administración.</p>
   {% endif %}
   <div class="table-wrap tabla-wrap-cartas">
-  <table class="tabla-cartas tabla-residente">
+  <table class="tabla-cartas">
     <thead><tr><th>Código</th><th>Descripción</th><th>Estado</th><th>Recibido</th><th>Entregado</th><th></th></tr></thead>
     <tbody>
     {% for item in paquetes %}
@@ -144,19 +144,7 @@
       <td data-etiqueta="Estado"><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
       <td data-etiqueta="Recibido">{{ item.p.created_at|dt }}</td>
       <td data-etiqueta="Entregado">{{ item.p.delivered_at|dt }}</td>
-      <td data-etiqueta="Acciones">
-        {% if item.p.status == "entregado" %}
-        <button class="small" type="button" data-confirmar="{{ item.p.uuid }}">Confirmar recepción</button>
-        <button class="small danger" type="button" data-disputar="{{ item.p.uuid }}">No lo recibí</button>
-        {% elif item.p.status == "disputa" %}
-          {% if item.p.resuelta_residente %}
-          <small class="auto">Registraste tu acuerdo; falta que portería/administración confirme</small>
-          {% else %}
-          <button class="small" type="button" data-resolver="{{ item.p.uuid }}">Resolver disputa</button>
-          {% if item.p.resuelta_porteria %}<br><small class="auto">Portería ya confirmó; falta tu aceptación</small>{% else %}<br><small class="hint">Al aceptar, confirmas que recibiste el paquete cuando portería también confirme. Si aún no lo recibiste, no aceptes y contacta administración.</small>{% endif %}
-          {% endif %}
-        {% endif %}
-      </td>
+      <td data-etiqueta="Acciones">{% if item.p.status == "entregado" %}<button class="small" type="button" data-confirmar="{{ item.p.uuid }}">Confirmar recepción</button><button class="small danger" type="button" data-disputar="{{ item.p.uuid }}">No lo recibí</button>{% elif item.p.status == "disputa" %}{% if item.p.resuelta_residente %}<small class="auto">Registraste tu acuerdo; falta que portería/administración confirme</small>{% else %}<button class="small" type="button" data-resolver="{{ item.p.uuid }}">Resolver disputa</button>{% if item.p.resuelta_porteria %}<br><small class="auto">Portería ya confirmó; falta tu aceptación</small>{% else %}<br><small class="hint">Al aceptar, confirmas que recibiste el paquete cuando portería también confirme. Si aún no lo recibiste, no aceptes y contacta administración.</small>{% endif %}{% endif %}{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>

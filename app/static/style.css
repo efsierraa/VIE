@@ -1614,8 +1614,7 @@ dialog.dialogo-verificar::backdrop { background: rgba(0, 0, 0, 0.45); }
 .dialogo-verificar .verificar-texto { margin-top: 0.8rem; font-size: 0.9rem; }
 .dialogo-verificar .verificar-texto summary { cursor: pointer; color: var(--verde-oscuro); min-height: 44px; display: flex; align-items: center; }
 .dialogo-verificar .verificar-texto label { display: block; margin: 0.35rem 0 0.6rem; font-size: 0.9rem; color: var(--gris-texto); }
-.dialogo-verificar .verificar-texto textarea,
-.form textarea {
+.dialogo-verificar .verificar-texto textarea {
   display: block;
   width: 100%;
   margin-top: 0.4rem;
@@ -1628,8 +1627,7 @@ dialog.dialogo-verificar::backdrop { background: rgba(0, 0, 0, 0.45); }
   color: inherit;
   resize: vertical;
 }
-.dialogo-verificar .verificar-texto textarea:focus,
-.form textarea:focus { outline: 2px solid var(--verde); border-color: var(--verde); }
+.dialogo-verificar .verificar-texto textarea:focus { outline: 2px solid var(--verde); border-color: var(--verde); }
 .dialogo-verificar-acciones { justify-content: flex-end; margin-top: 0.9rem; }
 
 @media (max-width: 480px) {
@@ -1646,16 +1644,10 @@ small.nota-manual { color: var(--gris-texto); }
   background: var(--superficie);
   box-shadow: -6px 0 6px -4px rgba(0, 0, 0, 0.16);
 }
-@media (pointer: coarse) {
-  td button.small,
-  td a.small {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0.45rem 0.6rem;
-    margin: 0.25rem 0.5rem 0.25rem 0;
-    white-space: nowrap;
-  }
+.tabla-acciones-fija td:last-child:empty {
+  position: static;
+  background: transparent;
+  box-shadow: none;
 }
 @media (max-width: 700px) {
   .tabla-wrap-cartas {
@@ -1688,7 +1680,8 @@ small.nota-manual { color: var(--gris-texto); }
     box-shadow: none;
     padding: 0.2rem 0;
   }
-  .tabla-cartas td::before {
+  /* Cada td de una tabla convertida en tarjetas debe declarar data-etiqueta. */
+  .tabla-cartas td[data-etiqueta]::before {
     content: attr(data-etiqueta);
     display: block;
     margin-bottom: 0.1rem;
