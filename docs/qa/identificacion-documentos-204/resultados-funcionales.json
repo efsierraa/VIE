@@ -1,0 +1,358 @@
+{
+  "checks": [
+    {
+      "caso": "componente montado con cédula de ciudadanía por defecto",
+      "ok": true,
+      "detalle": {
+        "sel": "CC",
+        "opciones": [
+          "CC",
+          "CE",
+          "PAS"
+        ],
+        "btn": "Escanear código de la cédula",
+        "btnHidden": false,
+        "digitarHidden": false,
+        "readOnly": true,
+        "inputMode": "numeric",
+        "ayudaVisible": true,
+        "descrito": "id-ayuda-codigo-1",
+        "ayudaId": "id-ayuda-codigo-1"
+      }
+    },
+    {
+      "caso": "método recomendado visible: escanear código y número de solo lectura",
+      "ok": true,
+      "detalle": {
+        "sel": "CC",
+        "opciones": [
+          "CC",
+          "CE",
+          "PAS"
+        ],
+        "btn": "Escanear código de la cédula",
+        "btnHidden": false,
+        "digitarHidden": false,
+        "readOnly": true,
+        "inputMode": "numeric",
+        "ayudaVisible": true,
+        "descrito": "id-ayuda-codigo-1",
+        "ayudaId": "id-ayuda-codigo-1"
+      }
+    },
+    {
+      "caso": "Digitar número activa el modo manual y enfoca el número",
+      "ok": true,
+      "detalle": {
+        "readOnly": false,
+        "ayudaManualVisible": true,
+        "ayudaCodigoVisible": false,
+        "estado": "Método manual: escribe el número tal como aparece en el documento.",
+        "activo": true
+      }
+    },
+    {
+      "caso": "lector USB consume PDF417 con el campo Número enfocado",
+      "ok": true,
+      "detalle": true
+    },
+    {
+      "caso": "PDF417 llena número, método y firma",
+      "ok": true,
+      "detalle": {
+        "numero": "1150940755",
+        "metodo": "pdf417",
+        "firma": "4853aed0c33182dae589f40194e187fef8bb1e414ae325f2ce47b194e4f33bb2",
+        "estado": "Código de la cédula leído: 1150940755 · DAYFENIX GABRIELA VALENCIA BENITEZ.",
+        "cotejo": "Nombres completados desde el documento.",
+        "cotejoClase": "hint campo-id-cotejo campo-id-ok",
+        "nombres": "DAYFENIX GABRIELA",
+        "apellidos": "VALENCIA BENITEZ",
+        "coincide": "si",
+        "readOnly": true
+      }
+    },
+    {
+      "caso": "PDF417 autocompleta nombres y apellidos vacíos",
+      "ok": true,
+      "detalle": {
+        "numero": "1150940755",
+        "metodo": "pdf417",
+        "firma": "4853aed0c33182dae589f40194e187fef8bb1e414ae325f2ce47b194e4f33bb2",
+        "estado": "Código de la cédula leído: 1150940755 · DAYFENIX GABRIELA VALENCIA BENITEZ.",
+        "cotejo": "Nombres completados desde el documento.",
+        "cotejoClase": "hint campo-id-cotejo campo-id-ok",
+        "nombres": "DAYFENIX GABRIELA",
+        "apellidos": "VALENCIA BENITEZ",
+        "coincide": "si",
+        "readOnly": true
+      }
+    },
+    {
+      "caso": "PDF417 anuncia lectura y nombres completados",
+      "ok": true,
+      "detalle": {
+        "numero": "1150940755",
+        "metodo": "pdf417",
+        "firma": "4853aed0c33182dae589f40194e187fef8bb1e414ae325f2ce47b194e4f33bb2",
+        "estado": "Código de la cédula leído: 1150940755 · DAYFENIX GABRIELA VALENCIA BENITEZ.",
+        "cotejo": "Nombres completados desde el documento.",
+        "cotejoClase": "hint campo-id-cotejo campo-id-ok",
+        "nombres": "DAYFENIX GABRIELA",
+        "apellidos": "VALENCIA BENITEZ",
+        "coincide": "si",
+        "readOnly": true
+      }
+    },
+    {
+      "caso": "tras PDF417 el número queda de solo lectura hasta pedir edición",
+      "ok": true,
+      "detalle": {
+        "numero": "1150940755",
+        "metodo": "pdf417",
+        "firma": "4853aed0c33182dae589f40194e187fef8bb1e414ae325f2ce47b194e4f33bb2",
+        "estado": "Código de la cédula leído: 1150940755 · DAYFENIX GABRIELA VALENCIA BENITEZ.",
+        "cotejo": "Nombres completados desde el documento.",
+        "cotejoClase": "hint campo-id-cotejo campo-id-ok",
+        "nombres": "DAYFENIX GABRIELA",
+        "apellidos": "VALENCIA BENITEZ",
+        "coincide": "si",
+        "readOnly": true
+      }
+    },
+    {
+      "caso": "visita manual persiste número, tipo, método y firma",
+      "ok": true,
+      "detalle": [
+        "1150940755",
+        "CC",
+        "pdf417",
+        "4853aed0c33182dae589f40194e187fef8bb1e414ae325f2ce47b194e4f33bb2"
+      ]
+    },
+    {
+      "caso": "formulario se reinicia tras registrar",
+      "ok": true,
+      "detalle": {
+        "numero": "",
+        "metodo": "",
+        "firma": "",
+        "tipo": "CC",
+        "nombres": "",
+        "readOnly": true
+      }
+    },
+    {
+      "caso": "código dañado muestra error con role alert y sin firma",
+      "ok": true,
+      "detalle": {
+        "texto": "No se pudo interpretar el código de la cédula; vuelve a escanearlo o digita el número",
+        "rol": "alert",
+        "metodo": "",
+        "firma": ""
+      }
+    },
+    {
+      "caso": "editar el número descarta la evidencia y lo avisa",
+      "ok": true,
+      "detalle": {
+        "metodo": "manual",
+        "firma": "",
+        "estado": "Número editado a mano: se descartó la evidencia del código leído.",
+        "clase": "hint campo-id-estado campo-id-aviso"
+      }
+    },
+    {
+      "caso": "pasaporte: sin escaneo y explica que el NFC no se lee en el navegador",
+      "ok": true,
+      "detalle": {
+        "btnHidden": true,
+        "digitarHidden": true,
+        "ayudaManualVisible": true,
+        "ayuda": "El chip NFC del pasaporte no se puede leer desde el navegador. Escribe el número tal como aparece en el pasaporte.",
+        "inputMode": "text",
+        "readOnly": false
+      }
+    },
+    {
+      "caso": "CE: botón de escaneo específico y teclado alfanumérico",
+      "ok": true,
+      "detalle": {
+        "btn": "Escanear código de la cédula de extranjería",
+        "help": "Método recomendado. Escanea el código de la cédula de extranjería: se guarda como evidencia y luego escribe el número que aparece en el documento. Si no lee, usa «Digitar número».",
+        "inputMode": "text"
+      }
+    },
+    {
+      "caso": "paquete QA creado",
+      "ok": true,
+      "detalle": {
+        "ok": true,
+        "token": "25339c93-6342-4d37-a99e-00ed5ee93d15.aybHqg.nxsoU9jfgitH3NgL29F9gwH_R60",
+        "formato_codigo": "barras",
+        "qr_data_uri": "data:image/png;base64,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",
+        "package": {
+          "id": 12,
+          "uuid": "25339c93-6342-4d37-a99e-00ed5ee93d15",
+          "short_code": "422WGY",
+          "description": "QA nombre coincide",
+          "numero_guia": null,
+          "status": "en_porteria",
+          "tercero": true,
+          "nombre_tercero": "DAYFENIX GABRIELA VALENCIA BENITEZ",
+          "tercero_nombres": "DAYFENIX GABRIELA",
+          "tercero_apellidos": "VALENCIA BENITEZ",
+          "tercero_celular": "573112223344",
+          "cedula_tercero": null,
+          "tipo_doc_tercero": null,
+          "metodo_doc_tercero": null,
+          "firma_doc_tercero": null,
+          "tower": "4",
+          "apartment": "1005",
+          "created_at": "2026-12-19T18:06:34.262633",
+          "delivered_at": null,
+          "confirmed_at": null,
+          "resuelta_porteria": false,
+          "resuelta_residente": false,
+          "resuelta_at": null,
+          "metodo_entrega": null,
+          "photo_delete_after": null
+        }
+      }
+    },
+    {
+      "caso": "reclamo: cotejo de nombres coincide con la etiqueta en verde",
+      "ok": true,
+      "detalle": {
+        "estado": "Código de la cédula leído: 1150940755 · DAYFENIX GABRIELA VALENCIA BENITEZ.",
+        "cotejo": "Los nombres coinciden con la etiqueta.",
+        "cotejoClase": "hint campo-id-cotejo campo-id-ok",
+        "coincide": "si",
+        "numero": "1150940755",
+        "tipo": "CC",
+        "id": "tercero-cedula"
+      }
+    },
+    {
+      "caso": "reclamo: número, tipo e id correctos",
+      "ok": true,
+      "detalle": {
+        "estado": "Código de la cédula leído: 1150940755 · DAYFENIX GABRIELA VALENCIA BENITEZ.",
+        "cotejo": "Los nombres coinciden con la etiqueta.",
+        "cotejoClase": "hint campo-id-cotejo campo-id-ok",
+        "coincide": "si",
+        "numero": "1150940755",
+        "tipo": "CC",
+        "id": "tercero-cedula"
+      }
+    },
+    {
+      "caso": "diálogo de entrega reconoce el documento recibido por código",
+      "ok": true,
+      "detalle": {
+        "titulo": "Entrega con documento (alternativa)",
+        "texto": "Documento recibido por código de la cédula: C.C. 1150940755 (firma guardada como evidencia). La entrega de un no registrado sigue siendo una alternativa y no exonera como el QR de un residente. ¿Confirmas la entrega?"
+      }
+    },
+    {
+      "caso": "entrega de tercero persiste documento, tipo, método y firma",
+      "ok": true,
+      "detalle": [
+        "1150940755",
+        "CC",
+        "pdf417",
+        "4853aed0c33182dae589f40194e187fef8bb1e414ae325f2ce47b194e4f33bb2"
+      ]
+    },
+    {
+      "caso": "nombres distintos se marcan como error con role alert",
+      "ok": true,
+      "detalle": {
+        "texto": "Los nombres NO coinciden con la etiqueta: revisa la cédula. El documento dice: DAYFENIX GABRIELA VALENCIA BENITEZ.",
+        "clase": "hint campo-id-cotejo campo-id-error",
+        "rol": "alert",
+        "coincide": "no"
+      }
+    },
+    {
+      "caso": "cámara abierta: botón sigue habilitado como Detener cámara y ✕ de 44 px",
+      "ok": true,
+      "detalle": {
+        "texto": "Detener cámara",
+        "disabled": false,
+        "expandido": "true",
+        "cerrar": 44
+      }
+    },
+    {
+      "caso": "clic en Detener cámara cierra el visor y restaura el texto",
+      "ok": true,
+      "detalle": "Escanear código de la cédula"
+    },
+    {
+      "caso": "Escape cierra la cámara de identificación",
+      "ok": true,
+      "detalle": null
+    },
+    {
+      "caso": "sin errores de consola inesperados en el primer navegador",
+      "ok": true,
+      "detalle": []
+    },
+    {
+      "caso": "cámara lee el QR de la cédula y lo guarda como evidencia",
+      "ok": true,
+      "detalle": null
+    },
+    {
+      "caso": "QR: método qr, firma de 64 hex y foco en el número editable",
+      "ok": true,
+      "detalle": {
+        "metodo": "qr",
+        "firma": "914a01890a383f9cb73be4a8202e1b25c571e449bf82e75d1b87d5189e225b0e",
+        "numero": "",
+        "readOnly": false,
+        "activo": true,
+        "estado": "QR guardado como evidencia (la app no lo valida con la Registraduría). Escribe el número que aparece en la cédula.",
+        "cotejo": "El QR no trae nombres en claro: compara el documento con los nombres escritos."
+      }
+    },
+    {
+      "caso": "QR: recuerda que no trae nombres y hay que comparar",
+      "ok": true,
+      "detalle": {
+        "metodo": "qr",
+        "firma": "914a01890a383f9cb73be4a8202e1b25c571e449bf82e75d1b87d5189e225b0e",
+        "numero": "",
+        "readOnly": false,
+        "activo": true,
+        "estado": "QR guardado como evidencia (la app no lo valida con la Registraduría). Escribe el número que aparece en la cédula.",
+        "cotejo": "El QR no trae nombres en claro: compara el documento con los nombres escritos."
+      }
+    },
+    {
+      "caso": "QR + número escrito conserva la firma y lo anuncia",
+      "ok": true,
+      "detalle": {
+        "metodo": "qr",
+        "firma": "914a01890a383f9cb73be4a8202e1b25c571e449bf82e75d1b87d5189e225b0e",
+        "estado": "Número escrito. El QR queda guardado como evidencia (la app no lo valida con la Registraduría)."
+      }
+    },
+    {
+      "caso": "visita con QR persiste número, tipo, método qr y firma",
+      "ok": true,
+      "detalle": [
+        "1020304050",
+        "CC",
+        "qr",
+        "914a01890a383f9cb73be4a8202e1b25c571e449bf82e75d1b87d5189e225b0e"
+      ]
+    },
+    {
+      "caso": "sin errores de consola inesperados en el navegador QR",
+      "ok": true,
+      "detalle": []
+    }
+  ]
+}

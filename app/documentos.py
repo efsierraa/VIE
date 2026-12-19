@@ -185,8 +185,9 @@ def firma_codigo(contenido: str) -> str:
     """HMAC-SHA-256 del código escaneado, con la clave del servidor.
 
     No se guarda el contenido crudo (biometría o datos de terceros): solo esta
-    huella, que sirve como evidencia sin permitir correlacionar registros entre
-    despliegues ni adivinar el contenido sin la clave.
+    huella, que no se puede invertir sin la clave. Es determinista: el mismo
+    código produce la misma firma, también entre despliegues que compartan
+    VIE_SECRET, así que no se promete resistencia a correlación.
     """
     clave = hashlib.sha256(f"{SECRET}:vie-documento".encode("utf-8")).digest()
     return hmac.new(clave, str(contenido).encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()

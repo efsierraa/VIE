@@ -41,7 +41,7 @@ suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea 
 | Módulo | Qué resuelve |
 |---|---|
 | **Guarda · Ingresos** | Escanear entrada y salida, registrar ingresos manuales, consultar ingresos del día y visitas activas, y editar sus propios ingresos durante 1 hora |
-| **Guarda · Paquetes** | Registrar paquetes con foto, escanear guías y entregar con QR, código o cédula; pendientes y entregados del día |
+| **Guarda · Paquetes** | Registrar paquetes con foto, escanear guías y entregar con QR, código o documento (cédula de ciudadanía, cédula de extranjería o pasaporte); pendientes y entregados del día |
 | **Admin · Inicio** | Métricas del día y los interruptores de correo y WhatsApp del conjunto |
 | **Admin · Cuentas** | Crear cuentas con invitación por correo/WhatsApp o por CSV, reenviar invitaciones, asignar claves y activar o desactivar |
 | **Admin · Historial** | Filtrar ingresos, paquetes y piscina por tipo, fecha, estado, texto o torre; exportar a Excel; asignar paquetes incluso después de entregados; controlar ediciones (qué cambió, quién y cuándo); y reemitir el QR de visitas `pendiente` o `dentro` y de paquetes `en_porteria`, con envío por WhatsApp y descarga desde una sola tarjeta |
@@ -55,7 +55,8 @@ En el celular, las páginas se organizan con una barra de navegación inferior.
 ### Visitas
 
 1. **Residente**: crea una visita con nombres y apellidos separados, asunto, identificación
-   opcional, **celular del visitante obligatorio — móvil con WhatsApp** y rol. El rol se
+   opcional (cédula de ciudadanía, cédula de extranjería o pasaporte),
+   **celular del visitante obligatorio — móvil con WhatsApp** y rol. El rol se
    elige entre Visitante, Amigo o familiar, Domiciliario o mensajero, Trabajador o
    técnico, Servicio doméstico, Proveedor, Salud o cuidador, Paseador de mascotas u
    **Otro** (con un campo de texto editable); detalle en
@@ -100,6 +101,33 @@ Mientras está desactivada, lee solo con el lector Code128 y el procesamiento de
 y la página muestra el aviso. Si la cámara guardada desaparece, la app usa la automática y
 lo avisa.
 Detalle en [docs/configuracion-camara.md](docs/configuracion-camara.md).
+
+**Documentos de identidad**: los campos de identificación aceptan **cédula de ciudadanía**
+(por defecto), **cédula de extranjería** y **pasaporte**. Para las cédulas, la opción
+recomendada y predeterminada es **recibir el documento por su código**:
+
+- **Cédula amarilla con hologramas**: VIE lee el **PDF417** del reverso con la cámara o un
+  lector 2D, extrae número, nombres y apellidos y los coteja con la etiqueta del paquete o
+  con los nombres del formulario. Si los campos de nombres están vacíos, los completa.
+  El parser tolera NUL presentes, colapsados o ausentes (en este último caso recupera solo
+  el número). El layout de campos proviene de documentación técnica abierta (ingeniería
+  inversa, no especificación oficial) y la lectura por cámara de un PDF417 real queda por
+  validar con documentos físicos.
+- **Cédula digital (policarbonato) y cédula de extranjería**: el QR es un código cifrado
+  que VIE no descifra ni valida contra la Registraduría o Migración Colombia. Se captura y
+  se guarda un **HMAC-SHA-256** como firma (evidencia) sin guardar el contenido crudo;
+  luego se escribe el número que aparece en el documento. La **zona MRZ** TD1/TD3 se valida
+  si llega como texto (dígitos de control), no por OCR de cámara.
+- **Pasaporte**: el número se digita. El chip **NFC** del pasaporte electrónico (ICAO
+  9303) no se puede leer desde un navegador web: Web NFC solo maneja NDEF y el acceso
+  ISO-DEP no está disponible; la interfaz lo dice al elegir Pasaporte.
+
+La opción **Digitar número** sigue disponible como alternativa. El tipo de documento, el
+método (`manual`, `pdf417`, `qr`, `mrz`) y la firma del código se guardan como evidencia
+en visitas y en la entrega de paquetes de no registrados; las tablas y el Excel muestran
+tipo y método. Detalle en [docs/documentos-identidad.md](docs/documentos-identidad.md) y
+verificación en
+[docs/qa/identificacion-documentos-204/README.md](docs/qa/identificacion-documentos-204/README.md).
 
 **Formato de códigos generados**: en **Mi perfil** (`/cuenta`), solo la administración del
 conjunto elige si los pases de visita y reclamos de paquete que genera salen como **código
@@ -190,11 +218,11 @@ está en [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
    destino **Código de entrega** y **ve la foto**, busca el paquete y pulsa **Marcar
    entregado**. El lector USB lee el código de barras directo; la cámara lee QR y códigos
    de barras. Al leer, la cámara se cierra y el foco pasa a **Marcar entregado** —o al
-   campo de cédula si el destinatario no está registrado—. Si el paquete no aparece, ya fue
+   campo del documento si el destinatario no está registrado—. Si el paquete no aparece, ya fue
    entregado o el código no es válido, el visor se cierra y el error queda a la vista;
    solo un fallo de red o del servidor (5xx) mantiene la cámara abierta para reintentar.
    Si elige **Entregar paquete** en la tarjeta de la guía, la app busca el paquete y deja
-   el foco en **Marcar entregado** —o en la cédula del no registrado—. Si la guía no
+   el foco en **Marcar entregado** —o en el documento del no registrado—. Si la guía no
    existe o el paquete ya se entregó, muestra el error en la misma tarjeta y ofrece
    **Registrar este paquete** con la guía cargada. Si la entrega se hizo **escaneando el
    reclamo firmado**, queda registrada como **verificada por QR** (`metodo_entrega`): ante
@@ -223,7 +251,7 @@ métodos permiten entregar, pero son alternativas y no exoneran igual:
 |---|---|---|
 | QR firmado de residente registrado | `qr` | Entrega segura; exonera al celador |
 | Código corto | Alternativa · código | No prueba que el residente presentó su QR |
-| Búsqueda de no registrado por nombre y cédula | `busqueda` | La cédula es obligatoria; el QR solo identifica el paquete |
+| Búsqueda de no registrado por nombre y documento | `busqueda` | El documento (CC, CE o pasaporte) es obligatorio; el QR solo identifica el paquete |
 | QR de un paquete registrado manualmente | Alternativa | No exonera igual |
 
 Portería, historial y la vista del residente muestran el método junto al estado con los
@@ -249,16 +277,17 @@ residente nuevo—, el guarda marca **"El destinatario NO está registrado"**:
 2. El paquete **nace con QR de reclamo y código corto**. Envía al destinatario el QR y el
    texto por WhatsApp; la imagen lleva el código impreso. También puedes reenviarlo con
    **Ver QR** desde la lista de pendientes.
-3. Al reclamar, la persona presenta **su QR y su cédula física**. El guarda escanea —o
-   digita el código o busca por nombre—, coteja el nombre con la cédula, **digita el número
-   de cédula** como evidencia y confirma en **Entrega sin QR**. Ese QR es una alternativa:
-   no exonera al celador.
+3. Al reclamar, la persona presenta **su QR y su documento de identidad**. El guarda
+   escanea —o digita el código o busca por nombre—, coteja el nombre con el documento,
+   **recibe el documento por su código** (PDF417 de la cédula amarilla, o QR de la cédula
+   digital o de extranjería como firma) o **digita el número** como alternativa, y confirma
+   en **Entrega sin QR**. Ese QR es una alternativa: no exonera al celador.
 4. Administración recibe la **alerta** de "paquetes sin residente" en el dashboard, registra
    al residente en "Nueva cuenta" y pulsa **Asignar a residente**. El paquete gana dueño y
    el residente lo ve en su app.
-5. Si nunca se asigna, el paquete se entrega con la cédula y queda en el historial.
-6. La foto se borra 30 días después de la entrega; el número de cédula queda en el registro
-   como evidencia.
+5. Si nunca se asigna, el paquete se entrega con el documento y queda en el historial.
+6. La foto se borra 30 días después de la entrega; el número de documento y la firma del
+   código escaneado quedan en el registro como evidencia.
 
 El **celular del destinatario** es obligatorio para registrar y editar el paquete mientras
 siga en portería; debe ser un móvil con WhatsApp (la API rechaza fijos, números sin

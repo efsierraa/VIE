@@ -1,0 +1,176 @@
+# Documentos de identidad en VIE
+
+Los campos que piden identificación —ingreso manual y edición de visitas en `/guarda`,
+nueva visita en `/residente`, edición en `/admin/historial` y reclamo de un paquete de no
+registrado en `/guarda/paquetes`— aceptan **tres tipos de documento** y, para las cédulas,
+ofrecen como método recomendado **recibir el documento por su código**.
+
+La investigación de soporte (formatos de documento, códigos legibles y límites del
+navegador) está en
+[`outputs/identificacion-documentos-co.md`](../outputs/identificacion-documentos-co.md).
+
+## Tipos de documento
+
+| Tipo | Código guardado | Número | Qué hace VIE |
+|---|---|---|---|
+| Cédula de ciudadanía (predeterminado) | `CC` | 3 a 10 dígitos | Recibe por PDF417 de la cédula amarilla o por el QR de la cédula digital; también permite digitar |
+| Cédula de extranjería | `CE` | 3 a 15 letras o dígitos | Recibe por el QR de la cédula de extranjería (se guarda como evidencia) y pide el número |
+| Pasaporte | `PAS` | 4 a 20 letras o dígitos | El número se digita; el chip NFC no se lee desde el navegador |
+
+Sin tipo explícito, la API toma `CC`: los registros históricos con `id_number` o
+`cedula_tercero` se leen como cédula de ciudadanía.
+
+## Cómo se recibe la cédula
+
+```mermaid
+flowchart TD
+  A[Campo de identificación] --> B{Tipo de documento}
+  B -->|Cédula de ciudadanía| C[Recibir con código de la cédula]
+  B -->|Cédula de extranjería| C
+  B -->|Pasaporte| H[Digitar número: el NFC no se lee en el navegador]
+  C --> D[Escanear con la cámara o lector 2D]
+  D --> E{¿Qué código es?}
+  E -->|PDF417 de cédula amarilla| F[Lee número, nombres y apellidos; coteja con etiqueta o formulario; completa nombres vacíos]
+  E -->|QR de cédula digital o de extranjería| G[Guarda HMAC del código como firma; pide el número]
+  E -->|Zona MRZ como texto| I[Valida dígitos de control; completa número y nombres]
+  F --> J[Formulario listo para guardar]
+  G --> J
+  I --> J
+```
+
+### PDF417 de la cédula amarilla
+
+El reverso de la cédula amarilla con hologramas trae un PDF417. VIE lo intenta leer con
+la cámara —`BarcodeDetector` con formatos QR y PDF417 cuando el navegador lo permite— o
+con un lector USB 2D en modo teclado. Del código extrae número de documento, nombres,
+apellidos y fecha de nacimiento; con los nombres:
+
+- Si el formulario de nombres y apellidos está vacío, lo completa.
+- Si ya tiene nombres (o es el reclamo de un paquete con nombres de la etiqueta), los
+  coteja y muestra «coinciden» o «NO coinciden».
+
+El layout de bytes y los offsets de campos provienen de un único repositorio abierto
+(ingeniería inversa, no especificación oficial); la lectura por cámara o lector 2D debe
+validarse con cédulas reales de distintas vigencias. El parser acepta el contenido con
+bytes NUL (cámara o lector 2D), con NUL colapsados y sin NUL (lectores HID que descartan
+los caracteres de control; en ese caso solo puede recuperar el número de documento). Un
+lector HID de teclado no conserva el relleno necesario para reparar los campos por
+posición. El detalle de campos y offsets está en [`app/documentos.py`](../app/documentos.py).
+
+### QR de la cédula digital y de la cédula de extranjería
+
+La cédula digital en policarbonato reemplaza el código de barras por un **QR cifrado**
+con datos de seguridad y biometría, legible solo por dispositivos autorizados; la cédula
+de extranjería también trae un código bidimensional. VIE **no descifra** ese QR ni lo
+valida contra la Registraduría o Migración Colombia: no hay una API pública para hacerlo.
+
+Lo que sí hace:
+
+1. Captura el contenido del QR con la cámara y lo envía al servidor.
+2. El servidor devuelve un **HMAC-SHA-256** del contenido (la «firma») y lo guarda como
+   evidencia en el registro (`id_firma` en visitas, `firma_doc_tercero` en paquetes). No
+   se guarda el contenido crudo.
+3. Pide escribir el número que aparece en el documento. Ese número se guarda junto con el
+   tipo (`CC` o `CE`), el método `qr` y la firma.
+
+La interfaz evita prometer verificación de autenticidad: habla de «firma» o «evidencia»
+del código escaneado y del cotejo de nombres, no de una verificación oficial.
+
+### MRZ
+
+La cédula digital y la cédula de extranjería traen una zona de lectura mecánica TD1 en el
+reverso; el pasaporte trae una TD3. Cuando la MRZ llega como texto a
+`POST /api/documentos/analizar` (por ejemplo, desde un OCR o pegada por la persona),
+VIE valida los dígitos de control de número, nacimiento y vigencia, extrae nombre y
+apellidos, y en la cédula colombiana toma el NUIP de 10 dígitos de los datos opcionales
+de la línea 2. La interfaz actual no hace OCR de la MRZ: el lector de cámara apunta a QR
+y PDF417.
+
+### Pasaporte y NFC
+
+El chip del pasaporte electrónico sigue ICAO Doc 9303: usa ISO-DEP y comandos ISO 7816
+con BAC o PACE. **Un navegador web no puede leerlo**: Web NFC solo intercambia mensajes
+NDEF; WebUSB bloquea la clase Smart Card (0x0B) de los lectores CCID; WebHID no aplica;
+y la Web Smart Card API solo existe en ChromeOS para Isolated Web Apps. Por eso, al
+elegir **Pasaporte**, VIE oculta el botón de escanear, explica que el chip NFC no se puede
+leer desde el navegador y pide digitar el número tal como aparece en el documento.
+
+## Evidencia guardada
+
+| Campo en visitas | Campo en paquetes | Valores |
+|---|---|---|
+| `id_tipo` | `tipo_doc_tercero` | `CC`, `CE`, `PAS` |
+| `id_metodo` | `metodo_doc_tercero` | `manual`, `pdf417`, `qr`, `mrz` |
+| `id_firma` | `firma_doc_tercero` | HMAC-SHA-256 (64 hex) del código escaneado; vacío si fue manual |
+
+Método y firma deben ser coherentes: un método de código exige la firma que devolvió
+`/api/documentos/analizar`; un número sin firma es `manual`; `pdf417` solo aplica a `CC`
+y `qr` no aplica a `PAS`. La clave del HMAC se deriva de `VIE_SECRET`. El HMAC es determinista: el mismo código
+produce la misma firma en lecturas repetidas y en dos despliegues que compartan el mismo
+secreto; la firma no se puede invertir sin la clave, pero no promete resistencia a
+correlación. Cambiar `VIE_SECRET` hace que las firmas nuevas difieran de las antiguas (el
+valor guardado se conserva).
+
+Al editar una visita, si el número y el tipo no cambian y la interfaz no envía un método
+nuevo, se conserva la evidencia anterior. Cambiar el número o el tipo deja el documento
+como `manual` sin firma.
+
+## Privacidad
+
+El QR cifrado de la cédula digital puede contener datos biométricos, que la Ley 1581 de
+2012 clasifica como datos sensibles. VIE no guarda el contenido crudo del QR ni de la
+cédula: guarda un HMAC con la clave del servidor y solo los campos necesarios para
+cotejar la entrega (tipo, número, nombres del visitante o destinatario). El HMAC es
+determinista (misma entrada y mismo secreto dan la misma firma), así que no se promete
+que impida correlacionar lecturas; su ventaja es no almacenar biometría ni el contenido
+crudo. El número y los nombres ya se guardaban antes de esta función en visitas y en la
+entrega de paquetes de no registrados.
+
+## Dónde aparece
+
+| Pantalla | Campo | Comportamiento |
+|---|---|---|
+| `/guarda` · entrada manual | `id_number`, `id_tipo`, `id_metodo`, `id_firma` | Por código o digitado; completa nombres vacíos |
+| `/guarda` · editar ingreso manual | igual | Precarga tipo y número; conserva evidencia si no cambia el documento |
+| `/guarda/paquetes` · reclamo de no registrado | `cedula`, `tipo_documento`, `metodo_documento`, `firma_documento` | Coteja los nombres del PDF417 con los de la etiqueta |
+| `/residente` · nueva visita | `id_number`, `id_tipo`, `id_metodo`, `id_firma` | Igual que la entrada manual |
+| `/admin/historial` · editar ingreso manual | igual | Igual que la edición del guarda |
+
+Un lector USB 2D en modo teclado puede enviar el PDF417 o la MRZ como ráfaga: si el foco
+está en el campo **Número** de una identificación, `identificacion.js` consume la lectura
+antes que el lector de pases. Solo consume códigos que se identifican sin ambigüedad como
+documento (`PubDSK_` o `<<` en la MRZ); un token opaco de pase o paquete, o el QR cifrado
+de una cédula, no se auto-consumen y siguen su flujo normal (el QR de cédula se lee con
+la cámara).
+
+## Pruebas
+
+- `tests/test_documentos_identidad.py`: parser PDF417 (fijo, colapsado, sin NUL), MRZ
+  TD1/TD3, normalización de tipos y métodos, API y persistencia en visitas y paquetes.
+- `ignored/autoresearch-identificacion/bench.py` (local): banco de 16 casos usado en el
+  ciclo de autoresearch; resultado 16/16 tras dos mejoras (ventana de MRZ con ruido y
+  número de PDF417 sin NUL).
+- QA de navegador y capturas antes/después:
+  [`docs/qa/identificacion-documentos-204/README.md`](qa/identificacion-documentos-204/README.md).
+  La lectura de PDF417 se probó con payloads construidos según el layout documentado, no
+  con una cédula física; la cámara se probó con un QR sintético en video Y4M y con un
+  video falso para el visor. La fidelidad de bytes del `rawValue` de `BarcodeDetector`
+  sobre un PDF417 real queda como prueba pendiente.
+- Bitácora del intento: [`docs/experimentos-restauracion.md`](experimentos-restauracion.md).
+
+## Referencias
+
+- Registraduría Nacional del Estado Civil — Cédula de ciudadanía:
+  <https://www.registraduria.gov.co/-Cedula-de-Ciudadania-.html>
+- Registraduría — Seguridad de la cédula digital:
+  <https://wapp.registraduria.gov.co/identificacion/cedula-digital/seguridad.html>
+- Migración Colombia — Resolución 1395 de 2025 (cédula de extranjería, ICAO 9303):
+  <https://cancilleria.gov.co/normograma/compilacion/docs/resolucion_uaemc_1395_2025.htm>
+- ICAO Doc 9303, Partes 4, 5, 10 y 11:
+  <https://www.icao.int/publications/doc-series/doc-9303>
+- W3C Web NFC: <https://w3c.github.io/web-nfc/> · MDN:
+  <https://developer.mozilla.org/en-US/docs/Web/API/Web_NFC_API>
+- `Eitol/colombian-cedula-reader` (PDF417) y `Eitol/colombian_cedula_mrz_reader`
+  (MRZ TD1): <https://github.com/Eitol/colombian-cedula-reader>,
+  <https://github.com/Eitol/colombian_cedula_mrz_reader>
+- Propuesta `NFCIsoDepReader`: <https://github.com/johan-sellstrom/web-nfc-iso-dep>
