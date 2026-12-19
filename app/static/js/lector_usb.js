@@ -1,0 +1,288 @@
+// Captura un lector de códigos de barras USB en modo teclado (USB-KB).
+// El lector escribe el código rápidamente y termina con Enter (CR) o Tab.
+// No se puede enumerar un HID de teclado desde el navegador; este módulo
+// reconoce la ráfaga al recibirla y la entrega a la página, que decide a qué
+// destino pertenece. La cámara queda como respaldo.
+(function () {
+  "use strict";
+
+  const MIN_LECTURA = 4;
+  const MAX_LECTURA = 512;
+  const MS_HUECO_MAX = 90;
+  const MS_PROMEDIO_MAX = 55;
+  const MS_DEDUPE = 700;
+  const MS_IGNORAR_TERMINAL = 150;
+  const MODIFICADORES = new Set(["Shift", "CapsLock", "AltGraph"]);
+
+  function esTerminal(e) {
+    return e.key === "Enter" || e.key === "Tab";
+  }
+
+  function esImprimible(e) {
+    return typeof e.key === "string" && e.key.length === 1;
+  }
+
+  function hayDialogoAbierto(documento) {
+    try {
+      return Boolean(documento.querySelector("dialog[open]"));
+    } catch (err) {
+      console.error("revisar diálogos abiertos:", err);
+      return false;
+    }
+  }
+
+  function esCampoEscaneo(elemento) {
+    try {
+      return Boolean(elemento && typeof elemento.matches === "function" && elemento.matches("[data-lector-usb]"));
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function esCampoEditable(elemento) {
+    try {
+      return Boolean(elemento && typeof elemento.matches === "function" && elemento.matches("input, textarea, select"));
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function guardarControlesFormulario(elemento) {
+    if (!elemento || !elemento.form || typeof elemento.form.querySelectorAll !== "function") return [];
+    try {
+      return Array.from(elemento.form.querySelectorAll("input, textarea, select"))
+        .filter(campo => campo.type !== "file")
+        .map(campo => ({
+          elemento: campo,
+          valor: campo.value,
+          checked: Boolean(campo.checked),
+          disabled: Boolean(campo.disabled),
+        }));
+    } catch (err) {
+      console.error("guardar controles del formulario:", err);
+      return [];
+    }
+  }
+
+  function guardarEstadoCampo(elemento) {
+    if (!esCampoEditable(elemento)) return null;
+    const estado = {
+      elemento,
+      valor: elemento.value,
+      inicio: null,
+      fin: null,
+      controles: guardarControlesFormulario(elemento),
+    };
+    if (typeof elemento.selectionStart === "number") {
+      estado.inicio = elemento.selectionStart;
+      estado.fin = elemento.selectionEnd;
+    }
+    return estado;
+  }
+
+  function restaurarEstadoCampo(estado) {
+    if (!estado || !estado.elemento || estado.elemento.isConnected === false) return;
+    try {
+      for (const control of estado.controles || []) {
+        if (!control.elemento || control.elemento.isConnected === false) continue;
+        control.elemento.value = control.valor;
+        if (control.elemento.type === "checkbox" || control.elemento.type === "radio") {
+          control.elemento.checked = control.checked;
+        }
+        control.elemento.disabled = control.disabled;
+      }
+      estado.elemento.value = estado.valor;
+      if (estado.inicio !== null && typeof estado.elemento.setSelectionRange === "function") {
+        estado.elemento.setSelectionRange(estado.inicio, estado.fin);
+      }
+      // El typeahead de un <select> puede disparar change; al restaurar el valor
+      // hay que volver a sincronizar los campos que dependen de él.
+      if (estado.elemento.tagName === "SELECT") {
+        estado.elemento.dispatchEvent(new Event("change", {bubbles: true}));
+      }
+    } catch (err) {
+      console.error("restaurar campo tras lectura USB:", err);
+    }
+  }
+
+  function crearCapturador({documento = document, alEscanear, alActividad = null} = {}) {
+    if (!documento || typeof documento.addEventListener !== "function") {
+      throw new Error("El capturador necesita un documento válido");
+    }
+    if (typeof alEscanear !== "function") {
+      throw new Error("El capturador necesita alEscanear");
+    }
+
+    let pausado = false;
+    let destruido = false;
+    let buffer = "";
+    let inicio = 0;
+    let ultimo = 0;
+    let huecoMax = 0;
+    let snapshot = null;
+    let ignorarHasta = 0;
+    let ultimoTexto = "";
+    let ultimoTextoMs = 0;
+
+    function reiniciar() {
+      buffer = "";
+      inicio = 0;
+      ultimo = 0;
+      huecoMax = 0;
+      snapshot = null;
+    }
+
+    function promedio() {
+      if (buffer.length < 2) return Infinity;
+      return (ultimo - inicio) / (buffer.length - 1);
+    }
+
+    function rafagaValida() {
+      if (buffer.length < MIN_LECTURA) return false;
+      return huecoMax <= MS_HUECO_MAX && promedio() <= MS_PROMEDIO_MAX;
+    }
+
+    function rafagaEnCurso() {
+      if (buffer.length < 3) return false;
+      return huecoMax <= MS_HUECO_MAX && promedio() <= MS_PROMEDIO_MAX;
+    }
+
+    function notificarActividad(datos) {
+      if (typeof alActividad !== "function") return;
+      try {
+        alActividad(datos);
+      } catch (err) {
+        console.error("actividad del lector USB:", err);
+      }
+    }
+
+    function tomarSnapshot() {
+      const activo = documento.activeElement;
+      if (esCampoEscaneo(activo)) return null;
+      return guardarEstadoCampo(activo);
+    }
+
+    function entregar(texto, terminal) {
+      const ahora = Date.now();
+      const activo = documento.activeElement;
+      const dentroCampo = esCampoEscaneo(activo);
+      const restauracion = snapshot;
+      reiniciar();
+      ignorarHasta = ahora + MS_IGNORAR_TERMINAL;
+      if (texto === ultimoTexto && ahora - ultimoTextoMs < MS_DEDUPE) return;
+      ultimoTexto = texto;
+      ultimoTextoMs = ahora;
+      if (restauracion) restaurarEstadoCampo(restauracion);
+      notificarActividad({texto, tipo: "lectura", terminal});
+      try {
+        const retorno = alEscanear(texto, {dentroCampo, terminal});
+        if (retorno && typeof retorno.catch === "function") {
+          retorno.catch(err => console.error("procesar lectura USB:", err));
+        }
+      } catch (err) {
+        console.error("procesar lectura USB:", err);
+      }
+    }
+
+    function alPulsar(e) {
+      if (destruido || pausado) return;
+      if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) {
+        reiniciar();
+        return;
+      }
+      if (MODIFICADORES.has(e.key) || e.repeat) return;
+      const ahora = Date.now();
+      const dialogoAbierto = hayDialogoAbierto(documento);
+      if (esTerminal(e)) {
+        if (ahora < ignorarHasta) {
+          e.preventDefault();
+          e.stopPropagation();
+          reiniciar();
+          return;
+        }
+        if (rafagaValida()) {
+          const texto = buffer;
+          e.preventDefault();
+          e.stopPropagation();
+          if (dialogoAbierto) {
+            // La ráfaga se dirigía a un diálogo modal: no se entrega ni activa
+            // el botón o control enfocado; se restaura el estado del formulario.
+            const restauracion = snapshot;
+            reiniciar();
+            ignorarHasta = ahora + MS_IGNORAR_TERMINAL;
+            if (restauracion) restaurarEstadoCampo(restauracion);
+            return;
+          }
+          entregar(texto, e.key);
+          return;
+        }
+        reiniciar();
+        return;
+      }
+      if (!esImprimible(e)) {
+        if (e.key === "Backspace" || e.key === "Delete" || e.key === "Escape" || e.key.startsWith("Arrow")) {
+          reiniciar();
+        }
+        return;
+      }
+      if (buffer.length === 0) {
+        buffer = e.key;
+        inicio = ahora;
+        ultimo = ahora;
+        huecoMax = 0;
+        snapshot = tomarSnapshot();
+        return;
+      }
+      const hueco = ahora - ultimo;
+      if (hueco > MS_HUECO_MAX || buffer.length >= MAX_LECTURA) {
+        buffer = e.key;
+        inicio = ahora;
+        ultimo = ahora;
+        huecoMax = 0;
+        snapshot = tomarSnapshot();
+        return;
+      }
+      buffer += e.key;
+      huecoMax = Math.max(huecoMax, hueco);
+      ultimo = ahora;
+      if (rafagaEnCurso() && !esCampoEscaneo(documento.activeElement)) {
+        // Ya es una ráfaga de lector y el foco no está en un campo de escaneo:
+        // evita que los caracteres restantes ensucien una búsqueda o un select.
+        e.preventDefault();
+        e.stopPropagation();
+        if (snapshot) {
+          restaurarEstadoCampo(snapshot);
+          snapshot = null;
+        }
+      }
+    }
+
+    documento.addEventListener("keydown", alPulsar, true);
+
+    return {
+      pausar() {
+        pausado = true;
+        reiniciar();
+      },
+      reanudar() {
+        pausado = false;
+      },
+      destruir() {
+        destruido = true;
+        reiniciar();
+        documento.removeEventListener("keydown", alPulsar, true);
+      },
+      get pausado() {
+        return pausado;
+      },
+    };
+  }
+
+  window.LectorUSB = {
+    crearCapturador,
+    MIN_LECTURA,
+    MAX_LECTURA,
+    MS_HUECO_MAX,
+    MS_PROMEDIO_MAX,
+  };
+})();

@@ -63,9 +63,11 @@ En el celular, las páginas se organizan con una barra de navegación inferior.
    para compartir por WhatsApp —imagen y texto— junto con un **código corto de 6
    caracteres**. La vigencia va de 1 a 24 horas; para familia de visita o remodelaciones
    hay **visitas extendidas** de 2 a 30 días.
-2. **Guarda**: escanea el QR o digita el código corto y registra la **entrada**. Un
-   segundo escaneo opcional marca la **salida** y calcula la duración. Si nadie marca la
-   salida, la app la **marca automáticamente al vencer el QR** y agrega la nota "salida
+2. **Guarda**: escanea el pase con el **lector USB** (predeterminado) o con la cámara, o
+   digita el código corto, y registra la **entrada**. El lector lee tanto el código de
+   barras del pase cuando la administración eligió ese formato como el QR con la cámara.
+   Un segundo escaneo opcional marca la **salida** y calcula la duración. Si nadie marca
+   la salida, la app la **marca automáticamente al vencer el QR** y agrega la nota "salida
    automática".
 3. **Visitas activas**: el guarda consulta en cualquier momento qué visitas están
    **dentro del conjunto y vigentes**, con buscador por nombre y paginación.
@@ -104,10 +106,24 @@ conjunto elige si los pases de visita y reclamos de paquete que genera salen com
 de barras** Code128 (por defecto) o como **QR**; el resto de los roles usa siempre código
 de barras, y la superadministración de plataforma no opera visitas ni paquetes. El código
 de barras lleva el código corto con una marca de tiempo única; los visores aceptan ambos
-formatos y el código de barras funciona con una webcam estándar. En paquetes, el código de
-barras es una alternativa válida para reclamar, aunque no es tan seguro como el QR firmado
-y no exonera al celador en una disputa. Detalle en
-[docs/codigos-generados.md](docs/codigos-generados.md).
+formatos. El lector USB lee todos los códigos de barras y la cámara sigue disponible para
+QR y como respaldo. En paquetes, el código de barras es una alternativa válida para
+reclamar, aunque no es tan seguro como el QR firmado y no exonera al celador en una
+disputa. Detalle en [docs/codigos-generados.md](docs/codigos-generados.md).
+
+**Lector USB de códigos de barras**: en `/guarda` y `/guarda/paquetes`, un lector USB en
+modo teclado (USB-KB) es el método predeterminado para leer códigos de barras. El lector
+de referencia es el **SAT LD101R PLUS 1D láser USB**, que de fábrica envía el código como
+teclado y termina con Enter; el lector de la app reconoce esa ráfaga y procesa la lectura
+aunque el foco no esté en el campo de código. En `/guarda` lee pases de visita (entrada y
+salida, incluidos los pases generados como código de barras en vez de QR) y códigos de
+reclamo de paquetes. En `/guarda/paquetes`, el selector **Guía del paquete / Código de
+entrega** indica a dónde va la próxima lectura. Si la cámara está abierta, se detiene al
+recibir la lectura del lector. El navegador no puede enumerar un lector HID de teclado:
+la app lo trata como método predeterminado y no muestra un estado de «conectado»; la
+cámara queda disponible como botón de respaldo. Detalle y verificación en
+[docs/escaneo-barras.md](docs/escaneo-barras.md) y
+[docs/qa/lector-usb-202/README.md](docs/qa/lector-usb-202/README.md).
 
 **Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe
 ser un móvil con WhatsApp, porque es el canal del pase. Las visitas históricas sin celular
@@ -124,8 +140,9 @@ Es probablemente la función de mayor utilidad en el día a día: recepción con
 al residente con QR de reclamo, entrega verificada y confirmación. Sin cuadernos ni
 llamadas.
 
-El escáner de la guía usa `BarcodeDetector` cuando el navegador lo ofrece y, si no hay
-lectura, un lector Code128 propio. El lector promedia cuadros estables, busca primero en
+La guía se lee con el lector USB (predeterminado); si se usa la cámara, el escáner usa
+`BarcodeDetector` cuando el navegador lo ofrece y, si no hay lectura, un lector Code128
+propio. El lector de cámara promedia cuadros estables, busca primero en
 el marco de guía y luego en el cuadro completo, aplica enfoque suave, ampliación `2×` o
 `4×` y umbral adaptativo con bordes subpíxel, contempla etiquetas giradas y exige
 consenso de filas antes de entregar la guía. Cuando la captura sigue borrosa y la
@@ -149,15 +166,15 @@ Detalle en
 perfiles reales, sintéticos y muestra pública de contraste, con manifiesto y validador,
 está en [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
 
-1. Llega un paquete. El **guarda** empieza en **Escanea la guía**, la primera tarjeta de
-   `/guarda/paquetes`. Escanea el **código de barras** de la etiqueta (Code128, EAN-13 o
-   QR) o digita el **número de guía** y pulsa **Continuar**; es opcional.
-   La cámara se detiene al leer y la tarjeta muestra **Registrar paquete** y **Entregar
-   paquete**, sin avanzar sola. Mientras esas acciones están a la vista, **Continuar** se
-   oculta; vuelve al editar la guía, al limpiarla o si el envío avisa un error. Al bajar a
-   **Registrar paquete**, la tarjeta repite la guía capturada con un enlace **Cambiar**;
-   sin guía, recuerda que puedes registrarlo sin número o capturarla arriba con **Capturar
-   guía**.
+1. Llega un paquete. El **guarda** empieza en **Escanear código**, la primera tarjeta de
+   `/guarda/paquetes`, con el destino **Guía del paquete**. Dispara el **lector USB** sobre
+   el **código de barras** de la etiqueta (Code128, EAN-13 o QR) o digita el **número de
+   guía** y pulsa **Continuar**; es opcional. La tarjeta muestra **Registrar paquete** y
+   **Entregar paquete**, sin avanzar sola. Mientras esas acciones están a la vista,
+   **Continuar** se oculta; vuelve al editar la guía, al limpiarla o si el envío avisa un
+   error. Al bajar a **Registrar paquete**, la tarjeta repite la guía capturada con un
+   enlace **Cambiar**; sin guía, recuerda que puedes registrarlo sin número o capturarla
+   arriba con **Capturar guía**.
    Si el código supera los 40 caracteres, la tarjeta avisa y no escribe la guía recortada.
    Para registrar, añade la **foto** (comprimida en el navegador), asigna al residente y
    envía el formulario; la guía queda en el registro. Sin guía, el guarda va directo a
@@ -165,14 +182,15 @@ está en [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
    Para encontrar al residente busca por nombre o apellido; si va por destino, **torre y
    apartamento juntos**: `T4 1005`, `4 1005`, `4-1005` o `T4.1005`. Torre sola o apto solo
    no arroja resultados.
-2. El residente ve el aviso en su app: foto, descripción, código corto y **QR para
-   reclamarlo**.
-3. En portería el residente muestra el QR. El guarda **ve la foto**, busca el paquete y
-   pulsa **Marcar entregado**. Al leer el QR con la cámara, esta se cierra y el foco pasa
-   a **Marcar entregado** —o al campo de cédula si el destinatario no está registrado—.
-   Si el paquete no aparece, ya fue entregado o el código no es válido, la cámara también
-   se cierra y el error queda a la vista; solo un fallo de red o del servidor (5xx) la
-   mantiene abierta para reintentar.
+2. El residente ve el aviso en su app: foto, descripción, código corto y **QR o código de
+   barras para reclamarlo**, según el formato configurado.
+3. En portería el residente muestra el QR o su código de barras. El guarda elige el
+   destino **Código de entrega** y **ve la foto**, busca el paquete y pulsa **Marcar
+   entregado**. El lector USB lee el código de barras directo; la cámara lee QR y códigos
+   de barras. Al leer, la cámara se cierra y el foco pasa a **Marcar entregado** —o al
+   campo de cédula si el destinatario no está registrado—. Si el paquete no aparece, ya fue
+   entregado o el código no es válido, el visor se cierra y el error queda a la vista;
+   solo un fallo de red o del servidor (5xx) mantiene la cámara abierta para reintentar.
    Si elige **Entregar paquete** en la tarjeta de la guía, la app busca el paquete y deja
    el foco en **Marcar entregado** —o en la cédula del no registrado—. Si la guía no
    existe o el paquete ya se entregó, muestra el error en la misma tarjeta y ofrece

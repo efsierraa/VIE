@@ -5,45 +5,76 @@
 {% block content %}
 <h1>Paquetes</h1>
 <p id="aviso-camara" class="alert alerta" role="status" hidden></p>
-{# El módulo se carga al abrir la cámara o la configuración, no al entrar a la página. #}
-<p id="estado-restauracion" class="hint" role="status" aria-live="polite" data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}">Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.</p>
 
 <section class="card" id="escaner-guia">
-  <h2>Escanea la guía</h2>
-  <form id="guia-form" class="form inline">
-    {# La guía alimenta las dos acciones; pkg-form la envía desde el JS. #}
-    <label>Guía del paquete
-      <input id="pkg-guia" maxlength="40" placeholder="Escanea el código o digítalo" autocomplete="off" aria-describedby="pkg-guia-ayuda pkg-guia-aviso">
-    </label>
-    <button type="submit">Continuar</button>
-  </form>
-  <div class="row acciones-bajo-formulario">
-    <button id="btn-cam-guia" type="button" class="secundario" aria-controls="reader-guia" aria-expanded="false">Escanear código</button>
+  <h2>Escanear código</h2>
+  <p class="hint">Escanea la guía del paquete o el código de entrega con el lector USB. La cámara es el respaldo.</p>
+  <div class="lector-usb">
+    <p class="lector-usb-titulo"><strong>Lector USB</strong> · método predeterminado</p>
+    <p id="lector-usb-estado" class="hint" role="status" aria-live="polite">Destino: Guía del paquete. Dispara el lector sobre la etiqueta o escríbela y pulsa Continuar.</p>
   </div>
-  <div class="camara-contenedor">
-    <div id="vista-camara-guia" class="camara-vista" data-estado="inactivo">
-      <div id="reader-guia" class="reader"></div>
-      <span id="indicador-guia" class="camara-indicador hidden" data-estado="inactivo" role="status" aria-live="polite" aria-atomic="true">
-        <span class="camara-indicador-punto" aria-hidden="true"></span>
-        <span id="indicador-guia-texto"></span>
-      </span>
-    </div>
-    <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
-    {{ zoom_camara() }}
+  <div class="row mode-row" role="group" aria-label="Destino del lector USB">
+    <button id="destino-guia" class="mode active" type="button" aria-pressed="true" data-destino-lector="guia">Guía del paquete</button>
+    <button id="destino-entrega" class="mode" type="button" aria-pressed="false" data-destino-lector="entrega">Código de entrega</button>
   </div>
-  {% set ayuda_guia = "Pon el código dentro del recuadro. El indicador empieza en rojo; pasa a amarillo cuando el código está a la vista pero borroso o movido (sostén la etiqueta y acércala o aléjala, o usa el zoom) y a verde cuando está enfocado (mantén la etiqueta quieta hasta que termine la lectura). Si aun así no se lee, digita la guía y pulsa Continuar." %}
-  <p class="hint" id="pkg-guia-ayuda" data-texto-ayuda="{{ ayuda_guia }}" aria-live="polite">{{ ayuda_guia }}</p>
-  <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
-  <div id="escaner-acciones" class="hidden">
-    <p>Guía: <strong id="escaner-guia-texto"></strong></p>
-    <div class="row">
-      <button type="button" data-ir="registrar" aria-describedby="escaner-guia-texto">Registrar paquete</button>
-      <button type="button" data-ir="entregar" aria-describedby="escaner-guia-texto">Entregar paquete</button>
+
+  <div id="bloque-lector-guia" data-bloque-lector="guia">
+    <form id="guia-form" class="form inline">
+      {# La guía alimenta las dos acciones; pkg-form la envía desde el JS. #}
+      <label>Guía del paquete
+        <input id="pkg-guia" data-lector-usb maxlength="40" placeholder="Dispara el lector o escribe la guía" autocomplete="off" aria-describedby="pkg-guia-ayuda pkg-guia-aviso">
+      </label>
+      <button type="submit">Continuar</button>
+    </form>
+    <div class="row acciones-bajo-formulario">
+      <button id="btn-cam-guia" type="button" class="secundario" aria-controls="reader-guia" aria-expanded="false">Iniciar cámara</button>
     </div>
-    <p id="escaner-mensaje" class="alert error hidden" role="alert"></p>
-    <button id="btn-guia-registrar-error" type="button" class="small hidden" data-ir="registrar" aria-describedby="escaner-guia-texto">Registrar este paquete</button>
+    <div class="camara-contenedor">
+      <div id="vista-camara-guia" class="camara-vista" data-estado="inactivo">
+        <div id="reader-guia" class="reader"></div>
+        <span id="indicador-guia" class="camara-indicador hidden" data-estado="inactivo" role="status" aria-live="polite" aria-atomic="true">
+          <span class="camara-indicador-punto" aria-hidden="true"></span>
+          <span id="indicador-guia-texto"></span>
+        </span>
+      </div>
+      <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
+      {{ zoom_camara() }}
+    </div>
+    {% set ayuda_guia = "Dispara el lector USB sobre la etiqueta o escribe la guía y pulsa Continuar. Si usas la cámara, pon el código dentro del recuadro. El indicador empieza en rojo; pasa a amarillo cuando el código está a la vista pero borroso o movido y a verde cuando está enfocado (mantén la etiqueta quieta hasta que termine la lectura)." %}
+    <p class="hint" id="pkg-guia-ayuda" data-texto-ayuda="{{ ayuda_guia }}" aria-live="polite">{{ ayuda_guia }}</p>
+    <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
+    <div id="escaner-acciones" class="hidden">
+      <p>Guía: <strong id="escaner-guia-texto"></strong></p>
+      <div class="row">
+        <button type="button" data-ir="registrar" aria-describedby="escaner-guia-texto">Registrar paquete</button>
+        <button type="button" data-ir="entregar" aria-describedby="escaner-guia-texto">Entregar paquete</button>
+      </div>
+      <p id="escaner-mensaje" class="alert error hidden" role="alert"></p>
+      <button id="btn-guia-registrar-error" type="button" class="small hidden" data-ir="registrar" aria-describedby="escaner-guia-texto">Registrar este paquete</button>
+    </div>
+  </div>
+
+  <div id="bloque-lector-entrega" data-bloque-lector="entrega" hidden>
+    <form id="pkg-scan-form" class="form inline">
+      <label>Código del paquete
+        <input id="pkg-code" data-lector-usb placeholder="Ej: K7M2PA" autocomplete="off" aria-describedby="pkg-entrega-ayuda">
+      </label>
+      <button type="submit">Buscar</button>
+    </form>
+    <div class="row acciones-bajo-formulario">
+      <button id="btn-cam-pkg" type="button" class="secundario" aria-controls="reader-pkg" aria-expanded="false">Iniciar cámara</button>
+    </div>
+    <div class="camara-contenedor">
+      <div id="reader-pkg" class="reader"></div>
+      <button id="btn-detener-camara-pkg" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
+      {{ zoom_camara() }}
+    </div>
+    <p class="hint" id="pkg-entrega-ayuda">Dispara el lector USB sobre el código del residente o escríbelo y pulsa Buscar. La cámara es el respaldo y lee códigos QR y de barras.</p>
+    <div id="pkg-entrega" aria-live="polite"></div>
   </div>
 </section>
+{# El módulo se carga al abrir la cámara o la configuración, no al entrar a la página. #}
+<p id="estado-restauracion" class="hint" role="status" aria-live="polite" data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}">Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.</p>
 
 <h2>Pendientes por entregar</h2>
 <section class="card" id="pendientes">
@@ -73,7 +104,7 @@
   {% endif %}
   </div>
   {% if pendientes %}
-  <p class="hint">Para entregar: escanea el QR de reclamo firmado del residente registrado (entrega segura; ante disputa exonera al celador) o digita su código corto o de barras (alternativa válida; no exonera en una disputa). Para un no registrado, escanea su código, dígitalo o búscalo por nombre, y confirma con la cédula: es una alternativa y no exonera.</p>
+  <p class="hint">Para entregar: dispara el lector USB sobre el QR de reclamo firmado del residente registrado o léelo con la cámara (entrega segura; ante disputa exonera al celador); también puedes digitar su código corto o de barras (alternativa válida; no exonera en una disputa). Para un no registrado, escanea su código, dígitalo o búscalo por nombre, y confirma con la cédula: es una alternativa y no exonera.</p>
   {% endif %}
   {% if pager_p.anterior or pager_p.siguiente %}
   <p class="paginador">
@@ -146,20 +177,7 @@
 
 <section class="card">
   <h2>Entregar paquete</h2>
-  <div class="camara-contenedor">
-    <div id="reader-pkg" class="reader"></div>
-    <button id="btn-detener-camara-pkg" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
-    {{ zoom_camara() }}
-  </div>
-  <div class="row">
-    <button id="btn-cam-pkg" type="button">Iniciar cámara</button>
-  </div>
-  <p class="hint">Digita el código que muestra el residente o escanea con la cámara el código del paquete. La cámara lee códigos QR y de barras.</p>
-  <form id="pkg-scan-form" class="form inline">
-    <input id="pkg-code" placeholder="Ej: K7M2PA" autocomplete="off">
-    <button type="submit">Buscar</button>
-  </form>
-  <div id="pkg-entrega" aria-live="polite"></div>
+  <p class="hint">El código del paquete se lee arriba con el lector USB o con la cámara. Si el destinatario no está registrado, búscalo por nombre y confirma con su cédula:</p>
 
   <h3>No registrado (entrega con cédula)</h3>
   <p class="hint">Busca por nombre, compara el nombre con la cédula que presenta la persona, digita el número de cédula y marca la entrega:</p>
@@ -247,5 +265,6 @@
 {# Mismo orden que guarda.html: escaneo_barras.js y porteria.js se cargan antes que guarda_paquetes.js. #}
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
 <script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
+<script src="{{ estatico('/static/js/lector_usb.js') }}" defer></script>
 <script src="{{ estatico('/static/js/guarda_paquetes.js') }}" defer></script>
 {% endblock %}

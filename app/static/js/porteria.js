@@ -1511,7 +1511,10 @@ async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
   if (contenedorZoom) ocultarZoomCamara(contenedorZoom);
   ocultarAvisoCamara();
   if (detener) detener.classList.add("hidden");
-  if (abrir) abrir.disabled = false;
+  if (abrir) {
+    abrir.disabled = false;
+    if (abrir.hasAttribute("aria-expanded")) abrir.setAttribute("aria-expanded", "false");
+  }
   if (!scanner) return;
   let detenido = false;
   let temporizador;
@@ -1556,60 +1559,33 @@ function guiarA(card, exito) {
   setTimeout(() => card.classList.remove("destello"), 1200);
 }
 
-async function submitScan(payload) {
-  let r;
-  let j;
+// La cámara y el lector USB no saben si el código es de visita o de paquete:
+// lo resuelve el servidor por la firma o por el código corto con timestamp.
+// true: acierto en pantalla; "terminal": repetir no cambia; "reintentar": vale otro intento.
+const ESTADOS_TERMINALES = new Set([400, 404, 410, 422, 429]);
+let procesandoCodigoPorteria = false;
+async function procesarCodigoPorteria(texto) {
+  const raw = String(texto || "").trim();
+  if (!raw) return "terminal";
+  if (procesandoCodigoPorteria) return "ocupado";
+  procesandoCodigoPorteria = true;
   try {
-    r = await fetch("/api/scan", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...payload, action: mode})});
-  } catch (err) {
-    console.error("enviar escaneo:", err);
-    show('<p class="alert error">' + esc("Error de conexión") + '</p>');
-    return;
-  }
-  try {
-    j = await r.json();
-  } catch (err) {
-    console.error("respuesta inválida:", r.status, err);
-    show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-    return;
-  }
-  if (!j || typeof j !== "object" || Array.isArray(j)) {
-    console.error("cuerpo no objeto:", r.status, j);
-    show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-    return;
-  }
-  if (r.ok && j.ok) {
-    const v = j.visit;
-    if (!v) {
-      show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-      return;
-    }
-    const quien = v.visitor_nombres
-      ? 'Nombres: ' + esc(v.visitor_nombres) + ' · <strong>Apellidos: ' + esc(v.visitor_apellidos) + '</strong> (' + esc(v.visitor_role_label || v.visitor_role) + ')'
-      : '<strong>' + esc(v.visitor_name) + '</strong> (' + esc(v.visitor_role_label || v.visitor_role) + ')';
-    show('<p class="alert ok">' + esc(j.message) + '</p>' +
-      '<p>' + quien + '<br>' +
-      esc(v.subject) + '<br>Torre ' + esc(v.tower) + ' · Apto ' + esc(v.apartment) +
-      (v.id_number ? '<br>ID: ' + esc(v.id_number) : '') + '</p>');
-    recargarPorteria();
-  } else {
-    show('<p class="alert error">' + esc(mensajeError(j)) + '</p>');
+    return await ejecutarCodigoPorteria(raw);
+  } finally {
+    procesandoCodigoPorteria = false;
   }
 }
 
-// La cámara no sabe si el QR es de visita o de paquete: lo resuelve el servidor por la firma.
-// true: acierto en pantalla; "terminal": repetir no cambia; "reintentar": vale otro intento.
-const ESTADOS_TERMINALES = new Set([400, 404, 410, 422, 429]);
-async function enviarCamara(token) {
-  const esCodigo = esCodigoCortoEscaneado(token);
-  const cuerpo = esCodigo ? {code: token.toUpperCase(), action: mode} : {token, action: mode};
-  const tokenFirmado = esCodigo ? null : token;
+async function ejecutarCodigoPorteria(raw) {
+  const esCodigo = esCodigoCortoEscaneado(raw);
+  const cuerpo = esCodigo ? {code: raw.toUpperCase(), action: mode} : {token: raw, action: mode};
+  const tokenFirmado = esCodigo ? null : raw;
   let r;
   let j;
   try {
     r = await fetch("/api/scan/qr", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cuerpo)});
   } catch (err) {
-    console.error("enviar cámara:", err);
+    console.error("procesar código de portería:", err);
     show('<p class="alert error">' + esc("Error de conexión") + '</p>');
     return "reintentar";
   }
@@ -1627,7 +1603,7 @@ async function enviarCamara(token) {
   }
   if (!r.ok || !j.ok) {
     show('<p class="alert error">' + esc(mensajeError(j)) + '</p>');
-    // 4xx es estable: repetir el mismo QR no cambia el resultado.
+    // 4xx es estable: repetir el mismo código no cambia el resultado.
     return ESTADOS_TERMINALES.has(r.status) ? "terminal" : "reintentar";
   }
   if (j.tipo === "paquete") {

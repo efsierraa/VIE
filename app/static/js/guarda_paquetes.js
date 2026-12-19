@@ -9,6 +9,7 @@ const pkgEsTercero = document.getElementById("pkg-es-tercero");
 const pkgBloqueResidente = document.getElementById("pkg-bloque-residente");
 const pkgBloqueTercero = document.getElementById("pkg-bloque-tercero");
 const pkgGuia = document.getElementById("pkg-guia");
+const pkgCode = document.getElementById("pkg-code");
 const formGuia = document.getElementById("guia-form");
 const btnSubmitGuia = formGuia ? formGuia.querySelector('button[type="submit"]') : null;
 const resumenGuia = document.getElementById("pkg-guia-resumen");
@@ -17,6 +18,52 @@ const escanerAcciones = document.getElementById("escaner-acciones");
 const escanerGuiaTexto = document.getElementById("escaner-guia-texto");
 const escanerMensaje = document.getElementById("escaner-mensaje");
 const btnGuiaRegistrarError = document.getElementById("btn-guia-registrar-error");
+const estadoLectorUsb = document.getElementById("lector-usb-estado");
+const botonesDestinoLector = document.querySelectorAll("[data-destino-lector]");
+const bloquesLector = document.querySelectorAll("[data-bloque-lector]");
+let destinoLector = "guia";
+let lectorUsb = null;
+let procesandoLectorUsb = false;
+let consultaPaqueteEnCurso = false;
+
+const TEXTO_LECTOR_USB_GUIA = "Destino: Guía del paquete. Dispara el lector sobre la etiqueta o escríbela y pulsa Continuar.";
+const TEXTO_LECTOR_USB_ENTREGA = "Destino: Código de entrega. Dispara el lector sobre el código del residente o escríbelo y pulsa Buscar.";
+const TEXTO_LECTOR_USB_PROCESANDO = "Código recibido. Procesando…";
+
+function esPunteroFino() {
+  return typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches;
+}
+
+function textoLectorUsbDestino(destino = destinoLector) {
+  return destino === "entrega" ? TEXTO_LECTOR_USB_ENTREGA : TEXTO_LECTOR_USB_GUIA;
+}
+
+function actualizarEstadoLectorUsb(texto = textoLectorUsbDestino()) {
+  if (estadoLectorUsb) estadoLectorUsb.textContent = texto;
+}
+
+function activarDestinoLector(destino, {anunciar = true, enfocar = false} = {}) {
+  if (destino !== "guia" && destino !== "entrega") return;
+  destinoLector = destino;
+  botonesDestinoLector.forEach(btn => {
+    const activo = btn.dataset.destinoLector === destino;
+    btn.classList.toggle("active", activo);
+    btn.setAttribute("aria-pressed", String(activo));
+  });
+  bloquesLector.forEach(bloque => {
+    bloque.hidden = bloque.dataset.bloqueLector !== destino;
+  });
+  if (destino === "entrega") detenerCamaraGuia();
+  else detenerCamaraPkg();
+  if (anunciar) actualizarEstadoLectorUsb();
+  if (enfocar) {
+    const campo = destino === "entrega" ? pkgCode : pkgGuia;
+    if (campo) {
+      irAlResultado(campo);
+      campo.focus({preventScroll: true});
+    }
+  }
+}
 const MAX_GUIA = pkgGuia.hasAttribute("maxlength") && pkgGuia.maxLength > 0 ? pkgGuia.maxLength : 40;
 // Contrato con la plantilla: data-ir debe ser uno de estos valores.
 const ACCION_REGISTRAR = "registrar";
@@ -263,10 +310,20 @@ if (resumenGuia) {
     if (!enlace) return;
     e.preventDefault();
     ocultarOpcionesGuia();  // editar la guía invalida el panel que la mostraba
+    activarDestinoLector("guia", {anunciar: false});
     irAlResultado(pkgGuia);
     pkgGuia.select();
   });
 }
+botonesDestinoLector.forEach(btn => {
+  btn.addEventListener("click", () => activarDestinoLector(btn.dataset.destinoLector, {enfocar: esPunteroFino()}));
+});
+pkgGuia.addEventListener("focus", () => {
+  if (destinoLector !== "guia") activarDestinoLector("guia", {anunciar: false});
+});
+pkgCode.addEventListener("focus", () => {
+  if (destinoLector !== "entrega") activarDestinoLector("entrega", {anunciar: false});
+});
 refrescarResumenGuia({anunciar: false});
 
 function limpiarMensajeEscaner() {
@@ -642,16 +699,31 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
   }
 });
 
+// Código corto o de barras (sin puntos) se manda como código; el resto, como
+// QR firmado. La cámara, el lector USB y el campo manual entran por aquí.
+async function procesarCodigoEntrega(texto) {
+  const raw = String(texto || "").trim();
+  if (!raw) return "vacio";
+  if (consultaPaqueteEnCurso) return "ocupado";
+  consultaPaqueteEnCurso = true;
+  try {
+    return await buscarPaquete(
+      esCodigoCortoEscaneado(raw) ? {code: raw.toUpperCase()} : {token: raw}
+    );
+  } finally {
+    consultaPaqueteEnCurso = false;
+  }
+}
+
 document.getElementById("pkg-scan-form").addEventListener("submit", async e => {
   e.preventDefault();
-  const input = document.getElementById("pkg-code");
+  const input = pkgCode;
   const raw = input.value.trim();
   if (!raw) return;
-  // código corto o de barras (sin puntos) se manda como código; el resto, como QR firmado
-  const esCorto = esCodigoCortoEscaneado(raw);
-  const resultado = await buscarPaquete(esCorto ? {code: raw.toUpperCase()} : {token: raw});
-  if (input.value.trim() === raw) input.value = "";  // no borra lo que se escribió mientras esperaba
-  if (resultado === "ok") enfocarSiguienteEntrega();
+  const resultado = await procesarCodigoEntrega(raw);
+  if (resultado !== "ocupado" && input.value.trim() === raw) input.value = "";  // no borra lo que se escribió mientras esperaba
+  if (resultado === "ok" && destinoLector === "entrega") enfocarSiguienteEntrega();
+  return resultado;
 });
 
 // "ok" deja el paquete en pantalla; "terminal" no cambia al reintentar el mismo código;
@@ -738,6 +810,8 @@ async function irAEntregar() {
       // La guía no trae el token del reclamo firmado; el paquete de tercero se
       // muestra sin ese sello y la entrega se confirma con cédula.
       if (mostrarConsulta(consulta, box, null) === "ok") {
+        activarDestinoLector("entrega", {anunciar: false});
+        actualizarEstadoLectorUsb("Destino: Código de entrega. Revisa el paquete y confirma la entrega.");
         ocultarOpcionesGuia();  // el panel ya cumplió; la guía sigue en el campo y en el resumen
         enfocarSiguienteEntrega();
       }
@@ -772,6 +846,22 @@ let escanerPkg = null;
 let procesandoCamaraPkg = false;
 let reintentoCamaraPkg = null;
 let tokenFallidoPkg = null;
+
+async function detenerCamaraPkg() {
+  clearTimeout(reintentoCamaraPkg);
+  reintentoCamaraPkg = null;
+  procesandoCamaraPkg = false;
+  tokenFallidoPkg = null;
+  if (!escanerPkg) return;
+  const detector = escanerPkg;
+  escanerPkg = null;
+  try {
+    await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
+  } catch (err) {
+    console.error("cerrar escáner:", err);
+  }
+}
+
 document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
   if (escanerPkg) return;
   const box = document.getElementById("pkg-entrega");
@@ -793,12 +883,10 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
         procesandoCamaraPkg = false;
         return;
       }
-      const resultado = await buscarPaquete(
-        esCodigoCortoEscaneado(token) ? {code: token.toUpperCase()} : {token}
-      );
+      const resultado = await procesarCodigoEntrega(token);
       if (escanerPkg !== lector) return;  // el operador cerró el visor mientras esperaba
       // Solo un fallo transitorio conserva el visor y vuelve a leer a los 1,5 s.
-      if (resultado === "reintentar") {
+      if (resultado === "reintentar" || resultado === "ocupado") {
         tokenFallidoPkg = token;
         clearTimeout(reintentoCamaraPkg);
         reintentoCamaraPkg = setTimeout(async () => {
@@ -812,9 +900,9 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       escanerPkg = null;
       procesandoCamaraPkg = false;
       tokenFallidoPkg = null;
-      // Un acierto o un error terminal cierran el visor; solo el acierto mueve el foco.
+      // Un acierto o un error terminal cierran el visor.
       await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
-      if (resultado === "ok") enfocarSiguienteEntrega();
+      if (resultado === "ok" && destinoLector === "entrega") enfocarSiguienteEntrega();
     };
     const inicio = await iniciarEscanerAmbos(
       "reader-pkg",
@@ -826,6 +914,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
     if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
     activarZoomCamara("#reader-pkg");
     document.getElementById("btn-cam-pkg").disabled = true;
+    document.getElementById("btn-cam-pkg").setAttribute("aria-expanded", "true");
     document.getElementById("btn-detener-camara-pkg").classList.remove("hidden");
   } catch (err) {
     const fallido = escanerPkg;
@@ -841,18 +930,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
 
 // Detener la cámara con la ✕ de la esquina
 document.getElementById("btn-detener-camara-pkg").addEventListener("click", async () => {
-  if (!escanerPkg) return;
-  const detector = escanerPkg;
-  escanerPkg = null;
-  procesandoCamaraPkg = false;
-  tokenFallidoPkg = null;
-  clearTimeout(reintentoCamaraPkg);
-  reintentoCamaraPkg = null;
-  try {
-    await cerrarEscaner(detector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
-  } catch (err) {
-    console.error("cerrar escáner:", err);
-  }
+  await detenerCamaraPkg();
 });
 
 document.getElementById("tercero-form").addEventListener("submit", async e => {
@@ -956,4 +1034,48 @@ if (pkgPaseCard) {
     pkgPaseCard.classList.remove("hidden");
     irAlResultado(pkgPaseCard);
   }));
+}
+
+function procesarLecturaLectorUsb(texto) {
+  const limpio = String(texto || "").trim();
+  if (!limpio || procesandoLectorUsb) return;
+  if (destinoLector === "guia") {
+    limpiarGuia();
+    detenerCamaraGuia();
+    detenerCamaraPkg();
+    actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_PROCESANDO);
+    const ok = mostrarOpcionesGuia(limpio, {enfocarAccion: false});
+    if (ok) actualizarEstadoLectorUsb("Guía leída: " + normalizarGuia(limpio) + ". Elige Registrar paquete o Entregar paquete.");
+    else actualizarEstadoLectorUsb(textoLectorUsbDestino("guia"));
+    return;
+  }
+  pkgCode.value = "";
+  detenerCamaraGuia();
+  actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_PROCESANDO);
+  procesandoLectorUsb = true;
+  (async () => {
+    try {
+      await detenerCamaraPkg();
+      const resultado = await procesarCodigoEntrega(limpio);
+      if (resultado === "ok") {
+        if (destinoLector === "entrega") enfocarSiguienteEntrega();
+        actualizarEstadoLectorUsb("Lectura procesada. Puedes escanear el siguiente código.");
+      } else {
+        actualizarEstadoLectorUsb(textoLectorUsbDestino("entrega"));
+      }
+    } finally {
+      procesandoLectorUsb = false;
+    }
+  })();
+}
+
+activarDestinoLector("guia", {anunciar: false});
+actualizarEstadoLectorUsb();
+if (window.LectorUSB && typeof window.LectorUSB.crearCapturador === "function") {
+  try {
+    lectorUsb = window.LectorUSB.crearCapturador({alEscanear: procesarLecturaLectorUsb});
+  } catch (err) {
+    console.error("iniciar lector USB:", err);
+  }
+  if (esPunteroFino()) pkgGuia.focus({preventScroll: true});
 }

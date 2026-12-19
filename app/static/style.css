@@ -925,8 +925,24 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
   label.switch .switch-pista,
   label.switch .switch-pista::after { transition: none; }
 }
-.mode-row .mode { flex: 1; background: #eceff1; color: #37474f; }
+.mode-row { margin-bottom: 0.8rem; }
+.mode-row .mode { flex: 1; background: #eceff1; color: #37474f; padding: 0.55rem 0.65rem; font-size: 0.95rem; line-height: 1.2; }
 .mode-row .mode.active { background: var(--verde); color: #fff; }
+
+/* Lector USB de portería: método predeterminado; la cámara queda como respaldo. */
+.lector-usb {
+  margin: 0 0 0.9rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+  background: var(--verde-suave);
+}
+.lector-usb p { margin: 0; }
+.lector-usb .lector-usb-titulo { font-size: 0.9rem; color: var(--verde-oscuro); }
+.lector-usb .hint { margin-top: 0.2rem; color: #37474f; }
+#escaner-guia > .hint { margin-top: 0; }
+#bloque-lector-entrega { margin-top: 0.9rem; }
+#pkg-entrega:not(:empty) { margin-top: 0.8rem; }
 
 /* Plataforma: barra de filtros pegajosa, resumen plegable y búsqueda */
 .plataforma-barra {
@@ -1241,7 +1257,8 @@ a.github:hover { background: #000; }
     padding: 0.7rem 1rem;
   }
   /* Mientras la ayuda pasa por la franja inferior derecha, no queda bajo el FAB. */
-  #pkg-guia-ayuda { padding-right: calc(var(--fab-alto) + var(--fab-margen)); }
+  #pkg-guia-ayuda,
+  #estado-restauracion { padding-right: calc(var(--fab-alto) + var(--fab-margen)); }
 }
 
 /* Tablas en móvil: las acciones conservan un objetivo táctil de 44 px hasta 700 px

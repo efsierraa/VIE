@@ -1,17 +1,61 @@
-# Escaneo de guías con lector Code128 propio
+# Escaneo de guías y códigos de barras en portería
 
-El escáner de guías de `/guarda/paquetes` lee el código de barras de la etiqueta con la
-cámara del computador o del celular. La lectura ocurre en el navegador: no se suben
-cuadros al servidor y el lector no depende de bibliotecas externas. Funciona con una
-webcam estándar como la Logitech Brio 100 (1080p, foco fijo y sin zoom nativo), que no
-es un lector dedicado.
+En `/guarda` y `/guarda/paquetes` el método predeterminado para leer códigos de barras es
+un **lector USB en modo teclado (USB-KB)**. El lector de referencia es el **SAT LD101R
+PLUS 1D láser USB**, que de fábrica envía el código como teclado y termina con Enter
+(CR). La cámara del computador o del celular queda como respaldo: la lectura de cámara
+ocurre en el navegador, no sube cuadros al servidor y no depende de bibliotecas externas.
+Funciona con una webcam estándar como la Logitech Brio 100 (1080p, foco fijo y sin zoom
+nativo), que no es un lector dedicado.
 
-El visor se abre con **Escanear código** en la tarjeta **Escanea la guía** y
-comparte con los visores de QR la **Configuración de cámara** (la elección de cámara y
-la restauración experimental con IA). Todos los visores aceptan QR y códigos de barras.
-El formato con el que se generan los pases de visita y los reclamos de paquete lo elige
-la administración del conjunto en **Mi perfil**; el resto de los roles usa siempre código
-de barras, el formato por defecto. Ver [codigos-generados.md](codigos-generados.md).
+La tarjeta **Escanear código** de `/guarda/paquetes` tiene un selector de destino
+**Guía del paquete** / **Código de entrega**. La cámara se abre con **Iniciar cámara** en
+cada destino y comparte con los visores de QR la **Configuración de cámara** (la elección
+de cámara y la restauración experimental con IA). Todos los visores aceptan QR y códigos
+de barras. El formato con el que se generan los pases de visita y los reclamos de paquete
+lo elige la administración del conjunto en **Mi perfil**; el resto de los roles usa
+siempre código de barras, el formato por defecto. Ver
+[codigos-generados.md](codigos-generados.md).
+
+## Lector USB
+
+```mermaid
+flowchart TD
+  K[Lector USB escribe código + Enter o Tab] --> M{¿Diálogo modal abierto?}
+  M -->|sí| X[Ignorar]
+  M -->|no| R{¿Ráfaga rápida de 4+ caracteres?}
+  R -->|no| T[Teclado normal]
+  R -->|sí| P[Evitar Enter/Tab nativo]
+  P --> G{¿Página y destino?}
+  G -->|/guarda| V[POST /api/scan/qr con acción Entrada/Salida]
+  G -->|Paquetes · Guía del paquete| Y[Capturar guía y mostrar Registrar/Entregar]
+  G -->|Paquetes · Código de entrega| Z[POST /api/packages/scan]
+```
+
+El capturador vive en `app/static/js/lector_usb.js` y se carga en `/guarda` y
+`/guarda/paquetes`. Un lector HID de teclado no se expone por WebHID, así que el
+navegador no puede enumerarlo antes de una lectura: la interfaz lo presenta como método
+predeterminado, no afirma que esté conectado y deja la cámara visible como respaldo.
+
+- Reconoce una ráfaga de al menos `4` caracteres imprimibles con huecos máximos de `90 ms`
+  y promedio de `55 ms`, terminada en Enter o Tab. La escritura humana lenta no se
+  intercepta.
+- Al recibir la lectura evita el Enter/Tab nativo para que no se dispare el botón o
+  formulario que tenga el foco. Si el foco estaba en una búsqueda o un select ajeno,
+  restaura su valor; si estaba en un campo `[data-lector-usb]`, la página toma el texto y
+  deja listo el campo de escaneo.
+- Ignora lecturas con un `<dialog>` modal abierto (configuración de cámara, confirmación
+  de entrega o visor de imagen) y descarta el Enter/Tab repetido de un sufijo CRLF.
+- Deduplica la misma lectura durante `700 ms` y procesa una lectura a la vez.
+- Si la cámara del destino está abierta, la detiene antes de procesar la lectura USB.
+- En `/guarda` usa el mismo flujo que la cámara (`/api/scan/qr`): resuelve pases de visita
+  por token o por código corto/Code128 con marca de tiempo, y códigos de reclamo de
+  paquete. Respeta el modo **Entrada** / **Salida**.
+- En `/guarda/paquetes`, **Guía del paquete** pasa la lectura por `mostrarOpcionesGuia()`
+  y deja las acciones **Registrar paquete** / **Entregar paquete**. **Código de entrega**
+  la pasa por `procesarCodigoEntrega()` y `POST /api/packages/scan`.
+- La cámara, el lector USB y el campo manual comparten la misma clasificación de código
+  corto/Code128 y token QR (`esCodigoCortoEscaneado` y `procesarCodigoPorteria`).
 
 ## Flujo
 
@@ -367,8 +411,8 @@ lector.liberar();
 ## Verificación
 
 ```powershell
-.venv\Scripts\python -m pytest tests/test_escaneo_barras.py tests/test_restauracion_barras.py tests/test_codigos_generados.py tests/test_configuracion_camara.py tests/test_sintaxis_js.py
-node --check app/static/js/escaneo_barras.js app/static/js/restauracion_barras.js
+.venv\Scripts\python -m pytest tests/test_lector_usb.py tests/test_escaneo_barras.py tests/test_restauracion_barras.py tests/test_codigos_generados.py tests/test_configuracion_camara.py tests/test_sintaxis_js.py
+node --check app/static/js/lector_usb.js app/static/js/escaneo_barras.js app/static/js/restauracion_barras.js
 ```
 
 `tests/test_escaneo_barras.py` decodifica una fila Code128 sintética, rechaza un código
@@ -382,8 +426,10 @@ resolución, el promedio de cuadros estables, la cancelación con `liberar()` y 
 visores acepten QR y códigos de barras sin selector de modo. El formato generado por
 usuario se prueba en `tests/test_codigos_generados.py`.
 
-La QA real en Chromium, las condiciones medidas en el video de la Brio 100 y las capturas
-están en [`docs/qa/escaneo-webcam-167/`](qa/escaneo-webcam-167/README.md). La simulación
+La QA del lector USB, el diseño previo y las capturas de 390 y 1100 px están en
+[`docs/qa/lector-usb-202/`](qa/lector-usb-202/README.md). La QA real en Chromium de la
+cámara, las condiciones medidas en el video de la Brio 100 y las capturas están en
+[`docs/qa/escaneo-webcam-167/`](qa/escaneo-webcam-167/README.md). La simulación
 y las capturas del semáforo de foco están en
 [`docs/qa/indicador-foco-186/`](qa/indicador-foco-186/README.md). Las comprobaciones
 anteriores del indicador (calidad de lectura y versión roja/verde) se conservan en
