@@ -940,9 +940,9 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
 .lector-usb p { margin: 0; }
 .lector-usb .lector-usb-titulo { font-size: 0.9rem; color: var(--verde-oscuro); }
 .lector-usb .hint { margin-top: 0.2rem; color: #37474f; }
-#escaner-guia > .hint { margin-top: 0; }
-#bloque-lector-entrega { margin-top: 0.9rem; }
-#pkg-entrega:not(:empty) { margin-top: 0.8rem; }
+.lector-usb-intro { margin-top: 0; }
+.bloque-lector-entrega { margin-top: 0.9rem; }
+.entrega-resultado:not(:empty) { margin-top: 0.8rem; }
 
 /* Plataforma: barra de filtros pegajosa, resumen plegable y búsqueda */
 .plataforma-barra {
@@ -1257,8 +1257,7 @@ a.github:hover { background: #000; }
     padding: 0.7rem 1rem;
   }
   /* Mientras la ayuda pasa por la franja inferior derecha, no queda bajo el FAB. */
-  #pkg-guia-ayuda,
-  #estado-restauracion { padding-right: calc(var(--fab-alto) + var(--fab-margen)); }
+  .texto-sobre-fab { padding-right: calc(var(--fab-alto) + var(--fab-margen)); }
 }
 
 /* Tablas en móvil: las acciones conservan un objetivo táctil de 44 px hasta 700 px

@@ -8,7 +8,7 @@
 
 <section class="card" id="escaner-guia">
   <h2>Escanear código</h2>
-  <p class="hint">Escanea la guía del paquete o el código de entrega con el lector USB. La cámara es el respaldo.</p>
+  <p class="hint lector-usb-intro">Escanea la guía del paquete o el código de entrega con el lector USB. La cámara es el respaldo.</p>
   <div class="lector-usb">
     <p class="lector-usb-titulo"><strong>Lector USB</strong> · método predeterminado</p>
     <p id="lector-usb-estado" class="hint" role="status" aria-live="polite">Destino: Guía del paquete. Dispara el lector sobre la etiqueta o escríbela y pulsa Continuar.</p>
@@ -41,7 +41,7 @@
       {{ zoom_camara() }}
     </div>
     {% set ayuda_guia = "Dispara el lector USB sobre la etiqueta o escribe la guía y pulsa Continuar. Si usas la cámara, pon el código dentro del recuadro. El indicador empieza en rojo; pasa a amarillo cuando el código está a la vista pero borroso o movido y a verde cuando está enfocado (mantén la etiqueta quieta hasta que termine la lectura)." %}
-    <p class="hint" id="pkg-guia-ayuda" data-texto-ayuda="{{ ayuda_guia }}" aria-live="polite">{{ ayuda_guia }}</p>
+    <p class="hint texto-sobre-fab" id="pkg-guia-ayuda" data-texto-ayuda="{{ ayuda_guia }}" aria-live="polite">{{ ayuda_guia }}</p>
     <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
     <div id="escaner-acciones" class="hidden">
       <p>Guía: <strong id="escaner-guia-texto"></strong></p>
@@ -54,10 +54,10 @@
     </div>
   </div>
 
-  <div id="bloque-lector-entrega" data-bloque-lector="entrega" hidden>
+  <div id="bloque-lector-entrega" class="bloque-lector-entrega hidden" data-bloque-lector="entrega">
     <form id="pkg-scan-form" class="form inline">
       <label>Código del paquete
-        <input id="pkg-code" data-lector-usb placeholder="Ej: K7M2PA" autocomplete="off" aria-describedby="pkg-entrega-ayuda">
+        <input id="pkg-code" data-lector-usb placeholder="Ej: K7M2PA" required autocomplete="off" aria-describedby="pkg-entrega-ayuda">
       </label>
       <button type="submit">Buscar</button>
     </form>
@@ -70,11 +70,11 @@
       {{ zoom_camara() }}
     </div>
     <p class="hint" id="pkg-entrega-ayuda">Dispara el lector USB sobre el código del residente o escríbelo y pulsa Buscar. La cámara es el respaldo y lee códigos QR y de barras.</p>
-    <div id="pkg-entrega" aria-live="polite"></div>
+    <div id="pkg-entrega" class="entrega-resultado" aria-live="polite"></div>
   </div>
 </section>
 {# El módulo se carga al abrir la cámara o la configuración, no al entrar a la página. #}
-<p id="estado-restauracion" class="hint" role="status" aria-live="polite" data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}">Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.</p>
+<p id="estado-restauracion" class="hint texto-sobre-fab" role="status" aria-live="polite" data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}">Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.</p>
 
 <h2>Pendientes por entregar</h2>
 <section class="card" id="pendientes">

@@ -38,7 +38,7 @@ navegador no puede enumerarlo antes de una lectura: la interfaz lo presenta como
 predeterminado, no afirma que esté conectado y deja la cámara visible como respaldo.
 
 - Reconoce una ráfaga de al menos `4` caracteres imprimibles con huecos máximos de `90 ms`
-  y promedio de `55 ms`, terminada en Enter o Tab. La escritura humana lenta no se
+  y promedio de `50 ms`, terminada en Enter o Tab. La escritura humana lenta no se
   intercepta.
 - Al recibir la lectura evita el Enter/Tab nativo para que no se dispare el botón o
   formulario que tenga el foco. Si el foco estaba en una búsqueda o un select ajeno,

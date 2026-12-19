@@ -9,7 +9,7 @@
   const MIN_LECTURA = 4;
   const MAX_LECTURA = 512;
   const MS_HUECO_MAX = 90;
-  const MS_PROMEDIO_MAX = 55;
+  const MS_PROMEDIO_MAX = 50;
   const MS_DEDUPE = 700;
   const MS_IGNORAR_TERMINAL = 150;
   const MODIFICADORES = new Set(["Shift", "CapsLock", "AltGraph"]);
@@ -48,20 +48,39 @@
   }
 
   function guardarControlesFormulario(elemento) {
-    if (!elemento || !elemento.form || typeof elemento.form.querySelectorAll !== "function") return [];
+    const controles = [];
+    const agregar = (campo) => {
+      if (!campo || campo.type === "file") return;
+      if (controles.some(control => control.elemento === campo)) return;
+      controles.push({
+        elemento: campo,
+        valor: campo.value,
+        checked: Boolean(campo.checked),
+        disabled: Boolean(campo.disabled),
+      });
+    };
     try {
-      return Array.from(elemento.form.querySelectorAll("input, textarea, select"))
-        .filter(campo => campo.type !== "file")
-        .map(campo => ({
-          elemento: campo,
-          valor: campo.value,
-          checked: Boolean(campo.checked),
-          disabled: Boolean(campo.disabled),
-        }));
+      if (elemento.form && typeof elemento.form.querySelectorAll === "function") {
+        for (const campo of elemento.form.querySelectorAll('input[type="hidden"]')) {
+          if (campo.type === "hidden") agregar(campo);
+        }
+      }
+      // El selector de rol controla el campo «Otro»; si el typeahead lo toca,
+      // hay que restaurarlo junto con el select activo.
+      const otroId = elemento.dataset ? elemento.dataset.rolOtroCampo : "";
+      if (otroId && elemento.ownerDocument && typeof elemento.ownerDocument.getElementById === "function") {
+        const contenedorOtro = elemento.ownerDocument.getElementById(otroId);
+        let campoOtro = contenedorOtro;
+        if (contenedorOtro && typeof contenedorOtro.querySelector === "function") {
+          campoOtro = contenedorOtro.querySelector("input");
+        }
+        agregar(campoOtro && campoOtro.tagName === "INPUT" ? campoOtro : null);
+      }
+      agregar(elemento);
     } catch (err) {
       console.error("guardar controles del formulario:", err);
-      return [];
     }
+    return controles;
   }
 
   function guardarEstadoCampo(elemento) {
@@ -143,7 +162,9 @@
     }
 
     function rafagaEnCurso() {
-      if (buffer.length < 3) return false;
+      // Se espera un carácter más de lo mínimo para no suprimir tecleo humano
+      // rápido en un campo ajeno; la entrega final sí exige MIN_LECTURA.
+      if (buffer.length < MIN_LECTURA + 1) return false;
       return huecoMax <= MS_HUECO_MAX && promedio() <= MS_PROMEDIO_MAX;
     }
 
@@ -278,11 +299,5 @@
     };
   }
 
-  window.LectorUSB = {
-    crearCapturador,
-    MIN_LECTURA,
-    MAX_LECTURA,
-    MS_HUECO_MAX,
-    MS_PROMEDIO_MAX,
-  };
+  window.LectorUSB = {crearCapturador};
 })();

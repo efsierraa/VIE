@@ -22,7 +22,6 @@ const estadoLectorUsb = document.getElementById("lector-usb-estado");
 const botonesDestinoLector = document.querySelectorAll("[data-destino-lector]");
 const bloquesLector = document.querySelectorAll("[data-bloque-lector]");
 let destinoLector = "guia";
-let lectorUsb = null;
 let procesandoLectorUsb = false;
 let consultaPaqueteEnCurso = false;
 
@@ -51,7 +50,7 @@ function activarDestinoLector(destino, {anunciar = true, enfocar = false} = {}) 
     btn.setAttribute("aria-pressed", String(activo));
   });
   bloquesLector.forEach(bloque => {
-    bloque.hidden = bloque.dataset.bloqueLector !== destino;
+    bloque.classList.toggle("hidden", bloque.dataset.bloqueLector !== destino);
   });
   if (destino === "entrega") detenerCamaraGuia();
   else detenerCamaraPkg();
@@ -187,9 +186,13 @@ function ocultarIndicadorGuia() {
 }
 
 function mostrarControlesGuiaActivos() {
-  document.getElementById("btn-cam-guia").disabled = true;
-  document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "true");
-  document.getElementById("btn-detener-camara-guia").classList.remove("hidden");
+  const abrir = document.getElementById("btn-cam-guia");
+  const detener = document.getElementById("btn-detener-camara-guia");
+  if (abrir) {
+    abrir.disabled = true;
+    abrir.setAttribute("aria-expanded", "true");
+  }
+  if (detener) detener.classList.remove("hidden");
   fijarIndicadorGuia("rojo");
 }
 
@@ -214,9 +217,13 @@ function detenerCamaraGuia() {
   }
   const cont = document.getElementById("reader-guia");
   if (cont) cont.innerHTML = "";
-  document.getElementById("btn-detener-camara-guia").classList.add("hidden");
-  document.getElementById("btn-cam-guia").disabled = false;
-  document.getElementById("btn-cam-guia").setAttribute("aria-expanded", "false");
+  const detener = document.getElementById("btn-detener-camara-guia");
+  const abrir = document.getElementById("btn-cam-guia");
+  if (detener) detener.classList.add("hidden");
+  if (abrir) {
+    abrir.disabled = false;
+    abrir.setAttribute("aria-expanded", "false");
+  }
   restaurarAyudaGuia();
 }
 
@@ -318,12 +325,16 @@ if (resumenGuia) {
 botonesDestinoLector.forEach(btn => {
   btn.addEventListener("click", () => activarDestinoLector(btn.dataset.destinoLector, {enfocar: esPunteroFino()}));
 });
-pkgGuia.addEventListener("focus", () => {
-  if (destinoLector !== "guia") activarDestinoLector("guia", {anunciar: false});
-});
-pkgCode.addEventListener("focus", () => {
-  if (destinoLector !== "entrega") activarDestinoLector("entrega", {anunciar: false});
-});
+if (pkgGuia) {
+  pkgGuia.addEventListener("focus", () => {
+    if (destinoLector !== "guia") activarDestinoLector("guia", {anunciar: false});
+  });
+}
+if (pkgCode) {
+  pkgCode.addEventListener("focus", () => {
+    if (destinoLector !== "entrega") activarDestinoLector("entrega", {anunciar: false});
+  });
+}
 refrescarResumenGuia({anunciar: false});
 
 function limpiarMensajeEscaner() {
@@ -723,7 +734,6 @@ document.getElementById("pkg-scan-form").addEventListener("submit", async e => {
   const resultado = await procesarCodigoEntrega(raw);
   if (resultado !== "ocupado" && input.value.trim() === raw) input.value = "";  // no borra lo que se escribió mientras esperaba
   if (resultado === "ok" && destinoLector === "entrega") enfocarSiguienteEntrega();
-  return resultado;
 });
 
 // "ok" deja el paquete en pantalla; "terminal" no cambia al reintentar el mismo código;
@@ -1040,16 +1050,21 @@ function procesarLecturaLectorUsb(texto) {
   const limpio = String(texto || "").trim();
   if (!limpio || procesandoLectorUsb) return;
   if (destinoLector === "guia") {
-    limpiarGuia();
-    detenerCamaraGuia();
-    detenerCamaraPkg();
-    actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_PROCESANDO);
-    const ok = mostrarOpcionesGuia(limpio, {enfocarAccion: false});
-    if (ok) actualizarEstadoLectorUsb("Guía leída: " + normalizarGuia(limpio) + ". Elige Registrar paquete o Entregar paquete.");
-    else actualizarEstadoLectorUsb(textoLectorUsbDestino("guia"));
+    procesandoLectorUsb = true;
+    try {
+      limpiarGuia();
+      detenerCamaraGuia();
+      detenerCamaraPkg();
+      actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_PROCESANDO);
+      const ok = mostrarOpcionesGuia(limpio, {enfocarAccion: false});
+      if (ok) actualizarEstadoLectorUsb("Guía leída: " + normalizarGuia(limpio) + ". Elige Registrar paquete o Entregar paquete.");
+      else actualizarEstadoLectorUsb(textoLectorUsbDestino("guia"));
+    } finally {
+      procesandoLectorUsb = false;
+    }
     return;
   }
-  pkgCode.value = "";
+  if (pkgCode) pkgCode.value = "";
   detenerCamaraGuia();
   actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_PROCESANDO);
   procesandoLectorUsb = true;
@@ -1063,19 +1078,24 @@ function procesarLecturaLectorUsb(texto) {
       } else {
         actualizarEstadoLectorUsb(textoLectorUsbDestino("entrega"));
       }
+    } catch (err) {
+      console.error("procesar lectura USB de entrega:", err);
+      actualizarEstadoLectorUsb(textoLectorUsbDestino("entrega"));
     } finally {
       procesandoLectorUsb = false;
     }
   })();
 }
 
-activarDestinoLector("guia", {anunciar: false});
-actualizarEstadoLectorUsb();
-if (window.LectorUSB && typeof window.LectorUSB.crearCapturador === "function") {
-  try {
-    lectorUsb = window.LectorUSB.crearCapturador({alEscanear: procesarLecturaLectorUsb});
-  } catch (err) {
-    console.error("iniciar lector USB:", err);
+if (pkgGuia && document.querySelector("[data-destino-lector]")) {
+  activarDestinoLector("guia", {anunciar: false});
+  actualizarEstadoLectorUsb();
+  if (window.LectorUSB && typeof window.LectorUSB.crearCapturador === "function") {
+    try {
+      window.LectorUSB.crearCapturador({alEscanear: procesarLecturaLectorUsb});
+    } catch (err) {
+      console.error("iniciar lector USB:", err);
+    }
+    if (esPunteroFino()) pkgGuia.focus({preventScroll: true});
   }
-  if (esPunteroFino()) pkgGuia.focus({preventScroll: true});
 }

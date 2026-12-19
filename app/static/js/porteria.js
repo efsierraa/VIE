@@ -1566,7 +1566,7 @@ const ESTADOS_TERMINALES = new Set([400, 404, 410, 422, 429]);
 let procesandoCodigoPorteria = false;
 async function procesarCodigoPorteria(texto) {
   const raw = String(texto || "").trim();
-  if (!raw) return "terminal";
+  if (!raw) return "vacio";
   if (procesandoCodigoPorteria) return "ocupado";
   procesandoCodigoPorteria = true;
   try {
