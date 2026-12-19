@@ -51,6 +51,10 @@ def conjunto_test_id() -> int:
 def database():
     if os.path.exists(DB_FILE):
         os.remove(DB_FILE)
+    if engine.dialect.name != "sqlite":
+        # En PostgreSQL no hay archivo que borrar: limpia el esquema para que
+        # el seed sea idempotente aunque la base se reutilice.
+        Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     db = SessionLocal()
     org = Organization(name="Organización Test")
