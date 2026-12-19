@@ -320,10 +320,10 @@ def _ultimas_verificaciones(db: Session, pkgs: list[Package], conjunto_id: int) 
         .group_by(PackageDocumentCheck.package_id)
         .all()
     )
+    if not resumen:
+        return {}, {}
     ultimos_ids = [fila.ultimo for fila in resumen]
     conteo = {fila.package_id: fila.total for fila in resumen}
-    if not ultimos_ids:
-        return {}, conteo
     filas = (
         db.query(PackageDocumentCheck)
         .filter(
@@ -335,9 +335,11 @@ def _ultimas_verificaciones(db: Session, pkgs: list[Package], conjunto_id: int) 
     return {fila.package_id: fila for fila in filas}, conteo
 
 
-def paquetes_con_nombres(db: Session, pkgs: list[Package], conjunto_id: int) -> list[dict]:
-    """Paquetes + datos listos para las tablas: destinatario, cédula, foto y quién entregó."""
-    ultimas, conteo_verificaciones = _ultimas_verificaciones(db, pkgs, conjunto_id)
+def _contexto_paquetes(
+    db: Session, pkgs: list[Package], conjunto_id: int
+) -> tuple[dict[int, PackageDocumentCheck], dict[int, int], dict[int, User]]:
+    """Verificaciones y usuarios necesarios para las tablas de una página."""
+    ultimas, conteo = _ultimas_verificaciones(db, pkgs, conjunto_id)
     ids = {p.resident_id for p in pkgs} | {p.delivered_by for p in pkgs if p.delivered_by}
     ids |= {c.verifier_id for c in ultimas.values() if c.verifier_id}
     usuarios = (
@@ -345,6 +347,16 @@ def paquetes_con_nombres(db: Session, pkgs: list[Package], conjunto_id: int) -> 
         if ids
         else {}
     )
+    return ultimas, conteo, usuarios
+
+
+def paquetes_con_nombres(
+    db: Session, pkgs: list[Package], conjunto_id: int, contexto=None
+) -> list[dict]:
+    """Paquetes + datos listos para las tablas: destinatario, cédula, foto y quién entregó."""
+    if contexto is None:
+        contexto = _contexto_paquetes(db, pkgs, conjunto_id)
+    ultimas, conteo_verificaciones, usuarios = contexto
     out = []
     for p in pkgs:
         residente = usuarios.get(p.resident_id)
@@ -1193,9 +1205,11 @@ def guarda_paquetes_page(
     disputas, d_ant, d_sig = paginar(
         disputas_q.order_by(Package.delivered_at.desc()), _pagina(pagina_d), 50
     )
-    pend_items = paquetes_con_nombres(db, pendientes, user.conjunto_id)
-    ent_items = paquetes_con_nombres(db, entregados_hoy, user.conjunto_id)
-    disp_items = paquetes_con_nombres(db, disputas, user.conjunto_id)
+    todos = pendientes + entregados_hoy + disputas
+    contexto = _contexto_paquetes(db, todos, user.conjunto_id)
+    pend_items = paquetes_con_nombres(db, pendientes, user.conjunto_id, contexto)
+    ent_items = paquetes_con_nombres(db, entregados_hoy, user.conjunto_id, contexto)
+    disp_items = paquetes_con_nombres(db, disputas, user.conjunto_id, contexto)
     return templates.TemplateResponse(
         request,
         "guarda_paquetes.html",

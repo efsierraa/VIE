@@ -64,7 +64,14 @@ function mostrarPase(j) {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(form).entries());
-  const docVisita = window.Identificacion ? Identificacion.leer(form) : null;
+  let docVisita = null;
+  try {
+    docVisita = window.Identificacion ? Identificacion.leer(form) : null;
+  } catch (err) {
+    console.error("leer identificación:", err);
+    alert("No se pudo leer la identificación del formulario. Inténtalo de nuevo.");
+    return;
+  }
   if (docVisita) {
     data.id_tipo = docVisita.tipo;
     data.id_number = docVisita.numero;

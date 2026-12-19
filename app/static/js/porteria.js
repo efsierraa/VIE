@@ -1957,9 +1957,18 @@ function renderTercero(p, box, token) {
       '<input id="tercero-cedula" maxlength="30" autocomplete="off"></label></div>';
   }
   botonEntregar.addEventListener("click", async () => {
-    const doc = window.Identificacion
-      ? Identificacion.leer(box)
-      : {tipo: "CC", numero: (box.querySelector("#tercero-cedula") || {}).value || "", metodo: "manual", firma: "", contenido: ""};
+    let doc = null;
+    try {
+      doc = window.Identificacion
+        ? Identificacion.leer(box)
+        : {tipo: "CC", numero: (box.querySelector("#tercero-cedula") || {}).value || "", metodo: "manual", firma: "", contenido: ""};
+    } catch (err) {
+      console.error("leer identificación:", err);
+    }
+    if (!doc) {
+      alert("No se pudo leer la identificación del formulario. Inténtalo de nuevo.");
+      return;
+    }
     const numero = String((doc && doc.numero) || "").trim();
     if (!numero) {
       if (window.Identificacion) Identificacion.marcarError(box, "Escribe o escanea el número del documento de quien reclama.");

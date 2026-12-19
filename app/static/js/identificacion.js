@@ -52,7 +52,9 @@
     qrLeido: "QR capturado. Escribe el número que aparece en el documento para cotejarlo con la evidencia.",
     qrEscribiendo: "Número escrito. Cotejando con la evidencia…",
     qrSinNumero: "Escribe el número que aparece en el documento para cotejar el QR.",
+    formatoInvalido: "El código leído no es un documento válido para cotejar.",
   };
+  const MIN_LECTURA_DOCUMENTO = 16;
 
   let secuencia = 0;
   let promesaHtml5Qrcode = null;
@@ -180,7 +182,10 @@
     if (typeof fn !== "function") return;
     Promise.resolve()
       .then(() => fn(dato))
-      .catch((err) => console.error("evento de verificación:", err));
+      .catch((err) => {
+        console.error("evento de verificación:", err);
+        marcarEstado(inst, "No se pudo actualizar el estado del cotejo. Inténtalo de nuevo.", "error");
+      });
   }
 
   function actualizarOcultos(inst) {
@@ -356,6 +361,8 @@
   function programarComparacionQr(inst) {
     cancelarProgramacionQr(inst);
     const token = inst.tokenAnalisis;
+    const contenidoProgramado = inst.estado.contenido;
+    const numeroProgramado = inst.estado.numero;
     inst.temporizadorQr = setTimeout(() => {
       inst.temporizadorQr = null;
       if (
@@ -363,7 +370,9 @@
         token !== inst.tokenAnalisis ||
         inst.estado.metodo !== "qr" ||
         !inst.estado.firma ||
-        !inst.estado.numero
+        !inst.estado.numero ||
+        inst.estado.numero !== numeroProgramado ||
+        inst.estado.contenido !== contenidoProgramado
       ) {
         return;
       }
@@ -376,7 +385,7 @@
     if (inst.opciones.modoVerificacion) {
       const formatosValidos = ["pdf417", "mrz", "qr"];
       if (!formatosValidos.includes(formato)) {
-        const mensaje = "El código leído no es un documento válido para cotejar.";
+        const mensaje = TEXTOS_VERIFICACION.formatoInvalido;
         marcarEstado(inst, mensaje, "error");
         notificarEvento(inst, "alErrorLectura", mensaje);
         return;
@@ -729,7 +738,13 @@
     numeroInput.addEventListener("input", () => {
       const valor = numeroInput.value.trim();
       if (inst.opciones.modoVerificacion) {
-        if (inst.estado.metodo !== "qr" || !inst.estado.firma) return;
+        if (
+          inst.estado.metodo !== "qr" ||
+          !inst.estado.firma ||
+          inst.numeroInput.readOnly
+        ) {
+          return;
+        }
         inst.estado.numero = valor;
         actualizarOcultos(inst);
         cancelarProgramacionQr(inst);
@@ -986,11 +1001,27 @@
     }
     if (!inst) return false;
     // En una identificación normal solo se consume un PDF417/MRZ fuerte para no
-    // confundir tecleo rápido con un código. En el diálogo de cotejo el foco
-    // está en un campo de solo lectura dedicado: cualquier lectura completa del
-    // lector 2D (incluido el QR de la cédula digital) se analiza y compara.
+    // confundir tecleo rápido con un código. En el diálogo de cotejo se acepta
+    // cualquier lectura completa del lector 2D (incluido el QR) porque el foco
+    // está en el campo dedicado; si el QR ya se leyó y el campo está editable,
+    // una ráfaga numérica se toma como el número escrito, no como otro código.
     if (inst.opciones.modoVerificacion) {
-      if (valor.trim().length < 16) {
+      const limpio = valor.trim();
+      if (
+        inst.estado.metodo === "qr" &&
+        inst.estado.firma &&
+        !inst.numeroInput.readOnly &&
+        /^\d{1,15}$/.test(limpio)
+      ) {
+        inst.estado.numero = limpio;
+        inst.numeroInput.value = limpio;
+        actualizarOcultos(inst);
+        cancelarProgramacionQr(inst);
+        marcarEstado(inst, TEXTOS_VERIFICACION.qrEscribiendo, "");
+        programarComparacionQr(inst);
+        return true;
+      }
+      if (limpio.length < MIN_LECTURA_DOCUMENTO) {
         marcarEstado(inst, TEXTOS_VERIFICACION.lecturaCorta, "error");
         notificarEvento(inst, "alErrorLectura", TEXTOS_VERIFICACION.lecturaCorta);
         return true;
@@ -1063,6 +1094,7 @@
     etiquetaTipo,
     etiquetaMetodo,
     fijarEstado,
+    minimoLecturaDocumento: MIN_LECTURA_DOCUMENTO,
     tipos: TIPOS.slice(),
   };
 })();

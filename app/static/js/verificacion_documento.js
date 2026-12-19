@@ -105,7 +105,9 @@
       mostrarResultado("error", "No se recibió el contenido del documento.");
       return;
     }
-    if (valor.trim().length < 16) {
+    const minimoLectura =
+      (window.Identificacion && window.Identificacion.minimoLecturaDocumento) || 16;
+    if (valor.trim().length < minimoLectura) {
       if (compararTexto) compararTexto.disabled = false;
       limpiarEstadoComponente();
       mostrarResultado("error", "La lectura es demasiado corta para un documento. Escanea o pega el código completo.");
@@ -117,6 +119,7 @@
     try {
       r = await fetch("/api/packages/" + encodeURIComponent(uuid) + "/verificar-documento", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tipo: tipoStored, contenido: valor, numero: String(numero || "") }),
       });

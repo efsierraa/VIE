@@ -188,7 +188,9 @@ def normalizar_documento_con_codigo(
             try:
                 escrito_norm = normalizar_numero(tipo_codigo, escrito)
             except DocumentoInvalido as exc:
-                raise DocumentoInvalido("El número escrito no coincide con el código escaneado") from exc
+                raise DocumentoInvalido(
+                    "El número escrito no es válido para el tipo de documento"
+                ) from exc
             if escrito_norm != numero_codigo:
                 raise DocumentoInvalido("El número escrito no coincide con el código escaneado")
         numero_final = numero_codigo

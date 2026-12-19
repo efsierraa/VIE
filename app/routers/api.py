@@ -2286,6 +2286,7 @@ def editar_visita(
         firma_entrante = (data.id_firma or "").strip().lower()
         misma_evidencia = (
             bool(firma_previo)
+            and metodo_previo in METODOS_CODIGO
             and (data.id_metodo or "").strip().lower() == metodo_previo
             and firma_entrante == firma_previo
         )
@@ -2612,6 +2613,22 @@ def entregar_paquete(
     return {"ok": True, "package": package_dict(pkg)}
 
 
+def _numero_documento_coincide(guardado: str | None, actual: str | None, tipo: str) -> bool:
+    """Compara números normalizando el guardado (puede venir de un registro legado)."""
+    if not actual:
+        return False
+    raw_guardado = (guardado or "").strip()
+    try:
+        guardado_norm = normalizar_numero(tipo, raw_guardado)
+    except DocumentoInvalido:
+        guardado_norm = raw_guardado
+    try:
+        actual_norm = normalizar_numero(tipo, actual)
+    except DocumentoInvalido:
+        actual_norm = None
+    return bool(actual_norm) and actual_norm == guardado_norm
+
+
 @router.post("/packages/{package_uuid}/verificar-documento")
 def verificar_documento_paquete(
     package_uuid: str,
@@ -2666,18 +2683,14 @@ def verificar_documento_paquete(
             except DocumentoInvalido:
                 escrito_norm = None
             numero_presentado = escrito_norm or escrito[:30]
-            numero_ok = bool(escrito_norm) and escrito_norm == (pkg.cedula_tercero or "")
+            numero_ok = _numero_documento_coincide(pkg.cedula_tercero, escrito_norm, tipo_esperado)
         else:
             numero_presentado = None
     elif numero is not None:
-        numero_ok = numero == (pkg.cedula_tercero or "")
+        numero_ok = _numero_documento_coincide(pkg.cedula_tercero, numero, tipo_esperado)
     base_ok = bool(firma_ok and tipo_ok and formato_ok)
     requiere_numero = bool(base_ok and formato == "qr" and not escrito)
-    coincide = bool(
-        base_ok
-        and not requiere_numero
-        and (numero_ok is True if formato == "qr" else numero_ok is not False)
-    )
+    coincide = bool(base_ok and not requiere_numero and numero_ok is True)
     if requiere_numero:
         mensaje = (
             "El QR coincide con la evidencia de la entrega; escribe el número que "
