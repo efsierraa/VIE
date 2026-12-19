@@ -7,14 +7,8 @@ let tokenFallido = null;
 let procesandoLectorUsb = false;
 let capturadorLectorUsb = null;
 
-const estadoLectorUsb = document.getElementById("lector-usb-estado");
-
 function textoLectorUsb() {
   return mode === "entrada" ? TEXTOS_LECTOR_USB.entrada : TEXTOS_LECTOR_USB.salida;
-}
-
-function actualizarEstadoLectorUsb(texto = textoLectorUsb()) {
-  if (estadoLectorUsb) estadoLectorUsb.textContent = texto;
 }
 
 function reiniciarEstadoCamara() {
@@ -36,7 +30,7 @@ function setMode(m) {
     salida.classList.toggle("active", m === "salida");
     salida.setAttribute("aria-pressed", String(m === "salida"));
   }
-  actualizarEstadoLectorUsb();
+  actualizarEstadoLectorUsb(textoLectorUsb());
 }
 const botonModoEntrada = document.getElementById("mode-entrada");
 const botonModoSalida = document.getElementById("mode-salida");
@@ -95,6 +89,7 @@ document.getElementById("token-form").addEventListener("submit", async e => {
     return;
   }
   const input = document.getElementById("token-input");
+  if (!input) return;
   const raw = input.value.trim();
   if (!raw) return;
   procesandoLectorUsb = true;
@@ -327,20 +322,16 @@ if (editCard && editForm) {
 }
 
 setMode("entrada");
-if (window.LectorUSB && typeof window.LectorUSB.crearCapturador === "function") {
-  try {
+try {
+  const capturador = crearCapturadorLectorUsb(procesarLecturaLectorUsb);
+  if (capturador) {
     if (capturadorLectorUsb) capturadorLectorUsb.destruir();
-    capturadorLectorUsb = window.LectorUSB.crearCapturador({
-      alEscanear: procesarLecturaLectorUsb,
-      alActividad: info => {
-        if (info && info.tipo === "overflow") actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LARGO);
-      },
-    });
-  } catch (err) {
-    console.error("iniciar lector USB:", err);
+    capturadorLectorUsb = capturador;
+    const tokenInput = document.getElementById("token-input");
+    if (tokenInput && typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches) {
+      tokenInput.focus({preventScroll: true});
+    }
   }
-  const tokenInput = document.getElementById("token-input");
-  if (tokenInput && typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches) {
-    tokenInput.focus({preventScroll: true});
-  }
+} catch (err) {
+  console.error("iniciar lector USB:", err);
 }

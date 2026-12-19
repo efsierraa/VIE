@@ -18,7 +18,6 @@ const escanerAcciones = document.getElementById("escaner-acciones");
 const escanerGuiaTexto = document.getElementById("escaner-guia-texto");
 const escanerMensaje = document.getElementById("escaner-mensaje");
 const btnGuiaRegistrarError = document.getElementById("btn-guia-registrar-error");
-const estadoLectorUsb = document.getElementById("lector-usb-estado");
 const botonesDestinoLector = document.querySelectorAll("[data-destino-lector]");
 const bloquesLector = document.querySelectorAll("[data-bloque-lector]");
 let destinoLector = "guia";
@@ -34,10 +33,6 @@ function textoLectorUsbDestino(destino = destinoLector) {
   return destino === "entrega" ? TEXTOS_LECTOR_USB.entrega : TEXTOS_LECTOR_USB.guia;
 }
 
-function actualizarEstadoLectorUsb(texto = textoLectorUsbDestino()) {
-  if (estadoLectorUsb) estadoLectorUsb.textContent = texto;
-}
-
 function activarDestinoLector(destino, {anunciar = true, enfocar = false} = {}) {
   if (destino !== "guia" && destino !== "entrega") return;
   const cambio = destino !== destinoLector;
@@ -49,7 +44,7 @@ function activarDestinoLector(destino, {anunciar = true, enfocar = false} = {}) 
     }
   }
   if (destino === "entrega") detenerCamaraGuia();
-  else detenerCamaraPkg();
+  else detenerCamaraPkg().catch(err => console.error("cerrar escáner de entrega:", err));
   botonesDestinoLector.forEach(btn => {
     const activo = btn.dataset.destinoLector === destino;
     btn.classList.toggle("active", activo);
@@ -58,7 +53,7 @@ function activarDestinoLector(destino, {anunciar = true, enfocar = false} = {}) 
   bloquesLector.forEach(bloque => {
     bloque.classList.toggle("hidden", bloque.dataset.bloqueLector !== destino);
   });
-  if (anunciar) actualizarEstadoLectorUsb();
+  if (anunciar) actualizarEstadoLectorUsb(textoLectorUsbDestino());
   if (enfocar) {
     const campo = destino === "entrega" ? pkgCode : pkgGuia;
     if (campo) {
@@ -733,6 +728,7 @@ async function procesarCodigoEntrega(texto) {
 document.getElementById("pkg-scan-form").addEventListener("submit", async e => {
   e.preventDefault();
   const input = pkgCode;
+  if (!input) return;
   const raw = input.value.trim();
   if (!raw) return;
   const resultado = await procesarCodigoEntrega(raw);
@@ -1061,16 +1057,28 @@ async function procesarLecturaLectorUsb(texto) {
       limpiarGuia();
       detenerCamaraGuia();
       await detenerCamaraPkg();
+      if (destinoLector !== "guia") {
+        actualizarEstadoLectorUsb(textoLectorUsbDestino());
+        return;
+      }
       actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_PROCESANDO);
       const ok = mostrarOpcionesGuia(limpio, {enfocarAccion: false});
-      if (ok) actualizarEstadoLectorUsb("Guía leída: " + normalizarGuia(limpio) + ". Elige Registrar paquete o Entregar paquete.");
+      if (ok) actualizarEstadoLectorUsb("Guía leída: " + normalizarGuia(limpio) + ". Elige Registrar paquete o Entregar paquete. Para el código de entrega, pulsa Código de entrega.");
       else actualizarEstadoLectorUsb(textoLectorUsbDestino("guia"));
       return;
     }
     detenerCamaraGuia();
     actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_PROCESANDO);
     await detenerCamaraPkg();
+    if (destinoLector !== "entrega") {
+      actualizarEstadoLectorUsb(textoLectorUsbDestino());
+      return;
+    }
     const resultado = await procesarCodigoEntrega(limpio);
+    if (destinoLector !== "entrega") {
+      actualizarEstadoLectorUsb(textoLectorUsbDestino());
+      return;
+    }
     if (resultado === "ok") {
       if (pkgCode) pkgCode.value = "";
       if (destinoLector === "entrega") enfocarSiguienteEntrega();
@@ -1095,19 +1103,15 @@ async function procesarLecturaLectorUsb(texto) {
 
 if (pkgGuia && document.querySelector("[data-destino-lector]")) {
   activarDestinoLector("guia", {anunciar: false});
-  actualizarEstadoLectorUsb();
-  if (window.LectorUSB && typeof window.LectorUSB.crearCapturador === "function") {
-    try {
+  actualizarEstadoLectorUsb(textoLectorUsbDestino());
+  try {
+    const capturador = crearCapturadorLectorUsb(procesarLecturaLectorUsb);
+    if (capturador) {
       if (capturadorLectorUsb) capturadorLectorUsb.destruir();
-      capturadorLectorUsb = window.LectorUSB.crearCapturador({
-        alEscanear: procesarLecturaLectorUsb,
-        alActividad: info => {
-          if (info && info.tipo === "overflow") actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LARGO);
-        },
-      });
-    } catch (err) {
-      console.error("iniciar lector USB:", err);
+      capturadorLectorUsb = capturador;
+      if (esPunteroFino()) pkgGuia.focus({preventScroll: true});
     }
-    if (esPunteroFino()) pkgGuia.focus({preventScroll: true});
+  } catch (err) {
+    console.error("iniciar lector USB:", err);
   }
 }

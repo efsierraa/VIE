@@ -15,6 +15,21 @@ const TEXTO_LECTOR_USB_OCUPADO = "Hay una lectura en curso. Espera el resultado.
 const TEXTO_LECTOR_USB_RECHAZADO = "Lectura rechazada. Revisa el mensaje.";
 const TEXTO_LECTOR_USB_LARGO = "El código es demasiado largo. Inténtalo de nuevo.";
 const MS_REINTENTO_CAMARA = 1500;
+
+function actualizarEstadoLectorUsb(texto) {
+  const estado = document.getElementById("lector-usb-estado");
+  if (estado) estado.textContent = texto;
+}
+
+function crearCapturadorLectorUsb(alEscanear) {
+  if (!window.LectorUSB || typeof window.LectorUSB.crearCapturador !== "function") return null;
+  return window.LectorUSB.crearCapturador({
+    alEscanear,
+    alActividad: info => {
+      if (info && info.tipo === "overflow") actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LARGO);
+    },
+  });
+}
 const MS_ESPERA_STOP = 1000;
 const resultCard = document.getElementById("result");
 const resultBody = document.getElementById("result-body");

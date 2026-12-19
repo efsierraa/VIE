@@ -939,7 +939,7 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
 }
 .lector-usb p { margin: 0; }
 .lector-usb .lector-usb-titulo { font-size: 0.9rem; color: var(--verde-oscuro); }
-.lector-usb .hint { margin-top: 0.2rem; color: #37474f; }
+.lector-usb .hint { margin-top: 0.2rem; color: var(--gris-texto); }
 .lector-usb-intro { margin-top: 0; }
 .bloque-lector-entrega { margin-top: 0.9rem; }
 .entrega-resultado { margin: 0.8rem 0 0; }

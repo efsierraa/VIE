@@ -352,16 +352,18 @@ def test_porteria_usa_el_mismo_flujo_para_camara_y_lector_usb():
     assert "async function enviarCamara" not in porteria
     assert "async function submitScan" not in porteria
     assert "/api/scan/qr" in porteria
+    assert "LectorUSB.crearCapturador" in porteria
+    assert "function crearCapturadorLectorUsb" in porteria
 
     ingresos = (RAIZ / "app/static/js/guarda_ingresos.js").read_text(encoding="utf-8")
     assert "procesarCodigoPorteria" in ingresos
     assert "procesarLecturaLectorUsb" in ingresos
-    assert "LectorUSB.crearCapturador" in ingresos
+    assert "crearCapturadorLectorUsb" in ingresos
     assert "detenerCamaraVisitante" in ingresos
 
     paquetes = (RAIZ / "app/static/js/guarda_paquetes.js").read_text(encoding="utf-8")
     assert "activarDestinoLector" in paquetes
     assert "procesarLecturaLectorUsb" in paquetes
     assert "procesarCodigoEntrega" in paquetes
-    assert "LectorUSB.crearCapturador" in paquetes
+    assert "crearCapturadorLectorUsb" in paquetes
     assert "detenerCamaraPkg" in paquetes
