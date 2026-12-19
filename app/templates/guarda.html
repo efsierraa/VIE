@@ -5,28 +5,34 @@
 {% block content %}
 <h1>Portería</h1>
 <p id="aviso-camara" class="alert alerta" role="status" hidden></p>
-{# El módulo se carga al abrir la cámara o la configuración, no al entrar a la página. #}
-<p id="estado-restauracion" class="hint" role="status" aria-live="polite" data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}">Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.</p>
 <section class="card">
-  <div class="row mode-row">
-    <button id="mode-entrada" class="mode active" type="button">Entrada</button>
-    <button id="mode-salida" class="mode" type="button">Salida</button>
+  <div class="row mode-row" role="group" aria-label="Acción de la visita">
+    <button id="mode-entrada" class="mode active" type="button" aria-pressed="true">Entrada</button>
+    <button id="mode-salida" class="mode" type="button" aria-pressed="false">Salida</button>
   </div>
+  <div class="lector-usb">
+    <p class="lector-usb-titulo"><strong>Lector USB</strong> · método predeterminado</p>
+    <p id="lector-usb-estado" class="hint" role="status" aria-live="polite">Lector USB predeterminado · Destino: Entrada. Dispara sobre el código; si no responde, usa la cámara o escríbelo.</p>
+  </div>
+  <form id="token-form" class="form inline">
+    <label>Código del pase o del paquete
+      <input id="token-input" data-lector-usb placeholder='Ej: K7M2PA o pega el pase completo' required autocomplete="off">
+    </label>
+    <button type="submit">Validar</button>
+  </form>
+  <p class="hint">El lector USB lee pases de visita (entrada/salida) y códigos de reclamo de paquetes. Si tienes el pase completo, pégalo en el mismo campo.</p>
+  <div class="row acciones-bajo-formulario">
+    <button id="btn-cam" type="button" class="secundario" aria-controls="reader" aria-expanded="false">Iniciar cámara</button>
+  </div>
+  <p class="hint">La cámara es el respaldo. Reconoce códigos QR y de barras para visitas y paquetes.</p>
   <div class="camara-contenedor">
     <div id="reader" class="reader"></div>
     <button id="btn-detener-camara" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
     {{ zoom_camara() }}
   </div>
-  <div class="row">
-    <button id="btn-cam" type="button">Iniciar cámara</button>
-  </div>
-  <p class="hint">La cámara reconoce códigos QR y de barras para visitas (entrada/salida) y paquetes (sección Paquetes).</p>
-  <p class="hint">Si la cámara no está disponible, digita el código corto del pase o pega el código largo:</p>
-  <form id="token-form" class="form inline">
-    <input id="token-input" placeholder='Ej: K7M2PA o pega el pase completo' required autocomplete="off">
-    <button type="submit">Validar</button>
-  </form>
 </section>
+{# El módulo se carga al abrir la cámara o la configuración, no al entrar a la página. #}
+<p id="estado-restauracion" class="hint texto-sobre-fab" role="status" aria-live="polite" data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}">Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.</p>
 
 <section id="result" class="card hidden">
   <button type="button" class="cerrar-tarjeta" data-cerrar="result" data-recargar aria-label="Cerrar">✕</button>
@@ -174,5 +180,6 @@
 {% block scripts %}
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
 <script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
+<script src="{{ estatico('/static/js/lector_usb.js') }}" defer></script>
 <script src="{{ estatico('/static/js/guarda_ingresos.js') }}" defer></script>
 {% endblock %}

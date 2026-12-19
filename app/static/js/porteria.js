@@ -3,7 +3,36 @@
 // app.js, que base.html carga antes de este archivo en las dos páginas.
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MSG_RESPUESTA_INVALIDA = "Respuesta inválida del servidor";
+const TEXTOS_LECTOR_USB = Object.freeze({
+  entrada: "Lector USB predeterminado · Destino: Entrada. Dispara sobre el código; si no responde, usa la cámara o escríbelo.",
+  salida: "Lector USB predeterminado · Destino: Salida. Dispara sobre el código; si no responde, usa la cámara o escríbelo.",
+  guia: "Destino: Guía del paquete. Dispara el lector sobre la etiqueta o escríbela y pulsa Continuar.",
+  entrega: "Destino: Código de entrega. Dispara el lector sobre el código del residente o escríbelo y pulsa Buscar.",
+});
+const TEXTO_LECTOR_USB_PROCESANDO = "Código recibido. Procesando…";
+const TEXTO_LECTOR_USB_LISTO = "Lectura procesada. Puedes escanear el siguiente código.";
+const TEXTO_LECTOR_USB_OCUPADO = "Hay una lectura en curso. Espera el resultado.";
+const TEXTO_LECTOR_USB_RECHAZADO = "Lectura rechazada. Revisa el mensaje.";
+const TEXTO_LECTOR_USB_LARGO = "El código es demasiado largo. Inténtalo de nuevo.";
+const TEXTO_LECTOR_USB_GUIA_PREFIJO = "Guía leída: ";
+const TEXTO_LECTOR_USB_GUIA_ACCIONES = ". Elige Registrar paquete o Entregar paquete. Para el código de entrega, pulsa Código de entrega.";
+const TEXTO_LECTOR_USB_ENTREGA_REVISAR = "Destino: Código de entrega. Revisa el paquete y confirma la entrega.";
 const MS_REINTENTO_CAMARA = 1500;
+
+function actualizarEstadoLectorUsb(texto) {
+  const estado = document.getElementById("lector-usb-estado");
+  if (estado) estado.textContent = texto;
+}
+
+function crearCapturadorLectorUsb(alEscanear) {
+  if (!window.LectorUSB || typeof window.LectorUSB.crearCapturador !== "function") return null;
+  return window.LectorUSB.crearCapturador({
+    alEscanear,
+    alActividad: info => {
+      if (info && info.tipo === "overflow") actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LARGO);
+    },
+  });
+}
 const MS_ESPERA_STOP = 1000;
 const resultCard = document.getElementById("result");
 const resultBody = document.getElementById("result-body");
@@ -1511,7 +1540,10 @@ async function cerrarEscaner(scanner, {btnDetener, btnAbrir, contenedor} = {}) {
   if (contenedorZoom) ocultarZoomCamara(contenedorZoom);
   ocultarAvisoCamara();
   if (detener) detener.classList.add("hidden");
-  if (abrir) abrir.disabled = false;
+  if (abrir) {
+    abrir.disabled = false;
+    if (abrir.hasAttribute("aria-expanded")) abrir.setAttribute("aria-expanded", "false");
+  }
   if (!scanner) return;
   let detenido = false;
   let temporizador;
@@ -1556,70 +1588,63 @@ function guiarA(card, exito) {
   setTimeout(() => card.classList.remove("destello"), 1200);
 }
 
-async function submitScan(payload) {
-  let r;
-  let j;
+// La cámara y el lector USB no saben si el código es de visita o de paquete:
+// lo resuelve el servidor por la firma o por el código corto con timestamp.
+// true: acierto en pantalla; "terminal": repetir no cambia (4xx);
+// "reintentar": vale otro intento; "vacio": no llegó código;
+// "ocupado": ya hay otra lectura en curso.
+// procesandoCodigoPorteria es una exclusión global de la página: cámara,
+// formulario y lector USB compiten por el mismo endpoint /api/scan/qr.
+const ESTADOS_TERMINALES = new Set([400, 404, 410, 422, 429]);
+const MS_ESPERA_ESCANEO = 15000;
+let procesandoCodigoPorteria = false;
+async function procesarCodigoPorteria(texto) {
+  const raw = String(texto || "").trim();
+  if (!raw) return "vacio";
+  if (procesandoCodigoPorteria) return "ocupado";
+  procesandoCodigoPorteria = true;
   try {
-    r = await fetch("/api/scan", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...payload, action: mode})});
-  } catch (err) {
-    console.error("enviar escaneo:", err);
-    show('<p class="alert error">' + esc("Error de conexión") + '</p>');
-    return;
-  }
-  try {
-    j = await r.json();
-  } catch (err) {
-    console.error("respuesta inválida:", r.status, err);
-    show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-    return;
-  }
-  if (!j || typeof j !== "object" || Array.isArray(j)) {
-    console.error("cuerpo no objeto:", r.status, j);
-    show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-    return;
-  }
-  if (r.ok && j.ok) {
-    const v = j.visit;
-    if (!v) {
-      show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-      return;
-    }
-    const quien = v.visitor_nombres
-      ? 'Nombres: ' + esc(v.visitor_nombres) + ' · <strong>Apellidos: ' + esc(v.visitor_apellidos) + '</strong> (' + esc(v.visitor_role_label || v.visitor_role) + ')'
-      : '<strong>' + esc(v.visitor_name) + '</strong> (' + esc(v.visitor_role_label || v.visitor_role) + ')';
-    show('<p class="alert ok">' + esc(j.message) + '</p>' +
-      '<p>' + quien + '<br>' +
-      esc(v.subject) + '<br>Torre ' + esc(v.tower) + ' · Apto ' + esc(v.apartment) +
-      (v.id_number ? '<br>ID: ' + esc(v.id_number) : '') + '</p>');
-    recargarPorteria();
-  } else {
-    show('<p class="alert error">' + esc(mensajeError(j)) + '</p>');
+    return await ejecutarCodigoPorteria(raw);
+  } finally {
+    procesandoCodigoPorteria = false;
   }
 }
 
-// La cámara no sabe si el QR es de visita o de paquete: lo resuelve el servidor por la firma.
-// true: acierto en pantalla; "terminal": repetir no cambia; "reintentar": vale otro intento.
-const ESTADOS_TERMINALES = new Set([400, 404, 410, 422, 429]);
-async function enviarCamara(token) {
-  const esCodigo = esCodigoCortoEscaneado(token);
-  const cuerpo = esCodigo ? {code: token.toUpperCase(), action: mode} : {token, action: mode};
-  const tokenFirmado = esCodigo ? null : token;
+async function ejecutarCodigoPorteria(raw) {
+  const esCodigo = esCodigoCortoEscaneado(raw);
+  const cuerpo = esCodigo ? {code: raw.toUpperCase(), action: mode} : {token: raw, action: mode};
+  const tokenFirmado = esCodigo ? null : raw;
+  const control = typeof AbortController === "function" ? new AbortController() : null;
+  const limite = control ? setTimeout(() => control.abort(), MS_ESPERA_ESCANEO) : null;
+  const avisoRed = err => {
+    if (err && err.name === "AbortError") return "Tiempo de espera agotado. " + AVISO_SIN_CONEXION;
+    return AVISO_SIN_CONEXION;
+  };
   let r;
   let j;
   try {
-    r = await fetch("/api/scan/qr", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cuerpo)});
+    r = await fetch("/api/scan/qr", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(cuerpo),
+      ...(control ? {signal: control.signal} : {}),
+    });
   } catch (err) {
-    console.error("enviar cámara:", err);
-    show('<p class="alert error">' + esc("Error de conexión") + '</p>');
+    if (limite) clearTimeout(limite);
+    console.error("procesar código de portería:", err);
+    show('<p class="alert error">' + esc(avisoRed(err)) + '</p>');
     return "reintentar";
   }
   try {
     j = await r.json();
   } catch (err) {
+    if (limite) clearTimeout(limite);
     console.error("respuesta inválida:", r.status, err);
-    show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+    const texto = err && err.name === "AbortError" ? avisoRed(err) : MSG_RESPUESTA_INVALIDA;
+    show('<p class="alert error">' + esc(texto) + '</p>');
     return "reintentar";
   }
+  if (limite) clearTimeout(limite);
   if (!j || typeof j !== "object" || Array.isArray(j)) {
     console.error("cuerpo no objeto:", r.status, j);
     show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
@@ -1627,7 +1652,7 @@ async function enviarCamara(token) {
   }
   if (!r.ok || !j.ok) {
     show('<p class="alert error">' + esc(mensajeError(j)) + '</p>');
-    // 4xx es estable: repetir el mismo QR no cambia el resultado.
+    // 4xx es estable: repetir el mismo código no cambia el resultado.
     return ESTADOS_TERMINALES.has(r.status) ? "terminal" : "reintentar";
   }
   if (j.tipo === "paquete") {
