@@ -1,8 +1,20 @@
 import os
 
-# En local los tests usan SQLite; en CI se define VIE_DATABASE_URL para correr la
-# misma suite contra PostgreSQL.
-os.environ.setdefault("VIE_DATABASE_URL", "sqlite:///./test_vie.db")
+from sqlalchemy.engine import make_url
+
+# En local los tests usan SQLite. Para correr la misma suite contra otra base
+# (CI usa PostgreSQL) hay que definir explícitamente VIE_TEST_DATABASE_URL y el
+# nombre de la base debe contener "test": nunca se toma VIE_DATABASE_URL real.
+_url_pruebas = os.environ.get("VIE_TEST_DATABASE_URL")
+if _url_pruebas:
+    _nombre_base = make_url(_url_pruebas).database or ""
+    if "test" not in _nombre_base.lower():
+        raise RuntimeError(
+            "VIE_TEST_DATABASE_URL debe apuntar a una base de pruebas cuyo nombre contenga 'test'"
+        )
+    os.environ["VIE_DATABASE_URL"] = _url_pruebas
+else:
+    os.environ["VIE_DATABASE_URL"] = "sqlite:///./test_vie.db"
 os.environ["VIE_SECRET"] = "test-secret-vie"
 os.environ["VIE_RATE_LIMIT"] = "0"  # los tests hacen muchos intentos seguidos
 os.environ["VIE_ENFORCE_ADMIN_2FA"] = "0"  # los tests generales entran sin 2FA; test_2fa.py lo activa
@@ -49,7 +61,7 @@ def conjunto_test_id() -> int:
 
 @pytest.fixture(scope="session", autouse=True)
 def database():
-    if os.path.exists(DB_FILE):
+    if engine.dialect.name == "sqlite" and os.path.exists(DB_FILE):
         os.remove(DB_FILE)
     if engine.dialect.name != "sqlite":
         # En PostgreSQL no hay archivo que borrar: limpia el esquema para que
@@ -71,7 +83,7 @@ def database():
     db.close()
     yield
     engine.dispose()
-    if os.path.exists(DB_FILE):
+    if engine.dialect.name == "sqlite" and os.path.exists(DB_FILE):
         os.remove(DB_FILE)
 
 

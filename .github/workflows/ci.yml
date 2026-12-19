@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
+      # Contenedor efímero de CI: usuario y clave locales desechables, sin
+      # exposición fuera del runner.
       postgres:
         image: postgres:17
         env:
@@ -39,7 +41,7 @@ jobs:
         run: python -m pytest -q
       - name: Tests contra PostgreSQL
         env:
-          VIE_DATABASE_URL: postgresql+psycopg://vie:vie@localhost:5432/vie_test
+          VIE_TEST_DATABASE_URL: postgresql+psycopg://vie:vie@localhost:5432/vie_test
         run: python -m pytest -q
 
   pip-audit:
