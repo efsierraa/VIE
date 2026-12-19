@@ -55,6 +55,8 @@ async function detenerCamaraVisitante() {
 async function procesarLecturaLectorUsb(texto) {
   const limpio = String(texto || "").trim();
   if (!limpio || procesandoLectorUsb) return;
+  // Un lector 2D puede enviar el PDF417/QR de una cédula al campo de identificación enfocado.
+  if (window.Identificacion && Identificacion.recibirLectura(limpio)) return;
   const input = document.getElementById("token-input");
   procesandoLectorUsb = true;
   try {
@@ -228,6 +230,7 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
       '<p class="hint">El pase es válido por 1 hora: sirve para marcar la salida y, si nadie la marca, se marca sola al vencer. Para visitas más largas, un residente debe registrarlo.</p>' +
       '<div class="row">' + btnWa + '<a class="button" download="pase-vie-' + esc(v.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar código</a></div>');
     e.target.reset();
+    if (window.Identificacion) Identificacion.reiniciar(e.target);
     sincronizarRolVisitante(document.getElementById("rol-manual"), document.getElementById("rol-manual-otro-campo"));
     document.getElementById("btn-wa-manual").addEventListener("click", () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png"));
   } else {
@@ -283,7 +286,16 @@ if (editCard && editForm) {
     document.getElementById("edit-v-nombres").value = btn.dataset.nombres || "";
     document.getElementById("edit-v-apellidos").value = btn.dataset.apellidos || "";
     document.getElementById("edit-v-asunto").value = btn.dataset.asunto || "";
-    document.getElementById("edit-v-id").value = btn.dataset.idnum || "";
+    if (window.Identificacion) {
+      Identificacion.establecer(editForm, {
+        tipo: btn.dataset.idtipo || "CC",
+        numero: btn.dataset.idnum || "",
+        metodo: btn.dataset.idmetodo || "",
+        firma: btn.dataset.idfirma || "",
+      });
+    } else {
+      document.getElementById("edit-v-id").value = btn.dataset.idnum || "";
+    }
     const editCel = document.getElementById("edit-v-cel");
     editCel.value = btn.dataset.cel || "";
     editCel.required = ["pendiente", "dentro"].includes(btn.dataset.estado || "pendiente");
@@ -299,6 +311,8 @@ if (editCard && editForm) {
   }));
   editForm.addEventListener("submit", async e => {
     e.preventDefault();
+    const docEdit = Identificacion.leer(editForm);
+    if (!docEdit) return;
     let r;
     let j;
     try {
@@ -306,7 +320,10 @@ if (editCard && editForm) {
         visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
         visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
         subject: document.getElementById("edit-v-asunto").value,
-        id_number: document.getElementById("edit-v-id").value,
+        id_number: docEdit.numero,
+        id_tipo: docEdit.tipo,
+        id_metodo: docEdit.metodo,
+        id_firma: docEdit.firma,
         visitor_celular: document.getElementById("edit-v-cel").value,
         visitor_role: document.getElementById("edit-v-rol").value,
         visitor_role_otro: document.getElementById("edit-v-rol-otro").value,

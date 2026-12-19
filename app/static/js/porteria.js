@@ -1683,7 +1683,7 @@ async function ejecutarCodigoPorteria(raw) {
     show('<p class="alert ok">' + esc(j.message) + '</p>' +
       '<p>' + quien + '<br>' +
       esc(v.subject) + '<br>Torre ' + esc(v.tower) + ' · Apto ' + esc(v.apartment) +
-      (v.id_number ? '<br>ID: ' + esc(v.id_number) : '') + '</p>');
+      (v.id_number ? '<br>ID: ' + esc(etiquetaTipoDocumento(v.id_tipo)) + ' ' + esc(v.id_number) : '') + '</p>');
     recargarPorteria();
   }
   return true;
@@ -1704,7 +1704,7 @@ let dialogoEntregaSinQr = null;
 let resolverEntregaSinQr = null;
 let focoAntesEntregaSinQr = null;
 const TEXTO_ENTREGA_SIN_QR = "Esta entrega no tiene evidencia verificable. Queda registrada como alternativa y no exonera igual en una disputa. ¿Aceptas entregar sin QR?";
-const TEXTO_TERCERO_CON_QR = "El QR de un paquete registrado manualmente es una alternativa, no una entrega segura: no exonera al celador. Coteja la cédula con la persona y confirma la entrega.";
+const TEXTO_TERCERO_CON_QR = "El QR de un paquete registrado manualmente es una alternativa, no una entrega segura: no exonera al celador. Coteja el documento de identidad con la persona y confirma la entrega.";
 const TITULO_ENTREGA_SIN_QR = "Entrega sin QR";
 const TITULO_TERCERO_CON_QR = "Entrega con QR de no registrado";
 
@@ -1905,7 +1905,21 @@ function renderPaquete(j, box, token) {
   );
 }
 
+function etiquetaTipoDocumento(tipo) {
+  if (tipo === "CE") return "C.E.";
+  if (tipo === "PAS") return "Pasaporte";
+  return "C.C.";
+}
+
+function textoMetodoDocumento(metodo) {
+  if (metodo === "pdf417") return "código de la cédula";
+  if (metodo === "qr") return "QR como evidencia";
+  if (metodo === "mrz") return "franja del documento";
+  return "digitado a mano";
+}
+
 function renderTercero(p, box, token) {
+  if (window.Identificacion) Identificacion.destruir(box);
   const quien = p.tercero_nombres
     ? 'Nombres: ' + esc(p.tercero_nombres) + ' · <strong>Apellidos: ' + esc(p.tercero_apellidos) + '</strong>'
     : '<strong>' + esc(p.nombre_tercero) + '</strong>';
@@ -1915,26 +1929,63 @@ function renderTercero(p, box, token) {
     '</button>' +
     '<p>' + quien +
     (p.description ? '<br>' + esc(p.description) : '') + '</p>' +
-    (token ? '<p class="hint">QR de paquete registrado manualmente: alternativa, no entrega segura. Coteja la cédula.</p>' : '') +
-    '<div class="form">' +
-    '<label>Cédula de quien reclama (se cotejan nombres y apellidos con la cédula física)' +
-    '<input id="tercero-cedula" maxlength="30" inputmode="numeric" autocomplete="off"></label>' +
-    '</div>' +
+    (token ? '<p class="hint">QR de paquete registrado manualmente: alternativa, no entrega segura. Coteja el documento.</p>' : '') +
+    '<div data-id-tercero></div>' +
     '<button id="btn-entregar" type="button">Marcar entregado</button>';
-  const cedulaInput = box.querySelector("#tercero-cedula");
+  const contenedorId = box.querySelector("[data-id-tercero]");
   const botonEntregar = box.querySelector("#btn-entregar");
-  if (!cedulaInput || !botonEntregar) return;
+  if (!contenedorId || !botonEntregar) return;
+  if (window.Identificacion) {
+    Identificacion.montar(contenedorId, {
+      campos: {numero: "cedula", tipo: "tipo_documento", metodo: "metodo_documento", firma: "firma_documento"},
+      etiqueta: "Documento de quien reclama",
+      obligatorio: true,
+      numeroId: "tercero-cedula",
+      compararCon: {
+        nombres: p.tercero_nombres || p.nombre_tercero || "",
+        apellidos: p.tercero_apellidos || "",
+      },
+    });
+  } else {
+    contenedorId.innerHTML = '<div class="form"><label>Documento de quien reclama' +
+      '<input id="tercero-cedula" maxlength="30" autocomplete="off"></label></div>';
+  }
   botonEntregar.addEventListener("click", async () => {
-    const cedula = cedulaInput.value.trim();
-    if (!cedula) { alert("Digita el número de cédula de quien reclama"); return; }
-    const mensaje = token ? TEXTO_TERCERO_CON_QR : undefined;
-    const titulo = token ? TITULO_TERCERO_CON_QR : undefined;
+    const doc = window.Identificacion
+      ? Identificacion.leer(box)
+      : {tipo: "CC", numero: (box.querySelector("#tercero-cedula") || {}).value || "", metodo: "", firma: ""};
+    const numero = String((doc && doc.numero) || "").trim();
+    if (!numero) {
+      if (window.Identificacion) Identificacion.marcarError(box, "Escribe o escanea el número del documento de quien reclama.");
+      else alert("Digita o escanea el número del documento de quien reclama");
+      return;
+    }
+    const porCodigo = Boolean(doc.metodo && doc.metodo !== "manual");
+    let mensaje = token ? TEXTO_TERCERO_CON_QR : undefined;
+    let titulo = token ? TITULO_TERCERO_CON_QR : undefined;
+    if (!token) {
+      if (porCodigo) {
+        titulo = "Entrega con documento (alternativa)";
+        mensaje = "Documento recibido por " + textoMetodoDocumento(doc.metodo) + ": " +
+          etiquetaTipoDocumento(doc.tipo) + " " + numero + " (firma guardada como evidencia). " +
+          "La entrega de un no registrado sigue siendo una alternativa y no exonera como el QR de un residente. ¿Confirmas la entrega?";
+      } else {
+        titulo = TITULO_ENTREGA_SIN_QR;
+        mensaje = "El documento se digitó a mano, sin evidencia de código escaneado. Esta entrega queda como alternativa y no exonera igual en una disputa. ¿Aceptas entregar sin QR?";
+      }
+    }
     if (!(await confirmarEntregaSinQr(mensaje, titulo))) return;
     await enviarEntrega(
       p.uuid,
       box,
-      {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({cedula, token})},
-      "Paquete entregado. Cédula registrada como evidencia."
+      {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
+        cedula: numero,
+        tipo_documento: doc.tipo,
+        metodo_documento: doc.metodo,
+        firma_documento: doc.firma,
+        token,
+      })},
+      "Paquete entregado. Documento registrado como evidencia."
     );
   });
 }

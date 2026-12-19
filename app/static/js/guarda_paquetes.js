@@ -400,7 +400,10 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false}
     return true;  // los callbacks en vuelo no repiten scroll ni foco
   }
   const box = document.getElementById("pkg-entrega");
-  if (box) box.innerHTML = "";  // el resultado anterior era de otra guía
+  if (box) {
+    if (window.Identificacion) Identificacion.destruir(box);
+    box.innerHTML = "";  // el resultado anterior era de otra guía
+  }
   escanerAcciones.classList.remove("hidden");
   if (escanerGuiaTexto) escanerGuiaTexto.textContent = guia;
   escanerAcciones.dataset.guia = guia;
@@ -774,6 +777,7 @@ async function consultarPaquete(payload) {
 
 // Pinta el resultado de una consulta en la caja de entrega; devuelve el estado.
 function mostrarConsulta(consulta, box, token) {
+  if (window.Identificacion) Identificacion.destruir(box);
   if (consulta.estado !== "ok") {
     box.innerHTML = '<p class="alert error">' + esc(consulta.mensaje) + '</p>';
     return consulta.estado;
@@ -817,6 +821,7 @@ async function irAEntregar() {
     if (turno !== turnoConsultaEntrega) return;  // otra acción tomó el control mientras esperaba
     if (!escanerAcciones || String(escanerAcciones.dataset.guia ?? "") !== guia) return;  // la guía mostrada ya no es esta
     limpiarMensajeEscaner();  // el aviso anterior solo se retira cuando la respuesta es la vigente
+    if (window.Identificacion) Identificacion.destruir(box);
     box.innerHTML = "";  // recién cuando la respuesta es la vigente se toca la caja compartida
     if (consulta.estado === "ok") {
       // La guía no trae el token del reclamo firmado; el paquete de tercero se
@@ -842,7 +847,7 @@ async function irAEntregar() {
 // Lleva el foco a la acción siguiente una vez que el resultado ya está en el DOM
 function enfocarSiguienteEntrega() {
   const box = document.getElementById("pkg-entrega");
-  const destino = box && (box.querySelector("#tercero-cedula") || box.querySelector("#btn-entregar"));
+  const destino = box && (box.querySelector("[data-id-escanear]:not([hidden])") || box.querySelector("#tercero-cedula") || box.querySelector("#btn-entregar"));
   if (!destino) return;
   requestAnimationFrame(() => {
     const activo = document.activeElement;
@@ -1052,6 +1057,8 @@ if (pkgPaseCard) {
 async function procesarLecturaLectorUsb(texto) {
   const limpio = String(texto || "").trim();
   if (!limpio || procesandoLectorUsb) return;
+  // Un lector 2D puede enviar el PDF417/QR de una cédula al campo de identificación enfocado.
+  if (window.Identificacion && Identificacion.recibirLectura(limpio)) return;
   procesandoLectorUsb = true;
   try {
     if (destinoLector === "guia") {

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_zoom_camara.html" import zoom_camara %}
 {% from "_rol_visitante.html" import campo_rol_visitante %}
+{% from "_identificacion.html" import campo_identificacion %}
 {% block title %}Ingresos — Portería — VIE{% endblock %}
 {% block content %}
 <h1>Portería</h1>
@@ -80,11 +81,11 @@
   <summary>Entrada manual (genera un pase de 1 hora para el visitante)</summary>
   <form id="manual-form" class="form">
     <div class="row">
-      <label>Nombres <input name="visitor_nombres" required maxlength="80"></label>
-      <label>Apellidos <input name="visitor_apellidos" required maxlength="80"></label>
+      <label>Nombres <input id="manual-nombres" name="visitor_nombres" required maxlength="80"></label>
+      <label>Apellidos <input id="manual-apellidos" name="visitor_apellidos" required maxlength="80"></label>
     </div>
     <label>Asunto <input name="subject" required></label>
-    <label>Identificación (opcional) <input name="id_number"></label>
+    {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta="Identificación", nombres_id="manual-nombres", apellidos_id="manual-apellidos") }}
     <label>Celular del visitante (WhatsApp)
       <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ej: 300 123 4567" aria-describedby="guarda-celular-ayuda">
       <span class="campo-ayuda" id="guarda-celular-ayuda">Obligatorio para enviar el pase; debe ser un móvil con WhatsApp.</span>
@@ -116,7 +117,7 @@
       <td>{{ v.exit_at|dt }}{% if v.salida_auto %}<br><small class="auto">salida automática</small>{% endif %}</td>
       <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>
       <td>{{ names.get(v.entry_guard_id, "—") }}</td>
-      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">Ver código</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">Ver código</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-idtipo="{{ v.id_tipo or 'CC' }}" data-idmetodo="{{ v.id_metodo or '' }}" data-idfirma="{{ v.id_firma or '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -143,7 +144,7 @@
       <label>Apellidos <input id="edit-v-apellidos" required maxlength="80"></label>
     </div>
     <label>Asunto <input id="edit-v-asunto" required maxlength="120"></label>
-    <label>Identificación (opcional) <input id="edit-v-id" maxlength="30"></label>
+    {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta="Identificación", numero_id="edit-v-id", nombres_id="edit-v-nombres", apellidos_id="edit-v-apellidos") }}
     <label>Celular del visitante (WhatsApp)
       <input id="edit-v-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required aria-describedby="edit-v-cel-ayuda">
       <span class="campo-ayuda" id="edit-v-cel-ayuda">Obligatorio mientras la visita esté activa; debe ser un móvil con WhatsApp.</span>
@@ -179,6 +180,7 @@
 
 {% block scripts %}
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
+<script src="{{ estatico('/static/js/identificacion.js') }}" defer></script>
 <script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
 <script src="{{ estatico('/static/js/lector_usb.js') }}" defer></script>
 <script src="{{ estatico('/static/js/guarda_ingresos.js') }}" defer></script>

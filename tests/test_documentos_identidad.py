@@ -465,3 +465,164 @@ def test_mrz_td1_con_texto_alrededor():
     datos = parse_mrz(texto)
     assert datos and datos["numero"] == "1234567890"
     assert datos["nombres"] == "LAURA"
+
+
+def test_qr_que_empieza_con_letras_de_mrz_se_toma_como_qr():
+    texto = "CEDULA-QR-EVIDENCIA-" + "A1b2C3d4" * 5
+    datos = analizar_codigo("CC", texto)
+    assert datos["formato"] == "qr"
+    assert datos["numero"] is None
+
+
+def test_editar_visita_con_payload_del_cliente_conserva_evidencia(client):
+    """El cliente manda tipo, número, método y firma aunque no toque la identificación."""
+    login(client, "guarda1")
+    analizado = analizar_codigo("CC", _pdf417_texto())
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Payload",
+            "visitor_apellidos": "Cliente",
+            "subject": "antes",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1150940755",
+            "id_tipo": "CC",
+            "id_metodo": "pdf417",
+            "id_firma": analizado["firma"],
+        },
+    )
+    v = r.json()["visit"]
+    r = client.patch(
+        f"/api/visits/{v['uuid']}/editar",
+        json={
+            "visitor_nombres": "Payload",
+            "visitor_apellidos": "Cliente",
+            "subject": "después",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1150940755",
+            "id_tipo": "CC",
+            "id_metodo": "pdf417",
+            "id_firma": analizado["firma"],
+        },
+    )
+    assert r.status_code == 200, r.text
+    editada = r.json()["visit"]
+    assert editada["id_metodo"] == "pdf417"
+    from app.database import SessionLocal
+    from app.models import Visit
+
+    with SessionLocal() as db:
+        fila = db.query(Visit).filter(Visit.uuid == v["uuid"]).first()
+        assert fila.id_metodo == "pdf417"
+        assert fila.id_firma == analizado["firma"]
+        assert fila.id_tipo == "CC"
+
+
+def test_cambiar_tipo_en_edicion_descarta_la_firma(client):
+    login(client, "guarda1")
+    analizado = analizar_codigo("CC", _pdf417_texto())
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Cambio",
+            "visitor_apellidos": "Tipo",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1150940755",
+            "id_tipo": "CC",
+            "id_metodo": "pdf417",
+            "id_firma": analizado["firma"],
+        },
+    )
+    v = r.json()["visit"]
+    r = client.patch(
+        f"/api/visits/{v['uuid']}/editar",
+        json={
+            "visitor_nombres": "Cambio",
+            "visitor_apellidos": "Tipo",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1150940755",
+            "id_tipo": "PAS",
+            "id_metodo": "",
+            "id_firma": "",
+        },
+    )
+    assert r.status_code == 200, r.text
+    editada = r.json()["visit"]
+    assert editada["id_tipo"] == "PAS"
+    assert editada["id_metodo"] == "manual"
+
+
+def test_export_excel_incluye_tipo_y_metodo_del_documento(client):
+    import io
+
+    import openpyxl
+
+    FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    login(client, "guarda1")
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "QA",
+            "visitor_apellidos": "Export Doc",
+            "subject": "export",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "AB12345",
+            "id_tipo": "CE",
+        },
+    )
+    assert r.status_code == 200, r.text
+    r = client.post(
+        "/api/packages/manual",
+        json={
+            "nombres": "QA",
+            "apellidos": "Paquete Export",
+            "tower": "4",
+            "apartment": "1005",
+            "celular": "311 222 3344",
+            "description": "QA export doc",
+            "photo_b64": FOTO,
+        },
+    )
+    pkg = r.json()["package"]
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/entregar",
+        json={"cedula": "AB12345", "tipo_documento": "CE"},
+    )
+    assert r.status_code == 200, r.text
+
+    login(client, "admin1")
+    r = client.get("/admin/exportar?ingresos=1&paquetes=1&desde=2020-01-01&hasta=2040-12-31")
+    assert r.status_code == 200, r.text
+    wb = openpyxl.load_workbook(io.BytesIO(r.content))
+    hoja = wb["Ingresos"]
+    encabezados = [c.value for c in hoja[1]]
+    tipo_col = encabezados.index("Tipo de documento")
+    metodo_col = encabezados.index("Método de identificación")
+    fila = next(f for f in hoja.iter_rows(min_row=2, values_only=True) if f[2] == "QA Export Doc")
+    assert fila[tipo_col] == "Cédula de extranjería"
+    assert fila[metodo_col] == "manual"
+
+    hoja = wb["Paquetes"]
+    encabezados = [c.value for c in hoja[1]]
+    tipo_col = encabezados.index("Tipo de documento")
+    metodo_col = encabezados.index("Método de identificación")
+    fila = next(f for f in hoja.iter_rows(min_row=2, values_only=True) if f[7] == "QA export doc")
+    assert fila[tipo_col] == "Cédula de extranjería"
+    assert fila[metodo_col] == "manual"

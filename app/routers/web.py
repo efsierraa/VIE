@@ -40,7 +40,7 @@ from app.auth import (
 )
 from app.contactos import celular_para_whatsapp
 from app.database import get_db
-from app.documentos import etiqueta_documento, etiqueta_metodo, etiqueta_tipo
+from app.documentos import etiqueta_documento, etiqueta_metodo, etiqueta_tipo, nombre_tipo
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
     CODIGO_PLATAFORMA,
@@ -1656,7 +1656,7 @@ def exportar_visitas(
                     dur,
                     names.get(v.entry_guard_id, ""),
                     "sí" if v.manual else "no",
-                    etiqueta_tipo(v.id_tipo) if v.id_number else "",
+                    nombre_tipo(v.id_tipo) if v.id_number else "",
                     etiqueta_metodo(v.id_metodo),
                 ]
             )
@@ -1790,7 +1790,7 @@ def _hoja_paquetes(wb, pkgs, usuarios):
                 confirmado.strftime("%d/%m/%Y %H:%M") if confirmado else "",
                 usuarios[p.delivered_by].nombre_completo if p.delivered_by and p.delivered_by in usuarios else "",
                 metodo_entrega,
-                etiqueta_tipo(p.tipo_doc_tercero) if p.cedula_tercero else "",
+                nombre_tipo(p.tipo_doc_tercero) if p.cedula_tercero else "",
                 etiqueta_metodo(p.metodo_doc_tercero),
             ]
         )

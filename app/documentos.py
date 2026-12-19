@@ -68,6 +68,11 @@ def etiqueta_tipo(tipo: str | None) -> str:
     return ETIQUETAS_DOCUMENTO.get((tipo or TIPO_DEFECTO).strip().upper(), ETIQUETAS_DOCUMENTO[TIPO_DEFECTO])
 
 
+def nombre_tipo(tipo: str | None) -> str:
+    """Nombre completo del tipo para el Excel y textos largos."""
+    return TIPOS_DOCUMENTO.get((tipo or TIPO_DEFECTO).strip().upper(), TIPOS_DOCUMENTO[TIPO_DEFECTO])
+
+
 def etiqueta_documento(tipo: str | None, numero: str | None) -> str:
     """Texto para tablas y registros: «C.C. 1020304050», «Pasaporte AB123456»."""
     valor = (numero or "").strip()
@@ -519,7 +524,11 @@ def parse_mrz(texto: str) -> dict | None:
 
 def _parece_mrz(texto: str) -> bool:
     compacto = re.sub(r"[^A-Z0-9<]", "", texto.upper())
-    return "<<" in compacto or bool(re.search(r"(?:^|[\r\n])[IPAC][A-Z<][A-Z]{3}", texto.upper()))
+    if "<<" in compacto:
+        return True
+    # Un texto cualquiera que empiece por dos letras y un país (por ejemplo
+    # «CEDULA-QR-…») no es una MRZ: se exige el prefijo de documento y largo.
+    return len(compacto) >= 60 and bool(re.match(r"^(?:ID|I<|IC|AC|P<)[A-Z]{3}", compacto))
 
 
 def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
@@ -553,7 +562,7 @@ def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
             "mensaje": "Cédula amarilla leída por PDF417.",
         }
     if "PubDSK_" in raw:
-        raise DocumentoInvalido("No se pudo interpretar el PDF417 de la cédula; vuelve a escanearlo o digita el número")
+        raise DocumentoInvalido("No se pudo interpretar el código de la cédula; vuelve a escanearlo o digita el número")
 
     mrz = parse_mrz(raw)
     if mrz:
@@ -571,7 +580,7 @@ def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
             "mensaje": "Zona MRZ leída.",
         }
     if _parece_mrz(raw):
-        raise DocumentoInvalido("La zona MRZ no es válida: revisa que se haya leído completa")
+        raise DocumentoInvalido("La franja de lectura del documento no es válida: revisa que se haya leído completa")
 
     if tipo == "PAS":
         raise DocumentoInvalido("El pasaporte no tiene un código legible desde la app; digita su número")
@@ -587,7 +596,7 @@ def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
         "nombre_completo": None,
         "fecha_nacimiento": None,
         "firma": firma,
-        "mensaje": "QR recibido como firma. Escribe el número que aparece en el documento.",
+        "mensaje": "QR recibido como firma interna (evidencia; la app no lo valida con la Registraduría). Escribe el número que aparece en el documento.",
     }
 
 

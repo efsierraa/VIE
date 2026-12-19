@@ -1,0 +1,18 @@
+{# Contenedor del campo de identificación. identificacion.js construye los
+   controles (tipo de documento, número, modo y cámara) y conserva estos
+   nombres de campo para que el formulario los envíe igual que antes.
+   Parámetros: nombres de los campos ocultos/visibles y ayudas opcionales. #}
+{% macro campo_identificacion(numero, tipo, metodo, firma, numero_id="", etiqueta="Identificación", obligatorio=False, con_escaneo=True, nombres_id="", apellidos_id="", ayuda="") -%}
+<div class="campo-id" data-identificacion
+     data-campo-numero="{{ numero }}"
+     data-campo-tipo="{{ tipo }}"
+     data-campo-metodo="{{ metodo }}"
+     data-campo-firma="{{ firma }}"
+     data-etiqueta="{{ etiqueta }}"
+     data-obligatorio="{{ '1' if obligatorio else '0' }}"
+     data-con-escaneo="{{ '1' if con_escaneo else '0' }}"
+     {% if numero_id %}data-numero-id="{{ numero_id }}"{% endif %}
+     {% if nombres_id %}data-nombres-id="{{ nombres_id }}"{% endif %}
+     {% if apellidos_id %}data-apellidos-id="{{ apellidos_id }}"{% endif %}
+     {% if ayuda %}data-ayuda="{{ ayuda }}"{% endif %}></div>
+{%- endmacro %}
