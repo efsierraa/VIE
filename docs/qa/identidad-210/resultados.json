@@ -23,7 +23,7 @@
       "preview": true,
       "src": "data:image/jpeg;base64,",
       "hiddenLen": 23503,
-      "estado": "Foto de soporte lista. Se guardará cifrada 12 meses; solo la ven guarda y administración.",
+      "estado": "Foto de soporte lista para guardar. Se guardará cifrada 12 meses; solo la ven guarda y administración.",
       "altoBoton": 44,
       "overflow": 0,
       "evidencia": true,
@@ -33,10 +33,10 @@
       "scanHidden": true,
       "fotoTexto": "Tomar foto del pasaporte"
     },
-    "pasaporte_envio": "✕ Entrada manual registrada. Entrega el pase al visitante:Código para portería: U4WX6BEl pase es válido por 1 hora: sirve para marcar la salida y, si nadie la marca, se marca sola al vencer. Para visi",
+    "pasaporte_envio": "✕ Entrada manual registrada. Entrega el pase al visitante:Código para portería: MCJ4KSEl pase es válido por 1 hora: sirve para marcar la salida y, si nadie la marca, se marca sola al vencer. Para visi",
     "visita_pasaporte_fila": {
       "fila": true,
-      "href": "/api/visits/976a8a72-66c0-4d26-8924-dcc4c240cdb7/documento-foto",
+      "href": "/api/visits/4c78a43e-fd3f-4deb-a3d9-cb6c1df1c893/documento-foto",
       "chip": true,
       "dataUri": false
     },
@@ -45,7 +45,7 @@
     "dialogo_paquete_foto": "Documento recibido con foto de soporte: C.C. 1020304050. La foto queda cifrada 12 meses y solo la ven guarda y administración. La entrega de un no registrado sigue siendo una alternativa y no exonera como el QR de un residente. ¿Confirmas la entrega?",
     "paquete_foto_fila": {
       "fila": true,
-      "href": "/api/packages/c588e6f2-32ce-439c-b601-09e46ebc6261/documento-foto",
+      "href": "/api/packages/c89638ba-54ac-4c43-98da-c2437fa84d46/documento-foto",
       "chip": true,
       "dataUri": false
     },
