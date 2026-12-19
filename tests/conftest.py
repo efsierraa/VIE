@@ -1,6 +1,8 @@
 import os
 
-os.environ["VIE_DATABASE_URL"] = "sqlite:///./test_vie.db"
+# En local los tests usan SQLite; en CI se define VIE_DATABASE_URL para correr la
+# misma suite contra PostgreSQL.
+os.environ.setdefault("VIE_DATABASE_URL", "sqlite:///./test_vie.db")
 os.environ["VIE_SECRET"] = "test-secret-vie"
 os.environ["VIE_RATE_LIMIT"] = "0"  # los tests hacen muchos intentos seguidos
 os.environ["VIE_ENFORCE_ADMIN_2FA"] = "0"  # los tests generales entran sin 2FA; test_2fa.py lo activa

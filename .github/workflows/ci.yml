@@ -13,6 +13,20 @@ concurrency:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: vie
+          POSTGRES_PASSWORD: vie
+          POSTGRES_DB: vie_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vie -d vie_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
@@ -20,7 +34,12 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python -m pytest -q
+      - name: Tests contra SQLite
+        run: python -m pytest -q
+      - name: Tests contra PostgreSQL
+        env:
+          VIE_DATABASE_URL: postgresql+psycopg://vie:vie@localhost:5432/vie_test
+        run: python -m pytest -q
 
   pip-audit:
     runs-on: ubuntu-latest

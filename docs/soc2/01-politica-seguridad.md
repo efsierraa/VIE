@@ -2,7 +2,7 @@
 
 Operador: la administración del conjunto. VIE es la herramienta.
 
-1. Solo `main` en producción. Cambios por PR con CI verde (pytest + pip-audit informativo).
+1. Solo `main` en producción. Cambios por PR con CI verde y checks requeridos (pytest en SQLite y PostgreSQL + pip-audit bloqueante).
 2. Secretos solo en variables de entorno (`VIE_SECRET`, `VIE_DATABASE_URL`). Nunca en el repo ni en respaldos subidos a Git.
 3. Acceso mínimo por rol: residente ve lo suyo, guarda opera portería, admin gestiona. Sin IDOR.
 4. Admin exige 2FA TOTP. Sin excepciones en producción.
