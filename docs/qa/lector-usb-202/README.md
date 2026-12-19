@@ -21,9 +21,9 @@ WebHID ni por una API de dispositivos de entrada. Por eso la interfaz nunca dice
 
 ```mermaid
 flowchart TD
-  L[Lector USB escribe código + Enter/Tab] --> D{¿Hay un diálogo modal abierto?}
+  L[Lector USB escribe código + Enter/Tab o pausa en campo de escaneo] --> D{¿Hay un diálogo modal abierto?}
   D -->|sí| I[Ignorar la ráfaga]
-  D -->|no| R{¿Ráfaga rápida de 4+ caracteres?}
+  D -->|no| R{¿Ráfaga rápida de 6+ caracteres?}
   R -->|no| T[Teclado normal]
   R -->|sí| P[Evitar Enter/Tab nativo y despachar]
   P --> G{¿Página?}

@@ -1561,7 +1561,9 @@ function guiarA(card, exito) {
 
 // La cámara y el lector USB no saben si el código es de visita o de paquete:
 // lo resuelve el servidor por la firma o por el código corto con timestamp.
-// true: acierto en pantalla; "terminal": repetir no cambia; "reintentar": vale otro intento.
+// true: acierto en pantalla; "terminal": repetir no cambia (4xx);
+// "reintentar": vale otro intento; "vacio": no llegó código;
+// "ocupado": ya hay otra lectura en curso.
 const ESTADOS_TERMINALES = new Set([400, 404, 410, 422, 429]);
 let procesandoCodigoPorteria = false;
 async function procesarCodigoPorteria(texto) {

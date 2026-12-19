@@ -5,12 +5,14 @@ let procesandoCamara = false;
 let reintentoCamara = null;
 let tokenFallido = null;
 let procesandoLectorUsb = false;
+let capturadorLectorUsb = null;
 
 const estadoLectorUsb = document.getElementById("lector-usb-estado");
 const TEXTO_LECTOR_USB_ENTRADA = "Lector USB predeterminado · Destino: Entrada. Dispara sobre el código; si no responde, usa la cámara o escríbelo.";
 const TEXTO_LECTOR_USB_SALIDA = "Lector USB predeterminado · Destino: Salida. Dispara sobre el código; si no responde, usa la cámara o escríbelo.";
 const TEXTO_LECTOR_USB_PROCESANDO = "Código recibido. Procesando…";
 const TEXTO_LECTOR_USB_LISTO = "Lectura procesada. Puedes escanear el siguiente código.";
+const TEXTO_LECTOR_USB_OCUPADO = "Hay una lectura en curso. Espera el resultado.";
 
 function textoLectorUsb() {
   return mode === "entrada" ? TEXTO_LECTOR_USB_ENTRADA : TEXTO_LECTOR_USB_SALIDA;
@@ -74,6 +76,8 @@ function procesarLecturaLectorUsb(texto) {
       if (resultado === true) {
         if (input) input.value = "";
         actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LISTO);
+      } else if (resultado === "ocupado") {
+        actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_OCUPADO);
       } else {
         actualizarEstadoLectorUsb(textoLectorUsb());
       }
@@ -85,9 +89,11 @@ function procesarLecturaLectorUsb(texto) {
 
 document.getElementById("token-form").addEventListener("submit", async e => {
   e.preventDefault();
+  if (procesandoLectorUsb) return;
   const input = document.getElementById("token-input");
   const raw = input.value.trim();
   if (!raw) return;
+  procesandoLectorUsb = true;
   actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_PROCESANDO);
   let resultado = "reintentar";
   try {
@@ -95,10 +101,14 @@ document.getElementById("token-form").addEventListener("submit", async e => {
   } catch (err) {
     console.error("procesar código de pase:", err);
     show('<p class="alert error">No se pudo procesar el código. Intenta de nuevo.</p>');
+  } finally {
+    procesandoLectorUsb = false;
   }
   if (resultado === true) {
     input.value = "";
     actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LISTO);
+  } else if (resultado === "ocupado") {
+    actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_OCUPADO);
   } else {
     actualizarEstadoLectorUsb(textoLectorUsb());
   }
@@ -313,12 +323,13 @@ if (editCard && editForm) {
 setMode("entrada");
 if (window.LectorUSB && typeof window.LectorUSB.crearCapturador === "function") {
   try {
-    window.LectorUSB.crearCapturador({alEscanear: procesarLecturaLectorUsb});
+    if (capturadorLectorUsb) capturadorLectorUsb.destruir();
+    capturadorLectorUsb = window.LectorUSB.crearCapturador({alEscanear: procesarLecturaLectorUsb});
   } catch (err) {
     console.error("iniciar lector USB:", err);
   }
   const tokenInput = document.getElementById("token-input");
-  if (tokenInput && window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
+  if (tokenInput && typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches) {
     tokenInput.focus({preventScroll: true});
   }
 }

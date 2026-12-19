@@ -193,7 +193,7 @@ const resultados = {};
   doc.activeElement = select;
   LectorUSB.crearCapturador({documento: doc, alEscanear: () => {}});
   ahora += 1000;
-  escribir(doc, "ABCD");
+  escribir(doc, "ABCDEF");
   resultados.select = {valor: select.value, cambios};
 }
 
@@ -235,6 +235,7 @@ const resultados = {};
 // 7. Lector configurado sin sufijo: entrega tras 120 ms de silencio.
 {
   const doc = crearDocumento();
+  doc.activeElement = {matches(selector) { return selector === "[data-lector-usb]"; }};
   const lecturas = [];
   LectorUSB.crearCapturador({documento: doc, alEscanear: texto => lecturas.push(texto)});
   ahora += 1000;

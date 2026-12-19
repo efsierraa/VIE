@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const MIN_LECTURA = 4;
+  const MIN_LECTURA = 6;
   const MAX_LECTURA = 512;
   const MS_HUECO_MAX = 90;
   const MS_PROMEDIO_MAX = 50;
@@ -23,6 +23,8 @@
     return typeof e.key === "string" && e.key.length === 1;
   }
 
+  // Los diálogos propios del proyecto son <dialog open>. confirm()/alert nativos
+  // bloquean el hilo de la página y no se pueden detectar desde JavaScript.
   function hayDialogoAbierto(documento) {
     try {
       return Boolean(documento.querySelector("dialog[open]"));
@@ -223,11 +225,13 @@
     function programarSufijo() {
       clearTimeout(temporizadorSufijo);
       temporizadorSufijo = null;
-      if (!rafagaValida()) return;
+      // Sin sufijo solo se entrega dentro del campo de escaneo; fuera de él se
+      // exige Enter/Tab para no confundir tecleo rápido del operador.
+      if (!rafagaValida() || !esCampoEscaneo(documento.activeElement)) return;
       temporizadorSufijo = setTimeout(() => {
         temporizadorSufijo = null;
         if (destruido || pausado) return;
-        if (!rafagaValida()) {
+        if (!rafagaValida() || !esCampoEscaneo(documento.activeElement)) {
           reiniciar();
           return;
         }
@@ -246,14 +250,12 @@
       if (esTerminal(e)) {
         if (ahora < ignorarHasta) {
           e.preventDefault();
-          e.stopPropagation();
           reiniciar();
           return;
         }
         if (rafagaValida()) {
           const texto = buffer;
           e.preventDefault();
-          e.stopPropagation();
           entregar(texto, e.key);
           return;
         }
@@ -292,7 +294,6 @@
         // Ya es una ráfaga de lector y el foco no está en un campo de escaneo:
         // evita que los caracteres restantes ensucien una búsqueda o un select.
         e.preventDefault();
-        e.stopPropagation();
         if (snapshot) {
           restaurarEstadoCampo(snapshot);
           snapshot = null;
@@ -315,6 +316,10 @@
         destruido = true;
         reiniciar();
         documento.removeEventListener("keydown", alPulsar, true);
+      },
+      reiniciarDedupe() {
+        ultimoTexto = "";
+        ultimoTextoMs = 0;
       },
       get pausado() {
         return pausado;

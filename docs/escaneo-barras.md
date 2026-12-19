@@ -23,7 +23,7 @@ siempre código de barras, el formato por defecto. Ver
 flowchart TD
   K[Lector USB escribe código + Enter, Tab o pausa] --> M{¿Diálogo modal abierto?}
   M -->|sí| X[Ignorar]
-  M -->|no| R{¿Ráfaga rápida de 4+ caracteres?}
+  M -->|no| R{¿Ráfaga rápida de 6+ caracteres?}
   R -->|no| T[Teclado normal]
   R -->|sí| P[Evitar Enter/Tab nativo]
   P --> G{¿Página y destino?}
@@ -37,9 +37,10 @@ El capturador vive en `app/static/js/lector_usb.js` y se carga en `/guarda` y
 navegador no puede enumerarlo antes de una lectura: la interfaz lo presenta como método
 predeterminado, no afirma que esté conectado y deja la cámara visible como respaldo.
 
-- Reconoce una ráfaga de al menos `4` caracteres imprimibles con huecos máximos de `90 ms`
+- Reconoce una ráfaga de al menos `6` caracteres imprimibles con huecos máximos de `90 ms`
   y promedio de `50 ms`, terminada en Enter, Tab o, si el lector no configura sufijo,
-  tras `120 ms` de silencio. La escritura humana lenta no se intercepta.
+  tras `120 ms` de silencio dentro del campo `[data-lector-usb]`. Fuera de ese campo se
+  exige Enter o Tab. La escritura humana lenta no se intercepta.
 - Funciona con lectores que emulan un teclado (USB-KB o Bluetooth HID) y envían el código
   como ASCII. Un lector configurado solo en USB-COM/serie, HID POS o un protocolo propio
   no se captura por teclado; se cambia a modo teclado en su manual o se usa la cámara.
@@ -49,6 +50,8 @@ predeterminado, no afirma que esté conectado y deja la cámara visible como res
   deja listo el campo de escaneo.
 - Ignora lecturas con un `<dialog>` modal abierto (configuración de cámara, confirmación
   de entrega o visor de imagen) y descarta el Enter/Tab repetido de un sufijo CRLF.
+  Los `confirm()`/`alert()` nativos bloquean la página y no se pueden detectar desde
+  JavaScript; no se debe disparar el lector mientras estén abiertos.
 - Deduplica la misma lectura durante `700 ms` y procesa una lectura a la vez.
 - Si la cámara del destino está abierta, la detiene antes de procesar la lectura USB.
 - En `/guarda` usa el mismo flujo que la cámara (`/api/scan/qr`): resuelve pases de visita
