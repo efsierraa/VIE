@@ -3,9 +3,17 @@
 // app.js, que base.html carga antes de este archivo en las dos páginas.
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MSG_RESPUESTA_INVALIDA = "Respuesta inválida del servidor";
+const TEXTOS_LECTOR_USB = Object.freeze({
+  entrada: "Lector USB predeterminado · Destino: Entrada. Dispara sobre el código; si no responde, usa la cámara o escríbelo.",
+  salida: "Lector USB predeterminado · Destino: Salida. Dispara sobre el código; si no responde, usa la cámara o escríbelo.",
+  guia: "Destino: Guía del paquete. Dispara el lector sobre la etiqueta o escríbela y pulsa Continuar.",
+  entrega: "Destino: Código de entrega. Dispara el lector sobre el código del residente o escríbelo y pulsa Buscar.",
+});
 const TEXTO_LECTOR_USB_PROCESANDO = "Código recibido. Procesando…";
 const TEXTO_LECTOR_USB_LISTO = "Lectura procesada. Puedes escanear el siguiente código.";
 const TEXTO_LECTOR_USB_OCUPADO = "Hay una lectura en curso. Espera el resultado.";
+const TEXTO_LECTOR_USB_RECHAZADO = "Lectura rechazada. Revisa el mensaje.";
+const TEXTO_LECTOR_USB_LARGO = "El código es demasiado largo. Inténtalo de nuevo.";
 const MS_REINTENTO_CAMARA = 1500;
 const MS_ESPERA_STOP = 1000;
 const resultCard = document.getElementById("result");
@@ -1567,6 +1575,8 @@ function guiarA(card, exito) {
 // true: acierto en pantalla; "terminal": repetir no cambia (4xx);
 // "reintentar": vale otro intento; "vacio": no llegó código;
 // "ocupado": ya hay otra lectura en curso.
+// procesandoCodigoPorteria es una exclusión global de la página: cámara,
+// formulario y lector USB compiten por el mismo endpoint /api/scan/qr.
 const ESTADOS_TERMINALES = new Set([400, 404, 410, 422, 429]);
 let procesandoCodigoPorteria = false;
 async function procesarCodigoPorteria(texto) {

@@ -232,6 +232,24 @@ const resultados = {};
   };
 }
 
+// 6b. Una ráfaga mayor que MAX_LECTURA se descarta con aviso, sin entrega parcial.
+{
+  const doc = crearDocumento();
+  const lecturas = [];
+  const actividad = [];
+  LectorUSB.crearCapturador({
+    documento: doc,
+    alEscanear: texto => lecturas.push(texto),
+    alActividad: info => actividad.push(info.tipo),
+  });
+  ahora += 1000;
+  for (let i = 0; i < 513; i += 1) {
+    ahora += 5;
+    doc.keydown(evento("A"));
+  }
+  resultados.overflow = {lecturas: lecturas.length, actividad};
+}
+
 // 7. Lector configurado sin sufijo: entrega tras 120 ms de silencio.
 {
   const doc = crearDocumento();
@@ -281,6 +299,7 @@ def test_capturador_usb_detecta_rafaga_y_no_ensucia_otros_campos():
         "repetidoPrevenido": True,
     }
     assert datos["sinSufijo"] == {"lecturas": ["K7M2PA"]}
+    assert datos["overflow"] == {"lecturas": 0, "actividad": ["overflow"]}
 
 
 def test_pagina_de_ingresos_declara_lector_usb_predeterminado(client):

@@ -86,6 +86,9 @@
     return controles;
   }
 
+  // Solo se invoca cuando el foco está fuera de un campo [data-lector-usb].
+  // Guarda el campo activo, los hidden del formulario y el campo «Otro»
+  // dependiente del selector de rol, sin tocar otros controles visibles.
   function guardarEstadoCampo(elemento) {
     if (!esCampoEditable(elemento)) return null;
     const estado = {
@@ -192,6 +195,10 @@
     }
 
     function entregar(texto, terminal) {
+      if (destruido || pausado) {
+        reiniciar();
+        return;
+      }
       const ahora = Date.now();
       if (hayDialogoAbierto(documento)) {
         // La ráfaga se dirigía a un diálogo modal: no se entrega ni activa
@@ -279,13 +286,11 @@
       }
       const hueco = ahora - ultimo;
       if (buffer.length >= MAX_LECTURA) {
-        const excedido = buffer;
-        entregar(excedido, "overflow");
-        buffer = e.key;
-        inicio = ahora;
-        ultimo = ahora;
-        huecoMax = 0;
-        snapshot = tomarSnapshot();
+        const restauracion = snapshot;
+        reiniciar();
+        ignorarHasta = ahora + MS_IGNORAR_TERMINAL;
+        if (restauracion) restaurarEstadoCampo(restauracion);
+        notificarActividad({texto: "", tipo: "overflow"});
         return;
       }
       if (hueco > MS_HUECO_MAX) {

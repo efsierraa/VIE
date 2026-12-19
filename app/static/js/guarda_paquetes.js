@@ -26,15 +26,12 @@ let procesandoLectorUsb = false;
 let consultaPaqueteEnCurso = false;
 let capturadorLectorUsb = null;
 
-const TEXTO_LECTOR_USB_GUIA = "Destino: Guía del paquete. Dispara el lector sobre la etiqueta o escríbela y pulsa Continuar.";
-const TEXTO_LECTOR_USB_ENTREGA = "Destino: Código de entrega. Dispara el lector sobre el código del residente o escríbelo y pulsa Buscar.";
-
 function esPunteroFino() {
   return typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches;
 }
 
 function textoLectorUsbDestino(destino = destinoLector) {
-  return destino === "entrega" ? TEXTO_LECTOR_USB_ENTREGA : TEXTO_LECTOR_USB_GUIA;
+  return destino === "entrega" ? TEXTOS_LECTOR_USB.entrega : TEXTOS_LECTOR_USB.guia;
 }
 
 function actualizarEstadoLectorUsb(texto = textoLectorUsbDestino()) {
@@ -1058,9 +1055,9 @@ if (pkgPaseCard) {
 async function procesarLecturaLectorUsb(texto) {
   const limpio = String(texto || "").trim();
   if (!limpio || procesandoLectorUsb) return;
-  if (destinoLector === "guia") {
-    procesandoLectorUsb = true;
-    try {
+  procesandoLectorUsb = true;
+  try {
+    if (destinoLector === "guia") {
       limpiarGuia();
       detenerCamaraGuia();
       await detenerCamaraPkg();
@@ -1068,18 +1065,10 @@ async function procesarLecturaLectorUsb(texto) {
       const ok = mostrarOpcionesGuia(limpio, {enfocarAccion: false});
       if (ok) actualizarEstadoLectorUsb("Guía leída: " + normalizarGuia(limpio) + ". Elige Registrar paquete o Entregar paquete.");
       else actualizarEstadoLectorUsb(textoLectorUsbDestino("guia"));
-    } catch (err) {
-      console.error("procesar lectura USB de guía:", err);
-      actualizarEstadoLectorUsb(textoLectorUsbDestino("guia"));
-    } finally {
-      procesandoLectorUsb = false;
+      return;
     }
-    return;
-  }
-  detenerCamaraGuia();
-  actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_PROCESANDO);
-  procesandoLectorUsb = true;
-  try {
+    detenerCamaraGuia();
+    actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_PROCESANDO);
     await detenerCamaraPkg();
     const resultado = await procesarCodigoEntrega(limpio);
     if (resultado === "ok") {
@@ -1091,12 +1080,14 @@ async function procesarLecturaLectorUsb(texto) {
         capturadorLectorUsb.reiniciarDedupe();
       }
       actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_OCUPADO);
+    } else if (resultado === "terminal") {
+      actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_RECHAZADO);
     } else {
       actualizarEstadoLectorUsb(textoLectorUsbDestino("entrega"));
     }
   } catch (err) {
-    console.error("procesar lectura USB de entrega:", err);
-    actualizarEstadoLectorUsb(textoLectorUsbDestino("entrega"));
+    console.error("procesar lectura USB:", err);
+    actualizarEstadoLectorUsb(textoLectorUsbDestino());
   } finally {
     procesandoLectorUsb = false;
   }
@@ -1108,7 +1099,12 @@ if (pkgGuia && document.querySelector("[data-destino-lector]")) {
   if (window.LectorUSB && typeof window.LectorUSB.crearCapturador === "function") {
     try {
       if (capturadorLectorUsb) capturadorLectorUsb.destruir();
-      capturadorLectorUsb = window.LectorUSB.crearCapturador({alEscanear: procesarLecturaLectorUsb});
+      capturadorLectorUsb = window.LectorUSB.crearCapturador({
+        alEscanear: procesarLecturaLectorUsb,
+        alActividad: info => {
+          if (info && info.tipo === "overflow") actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LARGO);
+        },
+      });
     } catch (err) {
       console.error("iniciar lector USB:", err);
     }
