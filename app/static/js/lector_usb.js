@@ -276,6 +276,8 @@
       }
       const hueco = ahora - ultimo;
       if (hueco > MS_HUECO_MAX || buffer.length >= MAX_LECTURA) {
+        clearTimeout(temporizadorSufijo);
+        temporizadorSufijo = null;
         buffer = e.key;
         inicio = ahora;
         ultimo = ahora;
