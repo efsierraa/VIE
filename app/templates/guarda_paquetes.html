@@ -20,7 +20,7 @@
 
   <div id="bloque-lector-guia" data-bloque-lector="guia">
     <form id="guia-form" class="form inline">
-      {# La guía alimenta las dos acciones; pkg-form la envía desde el JS. #}
+      {# La guía alimenta el panel Registrar/Entregar; pkg-form la envía desde el JS. #}
       <label>Guía del paquete
         <input id="pkg-guia" data-lector-usb maxlength="40" placeholder="Dispara el lector o escribe la guía" autocomplete="off" aria-describedby="pkg-guia-ayuda pkg-guia-aviso">
       </label>
@@ -263,7 +263,7 @@
 {% endblock %}
 
 {% block scripts %}
-{# Mismo orden que guarda.html: escaneo_barras.js y porteria.js se cargan antes que guarda_paquetes.js. #}
+{# Mismo orden que guarda.html: porteria.js define los helpers del lector USB; lector_usb.js expone LectorUSB; guarda_paquetes.js los usa al final. #}
 <script src="{{ estatico('/static/js/escaneo_barras.js') }}" defer></script>
 <script src="{{ estatico('/static/js/porteria.js') }}" defer></script>
 <script src="{{ estatico('/static/js/lector_usb.js') }}" defer></script>

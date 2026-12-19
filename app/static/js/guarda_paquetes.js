@@ -822,7 +822,7 @@ async function irAEntregar() {
       // muestra sin ese sello y la entrega se confirma con cédula.
       if (mostrarConsulta(consulta, box, null) === "ok") {
         activarDestinoLector("entrega", {anunciar: false});
-        actualizarEstadoLectorUsb("Destino: Código de entrega. Revisa el paquete y confirma la entrega.");
+        actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_ENTREGA_REVISAR);
         ocultarOpcionesGuia();  // el panel ya cumplió; la guía sigue en el campo y en el resumen
         enfocarSiguienteEntrega();
       }
@@ -1054,16 +1054,17 @@ async function procesarLecturaLectorUsb(texto) {
   procesandoLectorUsb = true;
   try {
     if (destinoLector === "guia") {
-      limpiarGuia();
       detenerCamaraGuia();
+      turnoConsultaEntrega += 1;  // invalida una búsqueda de entrega en vuelo
       await detenerCamaraPkg();
       if (destinoLector !== "guia") {
         actualizarEstadoLectorUsb(textoLectorUsbDestino());
         return;
       }
+      limpiarGuia();
       actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_PROCESANDO);
       const ok = mostrarOpcionesGuia(limpio, {enfocarAccion: false});
-      if (ok) actualizarEstadoLectorUsb("Guía leída: " + normalizarGuia(limpio) + ". Elige Registrar paquete o Entregar paquete. Para el código de entrega, pulsa Código de entrega.");
+      if (ok) actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_GUIA_PREFIJO + normalizarGuia(limpio) + TEXTO_LECTOR_USB_GUIA_ACCIONES);
       else actualizarEstadoLectorUsb(textoLectorUsbDestino("guia"));
       return;
     }

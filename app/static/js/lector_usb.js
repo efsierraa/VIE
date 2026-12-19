@@ -130,7 +130,7 @@
     }
   }
 
-  function crearCapturador({documento = document, alEscanear, alActividad = null} = {}) {
+  function crearCapturador({documento = (typeof document !== "undefined" ? document : null), alEscanear, alActividad = null} = {}) {
     if (!documento || typeof documento.addEventListener !== "function") {
       throw new Error("El capturador necesita un documento válido");
     }
@@ -248,7 +248,8 @@
 
     function alPulsar(e) {
       if (destruido || pausado) return;
-      if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) {
+      const altGraph = typeof e.getModifierState === "function" && e.getModifierState("AltGraph");
+      if (e.isComposing || e.ctrlKey || e.metaKey || (e.altKey && !altGraph)) {
         reiniciar();
         return;
       }
@@ -343,5 +344,5 @@
     };
   }
 
-  window.LectorUSB = {crearCapturador};
+  if (typeof window !== "undefined") window.LectorUSB = {crearCapturador};
 })();

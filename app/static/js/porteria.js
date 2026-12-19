@@ -14,6 +14,9 @@ const TEXTO_LECTOR_USB_LISTO = "Lectura procesada. Puedes escanear el siguiente 
 const TEXTO_LECTOR_USB_OCUPADO = "Hay una lectura en curso. Espera el resultado.";
 const TEXTO_LECTOR_USB_RECHAZADO = "Lectura rechazada. Revisa el mensaje.";
 const TEXTO_LECTOR_USB_LARGO = "El código es demasiado largo. Inténtalo de nuevo.";
+const TEXTO_LECTOR_USB_GUIA_PREFIJO = "Guía leída: ";
+const TEXTO_LECTOR_USB_GUIA_ACCIONES = ". Elige Registrar paquete o Entregar paquete. Para el código de entrega, pulsa Código de entrega.";
+const TEXTO_LECTOR_USB_ENTREGA_REVISAR = "Destino: Código de entrega. Revisa el paquete y confirma la entrega.";
 const MS_REINTENTO_CAMARA = 1500;
 
 function actualizarEstadoLectorUsb(texto) {
@@ -1624,12 +1627,12 @@ async function ejecutarCodigoPorteria(raw) {
   } catch (err) {
     console.error("respuesta inválida:", r.status, err);
     show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-    return ESTADOS_TERMINALES.has(r.status) ? "terminal" : "reintentar";
+    return "reintentar";
   }
   if (!j || typeof j !== "object" || Array.isArray(j)) {
     console.error("cuerpo no objeto:", r.status, j);
     show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-    return ESTADOS_TERMINALES.has(r.status) ? "terminal" : "reintentar";
+    return "reintentar";
   }
   if (!r.ok || !j.ok) {
     show('<p class="alert error">' + esc(mensajeError(j)) + '</p>');
