@@ -171,6 +171,7 @@
 
   function numeroEditable(inst) {
     const tipo = tipoActual(inst);
+    if (inst.opciones.modoVerificacion) return false;
     if (tipo === "PAS") return true;
     return inst.modo === "manual" || (Boolean(inst.estado.firma) && inst.estado.metodo === "qr");
   }
@@ -183,13 +184,14 @@
     const enCodigo = inst.modo === "codigo" && !esPasaporte;
 
     inst.numeroInput.inputMode = tipo === "CC" ? "numeric" : "text";
-    inst.numeroInput.placeholder = textos.pistaNumero;
+    inst.numeroInput.placeholder = inst.opciones.modoVerificacion ? "Se llena al escanear" : textos.pistaNumero;
     inst.numeroInput.readOnly = !numeroEditable(inst);
     inst.numeroInput.required = Boolean(inst.opciones.obligatorio);
+    inst.tipoSelect.disabled = Boolean(inst.opciones.modoVerificacion);
 
     inst.botonEscanear.hidden = !conEscaneo;
     inst.botonEscanear.textContent = inst.camaraAbierta ? "Detener cámara" : (inst.opciones.ayudaEscanear || textos.escanear);
-    inst.botonDigitar.hidden = !conEscaneo;
+    inst.botonDigitar.hidden = !conEscaneo || Boolean(inst.opciones.modoVerificacion);
     inst.ayudaCodigo.textContent = inst.opciones.ayuda || textos.ayudaCodigo;
     inst.ayudaManual.textContent = textos.ayudaManual;
     inst.ayudaCodigo.hidden = !enCodigo;
@@ -210,6 +212,7 @@
 
   function descartarFirma(inst) {
     inst.estado.firma = "";
+    inst.estado.contenido = "";
     inst.estado.metodo = inst.numeroInput.value.trim() ? "manual" : "";
     inst.estado.numero = inst.numeroInput.value.trim();
     delete inst.contenedor.dataset.metodo;
@@ -295,13 +298,44 @@
     }
   }
 
-  function aplicarLectura(inst, datos) {
+  function aplicarLectura(inst, datos, contenido = "") {
     const formato = datos.formato;
     if (datos.tipo && TEXTOS[datos.tipo] && datos.tipo !== tipoActual(inst)) {
       inst.tipoSelect.value = datos.tipo;
     }
     inst.estado.tipo = tipoActual(inst);
     inst.estado.firma = datos.firma || "";
+    inst.estado.contenido = contenido || "";
+    if (inst.opciones.modoVerificacion) {
+      if (formato === "pdf417" || formato === "mrz") {
+        inst.estado.numero = datos.numero || "";
+        inst.estado.metodo = formato;
+        inst.numeroInput.value = inst.estado.numero;
+      } else {
+        inst.estado.numero = "";
+        inst.numeroInput.value = "";
+        inst.estado.metodo = "qr";
+      }
+      inst.modo = "codigo";
+      actualizarOcultos(inst);
+      inst.contenedor.dataset.metodo = formato;
+      marcarEstado(inst, "Código capturado. Comparando con la evidencia…", "");
+      actualizarInterfaz(inst);
+      if (typeof inst.opciones.alCapturar === "function") {
+        const captura = {
+          tipo: tipoActual(inst),
+          numero: inst.estado.numero || "",
+          metodo: inst.estado.metodo,
+          firma: inst.estado.firma,
+          formato,
+          contenido: inst.estado.contenido,
+        };
+        Promise.resolve()
+          .then(() => inst.opciones.alCapturar(captura))
+          .catch((err) => console.error("captura para verificación:", err));
+      }
+      return;
+    }
     if (formato === "pdf417" || formato === "mrz") {
       inst.estado.numero = datos.numero || "";
       inst.estado.metodo = formato;
@@ -362,7 +396,7 @@
         marcarEstado(inst, mensajeError(j), "error");
         return false;
       }
-      aplicarLectura(inst, j);
+      aplicarLectura(inst, j, contenido);
       return true;
     } catch (err) {
       if (token !== inst.tokenAnalisis || inst.destruido) return false;
@@ -465,7 +499,7 @@
   function crearInstancia(contenedor, opciones) {
     const idSecuencia = ++secuencia;
     const campos = opciones.campos || {};
-    const estado = { tipo: "CC", numero: "", metodo: "", firma: "" };
+    const estado = { tipo: "CC", numero: "", metodo: "", firma: "", contenido: "" };
 
     const fieldset = crear("fieldset", { class: "form campo-id-conjunto" });
     const legend = crear("legend", null, opciones.etiqueta || "Identificación");
@@ -478,7 +512,8 @@
     TIPOS.forEach((t) => tipoSelect.append(crear("option", { value: t.valor }, t.etiqueta)));
     etiquetaTipo.append(tipoSelect);
 
-    const etiquetaNumero = crear("label", null, "Número");
+    const etiquetaNumero = crear("label");
+    etiquetaNumero.append(crear("span", null, opciones.modoVerificacion ? "Número leído del documento" : "Número"));
     const numeroInput = crear("input", {
       type: "text",
       name: campos.numero || "id_number",
@@ -489,6 +524,7 @@
     });
     if (opciones.numeroId) numeroInput.id = opciones.numeroId;
     if (opciones.obligatorio) numeroInput.required = true;
+    if (opciones.modoVerificacion) numeroInput.setAttribute("data-lector-usb", "");
     etiquetaNumero.append(numeroInput);
     fila.append(etiquetaTipo, etiquetaNumero);
 
@@ -587,6 +623,7 @@
       inst.analizando = false;
       inst.estado.tipo = nuevo;
       inst.estado.firma = "";
+      inst.estado.contenido = "";
       inst.estado.metodo = teniaNumero ? "manual" : "";
       inst.estado.numero = inst.numeroInput.value.trim();
       inst.modo = nuevo === "PAS" || teniaNumero ? "manual" : "codigo";
@@ -748,6 +785,7 @@
       numero: inst.estado.numero,
       metodo: inst.estado.metodo || "",
       firma: inst.estado.firma || "",
+      contenido: inst.estado.contenido || "",
     };
   }
 
@@ -763,6 +801,7 @@
     inst.numeroInput.value = datos.numero || "";
     inst.estado.numero = inst.numeroInput.value.trim();
     inst.estado.firma = datos.firma || "";
+    inst.estado.contenido = "";
     inst.estado.metodo = String(datos.metodo || "").trim().toLowerCase() || (inst.estado.numero ? "manual" : "");
     if (inst.estado.firma && !inst.estado.metodo) inst.estado.metodo = "qr";
     if (inst.tipoSelect.value === "PAS" && inst.estado.firma && inst.estado.metodo !== "mrz") {
@@ -799,6 +838,7 @@
     inst.estado.numero = "";
     inst.estado.metodo = "";
     inst.estado.firma = "";
+    inst.estado.contenido = "";
     inst.modo = "codigo";
     actualizarOcultos(inst);
     delete inst.contenedor.dataset.coincide;
@@ -833,7 +873,8 @@
   // Un lector USB en modo teclado puede enviar el código como ráfaga. Solo se
   // consume si el foco está en el campo Número de una identificación.
   function recibirLectura(texto) {
-    if (!esCodigoDocumentoFuerte(texto)) return false;
+    const valor = String(texto || "");
+    if (!valor.trim()) return false;
     const activo = document.activeElement;
     let inst = null;
     for (const candidata of instancias.values()) {
@@ -843,8 +884,13 @@
       }
     }
     if (!inst) return false;
+    // En una identificación normal solo se consume un PDF417/MRZ fuerte para no
+    // confundir tecleo rápido con un código. En el diálogo de cotejo el foco
+    // está en un campo de solo lectura dedicado: cualquier lectura del lector
+    // 2D (incluido el QR de la cédula digital) se analiza y compara.
+    if (!inst.opciones.modoVerificacion && !esCodigoDocumentoFuerte(valor)) return false;
     if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
-    analizarContenido(inst, texto);
+    analizarContenido(inst, valor);
     return true;
   }
 
@@ -878,6 +924,12 @@
     return ETIQUETAS_METODO[String(metodo || "").trim().toLowerCase()] || "digitado a mano";
   }
 
+  function fijarEstado(raiz, texto, tipo = "") {
+    const inst = instanciaDe(raiz);
+    if (!inst) return;
+    marcarEstado(inst, texto || "", tipo || "");
+  }
+
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", inicializar);
@@ -898,6 +950,7 @@
     instanciaEnfocada,
     etiquetaTipo,
     etiquetaMetodo,
+    fijarEstado,
     tipos: TIPOS.slice(),
   };
 })();

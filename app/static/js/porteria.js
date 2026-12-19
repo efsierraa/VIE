@@ -1959,7 +1959,7 @@ function renderTercero(p, box, token) {
   botonEntregar.addEventListener("click", async () => {
     const doc = window.Identificacion
       ? Identificacion.leer(box)
-      : {tipo: "CC", numero: (box.querySelector("#tercero-cedula") || {}).value || "", metodo: "manual", firma: ""};
+      : {tipo: "CC", numero: (box.querySelector("#tercero-cedula") || {}).value || "", metodo: "manual", firma: "", contenido: ""};
     const numero = String((doc && doc.numero) || "").trim();
     if (!numero) {
       if (window.Identificacion) Identificacion.marcarError(box, "Escribe o escanea el número del documento de quien reclama.");
@@ -1989,6 +1989,7 @@ function renderTercero(p, box, token) {
         tipo_documento: doc.tipo,
         metodo_documento: doc.metodo,
         firma_documento: doc.firma,
+        contenido_documento: doc.contenido || "",
         token,
       })},
       "Paquete entregado. Documento registrado como evidencia."

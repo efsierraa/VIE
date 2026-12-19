@@ -126,28 +126,34 @@
 
 <h2>Mis paquetes</h2>
 <section class="card">
-  <div class="table-wrap">
   {% if paquetes %}
-  <table>
+  {% if hay_entrega_alternativa %}
+  <p class="hint">En una entrega alternativa la evidencia es el documento de quien reclamó, no tu QR firmado; confirma solo si recibiste el paquete. El cotejo posterior, cuando hay firma de código, lo hacen portería o administración.</p>
+  {% endif %}
+  <div class="table-wrap tabla-wrap-cartas">
+  <table class="tabla-cartas tabla-residente">
     <thead><tr><th>Código</th><th>Descripción</th><th>Estado</th><th>Recibido</th><th>Entregado</th><th></th></tr></thead>
     <tbody>
     {% for item in paquetes %}
-    <tr>
-      <td><strong>{{ item.p.short_code }}</strong></td>
-      <td><span class="observacion" title="{{ item.p.description }}">{{ item.p.description or "—" }}</span></td>
-      <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
-      <td>{{ item.p.created_at|dt }}</td>
-      <td>{{ item.p.delivered_at|dt }}</td>
-      <td>
+    <tr data-paquete-fila="{{ item.p.uuid }}">
+      <td data-etiqueta="Código"><strong>{{ item.p.short_code }}</strong></td>
+      <td data-etiqueta="Descripción"><span class="observacion" title="{{ item.p.description }}">{{ item.p.description or "—" }}</span>
+        {% if item.evidencia_doc %}<br><small class="evidencia-doc">{{ item.evidencia_doc }}</small>{% endif %}
+        {% if item.doc_verificado_at %}<br><small class="verificacion-doc {{ 'ok' if item.doc_verificado_coincide else 'error' }}">Cotejo posterior: {{ 'coincide' if item.doc_verificado_coincide else 'NO coincide' }} · {{ item.doc_verificado_at|dt }} · portería/administración</small>{% elif item.evidencia_codigo %}<br><small class="verificacion-doc">Cotejo posterior: aún sin verificar</small>{% endif %}
+      </td>
+      <td data-etiqueta="Estado"><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
+      <td data-etiqueta="Recibido">{{ item.p.created_at|dt }}</td>
+      <td data-etiqueta="Entregado">{{ item.p.delivered_at|dt }}</td>
+      <td data-etiqueta="Acciones">
         {% if item.p.status == "entregado" %}
-        <button class="small" data-confirmar="{{ item.p.uuid }}">Confirmar recepción</button>
-        <button class="small danger" data-disputar="{{ item.p.uuid }}">No lo recibí</button>
+        <button class="small" type="button" data-confirmar="{{ item.p.uuid }}">Confirmar recepción</button>
+        <button class="small danger" type="button" data-disputar="{{ item.p.uuid }}">No lo recibí</button>
         {% elif item.p.status == "disputa" %}
           {% if item.p.resuelta_residente %}
           <small class="auto">Registraste tu acuerdo; falta que portería/administración confirme</small>
           {% else %}
-          <button class="small" data-resolver="{{ item.p.uuid }}">Resolver disputa</button>
-          {% if item.p.resuelta_porteria %}<br><small class="auto">Portería ya confirmó; falta tu aceptación</small>{% endif %}
+          <button class="small" type="button" data-resolver="{{ item.p.uuid }}">Resolver disputa</button>
+          {% if item.p.resuelta_porteria %}<br><small class="auto">Portería ya confirmó; falta tu aceptación</small>{% else %}<br><small class="hint">Al aceptar, confirmas que recibiste el paquete cuando portería también confirme. Si aún no lo recibiste, no aceptes y contacta administración.</small>{% endif %}
           {% endif %}
         {% endif %}
       </td>
@@ -155,10 +161,10 @@
     {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
   <p class="hint">Sin paquetes registrados.</p>
   {% endif %}
-  </div>
   {% if pager_p.anterior or pager_p.siguiente %}
   <p class="paginador">
     {% if pager_p.anterior %}<a class="small" href="{{ pager_p.url_anterior }}">← Anterior</a>{% endif %}

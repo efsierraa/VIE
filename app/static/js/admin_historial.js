@@ -75,6 +75,7 @@ if (editVForm) {
       id_tipo: docEdit.tipo,
       id_metodo: docEdit.metodo,
       id_firma: docEdit.firma,
+      id_contenido: docEdit.contenido || "",
       visitor_celular: document.getElementById("edit-v-cel").value,
       visitor_role: document.getElementById("edit-v-rol").value,
       visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
@@ -109,7 +110,8 @@ if (editPForm) {
 
 // Resolución de disputas a dos partes (lado portería/administración)
 document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener("click", async () => {
-  if (!confirm("¿Confirmas que la disputa quedó resuelta? El residente también debe aceptar.")) return;
+  const contexto = btn.dataset.contexto ? "\n\n" + btn.dataset.contexto : "";
+  if (!confirm("¿Confirmas que la disputa quedó resuelta? El residente también debe aceptar." + contexto)) return;
   const r = await fetch("/api/packages/" + btn.dataset.resolver + "/resolver", {method: "POST"});
   const j = await r.json();
   if (r.ok && j.ok) {

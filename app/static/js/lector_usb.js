@@ -200,17 +200,19 @@
         return;
       }
       const ahora = Date.now();
-      if (hayDialogoAbierto(documento)) {
-        // La ráfaga se dirigía a un diálogo modal: no se entrega ni activa
-        // el botón o control enfocado; se restaura el estado del formulario.
+      const activo = documento.activeElement;
+      const dentroCampo = esCampoEscaneo(activo);
+      if (hayDialogoAbierto(documento) && !dentroCampo) {
+        // La ráfaga se dirigía a un diálogo modal sin un campo de escaneo
+        // enfocado: no se entrega ni activa el botón o control enfocado; se
+        // restaura el estado del formulario. Un campo [data-lector-usb] dentro
+        // del diálogo (p. ej. el número del documento a cotejar) sí la recibe.
         const restauracion = snapshot;
         reiniciar();
         ignorarHasta = ahora + MS_IGNORAR_TERMINAL;
         if (restauracion) restaurarEstadoCampo(restauracion);
         return;
       }
-      const activo = documento.activeElement;
-      const dentroCampo = esCampoEscaneo(activo);
       const restauracion = snapshot;
       reiniciar();
       ignorarHasta = ahora + MS_IGNORAR_TERMINAL;

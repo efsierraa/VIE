@@ -1576,3 +1576,128 @@ a.github:hover { background: #000; }
   .campo-id-acciones > button,
   .campo-id-acciones button.secundario { flex: 1 1 100%; }
 }
+
+/* Evidencia del documento de quien reclamó un paquete de no registrado. */
+.chip.doc-codigo { background: var(--verde-suave); color: var(--verde-oscuro); border: 1px solid var(--verde); }
+.chip.doc-manual { background: var(--gris-suave); color: var(--gris-texto); border: 1px solid var(--gris-borde); }
+small.verificacion-doc { font-weight: 600; }
+small.verificacion-doc.ok { color: var(--verde-oscuro); }
+small.verificacion-doc.error { color: var(--error); }
+small.evidencia-doc { color: var(--gris-texto); }
+
+/* Diálogo para volver a verificar el documento de una entrega. */
+dialog.dialogo-verificar {
+  width: min(34rem, calc(100vw - 2rem));
+  max-width: 100%;
+  margin: auto;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  border: 1px solid var(--gris-borde);
+  border-radius: 14px;
+  padding: 1rem;
+  color: inherit;
+  background: var(--superficie);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+dialog.dialogo-verificar::backdrop { background: rgba(0, 0, 0, 0.45); }
+.dialogo-verificar-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.dialogo-verificar-cabecera h2 { margin: 0; font-size: 1.05rem; }
+.dialogo-verificar .cerrar-tarjeta { position: static; flex: none; width: 44px; height: 44px; min-height: 44px; }
+.dialogo-verificar .alerts { margin: 0.5rem 0; }
+.dialogo-verificar .verificar-texto { margin-top: 0.8rem; font-size: 0.9rem; }
+.dialogo-verificar .verificar-texto summary { cursor: pointer; color: var(--verde-oscuro); min-height: 44px; display: flex; align-items: center; }
+.dialogo-verificar .verificar-texto label { display: block; margin: 0.35rem 0 0.6rem; font-size: 0.9rem; color: var(--gris-texto); }
+.dialogo-verificar .verificar-texto textarea,
+.form textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.55rem 0.6rem;
+  font: inherit;
+  font-size: 1rem;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: inherit;
+  resize: vertical;
+}
+.dialogo-verificar .verificar-texto textarea:focus,
+.form textarea:focus { outline: 2px solid var(--verde); border-color: var(--verde); }
+.dialogo-verificar-acciones { justify-content: flex-end; margin-top: 0.9rem; }
+
+@media (max-width: 480px) {
+  .dialogo-verificar .row { flex-direction: column; align-items: stretch; }
+  .dialogo-verificar .row button { width: 100%; }
+}
+
+/* Tablas de paquetes: acciones fijas en escritorio y tarjetas en móvil. */
+small.nota-manual { color: var(--gris-texto); }
+.tabla-acciones-fija th:last-child,
+.tabla-acciones-fija td:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--superficie);
+  box-shadow: -6px 0 6px -4px rgba(0, 0, 0, 0.16);
+}
+@media (pointer: coarse) {
+  td button.small,
+  td a.small {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0.45rem 0.6rem;
+    margin: 0.25rem 0.5rem 0.25rem 0;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 700px) {
+  .tabla-wrap-cartas {
+    overflow-x: visible;
+    background-image: none;
+  }
+  .tabla-wrap-cartas table.tabla-cartas {
+    min-width: 0;
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .tabla-cartas thead { display: none; }
+  .tabla-cartas,
+  .tabla-cartas tbody,
+  .tabla-cartas tr,
+  .tabla-cartas td { display: block; width: 100%; }
+  .tabla-cartas tr {
+    border: 1px solid var(--gris-borde);
+    border-radius: var(--radio);
+    padding: 0.55rem 0.65rem;
+    margin: 0 0 0.7rem;
+    background: var(--superficie);
+  }
+  .tabla-cartas td,
+  .tabla-acciones-fija th:last-child,
+  .tabla-acciones-fija td:last-child {
+    position: static;
+    border: 0;
+    box-shadow: none;
+    padding: 0.2rem 0;
+  }
+  .tabla-cartas td::before {
+    content: attr(data-etiqueta);
+    display: block;
+    margin-bottom: 0.1rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--gris-texto);
+  }
+  .tabla-cartas td[data-etiqueta=""]::before { display: none; }
+  .tabla-cartas td:empty { display: none; }
+}

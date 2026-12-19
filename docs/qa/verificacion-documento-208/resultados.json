@@ -1,0 +1,81 @@
+{
+  "antes": {
+    "guarda_overflow_390": 0,
+    "admin_overflow_390": 0,
+    "residente_overflow_390": 0,
+    "errores_consola": []
+  },
+  "despues": {
+    "guarda_overflow_390": 0,
+    "admin_overflow_390": 0,
+    "residente_overflow_390": 0,
+    "fila_guarda": {
+      "boton": true,
+      "botonManual": false,
+      "chipCodigo": true,
+      "texto": "GPK842QA verificación despuésVer imagen Res Norte Demo · C.C. 1150940755 Documento por código · T1 · 101 Cotejar documento disputa Alternativa · búsqueda 19/12 16:06 Guarda Norte DemoResolver disputa",
+      "manualTexto": "manual-chip"
+    },
+    "disputas_abiertas": {
+      "texto": "Paquetes en disputa aunque la entrega sea de días anteriores. Antes de resolver, puedes cotejar el documento de quien reclamó con la evidencia guardada al entregar. PaqueteEntregado aEstadoHoraEntregó GPK842QA verificación despuésVer imagen Res Norte Demo · C.C. 1150940755 Documento por código · T1 · 101 Cotejar documento disputa Alternativa · búsqueda 19/12 16:06 Guarda Norte DemoResolver disputa DDPZ4SQA verificación después manualVer imagen Res Norte Demo · C.C. 1020304050 Documento manual · no verificable · T1 · 101 Sin firma de código: no se puede cotejar de nuevo. disputa Alternativa · búsqueda 17/12 16:06 Guarda Norte DemoResolver disputa",
+      "resolver": true,
+      "manual": true
+    },
+    "dialogo": {
+      "resumen": "Paquete GPK842 · Res Norte Demo · T1 · 101 · entregado 19/12 16:06. Evidencia de la entrega: C.C. 1150940755 · código de la cédula. Se compara el documento presentado con esa evidencia; no valida la identidad ni consulta a la Registraduría o Migración.",
+      "numExiste": true,
+      "numReadOnly": true,
+      "escanear": "Escanear documento",
+      "foco": "verificar-numero",
+      "usbCampo": true,
+      "cerrarAncho": 44
+    },
+    "dialogo_overflow_390": 0,
+    "resultado_rafaga_usb": {
+      "texto": "El código escaneado NO coincide con la evidencia de la entrega.",
+      "clase": "alert error"
+    },
+    "resultado_coincide": {
+      "texto": "El código escaneado coincide con la evidencia de la entrega.",
+      "clase": "alert ok",
+      "hidden": false
+    },
+    "fila_verificada": "GPK842QA verificación despuésVer imagen Res Norte Demo · C.C. 1150940755 Documento por código · T1 · 101 Documento cotejado: coincide · código PDF417 · Guarda Norte Demo · 19/12 16:07 (2 veces) Cotejar documento disputa Alternativa · búsqueda 19/12 16:06 Guarda Norte DemoResolver disputa",
+    "guarda_boton_390": {
+      "left": 44.390625,
+      "right": 178.5,
+      "width": 134.109375,
+      "height": 44,
+      "visible": true,
+      "tablaScroll": 0
+    },
+    "resultado_no_coincide": {
+      "texto": "El código escaneado corresponde a otro número de documento; no coincide con la evidencia de la entrega. Documento presentado: C.C. 51907053 · DAYFENIX GABRIELA VALENCIA BENITEZ.",
+      "clase": "alert error"
+    },
+    "fila_admin": {
+      "boton": true,
+      "botonManual": false,
+      "texto": "GPK842 editadoQA verificación despuésVer imagen Res Norte Demo · C.C. 1150940755 Documento por código · T1 · 101 Documento cotejado: NO coincide · código PDF417 · Guarda Norte Demo · 19/12 16:07 (3 veces) Cotejar documento disputa Alternativa · búsqueda 19/12 16:06 19/12 16:06 — Guarda Norte Demo Resolver disputa"
+    },
+    "dialogo_admin": {
+      "foco": "verificar-numero",
+      "resumen": "Paquete GPK842 · Res Norte Demo · T1 · 101 · entregado 19/12 16:06. Evidencia de la entrega: C.C. 1150940755 · código de la cédula. Se compara el documento presentado con esa evidencia; no valida la identidad ni consulta a la Registraduría o Migración.",
+      "usbCampo": true
+    },
+    "admin_boton_390": {
+      "visible": true,
+      "height": 44,
+      "tablaScroll": 0
+    },
+    "residente": {
+      "evidencia": true,
+      "verificado": true,
+      "manual": true,
+      "numero": false,
+      "resolverVisible": true,
+      "resolverAlto": 33.1875
+    },
+    "errores_consola": []
+  }
+}

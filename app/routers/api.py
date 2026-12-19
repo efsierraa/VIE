@@ -29,7 +29,9 @@ from app.documentos import (
     analizar_codigo,
     etiqueta_metodo,
     etiqueta_tipo,
+    firmas_coinciden,
     normalizar_documento,
+    normalizar_documento_con_codigo,
 )
 from app.github_issues import (
     GithubError,
@@ -59,6 +61,7 @@ from app.models import (
     NotificationLog,
     Organization,
     Package,
+    PackageDocumentCheck,
     PoolAccess,
     User,
     UsuarioInvalido,
@@ -119,6 +122,28 @@ def _token_de_visita_vigente(token: QrToken, visit: Visit) -> bool:
         since=visit.created_at,
         until=visit.expires_at if visit.status == "pendiente" else None,
     )
+
+
+def _documento_de_visita(data) -> tuple[str | None, str | None, str | None, str | None]:
+    """Evidencia de documento de una visita, analizada en el servidor si viene el código.
+
+    Si llega `id_contenido`, el servidor analiza el código y deriva tipo, número,
+    método y firma; no acepta una firma de código sin su contenido.
+    """
+    contenido = data.id_contenido or ""
+    if contenido.strip("\x00 \t\r\n"):
+        return normalizar_documento_con_codigo(
+            tipo=data.id_tipo, contenido=data.id_contenido, numero=data.id_number
+        )
+    tipo, numero, metodo, firma = normalizar_documento(
+        tipo=data.id_tipo,
+        numero=data.id_number,
+        metodo=data.id_metodo,
+        firma=data.id_firma,
+    )
+    if metodo in ("pdf417", "qr", "mrz"):
+        raise DocumentoInvalido("Falta el contenido del código escaneado para registrar la evidencia")
+    return tipo, numero, metodo, firma
 
 
 def visit_dict(v: Visit) -> dict:
@@ -210,6 +235,7 @@ class VisitIn(BaseModel):
     id_tipo: str | None = None  # CC (por defecto), CE o PAS
     id_metodo: str | None = None  # manual, pdf417, qr o mrz
     id_firma: str | None = None  # HMAC del código escaneado (evidencia)
+    id_contenido: str | None = None  # contenido leído; el servidor lo analiza y no lo guarda
     visitor_role: str
     visitor_role_otro: str | None = None
     hours: int = 12
@@ -248,6 +274,7 @@ class ManualIn(BaseModel):
     id_tipo: str | None = None
     id_metodo: str | None = None
     id_firma: str | None = None
+    id_contenido: str | None = None
     visitor_role: str
     visitor_role_otro: str | None = None
     tower: str
@@ -408,9 +435,7 @@ def create_visit(
     if len(subject) > 120:
         raise HTTPException(400, "Asunto demasiado largo")
     try:
-        id_tipo, id_number, id_metodo, id_firma = normalizar_documento(
-            tipo=data.id_tipo, numero=data.id_number, metodo=data.id_metodo, firma=data.id_firma
-        )
+        id_tipo, id_number, id_metodo, id_firma = _documento_de_visita(data)
     except DocumentoInvalido as exc:
         raise HTTPException(400, str(exc))
     visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
@@ -1009,9 +1034,7 @@ def manual_entry(
     if len(subject) > 120 or len(tower) > 10 or len(apartment) > 10:
         raise HTTPException(400, "Campo demasiado largo")
     try:
-        id_tipo, id_number, id_metodo, id_firma = normalizar_documento(
-            tipo=data.id_tipo, numero=data.id_number, metodo=data.id_metodo, firma=data.id_firma
-        )
+        id_tipo, id_number, id_metodo, id_firma = _documento_de_visita(data)
     except DocumentoInvalido as exc:
         raise HTTPException(400, str(exc))
     visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
@@ -1825,6 +1848,9 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
             db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).delete(
                 synchronize_session=False
             )
+            db.query(PackageDocumentCheck).filter(PackageDocumentCheck.package_id.in_(ids)).delete(
+                synchronize_session=False
+            )
         for p in viejos:
             db.delete(p)
     if n:
@@ -2130,6 +2156,7 @@ class EditarVisitaIn(BaseModel):
     id_tipo: str | None = None
     id_metodo: str | None = None
     id_firma: str | None = None
+    id_contenido: str | None = None
     visitor_role: str
     visitor_role_otro: str | None = None
     tower: str
@@ -2244,9 +2271,21 @@ def editar_visita(
         mismo_numero = bool(visit.id_number) and numero_entrada == (visit.id_number or "").strip()
         mismo_tipo = tipo_entrada == tipo_previo.upper()
         sin_metodo_nuevo = not (data.id_metodo or "").strip() and not (data.id_firma or "").strip()
-        if mismo_numero and mismo_tipo and sin_metodo_nuevo:
+        metodo_previo = (visit.id_metodo or "").strip().lower()
+        firma_previo = (visit.id_firma or "").strip().lower()
+        misma_evidencia = (
+            bool(firma_previo)
+            and (data.id_metodo or "").strip().lower() == metodo_previo
+            and (data.id_firma or "").strip().lower() == firma_previo
+        )
+        contenido_edicion = (data.id_contenido or "").strip("\x00 \t\r\n")
+        if mismo_numero and mismo_tipo and not contenido_edicion and (sin_metodo_nuevo or misma_evidencia):
             # Editar otro campo no borra la evidencia del código ya recibido.
             id_tipo, id_number, id_metodo, id_firma = tipo_previo, visit.id_number, visit.id_metodo, visit.id_firma
+        elif contenido_edicion:
+            id_tipo, id_number, id_metodo, id_firma = normalizar_documento_con_codigo(
+                tipo=tipo_entrada, contenido=data.id_contenido, numero=data.id_number
+            )
         else:
             id_tipo, id_number, id_metodo, id_firma = normalizar_documento(
                 tipo=tipo_entrada,
@@ -2255,6 +2294,8 @@ def editar_visita(
                 firma=data.id_firma,
                 original_numero=visit.id_number if mismo_tipo else None,
             )
+            if id_metodo in ("pdf417", "qr", "mrz"):
+                raise DocumentoInvalido("Falta el contenido del código escaneado para registrar la evidencia")
     except DocumentoInvalido as exc:
         raise HTTPException(400, str(exc))
     celular = _celular_visitante(
@@ -2444,7 +2485,13 @@ class EntregarIn(BaseModel):
     tipo_documento: str | None = None  # CC (por defecto), CE o PAS
     metodo_documento: str | None = None  # manual, pdf417, qr o mrz
     firma_documento: str | None = None  # HMAC del código escaneado
+    contenido_documento: str | None = None  # contenido leído; el servidor lo analiza y no lo guarda
     token: str | None = None  # reclamo firmado escaneado en portería: valida metodo="qr"
+
+
+class VerificarDocumentoIn(BaseModel):
+    tipo: str | None = None
+    contenido: str
 
 
 @router.post("/packages/{package_uuid}/asignar")
@@ -2524,13 +2571,23 @@ def entregar_paquete(
     metodo = "qr" if es_seguro else ("busqueda" if pkg.tercero else "codigo")
     if pkg.tercero:
         # El documento de quien reclama queda como evidencia; se coteja el nombre con la etiqueta.
+        contenido_doc = (data.contenido_documento if data else None) or ""
         try:
-            tipo_doc, numero_doc, metodo_doc, firma_doc = normalizar_documento(
-                tipo=data.tipo_documento if data else None,
-                numero=data.cedula if data else None,
-                metodo=data.metodo_documento if data else None,
-                firma=data.firma_documento if data else None,
-            )
+            if contenido_doc.strip("\x00 \t\r\n"):
+                tipo_doc, numero_doc, metodo_doc, firma_doc = normalizar_documento_con_codigo(
+                    tipo=data.tipo_documento if data else None,
+                    contenido=contenido_doc,
+                    numero=data.cedula if data else None,
+                )
+            else:
+                tipo_doc, numero_doc, metodo_doc, firma_doc = normalizar_documento(
+                    tipo=data.tipo_documento if data else None,
+                    numero=data.cedula if data else None,
+                    metodo=data.metodo_documento if data else None,
+                    firma=data.firma_documento if data else None,
+                )
+                if metodo_doc in ("pdf417", "qr", "mrz"):
+                    raise DocumentoInvalido("Falta el contenido del código escaneado para registrar la evidencia")
         except DocumentoInvalido as exc:
             raise HTTPException(400, str(exc))
         if not numero_doc:
@@ -2547,6 +2604,93 @@ def entregar_paquete(
     db.commit()
     log.info("paquete_entregado codigo=%s por=%s metodo=%s", pkg.short_code or pkg.nombre_tercero, guard.username, metodo)
     return {"ok": True, "package": package_dict(pkg)}
+
+
+@router.post("/packages/{package_uuid}/verificar-documento")
+def verificar_documento_paquete(
+    package_uuid: str,
+    data: VerificarDocumentoIn,
+    user: User = Depends(require_api("guarda", "admin")),
+    db: Session = Depends(get_db),
+):
+    """Re-analiza un documento presentado y lo compara con la evidencia de la entrega.
+
+    Solo disponible para documentos recibidos por código; un número digitado a
+    mano no tiene firma que comparar. Cada verificación se agrega al historial
+    append-only `package_document_checks`.
+    """
+    pkg = objeto_conjunto(db, Package, user, uuid=package_uuid)
+    if pkg is None:
+        raise HTTPException(404, "Paquete no encontrado")
+    if not pkg.delivered_at or not pkg.cedula_tercero:
+        raise HTTPException(400, "Este paquete no tiene un documento de quien reclama registrado")
+    if not pkg.firma_doc_tercero or (pkg.metodo_doc_tercero or "manual") == "manual":
+        return {
+            "ok": True,
+            "verificable": False,
+            "coincide": False,
+            "tipo": pkg.tipo_doc_tercero or "CC",
+            "metodo": pkg.metodo_doc_tercero or "manual",
+            "mensaje": "La entrega se registró con el número digitado a mano; no hay firma de código para verificar de nuevo.",
+        }
+    try:
+        resultado = analizar_codigo(data.tipo or pkg.tipo_doc_tercero or "CC", data.contenido)
+    except DocumentoInvalido as exc:
+        raise HTTPException(400, str(exc))
+    tipo_esperado = (pkg.tipo_doc_tercero or "CC").upper()
+    tipo_ok = resultado["tipo"] == tipo_esperado
+    firma_ok = firmas_coinciden(pkg.firma_doc_tercero, resultado["firma"])
+    numero = resultado.get("numero")
+    numero_ok = None
+    if numero is not None:
+        numero_ok = numero == (pkg.cedula_tercero or "")
+    coincide = bool(firma_ok and tipo_ok and numero_ok is not False)
+    if coincide:
+        mensaje = "El código escaneado coincide con la evidencia de la entrega."
+    elif not tipo_ok:
+        mensaje = "El código escaneado es de otro tipo de documento que el registrado en la entrega."
+    elif numero_ok is False:
+        mensaje = "El código escaneado corresponde a otro número de documento; no coincide con la evidencia de la entrega."
+    else:
+        mensaje = "El código escaneado NO coincide con la evidencia de la entrega."
+    db.add(
+        PackageDocumentCheck(
+            conjunto_id=pkg.conjunto_id,
+            package_id=pkg.id,
+            package_uuid=pkg.uuid,
+            verifier_id=user.id,
+            formato=resultado["formato"],
+            coincide=coincide,
+        )
+    )
+    _registrar_edicion(
+        db,
+        "paquete",
+        pkg.uuid,
+        user,
+        [
+            f"cotejo de documento: {'coincide' if coincide else 'no coincide'} "
+            f"({resultado['formato']})"
+        ],
+    )
+    db.commit()
+    log.info(
+        "paquete_documento_verificado uuid=%s por=%s coincide=%s formato=%s",
+        pkg.uuid, user.username, coincide, resultado["formato"],
+    )
+    return {
+        "ok": True,
+        "verificable": True,
+        "coincide": coincide,
+        "firma_coincide": firma_ok,
+        "tipo_coincide": tipo_ok,
+        "numero_coincide": numero_ok,
+        "formato": resultado["formato"],
+        "tipo": resultado["tipo"],
+        "numero": numero,
+        "nombre_completo": resultado.get("nombre_completo"),
+        "mensaje": mensaje,
+    }
 
 
 @router.post("/packages/{package_uuid}/cancelar")
@@ -2645,7 +2789,7 @@ def confirmar_paquete(
     pkg.status = "confirmado"
     pkg.confirmed_at = utcnow()
     db.commit()
-    return {"ok": True, "package": package_dict(pkg)}
+    return {"ok": True, "package": package_dict(pkg, para_residente=user.role == "residente")}
 
 
 @router.post("/packages/{package_uuid}/disputar")
@@ -2662,7 +2806,7 @@ def disputar_paquete(
     pkg.status = "disputa"
     db.commit()
     log.info("paquete_disputado uuid=%s por=%s", pkg.uuid, user.username)
-    return {"ok": True, "package": package_dict(pkg)}
+    return {"ok": True, "package": package_dict(pkg, para_residente=True)}
 
 
 @router.post("/packages/{package_uuid}/resolver")
@@ -2705,7 +2849,12 @@ def resolver_disputa(
         pkg.resuelta_at = utcnow()
         log.info("disputa_resuelta uuid=%s por=%s metodo=%s", pkg.uuid, user.username, pkg.metodo_entrega)
     db.commit()
-    return {"ok": True, "resuelta": ambos, "exonera": exonera, "package": package_dict(pkg)}
+    return {
+        "ok": True,
+        "resuelta": ambos,
+        "exonera": exonera,
+        "package": package_dict(pkg, para_residente=user.role == "residente"),
+    }
 
 
 @router.post("/users/{user_id}/toggle")

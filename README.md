@@ -128,9 +128,16 @@ recomendada y predeterminada es **recibir el documento por su código**:
 La opción **Digitar número** sigue disponible como alternativa. El tipo de documento, el
 método (`manual`, `pdf417`, `qr`, `mrz`) y la firma del código se guardan como evidencia
 en visitas y en la entrega de paquetes de no registrados; las tablas y el Excel muestran
-tipo y método. Detalle en [docs/documentos-identidad.md](docs/documentos-identidad.md) y
-verificación en
-[docs/qa/identificacion-documentos-204/README.md](docs/qa/identificacion-documentos-204/README.md).
+tipo y método. En una disputa, portería o administración pueden **cotejar de nuevo** el
+documento con la evidencia guardada: el servidor analiza el contenido recibido (cámara,
+lector USB 2D o texto pegado), compara la firma y registra cada intento en un historial
+append-only (`package_document_checks`) con quién, cuándo, formato y si coincidió. El
+residente ve el resultado sin el número ni la firma del documento. Las disputas abiertas
+de cualquier fecha aparecen separadas en `/guarda/paquetes`; los documentos digitados a
+mano no tienen firma y no se pueden cotejar. Detalle en
+[docs/documentos-identidad.md](docs/documentos-identidad.md) y verificación en
+[docs/qa/identificacion-documentos-204/README.md](docs/qa/identificacion-documentos-204/README.md)
+y [docs/qa/verificacion-documento-208/README.md](docs/qa/verificacion-documento-208/README.md).
 
 **Formato de códigos generados**: en **Mi perfil** (`/cuenta`), solo la administración del
 conjunto elige si los pases de visita y reclamos de paquete que genera salen como **código
@@ -232,7 +239,10 @@ está en [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
    una disputa exonera al celador, y el guarda no puede generar ese QR; solo el residente y
    administración lo emiten. Ver [docs/entrega-qr.md](docs/entrega-qr.md).
 4. El residente **confirma la recepción** o marca "No lo recibí"; en ese caso el paquete
-   queda en disputa para administración.
+   queda en disputa para administración. Las disputas abiertas, sean del día o de días
+   anteriores, se listan en **Disputas abiertas** en `/guarda/paquetes`; guarda y
+   administración pueden cotejar el documento con la evidencia guardada y resolver la
+   disputa.
 5. Si no confirma en **30 días**, el paquete se **autoconfirma**. Su app muestra un
    **recordatorio en tiempo real** con los días que le quedan, cerrable. La regla completa
    está en [docs/paquetes-confirmacion.md](docs/paquetes-confirmacion.md). Administración

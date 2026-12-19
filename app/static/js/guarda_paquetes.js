@@ -1017,7 +1017,8 @@ if (editPkgCard && editPkgForm) {
 
 // Resolución de disputas a dos partes (lado portería/administración)
 document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener("click", async () => {
-  if (!confirm("¿Confirmas que la disputa quedó resuelta? El residente también debe aceptar.")) return;
+  const contexto = btn.dataset.contexto ? "\n\n" + btn.dataset.contexto : "";
+  if (!confirm("¿Confirmas que la disputa quedó resuelta? El residente también debe aceptar." + contexto)) return;
   const r = await fetch("/api/packages/" + btn.dataset.resolver + "/resolver", {method: "POST"});
   const j = await r.json();
   if (r.ok && j.ok) {

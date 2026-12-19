@@ -13,6 +13,12 @@ recibirlas por su código:
 - La **MRZ** TD1/TD3, cuando llega como texto, se valida con sus dígitos de
   control.
 
+La firma de evidencia es **canónica** para que se pueda verificar de nuevo el
+mismo documento: en PDF417 cubre el número extraído (estable aunque cambien los
+NUL entre lectores), en MRZ cubre formato y número, y en QR cubre el contenido
+recibido. El servidor analiza el código al registrar la evidencia; no confía en
+una firma calculada por el cliente.
+
 El chip NFC del pasaporte (ICAO Doc 9303) no se puede leer desde un navegador
 web: Web NFC solo expone NDEF y los documentos de identidad usan ISO-DEP. El
 número del pasaporte se digita.
@@ -158,6 +164,45 @@ def normalizar_metodo(
     return metodo
 
 
+def normalizar_documento_con_codigo(
+    *,
+    tipo: str | None,
+    contenido: str | None,
+    numero: str | None = None,
+) -> tuple[str | None, str | None, str | None, str | None]:
+    """Analiza el código en el servidor y devuelve la evidencia normalizada.
+
+    El número escrito, si viene, debe coincidir con el que trae el código. En
+    QR el código no trae número y se exige el escrito. Así la firma guardada
+    siempre proviene de un código analizado por el servidor.
+    """
+    if not (contenido or "").strip("\x00 \t\r\n\n"):
+        raise DocumentoInvalido("Falta el contenido del código escaneado")
+    resultado = analizar_codigo(tipo, contenido)
+    tipo_codigo = resultado["tipo"]
+    numero_codigo = resultado.get("numero")
+    escrito = (numero or "").strip()
+    if numero_codigo:
+        if escrito:
+            try:
+                escrito_norm = normalizar_numero(tipo_codigo, escrito)
+            except DocumentoInvalido as exc:
+                raise DocumentoInvalido("El número escrito no coincide con el código escaneado") from exc
+            if escrito_norm != numero_codigo:
+                raise DocumentoInvalido("El número escrito no coincide con el código escaneado")
+        numero_final = numero_codigo
+    else:
+        if not escrito:
+            raise DocumentoInvalido("Escribe el número del documento")
+        numero_final = escrito
+    return normalizar_documento(
+        tipo=tipo_codigo,
+        numero=numero_final,
+        metodo=resultado["formato"],
+        firma=resultado["firma"],
+    )
+
+
 def normalizar_documento(
     *,
     tipo: str | None = None,
@@ -193,6 +238,13 @@ def firma_codigo(contenido: str) -> str:
     """
     clave = hashlib.sha256(f"{SECRET}:vie-documento".encode("utf-8")).digest()
     return hmac.new(clave, str(contenido).encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()
+
+
+def firmas_coinciden(almacenada: str | None, calculada: str | None) -> bool:
+    """Compara dos firmas HMAC en tiempo constante."""
+    if not almacenada or not calculada:
+        return False
+    return hmac.compare_digest(str(almacenada), str(calculada))
 
 
 # --- PDF417 de la cédula amarilla --------------------------------------------
@@ -558,10 +610,12 @@ def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
         raise DocumentoInvalido("El código está vacío")
     if len(raw) > LARGO_MAXIMO_CONTENIDO:
         raise DocumentoInvalido("El código es demasiado largo")
-    firma = firma_codigo(raw)
-
     pdf = parse_pdf417(raw)
     if pdf:
+        # Firma canónica: el número del documento, no el contenido crudo (los
+        # lectores USB pueden omitir NUL y cambiar el texto sin cambiar la
+        # identidad leída). Permite volver a verificar el mismo documento.
+        firma = firma_codigo(f"pdf417\n{pdf['numero']}")
         return {
             "ok": True,
             "tipo": "CC",
@@ -580,6 +634,7 @@ def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
     mrz = parse_mrz(raw)
     if mrz:
         tipo_final = "PAS" if mrz["mrz_formato"] == "TD3" else tipo
+        firma = firma_codigo(f"mrz\n{mrz['mrz_formato']}\n{mrz['numero']}")
         return {
             "ok": True,
             "tipo": tipo_final,
@@ -599,6 +654,7 @@ def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
         raise DocumentoInvalido("El pasaporte no tiene un código legible desde la app; digita su número")
     if len(raw) < 16:
         raise DocumentoInvalido("El código leído es demasiado corto para una cédula")
+    firma = firma_codigo(f"qr\n{raw}")
     return {
         "ok": True,
         "tipo": tipo,

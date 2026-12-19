@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_metodo_entrega.html" import chip_metodo_entrega %}
+{% from "_metodo_entrega.html" import chip_metodo_entrega, chip_metodo_documento %}
 {% from "_rol_visitante.html" import campo_rol_visitante %}
 {% from "_identificacion.html" import campo_identificacion %}
 {% block title %}Historial — Administración — VIE{% endblock %}
@@ -107,21 +107,26 @@
 {% if ver_paquetes %}
 <h2>Paquetes</h2>
 <section class="card">
-  <div class="table-wrap">
+  <p class="hint">En entregas de no registrados, «Cotejar documento» vuelve a escanear la cédula y compara el código con la evidencia guardada al entregar; no valida la identidad ni consulta a la Registraduría o Migración. Los documentos digitados a mano no tienen firma de código y no se pueden cotejar de nuevo. Las entregas con QR firmado del residente no usan este cotejo: el residente reclamó con su QR firmado.</p>
+  <div class="table-wrap tabla-wrap-cartas">
   {% if paquetes_hist %}
-  <table>
+  <table class="tabla-cartas tabla-acciones-fija">
     <thead><tr><th>Paquete</th><th>Entregado a</th><th>Estado</th><th>Recibido</th><th>Entregado</th><th>Confirmado</th><th>Entregó</th><th><span class="solo-lector">Acciones</span></th></tr></thead>
     <tbody>
     {% for item in paquetes_hist %}
-    <tr>
-      <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><span class="observacion" title="{{ item.descripcion }}">{{ item.descripcion }}</span>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code or item.p.nombre_tercero }}">Ver imagen</a>{% else %}<br><small>Imagen borrada (30 días tras entrega)</small>{% endif %}</td>
-      <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.documento %} · {{ item.documento }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
-      <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.status == "entregado" and item.dias_sin_confirmar is not none %} <small class="auto">hace {{ item.dias_sin_confirmar }} día{{ "" if item.dias_sin_confirmar == 1 else "s" }} sin confirmar (auto a 30)</small>{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
-      <td>{{ item.p.created_at|dt }}</td>
-      <td>{{ item.p.delivered_at|dt }}</td>
-      <td>{{ item.p.confirmed_at|dt }}</td>
-      <td>{{ item.entrego }}</td>
-      <td>{% if item.p.status == "en_porteria" %}<button class="small" data-verqr-hist-paquete="{{ item.p.uuid }}">Ver código</button> {% endif %}{% if item.p.tercero and item.p.status != "cancelado" %}<button class="small" data-asignar="{{ item.p.uuid }}" data-nombre="{{ item.p.nombre_tercero }}">Asignar a residente</button>{% endif %} {% if item.p.tercero and item.p.status == "en_porteria" %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">Editar</button>{% endif %} {% if item.p.status == "disputa" and not item.p.resuelta_porteria %}<button class="small" data-resolver="{{ item.p.uuid }}">Resolver disputa</button>{% if item.p.resuelta_residente %}<br><small class="auto">El residente ya aceptó</small>{% endif %}{% endif %}</td>
+    <tr data-paquete-fila="{{ item.p.uuid }}">
+      <td data-etiqueta="Paquete">{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><span class="observacion" title="{{ item.descripcion }}">{{ item.descripcion }}</span>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code or item.p.nombre_tercero }}">Ver imagen</a>{% else %}<br><small>Imagen borrada (30 días tras entrega)</small>{% endif %}</td>
+      <td data-etiqueta="Entregado a">{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.documento %} · {{ item.documento }} {{ chip_metodo_documento(item.metodo_doc) }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}
+        {% if item.doc_verificado_at %}<br><small class="verificacion-doc {{ 'ok' if item.doc_verificado_coincide else 'error' }}">Documento cotejado: {{ 'coincide' if item.doc_verificado_coincide else 'NO coincide' }}{% if item.doc_verificado_formato %} · {{ item.doc_verificado_formato }}{% endif %}{% if item.doc_verificado_por %} · {{ item.doc_verificado_por }}{% endif %} · {{ item.doc_verificado_at|dt }}{% if item.doc_verificaciones > 1 %} ({{ item.doc_verificaciones }} veces){% endif %}</small>{% endif %}
+        {% if item.documento and not item.doc_verificable %}<br><small class="nota-manual">Sin firma de código: no se puede cotejar de nuevo.</small>{% endif %}
+        {% if item.doc_verificable %}<br><button class="small" type="button" data-verificar-documento="{{ item.p.uuid }}" data-documento="{{ item.documento }}" data-tipo="{{ item.tipo_doc }}" data-metodo="{{ item.metodo_doc }}" data-contexto="Paquete {{ item.p.short_code or item.p.nombre_tercero or '—' }} · {{ item.destinatario }}{% if item.destino %} · {{ item.destino }}{% endif %} · entregado {{ item.p.delivered_at|dt }}" aria-label="Cotejar documento del paquete {{ item.p.short_code or item.p.nombre_tercero or item.p.uuid }}">Cotejar documento</button>{% endif %}
+      </td>
+      <td data-etiqueta="Estado"><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.status == "entregado" and item.dias_sin_confirmar is not none %} <small class="auto">hace {{ item.dias_sin_confirmar }} día{{ "" if item.dias_sin_confirmar == 1 else "s" }} sin confirmar (auto a 30)</small>{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
+      <td data-etiqueta="Recibido">{{ item.p.created_at|dt }}</td>
+      <td data-etiqueta="Entregado">{{ item.p.delivered_at|dt }}</td>
+      <td data-etiqueta="Confirmado">{{ item.p.confirmed_at|dt }}</td>
+      <td data-etiqueta="Entregó">{{ item.entrego }}</td>
+      <td data-etiqueta="Acciones">{% if item.p.status == "en_porteria" %}<button class="small" type="button" data-verqr-hist-paquete="{{ item.p.uuid }}">Ver código</button> {% endif %}{% if item.p.tercero and item.p.status != "cancelado" %}<button class="small" type="button" data-asignar="{{ item.p.uuid }}" data-nombre="{{ item.p.nombre_tercero }}">Asignar a residente</button>{% endif %} {% if item.p.tercero and item.p.status == "en_porteria" %}<button class="small" type="button" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">Editar</button>{% endif %} {% if item.p.status == "disputa" and not item.p.resuelta_porteria %}<button class="small" type="button" data-resolver="{{ item.p.uuid }}" data-contexto="Paquete {{ item.p.short_code or item.p.nombre_tercero or '—' }} · {{ item.destinatario }}{% if item.doc_verificado_at %} · documento cotejado: {{ 'coincide' if item.doc_verificado_coincide else 'NO coincide' }}{% elif item.documento %}{% if item.doc_verificable %} · documento por código sin cotejo posterior{% else %} · documento manual sin firma de código{% endif %}{% endif %}" aria-label="Resolver disputa del paquete {{ item.p.short_code or item.p.nombre_tercero or item.p.uuid }}">Resolver disputa</button>{% if item.p.resuelta_residente %}<br><small class="auto">El residente ya aceptó</small>{% endif %}{% elif item.p.status == "disputa" and item.p.resuelta_porteria %}<br><small class="auto">Portería ya aceptó; falta el residente</small>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -268,9 +273,12 @@
     <button type="submit">Guardar cambios</button>
   </form>
 </section>
+{% include "_verificar_documento.html" %}
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ estatico('/static/js/identificacion.js') }}" defer></script>
+<script src="{{ estatico('/static/js/lector_usb.js') }}" defer></script>
+<script src="{{ estatico('/static/js/verificacion_documento.js') }}" defer></script>
 <script src="{{ estatico('/static/js/admin_historial.js') }}" defer></script>
 {% endblock %}

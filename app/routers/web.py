@@ -57,6 +57,7 @@ from app.models import (
     Invitation,
     Organization,
     Package,
+    PackageDocumentCheck,
     PoolAccess,
     User,
     Visit,
@@ -295,9 +296,33 @@ def name_map(db: Session, visits: list[Visit], conjunto_id: int) -> dict[int, st
     return {u.id: u.nombre_completo for u in users}
 
 
+def _ultimas_verificaciones(db: Session, pkgs: list[Package], conjunto_id: int) -> tuple[dict[int, PackageDocumentCheck], dict[int, int]]:
+    """Última verificación y conteo por paquete (la tabla de cotejos es append-only)."""
+    ids = [p.id for p in pkgs]
+    if not ids:
+        return {}, {}
+    filas = (
+        db.query(PackageDocumentCheck)
+        .filter(
+            PackageDocumentCheck.conjunto_id == conjunto_id,
+            PackageDocumentCheck.package_id.in_(ids),
+        )
+        .order_by(PackageDocumentCheck.id.asc())
+        .all()
+    )
+    ultimas: dict[int, PackageDocumentCheck] = {}
+    conteo: dict[int, int] = {}
+    for fila in filas:
+        ultimas[fila.package_id] = fila
+        conteo[fila.package_id] = conteo.get(fila.package_id, 0) + 1
+    return ultimas, conteo
+
+
 def paquetes_con_nombres(db: Session, pkgs: list[Package], conjunto_id: int) -> list[dict]:
     """Paquetes + datos listos para las tablas: destinatario, cédula, foto y quién entregó."""
+    ultimas, conteo_verificaciones = _ultimas_verificaciones(db, pkgs, conjunto_id)
     ids = {p.resident_id for p in pkgs} | {p.delivered_by for p in pkgs if p.delivered_by}
+    ids |= {c.verifier_id for c in ultimas.values()}
     usuarios = (
         {u.id: u for u in db.query(User).filter(User.id.in_(ids), User.conjunto_id == conjunto_id).all()}
         if ids
@@ -312,6 +337,7 @@ def paquetes_con_nombres(db: Session, pkgs: list[Package], conjunto_id: int) -> 
             destino = f"T{residente.tower} · {residente.apartment}"  # registros viejos: perfil
         else:
             destino = ""
+        ultima = ultimas.get(p.id)
         out.append(
             {
                 "p": p,
@@ -322,6 +348,16 @@ def paquetes_con_nombres(db: Session, pkgs: list[Package], conjunto_id: int) -> 
                 "documento": etiqueta_documento(p.tipo_doc_tercero, p.cedula_tercero),
                 "tipo_doc": (p.tipo_doc_tercero or "CC") if p.cedula_tercero else "",
                 "metodo_doc": p.metodo_doc_tercero or "",
+                "doc_verificable": bool(p.firma_doc_tercero) and (p.metodo_doc_tercero or "") in ("pdf417", "qr", "mrz"),
+                "doc_verificado_at": ultima.created_at if ultima else None,
+                "doc_verificado_coincide": ultima.coincide if ultima else None,
+                "doc_verificado_por": (
+                    usuarios[ultima.verifier_id].nombre_completo
+                    if ultima and ultima.verifier_id in usuarios
+                    else ""
+                ),
+                "doc_verificado_formato": etiqueta_metodo(ultima.formato) if ultima else "",
+                "doc_verificaciones": conteo_verificaciones.get(p.id, 0),
                 "celular": (p.tercero_celular or "") if p.tercero else (residente.celular if residente else ""),
                 "destino": destino,
                 "entrego": usuarios[p.delivered_by].nombre_completo if p.delivered_by and p.delivered_by in usuarios else "",
@@ -932,6 +968,32 @@ def invitacion_aceptar(
 # --- Residente ---------------------------------------------------------------
 
 
+def _evidencia_documento_residente(p: Package) -> tuple[str, bool]:
+    """Resumen para el residente: tipo y método sin el número del documento.
+
+    Devuelve (texto, tiene_codigo_verificable). El estado del cotejo posterior
+    se pinta aparte con su clase y fecha.
+    """
+    if not p.cedula_tercero:
+        return "", False
+    tipo = etiqueta_tipo(p.tipo_doc_tercero)
+    metodo = (p.metodo_doc_tercero or "").strip().lower()
+    if p.firma_doc_tercero and metodo in ("pdf417", "qr", "mrz"):
+        descripcion = {
+            "pdf417": "recibido por código de la cédula",
+            "qr": "recibido por QR (evidencia)",
+            "mrz": "recibido por la franja del documento",
+        }[metodo]
+        texto = f"Documento de quien reclamó: {tipo} · {descripcion}"
+        codigo = True
+    else:
+        texto = f"Documento de quien reclamó: {tipo} · digitado a mano · no se puede verificar de nuevo"
+        codigo = False
+    if p.nombre_tercero:
+        texto += f" · reclamó: {p.nombre_tercero}"
+    return texto, codigo
+
+
 @router.get("/residente", response_class=HTMLResponse)
 def residente_page(
     request: Request,
@@ -951,6 +1013,7 @@ def residente_page(
         25,
     )
     paquetes = []
+    ultimas_verificaciones, _ = _ultimas_verificaciones(db, list(pkgs), user.conjunto_id)
     for p in pkgs:
         en_porteria = p.status == "en_porteria"
         qr_uri = None
@@ -960,6 +1023,8 @@ def residente_page(
             if user.tower and user.apartment:
                 lineas.append(f"T{user.tower} · {user.apartment}")
             qr_uri, formato = codigo_pase_data_uri(user, sign_package(p.uuid), p.short_code, lineas)
+        evidencia_doc, evidencia_codigo = _evidencia_documento_residente(p)
+        ultima = ultimas_verificaciones.get(p.id)
         paquetes.append(
             {
                 "p": p,
@@ -970,6 +1035,10 @@ def residente_page(
                 ),
                 "qr": qr_uri,
                 "formato": formato,
+                "evidencia_doc": evidencia_doc,
+                "evidencia_codigo": evidencia_codigo,
+                "doc_verificado_at": ultima.created_at if ultima else None,
+                "doc_verificado_coincide": ultima.coincide if ultima else None,
             }
         )
     pendientes = (
@@ -986,6 +1055,7 @@ def residente_page(
             "user": user,
             "visits": visits,
             "paquetes": paquetes,
+            "hay_entrega_alternativa": any(item["evidencia_doc"] for item in paquetes),
             "pendientes": pendientes,
             "aviso": aviso,
             "pager_v": pager(_pagina(pagina_v), v_ant, v_sig, "/residente", {}, "pagina_v"),
@@ -1059,6 +1129,7 @@ def guarda_paquetes_page(
     user: User = Depends(require_page("guarda")),
     pagina: str = "1",
     pagina_e: str = "1",
+    pagina_d: str = "1",
     q: str = "",
     db: Session = Depends(get_db),
 ):
@@ -1068,10 +1139,13 @@ def guarda_paquetes_page(
     pend_query = db.query(Package).filter(
         Package.conjunto_id == user.conjunto_id, Package.status == "en_porteria"
     )
+    # Una disputa abierta vive en «Disputas abiertas» (sin importar la fecha),
+    # no se duplica en la lista de entregados hoy.
     ent_query = db.query(Package).filter(
         Package.conjunto_id == user.conjunto_id,
         Package.delivered_at.isnot(None),
         Package.delivered_at >= start_utc,
+        Package.status != "disputa",
     )
     if guia_q:
         pend_query = pend_query.filter(Package.numero_guia.ilike(f"%{guia_q.upper()}%"))
@@ -1086,8 +1160,17 @@ def guarda_paquetes_page(
         _pagina(pagina_e),
         50,
     )
+    disputas_q = db.query(Package).filter(
+        Package.conjunto_id == user.conjunto_id, Package.status == "disputa"
+    )
+    if guia_q:
+        disputas_q = disputas_q.filter(Package.numero_guia.ilike(f"%{guia_q.upper()}%"))
+    disputas, d_ant, d_sig = paginar(
+        disputas_q.order_by(Package.delivered_at.desc()), _pagina(pagina_d), 50
+    )
     pend_items = paquetes_con_nombres(db, pendientes, user.conjunto_id)
     ent_items = paquetes_con_nombres(db, entregados_hoy, user.conjunto_id)
+    disp_items = paquetes_con_nombres(db, disputas, user.conjunto_id)
     return templates.TemplateResponse(
         request,
         "guarda_paquetes.html",
@@ -1095,6 +1178,8 @@ def guarda_paquetes_page(
             "user": user,
             "pendientes": pend_items,
             "entregados_hoy": ent_items,
+            "disputas_guardia": disp_items,
+            "pager_d": pager(_pagina(pagina_d), d_ant, d_sig, "/guarda/paquetes", {"q": guia_q}, "pagina_d"),
             "q": guia_q,
             "editables": {i["p"].uuid for i in pend_items + ent_items if editable_paquete(i["p"], user.id)},
             "editados": editados_en(db, {i["p"].uuid for i in pend_items + ent_items}, user.conjunto_id),
@@ -1679,7 +1764,7 @@ def exportar_visitas(
             if ids_pkg
             else {}
         )
-        _hoja_paquetes(wb, pkgs, usuarios_pkg)
+        _hoja_paquetes(wb, pkgs, usuarios_pkg, db=db, conjunto_id=user.conjunto_id)
 
     if quiere_piscina:
         filas = (
@@ -1742,16 +1827,33 @@ def _append_fila(ws, valores) -> None:
             celda.data_type = "s"
 
 
-def _hoja_paquetes(wb, pkgs, usuarios):
+def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None):
     ws = wb.create_sheet("Paquetes")
     ws.append(
         [
             "Fecha registro", "Destinatario", "Cédula", "Celular", "Torre", "Apartamento", "Número de guía",
             "Descripción", "Estado", "Entregado", "Confirmado", "Entregó", "Método",
-            "Tipo de documento", "Método de identificación",
+            "Tipo de documento", "Método de identificación", "Verificación del documento",
+            "Verificada el", "Verificada por", "Formato verificado", "N.º de verificaciones",
         ]
     )
+    verificaciones: dict[int, PackageDocumentCheck] = {}
+    conteo_verif: dict[int, int] = {}
+    if db is not None and pkgs and conjunto_id is not None:
+        verificaciones, conteo_verif = _ultimas_verificaciones(db, list(pkgs), conjunto_id)
+        ids_verif = {c.verifier_id for c in verificaciones.values() if c.verifier_id}
+        if ids_verif:
+            usuarios = {
+                **usuarios,
+                **{
+                    u.id: u
+                    for u in db.query(User)
+                    .filter(User.conjunto_id == conjunto_id, User.id.in_(ids_verif))
+                    .all()
+                },
+            }
     for p in pkgs:
+        ultima = verificaciones.get(p.id)
         creado = p.created_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if p.created_at else None
         entregado = p.delivered_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if p.delivered_at else None
         confirmado = p.confirmed_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if p.confirmed_at else None
@@ -1792,5 +1894,16 @@ def _hoja_paquetes(wb, pkgs, usuarios):
                 metodo_entrega,
                 nombre_tipo(p.tipo_doc_tercero) if p.cedula_tercero else "",
                 etiqueta_metodo(p.metodo_doc_tercero),
+                ("coincide" if ultima.coincide else "no coincide") if ultima else "",
+                (
+                    ultima.created_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA).strftime("%d/%m/%Y %H:%M")
+                ) if ultima else "",
+                (
+                    usuarios[ultima.verifier_id].nombre_completo
+                    if ultima and ultima.verifier_id in usuarios
+                    else ""
+                ),
+                etiqueta_metodo(ultima.formato) if ultima else "",
+                conteo_verif.get(p.id, "") if ultima else "",
             ]
         )

@@ -61,6 +61,18 @@ Cuando una disputa se resuelve y el paquete tiene `metodo_entrega = "qr"` y
 Un paquete con `tercero = true` nunca exonera, aunque una fila antigua haya quedado
 como `qr`; el arranque la corrige a `busqueda`.
 
+## Cotejo del documento en una disputa
+
+En una entrega a un no registrado, la evidencia de identidad es el documento recibido:
+el número y, si se recibió por código, la firma HMAC del PDF417, del QR o de la MRZ.
+Ante una disputa, portería o administración pueden volver a escanear o pegar el
+documento de quien reclamó y la app lo analiza en el servidor y lo compara con esa
+firma; el resultado queda en `package_document_checks` (append-only) con quién, cuándo,
+formato y si coincidió. El residente ve el resultado sin el número ni la firma. El
+cotejo no valida la identidad ni consulta a la Registraduría o Migración. Si el
+documento se digitó a mano no hay firma que comparar; la interfaz lo explica y no ofrece
+el botón. Detalle en [docs/documentos-identidad.md](documentos-identidad.md#cotejo-posterior-y-disputas).
+
 ## Quién puede ver el QR de reclamo
 
 - **Residente**: solo el de sus paquetes.
@@ -78,7 +90,10 @@ como `qr`; el arranque la corrige a `busqueda`.
   **Alternativa · código** y **Alternativa · búsqueda** (ámbar).
 - Hoja **Paquetes** del exportador de Excel, columna "Método": `QR (segura)`,
   `código (alternativa)`, `búsqueda (alternativa)`.
-- Log JSON al entregar y al resolver disputa.
+- Log JSON al entregar y al resolver disputa; los cotejos de documento se ven en la ficha
+  del paquete (último resultado, quién, fecha y número de veces), en el historial de
+  administración y en las columnas «Verificada el», «Verificada por», «Formato
+  verificado» y «N.º de verificaciones» del Excel.
 
 ## Entregas antiguas
 

@@ -119,6 +119,28 @@ const resultados = {};
   };
 }
 
+// 3b. Un diálogo abierto con el foco en un campo de escaneo sí recibe la ráfaga
+// (p. ej. el número del documento al cotejarlo desde su diálogo).
+{
+  const doc = crearDocumento();
+  doc.dialogoAbierto = true;
+  doc.activeElement = {
+    value: "",
+    isConnected: true,
+    matches(selector) { return selector === "[data-lector-usb]"; },
+  };
+  const lecturas = [];
+  LectorUSB.crearCapturador({
+    documento: doc,
+    alEscanear: (texto, contexto) => lecturas.push({texto, dentroCampo: contexto.dentroCampo}),
+  });
+  const eventos = escribir(doc, "1150940755");
+  resultados.dialogoCampoEscaneo = {
+    lecturas,
+    terminalPrevenido: eventos[eventos.length - 1].defaultPrevented,
+  };
+}
+
 // 4. Con foco en una búsqueda, restaura el valor y no deja el código escrito.
 {
   const doc = crearDocumento();
@@ -285,6 +307,10 @@ def test_capturador_usb_detecta_rafaga_y_no_ensucia_otros_campos():
     }
     assert datos["humano"] == {"lecturas": [], "enterPrevenido": False}
     assert datos["dialogo"] == {"lecturas": [], "terminalPrevenido": True}
+    assert datos["dialogoCampoEscaneo"] == {
+        "lecturas": [{"texto": "1150940755", "dentroCampo": True}],
+        "terminalPrevenido": True,
+    }
     assert datos["campoAjeno"]["lecturas"] == ["JTC000282490061"]
     assert datos["campoAjeno"]["valor"] == "Pérez"
     assert datos["campoAjeno"]["algunPrevenido"] is True

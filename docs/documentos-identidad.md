@@ -105,7 +105,7 @@ leer desde el navegador y pide digitar el número tal como aparece en el documen
 
 Método y firma deben ser coherentes: un método de código exige la firma que devolvió
 `/api/documentos/analizar`; un número sin firma es `manual`; `pdf417` solo aplica a `CC`
-y `qr` no aplica a `PAS`. La clave del HMAC se deriva de `VIE_SECRET`. El HMAC es determinista: el mismo código
+y `qr` no aplica a `PAS`. El servidor analiza el contenido recibido para calcular la firma: en PDF417 sobre `pdf417\n{número}`, en MRZ sobre `mrz\n{formato}\n{número}` y en QR sobre `qr\n{contenido}`; no se acepta una firma enviada por el cliente sin el contenido. La clave del HMAC se deriva de `VIE_SECRET`. El HMAC es determinista: el mismo código
 produce la misma firma en lecturas repetidas y en dos despliegues que compartan el mismo
 secreto; la firma no se puede invertir sin la clave, pero no promete resistencia a
 correlación. Cambiar `VIE_SECRET` hace que las firmas nuevas difieran de las antiguas (el
@@ -126,6 +126,62 @@ que impida correlacionar lecturas; su ventaja es no almacenar biometría ni el c
 crudo. El número y los nombres ya se guardaban antes de esta función en visitas y en la
 entrega de paquetes de no registrados.
 
+## Cotejo posterior y disputas
+
+Cuando el residente disputa la entrega de un paquete de no registrado, portería o
+administración pueden **cotejar de nuevo** el documento con la evidencia guardada al
+entregar. El cotejo usa el mismo análisis del servidor: se envía el contenido escaneado
+(por cámara, lector 2D o pegado) y el servidor calcula la firma canónica y la compara en
+tiempo constante con `firma_doc_tercero`; si el documento trae número, también verifica
+que coincida con `cedula_tercero`. No se descifra ningún QR ni se consulta a la
+Registraduría o Migración.
+
+```mermaid
+sequenceDiagram
+  actor G as Guarda o admin
+  participant UI as Diálogo Cotejar documento
+  participant API as POST /api/packages/{uuid}/verificar-documento
+  participant DB as package_document_checks
+  G->>UI: Escanea o pega el documento presentado
+  UI->>API: tipo, contenido
+  API->>API: analiza en el servidor y calcula firma canónica
+  API->>DB: agrega fila (verificador, formato, coincide, fecha)
+  API-->>UI: coincide / NO coincide, número y nombre presentados
+  UI-->>G: resultado; al cerrar recarga la fila
+```
+
+- **Quién puede cotejar:** guarda y administración del conjunto. El residente recibe
+  `403` en el endpoint; en las pantallas ve el resultado del cotejo, sin el número ni la
+  firma del documento.
+- **Historial append-only:** cada intento agrega una fila en `package_document_checks`
+  (`conjunto_id`, `package_id`, `package_uuid`, `verifier_id`, `formato`, `coincide`,
+  `created_at`). No se sobrescribe el anterior; la ficha del paquete muestra el último
+  cotejo y el total de veces, y cada cotejo también se agrega al control de ediciones.
+  El Excel agrega las columnas «Verificada el», «Verificada por», «Formato verificado»
+  y «N.º de verificaciones».
+- **Manual:** un documento digitado a mano no tiene firma de código; el endpoint responde
+  `verificable: false` sin agregar fila y la interfaz no muestra el botón de cotejo.
+- **Portería:** `/guarda/paquetes` separa **Disputas abiertas** (cualquier fecha) de
+  **Entregados hoy**; las disputas abiertas no se duplican en la lista de hoy. Cada fila
+  de disputa muestra la evidencia, el último cotejo, **Cotejar documento** y **Resolver
+  disputa**.
+- **Móvil:** las tablas de paquetes de guarda, administración y residente pasan a
+  tarjetas por debajo de 700 px; las acciones quedan visibles y los botones táctiles
+  tienen al menos 44 px de alto. En escritorio, la columna de acciones de administración
+  queda fija al borde derecho.
+- **Diálogo:** identifica el paquete y el destinatario, abre con el foco en el campo
+  **Número leído del documento** y acepta cámara, pegado o la ráfaga de un lector USB 2D
+  en modo teclado. Ese campo es de solo lectura y está marcado para el lector USB; el
+  capturador de portería o el de administración entrega la lectura aunque el diálogo
+  esté abierto. En los formularios normales el lector USB sigue consumiendo solo
+  PDF417/MRZ fuertes para no confundir teclas con un código.
+- **Privacidad en la respuesta:** `POST /api/packages/{uuid}/confirmar`, `/disputar` y
+  `/resolver` devuelven el paquete con `para_residente=True` cuando quien llama es
+  residente; no incluyen `cedula_tercero` ni `firma_doc_tercero`.
+- **Límites:** el cotejo confirma que el código presentado corresponde a la evidencia
+  guardada, no la identidad de quien lo presenta. El sistema supone que quien opera la
+  base o el servidor no altera el historial.
+
 ## Dónde aparece
 
 | Pantalla | Campo | Comportamiento |
@@ -141,7 +197,10 @@ está en el campo **Número** de una identificación, `identificacion.js` consum
 antes que el lector de pases. Solo consume códigos que se identifican sin ambigüedad como
 documento (`PubDSK_` o `<<` en la MRZ); un token opaco de pase o paquete, o el QR cifrado
 de una cédula, no se auto-consumen y siguen su flujo normal (el QR de cédula se lee con
-la cámara).
+la cámara). La excepción es el diálogo **Cotejar documento**, donde el foco está en un
+campo de solo lectura dedicado: allí se acepta cualquier lectura no vacía, incluido el QR
+de una cédula digital, porque el único propósito del campo es recibir el documento a
+comparar.
 
 ## Pruebas
 
@@ -151,7 +210,9 @@ la cámara).
   ciclo de autoresearch; resultado 16/16 tras dos mejoras (ventana de MRZ con ruido y
   número de PDF417 sin NUL).
 - QA de navegador y capturas antes/después:
-  [`docs/qa/identificacion-documentos-204/README.md`](qa/identificacion-documentos-204/README.md).
+  [`docs/qa/identificacion-documentos-204/README.md`](qa/identificacion-documentos-204/README.md)
+  y, para el cotejo posterior y las disputas,
+  [`docs/qa/verificacion-documento-208/README.md`](qa/verificacion-documento-208/README.md).
   La lectura de PDF417 se probó con payloads construidos según el layout documentado, no
   con una cédula física; la cámara se probó con un QR sintético en video Y4M y con un
   video falso para el visor. La fidelidad de bytes del `rawValue` de `BarcodeDetector`

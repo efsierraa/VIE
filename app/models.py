@@ -305,6 +305,25 @@ class Package(Base):
     resuelta_at = Column(DateTime)
 
 
+class PackageDocumentCheck(Base):
+    """Cotejo posterior del documento de quien reclamó un paquete (append-only).
+
+    Cada verificación guarda quién la hizo, cuándo, con qué formato y si
+    coincidió con la firma registrada en la entrega. No se sobrescribe: el
+    historial completo queda disponible para auditoría y disputas.
+    """
+
+    __tablename__ = "package_document_checks"
+    id = Column(Integer, primary_key=True)
+    conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
+    package_id = Column(Integer, ForeignKey("packages.id"), nullable=False, index=True)
+    package_uuid = Column(String(36), nullable=False, index=True)
+    verifier_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    formato = Column(String(16))
+    coincide = Column(Boolean, nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+
+
 class NotificationLog(Base):
     """Aviso de un paquete por un canal: una fila por paquete, canal y fecha Bogotá.
 

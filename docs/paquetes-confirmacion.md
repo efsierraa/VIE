@@ -58,6 +58,13 @@ La entrega por QR conserva la confirmación simple. Cualquier otra vía abre el
 diálogo **Entrega sin QR** antes de registrar; si el guarda cancela, el paquete
 sigue en portería y no se envía nada.
 
+En una disputa de un paquete de no registrado, la evidencia de quién reclamó es el
+documento recibido. Guarda y administración pueden **cotejar de nuevo** el documento
+con la firma guardada; cada intento queda en `package_document_checks` y el resultado
+se ve en la ficha y el Excel. Las disputas abiertas de cualquier fecha se listan en
+`/guarda/paquetes` → **Disputas abiertas**. Detalle en
+[documentos-identidad.md](documentos-identidad.md#cotejo-posterior-y-disputas).
+
 ## Relación con otras reglas
 
 - La **foto** del paquete entregado se borra 30 días después de la entrega

@@ -15,3 +15,21 @@
 <span class="chip metodo-sin-registro" title="Valor de método de entrega no reconocido.">Método no reconocido</span>
 {%- endif -%}
 {%- endmacro %}
+
+
+{#- Chip del método con que se recibió el documento de quien reclamó un
+    paquete de no registrado. Solo los métodos de código tienen firma
+    verificable de nuevo; el número manual no. -#}
+{% macro chip_metodo_documento(metodo) -%}
+{%- if metodo == "pdf417" -%}
+<span class="chip doc-codigo" title="El documento se recibió escaneando el código de la cédula; se puede cotejar de nuevo.">Documento por código</span>
+{%- elif metodo == "qr" -%}
+<span class="chip doc-codigo" title="El QR del documento se guardó como evidencia; se puede cotejar de nuevo escaneando el documento.">Documento por QR</span>
+{%- elif metodo == "mrz" -%}
+<span class="chip doc-codigo" title="La franja del documento se guardó como evidencia; se puede cotejar de nuevo con la franja.">Documento por franja</span>
+{%- elif metodo == "manual" -%}
+<span class="chip doc-manual" title="Número digitado a mano; no hay firma de código y no se puede cotejar de nuevo.">Documento manual · no verificable</span>
+{%- else -%}
+<span class="chip doc-manual" title="Registro anterior al método del documento; no hay firma de código.">Documento sin firma</span>
+{%- endif -%}
+{%- endmacro %}
