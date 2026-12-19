@@ -68,6 +68,7 @@ const ACCION_REGISTRAR = "registrar";
 const ACCION_ENTREGAR = "entregar";
 const MSG_ESCANER_INVALIDA = "Respuesta inválida del servidor";
 const LECTOR_BARRAS_ERROR = "LectorBarrasError";
+const TEXTO_RECLAMO_DOCUMENTO = "Presenta este código y tu cédula o documento para reclamarlo.";
 let debounceId = null;
 let turnoConsultaEntrega = 0;  // invalida consultas de entrega de un estado anterior
 let consultandoEntrega = false;  // un doble clic no repite POST /api/packages/scan
@@ -667,7 +668,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       const texto = "Tienes un paquete en portería (VIE)\n" +
         "Destinatario: " + j.package.nombre_tercero + "\n" +
         "Código: " + j.package.short_code + "\n" +
-        "Presenta este código y tu cédula o documento para reclamarlo.";
+        TEXTO_RECLAMO_DOCUMENTO;
       const btnWa = '<button type="button" class="button" id="btn-wa-tercero">Enviar por WhatsApp</button>';
       const claseFormato = j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
       okBox.innerHTML += '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="Código de reclamo"' + claseFormato + '></div><div class="row">' + btnWa + '<a class="button" download="paquete-vie-' + esc(j.package.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar código</a></div>';
@@ -777,9 +778,10 @@ async function consultarPaquete(payload) {
 
 // Pinta el resultado de una consulta en la caja de entrega; devuelve el estado.
 function limpiarResultadoHermano(box) {
-  const otro = box && box.id === "pkg-entrega"
+  const id = box && box.id;
+  const otro = id === "pkg-entrega"
     ? document.getElementById("tercero-resultados")
-    : document.getElementById("pkg-entrega");
+    : (id === "tercero-resultados" ? document.getElementById("pkg-entrega") : null);
   if (!otro || otro === box) return;
   if (window.Identificacion) Identificacion.destruir(otro);
   otro.replaceChildren();
@@ -1062,7 +1064,7 @@ if (pkgPaseCard) {
     const texto = "Tienes un paquete en portería (VIE)\n" +
       "Destinatario: " + btn.dataset.nombre + "\n" +
       "Código: " + p.short_code + "\n" +
-      "Presenta este código y tu cédula o documento para reclamarlo.";
+      TEXTO_RECLAMO_DOCUMENTO;
     const pkgPaseImg = document.getElementById("pkg-pase-img");
     pkgPaseImg.src = j.qr_data_uri;
     aplicarFormatoCodigoImg(pkgPaseImg, j.formato_codigo);

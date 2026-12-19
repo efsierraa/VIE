@@ -325,7 +325,7 @@ class DocumentEvidencePhoto(Base):
     id = Column(Integer, primary_key=True)
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
     entity_type = Column(String(10), nullable=False)  # visita | paquete
-    entity_uuid = Column(String(36), nullable=False, index=True)
+    entity_uuid = Column(String(36), nullable=False)
     image = Column(LargeBinary, nullable=False)  # JPEG cifrado con Fernet
     mime = Column(String(40), nullable=False, default="image/jpeg")
     created_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)

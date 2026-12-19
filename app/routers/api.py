@@ -1967,10 +1967,11 @@ def purgar_visitas_antiguas(db: Session, meses: int | None = None, conjunto_id: 
     viejas = query.all()
     n = len(viejas)
     for inicio in range(0, len(viejas), 500):
-        uuids = [v.uuid for v in viejas[inicio : inicio + 500]]
+        lote = viejas[inicio : inicio + 500]
         db.query(DocumentEvidencePhoto).filter(
             DocumentEvidencePhoto.entity_type == "visita",
-            DocumentEvidencePhoto.entity_uuid.in_(uuids),
+            DocumentEvidencePhoto.entity_uuid.in_([v.uuid for v in lote]),
+            DocumentEvidencePhoto.conjunto_id.in_({v.conjunto_id for v in lote}),
         ).delete(synchronize_session=False)
     for v in viejas:
         db.delete(v)
@@ -2017,10 +2018,11 @@ def purgar_paquetes_antiguos(db: Session, meses: int | None = None, conjunto_id:
             db.query(PackageDocumentCheck).filter(PackageDocumentCheck.package_id.in_(ids)).delete(
                 synchronize_session=False
             )
-            uuids_lote = [p.uuid for p in viejos[inicio : inicio + 500]]
+            lote = viejos[inicio : inicio + 500]
             db.query(DocumentEvidencePhoto).filter(
                 DocumentEvidencePhoto.entity_type == "paquete",
-                DocumentEvidencePhoto.entity_uuid.in_(uuids_lote),
+                DocumentEvidencePhoto.entity_uuid.in_([p.uuid for p in lote]),
+                DocumentEvidencePhoto.conjunto_id.in_({p.conjunto_id for p in lote}),
             ).delete(synchronize_session=False)
         for p in viejos:
             db.delete(p)

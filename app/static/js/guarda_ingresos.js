@@ -212,7 +212,10 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
     show('<p class="alert error">No se pudo leer la identificación del formulario. Inténtalo de nuevo.</p>');
     return;
   }
-  if (!docManual || !docManual.numero || !window.Identificacion.evidenciaPresente(docManual)) {
+  const evidenciaOk = window.Identificacion
+    ? Identificacion.evidenciaPresente(docManual)
+    : Boolean(docManual && docManual.firma && docManual.metodo && docManual.metodo !== "manual");
+  if (!docManual || !docManual.numero || !evidenciaOk) {
     if (window.Identificacion) {
       Identificacion.marcarError(e.target, "Falta evidencia: escanea el código del documento o toma una foto de soporte.");
     } else {

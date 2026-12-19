@@ -869,12 +869,12 @@ def _trabajo_arranque(parada: threading.Event | None = None) -> None:
     with SessionLocal() as db:
         limpiezas = (
             api.limpiar_fotos_vencidas,
-            api.limpiar_fotos_documento_vencidas,
             api.auto_finalizar_visitas,  # salida automática de visitas cuyo QR ya expiró
             api.asignar_codigos_faltantes,  # paquetes viejos sin código (tercero pre-QR)
             api.purgar_visitas_antiguas,  # SOC2/CC + habeas data: retención 12 meses
             api.purgar_paquetes_antiguos,  # misma retención para paquetes terminales
             api.autoconfirmar_paquetes,  # regla de 30 días: entregados sin confirmar
+            api.limpiar_fotos_documento_vencidas,  # retención de 12 meses de fotos de soporte
         )
         for limpieza in limpiezas:
             if detener():
