@@ -942,7 +942,8 @@ label.switch input:focus-visible + .switch-pista { outline: 2px solid var(--verd
 .lector-usb .hint { margin-top: 0.2rem; color: #37474f; }
 .lector-usb-intro { margin-top: 0; }
 .bloque-lector-entrega { margin-top: 0.9rem; }
-.entrega-resultado:not(:empty) { margin-top: 0.8rem; }
+.entrega-resultado { margin: 0.8rem 0 0; }
+.entrega-resultado:empty { margin: 0; }
 
 /* Plataforma: barra de filtros pegajosa, resumen plegable y búsqueda */
 .plataforma-barra {

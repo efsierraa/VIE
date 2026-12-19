@@ -28,7 +28,6 @@ let capturadorLectorUsb = null;
 
 const TEXTO_LECTOR_USB_GUIA = "Destino: Guía del paquete. Dispara el lector sobre la etiqueta o escríbela y pulsa Continuar.";
 const TEXTO_LECTOR_USB_ENTREGA = "Destino: Código de entrega. Dispara el lector sobre el código del residente o escríbelo y pulsa Buscar.";
-const TEXTO_LECTOR_USB_PROCESANDO = "Código recibido. Procesando…";
 
 function esPunteroFino() {
   return typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches;
@@ -52,6 +51,8 @@ function activarDestinoLector(destino, {anunciar = true, enfocar = false} = {}) 
       capturadorLectorUsb.reiniciarDedupe();
     }
   }
+  if (destino === "entrega") detenerCamaraGuia();
+  else detenerCamaraPkg();
   botonesDestinoLector.forEach(btn => {
     const activo = btn.dataset.destinoLector === destino;
     btn.classList.toggle("active", activo);
@@ -60,8 +61,6 @@ function activarDestinoLector(destino, {anunciar = true, enfocar = false} = {}) 
   bloquesLector.forEach(bloque => {
     bloque.classList.toggle("hidden", bloque.dataset.bloqueLector !== destino);
   });
-  if (destino === "entrega") detenerCamaraGuia();
-  else detenerCamaraPkg();
   if (anunciar) actualizarEstadoLectorUsb();
   if (enfocar) {
     const campo = destino === "entrega" ? pkgCode : pkgGuia;
@@ -617,7 +616,7 @@ function irARegistrar() {
 
 function limpiarGuia() {
   pkgGuia.value = "";
-  ocultarOpcionesGuia();
+  ocultarOpcionesGuia();  // también incrementa turnoConsultaEntrega e invalida búsquedas en vuelo
   ocultarAvisoGuia();
   refrescarResumenGuia({anunciar: false});  // el resultado del registro ya se anuncia aparte
 }
@@ -892,7 +891,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
   try {
     const alEscanear = async text => {
       const token = text.trim();
-      if (!escanerPkg || !token || procesandoCamaraPkg || token === tokenFallidoPkg) return;
+      if (!escanerPkg || !token || procesandoCamaraPkg || token === tokenFallidoPkg || destinoLector !== "entrega") return;
       const lector = escanerPkg;
       procesandoCamaraPkg = true;
       try {
@@ -906,6 +905,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       if (escanerPkg !== lector || destinoLector !== "entrega") return;  // el visor o el destino cambiaron mientras esperaba
       // Solo un fallo transitorio conserva el visor y vuelve a leer a los 1,5 s.
       if (resultado === "reintentar" || resultado === "ocupado") {
+        if (resultado === "ocupado") actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_OCUPADO);
         tokenFallidoPkg = token;
         clearTimeout(reintentoCamaraPkg);
         reintentoCamaraPkg = setTimeout(async () => {
@@ -1061,13 +1061,16 @@ async function procesarLecturaLectorUsb(texto) {
   if (destinoLector === "guia") {
     procesandoLectorUsb = true;
     try {
-      limpiarGuia();  // también invalida consultas de entrega en vuelo
+      limpiarGuia();
       detenerCamaraGuia();
       await detenerCamaraPkg();
       actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_PROCESANDO);
       const ok = mostrarOpcionesGuia(limpio, {enfocarAccion: false});
       if (ok) actualizarEstadoLectorUsb("Guía leída: " + normalizarGuia(limpio) + ". Elige Registrar paquete o Entregar paquete.");
       else actualizarEstadoLectorUsb(textoLectorUsbDestino("guia"));
+    } catch (err) {
+      console.error("procesar lectura USB de guía:", err);
+      actualizarEstadoLectorUsb(textoLectorUsbDestino("guia"));
     } finally {
       procesandoLectorUsb = false;
     }
@@ -1082,7 +1085,12 @@ async function procesarLecturaLectorUsb(texto) {
     if (resultado === "ok") {
       if (pkgCode) pkgCode.value = "";
       if (destinoLector === "entrega") enfocarSiguienteEntrega();
-      actualizarEstadoLectorUsb("Lectura procesada. Puedes escanear el siguiente código.");
+      actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LISTO);
+    } else if (resultado === "ocupado") {
+      if (capturadorLectorUsb && typeof capturadorLectorUsb.reiniciarDedupe === "function") {
+        capturadorLectorUsb.reiniciarDedupe();
+      }
+      actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_OCUPADO);
     } else {
       actualizarEstadoLectorUsb(textoLectorUsbDestino("entrega"));
     }

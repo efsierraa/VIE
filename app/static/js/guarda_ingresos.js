@@ -10,9 +10,6 @@ let capturadorLectorUsb = null;
 const estadoLectorUsb = document.getElementById("lector-usb-estado");
 const TEXTO_LECTOR_USB_ENTRADA = "Lector USB predeterminado · Destino: Entrada. Dispara sobre el código; si no responde, usa la cámara o escríbelo.";
 const TEXTO_LECTOR_USB_SALIDA = "Lector USB predeterminado · Destino: Salida. Dispara sobre el código; si no responde, usa la cámara o escríbelo.";
-const TEXTO_LECTOR_USB_PROCESANDO = "Código recibido. Procesando…";
-const TEXTO_LECTOR_USB_LISTO = "Lectura procesada. Puedes escanear el siguiente código.";
-const TEXTO_LECTOR_USB_OCUPADO = "Hay una lectura en curso. Espera el resultado.";
 
 function textoLectorUsb() {
   return mode === "entrada" ? TEXTO_LECTOR_USB_ENTRADA : TEXTO_LECTOR_USB_SALIDA;
@@ -77,6 +74,9 @@ function procesarLecturaLectorUsb(texto) {
         if (input) input.value = "";
         actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_LISTO);
       } else if (resultado === "ocupado") {
+        if (capturadorLectorUsb && typeof capturadorLectorUsb.reiniciarDedupe === "function") {
+          capturadorLectorUsb.reiniciarDedupe();
+        }
         actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_OCUPADO);
       } else {
         actualizarEstadoLectorUsb(textoLectorUsb());
@@ -89,7 +89,10 @@ function procesarLecturaLectorUsb(texto) {
 
 document.getElementById("token-form").addEventListener("submit", async e => {
   e.preventDefault();
-  if (procesandoLectorUsb) return;
+  if (procesandoLectorUsb) {
+    actualizarEstadoLectorUsb(TEXTO_LECTOR_USB_OCUPADO);
+    return;
+  }
   const input = document.getElementById("token-input");
   const raw = input.value.trim();
   if (!raw) return;

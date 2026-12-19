@@ -3,6 +3,9 @@
 // app.js, que base.html carga antes de este archivo en las dos páginas.
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MSG_RESPUESTA_INVALIDA = "Respuesta inválida del servidor";
+const TEXTO_LECTOR_USB_PROCESANDO = "Código recibido. Procesando…";
+const TEXTO_LECTOR_USB_LISTO = "Lectura procesada. Puedes escanear el siguiente código.";
+const TEXTO_LECTOR_USB_OCUPADO = "Hay una lectura en curso. Espera el resultado.";
 const MS_REINTENTO_CAMARA = 1500;
 const MS_ESPERA_STOP = 1000;
 const resultCard = document.getElementById("result");
@@ -1596,12 +1599,12 @@ async function ejecutarCodigoPorteria(raw) {
   } catch (err) {
     console.error("respuesta inválida:", r.status, err);
     show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-    return "reintentar";
+    return ESTADOS_TERMINALES.has(r.status) ? "terminal" : "reintentar";
   }
   if (!j || typeof j !== "object" || Array.isArray(j)) {
     console.error("cuerpo no objeto:", r.status, j);
     show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-    return "reintentar";
+    return ESTADOS_TERMINALES.has(r.status) ? "terminal" : "reintentar";
   }
   if (!r.ok || !j.ok) {
     show('<p class="alert error">' + esc(mensajeError(j)) + '</p>');

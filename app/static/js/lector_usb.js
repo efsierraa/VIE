@@ -103,10 +103,10 @@
   }
 
   function restaurarEstadoCampo(estado) {
-    if (!estado || !estado.elemento || estado.elemento.isConnected === false) return;
+    if (!estado || !estado.elemento || !estado.elemento.isConnected) return;
     try {
       for (const control of estado.controles || []) {
-        if (!control.elemento || control.elemento.isConnected === false) continue;
+        if (!control.elemento || !control.elemento.isConnected) continue;
         control.elemento.value = control.valor;
         if (control.elemento.type === "checkbox" || control.elemento.type === "radio") {
           control.elemento.checked = control.checked;
@@ -263,7 +263,8 @@
         return;
       }
       if (!esImprimible(e)) {
-        if (e.key === "Backspace" || e.key === "Delete" || e.key === "Escape" || e.key.startsWith("Arrow")) {
+        const tecla = typeof e.key === "string" ? e.key : "";
+        if (tecla === "Backspace" || tecla === "Delete" || tecla === "Escape" || tecla.startsWith("Arrow")) {
           reiniciar();
         }
         return;
@@ -277,7 +278,17 @@
         return;
       }
       const hueco = ahora - ultimo;
-      if (hueco > MS_HUECO_MAX || buffer.length >= MAX_LECTURA) {
+      if (buffer.length >= MAX_LECTURA) {
+        const excedido = buffer;
+        entregar(excedido, "overflow");
+        buffer = e.key;
+        inicio = ahora;
+        ultimo = ahora;
+        huecoMax = 0;
+        snapshot = tomarSnapshot();
+        return;
+      }
+      if (hueco > MS_HUECO_MAX) {
         clearTimeout(temporizadorSufijo);
         temporizadorSufijo = null;
         buffer = e.key;
