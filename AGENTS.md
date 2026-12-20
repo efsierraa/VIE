@@ -101,6 +101,19 @@ Ante errores 429 o rate limit del proveedor, los agentes y workers reintentan
 automáticamente cada 30 s con intentos prácticamente ilimitados, sin detener la tarea
 (configuración global de Pi/OMP).
 
+## Conflictos de rebase y merge
+
+Todo conflicto de merge o rebase se resuelve automáticamente en la rama de trabajo. El
+agente o worker rebasa o integra la base vigente, resuelve cada conflicto conservando la
+intención de ambos cambios, ejecuta las pruebas, `node --check` sobre los JavaScript
+modificados y el ciclo de OpenCodeReview, y continúa sin pedir al mantenedor que resuelva
+conflictos.
+
+Si el conflicto es semánticamente ambiguo, elige la solución que preserve ambos
+comportamientos y lo documenta en la PR. Solo escala al mantenedor si no existe una forma
+segura de resolverlo. El procedimiento operativo está en
+[`docs/resolucion-conflictos.md`](docs/resolucion-conflictos.md).
+
 ## UI y UX
 
 Siempre que un cambio toque pantallas, diálogos, menús, formularios o flujos de
