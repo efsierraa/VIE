@@ -103,6 +103,11 @@ async def _correr(requests: int, concurrency: int, aplicacion) -> dict:
 
 
 async def _ejecutar(args) -> dict:
+    if args.limit >= args.requests:
+        raise SystemExit(
+            "Para observar 429 usa --limit menor que --requests: "
+            f"limit={args.limit}, requests={args.requests}"
+        )
     _configurar_entorno()
     import httpx
 
@@ -158,6 +163,11 @@ async def _ejecutar(args) -> dict:
         limitado = resultados["global_limitado"]
         estados_429 = limitado["estados"].get(429, 0)
         con_retry_after = limitado["429_con_retry_after"]
+        if any(estado not in (200, 429) for estado in limitado["estados"]):
+            raise SystemExit(
+                "El escenario limitado solo debe devolver 200 o 429: "
+                f"{limitado}"
+            )
         if estados_429 <= 0 or con_retry_after != estados_429:
             raise SystemExit(
                 "El escenario limitado debe producir 429 con Retry-After: "
