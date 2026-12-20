@@ -9,6 +9,7 @@
   form.noValidate = true;
 
   const MAX_ARCHIVOS = 4;
+  const MAX_BASE64_HANDOFF = 2796208;
   const PESO_COMPRESION = 5 * 1024 * 1024;
   const LADO_MAXIMO = 1600;
   const MAX_SEGUNDOS_GRABACION = 30;
@@ -61,9 +62,11 @@
     if (coma < 0) return null;
     const coincidencia = /^data:(image\/(?:jpeg|png|webp));base64$/i.exec(dataUrl.slice(0, coma));
     if (!coincidencia) return null;
+    const base64 = dataUrl.slice(coma + 1);
+    if (base64.length > MAX_BASE64_HANDOFF) return null;
     let binario;
     try {
-      binario = atob(dataUrl.slice(coma + 1));
+      binario = atob(base64);
     } catch {
       return null;
     }

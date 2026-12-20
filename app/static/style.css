@@ -1958,6 +1958,8 @@ dialog.dialogo-asistente::backdrop { background: rgba(0, 0, 0, 0.45); }
 @media (max-width: 480px) {
   dialog.dialogo-asistente {
     width: calc(100vw - 2rem);
+    /* Mismo fallback vh/dvh que el bloque base, aplicado al ancho móvil. */
+    height: min(40rem, calc(100vh - 2rem));
     height: min(40rem, calc(100dvh - 2rem));
   }
   .dialogo-asistente-envio button[type="submit"] { padding-left: 0.9rem; padding-right: 0.9rem; }

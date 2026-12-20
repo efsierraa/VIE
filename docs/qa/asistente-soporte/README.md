@@ -26,7 +26,7 @@ El asistente se probó con la suite automática (`tests/test_asistente_soporte.p
 
 La lista de mensajes tiene `overflow-y: auto`, el diálogo se mantiene abierto en los tres anchos y la respuesta simulada muestra la referencia **Piscina** como enlace a la wiki. A 390 px hay 154 px visibles de 224 px desplazables; a 610 y 1100 px se ven los 189 px completos. Los controles de voz y fotos están visibles, el aviso de que el modelo no analiza las fotos aparece en el pie y en la respuesta, y el menú flotante a 390 px muestra **Asistente** antes de **Acerca de**.
 
-El handoff medido en `/soporte` a 390 px precarga el título `Asistente: ¿Puede un niño entrar solo a la piscina?`, la descripción con pregunta, respuesta, referencia, una foto e idioma, un adjunto en `#soporte-adjuntos`, el aviso `#soporte-handoff-aviso` visible y el consentimiento sin marcar. El envío final con consentimiento y adjunto se prueba en `tests/test_soporte.py`.
+El handoff medido en `/soporte` a 390 px precarga el título `Asistente: ¿Puede un niño entrar solo a la piscina?`, la descripción con pregunta, respuesta, referencia, una foto e idioma, un adjunto en `#soporte-adjuntos`, el aviso `#soporte-handoff-aviso` visible y el consentimiento sin marcar. `consentimiento_marcado: false` es el resultado esperado: el handoff nunca rellena el consentimiento. El envío final con consentimiento y adjunto se prueba en `tests/test_soporte.py`.
 
 ## Capturas
 

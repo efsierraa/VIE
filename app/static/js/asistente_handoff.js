@@ -21,7 +21,7 @@
   }
 
   function recortarUrl(valor) {
-    return recortar(valor, 500).replace(/[\s;]+/g, "");
+    return recortar(valor, 500).replace(/\s+/g, "").replace(/;/g, "%3B");
   }
 
   function storage() {
@@ -41,7 +41,8 @@
       .map((item) => {
         if (!item || typeof item !== "object") return null;
         const titulo = recortarTitulo(item.titulo, 160);
-        const url = recortarUrl(item.url);
+        let url = recortarUrl(item.url);
+        if (url && !/^https?:\/\//i.test(url)) url = "";
         if (!titulo && !url) return null;
         return {titulo, url};
       })
@@ -151,7 +152,8 @@
       .map((item) => {
         if (!item || typeof item !== "object") return null;
         const titulo = recortarTitulo(item.titulo, 160);
-        const url = recortarUrl(item.url);
+        let url = recortarUrl(item.url);
+        if (url && !/^https?:\/\//i.test(url)) url = "";
         if (!titulo && !url) return null;
         return {titulo, url};
       })

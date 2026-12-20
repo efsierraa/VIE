@@ -49,6 +49,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import i18n
+from app.database import SessionLocal
 from app.models import AsistenteConfig, AsistenteUsoDiario
 from app.utils import utcnow
 
@@ -490,6 +491,12 @@ def _validar_remoto(remoto: str) -> str:
             )
         if partes.scheme in {"https", "http"} and not partes.hostname:
             raise WikiNoDisponible("El remoto de la wiki no tiene host")
+        if (
+            partes.scheme == "https"
+            and not _permite_wiki_local()
+            and (partes.hostname or "").lower() not in {"github.com"}
+        ):
+            raise WikiNoDisponible("Host de remoto de wiki no permitido")
     elif not _permite_wiki_local():
         raise WikiNoDisponible(
             "El remoto de la wiki debe ser una URL HTTPS; habilita VIE_WIKI_ALLOW_LOCAL solo en pruebas"
@@ -681,19 +688,19 @@ def _obtener_paginas_directorio(*, forzar: bool = False) -> list[Pagina]:
 def _paginas_remotas_en_disco(
     destino: Path, clave: str | None = None
 ) -> list[Pagina] | None:
-    with _WIKI_LOCK:
-        # El swap de directorios bajo `_WIKI_LOCK` deja una ventana breve entre
-        # los dos `rename`; se reintenta hasta ~1 s para no reportar un 503 falso.
-        for intento in range(20):
+    # El swap de directorios bajo `_WIKI_LOCK` deja una ventana breve entre los
+    # dos `rename`; se reintenta hasta ~1 s y se duerme fuera del lock global.
+    for intento in range(20):
+        with _WIKI_LOCK:
             if _hay_paginas(destino):
                 paginas = _leer_directorio_wiki(destino)
                 if paginas:
                     if clave is not None:
                         _cache_wiki[clave] = (time.monotonic(), (), paginas)
                     return paginas
-            if intento < 19:
-                time.sleep(0.05)
-        return None
+        if intento < 19:
+            time.sleep(0.05)
+    return None
 
 
 def _sincronizar_y_cachear(
@@ -1427,9 +1434,8 @@ def responder_pregunta(
     Las preguntas sin cobertura no llaman al modelo ni consumen cupo. Si el
     modelo o la lectura de la wiki fallan, el lugar reservado se devuelve.
     Las fotos ya vienen validadas por `procesar_fotos`; nunca se persisten.
-    Contrato de sesión: no debe haber escrituras pendientes en `db`; la
-    contabilidad del cupo usa su propia transacción y no descarta cambios
-    ajenos al liberar un fallo del modelo.
+    La contabilidad del cupo usa sesiones cortas propias con `SessionLocal`
+    para no confirmar ni descartar cambios ajenos en `db`.
     """
     idioma_actual = _idioma(idioma)
     pregunta = (pregunta or "").strip()
@@ -1479,7 +1485,11 @@ def responder_pregunta(
         }
 
     fecha_reserva = fecha_utc()
-    if not reservar_solicitud(db, idioma=idioma_actual, fecha=fecha_reserva):
+    with SessionLocal() as cupo_db:
+        reservado = reservar_solicitud(
+            cupo_db, idioma=idioma_actual, fecha=fecha_reserva
+        )
+    if not reservado:
         raise CupoAgotado(
             i18n.traducir(idioma_actual, "asistente.cupo_agotado")
         )
@@ -1511,23 +1521,18 @@ def responder_pregunta(
     finally:
         if not exito:
             try:
-                liberar_solicitud(db, fecha=fecha_reserva)
+                with SessionLocal() as cupo_db:
+                    liberar_solicitud(cupo_db, fecha=fecha_reserva)
             except SQLAlchemyError as exc:
                 log.warning(
                     "asistente_cupo_liberacion_fallida fecha=%s tipo=%s",
                     fecha_reserva,
                     type(exc).__name__,
                 )
-                try:
-                    db.rollback()
-                except SQLAlchemyError as rollback_exc:
-                    log.warning(
-                        "asistente_cupo_rollback_fallido tipo=%s",
-                        type(rollback_exc).__name__,
-                    )
 
     if respuesta is None:
         raise ModeloError("No se pudo obtener la respuesta del asistente")
+    db.expire_all()
     log.info(
         "asistente_respuesta refs=%s sin_cobertura=%s",
         len(respuesta["referencias"]),

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "descripcion": "Conjunto de preguntas de prueba del asistente de soporte (#212). Cada pregunta cubierta debe enlazar al menos una página esperada existente de la wiki; las preguntas fuera de la wiki deben responder que no hay información y remitir a /soporte. La fuente de las páginas esperadas es docs/wiki/ (publicada en la wiki).",
+  "descripcion": "Conjunto de preguntas de prueba del asistente de soporte (#212). Esquema: raíz con version, descripcion y preguntas; cada pregunta tiene exactamente id, pregunta, paginas_esperadas y fuera_de_wiki. Cada pregunta cubierta debe enlazar al menos una página esperada existente de la wiki; las preguntas fuera de la wiki deben responder que no hay información y remitir a /soporte. La fuente de las páginas esperadas es docs/wiki/ (publicada en la wiki).",
   "preguntas": [
     {
       "id": "cuentas-duracion-invitacion",
