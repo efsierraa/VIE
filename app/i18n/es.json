@@ -1,6 +1,6 @@
 {
   "idioma.etiqueta": "Idioma",
-  "idioma.opcion": "Idioma: {nombre}",
+  "idioma.opcion": "{nombre}",
   "idioma.nombre.es": "Español (Latinoamérica)",
   "idioma.nombre.en": "English",
   "comun.buscar": "Buscar",

@@ -27,11 +27,12 @@
     {% endif %}
     <form class="selector-idioma" method="post" action="/idioma">
       <input type="hidden" name="siguiente" value="{{ request.url.path|e }}{% if request.url.query %}?{{ request.url.query|e }}{% endif %}">
-      {# Dos submit con aria-pressed: sin JavaScript un radio no envía el formulario y un
-         radiogroup exige flechas; aria-pressed anuncia el idioma activo sin JS. #}
+      {# Dos submit con aria-current en el idioma activo: sin JavaScript un radio no
+         envía el formulario y un radiogroup exige flechas; el estado se recalcula
+         en cada render del servidor y no es un toggle en cliente. #}
       <div class="selector-idioma-grupo" role="group" aria-label="{{ t('idioma.etiqueta') }}">
         {% for codigo, nombre in idiomas_disponibles %}
-        <button type="submit" name="idioma" value="{{ codigo }}" class="idioma-opcion" aria-label="{{ t('idioma.opcion', nombre=nombre) }}" aria-pressed="{{ 'true' if codigo == idioma else 'false' }}">
+        <button type="submit" name="idioma" value="{{ codigo }}" class="idioma-opcion" aria-label="{{ t('idioma.opcion', nombre=nombre) }}"{% if codigo == idioma %} aria-current="true"{% endif %}>
           <img class="bandera-idioma" src="{{ banderas_idioma[codigo] }}" alt="" aria-hidden="true" width="24" height="16">
           <span class="idioma-sigla" aria-hidden="true">{{ codigo|upper }}</span>
         </button>
