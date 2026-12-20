@@ -320,8 +320,37 @@ def test_extraer_json_acepta_bloque_markdown():
     assert datos == {"texto": "hola", "slugs": ["piscina"]}
 
 
+def test_url_del_modelo_rechaza_esquemas_y_credenciales():
+    mensajes = [{"role": "user", "content": "hola"}]
+    for url in (
+        "http://modelo.example/v1",
+        "ftp://modelo.example/v1",
+        "https://usuario:clave@modelo.example/v1",
+        "https://",
+    ):
+        with pytest.raises(asistente.ModeloError):
+            asistente.llamar_modelo(
+                mensajes, url=url, api_key="secreta", modelo="modelo"
+            )
+    assert asistente._validar_url_modelo("http://127.0.0.1:9000/v1").startswith(
+        "http://127.0.0.1"
+    )
+    assert asistente._validar_url_modelo("https://modelo.example/v1")
+
+
+def test_validar_respuesta_modelo_rechaza_url_externa():
+    paginas = {p.slug: p for p in _paginas_docs_wiki()}
+    with pytest.raises(asistente.ModeloError):
+        asistente.validar_respuesta_modelo(
+            {"texto": "Visita https://ejemplo.inventado", "slugs": ["piscina"]},
+            paginas,
+        )
+
+
 def test_evaluador_y_conjunto_de_preguntas():
     conjunto = json.loads(PREGUNTAS.read_text(encoding="utf-8"))
+    assert set(conjunto) == {"version", "descripcion", "preguntas"}
+    assert all(not any(ord(c) > 127 for c in clave) for clave in conjunto)
     preguntas = conjunto["preguntas"]
     assert preguntas
     assert len({p["id"] for p in preguntas}) == len(preguntas)
@@ -329,6 +358,12 @@ def test_evaluador_y_conjunto_de_preguntas():
     paginas = _paginas_docs_wiki()
 
     for item in preguntas:
+        assert set(item) == {
+            "id",
+            "pregunta",
+            "paginas_esperadas",
+            "fuera_de_wiki",
+        }
         assert item["pregunta"].strip()
         if item["fuera_de_wiki"]:
             assert item["paginas_esperadas"] == []
@@ -378,6 +413,30 @@ def test_evaluador_y_conjunto_de_preguntas():
     assert not asistente.evaluar_respuesta(
         {
             "texto": "Mira [aquí](inventada).",
+            "referencias": [{"slug": "piscina"}],
+            "sin_cobertura": False,
+        },
+        existentes,
+        paginas_esperadas=["piscina"],
+    )[0]
+    for texto in (
+        "Mira [ver](https://ejemplo.inventado/proceso).",
+        "Mira https://ejemplo.inventado/proceso",
+        "Mira [ver](/wiki/Inventada).",
+        "Mira [correo](mailto:alguien@example.com).",
+    ):
+        assert not asistente.evaluar_respuesta(
+            {
+                "texto": texto,
+                "referencias": [{"slug": "piscina"}],
+                "sin_cobertura": False,
+            },
+            existentes,
+            paginas_esperadas=["piscina"],
+        )[0], texto
+    assert asistente.evaluar_respuesta(
+        {
+            "texto": "Ver https://github.com/efsierraa/VIE/wiki/piscina.",
             "referencias": [{"slug": "piscina"}],
             "sin_cobertura": False,
         },
@@ -949,6 +1008,7 @@ def test_interfaz_acerca_y_panel_en_ingles(
         acerca = client.get("/acerca").text
         assert "Support assistant" in acerca
         assert "VIE wiki" in acerca
+        assert f'href="{asistente.WIKI_URL_BASE}"' in acerca
         assert "Platform superadministration can enable or disable it" in acerca
 
         panel = cliente_superadmin.get("/plataforma").text
@@ -975,3 +1035,28 @@ def test_interfaz_acerca_y_panel_en_ingles(
     finally:
         client.cookies.clear()
         cliente_superadmin.cookies.clear()
+
+
+def test_panel_asistente_tolera_estado_no_disponible(cliente_superadmin, monkeypatch):
+    monkeypatch.setattr(
+        asistente,
+        "estado_publico",
+        lambda db: {
+            "fecha_utc": None,
+            "habilitado": None,
+            "modelo_configurado": True,
+            "limite_diario": None,
+            "usado": None,
+            "restante": None,
+            "cupo_agotado": None,
+            "disponible": False,
+            "motivo": "estado_no_disponible",
+            "max_pregunta": asistente.MAX_PREGUNTA,
+            "max_limite_diario": asistente.MAX_LIMITE_DIARIO,
+            "wiki_url_base": asistente.WIKI_URL_BASE,
+        },
+    )
+    panel = cliente_superadmin.get("/plataforma").text
+    assert "Estado no disponible" in panel
+    assert "Desactivado" not in panel
+    assert 'value=""' in panel

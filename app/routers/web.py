@@ -146,6 +146,7 @@ def etiqueta_rol(valor: str | None) -> str:
 templates.env.globals["rol_label"] = etiqueta_rol
 templates.env.globals["configuracion_ubicacion"] = configuracion_ubicacion
 templates.env.globals["texto_destino"] = texto_destino
+templates.env.globals["WIKI_URL_BASE"] = asistente_soporte.WIKI_URL_BASE
 
 _hash_estaticos: dict[str, tuple[float, str]] = {}
 

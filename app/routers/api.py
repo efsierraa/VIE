@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from PIL import Image
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, case, func, literal, or_
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
@@ -4186,11 +4186,13 @@ def _estado_asistente_seguro(db: Session) -> dict:
         log.warning("asistente_estado_error tipo=%s", type(exc).__name__)
         try:
             db.rollback()
-        except Exception:
-            pass
+        except Exception as rollback_exc:
+            log.warning(
+                "asistente_estado_rollback_error tipo=%s",
+                type(rollback_exc).__name__,
+            )
     try:
-        with SessionLocal() as nueva:
-            return asistente_soporte.estado_publico(nueva)
+        return asistente_soporte.estado_publico(db)
     except Exception as exc:
         log.warning("asistente_estado_no_disponible tipo=%s", type(exc).__name__)
         return {
@@ -4320,6 +4322,22 @@ def preguntar_asistente(
             i18n.tr(request, "asistente.modelo_error"),
             estado=_estado_asistente_seguro(db),
         )
+    except SQLAlchemyError as exc:
+        log.warning(
+            "asistente_bd_error usuario=%s tipo=%s",
+            user.username,
+            type(exc).__name__,
+        )
+        try:
+            db.rollback()
+        except SQLAlchemyError:
+            pass
+        return _error_asistente(
+            503,
+            "almacenamiento_no_disponible",
+            i18n.tr(request, "asistente.almacenamiento_no_disponible"),
+            estado=_estado_asistente_seguro(db),
+        )
     log.info(
         "asistente_consulta usuario=%s rol=%s sin_cobertura=%s refs=%s",
         user.username,
@@ -4388,6 +4406,22 @@ def actualizar_asistente(
             409,
             "conflicto_configuracion",
             i18n.tr(request, "asistente.config_conflicto"),
+            estado=_estado_asistente_seguro(db),
+        )
+    except SQLAlchemyError as exc:
+        log.warning(
+            "asistente_config_bd_error usuario=%s tipo=%s",
+            admin.username,
+            type(exc).__name__,
+        )
+        try:
+            db.rollback()
+        except SQLAlchemyError:
+            pass
+        return _error_asistente(
+            503,
+            "almacenamiento_no_disponible",
+            i18n.tr(request, "asistente.almacenamiento_no_disponible"),
             estado=_estado_asistente_seguro(db),
         )
     log.info(

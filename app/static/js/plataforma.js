@@ -296,21 +296,9 @@ document.addEventListener("submit", async evento => {
     if (form.dataset.accion === "asistente") {
       const limiteCrudo = String(datos.limite_diario ?? "").trim();
       if (limiteCrudo !== "") {
-        const campoLimite = form.querySelector("input[name=limite_diario]");
-        const maxLimite = Number(campoLimite && campoLimite.max);
-        if (!/^\d+$/.test(limiteCrudo)) {
+        const limiteNumero = Number(limiteCrudo);
+        if (!/^\d+$/.test(limiteCrudo) || !Number.isSafeInteger(limiteNumero)) {
           alert(window.t("js.plataforma.asistente_limite_entero"));
-          return;
-        }
-        if (!Number.isInteger(maxLimite) || maxLimite <= 0) {
-          alert(window.t("js.plataforma.asistente_max_ilegible"));
-          return;
-        }
-        if (Number(limiteCrudo) > maxLimite) {
-          const locale = window.VIE_IDIOMA === "en" ? "en-US" : "es-CO";
-          alert(window.t("js.plataforma.asistente_limite_max", {
-            max: maxLimite.toLocaleString(locale)
-          }));
           return;
         }
       }
@@ -319,6 +307,8 @@ document.addEventListener("submit", async evento => {
         alert(window.t("js.plataforma.asistente_interruptor_falta"));
         return;
       }
+      // 0 es el centinela de «sin límite» que entiende PATCH /api/plataforma/asistente;
+      // el servidor revalida el rango y el máximo.
       await guardar("/api/plataforma/asistente", "PATCH", {
         habilitado: Boolean(interruptor.checked),
         limite_diario: limiteCrudo === "" ? 0 : Number(limiteCrudo),

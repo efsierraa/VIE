@@ -260,23 +260,31 @@ def _directorio_cache_remoto() -> Path:
 
 @contextmanager
 def _lock_archivo(ruta: Path, *, esperar: bool = False, timeout: float | None = None):
-    """Lock de archivo entre procesos, con espera acotada opcional."""
+    """Lock de archivo entre procesos, con espera acotada opcional.
+
+    El `yield False` queda fuera del bucle de adquisición para que una
+    excepción del bloque `with` no se confunda con un fallo de lock.
+    """
     ruta.parent.mkdir(parents=True, exist_ok=True)
     limite = None
     if esperar and timeout is not None:
         limite = time.monotonic() + max(timeout, 0.0)
     with open(ruta, "a+b") as archivo:
         if fcntl is not None:
+            adquirido = False
             while True:
                 flags = fcntl.LOCK_EX | (0 if esperar else fcntl.LOCK_NB)
                 try:
                     fcntl.flock(archivo.fileno(), flags)
+                    adquirido = True
                     break
                 except OSError:
                     if not esperar or (limite is not None and time.monotonic() >= limite):
-                        yield False
-                        return
+                        break
                     time.sleep(0.2)
+            if not adquirido:
+                yield False
+                return
             try:
                 yield True
             finally:
@@ -291,16 +299,19 @@ def _lock_archivo(ruta: Path, *, esperar: bool = False, timeout: float | None = 
                 archivo.write(b"\0")
                 archivo.flush()
             archivo.seek(0)
+            adquirido = False
             while True:
-                modo = msvcrt.LK_LOCK if (esperar and limite is None) else msvcrt.LK_NBLCK
                 try:
-                    msvcrt.locking(archivo.fileno(), modo, 1)
+                    msvcrt.locking(archivo.fileno(), msvcrt.LK_NBLCK, 1)
+                    adquirido = True
                     break
                 except OSError:
                     if not esperar or (limite is not None and time.monotonic() >= limite):
-                        yield False
-                        return
+                        break
                     time.sleep(0.2)
+            if not adquirido:
+                yield False
+                return
             try:
                 yield True
             finally:
@@ -350,7 +361,12 @@ def _ejecutar_git(argumentos: list[str]) -> subprocess.CompletedProcess:
 
 
 def _reemplazar_directorio(origen: Path, destino: Path) -> None:
-    """Instala `origen` en `destino` sin borrar la copia previa antes de tiempo."""
+    """Instala `origen` en `destino` sin borrar la copia previa antes de tiempo.
+
+    Se ejecuta bajo `_WIKI_LOCK` y el lock de archivo de sincronización; los
+    lectores de otros procesos reintentan la lectura del directorio si ven la
+    ventana transitoria entre los dos `rename`.
+    """
     if not destino.exists():
         origen.rename(destino)
         return
@@ -447,14 +463,16 @@ def _paginas_remotas_en_disco(
     destino: Path, clave: str | None = None
 ) -> list[Pagina] | None:
     with _WIKI_LOCK:
-        if not _hay_paginas(destino):
-            return None
-        paginas = _leer_directorio_wiki(destino)
-        if not paginas:
-            return None
-        if clave is not None:
-            _cache_wiki[clave] = (time.monotonic(), (), paginas)
-        return paginas
+        for intento in range(5):
+            if _hay_paginas(destino):
+                paginas = _leer_directorio_wiki(destino)
+                if paginas:
+                    if clave is not None:
+                        _cache_wiki[clave] = (time.monotonic(), (), paginas)
+                    return paginas
+            if intento < 4:
+                time.sleep(0.05)
+        return None
 
 
 def _sincronizar_y_cachear(
@@ -494,13 +512,13 @@ def _obtener_paginas_remoto(*, forzar: bool = False) -> list[Pagina]:
         ):
             return paginas_previas
         if not forzar:
-            paginas = _paginas_remotas_en_disco(destino)
+            paginas = _paginas_remotas_en_disco(destino, clave)
             if paginas is not None:
                 return paginas
         adquirido_sync = _WIKI_SYNC_LOCK.acquire(timeout=TIMEOUT_GIT_SEGUNDOS + 5)
         if not adquirido_sync:
             if not forzar:
-                paginas = _paginas_remotas_en_disco(destino)
+                paginas = _paginas_remotas_en_disco(destino, clave)
                 if paginas is not None:
                     return paginas
             raise WikiNoDisponible("No se pudo acceder a la wiki de VIE")
@@ -521,7 +539,7 @@ def _obtener_paginas_remoto(*, forzar: bool = False) -> list[Pagina]:
             if lock_archivo:
                 return _sincronizar_y_cachear(remoto, rama, destino, clave)
         if not forzar:
-            paginas = _paginas_remotas_en_disco(destino)
+            paginas = _paginas_remotas_en_disco(destino, clave)
             if paginas is not None:
                 return paginas
         with _lock_archivo(
@@ -531,7 +549,7 @@ def _obtener_paginas_remoto(*, forzar: bool = False) -> list[Pagina]:
         ) as lock_archivo:
             if not lock_archivo:
                 if not forzar:
-                    paginas = _paginas_remotas_en_disco(destino)
+                    paginas = _paginas_remotas_en_disco(destino, clave)
                     if paginas is not None:
                         return paginas
                 raise WikiNoDisponible("No se pudo acceder a la wiki de VIE")
@@ -671,11 +689,28 @@ def modelo_configurado() -> bool:
     return bool((os.environ.get("VIE_AGENTE_API_KEY") or "").strip())
 
 
+def _validar_url_modelo(url: str) -> str:
+    """Solo permite HTTPS, o HTTP en loopback para pruebas/QA local."""
+    if not isinstance(url, str) or not url.strip() or any(
+        caracter.isspace() or ord(caracter) < 32 for caracter in url
+    ):
+        raise ModeloError("La URL del modelo no es válida")
+    partes = urlsplit(url)
+    if partes.username is not None or partes.password is not None or not partes.hostname:
+        raise ModeloError("La URL del modelo no es válida")
+    if partes.scheme == "https":
+        return url
+    if partes.scheme == "http" and partes.hostname.lower() in {"localhost", "127.0.0.1", "::1"}:
+        return url
+    raise ModeloError("La URL del modelo debe usar https")
+
+
 def llamar_modelo(mensajes: list[dict], *, url: str, api_key: str, modelo: str) -> str:
     """Llama a chat completions y devuelve el contenido de texto.
 
     Inyectable en pruebas: se parchea esta función para no abrir red.
     """
+    url = _validar_url_modelo(url)
     endpoint = url if url.endswith("/chat/completions") else f"{url.rstrip('/')}/chat/completions"
     encabezados = {
         "Authorization": f"Bearer {api_key}",
@@ -745,6 +780,10 @@ def validar_respuesta_modelo(
     texto = texto.strip()[:MAX_CHARS_RESPUESTA]
     if not texto:
         raise ModeloError("El modelo devolvió texto vacío")
+    for destino in _URL_HTTP_RE.findall(texto):
+        limpio = destino.rstrip(".,;:!?)")
+        if _slug_wiki_desde_url(limpio) is None:
+            raise ModeloError("El modelo devolvió un enlace externo")
     crudos = datos.get("slugs")
     if not isinstance(crudos, list):
         crudos = []
@@ -935,12 +974,41 @@ def estado_publico(db: Session, config: AsistenteConfig | None = None) -> dict:
     }
 
 
+def _asegurar_fila_uso(db: Session, fecha: str) -> None:
+    """Inserta la fila del día si falta sin lanzar IntegrityError."""
+    try:
+        dialecto = db.get_bind().dialect.name
+    except SQLAlchemyError:
+        dialecto = ""
+    if dialecto == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert as dialecto_insert
+    elif dialecto == "sqlite":
+        from sqlalchemy.dialects.sqlite import insert as dialecto_insert
+    else:
+        dialecto_insert = None
+    if dialecto_insert is not None:
+        db.execute(
+            dialecto_insert(AsistenteUsoDiario)
+            .values(fecha=fecha, solicitudes=0)
+            .on_conflict_do_nothing(index_elements=["fecha"])
+        )
+        return
+    try:
+        with db.begin_nested():
+            db.add(AsistenteUsoDiario(fecha=fecha, solicitudes=0))
+            db.flush()
+    except IntegrityError:
+        pass
+
+
 def reservar_solicitud(db: Session, *, idioma: str | None = None) -> bool:
     """Reserva un lugar del cupo global diario (UTC) de forma atómica.
 
     Relee la configuración justo antes de reservar para que un cambio
-    concurrente de límite o de estado no use un límite obsoleto. Devuelve
-    False sin modificar el contador si el límite ya se alcanzó.
+    concurrente de límite o de estado no use un límite obsoleto. Asegura la
+    fila del día con upsert y aplica un UPDATE condicional en la misma
+    transacción, sin commit intermedio. Devuelve False sin modificar el
+    contador si el límite ya se alcanzó.
     """
     reg = (
         db.query(AsistenteConfig)
@@ -951,14 +1019,15 @@ def reservar_solicitud(db: Session, *, idioma: str | None = None) -> bool:
     )
     idioma_actual = _idioma(idioma)
     if reg is not None and not bool(reg.habilitado):
+        db.rollback()
         raise AsistenteDesactivado(
             i18n.traducir(idioma_actual, "asistente.desactivado")
         )
     if not modelo_configurado():
+        db.rollback()
         raise ModeloNoConfigurado(texto_sin_disponibilidad(idioma_actual))
     limite_diario = int(reg.limite_diario or 0) if reg is not None else 0
     fecha = fecha_utc()
-    fila = _fila_uso(db, fecha, bloquear=True)
     condiciones = [AsistenteUsoDiario.fecha == fecha]
     if limite_diario > 0:
         condiciones.append(AsistenteUsoDiario.solicitudes < limite_diario)
@@ -968,21 +1037,7 @@ def reservar_solicitud(db: Session, *, idioma: str | None = None) -> bool:
         .values(solicitudes=AsistenteUsoDiario.solicitudes + 1)
     )
     try:
-        resultado = db.execute(incremento)
-        if resultado.rowcount > 0:
-            db.commit()
-            return True
-        if fila is not None:
-            db.commit()
-            return False
-        nueva_fila = AsistenteUsoDiario(fecha=fecha, solicitudes=0)
-        try:
-            with db.begin_nested():
-                db.add(nueva_fila)
-                db.flush()
-        except IntegrityError:
-            if nueva_fila in db:
-                db.expunge(nueva_fila)
+        _asegurar_fila_uso(db, fecha)
         resultado = db.execute(incremento)
         db.commit()
         return resultado.rowcount > 0
@@ -1079,6 +1134,7 @@ def responder_pregunta(
         )
 
     exito = False
+    respuesta: dict | None = None
     try:
         mensajes = construir_mensajes(pregunta, resultados, idioma=idioma_actual)
         config_modelo = configuracion_modelo()
@@ -1097,16 +1153,24 @@ def responder_pregunta(
     finally:
         if not exito:
             try:
+                db.rollback()
                 liberar_solicitud(db)
-            except SQLAlchemyError:
+            except SQLAlchemyError as exc:
                 log.warning(
-                    "asistente_cupo_liberacion_fallida fecha=%s", fecha_utc()
+                    "asistente_cupo_liberacion_fallida fecha=%s tipo=%s",
+                    fecha_utc(),
+                    type(exc).__name__,
                 )
                 try:
                     db.rollback()
-                except SQLAlchemyError:
-                    pass
+                except SQLAlchemyError as rollback_exc:
+                    log.warning(
+                        "asistente_cupo_rollback_fallido tipo=%s",
+                        type(rollback_exc).__name__,
+                    )
 
+    if respuesta is None:
+        raise ModeloError("No se pudo obtener la respuesta del asistente")
     log.info(
         "asistente_respuesta refs=%s sin_cobertura=%s",
         len(respuesta["referencias"]),
@@ -1117,8 +1181,18 @@ def responder_pregunta(
 
 # --- Evaluador del conjunto de preguntas ---
 
-_URL_WIKI_RE = re.compile(re.escape(WIKI_URL_BASE) + r"/([A-Za-z0-9._~%-]+)")
+_URL_WIKI_PREFIJO = WIKI_URL_BASE.rstrip("/") + "/"
+_URL_HTTP_RE = re.compile(r"https?://[^\s<>\"')\]]+", re.IGNORECASE)
 _MD_ENLACE_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+
+
+def _slug_wiki_desde_url(destino: str) -> str | None:
+    """Slug de una URL de la wiki; None si el enlace apunta fuera de ella."""
+    if not destino.lower().startswith(_URL_WIKI_PREFIJO.lower()):
+        return None
+    resto = destino[len(_URL_WIKI_PREFIJO) :]
+    slug = unquote(resto.split("#", 1)[0].split("?", 1)[0]).strip("/")
+    return slug or None
 
 
 def evaluar_respuesta(
@@ -1128,10 +1202,10 @@ def evaluar_respuesta(
     paginas_esperadas: list[str] | None = None,
     fuera_de_wiki: bool = False,
 ) -> tuple[bool, str]:
-    """Evalúa una respuesta contra la wiki real.
+    """Utilidad de evaluación de QA contra la wiki real (no la ejecuta la API).
 
-    - Falla si cita cualquier slug inexistente (referencia estructurada o
-      enlace Markdown/URL en el texto).
+    - Falla si cita cualquier slug inexistente, enlace externo o URL maliciosa
+      (referencia estructurada o enlace Markdown/URL en el texto).
     - En preguntas cubiertas, pasa si al menos una referencia es una página
       esperada existente y la respuesta no es de no cobertura.
     - En preguntas fuera de la wiki, pasa si no cita páginas, dice que no
@@ -1154,15 +1228,29 @@ def evaluar_respuesta(
     texto = respuesta.get("texto") if isinstance(respuesta.get("texto"), str) else ""
     for destino in _MD_ENLACE_RE.findall(texto):
         limpio = destino.strip()
-        if limpio.startswith(("#", "http://", "https://")):
+        if not limpio or limpio.startswith("#"):
             continue
-        slug = unquote(limpio.split("#", 1)[0])
-        if slug.endswith(".md"):
-            slug = slug[:-3]
+        if "://" in limpio:
+            slug = _slug_wiki_desde_url(limpio)
+            if slug is None:
+                return False, f"enlace externo no permitido en el texto: {limpio}"
+        elif limpio.lower().startswith(("mailto:", "javascript:", "data:")):
+            return False, f"enlace no permitido en el texto: {limpio}"
+        else:
+            slug = unquote(limpio.split("#", 1)[0].split("?", 1)[0])
+            if slug.startswith("/wiki/"):
+                slug = slug[len("/wiki/") :]
+            elif slug.startswith("wiki/"):
+                slug = slug[len("wiki/") :]
+            if slug.endswith(".md"):
+                slug = slug[:-3]
         if slug and slug not in paginas_existentes:
             return False, f"enlace inventado en el texto: {slug}"
-    for destino in _URL_WIKI_RE.findall(texto):
-        slug = unquote(destino.split("#", 1)[0])
+    for destino in _URL_HTTP_RE.findall(texto):
+        url = destino.rstrip(".,;:!?)")
+        slug = _slug_wiki_desde_url(url)
+        if slug is None:
+            return False, f"enlace externo no permitido en el texto: {url}"
         if slug not in paginas_existentes:
             return False, f"enlace inventado en el texto: {slug}"
 
