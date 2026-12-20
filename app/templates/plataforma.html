@@ -160,7 +160,7 @@
 {% set max_limite = "{:,}".format(asistente.max_limite_diario or 0) %}
 {% if idioma == "es" %}{% set max_limite = max_limite.replace(",", ".") %}{% endif %}
 {% set api_key_guardada = asistente.api_key_guardada | default(false) %}
-{% set cifrado_ok = integracion.cifrado_configurado | default(true) %}
+{% set cifrado_ok = asistente.cifrado_configurado | default(true) %}
 <details class="card" id="asistente-config">
   <summary>
     <span class="integracion-linea">
@@ -207,10 +207,10 @@
     </label>
     <p id="asistente-limite-ayuda" class="hint">{{ t('plataforma.asistente_limite_ayuda', maximo=max_limite) }}</p>
     <label>{{ t('plataforma.asistente_api_key_label') }}
-      <input name="api_key" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="{{ MAX_API_KEY_ASISTENTE }}" placeholder="{{ t('plataforma.dejar_vacio_conservar') if api_key_guardada else t('plataforma.asistente_api_key_placeholder') }}" aria-describedby="asistente-api-key-ayuda"{% if asistente.habilitado is none %} disabled{% endif %}>
+      <input name="api_key" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" data-modificado="0" maxlength="{{ MAX_API_KEY_ASISTENTE }}" placeholder="{% if not cifrado_ok %}{{ t('plataforma.asistente_api_key_placeholder_sin_cifrado') }}{% elif api_key_guardada %}{{ t('plataforma.dejar_vacio_conservar') }}{% else %}{{ t('plataforma.asistente_api_key_placeholder') }}{% endif %}" aria-describedby="asistente-api-key-ayuda"{% if not cifrado_ok or asistente.habilitado is none %} disabled{% endif %}>
     </label>
     <p id="asistente-api-key-ayuda" class="hint">{{ t('plataforma.asistente_api_key_ayuda')|html_catalogo }}</p>
-    {% if asistente.modelo_configurado and not api_key_guardada %}
+    {% if asistente.api_key_entorno | default(false) %}
     <p class="hint">{{ t('plataforma.asistente_api_key_entorno')|html_catalogo }}</p>
     {% endif %}
     <button type="submit"{% if asistente.habilitado is none %} disabled{% endif %}>{{ t('plataforma.asistente_guardar') }}</button>

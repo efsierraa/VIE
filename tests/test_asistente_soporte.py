@@ -647,6 +647,7 @@ def test_api_key_se_guarda_cifrada_no_se_expone_y_funciona_sin_entorno(
     estado = client.get("/api/asistente/estado").json()
     assert estado["modelo_configurado"] is True
     assert estado["api_key_guardada"] is True
+    assert estado["api_key_entorno"] is False
     assert secreta not in json.dumps(estado)
     r = client.post(
         "/api/asistente/pregunta",
@@ -699,6 +700,7 @@ def test_api_key_reemplazar_conservar_eliminar_y_fallback_entorno(
         estado = r.json()["asistente"]
         assert estado["api_key_guardada"] is False
         assert estado["modelo_configurado"] is True  # respaldo de entorno
+        assert estado["api_key_entorno"] is True
         with SessionLocal() as db:
             reg = db.get(AsistenteConfig, asistente.ID_CONFIG)
             assert reg.api_key_cifrada is None
@@ -708,6 +710,7 @@ def test_api_key_reemplazar_conservar_eliminar_y_fallback_entorno(
     monkeypatch.setenv("VIE_AGENTE_API_KEY", "")
     estado = cliente_superadmin.get("/api/asistente/estado").json()
     assert estado["modelo_configurado"] is False
+    assert estado["api_key_entorno"] is False
     assert estado["motivo"] == "sin_api_key"
     assert all("clave-guardada-1" not in mensaje for mensaje in registros)
     assert all("clave-guardada-2" not in mensaje for mensaje in registros)
@@ -725,8 +728,12 @@ def test_api_key_validacion_y_falta_credentials_key(cliente_superadmin, monkeypa
     estado = cliente_superadmin.get("/api/asistente/estado").json()
     assert estado["cifrado_configurado"] is False
     assert estado["api_key_guardada"] is False
+    assert estado["api_key_entorno"] is False
     panel = cliente_superadmin.get("/plataforma").text
     assert "no se puede guardar la clave del asistente cifrada" in panel
+    campo_api = re.search(r'<input name="api_key"[^>]*>', panel).group(0)
+    assert "disabled" in campo_api
+    assert "No disponible sin VIE_CREDENTIALS_KEY" in panel
     with SessionLocal() as db:
         assert db.get(AsistenteConfig, asistente.ID_CONFIG) is None
 
@@ -947,6 +954,7 @@ def test_ui_render_menu_dialogo_panel_y_csp(client, cliente_superadmin, monkeypa
     assert "Sin API key" in panel
     assert "Clave API de OpenCode Go" in panel
     assert 'name="api_key" type="password" autocomplete="new-password"' in panel
+    assert 'data-modificado="0"' in panel
     assert 'aria-describedby="asistente-api-key-ayuda"' in panel
     assert "Deja el campo vacío para conservar la clave actual." in panel
     assert "no se puede guardar la clave del asistente cifrada" in panel
@@ -1218,6 +1226,7 @@ def test_interfaz_acerca_y_panel_en_ingles(
     client, cliente_superadmin, monkeypatch
 ):
     monkeypatch.setenv("VIE_AGENTE_API_KEY", "")
+    monkeypatch.setenv("VIE_CREDENTIALS_KEY", "clave-cifrado-prueba")
     client.cookies.set("vie_idioma", "en")
     cliente_superadmin.cookies.set("vie_idioma", "en")
     try:
@@ -1247,7 +1256,6 @@ def test_interfaz_acerca_y_panel_en_ingles(
         assert "OpenCode Go API key" in panel
         assert "Paste the OpenCode Go key" in panel
         assert "Leave the field empty to keep the current key." in panel
-        assert "The <code>VIE_CREDENTIALS_KEY</code> variable is missing" in panel
         assert "0 or empty = no limit" in panel
         assert "maximum 1,000,000" in panel
 
@@ -1261,6 +1269,11 @@ def test_interfaz_acerca_y_panel_en_ingles(
         )
         _assert_error_asistente(r, 400, "configuracion_invalida")
         assert "api key" in r.json()["mensaje"].lower()
+
+        monkeypatch.setenv("VIE_CREDENTIALS_KEY", "")
+        panel_sin_cifrado = cliente_superadmin.get("/plataforma").text
+        assert "The <code>VIE_CREDENTIALS_KEY</code> variable is missing" in panel_sin_cifrado
+        assert "Unavailable without VIE_CREDENTIALS_KEY" in panel_sin_cifrado
 
         js = (ROOT / "app" / "static" / "js" / "asistente.js").read_text(
             encoding="utf-8"

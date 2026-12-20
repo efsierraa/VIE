@@ -4380,6 +4380,36 @@ def actualizar_asistente(
             i18n.tr(request, "asistente.config_limite_null"),
             estado=_estado_asistente_seguro(db),
         )
+    if "limite_diario" in campos:
+        try:
+            asistente_soporte.normalizar_limite(data.limite_diario)
+        except asistente_soporte.AsistenteInvalido:
+            maximo = f"{asistente_soporte.MAX_LIMITE_DIARIO:,}"
+            if i18n.idioma_de_request(request) == "es":
+                maximo = maximo.replace(",", ".")
+            return _error_asistente(
+                400,
+                "configuracion_invalida",
+                i18n.tr(request, "asistente.config_limite_invalido", maximo=maximo),
+                estado=_estado_asistente_seguro(db),
+            )
+    if "api_key" in campos and data.api_key is not None:
+        try:
+            clave = asistente_soporte.normalizar_api_key(data.api_key)
+        except asistente_soporte.AsistenteInvalido:
+            return _error_asistente(
+                400,
+                "configuracion_invalida",
+                i18n.tr(request, "asistente.config_api_key_invalida"),
+                estado=_estado_asistente_seguro(db),
+            )
+        if clave and not integraciones.cifrado_configurado():
+            return _error_asistente(
+                400,
+                "configuracion_invalida",
+                i18n.tr(request, "asistente.config_falta_clave_cifrado"),
+                estado=_estado_asistente_seguro(db),
+            )
     try:
         asistente_soporte.guardar_config(
             db,
@@ -4400,8 +4430,16 @@ def actualizar_asistente(
             ),
             por=admin.username,
         )
-    except asistente_soporte.AsistenteInvalido as exc:
-        mensaje = str(exc) or i18n.tr(request, "asistente.config_no_disponible")
+    except asistente_soporte.AsistenteInvalido:
+        if (
+            "api_key" in campos
+            and isinstance(data.api_key, str)
+            and data.api_key.strip()
+            and not integraciones.cifrado_configurado()
+        ):
+            mensaje = i18n.tr(request, "asistente.config_falta_clave_cifrado")
+        else:
+            mensaje = i18n.tr(request, "asistente.config_no_disponible")
         return _error_asistente(
             400,
             "configuracion_invalida",

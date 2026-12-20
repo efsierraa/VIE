@@ -202,6 +202,18 @@ if (entradaBusqueda) {
   });
 }
 
+// Solo se envía la clave si la persona la escribió: un autocompletado del
+// navegador no debe reemplazar la clave guardada al cambiar otro campo.
+function marcarApiKeyModificada(evento) {
+  const campo = evento.target instanceof HTMLInputElement ? evento.target : null;
+  if (campo && campo.name === "api_key" && campo.closest("#asistente-config")) {
+    campo.dataset.modificado = "1";
+  }
+}
+
+document.addEventListener("input", marcarApiKeyModificada);
+document.addEventListener("change", marcarApiKeyModificada);
+
 document.addEventListener("submit", async evento => {
   const form = evento.target instanceof Element ? evento.target : null;
   if (!form || !form.matches("form[data-accion]")) return;
@@ -327,7 +339,10 @@ document.addEventListener("submit", async evento => {
         habilitado: Boolean(interruptor.checked),
         limite_diario: limiteCrudo === "" ? 0 : Number(limiteCrudo),
       };
-      const apiKey = typeof datos.api_key === "string" ? datos.api_key.trim() : "";
+      const campoApi = form.querySelector("input[name=api_key]");
+      const apiKey = campoApi && campoApi.dataset.modificado === "1"
+        ? campoApi.value.trim()
+        : "";
       if (apiKey) cuerpo.api_key = apiKey;
       await guardar("/api/plataforma/asistente", "PATCH", cuerpo, "#asistente-config");
       return;
@@ -407,7 +422,23 @@ document.addEventListener("click", async evento => {
     }
 
     if (boton.dataset.accion === "asistente-eliminar-key") {
-      if (!confirm(window.t("js.plataforma.confirmar_eliminar_api_key"))) return;
+      const tarjeta = boton.closest("#asistente-config");
+      const formAsistente = tarjeta ? tarjeta.querySelector('form[data-accion="asistente"]') : null;
+      const interruptor = formAsistente ? formAsistente.querySelector("input[name=habilitado]") : null;
+      const campoLimite = formAsistente ? formAsistente.querySelector("input[name=limite_diario]") : null;
+      const campoApi = formAsistente ? formAsistente.querySelector("input[name=api_key]") : null;
+      if (!formAsistente || !interruptor || !campoLimite || interruptor.disabled || campoLimite.disabled) {
+        alert(window.tSeguro("plataforma.asistente_estado_no_disponible"));
+        return;
+      }
+      const cambiosPendientes =
+        interruptor.checked !== interruptor.defaultChecked ||
+        campoLimite.value !== campoLimite.defaultValue ||
+        Boolean(campoApi && campoApi.value.trim());
+      const claveConfirmacion = cambiosPendientes
+        ? "js.plataforma.confirmar_eliminar_api_key_cambios"
+        : "js.plataforma.confirmar_eliminar_api_key";
+      if (!confirm(window.tSeguro(claveConfirmacion))) return;
       await guardar("/api/plataforma/asistente", "PATCH", {api_key: null}, "#asistente-config");
       return;
     }

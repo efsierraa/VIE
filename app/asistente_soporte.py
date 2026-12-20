@@ -1312,12 +1312,10 @@ def guardar_config(
             cambios.append(f"límite diario: {anterior} → {nuevo_limite}")
             reg.limite_diario = nuevo_limite
     if nueva_api_key is not SIN_CAMBIOS:
-        clave_guardada = _clave_guardada(reg)
         if nueva_api_key is None:
-            if reg.api_key_cifrada:
-                reg.api_key_cifrada = None
-                cambios.append("api_key: eliminada")
-        elif clave_guardada != nueva_api_key:
+            reg.api_key_cifrada = None
+            cambios.append("api_key: eliminada")
+        else:
             try:
                 cifrada = integraciones.cifrar({"api_key": nueva_api_key})
             except integraciones.IntegracionInvalida as exc:
@@ -1327,9 +1325,7 @@ def guardar_config(
                     )
                 ) from exc
             reg.api_key_cifrada = cifrada
-            cambios.append(
-                "api_key: reemplazada" if clave_guardada else "api_key: configurada"
-            )
+            cambios.append("api_key: actualizada")
     if cambios:
         reg.actualizado_por = (por or "").strip()[:50] or None
         reg.actualizado_at = utcnow()
@@ -1373,6 +1369,7 @@ def estado_publico_seguro(db: Session) -> dict:
         "habilitado": None,
         "modelo_configurado": bool(_clave_entorno()),
         "api_key_guardada": False,
+        "api_key_entorno": bool(_clave_entorno()),
         "cifrado_configurado": integraciones.cifrado_configurado(),
         "limite_diario": None,
         "usado": None,
@@ -1414,6 +1411,7 @@ def estado_publico(db: Session, config: AsistenteConfig | None = None) -> dict:
         "habilitado": habilitado,
         "modelo_configurado": configurado,
         "api_key_guardada": config_modelo["origen"] == "guardada",
+        "api_key_entorno": config_modelo["origen"] == "entorno",
         "cifrado_configurado": integraciones.cifrado_configurado(),
         "limite_diario": limite,
         "usado": usado,
