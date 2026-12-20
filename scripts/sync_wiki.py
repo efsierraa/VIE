@@ -61,7 +61,7 @@ def _run(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = N
             f"No se pudo ejecutar '{_sanitize(' '.join(cmd), secreto)}': {_sanitize(str(exc), secreto)}"
         ) from None
     if result.returncode != 0:
-        detalle = (result.stderr or result.stdout or "").strip()
+        detalle = ((result.stderr or "") + "\n" + (result.stdout or "")).strip()
         raise RuntimeError(f"Falló '{_sanitize(' '.join(cmd), secreto)}': {_sanitize(detalle, secreto)}")
     return result.stdout.strip()
 
@@ -82,11 +82,17 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
         )
     usuario = unquote(partes.username) if partes.username is not None else None
     clave = unquote(partes.password) if partes.password else None
-    if partes.scheme in {"https", "http"} and usuario is not None and clave is None:
-        raise RuntimeError(
-            "La URL del remoto trae usuario sin clave; usa VIE_WIKI_TOKEN o la forma "
-            "https://x-access-token:<token>@host."
-        )
+    if partes.scheme in {"https", "http"}:
+        if usuario is not None and clave is None:
+            raise RuntimeError(
+                "La URL del remoto trae usuario sin clave; usa VIE_WIKI_TOKEN o la forma "
+                "https://x-access-token:<token>@host."
+            )
+        if clave is not None and not usuario:
+            raise RuntimeError(
+                "La URL del remoto trae clave sin usuario; usa VIE_WIKI_TOKEN o la forma "
+                "https://x-access-token:<token>@host."
+            )
     consulta = partes.query
     token_query = None
     if consulta:
@@ -156,6 +162,10 @@ def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
 
 def _validar_rama(branch: str) -> None:
     """Rechaza globs (`*`, `?`, `[`) de forma deliberada porque `ls-remote` los expande."""
+    if any(caracter in branch for caracter in "*?["):
+        raise RuntimeError(
+            f"Nombre de rama inválido: {branch!r} contiene caracteres glob no permitidos (*, ?, [)."
+        )
     if (
         not branch
         or not RAMA_RE.fullmatch(branch)
@@ -194,12 +204,13 @@ def _es_rechazo_push(mensaje: str) -> bool:
 
 
 def _formatear_eliminados(eliminados: list[str]) -> str:
-    return (
-        ", ".join(
-            sorted(set(nombre.replace("\r", "\\r").replace("\n", "\\n") for nombre in eliminados))
+    def limpiar(nombre: str) -> str:
+        return "".join(
+            caracter if ord(caracter) >= 32 and ord(caracter) != 127 else f"\\x{ord(caracter):02x}"
+            for caracter in nombre
         )
-        or "ninguna"
-    )
+
+    return ", ".join(sorted(set(limpiar(nombre) for nombre in eliminados))) or "ninguna"
 
 
 def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
@@ -331,7 +342,7 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
             if eliminados:
                 mensaje_commit = (
                     f"{message}\n\nElimina de la wiki entradas ausentes en docs/wiki: "
-                    + _formatear_eliminados(eliminados)
+                    + _sanitize(_formatear_eliminados(eliminados), token)
                 )
 
             _run(
@@ -343,6 +354,7 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                     "user.email=41898282+github-actions[bot]@users.noreply.github.com",
                     "commit",
                     "--quiet",
+                    "--cleanup=verbatim",
                     "-m",
                     mensaje_commit,
                 ],
@@ -362,7 +374,8 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                 if intento >= intentos:
                     raise RuntimeError(
                         f"El push de la wiki fue rechazado por fast-forward tras {intentos} intentos; "
-                        f"eliminaciones de la última pasada: {_formatear_eliminados(eliminados)}. "
+                        f"eliminaciones de la última pasada: "
+                        f"{_sanitize(_formatear_eliminados(eliminados), token)}. "
                         f"Último rechazo: {_sanitize(str(exc), token)}"
                     ) from None
                 print(
@@ -393,6 +406,16 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                     )
                 try:
                     _run(["git", "reset", "--hard", "--quiet", "FETCH_HEAD"], cwd=clone, env=env_base)
+                    _run(["git", "clean", "-fd", "--quiet"], cwd=clone, env=env_base)
+                    estado_reset = _run(
+                        ["git", "status", "--porcelain", "--untracked-files=all"],
+                        cwd=clone,
+                        env=env_base,
+                    )
+                    if estado_reset:
+                        raise RuntimeError(
+                            "El clon de la wiki no quedó limpio tras actualizar la rama remota; no se reintenta."
+                        )
                     base_remoto = _run(["git", "rev-parse", "HEAD"], cwd=clone, env=env_base)
                 except RuntimeError as exc_reintento:
                     raise RuntimeError(

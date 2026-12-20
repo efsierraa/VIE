@@ -139,6 +139,8 @@ def test_separa_credenciales_del_remoto():
         modulo._sin_credenciales("ssh://git@github.com/efsierraa/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="usuario sin clave"):
         modulo._sin_credenciales("https://TOKEN@github.com/efsierraa/VIE.wiki.git")
+    with pytest.raises(RuntimeError, match="clave sin usuario"):
+        modulo._sin_credenciales("https://:TOKEN@github.com/efsierraa/VIE.wiki.git")
     limpio, usuario, clave = modulo._sin_credenciales("https://github.com/efsierraa/VIE.wiki.git?token=secreto&x=1")
     assert limpio == "https://github.com/efsierraa/VIE.wiki.git?x=1"
     assert usuario is None
@@ -300,6 +302,10 @@ def test_sync_wiki_diagnostica_rama_inexistente_y_fallo_de_acceso(tmp_path):
     r = _publicar(origen, remoto.as_uri(), "--branch=foo..bar")
     assert r.returncode != 0
     assert "Nombre de rama inválido" in r.stderr
+
+    r = _publicar(origen, remoto.as_uri(), "--branch=feature*")
+    assert r.returncode != 0
+    assert "caracteres glob" in r.stderr
 
     r = _publicar(origen, (tmp_path / "no-existe.git").as_uri())
     assert r.returncode != 0
