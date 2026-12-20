@@ -335,3 +335,41 @@ def test_boton_editar_visible_solo_en_gracia(client):
 
     fila = _fila_ingreso(client, "Boton Gracia")
     assert 'data-editar-visita="' not in fila
+
+
+def test_visita_finalizada_queda_congelada_para_todos(client):
+    visit = _visita_manual(client, "Ya", "Salio")
+    db = SessionLocal()
+    v = db.query(Visit).filter(Visit.uuid == visit["uuid"]).first()
+    v.status = "finalizada"
+    v.entry_at = utcnow()
+    v.exit_at = utcnow()
+    db.commit()
+    db.close()
+
+    cambios = {
+        "visitor_nombres": "Cambio",
+        "visitor_apellidos": "Prohibido",
+        "subject": "otro asunto",
+        "visitor_role": "visitante",
+        "tower": "2",
+        "apartment": "201",
+        "visitor_celular": "300 123 4567",
+    }
+    for quien in ("guarda1", "admin1"):
+        login(client, quien)
+        r = client.patch(f"/api/visits/{visit['uuid']}/editar", json=cambios)
+        assert r.status_code == 400
+        assert "salió" in r.json()["detail"] or "congelada" in r.json()["detail"]
+
+    login(client, "guarda1")
+    assert f'data-editar-visita="{visit["uuid"]}"' not in client.get("/guarda").text
+    login(client, "admin1")
+    assert f'data-editar-visita="{visit["uuid"]}"' not in client.get("/admin/historial").text
+
+    db = SessionLocal()
+    actual = db.query(Visit).filter(Visit.uuid == visit["uuid"]).first()
+    assert actual.visitor_name == "Ya Salio"
+    assert actual.subject == "visita sin QR"
+    assert db.query(EditLog).filter(EditLog.entity_uuid == visit["uuid"]).count() == 0
+    db.close()

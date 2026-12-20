@@ -40,7 +40,7 @@ suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea 
 
 | Módulo | Qué resuelve |
 |---|---|
-| **Guarda · Ingresos** | Escanear entrada y salida, registrar ingresos manuales, consultar ingresos del día y visitas activas, y editar sus propios ingresos durante 1 hora |
+| **Guarda · Ingresos** | Escanear entrada y salida, registrar ingresos manuales, consultar ingresos del día y visitas activas, y editar sus propios ingresos mientras sigan pendientes o dentro, durante 1 hora |
 | **Guarda · Paquetes** | Registrar paquetes con foto, escanear guías y entregar con QR, código o documento (cédula de ciudadanía, cédula de extranjería o pasaporte); pendientes y entregados del día |
 | **Admin · Inicio** | Métricas del día y los interruptores de correo y WhatsApp del conjunto |
 | **Admin · Cuentas** | Crear cuentas con invitación por correo/WhatsApp o por CSV, reenviar invitaciones, asignar claves y activar o desactivar |
@@ -175,7 +175,10 @@ en [docs/escaneo-barras.md](docs/escaneo-barras.md) y
 
 **Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe
 ser un móvil con WhatsApp, porque es el canal del pase. Las visitas históricas sin celular
-siguen consultables y una visita legada activa se puede completar al editarla. En paquetes
+siguen consultables y una visita legada activa se puede completar al editarla. Una visita
+manual con salida registrada o cancelada queda congelada: ni portería ni administración
+pueden editar sus datos, para no alterar el historial después de que la persona salió.
+En paquetes
 de no registrados el celular también es obligatorio para enviar el QR al destinatario. En
 perfiles es opcional. Los paquetes históricos sin número siguen reclamables y se completan
 al editarlos. El celular se muestra en tablas, historiales y Excel, y queda como contacto
