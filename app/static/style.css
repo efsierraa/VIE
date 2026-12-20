@@ -427,7 +427,9 @@ td > a.small { margin-top: 0.25rem; margin-bottom: 0.25rem; }
   align-items: center;
   gap: 0.25rem 0.5rem;
 }
-.acciones-cuenta-botones button.small { margin: 0; }
+@media (min-width: 701px) {
+  .acciones-cuenta-botones button.small { margin: 0; }
+}
 /* La paginación es un control, no un enlace inline: conserva el objetivo táctil. */
 .paginador a.small { display: inline-flex; align-items: center; min-height: 44px; }
 button.small:hover,
@@ -1373,6 +1375,7 @@ a.github:hover { background: #000; }
     grid-template-columns: repeat(2, minmax(auto, 1fr));
     gap: 0.5rem;
   }
+  .acciones-cuenta-botones button.small { margin: 0; }
 }
 
 @media (min-width: 560px) {
