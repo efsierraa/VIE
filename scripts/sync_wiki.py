@@ -109,6 +109,7 @@ def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
 
 
 def _validar_rama(branch: str) -> None:
+    """Rechaza globs (`*`, `?`, `[`) de forma deliberada porque `ls-remote` los expande."""
     if (
         not branch
         or not RAMA_RE.fullmatch(branch)
@@ -204,7 +205,13 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
     _validar_rama(branch)
     remote_limpio, usuario_remoto, clave_remota = _sin_credenciales(remote)
     usuario = usuario_remoto or os.environ.get("VIE_WIKI_USER") or "x-access-token"
-    token = os.environ.get("VIE_WIKI_TOKEN") or clave_remota
+    token_env = os.environ.get("VIE_WIKI_TOKEN")
+    if clave_remota and token_env and clave_remota != token_env:
+        raise RuntimeError(
+            "El remoto incluye una clave y VIE_WIKI_TOKEN tiene otro valor; "
+            "deja una sola fuente de credenciales."
+        )
+    token = token_env or clave_remota
 
     with tempfile.TemporaryDirectory(prefix="vie-wiki-") as tmp:
         tmp_path = Path(tmp)

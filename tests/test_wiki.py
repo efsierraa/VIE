@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 WIKI_DIR = ROOT / "docs" / "wiki"
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
@@ -126,6 +128,16 @@ def test_separa_credenciales_del_remoto():
     assert usuario == "usuario"
     assert clave == "p@ss"
     assert modulo._sin_credenciales("https://github.com/a@v2") == ("https://github.com/a@v2", None, None)
+
+
+def test_sync_wiki_rechaza_credenciales_en_url_y_token_distintos(tmp_path, monkeypatch):
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n", encoding="utf-8")
+    monkeypatch.setenv("VIE_WIKI_TOKEN", "token-env")
+    modulo = _cargar_sync_wiki()
+    with pytest.raises(RuntimeError, match="VIE_WIKI_TOKEN"):
+        modulo.sync(origen, "https://usuario:token-url@github.com/a/b.wiki.git", "master", "msg")
 
 
 def test_entorno_git_conserva_config_por_entorno(tmp_path, monkeypatch):
