@@ -5,11 +5,11 @@
     "navegador": "Chrome headless controlado por CDP",
     "servidor": "http://127.0.0.1:8766",
     "base_datos": "ignored/qa246/qa.db (SQLite aislada, sin datos reales)",
+    "notificaciones": "canales vacíos",
     "variables": {
       "VIE_ENFORCE_ADMIN_2FA": "0",
       "VIE_COOKIE_SECURE": "0",
-      "VIE_RATE_LIMIT": "0",
-      "canales_notificacion": "vacíos"
+      "VIE_RATE_LIMIT": "0"
     },
     "cuentas": [
       "admin_norte (admin, 2FA activo con 8 códigos de respaldo)",
@@ -31,8 +31,8 @@
         "separacion_vertical_px": 0,
         "alturas_botones_px": [44, 44],
         "solapamiento_px": 0,
-        "inner_width": 390,
-        "scroll_width": 390
+        "viewport_ancho": 390,
+        "documento_scroll_ancho": 390
       },
       "despues": {
         "contenedor": "div#2fa-acciones.row",
@@ -41,8 +41,8 @@
         "separacion_vertical_px": 9.59,
         "alturas_botones_px": [44, 44],
         "solapamiento_px": 0,
-        "inner_width": 390,
-        "scroll_width": 390
+        "viewport_ancho": 390,
+        "documento_scroll_ancho": 390
       }
     },
     {
@@ -56,8 +56,8 @@
         "separacion_vertical_px": 0,
         "alturas_botones_px": [44, 44],
         "solapamiento_px": 0,
-        "inner_width": 610,
-        "scroll_width": 610
+        "viewport_ancho": 610,
+        "documento_scroll_ancho": 610
       },
       "despues": {
         "contenedor": "div#2fa-acciones.row",
@@ -66,8 +66,8 @@
         "separacion_vertical_px": 9.59,
         "alturas_botones_px": [44, 44],
         "solapamiento_px": 0,
-        "inner_width": 610,
-        "scroll_width": 610
+        "viewport_ancho": 610,
+        "documento_scroll_ancho": 610
       }
     },
     {
@@ -81,8 +81,8 @@
         "separacion_vertical_px": 0,
         "alturas_botones_px": [37.19, 39.19],
         "solapamiento_px": 0,
-        "inner_width": 1100,
-        "scroll_width": 1100
+        "viewport_ancho": 1100,
+        "documento_scroll_ancho": 1100
       },
       "despues": {
         "contenedor": "div#2fa-acciones.row",
@@ -91,8 +91,8 @@
         "separacion_vertical_px": 9.59,
         "alturas_botones_px": [37.19, 39.19],
         "solapamiento_px": 0,
-        "inner_width": 1100,
-        "scroll_width": 1100
+        "viewport_ancho": 1100,
+        "documento_scroll_ancho": 1100
       }
     },
     {
@@ -106,8 +106,8 @@
         "separacion_vertical_px": 0,
         "alturas_botones_px": [44, 44],
         "solapamiento_px": 0,
-        "inner_width": 390,
-        "scroll_width": 390
+        "viewport_ancho": 390,
+        "documento_scroll_ancho": 390
       },
       "despues": {
         "contenedor": "div#2fa-acciones.row",
@@ -116,8 +116,8 @@
         "separacion_vertical_px": 9.59,
         "alturas_botones_px": [44, 44],
         "solapamiento_px": 0,
-        "inner_width": 390,
-        "scroll_width": 390
+        "viewport_ancho": 390,
+        "documento_scroll_ancho": 390
       }
     },
     {
@@ -131,8 +131,8 @@
         "separacion_vertical_px": 0,
         "alturas_botones_px": [44, 44],
         "solapamiento_px": 0,
-        "inner_width": 610,
-        "scroll_width": 610
+        "viewport_ancho": 610,
+        "documento_scroll_ancho": 610
       },
       "despues": {
         "contenedor": "div#2fa-acciones.row",
@@ -141,8 +141,8 @@
         "separacion_vertical_px": 9.59,
         "alturas_botones_px": [44, 44],
         "solapamiento_px": 0,
-        "inner_width": 610,
-        "scroll_width": 610
+        "viewport_ancho": 610,
+        "documento_scroll_ancho": 610
       }
     },
     {
@@ -156,8 +156,8 @@
         "separacion_vertical_px": 0,
         "alturas_botones_px": [37.19, 39.19],
         "solapamiento_px": 0,
-        "inner_width": 1100,
-        "scroll_width": 1100
+        "viewport_ancho": 1100,
+        "documento_scroll_ancho": 1100
       },
       "despues": {
         "contenedor": "div#2fa-acciones.row",
@@ -166,8 +166,8 @@
         "separacion_vertical_px": 9.59,
         "alturas_botones_px": [37.19, 39.19],
         "solapamiento_px": 0,
-        "inner_width": 1100,
-        "scroll_width": 1100
+        "viewport_ancho": 1100,
+        "documento_scroll_ancho": 1100
       }
     }
   ],
@@ -177,13 +177,15 @@
       "ancho": 390,
       "antes": {
         "grupo": "div.form",
-        "separacion_vertical_px": 0,
+        "direccion": "vertical",
+        "separacion_px": 0,
         "alturas_botones_px": [44, 44],
         "vistas_con_problema": 1
       },
       "despues": {
         "grupo": "div.row",
-        "separacion_vertical_px": 9.6,
+        "direccion": "vertical",
+        "separacion_px": 9.6,
         "alturas_botones_px": [44, 44],
         "vistas_con_problema": 0
       }
@@ -193,13 +195,15 @@
       "ancho": 610,
       "antes": {
         "grupo": "div.form",
-        "separacion_horizontal_px": 12.39,
+        "direccion": "horizontal",
+        "separacion_px": 12.39,
         "alturas_botones_px": [44, 44],
         "vistas_con_problema": 0
       },
       "despues": {
         "grupo": "div.row",
-        "separacion_horizontal_px": 17.59,
+        "direccion": "horizontal",
+        "separacion_px": 9.6,
         "alturas_botones_px": [44, 44],
         "vistas_con_problema": 0
       }
@@ -209,13 +213,15 @@
       "ancho": 1100,
       "antes": {
         "grupo": "div.form",
-        "separacion_horizontal_px": 12.39,
+        "direccion": "horizontal",
+        "separacion_px": 12.39,
         "alturas_botones_px": [21.19, 37.19],
         "vistas_con_problema": 0
       },
       "despues": {
         "grupo": "div.row",
-        "separacion_horizontal_px": 17.59,
+        "direccion": "horizontal",
+        "separacion_px": 9.6,
         "alturas_botones_px": [21.19, 37.19],
         "vistas_con_problema": 0
       }
@@ -273,7 +279,7 @@
     "anchos": [390, 610, 1100],
     "antes": {
       "vistas_con_problema": 8,
-      "problemas": [
+      "problemas_detectados": [
         {"ruta": "/cuenta", "rol": "admin", "idioma": "es", "ancho": 390, "grupo": "div#2fa-acciones", "separacion_vertical_px": 0},
         {"ruta": "/cuenta", "rol": "admin", "idioma": "es", "ancho": 610, "grupo": "div#2fa-acciones", "separacion_vertical_px": 0},
         {"ruta": "/cuenta", "rol": "admin", "idioma": "es", "ancho": 1100, "grupo": "div#2fa-acciones", "separacion_vertical_px": 0},
