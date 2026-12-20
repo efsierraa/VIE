@@ -242,7 +242,7 @@ sequenceDiagram
 | `/guarda` · entrada manual | `id_number`, `id_tipo`, `id_metodo`, `id_firma` | Por código o digitado; completa nombres vacíos |
 | `/guarda` · editar ingreso manual | igual | Precarga tipo y número; conserva evidencia si no cambia el documento |
 | `/guarda/paquetes` · reclamo de no registrado | `cedula`, `tipo_documento`, `metodo_documento`, `firma_documento` | Coteja los nombres del PDF417 con los de la etiqueta |
-| `/residente` · nueva visita | `id_number`, `id_tipo`, `id_metodo`, `id_firma` | Igual que la entrada manual |
+| `/residente` · nueva visita | `id_number`, `id_tipo`, `id_metodo`, `id_firma` | Solo número: el residente suele no tener el documento físico; se guarda como `manual` sin exigir código ni foto |
 | `/admin/historial` · editar ingreso manual | igual | Igual que la edición del guarda |
 
 Un lector USB 2D en modo teclado puede enviar el PDF417 o la MRZ como ráfaga: si el foco

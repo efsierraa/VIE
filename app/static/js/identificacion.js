@@ -299,7 +299,7 @@
     ) {
       return;
     }
-    const visible = !inst.opciones.modoVerificacion && inst.opciones.conFoto !== false;
+    const visible = !inst.opciones.modoVerificacion && inst.opciones.conFoto !== false && !inst.opciones.soloNumero;
     inst.accionesFoto.hidden = !visible;
     if (!visible) return;
     const esPasaporte = tipoActual(inst) === "PAS";
@@ -352,6 +352,7 @@
     if (inst.opciones.modoVerificacion) {
       return inst.estado.metodo === "qr" && Boolean(inst.estado.firma);
     }
+    if (inst.opciones.soloNumero) return true;
     if (tipo === "PAS") return true;
     return inst.modo === "manual" || (Boolean(inst.estado.firma) && inst.estado.metodo === "qr");
   }
@@ -360,8 +361,9 @@
     const tipo = tipoActual(inst);
     const textos = TEXTOS[tipo] || TEXTOS.CC;
     const esPasaporte = tipo === "PAS";
-    const conEscaneo = inst.opciones.conEscaneo && !esPasaporte;
-    const enCodigo = inst.modo === "codigo" && !esPasaporte;
+    const soloNumero = Boolean(inst.opciones.soloNumero);
+    const conEscaneo = inst.opciones.conEscaneo && !esPasaporte && !soloNumero;
+    const enCodigo = inst.modo === "codigo" && !esPasaporte && !soloNumero;
 
     inst.numeroInput.inputMode = tipo === "CC" ? "numeric" : "text";
     if (inst.opciones.modoVerificacion) {
@@ -376,10 +378,13 @@
     inst.tipoSelect.disabled = Boolean(inst.opciones.modoVerificacion);
 
     inst.botonEscanear.hidden = !conEscaneo;
+    inst.botonEscanear.parentElement.hidden = !conEscaneo;
     inst.botonEscanear.textContent = inst.camaraAbierta ? "Detener cámara" : (inst.opciones.ayudaEscanear || textos.escanear);
     inst.botonDigitar.hidden = !conEscaneo || Boolean(inst.opciones.modoVerificacion);
     inst.ayudaCodigo.textContent = inst.opciones.ayuda || textos.ayudaCodigo;
-    inst.ayudaManual.textContent = textos.ayudaManual;
+    inst.ayudaManual.textContent = soloNumero && inst.opciones.ayuda
+      ? inst.opciones.ayuda
+      : textos.ayudaManual;
     inst.ayudaCodigo.hidden = !enCodigo;
     inst.ayudaManual.hidden = enCodigo;
     actualizarFotoUI(inst);
@@ -394,7 +399,7 @@
   function aplicarTipo(inst) {
     const tipo = tipoActual(inst);
     inst.estado.tipo = tipo;
-    if (tipo === "PAS") inst.modo = "manual";
+    if (inst.opciones.soloNumero || tipo === "PAS") inst.modo = "manual";
     else if (inst.modo !== "manual") inst.modo = "codigo";
     actualizarInterfaz(inst);
   }
@@ -922,7 +927,7 @@
       contenedor,
       opciones,
       estado,
-      modo: "codigo",
+      modo: opciones.soloNumero ? "manual" : "codigo",
       tipoSelect,
       numeroInput,
       botonEscanear,
@@ -981,7 +986,7 @@
       inst.fotoArchivo.value = "";
       inst.estado.metodo = teniaNumero ? "manual" : "";
       inst.estado.numero = inst.numeroInput.value.trim();
-      inst.modo = nuevo === "PAS" || teniaNumero ? "manual" : "codigo";
+      inst.modo = inst.opciones.soloNumero || nuevo === "PAS" || teniaNumero ? "manual" : "codigo";
       actualizarOcultos(inst);
       delete contenedor.dataset.coincide;
       delete contenedor.dataset.metodo;
@@ -1029,6 +1034,18 @@
         restaurarEvidenciaSiVuelveAlOriginal(inst, valor);
       }
       inst.estado.numero = valor;
+      if (inst.opciones.soloNumero) {
+        inst.estado.metodo = valor ? "manual" : "";
+        inst.modo = "manual";
+        actualizarOcultos(inst);
+        actualizarInterfaz(inst);
+        marcarEstado(
+          inst,
+          valor ? "Número guardado como referencia; no necesitas código ni foto." : "",
+          valor ? "ok" : ""
+        );
+        return;
+      }
       if (inst.estado.firma && inst.estado.metodo === "qr") {
         actualizarOcultos(inst);
         actualizarInterfaz(inst);
@@ -1221,6 +1238,7 @@
         foto: d.campoFoto || "id_foto_b64",
       },
       conFoto: d.conFoto !== "0",
+      soloNumero: d.soloNumero === "1",
       etiqueta: d.etiqueta || "Identificación",
       obligatorio: d.obligatorio === "1",
       conEscaneo: d.conEscaneo !== "0",
@@ -1356,7 +1374,7 @@
     inst.estado.tipoOriginal = "";
     inst.fotoHidden.value = "";
     inst.fotoArchivo.value = "";
-    inst.modo = "codigo";
+    inst.modo = inst.opciones.soloNumero ? "manual" : "codigo";
     actualizarOcultos(inst);
     delete inst.contenedor.dataset.coincide;
     delete inst.contenedor.dataset.metodo;

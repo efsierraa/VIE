@@ -1736,3 +1736,41 @@ def test_codigo_con_foto_opcional_conserva_firma_de_codigo(client):
             .count()
             == 1
         )
+
+
+def test_visita_residente_acepta_solo_numero_como_referencia(client):
+    from app.database import SessionLocal
+    from app.models import DocumentEvidencePhoto, Visit
+
+    login(client, "residente1")
+    r = client.post(
+        "/api/visits",
+        json={
+            "visitor_nombres": "Solo",
+            "visitor_apellidos": "Numero",
+            "subject": "visita con número",
+            "visitor_role": "visitante",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1020304050",
+            "id_tipo": "CC",
+            "hours": 4,
+        },
+    )
+    assert r.status_code == 200, r.text
+    v = r.json()["visit"]
+    assert v["id_number"] == "1020304050"
+    assert v["id_tipo"] == "CC"
+    assert v["id_metodo"] == "manual"
+    with SessionLocal() as db:
+        fila = db.query(Visit).filter(Visit.uuid == v["uuid"]).first()
+        assert fila.id_firma is None
+        assert db.query(DocumentEvidencePhoto).filter(DocumentEvidencePhoto.entity_uuid == v["uuid"]).count() == 0
+
+
+def test_residente_ve_campo_solo_numero_sin_escanear_ni_foto(client):
+    login(client, "residente1")
+    page = client.get("/residente").text
+    assert 'data-solo-numero="1"' in page
+    assert 'data-con-escaneo="0"' in page
+    assert 'data-con-foto="0"' in page
+    assert "No necesitas escanear ni tomar foto" in page

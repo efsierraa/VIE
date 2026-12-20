@@ -76,14 +76,8 @@ form.addEventListener("submit", async (e) => {
     const usaDocumento = Boolean(
       docVisita.numero || docVisita.foto || docVisita.firma || docVisita.contenido
     );
-    const evidenciaNueva = Boolean(docVisita.foto || docVisita.contenido);
-    if (usaDocumento && (!docVisita.numero || !evidenciaNueva)) {
-      Identificacion.marcarError(
-        form,
-        !docVisita.numero
-          ? "Escribe el número del documento."
-          : "Falta evidencia: escanea el código del documento o toma una foto de soporte."
-      );
+    if (usaDocumento && !docVisita.numero) {
+      Identificacion.marcarError(form, "Escribe el número del documento.");
       return;
     }
     data.id_tipo = docVisita.tipo;
