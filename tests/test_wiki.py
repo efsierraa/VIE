@@ -96,7 +96,7 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "persist-credentials: false" in workflow
     assert "python -m pytest tests/test_wiki.py -q" in workflow
     assert "dry_run:" in workflow
-    assert "VIE_WIKI_DRY_RUN:" in workflow
+    assert "VIE_WIKI_DRY_RUN: ${{ github.event.inputs.dry_run == 'true' }}" in workflow
     assert "x-access-token" not in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
     assert "VIE_WIKI_BRANCH: master" in workflow

@@ -1,5 +1,12 @@
 # VIE — reglas para agentes
 
+## Reglas y forma de trabajo
+
+Las reglas permanentes y la forma de trabajar viven en `AGENTS.md`, no en archivos de
+memoria del agente. Los archivos de memoria no son fuente de verdad para reglas; toda
+regla nueva o cambio de regla se añade o actualiza en `AGENTS.md` mediante una PR. Esta
+instrucción es sí misma una regla documentada.
+
 ## Escritura
 
 Todo texto dirigido a personas pasa por la skill **clarity** antes de darse por
@@ -89,6 +96,10 @@ silencian el análisis.
 Quien coordina trabaja como orquestador: divide el trabajo en slices independientes
 y los delega a workers en paralelo. El coordinador conserva el plan, la integración
 y la decisión de alcance; un worker no redefine el problema.
+
+Ante errores 429 o rate limit del proveedor, los agentes y workers reintentan
+automáticamente cada 30 s con intentos prácticamente ilimitados, sin detener la tarea
+(configuración global de Pi/OMP).
 
 ## UI y UX
 
@@ -249,3 +260,17 @@ Todo intento de datos, modelo o decodificador se registra en
 `docs/experimentos-restauracion.md`: commit, dataset, referencia, adaptación, métricas y
 decisión. La bitácora se actualiza en cada intento y el intento debe tener su propio
 commit de código, datos o modelo antes de cerrarse; los fracasos también se registran.
+
+Reglas de investigación del proyecto:
+
+- **Dataset como artefacto de primera clase.** Todo dataset está versionado y mantiene
+  manifiesto y procedencia, checksums, splits sin fuga, licencias o atribución,
+  generadores deterministas y validación. Los datos reales, sintéticos y públicos forman
+  parte del mismo dataset mantenido.
+- **Prevenir sobreajuste.** Añade más datos públicos o sintéticos cuando aporten valor,
+  augmentation realista, validación separada sin fuga, early stopping y controles de no
+  regresión; no entrenes hasta memorizar un video de prueba.
+- **Evidencia científica actual.** Cada mejora del framework de restauración o escaneo
+  se apoya en literatura científica actual; si no hay solución directa, combina métodos y
+  aporta evidencia reproducible (autoresearch/deepresearch). Revisa y actualiza la
+  literatura y la bitácora en cada iteración, sin inventar citas ni resultados.
