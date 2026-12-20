@@ -210,7 +210,7 @@ def test_entrada_manual_sin_celular_rechazada(client):
     assert "obligatorio" in r.json()["detail"].lower()
 
 
-def test_visita_legada_finalizada_sin_celular_se_consulta_y_edita(client):
+def test_visita_legada_finalizada_sin_celular_se_consulta_pero_no_se_edita(client):
     visit_uuid = _crear_visita_legada("finalizada")
 
     login(client, "admin1")
@@ -226,8 +226,8 @@ def test_visita_legada_finalizada_sin_celular_se_consulta_y_edita(client):
             "visitor_celular": "",
         },
     )
-    assert r.status_code == 200
-    assert r.json()["visit"]["visitor_celular"] is None
+    assert r.status_code == 400
+    assert "salió" in r.json()["detail"] or "congelada" in r.json()["detail"]
 
 
 def test_visita_legada_activa_puede_completar_celular(client):
