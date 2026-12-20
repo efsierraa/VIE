@@ -478,8 +478,12 @@ def _validar_remoto(remoto: str) -> str:
             raise WikiNoDisponible("El remoto de la wiki no tiene host")
     elif _en_produccion():
         raise WikiNoDisponible("El remoto de la wiki debe ser una URL HTTPS")
-    elif remoto.startswith("ext::") or ("@" in remoto and ":" in remoto):
+    elif remoto.startswith("ext::"):
         raise WikiNoDisponible("Esquema de remoto no soportado")
+    elif not Path(remoto).is_absolute():
+        raise WikiNoDisponible(
+            "Esquema de remoto no soportado: usa https, http, file o una ruta local absoluta"
+        )
     return remoto
 
 
@@ -662,14 +666,16 @@ def _paginas_remotas_en_disco(
     destino: Path, clave: str | None = None
 ) -> list[Pagina] | None:
     with _WIKI_LOCK:
-        for intento in range(5):
+        # El swap de directorios bajo `_WIKI_LOCK` deja una ventana breve entre
+        # los dos `rename`; se reintenta hasta ~1 s para no reportar un 503 falso.
+        for intento in range(20):
             if _hay_paginas(destino):
                 paginas = _leer_directorio_wiki(destino)
                 if paginas:
                     if clave is not None:
                         _cache_wiki[clave] = (time.monotonic(), (), paginas)
                     return paginas
-            if intento < 4:
+            if intento < 19:
                 time.sleep(0.05)
         return None
 
@@ -698,28 +704,17 @@ def _obtener_paginas_remoto(*, forzar: bool = False) -> list[Pagina]:
         cacheado = _cache_wiki.get(clave)
         if not forzar and cacheado is not None and ahora - cacheado[0] < TTL_WIKI_SEGUNDOS:
             return cacheado[2]
-        paginas_previas = cacheado[2] if cacheado is not None else None
-        cache_ts = cacheado[0] if cacheado is not None else None
 
     adquirido_sync = _WIKI_SYNC_LOCK.acquire(blocking=False)
     if not adquirido_sync:
-        if (
-            not forzar
-            and paginas_previas is not None
-            and cache_ts is not None
-            and time.monotonic() - cache_ts < TTL_WIKI_SEGUNDOS
-        ):
-            return paginas_previas
-        if not forzar:
+        paginas = _paginas_remotas_en_disco(destino, clave)
+        if paginas is not None:
+            return paginas
+        adquirido_sync = _WIKI_SYNC_LOCK.acquire(timeout=TIMEOUT_GIT_SEGUNDOS + 5)
+        if not adquirido_sync:
             paginas = _paginas_remotas_en_disco(destino, clave)
             if paginas is not None:
                 return paginas
-        adquirido_sync = _WIKI_SYNC_LOCK.acquire(timeout=TIMEOUT_GIT_SEGUNDOS + 5)
-        if not adquirido_sync:
-            if not forzar:
-                paginas = _paginas_remotas_en_disco(destino, clave)
-                if paginas is not None:
-                    return paginas
             raise WikiNoDisponible("No se pudo acceder a la wiki de VIE")
     try:
         with _WIKI_LOCK:
@@ -737,20 +732,18 @@ def _obtener_paginas_remoto(*, forzar: bool = False) -> list[Pagina]:
         with _lock_archivo(ruta_bloqueo, esperar=False) as lock_archivo:
             if lock_archivo:
                 return _sincronizar_y_cachear(remoto, rama, destino, clave)
-        if not forzar:
-            paginas = _paginas_remotas_en_disco(destino, clave)
-            if paginas is not None:
-                return paginas
+        paginas = _paginas_remotas_en_disco(destino, clave)
+        if paginas is not None:
+            return paginas
         with _lock_archivo(
             ruta_bloqueo,
             esperar=True,
             timeout=TIMEOUT_GIT_SEGUNDOS + 5,
         ) as lock_archivo:
             if not lock_archivo:
-                if not forzar:
-                    paginas = _paginas_remotas_en_disco(destino, clave)
-                    if paginas is not None:
-                        return paginas
+                paginas = _paginas_remotas_en_disco(destino, clave)
+                if paginas is not None:
+                    return paginas
                 raise WikiNoDisponible("No se pudo acceder a la wiki de VIE")
             if not forzar:
                 paginas = _paginas_remotas_en_disco(destino, clave)
@@ -1021,8 +1014,18 @@ def validar_respuesta_modelo(
     texto_crudo = texto.strip()
     if not texto_crudo:
         raise ModeloError("El modelo devolvió texto vacío")
+    if re.search(
+        r"(?i)\b(?:javascript|data|vbscript|mailto|tel|file|ftp):", texto_crudo
+    ):
+        raise ModeloError("El modelo devolvió un enlace no permitido")
     for destino in _URL_HTTP_RE.findall(texto_crudo):
-        limpio = destino.rstrip(".,;:!?)")
+        limpio = _limpiar_destino_url(destino)
+        if _slug_wiki_desde_url(limpio) is None:
+            raise ModeloError("El modelo devolvió un enlace externo")
+    for destino in _MD_ENLACE_RE.findall(texto_crudo):
+        limpio = destino.strip().strip("<>")
+        if not limpio or limpio.startswith("#"):
+            continue
         if _slug_wiki_desde_url(limpio) is None:
             raise ModeloError("El modelo devolvió un enlace externo")
     texto = texto_crudo[:MAX_CHARS_RESPUESTA]
@@ -1175,11 +1178,12 @@ def guardar_config(
     return reg
 
 
-def _fila_uso(db: Session, fecha: str, *, bloquear: bool = False) -> AsistenteUsoDiario | None:
-    consulta = db.query(AsistenteUsoDiario).filter(AsistenteUsoDiario.fecha == fecha)
-    if bloquear:
-        consulta = consulta.with_for_update()
-    return consulta.first()
+def _fila_uso(db: Session, fecha: str) -> AsistenteUsoDiario | None:
+    return (
+        db.query(AsistenteUsoDiario)
+        .filter(AsistenteUsoDiario.fecha == fecha)
+        .first()
+    )
 
 
 def estado_publico(db: Session, config: AsistenteConfig | None = None) -> dict:
@@ -1257,7 +1261,9 @@ def reservar_solicitud(
     transacción, sin commit intermedio. Devuelve False sin modificar el
     contador si el límite ya se alcanzó. La sesión no debe tener cambios
     pendientes: la reserva confirma su propia transacción sobre la fila del
-    cupo diario.
+    cupo diario. En SQLite `with_for_update` es no-op y un PATCH concurrente
+    del límite puede no reflejarse hasta la siguiente reserva; el límite se
+    vuelve a leer al comienzo de cada reserva.
     """
     reg = (
         db.query(AsistenteConfig)
@@ -1268,12 +1274,10 @@ def reservar_solicitud(
     )
     idioma_actual = _idioma(idioma)
     if reg is not None and not bool(reg.habilitado):
-        db.rollback()
         raise AsistenteDesactivado(
             i18n.traducir(idioma_actual, "asistente.desactivado")
         )
     if not modelo_configurado():
-        db.rollback()
         raise ModeloNoConfigurado(texto_sin_disponibilidad(idioma_actual))
     limite_diario = int(reg.limite_diario or 0) if reg is not None else 0
     fecha_reserva = fecha or fecha_utc()
@@ -1478,8 +1482,16 @@ def responder_pregunta(
 # --- Evaluador del conjunto de preguntas ---
 
 _URL_WIKI_PREFIJO = WIKI_URL_BASE.rstrip("/") + "/"
-_URL_HTTP_RE = re.compile(r"https?://[^\s<>\"')\]]+", re.IGNORECASE)
+_URL_HTTP_RE = re.compile(r"https?://[^\s<>\"'\]]+", re.IGNORECASE)
 _MD_ENLACE_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+
+
+def _limpiar_destino_url(destino: str) -> str:
+    """Quita puntuación final sin partir paréntesis balanceados de un slug."""
+    limpio = destino.rstrip(".,;:!?")
+    while limpio.endswith(")") and limpio.count(")") > limpio.count("("):
+        limpio = limpio[:-1]
+    return limpio
 
 
 def _slug_wiki_desde_url(destino: str) -> str | None:
@@ -1543,7 +1555,7 @@ def evaluar_respuesta(
         if slug and slug not in paginas_existentes:
             return False, f"enlace inventado en el texto: {slug}"
     for destino in _URL_HTTP_RE.findall(texto):
-        url = destino.rstrip(".,;:!?)")
+        url = _limpiar_destino_url(destino)
         slug = _slug_wiki_desde_url(url)
         if slug is None:
             return False, f"enlace externo no permitido en el texto: {url}"

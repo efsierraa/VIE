@@ -1389,6 +1389,34 @@ def test_validar_respuesta_rechaza_url_externa_tras_el_limite():
         )
 
 
+def test_validar_respuesta_rechaza_esquemas_markdown_y_respeta_parentesis():
+    paginas = {p.slug: p for p in _paginas_docs_wiki()}
+    for texto in (
+        "Mira [aquí](javascript:alert(1))",
+        "Mira [correo](mailto:alguien@example.com)",
+        "Mira [archivo](data:text/html,hola)",
+    ):
+        with pytest.raises(asistente.ModeloError):
+            asistente.validar_respuesta_modelo(
+                {"texto": texto, "slugs": ["piscina"]}, paginas
+            )
+    pagina = asistente.Pagina(
+        slug="foo_(bar)",
+        titulo="Foo",
+        contenido="# Foo\n\nContenido",
+        url="https://github.com/efsierraa/VIE/wiki/foo_%28bar%29",
+    )
+    valida = asistente.validar_respuesta_modelo(
+        {
+            "texto": "Ver https://github.com/efsierraa/VIE/wiki/foo_(bar).",
+            "slugs": ["foo_(bar)"],
+        },
+        {pagina.slug: pagina},
+    )
+    assert valida["sin_cobertura"] is False
+    assert valida["referencias"][0]["slug"] == "foo_(bar)"
+
+
 def test_handoff_js_solo_se_carga_donde_se_usa(client):
     login(client, "guarda1")
     assert "asistente_handoff.js" in client.get("/guarda").text

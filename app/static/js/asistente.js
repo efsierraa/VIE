@@ -149,7 +149,7 @@ function configurarAsistente(dialogo) {
 
   function aplicarCompositor(visible, readOnly, habilitarEnvio) {
     form.hidden = !visible;
-    campo.disabled = false;
+    campo.disabled = !visible;
     campo.readOnly = Boolean(readOnly);
     enviar.disabled = !habilitarEnvio;
   }
@@ -380,8 +380,6 @@ function configurarAsistente(dialogo) {
     const disponible = Boolean(datos.disponible);
     if (typeof datos.wiki_url_base === "string" && datos.wiki_url_base.trim()) {
       dialogo.dataset.wikiUrlBase = datos.wiki_url_base.trim();
-    } else if (disponible) {
-      delete dialogo.dataset.wikiUrlBase;
     }
     if (Number.isInteger(datos.max_pregunta) && datos.max_pregunta > 0) {
       campo.maxLength = datos.max_pregunta;
@@ -594,7 +592,11 @@ function configurarAsistente(dialogo) {
     evento.preventDefault();
     if (dialogo.dataset.enviando === "1") return;
     if (dialogo.dataset.estado !== "listo") {
-      if (["error", "cargando"].includes(dialogo.dataset.estado)) {
+      if (
+        ["error", "cargando", "cupo_agotado", "desactivado", "no_disponible"].includes(
+          dialogo.dataset.estado
+        )
+      ) {
         await cargarEstado();
       }
       return;

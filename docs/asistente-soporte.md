@@ -91,7 +91,7 @@ La clave nunca se devuelve en respuestas, no se registra en logs y no se incluye
 ## Límite diario global
 
 - La configuración vive en la tabla `asistente_config` (registro único `id=1`): `habilitado` (por defecto `true`) y `limite_diario` (por defecto `0`).
-- El contador vive en `asistente_uso_diario`, una fila por fecha **UTC** (`YYYY-MM-DD`, `fecha_utc`) con `solicitudes`. Ambas tablas las crea `_ensure_schema()` con `Base.metadata.create_all` tanto en SQLite como en PostgreSQL.
+- El contador vive en `asistente_uso_diario`, una fila por fecha **UTC** (`YYYY-MM-DD`, `fecha_utc`) con `solicitudes`. Ambas tablas las crea `_ensure_schema()` con `Base.metadata.create_all` tanto en SQLite como en PostgreSQL. La tabla conserva una fila por día UTC y no tiene purga automática; el crecimiento es de una fila diaria.
 - `limite_diario` es global para toda la plataforma, no por usuario ni por conjunto. `0`, vacío o la ausencia del campo significa ilimitado; el máximo permitido es `1.000.000`. Un `null` explícito responde 400 para no desactivar el tope por accidente; negativos, decimales (incluidos `10.0`), booleanos, valores mayores al máximo y texto no numérico también responden 400.
 - `evaluar_respuesta()` construye el regex de enlaces de wiki a partir de `WIKI_URL_BASE`, no de un repositorio fijado aparte.
 - `GET /api/asistente/estado` y `estado_publico()` solo leen la configuración (`obtener_config(crear=False)`): no crean la fila singleton ni escriben en la base. La fila se crea únicamente al guardar configuración o reservar cupo.

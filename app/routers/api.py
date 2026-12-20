@@ -4248,7 +4248,7 @@ def preguntar_asistente(
 ):
     """Responde una pregunta de uso usando solo la wiki; nunca datos privados."""
     pregunta = (data.pregunta or "").strip()
-    idioma = i18n.idioma_contexto()
+    idioma = i18n.idioma_de_request(request)
     if not pregunta:
         return _error_asistente(
             400,
@@ -4290,10 +4290,15 @@ def preguntar_asistente(
         resultado = asistente_soporte.responder_pregunta(
             db, pregunta, idioma=idioma, fotos=fotos
         )
-    except asistente_soporte.AsistenteInvalido as exc:
-        mensaje = str(exc).strip() or i18n.tr(
-            request, "asistente.pregunta_requerida"
-        )
+    except asistente_soporte.AsistenteInvalido:
+        if len(pregunta) > asistente_soporte.MAX_PREGUNTA:
+            mensaje = i18n.tr(
+                request,
+                "asistente.pregunta_larga",
+                max=asistente_soporte.MAX_PREGUNTA,
+            )
+        else:
+            mensaje = i18n.tr(request, "asistente.pregunta_requerida")
         return _error_asistente(
             400,
             "pregunta_invalida",
