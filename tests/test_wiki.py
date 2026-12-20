@@ -98,13 +98,13 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert (ROOT / "requirements-wiki.txt").read_text(encoding="utf-8").strip() == "pytest==9.1.1"
     assert "python -m pytest --noconftest tests/test_wiki.py -q" in workflow
     assert "dry_run:" in workflow
-    assert 'VIE_WIKI_DRY_RUN: "false"' in workflow
+    assert "VIE_WIKI_DRY_RUN: \"false\"" not in workflow
     assert "x-access-token" not in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
     assert "VIE_WIKI_BRANCH: master" in workflow
     assert "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')" in workflow
     assert "needs.validate.result == 'success'" in workflow
-    assert "github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run != 'true')" in workflow
+    assert "github.ref == 'refs/heads/main' && needs.validate.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false))" in workflow
     assert "Simular sincronización (dry-run)" in workflow
     assert 'VIE_WIKI_DRY_RUN: "true"' in workflow
     assert "group: wiki-sync-validate-${{ github.ref }}" in workflow
@@ -119,13 +119,12 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.sha }}" in workflow
     assert '"AGENTS.md"' in workflow
     publish_section = workflow.split("Publicar páginas de docs/wiki en la wiki", 1)[1]
-    run_block = publish_section.split("run: |", 1)[1].splitlines()[1:4]
+    run_block = publish_section.split("run:", 1)[1].splitlines()[:3]
     run_text = " ".join(line.strip() for line in run_block if line.strip())
     assert "${{" not in run_text
     assert "scripts/sync_wiki.py --source docs/wiki" in run_text
     assert "--message" not in run_text
-    assert "Modo dry-run" in workflow
-    assert "echo \"Modo dry-run" in workflow
+    assert "echo \"Modo dry-run" not in workflow
 
 
 def _cargar_sync_wiki():
@@ -179,6 +178,8 @@ def test_separa_credenciales_del_remoto():
         modulo._sin_credenciales("https://TOKEN@github.com/efsierraa/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="clave sin usuario"):
         modulo._sin_credenciales("https://:TOKEN@github.com/efsierraa/VIE.wiki.git")
+    with pytest.raises(RuntimeError, match="usuario del remoto"):
+        modulo._sin_credenciales("https://%22%24%28id%29:TOKEN@github.com/efsierraa/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="usuario sin clave"):
         modulo._sin_credenciales("https://otro@github.com/efsierraa/VIE.wiki.git?token=SECRETO")
     with pytest.raises(RuntimeError, match="token en la URL está vacío"):

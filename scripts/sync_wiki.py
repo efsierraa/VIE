@@ -33,6 +33,7 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 URL_CREDENTIALS_RE = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*://)[^\s/]*@")
 QUERY_TOKEN_RE = re.compile(r"([?&](?:token|access_token|private_token)=)[^&\s'\"]+", re.IGNORECASE)
 RAMA_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
+USUARIO_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 MAX_INTENTOS_PUSH = 3
 MARCAS_RECHAZO_PUSH = ("non-fast-forward", "fetch first")
 ASKPASS_TOKEN_VAR = "VIE_WIKI_ASKPASS_TOKEN"
@@ -83,6 +84,10 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
         clave = unquote(partes.password) if partes.password else None
     except ValueError:
         raise RuntimeError("URL de remoto inválida; revisa el formato.") from None
+    if usuario and not USUARIO_RE.fullmatch(usuario):
+        raise RuntimeError(
+            "El usuario del remoto solo puede contener letras, números, punto, guion y guion bajo."
+        )
     if partes.scheme == "http":
         raise RuntimeError("El remoto usa http://; usa https:// para no enviar credenciales en texto plano.")
     if partes.scheme not in {"https", "file"}:
@@ -400,6 +405,10 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
     _validar_rama(branch)
     remote_limpio, usuario_remoto, clave_remota = _sin_credenciales(remote)
     usuario = usuario_remoto or os.environ.get("VIE_WIKI_USER") or "x-access-token"
+    if not USUARIO_RE.fullmatch(usuario):
+        raise RuntimeError(
+            "El usuario del remoto solo puede contener letras, números, punto, guion y guion bajo."
+        )
     token_env = os.environ.get("VIE_WIKI_TOKEN")
     if clave_remota and token_env and clave_remota != token_env:
         raise RuntimeError(
