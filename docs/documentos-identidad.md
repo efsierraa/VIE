@@ -129,11 +129,10 @@ campo **Identificación** permite **Tomar foto del documento**:
 - En `/guarda` la entrada manual de un invitado no registrado exige evidencia:
   código legible si existe o foto si no lo hay; no se cierra solo con el número
   digitado. En el reclamo de un paquete de no registrado ocurre lo mismo. En
-  la nueva visita del residente la identificación sigue siendo opcional si no
-  se aporta ningún dato, pero si se escribe número o se adjunta foto se exige
-  la evidencia correspondiente; al editar, cambiar o quitar el documento exige
-  escanear el código o tomar una foto nueva y conserva la evidencia si el
-  documento no cambia.
+  la nueva visita del residente la identificación es opcional y el número se
+  guarda como referencia manual sin exigir código ni foto, porque normalmente
+  solo dispone del número; al editar o cambiar el documento desde portería se
+  aplican las reglas de evidencia de la edición.
 
 ## Evidencia guardada
 
@@ -242,7 +241,7 @@ sequenceDiagram
 | `/guarda` · entrada manual | `id_number`, `id_tipo`, `id_metodo`, `id_firma` | Por código o digitado; completa nombres vacíos |
 | `/guarda` · editar ingreso manual | igual | Precarga tipo y número; conserva evidencia si no cambia el documento |
 | `/guarda/paquetes` · reclamo de no registrado | `cedula`, `tipo_documento`, `metodo_documento`, `firma_documento` | Coteja los nombres del PDF417 con los de la etiqueta |
-| `/residente` · nueva visita | `id_number`, `id_tipo`, `id_metodo`, `id_firma` | Igual que la entrada manual |
+| `/residente` · nueva visita | `id_number`, `id_tipo`, `id_metodo`, `id_firma` | Solo número: el residente suele no tener el documento físico; se guarda como `manual` sin exigir código ni foto |
 | `/admin/historial` · editar ingreso manual | igual | Igual que la edición del guarda |
 
 Un lector USB 2D en modo teclado puede enviar el PDF417 o la MRZ como ráfaga: si el foco
