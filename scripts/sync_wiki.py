@@ -11,6 +11,8 @@ token por VIE_WIKI_TOKEN y deja la URL sin credenciales. El script espeja la
 carpeta: copia todos los archivos de primer nivel, actualiza los existentes y
 elimina de la wiki las páginas que ya no estén en el origen. No admite
 subdirectorios en el origen. No imprime tokens ni URLs con credenciales.
+
+Código de salida: 0 si la wiki queda sincronizada (con o sin cambios) y 1 si hay error.
 """
 
 import argparse
@@ -72,17 +74,19 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
         )
     try:
         partes = urlsplit(remote)
-    except ValueError as exc:
-        raise RuntimeError(f"URL de remoto inválida: {_sanitize(str(exc))}") from None
+    except ValueError:
+        raise RuntimeError("URL de remoto inválida; revisa el formato.") from None
     if partes.scheme not in {"https", "http", "file"}:
         raise RuntimeError(
             f"Esquema de remoto no soportado: {partes.scheme!r}. Usa https://, http:// o file://."
         )
     usuario = unquote(partes.username) if partes.username is not None else None
     clave = unquote(partes.password) if partes.password else None
-    if partes.scheme in {"https", "http"} and clave is None and usuario is not None:
-        clave = usuario
-        usuario = None
+    if partes.scheme in {"https", "http"} and usuario is not None and clave is None:
+        raise RuntimeError(
+            "La URL del remoto trae usuario sin clave; usa VIE_WIKI_TOKEN o la forma "
+            "https://x-access-token:<token>@host."
+        )
     consulta = partes.query
     token_query = None
     if consulta:
@@ -187,6 +191,15 @@ def _verificar_rama_remota(remote: str, branch: str, env: dict[str, str] | None 
 def _es_rechazo_push(mensaje: str) -> bool:
     texto = mensaje.lower()
     return any(marca in texto for marca in MARCAS_RECHAZO_PUSH)
+
+
+def _formatear_eliminados(eliminados: list[str]) -> str:
+    return (
+        ", ".join(
+            sorted(set(nombre.replace("\r", "\\r").replace("\n", "\\n") for nombre in eliminados))
+        )
+        or "ninguna"
+    )
 
 
 def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
@@ -302,6 +315,11 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
             _run(["git", "add", "--all"], cwd=clone, env=env_base)
             cambios = _run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=clone, env=env_base)
             if not cambios:
+                if intento > 1:
+                    raise RuntimeError(
+                        "El reintento no encontró cambios respecto a FETCH_HEAD; "
+                        "el push anterior no se completó y no se puede confirmar la publicación."
+                    )
                 print("Wiki sin cambios.")
                 return False
             if dry_run:
@@ -311,12 +329,9 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
 
             mensaje_commit = message
             if eliminados:
-                nombres_eliminados = sorted(
-                    set(nombre.replace("\r", "\\r").replace("\n", "\\n") for nombre in eliminados)
-                )
                 mensaje_commit = (
                     f"{message}\n\nElimina de la wiki entradas ausentes en docs/wiki: "
-                    + ", ".join(nombres_eliminados)
+                    + _formatear_eliminados(eliminados)
                 )
 
             _run(
@@ -345,20 +360,9 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                 if not _es_rechazo_push(str(exc)):
                     raise
                 if intento >= intentos:
-                    lista_eliminados = (
-                        ", ".join(
-                            sorted(
-                                set(
-                                    nombre.replace("\r", "\\r").replace("\n", "\\n")
-                                    for nombre in eliminados
-                                )
-                            )
-                        )
-                        or "ninguna"
-                    )
                     raise RuntimeError(
                         f"El push de la wiki fue rechazado por fast-forward tras {intentos} intentos; "
-                        f"eliminaciones de la última pasada: {lista_eliminados}. "
+                        f"eliminaciones de la última pasada: {_formatear_eliminados(eliminados)}. "
                         f"Último rechazo: {_sanitize(str(exc), token)}"
                     ) from None
                 print(

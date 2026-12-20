@@ -94,7 +94,7 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
     assert "VIE_WIKI_BRANCH: master" in workflow
     assert "if: github.ref == 'refs/heads/main'" in workflow
-    assert "ref: main" in workflow
+    assert "ref: ${{ github.sha }}" in workflow
     assert "run: |" in workflow
     run_block = workflow.split("run: |", 1)[1].splitlines()[1:4]
     run_text = " ".join(line.strip() for line in run_block if line.strip())
@@ -137,10 +137,8 @@ def test_separa_credenciales_del_remoto():
         modulo._sin_credenciales("git@github.com:efsierraa/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="no soportado"):
         modulo._sin_credenciales("ssh://git@github.com/efsierraa/VIE.wiki.git")
-    limpio, usuario, clave = modulo._sin_credenciales("https://TOKEN@github.com/efsierraa/VIE.wiki.git")
-    assert limpio == "https://github.com/efsierraa/VIE.wiki.git"
-    assert usuario is None
-    assert clave == "TOKEN"
+    with pytest.raises(RuntimeError, match="usuario sin clave"):
+        modulo._sin_credenciales("https://TOKEN@github.com/efsierraa/VIE.wiki.git")
     limpio, usuario, clave = modulo._sin_credenciales("https://github.com/efsierraa/VIE.wiki.git?token=secreto&x=1")
     assert limpio == "https://github.com/efsierraa/VIE.wiki.git?x=1"
     assert usuario is None
