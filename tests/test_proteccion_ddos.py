@@ -6,7 +6,7 @@ from ipaddress import ip_network
 
 import httpx
 import pytest
-from fastapi import Request
+from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
 
 import app.limitador as limitador
@@ -139,6 +139,19 @@ def test_corte_cierra_respuesta_si_la_app_ya_inicio(monkeypatch):
     assert salida[0]["status"] == 200
     assert salida[-1]["type"] == "http.response.body"
     assert salida[-1]["more_body"] is False
+
+
+def test_verificar_limite_acota_max_intentos_al_tope(monkeypatch):
+    monkeypatch.setattr(limitador, "HABILITADO", True)
+    monkeypatch.setattr(limitador, "_ahora", lambda: 1000.0)
+    peticion = _request()
+    for _ in range(limitador.MAX_EVENTOS_POR_CLAVE):
+        limitador.registrar_intento(peticion, "x")
+    with pytest.raises(HTTPException) as error:
+        limitador.verificar_limite(
+            peticion, "x", limitador.MAX_EVENTOS_POR_CLAVE + 100, 3600
+        )
+    assert error.value.status_code == 429
 
 
 def test_limite_global_aisla_por_ip(monkeypatch):

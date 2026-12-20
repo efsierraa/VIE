@@ -12,13 +12,15 @@ El script mide la ruta pública /acerca sin sesión. Sin cookie,
 sí crea la sesión SQLAlchemy del `Depends(get_db)`. Corre sin lifespan (ASGI
 directo): el benchmark mide middleware + plantilla, `EsperarEsquemaMiddleware`
 no retiene porque `arranque_terminado` es None, y el escenario base falla si
-no devuelve 200 en todas las solicitudes.
+no devuelve 200 en todas las solicitudes. Debe ejecutarse como proceso aislado
+para que el entorno seguro se fije antes de importar la app.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
 import json
+import math
 import os
 import statistics
 import sys
@@ -28,39 +30,47 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-# Se fuerzan para que un .env o el entorno local no apunten a datos reales.
-os.environ["VIE_SECRET"] = "benchmark-local-no-produccion"
-os.environ["VIE_COOKIE_SECURE"] = "0"
-os.environ["VIE_RATE_LIMIT"] = "1"
-os.environ["VIE_DATABASE_URL"] = "sqlite:///:memory:"
-os.environ["VIE_RATE_LIMIT_GLOBAL"] = "600"
-os.environ["VIE_RATE_LIMIT_GLOBAL_VENTANA"] = "60"
-os.environ["VIE_RATE_LIMIT_MAX_CLAVES"] = "10000"
-os.environ["VIE_MAX_REQUEST_BYTES"] = str(32 * 1024 * 1024)
-os.environ["VIE_CLIENT_IP_HEADER"] = ""
-os.environ["VIE_TRUSTED_PROXIES"] = ""
-os.environ["VIE_PROXY_CONFIABLE"] = ""
-
-import httpx  # noqa: E402
-
-import app.limitador as limitador  # noqa: E402
-from app.main import app  # noqa: E402
-
 RUTA = "/acerca"
 IP_CLIENTE = ("198.51.100.10", 50000)
+
+
+def _configurar_entorno() -> None:
+    """Fija el entorno seguro antes de importar la app en un proceso aislado."""
+    if any(nombre == "app" or nombre.startswith("app.") for nombre in sys.modules):
+        raise SystemExit(
+            "Ejecuta el benchmark en un proceso aislado: "
+            "python scripts/benchmark_proteccion.py ..."
+        )
+    os.environ["VIE_SECRET"] = "benchmark-local-no-produccion"
+    os.environ["VIE_COOKIE_SECURE"] = "0"
+    os.environ["VIE_RATE_LIMIT"] = "1"
+    os.environ["VIE_DATABASE_URL"] = "sqlite:///:memory:"
+    os.environ["VIE_RATE_LIMIT_GLOBAL"] = "600"
+    os.environ["VIE_RATE_LIMIT_GLOBAL_VENTANA"] = "60"
+    os.environ["VIE_RATE_LIMIT_MAX_CLAVES"] = "10000"
+    os.environ["VIE_MAX_REQUEST_BYTES"] = str(32 * 1024 * 1024)
+    os.environ["VIE_CLIENT_IP_HEADER"] = ""
+    os.environ["VIE_TRUSTED_PROXIES"] = ""
+    os.environ["VIE_PROXY_CONFIABLE"] = ""
+    os.environ["VIE_PROXY_HOPS"] = "1"
 
 
 def _percentil(valores: list[float], porcentaje: float) -> float:
     if not valores:
         return 0.0
     ordenados = sorted(valores)
-    indice = min(len(ordenados) - 1, max(0, round((porcentaje / 100) * (len(ordenados) - 1))))
+    indice = min(
+        len(ordenados) - 1,
+        max(0, int(math.ceil((porcentaje / 100) * (len(ordenados) - 1)))),
+    )
     return ordenados[indice]
 
 
-async def _correr(requests: int, concurrency: int) -> dict:
+async def _correr(requests: int, concurrency: int, aplicacion) -> dict:
+    import httpx
+
     semaforo = asyncio.Semaphore(concurrency)
-    transporte = httpx.ASGITransport(app=app, client=IP_CLIENTE)
+    transporte = httpx.ASGITransport(app=aplicacion, client=IP_CLIENTE)
     async with httpx.AsyncClient(transport=transporte, base_url="http://testserver") as cliente:
         async def una():
             async with semaforo:
@@ -93,6 +103,12 @@ async def _correr(requests: int, concurrency: int) -> dict:
 
 
 async def _ejecutar(args) -> dict:
+    _configurar_entorno()
+    import httpx
+
+    import app.limitador as limitador
+    from app.main import app
+
     originales = (
         limitador.HABILITADO,
         limitador.LIMITE_GLOBAL_MAX,
@@ -110,7 +126,9 @@ async def _ejecutar(args) -> dict:
 
         limitador.reiniciar()
         limitador.HABILITADO = False
-        resultados["base_sin_limitador"] = await _correr(args.requests, args.concurrency)
+        resultados["base_sin_limitador"] = await _correr(
+            args.requests, args.concurrency, app
+        )
         if resultados["base_sin_limitador"]["estados"] != {200: args.requests}:
             raise SystemExit(
                 "El escenario base no devolvió 200 en todas las solicitudes: "
@@ -121,19 +139,29 @@ async def _ejecutar(args) -> dict:
         limitador.HABILITADO = True
         limitador.LIMITE_GLOBAL_MAX = 1_000_000
         limitador.LIMITE_GLOBAL_VENTANA = 60
-        resultados["global_holgado"] = await _correr(args.requests, args.concurrency)
+        resultados["global_holgado"] = await _correr(
+            args.requests, args.concurrency, app
+        )
+        if resultados["global_holgado"]["estados"] != {200: args.requests}:
+            raise SystemExit(
+                "El escenario con cupo holgado no devolvió 200 en todas las "
+                f"solicitudes: {resultados['global_holgado']['estados']}"
+            )
 
         limitador.reiniciar()
         limitador.HABILITADO = True
         limitador.LIMITE_GLOBAL_MAX = args.limit
         limitador.LIMITE_GLOBAL_VENTANA = args.window
-        resultados["global_limitado"] = await _correr(args.requests, args.concurrency)
-        if resultados["global_limitado"]["429_con_retry_after"] != resultados[
-            "global_limitado"
-        ]["estados"].get(429, 0) or not resultados["global_limitado"]["estados"].get(429):
+        resultados["global_limitado"] = await _correr(
+            args.requests, args.concurrency, app
+        )
+        limitado = resultados["global_limitado"]
+        estados_429 = limitado["estados"].get(429, 0)
+        con_retry_after = limitado["429_con_retry_after"]
+        if estados_429 <= 0 or con_retry_after != estados_429:
             raise SystemExit(
                 "El escenario limitado debe producir 429 con Retry-After: "
-                f"{resultados['global_limitado']}"
+                f"{limitado}"
             )
     finally:
         limitador.reiniciar()

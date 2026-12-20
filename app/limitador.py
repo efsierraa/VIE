@@ -299,6 +299,9 @@ def verificar_limite(request: Request, nombre: str, max_intentos: int, ventana_s
     """
     if not HABILITADO:
         return
+    # Si un futuro llamador pide más que el tope de memoria, se aplica el
+    # tope en vez de desactivar el límite silenciosamente.
+    max_intentos = min(max_intentos, MAX_EVENTOS_POR_CLAVE)
     k = _clave(request, nombre)
     ahora = _ahora()
     with _lock:
@@ -417,7 +420,10 @@ class LimiteSolicitudMiddleware:
     usa transferencia troceada, corta al superar el límite mientras la app
     consume el cuerpo. Es defensa de mejor esfuerzo: si el cliente se
     desconecta (`http.disconnect`) o la app responde sin leer el resto, no hay
-    más bytes que contar. No acumula el cuerpo en memoria.
+    más bytes que contar. No acumula el cuerpo en memoria ni drena el resto:
+    el servidor ASGI cierra o descarta la conexión. Si la app ya inició la
+    respuesta, no se puede cambiar el estado a 413; se cierra el cuerpo y se
+    registra una advertencia.
     """
 
     def __init__(self, app):

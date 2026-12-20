@@ -86,7 +86,8 @@ Memoria y limpieza:
 - Los intentos por ruta usan una cola por `(nombre de límite, IP)` con eventos
   de la última hora, tope de 1024 eventos por clave y tope de claves (`popleft`
   descarta el evento más antiguo). Los llamadores actuales usan `max_intentos`
-  de 120 o menos, por debajo del tope. La poda revisa hasta 64 claves de cada
+  de 120 o menos, por debajo del tope; si alguno pidiera más, se le aplica el
+  tope de 1024 en lugar de desactivar el límite. La poda revisa hasta 64 claves de cada
   mapa sin cortarse en la primera clave viva, y acelera de cada 1024 a cada 64
   operaciones cuando algún mapa alcanza el 80 % de `MAX_CLAVES`.
 - Si se escala a varias instancias, este estado no se comparte; los límites por
@@ -253,13 +254,13 @@ Resultados reales de esa ejecución:
 
 | Escenario | Solicitudes | Estados | p50 (ms) | p95 (ms) | Media (ms) | Tasa 429 | 429 con `Retry-After` |
 |---|---:|---|---:|---:|---:|---:|---:|
-| Base sin limitador | 500 | 200: 500 | 22.31 | 32.25 | 23.89 | 0 | 0 |
-| Global con cupo holgado (1 000 000) | 500 | 200: 500 | 24.80 | 33.20 | 25.17 | 0 | 0 |
-| Global limitado a 50 en 60 s | 500 | 200: 50; 429: 450 | 11.34 | 25.68 | 13.44 | 0.90 | 450 |
+| Base sin limitador | 500 | 200: 500 | 25.50 | 35.62 | 26.75 | 0 | 0 |
+| Global con cupo holgado (1 000 000) | 500 | 200: 500 | 27.18 | 37.90 | 27.58 | 0 | 0 |
+| Global limitado a 50 en 60 s | 500 | 200: 50; 429: 450 | 10.47 | 28.84 | 12.83 | 0.90 | 450 |
 
 Lectura: con cupo holgado el costo medido es del orden del ruido de la prueba
-en proceso (la media pasó de 23.89 a 25.17 ms; ejecuciones sucesivas variaron
-entre ~12 y ~28 ms de media según la carga del equipo); con límite de 50
+en proceso (la media pasó de 26.75 a 27.58 ms; ejecuciones sucesivas variaron
+entre ~13 y ~28 ms de media según la carga del equipo); con límite de 50
 pasaron 50 respuestas `200` y las 450 restantes recibieron `429`, todas con
 `Retry-After`. La muestra no mide latencia de red ni la CPU limitada de Render.
 
