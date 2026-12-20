@@ -782,7 +782,7 @@ function limpiarResultadoHermano(box) {
   const otro = id === "pkg-entrega"
     ? document.getElementById("tercero-resultados")
     : (id === "tercero-resultados" ? document.getElementById("pkg-entrega") : null);
-  if (!otro || otro === box) return;
+  if (!otro) return;
   if (window.Identificacion) Identificacion.destruir(otro);
   otro.replaceChildren();
 }

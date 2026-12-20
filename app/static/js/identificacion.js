@@ -242,7 +242,9 @@
           const canvas = document.createElement("canvas");
           canvas.width = w;
           canvas.height = h;
-          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          const ctx = canvas.getContext("2d");
+          if (!ctx) throw new Error(TEXTOS_FOTO.errorLeer);
+          ctx.drawImage(img, 0, 0, w, h);
           let calidad = 0.85;
           const aBlob = (q) => new Promise((res) => canvas.toBlob(res, "image/jpeg", q));
           let blob = await aBlob(calidad);
@@ -1148,7 +1150,8 @@
       } else {
         marcarEstado(inst, TEXTOS_FOTO.faltante, "aviso");
       }
-      inst.botonFoto.focus({ preventScroll: true });
+      if (!inst.accionesFoto.hidden) inst.botonFoto.focus({ preventScroll: true });
+      else inst.numeroInput.focus({ preventScroll: true });
     });
 
     botonEscanear.addEventListener("click", () => {

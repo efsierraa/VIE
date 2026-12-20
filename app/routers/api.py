@@ -2566,7 +2566,7 @@ def editar_visita(
                 and not contenido_edicion
                 and (sin_metodo_nuevo or misma_evidencia)
             )
-            if conservar_evidencia and (metodo_previo in METODOS_CODIGO or not foto_info):
+            if conservar_evidencia and (metodo_previo in METODOS_EVIDENCIA or not foto_info):
                 # Editar otro campo (o añadir foto opcional) conserva la evidencia
                 # anterior, incluidos los registros históricos sin firma.
                 id_tipo, id_number, id_metodo, id_firma = (
