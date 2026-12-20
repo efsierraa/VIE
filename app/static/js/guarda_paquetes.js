@@ -143,6 +143,7 @@ if (pkgFotoCamara) {
 // `#reader` y `#reader-pkg` (ver `iniciarEscanerAmbos` en porteria.js).
 let escanerGuia = null;
 let guiaIniciando = false;
+let cierreGuiaPendiente = null;
 
 function mostrarControlesGuiaActivos() {
   const abrir = document.getElementById("btn-cam-guia");
@@ -178,9 +179,11 @@ function detenerCamaraGuia() {
   escanerGuia = null;
   limpiarControlesGuia();
   if (escaner) {
-    cerrarEscaner(escaner, {btnDetener: "#btn-detener-camara-guia", btnAbrir: "#btn-cam-guia", contenedor: "#reader-guia"})
+    const cierre = cerrarEscaner(escaner, {btnDetener: "#btn-detener-camara-guia", btnAbrir: "#btn-cam-guia", contenedor: "#reader-guia"})
       .catch(err => console.error("cerrar escáner de guía:", err))
       .finally(() => { if (!escanerGuia) vaciarVisorGuia(); });
+    cierreGuiaPendiente = cierre;
+    cierre.finally(() => { if (cierreGuiaPendiente === cierre) cierreGuiaPendiente = null; });
   } else {
     vaciarVisorGuia();
   }
@@ -200,7 +203,7 @@ function restaurarAyudaGuia() {
 }
 
 function mensajeErrorInicioGuia(err) {
-  if (err && err.name === "LectorBarrasError") {
+  if (esErrorLectorBarras(err)) {
     return "No se pudo activar el lector de códigos. Digita el número de guía.";
   }
   return mensajeErrorCamara(err) + " Digita el número de guía.";
@@ -225,6 +228,13 @@ function mostrarAvisoGuia(texto) {
 
 function normalizarGuia(texto) {
   return String(texto ?? "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+}
+
+function guiaEscaneadaValida(texto) {
+  const valor = String(texto ?? "");
+  if (valor.length > 120) return false;
+  const normalizada = normalizarGuia(valor);
+  return normalizada.length >= 1 && normalizada.length <= MAX_GUIA;
 }
 
 // El submit es la acción manual y el fallback de teclado; mientras el panel
@@ -406,15 +416,20 @@ async function iniciarCamaraGuia() {
   if (escanerGuia || guiaIniciando) return;
   guiaIniciando = true;
   try {
+    if (cierreGuiaPendiente) await cierreGuiaPendiente;
+    if (escanerGuia) return;
     ocultarAvisoGuia();
     ocultarAvisoCamara();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      alert("La cámara requiere HTTPS o localhost. Digita el número de guía.");
+      mostrarAvisoGuia("La cámara requiere HTTPS o localhost. Digita el número de guía.");
       return;
     }
-    let errorMejoraMostrado = false;
-    let errorInesperado = false;
-    let erroresConsecutivos = 0;
+    const reporteErrores = crearManejadorErroresEscaneo({
+      etiqueta: "guía",
+      alErrorResultado: () => mostrarErrorMejoraGuia(),
+      alRecuperar: () => restaurarAyudaGuia(),
+      alSuperarLimite: () => detenerCamaraGuia(),
+    });
     try {
       const inicio = await iniciarEscanerAmbos(
         "reader-guia",
@@ -422,39 +437,23 @@ async function iniciarCamaraGuia() {
         (texto) => mostrarOpcionesGuia(texto, {desdeCamara: true}),
         (nuevo) => { escanerGuia = nuevo; },
         {
-          validarTexto: null,
+          validarTexto: guiaEscaneadaValida,
           qrRequerido: false,
-          alResultado: (resultado) => {
-            erroresConsecutivos = 0;
-            if (resultado.error) {
-              if (!errorMejoraMostrado) {
-                errorMejoraMostrado = true;
-                mostrarErrorMejoraGuia();
-              }
-            } else if (errorMejoraMostrado) {
-              errorMejoraMostrado = false;
-              restaurarAyudaGuia();
-            }
-          },
-          alError: (err) => {
-            erroresConsecutivos += 1;
-            if (!errorInesperado) {
-              errorInesperado = true;
-              console.error("escaneo de guía:", err);
-            }
-            if (erroresConsecutivos >= 3) {
-              detenerCamaraGuia();
-            }
-          },
+          alResultado: reporteErrores.alResultado,
+          alError: reporteErrores.alError,
         }
       );
-      if (!inicio || !inicio.escaner || escanerGuia !== inicio.escaner) return;
+      if (!inicio || !inicio.escaner) {
+        if (!escanerGuia) limpiarControlesGuia();
+        return;
+      }
+      if (escanerGuia !== inicio.escaner) return;
       if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
       mostrarControlesGuiaActivos();
     } catch (err) {
       console.error("cámara de guía:", err);
       detenerCamaraGuia();
-      alert(mensajeErrorInicioGuia(err));
+      mostrarAvisoGuia(mensajeErrorInicioGuia(err));
     }
   } finally {
     guiaIniciando = false;
@@ -817,29 +816,23 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
       if (resultado === "ok" && destinoLector === "entrega") enfocarSiguienteEntrega();
     };
-    let erroresEscaneoPkg = 0;
-    let errorEscaneoPkgMostrado = false;
+    const textoErrorEscaneoPkg = "El escáner tuvo un problema al procesar la imagen. Si el código no se lee, escríbelo y pulsa Buscar.";
+    const reporteErroresPkg = crearManejadorErroresEscaneo({
+      etiqueta: "paquete",
+      alErrorResultado: () => mostrarAvisoCamara(textoErrorEscaneoPkg),
+      alSuperarLimite: () => {
+        void detenerCamaraPkg();
+        mostrarAvisoCamara(textoErrorEscaneoPkg);
+      },
+    });
     const inicio = await iniciarEscanerAmbos(
       "reader-pkg",
       {fps: 10, qrbox: 250},
       alEscanear,
       (nuevo) => { escanerPkg = nuevo; },
       {
-        alResultado: (resultado) => {
-          erroresEscaneoPkg = 0;
-          if (resultado.error && !errorEscaneoPkgMostrado) {
-            errorEscaneoPkgMostrado = true;
-            mostrarAvisoCamara("El escáner tuvo un problema al procesar la imagen. Si el código no se lee, escríbelo y pulsa Buscar.");
-          }
-        },
-        alError: (err) => {
-          erroresEscaneoPkg += 1;
-          console.error("escaneo de paquete:", err);
-          if (erroresEscaneoPkg >= 3) {
-            void detenerCamaraPkg();
-            mostrarAvisoCamara("El escáner tuvo un problema al procesar la imagen. Si el código no se lee, escríbelo y pulsa Buscar.");
-          }
-        },
+        alResultado: reporteErroresPkg.alResultado,
+        alError: reporteErroresPkg.alError,
       }
     );
     if (!escanerPkg) return;  // un acierto pudo cerrarla antes de que start() resolviera

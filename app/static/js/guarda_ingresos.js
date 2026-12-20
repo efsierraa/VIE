@@ -173,29 +173,23 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         finally { if (scanner === lector) procesandoCamara = false; }
       }, MS_REINTENTO_CAMARA);
     };
-    let erroresEscaneo = 0;
-    let errorEscaneoMostrado = false;
+    const textoErrorEscaneo = "El escáner tuvo un problema al procesar la imagen. Si el código no se lee, escríbelo o pégalo.";
+    const reporteErrores = crearManejadorErroresEscaneo({
+      etiqueta: "ingresos",
+      alErrorResultado: () => mostrarAvisoCamara(textoErrorEscaneo),
+      alSuperarLimite: () => {
+        void detenerCamaraVisitante();
+        mostrarAvisoCamara(textoErrorEscaneo);
+      },
+    });
     const inicio = await iniciarEscanerAmbos(
       "reader",
       {fps: 10, qrbox: 250},
       alEscanear,
       (nuevo) => { scanner = nuevo; },
       {
-        alResultado: (resultado) => {
-          erroresEscaneo = 0;
-          if (resultado.error && !errorEscaneoMostrado) {
-            errorEscaneoMostrado = true;
-            mostrarAvisoCamara("El escáner tuvo un problema al procesar la imagen. Si el código no se lee, escríbelo o pégalo.");
-          }
-        },
-        alError: (err) => {
-          erroresEscaneo += 1;
-          console.error("escaneo de ingresos:", err);
-          if (erroresEscaneo >= 3) {
-            void detenerCamaraVisitante();
-            mostrarAvisoCamara("El escáner tuvo un problema al procesar la imagen. Si el código no se lee, escríbelo o pégalo.");
-          }
-        },
+        alResultado: reporteErrores.alResultado,
+        alError: reporteErrores.alError,
       }
     );
     if (!scanner) return;  // un acierto pudo cerrarla antes de que start() resolviera

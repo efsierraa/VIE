@@ -273,8 +273,9 @@ Para cada línea candidata y cada pasada:
    guardan hasta dos candidatos (`error ≤ 0.025`, a menos de `0.002` del mejor) y una
    programación dinámica sobre el checksum módulo `103` elige la secuencia de menor costo.
    Se admiten hasta `128` símbolos para códigos que llevan un pase firmado completo.
-6. **Texto aceptado.** El lector de guías filtra a `[A-Za-z0-9-]{6,40}`, igual que el
-   campo de guía. Los visores de pases y paquetes pasan un validador de texto imprimible
+6. **Texto aceptado.** El lector de guías valida con `guiaEscaneadaValida()`: normaliza
+   como el campo de guía y acepta de `1` a `40` caracteres `A-Z`, `0-9` o guion. Los
+   visores de pases y paquetes pasan un validador de texto imprimible
    (`textoLibreValido`, entre `6` y `400` caracteres imprimibles) porque el código puede ser el token
    firmado del QR o un código corto con timestamp; el servidor valida la firma o el
    código y su vigencia. El formato generado se explica en
@@ -416,8 +417,10 @@ lector.liberar();
   celular o la etiqueta, o digitar la guía. En el banco sintético fallan dos casos extremos:
   desenfoque de `2,6 px` sobre un módulo de `4,1 px` y barrido horizontal de `9 px`; en
   ambos la etiqueta conserva su tamaño pero el patrón de barras ya no se distingue.
-- El lector de guías (y el de los visores que no piden texto libre) acepta textos de `6` a `40` caracteres alfanuméricos o con guion. Un
-  QR o código de barras con otro contenido no se escribe en el campo de guía.
+- El lector de guías acepta textos que, normalizados como el campo de guía, quedan entre
+  `1` y `40` caracteres `A-Z`, `0-9` o guion. Los visores de pases y entregas aceptan
+  texto imprimible de `6` a `400` caracteres. Un QR o código de barras con otro contenido
+  no se escribe en el campo de guía.
 - Un código de barras de pase firmado ocupa muchas más barras que una guía (`~70`
   caracteres); necesita que el módulo mida al menos ~`2 px` en el cuadro. Si se ve muy
   pequeño o borroso, el modo QR es más tolerante.
