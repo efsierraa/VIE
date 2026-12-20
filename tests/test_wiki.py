@@ -94,7 +94,8 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "VIE_WIKI_TOKEN: ${{ github.token }}" in workflow
     assert "VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git" in workflow
     assert "persist-credentials: false" in workflow
-    assert 'pip install "pytest==9.1.1"' in workflow
+    assert "pip install -r requirements-wiki.txt" in workflow
+    assert (ROOT / "requirements-wiki.txt").read_text(encoding="utf-8").strip() == "pytest==9.1.1"
     assert "python -m pytest --noconftest tests/test_wiki.py -q" in workflow
     assert "dry_run:" in workflow
     assert "VIE_WIKI_DRY_RUN: ${{ inputs.dry_run || 'false' }}" in workflow
@@ -108,7 +109,7 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "cancel-in-progress: true" in workflow
     assert "cancel-in-progress: false" in workflow
     assert "cache: pip" in workflow
-    assert "cache-dependency-path: requirements.txt" in workflow
+    assert "cache-dependency-path: requirements-wiki.txt" in workflow
     assert "shell: bash" in workflow
     assert "needs: validate" in workflow
     assert "  validate:" in workflow
@@ -141,6 +142,7 @@ def test_sanitize_oculta_credenciales():
     assert modulo._sanitize("error github.com/x-access-token:secreto@host", secreto="secreto") == "error github.com/x-access-token:***@host"
     assert modulo._sanitize("https://github.com/a/b?token=secreto&x=1") == "https://github.com/a/b?token=***&x=1"
     assert modulo._formatear_eliminados(["\x80malo"]) == "\\x80malo"
+    assert modulo._formatear_eliminados(["\u2028malo"]) == "\\u2028malo"
 
 
 def test_mensaje_por_defecto_usa_sha(monkeypatch):
@@ -168,6 +170,8 @@ def test_separa_credenciales_del_remoto():
         modulo._sin_credenciales("git@github.com:efsierraa/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="no soportado"):
         modulo._sin_credenciales("ssh://git@github.com/efsierraa/VIE.wiki.git")
+    with pytest.raises(RuntimeError, match="usa https://"):
+        modulo._sin_credenciales("http://github.com/efsierraa/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="usuario sin clave"):
         modulo._sin_credenciales("https://TOKEN@github.com/efsierraa/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="clave sin usuario"):

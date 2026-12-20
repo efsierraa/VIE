@@ -72,7 +72,7 @@ def _run(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = N
 def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
     if "://" not in remote:
         raise RuntimeError(
-            "El remoto debe ser una URL con esquema https://, http:// o file://; "
+            "El remoto debe ser una URL con esquema https:// o file://; "
             "no se admiten rutas locales ni direcciones SCP/SSH."
         )
     try:
@@ -81,11 +81,13 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
         clave = unquote(partes.password) if partes.password else None
     except ValueError:
         raise RuntimeError("URL de remoto inválida; revisa el formato.") from None
-    if partes.scheme not in {"https", "http", "file"}:
+    if partes.scheme == "http":
+        raise RuntimeError("El remoto usa http://; usa https:// para no enviar credenciales en texto plano.")
+    if partes.scheme not in {"https", "file"}:
         raise RuntimeError(
-            f"Esquema de remoto no soportado: {partes.scheme!r}. Usa https://, http:// o file://."
+            f"Esquema de remoto no soportado: {partes.scheme!r}. Usa https:// o file://."
         )
-    if partes.scheme in {"https", "http"}:
+    if partes.scheme == "https":
         if usuario is not None and clave is None:
             raise RuntimeError(
                 "La URL del remoto trae usuario sin clave; usa VIE_WIKI_TOKEN o la forma "
@@ -158,7 +160,6 @@ def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
     try:
         archivo = os.fdopen(fd, "w", encoding="utf-8")
     except OSError:
-        os.close(fd)
         askpass.unlink(missing_ok=True)
         raise
     try:
@@ -252,8 +253,12 @@ def _es_rechazo_push(mensaje: str) -> bool:
 def _limpiar_control(nombre: str) -> str:
     return "".join(
         caracter
-        if not (ord(caracter) < 32 or 127 <= ord(caracter) <= 159)
-        else f"\\x{ord(caracter):02x}"
+        if not (
+            ord(caracter) < 32
+            or 127 <= ord(caracter) <= 159
+            or ord(caracter) in {0x2028, 0x2029}
+        )
+        else (f"\\u{ord(caracter):04x}" if ord(caracter) >= 0x100 else f"\\x{ord(caracter):02x}")
         for caracter in nombre
     )
 
@@ -382,7 +387,9 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
     if not message or not message.strip():
         raise RuntimeError("El mensaje de commit de la wiki no puede estar vacío.")
     if any(
-        (ord(caracter) < 32 and caracter != "\n") or 127 <= ord(caracter) <= 159
+        (ord(caracter) < 32 and caracter != "\n")
+        or 127 <= ord(caracter) <= 159
+        or ord(caracter) in {0x2028, 0x2029}
         for caracter in message
     ):
         raise RuntimeError("El mensaje de commit contiene caracteres de control inválidos.")
@@ -398,6 +405,9 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
         )
     token = token_env or clave_remota
     message = _sanitize(message, token)
+
+    if MAX_INTENTOS_PUSH < 1:
+        raise RuntimeError("MAX_INTENTOS_PUSH debe ser al menos 1.")
 
     with tempfile.TemporaryDirectory(prefix="vie-wiki-") as tmp:
         tmp_path = Path(tmp)
@@ -415,7 +425,6 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
         base_remoto = _run(["git", "rev-parse", "HEAD"], cwd=clone, env=env_base)
 
         intentos = 1 if dry_run else MAX_INTENTOS_PUSH
-        eliminados_previos: set[str] = set()
         for intento in range(1, intentos + 1):
             eliminados = _aplicar_espejo(clone, files)
 
@@ -423,14 +432,7 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
             cambios = _run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=clone, env=env_base)
             if not cambios:
                 if intento > 1:
-                    if eliminados_previos:
-                        print(
-                            "Wiki ya sincronizada: el contenido remoto coincide con docs/wiki; "
-                            "eliminaciones de intentos previos ya no están en el remoto: "
-                            + _formatear_eliminados(sorted(eliminados_previos))
-                        )
-                    else:
-                        print("Wiki ya sincronizada: el contenido remoto coincide con docs/wiki.")
+                    print("Wiki ya sincronizada: el contenido remoto coincide con docs/wiki.")
                     return False
                 print("Wiki sin cambios.")
                 return False
@@ -485,7 +487,6 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                     f"Detalle: {_sanitize(str(exc), token)}",
                     file=sys.stderr,
                 )
-                eliminados_previos.update(eliminados)
                 try:
                     _verificar_rama_remota(remote_limpio, branch, env=env_remoto)
                     _run(["git", "fetch", "--quiet", "origin", branch], cwd=clone, env=env_remoto)
@@ -529,7 +530,7 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
 
             print(f"Wiki actualizada: {len(files)} archivos en {branch}.")
             return True
-    raise RuntimeError("La sincronización de la wiki terminó sin publicar ni detectar cambios.")
+    return False
 
 
 def _mensaje_por_defecto() -> str:
