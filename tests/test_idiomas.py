@@ -219,7 +219,7 @@ def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, i
     assert "Cambiar" not in selector
     assert 'method="post" action="/idioma"' in selector
     assert 'name="siguiente" value="/login"' in selector
-    assert f'role="group" aria-label="{etiqueta}"' in selector
+    assert f'role="group" aria-label="{etiqueta}" title="{etiqueta}"' in selector
     assert "España" not in selector
     opciones = (
         ("es", "ES", nombre_es, "/static/bandera-co.svg"),
