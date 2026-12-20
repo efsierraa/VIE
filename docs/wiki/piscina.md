@@ -41,7 +41,7 @@ En `/piscina`:
 
 - **En la piscina ahora:** lista con buscador y paginación.
 - **Ingresos de hoy:** registros del día.
-- **Registrar ingreso:** adulto residente, invitado o niño con acompañante.
+- **Registrar ingreso:** adulto residente, invitado o niño con acompañante. Los botones de registro consecutivos, como **＋ Agregar niño del invitado** y **Entrada invitado**, quedan separados entre sí y envuelven sin tocarse en móvil y escritorio.
 
 El buscador de **En la piscina ahora** acepta:
 

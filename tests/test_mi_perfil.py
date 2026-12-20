@@ -68,3 +68,19 @@ def test_mi_perfil_datos_solo_lectura(client):
     assert "Residencia:" in page  # para el residente su torre·apto es su residencia, no un destino
     assert "los actualiza administración" in page
     assert 'id="contacto-form"' in page  # su celular sí se edita
+
+
+def test_acciones_2fa_separadas(client):
+    """El grupo de acciones 2FA usa la fila flexible del proyecto para separar
+    los botones cuando envuelven; las acciones directas de una tabla también
+    conservan separación vertical en escritorio."""
+    login(client, "admin1")
+    page = client.get("/cuenta").text
+    assert '<div id="2fa-acciones" class="row">' in page
+    css = open("app/static/style.css", encoding="utf-8").read()
+    assert ".row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }" in css
+    assert ".row > button.small,\n.row > a.small { margin-right: 0; }" in css
+    assert (
+        "  td:has(> :is(button.small, a.small) + :is(button.small, a.small))\n"
+        "    > :is(button.small, a.small) {"
+    ) in css

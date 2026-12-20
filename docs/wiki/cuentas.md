@@ -67,6 +67,6 @@ Cada persona actualiza sus datos en **Mi perfil** (`/cuenta`):
 
 - **Mi celular y correo:** opcionales en el perfil. El celular es el WhatsApp para avisos de paquetes; los avisos se envían solo a residentes con cuenta.
 - **Formato de mis códigos:** solo administración elige entre **código de barras** (predeterminado) y **QR**; el resto de los roles usa siempre código de barras. Los cambios de administración quedan en el control de ediciones.
-- **Verificación en dos pasos** y **Cambiar mi clave**.
+- **Verificación en dos pasos** y **Cambiar mi clave**. Los botones de acción de cada sección, como **Reconfigurar segundo factor** y **Regenerar códigos de respaldo**, quedan separados entre sí y envuelven sin tocarse en móvil y escritorio.
 
 Detalle técnico de mensajería e invitaciones: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).

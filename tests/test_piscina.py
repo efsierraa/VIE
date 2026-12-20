@@ -1,5 +1,6 @@
 """Guarda de piscina: ingresos de adultos, niños con acompañante (nunca solos)
 e invitados con padrino; salida en grupo; admin supervisa con filtros y Excel."""
+import re
 import uuid as uuid_mod
 from datetime import timedelta
 
@@ -562,6 +563,19 @@ def test_contador_salida_sin_duplicar(client):
     page = client.get("/piscina").text
     assert "Salir con 1" in page
     assert "Salir con 2" not in page
+
+
+def test_acciones_invitado_separadas(client):
+    """Agregar niño invitado y registrar entrada de invitado comparten fila
+    flexible para no tocarse al envolver en móvil."""
+    _piscina(client)
+    page = client.get("/piscina").text
+    assert re.search(
+        r'<div class="row">\s*<button id="btn-mas-inv-nino"[^>]*>.*?'
+        r'<button id="btn-ingreso-invitado"[^>]*>',
+        page,
+        re.S,
+    )
 
 
 def test_parse_torre_apto_es_lineal_y_valida_variantes():

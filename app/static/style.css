@@ -414,9 +414,32 @@ a.small {
   color: var(--verde-oscuro);
   text-decoration: underline;
 }
-/* La tabla conserva su densidad; la regla móvil sube estas acciones a 44 px. */
+/* La tabla conserva su densidad; la regla móvil sube estas acciones a 44 px.
+   En escritorio, solo las celdas con dos o más acciones directas consecutivas
+   llevan margen vertical para no tocarse al envolver; en móvil lo decide
+   td button.small. Las acciones agrupadas en .acciones-cuenta-botones usan el
+   gap de su contenedor. */
 td button.small,
 td a.small { min-height: 0; }
+@media (min-width: 701px) {
+  td:has(> :is(button.small, a.small) + :is(button.small, a.small))
+    > :is(button.small, a.small) {
+    margin-top: 0.25rem;
+    margin-bottom: 0.25rem;
+  }
+}
+.acciones-cuenta-botones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+/* En escritorio (min-width: 701px) el gap del flex es el único espacio:
+   neutraliza el margen derecho de button.small. En móvil lo hace la rejilla
+   con su reset dentro de @media (max-width: 700px). */
+@media (min-width: 701px) {
+  .acciones-cuenta-botones button.small { margin: 0; }
+}
 /* La paginación es un control, no un enlace inline: conserva el objetivo táctil. */
 .paginador a.small { display: inline-flex; align-items: center; min-height: 44px; }
 button.small:hover,
@@ -511,6 +534,10 @@ button.small.danger:hover { background: none; color: #a91e1e; }
 }
 
 .row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+/* En una fila flex el gap separa los hijos: neutraliza el margen de .small
+   en todos los anchos (la especificidad vence a la regla móvil de td). */
+.row > button.small,
+.row > a.small { margin-right: 0; }
 .row label { flex: 1 1 140px; min-width: 0; }
 /* Etiquetas de torre y apartamento (issue #245): dos columnas de igual ancho
    con el borde inferior de los inputs alineado aunque una etiqueta ocupe dos
