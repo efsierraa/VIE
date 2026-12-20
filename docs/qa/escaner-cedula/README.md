@@ -28,12 +28,34 @@ Guion reproducible: `ignored/qa-escaner-cedula/qa.py`. Usa Chrome headless con u
 
 Capturas: `antes-pdf417-sin-zoom-390.png`, `despues-camara-zoom-1x-390.png`, `despues-camara-zoom-15x-390.png`, `despues-pdf417-leido-390.png`, `despues-pdf417-leido-1100.png`, `despues-qr-leido-390.png`, `despues-residente-camara-390.png`.
 
+## QR binario de la cédula digital y semáforo de calidad
+
+La cédula digital real tiene un QR de versión alta con contenido binario (el ejemplo recibido devolvió 790 bytes por `jsQR.binaryData`; `jsQR.data` vacío porque no es UTF-8 válido). `identificacion.js` ahora reconstruye el texto desde `binaryData` con mapeo Latin-1 determinista; con el QR llenando ~620 px en el video, la app lo acepta como `qr` con firma de 64 hex (`despues-cedula-digital-qr-390.png`). La prueba se hizo con una imagen temporal de la cédula aportada por el usuario, sin versionarla.
+
+También se añadió un **semáforo de foco/calidad** sobre el marco de la cámara de documentos:
+
+- `medirCalidadDocumento()` muestrea el marco en gris, calcula contraste p5–p95, nitidez como Laplaciano medio normalizado por contraste y proporción de bordes fuertes.
+- Rojo (`Apunta al código`): sin contraste o sin bordes suficientes. Amarillo (`Sostén, acerca o aleja`): hay estructura pero nitidez baja. Verde (`Mantén quieto`): contraste y nitidez suficientes. Se exige consistencia en dos cuadros y hay histéresis para evitar parpadeo.
+- Capturas: `despues-indicador-rojo-390.png`, `despues-indicador-amarillo-390.png` (QR sintético desenfocado con radio 2) y `despues-indicador-verde-390.png` (QR nítido); el marco cambia de blanco a verde/amarillo con el estado.
+
+### Procesamiento de imagen probado
+
+Se probó `jsQR` sobre la imagen del QR real reescalada a varios anchos y con estiramiento de contraste global (percentiles 2–98):
+
+| Ancho de imagen probado | `jsQR` crudo | `jsQR` tras contraste |
+|---|---|---|
+| 300, 400 px | no lee | no lee |
+| 500 px | lee | lee |
+| 600 px | no lee | lee |
+
+El upscale 2× con vecino más cercano no mejoró la lectura. Por eso el motor prueba `jsQR` crudo en cada cuadro y, cada ~280 ms, un respaldo con contraste estirado; el límite práctico es que el QR tenga resolución suficiente (acercarlo hasta que ocupe el marco).
+
 ## Caso de cédula digital
 
 La cédula digital nueva (policarbonato) no tiene PDF417: en el reverso trae un QR cifrado de alta densidad y una MRZ TD1 impresa. La foto de referencia recibida (953×1271 px) dejaba el QR en ~200 px para ~130 módulos, ≈1,5 px por módulo: ni `zxing-cpp` ni OpenCV ni `jsQR` pueden recuperar ese QR desde la foto, porque la información ya está submuestreada. En la cámara en vivo hay que **acercar el QR hasta que ocupe el marco**; con el QR a 520 px y 109 módulos, `jsQR` lo lee. Si aun así no lee, el flujo admite **Tomar foto del documento** y digitar el número; el servidor guarda la foto cifrada como evidencia. La MRZ todavía no se lee por OCR de cámara; solo se acepta como texto pegado o enviado por lector.
 
 ## Límites
 
-- La prueba usa un PDF417 sintético y video Y4M simulado; no se probó con una cédula física ni con la cámara de un teléfono real.
+- La prueba usa PDF417 y QR sintéticos, video Y4M simulado y una imagen temporal de QR real aportada por el usuario; no se probó con la cámara de un teléfono real. La imagen temporal de la cédula no se versionó.
 - En Android/Chrome con `BarcodeDetector` se usa el detector nativo para `qr_code` y `pdf417`; en navegadores sin ese API (por ejemplo Chrome de escritorio) se usa ZXing sobre el cuadro completo con el recorte del zoom digital. La MRZ no se lee por OCR de cámara; solo como texto pegado o enviado por lector.
 - El zoom digital recorta el centro del cuadro; si el código queda fuera de ese recorte hay que centrarlo o bajar el nivel de zoom.

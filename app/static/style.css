@@ -1566,12 +1566,24 @@ a.github:hover { background: #000; }
 .camara-documento::before {
   content: "";
   position: absolute;
-  inset: 16% 9%;
+  inset: var(--marco-guia-y) var(--marco-guia-x);
   z-index: 2;
   border: 2px solid rgba(255, 255, 255, 0.88);
   border-radius: 8px;
-  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.22);
   pointer-events: none;
+  transition: border-color 0.15s ease, border-width 0.15s ease;
+}
+.camara-documento[data-estado-indicador="verde"]::before {
+  border: 3px solid var(--verde-marco);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+.camara-documento[data-estado-indicador="amarillo"]::before {
+  border: 3px dashed var(--amarillo-indicador);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .camara-documento::before { transition: none; }
 }
 .campo-id-conjunto .reader { margin-bottom: 0; }
 .campo-id-conjunto .cerrar-camara {

@@ -72,6 +72,12 @@
     errorLeer: "No se pudo leer la imagen. Si tu cámara guarda en HEIC, cambia a JPEG o elige otra foto.",
   };
 
+  const TEXTOS_INDICADOR_DOCUMENTO = {
+    rojo: "Apunta al código",
+    amarillo: "Sostén, acerca o aleja",
+    verde: "Mantén quieto",
+  };
+
   let secuencia = 0;
   let promesaHtml5Qrcode = null;
   let promesaJsQR = null;
@@ -515,48 +521,56 @@
     const motor = inst.motorDocumento;
     inst.motorDocumento = null;
     if (!motor) return;
-    if (motor.tipo === "mixto") {
+    if (motor.lector) {
       try { motor.lector.clear(); } catch (err) { /* nodo oculto ya retirado */ }
-      if (motor.contenedor && motor.contenedor.parentNode) motor.contenedor.remove();
     }
+    if (motor.contenedor && motor.contenedor.parentNode) motor.contenedor.remove();
   }
 
   async function crearMotorDocumento(inst) {
+    let detectorPdf = null;
     if (typeof window.BarcodeDetector === "function") {
       try {
         const soportes = await window.BarcodeDetector.getSupportedFormats();
-        const formatos = FORMATOS_DOCUMENTO.filter((f) => soportes.includes(f));
-        if (formatos.length === FORMATOS_DOCUMENTO.length) {
-          return { tipo: "nativo", detector: new window.BarcodeDetector({ formats: formatos }), canvas: null };
+        if (soportes.includes("pdf417")) {
+          detectorPdf = new window.BarcodeDetector({ formats: ["pdf417"] });
         }
       } catch (err) {
-        console.warn("BarcodeDetector para documentos:", err);
+        console.warn("BarcodeDetector para PDF417:", err);
       }
     }
-    await cargarHtml5Qrcode();
+    let lector = null;
+    let contenedor = null;
+    if (!detectorPdf) {
+      await cargarHtml5Qrcode();
+      const id = `lector-doc-${inst.id}-${Date.now()}`;
+      contenedor = document.createElement("div");
+      contenedor.id = id;
+      contenedor.className = "solo-lector";
+      contenedor.style.position = "absolute";
+      contenedor.style.width = "1px";
+      contenedor.style.height = "1px";
+      contenedor.style.overflow = "hidden";
+      document.body.append(contenedor);
+      const formatos = window.Html5QrcodeSupportedFormats;
+      const opciones = { verbose: false };
+      if (formatos) opciones.formatsToSupport = [formatos.PDF_417];
+      lector = new window.Html5Qrcode(id, opciones);
+    }
     try { await cargarJsQR(); }
     catch (err) { console.warn("jsQR para documentos:", err); }
-    const id = `lector-doc-${inst.id}-${Date.now()}`;
-    const contenedor = document.createElement("div");
-    contenedor.id = id;
-    contenedor.className = "solo-lector";
-    contenedor.style.position = "absolute";
-    contenedor.style.width = "1px";
-    contenedor.style.height = "1px";
-    contenedor.style.overflow = "hidden";
-    document.body.append(contenedor);
-    const formatos = window.Html5QrcodeSupportedFormats;
-    const opciones = { verbose: false };
-    if (formatos) opciones.formatsToSupport = [formatos.PDF_417, formatos.QR_CODE];
-    const lector = new window.Html5Qrcode(id, opciones);
     return {
       tipo: "mixto",
+      detectorPdf,
       lector,
       contenedor,
       ocupado: false,
       canvas: null,
       contexto: null,
+      imagenMejorada: null,
+      histograma: new Uint32Array(256),
       ultimoZxing: 0,
+      ultimoMejorado: 0,
     };
   }
 
@@ -568,8 +582,8 @@
     if (!ancho || !alto) return null;
     const nivel = zoomDigitalDocumento(inst.contenedorCamara);
     if (nivel <= 1 && !forzarCanvas) return video;
-    const anchoRecorte = Math.max(1, Math.round(ancho / nivel));
-    const altoRecorte = Math.max(1, Math.round(alto / nivel));
+    const anchoRecorte = nivel > 1 ? Math.max(1, Math.round(ancho / nivel)) : ancho;
+    const altoRecorte = nivel > 1 ? Math.max(1, Math.round(alto / nivel)) : alto;
     const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
     if (canvas.width !== anchoRecorte || canvas.height !== altoRecorte) {
       canvas.width = anchoRecorte;
@@ -577,17 +591,21 @@
     }
     const ctx = motor.contexto || (motor.contexto = canvas.getContext("2d", { willReadFrequently: true }));
     if (!ctx) return null;
-    ctx.drawImage(
-      video,
-      Math.round((ancho - anchoRecorte) / 2),
-      Math.round((alto - altoRecorte) / 2),
-      anchoRecorte,
-      altoRecorte,
-      0,
-      0,
-      anchoRecorte,
-      altoRecorte
-    );
+    if (nivel > 1) {
+      ctx.drawImage(
+        video,
+        Math.round((ancho - anchoRecorte) / 2),
+        Math.round((alto - altoRecorte) / 2),
+        anchoRecorte,
+        altoRecorte,
+        0,
+        0,
+        anchoRecorte,
+        altoRecorte
+      );
+    } else {
+      ctx.drawImage(video, 0, 0, anchoRecorte, altoRecorte);
+    }
     return canvas;
   }
 
@@ -598,35 +616,245 @@
     });
   }
 
+  function textoQrDeResultado(qr) {
+    if (!qr) return "";
+    const bytes = qr.binaryData;
+    if (bytes && typeof bytes.length === "number" && bytes.length) {
+      let texto = "";
+      for (let i = 0; i < bytes.length; i += 4096) {
+        const trozo = Array.prototype.slice.call(bytes, i, i + 4096);
+        texto += String.fromCharCode.apply(null, trozo);
+      }
+      return texto;
+    }
+    return typeof qr.data === "string" ? qr.data : "";
+  }
+
+  function imagenContrasteDocumento(motor, imagen) {
+    const src = imagen.data;
+    const total = src.length >> 2;
+    if (!total) return null;
+    const hist = motor.histograma;
+    hist.fill(0);
+    for (let i = 0, j = 0; i < total; i += 1, j += 4) {
+      const gris = (src[j] * 77 + src[j + 1] * 150 + src[j + 2] * 29) >> 8;
+      hist[gris] += 1;
+    }
+    const percentil = (fraccion) => {
+      const objetivo = Math.max(1, Math.round(total * fraccion));
+      let acumulado = 0;
+      for (let i = 0; i < 256; i += 1) {
+        acumulado += hist[i];
+        if (acumulado >= objetivo) return i;
+      }
+      return 255;
+    };
+    const bajo = percentil(0.02);
+    const alto = percentil(0.98);
+    const rango = Math.max(1, alto - bajo);
+    if (!motor.imagenMejorada || motor.imagenMejorada.width !== imagen.width || motor.imagenMejorada.height !== imagen.height) {
+      motor.imagenMejorada = new ImageData(imagen.width, imagen.height);
+    }
+    const out = motor.imagenMejorada.data;
+    for (let i = 0, j = 0; i < total; i += 1, j += 4) {
+      const gris = (src[j] * 77 + src[j + 1] * 150 + src[j + 2] * 29) >> 8;
+      const v = Math.max(0, Math.min(255, Math.round(((gris - bajo) * 255) / rango)));
+      out[j] = v;
+      out[j + 1] = v;
+      out[j + 2] = v;
+      out[j + 3] = 255;
+    }
+    return motor.imagenMejorada;
+  }
+
+  function fijarIndicadorDocumento(inst, estado) {
+    const valido = Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_DOCUMENTO, estado) ? estado : "rojo";
+    const ind = inst.indicadorDocumento;
+    if (ind) {
+      if (ind.dataset.estado !== valido) ind.dataset.estado = valido;
+      if (ind.classList.contains("hidden")) ind.classList.remove("hidden");
+      if (inst.indicadorDocumentoTexto && inst.indicadorDocumentoTexto.textContent !== TEXTOS_INDICADOR_DOCUMENTO[valido]) {
+        inst.indicadorDocumentoTexto.textContent = TEXTOS_INDICADOR_DOCUMENTO[valido];
+      }
+    }
+    if (inst.contenedorCamara.dataset.estadoIndicador !== valido) {
+      inst.contenedorCamara.dataset.estadoIndicador = valido;
+    }
+  }
+
+  function ocultarIndicadorDocumento(inst) {
+    const ind = inst.indicadorDocumento;
+    if (ind) {
+      ind.classList.add("hidden");
+      ind.dataset.estado = "inactivo";
+    }
+    if (inst.indicadorDocumentoTexto) inst.indicadorDocumentoTexto.textContent = "";
+    delete inst.contenedorCamara.dataset.estadoIndicador;
+  }
+
+  function medirCalidadDocumento(imagen, memoria) {
+    const ancho = imagen.width;
+    const alto = imagen.height;
+    const roiX0 = Math.floor(ancho * 0.06);
+    const roiX1 = Math.floor(ancho * 0.94);
+    const roiY0 = Math.floor(alto * 0.22);
+    const roiY1 = Math.floor(alto * 0.78);
+    const anchoRoi = roiX1 - roiX0;
+    const altoRoi = roiY1 - roiY0;
+    if (anchoRoi < 8 || altoRoi < 8) return { contraste: 0, nitidez: 0, bordes: 0 };
+    const rw = Math.min(640, anchoRoi);
+    const rh = Math.max(4, Math.round((altoRoi * rw) / anchoRoi));
+    const total = rw * rh;
+    const memo = memoria || {};
+    if (!memo.gris || memo.rw !== rw || memo.rh !== rh) {
+      memo.rw = rw;
+      memo.rh = rh;
+      memo.gris = new Uint8Array(total);
+      memo.hist = new Uint32Array(256);
+    }
+    const gris = memo.gris;
+    const hist = memo.hist;
+    hist.fill(0);
+    const datos = imagen.data;
+    const pasoX = anchoRoi / rw;
+    const pasoY = altoRoi / rh;
+    for (let y = 0; y < rh; y += 1) {
+      const sy = Math.min(alto - 1, roiY0 + Math.floor(y * pasoY));
+      for (let x = 0; x < rw; x += 1) {
+        const sx = Math.min(ancho - 1, roiX0 + Math.floor(x * pasoX));
+        const j = (sy * ancho + sx) * 4;
+        const v = (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
+        gris[y * rw + x] = v;
+        hist[v] += 1;
+      }
+    }
+    const percentil = (fraccion) => {
+      const objetivo = Math.max(1, Math.round(total * fraccion));
+      let acumulado = 0;
+      for (let i = 0; i < 256; i += 1) {
+        acumulado += hist[i];
+        if (acumulado >= objetivo) return i;
+      }
+      return 255;
+    };
+    const contraste = percentil(0.95) - percentil(0.05);
+    if (contraste < 18) return { contraste, nitidez: 0, bordes: 0 };
+    let lapSuma = 0;
+    let interior = 0;
+    let bordes = 0;
+    let pares = 0;
+    const umbral = Math.max(10, contraste * 0.15);
+    for (let y = 1; y < rh - 1; y += 1) {
+      for (let x = 1; x < rw - 1; x += 1) {
+        const i = y * rw + x;
+        const c = gris[i];
+        const l = gris[i - 1];
+        const r = gris[i + 1];
+        const u = gris[i - rw];
+        const d = gris[i + rw];
+        lapSuma += Math.abs(4 * c - l - r - u - d);
+        interior += 1;
+        bordes += Math.abs(c - l) > umbral ? 1 : 0;
+        bordes += Math.abs(c - u) > umbral ? 1 : 0;
+        pares += 2;
+      }
+    }
+    const nitidez = interior > 0 ? (lapSuma / interior) / Math.max(contraste, 1) : 0;
+    const bordesRatio = pares > 0 ? bordes / pares : 0;
+    return { contraste, nitidez, bordes: bordesRatio };
+  }
+
+  function actualizarFocoDocumento(inst, canvas, imagen) {
+    if (!imagen) {
+      fijarIndicadorDocumento(inst, "rojo");
+      return;
+    }
+    const calidad = medirCalidadDocumento(imagen, inst.focoMemo || (inst.focoMemo = {}));
+    let base = "rojo";
+    if (calidad.contraste >= 25 && calidad.bordes >= 0.025) {
+      if (calidad.nitidez >= 0.10 && calidad.bordes >= 0.06) base = "verde";
+      else if (calidad.nitidez >= 0.04 && calidad.bordes >= 0.035) base = "amarillo";
+    }
+    const foco = inst.focoDocumento || (inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0, puntaje: 0 });
+    let destino = base;
+    if (base === "rojo" && foco.estado === "amarillo" && calidad.nitidez >= 0.03 && calidad.bordes >= 0.03) destino = "amarillo";
+    if (base === "amarillo" && foco.estado === "verde" && calidad.nitidez >= 0.085 && calidad.bordes >= 0.055) destino = "verde";
+    if (destino === foco.estado) {
+      foco.pendiente = "";
+      foco.cuenta = 0;
+    } else if (destino === foco.pendiente) {
+      foco.cuenta += 1;
+      if (foco.cuenta >= 2) {
+        foco.estado = destino;
+        foco.pendiente = "";
+        foco.cuenta = 0;
+      }
+    } else {
+      foco.pendiente = destino;
+      foco.cuenta = 1;
+    }
+    foco.puntaje = calidad.nitidez;
+    fijarIndicadorDocumento(inst, foco.estado);
+  }
+
   async function detectarTextoDocumento(inst, video) {
     const motor = inst.motorDocumento;
     if (!motor) return "";
-    if (motor.tipo === "nativo") {
-      const fuente = recortarDocumento(inst, video);
-      if (!fuente) return "";
-      const codigos = await motor.detector.detect(fuente);
-      const primero = Array.isArray(codigos)
-        ? codigos.find((c) => c && typeof c.rawValue === "string" && c.rawValue)
-        : null;
-      return primero ? primero.rawValue : "";
-    }
     const canvas = recortarDocumento(inst, video, true);
     if (!canvas) return "";
-    // QR: jsQR tolera QR de alta densidad (cédula digital) mejor que el ZXing
-    // antiguo de html5-qrcode; se intenta en cada cuadro a bajo costo.
-    if (typeof window.jsQR === "function" && motor.contexto) {
+    let imagen = null;
+    try {
+      imagen = motor.contexto ? motor.contexto.getImageData(0, 0, canvas.width, canvas.height) : null;
+    } catch (err) {
+      console.debug("cuadro de documento:", err);
+    }
+    actualizarFocoDocumento(inst, canvas, imagen);
+
+    if (typeof window.jsQR === "function" && imagen) {
       try {
-        const imagen = motor.contexto.getImageData(0, 0, canvas.width, canvas.height);
         const qr = window.jsQR(imagen.data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
-        if (qr && typeof qr.data === "string" && qr.data) return qr.data;
+        const texto = textoQrDeResultado(qr);
+        if (texto) return texto;
       } catch (err) {
         console.debug("jsQR documento:", err);
       }
+      const ahora = Date.now();
+      if (ahora - motor.ultimoMejorado >= 280) {
+        motor.ultimoMejorado = ahora;
+        try {
+          const mejorada = imagenContrasteDocumento(motor, imagen);
+          if (mejorada) {
+            const qr = window.jsQR(mejorada.data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
+            const texto = textoQrDeResultado(qr);
+            if (texto) return texto;
+          }
+        } catch (err) {
+          console.debug("jsQR contraste documento:", err);
+        }
+      }
     }
-    // PDF417: el lector ZXing de html5-qrcode se llama con límite de frecuencia.
-    if (motor.ocupado || Date.now() - motor.ultimoZxing < 220) return "";
+
+    if (motor.ocupado) return "";
+    const ahoraPdf = Date.now();
+    if (motor.detectorPdf) {
+      if (ahoraPdf - motor.ultimoZxing < 140) return "";
+      motor.ocupado = true;
+      motor.ultimoZxing = ahoraPdf;
+      try {
+        const codigos = await motor.detectorPdf.detect(canvas);
+        const primero = Array.isArray(codigos)
+          ? codigos.find((c) => c && typeof c.rawValue === "string" && c.rawValue)
+          : null;
+        return primero ? primero.rawValue : "";
+      } catch (err) {
+        return "";
+      } finally {
+        motor.ocupado = false;
+      }
+    }
+    if (!motor.lector || ahoraPdf - motor.ultimoZxing < 220) return "";
     motor.ocupado = true;
-    motor.ultimoZxing = Date.now();
+    motor.ultimoZxing = ahoraPdf;
     try {
       const blob = await blobDocumento(canvas);
       if (!blob) return "";
@@ -683,6 +911,8 @@
       inst.videoDocumento = null;
     }
     limpiarMotorDocumento(inst);
+    ocultarIndicadorDocumento(inst);
+    inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0, puntaje: 0 };
     if (typeof window.ocultarZoomCamara === "function") {
       try { window.ocultarZoomCamara(inst.contenedorCamara); } catch (err) { /* control ausente */ }
     }
@@ -946,12 +1176,14 @@
     inst.contenedorCamara.hidden = false;
     inst.botonEscanear.setAttribute("aria-expanded", "true");
     actualizarInterfaz(inst);
+    inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0, puntaje: 0 };
+    fijarIndicadorDocumento(inst, "rojo");
     marcarEstado(inst, "Apunta al código del reverso. En la cédula digital, acerca el QR hasta que ocupe el marco; el zoom ayuda si está lejos.", "");
     try {
       const motor = await crearMotorDocumento(inst);
       if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
-        if (motor && motor.tipo === "mixto") {
-          try { motor.lector.clear(); } catch (err) { /* sin nodo */ }
+        if (motor) {
+          if (motor.lector) { try { motor.lector.clear(); } catch (err) { /* sin nodo */ } }
           if (motor.contenedor && motor.contenedor.parentNode) motor.contenedor.remove();
         }
         if (generacion === inst.generacionCamara) detenerCamara(inst);
@@ -1166,7 +1398,18 @@
       "aria-label": "Acercar cámara", disabled: true,
     }, "+");
     zoomCamara.append(zoomMenos, zoomValor, zoomEstado, zoomMas);
-    contenedorCamara.append(reader, zoomCamara, cerrar);
+    const indicadorDocumento = crear("span", {
+      class: "camara-indicador hidden",
+      "data-id-indicador-documento": "",
+      "data-estado": "inactivo",
+      role: "status",
+      "aria-live": "polite",
+      "aria-atomic": "true",
+    });
+    const indicadorPunto = crear("span", { class: "camara-indicador-punto", "aria-hidden": "true" });
+    const indicadorTexto = crear("span", { "data-id-indicador-documento-texto": "" });
+    indicadorDocumento.append(indicadorPunto, indicadorTexto);
+    contenedorCamara.append(reader, zoomCamara, indicadorDocumento, cerrar);
 
     const estadoEl = crear("p", {
       class: "hint campo-id-estado",
@@ -1217,6 +1460,9 @@
       ayudaManual,
       contenedorCamara,
       reader,
+      zoomCamara,
+      indicadorDocumento,
+      indicadorDocumentoTexto: indicadorTexto,
       estadoEl,
       cotejoEl,
       metodoInput,
