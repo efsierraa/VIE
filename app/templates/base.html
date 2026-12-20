@@ -104,7 +104,9 @@
 <script src="/i18n/{{ idioma|urlencode }}.js?v={{ catalogo_version }}"></script>
 <script src="{{ estatico('/static/app.js') }}"></script>
 <script src="{{ estatico('/static/js/zoom_camara.js') }}"></script>
+{% if request.url.path.rstrip('/') == '/soporte' or (tabs and request.url.path.rstrip('/') not in ('/soporte', '/admin/soporte')) %}
 <script src="{{ estatico('/static/js/asistente_handoff.js') }}" defer></script>
+{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

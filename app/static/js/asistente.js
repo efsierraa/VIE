@@ -11,6 +11,7 @@ const TEXTO_NO_DISPONIBLE = window.t("js.asistente.no_disponible");
 const TEXTO_DESACTIVADO = window.t("js.asistente.desactivado");
 const TEXTO_CUPO_AGOTADO = window.t("js.asistente.cupo_agotado");
 const TEXTO_AYUDA_SOPORTE = window.t("js.asistente.ayuda_soporte");
+const AVISO_RED_ASISTENTE = window.t("app.sin_conexion");
 
 function esPantallaTactil() {
   return Boolean(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
@@ -423,7 +424,7 @@ function configurarAsistente(dialogo) {
     } catch {
       dialogo.dataset.estado = "error";
       aplicarCompositor(false, true, false);
-      mostrarError(AVISO_SIN_CONEXION);
+      mostrarError(AVISO_RED_ASISTENTE);
       enfocarCierre();
       return;
     }
@@ -632,7 +633,7 @@ function configurarAsistente(dialogo) {
       });
     } catch {
       terminarEnvio();
-      mostrarErrorTemporal(AVISO_SIN_CONEXION);
+      mostrarErrorTemporal(AVISO_RED_ASISTENTE);
       return;
     }
     const datos = objetoJson(await leerJson(respuesta));

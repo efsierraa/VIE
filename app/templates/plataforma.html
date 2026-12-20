@@ -194,7 +194,7 @@
       <span>{{ t('plataforma.asistente_activo_label') }}</span>
     </label>
     <label>{{ t('plataforma.asistente_limite_label') }}
-      <input name="limite_diario" type="number" min="0" max="{{ asistente.max_limite_diario }}" step="1" inputmode="numeric" value="{{ asistente.limite_diario if asistente.limite_diario is not none else '' }}" placeholder="0" aria-describedby="asistente-limite-ayuda">
+      <input name="limite_diario" type="number" min="0" max="{{ asistente.max_limite_diario|e }}" step="1" inputmode="numeric" value="{{ (asistente.limite_diario if asistente.limite_diario is not none else '')|e }}" placeholder="0" aria-describedby="asistente-limite-ayuda">
     </label>
     <p id="asistente-limite-ayuda" class="hint">{{ t('plataforma.asistente_limite_ayuda', maximo=max_limite) }}</p>
     <button type="submit">{{ t('plataforma.asistente_guardar') }}</button>

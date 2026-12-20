@@ -264,13 +264,15 @@ def test_llamar_modelo_usa_endpoint_compatible_openai_y_encabezados(monkeypatch)
 
     class RespuestaFalsa:
         status_code = 200
+        content = b'{"choices":[{"message":{"content":"ok"}}]}'
 
         def json(self):
             return {"choices": [{"message": {"content": '{"texto":"ok","slugs":["visitas"]}'}}]}
 
     class ClienteFalso:
-        def __init__(self, timeout):
+        def __init__(self, timeout, follow_redirects=None):
             capturado["timeout"] = timeout
+            capturado["follow_redirects"] = follow_redirects
 
         def __enter__(self):
             return self
@@ -298,6 +300,7 @@ def test_llamar_modelo_usa_endpoint_compatible_openai_y_encabezados(monkeypatch)
     assert capturado["headers"]["x-opencode-session"].startswith("vie-asistente-")
     assert capturado["json"]["model"] == "deepseek-v4.1-flash"
     assert capturado["json"]["messages"] == mensajes
+    assert capturado["follow_redirects"] is False
     assert "secreta" not in json.dumps(capturado["json"])
 
 
@@ -1342,3 +1345,53 @@ console.log(JSON.stringify({guardado, leido, borrador, limpio, cuotaResultado, s
     assert datos["cuotaResultado"] == "sin_fotos"
     assert datos["sinFotos"]["fotos"] == []
     assert datos["sinFotos"]["fotos_omitidas"] is True
+
+
+def test_remoto_wiki_restringe_esquemas_locales_en_produccion(monkeypatch):
+    monkeypatch.setenv("VIE_ENV", "production")
+    for remoto in (
+        "file:///tmp/wiki",
+        "http://example.com/VIE.wiki.git",
+        "/tmp/wiki",
+        "git@github.com:efsierraa/VIE.wiki.git",
+    ):
+        with pytest.raises(asistente.WikiNoDisponible):
+            asistente._validar_remoto(remoto)
+    assert (
+        asistente._validar_remoto("https://github.com/efsierraa/VIE.wiki.git")
+        == "https://github.com/efsierraa/VIE.wiki.git"
+    )
+
+
+def test_entorno_git_filtra_variables_peligrosas(monkeypatch):
+    monkeypatch.setenv("GIT_SSH_COMMAND", "evil")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.fsmonitor")
+    monkeypatch.setenv("GIT_DIR", "otro")
+    entorno = asistente._entorno_git()
+    assert "GIT_SSH_COMMAND" not in entorno
+    assert "GIT_CONFIG_KEY_0" not in entorno
+    assert "GIT_DIR" not in entorno
+    assert entorno["GIT_TERMINAL_PROMPT"] == "0"
+    assert entorno["GIT_CONFIG_NOSYSTEM"] == "1"
+
+
+def test_extraer_json_rechaza_respuesta_excesiva():
+    with pytest.raises(asistente.ModeloError):
+        asistente._extraer_json("x" * (asistente.MAX_CHARS_MODELO + 1))
+
+
+def test_validar_respuesta_rechaza_url_externa_tras_el_limite():
+    paginas = {p.slug: p for p in _paginas_docs_wiki()}
+    texto = "a" * asistente.MAX_CHARS_RESPUESTA + " https://evil.example/ruta"
+    with pytest.raises(asistente.ModeloError):
+        asistente.validar_respuesta_modelo(
+            {"texto": texto, "slugs": ["piscina"]}, paginas
+        )
+
+
+def test_handoff_js_solo_se_carga_donde_se_usa(client):
+    login(client, "guarda1")
+    assert "asistente_handoff.js" in client.get("/guarda").text
+    assert "asistente_handoff.js" in client.get("/soporte").text
+    client.cookies.clear()
+    assert "asistente_handoff.js" not in client.get("/login").text

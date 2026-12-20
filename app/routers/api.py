@@ -4194,8 +4194,7 @@ def _estado_asistente_seguro(db: Session) -> dict:
             )
     try:
         return asistente_soporte.estado_publico(db)
-    except Exception as exc:
-        log.warning("asistente_estado_no_disponible tipo=%s", type(exc).__name__)
+    except Exception:
         return {
             "fecha_utc": asistente_soporte.fecha_utc(),
             "habilitado": None,
@@ -4291,11 +4290,14 @@ def preguntar_asistente(
         resultado = asistente_soporte.responder_pregunta(
             db, pregunta, idioma=idioma, fotos=fotos
         )
-    except asistente_soporte.AsistenteInvalido:
+    except asistente_soporte.AsistenteInvalido as exc:
+        mensaje = str(exc).strip() or i18n.tr(
+            request, "asistente.pregunta_requerida"
+        )
         return _error_asistente(
             400,
             "pregunta_invalida",
-            i18n.tr(request, "asistente.pregunta_requerida"),
+            mensaje,
             estado=_estado_asistente_seguro(db),
         )
     except asistente_soporte.AsistenteDesactivado:
@@ -4348,7 +4350,7 @@ def preguntar_asistente(
         return _error_asistente(
             503,
             "almacenamiento_no_disponible",
-            i18n.tr(request, "asistente.almacenamiento_no_disponible"),
+            i18n.tr(request, "asistente.config_almacenamiento_no_disponible"),
             estado=_estado_asistente_seguro(db),
         )
     log.info(
@@ -4381,14 +4383,14 @@ def actualizar_asistente(
         return _error_asistente(
             400,
             "configuracion_invalida",
-            i18n.tr(request, "asistente.habilitado_invalido"),
+            i18n.tr(request, "asistente.config_habilitado_invalido"),
             estado=_estado_asistente_seguro(db),
         )
     if "limite_diario" in campos and data.limite_diario is None:
         return _error_asistente(
             400,
             "configuracion_invalida",
-            i18n.tr(request, "asistente.limite_null"),
+            i18n.tr(request, "asistente.config_limite_null"),
             estado=_estado_asistente_seguro(db),
         )
     try:
@@ -4413,7 +4415,7 @@ def actualizar_asistente(
         return _error_asistente(
             400,
             "configuracion_invalida",
-            i18n.tr(request, "asistente.limite_invalido", maximo=maximo),
+            i18n.tr(request, "asistente.config_limite_invalido", maximo=maximo),
             estado=_estado_asistente_seguro(db),
         )
     except IntegrityError:
@@ -4437,7 +4439,7 @@ def actualizar_asistente(
         return _error_asistente(
             503,
             "almacenamiento_no_disponible",
-            i18n.tr(request, "asistente.almacenamiento_no_disponible"),
+            i18n.tr(request, "asistente.config_almacenamiento_no_disponible"),
             estado=_estado_asistente_seguro(db),
         )
     log.info(

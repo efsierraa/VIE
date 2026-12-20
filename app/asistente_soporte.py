@@ -71,6 +71,9 @@ MAX_FOTOS = 3
 MAX_BYTES_FOTO = 2 * 1024 * 1024
 MAX_BYTES_FOTOS = 6 * 1024 * 1024
 MAX_PIXELES_FOTO = 12_000_000
+Image.MAX_IMAGE_PIXELS = MAX_PIXELES_FOTO
+MAX_BYTES_MODELO = 200_000
+MAX_CHARS_MODELO = 50_000
 MIMES_FOTO = {
     "image/jpeg": ("JPEG", ".jpg"),
     "image/png": ("PNG", ".png"),
@@ -181,11 +184,9 @@ def procesar_fotos(
                 imagen.load()
                 salida = io.BytesIO()
                 if formato_esperado == "JPEG":
-                    imagen.convert("RGB").save(
-                        salida, format="JPEG", quality=85, optimize=True
-                    )
+                    imagen.convert("RGB").save(salida, format="JPEG", quality=85)
                 elif formato_esperado == "PNG":
-                    imagen.save(salida, format="PNG", optimize=True)
+                    imagen.save(salida, format="PNG")
                 else:
                     if imagen.mode not in ("RGB", "RGBA"):
                         imagen = imagen.convert("RGBA" if "A" in imagen.getbands() else "RGB")
@@ -453,7 +454,16 @@ def _lock_archivo(ruta: Path, *, esperar: bool = False, timeout: float | None = 
         yield False
 
 
+def _en_produccion() -> bool:
+    return "RENDER" in os.environ or (
+        os.environ.get("VIE_ENV") or ""
+    ).strip().lower() == "production"
+
+
 def _validar_remoto(remoto: str) -> str:
+    remoto = (remoto or "").strip()
+    if not remoto:
+        raise WikiNoDisponible("El remoto de la wiki está vacío")
     if "://" in remoto:
         partes = urlsplit(remoto)
         if partes.scheme not in {"https", "http", "file"}:
@@ -462,6 +472,12 @@ def _validar_remoto(remoto: str) -> str:
             raise WikiNoDisponible(
                 "La URL de la wiki no puede incluir credenciales embebidas"
             )
+        if _en_produccion() and partes.scheme != "https":
+            raise WikiNoDisponible("El remoto de la wiki debe usar HTTPS")
+        if partes.scheme in {"https", "http"} and not partes.hostname:
+            raise WikiNoDisponible("El remoto de la wiki no tiene host")
+    elif _en_produccion():
+        raise WikiNoDisponible("El remoto de la wiki debe ser una URL HTTPS")
     elif remoto.startswith("ext::") or ("@" in remoto and ":" in remoto):
         raise WikiNoDisponible("Esquema de remoto no soportado")
     return remoto
@@ -474,9 +490,62 @@ def _rama_wiki() -> str:
     return rama
 
 
-def _ejecutar_git(argumentos: list[str]) -> subprocess.CompletedProcess:
-    entorno = os.environ.copy()
+_VARIABLES_ENTORNO_GIT = {
+    "PATH",
+    "HOME",
+    "USERPROFILE",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "SYSTEMROOT",
+    "SYSTEMDRIVE",
+    "COMSPEC",
+    "WINDIR",
+    "PATHEXT",
+    "OS",
+    "PROCESSOR_ARCHITECTURE",
+    "NUMBER_OF_PROCESSORS",
+    "PROGRAMDATA",
+    "PROGRAMFILES",
+    "PROGRAMFILES(X86)",
+    "COMMONPROGRAMFILES",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "TEMP",
+    "TMP",
+    "TMPDIR",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+    "REQUESTS_CA_BUNDLE",
+    "CURL_CA_BUNDLE",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "NO_PROXY",
+    "http_proxy",
+    "https_proxy",
+    "all_proxy",
+    "no_proxy",
+}
+
+
+def _entorno_git() -> dict[str, str]:
+    """Entorno mínimo para Git: sin GIT_* heredadas ni helpers no controlados."""
+    entorno = {
+        clave: valor
+        for clave, valor in os.environ.items()
+        if clave in _VARIABLES_ENTORNO_GIT or clave.startswith("LC_")
+    }
     entorno["GIT_TERMINAL_PROMPT"] = "0"
+    entorno["GIT_CONFIG_NOSYSTEM"] = "1"
+    entorno["GIT_CONFIG_GLOBAL"] = os.devnull
+    return entorno
+
+
+def _ejecutar_git(argumentos: list[str]) -> subprocess.CompletedProcess:
+    entorno = _entorno_git()
     return subprocess.run(
         ["git", *argumentos],
         capture_output=True,
@@ -505,6 +574,8 @@ def _reemplazar_directorio(origen: Path, destino: Path) -> None:
     except OSError:
         if not destino.exists() and respaldo.exists():
             respaldo.rename(destino)
+        elif respaldo.exists():
+            shutil.rmtree(respaldo, ignore_errors=True)
         raise
     shutil.rmtree(respaldo, ignore_errors=True)
 
@@ -560,30 +631,30 @@ def obtener_paginas(*, forzar: bool = False) -> list[Pagina]:
       `TTL_WIKI_SEGUNDOS` (60 s); si falla y hay caché, se usa la caché.
     """
     if (os.environ.get("VIE_WIKI_DIR") or "").strip():
-        with _WIKI_LOCK:
-            return _obtener_paginas_directorio(forzar=forzar)
+        return _obtener_paginas_directorio(forzar=forzar)
     return _obtener_paginas_remoto(forzar=forzar)
 
 
 def _obtener_paginas_directorio(*, forzar: bool = False) -> list[Pagina]:
     directorio = Path((os.environ.get("VIE_WIKI_DIR") or "").strip())
-    ahora = time.monotonic()
     if not directorio.is_dir():
         raise WikiNoDisponible("El directorio de la wiki no está disponible")
     clave = f"dir:{directorio.resolve()}"
     firma = _firma_directorio(directorio)
-    cacheado = _cache_wiki.get(clave)
-    if (
-        not forzar
-        and cacheado is not None
-        and cacheado[1] == firma
-        and ahora - cacheado[0] < TTL_WIKI_SEGUNDOS
-    ):
-        return cacheado[2]
+    with _WIKI_LOCK:
+        cacheado = _cache_wiki.get(clave)
+        if (
+            not forzar
+            and cacheado is not None
+            and cacheado[1] == firma
+            and time.monotonic() - cacheado[0] < TTL_WIKI_SEGUNDOS
+        ):
+            return cacheado[2]
     paginas = _leer_directorio_wiki(directorio)
     if not paginas:
         raise WikiNoDisponible("La wiki no contiene páginas disponibles")
-    _cache_wiki[clave] = (ahora, firma, paginas)
+    with _WIKI_LOCK:
+        _cache_wiki[clave] = (time.monotonic(), firma, paginas)
     return paginas
 
 
@@ -889,7 +960,9 @@ def llamar_modelo(mensajes: list[dict], *, url: str, api_key: str, modelo: str) 
         "max_tokens": 800,
     }
     try:
-        with httpx.Client(timeout=TIMEOUT_MODELO_SEGUNDOS) as cliente:
+        with httpx.Client(
+            timeout=TIMEOUT_MODELO_SEGUNDOS, follow_redirects=False
+        ) as cliente:
             respuesta = cliente.post(endpoint, headers=encabezados, json=carga)
     except (httpx.HTTPError, OSError) as exc:
         log.warning("asistente_modelo_red_error tipo=%s", type(exc).__name__)
@@ -897,6 +970,9 @@ def llamar_modelo(mensajes: list[dict], *, url: str, api_key: str, modelo: str) 
     if respuesta.status_code >= 400:
         log.warning("asistente_modelo_http_error status=%s", respuesta.status_code)
         raise ModeloError("El modelo respondió con error")
+    contenido_respuesta = getattr(respuesta, "content", b"") or b""
+    if len(contenido_respuesta) > MAX_BYTES_MODELO:
+        raise ModeloError("La respuesta del modelo excede el máximo permitido")
     try:
         datos = respuesta.json()
         contenido = datos["choices"][0]["message"]["content"]
@@ -909,6 +985,8 @@ def llamar_modelo(mensajes: list[dict], *, url: str, api_key: str, modelo: str) 
 
 def _extraer_json(texto: str) -> dict:
     limpio = (texto or "").strip()
+    if len(limpio) > MAX_CHARS_MODELO:
+        raise ModeloError("La respuesta del modelo excede el máximo permitido")
     if limpio.startswith("```"):
         limpio = re.sub(r"^```(?:json)?\s*", "", limpio)
         limpio = re.sub(r"\s*```$", "", limpio)
@@ -940,13 +1018,14 @@ def validar_respuesta_modelo(
     texto = datos.get("texto")
     if not isinstance(texto, str):
         raise ModeloError("El modelo no devolvió texto")
-    texto = texto.strip()[:MAX_CHARS_RESPUESTA]
-    if not texto:
+    texto_crudo = texto.strip()
+    if not texto_crudo:
         raise ModeloError("El modelo devolvió texto vacío")
-    for destino in _URL_HTTP_RE.findall(texto):
+    for destino in _URL_HTTP_RE.findall(texto_crudo):
         limpio = destino.rstrip(".,;:!?)")
         if _slug_wiki_desde_url(limpio) is None:
             raise ModeloError("El modelo devolvió un enlace externo")
+    texto = texto_crudo[:MAX_CHARS_RESPUESTA]
     crudos = datos.get("slugs")
     if not isinstance(crudos, list):
         crudos = []
@@ -1019,7 +1098,7 @@ def normalizar_limite(valor, *, idioma: str | None = None) -> int:
     if idioma_actual == "es":
         maximo = maximo.replace(",", ".")
     mensaje = i18n.traducir(
-        idioma_actual, "asistente.limite_invalido", maximo=maximo
+        idioma_actual, "asistente.config_limite_invalido", maximo=maximo
     )
     if valor is None:
         return 0
@@ -1058,7 +1137,7 @@ def guardar_config(
     idioma_actual = _idioma()
     if habilitado is not SIN_CAMBIOS and not isinstance(habilitado, bool):
         raise AsistenteInvalido(
-            i18n.traducir(idioma_actual, "asistente.habilitado_invalido")
+            i18n.traducir(idioma_actual, "asistente.config_habilitado_invalido")
         )
     nuevo_limite = SIN_CAMBIOS
     if limite_diario is not SIN_CAMBIOS:
@@ -1167,14 +1246,18 @@ def _asegurar_fila_uso(db: Session, fecha: str) -> None:
         pass
 
 
-def reservar_solicitud(db: Session, *, idioma: str | None = None) -> bool:
+def reservar_solicitud(
+    db: Session, *, idioma: str | None = None, fecha: str | None = None
+) -> bool:
     """Reserva un lugar del cupo global diario (UTC) de forma atómica.
 
     Relee la configuración justo antes de reservar para que un cambio
     concurrente de límite o de estado no use un límite obsoleto. Asegura la
     fila del día con upsert y aplica un UPDATE condicional en la misma
     transacción, sin commit intermedio. Devuelve False sin modificar el
-    contador si el límite ya se alcanzó.
+    contador si el límite ya se alcanzó. La sesión no debe tener cambios
+    pendientes: la reserva confirma su propia transacción sobre la fila del
+    cupo diario.
     """
     reg = (
         db.query(AsistenteConfig)
@@ -1193,7 +1276,8 @@ def reservar_solicitud(db: Session, *, idioma: str | None = None) -> bool:
         db.rollback()
         raise ModeloNoConfigurado(texto_sin_disponibilidad(idioma_actual))
     limite_diario = int(reg.limite_diario or 0) if reg is not None else 0
-    fecha = fecha_utc()
+    fecha_reserva = fecha or fecha_utc()
+    fecha = fecha_reserva
     condiciones = [AsistenteUsoDiario.fecha == fecha]
     if limite_diario > 0:
         condiciones.append(AsistenteUsoDiario.solicitudes < limite_diario)
@@ -1212,16 +1296,18 @@ def reservar_solicitud(db: Session, *, idioma: str | None = None) -> bool:
         raise
 
 
-def liberar_solicitud(db: Session, *, intentos: int = 2) -> bool:
+def liberar_solicitud(
+    db: Session, *, intentos: int = 2, fecha: str | None = None
+) -> bool:
     """Devuelve el lugar reservado; reintenta y registra si no puede hacerlo."""
-    fecha = fecha_utc()
+    fecha_liberacion = fecha or fecha_utc()
     intentos = max(1, intentos)
     for intento in range(1, intentos + 1):
         try:
             db.execute(
                 update(AsistenteUsoDiario)
                 .where(
-                    AsistenteUsoDiario.fecha == fecha,
+                    AsistenteUsoDiario.fecha == fecha_liberacion,
                     AsistenteUsoDiario.solicitudes > 0,
                 )
                 .values(solicitudes=AsistenteUsoDiario.solicitudes - 1)
@@ -1236,7 +1322,7 @@ def liberar_solicitud(db: Session, *, intentos: int = 2) -> bool:
             if intento >= intentos:
                 log.error(
                     "asistente_cupo_liberacion_perdida fecha=%s intentos=%s",
-                    fecha,
+                    fecha_liberacion,
                     intento,
                 )
                 raise
@@ -1280,6 +1366,9 @@ def responder_pregunta(
     Las preguntas sin cobertura no llaman al modelo ni consumen cupo. Si el
     modelo o la lectura de la wiki fallan, el lugar reservado se devuelve.
     Las fotos ya vienen validadas por `procesar_fotos`; nunca se persisten.
+    Contrato de sesión: no debe haber escrituras pendientes en `db`; la
+    contabilidad del cupo usa su propia transacción y no descarta cambios
+    ajenos al liberar un fallo del modelo.
     """
     idioma_actual = _idioma(idioma)
     pregunta = (pregunta or "").strip()
@@ -1328,7 +1417,8 @@ def responder_pregunta(
             "estado": estado_publico(db),
         }
 
-    if not reservar_solicitud(db, idioma=idioma_actual):
+    fecha_reserva = fecha_utc()
+    if not reservar_solicitud(db, idioma=idioma_actual, fecha=fecha_reserva):
         raise CupoAgotado(
             i18n.traducir(idioma_actual, "asistente.cupo_agotado")
         )
@@ -1360,12 +1450,11 @@ def responder_pregunta(
     finally:
         if not exito:
             try:
-                db.rollback()
-                liberar_solicitud(db)
+                liberar_solicitud(db, fecha=fecha_reserva)
             except SQLAlchemyError as exc:
                 log.warning(
                     "asistente_cupo_liberacion_fallida fecha=%s tipo=%s",
-                    fecha_utc(),
+                    fecha_reserva,
                     type(exc).__name__,
                 )
                 try:

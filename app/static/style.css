@@ -1929,7 +1929,7 @@ dialog.dialogo-asistente::backdrop { background: rgba(0, 0, 0, 0.45); }
   border-radius: 8px;
   background: var(--superficie);
   color: inherit;
-  resize: vertical;
+  resize: none;
 }
 .dialogo-asistente-envio textarea:focus {
   outline: 2px solid var(--verde);

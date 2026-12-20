@@ -55,7 +55,7 @@
     cajaEnviado.textContent = "";
   }
 
-  function dataUrlAFile(dataUrl, nombre, mime) {
+  function dataUrlAFile(dataUrl, nombre) {
     if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:")) return null;
     const coma = dataUrl.indexOf(",");
     if (coma < 0) return null;
@@ -69,16 +69,16 @@
     }
     const bytes = new Uint8Array(binario.length);
     for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
-    const tipo = typeof mime === "string" && /^image\/(?:jpeg|png|webp)$/i.test(mime)
-      ? mime.toLowerCase()
-      : coincidencia[1].toLowerCase();
-    return new File([bytes], String(nombre || "foto").slice(0, 120), {type: tipo});
+    return new File([bytes], String(nombre || "foto").slice(0, 120), {
+      type: coincidencia[1].toLowerCase(),
+    });
   }
 
   function aplicarHandoff() {
-    if (!window.VieHandoff) return;
+    if (!window.VieHandoff || form.dataset.handoffAplicado === "1") return;
     const datos = window.VieHandoff.leer();
     if (!datos) return;
+    form.dataset.handoffAplicado = "1";
     const borrador = window.VieHandoff.describir(datos, window.tSeguro);
     const campoTitulo = form.querySelector("input[name=title]");
     const campoDescripcion = form.querySelector("textarea[name=description]");
@@ -89,7 +89,7 @@
     const fotos = Array.isArray(datos.fotos) ? datos.fotos : [];
     for (const foto of fotos.slice(0, MAX_ARCHIVOS)) {
       if (!foto || typeof foto !== "object") continue;
-      const archivo = dataUrlAFile(foto.data_url, foto.nombre, foto.mime);
+      const archivo = dataUrlAFile(foto.data_url, foto.nombre);
       if (archivo) agregarArchivos([archivo]);
     }
     if (avisoHandoff) {
@@ -166,6 +166,13 @@
   function agregarArchivos(nuevos) {
     const rechazados = [];
     for (const archivo of nuevos) {
+      const duplicado = adjuntos.some(
+        (entrada) =>
+          entrada.archivo.name === archivo.name &&
+          entrada.archivo.size === archivo.size &&
+          entrada.archivo.type === archivo.type
+      );
+      if (duplicado) continue;
       if (adjuntos.length >= MAX_ARCHIVOS) {
         rechazados.push(archivo.name);
         continue;
