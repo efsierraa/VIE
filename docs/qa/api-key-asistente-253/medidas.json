@@ -1,0 +1,140 @@
+{
+  "fecha": "2026-12-20",
+  "rama": "efsierraa/feat-api-key-panel-253",
+  "pagina": "/plataforma → Asistente de soporte (detalle abierto)",
+  "entorno": {
+    "servidor": "uvicorn local en http://127.0.0.1:8765 con SQLite aislada",
+    "navegador": "Chrome/159.0.8154.113 headless (CDP)",
+    "datos": "superadministrador qa_jefe; clave API guardada desde el formulario con VIE_CREDENTIALS_KEY definida; VIE_AGENTE_API_KEY vacía",
+    "secreto_en_html": false
+  },
+  "anchos_px": [390, 610, 1100],
+  "resultados": [
+    {
+      "ancho_px": 390,
+      "captura": "panel-390.png",
+      "ventana": {
+        "ancho_px": 390,
+        "alto_px": 900
+      },
+      "pagina": {
+        "scroll_width_px": 390,
+        "desborde_horizontal_px": 0
+      },
+      "tarjeta": {
+        "ancho_px": 358,
+        "alto_px": 653.7,
+        "desborde_horizontal_px": 0
+      },
+      "chips": ["Activo", "Sin límite", "Configurado"],
+      "campo_clave": {
+        "ancho_px": 324,
+        "alto_px": 44,
+        "type": "password",
+        "name": "api_key",
+        "autocomplete": "new-password",
+        "maxlength": 500,
+        "placeholder": "Dejar vacío para conservar",
+        "tamano_fuente": "16px",
+        "valor": ""
+      },
+      "boton_guardar": {
+        "ancho_px": 162.4,
+        "alto_px": 44,
+        "texto": "Guardar asistente"
+      },
+      "boton_eliminar": {
+        "ancho_px": 150.7,
+        "alto_px": 44,
+        "texto": "Eliminar clave guardada",
+        "visible": true
+      },
+      "aviso_credentials_key_visible": false,
+      "secreto_en_html": false
+    },
+    {
+      "ancho_px": 610,
+      "captura": "panel-610.png",
+      "ventana": {
+        "ancho_px": 610,
+        "alto_px": 900
+      },
+      "pagina": {
+        "scroll_width_px": 610,
+        "desborde_horizontal_px": 0
+      },
+      "tarjeta": {
+        "ancho_px": 578,
+        "alto_px": 596.3,
+        "desborde_horizontal_px": 0
+      },
+      "chips": ["Activo", "Sin límite", "Configurado"],
+      "campo_clave": {
+        "ancho_px": 544,
+        "alto_px": 44,
+        "type": "password",
+        "name": "api_key",
+        "autocomplete": "new-password",
+        "maxlength": 500,
+        "placeholder": "Dejar vacío para conservar",
+        "tamano_fuente": "16px",
+        "valor": ""
+      },
+      "boton_guardar": {
+        "ancho_px": 162.4,
+        "alto_px": 44,
+        "texto": "Guardar asistente"
+      },
+      "boton_eliminar": {
+        "ancho_px": 150.7,
+        "alto_px": 44,
+        "texto": "Eliminar clave guardada",
+        "visible": true
+      },
+      "aviso_credentials_key_visible": false,
+      "secreto_en_html": false
+    },
+    {
+      "ancho_px": 1100,
+      "captura": "panel-1100.png",
+      "ventana": {
+        "ancho_px": 1100,
+        "alto_px": 900
+      },
+      "pagina": {
+        "scroll_width_px": 1100,
+        "desborde_horizontal_px": 0
+      },
+      "tarjeta": {
+        "ancho_px": 728,
+        "alto_px": 518.3,
+        "desborde_horizontal_px": 0
+      },
+      "chips": ["Activo", "Sin límite", "Configurado"],
+      "campo_clave": {
+        "ancho_px": 694,
+        "alto_px": 37.6,
+        "type": "password",
+        "name": "api_key",
+        "autocomplete": "new-password",
+        "maxlength": 500,
+        "placeholder": "Dejar vacío para conservar",
+        "tamano_fuente": "16px",
+        "valor": ""
+      },
+      "boton_guardar": {
+        "ancho_px": 162.4,
+        "alto_px": 37.2,
+        "texto": "Guardar asistente"
+      },
+      "boton_eliminar": {
+        "ancho_px": 150.7,
+        "alto_px": 18.2,
+        "texto": "Eliminar clave guardada",
+        "visible": true
+      },
+      "aviso_credentials_key_visible": false,
+      "secreto_en_html": false
+    }
+  ]
+}

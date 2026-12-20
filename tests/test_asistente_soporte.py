@@ -5,11 +5,13 @@ import base64
 import importlib.util
 import io
 import json
+import logging
 import re
 import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from html.parser import HTMLParser
 from pathlib import Path
 from uuid import uuid4
@@ -20,6 +22,7 @@ from fastapi.testclient import TestClient
 
 from conftest import login
 from app import asistente_soporte as asistente
+from app import integraciones
 from app.auth import hash_password
 from app.database import SessionLocal
 from app.main import app
@@ -101,6 +104,23 @@ def _paginas_docs_wiki() -> list[asistente.Pagina]:
         for archivo in sorted(WIKI_DIR.glob("*.md"))
         if not archivo.name.startswith("_")
     ]
+
+
+@contextmanager
+def _logs_vie():
+    registros = []
+
+    class Manejador(logging.Handler):
+        def emit(self, record):
+            registros.append(record.getMessage())
+
+    logger = logging.getLogger("vie")
+    manejador = Manejador()
+    logger.addHandler(manejador)
+    try:
+        yield registros
+    finally:
+        logger.removeHandler(manejador)
 
 
 def _assert_error_asistente(r, status: int, motivo: str) -> dict:
@@ -567,10 +587,12 @@ def test_asistente_desactivado_y_permisos(client, cliente_superadmin, monkeypatc
     for usuario in ("admin1", "guarda1", "residente1"):
         login(client, usuario)
         assert client.patch("/api/plataforma/asistente", json={"habilitado": False}).status_code == 403
+        assert client.patch("/api/plataforma/asistente", json={"api_key": "intento"}).status_code == 403
         assert client.get("/api/asistente/estado").status_code == 200
     anonimo = TestClient(app)
     assert anonimo.get("/api/asistente/estado").status_code == 401
     assert anonimo.post("/api/asistente/pregunta", json={"pregunta": "hola"}).status_code == 401
+    assert anonimo.patch("/api/plataforma/asistente", json={"api_key": "intento"}).status_code == 401
 
     r = cliente_superadmin.patch("/api/plataforma/asistente", json={"habilitado": False})
     assert r.status_code == 200, r.text
@@ -589,6 +611,184 @@ def test_asistente_desactivado_y_permisos(client, cliente_superadmin, monkeypatc
     r = cliente_superadmin.patch("/api/plataforma/asistente", json={"habilitado": True})
     assert r.status_code == 200
     assert r.json()["asistente"]["habilitado"] is True
+
+
+def test_api_key_se_guarda_cifrada_no_se_expone_y_funciona_sin_entorno(
+    client, cliente_superadmin, monkeypatch
+):
+    monkeypatch.setenv("VIE_CREDENTIALS_KEY", "clave-cifrado-prueba")
+    monkeypatch.setenv("VIE_AGENTE_API_KEY", "")
+    secreta = "sk-opencode-secreta-123456"
+    llamadas = _mock_modelo(monkeypatch, texto="Solo con un adulto.", slugs=["piscina"])
+
+    with _logs_vie() as registros:
+        r = cliente_superadmin.patch("/api/plataforma/asistente", json={"api_key": secreta})
+    assert r.status_code == 200, r.text
+    assert secreta not in r.text
+    estado = r.json()["asistente"]
+    assert estado["modelo_configurado"] is True
+    assert estado["api_key_guardada"] is True
+    assert estado["cifrado_configurado"] is True
+
+    with SessionLocal() as db:
+        reg = db.get(AsistenteConfig, asistente.ID_CONFIG)
+        assert reg is not None and reg.api_key_cifrada
+        assert secreta not in reg.api_key_cifrada
+        assert integraciones.descifrar(reg.api_key_cifrada) == {"api_key": secreta}
+
+    panel = cliente_superadmin.get("/plataforma").text
+    assert "Configurado" in panel
+    assert 'name="api_key" type="password" autocomplete="new-password"' in panel
+    assert "Dejar vacío para conservar" in panel
+    assert "Eliminar clave guardada" in panel
+    assert secreta not in panel
+
+    login(client, "guarda1")
+    estado = client.get("/api/asistente/estado").json()
+    assert estado["modelo_configurado"] is True
+    assert estado["api_key_guardada"] is True
+    assert secreta not in json.dumps(estado)
+    r = client.post(
+        "/api/asistente/pregunta",
+        json={"pregunta": "¿Puede un niño entrar solo a la piscina?"},
+    )
+    assert r.status_code == 200, r.text
+    assert secreta not in r.text
+    assert llamadas and llamadas[-1]["api_key"] == secreta
+    assert any("asistente_config_actualizada" in mensaje for mensaje in registros)
+    assert all(secreta not in mensaje for mensaje in registros)
+
+
+def test_api_key_reemplazar_conservar_eliminar_y_fallback_entorno(
+    cliente_superadmin, monkeypatch
+):
+    monkeypatch.setenv("VIE_CREDENTIALS_KEY", "clave-cifrado-prueba")
+    monkeypatch.setenv("VIE_AGENTE_API_KEY", "clave-entorno")
+    with _logs_vie() as registros:
+        r = cliente_superadmin.patch(
+            "/api/plataforma/asistente", json={"api_key": "clave-guardada-1"}
+        )
+        assert r.status_code == 200, r.text
+        r = cliente_superadmin.patch(
+            "/api/plataforma/asistente", json={"api_key": "clave-guardada-2"}
+        )
+        assert r.status_code == 200, r.text
+        with SessionLocal() as db:
+            reg = db.get(AsistenteConfig, asistente.ID_CONFIG)
+            assert integraciones.descifrar(reg.api_key_cifrada) == {
+                "api_key": "clave-guardada-2"
+            }
+            assert asistente.configuracion_modelo(db)["api_key"] == "clave-guardada-2"
+            assert asistente.configuracion_modelo(db)["origen"] == "guardada"
+
+        # El campo vacío no reemplaza ni borra la clave guardada.
+        r = cliente_superadmin.patch(
+            "/api/plataforma/asistente",
+            json={"habilitado": True, "limite_diario": 5, "api_key": "   "},
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["asistente"]["api_key_guardada"] is True
+        with SessionLocal() as db:
+            reg = db.get(AsistenteConfig, asistente.ID_CONFIG)
+            assert integraciones.descifrar(reg.api_key_cifrada) == {
+                "api_key": "clave-guardada-2"
+            }
+
+        r = cliente_superadmin.patch("/api/plataforma/asistente", json={"api_key": None})
+        assert r.status_code == 200, r.text
+        estado = r.json()["asistente"]
+        assert estado["api_key_guardada"] is False
+        assert estado["modelo_configurado"] is True  # respaldo de entorno
+        with SessionLocal() as db:
+            reg = db.get(AsistenteConfig, asistente.ID_CONFIG)
+            assert reg.api_key_cifrada is None
+            assert asistente.configuracion_modelo(db)["api_key"] == "clave-entorno"
+            assert asistente.configuracion_modelo(db)["origen"] == "entorno"
+
+    monkeypatch.setenv("VIE_AGENTE_API_KEY", "")
+    estado = cliente_superadmin.get("/api/asistente/estado").json()
+    assert estado["modelo_configurado"] is False
+    assert estado["motivo"] == "sin_api_key"
+    assert all("clave-guardada-1" not in mensaje for mensaje in registros)
+    assert all("clave-guardada-2" not in mensaje for mensaje in registros)
+    assert all("clave-entorno" not in mensaje for mensaje in registros)
+
+
+def test_api_key_validacion_y_falta_credentials_key(cliente_superadmin, monkeypatch):
+    monkeypatch.setenv("VIE_AGENTE_API_KEY", "")
+    monkeypatch.setenv("VIE_CREDENTIALS_KEY", "")
+    r = cliente_superadmin.patch(
+        "/api/plataforma/asistente", json={"api_key": "clave-nueva"}
+    )
+    cuerpo = _assert_error_asistente(r, 400, "configuracion_invalida")
+    assert "VIE_CREDENTIALS_KEY" in cuerpo["mensaje"]
+    estado = cliente_superadmin.get("/api/asistente/estado").json()
+    assert estado["cifrado_configurado"] is False
+    assert estado["api_key_guardada"] is False
+    panel = cliente_superadmin.get("/plataforma").text
+    assert "no se puede guardar la clave del asistente cifrada" in panel
+    with SessionLocal() as db:
+        assert db.get(AsistenteConfig, asistente.ID_CONFIG) is None
+
+    monkeypatch.setenv("VIE_CREDENTIALS_KEY", "clave-cifrado-prueba")
+    for valor in ("clave con espacio", "clave\nnueva", "x" * (asistente.MAX_API_KEY + 1), 123, True, ["x"]):
+        r = cliente_superadmin.patch("/api/plataforma/asistente", json={"api_key": valor})
+        cuerpo = _assert_error_asistente(r, 400, "configuracion_invalida")
+        assert "clave api" in cuerpo["mensaje"].lower()
+
+    assert cliente_superadmin.patch(
+        "/api/plataforma/asistente", json={"api_key": "clave-guardada"}
+    ).status_code == 200
+    monkeypatch.setenv("VIE_CREDENTIALS_KEY", "")
+    estado = cliente_superadmin.get("/api/asistente/estado").json()
+    assert estado["modelo_configurado"] is False
+    assert estado["api_key_guardada"] is False
+    assert estado["cifrado_configurado"] is False
+    # Sin VIE_CREDENTIALS_KEY se puede eliminar una clave guardada ilegible.
+    r = cliente_superadmin.patch("/api/plataforma/asistente", json={"api_key": None})
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        assert db.get(AsistenteConfig, asistente.ID_CONFIG).api_key_cifrada is None
+
+
+def test_migracion_agrega_api_key_cifrada_sin_tocar_filas(tmp_path, monkeypatch):
+    from sqlalchemy import create_engine, inspect, text
+
+    from app import main as main_mod
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'vie-asistente-viejo.db'}")
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TABLE asistente_config (id INTEGER PRIMARY KEY, "
+            "habilitado BOOLEAN NOT NULL, limite_diario INTEGER NOT NULL, "
+            "actualizado_por VARCHAR(50), actualizado_at TIMESTAMP NOT NULL)"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO asistente_config "
+            "(id, habilitado, limite_diario, actualizado_por, actualizado_at) "
+            "VALUES (1, 1, 25, 'jefe', '2026-01-01 00:00:00')"
+        )
+    monkeypatch.setattr(main_mod, "engine", engine)
+    try:
+        main_mod._agregar_api_key_asistente()
+        main_mod._agregar_api_key_asistente()  # idempotente
+        columnas = {
+            columna["name"] for columna in inspect(engine).get_columns("asistente_config")
+        }
+        assert "api_key_cifrada" in columnas
+        with engine.begin() as conn:
+            fila = conn.execute(
+                text(
+                    "SELECT habilitado, limite_diario, actualizado_por, api_key_cifrada "
+                    "FROM asistente_config WHERE id = 1"
+                )
+            ).one()
+        assert fila[0] in (1, True)
+        assert fila[1] == 25
+        assert fila[2] == "jefe"
+        assert fila[3] is None
+    finally:
+        engine.dispose()
 
 
 def test_validacion_limite_diario(cliente_superadmin):
@@ -745,6 +945,12 @@ def test_ui_render_menu_dialogo_panel_y_csp(client, cliente_superadmin, monkeypa
     assert "datos.limite_diario ?? \"\"" in (ROOT / "app" / "static" / "js" / "plataforma.js").read_text(encoding="utf-8")
     assert 'role="switch"' in panel
     assert "Sin API key" in panel
+    assert "Clave API de OpenCode Go" in panel
+    assert 'name="api_key" type="password" autocomplete="new-password"' in panel
+    assert 'aria-describedby="asistente-api-key-ayuda"' in panel
+    assert "Deja el campo vacío para conservar la clave actual." in panel
+    assert "no se puede guardar la clave del asistente cifrada" in panel
+    assert "Eliminar clave guardada" not in panel
     assert "plataforma.js?v=" in panel
 
     # Estático del JS servido con caché y sin depender de red.
@@ -1038,6 +1244,10 @@ def test_interfaz_acerca_y_panel_en_ingles(
         assert "Daily request limit" in panel
         assert "Save assistant" in panel
         assert "No API key" in panel
+        assert "OpenCode Go API key" in panel
+        assert "Paste the OpenCode Go key" in panel
+        assert "Leave the field empty to keep the current key." in panel
+        assert "The <code>VIE_CREDENTIALS_KEY</code> variable is missing" in panel
         assert "0 or empty = no limit" in panel
         assert "maximum 1,000,000" in panel
 
@@ -1046,6 +1256,11 @@ def test_interfaz_acerca_y_panel_en_ingles(
         )
         _assert_error_asistente(r, 400, "configuracion_invalida")
         assert "daily limit" in r.json()["mensaje"].lower()
+        r = cliente_superadmin.patch(
+            "/api/plataforma/asistente", json={"api_key": "clave con espacio"}
+        )
+        _assert_error_asistente(r, 400, "configuracion_invalida")
+        assert "api key" in r.json()["mensaje"].lower()
 
         js = (ROOT / "app" / "static" / "js" / "asistente.js").read_text(
             encoding="utf-8"

@@ -323,10 +323,13 @@ document.addEventListener("submit", async evento => {
       }
       // 0 es el centinela de «sin límite» que entiende PATCH /api/plataforma/asistente;
       // el servidor revalida el rango y el máximo.
-      await guardar("/api/plataforma/asistente", "PATCH", {
+      const cuerpo = {
         habilitado: Boolean(interruptor.checked),
         limite_diario: limiteCrudo === "" ? 0 : Number(limiteCrudo),
-      }, "#asistente-config");
+      };
+      const apiKey = typeof datos.api_key === "string" ? datos.api_key.trim() : "";
+      if (apiKey) cuerpo.api_key = apiKey;
+      await guardar("/api/plataforma/asistente", "PATCH", cuerpo, "#asistente-config");
       return;
     }
 
@@ -400,6 +403,12 @@ document.addEventListener("click", async evento => {
       if (!activar && !confirm(window.t("js.plataforma.confirmar_desactivar_admin"))) return;
       await guardar(`/api/plataforma/admins/${adminId}/estado`, "PATCH", {activo: activar},
         "tr" + selectorAtributo("data-admin-id", adminId));
+      return;
+    }
+
+    if (boton.dataset.accion === "asistente-eliminar-key") {
+      if (!confirm(window.t("js.plataforma.confirmar_eliminar_api_key"))) return;
+      await guardar("/api/plataforma/asistente", "PATCH", {api_key: null}, "#asistente-config");
       return;
     }
 

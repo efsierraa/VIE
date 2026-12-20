@@ -24,7 +24,7 @@ To install, develop, deploy, back up, or audit security, see the [repository REA
 | **Pool** | Entry and exit for adults, children, and guests, with a mandatory companion. | [Pool](piscina-en) |
 | **Accounts and invitations** | Account creation, 72-hour invitations, passwords, 2FA, and role permissions. | [Accounts](cuentas-en) |
 | **Support** | Reports with screenshots or video that are published as GitHub issues. | [Support](soporte-en) |
-| **Support assistant** | Usage questions answered only from the wiki, with voice, optional photos, references, a daily limit, and a Support draft. | [Support assistant](asistente-de-soporte-en) |
+| **Support assistant** | Usage questions answered only from the wiki, with voice, optional photos, references, a daily limit, a provider key configurable from the platform panel, and a Support draft. | [Support assistant](asistente-de-soporte-en) |
 | **Identity documents** | National ID card, foreigner ID card, and passport by code or photo. | [Identity documents](documentos-de-identidad-en) |
 
 ## Usage limits and common messages

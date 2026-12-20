@@ -159,6 +159,8 @@
 {% if asistente %}
 {% set max_limite = "{:,}".format(asistente.max_limite_diario or 0) %}
 {% if idioma == "es" %}{% set max_limite = max_limite.replace(",", ".") %}{% endif %}
+{% set api_key_guardada = asistente.api_key_guardada | default(false) %}
+{% set cifrado_ok = integracion.cifrado_configurado | default(true) %}
 <details class="card" id="asistente-config">
   <summary>
     <span class="integracion-linea">
@@ -170,7 +172,9 @@
         <span class="chip {{ 'estado-activo' if asistente.habilitado else 'estado-inactivo' }}">{{ t('plataforma.asistente_activo_chip') if asistente.habilitado else t('plataforma.asistente_desactivado_chip') }}</span>
         {% endif %}
         <span class="chip">{% if asistente.limite_diario is none %}{{ t('plataforma.asistente_estado_no_disponible') }}{% elif not asistente.limite_diario %}{{ t('plataforma.asistente_sin_limite') }}{% else %}{{ t('plataforma.asistente_por_dia', limite=asistente.limite_diario) }}{% endif %}</span>
-        {% if not asistente.modelo_configurado %}
+        {% if asistente.modelo_configurado %}
+        <span class="chip estado-activo">{{ t('plataforma.asistente_api_key_configurada') }}</span>
+        {% else %}
         <span class="chip pendiente">{{ t('plataforma.asistente_sin_api_key') }}</span>
         {% endif %}
       </span>
@@ -179,6 +183,9 @@
   <p class="hint">{{ t('plataforma.asistente_ayuda', maximo=max_limite)|html_catalogo }}</p>
   {% if not asistente.modelo_configurado %}
   <p class="alert alerta" role="status">{{ t('plataforma.asistente_falta_key')|html_catalogo }}</p>
+  {% endif %}
+  {% if not cifrado_ok %}
+  <p class="alert alerta" role="status">{{ t('plataforma.asistente_falta_credentials_key')|html_catalogo }}</p>
   {% endif %}
   {% if asistente.usado is none or asistente.fecha_utc is none %}
   <p class="hint">{{ t('plataforma.asistente_estado_no_disponible') }}</p>
@@ -199,8 +206,18 @@
       <input name="limite_diario" type="number" min="0"{% if (asistente.max_limite_diario or 0) > 0 %} max="{{ asistente.max_limite_diario|e }}"{% endif %} step="1" inputmode="numeric" value="{{ (asistente.limite_diario if asistente.limite_diario is not none else '')|e }}" placeholder="0" aria-describedby="asistente-limite-ayuda"{% if asistente.habilitado is none %} disabled{% endif %}>
     </label>
     <p id="asistente-limite-ayuda" class="hint">{{ t('plataforma.asistente_limite_ayuda', maximo=max_limite) }}</p>
+    <label>{{ t('plataforma.asistente_api_key_label') }}
+      <input name="api_key" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="{{ MAX_API_KEY_ASISTENTE }}" placeholder="{{ t('plataforma.dejar_vacio_conservar') if api_key_guardada else t('plataforma.asistente_api_key_placeholder') }}" aria-describedby="asistente-api-key-ayuda"{% if asistente.habilitado is none %} disabled{% endif %}>
+    </label>
+    <p id="asistente-api-key-ayuda" class="hint">{{ t('plataforma.asistente_api_key_ayuda')|html_catalogo }}</p>
+    {% if asistente.modelo_configurado and not api_key_guardada %}
+    <p class="hint">{{ t('plataforma.asistente_api_key_entorno')|html_catalogo }}</p>
+    {% endif %}
     <button type="submit"{% if asistente.habilitado is none %} disabled{% endif %}>{{ t('plataforma.asistente_guardar') }}</button>
   </form>
+  {% if api_key_guardada and asistente.habilitado is not none %}
+  <button type="button" class="small danger" data-accion="asistente-eliminar-key">{{ t('plataforma.asistente_api_key_eliminar') }}</button>
+  {% endif %}
 </details>
 {% endif %}
 

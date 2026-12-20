@@ -505,7 +505,8 @@ class AsistenteConfig(Base):
 
     `habilitado` enciende o apaga el asistente para toda la plataforma.
     `limite_diario` es el máximo global de solicitudes al modelo por día UTC;
-    0 significa sin límite.
+    0 significa sin límite. `api_key_cifrada` guarda la clave del proveedor con
+    Fernet (`VIE_CREDENTIALS_KEY`), igual que SMTP y Twilio; nunca se expone.
     """
 
     __tablename__ = "asistente_config"
@@ -513,6 +514,7 @@ class AsistenteConfig(Base):
     id = Column(Integer, primary_key=True)
     habilitado = Column(Boolean, default=True, nullable=False)
     limite_diario = Column(Integer, default=0, nullable=False)
+    api_key_cifrada = Column(Text)
     actualizado_por = Column(String(50))
     actualizado_at = Column(
         DateTime,

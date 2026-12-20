@@ -4187,6 +4187,7 @@ class PreguntaAsistenteIn(BaseModel):
 class AsistenteConfigIn(BaseModel):
     habilitado: Any = None
     limite_diario: Any = None
+    api_key: Any = None
 
 
 def _estado_asistente_seguro(db: Session) -> dict:
@@ -4355,9 +4356,10 @@ def actualizar_asistente(
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Enciende/apaga el asistente y fija el límite diario global (UTC)."""
+    """Enciende/apaga el asistente, fija el límite diario global (UTC) y
+    guarda, reemplaza o elimina la clave API cifrada del proveedor."""
     campos = set(data.model_fields_set)
-    if not campos & {"habilitado", "limite_diario"}:
+    if not campos & {"habilitado", "limite_diario", "api_key"}:
         return _error_asistente(
             400,
             "configuracion_invalida",
@@ -4391,20 +4393,15 @@ def actualizar_asistente(
                 if "limite_diario" in campos
                 else asistente_soporte.SIN_CAMBIOS
             ),
+            api_key=(
+                data.api_key
+                if "api_key" in campos
+                else asistente_soporte.SIN_CAMBIOS
+            ),
             por=admin.username,
         )
-    except asistente_soporte.AsistenteInvalido:
-        if "limite_diario" in campos:
-            maximo = f"{asistente_soporte.MAX_LIMITE_DIARIO:,}"
-            if i18n.idioma_de_request(request) == "es":
-                maximo = maximo.replace(",", ".")
-            mensaje = i18n.tr(
-                request, "asistente.config_limite_invalido", maximo=maximo
-            )
-        elif "habilitado" in campos:
-            mensaje = i18n.tr(request, "asistente.config_habilitado_invalido")
-        else:
-            mensaje = i18n.tr(request, "asistente.config_no_disponible")
+    except asistente_soporte.AsistenteInvalido as exc:
+        mensaje = str(exc) or i18n.tr(request, "asistente.config_no_disponible")
         return _error_asistente(
             400,
             "configuracion_invalida",
