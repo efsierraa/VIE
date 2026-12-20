@@ -95,8 +95,8 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "VIE_WIKI_BRANCH: master" in workflow
     assert "if: github.ref == 'refs/heads/main'" in workflow
     assert "ref: main" in workflow
-    assert "run: >-" in workflow
-    run_block = workflow.split("run: >-", 1)[1].splitlines()[1:4]
+    assert "run: |" in workflow
+    run_block = workflow.split("run: |", 1)[1].splitlines()[1:4]
     run_text = " ".join(line.strip() for line in run_block if line.strip())
     assert "${{" not in run_text
     assert "${VIE_WIKI_SHA}" in run_text
@@ -117,6 +117,7 @@ def test_sanitize_oculta_credenciales():
     assert modulo._sanitize("https://github.com/ruta@v2") == "https://github.com/ruta@v2"
     assert modulo._sanitize("fallo con token secreto", secreto="secreto") == "fallo con token ***"
     assert modulo._sanitize("error github.com/x-access-token:secreto@host", secreto="secreto") == "error github.com/x-access-token:***@host"
+    assert modulo._sanitize("https://github.com/a/b?token=secreto&x=1") == "https://github.com/a/b?token=***&x=1"
 
 
 def test_separa_credenciales_del_remoto():
@@ -130,6 +131,14 @@ def test_separa_credenciales_del_remoto():
     assert usuario == "usuario"
     assert clave == "p@ss"
     assert modulo._sin_credenciales("https://github.com/a@v2") == ("https://github.com/a@v2", None, None)
+    limpio, usuario, clave = modulo._sin_credenciales("https://TOKEN@github.com/efsierraa/VIE.wiki.git")
+    assert limpio == "https://github.com/efsierraa/VIE.wiki.git"
+    assert usuario is None
+    assert clave == "TOKEN"
+    limpio, usuario, clave = modulo._sin_credenciales("https://github.com/efsierraa/VIE.wiki.git?token=secreto&x=1")
+    assert limpio == "https://github.com/efsierraa/VIE.wiki.git?x=1"
+    assert usuario is None
+    assert clave == "secreto"
 
 
 def test_aplicar_espejo_rechaza_colision_por_mayusculas(tmp_path):
@@ -244,6 +253,18 @@ def test_sync_wiki_espeja_actualiza_y_elimina(tmp_path):
     assert "Elimina de la wiki entradas ausentes en docs/wiki: guarda.md" in _git("log", "-1", "--format=%B", cwd=lectura)
 
 
+def test_sync_wiki_rechaza_enlaces_simbolicos(tmp_path, monkeypatch):
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n", encoding="utf-8")
+    (origen / "enlace.md").write_text("# Enlace\n", encoding="utf-8")
+    original = Path.is_symlink
+    monkeypatch.setattr(Path, "is_symlink", lambda self: self.name == "enlace.md" or original(self))
+    modulo = _cargar_sync_wiki()
+    with pytest.raises(RuntimeError, match="enlaces simbólicos"):
+        modulo.sync(origen, str(tmp_path / "remoto.git"), "master", "msg")
+
+
 def test_sync_wiki_rechaza_subdirectorios(tmp_path):
     origen = tmp_path / "origen"
     origen.mkdir()
@@ -306,18 +327,8 @@ def test_sync_wiki_lista_archivos_eliminados_en_subdirectorios(tmp_path):
     assert "viejo/sub.md" in mensaje
 
 
-def test_sync_wiki_reintenta_push_rechazado(tmp_path, monkeypatch):
+def test_sync_wiki_no_sobrescribe_cambios_concurrentes(tmp_path, monkeypatch):
     remoto = _repo_wiki_inicial(tmp_path)
-    inicial = tmp_path / "inicial"
-    _git("clone", remoto.as_uri(), str(inicial))
-    _git("config", "core.autocrlf", "false", cwd=inicial)
-    _git("config", "user.name", "Prueba", cwd=inicial)
-    _git("config", "user.email", "prueba@example.com", cwd=inicial)
-    (inicial / "viejo.md").write_text("# Viejo\n", encoding="utf-8")
-    _git("add", "viejo.md", cwd=inicial)
-    _git("commit", "-m", "página vieja", cwd=inicial)
-    _git("push", "origin", "HEAD:master", cwd=inicial)
-
     origen = tmp_path / "origen"
     origen.mkdir()
     (origen / "Home.md").write_text("# VIE\n\nContenido nuevo.\n", encoding="utf-8")
@@ -335,9 +346,43 @@ def test_sync_wiki_reintenta_push_rechazado(tmp_path, monkeypatch):
             _git("config", "user.name", "Otra", cwd=manual)
             _git("config", "user.email", "otra@example.com", cwd=manual)
             (manual / "Home.md").write_text("# VIE\n\nCambio concurrente.\n", encoding="utf-8")
-            (manual / "viejo.md").unlink()
+            (manual / "manual.md").write_text("# Manual\n", encoding="utf-8")
             _git("add", "-A", cwd=manual)
             _git("commit", "-m", "cambio concurrente", cwd=manual)
+            _git("push", "origin", "HEAD:master", cwd=manual)
+        return original(cmd, cwd=cwd, env=env)
+
+    monkeypatch.setattr(modulo, "_run", run_con_carrera)
+    with pytest.raises(RuntimeError, match="cambió durante la sincronización"):
+        modulo.sync(origen, remoto.as_uri(), "master", "docs(wiki): prueba")
+    assert carrera["hecha"]
+
+    _git("clone", remoto.as_uri(), str(tmp_path / "lectura3"))
+    lectura = tmp_path / "lectura3"
+    _git("config", "core.autocrlf", "false", cwd=lectura)
+    assert (lectura / "Home.md").read_text(encoding="utf-8").strip() == "# VIE\n\nCambio concurrente."
+    assert (lectura / "manual.md").exists()
+
+
+def test_sync_wiki_reintenta_push_rechazado_sin_cambios_en_arbol(tmp_path, monkeypatch):
+    remoto = _repo_wiki_inicial(tmp_path)
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n\nContenido nuevo.\n", encoding="utf-8")
+
+    modulo = _cargar_sync_wiki()
+    original = modulo._run
+    carrera = {"hecha": False}
+
+    def run_con_carrera(cmd, cwd=None, env=None):
+        if cmd[:2] == ["git", "push"] and not carrera["hecha"]:
+            carrera["hecha"] = True
+            manual = tmp_path / "manual3"
+            _git("clone", remoto.as_uri(), str(manual))
+            _git("config", "core.autocrlf", "false", cwd=manual)
+            _git("config", "user.name", "Otra", cwd=manual)
+            _git("config", "user.email", "otra@example.com", cwd=manual)
+            _git("commit", "--allow-empty", "-m", "carrera sin cambios", cwd=manual)
             _git("push", "origin", "HEAD:master", cwd=manual)
         return original(cmd, cwd=cwd, env=env)
 
@@ -346,9 +391,7 @@ def test_sync_wiki_reintenta_push_rechazado(tmp_path, monkeypatch):
     assert carrera["hecha"]
     assert modulo.sync(origen, remoto.as_uri(), "master", "docs(wiki): prueba") is False
 
-    _git("clone", remoto.as_uri(), str(tmp_path / "lectura3"))
-    lectura = tmp_path / "lectura3"
+    _git("clone", remoto.as_uri(), str(tmp_path / "lectura4"))
+    lectura = tmp_path / "lectura4"
     _git("config", "core.autocrlf", "false", cwd=lectura)
     assert (lectura / "Home.md").read_text(encoding="utf-8").strip() == "# VIE\n\nContenido nuevo."
-    assert not (lectura / "viejo.md").exists()
-    assert "viejo.md" not in _git("log", "-1", "--format=%B", cwd=lectura)

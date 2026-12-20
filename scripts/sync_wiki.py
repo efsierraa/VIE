@@ -24,6 +24,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 URL_CREDENTIALS_RE = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*://)[^\s/]*@")
+QUERY_TOKEN_RE = re.compile(r"([?&](?:token|access_token|private_token)=)[^&\s'\"]+", re.IGNORECASE)
 RAMA_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 MAX_INTENTOS_PUSH = 3
 MARCAS_RECHAZO_PUSH = ("[rejected]", "non-fast-forward", "fetch first", "failed to push some refs")
@@ -32,6 +33,7 @@ ASKPASS_TOKEN_VAR = "VIE_WIKI_ASKPASS_TOKEN"
 
 def _sanitize(text: str, secreto: str | None = None) -> str:
     texto = URL_CREDENTIALS_RE.sub(r"\1***@", text)
+    texto = QUERY_TOKEN_RE.sub(r"\1***", texto)
     if secreto is None:
         secreto = os.environ.get("VIE_WIKI_TOKEN") or os.environ.get(ASKPASS_TOKEN_VAR)
     if secreto:
@@ -40,12 +42,13 @@ def _sanitize(text: str, secreto: str | None = None) -> str:
 
 
 def _run(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> str:
-    secreto = (env or {}).get(ASKPASS_TOKEN_VAR) or (env or {}).get("VIE_WIKI_TOKEN")
+    env_efectivo = env if env is not None else _entorno_base()
+    secreto = env_efectivo.get(ASKPASS_TOKEN_VAR) or env_efectivo.get("VIE_WIKI_TOKEN")
     try:
         result = subprocess.run(
             cmd,
             cwd=str(cwd) if cwd else None,
-            env=env,
+            env=env_efectivo,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -70,10 +73,31 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
         raise RuntimeError(f"URL de remoto inválida: {_sanitize(str(exc))}") from None
     usuario = unquote(partes.username) if partes.username is not None else None
     clave = unquote(partes.password) if partes.password else None
+    if clave is None and usuario is not None:
+        clave = usuario
+        usuario = None
+    consulta = partes.query
+    token_query = None
+    if consulta:
+        filtrados = []
+        for par in consulta.split("&"):
+            nombre, separador, valor = par.partition("=")
+            if separador and nombre.lower() in {"token", "access_token", "private_token"}:
+                token_query = unquote(valor) or token_query
+            else:
+                filtrados.append(par)
+        if token_query is not None:
+            consulta = "&".join(filtrados)
+    if token_query:
+        if clave and clave != token_query:
+            raise RuntimeError(
+                "El remoto incluye más de una credencial en la URL; usa VIE_WIKI_TOKEN."
+            )
+        clave = token_query
     if usuario is None and clave is None:
         return remote, None, None
     netloc = partes.netloc.rsplit("@", 1)[-1]
-    limpio = urlunsplit((partes.scheme, netloc, partes.path, partes.query, partes.fragment))
+    limpio = urlunsplit((partes.scheme, netloc, partes.path, consulta, partes.fragment))
     return limpio, usuario, clave
 
 
@@ -218,6 +242,11 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
         raise RuntimeError(f"Falta la página de inicio: {home}")
 
     entradas = sorted(source.iterdir())
+    enlaces = [p.name for p in entradas if p.is_symlink()]
+    if enlaces:
+        raise RuntimeError(
+            "docs/wiki no admite enlaces simbólicos: " + ", ".join(enlaces)
+        )
     subdirectorios = [p.name for p in entradas if p.is_dir()]
     if subdirectorios:
         raise RuntimeError(
@@ -258,7 +287,7 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
 
         intentos = 1 if dry_run else MAX_INTENTOS_PUSH
         for intento in range(1, intentos + 1):
-            eliminados = set(_aplicar_espejo(clone, files))
+            eliminados = _aplicar_espejo(clone, files)
 
             _run(["git", "add", "--all"], cwd=clone, env=env_base)
             cambios = _run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=clone, env=env_base)
@@ -273,7 +302,7 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
             if eliminados:
                 mensaje_commit = (
                     f"{message}\n\nElimina de la wiki entradas ausentes en docs/wiki: "
-                    + ", ".join(sorted(eliminados))
+                    + ", ".join(sorted(set(eliminados)))
                 )
 
             _run(
@@ -302,7 +331,7 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                 if not _es_rechazo_push(str(exc)):
                     raise
                 if intento >= intentos:
-                    lista_eliminados = ", ".join(sorted(eliminados)) or "ninguna"
+                    lista_eliminados = ", ".join(sorted(set(eliminados))) or "ninguna"
                     raise RuntimeError(
                         f"El push de la wiki fue rechazado por fast-forward tras {intentos} intentos; "
                         f"eliminaciones de la última pasada: {lista_eliminados}. "
@@ -322,6 +351,12 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                         cwd=clone,
                         env=env_base,
                     )
+                    if cambios_remotos:
+                        raise RuntimeError(
+                            "La wiki cambió durante la sincronización; rutas concurrentes: "
+                            + _sanitize(cambios_remotos.replace("\n", ", "), token)
+                            + ". No se reintenta automáticamente para no sobrescribir cambios ajenos."
+                        )
                     _run(["git", "reset", "--hard", "--quiet", "FETCH_HEAD"], cwd=clone, env=env_base)
                     base_remoto = _run(["git", "rev-parse", "HEAD"], cwd=clone, env=env_base)
                 except RuntimeError as exc_reintento:
@@ -330,17 +365,11 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                         f"{_sanitize(str(exc_reintento), token)}. "
                         f"Rechazo anterior: {_sanitize(str(exc), token)}"
                     ) from None
-                if cambios_remotos:
-                    print(
-                        "Aviso: la wiki cambió durante la sincronización; rutas concurrentes: "
-                        + _sanitize(cambios_remotos.replace("\n", ", "), token),
-                        file=sys.stderr,
-                    )
                 continue
 
             print(f"Wiki actualizada: {len(files)} archivos en {branch}.")
             return True
-    return False
+    raise RuntimeError("La sincronización de la wiki terminó sin publicar ni detectar cambios.")
 
 
 def main() -> int:
