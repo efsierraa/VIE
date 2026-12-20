@@ -297,13 +297,12 @@ document.addEventListener("submit", async evento => {
       const limiteCrudo = String(datos.limite_diario ?? "").trim();
       const campoLimite = form.querySelector("input[name=limite_diario]");
       const interruptor = form.querySelector("input[name=habilitado]");
-      if (
-        !interruptor ||
-        interruptor.disabled ||
-        !campoLimite ||
-        campoLimite.disabled
-      ) {
+      if (!interruptor || !campoLimite) {
         alert(window.t("js.asistente.interruptor_falta"));
+        return;
+      }
+      if (interruptor.disabled || campoLimite.disabled) {
+        alert(window.t("plataforma.asistente_estado_no_disponible"));
         return;
       }
       const maximoLimite = Number(campoLimite.max);

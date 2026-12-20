@@ -1533,6 +1533,7 @@ def responder_pregunta(
             "estado": estado_publico(db),
         }
 
+    db.close()
     fecha_reserva = fecha_utc()
     with SessionLocal() as cupo_db:
         reservado = reservar_solicitud(

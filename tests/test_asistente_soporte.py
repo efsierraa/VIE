@@ -721,7 +721,9 @@ def test_ui_render_menu_dialogo_panel_y_csp(client, cliente_superadmin, monkeypa
     js = (ROOT / "app" / "static" / "js" / "asistente.js").read_text(encoding="utf-8")
     assert "innerHTML" not in js
     assert "createElement" in js and "textContent" in js
-    assert "function objetoJson" in js and "objetoJson(await leerJson(respuesta))" in js
+    assert "function objetoJson" in js
+    assert "async function leerJsonRespuesta(respuesta)" in js
+    assert "objetoJson(await leerJsonRespuesta(respuesta))" in js
 
     # En /soporte no se pinta el menú flotante ni el diálogo.
     soporte = client.get("/soporte").text
@@ -1048,8 +1050,8 @@ def test_interfaz_acerca_y_panel_en_ingles(
         js = (ROOT / "app" / "static" / "js" / "asistente.js").read_text(
             encoding="utf-8"
         )
-        assert 'window.t("js.asistente.no_cobertura")' in js
-        assert 'window.t("js.asistente.estado_error")' in js
+        assert 'window.tSeguro("js.asistente.no_cobertura")' in js
+        assert 'window.tSeguro("js.asistente.estado_error")' in js
         assert "No tengo esa información en la wiki de VIE." not in js
     finally:
         client.cookies.clear()

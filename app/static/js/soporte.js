@@ -9,6 +9,7 @@
   form.noValidate = true;
 
   const MAX_ARCHIVOS = 4;
+  // 2 MB de foto codificados en base64 (~MAX_BYTES_FOTO * 4/3 + margen).
   const MAX_BASE64_HANDOFF = 2796208;
   const PESO_COMPRESION = 5 * 1024 * 1024;
   const LADO_MAXIMO = 1600;
@@ -103,6 +104,7 @@
       avisoHandoff.textContent = mensajes.join(" ");
       avisoHandoff.hidden = false;
     }
+    window.VieHandoff.limpiar();
   }
 
   function crearAdjunto(entrada) {

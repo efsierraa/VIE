@@ -8,6 +8,9 @@
   const MAX_REFERENCIAS = 8;
   const MAX_FOTOS = 3;
   const EXPIRA_MS = 30 * 60 * 1000;
+  // Límites de textarea[name=description] en soporte.html.
+  const MAX_DESCRIPCION = 6000;
+  const MIN_DESCRIPCION = 20;
 
   function recortar(valor, maximo) {
     return typeof valor === "string" ? valor.trim().slice(0, maximo) : "";
@@ -181,7 +184,7 @@
     let total = 0;
     for (const linea of lineas) {
       const separador = lineasFinales.length ? 1 : 0;
-      const restante = 6000 - total - separador;
+      const restante = MAX_DESCRIPCION - total - separador;
       if (restante <= 0) break;
       const parte = linea.length > restante ? linea.slice(0, restante).trimEnd() : linea;
       if (!parte) continue;
@@ -189,12 +192,14 @@
       total += parte.length + separador;
     }
     let descripcion = lineasFinales.join("\n").trim();
-    if (descripcion.length < 20) {
+    if (descripcion.length < MIN_DESCRIPCION) {
       const ayuda = t("soporte.handoff_ayuda");
-      const restante = 6000 - descripcion.length - 1;
+      const restante = MAX_DESCRIPCION - descripcion.length - 1;
       if (restante > 0) {
         const completa = descripcion ? `${descripcion}\n${ayuda}` : ayuda;
-        descripcion = completa.length <= 6000 ? completa : ayuda.slice(0, 6000);
+        descripcion = completa.length <= MAX_DESCRIPCION
+          ? completa
+          : ayuda.slice(0, MAX_DESCRIPCION);
       }
     }
     return {titulo, descripcion};
