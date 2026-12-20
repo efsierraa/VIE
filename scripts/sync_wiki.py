@@ -148,7 +148,18 @@ def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
         except OSError:
             if os.name != "nt":
                 raise
-        with os.fdopen(fd, "w", encoding="utf-8") as archivo:
+    except OSError:
+        os.close(fd)
+        askpass.unlink(missing_ok=True)
+        raise
+    try:
+        archivo = os.fdopen(fd, "w", encoding="utf-8")
+    except OSError:
+        os.close(fd)
+        askpass.unlink(missing_ok=True)
+        raise
+    try:
+        with archivo:
             if token:
                 archivo.write(
                     "#!/bin/sh\n"
@@ -160,10 +171,6 @@ def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
             else:
                 archivo.write("#!/bin/sh\nexit 1\n")
     except OSError:
-        try:
-            os.close(fd)
-        except OSError:
-            pass
         askpass.unlink(missing_ok=True)
         raise
     indices = [
@@ -535,9 +542,9 @@ def main() -> int:
     try:
         _, _, clave = _sin_credenciales(args.remote)
         secreto = secreto or clave
-    except RuntimeError:
-        # Solo se extrae el secreto para sanear mensajes si sync falla después.
-        pass
+    except RuntimeError as exc:
+        print(f"Error: {_sanitize(str(exc), secreto)}", file=sys.stderr)
+        return 1
     try:
         sync(Path(args.source), args.remote, args.branch, args.message, dry_run)
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:

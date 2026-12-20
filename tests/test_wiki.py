@@ -98,11 +98,12 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "python -m pytest --noconftest tests/test_wiki.py -q" in workflow
     assert "dry_run:" in workflow
     assert "VIE_WIKI_DRY_RUN: ${{ inputs.dry_run }}" in workflow
-    assert "if: github.ref != 'refs/heads/main'" in workflow
     assert "x-access-token" not in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
     assert "VIE_WIKI_BRANCH: master" in workflow
-    assert "github.event_name == 'push' || github.event_name == 'workflow_dispatch'" in workflow
+    assert "github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')" in workflow
+    assert "group: wiki-sync-${{ github.ref }}" in workflow
+    assert "cache: pip" not in workflow
     assert "ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.sha }}" in workflow
     assert '"AGENTS.md"' in workflow
     publish_section = workflow.split("Publicar páginas de docs/wiki en la wiki", 1)[1]
@@ -351,7 +352,7 @@ def test_sync_wiki_rechaza_subdirectorios(tmp_path):
     (origen / "Home.md").write_text("# VIE\n", encoding="utf-8")
     (origen / "sub").mkdir()
 
-    r = _publicar(origen, str(tmp_path / "remoto.git"))
+    r = _publicar(origen, (tmp_path / "remoto.git").as_uri())
     assert r.returncode != 0
     assert "subdirectorios" in r.stderr
     assert "sub" in r.stderr
