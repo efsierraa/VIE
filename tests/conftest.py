@@ -45,10 +45,17 @@ for _variable in (
     "VIE_AGENTE_VISION",
     "VIE_WIKI_DIR",
     "VIE_WIKI_REMOTE",
+    "VIE_WIKI_TOKEN",
+    "VIE_WIKI_ALLOW_LOCAL",
     "VIE_WIKI_CACHE_DIR",
     "VIE_WIKI_BRANCH",
 ):
     os.environ[_variable] = ""
+# La suite usa la wiki versionada y permite remotos locales solo en pruebas.
+os.environ["VIE_WIKI_DIR"] = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "wiki"
+)
+os.environ["VIE_WIKI_ALLOW_LOCAL"] = "1"
 
 import pytest
 from fastapi.testclient import TestClient

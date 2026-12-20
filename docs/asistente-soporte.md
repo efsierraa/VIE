@@ -71,7 +71,8 @@ Proveedor por defecto: OpenCode Go con endpoint compatible con OpenAI Chat Compl
 | `VIE_AGENTE_URL` | No | `https://opencode.ai/inference/go/openai/v1` | Base compatible OpenAI; se añade `/chat/completions` si falta. |
 | `VIE_AGENTE_VISION` | No | `0` | `1` solo si el modelo configurado acepta imágenes. Con `0`, las fotos se validan y se devuelven como metadatos para el borrador de Soporte, pero no se envían al modelo y se muestra `aviso_fotos`. |
 | `VIE_WIKI_DIR` | No | vacío | Directorio local de wiki inyectable (pruebas/operación local). |
-| `VIE_WIKI_REMOTE` | No | `https://github.com/efsierraa/VIE.wiki.git` | Remoto Git de la wiki. En producción (`RENDER` o `VIE_ENV=production`) debe ser HTTPS sin credenciales embebidas; `file://` y rutas locales solo se aceptan fuera de producción para pruebas. El clon se ejecuta con un entorno filtrado de variables Git y `GIT_CONFIG_NOSYSTEM=1`. |
+| `VIE_WIKI_REMOTE` | No | `https://github.com/efsierraa/VIE.wiki.git` | Remoto Git de la wiki. Debe ser HTTPS sin credenciales embebidas; `file://`, `http://` y rutas locales solo se aceptan con `VIE_WIKI_ALLOW_LOCAL=1` fuera de producción. El clon se ejecuta con un entorno filtrado de variables Git y `GIT_CONFIG_NOSYSTEM=1`. |
+| `VIE_WIKI_ALLOW_LOCAL` | No | `0` | Solo pruebas/desarrollo: `1` permite remotos `file://`/`http://` y rutas locales absolutas; se ignora en producción (`RENDER` o `VIE_ENV=production`). |
 | `VIE_WIKI_CACHE_DIR` | No | carpeta temporal del sistema | Directorio de la caché del clon de la wiki. |
 | `VIE_WIKI_BRANCH` | No | `master` | Rama de la wiki que se clona/actualiza. |
 

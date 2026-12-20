@@ -624,6 +624,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_WIKI_DIR` | Directorio local de wiki inyectable (pruebas/operación local) | vacío |
 | `VIE_WIKI_REMOTE` | Repositorio Git de la wiki que lee el asistente | `https://github.com/efsierraa/VIE.wiki.git` |
 | `VIE_WIKI_BRANCH` | Rama de la wiki | `master` |
+| `VIE_WIKI_ALLOW_LOCAL` | Solo pruebas/desarrollo: `1` permite remotos `file://`/`http://` y rutas locales fuera de producción | `0` |
 | `VIE_WIKI_CACHE_DIR` | Caché del clon de la wiki | temporal del sistema |
 
 La mensajería se configura desde `/plataforma → Integraciones de mensajes`. Las variables

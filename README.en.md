@@ -295,6 +295,7 @@ Open `http://127.0.0.1:8000`.
 | `VIE_WIKI_DIR` | Injectable local wiki directory (tests/local operation) | empty |
 | `VIE_WIKI_REMOTE` | Git repository of the wiki the assistant reads | `https://github.com/efsierraa/VIE.wiki.git` |
 | `VIE_WIKI_BRANCH` | Wiki branch | `master` |
+| `VIE_WIKI_ALLOW_LOCAL` | Tests/development only: `1` allows `file://`/`http://` remotes and local paths outside production | `0` |
 | `VIE_WIKI_CACHE_DIR` | Cache directory for the wiki clone | system temp |
 
 Messaging is configured from `/plataforma → Message integrations`. The `VIE_SMTP_*` and `VIE_WHATSAPP_*` variables are only imported once at startup if the database does not yet have credentials; the complete guide is in [docs/integraciones.md](docs/integraciones.md). On Render free plans, SMTP ports `25`, `465`, and `587` are blocked.

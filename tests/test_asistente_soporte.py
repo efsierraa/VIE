@@ -841,13 +841,13 @@ def test_wiki_rechaza_esquemas_no_soportados(monkeypatch):
             asistente.obtener_paginas()
 
 
-def test_modelo_sin_cobertura_consume_cupo_y_slug_no_enviado_no_concede_cobertura(client, monkeypatch):
+def test_modelo_con_slug_real_no_enviado_concede_cobertura_y_consume_cupo(client, monkeypatch):
     preguntas = "¿Puede un niño entrar solo a la piscina?"
     resultados = asistente.recuperar(preguntas, _paginas_docs_wiki())
     enviados = {pagina.slug for pagina, _ in resultados}
     existentes = {pagina.slug for pagina in _paginas_docs_wiki()}
     no_enviado = next(slug for slug in sorted(existentes) if slug not in enviados)
-    _mock_modelo(monkeypatch, texto="Respuesta sin respaldo", slugs=[no_enviado])
+    _mock_modelo(monkeypatch, texto="Respuesta con una página real", slugs=[no_enviado])
     login(client, "guarda1")
     r = client.post(
         "/api/asistente/pregunta",
@@ -855,8 +855,8 @@ def test_modelo_sin_cobertura_consume_cupo_y_slug_no_enviado_no_concede_cobertur
     )
     assert r.status_code == 200, r.text
     cuerpo = r.json()
-    assert cuerpo["respuesta"]["sin_cobertura"] is True
-    assert cuerpo["respuesta"]["referencias"] == []
+    assert cuerpo["respuesta"]["sin_cobertura"] is False
+    assert [ref["slug"] for ref in cuerpo["respuesta"]["referencias"]] == [no_enviado]
     assert cuerpo["estado"]["usado"] == 1
 
 

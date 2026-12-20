@@ -466,6 +466,12 @@ def _en_produccion() -> bool:
     ).strip().lower() == "production"
 
 
+def _permite_wiki_local() -> bool:
+    return not _en_produccion() and (
+        os.environ.get("VIE_WIKI_ALLOW_LOCAL") or ""
+    ).strip().lower() in {"1", "true", "yes", "si", "sí", "on"}
+
+
 def _validar_remoto(remoto: str) -> str:
     remoto = (remoto or "").strip()
     if not remoto:
@@ -478,12 +484,16 @@ def _validar_remoto(remoto: str) -> str:
             raise WikiNoDisponible(
                 "La URL de la wiki no puede incluir credenciales embebidas"
             )
-        if _en_produccion() and partes.scheme != "https":
-            raise WikiNoDisponible("El remoto de la wiki debe usar HTTPS")
+        if partes.scheme != "https" and not _permite_wiki_local():
+            raise WikiNoDisponible(
+                "El remoto de la wiki debe usar HTTPS; habilita VIE_WIKI_ALLOW_LOCAL solo en pruebas"
+            )
         if partes.scheme in {"https", "http"} and not partes.hostname:
             raise WikiNoDisponible("El remoto de la wiki no tiene host")
-    elif _en_produccion():
-        raise WikiNoDisponible("El remoto de la wiki debe ser una URL HTTPS")
+    elif not _permite_wiki_local():
+        raise WikiNoDisponible(
+            "El remoto de la wiki debe ser una URL HTTPS; habilita VIE_WIKI_ALLOW_LOCAL solo en pruebas"
+        )
     elif remoto.startswith("ext::"):
         raise WikiNoDisponible("Esquema de remoto no soportado")
     elif not Path(remoto).is_absolute():
@@ -1196,6 +1206,42 @@ def _fila_uso(db: Session, fecha: str) -> AsistenteUsoDiario | None:
     )
 
 
+def estado_publico_seguro(db: Session) -> dict:
+    """Estado para vistas y errores; una falla de BD devuelve el fallback."""
+    try:
+        return estado_publico(db)
+    except Exception as exc:
+        log.warning("asistente_estado_error tipo=%s", type(exc).__name__)
+        try:
+            db.rollback()
+        except Exception as rollback_exc:
+            log.warning(
+                "asistente_estado_rollback_error tipo=%s",
+                type(rollback_exc).__name__,
+            )
+    try:
+        return estado_publico(db)
+    except Exception:
+        return {
+            "fecha_utc": fecha_utc(),
+            "habilitado": None,
+            "modelo_configurado": modelo_configurado(),
+            "limite_diario": None,
+            "usado": None,
+            "restante": None,
+            "cupo_agotado": None,
+            "disponible": False,
+            "motivo": "estado_no_disponible",
+            "max_pregunta": MAX_PREGUNTA,
+            "max_limite_diario": MAX_LIMITE_DIARIO,
+            "max_fotos": MAX_FOTOS,
+            "max_bytes_foto": MAX_BYTES_FOTO,
+            "max_bytes_fotos": MAX_BYTES_FOTOS,
+            "vision_disponible": modelo_soporta_vision(),
+            "wiki_url_base": WIKI_URL_BASE,
+        }
+
+
 def estado_publico(db: Session, config: AsistenteConfig | None = None) -> dict:
     """Estado que consume el diálogo y el panel; nunca incluye la API key."""
     reg = config if config is not None else obtener_config(db, crear=False)
@@ -1456,7 +1502,7 @@ def responder_pregunta(
             modelo=config_modelo["modelo"],
         )
         datos = _extraer_json(contenido)
-        paginas_por_slug = {pagina.slug: pagina for pagina, _ in resultados}
+        paginas_por_slug = {pagina.slug: pagina for pagina in paginas}
         respuesta = validar_respuesta_modelo(
             datos, paginas_por_slug, idioma=idioma_actual
         )

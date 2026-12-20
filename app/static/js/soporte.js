@@ -438,6 +438,7 @@
       form.reset();
       vaciarAdjuntos();
       if (window.VieHandoff) window.VieHandoff.limpiar();
+      delete form.dataset.handoffAplicado;
       if (avisoHandoff) {
         avisoHandoff.hidden = true;
         avisoHandoff.textContent = "";

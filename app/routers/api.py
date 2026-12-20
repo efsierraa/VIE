@@ -4181,38 +4181,7 @@ class AsistenteConfigIn(BaseModel):
 
 def _estado_asistente_seguro(db: Session) -> dict:
     """Estado para errores; ninguna falla de lectura convierte el error en 500."""
-    try:
-        return asistente_soporte.estado_publico(db)
-    except Exception as exc:
-        log.warning("asistente_estado_error tipo=%s", type(exc).__name__)
-        try:
-            db.rollback()
-        except Exception as rollback_exc:
-            log.warning(
-                "asistente_estado_rollback_error tipo=%s",
-                type(rollback_exc).__name__,
-            )
-    try:
-        return asistente_soporte.estado_publico(db)
-    except Exception:
-        return {
-            "fecha_utc": asistente_soporte.fecha_utc(),
-            "habilitado": None,
-            "modelo_configurado": asistente_soporte.modelo_configurado(),
-            "limite_diario": None,
-            "usado": None,
-            "restante": None,
-            "cupo_agotado": None,
-            "disponible": False,
-            "motivo": "estado_no_disponible",
-            "max_pregunta": asistente_soporte.MAX_PREGUNTA,
-            "max_limite_diario": asistente_soporte.MAX_LIMITE_DIARIO,
-            "max_fotos": asistente_soporte.MAX_FOTOS,
-            "max_bytes_foto": asistente_soporte.MAX_BYTES_FOTO,
-            "max_bytes_fotos": asistente_soporte.MAX_BYTES_FOTOS,
-            "vision_disponible": asistente_soporte.modelo_soporta_vision(),
-            "wiki_url_base": asistente_soporte.WIKI_URL_BASE,
-        }
+    return asistente_soporte.estado_publico_seguro(db)
 
 
 def _error_asistente(
@@ -4382,7 +4351,7 @@ def actualizar_asistente(
         return _error_asistente(
             400,
             "configuracion_invalida",
-            i18n.tr(request, "asistente.config_sin_campos"),
+            i18n.tr(request, "asistente.config_campos_requeridos"),
             estado=_estado_asistente_seguro(db),
         )
     if "habilitado" in campos and not isinstance(data.habilitado, bool):

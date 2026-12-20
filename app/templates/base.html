@@ -12,6 +12,8 @@
 </head>
 {% set cfg = configuracion_ubicacion(user if user is defined else none) %}
 <body data-usa-torre="{{ 'true' if cfg.usa_torre else 'false' }}" data-etiqueta-torre="{{ cfg.etiqueta_torre|e }}" data-etiqueta-apartamento="{{ cfg.etiqueta_apartamento|e }}" data-formato-compacto="{{ 'true' if cfg.usa_formato_compacto else 'false' }}" data-max-largo-etiqueta="{{ cfg.max_largo_etiqueta }}">
+{% set ruta_actual = request.url.path.rstrip('/') %}
+{% set muestra_asistente = tabs and ruta_actual not in ('/soporte', '/admin/soporte') %}
 <header class="top">
   <a class="brand" href="/">VIE</a>
   <nav>
@@ -40,8 +42,8 @@
 <main class="wrap">
 {% block content %}{% endblock %}
 </main>
-<footer class="foot">VIE — software libre (MIT) · {% if user and request.url.path.rstrip('/') not in ('/soporte', '/admin/soporte') %}<a href="/soporte">{{ t('base.soporte') }}</a> · {% endif %}<a href="/acerca">{{ t('base.hecho_con_amor') }}<span class="solo-lector"> {{ t('base.colombia') }}</span></a> <img class="bandera" src="/static/bandera-co.svg" alt="" aria-hidden="true" width="30" height="20"></footer>
-{% if tabs and request.url.path.rstrip('/') not in ('/soporte', '/admin/soporte') %}
+<footer class="foot">VIE — software libre (MIT) · {% if user and ruta_actual not in ('/soporte', '/admin/soporte') %}<a href="/soporte">{{ t('base.soporte') }}</a> · {% endif %}<a href="/acerca">{{ t('base.hecho_con_amor') }}<span class="solo-lector"> {{ t('base.colombia') }}</span></a> <img class="bandera" src="/static/bandera-co.svg" alt="" aria-hidden="true" width="30" height="20"></footer>
+{% if muestra_asistente %}
 <div class="menu-flotante">
   <button type="button" id="menu-toggle" class="fab" aria-label="{{ t('base.menu') }}" aria-expanded="false" aria-controls="menu-panel">
     <span class="fab-abrir" aria-hidden="true">☰</span><span class="fab-cerrar" aria-hidden="true">✕</span>
@@ -104,7 +106,7 @@
 <script src="/i18n/{{ idioma|urlencode }}.js?v={{ catalogo_version }}"></script>
 <script src="{{ estatico('/static/app.js') }}"></script>
 <script src="{{ estatico('/static/js/zoom_camara.js') }}"></script>
-{% if request.url.path.rstrip('/') == '/soporte' or (tabs and request.url.path.rstrip('/') not in ('/soporte', '/admin/soporte')) %}
+{% if ruta_actual == '/soporte' or muestra_asistente %}
 <script src="{{ estatico('/static/js/asistente_handoff.js') }}" defer></script>
 {% endif %}
 {% block scripts %}{% endblock %}

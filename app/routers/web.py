@@ -948,7 +948,7 @@ def plataforma_page(
             "integracion": integraciones.contexto_ui(
                 db, base_peticion=str(request.base_url)
             ),
-            "asistente": asistente_soporte.estado_publico(db),
+            "asistente": asistente_soporte.estado_publico_seguro(db),
         },
     )
     if org_valida_query is not None or conjunto_valido_query is not None:

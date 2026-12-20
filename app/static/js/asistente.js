@@ -6,12 +6,12 @@ const dialogoAsistente = document.getElementById("dialogo-asistente");
 const URL_ESTADO_ASISTENTE = "/api/asistente/estado";
 const URL_PREGUNTA_ASISTENTE = "/api/asistente/pregunta";
 const CABECERAS_JSON = {"Content-Type": "application/json"};
-const TEXTO_SIN_COBERTURA = window.t("js.asistente.no_cobertura");
-const TEXTO_NO_DISPONIBLE = window.t("js.asistente.no_disponible");
-const TEXTO_DESACTIVADO = window.t("js.asistente.desactivado");
-const TEXTO_CUPO_AGOTADO = window.t("js.asistente.cupo_agotado");
-const TEXTO_AYUDA_SOPORTE = window.t("js.asistente.ayuda_soporte");
-const AVISO_RED_ASISTENTE = window.t("app.sin_conexion");
+let TEXTO_SIN_COBERTURA = "";
+let TEXTO_NO_DISPONIBLE = "";
+let TEXTO_DESACTIVADO = "";
+let TEXTO_CUPO_AGOTADO = "";
+let TEXTO_AYUDA_SOPORTE = "";
+let AVISO_RED_ASISTENTE = "";
 
 function esPantallaTactil() {
   return Boolean(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
@@ -107,6 +107,7 @@ function configurarAsistente(dialogo) {
   let maxBytesFotos = 0;
   let visionDisponible = false;
   let generacionEstado = 0;
+  let agregandoFotos = false;
   let fotosSeleccionadas = [];
   let ultimasFotos = [];
   let ultimaPregunta = "";
@@ -185,7 +186,7 @@ function configurarAsistente(dialogo) {
     }
     ayudaFotos.textContent = window.t("asistente.fotos_ayuda", {
       max: maxFotos,
-      mb: formatoMb(maxBytesFoto)
+      max_mb: formatoMb(maxBytesFoto)
     });
     if (avisoFotos) avisoFotos.hidden = visionDisponible;
   }
@@ -245,9 +246,11 @@ function configurarAsistente(dialogo) {
 
   async function agregarFotos(archivos) {
     if (!archivos || !archivos.length) return;
-    if (!maxFotos || !maxBytesFoto) return;
+    if (agregandoFotos || !maxFotos || !maxBytesFoto) return;
+    agregandoFotos = true;
     mostrarEstadoFotos("");
     const tipos = new Set(["image/jpeg", "image/png", "image/webp"]);
+    try {
     for (const archivo of archivos) {
       if (fotosSeleccionadas.length >= maxFotos) {
         mostrarEstadoFotos(window.t("asistente.fotos_maximo", {max: maxFotos}));
@@ -287,6 +290,9 @@ function configurarAsistente(dialogo) {
       } catch {
         mostrarEstadoFotos(window.t("asistente.fotos_invalida"));
       }
+    }
+    } finally {
+      agregandoFotos = false;
     }
   }
 
@@ -559,7 +565,18 @@ function configurarAsistente(dialogo) {
     });
   }
 
+  function asegurarTextos() {
+    if (TEXTO_SIN_COBERTURA) return;
+    TEXTO_SIN_COBERTURA = window.t("js.asistente.no_cobertura");
+    TEXTO_NO_DISPONIBLE = window.t("js.asistente.no_disponible");
+    TEXTO_DESACTIVADO = window.t("js.asistente.desactivado");
+    TEXTO_CUPO_AGOTADO = window.t("js.asistente.cupo_agotado");
+    TEXTO_AYUDA_SOPORTE = window.t("js.asistente.ayuda_soporte");
+    AVISO_RED_ASISTENTE = window.t("app.sin_conexion");
+  }
+
   function abrir() {
+    asegurarTextos();
     if (typeof cerrarMenuFlotante === "function") cerrarMenuFlotante();
     if (!dialogo.open) dialogo.showModal();
     enfocarCierre();
@@ -638,6 +655,7 @@ function configurarAsistente(dialogo) {
     dialogo.dataset.enviando = "1";
     form.setAttribute("aria-busy", "true");
     enviar.disabled = true;
+    crearMensaje(lista, "usuario", pregunta);
     let respuesta;
     try {
       respuesta = await fetch(URL_PREGUNTA_ASISTENTE, {
@@ -682,7 +700,6 @@ function configurarAsistente(dialogo) {
       mostrarErrorTemporal(window.t("js.asistente.respuesta_incompleta"));
       return;
     }
-    crearMensaje(lista, "usuario", pregunta);
     ultimaRespuesta = typeof respuestaObj.texto === "string" ? respuestaObj.texto.trim() : "";
     ultimasReferencias = Array.isArray(respuestaObj.referencias) ? respuestaObj.referencias : [];
     ultimoAviso = "";
