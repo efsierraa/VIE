@@ -383,6 +383,7 @@ function ocultarIndicadorCamara(visor) {
   if (elementos.indicador) elementos.indicador.classList.add("hidden");
   aplicarEstadoIndicadorCamara(elementos, "inactivo");
   if (elementos.texto) elementos.texto.textContent = "";
+  if (typeof visor === "string") cacheIndicadorCamara.delete(visor);
 }
 
 function actualizarIndicadorCamaraResultado(visor, resultado) {
@@ -397,15 +398,22 @@ function validadorTextoLibre() {
     : null;
 }
 
-async function soportaQrNativo() {
-  if (typeof BarcodeDetector !== "function") return false;
-  try {
-    const formatos = await BarcodeDetector.getSupportedFormats();
-    return Array.isArray(formatos) && formatos.includes("qr_code");
-  } catch (err) {
-    console.error("formatos de BarcodeDetector:", err);
-    return false;
+let promesaSoporteQrNativo = null;
+
+function soportaQrNativo() {
+  if (!promesaSoporteQrNativo) {
+    promesaSoporteQrNativo = (async () => {
+      if (typeof BarcodeDetector !== "function") return false;
+      try {
+        const formatos = await BarcodeDetector.getSupportedFormats();
+        return Array.isArray(formatos) && formatos.includes("qr_code");
+      } catch (err) {
+        console.error("formatos de BarcodeDetector:", err);
+        return false;
+      }
+    })();
   }
+  return promesaSoporteQrNativo;
 }
 
 // El código corto generado tiene 6 caracteres; el código de barras añade
@@ -791,12 +799,14 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
   let pausaPendiente = false;
   let ultimaLectura = null;
   let ultimaLecturaMs = 0;
+  // Devuelve true si la entrega se inició (aunque alEscanear sea async) y false
+  // si se ignoró por cierre, pausa, vacío o duplicado dentro del dedupe.
   function entregarLectura(texto) {
     if (detenido || pausaPendiente) return false;
     const limpio = String(texto || "").trim();
     if (!limpio) return false;
     const ahora = Date.now();
-    if (limpio === ultimaLectura && ahora - ultimaLecturaMs < DEDUPE_LECTURA_MS) return true;
+    if (limpio === ultimaLectura && ahora - ultimaLecturaMs < DEDUPE_LECTURA_MS) return false;
     ultimaLectura = limpio;
     ultimaLecturaMs = ahora;
     const retorno = alEscanear(limpio);
@@ -884,11 +894,17 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
     },
   };
   async function prepararLecturaCamara(video) {
-    aplicarControlesCamaraDeVideo(video);
-    activarZoomCamara(visor);
+    try {
+      aplicarControlesCamaraDeVideo(video);
+      activarZoomCamara(visor);
+    } catch (err) {
+      console.error("preparar controles de cámara:", err);
+    }
     fijarIndicadorCamara(visor, "rojo");
     return crearDetectorCodigo([...formatosBarrasDetector(), "qr_code"]);
   }
+  // Lanza si no se puede crear el lector. La rama directa propaga el error para
+  // abortar el arranque; la rama html5-qrcode lo captura y conserva su lector QR.
   function iniciarBucleCamara(video, detector) {
     bucle = crearBucleLectorBarras(video, {
       detector,
@@ -958,6 +974,7 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
         return { escaner: null, aviso: "" };
       }
       if (!detector && qrRequerido) aviso = AVISO_QR_PARCIAL;
+      // EscaneoBarras.crearLector acepta detector null y sigue con su lector Code128.
       // La rama directa no tiene un motor QR independiente: si el bucle no se
       // crea, se aborta el arranque para avisar al llamador en lugar de dejar la
       // cámara abierta sin lector. La rama html5 puede seguir solo con su QR.

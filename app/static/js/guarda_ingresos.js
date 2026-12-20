@@ -37,9 +37,10 @@ const botonModoSalida = document.getElementById("mode-salida");
 if (botonModoEntrada) botonModoEntrada.onclick = () => setMode("entrada");
 if (botonModoSalida) botonModoSalida.onclick = () => setMode("salida");
 
-async function detenerCamaraVisitante() {
+async function detenerCamaraVisitante(aviso = "") {
   if (!scanner) {
     reiniciarEstadoCamara();
+    if (aviso) mostrarAvisoCamara(aviso);
     return;
   }
   const detector = scanner;
@@ -50,6 +51,7 @@ async function detenerCamaraVisitante() {
   } catch (err) {
     console.error("cerrar escáner:", err);
   }
+  if (aviso) mostrarAvisoCamara(aviso);
 }
 
 async function procesarLecturaLectorUsb(texto) {
@@ -173,13 +175,13 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         finally { if (scanner === lector) procesandoCamara = false; }
       }, MS_REINTENTO_CAMARA);
     };
+    // Depende de porteria.js (cargado antes en guarda.html): TEXTO_ERROR_* y
+    // crearManejadorErroresEscaneo.
     const reporteErrores = crearManejadorErroresEscaneo({
       etiqueta: "ingresos",
       alErrorResultado: () => mostrarAvisoCamara(TEXTO_ERROR_ESCANEO_MANUAL),
       alSuperarLimite: () => {
-        Promise.resolve(detenerCamaraVisitante()).finally(() => {
-          if (!scanner) mostrarAvisoCamara(TEXTO_ERROR_ESCANEO_MANUAL);
-        });
+        void detenerCamaraVisitante(TEXTO_ERROR_ESCANEO_MANUAL);
       },
     });
     const inicio = await iniciarEscanerAmbos(
@@ -192,7 +194,15 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         alError: reporteErrores.alError,
       }
     );
-    if (!scanner) return;  // un acierto pudo cerrarla antes de que start() resolviera
+    if (!inicio || !inicio.escaner || !scanner) {
+      const fallido = scanner;
+      scanner = null;
+      reiniciarEstadoCamara();
+      try {
+        await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
+      } catch (cerrarErr) { console.error("cerrar escáner:", cerrarErr); }
+      return;
+    }
     if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
     document.getElementById("btn-cam").disabled = true;
     document.getElementById("btn-cam").setAttribute("aria-expanded", "true");

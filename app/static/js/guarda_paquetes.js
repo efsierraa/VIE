@@ -234,9 +234,9 @@ function guiaEscaneadaValida(texto) {
   const valor = String(texto ?? "");
   if (valor.length > 120) return false;
   const normalizada = normalizarGuia(valor);
-  // El campo manual y el servidor admiten guías de 1 a 40 caracteres tras
-  // normalizar; el patrón genérico de 6 a 40 no aplica a guías de transportadora cortas.
-  return normalizada.length >= 1 && normalizada.length <= MAX_GUIA;
+  // Mínimo 6 para no aceptar lecturas parciales o ruido; si la etiqueta real es
+  // más corta, el campo manual y el servidor admiten desde 1 carácter.
+  return normalizada.length >= 6 && normalizada.length <= MAX_GUIA;
 }
 
 // El submit es la acción manual y el fallback de teclado; mientras el panel
@@ -423,6 +423,7 @@ async function iniciarCamaraGuia() {
     ocultarAvisoGuia();
     ocultarAvisoCamara();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      limpiarControlesGuia();
       mostrarAvisoGuia("La cámara requiere HTTPS o localhost. Digita el número de guía.");
       return;
     }
@@ -763,12 +764,15 @@ let procesandoCamaraPkg = false;
 let reintentoCamaraPkg = null;
 let tokenFallidoPkg = null;
 
-async function detenerCamaraPkg() {
+async function detenerCamaraPkg(aviso = "") {
   clearTimeout(reintentoCamaraPkg);
   reintentoCamaraPkg = null;
   procesandoCamaraPkg = false;
   tokenFallidoPkg = null;
-  if (!escanerPkg) return;
+  if (!escanerPkg) {
+    if (aviso) mostrarAvisoCamara(aviso);
+    return;
+  }
   const detector = escanerPkg;
   escanerPkg = null;
   try {
@@ -776,6 +780,7 @@ async function detenerCamaraPkg() {
   } catch (err) {
     console.error("cerrar escáner:", err);
   }
+  if (aviso) mostrarAvisoCamara(aviso);
 }
 
 document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
@@ -825,9 +830,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       etiqueta: "paquete",
       alErrorResultado: () => mostrarAvisoCamara(TEXTO_ERROR_ESCANEO_PAQUETE),
       alSuperarLimite: () => {
-        Promise.resolve(detenerCamaraPkg()).finally(() => {
-          if (!escanerPkg) mostrarAvisoCamara(TEXTO_ERROR_ESCANEO_PAQUETE);
-        });
+        void detenerCamaraPkg(TEXTO_ERROR_ESCANEO_PAQUETE);
       },
     });
     const inicio = await iniciarEscanerAmbos(
@@ -840,7 +843,16 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
         alError: reporteErroresPkg.alError,
       }
     );
-    if (!escanerPkg) return;  // un acierto pudo cerrarla antes de que start() resolviera
+    if (!inicio || !inicio.escaner || !escanerPkg) {
+      const fallido = escanerPkg;
+      escanerPkg = null;
+      procesandoCamaraPkg = false;
+      tokenFallidoPkg = null;
+      try {
+        await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
+      } catch (cerrarErr) { console.error("cerrar escáner:", cerrarErr); }
+      return;
+    }
     if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
     document.getElementById("btn-cam-pkg").disabled = true;
     document.getElementById("btn-cam-pkg").setAttribute("aria-expanded", "true");

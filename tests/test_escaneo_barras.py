@@ -938,6 +938,15 @@ def test_paginas_de_porteria_usan_el_mismo_semaforo_de_foco(client):
     assert 'id="indicador-reader"' in guarda
     assert 'id="indicador-reader-texto"' in guarda
     assert 'id="vista-camara-reader"' in guarda
+    import html
+    import re
+    ayuda = re.search(
+        r'<p[^>]*id="pkg-guia-ayuda"[^>]*data-texto-ayuda="([^"]*)"[^>]*>(.*?)</p>',
+        paquetes,
+        re.S,
+    )
+    assert ayuda is not None
+    assert html.unescape(ayuda.group(1)) == html.unescape(ayuda.group(2).strip())
     porteria = open("app/static/js/porteria.js", encoding="utf-8").read()
     for texto in (
         "TEXTOS_INDICADOR_CAMARA",

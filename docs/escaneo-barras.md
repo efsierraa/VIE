@@ -274,7 +274,8 @@ Para cada línea candidata y cada pasada:
    programación dinámica sobre el checksum módulo `103` elige la secuencia de menor costo.
    Se admiten hasta `128` símbolos para códigos que llevan un pase firmado completo.
 6. **Texto aceptado.** El lector de guías valida con `guiaEscaneadaValida()`: normaliza
-   como el campo de guía y acepta de `1` a `40` caracteres `A-Z`, `0-9` o guion. Los
+   como el campo de guía y acepta de `6` a `40` caracteres `A-Z`, `0-9` o guion para no
+   aceptar lecturas parciales o ruido; si una etiqueta real es más corta, se digita. Los
    visores de pases y paquetes pasan un validador de texto imprimible
    (`textoLibreValido`, entre `6` y `400` caracteres imprimibles) porque el código puede ser el token
    firmado del QR o un código corto con timestamp; el servidor valida la firma o el
@@ -418,9 +419,9 @@ lector.liberar();
   desenfoque de `2,6 px` sobre un módulo de `4,1 px` y barrido horizontal de `9 px`; en
   ambos la etiqueta conserva su tamaño pero el patrón de barras ya no se distingue.
 - El lector de guías acepta textos que, normalizados como el campo de guía, quedan entre
-  `1` y `40` caracteres `A-Z`, `0-9` o guion. Los visores de pases y entregas aceptan
-  texto imprimible de `6` a `400` caracteres. Un QR o código de barras con otro contenido
-  no se escribe en el campo de guía.
+  `6` y `40` caracteres `A-Z`, `0-9` o guion; el campo manual y el servidor admiten desde
+  `1` carácter. Los visores de pases y entregas aceptan texto imprimible de `6` a `400`
+  caracteres. Un QR o código de barras con otro contenido no se escribe en el campo de guía.
 - Un código de barras de pase firmado ocupa muchas más barras que una guía (`~70`
   caracteres); necesita que el módulo mida al menos ~`2 px` en el cuadro. Si se ve muy
   pequeño o borroso, el modo QR es más tolerante.
