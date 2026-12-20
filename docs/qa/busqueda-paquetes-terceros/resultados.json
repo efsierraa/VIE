@@ -1,0 +1,130 @@
+{
+  "antes": {
+    "por_nombre": {
+      "texto": "Tercero Demo · Caja Amazon farmacia",
+      "cantidad": 1,
+      "botones": [
+        "Tercero Demo · Caja Amazon farmacia"
+      ],
+      "overflow": 0,
+      "alto_min": 44,
+      "miniaturas": 0
+    },
+    "por_codigo": {
+      "texto": "Sin paquetes de no registrados que coincidan.",
+      "cantidad": 0,
+      "botones": [],
+      "overflow": -15,
+      "alto_min": 0,
+      "miniaturas": 0
+    },
+    "por_destino": {
+      "texto": "Sin paquetes de no registrados que coincidan.",
+      "cantidad": 0,
+      "botones": [],
+      "overflow": -15,
+      "alto_min": 0,
+      "miniaturas": 0
+    },
+    "por_guia": {
+      "texto": "Sin paquetes de no registrados que coincidan.",
+      "cantidad": 0,
+      "botones": [],
+      "overflow": -15,
+      "alto_min": 0,
+      "miniaturas": 0
+    },
+    "por_celular": {
+      "texto": "Sin paquetes de no registrados que coincidan.",
+      "cantidad": 0,
+      "botones": [],
+      "overflow": -15,
+      "alto_min": 0,
+      "miniaturas": 0
+    },
+    "por_descripcion": {
+      "texto": "Sin paquetes de no registrados que coincidan.",
+      "cantidad": 0,
+      "botones": [],
+      "overflow": -15,
+      "alto_min": 0,
+      "miniaturas": 0
+    },
+    "ficha": {
+      "texto": "Nombres: Tercero · Apellidos: DemoCaja Amazon farmaciaDocumento de quien reclamaTipo de documentoCédula de ciudadaníaCédula de extranjeríaPasaporteNúmeroEscanear código de la cédulaDigitar númeroTomar foto del documentoQuitar fotoVer foto de soporte guardadaSin código legible: toma una foto del documento. Se guarda cifrada 12 meses y solo la ven guarda y administración.Método recomendado. Escanea el reverso de la cédula: la cédula amarilla trae el número y los nombres; la cédula digital pide escribir el número y guarda el código como evidencia. Si no lee, usa «Digitar número».Escribe el número",
+      "overflow": 0,
+      "foco_numero": true,
+      "codigo": false
+    },
+    "errores_consola": []
+  },
+  "despues": {
+    "por_codigo": {
+      "texto": "1 paquete encontrado.K7M2PATercero DemoTorre 4 · Apartamento 1005 · Guía: GUIA-DEMO-001 · Celular: 311 222 3344 · Recibido: 19/12, 20:20Caja Amazon farmacia",
+      "cantidad": 1,
+      "botones": [
+        "K7M2PATercero DemoTorre 4 · Apartamento 1005 · Guía: GUIA-DEMO-001 · Celular: 311 222 3344 · Recibido: 19/12, 20:20Caja Amazon farmacia"
+      ],
+      "overflow": -15,
+      "alto_min": 71.375,
+      "miniaturas": 1
+    },
+    "por_nombre": {
+      "texto": "1 paquete encontrado.K7M2PATercero DemoTorre 4 · Apartamento 1005 · Guía: GUIA-DEMO-001 · Celular: 311 222 3344 · Recibido: 19/12, 20:20Caja Amazon farmacia",
+      "cantidad": 1,
+      "botones": [
+        "K7M2PATercero DemoTorre 4 · Apartamento 1005 · Guía: GUIA-DEMO-001 · Celular: 311 222 3344 · Recibido: 19/12, 20:20Caja Amazon farmacia"
+      ],
+      "overflow": 0,
+      "alto_min": 101.375,
+      "miniaturas": 1
+    },
+    "por_destino": {
+      "texto": "1 paquete encontrado.K7M2PATercero DemoTorre 4 · Apartamento 1005 · Guía: GUIA-DEMO-001 · Celular: 311 222 3344 · Recibido: 19/12, 20:20Caja Amazon farmacia",
+      "cantidad": 1,
+      "botones": [
+        "K7M2PATercero DemoTorre 4 · Apartamento 1005 · Guía: GUIA-DEMO-001 · Celular: 311 222 3344 · Recibido: 19/12, 20:20Caja Amazon farmacia"
+      ],
+      "overflow": 0,
+      "alto_min": 101.375,
+      "miniaturas": 1
+    },
+    "por_guia": {
+      "texto": "1 paquete encontrado.K7M2PATercero DemoTorre 4 · Apartamento 1005 · Guía: GUIA-DEMO-001 · Celular: 311 222 3344 · Recibido: 19/12, 20:20Caja Amazon farmacia",
+      "cantidad": 1,
+      "botones": [
+        "K7M2PATercero DemoTorre 4 · Apartamento 1005 · Guía: GUIA-DEMO-001 · Celular: 311 222 3344 · Recibido: 19/12, 20:20Caja Amazon farmacia"
+      ],
+      "overflow": 0,
+      "alto_min": 101.375,
+      "miniaturas": 1
+    },
+    "por_celular": {
+      "texto": "1 paquete encontrado.H4B9QXAna María GómezTorre 7 · Apartamento 702 · Guía: ENV-88231 · Celular: 300 555 1122 · Recibido: 19/12, 18:10Documentos notaría",
+      "cantidad": 1,
+      "botones": [
+        "H4B9QXAna María GómezTorre 7 · Apartamento 702 · Guía: ENV-88231 · Celular: 300 555 1122 · Recibido: 19/12, 18:10Documentos notaría"
+      ],
+      "overflow": 0,
+      "alto_min": 101.375,
+      "miniaturas": 1
+    },
+    "por_descripcion": {
+      "texto": "1 paquete encontrado.K7M2PATercero DemoTorre 4 · Apartamento 1005 · Guía: GUIA-DEMO-001 · Celular: 311 222 3344 · Recibido: 19/12, 20:20Caja Amazon farmacia",
+      "cantidad": 1,
+      "botones": [
+        "K7M2PATercero DemoTorre 4 · Apartamento 1005 · Guía: GUIA-DEMO-001 · Celular: 311 222 3344 · Recibido: 19/12, 20:20Caja Amazon farmacia"
+      ],
+      "overflow": 0,
+      "alto_min": 101.375,
+      "miniaturas": 1
+    },
+    "ficha": {
+      "texto": "K7M2PA No registradoNombres: Tercero · Apellidos: DemoTorre 4 · Apartamento 1005Caja Amazon farmaciaGuía: GUIA-DEMO-001 · Celular: 311 222 3344 · Recibido: 19/12, 20:20Documento de quien reclamaTipo de documentoCédula de ciudadaníaCédula de extranjeríaPasaporteNúmeroEscanear código de la cédulaDigitar númeroTomar foto del documentoQuitar fotoVer foto de soporte guardadaSin código legible: toma una foto del documento. Se guarda cifrada 12 meses y solo la ven guarda y administración.Método recomendado. Escanea el reverso de la cédula: la cédula amarilla trae el número y los nombres; la cédula di",
+      "overflow": 0,
+      "foco_numero": true,
+      "codigo": true
+    },
+    "errores_consola": []
+  }
+}

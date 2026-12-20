@@ -272,7 +272,7 @@ métodos permiten entregar, pero son alternativas y no exoneran igual:
 |---|---|---|
 | QR firmado de residente registrado | `qr` | Entrega segura; exonera al celador |
 | Código corto | Alternativa · código | No prueba que el residente presentó su QR |
-| Búsqueda de no registrado por nombre y documento | `busqueda` | El documento (CC, CE o pasaporte) es obligatorio; el QR solo identifica el paquete |
+| Búsqueda de no registrado por código, nombre, destino, guía, celular o descripción, y documento | `busqueda` | El documento (CC, CE o pasaporte) es obligatorio; el QR solo identifica el paquete |
 | QR de un paquete registrado manualmente | Alternativa | No exonera igual |
 
 Portería, historial y la vista del residente muestran el método junto al estado con los
@@ -299,10 +299,13 @@ residente nuevo—, el guarda marca **"El destinatario NO está registrado"**:
    texto por WhatsApp; la imagen lleva el código impreso. También puedes reenviarlo con
    **Ver QR** desde la lista de pendientes.
 3. Al reclamar, la persona presenta **su QR y su documento de identidad**. El guarda
-   escanea —o digita el código o busca por nombre—, coteja el nombre con el documento,
-   **recibe el documento por su código** (PDF417 de la cédula amarilla, o QR de la cédula
-   digital o de extranjería como firma) o **digita el número** como alternativa, y confirma
-   en **Entrega sin QR**. Ese QR es una alternativa: no exonera al celador.
+   escanea el QR o el código del paquete, o lo busca en **Entregar paquete** por **código
+   corto** (búsqueda principal), nombre del destinatario, torre y apartamento, número de
+   guía, celular o descripción; cada resultado muestra el código, el nombre, el destino y
+   los demás datos del paquete. Luego coteja el nombre con el documento, **recibe el
+   documento por su código** (PDF417 de la cédula amarilla, o QR de la cédula digital o
+   de extranjería como firma) o **digita el número** como alternativa, y confirma en
+   **Entrega sin QR**. Ese QR es una alternativa: no exonera al celador.
 4. Administración recibe la **alerta** de "paquetes sin residente" en el dashboard, registra
    al residente en "Nueva cuenta" y pulsa **Asignar a residente**. El paquete gana dueño y
    el residente lo ve en su app.

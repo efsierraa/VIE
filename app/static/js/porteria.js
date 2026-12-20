@@ -1888,19 +1888,31 @@ function confirmarEntrega(box, texto, uuid) {
 }
 
 function renderPaquete(j, box, token) {
+  const p = j.package || {};
+  const foto = p.photo_data_uri
+    ? '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete" aria-label="Ampliar foto del paquete">' +
+      '<img src="' + esc(p.photo_data_uri) + '" class="pkg-preview" alt="">' +
+      '</button>'
+    : '<p class="hint">Sin foto del paquete.</p>';
+  const codigo = p.short_code
+    ? '<p class="pkg-datos pkg-datos-codigo"><span class="mono">' + esc(p.short_code) + '</span>' +
+      (p.numero_guia ? ' · Guía: ' + esc(p.numero_guia) : '') + '</p>'
+    : (p.numero_guia ? '<p class="pkg-datos pkg-datos-codigo">Guía: ' + esc(p.numero_guia) + '</p>' : '');
+  const recibido = formatearFechaHora(p.created_at);
+  const residente = j.residente || {};
   box.innerHTML =
-    '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete" aria-label="Ampliar foto del paquete">' +
-    '<img src="' + esc(j.package.photo_data_uri) + '" class="pkg-preview" alt="">' +
-    '</button>' +
-    '<p><strong>' + esc(j.residente.nombre) + '</strong> · Torre ' + esc(j.residente.tower) + ' · ' + esc(j.residente.apartment) +
-    (j.package.description ? '<br>' + esc(j.package.description) : '') + '</p>' +
+    codigo +
+    '<p class="pkg-datos"><strong>' + esc(residente.nombre) + '</strong> · Torre ' + esc(residente.tower) + ' · ' + esc(residente.apartment) +
+    (p.description ? '<br>' + esc(p.description) : '') + '</p>' +
+    (recibido ? '<p class="pkg-datos pkg-datos-meta">Recibido: ' + esc(recibido) + '</p>' : '') +
+    foto +
     (token ? '<p class="hint">Reclamo verificado por QR: queda como evidencia de la entrega.</p>' : '') +
     '<button id="btn-entregar" type="button">Marcar entregado</button>';
   enlazarEntregar(
-    j.package.uuid,
+    p.uuid,
     box,
     "Paquete entregado. El residente debe confirmar en su app.",
-    "¿Confirmas que entregaste el paquete a " + j.residente.nombre + " (Torre " + j.residente.tower + " · " + j.residente.apartment + ")?",
+    "¿Confirmas que entregaste el paquete a " + residente.nombre + " (Torre " + residente.tower + " · " + residente.apartment + ")?",
     token
   );
 }
@@ -1931,12 +1943,29 @@ function renderTercero(p, box, token) {
   const quien = p.tercero_nombres
     ? 'Nombres: ' + esc(p.tercero_nombres) + ' · <strong>Apellidos: ' + esc(p.tercero_apellidos) + '</strong>'
     : '<strong>' + esc(p.nombre_tercero) + '</strong>';
+  const foto = p.photo_data_uri
+    ? '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete" aria-label="Ampliar foto del paquete">' +
+      '<img src="' + esc(p.photo_data_uri) + '" class="pkg-preview" alt="">' +
+      '</button>'
+    : '<p class="hint">Sin foto del paquete.</p>';
+  const codigo = p.short_code
+    ? '<p class="pkg-datos pkg-datos-codigo"><span class="mono">' + esc(p.short_code) + '</span> <span class="chip manual">No registrado</span></p>'
+    : '';
+  const destino = (p.tower || p.apartment)
+    ? '<br>Torre ' + esc(p.tower || "?") + ' · Apartamento ' + esc(p.apartment || "?")
+    : '';
+  const meta = [];
+  if (p.numero_guia) meta.push('Guía: ' + esc(p.numero_guia));
+  if (p.tercero_celular) meta.push('Celular: ' + esc(p.tercero_celular));
+  const recibido = formatearFechaHora(p.created_at);
+  if (recibido) meta.push('Recibido: ' + esc(recibido));
+  const metaHtml = meta.length
+    ? '<p class="pkg-datos pkg-datos-meta">' + meta.join(' · ') + '</p>'
+    : '';
   box.innerHTML =
-    '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete" aria-label="Ampliar foto del paquete">' +
-    '<img src="' + esc(p.photo_data_uri) + '" class="pkg-preview" alt="">' +
-    '</button>' +
-    '<p>' + quien +
-    (p.description ? '<br>' + esc(p.description) : '') + '</p>' +
+    codigo +
+    '<p class="pkg-datos">' + quien + destino +
+    (p.description ? '<br>' + esc(p.description) : '') + '</p>' + metaHtml + foto +
     (token ? '<p class="hint">QR de paquete registrado manualmente: alternativa, no entrega segura. Coteja el documento.</p>' : '') +
     '<div data-id-tercero></div>' +
     '<button id="btn-entregar" type="button">Marcar entregado</button>';
