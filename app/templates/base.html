@@ -12,6 +12,9 @@
 </head>
 {% set cfg = configuracion_ubicacion(user if user is defined else none) %}
 <body data-usa-torre="{{ 'true' if cfg.usa_torre else 'false' }}" data-etiqueta-torre="{{ cfg.etiqueta_torre|e }}" data-etiqueta-apartamento="{{ cfg.etiqueta_apartamento|e }}" data-formato-compacto="{{ 'true' if cfg.usa_formato_compacto else 'false' }}" data-max-largo-etiqueta="{{ cfg.max_largo_etiqueta }}">
+{% set ruta_actual = request.url.path.rstrip('/') %}
+{% set muestra_asistente = tabs and ruta_actual not in ('/soporte', '/admin/soporte') %}
+{% set carga_handoff = ruta_actual == '/soporte' or muestra_asistente %}
 <header class="top">
   <a class="brand" href="/">VIE</a>
   <nav>
@@ -46,8 +49,8 @@
 <main class="wrap">
 {% block content %}{% endblock %}
 </main>
-<footer class="foot">VIE — software libre (MIT) · {% if user and request.url.path.rstrip('/') not in ('/soporte', '/admin/soporte') %}<a href="/soporte">{{ t('base.soporte') }}</a> · {% endif %}<a href="/acerca">{{ t('base.hecho_con_amor') }}<span class="solo-lector"> {{ t('base.colombia') }}</span></a> <img class="bandera" src="/static/bandera-co.svg" alt="" aria-hidden="true" width="30" height="20"></footer>
-{% if tabs and request.url.path.rstrip('/') not in ('/soporte', '/admin/soporte') %}
+<footer class="foot">VIE — software libre (MIT) · {% if user and ruta_actual not in ('/soporte', '/admin/soporte') %}<a href="/soporte">{{ t('base.soporte') }}</a> · {% endif %}<a href="/acerca">{{ t('base.hecho_con_amor') }}<span class="solo-lector"> {{ t('base.colombia') }}</span></a> <img class="bandera" src="/static/bandera-co.svg" alt="" aria-hidden="true" width="30" height="20"></footer>
+{% if muestra_asistente %}
 <div class="menu-flotante">
   <button type="button" id="menu-toggle" class="fab" aria-label="{{ t('base.menu') }}" aria-expanded="false" aria-controls="menu-panel">
     <span class="fab-abrir" aria-hidden="true">☰</span><span class="fab-cerrar" aria-hidden="true">✕</span>
@@ -57,9 +60,48 @@
     <a href="{{ tab.url }}" class="{{ 'activa' if tab.activa else '' }}"{% if tab.activa %} aria-current="page"{% endif %}>{{ tab.nombre }}</a>
     {% endfor %}
     {% block menu_extra %}{% endblock %}
+    <button type="button" class="menu-accion" aria-haspopup="dialog" aria-controls="dialogo-asistente">{{ t('asistente.menu_boton') }}</button>
     <a href="/acerca">{{ t('base.acerca_de') }}</a>
   </nav>
 </div>
+<dialog id="dialogo-asistente" class="dialogo-asistente" aria-labelledby="asistente-titulo" aria-describedby="asistente-ayuda">
+  <div class="dialogo-asistente-cabecera">
+    <h2 id="asistente-titulo">{{ t('asistente.titulo') }}</h2>
+    <button type="button" class="cerrar-tarjeta" id="asistente-cerrar-x" aria-label="{{ t('comun.cerrar') }}">✕</button>
+  </div>
+  <div class="dialogo-asistente-cuerpo">
+    <p id="asistente-ayuda" class="hint">{{ t('asistente.ayuda') }}</p>
+    <p id="asistente-estado" class="alert alerta" role="status" aria-live="polite" hidden></p>
+    <div id="asistente-mensajes" class="dialogo-asistente-mensajes" role="log" aria-live="polite" aria-relevant="additions"></div>
+    <p id="asistente-error" class="alert error" role="alert" hidden></p>
+  </div>
+  <div class="dialogo-asistente-pie">
+    <form id="asistente-form" class="dialogo-asistente-form" hidden>
+      <label for="asistente-pregunta">{{ t('asistente.pregunta_label') }}</label>
+      <div class="dialogo-asistente-voz">
+        <button type="button" id="asistente-voz" class="button secundario" aria-pressed="false" aria-label="{{ t('asistente.voz_activar') }}" title="{{ t('asistente.voz_activar') }}">{{ t('asistente.voz_activar') }}</button>
+        <span id="asistente-voz-estado" class="hint" role="status" aria-live="polite" hidden></span>
+      </div>
+      <div class="dialogo-asistente-envio">
+        <textarea id="asistente-pregunta" name="pregunta" rows="2" enterkeyhint="send" placeholder="{{ t('asistente.pregunta_placeholder') }}"></textarea>
+        <button type="submit" id="asistente-enviar">{{ t('asistente.enviar') }}</button>
+      </div>
+      <div class="dialogo-asistente-fotos">
+        <input id="asistente-fotos" class="solo-lector" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="asistente-fotos-ayuda asistente-fotos-aviso">
+        <label class="button secundario" for="asistente-fotos">{{ t('asistente.fotos_adjuntar') }}</label>
+        <span id="asistente-fotos-estado" class="hint" role="status" aria-live="polite" hidden></span>
+        <ul id="asistente-fotos-lista" class="dialogo-asistente-fotos-lista" aria-label="{{ t('asistente.fotos_lista_aria') }}"></ul>
+        <p id="asistente-fotos-ayuda" class="hint"></p>
+        <p id="asistente-fotos-aviso" class="hint" hidden>{{ t('asistente.fotos_sin_vision') }}</p>
+      </div>
+    </form>
+    <div class="dialogo-asistente-enlaces">
+      <a id="asistente-enlace-soporte" href="/soporte">{{ t('asistente.ir_soporte') }}</a>
+      <button type="button" id="asistente-cerrar" class="button secundario">{{ t('comun.cerrar') }}</button>
+    </div>
+  </div>
+</dialog>
+<script src="{{ estatico('/static/js/asistente.js') }}" defer></script>
 {% endif %}
 <dialog id="visor-imagen" class="visor-foto" aria-label="{{ t('base.imagen_ampliada') }}">
   <div class="visor-foto-marco">
@@ -71,6 +113,9 @@
 <script src="/i18n/{{ idioma|urlencode }}.js?v={{ catalogo_version }}"></script>
 <script src="{{ estatico('/static/app.js') }}"></script>
 <script src="{{ estatico('/static/js/zoom_camara.js') }}"></script>
+{% if carga_handoff %}
+<script src="{{ estatico('/static/js/asistente_handoff.js') }}" defer></script>
+{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -31,6 +31,13 @@
 </section>
 
 <section class="card">
+  <h2>{{ t('acerca.asistente_titulo') }}</h2>
+  <p>{{ t('acerca.asistente_p1_a')|html_catalogo }} <a href="{{ WIKI_URL_BASE }}" target="_blank" rel="noopener">{{ t('acerca.wiki_vie') }}</a> {{ t('acerca.asistente_p1_b')|html_catalogo }}</p>
+  <p>{{ t('acerca.asistente_p2')|html_catalogo }}</p>
+  <p>{{ t('acerca.asistente_p3', max=MAX_FOTOS_ASISTENTE) }}</p>
+</section>
+
+<section class="card">
   <h2>{{ t('acerca.principios_titulo') }}</h2>
   <ul class="principios">
     <li>{{ t('acerca.principio_corazon')|html_catalogo }}</li>

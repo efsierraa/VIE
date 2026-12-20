@@ -293,6 +293,43 @@ document.addEventListener("submit", async evento => {
       return;
     }
 
+    if (form.dataset.accion === "asistente") {
+      const limiteCrudo = String(datos.limite_diario ?? "").trim();
+      const campoLimite = form.querySelector("input[name=limite_diario]");
+      const interruptor = form.querySelector("input[name=habilitado]");
+      if (!interruptor || !campoLimite) {
+        alert(window.t("js.asistente.interruptor_falta"));
+        return;
+      }
+      if (interruptor.disabled || campoLimite.disabled) {
+        alert(window.t("plataforma.asistente_estado_no_disponible"));
+        return;
+      }
+      const maximoLimite = Number(campoLimite.max);
+      if (limiteCrudo !== "") {
+        const limiteNumero = Number(limiteCrudo);
+        if (!/^\d+$/.test(limiteCrudo) || !Number.isSafeInteger(limiteNumero)) {
+          alert(window.t("js.asistente.limite_entero"));
+          return;
+        }
+        if (
+          Number.isSafeInteger(maximoLimite) &&
+          maximoLimite > 0 &&
+          limiteNumero > maximoLimite
+        ) {
+          alert(window.t("js.asistente.limite_max", {max: maximoLimite}));
+          return;
+        }
+      }
+      // 0 es el centinela de «sin límite» que entiende PATCH /api/plataforma/asistente;
+      // el servidor revalida el rango y el máximo.
+      await guardar("/api/plataforma/asistente", "PATCH", {
+        habilitado: Boolean(interruptor.checked),
+        limite_diario: limiteCrudo === "" ? 0 : Number(limiteCrudo),
+      }, "#asistente-config");
+      return;
+    }
+
     if (form.dataset.accion === "smtp") {
       const puerto = Number(datos.smtp_port);
       if (!Number.isInteger(puerto) || puerto < 1 || puerto > 65535) {

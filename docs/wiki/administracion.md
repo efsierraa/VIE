@@ -57,4 +57,5 @@ Los estados y reglas de cada módulo están en [Visitas](visitas), [Paquetes](pa
 ## Soporte y perfil
 
 - En `/admin/soporte` ves los reportes del conjunto y puedes reintentar los que quedaron `pendiente` o `error`.
+- El botón flotante incluye **Asistente**, que responde dudas de uso con la wiki de VIE y enlaza a `/soporte` cuando no cubre la pregunta. Ver [Asistente de soporte](asistente-de-soporte).
 - En `/cuenta` (**Mi perfil**) actualizas tus datos y contactos, cambias tu clave, gestionas tu 2FA y, solo como administración, eliges el formato de los códigos generados: **código de barras** (predeterminado) o **QR**. El formato afecta los pases y reclamos que generas, reemites, compartes o descargas; el resto de los roles usa siempre código de barras. Ver [Visitas](visitas) y [Paquetes](paquetes).

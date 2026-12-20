@@ -16,7 +16,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import and_, false, func, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app import i18n, integraciones
+from app import asistente_soporte, i18n, integraciones
 from app.auth import (
     PLATAFORMA_CONJUNTO_COOKIE,
     PLATAFORMA_ORG_COOKIE,
@@ -146,6 +146,8 @@ def etiqueta_rol(valor: str | None) -> str:
 templates.env.globals["rol_label"] = etiqueta_rol
 templates.env.globals["configuracion_ubicacion"] = configuracion_ubicacion
 templates.env.globals["texto_destino"] = texto_destino
+templates.env.globals["WIKI_URL_BASE"] = asistente_soporte.WIKI_URL_BASE
+templates.env.globals["MAX_FOTOS_ASISTENTE"] = asistente_soporte.MAX_FOTOS
 
 _hash_estaticos: dict[str, tuple[float, str]] = {}
 
@@ -947,6 +949,7 @@ def plataforma_page(
             "integracion": integraciones.contexto_ui(
                 db, base_peticion=str(request.base_url)
             ),
+            "asistente": asistente_soporte.estado_publico_seguro(db),
         },
     )
     if org_valida_query is not None or conjunto_valido_query is not None:

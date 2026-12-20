@@ -24,6 +24,7 @@ Para instalar, desarrollar, desplegar, respaldar o auditar seguridad, consulta e
 | **Piscina** | Entradas y salidas de adultos, niños e invitados, con acompañante obligatorio. | [Piscina](piscina) |
 | **Cuentas e invitaciones** | Alta de cuentas, invitaciones de 72 horas, contraseñas, 2FA y permisos por rol. | [Cuentas](cuentas) |
 | **Soporte** | Reportes con capturas o video que se publican como issues de GitHub. | [Soporte](soporte) |
+| **Asistente de soporte** | Preguntas de uso respondidas solo con la wiki, con voz, fotos opcionales, referencias, límite diario y borrador para Soporte. | [Asistente de soporte](asistente-de-soporte) |
 | **Documentos de identidad** | Cédula de ciudadanía, cédula de extranjería y pasaporte por código o foto. | [Documentos de identidad](documentos-de-identidad) |
 
 ## Límites de uso y mensajes frecuentes
