@@ -545,3 +545,24 @@ Se listan para que el próximo intento parta de hipótesis concretas, no de prue
   desbordamientos a 390 px.
 - **Decisión:** keep. La prueba es sintética y no sustituye probar con una cédula física
   ni con la cámara de un teléfono real; la MRZ continúa sin OCR de cámara.
+
+## 2026-12-20 — QR denso de cédula digital con jsQR
+
+- **Commit:** `70855c5` (fallback `jsQR` para QR de alta densidad y guía para acercar el QR).
+- **Dataset:** QR sintético version 22 (109 módulos) con payload aleatorio de 800 bytes en
+  Y4M de 1280×720 a 520 px; además, la foto de una cédula digital real recibida para
+  diagnóstico (953×1271 px, QR de ~200 px para ~130 módulos, ≈1,5 px/módulo).
+- **Referencia:** el lector QR de alta densidad de la cédula digital y la limitación del
+  ZXing incluido en `html5-qrcode` 2.3.8, que no decodificó el QR sintético de 109
+  módulos; `jsQR` 1.4.0 sí lo leyó. En la foto real, `jsQR`, `zxing-cpp` y OpenCV
+  fallaron por submuestreo del QR; no es recuperable desde esa imagen.
+- **Adaptación:** `identificacion.js` mantiene `Html5Qrcode.scanFileV2` (ZXing) para
+  PDF417 y añade `jsQR` sobre el mismo canvas/recorte para QR; los dos se cargan desde
+  jsDelivr con SRI. El mensaje de cámara indica acercar el QR de la cédula digital al
+  marco; si no lee, queda la foto de soporte y el número digitado.
+- **Métricas:** el QR sintético de 109 módulos pasó de no leerse con ZXing a leerse en
+  ~0,8 s con `jsQR`; PDF417 siguió leyendo en ~0,2 s en la regresión; QR pequeño en
+  ~0,1 s; 0 errores de consola.
+- **Decisión:** keep para QR denso. Para cédulas digitales reales la captura debe tener
+  suficiente resolución (acercar el QR al marco); la MRZ no se OCR-ea por cámara en esta
+  entrega.
