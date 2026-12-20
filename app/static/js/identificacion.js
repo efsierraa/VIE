@@ -378,7 +378,6 @@
     inst.tipoSelect.disabled = Boolean(inst.opciones.modoVerificacion);
 
     inst.botonEscanear.hidden = !conEscaneo;
-    inst.botonEscanear.parentElement.hidden = !conEscaneo;
     inst.botonEscanear.textContent = inst.camaraAbierta ? "Detener cámara" : (inst.opciones.ayudaEscanear || textos.escanear);
     inst.botonDigitar.hidden = !conEscaneo || Boolean(inst.opciones.modoVerificacion);
     inst.ayudaCodigo.textContent = inst.opciones.ayuda || textos.ayudaCodigo;

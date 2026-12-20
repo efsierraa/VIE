@@ -137,7 +137,8 @@ la foto de soporte y no se puede cerrar un registro manual solo con el número e
 portería o en el reclamo de un paquete de no registrado. En la **nueva visita del
 residente** el número es opcional y se guarda como referencia manual (`id_metodo=manual`)
 sin pedir código ni foto, porque el residente normalmente no tiene el documento físico
-del visitante; si aporta un código o foto real, se valida y conserva como evidencia. El tipo de documento, el
+del visitante; el cotejo posterior con firma aplica a las evidencias capturadas en
+portería o en el reclamo de paquetes. El tipo de documento, el
 método (`manual`, `pdf417`, `qr`, `mrz`) y la firma del código se guardan como evidencia
 en visitas y en la entrega de paquetes de no registrados; las tablas y el Excel muestran
 tipo y método. En una disputa, portería o administración pueden **cotejar de nuevo** el
