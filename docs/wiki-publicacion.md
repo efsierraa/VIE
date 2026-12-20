@@ -18,7 +18,7 @@ Una página de la wiki explica cómo se usa la app; no documenta codecs internos
 2. Todo cambio de flujo, estado, requisito, pantalla o texto visible en la app actualiza en la misma PR la página correspondiente de `docs/wiki/` y, si afecta el uso de la app, el `README.md`.
 3. Los cambios de la wiki se hacen por PR en el repositorio. **No se edita la wiki directamente en GitHub**: la siguiente sincronización reemplaza el contenido de la wiki con el de `docs/wiki/` y borra las páginas que ya no estén en la carpeta.
 4. Al integrar en `main` un cambio en `docs/wiki/`, `scripts/sync_wiki.py` o `.github/workflows/wiki-sync.yml`, el workflow `wiki-sync` copia el contenido de `docs/wiki/` al repositorio de la wiki y hace un commit con el SHA de `main`, que llega al script por `VIE_WIKI_SHA`. No lleva credenciales adicionales: usa el `GITHUB_TOKEN` del workflow con `contents: write`.
-5. Las páginas se publican en la rama `master` del repositorio de la wiki. El workflow la lee de `inputs.wiki_branch` (valor por defecto `master`, editable al ejecutarlo con `workflow_dispatch`) y la pasa por `VIE_WIKI_BRANCH`. La sincronización es un espejo completo de archivos planos: añade, actualiza y elimina páginas para que la wiki coincida con `docs/wiki/`; `docs/wiki/` no admite subdirectorios y el script falla con un mensaje claro si los encuentra. Si se eliminan entradas de la wiki, el commit lo indica en el cuerpo del mensaje.
+5. Las páginas se publican en la rama `master` del repositorio de la wiki. El workflow la lee de `inputs.wiki_branch` (valor por defecto `master`, editable al ejecutarlo con `workflow_dispatch`) y la pasa por `VIE_WIKI_BRANCH`. El nombre de la rama se valida con `git check-ref-format` antes de usarlo en cualquier comando Git. La sincronización es un espejo completo de archivos planos: añade, actualiza y elimina páginas para que la wiki coincida con `docs/wiki/`; `docs/wiki/` no admite subdirectorios y el script falla con un mensaje claro si los encuentra. Cualquier página creada o editada manualmente en GitHub que no esté en `docs/wiki/` se elimina en la siguiente sincronización; si se eliminan entradas, el commit lo indica en el cuerpo del mensaje con rutas relativas, incluidos los archivos dentro de subdirectorios de la wiki. Si la wiki tiene un directorio con el mismo nombre que un archivo de `docs/wiki/`, el script falla antes de borrar.
 6. Si la wiki directa se editó por error, el cambio se revierte al hacer la siguiente sincronización; si el contenido era necesario, se pasa primero a `docs/wiki/` en una PR.
 
 ## Procedimiento manual
@@ -30,11 +30,12 @@ export VIE_WIKI_REMOTE="https://x-access-token:$(gh auth token)@github.com/efsie
 python scripts/sync_wiki.py --source docs/wiki --branch master
 ```
 
-- `--dry-run` muestra los cambios detectados (con `git status --porcelain --untracked-files=all`) sin hacer commit ni push.
-- `--message` cambia el mensaje del commit de la wiki; si se eliminan entradas, el script añade al cuerpo la lista de entradas eliminadas.
+- `--dry-run` muestra los cambios detectados (con `git status --porcelain --untracked-files=all`) sin hacer commit ni push; requiere acceso al remoto porque clona la wiki para comparar.
+- `--message` cambia el mensaje del commit de la wiki y no puede estar vacío; si se eliminan entradas, el script añade al cuerpo la lista de entradas eliminadas con rutas relativas.
 - `--remote` tiene prioridad sobre `VIE_WIKI_REMOTE`. El script no imprime la URL ni el token en sus mensajes de error, incluidos los de `OSError` o `subprocess.SubprocessError`.
-- `--branch` tiene prioridad sobre `VIE_WIKI_BRANCH`; si no se indica ninguno, usa `master`.
-- El script falla si no existe `docs/wiki/Home.md`, si `docs/wiki/` contiene subdirectorios o si el remoto no se puede clonar. Antes de clonar consulta la rama con `git ls-remote --heads` para distinguir «la rama no existe» de «no se pudo acceder al remoto o faltan permisos».
+- `--branch` tiene prioridad sobre `VIE_WIKI_BRANCH`; si no se indica ninguno, usa `master`. El nombre se valida antes de usarlo en `git ls-remote`, `git clone` o `git push`.
+- El script falla si no existe `docs/wiki/Home.md`, si `docs/wiki/` contiene subdirectorios, si el mensaje está vacío, si la rama no es válida o si el remoto no se puede clonar. Antes de clonar consulta la rama con `git ls-remote --heads` para distinguir «la rama no existe» de «no se pudo acceder al remoto o faltan permisos».
+- Si el `git push` se rechaza por fast-forward porque la wiki cambió durante la sincronización, el script hace `git fetch` y `git reset --hard` de la rama, vuelve a aplicar el espejo y reintenta hasta 3 veces; el push usa `--no-verify`.
 
 ## Creación inicial de la wiki
 
@@ -42,5 +43,5 @@ El repositorio Git de la wiki solo lo crea GitHub después de guardar la primera
 
 ## Verificación
 
-- La prueba `tests/test_wiki.py` comprueba que las páginas requeridas existan, que los enlaces internos de la wiki resuelvan a páginas existentes, que `README.md` y `AGENTS.md` enlacen la wiki y su regla, que el workflow pase el SHA y la rama por variables de entorno y que el script actualice, elimine páginas, rechace subdirectorios y diagnostique rama inexistente o fallo de acceso en un remoto local de prueba.
+- La prueba `tests/test_wiki.py` comprueba que las páginas requeridas existan, que los enlaces internos de la wiki resuelvan a páginas existentes, que `README.md` y `AGENTS.md` enlacen la wiki y su regla, que el workflow pase el SHA y la rama por variables de entorno y que el script actualice, elimine páginas (incluidos archivos en subdirectorios de la wiki), rechace subdirectorios y ramas inválidas, reintente un push rechazado por fast-forward y diagnostique rama inexistente o fallo de acceso en un remoto local de prueba.
 - Tras una sincronización real, verifica en GitHub que `https://github.com/efsierraa/VIE/wiki/Home` y las páginas enlazadas respondan y muestren el contenido esperado.
