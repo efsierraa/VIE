@@ -14,6 +14,8 @@ subdirectorios en el origen. No imprime tokens ni URLs con credenciales.
 
 Código de salida: 0 si la wiki queda sincronizada (con o sin cambios) y 1 si hay error.
 Si está definida VIE_WIKI_SHA, el mensaje de commit por defecto la incluye.
+Con --dry-run o VIE_WIKI_DRY_RUN=1/true/yes muestra los cambios detectados en una
+copia temporal del clon, sin hacer commit ni push.
 """
 
 from __future__ import annotations
@@ -118,7 +120,8 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
     if token_query:
         if clave and clave != token_query:
             raise RuntimeError(
-                "El remoto incluye más de una credencial en la URL; usa VIE_WIKI_TOKEN."
+                "El remoto combina una clave en la URL con un parámetro token distinto; "
+                "usa una sola fuente (usuario:token@ sin ?token=, o VIE_WIKI_TOKEN)."
             )
         clave = token_query
     if partes.scheme == "file" and (usuario is not None or clave is not None):
@@ -157,6 +160,10 @@ def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
     try:
         archivo = os.fdopen(fd, "w", encoding="utf-8")
     except OSError:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
         askpass.unlink(missing_ok=True)
         raise
     try:
@@ -239,12 +246,12 @@ def _verificar_rama_remota(remote: str, branch: str, env: dict[str, str] | None 
 
 
 def _es_rechazo_push(mensaje: str) -> bool:
-    for linea in mensaje.lower().splitlines():
-        if any(marca in linea.replace("_", "-") for marca in MARCAS_RECHAZO_PUSH) and (
-            "[rejected]" in linea or "failed to push" in linea
-        ):
-            return True
-    return False
+    # Git corre con LC_ALL=C; las dos marcas pueden venir en líneas distintas
+    # (por ejemplo, una línea con "non-fast-forward" y otra con "failed to push").
+    texto = mensaje.lower().replace("_", "-")
+    return any(marca in texto for marca in MARCAS_RECHAZO_PUSH) and (
+        "[rejected]" in texto or "failed to push" in texto
+    )
 
 
 def _limpiar_control(nombre: str) -> str:
@@ -423,6 +430,10 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
         )
         _run(["git", "config", "core.autocrlf", "false"], cwd=clone, env=env_base)
         base_remoto = _run(["git", "rev-parse", "HEAD"], cwd=clone, env=env_base)
+        if dry_run:
+            clon_simulacion = tmp_path / "wiki-dry"
+            shutil.copytree(clone, clon_simulacion, symlinks=True)
+            clone = clon_simulacion
 
         intentos = 1 if dry_run else MAX_INTENTOS_PUSH
         for intento in range(1, intentos + 1):
@@ -564,7 +575,10 @@ def main() -> int:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Muestra los cambios detectados sin hacer commit ni push; requiere clonar el remoto.",
+        help=(
+            "Muestra los cambios detectados en una copia temporal sin hacer commit ni push; "
+            "requiere clonar el remoto. También se activa con VIE_WIKI_DRY_RUN=1/true/yes."
+        ),
     )
     args = parser.parse_args()
 
