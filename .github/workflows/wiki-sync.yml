@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "docs/wiki/**"
+      - "docs/wiki-publicacion.md"
+      - "README.md"
       - "scripts/sync_wiki.py"
       - ".github/workflows/wiki-sync.yml"
   workflow_dispatch:
