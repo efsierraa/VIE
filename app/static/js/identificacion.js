@@ -280,6 +280,18 @@
     return esPasaporte ? TEXTOS_FOTO.pasaporte : TEXTOS_FOTO.sinCodigo;
   }
 
+  function urlFotoSegura(url) {
+    const texto = String(url || "").trim();
+    if (!texto) return "";
+    try {
+      const u = new URL(texto, window.location.origin);
+      if (u.origin !== window.location.origin) return "";
+      return u.pathname + u.search + u.hash;
+    } catch (err) {
+      return "";
+    }
+  }
+
   function actualizarFotoUI(inst) {
     if (
       !inst.accionesFoto || !inst.ayudaFoto || !inst.fotoImg ||
@@ -292,13 +304,14 @@
     if (!visible) return;
     const esPasaporte = tipoActual(inst) === "PAS";
     const conFoto = Boolean(inst.estado.foto);
-    const existente = Boolean(inst.estado.fotoExistente);
+    const valorExistente = urlFotoSegura(inst.estado.fotoExistente);
+    const existente = Boolean(valorExistente);
     inst.botonFoto.textContent = conFoto || existente
       ? "Cambiar foto del documento"
       : (esPasaporte ? "Tomar foto del pasaporte" : "Tomar foto del documento");
     inst.ayudaFoto.textContent = textoAyudaFoto(inst);
     inst.fotoExistenteLink.hidden = !(existente && !conFoto);
-    if (existente) inst.fotoExistenteLink.href = inst.estado.fotoExistente;
+    if (existente) inst.fotoExistenteLink.href = valorExistente;
     inst.fotoPreview.hidden = !conFoto;
     if (conFoto) inst.fotoImg.src = inst.estado.foto;
     else inst.fotoImg.removeAttribute("src");
@@ -1111,8 +1124,11 @@
             inst.numeroInput.value.trim() === inst.estado.numeroOriginal &&
             tipoActual(inst) === inst.estado.tipoOriginal
           ) {
+            // Se deja el método vacío para que el servidor conserve la evidencia
+            // previa del mismo documento y añada esta foto opcional.
             inst.estado.metodo = "";
             inst.estado.firma = "";
+            inst.estado.contenido = "";
           } else {
             inst.estado.metodo = "foto";
             inst.estado.firma = "";
@@ -1135,13 +1151,13 @@
       inst.estado.foto = "";
       inst.fotoHidden.value = "";
       inst.fotoArchivo.value = "";
-      if (inst.estado.firma && METODOS_CODIGO.has(inst.estado.metodo)) {
-        // La evidencia de código sigue vigente.
-      } else if (inst.estado.evidenciaPrevia) {
-        inst.estado.metodo = "";
-        inst.estado.fotoExistente = inst.estado.fotoOriginal;
-      } else {
-        inst.estado.metodo = inst.numeroInput.value.trim() ? "manual" : "";
+      if (!(inst.estado.firma && METODOS_CODIGO.has(inst.estado.metodo))) {
+        if (inst.estado.evidenciaPrevia) {
+          inst.estado.metodo = "";
+          inst.estado.fotoExistente = inst.estado.fotoOriginal;
+        } else {
+          inst.estado.metodo = inst.numeroInput.value.trim() ? "manual" : "";
+        }
       }
       actualizarOcultos(inst);
       actualizarInterfaz(inst);
@@ -1459,7 +1475,7 @@
 
   function evidenciaPresente(doc) {
     if (!doc) return false;
-    const codigo = Boolean(doc.firma && METODOS_CODIGO.has(String(doc.metodo || "").toLowerCase()));
+    const codigo = Boolean(doc.firma && esMetodoCodigo(doc.metodo));
     return Boolean(doc.foto) || codigo;
   }
 

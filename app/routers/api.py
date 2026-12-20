@@ -2148,7 +2148,7 @@ def _respuesta_foto_documento(
         )
         .first()
     )
-    if fila is None:
+    if fila is None or (fila.expires_at and fila.expires_at <= utcnow()):
         raise HTTPException(404, "Foto de soporte no disponible")
     try:
         jpeg = descifrar_foto_documento(fila.image)
