@@ -131,7 +131,11 @@ def test_espanol_es_el_idioma_por_defecto(client):
     assert r.status_code == 200
     assert '<html lang="es" dir="ltr">' in r.text
     assert "Ingresar" in r.text
-    assert '<option value="es" selected>Español</option>' in r.text
+    selector = _selector_idioma(r.text)
+    assert 'action="/idioma"' in selector
+    assert 'role="group" aria-label="Idioma"' in selector
+    assert 'aria-label="Español" aria-pressed="true"' in selector
+    assert 'aria-label="English" aria-pressed="false"' in selector
 
 
 def test_cookie_invalida_cae_al_espanol(client):
@@ -152,7 +156,10 @@ def test_selector_guarda_cookie_y_cambia_pagina(client):
     assert r.status_code == 200
     assert '<html lang="en" dir="ltr">' in r.text
     assert "Sign in" in r.text
-    assert '<option value="en" selected>English</option>' in r.text
+    selector = _selector_idioma(r.text)
+    assert 'role="group" aria-label="Language"' in selector
+    assert 'aria-label="Español" aria-pressed="false"' in selector
+    assert 'aria-label="English" aria-pressed="true"' in selector
     assert "/i18n/en.js" in r.text
 
 
@@ -185,6 +192,50 @@ def test_error_de_api_usa_el_idioma_activo(client):
     assert r.status_code == 401
     assert r.json()["detail"] == "Not authenticated"
     client.cookies.clear()
+
+
+def _selector_idioma(pagina: str) -> str:
+    coincidencia = re.search(r'<form class="selector-idioma".*?</form>', pagina, re.S)
+    assert coincidencia, "la cabecera no contiene el selector de idioma"
+    return coincidencia.group(0)
+
+
+@pytest.mark.parametrize("idioma", ["es", "en"])
+def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, idioma):
+    client.cookies.clear()
+    client.cookies.set("vie_idioma", idioma)
+    selector = _selector_idioma(client.get("/login").text)
+    assert "<select" not in selector
+    assert "Cambiar" not in selector
+    assert 'method="post" action="/idioma"' in selector
+    assert 'name="siguiente" value="/login"' in selector
+    opciones = (
+        ("es", "ES", "Español", "/static/bandera-co.svg"),
+        ("en", "EN", "English", "/static/bandera-gb.svg"),
+    )
+    for codigo, sigla, nombre, bandera in opciones:
+        activo = "true" if codigo == idioma else "false"
+        assert f'name="idioma" value="{codigo}"' in selector
+        assert f'aria-label="{nombre}" aria-pressed="{activo}"' in selector
+        assert f'src="{bandera}" alt="" aria-hidden="true" width="24" height="16"' in selector
+        assert f'<span class="idioma-sigla" aria-hidden="true">{sigla}</span>' in selector
+    assert selector.count('aria-pressed="true"') == 1
+    client.cookies.clear()
+
+
+@pytest.mark.parametrize("bandera", ["bandera-co.svg", "bandera-gb.svg"])
+def test_banderas_del_selector_son_assets_locales(client, bandera):
+    r = client.get(f"/static/{bandera}")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("image/svg+xml")
+    assert "<svg" in r.text
+
+
+def test_catalogo_no_conserva_claves_del_selector_anterior():
+    datos = _catalogos()
+    for idioma in i18n.IDIOMAS:
+        assert "idioma.cambiar" not in datos[idioma]
+        assert "idioma.etiqueta" in datos[idioma]
 
 
 def test_catalogo_js_del_idioma_activo(client):

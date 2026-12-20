@@ -18,7 +18,7 @@ flowchart LR
 
 - `app/i18n.py` carga los catálogos JSON, valida su paridad y mantiene el idioma activo en un `ContextVar` durante cada request.
 - `app/main.py` registra el middleware `idioma_activo`, que lee la cookie `vie_idioma` y expone `t` a las plantillas.
-- El selector de idioma vive en la cabecera de `app/templates/base.html` y envía un `POST /idioma` con el idioma elegido y la ruta de retorno.
+- El selector de idioma vive en la cabecera de `app/templates/base.html` como un grupo de dos botones (`ES` y `EN`) con banderas locales de `app/static/` (`bandera-co.svg` para español y `bandera-gb.svg` para inglés) y el nombre accesible completo del idioma (`Español`/`English`). Cada botón envía `POST /idioma` con el idioma elegido y el campo oculto `siguiente`. El estado activo usa `aria-pressed="true"` y se distingue por relleno y peso, no solo por color; las banderas son decorativas (`alt=""` y `aria-hidden="true"`) y cada botón mide al menos 44×44 px. El selector funciona sin JavaScript; `app.js` solo actualiza `siguiente` con la ruta actual al enviar.
 - `/idioma` guarda la cookie `vie_idioma` durante un año (`path=/`, `SameSite=Lax`, `Secure` cuando `VIE_COOKIE_SECURE=1`) y redirige a la ruta de retorno.
 - `<html lang="...">` usa el idioma activo del request. En el JavaScript, `window.t` se alimenta del script same-origin `/i18n/<idioma>.js`, generado por `catalogo_js`.
 
@@ -47,7 +47,7 @@ Los macros importados que llaman `t()` necesitan `with context` en el `{% from .
 
 ## Cómo agregar un idioma
 
-1. Agrega el código a `IDIOMAS` y su nombre visible a `NOMBRES_IDIOMA` en `app/i18n.py`.
+1. Agrega el código a `IDIOMAS` y su nombre visible a `NOMBRES_IDIOMA` en `app/i18n.py`. Añade su bandera local en `app/static/` y regístrala en `BANDERAS_IDIOMA`; la sigla visible del botón se forma con el código en mayúsculas.
 2. Crea `app/i18n/<codigo>.json` con todas las claves de `es.json` y sus marcadores correspondientes.
 3. Ejecuta `tests/test_idiomas.py` y revisa las pantallas principales en ese idioma; el selector, la cookie, `<html lang>` y `/i18n/<codigo>.js` usan la lista de idiomas sin cambios adicionales.
 4. Revisa que los textos largos no rompan la cabecera, los botones ni las tablas en móvil y escritorio.
@@ -124,6 +124,7 @@ la PR debe decir qué documento quedó fuera y por qué.
 `tests/test_idiomas.py` comprueba que:
 
 - cada clave de `es.json` existe en `en.json` y viceversa, sin valores vacíos y con los mismos marcadores;
+- el selector de cabecera muestra una opción por idioma con bandera local, sigla, nombre accesible, estado activo `aria-pressed` y el formulario `POST /idioma` con `siguiente`;
 - la cookie `vie_idioma` cambia el idioma de la respuesta, el atributo `<html lang>` y el catálogo `/i18n/en.js`;
 - el español es el idioma por defecto cuando no hay cookie o el valor no es válido.
 

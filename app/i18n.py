@@ -27,6 +27,7 @@ IDIOMAS = ("es", "en")
 IDIOMA_POR_DEFECTO = "es"
 COOKIE_IDIOMA = "vie_idioma"
 NOMBRES_IDIOMA = {"es": "Español", "en": "English"}
+BANDERAS_IDIOMA = {"es": "/static/bandera-co.svg", "en": "/static/bandera-gb.svg"}
 MAX_EDAD_COOKIE_IDIOMA = 60 * 60 * 24 * 365
 
 _DIRECTORIO = Path(__file__).with_name("i18n")
@@ -278,6 +279,7 @@ def contexto_plantilla(request) -> dict:
     return {
         "idioma": idioma,
         "idiomas_disponibles": [(clave, NOMBRES_IDIOMA[clave]) for clave in IDIOMAS],
+        "banderas_idioma": BANDERAS_IDIOMA,
         "t": lambda clave, **parametros: traducir(idioma_contexto(), clave, **parametros),
         "catalogo_idioma": datos,
         "catalogo_version": version_catalogo(idioma),
