@@ -1,0 +1,53 @@
+**Idioma / Language:** [Español](administracion) | English
+
+# Administration
+
+The administration account belongs to one community and signs in through `/login` with the community code and its username. TOTP two-factor authentication is mandatory: without a 6-digit code, you cannot enter `/admin`.
+
+## First access and 2FA
+
+1. Enter your username and password.
+2. On your first visit, the app shows **Activate your second factor** with a QR code and a manual secret.
+3. Add the account in Google Authenticator, Authy, 1Password, Bitwarden, or another TOTP app and enter the 6-digit code.
+4. Save the 8 backup codes; they are shown only once and each one works only once.
+
+For daily use, enter the current code (or a backup code). There are 5 attempts every 5 minutes; on the sixth, the app responds `429`. Administration and platform cannot disable 2FA; guards and residents use it optionally. The full guide and recovery are in [`docs/2fa-admin-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-en.md).
+
+## Home
+
+`/admin` shows the day's metrics, alerts for **packages without a resident** and **delivered without confirmation**, and the community's channel switches:
+
+- **Email notices and invitations**: on by default when the platform master switch and SMTP are configured.
+- **WhatsApp reminders (Twilio)**: off by default.
+
+The switches are disabled if configuration is missing or the platform global master switch is off. Every change is recorded in the edit log.
+
+## Accounts
+
+In `/admin/cuentas` you create and manage your community's accounts: `admin`, `guarda`, `residente`, and `piscina`.
+
+- **New account:** created inactive with at least one contact (email or WhatsApp-enabled mobile phone). The app tries to send the invitation by email and, if it cannot, by WhatsApp; it always shows the manual link with **Copy link**, **Open WhatsApp**, and **Open email**.
+- **Invitation:** lasts 72 hours, works only once, and is invalidated when resent or when a new one is generated. While it is pending, you cannot assign a password or activate manually. The invitee sets their password (8 to 72 bytes) at `/invitacion/<token>` and then signs in with the community code.
+- **Resend invitation / New invitation:** generates a new link and invalidates the previous one. Deactivating the account revokes the pending link.
+- **Import users from CSV:** creates active accounts with the `clave` column; check the format in the [README](https://github.com/efsierraa/VIE/blob/main/README.en.md#import-users-from-csv).
+- **Activate, deactivate, assign password, and reset 2FA:** done from the same account list. Resetting 2FA requires a reason and is recorded.
+
+Details in [Accounts](cuentas-en).
+
+## History and supervision
+
+In `/admin/historial` you can filter **Entries**, **Packages**, and **Pool** by type, date, status, text, or tower, and export filtered rows to Excel with **Export to Excel**.
+
+- **Reissue passes:** for visits in `pendiente` or `dentro` status and packages in `en_porteria`, the card lets you reissue the QR code or code, send it by WhatsApp, and download it.
+- **Assign packages:** you can assign a package to a resident even after delivery. Packages from unregistered recipients appear as alerts until assigned.
+- **Edit control:** shows what changed, who changed it, and when, including gate edits, code format changes, 2FA resets, and dispute resolutions.
+- **Edit manual entry and unregistered package:** from history you can correct data with the same identity checks; a visit already exited or cancelled cannot be edited.
+- **Document checks in disputes:** administration and gate staff can re-analyze the document against the saved evidence; every attempt is recorded in the append-only history.
+- **Pool:** administration sees pool rows with person, type, relationship, destination, entry, exit, and duration, and exports them to Excel.
+
+States and rules for each module are in [Visits](visitas-en), [Packages](paquetes-en), and [Pool](piscina-en).
+
+## Support and profile
+
+- In `/admin/soporte` you see your community's reports and can retry those left `pendiente` or `error`.
+- In `/cuenta` (**My profile**) you update your details and contacts, change your password, manage your 2FA, and, only as administration, choose the format of generated codes: **barcode** (default) or **QR**. The format affects the passes and claims you generate, reissue, share, or download; other roles always use barcode. See [Visits](visitas-en) and [Packages](paquetes-en).

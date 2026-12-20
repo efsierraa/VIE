@@ -1,22 +1,22 @@
 {% extends "base.html" %}
-{% block title %}{{ "Enlace no válido" if not invitacion else "Define tu clave" }} — VIE{% endblock %}
+{% block title %}{{ t('invitacion.titulo_invalido_pagina') if not invitacion else t('invitacion.titulo_definir_pagina') }}{% endblock %}
 {% block content %}
 <section class="card narrow">
   {% if not invitacion %}
-  <h1>Enlace no válido</h1>
-  <p class="hint">Este enlace se usó, venció o fue revocado. Pide a administración o a la plataforma que genere uno nuevo.</p>
-  <p><a href="/login">Ir a ingresar</a></p>
+  <h1>{{ t('invitacion.enlace_invalido') }}</h1>
+  <p class="hint">{{ t('invitacion.ayuda_invalido') }}</p>
+  <p><a href="/login">{{ t('invitacion.ir_ingresar') }}</a></p>
   {% else %}
-  <h1>Define tu clave</h1>
-  <p class="hint">Cuenta <strong>{{ username }}</strong> · conjunto <strong>{{ conjunto.name }}</strong>, código <code>{{ conjunto.code }}</code>.</p>
+  <h1>{{ t('invitacion.definir_clave') }}</h1>
+  <p class="hint">{{ t('invitacion.cuenta', username=(username|e), conjunto=(conjunto.name|e), codigo=(conjunto.code|e))|html_catalogo }}</p>
   {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
   <form id="invitacion-form" method="post" action="/invitacion/{{ token }}" class="form">
-    <label>Clave <input name="clave" type="password" required minlength="8" autocomplete="new-password" autofocus></label>
-    <label>Repetir clave <input name="repetir" type="password" required minlength="8" autocomplete="new-password"></label>
-    <p class="hint">Entre 8 y 72 bytes: una letra acentuada ocupa 2.</p>
-    <button type="submit">Guardar clave</button>
+    <label>{{ t('invitacion.clave') }} <input name="clave" type="password" required minlength="8" autocomplete="new-password" autofocus></label>
+    <label>{{ t('invitacion.repetir_clave') }} <input name="repetir" type="password" required minlength="8" autocomplete="new-password"></label>
+    <p class="hint">{{ t('invitacion.ayuda_bytes') }}</p>
+    <button type="submit">{{ t('invitacion.guardar_clave') }}</button>
   </form>
-  <p class="hint">Después entrarás con el código <code>{{ conjunto.code }}</code> y tu usuario.{% if rol == "admin" %} La verificación en dos pasos se activa al entrar.{% endif %}</p>
+  <p class="hint">{{ t('invitacion.despues', codigo=(conjunto.code|e))|html_catalogo }}{% if rol == "admin" %} {{ t('invitacion.aviso_2fa') }}{% endif %}</p>
   {% endif %}
 </section>
 {% endblock %}

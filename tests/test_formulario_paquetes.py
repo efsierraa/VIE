@@ -23,10 +23,14 @@ def test_celular_tercero_obligatorio_sin_bloquear_residente(client):
     # el navegador exige el campo; el JS avisa antes del POST y el backend
     # valida el formato (no se duplica aquí).
     js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
+    catalogo = open("app/i18n/es.json", encoding="utf-8").read()
     assert "input.disabled = !tercero" in js
-    assert "El celular del destinatario es obligatorio" in js
-    assert "Torre y apartamento son obligatorios" in js
-    assert "Digita nombres y apellidos" in js
+    assert 'window.t("js.paquetes.celular_obligatorio")' in js
+    assert 'window.t("js.paquetes.torre_apto_etiqueta")' in js
+    assert 'window.t("js.paquetes.digita_nombres_destinatario")' in js
+    assert "El celular del destinatario es obligatorio" in catalogo
+    assert "Torre y apartamento son obligatorios" in catalogo
+    assert "Digita nombres y apellidos" in catalogo
 
 
 def test_edicion_de_paquete_tambien_exige_celular(client):
@@ -44,10 +48,10 @@ def test_edicion_de_paquete_tambien_exige_celular(client):
     assert 'autocomplete="tel"' in campo.group(0)
     assert "Obligatorio para enviar el código" in page
 
-    assert "El celular del destinatario es obligatorio" in open(
+    assert 'window.t("js.paquetes.celular_obligatorio")' in open(
         "app/static/js/guarda_paquetes.js", encoding="utf-8"
     ).read()
-    assert "El celular del destinatario es obligatorio" in open(
+    assert 'window.t("js.historial.celular_obligatorio")' in open(
         "app/static/js/admin_historial.js", encoding="utf-8"
     ).read()
 

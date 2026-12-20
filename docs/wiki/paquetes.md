@@ -1,3 +1,5 @@
+**Idioma / Language:** Español | [English](paquetes-en)
+
 # Paquetes
 
 Módulo de recepción, aviso, entrega y confirmación de paquetes. El guarda registra el paquete con foto, el residente recibe un código de reclamo y confirma la entrega, y administración supervisa el historial y las disputas.

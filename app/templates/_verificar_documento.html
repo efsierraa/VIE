@@ -1,20 +1,20 @@
 <dialog id="dialogo-verificar-documento" class="dialogo-verificar" aria-labelledby="verificar-titulo" aria-describedby="verificar-resumen">
   <div class="dialogo-verificar-cabecera">
-    <h2 id="verificar-titulo">Cotejar documento de la entrega</h2>
-    <button type="button" class="cerrar-tarjeta" id="verificar-cerrar" aria-label="Cerrar">✕</button>
+    <h2 id="verificar-titulo">{{ t('verificar.titulo') }}</h2>
+    <button type="button" class="cerrar-tarjeta" id="verificar-cerrar" aria-label="{{ t('comun.cerrar') }}">✕</button>
   </div>
   <p id="verificar-resumen" class="hint"></p>
-  <p class="hint">Escanea de nuevo el documento o pega su código. La app analiza el código y lo compara con la evidencia guardada al entregar; del código solo se guarda una firma HMAC, no el contenido escaneado. Si la entrega tiene foto de soporte, se guarda cifrada durante 12 meses y solo la ven guarda y administración. Cotejar confirma que el código reanalizado coincide con la evidencia guardada y que el número escrito coincide con el registrado; el QR cifrado no vincula el número al documento. No valida la identidad ni consulta a la Registraduría o Migración.</p>
+  <p class="hint">{{ t('verificar.ayuda') }}</p>
   <div id="verificar-id"></div>
   <p id="verificar-resultado" class="alert" role="status" aria-live="polite" hidden></p>
   <details class="verificar-texto">
-    <summary aria-label="Pegar el código o la franja del documento">Pegar el código o la franja del documento</summary>
-    <label>Contenido leído del documento
+    <summary aria-label="{{ t('verificar.pegar') }}">{{ t('verificar.pegar') }}</summary>
+    <label>{{ t('verificar.contenido') }}
       <textarea id="verificar-contenido" rows="3" maxlength="4096" autocomplete="off"></textarea>
     </label>
-    <button type="button" id="verificar-comparar-texto">Cotejar con la evidencia</button>
+    <button type="button" id="verificar-comparar-texto">{{ t('verificar.comparar') }}</button>
   </details>
   <div class="row dialogo-verificar-acciones">
-    <button type="button" id="verificar-cerrar-abajo" class="secundario">Cerrar</button>
+    <button type="button" id="verificar-cerrar-abajo" class="secundario">{{ t('verificar.cerrar') }}</button>
   </div>
 </dialog>

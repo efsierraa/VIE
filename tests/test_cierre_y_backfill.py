@@ -43,8 +43,11 @@ def test_esc_y_desvanecer_en_app_js():
 
 def test_acerca_primera_persona(client):
     texto = open("app/templates/acerca.html", encoding="utf-8").read()
-    assert "mi tío es <strong>guarda</strong>" in texto
+    catalogo = open("app/i18n/es.json", encoding="utf-8").read()
+    assert "t('acerca.historia_1')" in texto
+    assert "mi tío es <strong>guarda</strong>" in catalogo
     assert "el tío de quien la desarrolla" not in texto
+    assert "el tío de quien la desarrolla" not in catalogo
     page = client.get("/acerca")
     assert "mi tío es" in page.text
 

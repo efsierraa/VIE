@@ -1,0 +1,61 @@
+**Idioma / Language:** [Español](soporte) | English
+
+# Support
+
+Any authenticated account can send a report from `/soporte` to report an error, suggestion, or other problem. The report is published as an issue in the project's GitHub repository, with the context needed to reproduce it.
+
+## Sending a report
+
+1. Open `/soporte` and choose the type: **error**, **suggestion**, or **other**.
+2. Write a title and description; attach up to 4 images or videos if needed.
+3. Check the consent box. Without it, the app rejects the submission.
+4. Submit the form.
+
+The app completes the context: community, role and user, screen, deployed version, browser, and date. The report is saved before attempting to publish it, so it is not lost if GitHub is not configured or fails.
+
+## Limits
+
+| Data | Limit |
+|---|---|
+| Type | `error`, `sugerencia`, or `otro`. |
+| Title | 5 to 160 characters. |
+| Description | 20 to 6000 characters. |
+| Attachments per report | 4. |
+| PNG, JPEG, or WebP image | 5 MB each; verified with Pillow. |
+| WebM, MP4, or MOV video | 15 MB each. |
+| Total attachments | 25 MB. |
+| Reports per account | 5 per hour. |
+
+## Privacy
+
+- **The issue and its attachments are public.** Do not attach passwords, identity documents, or third-party data; the app cannot detect them and the warning and your review before sending are the barrier.
+- `@` mentions in the title and description are neutralized so GitHub does not notify anyone.
+- Files are stored outside `app/static`, with a random name, and downloading them requires an administration session for the same community (or superadministration).
+- `page_url` and the user-agent are truncated; the path is stored relative, without a domain.
+
+## States and retry
+
+```mermaid
+stateDiagram-v2
+  [*] --> enviado: Issue created in GitHub
+  [*] --> pendiente: No token or configuration
+  [*] --> error: Issue creation failed
+  pendiente --> enviado: Administration retries
+  error --> enviado: Administration retries
+```
+
+| State | What it means |
+|---|---|
+| `pendiente` | The report is saved; the GitHub token or configuration is missing. |
+| `error` | The issue could not be created; the detail is saved, truncated, and without the token. |
+| `enviado` | The issue exists; `issue_number` and `issue_url` point to it. |
+
+An attachment release failure does not prevent creating the issue: the issue is created anyway with a note in the body about attachments that could not be published. An invalid submission responds 4xx and saves nothing.
+
+Administration reviews the community's reports in `/admin/soporte` and retries those that are `pendiente` or `error`. If a report is already `enviado`, retry returns its current state without creating another issue; attachments already published are not uploaded again.
+
+## Publication configuration
+
+Publication requires `VIE_GITHUB_TOKEN` in the app environment, with **Issues: Read and write** and **Contents: Read and write** permissions on `efsierraa/VIE` (or `repo` in a classic token). The repository is configured with `VIE_GITHUB_REPO` (default `efsierraa/VIE`). The token is read on each call and is never written to logs or the error field.
+
+Without a token, reports remain `pendiente` and administration retries them once publication is configured. The full guide for permissions, the `feedback-media` release, and diagnostics lives only in the repository: [`docs/soporte-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/soporte-en.md).

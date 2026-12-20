@@ -1,3 +1,5 @@
+**Idioma / Language:** Español | [English](visitas-en)
+
 # Visitas QR
 
 Módulo de control de visitantes: el residente genera un pase de un solo uso, portería lo valida y la administración supervisa el historial. El rol del visitante solo clasifica la visita; no concede permisos ni cambia el flujo del pase.

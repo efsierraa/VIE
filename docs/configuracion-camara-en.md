@@ -1,0 +1,107 @@
+# Camera settings
+
+[Español](configuracion-camara.md) | English
+
+The three gate scanners use the device camera and share the preference for which camera to use and whether experimental AI restoration is enabled. Both preferences are per device and browser, not per account; device names are not sent to the server. The scanners accept both QR codes and barcodes; the format of generated passes and claims is chosen in **My profile** (see [codigos-generados-en.md](codigos-generados-en.md)).
+
+| Screen | Scanner | Use |
+|---|---|---|
+| `/guarda` | `#reader` | Validate visit passes and package claims (QR or barcode) |
+| `/guarda/paquetes` | `#reader-guia` | Read the package tracking number (barcode; QR if the browser has `BarcodeDetector`) |
+| `/guarda/paquetes` | `#reader-pkg` | Read a package claim (QR or barcode) |
+
+The three viewers share the same camera reader (`EscaneoBarras`), image processing, zoom, and focus/quality indicator over the scanning frame.
+
+## Camera
+
+The **Camera settings** dialog (`#dialogo-config-camara`, in `app/templates/_configuracion_camara.html`) contains:
+
+- **Camera to scan**: **Automatic (the one chosen by the browser)** or one of the available video cameras. It is saved in `localStorage` under key `vie_camara_id` and only contains the chosen `deviceId`.
+- **Experimental AI restoration**: checkbox off by default. It is saved in `localStorage` under key `vie_restauracion_ia` (`"1"` enabled, `"0"` disabled; if the key does not exist, it is disabled). The preference is per device and applies to `/guarda` and `/guarda/paquetes` scanners. While disabled, the reader does not request `modelo_restauracion*.json/.bin`, does not run the neural network, and does not create restoration votes or consensus; the Code128 reader, image passes, and `mejorarCuadroGris` remain available. Enabling it preserves the current restoration, fallback, and temporary consensus path.
+- The **Allow camera** button, visible when the browser does not yet provide device names or identifiers.
+- The **Cancel** and **Save** buttons.
+- A status line (`role="status"`) and a notice (`role="alert"`) for errors or for a saved camera that is no longer available.
+
+Changing the camera applies the next time a camera starts; it does not restart a scanner that is already open. If no camera is available or enumeration fails, **Save** remains enabled when the restoration checkbox exists: it applies only that preference and does not change `vie_camara_id`. Changing experimental restoration applies on the next reader fallback attempt, including to an open scanner. When restoration is disabled, `/guarda` and `/guarda/paquetes` show the line `#estado-restauracion`: "Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.". The generated code format (QR or barcode with short code and timestamp) is not configured here: each user chooses it in **My profile**. QA evidence for the switch is in [docs/qa/restauracion-ia-178/README.md](qa/restauracion-ia-178/README.md).
+
+```mermaid
+flowchart TD
+  A[Floating menu] -->|Camera settings| B[Open dialog]
+  B --> R[Read localStorage vie_restauracion_ia]
+  R --> C{Camera API available?}
+  C -->|No| D[Ask for HTTPS or localhost]
+  C -->|Yes| E[enumerateDevices]
+  E --> F{Are deviceId and labels available?}
+  F -->|No permission or no labels| G[Show Automatic and Allow camera]
+  G -->|Allow camera| H[Temporary getUserMedia and stop tracks]
+  H --> E
+  F -->|List available| I[Select saved camera or Automatic]
+  I -->|Save| J[localStorage vie_camara_id and vie_restauracion_ia]
+  J --> K[Close dialog]
+```
+
+## How the scanners work
+
+The three viewers use `iniciarEscanerAmbos()` from `porteria.js`, which opens the camera and runs the same `EscaneoBarras` reader:
+
+- **Direct camera with native QR**: if `BarcodeDetector` exposes `qr_code`, the camera opens directly with `getUserMedia` (1920×1080 ideal, saved camera with automatic fallback), continuous focus, exposure, and white balance controls are applied, and the reader processes the `<video>` image for QR codes and barcodes. This is the same path for `#reader`, `#reader-guia`, and `#reader-pkg`.
+- **QR fallback without `BarcodeDetector`**: in `#reader` and `#reader-pkg`, `html5-qrcode` owns the camera for QR codes and the same `EscaneoBarras` loop processes barcodes and updates the indicator over the `<video>`. `#reader-guia` keeps the direct camera without downloading `html5-qrcode` and reads QR codes only when the browser has `BarcodeDetector`. The library is not downloaded on page entry: `porteria.js` requests it when the camera opens and verifies its integrity with SRI.
+- In all three cases the first reader that delivers text passes it to the existing flow; if the text is a short code or a timestamped barcode, it is sent as `code`; if it is a signed token, it is sent as `token`. The red/yellow/green indicator and reading frame are calculated from the frame image and do not wait for a reading (see [escaneo-barras.md](escaneo-barras.md)).
+
+## Camera startup and fallback
+
+`app/static/js/porteria.js` exposes the shared functions:
+
+- `leerCamaraGuardada()` and `guardarCamaraSeleccionada(deviceId)`: read and write `vie_camara_id` with error handling (for example, private mode).
+- `restauracionIaPermitida()`, `guardarPreferenciaRestauracionIa(activa)`, `actualizarEstadoRestauracion()`, and `sincronizarConfigRestauracion()`: read, save, and paint the `vie_restauracion_ia` preference through `RestauracionBarras.restauracionIaActiva()` and `guardarRestauracionIa()`. The preference is only saved when **Save** is pressed; **Cancel** discards the change.
+- `restriccionesVideoCamara(opciones, usarAutomatica)`: returns `{deviceId: {exact: id}, ...opciones}` if there is a saved camera; otherwise `{facingMode: "environment", ...opciones}`.
+- `iniciarConCamaraSeleccionada(iniciar, opciones)`: wraps `getUserMedia` for the direct camera of the three viewers. It requests `width: {ideal: 1920}` and `height: {ideal: 1080}`.
+- `iniciarEscanerQrAltaResolucion(...)`: `Html5Qrcode` with `videoConstraints` combining the chosen camera (or `facingMode: "environment"`) with the ideal `1920×1080` resolution. It is used as the QR fallback in `#reader` and `#reader-pkg` when `BarcodeDetector` does not support `qr_code`.
+- `iniciarEscanerAmbos(...)`: entry point for the three viewers. If native QR is available (or the viewer does not require it, as with `#reader-guia`), it opens the direct camera, mounts the `<video>`, applies `aplicarControlesCamaraDeVideo()` and zoom, and binds `crearBucleLectorBarras()`. If there is no native QR and the viewer requires it, it starts `iniciarEscanerQrAltaResolucion()` and binds the same loop over that video. Before starting, it waits for `restauracion_barras.js` to load if `vie_restauracion_ia` is enabled.
+- `crearBucleLectorBarras(video, opciones)`: `150 ms` timer that creates the reader over an existing `<video>`, delivers `alResultado` on each pass, calls `alValor` and `alError`, updates the viewer indicator, and exposes `iniciar`, `pausar`, `reanudar`, and `detener`.
+- `crearDetectorCodigo(formatos)`: creates `BarcodeDetector` with supported formats or returns `null`; viewers pass the barcode formats and `qr_code`.
+- `aplicarControlesCamara(pista)`: if `getCapabilities()` exposes `focusMode`, `exposureMode`, or `whiteBalanceMode` with value `continuous`, applies them with `applyConstraints({advanced: [...]})`; if the track does not expose or rejects them, the camera keeps working.
+- `fijarIndicadorCamara()`, `ocultarIndicadorCamara()`, and `actualizarIndicadorCamaraResultado()`: paint the red/yellow/green indicator and frame in each viewer's `.camara-vista` with the same texts.
+
+The `restauracion_barras.js` module is also not downloaded on entry to `/guarda` or `/guarda/paquetes`. Its versioned URL travels in `data-modulo-restauracion` of `#estado-restauracion`; `porteria.js` loads it when **Camera settings** opens or when starting a camera with the preference enabled. Without the module, `escaneo_barras.js` keeps reading Code128 with normal image processing. The initial text of `#estado-restauracion` is rendered in the template so it is visible without waiting for JavaScript.
+
+If the saved camera fails to start with `OverconstrainedError` or `NotFoundError`, the scanner retries once with the automatic camera (`facingMode: "environment"`), shows the notice **La cámara guardada no está disponible. Se usó la cámara automática.** and keeps the preference so the guard can decide whether to change it in the dialog.
+
+## Permissions and states
+
+Before permission is granted, `enumerateDevices()` may return devices without a label or without `deviceId`. The dialog does not request the camera automatically: it shows the Automatic option and the **Allow camera** button. Pressing it calls `getUserMedia({video: true})`, stops the tracks immediately, and enumerates again.
+
+| State | Visible text |
+|---|---|
+| Checking | `Comprobando cámaras…` |
+| Pending permission | `Permite el uso de la cámara para ver las cámaras disponibles.` |
+| Pending labels | `Se encontraron N cámaras. Permite el uso de la cámara para ver sus nombres.` |
+| No permission | `No hay permiso para usar la cámara. Actívalo en los ajustes del navegador y vuelve a intentar.` |
+| No cameras | `No se encontró ninguna cámara en este dispositivo.` |
+| No API or insecure context | `La cámara requiere conexión segura (HTTPS) o localhost.` |
+| Saved camera missing | `La cámara guardada ya no está disponible. Elige otra o usa la automática.` |
+| Save error | `No se pudo guardar la preferencia en este navegador.` |
+| Enumeration error | `No se pudo acceder a la cámara. Intenta de nuevo.` |
+
+The dialog listens for `devicechange` while open and enumerates again if devices change. The options list is built with `document.createElement` and `textContent`; HTML is not inserted with device names.
+
+## Accessibility and CSP
+
+- The dialog is a native `<dialog>` opened with `showModal()`, with `aria-labelledby`, `aria-describedby`, and focus returned to the hamburger button on close.
+- The hamburger button is a real `<button>` with `aria-expanded` and `aria-controls`; the panel closes when tapping outside or pressing `Escape`.
+- The camera selector has a visible label; states use `role="status"`/`role="alert"` and buttons respect 44 px touch targets.
+- There are no inline scripts or styles: behavior lives in `app/static/js/porteria.js` and `app/static/js/app.js`; styles in `app/static/style.css`.
+
+## Where the code lives
+
+- `app/templates/base.html`: accessible floating menu and `menu_extra` block.
+- `app/templates/_configuracion_camara.html`: shared settings dialog.
+- `app/templates/guarda.html` and `app/templates/guarda_paquetes.html`: menu entry, dialog, camera notice, restoration status, and `escaneo_barras.js` loading.
+- `app/templates/_vista_camara.html`: shared viewer macro with the indicator and focus help; used by the three viewers.
+- `app/static/js/porteria.js`: dialog, enumeration, persistence, shared indicator, and camera startup helpers.
+- `app/static/js/guarda_ingresos.js` and `app/static/js/guarda_paquetes.js`: use of the helpers in the three scanners.
+- `app/static/js/escaneo_barras.js`: custom Code128 reader, zoom crop, and free-text validation.
+- `app/static/app.js`: accessible opening/closing of the floating menu.
+- `app/static/style.css`: menu, dialog, and guide box styles.
+
+Camera selector verification is in [`docs/qa/selector-camara-164/README.md`](qa/selector-camara-164/README.md). Tracking-number scanner verification with webcam is in [`docs/qa/escaneo-webcam-167/README.md`](qa/escaneo-webcam-167/README.md).

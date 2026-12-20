@@ -24,7 +24,17 @@
   // Preferencia del dispositivo/navegador: la restauración experimental con IA
   // está desactivada por defecto y solo se activa con el valor explícito "1".
   const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
-  const TEXTO_RESTAURACION_DESACTIVADA = "Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.";
+
+  function textoRestauracionDesactivada() {
+    if (typeof window !== "undefined" && typeof window.tSeguro === "function") {
+      return window.tSeguro("guarda.estado_restauracion");
+    }
+    if (typeof document !== "undefined" && typeof document.getElementById === "function") {
+      const estado = document.getElementById("estado-restauracion");
+      return estado ? estado.textContent.trim() : "";
+    }
+    return "";
+  }
 
   function restauracionIaActiva() {
     try {
@@ -1133,7 +1143,7 @@
 
   const api = {
     CLAVE_RESTAURACION_IA,
-    TEXTO_RESTAURACION_DESACTIVADA,
+    textoRestauracionDesactivada,
     restauracionIaActiva,
     guardarRestauracionIa,
     liberarModelosCargados,

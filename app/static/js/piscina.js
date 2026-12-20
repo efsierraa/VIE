@@ -2,8 +2,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const AVISO_PISCINA = "piscina-aviso";
 const DESTINO_AVISO = "#piscina-aviso";
 const DESTINO_TABLA = "#piscina-ahora";
-const ERROR_SALIDA = "Error registrando la salida";
 const avisoPiscina = document.getElementById(AVISO_PISCINA);
+const ERROR_SALIDA = () => window.tSeguro("js.piscina.error_salida");
 
 // El mensaje de la API viaja a la recarga y se muestra junto a la tabla.
 if (avisoPiscina) {
@@ -50,7 +50,7 @@ pisInput.addEventListener("input", () => {
     const j = await r.json();
     pisResultados.innerHTML = j.residentes.length
       ? j.residentes.map(r => '<button type="button" class="small" data-id="' + r.id + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc("T" + (r.tower || "?") + " · " + (r.apartment || "?")) + '">' + esc(r.nombre) + " (" + esc(r.username) + ") · T" + esc(r.tower || "?") + " · " + esc(r.apartment || "?") + "</button>").join("")
-      : '<p class="hint">Sin resultados. Solo entran residentes: pide a administración que registre la cuenta.</p>';
+      : '<p class="hint">' + esc(window.t("js.piscina.sin_resultados")) + '</p>';
   }, 300);
 });
 
@@ -59,13 +59,13 @@ pisResultados.addEventListener("click", e => {
   if (!btn) return;
   pisResidentId.value = btn.dataset.id;
   pisInput.value = btn.dataset.nombre + " · " + btn.dataset.destino;
-  pisSeleccionado.textContent = "Seleccionado: " + btn.dataset.nombre + " · " + btn.dataset.destino;
+  pisSeleccionado.textContent = window.t("js.piscina.seleccionado", {nombre: btn.dataset.nombre + " · " + btn.dataset.destino});
   document.getElementById("pis-padrino-muestra").value = btn.dataset.nombre + " · " + btn.dataset.destino;
   pisResultados.innerHTML = "";
 });
 
 function seleccionado() {
-  if (!pisResidentId.value) { alert("Busca y selecciona el residente"); return null; }
+  if (!pisResidentId.value) { alert(window.t("js.piscina.busca_selecciona")); return null; }
   return parseInt(pisResidentId.value, 10);
 }
 
@@ -73,10 +73,10 @@ function filaNino() {
   const div = document.createElement("div");
   div.className = "row fila-nino";
   div.innerHTML =
-    '<label>Nombres <input class="nino-nombres" maxlength="40" placeholder="Ej: Ana Sofía"></label>' +
-    '<label>Apellidos <input class="nino-apellidos" maxlength="40" placeholder="Ej: Pérez"></label>' +
-    '<label>Edad (opcional) <input class="nino-edad" inputmode="numeric" size="3"></label>' +
-    '<button type="button" class="small quitar-nino" aria-label="Quitar">✕</button>';
+    '<label>' + esc(window.t("js.piscina.fila_nombres")) + ' <input class="nino-nombres" maxlength="40" placeholder="' + esc(window.t("js.piscina.fila_nombres_placeholder")) + '"></label>' +
+    '<label>' + esc(window.t("js.piscina.fila_apellidos")) + ' <input class="nino-apellidos" maxlength="40" placeholder="' + esc(window.t("js.piscina.fila_apellidos_placeholder")) + '"></label>' +
+    '<label>' + esc(window.t("js.piscina.fila_edad")) + ' <input class="nino-edad" inputmode="numeric" size="3"></label>' +
+    '<button type="button" class="small quitar-nino" aria-label="' + esc(window.t("js.piscina.quitar")) + '">✕</button>';
   return div;
 }
 
@@ -115,12 +115,12 @@ function ninosValidados(valores) {
     const v = valores[i];
     if (!v.nombres && !v.apellidos && !v.edad) continue;
     if (!v.nombres || !v.apellidos) {
-      alert("Completa nombres y apellidos del niño en la fila " + (i + 1));
+      alert(window.t("js.piscina.completa_nino", {fila: i + 1}));
       return null;
     }
     ninos.push({nombres: v.nombres, apellidos: v.apellidos, edad: v.edad === "" ? null : parseInt(v.edad, 10)});
   }
-  if (ninos.length > 10) { alert("Máximo 10 niños por registro"); return null; }
+  if (ninos.length > 10) { alert(window.t("js.piscina.max_ninos")); return null; }
   return ninos;
 }
 
@@ -132,7 +132,7 @@ async function enviar(url, cuerpo, btn, errorPorDefecto) {
     const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cuerpo)});
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) {
-      trasExitoPiscina(j.message || "Ingreso registrado");
+      trasExitoPiscina(j.message || window.t("js.piscina.ingreso_registrado"));
       return;
     }
     alert(j.detail || errorPorDefecto);
@@ -149,8 +149,8 @@ document.getElementById("btn-ingreso-nino").addEventListener("click", async e =>
   if (rid === null) return;
   const ninos = ninosValidados(ninosResidente());
   if (ninos === null) return;
-  if (!ninos.length) { alert("Agrega al menos un niño con nombres y apellidos"); return; }
-  await enviar("/api/piscina/ingreso-nino", {acompanante_id: rid, ninos}, e.currentTarget, "Error registrando la entrada del niño");
+  if (!ninos.length) { alert(window.t("js.piscina.agrega_nino")); return; }
+  await enviar("/api/piscina/ingreso-nino", {acompanante_id: rid, ninos}, e.currentTarget, window.t("js.piscina.error_nino"));
 });
 
 document.getElementById("btn-ingreso-invitado").addEventListener("click", async e => {
@@ -158,24 +158,24 @@ document.getElementById("btn-ingreso-invitado").addEventListener("click", async 
   if (rid === null) return;
   const nombres = document.getElementById("pis-invitado-nombres").value.trim();
   const apellidos = document.getElementById("pis-invitado-apellidos").value.trim();
-  if (!nombres || !apellidos) { alert("Digita los nombres y los apellidos del invitado"); return; }
+  if (!nombres || !apellidos) { alert(window.t("js.piscina.digita_invitado")); return; }
   const ninos = ninosValidados(ninosInvitado());
   if (ninos === null) return;
-  await enviar("/api/piscina/ingreso-invitado", {nombres, apellidos, padrino_id: rid, ninos}, e.currentTarget, "Error registrando la entrada del invitado");
+  await enviar("/api/piscina/ingreso-invitado", {nombres, apellidos, padrino_id: rid, ninos}, e.currentTarget, window.t("js.piscina.error_invitado"));
 });
 
 document.getElementById("btn-ingreso-adulto").addEventListener("click", async e => {
   const rid = seleccionado();
   if (rid === null) return;
-  await enviar("/api/piscina/ingreso", {resident_id: rid}, e.currentTarget, "Error registrando la entrada");
+  await enviar("/api/piscina/ingreso", {resident_id: rid}, e.currentTarget, window.t("js.piscina.error_entrada"));
 });
 
 // Salida: el niño nunca sale solo — el botón del acompañante cierra al grupo
 document.querySelectorAll("[data-salir]").forEach(btn => btn.addEventListener("click", async () => {
   const ninos = btn.dataset.ninos || "";
   const mensaje = ninos
-    ? "¿Sale " + btn.dataset.persona + " con " + ninos + "? Todos quedan fuera de la piscina."
-    : "¿Marcar la salida de " + btn.dataset.persona + " de la piscina?";
+    ? window.t("js.piscina.confirmar_sale_con", {persona: btn.dataset.persona, ninos})
+    : window.t("js.piscina.confirmar_salida", {persona: btn.dataset.persona});
   if (!confirm(mensaje)) return;
   if (btn.disabled) return;
   btn.disabled = true;
@@ -184,11 +184,11 @@ document.querySelectorAll("[data-salir]").forEach(btn => btn.addEventListener("c
     const r = await fetch("/api/piscina/salida/" + btn.dataset.salir, {method: "POST"});
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) {
-      trasExitoPiscina(j.message || "Salida registrada");
-    } else alert(j.detail || ERROR_SALIDA);
+      trasExitoPiscina(j.message || window.t("js.piscina.salida_registrada"));
+    } else alert(j.detail || ERROR_SALIDA());
   } catch (error) {
     console.error("piscina:", error);
-    alert(ERROR_SALIDA);
+    alert(ERROR_SALIDA());
   } finally {
     btn.disabled = false;
   }

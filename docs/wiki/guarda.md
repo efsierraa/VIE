@@ -1,3 +1,5 @@
+**Idioma / Language:** Español | [English](guarda-en)
+
 # Guarda
 
 La cuenta de guarda trabaja en la portería de un conjunto. Tiene dos pantallas principales: `/guarda` para visitas y `/guarda/paquetes` para paquetes. La cuenta del rol `piscina` usa `/piscina` (ver [Piscina](piscina)).

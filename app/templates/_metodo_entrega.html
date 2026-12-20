@@ -1,52 +1,46 @@
-{#- Chip del método con que se entregó un paquete. Solo el QR de un residente
-    registrado es la entrega segura (exonera al celador en una disputa); el
-    código, la búsqueda y el QR de un no registrado son alternativas; NULL
-    corresponde a entregas previas al registro del método. -#}
+{#- Contenido de la celda «Entregado a»: requiere un item de paquetes_con_nombres
+    (ver contrato en guarda_paquetes.html). Las claves chip.* no deben incluir
+    separadores finales; los « · » se concatenan en esta macro. -#}
 {% macro chip_metodo_entrega(metodo) -%}
 {%- if metodo == "qr" -%}
-<span class="chip metodo-qr" title="El residente presentó el QR firmado en portería; en una disputa exonera al celador.">Entrega segura · QR</span>
+<span class="chip metodo-qr" title="{{ t('chip.entrega_qr_title') }}">{{ t('chip.entrega_qr') }}</span>
 {%- elif metodo == "codigo" -%}
-<span class="chip metodo-alternativa" title="Se entregó con el código corto o de barras, sin QR firmado; no exonera al celador en una disputa.">Alternativa · código</span>
+<span class="chip metodo-alternativa" title="{{ t('chip.entrega_codigo_title') }}">{{ t('chip.entrega_codigo') }}</span>
 {%- elif metodo == "busqueda" -%}
-<span class="chip metodo-alternativa" title="No registrado localizado por código, nombre, destino, guía, celular, descripción o con su QR de reclamo; la cédula es la evidencia y no exonera.">Alternativa · búsqueda</span>
+<span class="chip metodo-alternativa" title="{{ t('chip.entrega_busqueda_title') }}">{{ t('chip.entrega_busqueda') }}</span>
 {%- elif metodo is none -%}
-<span class="chip metodo-sin-registro" title="Entrega anterior al registro del método.">Sin método registrado</span>
+<span class="chip metodo-sin-registro" title="{{ t('chip.entrega_sin_metodo_title') }}">{{ t('chip.entrega_sin_metodo') }}</span>
 {%- else -%}
-<span class="chip metodo-sin-registro" title="Valor de método de entrega no reconocido.">Método no reconocido</span>
+<span class="chip metodo-sin-registro" title="{{ t('chip.entrega_no_reconocido_title') }}">{{ t('chip.entrega_no_reconocido') }}</span>
 {%- endif -%}
 {%- endmacro %}
 
 
-{#- Chip del método con que se recibió el documento de quien reclamó un
-    paquete de no registrado. Los valores corresponden a METODOS_DOCUMENTO y
-    METODOS_CODIGO de app/documentos.py; si se agrega un método allí, esta
-    macro debe reconocerlo. Solo los métodos de código tienen firma
-    verificable de nuevo; el número manual no. -#}
+{#- Los métodos deben corresponder con METODOS_DOCUMENTO/METODOS_CODIGO de app/documentos.py. -#}
 {% macro chip_metodo_documento(metodo) -%}
 {%- if metodo == "pdf417" -%}
-<span class="chip doc-codigo" title="El documento se recibió escaneando el código de la cédula; se puede cotejar de nuevo.">Documento por código</span>
+<span class="chip doc-codigo" title="{{ t('chip.doc_codigo_title') }}">{{ t('chip.doc_codigo') }}</span>
 {%- elif metodo == "qr" -%}
-<span class="chip doc-codigo" title="El QR del documento se guardó como evidencia; se puede cotejar de nuevo escaneando el documento.">Documento por QR</span>
+<span class="chip doc-codigo" title="{{ t('chip.doc_qr_title') }}">{{ t('chip.doc_qr') }}</span>
 {%- elif metodo == "mrz" -%}
-<span class="chip doc-codigo" title="La franja del documento se guardó como evidencia; se puede cotejar de nuevo con la franja.">Documento por franja</span>
+<span class="chip doc-codigo" title="{{ t('chip.doc_mrz_title') }}">{{ t('chip.doc_mrz') }}</span>
 {%- elif metodo == "foto" -%}
-<span class="chip doc-foto" title="Foto de soporte cifrada (12 meses); sin cotejo automático por código.">Documento con foto</span>
+<span class="chip doc-foto" title="{{ t('chip.doc_foto_title') }}">{{ t('chip.doc_foto') }}</span>
 {%- elif metodo == "manual" -%}
-<span class="chip doc-manual" title="Número digitado a mano; no hay firma de código y no se puede cotejar de nuevo.">Documento manual · no verificable</span>
+<span class="chip doc-manual" title="{{ t('chip.doc_manual_title') }}">{{ t('chip.doc_manual') }}</span>
 {%- elif not metodo -%}
-<span class="chip doc-manual" title="Registro anterior al método del documento; no hay firma de código.">Documento sin firma</span>
+<span class="chip doc-manual" title="{{ t('chip.doc_sin_firma_title') }}">{{ t('chip.doc_sin_firma') }}</span>
 {%- else -%}
-<span class="chip doc-manual" title="Método de documento no reconocido por esta versión.">Documento no reconocido</span>
+<span class="chip doc-manual" title="{{ t('chip.doc_no_reconocido_title') }}">{{ t('chip.doc_no_reconocido') }}</span>
 {%- endif -%}
 {%- endmacro %}
 
 
-{#- Contenido de la celda «Entregado a» de guarda y administración. Requiere
-    un item de paquetes_con_nombres (ver contrato en guarda_paquetes.html). -#}
 {% macro evidencia_documento_item(item) -%}
 {{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.documento %} · {{ item.documento }} {{ chip_metodo_documento(item.metodo_doc) }}{% elif item.metodo_doc %} · {{ chip_metodo_documento(item.metodo_doc) }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}
-{% if item.doc_verificado_at %}<br><small class="verificacion-doc {{ 'ok' if item.doc_verificado_coincide else 'error' }}">Documento cotejado: {{ 'coincide' if item.doc_verificado_coincide else 'NO coincide' }}{% if item.doc_verificado_formato %} · {{ item.doc_verificado_formato }}{% endif %}{% if item.doc_verificado_por %} · {{ item.doc_verificado_por }}{% endif %} · {{ item.doc_verificado_at|dt }}{% if item.doc_verificaciones > 1 %} ({{ item.doc_verificaciones }} veces){% endif %}</small>{% endif %}
-{% if item.metodo_doc == "foto" %}<br><small class="nota-manual">Foto de soporte cifrada (12 meses); sin cotejo automático por código.</small>{% elif item.documento and not item.doc_verificable %}<br><small class="nota-manual">Sin firma de código: no se puede cotejar de nuevo.</small>{% elif item.metodo_doc and not item.doc_verificable %}<br><small class="nota-manual">Evidencia incompleta: falta el número del documento; no se puede cotejar.</small>{% endif %}
-{% if item.foto_documento %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="Foto de soporte del documento de quien reclamó el paquete {{ item.p.short_code or item.p.nombre_tercero or item.p.uuid }}">Ver foto del documento</a>{% endif %}
-{% if item.doc_verificable %}<br><button class="small" type="button" data-verificar-documento="{{ item.p.uuid }}" data-documento="{{ item.documento }}" data-tipo="{{ item.tipo_doc }}" data-metodo="{{ item.metodo_doc }}" data-contexto="Paquete {{ item.p.short_code or item.p.nombre_tercero or '—' }} · {{ item.destinatario }}{% if item.destino %} · {{ item.destino }}{% endif %} · entregado {{ item.p.delivered_at|dt }}" aria-label="Cotejar documento del paquete {{ item.p.short_code or item.p.nombre_tercero or item.p.uuid }}">Cotejar documento</button>{% endif %}
+{% if item.doc_verificado_at %}<br><small class="verificacion-doc {{ 'ok' if item.doc_verificado_coincide else 'error' }}">{{ t('chip.cotejado', resultado=(t('chip.cotejado_coincide') if item.doc_verificado_coincide else t('chip.cotejado_no_coincide'))) }}{% if item.doc_verificado_formato %} · {{ item.doc_verificado_formato }}{% endif %}{% if item.doc_verificado_por %} · {{ item.doc_verificado_por }}{% endif %} · {{ item.doc_verificado_at|dt }}{% if item.doc_verificaciones > 1 %} {{ t('chip.veces', veces=item.doc_verificaciones) }}{% endif %}</small>{% endif %}
+{% if item.metodo_doc == "foto" %}<br><small class="nota-manual">{{ t('chip.foto_soporte_nota') }}</small>{% elif item.documento and not item.doc_verificable %}<br><small class="nota-manual">{{ t('chip.sin_firma_nota') }}</small>{% elif item.metodo_doc and not item.doc_verificable %}<br><small class="nota-manual">{{ t('chip.evidencia_incompleta') }}</small>{% endif %}
+{% set referencia_paquete = item.p.short_code or item.p.nombre_tercero or t('comun.sin_dato') %}
+{% if item.foto_documento %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="{{ t('chip.foto_documento_alt', referencia=referencia_paquete)|e }}">{{ t('chip.ver_foto_documento') }}</a>{% endif %}
+{% if item.doc_verificable %}{% set contexto_cotejo = t('chip.contexto_paquete', referencia=referencia_paquete, destinatario=item.destinatario) ~ ((' · ' ~ item.destino) if item.destino else '') ~ ' · ' ~ t('chip.contexto_entregado', fecha=item.p.delivered_at|dt) %}<br><button class="small" type="button" data-verificar-documento="{{ item.p.uuid }}" data-documento="{{ item.documento }}" data-tipo="{{ item.tipo_doc }}" data-metodo="{{ item.metodo_doc }}" data-contexto="{{ contexto_cotejo|e }}" aria-label="{{ t('chip.cotejar_documento_alt', referencia=referencia_paquete)|e }}">{{ t('chip.cotejar_documento') }}</button>{% endif %}
 {%- endmacro %}

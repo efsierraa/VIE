@@ -318,7 +318,8 @@ def test_destinos_del_dashboard_filtran(client, metricas_dashboard):
     assert metricas_dashboard["visita_hoy"] in page
     assert metricas_dashboard["visita_ayer"] not in page
     assert "Solo paquetes de no registrados" not in page  # el filtro no aplica a ingresos
-    assert "tercero=1" not in page  # ni queda escondido en enlaces o exportación
+    sin_selector_idioma = re.sub(r'<form class="selector-idioma".*?</form>', "", page, flags=re.S)
+    assert "tercero=1" not in sin_selector_idioma  # ni queda escondido en enlaces o exportación
 
     page = client.get("/admin/historial?tipo=ingresos&estado=dentro").text
     assert metricas_dashboard["visita_hoy"] in page

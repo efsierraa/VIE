@@ -1,5 +1,7 @@
 # Soporte: reportes con capturas y videos
 
+[Español](soporte.md) | [English](soporte-en.md)
+
 Cualquier cuenta autenticada puede reportar un error, una sugerencia u otro
 problema desde `/soporte`, con hasta 4 imágenes o videos. La app guarda el
 reporte y sus adjuntos antes de intentar publicarlo; si GitHub no está

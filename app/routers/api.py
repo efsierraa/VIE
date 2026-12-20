@@ -20,7 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
-from app import integraciones, invitaciones, recordatorios
+from app import i18n, integraciones, invitaciones, recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular, normalizar_email
 from app.database import SessionLocal, get_db
@@ -138,6 +138,21 @@ def _token_de_visita_vigente(token: QrToken, visit: Visit) -> bool:
     )
 
 
+class FotoInvalida(ValueError):
+    def __init__(self, clave: str):
+        self.clave = clave
+        super().__init__(i18n.t(clave))
+
+
+def _detalle_documento(exc: DocumentoInvalido) -> str:
+    parametros = {}
+    for nombre, valor in (getattr(exc, "parametros", None) or {}).items():
+        if isinstance(valor, str) and i18n.clave_existe(valor):
+            valor = i18n.t(valor)
+        parametros[nombre] = valor
+    return i18n.t(exc.clave, **parametros)
+
+
 def _procesar_foto_documento(data_uri: str | None) -> tuple[bytes, str, str] | None:
     """Valida, re-codifica (sin EXIF), cifra y firma la foto de soporte.
 
@@ -148,7 +163,10 @@ def _procesar_foto_documento(data_uri: str | None) -> tuple[bytes, str, str] | N
     try:
         jpeg, mime = decodificar_foto(data_uri, max_lado=1600)
     except ValueError as exc:
-        raise DocumentoInvalido(f"La foto del documento no es válida: {exc}") from exc
+        raise DocumentoInvalido(
+            "error.api.foto_documento_invalida",
+            detalle=getattr(exc, "clave", str(exc)),
+        ) from exc
     firma = firma_foto_documento(jpeg)
     return cifrar_foto_documento(jpeg), mime, firma
 
@@ -263,9 +281,9 @@ def _documento_de_visita(
         )
     # Sin contenido ni foto no se acepta firma/método de código del cliente.
     if (data.id_firma or "").strip() or (data.id_metodo or "").strip().lower() in METODOS_EVIDENCIA:
-        raise DocumentoInvalido("Falta el contenido del código o la foto de soporte del documento")
+        raise DocumentoInvalido("error.doc.falta_contenido_o_foto")
     if evidencia_obligatoria:
-        raise DocumentoInvalido("Escanea el código del documento o toma una foto de soporte")
+        raise DocumentoInvalido("error.doc.escanear_codigo_o_foto")
     tipo, numero, metodo, firma = normalizar_documento(
         tipo=data.id_tipo,
         numero=data.id_number,
@@ -386,7 +404,7 @@ def analizar_documento(
     try:
         return analizar_codigo(data.tipo, data.contenido)
     except DocumentoInvalido as exc:
-        raise HTTPException(400, str(exc))
+        raise HTTPException(400, _detalle_documento(exc))
 
 
 class ScanIn(BaseModel):
@@ -446,16 +464,17 @@ class PerfilIn(BaseModel):
 _MENSAJE_ERROR_USUARIO_GENERICO = "No se pudo completar la operación: revisa los datos"
 
 
-def _mensaje_error_usuario(exc: ValueError, username: str | None = None) -> str:
-    """Traduce un UsuarioInvalido por su código; nunca reenvía el texto crudo.
-
-    El nombre del duplicado se toma del formulario o de la fila del CSV, no de
-    la excepción, para conservar el contexto sin filtrar datos internos.
-    """
+def _clave_error_usuario(exc: ValueError, username: str | None = None) -> tuple[str, dict[str, str]]:
     codigo = getattr(exc, "codigo", "")
     if codigo == "username_duplicado" and username:
-        return f"El usuario '{username.strip().lower()}' ya existe en este conjunto"
-    return MENSAJES_ERROR_USUARIO.get(codigo, _MENSAJE_ERROR_USUARIO_GENERICO)
+        return "error.usuario.username_duplicado_detalle", {"username": username.strip().lower()}
+    return MENSAJES_ERROR_USUARIO.get(codigo, "error.usuario.operacion_incompleta"), {}
+
+
+def _mensaje_error_usuario(exc: ValueError, username: str | None = None) -> str:
+    """Traduce un UsuarioInvalido por su código; nunca reenvía el texto crudo."""
+    clave, parametros = _clave_error_usuario(exc, username)
+    return i18n.t(clave, **parametros)
 
 
 def _contactos_invitacion(
@@ -583,7 +602,7 @@ def create_visit(
             evidencia_obligatoria=False,
         )
     except DocumentoInvalido as exc:
-        raise HTTPException(400, str(exc))
+        raise HTTPException(400, _detalle_documento(exc))
 
     visit = Visit(
         conjunto_id=exigir_conjunto(user),
@@ -725,14 +744,14 @@ def _nombre_completo(nombres: str, apellidos: str, quien: str) -> str:
     nombres = (nombres or "").strip()
     apellidos = (apellidos or "").strip()
     if not nombres:
-        raise HTTPException(400, f"Los nombres {quien} son obligatorios")
+        raise HTTPException(400, i18n.t("error.api.nombres_quien_obligatorios", quien=quien))
     if not apellidos:
-        raise HTTPException(400, f"Los apellidos {quien} son obligatorios")
+        raise HTTPException(400, i18n.t("error.api.apellidos_quien_obligatorios", quien=quien))
     if len(nombres) > 40 or len(apellidos) > 40:
-        raise HTTPException(400, f"Nombres o apellidos {quien} demasiado largos")
+        raise HTTPException(400, i18n.t("error.api.nombres_quien_largos", quien=quien))
     completo = f"{nombres} {apellidos}"
     if len(completo) > 80:
-        raise HTTPException(400, f"El nombre completo {quien} es demasiado largo")
+        raise HTTPException(400, i18n.t("error.api.nombre_completo_quien_largo", quien=quien))
     return completo
 
 
@@ -740,12 +759,12 @@ def _validar_ninos(ninos: list[NinoIn]) -> list[tuple[str, int | None]]:
     """Reglas compartidas por acompañante residente e invitado. Devuelve la lista
     limpia (nombre completo, edad) lista para registrar."""
     if len(ninos) > MAX_NINOS_PISCINA:
-        raise HTTPException(400, f"Máximo {MAX_NINOS_PISCINA} niños por registro")
+        raise HTTPException(400, i18n.t("error.api.max_ninos_piscina", maximo=MAX_NINOS_PISCINA))
     limpios = []
     for n in ninos:
         if n.edad is not None and not 0 <= n.edad <= 17:
-            raise HTTPException(400, "La edad del niño debe estar entre 0 y 17")
-        limpios.append((_nombre_completo(n.nombres, n.apellidos, "del niño"), n.edad))
+            raise HTTPException(400, i18n.t("error.api.edad_nino_invalida"))
+        limpios.append((_nombre_completo(n.nombres, n.apellidos, i18n.t("error.api.quien_nino")), n.edad))
     return limpios
 
 
@@ -808,11 +827,11 @@ def ingreso_piscina_adulto(
     """Entrada de un adulto residente a la piscina."""
     residente = _residente_piscina(db, data.resident_id, exigir_conjunto(guard))
     if _abierta_adulto(db, residente.id, guard.conjunto_id):
-        raise HTTPException(400, f"{residente.nombre_completo} ya está en la piscina")
+        raise HTTPException(400, i18n.t("error.api.piscina_ya_dentro", nombre=residente.nombre_completo))
     fila = _fila_adulto(db, residente, guard)
     db.commit()
     log.info("piscina_ingreso adulto=%s por=%s", residente.username, guard.username)
-    return {"ok": True, "message": f"{residente.nombre_completo} entró a la piscina"}
+    return {"ok": True, "message": i18n.t("api.msg.piscina_adulto_entro", nombre=residente.nombre_completo)}
 
 
 @router.post("/piscina/ingreso-nino")
@@ -858,16 +877,16 @@ def ingreso_piscina_nino(
         creados.append(nombre)
     if not creados:
         db.rollback()
-        raise HTTPException(400, f"Ya están en la piscina con su acompañante: {', '.join(repetidos)}")
+        raise HTTPException(400, i18n.t("error.api.ninos_ya_en_piscina", nombres=", ".join(repetidos)))
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(400, "Ese niño ya está registrado dentro de la piscina")
+        raise HTTPException(400, i18n.t("error.api.nino_ya_en_piscina"))
     log.info("piscina_ingreso ninos=%s con=%s por=%s", ",".join(creados), acompanante.username, guard.username)
-    message = f"{', '.join(creados)} entró a la piscina con {acompanante.nombre_completo}"
+    message = i18n.t("api.msg.piscina_ninos_entro", nombres=", ".join(creados), acompanante=acompanante.nombre_completo)
     if repetidos:
-        message += f" (ya estaban dentro: {', '.join(repetidos)})"
+        message += i18n.t("api.msg.piscina_ya_estaban", nombres=", ".join(repetidos))
     return {"ok": True, "message": message}
 
 
@@ -880,7 +899,7 @@ def ingreso_piscina_invitado(
     """Entrada de un invitado adulto (con nombre) ligado a un residente padrino,
     opcionalmente con sus niños (que quedan ligados a su fila)."""
     padrino = _residente_piscina(db, data.padrino_id, exigir_conjunto(guard))
-    nombre = _nombre_completo(data.nombres, data.apellidos, "del invitado")
+    nombre = _nombre_completo(data.nombres, data.apellidos, i18n.t("error.api.quien_invitado"))
     existente = (
         db.query(PoolAccess)
         .filter(
@@ -892,7 +911,7 @@ def ingreso_piscina_invitado(
         .first()
     )
     if existente:
-        raise HTTPException(400, f"{nombre} ya está en la piscina")
+        raise HTTPException(400, i18n.t("error.api.piscina_ya_dentro", nombre=nombre))
     limpios = _validar_ninos(data.ninos)
 
     fila_inv = PoolAccess(
@@ -931,11 +950,15 @@ def ingreso_piscina_invitado(
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(400, f"{nombre} ya está en la piscina")
+        raise HTTPException(400, i18n.t("error.api.piscina_ya_dentro", nombre=nombre))
     log.info("piscina_ingreso invitado=%s padrino=%s por=%s", nombre, padrino.username, guard.username)
     return {
         "ok": True,
-        "message": f"{nombre} entró a la piscina (invitado de {padrino.nombre_completo})",
+        "message": i18n.t(
+            "api.msg.piscina_invitado_entro",
+            nombre=nombre,
+            padrino=padrino.nombre_completo,
+        ),
     }
 
 
@@ -974,16 +997,20 @@ def salida_piscina(
         f.exit_guard_id = guard.id
         nombres.append(_nombre_pool(db, f))
     db.commit()
-    mensaje = f"Salió de la piscina: {', '.join(nombres)}" if len(nombres) > 1 else f"{nombres[0]} salió de la piscina"
+    mensaje = (
+        i18n.t("api.msg.piscina_salio_grupo", nombres=", ".join(nombres))
+        if len(nombres) > 1
+        else i18n.t("api.msg.piscina_salio", nombre=nombres[0])
+    )
     log.info("piscina_salida grupo=%s por=%s", ",".join(nombres), guard.username)
     return {"ok": True, "message": mensaje, "salidos": nombres}
 
 
 def _nombre_pool(db: Session, f: PoolAccess) -> str:
     if f.persona_tipo == "nino":
-        return f.menor_nombre or "niño"
+        return f.menor_nombre or i18n.t("piscina.nino_generico")
     if f.persona_tipo == "invitado":
-        return f.invitado_nombre or "invitado"
+        return f.invitado_nombre or i18n.t("piscina.invitado_generico")
     residente = (
         db.query(User).filter(User.id == f.resident_id, User.conjunto_id == f.conjunto_id).first()
     )
@@ -1051,7 +1078,7 @@ def _procesar_visita(db: Session, guard: User, visit: Visit, action: str) -> dic
         visit.entry_at = now
         visit.entry_guard_id = guard.id
         db.commit()
-        return {"ok": True, "message": "Entrada registrada", "visit": visit_dict(visit)}
+        return {"ok": True, "message": i18n.t("api.msg.entrada_registrada"), "visit": visit_dict(visit)}
 
     if visit.status == "dentro":
         if action != "salida":
@@ -1061,11 +1088,11 @@ def _procesar_visita(db: Session, guard: User, visit: Visit, action: str) -> dic
         visit.exit_guard_id = guard.id
         db.commit()
         duration = format_duration(visit.exit_at - visit.entry_at) if visit.entry_at else "—"
-        return {"ok": True, "message": f"Salida registrada · duración de la visita: {duration}", "visit": visit_dict(visit)}
+        return {"ok": True, "message": i18n.t("api.msg.salida_registrada", duracion=duration), "visit": visit_dict(visit)}
 
     if visit.status == "finalizada":
-        raise HTTPException(400, "Visita ya finalizada")
-    raise HTTPException(400, "Visita cancelada")
+        raise HTTPException(400, i18n.t("error.api.visita_finalizada"))
+    raise HTTPException(400, i18n.t("error.api.visita_cancelada"))
 
 
 @router.post("/scan/qr")
@@ -1191,7 +1218,7 @@ def manual_entry(
             data, foto_info=foto_info, evidencia_obligatoria=True
         )
     except DocumentoInvalido as exc:
-        raise HTTPException(400, str(exc))
+        raise HTTPException(400, _detalle_documento(exc))
 
     visit = Visit(
         conjunto_id=exigir_conjunto(guard),
@@ -1231,11 +1258,15 @@ def manual_entry(
     db.commit()
     db.refresh(visit)
     token = sign_visit(visit.uuid)
-    lineas = [f"Código: {visit.short_code}", f"T{visit.tower} · {visit.apartment}", "Vigente 1 hora"]
+    lineas = [
+        f"{i18n.t('comun.codigo')}: {visit.short_code}",
+        f"T{visit.tower} · {visit.apartment}",
+        i18n.t("api.msg.vigente_1hora"),
+    ]
     codigo_uri, formato = codigo_pase_data_uri(guard, token, visit.short_code, lineas)
     return {
         "ok": True,
-        "message": "Entrada manual registrada",
+        "message": i18n.t("api.msg.entrada_manual_registrada"),
         "token": token,
         "formato_codigo": formato,
         "qr_data_uri": codigo_uri,
@@ -1410,7 +1441,7 @@ def editar_cuenta(
     _registrar_edicion(db, "usuario", user.username, admin, cambios)
     db.commit()
     log.info("cuenta_editada username=%s por=%s campos=%s", user.username, admin.username, len(cambios))
-    return {"ok": True, "message": "Cuenta actualizada"}
+    return {"ok": True, "message": i18n.t("api.msg.cuenta_actualizada")}
 
 
 @router.post("/users/csv")
@@ -1435,7 +1466,10 @@ async def import_users_csv(
     encabezado = [c.strip().lower() for c in filas[0]]
     validos = (esperado, esperado + ["celular"], esperado + ["celular", "email"])
     if encabezado not in validos:
-        raise HTTPException(400, "El CSV debe iniciar con la fila: " + ",".join(esperado) + " (celular y email opcionales)")
+        raise HTTPException(
+            400,
+            i18n.t("error.api.csv_encabezado_invalido", fila=",".join(esperado)),
+        )
     con_celular = len(encabezado) >= 8
     con_email = len(encabezado) == 9
 
@@ -1793,9 +1827,9 @@ def normalizar_guia(valor: str | None) -> str | None:
     if not guia:
         return None
     if len(guia) > GUIA_MAX:
-        raise ValueError(f"El número de guía no puede superar {GUIA_MAX} caracteres")
+        raise ValueError(i18n.t("error.api.guia_larga", max=GUIA_MAX))
     if not GUIA_RE.fullmatch(guia):
-        raise ValueError("El número de guía solo admite letras, dígitos y guiones")
+        raise ValueError(i18n.t("error.api.guia_formato"))
     return guia
 
 
@@ -1821,33 +1855,33 @@ def decodificar_foto(data_uri: str, max_lado: int = 1200) -> tuple[bytes, str]:
     from PIL import Image
 
     if len(data_uri) > 3_000_000:
-        raise ValueError("Foto demasiado grande")
+        raise FotoInvalida("error.api.foto_grande")
     try:
         encabezado, b64 = data_uri.split(",", 1)
     except ValueError:
-        raise ValueError("Formato de foto no válido")
+        raise FotoInvalida("error.api.foto_formato")
     mime = encabezado[5:encabezado.find(";")] if encabezado.startswith("data:") and ";" in encabezado else "image/jpeg"
     if mime not in FOTO_MIMES:
-        raise ValueError("Tipo de imagen no permitido")
+        raise FotoInvalida("error.api.foto_tipo")
     try:
         crudo = base64.b64decode(b64, validate=True)
     except (binascii.Error, ValueError):
-        raise ValueError("Foto corrupta")
+        raise FotoInvalida("error.api.foto_corrupta")
     if not crudo:
-        raise ValueError("Foto vacía")
+        raise FotoInvalida("error.api.foto_vacia")
     if len(crudo) > FOTO_MAX_BYTES:
-        raise ValueError("Foto demasiado grande")
+        raise FotoInvalida("error.api.foto_grande")
     try:
         img = Image.open(io.BytesIO(crudo))
         if img.width * img.height > FOTO_MAX_PIXELES:
-            raise ValueError("La foto tiene demasiados píxeles")
+            raise FotoInvalida("error.api.foto_pixeles")
         img.load()
     except ValueError:
         raise
     except Exception:
-        raise ValueError("El archivo no es una imagen válida")
+        raise FotoInvalida("error.api.foto_invalida")
     if img.format not in ("JPEG", "PNG", "WEBP"):
-        raise ValueError("Tipo de imagen no permitido")
+        raise FotoInvalida("error.api.foto_tipo")
 
     img = img.convert("RGB")
     if max(img.size) > max_lado:
@@ -2091,14 +2125,11 @@ def texto_recordatorio_paquetes(db: Session, resident_id: int) -> str | None:
     n = len(entregados)
     dias_transcurridos = max((utcnow() - min(p.delivered_at for p in entregados)).days, 0)
     dias_restantes = max(DIAS_AUTOCONFIRMACION - dias_transcurridos, 0)
-    plural = "" if n == 1 else "s"
-    dia = "" if dias_restantes == 1 else "s"
-    verbo = "queda" if dias_restantes == 1 else "quedan"
-    return (
-        f"Tienes {n} paquete{plural} entregado{plural} sin confirmar. "
-        f"{verbo.capitalize()} {dias_restantes} día{dia} para confirmar la recepción; "
-        "pasado el plazo se confirma automáticamente."
-    )
+    if n == 1:
+        clave = "api.msg.recordatorio_1_1" if dias_restantes == 1 else "api.msg.recordatorio_1_n"
+    else:
+        clave = "api.msg.recordatorio_n_1" if dias_restantes == 1 else "api.msg.recordatorio_n_n"
+    return i18n.t(clave, n=n, dias=dias_restantes)
 
 
 @router.post("/admin/retencion/ejecutar")
@@ -2313,7 +2344,7 @@ def registrar_paquete(
         numero_guia = normalizar_guia(data.numero_guia)
         foto, mime = decodificar_foto(data.photo_b64)
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, getattr(e, "clave", str(e)))
 
     pkg = Package(
         conjunto_id=guard.conjunto_id,
@@ -2350,7 +2381,7 @@ def escanear_paquete(
         try:
             guia = normalizar_guia(data.guia)
         except ValueError as e:
-            raise HTTPException(400, str(e))
+            raise HTTPException(400, getattr(e, "clave", str(e)))
         pendientes_guia = (
             db.query(Package)
             .filter(Package.conjunto_id == cid, Package.numero_guia == guia, Package.status == "en_porteria")
@@ -2610,14 +2641,10 @@ def editar_visita(
                 conservar_foto = mismo_documento
             else:
                 if (data.id_firma or "").strip() or (data.id_metodo or "").strip().lower() in METODOS_EVIDENCIA:
-                    raise DocumentoInvalido(
-                        "Falta el contenido del código o la foto de soporte del documento"
-                    )
-                raise DocumentoInvalido(
-                    "Para cambiar o registrar el documento escanea su código o toma una foto de soporte"
-                )
+                    raise DocumentoInvalido("error.doc.falta_contenido_o_foto")
+                raise DocumentoInvalido("error.api.documento_cambiar_o_registrar")
     except DocumentoInvalido as exc:
-        raise HTTPException(400, str(exc))
+        raise HTTPException(400, _detalle_documento(exc)) from exc
     celular = _celular_visitante(
         data.visitor_celular, obligatorio=visit.status in ("pendiente", "dentro")
     )
@@ -2670,7 +2697,7 @@ def editar_visita(
     _registrar_edicion(db, "visita", visit.uuid, user, cambios)
     db.commit()
     log.info("visita_editada uuid=%s por=%s campos=%s", visit.uuid, user.username, len(cambios))
-    return {"ok": True, "message": "Visita actualizada", "visit": visit_dict(visit)}
+    return {"ok": True, "message": i18n.t("api.msg.visita_actualizada"), "visit": visit_dict(visit)}
 
 
 @router.patch("/packages/{package_uuid}/editar")
@@ -2706,7 +2733,7 @@ def editar_paquete(
     try:
         guia = normalizar_guia(data.numero_guia) if data.numero_guia is not None else pkg.numero_guia
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, getattr(e, "clave", str(e)))
 
     cambios = []
     pares = (
@@ -2733,7 +2760,7 @@ def editar_paquete(
     _registrar_edicion(db, "paquete", pkg.uuid, user, cambios)
     db.commit()
     log.info("paquete_editado uuid=%s por=%s campos=%s", pkg.uuid, user.username, len(cambios))
-    return {"ok": True, "message": "Paquete actualizado", "package": package_dict(pkg)}
+    return {"ok": True, "message": i18n.t("api.msg.paquete_actualizado"), "package": package_dict(pkg)}
 
 
 @router.post("/packages/manual")
@@ -2763,7 +2790,7 @@ def registrar_paquete_tercero(
         numero_guia = normalizar_guia(data.numero_guia)
         foto, mime = decodificar_foto(data.photo_b64)
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, getattr(e, "clave", str(e)))
 
     pkg = Package(
         conjunto_id=exigir_conjunto(guard),
@@ -2992,22 +3019,18 @@ def entregar_paquete(
                         tipo_valido = normalizar_tipo(data.tipo_documento)
                         normalizar_numero(tipo_valido, data.cedula)
                     except DocumentoInvalido as exc:
-                        raise HTTPException(400, str(exc))
+                        raise HTTPException(400, _detalle_documento(exc)) from exc
                 if (
                     ((data.firma_documento if data else None) or "").strip()
                     or ((data.metodo_documento if data else None) or "").strip().lower()
                     in METODOS_EVIDENCIA
                 ):
-                    raise DocumentoInvalido(
-                        "Falta el contenido del código o la foto de soporte del documento"
-                    )
-                raise DocumentoInvalido(
-                    "Escanea el código de la cédula o documento de quien reclama, o toma una foto de soporte"
-                )
+                    raise DocumentoInvalido("error.doc.falta_contenido_o_foto")
+                raise DocumentoInvalido("error.api.documento_reclamante_escanear")
         except DocumentoInvalido as exc:
-            raise HTTPException(400, str(exc))
+            raise HTTPException(400, _detalle_documento(exc)) from exc
         if not numero_doc:
-            raise HTTPException(400, "Digita el número de cédula o del documento de quien reclama el paquete")
+            raise HTTPException(400, i18n.t("error.api.documento_reclamante_requerido"))
         pkg.cedula_tercero = numero_doc
         pkg.tipo_doc_tercero = tipo_doc
         pkg.metodo_doc_tercero = metodo_doc
@@ -3068,12 +3091,9 @@ def verificar_documento_paquete(
     metodo_guardado = (pkg.metodo_doc_tercero or "").strip().lower()
     if not pkg.firma_doc_tercero or metodo_guardado not in METODOS_CODIGO:
         if metodo_guardado == "foto":
-            mensaje = (
-                "La entrega se registró con una foto de soporte; no hay código para cotejar de nuevo. "
-                "La foto solo la pueden revisar guarda y administración mientras esté vigente."
-            )
+            mensaje = i18n.t("error.api.ver_no_verificable_foto")
         else:
-            mensaje = "La entrega se registró con el número digitado a mano; no hay firma de código para verificar de nuevo."
+            mensaje = i18n.t("error.api.ver_no_verificable_manual")
         return {
             "ok": True,
             "verificable": False,
@@ -3085,7 +3105,7 @@ def verificar_documento_paquete(
     try:
         resultado = analizar_codigo(data.tipo or pkg.tipo_doc_tercero or "CC", data.contenido)
     except DocumentoInvalido as exc:
-        raise HTTPException(400, str(exc))
+        raise HTTPException(400, _detalle_documento(exc))
     tipo_esperado = (pkg.tipo_doc_tercero or "CC").upper()
     tipo_ok = resultado["tipo"] == tipo_esperado
     formato = resultado["formato"]
@@ -3117,28 +3137,22 @@ def verificar_documento_paquete(
     requiere_numero = bool(base_ok and formato == "qr" and not escrito)
     coincide = bool(base_ok and not requiere_numero and numero_ok is True)
     if requiere_numero:
-        mensaje = (
-            "El QR coincide con la evidencia de la entrega; escribe el número que "
-            "aparece en el documento para completar el cotejo."
-        )
+        mensaje = i18n.t("error.api.ver_requiere_numero")
     elif coincide:
-        mensaje = "El código escaneado coincide con la evidencia de la entrega."
+        mensaje = i18n.t("error.api.ver_coincide")
     elif not formato_ok:
-        mensaje = (
-            "El documento se presentó en otro formato que el registrado en la entrega; "
-            "no coincide con la evidencia."
-        )
+        mensaje = i18n.t("error.api.ver_otro_formato")
     elif not tipo_ok:
-        mensaje = "El código escaneado es de otro tipo de documento que el registrado en la entrega."
+        mensaje = i18n.t("error.api.ver_otro_tipo")
     elif not firma_ok:
-        mensaje = "El código escaneado no coincide con la firma guardada de la entrega."
+        mensaje = i18n.t("error.api.ver_firma_no_coincide")
     elif numero_ok is False:
         if formato == "qr":
-            mensaje = "El número escrito no coincide con el documento registrado en la entrega."
+            mensaje = i18n.t("error.api.ver_numero_no_coincide_qr")
         else:
-            mensaje = "El código escaneado corresponde a otro número de documento; no coincide con la evidencia de la entrega."
+            mensaje = i18n.t("error.api.ver_numero_no_coincide_codigo")
     else:
-        mensaje = "El código escaneado NO coincide con la evidencia de la entrega."
+        mensaje = i18n.t("error.api.ver_no_coincide")
     if requiere_numero:
         return {
             "ok": True,
@@ -3427,7 +3441,8 @@ def eliminar_usuario(
         if ediciones:
             partes.append(f"{ediciones} ediciones")
         raise HTTPException(
-            400, "Tiene historial (" + ", ".join(partes) + "); desactívala en lugar de borrarla"
+            400,
+            i18n.t("error.api.historial_no_borrar", partes=", ".join(partes)),
         )
     username = user.username
     # NotificationLog cuelga de Package, no de User: la comprobación de
@@ -3478,7 +3493,10 @@ def _texto(valor: str, campo: str, minimo: int, maximo: int) -> str:
     """Texto obligatorio con largo acotado; 400 con el nombre del campo."""
     texto = (valor or "").strip()
     if not minimo <= len(texto) <= maximo:
-        raise HTTPException(400, f"{campo} debe tener entre {minimo} y {maximo} caracteres")
+        raise HTTPException(
+            400,
+            i18n.t("error.api.campo_longitud", campo=campo, minimo=minimo, maximo=maximo),
+        )
     return texto
 
 
@@ -3508,7 +3526,7 @@ def crear_organizacion(
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    nombre = _texto(data.nombre, "El nombre de la organización", 2, 120)
+    nombre = _texto(data.nombre, i18n.t("error.api.nombre_organizacion"), 2, 120)
     if db.query(Organization).filter(func.lower(Organization.name) == nombre.lower()).first():
         raise HTTPException(400, "Ya existe una organización con ese nombre")
     org = Organization(name=nombre)
@@ -3535,7 +3553,7 @@ def editar_organizacion(
     org = db.get(Organization, organization_id)
     if org is None:
         raise HTTPException(404, "Organización no encontrada")
-    nombre = _texto(data.nombre, "El nombre de la organización", 2, 120)
+    nombre = _texto(data.nombre, i18n.t("error.api.nombre_organizacion"), 2, 120)
     if nombre == org.name:
         return {"ok": True, "organization": {"id": org.id, "name": org.name}}
     repetido = (
@@ -3571,7 +3589,7 @@ def crear_conjunto(
     org = db.get(Organization, data.organization_id)
     if org is None:
         raise HTTPException(404, "Organización no encontrada")
-    nombre = _texto(data.nombre, "El nombre del conjunto", 2, 120)
+    nombre = _texto(data.nombre, i18n.t("error.api.nombre_conjunto"), 2, 120)
     try:
         codigo = validar_codigo(data.codigo)
     except ValueError as e:
@@ -3626,7 +3644,7 @@ def editar_conjunto(
         raise HTTPException(400, "Indica al menos un campo: nombre, código o estado")
     cambios = []
     if data.nombre is not None:
-        nombre = _texto(data.nombre, "El nombre del conjunto", 2, 120)
+        nombre = _texto(data.nombre, i18n.t("error.api.nombre_conjunto"), 2, 120)
         if nombre != conjunto.name:
             repetido = (
                 db.query(Conjunto)
@@ -3699,15 +3717,17 @@ async def crear_admin(
     conjunto = _conjunto_o_404(db, conjunto_id)
     if not conjunto.active:
         raise HTTPException(400, "El conjunto está inactivo: actívalo antes de crear administradores")
-    nombres = _texto(data.nombres, "Los nombres", 2, 120)
-    apellidos = _texto(data.apellidos, "Los apellidos", 2, 120)
+    nombres = _texto(data.nombres, i18n.t("error.api.nombres_persona"), 2, 120)
+    apellidos = _texto(data.apellidos, i18n.t("error.api.apellidos_persona"), 2, 120)
     celular, email = _contactos_invitacion(data.celular, data.email)
     try:
         username = validar_usuario(data.username)
     except ValueError as error:
         raise HTTPException(400, _mensaje_error_usuario(error, data.username)) from error
     if db.query(User).filter(User.conjunto_id == conjunto.id, User.username == username).first():
-        raise HTTPException(400, f"El usuario '{username}' ya existe en este conjunto")
+        raise HTTPException(
+            400, i18n.t("error.api.username_duplicado", username=username)
+        )
     user = User(
         username=username,
         # Nadie conoce esta clave: el invitado define la suya con el enlace.
@@ -3735,7 +3755,9 @@ async def crear_admin(
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(400, f"El usuario '{username}' ya existe en este conjunto")
+        raise HTTPException(
+            400, i18n.t("error.api.username_duplicado", username=username)
+        )
     db.refresh(user)
     resultado = await invitaciones.enviar_invitacion(
         db, user, token, base_peticion=str(request.base_url)
@@ -4044,12 +4066,15 @@ async def _leer_adjunto(archivo: UploadFile, maximo: int, restante: int) -> byte
         if total > maximo:
             raise HTTPException(
                 413,
-                f"El archivo supera el límite de {maximo // (1024 * 1024)} MB",
+                i18n.t("error.api.archivo_supera_limite", maximo=maximo // (1024 * 1024)),
             )
         if total > restante:
             raise HTTPException(
                 413,
-                f"Los adjuntos superan el total de {FEEDBACK_TOTAL // (1024 * 1024)} MB",
+                i18n.t(
+                    "error.api.adjuntos_superan_total",
+                    maximo=FEEDBACK_TOTAL // (1024 * 1024),
+                ),
             )
         bloques.append(bloque)
 
@@ -4130,7 +4155,7 @@ def _publicar_en_github(feedback_id: int) -> dict:
                 "status": "pendiente",
                 "issue_number": None,
                 "issue_url": None,
-                "error": "La publicación de este reporte ya está en curso",
+                "error": i18n.t("error.api.reporte_publicacion_en_curso"),
             }
         _publicando.add(feedback_id)
     try:
@@ -4183,7 +4208,7 @@ def _publicar_en_github_sesion(feedback_id: int) -> dict:
             log.warning("feedback_github_error id=%s", feedback_id)
         except Exception:
             estado = "error"
-            mensaje = "Error inesperado al publicar en GitHub; el reporte quedó guardado"
+            mensaje = i18n.t("error.api.reporte_publicacion_error")
             log.exception("feedback_github_inesperado id=%s", feedback_id)
         _guardar_estado_feedback(db, feedback_id, estado, mensaje)
         return {
@@ -4219,8 +4244,7 @@ async def crear_feedback(
     if recientes >= FEEDBACK_MAX_POR_HORA:
         raise HTTPException(
             429,
-            f"Máximo {FEEDBACK_MAX_POR_HORA} reportes por hora; "
-            "espera un momento antes de enviar otro",
+            i18n.t("error.api.max_reportes_hora", maximo=FEEDBACK_MAX_POR_HORA),
         )
 
     kind = (kind or "").strip().lower()
@@ -4239,7 +4263,7 @@ async def crear_feedback(
         )
     if archivos and len(archivos) > FEEDBACK_MAX_ADJUNTOS:
         raise HTTPException(
-            400, f"Máximo {FEEDBACK_MAX_ADJUNTOS} adjuntos por reporte"
+            400, i18n.t("error.api.max_adjuntos", maximo=FEEDBACK_MAX_ADJUNTOS)
         )
 
     preparados = []

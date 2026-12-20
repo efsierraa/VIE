@@ -26,12 +26,17 @@
   const avisoGrabacion = document.getElementById("soporte-grabacion-aviso");
 
   const adjuntos = [];
+  const LOCALE_TAMANO = String(window.VIE_IDIOMA || "es").toLowerCase().startsWith("en") ? "en-US" : "es-CO";
+  const FORMATO_TAMANO = typeof Intl === "object" && typeof Intl.NumberFormat === "function"
+    ? new Intl.NumberFormat(LOCALE_TAMANO, {minimumFractionDigits: 1, maximumFractionDigits: 1})
+    : null;
 
   function formatearTamano(bytes) {
     const numero = Number(bytes) || 0;
+    const formatear = (valor) => FORMATO_TAMANO ? FORMATO_TAMANO.format(valor) : valor.toFixed(1);
     if (numero < 1024) return numero + " B";
-    if (numero < 1024 * 1024) return (numero / 1024).toFixed(1).replace(".", ",") + " KB";
-    return (numero / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
+    if (numero < 1024 * 1024) return formatear(numero / 1024) + " KB";
+    return formatear(numero / (1024 * 1024)) + " MB";
   }
 
   function mostrarError(problemas) {
@@ -57,7 +62,7 @@
       const miniatura = document.createElement("img");
       miniatura.className = "soporte-miniatura";
       miniatura.src = entrada.url;
-      miniatura.alt = "Vista previa de " + entrada.archivo.name;
+      miniatura.alt = window.tSeguro("js.soporte.vista_previa", {nombre: entrada.archivo.name});
       miniatura.loading = "lazy";
       item.append(miniatura);
     } else if (entrada.archivo.type.startsWith("video/")) {
@@ -76,8 +81,8 @@
         const enlace = document.createElement("a");
         enlace.href = entrada.url;
         enlace.download = entrada.archivo.name;
-        enlace.textContent = "Descargar video";
-        aviso.append("Vista previa no disponible. ", enlace);
+        enlace.textContent = window.tSeguro("js.soporte.descargar_video");
+        aviso.append(window.tSeguro("js.soporte.sin_vista"), enlace);
         info.append(aviso);
       });
       item.append(video);
@@ -95,7 +100,7 @@
     const quitar = document.createElement("button");
     quitar.type = "button";
     quitar.className = "small danger";
-    quitar.textContent = "Quitar";
+    quitar.textContent = window.tSeguro("js.soporte.quitar");
     quitar.addEventListener("click", () => quitarAdjunto(entrada));
     item.append(quitar);
 
@@ -132,7 +137,7 @@
     }
     if (rechazados.length) {
       mostrarError([
-        "Máximo " + MAX_ARCHIVOS + " archivos por reporte. No se agregó: " + rechazados.join(", ") + ".",
+        window.tSeguro("js.soporte.max_archivos", {maximo: MAX_ARCHIVOS, nombres: rechazados.join(", ")}),
       ]);
     }
   }
@@ -184,8 +189,8 @@
     limpiarEnviado();
     const mensaje = document.createElement("span");
     mensaje.textContent = datos.estado === "enviado"
-      ? "Reporte enviado."
-      : "Reporte guardado. Administración lo enviará a GitHub.";
+      ? window.tSeguro("js.soporte.reporte_enviado")
+      : window.tSeguro("js.soporte.reporte_guardado");
     cajaEnviado.append(mensaje);
     if (datos.issue_url) {
       cajaEnviado.append(document.createTextNode(" "));
@@ -193,7 +198,7 @@
       enlace.href = datos.issue_url;
       enlace.target = "_blank";
       enlace.rel = "noopener";
-      enlace.textContent = "Ver issue";
+      enlace.textContent = window.tSeguro("js.soporte.ver_issue");
       cajaEnviado.append(enlace);
     }
     cajaEnviado.hidden = false;
@@ -225,7 +230,7 @@
   function actualizarAvisoGrabacion() {
     if (grabador && grabador.state === "recording") {
       avisoGrabacion.hidden = false;
-      avisoGrabacion.textContent = "Grabando pantalla: " + segundos + " s de " + MAX_SEGUNDOS_GRABACION + " s.";
+      avisoGrabacion.textContent = window.tSeguro("js.soporte.grabando", {segundos, maximo: MAX_SEGUNDOS_GRABACION});
     }
   }
 
@@ -234,20 +239,20 @@
   }
 
   function restaurarBotonGrabar() {
-    botonGrabar.textContent = "Grabar pantalla";
+    botonGrabar.textContent = window.tSeguro("js.soporte.grabar_pantalla");
     botonGrabar.disabled = false;
     botonCancelar.hidden = true;
   }
 
   async function iniciarGrabacion() {
-    if (!window.confirm("La grabación se adjuntará al reporte y se publicará en GitHub. ¿Quieres grabar la pantalla?")) return;
+    if (!window.confirm(window.tSeguro("js.soporte.confirmar_grabar"))) return;
     avisoGrabacion.hidden = true;
     avisoGrabacion.textContent = "";
     try {
       flujoPantalla = await navigator.mediaDevices.getDisplayMedia({video: true, audio: false});
     } catch {
       avisoGrabacion.hidden = false;
-      avisoGrabacion.textContent = "No se grabó: el navegador no dio permiso para compartir la pantalla.";
+      avisoGrabacion.textContent = window.tSeguro("js.soporte.sin_permiso_pantalla");
       return;
     }
 
@@ -260,7 +265,7 @@
       detenerFlujo();
       grabador = null;
       avisoGrabacion.hidden = false;
-      avisoGrabacion.textContent = "Este navegador no puede grabar la pantalla.";
+      avisoGrabacion.textContent = window.tSeguro("js.soporte.no_grabar");
       return;
     }
 
@@ -290,7 +295,7 @@
 
     grabador.start(1000);
     segundos = 0;
-    botonGrabar.textContent = "Detener y adjuntar";
+    botonGrabar.textContent = window.tSeguro("js.soporte.detener_adjuntar");
     botonCancelar.hidden = false;
     actualizarAvisoGrabacion();
     temporizador = setInterval(() => {
@@ -317,7 +322,7 @@
         grabador = null;
         restaurarBotonGrabar();
         avisoGrabacion.hidden = false;
-        avisoGrabacion.textContent = "No se pudo iniciar la grabación.";
+        avisoGrabacion.textContent = window.tSeguro("js.soporte.no_iniciar_grabacion");
       });
     });
     botonCancelar.addEventListener("click", () => {
@@ -333,18 +338,18 @@
     limpiarEnviado();
 
     if (grabador && grabador.state !== "inactive") {
-      mostrarError(["Detén la grabación antes de enviar el reporte."]);
+      mostrarError([window.tSeguro("js.soporte.detener_antes_enviar")]);
       return;
     }
 
     const titulo = form.querySelector("input[name=title]").value.trim();
     const descripcion = form.querySelector("textarea[name=description]").value.trim();
     const problemas = [];
-    if (titulo.length < 5) problemas.push("El título necesita al menos 5 caracteres.");
-    if (titulo.length > 160) problemas.push("El título no puede pasar de 160 caracteres.");
-    if (descripcion.length < 20) problemas.push("La descripción necesita al menos 20 caracteres.");
-    if (descripcion.length > 6000) problemas.push("La descripción no puede pasar de 6000 caracteres.");
-    if (!campoConsentimiento.checked) problemas.push("Marca la casilla de consentimiento para publicar el reporte.");
+    if (titulo.length < 5) problemas.push(window.tSeguro("js.soporte.titulo_corto"));
+    if (titulo.length > 160) problemas.push(window.tSeguro("js.soporte.titulo_largo"));
+    if (descripcion.length < 20) problemas.push(window.tSeguro("js.soporte.descripcion_corta"));
+    if (descripcion.length > 6000) problemas.push(window.tSeguro("js.soporte.descripcion_larga"));
+    if (!campoConsentimiento.checked) problemas.push(window.tSeguro("js.soporte.consentimiento"));
     if (problemas.length) {
       mostrarError(problemas);
       return;
@@ -354,7 +359,7 @@
     campoPagina.value = location.pathname + location.search;
     const etiquetaEnviar = botonEnviar.textContent;
     botonEnviar.disabled = true;
-    botonEnviar.textContent = "Enviando…";
+    botonEnviar.textContent = window.tSeguro("js.soporte.enviando");
     try {
       const datos = new FormData();
       datos.append("kind", form.querySelector("select[name=kind]").value);
@@ -370,14 +375,14 @@
       const respuesta = await fetch("/api/feedback", {method: "POST", body: datos});
       const cuerpo = await leerJson(respuesta);
       if (!respuesta.ok || !cuerpo.ok) {
-        mostrarError([cuerpo.detail || "No se pudo enviar el reporte."]);
+        mostrarError([cuerpo.detail || window.tSeguro("js.soporte.no_enviar")]);
         return;
       }
       form.reset();
       vaciarAdjuntos();
       mostrarEnviado(cuerpo);
     } catch {
-      mostrarError(["No se pudo enviar el reporte. " + AVISO_SIN_CONEXION]);
+      mostrarError([window.tSeguro("js.soporte.no_enviar_red", {conexion: AVISO_SIN_CONEXION})]);
     } finally {
       botonEnviar.disabled = false;
       botonEnviar.textContent = etiquetaEnviar;

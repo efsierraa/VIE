@@ -5,8 +5,6 @@
 
 const CLAVE_INVITACION = "vie_invitacion";
 const DESTINO_INVITACION = "#invitacion-box";
-const MENSAJE_ENLACE_COPIADO = "Enlace copiado. Si se pierde, genera uno nuevo.";
-const AVISO_ENLACE_PENDIENTE = "Hay un enlace de invitación sin copiar; se perderá. ¿Continuar?";
 
 function rutaPropia(ruta) {
   return typeof ruta === "string" && /^\/invitacion\/[A-Za-z0-9_-]+$/.test(ruta);
@@ -75,24 +73,24 @@ function textoInvitacionManual(datos) {
   const url = urlInvitacionAbsoluta(datos);
   const partes = [];
   if (datos.conjunto && datos.conjunto.nombre) {
-    partes.push(datos.conjunto.nombre + (datos.conjunto.codigo ? " (código " + datos.conjunto.codigo + ")" : ""));
+    partes.push(datos.conjunto.nombre + (datos.conjunto.codigo ? window.t("js.invitacion.codigo_sufijo", {codigo: datos.conjunto.codigo}) : ""));
   }
-  if (datos.username) partes.push("usuario " + datos.username);
-  const identidad = partes.length ? " para " + partes.join(" · ") : "";
-  return "Hola, define tu clave en VIE" + identidad + ": " + url + ". El enlace vence en 72 horas y sirve una sola vez.";
+  if (datos.username) partes.push(window.t("js.invitacion.usuario", {usuario: datos.username}));
+  const identidad = partes.length ? window.t("js.invitacion.para", {partes: partes.join(" · ")}) : "";
+  return window.t("js.invitacion.hola", {identidad, url});
 }
 
 function textoEnvioInvitacion(envio) {
   if (!envio) return "";
   if (envio.estado === "enviado") {
     const porCanal = {
-      email: "Invitación enviada por correo.",
-      whatsapp: "Invitación enviada por WhatsApp.",
+      email: window.t("js.invitacion.enviada_correo"),
+      whatsapp: window.t("js.invitacion.enviada_whatsapp"),
     };
-    return porCanal[envio.canal] || "Invitación enviada.";
+    return porCanal[envio.canal] || window.t("js.invitacion.enviada");
   }
   const detalle = envio.detalle ? envio.detalle.replace(/[.]+$/, "") + ". " : "";
-  return "No se envió automáticamente: " + detalle + "Usa el enlace manual.";
+  return window.t("js.invitacion.no_enviada", {detalle});
 }
 
 function mostrarInvitacion(datos) {
@@ -113,11 +111,11 @@ function mostrarInvitacion(datos) {
   const destinoEl = document.getElementById("invitacion-destino");
   if (destinoEl) {
     const partes = [];
-    if (datos.username) partes.push("usuario " + datos.username);
+    if (datos.username) partes.push(window.t("js.invitacion.usuario", {usuario: datos.username}));
     if (datos.conjunto && datos.conjunto.nombre) {
-      partes.push("conjunto " + datos.conjunto.nombre + (datos.conjunto.codigo ? " (código " + datos.conjunto.codigo + ")" : ""));
+      partes.push(window.t("js.invitacion.conjunto", {nombre: datos.conjunto.nombre}) + (datos.conjunto.codigo ? window.t("js.invitacion.codigo_sufijo", {codigo: datos.conjunto.codigo}) : ""));
     }
-    destinoEl.textContent = partes.length ? "Invitación para " + partes.join(" · ") + "." : "";
+    destinoEl.textContent = partes.length ? window.t("js.invitacion.para_destino", {partes: partes.join(" · ")}) : "";
     destinoEl.hidden = !partes.length;
   }
 
@@ -130,7 +128,7 @@ function mostrarInvitacion(datos) {
     else if (estadoEnvio === "error") claseEnvio = "alert error";
     envioEl.className = claseEnvio;
     const avisoLocal = !datos.url_publica
-      ? " El enlace manual usa el origen de esta página; si no es la dirección pública, el destinatario no podrá abrirlo."
+      ? window.t("js.invitacion.aviso_origen")
       : "";
     envioEl.textContent = envioTexto + avisoLocal;
   }
@@ -152,7 +150,7 @@ function mostrarInvitacion(datos) {
     const email = String(datos.contacto.email || "").trim();
     const separador = email.lastIndexOf("@");
     if (separador > 0 && email.indexOf("@") === separador) {
-      const asunto = "Define tu clave en VIE";
+      const asunto = window.t("js.invitacion.asunto");
       const destino = encodeURIComponent(email.slice(0, separador)) + "@" + encodeURIComponent(email.slice(separador + 1));
       correo.href = "mailto:" + destino + "?subject=" + encodeURIComponent(asunto) + "&body=" + encodeURIComponent(texto);
       correo.hidden = false;
@@ -202,7 +200,7 @@ function enfocarBotonCopiar() {
 function entregarInvitacion(datos) {
   const payload = normalizarInvitacion(datos);
   if (!payload || !rutaPropia(payload.ruta)) {
-    alert("No se recibió un enlace de invitación válido; genera uno nuevo.");
+    alert(window.t("js.invitacion.invalido"));
     return;
   }
   try {
@@ -210,10 +208,10 @@ function entregarInvitacion(datos) {
   } catch (error) {
     olvidarPendiente();
     if (!mostrarInvitacion(payload)) {
-      alert("No se pudo mostrar el enlace de invitación; genera uno nuevo.");
+      alert(window.t("js.invitacion.no_mostrar"));
       return;
     }
-    mostrarEstadoInvitacion("Copia el enlace ahora: no se conservará al recargar la página.", "error");
+    mostrarEstadoInvitacion(window.t("js.invitacion.copia_ahora"), "error");
     irAlResultado(DESTINO_INVITACION, {enfocar: false});
     enfocarBotonCopiar();
     return;
@@ -236,7 +234,7 @@ const pendienteInvitacion = leerPendiente();
 if (pendienteInvitacion) {
   olvidarPendiente();
   if (!mostrarInvitacion(pendienteInvitacion)) {
-    alert("No se pudo mostrar el enlace de invitación guardado; genera uno nuevo.");
+    alert(window.t("js.invitacion.guardado_no_mostrar"));
   }
 }
 
@@ -252,20 +250,20 @@ if (botonCopiarInvitacion) {
     const ancla = document.querySelector("#invitacion-url a");
     const url = ancla ? ancla.href : "";
     if (!url) {
-      alert("No hay un enlace para copiar.");
+      alert(window.t("js.invitacion.no_hay_enlace"));
       return;
     }
     if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
-      alert("No se pudo copiar; selecciona el enlace a mano.");
+      alert(window.t("js.invitacion.no_copiar"));
       return;
     }
     try {
       await navigator.clipboard.writeText(url);
     } catch (error) {
-      alert("No se pudo copiar; selecciona el enlace a mano.");
+      alert(window.t("js.invitacion.no_copiar"));
       return;
     }
-    const estado = mostrarEstadoInvitacion(MENSAJE_ENLACE_COPIADO, "ok");
+    const estado = mostrarEstadoInvitacion(window.tSeguro("js.invitacion.enlace_copiado"), "ok");
     if (estado) irAlResultado(estado, {enfocar: false});
   });
 }

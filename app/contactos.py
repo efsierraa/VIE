@@ -12,9 +12,15 @@ handler global.
 class ContactoInvalido(ValueError):
     """Valor de contacto que no se puede guardar ni usar para enviar."""
 
+    def __init__(self, clave: str):
+        from app import i18n
 
-MENSAJE_EMAIL_INVALIDO = "Correo electrónico no válido"
-MENSAJE_CELULAR_INVALIDO = "Número de celular no válido (7 a 15 dígitos)"
+        self.clave = clave
+        super().__init__(i18n.t(clave) if i18n.clave_existe(clave) else clave)
+
+
+MENSAJE_EMAIL_INVALIDO = "error.email_invalido"
+MENSAJE_CELULAR_INVALIDO = "error.celular_invalido"
 MAX_LARGO_EMAIL = 120
 
 

@@ -1,5 +1,7 @@
 # Roles del visitante
 
+[Español](roles-visitante.md) | [English](roles-visitante-en.md)
+
 ## Qué resuelve
 
 Una visita se registra con un **rol del visitante** para que portería, residentes y

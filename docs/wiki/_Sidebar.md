@@ -1,4 +1,4 @@
-- [Inicio](Home)
+- [Inicio](Home) · [English](Home-en)
 - **Por rol**
   - [Guarda](guarda)
   - [Administración](administracion)

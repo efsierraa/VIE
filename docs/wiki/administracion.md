@@ -1,3 +1,5 @@
+**Idioma / Language:** Español | [English](administracion-en)
+
 # Administración
 
 La cuenta de administración pertenece a un conjunto y entra por `/login` con el código del conjunto y su usuario. El segundo factor TOTP es obligatorio: sin código de 6 dígitos no se entra a `/admin`.

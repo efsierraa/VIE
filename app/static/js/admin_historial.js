@@ -1,12 +1,12 @@
 // Historial: asignar paquetes de no registrados a residentes
 document.querySelectorAll("[data-asignar]").forEach(btn => btn.addEventListener("click", async e => {
   e.preventDefault();
-  const username = prompt("Usuario (username) del residente para asignarle el paquete de " + btn.dataset.nombre + ":");
+  const username = prompt(window.t("js.historial.asignar_prompt", {nombre: btn.dataset.nombre}));
   if (!username) return;
   const r = await fetch("/api/packages/" + btn.dataset.asignar + "/asignar", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({username: username.trim()})});
   const j = await r.json();
-  if (r.ok && j.ok) alert("Paquete asignado: el residente ya lo ve con su código en la app.");
-  else alert(j.detail || "Error asignando el paquete");
+  if (r.ok && j.ok) alert(window.t("js.historial.paquete_asignado"));
+  else alert(j.detail || window.t("js.historial.error_asignar"));
 }));
 
 // Edición de ingresos manuales y paquetes de tercero (administración, a voluntad)
@@ -69,7 +69,7 @@ if (editVForm) {
       console.error("leer identificación:", err);
     }
     if (!docEdit) {
-      alert("No se pudo leer la identificación del formulario. Inténtalo de nuevo.");
+      alert(window.t("js.comun.error_leer_id"));
       return;
     }
     const r = await fetch("/api/visits/" + editVForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
@@ -87,7 +87,7 @@ if (editVForm) {
     })});
     const j = await r.json();
     if (r.ok && j.ok) location.reload();
-    else alert(j.detail || "Error editando la visita");
+    else alert(j.detail || window.t("js.historial.error_editar_visita"));
   });
 }
 const editPForm = document.getElementById("edit-paquete-form");
@@ -95,7 +95,7 @@ if (editPForm) {
   editPForm.addEventListener("submit", async e => {
     e.preventDefault();
     const celular = document.getElementById("edit-p-cel").value.trim();
-    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el código por WhatsApp"); return; }
+    if (!celular) { alert(window.t("js.historial.celular_obligatorio")); return; }
     const r = await fetch("/api/packages/" + editPForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
       nombres: document.getElementById("edit-p-nombres").value.trim(),
       apellidos: document.getElementById("edit-p-apellidos").value.trim(),
@@ -107,21 +107,21 @@ if (editPForm) {
     })});
     const j = await r.json();
     if (r.ok && j.ok) location.reload();
-    else alert(j.detail || "Error editando el paquete");
+    else alert(j.detail || window.t("js.historial.error_editar_paquete"));
   });
 }
 
 // Resolución de disputas a dos partes (lado portería/administración)
 document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener("click", async () => {
   const contexto = normalizarContextoConfirmacion(btn.dataset.contexto);
-  if (!confirm("¿Confirmas que la disputa quedó resuelta? El residente también debe confirmar la recepción." + contexto)) return;
+  if (!confirm(window.t("paquetes.confirmar_resuelta") + contexto)) return;
   const r = await fetch("/api/packages/" + btn.dataset.resolver + "/resolver", {method: "POST"});
   const j = await r.json();
   if (r.ok && j.ok) {
-    alert(j.resuelta ? "Disputa resuelta: el paquete quedó confirmado." : "Tu acuerdo quedó registrado; falta que el residente confirme.");
+    alert(j.resuelta ? window.t("paquetes.disputa_resuelta") : window.t("paquetes.acuerdo_registrado"));
     location.reload();
   } else {
-    alert(j.detail || "Error resolviendo la disputa");
+    alert(j.detail || window.t("js.historial.error_resolver_disputa"));
   }
 }));
 
@@ -157,11 +157,11 @@ if (paseHistorialCard) {
     try {
       r = await fetch(url);
     } catch (error) {
-      throw new Error("No se pudo conectar. Revisa la conexión e inténtalo de nuevo.");
+      throw new Error(window.t("js.historial.no_conectar"));
     }
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) return j;
-    throw new Error(j.detail || "No se pudo abrir el código");
+    throw new Error(j.detail || window.t("js.historial.no_abrir_codigo"));
   }
 
   function mostrarPaseHistorial(pase, pedido) {
@@ -171,7 +171,7 @@ if (paseHistorialCard) {
     paseHistorialImg.src = pase.qr;
     paseHistorialImg.alt = pase.titulo;
     aplicarFormatoCodigoImg(paseHistorialImg, pase.formato);
-    paseHistorialCodigo.textContent = pase.codigo || "(sin código)";
+    paseHistorialCodigo.textContent = pase.codigo || window.t("js.residente.sin_codigo");
     paseHistorialNota.textContent = pase.nota;
     paseHistorialTercero.classList.toggle("hidden", !pase.avisoTercero);
     paseHistorialDescargar.href = pase.qr;
@@ -195,36 +195,34 @@ if (paseHistorialCard) {
       const j = await pedirPaseHistorial(url);
       if (pedido !== paseHistorialPedido) return;
       const pase = armarPase(j);
-      if (!pase || !pase.qr) throw new Error("El servidor no devolvió el código. Inténtalo de nuevo.");
+      if (!pase || !pase.qr) throw new Error(window.t("js.historial.sin_codigo_servidor"));
       mostrarPaseHistorial(pase, pedido);
     } catch (error) {
       if (pedido !== paseHistorialPedido) return;
-      alert(error.message || "No se pudo abrir el código");
+      alert(error.message || window.t("js.historial.no_abrir_codigo"));
     }
   }
 
   document.querySelectorAll("[data-verqr-hist-visita]").forEach(btn => btn.addEventListener("click", () => {
     abrirPaseHistorial("/api/visits/" + btn.dataset.verqrHistVisita + "/pass", j => {
       const v = j.visit;
-      if (!v) throw new Error("El servidor no devolvió la visita. Inténtalo de nuevo.");
+      if (!v) throw new Error(window.t("js.historial.sin_visita_servidor"));
       const codigo = v.short_code || "";
-      let texto = "Pase de ingreso VIE\n" +
-        "Visitante: " + v.visitor_name + "\n" +
-        "Asunto: " + v.subject + "\n" +
-        "Torre " + v.tower + " — Apto " + v.apartment + "\n";
-      if (codigo) texto += "Código para portería: " + codigo + "\n";
-      texto += v.status === "dentro"
-        ? "La visita ya ingresó; el código sirve para marcar la salida."
-        : "Un solo uso.";
+      const texto = textoPaseVisita(v, {
+        codigo,
+        pie: v.status === "dentro"
+          ? window.t("guarda.visita_ya_ingreso_pase")
+          : window.t("guarda.pase_un_solo_uso"),
+      });
       return {
-        titulo: "Pase de la visita",
+        titulo: window.t("guarda.pase_visita"),
         qr: j.qr_data_uri,
         formato: j.formato_codigo,
         codigo: codigo,
         nota: v.status === "dentro"
-          ? "La visita ya ingresó: el código sigue sirviendo para marcar la salida."
-          : "Muéstralo o reenvíalo al visitante mientras la visita esté activa.",
-        nombreArchivo: "pase-vie-" + (codigo || "pase") + ".png",
+          ? window.t("guarda.visita_ya_ingreso")
+          : window.t("guarda.muestra_reenvia"),
+        nombreArchivo: "pase-vie-" + (codigo || window.t("js.historial.archivo_pase")) + ".png",
         texto: texto,
       };
     });
@@ -233,27 +231,27 @@ if (paseHistorialCard) {
   document.querySelectorAll("[data-verqr-hist-paquete]").forEach(btn => btn.addEventListener("click", () => {
     abrirPaseHistorial("/api/packages/" + btn.dataset.verqrHistPaquete + "/pass", j => {
       const p = j.package;
-      if (!p) throw new Error("El servidor no devolvió el paquete. Inténtalo de nuevo.");
+      if (!p) throw new Error(window.t("js.historial.sin_paquete_servidor"));
       const codigo = p.short_code || "";
       const destinatario = p.tercero ? (p.nombre_tercero || "").trim() : "";
-      let texto = "Tienes un paquete en portería (VIE)\n";
-      if (destinatario && destinatario !== "—") texto += "Destinatario: " + destinatario + "\n";
+      let texto = window.t("js.historial.paquete_texto_titulo");
+      if (destinatario && destinatario !== "—") texto += window.t("js.historial.paquete_texto_destinatario") + destinatario + "\n";
       if (p.tower && p.apartment) texto += "T" + p.tower + " · " + p.apartment + "\n";
-      if (codigo) texto += "Código: " + codigo + "\n";
+      if (codigo) texto += window.t("js.historial.paquete_texto_codigo") + codigo + "\n";
       texto += p.tercero
-        ? "Presenta este código y tu cédula o documento para reclamarlo."
-        : "Presenta este código en portería para reclamarlo.";
-      let nota = "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: este código QR es su evidencia de entrega.";
-      if (p.tercero) nota = "Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula o documento.";
-      else if (j.formato_codigo === "barras") nota = "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: el código de barras es una alternativa válida, aunque no es tan seguro como el QR y no reemplaza la evidencia firmada.";
+        ? window.t("js.historial.pase_tercero_texto")
+        : window.t("js.historial.pase_residente_texto");
+      let nota = window.t("js.historial.nota_paquete_qr");
+      if (p.tercero) nota = window.t("js.historial.nota_paquete_tercero");
+      else if (j.formato_codigo === "barras") nota = window.t("js.historial.nota_paquete_barras");
       return {
-        titulo: "Código de reclamo del paquete",
+        titulo: window.t("paquetes.pase_titulo"),
         qr: j.qr_data_uri,
         formato: j.formato_codigo,
         codigo: codigo,
         nota,
         avisoTercero: p.tercero,
-        nombreArchivo: "paquete-vie-" + (codigo || "paquete") + ".png",
+        nombreArchivo: "paquete-vie-" + (codigo || window.t("js.historial.archivo_paquete")) + ".png",
         texto: texto,
       };
     });

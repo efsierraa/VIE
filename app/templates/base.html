@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="es">
+<html lang="{{ idioma|e }}" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="{% block meta_description %}VIE: control de acceso para porterías de conjuntos residenciales.{% endblock %}">
+<meta name="description" content="{% block meta_description %}{{ t('base.meta_descripcion') }}{% endblock %}">
 <title>{% block title %}VIE{% endblock %}</title>
 <meta name="theme-color" content="#2e7d32">
 <link rel="manifest" href="/static/manifest.json">
@@ -16,40 +16,52 @@
   <nav>
     {% if user %}
     {% if user.role == "superadmin" %}
-    <span class="chip role-superadmin" title="Superadministración">Plataforma</span>
+    <span class="chip role-superadmin" title="{{ t('base.superadministracion') }}">{{ t('nav.plataforma') }}</span>
     {% elif user.conjunto %}
-    <span class="chip conjunto" title="Conjunto">{{ user.conjunto.organization.name if user.conjunto.organization else "—" }} · {{ user.conjunto.name }}</span>
+    <span class="chip conjunto" title="{{ t('base.conjunto') }}">{{ user.conjunto.organization.name if user.conjunto.organization else "—" }} · {{ user.conjunto.name }}</span>
     {% endif %}
-    <a class="chip role-{{ user.role }}" href="{{ HOME.get(user.role, '/acerca') }}" title="Ir al inicio">{{ user.nombre_completo }} · {{ user.role }}</a>
-    <a class="link" href="/cuenta">Mi perfil</a>
-    <a class="link" href="/logout">Salir</a>
+    <a class="chip role-{{ user.role }}" href="{{ HOME.get(user.role, '/acerca') }}" title="{{ t('base.ir_inicio') }}">{{ user.nombre_completo }} · {{ rol_label(user.role) }}</a>
+    <a class="link" href="/cuenta">{{ t('base.mi_perfil') }}</a>
+    <a class="link" href="/logout">{{ t('base.salir') }}</a>
     {% endif %}
+    <form class="selector-idioma" method="post" action="/idioma" aria-label="{{ t('idioma.etiqueta') }}">
+      <input type="hidden" name="siguiente" value="{{ request.url.path|e }}{% if request.url.query %}?{{ request.url.query|e }}{% endif %}">
+      <label class="solo-lector" for="selector-idioma">{{ t('idioma.etiqueta') }}</label>
+      <select id="selector-idioma" name="idioma">
+        {% for codigo, nombre in idiomas_disponibles %}
+        <option value="{{ codigo }}"{% if codigo == idioma %} selected{% endif %}>{{ nombre }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="small secundario">{{ t('idioma.cambiar') }}</button>
+    </form>
   </nav>
 </header>
 <main class="wrap">
 {% block content %}{% endblock %}
 </main>
-<footer class="foot">VIE — software libre (MIT) · {% if user and request.url.path.rstrip('/') not in ('/soporte', '/admin/soporte') %}<a href="/soporte">Soporte</a> · {% endif %}<a href="/acerca">hecho con amor en<span class="solo-lector"> Colombia</span></a> <img class="bandera" src="/static/bandera-co.svg" alt="" aria-hidden="true" width="30" height="20"></footer>
+<footer class="foot">VIE — software libre (MIT) · {% if user and request.url.path.rstrip('/') not in ('/soporte', '/admin/soporte') %}<a href="/soporte">{{ t('base.soporte') }}</a> · {% endif %}<a href="/acerca">{{ t('base.hecho_con_amor') }}<span class="solo-lector"> {{ t('base.colombia') }}</span></a> <img class="bandera" src="/static/bandera-co.svg" alt="" aria-hidden="true" width="30" height="20"></footer>
 {% if tabs and request.url.path.rstrip('/') not in ('/soporte', '/admin/soporte') %}
 <div class="menu-flotante">
-  <button type="button" id="menu-toggle" class="fab" aria-label="Menú" aria-expanded="false" aria-controls="menu-panel">
+  <button type="button" id="menu-toggle" class="fab" aria-label="{{ t('base.menu') }}" aria-expanded="false" aria-controls="menu-panel">
     <span class="fab-abrir" aria-hidden="true">☰</span><span class="fab-cerrar" aria-hidden="true">✕</span>
   </button>
-  <nav class="menu-panel" id="menu-panel" aria-label="Secciones">
-    {% for t in tabs %}
-    <a href="{{ t.url }}" class="{{ 'activa' if t.activa else '' }}"{% if t.activa %} aria-current="page"{% endif %}>{{ t.nombre }}</a>
+  <nav class="menu-panel" id="menu-panel" aria-label="{{ t('base.secciones') }}">
+    {% for tab in tabs %}
+    <a href="{{ tab.url }}" class="{{ 'activa' if tab.activa else '' }}"{% if tab.activa %} aria-current="page"{% endif %}>{{ tab.nombre }}</a>
     {% endfor %}
     {% block menu_extra %}{% endblock %}
-    <a href="/acerca">Acerca de</a>
+    <a href="/acerca">{{ t('base.acerca_de') }}</a>
   </nav>
 </div>
 {% endif %}
-<dialog id="visor-imagen" class="visor-foto" aria-label="Imagen ampliada">
+<dialog id="visor-imagen" class="visor-foto" aria-label="{{ t('base.imagen_ampliada') }}">
   <div class="visor-foto-marco">
-    <button type="button" class="visor-foto-cerrar" data-cerrar-imagen aria-label="Cerrar">✕</button>
+    <button type="button" class="visor-foto-cerrar" data-cerrar-imagen aria-label="{{ t('comun.cerrar') }}">✕</button>
     <img id="visor-imagen-img" class="visor-foto-imagen" alt="">
   </div>
 </dialog>
+<script src="{{ estatico('/static/js/i18n_base.js') }}"></script>
+<script src="/i18n/{{ idioma|urlencode }}.js?v={{ catalogo_version }}"></script>
 <script src="{{ estatico('/static/app.js') }}"></script>
 <script src="{{ estatico('/static/js/zoom_camara.js') }}"></script>
 {% block scripts %}{% endblock %}

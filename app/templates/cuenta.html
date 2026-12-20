@@ -1,80 +1,79 @@
 {% extends "base.html" %}
-{% block title %}Mi perfil — VIE{% endblock %}
+{% block title %}{{ t('cuenta.titulo_pagina') }}{% endblock %}
 {% block content %}
-<h1>Mi perfil</h1>
+<h1>{{ t('cuenta.titulo') }}</h1>
 <section class="card narrow">
-  <h2>Mis datos</h2>
-  <p class="hint">Usuario: <strong>{{ user.username }}</strong> · Rol: <strong>{{ user.role }}</strong></p>
+  <h2>{{ t('cuenta.mis_datos') }}</h2>
+  <p class="hint">{{ t('cuenta.usuario') }} <strong>{{ user.username }}</strong> · {{ t('cuenta.rol') }} <strong>{{ rol_label(user.role) }}</strong></p>
   {% if user.conjunto %}
-  <p class="hint">Conjunto: <strong>{{ user.conjunto.name }}</strong> · Organización: <strong>{{ user.conjunto.organization.name if user.conjunto.organization else "—" }}</strong></p>
-  <p class="hint">Código de acceso: <strong>{{ user.conjunto.code }}</strong> — compártelo con quien deba entrar a este conjunto.</p>
+  <p class="hint">{{ t('cuenta.conjunto') }} <strong>{{ user.conjunto.name }}</strong> · {{ t('cuenta.organizacion') }} <strong>{{ user.conjunto.organization.name if user.conjunto.organization else "—" }}</strong></p>
+  <p class="hint">{{ t('cuenta.codigo_acceso') }} <strong>{{ user.conjunto.code }}</strong> {{ t('cuenta.codigo_comparte') }}</p>
   {% elif user.role == "superadmin" %}
-  <p class="hint">Superadministración de plataforma: crea organizaciones, conjuntos y administradores. No tiene datos operativos.</p>
+  <p class="hint">{{ t('cuenta.superadmin') }}</p>
   {% else %}
-  <p class="hint">Tu cuenta no tiene un conjunto asignado; pide a administración que lo corrija.</p>
+  <p class="hint">{{ t('cuenta.sin_conjunto') }}</p>
   {% endif %}
   {% if user.role == "residente" %}
-  <p class="hint">Residencia: <strong>T{{ user.tower }} · {{ user.apartment }}</strong></p>
-  <p class="hint">Nombres y tu residencia los actualiza administración — pídeselo si cambió algo.</p>
+  <p class="hint">{{ t('cuenta.residencia') }} <strong>T{{ user.tower }} · {{ user.apartment }}</strong></p>
+  <p class="hint">{{ t('cuenta.residencia_admin') }}</p>
   {% else %}
-  <p class="hint">Tus nombres los actualiza administración.</p>
+  <p class="hint">{{ t('cuenta.nombres_admin') }}</p>
   {% endif %}
   {% if user.conjunto %}
-  <h2>Mi celular y correo</h2>
-  <p class="hint">Los residentes reciben aquí los avisos de paquetes en portería. Ambos datos son opcionales.</p>
+  <h2>{{ t('cuenta.contacto_titulo') }}</h2>
+  <p class="hint">{{ t('cuenta.contacto_ayuda') }}</p>
   <form id="contacto-form" class="form">
-    <label>Celular (opcional) <input name="celular" inputmode="tel" value="{{ user.celular or '' }}" placeholder="Ej: 300 123 4567"></label>
-    <label>Correo electrónico (opcional) <input type="email" name="email" value="{{ user.email or '' }}" placeholder="Ej: nombre@correo.com" autocomplete="email"></label>
-    <button type="submit">Guardar contacto</button>
+    <label>{{ t('cuenta.celular_opcional') }} <input name="celular" inputmode="tel" value="{{ user.celular or '' }}" placeholder="{{ t('cuentas.celular_placeholder') }}"></label>
+    <label>{{ t('cuenta.correo_opcional') }} <input type="email" name="email" value="{{ user.email or '' }}" placeholder="{{ t('cuentas.correo_placeholder') }}" autocomplete="email"></label>
+    <button type="submit">{{ t('cuenta.guardar_contacto') }}</button>
   </form>
   <p id="contacto-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   {% endif %}
   {% if user.role == "admin" %}
-  {# Solo el rol admin del conjunto elige formato; el resto de las cuentas ve el aviso. #}
-  <h2>Formato de mis códigos</h2>
-  <p class="hint">Elige el formato de los pases de visita y de los códigos de reclamo de paquetes que generes, compartas o descargues. El valor predeterminado es el código de barras, que lleva el código corto con marca de tiempo y se lee con una webcam estándar. El QR lleva el token firmado. En paquetes, el código de barras es una alternativa válida para reclamar, aunque no es tan seguro como el QR: no lleva la firma del residente y no exonera al celador en una disputa. El QR de verificación en dos pasos no cambia.</p>
+  <h2>{{ t('cuenta.formato_titulo') }}</h2>
+  <p class="hint">{{ t('cuenta.formato_ayuda') }}</p>
   {% set formato_actual = (formato_codigo_efectivo | default(user.formato_codigo or 'barras'))|string|trim|lower %}
   <form id="formato-form" class="form">
     <fieldset class="config-opcion-bloque">
-      <legend>Formato de los códigos que genero</legend>
-      <label><input type="radio" name="formato-codigo" value="qr" {% if formato_actual == 'qr' %}checked{% endif %}> QR</label>
-      <label><input type="radio" name="formato-codigo" value="barras" {% if formato_actual != 'qr' %}checked{% endif %}> Código de barras</label>
+      <legend>{{ t('cuenta.formato_legend') }}</legend>
+      <label><input type="radio" name="formato-codigo" value="qr" {% if formato_actual == 'qr' %}checked{% endif %}> {{ t('cuenta.qr') }}</label>
+      <label><input type="radio" name="formato-codigo" value="barras" {% if formato_actual != 'qr' %}checked{% endif %}> {{ t('cuenta.codigo_barras') }}</label>
     </fieldset>
-    <button type="submit">Guardar formato</button>
+    <button type="submit">{{ t('cuenta.guardar_formato') }}</button>
   </form>
   <p id="formato-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   {% else %}
-  <h2>Formato de los códigos</h2>
-  <p class="hint">Solo la administración del conjunto puede elegir entre código de barras y QR. El resto de las cuentas no tiene esta opción: los códigos de pases y reclamos se emiten siempre como código de barras.</p>
+  <h2>{{ t('cuenta.formato_solo_admin_titulo') }}</h2>
+  <p class="hint">{{ t('cuenta.formato_solo_admin_ayuda') }}</p>
   {% endif %}
-  <h2>Verificación en dos pasos</h2>
-  <p class="hint" id="2fa-estado">Cargando estado…</p>
+  <h2>{{ t('cuenta.2fa_titulo') }}</h2>
+  <p class="hint" id="2fa-estado">{{ t('cuenta.2fa_cargando') }}</p>
   <div id="2fa-acciones" class="form">
-    <button type="button" id="2fa-iniciar">Activar segundo factor</button>
-    <button type="button" id="2fa-regenerar" class="secundario" hidden>Regenerar códigos de respaldo</button>
+    <button type="button" id="2fa-iniciar">{{ t('cuenta.2fa_activar') }}</button>
+    <button type="button" id="2fa-regenerar" class="secundario" hidden>{{ t('cuenta.2fa_regenerar') }}</button>
   </div>
   <div id="2fa-setup" hidden>
-    <p class="center"><img id="2fa-qr" alt="QR para activar 2FA" width="220" height="220"></p>
-    <p class="hint">Secreto manual: <code id="2fa-secreto" class="bloque"></code></p>
+    <p class="center"><img id="2fa-qr" alt="{{ t('cuenta.2fa_qr_alt') }}" width="220" height="220"></p>
+    <p class="hint">{{ t('cuenta.2fa_secreto') }} <code id="2fa-secreto" class="bloque"></code></p>
     <form id="2fa-form" class="form">
-      <label>Código de confirmación <input name="code" required inputmode="numeric" maxlength="6"></label>
-      <button type="submit">Confirmar</button>
+      <label>{{ t('cuenta.2fa_confirmacion') }} <input name="code" required inputmode="numeric" maxlength="6"></label>
+      <button type="submit">{{ t('cuenta.confirmar') }}</button>
     </form>
     <p class="hint" id="2fa-respaldo"></p>
   </div>
-  <h2>Cambiar mi clave</h2>
+  <h2>{{ t('cuenta.cambiar_clave') }}</h2>
   <form id="pw-form" class="form">
-    <label>Clave actual <input type="password" name="actual" required></label>
-    <label>Nueva clave <input type="password" name="nueva" required minlength="8"></label>
-    <label>Repetir nueva clave <input type="password" name="repetir" required minlength="8"></label>
-    <button type="submit">Guardar clave</button>
+    <label>{{ t('cuenta.clave_actual') }} <input type="password" name="actual" required></label>
+    <label>{{ t('cuenta.nueva_clave') }} <input type="password" name="nueva" required minlength="8"></label>
+    <label>{{ t('cuenta.repetir_nueva') }} <input type="password" name="repetir" required minlength="8"></label>
+    <button type="submit">{{ t('cuenta.guardar_clave') }}</button>
   </form>
   <p id="pw-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
-  <p class="hint">Si olvidaste tu clave, administración puede asignarte una nueva.</p>
-  <h2>Soporte</h2>
-  <p class="hint">¿Algo no funcionó o tienes una idea? Cuéntalo en <a href="/soporte">Soporte</a>; puedes adjuntar capturas o un video corto.</p>
+  <p class="hint">{{ t('cuenta.olvidaste') }}</p>
+  <h2>{{ t('cuenta.soporte_titulo') }}</h2>
+  <p class="hint">{{ t('cuenta.soporte_texto')|html_catalogo }}</p>
   {% if user.role in ("admin", "superadmin") %}
-  <p class="hint">Revisa los reportes de soporte en <a href="/admin/soporte">Ver reportes de soporte</a>.</p>
+  <p class="hint">{{ t('cuenta.ver_reportes')|html_catalogo }}</p>
   {% endif %}
 </section>
 {% endblock %}

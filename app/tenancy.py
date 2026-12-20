@@ -16,6 +16,7 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app import i18n
 from app.models import CODIGO_PLATAFORMA, Conjunto, User
 
 # 3 a 40 caracteres: minúsculas, dígitos y guiones; empieza por letra o dígito.
@@ -31,12 +32,9 @@ def validar_codigo(valor: str) -> str:
     """Código de conjunto listo para guardar. Levanta ValueError con el motivo."""
     codigo = normalizar_codigo(valor)
     if not CODIGO_RE.fullmatch(codigo):
-        raise ValueError(
-            "El código del conjunto debe tener de 3 a 40 caracteres: minúsculas, "
-            "dígitos y guiones, empezando por letra o dígito"
-        )
+        raise ValueError(i18n.t("error.conjunto.codigo_formato"))
     if codigo == CODIGO_PLATAFORMA:
-        raise ValueError(f"'{CODIGO_PLATAFORMA}' es un código reservado")
+        raise ValueError(i18n.t("error.conjunto.codigo_reservado", codigo=CODIGO_PLATAFORMA))
     return codigo
 
 

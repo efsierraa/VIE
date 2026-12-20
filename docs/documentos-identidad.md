@@ -1,5 +1,7 @@
 # Documentos de identidad en VIE
 
+[Español](documentos-identidad.md) | [English](documentos-identidad-en.md)
+
 Los campos que piden identificación —ingreso manual y edición de visitas en `/guarda`,
 nueva visita en `/residente`, edición en `/admin/historial` y reclamo de un paquete de no
 registrado en `/guarda/paquetes`— aceptan **tres tipos de documento** y, para las cédulas,

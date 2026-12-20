@@ -9,7 +9,7 @@ function idValido(valor) {
 
 function idObligatorio(valor) {
   const id = idValido(valor);
-  if (!id) alert("No se pudo identificar el registro. Recarga la página.");
+  if (!id) alert(window.t("js.plataforma.id_invalido"));
   return id;
 }
 
@@ -22,24 +22,24 @@ async function pedir(url, metodo, cuerpo) {
       body: JSON.stringify(cuerpo || {})
     });
   } catch (error) {
-    alert("No se pudo conectar con el servidor");
+    alert(window.t("js.plataforma.sin_conectar"));
     return null;
   }
   if (respuesta.status === 401) {
     // Sesión vencida: no hay forma de continuar sin volver a entrar.
-    alert("Tu sesión expiró. Vuelve a iniciar sesión.");
+    alert(window.t("js.plataforma.sesion_expirada"));
     location.reload();
     return null;
   }
   const crudo = await respuesta.json().catch(() => ({}));
   const datos = crudo && typeof crudo === "object" ? crudo : {};
   if (respuesta.status === 403) {
-    alert("No tienes permisos para esta operación.");
+    alert(window.t("js.plataforma.sin_permisos"));
     return null;
   }
   if (!respuesta.ok) {
     const detalle = typeof datos.detail === "string" ? datos.detail : "";
-    alert(detalle || "No se pudo completar la operación");
+    alert(detalle || window.t("js.plataforma.operacion_incompleta"));
     return null;
   }
   return datos;
@@ -58,7 +58,7 @@ function entregarRespuestaInvitacion(respuesta, mensajeSinEnlace) {
       ? respuesta.url_publica.replace(/\/+$/, "")
       : "";
     const base = /^https?:\/\//i.test(guardada) ? guardada : location.origin;
-    prompt("No se pudo mostrar la caja de invitación. Copia el enlace:", base + ruta);
+    prompt(window.t("js.plataforma.no_mostrar_caja"), base + ruta);
   } else {
     alert(mensajeSinEnlace);
   }
@@ -158,9 +158,9 @@ function aplicarFiltroPlataforma() {
 
   if (contadores) {
     contadores.textContent = [
-      plural(nOrgs, "organización", "organizaciones"),
-      plural(nConjuntos, "conjunto", "conjuntos"),
-      plural(nPendientes, "invitación pendiente", "invitaciones pendientes")
+      plural(nOrgs, window.t("plataforma.org_singular"), window.t("plataforma.org_plural")),
+      plural(nConjuntos, window.t("plataforma.conjunto_singular"), window.t("plataforma.conjunto_plural")),
+      plural(nPendientes, window.t("plataforma.invitacion_singular"), window.t("plataforma.invitacion_plural"))
     ].join(" · ");
   }
 
@@ -169,11 +169,11 @@ function aplicarFiltroPlataforma() {
     if (vacio.hidden) return;
     const texto = entradaBusqueda.value.trim();
     if (consulta === "") {
-      vacioTexto.textContent = "No hay organizaciones con invitaciones pendientes.";
+      vacioTexto.textContent = window.t("js.plataforma.sin_pendientes_orgs");
     } else if (soloPendientes) {
-      vacioTexto.textContent = `Ningún conjunto coincide con «${texto}» y tiene invitaciones pendientes.`;
+      vacioTexto.textContent = window.t("js.plataforma.sin_coincidencias_pendientes", {texto});
     } else {
-      vacioTexto.textContent = `Ningún conjunto coincide con «${texto}».`;
+      vacioTexto.textContent = window.t("js.plataforma.sin_coincidencias", {texto});
     }
   }
 }
@@ -213,7 +213,7 @@ document.addEventListener("submit", async evento => {
   try {
     if (form.dataset.accion === "organizacion") {
       if (!datos.nombre || !datos.nombre.trim()) {
-        alert("Escribe el nombre de la organización.");
+        alert(window.t("js.plataforma.nombre_org_requerido"));
         return;
       }
       await guardar("/api/plataforma/organizaciones", "POST", {nombre: datos.nombre},
@@ -225,7 +225,7 @@ document.addEventListener("submit", async evento => {
       const orgId = idObligatorio(form.dataset.id);
       if (!orgId) return;
       if (!datos.nombre) {
-        alert("Escribe el nombre de la organización.");
+        alert(window.t("js.plataforma.nombre_org_requerido"));
         return;
       }
       await guardar(`/api/plataforma/organizaciones/${orgId}`, "PATCH", {nombre: datos.nombre},
@@ -237,7 +237,7 @@ document.addEventListener("submit", async evento => {
       const orgId = idObligatorio(datos.organization_id);
       if (!orgId) return;
       if (!datos.nombre || !datos.nombre.trim() || !datos.codigo || !datos.codigo.trim()) {
-        alert("Completa el nombre y el código del conjunto.");
+        alert(window.t("js.plataforma.nombre_codigo_conjunto_requerido"));
         return;
       }
       await guardar("/api/plataforma/conjuntos", "POST", {
@@ -254,13 +254,13 @@ document.addEventListener("submit", async evento => {
       const estabaActivo = form.dataset.activoActual === "1";
       const casilla = form.querySelector("input[name=activo]");
       if (!datos.nombre || !datos.codigo) {
-        alert("Completa el nombre y el código del conjunto.");
+        alert(window.t("js.plataforma.nombre_codigo_conjunto_requerido"));
         if (casilla) casilla.checked = estabaActivo;
         return;
       }
       const quedaActivo = "activo" in datos;
       if (estabaActivo && !quedaActivo &&
-          !confirm("Desmarcar «Activo» desactiva el conjunto y corta el acceso de todos sus usuarios. ¿Guardar igual?")) {
+          !confirm(window.t("js.plataforma.confirmar_desmarcar_activo"))) {
         if (casilla) casilla.checked = estabaActivo;  // la vista vuelve al estado real
         return;
       }
@@ -275,7 +275,7 @@ document.addEventListener("submit", async evento => {
     if (form.dataset.accion === "admin") {
       const conjuntoId = idObligatorio(form.dataset.conjunto);
       if (!conjuntoId) return;
-      if (typeof hayPendiente === "function" && hayPendiente() && !confirm(AVISO_ENLACE_PENDIENTE)) return;
+      if (typeof hayPendiente === "function" && hayPendiente() && !confirm(window.tSeguro("js.invitacion.enlace_pendiente"))) return;
       const respuesta = await pedir(`/api/plataforma/conjuntos/${conjuntoId}/admins`, "POST", {
         nombres: datos.nombres,
         apellidos: datos.apellidos,
@@ -284,7 +284,7 @@ document.addEventListener("submit", async evento => {
         email: datos.email || ""
       });
       if (!respuesta) return;
-      entregarRespuestaInvitacion(respuesta, "La cuenta quedó pendiente, pero no se recibió el enlace. Genera una nueva invitación.");
+      entregarRespuestaInvitacion(respuesta, window.t("js.admin.pendiente_sin_enlace"));
       return;
     }
 
@@ -296,7 +296,7 @@ document.addEventListener("submit", async evento => {
     if (form.dataset.accion === "smtp") {
       const puerto = Number(datos.smtp_port);
       if (!Number.isInteger(puerto) || puerto < 1 || puerto > 65535) {
-        alert("El puerto SMTP debe ser un número entre 1 y 65535.");
+        alert(window.t("js.plataforma.puerto_smtp_invalido"));
         return;
       }
       const cuerpo = {
@@ -328,7 +328,7 @@ document.addEventListener("submit", async evento => {
       return;
     }
 
-    alert("Acción no reconocida. Recarga la página.");
+    alert(window.t("js.plataforma.accion_no_reconocida"));
   } finally {
     if (botonEnvio) botonEnvio.disabled = false;
   }
@@ -348,8 +348,8 @@ document.addEventListener("click", async evento => {
       if (!conjuntoId) return;
       const activar = boton.dataset.activoDestino === "1";
       const pregunta = activar
-        ? "¿Activar este conjunto? Sus usuarios podrán entrar de nuevo."
-        : "¿Desactivar este conjunto? Bloquea el login y las sesiones abiertas de sus usuarios; los datos quedan intactos.";
+        ? window.t("js.plataforma.confirmar_activar_conjunto")
+        : window.t("js.plataforma.confirmar_desactivar_conjunto");
       if (!confirm(pregunta)) return;
       await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", {activo: activar},
         ".conjunto" + selectorAtributo("data-conjunto", conjuntoId));
@@ -360,7 +360,7 @@ document.addEventListener("click", async evento => {
       const adminId = idObligatorio(boton.dataset.id);
       if (!adminId) return;
       const activar = boton.dataset.activoDestino === "1";
-      if (!activar && !confirm("¿Desactivar esta cuenta de administración? Su enlace pendiente queda revocado.")) return;
+      if (!activar && !confirm(window.t("js.plataforma.confirmar_desactivar_admin"))) return;
       await guardar(`/api/plataforma/admins/${adminId}/estado`, "PATCH", {activo: activar},
         "tr" + selectorAtributo("data-admin-id", adminId));
       return;
@@ -370,16 +370,16 @@ document.addEventListener("click", async evento => {
       const adminId = idObligatorio(boton.dataset.id);
       if (!adminId) return;
       const aviso = boton.dataset.activoActual === "1"
-        ? "Se invalida el enlace anterior; la cuenta queda pendiente y pierde el segundo factor (2FA). ¿Continuar?"
-        : "Se invalida el enlace anterior y se genera uno nuevo. ¿Continuar?";
+        ? window.t("js.plataforma.confirmar_invitar_activo")
+        : window.t("js.plataforma.confirmar_invitar");
       if (!confirm(aviso)) return;
       const respuesta = await pedir(`/api/plataforma/admins/${adminId}/invitacion`, "POST", {});
       if (!respuesta) return;
-      entregarRespuestaInvitacion(respuesta, "La invitación se regeneró, pero no se recibió el enlace. Vuelve a intentarlo.");
+      entregarRespuestaInvitacion(respuesta, window.t("js.admin.invitacion_regenerada_sin_enlace"));
       return;
     }
 
-    alert("Acción no reconocida. Recarga la página.");
+    alert(window.t("js.plataforma.accion_no_reconocida"));
   } finally {
     boton.disabled = false;
   }
@@ -389,7 +389,10 @@ document.addEventListener("click", async evento => {
   const origen = evento.target instanceof Element ? evento.target : null;
   const boton = origen ? origen.closest("button[data-probar-integracion]") : null;
   if (!boton || boton.disabled) return;
-  const etiquetasCanal = {email: "correo", whatsapp: "WhatsApp"};
+  const etiquetasCanal = {
+    email: window.t("js.plataforma.canal_correo"),
+    whatsapp: window.t("js.plataforma.canal_whatsapp"),
+  };
   boton.disabled = true;
   ocultarAviso("integraciones-aviso");
   try {
@@ -397,13 +400,13 @@ document.addEventListener("click", async evento => {
     const respuesta = await pedir("/api/plataforma/integraciones/probar", "POST", {canal});
     if (!respuesta) return;
     if (!respuesta.ok) {
-      alert("La prueba de conexión no respondió correctamente; revisa la configuración guardada.");
+      alert(window.t("js.plataforma.prueba_no_ok"));
       return;
     }
     const etiqueta = etiquetasCanal[canal] || canal;
-    avisarEnPagina("integraciones-aviso", "Conexión de " + etiqueta + " correcta.");
+    avisarEnPagina("integraciones-aviso", window.t("js.plataforma.conexion_correcta", {canal: etiqueta}));
   } catch (error) {
-    avisarEnPagina("integraciones-aviso", "No se pudo completar la prueba de conexión.");
+    avisarEnPagina("integraciones-aviso", window.t("js.plataforma.prueba_incompleta"));
   } finally {
     boton.disabled = false;
   }

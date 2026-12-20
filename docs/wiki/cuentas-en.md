@@ -1,0 +1,70 @@
+**Idioma / Language:** [Español](cuentas) | English
+
+# Accounts and invitations
+
+Accounts belong to one community and have one of these roles: `admin` (administration), `guarda`, `residente`, or `piscina`. Platform superadministration uses a separate access code (`plataforma`) and is not a community account. See [Security company and platform](empresa-de-seguridad-en).
+
+| Role | Where it works | Tower/apt |
+|---|---|---|
+| `admin` | `/admin`, `/admin/cuentas`, `/admin/historial`, `/admin/soporte`. | Not required. |
+| `guarda` | `/guarda` and `/guarda/paquetes`. | Not required. |
+| `residente` | `/residente`. | Required. |
+| `piscina` | `/piscina`. | Not required. |
+
+## Creating an account
+
+From `/admin/cuentas` (community administration) or `/plataforma` (first administrator of a community):
+
+1. The account is created **inactive** with first and last names, username, role, and at least one contact: email or WhatsApp-enabled mobile phone.
+2. The app tries to send the invitation by **email** and, if it is missing, turned off, or fails, by **WhatsApp**. It never sends both if the first one succeeded.
+3. If no channel is configured or it fails, the account is not rolled back: the invitation link is shown once with **Copy link**, **Open WhatsApp**, and **Open email**.
+4. The invitee opens `/invitacion/<token>`, sets their password (8 to 72 bytes), becomes active, and signs in at `/login` with the community code.
+
+```mermaid
+stateDiagram-v2
+  [*] --> pendiente: Account created with invitation
+  pendiente --> activa: Invitee sets password
+  pendiente --> pendiente: Resend / new invitation (invalidates previous)
+  pendiente --> inactiva: Deactivate (revokes link)
+  activa --> inactiva: Deactivate
+  inactiva --> activa: Activate
+```
+
+## Invitations
+
+- An invitation lasts **72 hours**, works only once, and is regenerated from the same account.
+- **Resend invitation** or **New invitation** generates a new link and invalidates the previous one.
+- While the account is pending invitation, **you cannot assign a password manually or activate it**.
+- The account list shows `pendiente de invitación`, `invitación vencida`, or `invitación revocada`.
+- Deactivating the account revokes the pending link.
+- The invitation is sent only if there is a valid public HTTPS URL; otherwise the manual link remains (in local HTTP it uses the browser origin).
+
+## Password and 2FA
+
+- The password must be between 8 and 72 bytes. It is changed in **My profile** (`/cuenta` → **Change my password**).
+- Once the account is active, administration can assign a password from **Accounts**.
+- **Mandatory TOTP 2FA** for administration and platform: without a 6-digit code, you cannot enter `/admin` or `/plataforma`. Guards and residents can enable it or skip it.
+- Each account that enables 2FA receives 8 single-use backup codes. Administration can reset another account's 2FA in its community with a reason; the platform superadministrator is recovered from the console (`seed_platform.py --reset-2fa`). See [`docs/2fa-admin-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-en.md).
+
+## Importing users from CSV
+
+Administration → **Import users from CSV** creates **active** accounts with the `clave` column; this differs from **New account**, which creates accounts pending invitation.
+
+- Required header, in order: `nombres,apellidos,usuario,clave,rol,torre,apartamento`; optionally `celular,email` at the end (if you use `email`, `celular` must come before it).
+- `usuario`: snake_case, 3 to 50 characters, unique within the community.
+- `clave`: minimum 8 characters.
+- `rol`: `residente`, `guarda`, `piscina`, or `admin`.
+- `torre` and `apartamento`: required only for residents; empty for other roles.
+- `celular`: 7 to 15 digits; 10-digit Colombian numbers starting with 3 receive the `57` prefix. `email` is stored in lowercase.
+- If a row fails, the rest are imported anyway and errors are listed at the end with their line number.
+- UTF-8 file (or classic Windows CSV); the importer expects commas. There is an example at `/static/ejemplo_usuarios.csv` and the full format in the [README](https://github.com/efsierraa/VIE/blob/main/README.en.md#import-users-from-csv).
+
+## Contacts and profile
+
+Each person updates their details in **My profile** (`/cuenta`):
+
+- **My mobile phone and email:** optional in the profile. The mobile phone is the WhatsApp number for package notices; notices are sent only to residents with accounts.
+- **Format of my codes:** only administration chooses between **barcode** (default) and **QR**; other roles always use barcode. Administration changes are recorded in edit control.
+- **Two-step verification** and **Change my password**.
+
+Technical details for messaging and invitations: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).

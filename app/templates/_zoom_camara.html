@@ -1,11 +1,8 @@
-{#- Control de zoom de cámara sobre la banda inferior del video. Nace oculto y
-    sin foco; porteria.js lo muestra cuando la pista expone zoom nativo o, si
-    no, como zoom digital por recorte central. -#}
 {% macro zoom_camara() -%}
-<div class="zoom-camara hidden" data-zoom-camara role="group" aria-label="Zoom de la cámara" hidden>
-  <button type="button" class="zoom-btn" data-zoom="menos" aria-label="Alejar cámara" disabled>−</button>
+<div class="zoom-camara hidden" data-zoom-camara role="group" aria-label="{{ t('zoom.etiqueta') }}" hidden>
+  <button type="button" class="zoom-btn" data-zoom="menos" aria-label="{{ t('zoom.alejar') }}" disabled>−</button>
   <output class="zoom-valor" aria-live="polite">1×</output>
   <span class="zoom-estado hidden" role="status" aria-live="polite"></span>
-  <button type="button" class="zoom-btn" data-zoom="mas" aria-label="Acercar cámara" disabled>+</button>
+  <button type="button" class="zoom-btn" data-zoom="mas" aria-label="{{ t('zoom.acercar') }}" disabled>+</button>
 </div>
 {%- endmacro %}

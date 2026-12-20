@@ -1,3 +1,5 @@
+**Idioma / Language:** Español | [English](soporte-en)
+
 # Soporte
 
 Cualquier cuenta autenticada puede enviar un reporte desde `/soporte` para reportar un error, una sugerencia u otro problema. El reporte se publica como issue en el repositorio de GitHub del proyecto, con el contexto necesario para reproducirlo.

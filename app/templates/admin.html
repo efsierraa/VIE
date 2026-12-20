@@ -1,46 +1,46 @@
 {% extends "base.html" %}
-{% block title %}Inicio — Administración — VIE{% endblock %}
+{% block title %}{{ t('admin.titulo_pagina') }}{% endblock %}
 {% block content %}
-<h1>Administración</h1>
+<h1>{{ t('admin.titulo') }}</h1>
 
 <div class="stats">
-  <a class="stat" href="/admin/historial?tipo=ingresos&fecha={{ fecha_hoy }}"><strong>{{ stats.hoy }}</strong><span>entradas hoy</span></a>
-  <a class="stat" href="/admin/historial?tipo=ingresos&estado=dentro"><strong>{{ stats.dentro }}</strong><span>dentro ahora</span></a>
-  <a class="stat" href="/admin/historial?tipo=ingresos&estado=pendiente"><strong>{{ stats.pendientes }}</strong><span>QR pendientes</span></a>
-  <a class="stat" href="/admin/historial?tipo=paquetes&estado=en_porteria"><strong>{{ stats.paquetes }}</strong><span>paquetes en portería</span></a>
-  <a class="stat" href="/admin/historial?tipo=paquetes&estado=en_porteria&tercero=1"><strong>{{ stats.sin_residente }}</strong><span>paquetes sin residente</span></a>
-  <a class="stat" href="/admin/historial?tipo=piscina"><strong>{{ stats.piscina }}</strong><span>en la piscina</span></a>
-  <a class="stat" href="/admin/historial?tipo=paquetes&estado=entregado"><strong>{{ stats.sin_confirmar }}</strong><span>entregados sin confirmar</span></a>
-  <a class="stat" href="/admin/cuentas?estado=activa"><strong>{{ stats.activos }}</strong><span>cuentas activas</span></a>
+  <a class="stat" href="/admin/historial?tipo=ingresos&fecha={{ fecha_hoy }}"><strong>{{ stats.hoy }}</strong><span>{{ t('admin.entradas_hoy') }}</span></a>
+  <a class="stat" href="/admin/historial?tipo=ingresos&estado=dentro"><strong>{{ stats.dentro }}</strong><span>{{ t('admin.dentro_ahora') }}</span></a>
+  <a class="stat" href="/admin/historial?tipo=ingresos&estado=pendiente"><strong>{{ stats.pendientes }}</strong><span>{{ t('admin.qr_pendientes') }}</span></a>
+  <a class="stat" href="/admin/historial?tipo=paquetes&estado=en_porteria"><strong>{{ stats.paquetes }}</strong><span>{{ t('admin.paquetes_porteria') }}</span></a>
+  <a class="stat" href="/admin/historial?tipo=paquetes&estado=en_porteria&tercero=1"><strong>{{ stats.sin_residente }}</strong><span>{{ t('admin.paquetes_sin_residente') }}</span></a>
+  <a class="stat" href="/admin/historial?tipo=piscina"><strong>{{ stats.piscina }}</strong><span>{{ t('admin.en_piscina') }}</span></a>
+  <a class="stat" href="/admin/historial?tipo=paquetes&estado=entregado"><strong>{{ stats.sin_confirmar }}</strong><span>{{ t('admin.entregados_sin_confirmar') }}</span></a>
+  <a class="stat" href="/admin/cuentas?estado=activa"><strong>{{ stats.activos }}</strong><span>{{ t('admin.cuentas_activas') }}</span></a>
 </div>
 
 <section class="card">
-  <h2>Recordatorios y avisos</h2>
+  <h2>{{ t('admin.recordatorios_titulo') }}</h2>
   <label class="switch" for="whatsapp-toggle">
     <input type="checkbox" id="whatsapp-toggle" role="switch" aria-describedby="ayuda-canales"{% if whatsapp_habilitado %} checked{% endif %}{% if not whatsapp_configurado or not whatsapp_maestro_habilitado %} disabled{% endif %}>
     <span class="switch-pista" aria-hidden="true"></span>
-    <span>Avisos e invitaciones por WhatsApp (Twilio)</span>
+    <span>{{ t('admin.whatsapp_switch') }}</span>
   </label>
   <label class="switch" for="email-toggle">
     <input type="checkbox" id="email-toggle" role="switch" aria-describedby="ayuda-canales"{% if email_habilitado %} checked{% endif %}{% if not email_configurado or not email_maestro_habilitado %} disabled{% endif %}>
     <span class="switch-pista" aria-hidden="true"></span>
-    <span>Avisos e invitaciones por correo</span>
+    <span>{{ t('admin.email_switch') }}</span>
   </label>
-  <p id="ayuda-canales" class="hint">Cada mensaje por WhatsApp se cobra en la cuenta de Twilio. El correo no cobra por mensaje. En avisos de paquetes se envían ambos canales cuando están activos y la cuenta tiene el contacto. En invitaciones se intenta primero el correo y WhatsApp queda como respaldo: nunca se envían los dos si el primero tuvo éxito.</p>
+  <p id="ayuda-canales" class="hint">{{ t('admin.ayuda_canales') }}</p>
   {% if not whatsapp_configurado %}
-  <p class="hint">Sin credenciales o plantillas de WhatsApp: no se enviará.</p>
+  <p class="hint">{{ t('admin.sin_whatsapp_config') }}</p>
   {% elif not whatsapp_maestro_habilitado %}
-  <p class="hint">WhatsApp está desactivado en Plataforma: no se enviará.</p>
+  <p class="hint">{{ t('admin.whatsapp_desactivado') }}</p>
   {% endif %}
   {% if not email_configurado %}
-  <p class="hint">Sin credenciales SMTP: no se enviará.</p>
+  <p class="hint">{{ t('admin.sin_smtp') }}</p>
   {% elif not email_maestro_habilitado %}
-  <p class="hint">El correo está desactivado en Plataforma: no se enviará.</p>
+  <p class="hint">{{ t('admin.email_desactivado') }}</p>
   {% endif %}
 </section>
 
 <section class="card">
-  <p class="hint">Usa el menú flotante (☰, abajo a la derecha) para navegar: <strong>Cuentas</strong> para crear y administrar usuarios, <strong>Historial</strong> para cotejar ingresos y paquetes con filtros y exportación a Excel, y <strong>Soporte</strong> para revisar los reportes de errores y sugerencias.</p>
+  <p class="hint">{{ t('admin.ayuda_menu')|html_catalogo }}</p>
 </section>
 {% endblock %}
 

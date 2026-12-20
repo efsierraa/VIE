@@ -1,162 +1,162 @@
 {% extends "base.html" %}
-{% from "_metodo_entrega.html" import chip_metodo_entrega, chip_metodo_documento, evidencia_documento_item %}
-{% from "_rol_visitante.html" import campo_rol_visitante %}
-{% from "_identificacion.html" import campo_identificacion %}
-{% block title %}Historial — Administración — VIE{% endblock %}
+{% from "_metodo_entrega.html" import chip_metodo_entrega, chip_metodo_documento, evidencia_documento_item with context %}
+{% from "_rol_visitante.html" import campo_rol_visitante with context %}
+{% from "_identificacion.html" import campo_identificacion with context %}
+{% block title %}{{ t('historial.titulo_pagina') }}{% endblock %}
 {% block content %}
-<h1>Historial</h1>
+<h1>{{ t('historial.titulo') }}</h1>
 
 <section class="card">
   <div class="tipo-links">
-    <a class="small {{ 'activa' if tipo == 'ingresos' else '' }}" href="/admin/historial?tipo=ingresos&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">Ingresos</a>
-    <a class="small {{ 'activa' if tipo == 'paquetes' else '' }}" href="/admin/historial?tipo=paquetes&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">Paquetes</a>
-    <a class="small {{ 'activa' if tipo == 'ambos' else '' }}" href="/admin/historial?tipo=ambos&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">Ambos</a>
-    <a class="small {{ 'activa' if tipo == 'piscina' else '' }}" href="/admin/historial?tipo=piscina&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">Piscina</a>
+    <a class="small {{ 'activa' if tipo == 'ingresos' else '' }}" href="/admin/historial?tipo=ingresos&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_ingresos') }}</a>
+    <a class="small {{ 'activa' if tipo == 'paquetes' else '' }}" href="/admin/historial?tipo=paquetes&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_paquetes') }}</a>
+    <a class="small {{ 'activa' if tipo == 'ambos' else '' }}" href="/admin/historial?tipo=ambos&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_ambos') }}</a>
+    <a class="small {{ 'activa' if tipo == 'piscina' else '' }}" href="/admin/historial?tipo=piscina&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_piscina') }}</a>
   </div>
 
   <form method="get" action="/admin/historial" class="form filters filtros-historial">
     <input type="hidden" name="tipo" value="{{ tipo }}">
     <div class="row">
-      <label>{{ "Fecha de entrada" if tipo != "paquetes" else "Fecha de registro" }}
+      <label>{{ t('historial.fecha_entrada') if tipo != "paquetes" else t('historial.fecha_registro') }}
         <input type="date" name="fecha" value="{{ f_fecha }}">
       </label>
-      <label>Torre <input name="torre" value="{{ f_torre }}" size="3"></label>
-      <label>Apartamento <input name="apto" value="{{ f_apto }}" size="5"></label>
+      <label>{{ t('comun.torre') }} <input name="torre" value="{{ f_torre }}" size="3"></label>
+      <label>{{ t('comun.apartamento') }} <input name="apto" value="{{ f_apto }}" size="5"></label>
     </div>
     <div class="row">
-      <label>Estado
+      <label>{{ t('comun.estado') }}
         <select name="estado">
-          <option value="">Todos</option>
+          <option value="">{{ t('cuentas.todos') }}</option>
           {% if tipo != "paquetes" %}
           {% for s in ["pendiente", "dentro", "finalizada", "cancelada"] %}
-          <option value="{{ s }}" {% if f_estado == s %}selected{% endif %}>{{ s }}</option>
+          <option value="{{ s }}" {% if f_estado == s %}selected{% endif %}>{{ estado_label(s) }}</option>
           {% endfor %}
           {% endif %}
           {% if tipo != "ingresos" %}
           {% for s in ["en_porteria", "entregado", "confirmado", "disputa", "cancelado"] %}
-          <option value="{{ s }}" {% if f_estado == s %}selected{% endif %}>{{ s.replace("_", " ") }}</option>
+          <option value="{{ s }}" {% if f_estado == s %}selected{% endif %}>{{ estado_label(s) }}</option>
           {% endfor %}
           {% endif %}
         </select>
       </label>
-      <label><span id="filtro-q-label">Buscar</span>
-        <input name="q" id="filtro-q" aria-labelledby="filtro-q-label" aria-describedby="filtro-q-ayuda" value="{{ f_q }}" placeholder="Palabras a buscar">
-        <span class="campo-ayuda" id="filtro-q-ayuda">Visitante, destino, descripción o guía</span>
+      <label><span id="filtro-q-label">{{ t('historial.q_label') }}</span>
+        <input name="q" id="filtro-q" aria-labelledby="filtro-q-label" aria-describedby="filtro-q-ayuda" value="{{ f_q }}" placeholder="{{ t('historial.palabras_placeholder') }}">
+        <span class="campo-ayuda" id="filtro-q-ayuda">{{ t('historial.q_ayuda') }}</span>
       </label>
     </div>
     {% if tipo != "ingresos" and tipo != "piscina" %}
-    <label class="check"><input type="checkbox" name="tercero" value="1" {% if f_tercero == "1" %}checked{% endif %}> Solo paquetes de no registrados</label>
+    <label class="check"><input type="checkbox" name="tercero" value="1" {% if f_tercero == "1" %}checked{% endif %}> {{ t('historial.solo_terceros') }}</label>
     {% endif %}
     <div class="row">
-      <button type="submit">Filtrar</button>
-      <a class="button secundario" href="/admin/historial">Limpiar</a>
+      <button type="submit">{{ t('historial.filtrar') }}</button>
+      <a class="button secundario" href="/admin/historial">{{ t('comun.limpiar') }}</a>
     </div>
   </form>
 
   <form method="get" action="/admin/exportar" class="form filters exportar-historial">
-    <h2>Exportar a Excel</h2>
-    <p class="hint">Marca una o varias opciones y elige el rango de fechas; se descarga un archivo Excel.</p>
+    <h2>{{ t('historial.exportar') }}</h2>
+    <p class="hint">{{ t('historial.exportar_ayuda') }}</p>
     <input type="hidden" name="tercero" value="{{ f_tercero }}">
-    <label class="check"><input type="checkbox" name="ingresos" value="1" {% if tipo != "paquetes" and tipo != "piscina" %}checked{% endif %}> Ingresos</label>
-    <label class="check"><input type="checkbox" name="paquetes" value="1" {% if tipo != "ingresos" and tipo != "piscina" %}checked{% endif %}> Paquetes</label>
-    <label class="check"><input type="checkbox" name="piscina" value="1" {% if tipo == "piscina" %}checked{% endif %}> Piscina</label>
-    <label>Desde <input type="date" name="desde"></label>
-    <label>Hasta <input type="date" name="hasta"></label>
-    <button type="submit">Exportar Excel</button>
+    <label class="check"><input type="checkbox" name="ingresos" value="1" {% if tipo != "paquetes" and tipo != "piscina" %}checked{% endif %}> {{ t('historial.tab_ingresos') }}</label>
+    <label class="check"><input type="checkbox" name="paquetes" value="1" {% if tipo != "ingresos" and tipo != "piscina" %}checked{% endif %}> {{ t('historial.tab_paquetes') }}</label>
+    <label class="check"><input type="checkbox" name="piscina" value="1" {% if tipo == "piscina" %}checked{% endif %}> {{ t('historial.tab_piscina') }}</label>
+    <label>{{ t('historial.desde') }} <input type="date" name="desde"></label>
+    <label>{{ t('historial.hasta') }} <input type="date" name="hasta"></label>
+    <button type="submit">{{ t('historial.exportar_btn') }}</button>
   </form>
 </section>
 
 {% if ver_ingresos %}
-<h2>Ingresos</h2>
+<h2>{{ t('historial.tab_ingresos') }}</h2>
 <section class="card">
   <div class="table-wrap">
   {% if visits %}
   <table>
-    <thead><tr><th>Visitante</th><th>Asunto</th><th>Destino</th><th>Autorizó</th><th>Estado</th><th>Entrada</th><th>Salida</th><th>Duración</th><th>Registró</th><th><span class="solo-lector">Acciones</span></th></tr></thead>
+    <thead><tr><th>{{ t('comun.visitante') }}</th><th>{{ t('comun.asunto') }}</th><th>{{ t('guarda.destino') }}</th><th>{{ t('historial.autorizo') }}</th><th>{{ t('comun.estado') }}</th><th>{{ t('guarda.entrada') }}</th><th>{{ t('guarda.salida') }}</th><th>{{ t('piscina.duracion') }}</th><th>{{ t('piscina.registro') }}</th><th><span class="solo-lector">{{ t('historial.acciones') }}</span></th></tr></thead>
     <tbody>
     {% for v in visits %}
     <tr>
-      <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.manual %} <span class="chip manual">manual</span>{% endif %}{% if v.uuid in editados %} <span class="chip editada">editada</span>{% endif %}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}{% if v.id_number %}<br><small>{{ etiqueta_tipo(v.id_tipo) }} {{ v.id_number }}</small> {{ chip_metodo_documento(v.id_metodo) }}{% endif %}{% if v.uuid in fotos_documento %}<br><a class="small" href="/api/visits/{{ v.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="Foto de soporte del documento del visitante">Ver foto del documento</a>{% endif %}</td>
+      <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.manual %} <span class="chip manual">{{ t('estado.manual') }}</span>{% endif %}{% if v.uuid in editados %} <span class="chip editada">{{ t('estado.editada') }}</span>{% endif %}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}{% if v.id_number %}<br><small>{{ etiqueta_tipo(v.id_tipo) }} {{ v.id_number }}</small> {{ chip_metodo_documento(v.id_metodo) }}{% endif %}{% if v.uuid in fotos_documento %}<br><a class="small" href="/api/visits/{{ v.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="{{ t('guarda.foto_documento_alt') }}">{{ t('chip.ver_foto_documento') }}</a>{% endif %}</td>
       <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
       <td>T{{ v.tower }} · {{ v.apartment }}</td>
       <td>{{ names.get(v.resident_id, "—") }}</td>
-      <td><span class="chip status-{{ v.status }}">{{ v.status }}</span></td>
+      <td><span class="chip status-{{ v.status }}">{{ estado_label(v.status) }}</span></td>
       <td>{{ v.entry_at|dt }}</td>
       <td>{{ v.exit_at|dt }}</td>
       <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>
       <td>{{ names.get(v.entry_guard_id, "—") }}</td>
-      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr-hist-visita="{{ v.uuid }}">Ver código</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-idtipo="{{ v.id_tipo or 'CC' }}" data-idmetodo="{{ v.id_metodo or '' }}" data-foto-url="{{ ('/api/visits/' ~ v.uuid ~ '/documento-foto') if v.uuid in fotos_documento else '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr-hist-visita="{{ v.uuid }}">{{ t('comun.ver_codigo') }}</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-idtipo="{{ v.id_tipo or 'CC' }}" data-idmetodo="{{ v.id_metodo or '' }}" data-foto-url="{{ ('/api/visits/' ~ v.uuid ~ '/documento-foto') if v.uuid in fotos_documento else '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">{{ t('comun.editar') }}</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
   {% else %}
-  <p class="hint">Sin ingresos que coincidan con el filtro.</p>
+  <p class="hint">{{ t('historial.sin_ingresos') }}</p>
   {% endif %}
   </div>
   {% if pager_ingresos.anterior or pager_ingresos.siguiente %}
   <p class="paginador">
-    {% if pager_ingresos.anterior %}<a class="small" href="{{ pager_ingresos.url_anterior }}">← Anterior</a>{% endif %}
-    <span>Página {{ pager_ingresos.pagina }}</span>
-    {% if pager_ingresos.siguiente %}<a class="small" href="{{ pager_ingresos.url_siguiente }}">Siguiente →</a>{% endif %}
+    {% if pager_ingresos.anterior %}<a class="small" href="{{ pager_ingresos.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
+    <span>{{ t('comun.pagina', pagina=pager_ingresos.pagina) }}</span>
+    {% if pager_ingresos.siguiente %}<a class="small" href="{{ pager_ingresos.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
   </p>
   {% endif %}
 </section>
 {% endif %}
 
 {% if ver_paquetes %}
-<h2>Paquetes</h2>
+<h2>{{ t('historial.tab_paquetes') }}</h2>
 <section class="card">
-  <p class="hint">En entregas de no registrados, «Cotejar documento» vuelve a escanear la cédula y compara el código con la evidencia guardada al entregar; no valida la identidad ni consulta a la Registraduría o Migración. Los documentos digitados a mano no tienen firma de código y no se pueden cotejar de nuevo. Las entregas con QR firmado del residente no usan este cotejo: el residente reclamó con su QR firmado.</p>
+  <p class="hint">{{ t('historial.paquetes_ayuda') }}</p>
   <div class="table-wrap{% if paquetes_hist %} tabla-wrap-cartas{% endif %}">
   {% if paquetes_hist %}
   <table class="tabla-cartas tabla-acciones-fija">
-    <thead><tr><th>Paquete</th><th>Entregado a</th><th>Estado</th><th>Recibido</th><th>Entregado</th><th>Confirmado</th><th>Entregó</th><th><span class="solo-lector">Acciones</span></th></tr></thead>
+    <thead><tr><th>{{ t('comun.paquete') }}</th><th>{{ t('paquetes.entregado_a') }}</th><th>{{ t('comun.estado') }}</th><th>{{ t('paquetes.recibido') }}</th><th>{{ t('paquetes.entregado') }}</th><th>{{ t('historial.confirmado') }}</th><th>{{ t('paquetes.entrego') }}</th><th><span class="solo-lector">{{ t('historial.acciones') }}</span></th></tr></thead>
     <tbody>
     {% for item in paquetes_hist %}
     <tr data-paquete-fila="{{ item.p.uuid }}">
-      <td data-etiqueta="Paquete">{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><span class="observacion" title="{{ item.descripcion }}">{{ item.descripcion }}</span>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code or item.p.nombre_tercero }}">Ver imagen</a>{% else %}<br><small>Imagen borrada (30 días tras entrega)</small>{% endif %}</td>
-      <td data-etiqueta="Entregado a">{{ evidencia_documento_item(item) }}</td>
-      <td data-etiqueta="Estado"><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.status == "entregado" and item.dias_sin_confirmar is not none %} <small class="auto">hace {{ item.dias_sin_confirmar }} día{{ "" if item.dias_sin_confirmar == 1 else "s" }} sin confirmar (auto a 30)</small>{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
-      <td data-etiqueta="Recibido">{{ item.p.created_at|dt }}</td>
-      <td data-etiqueta="Entregado">{{ item.p.delivered_at|dt }}</td>
-      <td data-etiqueta="Confirmado">{{ item.p.confirmed_at|dt }}</td>
-      <td data-etiqueta="Entregó">{{ item.entrego }}</td>
-      <td data-etiqueta="Acciones">{% if item.p.status == "en_porteria" %}<button class="small" type="button" data-verqr-hist-paquete="{{ item.p.uuid }}">Ver código</button>{% endif %}{% if item.p.tercero and item.p.status != "cancelado" %}<button class="small" type="button" data-asignar="{{ item.p.uuid }}" data-nombre="{{ item.p.nombre_tercero }}">Asignar a residente</button>{% endif %}{% if item.p.tercero and item.p.status == "en_porteria" %}<button class="small" type="button" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">Editar</button>{% endif %}{% if item.p.status == "disputa" and not item.p.resuelta_porteria %}<button class="small" type="button" data-resolver="{{ item.p.uuid }}" data-contexto="Paquete {{ item.p.short_code or item.p.nombre_tercero or '—' }} · {{ item.destinatario }}{% if item.doc_verificado_at %} · documento cotejado: {{ 'coincide' if item.doc_verificado_coincide else 'NO coincide' }}{% elif item.documento %}{% if item.doc_verificable %} · documento por código sin cotejo posterior{% else %} · documento manual sin firma de código{% endif %}{% endif %}" aria-label="Resolver disputa del paquete {{ item.p.short_code or item.p.nombre_tercero or item.p.uuid }}">Resolver disputa</button>{% if item.p.resuelta_residente %}<br><small class="auto">El residente ya aceptó</small>{% endif %}{% elif item.p.status == "disputa" and item.p.resuelta_porteria %}<br><small class="auto">Portería ya aceptó; falta el residente</small>{% endif %}</td>
+      <td data-etiqueta="{{ t('comun.paquete') }}">{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">{{ t('paquetes.no_registrado') }}</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">{{ t('estado.editado') }}</span>{% endif %}{% if item.p.numero_guia %}<br><small>{{ t('paquetes.guia_label') }} {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><span class="observacion" title="{{ item.descripcion }}">{{ item.descripcion }}</span>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="{{ t('paquetes.foto_paquete_alt', referencia=item.p.short_code or item.p.nombre_tercero) }}">{{ t('paquetes.ver_imagen') }}</a>{% else %}<br><small>{{ t('paquetes.imagen_borrada') }}</small>{% endif %}</td>
+      <td data-etiqueta="{{ t('paquetes.entregado_a') }}">{{ evidencia_documento_item(item) }}</td>
+      <td data-etiqueta="{{ t('comun.estado') }}"><span class="chip status-{{ item.p.status }}">{{ estado_label(item.p.status) }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.status == "entregado" and item.dias_sin_confirmar is not none %} <small class="auto">{{ t('historial.dias_sin_confirmar', n=item.dias_sin_confirmar, dias=(t('historial.dia') if item.dias_sin_confirmar == 1 else t('historial.dias'))) }}</small>{% endif %}{% if item.p.resuelta_at %} <small class="auto">{{ t('estado.disputa_resuelta') }}</small>{% endif %}</td>
+      <td data-etiqueta="{{ t('paquetes.recibido') }}">{{ item.p.created_at|dt }}</td>
+      <td data-etiqueta="{{ t('paquetes.entregado') }}">{{ item.p.delivered_at|dt }}</td>
+      <td data-etiqueta="{{ t('historial.confirmado') }}">{{ item.p.confirmed_at|dt }}</td>
+      <td data-etiqueta="{{ t('paquetes.entrego') }}">{{ item.entrego }}</td>
+      <td data-etiqueta="{{ t('historial.acciones') }}">{% if item.p.status == "en_porteria" %}<button class="small" type="button" data-verqr-hist-paquete="{{ item.p.uuid }}">{{ t('comun.ver_codigo') }}</button>{% endif %}{% if item.p.tercero and item.p.status != "cancelado" %}<button class="small" type="button" data-asignar="{{ item.p.uuid }}" data-nombre="{{ item.p.nombre_tercero }}">{{ t('historial.asignar_residente') }}</button>{% endif %}{% if item.p.tercero and item.p.status == "en_porteria" %}<button class="small" type="button" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">{{ t('comun.editar') }}</button>{% endif %}{% if item.p.status == "disputa" and not item.p.resuelta_porteria %}<button class="small" type="button" data-resolver="{{ item.p.uuid }}" data-contexto="{{ t('chip.contexto_paquete', referencia=item.p.short_code or item.p.nombre_tercero or '—', destinatario=item.destinatario) }}{% if item.doc_verificado_at %} · {{ t('paquetes.contexto_documento_cotejado', resultado=(t('chip.cotejado_coincide') if item.doc_verificado_coincide else t('chip.cotejado_no_coincide'))) }}{% elif item.documento %}{% if item.doc_verificable %} · {{ t('paquetes.contexto_documento_por_codigo') }}{% else %} · {{ t('paquetes.contexto_documento_manual') }}{% endif %}{% endif %}" aria-label="{{ t('paquetes.resolver_disputa_alt', referencia=item.p.short_code or item.p.nombre_tercero or item.p.uuid) }}">{{ t('paquetes.resolver_disputa') }}</button>{% if item.p.resuelta_residente %}<br><small class="auto">{{ t('paquetes.residente_acepto') }}</small>{% endif %}{% elif item.p.status == "disputa" and item.p.resuelta_porteria %}<br><small class="auto">{{ t('paquetes.porteria_acepto') }}</small>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
   {% else %}
-  <p class="hint">Sin paquetes que coincidan con el filtro.</p>
+  <p class="hint">{{ t('historial.sin_paquetes') }}</p>
   {% endif %}
   </div>
   {% if paquetes_hist %}
-  <p class="hint">Los paquetes de no registrados pueden asignarse a un residente aunque ya se hayan entregado: queda vinculado el registro con su dueño real. Filtra Estado = <a class="small" href="/admin/historial?tipo=paquetes&estado=entregado">entregado</a> para inspeccionar los que el residente aún no confirma (se autoconfirman a los 30 días; regla en <code>docs/paquetes-confirmacion.md</code>).</p>
+  <p class="hint">{{ t('historial.asignar_ayuda')|html_catalogo }}</p>
   {% endif %}
   {% if pager_paquetes.anterior or pager_paquetes.siguiente %}
   <p class="paginador">
-    {% if pager_paquetes.anterior %}<a class="small" href="{{ pager_paquetes.url_anterior }}">← Anterior</a>{% endif %}
-    <span>Página {{ pager_paquetes.pagina }}</span>
-    {% if pager_paquetes.siguiente %}<a class="small" href="{{ pager_paquetes.url_siguiente }}">Siguiente →</a>{% endif %}
+    {% if pager_paquetes.anterior %}<a class="small" href="{{ pager_paquetes.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
+    <span>{{ t('comun.pagina', pagina=pager_paquetes.pagina) }}</span>
+    {% if pager_paquetes.siguiente %}<a class="small" href="{{ pager_paquetes.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
   </p>
   {% endif %}
 </section>
 {% endif %}
 
 {% if ver_piscina %}
-<h2>Piscina</h2>
+<h2>{{ t('historial.tab_piscina') }}</h2>
 <section class="card">
   <div class="table-wrap">
   {% if filas_piscina %}
   <table>
-    <thead><tr><th>Persona</th><th>Tipo</th><th>Vínculo</th><th>Destino</th><th>Entrada</th><th>Salida</th><th>Duración</th></tr></thead>
+    <thead><tr><th>{{ t('piscina.persona') }}</th><th>{{ t('piscina.tipo') }}</th><th>{{ t('piscina.vinculo') }}</th><th>{{ t('piscina.destino') }}</th><th>{{ t('piscina.entrada') }}</th><th>{{ t('piscina.salida') }}</th><th>{{ t('piscina.duracion') }}</th></tr></thead>
     <tbody>
     {% for f in filas_piscina %}
     {% set e = etiquetas_piscina[f.id] %}
     <tr>
       <td><strong>{{ e.persona }}</strong></td>
-      <td><span class="chip tipo-{{ f.persona_tipo }}">{{ TIPO_LABEL[f.persona_tipo] }}</span></td>
+      <td><span class="chip tipo-{{ f.persona_tipo }}">{{ TIPO_LABEL.get(f.persona_tipo, f.persona_tipo) }}</span></td>
       <td>{{ e.vinculo or "—" }}</td>
       <td>{{ e.destino }}</td>
       <td>{{ f.entry_at|dt }}</td>
@@ -167,25 +167,25 @@
     </tbody>
   </table>
   {% else %}
-  <p class="hint">Sin registros de piscina que coincidan con el filtro.</p>
+  <p class="hint">{{ t('historial.sin_piscina') }}</p>
   {% endif %}
   </div>
   {% if pager_piscina.anterior or pager_piscina.siguiente %}
   <p class="paginador">
-    {% if pager_piscina.anterior %}<a class="small" href="{{ pager_piscina.url_anterior }}">← Anterior</a>{% endif %}
-    <span>Página {{ pager_piscina.pagina }}</span>
-    {% if pager_piscina.siguiente %}<a class="small" href="{{ pager_piscina.url_siguiente }}">Siguiente →</a>{% endif %}
+    {% if pager_piscina.anterior %}<a class="small" href="{{ pager_piscina.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
+    <span>{{ t('comun.pagina', pagina=pager_piscina.pagina) }}</span>
+    {% if pager_piscina.siguiente %}<a class="small" href="{{ pager_piscina.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
   </p>
   {% endif %}
 </section>
 {% endif %}
 
-<h2>Control de ediciones</h2>
+<h2>{{ t('historial.control_ediciones') }}</h2>
 <section class="card">
   {% if logs %}
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Fecha</th><th>Editó</th><th>Registro</th><th>Cambios</th></tr></thead>
+    <thead><tr><th>{{ t('historial.fecha') }}</th><th>{{ t('historial.edito') }}</th><th>{{ t('historial.registro') }}</th><th>{{ t('historial.cambios') }}</th></tr></thead>
     <tbody>
     {% for l in logs %}
     <tr>
@@ -200,73 +200,73 @@
   </div>
   {% if pager_ed.anterior or pager_ed.siguiente %}
   <p class="paginador">
-    {% if pager_ed.anterior %}<a class="small" href="{{ pager_ed.url_anterior }}">← Anterior</a>{% endif %}
-    <span>Página {{ pager_ed.pagina }}</span>
-    {% if pager_ed.siguiente %}<a class="small" href="{{ pager_ed.url_siguiente }}">Siguiente →</a>{% endif %}
+    {% if pager_ed.anterior %}<a class="small" href="{{ pager_ed.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
+    <span>{{ t('comun.pagina', pagina=pager_ed.pagina) }}</span>
+    {% if pager_ed.siguiente %}<a class="small" href="{{ pager_ed.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
   </p>
   {% endif %}
   {% else %}
-  <p class="hint">No se han editado registros.</p>
+  <p class="hint">{{ t('historial.no_editados') }}</p>
   {% endif %}
 </section>
 
 <section id="pase-historial-card" class="card hidden" role="status" aria-live="polite">
-  <button type="button" class="cerrar-tarjeta" data-cerrar="pase-historial-card" aria-label="Cerrar">✕</button>
+  <button type="button" class="cerrar-tarjeta" data-cerrar="pase-historial-card" aria-label="{{ t('comun.cerrar') }}">✕</button>
   <h2 id="pase-historial-titulo"></h2>
   <div class="qr-box"><img id="pase-historial-img" alt=""></div>
-  <p class="short-code">Código: <strong id="pase-historial-codigo"></strong></p>
+  <p class="short-code">{{ t('comun.codigo') }}: <strong id="pase-historial-codigo"></strong></p>
   <p class="hint" id="pase-historial-nota"></p>
-  <p class="alert alerta hidden" id="pase-historial-tercero">La entrega se hace con cédula: el código de un paquete de no registrado identifica el paquete, no es una entrega segura.</p>
+  <p class="alert alerta hidden" id="pase-historial-tercero">{{ t('historial.pase_tercero') }}</p>
   <div class="row">
-    <button id="pase-historial-wa" type="button">Enviar por WhatsApp</button>
-    <a id="pase-historial-descargar" class="button" download="pase-vie.png">Descargar código</a>
+    <button id="pase-historial-wa" type="button">{{ t('comun.enviar_whatsapp') }}</button>
+    <a id="pase-historial-descargar" class="button" download="pase-vie.png">{{ t('comun.descargar_codigo') }}</a>
   </div>
 </section>
 
 <section id="edit-visita-card" class="card hidden">
-  <button type="button" class="cerrar-tarjeta" data-cerrar="edit-visita-card" aria-label="Cerrar">✕</button>
-  <h2>Editar ingreso manual</h2>
+  <button type="button" class="cerrar-tarjeta" data-cerrar="edit-visita-card" aria-label="{{ t('comun.cerrar') }}">✕</button>
+  <h2>{{ t('guarda.editar_ingreso_manual') }}</h2>
   <form id="edit-visita-form" class="form">
     <div class="row">
-      <label>Nombres <input id="edit-v-nombres" required maxlength="80"></label>
-      <label>Apellidos <input id="edit-v-apellidos" required maxlength="80"></label>
+      <label>{{ t('comun.nombres') }} <input id="edit-v-nombres" required maxlength="80"></label>
+      <label>{{ t('comun.apellidos') }} <input id="edit-v-apellidos" required maxlength="80"></label>
     </div>
-    <label>Asunto <input id="edit-v-asunto" required maxlength="120"></label>
-    {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta="Identificación", numero_id="edit-v-id", nombres_id="edit-v-nombres", apellidos_id="edit-v-apellidos") }}
-    <label>Celular del visitante (WhatsApp)
+    <label>{{ t('comun.asunto') }} <input id="edit-v-asunto" required maxlength="120"></label>
+    {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta=t('guarda.identificacion'), numero_id="edit-v-id", nombres_id="edit-v-nombres", apellidos_id="edit-v-apellidos") }}
+    <label>{{ t('comun.celular_whatsapp') }}
       <input id="edit-v-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required aria-describedby="edit-v-cel-ayuda">
-      <span class="campo-ayuda" id="edit-v-cel-ayuda">Obligatorio mientras la visita esté activa; debe ser un móvil con WhatsApp.</span>
+      <span class="campo-ayuda" id="edit-v-cel-ayuda">{{ t('guarda.celular_visita_ayuda') }}</span>
     </label>
     {{ campo_rol_visitante("edit-v-rol", "edit-v-rol-otro") }}
     <div class="row">
-      <label>Torre <input id="edit-v-torre" required maxlength="10"></label>
-      <label>Apartamento <input id="edit-v-apto" required maxlength="10"></label>
+      <label>{{ t('comun.torre') }} <input id="edit-v-torre" required maxlength="10"></label>
+      <label>{{ t('comun.apartamento') }} <input id="edit-v-apto" required maxlength="10"></label>
     </div>
-    <p class="hint">Toda edición queda registrada en el control de ediciones.</p>
-    <button type="submit">Guardar cambios</button>
+    <p class="hint">{{ t('historial.edicion_registrada') }}</p>
+    <button type="submit">{{ t('comun.guardar_cambios') }}</button>
   </form>
 </section>
 
 <section id="edit-paquete-card" class="card hidden">
-  <button type="button" class="cerrar-tarjeta" data-cerrar="edit-paquete-card" aria-label="Cerrar">✕</button>
-  <h2>Editar paquete (no registrado)</h2>
+  <button type="button" class="cerrar-tarjeta" data-cerrar="edit-paquete-card" aria-label="{{ t('comun.cerrar') }}">✕</button>
+  <h2>{{ t('paquetes.editar_titulo') }}</h2>
   <form id="edit-paquete-form" class="form">
     <div class="row">
-      <label>Nombres <input id="edit-p-nombres" required maxlength="80"></label>
-      <label>Apellidos <input id="edit-p-apellidos" required maxlength="80"></label>
+      <label>{{ t('comun.nombres') }} <input id="edit-p-nombres" required maxlength="80"></label>
+      <label>{{ t('comun.apellidos') }} <input id="edit-p-apellidos" required maxlength="80"></label>
     </div>
     <div class="row">
-      <label>Torre <input id="edit-p-torre" required maxlength="10"></label>
-      <label>Apartamento <input id="edit-p-apto" required maxlength="10"></label>
+      <label>{{ t('comun.torre') }} <input id="edit-p-torre" required maxlength="10"></label>
+      <label>{{ t('comun.apartamento') }} <input id="edit-p-apto" required maxlength="10"></label>
     </div>
-    <label>Número de guía (opcional) <input id="edit-p-guia" maxlength="40"></label>
-    <label>Descripción (opcional) <input id="edit-p-desc" maxlength="200"></label>
-    <label>Celular del destinatario (WhatsApp)
+    <label>{{ t('paquetes.numero_guia_opcional') }} <input id="edit-p-guia" maxlength="40"></label>
+    <label>{{ t('paquetes.descripcion_opcional') }} <input id="edit-p-desc" maxlength="200"></label>
+    <label>{{ t('paquetes.celular_destinatario') }}
       <input id="edit-p-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required>
     </label>
-    <p class="hint">Obligatorio para enviar el código; debe ser un móvil con WhatsApp. Un paquete anterior sin celular se completa aquí.</p>
-    <p class="hint">Toda edición queda registrada en el control de ediciones.</p>
-    <button type="submit">Guardar cambios</button>
+    <p class="hint">{{ t('paquetes.editar_celular_ayuda') }}</p>
+    <p class="hint">{{ t('historial.edicion_registrada') }}</p>
+    <button type="submit">{{ t('comun.guardar_cambios') }}</button>
   </form>
 </section>
 {% include "_verificar_documento.html" %}

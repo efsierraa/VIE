@@ -1,0 +1,462 @@
+# VIE — Vigilancia de Ingresos y Egresos
+
+[Español](README.md) | English
+
+[![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
+[![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB.svg)](https://www.python.org/)
+
+**Access control for your community, in one scan.**
+
+VIE is a free, open-source app for the gate of residential communities. The resident generates a single-use QR pass, the guard validates it in seconds, and administration keeps the history. It also registers packages with a photo, notice, and claim QR, controls the pool, and receives support reports.
+
+It is designed for **security companies** that operate the gate for several communities: the company manages the operation and its staff accounts, while each community's administration and board supervise their data.
+
+The full rationale, goals, and impact are in [pitch.md](pitch.md).
+
+## Index
+
+- [What VIE is](#what-vie-is)
+- [User documentation](#user-documentation)
+- [Languages](#languages)
+- [How it works](#how-it-works)
+- [Organizations and communities](#organizations-and-communities)
+- [Invitations and automatic reminders](#invitations-and-automatic-reminders)
+- [Stack](#stack)
+- [Run locally](#run-locally)
+- [Mobile demo](#mobile-demo)
+- [Free deployment](#free-deployment)
+- [Import users from CSV](#import-users-from-csv)
+- [Security](#security)
+- [Tests and CI](#tests-and-ci)
+- [Contributing](#contributing)
+- [License](#license)
+
+## What VIE is
+
+The app covers two main flows — **people** (QR visits and pool) and **packages** — and adds support and multi-community administration. Each screen solves a gate task:
+
+| Module | What it solves |
+|---|---|
+| **Guard · Entries** | Scan entry and exit, register manual entries, view the day's entries and active visits, and edit your own entries while they remain pending or inside, for 1 hour |
+| **Guard · Packages** | Register packages with photo, scan tracking numbers, and deliver with QR, code, or document (national ID card, foreigner ID card, or passport); pending and delivered for the day |
+| **Admin · Home** | Daily metrics and the community's email and WhatsApp switches |
+| **Admin · Accounts** | Create accounts with email/WhatsApp invitations or CSV, resend invitations, assign passwords, and activate or deactivate |
+| **Admin · History** | Filter entries, packages, and pool by type, date, status, text, or tower; export to Excel; assign packages even after delivery; control edits (what changed, who, and when); and reissue the QR for `pendiente` or `dentro` visits and `en_porteria` packages, with WhatsApp delivery and download from a single card |
+| **Pool** | Record entries and exits for adults, children, and guests |
+| **Support** | Send reports with attachments that become GitHub issues |
+
+On mobile, pages are organized with a bottom navigation bar.
+
+## User documentation
+
+The usage and operation guide for guards, administration, residents, and security companies is in the [VIE wiki](https://github.com/efsierraa/VIE/wiki). Its source pages live in [`docs/wiki/`](docs/wiki/) and are published when changes are merged into `main`; the rule for what is published in the wiki and how it is updated is in [docs/wiki-publicacion.md](docs/wiki-publicacion.md). Development, deployment, backups, security, and technical logs continue in this README and in [`docs/`](docs/).
+
+## Languages
+
+The interface is available in Spanish and English. The selector is in the header; the preference is stored in the `vie_idioma` cookie for one year and Spanish is the default. The app declares the active language in `<html lang="...">`, translates templates, JavaScript messages, visible API errors, and export labels, and reads texts from `app/i18n/es.json` and `app/i18n/en.json`.
+
+Every interface change updates both catalogs in the same PR; `tests/test_idiomas.py` fails if a key is missing in one language. User documentation is also maintained in both languages: this English README, the English wiki pages (`*-en.md`), and the user guides under `docs/` use Spanish and English counterparts with language links. The architecture, scope, and steps to add texts or languages are in [docs/idiomas.md](docs/idiomas.md).
+
+## How it works
+
+### Visits
+
+1. **Resident**: creates a visit with first and last names separately, subject, optional identification (national ID card, foreigner ID card, or passport), **required visitor mobile phone — WhatsApp-enabled** and role. The role is chosen from Visitor, Friend or family, Courier or messenger, Worker or technician, Domestic service, Supplier, Health or caregiver, Pet walker, or **Other** (with an editable text field); details in [docs/roles-visitante-en.md](docs/roles-visitante-en.md). They receive a **single-use QR** to share by WhatsApp — image and text — along with a **6-character short code**. Validity ranges from 1 to 24 hours; for visiting family or renovations there are **extended visits** from 2 to 30 days.
+2. **Guard**: scans the pass with the **USB reader** (default) or the camera, or types the short code, and records the **entry**. The reader reads both the pass barcode when administration chose that format and the QR via camera. An optional second scan marks the **exit** and calculates the duration. If no one marks the exit, the app **marks it automatically when the QR expires** and adds the note "salida automática".
+3. **Active visits**: the guard can check at any time which visits are **inside the community and valid**, with name search and pagination.
+4. **Administration**: supervises everything from history with full traceability.
+
+When a valid QR is read, the camera closes and the result stays visible. If the server rejects the code with a 4xx (invalid QR, visit already recorded), the camera also closes and the error stays visible; only a network or server failure (5xx) keeps it open to retry.
+
+**Camera zoom**: in `/guarda`, `/guarda/paquetes`, and in the camera of identification fields (gate, unregistered packages, resident's new visit, and administration editing), a discreet pill **− 1× +** appears over the bottom band of the video while the camera is active. If the track exposes native zoom, the buttons apply that zoom up to `10×` relative to the base level; if not — as on desktop webcams — **digital zoom** is enabled with levels `1×`, `1.5×`, `2×`, `3×`, `4×`, `5×`, `6×`, `7×`, `8×`, `9×`, and `10×`. Zooming in applies a visible contrast and brightness enhancement to the view and, in the camera reader and document reading, the same center crop reaches the decoder. Digital zoom crops and enlarges the same frame the decoder receives; in the QR fallback with `html5-qrcode` it only enlarges the view. Double-tap on the video — or double-click with a mouse — toggles between the base level and the next one. If a barcode or QR is not well focused or does not read on the first try, try different zoom levels and move the phone or label closer or farther; digital zoom does not add resolution, so a high level may require zooming out or moving the code closer. The reading limit depends on the pixels the camera delivers to the crop; details and log in [docs/zoom-camara.md](docs/zoom-camara.md) and [docs/experimentos-zoom.md](docs/experimentos-zoom.md).
+
+**Camera settings**: in `/guarda` and `/guarda/paquetes`, the floating menu includes **Camera settings** to choose which video camera the three scanners use on this device and to enable or disable **experimental AI restoration**. Both preferences are stored in the browser. Restoration is disabled by default; when enabled, the reader downloads and runs the models when the capture is still blurry. While disabled, it reads only with the Code128 reader and image processing, and the page shows the notice. If the saved camera disappears, the app uses the automatic camera and warns about it. Details in [docs/configuracion-camara-en.md](docs/configuracion-camara-en.md).
+
+**Identity documents**: identification fields accept **national ID card** (default), **foreigner ID card**, and **passport**. For ID cards, the recommended and default option is **receive the document by its code**:
+
+- **Yellow ID card with holograms**: VIE reads the **PDF417** on the back with the camera or a 2D reader, extracts number, first and last names, and matches them with the package label or form names. If the name fields are empty, it fills them. The identification camera uses the same high-resolution, continuous-focus, and native or digital zoom (`1×` to `10×`) scanner as the QR and barcode readers; if the browser offers `BarcodeDetector`, it decodes QR and PDF417 with it; otherwise it analyzes the full frame with the included decoder (ZXing), applying the zoom crop. The parser tolerates present, collapsed, or missing NULs (in the latter case it recovers only the number). The field layout comes from open technical documentation (reverse engineering, not an official specification), and camera reading of a real PDF417 remains to be validated with physical documents.
+- **Digital ID card (polycarbonate) and foreigner ID card**: the QR is an encrypted code that VIE does not decrypt or validate against the Registraduría or Migración Colombia. It is captured and an **HMAC-SHA-256** is stored as a signature (evidence) without storing the raw content; then the number shown on the document is typed. The TD1/TD3 **MRZ area** is validated if it arrives as text (check digits), not by camera OCR.
+- **Passport**: the number is typed and a **supporting photo** of the data page is taken. The **NFC** chip of the electronic passport (ICAO 9303) cannot be read from a web browser: Web NFC only handles NDEF and ISO-DEP access is not available; the interface says so when Passport is selected.
+- **Supporting photo**: if the document has no readable code, the photo is required; with a scanned code it is optional. The server validates and re-encodes the JPEG without EXIF/GPS, stores it encrypted in the separate `document_evidence_photos` table for 12 months, and shows it only to guard and administration; the resident does not see it. Manual entry for an unregistered guest and claiming an unregistered package require a code or photo, not just the typed number.
+
+The **Type number** option remains available as an alternative, but without a code it requires the supporting photo, and a manual record cannot be closed with the number alone at the gate or when claiming an unregistered package. In a **resident's new visit**, the number is optional and stored as a manual reference (`id_metodo=manual`) without asking for a code or photo, because the resident normally does not have the visitor's physical document; later signature matching applies to evidence captured at the gate, administration, or package claims. Document type, method (`manual`, `pdf417`, `qr`, `mrz`), and code signature are stored as evidence in visits and in unregistered package delivery; tables and Excel show type and method. In a dispute, gate staff or administration can **re-check** the document against saved evidence: the server analyzes the received content (camera, USB 2D reader, or pasted text), compares the signature, and records every attempt in an append-only history (`package_document_checks`) with who, when, format, and whether it matched. The resident sees the outcome without the document number or signature. Open disputes from any date appear separately in `/guarda/paquetes`; hand-typed documents have no signature and cannot be matched. Details in [docs/documentos-identidad-en.md](docs/documentos-identidad-en.md) and verification in [docs/qa/identificacion-documentos-204/README.md](docs/qa/identificacion-documentos-204/README.md) and [docs/qa/verificacion-documento-208/README.md](docs/qa/verificacion-documento-208/README.md).
+
+**Generated code format**: in **My profile** (`/cuenta`), only community administration chooses whether the visit passes and package claims it generates come out as **Code128 barcode** (default) or **QR**; other roles always use barcode, and platform superadministration does not operate visits or packages. The barcode carries the short code with a unique timestamp; scanners accept both formats. The USB reader reads all barcodes and the camera remains available for QR and as a fallback. For packages, the barcode is a valid alternative for claiming, although it is not as secure as the signed QR and does not exonerate the guard in a dispute. Details in [docs/codigos-generados-en.md](docs/codigos-generados-en.md).
+
+**USB barcode reader**: in `/guarda` and `/guarda/paquetes`, a USB reader in keyboard mode (USB-KB) is the default method for reading barcodes. The reference reader is the **SAT LD101R PLUS 1D laser USB**, which by default sends the code as a keyboard and ends with Enter; the app's reader recognizes that burst (with Enter, Tab, or no suffix after `120 ms` of silence) and processes the reading even when focus is not in the code field. It works with USB or Bluetooth readers that emulate a keyboard; those using only USB-COM/serial or HID POS need to be configured in keyboard mode. In `/guarda` it reads visit passes (entry and exit, including passes generated as barcode instead of QR) and package claim codes. In `/guarda/paquetes`, the **Package tracking number / Delivery code** selector indicates where the next reading goes. If the camera is open, it stops when the reader sends a reading. The browser cannot enumerate a keyboard HID reader: the app treats it as the default method and does not show a "connected" status; the camera remains available as a fallback button. Details and verification in [docs/escaneo-barras.md](docs/escaneo-barras.md) and [docs/qa/lector-usb-202/README.md](docs/qa/lector-usb-202/README.md).
+
+**Mobile phone**: the visitor's phone is required when creating or editing an active visit and must be a WhatsApp-enabled mobile phone, because it is the pass channel. Historical visits without a phone number remain searchable and an active legacy visit can be completed when edited. A manual visit with an exit recorded or cancelled is frozen: neither gate nor administration can edit its data, to avoid altering history after the person left. In unregistered package records, the phone is also required to send the QR to the recipient. In profiles it is optional. Historical packages without a number remain claimable and are completed when edited. The phone is shown in tables, histories, and Excel, and remains as a contact for reminders. **Send by WhatsApp** is always available and uses the system share sheet: the saved number does not decide whether it appears.
+
+### Packages
+
+It is probably the most useful feature day to day: reception with photo, notice to the resident with claim QR, verified delivery, and confirmation. No notebooks or phone calls.
+
+The tracking number is read with the USB reader (default); if the camera is used, the scanner uses `BarcodeDetector` when the browser offers it and, if there is no reading, its own Code128 reader. The camera reader averages stable frames, searches first in the guide frame and then in the full frame, applies soft focus, `2×` or `4×` enlargement, and adaptive thresholding with subpixel edges, handles rotated labels, and requires row consensus before delivering the tracking number. When the capture is still blurry and experimental AI restoration is enabled, an in-browser 1D restorer recovers aligned bar profiles, passes them through a network trained with synthetic and real Code128 profiles, and only delivers text when it repeats in two different frames. If that restoration is disabled in **Camera settings**, the models are not downloaded and the network does not run; the reader still uses Code128 and image passes. In the three camera viewers (`/guarda` and `/guarda/paquetes`), an indicator above the frame shows image focus before the reader delivers the code: red with "Apunta al código" when it does not recognize a code in the frame, yellow with "Sostén, acerca o aleja" when the code is visible but still blurry or moving, and green with "Mantén quieto" when the bars are focused; the box also changes to dashed yellow or green. The indicator measures the frame image (horizontal bar transitions and vertical coherence), does not depend on a previous reading, and requires two consecutive rounds to change state, except when there is no code or no contrast, which returns to red in the same round. The three viewers share the same reader, image processing, zoom, and direct camera when the browser supports QR with `BarcodeDetector`; the pass and delivery viewers (`#reader` and `#reader-pkg`) use `html5-qrcode` as QR fallback. All read QR and barcodes. Details in [docs/escaneo-barras.md](docs/escaneo-barras.md) and [docs/restauracion-barras.md](docs/restauracion-barras.md). The versioned dataset of real and synthetic profiles and a public contrast sample, with manifest and validator, is in [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
+
+1. A package arrives. The **guard** starts at **Scan code**, the first card in `/guarda/paquetes`, with destination **Package tracking number**. Fire the **USB reader** at the **barcode** on the label (Code128, EAN-13, or QR), or type the **tracking number** and press **Continue**; it is optional. The card shows **Register package** and **Deliver package** without advancing on its own. While those actions are visible, **Continue** hides; it returns when editing or clearing the tracking number, or if the submit reports an error. When moving down to **Register package**, the card repeats the captured tracking number with a **Change** link; without a tracking number, it reminds you that you can register without a number or capture it above with **Capture tracking number**.
+   If the code exceeds 40 characters, the card warns and does not write a truncated tracking number.
+   To register, add the **photo** (compressed in the browser), assign the resident, and submit the form; the tracking number stays in the record. Without a tracking number, the guard goes directly to **Register package**.
+   To find the resident, search by first or last name; for destination, **tower and apartment together**: `T4 1005`, `4 1005`, `4-1005`, or `T4.1005`. Tower alone or apartment alone returns no results.
+2. The resident sees the notice in their app: photo, description, short code, and **QR or barcode to claim it**, according to the configured format.
+3. At the gate, the resident shows the QR or barcode. The guard chooses destination **Delivery code** and **views the photo**, finds the package, and presses **Mark delivered**. The USB reader reads the barcode directly; the camera reads QR and barcodes. On reading, the camera closes and focus moves to **Mark delivered** — or to the document field if the recipient is not registered. If the package does not appear, was already delivered, or the code is invalid, the scanner closes and the error stays visible; only a network or server failure (5xx) keeps the camera open to retry. If **Deliver package** is chosen on the tracking-number card, the app finds the package and leaves focus on **Mark delivered** — or on the unregistered recipient's document. If the tracking number does not exist or the package was already delivered, it shows the error on the same card and offers **Register this package** with the tracking number loaded. If delivery was made **by scanning the signed claim**, it is recorded as **QR-verified** (`metodo_entrega`): in a dispute it exonerates the guard, and the guard cannot generate that QR; only the resident and administration issue it. See [docs/entrega-qr-en.md](docs/entrega-qr-en.md).
+4. The resident **confirms receipt** or marks "I did not receive it"; in that case the package enters dispute for administration. Open disputes, whether from today or previous days, are listed in **Open disputes** in `/guarda/paquetes`; guard and administration can compare the document with saved evidence and resolve the dispute.
+5. If the resident does not confirm within **30 days**, the package **auto-confirms**. Their app shows a **real-time reminder** with the remaining days, which can be closed. The complete rule is in [docs/paquetes-confirmacion-en.md](docs/paquetes-confirmacion-en.md). Administration inspects pending items from the dashboard and history.
+6. Photos of delivered packages are **deleted automatically 30 days after** delivery; pending package photos are kept until delivered. **Delivered, confirmed, or cancelled package records are purged after 12 months**, just like visits.
+
+**Photos inside the app.** The My residence thumbnail, "View image" at the gate and in history, the claim photo, and the preview before registering enlarge in the same viewer. It closes with ✕, Escape, or clicking the background; focus returns to the link or button that opened it and no new tab is opened.
+
+**Delivery method.** The signed QR of a package **from a registered resident** is **secure delivery**: it is recorded as `qr` and, in a dispute, exonerates the guard. Other methods allow delivery but are alternatives and do not exonerate the same way:
+
+| Method | How it is recorded | What it implies |
+|---|---|---|
+| Signed QR of a registered resident | `qr` | Secure delivery; exonerates the guard |
+| Short code | Alternative · code | Does not prove the resident presented their QR |
+| Unregistered search by code, name, destination, tracking number, phone, or description, and document | `busqueda` | The document (CC, CE, or passport) is required; the QR only identifies the package |
+| QR of a manually registered package | Alternative | Does not exonerate the same way |
+
+Gate, history, and resident view show the method next to the status with chips **Entrega segura · QR**, **Alternativa · código**, **Alternativa · búsqueda**, and **Sin método registrado** (deliveries before method recording). Excel export uses the same terms in the **Method** column.
+
+When delivery is not the QR of a registered resident, the app asks for explicit confirmation in the **Delivery without QR** dialog: "No acepto" receives initial focus, cancelling with Escape or clicking outside sends nothing, and only **Acepto la entrega** records the alternative method. The QR of an unregistered recipient opens the same dialog with a warning that it is an alternative and does not exonerate. The QR of a registered resident keeps simple confirmation.
+
+#### Packages for an unregistered recipient
+
+When a package arrives by courier for a person without an account — most likely a new resident — the guard checks **"The recipient is NOT registered"**:
+
+1. Type the **recipient name** (first and last names separately), their **mobile phone** (required, WhatsApp-enabled), the **tower and apartment** — required, they appear on the label — and take the **photo**. No ID card is requested at registration: the courier brought the package.
+2. The package is **created with a claim QR and short code**. Send the QR and text to the recipient by WhatsApp; the image carries the printed code. You can also resend it with **View QR** from the pending list.
+3. When claiming, the person presents **their QR and identity document**. The guard scans the package QR or code, or finds it in **Deliver package** by **short code** (primary search), recipient name, tower and apartment, tracking number, mobile phone, or description; each result shows the code, name, destination, and other package details. Then the guard checks the name against the document, **receives the document by its code** (PDF417 from the yellow ID card or QR from the digital or foreigner ID card as a signature), or **types the number** as an alternative, and confirms in **Delivery without QR**. That QR is an alternative: it does not exonerate the guard.
+4. Administration receives the **alert** for "packages without a resident" on the dashboard, registers the resident in "New account", and presses **Assign to resident**. The package gets an owner and the resident sees it in their app.
+5. If it is never assigned, the package is delivered with the document and stays in history.
+6. The photo is deleted 30 days after delivery; the document number and the scanned code signature remain in the record as evidence.
+
+The **recipient's mobile phone** is required to register and edit the package while it remains at the gate; it must be a WhatsApp-enabled mobile phone (the API rejects landlines, numbers without a country code, and invalid formats). Historical packages without a phone number **remain claimable** and the number can be completed when editing.
+
+If the app fails, the guard records by hand or returns to the usual method: call and write it down.
+
+### Pool
+
+The pool role records entries and exits for **adult residents**, **children** — always with their companion; they never enter or leave alone — and multiple minors per adult, with first and last names. **Guests** are linked to a sponsor resident and can also bring children. The page shows the "at the pool" list with search, and administration supervises everything in History. Complete rule in [docs/piscina-en.md](docs/piscina-en.md).
+
+### Support
+
+Any authenticated account opens `/soporte` and sends a report of type **error**, **suggestion**, or **other**, with title, description, and up to 4 images or videos. The app completes the context — community, role, user, screen, browser, deployed version, and date — and creates an issue `[Soporte] <title>` in `efsierraa/VIE`. Attachments are uploaded as assets of the `feedback-media` release.
+
+The issue and its attachments are **public**: the form requires a consent checkbox and the description is published with `@` mentions neutralized. Attachments are stored outside `app/static`, with a random name, and downloading them requires an administration session for the same community.
+
+Without `VIE_GITHUB_TOKEN`, the report remains **pending**; if creating the issue fails it becomes **error**. In both cases it is kept, administration sees it in `/admin/soporte`, and retry is possible. A release or asset failure does not prevent the issue: it is created anyway with a note in the body. Complete guide, token permissions, and diagnostics in [docs/soporte-en.md](docs/soporte-en.md).
+
+### Invitations and automatic reminders
+
+Individual sign-ups — any role from `/admin/cuentas` and administrators from `/plataforma` — create an **inactive** account with at least one contact (email or WhatsApp-enabled mobile phone) and send an invitation to set the password. The invitation lasts **72 hours**, works only once, and is regenerated from the same account; while it is pending, a password cannot be assigned and the account cannot be activated manually. The administration CSV keeps its `clave` column and creates active accounts.
+
+The invitation tries **email** first; if it is missing, turned off, or fails, it tries **WhatsApp**. It never sends both if the first succeeded. The manual link is always shown once with **Copy link**, **Open WhatsApp**, and **Open email**; if the API is not configured or fails, the account is not rolled back and the link remains available.
+
+An `en_porteria` package notifies a resident with an account immediately and reminds them while it remains pending, with a three-day window between actual notices. If both channels are on and contacts exist, WhatsApp and email are sent on each notice; WhatsApp is the primary channel and a failure does not block the other. Third parties without accounts are not notified, nor is anyone notified on delivery, confirmation, or dispute. The message includes total, short code, tracking number, and description; never the photo.
+
+**Configuration.** The superadministrator configures the public HTTPS URL, SMTP, and Twilio in `/plataforma → Message integrations`, stores credentials encrypted with `VIE_CREDENTIALS_KEY`, and can test each connection. In `/admin`, each community administrator turns **email** and **WhatsApp** on or off for their community: email starts on and WhatsApp starts off. The email master switch is on when SMTP is configured; the WhatsApp master switch starts off. For invitation links, the effective URL follows this priority: the URL saved in the panel, Render's `RENDER_EXTERNAL_URL` if defined and valid, and the HTTPS origin of the current request. If there is no public HTTPS URL, automatic links are not sent and the manual link remains available; in local HTTP that manual link uses the browser origin.
+
+Each WhatsApp message is charged to the Twilio account and Meta may charge per conversation or template. In production the app always sends Meta-approved templates for invitations and package notices; if the template is missing, it does not open a connection to Twilio and uses the fallback. The sandbox allows free text only to numbers joined to the sandbox. Twilio also requires recipient consent.
+
+Package attempts are recorded in `notification_logs` with status `enviado`, `error`, or `seco`, and a unique key per package, channel, and Bogotá date prevents repeated notices the same day. Email is stored in lowercase; for WhatsApp, 10-digit Colombian numbers starting with 3 receive the `57` prefix, and landlines or numbers without a country code are skipped.
+
+The step-by-step guide — public URL, SMTP, Twilio, template variables, per-community activation, legacy credentials, and diagnostics — is in [docs/integraciones.md](docs/integraciones.md). Twilio costs, sandbox, production, and verification are in [docs/whatsapp-twilio.md](docs/whatsapp-twilio.md).
+
+Render's free plan blocks outbound SMTP ports `25`, `465`, and `587`: with it, email cannot connect to Gmail or another server, and invitations use the manual link. Gmail serves as free SMTP with two-step verification, an app password, and a limit of around 500 recipients per day. Requirements and alternatives in [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
+
+## Organizations and communities
+
+An installation — a VIE deployment running on a server — can serve several organizations, and each organization has one or more **communities**. The community is the data boundary.
+
+```mermaid
+flowchart TD
+  P[Superadministration] --> O[Organization]
+  O --> C1[Community]
+  O --> C2[Community]
+  C1 --> U[Accounts: admin, guard, resident, pool]
+  C1 --> D[Visits, packages, pool, and history]
+```
+
+### Glossary
+
+| Term | Definition |
+|---|---|
+| **Organization** | Whoever operates VIE. It can be a security company, a real estate company, or a community administration; it groups one or more communities. |
+| **Community** | The site managed in VIE and its data boundary: groups its towers or buildings and its gate. Each community has its own access code. |
+| **Tower / Building** | The internal label of a tower within the community, stored in the `tower` field. It is not the site or a data boundary. |
+| **Gate** | The access operation of a community: the guard validates entries, delivers packages, and serves residents. Each community has its own gate and its own accounts. |
+| **Security company** | A type of organization: the one providing security staff. It is not an entity or model role; guard accounts belong to the community, not the company. |
+| **Installation** | The VIE deployment running on a server and serving one or more organizations. The "platform-wide" master switches apply to the whole installation. |
+| **Platform** | The superadministration of the installation: creates organizations, communities, and administrators, and does not see operational data. It is accessed with the reserved code `plataforma`. |
+
+An organization does not have to be a security company: it can also be a real estate company or the community administration. In the model, "security company" is not an entity or a role; it is only an example of who can operate an organization.
+
+- **Login**: community code + username. The same username can exist in two communities because it is unique **per community**. The code is entered once and the browser remembers it.
+- **Isolation**: visits, packages, pool, accounts, and history are filtered by community. A guard, admin, or system from another community receives 404 or 400, never someone else's data.
+- **Inactive community**: blocks login and open sessions for its users; data remains intact.
+- **Superadministration**: reserved code `plataforma`. It creates organizations, communities, and administrators, and does not see visits, packages, residents, or pool data.
+- **Multiple organizations**: an installation serves several organizations — a security company, a real estate company, or an administration — and the superadministrator creates and renames them from `/plataforma`; each keeps its communities and data.
+
+The first superadministrator is created from the console; everything else is done from `/plataforma`:
+
+```powershell
+.venv\Scripts\python seed_platform.py --usuario jefe --clave una-clave-segura --nombres "María" --apellidos "Pérez"
+```
+
+Sign in with code `plataforma` and that username. If the superadministrator loses the phone and backup codes, recovery is also from the console: `seed_platform.py --reset-2fa --usuario jefe`.
+
+### Account invitations
+
+From `/plataforma`, the superadministrator creates the organization, the community, and its first administrator with at least one contact (email or WhatsApp-enabled mobile phone). The account is created pending and the app tries to send the invitation automatically; it also shows the link once to copy it or open it in WhatsApp or email.
+
+Community administration creates the remaining accounts from **Accounts** with the same invitation flow: resident, guard, pool, or admin. The invitee opens the link, sets their password (8 to 72 bytes), becomes active, and signs in through normal login with the community code. The link is valid for **72 hours** and single use; **Resend invitation** or **New invitation** generates a new one and invalidates the previous one. Deactivating the account revokes the pending link. While the account is pending, "Password" cannot be used and it cannot be activated.
+
+The administration CSV still creates active accounts with its `clave` column.
+
+Existing data migrates automatically on startup to "Main organization / Main community", with code `principal`. Names and code are adjusted with the `VIE_DEFAULT_*` variables. Startup also requires community codes to be unique regardless of case: if an old database stores `Norte` and `norte`, the application does not start and the error names the codes that need to be corrected.
+
+## Stack
+
+| Layer | Technology |
+|---|---|
+| **Backend** | Python + FastAPI, SQLAlchemy, SQLite (development) / Postgres (production) |
+| **Frontend** | Jinja2 + custom CSS, no frameworks. Installable PWA on Android. Static assets with content hash, gzip, and a cache-first service worker for versioned URLs. Style follows the Zen of Python: rules in [AGENTS.md](AGENTS.md) |
+| **QR** | HMAC-signed (itsdangerous), single-use validated on the server |
+| **Tests** | pytest |
+
+## Run locally
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+
+# local secret (do not reuse this value in production)
+$env:VIE_SECRET = "dev-secret-local-cambia-esto"
+
+# create the platform superadministrator (the password is read from the environment)
+$env:VIE_SEED_CLAVE = "una-clave-segura"
+.venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
+
+# start the server
+.venv\Scripts\python -m uvicorn app.main:app --reload
+```
+
+Open `http://127.0.0.1:8000`.
+
+> The scanner camera only works on `https://` or `localhost`. To test from a phone, follow [Mobile demo](#mobile-demo).
+
+### Environment variables
+
+| Variable | Description | Default |
+|---|---|---|
+| `VIE_DATABASE_URL` | SQLAlchemy URL; required in production (Render or `VIE_ENV=production`) | `sqlite:///./vie.db` only locally |
+| `VIE_ENV` | `production` marks the environment as production even without `RENDER` | empty |
+| `VIE_SECRET` | Secret for signing QR codes and sessions | `dev-secret-change-me` (change it!) |
+| `VIE_CREDENTIALS_KEY` | Key for encrypting SMTP/Twilio credentials saved from the panel | empty |
+| `VIE_COOKIE_SECURE` | `1` for HTTPS-only cookies (production) | `0` |
+| `VIE_RETENTION_MONTHS` | Months before purging terminal visits and packages | `12` |
+| `VIE_ENFORCE_ADMIN_2FA` | `1` requires TOTP for admin and superadmin; `0` only for tests | `1` |
+| `VIE_DEFAULT_ORG_NAME` | Organization for migrated data | `Organización principal` |
+| `VIE_DEFAULT_CONJUNTO_NAME` | Community for migrated data | `Conjunto principal` |
+| `VIE_DEFAULT_CONJUNTO_CODE` | Login code for that community | `principal` |
+| `VIE_GITHUB_TOKEN` | Token for publishing support reports; without it they stay pending | empty |
+| `VIE_GITHUB_REPO` | Repository where support issues are created | `efsierraa/VIE` |
+| `VIE_FEEDBACK_DIR` | Local attachments folder, outside `app/static` | `data/feedback` |
+
+Messaging is configured from `/plataforma → Message integrations`. The `VIE_SMTP_*` and `VIE_WHATSAPP_*` variables are only imported once at startup if the database does not yet have credentials; the complete guide is in [docs/integraciones.md](docs/integraciones.md). On Render free plans, SMTP ports `25`, `465`, and `587` are blocked.
+
+## Mobile demo
+
+To test the scanner on a phone, the app must be served over HTTPS: the camera only works in a secure context. Locally, uvicorn uses a self-signed certificate issued for the LAN IP (`192.168.x.x`). The browser shows a non-private connection warning ("Connection is not secure", "La conexión no es privada") because the certificate was signed by your PC, not by a certificate authority the browser recognizes. **This is expected and not an app failure.**
+
+In production (Render), the certificate is issued by a public CA and the browser validates it without warning. The warning only exists in the local demo.
+
+### Remove the warning with mkcert
+
+[mkcert](https://github.com/FiloSottile/mkcert) creates a local CA, installs it on the PC, and issues a certificate for the IP. The phone must trust that same CA.
+
+With the phone and PC on the **same Wi-Fi network**:
+
+1. Install mkcert on the PC (`choco install mkcert` or the binary from [releases](https://github.com/FiloSottile/mkcert/releases)) and create the local CA:
+
+   ```powershell
+   mkcert -install
+   ```
+
+2. Issue the certificate for the PC IP. Change `192.168.1.50` to the one shown by `ipconfig` (IPv4 Address). The files go outside the repository, in your profile:
+
+   ```powershell
+   mkdir $env:USERPROFILE\certs -Force
+   mkcert -key-file $env:USERPROFILE\certs\192.168.1.50-key.pem `
+     -cert-file $env:USERPROFILE\certs\192.168.1.50.pem `
+     192.168.1.50
+   ```
+
+3. Copy the CA to the phone and install it as a trusted certificate. `mkcert -CAROOT` shows the folder; the file is `rootCA.pem`.
+   - **Android**: Settings → Security → Encryption and credentials → Install a certificate → CA certificate → choose `rootCA.pem`. The path varies by manufacturer.
+   - **iOS**: send `rootCA.pem` by AirDrop or Mail, install it in Settings → Downloaded Profile, then enable it in Settings → General → About → Certificate Trust Settings.
+
+4. Restart uvicorn with those files, listening on the network:
+
+   ```powershell
+   .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 `
+     --ssl-keyfile $env:USERPROFILE\certs\192.168.1.50-key.pem `
+     --ssl-certfile $env:USERPROFILE\certs\192.168.1.50.pem
+   ```
+
+5. Open `https://192.168.1.50:8000` on the phone. The warning disappears and the camera works.
+
+If the phone cannot load the page, check that it is on the same network (a guest network or VLAN may isolate it) and that the PC firewall allows port 8000. The certificate is valid for that IP: if the router changes the PC's IP, issue it again.
+
+### What not to do
+
+Do not disable TLS verification to remove the warning: neither `verify=False` in code, nor `curl -k`, nor browser flags like `--ignore-certificate-errors`, nor marking Chrome's permanent exception ("You have chosen to turn off security warnings for this site"). That weakens the connection and hides a real problem; the mkcert CA is the solution.
+
+`VIE_COOKIE_SECURE=1` stays set in the HTTPS demo: with that variable, session cookies only travel over HTTPS. Do not set it to `0` to get around the warning (the warning is from the certificate, not the cookie): the mkcert certificate allows using HTTPS without warning. In the HTTP flow of [Run locally](#run-locally), however, the variable is `0`: the browser does not send `Secure` cookies over HTTP and login fails.
+
+## Free deployment
+
+The repository includes [`render.yaml`](render.yaml): Render reads that file and creates the service on its own. The database runs on **Neon** (permanent free Postgres).
+
+### Step 1 — Database on Neon
+
+1. Create an account at [neon.tech](https://neon.tech) (free, no card).
+2. Create a project and copy the **connection string** (it looks like `postgresql://usuario:clave@ep-xxx.aws.neon.tech/neondb?sslmode=require`).
+
+### Step 2 — Create the service on Render
+
+1. Go to [dashboard.render.com](https://dashboard.render.com) with your GitHub account.
+2. **New + → Blueprint** → select the `efsierraa/VIE` repo.
+3. Render reads `render.yaml` and asks for `VIE_DATABASE_URL` → paste the Neon URL.
+4. **Apply** → first build (~2 min). HTTPS is included, so the guard's camera works. Render assigns a URL like `https://vie.onrender.com` and exposes `RENDER_EXTERNAL_URL`: the app uses it automatically as a fallback for invitation links even if you do not save a URL. If you want to confirm a URL or use a custom domain, save it in `/plataforma → Message integrations`; the saved URL has priority over Render's. `render.yaml` also generates `VIE_CREDENTIALS_KEY` to encrypt credentials you save from the panel.
+
+You can also use the button:
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)
+
+> **SMTP email on the free plan.** Render blocks outbound ports `25`, `465`, and `587` on free web services. `Test connection` and SMTP sends fail with `OSError: error de red` even if Gmail is configured correctly; invitations remain available as a manual link. For automatic email, upgrade the service to a paid Render plan (allows `465` and `587`) or integrate an HTTPS API provider, which is not implemented today. Gmail requirements and alternatives in [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
+
+### Step 3 — Create the superadministrator
+
+From your PC, pointing to the production database:
+
+```powershell
+$env:VIE_DATABASE_URL = "postgresql://...neon.tech/neondb?sslmode=require"
+$env:VIE_SEED_CLAVE = "una-clave-segura"
+.venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
+```
+
+Without `VIE_SEED_CLAVE`, the script asks for the password on the console. `--clave` still exists for automation, but leaves the password in the shell history and process list.
+
+Sign in with code `plataforma` and create the organization, community, and its first administrator by invitation from `/plataforma`. That administrator then signs in with the community code.
+
+> The seed migrates the schema (columns and indexes). Stop the service before running it against a database in use.
+
+## Import users from CSV
+
+Administration → "Import users from CSV". There is an example file ready to copy in the app itself: `/static/ejemplo_usuarios.csv`.
+
+### Format
+
+The first row must be exactly the header, in this order:
+
+| Column | Required | Rules |
+|---|---|---|
+| `nombres` | Yes | First names |
+| `apellidos` | Yes | Last names |
+| `usuario` | Yes | snake_case: lowercase letters and digits, words separated by one underscore (`laura_restrepo`); 3 to 50; must not repeat within the community |
+| `clave` | Yes | Minimum 8 characters. The user can change it later in "Mi clave" |
+| `rol` | Yes | `residente`, `guarda`, `piscina`, or `admin` |
+| `torre` | Residents only | Tower number or letter (empty for guard, pool, and admin) |
+| `apartamento` | Residents only | E.g. `502` (empty for guard, pool, and admin) |
+| `celular` | No | WhatsApp for package notices: 7 to 15 digits; 10-digit Colombian numbers starting with 3 receive the `57` prefix |
+| `email` | No | Email for package notices. Only if `celular` comes before it. Stored in lowercase |
+
+Example with 8 columns, no email:
+
+```csv
+nombres,apellidos,usuario,clave,rol,torre,apartamento
+Camila,Rojas,camilar,clave123,residente,3,301
+Pedro,Gómez,pgomez,clave456,guarda,,
+Laura,Restrepo,lrestrepo,clave789,residente,5,1204
+Sofía,Marín,smarin,clave321,piscina,,
+```
+
+With email, the file adds `celular` and `email` after `apartamento`:
+
+```csv
+nombres,apellidos,usuario,clave,rol,torre,apartamento,celular,email
+Camila,Rojas,camilar,clave123,residente,3,301,300 123 4567,persona@correo.com
+Pedro,Gómez,pgomez,clave456,guarda,,,,
+```
+
+### Rules and tips
+
+- Spaces around values are tolerated, but it is cleaner not to add them.
+- The username is **snake_case**: lowercase letters and digits, words separated by a single underscore. Uppercase letters become lowercase; hyphens, dots, spaces, or consecutive underscores are rejected with the line number.
+- UTF-8 encoding. From Excel: "Save as → **CSV UTF-8 (comma delimited)**". Note: in Spanish Excel, do NOT use "CSV (semicolon delimited)" — the importer expects commas (it also accepts classic Windows CSV, cp1252 encoding).
+- Empty lines are ignored. `celular` and `email` are optional; if you use `email`, the `celular` column must come before it. Do not add more columns or change the order.
+- An invalid email rejects only that row; the rest of the file imports normally.
+- The CSV creates active accounts with the specified password. For new accounts one at a time, use **Create account** in `/admin/cuentas`: they stay pending until they accept their invitation.
+- A resident without tower and apartment is rejected; guard, pool, and admin leave them empty.
+- If a row fails (duplicate username, invalid role, short password, invalid email...), the rest still imports and errors are listed at the end with their line number.
+
+Done: sign in at `https://vie-XXXX.onrender.com` with the community code and the invited administrator (or create residents and guards by CSV), and configure message integrations in `/plataforma` whenever you want automatic sends.
+
+### Free service wake-up
+
+Render suspends the free service after 15 minutes without traffic and reactivates it on the next visit; the first startup takes around a minute. On startup, the app opens the HTTP port without waiting for migrations: database preparation runs in the background, `/health` and `/static` respond immediately, and other routes wait until the schema is ready (or return 503 with `Retry-After` if the wait exceeds 75 seconds). The Postgres connection has a 10-second timeout, each startup attempt is cut off at 60 seconds, and connection errors are retried every 5 seconds up to 12 attempts, so a suspended Neon does not leave startup hanging without opening the port. If attempts are exhausted, routes return 503 immediately and the log records `arranque_db_fallo`.
+
+If the service responds `503` with `x-render-routing: hibernate-wake-error`, Render could not wake the instance (for example, after exhausting the month's 750 free hours or due to a provider failure). Check the logs and service status in Render; this app behavior does not avoid free-plan suspension.
+
+## Security
+
+- Passwords with bcrypt (minimum 8), signed sessions with expiration, authorization by community, role, and owner.
+- Mandatory TOTP 2FA for administration and platform ([guide](docs/2fa-admin-en.md)); QR codes signed with HMAC (separate salt) and single-use.
+- Brute-force limiter, security headers (CSP, HSTS...), validated photos without EXIF.
+- Single-use invitations with hashed token and 72-hour expiration.
+- JSON logs, `/health`, 12-month retention for visits and packages, 30 days for package photos, and 12 months for encrypted document support photos, CI with pytest + pip-audit, and verified backups.
+
+**Static analysis.** CodeQL reviews `main` with [Code Scanning](https://github.com/efsierraa/VIE/security/code-scanning). After each merge, open alerts are reviewed: they are fixed or dismissed with the technical justification recorded in the alert. `codeql[...]` comments in code do not silence analysis.
+
+Full audit and SOC 2 / Law 1581 mapping in [auditoria_seguridad.md](auditoria_seguridad.md). How to report a vulnerability: [SECURITY.md](SECURITY.md).
+
+## Tests and CI
+
+```powershell
+.venv\Scripts\python -m pytest
+```
+
+Every push and every PR runs the full `pytest` suite against SQLite and PostgreSQL in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), plus `pip-audit`. Required checks are `tests` and `pip-audit`: a dependency update that breaks PostgreSQL or introduces a known vulnerability does not merge. Actions are pinned by SHA and Dependabot enables auto-merge on its PRs; merge waits for human approval and those checks.
+
+The workflow enabling that auto-merge, [`.github/workflows/dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml), uses `pull_request_target` because it needs the base repo's write token and does not execute PR code. Since December 2, 2026, GitHub blocks that event by default on public repositories; the repo allows it only for that file with an Actions policy (`Permitir pull_request_target en dependabot-auto-merge`) that does not live in Git. If it is missing, each run ends in `startup_failure`, with 0 jobs and no logs. To recreate it, and to see why `pull_request` and `workflow_run` were discarded, see [`docs/dependabot-auto-merge.md`](docs/dependabot-auto-merge.md).
+
+[OpenCodeReview](https://open-codereview.ai/) also reviews the diff of a PR and publishes findings as comments (`.github/workflows/ocr-review.yml`). The review is invoked with an explicit comment: opening or updating a PR does not trigger it by itself, because each run consumes model budget. Only a repository maintainer with `admin`, `maintain`, or `write` permission —or an agent or orchestrator authorized by them that comments with their account— invokes it by writing `/open-code-review` or `@open-code-review` on the PR. The maintainer preauthorizes their agents to do so after every PR opening, update, or push, without intervening in each round; the flow is automatic for their agents. The guardrail is that only a maintainer account can invoke it: the workflow checks permission with the GitHub API and ignores bots, comments outside a PR, and authors without maintainer permission. To enable it, configure in GitHub → *Settings → Secrets and variables → Actions*:
+
+| Type | Name | Value |
+|---|---|---|
+| Secret | `OCR_LLM_URL` | Model endpoint (for example, `https://api.openai.com/v1/chat/completions`) |
+| Secret | `OCR_LLM_AUTH_TOKEN` | Provider token |
+| Variable | `OCR_LLM_MODEL` | Model name |
+| Variable | `OCR_LLM_USE_ANTHROPIC` | `true` for Claude; `false` or empty for OpenAI-compatible |
+
+Without those credentials the OCR job is skipped with a warning and CI stays green. OpenCodeReview reviews the diff with a model; it does not run the app or replace tests. Details on triggering, permission verification, and the cost-control reason are in [`docs/revision-opencode-review.md`](docs/revision-opencode-review.md).
+
+If you use **OpenCode Go**, the endpoint is `https://opencode.ai/inference/go/openai/v1/chat/completions`, the model is `deepseek-v4.1-flash`, and `OCR_LLM_USE_ANTHROPIC=false`. Create a **service account key** in OpenCode Console for CI. The workflow already sends the `x-opencode-session` header that Go requires.
+
+## Contributing
+
+Anyone can open an issue or a PR; prior authorization is not needed. People without write permission work from a fork.
+
+The project follows these rules:
+
+- **Issue and PR**: every change starts from an issue. The PR links it with `Closes #N` and follows the [template](.github/PULL_REQUEST_TEMPLATE.md). Never push directly to `main`.
+- **Documentation in the same PR**: `README.md`, `docs/`, `.env.example`, and `/acerca` are updated when the change affects them. If they do not apply, the PR says so with the reason.
+- **Quality**: before asking for review, CI must pass and OpenCodeReview must have no pending findings (the maintainer's authorized agent invokes it with `/open-code-review` on the PR). After each merge, [Code Scanning](#security) alerts are reviewed and fixed or dismissed with justification.
+- **Frontend**: Jinja2 and vanilla JavaScript, no bundler or framework, with the Zen of Python as a style guide.
+- **Merge**: only the maintainer (`@efsierraa`) approves or merges PRs.
+
+The complete rules — documentation, PR stacks, review with three workers, and frontend — are in [AGENTS.md](AGENTS.md). Security issues do not go to a public issue: use [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE) — use it, adapt it, and improve it. Made with heart, for those who guard the door.

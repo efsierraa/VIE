@@ -1,17 +1,15 @@
-{#- Selector de rol del visitante con campo condicional para «Otro».
-    Los ids permiten que app.js sincronice el campo y lo rellene al editar. -#}
 {% macro campo_rol_visitante(id_rol, id_otro) -%}
-<label>Rol del visitante
+<label>{{ t('rol_visitante.etiqueta') }}
   <select id="{{ id_rol }}" name="visitor_role" data-rol-otro-campo="{{ id_otro }}-campo">
-    {% for valor, etiqueta in VISITOR_ROLE_OPTIONS %}
+    {% for valor, etiqueta in visitor_role_options() %}
     <option value="{{ valor }}"{% if valor == "visitante" %} selected{% endif %}>{{ etiqueta }}</option>
     {% endfor %}
   </select>
 </label>
 <div class="campo-rol-otro hidden" id="{{ id_otro }}-campo">
-  <label>Especifica el rol
-    <input id="{{ id_otro }}" name="visitor_role_otro" maxlength="60" autocomplete="off" placeholder="Ej: Entrenador personal, cerrajero, niñera" aria-describedby="{{ id_otro }}-ayuda" pattern=".*\S.*" title="Escribe el rol; no puede quedar solo con espacios." disabled>
+  <label>{{ t('rol_visitante.especifica') }}
+    <input id="{{ id_otro }}" name="visitor_role_otro" maxlength="60" autocomplete="off" placeholder="{{ t('rol_visitante.placeholder') }}" aria-describedby="{{ id_otro }}-ayuda" pattern=".*\S.*" title="{{ t('rol_visitante.title') }}" disabled>
   </label>
-  <span class="campo-ayuda" id="{{ id_otro }}-ayuda">Obligatorio cuando eliges Otro. Máximo 60 caracteres.</span>
+  <span class="campo-ayuda" id="{{ id_otro }}-ayuda">{{ t('rol_visitante.ayuda') }}</span>
 </div>
 {%- endmacro %}

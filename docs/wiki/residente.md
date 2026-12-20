@@ -1,3 +1,5 @@
+**Idioma / Language:** Español | [English](residente-en)
+
 # Residente
 
 La cuenta de residente entra por `/login` con el código del conjunto y su usuario. En `/residente` están la **Mi residencia**, **Nueva visita**, **Mis visitas**, **Mis paquetes** y los paquetes en portería.

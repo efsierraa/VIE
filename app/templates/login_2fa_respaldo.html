@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Guarda tus códigos — VIE{% endblock %}
+{% block title %}{{ t('respaldo.titulo_pagina') }}{% endblock %}
 {% block content %}
 <section class="card narrow">
-  <h1>Guarda tus códigos de respaldo</h1>
-  <p class="hint">Se muestran <strong>una sola vez</strong>. Guárdalos en un lugar seguro: cada uno sirve una vez si pierdes el teléfono.</p>
+  <h1>{{ t('respaldo.titulo') }}</h1>
+  <p class="hint">{{ t('respaldo.ayuda')|html_catalogo }}</p>
   <ul class="codigos">
     {% for c in codigos %}<li><code>{{ c }}</code></li>{% endfor %}
   </ul>
-  <p><a class="btn" href="/">Entrar a VIE</a></p>
+  <p><a class="btn" href="/">{{ t('respaldo.entrar') }}</a></p>
 </section>
 {% endblock %}

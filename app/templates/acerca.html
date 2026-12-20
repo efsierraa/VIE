@@ -1,69 +1,70 @@
 {% extends "base.html" %}
-{% block title %}Acerca de — VIE{% endblock %}
+{% block title %}{{ t('acerca.titulo_pagina') }}{% endblock %}
 {% block content %}
 <section class="card center acerca-hero">
   <div class="logo-acerca">VIE</div>
-  <p class="eslogan">Hecho con amor en <img class="bandera" src="/static/bandera-co.svg" alt="Colombia"></p>
-  <p class="hint">Vigilancia de Ingresos y Egresos — control de acceso para empresas de seguridad: la portería, las visitas y los paquetes de los conjuntos que administran.</p>
+  <p class="eslogan">{{ t('acerca.eslogan') }} <img class="bandera" src="/static/bandera-co.svg" alt="{{ t('base.colombia') }}"></p>
+  <p class="hint">{{ t('acerca.descripcion') }}</p>
 </section>
 
 <section class="card">
-  <h2>La historia</h2>
-  <p>VIE nació porque mi tío es <strong>guarda</strong>. Sé lo que es anotar de noche, bajo la lluvia, en una libreta que se acaba de mojar — y lo que es que nadie tenga herramientas dignas para un trabajo tan importante.</p>
-  <p>Con el tiempo dejó de ser una libreta con QR y pasó a ser una herramienta para <strong>empresas de seguridad</strong>: una organización, varios conjuntos, sus cuentas y su historial. La empresa administra la operación y las cuentas del personal; la administración y el consejo de cada conjunto conservan la supervisión de sus datos.</p>
+  <h2>{{ t('acerca.historia_titulo') }}</h2>
+  <p>{{ t('acerca.historia_1')|html_catalogo }}</p>
+  <p>{{ t('acerca.historia_2')|html_catalogo }}</p>
 </section>
 
 <section class="card">
-  <h2>Quién hace qué</h2>
+  <h2>{{ t('acerca.quien_titulo') }}</h2>
   <ul class="principios">
-    <li>🏢 <strong>Empresa de seguridad</strong>: administra las cuentas de su personal y opera la portería de los conjuntos que tiene a cargo.</li>
-    <li>🏘️ <strong>Administración y consejo</strong>: supervisan la operación y el historial del conjunto; los datos son del conjunto, no de un proveedor.</li>
-    <li>🛡️ <strong>Guarda</strong>: registra ingresos y entrega paquetes con QR, código o documento de identidad (cédula de ciudadanía, cédula de extranjería o pasaporte). Sin cuadernos ni llamadas para confirmar.</li>
-    <li>🏠 <strong>Residente</strong>: genera y comparte sus pases de visita; recibe y confirma sus paquetes.</li>
+    <li>{{ t('acerca.quien_empresa')|html_catalogo }}</li>
+    <li>{{ t('acerca.quien_admin')|html_catalogo }}</li>
+    <li>{{ t('acerca.quien_guarda')|html_catalogo }}</li>
+    <li>{{ t('acerca.quien_residente')|html_catalogo }}</li>
   </ul>
-  <p>Las cuentas nuevas se crean por invitación: administración o plataforma registra al menos un correo o un celular con WhatsApp, y la persona define su clave desde un enlace de un solo uso que vence en 72 horas. La invitación se intenta enviar por correo y, si no se puede, por WhatsApp; el enlace también queda disponible para enviarlo a mano. Cada administrador de conjunto decide qué canales usa su conjunto, y la superadministración de plataforma configura las credenciales de correo y WhatsApp y la URL pública de los enlaces. Si no se guarda una URL propia, la app usa como respaldo la URL HTTPS de Render (<code>RENDER_EXTERNAL_URL</code>) o el origen HTTPS de la petición actual; sin una URL HTTPS válida no se envían invitaciones automáticas.</p>
-  <p><strong>La entrega segura es el QR del residente registrado.</strong> Quien reclama el paquete lo presenta en portería y el guarda lo escanea. El paquete queda registrado como entrega por QR y, si después hay una disputa, esa evidencia exonera al celador.</p>
-  <p>El código, la búsqueda de un no registrado por código, nombre, destino, guía, celular o descripción y el QR de un paquete registrado manualmente también permiten entregar, pero son alternativas: no prueban que el residente presentó su QR y no exoneran en una disputa. Antes de registrar una entrega sin el QR del residente, la app pide al guarda una confirmación explícita.</p>
-  <p><strong>Documentos de identidad.</strong> En los campos que piden identificación se elige el tipo de documento: <strong>cédula de ciudadanía</strong> (predeterminado), <strong>cédula de extranjería</strong> o <strong>pasaporte</strong>. Para las cédulas, la opción recomendada es <strong>recibir el documento por su código</strong>: el código de la cédula amarilla se lee con la cámara o un lector 2D y completa número, nombres y apellidos; el QR de la cédula digital o de la cédula de extranjería se guarda como evidencia firmada y luego se escribe el número. La app no descifra ese QR ni lo valida con la Registraduría o Migración Colombia. El chip NFC del pasaporte no se puede leer desde un navegador web, así que el número del pasaporte se digita y se acompaña con una foto de soporte de la página de datos. Si el documento no tiene código legible, la foto de soporte es obligatoria; con código escaneado es opcional. La foto se guarda cifrada, se conserva 12 meses y solo la pueden ver guarda y administración; el residente no la ve. El tipo de documento, el método y la firma del código escaneado o de la foto normalizada quedan guardados como evidencia en las visitas y en la entrega de paquetes de no registrados; el ingreso manual que registra portería y el reclamo de un paquete de no registrado exigen código o foto, no solo el número digitado; en las visitas generadas por el residente el número se guarda como referencia manual sin exigir código ni foto, porque normalmente solo dispone del número; el cotejo posterior con firma aplica a las evidencias capturadas en portería, administración o el reclamo de paquetes. Ante una disputa, portería o administración pueden cotejar de nuevo el documento con esa evidencia: el servidor analiza el contenido recibido, compara la firma y registra cada cotejo con quién, cuándo, formato y si coincidió; el residente ve el resultado sin el número ni la firma. El cotejo no valida la identidad ni consulta a la Registraduría o Migración, y un documento digitado a mano no se puede cotejar porque no tiene firma de código.</p>
-  <p>En <strong>Mi perfil</strong>, solo la administración del conjunto puede elegir si los pases de visita y reclamos de paquete se generan como código de barras o como QR; el resto de los roles usa siempre código de barras, y la superadministración de plataforma no opera visitas ni paquetes. En <code>/guarda</code>, un lector USB de códigos de barras en modo teclado es el método predeterminado para leer pases de visita (incluidos los que se generan como código de barras en vez de QR) y códigos de reclamo de paquete; en <code>/guarda/paquetes</code> lee guías y códigos de entrega. El QR firmado del residente y las demás lecturas se hacen con la cámara, que procesa imágenes en el navegador. Los tres visores de cámara de <code>/guarda</code> y <code>/guarda/paquetes</code> comparten el mismo lector, el zoom y un semáforo sobre el marco de lectura que indica el foco de la imagen: rojo cuando no hay un código reconocible, amarillo cuando está borroso o movido y verde cuando está enfocado. Si la captura sigue borrosa y la restauración experimental con IA está activada, el lector de cámara descarga los modelos e intenta restaurar el perfil de barras por bandas candidatas, y exige que el texto se repita en dos cuadros. En <strong>Configuración de cámara</strong>, disponible en <code>/guarda</code> y <code>/guarda/paquetes</code>, se puede activar o desactivar esa restauración; está desactivada por defecto, así que la cámara usa solo procesamiento de imágenes hasta que se activa. El escaneo de QR no cambia. La preferencia es de este dispositivo y navegador, no de la cuenta, y se guarda al pulsar <strong>Guardar</strong>. En paquetes el código de barras es una alternativa válida para reclamar, aunque no es tan seguro como el QR firmado y no exonera al celador en una disputa.</p>
+  <p>{{ t('acerca.parrafo_invitaciones')|html_catalogo }}</p>
+  <p>{{ t('acerca.parrafo_entrega_segura')|html_catalogo }}</p>
+  <p>{{ t('acerca.parrafo_alternativas') }}</p>
+  <p>{{ t('acerca.parrafo_documentos')|html_catalogo }}</p>
+  <p>{{ t('acerca.parrafo_perfil')|html_catalogo }}</p>
+  <p>{{ t('acerca.parrafo_idiomas') }}</p>
 </section>
 
 <section class="card">
-  <h2>Principios</h2>
+  <h2>{{ t('acerca.principios_titulo') }}</h2>
   <ul class="principios">
-    <li>❤️ <strong>Hecha con el corazón</strong>: primero las personas, luego el código.</li>
-    <li>🆓 <strong>Gratis y libre para siempre</strong>: licencia MIT. Sin suscripciones, sin letra pequeña, sin proveedor que te ate.</li>
-    <li>🔓 <strong>Código abierto</strong>: cualquiera puede leerlo, auditarlo y mejorarlo.</li>
-    <li>🏠 <strong>Los datos son del conjunto</strong>: la empresa de seguridad los opera y la administración y el consejo los supervisan — aquí nadie ve ni vende nada.</li>
-    <li>🍃 <strong>Simple ante todo</strong>: si tu guarda la usa sin manual, hicimos bien nuestro trabajo.</li>
+    <li>{{ t('acerca.principio_corazon')|html_catalogo }}</li>
+    <li>{{ t('acerca.principio_gratis')|html_catalogo }}</li>
+    <li>{{ t('acerca.principio_abierto')|html_catalogo }}</li>
+    <li>{{ t('acerca.principio_datos')|html_catalogo }}</li>
+    <li>{{ t('acerca.principio_simple')|html_catalogo }}</li>
   </ul>
 </section>
 
 <section class="card">
-  <h2>Código abierto</h2>
-  <p>Todo el código vive en GitHub, a la vista de todos:</p>
+  <h2>{{ t('acerca.codigo_titulo') }}</h2>
+  <p>{{ t('acerca.codigo_texto') }}</p>
   <p><a class="github" href="https://github.com/efsierraa/VIE" target="_blank" rel="noopener">github.com/efsierraa/VIE</a></p>
-  <p>Clónalo, adáptalo, instálalo en tu conjunto. Sin pedir permiso y sin pagar licencias.</p>
+  <p>{{ t('acerca.codigo_clonar') }}</p>
 </section>
 
 <section class="card">
-  <h2>Soporte</h2>
-  <p>¿Algo no funciona o tienes una idea? {% if user %}<a href="/soporte">Envíalo desde Soporte</a>{% else %}Inicia sesión para enviarlo desde Soporte{% endif %}; el reporte incluye la pantalla, tu rol y la versión, y puedes adjuntar capturas o un video corto.</p>
-  {% if not user %}<p class="hint">El formulario está disponible al iniciar sesión.</p>{% endif %}
-  <p><strong>El reporte y sus adjuntos se publican en un issue público de GitHub.</strong> No adjuntes claves, documentos de identidad ni datos de terceros.</p>
+  <h2>{{ t('acerca.soporte_titulo') }}</h2>
+  <p>{% if user %}{{ t('acerca.soporte_bloque')|html_catalogo }}{% else %}{{ t('acerca.soporte_bloque_publico') }}{% endif %}</p>
+  {% if not user %}<p class="hint">{{ t('acerca.soporte_formulario') }}</p>{% endif %}
+  <p>{{ t('acerca.soporte_publico')|html_catalogo }}</p>
 </section>
 
 <section class="card">
-  <h2>Colaborar</h2>
-  <p>Este proyecto crece con la comunidad — <strong>toda ayuda se aprecia</strong>:</p>
+  <h2>{{ t('acerca.colaborar_titulo') }}</h2>
+  <p>{{ t('acerca.colaborar_texto')|html_catalogo }}</p>
   <ul class="principios">
-    <li>🐞 <strong>¿Encontraste un bug?</strong> Abre un <em>issue</em> en GitHub.</li>
-    <li>💡 <strong>¿Tienes una idea?</strong> Propónla — las funciones de VIE nacieron de la portería real.</li>
-    <li>🧑‍💻 <strong>¿Sabes programar?</strong> Los <em>pull requests</em> son bienvenidos.</li>
-    <li>🏘️ <strong>¿Conoces un conjunto residencial?</strong> Compártele el proyecto: la mejor contribución es que más guardas trabajen mejor.</li>
+    <li>{{ t('acerca.colaborar_bug')|html_catalogo }}</li>
+    <li>{{ t('acerca.colaborar_idea')|html_catalogo }}</li>
+    <li>{{ t('acerca.colaborar_programar')|html_catalogo }}</li>
+    <li>{{ t('acerca.colaborar_conjunto')|html_catalogo }}</li>
   </ul>
-  <p class="hint">Gracias por hacer de VIE algo de todos. <img class="bandera" src="/static/bandera-co.svg" alt="Colombia"></p>
+  <p class="hint">{{ t('acerca.gracias') }} <img class="bandera" src="/static/bandera-co.svg" alt="{{ t('base.colombia') }}"></p>
 </section>
 
-<p class="center"><button type="button" class="button" data-volver>Volver</button></p>
+<p class="center"><button type="button" class="button" data-volver>{{ t('comun.volver') }}</button></p>
 {% endblock %}
