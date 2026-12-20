@@ -98,6 +98,15 @@ revisar la propuesta y las capturas finales en móvil y escritorio. El coordinad
 los hallazgos y conserva la decisión de alcance; los workers no editan código sin
 coordinación.
 
+Todo cambio que afecte UX/UI —pantallas, diálogos, menús, formularios, flujos de
+interacción, textos visibles o accesibilidad— se documenta en la misma PR: actualiza
+`docs/`, `docs/wiki/` cuando sea relevante para usuarios, `README.md` y
+`app/templates/acerca.html` según aplique, con capturas o QA cuando corresponda. El
+cambio no se considera terminado sin su documentación. La regla de wiki exige que todo
+cambio de flujo, estado, requisito, pantalla o texto visible actualice `docs/wiki/` en
+la misma PR y que la wiki se sincronice desde `docs/wiki/`, nunca editando directo en
+GitHub.
+
 ## Estado de sesión
 
 `ignored/estado-sesion.md` es el traspaso entre sesiones. Se actualiza cuando cambian

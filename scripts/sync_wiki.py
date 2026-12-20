@@ -137,15 +137,23 @@ def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
         return entorno
     fd, ruta = tempfile.mkstemp(prefix="askpass-", suffix=".sh", dir=tmp)
     askpass = Path(ruta)
-    with os.fdopen(fd, "w", encoding="utf-8") as archivo:
-        archivo.write(
-            "#!/bin/sh\n"
-            'case "$1" in\n'
-            "  Username*) printf '%s\\n' \"$VIE_WIKI_USER\" ;;\n"
-            f"  *) printf '%s\\n' \"${ASKPASS_TOKEN_VAR}\" ;;\n"
-            "esac\n"
-        )
-    askpass.chmod(0o700)
+    try:
+        askpass.chmod(0o700)
+        with os.fdopen(fd, "w", encoding="utf-8") as archivo:
+            archivo.write(
+                "#!/bin/sh\n"
+                'case "$1" in\n'
+                "  Username*) printf '%s\\n' \"$VIE_WIKI_USER\" ;;\n"
+                f"  *) printf '%s\\n' \"${ASKPASS_TOKEN_VAR}\" ;;\n"
+                "esac\n"
+            )
+    except OSError:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        askpass.unlink(missing_ok=True)
+        raise
     try:
         count = int(entorno.get("GIT_CONFIG_COUNT", "0"))
     except ValueError:

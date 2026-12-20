@@ -76,6 +76,9 @@ def test_readme_enlaza_a_la_wiki_y_a_la_regla():
     assert "docs/wiki/" in agents
     assert "scripts/sync_wiki.py" in agents
     assert "docs/wiki-publicacion.md" in agents
+    assert "UX/UI" in agents
+    publicacion = (ROOT / "docs" / "wiki-publicacion.md").read_text(encoding="utf-8")
+    assert "UX/UI" in publicacion
 
 
 def test_workflow_wiki_publica_al_cambiar_docs_wiki():
