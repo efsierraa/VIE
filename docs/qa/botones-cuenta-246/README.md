@@ -86,6 +86,6 @@ español e inglés.
 
 ## Verificación
 
-- `python -m pytest -q`: 662 pruebas en verde, 2 avisos de dependencias.
+- `python -m pytest -q`: 718 pruebas en verde, 3 avisos.
 - `node --check` sobre los JavaScript de `app/static/js/` y `app/static/app.js`:
   sin errores (no se modificó JavaScript en este cambio).
