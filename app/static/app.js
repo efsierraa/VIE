@@ -15,7 +15,7 @@ async function leerJson(r) {
 }
 
 // Misma frase cuando falla la red, para que el copy no se separe entre páginas.
-const AVISO_SIN_CONEXION = "Revisa tu conexión e inténtalo de nuevo.";
+const AVISO_SIN_CONEXION = window.tSeguro("app.sin_conexion");
 
 // Contexto breve para los confirm de disputas: una línea, sin controles ni
 // saltos. Solo se muestra con textContent/confirm, nunca se inserta como HTML;
@@ -54,7 +54,8 @@ function formatearFechaHora(iso) {
   const fecha = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(texto) ? texto : texto + "Z");
   if (Number.isNaN(fecha.getTime())) return "";
   try {
-    return new Intl.DateTimeFormat("es-CO", {
+    const idiomaDocumento = (document.documentElement && document.documentElement.lang) || window.VIE_IDIOMA || "es";
+    return new Intl.DateTimeFormat(String(idiomaDocumento).toLowerCase().startsWith("en") ? "en-US" : "es-CO", {
       day: "2-digit",
       month: "2-digit",
       hour: "2-digit",
@@ -407,7 +408,7 @@ if (visorImagen && visorImagenImg) {
     e.preventDefault();
     disparadorImagen = disparador;
     visorImagenImg.src = origen;
-    visorImagenImg.alt = disparador.dataset.imagenAlt || "Imagen ampliada";
+    visorImagenImg.alt = disparador.dataset.imagenAlt || window.t("base.imagen_ampliada");
     if (!visorImagen.open) visorImagen.showModal();
     if (cerrarVisorImagen) cerrarVisorImagen.focus();
   });
@@ -416,7 +417,7 @@ if (visorImagen && visorImagenImg) {
   visorImagenImg.addEventListener("error", () => {
     if (!visorImagen.open) return;
     visorImagen.close();
-    alert("No se pudo cargar la imagen. Puede que ya no esté disponible.");
+    alert(window.t("app.imagen_no_carga"));
   });
   // El fondo del diálogo cierra; el marco y la foto no.
   visorImagen.addEventListener("click", (e) => { if (e.target === visorImagen) visorImagen.close(); });
@@ -452,6 +453,24 @@ function dataUriToFile(dataUri, filename) {
   return new File([bytes], filename, {type: mime});
 }
 
+// Texto del pase de visita para WhatsApp. Los separadores viven aquí, no en
+// las traducciones, para que cambiar el copy no rompa el formato.
+function lineaPase(valor) {
+  return String(valor || "").replace(/[\r\n]+/g, " ").trim();
+}
+
+function textoPaseVisita(v, {codigo = "", pie = ""} = {}) {
+  const lineas = [
+    window.t("guarda.pase_ingreso_titulo"),
+    window.t("guarda.pase_visitante") + ": " + lineaPase(v.visitor_name),
+    window.t("guarda.pase_asunto") + ": " + lineaPase(v.subject),
+    window.t("guarda.pase_torre") + " " + lineaPase(v.tower) + " — " + window.t("guarda.pase_apto") + " " + lineaPase(v.apartment),
+  ];
+  if (codigo) lineas.push(window.t("guarda.pase_codigo") + ": " + codigo);
+  if (pie) lineas.push(pie);
+  return lineas.join("\n");
+}
+
 async function enviarPaseWhatsapp(qrDataUri, texto, nombreArchivo) {
   const archivo = dataUriToFile(qrDataUri, nombreArchivo);
   if (navigator.canShare && navigator.canShare({files: [archivo]})) {
@@ -468,7 +487,7 @@ async function enviarPaseWhatsapp(qrDataUri, texto, nombreArchivo) {
   enlace.download = nombreArchivo;
   enlace.click();
   try { await navigator.clipboard.writeText(texto); } catch (e) {}
-  alert("Este navegador no puede enviar imagen y texto juntas. Descargamos el QR (lleva el código y el destino impresos) y copiamos el texto: adjúntalos juntos en WhatsApp.");
+  alert(window.t("app.compartir_respaldo"));
 }
 
 document.querySelectorAll("input[type=password]").forEach(inp => {
@@ -480,14 +499,14 @@ document.querySelectorAll("input[type=password]").forEach(inp => {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "pw-eye";
-  btn.title = "Mostrar clave";
-  btn.setAttribute("aria-label", "Mostrar clave");
+  btn.title = window.t("app.mostrar_clave");
+  btn.setAttribute("aria-label", window.t("app.mostrar_clave"));
   btn.innerHTML = OJO_TACHADO; // oculta = ojo cerrado
   btn.addEventListener("click", () => {
     const oculta = inp.type === "password";
     inp.type = oculta ? "text" : "password";
     btn.innerHTML = oculta ? OJO : OJO_TACHADO; // visible = ojo abierto
-    const texto = oculta ? "Ocultar clave" : "Mostrar clave";
+    const texto = oculta ? window.t("app.ocultar_clave") : window.t("app.mostrar_clave");
     btn.title = texto;
     btn.setAttribute("aria-label", texto);
   });
@@ -498,4 +517,15 @@ document.querySelectorAll("input[type=password]").forEach(inp => {
 // Alterna el estilo ancho de los códigos de barras generados (los QR conservan su tamaño).
 function aplicarFormatoCodigoImg(img, formato) {
   if (img) img.classList.toggle("formato-barras", formato === "barras");
+}
+
+// Al cambiar el idioma, conserva la ruta y los filtros actuales. La plantilla
+// ya deja la ruta con query como respaldo sin JS; esta asignación es el único
+// punto que la actualiza al enviar y el backend vuelve a validar que sea local.
+const selectorIdioma = document.querySelector(".selector-idioma");
+if (selectorIdioma) {
+  selectorIdioma.addEventListener("submit", () => {
+    const siguiente = selectorIdioma.querySelector('input[name="siguiente"]');
+    if (siguiente) siguiente.value = location.pathname + location.search + location.hash;
+  });
 }

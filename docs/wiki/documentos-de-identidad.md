@@ -1,3 +1,5 @@
+**Idioma / Language:** Español | [English](documentos-de-identidad-en)
+
 # Documentos de identidad
 
 Los campos que piden identificación —ingreso manual y edición de visitas en `/guarda`, nueva visita en `/residente`, edición en `/admin/historial` y reclamo de un paquete de no registrado en `/guarda/paquetes`— aceptan tres tipos de documento:

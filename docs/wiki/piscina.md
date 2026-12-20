@@ -1,3 +1,5 @@
+**Idioma / Language:** Español | [English](piscina-en)
+
 # Piscina
 
 La cuenta con rol `piscina` (o la administración) registra quién está dentro del área de piscina. La regla central: **un adulto residente entra solo; los niños nunca entran ni salen solos**, siempre ligados a su acompañante.

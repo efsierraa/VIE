@@ -1,0 +1,63 @@
+**Idioma / Language:** [Español](documentos-de-identidad) | English
+
+# Identity documents
+
+Fields that request identification — manual entry and visit editing in `/guarda`, new visit in `/residente`, editing in `/admin/historial`, and claiming an unregistered package in `/guarda/paquetes` — accept three document types:
+
+| Type | Code | Number | How it is received |
+|---|---|---|---|
+| National ID card (default) | `CC` | 3 to 10 digits. | From the **PDF417** on the yellow ID card or the **QR** on the digital ID card; if there is no readable code, supporting photo. |
+| Foreigner ID card | `CE` | 3 to 15 letters or digits. | From the **QR** on the foreigner ID card (stored as evidence), then type the number; if there is no code, supporting photo. |
+| Passport | `PAS` | 4 to 20 letters or digits. | The number is typed and a **supporting photo** of the data page is taken. The NFC chip is not read from a web browser. |
+
+If no type is sent, the API uses `CC`; historical records with an ID number are read as a national ID card.
+
+## Reception flow
+
+```mermaid
+flowchart TD
+  A[Identification field] --> B{Document type}
+  B -->|National or foreigner ID card| C[Scan code with camera or 2D reader]
+  B -->|Passport| D[Type number and take supporting photo]
+  C --> E{What code is it?}
+  E -->|PDF417 from yellow ID card| F[Reads number, first and last names; matches with label or form and fills empty names]
+  E -->|QR from digital or foreigner ID card| G[Stores HMAC signature of the code; asks to type the number]
+  E -->|MRZ area as text| H[Validates check digits and extracts number and names]
+  E -->|No readable code| I[Take mandatory supporting photo]
+  F --> J[Save]
+  G --> J
+  H --> J
+  D --> J
+  I --> J
+```
+
+## What VIE does with each code type
+
+- **PDF417 from the yellow ID card:** the camera or a 2D reader extracts number, first and last names, and date of birth. If the name fields are empty, it fills them; if they already have names, it checks them and shows "coinciden" or "NO coinciden". Reading a real PDF417 by camera is pending validation with physical documents.
+- **QR from the digital ID and foreigner ID card:** VIE **does not decrypt** the QR or validate it against the Registraduría or Migración Colombia. The server calculates an **HMAC-SHA-256** of the content, stores it as a signature or evidence, and does not store the raw content. Then the number shown on the document is typed.
+- **MRZ:** when it arrives as text, VIE validates the check digits and extracts number and names; the interface does not OCR the MRZ.
+- **Passport:** the NFC chip (ICAO 9303) cannot be read from a web browser; that is why the number is typed and a photo of the data page is taken.
+
+## Supporting photo
+
+- Chosen with the phone camera or a JPEG, PNG, or WebP file; it is compressed in the browser, the server validates it with Pillow, re-encodes it as JPEG, and removes EXIF/GPS.
+- It is **mandatory** when the document has no readable code; it is optional when a PDF417, QR, or MRZ was already scanned.
+- It is stored encrypted in the separate `document_evidence_photos` table for 12 months and is visible only to guard and administration; the resident cannot see it.
+
+## When the typed number is not enough
+
+- At the **gate** (manual entry) and in **claiming an unregistered package**, a hand-typed number is not sufficient evidence: a readable code or the supporting photo is required. "Receive with code" is the recommended and default option.
+- In a **resident's new visit**, the number is optional and stored as a manual reference (`id_metodo=manual`) without asking for a code or photo, because the resident normally does not have the visitor's physical document.
+- A hand-typed document has no signature and cannot be matched.
+
+## Later matching and disputes
+
+In a dispute, gate staff or administration can **re-check** the document of the person who claimed a package against the saved evidence:
+
+- The document can be received by camera, USB 2D reader, or pasted text; the server analyzes the content, compares the signature, and records each attempt in the append-only `package_document_checks` history with who, when, format, and whether it matched.
+- Because the QR does not carry the number in clear text, matching asks for the document number and the server compares it with the one recorded before declaring a match.
+- The supporting photo has no automatic code matching: a guard or administration person reviews it.
+- The resident sees the dispute outcome without the number or signature and cannot open the photo.
+- Matching does not validate identity or query the Registraduría or Migración Colombia; it only compares evidence with what was stored.
+
+Technical detail: [`docs/documentos-identidad-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad-en.md).

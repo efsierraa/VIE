@@ -1,5 +1,7 @@
 # Paquetes: confirmación de recepción
 
+[Español](paquetes-confirmacion.md) | [English](paquetes-confirmacion-en.md)
+
 Flujo de estados de un paquete: `en_porteria` → `entregado` → `confirmado`
 (o `disputa`, resuelta a dos partes, o `cancelado` en portería).
 

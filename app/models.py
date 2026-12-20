@@ -3,6 +3,7 @@ import re
 from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import relationship
 
+from app import i18n
 from app.contactos import MENSAJE_CELULAR_INVALIDO, MENSAJE_EMAIL_INVALIDO
 from app.database import Base
 from app.utils import utcnow
@@ -18,18 +19,15 @@ USUARIO_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
 
 
 MENSAJES_ERROR_USUARIO = {
-    "clave_corta": "La clave debe tener al menos 8 caracteres",
-    "nombres_obligatorios": "Nombres y apellidos son obligatorios",
-    "nombres_largos": "Nombres o apellidos demasiado largos",
-    "ubicacion_larga": "Torre o apartamento demasiado largos",
-    "rol_invalido": "Rol no válido",
-    "residente_ubicacion": "Un residente requiere torre y apartamento",
-    "username_longitud": "El usuario debe tener entre 3 y 50 caracteres",
-    "username_formato": (
-        "El usuario debe estar en snake_case: minúsculas y dígitos, "
-        "palabras separadas por un guion bajo (ej: admin_norte)"
-    ),
-    "username_duplicado": "El usuario ya existe en este conjunto",
+    "clave_corta": "error.usuario.clave_corta",
+    "nombres_obligatorios": "error.usuario.nombres_obligatorios",
+    "nombres_largos": "error.usuario.nombres_largos",
+    "ubicacion_larga": "error.usuario.ubicacion_larga",
+    "rol_invalido": "error.usuario.rol_invalido",
+    "residente_ubicacion": "error.usuario.residente_ubicacion",
+    "username_longitud": "error.usuario.username_longitud",
+    "username_formato": "error.usuario.username_formato",
+    "username_duplicado": "error.usuario.username_duplicado",
     "celular_invalido": MENSAJE_CELULAR_INVALIDO,
     "email_invalido": MENSAJE_EMAIL_INVALIDO,
 }
@@ -39,8 +37,10 @@ class UsuarioInvalido(ValueError):
     """Error de validación con un código estable para traducirlo en la API."""
 
     def __init__(self, codigo: str):
-        super().__init__(MENSAJES_ERROR_USUARIO.get(codigo, "Datos del usuario no válidos"))
+        clave = MENSAJES_ERROR_USUARIO.get(codigo, "error.usuario.generico")
+        super().__init__(clave)
         self.codigo = codigo
+        self.clave = clave
 
 
 def validar_usuario(valor: str) -> str:
@@ -64,25 +64,15 @@ VISITOR_ROLES = (
     "mascotas",
     "otro",
 )
-VISITOR_ROLE_LABELS = {
-    "visitante": "Visitante",
-    "familiar": "Amigo o familiar",
-    "domiciliario": "Domiciliario o mensajero",
-    "trabajador": "Trabajador o técnico",
-    "servicio": "Servicio doméstico",
-    "proveedor": "Proveedor",
-    "salud": "Salud o cuidador",
-    "mascotas": "Paseador de mascotas",
-    "otro": "Otro",
-}
 
 
 def etiqueta_rol_visitante(rol: str | None, otro: str | None = None) -> str:
     """Etiqueta legible del rol; «Otro» conserva el detalle escrito."""
-    etiqueta = VISITOR_ROLE_LABELS.get(rol or "", rol or "")
     if rol == "otro" and otro:
-        return f"Otro: {otro}"
-    return etiqueta
+        return i18n.t("visitante.rol.otro_detalle", texto=otro)
+    if rol in VISITOR_ROLES:
+        return i18n.t(f"visitante.rol.{rol}")
+    return rol or ""
 VISIT_STATUS = ("pendiente", "dentro", "finalizada", "cancelada")
 VALID_HOURS = (1, 2, 4, 8, 12, 24, 48, 168, 360, 720)  # hasta 30 días: visitas extendidas
 PACKAGE_STATUS = ("en_porteria", "entregado", "confirmado", "disputa", "cancelado")

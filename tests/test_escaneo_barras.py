@@ -952,15 +952,18 @@ def test_paginas_de_porteria_usan_el_mismo_semaforo_de_foco(client):
     porteria = open("app/static/js/porteria.js", encoding="utf-8").read()
     for texto in (
         "TEXTOS_INDICADOR_CAMARA",
-        "Apunta al código",
-        "Sostén, acerca o aleja",
-        "Mantén quieto",
+        'window.tSeguro("scanner.indicador_rojo")',
+        'window.tSeguro("scanner.indicador_amarillo")',
+        'window.tSeguro("scanner.indicador_verde")',
         "EscaneoBarras.crearLector",
         "lector.detectar()",
         "lector.liberar()",
         "actualizarIndicadorCamaraResultado",
     ):
         assert texto in porteria
+    catalogo = open("app/i18n/es.json", encoding="utf-8").read()
+    for texto in ("Apunta al código", "Sostén, acerca o aleja", "Mantén quieto"):
+        assert texto in catalogo
     guia = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
     assert "iniciarEscanerAmbos" in guia
 

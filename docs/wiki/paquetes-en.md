@@ -1,0 +1,88 @@
+**Idioma / Language:** [Español](paquetes) | English
+
+# Packages
+
+Package reception, notification, delivery, and confirmation module. The guard registers the package with a photo, the resident receives a claim code and confirms delivery, and administration supervises history and disputes.
+
+## Flow
+
+```mermaid
+flowchart TD
+  A[Package arrives] --> B[Guard scans tracking code or registers without it]
+  B --> C[Photo + registered resident]
+  B --> D[Recipient NOT registered: name, phone, tower and apt, photo]
+  C --> E[Package en_porteria with claim QR and short code]
+  D --> E
+  E --> F[Resident with account receives notice]
+  F --> G[Guard delivers: QR, code, or search with document]
+  G --> H[Package delivered]
+  H --> I{Resident confirms or disputes}
+  I -->|Confirms or 30 days pass| J[confirmado]
+  I -->|I did not receive it| K[disputa]
+  K -->|Resolved by gate and administration| J
+```
+
+## States
+
+| State | Meaning | Rules |
+|---|---|---|
+| `en_porteria` | The package is at the gate and not yet delivered. | It can be edited, assigned, or cancelled. Cancelling an erroneous record only applies from `en_porteria` and deletes the photo immediately. |
+| `entregado` | The guard marked delivery. | The resident must confirm or mark "I did not receive it". If they do neither within 30 days, it auto-confirms. The photo is deleted 30 days after delivery. |
+| `disputa` | The resident marked "I did not receive it". | Stops the auto-confirmation clock. Administration and gate staff review the evidence and resolve it; on resolution it returns to `confirmado`. |
+| `confirmado` | The resident confirmed receipt or the app auto-confirmed. | Final state; purged after 12 months. |
+| `cancelado` | Erroneous record cancelled at the gate. | Purged after 12 months. |
+
+## Reception at the gate
+
+In `/guarda/paquetes`, the **Scan code** card lets you read the **Package tracking number** with the USB reader or camera, or type the tracking number. The tracking number is optional; if the code exceeds 40 characters, the card warns and does not write a truncated number. After reading the tracking number, **Register package** and **Deliver package** appear; **Continue** hides while those actions are visible.
+
+1. **Register package:** add the photo (compressed in the browser), assign the resident, and submit the form. Resident search is by name or by **tower and apartment together** (`T4 1005`, `4 1005`, `4-1005`, `T4.1005`); tower alone or apartment alone returns no results. You can register the package without a tracking number as well.
+2. **Unregistered recipient:** check "The recipient is NOT registered" and complete first and last names, required mobile phone (WhatsApp-enabled), required tower and apartment, and photo. No document is requested at registration because the courier brings the package. The package is created with a claim QR code and short code.
+3. **Mobile phone:** required to register and edit a package while it remains at the gate; it must be a WhatsApp-enabled mobile phone. Historical packages without a phone number remain claimable and can be completed when edited.
+
+## Notices and reminders
+
+- When a package becomes `en_porteria` for a **resident with an account**, the app sends an immediate notice and reminders while it remains pending, with a three-day window between actual notices.
+- If the community has email and WhatsApp on and the resident has both contacts, both channels are tried; WhatsApp is primary and a failure does not block the other.
+- The notice includes the total number of packages, short codes, tracking numbers, and descriptions; never the photo.
+- Third parties without accounts are not notified, nor is anyone notified on delivery, confirmation, or dispute.
+- Attempts are recorded in `notification_logs` with status `enviado`, `error`, or `seco` and a unique key per package, channel, and Bogotá date to avoid repeated notices on the same day.
+
+## Delivery
+
+At the gate, the resident shows their QR or barcode, or the guard searches for the package.
+
+- In **Delivery code**, the USB reader reads barcodes and the camera reads QR codes and barcodes. **View photo** shows the package photo before delivery.
+- **Search package:** by short code (primary search), recipient name, tower and apartment, tracking number, mobile phone, or description. Each result shows code, name, destination, and other details.
+- **Mark delivered:** records the delivery and method. If the package does not appear, was already delivered, or the code is invalid, the scanner closes and the error stays visible; only a 5xx keeps the camera open to retry.
+- **Deliver package from the tracking number:** finds the package and leaves focus on **Mark delivered** or on the document if the recipient is not registered. If the tracking number does not exist or the package was already delivered, it shows the error in the same card and offers **Register this package** with the tracking number loaded.
+
+### Delivery methods and responsibility
+
+| Method | When | Effect in a dispute |
+|---|---|---|
+| `qr` | The signed QR of a **registered resident's** package was scanned. | **Secure delivery**: exonerates the guard and leaves a permanent record in edit control. |
+| `codigo` | The short code was typed or the package was found by tracking number. | Alternative: does not prove the resident presented their QR; does not exonerate. |
+| `busqueda` | Unregistered recipient found by code, name, destination, tracking number, phone, or description, or with their claim QR. | Alternative: requires the recipient's document; does not exonerate. |
+| `NULL` | Deliveries before the method was recorded. | No method recorded; no documented exoneration. |
+
+- The signed QR of a registered resident **keeps simple confirmation**. Any other route opens the **Delivery without QR** dialog (or **Delivery with unregistered QR**): **I do not accept** receives initial focus, Escape or clicking outside cancels without submitting, and only **I accept delivery** records the alternative method.
+- An altered token or a token from another package responds 400 and does not deliver. A delivered or cancelled package is rejected by its state. The QR carries a signed issue timestamp with a 5-minute margin; it does not expire with age while the package remains at the gate.
+- The QR of an unregistered recipient is accepted, but delivery is recorded as `busqueda` and requires a document.
+- The claim barcode is a valid alternative, but it does not carry the resident's signature and does not exonerate the guard.
+
+## Unregistered recipient and disputes
+
+When claiming an unregistered package, the person presents their QR and identity document. The guard checks the name against the document, receives it by code (PDF417 from the yellow ID card or QR from the digital ID or foreigner ID as a signature), or types the number as an alternative; without a readable code, the supporting photo is required. Delivery is recorded as `busqueda` and does not exonerate.
+
+- **Assignment:** administration receives the alert for packages without a resident on the dashboard, registers the resident in **New account**, and presses **Assign to resident**. The package gets an owner and the resident sees it in their app. A package can also be assigned after delivery.
+- **Open disputes:** disputes from any date appear in `/guarda/paquetes`. Guard and administration can **re-check** the document against the saved evidence; every attempt is recorded in `package_document_checks` with who, when, format, and whether it matched.
+- The document's supporting photo has no automatic code check: a guard or administration person reviews it. The resident sees the dispute outcome without the document number or signature.
+
+## Confirmation and retention
+
+- In `/residente`, **My packages** lets you confirm receipt or mark **I did not receive it**. While there are delivered packages pending confirmation, a reminder shows the remaining days; ✕ closes it only for the current load.
+- Administration sees **delivered without confirmation** on the dashboard and in `/admin/historial?tipo=paquetes&estado=entregado`, with "N days without confirmation (auto at 30)", and exports that filter to Excel.
+- Photos of delivered packages are deleted 30 days after delivery; photos of pending packages are kept until delivered. `entregado`, `confirmado`, or `cancelado` records are purged after 12 months.
+
+Technical details: [`docs/paquetes-confirmacion-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/paquetes-confirmacion-en.md), [`docs/entrega-qr-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/entrega-qr-en.md), and [`docs/documentos-identidad-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad-en.md).

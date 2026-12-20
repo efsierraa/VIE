@@ -1,28 +1,28 @@
 <dialog id="dialogo-config-camara" class="dialogo-camara" aria-labelledby="config-camara-titulo" aria-describedby="config-camara-ayuda">
   <form id="config-camara-form" class="form" aria-busy="false">
     <div class="dialogo-camara-cabecera">
-      <h2 id="config-camara-titulo">Configuración de cámara</h2>
-      <button type="button" class="cerrar-tarjeta" id="config-camara-cerrar" aria-label="Cerrar">✕</button>
+      <h2 id="config-camara-titulo">{{ t('config_camara.titulo') }}</h2>
+      <button type="button" class="cerrar-tarjeta" id="config-camara-cerrar" aria-label="{{ t('comun.cerrar') }}">✕</button>
     </div>
-    <p id="config-camara-ayuda" class="hint">Elige la cámara y la restauración que usan los visores de portería y paquetes en este dispositivo. El cambio de cámara se aplica la próxima vez que inicies la cámara; el de restauración, en el siguiente intento del lector.</p>
-    <label for="config-camara-select">Cámara para escanear</label>
+    <p id="config-camara-ayuda" class="hint">{{ t('config_camara.ayuda') }}</p>
+    <label for="config-camara-select">{{ t('config_camara.camara') }}</label>
     <select id="config-camara-select" name="camara" disabled aria-describedby="config-camara-ayuda">
-      <option value="">Automática (la que elija el navegador)</option>
+      <option value="">{{ t('config_camara.automatica') }}</option>
     </select>
     <p id="config-camara-estado" class="hint" role="status" aria-live="polite"></p>
     <p id="config-camara-aviso" class="alert" role="alert" hidden></p>
     <fieldset class="config-opcion-bloque">
-      <legend>Restauración de códigos borrosos</legend>
-      <div id="config-camara-restauracion-ayuda" class="hint">Actívala para que la inteligencia artificial (IA) descargue modelos al navegador e intente leer códigos borrosos. Desactivada, el lector usa solo procesamiento de imágenes.</div>
+      <legend>{{ t('config_camara.restauracion_legend') }}</legend>
+      <div id="config-camara-restauracion-ayuda" class="hint">{{ t('config_camara.restauracion_ayuda') }}</div>
       <label class="check" for="config-camara-restauracion-ia">
         <input type="checkbox" id="config-camara-restauracion-ia" name="restauracion_ia" disabled aria-describedby="config-camara-restauracion-ayuda">
-        Restauración experimental con IA
+        {{ t('config_camara.restauracion_ia') }}
       </label>
     </fieldset>
-    <button type="button" id="config-camara-permitir" class="secundario" hidden>Permitir cámara</button>
+    <button type="button" id="config-camara-permitir" class="secundario" hidden>{{ t('config_camara.permitir') }}</button>
     <div class="row dialogo-camara-acciones">
-      <button type="button" id="config-camara-cancelar" class="secundario">Cancelar</button>
-      <button type="submit" id="config-camara-guardar" disabled>Guardar</button>
+      <button type="button" id="config-camara-cancelar" class="secundario">{{ t('config_camara.cancelar') }}</button>
+      <button type="submit" id="config-camara-guardar" disabled>{{ t('config_camara.guardar') }}</button>
     </div>
   </form>
 </dialog>

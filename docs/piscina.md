@@ -1,5 +1,7 @@
 # Piscina: entradas y salidas con acompañante
 
+[Español](piscina.md) | [English](piscina-en.md)
+
 Rol `piscina` (guarda de piscina). Registra quién está dentro del área. Una
 regla sostiene el flujo: **un adulto residente entra solo; los niños nunca
 entran ni salen solos**, siempre ligados a su acompañante.

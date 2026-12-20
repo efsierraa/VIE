@@ -1,3 +1,5 @@
+**Idioma / Language:** Español | [English](cuentas-en)
+
 # Cuentas e invitaciones
 
 Las cuentas pertenecen a un conjunto y tienen uno de estos roles: `admin` (administración), `guarda`, `residente` o `piscina`. La superadministración de plataforma usa un código de acceso aparte (`plataforma`) y no es una cuenta de conjunto. Ver [Empresa de seguridad y plataforma](empresa-de-seguridad).

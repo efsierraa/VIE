@@ -1,85 +1,87 @@
 {% extends "base.html" %}
-{% block title %}Cuentas — Administración — VIE{% endblock %}
+{% block title %}{{ t('cuentas.titulo_pagina') }}{% endblock %}
 {% block content %}
-<h1>Cuentas</h1>
+<h1>{{ t('cuentas.titulo') }}</h1>
 
 <section class="card">
-  <h2>Nueva cuenta</h2>
+  <h2>{{ t('cuentas.nueva') }}</h2>
   <form id="user-form" class="form">
     <div class="row">
-      <label>Nombres <input name="nombres" required></label>
-      <label>Apellidos <input name="apellidos" required></label>
+      <label>{{ t('comun.nombres') }} <input name="nombres" required></label>
+      <label>{{ t('comun.apellidos') }} <input name="apellidos" required></label>
     </div>
     <div class="row">
-      <label>Usuario <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" title="snake_case: minúsculas y dígitos, palabras separadas por un guion bajo" autocapitalize="none" spellcheck="false" placeholder="Ej: residente_301"></label>
+      <label>{{ t('comun.usuario') }} <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" title="{{ t('cuentas.usuario_title') }}" autocapitalize="none" spellcheck="false" placeholder="{{ t('cuentas.usuario_placeholder') }}"></label>
     </div>
-    <label>Rol
+    <label>{{ t('comun.rol') }}
       <select name="role" id="role-select">
-        <option value="residente">Residente</option>
-        <option value="guarda">Guarda</option>
-        <option value="piscina">Guarda de piscina</option>
-        <option value="admin">Administración</option>
+        <option value="residente">{{ t('cuentas.rol_residente') }}</option>
+        <option value="guarda">{{ t('cuentas.rol_guarda') }}</option>
+        <option value="piscina">{{ t('cuentas.rol_piscina') }}</option>
+        <option value="admin">{{ t('cuentas.rol_admin') }}</option>
       </select>
     </label>
     <div class="row" id="apt-fields">
-      <label>Torre <input name="tower" placeholder="Ej: 1"></label>
-      <label>Apartamento <input name="apartment" placeholder="Ej: 502"></label>
+      <label>{{ t('comun.torre') }} <input name="tower" placeholder="{{ t('cuentas.torre_placeholder') }}"></label>
+      <label>{{ t('comun.apartamento') }} <input name="apartment" placeholder="{{ t('cuentas.apartamento_placeholder') }}"></label>
     </div>
     <div class="row">
-      <label>Celular (WhatsApp) <input name="celular" inputmode="tel" placeholder="Ej: 300 123 4567"></label>
-      <label>Correo electrónico <input name="email" type="email" autocomplete="email" placeholder="Ej: nombre@correo.com"></label>
+      <label>{{ t('comun.celular_whatsapp') }} <input name="celular" inputmode="tel" placeholder="{{ t('cuentas.celular_placeholder') }}"></label>
+      <label>{{ t('cuentas.correo') }} <input name="email" type="email" autocomplete="email" placeholder="{{ t('cuentas.correo_placeholder') }}"></label>
     </div>
-    <p class="hint">Indica al menos un correo o un celular móvil con WhatsApp. La cuenta queda inactiva hasta que la persona abra el enlace de invitación y defina su clave; el enlace vence en 72 horas y sirve una sola vez.</p>
-    <button type="submit">Crear cuenta</button>
+    <p class="hint">{{ t('cuentas.ayuda_contacto') }}</p>
+    <button type="submit">{{ t('cuentas.crear') }}</button>
   </form>
 </section>
 
 {% include "_invitacion_box.html" %}
 
 <details class="card">
-  <summary>Importar usuarios desde CSV</summary>
-  <p class="hint">Primera fila del archivo: <code class="bloque">nombres,<wbr>apellidos,<wbr>usuario,<wbr>clave,<wbr>rol,<wbr>torre,<wbr>apartamento</code> (puedes añadir una octava columna <code>celular</code> y una novena <code>email</code>, ambas opcionales; <code>email</code> va después de <code>celular</code>). El celular y el correo se usan para los avisos de paquetes. Roles: residente, guarda, piscina o admin. Un residente requiere torre y apartamento. Desde Excel: "Guardar como → CSV UTF-8 (delimitado por comas)". <a href="/static/ejemplo_usuarios.csv" download="ejemplo_usuarios.csv">Descargar ejemplo</a>.</p>
+  <summary>{{ t('cuentas.importar_summary') }}</summary>
+  <p class="hint">{{ t('cuentas.importar_ayuda')|html_catalogo }}</p>
   <form id="csv-form" class="form inline">
     <input type="file" id="csv-file" accept=".csv,text/csv" required>
-    <button type="submit">Importar</button>
+    <button type="submit">{{ t('cuentas.importar') }}</button>
   </form>
   <div id="csv-result" role="status" aria-live="polite"></div>
 </details>
 
 <section class="card" id="cuentas">
-  <h2>Cuentas</h2>
+  <h2>{{ t('cuentas.titulo') }}</h2>
   <p id="cuentas-aviso" class="alert ok" role="status" aria-live="polite" aria-atomic="true" hidden></p>
   <form method="get" action="/admin/cuentas" class="form filters filtros-historial">
     <div class="row">
-      <label>Buscar
-        <input name="q" value="{{ f_q }}" placeholder="Nombre, usuario, correo, celular o destino" autocomplete="off">
+      <label>{{ t('comun.buscar') }}
+        <input name="q" value="{{ f_q }}" placeholder="{{ t('cuentas.buscar_placeholder') }}" autocomplete="off">
       </label>
-      <label>Rol
+      <label>{{ t('comun.rol') }}
         <select name="rol">
-          <option value="">Todos</option>
-          {% for valor, etiqueta in (("admin", "Administración"), ("guarda", "Guarda"), ("piscina", "Guarda de piscina"), ("residente", "Residente")) %}
-          <option value="{{ valor }}" {% if f_rol == valor %}selected{% endif %}>{{ etiqueta }}</option>
+          <option value="">{{ t('cuentas.todos') }}</option>
+          {% for valor, clave in (("admin", "cuentas.rol_admin"), ("guarda", "cuentas.rol_guarda"), ("piscina", "cuentas.rol_piscina"), ("residente", "cuentas.rol_residente")) %}
+          <option value="{{ valor }}" {% if f_rol == valor %}selected{% endif %}>{{ t(clave) }}</option>
           {% endfor %}
         </select>
       </label>
-      <label>Estado
+      <label>{{ t('comun.estado') }}
         <select name="estado">
-          <option value="">Todas</option>
-          <option value="activa" {% if f_estado == "activa" %}selected{% endif %}>activa</option>
-          <option value="inactiva" {% if f_estado == "inactiva" %}selected{% endif %}>inactiva</option>
+          <option value="">{{ t('cuentas.todas') }}</option>
+          <option value="activa" {% if f_estado == "activa" %}selected{% endif %}>{{ t('estado.activa') }}</option>
+          <option value="inactiva" {% if f_estado == "inactiva" %}selected{% endif %}>{{ t('estado.inactiva') }}</option>
         </select>
       </label>
     </div>
     <div class="row">
-      <button type="submit">Buscar</button>
-      {% if f_q or f_rol or f_estado %}<a class="button secundario" href="/admin/cuentas">Limpiar</a>{% endif %}
+      <button type="submit">{{ t('comun.buscar') }}</button>
+      {% if f_q or f_rol or f_estado %}<a class="button secundario" href="/admin/cuentas">{{ t('comun.limpiar') }}</a>{% endif %}
     </div>
   </form>
-  <p class="hint">Cuentas de este conjunto (<code>{{ user.conjunto.code if user.conjunto else "sin conjunto" }}</code>): {{ total }} cuenta{{ "" if total == 1 else "s" }}{% if f_q or f_rol or f_estado %} (filtrado){% endif %} · página {{ pager_u.pagina }} · destino escribe torre y apto juntos: T4 1005, 4-1005</p>
+  {% set conjunto_codigo = user.conjunto.code if user.conjunto else t('cuentas.sin_conjunto_codigo') %}
+  {% set cuentas_texto = t('cuentas.cuenta_singular') if total == 1 else t('cuentas.cuenta_plural') %}
+  <p class="hint">{{ t('cuentas.resumen_conjunto', codigo=(conjunto_codigo|e), total=total, cuentas=(cuentas_texto|e), filtrado=((t('cuentas.filtrado')|e) if (f_q or f_rol or f_estado) else ''), pagina=pager_u.pagina)|html_catalogo }}</p>
   <div class="table-wrap">
   {% if users %}
   <table class="tabla-cuentas">
-    <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Torre · Apto</th><th>Contacto</th><th>Estado</th><th></th></tr></thead>
+    <thead><tr><th>{{ t('comun.usuario') }}</th><th>{{ t('comun.nombre') }}</th><th>{{ t('comun.rol') }}</th><th>{{ t('cuentas.torre_apto') }}</th><th>{{ t('cuentas.contacto') }}</th><th>{{ t('comun.estado') }}</th><th></th></tr></thead>
     <tbody>
     {% for u in users %}
     {% set inv = invitaciones.get(u.id) %}
@@ -94,30 +96,30 @@
         {% if u.email %}<div class="contacto-email">{{ u.email }}</div>{% endif %}
         {% set sin_contacto = not u.email and not celular_para_whatsapp(u.celular) %}
         {% if sin_contacto and not u.active %}
-        <span class="chip sin-canal" title="Sin correo ni celular válido para WhatsApp: no puede recibir la invitación ni avisos">Sin canal de invitación</span>
+        <span class="chip sin-canal" title="{{ t('cuentas.sin_canal_invitacion_title') }}">{{ t('cuentas.sin_canal_invitacion') }}</span>
         {% elif sin_contacto and u.role == "residente" %}
-        <span class="chip sin-canal" title="Sin correo ni celular para WhatsApp: no recibe avisos de paquetes">Sin canal de aviso</span>
+        <span class="chip sin-canal" title="{{ t('cuentas.sin_canal_aviso_title') }}">{{ t('cuentas.sin_canal_aviso') }}</span>
         {% endif %}
       </td>
       <td>
-        {% if u.active %}<span class="chip status-dentro">activa</span>
-        {% elif pendiente and inv.revoked_at %}<span class="chip status-cancelada">invitación revocada</span>
-        {% elif pendiente and inv.expires_at <= ahora %}<span class="chip pendiente">invitación vencida</span>
-        {% elif pendiente %}<span class="chip pendiente">pendiente de invitación</span>
-        {% else %}<span class="chip status-cancelada">inactiva</span>{% endif %}
+        {% if u.active %}<span class="chip status-dentro">{{ t('estado.activa') }}</span>
+        {% elif pendiente and inv.revoked_at %}<span class="chip status-cancelada">{{ t('cuentas.invitacion_revocada') }}</span>
+        {% elif pendiente and inv.expires_at <= ahora %}<span class="chip pendiente">{{ t('cuentas.invitacion_vencida') }}</span>
+        {% elif pendiente %}<span class="chip pendiente">{{ t('cuentas.pendiente_invitacion') }}</span>
+        {% else %}<span class="chip status-cancelada">{{ t('estado.inactiva') }}</span>{% endif %}
       </td>
       <td class="acciones-cuenta">
         <div class="acciones-cuenta-botones">
-          <button class="small" data-editar-cuenta="{{ u.id }}" data-usuario="{{ u.username }}" data-nombres="{{ u.nombres }}" data-apellidos="{{ u.apellidos }}" data-cel="{{ u.celular or '' }}" data-email="{{ u.email or '' }}" data-torre="{{ u.tower or '' }}" data-apto="{{ u.apartment or '' }}">Editar</button>
+          <button class="small" data-editar-cuenta="{{ u.id }}" data-usuario="{{ u.username }}" data-nombres="{{ u.nombres }}" data-apellidos="{{ u.apellidos }}" data-cel="{{ u.celular or '' }}" data-email="{{ u.email or '' }}" data-torre="{{ u.tower or '' }}" data-apto="{{ u.apartment or '' }}">{{ t('comun.editar') }}</button>
           {% if u.id != user.id %}
             {% if pendiente %}
-            <button class="small" data-reenviar-invitacion="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">Reenviar invitación</button>
+            <button class="small" data-reenviar-invitacion="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">{{ t('cuentas.reenviar_invitacion') }}</button>
             {% else %}
-            <button class="small" data-reset="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">Clave</button>
+            <button class="small" data-reset="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">{{ t('cuentas.clave') }}</button>
             <button class="small" data-2fa-reset="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">2FA</button>
-            <button class="small" data-toggle="{{ u.id }}">{{ "Desactivar" if u.active else "Activar" }}</button>
+            <button class="small" data-toggle="{{ u.id }}" data-activo="{{ '1' if u.active else '0' }}">{{ t('comun.desactivar') if u.active else t('comun.activar') }}</button>
             {% endif %}
-          <button class="small danger" data-eliminar="{{ u.id }}" data-usuario="{{ u.username }}">Eliminar</button>
+          <button class="small danger" data-eliminar="{{ u.id }}" data-usuario="{{ u.username }}">{{ t('cuentas.eliminar') }}</button>
           {% endif %}
         </div>
       </td>
@@ -126,37 +128,37 @@
     </tbody>
   </table>
   {% else %}
-  <p class="hint">Sin cuentas que coincidan con la búsqueda.</p>
+  <p class="hint">{{ t('cuentas.sin_coincidencias') }}</p>
   {% endif %}
   </div>
   {% if pager_u.anterior or pager_u.siguiente %}
   <p class="paginador">
-    {% if pager_u.anterior %}<a class="small" href="{{ pager_u.url_anterior }}">← Anterior</a>{% endif %}
-    <span>Página {{ pager_u.pagina }}</span>
-    {% if pager_u.siguiente %}<a class="small" href="{{ pager_u.url_siguiente }}">Siguiente →</a>{% endif %}
+    {% if pager_u.anterior %}<a class="small" href="{{ pager_u.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
+    <span>{{ t('comun.pagina', pagina=pager_u.pagina) }}</span>
+    {% if pager_u.siguiente %}<a class="small" href="{{ pager_u.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
   </p>
   {% endif %}
-  <p class="hint">Las cuentas nuevas quedan pendientes hasta aceptar su invitación; mientras tanto no se les puede asignar clave ni activar. "Reenviar invitación" genera un enlace nuevo e invalida el anterior. "Editar" corrige nombres, celular, correo y destino. En cuentas activas, "Clave" asigna una clave nueva y "2FA" reinicia el segundo factor (queda en el control de ediciones). El usuario y el rol no se editan. "Eliminar" borra la cuenta solo si no tiene historial (visitas, paquetes o ediciones); si lo tiene, desactívala.</p>
+  <p class="hint">{{ t('cuentas.ayuda_tabla') }}</p>
 </section>
 
 <section id="edit-cuenta-card" class="card hidden">
-  <button type="button" class="cerrar-tarjeta" data-cerrar="edit-cuenta-card" aria-label="Cerrar">✕</button>
-  <h2>Editar cuenta de <span id="edit-c-usuario"></span></h2>
+  <button type="button" class="cerrar-tarjeta" data-cerrar="edit-cuenta-card" aria-label="{{ t('comun.cerrar') }}">✕</button>
+  <h2>{{ t('cuentas.editar_titulo') }} <span id="edit-c-usuario"></span></h2>
   <form id="edit-cuenta-form" class="form">
     <div class="row">
-      <label>Nombres <input id="edit-c-nombres" required maxlength="80"></label>
-      <label>Apellidos <input id="edit-c-apellidos" required maxlength="80"></label>
+      <label>{{ t('comun.nombres') }} <input id="edit-c-nombres" required maxlength="80"></label>
+      <label>{{ t('comun.apellidos') }} <input id="edit-c-apellidos" required maxlength="80"></label>
     </div>
     <div class="row">
-      <label>Celular (opcional) <input id="edit-c-cel" maxlength="20" inputmode="tel"></label>
-      <label>Correo (opcional) <input id="edit-c-email" type="email" maxlength="120" autocomplete="email" placeholder="Ej: nombre@correo.com"></label>
+      <label>{{ t('cuentas.celular_opcional') }} <input id="edit-c-cel" maxlength="20" inputmode="tel"></label>
+      <label>{{ t('cuentas.correo_opcional') }} <input id="edit-c-email" type="email" maxlength="120" autocomplete="email" placeholder="{{ t('cuentas.correo_placeholder') }}"></label>
     </div>
     <div class="row">
-      <label>Torre <input id="edit-c-torre" maxlength="10"></label>
-      <label>Apartamento <input id="edit-c-apto" maxlength="10"></label>
+      <label>{{ t('comun.torre') }} <input id="edit-c-torre" maxlength="10"></label>
+      <label>{{ t('comun.apartamento') }} <input id="edit-c-apto" maxlength="10"></label>
     </div>
-    <p class="hint">Un residente requiere torre y apartamento. El celular y el correo son opcionales y se usan para los avisos de paquetes. Toda edición queda registrada en el control de ediciones.</p>
-    <button type="submit">Guardar cambios</button>
+    <p class="hint">{{ t('cuentas.ayuda_editar') }}</p>
+    <button type="submit">{{ t('comun.guardar_cambios') }}</button>
   </form>
 </section>
 {% endblock %}

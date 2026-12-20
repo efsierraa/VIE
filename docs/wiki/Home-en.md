@@ -1,0 +1,33 @@
+**Idioma / Language:** [Español](Home) | English
+
+# VIE — user documentation
+
+VIE is an app for residential community gates: visits with QR passes, packages with photos and claims, pool access, accounts, and support. This wiki explains how to use and operate the app, organized by role and by module.
+
+To install, develop, deploy, back up, or audit security, see the [repository README](https://github.com/efsierraa/VIE/blob/main/README.en.md) and the [`docs/`](https://github.com/efsierraa/VIE/tree/main/docs) folder. The boundary between this wiki and technical documentation is described in [what is published here](#what-is-published-here).
+
+## By role
+
+| Role | What it does | Page |
+|---|---|---|
+| **Guard** | Records visit entries and exits, delivers packages, and handles disputes at the gate. | [Guard](guarda-en) |
+| **Administration and board** | Manages accounts, supervises history, controls edits, reissues passes, and handles support. | [Administration](administracion-en) |
+| **Resident** | Creates visit passes, shares the code with the visitor, and confirms or disputes packages. | [Resident](residente-en) |
+| **Security company and platform** | Operates multiple communities: organizations, communities, accounts, and messaging settings. | [Security company](empresa-de-seguridad-en) |
+
+## By module
+
+| Module | What it covers | Page |
+|---|---|---|
+| **QR visits** | Single-use pass, entry and exit, active visits, editing, and automatic closure. | [Visits](visitas-en) |
+| **Packages** | Reception with photo, resident notification, secure QR delivery, disputes, and auto-confirmation. | [Packages](paquetes-en) |
+| **Pool** | Entry and exit for adults, children, and guests, with a mandatory companion. | [Pool](piscina-en) |
+| **Accounts and invitations** | Account creation, 72-hour invitations, passwords, 2FA, and role permissions. | [Accounts](cuentas-en) |
+| **Support** | Reports with screenshots or video that are published as GitHub issues. | [Support](soporte-en) |
+| **Identity documents** | National ID card, foreigner ID card, and passport by code or photo. | [Identity documents](documentos-de-identidad-en) |
+
+## What is published here
+
+- **In this wiki:** user and operating flows by role and module, states, requirements, visible messages, high-level operational settings, and business rules.
+- **Repository only:** development and architecture, deployment, environment variables, backups and restoration, security and auditing, QA evidence, experiments, and detailed provider configuration (SMTP, Twilio, GitHub token).
+- **Update rule:** source pages live in `docs/wiki/` in the repository and are published by a workflow when changes are merged into `main`. Changes are made by PR in the repository; editing a page directly on GitHub is overwritten on the next sync. Details in [wiki-publicacion.md](https://github.com/efsierraa/VIE/blob/main/docs/wiki-publicacion.md).

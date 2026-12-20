@@ -18,12 +18,22 @@
   ) {
     return;
   }
-  const ETIQUETAS_METODO = {
-    pdf417: "código de la cédula",
-    qr: "QR (evidencia)",
-    mrz: "franja del documento",
-    manual: "digitado a mano",
+  const CLAVES_METODO_FALLBACK = {
+    manual: "doc.metodo.manual",
+    pdf417: "doc.metodo.pdf417",
+    qr: "doc.metodo.qr",
+    mrz: "doc.metodo.mrz",
+    foto: "doc.metodo.foto",
   };
+
+  function etiquetaMetodo(metodo) {
+    if (window.Identificacion && typeof window.Identificacion.etiquetaMetodo === "function") {
+      const etiqueta = window.Identificacion.etiquetaMetodo(metodo);
+      if (etiqueta) return etiqueta;
+    }
+    const clave = CLAVES_METODO_FALLBACK[String(metodo || "").trim().toLowerCase()];
+    return clave ? window.tSeguro(clave) : (String(metodo || "").trim() || window.tSeguro("doc.metodo.no_reconocido"));
+  }
 
   let uuidActual = null;
   let uuidVerificado = null;
@@ -42,7 +52,7 @@
   function mensajeError(j) {
     if (j && typeof j.detail === "string") return j.detail;
     if (j && Array.isArray(j.detail) && j.detail.length && j.detail[0] && j.detail[0].msg) return j.detail[0].msg;
-    return "No se pudo verificar el documento";
+    return window.tSeguro("js.verif.error_generico");
   }
 
   function mostrarResultado(clase, texto) {
@@ -76,20 +86,20 @@
   }
 
   function etiquetaTipoCorta(tipo) {
-    if (tipo === "CE") return "C.E.";
-    if (tipo === "PAS") return "Pasaporte";
-    return "C.C.";
+    if (tipo === "CE") return window.tSeguro("doc.etiqueta.CE");
+    if (tipo === "PAS") return window.tSeguro("doc.etiqueta.PAS");
+    return window.tSeguro("doc.etiqueta.CC");
   }
 
   function textoResultado(j) {
     let texto = j.mensaje || (j.coincide
-      ? "El código escaneado coincide con la evidencia de la entrega."
-      : "El código escaneado NO coincide con la evidencia de la entrega.");
+      ? window.tSeguro("js.verif.coincide")
+      : window.tSeguro("js.verif.no_coincide"));
     if (!j.coincide && j.verificable !== false) {
       const partes = [];
       if (j.numero) partes.push(etiquetaTipoCorta(j.tipo) + " " + j.numero);
       if (j.nombre_completo) partes.push(j.nombre_completo);
-      if (partes.length) texto += " Documento presentado: " + partes.join(" · ") + ".";
+      if (partes.length) texto += window.tSeguro("js.verif.documento_presentado", {partes: partes.join(" · ")});
     }
     return texto;
   }
@@ -102,7 +112,7 @@
     if (!valor.trim()) {
       if (compararTexto) compararTexto.disabled = false;
       limpiarEstadoComponente();
-      mostrarResultado("error", "No se recibió el contenido del documento.");
+      mostrarResultado("error", window.tSeguro("js.verif.sin_contenido"));
       return;
     }
     const minimoLectura =
@@ -110,10 +120,10 @@
     if (valor.trim().length < minimoLectura) {
       if (compararTexto) compararTexto.disabled = false;
       limpiarEstadoComponente();
-      mostrarResultado("error", "La lectura es demasiado corta para un documento. Escanea o pega el código completo.");
+      mostrarResultado("error", window.tSeguro("js.verif.lectura_corta"));
       return;
     }
-    mostrarResultado("alerta", "Comparando con la evidencia…");
+    mostrarResultado("alerta", window.tSeguro("js.verif.comparando"));
     let r;
     let j;
     try {
@@ -129,7 +139,7 @@
       if (!dialogo.open || token !== tokenComparacion || uuid !== uuidActual) return;
       if (compararTexto) compararTexto.disabled = false;
       limpiarEstadoComponente();
-      mostrarResultado("error", "No se pudo cotejar el documento. Revisa tu conexión e inténtalo de nuevo.");
+      mostrarResultado("error", window.tSeguro("js.verif.no_cotejar_red"));
       return;
     }
     if (!dialogo.open || token !== tokenComparacion || uuid !== uuidActual) return;
@@ -140,9 +150,9 @@
       return;
     }
     if (j.verificable === false) {
-      mostrarResultado("alerta", j.mensaje || "Esta entrega no tiene firma de código para cotejar de nuevo.");
+      mostrarResultado("alerta", j.mensaje || window.tSeguro("js.verif.sin_firma"));
     } else if (j.requiere_numero) {
-      mostrarResultado("alerta", j.mensaje || "Escribe el número que aparece en el documento para completar el cotejo.");
+      mostrarResultado("alerta", j.mensaje || window.tSeguro("js.verif.requiere_numero"));
       const numero = contenedor.querySelector("[data-id-numero]");
       if (numero) numero.focus({ preventScroll: true });
     } else {
@@ -160,12 +170,12 @@
 
   function abrir(btn) {
     if (!window.Identificacion) {
-      alert("No se pudo cargar el escáner de documentos. Recarga la página e inténtalo de nuevo.");
+      alert(window.tSeguro("js.verif.no_cargar_escaner"));
       return;
     }
     const uuid = btn.dataset.verificarDocumento || "";
     if (!uuid) {
-      alert("No se pudo identificar el paquete para cotejar el documento.");
+      alert(window.tSeguro("js.verif.no_identificar"));
       return;
     }
     limpiar();
@@ -174,15 +184,15 @@
     seccionOrigen = btn.closest("section[id]") ? btn.closest("section[id]").id : "";
     uuidActual = uuid;
     tipoStored = (btn.dataset.tipo || "CC").toUpperCase();
-    const documento = normalizarTexto(btn.dataset.documento, 160) || "documento registrado";
+    const documento = normalizarTexto(btn.dataset.documento, 160) || window.tSeguro("js.verif.documento_registrado");
     const metodo = btn.dataset.metodo || "";
     const contexto = normalizarTexto(btn.dataset.contexto, 300);
     const detallesPegado = dialogo.querySelector(".verificar-texto");
     if (detallesPegado) detallesPegado.open = Boolean(metodo && metodo !== "manual" && metodo !== "foto");
+    const claveResumen = metodo ? "js.verif.resumen_con_metodo" : "js.verif.resumen";
+    const parametrosResumen = metodo ? {documento, metodo: etiquetaMetodo(metodo)} : {documento};
     resumen.textContent = (contexto ? contexto + ". " : "") +
-      "Evidencia de la entrega: " + documento +
-      (metodo ? " · " + (ETIQUETAS_METODO[metodo] || metodo) : "") +
-      ". Se compara el documento presentado con esa evidencia; no valida la identidad ni consulta a la Registraduría o Migración.";
+      window.tSeguro(claveResumen, parametrosResumen);
     if (!dialogo.open) dialogo.showModal();
     if (capturadorUsbCotejo) {
       capturadorUsbCotejo.reanudar();
@@ -195,12 +205,12 @@
         metodo: "verificar_metodo",
         firma: "verificar_firma",
       },
-      etiqueta: "Documento presentado para comparar",
+      etiqueta: window.tSeguro("js.verif.etiqueta"),
       obligatorio: true,
       conEscaneo: true,
       numeroId: "verificar-numero",
-      ayuda: "Escanea el documento de quien reclamó. La app analiza el código y lo compara con la evidencia guardada; puedes usar la cámara o un lector 2D con el foco en el campo Número leído.",
-      ayudaEscanear: "Escanear documento",
+      ayuda: window.tSeguro("js.verif.ayuda"),
+      ayudaEscanear: window.tSeguro("js.verif.ayuda_escanear"),
       modoVerificacion: true,
       conFoto: false,
       alCapturar: (captura) => {
@@ -209,20 +219,20 @@
           if (!dialogo.open) return;
           tokenComparacion += 1;
           if (compararTexto) compararTexto.disabled = false;
-          mostrarResultado("error", "No se pudo cotejar el documento. Revisa tu conexión e inténtalo de nuevo.");
+          mostrarResultado("error", window.tSeguro("js.verif.no_cotejar_red"));
         });
       },
       alIniciarCaptura: () => {
         if (!dialogo.open) return;
         tokenComparacion += 1;
         if (compararTexto) compararTexto.disabled = true;
-        mostrarResultado("alerta", "Analizando el documento presentado…");
+        mostrarResultado("alerta", window.tSeguro("js.verif.analizando"));
       },
       alErrorLectura: (mensaje) => {
         if (!dialogo.open) return;
         tokenComparacion += 1;
         if (compararTexto) compararTexto.disabled = false;
-        mostrarResultado("error", "Lectura del documento: " + (mensaje || "no se pudo leer el código. Inténtalo de nuevo."));
+        mostrarResultado("error", window.tSeguro("js.verif.lectura_error", {mensaje: mensaje || window.tSeguro("js.verif.no_leer_codigo")}));
       },
     });
     Identificacion.establecer(contenedor, { tipo: tipoStored, numero: "", metodo: "", firma: "" });

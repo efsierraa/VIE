@@ -6,9 +6,9 @@
   "use strict";
 
   const TIPOS = [
-    { valor: "CC", etiqueta: "Cédula de ciudadanía" },
-    { valor: "CE", etiqueta: "Cédula de extranjería" },
-    { valor: "PAS", etiqueta: "Pasaporte" },
+    { valor: "CC", etiqueta: window.tSeguro("doc.tipo.CC") },
+    { valor: "CE", etiqueta: window.tSeguro("doc.tipo.CE") },
+    { valor: "PAS", etiqueta: window.tSeguro("doc.tipo.PAS") },
   ];
   const CLAVE_CAMARA = "vie_camara_id";
   const URL_HTML5_QRCODE = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
@@ -18,62 +18,66 @@
   const INTERVALO_DOCUMENTO_MS = 160;
   const METODOS_CODIGO = new Set(["pdf417", "qr", "mrz"]);
   const ETIQUETAS_METODO = {
-    manual: "digitado a mano",
-    pdf417: "código de la cédula",
-    qr: "QR (evidencia)",
-    mrz: "franja del documento",
-    foto: "foto del documento",
+    manual: window.tSeguro("doc.metodo.manual"),
+    pdf417: window.tSeguro("doc.metodo.pdf417"),
+    qr: window.tSeguro("doc.metodo.qr"),
+    mrz: window.tSeguro("doc.metodo.mrz"),
+    foto: window.tSeguro("doc.metodo.foto"),
   };
-  const ETIQUETAS_TIPO_CORTAS = { CC: "C.C.", CE: "C.E.", PAS: "Pasaporte" };
+  const ETIQUETAS_TIPO_CORTAS = {
+    CC: window.tSeguro("doc.etiqueta.CC"),
+    CE: window.tSeguro("doc.etiqueta.CE"),
+    PAS: window.tSeguro("doc.etiqueta.PAS"),
+  };
 
   const TEXTOS = {
     CC: {
-      escanear: "Escanear código de la cédula",
-      ayudaCodigo: "Método recomendado. Escanea el reverso de la cédula: la cédula amarilla trae el número y los nombres; la cédula digital pide escribir el número y guarda el código como evidencia. Acerca la cámara al QR hasta que ocupe el marco; si no lee, usa «Tomar foto del documento» y digita el número.",
-      ayudaManual: "Escribe el número tal como aparece en la cédula. Si el documento no tiene código legible, toma una foto de soporte: el número solo no basta.",
-      pistaNumero: "Ej: 1020304050",
+      escanear: window.tSeguro("js.id.esc_documento"),
+      ayudaCodigo: window.tSeguro("js.id.ayuda_codigo_cc"),
+      ayudaManual: window.tSeguro("js.id.ayuda_manual_cc"),
+      pistaNumero: window.tSeguro("js.id.pista_cc"),
     },
     CE: {
-      escanear: "Escanear código de la cédula de extranjería",
-      ayudaCodigo: "Método recomendado. Escanea el código de la cédula de extranjería: se guarda como evidencia y luego escribe el número que aparece en el documento. Acerca la cámara al QR hasta que ocupe el marco; si no lee, usa «Tomar foto del documento» y digita el número.",
-      ayudaManual: "Escribe el número tal como aparece en la cédula de extranjería. Si el documento no tiene código legible, toma una foto de soporte: el número solo no basta.",
-      pistaNumero: "Ej: 1234567",
+      escanear: window.tSeguro("js.id.esc_ce"),
+      ayudaCodigo: window.tSeguro("js.id.ayuda_codigo_ce"),
+      ayudaManual: window.tSeguro("js.id.ayuda_manual_ce"),
+      pistaNumero: window.tSeguro("js.id.pista_ce"),
     },
     PAS: {
       escanear: "",
       ayudaCodigo: "",
-      ayudaManual: "El chip NFC del pasaporte no se puede leer desde el navegador. Toma una foto de la página de datos y escribe el número tal como aparece en el pasaporte.",
-      pistaNumero: "Ej: AB123456",
+      ayudaManual: window.tSeguro("js.id.ayuda_manual_pas"),
+      pistaNumero: window.tSeguro("js.id.pista_pas"),
     },
   };
 
   const TEXTOS_VERIFICACION = {
-    etiquetaNumero: "Número leído del documento",
-    pistaNumero: "Se llena al escanear",
-    pistaQr: "El QR no trae número en claro",
-    capturado: "Código capturado. Comparando con la evidencia…",
-    lecturaCorta: "La lectura es demasiado corta para un documento. Escanea o pega el código completo.",
-    qrLeido: "QR capturado. Escribe el número que aparece en el documento para cotejarlo con la evidencia.",
-    qrEscribiendo: "Número escrito. Cotejando con la evidencia…",
-    qrSinNumero: "Escribe el número que aparece en el documento para cotejar el QR.",
-    formatoInvalido: "El código leído no es un documento válido para cotejar.",
+    etiquetaNumero: window.tSeguro("js.id.ver_etiqueta_numero"),
+    pistaNumero: window.tSeguro("js.id.ver_pista_numero"),
+    pistaQr: window.tSeguro("js.id.ver_pista_qr"),
+    capturado: window.tSeguro("js.id.ver_capturado"),
+    lecturaCorta: window.tSeguro("js.id.ver_lectura_corta"),
+    qrLeido: window.tSeguro("js.id.ver_qr_leido"),
+    qrEscribiendo: window.tSeguro("js.id.ver_qr_escribiendo"),
+    qrSinNumero: window.tSeguro("js.id.ver_qr_sin_numero"),
+    formatoInvalido: window.tSeguro("js.id.ver_formato_invalido"),
   };
   const MIN_LECTURA_DOCUMENTO = 16;
   const TEXTOS_FOTO = {
-    sinCodigo: "Sin código legible: toma una foto del documento. Se guarda cifrada 12 meses y solo la ven guarda y administración.",
-    conCodigo: "Foto de soporte opcional: puedes tomarla como respaldo. Se guarda cifrada 12 meses y solo la ven guarda y administración.",
-    lista: "Foto de soporte lista para guardar. Se guardará cifrada 12 meses; solo la ven guarda y administración.",
-    pasaporte: "Toma una foto de la página de datos del pasaporte. El chip NFC no se lee en el navegador.",
-    faltante: "Falta evidencia: escanea el código del documento o toma una foto de soporte.",
-    errorTipo: "La foto debe ser JPEG, PNG o WEBP.",
-    errorGrande: "La foto es demasiado grande. Toma una foto más cercana o elige otra imagen.",
-    errorLeer: "No se pudo leer la imagen. Si tu cámara guarda en HEIC, cambia a JPEG o elige otra foto.",
+    sinCodigo: window.tSeguro("js.id.foto_sin_codigo"),
+    conCodigo: window.tSeguro("js.id.foto_con_codigo"),
+    lista: window.tSeguro("js.id.foto_lista"),
+    pasaporte: window.tSeguro("js.id.foto_pasaporte"),
+    faltante: window.tSeguro("js.id.foto_faltante"),
+    errorTipo: window.tSeguro("js.id.foto_error_tipo"),
+    errorGrande: window.tSeguro("js.id.foto_error_grande"),
+    errorLeer: window.tSeguro("js.id.foto_error_leer"),
   };
 
   const TEXTOS_INDICADOR_DOCUMENTO = {
-    rojo: "Apunta al código",
-    amarillo: "Sostén, acerca o aleja",
-    verde: "Mantén quieto",
+    rojo: window.tSeguro("scanner.indicador_rojo"),
+    amarillo: window.tSeguro("scanner.indicador_amarillo"),
+    verde: window.tSeguro("scanner.indicador_verde"),
   };
 
   let secuencia = 0;
@@ -103,7 +107,7 @@
   function mensajeError(j) {
     if (j && typeof j.detail === "string") return j.detail;
     if (j && Array.isArray(j.detail) && j.detail.length && j.detail[0] && j.detail[0].msg) return j.detail[0].msg;
-    return "No se pudo analizar el código";
+    return window.tSeguro("js.id.error_analizar");
   }
 
   function cargarHtml5Qrcode() {
@@ -119,12 +123,12 @@
         if (typeof window.Html5Qrcode === "function") resolve();
         else {
           script.remove();
-          reject(new Error("El lector QR no quedó disponible"));
+          reject(new Error(window.tSeguro("js.id.lector_qr_no_disponible")));
         }
       };
       script.onerror = () => {
         script.remove();
-        reject(new Error("No se pudo cargar el lector QR"));
+        reject(new Error(window.tSeguro("js.id.lector_qr_no_cargar")));
       };
       document.head.append(script);
     }).catch((err) => {
@@ -158,11 +162,11 @@
       script.async = true;
       script.onload = () => {
         if (typeof window.jsQR === "function") terminar();
-        else terminar(new Error("El lector QR de documentos no quedó disponible"));
+        else terminar(new Error(window.tSeguro("js.id.lector_qr_doc_no_disponible")));
       };
-      script.onerror = () => terminar(new Error("No se pudo cargar el lector QR de documentos"));
+      script.onerror = () => terminar(new Error(window.tSeguro("js.id.lector_qr_doc_no_cargar")));
       temporizador = setTimeout(
-        () => terminar(new Error("Tiempo de espera agotado al cargar el lector QR de documentos")),
+        () => terminar(new Error(window.tSeguro("js.id.lector_qr_doc_timeout"))),
         10000
       );
       document.head.append(script);
@@ -248,7 +252,7 @@
       .then(() => fn(dato))
       .catch((err) => {
         console.error("evento de verificación:", err);
-        marcarEstado(inst, "No se pudo actualizar el estado del cotejo. Inténtalo de nuevo.", "error");
+        marcarEstado(inst, window.tSeguro("js.id.cotejo_error"), "error");
       });
   }
 
@@ -323,7 +327,7 @@
 
   function textoAyudaFoto(inst) {
     const esPasaporte = tipoActual(inst) === "PAS";
-    if (inst.estado.foto) return "Puedes cambiar la foto o quitarla antes de guardar; se guardará cifrada 12 meses.";
+    if (inst.estado.foto) return window.tSeguro("js.id.foto_cambiar_ayuda");
     const tieneCodigo = Boolean(inst.estado.firma && METODOS_CODIGO.has(inst.estado.metodo));
     if (tieneCodigo) return TEXTOS_FOTO.conCodigo;
     return esPasaporte ? TEXTOS_FOTO.pasaporte : TEXTOS_FOTO.sinCodigo;
@@ -356,8 +360,8 @@
     const valorExistente = urlFotoSegura(inst.estado.fotoExistente);
     const existente = Boolean(valorExistente);
     inst.botonFoto.textContent = conFoto || existente
-      ? "Cambiar foto del documento"
-      : (esPasaporte ? "Tomar foto del pasaporte" : "Tomar foto del documento");
+      ? window.tSeguro("js.id.cambiar_foto")
+      : (esPasaporte ? window.tSeguro("js.id.tomar_foto_pas") : window.tSeguro("js.id.tomar_foto_doc"));
     inst.ayudaFoto.textContent = textoAyudaFoto(inst);
     inst.fotoExistenteLink.hidden = !(existente && !conFoto);
     if (existente) inst.fotoExistenteLink.href = valorExistente;
@@ -427,7 +431,7 @@
     inst.tipoSelect.disabled = Boolean(inst.opciones.modoVerificacion);
 
     inst.botonEscanear.hidden = !conEscaneo;
-    inst.botonEscanear.textContent = inst.camaraAbierta ? "Detener cámara" : (inst.opciones.ayudaEscanear || textos.escanear);
+    inst.botonEscanear.textContent = inst.camaraAbierta ? window.tSeguro("comun.detener_camara") : (inst.opciones.ayudaEscanear || textos.escanear);
     inst.botonDigitar.hidden = !conEscaneo || Boolean(inst.opciones.modoVerificacion);
     inst.ayudaCodigo.textContent = inst.opciones.ayuda || textos.ayudaCodigo;
     inst.ayudaManual.textContent = soloNumero && inst.opciones.ayuda
@@ -508,7 +512,7 @@
 
   async function abrirStreamDocumento() {
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
-      throw new Error("La cámara no está disponible en este navegador");
+      throw new Error(window.tSeguro("js.id.camara_no_disponible"));
     }
     const id = camaraGuardada();
     const base = { width: { ideal: 1920 }, height: { ideal: 1080 } };
@@ -588,7 +592,7 @@
     try { await cargarJsQR(); }
     catch (err) {
       console.warn("jsQR para documentos:", err);
-      marcarEstado(inst, "No se pudo cargar el lector QR de documentos. Si es cédula digital, usa «Tomar foto del documento».", "aviso");
+      marcarEstado(inst, window.tSeguro("js.id.lector_doc_aviso"), "aviso");
     }
     return {
       detectorPdf,
@@ -945,11 +949,11 @@
     const resultado = compararNombres(esperadoTexto, leido);
     inst.contenedor.dataset.coincide = resultado === "completa" ? "si" : (resultado === "parcial" ? "parcial" : "no");
     if (resultado === "completa") {
-      marcarCotejo(inst, "Los nombres coinciden con " + lugar + ".", "ok");
+      marcarCotejo(inst, window.tSeguro("js.id.nombres_coinciden", {lugar}), "ok");
     } else if (resultado === "parcial") {
-      marcarCotejo(inst, "Coincidencia parcial de nombres: compara el documento con " + lugar + " (" + leido + ").", "aviso");
+      marcarCotejo(inst, window.tSeguro("js.id.nombres_parcial", {lugar, leido}), "aviso");
     } else {
-      marcarCotejo(inst, "Los nombres NO coinciden con " + lugar + ": revisa el documento. El documento dice: " + leido + ".", "error");
+      marcarCotejo(inst, window.tSeguro("js.id.nombres_no_coinciden", {lugar, leido}), "error");
     }
   }
 
@@ -965,10 +969,10 @@
       const esperado = inst.opciones.compararCon;
       const esperadoTexto = [esperado.nombres, esperado.apellidos].filter(Boolean).join(" ");
       if (!esperadoTexto.trim()) {
-        marcarCotejo(inst, "El documento trae: " + leido + ".", "");
+        marcarCotejo(inst, window.tSeguro("js.id.doc_trae", {leido}), "");
         return;
       }
-      evaluarCoincidencia(inst, esperadoTexto, leido, "la etiqueta");
+      evaluarCoincidencia(inst, esperadoTexto, leido, window.tSeguro("js.id.la_etiqueta"));
       return;
     }
     const campoNombres = inst.opciones.nombresId ? document.getElementById(inst.opciones.nombresId) : null;
@@ -979,18 +983,18 @@
       if (campoNombres && nombres) campoNombres.value = nombres;
       if (campoApellidos && apellidos) campoApellidos.value = apellidos;
       inst.contenedor.dataset.coincide = "si";
-      marcarCotejo(inst, "Nombres completados desde el documento.", "ok");
+      marcarCotejo(inst, window.tSeguro("js.id.nombres_completados"), "ok");
       return;
     }
     const actual = [campoNombres ? campoNombres.value : "", campoApellidos ? campoApellidos.value : ""].join(" ");
-    evaluarCoincidencia(inst, actual, leido, "el formulario");
+    evaluarCoincidencia(inst, actual, leido, window.tSeguro("js.id.el_formulario"));
   }
 
   function avisoQrSinNombres(inst) {
     if (inst.opciones.compararCon) {
-      marcarCotejo(inst, "El QR no trae nombres en claro: compara la cédula con la etiqueta.", "aviso");
+      marcarCotejo(inst, window.tSeguro("js.id.qr_sin_nombres_etiqueta"), "aviso");
     } else if (inst.opciones.nombresId || inst.opciones.apellidosId) {
-      marcarCotejo(inst, "El QR no trae nombres en claro: compara el documento con los nombres escritos.", "aviso");
+      marcarCotejo(inst, window.tSeguro("js.id.qr_sin_nombres_form"), "aviso");
     }
   }
 
@@ -1011,7 +1015,7 @@
       })
       .catch((err) => {
         console.error("captura para verificación:", err);
-        notificarEvento(inst, "alErrorLectura", "No se pudo procesar la captura del documento.");
+        notificarEvento(inst, "alErrorLectura", window.tSeguro("js.id.captura_error"));
       });
   }
 
@@ -1092,9 +1096,11 @@
       actualizarOcultos(inst);
       inst.contenedor.dataset.metodo = formato;
       const nombre = datos.nombre_completo || [datos.nombres, datos.apellidos].filter(Boolean).join(" ");
-      const prefijo = formato === "pdf417" ? "Código de la cédula leído" : "Franja del documento leída";
+      const prefijo = formato === "pdf417"
+        ? window.tSeguro("js.id.codigo_cedula_leido")
+        : window.tSeguro("js.id.franja_leida");
       const avisoNumero = escritoPrevio && inst.estado.numero && escritoPrevio !== inst.estado.numero
-        ? `El número escrito (${escritoPrevio}) no coincidía con el código (${inst.estado.numero}); se usó el del código.`
+        ? window.tSeguro("js.id.numero_no_coincidia", {escrito: escritoPrevio, codigo: inst.estado.numero})
         : "";
       marcarEstado(
         inst,
@@ -1121,11 +1127,11 @@
     inst.contenedor.dataset.metodo = "qr";
     avisoQrSinNombres(inst);
     if (numeroDeCodigoPrevio) {
-      marcarEstado(inst, "QR guardado como evidencia (la app no lo valida con la Registraduría). Se limpió el número leído antes; escribe el número que aparece en la cédula.", "ok");
+      marcarEstado(inst, window.tSeguro("js.id.qr_guardado_limpio"), "ok");
     } else if (inst.estado.numero) {
-      marcarEstado(inst, "QR guardado como evidencia (la app no lo valida con la Registraduría). Confirma que el número escrito coincide con la cédula.", "ok");
+      marcarEstado(inst, window.tSeguro("js.id.qr_guardado_confirma"), "ok");
     } else {
-      marcarEstado(inst, "QR guardado como evidencia (la app no lo valida con la Registraduría). Escribe el número que aparece en la cédula.", "ok");
+      marcarEstado(inst, window.tSeguro("js.id.qr_guardado_escribe"), "ok");
     }
     actualizarInterfaz(inst);
     inst.numeroInput.focus({ preventScroll: true });
@@ -1133,7 +1139,7 @@
 
   async function analizarContenido(inst, contenido) {
     if (inst.analizando) {
-      marcarEstado(inst, "Ya hay un código en análisis; espera un momento.", "aviso");
+      marcarEstado(inst, window.tSeguro("js.id.analizando_previo"), "aviso");
       return false;
     }
     cancelarProgramacionQr(inst);
@@ -1142,7 +1148,7 @@
     if (inst.opciones.modoVerificacion) notificarEvento(inst, "alIniciarCaptura");
     // La evidencia anterior se conserva hasta que el nuevo código se valide:
     // si el análisis falla o se descarta, el estado previo queda intacto.
-    marcarEstado(inst, "Analizando el código…", "");
+    marcarEstado(inst, window.tSeguro("js.id.analizando"), "");
     try {
       const r = await fetch("/api/documentos/analizar", {
         method: "POST",
@@ -1162,7 +1168,7 @@
     } catch (err) {
       if (token !== inst.tokenAnalisis || inst.destruido) return false;
       console.error("analizar documento:", err);
-      const mensaje = "No se pudo analizar el código. Revisa tu conexión o digita el número.";
+      const mensaje = window.tSeguro("js.id.analizar_error_conexion");
       marcarEstado(inst, mensaje, "error");
       if (inst.opciones.modoVerificacion) notificarEvento(inst, "alErrorLectura", mensaje);
       return false;
@@ -1179,7 +1185,7 @@
       await analizarContenido(inst, texto);
     } catch (err) {
       console.error("lectura de código de documento:", err);
-      marcarEstado(inst, "No se pudo procesar el código leído. Digita el número del documento.", "error");
+      marcarEstado(inst, window.tSeguro("js.id.procesar_codigo_error"), "error");
     } finally {
       inst.procesandoEscaneo = false;
     }
@@ -1196,7 +1202,7 @@
     actualizarInterfaz(inst);
     inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0 };
     fijarIndicadorDocumento(inst, "rojo");
-    marcarEstado(inst, "Apunta al código del reverso. En la cédula digital, acerca el QR hasta que ocupe el marco; el zoom ayuda si está lejos.", "");
+    marcarEstado(inst, window.tSeguro("js.id.apunta_reverso"), "");
     try {
       const motor = await crearMotorDocumento(inst);
       if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
@@ -1220,7 +1226,7 @@
         autoplay: "",
         playsinline: "",
         muted: "",
-        "aria-label": "Vista de la cámara para escanear el código del documento",
+        "aria-label": window.tSeguro("js.id.vista_camara_doc"),
       });
       video.muted = true;
       video.playsInline = true;
@@ -1238,7 +1244,7 @@
         };
         video.addEventListener("loadedmetadata", () => terminar(), { once: true });
         video.addEventListener("canplay", () => terminar(), { once: true });
-        video.addEventListener("error", () => terminar(new Error("No se pudo reproducir el video de la cámara")), { once: true });
+        video.addEventListener("error", () => terminar(new Error(window.tSeguro("js.id.video_error"))), { once: true });
         Promise.resolve(video.play()).then(() => terminar()).catch((err) => terminar(err));
         temporizador = setTimeout(() => terminar(), 1500);
       });
@@ -1255,7 +1261,7 @@
       if (typeof window.activarZoomCamara === "function") window.activarZoomCamara(inst.reader);
       if (apertura.respaldo) {
         try { localStorage.removeItem(CLAVE_CAMARA); } catch (err) { /* sin almacenamiento */ }
-        marcarEstado(inst, "La cámara guardada no está disponible. Se usó la cámara automática. Apunta al código del reverso del documento…", "aviso");
+        marcarEstado(inst, window.tSeguro("js.id.camara_guardada_respaldo"), "aviso");
       }
       iniciarBucleDocumento(inst, sesion, video);
       actualizarInterfaz(inst);
@@ -1263,7 +1269,7 @@
       if (generacion !== inst.generacionCamara) return;
       console.error("iniciar cámara de documento:", err);
       detenerCamara(inst);
-      marcarEstado(inst, "No se pudo abrir la cámara. Digita el número del documento.", "error");
+      marcarEstado(inst, window.tSeguro("js.id.camara_abrir_error"), "error");
     } finally {
       inst.navegadorListo = false;
     }
@@ -1288,18 +1294,18 @@
     };
 
     const fieldset = crear("fieldset", { class: "form campo-id-conjunto" });
-    const legend = crear("legend", null, opciones.etiqueta || "Identificación");
-    if (!opciones.obligatorio) legend.append(crear("span", { class: "opcional" }, " (opcional)"));
+    const legend = crear("legend", null, opciones.etiqueta || window.tSeguro("identificacion.etiqueta"));
+    if (!opciones.obligatorio) legend.append(crear("span", { class: "opcional" }, " " + window.tSeguro("identificacion.opcional")));
     fieldset.append(legend);
 
     const fila = crear("div", { class: "campo-id-fila" });
-    const etiquetaTipo = crear("label", null, "Tipo de documento");
+    const etiquetaTipo = crear("label", null, window.tSeguro("identificacion.tipo"));
     const tipoSelect = crear("select", { name: campos.tipo || "id_tipo", "data-id-tipo": "" });
     TIPOS.forEach((t) => tipoSelect.append(crear("option", { value: t.valor }, t.etiqueta)));
     etiquetaTipo.append(tipoSelect);
 
     const etiquetaNumero = crear("label");
-    etiquetaNumero.append(crear("span", null, opciones.modoVerificacion ? TEXTOS_VERIFICACION.etiquetaNumero : "Número"));
+    etiquetaNumero.append(crear("span", null, opciones.modoVerificacion ? TEXTOS_VERIFICACION.etiquetaNumero : window.tSeguro("identificacion.numero")));
     const numeroInput = crear("input", {
       type: "text",
       name: campos.numero || "id_number",
@@ -1321,12 +1327,12 @@
       "data-id-escanear": "",
       "aria-controls": `id-camara-${idSecuencia}`,
       "aria-expanded": "false",
-    }, "Escanear código de la cédula");
+    }, window.tSeguro("js.id.esc_documento"));
     const botonDigitar = crear("button", {
       type: "button",
       class: "secundario",
       "data-id-digitar": "",
-    }, "Digitar número");
+    }, window.tSeguro("js.id.digitar"));
     acciones.append(botonEscanear, botonDigitar);
 
     const accionesFoto = crear("div", { class: "campo-id-foto-acciones", "data-id-foto-acciones": "" });
@@ -1335,7 +1341,7 @@
       class: "secundario",
       "data-id-foto-tomar": "",
       "aria-describedby": `id-ayuda-foto-${idSecuencia}`,
-    }, "Tomar foto del documento");
+    }, window.tSeguro("js.id.tomar_foto_doc"));
     const fotoArchivo = crear("input", {
       type: "file",
       accept: "image/jpeg,image/png,image/webp",
@@ -1351,26 +1357,26 @@
       type: "button",
       class: "campo-id-foto-miniatura",
       "data-ampliar-imagen": "",
-      "data-imagen-alt": "Foto de soporte del documento",
-      "aria-label": "Ampliar foto de soporte del documento",
+      "data-imagen-alt": window.tSeguro("js.id.foto_soporte"),
+      "aria-label": window.tSeguro("js.id.ampliar_foto"),
     });
     const fotoImg = crear("img", {
-      alt: "Vista previa de la foto de soporte del documento",
+      alt: window.tSeguro("js.id.vista_foto"),
       "data-id-foto-img": "",
     });
     fotoAmpliar.append(fotoImg);
     const fotoQuitar = crear("button", {
       type: "button", class: "small secundario", "data-id-foto-quitar": "",
-    }, "Quitar foto");
+    }, window.tSeguro("js.id.quitar_foto"));
     fotoPreview.append(fotoAmpliar, fotoQuitar);
     const fotoExistenteLink = crear("a", {
       class: "small",
       "data-id-foto-existente": "",
       "data-ampliar-imagen": "",
-      "data-imagen-alt": "Foto de soporte guardada del documento",
+      "data-imagen-alt": window.tSeguro("js.id.foto_guardada"),
       href: "#",
       hidden: true,
-    }, "Ver foto de soporte guardada");
+    }, window.tSeguro("js.id.ver_foto_guardada"));
     const ayudaFoto = crear("p", {
       class: "hint campo-id-ayuda",
       id: `id-ayuda-foto-${idSecuencia}`,
@@ -1398,18 +1404,18 @@
       type: "button",
       class: "cerrar-camara",
       "data-id-cerrar-camara": "",
-      "aria-label": "Detener cámara",
+      "aria-label": window.tSeguro("comun.detener_camara"),
     }, "✕");
     const zoomCamara = crear("div", {
       class: "zoom-camara hidden",
       "data-zoom-camara": "",
       role: "group",
-      "aria-label": "Zoom de la cámara",
+      "aria-label": window.tSeguro("zoom.etiqueta"),
       hidden: true,
     });
     const zoomMenos = crear("button", {
       type: "button", class: "zoom-btn", "data-zoom": "menos",
-      "aria-label": "Alejar cámara", disabled: true,
+      "aria-label": window.tSeguro("zoom.alejar"), disabled: true,
     }, "−");
     const zoomValor = crear("output", { class: "zoom-valor", "aria-live": "polite" }, "1×");
     const zoomEstado = crear("span", {
@@ -1417,7 +1423,7 @@
     });
     const zoomMas = crear("button", {
       type: "button", class: "zoom-btn", "data-zoom": "mas",
-      "aria-label": "Acercar cámara", disabled: true,
+      "aria-label": window.tSeguro("zoom.acercar"), disabled: true,
     }, "+");
     zoomCamara.append(zoomMenos, zoomValor, zoomEstado, zoomMas);
     const indicadorDocumento = crear("span", {
@@ -1534,7 +1540,7 @@
       aplicarTipo(inst);
       marcarCotejo(inst, "", "");
       if (teniaEvidencia) {
-        marcarEstado(inst, "Cambió el tipo de documento: vuelve a escanear el código o toma una foto de soporte.", "aviso");
+        marcarEstado(inst, window.tSeguro("js.id.cambio_tipo_evidencia"), "aviso");
       } else {
         marcarEstado(inst, "", "");
       }
@@ -1582,7 +1588,7 @@
         actualizarInterfaz(inst);
         marcarEstado(
           inst,
-          valor ? "Número guardado como referencia; no necesitas código ni foto." : "",
+          valor ? window.tSeguro("js.id.numero_guardado_ref") : "",
           valor ? "ok" : ""
         );
         return;
@@ -1591,9 +1597,9 @@
         actualizarOcultos(inst);
         actualizarInterfaz(inst);
         if (valor) {
-          marcarEstado(inst, "Número escrito. El QR queda guardado como evidencia (la app no lo valida con la Registraduría).", "ok");
+          marcarEstado(inst, window.tSeguro("js.id.numero_qr_guardado"), "ok");
         } else {
-          marcarEstado(inst, "Escribe el número que aparece en la cédula. El QR queda como evidencia.", "ok");
+          marcarEstado(inst, window.tSeguro("js.id.numero_qr_escribe"), "ok");
         }
         return;
       }
@@ -1603,10 +1609,10 @@
           inst.estado.metodo = "foto";
           actualizarOcultos(inst);
           actualizarInterfaz(inst);
-          marcarEstado(inst, valor ? "Número editado: se descartó la evidencia de código; queda la foto de soporte." : "", valor ? "aviso" : "");
+          marcarEstado(inst, valor ? window.tSeguro("js.id.numero_editado_foto") : "", valor ? "aviso" : "");
           return;
         }
-        marcarEstado(inst, valor ? "Número editado a mano: se descartó la evidencia del código leído." : "", valor ? "aviso" : "");
+        marcarEstado(inst, valor ? window.tSeguro("js.id.numero_editado_manual") : "", valor ? "aviso" : "");
         return;
       }
       if (inst.estado.foto) {
@@ -1626,7 +1632,7 @@
       if (valor) {
         if (inst.modo !== "manual") inst.modo = "manual";
         actualizarInterfaz(inst);
-        marcarEstado(inst, "Sin evidencia: falta escanear el código o tomar una foto de soporte.", "aviso");
+        marcarEstado(inst, window.tSeguro("js.id.sin_evidencia"), "aviso");
       } else {
         actualizarInterfaz(inst);
         marcarEstado(inst, "", "");
@@ -1648,11 +1654,11 @@
       actualizarInterfaz(inst);
       numeroInput.focus({ preventScroll: true });
       if (inst.estado.firma && inst.estado.metodo === "qr") {
-        marcarEstado(inst, "Escribe el número que aparece en la cédula; el QR queda como evidencia.", "ok");
+        marcarEstado(inst, window.tSeguro("js.id.escribe_cedula_qr"), "ok");
       } else if (inst.estado.foto) {
-        marcarEstado(inst, "Escribe el número tal como aparece en el documento; la foto de soporte queda lista para guardar.", "");
+        marcarEstado(inst, window.tSeguro("js.id.escribe_doc_foto_lista"), "");
       } else {
-        marcarEstado(inst, "Escribe el número. Si el documento no tiene código legible, toma una foto de soporte.", "");
+        marcarEstado(inst, window.tSeguro("js.id.escribe_numero_sin_codigo"), "");
       }
     });
 
@@ -1665,7 +1671,7 @@
       const archivo = inst.fotoArchivo.files && inst.fotoArchivo.files[0];
       inst.fotoArchivo.value = "";
       if (!archivo) return;
-      marcarEstado(inst, "Preparando la foto del documento…", "");
+      marcarEstado(inst, window.tSeguro("js.id.preparando_foto"), "");
       try {
         const data = await comprimirFotoDocumento(archivo);
         if (inst.destruido) return;
@@ -1720,7 +1726,7 @@
       actualizarOcultos(inst);
       actualizarInterfaz(inst);
       if (inst.estado.evidenciaPrevia) {
-        marcarEstado(inst, "Se retiró la foto nueva; se conserva la evidencia guardada. Si querías cambiarla, vuelve a tomar la foto.", "aviso");
+        marcarEstado(inst, window.tSeguro("js.id.foto_retirada"), "aviso");
       } else {
         marcarEstado(inst, TEXTOS_FOTO.faltante, "aviso");
       }
@@ -1780,7 +1786,7 @@
       },
       conFoto: d.conFoto !== "0",
       soloNumero: d.soloNumero === "1",
-      etiqueta: d.etiqueta || "Identificación",
+      etiqueta: d.etiqueta || window.tSeguro("identificacion.etiqueta"),
       obligatorio: d.obligatorio === "1",
       conEscaneo: d.conEscaneo !== "0",
       numeroId: d.numeroId || "",
@@ -1876,13 +1882,15 @@
     marcarCotejo(inst, "", "");
     if (inst.estado.firma) {
       const metodo = ETIQUETAS_METODO[inst.estado.metodo] || inst.estado.metodo;
-      marcarEstado(inst, `Documento recibido por código (${metodo}); la evidencia se conserva si no cambias el número ni el tipo.`, "ok");
+      marcarEstado(inst, window.tSeguro("js.id.doc_recibido_codigo", {metodo}), "ok");
     } else if (tienePrevia) {
-      const previa = ETIQUETAS_METODO[inst.estado.evidenciaPrevia] || inst.estado.evidenciaPrevia || "foto de soporte";
+      const previa = ETIQUETAS_METODO[inst.estado.evidenciaPrevia]
+        || inst.estado.evidenciaPrevia
+        || window.tSeguro("js.id.foto_soporte_generica");
       marcarEstado(
         inst,
-        `Evidencia guardada (${previa}). Si cambias el documento, escanea el código o toma una foto nueva.`
-          + (inst.estado.fotoExistente ? " Puedes ver o reemplazar la foto de soporte." : ""),
+        window.tSeguro("js.id.evidencia_guardada", {previa})
+          + (inst.estado.fotoExistente ? window.tSeguro("js.id.evidencia_guardada_extra") : ""),
         ""
       );
     } else {
@@ -2025,7 +2033,7 @@
   function etiquetaMetodo(metodo) {
     const clave = String(metodo || "").trim().toLowerCase();
     if (!clave) return ETIQUETAS_METODO.manual;
-    return ETIQUETAS_METODO[clave] || "método no reconocido";
+    return ETIQUETAS_METODO[clave] || String(metodo || "").trim() || window.tSeguro("doc.metodo.no_reconocido");
   }
 
   function esMetodoCodigo(metodo) {

@@ -1,159 +1,158 @@
 {% extends "base.html" %}
-{% block title %}Plataforma — VIE{% endblock %}
+{% block title %}{{ t('plataforma.titulo_pagina') }}{% endblock %}
 {% block content %}
-<h1>Plataforma</h1>
-<p class="hint">Creas organizaciones, conjuntos y sus administradores. Los datos operativos (visitas, paquetes, residentes, piscina) no se ven desde aquí.</p>
+<h1>{{ t('plataforma.titulo') }}</h1>
+<p class="hint">{{ t('plataforma.ayuda') }}</p>
 
-<section class="plataforma-barra" aria-label="Filtros de plataforma">
+<section class="plataforma-barra" aria-label="{{ t('plataforma.filtros_aria') }}">
   <div class="busqueda-plataforma">
-    <input type="search" id="plataforma-busqueda" autocomplete="off" spellcheck="false" placeholder="Buscar organización, conjunto o admin…" aria-label="Buscar por organización, conjunto o administrador">
+    <input type="search" id="plataforma-busqueda" autocomplete="off" spellcheck="false" placeholder="{{ t('plataforma.buscar_placeholder') }}" aria-label="{{ t('plataforma.buscar_aria') }}">
   </div>
-  <label class="check"><input type="checkbox" id="plataforma-solo-pendientes"> Solo con pendientes</label>
-  <p id="plataforma-contadores" class="plataforma-contadores" aria-live="polite">{{ totales.organizaciones }} {{ "organización" if totales.organizaciones == 1 else "organizaciones" }} · {{ totales.conjuntos }} {{ "conjunto" if totales.conjuntos == 1 else "conjuntos" }} · {{ totales.pendientes }} {{ "invitación pendiente" if totales.pendientes == 1 else "invitaciones pendientes" }}</p>
+  <label class="check"><input type="checkbox" id="plataforma-solo-pendientes"> {{ t('plataforma.solo_pendientes') }}</label>
+  <p id="plataforma-contadores" class="plataforma-contadores" aria-live="polite">{{ totales.organizaciones }} {{ t('plataforma.org_singular') if totales.organizaciones == 1 else t('plataforma.org_plural') }} · {{ totales.conjuntos }} {{ t('plataforma.conjunto_singular') if totales.conjuntos == 1 else t('plataforma.conjunto_plural') }} · {{ totales.pendientes }} {{ t('plataforma.invitacion_singular') if totales.pendientes == 1 else t('plataforma.invitacion_plural') }}</p>
 </section>
 
 {% include "_invitacion_box.html" %}
 
 <section class="card">
-  <h2>Nueva organización</h2>
+  <h2>{{ t('plataforma.nueva_org') }}</h2>
   <form class="form inline" data-accion="organizacion">
-    <label>Nombre <input name="nombre" required minlength="2" maxlength="120" placeholder="Ej: Administración Los Cerros"></label>
-    <button type="submit">Crear organización</button>
+    <label>{{ t('comun.nombre') }} <input name="nombre" required minlength="2" maxlength="120" placeholder="{{ t('plataforma.ej_org') }}"></label>
+    <button type="submit">{{ t('plataforma.crear_org') }}</button>
   </form>
 </section>
 
 <section class="card">
-  <h2>Nuevo conjunto</h2>
+  <h2>{{ t('plataforma.nuevo_conjunto') }}</h2>
   {% if organizaciones %}
   <form class="form inline form-conjunto" data-accion="conjunto">
-    <label>Organización
+    <label>{{ t('plataforma.organizacion') }}
       <select name="organization_id" required>
         {% for item in organizaciones %}
         <option value="{{ item.o.id }}"{% if item.o.id == org_recomendada_id %} selected{% endif %}>{{ item.o.name }}</option>
         {% endfor %}
       </select>
     </label>
-    <label>Conjunto <input name="nombre" required minlength="2" maxlength="120" placeholder="Ej: Torres del Parque"></label>
-    <label>Código <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="3 a 40 caracteres: minúsculas, dígitos y guiones" autocapitalize="none" spellcheck="false" placeholder="Ej: parque"></label>
-    <button type="submit">Crear conjunto</button>
+    <label>{{ t('plataforma.conjunto') }} <input name="nombre" required minlength="2" maxlength="120" placeholder="{{ t('plataforma.ej_conjunto') }}"></label>
+    <label>{{ t('comun.codigo') }} <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('plataforma.codigo_title') }}" autocapitalize="none" spellcheck="false" placeholder="{{ t('plataforma.ej_codigo') }}"></label>
+    <button type="submit">{{ t('plataforma.crear_conjunto') }}</button>
   </form>
   {% else %}
-  <p class="hint">Crea una organización antes de añadir conjuntos.</p>
+  <p class="hint">{{ t('plataforma.crear_org_antes') }}</p>
   {% endif %}
 </section>
 
 <div id="plataforma-vacio" class="card vacio" hidden>
-  <p id="plataforma-vacio-texto" aria-live="polite">Ningún conjunto coincide con la búsqueda.</p>
+  <p id="plataforma-vacio-texto" aria-live="polite">{{ t('plataforma.vacio') }}</p>
 </div>
 
 <details class="card" id="integraciones">
   <summary>
     <span class="integracion-linea">
-      <span>Integraciones de mensajes</span>
+      <span>{{ t('plataforma.integraciones') }}</span>
       <span class="integracion-resumen">
         {% set url_origen = integracion.public_url_origen | default("") %}
         {% set url_efectiva = integracion.public_url_efectiva | default("") %}
-        {% set url_chips = {
-          "guardada": ("estado-activo", "URL guardada"),
-          "render": ("url-respaldo", "URL de Render"),
-          "peticion": ("url-respaldo", "URL de la petición")
-        } %}
-        {% set url_chip = url_chips.get(url_origen) %}
-        {% if url_chip %}
-        <span class="chip {{ url_chip[0] }}"{% if url_efectiva %} title="{{ url_efectiva }}"{% endif %}>{{ url_chip[1] }}</span>
+        {% if url_origen == "guardada" %}
+        <span class="chip estado-activo"{% if url_efectiva %} title="{{ url_efectiva }}"{% endif %}>{{ t('plataforma.url_guardada') }}</span>
+        {% elif url_origen == "render" %}
+        <span class="chip url-respaldo"{% if url_efectiva %} title="{{ url_efectiva }}"{% endif %}>{{ t('plataforma.url_render') }}</span>
+        {% elif url_origen == "peticion" %}
+        <span class="chip url-respaldo"{% if url_efectiva %} title="{{ url_efectiva }}"{% endif %}>{{ t('plataforma.url_peticion') }}</span>
         {% else %}
-        <span class="chip pendiente">Sin URL HTTPS</span>
+        <span class="chip pendiente">{{ t('plataforma.sin_url_https') }}</span>
         {% endif %}
-        <span class="chip {{ 'estado-activo' if integracion.email_efectivo else 'estado-inactivo' }}">Correo {{ "activo" if integracion.email_efectivo else "inactivo" }}</span>
-        <span class="chip {{ 'estado-activo' if integracion.whatsapp_efectivo else 'estado-inactivo' }}">WhatsApp {{ "activo" if integracion.whatsapp_efectivo else "inactivo" }}</span>
+        <span class="chip {{ 'estado-activo' if integracion.email_efectivo else 'estado-inactivo' }}">{{ t('plataforma.correo_activo') if integracion.email_efectivo else t('plataforma.correo_inactivo') }}</span>
+        <span class="chip {{ 'estado-activo' if integracion.whatsapp_efectivo else 'estado-inactivo' }}">{{ t('plataforma.whatsapp_activo') if integracion.whatsapp_efectivo else t('plataforma.whatsapp_inactivo') }}</span>
       </span>
     </span>
   </summary>
-  <p class="hint">Configura la URL pública, el correo SMTP y WhatsApp con Twilio. Las credenciales se guardan cifradas y nunca se muestran completas. La guía paso a paso está en <code>docs/integraciones.md</code>.</p>
+  <p class="hint">{{ t('plataforma.ayuda_integraciones')|html_catalogo }}</p>
   {% if not (integracion.cifrado_configurado | default(true)) %}
-  <p class="alert alerta" role="status">Falta la variable <code>VIE_CREDENTIALS_KEY</code>: sin ella no se pueden guardar credenciales. Los formularios siguen visibles, pero los cambios de credenciales no se almacenarán hasta definirla.</p>
+  <p class="alert alerta" role="status">{{ t('plataforma.falta_credentials_key')|html_catalogo }}</p>
   {% endif %}
   {% if integracion.credenciales_ilegibles | default(false) %}
-  <p class="alert error" role="status">Hay credenciales guardadas que no se pueden descifrar con la clave actual. Vuelve a ingresarlas en el formulario correspondiente.</p>
+  <p class="alert error" role="status">{{ t('plataforma.credenciales_ilegibles') }}</p>
   {% endif %}
   <p id="integraciones-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
 
   <form class="form" data-accion="url-publica">
-    <h3>URL pública</h3>
-    <label>URL pública (https, sin ruta) <input name="public_url" type="url" pattern="https://[^\s/?#]+/?" title="URL HTTPS sin ruta ni parámetros" value="{{ (integracion.public_url | default('')) or (integracion.public_url_sugerida | default('')) }}" placeholder="https://vie.onrender.com"></label>
+    <h3>{{ t('plataforma.url_publica') }}</h3>
+    <label>{{ t('plataforma.url_publica_label') }} <input name="public_url" type="url" pattern="https://[^\s/?#]+/?" title="{{ t('plataforma.url_publica_title') }}" value="{{ (integracion.public_url | default('')) or (integracion.public_url_sugerida | default('')) }}" placeholder="https://vie.onrender.com"></label>
     {% if integracion.public_url_sugerida and not integracion.public_url %}
-    <p class="hint">Render propone <code>{{ integracion.public_url_sugerida }}</code>. Revísala y guarda para confirmarla.</p>
+    <p class="hint">{{ t('plataforma.render_propone') }} <code>{{ integracion.public_url_sugerida }}</code>. {{ t('plataforma.revisala') }}</p>
     {% endif %}
-    {% set url_ayudas = {
-      "guardada": "Hay una URL guardada",
-      "render": "No hay URL guardada: se está usando la URL de Render (RENDER_EXTERNAL_URL)",
-      "peticion": "No hay URL guardada: se está usando la URL HTTPS de esta petición"
-    } %}
-    {% if url_origen in url_ayudas %}
-    <p class="hint">{{ url_ayudas[url_origen] }}{% if url_efectiva %} (<code>{{ url_efectiva }}</code>){% endif %}.{% if url_origen == "guardada" %} Se usa en todos los enlaces de invitación.{% else %} Guárdala aquí para fijarla.{% endif %}</p>
+    {% set url_ayuda = {
+      "guardada": ("plataforma.url_ayuda_guardada", "plataforma.url_usa_enlaces"),
+      "render": ("plataforma.url_ayuda_render", "plataforma.url_guardala"),
+      "peticion": ("plataforma.url_ayuda_peticion", "plataforma.url_guardala"),
+    }.get(url_origen) %}
+    {% if url_ayuda %}
+    <p class="hint">{{ t(url_ayuda[0]) }}{% if url_efectiva %} (<code>{{ url_efectiva }}</code>){% endif %}. {{ t(url_ayuda[1]) }}</p>
     {% else %}
-    <p class="hint">No hay una URL pública HTTPS disponible. Guarda una válida para enviar enlaces automáticos.</p>
+    <p class="hint">{{ t('plataforma.url_sin_https') }}</p>
     {% endif %}
-    <p class="hint">Prioridad: URL guardada aquí &gt; <code>RENDER_EXTERNAL_URL</code> &gt; URL HTTPS de la petición actual. Sin una URL HTTPS válida no se envían enlaces automáticos y solo se usa el enlace manual.</p>
-    <button type="submit">Guardar URL</button>
+    <p class="hint">{{ t('plataforma.url_prioridad') }}</p>
+    <button type="submit">{{ t('plataforma.guardar_url') }}</button>
   </form>
 
   <form class="form" data-accion="smtp">
-    <h3>Correo (SMTP)</h3>
+    <h3>{{ t('plataforma.correo_smtp') }}</h3>
     <div class="row">
-      <label>Servidor <input name="smtp_host" value="{{ integracion.smtp.host }}" placeholder="smtp.ejemplo.com" required></label>
-      <label>Puerto <input name="smtp_port" type="number" min="1" max="65535" value="{{ integracion.smtp.puerto }}" required></label>
+      <label>{{ t('plataforma.servidor') }} <input name="smtp_host" value="{{ integracion.smtp.host }}" placeholder="{{ t('plataforma.servidor_placeholder') }}" required></label>
+      <label>{{ t('plataforma.puerto') }} <input name="smtp_port" type="number" min="1" max="65535" value="{{ integracion.smtp.puerto }}" required></label>
     </div>
     <div class="row">
-      <label>Usuario <input name="smtp_user" value="{{ integracion.smtp.usuario }}" autocomplete="off"></label>
-      <label>Contraseña <input name="smtp_password" type="password" autocomplete="new-password" placeholder="{{ 'Dejar vacío para conservar' if integracion.smtp.tiene_password else 'Sin autenticación si está vacío' }}"></label>
+      <label>{{ t('plataforma.usuario') }} <input name="smtp_user" value="{{ integracion.smtp.usuario }}" autocomplete="off"></label>
+      <label>{{ t('plataforma.contrasena') }} <input name="smtp_password" type="password" autocomplete="new-password" placeholder="{{ t('plataforma.dejar_vacio_conservar') if integracion.smtp.tiene_password else t('plataforma.sin_autenticacion') }}"></label>
     </div>
     <div class="row">
-      <label>Remitente <input name="smtp_from" value="{{ integracion.smtp.remitente }}" placeholder="avisos@ejemplo.com" required></label>
-      <label class="check"><input name="smtp_tls" type="checkbox"{% if integracion.smtp.tls %} checked{% endif %}> Usar STARTTLS</label>
+      <label>{{ t('plataforma.remitente') }} <input name="smtp_from" value="{{ integracion.smtp.remitente }}" placeholder="{{ t('plataforma.remitente_placeholder') }}" required></label>
+      <label class="check"><input name="smtp_tls" type="checkbox"{% if integracion.smtp.tls %} checked{% endif %}> {{ t('plataforma.usar_starttls') }}</label>
     </div>
-    <label class="check"><input name="email_maestro_habilitado" type="checkbox"{% if integracion.email_maestro_habilitado and integracion.email_configurado %} checked{% endif %}{% if not integracion.email_configurado %} disabled{% endif %}> Activar correo para toda la plataforma</label>
-    {% if integracion.smtp.heredado %}<p class="hint">Credenciales importadas de variables de entorno. Guarda para confirmarlas.</p>{% endif %}
-    <p class="hint">Correo no cobra por mensaje. Si SMTP no está configurado, el correo figura apagado; al guardar credenciales válidas, el maestro queda encendido por defecto.</p>
+    <label class="check"><input name="email_maestro_habilitado" type="checkbox"{% if integracion.email_maestro_habilitado and integracion.email_configurado %} checked{% endif %}{% if not integracion.email_configurado %} disabled{% endif %}> {{ t('plataforma.activar_correo') }}</label>
+    {% if integracion.smtp.heredado %}<p class="hint">{{ t('plataforma.credenciales_entorno') }}</p>{% endif %}
+    <p class="hint">{{ t('plataforma.correo_no_cobra') }}</p>
     <div class="row">
-      <button type="submit">Guardar correo</button>
-      <button type="button" class="button secundario" data-probar-integracion="email">Probar conexión</button>
+      <button type="submit">{{ t('plataforma.guardar_correo') }}</button>
+      <button type="button" class="button secundario" data-probar-integracion="email">{{ t('plataforma.probar_conexion') }}</button>
     </div>
-    <p class="hint">La prueba de conexión usa las credenciales guardadas, no los campos sin guardar.</p>
+    <p class="hint">{{ t('plataforma.prueba_guardadas') }}</p>
   </form>
 
   <form class="form" data-accion="whatsapp">
-    <h3>WhatsApp (Twilio)</h3>
+    <h3>{{ t('plataforma.whatsapp_twilio') }}</h3>
     <div class="row">
-      <label>Account SID <input name="whatsapp_sid" value="{{ integracion.twilio.sid }}" autocomplete="off" placeholder="AC..." required></label>
-      <label>Auth Token <input name="whatsapp_token" type="password" autocomplete="new-password" placeholder="{{ 'Dejar vacío para conservar' if integracion.twilio.tiene_token else 'Token de Twilio' }}"></label>
+      <label>{{ t('plataforma.account_sid') }} <input name="whatsapp_sid" value="{{ integracion.twilio.sid }}" autocomplete="off" placeholder="AC..." required></label>
+      <label>{{ t('plataforma.auth_token') }} <input name="whatsapp_token" type="password" autocomplete="new-password" placeholder="{{ t('plataforma.dejar_vacio_conservar') if integracion.twilio.tiene_token else t('plataforma.token_twilio') }}"></label>
     </div>
     <div class="row">
-      <label>Remitente <input name="whatsapp_from" value="{{ integracion.twilio.remitente }}" placeholder="whatsapp:+14155238886" required></label>
-      <label>Modo
+      <label>{{ t('plataforma.remitente') }} <input name="whatsapp_from" value="{{ integracion.twilio.remitente }}" placeholder="whatsapp:+14155238886" required></label>
+      <label>{{ t('plataforma.modo') }}
         <select name="whatsapp_modo">
-          <option value="sandbox"{% if integracion.twilio.modo == "sandbox" %} selected{% endif %}>Sandbox (texto libre)</option>
-          <option value="produccion"{% if integracion.twilio.modo == "produccion" %} selected{% endif %}>Producción (solo plantillas)</option>
+          <option value="sandbox"{% if integracion.twilio.modo == "sandbox" %} selected{% endif %}>{{ t('plataforma.modo_sandbox') }}</option>
+          <option value="produccion"{% if integracion.twilio.modo == "produccion" %} selected{% endif %}>{{ t('plataforma.modo_produccion') }}</option>
         </select>
       </label>
     </div>
     <div class="row">
-      <label>Plantilla de invitación (SID) <input name="plantilla_invitacion_sid" value="{{ integracion.twilio.plantilla_invitacion_sid }}" placeholder="HX..."></label>
-      <label>Plantilla de aviso de paquete (SID) <input name="plantilla_paquete_sid" value="{{ integracion.twilio.plantilla_paquete_sid }}" placeholder="HX..."></label>
+      <label>{{ t('plataforma.plantilla_invitacion') }} <input name="plantilla_invitacion_sid" value="{{ integracion.twilio.plantilla_invitacion_sid }}" placeholder="HX..."></label>
+      <label>{{ t('plataforma.plantilla_paquete') }} <input name="plantilla_paquete_sid" value="{{ integracion.twilio.plantilla_paquete_sid }}" placeholder="HX..."></label>
     </div>
     {% set falta_invitacion = integracion.whatsapp_falta_plantilla_invitacion | default(false) %}
     {% set falta_paquete = integracion.whatsapp_falta_plantilla_paquete | default(false) %}
     {% if falta_invitacion or falta_paquete %}
-    <p class="alert alerta" role="status">En producción falta {% if falta_invitacion and falta_paquete %}la plantilla de invitación y la plantilla de aviso de paquete{% elif falta_invitacion %}la plantilla de invitación{% else %}la plantilla de aviso de paquete{% endif %}. Sin ambas no se envía WhatsApp.</p>
+    {% set aviso_plantillas = t('plataforma.falta_ambas_plantillas') if falta_invitacion and falta_paquete else (t('plataforma.falta_plantilla_invitacion') if falta_invitacion else t('plataforma.falta_plantilla_paquete')) %}
+    <p class="alert alerta" role="status">{{ aviso_plantillas }}</p>
     {% endif %}
-    <label class="check"><input name="whatsapp_maestro_habilitado" type="checkbox"{% if integracion.whatsapp_maestro_habilitado and integracion.whatsapp_configurado %} checked{% endif %}{% if not integracion.whatsapp_configurado %} disabled{% endif %}> Activar WhatsApp para toda la plataforma</label>
-    {% if integracion.twilio.heredado %}<p class="hint">Credenciales importadas de variables de entorno. Guarda para confirmarlas.</p>{% endif %}
-    <p class="hint">Cada mensaje de WhatsApp se cobra en Twilio. En producción se envían solo plantillas aprobadas por Meta; si falta una plantilla, no se abre la conexión y queda el respaldo. Sandbox solo entrega a números unidos al sandbox.</p>
+    <label class="check"><input name="whatsapp_maestro_habilitado" type="checkbox"{% if integracion.whatsapp_maestro_habilitado and integracion.whatsapp_configurado %} checked{% endif %}{% if not integracion.whatsapp_configurado %} disabled{% endif %}> {{ t('plataforma.activar_whatsapp') }}</label>
+    {% if integracion.twilio.heredado %}<p class="hint">{{ t('plataforma.credenciales_entorno') }}</p>{% endif %}
+    <p class="hint">{{ t('plataforma.whatsapp_cobra') }}</p>
     <div class="row">
-      <button type="submit">Guardar WhatsApp</button>
-      <button type="button" class="button secundario" data-probar-integracion="whatsapp">Probar conexión</button>
+      <button type="submit">{{ t('plataforma.guardar_whatsapp') }}</button>
+      <button type="button" class="button secundario" data-probar-integracion="whatsapp">{{ t('plataforma.probar_conexion') }}</button>
     </div>
-    <p class="hint">La prueba de conexión usa las credenciales guardadas, no los campos sin guardar.</p>
+    <p class="hint">{{ t('plataforma.prueba_guardadas') }}</p>
   </form>
 </details>
 
@@ -163,59 +162,59 @@
   <summary>
     <span class="org-linea">
       <span class="org-nombre">{{ item.o.name }}</span>
-      {% if item.o.id == org_recomendada_id %}<span class="chip recomendada">Recomendada</span>{% endif %}
+      {% if item.o.id == org_recomendada_id %}<span class="chip recomendada">{{ t('plataforma.recomendada') }}</span>{% endif %}
       <span class="org-resumen">
-        <span class="chip">{{ item.n_conjuntos }} {{ "conjunto" if item.n_conjuntos == 1 else "conjuntos" }}</span>
-        <span class="chip">{{ item.n_admins }} {{ "admin" if item.n_admins == 1 else "admins" }}</span>
-        <span class="chip {{ 'pendiente' if item.n_pendientes else '' }}">{{ item.n_pendientes }} {{ "invitación pendiente" if item.n_pendientes == 1 else "invitaciones pendientes" }}</span>
+        <span class="chip">{{ item.n_conjuntos }} {{ t('plataforma.conjunto_singular') if item.n_conjuntos == 1 else t('plataforma.conjunto_plural') }}</span>
+        <span class="chip">{{ item.n_admins }} {{ t('plataforma.admin_singular') if item.n_admins == 1 else t('plataforma.admin_plural') }}</span>
+        <span class="chip {{ 'pendiente' if item.n_pendientes else '' }}">{{ item.n_pendientes }} {{ t('plataforma.invitacion_singular') if item.n_pendientes == 1 else t('plataforma.invitacion_plural') }}</span>
       </span>
     </span>
   </summary>
   <form class="form inline" data-accion="editar-organizacion" data-id="{{ item.o.id }}">
-    <label>Nombre <input name="nombre" required minlength="2" maxlength="120" value="{{ item.o.name }}"></label>
-    <button type="submit">Renombrar organización</button>
+    <label>{{ t('comun.nombre') }} <input name="nombre" required minlength="2" maxlength="120" value="{{ item.o.name }}"></label>
+    <button type="submit">{{ t('plataforma.renombrar_org') }}</button>
   </form>
 
   {% if not item.conjuntos %}
-  <p class="hint">Esta organización todavía no tiene conjuntos.</p>
+  <p class="hint">{{ t('plataforma.org_sin_conjuntos') }}</p>
   {% endif %}
 
   {% for fila in item.conjuntos %}
   <div class="card conjunto" data-conjunto="{{ fila.c.id }}" data-buscar="{{ fila.buscar }}" data-pendientes="{{ fila.n_pendientes }}"{% if fila.c.id == conjunto_recomendado_id %} data-recomendado="1"{% endif %}>
-    <h3>{{ fila.c.name }} <span class="chip {{ 'estado-activo' if fila.c.active else 'estado-inactivo' }}">{{ "activo" if fila.c.active else "inactivo" }}</span>{% if fila.c.id == conjunto_recomendado_id %} <span class="chip recomendada">Recomendado</span>{% endif %}</h3>
-    <p class="hint">Código de acceso: <code>{{ fila.c.code }}</code></p>
+    <h3>{{ fila.c.name }} <span class="chip {{ 'estado-activo' if fila.c.active else 'estado-inactivo' }}">{{ t('estado.activo') if fila.c.active else t('estado.inactivo') }}</span>{% if fila.c.id == conjunto_recomendado_id %} <span class="chip recomendada">{{ t('plataforma.recomendado') }}</span>{% endif %}</h3>
+    <p class="hint">{{ t('plataforma.codigo_acceso') }} <code>{{ fila.c.code }}</code></p>
     <form class="form inline" data-accion="editar-conjunto" data-id="{{ fila.c.id }}" data-activo-actual="{{ '1' if fila.c.active else '0' }}">
-      <label>Nombre <input name="nombre" required minlength="2" maxlength="120" value="{{ fila.c.name }}"></label>
-      <label>Código <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="3 a 40 caracteres: minúsculas, dígitos y guiones" autocapitalize="none" spellcheck="false" value="{{ fila.c.code }}"></label>
-      <label>Activo <input type="checkbox" name="activo" {% if fila.c.active %}checked{% endif %}></label>
-      <button type="submit">Guardar</button>
+      <label>{{ t('comun.nombre') }} <input name="nombre" required minlength="2" maxlength="120" value="{{ fila.c.name }}"></label>
+      <label>{{ t('comun.codigo') }} <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('plataforma.codigo_title') }}" autocapitalize="none" spellcheck="false" value="{{ fila.c.code }}"></label>
+      <label>{{ t('estado.activo') }} <input type="checkbox" name="activo" {% if fila.c.active %}checked{% endif %}></label>
+      <button type="submit">{{ t('comun.guardar') }}</button>
     </form>
     <p>
       <button type="button" class="small {{ 'danger' if fila.c.active else '' }}" data-accion="estado-conjunto" data-id="{{ fila.c.id }}" data-activo-destino="{{ '0' if fila.c.active else '1' }}">
-        {{ "Desactivar conjunto" if fila.c.active else "Activar conjunto" }}
+        {{ t('plataforma.desactivar_conjunto') if fila.c.active else t('plataforma.activar_conjunto') }}
       </button>
     </p>
 
-    <h4>Administradores</h4>
+    <h4>{{ t('plataforma.administradores') }}</h4>
     {% if fila.admins %}
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Usuario</th><th>Nombre</th><th>Cuenta</th><th>Invitación</th><th></th></tr></thead>
+        <thead><tr><th>{{ t('comun.usuario') }}</th><th>{{ t('comun.nombre') }}</th><th>{{ t('plataforma.cuenta') }}</th><th>{{ t('plataforma.invitacion') }}</th><th></th></tr></thead>
         <tbody>
         {% for a in fila.admins %}
         <tr data-usuario="{{ a.u.username }}" data-admin-id="{{ a.u.id }}">
           <td>{{ a.u.username }}</td>
           <td>{{ a.u.nombre_completo }}</td>
           <td>
-            {% if a.u.active %}<span class="chip estado-activo">activa</span>{% else %}<span class="chip estado-inactivo">inactiva</span>{% endif %}
+            {% if a.u.active %}<span class="chip estado-activo">{{ t('estado.activa') }}</span>{% else %}<span class="chip estado-inactivo">{{ t('estado.inactiva') }}</span>{% endif %}
           </td>
           <td>
-            {% if a.pendiente %}<span class="chip pendiente">pendiente</span>{% elif a.vencida %}<span class="chip">vencida</span>{% elif a.revocada | default(false) %}<span class="chip estado-inactivo">revocada</span>{% else %}—{% endif %}
+            {% if a.pendiente %}<span class="chip pendiente">{{ t('estado.pendiente') }}</span>{% elif a.vencida %}<span class="chip">{{ t('plataforma.invitacion_vencida') }}</span>{% elif a.revocada | default(false) %}<span class="chip estado-inactivo">{{ t('plataforma.invitacion_revocada') }}</span>{% else %}—{% endif %}
           </td>
           <td>
-            <button type="button" class="small" data-accion="invitar" data-id="{{ a.u.id }}" data-activo-actual="{{ '1' if a.u.active else '0' }}">{{ "Reenviar invitación" if a.pendiente or a.vencida or (a.revocada | default(false)) else "Nueva invitación" }}</button>
+            <button type="button" class="small" data-accion="invitar" data-id="{{ a.u.id }}" data-activo-actual="{{ '1' if a.u.active else '0' }}">{{ t('cuentas.reenviar_invitacion') if a.pendiente or a.vencida or (a.revocada | default(false)) else t('plataforma.nueva_invitacion') }}</button>
             <button type="button" class="small {{ 'danger' if a.u.active else '' }}" data-accion="estado-admin" data-id="{{ a.u.id }}" data-activo-destino="{{ '0' if a.u.active else '1' }}">
-              {{ "Desactivar" if a.u.active else "Activar" }}
+              {{ t('comun.desactivar') if a.u.active else t('comun.activar') }}
             </button>
           </td>
         </tr>
@@ -224,21 +223,21 @@
       </table>
     </div>
     {% else %}
-    <p class="hint">Sin administradores.</p>
+    <p class="hint">{{ t('plataforma.sin_administradores') }}</p>
     {% endif %}
 
     {% if fila.c.active %}
     <form class="form inline form-conjunto" data-accion="admin" data-conjunto="{{ fila.c.id }}">
-      <label>Nombres <input name="nombres" required minlength="2" maxlength="120"></label>
-      <label>Apellidos <input name="apellidos" required minlength="2" maxlength="120"></label>
-      <label>Usuario <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" title="snake_case: minúsculas y dígitos, palabras separadas por un guion bajo" autocapitalize="none" spellcheck="false" placeholder="Ej: admin_norte"></label>
-      <label>Celular (WhatsApp) <input name="celular" inputmode="tel" placeholder="Ej: 300 123 4567"></label>
-      <label>Correo <input name="email" type="email" autocomplete="email" placeholder="Ej: admin@correo.com"></label>
-      <button type="submit">Crear administrador</button>
+      <label>{{ t('comun.nombres') }} <input name="nombres" required minlength="2" maxlength="120"></label>
+      <label>{{ t('comun.apellidos') }} <input name="apellidos" required minlength="2" maxlength="120"></label>
+      <label>{{ t('comun.usuario') }} <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" title="{{ t('plataforma.admin_usuario_title') }}" autocapitalize="none" spellcheck="false" placeholder="{{ t('plataforma.ej_admin_usuario') }}"></label>
+      <label>{{ t('comun.celular_whatsapp') }} <input name="celular" inputmode="tel" placeholder="{{ t('plataforma.ej_celular') }}"></label>
+      <label>{{ t('comun.correo') }} <input name="email" type="email" autocomplete="email" placeholder="{{ t('plataforma.ej_correo') }}"></label>
+      <button type="submit">{{ t('plataforma.crear_admin') }}</button>
     </form>
-    <p class="hint">Indica al menos un correo o un celular móvil con WhatsApp: allí se envía la invitación para definir la clave. La cuenta queda pendiente hasta aceptarla.</p>
+    <p class="hint">{{ t('plataforma.ayuda_crear_admin') }}</p>
     {% else %}
-    <p class="hint">Activa el conjunto para crear administradores.</p>
+    <p class="hint">{{ t('plataforma.activar_conjunto_admin') }}</p>
     {% endif %}
   </div>
   {% endfor %}

@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Ingresar — VIE{% endblock %}
+{% block title %}{{ t('login.titulo_pagina') }}{% endblock %}
 {% block content %}
 <section class="card narrow">
-  <h1>Ingresar</h1>
+  <h1>{{ t('login.titulo') }}</h1>
   {% if error %}<p class="alert error">{{ error }}</p>{% endif %}
   <form method="post" action="/login" class="form">
-    <label>Código del conjunto
-      <input name="conjunto" required autofocus autocomplete="organization" autocapitalize="none" spellcheck="false" value="{{ conjunto or '' }}" placeholder="Ej: principal">
+    <label>{{ t('login.codigo_conjunto') }}
+      <input name="conjunto" required autofocus autocomplete="organization" autocapitalize="none" spellcheck="false" value="{{ conjunto or '' }}" placeholder="{{ t('login.ej_principal') }}">
     </label>
-    <p class="hint">Pídele el código a tu administración (3 a 40 caracteres: minúsculas, dígitos y guiones).</p>
-    <label>Usuario <input name="username" required autocomplete="username" value="{{ username or '' }}"></label>
-    <label>Clave <input name="password" type="password" required autocomplete="current-password"></label>
-    <button type="submit">Entrar</button>
+    <p class="hint">{{ t('login.ayuda_codigo') }}</p>
+    <label>{{ t('login.usuario') }} <input name="username" required autocomplete="username" value="{{ username or '' }}"></label>
+    <label>{{ t('login.clave') }} <input name="password" type="password" required autocomplete="current-password"></label>
+    <button type="submit">{{ t('login.entrar') }}</button>
   </form>
-  <p class="hint">Solo residentes, guardas y administración usan la app. Los visitantes muestran su QR.</p>
+  <p class="hint">{{ t('login.ayuda_solo') }}</p>
 </section>
 {% endblock %}

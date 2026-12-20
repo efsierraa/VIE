@@ -3,28 +3,36 @@
 // app.js, y el control de zoom compartido de zoom_camara.js (activarZoomCamara/
 // ocultarZoomCamara), que base.html carga antes de este archivo.
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const MSG_RESPUESTA_INVALIDA = "Respuesta inválida del servidor";
+
+// Nombre completo en texto plano traducido; el marcado vive aquí, no en el catálogo.
+function htmlNombrePersona(nombres, apellidos, nombreCompleto) {
+  if (!nombres) return '<strong>' + esc(nombreCompleto || "—") + '</strong>';
+  return esc(window.tSeguro("js.porteria.nombres")) + ': ' + esc(nombres)
+    + ' · <strong>' + esc(window.tSeguro("js.porteria.apellidos")) + ': '
+    + esc(apellidos || "—") + '</strong>';
+}
+const MSG_RESPUESTA_INVALIDA = window.tSeguro("js.porteria.respuesta_invalida");
 const TEXTOS_LECTOR_USB = Object.freeze({
-  entrada: "Lector USB predeterminado · Destino: Entrada. Dispara sobre el código; si no responde, usa la cámara o escríbelo.",
-  salida: "Lector USB predeterminado · Destino: Salida. Dispara sobre el código; si no responde, usa la cámara o escríbelo.",
-  guia: "Destino: Guía del paquete. Dispara el lector sobre la etiqueta o escríbela y pulsa Continuar.",
-  entrega: "Destino: Código de entrega. Dispara el lector sobre el código del residente o escríbelo y pulsa Buscar.",
+  entrada: window.tSeguro("guarda.lector_usb_estado_entrada"),
+  salida: window.tSeguro("guarda.lector_usb_estado_salida"),
+  guia: window.tSeguro("paquetes.lector_estado_guia"),
+  entrega: window.tSeguro("paquetes.lector_estado_entrega"),
 });
-const TEXTO_LECTOR_USB_PROCESANDO = "Código recibido. Procesando…";
-const TEXTO_LECTOR_USB_LISTO = "Lectura procesada. Puedes escanear el siguiente código.";
-const TEXTO_LECTOR_USB_OCUPADO = "Hay una lectura en curso. Espera el resultado.";
-const TEXTO_LECTOR_USB_RECHAZADO = "Lectura rechazada. Revisa el mensaje.";
-const TEXTO_LECTOR_USB_LARGO = "El código es demasiado largo. Inténtalo de nuevo.";
-const TEXTO_LECTOR_USB_GUIA_PREFIJO = "Guía leída: ";
-const TEXTO_LECTOR_USB_GUIA_ACCIONES = ". Elige Registrar paquete o Entregar paquete. Para el código de entrega, pulsa Código de entrega.";
-const TEXTO_LECTOR_USB_ENTREGA_REVISAR = "Destino: Código de entrega. Revisa el paquete y confirma la entrega.";
+const TEXTO_LECTOR_USB_PROCESANDO = window.tSeguro("js.porteria.lector_procesando");
+const TEXTO_LECTOR_USB_LISTO = window.tSeguro("js.porteria.lector_listo");
+const TEXTO_LECTOR_USB_OCUPADO = window.tSeguro("js.porteria.lector_ocupado");
+const TEXTO_LECTOR_USB_RECHAZADO = window.tSeguro("js.porteria.lector_rechazado");
+const TEXTO_LECTOR_USB_LARGO = window.tSeguro("js.porteria.lector_largo");
+const TEXTO_LECTOR_USB_GUIA_PREFIJO = window.tSeguro("js.porteria.lector_guia_prefijo");
+const TEXTO_LECTOR_USB_GUIA_ACCIONES = window.tSeguro("js.porteria.lector_guia_acciones");
+const TEXTO_LECTOR_USB_ENTREGA_REVISAR = window.tSeguro("js.porteria.lector_entrega_revisar");
 // Contratos globales consumidos por guarda_ingresos.js y guarda_paquetes.js
 // (scripts clásicos cargados después de porteria.js).
-const TEXTO_ERROR_ESCANEO_CAMARA = "El escáner tuvo un problema al procesar la imagen.";
-const TEXTO_ERROR_ESCANEO_MANUAL = TEXTO_ERROR_ESCANEO_CAMARA + " Si el código no se lee, escríbelo o pégalo.";
-const TEXTO_ERROR_ESCANEO_PAQUETE = TEXTO_ERROR_ESCANEO_CAMARA + " Si el código no se lee, escríbelo y pulsa Buscar.";
-const TEXTO_ERROR_ESCANEO_GUIA = TEXTO_ERROR_ESCANEO_CAMARA + " Digita el número de guía.";
-const TEXTO_ERROR_LECTOR_GUIA = "No se pudo activar el lector de códigos. Digita el número de guía.";
+const TEXTO_ERROR_ESCANEO_CAMARA = window.tSeguro("js.porteria.escaneo_error_camara");
+const TEXTO_ERROR_ESCANEO_MANUAL = window.tSeguro("js.porteria.escaneo_error_manual");
+const TEXTO_ERROR_ESCANEO_PAQUETE = window.tSeguro("js.porteria.escaneo_error_paquete");
+const TEXTO_ERROR_ESCANEO_GUIA = window.tSeguro("js.porteria.escaneo_error_guia");
+const TEXTO_ERROR_LECTOR_GUIA = window.tSeguro("js.porteria.lector_guia_error");
 const MS_REINTENTO_CAMARA = 1500;
 
 function actualizarEstadoLectorUsb(texto) {
@@ -60,7 +68,7 @@ function mensajeError(j) {
     if (mensajes.length) return mensajes.join("; ");
   }
   if (j && j.detail && typeof j.detail === "object" && typeof j.detail.msg === "string") return j.detail.msg;
-  return "Error";
+  return window.tSeguro("js.comun.error");
 }
 
 // Suelta el stream cuando stop() no resuelve: detiene tracks, reemplaza por clon y el llamador hace clear() del nodo viejo en try/catch.
@@ -81,8 +89,8 @@ function liberarVideo(destino) {
 // La preferencia es del dispositivo/navegador, no de la cuenta. Se guarda solo
 // el deviceId; nunca se envían nombres de dispositivos al servidor.
 const CLAVE_CAMARA_PORTERIA = "vie_camara_id";
-const AVISO_CAMARA_AUTOMATICA = "La cámara guardada no está disponible. Se usó la cámara automática.";
-const ETIQUETA_CAMARA_AUTOMATICA = "Automática (la que elija el navegador)";
+const AVISO_CAMARA_AUTOMATICA = window.tSeguro("js.porteria.camara_automatica_aviso");
+const ETIQUETA_CAMARA_AUTOMATICA = window.tSeguro("config_camara.automatica");
 let generacionCamaras = 0;
 let ultimoDisparadorCamara = null;
 
@@ -110,9 +118,9 @@ function guardarCamaraSeleccionada(deviceId) {
 // dispositivo/navegador: comparte la clave con restauracion_barras.js.
 const CLAVE_RESTAURACION_IA = "vie_restauracion_ia";
 const RUTA_MODULO_RESTAURACION = "/static/js/restauracion_barras.js";
-const TEXTO_SCRIPT_NO_DISPONIBLE = "El script no quedó disponible";
-const MENSAJE_SCRIPT_NO_CARGADO = "No se pudo cargar el script";
-const MENSAJE_SCRIPT_TIEMPO_AGOTADO = "Tiempo de espera agotado al cargar el script";
+const TEXTO_SCRIPT_NO_DISPONIBLE = window.tSeguro("js.porteria.script_no_disponible");
+const MENSAJE_SCRIPT_NO_CARGADO = window.tSeguro("js.porteria.script_no_cargado");
+const MENSAJE_SCRIPT_TIEMPO_AGOTADO = window.tSeguro("js.porteria.script_timeout");
 let promesaRestauracionBarras = null;
 let falloRestauracion = false;
 let textoRestauracionDesactivada = "";
@@ -125,7 +133,8 @@ function apiRestauracionBarras() {
   const tieneLectura = typeof api.restauracionIaActiva === "function";
   const tieneGuardado = typeof api.guardarRestauracionIa === "function";
   const tieneClave = typeof api.CLAVE_RESTAURACION_IA === "string";
-  const tieneTexto = typeof api.TEXTO_RESTAURACION_DESACTIVADA === "string";
+  const tieneTexto = typeof api.textoRestauracionDesactivada === "function"
+    || typeof api.TEXTO_RESTAURACION_DESACTIVADA === "string";
   const tieneLiberacion = typeof api.liberarModelosCargados === "function";
   return tieneLectura && tieneGuardado && tieneClave && tieneTexto && tieneLiberacion ? api : null;
 }
@@ -214,11 +223,11 @@ function cargarRestauracionBarras() {
     falloRestauracion = true;
     promesaRestauracionBarras = null;
     actualizarEstadoRestauracion();
-    return Promise.reject(new Error("URL del módulo de restauración no válida"));
+    return Promise.reject(new Error(window.tSeguro("js.porteria.modulo_url_invalida")));
   }
   promesaRestauracionBarras = cargarScript(url, {
     validar: () => Boolean(apiRestauracionBarras()),
-    errorInvalido: "El módulo de restauración no quedó disponible",
+    errorInvalido: window.tSeguro("js.porteria.modulo_no_disponible"),
   }).then(() => {
     falloRestauracion = false;
     return apiRestauracionBarras();
@@ -231,8 +240,8 @@ function cargarRestauracionBarras() {
   return promesaRestauracionBarras;
 }
 
-const TEXTO_GUARDAR_SOLO_RESTAURACION = " Puedes guardar solo la preferencia de restauración.";
-const TEXTO_RESTAURACION_NO_DISPONIBLE = "No se pudo cargar el módulo de restauración; el lector usa solo procesamiento de imágenes.";
+const TEXTO_GUARDAR_SOLO_RESTAURACION = window.tSeguro("js.porteria.guardar_solo_restauracion");
+const TEXTO_RESTAURACION_NO_DISPONIBLE = window.tSeguro("js.porteria.restauracion_no_disponible");
 
 async function cargarRestauracionBarrasSiActiva() {
   if (!preferenciaRestauracionIaActiva()) return "";
@@ -276,9 +285,13 @@ function actualizarEstadoRestauracion() {
     estado.textContent = TEXTO_RESTAURACION_NO_DISPONIBLE;
     return;
   }
-  estado.hidden = activa;
-  if (activa) return;
-  estado.textContent = api ? api.TEXTO_RESTAURACION_DESACTIVADA : textoRestauracionDesactivada;
+  const textoApi = api && typeof api.textoRestauracionDesactivada === "function"
+    ? api.textoRestauracionDesactivada()
+    : (api && typeof api.TEXTO_RESTAURACION_DESACTIVADA === "string" ? api.TEXTO_RESTAURACION_DESACTIVADA : "");
+  const texto = textoApi || textoRestauracionDesactivada;
+  estado.textContent = texto;
+  estado.hidden = activa || !texto;
+  if (activa || !texto) return;
 }
 
 function sincronizarConfigRestauracion() {
@@ -297,8 +310,8 @@ const RESOLUCION_IDEAL_CAMARA = Object.freeze({
 const INTERVALO_LECTURA_MS = 150;
 const DEDUPE_LECTURA_MS = 1500;
 const TIEMPO_MAX_DETECTAR_MS = 2000;
-const AVISO_BARRAS_PARCIAL = "No se pudo activar la lectura de códigos de barras; solo se leerán QR.";
-const AVISO_QR_PARCIAL = "No se pudo activar el lector de QR; el visor seguirá con el lector de códigos de barras disponible.";
+const AVISO_BARRAS_PARCIAL = window.tSeguro("js.porteria.barras_parcial");
+const AVISO_QR_PARCIAL = window.tSeguro("js.porteria.qr_parcial");
 
 function formatosBarrasDetector() {
   const utilidades = window.EscaneoBarras && window.EscaneoBarras.utilidades;
@@ -311,9 +324,9 @@ function formatosBarrasDetector() {
 // Mide la imagen del marco con el lector propio (EscaneoBarras) y no depende
 // de que ya haya una lectura decodificada.
 const TEXTOS_INDICADOR_CAMARA = Object.freeze({
-  rojo: "Apunta al código",
-  amarillo: "Sostén, acerca o aleja",
-  verde: "Mantén quieto",
+  rojo: window.tSeguro("scanner.indicador_rojo"),
+  amarillo: window.tSeguro("scanner.indicador_amarillo"),
+  verde: window.tSeguro("scanner.indicador_verde"),
 });
 
 const visoresSinVistaAvisados = new Set();
@@ -545,7 +558,7 @@ function crearManejadorErroresEscaneo({
 // semáforo cuando se le pasa el visor.
 function crearBucleLectorBarras(video, opciones = {}) {
   if (!window.EscaneoBarras || typeof window.EscaneoBarras.crearLector !== "function") {
-    throw errorLectorBarras("No se cargó el lector de códigos de barras");
+    throw errorLectorBarras(window.tSeguro("js.porteria.lector_barras_no_cargado"));
   }
   const {
     detector = null,
@@ -560,7 +573,7 @@ function crearBucleLectorBarras(video, opciones = {}) {
   try {
     lector = window.EscaneoBarras.crearLector({ video, detector, validarTexto });
   } catch (err) {
-    throw errorLectorBarras("El lector de códigos de barras no se pudo crear", err);
+    throw errorLectorBarras(window.tSeguro("js.porteria.lector_barras_no_crear"), err);
   }
   let pausado = false;
   let detenido = false;
@@ -588,7 +601,7 @@ function crearBucleLectorBarras(video, opciones = {}) {
         temporizador = setTimeout(
           () => {
             if (deteccionPendiente === promesa) deteccionPendiente = null;
-            rechazar(new Error("Tiempo de espera agotado en el lector de barras"));
+            rechazar(new Error(window.tSeguro("js.porteria.lector_barras_timeout")));
           },
           TIEMPO_MAX_DETECTAR_MS
         );
@@ -733,11 +746,11 @@ function cargarHtml5Qrcode() {
     integrity: HTML5_QRCODE_INTEGRITY,
     crossOrigin: "anonymous",
     validar: () => typeof Html5Qrcode === "function",
-    errorInvalido: "El lector QR no quedó disponible",
+    errorInvalido: window.tSeguro("js.porteria.lector_qr_no_disponible"),
   }).catch((err) => {
     promesaHtml5Qrcode = null;
     console.error("cargar lector QR:", err);
-    const error = new Error("No se pudo cargar el lector QR");
+    const error = new Error(window.tSeguro("js.porteria.lector_qr_no_cargar"));
     error.name = "LectorQrError";
     throw error;
   });
@@ -934,7 +947,7 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
   }
   let aviso = "";
   if (!window.EscaneoBarras || typeof window.EscaneoBarras.crearLector !== "function") {
-    throw errorLectorBarras("No se cargó el lector de códigos de barras");
+    throw errorLectorBarras(window.tSeguro("js.porteria.lector_barras_no_cargado"));
   }
   asignarEscaner(lector);
   const promesaRestauracion = cargarRestauracionBarrasSiActiva();
@@ -946,14 +959,14 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
     }
     if (qrNativo || !qrRequerido) {
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
-        throw new Error("La cámara requiere HTTPS o localhost");
+        throw new Error(window.tSeguro("js.porteria.camara_https_o_localhost"));
       }
       const inicio = await iniciarConCamaraSeleccionada(
         restricciones => navigator.mediaDevices.getUserMedia({ video: restricciones, audio: false }),
         RESOLUCION_IDEAL_CAMARA
       );
       streamDirecto = inicio.resultado;
-      if (!streamDirecto) throw new Error("No se pudo obtener el stream de la cámara");
+      if (!streamDirecto) throw new Error(window.tSeguro("js.porteria.camara_stream_no_obtener"));
       const streamInicial = streamDirecto;
       if (detenido) {
         abortarArranqueDirecto();
@@ -964,7 +977,7 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
       video.muted = true;
       video.srcObject = streamDirecto;
       const cont = document.getElementById(contenedorId);
-      if (!cont) throw new Error("No se encontró el visor de cámara");
+      if (!cont) throw new Error(window.tSeguro("js.porteria.camara_visor_no_encontrado"));
       cont.replaceChildren(video);
       let errorPlay = null;
       try {
@@ -1109,13 +1122,13 @@ function pintarListaCamaras(camaras) {
   camaras.forEach((camara, indice) => {
     if (!camara.deviceId) return;
     if (!camara.label) hayEtiquetasVacias = true;
-    agregarOpcionCamara(select, camara.deviceId, camara.label || `Cámara ${indice + 1}`);
+    agregarOpcionCamara(select, camara.deviceId, camara.label || window.tSeguro("js.porteria.camara_n", {indice: indice + 1}));
     if (camara.deviceId === guardada) encontrada = true;
   });
   const hayDispositivos = select.options.length > 1;
   if (guardada && !encontrada) {
     select.value = "";
-    avisoConfigCamara("La cámara guardada ya no está disponible. Elige otra o usa la automática.");
+    avisoConfigCamara(window.tSeguro("js.porteria.camara_guardada_no_disponible"));
   } else {
     select.value = encontrada ? guardada : "";
   }
@@ -1151,14 +1164,14 @@ async function cargarCamarasConfig(trasPermiso = false) {
   if (permitir) {
     permitir.hidden = true;
     permitir.disabled = false;
-    permitir.textContent = "Permitir cámara";
+    permitir.textContent = window.tSeguro("config_camara.permitir");
     delete permitir.dataset.accion;
   }
   avisoConfigCamara("");
-  estadoConfigCamara("Comprobando cámaras…");
+  estadoConfigCamara(window.tSeguro("js.porteria.comprobando_camaras"));
   if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== "function") {
     sincronizarConfigRestauracion();
-    estadoConfigCamara("La cámara requiere conexión segura (HTTPS) o localhost."
+    estadoConfigCamara(window.tSeguro("js.porteria.camara_requiere_https")
       + (hayCasillaRestauracion() ? TEXTO_GUARDAR_SOLO_RESTAURACION : ""));
     finalizarCargaCamaras(form, guardar, hayCasillaRestauracion());
     return;
@@ -1170,10 +1183,10 @@ async function cargarCamarasConfig(trasPermiso = false) {
     console.error("enumerar cámaras:", err);
     if (generacion !== generacionCamaras || !dialogo.open) return;
     sincronizarConfigRestauracion();
-    estadoConfigCamara("No se pudo acceder a la cámara. Intenta de nuevo."
+    estadoConfigCamara(window.tSeguro("js.porteria.no_acceder_camara")
       + (hayCasillaRestauracion() ? TEXTO_GUARDAR_SOLO_RESTAURACION : ""));
     if (permitir) {
-      permitir.textContent = "Reintentar";
+      permitir.textContent = window.tSeguro("js.porteria.reintentar");
       permitir.dataset.accion = "reintentar";
       permitir.hidden = false;
     }
@@ -1185,7 +1198,7 @@ async function cargarCamarasConfig(trasPermiso = false) {
   const faltaPermiso = !info.hayDispositivos || info.hayEtiquetasVacias;
   if (permitir) {
     if (trasPermiso && !info.hayDispositivos) {
-      permitir.textContent = "Reintentar";
+      permitir.textContent = window.tSeguro("js.porteria.reintentar");
       permitir.dataset.accion = "reintentar";
       permitir.hidden = false;
     } else if (faltaPermiso) {
@@ -1194,16 +1207,16 @@ async function cargarCamarasConfig(trasPermiso = false) {
   }
   if (!info.hayDispositivos) {
     estadoConfigCamara(trasPermiso
-      ? "No se encontró ninguna cámara en este dispositivo."
-      : "Permite el uso de la cámara para ver las cámaras disponibles.");
+      ? window.tSeguro("js.porteria.ninguna_camara")
+      : window.tSeguro("js.porteria.permite_ver_camaras"));
   } else if (info.hayEtiquetasVacias) {
     const total = select ? select.options.length - 1 : 0;
     estadoConfigCamara(total === 1
-      ? "Se encontró 1 cámara. Permite el uso de la cámara para ver su nombre."
-      : `Se encontraron ${total} cámaras. Permite el uso de la cámara para ver sus nombres.`);
+      ? window.tSeguro("js.porteria.una_camara_con_nombre")
+      : window.tSeguro("js.porteria.varias_camaras_con_nombres", {total}));
   } else {
     const total = select ? select.options.length - 1 : 0;
-    estadoConfigCamara(total === 1 ? "Se encontró 1 cámara." : `Se encontraron ${total} cámaras.`);
+    estadoConfigCamara(total === 1 ? window.tSeguro("js.porteria.una_camara") : window.tSeguro("js.porteria.varias_camaras", {total}));
   }
   // Habilitar Guardar si hay cámara o si existe la casilla de restauración para cambiarla.
   finalizarCargaCamaras(form, guardar, info.hayDispositivos || Boolean(leerCamaraGuardada()) || hayCasillaRestauracion());
@@ -1281,19 +1294,19 @@ function inicializarConfiguracionCamara() {
         const preferenciaActual = estadoRestauracionIa().activa;
         if (restauracionIa && restauracionIa.disabled
           && restauracionIa.checked !== preferenciaActual) {
-          avisoConfigCamara("La restauración no se pudo cambiar en este navegador.", true);
+          avisoConfigCamara(window.tSeguro("js.porteria.restauracion_no_cambiar"), true);
           return;
         }
         if (restauracionIa && !restauracionIa.disabled
           && restauracionIa.checked !== preferenciaActual
           && !guardarPreferenciaRestauracionIa(restauracionIa.checked)) {
-          avisoConfigCamara("No se pudo guardar la preferencia de restauración en este navegador.", true);
+          avisoConfigCamara(window.tSeguro("js.porteria.no_guardar_restauracion"), true);
           return;
         }
         const camaraDisponible = Boolean(select && !select.disabled);
         if (camaraDisponible && select.value !== leerCamaraGuardada()
           && !guardarCamaraSeleccionada(select.value)) {
-          avisoConfigCamara("No se pudo guardar la preferencia en este navegador.", true);
+          avisoConfigCamara(window.tSeguro("js.porteria.no_guardar_preferencia"), true);
           return;
         }
         if (restauracionIa) delete restauracionIa.dataset.editado;
@@ -1311,7 +1324,7 @@ function inicializarConfiguracionCamara() {
         const generacion = generacionCamaras;
         dialogo.dataset.permisoEnCurso = "1";
         permitir.disabled = true;
-        estadoConfigCamara("Permitiendo acceso a la cámara…");
+        estadoConfigCamara(window.tSeguro("js.porteria.permitiendo_camara"));
         avisoConfigCamara("");
         try {
           const stream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -1319,7 +1332,7 @@ function inicializarConfiguracionCamara() {
             stream.getTracks().forEach(track => track.stop());
             if (dialogo.open) {
               permitir.disabled = false;
-              estadoConfigCamara("Comprobando cámaras…");
+              estadoConfigCamara(window.tSeguro("js.porteria.comprobando_camaras"));
             }
             return;
           }
@@ -1330,17 +1343,17 @@ function inicializarConfiguracionCamara() {
           console.error("permiso de cámara:", err);
           const nombre = err && err.name ? err.name : "";
           if (nombre === "NotAllowedError" || nombre === "SecurityError") {
-            estadoConfigCamara("No hay permiso para usar la cámara. Actívalo en los ajustes del navegador y vuelve a intentar.");
+            estadoConfigCamara(window.tSeguro("js.porteria.sin_permiso_camara"));
           } else if (nombre === "NotFoundError") {
             sincronizarConfigRestauracion();
-            estadoConfigCamara("No se encontró ninguna cámara en este dispositivo."
+            estadoConfigCamara(window.tSeguro("js.porteria.ninguna_camara")
               + (hayCasillaRestauracion() ? TEXTO_GUARDAR_SOLO_RESTAURACION : ""));
             permitir.hidden = true;
             if (select) select.disabled = true;
             if (guardar) guardar.disabled = !hayCasillaRestauracion();
             if (cerrar) cerrar.focus();
           } else {
-            estadoConfigCamara("No se pudo acceder a la cámara. Intenta de nuevo.");
+            estadoConfigCamara(window.tSeguro("js.porteria.no_acceder_camara"));
           }
           permitir.disabled = false;
         } finally {
@@ -1502,7 +1515,7 @@ async function ejecutarCodigoPorteria(raw) {
   const control = typeof AbortController === "function" ? new AbortController() : null;
   const limite = control ? setTimeout(() => control.abort(), MS_ESPERA_ESCANEO) : null;
   const avisoRed = err => {
-    if (err && err.name === "AbortError") return "Tiempo de espera agotado. " + AVISO_SIN_CONEXION;
+    if (err && err.name === "AbortError") return window.tSeguro("js.porteria.tiempo_espera") + AVISO_SIN_CONEXION;
     return AVISO_SIN_CONEXION;
   };
   let r;
@@ -1573,13 +1586,13 @@ async function ejecutarCodigoPorteria(raw) {
       show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
       return "terminal";
     }
-    const quien = v.visitor_nombres
-      ? 'Nombres: ' + esc(v.visitor_nombres) + ' · <strong>Apellidos: ' + esc(v.visitor_apellidos) + '</strong> (' + esc(v.visitor_role_label || v.visitor_role) + ')'
-      : '<strong>' + esc(v.visitor_name) + '</strong> (' + esc(v.visitor_role_label || v.visitor_role) + ')';
+    const personaLegible = htmlNombrePersona(v.visitor_nombres, v.visitor_apellidos, v.visitor_name);
+    const quien = personaLegible + ' (' + esc(v.visitor_role_label || v.visitor_role) + ')';
     show('<p class="alert ok">' + esc(j.message) + '</p>' +
       '<p>' + quien + '<br>' +
-      esc(v.subject) + '<br>Torre ' + esc(v.tower) + ' · Apto ' + esc(v.apartment) +
-      (v.id_number ? '<br>ID: ' + esc(etiquetaTipoDocumento(v.id_tipo)) + ' ' + esc(v.id_number) : '') + '</p>');
+      esc(v.subject) + '<br>' + esc(window.tSeguro("comun.torre")) + ' ' + esc(v.tower)
+      + ' · ' + esc(window.tSeguro("comun.apartamento")) + ' ' + esc(v.apartment) +
+      (v.id_number ? '<br>' + esc(window.tSeguro("js.porteria.id")) + ': ' + esc(etiquetaTipoDocumento(v.id_tipo)) + ' ' + esc(v.id_number) : '') + '</p>');
     recargarPorteria();
   }
   return true;
@@ -1599,10 +1612,10 @@ function prepararPaginaPaquetes(quitarQ = true) {
 let dialogoEntregaSinQr = null;
 let resolverEntregaSinQr = null;
 let focoAntesEntregaSinQr = null;
-const TEXTO_ENTREGA_SIN_QR = "Esta entrega no tiene evidencia verificable. Queda registrada como alternativa y no exonera igual en una disputa. ¿Aceptas entregar sin QR?";
-const TEXTO_TERCERO_CON_QR = "El QR de un paquete registrado manualmente es una alternativa, no una entrega segura: no exonera al celador. Coteja el documento de identidad con la persona y confirma la entrega.";
-const TITULO_ENTREGA_SIN_QR = "Entrega sin QR";
-const TITULO_TERCERO_CON_QR = "Entrega con QR de no registrado";
+const TEXTO_ENTREGA_SIN_QR = window.tSeguro("js.porteria.entrega_sin_qr_texto");
+const TEXTO_TERCERO_CON_QR = window.tSeguro("js.porteria.tercero_con_qr_texto");
+const TITULO_ENTREGA_SIN_QR = window.tSeguro("js.porteria.entrega_sin_qr_titulo");
+const TITULO_TERCERO_CON_QR = window.tSeguro("js.porteria.tercero_con_qr_titulo");
 
 function restaurarFocoEntregaSinQr() {
   const foco = focoAntesEntregaSinQr;
@@ -1637,10 +1650,10 @@ function crearDialogoEntregaSinQr() {
   no.type = "button";
   no.className = "secundario";
   no.dataset.dialogoNo = "";
-  no.textContent = "No acepto";
+  no.textContent = window.tSeguro("js.porteria.no_acepto");
   const si = document.createElement("button");
   si.type = "button";
-  si.textContent = "Acepto la entrega";
+  si.textContent = window.tSeguro("js.porteria.acepto_entrega");
   acciones.append(no, si);
   dialogo.append(titulo, texto, acciones);
   const terminar = (acepta) => {
@@ -1739,7 +1752,7 @@ async function enviarEntrega(uuid, box, opciones, mensajeOk) {
       r2 = await fetch("/api/packages/" + uuid + "/entregar", opciones);
     } catch (err) {
       console.error("entregar paquete:", err);
-      mostrarErrorEntrega(contenedor, "Error de conexión. Intenta de nuevo.");
+      mostrarErrorEntrega(contenedor, window.tSeguro("js.porteria.error_conexion"));
       return;
     }
     let j2;
@@ -1785,16 +1798,16 @@ function confirmarEntrega(box, texto, uuid) {
 
 function htmlFotoPaquete(p) {
   return p.photo_data_uri
-    ? '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete" aria-label="Ampliar foto del paquete">' +
+    ? '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="' + esc(window.tSeguro("js.porteria.foto_paquete_alt")) + '" aria-label="' + esc(window.tSeguro("js.porteria.ampliar_foto_paquete_alt")) + '">' +
       '<img src="' + esc(p.photo_data_uri) + '" class="pkg-preview" alt="">' +
       '</button>'
-    : '<p class="hint">Sin foto del paquete.</p>';
+    : '<p class="hint">' + esc(window.tSeguro("js.porteria.sin_foto_paquete")) + '</p>';
 }
 
 function htmlCodigoPaquete(p, notaHtml = "") {
   const partes = [];
   if (p.short_code) partes.push('<span class="mono">' + esc(p.short_code) + '</span>');
-  if (p.numero_guia) partes.push('Guía: ' + esc(p.numero_guia));
+  if (p.numero_guia) partes.push(esc(window.tSeguro("paquetes.guia_label")) + ' ' + esc(p.numero_guia));
   if (notaHtml) partes.push(notaHtml);
   return partes.length ? '<p class="pkg-datos pkg-datos-codigo">' + partes.join(' · ') + '</p>' : '';
 }
@@ -1812,17 +1825,21 @@ function renderPaquete(j, box, token) {
   const residente = j.residente || {};
   box.innerHTML =
     codigo +
-    '<p class="pkg-datos"><strong>' + esc(residente.nombre) + '</strong> · Torre ' + esc(residente.tower) + ' · ' + esc(residente.apartment) +
+    '<p class="pkg-datos"><strong>' + esc(residente.nombre) + '</strong> · ' + esc(window.tSeguro("comun.torre")) + ' ' + esc(residente.tower) + ' · ' + esc(residente.apartment) +
     (p.description ? '<br>' + esc(p.description) : '') + '</p>' +
-    (recibido ? '<p class="pkg-datos pkg-datos-meta">Recibido: ' + esc(recibido) + '</p>' : '') +
+    (recibido ? '<p class="pkg-datos pkg-datos-meta">' + esc(window.tSeguro("residente.recibido")) + ': ' + esc(recibido) + '</p>' : '') +
     foto +
-    (token ? '<p class="hint">Reclamo verificado por QR: queda como evidencia de la entrega.</p>' : '') +
-    '<button id="btn-entregar" type="button">Marcar entregado</button>';
+    (token ? '<p class="hint">' + esc(window.tSeguro("js.porteria.reclamo_qr_evidencia")) + '</p>' : '') +
+    '<button id="btn-entregar" type="button">' + esc(window.tSeguro("js.porteria.marcar_entregado")) + '</button>';
   enlazarEntregar(
     p.uuid,
     box,
-    "Paquete entregado. El residente debe confirmar en su app.",
-    "¿Confirmas que entregaste el paquete a " + (residente.nombre || "—") + " (Torre " + (residente.tower || "?") + " · " + (residente.apartment || "?") + ")?",
+    window.tSeguro("js.porteria.paquete_entregado_confirmar"),
+    window.tSeguro("js.porteria.confirmar_entrega_qr", {
+      nombre: residente.nombre || "—",
+      torre: residente.tower || "?",
+      apartamento: residente.apartment || "?",
+    }),
     token
   );
   return true;
@@ -1832,21 +1849,21 @@ function etiquetaTipoDocumento(tipo) {
   if (window.Identificacion && typeof Identificacion.etiquetaTipo === "function") {
     return Identificacion.etiquetaTipo(tipo);
   }
-  if (tipo === "CE") return "C.E.";
-  if (tipo === "PAS") return "Pasaporte";
-  return "C.C.";
+  if (tipo === "CE") return window.tSeguro("doc.etiqueta.CE");
+  if (tipo === "PAS") return window.tSeguro("doc.etiqueta.PAS");
+  return window.tSeguro("doc.etiqueta.CC");
 }
 
 function textoMetodoDocumento(metodo) {
   if (window.Identificacion && typeof Identificacion.etiquetaMetodo === "function") {
     return Identificacion.etiquetaMetodo(metodo);
   }
-  if (metodo === "pdf417") return "código de la cédula";
-  if (metodo === "qr") return "QR (evidencia)";
-  if (metodo === "mrz") return "franja del documento";
-  if (metodo === "foto") return "foto del documento";
-  if (metodo === "manual") return "digitado a mano";
-  return "método no reconocido";
+  if (metodo === "pdf417") return window.tSeguro("doc.metodo.pdf417");
+  if (metodo === "qr") return window.tSeguro("doc.metodo.qr");
+  if (metodo === "mrz") return window.tSeguro("doc.metodo.mrz");
+  if (metodo === "foto") return window.tSeguro("doc.metodo.foto");
+  if (metodo === "manual") return window.tSeguro("doc.metodo.manual");
+  return window.tSeguro("doc.metodo.no_reconocido");
 }
 
 function renderTercero(p, box, token) {
@@ -1856,18 +1873,16 @@ function renderTercero(p, box, token) {
     box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
     return false;
   }
-  const quien = p.tercero_nombres
-    ? 'Nombres: ' + esc(p.tercero_nombres) + ' · <strong>Apellidos: ' + esc(p.tercero_apellidos) + '</strong>'
-    : '<strong>' + esc(p.nombre_tercero) + '</strong>';
+  const quien = htmlNombrePersona(p.tercero_nombres, p.tercero_apellidos, p.nombre_tercero);
   const foto = htmlFotoPaquete(p);
-  const codigo = htmlCodigoPaquete(p, '<span class="chip manual">No registrado</span>');
+  const codigo = htmlCodigoPaquete(p, '<span class="chip manual">' + esc(window.tSeguro("paquetes.no_registrado")) + '</span>');
   const destino = (p.tower || p.apartment)
-    ? '<br>Torre ' + esc(p.tower || "?") + ' · Apartamento ' + esc(p.apartment || "?")
+    ? '<br>' + esc(window.tSeguro("comun.torre")) + ' ' + esc(p.tower || "?") + ' · ' + esc(window.tSeguro("comun.apartamento")) + ' ' + esc(p.apartment || "?")
     : '';
   const meta = [];
-  if (p.tercero_celular) meta.push('Celular: ' + esc(p.tercero_celular));
+  if (p.tercero_celular) meta.push(esc(window.tSeguro("js.porteria.celular")) + ': ' + esc(p.tercero_celular));
   const recibido = formatearFechaHora(p.created_at);
-  if (recibido) meta.push('Recibido: ' + esc(recibido));
+  if (recibido) meta.push(esc(window.tSeguro("residente.recibido")) + ': ' + esc(recibido));
   const metaHtml = meta.length
     ? '<p class="pkg-datos pkg-datos-meta">' + meta.join(' · ') + '</p>'
     : '';
@@ -1875,9 +1890,9 @@ function renderTercero(p, box, token) {
     codigo +
     '<p class="pkg-datos">' + quien + destino +
     (p.description ? '<br>' + esc(p.description) : '') + '</p>' + metaHtml + foto +
-    (token ? '<p class="hint">QR de paquete registrado manualmente: alternativa, no entrega segura. Coteja el documento.</p>' : '') +
+    (token ? '<p class="hint">' + esc(window.tSeguro("js.porteria.qr_manual_ayuda")) + '</p>' : '') +
     '<div data-id-tercero></div>' +
-    '<button id="btn-entregar" type="button">Marcar entregado</button>';
+    '<button id="btn-entregar" type="button">' + esc(window.tSeguro("js.porteria.marcar_entregado")) + '</button>';
   const contenedorId = box.querySelector("[data-id-tercero]");
   const botonEntregar = box.querySelector("#btn-entregar");
   if (!contenedorId || !botonEntregar) return false;
@@ -1890,7 +1905,7 @@ function renderTercero(p, box, token) {
         firma: "firma_documento",
         foto: "foto_documento_b64",
       },
-      etiqueta: "Documento de quien reclama",
+      etiqueta: window.tSeguro("js.porteria.documento_reclama"),
       obligatorio: true,
       conFoto: true,
       numeroId: "tercero-cedula",
@@ -1900,7 +1915,7 @@ function renderTercero(p, box, token) {
       },
     });
   } else {
-    contenedorId.innerHTML = '<div class="form"><label>Documento de quien reclama' +
+    contenedorId.innerHTML = '<div class="form"><label>' + esc(window.tSeguro("js.porteria.documento_reclama")) +
       '<input id="tercero-cedula" maxlength="30" autocomplete="off"></label></div>';
   }
   botonEntregar.addEventListener("click", async () => {
@@ -1913,13 +1928,13 @@ function renderTercero(p, box, token) {
       console.error("leer identificación:", err);
     }
     if (!doc) {
-      alert("No se pudo leer la identificación del formulario. Inténtalo de nuevo.");
+      alert(window.tSeguro("js.comun.error_leer_id"));
       return;
     }
     const numero = String((doc && doc.numero) || "").trim();
     if (!numero) {
-      if (window.Identificacion) Identificacion.marcarError(box, "Escribe o escanea el número del documento de quien reclama.");
-      else alert("Digita o escanea el número del documento de quien reclama");
+      if (window.Identificacion) Identificacion.marcarError(box, window.tSeguro("js.porteria.falta_numero_reclama"));
+      else alert(window.tSeguro("js.porteria.digita_numero_reclama"));
       return;
     }
     const evidenciaOk = window.Identificacion
@@ -1927,9 +1942,9 @@ function renderTercero(p, box, token) {
       : Boolean(doc.firma && doc.metodo && doc.metodo !== "manual");
     if (!evidenciaOk) {
       if (window.Identificacion) {
-        Identificacion.marcarError(box, "Falta evidencia: escanea el código del documento o toma una foto de soporte.");
+        Identificacion.marcarError(box, window.tSeguro("js.guarda.falta_evidencia"));
       } else {
-        alert("Falta evidencia: escanea el código del documento o toma una foto de soporte.");
+        alert(window.tSeguro("js.guarda.falta_evidencia"));
       }
       return;
     }
@@ -1943,17 +1958,20 @@ function renderTercero(p, box, token) {
     let titulo = token ? TITULO_TERCERO_CON_QR : undefined;
     if (!token) {
       if (porCodigo) {
-        titulo = "Entrega con documento (alternativa)";
-        mensaje = "Documento recibido por " + textoMetodoDocumento(doc.metodo) + ": " +
-          etiquetaTipoDocumento(doc.tipo) + " " + numero + " (firma guardada como evidencia). " +
-          "La entrega de un no registrado sigue siendo una alternativa y no exonera como el QR de un residente. ¿Confirmas la entrega?";
+        titulo = window.tSeguro("js.porteria.entrega_doc_titulo");
+        mensaje = window.tSeguro("js.porteria.entrega_doc_codigo_msg", {
+          metodo: textoMetodoDocumento(doc.metodo),
+          tipo: etiquetaTipoDocumento(doc.tipo),
+          numero,
+        });
       } else if (porFoto) {
-        titulo = "Entrega con documento (foto de soporte)";
-        mensaje = "Documento recibido con foto de soporte: " + etiquetaTipoDocumento(doc.tipo) + " " + numero +
-          ". La foto queda cifrada 12 meses y solo la ven guarda y administración. " +
-          "La entrega de un no registrado sigue siendo una alternativa y no exonera como el QR de un residente. ¿Confirmas la entrega?";
+        titulo = window.tSeguro("js.porteria.entrega_doc_foto_titulo");
+        mensaje = window.tSeguro("js.porteria.entrega_doc_foto_msg", {
+          tipo: etiquetaTipoDocumento(doc.tipo),
+          numero,
+        });
       } else {
-        alert("Falta evidencia: escanea el código del documento o toma una foto de soporte.");
+        alert(window.tSeguro("js.guarda.falta_evidencia"));
         return;
       }
     }
@@ -1970,7 +1988,7 @@ function renderTercero(p, box, token) {
         foto_documento_b64: doc.foto || "",
         token,
       })},
-      "Paquete entregado. Documento registrado como evidencia."
+      window.tSeguro("js.porteria.entrega_doc_ok")
     );
   });
   return true;

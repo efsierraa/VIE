@@ -30,6 +30,7 @@ import hmac
 import re
 import unicodedata
 
+from app import i18n
 from app.security import SECRET
 
 TIPOS_DOCUMENTO = {
@@ -37,17 +38,9 @@ TIPOS_DOCUMENTO = {
     "CE": "Cédula de extranjería",
     "PAS": "Pasaporte",
 }
-ETIQUETAS_DOCUMENTO = {"CC": "C.C.", "CE": "C.E.", "PAS": "Pasaporte"}
 METODOS_DOCUMENTO = ("manual", "pdf417", "qr", "mrz", "foto")
 METODOS_CODIGO = frozenset({"pdf417", "qr", "mrz"})
 METODOS_EVIDENCIA = METODOS_CODIGO | {"foto"}
-ETIQUETAS_METODO = {
-    "manual": "manual",
-    "pdf417": "código PDF417",
-    "qr": "QR (firma)",
-    "mrz": "zona MRZ",
-    "foto": "foto del documento",
-}
 TIPO_DEFECTO = "CC"
 LARGO_MAXIMO_NUMERO = 30
 LARGO_MAXIMO_CONTENIDO = 4096
@@ -61,7 +54,12 @@ NUMERO_PAS_RE = re.compile(r"^[A-Z0-9]{4,20}$")
 
 
 class DocumentoInvalido(ValueError):
-    """Error de validación con un mensaje listo para mostrar a la persona."""
+    """Error de validación con una clave del catálogo lista para traducir."""
+
+    def __init__(self, clave: str, **parametros):
+        self.clave = clave
+        self.parametros = parametros
+        super().__init__(i18n.t(clave, **parametros) if i18n.clave_existe(clave) else clave)
 
 
 def normalizar_tipo(valor: str | None) -> str:
@@ -69,17 +67,23 @@ def normalizar_tipo(valor: str | None) -> str:
     if not tipo:
         return TIPO_DEFECTO
     if tipo not in TIPOS_DOCUMENTO:
-        raise DocumentoInvalido("Tipo de documento no válido")
+        raise DocumentoInvalido("error.doc.tipo_invalido")
     return tipo
 
 
 def etiqueta_tipo(tipo: str | None) -> str:
-    return ETIQUETAS_DOCUMENTO.get((tipo or TIPO_DEFECTO).strip().upper(), ETIQUETAS_DOCUMENTO[TIPO_DEFECTO])
+    codigo = (tipo or TIPO_DEFECTO).strip().upper()
+    if codigo not in TIPOS_DOCUMENTO:
+        codigo = TIPO_DEFECTO
+    return i18n.t(f"doc.etiqueta.{codigo}")
 
 
 def nombre_tipo(tipo: str | None) -> str:
     """Nombre completo del tipo para el Excel y textos largos."""
-    return TIPOS_DOCUMENTO.get((tipo or TIPO_DEFECTO).strip().upper(), TIPOS_DOCUMENTO[TIPO_DEFECTO])
+    codigo = (tipo or TIPO_DEFECTO).strip().upper()
+    if codigo not in TIPOS_DOCUMENTO:
+        codigo = TIPO_DEFECTO
+    return i18n.t(f"doc.tipo.{codigo}")
 
 
 def etiqueta_documento(tipo: str | None, numero: str | None) -> str:
@@ -91,7 +95,12 @@ def etiqueta_documento(tipo: str | None, numero: str | None) -> str:
 
 
 def etiqueta_metodo(metodo: str | None) -> str:
-    return ETIQUETAS_METODO.get((metodo or "").strip().lower(), (metodo or "").strip())
+    codigo = (metodo or "").strip().lower()
+    if codigo in METODOS_DOCUMENTO:
+        clave = f"doc.metodo.{codigo}"
+        if i18n.clave_existe(clave):
+            return i18n.t(clave)
+    return (metodo or "").strip()
 
 
 def normalizar_numero(tipo: str, numero: str | None, *, original: str | None = None) -> str | None:
@@ -104,21 +113,21 @@ def normalizar_numero(tipo: str, numero: str | None, *, original: str | None = N
     if not valor:
         return None
     if len(valor) > LARGO_MAXIMO_NUMERO:
-        raise DocumentoInvalido("El número de documento es demasiado largo")
+        raise DocumentoInvalido("error.doc.numero_largo")
     if original is not None and valor == (original or "").strip():
         return valor
     compacto = re.sub(r"[\s.]+", "", valor)
     if tipo == "CC":
         if not NUMERO_CC_RE.fullmatch(compacto):
-            raise DocumentoInvalido("La cédula de ciudadanía debe tener entre 3 y 10 dígitos")
+            raise DocumentoInvalido("error.doc.cc_formato")
         return compacto
     compacto = compacto.upper()
     if tipo == "CE":
         if not NUMERO_CE_RE.fullmatch(compacto):
-            raise DocumentoInvalido("La cédula de extranjería debe tener entre 3 y 15 letras o dígitos")
+            raise DocumentoInvalido("error.doc.ce_formato")
         return compacto
     if not NUMERO_PAS_RE.fullmatch(compacto):
-        raise DocumentoInvalido("El pasaporte debe tener entre 4 y 20 letras o dígitos")
+        raise DocumentoInvalido("error.doc.pas_formato")
     return compacto
 
 
@@ -127,7 +136,7 @@ def normalizar_firma(valor: str | None) -> str | None:
     if not firma:
         return None
     if not FIRMA_RE.fullmatch(firma):
-        raise DocumentoInvalido("La firma del documento no es válida")
+        raise DocumentoInvalido("error.doc.firma_invalida")
     return firma
 
 
@@ -146,24 +155,24 @@ def normalizar_metodo(
     if not numero and not firma:
         return None
     if not numero:
-        raise DocumentoInvalido("Escribe el número del documento")
+        raise DocumentoInvalido("error.doc.numero_requerido")
     metodo = (valor or "").strip().lower()
     if not metodo:
         if firma:
-            raise DocumentoInvalido("Indica el método del documento recibido por código")
+            raise DocumentoInvalido("error.doc.metodo_requerido")
         return "manual"
     if metodo not in METODOS_DOCUMENTO:
-        raise DocumentoInvalido("Método de documento no válido")
+        raise DocumentoInvalido("error.doc.metodo_invalido")
     if metodo == "manual":
         if firma:
-            raise DocumentoInvalido("Un documento recibido por código no puede quedar como manual")
+            raise DocumentoInvalido("error.doc.codigo_no_manual")
         return metodo
     if not firma:
-        raise DocumentoInvalido("Falta la firma de la evidencia del documento")
+        raise DocumentoInvalido("error.doc.falta_firma")
     if metodo == "pdf417" and tipo != "CC":
-        raise DocumentoInvalido("El PDF417 solo aplica a la cédula de ciudadanía")
+        raise DocumentoInvalido("error.doc.pdf417_solo_cc")
     if metodo == "qr" and tipo == "PAS":
-        raise DocumentoInvalido("El pasaporte no se recibe por QR")
+        raise DocumentoInvalido("error.doc.pas_solo_qr")
     return metodo
 
 
@@ -180,7 +189,7 @@ def normalizar_documento_con_codigo(
     siempre proviene de un código analizado por el servidor.
     """
     if not (contenido or "").strip("\x00 \t\r\n"):
-        raise DocumentoInvalido("Falta el contenido del código escaneado")
+        raise DocumentoInvalido("error.doc.contenido_requerido")
     resultado = analizar_codigo(tipo, contenido)
     tipo_codigo = resultado["tipo"]
     numero_codigo = resultado.get("numero")
@@ -190,15 +199,13 @@ def normalizar_documento_con_codigo(
             try:
                 escrito_norm = normalizar_numero(tipo_codigo, escrito)
             except DocumentoInvalido as exc:
-                raise DocumentoInvalido(
-                    "El número escrito no es válido para el tipo de documento"
-                ) from exc
+                raise DocumentoInvalido("error.doc.numero_no_valido_tipo") from exc
             if escrito_norm != numero_codigo:
-                raise DocumentoInvalido("El número escrito no coincide con el código escaneado")
+                raise DocumentoInvalido("error.doc.numero_no_coincide")
         numero_final = numero_codigo
     else:
         if not escrito:
-            raise DocumentoInvalido("Escribe el número del documento")
+            raise DocumentoInvalido("error.doc.numero_requerido")
         numero_final = escrito
     return normalizar_documento(
         tipo=tipo_codigo,
@@ -248,7 +255,7 @@ def firma_codigo(contenido: str) -> str:
 def firma_foto_documento(jpeg: bytes) -> str:
     """HMAC de integridad de la foto normalizada (no es una validación de identidad)."""
     if not jpeg:
-        raise DocumentoInvalido("La foto del documento está vacía")
+        raise DocumentoInvalido("error.doc.foto_vacia")
     return firma_codigo("foto\n" + hashlib.sha256(jpeg).hexdigest())
 
 
@@ -619,9 +626,9 @@ def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
     tipo = normalizar_tipo(tipo_valor)
     raw = "" if contenido is None else str(contenido)
     if not raw.strip("\x00 \t\r\n"):
-        raise DocumentoInvalido("El código está vacío")
+        raise DocumentoInvalido("error.doc.codigo_vacio")
     if len(raw) > LARGO_MAXIMO_CONTENIDO:
-        raise DocumentoInvalido("El código es demasiado largo")
+        raise DocumentoInvalido("error.doc.codigo_largo")
     pdf = parse_pdf417(raw)
     if pdf:
         # Firma canónica: el número del documento, no el contenido crudo (los
@@ -638,10 +645,10 @@ def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
             "nombre_completo": pdf["nombre_completo"],
             "fecha_nacimiento": pdf["fecha_nacimiento"],
             "firma": firma,
-            "mensaje": "Cédula amarilla leída por PDF417.",
+            "mensaje": i18n.t("doc.mensaje.pdf417"),
         }
     if "PubDSK_" in raw:
-        raise DocumentoInvalido("No se pudo interpretar el código de la cédula; vuelve a escanearlo o digita el número")
+        raise DocumentoInvalido("error.doc.pdf417_no_interpretado")
 
     mrz = parse_mrz(raw)
     if mrz:
@@ -657,15 +664,15 @@ def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
             "nombre_completo": mrz["nombre_completo"],
             "fecha_nacimiento": mrz["fecha_nacimiento"],
             "firma": firma,
-            "mensaje": "Zona MRZ leída.",
+            "mensaje": i18n.t("doc.mensaje.mrz"),
         }
     if _parece_mrz(raw):
-        raise DocumentoInvalido("La franja de lectura del documento no es válida: revisa que se haya leído completa")
+        raise DocumentoInvalido("error.doc.mrz_invalida")
 
     if tipo == "PAS":
-        raise DocumentoInvalido("El pasaporte no tiene un código legible desde la app; digita su número")
+        raise DocumentoInvalido("error.doc.pas_sin_codigo")
     if len(raw) < 16:
-        raise DocumentoInvalido("El código leído es demasiado corto para una cédula")
+        raise DocumentoInvalido("error.doc.codigo_corto")
     firma = firma_codigo(f"qr\n{raw}")
     return {
         "ok": True,
@@ -677,7 +684,7 @@ def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
         "nombre_completo": None,
         "fecha_nacimiento": None,
         "firma": firma,
-        "mensaje": "QR recibido como firma interna (evidencia; la app no lo valida con la Registraduría). Escribe el número que aparece en el documento.",
+        "mensaje": i18n.t("doc.mensaje.qr"),
     }
 
 

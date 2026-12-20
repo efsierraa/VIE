@@ -27,6 +27,32 @@ REQUIRED_PAGES = {
     "documentos-de-identidad.md",
 }
 
+PAGINAS_USUARIO = {
+    "Home",
+    "guarda",
+    "administracion",
+    "residente",
+    "empresa-de-seguridad",
+    "visitas",
+    "paquetes",
+    "piscina",
+    "cuentas",
+    "soporte",
+    "documentos-de-identidad",
+}
+
+GUIA_USUARIO_BILINGUE = {
+    "2fa-admin",
+    "codigos-generados",
+    "configuracion-camara",
+    "documentos-identidad",
+    "entrega-qr",
+    "paquetes-confirmacion",
+    "piscina",
+    "roles-visitante",
+    "soporte",
+}
+
 
 def _links(page: Path) -> list[str]:
     return LINK_RE.findall(page.read_text(encoding="utf-8"))
@@ -35,6 +61,39 @@ def _links(page: Path) -> list[str]:
 def test_paginas_de_la_wiki_existen():
     presentes = {p.name for p in WIKI_DIR.glob("*.md")}
     assert REQUIRED_PAGES <= presentes
+
+
+def test_paginas_en_ingles_de_la_wiki_existen():
+    faltantes = []
+    for nombre in sorted(PAGINAS_USUARIO):
+        if not (WIKI_DIR / f"{nombre}-en.md").is_file():
+            faltantes.append(f"{nombre}-en.md")
+    assert not faltantes, "Faltan páginas en inglés: " + ", ".join(faltantes)
+
+
+def test_enlaces_de_idioma_apuntan_a_la_pagina_correcta():
+    errores = []
+    for nombre in sorted(PAGINAS_USUARIO):
+        espanol = (WIKI_DIR / f"{nombre}.md").read_text(encoding="utf-8")
+        ingles = (WIKI_DIR / f"{nombre}-en.md").read_text(encoding="utf-8")
+        if f"[English]({nombre}-en)" not in espanol:
+            errores.append(f"{nombre}.md no enlaza {nombre}-en")
+        if f"[Español]({nombre})" not in ingles:
+            errores.append(f"{nombre}-en.md no enlaza {nombre}")
+        for pagina, texto in ((f"{nombre}.md", espanol), (f"{nombre}-en.md", ingles)):
+            encabezado = " ".join(texto.splitlines()[:4])
+            if "Idioma / Language" not in encabezado:
+                errores.append(f"{pagina} no tiene enlace de idioma en la cabecera")
+    sidebar = (WIKI_DIR / "_Sidebar.md").read_text(encoding="utf-8")
+    if "[English](Home-en)" not in sidebar:
+        errores.append("_Sidebar.md no enlaza Home-en")
+    assert not errores, "Enlaces de idioma incorrectos: " + ", ".join(errores)
+
+
+def test_home_en_indexa_las_paginas_en_ingles():
+    texto = (WIKI_DIR / "Home-en.md").read_text(encoding="utf-8")
+    for nombre in sorted(PAGINAS_USUARIO - {"Home"}):
+        assert f"]({nombre}-en)" in texto
 
 
 def test_enlaces_internos_de_la_wiki_resuelven():
@@ -72,6 +131,21 @@ def test_readme_enlaza_a_la_wiki_y_a_la_regla():
     assert "https://github.com/efsierraa/VIE/wiki" in readme
     assert "docs/wiki-publicacion.md" in readme
     assert "docs/wiki/" in readme
+    assert "README.en.md" in readme
+    readme_en = (ROOT / "README.en.md").read_text(encoding="utf-8")
+    assert "README.md" in readme_en
+    assert "docs/wiki/" in readme_en
+    for archivo in sorted(GUIA_USUARIO_BILINGUE):
+        espanol = ROOT / "docs" / f"{archivo}.md"
+        ingles = ROOT / "docs" / f"{archivo}-en.md"
+        assert espanol.is_file(), f"Falta {espanol}"
+        assert ingles.is_file(), f"Falta {ingles}"
+        texto_es = espanol.read_text(encoding="utf-8")
+        texto_en = ingles.read_text(encoding="utf-8")
+        assert f"[English]({archivo}-en.md)" in texto_es
+        assert f"[Español]({archivo}.md)" in texto_en
+    for nombre in sorted(PAGINAS_USUARIO):
+        assert (WIKI_DIR / f"{nombre}-en.md").is_file()
     agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "docs/wiki/" in agents
     assert "scripts/sync_wiki.py" in agents
@@ -79,6 +153,12 @@ def test_readme_enlaza_a_la_wiki_y_a_la_regla():
     assert "UX/UI" in agents
     publicacion = (ROOT / "docs" / "wiki-publicacion.md").read_text(encoding="utf-8")
     assert "UX/UI" in publicacion
+    assert "*-en.md" not in publicacion or "<pagina>-en.md" in publicacion
+    assert "README.en.md" in publicacion
+    idiomas = (ROOT / "docs" / "idiomas.md").read_text(encoding="utf-8")
+    assert "Documentación de usuario en ambos idiomas" in idiomas
+    assert "README.en.md" in idiomas
+    assert "#212" in idiomas
 
 
 def test_workflow_wiki_publica_al_cambiar_docs_wiki():

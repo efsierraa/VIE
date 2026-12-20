@@ -8,7 +8,7 @@ if (formInvitacion) {
     const repetir = datos.get("repetir");
     if (clave !== null && repetir !== null && clave !== repetir) {
       evento.preventDefault();
-      alert("Las claves no coinciden");
+      alert(window.tSeguro("invitacion.error_no_coinciden"));
       const campo = formInvitacion.querySelector("input[name=repetir]");
       if (campo) campo.focus();
       return;

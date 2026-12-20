@@ -4,24 +4,24 @@ const result = document.getElementById("result");
 
 function mostrarPase(j) {
   if (!result) {
-    alert("No se pudo mostrar el pase. Actualiza la página e inténtalo de nuevo.");
+    alert(window.tSeguro("js.residente.no_mostrar_pase_actualiza"));
     return;
   }
   if (!j || !j.visit || typeof j.qr_data_uri !== "string" || typeof j.token !== "string") {
-    alert("No se pudo mostrar el pase. Inténtalo de nuevo.");
+    alert(window.tSeguro("js.residente.no_mostrar_pase"));
     return;
   }
   const v = j.visit;
   const codigoBase = v.short_code || "";
-  const codigo = codigoBase || "(sin código)";
+  const codigo = codigoBase || window.tSeguro("js.residente.sin_codigo");
   const archivoCodigo = codigoBase || "pase";
   const aviso = ocultarAviso("result-aviso");
   // Visible antes de cambiar el contenido para que aria-live lo anuncie.
   result.classList.remove("hidden");
   if (aviso) {
     aviso.textContent = codigoBase
-      ? "Pase generado. Código para portería: " + codigoBase + "."
-      : "Pase generado.";
+      ? window.tSeguro("js.residente.pase_generado_codigo", {codigo: codigoBase})
+      : window.tSeguro("js.residente.pase_generado");
     aviso.hidden = false;
   }
   const qr = document.getElementById("qr-img");
@@ -36,19 +36,17 @@ function mostrarPase(j) {
   const nota = document.getElementById("pase-nota");
   if (nota) {
     if (v.status === "dentro") {
-      nota.textContent = "La visita ya ingresó. El código sigue sirviendo para marcar la salida, y puedes compartir el pase para mostrar la información en portería.";
+      nota.textContent = window.tSeguro("js.residente.visita_ya_ingreso_nota");
       nota.classList.remove("hidden");
     } else {
       nota.textContent = "";
       nota.classList.add("hidden");
     }
   }
-  const text = "Pase de ingreso VIE\n" +
-    "Visitante: " + v.visitor_name + "\n" +
-    "Asunto: " + v.subject + "\n" +
-    "Torre " + v.tower + " — Apto " + v.apartment + "\n" +
-    (codigoBase ? "Código para portería: " + codigoBase + "\n" : "") +
-    "Un solo uso.";
+  const text = textoPaseVisita(v, {
+    codigo: codigoBase,
+    pie: window.tSeguro("guarda.pase_un_solo_uso"),
+  });
   const wa = document.getElementById("btn-wa");
   if (wa) {
     wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, text, "pase-vie-" + archivoCodigo + ".png");
@@ -69,7 +67,7 @@ form.addEventListener("submit", async (e) => {
     docVisita = window.Identificacion ? Identificacion.leer(form) : null;
   } catch (err) {
     console.error("leer identificación:", err);
-    alert("No se pudo leer la identificación del formulario. Inténtalo de nuevo.");
+    alert(window.tSeguro("js.comun.error_leer_id"));
     return;
   }
   if (docVisita) {
@@ -77,7 +75,7 @@ form.addEventListener("submit", async (e) => {
       docVisita.numero || docVisita.foto || docVisita.firma || docVisita.contenido
     );
     if (usaDocumento && !docVisita.numero) {
-      Identificacion.marcarError(form, "Escribe el número del documento.");
+      Identificacion.marcarError(form, window.tSeguro("error.doc.numero_requerido"));
       return;
     }
     data.id_tipo = docVisita.tipo;
@@ -97,10 +95,10 @@ form.addEventListener("submit", async (e) => {
     j = await leerJson(r);
   } catch (error) {
     console.error("crear visita:", error);
-    alert("No se pudo crear la visita. " + AVISO_SIN_CONEXION);
+    alert(window.tSeguro("js.residente.no_crear_visita", {conexion: AVISO_SIN_CONEXION}));
     return;
   }
-  if (!r.ok || !j.ok) { alert(j.detail || "Error creando la visita"); return; }
+  if (!r.ok || !j.ok) { alert(j.detail || window.tSeguro("js.residente.error_crear_visita")); return; }
   mostrarPase(j);
   form.reset();
   if (window.Identificacion) Identificacion.reiniciar(form);
@@ -115,11 +113,11 @@ document.querySelectorAll("[data-verqr]").forEach(btn => btn.addEventListener("c
     j = await leerJson(r);
   } catch (error) {
     console.error("abrir pase:", error);
-    alert("No se pudo abrir el pase. " + AVISO_SIN_CONEXION);
+    alert(window.tSeguro("js.residente.no_abrir_pase", {conexion: AVISO_SIN_CONEXION}));
     return;
   }
   if (r.ok && j.ok) mostrarPase(j);
-  else alert(j.detail || "No se pudo abrir el pase");
+  else alert(j.detail || window.tSeguro("js.residente.no_abrir_pase_generico"));
 }));
 
 document.querySelectorAll("[data-pkgqr]").forEach(btn => btn.addEventListener("click", () => {
@@ -130,36 +128,36 @@ document.querySelectorAll("[data-pkgqr]").forEach(btn => btn.addEventListener("c
 document.querySelectorAll("[data-confirmar]").forEach(btn => btn.addEventListener("click", async () => {
   const fila = btn.closest("tr");
   const codigo = fila && fila.querySelector("strong") ? fila.querySelector("strong").textContent.trim() : "";
-  if (!confirm("¿Confirmas que recibiste el paquete " + codigo + "? Esta acción no se puede deshacer.")) return;
+  if (!confirm(window.tSeguro("js.residente.confirmar_recibido", {codigo}))) return;
   const r = await fetch("/api/packages/" + btn.dataset.confirmar + "/confirmar", {method: "POST"});
   if (r.ok) location.reload();
-  else { const j = await r.json(); alert(j.detail || "Error"); }
+  else { const j = await r.json(); alert(j.detail || window.tSeguro("js.comun.error")); }
 }));
 
 document.querySelectorAll("[data-disputar]").forEach(btn => btn.addEventListener("click", async () => {
-  if (!confirm("¿Confirmas que NO recibiste este paquete? Administración revisará el documento de quien reclamó y la verificación de portería; podrás dar tu versión al resolver la disputa.")) return;
+  if (!confirm(window.tSeguro("js.residente.confirmar_no_recibido"))) return;
   const r = await fetch("/api/packages/" + btn.dataset.disputar + "/disputar", {method: "POST"});
   if (r.ok) location.reload();
-  else { const j = await r.json(); alert(j.detail || "Error"); }
+  else { const j = await r.json(); alert(j.detail || window.tSeguro("js.comun.error")); }
 }));
 
 document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener("click", async () => {
-  if (!confirm("Al aceptar, el paquete quedará como recibido cuando portería también confirme. Si aún no lo recibiste, no aceptes y contacta administración. ¿Aceptas y confirmas la recepción?")) return;
+  if (!confirm(window.tSeguro("js.residente.confirmar_resolver"))) return;
   const r = await fetch("/api/packages/" + btn.dataset.resolver + "/resolver", {method: "POST"});
   const j = await r.json();
   if (r.ok && j.ok) {
-    alert(j.resuelta ? "Disputa resuelta: el paquete quedó confirmado como recibido." : "Tu acuerdo quedó registrado; falta que portería confirme.");
+    alert(j.resuelta ? window.tSeguro("js.residente.disputa_resuelta") : window.tSeguro("js.residente.acuerdo_registrado_porteria"));
     location.reload();
   } else {
-    alert(j.detail || "Error resolviendo la disputa");
+    alert(j.detail || window.tSeguro("js.residente.error_resolver_disputa"));
   }
 }));
 
 document.querySelectorAll("[data-cancel]").forEach(btn => btn.addEventListener("click", async () => {
   const fila = btn.closest("tr");
   const codigo = fila && fila.querySelector("strong") ? fila.querySelector("strong").textContent.trim() : "";
-  if (!confirm("¿Cancelar la visita con código " + codigo + "? El código dejará de funcionar y no se puede recuperar.")) return;
+  if (!confirm(window.tSeguro("js.residente.confirmar_cancelar", {codigo}))) return;
   const r = await fetch("/api/visits/" + btn.dataset.cancel + "/cancel", {method: "POST"});
   if (r.ok) location.reload();
-  else { const j = await r.json(); alert(j.detail || "No se pudo cancelar"); }
+  else { const j = await r.json(); alert(j.detail || window.tSeguro("js.residente.no_cancelar")); }
 }));

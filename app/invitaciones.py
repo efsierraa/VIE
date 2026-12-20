@@ -14,7 +14,7 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
-from app import integraciones, recordatorios
+from app import i18n, integraciones, recordatorios
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_email
 from app.models import HORAS_INVITACION, Conjunto, Invitation, User
 from app.utils import utcnow
@@ -31,9 +31,9 @@ ESTADO_SIN_CONTACTO = "sin_contacto"
 def nueva_invitacion(db: Session, user: User) -> str:
     """Crea o regenera el token; devuelve el crudo y deja el cambio sin commit."""
     if user.active:
-        raise ValueError("La cuenta ya está activa: no necesita invitación")
+        raise ValueError(i18n.t("error.api.cuenta_ya_activa"))
     if user.conjunto_id is None:
-        raise ValueError("La cuenta no pertenece a un conjunto")
+        raise ValueError(i18n.t("error.invitacion.cuenta_no_conjunto"))
     token = secrets.token_urlsafe(32)
     ahora = utcnow()
     token_hash = hashlib.sha256(token.encode()).hexdigest()
@@ -144,12 +144,12 @@ async def enviar_invitacion(
     resultado["url_publica"] = base
     if conjunto is None or not conjunto.active:
         envio["estado"] = ESTADO_ERROR
-        envio["detalle"] = "El conjunto no está activo"
+        envio["detalle"] = i18n.t("error.invitacion.conjunto_inactivo")
         return resultado
 
     if not base:
         envio["estado"] = ESTADO_SIN_URL
-        envio["detalle"] = "No hay URL pública HTTPS: guarda una en Plataforma o abre la app por HTTPS"
+        envio["detalle"] = i18n.t("error.invitacion.sin_url")
         return resultado
 
     url = base.rstrip("/") + url_relativa(token)
@@ -169,7 +169,12 @@ async def enviar_invitacion(
         and getattr(email_adapter, "habilitado_global", True)
     ):
         if not getattr(email_adapter, "configurado", False):
-            _agregar_intento(resultado, recordatorios.CANAL_EMAIL, ESTADO_NO_CONFIGURADO, "SMTP no configurado")
+            _agregar_intento(
+                resultado,
+                recordatorios.CANAL_EMAIL,
+                ESTADO_NO_CONFIGURADO,
+                i18n.t("error.invitacion.smtp_no_configurado"),
+            )
         else:
             try:
                 await email_adapter.enviar(email, asunto, texto)
@@ -197,7 +202,12 @@ async def enviar_invitacion(
             getattr(whatsapp_adapter, "configurado", False),
         )
         if not configurado:
-            _agregar_intento(resultado, recordatorios.CANAL_WHATSAPP, ESTADO_NO_CONFIGURADO, "WhatsApp no configurado")
+            _agregar_intento(
+                resultado,
+                recordatorios.CANAL_WHATSAPP,
+                ESTADO_NO_CONFIGURADO,
+                i18n.t("error.invitacion.whatsapp_no_configurado"),
+            )
         else:
             try:
                 await whatsapp_adapter.enviar_invitacion(
@@ -215,10 +225,10 @@ async def enviar_invitacion(
     if not intentos:
         if not email and not whatsapp:
             envio["estado"] = ESTADO_SIN_CONTACTO
-            envio["detalle"] = "La cuenta no tiene correo ni celular válido para WhatsApp"
+            envio["detalle"] = i18n.t("error.invitacion.sin_contacto")
         else:
             envio["estado"] = ESTADO_NO_CONFIGURADO
-            envio["detalle"] = "No hay un canal habilitado y configurado para enviar la invitación"
+            envio["detalle"] = i18n.t("error.invitacion.sin_canal")
         return resultado
 
     errores = [i["detalle"] for i in intentos if i["estado"] == ESTADO_ERROR and i["detalle"]]
@@ -228,7 +238,7 @@ async def enviar_invitacion(
         envio["detalle"] = " · ".join(dict.fromkeys(errores))
     else:
         envio["estado"] = ESTADO_NO_CONFIGURADO
-        envio["detalle"] = " · ".join(dict.fromkeys(sin_config)) or "Ningún canal pudo enviar la invitación"
+        envio["detalle"] = " · ".join(dict.fromkeys(sin_config)) or i18n.t("error.invitacion.ningun_canal")
     log.info(
         "invitacion_no_enviada usuario=%s estado=%s intentos=%s",
         user.username,

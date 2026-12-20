@@ -1,3 +1,5 @@
+**Idioma / Language:** Español | [English](empresa-de-seguridad-en)
+
 # Empresa de seguridad y plataforma
 
 Una instalación de VIE puede servir a varias organizaciones. La **organización** es quien opera la app: una empresa de seguridad, una inmobiliaria o la administración de un conjunto. Cada organización tiene uno o varios **conjuntos**, y cada conjunto es la frontera de datos.

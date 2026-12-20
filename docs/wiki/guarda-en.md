@@ -1,0 +1,35 @@
+**Idioma / Language:** [Español](guarda) | English
+
+# Guard
+
+The guard account works at a community gate. It has two main screens: `/guarda` for visits and `/guarda/paquetes` for packages. The `piscina` role account uses `/piscina` (see [Pool](piscina-en)).
+
+## Gate: visits
+
+- **Scan pass:** in `/guarda`, choose **Entry** or **Exit**, scan the code with the USB reader (default) or the camera, or type the 6-character short code. The server records the entry or exit.
+- **USB reader:** works with keyboard-emulating readers. The reading is processed even when focus is not in the field. If the camera is open, it stops when the reading arrives.
+- **Camera:** reads QR codes and barcodes. If the server rejects the code (4xx), the camera closes and the error stays visible; if the network fails or there is a 5xx, you can retry with the camera still open.
+- **Manual entry:** records someone who does not bring a pass. It asks for first and last names separately, subject, visitor mobile phone (WhatsApp-enabled, required), visitor role, and identification if applicable. If the document has no readable code, the supporting photo is required.
+- **Active visits:** shows who is inside and still valid, with search and pagination.
+- **Edit manual entry:** you can correct your own manual entries while they are `pendiente` or `dentro`, during the first 60 minutes. A manual visit with an exit recorded or cancelled is frozen.
+- **Automatic closure:** if no one marks the exit, a visit that is `dentro` becomes `finalizada` when the pass expires and gets the note "salida automática".
+
+Pass details, states, and visitor roles are in [Visits](visitas-en).
+
+## Gate: packages
+
+- **Scan code:** the initial card has the **Package tracking number** or **Delivery code** selector. In **Package tracking number**, reading shows **Register package** and **Deliver package**; the **Continue** button only appears when you need to continue. A tracking number longer than 40 characters is rejected.
+- **Register package:** add the photo, assign the resident by searching by name or by tower and apartment together (`T4 1005`, `4 1005`, `4-1005`, or `T4.1005`). You can also register the package without a tracking number.
+- **Unregistered recipient:** check "The recipient is NOT registered", type first and last names, required mobile phone (WhatsApp-enabled), tower and apartment, and take the photo. No document is requested at registration. The package is created with a claim QR code and short code.
+- **Deliver package:** scan the claim QR code or claim code in **Delivery code**, or search for the package by short code, name, tower and apartment, tracking number, mobile phone, or description. **View photo** shows the image before delivery; press **Mark delivered**.
+- **Secure delivery:** only the signed QR of a registered resident's package is recorded as `qr` and would exonerate the guard in a dispute. Other methods open the **Delivery without QR** dialog and ask for explicit confirmation; "I do not accept" is the initial option.
+- **Open disputes:** disputes from any date appear here. You can re-check the document of the person who claimed an unregistered package against the saved evidence.
+- **Pending and delivered:** the day's lists include packages at the gate and delivered packages.
+
+The full flow, states, and delivery methods are in [Packages](paquetes-en). Document capture is in [Identity documents](documentos-de-identidad-en).
+
+## Profile and support
+
+- **My profile** (`/cuenta`) contains your details, contacts, password change, and two-step verification (optional for guards).
+- Only administration chooses the format of generated codes; the guard always sees the effective format and can scan either one.
+- To report an app error, use [Support](soporte-en). If the app fails, the fallback procedure is to record it by hand or call again and write it down.

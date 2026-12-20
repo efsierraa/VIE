@@ -1,110 +1,110 @@
 {% extends "base.html" %}
-{% from "_metodo_entrega.html" import chip_metodo_entrega %}
-{% from "_rol_visitante.html" import campo_rol_visitante %}
-{% from "_identificacion.html" import campo_identificacion %}
-{% block title %}Residente — VIE{% endblock %}
+{% from "_metodo_entrega.html" import chip_metodo_entrega with context %}
+{% from "_rol_visitante.html" import campo_rol_visitante with context %}
+{% from "_identificacion.html" import campo_identificacion with context %}
+{% block title %}{{ t('residente.titulo_pagina') }}{% endblock %}
 {% block content %}
-<h1>Mi residencia</h1>
+<h1>{{ t('residente.titulo') }}</h1>
 {% if aviso %}
 <section class="card" id="aviso-card">
-  <button type="button" class="cerrar-tarjeta" data-cerrar="aviso-card" aria-label="Cerrar">✕</button>
-  <p class="alert ok"><strong>Recordatorio:</strong> {{ aviso }}</p>
+  <button type="button" class="cerrar-tarjeta" data-cerrar="aviso-card" aria-label="{{ t('comun.cerrar') }}">✕</button>
+  <p class="alert ok"><strong>{{ t('residente.recordatorio') }}</strong> {{ aviso }}</p>
 </section>
 {% endif %}
 {% if pendientes %}
-<h2>Paquetes en portería ({{ pendientes }})</h2>
+<h2>{{ t('residente.paquetes_porteria', n=pendientes) }}</h2>
 <section class="card">
   {% for item in paquetes %}{% if item.p.status == "en_porteria" %}
   <div class="pkg-card">
     {% if item.photo %}
-    <button type="button" class="pkg-thumb-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code }}" aria-label="Ampliar foto del paquete {{ item.p.short_code }}">
+    <button type="button" class="pkg-thumb-boton" data-ampliar-imagen data-imagen-alt="{{ t('residente.foto_paquete_alt', codigo=item.p.short_code) }}" aria-label="{{ t('residente.ampliar_foto_alt', codigo=item.p.short_code) }}">
       <img src="{{ item.photo }}" class="pkg-thumb" alt="">
     </button>
     {% endif %}
     <div class="pkg-info">
       <strong>{{ item.p.short_code }}</strong>
       {% if item.p.description %}<span>{{ item.p.description }}</span>{% endif %}
-      <small>En portería desde {{ item.p.created_at|dt }}</small>
+      <small>{{ t('residente.en_porteria_desde', fecha=item.p.created_at|dt) }}</small>
     </div>
-    <button class="small" data-pkgqr="{{ item.p.uuid }}">Ver código</button>
+    <button class="small" data-pkgqr="{{ item.p.uuid }}">{{ t('comun.ver_codigo') }}</button>
   </div>
-  {% if item.qr %}<img id="pkgqr-{{ item.p.uuid }}" src="{{ item.qr }}" class="pkg-qr hidden{% if item.formato == 'barras' %} formato-barras{% endif %}" alt="Código del paquete">{% endif %}
+  {% if item.qr %}<img id="pkgqr-{{ item.p.uuid }}" src="{{ item.qr }}" class="pkg-qr hidden{% if item.formato == 'barras' %} formato-barras{% endif %}" alt="{{ t('comun.codigo_paquete') }}">{% endif %}
   {% endif %}{% endfor %}
-  <p class="hint">Muestra el código en portería o da el código corto. El guarda verá la foto para encontrar tu paquete.</p>
+  <p class="hint">{{ t('residente.ayuda_paquetes') }}</p>
 </section>
 {% endif %}
 
-<h2>Nueva visita</h2>
+<h2>{{ t('residente.nueva_visita') }}</h2>
 <section class="card">
   <form id="visit-form" class="form">
     <div class="row">
-      <label>Nombres <input id="visit-nombres" name="visitor_nombres" required maxlength="80" placeholder="Ej: Juan, María"></label>
-      <label>Apellidos <input id="visit-apellidos" name="visitor_apellidos" required maxlength="80" placeholder="Ej: Pérez Gómez"></label>
+      <label>{{ t('comun.nombres') }} <input id="visit-nombres" name="visitor_nombres" required maxlength="80" placeholder="{{ t('residente.ej_nombres') }}"></label>
+      <label>{{ t('comun.apellidos') }} <input id="visit-apellidos" name="visitor_apellidos" required maxlength="80" placeholder="{{ t('residente.ej_apellidos') }}"></label>
     </div>
-    <label>Asunto <input name="subject" required maxlength="120" placeholder="Ej: visita familiar, entrega a domicilio"></label>
-    {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta="Documento del visitante", con_escaneo=False, con_foto=False, solo_numero=True, nombres_id="visit-nombres", apellidos_id="visit-apellidos", ayuda="Opcional: escribe el número del documento si lo tienes. No necesitas escanear ni tomar foto; portería puede verificar el documento al ingresar. Si no lo tienes, deja el campo vacío.") }}
-    <label>Celular del visitante (WhatsApp)
-      <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ej: 300 123 4567" aria-describedby="residente-celular-ayuda">
-      <span class="campo-ayuda" id="residente-celular-ayuda">Obligatorio para enviar el pase; debe ser un móvil con WhatsApp.</span>
+    <label>{{ t('comun.asunto') }} <input name="subject" required maxlength="120" placeholder="{{ t('residente.asunto_placeholder') }}"></label>
+    {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta=t('residente.documento_visitante'), con_escaneo=False, con_foto=False, solo_numero=True, nombres_id="visit-nombres", apellidos_id="visit-apellidos", ayuda=t('residente.ayuda_documento_visitante')) }}
+    <label>{{ t('comun.celular_whatsapp') }}
+      <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required placeholder="{{ t('residente.celular_placeholder') }}" aria-describedby="residente-celular-ayuda">
+      <span class="campo-ayuda" id="residente-celular-ayuda">{{ t('residente.celular_ayuda') }}</span>
     </label>
     {{ campo_rol_visitante("rol-visita", "rol-visita-otro") }}
-    <label>Vigencia del código
+    <label>{{ t('residente.vigencia') }}
       <select name="hours">
-        <option value="2">2 horas</option>
-        <option value="4">4 horas</option>
-        <option value="8">8 horas</option>
-        <option value="12" selected>12 horas</option>
-        <option value="24">24 horas</option>
-        <option value="48">2 días</option>
-        <option value="168">7 días</option>
-        <option value="360">15 días</option>
-        <option value="720">30 días</option>
+        <option value="2">{{ t('residente.horas_2') }}</option>
+        <option value="4">{{ t('residente.horas_4') }}</option>
+        <option value="8">{{ t('residente.horas_8') }}</option>
+        <option value="12" selected>{{ t('residente.horas_12') }}</option>
+        <option value="24">{{ t('residente.horas_24') }}</option>
+        <option value="48">{{ t('residente.dias_2') }}</option>
+        <option value="168">{{ t('residente.dias_7') }}</option>
+        <option value="360">{{ t('residente.dias_15') }}</option>
+        <option value="720">{{ t('residente.dias_30') }}</option>
       </select>
     </label>
-    <p class="hint">Si nadie marca la salida, se marca automáticamente al vencer.</p>
-    <button type="submit">Generar código</button>
+    <p class="hint">{{ t('residente.ayuda_vigencia') }}</p>
+    <button type="submit">{{ t('residente.generar_codigo') }}</button>
   </form>
 </section>
 
 <section id="result" class="card hidden">
-  <button type="button" class="cerrar-tarjeta" data-cerrar="result" aria-label="Cerrar">✕</button>
-  <h3>Pase listo para enviar</h3>
+  <button type="button" class="cerrar-tarjeta" data-cerrar="result" aria-label="{{ t('comun.cerrar') }}">✕</button>
+  <h3>{{ t('residente.pase_listo') }}</h3>
   <p id="result-aviso" class="alert ok" role="status" aria-live="polite" aria-atomic="true" hidden></p>
-  <div class="qr-box"><img id="qr-img" alt="Código de ingreso"></div>
+  <div class="qr-box"><img id="qr-img" alt="{{ t('comun.codigo_ingreso') }}"></div>
   <p class="hint" id="pase-nota"></p>
-  <p class="hint">El código es de un solo uso. El guarda lo escanea a la entrada y, si quiere, marca la salida.</p>
-  <p class="short-code">Código para portería: <strong id="short-code"></strong></p>
+  <p class="hint">{{ t('residente.pase_ayuda') }}</p>
+  <p class="short-code">{{ t('comun.codigo_porteria') }} <strong id="short-code"></strong></p>
   <details>
-    <summary>Código largo (por si la imagen no carga)</summary>
+    <summary>{{ t('residente.codigo_largo') }}</summary>
     <code id="token" class="token"></code>
   </details>
   <div class="row">
-    <button id="btn-wa" type="button">Enviar por WhatsApp</button>
-    <a id="btn-download" class="button" download="pase-vie.png">Descargar código</a>
+    <button id="btn-wa" type="button">{{ t('comun.enviar_whatsapp') }}</button>
+    <a id="btn-download" class="button" download="pase-vie.png">{{ t('comun.descargar_codigo') }}</a>
   </div>
 </section>
 
-<h2>Mis visitas</h2>
+<h2>{{ t('residente.mis_visitas') }}</h2>
 <section class="card">
   <div class="table-wrap">
   {% if visits %}
   <table>
-    <thead><tr><th>Visitante</th><th>Asunto</th><th>Código</th><th>Estado</th><th>Creada</th><th>Vence</th><th></th></tr></thead>
+    <thead><tr><th scope="col">{{ t('residente.visitante') }}</th><th scope="col">{{ t('residente.asunto') }}</th><th scope="col">{{ t('residente.codigo') }}</th><th scope="col">{{ t('residente.estado') }}</th><th scope="col">{{ t('residente.creada') }}</th><th scope="col">{{ t('residente.vence') }}</th><th scope="col">{{ t('comun.acciones') }}</th></tr></thead>
     <tbody>
     {% for v in visits %}
       <tr>
         <td>{{ v.visitor_name }}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small></td>
         <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
         <td><strong>{{ v.short_code or "—" }}</strong></td>
-        <td><span class="chip status-{{ v.status }}">{{ v.status }}</span></td>
+        <td><span class="chip status-{{ v.status }}">{{ estado_label(v.status) }}</span></td>
         <td>{{ v.created_at|dt }}</td>
         <td>{{ v.expires_at|dt }}</td>
         <td>
           {% if v.status in ("pendiente", "dentro") %}
-          <button class="small" data-verqr="{{ v.uuid }}">Ver código</button>
+          <button class="small" data-verqr="{{ v.uuid }}">{{ t('comun.ver_codigo') }}</button>
           {% endif %}
           {% if v.status == "pendiente" %}
-          <button class="small danger" data-cancel="{{ v.uuid }}">Cancelar</button>
+          <button class="small danger" data-cancel="{{ v.uuid }}">{{ t('comun.cancelar') }}</button>
           {% endif %}
         </td>
       </tr>
@@ -112,52 +112,54 @@
     </tbody>
   </table>
   {% else %}
-  <p class="hint">Aún no has creado visitas.</p>
+  <p class="hint">{{ t('residente.sin_visitas') }}</p>
   {% endif %}
   </div>
   {% if pager_v.anterior or pager_v.siguiente %}
   <p class="paginador">
-    {% if pager_v.anterior %}<a class="small" href="{{ pager_v.url_anterior }}">← Anterior</a>{% endif %}
-    <span>Página {{ pager_v.pagina }}</span>
-    {% if pager_v.siguiente %}<a class="small" href="{{ pager_v.url_siguiente }}">Siguiente →</a>{% endif %}
+    {% if pager_v.anterior %}<a class="small" href="{{ pager_v.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
+    <span>{{ t('comun.pagina', pagina=pager_v.pagina) }}</span>
+    {% if pager_v.siguiente %}<a class="small" href="{{ pager_v.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
   </p>
   {% endif %}
 </section>
 
-<h2>Mis paquetes</h2>
+<h2>{{ t('residente.mis_paquetes') }}</h2>
 <section class="card">
   {% if paquetes %}
   {% if hay_entrega_alternativa %}
-  <p class="hint">En una entrega alternativa la evidencia es el documento de quien reclamó, no tu QR firmado; confirma solo si recibiste el paquete. El cotejo posterior, cuando hay firma de código, lo hacen portería o administración.</p>
+  <p class="hint">{{ t('residente.entrega_alternativa_ayuda') }}</p>
   {% endif %}
   <div class="table-wrap tabla-wrap-cartas">
   <table class="tabla-cartas">
-    <thead><tr><th>Código</th><th>Descripción</th><th>Estado</th><th>Recibido</th><th>Entregado</th><th></th></tr></thead>
+    <thead><tr><th scope="col">{{ t('residente.codigo') }}</th><th scope="col">{{ t('residente.descripcion') }}</th><th scope="col">{{ t('residente.estado') }}</th><th scope="col">{{ t('residente.recibido') }}</th><th scope="col">{{ t('residente.entregado') }}</th><th scope="col">{{ t('comun.acciones') }}</th></tr></thead>
     <tbody>
     {% for item in paquetes %}
     <tr>
-      <td data-etiqueta="Código"><strong>{{ item.p.short_code }}</strong></td>
-      <td data-etiqueta="Descripción"><span class="observacion" title="{{ item.p.description }}">{{ item.p.description or "—" }}</span>
+      <td data-etiqueta="{{ t('residente.codigo') }}"><strong>{{ item.p.short_code }}</strong></td>
+      {% set cotejo_clase = 'ok' if item.doc_verificado_coincide else 'error' %}
+      {% set cotejo_resultado = t('chip.cotejado_coincide') if item.doc_verificado_coincide else t('chip.cotejado_no_coincide') %}
+      <td data-etiqueta="{{ t('residente.descripcion') }}"><span class="observacion" title="{{ item.p.description }}">{{ item.p.description or "—" }}</span>
         {% if item.evidencia_doc %}<br><small class="evidencia-doc">{{ item.evidencia_doc }}</small>{% endif %}
-        {% if item.doc_verificado_at %}<br><small class="verificacion-doc {{ 'ok' if item.doc_verificado_coincide else 'error' }}">Cotejo posterior: {{ 'coincide' if item.doc_verificado_coincide else 'NO coincide' }} · {{ item.doc_verificado_at|dt }} · portería/administración</small>{% elif item.evidencia_codigo and item.p.status in ("entregado", "disputa") %}<br><small class="verificacion-doc">Cotejo posterior: aún sin verificar</small>{% endif %}
+        {% if item.doc_verificado_at %}<br><small class="verificacion-doc {{ cotejo_clase }}">{{ t('residente.cotejo_posterior', resultado=cotejo_resultado, fecha=item.doc_verificado_at|dt) }}</small>{% elif item.evidencia_codigo and item.p.status in ("entregado", "disputa") %}<br><small class="verificacion-doc">{{ t('residente.cotejo_sin_verificar') }}</small>{% endif %}
       </td>
-      <td data-etiqueta="Estado"><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
-      <td data-etiqueta="Recibido">{{ item.p.created_at|dt }}</td>
-      <td data-etiqueta="Entregado">{{ item.p.delivered_at|dt }}</td>
-      <td data-etiqueta="Acciones">{% if item.p.status == "entregado" %}<button class="small" type="button" data-confirmar="{{ item.p.uuid }}">Confirmar recepción</button><button class="small danger" type="button" data-disputar="{{ item.p.uuid }}">No lo recibí</button>{% elif item.p.status == "disputa" %}{% if item.p.resuelta_residente %}<small class="auto">Registraste tu acuerdo; falta que portería/administración confirme</small>{% else %}<button class="small" type="button" data-resolver="{{ item.p.uuid }}">Resolver disputa</button>{% if item.p.resuelta_porteria %}<br><small class="auto">Portería ya confirmó; falta tu aceptación</small>{% else %}<br><small class="hint">Al aceptar, confirmas que recibiste el paquete cuando portería también confirme. Si aún no lo recibiste, no aceptes y contacta administración.</small>{% endif %}{% endif %}{% endif %}</td>
+      <td data-etiqueta="{{ t('residente.estado') }}"><span class="chip status-{{ item.p.status }}">{{ estado_label(item.p.status) }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">{{ t('estado.disputa_resuelta') }}</small>{% endif %}</td>
+      <td data-etiqueta="{{ t('residente.recibido') }}">{{ item.p.created_at|dt }}</td>
+      <td data-etiqueta="{{ t('residente.entregado') }}">{{ item.p.delivered_at|dt }}</td>
+      <td data-etiqueta="{{ t('residente.acciones') }}">{% if item.p.status == "entregado" %}<button class="small" type="button" data-confirmar="{{ item.p.uuid }}">{{ t('residente.confirmar_recepcion') }}</button><button class="small danger" type="button" data-disputar="{{ item.p.uuid }}">{{ t('residente.no_recibi') }}</button>{% elif item.p.status == "disputa" %}{% if item.p.resuelta_residente %}<small class="auto">{{ t('residente.acuerdo_registrado') }}</small>{% else %}<button class="small" type="button" data-resolver="{{ item.p.uuid }}">{{ t('paquetes.resolver_disputa') }}</button>{% if item.p.resuelta_porteria %}<br><small class="auto">{{ t('residente.porteria_confirmo') }}</small>{% else %}<br><small class="hint">{{ t('residente.aceptar_ayuda') }}</small>{% endif %}{% endif %}{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
   {% else %}
-  <p class="hint">Sin paquetes registrados.</p>
+  <p class="hint">{{ t('residente.sin_paquetes') }}</p>
   {% endif %}
   {% if pager_p.anterior or pager_p.siguiente %}
   <p class="paginador">
-    {% if pager_p.anterior %}<a class="small" href="{{ pager_p.url_anterior }}">← Anterior</a>{% endif %}
-    <span>Página {{ pager_p.pagina }}</span>
-    {% if pager_p.siguiente %}<a class="small" href="{{ pager_p.url_siguiente }}">Siguiente →</a>{% endif %}
+    {% if pager_p.anterior %}<a class="small" href="{{ pager_p.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
+    <span>{{ t('comun.pagina', pagina=pager_p.pagina) }}</span>
+    {% if pager_p.siguiente %}<a class="small" href="{{ pager_p.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
   </p>
   {% endif %}
 </section>

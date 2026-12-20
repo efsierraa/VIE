@@ -103,7 +103,7 @@ document.getElementById("token-form").addEventListener("submit", async e => {
     resultado = await procesarCodigoPorteria(raw);
   } catch (err) {
     console.error("procesar código de pase:", err);
-    show('<p class="alert error">No se pudo procesar el código. Intenta de nuevo.</p>');
+    show('<p class="alert error">' + esc(window.tSeguro("js.guarda.error_procesar_codigo")) + '</p>');
   } finally {
     procesandoLectorUsb = false;
   }
@@ -127,7 +127,7 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
   if (typeof iniciarEscanerAmbos !== "function"
     || typeof crearManejadorErroresEscaneo !== "function"
     || typeof TEXTO_ERROR_ESCANEO_MANUAL !== "string") {
-    show('<p class="alert error">No se pudo cargar el lector de cámara. Recarga la página e inténtalo de nuevo.</p>');
+    show('<p class="alert error">' + esc(window.tSeguro("js.guarda.lector_camara_no_cargar")) + '</p>');
     return;
   }
   reiniciarEstadoCamara();
@@ -153,7 +153,7 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         resultado = await procesarCodigoPorteria(token);
       } catch (err) {
         console.error("procesar QR:", err);
-        show('<p class="alert error">No se pudo procesar el código. Intenta de nuevo.</p>');
+        show('<p class="alert error">' + esc(window.tSeguro("js.guarda.error_procesar_codigo")) + '</p>');
       }
       if (scanner !== lector) return;  // el operador cerró el visor mientras esperaba
       if (resultado === true) {
@@ -208,7 +208,7 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
       try {
         await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
       } catch (cerrarErr) { console.error("cerrar escáner:", cerrarErr); }
-      show('<p class="alert error">No se pudo iniciar la cámara. Usa el código pegado o la entrada manual.</p>');
+      show('<p class="alert error">' + esc(window.tSeguro("js.guarda.error_iniciar_camara")) + '</p>');
       return;
     }
     if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
@@ -222,7 +222,7 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
     try {
       await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
     } catch (cerrarErr) { console.error("cerrar escáner:", cerrarErr); }
-    show('<p class="alert error">No se pudo iniciar la cámara. Usa el código pegado o la entrada manual.</p>');
+    show('<p class="alert error">' + esc(window.tSeguro("js.guarda.error_iniciar_camara")) + '</p>');
   }
 });
 
@@ -239,22 +239,22 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
     docManual = window.Identificacion ? Identificacion.leer(e.target) : null;
   } catch (err) {
     console.error("leer identificación:", err);
-    show('<p class="alert error">No se pudo leer la identificación del formulario. Inténtalo de nuevo.</p>');
+    show('<p class="alert error">' + esc(window.tSeguro("js.comun.error_leer_id")) + '</p>');
     return;
   }
   if (!docManual || !docManual.numero) {
     if (window.Identificacion) {
-      Identificacion.marcarError(e.target, "Escribe el número del documento.");
+      Identificacion.marcarError(e.target, window.tSeguro("error.doc.numero_requerido"));
     } else {
-      show('<p class="alert error">Falta el número del documento.</p>');
+      show('<p class="alert error">' + esc(window.tSeguro("js.guarda.falta_numero_documento")) + '</p>');
     }
     return;
   }
   if (!window.Identificacion || !Identificacion.evidenciaPresente(docManual)) {
     if (window.Identificacion) {
-      Identificacion.marcarError(e.target, "Falta evidencia: escanea el código del documento o toma una foto de soporte.");
+      Identificacion.marcarError(e.target, window.tSeguro("js.guarda.falta_evidencia"));
     } else {
-      show('<p class="alert error">Falta evidencia: escanea el código del documento o toma una foto de soporte.</p>');
+      show('<p class="alert error">' + esc(window.tSeguro("js.guarda.falta_evidencia")) + '</p>');
     }
     return;
   }
@@ -273,30 +273,28 @@ document.getElementById("manual-form").addEventListener("submit", async e => {
     j = await leerJson(r);
   } catch (error) {
     console.error("entrada manual:", error);
-    show('<p class="alert error">No se pudo registrar la entrada. ' + AVISO_SIN_CONEXION + '</p>');
+    show('<p class="alert error">' + esc(window.tSeguro("js.guarda.no_registrar_entrada_red", {conexion: AVISO_SIN_CONEXION})) + '</p>');
     return;
   }
   if (r.ok && j.ok && j.visit && typeof j.qr_data_uri === "string") {
     const v = j.visit;
-    const texto = "Pase de ingreso VIE\n" +
-      "Visitante: " + v.visitor_name + "\n" +
-      "Asunto: " + v.subject + "\n" +
-      "Torre " + v.tower + " — Apto " + v.apartment + "\n" +
-      "Código para portería: " + v.short_code + "\n" +
-      "Vigente 1 hora. Un solo uso.";
-    const btnWa = '<button type="button" class="button" id="btn-wa-manual">Enviar por WhatsApp</button>';
+    const texto = textoPaseVisita(v, {
+      codigo: v.short_code,
+      pie: window.tSeguro("guarda.pase_vigente_1h"),
+    });
+    const btnWa = '<button type="button" class="button" id="btn-wa-manual">' + esc(window.tSeguro("comun.enviar_whatsapp")) + '</button>';
     const claseFormato = j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
-    show('<p class="alert ok">' + esc(j.message) + '. Entrega el pase al visitante:</p>' +
-      '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="Código del pase"' + claseFormato + '></div>' +
-      '<p class="short-code">Código para portería: <strong>' + esc(v.short_code) + '</strong></p>' +
-      '<p class="hint">El pase es válido por 1 hora: sirve para marcar la salida y, si nadie la marca, se marca sola al vencer. Para visitas más largas, un residente debe registrarlo.</p>' +
-      '<div class="row">' + btnWa + '<a class="button" download="pase-vie-' + esc(v.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar código</a></div>');
+    show('<p class="alert ok">' + esc(j.message) + '. ' + esc(window.tSeguro("js.guarda.entrega_el_pase")) + '</p>' +
+      '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="' + esc(window.tSeguro("js.guarda.codigo_pase_alt")) + '"' + claseFormato + '></div>' +
+      '<p class="short-code">' + esc(window.tSeguro("comun.codigo_porteria")) + ' <strong>' + esc(v.short_code) + '</strong></p>' +
+      '<p class="hint">' + esc(window.tSeguro("js.guarda.pase_vigencia_ayuda")) + '</p>' +
+      '<div class="row">' + btnWa + '<a class="button" download="pase-vie-' + esc(v.short_code) + '.png" href="' + j.qr_data_uri + '">' + esc(window.tSeguro("comun.descargar_codigo")) + '</a></div>');
     e.target.reset();
     if (window.Identificacion) Identificacion.reiniciar(e.target);
     sincronizarRolVisitante(document.getElementById("rol-manual"), document.getElementById("rol-manual-otro-campo"));
     document.getElementById("btn-wa-manual").addEventListener("click", () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png"));
   } else {
-    const mensaje = j.detail || "No se pudo registrar la entrada. Inténtalo de nuevo.";
+    const mensaje = j.detail || window.tSeguro("js.guarda.no_registrar_entrada");
     show('<p class="alert error">' + esc(mensaje) + '</p>');
   }
 });
@@ -312,11 +310,11 @@ if (paseCard) {
       j = await leerJson(r);
     } catch (error) {
       console.error("abrir pase:", error);
-      alert("No se pudo abrir el pase. " + AVISO_SIN_CONEXION);
+      alert(window.tSeguro("js.residente.no_abrir_pase", {conexion: AVISO_SIN_CONEXION}));
       return;
     }
     if (!(r.ok && j.ok && j.visit && typeof j.qr_data_uri === "string")) {
-      alert(j.detail || "No se pudo abrir el pase");
+      alert(j.detail || window.tSeguro("js.residente.no_abrir_pase_generico"));
       return;
     }
     const v = j.visit;
@@ -326,12 +324,10 @@ if (paseCard) {
     document.getElementById("pase-codigo").textContent = v.short_code;
     document.getElementById("pase-descargar").href = j.qr_data_uri;
     document.getElementById("pase-descargar").download = "pase-vie-" + v.short_code + ".png";
-    const texto = "Pase de ingreso VIE\n" +
-      "Visitante: " + v.visitor_name + "\n" +
-      "Asunto: " + v.subject + "\n" +
-      "Torre " + v.tower + " — Apto " + v.apartment + "\n" +
-      "Código para portería: " + v.short_code + "\n" +
-      "Un solo uso.";
+    const texto = textoPaseVisita(v, {
+      codigo: v.short_code,
+      pie: window.tSeguro("guarda.pase_un_solo_uso"),
+    });
     const wa = document.getElementById("pase-wa");
     wa.onclick = () => enviarPaseWhatsapp(j.qr_data_uri, texto, "pase-vie-" + v.short_code + ".png");
     paseCard.classList.remove("hidden");
@@ -382,7 +378,7 @@ if (editCard && editForm) {
       console.error("leer identificación:", err);
     }
     if (!docEdit) {
-      alert("No se pudo leer la identificación del formulario. Inténtalo de nuevo.");
+      alert(window.tSeguro("js.comun.error_leer_id"));
       return;
     }
     let r;
@@ -404,11 +400,11 @@ if (editCard && editForm) {
       j = await leerJson(r);
     } catch (error) {
       console.error("editar visita:", error);
-      alert("No se pudo editar la visita. " + AVISO_SIN_CONEXION);
+      alert(window.tSeguro("js.guarda.no_editar_visita_red", {conexion: AVISO_SIN_CONEXION}));
       return;
     }
     if (r.ok && j.ok) location.reload();
-    else alert(j.detail || "Error editando la visita");
+    else alert(j.detail || window.tSeguro("js.historial.error_editar_visita"));
   });
 }
 

@@ -1,0 +1,333 @@
+"""Catálogos bilingües y preferencia de idioma de la interfaz."""
+import json
+import re
+from pathlib import Path
+
+import pytest
+from conftest import login
+from markupsafe import escape
+
+from app import i18n
+from app.models import VISITOR_ROLES, etiqueta_rol_visitante
+from app.i18n import html_catalogo
+
+
+RAIZ = Path(__file__).resolve().parents[1]
+
+
+def _catalogos():
+    return {
+        idioma: json.loads((RAIZ / "app" / "i18n" / f"{idioma}.json").read_text(encoding="utf-8"))
+        for idioma in i18n.IDIOMAS
+    }
+
+
+def _marcadores(texto: str) -> set[str]:
+    return set(re.findall(r"\{([A-Za-z_][A-Za-z0-9_]*)\}", texto))
+
+
+def test_catalogos_tienen_las_mismas_claves_y_marcadores():
+    datos = _catalogos()
+    referencia = datos["es"]
+    assert datos["en"].keys() == referencia.keys()
+    for clave, valor in referencia.items():
+        assert isinstance(valor, str) and valor.strip(), f"es: {clave}"
+        assert isinstance(datos["en"][clave], str) and datos["en"][clave].strip(), f"en: {clave}"
+        assert _marcadores(datos["en"][clave]) == _marcadores(valor), clave
+    i18n.validar_catalogos(datos)
+
+
+def test_catalogo_incompleto_falla():
+    datos = _catalogos()
+    faltante = next(iter(datos["es"]))
+    del datos["en"][faltante]
+    with pytest.raises(ValueError, match="faltan claves"):
+        i18n.validar_catalogos(datos)
+
+
+def test_idioma_de_scope_concatena_cabeceras_cookie():
+    scope = {
+        "headers": [
+            (b"cookie", b"otra=1"),
+            (b"cookie", b"vie_idioma=en"),
+        ]
+    }
+    assert i18n.idioma_de_scope(scope) == "en"
+
+
+def test_indice_es_omite_colisiones_ambiguas():
+    i18n.recargar_catalogos()
+    indice = i18n._indice_es()
+    assert "Salir" not in indice  # base.salir y piscina.salir traducen distinto
+    assert "Buscar" in indice
+
+
+def test_contexto_plantilla_usa_el_idioma_del_contexto():
+    anterior = i18n.idioma_contexto_bruto()
+    token = i18n.establecer_idioma_contexto("en")
+    try:
+        contexto = i18n.contexto_plantilla(None)
+        assert contexto["idioma"] == "en"
+        assert contexto["t"]("login.titulo") == "Sign in"
+    finally:
+        i18n.restaurar_idioma_contexto(token, anterior)
+
+
+def test_catalogo_sin_es_enumera_todos_los_problemas():
+    datos = _catalogos()
+    del datos["es"]
+    datos["en"]["login.titulo"] = ""
+    with pytest.raises(ValueError) as excinfo:
+        i18n.validar_catalogos(datos)
+    mensaje = str(excinfo.value)
+    assert "falta el idioma por defecto 'es'" in mensaje
+    assert "falta el catálogo 'es'" in mensaje
+    assert "login.titulo" in mensaje and "está vacío" in mensaje
+
+
+def test_parametros_interpolados_se_escapan_una_vez():
+    texto = i18n.t(
+        "chip.contexto_paquete",
+        referencia='"<script>alert(1)</script>',
+        destinatario='"><img src=x onerror=1>',
+    )
+    escapado = str(escape(texto))
+    assert "<script>" not in escapado
+    assert "<img" not in escapado
+    assert "&lt;script&gt;" in escapado
+
+
+def test_html_catalogo_permite_solo_marcado_seguro():
+    seguro = str(html_catalogo(
+        '<strong>Hola</strong> <a class="small" href="/soporte">Soporte</a> '
+        '<script>alert(1)</script>'
+    ))
+    assert "<strong>Hola</strong>" in seguro
+    assert '<a href="/soporte" class="small">Soporte</a>' in seguro
+    assert "<script>" not in seguro
+    malo = str(html_catalogo('<a href="javascript:alert(1)">x</a><img src=x onerror=1>'))
+    assert "<a" not in malo
+    assert "<img" not in malo
+    assert "x" in malo
+
+
+def test_html_catalogo_con_parametros_escapados_no_duplica_escape():
+    valor = str(escape('Conjunto & "Norte" <script>'))
+    texto = i18n.t(
+        "invitacion.cuenta",
+        username=valor,
+        conjunto=valor,
+        codigo=valor,
+    )
+    salida = str(html_catalogo(texto))
+    assert "Conjunto &amp; &quot;Norte&quot; &lt;script&gt;" in salida
+    assert "&amp;amp;" not in salida
+    assert "<script>" not in salida
+
+
+def test_espanol_es_el_idioma_por_defecto(client):
+    client.cookies.clear()
+    r = client.get("/login")
+    assert r.status_code == 200
+    assert '<html lang="es" dir="ltr">' in r.text
+    assert "Ingresar" in r.text
+    assert '<option value="es" selected>Español</option>' in r.text
+
+
+def test_cookie_invalida_cae_al_espanol(client):
+    client.cookies.set("vie_idioma", "fr")
+    r = client.get("/login")
+    assert '<html lang="es" dir="ltr">' in r.text
+    client.cookies.clear()
+
+
+def test_selector_guarda_cookie_y_cambia_pagina(client):
+    client.cookies.clear()
+    r = client.post("/idioma", data={"idioma": "en", "siguiente": "/login"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/login"
+    assert "vie_idioma=en" in r.headers["set-cookie"]
+
+    r = client.get("/login")
+    assert r.status_code == 200
+    assert '<html lang="en" dir="ltr">' in r.text
+    assert "Sign in" in r.text
+    assert '<option value="en" selected>English</option>' in r.text
+    assert "/i18n/en.js" in r.text
+
+
+def test_selector_rechaza_origen_externo(client):
+    client.cookies.clear()
+    r = client.post(
+        "/idioma",
+        data={"idioma": "en", "siguiente": "/login"},
+        headers={"origin": "https://evil.example"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 403
+    assert "set-cookie" not in r.headers
+
+    r = client.post(
+        "/idioma",
+        data={"idioma": "en", "siguiente": "/login"},
+        headers={"origin": "http://testserver"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    assert "vie_idioma=en" in r.headers["set-cookie"]
+    client.cookies.clear()
+
+
+def test_error_de_api_usa_el_idioma_activo(client):
+    client.cookies.clear()
+    client.cookies.set("vie_idioma", "en")
+    r = client.get("/api/me/2fa/status")
+    assert r.status_code == 401
+    assert r.json()["detail"] == "Not authenticated"
+    client.cookies.clear()
+
+
+def test_catalogo_js_del_idioma_activo(client):
+    r = client.get("/i18n/en.js")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/javascript")
+    assert 'window.VIE_IDIOMA = "en"' in r.text
+    assert "window.t = function" in r.text
+    assert '"js.id.digitar": "Enter number"' in r.text
+    assert "<strong>" not in r.text
+    assert "\\u003cstrong>" in r.text
+    assert "\u2028" not in r.text and "\u2029" not in r.text
+
+
+def test_base_versiona_el_catalogo_sin_incrustar_la_query(client):
+    page = client.get("/acerca?desde=ayer&pagina=2").text
+    assert re.search(r'/i18n/es\.js\?v=[0-9a-f]{10}', page)
+    assert 'name="siguiente" value="/acerca?desde=ayer&amp;pagina=2"' in page
+
+
+@pytest.mark.parametrize(
+    "destino",
+    [
+        "/login",
+        "/admin/cuentas?q=abc&pagina=2",
+        "/guarda/paquetes?pagina=1&pagina_e=2",
+        "/guarda/paquetes?pagina=1#seccion",
+    ],
+)
+def test_selector_conserva_rutas_locales(client, destino):
+    client.cookies.clear()
+    r = client.post(
+        "/idioma",
+        data={"idioma": "en", "siguiente": destino},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    assert r.headers["location"] == destino
+
+
+@pytest.mark.parametrize(
+    "destino",
+    [
+        "https://example.com/robo",
+        "//example.com/robo",
+        "/\\evil.com",
+        "/\t/evil.com",
+        "/\n/evil.com",
+        "javascript:alert(1)",
+        "/foo/%2e%2e//evil.com",
+        "/%2F%2Fevil.com",
+        "/%0d%0aLocation:https://evil.com",
+        "/a/../../b",
+        "/a//b",
+        "/a/./b",
+        "/%2e%2e/%2e%2e/admin",
+        "/%2F/evil.com",
+        "/%5cevil",
+    ],
+)
+def test_cambiar_idioma_rechaza_destinos_externos_o_ambiguos(client, destino):
+    client.cookies.clear()
+    r = client.post(
+        "/idioma",
+        data={"idioma": "en", "siguiente": destino},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    assert r.headers["location"] == "/"
+
+
+@pytest.mark.parametrize("valor", ["fr", "en; Path=/", "en\r\nX: y"])
+def test_cookie_de_idioma_solo_usa_valores_permitidos(client, valor):
+    client.cookies.clear()
+    r = client.post(
+        "/idioma",
+        data={"idioma": valor, "siguiente": "/login"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    assert "vie_idioma=es" in r.headers["set-cookie"]
+    assert "\r" not in r.headers["set-cookie"] and "\n" not in r.headers["set-cookie"]
+
+
+def test_cookie_de_idioma_normaliza_mayusculas(client):
+    client.cookies.clear()
+    r = client.post(
+        "/idioma",
+        data={"idioma": "EN", "siguiente": "/login"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    assert "vie_idioma=en" in r.headers["set-cookie"]
+
+
+def test_roles_de_visitante_tienen_etiqueta_traducida():
+    catalogo = _catalogos()
+    for rol in VISITOR_ROLES:
+        assert f"visitante.rol.{rol}" in catalogo["es"]
+        assert f"visitante.rol.{rol}" in catalogo["en"]
+        assert etiqueta_rol_visitante(rol) not in ("", rol)
+
+
+def test_base_carga_fallback_antes_del_catalogo(client):
+    page = client.get("/login").text
+    assert page.index("/static/js/i18n_base.js") < page.index("/i18n/es.js")
+    assert page.index("/i18n/es.js") < page.index("/static/app.js")
+
+
+def test_pagina_residente_en_ingles(client):
+    client.cookies.clear()
+    login(client, "residente1")
+    client.cookies.set("vie_idioma", "en")
+    r = client.get("/residente")
+    assert r.status_code == 200
+    assert '<html lang="en" dir="ltr">' in r.text
+    assert "My residence" in r.text
+    assert "New visit" in r.text
+    client.cookies.clear()
+
+
+def test_claves_usadas_existen_en_los_dos_catalogos():
+    datos = _catalogos()
+    prefijos = {clave.split(".", 1)[0] for clave in datos["es"] if "." in clave}
+    patron = re.compile(r'''(["'])([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_-]+)+)\1''')
+    archivos = [
+        RAIZ / "app" / "main.py",
+        *sorted((RAIZ / "app").glob("*.py")),
+        *sorted((RAIZ / "app" / "routers").glob("*.py")),
+        *sorted((RAIZ / "app" / "templates").glob("*.html")),
+        RAIZ / "app" / "static" / "app.js",
+        *sorted((RAIZ / "app" / "static" / "js").glob("*.js")),
+    ]
+    faltantes = []
+    for archivo in archivos:
+        texto = archivo.read_text(encoding="utf-8")
+        for coincidencia in patron.finditer(texto):
+            clave = coincidencia.group(2)
+            if clave.endswith((".html", ".py", ".js", ".json", ".css", ".md")):
+                continue
+            if clave.split(".", 1)[0] not in prefijos:
+                continue
+            if clave not in datos["es"]:
+                linea = texto.count("\n", 0, coincidencia.start()) + 1
+                faltantes.append(f"{archivo.relative_to(RAIZ)}:{linea}: {clave}")
+    assert not faltantes, "Claves usadas sin catálogo: " + ", ".join(faltantes)

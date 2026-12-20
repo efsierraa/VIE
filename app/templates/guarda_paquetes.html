@@ -1,215 +1,215 @@
 {% extends "base.html" %}
-{% from "_metodo_entrega.html" import chip_metodo_entrega, chip_metodo_documento, evidencia_documento_item %}
-{% from "_zoom_camara.html" import zoom_camara %}
-{% from "_vista_camara.html" import vista_camara, ayuda_indicador %}
-{% block title %}Paquetes — Portería — VIE{% endblock %}
+{% from "_metodo_entrega.html" import chip_metodo_entrega, chip_metodo_documento, evidencia_documento_item with context %}
+{% from "_zoom_camara.html" import zoom_camara with context %}
+{% from "_vista_camara.html" import vista_camara, ayuda_indicador with context %}
+{% block title %}{{ t('paquetes.titulo_pagina') }}{% endblock %}
 {% block content %}
 {#- Contrato: item viene de paquetes_con_nombres (p, destinatario, celular,
     documento, tipo_doc, metodo_doc, doc_verificable, doc_verificado_*,
     doc_verificaciones, destino, entrego, descripcion, foto_disponible). -#}
 {% macro fila_guardado(item) -%}
 <tr data-paquete-entregado="{{ item.p.uuid }}" data-paquete-fila="{{ item.p.uuid }}">
-  <td data-etiqueta="Paquete">{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code or item.p.nombre_tercero }}">Ver imagen</a>{% else %}<br><small>Imagen borrada (30 días tras entrega)</small>{% endif %}</td>
-  <td data-etiqueta="Entregado a">{{ evidencia_documento_item(item) }}</td>
-  <td data-etiqueta="Estado"><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
-  <td data-etiqueta="Hora">{{ item.p.delivered_at|dt }}</td>
-  <td data-etiqueta="Entregó">{{ item.entrego }}{% if item.p.status == "disputa" and not item.p.resuelta_porteria %}<br><button class="small" type="button" data-resolver="{{ item.p.uuid }}" data-contexto="Paquete {{ item.p.short_code or item.p.nombre_tercero or '—' }} · {{ item.destinatario }}{% if item.doc_verificado_at %} · documento cotejado: {{ 'coincide' if item.doc_verificado_coincide else 'NO coincide' }}{% elif item.documento %}{% if item.doc_verificable %} · documento por código sin cotejo posterior{% else %} · documento manual sin firma de código{% endif %}{% endif %}" aria-label="Resolver disputa del paquete {{ item.p.short_code or item.p.nombre_tercero or item.p.uuid }}">Resolver disputa</button>{% if item.p.resuelta_residente %}<br><small class="auto">El residente ya aceptó; falta portería</small>{% endif %}{% elif item.p.status == "disputa" and item.p.resuelta_porteria %}<br><small class="auto">Portería ya aceptó; falta el residente</small>{% endif %}</td>
+  <td data-etiqueta="{{ t('comun.paquete') }}">{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">{{ t('paquetes.no_registrado') }}</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">{{ t('estado.editado') }}</span>{% endif %}{% if item.p.numero_guia %}<br><small>{{ t('paquetes.guia_label') }} {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="{{ t('paquetes.foto_paquete_alt', referencia=item.p.short_code or item.p.nombre_tercero) }}">{{ t('paquetes.ver_imagen') }}</a>{% else %}<br><small>{{ t('paquetes.imagen_borrada') }}</small>{% endif %}</td>
+  <td data-etiqueta="{{ t('paquetes.entregado_a') }}">{{ evidencia_documento_item(item) }}</td>
+  <td data-etiqueta="{{ t('comun.estado') }}"><span class="chip status-{{ item.p.status }}">{{ estado_label(item.p.status) }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">{{ t('estado.disputa_resuelta') }}</small>{% endif %}</td>
+  <td data-etiqueta="{{ t('paquetes.hora') }}">{{ item.p.delivered_at|dt }}</td>
+  <td data-etiqueta="{{ t('paquetes.entrego') }}">{{ item.entrego }}{% if item.p.status == "disputa" and not item.p.resuelta_porteria %}<br><button class="small" type="button" data-resolver="{{ item.p.uuid }}" data-contexto="{{ t('chip.contexto_paquete', referencia=item.p.short_code or item.p.nombre_tercero or '—', destinatario=item.destinatario) }}{% if item.doc_verificado_at %} · {{ t('paquetes.contexto_documento_cotejado', resultado=(t('chip.cotejado_coincide') if item.doc_verificado_coincide else t('chip.cotejado_no_coincide'))) }}{% elif item.documento %}{% if item.doc_verificable %} · {{ t('paquetes.contexto_documento_por_codigo') }}{% else %} · {{ t('paquetes.contexto_documento_manual') }}{% endif %}{% endif %}" aria-label="{{ t('paquetes.resolver_disputa_alt', referencia=item.p.short_code or item.p.nombre_tercero or item.p.uuid) }}">{{ t('paquetes.resolver_disputa') }}</button>{% if item.p.resuelta_residente %}<br><small class="auto">{{ t('paquetes.residente_acepto') }}</small>{% endif %}{% elif item.p.status == "disputa" and item.p.resuelta_porteria %}<br><small class="auto">{{ t('paquetes.porteria_acepto') }}</small>{% endif %}</td>
 </tr>
 {%- endmacro %}
 
-<h1>Paquetes</h1>
-{% if q %}<p class="hint">Filtro de guía «{{ q }}» aplicado a pendientes, disputas abiertas y entregados de hoy.</p>{% endif %}
+<h1>{{ t('paquetes.titulo') }}</h1>
+{% if q %}<p class="hint">{{ t('paquetes.filtro_guia', q=q) }}</p>{% endif %}
 <p id="aviso-camara" class="alert alerta" role="status" hidden></p>
 
 <section class="card" id="escaner-guia">
-  <h2>Escanear código</h2>
-  <p class="hint lector-usb-intro">Escanea la guía del paquete o el código de entrega con el lector USB. La cámara es el respaldo.</p>
+  <h2>{{ t('paquetes.escanear_codigo') }}</h2>
+  <p class="hint lector-usb-intro">{{ t('paquetes.ayuda_escanear') }}</p>
   <div class="lector-usb">
-    <p class="lector-usb-titulo"><strong>Lector USB</strong> · método predeterminado</p>
-    <p id="lector-usb-estado" class="hint" role="status" aria-live="polite">Destino: Guía del paquete. Dispara el lector sobre la etiqueta o escríbela y pulsa Continuar.</p>
+    <p class="lector-usb-titulo"><strong>{{ t('guarda.lector_usb_titulo') }}</strong> · {{ t('guarda.lector_usb_metodo') }}</p>
+    <p id="lector-usb-estado" class="hint" role="status" aria-live="polite">{{ t('paquetes.lector_estado_guia') }}</p>
   </div>
-  <div class="row mode-row" role="group" aria-label="Destino del lector USB">
-    <button id="destino-guia" class="mode active" type="button" aria-pressed="true" data-destino-lector="guia">Guía del paquete</button>
-    <button id="destino-entrega" class="mode" type="button" aria-pressed="false" data-destino-lector="entrega">Código de entrega</button>
+  <div class="row mode-row" role="group" aria-label="{{ t('paquetes.destino_lector_aria') }}">
+    <button id="destino-guia" class="mode active" type="button" aria-pressed="true" data-destino-lector="guia">{{ t('paquetes.guia_paquete') }}</button>
+    <button id="destino-entrega" class="mode" type="button" aria-pressed="false" data-destino-lector="entrega">{{ t('paquetes.codigo_entrega') }}</button>
   </div>
 
   <div id="bloque-lector-guia" data-bloque-lector="guia">
     <form id="guia-form" class="form inline">
       {# La guía alimenta el panel Registrar/Entregar; pkg-form la envía desde el JS. #}
-      <label>Guía del paquete
-        <input id="pkg-guia" data-lector-usb maxlength="40" placeholder="Dispara el lector o escribe la guía" autocomplete="off" aria-describedby="pkg-guia-ayuda pkg-guia-aviso">
+      <label>{{ t('paquetes.guia_paquete') }}
+        <input id="pkg-guia" data-lector-usb maxlength="40" placeholder="{{ t('paquetes.guia_placeholder') }}" autocomplete="off" aria-describedby="pkg-guia-ayuda pkg-guia-aviso">
       </label>
-      <button type="submit">Continuar</button>
+      <button type="submit">{{ t('paquetes.continuar') }}</button>
     </form>
     <div class="row acciones-bajo-formulario">
-      <button id="btn-cam-guia" type="button" class="secundario" aria-controls="reader-guia" aria-expanded="false">Iniciar cámara</button>
+      <button id="btn-cam-guia" type="button" class="secundario" aria-controls="reader-guia" aria-expanded="false">{{ t('comun.iniciar_camara') }}</button>
     </div>
     <div class="camara-contenedor">
       {{ vista_camara("reader-guia", "indicador-guia", "indicador-guia-texto", vista_id="vista-camara-guia") }}
-      <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
+      <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="{{ t('comun.detener_camara') }}">✕</button>
       {{ zoom_camara() }}
     </div>
-    {% set ayuda_guia = "Dispara el lector USB sobre la etiqueta o escribe la guía y pulsa Continuar. Si usas la cámara, pon el código dentro del recuadro. " ~ ayuda_indicador() %}
+    {% set ayuda_guia = t('paquetes.ayuda_guia') %}
     <p class="hint texto-sobre-fab" id="pkg-guia-ayuda" data-texto-ayuda="{{ ayuda_guia }}" aria-live="polite">{{ ayuda_guia }}</p>
     <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
     <div id="escaner-acciones" class="hidden">
-      <p>Guía: <strong id="escaner-guia-texto"></strong></p>
-      <p class="hint">Para escanear el código del residente, cambia el destino a <strong>Código de entrega</strong> en la sección Escanear código.</p>
+      <p>{{ t('paquetes.guia_label') }} <strong id="escaner-guia-texto"></strong></p>
+      <p class="hint">{{ t('paquetes.cambia_destino_ayuda')|html_catalogo }}</p>
       <div class="row">
-        <button type="button" data-ir="registrar" aria-describedby="escaner-guia-texto">Registrar paquete</button>
-        <button type="button" data-ir="entregar" aria-describedby="escaner-guia-texto">Entregar paquete</button>
+        <button type="button" data-ir="registrar" aria-describedby="escaner-guia-texto">{{ t('paquetes.registrar_paquete') }}</button>
+        <button type="button" data-ir="entregar" aria-describedby="escaner-guia-texto">{{ t('paquetes.entregar_paquete') }}</button>
       </div>
       <p id="escaner-mensaje" class="alert error hidden" role="alert"></p>
-      <button id="btn-guia-registrar-error" type="button" class="small hidden" data-ir="registrar" aria-describedby="escaner-guia-texto">Registrar este paquete</button>
+      <button id="btn-guia-registrar-error" type="button" class="small hidden" data-ir="registrar" aria-describedby="escaner-guia-texto">{{ t('paquetes.registrar_este_paquete') }}</button>
     </div>
   </div>
 
   <div id="bloque-lector-entrega" class="bloque-lector-entrega hidden" data-bloque-lector="entrega">
     <form id="pkg-scan-form" class="form inline">
-      <label>Código del paquete
-        <input id="pkg-code" data-lector-usb placeholder="Ej: K7M2PA" required autocomplete="off" aria-describedby="pkg-entrega-ayuda">
+      <label>{{ t('paquetes.codigo_paquete') }}
+        <input id="pkg-code" data-lector-usb placeholder="{{ t('paquetes.ej_codigo') }}" required autocomplete="off" aria-describedby="pkg-entrega-ayuda">
       </label>
-      <button type="submit">Buscar</button>
+      <button type="submit">{{ t('comun.buscar') }}</button>
     </form>
     <div class="row acciones-bajo-formulario">
-      <button id="btn-cam-pkg" type="button" class="secundario" aria-controls="reader-pkg" aria-expanded="false">Iniciar cámara</button>
+      <button id="btn-cam-pkg" type="button" class="secundario" aria-controls="reader-pkg" aria-expanded="false">{{ t('comun.iniciar_camara') }}</button>
     </div>
     <div class="camara-contenedor">
       {{ vista_camara("reader-pkg", "indicador-pkg", "indicador-pkg-texto", vista_id="vista-camara-pkg") }}
-      <button id="btn-detener-camara-pkg" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
+      <button id="btn-detener-camara-pkg" type="button" class="cerrar-camara hidden" aria-label="{{ t('comun.detener_camara') }}">✕</button>
       {{ zoom_camara() }}
     </div>
-    <p class="hint" id="pkg-entrega-ayuda">Dispara el lector USB sobre el código del residente o escríbelo y pulsa Buscar. La cámara es el respaldo y lee códigos QR y de barras. {{ ayuda_indicador() }}</p>
+    <p class="hint" id="pkg-entrega-ayuda">{{ t('paquetes.ayuda_entrega') }} {{ ayuda_indicador() }}</p>
     <div id="pkg-entrega" class="entrega-resultado" aria-live="polite"></div>
   </div>
 </section>
 {# El módulo se carga al abrir la cámara o la configuración, no al entrar a la página. #}
-<p id="estado-restauracion" class="hint texto-sobre-fab" role="status" aria-live="polite" data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}">Restauración experimental con IA desactivada: el lector usa solo procesamiento de imágenes.</p>
+<p id="estado-restauracion" class="hint texto-sobre-fab" role="status" aria-live="polite" data-modulo-restauracion="{{ estatico('/static/js/restauracion_barras.js') }}">{{ t('guarda.estado_restauracion') }}</p>
 
-<h2>Pendientes por entregar</h2>
+<h2>{{ t('paquetes.pendientes') }}</h2>
 <section class="card" id="pendientes">
   <form method="get" action="/guarda/paquetes" class="form inline">
-    <label class="solo-lector" for="q-guia">Buscar por número de guía</label>
-    <input id="q-guia" name="q" value="{{ q }}" placeholder="Buscar por número de guía" autocomplete="off">
-    <button type="submit">Buscar</button>
-    {% if q %}<a class="small" href="/guarda/paquetes">Limpiar</a>{% endif %}
+    <label class="solo-lector" for="q-guia">{{ t('paquetes.buscar_guia_label') }}</label>
+    <input id="q-guia" name="q" value="{{ q }}" placeholder="{{ t('paquetes.buscar_guia_placeholder') }}" autocomplete="off">
+    <button type="submit">{{ t('comun.buscar') }}</button>
+    {% if q %}<a class="small" href="/guarda/paquetes">{{ t('comun.limpiar') }}</a>{% endif %}
   </form>
   <div class="table-wrap">
   {% if pendientes %}
   <table>
-    <thead><tr><th>Paquete</th><th>Entregado a</th><th>Estado</th><th>Recibido</th><th></th></tr></thead>
+    <thead><tr><th>{{ t('comun.paquete') }}</th><th>{{ t('paquetes.entregado_a') }}</th><th>{{ t('comun.estado') }}</th><th>{{ t('paquetes.recibido') }}</th><th></th></tr></thead>
     <tbody>
     {% for item in pendientes %}
     <tr data-paquete="{{ item.p.uuid }}">
-      <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code or item.p.nombre_tercero }}">Ver imagen</a>{% endif %}</td>
+      <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">{{ t('paquetes.no_registrado') }}</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">{{ t('estado.editado') }}</span>{% endif %}{% if item.p.numero_guia %}<br><small>{{ t('paquetes.guia_label') }} {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="{{ t('paquetes.foto_paquete_alt', referencia=item.p.short_code or item.p.nombre_tercero) }}">{{ t('paquetes.ver_imagen') }}</a>{% endif %}</td>
       <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.documento %} · {{ item.documento }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
-      <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span></td>
+      <td><span class="chip status-{{ item.p.status }}">{{ estado_label(item.p.status) }}</span></td>
       <td>{{ item.p.created_at|dt }}</td>
-      <td>{% if item.p.uuid in editables %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">Editar</button>{% endif %} {% if item.p.tercero %}<button class="small" data-verqr-pkg="{{ item.p.uuid }}" data-nombre="{{ item.destinatario }}">Ver código</button>{% endif %}</td>
+      <td>{% if item.p.uuid in editables %}<button class="small" data-editar-paquete="{{ item.p.uuid }}" data-nombres="{{ item.p.tercero_nombres or '' }}" data-apellidos="{{ item.p.tercero_apellidos or '' }}" data-cel="{{ item.p.tercero_celular or '' }}" data-torre="{{ item.p.tower }}" data-apto="{{ item.p.apartment }}" data-guia="{{ item.p.numero_guia or '' }}" data-desc="{{ item.p.description or '' }}">{{ t('comun.editar') }}</button>{% endif %} {% if item.p.tercero %}<button class="small" data-verqr-pkg="{{ item.p.uuid }}" data-nombre="{{ item.destinatario }}">{{ t('comun.ver_codigo') }}</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
   {% else %}
-  <p class="hint">{% if q %}No hay paquetes pendientes con esa guía.{% else %}No hay paquetes pendientes por entregar.{% endif %}</p>
+  <p class="hint">{% if q %}{{ t('paquetes.sin_pendientes_guia') }}{% else %}{{ t('paquetes.sin_pendientes') }}{% endif %}</p>
   {% endif %}
   </div>
   {% if pendientes %}
-  <p class="hint">Para entregar: dispara el lector USB sobre el QR de reclamo firmado del residente registrado o léelo con la cámara (entrega segura; ante disputa exonera al celador); también puedes digitar su código corto o de barras (alternativa válida; no exonera en una disputa). Para un no registrado, escanea su código, dígitalo o búscalo por código, nombre, destino, guía o celular, y confirma con la cédula: es una alternativa y no exonera.</p>
+  <p class="hint">{{ t('paquetes.ayuda_pendientes') }}</p>
   {% endif %}
   {% if pager_p.anterior or pager_p.siguiente %}
   <p class="paginador">
-    {% if pager_p.anterior %}<a class="small" href="{{ pager_p.url_anterior }}">← Anterior</a>{% endif %}
-    <span>Página {{ pager_p.pagina }}</span>
-    {% if pager_p.siguiente %}<a class="small" href="{{ pager_p.url_siguiente }}">Siguiente →</a>{% endif %}
+    {% if pager_p.anterior %}<a class="small" href="{{ pager_p.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
+    <span>{{ t('comun.pagina', pagina=pager_p.pagina) }}</span>
+    {% if pager_p.siguiente %}<a class="small" href="{{ pager_p.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
   </p>
   {% endif %}
 </section>
 
 <section class="card">
-  <h2>Registrar paquete</h2>
-  {% set texto_sin_guia = "Sin guía capturada. Puedes registrarlo sin número de guía o capturarla arriba." %}
-  {% set texto_sin_guia_live = "Sin guía capturada." %}
-  {% set texto_con_guia = "Guía capturada:" %}
-  {% set texto_con_guia_live = "Guía capturada: {guia}." %}
-  {% set enlace_cambiar = "Cambiar" %}
-  {% set enlace_capturar = "Capturar guía" %}
+  <h2>{{ t('paquetes.registrar_paquete') }}</h2>
+  {% set texto_sin_guia = t('paquetes.sin_guia') %}
+  {% set texto_sin_guia_live = t('paquetes.sin_guia_live') %}
+  {% set texto_con_guia = t('paquetes.con_guia') %}
+  {% set texto_con_guia_live = t('paquetes.con_guia_live') %}
+  {% set enlace_cambiar = t('paquetes.cambiar') %}
+  {% set enlace_capturar = t('paquetes.capturar_guia') %}
   <p id="pkg-guia-resumen" class="resumen-guia" data-texto-sin-guia="{{ texto_sin_guia }}" data-texto-sin-guia-live="{{ texto_sin_guia_live }}" data-texto-con-guia="{{ texto_con_guia }}" data-texto-con-guia-live="{{ texto_con_guia_live }}" data-enlace-cambiar="{{ enlace_cambiar }}" data-enlace-capturar="{{ enlace_capturar }}">{{ texto_sin_guia }} <a href="#guia-form" data-guia-cambiar>{{ enlace_capturar }}</a></p>
   <span id="pkg-guia-resumen-live" class="solo-lector" role="status" aria-live="polite" aria-atomic="true"></span>
   <form id="pkg-form" class="form">
     <label class="check">
       <input type="checkbox" id="pkg-es-tercero">
-      El destinatario NO está registrado (se le envía un código de reclamo por WhatsApp; la entrega se hace con cédula)
+      {{ t('paquetes.tercero_check') }}
     </label>
     <div id="pkg-bloque-residente">
-      <label>Residente
-        <input id="pkg-residente" placeholder='Ej: "Pérez" o "T4 1005"' autocomplete="off">
+      <label>{{ t('paquetes.residente') }}
+        <input id="pkg-residente" placeholder="{{ t('paquetes.residente_placeholder') }}" autocomplete="off">
       </label>
-      <p class="hint">Por nombre o apellido; por destino escribe torre y apartamento juntos: T4 1005, 4-1005, T4.1005.</p>
+      <p class="hint">{{ t('paquetes.residente_ayuda') }}</p>
       <div id="pkg-resultados" class="pkg-resultados"></div>
       <input type="hidden" id="pkg-resident-id">
     </div>
     <div id="pkg-bloque-tercero" class="hidden">
       <div class="row">
-        <label>Nombres (de la etiqueta)
+        <label>{{ t('paquetes.nombres_etiqueta') }}
           <input id="pkg-tercero-nombres" maxlength="80" disabled>
         </label>
-        <label>Apellidos (de la etiqueta)
+        <label>{{ t('paquetes.apellidos_etiqueta') }}
           <input id="pkg-tercero-apellidos" maxlength="80" disabled>
         </label>
       </div>
-      <label>Celular del destinatario (WhatsApp)
-        <input id="pkg-tercero-celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="Ej: 300 123 4567" required disabled>
+      <label>{{ t('paquetes.celular_destinatario') }}
+        <input id="pkg-tercero-celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="{{ t('cuentas.celular_placeholder') }}" required disabled>
       </label>
-      <p class="hint">Obligatorio para enviar el código al destinatario; debe ser un móvil con WhatsApp.</p>
+      <p class="hint">{{ t('paquetes.celular_destinatario_ayuda') }}</p>
       <div class="row">
-        <label>Torre <input id="pkg-tercero-torre" maxlength="10" placeholder="Ej: 4" disabled></label>
-        <label>Apartamento <input id="pkg-tercero-apto" maxlength="10" placeholder="Ej: 1005" disabled></label>
+        <label>{{ t('comun.torre') }} <input id="pkg-tercero-torre" maxlength="10" placeholder="{{ t('paquetes.torre_placeholder') }}" disabled></label>
+        <label>{{ t('comun.apartamento') }} <input id="pkg-tercero-apto" maxlength="10" placeholder="{{ t('paquetes.apto_placeholder') }}" disabled></label>
       </div>
-      <p class="hint">Torre y apartamento son obligatorios: todo paquete tiene destino (viene en la etiqueta). Al reclamar se coteja el nombre con la cédula y se registra el número.</p>
+      <p class="hint">{{ t('paquetes.torre_apto_ayuda') }}</p>
     </div>
-    <label>Descripción (opcional)
-      <input id="pkg-desc" maxlength="200" placeholder="Ej: caja Amazon, farmacia">
+    <label>{{ t('paquetes.descripcion_opcional') }}
+      <input id="pkg-desc" maxlength="200" placeholder="{{ t('paquetes.descripcion_placeholder') }}">
     </label>
     <div class="row">
-      <button id="btn-foto-paquete" type="button">Tomar foto del paquete</button>
-      <button id="btn-galeria-paquete" type="button">Elegir de galería</button>
+      <button id="btn-foto-paquete" type="button">{{ t('paquetes.tomar_foto') }}</button>
+      <button id="btn-galeria-paquete" type="button">{{ t('paquetes.elegir_galeria') }}</button>
     </div>
     <input type="file" id="pkg-foto" accept="image/*" class="hidden">
     <input type="file" id="pkg-foto-camara" accept="image/*" capture="environment" class="hidden">
-    <p class="hint">Toma la foto o elige una de la galería. Si la cámara guarda en HEIC, configura JPEG en la app de cámara o elige una foto de la galería.</p>
-    <button type="button" id="pkg-preview-boton" class="pkg-preview-boton" hidden data-ampliar-imagen data-imagen-alt="Vista previa de la foto del paquete">
-      <img id="pkg-preview" class="pkg-preview" alt="Vista previa de la foto del paquete">
+    <p class="hint">{{ t('paquetes.foto_ayuda') }}</p>
+    <button type="button" id="pkg-preview-boton" class="pkg-preview-boton" hidden data-ampliar-imagen data-imagen-alt="{{ t('paquetes.vista_previa_alt') }}">
+      <img id="pkg-preview" class="pkg-preview" alt="{{ t('paquetes.vista_previa_alt') }}">
     </button>
-    <button type="submit">Registrar paquete</button>
+    <button type="submit">{{ t('paquetes.registrar_paquete') }}</button>
   </form>
   <div id="pkg-registro-ok" aria-live="polite"></div>
 </section>
 
 <section class="card">
-  <h2>Entregar paquete</h2>
-  <p class="hint">Para un residente registrado, escanea o digita el código del paquete en «Código de entrega» de la sección de escaneo. Si el destinatario no está registrado, búscalo aquí por código, nombre, torre y apartamento, guía, celular o descripción, y confirma con su cédula:</p>
+  <h2>{{ t('paquetes.entregar_paquete') }}</h2>
+  <p class="hint">{{ t('paquetes.entregar_ayuda') }}</p>
 
-  <h3>No registrado (entrega con documento)</h3>
-  <p class="hint" id="tercero-ayuda">El código del paquete es la búsqueda principal; también puedes usar el código de la guía, el nombre, el destino (T4 1005), el celular o parte de la descripción. Selecciona el resultado, compara el nombre con el documento que presenta la persona y recíbelo por su código (QR, PDF417 o MRZ) o, si no tiene código legible, toma una foto de soporte y digita el número. Con código, la foto es opcional.</p>
+  <h3>{{ t('paquetes.no_registrado_titulo') }}</h3>
+  <p class="hint" id="tercero-ayuda">{{ t('paquetes.tercero_ayuda') }}</p>
   <form id="tercero-form" class="form tercero-busqueda">
-    <label for="tercero-q">Buscar paquete de no registrado</label>
+    <label for="tercero-q">{{ t('paquetes.buscar_tercero_label') }}</label>
     <div class="tercero-busqueda-fila">
-      <input id="tercero-q" type="search" name="q" maxlength="80" placeholder="Ej: U5ZHKW, Tercero, T4 1005, guía o celular" autocomplete="off" inputmode="search" aria-describedby="tercero-ayuda">
-      <button type="submit">Buscar</button>
+      <input id="tercero-q" type="search" name="q" maxlength="80" placeholder="{{ t('paquetes.buscar_tercero_placeholder') }}" autocomplete="off" inputmode="search" aria-describedby="tercero-ayuda">
+      <button type="submit">{{ t('comun.buscar') }}</button>
     </div>
   </form>
-  <p id="tercero-buscando" class="hint" role="status" aria-live="polite" hidden>Buscando paquetes…</p>
-  <div id="tercero-resultados" class="tercero-resultados" role="region" aria-label="Resultados de la búsqueda"></div>
+  <p id="tercero-buscando" class="hint" role="status" aria-live="polite" hidden>{{ t('paquetes.buscando') }}</p>
+  <div id="tercero-resultados" class="tercero-resultados" role="region" aria-label="{{ t('paquetes.resultados_aria') }}"></div>
 </section>
 
-<h2 id="titulo-disputas-abiertas">Disputas abiertas</h2>
+<h2 id="titulo-disputas-abiertas">{{ t('paquetes.disputas') }}</h2>
 <section class="card" id="disputas-abiertas" aria-labelledby="titulo-disputas-abiertas">
-  <p class="hint">Paquetes en disputa aunque la entrega sea de días anteriores. Antes de resolver, puedes cotejar el documento de quien reclamó con la evidencia guardada al entregar.</p>
+  <p class="hint">{{ t('paquetes.disputas_ayuda') }}</p>
   {% if disputas_guardia %}
   <div class="table-wrap tabla-wrap-cartas">
   <table class="tabla-cartas">
-    <thead><tr><th>Paquete</th><th>Entregado a</th><th>Estado</th><th>Hora</th><th>Entregó</th></tr></thead>
+    <thead><tr><th>{{ t('comun.paquete') }}</th><th>{{ t('paquetes.entregado_a') }}</th><th>{{ t('comun.estado') }}</th><th>{{ t('paquetes.hora') }}</th><th>{{ t('paquetes.entrego') }}</th></tr></thead>
     <tbody>
     {% for item in disputas_guardia %}{{ fila_guardado(item) }}{% endfor %}
     </tbody>
@@ -217,72 +217,72 @@
   </div>
   {% if pager_d.anterior or pager_d.siguiente %}
   <p class="paginador">
-    {% if pager_d.anterior %}<a class="small" href="{{ pager_d.url_anterior }}">← Anterior</a>{% endif %}
-    <span>Página {{ pager_d.pagina }}</span>
-    {% if pager_d.siguiente %}<a class="small" href="{{ pager_d.url_siguiente }}">Siguiente →</a>{% endif %}
+    {% if pager_d.anterior %}<a class="small" href="{{ pager_d.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
+    <span>{{ t('comun.pagina', pagina=pager_d.pagina) }}</span>
+    {% if pager_d.siguiente %}<a class="small" href="{{ pager_d.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
   </p>
   {% endif %}
   {% else %}
-  <p class="hint">Sin disputas abiertas.</p>
+  <p class="hint">{{ t('paquetes.sin_disputas') }}</p>
   {% endif %}
 </section>
 
-<h2>Entregados hoy</h2>
+<h2>{{ t('paquetes.entregados_hoy') }}</h2>
 <section class="card" id="entregados-hoy">
-  <p class="hint">Las disputas abiertas, de hoy o de días anteriores, están arriba en «Disputas abiertas». En entregas a no registrados, «Cotejar documento» vuelve a escanear la cédula y compara el código con la evidencia guardada al entregar; no valida la identidad ni consulta a la Registraduría o Migración. Si la entrega tiene foto de soporte, se guarda cifrada 12 meses y solo la pueden revisar guarda y administración; sin código no hay cotejo automático.</p>
+  <p class="hint">{{ t('paquetes.entregados_ayuda') }}</p>
   {% if entregados_hoy %}
   <div class="table-wrap tabla-wrap-cartas">
   <table class="tabla-cartas">
-    <thead><tr><th>Paquete</th><th>Entregado a</th><th>Estado</th><th>Hora</th><th>Entregó</th></tr></thead>
+    <thead><tr><th>{{ t('comun.paquete') }}</th><th>{{ t('paquetes.entregado_a') }}</th><th>{{ t('comun.estado') }}</th><th>{{ t('paquetes.hora') }}</th><th>{{ t('paquetes.entrego') }}</th></tr></thead>
     <tbody>
     {% for item in entregados_hoy %}{{ fila_guardado(item) }}{% endfor %}
     </tbody>
   </table>
   </div>
   {% else %}
-  <p class="hint">{% if q %}Sin paquetes entregados hoy con esa guía.{% else %}Sin paquetes entregados hoy.{% endif %}</p>
+  <p class="hint">{% if q %}{{ t('paquetes.sin_entregados_guia') }}{% else %}{{ t('paquetes.sin_entregados') }}{% endif %}</p>
   {% endif %}
   {% if pager_e.anterior or pager_e.siguiente %}
   <p class="paginador">
-    {% if pager_e.anterior %}<a class="small" href="{{ pager_e.url_anterior }}">← Anterior</a>{% endif %}
-    <span>Página {{ pager_e.pagina }}</span>
-    {% if pager_e.siguiente %}<a class="small" href="{{ pager_e.url_siguiente }}">Siguiente →</a>{% endif %}
+    {% if pager_e.anterior %}<a class="small" href="{{ pager_e.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
+    <span>{{ t('comun.pagina', pagina=pager_e.pagina) }}</span>
+    {% if pager_e.siguiente %}<a class="small" href="{{ pager_e.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
   </p>
   {% endif %}
 </section>
 
 <section id="edit-paquete-card" class="card hidden">
-  <button type="button" class="cerrar-tarjeta" data-cerrar="edit-paquete-card" aria-label="Cerrar">✕</button>
-  <h2>Editar paquete (no registrado)</h2>
+  <button type="button" class="cerrar-tarjeta" data-cerrar="edit-paquete-card" aria-label="{{ t('comun.cerrar') }}">✕</button>
+  <h2>{{ t('paquetes.editar_titulo') }}</h2>
   <form id="edit-paquete-form" class="form">
     <div class="row">
-      <label>Nombres <input id="edit-p-nombres" required maxlength="80"></label>
-      <label>Apellidos <input id="edit-p-apellidos" required maxlength="80"></label>
+      <label>{{ t('comun.nombres') }} <input id="edit-p-nombres" required maxlength="80"></label>
+      <label>{{ t('comun.apellidos') }} <input id="edit-p-apellidos" required maxlength="80"></label>
     </div>
     <div class="row">
-      <label>Torre <input id="edit-p-torre" required maxlength="10"></label>
-      <label>Apartamento <input id="edit-p-apto" required maxlength="10"></label>
+      <label>{{ t('comun.torre') }} <input id="edit-p-torre" required maxlength="10"></label>
+      <label>{{ t('comun.apartamento') }} <input id="edit-p-apto" required maxlength="10"></label>
     </div>
-    <label>Número de guía (opcional) <input id="edit-p-guia" maxlength="40"></label>
-    <label>Descripción (opcional) <input id="edit-p-desc" maxlength="200"></label>
-    <label>Celular del destinatario (WhatsApp)
+    <label>{{ t('paquetes.numero_guia_opcional') }} <input id="edit-p-guia" maxlength="40"></label>
+    <label>{{ t('paquetes.descripcion_opcional') }} <input id="edit-p-desc" maxlength="200"></label>
+    <label>{{ t('paquetes.celular_destinatario') }}
       <input id="edit-p-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required>
     </label>
-    <p class="hint">Obligatorio para enviar el código; debe ser un móvil con WhatsApp. Un paquete anterior sin celular se completa aquí.</p>
-    <p class="hint">Puedes editar durante 1 hora desde el registro. Toda edición queda registrada.</p>
-    <button type="submit">Guardar cambios</button>
+    <p class="hint">{{ t('paquetes.editar_celular_ayuda') }}</p>
+    <p class="hint">{{ t('paquetes.editar_ayuda') }}</p>
+    <button type="submit">{{ t('comun.guardar_cambios') }}</button>
   </form>
 </section>
 
 <section id="pkg-pase-card" class="card hidden" role="status" aria-live="polite">
-  <button type="button" class="cerrar-tarjeta" data-cerrar="pkg-pase-card" aria-label="Cerrar">✕</button>
-  <h2>Código de reclamo del paquete</h2>
-  <div class="qr-box"><img id="pkg-pase-img" alt="Código del paquete"></div>
-  <p class="short-code">Código: <strong id="pkg-pase-codigo"></strong></p>
-  <p class="hint">Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula.</p>
+  <button type="button" class="cerrar-tarjeta" data-cerrar="pkg-pase-card" aria-label="{{ t('comun.cerrar') }}">✕</button>
+  <h2>{{ t('paquetes.pase_titulo') }}</h2>
+  <div class="qr-box"><img id="pkg-pase-img" alt="{{ t('comun.codigo_paquete') }}"></div>
+  <p class="short-code">{{ t('comun.codigo') }}: <strong id="pkg-pase-codigo"></strong></p>
+  <p class="hint">{{ t('paquetes.pase_ayuda') }}</p>
   <div class="row">
-    <button id="pkg-pase-wa" type="button">Enviar por WhatsApp</button>
-    <a id="pkg-pase-descargar" class="button" download="paquete-vie.png">Descargar código</a>
+    <button id="pkg-pase-wa" type="button">{{ t('comun.enviar_whatsapp') }}</button>
+    <a id="pkg-pase-descargar" class="button" download="paquete-vie.png">{{ t('comun.descargar_codigo') }}</a>
   </div>
 </section>
 {% include "_configuracion_camara.html" %}
@@ -291,7 +291,7 @@
 
 {% block menu_extra %}
 <hr class="menu-separador">
-<button type="button" class="menu-accion" data-abrir-config-camara aria-haspopup="dialog" aria-controls="dialogo-config-camara">Configuración de cámara</button>
+<button type="button" class="menu-accion" data-abrir-config-camara aria-haspopup="dialog" aria-controls="dialogo-config-camara">{{ t('comun.configuracion_camara') }}</button>
 {% endblock %}
 
 {% block scripts %}

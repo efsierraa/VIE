@@ -1,5 +1,7 @@
 # Entrega de paquetes verificada por QR
 
+[Español](entrega-qr.md) | [English](entrega-qr-en.md)
+
 ## La idea
 
 El QR de reclamo de un paquete de **residente registrado** lleva el **uuid firmado con

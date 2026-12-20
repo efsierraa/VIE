@@ -1,5 +1,6 @@
 import base64
 import hashlib
+from collections.abc import Mapping
 import io
 import logging
 import secrets
@@ -15,7 +16,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import and_, false, func, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app import integraciones
+from app import i18n, integraciones
 from app.auth import (
     PLATAFORMA_CONJUNTO_COOKIE,
     PLATAFORMA_ORG_COOKIE,
@@ -57,7 +58,6 @@ from app.models import (
     ROLES,
     USUARIO_RE,
     VISIT_STATUS,
-    VISITOR_ROLE_LABELS,
     VISITOR_ROLES,
     Conjunto,
     EditLog,
@@ -83,7 +83,11 @@ from app.utils import BOGOTA, format_duration, utcnow
 
 log = logging.getLogger("vie")
 router = APIRouter()
-templates = Jinja2Templates(directory="app/templates")
+templates = Jinja2Templates(
+    directory="app/templates",
+    context_processors=[i18n.contexto_plantilla],
+)
+templates.env.filters["html_catalogo"] = i18n.html_catalogo
 
 HOME = {
     "admin": "/admin",
@@ -96,16 +100,49 @@ templates.env.globals["HOME"] = HOME  # el chip del usuario enlaza al inicio de 
 templates.env.globals["CODIGO_PATTERN"] = CODIGO_RE.pattern  # una sola regla: la del backend
 templates.env.globals["USUARIO_PATTERN"] = USUARIO_RE.pattern
 
-TIPO_LABEL = {"adulto": "Adulto", "nino": "Niño", "invitado": "Invitado"}  # el valor guardado es ASCII, la vista con ñ
+class _TipoLabel(Mapping):
+    """Etiquetas del tipo de persona en piscina, traducidas al vuelo."""
+
+    _CLAVES = ("adulto", "nino", "invitado")
+
+    def __getitem__(self, clave):
+        if clave not in self._CLAVES:
+            raise KeyError(clave)
+        return i18n.t(f"piscina.tipo.{clave}")
+
+    def __iter__(self):
+        return iter(self._CLAVES)
+
+    def __len__(self):
+        return len(self._CLAVES)
+
+
+def etiqueta_estado(valor: str | None, vacio: str = "—") -> str:
+    if not valor:
+        return vacio
+    clave = f"estado.{valor}"
+    return i18n.t(clave) if i18n.clave_existe(clave, i18n.IDIOMA_POR_DEFECTO) else str(valor)
+
+
+TIPO_LABEL = _TipoLabel()
 templates.env.globals["TIPO_LABEL"] = TIPO_LABEL
 templates.env.globals["celular_para_whatsapp"] = celular_para_whatsapp  # la tabla marca quién se queda sin canal
-templates.env.globals["VISITOR_ROLE_OPTIONS"] = [
-    (rol, VISITOR_ROLE_LABELS[rol]) for rol in VISITOR_ROLES
+templates.env.globals["visitor_role_options"] = lambda: [
+    (rol, etiqueta_rol_visitante(rol)) for rol in VISITOR_ROLES
 ]
 templates.env.globals["rol_visitante_label"] = etiqueta_rol_visitante
 templates.env.globals["etiqueta_documento"] = etiqueta_documento
 templates.env.globals["etiqueta_tipo"] = etiqueta_tipo
 templates.env.globals["etiqueta_metodo"] = etiqueta_metodo
+templates.env.globals["estado_label"] = etiqueta_estado
+def etiqueta_rol(valor: str | None) -> str:
+    if not valor:
+        return "—"
+    clave = f"rol.{valor}"
+    return i18n.t(clave) if i18n.clave_existe(clave, i18n.IDIOMA_POR_DEFECTO) else str(valor)
+
+
+templates.env.globals["rol_label"] = etiqueta_rol
 
 _hash_estaticos: dict[str, tuple[float, str]] = {}
 
@@ -132,29 +169,29 @@ templates.env.globals["estatico"] = estatico
 
 NAVEGACION = {
     "guarda": [
-        ("paquetes", "/guarda/paquetes", "Paquetes"),
-        ("ingresos", "/guarda", "Ingresos"),
+        ("paquetes", "/guarda/paquetes", "nav.paquetes"),
+        ("ingresos", "/guarda", "nav.ingresos"),
     ],
     "piscina": [
-        ("piscina", "/piscina", "Piscina"),
+        ("piscina", "/piscina", "nav.piscina"),
     ],
     "admin": [
-        ("inicio", "/admin", "Inicio"),
-        ("cuentas", "/admin/cuentas", "Cuentas"),
-        ("historial", "/admin/historial", "Historial"),
-        ("soporte-admin", "/admin/soporte", "Soporte"),
+        ("inicio", "/admin", "nav.inicio"),
+        ("cuentas", "/admin/cuentas", "nav.cuentas"),
+        ("historial", "/admin/historial", "nav.historial"),
+        ("soporte-admin", "/admin/soporte", "nav.soporte_admin"),
     ],
     ROLE_SUPERADMIN: [
-        ("plataforma", "/plataforma", "Plataforma"),
-        ("soporte", "/admin/soporte", "Soporte"),
+        ("plataforma", "/plataforma", "nav.plataforma"),
+        ("soporte", "/admin/soporte", "nav.soporte"),
     ],
 }
 
 
 def nav_de(role: str, activa: str | None = None) -> list[dict]:
     return [
-        {"url": url, "nombre": nombre, "activa": clave == activa}
-        for clave, url, nombre in NAVEGACION.get(role, [])
+        {"url": url, "nombre": i18n.t(clave_nav), "activa": clave == activa}
+        for clave, url, clave_nav in NAVEGACION.get(role, [])
     ]
 
 
@@ -252,9 +289,9 @@ def etiquetas_piscina(db: Session, filas: list, conjunto_id: int) -> dict:
         if a is None:
             return ""
         if a.persona_tipo == "nino":
-            return a.menor_nombre or "niño"
+            return a.menor_nombre or i18n.t("piscina.nino_generico")
         if a.persona_tipo == "invitado":
-            return a.invitado_nombre or "invitado"
+            return a.invitado_nombre or i18n.t("piscina.invitado_generico")
         return _persona_nombre(usuarios, a)
 
     def _destino(f) -> str:
@@ -266,7 +303,9 @@ def etiquetas_piscina(db: Session, filas: list, conjunto_id: int) -> dict:
     unicas = {f.id: f for f in filas}
     for f in unicas.values():
         if f.persona_tipo == "nino" and f.acompanante_acceso_id and f.exit_at is None:
-            ninos_por_adulto.setdefault(f.acompanante_acceso_id, []).append(f.menor_nombre or "niño")
+            ninos_por_adulto.setdefault(f.acompanante_acceso_id, []).append(
+                f.menor_nombre or i18n.t("piscina.nino_generico")
+            )
 
     etiquetas = {}
     for f in unicas.values():
@@ -274,11 +313,11 @@ def etiquetas_piscina(db: Session, filas: list, conjunto_id: int) -> dict:
         if f.entry_guard_id and f.entry_guard_id in usuarios:
             registra = usuarios[f.entry_guard_id].nombre_completo
         if f.persona_tipo == "nino":
-            nombre = f.menor_nombre or "niño"
+            nombre = f.menor_nombre or i18n.t("piscina.nino_generico")
             acomp = _nombre_fila(acomp_filas.get(f.acompanante_acceso_id))
             etiquetas[f.id] = {
                 "persona": nombre,
-                "vinculo": f"con {acomp}" if acomp else "",
+                "vinculo": i18n.t("piscina.con", nombre=acomp) if acomp else "",
                 "destino": _destino(f),
                 "ninos": [],
                 "registra": registra,
@@ -286,8 +325,8 @@ def etiquetas_piscina(db: Session, filas: list, conjunto_id: int) -> dict:
         elif f.persona_tipo == "invitado":
             padrino = usuarios.get(f.resident_id)
             etiquetas[f.id] = {
-                "persona": f.invitado_nombre or "invitado",
-                "vinculo": f"invitado de {padrino.nombre_completo}" if padrino else "",
+                "persona": f.invitado_nombre or i18n.t("piscina.invitado_generico"),
+                "vinculo": i18n.t("piscina.invitado_de", nombre=padrino.nombre_completo) if padrino else "",
                 "destino": _destino(f),
                 "ninos": ninos_por_adulto.get(f.id, []),
                 "registra": registra,
@@ -551,7 +590,7 @@ def login(
             "login.html",
             {
                 "user": None,
-                "error": "Usuario o clave incorrectos",
+                "error": i18n.tr(request, "login.error_credenciales"),
                 "conjunto": codigo,
                 "username": username,
             },
@@ -642,7 +681,7 @@ def login_2fa(
         registrar_intento(request, "login-2fa")
         log.warning("login_2fa_fallido usuario=%s", user.username)
         return templates.TemplateResponse(
-            request, "login_2fa.html", {"user": None, "error": "Código incorrecto"}
+            request, "login_2fa.html", {"user": None, "error": i18n.tr(request, "login2fa.error_codigo")}
         )
     log.info("login_2fa_ok usuario=%s", user.username)
     response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
@@ -693,7 +732,7 @@ def login_2fa_setup(
         return templates.TemplateResponse(
             request,
             "login_2fa_setup.html",
-            {"user": None, "qr": qr_data_uri(uri), "secreto": user.totp_secret, "error": "Código incorrecto, intenta de nuevo"},
+            {"user": None, "qr": qr_data_uri(uri), "secreto": user.totp_secret, "error": i18n.tr(request, "setup2fa.error_codigo")},
         )
     user.totp_enabled = True
     respaldo = _totp.generar_respaldo()
@@ -959,11 +998,11 @@ def invitacion_aceptar(
             request, "invitacion.html", _contexto_invitacion(None, token), status_code=404
         )
     if len(clave.encode()) < 8:
-        error = "La clave debe tener al menos 8 caracteres"
+        error = i18n.tr(request, "invitacion.error_corta")
     elif len(clave.encode()) > 72:
-        error = "La clave no puede superar 72 bytes"
+        error = i18n.tr(request, "invitacion.error_larga")
     elif clave != repetir:
-        error = "Las claves no coinciden"
+        error = i18n.tr(request, "invitacion.error_no_coinciden")
     else:
         error = None
     if error:
@@ -1031,19 +1070,22 @@ def _evidencia_documento_residente(p: Package) -> tuple[str, bool]:
     tipo = etiqueta_tipo(p.tipo_doc_tercero)
     metodo = (p.metodo_doc_tercero or "").strip().lower()
     if p.firma_doc_tercero and metodo in METODOS_EVIDENCIA:
-        descripcion = {
-            "pdf417": "recibido por código de la cédula",
-            "qr": "recibido por QR (evidencia)",
-            "mrz": "recibido por la franja del documento",
-            "foto": "recibido con foto de soporte (revisión visual de portería/administración)",
-        }.get(metodo, "recibido por código")
-        texto = f"Documento de quien reclamó: {tipo} · {descripcion}"
+        clave_descripcion = (
+            f"residente.documento_reclamado_{metodo}"
+            if metodo in ("pdf417", "qr", "mrz", "foto")
+            else "residente.documento_reclamado_codigo"
+        )
+        texto = i18n.t(
+            "residente.documento_reclamado",
+            tipo=tipo,
+            descripcion=i18n.t(clave_descripcion),
+        )
         codigo = metodo in METODOS_CODIGO
     else:
-        texto = f"Documento de quien reclamó: {tipo} · digitado a mano · no se puede verificar de nuevo"
+        texto = i18n.t("residente.documento_reclamado_manual", tipo=tipo)
         codigo = False
     if p.nombre_tercero:
-        texto += f" · reclamó: {p.nombre_tercero}"
+        texto += i18n.t("residente.documento_reclamado_nombre", nombre=p.nombre_tercero)
     return texto, codigo
 
 
@@ -1072,7 +1114,7 @@ def residente_page(
         qr_uri = None
         formato = "qr"
         if en_porteria:
-            lineas = [f"Código: {p.short_code}"] if p.short_code else []
+            lineas = [f"{i18n.t('comun.codigo')}: {p.short_code}"] if p.short_code else []
             if user.tower and user.apartment:
                 lineas.append(f"T{user.tower} · {user.apartment}")
             qr_uri, formato = codigo_pase_data_uri(user, sign_package(p.uuid), p.short_code, lineas)
@@ -1683,24 +1725,37 @@ def admin_historial_page(
 
     def _etiqueta_paquete(p: Package) -> str:
         if p.tercero:
-            nombre = p.nombre_tercero or "sin nombre en la etiqueta"
-            sufijo = "no registrado"
+            nombre = p.nombre_tercero or i18n.t("historial.sin_nombre_etiqueta")
+            sufijo = i18n.t("paquetes.no_registrado")
         else:
-            nombre = res_map.get(p.resident_id) or "residente sin asignar"
-            sufijo = f"código {p.short_code}" if p.short_code else "sin código"
-        return f"Paquete de {nombre} ({sufijo})"
+            nombre = res_map.get(p.resident_id) or i18n.t("historial.residente_sin_asignar")
+            sufijo = (
+                i18n.t("historial.codigo_sufijo", codigo=p.short_code)
+                if p.short_code
+                else i18n.t("historial.sin_codigo")
+            )
+        return i18n.t("historial.etiqueta_paquete", nombre=nombre, sufijo=sufijo)
 
     def _etiqueta_log(l: EditLog) -> str:
         if l.entity_type == "usuario":
-            return f"Cuenta de {l.entity_uuid} — {cuentas_map.get(l.entity_uuid, '?')}"
+            return i18n.t(
+                "historial.etiqueta_cuenta",
+                usuario=l.entity_uuid,
+                nombre=cuentas_map.get(l.entity_uuid, "?"),
+            )
         if l.entity_type == "conjunto":
             try:
                 cid = int(l.entity_uuid)
             except (TypeError, ValueError):
-                return "Conjunto"
-            return f"Conjunto {conjuntos_map.get(cid, f'#{cid}')}"
+                return i18n.t("historial.conjunto")
+            etiqueta = conjuntos_map.get(cid)
+            return (
+                f"{i18n.t('historial.conjunto')} {etiqueta}"
+                if etiqueta
+                else i18n.t("historial.etiqueta_conjunto_id", id=cid)
+            )
         if l.entity_uuid in v_map:
-            return "Visita de " + v_map[l.entity_uuid]
+            return i18n.t("historial.etiqueta_visita", nombre=v_map[l.entity_uuid])
         if l.entity_uuid in pkgs_map:
             return _etiqueta_paquete(pkgs_map[l.entity_uuid])
         return "—"
@@ -1756,7 +1811,7 @@ def exportar_visitas(
     quiere_paquetes = paquetes == "1"
     quiere_piscina = piscina == "1"
     if not (quiere_ingresos or quiere_paquetes or quiere_piscina):
-        raise HTTPException(400, "Elige al menos una opción: ingresos, paquetes o piscina")
+        raise HTTPException(400, i18n.t("error.elige_opcion_exportar"))
 
     hoy = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
     try:
@@ -1788,13 +1843,18 @@ def exportar_visitas(
             .all()
         )
         names = name_map(db, visits, user.conjunto_id)
-        hoja_base.title = "Ingresos"
+        hoja_base.title = i18n.t("export.hoja_ingresos")
         hoja_base.append(
             [
-                "Fecha entrada", "Hora entrada", "Visitante", "Identificación", "Celular", "Rol",
-                "Asunto", "Torre", "Apartamento", "Autorizó", "Estado",
-                "Hora salida", "Duración", "Registró", "Entrada manual",
-                "Tipo de documento", "Método de identificación",
+                i18n.t("export.fecha_entrada"), i18n.t("export.hora_entrada"),
+                i18n.t("export.visitante"), i18n.t("export.identificacion"),
+                i18n.t("export.celular"), i18n.t("export.rol"),
+                i18n.t("export.asunto"), i18n.t("export.torre"),
+                i18n.t("export.apartamento"), i18n.t("export.autorizo"),
+                i18n.t("export.estado"), i18n.t("export.hora_salida"),
+                i18n.t("export.duracion"), i18n.t("export.registro"),
+                i18n.t("export.entrada_manual"), i18n.t("export.tipo_documento"),
+                i18n.t("export.metodo_identificacion"),
             ]
         )
         for v in visits:
@@ -1814,11 +1874,11 @@ def exportar_visitas(
                     v.tower,
                     v.apartment,
                     names.get(v.resident_id, ""),
-                    v.status,
+                    etiqueta_estado(v.status, vacio=""),
                     salida.strftime("%H:%M") if salida else "",
                     dur,
                     names.get(v.entry_guard_id, ""),
-                    "sí" if v.manual else "no",
+                    i18n.t("export.si") if v.manual else i18n.t("export.no"),
                     nombre_tipo(v.id_tipo) if v.id_number else "",
                     etiqueta_metodo(v.id_metodo),
                 ]
@@ -1865,9 +1925,13 @@ def exportar_visitas(
             if ids_reg
             else {}
         )
-        ws = wb.create_sheet("Piscina")
+        ws = wb.create_sheet(i18n.t("export.hoja_piscina"))
         ws.append(
-            ["Fecha", "Persona", "Tipo", "Vínculo", "Residencia", "Entrada", "Salida", "Duración", "Registró"]
+            [
+                i18n.t("export.fecha"), i18n.t("export.persona"), i18n.t("export.tipo"),
+                i18n.t("export.vinculo"), i18n.t("export.residencia"), i18n.t("export.entrada"),
+                i18n.t("export.salida"), i18n.t("export.duracion"), i18n.t("export.registro"),
+            ]
         )
         for f in filas:
             entrada = f.entry_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if f.entry_at else None
@@ -1909,13 +1973,19 @@ def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None):
     """Hoja Paquetes; `db` y `conjunto_id` van juntos para incluir los cotejos."""
     if (db is None) != (conjunto_id is None):
         raise ValueError("_hoja_paquetes necesita db y conjunto_id juntos")
-    ws = wb.create_sheet("Paquetes")
+    ws = wb.create_sheet(i18n.t("export.hoja_paquetes"))
     ws.append(
         [
-            "Fecha registro", "Destinatario", "Cédula", "Celular", "Torre", "Apartamento", "Número de guía",
-            "Descripción", "Estado", "Entregado", "Confirmado", "Entregó", "Método",
-            "Tipo de documento", "Método de identificación", "Verificación del documento",
-            "Verificada el", "Verificada por", "Formato verificado", "N.º de verificaciones",
+            i18n.t("export.fecha_registro"), i18n.t("export.destinatario"),
+            i18n.t("export.cedula"), i18n.t("export.celular"), i18n.t("export.torre"),
+            i18n.t("export.apartamento"), i18n.t("export.numero_guia"),
+            i18n.t("export.descripcion"), i18n.t("export.estado"),
+            i18n.t("export.entregado"), i18n.t("export.confirmado"),
+            i18n.t("export.entrego"), i18n.t("export.metodo"),
+            i18n.t("export.tipo_documento"), i18n.t("export.metodo_identificacion"),
+            i18n.t("export.verificacion_documento"), i18n.t("export.verificada_el"),
+            i18n.t("export.verificada_por"), i18n.t("export.formato_verificado"),
+            i18n.t("export.numero_verificaciones"),
         ]
     )
     verificaciones: dict[int, PackageDocumentCheck] = {}
@@ -1940,7 +2010,7 @@ def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None):
         entregado = p.delivered_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if p.delivered_at else None
         confirmado = p.confirmed_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if p.confirmed_at else None
         if p.tercero:
-            destinatario = (p.nombre_tercero or "") + " (no registrado)"
+            destinatario = (p.nombre_tercero or "") + " " + i18n.t("export.no_registrado")
             celular = p.tercero_celular or ""
             torre, apto = p.tower or "", p.apartment or ""
         else:
@@ -1952,10 +2022,15 @@ def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None):
         cedula = p.cedula_tercero or ""
         if p.delivered_at:
             metodo_entrega = {
-                "qr": "QR (segura)",
-                "codigo": "código (alternativa)",
-                "busqueda": "búsqueda (alternativa)",
-            }.get(p.metodo_entrega, "sin método registrado" if p.metodo_entrega is None else "método no reconocido")
+                "qr": i18n.t("export.metodo_qr"),
+                "codigo": i18n.t("export.metodo_codigo"),
+                "busqueda": i18n.t("export.metodo_busqueda"),
+            }.get(
+                p.metodo_entrega,
+                i18n.t("export.sin_metodo")
+                if p.metodo_entrega is None
+                else i18n.t("export.metodo_no_reconocido"),
+            )
         else:
             metodo_entrega = ""
         _append_fila(
@@ -1969,14 +2044,14 @@ def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None):
                 apto,
                 p.numero_guia or "",
                 p.description or "",
-                p.status,
+                etiqueta_estado(p.status, vacio=""),
                 entregado.strftime("%d/%m/%Y %H:%M") if entregado else "",
                 confirmado.strftime("%d/%m/%Y %H:%M") if confirmado else "",
                 usuarios_hoja[p.delivered_by].nombre_completo if p.delivered_by and p.delivered_by in usuarios_hoja else "",
                 metodo_entrega,
                 nombre_tipo(p.tipo_doc_tercero) if p.cedula_tercero else "",
                 etiqueta_metodo(p.metodo_doc_tercero),
-                ("coincide" if ultima.coincide else "no coincide") if ultima else "",
+                (i18n.t("export.coincide") if ultima.coincide else i18n.t("export.no_coincide")) if ultima else "",
                 (
                     ultima.created_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA).strftime("%d/%m/%Y %H:%M")
                 ) if ultima else "",

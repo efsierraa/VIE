@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Soporte — Administración — VIE{% endblock %}
+{% block title %}{{ t('admin_soporte.titulo_pagina') }}{% endblock %}
 {% block content %}
-<h1>Soporte</h1>
-<p class="hint">Errores y sugerencias reportados desde la app, con sus adjuntos y el estado de publicación en GitHub.</p>
-<p id="admin-soporte-estado" class="hint" role="status" aria-live="polite">Cargando reportes…</p>
-<div id="admin-soporte-lista" aria-label="Reportes de soporte"></div>
+<h1>{{ t('admin_soporte.titulo') }}</h1>
+<p class="hint">{{ t('admin_soporte.ayuda') }}</p>
+<p id="admin-soporte-estado" class="hint" role="status" aria-live="polite">{{ t('admin_soporte.cargando') }}</p>
+<div id="admin-soporte-lista" aria-label="{{ t('admin_soporte.lista_aria') }}"></div>
 {% endblock %}
 
 {% block scripts %}

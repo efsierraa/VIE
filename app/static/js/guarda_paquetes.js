@@ -66,8 +66,8 @@ const MAX_GUIA = pkgGuia.hasAttribute("maxlength") && pkgGuia.maxLength > 0 ? pk
 // Contrato con la plantilla: data-ir debe ser uno de estos valores.
 const ACCION_REGISTRAR = "registrar";
 const ACCION_ENTREGAR = "entregar";
-const MSG_ESCANER_INVALIDA = "Respuesta inválida del servidor";
-const TEXTO_RECLAMO_DOCUMENTO = "Presenta este código y tu cédula o documento para reclamarlo.";
+const MSG_ESCANER_INVALIDA = window.tSeguro("js.porteria.respuesta_invalida");
+const TEXTO_RECLAMO_DOCUMENTO = window.tSeguro("js.paquetes.reclamo_documento");
 let debounceId = null;
 let turnoConsultaEntrega = 0;  // invalida consultas de entrega de un estado anterior
 let consultandoEntrega = false;  // un doble clic no repite POST /api/packages/scan
@@ -100,7 +100,7 @@ function comprimirFoto(file) {
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("El navegador no pudo leer la foto. Si tu cámara guarda en HEIC, elige la opción Cámara y configura formato JPEG, o selecciona una foto de la galería."));
+      reject(new Error(window.t("js.paquetes.error_foto_lectura")));
     };
     img.src = url;
   });
@@ -215,17 +215,16 @@ function mensajeErrorInicioGuia(err) {
   if (typeof esErrorLectorBarras === "function" && esErrorLectorBarras(err)) {
     return typeof TEXTO_ERROR_LECTOR_GUIA === "string"
       ? TEXTO_ERROR_LECTOR_GUIA
-      : "No se pudo activar el lector de códigos. Digita el número de guía.";
+      : window.t("js.paquetes.lector_barras_error");
   }
-  return mensajeErrorCamara(err) + " Digita el número de guía.";
+  return window.t("js.paquetes.error_camara_guia", {detalle: mensajeErrorCamara(err)});
 }
 
 function mostrarErrorMejoraGuia() {
   const nodo = document.getElementById("pkg-guia-ayuda");
   if (!nodo) return;
   if (!nodo.dataset.textoAyuda) nodo.dataset.textoAyuda = nodo.textContent;
-  nodo.textContent =
-    "El escáner tuvo un problema al procesar la imagen. Si el código no se lee, digita la guía y pulsa Continuar.";
+  nodo.textContent = window.t("js.paquetes.error_mejora_guia");
 }
 
 function mostrarAvisoGuia(texto) {
@@ -354,12 +353,12 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false}
   turnoConsultaEntrega += 1;
   if (!guia) {
     ocultarOpcionesGuia();
-    mostrarAvisoGuia("Digita o escanea el número de guía.");
+    mostrarAvisoGuia(window.t("js.paquetes.digita_guia"));
     return false;
   }
   if (guia.length > MAX_GUIA) {
     ocultarOpcionesGuia();
-    mostrarAvisoGuia("La guía supera los " + MAX_GUIA + " caracteres. Revisa la etiqueta y digítala.");
+    mostrarAvisoGuia(window.t("js.paquetes.guia_larga", {max: MAX_GUIA}));
     return false;
   }
   const mostrada = String(escanerAcciones.dataset.guia ?? "");
@@ -414,15 +413,15 @@ if (escanerAcciones) escanerAcciones.addEventListener("click", e => {
 
 function mensajeErrorCamara(err) {
   if (err && err.name === "LectorQrError") {
-    return "No se pudo cargar el lector QR. Revisa tu conexión e inténtalo de nuevo.";
+    return window.t("js.paquetes.error_camara_lector_qr");
   }
   const detalle = String(err);
-  if (detalle.includes("NotAllowedError")) return "Chrome bloqueó el permiso de cámara para este sitio.";
-  if (detalle.includes("NotFoundError")) return "No se encontró una cámara.";
-  if (detalle.includes("NotReadableError")) return "Otra aplicación está usando la cámara.";
-  if (detalle.includes("SecurityError")) return "La cámara requiere HTTPS o localhost.";
-  if (detalle.includes("OverconstrainedError")) return "La cámara no admite la configuración solicitada.";
-  return "No se pudo iniciar la cámara.";
+  if (detalle.includes("NotAllowedError")) return window.t("js.paquetes.error_camara_permiso");
+  if (detalle.includes("NotFoundError")) return window.t("js.paquetes.error_camara_ninguna");
+  if (detalle.includes("NotReadableError")) return window.t("js.paquetes.error_camara_ocupada");
+  if (detalle.includes("SecurityError")) return window.t("js.paquetes.error_camara_https");
+  if (detalle.includes("OverconstrainedError")) return window.t("js.paquetes.error_camara_config");
+  return window.t("js.paquetes.error_camara_iniciar");
 }
 
 async function iniciarCamaraGuia() {
@@ -435,14 +434,14 @@ async function iniciarCamaraGuia() {
     ocultarAvisoCamara();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       limpiarControlesGuia();
-      mostrarAvisoGuia("La cámara requiere HTTPS o localhost. Digita el número de guía.");
+      mostrarAvisoGuia(window.t("js.paquetes.camara_https_digita"));
       return;
     }
     if (typeof iniciarEscanerAmbos !== "function"
       || typeof crearManejadorErroresEscaneo !== "function"
       || typeof TEXTO_ERROR_ESCANEO_GUIA !== "string") {
       limpiarControlesGuia();
-      mostrarAvisoGuia("No se pudo cargar el lector de cámara. Recarga la página e inténtalo de nuevo.");
+      mostrarAvisoGuia(window.t("js.paquetes.lector_camara_no_cargar"));
       return;
     }
     const reporteErrores = crearManejadorErroresEscaneo({
@@ -533,7 +532,7 @@ pkgInput.addEventListener("input", () => {
     const j = await r.json();
     pkgResultados.innerHTML = j.residentes.length
       ? j.residentes.map(r => '<button type="button" class="small" data-id="' + r.id + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc("T" + (r.tower || "?") + " · " + (r.apartment || "?")) + '">' + esc(r.nombre) + " (" + esc(r.username) + ") · T" + esc(r.tower || "?") + " · " + esc(r.apartment || "?") + "</button>").join("")
-      : '<p class="hint">Sin resultados. Pide a administración que registre al residente.</p>';
+      : '<p class="hint">' + esc(window.t("js.paquetes.sin_resultados")) + '</p>';
   }, 300);
 });
 
@@ -554,10 +553,10 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
     const celular = document.getElementById("pkg-tercero-celular").value.trim();
     const torre = document.getElementById("pkg-tercero-torre").value.trim().toUpperCase();
     const apto = document.getElementById("pkg-tercero-apto").value.trim();
-    if (!nombres || !apellidos) { alert("Digita nombres y apellidos del destinatario en campos separados (como en la etiqueta)"); return; }
-    if (!torre || !apto) { alert("Torre y apartamento son obligatorios: vienen en la etiqueta del paquete"); return; }
-    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el código por WhatsApp"); return; }
-    if (!pkgFotoB64) { alert("Toma la foto del paquete"); return; }
+    if (!nombres || !apellidos) { alert(window.t("js.paquetes.digita_nombres_destinatario")); return; }
+    if (!torre || !apto) { alert(window.t("js.paquetes.torre_apto_etiqueta")); return; }
+    if (!celular) { alert(window.t("js.paquetes.celular_obligatorio")); return; }
+    if (!pkgFotoB64) { alert(window.t("js.paquetes.toma_foto")); return; }
     const r = await fetch("/api/packages/manual", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
       nombres,
       apellidos,
@@ -569,14 +568,14 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
     })});
     const j = await r.json();
     if (r.ok && j.ok) {
-      okBox.innerHTML = '<p class="alert ok">Paquete registrado para <strong>' + esc(j.package.nombre_tercero) + '</strong> · T' + esc(j.package.tower) + ' · ' + esc(j.package.apartment) + '. Al reclamar se coteja el nombre con la cédula. Administración recibió la alerta.</p>';
-      const texto = "Tienes un paquete en portería (VIE)\n" +
-        "Destinatario: " + j.package.nombre_tercero + "\n" +
-        "Código: " + j.package.short_code + "\n" +
+      okBox.innerHTML = '<p class="alert ok">' + esc(window.t("js.paquetes.registrado_para")) + ' <strong>' + esc(j.package.nombre_tercero) + '</strong> · T' + esc(j.package.tower) + ' · ' + esc(j.package.apartment) + '. ' + esc(window.t("js.paquetes.registrado_tercero_resto")) + '</p>';
+      const texto = window.t("js.historial.paquete_texto_titulo") +
+        window.t("js.historial.paquete_texto_destinatario") + j.package.nombre_tercero + "\n" +
+        window.t("js.historial.paquete_texto_codigo") + j.package.short_code + "\n" +
         TEXTO_RECLAMO_DOCUMENTO;
-      const btnWa = '<button type="button" class="button" id="btn-wa-tercero">Enviar por WhatsApp</button>';
+      const btnWa = '<button type="button" class="button" id="btn-wa-tercero">' + esc(window.t("comun.enviar_whatsapp")) + '</button>';
       const claseFormato = j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
-      okBox.innerHTML += '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="Código de reclamo"' + claseFormato + '></div><div class="row">' + btnWa + '<a class="button" download="paquete-vie-' + esc(j.package.short_code) + '.png" href="' + j.qr_data_uri + '">Descargar código</a></div>';
+      okBox.innerHTML += '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="' + esc(window.t("comun.codigo_paquete")) + '"' + claseFormato + '></div><div class="row">' + btnWa + '<a class="button" download="paquete-vie-' + esc(j.package.short_code) + '.png" href="' + j.qr_data_uri + '">' + esc(window.t("comun.descargar_codigo")) + '</a></div>';
       e.target.reset();
       pkgFotoB64 = null;
       alternarVistaPrevia(false);
@@ -588,14 +587,14 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
       guiarA(okBox, true);
       document.getElementById("btn-wa-tercero").addEventListener("click", () => enviarPaseWhatsapp(j.qr_data_uri, texto, "paquete-vie-" + j.package.short_code + ".png"));
     } else {
-      okBox.innerHTML = '<p class="alert error">' + esc(j.detail || "Error registrando el paquete") + '</p>';
+      okBox.innerHTML = '<p class="alert error">' + esc(j.detail || window.t("js.paquetes.error_registrar")) + '</p>';
       guiarA(okBox, false);
     }
     return;
   }
 
-  if (!pkgResidentId.value) { alert("Selecciona el residente de la lista"); return; }
-  if (!pkgFotoB64) { alert("Toma la foto del paquete"); return; }
+  if (!pkgResidentId.value) { alert(window.t("js.paquetes.selecciona_residente")); return; }
+  if (!pkgFotoB64) { alert(window.t("js.paquetes.toma_foto")); return; }
   const r = await fetch("/api/packages", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
     resident_id: parseInt(pkgResidentId.value, 10),
     description: document.getElementById("pkg-desc").value,
@@ -604,7 +603,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
   })});
   const j = await r.json();
   if (r.ok && j.ok) {
-    okBox.innerHTML = '<p class="alert ok">Paquete registrado con código <strong>' + esc(j.package.short_code) + '</strong>. El residente ya lo ve en su app.</p>';
+    okBox.innerHTML = '<p class="alert ok">' + esc(window.t("js.paquetes.registrado_codigo", {codigo: j.package.short_code})) + '</p>';
     e.target.reset();
     pkgFotoB64 = null;
     alternarVistaPrevia(false);
@@ -613,7 +612,7 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
     limpiarGuia();
     guiarA(okBox, true);
   } else {
-    okBox.innerHTML = '<p class="alert error">' + esc(j.detail || "Error registrando el paquete") + '</p>';
+    okBox.innerHTML = '<p class="alert error">' + esc(j.detail || window.t("js.paquetes.error_registrar")) + '</p>';
     guiarA(okBox, false);
   }
 });
@@ -660,7 +659,7 @@ async function consultarPaquete(payload) {
   try {
     r = await fetch("/api/packages/scan", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
   } catch (err) {
-    return {estado: "reintentar", mensaje: "Error de conexión"};
+    return {estado: "reintentar", mensaje: window.t("js.paquetes.error_conexion")};
   }
   try {
     j = await r.json();
@@ -707,7 +706,7 @@ function mostrarConsulta(consulta, box, token) {
     }
   } catch (err) {
     console.error("mostrar paquete:", err);
-    box.innerHTML = '<p class="alert error">No se pudo mostrar el paquete. Intenta de nuevo.</p>';
+    box.innerHTML = '<p class="alert error">' + esc(window.t("js.paquetes.no_mostrar_paquete")) + '</p>';
     return "reintentar";
   }
   return "ok";
@@ -751,11 +750,11 @@ async function irAEntregar() {
       }
       return;
     }
-    const texto = consulta.estado === "reintentar" ? consulta.mensaje + ". Pulsa Entregar paquete para intentar de nuevo." : consulta.mensaje;
+    const texto = consulta.estado === "reintentar" ? consulta.mensaje + window.t("js.paquetes.reintentar_entregar_sufijo") : consulta.mensaje;
     mostrarMensajeEscaner(texto, consulta.estado === "terminal");
   } catch (err) {
     console.error("entregar paquete:", err);
-    mostrarMensajeEscaner("No se pudo mostrar el paquete. Pulsa Entregar paquete para intentar de nuevo.", false);
+    mostrarMensajeEscaner(window.t("js.paquetes.no_mostrar_paquete_reintentar"), false);
   } finally {
     consultandoEntrega = false;
   }
@@ -878,7 +877,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       try {
         await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
       } catch (cerrarErr) { console.error("cerrar escáner:", cerrarErr); }
-      box.innerHTML = '<p class="alert error">No se pudo iniciar la cámara. Digita el código del paquete.</p>';
+      box.innerHTML = '<p class="alert error">' + esc(window.t("js.paquetes.error_camara_codigo", {detalle: window.t("js.paquetes.error_camara_iniciar")})) + '</p>';
       return;
     }
     if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
@@ -893,7 +892,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
     try {
       await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
     } catch (cerrarErr) { console.error("cerrar escáner:", cerrarErr); }
-    box.innerHTML = '<p class="alert error">' + esc(mensajeErrorCamara(err)) + ' Digita el código del paquete.</p>';
+    box.innerHTML = '<p class="alert error">' + esc(window.t("js.paquetes.error_camara_codigo", {detalle: mensajeErrorCamara(err)})) + '</p>';
   }
 });
 
@@ -913,14 +912,14 @@ function crearResultadoTercero(p, resultados) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "tercero-resultado";
-  const codigo = p.short_code || "Sin código";
-  const nombre = p.nombre_tercero || "Sin nombre";
+  const codigo = p.short_code || window.t("js.paquetes.sin_codigo");
+  const nombre = p.nombre_tercero || window.t("js.paquetes.sin_nombre");
   const destino = p.tower || p.apartment
-    ? "Torre " + (p.tower || "?") + " · Apartamento " + (p.apartment || "?")
+    ? window.t("comun.torre") + " " + (p.tower || "?") + " · " + window.t("comun.apartamento") + " " + (p.apartment || "?")
     : "";
   btn.setAttribute(
     "aria-label",
-    "Abrir paquete " + codigo + ", " + nombre + (destino ? ", " + destino : "")
+    window.t("js.paquetes.abrir_paquete_aria", {codigo, nombre, destino: destino ? ", " + destino : ""})
   );
   if (p.photo_data_uri) {
     const img = document.createElement("img");
@@ -947,10 +946,10 @@ function crearResultadoTercero(p, resultados) {
 
   const datos = [];
   if (destino) datos.push(destino);
-  if (p.numero_guia) datos.push("Guía: " + p.numero_guia);
-  if (p.tercero_celular) datos.push("Celular: " + p.tercero_celular);
+  if (p.numero_guia) datos.push(window.t("paquetes.guia_label") + " " + p.numero_guia);
+  if (p.tercero_celular) datos.push(window.t("js.paquetes.celular_label") + ": " + p.tercero_celular);
   const fecha = formatearFechaHora(p.created_at);
-  if (fecha) datos.push("Recibido: " + fecha);
+  if (fecha) datos.push(window.t("residente.recibido") + ": " + fecha);
   if (datos.length) {
     const meta = document.createElement("span");
     meta.className = "tercero-resultado-meta";
@@ -989,13 +988,13 @@ document.getElementById("tercero-form").addEventListener("submit", async e => {
     if (turno !== turnoBusquedaTerceros) return;
     if (buscando) buscando.hidden = true;
     console.error("buscar paquetes de no registrados:", err);
-    mostrarMensajeTercero(resultados, "No se pudo buscar. Revisa la conexión e inténtalo de nuevo.", "alert error");
+    mostrarMensajeTercero(resultados, window.t("js.paquetes.buscar_error_red"), "alert error");
     return;
   }
   if (turno !== turnoBusquedaTerceros) return;
   if (buscando) buscando.hidden = true;
   if (!r.ok || !j.ok) {
-    mostrarMensajeTercero(resultados, j.detail || "Error buscando paquetes de no registrados.", "alert error");
+    mostrarMensajeTercero(resultados, j.detail || window.t("js.paquetes.error_buscar"), "alert error");
     return;
   }
   const paquetes = (Array.isArray(j.paquetes) ? j.paquetes : []).filter(
@@ -1004,7 +1003,7 @@ document.getElementById("tercero-form").addEventListener("submit", async e => {
   if (!paquetes.length) {
     mostrarMensajeTercero(
       resultados,
-      q ? "Sin paquetes de no registrados que coincidan con la búsqueda." : "No hay paquetes de no registrados en portería.",
+      q ? window.t("js.paquetes.sin_resultados_busqueda") : window.t("js.paquetes.sin_no_registrados"),
       "hint"
     );
     return;
@@ -1015,9 +1014,9 @@ document.getElementById("tercero-form").addEventListener("submit", async e => {
   cantidad.setAttribute("role", "status");
   cantidad.setAttribute("aria-live", "polite");
   cantidad.textContent = paquetes.length === 1
-    ? "1 paquete encontrado."
-    : paquetes.length + " paquetes encontrados.";
-  if (j.hay_mas) cantidad.textContent += " Afina la búsqueda si no aparece.";
+    ? window.t("js.paquetes.paquete_encontrado")
+    : window.t("js.paquetes.paquetes_encontrados", {n: paquetes.length});
+  if (j.hay_mas) cantidad.textContent += window.t("js.paquetes.afina_busqueda");
   resultados.append(cantidad);
   paquetes.forEach(p => resultados.append(crearResultadoTercero(p, resultados)));
 });
@@ -1041,7 +1040,7 @@ if (editPkgCard && editPkgForm) {
   editPkgForm.addEventListener("submit", async e => {
     e.preventDefault();
     const celular = document.getElementById("edit-p-cel").value.trim();
-    if (!celular) { alert("El celular del destinatario es obligatorio para enviarle el código por WhatsApp"); return; }
+    if (!celular) { alert(window.t("js.paquetes.celular_obligatorio")); return; }
     try {
       const r = await fetch("/api/packages/" + editPkgForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
         nombres: document.getElementById("edit-p-nombres").value.trim(),
@@ -1058,10 +1057,10 @@ if (editPkgCard && editPkgForm) {
         if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete", uuid), "#pendientes");
         prepararPaginaPaquetes(false);
         location.reload();
-      } else alert(j.detail || "Error editando el paquete");
+      } else alert(j.detail || window.t("js.paquetes.error_editar_paquete"));
     } catch (error) {
       console.error("editar paquete:", error);
-      alert("Error de conexión al editar el paquete");
+      alert(window.t("js.paquetes.error_conexion_editar_paquete"));
     }
   });
 }
@@ -1069,15 +1068,15 @@ if (editPkgCard && editPkgForm) {
 // Resolución de disputas a dos partes (lado portería/administración)
 document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener("click", async () => {
   const contexto = normalizarContextoConfirmacion(btn.dataset.contexto);
-  if (!confirm("¿Confirmas que la disputa quedó resuelta? El residente también debe confirmar la recepción." + contexto)) return;
+  if (!confirm(window.t("paquetes.confirmar_resuelta") + contexto)) return;
   const r = await fetch("/api/packages/" + btn.dataset.resolver + "/resolver", {method: "POST"});
   const j = await r.json();
   if (r.ok && j.ok) {
-    const nota = j.resuelta && j.exonera ? " Entrega verificada por QR: el celador queda exonerado." : "";
-    alert((j.resuelta ? "Disputa resuelta: el paquete quedó confirmado." : "Tu acuerdo quedó registrado; falta que el residente confirme.") + nota);
+    const nota = j.resuelta && j.exonera ? window.t("js.paquetes.entrega_verificada_qr") : "";
+    alert((j.resuelta ? window.t("paquetes.disputa_resuelta") : window.t("paquetes.acuerdo_registrado")) + nota);
     location.reload();
   } else {
-    alert(j.detail || "Error resolviendo la disputa");
+    alert(j.detail || window.t("js.paquetes.error_resolver_disputa"));
   }
 }));
 
@@ -1087,11 +1086,11 @@ if (pkgPaseCard) {
   document.querySelectorAll("[data-verqr-pkg]").forEach(btn => btn.addEventListener("click", async () => {
     const r = await fetch("/api/packages/" + btn.dataset.verqrPkg + "/pass");
     const j = await r.json();
-    if (!(r.ok && j.ok)) { alert(j.detail || "No se pudo abrir el código"); return; }
+    if (!(r.ok && j.ok)) { alert(j.detail || window.t("js.historial.no_abrir_codigo")); return; }
     const p = j.package;
-    const texto = "Tienes un paquete en portería (VIE)\n" +
-      "Destinatario: " + btn.dataset.nombre + "\n" +
-      "Código: " + p.short_code + "\n" +
+    const texto = window.t("js.historial.paquete_texto_titulo") +
+      window.t("js.historial.paquete_texto_destinatario") + btn.dataset.nombre + "\n" +
+      window.t("js.historial.paquete_texto_codigo") + p.short_code + "\n" +
       TEXTO_RECLAMO_DOCUMENTO;
     const pkgPaseImg = document.getElementById("pkg-pase-img");
     pkgPaseImg.src = j.qr_data_uri;

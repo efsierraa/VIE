@@ -1,13 +1,13 @@
 <div id="invitacion-box" class="card" hidden>
-  <h2>Enlace de invitación</h2>
-  <p class="hint">Se muestra una sola vez. Si se pierde, genera otro: el anterior deja de servir.</p>
+  <h2>{{ t('invitacion_box.titulo') }}</h2>
+  <p class="hint">{{ t('invitacion_box.ayuda') }}</p>
   <p id="invitacion-destino" class="hint" hidden></p>
   <p id="invitacion-envio" class="hint" role="status" aria-live="polite"></p>
   <p id="invitacion-url"></p>
   <div class="row">
-    <button type="button" id="copiar-invitacion">Copiar enlace</button>
-    <a id="compartir-whatsapp" class="button secundario" target="_blank" rel="noopener" hidden>Abrir WhatsApp</a>
-    <a id="compartir-email" class="button secundario" hidden>Abrir correo</a>
+    <button type="button" id="copiar-invitacion">{{ t('invitacion_box.copiar') }}</button>
+    <a id="compartir-whatsapp" class="button secundario" target="_blank" rel="noopener" hidden>{{ t('invitacion_box.whatsapp') }}</a>
+    <a id="compartir-email" class="button secundario" hidden>{{ t('invitacion_box.correo') }}</a>
   </div>
   <p id="invitacion-estado" class="alert ok" role="status" aria-live="polite" hidden></p>
 </div>

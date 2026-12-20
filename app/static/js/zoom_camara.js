@@ -206,11 +206,11 @@ function limpiarToqueZoom(caja) {
 }
 
 function actualizarEtiquetasZoom(control, digital) {
-  control.setAttribute("aria-label", digital ? "Zoom digital de la cámara" : "Zoom de la cámara");
+  control.setAttribute("aria-label", digital ? window.tSeguro("zoom.digital_etiqueta") : window.tSeguro("zoom.etiqueta"));
   const menos = control.querySelector('[data-zoom="menos"]');
   const mas = control.querySelector('[data-zoom="mas"]');
-  if (menos) menos.setAttribute("aria-label", digital ? "Alejar zoom digital" : "Alejar cámara");
-  if (mas) mas.setAttribute("aria-label", digital ? "Acercar zoom digital" : "Acercar cámara");
+  if (menos) menos.setAttribute("aria-label", digital ? window.tSeguro("zoom.digital_alejar") : window.tSeguro("zoom.alejar"));
+  if (mas) mas.setAttribute("aria-label", digital ? window.tSeguro("zoom.digital_acercar") : window.tSeguro("zoom.acercar"));
 }
 
 function ocultarControlZoom(control) {
@@ -372,7 +372,7 @@ async function aplicarNivelZoom(control, indice) {
     control.dataset.indice = String(indiceAnterior);
     mostrarValorZoom(control, niveles[indiceAnterior]);
     control.dataset.error = "1";
-    mostrarEstadoZoom(control, "Sin zoom");
+    mostrarEstadoZoom(control, window.tSeguro("zoom.sin_zoom"));
     aplicarMejoraZoomCaja(caja, nivelSuperaBase(niveles, indiceAnterior));
   }
   actualizarBotonesZoom(control);

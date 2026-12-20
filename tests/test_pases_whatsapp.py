@@ -79,7 +79,10 @@ def test_placeholder_y_botones_limpios(client):
 
 def test_apellidos_en_negrilla_para_cotejo(client):
     js = open("app/static/js/porteria.js", encoding="utf-8").read()
-    assert "· <strong>Apellidos: " in js
+    catalogo = open("app/i18n/es.json", encoding="utf-8").read()
+    assert 'window.tSeguro("js.porteria.apellidos")' in js
+    assert "js.porteria.apellidos" in catalogo
+    assert "apellidos_html" not in js
     assert "<strong>Nombres: " not in js  # la negrilla va en los apellidos
 
 
@@ -184,11 +187,13 @@ def test_whatsapp_sin_condicionar_al_celular(client):
     assert js.count("enviarPaseWhatsapp(") >= 2  # entrada manual y tarjeta de pase
 
     app = open("app/static/app.js", encoding="utf-8").read()
+    catalogo = open("app/i18n/es.json", encoding="utf-8").read()
     assert "navigator.share({files: [archivo], text: texto})" in app  # imagen + texto juntos
     assert "wa.me" not in app  # sin enlaces sospechosos ni solo-texto
     assert "ClipboardItem" not in app  # ya no depende de que el usuario pegue
     # el respaldo también es completo: descarga + texto copiado
-    assert "Descargamos el QR" in app
+    assert 'window.t("app.compartir_respaldo")' in app
+    assert "Descargamos el QR" in catalogo
     assert "clipboard.writeText(texto)" in app
 def test_ver_qr_en_pendientes_con_tarjeta_de_pase(client):
     login(client, "guarda1")

@@ -1,0 +1,57 @@
+**Idioma / Language:** [Español](empresa-de-seguridad) | English
+
+# Security company and platform
+
+A VIE installation can serve several organizations. The **organization** operates the app: a security company, a real estate company, or a community administration. Each organization has one or more **communities**, and each community is a data boundary.
+
+```mermaid
+flowchart TD
+  P[Platform superadministration] --> O[Organization]
+  O --> C1[Community A]
+  O --> C2[Community B]
+  C1 --> U1[Accounts: admin, guard, resident, pool]
+  C1 --> D1[Visits, packages, pool, and history]
+  C2 --> U2[Own accounts]
+  C2 --> D2[Own data]
+```
+
+"Security company" is not an app role or an entity in the model: it is a type of organization. Guard accounts belong to the community, not to the company.
+
+## What the security company does
+
+- Operates the gate for the communities it manages and creates its organizations and communities from the platform.
+- Creates the first administrator of each community by invitation and decides the platform's messaging settings.
+- Each community's administration and board supervise their own data; the company does not see or change operational data from the platform.
+
+## Platform
+
+**Platform superadministration** signs in through `/login` with the reserved code `plataforma` and its username. 2FA is also mandatory. From `/plataforma`:
+
+- Creates and renames organizations, creates communities, and creates the first administrator of each community with at least one contact (email or WhatsApp-enabled mobile phone). The account is created pending and the app tries to send the invitation automatically; it also shows the manual link once.
+- Configures **Message integrations**: public HTTPS URL, SMTP email, and WhatsApp/Twilio. Credentials are stored encrypted with `VIE_CREDENTIALS_KEY` and are never returned in full; you can test each connection.
+- Turns the email and WhatsApp master switches on or off for the whole platform.
+- Does not see visits, packages, residents, or pool data from the communities.
+
+The first superadministrator is created from the console with `seed_platform.py`. If the phone and backup codes are lost, recovery is also done from the console (`seed_platform.py --reset-2fa`). Deployment steps are in the [README](https://github.com/efsierraa/VIE/blob/main/README.en.md).
+
+## Isolation and login
+
+- **Login:** community code + username. The username is unique per community; the same username can exist in two communities. The browser remembers the code after you enter it once.
+- **Isolation:** visits, packages, pool, accounts, and history are filtered by community. A user from another community receives 404 or 400, never someone else's data.
+- **Inactive community:** blocks login and open sessions for its users; data remains intact.
+- **Legacy data:** on startup, legacy data is migrated to "Main organization / Main community" with code `principal`. Community codes are unique regardless of case.
+
+## Messages and invitations
+
+Each community administrator decides in `/admin` whether their community uses email and WhatsApp. The platform configures credentials and master switches:
+
+- **Invitations** try email first and, if it is missing or fails, WhatsApp. Both are never sent if the first one succeeded. Without a valid public HTTPS URL, automatic links are not sent and the manual link remains.
+- **Package notices** are sent only to residents with accounts when the package is `en_porteria`, with a three-day window between actual notices. WhatsApp is the primary channel; if both channels are on, both are tried.
+- In production, WhatsApp requires Meta-approved templates and an approved sender. The free sandbox only delivers to numbers joined to the sandbox.
+- Community switches start as follows: email on (if SMTP and the master switch are available) and WhatsApp off.
+
+The operating guide for public URL, SMTP, Twilio, templates, costs, and diagnostics lives only in the repository: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md) and [`docs/whatsapp-twilio.md`](https://github.com/efsierraa/VIE/blob/main/docs/whatsapp-twilio.md).
+
+## Staff accounts
+
+The company and community administration create `guarda`, `piscina`, and `admin` accounts by invitation or CSV. See [Accounts](cuentas-en). For 2FA setup and recovery, see [Administration](administracion-en).

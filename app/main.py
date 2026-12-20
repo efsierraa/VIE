@@ -10,11 +10,11 @@ import time
 import traceback
 import uuid
 from contextlib import asynccontextmanager, suppress
-from urllib.parse import unquote
+from urllib.parse import unquote, urlparse
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import (
@@ -26,7 +26,7 @@ from sqlalchemy.exc import (
     TimeoutError as SQLAlchemyTimeoutError,
 )
 
-from app import integraciones, recordatorios
+from app import i18n, integraciones, recordatorios
 from app.contactos import ContactoInvalido
 from app.database import Base, SessionLocal, engine
 from app.models import ROLE_SUPERADMIN, User
@@ -825,7 +825,7 @@ MAX_INTENTOS_ARRANQUE = 12
 ESPERA_ESQUEMA_SEGUNDOS = 75
 ESPERA_INTENTO_ARRANQUE_SEGUNDOS = 60
 ESPERA_APAGADO_SEGUNDOS = 2
-RUTAS_SIN_ESQUEMA = ("/health",)
+RUTAS_SIN_ESQUEMA = ("/health", "/i18n")
 _CREDENCIALES_URL = re.compile(r"(://)[^/\s]*@")
 _QUERY_URL = re.compile(r"(\?)[^\s\"')]+")
 _PASSWORD_EN_TEXTO = re.compile(
@@ -1060,12 +1060,15 @@ class EsperarEsquemaMiddleware:
         normalizado = posixpath.normpath("/" + limpio.lstrip("/"))
         return (
             normalizado in RUTAS_SIN_ESQUEMA
+            or normalizado.startswith("/i18n/")
             or normalizado == "/static"
             or normalizado.startswith("/static/")
         )
 
     @staticmethod
     async def _responder_503(scope, receive, send, detalle: str) -> None:
+        if i18n.clave_existe(detalle):
+            detalle = i18n.traducir(i18n.idioma_de_scope(scope), detalle)
         respuesta = JSONResponse(
             {"detail": detalle},
             status_code=503,
@@ -1083,7 +1086,7 @@ class EsperarEsquemaMiddleware:
                         scope,
                         receive,
                         send,
-                        "El servicio se está apagando. Reintenta en unos segundos.",
+                        "error.servicio_apagando",
                     )
                     return
                 if not evento.is_set():
@@ -1094,22 +1097,16 @@ class EsperarEsquemaMiddleware:
                             scope,
                             receive,
                             send,
-                            "La aplicación está preparando la base de datos. Reintenta en unos segundos.",
+                            "error.base_preparando",
                         )
                         return
                 if not getattr(estado, "arranque_ok", False):
                     if getattr(estado, "cerrando", False):
-                        detalle = "El servicio se está apagando. Reintenta en unos segundos."
+                        detalle = "error.servicio_apagando"
                     elif getattr(estado, "arranque_timeout", False):
-                        detalle = (
-                            "La base de datos está tardando demasiado. "
-                            "Reintenta en unos segundos."
-                        )
+                        detalle = "error.base_lenta"
                     else:
-                        detalle = (
-                            "No se pudo preparar la base de datos. "
-                            "Revisa los logs del servicio."
-                        )
+                        detalle = "error.base_no_preparada"
                     await self._responder_503(scope, receive, send, detalle)
                     return
         await self.app(scope, receive, send)
@@ -1212,6 +1209,84 @@ app.include_router(web.router)
 app.include_router(api.router)
 
 
+_PATRON_DESTINO_LOCAL = re.compile(r"^/(?!/)[A-Za-z0-9/._~!$&'()*+,;=:@?%#\[\]-]*$")
+
+
+@app.middleware("http")
+async def idioma_activo(request: Request, call_next):
+    """Fija el idioma del request desde la cookie `vie_idioma` para todo el proceso."""
+    anterior = i18n.idioma_contexto_bruto()
+    token = i18n.establecer_idioma_contexto(i18n.idioma_de_scope(request.scope))
+    try:
+        return await call_next(request)
+    finally:
+        i18n.restaurar_idioma_contexto(token, anterior)
+
+
+@app.get("/i18n/{idioma}.js")
+def catalogo_idioma_js(idioma: str):
+    """Catálogo del idioma activo para el JavaScript del propio origen (compatible con CSP)."""
+    normalizado = i18n.normalizar_idioma(idioma)
+    return Response(
+        content=i18n.catalogo_js(normalizado),
+        media_type="application/javascript; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@app.post("/idioma")
+def cambiar_idioma(request: Request, idioma: str = Form(...), siguiente: str = Form("/")):
+    """Guarda la preferencia de idioma y vuelve a la ruta actual."""
+    origen = request.headers.get("origin")
+    if origen:
+        origen_partes = urlparse(origen)
+        host_actual = (
+            request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+        ).split(",")[0].strip()
+        if not origen_partes.netloc or origen_partes.netloc != host_actual:
+            raise HTTPException(403, i18n.t("error.origen_no_permitido"))
+    # Valores constantes para que la cookie no dependa de texto del formulario.
+    idioma_normalizado = i18n.normalizar_idioma(idioma)
+    if idioma_normalizado == "en":
+        elegido = "en"
+    elif idioma_normalizado == "es":
+        elegido = "es"
+    else:
+        elegido = i18n.IDIOMA_POR_DEFECTO
+    ruta = siguiente.replace("\\", "")
+    partes = urlparse(ruta)
+    ruta_decodificada = unquote(partes.path)
+    segmentos = [segmento for segmento in ruta_decodificada.split("/")[1:] if segmento]
+    ruta_normalizada = posixpath.normpath(ruta_decodificada)
+    if (
+        not partes.netloc
+        and not partes.scheme
+        and ruta == siguiente
+        and _PATRON_DESTINO_LOCAL.fullmatch(ruta)
+        and partes.path.startswith("/")
+        and not partes.path.startswith("//")
+        and not re.search(r"%2f|%5c|%2e%2e", partes.path, re.IGNORECASE)
+        and "\\" not in ruta_decodificada
+        and "//" not in ruta_decodificada
+        and not any(ord(c) < 32 or ord(c) == 127 for c in ruta_decodificada)
+        and all(segmento not in ("", ".", "..") for segmento in segmentos)
+        and ruta_normalizada in (ruta_decodificada, ruta_decodificada.rstrip("/"))
+    ):
+        destino = ruta
+    else:
+        destino = "/"
+    respuesta = RedirectResponse(destino, status_code=303)
+    respuesta.set_cookie(
+        i18n.COOKIE_IDIOMA,
+        elegido,
+        max_age=i18n.MAX_EDAD_COOKIE_IDIOMA,
+        path="/",
+        samesite="lax",
+        secure=os.environ.get("VIE_COOKIE_SECURE") == "1",
+    )
+    return respuesta
+
+
 @app.middleware("http")
 async def request_id(request: Request, call_next):
     """Propaga X-Request-Id para correlacionar logs y respuestas."""
@@ -1261,7 +1336,19 @@ async def cabeceras_seguridad(request: Request, call_next):
 
 @app.exception_handler(ContactoInvalido)
 async def contacto_invalido_handler(request: Request, exc: ContactoInvalido):
-    return JSONResponse({"detail": str(exc)}, status_code=400)
+    detalle = i18n.traducir_detalle(i18n.idioma_contexto(), exc.clave)
+    return JSONResponse({"detail": detalle}, status_code=400)
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    """Traduce el detalle (clave o texto del catálogo) y conserva cabeceras."""
+    detalle = i18n.traducir_detalle(i18n.idioma_de_request(request), exc.detail)
+    return JSONResponse(
+        {"detail": detalle},
+        status_code=exc.status_code,
+        headers=getattr(exc, "headers", None),
+    )
 
 
 @app.exception_handler(web.LoginRequired)
@@ -1271,14 +1358,17 @@ def login_required_handler(request: Request, exc: web.LoginRequired):
 
 @app.exception_handler(web.PageForbidden)
 def forbidden_handler(request: Request, exc: web.PageForbidden):
+    idioma = i18n.idioma_de_request(request)
+    t = lambda clave, **parametros: i18n.traducir(idioma, clave, **parametros)
     return HTMLResponse(
         content=(
-            "<!doctype html><html lang='es'><meta charset='utf-8'>"
-            "<title>VIE — No autorizado</title>"
+            f"<!doctype html><html lang='{idioma}'><meta charset='utf-8'>"
+            f"<title>VIE — {html.escape(t('error.no_autorizado'))}</title>"
             "<link rel='stylesheet' href='/static/style.css'>"
-            "<body><main class='card center'><h1>No autorizado</h1>"
-            f"<p>{html.escape(exc.user.nombre_completo)}, tu rol no tiene acceso a esta sección.</p>"
-            "<p><a href='/'>Volver</a></p></main></body>"
+            f"<body><main class='card center'><h1>{html.escape(t('error.no_autorizado'))}</h1>"
+            f"<p>{html.escape(exc.user.nombre_completo)}, "
+            f"{html.escape(t('error.sin_acceso_seccion'))}</p>"
+            f"<p><a href='/'>{html.escape(t('comun.volver'))}</a></p></main></body>"
         ),
         status_code=403,
     )
@@ -1296,4 +1386,7 @@ async def error_interno(request: Request, exc: Exception):
         request.url.path,
         traceback.format_exc(limit=8),
     )
-    return JSONResponse({"detail": "Error interno del servidor"}, status_code=500)
+    return JSONResponse(
+        {"detail": i18n.tr(request, "error.interno_del_servidor")},
+        status_code=500,
+    )

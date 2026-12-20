@@ -43,6 +43,12 @@ def test_admin_edita_celular_y_nombres(client):
     assert "573201234567" in page
 
 
+def test_boton_toggle_expone_estado_para_confirmacion(client):
+    uid = _cuenta(client)
+    page = client.get("/admin/cuentas?q=cuentaedit").text
+    assert f'data-toggle="{uid}" data-activo="1"' in page
+
+
 def test_edicion_de_cuenta_en_control_de_ediciones(client):
     uid = _cuenta(client)
     client.patch(

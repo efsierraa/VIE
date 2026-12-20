@@ -10,10 +10,29 @@
     if (cajaEstado) cajaEstado.textContent = texto;
   }
 
-  const ESTADO_LABEL = {pendiente: "Pendiente", enviado: "Enviado", error: "Error"};
-  const TIPO_LABEL = {error: "Error", sugerencia: "Sugerencia", otro: "Otro"};
+  const CLAVE_ESTADO = {
+    pendiente: "js.soporte.estado_pendiente",
+    enviado: "js.soporte.estado_enviado",
+    error: "js.soporte.estado_error",
+  };
+  const CLAVE_TIPO = {
+    error: "js.soporte.tipo_error",
+    sugerencia: "js.soporte.tipo_sugerencia",
+    otro: "js.soporte.tipo_otro",
+  };
+  function etiquetaEstado(estado) {
+    const clave = CLAVE_ESTADO[estado];
+    return clave ? window.tSeguro(clave) : (estado || "—");
+  }
+  function etiquetaTipo(kind) {
+    const clave = CLAVE_TIPO[kind];
+    return clave ? window.tSeguro(clave) : (kind || "—");
+  }
 
-  const FORMATO_FECHA = new Intl.DateTimeFormat("es-CO", {
+  const LOCALE = String(window.VIE_IDIOMA || "es") === "en" ? "en-US" : "es-CO";
+  const FORMATO_ENTERO = new Intl.NumberFormat(LOCALE, {maximumFractionDigits: 0, useGrouping: false});
+  const FORMATO_NUMERO = new Intl.NumberFormat(LOCALE, {minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false});
+  const FORMATO_FECHA = new Intl.DateTimeFormat(LOCALE, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -32,14 +51,11 @@
 
   function formatearTamano(bytes) {
     const numero = Number(bytes) || 0;
-    if (numero < 1024) return numero + " B";
-    if (numero < 1024 * 1024) return (numero / 1024).toFixed(1).replace(".", ",") + " KB";
-    return (numero / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
+    if (numero < 1024) return FORMATO_ENTERO.format(numero) + " B";
+    if (numero < 1024 * 1024) return FORMATO_NUMERO.format(numero / 1024) + " KB";
+    return FORMATO_NUMERO.format(numero / (1024 * 1024)) + " MB";
   }
 
-  function etiquetaEstado(estado) {
-    return ESTADO_LABEL[estado] || estado || "—";
-  }
 
   function crearChip(texto, clase) {
     const chip = document.createElement("span");
@@ -54,7 +70,7 @@
     enlace.href = url;
     enlace.target = "_blank";
     enlace.rel = "noopener";
-    enlace.textContent = "Ver issue";
+    enlace.textContent = window.tSeguro("js.soporte.ver_issue");
     return enlace;
   }
 
@@ -63,7 +79,7 @@
     figura.className = "soporte-adjunto";
     const url = typeof adjunto.url === "string" ? adjunto.url : "";
     const mime = typeof adjunto.mime === "string" ? adjunto.mime : "";
-    const nombre = adjunto.filename || "Adjunto";
+    const nombre = adjunto.filename || window.tSeguro("js.soporte.adjunto_nombre");
 
     if (url && mime.startsWith("image/")) {
       const enlace = document.createElement("a");
@@ -112,11 +128,11 @@
     cabecera.className = "soporte-reporte-cabecera";
     const chipEstado = crearChip(etiquetaEstado(reporte.status), "status-" + (reporte.status || ""));
     chipEstado.classList.add("soporte-estado");
-    cabecera.append(chipEstado, crearChip(TIPO_LABEL[reporte.kind] || reporte.kind || "—", "tipo-" + (reporte.kind || "")));
+    cabecera.append(chipEstado, crearChip(etiquetaTipo(reporte.kind), "tipo-" + (reporte.kind || "")));
     articulo.append(cabecera);
 
     const titulo = document.createElement("h2");
-    titulo.textContent = reporte.title || "Sin título";
+    titulo.textContent = reporte.title || window.tSeguro("js.soporte.sin_titulo");
     articulo.append(titulo);
 
     const meta = document.createElement("p");
@@ -126,17 +142,17 @@
     autor.textContent = (reporte.username || "—") + " · " + (reporte.role || "—");
     partes.push(autor);
     const conjunto = document.createElement("span");
-    conjunto.textContent = reporte.conjunto || "Sin conjunto";
+    conjunto.textContent = reporte.conjunto || window.tSeguro("js.soporte.sin_conjunto");
     partes.push(conjunto);
     const tiempo = document.createElement("time");
     if (reporte.created_at) tiempo.dateTime = reporte.created_at;
     tiempo.textContent = formatearFecha(reporte.created_at);
     partes.push(tiempo);
     const pantalla = document.createElement("span");
-    pantalla.textContent = "Pantalla: " + (reporte.page_url || "—");
+    pantalla.textContent = window.tSeguro("js.soporte.pantalla") + (reporte.page_url || "—");
     partes.push(pantalla);
     const version = document.createElement("span");
-    version.textContent = "Versión: " + (reporte.app_version || "—");
+    version.textContent = window.tSeguro("js.soporte.version") + (reporte.app_version || "—");
     partes.push(version);
     partes.forEach((parte, indice) => {
       if (indice) meta.append(" · ");
@@ -152,7 +168,7 @@
     if (reporte.error) {
       const fallo = document.createElement("p");
       fallo.className = "soporte-fallo";
-      fallo.textContent = "Último fallo: " + reporte.error;
+      fallo.textContent = window.tSeguro("js.soporte.ultimo_fallo") + reporte.error;
       articulo.append(fallo);
     }
 
@@ -171,7 +187,7 @@
       const boton = document.createElement("button");
       boton.type = "button";
       boton.className = "secundario soporte-reintentar";
-      boton.textContent = "Reintentar";
+      boton.textContent = window.tSeguro("js.soporte.reintentar");
       boton.addEventListener("click", () => reintentar(reporte.uuid, articulo, boton));
       acciones.append(boton);
     }
@@ -185,7 +201,7 @@
     if (!reportes.length) {
       const vacio = document.createElement("p");
       vacio.className = "hint";
-      vacio.textContent = "No hay reportes todavía.";
+      vacio.textContent = window.tSeguro("js.soporte.sin_reportes");
       lista.append(vacio);
       return;
     }
@@ -227,21 +243,21 @@
         if (acciones) articulo.insertBefore(fallo, acciones);
         else articulo.append(fallo);
       }
-      fallo.textContent = "Último fallo: " + datos.error;
+      fallo.textContent = window.tSeguro("js.soporte.ultimo_fallo") + datos.error;
     } else if (fallo) {
       fallo.remove();
     }
 
     const boton = articulo.querySelector(".soporte-reintentar");
     if (boton && estado === "enviado") boton.remove();
-    anunciar("Reporte actualizado.");
+    anunciar(window.tSeguro("js.soporte.actualizado"));
   }
 
   async function reintentar(uuid, articulo, boton) {
     if (!uuid) return;
     const etiqueta = boton.textContent;
     boton.disabled = true;
-    boton.textContent = "Reintentando…";
+    boton.textContent = window.tSeguro("js.soporte.reintentando");
     try {
       const respuesta = await fetch(
         "/api/admin/feedback/" + encodeURIComponent(uuid) + "/reintentar",
@@ -249,12 +265,12 @@
       );
       const cuerpo = await leerJson(respuesta);
       if (!respuesta.ok || !cuerpo.ok) {
-        alert(cuerpo.detail || "No se pudo reintentar el envío.");
+        alert(cuerpo.detail || window.tSeguro("js.soporte.no_reintentar"));
         return;
       }
       actualizarReporte(articulo, cuerpo);
     } catch {
-      alert("No se pudo reintentar el envío. " + AVISO_SIN_CONEXION);
+      alert(window.tSeguro("js.soporte.no_reintentar_red", {conexion: AVISO_SIN_CONEXION}));
     } finally {
       if (boton.isConnected) {
         boton.disabled = false;
@@ -264,23 +280,24 @@
   }
 
   async function cargarReportes() {
-    anunciar("Cargando reportes…");
+    anunciar(window.tSeguro("admin_soporte.cargando"));
     try {
       const respuesta = await fetch("/api/admin/feedback");
       const cuerpo = await leerJson(respuesta);
       if (!respuesta.ok || !cuerpo.ok) {
         anunciar("");
-        alert(cuerpo.detail || "No se pudieron cargar los reportes.");
+        alert(cuerpo.detail || window.tSeguro("js.soporte.no_cargar"));
         return;
       }
       const reportes = Array.isArray(cuerpo.reportes) ? cuerpo.reportes : [];
       pintarReportes(reportes);
-      anunciar(reportes.length
-        ? reportes.length + (reportes.length === 1 ? " reporte" : " reportes")
+      const total = reportes.length;
+      anunciar(total
+        ? window.tSeguro(total === 1 ? "js.soporte.total_1" : "js.soporte.total_n", {n: FORMATO_ENTERO.format(total)})
         : "");
     } catch {
       anunciar("");
-      alert("No se pudieron cargar los reportes. " + AVISO_SIN_CONEXION);
+      alert(window.tSeguro("js.soporte.no_cargar_red", {conexion: AVISO_SIN_CONEXION}));
     }
   }
 

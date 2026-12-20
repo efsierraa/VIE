@@ -1,3 +1,5 @@
+**Idioma / Language:** Español | [English](Home-en)
+
 # VIE — documentación de usuario
 
 VIE es una app para la portería de conjuntos residenciales: visitas con pase QR, paquetes con foto y reclamo, piscina, cuentas y soporte. Esta wiki explica cómo se usa y cómo se opera la app, organizada por rol y por módulo.

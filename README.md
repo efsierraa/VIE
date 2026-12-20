@@ -1,5 +1,7 @@
 # VIE — Vigilancia de Ingresos y Egresos
 
+[Español](README.md) | [English](README.en.md)
+
 [![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
 [![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB.svg)](https://www.python.org/)
@@ -21,6 +23,7 @@ La idea completa, los objetivos y el impacto están en [pitch.md](pitch.md).
 
 - [Qué es VIE](#qué-es-vie)
 - [Documentación para usuarios](#documentación-para-usuarios)
+- [Idiomas](#idiomas)
 - [Cómo funciona](#cómo-funciona)
 - [Organizaciones y conjuntos](#organizaciones-y-conjuntos)
 - [Invitaciones y recordatorios automáticos](#invitaciones-y-recordatorios-automáticos)
@@ -55,10 +58,26 @@ En el celular, las páginas se organizan con una barra de navegación inferior.
 
 La guía de uso y operación para guarda, administración, residente y empresa de seguridad
 está en la [wiki de VIE](https://github.com/efsierraa/VIE/wiki). Sus páginas fuente viven
-en [`docs/wiki/`](docs/wiki/) y se publican al integrar cambios en `main`; la regla de qué
-se publica en la wiki y cómo se actualiza está en
-[docs/wiki-publicacion.md](docs/wiki-publicacion.md). El desarrollo, despliegue, respaldos,
-seguridad y bitácoras técnicas siguen en este README y en [`docs/`](docs/).
+en [`docs/wiki/`](docs/wiki/) y se publican al integrar cambios en `main`; cada página de
+usuario tiene su versión en inglés (`*-en.md`) y un enlace de idioma en la parte superior.
+La regla de qué se publica en la wiki y cómo se actualiza está en
+[docs/wiki-publicacion.md](docs/wiki-publicacion.md). La versión en inglés de este README
+está en [README.en.md](README.en.md). El desarrollo, despliegue, respaldos, seguridad y
+bitácoras técnicas siguen en este README y en [`docs/`](docs/).
+
+## Idiomas
+
+La interfaz está disponible en español e inglés. El selector está en la cabecera; la
+preferencia se guarda en la cookie `vie_idioma` durante un año y el español queda como
+idioma por defecto. La app declara el idioma activo en `<html lang="...">`, traduce
+plantillas, mensajes de JavaScript, errores visibles de la API y etiquetas de exportación,
+y lee los textos de `app/i18n/es.json` y `app/i18n/en.json`.
+
+Todo cambio de interfaz actualiza los dos catálogos en la misma PR; `tests/test_idiomas.py`
+falla si una clave falta en un idioma. La documentación de usuario también se mantiene en
+ambos idiomas: `README.en.md`, las páginas `*-en.md` de `docs/wiki/` y las guías de usuario
+de `docs/` con su contraparte en inglés y enlaces de idioma. La arquitectura, el alcance y
+los pasos para agregar textos o idiomas están en [docs/idiomas.md](docs/idiomas.md).
 
 ## Cómo funciona
 
