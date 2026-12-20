@@ -102,8 +102,11 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "x-access-token" not in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
     assert "VIE_WIKI_BRANCH: master" in workflow
-    assert "(github.event_name == 'push' && github.sha != '')" in workflow
-    assert "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')" in workflow
+    assert "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')" in workflow
+    assert "needs.validate.result == 'success'" in workflow
+    assert "inputs.dry_run != true" in workflow
+    assert "Simular sincronización (dry-run)" in workflow
+    assert 'VIE_WIKI_DRY_RUN: "true"' in workflow
     assert "group: wiki-sync-validate-${{ github.ref }}" in workflow
     assert "group: wiki-sync-publish" in workflow
     assert "cancel-in-progress: true" in workflow

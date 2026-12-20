@@ -124,10 +124,6 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
     if partes.scheme == "file" and (usuario is not None or clave is not None):
         raise RuntimeError("El esquema file:// no admite credenciales ni token en la URL.")
     netloc = partes.netloc.rsplit("@", 1)[-1]
-    if usuario is None and clave is None:
-        # Sin credenciales ni token en query se devuelve la URL normalizada sin fragmento.
-        limpio = urlunsplit((partes.scheme, netloc, partes.path, consulta, ""))
-        return limpio, None, None
     limpio = urlunsplit((partes.scheme, netloc, partes.path, consulta, ""))
     return limpio, usuario, clave
 
@@ -325,18 +321,19 @@ def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
             entry.unlink()
         elif entry.is_dir():
             rutas: list[str] = []
-            tiene_symlink = False
+            enlaces_en_directorio: list[str] = []
             for raiz, directorios, archivos in os.walk(entry, followlinks=False):
                 base = Path(raiz)
                 for nombre in directorios + archivos:
                     ruta = base / nombre
                     if ruta.is_symlink():
-                        tiene_symlink = True
+                        enlaces_en_directorio.append(ruta.relative_to(clone).as_posix())
                     elif ruta.is_file():
                         rutas.append(ruta.relative_to(clone).as_posix())
-            if tiene_symlink:
+            if enlaces_en_directorio:
                 raise RuntimeError(
-                    f"La wiki contiene enlaces simbólicos dentro del directorio a eliminar: {entry.name}."
+                    "La wiki contiene enlaces simbólicos dentro del directorio a eliminar: "
+                    + _resumir_nombres(enlaces_en_directorio)
                 )
             eliminados.extend(sorted(rutas) or [entry.name + "/"])
             shutil.rmtree(entry)
@@ -346,6 +343,10 @@ def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
 
     for archivo in files:
         destino = clone / archivo.name
+        if destino.is_symlink():
+            raise RuntimeError(
+                f"El clon de la wiki contiene un enlace simbólico en '{_limpiar_control(archivo.name)}'."
+            )
         if destino.exists() and destino.samefile(archivo):
             raise RuntimeError(
                 f"El origen y el clon comparten el archivo '{_limpiar_control(archivo.name)}'."
