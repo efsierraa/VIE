@@ -19,6 +19,12 @@ The form has three controls:
 - **Label for tower**: visible field name (up to 40 characters, letters and spaces only).
 - **Label for apartment**: visible field name (up to 40 characters, letters and spaces only).
 
+The two label fields stack at full width on mobile (up to 560 px) and, from 561 px,
+share two equal-width columns with the controls aligned on the same visual line. On
+screens up to 700 px the fields keep a 44 px height and focus shows the green outline
+and border; the layout does not overflow horizontally. Captures and measurements are in
+[`docs/qa/campos-configuracion-245/`](qa/campos-configuracion-245/README.md).
+
 Saving calls `PATCH /api/admin/configuracion` with
 `{"usa_torre": bool, "etiqueta_torre": str, "etiqueta_apartamento": str}`. The response
 returns the saved values and the edit appears in the building's edit log with the rest of

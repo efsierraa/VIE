@@ -426,6 +426,28 @@ button.small.danger:hover { background: none; color: #a91e1e; }
 
 .row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
 .row label { flex: 1 1 140px; min-width: 0; }
+/* Etiquetas de torre y apartamento (issue #245): dos columnas de igual ancho
+   con el borde inferior de los inputs alineado aunque una etiqueta ocupe dos
+   líneas; en móvil se apilan a ancho completo. */
+.campos-etiquetas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+.campos-etiquetas label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  margin-bottom: 0;
+  min-width: 0;
+}
+.campos-etiquetas label input { margin-top: 0.4rem; }
+@media (max-width: 560px) {
+  .campos-etiquetas {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+  }
+}
 /* Botones que continúan un formulario: separados para que no se toquen */
 .row.acciones-bajo-formulario { margin-top: 0.6rem; }
 
