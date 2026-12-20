@@ -1217,26 +1217,30 @@
       video.muted = true;
       video.playsInline = true;
       video.srcObject = apertura.stream;
-      inst.videoDocumento = video;
       inst.reader.replaceChildren(video);
       await new Promise((resolve, reject) => {
         let listo = false;
-        const terminar = () => {
+        let temporizador = null;
+        const terminar = (error) => {
           if (listo) return;
           listo = true;
-          resolve();
+          if (temporizador) clearTimeout(temporizador);
+          if (error) reject(error);
+          else resolve();
         };
-        video.addEventListener("loadedmetadata", terminar, { once: true });
-        video.addEventListener("canplay", terminar, { once: true });
-        const fallo = (err) => reject(err);
-        video.addEventListener("error", fallo, { once: true });
-        Promise.resolve(video.play()).then(terminar).catch(fallo);
-        setTimeout(terminar, 1500);
+        video.addEventListener("loadedmetadata", () => terminar(), { once: true });
+        video.addEventListener("canplay", () => terminar(), { once: true });
+        video.addEventListener("error", () => terminar(new Error("No se pudo reproducir el video de la cámara")), { once: true });
+        Promise.resolve(video.play()).then(() => terminar()).catch((err) => terminar(err));
+        temporizador = setTimeout(() => terminar(), 1500);
       });
       if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
-        detenerCamara(inst);
+        try { apertura.stream.getTracks().forEach((track) => track.stop()); } catch (err) { /* sin pista */ }
+        video.srcObject = null;
+        if (generacion === inst.generacionCamara) detenerCamara(inst);
         return;
       }
+      inst.videoDocumento = video;
       const sesion = { stream: apertura.stream, timer: null, generacion };
       inst.sesionCamara = sesion;
       aplicarControlesCamaraDocumento(video);
