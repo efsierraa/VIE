@@ -122,10 +122,22 @@ body {
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.04em;
+  cursor: pointer;
 }
 @media (hover: hover) {
   .selector-idioma button.idioma-opcion:hover {
     background: var(--verde-suave);
+    color: var(--verde-oscuro);
+  }
+  .selector-idioma button.idioma-opcion[aria-pressed="true"]:hover {
+    background: var(--verde-oscuro);
+    color: #fff;
+  }
+}
+/* En táctil el hover se queda pegado; solo :active da respuesta al toque. */
+@media (hover: none) {
+  .selector-idioma button.idioma-opcion:hover {
+    background: transparent;
     color: var(--verde-oscuro);
   }
   .selector-idioma button.idioma-opcion[aria-pressed="true"]:hover {
@@ -149,10 +161,15 @@ body {
 }
 /* Offset 1 px en lugar de los 2 px del resto de controles: el grupo tiene 4 px
    blancos de padding y hueco, así que el anillo queda rodeado de blanco (7,87:1)
-   sin tocar el relleno activo ni al botón vecino. */
+   sin tocar el relleno activo ni al botón vecino. El halo exterior de 1 px
+   blanco separa el anillo del relleno cuando el botón está activo. */
 .selector-idioma button.idioma-opcion:focus-visible {
   outline: 2px solid var(--verde-oscuro);
   outline-offset: 1px;
+  box-shadow: 0 0 0 1px #fff;
+}
+.selector-idioma button.idioma-opcion[aria-pressed="true"]:focus-visible {
+  box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px #fff;
 }
 .selector-idioma .bandera-idioma {
   display: block;
