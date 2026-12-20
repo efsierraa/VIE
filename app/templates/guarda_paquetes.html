@@ -49,7 +49,7 @@
       <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
       {{ zoom_camara() }}
     </div>
-    {% set ayuda_guia = "Dispara el lector USB sobre la etiqueta o escribe la guía y pulsa Continuar. Si usas la cámara, pon el código dentro del recuadro. El indicador empieza en rojo; pasa a amarillo cuando el código está a la vista pero borroso o movido y a verde cuando está enfocado (mantén la etiqueta quieta hasta que termine la lectura)." %}
+    {% set ayuda_guia = "Dispara el lector USB sobre la etiqueta o escribe la guía y pulsa Continuar. Si usas la cámara, pon el código dentro del recuadro. " ~ ayuda_indicador() %}
     <p class="hint texto-sobre-fab" id="pkg-guia-ayuda" data-texto-ayuda="{{ ayuda_guia }}" aria-live="polite">{{ ayuda_guia }}</p>
     <p id="pkg-guia-aviso" class="alert error hidden" role="alert"></p>
     <div id="escaner-acciones" class="hidden">

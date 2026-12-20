@@ -204,7 +204,7 @@ function restaurarAyudaGuia() {
 
 function mensajeErrorInicioGuia(err) {
   if (esErrorLectorBarras(err)) {
-    return "No se pudo activar el lector de códigos. Digita el número de guía.";
+    return TEXTO_ERROR_LECTOR_GUIA;
   }
   return mensajeErrorCamara(err) + " Digita el número de guía.";
 }
@@ -234,6 +234,8 @@ function guiaEscaneadaValida(texto) {
   const valor = String(texto ?? "");
   if (valor.length > 120) return false;
   const normalizada = normalizarGuia(valor);
+  // El campo manual y el servidor admiten guías de 1 a 40 caracteres tras
+  // normalizar; el patrón genérico de 6 a 40 no aplica a guías de transportadora cortas.
   return normalizada.length >= 1 && normalizada.length <= MAX_GUIA;
 }
 
@@ -428,7 +430,10 @@ async function iniciarCamaraGuia() {
       etiqueta: "guía",
       alErrorResultado: () => mostrarErrorMejoraGuia(),
       alRecuperar: () => restaurarAyudaGuia(),
-      alSuperarLimite: () => detenerCamaraGuia(),
+      alSuperarLimite: () => {
+        detenerCamaraGuia();
+        mostrarAvisoGuia(TEXTO_ERROR_ESCANEO_GUIA);
+      },
     });
     try {
       const inicio = await iniciarEscanerAmbos(
@@ -444,7 +449,7 @@ async function iniciarCamaraGuia() {
         }
       );
       if (!inicio || !inicio.escaner) {
-        if (!escanerGuia) limpiarControlesGuia();
+        limpiarControlesGuia();
         return;
       }
       if (escanerGuia !== inicio.escaner) return;
@@ -816,13 +821,13 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
       if (resultado === "ok" && destinoLector === "entrega") enfocarSiguienteEntrega();
     };
-    const textoErrorEscaneoPkg = "El escáner tuvo un problema al procesar la imagen. Si el código no se lee, escríbelo y pulsa Buscar.";
     const reporteErroresPkg = crearManejadorErroresEscaneo({
       etiqueta: "paquete",
-      alErrorResultado: () => mostrarAvisoCamara(textoErrorEscaneoPkg),
+      alErrorResultado: () => mostrarAvisoCamara(TEXTO_ERROR_ESCANEO_PAQUETE),
       alSuperarLimite: () => {
-        void detenerCamaraPkg();
-        mostrarAvisoCamara(textoErrorEscaneoPkg);
+        Promise.resolve(detenerCamaraPkg()).finally(() => {
+          if (!escanerPkg) mostrarAvisoCamara(TEXTO_ERROR_ESCANEO_PAQUETE);
+        });
       },
     });
     const inicio = await iniciarEscanerAmbos(

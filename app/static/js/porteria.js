@@ -18,6 +18,11 @@ const TEXTO_LECTOR_USB_LARGO = "El código es demasiado largo. Inténtalo de nue
 const TEXTO_LECTOR_USB_GUIA_PREFIJO = "Guía leída: ";
 const TEXTO_LECTOR_USB_GUIA_ACCIONES = ". Elige Registrar paquete o Entregar paquete. Para el código de entrega, pulsa Código de entrega.";
 const TEXTO_LECTOR_USB_ENTREGA_REVISAR = "Destino: Código de entrega. Revisa el paquete y confirma la entrega.";
+const TEXTO_ERROR_ESCANEO_CAMARA = "El escáner tuvo un problema al procesar la imagen.";
+const TEXTO_ERROR_ESCANEO_MANUAL = TEXTO_ERROR_ESCANEO_CAMARA + " Si el código no se lee, escríbelo o pégalo.";
+const TEXTO_ERROR_ESCANEO_PAQUETE = TEXTO_ERROR_ESCANEO_CAMARA + " Si el código no se lee, escríbelo y pulsa Buscar.";
+const TEXTO_ERROR_ESCANEO_GUIA = TEXTO_ERROR_ESCANEO_CAMARA + " Digita el número de guía.";
+const TEXTO_ERROR_LECTOR_GUIA = "No se pudo activar el lector de códigos. Digita el número de guía.";
 const MS_REINTENTO_CAMARA = 1500;
 
 function actualizarEstadoLectorUsb(texto) {
@@ -310,8 +315,17 @@ const TEXTOS_INDICADOR_CAMARA = Object.freeze({
 });
 
 let avisoIndicadorSinVista = false;
+const cacheIndicadorCamara = new Map();
 
+// El visor se resuelve una vez por selector y se reutiliza mientras siga en el
+// DOM; así el bucle de 150 ms no repite tres consultas por vuelta.
 function elementosIndicadorCamara(visor) {
+  const clave = typeof visor === "string" ? visor : null;
+  if (clave) {
+    const guardado = cacheIndicadorCamara.get(clave);
+    if (guardado && guardado.vista.isConnected) return guardado;
+    cacheIndicadorCamara.delete(clave);
+  }
   const raiz = resolverElemento(visor);
   const vista = raiz && typeof raiz.closest === "function"
     ? raiz.closest(".camara-vista")
@@ -323,20 +337,25 @@ function elementosIndicadorCamara(visor) {
     }
     return null;
   }
-  return {
+  const elementos = {
     vista,
     indicador: vista.querySelector("[data-indicador-camara]"),
     texto: vista.querySelector("[data-indicador-texto]"),
   };
+  if (clave) cacheIndicadorCamara.set(clave, elementos);
+  return elementos;
 }
 
-function escribirEstadoIndicadorCamara(visor, estado) {
-  const elementos = elementosIndicadorCamara(visor);
+function aplicarEstadoIndicadorCamara(elementos, estado) {
   if (!elementos) return;
   if (elementos.vista.dataset.estado !== estado) elementos.vista.dataset.estado = estado;
   if (elementos.indicador && elementos.indicador.dataset.estado !== estado) {
     elementos.indicador.dataset.estado = estado;
   }
+}
+
+function escribirEstadoIndicadorCamara(visor, estado) {
+  aplicarEstadoIndicadorCamara(elementosIndicadorCamara(visor), estado);
 }
 
 function estadoIndicadorCamara(resultado) {
@@ -350,7 +369,7 @@ function fijarIndicadorCamara(visor, estado) {
   const elementos = elementosIndicadorCamara(visor);
   if (!elementos) return;
   const valido = Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_CAMARA, estado) ? estado : "rojo";
-  escribirEstadoIndicadorCamara(elementos.vista, valido);
+  aplicarEstadoIndicadorCamara(elementos, valido);
   if (elementos.indicador && elementos.indicador.classList.contains("hidden")) {
     elementos.indicador.classList.remove("hidden");
   }
@@ -362,7 +381,7 @@ function ocultarIndicadorCamara(visor) {
   const elementos = elementosIndicadorCamara(visor);
   if (!elementos) return;
   if (elementos.indicador) elementos.indicador.classList.add("hidden");
-  escribirEstadoIndicadorCamara(elementos.vista, "inactivo");
+  aplicarEstadoIndicadorCamara(elementos, "inactivo");
   if (elementos.texto) elementos.texto.textContent = "";
 }
 
@@ -601,10 +620,8 @@ function crearBucleLectorBarras(video, opciones = {}) {
             }
           }
         }
-        if (visor && !detenido) {
-          if (pausado) {
-            // La pausa ocultó el semáforo; al reanudar se muestra rojo hasta la siguiente vuelta.
-          } else if (resultado.valor) {
+        if (visor && !detenido && !pausado) {
+          if (resultado.valor) {
             // Espera a que un posible cierre o pausa se aplique antes de repintar;
             // si el visor sigue activo, el semáforo vuelve a rojo aunque estuviera oculto.
             Promise.resolve().then(() => {
@@ -782,7 +799,11 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
     if (limpio === ultimaLectura && ahora - ultimaLecturaMs < DEDUPE_LECTURA_MS) return true;
     ultimaLectura = limpio;
     ultimaLecturaMs = ahora;
-    return alEscanear(limpio);
+    const retorno = alEscanear(limpio);
+    if (retorno && typeof retorno.then === "function") {
+      retorno.catch(err => console.error("procesar lectura de cámara:", err));
+    }
+    return retorno !== false;
   }
   async function cerrarQrActivo() {
     const actual = qr;
@@ -937,6 +958,9 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
         return { escaner: null, aviso: "" };
       }
       if (!detector && qrRequerido) aviso = AVISO_QR_PARCIAL;
+      // La rama directa no tiene un motor QR independiente: si el bucle no se
+      // crea, se aborta el arranque para avisar al llamador en lugar de dejar la
+      // cámara abierta sin lector. La rama html5 puede seguir solo con su QR.
       iniciarBucleCamara(video, detector);
       const avisoRestauracion = await promesaRestauracion;
       if (detenido) {

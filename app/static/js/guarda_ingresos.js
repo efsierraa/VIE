@@ -173,13 +173,13 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
         finally { if (scanner === lector) procesandoCamara = false; }
       }, MS_REINTENTO_CAMARA);
     };
-    const textoErrorEscaneo = "El escáner tuvo un problema al procesar la imagen. Si el código no se lee, escríbelo o pégalo.";
     const reporteErrores = crearManejadorErroresEscaneo({
       etiqueta: "ingresos",
-      alErrorResultado: () => mostrarAvisoCamara(textoErrorEscaneo),
+      alErrorResultado: () => mostrarAvisoCamara(TEXTO_ERROR_ESCANEO_MANUAL),
       alSuperarLimite: () => {
-        void detenerCamaraVisitante();
-        mostrarAvisoCamara(textoErrorEscaneo);
+        Promise.resolve(detenerCamaraVisitante()).finally(() => {
+          if (!scanner) mostrarAvisoCamara(TEXTO_ERROR_ESCANEO_MANUAL);
+        });
       },
     });
     const inicio = await iniciarEscanerAmbos(
