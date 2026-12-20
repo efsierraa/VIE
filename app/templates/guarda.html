@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_zoom_camara.html" import zoom_camara %}
+{% from "_vista_camara.html" import vista_camara, ayuda_indicador %}
 {% from "_rol_visitante.html" import campo_rol_visitante %}
 {% from "_identificacion.html" import campo_identificacion %}
 {% from "_metodo_entrega.html" import chip_metodo_documento %}
@@ -26,9 +27,9 @@
   <div class="row acciones-bajo-formulario">
     <button id="btn-cam" type="button" class="secundario" aria-controls="reader" aria-expanded="false">Iniciar cámara</button>
   </div>
-  <p class="hint">La cámara es el respaldo. Reconoce códigos QR y de barras para visitas y paquetes.</p>
+  <p class="hint">La cámara es el respaldo. Reconoce códigos QR y de barras para visitas y paquetes. {{ ayuda_indicador() }}</p>
   <div class="camara-contenedor">
-    <div id="reader" class="reader"></div>
+    {{ vista_camara("reader", "indicador-reader", "indicador-reader-texto", vista_id="vista-camara-reader") }}
     <button id="btn-detener-camara" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
     {{ zoom_camara() }}
   </div>

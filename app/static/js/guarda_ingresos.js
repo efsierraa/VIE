@@ -181,7 +181,6 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
     );
     if (!scanner) return;  // un acierto pudo cerrarla antes de que start() resolviera
     if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
-    activarZoomCamara("#reader");
     document.getElementById("btn-cam").disabled = true;
     document.getElementById("btn-cam").setAttribute("aria-expanded", "true");
     document.getElementById("btn-detener-camara").classList.remove("hidden");

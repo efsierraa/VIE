@@ -32,9 +32,9 @@ Tres visores de cámara comparten el mismo control:
 
 | Pantalla | Visor | Qué lee | Implementación | Cierre |
 |---|---|---|---|---|
-| `/guarda` | `#reader` | QR y códigos de barras | `html5-qrcode` + bucle `EscaneoBarras` sobre el mismo video | `cerrarEscaner()` con `#reader` |
-| `/guarda/paquetes` | `#reader-guia` | Guía por código de barras (y QR si el navegador trae `BarcodeDetector`) | `BarcodeDetector` + lector Code128 propio | `detenerCamaraGuia()` |
-| `/guarda/paquetes` | `#reader-pkg` | QR y códigos de barras | `html5-qrcode` + bucle `EscaneoBarras` sobre el mismo video | `cerrarEscaner()` con `#reader-pkg` |
+| `/guarda` | `#reader` | QR y códigos de barras | Camino directo con `BarcodeDetector` (QR + barras) + `EscaneoBarras`; respaldo `html5-qrcode` + `EscaneoBarras` si no hay QR nativo | `cerrarEscaner()` con `#reader` |
+| `/guarda/paquetes` | `#reader-guia` | Guía por código de barras (y QR si el navegador trae `BarcodeDetector`) | Camino directo + `EscaneoBarras` (sin `html5-qrcode`) | `detenerCamaraGuia()` |
+| `/guarda/paquetes` | `#reader-pkg` | QR y códigos de barras | Camino directo con `BarcodeDetector` (QR + barras) + `EscaneoBarras`; respaldo `html5-qrcode` + `EscaneoBarras` si no hay QR nativo | `cerrarEscaner()` con `#reader-pkg` |
 
 Cada `.camara-contenedor` recibe la píldora mediante el macro Jinja
 `app/templates/_zoom_camara.html`. El marcado nace oculto (`hidden` y clase `.hidden`) y
@@ -54,7 +54,7 @@ Al abrir una cámara, `activarZoomCamara()` decide el modo:
    `1×`, `1,5×`, `2×`, `3×`, `4×`, `5×`, `6×`, `7×`, `8×`, `9×` y `10×`.
 
 La **pista** es el `MediaStreamTrack` que entrega `video.srcObject.getVideoTracks()[0]`,
-venga de `html5-qrcode` o de la cámara de guía. Si no hay pista, o si la pista no reporta
+venga del camino directo o de `html5-qrcode`. Si no hay pista, o si la pista no reporta
 zoom (escritorio, navegadores sin soporte, cámara sin esa capacidad), se activa el modo
 digital en lugar de ocultar el control.
 
@@ -83,7 +83,7 @@ El control usa `data-*` para que el estado sea visible y comprobable:
   de niveles permitidos que publica `porteria.js`), `data-zoom-mejora="1"` cuando el nivel
   vigente supera el base (y se elimina al volver al base) y la variable CSS
   `--zoom-digital` que escala el video de la vista.
-- El lector de guías lee `data-zoom-nivel` de la caja, lo valida contra
+- El lector de cámara compartido lee `data-zoom-nivel` de la caja, lo valida contra
   `data-zoom-niveles` y solo recorta si pertenece a esa lista. El atributo
   `data-zoom-mejora` controla el realce visual del `<video>` y no altera el recorte.
 
@@ -126,7 +126,7 @@ Sin zoom nativo, el nivel se aplica de inmediato en tres lugares coordinados:
    visor y no agrega dependencias ni filtros SVG por cuadro. La nitidez de lectura la
    aporta el realce 1D del lector, no la vista. Al volver al nivel base se retira el
    atributo y el filtro desaparece.
-4. En el lector de guías, con zoom digital mayor que `1×` y la opción `realceFilas` activa
+4. En el lector de cámara, con zoom digital mayor que `1×` y la opción `realceFilas` activa
    (por defecto), `realzarFila()` aplica un unsharp 1D anti-halo sobre la fila en grises
    antes de binarizarla: mueve los bordes borrosos hacia su extremo local sin salirse del
    rango de los vecinos, de modo que no crea halos que crucen el umbral adaptativo.
@@ -139,9 +139,10 @@ Sin zoom nativo, el nivel se aplica de inmediato en tres lugares coordinados:
    `data-zoom-nivel` de la caja y recorta el mismo centro que muestra el `<video>`.
 
 Cuando hay `BarcodeDetector`, con zoom digital se ejecuta sobre el canvas ya recortado, no
-sobre el video crudo. En los visores que usan `html5-qrcode` (`#reader` y `#reader-pkg`)
-el zoom digital amplía la vista del video; el lector de esa librería sigue analizando el
-cuadro completo, por lo que el QR debe permanecer dentro del encuadre visible.
+sobre el video crudo. En el respaldo con `html5-qrcode` de `#reader` y `#reader-pkg`
+(solo cuando el navegador no soporta QR nativo), el zoom digital amplía la vista del video;
+el lector de esa librería sigue analizando el cuadro completo, por lo que el QR debe
+permanecer dentro del encuadre visible.
 
 Los niveles digitales son `1×`, `1,5×`, `2×`, `3×`, `4×`, `5×`, `6×`, `7×`, `8×`, `9×` y
 `10×`; el primero no recorta ni escala. Con zoom `z` se conserva el `1/z` central del
@@ -234,7 +235,7 @@ stateDiagram-v2
 - **Nativo**: la píldora está visible con el nivel base; `−`, `+` y el doble gesto cambian
   el nivel mediante `applyConstraints`.
 - **Digital**: la píldora está visible con niveles `1×`, `1,5×`, `2×`, `3×`, `4×`, `5×`,
-  `6×`, `7×`, `8×`, `9×` y `10×`; el video y el lector de guías comparten el recorte
+  `6×`, `7×`, `8×`, `9×` y `10×`; el video y el lector de cámara comparten el recorte
   central y el realce se activa al superar `1×`.
 - **ErrorZoom**: `applyConstraints` rechazó el último cambio nativo; el nivel anterior
   quedó restaurado y la píldora muestra `Sin zoom` con los botones deshabilitados hasta

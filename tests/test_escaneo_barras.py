@@ -919,24 +919,39 @@ def test_con_restauracion_ia_desactivada_no_carga_modelos_y_lee_code128():
     assert datos["segundo"]["motivo"] == "lectura"
 
 
-def test_pagina_de_paquetes_carga_el_modulo_antes_del_escaner(client):
+def test_paginas_de_porteria_usan_el_mismo_semaforo_de_foco(client):
     login(client, "guarda1")
-    page = client.get("/guarda/paquetes").text
-    assert "/static/js/escaneo_barras.js" in page
-    assert page.index("/static/js/escaneo_barras.js") < page.index("/static/js/guarda_paquetes.js")
-    assert 'id="indicador-guia"' in page
-    assert 'data-estado="inactivo"' in page
-    assert 'id="indicador-guia-texto"' in page
-    assert "El indicador empieza en rojo" in page
-    js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
-    assert "Apunta al código" in js
-    assert "Sostén, acerca o aleja" in js
-    assert "Mantén quieto" in js
-    assert "EscaneoBarras.crearLector" in js
-    assert "lector.detectar()" in js
-    assert "guiaLector.liberar()" in js
-    assert 'id="vista-camara-guia"' in page
-    assert "vistaCamaraGuia.dataset.estado" in js
+    paquetes = client.get("/guarda/paquetes").text
+    guarda = client.get("/guarda").text
+    assert "/static/js/escaneo_barras.js" in paquetes
+    assert paquetes.index("/static/js/escaneo_barras.js") < paquetes.index("/static/js/guarda_paquetes.js")
+    for page in (paquetes, guarda):
+        assert 'id="vista-camara-reader"' in page or 'id="vista-camara-guia"' in page
+        assert 'data-vista-camara' in page
+        assert 'class="camara-indicador hidden"' in page
+        assert 'role="status"' in page
+        assert "El indicador empieza en rojo" in page
+    assert 'id="indicador-guia"' in paquetes
+    assert 'id="indicador-guia-texto"' in paquetes
+    assert 'id="indicador-pkg"' in paquetes
+    assert 'id="vista-camara-guia"' in paquetes
+    assert 'id="indicador-reader"' in guarda
+    assert 'id="indicador-reader-texto"' in guarda
+    assert 'id="vista-camara-reader"' in guarda
+    porteria = open("app/static/js/porteria.js", encoding="utf-8").read()
+    for texto in (
+        "TEXTOS_INDICADOR_CAMARA",
+        "Apunta al código",
+        "Sostén, acerca o aleja",
+        "Mantén quieto",
+        "EscaneoBarras.crearLector",
+        "lector.detectar()",
+        "lector.liberar()",
+        "actualizarIndicadorCamaraResultado",
+    ):
+        assert texto in porteria
+    guia = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
+    assert "iniciarEscanerAmbos" in guia
 
 
 SCRIPT_REALCE = r"""

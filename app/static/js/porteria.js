@@ -298,11 +298,85 @@ function formatosBarrasDetector() {
     : [];
 }
 
+// Semáforo de foco/calidad compartido por todos los visores de cámara.
+// Mide la imagen del marco con el lector propio (EscaneoBarras) y no depende
+// de que ya haya una lectura decodificada.
+const TEXTOS_INDICADOR_CAMARA = Object.freeze({
+  rojo: "Apunta al código",
+  amarillo: "Sostén, acerca o aleja",
+  verde: "Mantén quieto",
+});
+
+function elementosIndicadorCamara(visor) {
+  const raiz = resolverElemento(visor);
+  const vista = raiz && typeof raiz.closest === "function"
+    ? raiz.closest(".camara-vista")
+    : null;
+  if (!vista) return null;
+  return {
+    vista,
+    indicador: vista.querySelector("[data-indicador-camara]"),
+    texto: vista.querySelector("[data-indicador-texto]"),
+  };
+}
+
+function escribirEstadoIndicadorCamara(visor, estado) {
+  const elementos = elementosIndicadorCamara(visor);
+  if (!elementos) return;
+  if (elementos.vista.dataset.estado !== estado) elementos.vista.dataset.estado = estado;
+  if (elementos.indicador && elementos.indicador.dataset.estado !== estado) {
+    elementos.indicador.dataset.estado = estado;
+  }
+}
+
+function estadoIndicadorCamara(resultado) {
+  if (!resultado || !resultado.ejecutado || resultado.error || resultado.motivo === "error") return "rojo";
+  if (resultado.valor) return "rojo";
+  const foco = resultado.estadoFoco;
+  return Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_CAMARA, foco) ? foco : "rojo";
+}
+
+function fijarIndicadorCamara(visor, estado) {
+  const elementos = elementosIndicadorCamara(visor);
+  if (!elementos) return;
+  const valido = Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_CAMARA, estado) ? estado : "rojo";
+  escribirEstadoIndicadorCamara(elementos.vista, valido);
+  if (elementos.indicador && elementos.indicador.classList.contains("hidden")) {
+    elementos.indicador.classList.remove("hidden");
+  }
+  const texto = TEXTOS_INDICADOR_CAMARA[valido];
+  if (elementos.texto && elementos.texto.textContent !== texto) elementos.texto.textContent = texto;
+}
+
+function ocultarIndicadorCamara(visor) {
+  const elementos = elementosIndicadorCamara(visor);
+  if (!elementos) return;
+  if (elementos.indicador) elementos.indicador.classList.add("hidden");
+  escribirEstadoIndicadorCamara(elementos.vista, "inactivo");
+  if (elementos.texto) elementos.texto.textContent = "";
+}
+
+function actualizarIndicadorCamaraResultado(visor, resultado) {
+  if (!visor || !resultado || resultado.motivo === "ocupado") return;
+  fijarIndicadorCamara(visor, estadoIndicadorCamara(resultado));
+}
+
 function validadorTextoLibre() {
   const utilidades = window.EscaneoBarras && window.EscaneoBarras.utilidades;
   return utilidades && typeof utilidades.textoLibreValido === "function"
     ? utilidades.textoLibreValido
     : null;
+}
+
+async function soportaQrNativo() {
+  if (typeof BarcodeDetector !== "function") return false;
+  try {
+    const formatos = await BarcodeDetector.getSupportedFormats();
+    return Array.isArray(formatos) && formatos.includes("qr_code");
+  } catch (err) {
+    console.error("formatos de BarcodeDetector:", err);
+    return false;
+  }
 }
 
 // El código corto generado tiene 6 caracteres; el código de barras añade
@@ -369,8 +443,9 @@ async function crearDetectorCodigo(formatos) {
   }
 }
 
-// Bucle compartido por el visor de guías y los visores de QR cuando leen
-// códigos de barras sobre un <video> que ya está reproduciendo la cámara.
+// Bucle compartido por los tres visores: lee sobre el <video> que ya está
+// reproduciendo la cámara, mide el foco en cada vuelta y actualiza el mismo
+// semáforo cuando se le pasa el visor.
 function crearBucleLectorBarras(video, opciones = {}) {
   if (!window.EscaneoBarras || typeof window.EscaneoBarras.crearLector !== "function") {
     throw new Error("No se cargó el lector de códigos de barras");
@@ -380,7 +455,9 @@ function crearBucleLectorBarras(video, opciones = {}) {
     validarTexto = null,
     alResultado = null,
     alValor = null,
+    alError = null,
     intervalo = INTERVALO_LECTURA_MS,
+    visor = null,
   } = opciones;
   const lector = window.EscaneoBarras.crearLector({ video, detector, validarTexto });
   let pausado = false;
@@ -390,6 +467,14 @@ function crearBucleLectorBarras(video, opciones = {}) {
   let timer = null;
   let ultimoValor = null;
   let ultimoValorMs = 0;
+  function notificarError(err) {
+    if (typeof alError !== "function") return;
+    try {
+      alError(err);
+    } catch (callbackErr) {
+      console.error("error del lector de barras:", callbackErr);
+    }
+  }
   function detectarConLimite() {
     let temporizador = null;
     const promesa = Promise.resolve().then(() => lector.detectar());
@@ -419,6 +504,7 @@ function crearBucleLectorBarras(video, opciones = {}) {
         resultado = await detectarConLimite();
       } catch (err) {
         console.error("lector de códigos de barras:", err);
+        notificarError(err);
       } finally {
         enVuelo = false;
       }
@@ -432,6 +518,7 @@ function crearBucleLectorBarras(video, opciones = {}) {
             console.error("resultado del lector de barras:", err);
           }
         }
+        let valorAtendido = false;
         if (resultado.valor && alValor && !pausado && !detenido) {
           const texto = String(resultado.valor);
           const ahora = Date.now();
@@ -441,13 +528,19 @@ function crearBucleLectorBarras(video, opciones = {}) {
             ultimoValorMs = ahora;
             try {
               const retorno = alValor(texto);
+              valorAtendido = Boolean(retorno);
               if (retorno && typeof retorno.then === "function") {
                 retorno.catch(err => console.error("procesar lectura de barras:", err));
               }
             } catch (err) {
               console.error("procesar lectura de barras:", err);
             }
+          } else {
+            valorAtendido = true;
           }
+        }
+        if (visor && !detenido && !pausado && !valorAtendido) {
+          actualizarIndicadorCamaraResultado(visor, resultado);
         }
       }
     }
@@ -586,26 +679,38 @@ async function iniciarEscanerQrAltaResolucion(contenedorId, configuracion, alEsc
   }
 }
 
-// QR + código de barras en el mismo visor: html5-qrcode dueña de la cámara y
-// del QR; el lector de barras trabaja sobre el mismo <video>.
-// Rechaza si html5-qrcode no carga (los llamadores muestran el error de cámara);
-// un fallo de restauración no bloquea: viaja en el aviso si el visor arranca.
-async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asignarEscaner) {
+// Visor de cámara compartido por /guarda y /guarda/paquetes.
+// - Si BarcodeDetector soporta QR, la cámara se abre directo y el lector
+//   propio (EscaneoBarras) procesa la imagen y mide el foco de todo el cuadro
+//   (QR y códigos de barras), igual que el visor de guías.
+// - Si no hay QR nativo, html5-qrcode es dueño de la cámara para QR y el
+//   mismo lector procesa códigos de barras y el semáforo sobre el <video>.
+// Rechaza si la cámara o el lector no arrancan (los llamadores muestran el
+// error); un fallo de restauración no bloquea: viaja en el aviso.
+async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asignarEscaner, opciones = {}) {
+  const {
+    visor = "#" + contenedorId,
+    validarTexto = validadorTextoLibre(),
+    alResultado = null,
+    alError = null,
+    qrRequerido = true,
+  } = opciones;
   let qr = null;
   let bucle = null;
+  let streamDirecto = null;
   let detenido = false;
   let pausaPendiente = false;
   let ultimaLectura = null;
   let ultimaLecturaMs = 0;
   function entregarLectura(texto) {
-    if (detenido || pausaPendiente) return;
+    if (detenido || pausaPendiente) return false;
     const limpio = String(texto || "").trim();
-    if (!limpio) return;
+    if (!limpio) return false;
     const ahora = Date.now();
-    if (limpio === ultimaLectura && ahora - ultimaLecturaMs < DEDUPE_LECTURA_MS) return;
+    if (limpio === ultimaLectura && ahora - ultimaLecturaMs < DEDUPE_LECTURA_MS) return true;
     ultimaLectura = limpio;
     ultimaLecturaMs = ahora;
-    alEscanear(limpio);
+    return alEscanear(limpio);
   }
   async function cerrarQrActivo() {
     const actual = qr;
@@ -615,6 +720,24 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
       await actual.stop();
     } catch (err) {
       console.error("detener escáner QR:", err);
+    }
+  }
+  function detenerStreamDirecto() {
+    const stream = streamDirecto;
+    streamDirecto = null;
+    if (!stream) return;
+    try {
+      if (typeof stream.getTracks === "function") {
+        stream.getTracks().forEach(track => track.stop());
+      }
+    } catch (err) {
+      console.error("detener cámara directa:", err);
+    }
+    const cont = document.getElementById(contenedorId);
+    const video = cont ? cont.querySelector("video") : null;
+    if (video && video.srcObject === stream) {
+      try { video.pause(); } catch (err) { /* el video pudo ser reemplazado */ }
+      video.srcObject = null;
     }
   }
   const lector = {
@@ -631,10 +754,16 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
     async stop() {
       if (detenido) return;
       detenido = true;
-      if (bucle) bucle.detener();
+      ocultarIndicadorCamara(visor);
+      if (bucle) {
+        bucle.detener();
+        bucle = null;
+      }
+      detenerStreamDirecto();
       await cerrarQrActivo();
     },
     clear() {
+      ocultarIndicadorCamara(visor);
       if (qr && typeof qr.clear === "function") qr.clear();
       else {
         const cont = document.getElementById(contenedorId);
@@ -644,10 +773,75 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
   };
   let aviso = "";
   asignarEscaner(lector);
+  const promesaRestauracion = cargarRestauracionBarrasSiActiva();
   try {
-    const [, avisoRestauracion] = await Promise.all([
+    const qrNativo = await soportaQrNativo();
+    if (detenido) {
+      asignarEscaner(null);
+      return { escaner: null, aviso: "" };
+    }
+    if (qrNativo || !qrRequerido) {
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+        throw new Error("La cámara requiere HTTPS o localhost");
+      }
+      const inicio = await iniciarConCamaraSeleccionada(
+        restricciones => navigator.mediaDevices.getUserMedia({ video: restricciones, audio: false }),
+        RESOLUCION_IDEAL_CAMARA
+      );
+      streamDirecto = inicio.resultado;
+      if (!streamDirecto) throw new Error("No se pudo obtener el stream de la cámara");
+      const streamInicial = streamDirecto;
+      if (detenido) {
+        detenerStreamDirecto();
+        asignarEscaner(null);
+        return { escaner: null, aviso: "" };
+      }
+      const video = document.createElement("video");
+      video.playsInline = true;
+      video.muted = true;
+      video.srcObject = streamDirecto;
+      const cont = document.getElementById(contenedorId);
+      if (!cont) throw new Error("No se encontró el visor de cámara");
+      cont.replaceChildren(video);
+      await video.play();
+      if (detenido || streamDirecto !== streamInicial || !video.isConnected) {
+        if (streamDirecto === streamInicial) detenerStreamDirecto();
+        if (detenido) asignarEscaner(null);
+        return { escaner: detenido ? null : lector, aviso };
+      }
+      aplicarControlesCamaraDeVideo(video);
+      activarZoomCamara(visor);
+      fijarIndicadorCamara(visor, "rojo");
+      const detector = await crearDetectorCodigo([...formatosBarrasDetector(), "qr_code"]);
+      if (detenido) {
+        detenerStreamDirecto();
+        asignarEscaner(null);
+        return { escaner: null, aviso: "" };
+      }
+      bucle = crearBucleLectorBarras(video, {
+        detector,
+        validarTexto,
+        alResultado,
+        alError,
+        visor,
+        alValor: (texto) => entregarLectura(texto),
+      });
+      if (pausaPendiente) bucle.pausar();
+      bucle.iniciar();
+      const avisoRestauracion = await promesaRestauracion;
+      if (detenido) {
+        detenerStreamDirecto();
+        bucle.detener();
+        bucle = null;
+        asignarEscaner(null);
+        return { escaner: null, aviso: "" };
+      }
+      aviso = [inicio.aviso, avisoRestauracion].filter(Boolean).join(" ");
+      return { escaner: lector, aviso };
+    }
+    const [avisoRestauracion] = await Promise.all([
+      promesaRestauracion,
       cargarHtml5Qrcode(),
-      cargarRestauracionBarrasSiActiva(),
     ]);
     if (detenido) {
       asignarEscaner(null);
@@ -669,55 +863,60 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
       },
     );
     aviso = [avisoRestauracion, inicio.aviso].filter(Boolean).join(" ");
-  } catch (err) {
-    // Si el visor se cerró mientras el arranque estaba en curso, no dejar el
-    // escáner QR (si alcanzó a crearse) con la cámara encendida ni un lector
-    // fantasma registrado en el llamador.
-    asignarEscaner(null);
-    await cerrarQrActivo();
-    throw err;
-  }
-  if (detenido) {
-    asignarEscaner(null);
-    await cerrarQrActivo();
-    return { escaner: null, aviso: "" };
-  }
-  const video = videoDeContenedor(contenedorId);
-  if (video && window.EscaneoBarras) {
-    try {
-      aplicarControlesCamaraDeVideo(video);
-      const detector = await crearDetectorCodigo(formatosBarrasDetector());
-      if (detenido) {
-        await cerrarQrActivo();
-        return { escaner: lector, aviso };
-      }
-      if (detenido) {
-        await cerrarQrActivo();
-        return { escaner: lector, aviso };
-      }
-      bucle = crearBucleLectorBarras(video, {
-        detector,
-        validarTexto: validadorTextoLibre(),
-        alValor: (texto) => entregarLectura(texto),
-      });
-      if (detenido) {
-        asignarEscaner(null);
-        bucle.detener();
+    if (detenido) {
+      asignarEscaner(null);
+      await cerrarQrActivo();
+      return { escaner: null, aviso: "" };
+    }
+    const video = videoDeContenedor(contenedorId);
+    if (video && window.EscaneoBarras) {
+      try {
+        aplicarControlesCamaraDeVideo(video);
+        activarZoomCamara(visor);
+        fijarIndicadorCamara(visor, "rojo");
+        const detector = await crearDetectorCodigo([...formatosBarrasDetector(), "qr_code"]);
+        if (detenido) {
+          asignarEscaner(null);
+          await cerrarQrActivo();
+          return { escaner: null, aviso: "" };
+        }
+        bucle = crearBucleLectorBarras(video, {
+          detector,
+          validarTexto,
+          alResultado,
+          alError,
+          visor,
+          alValor: (texto) => entregarLectura(texto),
+        });
+        if (detenido) {
+          asignarEscaner(null);
+          bucle.detener();
+          bucle = null;
+          await cerrarQrActivo();
+          return { escaner: null, aviso: "" };
+        }
+        if (pausaPendiente) bucle.pausar();
+        bucle.iniciar();
+      } catch (err) {
         bucle = null;
-        await cerrarQrActivo();
-        return { escaner: null, aviso: "" };
+        console.error("lector de barras en visor:", err);
+        aviso = AVISO_BARRAS_PARCIAL;
       }
-      if (pausaPendiente) bucle.pausar();
-      bucle.iniciar();
-    } catch (err) {
-      bucle = null;
-      console.error("lector de barras en visor:", err);
+    } else if (window.EscaneoBarras) {
       aviso = AVISO_BARRAS_PARCIAL;
     }
-  } else if (window.EscaneoBarras) {
-    aviso = AVISO_BARRAS_PARCIAL;
+    return { escaner: lector, aviso };
+  } catch (err) {
+    // Si el visor se cerró mientras el arranque estaba en curso, no dejar la
+    // cámara ni el lector fantasma registrados en el llamador.
+    asignarEscaner(null);
+    await cerrarQrActivo();
+    detenerStreamDirecto();
+    const cont = document.getElementById(contenedorId);
+    if (cont) cont.replaceChildren();
+    ocultarIndicadorCamara(visor);
+    throw err;
   }
-  return { escaner: lector, aviso };
 }
 
 function ocultarAvisoCamara() {

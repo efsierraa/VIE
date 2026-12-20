@@ -49,7 +49,7 @@ def test_escaneo_acepta_qr_y_barras_y_perfil_elige_formato(client):
     assert "function aplicarFormatoCodigoImg" in app_js
     assert "function aplicarFormatoCodigoImg" not in porteria
     guia = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
-    assert "iniciarBucleGuia" in guia
+    assert "iniciarEscanerAmbos" in guia
     assert "iniciarCamaraGuiaConQr" not in guia
     login(client, "residente1")
     cuenta = client.get("/cuenta").text

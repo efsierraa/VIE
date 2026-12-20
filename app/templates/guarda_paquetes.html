@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_metodo_entrega.html" import chip_metodo_entrega, chip_metodo_documento, evidencia_documento_item %}
 {% from "_zoom_camara.html" import zoom_camara %}
+{% from "_vista_camara.html" import vista_camara, ayuda_indicador %}
 {% block title %}Paquetes — Portería — VIE{% endblock %}
 {% block content %}
 {#- Contrato: item viene de paquetes_con_nombres (p, destinatario, celular,
@@ -44,13 +45,7 @@
       <button id="btn-cam-guia" type="button" class="secundario" aria-controls="reader-guia" aria-expanded="false">Iniciar cámara</button>
     </div>
     <div class="camara-contenedor">
-      <div id="vista-camara-guia" class="camara-vista" data-estado="inactivo">
-        <div id="reader-guia" class="reader"></div>
-        <span id="indicador-guia" class="camara-indicador hidden" data-estado="inactivo" role="status" aria-live="polite" aria-atomic="true">
-          <span class="camara-indicador-punto" aria-hidden="true"></span>
-          <span id="indicador-guia-texto"></span>
-        </span>
-      </div>
+      {{ vista_camara("reader-guia", "indicador-guia", "indicador-guia-texto", vista_id="vista-camara-guia") }}
       <button id="btn-detener-camara-guia" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
       {{ zoom_camara() }}
     </div>
@@ -80,11 +75,11 @@
       <button id="btn-cam-pkg" type="button" class="secundario" aria-controls="reader-pkg" aria-expanded="false">Iniciar cámara</button>
     </div>
     <div class="camara-contenedor">
-      <div id="reader-pkg" class="reader"></div>
+      {{ vista_camara("reader-pkg", "indicador-pkg", "indicador-pkg-texto", vista_id="vista-camara-pkg") }}
       <button id="btn-detener-camara-pkg" type="button" class="cerrar-camara hidden" aria-label="Detener cámara">✕</button>
       {{ zoom_camara() }}
     </div>
-    <p class="hint" id="pkg-entrega-ayuda">Dispara el lector USB sobre el código del residente o escríbelo y pulsa Buscar. La cámara es el respaldo y lee códigos QR y de barras.</p>
+    <p class="hint" id="pkg-entrega-ayuda">Dispara el lector USB sobre el código del residente o escríbelo y pulsa Buscar. La cámara es el respaldo y lee códigos QR y de barras. {{ ayuda_indicador() }}</p>
     <div id="pkg-entrega" class="entrega-resultado" aria-live="polite"></div>
   </div>
 </section>
