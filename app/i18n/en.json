@@ -1706,8 +1706,8 @@
   "plataforma.asistente_estado_no_disponible": "Status unavailable",
   "plataforma.asistente_ayuda": "The assistant answers usage questions using the VIE wiki as its only source. The daily limit applies to the whole platform and resets every UTC day; <strong>0 or empty = no limit</strong> (maximum {maximo}).",
   "plataforma.asistente_falta_key": "The <code>VIE_AGENTE_API_KEY</code> variable is missing: the assistant responds unavailable and points to <a href=\"/soporte\">Support</a>. You can save the setting as active; the \"No API key\" chip and this notice will remain visible.",
-  "plataforma.asistente_uso_ilimitado_singular": "Today (UTC {fecha}): {usado} request",
-  "plataforma.asistente_uso_ilimitado_plural": "Today (UTC {fecha}): {usado} requests",
+  "plataforma.asistente_uso_sin_limite_singular": "Today (UTC {fecha}): {usado} request",
+  "plataforma.asistente_uso_sin_limite_plural": "Today (UTC {fecha}): {usado} requests",
   "plataforma.asistente_uso_con_limite_singular": "Today (UTC {fecha}): {usado} of {limite} request",
   "plataforma.asistente_uso_con_limite_plural": "Today (UTC {fecha}): {usado} of {limite} requests",
   "plataforma.asistente_activo_label": "Assistant enabled",
@@ -1747,5 +1747,5 @@
   "js.soporte.handoff_fotos": "Attached photos: {n}",
   "js.soporte.handoff_fotos_omitidas": "Photos could not be preloaded due to the browser storage limit; attach them again if needed.",
   "js.soporte.handoff_idioma": "Language: {idioma}",
-  "acerca.asistente_p3": "It lets you dictate the question, attach up to 3 photos, consult only the wiki, and carry the conversation preloaded into Support when there is no coverage or a service failure, without publishing anything automatically."
+  "acerca.asistente_p3": "It lets you dictate the question, attach up to {max} photos, consult only the wiki, and carry the conversation preloaded into Support when there is no coverage or a service failure, without publishing anything automatically."
 }

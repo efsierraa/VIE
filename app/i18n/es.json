@@ -1706,8 +1706,8 @@
   "plataforma.asistente_estado_no_disponible": "Estado no disponible",
   "plataforma.asistente_ayuda": "El asistente responde dudas de uso con la wiki de VIE como única fuente. El límite diario es global para toda la plataforma y se reinicia cada día UTC; <strong>0 o vacío = sin límite</strong> (máximo {maximo}).",
   "plataforma.asistente_falta_key": "Falta la variable <code>VIE_AGENTE_API_KEY</code>: el asistente responde no disponible y remite a <a href=\"/soporte\">Soporte</a>. Puedes guardar la configuración como activa; el chip «Sin API key» y este aviso seguirán visibles.",
-  "plataforma.asistente_uso_ilimitado_singular": "Hoy (UTC {fecha}): {usado} solicitud",
-  "plataforma.asistente_uso_ilimitado_plural": "Hoy (UTC {fecha}): {usado} solicitudes",
+  "plataforma.asistente_uso_sin_limite_singular": "Hoy (UTC {fecha}): {usado} solicitud",
+  "plataforma.asistente_uso_sin_limite_plural": "Hoy (UTC {fecha}): {usado} solicitudes",
   "plataforma.asistente_uso_con_limite_singular": "Hoy (UTC {fecha}): {usado} de {limite} solicitud",
   "plataforma.asistente_uso_con_limite_plural": "Hoy (UTC {fecha}): {usado} de {limite} solicitudes",
   "plataforma.asistente_activo_label": "Asistente activo",
@@ -1747,5 +1747,5 @@
   "js.soporte.handoff_fotos": "Fotos adjuntas: {n}",
   "js.soporte.handoff_fotos_omitidas": "Las fotos no se pudieron pre-cargar por el límite de almacenamiento del navegador; adjúntalas de nuevo si hace falta.",
   "js.soporte.handoff_idioma": "Idioma: {idioma}",
-  "acerca.asistente_p3": "Permite dictar la pregunta, adjuntar hasta 3 fotos, consultar solo la wiki y llevar la conversación precargada a Soporte cuando no hay cobertura o el servicio falla, sin publicar nada automáticamente."
+  "acerca.asistente_p3": "Permite dictar la pregunta, adjuntar hasta {max} fotos, consultar solo la wiki y llevar la conversación precargada a Soporte cuando no hay cobertura o el servicio falla, sin publicar nada automáticamente."
 }

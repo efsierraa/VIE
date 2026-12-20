@@ -47,6 +47,9 @@ for _variable in (
     "VIE_WIKI_REMOTE",
     "VIE_WIKI_TOKEN",
     "VIE_WIKI_ALLOW_LOCAL",
+    "VIE_WIKI_SHA",
+    "VIE_WIKI_DRY_RUN",
+    "VIE_WIKI_USER",
     "VIE_WIKI_CACHE_DIR",
     "VIE_WIKI_BRANCH",
 ):
