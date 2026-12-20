@@ -631,3 +631,54 @@ def test_guia_vacia_no_bloquea_codigo_corto(client):
     )
     assert r.status_code == 200, r.json()
     assert r.json()["package"]["uuid"] == pkg["uuid"]
+
+
+def test_busqueda_paquetes_terceros_por_codigo_nombre_destino_guia_celular_y_descripcion(client):
+    login(client, "guarda1")
+    r = client.post(
+        "/api/packages/manual",
+        json={
+            "nombres": "Búsqueda",
+            "apellidos": "Integral",
+            "tower": "8",
+            "apartment": "801",
+            "celular": "320 555 7788",
+            "description": "Caja búsqueda integral",
+            "numero_guia": "GUIA-BUSQ-801",
+            "photo_b64": FOTO,
+        },
+    )
+    assert r.status_code == 200, r.text
+    p1 = r.json()["package"]
+    # Otro paquete menciona el código del primero en la descripción: el código
+    # exacto del paquete debe quedar primero en los resultados.
+    r = client.post(
+        "/api/packages/manual",
+        json={
+            "nombres": "Otra",
+            "apellidos": "Persona",
+            "tower": "9",
+            "apartment": "902",
+            "celular": "321 666 9900",
+            "description": "Referencia cruzada " + p1["short_code"],
+            "photo_b64": FOTO,
+        },
+    )
+    assert r.status_code == 200, r.text
+    p2 = r.json()["package"]
+
+    def buscar(q):
+        r = client.get("/api/packages/terceros", params={"q": q})
+        assert r.status_code == 200, r.text
+        return [p["uuid"] for p in r.json()["paquetes"]]
+
+    assert buscar(p1["short_code"].lower())[0] == p1["uuid"]
+    assert buscar("Búsqueda Integral") == [p1["uuid"]]
+    assert buscar("T8 801") == [p1["uuid"]]
+    assert buscar("8-801") == [p1["uuid"]]
+    assert buscar("GUIA-BUSQ-801") == [p1["uuid"]]
+    assert buscar("320 555 7788") == [p1["uuid"]]
+    assert buscar("búsqueda integral") == [p1["uuid"]]
+    assert p2["uuid"] not in buscar("8 801")
+    r = client.get("/api/packages/terceros", params={"q": "x" * 81})
+    assert r.status_code == 400

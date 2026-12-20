@@ -47,6 +47,26 @@ function datosDocumentoVisita(doc) {
   return datos;
 }
 
+// Fecha y hora local de un instante UTC que llega como ISO sin zona.
+function formatearFechaHora(iso) {
+  if (!iso) return "";
+  const texto = String(iso).trim().replace(" ", "T");
+  const fecha = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(texto) ? texto : texto + "Z");
+  if (Number.isNaN(fecha.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat("es-CO", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: "America/Bogota",
+    }).format(fecha);
+  } catch (err) {
+    return fecha.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  }
+}
+
 // --- Rol de visitante: «Otro» muestra un campo de texto obligatorio ---
 function sincronizarRolVisitante(select, campoOtro) {
   if (!select || !campoOtro) return;

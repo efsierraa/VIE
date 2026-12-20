@@ -1199,18 +1199,29 @@ async function ejecutarCodigoPorteria(raw) {
     return ESTADOS_TERMINALES.has(r.status) ? "terminal" : "reintentar";
   }
   if (j.tipo === "paquete") {
-    if (!j.package) {
+    if (!j.package || !j.package.uuid) {
       show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
       return "terminal";
     }
     if (j.package.tercero) {
-      renderTercero(j.package, resultBody, tokenFirmado);  // reclamo con cédula: la foto ayuda a cotejar
-    } else {
-      if (!j.residente) {
+      if (!renderTercero(j.package, resultBody, tokenFirmado)) {  // reclamo con cédula: la foto ayuda a cotejar
         show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
         return "terminal";
       }
-      renderPaquete(j, resultBody, tokenFirmado);
+    } else {
+      if (
+        !j.residente ||
+        String(j.residente.nombre ?? "").trim() === "" ||
+        String(j.residente.tower ?? "").trim() === "" ||
+        String(j.residente.apartment ?? "").trim() === ""
+      ) {
+        show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+        return "terminal";
+      }
+      if (!renderPaquete(j, resultBody, tokenFirmado)) {
+        show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+        return "terminal";
+      }
     }
     resultCard.classList.remove("hidden");
     guiarA(resultCard, true);
@@ -1430,22 +1441,49 @@ function confirmarEntrega(box, texto, uuid) {
   recargarPorteria();
 }
 
+function htmlFotoPaquete(p) {
+  return p.photo_data_uri
+    ? '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete" aria-label="Ampliar foto del paquete">' +
+      '<img src="' + esc(p.photo_data_uri) + '" class="pkg-preview" alt="">' +
+      '</button>'
+    : '<p class="hint">Sin foto del paquete.</p>';
+}
+
+function htmlCodigoPaquete(p, notaHtml = "") {
+  const partes = [];
+  if (p.short_code) partes.push('<span class="mono">' + esc(p.short_code) + '</span>');
+  if (p.numero_guia) partes.push('Guía: ' + esc(p.numero_guia));
+  if (notaHtml) partes.push(notaHtml);
+  return partes.length ? '<p class="pkg-datos pkg-datos-codigo">' + partes.join(' · ') + '</p>' : '';
+}
+
 function renderPaquete(j, box, token) {
+  if (!box) return false;
+  const p = j.package || {};
+  if (!p.uuid) {
+    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
+    return false;
+  }
+  const foto = htmlFotoPaquete(p);
+  const codigo = htmlCodigoPaquete(p);
+  const recibido = formatearFechaHora(p.created_at);
+  const residente = j.residente || {};
   box.innerHTML =
-    '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete" aria-label="Ampliar foto del paquete">' +
-    '<img src="' + esc(j.package.photo_data_uri) + '" class="pkg-preview" alt="">' +
-    '</button>' +
-    '<p><strong>' + esc(j.residente.nombre) + '</strong> · Torre ' + esc(j.residente.tower) + ' · ' + esc(j.residente.apartment) +
-    (j.package.description ? '<br>' + esc(j.package.description) : '') + '</p>' +
+    codigo +
+    '<p class="pkg-datos"><strong>' + esc(residente.nombre) + '</strong> · Torre ' + esc(residente.tower) + ' · ' + esc(residente.apartment) +
+    (p.description ? '<br>' + esc(p.description) : '') + '</p>' +
+    (recibido ? '<p class="pkg-datos pkg-datos-meta">Recibido: ' + esc(recibido) + '</p>' : '') +
+    foto +
     (token ? '<p class="hint">Reclamo verificado por QR: queda como evidencia de la entrega.</p>' : '') +
     '<button id="btn-entregar" type="button">Marcar entregado</button>';
   enlazarEntregar(
-    j.package.uuid,
+    p.uuid,
     box,
     "Paquete entregado. El residente debe confirmar en su app.",
-    "¿Confirmas que entregaste el paquete a " + j.residente.nombre + " (Torre " + j.residente.tower + " · " + j.residente.apartment + ")?",
+    "¿Confirmas que entregaste el paquete a " + (residente.nombre || "—") + " (Torre " + (residente.tower || "?") + " · " + (residente.apartment || "?") + ")?",
     token
   );
+  return true;
 }
 
 function etiquetaTipoDocumento(tipo) {
@@ -1470,22 +1508,37 @@ function textoMetodoDocumento(metodo) {
 }
 
 function renderTercero(p, box, token) {
+  if (!box) return false;
   if (window.Identificacion) Identificacion.destruir(box);
+  if (!p || !p.uuid) {
+    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
+    return false;
+  }
   const quien = p.tercero_nombres
     ? 'Nombres: ' + esc(p.tercero_nombres) + ' · <strong>Apellidos: ' + esc(p.tercero_apellidos) + '</strong>'
     : '<strong>' + esc(p.nombre_tercero) + '</strong>';
+  const foto = htmlFotoPaquete(p);
+  const codigo = htmlCodigoPaquete(p, '<span class="chip manual">No registrado</span>');
+  const destino = (p.tower || p.apartment)
+    ? '<br>Torre ' + esc(p.tower || "?") + ' · Apartamento ' + esc(p.apartment || "?")
+    : '';
+  const meta = [];
+  if (p.tercero_celular) meta.push('Celular: ' + esc(p.tercero_celular));
+  const recibido = formatearFechaHora(p.created_at);
+  if (recibido) meta.push('Recibido: ' + esc(recibido));
+  const metaHtml = meta.length
+    ? '<p class="pkg-datos pkg-datos-meta">' + meta.join(' · ') + '</p>'
+    : '';
   box.innerHTML =
-    '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete" aria-label="Ampliar foto del paquete">' +
-    '<img src="' + esc(p.photo_data_uri) + '" class="pkg-preview" alt="">' +
-    '</button>' +
-    '<p>' + quien +
-    (p.description ? '<br>' + esc(p.description) : '') + '</p>' +
+    codigo +
+    '<p class="pkg-datos">' + quien + destino +
+    (p.description ? '<br>' + esc(p.description) : '') + '</p>' + metaHtml + foto +
     (token ? '<p class="hint">QR de paquete registrado manualmente: alternativa, no entrega segura. Coteja el documento.</p>' : '') +
     '<div data-id-tercero></div>' +
     '<button id="btn-entregar" type="button">Marcar entregado</button>';
   const contenedorId = box.querySelector("[data-id-tercero]");
   const botonEntregar = box.querySelector("#btn-entregar");
-  if (!contenedorId || !botonEntregar) return;
+  if (!contenedorId || !botonEntregar) return false;
   if (window.Identificacion) {
     Identificacion.montar(contenedorId, {
       campos: {
@@ -1578,6 +1631,7 @@ function renderTercero(p, box, token) {
       "Paquete entregado. Documento registrado como evidencia."
     );
   });
+  return true;
 }
 
 function enlazarEntregar(uuid, box, mensajeOk, confirmMsg, token) {

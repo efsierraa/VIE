@@ -973,26 +973,124 @@ document.getElementById("btn-detener-camara-pkg").addEventListener("click", asyn
   await detenerCamaraPkg();
 });
 
-document.getElementById("tercero-form").addEventListener("submit", async e => {
-  e.preventDefault();
-  const q = document.getElementById("tercero-q").value.trim();
-  const resultados = document.getElementById("tercero-resultados");
-  const r = await fetch("/api/packages/terceros?q=" + encodeURIComponent(q));
-  const j = await r.json();
-  if (!r.ok || !j.ok) { resultados.innerHTML = '<p class="alert error">' + esc(j.detail || "Error") + '</p>'; return; }
-  if (!j.paquetes.length) {
-    resultados.innerHTML = '<p class="hint">Sin paquetes de no registrados que coincidan.</p>';
-    return;
+function mostrarMensajeTercero(resultados, texto, clase) {
+  const p = document.createElement("p");
+  p.className = clase;
+  p.textContent = texto;
+  resultados.replaceChildren(p);
+}
+
+function crearResultadoTercero(p, resultados) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "tercero-resultado";
+  const codigo = p.short_code || "Sin código";
+  const nombre = p.nombre_tercero || "Sin nombre";
+  const destino = p.tower || p.apartment
+    ? "Torre " + (p.tower || "?") + " · Apartamento " + (p.apartment || "?")
+    : "";
+  btn.setAttribute(
+    "aria-label",
+    "Abrir paquete " + codigo + ", " + nombre + (destino ? ", " + destino : "")
+  );
+  if (p.photo_data_uri) {
+    const img = document.createElement("img");
+    img.className = "tercero-resultado-mini";
+    img.src = p.photo_data_uri;
+    img.alt = "";
+    btn.append(img);
   }
-  resultados.innerHTML = j.paquetes.map(p =>
-    '<button type="button" class="small" data-tercero="' + p.uuid + '">' + esc(p.nombre_tercero) + (p.description ? " · " + esc(p.description) : "") + "</button>"
-  ).join("");
-  resultados.querySelectorAll("[data-tercero]").forEach(btn => btn.addEventListener("click", () => {
-    const p = j.paquetes.find(x => x.uuid === btn.dataset.tercero);
+  const texto = document.createElement("span");
+  texto.className = "tercero-resultado-texto";
+  const principal = document.createElement("span");
+  principal.className = "tercero-resultado-principal";
+  if (p.short_code) {
+    const c = document.createElement("strong");
+    c.className = "mono tercero-resultado-codigo";
+    c.textContent = p.short_code;
+    principal.append(c);
+  }
+  const n = document.createElement("span");
+  n.className = "tercero-resultado-nombre";
+  n.textContent = nombre;
+  principal.append(n);
+  texto.append(principal);
+
+  const datos = [];
+  if (destino) datos.push(destino);
+  if (p.numero_guia) datos.push("Guía: " + p.numero_guia);
+  if (p.tercero_celular) datos.push("Celular: " + p.tercero_celular);
+  const fecha = formatearFechaHora(p.created_at);
+  if (fecha) datos.push("Recibido: " + fecha);
+  if (datos.length) {
+    const meta = document.createElement("span");
+    meta.className = "tercero-resultado-meta";
+    meta.textContent = datos.join(" · ");
+    texto.append(meta);
+  }
+  if (p.description) {
+    const desc = document.createElement("span");
+    desc.className = "tercero-resultado-desc";
+    desc.textContent = p.description;
+    texto.append(desc);
+  }
+  btn.append(texto);
+  btn.addEventListener("click", () => {
     limpiarResultadoHermano(resultados);
     renderTercero(p, resultados);
     enfocarSiguienteEntrega();
-  }));
+  });
+  return btn;
+}
+
+let turnoBusquedaTerceros = 0;
+document.getElementById("tercero-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const turno = ++turnoBusquedaTerceros;
+  const q = document.getElementById("tercero-q").value.trim();
+  const resultados = document.getElementById("tercero-resultados");
+  const buscando = document.getElementById("tercero-buscando");
+  if (buscando) buscando.hidden = false;
+  let r;
+  let j;
+  try {
+    r = await fetch("/api/packages/terceros?q=" + encodeURIComponent(q));
+    j = await r.json().catch(() => ({}));
+  } catch (err) {
+    if (turno !== turnoBusquedaTerceros) return;
+    if (buscando) buscando.hidden = true;
+    console.error("buscar paquetes de no registrados:", err);
+    mostrarMensajeTercero(resultados, "No se pudo buscar. Revisa la conexión e inténtalo de nuevo.", "alert error");
+    return;
+  }
+  if (turno !== turnoBusquedaTerceros) return;
+  if (buscando) buscando.hidden = true;
+  if (!r.ok || !j.ok) {
+    mostrarMensajeTercero(resultados, j.detail || "Error buscando paquetes de no registrados.", "alert error");
+    return;
+  }
+  const paquetes = (Array.isArray(j.paquetes) ? j.paquetes : []).filter(
+    (p) => p && typeof p === "object" && p.uuid
+  );
+  if (!paquetes.length) {
+    mostrarMensajeTercero(
+      resultados,
+      q ? "Sin paquetes de no registrados que coincidan con la búsqueda." : "No hay paquetes de no registrados en portería.",
+      "hint"
+    );
+    return;
+  }
+  resultados.replaceChildren();
+  const cantidad = document.createElement("p");
+  cantidad.className = "hint tercero-cantidad";
+  cantidad.setAttribute("role", "status");
+  cantidad.setAttribute("aria-live", "polite");
+  cantidad.textContent = paquetes.length === 1
+    ? "1 paquete encontrado."
+    : paquetes.length + " paquetes encontrados.";
+  if (j.hay_mas) cantidad.textContent += " Afina la búsqueda si no aparece.";
+  resultados.append(cantidad);
+  paquetes.forEach(p => resultados.append(crearResultadoTercero(p, resultados)));
 });
 
 // Edición de paquetes de tercero (gracia de 1 hora)

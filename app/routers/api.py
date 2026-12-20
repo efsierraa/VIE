@@ -15,7 +15,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_
+from sqlalchemy import and_, case, func, literal, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
@@ -2792,23 +2792,82 @@ def registrar_paquete_tercero(
     return {"ok": True, "token": token, "formato_codigo": formato, "qr_data_uri": qr, "package": package_dict(pkg)}
 
 
+MAX_LARGO_BUSQUEDA_PAQUETES = 80
+
+
+def _patron_like(texto: str) -> str:
+    """Patrón literal para búsquedas contains; escapa los comodines de LIKE."""
+    escapado = texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escapado}%"
+
+
 @router.get("/packages/terceros")
 def buscar_paquetes_terceros(
     q: str = "",
     guard: User = Depends(require_api("guarda")),
     db: Session = Depends(get_db),
 ):
-    """Paquetes sin residente, en portería: buscar por nombre del destinatario."""
+    """Paquetes sin residente en portería: búsqueda por código, nombre, destino,
+    guía, celular o descripción. Un código exacto queda primero."""
     query = db.query(Package).filter(
         Package.conjunto_id == exigir_conjunto(guard),
         Package.tercero.is_(True),
         Package.status == "en_porteria",
     )
     q = q.strip()
+    if len(q) > MAX_LARGO_BUSQUEDA_PAQUETES:
+        raise HTTPException(400, "La búsqueda es demasiado larga")
     if q:
-        query = query.filter(Package.nombre_tercero.ilike(f"%{q}%"))
-    pkgs = query.order_by(Package.created_at.desc()).limit(10).all()
-    return {"ok": True, "paquetes": [package_dict(p, include_photo=True) for p in pkgs]}
+        destino_texto = func.upper(
+            literal("T")
+            + func.coalesce(Package.tower, "")
+            + literal(" ")
+            + func.coalesce(Package.apartment, "")
+        )
+        campos = (
+            Package.short_code,
+            Package.numero_guia,
+            Package.nombre_tercero,
+            Package.tercero_nombres,
+            Package.tercero_apellidos,
+            Package.tercero_celular,
+            Package.description,
+            destino_texto,
+        )
+        destino = parse_torre_apto(q)
+        if destino:
+            torre, apto = destino
+            exacto = and_(
+                func.upper(Package.tower) == torre,
+                func.upper(Package.apartment) == apto.upper(),
+            )
+            patron = _patron_like(q)
+            otros = or_(*(campo.ilike(patron, escape="\\") for campo in campos))
+            query = query.filter(or_(exacto, otros))
+        else:
+            for termino in q.split():
+                patron = _patron_like(termino)
+                query = query.filter(
+                    or_(*(campo.ilike(patron, escape="\\") for campo in campos))
+                )
+    q_upper = q.upper()
+    orden = case(
+        (func.upper(func.coalesce(Package.short_code, "")) == q_upper, 0),
+        (func.upper(func.coalesce(Package.numero_guia, "")) == q_upper, 1),
+        else_=2,
+    ) if q else literal(0)
+    encontrados = (
+        query.order_by(orden, Package.created_at.desc(), Package.id.desc())
+        .limit(11)
+        .all()
+    )
+    hay_mas = len(encontrados) > 10
+    pkgs = encontrados[:10]
+    return {
+        "ok": True,
+        "paquetes": [package_dict(p, include_photo=True) for p in pkgs],
+        "hay_mas": hay_mas,
+    }
 
 
 class AsignarIn(BaseModel):

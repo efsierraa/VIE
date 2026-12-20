@@ -22,7 +22,7 @@ portería — la misma lógica del pase de visita de un solo uso.
 |---|---|---|
 | `qr` | Se escaneó el reclamo firmado de un residente registrado | Verificación criptográfica server-side: `decode_package_token(token)` coincide con el uuid y la emisión cae dentro de la vida del paquete; exonera |
 | `codigo` | Se digitó el código corto o se localizó el paquete por número de guía (residente) | El código/guía se ve en la tabla de pendientes: no prueba que el residente estuviera |
-| `busqueda` | No registrado hallado por nombre, código o con su QR de reclamo | Se compensa con la **cédula** de quien reclama; no exonera |
+| `busqueda` | No registrado hallado por código, nombre, destino, guía, celular o descripción, o con su QR de reclamo | Se compensa con la **cédula** de quien reclama; no exonera |
 | `NULL` | Entregas anteriores al registro de métodos | Sin exoneración documentada |
 
 Un token alterado o de otro paquete → **400 y no se entrega**. Un token válido de un
