@@ -159,7 +159,7 @@ def test_separa_credenciales_del_remoto():
     assert clave == "secreto"
 
 
-def test_aplicar_espejo_rechaza_colision_por_mayusculas(tmp_path):
+def test_aplicar_espejo_rechaza_colision_por_mayusculas(tmp_path, monkeypatch):
     origen = tmp_path / "origen"
     origen.mkdir()
     archivo = origen / "Home.md"
@@ -171,6 +171,21 @@ def test_aplicar_espejo_rechaza_colision_por_mayusculas(tmp_path):
     with pytest.raises(RuntimeError, match="mayúsculas"):
         modulo._aplicar_espejo(clone, [archivo])
 
+    class EntradaFalsa:
+        def __init__(self, nombre):
+            self.name = nombre
+
+    clone_wiki = tmp_path / "clone_wiki"
+    clone_wiki.mkdir()
+    original = Path.iterdir
+    monkeypatch.setattr(
+        Path,
+        "iterdir",
+        lambda self: iter([EntradaFalsa("Guia.md"), EntradaFalsa("guia.md")]) if self == clone_wiki else original(self),
+    )
+    with pytest.raises(RuntimeError, match="entradas que solo difieren"):
+        modulo._aplicar_espejo(clone_wiki, [archivo])
+
 
 def test_sync_wiki_rechaza_credenciales_en_url_y_token_distintos(tmp_path, monkeypatch):
     origen = tmp_path / "origen"
@@ -180,6 +195,15 @@ def test_sync_wiki_rechaza_credenciales_en_url_y_token_distintos(tmp_path, monke
     modulo = _cargar_sync_wiki()
     with pytest.raises(RuntimeError, match="VIE_WIKI_TOKEN"):
         modulo.sync(origen, "https://usuario:token-url@github.com/a/b.wiki.git", "master", "msg")
+
+
+def test_sync_wiki_rechaza_mensaje_con_control(tmp_path):
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n", encoding="utf-8")
+    modulo = _cargar_sync_wiki()
+    with pytest.raises(RuntimeError, match="caracteres de control"):
+        modulo.sync(origen, (tmp_path / "remoto.git").as_uri(), "master", "mensaje\x00invalido")
 
 
 def test_entorno_git_conserva_config_por_entorno(tmp_path, monkeypatch):

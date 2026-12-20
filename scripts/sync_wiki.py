@@ -138,7 +138,8 @@ def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
     fd, ruta = tempfile.mkstemp(prefix="askpass-", suffix=".sh", dir=tmp)
     askpass = Path(ruta)
     try:
-        askpass.chmod(0o700)
+        if os.name != "nt":
+            askpass.chmod(0o700)
         with os.fdopen(fd, "w", encoding="utf-8") as archivo:
             archivo.write(
                 "#!/bin/sh\n"
@@ -154,10 +155,16 @@ def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
             pass
         askpass.unlink(missing_ok=True)
         raise
+    indices = [
+        int(clave.rsplit("_", 1)[-1])
+        for clave in entorno
+        if clave.startswith("GIT_CONFIG_KEY_") and clave.rsplit("_", 1)[-1].isdigit()
+    ]
     try:
         count = int(entorno.get("GIT_CONFIG_COUNT", "0"))
     except ValueError:
         count = 0
+    count = max([count, *(indice + 1 for indice in indices)])
     entorno["GIT_CONFIG_COUNT"] = str(count + 1)
     entorno[f"GIT_CONFIG_KEY_{count}"] = "credential.helper"
     entorno[f"GIT_CONFIG_VALUE_{count}"] = ""
@@ -236,11 +243,18 @@ def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
             )
         nombres_por_cf[clave] = archivo.name
 
+    entradas_wiki: dict[str, str] = {}
     colisiones: list[str] = []
     for entry in clone.iterdir():
         if entry.name == ".git":
             continue
         clave = entry.name.casefold()
+        if clave in entradas_wiki:
+            raise RuntimeError(
+                "La wiki contiene entradas que solo difieren en mayúsculas/minúsculas: "
+                f"{entradas_wiki[clave]} y {entry.name}"
+            )
+        entradas_wiki[clave] = entry.name
         if clave not in nombres_por_cf:
             continue
         if entry.name != nombres_por_cf[clave]:
@@ -278,6 +292,11 @@ def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
 
 
 def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = False) -> bool:
+    """Sincroniza docs/wiki con la wiki.
+
+    Devuelve True si publicó cambios (o si dry_run encontró cambios para mostrar)
+    y False si no había nada que publicar.
+    """
     source = source.resolve()
     if not source.is_dir():
         raise RuntimeError(f"No existe el directorio de origen: {source}")
@@ -304,6 +323,8 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
         raise RuntimeError("docs/wiki no puede contener nombres de archivo con saltos de línea.")
     if not message or not message.strip():
         raise RuntimeError("El mensaje de commit de la wiki no puede estar vacío.")
+    if any((ord(caracter) < 32 and caracter != "\n") or ord(caracter) == 127 for caracter in message):
+        raise RuntimeError("El mensaje de commit contiene caracteres de control inválidos.")
 
     _validar_rama(branch)
     remote_limpio, usuario_remoto, clave_remota = _sin_credenciales(remote)
@@ -315,6 +336,7 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
             "deja una sola fuente de credenciales."
         )
     token = token_env or clave_remota
+    message = _sanitize(message, token)
 
     with tempfile.TemporaryDirectory(prefix="vie-wiki-") as tmp:
         tmp_path = Path(tmp)
@@ -473,10 +495,16 @@ def main() -> int:
     if not args.remote:
         parser.error("Falta --remote o la variable de entorno VIE_WIKI_REMOTE.")
 
+    secreto = os.environ.get("VIE_WIKI_TOKEN")
+    try:
+        _, _, clave = _sin_credenciales(args.remote)
+        secreto = secreto or clave
+    except RuntimeError:
+        pass
     try:
         sync(Path(args.source), args.remote, args.branch, args.message, args.dry_run)
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
-        print(f"Error: {_sanitize(str(exc))}", file=sys.stderr)
+        print(f"Error: {_sanitize(str(exc), secreto)}", file=sys.stderr)
         return 1
     return 0
 
