@@ -186,9 +186,18 @@ def es_extendida(v) -> bool:
 templates.env.filters["extendida"] = es_extendida
 
 
+def visita_editable(v) -> bool:
+    """Solo una visita manual que no ha terminado se puede editar."""
+    return bool(
+        v.manual
+        and v.status in ("pendiente", "dentro")
+        and v.exit_at is None
+    )
+
+
 def editable_visita(v, user_id: int) -> bool:
     """El guarda puede editar su ingreso manual durante el periodo de gracia."""
-    if not v.manual:
+    if not visita_editable(v):
         return False
     if (v.entry_guard_id or v.resident_id) != user_id:
         return False
@@ -1584,6 +1593,7 @@ def admin_historial_page(
     )
     uids = {v.uuid for v in visits} | {i["p"].uuid for i in paquetes_hist}
     editados = editados_en(db, uids, user.conjunto_id)
+    editables = {v.uuid for v in visits if visita_editable(v)}
 
     filas_piscina = []
     pager_piscina = pager(1, False, False, "/admin/historial", {}, "pagina_s")
@@ -1706,6 +1716,7 @@ def admin_historial_page(
             "ver_ingresos": ver_ingresos,
             "ver_paquetes": ver_paquetes,
             "visits": visits,
+            "editables": editables,
             "fotos_documento": fotos_documento,
             "names": name_map(db, visits, user.conjunto_id) if visits else {},
             "paquetes_hist": paquetes_hist,
