@@ -113,12 +113,23 @@ turnan para repartir el costo y cubrir recortes, enfoques, ampliaciones y orient
 Cuando ya hay un candidato, las vueltas siguientes lo confirman sin recorrer la lista
 completa.
 
+Los tres visores de portería (`#reader` en `/guarda`, `#reader-guia` y `#reader-pkg`
+en `/guarda/paquetes`) usan el mismo motor de cámara y el mismo bucle
+`crearBucleLectorBarras()` de `porteria.js`: resolución ideal `1920×1080`, cámara elegida
+con respaldo automático, controles continuos de enfoque/exposición/balance de blancos,
+zoom nativo o digital, lector `EscaneoBarras` con `BarcodeDetector` cuando existe y el
+semáforo de foco que se describe abajo. Si `BarcodeDetector` no soporta `qr_code`,
+`#reader` y `#reader-pkg` usan `html5-qrcode` como respaldo para QR y el bucle procesa
+códigos de barras y el semáforo sobre el mismo `<video>`; `#reader-guia` conserva el
+camino directo sin `html5-qrcode`.
+
 ## Qué ve el guardia
 
 El video se muestra dentro de `.camara-contenedor`. Sobre él se dibuja el **recuadro de
 guía** (`--marco-guia-x: 6 %`, `--marco-guia-y: 22 %` en `app/static/style.css`), con una
-máscara tenue fuera del recuadro para señalar la zona de lectura. Si la restauración
-experimental con IA está desactivada, arriba de la página aparece la línea
+máscara tenue fuera del recuadro para señalar la zona de lectura. El mismo recuadro y el
+mismo semáforo aparecen en los tres visores de cámara, no solo en el de guías. Si la
+restauración experimental con IA está desactivada, arriba de la página aparece la línea
 `#estado-restauracion` —«Restauración experimental con IA desactivada: el lector usa solo
 procesamiento de imágenes.»—; el flujo de escaneo no cambia. El semáforo de foco se
 ancla **encima del recuadro** para no tapar el código y combina color, texto y forma;
@@ -131,7 +142,7 @@ el recuadro del visor también cambia de estilo:
 | **Verde** | «Mantén quieto» | Fondo `#1b5e20`, texto blanco, punto blanco con pulso; marco verde de 3 px | El código está enfocado y estable; el guardia sostiene la etiqueta mientras se cumplen los `600 ms` de confirmación. |
 
 El semáforo no depende de una lectura previa: el verde aparece en cuanto la imagen del
-marco tiene barras nítidas, aunque el decodificador todavía no haya entregado la guía. Los
+marco tiene barras nítidas, aunque el decodificador todavía no haya entregado el código. Los
 cambios de estado exigen dos vueltas consecutivas (`150 ms` por vuelta) con el mismo
 objetivo, salvo cerrar la compuerta (sin código o sin contraste), que devuelve a rojo en
 la misma vuelta:
@@ -148,8 +159,8 @@ stateDiagram-v2
 ```
 
 El pulso del punto verde y las transiciones se desactivan con
-`prefers-reduced-motion: reduce`. Al leer la guía o detener la cámara, el semáforo se
-oculta y el estado vuelve a rojo. El indicador mantiene `role="status"` y
+`prefers-reduced-motion: reduce`. Al leer el código, cerrar la cámara o detenerla, el
+semáforo se oculta y el estado vuelve a rojo. El indicador mantiene `role="status"` y
 `aria-live="polite"`; el texto cambia en cada estado para que el estado no dependa solo
 del color.
 
@@ -262,8 +273,10 @@ Para cada línea candidata y cada pasada:
    guardan hasta dos candidatos (`error ≤ 0.025`, a menos de `0.002` del mejor) y una
    programación dinámica sobre el checksum módulo `103` elige la secuencia de menor costo.
    Se admiten hasta `128` símbolos para códigos que llevan un pase firmado completo.
-6. **Texto aceptado.** El lector de guías filtra a `[A-Za-z0-9-]{6,40}`, igual que el
-   campo de guía. Los visores de pases y paquetes pasan un validador de texto imprimible
+6. **Texto aceptado.** El lector de guías valida con `guiaEscaneadaValida()`: normaliza
+   como el campo de guía y acepta de `6` a `40` caracteres `A-Z`, `0-9` o guion para no
+   aceptar lecturas parciales o ruido; si una etiqueta real es más corta, se digita. Los
+   visores de pases y paquetes pasan un validador de texto imprimible
    (`textoLibreValido`, entre `6` y `400` caracteres imprimibles) porque el código puede ser el token
    firmado del QR o un código corto con timestamp; el servidor valida la firma o el
    código y su vigencia. El formato generado se explica en
@@ -334,10 +347,10 @@ lectura subpíxel el resultado es `0` falsas en `25` (`23` leídas correctamente
 
 ## Cámara
 
-Al abrir la cámara de guías se piden `1920×1080` como resolución ideal y se respeta la
-cámara elegida en **Configuración de cámara**; si esa cámara ya no está disponible, se
-usa la automática y se muestra el aviso correspondiente. Después de abrir el stream, si
-la pista expone `focusMode`, `exposureMode` o `whiteBalanceMode` en
+Al abrir cualquiera de los tres visores de portería se piden `1920×1080` como resolución
+ideal y se respeta la cámara elegida en **Configuración de cámara**; si esa cámara ya no
+está disponible, se usa la automática y se muestra el aviso correspondiente. Después de
+abrir el stream, si la pista expone `focusMode`, `exposureMode` o `whiteBalanceMode` en
 `getCapabilities()`, se aplican en modo `continuous` con `applyConstraints`; si la pista
 no los expone o los rechaza, la cámara sigue funcionando igual. La Brio 100 no expone
 enfoque continuo porque su lente es de foco fijo; por eso la interfaz pide ajustar la
@@ -397,15 +410,18 @@ lector.liberar();
 
 - El lector Code128 propio cubre **Code128** (modos A, B y C). QR, EAN-13 y los demás
   formatos dependen de `BarcodeDetector` en el lector propio o de `html5-qrcode` en los
-  visores y en el modo QR del visor de guías.
+  visores de pases y entregas; el visor de guías lee QR cuando el navegador trae
+  `BarcodeDetector`.
 - Un código muy desenfocado, con movimiento fuerte o con barras destruidas puede no
   leerse en una pasada; si al mover la etiqueta se ve más nítido, conviene darle una
   segunda oportunidad, probando antes otros niveles de zoom y otras distancias del
   celular o la etiqueta, o digitar la guía. En el banco sintético fallan dos casos extremos:
   desenfoque de `2,6 px` sobre un módulo de `4,1 px` y barrido horizontal de `9 px`; en
   ambos la etiqueta conserva su tamaño pero el patrón de barras ya no se distingue.
-- El lector de guías acepta textos de `6` a `40` caracteres alfanuméricos o con guion. Un
-  QR o código de barras con otro contenido no se escribe en el campo de guía.
+- El lector de guías acepta textos que, normalizados como el campo de guía, quedan entre
+  `6` y `40` caracteres `A-Z`, `0-9` o guion; el campo manual y el servidor admiten desde
+  `1` carácter. Los visores de pases y entregas aceptan texto imprimible de `6` a `400`
+  caracteres. Un QR o código de barras con otro contenido no se escribe en el campo de guía.
 - Un código de barras de pase firmado ocupa muchas más barras que una guía (`~70`
   caracteres); necesita que el módulo mida al menos ~`2 px` en el cuadro. Si se ve muy
   pequeño o borroso, el modo QR es más tolerante.

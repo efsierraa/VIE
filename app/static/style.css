@@ -156,11 +156,11 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 }
 .cerrar-camara:hover { background: var(--error); }
 
-/* Envoltura del visor de guías: el indicador se ancla al tamaño real del
-   video (máximo 340 px), no al ancho completo de la tarjeta. */
+/* Envoltura de los visores: el indicador se ancla al tamaño real del video
+   (máximo 340 px), no al ancho completo de la tarjeta. */
 /* La vista mantiene el límite aunque se use fuera de .camara-contenedor; su
-   alto coincide con #reader-guia (video en bloque, sin márgenes) para que el
-   marco y el indicador compartan coordenadas. */
+   alto coincide con el del video (en bloque, sin márgenes) para que el marco
+   y el indicador compartan coordenadas en los tres visores. */
 .camara-vista {
   position: relative;
   width: 100%;
@@ -169,10 +169,10 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 }
 .camara-vista .reader { width: 100%; max-width: none; margin: 0; }
 
-/* Semáforo de foco de guías: rojo sin código, amarillo con código pero foco
+/* Semáforo de foco compartido: rojo sin código, amarillo con código pero foco
    mejorable y verde con el código enfocado. `data-estado` lo alternan
-   escribirEstadoIndicador/fijarIndicadorGuia/ocultarIndicadorGuia y también
-   pinta el marco del visor (`#reader-guia::after`). */
+   fijarIndicadorCamara/ocultarIndicadorCamara y también pinta el marco del
+   visor (`.camara-vista .reader::after`). */
 .camara-indicador {
   position: absolute;
   top: calc(var(--marco-guia-y) - var(--marco-guia-hueco));
@@ -572,8 +572,8 @@ td small { color: var(--gris-texto); }
 .reader { width: 100%; max-width: var(--ancho-camara); margin: 0 auto 0.8rem; touch-action: manipulation; overflow: hidden; border-radius: 10px; }
 .reader video { touch-action: manipulation; }
 .reader video.video-camara { display: block; width: 100%; border-radius: 10px; }
-#reader-guia:not(:empty) { position: relative; overflow: hidden; border-radius: 10px; }
-#reader-guia video { display: block; width: 100%; border-radius: 10px; touch-action: manipulation; }
+.camara-vista .reader:not(:empty) { position: relative; overflow: hidden; border-radius: 10px; }
+.camara-vista .reader video { display: block; width: 100%; border-radius: 10px; touch-action: manipulation; }
 /* Zoom digital sin soporte nativo: la vista y el recorte del decodificador
    comparten el mismo factor central; el video se recorta dentro del visor.
    Los overlays (✕, píldora de zoom, marco e indicador) viven en coordenadas
@@ -585,7 +585,7 @@ td small { color: var(--gris-texto); }
   transition: transform 0.15s ease;
 }
 /* Máscara tenue fuera del recuadro: deja claro dónde debe quedar el código. */
-#reader-guia:not(:empty)::before {
+.camara-vista .reader:not(:empty)::before {
   content: ""; position: absolute; inset: var(--marco-guia-y) var(--marco-guia-x);
   border-radius: 8px; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.28);
   pointer-events: none; z-index: 2;
@@ -597,28 +597,28 @@ td small { color: var(--gris-texto); }
 .camara-contenedor[data-zoom-mejora="1"] video {
   filter: contrast(1.08) brightness(1.03);
 }
-#reader-guia:not(:empty)::after {
+.camara-vista .reader:not(:empty)::after {
   content: ""; position: absolute; inset: var(--marco-guia-y) var(--marco-guia-x); border: 2px solid rgba(255, 255, 255, 0.9);
   border-radius: 8px; pointer-events: none; z-index: 3;
   transition: border-color 0.15s ease, border-width 0.15s ease;
 }
-.camara-vista[data-estado="verde"] #reader-guia:not(:empty)::after {
+.camara-vista[data-estado="verde"] .reader:not(:empty)::after {
   border: 3px solid var(--verde-marco);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
-.camara-vista[data-estado="amarillo"] #reader-guia:not(:empty)::after {
+.camara-vista[data-estado="amarillo"] .reader:not(:empty)::after {
   border: 3px dashed var(--amarillo-indicador);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
-.camara-vista[data-estado="rojo"] #reader-guia:not(:empty)::after,
-.camara-vista[data-estado="inactivo"] #reader-guia:not(:empty)::after {
+.camara-vista[data-estado="rojo"] .reader:not(:empty)::after,
+.camara-vista[data-estado="inactivo"] .reader:not(:empty)::after {
   border: 2px solid rgba(255, 255, 255, 0.9);
   box-shadow: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .camara-indicador { transition: none; }
   .camara-indicador[data-estado="verde"] .camara-indicador-punto::after { animation: none; display: none; }
-  #reader-guia:not(:empty)::after { transition: none; }
+  .camara-vista .reader:not(:empty)::after { transition: none; }
   .camara-contenedor[data-zoom-modo="digital"] video { transition: none; }
 }
 .qr-box { text-align: center; margin: 0.5rem 0; }

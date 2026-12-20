@@ -13,6 +13,9 @@ el formato de los pases y reclamos generados se elige en **Mi perfil** (ver
 | `/guarda/paquetes` | `#reader-guia` | Leer la guía del paquete (código de barras; QR si el navegador trae `BarcodeDetector`) |
 | `/guarda/paquetes` | `#reader-pkg` | Leer el reclamo de un paquete (QR o código de barras) |
 
+Los tres visores comparten el mismo lector de cámara (`EscaneoBarras`), el mismo
+procesamiento de imagen, el zoom y el semáforo de foco/calidad sobre el marco de lectura.
+
 ## Cámara
 
 El diálogo **Configuración de cámara** (`#dialogo-config-camara`, en
@@ -65,17 +68,25 @@ flowchart TD
 
 ## Funcionamiento de los visores
 
-- **`#reader` y `#reader-pkg`**: usan `html5-qrcode` para el QR y un bucle de
-  `EscaneoBarras` sobre el mismo `<video>` para códigos de barras lineales. El primero que
-  lea entrega el texto al flujo existente; si el texto es un código corto o un código de
-  barras con timestamp, se envía como `code`; si es un token firmado, se envía como
-  `token`. La librería `html5-qrcode` no se descarga al entrar a la página: `porteria.js`
-  la pide al abrir la cámara y verifica su integridad con SRI.
-- **`#reader-guia`**: usa la cámara propia del visor con `EscaneoBarras` (Code128
-  propio) y `BarcodeDetector` para formatos que el navegador soporte, incluido QR. El
-  semáforo de foco rojo/amarillo/verde y el recuadro de lectura son los del visor de
-  guías; el estado se calcula sobre la imagen del marco (ver
-  [escaneo-barras.md](escaneo-barras.md)).
+Los tres visores usan `iniciarEscanerAmbos()` de `porteria.js`, que abre la cámara y
+opera el mismo lector `EscaneoBarras`:
+
+- **Cámara directa con QR nativo**: si `BarcodeDetector` expone `qr_code`, la cámara se
+  abre con `getUserMedia` directo (1920×1080 ideal, cámara guardada con respaldo
+  automático), se aplican los controles continuos de enfoque, exposición y balance de
+  blancos y el lector procesa la imagen del `<video>` para QR y códigos de barras. Es el
+  mismo camino para `#reader`, `#reader-guia` y `#reader-pkg`.
+- **Respaldo QR sin `BarcodeDetector`**: en `#reader` y `#reader-pkg`, `html5-qrcode`
+  es dueño de la cámara para el QR y el mismo bucle de `EscaneoBarras` procesa códigos de
+  barras y actualiza el semáforo sobre el `<video>`. `#reader-guia` conserva la cámara
+  directa sin descargar `html5-qrcode` y lee QR solo cuando el navegador trae
+  `BarcodeDetector`. La librería no se descarga al entrar a la página: `porteria.js` la
+  pide al abrir la cámara y verifica su integridad con SRI.
+- En los tres casos el primer lector que entrega texto lo pasa al flujo existente; si el
+  texto es un código corto o un código de barras con timestamp, se envía como `code`;
+  si es un token firmado, se envía como `token`. El semáforo rojo/amarillo/verde y el
+  recuadro de lectura se calculan sobre la imagen del marco y no esperan a que haya una
+  lectura (ver [escaneo-barras.md](escaneo-barras.md)).
 
 ## Arranque de cámara y respaldo
 
@@ -92,22 +103,31 @@ flowchart TD
   `{deviceId: {exact: id}, ...opciones}` si hay una cámara guardada; si no,
   `{facingMode: "environment", ...opciones}`.
 - `iniciarConCamaraSeleccionada(iniciar, opciones)`: envuelve `getUserMedia` para la
-  cámara propia de guías. Pide `width: {ideal: 1920}` y `height: {ideal: 1080}`.
+  cámara directa de los tres visores. Pide `width: {ideal: 1920}` y `height: {ideal: 1080}`.
 - `iniciarEscanerQrAltaResolucion(...)`: `Html5Qrcode` con `videoConstraints` que combinan
   la cámara elegida (o `facingMode: "environment"`) con la resolución ideal
-  `1920×1080`.
-- `iniciarEscanerAmbos(...)`: arranca `iniciarEscanerQrAltaResolucion` y enlaza el bucle
-  de `EscaneoBarras` sobre el mismo video; lo usan `#reader` y `#reader-pkg`. Antes de
-  arrancar espera la carga de `html5-qrcode` y, si `vie_restauracion_ia` está activa, la
-  de `restauracion_barras.js`.
+  `1920×1080`. Se usa como respaldo de QR en `#reader` y `#reader-pkg` cuando
+  `BarcodeDetector` no soporta `qr_code`.
+- `iniciarEscanerAmbos(...)`: punto de entrada de los tres visores. Si hay QR nativo
+  (o el visor no lo exige, como `#reader-guia`), abre la cámara directa, monta el
+  `<video>`, aplica `aplicarControlesCamaraDeVideo()` y el zoom, y enlaza
+  `crearBucleLectorBarras()`. Si no hay QR nativo y el visor lo exige, arranca
+  `iniciarEscanerQrAltaResolucion()` y enlaza el mismo bucle sobre ese video. Antes de
+  arrancar espera, si `vie_restauracion_ia` está activa, la carga de
+  `restauracion_barras.js`.
 - `crearBucleLectorBarras(video, opciones)`: temporizador de `150 ms` que crea el lector
-  sobre un `<video>` existente y expone `iniciar`, `pausar`, `reanudar` y `detener`.
+  sobre un `<video>` existente, entrega `alResultado` en cada vuelta, llama `alValor` y
+  `alError`, actualiza el semáforo del visor y expone `iniciar`, `pausar`, `reanudar` y
+  `detener`.
 - `crearDetectorCodigo(formatos)`: crea `BarcodeDetector` con los formatos soportados o
-  devuelve `null`.
+  devuelve `null`; los visores le pasan los formatos de barras y `qr_code`.
 - `aplicarControlesCamara(pista)`: si `getCapabilities()` expone `focusMode`,
   `exposureMode` o `whiteBalanceMode` con valor `continuous`, los aplica con
   `applyConstraints({advanced: [...]})`; si la pista no los expone o los rechaza, la
   cámara sigue funcionando igual.
+- `fijarIndicadorCamara()`, `ocultarIndicadorCamara()` y
+  `actualizarIndicadorCamaraResultado()`: pintan el semáforo rojo/amarillo/verde y el
+  marco en el `.camara-vista` de cada visor con los mismos textos.
 
 El módulo `restauracion_barras.js` tampoco se descarga al entrar a `/guarda` o
 `/guarda/paquetes`. Su URL versionada viaja en `data-modulo-restauracion` de
@@ -161,7 +181,10 @@ dispositivos. La lista de opciones se construye con `document.createElement` y
 - `app/templates/_configuracion_camara.html`: diálogo compartido de configuración.
 - `app/templates/guarda.html` y `app/templates/guarda_paquetes.html`: entrada de menú,
   diálogo, aviso de cámara, estado de restauración y carga de `escaneo_barras.js`.
-- `app/static/js/porteria.js`: diálogo, enumeración, persistencia y helpers de arranque.
+- `app/templates/_vista_camara.html`: macro compartido del visor con el semáforo y la
+  ayuda de foco; lo usan los tres visores.
+- `app/static/js/porteria.js`: diálogo, enumeración, persistencia, semáforo compartido y
+  helpers de arranque de cámara.
 - `app/static/js/guarda_ingresos.js` y `app/static/js/guarda_paquetes.js`: uso de los
   helpers en los tres visores.
 - `app/static/js/escaneo_barras.js`: lector Code128 propio, recorte del zoom y validación

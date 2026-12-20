@@ -86,15 +86,15 @@ inferior del video mientras la cámara está activa. Si la pista expone zoom nat
 botones aplican ese zoom hasta `10×` respecto del nivel base; si no —como en webcams de
 escritorio—, se activa el **zoom digital** con niveles `1×`, `1,5×`, `2×`, `3×`, `4×`,
 `5×`, `6×`, `7×`, `8×`, `9×` y `10×`. Al acercar se aplica un realce visible de contraste
-y brillo en la vista y, en el escáner de guías y en la lectura de documentos, el mismo
+y brillo en la vista y, en el lector de cámara y en la lectura de documentos, el mismo
 recorte central llega al decodificador. El zoom digital recorta y amplía el mismo
-encuadre que recibe el decodificador; en los visores de QR amplía la vista. El doble
-toque en el video —o doble clic con ratón— alterna entre el nivel base y el siguiente. Si
-un código de barras o un QR no queda bien enfocado o no se lee al primer intento, prueba
-distintos niveles de zoom y acerca o aleja el celular o la etiqueta; el zoom digital no
-añade resolución, así que un nivel alto puede pedir bajar el zoom o acercar el código. El
-límite de lectura depende de los píxeles que la cámara entregue al recorte; detalle y
-bitácora en [docs/zoom-camara.md](docs/zoom-camara.md) y
+encuadre que recibe el decodificador; en el respaldo QR con `html5-qrcode` solo amplía la
+vista. El doble toque en el video —o doble clic con ratón— alterna entre el nivel base y
+el siguiente. Si un código de barras o un QR no queda bien enfocado o no se lee al primer
+intento, prueba distintos niveles de zoom y acerca o aleja el celular o la etiqueta; el
+zoom digital no añade resolución, así que un nivel alto puede pedir bajar el zoom o
+acercar el código. El límite de lectura depende de los píxeles que la cámara entregue al
+recorte; detalle y bitácora en [docs/zoom-camara.md](docs/zoom-camara.md) y
 [docs/experimentos-zoom.md](docs/experimentos-zoom.md).
 
 **Configuración de cámara**: en `/guarda` y `/guarda/paquetes`, el menú flotante incluye
@@ -213,15 +213,18 @@ recupera perfiles de barras alineados, los pasa por una red entrenada con perfil
 Code128 sintéticos y reales y solo entrega un texto cuando se repite en dos cuadros
 distintos. Si esa restauración se desactiva en **Configuración de cámara**, no se
 descargan los modelos ni se ejecuta la red; el lector sigue usando Code128 y las pasadas
-de imagen. En el visor, un semáforo encima del marco indica el foco de la imagen antes
-de que el lector entregue la guía: rojo con «Apunta al código» cuando no reconoce un
-código en el marco, amarillo con «Sostén, acerca o aleja» cuando el código está a la vista pero
-aún se ve borroso o movido, y verde con «Mantén quieto» cuando las barras están enfocadas;
-el recuadro también cambia a amarillo discontinuo o verde. El semáforo mide la imagen
-del marco (transiciones horizontales de las barras y coherencia vertical), no depende de
-una lectura previa y exige dos vueltas consecutivas para cambiar de estado, salvo quedar
-sin código o sin contraste, que vuelve a rojo en la misma vuelta. Los visores
-de visitas y paquetes leen QR y códigos de barras.
+de imagen. En los tres visores de cámara (`/guarda` y `/guarda/paquetes`), un semáforo
+encima del marco indica el foco de la imagen antes de que el lector entregue el código:
+rojo con «Apunta al código» cuando no reconoce un código en el marco, amarillo con
+«Sostén, acerca o aleja» cuando el código está a la vista pero aún se ve borroso o movido,
+y verde con «Mantén quieto» cuando las barras están enfocadas; el recuadro también cambia
+a amarillo discontinuo o verde. El semáforo mide la imagen del marco (transiciones
+horizontales de las barras y coherencia vertical), no depende de una lectura previa y exige
+dos vueltas consecutivas para cambiar de estado, salvo quedar sin código o sin contraste,
+que vuelve a rojo en la misma vuelta. Los tres visores comparten el mismo lector,
+procesamiento de imagen, zoom y cámara directa cuando el navegador soporta QR con
+`BarcodeDetector`; los visores de pases y entregas (`#reader` y `#reader-pkg`) usan
+`html5-qrcode` como respaldo de QR. Todos leen QR y códigos de barras.
 Detalle en
 [docs/escaneo-barras.md](docs/escaneo-barras.md) y
 [docs/restauracion-barras.md](docs/restauracion-barras.md). El dataset versionado de
