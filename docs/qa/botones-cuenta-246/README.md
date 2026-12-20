@@ -55,8 +55,8 @@ Se midieron en las tres anchuras los grupos de botones consecutivos de `/login`,
 
 | Pantalla / grupo | Antes | Después |
 |---|---|---|
-| `/piscina`: «＋ Agregar niño del invitado» + «Entrada invitado» a 390 | Tocándose en vertical (0 px). | Dentro de `.row`: 9,6 px vertical; a 610/1100 quedan en fila con 9,6 px horizontal, igual que la fila hermana de niños (`.row button.small` neutraliza el margen derecho de la regla base). |
-| `/admin/historial` a 1100: acciones de un paquete en `td` | «Ver código» y «Asignar a residente» tocándose en vertical (0 px). | Separación vertical de 8 px en todas las acciones directas de la celda; misma separación a 390/610. |
+| `/piscina`: «＋ Agregar niño del invitado» + «Entrada invitado» a 390 | Tocándose en vertical (0 px). | Dentro de `.row`: 9,6 px vertical; a 610/1100 quedan en fila con 9,6 px horizontal, igual que la fila hermana de niños (`.row > button.small` neutraliza el margen derecho de la regla base). |
+| `/admin/historial` a 1100: acciones de un paquete en `td` | «Ver código» y «Asignar a residente» tocándose en vertical (0 px). | Separación vertical de 8 px solo en celdas con dos o más acciones directas consecutivas; las de una sola acción no cambian de altura y a 390/610 se conservan los márgenes táctiles. |
 | `/admin/cuentas` a 1100: `.acciones-cuenta-botones` | 2,4 px de separación vertical accidental por la línea de texto. | `gap` explícito de 4 px vertical y 8 px horizontal; en móvil se conserva la rejilla de dos columnas con `gap: 0.5rem`. |
 
 Tras el cambio, la auditoría de las 42 vistas reporta 0 grupos de botones

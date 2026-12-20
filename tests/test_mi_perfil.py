@@ -79,4 +79,8 @@ def test_acciones_2fa_separadas(client):
     assert '<div id="2fa-acciones" class="row">' in page
     css = open("app/static/style.css", encoding="utf-8").read()
     assert ".row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }" in css
-    assert "td > button.small,\ntd > a.small { margin-top: 0.25rem; margin-bottom: 0.25rem; }" in css
+    assert ".row > button.small,\n.row > a.small { margin-right: 0; }" in css
+    assert (
+        "td:has(> :is(button.small, a.small) + :is(button.small, a.small))\n"
+        "  > :is(button.small, a.small) {"
+    ) in css

@@ -415,21 +415,26 @@ a.small {
   text-decoration: underline;
 }
 /* La tabla conserva su densidad; la regla móvil sube estas acciones a 44 px.
-   Las acciones directas de una celda llevan margen vertical para no tocarse
-   cuando envuelven en escritorio; el móvil fija esos mismos márgenes. Las
-   acciones agrupadas en .acciones-cuenta-botones usan el gap de su contenedor. */
+   Solo las celdas con dos o más acciones directas consecutivas llevan margen
+   vertical para no tocarse al envolver en escritorio; el móvil conserva los
+   márgenes de td button.small. Las acciones agrupadas en
+   .acciones-cuenta-botones usan el gap de su contenedor. */
 td button.small,
 td a.small { min-height: 0; }
-td > button.small,
-td > a.small { margin-top: 0.25rem; margin-bottom: 0.25rem; }
+td:has(> :is(button.small, a.small) + :is(button.small, a.small))
+  > :is(button.small, a.small) {
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+}
 .acciones-cuenta-botones {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.5rem;
 }
-/* En escritorio el gap del flex es el único espacio: neutraliza el margen
-   derecho que button.small conserva fuera de las filas. */
+/* En escritorio (min-width: 701px) el gap del flex es el único espacio:
+   neutraliza el margen derecho de button.small. En móvil lo hace la rejilla
+   con su reset dentro de @media (max-width: 700px). */
 @media (min-width: 701px) {
   .acciones-cuenta-botones button.small { margin: 0; }
 }
@@ -441,8 +446,9 @@ button.small.danger { color: var(--error); }
 button.small.danger:hover { background: none; color: #a91e1e; }
 
 .row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
-.row button.small,
-.row a.small { margin-right: 0; }
+/* En una fila flex el gap separa los hijos: neutraliza el margen de .small. */
+.row > button.small,
+.row > a.small { margin-right: 0; }
 .row label { flex: 1 1 140px; min-width: 0; }
 /* Etiquetas de torre y apartamento (issue #245): dos columnas de igual ancho
    con el borde inferior de los inputs alineado aunque una etiqueta ocupe dos
