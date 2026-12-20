@@ -27,19 +27,20 @@ URL_CREDENTIALS_RE = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*://)[^\s/]*@")
 RAMA_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 MAX_INTENTOS_PUSH = 3
 MARCAS_RECHAZO_PUSH = ("[rejected]", "non-fast-forward", "fetch first", "failed to push some refs")
+ASKPASS_TOKEN_VAR = "VIE_WIKI_ASKPASS_TOKEN"
 
 
 def _sanitize(text: str, secreto: str | None = None) -> str:
     texto = URL_CREDENTIALS_RE.sub(r"\1***@", text)
     if secreto is None:
-        secreto = os.environ.get("VIE_WIKI_TOKEN")
+        secreto = os.environ.get("VIE_WIKI_TOKEN") or os.environ.get(ASKPASS_TOKEN_VAR)
     if secreto:
         texto = texto.replace(secreto, "***")
     return texto
 
 
 def _run(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> str:
-    secreto = (env or {}).get("VIE_WIKI_TOKEN")
+    secreto = (env or {}).get(ASKPASS_TOKEN_VAR) or (env or {}).get("VIE_WIKI_TOKEN")
     try:
         result = subprocess.run(
             cmd,
@@ -76,17 +77,26 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
     return limpio, usuario, clave
 
 
-def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
+def _entorno_base() -> dict[str, str]:
     entorno = dict(os.environ)
     entorno["GIT_TERMINAL_PROMPT"] = "0"
+    entorno.pop("VIE_WIKI_TOKEN", None)
+    entorno.pop(ASKPASS_TOKEN_VAR, None)
+    return entorno
+
+
+def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
+    entorno = _entorno_base()
     if not token:
         return entorno
-    askpass = tmp / "askpass.sh"
+    fd, ruta = tempfile.mkstemp(prefix="askpass-", suffix=".sh", dir=tmp)
+    os.close(fd)
+    askpass = Path(ruta)
     askpass.write_text(
         "#!/bin/sh\n"
         'case "$1" in\n'
         "  Username*) printf '%s\\n' \"$VIE_WIKI_USER\" ;;\n"
-        "  *) printf '%s\\n' \"$VIE_WIKI_TOKEN\" ;;\n"
+        f"  *) printf '%s\\n' \"${ASKPASS_TOKEN_VAR}\" ;;\n"
         "esac\n",
         encoding="utf-8",
     )
@@ -102,7 +112,7 @@ def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
         {
             "GIT_ASKPASS": str(askpass),
             "VIE_WIKI_USER": usuario,
-            "VIE_WIKI_TOKEN": token,
+            ASKPASS_TOKEN_VAR: token,
         }
     )
     return entorno
@@ -127,7 +137,7 @@ def _validar_rama(branch: str) -> None:
 
 
 def _verificar_rama_remota(remote: str, branch: str, env: dict[str, str] | None = None) -> None:
-    secreto = (env or {}).get("VIE_WIKI_TOKEN")
+    secreto = (env or {}).get(ASKPASS_TOKEN_VAR) or (env or {}).get("VIE_WIKI_TOKEN")
     try:
         refs = _run(["git", "ls-remote", "--heads", remote, f"refs/heads/{branch}"], env=env)
     except RuntimeError as exc:
@@ -148,21 +158,39 @@ def _es_rechazo_push(mensaje: str) -> bool:
 
 
 def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
-    nombres_origen = {archivo.name for archivo in files}
-    colisiones = sorted(
-        entry.name
-        for entry in clone.iterdir()
-        if entry.name != ".git" and entry.name in nombres_origen and entry.is_dir()
-    )
+    nombres_por_cf: dict[str, str] = {}
+    for archivo in files:
+        clave = archivo.name.casefold()
+        if clave in nombres_por_cf:
+            raise RuntimeError(
+                "docs/wiki contiene nombres que solo difieren en mayúsculas/minúsculas: "
+                f"{nombres_por_cf[clave]} y {archivo.name}"
+            )
+        nombres_por_cf[clave] = archivo.name
+
+    colisiones: list[str] = []
+    for entry in clone.iterdir():
+        if entry.name == ".git":
+            continue
+        clave = entry.name.casefold()
+        if clave not in nombres_por_cf:
+            continue
+        if entry.name != nombres_por_cf[clave]:
+            raise RuntimeError(
+                f"La wiki contiene '{entry.name}', que colisiona por mayúsculas/minúsculas con "
+                f"'{nombres_por_cf[clave]}' de docs/wiki."
+            )
+        if entry.is_dir():
+            colisiones.append(entry.name)
     if colisiones:
         raise RuntimeError(
             "La wiki contiene directorios con el mismo nombre que archivos de docs/wiki: "
-            + ", ".join(colisiones)
+            + ", ".join(sorted(colisiones))
         )
 
     eliminados: list[str] = []
     for entry in clone.iterdir():
-        if entry.name == ".git" or entry.name in nombres_origen:
+        if entry.name == ".git" or entry.name.casefold() in nombres_por_cf:
             continue
         if entry.is_dir():
             rutas = sorted(
@@ -215,21 +243,25 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
 
     with tempfile.TemporaryDirectory(prefix="vie-wiki-") as tmp:
         tmp_path = Path(tmp)
-        env_git = _entorno_git(tmp_path, usuario, token)
-        _verificar_rama_remota(remote_limpio, branch, env=env_git)
+        if os.name != "nt":
+            tmp_path.chmod(0o700)
+        env_base = _entorno_base()
+        env_remoto = _entorno_git(tmp_path, usuario, token)
+        _verificar_rama_remota(remote_limpio, branch, env=env_remoto)
         clone = tmp_path / "wiki"
         _run(
             ["git", "clone", "--quiet", "--branch", branch, "--single-branch", remote_limpio, str(clone)],
-            env=env_git,
+            env=env_remoto,
         )
-        _run(["git", "config", "core.autocrlf", "false"], cwd=clone, env=env_git)
+        _run(["git", "config", "core.autocrlf", "false"], cwd=clone, env=env_base)
+        base_remoto = _run(["git", "rev-parse", "HEAD"], cwd=clone, env=env_base)
 
         intentos = 1 if dry_run else MAX_INTENTOS_PUSH
         for intento in range(1, intentos + 1):
             eliminados = set(_aplicar_espejo(clone, files))
 
-            _run(["git", "add", "--all"], cwd=clone, env=env_git)
-            cambios = _run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=clone, env=env_git)
+            _run(["git", "add", "--all"], cwd=clone, env=env_base)
+            cambios = _run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=clone, env=env_base)
             if not cambios:
                 print("Wiki sin cambios.")
                 return False
@@ -257,22 +289,24 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                     mensaje_commit,
                 ],
                 cwd=clone,
-                env=env_git,
+                env=env_base,
             )
 
             try:
                 _run(
                     ["git", "push", "--quiet", "--no-verify", "origin", f"HEAD:{branch}"],
                     cwd=clone,
-                    env=env_git,
+                    env=env_remoto,
                 )
             except RuntimeError as exc:
                 if not _es_rechazo_push(str(exc)):
                     raise
                 if intento >= intentos:
+                    lista_eliminados = ", ".join(sorted(eliminados)) or "ninguna"
                     raise RuntimeError(
-                        f"El push de la wiki fue rechazado por fast-forward tras {intentos} intentos: "
-                        f"{_sanitize(str(exc), token)}"
+                        f"El push de la wiki fue rechazado por fast-forward tras {intentos} intentos; "
+                        f"eliminaciones de la última pasada: {lista_eliminados}. "
+                        f"Último rechazo: {_sanitize(str(exc), token)}"
                     ) from None
                 print(
                     f"Aviso: push de la wiki rechazado (intento {intento}/{intentos}); "
@@ -280,9 +314,28 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                     f"Detalle: {_sanitize(str(exc), token)}",
                     file=sys.stderr,
                 )
-                _verificar_rama_remota(remote_limpio, branch, env=env_git)
-                _run(["git", "fetch", "--quiet", "origin", branch], cwd=clone, env=env_git)
-                _run(["git", "reset", "--hard", "--quiet", "FETCH_HEAD"], cwd=clone, env=env_git)
+                try:
+                    _verificar_rama_remota(remote_limpio, branch, env=env_remoto)
+                    _run(["git", "fetch", "--quiet", "origin", branch], cwd=clone, env=env_remoto)
+                    cambios_remotos = _run(
+                        ["git", "diff", "--name-only", base_remoto, "FETCH_HEAD"],
+                        cwd=clone,
+                        env=env_base,
+                    )
+                    _run(["git", "reset", "--hard", "--quiet", "FETCH_HEAD"], cwd=clone, env=env_base)
+                    base_remoto = _run(["git", "rev-parse", "HEAD"], cwd=clone, env=env_base)
+                except RuntimeError as exc_reintento:
+                    raise RuntimeError(
+                        f"El push fue rechazado y no se pudo actualizar la rama '{branch}' para reintentar: "
+                        f"{_sanitize(str(exc_reintento), token)}. "
+                        f"Rechazo anterior: {_sanitize(str(exc), token)}"
+                    ) from None
+                if cambios_remotos:
+                    print(
+                        "Aviso: la wiki cambió durante la sincronización; rutas concurrentes: "
+                        + _sanitize(cambios_remotos.replace("\n", ", "), token),
+                        file=sys.stderr,
+                    )
                 continue
 
             print(f"Wiki actualizada: {len(files)} archivos en {branch}.")

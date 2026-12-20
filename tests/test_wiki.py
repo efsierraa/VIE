@@ -92,7 +92,9 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git" in workflow
     assert "x-access-token" not in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
-    assert "VIE_WIKI_BRANCH: ${{ github.event.inputs.wiki_branch || 'master' }}" in workflow
+    assert "VIE_WIKI_BRANCH: master" in workflow
+    assert "if: github.ref == 'refs/heads/main'" in workflow
+    assert "ref: main" in workflow
     assert "run: >-" in workflow
     run_block = workflow.split("run: >-", 1)[1].splitlines()[1:4]
     run_text = " ".join(line.strip() for line in run_block if line.strip())
@@ -130,6 +132,19 @@ def test_separa_credenciales_del_remoto():
     assert modulo._sin_credenciales("https://github.com/a@v2") == ("https://github.com/a@v2", None, None)
 
 
+def test_aplicar_espejo_rechaza_colision_por_mayusculas(tmp_path):
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    archivo = origen / "Home.md"
+    archivo.write_text("# VIE\n", encoding="utf-8")
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    (clone / "home.md").write_text("# Otro\n", encoding="utf-8")
+    modulo = _cargar_sync_wiki()
+    with pytest.raises(RuntimeError, match="mayúsculas"):
+        modulo._aplicar_espejo(clone, [archivo])
+
+
 def test_sync_wiki_rechaza_credenciales_en_url_y_token_distintos(tmp_path, monkeypatch):
     origen = tmp_path / "origen"
     origen.mkdir()
@@ -144,17 +159,22 @@ def test_entorno_git_conserva_config_por_entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.sshCommand")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "ssh")
+    monkeypatch.setenv("VIE_WIKI_TOKEN", "no-debe-heredarse")
     modulo = _cargar_sync_wiki()
     entorno = modulo._entorno_git(tmp_path, "usuario", "secreto")
     assert entorno["GIT_CONFIG_COUNT"] == "2"
     assert entorno["GIT_CONFIG_KEY_0"] == "core.sshCommand"
     assert entorno["GIT_CONFIG_KEY_1"] == "credential.helper"
     assert entorno["GIT_CONFIG_VALUE_1"] == ""
-    assert entorno["VIE_WIKI_TOKEN"] == "secreto"
-    assert "secreto" not in Path(entorno["GIT_ASKPASS"]).read_text(encoding="utf-8")
+    assert entorno["VIE_WIKI_ASKPASS_TOKEN"] == "secreto"
+    assert "VIE_WIKI_TOKEN" not in entorno
+    askpass = Path(entorno["GIT_ASKPASS"])
+    assert "secreto" not in askpass.read_text(encoding="utf-8")
+    assert "VIE_WIKI_ASKPASS_TOKEN" in askpass.read_text(encoding="utf-8")
     sin_token = modulo._entorno_git(tmp_path, "usuario", None)
     assert sin_token["GIT_TERMINAL_PROMPT"] == "0"
-    assert "VIE_WIKI_TOKEN" not in sin_token or sin_token["VIE_WIKI_TOKEN"] == os.environ.get("VIE_WIKI_TOKEN")
+    assert "VIE_WIKI_TOKEN" not in sin_token
+    assert "VIE_WIKI_ASKPASS_TOKEN" not in sin_token
 
 
 def _git(*args: str, cwd: Path | None = None) -> str:
