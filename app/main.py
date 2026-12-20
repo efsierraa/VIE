@@ -1109,6 +1109,7 @@ class EsperarEsquemaMiddleware:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _verificar_secreto()
+    limitador.avisar_configuracion_proxy()
     app.state.arranque_terminado = asyncio.Event()
     app.state.arranque_ok = False
     app.state.arranque_timeout = False

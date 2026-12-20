@@ -97,6 +97,30 @@ def test_limite_global_se_recupera_al_terminar_la_ventana(monkeypatch):
     assert cliente.get("/acerca").status_code == 200
 
 
+def test_rechazos_repetidos_no_congelan_la_recarga(monkeypatch):
+    reloj = [1000.0]
+    monkeypatch.setattr(limitador, "_ahora", lambda: reloj[0])
+    _activar_global(monkeypatch, maximo=1, ventana=60)
+    monkeypatch.setattr(limitador, "MODO_IP", "cf-connecting-ip")
+    monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
+    peticion = _request(cabeceras=[("cf-connecting-ip", "198.51.100.7")])
+    assert limitador.consumir_global(peticion) is None
+    for paso in range(1, 6):
+        reloj[0] = 1000.0 + paso * 10
+        espera = limitador.consumir_global(peticion)
+        assert espera is not None and espera >= 1
+    reloj[0] = 1061.0
+    assert limitador.consumir_global(peticion) is None
+
+
+def test_max_intentos_no_supera_el_tope_de_eventos(monkeypatch):
+    monkeypatch.setattr(limitador, "HABILITADO", True)
+    with pytest.raises(ValueError):
+        limitador.verificar_limite(
+            _request(), "x", limitador.MAX_EVENTOS_POR_CLAVE + 1, 60
+        )
+
+
 def test_limite_global_aisla_por_ip(monkeypatch):
     _activar_global(monkeypatch, maximo=2)
     cliente_a = TestClient(app, client=("198.51.100.10", 1234))

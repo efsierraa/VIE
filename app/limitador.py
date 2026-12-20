@@ -7,6 +7,7 @@ módulo no sustituye la protección volumétrica del borde (Render/Cloudflare).
 from __future__ import annotations
 
 import ipaddress
+import logging
 import os
 import posixpath
 import threading
@@ -62,10 +63,21 @@ _intentos: OrderedDict[str, deque[float]] = OrderedDict()
 _cubos: OrderedDict[str, list[float]] = OrderedDict()
 _lock = threading.Lock()
 _operaciones = 0
+_log = logging.getLogger("vie")
 
 
 def _ahora() -> float:
     return time.monotonic()
+
+
+def avisar_configuracion_proxy() -> None:
+    """Avisa si se acepta una cabecera de IP sin restringir el peer."""
+    if MODO_IP and not PROXIES_CONFIABLES and os.environ.get("RENDER", "").lower() != "true":
+        _log.warning(
+            "proxy_sin_redes_confiables cabecera=%s: se acepta de cualquier peer; "
+            "usalo solo detras del borde o define VIE_TRUSTED_PROXIES",
+            MODO_IP,
+        )
 
 
 def reiniciar() -> None:
@@ -99,6 +111,12 @@ def _peer(request: Request) -> str:
 
 
 def _peer_confiable(peer: str) -> bool:
+    """Indica si se acepta la cabecera de IP presentada por este peer.
+
+    Sin `VIE_TRUSTED_PROXIES` se confía en la frontera del despliegue (por
+    ejemplo, el proxy de Render); con redes configuradas solo se aceptan esos
+    peers. Esta es la única definición de la política de confianza.
+    """
     if not PROXIES_CONFIABLES:
         return True
     ip = _normalizar_ip(peer)
@@ -139,7 +157,7 @@ def ip_cliente(request: Request) -> str:
     peer = _peer(request)
     if not MODO_IP:
         return _normalizar_ip(peer) or "desconocida"
-    if PROXIES_CONFIABLES and not _peer_confiable(peer):
+    if not _peer_confiable(peer):
         return _normalizar_ip(peer) or "desconocida"
     ip = _ip_desde_cabecera(request)
     if ip:
@@ -174,10 +192,12 @@ def _limpiar_cubos(ahora: float) -> None:
         _cubos.clear()
         return
     capacidad = float(LIMITE_GLOBAL_MAX)
-    tasa = capacidad / float(max(1, LIMITE_GLOBAL_VENTANA))
+    ventana = float(max(1, LIMITE_GLOBAL_VENTANA))
+    tasa = capacidad / ventana
     for ip in list(_cubos):
         tokens, ultimo = _cubos[ip]
-        if tokens + (ahora - ultimo) * tasa >= capacidad:
+        inactivo = (ahora - ultimo) >= ventana
+        if inactivo or tokens + (ahora - ultimo) * tasa >= capacidad:
             del _cubos[ip]
 
 
@@ -199,6 +219,11 @@ def limpiar_expirados(ahora: float | None = None) -> None:
 
 def verificar_limite(request: Request, nombre: str, max_intentos: int, ventana_seg: int) -> None:
     """Lanza 429 con Retry-After si ya se superó el máximo de intentos."""
+    if max_intentos > MAX_EVENTOS_POR_CLAVE:
+        raise ValueError(
+            f"max_intentos ({max_intentos}) supera el tope de eventos por clave "
+            f"({MAX_EVENTOS_POR_CLAVE})"
+        )
     if not HABILITADO:
         return
     k = _clave(request, nombre)

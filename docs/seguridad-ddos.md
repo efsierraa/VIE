@@ -127,6 +127,16 @@ Reglas:
   proxies confiables que anexan su entrada. Una prueba pública de terceros en
   Render observó `forged, cliente, cloudflare` (dos saltos), pero Render no
   garantiza ese número; por eso el blueprint prefiere `cf-connecting-ip`.
+- Si `VIE_CLIENT_IP_HEADER` está definido sin `VIE_TRUSTED_PROXIES`, el arranque
+  registra `proxy_sin_redes_confiables` fuera de Render (cuando `RENDER` no es
+  `true`); en ese caso cualquier peer puede presentar la cabecera y solo debe
+  usarse detrás de un borde que la controle.
+- **Servicio existente en Render:** el `startCommand` se guarda en el dashboard
+  y no se actualiza solo al cambiar `render.yaml`. Antes de confiar en
+  `CF-Connecting-IP`, confirma que el Start Command efectivo incluye
+  `--no-proxy-headers` (o recrea el servicio desde el blueprint). Si conserva
+  el comando anterior, uvicorn seguirá reescribiendo `request.client.host` con
+  la primera entrada de `X-Forwarded-For` que Render anexa sin limpiar.
 - Los logs de `login_fallido` y `cambio_clave_fallado` usan la misma IP
   resuelta. Las pruebas eliminan el límite global y, con uvicorn por defecto,
   el middleware de proxy headers seguiría pudiendo reescribir
@@ -227,12 +237,12 @@ Resultados reales de esa ejecución:
 
 | Escenario | Solicitudes | Estados | p50 (ms) | p95 (ms) | Media (ms) | Tasa 429 | 429 con `Retry-After` |
 |---|---:|---|---:|---:|---:|---:|---:|
-| Base sin limitador | 500 | 200: 500 | 10.13 | 14.45 | 11.06 | 0 | 0 |
-| Global con cupo holgado (1 000 000) | 500 | 200: 500 | 9.83 | 12.66 | 9.98 | 0 | 0 |
-| Global limitado a 50 en 60 s | 500 | 200: 50; 429: 450 | 3.81 | 11.91 | 5.15 | 0.90 | 450 |
+| Base sin limitador | 500 | 200: 500 | 12.79 | 24.61 | 14.35 | 0 | 0 |
+| Global con cupo holgado (1 000 000) | 500 | 200: 500 | 12.55 | 18.43 | 13.08 | 0 | 0 |
+| Global limitado a 50 en 60 s | 500 | 200: 50; 429: 450 | 5.20 | 14.37 | 6.92 | 0.90 | 450 |
 
 Lectura: con cupo holgado el costo medido es del orden del ruido de la prueba
-en proceso (la media bajó de 11.06 a 9.98 ms); con límite de 50 pasaron 50
+en proceso (la media bajó de 14.35 a 13.08 ms); con límite de 50 pasaron 50
 respuestas `200` y las 450 restantes recibieron `429`, todas con `Retry-After`.
 La muestra no mide latencia de red ni la CPU limitada de Render.
 

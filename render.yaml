@@ -15,8 +15,10 @@ services:
       - key: VIE_COOKIE_SECURE
         value: "1"
       # Render recibe el trafico a traves de Cloudflare; CF-Connecting-IP no lo
-      # puede falsificar el cliente. --no-proxy-headers evita que uvicorn
-      # confie en el X-Forwarded-For que Render anexa sin limpiar.
+      # puede falsificar el cliente. Requiere --no-proxy-headers en el
+      # startCommand efectivo (este archivo o el dashboard de Render): si un
+      # servicio existente conserva el comando previo, uvicorn reescribe
+      # request.client.host con X-Forwarded-For y la IP seria falsificable.
       - key: VIE_CLIENT_IP_HEADER
         value: cf-connecting-ip
       - key: VIE_DATABASE_URL

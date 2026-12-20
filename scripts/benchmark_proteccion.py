@@ -81,23 +81,35 @@ async def _ejecutar(args) -> dict:
         for _ in range(3):
             await cliente.get(RUTA)
 
+    originales = (
+        limitador.HABILITADO,
+        limitador.LIMITE_GLOBAL_MAX,
+        limitador.LIMITE_GLOBAL_VENTANA,
+    )
     resultados = {}
+    try:
+        limitador.reiniciar()
+        limitador.HABILITADO = False
+        resultados["base_sin_limitador"] = await _correr(args.requests, args.concurrency)
 
-    limitador.reiniciar()
-    limitador.HABILITADO = False
-    resultados["base_sin_limitador"] = await _correr(args.requests, args.concurrency)
+        limitador.reiniciar()
+        limitador.HABILITADO = True
+        limitador.LIMITE_GLOBAL_MAX = 1_000_000
+        limitador.LIMITE_GLOBAL_VENTANA = 60
+        resultados["global_holgado"] = await _correr(args.requests, args.concurrency)
 
-    limitador.reiniciar()
-    limitador.HABILITADO = True
-    limitador.LIMITE_GLOBAL_MAX = 1_000_000
-    limitador.LIMITE_GLOBAL_VENTANA = 60
-    resultados["global_holgado"] = await _correr(args.requests, args.concurrency)
-
-    limitador.reiniciar()
-    limitador.HABILITADO = True
-    limitador.LIMITE_GLOBAL_MAX = args.limit
-    limitador.LIMITE_GLOBAL_VENTANA = args.window
-    resultados["global_limitado"] = await _correr(args.requests, args.concurrency)
+        limitador.reiniciar()
+        limitador.HABILITADO = True
+        limitador.LIMITE_GLOBAL_MAX = args.limit
+        limitador.LIMITE_GLOBAL_VENTANA = args.window
+        resultados["global_limitado"] = await _correr(args.requests, args.concurrency)
+    finally:
+        limitador.reiniciar()
+        (
+            limitador.HABILITADO,
+            limitador.LIMITE_GLOBAL_MAX,
+            limitador.LIMITE_GLOBAL_VENTANA,
+        ) = originales
 
     return {
         "parametros": {
