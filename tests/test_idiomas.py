@@ -239,6 +239,12 @@ def test_banderas_del_selector_son_assets_locales(client, bandera):
     assert "<svg" in r.text
 
 
+def test_banderas_cubren_todos_los_idiomas():
+    assert set(i18n.BANDERAS_IDIOMA) == set(i18n.IDIOMAS)
+    for ruta in i18n.BANDERAS_IDIOMA.values():
+        assert (RAIZ / "app" / ruta.lstrip("/")).is_file()
+
+
 def test_catalogo_no_conserva_claves_del_selector_anterior():
     datos = _catalogos()
     for idioma in i18n.IDIOMAS:

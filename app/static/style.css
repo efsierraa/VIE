@@ -86,14 +86,18 @@ body {
 /* Selector de idioma: dos opciones segmentadas con bandera local y sigla.
    El grupo blanco separa el control de la cabecera verde; el idioma activo se
    distingue por relleno oscuro y anillo interior blanco, no solo por color.
-   Cada botón conserva un objetivo táctil de 44×44 px y el foco visible ocupa
-   el padding y el hueco blanco de 3 px del grupo. */
-.selector-idioma { margin: 0; }
+   Cada botón conserva un objetivo táctil de 44×44 px y el foco visible de 2 px
+   queda rodeado de 1 px blanco: no toca el relleno activo ni los vecinos. */
+.selector-idioma {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
 .selector-idioma-grupo {
   display: inline-flex;
   align-items: stretch;
-  gap: 3px;
-  padding: 3px;
+  gap: 4px;
+  padding: 4px;
   border-radius: 999px;
   background: #fff;
 }

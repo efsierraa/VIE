@@ -20,10 +20,10 @@ Latinoamérica (LATAM), no la de España; `EN` usa la del Reino Unido.
 
 | Vista | Grupo (x, y · ancho×alto) | Botón ES | Botón EN | Banderas | scrollWidth / viewport |
 |---|---|---|---|---|---|
-| 390×844 | 12,8; 58,4 · 143,9×50 | 65,9×44 | 68,9×44 | 24×16 | 390 / 390 |
-| 610×844 | 12,8; 58,4 · 143,9×50 | 65,9×44 | 68,9×44 | 24×16 | 610 / 610 |
-| 1100×844 | 940,1; 11,2 · 143,9×50 | 65,9×44 | 68,9×44 | 24×16 | 1100 / 1100 |
-| 390×844 (`en`) | 12,8; 58,4 · 143,9×50 | 65,9×44 | 68,9×44 | 24×16 | 390 / 390 |
+| 390×844 | 12,8; 58,4 · 146,9×52 | 65,9×44 | 68,9×44 | 24×16 | 390 / 390 |
+| 610×844 | 12,8; 58,4 · 146,9×52 | 65,9×44 | 68,9×44 | 24×16 | 610 / 610 |
+| 1100×844 | 937,1; 11,2 · 146,9×52 | 65,9×44 | 68,9×44 | 24×16 | 1100 / 1100 |
+| 390×844 (`en`) | 12,8; 58,4 · 146,9×52 | 65,9×44 | 68,9×44 | 24×16 | 390 / 390 |
 
 No hay desbordamiento horizontal en ninguno de los tres anchos: `scrollWidth` coincide
 con el viewport. Los dos botones miden al menos 44×44 CSS px y las banderas cargan a
@@ -40,9 +40,9 @@ y el selector queda bajo la marca; en 1100 px queda alineado a la derecha.
 | Anillo de foco | `#1b5e20` sobre `#fff` | 7,87:1 |
 | Activo pulsado | `#fff` sobre `#2e7d32` | 5,16:1 |
 
-El anillo de foco (`outline-offset: 1px`) ocupa el padding blanco de 3 px del grupo y el
-hueco entre botones, sin salir sobre la cabecera verde y con 1 px de blanco entre el
-relleno activo y el anillo. El idioma activo combina fondo
+El anillo de foco (`outline-offset: 1px`) ocupa el padding blanco de 4 px del grupo: deja
+1 px de blanco entre el relleno y el anillo, 2 px de anillo y 1 px de blanco hasta el borde
+del grupo; el hueco de 4 px entre botones también evita tocar al vecino. El idioma activo combina fondo
 verde oscuro, texto blanco, anillo interior blanco de 2 px y `aria-pressed="true"`; no
 depende solo del color. Durante `:active` el botón activo pasa a `--verde` (`#2e7d32`) y
 el inactivo a `--verde-suave` para dar respuesta al clic.

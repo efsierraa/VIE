@@ -27,6 +27,8 @@ IDIOMAS = ("es", "en")
 IDIOMA_POR_DEFECTO = "es"
 COOKIE_IDIOMA = "vie_idioma"
 BANDERAS_IDIOMA = {"es": "/static/bandera-co.svg", "en": "/static/bandera-gb.svg"}
+if set(BANDERAS_IDIOMA) != set(IDIOMAS):
+    raise ValueError("BANDERAS_IDIOMA debe cubrir exactamente IDIOMAS")
 MAX_EDAD_COOKIE_IDIOMA = 60 * 60 * 24 * 365
 
 _DIRECTORIO = Path(__file__).with_name("i18n")
