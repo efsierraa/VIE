@@ -173,18 +173,39 @@ def _guardar_foto_documento(
         )
         .first()
     )
-    if fila is None:
-        fila = DocumentEvidencePhoto(
-            conjunto_id=conjunto_id,
-            entity_type=entity_type,
-            entity_uuid=entity_uuid,
+    def aplicar(destino: DocumentEvidencePhoto) -> None:
+        destino.image = foto_info[0]
+        destino.mime = foto_info[1]
+        destino.created_by_id = uploaded_by.id
+        destino.created_at = ahora
+        destino.expires_at = ahora + timedelta(days=DIAS_FOTO_DOCUMENTO)
+
+    if fila is not None:
+        aplicar(fila)
+        return
+    fila = DocumentEvidencePhoto(
+        conjunto_id=conjunto_id,
+        entity_type=entity_type,
+        entity_uuid=entity_uuid,
+    )
+    aplicar(fila)
+    try:
+        with db.begin_nested():
+            db.add(fila)
+            db.flush()
+    except IntegrityError:
+        existente = (
+            db.query(DocumentEvidencePhoto)
+            .filter(
+                DocumentEvidencePhoto.conjunto_id == conjunto_id,
+                DocumentEvidencePhoto.entity_type == entity_type,
+                DocumentEvidencePhoto.entity_uuid == entity_uuid,
+            )
+            .first()
         )
-        db.add(fila)
-    fila.image = foto_info[0]
-    fila.mime = foto_info[1]
-    fila.created_by_id = uploaded_by.id
-    fila.created_at = ahora
-    fila.expires_at = ahora + timedelta(days=DIAS_FOTO_DOCUMENTO)
+        if existente is None:
+            raise
+        aplicar(existente)
 
 
 def _eliminar_foto_documento(
@@ -2148,7 +2169,7 @@ def _respuesta_foto_documento(
         )
         .first()
     )
-    if fila is None or (fila.expires_at and fila.expires_at <= utcnow()):
+    if fila is None or fila.expires_at <= utcnow():
         raise HTTPException(404, "Foto de soporte no disponible")
     try:
         jpeg = descifrar_foto_documento(fila.image)
@@ -2908,8 +2929,8 @@ def entregar_paquete(
             else:
                 if data is not None:
                     try:
-                        tipo_previo = normalizar_tipo(data.tipo_documento)
-                        normalizar_numero(tipo_previo, data.cedula)
+                        tipo_valido = normalizar_tipo(data.tipo_documento)
+                        normalizar_numero(tipo_valido, data.cedula)
                     except DocumentoInvalido as exc:
                         raise HTTPException(400, str(exc))
                 if (

@@ -178,7 +178,7 @@
     const metodo = btn.dataset.metodo || "";
     const contexto = normalizarTexto(btn.dataset.contexto, 300);
     const detallesPegado = dialogo.querySelector(".verificar-texto");
-    if (detallesPegado) detallesPegado.open = Boolean(metodo && metodo !== "manual");
+    if (detallesPegado) detallesPegado.open = Boolean(metodo && metodo !== "manual" && metodo !== "foto");
     resumen.textContent = (contexto ? contexto + ". " : "") +
       "Evidencia de la entrega: " + documento +
       (metodo ? " · " + (ETIQUETAS_METODO[metodo] || metodo) : "") +
