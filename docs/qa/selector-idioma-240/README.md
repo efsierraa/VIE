@@ -3,7 +3,7 @@
 Capturas y medidas del selector segmentado de `app/templates/base.html` en Chrome
 159.0.8154.113 headless sobre `GET /login` local (Python 3.15, FastAPI/uvicorn, SQLite).
 Las capturas y `medidas.json` se generaron con Chrome DevTools Protocol; `medidas.json`
-conserva las medidas completas, con metadatos de fecha, commit (`5927b489ac`), rama,
+conserva las medidas completas, con metadatos de fecha, commit (`32d1c18`), rama,
 navegador, herramienta y página, y claves en minúsculas con guion bajo. Las ventanas se
 agrupan por resolución e idioma (`ventanas.<resolucion>.<idioma>`); el hover del botón
 inactivo se anida en `ventanas.390x844.es.hover_inactivo`, el escenario sin JavaScript en
