@@ -928,6 +928,8 @@ def test_paginas_de_porteria_usan_el_mismo_semaforo_de_foco(client):
     for page in (paquetes, guarda):
         assert 'id="vista-camara-reader"' in page or 'id="vista-camara-guia"' in page
         assert 'data-vista-camara' in page
+        assert 'data-indicador-camara' in page
+        assert 'data-indicador-texto' in page
         assert 'class="camara-indicador hidden"' in page
         assert 'role="status"' in page
         assert "El indicador empieza en rojo" in page

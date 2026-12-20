@@ -172,17 +172,23 @@ function vaciarVisorGuia() {
 }
 
 function detenerCamaraGuia() {
+  const escaner = escanerGuia;
+  if (!escaner && !guiaIniciando) {
+    escanerGuia = null;
+    limpiarControlesGuia();
+    restaurarAyudaGuia();
+    return;
+  }
   ocultarZoomCamara("#reader-guia");
   ocultarAvisoCamara();
   ocultarIndicadorCamara("#reader-guia");
-  const escaner = escanerGuia;
   escanerGuia = null;
   limpiarControlesGuia();
   if (escaner) {
-    const cierre = cerrarEscaner(escaner, {btnDetener: "#btn-detener-camara-guia", btnAbrir: "#btn-cam-guia", contenedor: "#reader-guia"})
+    const cadena = cierreGuiaPendiente
+      .then(() => cerrarEscaner(escaner, {btnDetener: "#btn-detener-camara-guia", btnAbrir: "#btn-cam-guia", contenedor: "#reader-guia"}))
       .catch(err => console.error("cerrar escáner de guía:", err))
       .finally(() => { if (!escanerGuia) vaciarVisorGuia(); });
-    const cadena = cierreGuiaPendiente.then(() => cierre, () => cierre);
     cierreGuiaPendiente = cadena;
     cadena.finally(() => {
       if (cierreGuiaPendiente === cadena) cierreGuiaPendiente = Promise.resolve();
@@ -432,7 +438,9 @@ async function iniciarCamaraGuia() {
       mostrarAvisoGuia("La cámara requiere HTTPS o localhost. Digita el número de guía.");
       return;
     }
-    if (typeof iniciarEscanerAmbos !== "function" || typeof crearManejadorErroresEscaneo !== "function") {
+    if (typeof iniciarEscanerAmbos !== "function"
+      || typeof crearManejadorErroresEscaneo !== "function"
+      || typeof TEXTO_ERROR_ESCANEO_GUIA !== "string") {
       limpiarControlesGuia();
       mostrarAvisoGuia("No se pudo cargar el lector de cámara. Recarga la página e inténtalo de nuevo.");
       return;
@@ -870,6 +878,7 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       try {
         await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
       } catch (cerrarErr) { console.error("cerrar escáner:", cerrarErr); }
+      box.innerHTML = '<p class="alert error">No se pudo iniciar la cámara. Digita el código del paquete.</p>';
       return;
     }
     if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);

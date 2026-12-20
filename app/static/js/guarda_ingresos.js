@@ -124,7 +124,9 @@ document.getElementById("token-form").addEventListener("submit", async e => {
 
 document.getElementById("btn-cam").addEventListener("click", async () => {
   if (scanner) return;
-  if (typeof iniciarEscanerAmbos !== "function" || typeof crearManejadorErroresEscaneo !== "function") {
+  if (typeof iniciarEscanerAmbos !== "function"
+    || typeof crearManejadorErroresEscaneo !== "function"
+    || typeof TEXTO_ERROR_ESCANEO_MANUAL !== "string") {
     show('<p class="alert error">No se pudo cargar el lector de cámara. Recarga la página e inténtalo de nuevo.</p>');
     return;
   }
@@ -206,6 +208,7 @@ document.getElementById("btn-cam").addEventListener("click", async () => {
       try {
         await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara", btnAbrir: "#btn-cam", contenedor: "#reader"});
       } catch (cerrarErr) { console.error("cerrar escáner:", cerrarErr); }
+      show('<p class="alert error">No se pudo iniciar la cámara. Usa el código pegado o la entrada manual.</p>');
       return;
     }
     if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);

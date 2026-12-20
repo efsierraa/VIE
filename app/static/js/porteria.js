@@ -408,20 +408,20 @@ let promesaSoporteQrNativo = null;
 
 // Cachea la consulta de la sesión. La ausencia de BarcodeDetector también se
 // cachea: un polyfill cargado más tarde no cambia el soporte del navegador
-// durante esta sesión.
+// durante esta sesión. Un fallo de la API libera la caché para reintentar.
 function soportaQrNativo() {
   if (!promesaSoporteQrNativo) {
-    promesaSoporteQrNativo = (async () => {
+    let intento;
+    intento = (async () => {
       if (typeof BarcodeDetector !== "function") return false;
-      try {
-        const formatos = await BarcodeDetector.getSupportedFormats();
-        return Array.isArray(formatos) && formatos.includes("qr_code");
-      } catch (err) {
-        console.error("formatos de BarcodeDetector:", err);
-        promesaSoporteQrNativo = null;
-        return false;
-      }
-    })();
+      const formatos = await BarcodeDetector.getSupportedFormats();
+      return Array.isArray(formatos) && formatos.includes("qr_code");
+    })().catch((err) => {
+      console.error("formatos de BarcodeDetector:", err);
+      if (promesaSoporteQrNativo === intento) promesaSoporteQrNativo = null;
+      return false;
+    });
+    promesaSoporteQrNativo = intento;
   }
   return promesaSoporteQrNativo;
 }
@@ -515,11 +515,9 @@ function crearManejadorErroresEscaneo({
 } = {}) {
   let erroresConsecutivos = 0;
   let errorResultadoMostrado = false;
-  let limiteAlcanzado = false;
   return {
     alResultado(resultado) {
       erroresConsecutivos = 0;
-      limiteAlcanzado = false;
       if (resultado && resultado.error) {
         if (!errorResultadoMostrado) {
           errorResultadoMostrado = true;
@@ -533,8 +531,7 @@ function crearManejadorErroresEscaneo({
     alError(err) {
       console.error("escaneo de " + etiqueta + ":", err);
       erroresConsecutivos += 1;
-      if (erroresConsecutivos >= maxErrores && !limiteAlcanzado) {
-        limiteAlcanzado = true;
+      if (erroresConsecutivos >= maxErrores) {
         erroresConsecutivos = 0;
         errorResultadoMostrado = false;
         if (alSuperarLimite) alSuperarLimite(err);
@@ -889,7 +886,7 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
       pausaPendiente = false;
       if (qr && typeof qr.resume === "function") await qr.resume();
       if (bucle) bucle.reanudar();
-      if (!detenido) fijarIndicadorCamara(visor, "rojo");
+      if (bucle && !detenido) fijarIndicadorCamara(visor, "rojo");
     },
     async stop() {
       if (detenido) return;
