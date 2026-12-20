@@ -7,7 +7,9 @@ conserva las medidas completas, con metadatos de fecha, commit (`5927b489ac`), r
 navegador, herramienta y página, y claves en minúsculas con guion bajo. Las ventanas se
 agrupan por resolución e idioma (`ventanas.<resolucion>.<idioma>`); el hover del botón
 inactivo se anida en `ventanas.390x844.es.hover_inactivo`, el escenario sin JavaScript en
-`escenario_sin_js.botones` y el recorrido de foco en `foco_teclado`.
+`escenario_sin_js.botones` y el recorrido de foco en `foco_teclado`. El hover se midió una
+sola vez en 390×844 en español como muestra representativa: sus colores no dependen del
+ancho de ventana ni del idioma.
 
 ## Capturas
 
