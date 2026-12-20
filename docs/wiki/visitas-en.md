@@ -77,4 +77,6 @@ In `/admin/historial` → **Entries**, administration filters by date, status, t
 - Edit manual entries with the same identity rules; edit control records what changed, who changed it, and when.
 - View the readable visitor role in tables and Excel.
 
+Visit forms, passes, filters, and exports use the configured tower and apartment labels. If the building does not use towers, forms hide the tower field and new visits are recorded with apartment only; historical visits keep and show their tower when present. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+
 Technical details for development: [`docs/roles-visitante-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante-en.md), [`docs/codigos-generados-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados-en.md), and [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md).

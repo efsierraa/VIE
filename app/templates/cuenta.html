@@ -14,7 +14,7 @@
   <p class="hint">{{ t('cuenta.sin_conjunto') }}</p>
   {% endif %}
   {% if user.role == "residente" %}
-  <p class="hint">{{ t('cuenta.residencia') }} <strong>T{{ user.tower }} · {{ user.apartment }}</strong></p>
+  <p class="hint">{{ t('cuenta.residencia') }} <strong>{{ texto_destino(user, user.tower, user.apartment) or "—" }}</strong></p>
   <p class="hint">{{ t('cuenta.residencia_admin') }}</p>
   {% else %}
   <p class="hint">{{ t('cuenta.nombres_admin') }}</p>

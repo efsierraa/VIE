@@ -1,20 +1,48 @@
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-
 // Los avisos de alta, borrado y CSV se pintan al cargar sin mover el scroll:
-// el destino ya lleva la vista a la fila o a la sección de cuentas.
+// el destino ya lleva la vista a la fila o a la sección de cuentas. En la
+// configuración del conjunto no hay fila destino: el aviso queda al final de
+// la tarjeta y se lleva la vista a él.
 function recordarDestinoCuenta(usuario) {
   recordarDestino(selectorFilaUsuario(usuario) || "#cuentas", "#cuentas");
 }
 
 function mostrarAvisoPendiente() {
-  const aviso = document.getElementById("cuentas-aviso");
-  if (!aviso) return;
   const texto = consumirAviso();
   if (!texto) return;
+  const enConfiguracion = Boolean(document.getElementById("configuracion-conjunto"));
+  const idsAviso = enConfiguracion
+    ? ["configuracion-aviso", "cuentas-aviso"]
+    : ["cuentas-aviso", "configuracion-aviso"];
+  const aviso = idsAviso.map(id => document.getElementById(id)).find(Boolean) || null;
+  if (!aviso) {
+    console.warn("aviso_pendiente_sin_contenedor", texto);
+    const contenedor = document.querySelector("main") || document.body;
+    if (contenedor) {
+      let nodo = document.getElementById("aviso-pendiente");
+      if (!nodo) {
+        nodo = document.createElement("p");
+        nodo.id = "aviso-pendiente";
+        nodo.className = "alert ok";
+        nodo.setAttribute("role", "status");
+        nodo.setAttribute("aria-live", "polite");
+        contenedor.prepend(nodo);
+      }
+      nodo.textContent = texto;
+      nodo.hidden = false;
+    }
+    return;
+  }
+  if (enConfiguracion) {
+    avisarEnPagina(aviso.id, texto);
+    return;
+  }
+  aviso.classList.remove("error");
+  aviso.classList.add("ok");
   aviso.hidden = false;
   aviso.textContent = texto;
 }
-window.addEventListener("load", mostrarAvisoPendiente);
+if (document.readyState === "complete") mostrarAvisoPendiente();
+else window.addEventListener("load", mostrarAvisoPendiente);
 
 const form = document.getElementById("user-form");
 const roleSelect = document.getElementById("role-select");
@@ -120,21 +148,21 @@ if (editCuentaCard && editCuentaForm) {
     document.getElementById("edit-c-apellidos").value = btn.dataset.apellidos || "";
     document.getElementById("edit-c-cel").value = btn.dataset.cel || "";
     document.getElementById("edit-c-email").value = btn.dataset.email || "";
-    document.getElementById("edit-c-torre").value = btn.dataset.torre || "";
+    asignarCampo("edit-c-torre", btn.dataset.torre || "");
     document.getElementById("edit-c-apto").value = btn.dataset.apto || "";
     editCuentaCard.classList.remove("hidden");
     editCuentaCard.scrollIntoView({behavior: "smooth"});
   }));
   editCuentaForm.addEventListener("submit", async e => {
     e.preventDefault();
-    const r = await fetch("/api/users/" + editCuentaForm.dataset.id + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
+    const datos = conTorreConfigurada({
       nombres: document.getElementById("edit-c-nombres").value.trim(),
       apellidos: document.getElementById("edit-c-apellidos").value.trim(),
       celular: document.getElementById("edit-c-cel").value,
       email: document.getElementById("edit-c-email").value,
-      tower: document.getElementById("edit-c-torre").value,
       apartment: document.getElementById("edit-c-apto").value,
-    })});
+    }, "edit-c-torre");
+    const r = await fetch("/api/users/" + editCuentaForm.dataset.id + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(datos)});
     const j = await leerJson(r);
     if (r.ok && j.ok) {
       recordarDestinoCuenta(editCuentaForm.dataset.usuario);
@@ -261,3 +289,72 @@ function configurarToggleCanal(input, url, nombre) {
 
 configurarToggleCanal(document.getElementById("whatsapp-toggle"), "/api/admin/whatsapp", "WhatsApp");
 configurarToggleCanal(document.getElementById("email-toggle"), "/api/admin/email", window.t("js.admin.correo_canal"));
+
+// Configuración de torre y etiquetas del conjunto (dashboard de administración).
+const configuracionForm = document.getElementById("configuracion-form");
+if (configuracionForm) {
+  let configuracionEnviando = false;
+  // Mantener en sincronía con ETIQUETA_UBICACION_RE de app/configuracion_conjunto.py
+  // y con el pattern de admin.html.
+  const patronEtiqueta = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
+  configuracionForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (configuracionEnviando) return;
+    configuracionEnviando = true;
+    let boton = null;
+    let bloqueado = false;
+    try {
+      ocultarAviso("configuracion-aviso");
+      const toggle = document.getElementById("usa-torre-toggle");
+      if (!toggle) {
+        mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.torre_no_encontrada"));
+        return;
+      }
+      const usaTorre = toggle.checked;
+      const etiquetaTorre = valorCampo("config-etiqueta-torre").trim().replace(/\s+/g, " ");
+      const etiquetaApartamento = valorCampo("config-etiqueta-apartamento").trim().replace(/\s+/g, " ");
+      if (!etiquetaTorre || !etiquetaApartamento) {
+        mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.etiquetas_obligatorias"));
+        return;
+      }
+      if (etiquetaTorre.length > 40 || etiquetaApartamento.length > 40) {
+        mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.etiquetas_largas"));
+        return;
+      }
+      if (!patronEtiqueta.test(etiquetaTorre) || !patronEtiqueta.test(etiquetaApartamento)) {
+        mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.etiquetas_caracteres"));
+        return;
+      }
+      boton = configuracionForm.querySelector("button[type=submit]");
+      bloquearBoton(boton);
+      bloqueado = true;
+      const r = await fetch("/api/admin/configuracion", {
+        method: "PATCH",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          usa_torre: usaTorre,
+          etiqueta_torre: etiquetaTorre,
+          etiqueta_apartamento: etiquetaApartamento,
+        }),
+      });
+      const j = await leerJson(r);
+      if (r.ok && j.ok) {
+        recordarDestino("#configuracion-conjunto");
+        recordarAviso(window.t("js.config.guardada"));
+        location.reload();
+      } else {
+        const detalle = typeof j.detail === "string" ? j.detail.trim() : "";
+        const mensajeError = detalle || (r.ok
+          ? window.t("js.config.sin_confirmar")
+          : window.t("js.config.error_guardar"));
+        mostrarErrorEnPagina("configuracion-aviso", mensajeError);
+      }
+    } catch (error) {
+      console.error("guardar configuración del conjunto:", error);
+      mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.error_guardar") + " " + AVISO_SIN_CONEXION);
+    } finally {
+      configuracionEnviando = false;
+      if (bloqueado) liberarBoton(boton);
+    }
+  });
+}

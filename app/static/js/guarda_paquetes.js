@@ -531,7 +531,10 @@ pkgInput.addEventListener("input", () => {
     if (!r.ok) return;
     const j = await r.json();
     pkgResultados.innerHTML = j.residentes.length
-      ? j.residentes.map(r => '<button type="button" class="small" data-id="' + r.id + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc("T" + (r.tower || "?") + " · " + (r.apartment || "?")) + '">' + esc(r.nombre) + " (" + esc(r.username) + ") · T" + esc(r.tower || "?") + " · " + esc(r.apartment || "?") + "</button>").join("")
+      ? j.residentes.map(r => {
+        const destino = textoDestino(r.tower, r.apartment, {conEtiquetas: true}) || "—";
+        return '<button type="button" class="small" data-id="' + esc(r.id) + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc(destino) + '">' + esc(r.nombre) + " (" + esc(r.username) + ") · " + esc(destino) + "</button>";
+      }).join("")
       : '<p class="hint">' + esc(window.t("js.paquetes.sin_resultados")) + '</p>';
   }, 300);
 });
@@ -548,29 +551,36 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
   e.preventDefault();
   const okBox = document.getElementById("pkg-registro-ok");
   if (pkgEsTercero.checked) {
+    const cfg = configuracionConjunto();
     const nombres = document.getElementById("pkg-tercero-nombres").value.trim();
     const apellidos = document.getElementById("pkg-tercero-apellidos").value.trim();
     const celular = document.getElementById("pkg-tercero-celular").value.trim();
-    const torre = document.getElementById("pkg-tercero-torre").value.trim().toUpperCase();
-    const apto = document.getElementById("pkg-tercero-apto").value.trim();
+    const torre = valorCampo("pkg-tercero-torre").trim().toUpperCase();
+    const apto = valorCampo("pkg-tercero-apto").trim();
     if (!nombres || !apellidos) { alert(window.t("js.paquetes.digita_nombres_destinatario")); return; }
-    if (!torre || !apto) { alert(window.t("js.paquetes.torre_apto_etiqueta")); return; }
+    if (!apto || (cfg.usaTorre && !torre)) {
+      alert(window.t("js.paquetes.campos_obligatorios_etiqueta", {campos: camposUbicacion(cfg, true)}));
+      return;
+    }
     if (!celular) { alert(window.t("js.paquetes.celular_obligatorio")); return; }
     if (!pkgFotoB64) { alert(window.t("js.paquetes.toma_foto")); return; }
-    const r = await fetch("/api/packages/manual", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
+    const datosPaquete = conTorreConfigurada({
       nombres,
       apellidos,
-      tower: document.getElementById("pkg-tercero-torre").value.trim(), apartment: document.getElementById("pkg-tercero-apto").value.trim(),
+      apartment: apto,
       celular,
       description: document.getElementById("pkg-desc").value,
       numero_guia: normalizarGuia(pkgGuia.value),
       photo_b64: pkgFotoB64,
-    })});
-    const j = await r.json();
+    }, "pkg-tercero-torre");
+    const r = await fetch("/api/packages/manual", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(datosPaquete)});
+    const j = await leerJson(r);
     if (r.ok && j.ok) {
-      okBox.innerHTML = '<p class="alert ok">' + esc(window.t("js.paquetes.registrado_para")) + ' <strong>' + esc(j.package.nombre_tercero) + '</strong> · T' + esc(j.package.tower) + ' · ' + esc(j.package.apartment) + '. ' + esc(window.t("js.paquetes.registrado_tercero_resto")) + '</p>';
+      const destino = textoDestino(j.package.tower, j.package.apartment, {conEtiquetas: true});
+      okBox.innerHTML = '<p class="alert ok">' + esc(window.t("js.paquetes.registrado_para")) + ' <strong>' + esc(j.package.nombre_tercero) + '</strong>' + (destino ? ' · ' + esc(destino) : '') + '. ' + esc(window.t("js.paquetes.registrado_tercero_resto")) + '</p>';
       const texto = window.t("js.historial.paquete_texto_titulo") +
         window.t("js.historial.paquete_texto_destinatario") + j.package.nombre_tercero + "\n" +
+        (destino ? destino + "\n" : "") +
         window.t("js.historial.paquete_texto_codigo") + j.package.short_code + "\n" +
         TEXTO_RECLAMO_DOCUMENTO;
       const btnWa = '<button type="button" class="button" id="btn-wa-tercero">' + esc(window.t("comun.enviar_whatsapp")) + '</button>';
@@ -914,9 +924,7 @@ function crearResultadoTercero(p, resultados) {
   btn.className = "tercero-resultado";
   const codigo = p.short_code || window.t("js.paquetes.sin_codigo");
   const nombre = p.nombre_tercero || window.t("js.paquetes.sin_nombre");
-  const destino = p.tower || p.apartment
-    ? window.t("comun.torre") + " " + (p.tower || "?") + " · " + window.t("comun.apartamento") + " " + (p.apartment || "?")
-    : "";
+  const destino = textoDestino(p.tower, p.apartment, {conEtiquetas: true});
   btn.setAttribute(
     "aria-label",
     window.t("js.paquetes.abrir_paquete_aria", {codigo, nombre, destino: destino ? ", " + destino : ""})
@@ -1031,7 +1039,7 @@ if (editPkgCard && editPkgForm) {
     document.getElementById("edit-p-apellidos").value = btn.dataset.apellidos || "";
     document.getElementById("edit-p-cel").value = btn.dataset.cel || "";
     document.getElementById("edit-p-guia").value = btn.dataset.guia || "";
-    document.getElementById("edit-p-torre").value = btn.dataset.torre || "";
+    asignarCampo("edit-p-torre", btn.dataset.torre || "");
     document.getElementById("edit-p-apto").value = btn.dataset.apto || "";
     document.getElementById("edit-p-desc").value = btn.dataset.desc || "";
     editPkgCard.classList.remove("hidden");
@@ -1042,22 +1050,25 @@ if (editPkgCard && editPkgForm) {
     const celular = document.getElementById("edit-p-cel").value.trim();
     if (!celular) { alert(window.t("js.paquetes.celular_obligatorio")); return; }
     try {
-      const r = await fetch("/api/packages/" + editPkgForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
+      const datos = conTorreConfigurada({
         nombres: document.getElementById("edit-p-nombres").value.trim(),
         apellidos: document.getElementById("edit-p-apellidos").value.trim(),
         celular,
-        tower: document.getElementById("edit-p-torre").value,
         apartment: document.getElementById("edit-p-apto").value,
         numero_guia: document.getElementById("edit-p-guia").value,
         description: document.getElementById("edit-p-desc").value,
-      })});
-      const j = await r.json().catch(() => ({}));
+      }, "edit-p-torre");
+      const r = await fetch("/api/packages/" + editPkgForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(datos)});
+      const j = await leerJson(r);
       if (r.ok && j.ok) {
         const uuid = editPkgForm.dataset.uuid;
         if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete", uuid), "#pendientes");
         prepararPaginaPaquetes(false);
         location.reload();
-      } else alert(j.detail || window.t("js.paquetes.error_editar_paquete"));
+      } else {
+        const detalle = typeof j.detail === "string" ? j.detail.trim() : "";
+        alert(detalle || window.t("js.paquetes.error_editar_paquete"));
+      }
     } catch (error) {
       console.error("editar paquete:", error);
       alert(window.t("js.paquetes.error_conexion_editar_paquete"));

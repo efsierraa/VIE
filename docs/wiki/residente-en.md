@@ -35,3 +35,7 @@ Administration decides the format of your codes: if you are not administration, 
 ## Support
 
 Any authenticated account can open `/soporte` and send a report with screenshots or a short video. See [Support](soporte-en).
+
+## Configurable tower and labels
+
+Administration defines the labels for your residence, passes, and destinations in `/admin`. If the building does not use towers, your residence requires apartment only and forms hide the tower; if your account keeps a historical tower, views and passes keep showing it. The destination format in passes uses the configured labels. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).

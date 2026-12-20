@@ -33,3 +33,7 @@ El flujo completo, los estados y los métodos de entrega están en [Paquetes](pa
 - En **Mi perfil** (`/cuenta`) están tus datos, contactos, cambio de clave y verificación en dos pasos (opcional para guarda).
 - El formato de los códigos generados lo elige solo administración; el guarda ve siempre el formato efectivo y puede escanear cualquiera de los dos.
 - Para reportar un error de la app usa [Soporte](soporte). Si la app falla, el procedimiento de respaldo es registrar a mano o volver a llamar y anotar.
+
+## Configuración de torre y etiquetas
+
+Los formularios y tablas de portería usan las etiquetas configuradas por administración para torre y apartamento. Si el conjunto no usa torre, el campo de torre no aparece en los formularios ni en los filtros; los registros históricos que conservan torre la siguen mostrando en tablas, pases y resultados. Al escribir un destino o buscar un residente, usa la etiqueta configurada. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).

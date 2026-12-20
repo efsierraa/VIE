@@ -67,4 +67,8 @@ La exportación a Excel agrega una hoja **Piscina** con las mismas columnas y «
 
 El rol `piscina` se crea desde **Administración → Cuentas** o por CSV. No habita una unidad, así que se crea **sin torre ni apartamento**; solo los residentes requieren esos campos. Si administrativamente también atiende portería, su cuenta de guarda es un rol aparte. Ver [Cuentas](cuentas).
 
+## Torre y etiquetas configurables
+
+La administración decide en `/admin` si el conjunto usa torre y cómo se llaman los campos. Con torre activa, un residente requiere torre y apartamento y la búsqueda de destino los combina (`T4 1005`, `4-1005`, `T4.1005` o la etiqueta configurada). Con torre desactivada, el residente solo requiere apartamento, el buscador acepta apartamento (`101`, `101-A`) o nombre, y el campo de torre desaparece de formularios y filtros. Los destinos históricos conservan su torre y se muestran con las etiquetas configuradas. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+
 Detalle técnico: [`docs/piscina.md`](https://github.com/efsierraa/VIE/blob/main/docs/piscina.md).

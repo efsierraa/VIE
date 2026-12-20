@@ -8,10 +8,10 @@
 
 <section class="card">
   <div class="tipo-links">
-    <a class="small {{ 'activa' if tipo == 'ingresos' else '' }}" href="/admin/historial?tipo=ingresos&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_ingresos') }}</a>
-    <a class="small {{ 'activa' if tipo == 'paquetes' else '' }}" href="/admin/historial?tipo=paquetes&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_paquetes') }}</a>
-    <a class="small {{ 'activa' if tipo == 'ambos' else '' }}" href="/admin/historial?tipo=ambos&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_ambos') }}</a>
-    <a class="small {{ 'activa' if tipo == 'piscina' else '' }}" href="/admin/historial?tipo=piscina&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}&torre={{ f_torre|urlencode }}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_piscina') }}</a>
+    <a class="small {{ 'activa' if tipo == 'ingresos' else '' }}" href="/admin/historial?tipo=ingresos&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}{% if cfg.usa_torre %}&torre={{ f_torre|urlencode }}{% endif %}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_ingresos') }}</a>
+    <a class="small {{ 'activa' if tipo == 'paquetes' else '' }}" href="/admin/historial?tipo=paquetes&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}{% if cfg.usa_torre %}&torre={{ f_torre|urlencode }}{% endif %}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_paquetes') }}</a>
+    <a class="small {{ 'activa' if tipo == 'ambos' else '' }}" href="/admin/historial?tipo=ambos&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}{% if cfg.usa_torre %}&torre={{ f_torre|urlencode }}{% endif %}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_ambos') }}</a>
+    <a class="small {{ 'activa' if tipo == 'piscina' else '' }}" href="/admin/historial?tipo=piscina&fecha={{ f_fecha|urlencode }}&estado={{ f_estado|urlencode }}&tercero={{ f_tercero|urlencode }}&q={{ f_q|urlencode }}{% if cfg.usa_torre %}&torre={{ f_torre|urlencode }}{% endif %}&apto={{ f_apto|urlencode }}">{{ t('historial.tab_piscina') }}</a>
   </div>
 
   <form method="get" action="/admin/historial" class="form filters filtros-historial">
@@ -20,8 +20,10 @@
       <label>{{ t('historial.fecha_entrada') if tipo != "paquetes" else t('historial.fecha_registro') }}
         <input type="date" name="fecha" value="{{ f_fecha }}">
       </label>
-      <label>{{ t('comun.torre') }} <input name="torre" value="{{ f_torre }}" size="3"></label>
-      <label>{{ t('comun.apartamento') }} <input name="apto" value="{{ f_apto }}" size="5"></label>
+      {% if cfg.usa_torre %}
+      <label>{{ cfg.etiqueta_torre }} <input name="torre" value="{{ f_torre }}" size="3"></label>
+      {% endif %}
+      <label>{{ cfg.etiqueta_apartamento }} <input name="apto" value="{{ f_apto }}" size="5"></label>
     </div>
     <div class="row">
       <label>{{ t('comun.estado') }}
@@ -78,7 +80,7 @@
     <tr>
       <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.manual %} <span class="chip manual">{{ t('estado.manual') }}</span>{% endif %}{% if v.uuid in editados %} <span class="chip editada">{{ t('estado.editada') }}</span>{% endif %}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}{% if v.id_number %}<br><small>{{ etiqueta_tipo(v.id_tipo) }} {{ v.id_number }}</small> {{ chip_metodo_documento(v.id_metodo) }}{% endif %}{% if v.uuid in fotos_documento %}<br><a class="small" href="/api/visits/{{ v.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="{{ t('guarda.foto_documento_alt') }}">{{ t('chip.ver_foto_documento') }}</a>{% endif %}</td>
       <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
-      <td>T{{ v.tower }} · {{ v.apartment }}</td>
+      <td>{{ texto_destino(user, v.tower, v.apartment, mostrar_torre=True) or "—" }}</td>
       <td>{{ names.get(v.resident_id, "—") }}</td>
       <td><span class="chip status-{{ v.status }}">{{ estado_label(v.status) }}</span></td>
       <td>{{ v.entry_at|dt }}</td>
@@ -239,8 +241,10 @@
     </label>
     {{ campo_rol_visitante("edit-v-rol", "edit-v-rol-otro") }}
     <div class="row">
-      <label>{{ t('comun.torre') }} <input id="edit-v-torre" required maxlength="10"></label>
-      <label>{{ t('comun.apartamento') }} <input id="edit-v-apto" required maxlength="10"></label>
+      {% if cfg.usa_torre %}
+      <label>{{ cfg.etiqueta_torre }} <input id="edit-v-torre" required maxlength="10"></label>
+      {% endif %}
+      <label>{{ cfg.etiqueta_apartamento }} <input id="edit-v-apto" required maxlength="10"></label>
     </div>
     <p class="hint">{{ t('historial.edicion_registrada') }}</p>
     <button type="submit">{{ t('comun.guardar_cambios') }}</button>
@@ -256,8 +260,10 @@
       <label>{{ t('comun.apellidos') }} <input id="edit-p-apellidos" required maxlength="80"></label>
     </div>
     <div class="row">
-      <label>{{ t('comun.torre') }} <input id="edit-p-torre" required maxlength="10"></label>
-      <label>{{ t('comun.apartamento') }} <input id="edit-p-apto" required maxlength="10"></label>
+      {% if cfg.usa_torre %}
+      <label>{{ cfg.etiqueta_torre }} <input id="edit-p-torre" required maxlength="10"></label>
+      {% endif %}
+      <label>{{ cfg.etiqueta_apartamento }} <input id="edit-p-apto" required maxlength="10"></label>
     </div>
     <label>{{ t('paquetes.numero_guia_opcional') }} <input id="edit-p-guia" maxlength="40"></label>
     <label>{{ t('paquetes.descripcion_opcional') }} <input id="edit-p-desc" maxlength="200"></label>

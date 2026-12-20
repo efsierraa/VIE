@@ -72,14 +72,15 @@ from app.models import (
 )
 from app.routers.api import (
     fotos_documento_presentes,
-    parse_torre_apto,
+    parse_destino,
     qr_data_uri,
     texto_recordatorio_paquetes,
 )
 from app.codigos import codigo_pase_data_uri, formato_efectivo
+from app.configuracion_conjunto import configuracion_ubicacion, texto_destino
 from app.security import sign_package
 from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
-from app.utils import BOGOTA, format_duration, utcnow
+from app.utils import BOGOTA, format_duration, patron_like, utcnow
 
 log = logging.getLogger("vie")
 router = APIRouter()
@@ -143,6 +144,8 @@ def etiqueta_rol(valor: str | None) -> str:
 
 
 templates.env.globals["rol_label"] = etiqueta_rol
+templates.env.globals["configuracion_ubicacion"] = configuracion_ubicacion
+templates.env.globals["texto_destino"] = texto_destino
 
 _hash_estaticos: dict[str, tuple[float, str]] = {}
 
@@ -263,8 +266,11 @@ def editados_en(db: Session, uuids: set, conjunto_id: int) -> set:
     }
 
 
-def etiquetas_piscina(db: Session, filas: list, conjunto_id: int) -> dict:
+def etiquetas_piscina(
+    db: Session, filas: list, conjunto_id: int, *, historial: bool = False
+) -> dict:
     """Etiquetas legibles para las filas de piscina: persona, vínculo y destino."""
+    conjunto = db.get(Conjunto, conjunto_id) if conjunto_id is not None else None
     ids = {f.resident_id for f in filas if f.resident_id}
     ids |= {f.entry_guard_id for f in filas if f.entry_guard_id}
     ids |= {f.exit_guard_id for f in filas if f.exit_guard_id}
@@ -295,7 +301,13 @@ def etiquetas_piscina(db: Session, filas: list, conjunto_id: int) -> dict:
         return _persona_nombre(usuarios, a)
 
     def _destino(f) -> str:
-        return f"T{f.tower} · {f.apartment}" if f.tower and f.apartment else "—"
+        texto = texto_destino(
+            conjunto,
+            f.tower,
+            f.apartment,
+            mostrar_torre=True if historial else None,
+        )
+        return texto or "—"
 
     ninos_por_adulto: dict[int, list[str]] = {}
     # misma fila puede llegar repetida (activos + hoy la incluyen); sin dedupe
@@ -408,19 +420,35 @@ def _contexto_paquetes(
 
 
 def paquetes_con_nombres(
-    db: Session, pkgs: list[Package], conjunto_id: int, contexto=None
+    db: Session,
+    pkgs: list[Package],
+    conjunto_id: int,
+    contexto=None,
+    *,
+    historial: bool = False,
 ) -> list[dict]:
     """Paquetes + datos listos para las tablas: destinatario, cédula, foto y quién entregó."""
     if contexto is None:
         contexto = _contexto_paquetes(db, pkgs, conjunto_id)
     ultimas, conteo_verificaciones, usuarios, fotos_doc = contexto
+    conjunto = db.get(Conjunto, conjunto_id) if conjunto_id is not None else None
     out = []
     for p in pkgs:
         residente = usuarios.get(p.resident_id)
         if p.tower and p.apartment:
-            destino = f"T{p.tower} · {p.apartment}"  # el destino grabado en el paquete
+            destino = texto_destino(
+                conjunto,
+                p.tower,
+                p.apartment,
+                mostrar_torre=True if historial else None,
+            )  # el destino grabado en el paquete
         elif not p.tercero and residente:
-            destino = f"T{residente.tower} · {residente.apartment}"  # registros viejos: perfil
+            destino = texto_destino(
+                conjunto,
+                residente.tower,
+                residente.apartment,
+                mostrar_torre=True if historial else None,
+            )  # registros viejos: perfil
         else:
             destino = ""
         ultima = ultimas.get(p.id)
@@ -1115,8 +1143,9 @@ def residente_page(
         formato = "qr"
         if en_porteria:
             lineas = [f"{i18n.t('comun.codigo')}: {p.short_code}"] if p.short_code else []
-            if user.tower and user.apartment:
-                lineas.append(f"T{user.tower} · {user.apartment}")
+            destino = texto_destino(user, user.tower, user.apartment)
+            if destino:
+                lineas.append(destino)
             qr_uri, formato = codigo_pase_data_uri(user, sign_package(p.uuid), p.short_code, lineas)
         evidencia_doc, evidencia_codigo = _evidencia_documento_residente(p)
         ultima = ultimas_verificaciones.get(p.id)
@@ -1316,32 +1345,56 @@ def piscina_page(
     q: str = "",
     db: Session = Depends(get_db),
 ):
+    cfg = configuracion_ubicacion(user)
     abiertos = db.query(PoolAccess).filter(
         PoolAccess.conjunto_id == user.conjunto_id, PoolAccess.exit_at.is_(None)
     )
     if q.strip():
         texto = q.strip()[:60]
         condiciones = []
-        destino = parse_torre_apto(texto)
-        if destino:
-            torre, apto = destino
-            condiciones.append(and_(PoolAccess.tower == torre, PoolAccess.apartment.ilike(apto)))
-        for token in [t for t in texto.split() if not t.isdigit()][:10]:
-            like = f"%{token}%"
-            por_nombre = or_(PoolAccess.menor_nombre.ilike(like), PoolAccess.invitado_nombre.ilike(like))
+        if cfg["usa_torre"]:
+            destino = parse_destino(cfg, texto)
+            if destino:
+                torre, apto = destino
+                condiciones.append(
+                    and_(
+                        PoolAccess.tower == torre,
+                        PoolAccess.apartment.ilike(apto, escape="!"),
+                    )
+                )
+            tokens = [t for t in texto.split() if not t.isdigit()][:10]
+        else:
+            tokens = texto.split()[:10]
+        for token in tokens:
+            like = patron_like(token)
+            por_nombre = or_(
+                PoolAccess.menor_nombre.ilike(like, escape="!"),
+                PoolAccess.invitado_nombre.ilike(like, escape="!"),
+            )
             rids = [
                 u.id
                 for u in db.query(User.id)
                 .filter(
                     User.conjunto_id == user.conjunto_id,
                     User.role == "residente",
-                    or_(User.nombres.ilike(like), User.apellidos.ilike(like), User.username.ilike(like)),
+                    or_(
+                        User.nombres.ilike(like, escape="!"),
+                        User.apellidos.ilike(like, escape="!"),
+                        User.username.ilike(like, escape="!"),
+                    ),
                 )
                 .all()
             ]
+            if not cfg["usa_torre"]:
+                por_nombre = or_(
+                    PoolAccess.apartment.ilike(like, escape="!"),
+                    por_nombre,
+                )
             condiciones.append(or_(por_nombre, PoolAccess.resident_id.in_(rids)) if rids else por_nombre)
         if condiciones:
-            abiertos = abiertos.filter(or_(*condiciones))
+            abiertos = abiertos.filter(
+                or_(*condiciones) if cfg["usa_torre"] else and_(*condiciones)
+            )
         else:
             abiertos = abiertos.filter(false())  # número sin su par (torre o apto solo): sin resultados
     activos, a_ant, a_sig = paginar(abiertos.order_by(PoolAccess.entry_at.desc()), _pagina(pagina_a), 25)
@@ -1491,21 +1544,22 @@ def admin_cuentas_page(
     pagina: str = "1",
     db: Session = Depends(get_db),
 ):
+    cfg = configuracion_ubicacion(user)
     query = db.query(User).filter(User.conjunto_id == user.conjunto_id).order_by(User.role, User.username)
     if q.strip():
-        for token in q.strip().split():
-            like = f"%{token}%"
-            query = query.filter(
-                or_(
-                    User.username.ilike(like),
-                    User.nombres.ilike(like),
-                    User.apellidos.ilike(like),
-                    User.celular.ilike(like),
-                    User.email.ilike(like),
-                    User.tower.ilike(like),
-                    User.apartment.ilike(like),
-                )
-            )
+        for token in q.strip()[:60].split()[:10]:
+            like = patron_like(token)
+            campos_busqueda = [
+                User.username.ilike(like, escape="!"),
+                User.nombres.ilike(like, escape="!"),
+                User.apellidos.ilike(like, escape="!"),
+                User.celular.ilike(like, escape="!"),
+                User.email.ilike(like, escape="!"),
+                User.apartment.ilike(like, escape="!"),
+            ]
+            if cfg["usa_torre"]:
+                campos_busqueda.append(User.tower.ilike(like, escape="!"))
+            query = query.filter(or_(*campos_busqueda))
     if rol in ROLES:
         query = query.filter(User.role == rol)
     if estado == "activa":
@@ -1560,6 +1614,12 @@ def admin_historial_page(
 ):
     if tipo not in ("ingresos", "paquetes", "ambos", "piscina"):
         tipo = "ambos"
+    cfg = configuracion_ubicacion(user)
+    q = q.strip()[:60]
+    torre = torre.strip()[:10]
+    apto = apto.strip()[:10]
+    if not cfg["usa_torre"]:
+        torre = ""  # el filtro de torre no existe cuando el conjunto no usa torre
     ver_ingresos = tipo in ("ingresos", "ambos")
     ver_paquetes = tipo in ("paquetes", "ambos")
     ver_piscina = tipo == "piscina"
@@ -1589,16 +1649,24 @@ def admin_historial_page(
             query = query.filter(Visit.entry_at.isnot(None), Visit.entry_at >= start_utc, Visit.entry_at <= end_utc)
         if estado and estado in VISIT_STATUS:
             query = query.filter(Visit.status == estado)
-        if q.strip():
-            for token in q.strip().split():
-                like = f"%{token}%"
-                query = query.filter(or_(Visit.visitor_name.ilike(like), Visit.subject.ilike(like)))
-        if torre.strip():
+        if q:
+            for token in q.split()[:10]:
+                like = patron_like(token)
+                query = query.filter(
+                    or_(
+                        Visit.visitor_name.ilike(like, escape="!"),
+                        Visit.subject.ilike(like, escape="!"),
+                    )
+                )
+        if cfg["usa_torre"] and torre.strip():
             query = query.filter(Visit.tower == torre.strip().upper())
-        if apto.strip():
-            query = query.filter(Visit.apartment == apto.strip())
+        if apto:
+            query = query.filter(func.upper(Visit.apartment) == apto.upper())
         visits, v_ant, v_sig = paginar(query, _pagina(pagina_v), 50)
-        pager_ingresos = pager(_pagina(pagina_v), v_ant, v_sig, "/admin/historial", {"tipo": tipo, "fecha": fecha, "estado": estado, "q": q, "torre": torre, "apto": apto}, "pagina_v")
+        params_ingresos = {"tipo": tipo, "fecha": fecha, "estado": estado, "q": q, "apto": apto}
+        if cfg["usa_torre"]:
+            params_ingresos["torre"] = torre
+        pager_ingresos = pager(_pagina(pagina_v), v_ant, v_sig, "/admin/historial", params_ingresos, "pagina_v")
 
     pkgs = []
     pager_paquetes = pager(1, False, False, "/admin/historial", {}, "pagina_p")
@@ -1611,25 +1679,28 @@ def admin_historial_page(
             query = query.filter(Package.status == estado)
         if tercero == "1":
             query = query.filter(Package.tercero.is_(True))
-        if q.strip():
-            for token in q.strip().split():
-                like = f"%{token}%"
+        if q:
+            for token in q.split()[:10]:
+                like = patron_like(token)
                 query = query.filter(
                     or_(
-                        Package.nombre_tercero.ilike(like),
-                        Package.description.ilike(like),
-                        Package.short_code.ilike(like),
-                        Package.numero_guia.ilike(like),
+                        Package.nombre_tercero.ilike(like, escape="!"),
+                        Package.description.ilike(like, escape="!"),
+                        Package.short_code.ilike(like, escape="!"),
+                        Package.numero_guia.ilike(like, escape="!"),
                     )
                 )
-        if torre.strip():
+        if cfg["usa_torre"] and torre.strip():
             query = query.filter(Package.tower == torre.strip().upper())
-        if apto.strip():
-            query = query.filter(Package.apartment == apto.strip())
+        if apto:
+            query = query.filter(func.upper(Package.apartment) == apto.upper())
         pkgs, p_ant, p_sig = paginar(query, _pagina(pagina_p), 50)
-        pager_paquetes = pager(_pagina(pagina_p), p_ant, p_sig, "/admin/historial", {"tipo": tipo, "fecha": fecha, "estado": estado, "tercero": tercero, "q": q, "torre": torre, "apto": apto}, "pagina_p")
+        params_paquetes = {"tipo": tipo, "fecha": fecha, "estado": estado, "tercero": tercero, "q": q, "apto": apto}
+        if cfg["usa_torre"]:
+            params_paquetes["torre"] = torre
+        pager_paquetes = pager(_pagina(pagina_p), p_ant, p_sig, "/admin/historial", params_paquetes, "pagina_p")
 
-    paquetes_hist = paquetes_con_nombres(db, pkgs, user.conjunto_id) if pkgs else []
+    paquetes_hist = paquetes_con_nombres(db, pkgs, user.conjunto_id, historial=True) if pkgs else []
     fotos_documento = fotos_documento_presentes(
         db, "visita", [v.uuid for v in visits], user.conjunto_id
     )
@@ -1644,31 +1715,40 @@ def admin_historial_page(
         if fecha_dia:
             start_utc, end_utc = day_window_utc(fecha_dia)
             query = query.filter(PoolAccess.entry_at >= start_utc, PoolAccess.entry_at <= end_utc)
-        if torre.strip():
+        if cfg["usa_torre"] and torre.strip():
             query = query.filter(PoolAccess.tower == torre.strip().upper())
-        if apto.strip():
-            query = query.filter(PoolAccess.apartment == apto.strip())
-        if q.strip():
-            for token in q.strip().split():
-                like = f"%{token}%"
+        if apto:
+            query = query.filter(func.upper(PoolAccess.apartment) == apto.upper())
+        if q:
+            for token in q.split()[:10]:
+                like = patron_like(token)
                 rids = [
                     u.id
                     for u in db.query(User)
                     .filter(
                         User.conjunto_id == user.conjunto_id,
                         User.role == "residente",
-                        or_(User.nombres.ilike(like), User.apellidos.ilike(like), User.username.ilike(like)),
+                        or_(
+                            User.nombres.ilike(like, escape="!"),
+                            User.apellidos.ilike(like, escape="!"),
+                            User.username.ilike(like, escape="!"),
+                        ),
                     )
                     .all()
                 ]
-                conds = [PoolAccess.menor_nombre.ilike(like), PoolAccess.invitado_nombre.ilike(like)]
+                conds = [
+                    PoolAccess.menor_nombre.ilike(like, escape="!"),
+                    PoolAccess.invitado_nombre.ilike(like, escape="!"),
+                ]
                 if rids:
                     conds.append(PoolAccess.resident_id.in_(rids))
                 query = query.filter(or_(*conds))
         filas_piscina, s_ant, s_sig = paginar(query, _pagina(pagina_s), 50)
+        params_piscina = {"tipo": tipo, "fecha": fecha, "estado": estado, "q": q, "apto": apto}
+        if cfg["usa_torre"]:
+            params_piscina["torre"] = torre
         pager_piscina = pager(
-            _pagina(pagina_s), s_ant, s_sig, "/admin/historial",
-            {"tipo": tipo, "fecha": fecha, "estado": estado, "q": q, "torre": torre, "apto": apto}, "pagina_s",
+            _pagina(pagina_s), s_ant, s_sig, "/admin/historial", params_piscina, "pagina_s",
         )
 
     # Control de ediciones: qué cambió, quién y cuándo
@@ -1779,7 +1859,11 @@ def admin_historial_page(
             "pager_paquetes": pager_paquetes,
             "ver_piscina": ver_piscina,
             "filas_piscina": filas_piscina,
-            "etiquetas_piscina": etiquetas_piscina(db, filas_piscina, user.conjunto_id) if filas_piscina else {},
+            "etiquetas_piscina": (
+                etiquetas_piscina(db, filas_piscina, user.conjunto_id, historial=True)
+                if filas_piscina
+                else {}
+            ),
             "pager_piscina": pager_piscina,
             "editados": editados,
             "logs": logs,
@@ -1826,6 +1910,7 @@ def exportar_visitas(
         d1, d2 = d2, d1
     start_utc, end_utc = day_window_utc(d1)[0], day_window_utc(d2)[1]
 
+    cfg = configuracion_ubicacion(user)
     wb = openpyxl.Workbook()
     hoja_base = wb.active
     if not quiere_ingresos:
@@ -1849,8 +1934,8 @@ def exportar_visitas(
                 i18n.t("export.fecha_entrada"), i18n.t("export.hora_entrada"),
                 i18n.t("export.visitante"), i18n.t("export.identificacion"),
                 i18n.t("export.celular"), i18n.t("export.rol"),
-                i18n.t("export.asunto"), i18n.t("export.torre"),
-                i18n.t("export.apartamento"), i18n.t("export.autorizo"),
+                i18n.t("export.asunto"), cfg["etiqueta_torre"],
+                cfg["etiqueta_apartamento"], i18n.t("export.autorizo"),
                 i18n.t("export.estado"), i18n.t("export.hora_salida"),
                 i18n.t("export.duracion"), i18n.t("export.registro"),
                 i18n.t("export.entrada_manual"), i18n.t("export.tipo_documento"),
@@ -1902,7 +1987,9 @@ def exportar_visitas(
             if ids_pkg
             else {}
         )
-        _hoja_paquetes(wb, pkgs, usuarios_pkg, db=db, conjunto_id=user.conjunto_id)
+        _hoja_paquetes(
+            wb, pkgs, usuarios_pkg, db=db, conjunto_id=user.conjunto_id, config=cfg
+        )
 
     if quiere_piscina:
         filas = (
@@ -1915,7 +2002,7 @@ def exportar_visitas(
             .order_by(PoolAccess.entry_at)
             .all()
         )
-        et = etiquetas_piscina(db, filas, user.conjunto_id)
+        et = etiquetas_piscina(db, filas, user.conjunto_id, historial=True)
         ids_reg = {f.entry_guard_id for f in filas if f.entry_guard_id}
         guardias = (
             {
@@ -1969,16 +2056,30 @@ def _append_fila(ws, valores) -> None:
             celda.data_type = "s"
 
 
-def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None):
-    """Hoja Paquetes; `db` y `conjunto_id` van juntos para incluir los cotejos."""
+def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None, config=None):
+    """Hoja Paquetes con las etiquetas del conjunto.
+
+    `config` debe venir de la configuración efectiva del conjunto, o `db` y
+    `conjunto_id` juntos para resolverla e incluir los cotejos de documentos.
+    Si se recibe `config`, prevalece sobre `db`/`conjunto_id` para las etiquetas;
+    `db`/`conjunto_id` únicamente aportan la verificación de documentos.
+    """
     if (db is None) != (conjunto_id is None):
         raise ValueError("_hoja_paquetes necesita db y conjunto_id juntos")
+    if config is None:
+        if db is None or conjunto_id is None:
+            raise ValueError("_hoja_paquetes necesita config o db y conjunto_id")
+        conjunto = db.get(Conjunto, conjunto_id)
+        if conjunto is None:
+            raise ValueError("_hoja_paquetes no encontró el conjunto de la exportación")
+        config = configuracion_ubicacion(conjunto)
+    cfg = config
     ws = wb.create_sheet(i18n.t("export.hoja_paquetes"))
     ws.append(
         [
             i18n.t("export.fecha_registro"), i18n.t("export.destinatario"),
-            i18n.t("export.cedula"), i18n.t("export.celular"), i18n.t("export.torre"),
-            i18n.t("export.apartamento"), i18n.t("export.numero_guia"),
+            i18n.t("export.cedula"), i18n.t("export.celular"), cfg["etiqueta_torre"],
+            cfg["etiqueta_apartamento"], i18n.t("export.numero_guia"),
             i18n.t("export.descripcion"), i18n.t("export.estado"),
             i18n.t("export.entregado"), i18n.t("export.confirmado"),
             i18n.t("export.entrego"), i18n.t("export.metodo"),

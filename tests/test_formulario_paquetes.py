@@ -26,10 +26,10 @@ def test_celular_tercero_obligatorio_sin_bloquear_residente(client):
     catalogo = open("app/i18n/es.json", encoding="utf-8").read()
     assert "input.disabled = !tercero" in js
     assert 'window.t("js.paquetes.celular_obligatorio")' in js
-    assert 'window.t("js.paquetes.torre_apto_etiqueta")' in js
+    assert 'window.t("js.paquetes.campos_obligatorios_etiqueta"' in js
     assert 'window.t("js.paquetes.digita_nombres_destinatario")' in js
     assert "El celular del destinatario es obligatorio" in catalogo
-    assert "Torre y apartamento son obligatorios" in catalogo
+    assert "{campos} son obligatorios: vienen en la etiqueta del paquete" in catalogo
     assert "Digita nombres y apellidos" in catalogo
 
 

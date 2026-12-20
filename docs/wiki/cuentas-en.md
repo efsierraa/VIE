@@ -8,8 +8,10 @@ Accounts belong to one community and have one of these roles: `admin` (administr
 |---|---|---|
 | `admin` | `/admin`, `/admin/cuentas`, `/admin/historial`, `/admin/soporte`. | Not required. |
 | `guarda` | `/guarda` and `/guarda/paquetes`. | Not required. |
-| `residente` | `/residente`. | Required. |
+| `residente` | `/residente`. | Apartment required; tower if the building uses towers. |
 | `piscina` | `/piscina`. | Not required. |
+
+Administration decides in `/admin` → **Building configuration** whether the building uses towers and what the tower and apartment fields are called. Labels change forms, tables, filters, passes, messages, and exports without rewriting historical data. If towers are disabled, the field disappears from creation and editing, residents are saved with apartment only, and historical accounts keep their tower visible. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md) (Spanish: [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md)).
 
 ## Creating an account
 
@@ -54,7 +56,7 @@ Administration → **Import users from CSV** creates **active** accounts with th
 - `usuario`: snake_case, 3 to 50 characters, unique within the community.
 - `clave`: minimum 8 characters.
 - `rol`: `residente`, `guarda`, `piscina`, or `admin`.
-- `torre` and `apartamento`: required only for residents; empty for other roles.
+- `torre` and `apartamento`: for residents, apartment is required and tower is required only if the building uses towers; empty for other roles. With towers disabled, the `torre` column must exist but may be empty and its value is ignored.
 - `celular`: 7 to 15 digits; 10-digit Colombian numbers starting with 3 receive the `57` prefix. `email` is stored in lowercase.
 - If a row fails, the rest are imported anyway and errors are listed at the end with their line number.
 - UTF-8 file (or classic Windows CSV); the importer expects commas. There is an example at `/static/ejemplo_usuarios.csv` and the full format in the [README](https://github.com/efsierraa/VIE/blob/main/README.en.md#import-users-from-csv).

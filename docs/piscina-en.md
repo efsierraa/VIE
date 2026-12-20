@@ -6,7 +6,7 @@ Role `piscina` (pool guard). Records who is inside the area. One rule holds the 
 
 ## Business rules
 
-- **An adult resident enters.** Only active residents with tower and apartment (`_residente_piscina`, `app/routers/api.py`). A guest is a separate row linked to a *sponsor* resident.
+- **An adult resident enters.** Only active residents with apartment and, if the building uses towers, tower (`_residente_piscina`, `app/routers/api.py`; see [configuracion-conjunto-en.md](configuracion-conjunto-en.md)). A guest is a separate row linked to a *sponsor* resident.
 - **Children enter with an adult.** Each child is recorded with **first and last names** (optional age, 0-17) and is linked to the adult's row with `acompanante_acceso_id`. Up to 10 children per record (`MAX_NINOS_PISCINA`).
 - **Guests.** An adult guest is linked to a **sponsor** resident (`resident_id`). They can bring their own children and their destination is the sponsor's residence. Whether or not the sponsor is inside, the guest does not represent them.
 - **One entry per person.** Someone already inside cannot enter again: adult, child (same name with their companion), or guest (same full name).
@@ -20,7 +20,7 @@ Role `piscina` (pool guard). Records who is inside the area. One rule holds the 
 ## Validations
 
 - First and last names required (adult, guest, and children), with maximum length. The child's age, if typed, is between 0 and 17.
-- The companion or sponsor must be an active resident with tower and apartment.
+- The companion or sponsor must be an active resident with apartment and, if the building uses towers, tower.
 - Concurrent entries for the same resident are serialized with `FOR UPDATE`: a double tap does not create duplicate rows.
 
 ## Pages and endpoints
@@ -38,7 +38,7 @@ All write endpoints require the `piscina` or `admin` role. The page requires the
 
 ## "En la piscina ahora" search
 
-- **Exact destination**: tower and apartment together (`T4 1005`, `4-1005`, `T4.1005`). Tower alone or apartment alone does not search (it would return too many results).
+- **Exact destination** (with towers): tower and apartment together (`T4 1005`, `4-1005`, `T4.1005`). Tower alone or apartment alone does not search. If the building does not use towers, search by apartment (`101` or `101-A`) or by name. Labels come from the building configuration.
 - **Name**: every word with letters must appear in the resident's, child's, or guest's name. Standalone numbers do not search.
 - In the list, each adult/guest with children shows **"Salir con N"**; children do not show an exit button.
 
@@ -63,6 +63,6 @@ The `piscina` role is created from **Administration → Accounts** or by importi
 
 ## Relation to other rules
 
-- The stored destination is a **snapshot** of tower/apartment on entry: if the resident changes unit, old records are not changed.
+- The stored destination is a **snapshot** of tower/apartment on entry: if the resident changes unit, old records are not changed. Views show it with the building's configured labels; a historical tower remains visible when present.
 - For the role's authorization scope and SOC 2 / Law 1581 mapping, see `auditoria_seguridad.md`.
 - Tests: `tests/test_piscina.py`.

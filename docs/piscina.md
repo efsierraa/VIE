@@ -8,8 +8,10 @@ entran ni salen solos**, siempre ligados a su acompañante.
 
 ## Reglas de negocio
 
-- **Entra un adulto residente.** Solo residentes activos con torre y apartamento
-  (`_residente_piscina`, `app/routers/api.py`). El invitado es una fila aparte
+- **Entra un adulto residente.** Solo residentes activos con residencia registrada:
+  apartamento y, si el conjunto usa torre, torre (ver
+  [configuracion-conjunto.md](configuracion-conjunto.md); `_residente_piscina`,
+  `app/routers/api.py`). El invitado es una fila aparte
   ligada a un residente *padrino*.
 - **Los niños entran con un adulto.** Cada niño se registra con **nombres y
   apellidos** (edad opcional, 0-17) y queda ligado a la fila del adulto con
@@ -34,7 +36,8 @@ entran ni salen solos**, siempre ligados a su acompañante.
 
 - Nombres y apellidos obligatorios (adulto, invitado y niños), con largo máximo.
   La edad del niño, si se digita, va entre 0 y 17.
-- El acompañante o padrino debe ser un residente activo con torre y apartamento.
+- El acompañante o padrino debe ser un residente activo con residencia registrada
+  (apartamento y, si el conjunto usa torre, torre).
 - Los ingresos concurrentes del mismo residente se serializan con `FOR UPDATE`:
   un doble toque no crea filas duplicadas.
 
@@ -54,8 +57,10 @@ el permiso `piscina` (`require_page` / `require_api` en `app/auth.py`).
 
 ## Buscador de "En la piscina ahora"
 
-- **Destino exacto**: torre y apartamento juntos (`T4 1005`, `4-1005`, `T4.1005`).
-  Torre sola o apto solo no busca (darían demasiados resultados).
+- **Destino exacto** (con torre): torre y apartamento juntos (`T4 1005`, `4-1005`,
+  `T4.1005`). Torre sola o apto solo no busca (darían demasiados resultados). Si el
+  conjunto no usa torre, se busca por apartamento (por ejemplo `101` o `101-A`) o por
+  nombre.
 - **Nombre**: cada palabra con letras debe aparecer en el nombre del residente,
   el del niño o el del invitado. Los números sueltos no buscan.
 - En la lista, cada adulto/invitado con niños muestra **"Salir con N"**; los
@@ -71,7 +76,7 @@ filas con filtros de **fecha**, **texto** y **torre/apto**:
 | Persona | Residente, niño o invitado |
 | Tipo | Adulto / Niño / Invitado (chip) |
 | Vínculo | "con {acompañante}" o "invitado de {padrino}" |
-| Destino | Torre y apartamento (foto del destino al entrar) |
+| Destino | Torre y apartamento guardados al entrar; se muestran con las etiquetas configuradas del conjunto |
 | Entrada / Salida | Hora local (Bogotá) |
 | Duración | Calculada cuando ya salió |
 
@@ -82,8 +87,8 @@ El dashboard admin muestra el contador de personas actualmente en piscina.
 ## Creación de cuentas del rol
 
 El rol `piscina` se crea desde **Administración → Cuentas** o importando CSV.
-No habita una unidad, así que se crea **sin torre ni apartamento** (solo los
-residentes los requieren; ver `_crear_usuario`). El CSV de ejemplo ya incluye un
+No habita una unidad, así que se crea **sin apartamento** (ni torre si el conjunto la
+usa; solo los residentes los requieren; ver `_crear_usuario`). El CSV de ejemplo ya incluye un
 usuario piscina (`app/static/ejemplo_usuarios.csv`) y el formato está en el README.
 
 ## Relación con otras reglas

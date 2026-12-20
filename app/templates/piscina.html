@@ -7,7 +7,9 @@
 <section class="card" id="piscina-ahora">
   <p id="piscina-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   <form method="get" action="/piscina" class="form inline">
-    <input name="q" value="{{ f_q }}" placeholder="{{ t('piscina.buscar_placeholder') }}" autocomplete="off">
+    {% set torre_lower = cfg.etiqueta_torre|lower %}
+    {% set apartamento_lower = cfg.etiqueta_apartamento|lower %}
+    <input name="q" value="{{ f_q }}" placeholder="{% if cfg.usa_torre %}{{ t('piscina.buscar_placeholder_con_torre', torre=torre_lower, apartamento=apartamento_lower) }}{% else %}{{ t('piscina.buscar_placeholder_sin_torre', apartamento=apartamento_lower) }}{% endif %}" autocomplete="off">
     <button type="submit">{{ t('comun.buscar') }}</button>
   </form>
   <div class="table-wrap">
@@ -53,8 +55,8 @@
   <h2>{{ t('piscina.registrar') }}</h2>
   <p class="hint">{{ t('piscina.ayuda_registro') }}</p>
   <div class="form">
-    <label>{{ t('piscina.buscar_residente') }}
-      <input id="pis-residente" placeholder="{{ t('piscina.residente_placeholder') }}" autocomplete="off">
+    <label>{% if cfg.usa_torre %}{{ t('piscina.buscar_residente_con_torre', torre=cfg.etiqueta_torre) }}{% else %}{{ t('piscina.buscar_residente_sin_torre') }}{% endif %}
+      <input id="pis-residente" placeholder="{% if cfg.usa_torre %}{{ t('piscina.residente_placeholder_con_torre', torre=cfg.etiqueta_torre) }}{% else %}{{ t('piscina.residente_placeholder_sin_torre') }}{% endif %}" autocomplete="off">
     </label>
   </div>
   <div id="pis-resultados" class="pkg-resultados"></div>

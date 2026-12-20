@@ -9,6 +9,16 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def patron_like(texto: str) -> str:
+    """Patrón literal para búsquedas contains; escapa comodines con `!`.
+
+    El llamador debe pasar `escape="!"` en `like()`/`ilike()`; sin ese
+    argumento los comodines escapados se interpretarían como literales.
+    """
+    escapado = texto.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+    return f"%{escapado}%"
+
+
 def hoy_bogota():
     """Fecha local del edificio (para ventanas de día y recordatorios)."""
     return datetime.now(timezone.utc).astimezone(BOGOTA)

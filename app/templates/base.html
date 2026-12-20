@@ -10,7 +10,8 @@
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="stylesheet" href="{{ estatico('/static/style.css') }}">
 </head>
-<body>
+{% set cfg = configuracion_ubicacion(user if user is defined else none) %}
+<body data-usa-torre="{{ 'true' if cfg.usa_torre else 'false' }}" data-etiqueta-torre="{{ cfg.etiqueta_torre }}" data-etiqueta-apartamento="{{ cfg.etiqueta_apartamento }}" data-formato-compacto="{{ 'true' if cfg.usa_formato_compacto else 'false' }}">
 <header class="top">
   <a class="brand" href="/">VIE</a>
   <nav>

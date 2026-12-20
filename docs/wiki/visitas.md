@@ -77,4 +77,6 @@ En `/admin/historial` → **Ingresos**, administración filtra por fecha, estado
 - Editar ingresos manuales con las mismas reglas de identidad; el control de ediciones registra qué cambió, quién y cuándo.
 - Consultar el rol legible del visitante en tablas y Excel.
 
+Los formularios, pases, filtros y exportación de visitas usan las etiquetas configuradas para torre y apartamento. Si el conjunto no usa torre, los formularios ocultan el campo de torre y las visitas nuevas se registran solo con apartamento; las visitas históricas conservan y muestran su torre cuando existe. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+
 Detalles técnicos para desarrollo: [`docs/roles-visitante.md`](https://github.com/efsierraa/VIE/blob/main/docs/roles-visitante.md), [`docs/codigos-generados.md`](https://github.com/efsierraa/VIE/blob/main/docs/codigos-generados.md) y [`docs/escaneo-barras.md`](https://github.com/efsierraa/VIE/blob/main/docs/escaneo-barras.md).
