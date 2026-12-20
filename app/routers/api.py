@@ -725,6 +725,7 @@ def visit_pass(
         raise HTTPException(400, "Este pase ya fue usado o cancelado")
     if visit.status == "pendiente" and visit.expires_at <= utcnow():
         raise HTTPException(400, "error.api.qr_expirado")
+    asegurar_codigo_visita(db, visit)
     token = sign_visit(visit.uuid)
     lineas = [f"Código: {visit.short_code}"]
     destino = texto_destino(user, visit.tower, visit.apartment, mostrar_torre=True)
@@ -1386,10 +1387,17 @@ def actualizar_perfil(
     administración puede enviarlo, el valor se guarda en el conjunto y `null`
     o `""` restablece el valor por defecto (`barras`). El resto de sus datos
     (nombres, torre, apto) solo los cambia administración."""
-    if "formato_codigo" in data.model_fields_set and user.role != "admin":
+    formato_solicitado = None
+    if "formato_codigo" in data.model_fields_set:
         # Se valida antes de tocar celular o correo: un rechazo no debe dejar
         # cambios a medias en la sesión.
-        raise HTTPException(403, "error.api.formato_solo_admin")
+        if user.role != "admin":
+            raise HTTPException(403, "error.api.formato_solo_admin")
+        formato_solicitado = str(data.formato_codigo or "").strip().lower() or FORMATO_DEFECTO
+        if not formato_codigo_valido(formato_solicitado):
+            raise HTTPException(400, "error.api.formato_codigo_invalido")
+        if user.conjunto is None:
+            raise HTTPException(403, "error.api.formato_solo_admin")
     cambios = []
     if "celular" in data.model_fields_set:
         try:
@@ -1408,18 +1416,12 @@ def actualizar_perfil(
             cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
         user.email = nuevo_email
     cambios_formato = []
-    if "formato_codigo" in data.model_fields_set:
-        # Solo el rol admin del conjunto elige formato; superadmin no tiene datos operativos.
-        formato = str(data.formato_codigo or "").strip().lower() or FORMATO_DEFECTO
-        if not formato_codigo_valido(formato):
-            raise HTTPException(400, "error.api.formato_codigo_invalido")
+    if formato_solicitado is not None:
         conjunto = user.conjunto
-        if conjunto is None:
-            raise HTTPException(403, "error.api.formato_solo_admin")
         anterior = formato_efectivo(conjunto)
-        if anterior != formato:
-            cambios_formato.append(f"formato_codigo: '{anterior}' → '{formato}'")
-        conjunto.formato_codigo = formato
+        if anterior != formato_solicitado:
+            cambios_formato.append(f"formato_codigo: '{anterior}' → '{formato_solicitado}'")
+        conjunto.formato_codigo = formato_solicitado
     if cambios:
         _registrar_edicion(db, "usuario", user.username, user, cambios)
     if cambios_formato:
@@ -2069,19 +2071,32 @@ def asignar_codigos_faltantes(db: Session) -> int:
     return len(huerfanos)
 
 
-def asegurar_codigo_paquete(db: Session, pkg: Package) -> None:
+def asegurar_codigo_paquete(db: Session, pkg: Package, *, commit: bool = True) -> bool:
     """Completa el código corto de un paquete legado antes de emitir su pase.
 
     En formato `barras` el generador no puede caer a QR; si el registro es
     anterior al backfill de arranque, aquí recibe su código antes de generar la
-    imagen. La operación es idempotente y no toca paquetes que ya lo tienen.
+    imagen. Devuelve si asignó un código; con `commit=False` el llamador puede
+    confirmar una sola vez al terminar una lista.
     """
     if pkg.short_code:
-        return
+        return False
     pkg.short_code = _codigo_unico(db, Package)
-    db.commit()
-    db.refresh(pkg)
+    if commit:
+        db.commit()
+        db.refresh(pkg)
     log.info("codigo_paquete_asignado uuid=%s", pkg.uuid)
+    return True
+
+
+def asegurar_codigo_visita(db: Session, visit: Visit) -> None:
+    """Completa el código corto de una visita legada antes de emitir su pase."""
+    if visit.short_code:
+        return
+    visit.short_code = _codigo_unico(db, Visit)
+    db.commit()
+    db.refresh(visit)
+    log.info("codigo_visita_asignado uuid=%s", visit.uuid)
 
 
 def auto_finalizar_visitas(db: Session) -> int:
@@ -3455,10 +3470,12 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
         .all()
     )
     out = []
+    asignados = False
     for p in pkgs:
+        if p.status == "en_porteria":
+            asignados = asegurar_codigo_paquete(db, p, commit=False) or asignados
         d = package_dict(p, para_residente=True)
         if p.status == "en_porteria":
-            asegurar_codigo_paquete(db, p)
             if p.photo:
                 d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
             lineas = [f"Código: {p.short_code}"] if p.short_code else []
@@ -3469,6 +3486,8 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
             d["qr_data_uri"] = codigo_uri
             d["formato_codigo"] = formato
         out.append(d)
+    if asignados:
+        db.commit()
     pendientes = sum(1 for p in pkgs if p.status == "en_porteria")
     return {"ok": True, "pendientes": pendientes, "packages": out}
 

@@ -464,12 +464,75 @@ def test_separar_codigo_barras_rechaza_sufijo_mal_formado():
 
 def test_formato_efectivo_lee_el_conjunto_y_cae_a_barras():
     assert formato_efectivo(SimpleNamespace(conjunto=SimpleNamespace(formato_codigo="qr"))) == "qr"
+    assert formato_efectivo(Conjunto(formato_codigo="qr")) == "qr"
     assert formato_efectivo(SimpleNamespace(conjunto=None)) == "barras"
     assert formato_efectivo(
         SimpleNamespace(role="admin", formato_codigo="qr", conjunto=None)
     ) == "barras"
     assert formato_efectivo(SimpleNamespace(conjunto=SimpleNamespace(formato_codigo="otro"))) == "barras"
-    assert formato_efectivo(SimpleNamespace(formato_codigo="qr")) == "qr"
+    # Un objeto que no es Conjunto se trata como usuario sin conjunto.
+    assert formato_efectivo(SimpleNamespace(formato_codigo="qr")) == "barras"
+
+
+def test_pase_de_visita_legado_sin_codigo_recibe_codigo(client):
+    uuid = "legacy-visita-sin-codigo-248"
+    with SessionLocal() as db:
+        residente = db.query(User).filter(User.username == "residente1").first()
+        db.add(
+            Visit(
+                uuid=uuid,
+                short_code=None,
+                conjunto_id=residente.conjunto_id,
+                visitor_name="Visita Legada",
+                subject="legado",
+                visitor_role="visitante",
+                resident_id=residente.id,
+                tower="1",
+                apartment="101",
+                status="pendiente",
+                expires_at=utcnow() + timedelta(hours=2),
+            )
+        )
+        db.commit()
+    try:
+        login(client, "admin1")
+        r = client.get(f"/api/visits/{uuid}/pass")
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data["formato_codigo"] == "barras"
+        assert data["visit"]["short_code"]
+    finally:
+        _borrar_visita(uuid)
+
+
+def test_paquete_legado_sin_codigo_se_completa_en_vista_y_lista(client):
+    uuid = "legacy-paquete-sin-codigo-248"
+    with SessionLocal() as db:
+        residente = db.query(User).filter(User.username == "residente1").first()
+        db.add(
+            Package(
+                uuid=uuid,
+                short_code=None,
+                conjunto_id=residente.conjunto_id,
+                resident_id=residente.id,
+                description="paquete legado",
+                status="en_porteria",
+                tower="1",
+                apartment="101",
+            )
+        )
+        db.commit()
+    try:
+        login(client, "residente1")
+        r = client.get("/residente")
+        assert r.status_code == 200, r.text
+        r = client.get("/api/packages/mine")
+        assert r.status_code == 200, r.text
+        item = next(p for p in r.json()["packages"] if p["uuid"] == uuid)
+        assert item["short_code"]
+        assert item["formato_codigo"] == "barras"
+    finally:
+        _borrar_paquete(uuid)
 
 
 def test_conjunto_nuevo_tiene_barras_por_defecto(client):

@@ -42,14 +42,13 @@ def formato_codigo_valido(valor) -> bool:
 def formato_efectivo(usuario) -> str:
     """Formato con el que se generan los códigos del conjunto de `usuario`.
 
-    Acepta un usuario (lee `usuario.conjunto`) o directamente un `Conjunto`.
-    La elección es del conjunto y aplica a todos los roles; sin conjunto o con
-    un valor desconocido cae a `FORMATO_DEFECTO`.
+    Acepta un `User` (lee `usuario.conjunto`) o directamente un `Conjunto`. Un
+    usuario sin conjunto (superadministración o huérfano) usa `FORMATO_DEFECTO`;
+    la elección es del conjunto y aplica a todos sus roles.
     """
-    if hasattr(usuario, "conjunto"):
-        conjunto = usuario.conjunto
-    else:
-        conjunto = usuario
+    from app.models import Conjunto
+
+    conjunto = usuario if isinstance(usuario, Conjunto) else getattr(usuario, "conjunto", None)
     formato = str(getattr(conjunto, "formato_codigo", None) or FORMATO_DEFECTO).strip().lower()
     if not formato_codigo_valido(formato):
         log.warning("formato_codigo desconocido %r; se usa %s", formato, FORMATO_DEFECTO)

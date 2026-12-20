@@ -90,7 +90,7 @@ administradores, el `400` para un formato inválido y la persistencia del cambio
 
 ## Verificación
 
-- `python -m pytest -q`: `665 passed`, `2 warnings` (SQLite local).
+- `python -m pytest -q`: `667 passed`, `2 warnings` (SQLite local).
 - `node --check`: verde en `app/static/app.js`, `app/static/sw.js` y los 20 archivos de
   `app/static/js`.
 - Capturas y métricas generadas con el script local no versionado

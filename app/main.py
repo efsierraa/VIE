@@ -16,7 +16,7 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import inspect, text
+from sqlalchemy import bindparam, inspect, text
 from sqlalchemy.exc import (
     DBAPIError,
     IntegrityError,
@@ -392,42 +392,58 @@ def _agregar_formato_codigo_conjunto() -> None:
     administradores activos sobre inactivos; sin administrador válido queda
     `barras`. La migración solo corre cuando la columna falta: si ya existe no
     vuelve a copiar `users.formato_codigo`, porque administración pudo cambiarla
-    después. El ALTER y la herencia se confirman en la misma transacción.
+    después. La lectura previa no bloquea la tabla; el ALTER y la única
+    actualización de herencia se confirman juntos en una transacción.
     """
-    if "formato_codigo" in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
+    insp = inspect(engine)
+    if "formato_codigo" in {c["name"] for c in insp.get_columns("conjuntos")}:
         return
+    herencia_qr: list[int] = []
+    tablas = set(insp.get_table_names())
+    if "users" in tablas:
+        columnas_users = {c["name"] for c in insp.get_columns("users")}
+        if {"conjunto_id", "role", "formato_codigo"} <= columnas_users:
+            if "active" in columnas_users:
+                activo = (
+                    "u.active"
+                    if engine.dialect.name == "postgresql"
+                    else "COALESCE(u.active, 0) <> 0"
+                )
+                orden = f"CASE WHEN {activo} THEN 0 ELSE 1 END, u.id DESC"
+            else:
+                orden = "u.id DESC"
+            with engine.connect() as conn:
+                filas = conn.execute(
+                    text(
+                        "SELECT c.id, ("
+                        "SELECT u.formato_codigo FROM users u "
+                        "WHERE u.conjunto_id = c.id "
+                        "AND LOWER(TRIM(COALESCE(u.role, ''))) = 'admin' "
+                        "AND LOWER(TRIM(COALESCE(u.formato_codigo, ''))) IN ('qr', 'barras') "
+                        f"ORDER BY {orden} LIMIT 1"
+                        ") FROM conjuntos c"
+                    )
+                ).all()
+            # El SELECT elige la elección vigente (qr o barras). Solo hace falta
+            # actualizar cuando es qr: `barras` ya es el DEFAULT de la columna.
+            herencia_qr = [
+                int(conjunto_id)
+                for conjunto_id, formato_heredado in filas
+                if str(formato_heredado or "").strip().lower() == "qr"
+            ]
     try:
         with engine.begin() as conn:
             conn.exec_driver_sql(
                 "ALTER TABLE conjuntos ADD COLUMN formato_codigo "
                 "VARCHAR(10) DEFAULT 'barras' NOT NULL"
             )
-            tablas = set(inspect(conn).get_table_names())
-            if "users" not in tablas:
-                return
-            columnas_users = {c["name"] for c in inspect(conn).get_columns("users")}
-            if not {"conjunto_id", "role", "formato_codigo"} <= columnas_users:
-                return
-            prioridad_activo = (
-                "CASE WHEN u.active THEN 0 ELSE 1 END, " if "active" in columnas_users else ""
-            )
-            filas = conn.execute(
-                text(
-                    "SELECT c.id, ("
-                    "SELECT u.formato_codigo FROM users u "
-                    "WHERE u.conjunto_id = c.id "
-                    "AND LOWER(TRIM(COALESCE(u.role, ''))) = 'admin' "
-                    "AND LOWER(TRIM(COALESCE(u.formato_codigo, ''))) IN ('qr', 'barras') "
-                    f"ORDER BY {prioridad_activo}u.id DESC LIMIT 1"
-                    ") FROM conjuntos c"
+            if herencia_qr:
+                conn.execute(
+                    text(
+                        "UPDATE conjuntos SET formato_codigo = 'qr' WHERE id IN :ids"
+                    ).bindparams(bindparam("ids", expanding=True)),
+                    {"ids": herencia_qr},
                 )
-            ).all()
-            for conjunto_id, formato_heredado in filas:
-                if str(formato_heredado or "").strip().lower() == "qr":
-                    conn.execute(
-                        text("UPDATE conjuntos SET formato_codigo = 'qr' WHERE id = :id"),
-                        {"id": conjunto_id},
-                    )
     except SQLAlchemyError as error:
         presentes = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
         if (

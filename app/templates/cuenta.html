@@ -33,7 +33,7 @@
   {% if user.role == "admin" %}
   <h2>{{ t('cuenta.formato_titulo') }}</h2>
   <p class="hint" id="formato-ayuda">{{ t('cuenta.formato_ayuda') }}</p>
-  <form id="formato-form" class="form" aria-describedby="formato-ayuda">
+  <form id="formato-form" class="form">
     <fieldset class="config-opcion-bloque" aria-describedby="formato-ayuda">
       <legend>{{ t('cuenta.formato_legend') }}</legend>
       <label><input type="radio" name="formato-codigo" value="qr" {% if formato_actual == 'qr' %}checked{% endif %}> {{ t('cuenta.qr') }}</label>
