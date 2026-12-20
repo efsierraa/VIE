@@ -467,5 +467,4 @@ document.addEventListener("dblclick", manejarDblclickZoom);
 
   window.activarZoomCamara = activarZoomCamara;
   window.ocultarZoomCamara = ocultarZoomCamara;
-  window.ZoomCamara = Object.freeze({ activarZoomCamara, ocultarZoomCamara });
 })();

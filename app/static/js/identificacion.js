@@ -582,7 +582,10 @@
       lector = new window.Html5Qrcode(id, opciones);
     }
     try { await cargarJsQR(); }
-    catch (err) { console.warn("jsQR para documentos:", err); }
+    catch (err) {
+      console.warn("jsQR para documentos:", err);
+      marcarEstado(inst, "No se pudo cargar el lector QR de documentos. Si es cédula digital, usa «Tomar foto del documento».", "aviso");
+    }
     return {
       detectorPdf,
       lector,
@@ -884,7 +887,6 @@
   }
 
   function iniciarBucleDocumento(inst, sesion, video) {
-    const intervalo = INTERVALO_DOCUMENTO_MS;
     const tick = async () => {
       sesion.timer = null;
       if (inst.sesionCamara !== sesion || inst.destruido) return;
@@ -898,7 +900,7 @@
           return;
         }
       }
-      if (inst.sesionCamara === sesion) sesion.timer = setTimeout(tick, intervalo);
+      if (inst.sesionCamara === sesion) sesion.timer = setTimeout(tick, INTERVALO_DOCUMENTO_MS);
     };
     sesion.timer = setTimeout(tick, 80);
   }
@@ -922,6 +924,8 @@
     }
     limpiarMotorDocumento(inst);
     ocultarIndicadorDocumento(inst);
+    inst.focoMemo = null;
+    inst.focoGris = null;
     inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0 };
     if (typeof window.ocultarZoomCamara === "function") {
       try { window.ocultarZoomCamara(inst.contenedorCamara); } catch (err) { /* control ausente */ }
