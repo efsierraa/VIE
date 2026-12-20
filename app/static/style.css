@@ -475,10 +475,6 @@ button.small.danger:hover { background: none; color: #a91e1e; }
     background: var(--verde-suave);
     color: var(--verde-oscuro);
   }
-  .top .selector-idioma button.idioma-opcion[aria-current="true"]:hover {
-    background: var(--verde-oscuro);
-    color: #fff;
-  }
 }
 /* En táctil el hover se queda pegado; solo :active da respuesta al toque. */
 @media (hover: none) {
