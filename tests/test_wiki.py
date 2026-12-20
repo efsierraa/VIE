@@ -97,7 +97,7 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "pip install pytest" in workflow
     assert "python -m pytest --noconftest tests/test_wiki.py -q" in workflow
     assert "dry_run:" in workflow
-    assert "VIE_WIKI_DRY_RUN: ${{ github.event.inputs.dry_run == 'true' }}" in workflow
+    assert "VIE_WIKI_DRY_RUN: ${{ github.event.inputs.dry_run }}" in workflow
     assert "x-access-token" not in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
     assert "VIE_WIKI_BRANCH: master" in workflow
@@ -160,6 +160,9 @@ def test_separa_credenciales_del_remoto():
         modulo._sin_credenciales("https://TOKEN@github.com/efsierraa/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="clave sin usuario"):
         modulo._sin_credenciales("https://:TOKEN@github.com/efsierraa/VIE.wiki.git")
+    with pytest.raises(RuntimeError, match="token en la URL está vacío"):
+        modulo._sin_credenciales("https://github.com/efsierraa/VIE.wiki.git?token=")
+    assert modulo._sin_credenciales("https://github.com/a/b#frag") == ("https://github.com/a/b", None, None)
     limpio, usuario, clave = modulo._sin_credenciales("https://github.com/efsierraa/VIE.wiki.git?token=secreto&x=1")
     assert limpio == "https://github.com/efsierraa/VIE.wiki.git?x=1"
     assert usuario is None
@@ -255,7 +258,7 @@ def test_entorno_git_conserva_config_por_entorno(tmp_path, monkeypatch):
     assert sin_token["GIT_TERMINAL_PROMPT"] == "0"
     assert "VIE_WIKI_TOKEN" not in sin_token
     assert "VIE_WIKI_ASKPASS_TOKEN" not in sin_token
-    assert "GIT_ASKPASS" not in sin_token
+    assert "GIT_ASKPASS" in sin_token
 
 
 def _git(*args: str, cwd: Path | None = None) -> str:

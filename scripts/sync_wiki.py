@@ -77,14 +77,14 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
         )
     try:
         partes = urlsplit(remote)
+        usuario = unquote(partes.username) if partes.username is not None else None
+        clave = unquote(partes.password) if partes.password else None
     except ValueError:
         raise RuntimeError("URL de remoto inválida; revisa el formato.") from None
     if partes.scheme not in {"https", "http", "file"}:
         raise RuntimeError(
             f"Esquema de remoto no soportado: {partes.scheme!r}. Usa https://, http:// o file://."
         )
-    usuario = unquote(partes.username) if partes.username is not None else None
-    clave = unquote(partes.password) if partes.password else None
     if partes.scheme in {"https", "http"}:
         if usuario is not None and clave is None:
             raise RuntimeError(
@@ -103,7 +103,12 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
         for par in consulta.split("&"):
             nombre, separador, valor = par.partition("=")
             if separador and nombre.lower() in {"token", "access_token", "private_token"}:
-                token_query = unquote(valor) or token_query
+                valor_decodificado = unquote(valor)
+                if not valor_decodificado:
+                    raise RuntimeError(
+                        "El parámetro de token en la URL está vacío; quita el parámetro o usa VIE_WIKI_TOKEN."
+                    )
+                token_query = valor_decodificado
             else:
                 filtrados.append(par)
         if token_query is not None:
@@ -114,11 +119,12 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
                 "El remoto incluye más de una credencial en la URL; usa VIE_WIKI_TOKEN."
             )
         clave = token_query
-    if usuario is None and clave is None:
-        # Sin credenciales ni token en query se preserva la URL original intacta.
-        return remote, None, None
     netloc = partes.netloc.rsplit("@", 1)[-1]
-    limpio = urlunsplit((partes.scheme, netloc, partes.path, consulta, partes.fragment))
+    if usuario is None and clave is None:
+        # Sin credenciales ni token en query se devuelve la URL normalizada sin fragmento.
+        limpio = urlunsplit((partes.scheme, netloc, partes.path, consulta, ""))
+        return limpio, None, None
+    limpio = urlunsplit((partes.scheme, netloc, partes.path, consulta, ""))
     return limpio, usuario, clave
 
 
@@ -126,6 +132,7 @@ def _entorno_base() -> dict[str, str]:
     entorno = dict(os.environ)
     entorno["GIT_TERMINAL_PROMPT"] = "0"
     entorno.pop("GIT_ASKPASS", None)
+    entorno.pop("GIT_CONFIG_PARAMETERS", None)
     entorno.pop("VIE_WIKI_TOKEN", None)
     entorno.pop(ASKPASS_TOKEN_VAR, None)
     return entorno
@@ -133,8 +140,6 @@ def _entorno_base() -> dict[str, str]:
 
 def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
     entorno = _entorno_base()
-    if not token:
-        return entorno
     fd, ruta = tempfile.mkstemp(prefix="askpass-", suffix=".sh", dir=tmp)
     askpass = Path(ruta)
     try:
@@ -172,9 +177,10 @@ def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
         {
             "GIT_ASKPASS": str(askpass),
             "VIE_WIKI_USER": usuario,
-            ASKPASS_TOKEN_VAR: token,
         }
     )
+    if token:
+        entorno[ASKPASS_TOKEN_VAR] = token
     return entorno
 
 
@@ -222,16 +228,24 @@ def _es_rechazo_push(mensaje: str) -> bool:
     return any(marca in texto for marca in MARCAS_RECHAZO_PUSH)
 
 
-def _formatear_eliminados(eliminados: list[str]) -> str:
-    def limpiar(nombre: str) -> str:
-        return "".join(
-            caracter
-            if not (ord(caracter) < 32 or 127 <= ord(caracter) <= 159)
-            else f"\\x{ord(caracter):02x}"
-            for caracter in nombre
-        )
+def _limpiar_control(nombre: str) -> str:
+    return "".join(
+        caracter
+        if not (ord(caracter) < 32 or 127 <= ord(caracter) <= 159)
+        else f"\\x{ord(caracter):02x}"
+        for caracter in nombre
+    )
 
-    return ", ".join(sorted(set(limpiar(nombre) for nombre in eliminados))) or "ninguna"
+
+def _resumir_nombres(nombres: list[str], limite: int = 10) -> str:
+    limpios = sorted(set(_limpiar_control(nombre) for nombre in nombres))
+    if len(limpios) > limite:
+        return ", ".join(limpios[:limite]) + f" y {len(limpios) - limite} más"
+    return ", ".join(limpios)
+
+
+def _formatear_eliminados(eliminados: list[str]) -> str:
+    return ", ".join(sorted(set(_limpiar_control(nombre) for nombre in eliminados))) or "ninguna"
 
 
 def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
@@ -296,7 +310,12 @@ def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
             entry.unlink()
 
     for archivo in files:
-        shutil.copyfile(archivo, clone / archivo.name)
+        destino = clone / archivo.name
+        if destino.exists() and destino.samefile(archivo):
+            raise RuntimeError(
+                f"El origen y el clon comparten el archivo '{_limpiar_control(archivo.name)}'."
+            )
+        shutil.copyfile(archivo, destino)
     return eliminados
 
 
@@ -317,13 +336,13 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
     enlaces = [p.name for p in entradas if p.is_symlink()]
     if enlaces:
         raise RuntimeError(
-            "docs/wiki no admite enlaces simbólicos: " + ", ".join(enlaces)
+            "docs/wiki no admite enlaces simbólicos: " + _resumir_nombres(enlaces)
         )
     subdirectorios = [p.name for p in entradas if p.is_dir()]
     if subdirectorios:
         raise RuntimeError(
             "docs/wiki solo admite archivos planos; encontré subdirectorios: "
-            + ", ".join(subdirectorios)
+            + _resumir_nombres(subdirectorios)
         )
     files = [p for p in entradas if p.is_file()]
     if any(archivo.name == ".git" for archivo in files):
@@ -511,6 +530,7 @@ def main() -> int:
         _, _, clave = _sin_credenciales(args.remote)
         secreto = secreto or clave
     except RuntimeError:
+        # Solo se extrae el secreto para sanear mensajes si sync falla después.
         pass
     try:
         sync(Path(args.source), args.remote, args.branch, args.message, dry_run)
