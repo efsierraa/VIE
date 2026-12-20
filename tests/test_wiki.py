@@ -1,4 +1,6 @@
 """Wiki de usuario: páginas fuente, enlaces, regla de publicación y sincronización."""
+import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -68,6 +70,10 @@ def test_readme_enlaza_a_la_wiki_y_a_la_regla():
     assert "https://github.com/efsierraa/VIE/wiki" in readme
     assert "docs/wiki-publicacion.md" in readme
     assert "docs/wiki/" in readme
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert "docs/wiki/" in agents
+    assert "scripts/sync_wiki.py" in agents
+    assert "docs/wiki-publicacion.md" in agents
 
 
 def test_workflow_wiki_publica_al_cambiar_docs_wiki():
@@ -76,6 +82,20 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "contents: write" in workflow
     assert "scripts/sync_wiki.py" in workflow
     assert ".github/workflows/wiki-sync.yml" in workflow
+    assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in workflow
+    assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
+    assert "VIE_WIKI_BRANCH: ${{ inputs.wiki_branch || 'master' }}" in workflow
+    run_line = next(line for line in workflow.splitlines() if line.strip().startswith("run:"))
+    assert "${{" not in run_line
+    assert "${VIE_WIKI_SHA}" in run_line
+
+
+def test_sanitize_oculta_credenciales():
+    spec = importlib.util.spec_from_file_location("sync_wiki", ROOT / "scripts" / "sync_wiki.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    assert modulo._sanitize("https://x-access-token:secreto@github.com/a/b") == "https://***@github.com/a/b"
+    assert "secreto" not in modulo._sanitize("https://x-access-token:sec@reto@github.com/a/b")
 
 
 def _git(*args: str, cwd: Path | None = None) -> str:
@@ -91,7 +111,17 @@ def _git(*args: str, cwd: Path | None = None) -> str:
     return r.stdout.strip()
 
 
-def test_sync_wiki_espeja_actualiza_y_elimina(tmp_path):
+def _publicar(origen: Path, remoto: str, *extra: str):
+    return subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "sync_wiki.py"), "--source", str(origen), "--remote", remoto, *extra],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+
+def _repo_wiki_inicial(tmp_path: Path) -> Path:
     remoto = tmp_path / "remoto.git"
     _git("init", "--bare", "--initial-branch=master", str(remoto))
     semilla = tmp_path / "semilla"
@@ -99,28 +129,23 @@ def test_sync_wiki_espeja_actualiza_y_elimina(tmp_path):
     _git("config", "core.autocrlf", "false", cwd=semilla)
     _git("config", "user.name", "Prueba", cwd=semilla)
     _git("config", "user.email", "prueba@example.com", cwd=semilla)
-    (semilla / "Home.md").write_text("# VIE\n\nContenido inicial.\n", encoding="utf-8")
+    (semilla / "Home.md").write_text("# VIE\n\nContenido viejo.\n", encoding="utf-8")
     _git("add", "Home.md", cwd=semilla)
     _git("commit", "-m", "wiki inicial", cwd=semilla)
     _git("push", "origin", "HEAD:master", cwd=semilla)
+    return remoto
+
+
+def test_sync_wiki_espeja_actualiza_y_elimina(tmp_path):
+    remoto = _repo_wiki_inicial(tmp_path)
 
     origen = tmp_path / "origen"
     origen.mkdir()
     (origen / "Home.md").write_text("# VIE\n\nContenido nuevo.\n", encoding="utf-8")
+    os.utime(origen / "Home.md", (946684800, 946684800))
     (origen / "guarda.md").write_text("# Guarda\n\nPágina nueva.\n", encoding="utf-8")
 
-    script = ROOT / "scripts" / "sync_wiki.py"
-
-    def publicar():
-        return subprocess.run(
-            [sys.executable, str(script), "--source", str(origen), "--remote", remoto.as_uri()],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        )
-
-    r = publicar()
+    r = _publicar(origen, remoto.as_uri())
     assert r.returncode == 0, r.stderr or r.stdout
     _git("clone", remoto.as_uri(), str(tmp_path / "lectura"))
     lectura = tmp_path / "lectura"
@@ -128,12 +153,40 @@ def test_sync_wiki_espeja_actualiza_y_elimina(tmp_path):
     assert (lectura / "Home.md").read_text(encoding="utf-8").strip() == "# VIE\n\nContenido nuevo."
     assert (lectura / "guarda.md").read_text(encoding="utf-8").strip() == "# Guarda\n\nPágina nueva."
 
-    r = publicar()
+    r = _publicar(origen, remoto.as_uri())
     assert r.returncode == 0, r.stderr or r.stdout
     assert "Wiki sin cambios" in r.stdout
 
     (origen / "guarda.md").unlink()
-    r = publicar()
+    r = _publicar(origen, remoto.as_uri())
     assert r.returncode == 0, r.stderr or r.stdout
     _git("pull", "origin", "master", cwd=lectura)
     assert not (lectura / "guarda.md").exists()
+    assert "Elimina de la wiki entradas ausentes en docs/wiki: guarda.md" in _git("log", "-1", "--format=%B", cwd=lectura)
+
+
+def test_sync_wiki_rechaza_subdirectorios(tmp_path):
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n", encoding="utf-8")
+    (origen / "sub").mkdir()
+
+    r = _publicar(origen, str(tmp_path / "remoto.git"))
+    assert r.returncode != 0
+    assert "subdirectorios" in r.stderr
+    assert "sub" in r.stderr
+
+
+def test_sync_wiki_diagnostica_rama_inexistente_y_fallo_de_acceso(tmp_path):
+    remoto = _repo_wiki_inicial(tmp_path)
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n", encoding="utf-8")
+
+    r = _publicar(origen, remoto.as_uri(), "--branch", "rama-que-no-existe")
+    assert r.returncode != 0
+    assert "no existe" in r.stderr
+
+    r = _publicar(origen, (tmp_path / "no-existe.git").as_uri())
+    assert r.returncode != 0
+    assert "No se pudo acceder" in r.stderr

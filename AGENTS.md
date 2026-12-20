@@ -110,6 +110,13 @@ Toda PR actualiza `README.md`, `docs/`, `.env.example` y, cuando cambia el texto
 producto o la forma en que se presenta la app, `app/templates/acerca.html` (la página
 `/acerca`). La documentación describe el cambio tal como queda en el repo.
 
+Todo cambio de flujo, estado, requisito, pantalla o texto visible en la app actualiza en
+la misma PR la página correspondiente de `docs/wiki/` (y `_Sidebar.md` o `Home.md` si
+añade una página), además de `README.md`, `docs/`, `.env.example` y `/acerca` cuando
+aplique. La wiki de GitHub se sincroniza desde `docs/wiki/` mediante
+`scripts/sync_wiki.py` y el workflow; no se edita directamente en GitHub y el cambio de
+la wiki viaja en la misma PR. La regla completa está en `docs/wiki-publicacion.md`.
+
 Si el cambio afecta cómo se explica la app —quién la administra, quién la usa, qué rol
 hace qué— la página `/acerca` se actualiza en la misma PR, con `clarity`.
 
@@ -122,9 +129,9 @@ Un cambio mayor no se mergea con documentación vieja. Se considera mayor: model
 o migración, roles o permisos, autenticación, contrato de API, variables de entorno,
 despliegue, respaldos, retención, flujos o pantallas de usuario, y las integraciones de
 soporte o notificaciones. La PR actualiza en el mismo cambio todo lo afectado: `README.md`,
-`docs/`, `.env.example`, `app/templates/acerca.html`, la auditoría y los runbooks. Si algún
-documento no aplica, se dice en la sección Documentación con el motivo. “Después lo
-actualizamos” no es una opción.
+`docs/`, `docs/wiki/`, `.env.example`, `app/templates/acerca.html`, la auditoría y los
+runbooks. Si algún documento no aplica, se dice en la sección Documentación con el motivo.
+“Después lo actualizamos” no es una opción.
 
 La documentación se escribe con **clarity** y no inventa cifras, alcances ni
 atribuciones. Si falta un dato, se marca o se pregunta.
