@@ -134,8 +134,8 @@ def test_espanol_es_el_idioma_por_defecto(client):
     selector = _selector_idioma(r.text)
     assert 'action="/idioma"' in selector
     assert 'role="group" aria-label="Idioma"' in selector
-    assert 'aria-label="Español" aria-pressed="true"' in selector
-    assert 'aria-label="English" aria-pressed="false"' in selector
+    assert 'aria-label="Idioma: Español" aria-pressed="true"' in selector
+    assert 'aria-label="Idioma: English" aria-pressed="false"' in selector
 
 
 def test_cookie_invalida_cae_al_espanol(client):
@@ -158,8 +158,8 @@ def test_selector_guarda_cookie_y_cambia_pagina(client):
     assert "Sign in" in r.text
     selector = _selector_idioma(r.text)
     assert 'role="group" aria-label="Language"' in selector
-    assert 'aria-label="Español" aria-pressed="false"' in selector
-    assert 'aria-label="English" aria-pressed="true"' in selector
+    assert 'aria-label="Language: Español" aria-pressed="false"' in selector
+    assert 'aria-label="Language: English" aria-pressed="true"' in selector
     assert "/i18n/en.js" in r.text
 
 
@@ -200,8 +200,8 @@ def _selector_idioma(pagina: str) -> str:
     return coincidencia.group(0)
 
 
-@pytest.mark.parametrize("idioma", ["es", "en"])
-def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, idioma):
+@pytest.mark.parametrize("idioma, etiqueta", [("es", "Idioma"), ("en", "Language")])
+def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, idioma, etiqueta):
     client.cookies.clear()
     client.cookies.set("vie_idioma", idioma)
     selector = _selector_idioma(client.get("/login").text)
@@ -209,6 +209,7 @@ def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, i
     assert "Cambiar" not in selector
     assert 'method="post" action="/idioma"' in selector
     assert 'name="siguiente" value="/login"' in selector
+    assert f'role="group" aria-label="{etiqueta}"' in selector
     opciones = (
         ("es", "ES", "Español", "/static/bandera-co.svg"),
         ("en", "EN", "English", "/static/bandera-gb.svg"),
@@ -216,7 +217,7 @@ def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, i
     for codigo, sigla, nombre, bandera in opciones:
         activo = "true" if codigo == idioma else "false"
         assert f'name="idioma" value="{codigo}"' in selector
-        assert f'aria-label="{nombre}" aria-pressed="{activo}"' in selector
+        assert f'aria-label="{etiqueta}: {nombre}" aria-pressed="{activo}"' in selector
         assert f'src="{bandera}" alt="" aria-hidden="true" width="24" height="16"' in selector
         assert f'<span class="idioma-sigla" aria-hidden="true">{sigla}</span>' in selector
     assert selector.count('aria-pressed="true"') == 1
@@ -236,6 +237,7 @@ def test_catalogo_no_conserva_claves_del_selector_anterior():
     for idioma in i18n.IDIOMAS:
         assert "idioma.cambiar" not in datos[idioma]
         assert "idioma.etiqueta" in datos[idioma]
+        assert "idioma.opcion" in datos[idioma]
 
 
 def test_catalogo_js_del_idioma_activo(client):

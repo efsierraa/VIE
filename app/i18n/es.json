@@ -1,5 +1,6 @@
 {
   "idioma.etiqueta": "Idioma",
+  "idioma.opcion": "Idioma: {nombre}",
   "comun.buscar": "Buscar",
   "comun.limpiar": "Limpiar",
   "comun.anterior": "← Anterior",

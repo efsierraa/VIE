@@ -34,20 +34,21 @@ y el selector queda bajo la marca; en 1100 px queda alineado a la derecha.
 | Texto activo | `#fff` sobre `#1b5e20` | 7,87:1 |
 | Texto inactivo | `#1b5e20` sobre `#fff` | 7,87:1 |
 | Hover inactivo | `#1b5e20` sobre `#e8f5e9` | 7,00:1 |
-| Anillo de foco sobre blanco | `#111` sobre `#fff` | 18,88:1 |
-| Anillo de foco sobre cabecera | `#111` sobre `#2e7d32` | 3,68:1 |
+| Anillo de foco | `#1b5e20` sobre `#fff` | 7,87:1 |
 
-El idioma activo combina fondo verde oscuro, texto blanco, peso 700 frente a 600, anillo
-interior blanco de 2 px y `aria-pressed="true"`; no depende solo del color.
+El anillo de foco (`outline-offset: 0`) ocupa el padding blanco de 2 px del grupo y el
+espacio entre botones, sin salir sobre la cabecera verde. El idioma activo combina fondo
+verde oscuro, texto blanco, peso 700 frente a 600, anillo interior blanco de 2 px y
+`aria-pressed="true"`; no depende solo del color.
 
 ## Teclado y sin JavaScript
 
 - Al tabular hasta `ES`, `document.activeElement` es `BUTTON.idioma-opcion` con
-  `aria-label="Español"`, `outline: 2px solid rgb(17, 17, 17)` con `outline-offset: 2px`
-  y 69,6×44 px.
+  `aria-label="Idioma: Español"`, `outline: 2px solid rgb(27, 94, 32)` con
+  `outline-offset: 0px` y 69,6×44 px.
 - Con `Emulation.setScriptExecutionDisabled(true)`, un clic real en `EN` envió
   `POST /idioma`, volvió a `/login` con `lang="en"` y cookie `vie_idioma=en`; el marcado
   quedó con `ES` en `aria-pressed="false"` y `EN` en `aria-pressed="true"`.
-- Las banderas llevan `alt=""` y `aria-hidden="true"`; el nombre accesible de cada botón
-  es `Español` o `English` mediante `aria-label`, y la sigla visible `ES`/`EN` está
-  oculta a lectores de pantalla.
+- Las banderas llevan `alt=""` y `aria-hidden="true"`; cada botón tiene `aria-label` con
+  la etiqueta del grupo y el nombre del idioma (`Idioma: Español`, `Language: English`), y
+  la sigla visible `ES`/`EN` está oculta a lectores de pantalla.

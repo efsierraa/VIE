@@ -23,7 +23,7 @@
     "botones": [
       {
         "value": "es",
-        "nombre": "Español",
+        "nombre": "Idioma: Español",
         "pressed": "true",
         "sigla": "ES",
         "x": 14.8,
@@ -36,7 +36,7 @@
       },
       {
         "value": "en",
-        "nombre": "English",
+        "nombre": "Idioma: English",
         "pressed": "false",
         "sigla": "EN",
         "x": 86.4,
@@ -101,7 +101,7 @@
     "botones": [
       {
         "value": "es",
-        "nombre": "Español",
+        "nombre": "Idioma: Español",
         "pressed": "true",
         "sigla": "ES",
         "x": 14.8,
@@ -114,7 +114,7 @@
       },
       {
         "value": "en",
-        "nombre": "English",
+        "nombre": "Idioma: English",
         "pressed": "false",
         "sigla": "EN",
         "x": 86.4,
@@ -179,7 +179,7 @@
     "botones": [
       {
         "value": "es",
-        "nombre": "Español",
+        "nombre": "Idioma: Español",
         "pressed": "true",
         "sigla": "ES",
         "x": 940,
@@ -192,7 +192,7 @@
       },
       {
         "value": "en",
-        "nombre": "English",
+        "nombre": "Idioma: English",
         "pressed": "false",
         "sigla": "EN",
         "x": 1011.6,
@@ -257,7 +257,7 @@
     "botones": [
       {
         "value": "es",
-        "nombre": "Español",
+        "nombre": "Language: Español",
         "pressed": "false",
         "sigla": "ES",
         "x": 14.8,
@@ -270,7 +270,7 @@
       },
       {
         "value": "en",
-        "nombre": "English",
+        "nombre": "Language: English",
         "pressed": "true",
         "sigla": "EN",
         "x": 86.4,
@@ -408,9 +408,9 @@
       "etiqueta": "BUTTON",
       "clase": "idioma-opcion",
       "value": "es",
-      "nombre": "Español",
-      "outline": "2px solid rgb(17, 17, 17)",
-      "outlineOffset": "2px",
+      "nombre": "Idioma: Español",
+      "outline": "2px solid rgb(27, 94, 32)",
+      "outlineOffset": "0px",
       "shadow": "rgb(255, 255, 255) 0px 0px 0px 2px inset",
       "ancho": 69.6,
       "alto": 44
@@ -420,9 +420,9 @@
     "etiqueta": "BUTTON",
     "clase": "idioma-opcion",
     "value": "es",
-    "nombre": "Español",
-    "outline": "2px solid rgb(17, 17, 17)",
-    "outlineOffset": "2px",
+    "nombre": "Idioma: Español",
+    "outline": "2px solid rgb(27, 94, 32)",
+    "outlineOffset": "0px",
     "shadow": "rgb(255, 255, 255) 0px 0px 0px 2px inset",
     "ancho": 69.6,
     "alto": 44
