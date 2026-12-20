@@ -3,7 +3,8 @@
 Capturas y medidas del selector segmentado de `app/templates/base.html` en Chrome
 159.0.8154.113 headless sobre `GET /login` local (Python 3.15, FastAPI/uvicorn, SQLite).
 Las capturas y `medidas.json` se generaron con Chrome DevTools Protocol; `medidas.json`
-conserva las medidas completas.
+conserva las medidas completas, con metadatos de fecha, commit (`b4e3e23f49`), rama,
+navegador, herramienta y vista, y claves en minúsculas con guion bajo.
 
 ## Capturas
 
@@ -51,8 +52,9 @@ el inactivo a `--verde-suave` para dar respuesta al clic.
 
 - Al tabular hasta `ES`, `document.activeElement` es `BUTTON.idioma-opcion` con
   `aria-label="Idioma: Español (Latinoamérica)"`, `outline: 2px solid rgb(27, 94, 32)` con
-  `outline-offset: 1px`, anillo interior blanco de 2 px y 65,9×44 px. El recorrido de
-  `medidas.json` omite el nodo `BODY` (foco fuera del documento).
+  `outline-offset: 1px`, anillo interior blanco de 2 px, halo exterior blanco de 1 px y
+  65,9×44 px. El recorrido de `medidas.json` omite el nodo `BODY` (foco fuera del
+  documento) y no duplica la última entrada.
 - Con el puntero sobre `EN` inactivo, el fondo calculado es `rgb(232, 245, 233)` y el
   texto `rgb(27, 94, 32)`: la regla de hover del selector gana a `button:hover`.
 - Los dos pesos de fuente son 600; el estado activo no cambia de peso ni de ancho al
