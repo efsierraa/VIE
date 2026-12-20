@@ -1454,7 +1454,14 @@ def actualizar_perfil(
     if cambios:
         _registrar_edicion(db, "usuario", user.username, user, cambios)
     if cambios_formato:
-        _registrar_edicion(db, "conjunto", str(conjunto.id), user, cambios_formato)
+        _registrar_edicion(
+            db,
+            "conjunto",
+            str(conjunto.id),
+            user,
+            cambios_formato,
+            conjunto_id=conjunto.id,
+        )
     db.commit()
     return {
         "ok": True,
@@ -3546,24 +3553,29 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
     )
     asignados = asegurar_codigos_paquetes(db, pkgs)
     out = []
-    for p in pkgs:
-        d = package_dict(p, para_residente=True)
-        if p.status == "en_porteria":
-            if p.photo:
-                d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
-            lineas = [f"Código: {p.short_code}"] if p.short_code else []
-            destino = texto_destino(user, user.tower, user.apartment)
-            if destino:
-                lineas.append(destino)
-            try:
-                codigo_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
-            except HTTPException as exc:
-                if exc.status_code != 409:
-                    raise
-                codigo_uri, formato = None, None
-            d["qr_data_uri"] = codigo_uri
-            d["formato_codigo"] = formato
-        out.append(d)
+    try:
+        for p in pkgs:
+            d = package_dict(p, para_residente=True)
+            if p.status == "en_porteria":
+                if p.photo:
+                    d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
+                lineas = [f"Código: {p.short_code}"] if p.short_code else []
+                destino = texto_destino(user, user.tower, user.apartment)
+                if destino:
+                    lineas.append(destino)
+                try:
+                    codigo_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
+                except HTTPException as exc:
+                    if exc.status_code != 409:
+                        raise
+                    codigo_uri, formato = None, None
+                d["qr_data_uri"] = codigo_uri
+                d["formato_codigo"] = formato
+            out.append(d)
+    except Exception:
+        if asignados:
+            db.rollback()
+        raise
     if asignados:
         db.commit()
     pendientes = sum(1 for p in pkgs if p.status == "en_porteria")
