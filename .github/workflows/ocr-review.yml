@@ -1,6 +1,11 @@
 name: OpenCodeReview
 
-# Revisión automática de PRs con OpenCodeReview.
+# Revisión manual de PRs con OpenCodeReview.
+# Abrir o actualizar una PR no dispara la revisión: cada ejecución consume
+# presupuesto del modelo. Solo un mantenedor del repositorio (permiso `admin`,
+# `maintain` o `write` según la API de permisos de colaborador) la invoca
+# comentando `/open-code-review` o `@open-code-review` en la PR.
+#
 # Configura en Settings -> Secrets and variables -> Actions:
 #   secret    OCR_LLM_URL
 #   secret    OCR_LLM_AUTH_TOKEN
@@ -8,13 +13,11 @@ name: OpenCodeReview
 #   variable  OCR_LLM_USE_ANTHROPIC  ('true' para Claude, 'false' para OpenAI-compatible)
 #
 # Sin esas credenciales el job termina en verde con un aviso, sin romper el CI.
-# Se usa `pull_request` (no `pull_request_target`): los PRs desde forks no reciben
-# secretos y el job se omite. Para revisar forks habría que cambiar el trigger y
-# habilitar la política de `pull_request_target` en Settings -> Actions -> Policies.
+# Se usa `issue_comment` (no `pull_request_target`): el workflow corre desde `main`
+# con el token del repo base, pero no hace checkout del código del PR; el job
+# `permisos` verifica al autor del comentario antes de exponer los secretos OCR.
 
 on:
-  pull_request:
-    types: [opened, ready_for_review]
   issue_comment:
     types: [created]
 
@@ -23,63 +26,72 @@ permissions:
   pull-requests: write
 
 concurrency:
-  # Solo los eventos que realmente revisan comparten grupo; un comentario
-  # cualquiera no debe cancelar una revisión en curso.
+  # Solo las invocaciones comparten grupo; un comentario cualquiera no debe
+  # cancelar una revisión en curso.
   group: >-
     ${{
       (
-        github.event_name == 'pull_request'
-        || (
-          github.event_name == 'issue_comment'
-          && github.event.issue.pull_request
-          && github.event.comment.user.type != 'Bot'
-          && (
-            github.event.comment.author_association == 'MEMBER'
-            || github.event.comment.author_association == 'OWNER'
-            || github.event.comment.author_association == 'COLLABORATOR'
-          )
-          && (
-            startsWith(github.event.comment.body, '/open-code-review')
-            || startsWith(github.event.comment.body, '@open-code-review')
-          )
-        )
-      )
-      && format('ocr-{0}', github.event.pull_request.number || github.event.issue.number)
-      || format('noop-{0}', github.run_id)
-    }}
-  cancel-in-progress: true
-
-jobs:
-  review:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    if: |
-      github.event_name == 'pull_request'
-      || (
-        github.event_name == 'issue_comment'
-        && github.event.issue.pull_request
+        github.event.issue.pull_request
         && github.event.comment.user.type != 'Bot'
-        && (
-          github.event.comment.author_association == 'MEMBER'
-          || github.event.comment.author_association == 'OWNER'
-          || github.event.comment.author_association == 'COLLABORATOR'
-        )
         && (
           startsWith(github.event.comment.body, '/open-code-review')
           || startsWith(github.event.comment.body, '@open-code-review')
         )
       )
+      && format('ocr-{0}', github.event.issue.number)
+      || format('noop-{0}', github.run_id)
+    }}
+  cancel-in-progress: true
+
+jobs:
+  permisos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: |
+      github.event.issue.pull_request
+      && github.event.comment.user.type != 'Bot'
+      && (
+        startsWith(github.event.comment.body, '/open-code-review')
+        || startsWith(github.event.comment.body, '@open-code-review')
+      )
+    outputs:
+      es_mantenedor: ${{ steps.permiso.outputs.es_mantenedor }}
+    steps:
+      - name: Verificar permiso de mantenedor
+        id: permiso
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              username: context.actor,
+            });
+            const permitidos = ['admin', 'maintain', 'write'];
+            const esMantenedor = permitidos.includes(data.permission);
+            core.setOutput('es_mantenedor', String(esMantenedor));
+            core.notice(
+              esMantenedor
+                ? `${context.actor} tiene permiso ${data.permission}; se ejecuta OpenCodeReview.`
+                : `${context.actor} no tiene permiso de mantenedor (${data.permission || 'none'}); se omite OpenCodeReview.`,
+            );
+
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: permisos
+    if: needs.permisos.outputs.es_mantenedor == 'true'
     env:
       OCR_ENABLED: ${{ secrets.OCR_LLM_URL != '' && secrets.OCR_LLM_AUTH_TOKEN != '' && vars.OCR_LLM_MODEL != '' }}
     steps:
       - name: Aviso sin credenciales
         if: env.OCR_ENABLED != 'true'
         run: |
-          echo "::notice title=OpenCodeReview::Configura OCR_LLM_URL, OCR_LLM_AUTH_TOKEN y OCR_LLM_MODEL para activar la revisión automática."
+          echo "::notice title=OpenCodeReview::Configura OCR_LLM_URL, OCR_LLM_AUTH_TOKEN y OCR_LLM_MODEL para activar la revisión."
 
       - name: Resolver PR para comentario
         id: pr-context
-        if: env.OCR_ENABLED == 'true' && github.event_name == 'issue_comment'
+        if: env.OCR_ENABLED == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
@@ -104,6 +116,6 @@ jobs:
           effort: medium
           max_tokens_budget: '2000000'
           # OpenCode Go exige un ID de sesión estable por conversación.
-          llm_extra_headers: x-opencode-session=ocr-${{ github.event.pull_request.number || github.run_id }}
+          llm_extra_headers: x-opencode-session=ocr-${{ github.event.issue.number }}
           base_ref: ${{ steps.pr-context.outputs.base_ref }}
           head_sha: ${{ steps.pr-context.outputs.head_sha }}

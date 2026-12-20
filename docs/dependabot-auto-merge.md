@@ -10,7 +10,7 @@ La aprobación sigue siendo humana. Antes de aprobar un PR de Dependabot, revisa
 
 ## Qué no cubre
 
-OpenCodeReview revisa el diff con un modelo; no instala dependencias, no ejecuta la app y no sustituye los tests. Además, GitHub no entrega los secrets del repositorio a workflows `pull_request` disparados por Dependabot, así que el job de OCR se omite en esos PRs. Hacerlo correr exigiría `pull_request_target` o `workflow_run`, y aun así solo revisaría el cambio de versión.
+OpenCodeReview revisa el diff con un modelo; no instala dependencias, no ejecuta la app y no sustituye los tests. Como en cualquier PR, solo se ejecuta si un mantenedor la invoca comentando `/open-code-review` o `@open-code-review`; abrir el PR de Dependabot no la dispara. El mecanismo está en [`docs/revision-opencode-review.md`](revision-opencode-review.md).
 
 El CI no levanta un despliegue de vista previa ni ejecuta pruebas de navegador. Las versiones de `requirements.txt` usan rangos `>=`; una instalación en Render puede resolver una versión más nueva que la probada en el PR. Para cerrar ese hueco hace falta fijar las versiones en un lockfile y desplegar desde él.
 

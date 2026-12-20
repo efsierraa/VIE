@@ -796,9 +796,14 @@ run termina en `startup_failure`, con 0 jobs y sin logs. Para recrearla, y para 
 descartaron `pull_request` y `workflow_run`, consulta
 [`docs/dependabot-auto-merge.md`](docs/dependabot-auto-merge.md).
 
-[OpenCodeReview](https://open-codereview.ai/) revisa además el diff del PR y publica los
-hallazgos como comentarios (`.github/workflows/ocr-review.yml`). Para activarlo, configura
-en GitHub → *Settings → Secrets and variables → Actions*:
+[OpenCodeReview](https://open-codereview.ai/) revisa además el diff de una PR y publica los
+hallazgos como comentarios (`.github/workflows/ocr-review.yml`). La revisión es manual:
+abrir o actualizar una PR no la dispara, porque cada ejecución consume presupuesto del
+modelo. Solo un mantenedor del repositorio con permiso `admin`, `maintain` o `write` la
+invoca comentando `/open-code-review` o `@open-code-review` en la PR. El workflow consulta
+el permiso con la API de GitHub e ignora bots, comentarios fuera de una PR y autores sin
+permiso de mantenedor. Para activarlo, configura en GitHub → *Settings → Secrets and
+variables → Actions*:
 
 | Tipo | Nombre | Valor |
 |---|---|---|
@@ -807,10 +812,10 @@ en GitHub → *Settings → Secrets and variables → Actions*:
 | Variable | `OCR_LLM_MODEL` | Nombre del modelo |
 | Variable | `OCR_LLM_USE_ANTHROPIC` | `true` para Claude; `false` o vacío para OpenAI-compatible |
 
-Sin esas credenciales el job de OCR se omite con un aviso y el CI sigue en verde. También se
-puede relanzar la revisión comentando `/open-code-review` en un PR. OpenCodeReview revisa el
-diff con un modelo; no ejecuta la app ni reemplaza los tests. En PRs de Dependabot el job se
-omite porque GitHub no entrega secrets a workflows `pull_request` disparados por Dependabot.
+Sin esas credenciales el job de OCR se omite con un aviso y el CI sigue en verde.
+OpenCodeReview revisa el diff con un modelo; no ejecuta la app ni reemplaza los tests. El
+detalle del disparo, la verificación de permisos y el motivo del control de costo están en
+[`docs/revision-opencode-review.md`](docs/revision-opencode-review.md).
 
 Si usas **OpenCode Go**, el endpoint es
 `https://opencode.ai/inference/go/openai/v1/chat/completions`, el modelo
@@ -830,7 +835,8 @@ El proyecto sigue estas reglas:
 - **Documentación en la misma PR**: `README.md`, `docs/`, `.env.example` y `/acerca` se
   actualizan cuando el cambio los afecta. Si no aplica, la PR lo dice con el motivo.
 - **Calidad**: antes de pedir revisión, el CI debe pasar y OpenCodeReview no debe tener
-  hallazgos pendientes. Después de cada merge se revisan las alertas de
+  hallazgos pendientes (la invoca un mantenedor con `/open-code-review` en la PR). Después
+  de cada merge se revisan las alertas de
   [Code Scanning](#seguridad) y se corrigen o descartan con justificación.
 - **Frontend**: Jinja2 y JavaScript vanilla, sin bundler ni framework, con el Zen de Python
   como guía de estilo.
