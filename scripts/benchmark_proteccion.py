@@ -31,7 +31,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 RUTA = "/acerca"
-IP_CLIENTE = ("198.51.100.10", 50000)
 MAX_SOLICITUDES = 10_000
 _ENTORNO_CONFIGURADO = False
 
@@ -75,23 +74,32 @@ def _percentil(valores: list[float], porcentaje: float) -> float:
 async def _correr(requests: int, concurrency: int, aplicacion) -> dict:
     import httpx
 
-    semaforo = asyncio.Semaphore(concurrency)
-    transporte = httpx.ASGITransport(app=aplicacion, client=IP_CLIENTE)
+    transporte = httpx.ASGITransport(app=aplicacion)
     async with httpx.AsyncClient(transport=transporte, base_url="http://testserver") as cliente:
         async def una():
-            async with semaforo:
-                inicio = time.perf_counter()
-                respuesta = await cliente.get(RUTA)
-                return (
-                    (time.perf_counter() - inicio) * 1000,
-                    respuesta.status_code,
-                    bool(
-                        respuesta.status_code == 429
-                        and respuesta.headers.get("retry-after")
-                    ),
-                )
+            inicio = time.perf_counter()
+            respuesta = await cliente.get(RUTA)
+            return (
+                (time.perf_counter() - inicio) * 1000,
+                respuesta.status_code,
+                bool(
+                    respuesta.status_code == 429
+                    and respuesta.headers.get("retry-after")
+                ),
+            )
 
-        mediciones = await asyncio.gather(*(una() for _ in range(requests)))
+        pendientes = iter(range(requests))
+
+        async def worker():
+            salida = []
+            for _ in pendientes:
+                salida.append(await una())
+            return salida
+
+        grupos = await asyncio.gather(
+            *(worker() for _ in range(min(concurrency, requests)))
+        )
+        mediciones = [m for grupo in grupos for m in grupo]
 
     latencias = [m[0] for m in mediciones]
     estados: Counter[int] = Counter(m[1] for m in mediciones)
@@ -132,7 +140,7 @@ async def _ejecutar(args) -> dict:
     resultados = {}
     try:
         # Calienta plantillas y caché de estáticos antes de medir.
-        transporte = httpx.ASGITransport(app=app, client=IP_CLIENTE)
+        transporte = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(
             transport=transporte, base_url="http://testserver"
         ) as cliente:

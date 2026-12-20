@@ -390,11 +390,19 @@ def consumir_global(request: Request) -> int | None:
             tokens = min(capacidad, tokens + max(0.0, ahora - ultimo) * tasa)
         if tokens < 1.0:
             espera = max(1, int(ceil((1.0 - tokens) / tasa)))
-            _cubos[ip] = [tokens, ahora]
-            _cubos.move_to_end(ip)
+            if cubo is None:
+                _cubos[ip] = [tokens, ahora]
+            else:
+                cubo[0] = tokens
+                cubo[1] = ahora
+                _cubos.move_to_end(ip)
             return espera
-        _cubos[ip] = [tokens - 1.0, ahora]
-        _cubos.move_to_end(ip)
+        if cubo is None:
+            _cubos[ip] = [tokens - 1.0, ahora]
+        else:
+            cubo[0] = tokens - 1.0
+            cubo[1] = ahora
+            _cubos.move_to_end(ip)
         return None
 
 
