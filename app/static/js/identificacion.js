@@ -13,6 +13,9 @@
   const CLAVE_CAMARA = "vie_camara_id";
   const URL_HTML5_QRCODE = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
   const INTEGRIDAD_HTML5_QRCODE = "sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+";
+  const FORMATOS_DOCUMENTO = ["qr_code", "pdf417"];
+  const INTERVALO_NATIVO_DOCUMENTO_MS = 140;
+  const INTERVALO_ZXING_DOCUMENTO_MS = 280;
   const METODOS_CODIGO = new Set(["pdf417", "qr", "mrz"]);
   const ETIQUETAS_METODO = {
     manual: "digitado a mano",
@@ -417,27 +420,222 @@
     if (inst.botonEscanear) actualizarInterfaz(inst);
   }
 
+  function esErrorCamaraNoDisponible(err) {
+    const nombre = err && err.name ? String(err.name) : "";
+    const texto = String(err && err.message ? err.message : err || "");
+    return nombre === "OverconstrainedError" || nombre === "NotFoundError"
+      || texto.includes("OverconstrainedError") || texto.includes("NotFoundError");
+  }
+
+  function zoomDigitalDocumento(caja) {
+    if (!caja || caja.dataset.zoomModo !== "digital") return 1;
+    const valor = Number(caja.dataset.zoomNivel);
+    return Number.isFinite(valor) && valor > 1 ? valor : 1;
+  }
+
+  function aplicarControlesCamaraDocumento(video) {
+    const stream = video && video.srcObject;
+    if (!stream || typeof stream.getVideoTracks !== "function") return;
+    const pista = stream.getVideoTracks()[0] || null;
+    if (!pista || typeof pista.getCapabilities !== "function" || typeof pista.applyConstraints !== "function") return;
+    let capacidades;
+    try { capacidades = pista.getCapabilities(); } catch (err) { return; }
+    const modos = [];
+    for (const [clave, valor] of [
+      ["focusMode", "continuous"],
+      ["exposureMode", "continuous"],
+      ["whiteBalanceMode", "continuous"],
+    ]) {
+      const disponibles = capacidades && capacidades[clave];
+      if (Array.isArray(disponibles) && disponibles.includes(valor)) modos.push([clave, valor]);
+    }
+    if (!modos.length) return;
+    (async () => {
+      for (const [clave, valor] of modos) {
+        try { await pista.applyConstraints({ advanced: [{ [clave]: valor }] }); }
+        catch (err) { console.warn("control de cámara no aplicado:", clave, err); }
+      }
+    })();
+  }
+
+  async function abrirStreamDocumento() {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+      throw new Error("La cámara no está disponible en este navegador");
+    }
+    const id = camaraGuardada();
+    const restricciones = (automatica) => ({
+      audio: false,
+      video: {
+        ...(id && !automatica ? { deviceId: { exact: id } } : { facingMode: { ideal: "environment" } }),
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+      },
+    });
+    try {
+      return { stream: await navigator.mediaDevices.getUserMedia(restricciones(false)), respaldo: false };
+    } catch (err) {
+      if (!id || !esErrorCamaraNoDisponible(err)) throw err;
+      const stream = await navigator.mediaDevices.getUserMedia(restricciones(true));
+      return { stream, respaldo: true };
+    }
+  }
+
+  function limpiarMotorDocumento(inst) {
+    const motor = inst.motorDocumento;
+    inst.motorDocumento = null;
+    if (!motor) return;
+    if (motor.tipo === "zxing") {
+      try { motor.lector.clear(); } catch (err) { /* nodo oculto ya retirado */ }
+      if (motor.contenedor && motor.contenedor.parentNode) motor.contenedor.remove();
+    }
+  }
+
+  async function crearMotorDocumento(inst) {
+    if (typeof window.BarcodeDetector === "function") {
+      try {
+        const soportes = await window.BarcodeDetector.getSupportedFormats();
+        const formatos = FORMATOS_DOCUMENTO.filter((f) => soportes.includes(f));
+        if (formatos.length === FORMATOS_DOCUMENTO.length) {
+          return { tipo: "nativo", detector: new window.BarcodeDetector({ formats: formatos }), canvas: null };
+        }
+      } catch (err) {
+        console.warn("BarcodeDetector para documentos:", err);
+      }
+    }
+    await cargarHtml5Qrcode();
+    const id = `lector-doc-${inst.id}-${Date.now()}`;
+    const contenedor = document.createElement("div");
+    contenedor.id = id;
+    contenedor.className = "solo-lector";
+    contenedor.style.position = "absolute";
+    contenedor.style.width = "1px";
+    contenedor.style.height = "1px";
+    contenedor.style.overflow = "hidden";
+    document.body.append(contenedor);
+    const formatos = window.Html5QrcodeSupportedFormats;
+    const opciones = { verbose: false };
+    if (formatos) opciones.formatsToSupport = [formatos.PDF_417, formatos.QR_CODE];
+    const lector = new window.Html5Qrcode(id, opciones);
+    return { tipo: "zxing", lector, contenedor, ocupado: false, canvas: null };
+  }
+
+  function recortarDocumento(inst, video, forzarCanvas = false) {
+    const motor = inst.motorDocumento;
+    if (!motor) return null;
+    const ancho = video.videoWidth || video.width || 0;
+    const alto = video.videoHeight || video.height || 0;
+    if (!ancho || !alto) return null;
+    const nivel = zoomDigitalDocumento(inst.contenedorCamara);
+    if (nivel <= 1 && !forzarCanvas) return video;
+    const anchoRecorte = Math.max(1, Math.round(ancho / nivel));
+    const altoRecorte = Math.max(1, Math.round(alto / nivel));
+    const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
+    if (canvas.width !== anchoRecorte || canvas.height !== altoRecorte) {
+      canvas.width = anchoRecorte;
+      canvas.height = altoRecorte;
+    }
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(
+      video,
+      Math.round((ancho - anchoRecorte) / 2),
+      Math.round((alto - altoRecorte) / 2),
+      anchoRecorte,
+      altoRecorte,
+      0,
+      0,
+      anchoRecorte,
+      altoRecorte
+    );
+    return canvas;
+  }
+
+  function blobDocumento(canvas) {
+    return new Promise((resolve) => {
+      if (!canvas || typeof canvas.toBlob !== "function") { resolve(null); return; }
+      canvas.toBlob((blob) => resolve(blob), "image/jpeg", 0.92);
+    });
+  }
+
+  async function detectarTextoDocumento(inst, video) {
+    const motor = inst.motorDocumento;
+    if (!motor) return "";
+    if (motor.tipo === "nativo") {
+      const fuente = recortarDocumento(inst, video);
+      if (!fuente) return "";
+      const codigos = await motor.detector.detect(fuente);
+      const primero = Array.isArray(codigos)
+        ? codigos.find((c) => c && typeof c.rawValue === "string" && c.rawValue)
+        : null;
+      return primero ? primero.rawValue : "";
+    }
+    if (motor.ocupado) return "";
+    motor.ocupado = true;
+    try {
+      const canvas = recortarDocumento(inst, video, true);
+      if (!canvas) return "";
+      const blob = await blobDocumento(canvas);
+      if (!blob) return "";
+      const archivo = new File([blob], "documento.jpg", { type: blob.type || "image/jpeg" });
+      const resultado = await motor.lector.scanFileV2(archivo, false);
+      return resultado && typeof resultado.decodedText === "string" ? resultado.decodedText : "";
+    } catch (err) {
+      // «No MultiFormat Readers were able to detect the code» es un cuadro sin
+      // código legible; el bucle sigue probando sin llenar la consola.
+      return "";
+    } finally {
+      motor.ocupado = false;
+    }
+  }
+
+  function iniciarBucleDocumento(inst, sesion, video) {
+    const motor = inst.motorDocumento;
+    const intervalo = motor && motor.tipo === "nativo"
+      ? INTERVALO_NATIVO_DOCUMENTO_MS
+      : INTERVALO_ZXING_DOCUMENTO_MS;
+    const tick = async () => {
+      sesion.timer = null;
+      if (inst.sesionCamara !== sesion || inst.destruido) return;
+      if (!document.hidden && video.readyState >= 2 && video.videoWidth) {
+        let texto = "";
+        try { texto = await detectarTextoDocumento(inst, video); }
+        catch (err) { console.debug("lectura de documento:", err); }
+        if (inst.sesionCamara !== sesion || inst.destruido) return;
+        if (texto && texto.trim()) {
+          alLeerCodigo(inst, sesion, texto.trim());
+          return;
+        }
+      }
+      if (inst.sesionCamara === sesion) sesion.timer = setTimeout(tick, intervalo);
+    };
+    sesion.timer = setTimeout(tick, 80);
+  }
+
   function detenerCamara(inst) {
     inst.generacionCamara = (inst.generacionCamara || 0) + 1;
-    const escaner = inst.escaner;
-    inst.escaner = null;
+    const sesion = inst.sesionCamara;
+    inst.sesionCamara = null;
     inst.camaraAbierta = false;
+    if (sesion && sesion.timer) clearTimeout(sesion.timer);
+    const stream = inst.videoDocumento && inst.videoDocumento.srcObject
+      ? inst.videoDocumento.srcObject
+      : (sesion ? sesion.stream : null);
+    if (stream && typeof stream.getTracks === "function") {
+      try { stream.getTracks().forEach((track) => track.stop()); } catch (err) { /* pista ya detenida */ }
+    }
+    if (inst.videoDocumento) {
+      try { inst.videoDocumento.pause(); } catch (err) { /* video ya retirado */ }
+      inst.videoDocumento.srcObject = null;
+      inst.videoDocumento = null;
+    }
+    limpiarMotorDocumento(inst);
+    if (typeof window.ocultarZoomCamara === "function") {
+      try { window.ocultarZoomCamara(inst.contenedorCamara); } catch (err) { /* control ausente */ }
+    }
+    inst.reader.replaceChildren();
     inst.contenedorCamara.hidden = true;
     inst.botonEscanear.setAttribute("aria-expanded", "false");
     actualizarInterfaz(inst);
-    if (escaner) {
-      let detener;
-      try {
-        detener = escaner.stop();
-      } catch (err) {
-        detener = Promise.resolve();
-      }
-      return Promise.resolve(detener).catch(() => {}).finally(() => {
-        try { escaner.clear(); } catch (err) { /* nodo ya retirado o sin iniciar */ }
-        inst.reader.replaceChildren();
-      });
-    }
-    inst.reader.replaceChildren();
     return Promise.resolve();
   }
 
@@ -671,8 +869,8 @@
     }
   }
 
-  async function alLeerCodigo(inst, lector, texto) {
-    if (inst.escaner !== lector || inst.procesandoEscaneo) return;
+  async function alLeerCodigo(inst, sesion, texto) {
+    if (inst.sesionCamara !== sesion || inst.procesandoEscaneo) return;
     inst.procesandoEscaneo = true;
     try {
       await detenerCamara(inst);
@@ -686,7 +884,7 @@
   }
 
   async function iniciarCamara(inst) {
-    if (inst.camaraAbierta || inst.navegadorListo || inst.escaner) return;
+    if (inst.camaraAbierta || inst.navegadorListo || inst.sesionCamara) return;
     inst.navegadorListo = true;
     inst.camaraAbierta = true;
     inst.generacionCamara += 1;
@@ -694,60 +892,64 @@
     inst.contenedorCamara.hidden = false;
     inst.botonEscanear.setAttribute("aria-expanded", "true");
     actualizarInterfaz(inst);
-    marcarEstado(inst, "Apunta al código del reverso del documento…", "");
+    marcarEstado(inst, "Apunta al código del reverso del documento. Usa el zoom si está lejos.", "");
     try {
-      await cargarHtml5Qrcode();
+      const motor = await crearMotorDocumento(inst);
       if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
-        if (generacion === inst.generacionCamara) detenerCamara(inst);
-        return;
-      }
-      const formatos = window.Html5QrcodeSupportedFormats;
-      const opcionesLector = { verbose: false, useBarCodeDetectorIfSupported: true };
-      if (formatos && typeof formatos.QR_CODE === "number" && typeof formatos.PDF_417 === "number") {
-        opcionesLector.formatsToSupport = [formatos.QR_CODE, formatos.PDF_417];
-      }
-      const lector = new window.Html5Qrcode(inst.reader.id, opcionesLector);
-      inst.escaner = lector;
-      const id = camaraGuardada();
-      const opcionesVideo = id ? { deviceId: { exact: id } } : { facingMode: "environment" };
-      const qrbox = (ancho, alto) => ({
-        width: Math.max(160, Math.floor(ancho * 0.85)),
-        height: Math.max(120, Math.floor(alto * 0.65)),
-      });
-      const configuracion = {
-        fps: 10,
-        qrbox,
-        videoConstraints: { ...opcionesVideo, width: { ideal: 1920 }, height: { ideal: 1080 } },
-      };
-      let respaldoAutomatico = false;
-      try {
-        await lector.start(opcionesVideo, configuracion, (texto) => alLeerCodigo(inst, lector, texto), () => {});
-      } catch (err) {
-        if (!id) throw err;
-        if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
-          try { await lector.stop(); } catch (stopErr) { /* sin iniciar */ }
-          try { lector.clear(); } catch (clearErr) { /* sin nodo */ }
-          return;
+        if (motor && motor.tipo === "zxing") {
+          try { motor.lector.clear(); } catch (err) { /* sin nodo */ }
+          if (motor.contenedor && motor.contenedor.parentNode) motor.contenedor.remove();
         }
-        respaldoAutomatico = true;
-        const alterna = { facingMode: "environment" };
-        await lector.start(
-          alterna,
-          { ...configuracion, videoConstraints: { ...alterna, width: { ideal: 1920 }, height: { ideal: 1080 } } },
-          (texto) => alLeerCodigo(inst, lector, texto),
-          () => {}
-        );
-      }
-      if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
-        try { await lector.stop(); } catch (err) { /* ya detenido */ }
-        try { lector.clear(); } catch (err) { /* nodo ya retirado */ }
         if (generacion === inst.generacionCamara) detenerCamara(inst);
         return;
       }
-      if (respaldoAutomatico) {
+      inst.motorDocumento = motor;
+      const apertura = await abrirStreamDocumento();
+      if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
+        try { apertura.stream.getTracks().forEach((track) => track.stop()); } catch (err) { /* sin pista */ }
+        limpiarMotorDocumento(inst);
+        if (generacion === inst.generacionCamara) detenerCamara(inst);
+        return;
+      }
+      const video = crear("video", {
+        class: "video-camara",
+        autoplay: "",
+        playsinline: "",
+        muted: "",
+        "aria-label": "Vista de la cámara para escanear el código del documento",
+      });
+      video.muted = true;
+      video.playsInline = true;
+      video.srcObject = apertura.stream;
+      inst.videoDocumento = video;
+      inst.reader.replaceChildren(video);
+      await new Promise((resolve, reject) => {
+        let listo = false;
+        const terminar = () => {
+          if (listo) return;
+          listo = true;
+          resolve();
+        };
+        video.addEventListener("loadedmetadata", terminar, { once: true });
+        video.addEventListener("canplay", terminar, { once: true });
+        const fallo = (err) => reject(err);
+        video.addEventListener("error", fallo, { once: true });
+        Promise.resolve(video.play()).then(terminar).catch(fallo);
+        setTimeout(terminar, 1500);
+      });
+      if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
+        detenerCamara(inst);
+        return;
+      }
+      const sesion = { stream: apertura.stream, timer: null, generacion };
+      inst.sesionCamara = sesion;
+      aplicarControlesCamaraDocumento(video);
+      if (typeof window.activarZoomCamara === "function") window.activarZoomCamara(inst.reader);
+      if (apertura.respaldo) {
         try { localStorage.removeItem(CLAVE_CAMARA); } catch (err) { /* sin almacenamiento */ }
         marcarEstado(inst, "La cámara guardada no está disponible. Se usó la cámara automática. Apunta al código del reverso del documento…", "aviso");
       }
+      iniciarBucleDocumento(inst, sesion, video);
       actualizarInterfaz(inst);
     } catch (err) {
       if (generacion !== inst.generacionCamara) return;
@@ -881,7 +1083,7 @@
     });
 
     const contenedorCamara = crear("div", {
-      class: "camara-contenedor", id: `id-camara-${idSecuencia}`, "data-id-camara": "", hidden: true,
+      class: "camara-contenedor camara-documento", id: `id-camara-${idSecuencia}`, "data-id-camara": "", hidden: true,
     });
     const reader = crear("div", { class: "reader", id: `id-reader-${idSecuencia}`, "data-id-reader": "" });
     const cerrar = crear("button", {
@@ -890,7 +1092,27 @@
       "data-id-cerrar-camara": "",
       "aria-label": "Detener cámara",
     }, "✕");
-    contenedorCamara.append(reader, cerrar);
+    const zoomCamara = crear("div", {
+      class: "zoom-camara hidden",
+      "data-zoom-camara": "",
+      role: "group",
+      "aria-label": "Zoom de la cámara",
+      hidden: true,
+    });
+    const zoomMenos = crear("button", {
+      type: "button", class: "zoom-btn", "data-zoom": "menos",
+      "aria-label": "Alejar cámara", disabled: true,
+    }, "−");
+    const zoomValor = crear("output", { class: "zoom-valor", "aria-live": "polite" }, "1×");
+    const zoomEstado = crear("span", {
+      class: "zoom-estado hidden", role: "status", "aria-live": "polite",
+    });
+    const zoomMas = crear("button", {
+      type: "button", class: "zoom-btn", "data-zoom": "mas",
+      "aria-label": "Acercar cámara", disabled: true,
+    }, "+");
+    zoomCamara.append(zoomMenos, zoomValor, zoomEstado, zoomMas);
+    contenedorCamara.append(reader, zoomCamara, cerrar);
 
     const estadoEl = crear("p", {
       class: "hint campo-id-estado",
@@ -945,7 +1167,9 @@
       cotejoEl,
       metodoInput,
       firmaInput,
-      escaner: null,
+      sesionCamara: null,
+      motorDocumento: null,
+      videoDocumento: null,
       camaraAbierta: false,
       navegadorListo: false,
       generacionCamara: 0,

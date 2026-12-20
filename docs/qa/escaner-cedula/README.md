@@ -1,0 +1,35 @@
+# Escáner de cédula por cámara con zoom
+
+El campo de identificación usaba `html5-qrcode` directamente sobre la cámara, sin control de zoom y con una región de escaneo que no leía el PDF417 de prueba. Ahora usa el mismo proceso de cámara que los lectores de QR/códigos de barras: cámara seleccionada, video 1920×1080 ideal, enfoque/exposición/balance de blancos continuos, píldora de zoom compartida y el mismo recorte central al decodificar.
+
+## Antes y después
+
+| Antes | Después |
+|---|---|
+| El visor de identificación abría la cámara sin píldora de zoom. | Muestra la píldora **− 1× +** en `/guarda`, `/guarda/paquetes`, `/residente` y `/admin/historial`; usa zoom nativo si la pista lo permite o digital `1×`–`10×`. |
+| El PDF417 de prueba en video Y4M no se leía en 4,5 s; el estado seguía en «Apunta al código…». | El PDF417 se lee por cámara con `Html5Qrcode.scanFileV2` sobre el cuadro completo (ZXing), rellena número `1150940755`, método `pdf417`, firma HMAC de 64 hex y nombres. |
+| El decodificador dependía de la región interna de `html5-qrcode` y no aplicaba el zoom digital al cuadro. | Con `BarcodeDetector` (`qr_code` y `pdf417`) detecta sobre el video; si no está disponible, captura el cuadro o el recorte digital a un canvas y lo decodifica con ZXing. |
+| La cámara de identificación no aplicaba enfoque/exposición/balance continuos. | Aplica los mismos controles continuos que los visores de portería. |
+| El QR de la cédula funcionaba con `html5-qrcode`. | El QR sigue funcionando: se guarda como evidencia, método `qr` y firma de 64 hex. |
+| El visor no tenía guía visual. | Un marco tenue ayuda a centrar el código sin impedir el gesto de zoom. |
+
+## QA antes/después
+
+Guion reproducible: `ignored/qa-escaner-cedula/qa.py`. Usa Chrome headless con un PDF417 sintético generado con `pdf417gen` (payload binario de 531 bytes con NUL) y el video QR sintético de la QA #204; servidores temporales en los puertos 8157 (antes, commit `dc97344`) y 8158 (después).
+
+- **Antes (`resultados.json` → `antes`):** cámara abierta, sin zoom (`zoom_visible: false`) y sin lectura del PDF417 tras 4,5 s (`numero`, `metodo` vacíos).
+- **Después (`resultados.json` → `despues`):**
+  - PDF417: `Código de la cédula leído: 1150940755 · DAYFENIX GABRIELA VALENCIA BENITEZ.`, `metodo: pdf417`, `firma_len: 64`.
+  - Zoom: visible en modo digital (`1×`), `+` lleva a `1,5×` y `data-zoom-nivel: 1.5`; `−` vuelve a `1×`; al cerrar se oculta la cámara y el zoom.
+  - QR: `QR guardado como evidencia`, `metodo: qr`, `firma_len: 64`.
+  - Residente: la cámara de `/residente` también muestra zoom sin necesitar `porteria.js`.
+  - Sin desbordamiento a 390 px y 0 errores de consola.
+- **Regresión de guías:** en `/guarda/paquetes`, la cámara de guía sigue mostrando la píldora y `+` cambia a `1,5×` usando el módulo compartido `zoom_camara.js`.
+
+Capturas: `antes-pdf417-sin-zoom-390.png`, `despues-camara-zoom-1x-390.png`, `despues-camara-zoom-15x-390.png`, `despues-pdf417-leido-390.png`, `despues-pdf417-leido-1100.png`, `despues-qr-leido-390.png`, `despues-residente-camara-390.png`.
+
+## Límites
+
+- La prueba usa un PDF417 sintético y video Y4M simulado; no se probó con una cédula física ni con la cámara de un teléfono real.
+- En Android/Chrome con `BarcodeDetector` se usa el detector nativo para `qr_code` y `pdf417`; en navegadores sin ese API (por ejemplo Chrome de escritorio) se usa ZXing sobre el cuadro completo con el recorte del zoom digital. La MRZ no se lee por OCR de cámara; solo como texto pegado o enviado por lector.
+- El zoom digital recorta el centro del cuadro; si el código queda fuera de ese recorte hay que centrarlo o bajar el nivel de zoom.

@@ -1,0 +1,125 @@
+{
+  "antes": {
+    "pdf417": {
+      "estado": "Apunta al código del reverso del documento…",
+      "cotejo": "",
+      "numero": "",
+      "metodo": "",
+      "firma_len": 0,
+      "zoom_visible": false,
+      "zoom_valor": "",
+      "zoom_modo": "",
+      "zoom_nivel_caja": "",
+      "zoom_transform": "none",
+      "camara_abierta": true,
+      "overflow": 0
+    },
+    "errores_consola": []
+  },
+  "despues": {
+    "pdf417": {
+      "estado": "Código de la cédula leído: 1150940755 · DAYFENIX GABRIELA VALENCIA BENITEZ.",
+      "cotejo": "Nombres completados desde el documento.",
+      "numero": "1150940755",
+      "metodo": "pdf417",
+      "firma_len": 64,
+      "zoom_visible": false,
+      "zoom_valor": "1×",
+      "zoom_modo": "",
+      "zoom_nivel_caja": "",
+      "zoom_transform": "",
+      "camara_abierta": false,
+      "overflow": 0
+    },
+    "errores_consola_pdf": [],
+    "zoom": {
+      "inicial": {
+        "estado": "Apunta al código del reverso del documento. Usa el zoom si está lejos.",
+        "cotejo": "",
+        "numero": "",
+        "metodo": "",
+        "firma_len": 0,
+        "zoom_visible": true,
+        "zoom_valor": "1×",
+        "zoom_modo": "digital",
+        "zoom_nivel_caja": "1",
+        "zoom_transform": "matrix(1, 0, 0, 1, 0, 0)",
+        "camara_abierta": true,
+        "overflow": 0
+      },
+      "tras_mas": {
+        "estado": "Apunta al código del reverso del documento. Usa el zoom si está lejos.",
+        "cotejo": "",
+        "numero": "",
+        "metodo": "",
+        "firma_len": 0,
+        "zoom_visible": true,
+        "zoom_valor": "1,5×",
+        "zoom_modo": "digital",
+        "zoom_nivel_caja": "1.5",
+        "zoom_transform": "matrix(1.5, 0, 0, 1.5, 0, 0)",
+        "camara_abierta": true,
+        "overflow": 0
+      },
+      "tras_menos": {
+        "estado": "Apunta al código del reverso del documento. Usa el zoom si está lejos.",
+        "cotejo": "",
+        "numero": "",
+        "metodo": "",
+        "firma_len": 0,
+        "zoom_visible": true,
+        "zoom_valor": "1×",
+        "zoom_modo": "digital",
+        "zoom_nivel_caja": "1",
+        "zoom_transform": "matrix(1, 0, 0, 1, 0, 0)",
+        "camara_abierta": true,
+        "overflow": 0
+      },
+      "cerrada": {
+        "estado": "Apunta al código del reverso del documento. Usa el zoom si está lejos.",
+        "cotejo": "",
+        "numero": "",
+        "metodo": "",
+        "firma_len": 0,
+        "zoom_visible": false,
+        "zoom_valor": "1×",
+        "zoom_modo": "",
+        "zoom_nivel_caja": "",
+        "zoom_transform": "",
+        "camara_abierta": false,
+        "overflow": 0
+      },
+      "errores_consola": []
+    },
+    "qr": {
+      "estado": "QR guardado como evidencia (la app no lo valida con la Registraduría). Escribe el número que aparece en la cédula.",
+      "cotejo": "El QR no trae nombres en claro: compara el documento con los nombres escritos.",
+      "numero": "",
+      "metodo": "qr",
+      "firma_len": 64,
+      "zoom_visible": false,
+      "zoom_valor": "1×",
+      "zoom_modo": "",
+      "zoom_nivel_caja": "",
+      "zoom_transform": "",
+      "camara_abierta": false,
+      "overflow": 0
+    },
+    "errores_consola_qr": [],
+    "residente": {
+      "estado": "Apunta al código del reverso del documento. Usa el zoom si está lejos.",
+      "cotejo": "",
+      "numero": "",
+      "metodo": "",
+      "firma_len": 0,
+      "zoom_visible": true,
+      "zoom_valor": "1×",
+      "zoom_modo": "digital",
+      "zoom_nivel_caja": "1",
+      "zoom_transform": "matrix(1, 0, 0, 1, 0, 0)",
+      "camara_abierta": true,
+      "overflow": 0
+    },
+    "errores_consola_residente": []
+  }
+}

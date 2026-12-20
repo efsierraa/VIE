@@ -1563,6 +1563,16 @@ a.github:hover { background: #000; }
   color: var(--gris-texto);
 }
 .campo-id-conjunto .camara-contenedor { margin: 0.5rem auto; }
+.camara-documento::before {
+  content: "";
+  position: absolute;
+  inset: 16% 9%;
+  z-index: 2;
+  border: 2px solid rgba(255, 255, 255, 0.88);
+  border-radius: 8px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
 .campo-id-conjunto .reader { margin-bottom: 0; }
 .campo-id-conjunto .cerrar-camara {
   width: 2.75rem;

@@ -41,9 +41,16 @@ flowchart TD
 ### PDF417 de la cédula amarilla
 
 El reverso de la cédula amarilla con hologramas trae un PDF417. VIE lo intenta leer con
-la cámara —`BarcodeDetector` con formatos QR y PDF417 cuando el navegador lo permite— o
-con un lector USB 2D en modo teclado. Del código extrae número de documento, nombres,
-apellidos y fecha de nacimiento; con los nombres:
+la cámara o con un lector USB 2D en modo teclado. La cámara de identificación usa el
+mismo proceso que los lectores de QR y códigos de barras: cámara seleccionada en
+**Configuración de cámara**, video a alta resolución (1920×1080 ideal), enfoque,
+exposición y balance de blancos continuos cuando la pista los expone, y la píldora de
+zoom compartida (`1×`–`10×` nativo si la cámara lo permite, o zoom digital por recorte
+central). Para decodificar, usa `BarcodeDetector` con formatos `qr_code` y `pdf417`
+cuando el navegador los soporta; si no, analiza el cuadro completo con el decodificador
+incluido (`html5-qrcode`/ZXing), aplicando primero el recorte del zoom digital y
+reintentando cada cuadro. Del código extrae número de documento, nombres, apellidos y
+fecha de nacimiento; con los nombres:
 
 - Si el formulario de nombres y apellidos está vacío, lo completa.
 - Si ya tiene nombres (o es el reclamo de un paquete con nombres de la etiqueta), los
@@ -263,13 +270,12 @@ comparar.
   ciclo de autoresearch; resultado 16/16 tras dos mejoras (ventana de MRZ con ruido y
   número de PDF417 sin NUL).
 - QA de navegador y capturas antes/después:
-  [`docs/qa/identificacion-documentos-204/README.md`](qa/identificacion-documentos-204/README.md)
-  y, para el cotejo posterior y las disputas,
-  [`docs/qa/verificacion-documento-208/README.md`](qa/verificacion-documento-208/README.md).
-  La lectura de PDF417 se probó con payloads construidos según el layout documentado, no
-  con una cédula física; la cámara se probó con un QR sintético en video Y4M y con un
-  video falso para el visor. La fidelidad de bytes del `rawValue` de `BarcodeDetector`
-  sobre un PDF417 real queda como prueba pendiente.
+  [`docs/qa/identificacion-documentos-204/README.md`](qa/identificacion-documentos-204/README.md),
+  [`docs/qa/verificacion-documento-208/README.md`](qa/verificacion-documento-208/README.md)
+  y, para la cámara con zoom y PDF417, [`docs/qa/escaner-cedula/README.md`](qa/escaner-cedula/README.md).
+  La lectura de PDF417 se probó con payloads construidos según el layout documentado y un
+  PDF417 sintético en video Y4M, no con una cédula física. La fidelidad de bytes del
+  `rawValue` de `BarcodeDetector` sobre un PDF417 real queda como prueba pendiente.
 - Bitácora del intento: [`docs/experimentos-restauracion.md`](experimentos-restauracion.md).
 
 ## Referencias

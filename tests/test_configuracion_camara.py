@@ -62,3 +62,26 @@ def test_escaneo_acepta_qr_y_barras_y_perfil_elige_formato(client):
     assert 'name="formato-codigo" value="barras"' in cuenta
     cuenta_js = open("app/static/js/cuenta.js", encoding="utf-8").read()
     assert "formato_codigo" in cuenta_js
+
+
+def test_zoom_compartido_y_camara_de_documentos():
+    base = open("app/templates/base.html", encoding="utf-8").read()
+    assert base.index("/static/app.js") < base.index("/static/js/zoom_camara.js")
+    zoom = open("app/static/js/zoom_camara.js", encoding="utf-8").read()
+    for texto in ("activarZoomCamara", "ocultarZoomCamara", "zoom-camara", "data-zoom-camara", "dblclick"):
+        assert texto in zoom
+    identificacion = open("app/static/js/identificacion.js", encoding="utf-8").read()
+    for texto in (
+        "BarcodeDetector",
+        "scanFileV2",
+        "data-zoom-camara",
+        "activarZoomCamara",
+        "aplicarControlesCamaraDocumento",
+        "recortarDocumento",
+        "abrirStreamDocumento",
+        "FORMATOS_DOCUMENTO",
+    ):
+        assert texto in identificacion
+    porteria = open("app/static/js/porteria.js", encoding="utf-8").read()
+    assert "function activarZoomCamara" not in porteria
+    assert "ocultarZoomCamara(contenedorZoom)" in porteria
