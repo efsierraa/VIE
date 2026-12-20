@@ -85,9 +85,11 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
     assert "VIE_WIKI_BRANCH: ${{ inputs.wiki_branch || 'master' }}" in workflow
-    run_line = next(line for line in workflow.splitlines() if line.strip().startswith("run:"))
-    assert "${{" not in run_line
-    assert "${VIE_WIKI_SHA}" in run_line
+    assert "run: >-" in workflow
+    run_block = workflow.split("run: >-", 1)[1].splitlines()[1:4]
+    run_text = " ".join(line.strip() for line in run_block if line.strip())
+    assert "${{" not in run_text
+    assert "${VIE_WIKI_SHA}" in run_text
 
 
 def test_sanitize_oculta_credenciales():
