@@ -85,18 +85,19 @@ body {
 
 /* Selector de idioma: dos opciones segmentadas con bandera local y sigla.
    El grupo blanco separa el control de la cabecera verde; el idioma activo se
-   distingue por relleno oscuro y peso, no solo por color. Cada botón conserva
-   un objetivo táctil de 44×44 px y el foco visible dentro y fuera del grupo. */
+   distingue por relleno oscuro y anillo interior blanco, no solo por color.
+   Cada botón conserva un objetivo táctil de 44×44 px y el foco visible ocupa
+   el padding y el hueco blanco de 3 px del grupo. */
 .selector-idioma { margin: 0; }
 .selector-idioma-grupo {
   display: inline-flex;
   align-items: stretch;
-  gap: 2px;
-  padding: 2px;
+  gap: 3px;
+  padding: 3px;
   border-radius: 999px;
   background: #fff;
 }
-.selector-idioma .idioma-opcion {
+.selector-idioma button.idioma-opcion {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -110,39 +111,39 @@ body {
   border-radius: 999px;
   background: transparent;
   color: var(--verde-oscuro);
+  font-family: inherit;
   font-size: 0.85rem;
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.04em;
 }
 @media (hover: hover) {
-  .selector-idioma .idioma-opcion:hover {
+  .selector-idioma button.idioma-opcion:hover {
     background: var(--verde-suave);
     color: var(--verde-oscuro);
   }
-  .selector-idioma .idioma-opcion[aria-pressed="true"]:hover {
+  .selector-idioma button.idioma-opcion[aria-pressed="true"]:hover {
     background: var(--verde-oscuro);
     color: #fff;
   }
 }
-.selector-idioma .idioma-opcion:active {
+.selector-idioma button.idioma-opcion:active {
   background: var(--verde-suave);
   color: var(--verde-oscuro);
 }
-.selector-idioma .idioma-opcion[aria-pressed="true"] {
+.selector-idioma button.idioma-opcion[aria-pressed="true"] {
   background: var(--verde-oscuro);
   color: #fff;
-  font-weight: 700;
   box-shadow: inset 0 0 0 2px #fff;
 }
-.selector-idioma .idioma-opcion[aria-pressed="true"]:active {
-  background: var(--verde-oscuro);
+.selector-idioma button.idioma-opcion[aria-pressed="true"]:active {
+  background: var(--verde);
   color: #fff;
   box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px var(--gris-hover);
 }
-.selector-idioma .idioma-opcion:focus-visible {
+.selector-idioma button.idioma-opcion:focus-visible {
   outline: 2px solid var(--verde-oscuro);
-  outline-offset: 0;
+  outline-offset: 1px;
 }
 .selector-idioma .bandera-idioma {
   display: block;

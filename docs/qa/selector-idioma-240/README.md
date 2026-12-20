@@ -17,10 +17,10 @@ conserva las medidas completas.
 
 | Vista | Grupo (x, y · ancho×alto) | Botón ES | Botón EN | Banderas | scrollWidth / viewport |
 |---|---|---|---|---|---|
-| 390×844 | 12,8; 58,4 · 146×48 | 69,6×44 | 70,4×44 | 24×16 | 390 / 390 |
-| 610×844 | 12,8; 58,4 · 146×48 | 69,6×44 | 70,4×44 | 24×16 | 610 / 610 |
-| 1100×844 | 938; 11,2 · 146×48 | 69,6×44 | 70,4×44 | 24×16 | 1100 / 1100 |
-| 390×844 (`en`) | 12,8; 58,4 · 146×48 | 69,6×44 | 70,4×44 | 24×16 | 390 / 390 |
+| 390×844 | 12,8; 58,4 · 143,9×50 | 65,9×44 | 68,9×44 | 24×16 | 390 / 390 |
+| 610×844 | 12,8; 58,4 · 143,9×50 | 65,9×44 | 68,9×44 | 24×16 | 610 / 610 |
+| 1100×844 | 940,1; 11,2 · 143,9×50 | 65,9×44 | 68,9×44 | 24×16 | 1100 / 1100 |
+| 390×844 (`en`) | 12,8; 58,4 · 143,9×50 | 65,9×44 | 68,9×44 | 24×16 | 390 / 390 |
 
 No hay desbordamiento horizontal en ninguno de los tres anchos: `scrollWidth` coincide
 con el viewport. Los dos botones miden al menos 44×44 CSS px y las banderas cargan a
@@ -35,17 +35,25 @@ y el selector queda bajo la marca; en 1100 px queda alineado a la derecha.
 | Texto inactivo | `#1b5e20` sobre `#fff` | 7,87:1 |
 | Hover inactivo | `#1b5e20` sobre `#e8f5e9` | 7,00:1 |
 | Anillo de foco | `#1b5e20` sobre `#fff` | 7,87:1 |
+| Activo pulsado | `#fff` sobre `#2e7d32` | 5,16:1 |
 
-El anillo de foco (`outline-offset: 0`) ocupa el padding blanco de 2 px del grupo y el
-espacio entre botones, sin salir sobre la cabecera verde. El idioma activo combina fondo
-verde oscuro, texto blanco, peso 700 frente a 600, anillo interior blanco de 2 px y
-`aria-pressed="true"`; no depende solo del color.
+El anillo de foco (`outline-offset: 1px`) ocupa el padding blanco de 3 px del grupo y el
+hueco entre botones, sin salir sobre la cabecera verde y con 1 px de blanco entre el
+relleno activo y el anillo. El idioma activo combina fondo
+verde oscuro, texto blanco, anillo interior blanco de 2 px y `aria-pressed="true"`; no
+depende solo del color. Durante `:active` el botón activo pasa a `--verde` (`#2e7d32`) y
+el inactivo a `--verde-suave` para dar respuesta al clic.
 
 ## Teclado y sin JavaScript
 
 - Al tabular hasta `ES`, `document.activeElement` es `BUTTON.idioma-opcion` con
   `aria-label="Idioma: Español"`, `outline: 2px solid rgb(27, 94, 32)` con
-  `outline-offset: 0px` y 69,6×44 px.
+  `outline-offset: 1px`, anillo interior blanco de 2 px y 65,9×44 px. El recorrido de
+  `medidas.json` omite el nodo `BODY` (foco fuera del documento).
+- Con el puntero sobre `EN` inactivo, el fondo calculado es `rgb(232, 245, 233)` y el
+  texto `rgb(27, 94, 32)`: la regla de hover del selector gana a `button:hover`.
+- Los dos pesos de fuente son 600; el estado activo no cambia de peso ni de ancho al
+  cambiar de idioma.
 - Con `Emulation.setScriptExecutionDisabled(true)`, un clic real en `EN` envió
   `POST /idioma`, volvió a `/login` con `lang="en"` y cookie `vie_idioma=en`; el marcado
   quedó con `ES` en `aria-pressed="false"` y `EN` en `aria-pressed="true"`.
