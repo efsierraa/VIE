@@ -64,6 +64,10 @@ tocándose o solapándose, 0 botones sin objetivo táctil cuando la regla móvil
 aplica, y `scrollWidth == innerWidth` en todas. No se modificaron reglas de
 foco ni etiquetas accesibles.
 
+En `/piscina` en inglés, a 390/610/1100 px, los botones miden 44/44/21,19 y
+37,19 px de alto, al menos 117,89 px de ancho, `margin-right: 0px` y
+`scrollWidth == innerWidth` en los tres anchos.
+
 ## Capturas
 
 Cada imagen corresponde al bloque de Verificación en dos pasos de `/cuenta`, en
