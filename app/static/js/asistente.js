@@ -104,7 +104,9 @@ function configurarAsistente(dialogo) {
 
   let maxFotos = 0;
   let maxBytesFoto = 0;
+  let maxBytesFotos = 0;
   let visionDisponible = false;
+  let generacionEstado = 0;
   let fotosSeleccionadas = [];
   let ultimasFotos = [];
   let ultimaPregunta = "";
@@ -259,6 +261,16 @@ function configurarAsistente(dialogo) {
         mostrarEstadoFotos(window.t("asistente.fotos_tamano", {max_mb: formatoMb(maxBytesFoto)}));
         continue;
       }
+      const totalActual = fotosSeleccionadas.reduce(
+        (suma, foto) => suma + (Number(foto.size) || 0),
+        0
+      );
+      if (maxBytesFotos > 0 && totalActual + archivo.size > maxBytesFotos) {
+        mostrarEstadoFotos(
+          window.t("asistente.fotos_total", {max_mb: formatoMb(maxBytesFotos)})
+        );
+        break;
+      }
       try {
         const dataUrl = await leerDataUrl(archivo);
         if (!/^data:image\/(?:jpeg|png|webp);base64,/i.test(dataUrl)) {
@@ -390,6 +402,9 @@ function configurarAsistente(dialogo) {
     if (Number.isInteger(datos.max_bytes_foto) && datos.max_bytes_foto > 0) {
       maxBytesFoto = datos.max_bytes_foto;
     }
+    if (Number.isInteger(datos.max_bytes_fotos) && datos.max_bytes_fotos > 0) {
+      maxBytesFotos = datos.max_bytes_fotos;
+    }
     visionDisponible = Boolean(datos.vision_disponible);
     actualizarAyudaFotos();
     dialogo.dataset.estado = disponible ? "listo" : (motivo || "no_disponible");
@@ -413,6 +428,7 @@ function configurarAsistente(dialogo) {
   }
 
   async function cargarEstado() {
+    const generacion = ++generacionEstado;
     dialogo.dataset.estado = "cargando";
     ocultarEstado();
     ocultarError();
@@ -420,6 +436,7 @@ function configurarAsistente(dialogo) {
     try {
       respuesta = await fetch(URL_ESTADO_ASISTENTE);
     } catch {
+      if (generacion !== generacionEstado) return;
       dialogo.dataset.estado = "error";
       aplicarCompositor(false, true, false);
       mostrarError(AVISO_RED_ASISTENTE);
@@ -427,6 +444,7 @@ function configurarAsistente(dialogo) {
       return;
     }
     const datos = objetoJson(await leerJson(respuesta));
+    if (generacion !== generacionEstado) return;
     if (respuesta.status === 401) {
       bloquearSesionVencida(true);
       return;

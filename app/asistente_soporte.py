@@ -120,7 +120,10 @@ class FotoAsistente:
 
 def _nombre_foto(valor, indice: int, extension: str) -> str:
     nombre = re.sub(r"[\x00-\x1f\x7f/\\]+", "_", str(valor or "")).strip()[-120:]
-    return nombre or f"foto-{indice}{extension}"
+    if not nombre:
+        return f"foto-{indice}{extension}"
+    base = re.sub(r"\.(?i:jpe?g|png|webp)$", "", nombre)
+    return (base or f"foto-{indice}") + extension
 
 
 def procesar_fotos(
@@ -392,7 +395,10 @@ def _lock_archivo(ruta: Path, *, esperar: bool = False, timeout: float | None = 
     """Lock de archivo entre procesos, con espera acotada opcional.
 
     El `yield False` queda fuera del bucle de adquisición para que una
-    excepción del bloque `with` no se confunda con un fallo de lock.
+    excepción del bloque `with` no se confunda con un fallo de lock. Si el
+    cuerpo del `with` lanza una excepción cuando el lock no se adquirió, el
+    generador no la captura y se propaga al llamador; los usos actuales
+    consultan el booleano antes de ejecutar operaciones con efectos.
     """
     ruta.parent.mkdir(parents=True, exist_ok=True)
     limite = None
@@ -1018,6 +1024,10 @@ def validar_respuesta_modelo(
         r"(?i)\b(?:javascript|data|vbscript|mailto|tel|file|ftp):", texto_crudo
     ):
         raise ModeloError("El modelo devolvió un enlace no permitido")
+    if _MD_REF_RE.search(texto_crudo) or re.search(
+        r"(?i)<\s*(?:[a-z][a-z0-9+.-]*:|//)", texto_crudo
+    ):
+        raise ModeloError("El modelo devolvió un enlace no permitido")
     for destino in _URL_HTTP_RE.findall(texto_crudo):
         limpio = _limpiar_destino_url(destino)
         if _slug_wiki_desde_url(limpio) is None:
@@ -1218,6 +1228,7 @@ def estado_publico(db: Session, config: AsistenteConfig | None = None) -> dict:
         "max_limite_diario": MAX_LIMITE_DIARIO,
         "max_fotos": MAX_FOTOS,
         "max_bytes_foto": MAX_BYTES_FOTO,
+        "max_bytes_fotos": MAX_BYTES_FOTOS,
         "vision_disponible": modelo_soporta_vision(),
         "wiki_url_base": WIKI_URL_BASE,
     }
@@ -1484,6 +1495,7 @@ def responder_pregunta(
 _URL_WIKI_PREFIJO = WIKI_URL_BASE.rstrip("/") + "/"
 _URL_HTTP_RE = re.compile(r"https?://[^\s<>\"'\]]+", re.IGNORECASE)
 _MD_ENLACE_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+_MD_REF_RE = re.compile(r"\[[^\]]*\]\s*\[[^\]]*\]|^\s*\[[^\]]+\]:\s*\S+", re.MULTILINE)
 
 
 def _limpiar_destino_url(destino: str) -> str:

@@ -11,7 +11,7 @@
       "ruta": "/v1/chat/completions",
       "modelo": "deepseek-v4.1-flash",
       "sesion": "vie-asistente-<redacted>",
-      "auth": "Bearer <redacted>"
+      "autorizacion": "Bearer <redacted>"
     }
   ],
   "resultados": [

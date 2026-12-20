@@ -4209,6 +4209,7 @@ def _estado_asistente_seguro(db: Session) -> dict:
             "max_limite_diario": asistente_soporte.MAX_LIMITE_DIARIO,
             "max_fotos": asistente_soporte.MAX_FOTOS,
             "max_bytes_foto": asistente_soporte.MAX_BYTES_FOTO,
+            "max_bytes_fotos": asistente_soporte.MAX_BYTES_FOTOS,
             "vision_disponible": asistente_soporte.modelo_soporta_vision(),
             "wiki_url_base": asistente_soporte.WIKI_URL_BASE,
         }
@@ -4267,15 +4268,6 @@ def preguntar_asistente(
             ),
             estado=_estado_asistente_seguro(db),
         )
-    fotos, error_foto = asistente_soporte.procesar_fotos(data.fotos)
-    if error_foto is not None:
-        clave_foto, parametros_foto = error_foto
-        return _error_asistente(
-            400,
-            "foto_invalida",
-            i18n.tr(request, clave_foto, **parametros_foto),
-            estado=_estado_asistente_seguro(db),
-        )
     try:
         verificar_limite(request, "asistente-pregunta", 20, 60)
     except HTTPException:
@@ -4286,6 +4278,15 @@ def preguntar_asistente(
             estado=_estado_asistente_seguro(db),
         )
     registrar_intento(request, "asistente-pregunta")
+    fotos, error_foto = asistente_soporte.procesar_fotos(data.fotos)
+    if error_foto is not None:
+        clave_foto, parametros_foto = error_foto
+        return _error_asistente(
+            400,
+            "foto_invalida",
+            i18n.tr(request, clave_foto, **parametros_foto),
+            estado=_estado_asistente_seguro(db),
+        )
     try:
         resultado = asistente_soporte.responder_pregunta(
             db, pregunta, idioma=idioma, fotos=fotos
@@ -4414,13 +4415,21 @@ def actualizar_asistente(
             por=admin.username,
         )
     except asistente_soporte.AsistenteInvalido:
-        maximo = f"{asistente_soporte.MAX_LIMITE_DIARIO:,}"
-        if i18n.idioma_de_request(request) == "es":
-            maximo = maximo.replace(",", ".")
+        if "limite_diario" in campos:
+            maximo = f"{asistente_soporte.MAX_LIMITE_DIARIO:,}"
+            if i18n.idioma_de_request(request) == "es":
+                maximo = maximo.replace(",", ".")
+            mensaje = i18n.tr(
+                request, "asistente.config_limite_invalido", maximo=maximo
+            )
+        elif "habilitado" in campos:
+            mensaje = i18n.tr(request, "asistente.config_habilitado_invalido")
+        else:
+            mensaje = i18n.tr(request, "asistente.config_no_disponible")
         return _error_asistente(
             400,
             "configuracion_invalida",
-            i18n.tr(request, "asistente.config_limite_invalido", maximo=maximo),
+            mensaje,
             estado=_estado_asistente_seguro(db),
         )
     except IntegrityError:

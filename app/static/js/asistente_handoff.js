@@ -7,6 +7,7 @@
   const CLAVE_SOPORTE = "vie_asistente_handoff";
   const MAX_REFERENCIAS = 8;
   const MAX_FOTOS = 3;
+  const EXPIRA_MS = 30 * 60 * 1000;
 
   function recortar(valor, maximo) {
     return typeof valor === "string" ? valor.trim().slice(0, maximo) : "";
@@ -45,7 +46,15 @@
       .filter(Boolean)
       .slice(0, MAX_FOTOS);
     if (!pregunta && !respuesta && !referencias.length && !fotos.length) return null;
-    return {version: 1, idioma, pregunta, respuesta, referencias, fotos};
+    return {
+      version: 1,
+      creado_en: Date.now(),
+      idioma,
+      pregunta,
+      respuesta,
+      referencias,
+      fotos
+    };
   }
 
   function guardar(payload) {
@@ -74,7 +83,21 @@
       const crudo = almacen.getItem(CLAVE_SOPORTE);
       if (!crudo) return null;
       const datos = JSON.parse(crudo);
-      return datos && typeof datos === "object" && !Array.isArray(datos) ? datos : null;
+      if (!datos || typeof datos !== "object" || Array.isArray(datos)) return null;
+      const creado = Number(datos.creado_en);
+      if (
+        !Number.isFinite(creado) ||
+        creado > Date.now() + 60000 ||
+        Date.now() - creado > EXPIRA_MS
+      ) {
+        try {
+          almacen.removeItem(CLAVE_SOPORTE);
+        } catch {
+          // Sin almacenamiento no hay copia que invalidar.
+        }
+        return null;
+      }
+      return datos;
     } catch {
       return null;
     }

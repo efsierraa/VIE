@@ -93,7 +93,11 @@
       if (archivo) agregarArchivos([archivo]);
     }
     if (avisoHandoff) {
-      avisoHandoff.textContent = window.tSeguro("soporte.handoff_ayuda");
+      const mensajes = [window.tSeguro("soporte.handoff_ayuda")];
+      if (datos.fotos_omitidas) {
+        mensajes.push(window.tSeguro("js.soporte.handoff_fotos_omitidas"));
+      }
+      avisoHandoff.textContent = mensajes.join(" ");
       avisoHandoff.hidden = false;
     }
   }
