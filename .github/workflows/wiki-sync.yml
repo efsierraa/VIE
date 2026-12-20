@@ -8,12 +8,6 @@ on:
       - "scripts/sync_wiki.py"
       - ".github/workflows/wiki-sync.yml"
   workflow_dispatch:
-    inputs:
-      wiki_branch:
-        description: "Rama del repositorio VIE.wiki.git que se actualiza"
-        required: false
-        default: "master"
-        type: string
 
 permissions:
   contents: read
@@ -24,6 +18,7 @@ concurrency:
 
 jobs:
   sync-wiki:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -32,6 +27,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.13"
@@ -39,7 +36,7 @@ jobs:
         env:
           VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git
           VIE_WIKI_TOKEN: ${{ github.token }}
-          VIE_WIKI_BRANCH: ${{ github.event.inputs.wiki_branch || 'master' }}
+          VIE_WIKI_BRANCH: master
           VIE_WIKI_SHA: ${{ github.sha }}
         run: >-
           python scripts/sync_wiki.py --source docs/wiki
