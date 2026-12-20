@@ -91,6 +91,8 @@ body {
 .selector-idioma {
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.6rem;
   margin: 0;
 }
 .selector-idioma-grupo {
@@ -145,6 +147,9 @@ body {
   color: #fff;
   box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px var(--gris-hover);
 }
+/* Offset 1 px en lugar de los 2 px del resto de controles: el grupo tiene 4 px
+   blancos de padding y hueco, así que el anillo queda rodeado de blanco (7,87:1)
+   sin tocar el relleno activo ni al botón vecino. */
 .selector-idioma button.idioma-opcion:focus-visible {
   outline: 2px solid var(--verde-oscuro);
   outline-offset: 1px;
