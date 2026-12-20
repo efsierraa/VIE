@@ -81,6 +81,6 @@ def test_acciones_2fa_separadas(client):
     assert ".row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }" in css
     assert ".row > button.small,\n.row > a.small { margin-right: 0; }" in css
     assert (
-        "  td:has(> :is(button.small, a.small) + :is(button.small, a.small))\n"
+        "  td:where(:has(> :is(button.small, a.small) + :is(button.small, a.small)))\n"
         "    > :is(button.small, a.small) {"
     ) in css

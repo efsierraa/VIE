@@ -422,7 +422,9 @@ a.small {
 td button.small,
 td a.small { min-height: 0; }
 @media (min-width: 701px) {
-  td:has(> :is(button.small, a.small) + :is(button.small, a.small))
+  /* :where mantiene la especificidad en la de td button.small para que un
+     reseteo posterior de otro módulo pueda sobrescribirla. */
+  td:where(:has(> :is(button.small, a.small) + :is(button.small, a.small)))
     > :is(button.small, a.small) {
     margin-top: 0.25rem;
     margin-bottom: 0.25rem;
