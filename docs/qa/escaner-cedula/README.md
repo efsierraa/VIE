@@ -7,7 +7,7 @@ El campo de identificación usaba `html5-qrcode` directamente sobre la cámara, 
 | Antes | Después |
 |---|---|
 | El visor de identificación abría la cámara sin píldora de zoom. | Muestra la píldora **− 1× +** en `/guarda`, `/guarda/paquetes`, `/residente` y `/admin/historial`; usa zoom nativo si la pista lo permite o digital `1×`–`10×`. |
-| El PDF417 de prueba en video Y4M no se leía en 4,5 s; el estado seguía en «Apunta al código…». | El PDF417 se lee por cámara con `Html5Qrcode.scanFileV2` sobre el cuadro completo (ZXing), rellena número `1150940755`, método `pdf417`, firma HMAC de 64 hex y nombres. |
+| El PDF417 de prueba en video Y4M no se leía en 4,5 s; el estado seguía en «Apunta al código…». | El PDF417 se lee por cámara con `Html5Qrcode.scanFileV2` sobre el cuadro completo (ZXing), rellena número `<numero_prueba>`, método `pdf417`, firma HMAC de 64 hex y nombres. |
 | El decodificador dependía de la región interna de `html5-qrcode` y no aplicaba el zoom digital al cuadro. | Con `BarcodeDetector` (`qr_code` y `pdf417`) detecta sobre el video; si no está disponible, captura el cuadro o el recorte digital a un canvas y lo decodifica con ZXing. |
 | La cámara de identificación no aplicaba enfoque/exposición/balance continuos. | Aplica los mismos controles continuos que los visores de portería. |
 | El QR de la cédula funcionaba con `html5-qrcode`. | El QR sigue funcionando: se guarda como evidencia, método `qr` y firma de 64 hex. El fallback añade `jsQR` porque el ZXing antiguo de `html5-qrcode` no lee QR de alta densidad (cédula digital); un QR sintético de 109 módulos/800 bytes a 520 px se lee en ~0,8 s. |
@@ -19,7 +19,7 @@ Guion reproducible: `ignored/qa-escaner-cedula/qa.py`. Usa Chrome headless con u
 
 - **Antes (`resultados.json` → `antes`):** cámara abierta, sin zoom (`zoom_visible: false`) y sin lectura del PDF417 tras 4,5 s (`numero`, `metodo` vacíos).
 - **Después (`resultados.json` → `despues`):**
-  - PDF417: `Código de la cédula leído: 1150940755 · DAYFENIX GABRIELA VALENCIA BENITEZ.`, `metodo: pdf417`, `firma_len: 64`.
+  - PDF417: `Código de la cédula leído: <numero_prueba> · <nombre_prueba>.`, `metodo: pdf417`, `firma_len: 64`.
   - Zoom: visible en modo digital (`1×`), `+` lleva a `1,5×` y `data-zoom-nivel: 1.5`; `−` vuelve a `1×`; al cerrar se oculta la cámara y el zoom.
   - QR: `QR guardado como evidencia`, `metodo: qr`, `firma_len: 64`.
   - Residente: la cámara de `/residente` también muestra zoom sin necesitar `porteria.js`.

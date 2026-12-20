@@ -18,9 +18,9 @@
   },
   "despues": {
     "pdf417": {
-      "estado": "Código de la cédula leído: 1150940755 · DAYFENIX GABRIELA VALENCIA BENITEZ.",
+      "estado": "Código de la cédula leído: <numero_prueba> · <nombre_prueba>.",
       "cotejo": "Nombres completados desde el documento.",
-      "numero": "1150940755",
+      "numero": "<numero_prueba>",
       "metodo": "pdf417",
       "firma_len": 64,
       "zoom_visible": false,
