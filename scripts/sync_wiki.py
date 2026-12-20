@@ -255,6 +255,10 @@ def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
                 f"{entradas_wiki[clave]} y {entry.name}"
             )
         entradas_wiki[clave] = entry.name
+        if entry.is_symlink() and clave in nombres_por_cf:
+            raise RuntimeError(
+                f"La wiki contiene un enlace simbólico con el mismo nombre que un archivo de docs/wiki: {entry.name}."
+            )
         if clave not in nombres_por_cf:
             continue
         if entry.name != nombres_por_cf[clave]:
@@ -274,7 +278,10 @@ def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
     for entry in clone.iterdir():
         if entry.name == ".git" or entry.name.casefold() in nombres_por_cf:
             continue
-        if entry.is_dir():
+        if entry.is_symlink():
+            eliminados.append(entry.name)
+            entry.unlink()
+        elif entry.is_dir():
             rutas = sorted(
                 ruta.relative_to(clone).as_posix()
                 for ruta in entry.rglob("*")
@@ -361,10 +368,8 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
             cambios = _run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=clone, env=env_base)
             if not cambios:
                 if intento > 1:
-                    raise RuntimeError(
-                        "El reintento no encontró cambios respecto a FETCH_HEAD; "
-                        "el push anterior no se completó y no se puede confirmar la publicación."
-                    )
+                    print("Wiki ya sincronizada: el contenido remoto coincide con docs/wiki.")
+                    return False
                 print("Wiki sin cambios.")
                 return False
             if dry_run:
@@ -495,6 +500,7 @@ def main() -> int:
     if not args.remote:
         parser.error("Falta --remote o la variable de entorno VIE_WIKI_REMOTE.")
 
+    dry_run = args.dry_run or os.environ.get("VIE_WIKI_DRY_RUN", "").strip().lower() in {"1", "true", "yes"}
     secreto = os.environ.get("VIE_WIKI_TOKEN")
     try:
         _, _, clave = _sin_credenciales(args.remote)
@@ -502,7 +508,7 @@ def main() -> int:
     except RuntimeError:
         pass
     try:
-        sync(Path(args.source), args.remote, args.branch, args.message, args.dry_run)
+        sync(Path(args.source), args.remote, args.branch, args.message, dry_run)
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
         print(f"Error: {_sanitize(str(exc), secreto)}", file=sys.stderr)
         return 1

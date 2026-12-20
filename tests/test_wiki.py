@@ -93,6 +93,10 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert 'python-version: "3.13"' in workflow
     assert "VIE_WIKI_TOKEN: ${{ github.token }}" in workflow
     assert "VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git" in workflow
+    assert "persist-credentials: false" in workflow
+    assert "python -m pytest tests/test_wiki.py -q" in workflow
+    assert "dry_run:" in workflow
+    assert "VIE_WIKI_DRY_RUN:" in workflow
     assert "x-access-token" not in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
     assert "VIE_WIKI_BRANCH: master" in workflow
@@ -175,6 +179,9 @@ def test_aplicar_espejo_rechaza_colision_por_mayusculas(tmp_path, monkeypatch):
         def __init__(self, nombre):
             self.name = nombre
 
+        def is_symlink(self):
+            return False
+
     clone_wiki = tmp_path / "clone_wiki"
     clone_wiki.mkdir()
     original = Path.iterdir
@@ -204,6 +211,24 @@ def test_sync_wiki_rechaza_mensaje_con_control(tmp_path):
     modulo = _cargar_sync_wiki()
     with pytest.raises(RuntimeError, match="caracteres de control"):
         modulo.sync(origen, (tmp_path / "remoto.git").as_uri(), "master", "mensaje\x00invalido")
+
+
+def test_aplicar_espejo_elimina_symlink_de_la_wiki(tmp_path, monkeypatch):
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    archivo = origen / "Home.md"
+    archivo.write_text("# VIE\n", encoding="utf-8")
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    (clone / "Home.md").write_text("# Viejo\n", encoding="utf-8")
+    enlace = clone / "enlace.md"
+    enlace.write_text("# Enlace\n", encoding="utf-8")
+    original = Path.is_symlink
+    monkeypatch.setattr(Path, "is_symlink", lambda self: self == enlace or original(self))
+    modulo = _cargar_sync_wiki()
+    eliminados = modulo._aplicar_espejo(clone, [archivo])
+    assert "enlace.md" in eliminados
+    assert not enlace.exists()
 
 
 def test_entorno_git_conserva_config_por_entorno(tmp_path, monkeypatch):
