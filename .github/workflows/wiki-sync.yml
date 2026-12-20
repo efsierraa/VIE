@@ -33,4 +33,6 @@ jobs:
           VIE_WIKI_REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.wiki.git
           VIE_WIKI_BRANCH: ${{ inputs.wiki_branch || 'master' }}
           VIE_WIKI_SHA: ${{ github.sha }}
-        run: python3 scripts/sync_wiki.py --source docs/wiki --message "docs(wiki): sincroniza docs/wiki (${VIE_WIKI_SHA})"
+        run: >-
+          python3 scripts/sync_wiki.py --source docs/wiki
+          --message "docs(wiki): sincroniza docs/wiki (${VIE_WIKI_SHA})"
