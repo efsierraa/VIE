@@ -62,8 +62,8 @@ flowchart TD
 Labels replace the fixed texts «Torre» and «Apartamento» in titles, placeholders, help,
 table headers, exports, visible error messages, pass legends, and JavaScript messages. The
 backend exposes the effective configuration to templates and `app/static/app.js` through the
-`data-usa-torre`, `data-etiqueta-torre`, `data-etiqueta-apartamento`, and
-`data-formato-compacto` attributes of `<body>`.
+`data-usa-torre`, `data-etiqueta-torre`, `data-etiqueta-apartamento`,
+`data-formato-compacto`, and `data-max-largo-etiqueta` attributes of `<body>`.
 
 Labels allow only letters (including accents and ñ) and single spaces between words. The
 form shows this with `pattern` and `PATCH /api/admin/configuracion` validates it on the

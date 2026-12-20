@@ -201,7 +201,7 @@ def test_patch_configuracion_solo_admin_audita_y_valida(client):
     assert 'id="config-etiqueta-torre"' in page
     assert 'value="Bloque"' in page
     assert 'value="Departamento"' in page
-    assert 'pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+"' in page
+    assert 'pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*"' in page
     assert 'title="Solo letras y espacios"' in page
     checkbox = re.search(r'<input[^>]*id="usa-torre-toggle"[^>]*>', page)
     assert checkbox and "checked" not in checkbox.group(0)

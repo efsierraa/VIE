@@ -61,7 +61,9 @@ def configuracion_ubicacion(obj) -> dict:
     # valor por defecto histórico (torre activa) y no como booleano falso.
     valor_torre = getattr(conjunto, "usa_torre", True) if conjunto is not None else True
     if isinstance(valor_torre, str):
-        usa_torre = valor_torre.strip().lower() not in ("false", "0", "no", "")
+        usa_torre = valor_torre.strip().lower() not in (
+            "false", "0", "no", "", "off", "falso", "f", "n",
+        )
     else:
         usa_torre = True if valor_torre is None else bool(valor_torre)
     etiqueta_torre_guardada = (
@@ -86,6 +88,7 @@ def configuracion_ubicacion(obj) -> dict:
         "etiqueta_apartamento": etiqueta_apartamento,
         "usa_formato_compacto": str(etiqueta_torre_guardada or "").strip().lower()
         in ("", "torre", "tower"),
+        "max_largo_etiqueta": MAX_LARGO_ETIQUETA,
     }
 
 

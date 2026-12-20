@@ -22,18 +22,18 @@ function mostrarAvisoPendiente() {
       if (!nodo) {
         nodo = document.createElement("p");
         nodo.id = "aviso-pendiente";
-        nodo.className = "alert ok";
         nodo.setAttribute("role", "status");
         nodo.setAttribute("aria-live", "polite");
         contenedor.prepend(nodo);
       }
+      nodo.className = "alert ok";
       nodo.textContent = texto;
       nodo.hidden = false;
     }
     return;
   }
   if (enConfiguracion) {
-    avisarEnPagina(aviso.id, texto);
+    avisarEnPagina("configuracion-aviso", texto);
     return;
   }
   aviso.classList.remove("error");
@@ -303,6 +303,7 @@ if (configuracionForm) {
     configuracionEnviando = true;
     let boton = null;
     let bloqueado = false;
+    let exito = false;
     try {
       ocultarAviso("configuracion-aviso");
       const toggle = document.getElementById("usa-torre-toggle");
@@ -317,8 +318,9 @@ if (configuracionForm) {
         mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.etiquetas_obligatorias"));
         return;
       }
-      if (etiquetaTorre.length > 40 || etiquetaApartamento.length > 40) {
-        mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.etiquetas_largas"));
+      const maximo = configuracionConjunto().maxLargoEtiqueta;
+      if (etiquetaTorre.length > maximo || etiquetaApartamento.length > maximo) {
+        mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.etiquetas_largas", {maximo}));
         return;
       }
       if (!patronEtiqueta.test(etiquetaTorre) || !patronEtiqueta.test(etiquetaApartamento)) {
@@ -339,6 +341,7 @@ if (configuracionForm) {
       });
       const j = await leerJson(r);
       if (r.ok && j.ok) {
+        exito = true;
         recordarDestino("#configuracion-conjunto");
         recordarAviso(window.t("js.config.guardada"));
         location.reload();
@@ -351,7 +354,9 @@ if (configuracionForm) {
       }
     } catch (error) {
       console.error("guardar configuración del conjunto:", error);
-      mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.error_guardar") + " " + AVISO_SIN_CONEXION);
+      if (!exito) {
+        mostrarErrorEnPagina("configuracion-aviso", window.t("js.config.error_guardar") + " " + AVISO_SIN_CONEXION);
+      }
     } finally {
       configuracionEnviando = false;
       if (bloqueado) liberarBoton(boton);

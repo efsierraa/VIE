@@ -89,7 +89,7 @@ if (editVForm) {
       r = await fetch("/api/visits/" + editVForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(datos)});
     } catch (error) {
       console.error("editar visita:", error);
-      alert("No se pudo editar la visita. " + AVISO_SIN_CONEXION);
+      alert(window.t("js.historial.error_editar_visita") + " " + AVISO_SIN_CONEXION);
       return;
     }
     const j = await leerJson(r);
@@ -116,7 +116,7 @@ if (editPForm) {
       r = await fetch("/api/packages/" + editPForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(datos)});
     } catch (error) {
       console.error("editar paquete:", error);
-      alert("No se pudo editar el paquete. " + AVISO_SIN_CONEXION);
+      alert(window.t("js.historial.error_editar_paquete") + " " + AVISO_SIN_CONEXION);
       return;
     }
     const j = await leerJson(r);

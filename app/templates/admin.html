@@ -28,10 +28,10 @@
     <p class="hint" id="usa-torre-ayuda">{{ t('admin.config_ayuda', torre=torre_lower) }}</p>
     <div class="row">
       <label>{{ t('admin.config_etiqueta_torre', torre=torre_lower) }}
-        <input id="config-etiqueta-torre" name="etiqueta_torre" required maxlength="40" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+" title="{{ t('admin.config_solo_letras') }}" value="{{ cfg.etiqueta_torre }}" placeholder="{{ t('admin.config_placeholder_torre') }}" autocomplete="off">
+        <input id="config-etiqueta-torre" name="etiqueta_torre" required maxlength="40" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*" title="{{ t('admin.config_solo_letras') }}" value="{{ cfg.etiqueta_torre }}" placeholder="{{ t('admin.config_placeholder_torre') }}" autocomplete="off">
       </label>
       <label>{{ t('admin.config_etiqueta_apartamento', apartamento=apartamento_lower) }}
-        <input id="config-etiqueta-apartamento" name="etiqueta_apartamento" required maxlength="40" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+" title="{{ t('admin.config_solo_letras') }}" value="{{ cfg.etiqueta_apartamento }}" placeholder="{{ t('admin.config_placeholder_apartamento') }}" autocomplete="off">
+        <input id="config-etiqueta-apartamento" name="etiqueta_apartamento" required maxlength="40" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*" title="{{ t('admin.config_solo_letras') }}" value="{{ cfg.etiqueta_apartamento }}" placeholder="{{ t('admin.config_placeholder_apartamento') }}" autocomplete="off">
       </label>
     </div>
     <p class="hint">{{ t('admin.config_ayuda_etiquetas') }}</p>

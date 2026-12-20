@@ -64,8 +64,8 @@ Las etiquetas reemplazan los textos fijos «Torre» y «Apartamento» en título
 placeholders, ayudas, cabeceras de tablas y exportación, mensajes de error visibles,
 leyendas de pases y mensajes de JavaScript. El backend expone la configuración efectiva a
 las plantillas y a `app/static/app.js` mediante los atributos
-`data-usa-torre`, `data-etiqueta-torre`, `data-etiqueta-apartamento` y `data-formato-compacto`
-del `<body>`.
+`data-usa-torre`, `data-etiqueta-torre`, `data-etiqueta-apartamento`, `data-formato-compacto`
+y `data-max-largo-etiqueta` del `<body>`.
 
 Las etiquetas admiten solo letras (incluidas tildes y ñ) y espacios simples entre palabras.
 El formulario lo indica con `pattern` y `PATCH /api/admin/configuracion` lo valida en el

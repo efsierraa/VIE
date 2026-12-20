@@ -1,5 +1,5 @@
 // Requiere app.js (base.html lo carga antes): usa esc() y los helpers comunes.
-if (typeof esc !== "function" || typeof textoDestino !== "function") {
+if (typeof esc !== "function" || typeof textoPaseVisita !== "function") {
   throw new Error("residente.js requiere cargar app.js antes");
 }
 const form = document.getElementById("visit-form");

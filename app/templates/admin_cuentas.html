@@ -84,7 +84,7 @@
   <div class="table-wrap">
   {% if users %}
   <table class="tabla-cuentas">
-    <thead><tr><th>{{ t('comun.usuario') }}</th><th>{{ t('comun.nombre') }}</th><th>{{ t('comun.rol') }}</th><th>{% if cfg.usa_torre or users|selectattr("tower")|list %}{{ cfg.etiqueta_torre }} · {% endif %}{{ cfg.etiqueta_apartamento }}</th><th>{{ t('cuentas.contacto') }}</th><th>{{ t('comun.estado') }}</th><th></th></tr></thead>
+    <thead><tr><th>{{ t('comun.usuario') }}</th><th>{{ t('comun.nombre') }}</th><th>{{ t('comun.rol') }}</th><th>{% if cfg.usa_torre or users|map(attribute="tower")|select|list %}{{ cfg.etiqueta_torre }} · {% endif %}{{ cfg.etiqueta_apartamento }}</th><th>{{ t('cuentas.contacto') }}</th><th>{{ t('comun.estado') }}</th><th></th></tr></thead>
     <tbody>
     {% for u in users %}
     {% set inv = invitaciones.get(u.id) %}

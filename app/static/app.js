@@ -64,14 +64,26 @@ let configuracionCache = null;
 
 function configuracionConjunto() {
   if (configuracionCache) return configuracionCache;
-  const datos = (document.body && document.body.dataset) || {};
+  if (!document.body) {
+    return {
+      usaTorre: true,
+      etiquetaTorre: window.tSeguro("comun.torre"),
+      etiquetaApartamento: window.tSeguro("comun.apartamento"),
+      usaFormatoCompacto: true,
+      maxLargoEtiqueta: 40,
+    };
+  }
+  const datos = document.body.dataset || {};
   const etiquetaTorre = String(datos.etiquetaTorre || window.tSeguro("comun.torre")).trim()
     || window.tSeguro("comun.torre");
+  const etiquetaApartamento = String(datos.etiquetaApartamento || window.tSeguro("comun.apartamento")).trim()
+    || window.tSeguro("comun.apartamento");
   configuracionCache = {
     usaTorre: booleanoConfig(datos.usaTorre, true),
     etiquetaTorre,
-    etiquetaApartamento: datos.etiquetaApartamento || window.tSeguro("comun.apartamento"),
+    etiquetaApartamento,
     usaFormatoCompacto: booleanoConfig(datos.formatoCompacto, etiquetaTorre.toLowerCase() === "torre"),
+    maxLargoEtiqueta: Number(datos.maxLargoEtiqueta) || 40,
   };
   return configuracionCache;
 }
@@ -123,11 +135,12 @@ function asignarCampo(id, valor) {
 // en la plantilla. Se usa en altas y ediciones porque la UI no muestra el campo
 // cuando está desactivado; el backend conserva el dato histórico si existe.
 function conTorreConfigurada(datos, campoId) {
+  const resultado = {...datos};
   const campo = document.getElementById(campoId);
   const usaTorre = configuracionConjunto().usaTorre;
-  if (usaTorre && campo) datos.tower = campo.value;
+  if (usaTorre && campo) resultado.tower = campo.value;
   else if (usaTorre && !campo) console.warn("campo_torre_no_encontrado", campoId);
-  return datos;
+  return resultado;
 }
 
 // Campos de documento que viajan en un PATCH de visita; sin contenido si no se
