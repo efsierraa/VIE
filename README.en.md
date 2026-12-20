@@ -54,7 +54,7 @@ The usage and operation guide for guards, administration, residents, and securit
 
 ## Languages
 
-The interface is available in Spanish and English. The header shows a selector with flags and the ES and EN codes that switches the language without leaving the current screen and works without JavaScript; the preference is stored in the `vie_idioma` cookie for one year and Spanish is the default. The app declares the active language in `<html lang="...">`, translates templates, JavaScript messages, visible API errors, and export labels, and reads texts from `app/i18n/es.json` and `app/i18n/en.json`.
+The interface is available in neutral Latin American Spanish (LATAM) and English. The header shows a selector with flags (Colombia for Spanish, not Spain, and the United Kingdom for English) and the ES and EN codes that switches the language without leaving the current screen and works without JavaScript; the preference is stored in the `vie_idioma` cookie for one year and Spanish is the default. The app declares the active language in `<html lang="...">`, translates templates, JavaScript messages, visible API errors, and export labels, and reads texts from `app/i18n/es.json` and `app/i18n/en.json`.
 
 Every interface change updates both catalogs in the same PR; `tests/test_idiomas.py` fails if a key is missing in one language. User documentation is also maintained in both languages: this English README, the English wiki pages (`*-en.md`), and the user guides under `docs/` use Spanish and English counterparts with language links. The architecture, scope, and steps to add texts or languages are in [docs/idiomas.md](docs/idiomas.md).
 

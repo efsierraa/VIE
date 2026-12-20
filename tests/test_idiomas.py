@@ -134,7 +134,7 @@ def test_espanol_es_el_idioma_por_defecto(client):
     selector = _selector_idioma(r.text)
     assert 'action="/idioma"' in selector
     assert 'role="group" aria-label="Idioma"' in selector
-    assert 'aria-label="Idioma: Español" aria-pressed="true"' in selector
+    assert 'aria-label="Idioma: Español (Latinoamérica)" aria-pressed="true"' in selector
     assert 'aria-label="Idioma: English" aria-pressed="false"' in selector
 
 
@@ -158,7 +158,7 @@ def test_selector_guarda_cookie_y_cambia_pagina(client):
     assert "Sign in" in r.text
     selector = _selector_idioma(r.text)
     assert 'role="group" aria-label="Language"' in selector
-    assert 'aria-label="Language: Español" aria-pressed="false"' in selector
+    assert 'aria-label="Language: Spanish (Latin America)" aria-pressed="false"' in selector
     assert 'aria-label="Language: English" aria-pressed="true"' in selector
     assert "/i18n/en.js" in r.text
 
@@ -200,8 +200,14 @@ def _selector_idioma(pagina: str) -> str:
     return coincidencia.group(0)
 
 
-@pytest.mark.parametrize("idioma, etiqueta", [("es", "Idioma"), ("en", "Language")])
-def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, idioma, etiqueta):
+@pytest.mark.parametrize(
+    "idioma, etiqueta, nombre_es",
+    [
+        ("es", "Idioma", "Español (Latinoamérica)"),
+        ("en", "Language", "Spanish (Latin America)"),
+    ],
+)
+def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, idioma, etiqueta, nombre_es):
     client.cookies.clear()
     client.cookies.set("vie_idioma", idioma)
     selector = _selector_idioma(client.get("/login").text)
@@ -210,8 +216,9 @@ def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, i
     assert 'method="post" action="/idioma"' in selector
     assert 'name="siguiente" value="/login"' in selector
     assert f'role="group" aria-label="{etiqueta}"' in selector
+    assert "España" not in selector
     opciones = (
-        ("es", "ES", "Español", "/static/bandera-co.svg"),
+        ("es", "ES", nombre_es, "/static/bandera-co.svg"),
         ("en", "EN", "English", "/static/bandera-gb.svg"),
     )
     for codigo, sigla, nombre, bandera in opciones:
@@ -238,6 +245,25 @@ def test_catalogo_no_conserva_claves_del_selector_anterior():
         assert "idioma.cambiar" not in datos[idioma]
         assert "idioma.etiqueta" in datos[idioma]
         assert "idioma.opcion" in datos[idioma]
+
+
+def test_idioma_es_declara_variante_neutral_latinoamericana():
+    datos = _catalogos()
+    assert datos["es"]["idioma.nombre.es"] == "Español (Latinoamérica)"
+    assert datos["en"]["idioma.nombre.es"] == "Spanish (Latin America)"
+    assert datos["es"]["idioma.nombre.en"] == "English"
+    assert datos["en"]["idioma.nombre.en"] == "English"
+    assert datos["es"]["idioma.nombre.es"] not in ("Español de España", "Spanish (Spain)")
+    assert datos["en"]["idioma.nombre.es"] not in ("Español de España", "Spanish (Spain)")
+    for idioma in i18n.IDIOMAS:
+        for codigo in i18n.IDIOMAS:
+            assert f"idioma.nombre.{codigo}" in datos[idioma]
+    assert "español neutral de Latinoamérica (LATAM)" in (RAIZ / "docs" / "idiomas.md").read_text(encoding="utf-8")
+    assert "español neutral de Latinoamérica (LATAM)" in (RAIZ / "README.md").read_text(encoding="utf-8")
+    assert "neutral Latin American Spanish (LATAM)" in (RAIZ / "README.en.md").read_text(encoding="utf-8")
+    for pagina in ("Home.md", "Home-en.md"):
+        wiki = (RAIZ / "docs" / "wiki" / pagina).read_text(encoding="utf-8")
+        assert "LATAM" in wiki and "ES" in wiki and "EN" in wiki
 
 
 def test_catalogo_js_del_idioma_activo(client):

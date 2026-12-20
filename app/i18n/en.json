@@ -1,6 +1,8 @@
 {
   "idioma.etiqueta": "Language",
   "idioma.opcion": "Language: {nombre}",
+  "idioma.nombre.es": "Spanish (Latin America)",
+  "idioma.nombre.en": "English",
   "comun.buscar": "Search",
   "comun.limpiar": "Clear",
   "comun.anterior": "← Previous",
@@ -1598,7 +1600,7 @@
   "export.no_coincide": "does not match",
   "export.si": "yes",
   "export.no": "no",
-  "acerca.parrafo_idiomas": "The interface is available in Spanish and English. In the header, the selector with flags and the ES and EN codes switches the language without leaving the current screen; the preference is remembered in this browser and Spanish is the default.",
+  "acerca.parrafo_idiomas": "The interface is available in neutral Latin American Spanish and English. In the header, the selector with flags and the ES and EN codes switches the language without leaving the current screen; the preference is remembered in this browser and Spanish is the default.",
   "acerca.parrafo_configuracion": "<strong>Per-building configuration.</strong> Each building's administration decides whether it uses towers and what the tower and apartment fields are called (for example Block and Department). The label changes presentation in forms, tables, filters, passes, alerts and exports; if the building does not use towers, the field disappears from forms, filters, validations and CSV import, and residents are saved with apartment only. Existing records keep their tower and views keep showing it when present. Both fields accept alphanumeric values such as B, A1, PH or 101-A.",
   "ubicacion.etiqueta_vacia": "Labels cannot be empty",
   "ubicacion.etiqueta_larga": "Labels cannot exceed {maximo} characters",

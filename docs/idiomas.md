@@ -1,6 +1,6 @@
 # Idiomas de la interfaz
 
-VIE se sirve en español (`es`) e inglés (`en`). El español es el idioma por defecto cuando no hay preferencia guardada o la cookie tiene un valor no soportado. La preferencia se aplica a plantillas, mensajes de JavaScript, errores visibles de la API y etiquetas de exportación.
+VIE se sirve en español (`es`) e inglés (`en`). El español es **español neutral de Latinoamérica (LATAM)**, no español de España, y es el idioma por defecto cuando no hay preferencia guardada o la cookie tiene un valor no soportado. La preferencia se aplica a plantillas, mensajes de JavaScript, errores visibles de la API y etiquetas de exportación.
 
 ## Arquitectura
 
@@ -18,7 +18,7 @@ flowchart LR
 
 - `app/i18n.py` carga los catálogos JSON, valida su paridad y mantiene el idioma activo en un `ContextVar` durante cada request.
 - `app/main.py` registra el middleware `idioma_activo`, que lee la cookie `vie_idioma` y expone `t` a las plantillas.
-- El selector de idioma vive en la cabecera de `app/templates/base.html` como un grupo de dos botones (`ES` y `EN`) con banderas locales de `app/static/` (`bandera-co.svg` para español y `bandera-gb.svg` para inglés) y el nombre accesible con la etiqueta del grupo y el nombre completo del idioma (por ejemplo «Idioma: Español»). Cada botón envía `POST /idioma` con el idioma elegido y el campo oculto `siguiente`. El estado activo usa `aria-pressed="true"` y se distingue por relleno oscuro y anillo interior blanco, no solo por color; las banderas son decorativas (`alt=""` y `aria-hidden="true"`) y cada botón mide al menos 44×44 px. El selector funciona sin JavaScript; `app.js` solo actualiza `siguiente` con la ruta actual al enviar.
+- El selector de idioma vive en la cabecera de `app/templates/base.html` como un grupo de dos botones (`ES` y `EN`) con banderas locales de `app/static/` (`bandera-co.svg`, bandera de Colombia como referencia visual del español neutral LATAM, no la de España; y `bandera-gb.svg` para inglés) y el nombre accesible localizado con la etiqueta del grupo y el nombre del idioma (por ejemplo «Idioma: Español (Latinoamérica)» y «Language: Spanish (Latin America)»). Cada botón envía `POST /idioma` con el idioma elegido y el campo oculto `siguiente`. El estado activo usa `aria-pressed="true"` y se distingue por relleno oscuro y anillo interior blanco, no solo por color; las banderas son decorativas (`alt=""` y `aria-hidden="true"`) y cada botón mide al menos 44×44 px. El selector funciona sin JavaScript; `app.js` solo actualiza `siguiente` con la ruta actual al enviar.
 - `/idioma` guarda la cookie `vie_idioma` durante un año (`path=/`, `SameSite=Lax`, `Secure` cuando `VIE_COOKIE_SECURE=1`) y redirige a la ruta de retorno.
 - `<html lang="...">` usa el idioma activo del request. En el JavaScript, `window.t` se alimenta del script same-origin `/i18n/<idioma>.js`, generado por `catalogo_js`.
 
@@ -47,7 +47,7 @@ Los macros importados que llaman `t()` necesitan `with context` en el `{% from .
 
 ## Cómo agregar un idioma
 
-1. Agrega el código a `IDIOMAS` y su nombre visible a `NOMBRES_IDIOMA` en `app/i18n.py`. Añade su bandera local en `app/static/` y regístrala en `BANDERAS_IDIOMA`; la sigla visible del botón se forma con el código en mayúsculas.
+1. Agrega el código a `IDIOMAS` en `app/i18n.py`, sus claves `idioma.nombre.<codigo>` en ambos catálogos con el nombre del idioma y su variante, y su bandera local en `app/static/` registrada en `BANDERAS_IDIOMA`; la sigla visible del botón se forma con el código en mayúsculas. Si la variante es neutral o compartida por varios países, documenta la referencia visual elegida (para `es` es la bandera de Colombia, nunca la de España).
 2. Crea `app/i18n/<codigo>.json` con todas las claves de `es.json` y sus marcadores correspondientes.
 3. Ejecuta `tests/test_idiomas.py` y revisa las pantallas principales en ese idioma; el selector, la cookie, `<html lang>` y `/i18n/<codigo>.js` usan la lista de idiomas sin cambios adicionales.
 4. Revisa que los textos largos no rompan la cabecera, los botones ni las tablas en móvil y escritorio.

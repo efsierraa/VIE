@@ -7,6 +7,9 @@ conserva las medidas completas.
 
 ## Capturas
 
+La bandera de `ES` es la de Colombia, referencia visual del español neutral de
+Latinoamérica (LATAM), no la de España; `EN` usa la del Reino Unido.
+
 - `selector-idioma-390.png`: 390×844 CSS px, español por defecto (`ES` activo).
 - `selector-idioma-610.png`: 610×844 CSS px, español (`ES` activo).
 - `selector-idioma-1100.png`: 1100×844 CSS px, español (`ES` activo).
@@ -47,7 +50,7 @@ el inactivo a `--verde-suave` para dar respuesta al clic.
 ## Teclado y sin JavaScript
 
 - Al tabular hasta `ES`, `document.activeElement` es `BUTTON.idioma-opcion` con
-  `aria-label="Idioma: Español"`, `outline: 2px solid rgb(27, 94, 32)` con
+  `aria-label="Idioma: Español (Latinoamérica)"`, `outline: 2px solid rgb(27, 94, 32)` con
   `outline-offset: 1px`, anillo interior blanco de 2 px y 65,9×44 px. El recorrido de
   `medidas.json` omite el nodo `BODY` (foco fuera del documento).
 - Con el puntero sobre `EN` inactivo, el fondo calculado es `rgb(232, 245, 233)` y el
@@ -58,5 +61,6 @@ el inactivo a `--verde-suave` para dar respuesta al clic.
   `POST /idioma`, volvió a `/login` con `lang="en"` y cookie `vie_idioma=en`; el marcado
   quedó con `ES` en `aria-pressed="false"` y `EN` en `aria-pressed="true"`.
 - Las banderas llevan `alt=""` y `aria-hidden="true"`; cada botón tiene `aria-label` con
-  la etiqueta del grupo y el nombre del idioma (`Idioma: Español`, `Language: English`), y
-  la sigla visible `ES`/`EN` está oculta a lectores de pantalla.
+  la etiqueta del grupo y el nombre del idioma (`Idioma: Español (Latinoamérica)`,
+  `Language: Spanish (Latin America)`, `Idioma: English`), y la sigla visible `ES`/`EN`
+  está oculta a lectores de pantalla.

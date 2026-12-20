@@ -23,7 +23,7 @@
     "botones": [
       {
         "value": "es",
-        "nombre": "Idioma: Español",
+        "nombre": "Idioma: Español (Latinoamérica)",
         "pressed": "true",
         "sigla": "ES",
         "x": 15.8,
@@ -101,7 +101,7 @@
     "botones": [
       {
         "value": "es",
-        "nombre": "Idioma: Español",
+        "nombre": "Idioma: Español (Latinoamérica)",
         "pressed": "true",
         "sigla": "ES",
         "x": 15.8,
@@ -179,7 +179,7 @@
     "botones": [
       {
         "value": "es",
-        "nombre": "Idioma: Español",
+        "nombre": "Idioma: Español (Latinoamérica)",
         "pressed": "true",
         "sigla": "ES",
         "x": 943.1,
@@ -257,7 +257,7 @@
     "botones": [
       {
         "value": "es",
-        "nombre": "Language: Español",
+        "nombre": "Language: Spanish (Latin America)",
         "pressed": "false",
         "sigla": "ES",
         "x": 15.8,
@@ -401,7 +401,7 @@
       "etiqueta": "BUTTON",
       "clase": "idioma-opcion",
       "value": "es",
-      "nombre": "Idioma: Español",
+      "nombre": "Idioma: Español (Latinoamérica)",
       "outline": "2px solid rgb(27, 94, 32)",
       "outlineOffset": "1px",
       "shadow": "rgb(255, 255, 255) 0px 0px 0px 2px inset",
@@ -413,7 +413,7 @@
     "etiqueta": "BUTTON",
     "clase": "idioma-opcion",
     "value": "es",
-    "nombre": "Idioma: Español",
+    "nombre": "Idioma: Español (Latinoamérica)",
     "outline": "2px solid rgb(27, 94, 32)",
     "outlineOffset": "1px",
     "shadow": "rgb(255, 255, 255) 0px 0px 0px 2px inset",
