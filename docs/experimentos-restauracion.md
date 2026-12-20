@@ -566,3 +566,12 @@ Se listan para que el próximo intento parta de hipótesis concretas, no de prue
 - **Decisión:** keep para QR denso. Para cédulas digitales reales la captura debe tener
   suficiente resolución (acercar el QR al marco); la MRZ no se OCR-ea por cámara en esta
   entrega.
+
+## 2026-12-20 — QR binario real, contraste y semáforo de calidad
+
+- **Commit:** `85a4984` (`jsQR.binaryData`, respaldo de contraste y semáforo de foco para documentos).
+- **Dataset:** QR real de una cédula digital aportada temporalmente por el usuario (imagen de 953×1271 px; el QR ocupa ~600 px y tiene 790 bytes binarios, sin texto UTF-8 válido); no se versionó la imagen. Pruebas controladas con ese QR reescalado a 300, 400, 500 y 600 px, con y sin contraste, y con QRs sintéticos nítidos/desenfocados para los estados del semáforo.
+- **Referencia:** `jsQR` 1.4.0 expone `binaryData` aunque `data` quede vacío para contenido binario; `literales` de `html5-qrcode` 2.3.8 fallaban en QR de 109 módulos. El semáforo de guías no servía para QR porque `medirFoco` mide rachas horizontales de Code128: sobre un QR daba `cobertura=0`.
+- **Adaptación:** `identificacion.js` reconstruye Latin-1 desde `binaryData`, conserva PDF417 con `BarcodeDetector`/ZXing, agrega un segundo intento de `jsQR` cada ~280 ms con contraste estirado p2–p98 y muestra un semáforo rojo/amarillo/verde calculado con contraste, Laplaciano normalizado y proporción de bordes fuertes en el marco.
+- **Métricas:** con contraste, el QR real se lee a 600 px donde el crudo falla; a 300/400 px ninguno lee (límite de resolución). El QR real llenando ~620 px se acepta en la app como `qr` con firma de 64 hex. Semáforo: video nítido → verde en 2 cuadros; QR desenfocado radio 2 → amarillo; fondo vacío → rojo. `test_configuracion_camara`, documentos, sintaxis JS y escaneo de barras: 94 pruebas en verde.
+- **Decisión:** keep. El QR binario de la cédula digital requiere acercar la cámara hasta que ocupe el marco; si no se logra resolución suficiente, el flujo ofrece foto de soporte + número. La MRZ sigue sin OCR de cámara.
