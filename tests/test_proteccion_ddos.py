@@ -468,6 +468,17 @@ def test_limpieza_automatica_periodica(monkeypatch):
     assert "198.51.100.1" not in limitador._cubos
 
 
+def test_token_bucket_tolera_reloj_retrocedido(monkeypatch):
+    reloj = [1000.0]
+    monkeypatch.setattr(limitador, "_ahora", lambda: reloj[0])
+    _activar_global(monkeypatch, maximo=2, ventana=60)
+    monkeypatch.setattr(limitador, "MODO_IP", "")
+    peticion = _request()
+    assert limitador.consumir_global(peticion) is None
+    reloj[0] = 900.0
+    assert limitador.consumir_global(peticion) is None
+
+
 def test_token_bucket_es_thread_safe_y_exacto(monkeypatch):
     _activar_global(monkeypatch, maximo=25)
     monkeypatch.setattr(limitador, "MODO_IP", "cf-connecting-ip")

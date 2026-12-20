@@ -89,7 +89,9 @@ Memoria y limpieza:
   de 120 o menos, por debajo del tope; si alguno pidiera más, se le aplica el
   tope de 1024 en lugar de desactivar el límite. La poda revisa hasta 64 claves de cada
   mapa sin cortarse en la primera clave viva, y acelera de cada 1024 a cada 64
-  operaciones cuando algún mapa alcanza el 80 % de `MAX_CLAVES`.
+  operaciones cuando algún mapa alcanza el 80 % de `MAX_CLAVES`. El orden LRU de
+  cada cola coincide con el último uso o intento, que es el mismo criterio de
+  vencimiento.
 - Si se escala a varias instancias, este estado no se comparte; los límites por
   IP seguirían siendo por proceso hasta migrar a un almacén compartido.
 

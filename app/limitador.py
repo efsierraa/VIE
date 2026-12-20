@@ -228,10 +228,10 @@ def ip_cliente(request: Request) -> str:
         return _identificador_peer(peer)
     if not _peer_confiable(peer):
         return _identificador_peer(peer)
+    if CONFIAR_PROXY and not PROXIES_CONFIABLES:
+        _advertir_uso_sin_redes()
     ip = _ip_desde_cabecera(request)
     if ip:
-        if CONFIAR_PROXY and not PROXIES_CONFIABLES:
-            _advertir_uso_sin_redes()
         return ip
     return _identificador_peer(peer)
 
@@ -376,7 +376,7 @@ def consumir_global(request: Request) -> int | None:
             ultimo = ahora
         else:
             tokens, ultimo = cubo
-            tokens = min(capacidad, tokens + (ahora - ultimo) * tasa)
+            tokens = min(capacidad, tokens + max(0.0, ahora - ultimo) * tasa)
         if tokens < 1.0:
             espera = max(1, int(ceil((1.0 - tokens) / tasa)))
             _cubos[ip] = [tokens, ahora]
@@ -430,7 +430,7 @@ class LimiteSolicitudMiddleware:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or MAX_SOLICITUD_BYTES <= 0:
+        if scope.get("type") != "http" or MAX_SOLICITUD_BYTES <= 0:
             await self.app(scope, receive, send)
             return
         limite = MAX_SOLICITUD_BYTES
@@ -442,6 +442,15 @@ class LimiteSolicitudMiddleware:
         excedido = False
         respuesta_iniciada = False
         respuesta_terminada = False
+        respondido_413 = False
+        estado_enviado = None
+
+        async def responder_413():
+            nonlocal respondido_413
+            if respondido_413 or respuesta_iniciada:
+                return
+            respondido_413 = True
+            await _responder_413(scope, receive, send)
 
         async def recibir():
             nonlocal total, excedido
@@ -455,7 +464,7 @@ class LimiteSolicitudMiddleware:
             return mensaje
 
         async def enviar(mensaje):
-            nonlocal respuesta_iniciada, respuesta_terminada
+            nonlocal respuesta_iniciada, respuesta_terminada, estado_enviado
             if excedido and not respuesta_iniciada:
                 # La app intentó responder después del corte (FastAPI puede
                 # convertir el error de parseo en 400 o 500): se descarta y
@@ -463,6 +472,7 @@ class LimiteSolicitudMiddleware:
                 return
             if mensaje.get("type") == "http.response.start":
                 respuesta_iniciada = True
+                estado_enviado = mensaje.get("status")
             elif mensaje.get("type") == "http.response.body" and not mensaje.get("more_body"):
                 respuesta_terminada = True
             await send(mensaje)
@@ -471,13 +481,16 @@ class LimiteSolicitudMiddleware:
             await self.app(scope, recibir, enviar)
         except _SolicitudDemasiadoGrande:
             if not respuesta_iniciada:
-                await _responder_413(scope, receive, send)
+                await responder_413()
                 return
             if not respuesta_terminada:
-                _log.warning("solicitud_excedida_con_respuesta_iniciada")
+                _log.warning(
+                    "solicitud_excedida_con_respuesta_iniciada status=%s",
+                    estado_enviado,
+                )
                 try:
                     await send({"type": "http.response.body", "body": b"", "more_body": False})
                 except Exception:
-                    _log.debug("respuesta_ya_cerrada")
+                    _log.debug("respuesta_ya_cerrada status=%s", estado_enviado)
         if excedido and not respuesta_iniciada:
-            await _responder_413(scope, receive, send)
+            await responder_413()
