@@ -155,25 +155,28 @@ function mostrarControlesGuiaActivos() {
   fijarIndicadorCamara("#reader-guia", "rojo");
 }
 
+function limpiarControlesGuia() {
+  const cont = document.getElementById("reader-guia");
+  if (cont) cont.replaceChildren();
+  const detener = document.getElementById("btn-detener-camara-guia");
+  const abrir = document.getElementById("btn-cam-guia");
+  if (detener) detener.classList.add("hidden");
+  if (abrir) {
+    abrir.disabled = false;
+    abrir.setAttribute("aria-expanded", "false");
+  }
+}
+
 function detenerCamaraGuia() {
   ocultarZoomCamara("#reader-guia");
   ocultarAvisoCamara();
   ocultarIndicadorCamara("#reader-guia");
   const escaner = escanerGuia;
   escanerGuia = null;
+  limpiarControlesGuia();
   if (escaner) {
     cerrarEscaner(escaner, {btnDetener: "#btn-detener-camara-guia", btnAbrir: "#btn-cam-guia", contenedor: "#reader-guia"})
       .catch(err => console.error("cerrar escáner de guía:", err));
-  } else {
-    const cont = document.getElementById("reader-guia");
-    if (cont) cont.replaceChildren();
-    const detener = document.getElementById("btn-detener-camara-guia");
-    const abrir = document.getElementById("btn-cam-guia");
-    if (detener) detener.classList.add("hidden");
-    if (abrir) {
-      abrir.disabled = false;
-      abrir.setAttribute("aria-expanded", "false");
-    }
   }
   restaurarAyudaGuia();
 }
@@ -191,7 +194,7 @@ function restaurarAyudaGuia() {
 }
 
 function mensajeErrorInicioGuia(err) {
-  if (err && String(err.message || "").includes("lector de códigos de barras")) {
+  if (err && err.name === "LectorBarrasError") {
     return "No se pudo activar el lector de códigos. Digita el número de guía.";
   }
   return mensajeErrorCamara(err) + " Digita el número de guía.";
@@ -401,10 +404,6 @@ async function iniciarCamaraGuia() {
     ocultarAvisoCamara();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       alert("La cámara requiere HTTPS o localhost. Digita el número de guía.");
-      return;
-    }
-    if (!window.EscaneoBarras || typeof window.EscaneoBarras.crearLector !== "function") {
-      alert("No se pudo cargar el lector de códigos de barras. Digita el número de guía.");
       return;
     }
     let errorMejoraMostrado = false;
