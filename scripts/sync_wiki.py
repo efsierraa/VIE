@@ -225,7 +225,9 @@ def _es_rechazo_push(mensaje: str) -> bool:
 def _formatear_eliminados(eliminados: list[str]) -> str:
     def limpiar(nombre: str) -> str:
         return "".join(
-            caracter if ord(caracter) >= 32 and ord(caracter) != 127 else f"\\x{ord(caracter):02x}"
+            caracter
+            if not (ord(caracter) < 32 or 127 <= ord(caracter) <= 159)
+            else f"\\x{ord(caracter):02x}"
             for caracter in nombre
         )
 
@@ -330,7 +332,10 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
         raise RuntimeError("docs/wiki no puede contener nombres de archivo con saltos de línea.")
     if not message or not message.strip():
         raise RuntimeError("El mensaje de commit de la wiki no puede estar vacío.")
-    if any((ord(caracter) < 32 and caracter != "\n") or ord(caracter) == 127 for caracter in message):
+    if any(
+        (ord(caracter) < 32 and caracter != "\n") or 127 <= ord(caracter) <= 159
+        for caracter in message
+    ):
         raise RuntimeError("El mensaje de commit contiene caracteres de control inválidos.")
 
     _validar_rama(branch)

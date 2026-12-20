@@ -94,14 +94,16 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "VIE_WIKI_TOKEN: ${{ github.token }}" in workflow
     assert "VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git" in workflow
     assert "persist-credentials: false" in workflow
-    assert "python -m pytest tests/test_wiki.py -q" in workflow
+    assert "pip install pytest" in workflow
+    assert "python -m pytest --noconftest tests/test_wiki.py -q" in workflow
     assert "dry_run:" in workflow
     assert "VIE_WIKI_DRY_RUN: ${{ github.event.inputs.dry_run == 'true' }}" in workflow
     assert "x-access-token" not in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
     assert "VIE_WIKI_BRANCH: master" in workflow
-    assert "if: github.ref == 'refs/heads/main'" in workflow
-    assert "ref: ${{ github.sha }}" in workflow
+    assert "github.event_name == 'push' || github.event_name == 'workflow_dispatch'" in workflow
+    assert "ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.sha }}" in workflow
+    assert '"AGENTS.md"' in workflow
     assert "run: |" in workflow
     run_block = workflow.split("run: |", 1)[1].splitlines()[1:4]
     run_text = " ".join(line.strip() for line in run_block if line.strip())
@@ -126,6 +128,7 @@ def test_sanitize_oculta_credenciales():
     assert modulo._sanitize("fallo con token secreto", secreto="secreto") == "fallo con token ***"
     assert modulo._sanitize("error github.com/x-access-token:secreto@host", secreto="secreto") == "error github.com/x-access-token:***@host"
     assert modulo._sanitize("https://github.com/a/b?token=secreto&x=1") == "https://github.com/a/b?token=***&x=1"
+    assert modulo._formatear_eliminados(["\x80malo"]) == "\\x80malo"
 
 
 def test_mensaje_por_defecto_usa_sha(monkeypatch):
