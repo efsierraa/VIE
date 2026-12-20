@@ -194,6 +194,7 @@ def _positivo(texto: str) -> int:
 
 
 def main() -> None:
+    _configurar_entorno()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--requests", type=_positivo, default=200)
     parser.add_argument("--concurrency", type=_positivo, default=20)

@@ -130,6 +130,9 @@ def test_corte_cierra_respuesta_si_la_app_ya_inicio(monkeypatch):
 
     async def app_inicia_y_lee(scope, recibir, enviar):
         await enviar({"type": "http.response.start", "status": 200, "headers": []})
+        await enviar(
+            {"type": "http.response.body", "body": b"parcial", "more_body": True}
+        )
         await recibir()
 
     asyncio.run(
@@ -543,6 +546,41 @@ def test_413_reemplaza_la_respuesta_de_una_app_que_atrapa_el_corte(monkeypatch):
     inicios = [m for m in salida if m.get("type") == "http.response.start"]
     assert len(inicios) == 1
     assert inicios[0]["status"] == 413
+
+
+def test_413_corta_cuerpo_troceado_con_content_length_cero(monkeypatch):
+    monkeypatch.setattr(limitador, "MAX_SOLICITUD_BYTES", 1000)
+    salida = []
+    leidos = []
+    mensajes = iter(
+        [
+            {"type": "http.request", "body": b"x" * 600, "more_body": True},
+            {"type": "http.request", "body": b"y" * 600, "more_body": False},
+        ]
+    )
+
+    async def receive():
+        return next(mensajes)
+
+    async def send(mensaje):
+        salida.append(mensaje)
+
+    async def app_que_lee(scope, recibir, enviar):
+        while True:
+            mensaje = await recibir()
+            leidos.append(len(mensaje.get("body", b"")))
+            if not mensaje.get("more_body"):
+                break
+        await enviar({"type": "http.response.start", "status": 200, "headers": []})
+        await enviar({"type": "http.response.body", "body": b"ok"})
+
+    asyncio.run(
+        limitador.LimiteSolicitudMiddleware(app_que_lee)(
+            _scope(content_length=0), receive, send
+        )
+    )
+    assert leidos == [600]
+    assert salida[0]["status"] == 413
 
 
 def test_413_corta_el_cuerpo_troceado_sin_content_length(monkeypatch):

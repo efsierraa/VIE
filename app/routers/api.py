@@ -53,7 +53,7 @@ from app.github_issues import (
     truncar_error,
 )
 from app.integraciones import IntegracionInvalida
-from app.limitador import ip_cliente, registrar_intento, verificar_limite
+from app.limitador import ip_cliente, ip_socket, registrar_intento, verificar_limite
 from app.models import (
     DIAS_AUTOCONFIRMACION,
     DIAS_FOTO_DOCUMENTO,
@@ -1695,7 +1695,12 @@ def change_my_password(
     verificar_limite(request, "pw-me", 10, 600)
     if not verify_password(data.actual, user.password_hash):
         registrar_intento(request, "pw-me")
-        log.warning("cambio_clave_fallado usuario=%s ip=%s", user.username, ip_cliente(request))
+        log.warning(
+            "cambio_clave_fallado usuario=%s ip=%s peer=%s",
+            user.username,
+            ip_cliente(request),
+            ip_socket(request),
+        )
         raise HTTPException(400, "La clave actual es incorrecta")
     if len(data.nueva) < 8:
         raise HTTPException(400, "La nueva clave debe tener al menos 8 caracteres")

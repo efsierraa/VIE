@@ -156,8 +156,10 @@ Reglas:
   `--no-proxy-headers` (o recrea el servicio desde el blueprint). Si conserva
   el comando anterior, uvicorn seguirá reescribiendo `request.client.host` con
   la primera entrada de `X-Forwarded-For` que Render anexa sin limpiar.
-- Los logs de `login_fallido` y `cambio_clave_fallado` usan la misma IP
-  resuelta. Las pruebas eliminan el límite global y, con uvicorn por defecto,
+- Los logs de `login_fallido` y `cambio_clave_fallado` registran la IP
+  resuelta (`ip`) y la del socket (`peer`), para no depender solo de una
+  cabecera en la auditoría. Las pruebas eliminan el límite global y, con
+  uvicorn por defecto,
   el middleware de proxy headers seguiría pudiendo reescribir
   `request.client.host`; por eso los comandos de arranque del repo usan
   `--no-proxy-headers`.

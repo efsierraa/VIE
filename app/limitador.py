@@ -72,6 +72,7 @@ _VENTANA_MAX_INTENTOS = 3600
 _intentos: OrderedDict[str, deque[float]] = OrderedDict()
 _cubos: OrderedDict[str, list[float]] = OrderedDict()
 _lock = threading.Lock()
+_aviso_lock = threading.Lock()
 _operaciones = 0
 _aviso_sin_redes_emitido = False
 _log = logging.getLogger("vie")
@@ -190,8 +191,9 @@ def _ip_desde_cabecera(request: Request) -> str:
         entradas = [parte.strip() for parte in valores[0].split(",")]
         if len(entradas) < PROXY_HOPS:
             return ""
-        # Los saltos intermedios a la derecha del cliente deben pertenecer a
-        # proxies confiables cuando hay redes configuradas.
+        # Las entradas a la derecha del cliente son proxies intermedios (el
+        # peer del socket no aparece en X-Forwarded-For): deben pertenecer a
+        # las redes confiables cuando hay redes configuradas.
         if PROXIES_CONFIABLES and PROXY_HOPS > 1:
             for salto in entradas[-(PROXY_HOPS - 1):]:
                 if not _ip_en_redes(_normalizar_ip(salto)):
@@ -204,14 +206,20 @@ def _ip_desde_cabecera(request: Request) -> str:
 
 def _advertir_uso_sin_redes() -> None:
     global _aviso_sin_redes_emitido
-    if _aviso_sin_redes_emitido:
-        return
-    _aviso_sin_redes_emitido = True
+    with _aviso_lock:
+        if _aviso_sin_redes_emitido:
+            return
+        _aviso_sin_redes_emitido = True
     _log.warning(
         "proxy_sin_redes_en_uso cabecera=%s: se acepta de cualquier peer; "
         "usalo solo detras del borde o define VIE_TRUSTED_PROXIES",
         MODO_IP,
     )
+
+
+def ip_socket(request: Request) -> str:
+    """IP del socket directo (sin cabeceras de proxy), para auditoría."""
+    return _identificador_peer(_peer(request))
 
 
 def ip_cliente(request: Request) -> str:
