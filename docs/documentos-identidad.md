@@ -41,9 +41,18 @@ flowchart TD
 ### PDF417 de la cédula amarilla
 
 El reverso de la cédula amarilla con hologramas trae un PDF417. VIE lo intenta leer con
-la cámara —`BarcodeDetector` con formatos QR y PDF417 cuando el navegador lo permite— o
-con un lector USB 2D en modo teclado. Del código extrae número de documento, nombres,
-apellidos y fecha de nacimiento; con los nombres:
+la cámara o con un lector USB 2D en modo teclado. La cámara de identificación usa el
+mismo proceso que los lectores de QR y códigos de barras: cámara seleccionada en
+**Configuración de cámara**, video a alta resolución (1920×1080 ideal), enfoque,
+exposición y balance de blancos continuos cuando la pista los expone, y la píldora de
+zoom compartida (`1×`–`10×` nativo si la cámara lo permite, o zoom digital por recorte
+central). Para decodificar, usa `BarcodeDetector` con formatos `qr_code` y `pdf417`
+cuando el navegador los soporta; si no, usa `jsQR` para el QR de alta densidad de la
+cédula digital y el decodificador incluido (`html5-qrcode`/ZXing) para PDF417,
+aplicando primero el recorte del zoom digital y reintentando cada cuadro. El QR de la
+cédula digital es muy denso: la cámara debe acercarse hasta que ocupe el marco; si aun
+así no lee, se toma la foto de soporte y se digita el número. Del código extrae número de documento, nombres, apellidos y
+fecha de nacimiento; con los nombres:
 
 - Si el formulario de nombres y apellidos está vacío, lo completa.
 - Si ya tiene nombres (o es el reclamo de un paquete con nombres de la etiqueta), los
@@ -129,11 +138,10 @@ campo **Identificación** permite **Tomar foto del documento**:
 - En `/guarda` la entrada manual de un invitado no registrado exige evidencia:
   código legible si existe o foto si no lo hay; no se cierra solo con el número
   digitado. En el reclamo de un paquete de no registrado ocurre lo mismo. En
-  la nueva visita del residente la identificación sigue siendo opcional si no
-  se aporta ningún dato, pero si se escribe número o se adjunta foto se exige
-  la evidencia correspondiente; al editar, cambiar o quitar el documento exige
-  escanear el código o tomar una foto nueva y conserva la evidencia si el
-  documento no cambia.
+  la nueva visita del residente la identificación es opcional y el número se
+  guarda como referencia manual sin exigir código ni foto, porque normalmente
+  solo dispone del número; al editar o cambiar el documento desde portería se
+  aplican las reglas de evidencia de la edición.
 
 ## Evidencia guardada
 
@@ -242,7 +250,7 @@ sequenceDiagram
 | `/guarda` · entrada manual | `id_number`, `id_tipo`, `id_metodo`, `id_firma` | Por código o digitado; completa nombres vacíos |
 | `/guarda` · editar ingreso manual | igual | Precarga tipo y número; conserva evidencia si no cambia el documento |
 | `/guarda/paquetes` · reclamo de no registrado | `cedula`, `tipo_documento`, `metodo_documento`, `firma_documento` | Coteja los nombres del PDF417 con los de la etiqueta |
-| `/residente` · nueva visita | `id_number`, `id_tipo`, `id_metodo`, `id_firma` | Igual que la entrada manual |
+| `/residente` · nueva visita | `id_number`, `id_tipo`, `id_metodo`, `id_firma` | Solo número: el residente suele no tener el documento físico; se guarda como `manual` sin exigir código ni foto |
 | `/admin/historial` · editar ingreso manual | igual | Igual que la edición del guarda |
 
 Un lector USB 2D en modo teclado puede enviar el PDF417 o la MRZ como ráfaga: si el foco
@@ -263,13 +271,12 @@ comparar.
   ciclo de autoresearch; resultado 16/16 tras dos mejoras (ventana de MRZ con ruido y
   número de PDF417 sin NUL).
 - QA de navegador y capturas antes/después:
-  [`docs/qa/identificacion-documentos-204/README.md`](qa/identificacion-documentos-204/README.md)
-  y, para el cotejo posterior y las disputas,
-  [`docs/qa/verificacion-documento-208/README.md`](qa/verificacion-documento-208/README.md).
-  La lectura de PDF417 se probó con payloads construidos según el layout documentado, no
-  con una cédula física; la cámara se probó con un QR sintético en video Y4M y con un
-  video falso para el visor. La fidelidad de bytes del `rawValue` de `BarcodeDetector`
-  sobre un PDF417 real queda como prueba pendiente.
+  [`docs/qa/identificacion-documentos-204/README.md`](qa/identificacion-documentos-204/README.md),
+  [`docs/qa/verificacion-documento-208/README.md`](qa/verificacion-documento-208/README.md)
+  y, para la cámara con zoom y PDF417, [`docs/qa/escaner-cedula/README.md`](qa/escaner-cedula/README.md).
+  La lectura de PDF417 se probó con payloads construidos según el layout documentado y un
+  PDF417 sintético en video Y4M, no con una cédula física. La fidelidad de bytes del
+  `rawValue` de `BarcodeDetector` sobre un PDF417 real queda como prueba pendiente.
 - Bitácora del intento: [`docs/experimentos-restauracion.md`](experimentos-restauracion.md).
 
 ## Referencias

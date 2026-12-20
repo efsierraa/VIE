@@ -519,3 +519,59 @@ Se listan para que el próximo intento parta de hipótesis concretas, no de prue
   valida contra la entidad emisora; el chip NFC del pasaporte no se lee desde el
   navegador (Web NFC es solo NDEF). Documentado en `docs/documentos-identidad.md` y en
   `docs/qa/identificacion-documentos-204/README.md`.
+
+## 2026-12-20 — Cámara de cédula con zoom y lectura PDF417/QR
+
+- **Commit:** `d36bb9b` (cámara de identificación con visor compartido, zoom y
+  decodificador PDF417/QR).
+- **Dataset:** PDF417 binario sintético de 531 bytes con NUL generado con
+  `pdf417gen` a partir del payload del banco local `ignored/autoresearch-identificacion`,
+  renderizado en PNG y en video Y4M de 1280×720; QR sintético de
+  `ignored/qa-identidad-204/qr_cedula.y4m`; video blanco/patrón para las capturas de zoom.
+- **Referencia:** el lector de barras/QR existente de portería (`BarcodeDetector` para
+  QR/PDF417 cuando está disponible y `html5-qrcode`/ZXing como respaldo) y la
+  documentación de PDF417 de `docs/documentos-identidad.md`.
+- **Adaptación:** `identificacion.js` abre la cámara con las mismas restricciones y
+  controles continuos que portería; `zoom_camara.js` extrae el control de zoom compartido
+  y `identificacion.js` aplica su recorte central al cuadro que entrega al decodificador.
+  Con `BarcodeDetector` usa un detector nativo `{qr_code, pdf417}`; sin él, captura el
+  cuadro en canvas y llama a `Html5Qrcode.scanFileV2` (ZXing) a baja frecuencia.
+  `tests/test_configuracion_camara.py` comprueba la presencia del módulo compartido y del
+  motor; la QA de navegador está en `docs/qa/escaner-cedula/`.
+- **Métricas:** antes (commit `dc97344`) el PDF417 en video Y4M no se leía en 4,5 s y
+  la cámara no mostraba zoom. Después se lee en aproximadamente 1 s: número
+  `1150940755`, método `pdf417`, firma de 64 hex y nombres completados; el QR se lee como
+  evidencia; el zoom digital pasa de `1×` a `1,5×` y vuelve; 0 errores de consola y 0
+  desbordamientos a 390 px.
+- **Decisión:** keep. La prueba es sintética y no sustituye probar con una cédula física
+  ni con la cámara de un teléfono real; la MRZ continúa sin OCR de cámara.
+
+## 2026-12-20 — QR denso de cédula digital con jsQR
+
+- **Commit:** `70855c5` (fallback `jsQR` para QR de alta densidad y guía para acercar el QR).
+- **Dataset:** QR sintético version 22 (109 módulos) con payload aleatorio de 800 bytes en
+  Y4M de 1280×720 a 520 px; además, la foto de una cédula digital real recibida para
+  diagnóstico (953×1271 px, QR de ~200 px para ~130 módulos, ≈1,5 px/módulo).
+- **Referencia:** el lector QR de alta densidad de la cédula digital y la limitación del
+  ZXing incluido en `html5-qrcode` 2.3.8, que no decodificó el QR sintético de 109
+  módulos; `jsQR` 1.4.0 sí lo leyó. En la foto real, `jsQR`, `zxing-cpp` y OpenCV
+  fallaron por submuestreo del QR; no es recuperable desde esa imagen.
+- **Adaptación:** `identificacion.js` mantiene `Html5Qrcode.scanFileV2` (ZXing) para
+  PDF417 y añade `jsQR` sobre el mismo canvas/recorte para QR; los dos se cargan desde
+  jsDelivr con SRI. El mensaje de cámara indica acercar el QR de la cédula digital al
+  marco; si no lee, queda la foto de soporte y el número digitado.
+- **Métricas:** el QR sintético de 109 módulos pasó de no leerse con ZXing a leerse en
+  ~0,8 s con `jsQR`; PDF417 siguió leyendo en ~0,2 s en la regresión; QR pequeño en
+  ~0,1 s; 0 errores de consola.
+- **Decisión:** keep para QR denso. Para cédulas digitales reales la captura debe tener
+  suficiente resolución (acercar el QR al marco); la MRZ no se OCR-ea por cámara en esta
+  entrega.
+
+## 2026-12-20 — QR binario real, contraste y semáforo de calidad
+
+- **Commit:** `85a4984` (`jsQR.binaryData`, respaldo de contraste y semáforo de foco para documentos).
+- **Dataset:** QR real de una cédula digital aportada temporalmente por el usuario (imagen de 953×1271 px; el QR ocupa ~600 px y tiene 790 bytes binarios, sin texto UTF-8 válido); no se versionó la imagen. Pruebas controladas con ese QR reescalado a 300, 400, 500 y 600 px, con y sin contraste, y con QRs sintéticos nítidos/desenfocados para los estados del semáforo.
+- **Referencia:** `jsQR` 1.4.0 expone `binaryData` aunque `data` quede vacío para contenido binario; `literales` de `html5-qrcode` 2.3.8 fallaban en QR de 109 módulos. El semáforo de guías no servía para QR porque `medirFoco` mide rachas horizontales de Code128: sobre un QR daba `cobertura=0`.
+- **Adaptación:** `identificacion.js` reconstruye Latin-1 desde `binaryData`, conserva PDF417 con `BarcodeDetector`/ZXing, agrega un segundo intento de `jsQR` cada ~280 ms con contraste estirado p2–p98 y muestra un semáforo rojo/amarillo/verde calculado con contraste, Laplaciano normalizado y proporción de bordes fuertes en el marco.
+- **Métricas:** con contraste, el QR real se lee a 600 px donde el crudo falla; a 300/400 px ninguno lee (límite de resolución). El QR real llenando ~620 px se acepta en la app como `qr` con firma de 64 hex. Semáforo: video nítido → verde en 2 cuadros; QR desenfocado radio 2 → amarillo; fondo vacío → rojo. `test_configuracion_camara`, documentos, sintaxis JS y escaneo de barras: 94 pruebas en verde.
+- **Decisión:** keep. El QR binario de la cédula digital requiere acercar la cámara hasta que ocupe el marco; si no se logra resolución suficiente, el flujo ofrece foto de soporte + número. La MRZ sigue sin OCR de cámara.

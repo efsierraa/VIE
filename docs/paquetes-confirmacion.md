@@ -45,7 +45,7 @@ Al arrancar la app (lifespan, junto con los demás barridos automáticos de
 No todas las entregas pesan igual en una disputa. Si un paquete de residente
 registrado se entregó tras escanear su QR firmado (`metodo_entrega = qr` y
 `tercero = false`), esa evidencia exonera al celador. Si se entregó con el código
-corto (`codigo`) o localizando a un no registrado por nombre y cédula (`busqueda`),
+corto (`codigo`) o localizando a un no registrado por código, nombre, destino, guía, celular o descripción y confirmando con la cédula (`busqueda`),
 incluido el QR de un paquete registrado manualmente, son alternativas: no prueban
 que el residente presentó su QR y no exoneran al celador. Las entregas anteriores
 al registro del método (`NULL`) se muestran como **Sin método registrado** y

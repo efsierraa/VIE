@@ -35,11 +35,13 @@ Tres visores de cámara comparten el mismo control:
 | `/guarda` | `#reader` | QR y códigos de barras | Camino directo con `BarcodeDetector` (QR + barras) + `EscaneoBarras`; respaldo `html5-qrcode` + `EscaneoBarras` si no hay QR nativo | `cerrarEscaner()` con `#reader` |
 | `/guarda/paquetes` | `#reader-guia` | Guía por código de barras (y QR si el navegador trae `BarcodeDetector`) | Camino directo + `EscaneoBarras` (sin `html5-qrcode`) | `detenerCamaraGuia()` |
 | `/guarda/paquetes` | `#reader-pkg` | QR y códigos de barras | Camino directo con `BarcodeDetector` (QR + barras) + `EscaneoBarras`; respaldo `html5-qrcode` + `EscaneoBarras` si no hay QR nativo | `cerrarEscaner()` con `#reader-pkg` |
+| `/guarda`, `/guarda/paquetes`, `/residente`, `/admin/historial` | `[data-id-camara] .reader` | QR y PDF417 de documentos | `BarcodeDetector` con `qr_code`/`pdf417` o ZXing (`Html5Qrcode.scanFileV2`) sobre el cuadro recortado | `detenerCamara()` de `identificacion.js` |
 
 Cada `.camara-contenedor` recibe la píldora mediante el macro Jinja
-`app/templates/_zoom_camara.html`. El marcado nace oculto (`hidden` y clase `.hidden`) y
-con los botones deshabilitados, de modo que no es enfocable ni visible mientras no haya
-una cámara activa. El botón `✕` de cada visor sigue siendo el `.cerrar-camara` de siempre.
+`app/templates/_zoom_camara.html` (o el DOM que crea `identificacion.js` dentro de su
+`.camara-contenedor`). El marcado nace oculto (`hidden` y clase `.hidden`) y con los
+botones deshabilitados, de modo que no es enfocable ni visible mientras no haya una
+cámara activa. El botón `✕` de cada visor sigue siendo el `.cerrar-camara` de siempre.
 
 ## Cómo funciona
 
@@ -257,9 +259,12 @@ consultar la pista, se trata como una cámara sin zoom nativo y se usa el zoom d
 - `app/templates/_zoom_camara.html`: macro de la píldora.
 - `app/templates/guarda.html` y `app/templates/guarda_paquetes.html`: inserción del control
   en los tres `.camara-contenedor`.
-- `app/static/js/porteria.js`: controlador compartido (`activarZoomCamara`,
+- `app/static/js/zoom_camara.js`: controlador compartido (`activarZoomCamara`,
   `ocultarZoomCamara`, niveles nativos hasta `10×`, niveles digitales, estado `data-*`,
-  gestos y cableado).
+  gestos y cableado), cargado en `base.html` para todos los visores.
+- `app/static/js/identificacion.js`: crea la píldora en la cámara de documentos, aplica
+  sus controles de enfoque/exposición/balance y usa el recorte del zoom digital al
+  decodificar QR/PDF417.
 - `app/static/js/escaneo_barras.js`: recorte central del cuadro para zoom digital,
   `realzarFila()` sobre las filas con zoom, `desvioModulo()` para descartar lecturas
   espurias y detección sobre el canvas recortado.

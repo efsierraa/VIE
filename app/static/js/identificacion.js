@@ -13,6 +13,9 @@
   const CLAVE_CAMARA = "vie_camara_id";
   const URL_HTML5_QRCODE = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
   const INTEGRIDAD_HTML5_QRCODE = "sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+";
+  const URL_JSQR = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
+  const INTEGRIDAD_JSQR = "sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx";
+  const INTERVALO_DOCUMENTO_MS = 160;
   const METODOS_CODIGO = new Set(["pdf417", "qr", "mrz"]);
   const ETIQUETAS_METODO = {
     manual: "digitado a mano",
@@ -26,13 +29,13 @@
   const TEXTOS = {
     CC: {
       escanear: "Escanear código de la cédula",
-      ayudaCodigo: "Método recomendado. Escanea el reverso de la cédula: la cédula amarilla trae el número y los nombres; la cédula digital pide escribir el número y guarda el código como evidencia. Si no lee, usa «Digitar número».",
+      ayudaCodigo: "Método recomendado. Escanea el reverso de la cédula: la cédula amarilla trae el número y los nombres; la cédula digital pide escribir el número y guarda el código como evidencia. Acerca la cámara al QR hasta que ocupe el marco; si no lee, usa «Tomar foto del documento» y digita el número.",
       ayudaManual: "Escribe el número tal como aparece en la cédula. Si el documento no tiene código legible, toma una foto de soporte: el número solo no basta.",
       pistaNumero: "Ej: 1020304050",
     },
     CE: {
       escanear: "Escanear código de la cédula de extranjería",
-      ayudaCodigo: "Método recomendado. Escanea el código de la cédula de extranjería: se guarda como evidencia y luego escribe el número que aparece en el documento. Si no lee, usa «Digitar número».",
+      ayudaCodigo: "Método recomendado. Escanea el código de la cédula de extranjería: se guarda como evidencia y luego escribe el número que aparece en el documento. Acerca la cámara al QR hasta que ocupe el marco; si no lee, usa «Tomar foto del documento» y digita el número.",
       ayudaManual: "Escribe el número tal como aparece en la cédula de extranjería. Si el documento no tiene código legible, toma una foto de soporte: el número solo no basta.",
       pistaNumero: "Ej: 1234567",
     },
@@ -67,8 +70,15 @@
     errorLeer: "No se pudo leer la imagen. Si tu cámara guarda en HEIC, cambia a JPEG o elige otra foto.",
   };
 
+  const TEXTOS_INDICADOR_DOCUMENTO = {
+    rojo: "Apunta al código",
+    amarillo: "Sostén, acerca o aleja",
+    verde: "Mantén quieto",
+  };
+
   let secuencia = 0;
   let promesaHtml5Qrcode = null;
+  let promesaJsQR = null;
   let ultimoEnfocado = null;
   const instancias = new Map();
 
@@ -122,6 +132,45 @@
       throw err;
     });
     return promesaHtml5Qrcode;
+  }
+
+  function cargarJsQR() {
+    if (typeof window.jsQR === "function") return Promise.resolve();
+    if (promesaJsQR) return promesaJsQR;
+    promesaJsQR = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      let terminado = false;
+      let temporizador = null;
+      const terminar = (error) => {
+        if (terminado) return;
+        terminado = true;
+        if (temporizador) clearTimeout(temporizador);
+        if (error) {
+          script.remove();
+          reject(error);
+        } else {
+          resolve();
+        }
+      };
+      script.src = URL_JSQR;
+      script.integrity = INTEGRIDAD_JSQR;
+      script.crossOrigin = "anonymous";
+      script.async = true;
+      script.onload = () => {
+        if (typeof window.jsQR === "function") terminar();
+        else terminar(new Error("El lector QR de documentos no quedó disponible"));
+      };
+      script.onerror = () => terminar(new Error("No se pudo cargar el lector QR de documentos"));
+      temporizador = setTimeout(
+        () => terminar(new Error("Tiempo de espera agotado al cargar el lector QR de documentos")),
+        10000
+      );
+      document.head.append(script);
+    }).catch((err) => {
+      promesaJsQR = null;
+      throw err;
+    });
+    return promesaJsQR;
   }
 
   function camaraGuardada() {
@@ -299,7 +348,7 @@
     ) {
       return;
     }
-    const visible = !inst.opciones.modoVerificacion && inst.opciones.conFoto !== false;
+    const visible = !inst.opciones.modoVerificacion && inst.opciones.conFoto !== false && !inst.opciones.soloNumero;
     inst.accionesFoto.hidden = !visible;
     if (!visible) return;
     const esPasaporte = tipoActual(inst) === "PAS";
@@ -352,6 +401,7 @@
     if (inst.opciones.modoVerificacion) {
       return inst.estado.metodo === "qr" && Boolean(inst.estado.firma);
     }
+    if (inst.opciones.soloNumero) return true;
     if (tipo === "PAS") return true;
     return inst.modo === "manual" || (Boolean(inst.estado.firma) && inst.estado.metodo === "qr");
   }
@@ -360,8 +410,9 @@
     const tipo = tipoActual(inst);
     const textos = TEXTOS[tipo] || TEXTOS.CC;
     const esPasaporte = tipo === "PAS";
-    const conEscaneo = inst.opciones.conEscaneo && !esPasaporte;
-    const enCodigo = inst.modo === "codigo" && !esPasaporte;
+    const soloNumero = Boolean(inst.opciones.soloNumero);
+    const conEscaneo = inst.opciones.conEscaneo && !esPasaporte && !soloNumero;
+    const enCodigo = inst.modo === "codigo" && !esPasaporte && !soloNumero;
 
     inst.numeroInput.inputMode = tipo === "CC" ? "numeric" : "text";
     if (inst.opciones.modoVerificacion) {
@@ -379,7 +430,9 @@
     inst.botonEscanear.textContent = inst.camaraAbierta ? "Detener cámara" : (inst.opciones.ayudaEscanear || textos.escanear);
     inst.botonDigitar.hidden = !conEscaneo || Boolean(inst.opciones.modoVerificacion);
     inst.ayudaCodigo.textContent = inst.opciones.ayuda || textos.ayudaCodigo;
-    inst.ayudaManual.textContent = textos.ayudaManual;
+    inst.ayudaManual.textContent = soloNumero && inst.opciones.ayuda
+      ? inst.opciones.ayuda
+      : textos.ayudaManual;
     inst.ayudaCodigo.hidden = !enCodigo;
     inst.ayudaManual.hidden = enCodigo;
     actualizarFotoUI(inst);
@@ -394,7 +447,7 @@
   function aplicarTipo(inst) {
     const tipo = tipoActual(inst);
     inst.estado.tipo = tipo;
-    if (tipo === "PAS") inst.modo = "manual";
+    if (inst.opciones.soloNumero || tipo === "PAS") inst.modo = "manual";
     else if (inst.modo !== "manual") inst.modo = "codigo";
     actualizarInterfaz(inst);
   }
@@ -417,27 +470,474 @@
     if (inst.botonEscanear) actualizarInterfaz(inst);
   }
 
+  function esErrorCamaraNoDisponible(err) {
+    const nombre = err && err.name ? String(err.name) : "";
+    const texto = String(err && err.message ? err.message : err || "");
+    return nombre === "OverconstrainedError" || nombre === "NotFoundError"
+      || texto.includes("OverconstrainedError") || texto.includes("NotFoundError");
+  }
+
+  function zoomDigitalDocumento(caja) {
+    if (!caja || caja.dataset.zoomModo !== "digital") return 1;
+    const valor = Number(caja.dataset.zoomNivel);
+    return Number.isFinite(valor) && valor > 1 ? valor : 1;
+  }
+
+  function aplicarControlesCamaraDocumento(video) {
+    const stream = video && video.srcObject;
+    if (!stream || typeof stream.getVideoTracks !== "function") return;
+    const pista = stream.getVideoTracks()[0] || null;
+    if (!pista || typeof pista.getCapabilities !== "function" || typeof pista.applyConstraints !== "function") return;
+    let capacidades;
+    try { capacidades = pista.getCapabilities(); } catch (err) { return; }
+    const modos = [];
+    for (const [clave, valor] of [
+      ["focusMode", "continuous"],
+      ["exposureMode", "continuous"],
+      ["whiteBalanceMode", "continuous"],
+    ]) {
+      const disponibles = capacidades && capacidades[clave];
+      if (Array.isArray(disponibles) && disponibles.includes(valor)) modos.push([clave, valor]);
+    }
+    if (!modos.length) return;
+    Promise.allSettled(modos.map(async ([clave, valor]) => {
+      try { await pista.applyConstraints({ advanced: [{ [clave]: valor }] }); }
+      catch (err) { console.warn("control de cámara no aplicado:", clave, err); }
+    }));
+  }
+
+  async function abrirStreamDocumento() {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+      throw new Error("La cámara no está disponible en este navegador");
+    }
+    const id = camaraGuardada();
+    const base = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+    const pedir = (video) => navigator.mediaDevices.getUserMedia({ audio: false, video });
+    let respaldo = false;
+    let stream;
+    try {
+      stream = await pedir(id ? { ...base, deviceId: { exact: id } } : { ...base, facingMode: { ideal: "environment" } });
+    } catch (err) {
+      if (!id || !esErrorCamaraNoDisponible(err)) throw err;
+      respaldo = true;
+      stream = await pedir({ ...base, facingMode: { ideal: "environment" } });
+    }
+    if (!id) {
+      const pista = stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+      const facing = pista && typeof pista.getSettings === "function" ? pista.getSettings().facingMode : "";
+      if (facing === "user") {
+        stream.getTracks().forEach((track) => track.stop());
+        try {
+          stream = await pedir({ ...base, facingMode: { exact: "environment" } });
+        } catch (err) {
+          stream = await pedir({ ...base, facingMode: { ideal: "environment" } });
+        }
+      }
+    }
+    return { stream, respaldo };
+  }
+
+  function limpiarMotorDocumento(inst) {
+    const motor = inst.motorDocumento;
+    inst.motorDocumento = null;
+    if (!motor) return;
+    if (motor.lector) {
+      try { motor.lector.clear(); } catch (err) { /* nodo oculto ya retirado */ }
+    }
+    if (motor.contenedor && motor.contenedor.parentNode) motor.contenedor.remove();
+    if (motor.canvas) {
+      motor.canvas.width = 0;
+      motor.canvas.height = 0;
+    }
+    motor.canvas = null;
+    motor.contexto = null;
+    motor.imagenMejorada = null;
+    motor.histograma = null;
+  }
+
+  async function crearMotorDocumento(inst) {
+    let detectorPdf = null;
+    if (typeof window.BarcodeDetector === "function") {
+      try {
+        const soportes = await window.BarcodeDetector.getSupportedFormats();
+        if (soportes.includes("pdf417")) {
+          detectorPdf = new window.BarcodeDetector({ formats: ["pdf417"] });
+        }
+      } catch (err) {
+        console.warn("BarcodeDetector para PDF417:", err);
+      }
+    }
+    let lector = null;
+    let contenedor = null;
+    if (!detectorPdf) {
+      await cargarHtml5Qrcode();
+      const id = `lector-doc-${inst.id}-${Date.now()}`;
+      contenedor = document.createElement("div");
+      contenedor.id = id;
+      contenedor.className = "solo-lector";
+      contenedor.style.position = "absolute";
+      contenedor.style.width = "1px";
+      contenedor.style.height = "1px";
+      contenedor.style.overflow = "hidden";
+      document.body.append(contenedor);
+      const formatos = window.Html5QrcodeSupportedFormats;
+      const opciones = { verbose: false };
+      if (formatos) opciones.formatsToSupport = [formatos.PDF_417];
+      lector = new window.Html5Qrcode(id, opciones);
+    }
+    try { await cargarJsQR(); }
+    catch (err) {
+      console.warn("jsQR para documentos:", err);
+      marcarEstado(inst, "No se pudo cargar el lector QR de documentos. Si es cédula digital, usa «Tomar foto del documento».", "aviso");
+    }
+    return {
+      detectorPdf,
+      lector,
+      contenedor,
+      ocupado: false,
+      canvas: null,
+      contexto: null,
+      imagenMejorada: null,
+      histograma: new Uint32Array(256),
+      ultimoZxing: 0,
+      ultimoMejorado: 0,
+    };
+  }
+
+  function recortarDocumento(inst, video) {
+    const motor = inst.motorDocumento;
+    if (!motor) return null;
+    const ancho = video.videoWidth || video.width || 0;
+    const alto = video.videoHeight || video.height || 0;
+    if (!ancho || !alto) return null;
+    const nivel = zoomDigitalDocumento(inst.contenedorCamara);
+    const anchoRecorte = nivel > 1 ? Math.max(1, Math.round(ancho / nivel)) : ancho;
+    const altoRecorte = nivel > 1 ? Math.max(1, Math.round(alto / nivel)) : alto;
+    const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
+    if (canvas.width !== anchoRecorte || canvas.height !== altoRecorte) {
+      canvas.width = anchoRecorte;
+      canvas.height = altoRecorte;
+    }
+    const ctx = motor.contexto || (motor.contexto = canvas.getContext("2d", { willReadFrequently: true }));
+    if (!ctx) return null;
+    if (nivel > 1) {
+      ctx.drawImage(
+        video,
+        Math.round((ancho - anchoRecorte) / 2),
+        Math.round((alto - altoRecorte) / 2),
+        anchoRecorte,
+        altoRecorte,
+        0,
+        0,
+        anchoRecorte,
+        altoRecorte
+      );
+    } else {
+      ctx.drawImage(video, 0, 0, anchoRecorte, altoRecorte);
+    }
+    return canvas;
+  }
+
+  function blobDocumento(canvas) {
+    return new Promise((resolve) => {
+      if (!canvas || typeof canvas.toBlob !== "function") { resolve(null); return; }
+      canvas.toBlob((blob) => resolve(blob), "image/jpeg", 0.92);
+    });
+  }
+
+  function textoQrDeResultado(qr) {
+    if (!qr) return "";
+    const bytes = qr.binaryData;
+    if (bytes && typeof bytes.length === "number" && bytes.length) {
+      let texto = "";
+      for (let i = 0; i < bytes.length; i += 4096) {
+        const trozo = Array.prototype.slice.call(bytes, i, i + 4096);
+        texto += String.fromCharCode.apply(null, trozo);
+      }
+      return texto;
+    }
+    return typeof qr.data === "string" ? qr.data : "";
+  }
+
+  function grisPixel(datos, indice) {
+    return (datos[indice] * 77 + datos[indice + 1] * 150 + datos[indice + 2] * 29) >> 8;
+  }
+
+  function percentilHistograma(hist, total, fraccion) {
+    const objetivo = Math.max(1, Math.round(total * fraccion));
+    let acumulado = 0;
+    for (let i = 0; i < 256; i += 1) {
+      acumulado += hist[i];
+      if (acumulado >= objetivo) return i;
+    }
+    return 255;
+  }
+
+  function imagenContrasteDocumento(motor, imagen) {
+    const src = imagen.data;
+    const total = src.length >> 2;
+    if (!total) return null;
+    const hist = motor.histograma;
+    hist.fill(0);
+    for (let i = 0, j = 0; i < total; i += 1, j += 4) hist[grisPixel(src, j)] += 1;
+    const bajo = percentilHistograma(hist, total, 0.02);
+    const alto = percentilHistograma(hist, total, 0.98);
+    const rango = Math.max(1, alto - bajo);
+    if (!motor.imagenMejorada || motor.imagenMejorada.width !== imagen.width || motor.imagenMejorada.height !== imagen.height) {
+      motor.imagenMejorada = new ImageData(imagen.width, imagen.height);
+    }
+    const out = motor.imagenMejorada.data;
+    for (let i = 0, j = 0; i < total; i += 1, j += 4) {
+      const v = Math.max(0, Math.min(255, Math.round(((grisPixel(src, j) - bajo) * 255) / rango)));
+      out[j] = v;
+      out[j + 1] = v;
+      out[j + 2] = v;
+      out[j + 3] = 255;
+    }
+    return motor.imagenMejorada;
+  }
+
+  function fijarIndicadorDocumento(inst, estado) {
+    const valido = Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_DOCUMENTO, estado) ? estado : "rojo";
+    const ind = inst.indicadorDocumento;
+    if (ind) {
+      if (ind.dataset.estado !== valido) ind.dataset.estado = valido;
+      if (ind.classList.contains("hidden")) ind.classList.remove("hidden");
+      if (inst.indicadorDocumentoTexto && inst.indicadorDocumentoTexto.textContent !== TEXTOS_INDICADOR_DOCUMENTO[valido]) {
+        inst.indicadorDocumentoTexto.textContent = TEXTOS_INDICADOR_DOCUMENTO[valido];
+      }
+    }
+    if (inst.contenedorCamara.dataset.estadoIndicador !== valido) {
+      inst.contenedorCamara.dataset.estadoIndicador = valido;
+    }
+  }
+
+  function ocultarIndicadorDocumento(inst) {
+    const ind = inst.indicadorDocumento;
+    if (ind) {
+      ind.classList.add("hidden");
+      ind.dataset.estado = "inactivo";
+    }
+    if (inst.indicadorDocumentoTexto) inst.indicadorDocumentoTexto.textContent = "";
+    delete inst.contenedorCamara.dataset.estadoIndicador;
+  }
+
+  function medirCalidadDocumento(imagen, memoria) {
+    const ancho = imagen.width;
+    const alto = imagen.height;
+    const roiX0 = Math.floor(ancho * 0.06);
+    const roiX1 = Math.floor(ancho * 0.94);
+    const roiY0 = Math.floor(alto * 0.22);
+    const roiY1 = Math.floor(alto * 0.78);
+    const anchoRoi = roiX1 - roiX0;
+    const altoRoi = roiY1 - roiY0;
+    if (anchoRoi < 8 || altoRoi < 8) return { contraste: 0, nitidez: 0, bordes: 0 };
+    const rw = Math.min(640, anchoRoi);
+    const rh = Math.max(4, Math.round((altoRoi * rw) / anchoRoi));
+    const total = rw * rh;
+    const memo = memoria || {};
+    if (!memo.gris || memo.rw !== rw || memo.rh !== rh) {
+      memo.rw = rw;
+      memo.rh = rh;
+      memo.gris = new Uint8Array(total);
+      memo.hist = new Uint32Array(256);
+    }
+    const gris = memo.gris;
+    const hist = memo.hist;
+    hist.fill(0);
+    const datos = imagen.data;
+    const pasoX = anchoRoi / rw;
+    const pasoY = altoRoi / rh;
+    for (let y = 0; y < rh; y += 1) {
+      const sy = Math.min(alto - 1, roiY0 + Math.floor(y * pasoY));
+      for (let x = 0; x < rw; x += 1) {
+        const sx = Math.min(ancho - 1, roiX0 + Math.floor(x * pasoX));
+        const j = (sy * ancho + sx) * 4;
+        const v = grisPixel(datos, j);
+        gris[y * rw + x] = v;
+        hist[v] += 1;
+      }
+    }
+    const contraste = percentilHistograma(hist, total, 0.95) - percentilHistograma(hist, total, 0.05);
+    if (contraste < 18) return { contraste, nitidez: 0, bordes: 0 };
+    let lapSuma = 0;
+    let interior = 0;
+    let bordes = 0;
+    let pares = 0;
+    const umbral = Math.max(10, contraste * 0.15);
+    for (let y = 1; y < rh - 1; y += 1) {
+      for (let x = 1; x < rw - 1; x += 1) {
+        const i = y * rw + x;
+        const c = gris[i];
+        const l = gris[i - 1];
+        const r = gris[i + 1];
+        const u = gris[i - rw];
+        const d = gris[i + rw];
+        lapSuma += Math.abs(4 * c - l - r - u - d);
+        interior += 1;
+        bordes += Math.abs(c - l) > umbral ? 1 : 0;
+        bordes += Math.abs(c - u) > umbral ? 1 : 0;
+        pares += 2;
+      }
+    }
+    const nitidez = interior > 0 ? (lapSuma / interior) / Math.max(contraste, 1) : 0;
+    const bordesRatio = pares > 0 ? bordes / pares : 0;
+    return { contraste, nitidez, bordes: bordesRatio };
+  }
+
+  function actualizarFocoDocumento(inst, canvas, imagen) {
+    if (!imagen) {
+      fijarIndicadorDocumento(inst, "rojo");
+      return;
+    }
+    const calidad = medirCalidadDocumento(imagen, inst.focoMemo || (inst.focoMemo = {}));
+    let base = "rojo";
+    if (calidad.contraste >= 25 && calidad.bordes >= 0.025) {
+      if (calidad.nitidez >= 0.10 && calidad.bordes >= 0.06) base = "verde";
+      else if (calidad.nitidez >= 0.04 && calidad.bordes >= 0.035) base = "amarillo";
+    }
+    const foco = inst.focoDocumento || (inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0 });
+    let destino = base;
+    if (base === "rojo" && foco.estado === "amarillo" && calidad.nitidez >= 0.03 && calidad.bordes >= 0.03) destino = "amarillo";
+    if (base === "amarillo" && foco.estado === "verde" && calidad.nitidez >= 0.085 && calidad.bordes >= 0.055) destino = "verde";
+    if (destino === foco.estado) {
+      foco.pendiente = "";
+      foco.cuenta = 0;
+    } else if (destino === foco.pendiente) {
+      foco.cuenta += 1;
+      if (foco.cuenta >= 2) {
+        foco.estado = destino;
+        foco.pendiente = "";
+        foco.cuenta = 0;
+      }
+    } else {
+      foco.pendiente = destino;
+      foco.cuenta = 1;
+    }
+    fijarIndicadorDocumento(inst, foco.estado);
+  }
+
+  async function detectarTextoDocumento(inst, video) {
+    const motor = inst.motorDocumento;
+    if (!motor) return "";
+    const canvas = recortarDocumento(inst, video);
+    if (!canvas) return "";
+    let imagen = null;
+    try {
+      imagen = motor.contexto ? motor.contexto.getImageData(0, 0, canvas.width, canvas.height) : null;
+    } catch (err) {
+      console.debug("cuadro de documento:", err);
+    }
+    actualizarFocoDocumento(inst, canvas, imagen);
+
+    if (typeof window.jsQR === "function" && imagen) {
+      try {
+        const qr = window.jsQR(imagen.data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
+        const texto = textoQrDeResultado(qr);
+        if (texto) return texto;
+      } catch (err) {
+        console.debug("jsQR documento:", err);
+      }
+      const ahora = Date.now();
+      if (ahora - motor.ultimoMejorado >= 280) {
+        motor.ultimoMejorado = ahora;
+        try {
+          const mejorada = imagenContrasteDocumento(motor, imagen);
+          if (mejorada) {
+            const qr = window.jsQR(mejorada.data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
+            const texto = textoQrDeResultado(qr);
+            if (texto) return texto;
+          }
+        } catch (err) {
+          console.debug("jsQR contraste documento:", err);
+        }
+      }
+    }
+
+    if (motor.ocupado) return "";
+    const ahoraPdf = Date.now();
+    if (motor.detectorPdf) {
+      if (ahoraPdf - motor.ultimoZxing < 140) return "";
+      motor.ocupado = true;
+      motor.ultimoZxing = ahoraPdf;
+      try {
+        const codigos = await motor.detectorPdf.detect(canvas);
+        const primero = Array.isArray(codigos)
+          ? codigos.find((c) => c && typeof c.rawValue === "string" && c.rawValue)
+          : null;
+        return primero ? primero.rawValue : "";
+      } catch (err) {
+        return "";
+      } finally {
+        motor.ocupado = false;
+      }
+    }
+    if (!motor.lector || ahoraPdf - motor.ultimoZxing < 220) return "";
+    motor.ocupado = true;
+    motor.ultimoZxing = ahoraPdf;
+    try {
+      const blob = await blobDocumento(canvas);
+      if (!blob) return "";
+      const archivo = new File([blob], "documento.jpg", { type: blob.type || "image/jpeg" });
+      const resultado = await motor.lector.scanFileV2(archivo, false);
+      return resultado && typeof resultado.decodedText === "string" ? resultado.decodedText : "";
+    } catch (err) {
+      // «No MultiFormat Readers were able to detect the code» es un cuadro sin
+      // código legible; el bucle sigue probando sin llenar la consola.
+      return "";
+    } finally {
+      motor.ocupado = false;
+    }
+  }
+
+  function iniciarBucleDocumento(inst, sesion, video) {
+    const tick = async () => {
+      sesion.timer = null;
+      if (inst.sesionCamara !== sesion || inst.destruido) return;
+      if (!document.hidden && video.readyState >= 2 && video.videoWidth) {
+        let texto = "";
+        try { texto = await detectarTextoDocumento(inst, video); }
+        catch (err) { console.debug("lectura de documento:", err); }
+        if (inst.sesionCamara !== sesion || inst.destruido) return;
+        if (texto && texto.trim()) {
+          alLeerCodigo(inst, sesion, texto.trim());
+          return;
+        }
+      }
+      if (inst.sesionCamara === sesion) sesion.timer = setTimeout(tick, INTERVALO_DOCUMENTO_MS);
+    };
+    sesion.timer = setTimeout(tick, 80);
+  }
+
   function detenerCamara(inst) {
     inst.generacionCamara = (inst.generacionCamara || 0) + 1;
-    const escaner = inst.escaner;
-    inst.escaner = null;
+    const sesion = inst.sesionCamara;
+    inst.sesionCamara = null;
     inst.camaraAbierta = false;
+    if (sesion && sesion.timer) clearTimeout(sesion.timer);
+    const stream = inst.videoDocumento && inst.videoDocumento.srcObject
+      ? inst.videoDocumento.srcObject
+      : (sesion ? sesion.stream : null);
+    if (stream && typeof stream.getTracks === "function") {
+      try { stream.getTracks().forEach((track) => track.stop()); } catch (err) { /* pista ya detenida */ }
+    }
+    if (inst.videoDocumento) {
+      try { inst.videoDocumento.pause(); } catch (err) { /* video ya retirado */ }
+      inst.videoDocumento.srcObject = null;
+      inst.videoDocumento = null;
+    }
+    limpiarMotorDocumento(inst);
+    ocultarIndicadorDocumento(inst);
+    inst.focoMemo = null;
+    inst.focoGris = null;
+    inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0 };
+    if (typeof window.ocultarZoomCamara === "function") {
+      try { window.ocultarZoomCamara(inst.contenedorCamara); } catch (err) { /* control ausente */ }
+    }
+    inst.reader.replaceChildren();
     inst.contenedorCamara.hidden = true;
     inst.botonEscanear.setAttribute("aria-expanded", "false");
     actualizarInterfaz(inst);
-    if (escaner) {
-      let detener;
-      try {
-        detener = escaner.stop();
-      } catch (err) {
-        detener = Promise.resolve();
-      }
-      return Promise.resolve(detener).catch(() => {}).finally(() => {
-        try { escaner.clear(); } catch (err) { /* nodo ya retirado o sin iniciar */ }
-        inst.reader.replaceChildren();
-      });
-    }
-    inst.reader.replaceChildren();
     return Promise.resolve();
   }
 
@@ -671,8 +1171,8 @@
     }
   }
 
-  async function alLeerCodigo(inst, lector, texto) {
-    if (inst.escaner !== lector || inst.procesandoEscaneo) return;
+  async function alLeerCodigo(inst, sesion, texto) {
+    if (inst.sesionCamara !== sesion || inst.procesandoEscaneo) return;
     inst.procesandoEscaneo = true;
     try {
       await detenerCamara(inst);
@@ -686,7 +1186,7 @@
   }
 
   async function iniciarCamara(inst) {
-    if (inst.camaraAbierta || inst.navegadorListo || inst.escaner) return;
+    if (inst.camaraAbierta || inst.navegadorListo || inst.sesionCamara) return;
     inst.navegadorListo = true;
     inst.camaraAbierta = true;
     inst.generacionCamara += 1;
@@ -694,60 +1194,70 @@
     inst.contenedorCamara.hidden = false;
     inst.botonEscanear.setAttribute("aria-expanded", "true");
     actualizarInterfaz(inst);
-    marcarEstado(inst, "Apunta al código del reverso del documento…", "");
+    inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0 };
+    fijarIndicadorDocumento(inst, "rojo");
+    marcarEstado(inst, "Apunta al código del reverso. En la cédula digital, acerca el QR hasta que ocupe el marco; el zoom ayuda si está lejos.", "");
     try {
-      await cargarHtml5Qrcode();
+      const motor = await crearMotorDocumento(inst);
       if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
-        if (generacion === inst.generacionCamara) detenerCamara(inst);
-        return;
-      }
-      const formatos = window.Html5QrcodeSupportedFormats;
-      const opcionesLector = { verbose: false, useBarCodeDetectorIfSupported: true };
-      if (formatos && typeof formatos.QR_CODE === "number" && typeof formatos.PDF_417 === "number") {
-        opcionesLector.formatsToSupport = [formatos.QR_CODE, formatos.PDF_417];
-      }
-      const lector = new window.Html5Qrcode(inst.reader.id, opcionesLector);
-      inst.escaner = lector;
-      const id = camaraGuardada();
-      const opcionesVideo = id ? { deviceId: { exact: id } } : { facingMode: "environment" };
-      const qrbox = (ancho, alto) => ({
-        width: Math.max(160, Math.floor(ancho * 0.85)),
-        height: Math.max(120, Math.floor(alto * 0.65)),
-      });
-      const configuracion = {
-        fps: 10,
-        qrbox,
-        videoConstraints: { ...opcionesVideo, width: { ideal: 1920 }, height: { ideal: 1080 } },
-      };
-      let respaldoAutomatico = false;
-      try {
-        await lector.start(opcionesVideo, configuracion, (texto) => alLeerCodigo(inst, lector, texto), () => {});
-      } catch (err) {
-        if (!id) throw err;
-        if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
-          try { await lector.stop(); } catch (stopErr) { /* sin iniciar */ }
-          try { lector.clear(); } catch (clearErr) { /* sin nodo */ }
-          return;
+        if (motor) {
+          if (motor.lector) { try { motor.lector.clear(); } catch (err) { /* sin nodo */ } }
+          if (motor.contenedor && motor.contenedor.parentNode) motor.contenedor.remove();
         }
-        respaldoAutomatico = true;
-        const alterna = { facingMode: "environment" };
-        await lector.start(
-          alterna,
-          { ...configuracion, videoConstraints: { ...alterna, width: { ideal: 1920 }, height: { ideal: 1080 } } },
-          (texto) => alLeerCodigo(inst, lector, texto),
-          () => {}
-        );
-      }
-      if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
-        try { await lector.stop(); } catch (err) { /* ya detenido */ }
-        try { lector.clear(); } catch (err) { /* nodo ya retirado */ }
         if (generacion === inst.generacionCamara) detenerCamara(inst);
         return;
       }
-      if (respaldoAutomatico) {
+      inst.motorDocumento = motor;
+      const apertura = await abrirStreamDocumento();
+      if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
+        try { apertura.stream.getTracks().forEach((track) => track.stop()); } catch (err) { /* sin pista */ }
+        limpiarMotorDocumento(inst);
+        if (generacion === inst.generacionCamara) detenerCamara(inst);
+        return;
+      }
+      const video = crear("video", {
+        class: "video-camara",
+        autoplay: "",
+        playsinline: "",
+        muted: "",
+        "aria-label": "Vista de la cámara para escanear el código del documento",
+      });
+      video.muted = true;
+      video.playsInline = true;
+      video.srcObject = apertura.stream;
+      inst.reader.replaceChildren(video);
+      await new Promise((resolve, reject) => {
+        let listo = false;
+        let temporizador = null;
+        const terminar = (error) => {
+          if (listo) return;
+          listo = true;
+          if (temporizador) clearTimeout(temporizador);
+          if (error) reject(error);
+          else resolve();
+        };
+        video.addEventListener("loadedmetadata", () => terminar(), { once: true });
+        video.addEventListener("canplay", () => terminar(), { once: true });
+        video.addEventListener("error", () => terminar(new Error("No se pudo reproducir el video de la cámara")), { once: true });
+        Promise.resolve(video.play()).then(() => terminar()).catch((err) => terminar(err));
+        temporizador = setTimeout(() => terminar(), 1500);
+      });
+      if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
+        try { apertura.stream.getTracks().forEach((track) => track.stop()); } catch (err) { /* sin pista */ }
+        video.srcObject = null;
+        if (generacion === inst.generacionCamara) detenerCamara(inst);
+        return;
+      }
+      inst.videoDocumento = video;
+      const sesion = { stream: apertura.stream, timer: null, generacion };
+      inst.sesionCamara = sesion;
+      aplicarControlesCamaraDocumento(video);
+      if (typeof window.activarZoomCamara === "function") window.activarZoomCamara(inst.reader);
+      if (apertura.respaldo) {
         try { localStorage.removeItem(CLAVE_CAMARA); } catch (err) { /* sin almacenamiento */ }
         marcarEstado(inst, "La cámara guardada no está disponible. Se usó la cámara automática. Apunta al código del reverso del documento…", "aviso");
       }
+      iniciarBucleDocumento(inst, sesion, video);
       actualizarInterfaz(inst);
     } catch (err) {
       if (generacion !== inst.generacionCamara) return;
@@ -881,7 +1391,7 @@
     });
 
     const contenedorCamara = crear("div", {
-      class: "camara-contenedor", id: `id-camara-${idSecuencia}`, "data-id-camara": "", hidden: true,
+      class: "camara-contenedor camara-documento", id: `id-camara-${idSecuencia}`, "data-id-camara": "", hidden: true,
     });
     const reader = crear("div", { class: "reader", id: `id-reader-${idSecuencia}`, "data-id-reader": "" });
     const cerrar = crear("button", {
@@ -890,7 +1400,38 @@
       "data-id-cerrar-camara": "",
       "aria-label": "Detener cámara",
     }, "✕");
-    contenedorCamara.append(reader, cerrar);
+    const zoomCamara = crear("div", {
+      class: "zoom-camara hidden",
+      "data-zoom-camara": "",
+      role: "group",
+      "aria-label": "Zoom de la cámara",
+      hidden: true,
+    });
+    const zoomMenos = crear("button", {
+      type: "button", class: "zoom-btn", "data-zoom": "menos",
+      "aria-label": "Alejar cámara", disabled: true,
+    }, "−");
+    const zoomValor = crear("output", { class: "zoom-valor", "aria-live": "polite" }, "1×");
+    const zoomEstado = crear("span", {
+      class: "zoom-estado hidden", role: "status", "aria-live": "polite",
+    });
+    const zoomMas = crear("button", {
+      type: "button", class: "zoom-btn", "data-zoom": "mas",
+      "aria-label": "Acercar cámara", disabled: true,
+    }, "+");
+    zoomCamara.append(zoomMenos, zoomValor, zoomEstado, zoomMas);
+    const indicadorDocumento = crear("span", {
+      class: "camara-indicador hidden",
+      "data-id-indicador-documento": "",
+      "data-estado": "inactivo",
+      role: "status",
+      "aria-live": "polite",
+      "aria-atomic": "true",
+    });
+    const indicadorPunto = crear("span", { class: "camara-indicador-punto", "aria-hidden": "true" });
+    const indicadorTexto = crear("span", { "data-id-indicador-documento-texto": "" });
+    indicadorDocumento.append(indicadorPunto, indicadorTexto);
+    contenedorCamara.append(reader, zoomCamara, indicadorDocumento, cerrar);
 
     const estadoEl = crear("p", {
       class: "hint campo-id-estado",
@@ -922,7 +1463,7 @@
       contenedor,
       opciones,
       estado,
-      modo: "codigo",
+      modo: opciones.soloNumero ? "manual" : "codigo",
       tipoSelect,
       numeroInput,
       botonEscanear,
@@ -941,11 +1482,16 @@
       ayudaManual,
       contenedorCamara,
       reader,
+      zoomCamara,
+      indicadorDocumento,
+      indicadorDocumentoTexto: indicadorTexto,
       estadoEl,
       cotejoEl,
       metodoInput,
       firmaInput,
-      escaner: null,
+      sesionCamara: null,
+      motorDocumento: null,
+      videoDocumento: null,
       camaraAbierta: false,
       navegadorListo: false,
       generacionCamara: 0,
@@ -981,7 +1527,7 @@
       inst.fotoArchivo.value = "";
       inst.estado.metodo = teniaNumero ? "manual" : "";
       inst.estado.numero = inst.numeroInput.value.trim();
-      inst.modo = nuevo === "PAS" || teniaNumero ? "manual" : "codigo";
+      inst.modo = inst.opciones.soloNumero || nuevo === "PAS" || teniaNumero ? "manual" : "codigo";
       actualizarOcultos(inst);
       delete contenedor.dataset.coincide;
       delete contenedor.dataset.metodo;
@@ -1029,6 +1575,18 @@
         restaurarEvidenciaSiVuelveAlOriginal(inst, valor);
       }
       inst.estado.numero = valor;
+      if (inst.opciones.soloNumero) {
+        inst.estado.metodo = valor ? "manual" : "";
+        inst.modo = "manual";
+        actualizarOcultos(inst);
+        actualizarInterfaz(inst);
+        marcarEstado(
+          inst,
+          valor ? "Número guardado como referencia; no necesitas código ni foto." : "",
+          valor ? "ok" : ""
+        );
+        return;
+      }
       if (inst.estado.firma && inst.estado.metodo === "qr") {
         actualizarOcultos(inst);
         actualizarInterfaz(inst);
@@ -1221,6 +1779,7 @@
         foto: d.campoFoto || "id_foto_b64",
       },
       conFoto: d.conFoto !== "0",
+      soloNumero: d.soloNumero === "1",
       etiqueta: d.etiqueta || "Identificación",
       obligatorio: d.obligatorio === "1",
       conEscaneo: d.conEscaneo !== "0",
@@ -1356,7 +1915,7 @@
     inst.estado.tipoOriginal = "";
     inst.fotoHidden.value = "";
     inst.fotoArchivo.value = "";
-    inst.modo = "codigo";
+    inst.modo = inst.opciones.soloNumero ? "manual" : "codigo";
     actualizarOcultos(inst);
     delete inst.contenedor.dataset.coincide;
     delete inst.contenedor.dataset.metodo;

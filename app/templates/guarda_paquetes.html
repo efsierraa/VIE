@@ -115,7 +115,7 @@
   {% endif %}
   </div>
   {% if pendientes %}
-  <p class="hint">Para entregar: dispara el lector USB sobre el QR de reclamo firmado del residente registrado o léelo con la cámara (entrega segura; ante disputa exonera al celador); también puedes digitar su código corto o de barras (alternativa válida; no exonera en una disputa). Para un no registrado, escanea su código, dígitalo o búscalo por nombre, y confirma con la cédula: es una alternativa y no exonera.</p>
+  <p class="hint">Para entregar: dispara el lector USB sobre el QR de reclamo firmado del residente registrado o léelo con la cámara (entrega segura; ante disputa exonera al celador); también puedes digitar su código corto o de barras (alternativa válida; no exonera en una disputa). Para un no registrado, escanea su código, dígitalo o búscalo por código, nombre, destino, guía o celular, y confirma con la cédula: es una alternativa y no exonera.</p>
   {% endif %}
   {% if pager_p.anterior or pager_p.siguiente %}
   <p class="paginador">
@@ -188,16 +188,19 @@
 
 <section class="card">
   <h2>Entregar paquete</h2>
-  <p class="hint">Para entregar el código, elige el destino «Código de entrega» en la sección de escaneo y usa el lector USB o la cámara. Si el destinatario no está registrado, búscalo por nombre y confirma con su cédula:</p>
+  <p class="hint">Para un residente registrado, escanea o digita el código del paquete en «Código de entrega» de la sección de escaneo. Si el destinatario no está registrado, búscalo aquí por código, nombre, torre y apartamento, guía, celular o descripción, y confirma con su cédula:</p>
 
   <h3>No registrado (entrega con documento)</h3>
-  <p class="hint">Busca por nombre, compara el nombre con el documento que presenta la persona y recíbelo por su código (QR, PDF417 o MRZ) o, si no tiene código legible, toma una foto de soporte y digita el número. Con código, la foto es opcional.</p>
-  <form id="tercero-form" class="form inline">
-    <label class="solo-lector" for="tercero-q">Buscar destinatario no registrado</label>
-    <input id="tercero-q" placeholder="Nombre del destinatario" autocomplete="off">
-    <button type="submit">Buscar</button>
+  <p class="hint" id="tercero-ayuda">El código del paquete es la búsqueda principal; también puedes usar el código de la guía, el nombre, el destino (T4 1005), el celular o parte de la descripción. Selecciona el resultado, compara el nombre con el documento que presenta la persona y recíbelo por su código (QR, PDF417 o MRZ) o, si no tiene código legible, toma una foto de soporte y digita el número. Con código, la foto es opcional.</p>
+  <form id="tercero-form" class="form tercero-busqueda">
+    <label for="tercero-q">Buscar paquete de no registrado</label>
+    <div class="tercero-busqueda-fila">
+      <input id="tercero-q" type="search" name="q" maxlength="80" placeholder="Ej: U5ZHKW, Tercero, T4 1005, guía o celular" autocomplete="off" inputmode="search" aria-describedby="tercero-ayuda">
+      <button type="submit">Buscar</button>
+    </div>
   </form>
-  <div id="tercero-resultados" role="status" aria-live="polite"></div>
+  <p id="tercero-buscando" class="hint" role="status" aria-live="polite" hidden>Buscando paquetes…</p>
+  <div id="tercero-resultados" class="tercero-resultados" role="region" aria-label="Resultados de la búsqueda"></div>
 </section>
 
 <h2 id="titulo-disputas-abiertas">Disputas abiertas</h2>

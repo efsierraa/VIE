@@ -21,6 +21,7 @@
   --info-texto: #1565c0;
   --superficie: #fff;
   --gris-suave: #eceff1;
+  --gris-hover: #cfd8dc;
   --radio: 10px;
   --fab-alto: 3.4rem;
   --fab-margen: 1.2rem;
@@ -851,7 +852,58 @@ button.pkg-preview-boton:hover { background: none; }
 .pkg-resultados { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.5rem; }
 .pkg-resultados:empty { display: none; }
 .pkg-resultados button { text-align: left; background: #eceff1; color: #37474f; font-size: 0.9rem; }
-.pkg-resultados button:hover { background: #cfd8dc; }
+.pkg-resultados button:hover { background: var(--gris-hover); }
+
+/* Resultados de búsqueda de paquetes de no registrados: código visible y
+   datos del paquete antes de abrir la ficha de entrega. */
+.tercero-busqueda { margin-bottom: 0; }
+.tercero-busqueda label { margin-bottom: 0.4rem; }
+.tercero-busqueda-fila { display: flex; gap: 0.5rem; align-items: stretch; }
+.tercero-busqueda-fila input { flex: 1; min-width: 0; margin-top: 0; }
+.tercero-busqueda-fila button { flex: none; white-space: nowrap; }
+@media (max-width: 480px) {
+  .tercero-busqueda-fila { flex-direction: column; }
+  .tercero-busqueda-fila button { width: 100%; }
+}
+.tercero-resultados { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.7rem; }
+.tercero-resultados:empty { display: none; }
+.tercero-resultado {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 0.7rem;
+  text-align: left;
+  background: var(--gris-suave);
+  color: #37474f;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+}
+.tercero-resultado:hover { background: var(--gris-hover); }
+.tercero-resultado:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
+.tercero-resultado-mini {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border: 1px solid var(--gris-borde);
+  border-radius: 6px;
+}
+.tercero-resultado-texto { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.tercero-resultado-principal { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; font-size: 0.95rem; }
+.tercero-resultado-codigo { letter-spacing: 0.03em; color: var(--verde-oscuro); }
+.tercero-resultado-nombre { font-weight: 600; }
+.tercero-resultado-meta,
+.tercero-resultado-desc { overflow-wrap: anywhere; }
+.tercero-resultado-meta { font-size: 0.82rem; color: var(--gris-texto); }
+.tercero-resultado-desc { font-size: 0.85rem; color: var(--gris-texto); }
+.tercero-cantidad { margin: 0; }
+
+/* Ficha de paquete en entrega: datos del paquete ya seleccionado. */
+.pkg-datos { margin: 0.35rem 0; line-height: 1.4; overflow-wrap: anywhere; }
+.pkg-datos-codigo { font-size: 1rem; font-weight: 600; }
+.pkg-datos-meta { font-size: 0.85rem; color: var(--gris-texto); }
 #escaner-acciones {
   margin-top: 0.9rem;
   padding: 0.7rem;
@@ -1563,6 +1615,28 @@ a.github:hover { background: #000; }
   color: var(--gris-texto);
 }
 .campo-id-conjunto .camara-contenedor { margin: 0.5rem auto; }
+.camara-documento::before {
+  content: "";
+  position: absolute;
+  inset: var(--marco-guia-y) var(--marco-guia-x);
+  z-index: 2;
+  border: 2px solid rgba(255, 255, 255, 0.88);
+  border-radius: 8px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  transition: border-color 0.15s ease, border-width 0.15s ease;
+}
+.camara-documento[data-estado-indicador="verde"]::before {
+  border: 3px solid var(--verde-marco);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+.camara-documento[data-estado-indicador="amarillo"]::before {
+  border: 3px dashed var(--amarillo-indicador);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .camara-documento::before { transition: none; }
+}
 .campo-id-conjunto .reader { margin-bottom: 0; }
 .campo-id-conjunto .cerrar-camara {
   width: 2.75rem;
