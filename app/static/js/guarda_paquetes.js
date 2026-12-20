@@ -532,8 +532,8 @@ pkgInput.addEventListener("input", () => {
     const j = await r.json();
     pkgResultados.innerHTML = j.residentes.length
       ? j.residentes.map(r => {
-        const destino = textoDestino(r.tower, r.apartment, {conEtiquetas: true}) || "—";
-        return '<button type="button" class="small" data-id="' + esc(r.id) + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc(destino) + '">' + esc(r.nombre) + " (" + esc(r.username) + ") · " + esc(destino) + "</button>";
+        const destino = textoDestino(r.tower, r.apartment, {conEtiquetas: true});
+        return '<button type="button" class="small" data-id="' + esc(r.id) + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc(destino) + '">' + esc(r.nombre) + " (" + esc(r.username) + ") · " + esc(destino || "—") + "</button>";
       }).join("")
       : '<p class="hint">' + esc(window.t("js.paquetes.sin_resultados")) + '</p>';
   }, 300);
@@ -1052,6 +1052,16 @@ if (editPkgCard && editPkgForm) {
     e.preventDefault();
     const celular = document.getElementById("edit-p-cel").value.trim();
     if (!celular) { alert(window.t("js.paquetes.celular_obligatorio")); return; }
+    const cfg = configuracionConjunto();
+    const torre = valorCampo("edit-p-torre").trim().toUpperCase();
+    const apto = document.getElementById("edit-p-apto").value.trim();
+    if (!apto || (cfg.usaTorre && !torre)) {
+      const mensaje = cfg.usaTorre
+        ? window.t("js.paquetes.campos_obligatorios_etiqueta", {campos: camposUbicacion(cfg, true)})
+        : window.t("js.paquetes.apartamento_obligatorio_etiqueta", {apartamento: cfg.etiquetaApartamento.toLowerCase()});
+      alert(mensaje);
+      return;
+    }
     const datos = conTorreConfigurada({
       nombres: document.getElementById("edit-p-nombres").value.trim(),
       apellidos: document.getElementById("edit-p-apellidos").value.trim(),

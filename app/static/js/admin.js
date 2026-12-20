@@ -343,8 +343,11 @@ if (configuracionForm) {
       if (r.ok && j.ok) {
         exito = true;
         recordarDestino("#configuracion-conjunto");
-        recordarAviso(window.t("js.config.guardada"));
-        location.reload();
+        if (recordarAviso(window.t("js.config.guardada"))) {
+          location.reload();
+        } else {
+          avisarEnPagina("configuracion-aviso", window.t("js.config.guardada"));
+        }
       } else {
         const detalle = typeof j.detail === "string" ? j.detail.trim() : "";
         const mensajeError = detalle || (r.ok

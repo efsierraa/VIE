@@ -86,8 +86,8 @@ def configuracion_ubicacion(obj) -> dict:
         "usa_torre": usa_torre,
         "etiqueta_torre": etiqueta_torre,
         "etiqueta_apartamento": etiqueta_apartamento,
-        "usa_formato_compacto": str(etiqueta_torre_guardada or "").strip().lower()
-        in ("", "torre", "tower"),
+        "usa_formato_compacto": etiqueta_torre.strip().lower()
+        == i18n.t("comun.torre").strip().lower(),
         "max_largo_etiqueta": MAX_LARGO_ETIQUETA,
     }
 

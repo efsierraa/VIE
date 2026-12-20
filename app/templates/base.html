@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="{{ estatico('/static/style.css') }}">
 </head>
 {% set cfg = configuracion_ubicacion(user if user is defined else none) %}
-<body data-usa-torre="{{ 'true' if cfg.usa_torre else 'false' }}" data-etiqueta-torre="{{ cfg.etiqueta_torre }}" data-etiqueta-apartamento="{{ cfg.etiqueta_apartamento }}" data-formato-compacto="{{ 'true' if cfg.usa_formato_compacto else 'false' }}" data-max-largo-etiqueta="{{ cfg.max_largo_etiqueta }}">
+<body data-usa-torre="{{ 'true' if cfg.usa_torre else 'false' }}" data-etiqueta-torre="{{ cfg.etiqueta_torre|e }}" data-etiqueta-apartamento="{{ cfg.etiqueta_apartamento|e }}" data-formato-compacto="{{ 'true' if cfg.usa_formato_compacto else 'false' }}" data-max-largo-etiqueta="{{ cfg.max_largo_etiqueta }}">
 <header class="top">
   <a class="brand" href="/">VIE</a>
   <nav>
