@@ -783,3 +783,31 @@ def test_paquete_sin_torre_con_residente_historico_se_reclama_y_confirma(client)
         fila = db.query(PoolAccess).filter(PoolAccess.resident_id == rid).order_by(PoolAccess.id.desc()).first()
         assert fila.tower == "B"
         assert fila.apartment == "A1"
+
+
+def test_campos_de_etiquetas_alineados_en_rejilla(client):
+    """Los dos textboxes comparten rejilla de dos columnas y se apilan en móvil."""
+    login(client, "admin1")
+    page = client.get("/admin").text
+    inicio = page.index('id="configuracion-conjunto"')
+    tarjeta = page[inicio:page.index("</section>", inicio)]
+    assert 'class="row campos-etiquetas"' in tarjeta
+    assert tarjeta.index('id="config-etiqueta-torre"') < tarjeta.index(
+        'id="config-etiqueta-apartamento"'
+    )
+    assert "Etiqueta para torre" in tarjeta
+    assert "Etiqueta para apartamento" in tarjeta
+
+    css = open("app/static/style.css", encoding="utf-8").read()
+    assert ".campos-etiquetas {" in css
+    assert "grid-template-columns: repeat(2, minmax(0, 1fr));" in css
+    assert "align-items: end;" in css
+    assert "@media (max-width: 560px)" in css
+    assert "grid-template-columns: minmax(0, 1fr);" in css
+
+    client.cookies.set("vie_idioma", "en")
+    page_en = client.get("/admin").text
+    inicio = page_en.index('id="configuracion-conjunto"')
+    tarjeta_en = page_en[inicio:page_en.index("</section>", inicio)]
+    assert 'class="row campos-etiquetas"' in tarjeta_en
+    assert tarjeta_en.count("Label for") == 2

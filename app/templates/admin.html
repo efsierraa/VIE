@@ -26,7 +26,7 @@
       <span>{{ t('admin.config_usa_torre', torre=torre_lower) }}</span>
     </label>
     <p class="hint" id="usa-torre-ayuda">{{ t('admin.config_ayuda', torre=torre_lower) }}</p>
-    <div class="row">
+    <div class="row campos-etiquetas">
       <label>{{ t('admin.config_etiqueta_torre', torre=torre_lower) }}
         <input id="config-etiqueta-torre" name="etiqueta_torre" required maxlength="40" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*" title="{{ t('admin.config_solo_letras') }}" value="{{ cfg.etiqueta_torre }}" placeholder="{{ t('admin.config_placeholder_torre') }}" autocomplete="off">
       </label>
