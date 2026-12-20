@@ -41,4 +41,4 @@ jobs:
           VIE_WIKI_BRANCH: master
           VIE_WIKI_SHA: ${{ github.sha }}
         run: |
-          python scripts/sync_wiki.py --source docs/wiki --message "docs(wiki): sincroniza docs/wiki (${VIE_WIKI_SHA})"
+          python scripts/sync_wiki.py --source docs/wiki
