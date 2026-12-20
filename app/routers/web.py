@@ -1146,15 +1146,19 @@ def residente_page(
         _pagina(pagina_p),
         25,
     )
-    paquetes = []
     asignados = False
+    for p in pkgs:
+        if p.status == "en_porteria":
+            asignados = asegurar_codigo_paquete(db, p, commit=False) or asignados
+    if asignados:
+        db.commit()
+    paquetes = []
     ultimas_verificaciones, _ = _ultimas_verificaciones(db, list(pkgs), user.conjunto_id)
     for p in pkgs:
         en_porteria = p.status == "en_porteria"
         qr_uri = None
         formato = "qr"
         if en_porteria:
-            asignados = asegurar_codigo_paquete(db, p, commit=False) or asignados
             lineas = [f"{i18n.t('comun.codigo')}: {p.short_code}"] if p.short_code else []
             destino = texto_destino(user, user.tower, user.apartment)
             if destino:
@@ -1178,8 +1182,6 @@ def residente_page(
                 "doc_verificado_coincide": ultima.coincide if ultima else None,
             }
         )
-    if asignados:
-        db.commit()
     pendientes = (
         db.query(Package)
         .filter(Package.resident_id == user.id, Package.status == "en_porteria")

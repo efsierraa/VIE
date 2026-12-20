@@ -1409,20 +1409,24 @@ def actualizar_perfil(
             raise HTTPException(400, "error.api.formato_codigo_invalido")
         if user.conjunto is None:
             raise HTTPException(403, "error.api.cuenta_sin_conjunto_activo")
-    cambios = []
+    nuevo_celular = None
     if "celular" in data.model_fields_set:
         try:
-            nuevo = normalizar_celular(data.celular)
+            nuevo_celular = normalizar_celular(data.celular)
         except ContactoInvalido as exc:
             raise HTTPException(400, str(exc)) from exc
-        if (user.celular or "") != (nuevo or ""):
-            cambios.append(f"celular: '{user.celular or ''}' → '{nuevo or ''}'")
-        user.celular = nuevo
+    nuevo_email = None
     if "email" in data.model_fields_set:
         try:
             nuevo_email = normalizar_email(data.email)
         except ContactoInvalido as exc:
             raise HTTPException(400, str(exc)) from exc
+    cambios = []
+    if "celular" in data.model_fields_set:
+        if (user.celular or "") != (nuevo_celular or ""):
+            cambios.append(f"celular: '{user.celular or ''}' → '{nuevo_celular or ''}'")
+        user.celular = nuevo_celular
+    if "email" in data.model_fields_set:
         if (user.email or "") != (nuevo_email or ""):
             cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
         user.email = nuevo_email
@@ -2071,15 +2075,25 @@ def package_dict(p: Package, include_photo: bool = False, para_residente: bool =
 
 
 def asignar_codigos_faltantes(db: Session) -> int:
-    """Asigna código corto a paquetes sin él (creados antes de que los tercero
-    tuvieran QR de reclamo). Idempotente: los que ya tienen código no se tocan."""
-    huerfanos = db.query(Package).filter(Package.short_code.is_(None)).all()
-    for p in huerfanos:
+    """Asigna código corto a paquetes y visitas legados que no lo tienen.
+
+    Idempotente: los registros que ya tienen código no se tocan. `db.flush()`
+    después de cada asignación hace visible el código a `_codigo_unico` aunque
+    la sesión tenga `autoflush=False`, evitando duplicados dentro del backfill.
+    """
+    paquetes = db.query(Package).filter(Package.short_code.is_(None)).all()
+    for p in paquetes:
         p.short_code = _codigo_unico(db, Package)
-    if huerfanos:
+        db.flush()
+    visitas = db.query(Visit).filter(Visit.short_code.is_(None)).all()
+    for v in visitas:
+        v.short_code = _codigo_unico(db, Visit)
+        db.flush()
+    total = len(paquetes) + len(visitas)
+    if total:
         db.commit()
-        log.info("codigos_asignados=%s", len(huerfanos))
-    return len(huerfanos)
+        log.info("codigos_asignados=%s", total)
+    return total
 
 
 def asegurar_codigo_paquete(db: Session, pkg: Package, *, commit: bool = True) -> bool:
@@ -3484,11 +3498,14 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
         .limit(20)
         .all()
     )
-    out = []
     asignados = False
     for p in pkgs:
         if p.status == "en_porteria":
             asignados = asegurar_codigo_paquete(db, p, commit=False) or asignados
+    if asignados:
+        db.commit()
+    out = []
+    for p in pkgs:
         d = package_dict(p, para_residente=True)
         if p.status == "en_porteria":
             if p.photo:
@@ -3501,8 +3518,6 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
             d["qr_data_uri"] = codigo_uri
             d["formato_codigo"] = formato
         out.append(d)
-    if asignados:
-        db.commit()
     pendientes = sum(1 for p in pkgs if p.status == "en_porteria")
     return {"ok": True, "pendientes": pendientes, "packages": out}
 

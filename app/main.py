@@ -392,45 +392,15 @@ def _agregar_formato_codigo_conjunto() -> None:
     administradores activos sobre inactivos; sin administrador válido queda
     `barras`. La migración solo corre cuando la columna falta: si ya existe no
     vuelve a copiar `users.formato_codigo`, porque administración pudo cambiarla
-    después. La lectura previa no bloquea la tabla; el ALTER y la única
-    actualización de herencia se confirman juntos en una transacción.
+    después. La herencia se lee dentro de la transacción, después de serializar
+    el arranque en PostgreSQL; en SQLite las escrituras se serializan en la base
+    y el perdedor de una carrera recibe la columna ya creada por el ganador,
+    que confirmó la herencia en la misma transacción. El ALTER y la única
+    actualización de herencia se confirman juntos.
     """
-    insp = inspect(engine)
-    if "formato_codigo" in {c["name"] for c in insp.get_columns("conjuntos")}:
+    if "formato_codigo" in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
         return
-    herencia_qr: list[int] = []
-    tablas = set(insp.get_table_names())
-    if "users" in tablas:
-        columnas_users = {c["name"] for c in insp.get_columns("users")}
-        if {"conjunto_id", "role", "formato_codigo"} <= columnas_users:
-            if "active" in columnas_users:
-                activo = (
-                    "u.active"
-                    if engine.dialect.name == "postgresql"
-                    else "COALESCE(u.active, 0) <> 0"
-                )
-                orden = f"CASE WHEN {activo} THEN 0 ELSE 1 END, u.id DESC"
-            else:
-                orden = "u.id DESC"
-            with engine.connect() as conn:
-                filas = conn.execute(
-                    text(
-                        "SELECT c.id, ("
-                        "SELECT u.formato_codigo FROM users u "
-                        "WHERE u.conjunto_id = c.id "
-                        "AND LOWER(TRIM(COALESCE(u.role, ''))) = 'admin' "
-                        "AND LOWER(TRIM(COALESCE(u.formato_codigo, ''))) IN ('qr', 'barras') "
-                        f"ORDER BY {orden} LIMIT 1"
-                        ") FROM conjuntos c"
-                    )
-                ).all()
-            # El SELECT elige la elección vigente (qr o barras). Solo hace falta
-            # actualizar cuando es qr: `barras` ya es el DEFAULT de la columna.
-            herencia_qr = [
-                int(conjunto_id)
-                for conjunto_id, formato_heredado in filas
-                if str(formato_heredado or "").strip().lower() == "qr"
-            ]
+    creada = False
     try:
         with engine.begin() as conn:
             if engine.dialect.name == "postgresql":
@@ -439,6 +409,38 @@ def _agregar_formato_codigo_conjunto() -> None:
                 conn.exec_driver_sql("SELECT pg_advisory_xact_lock(741248, 1)")
             if "formato_codigo" in {c["name"] for c in inspect(conn).get_columns("conjuntos")}:
                 return
+            herencia_qr: list[int] = []
+            tablas = set(inspect(conn).get_table_names())
+            if "users" in tablas:
+                columnas_users = {c["name"] for c in inspect(conn).get_columns("users")}
+                if {"conjunto_id", "role", "formato_codigo"} <= columnas_users:
+                    if "active" in columnas_users:
+                        activo = (
+                            "u.active"
+                            if engine.dialect.name == "postgresql"
+                            else "COALESCE(u.active, 0) <> 0"
+                        )
+                        orden = f"CASE WHEN {activo} THEN 0 ELSE 1 END, u.id DESC"
+                    else:
+                        orden = "u.id DESC"
+                    filas = conn.execute(
+                        text(
+                            "SELECT c.id, ("
+                            "SELECT u.formato_codigo FROM users u "
+                            "WHERE u.conjunto_id = c.id "
+                            "AND LOWER(TRIM(COALESCE(u.role, ''))) = 'admin' "
+                            "AND LOWER(TRIM(COALESCE(u.formato_codigo, ''))) IN ('qr', 'barras') "
+                            f"ORDER BY {orden} LIMIT 1"
+                            ") FROM conjuntos c"
+                        )
+                    ).all()
+                    # El SELECT elige la elección vigente (qr o barras). Solo
+                    # actualiza cuando es qr: `barras` ya es el DEFAULT.
+                    herencia_qr = [
+                        int(conjunto_id)
+                        for conjunto_id, formato_heredado in filas
+                        if str(formato_heredado or "").strip().lower() == "qr"
+                    ]
             agregar = (
                 "ADD COLUMN IF NOT EXISTS"
                 if engine.dialect.name == "postgresql"
@@ -448,6 +450,7 @@ def _agregar_formato_codigo_conjunto() -> None:
                 f"ALTER TABLE conjuntos {agregar} formato_codigo "
                 "VARCHAR(10) DEFAULT 'barras' NOT NULL"
             )
+            creada = True
             if herencia_qr:
                 conn.execute(
                     text(
@@ -458,7 +461,8 @@ def _agregar_formato_codigo_conjunto() -> None:
     except SQLAlchemyError as error:
         presentes = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
         if (
-            not _error_columna_existente(error, "formato_codigo")
+            creada
+            or not _error_columna_existente(error, "formato_codigo")
             or "formato_codigo" not in presentes
         ):
             _vie_log.exception("formato_codigo_conjunto_migracion_fallo original=%s", error)

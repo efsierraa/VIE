@@ -539,6 +539,82 @@ def test_conjunto_nuevo_tiene_barras_por_defecto(client):
     assert _formato_conjunto() == "barras"
 
 
+def test_backfill_asigna_codigos_unicos_a_varios_legados(client):
+    from app.routers.api import asignar_codigos_faltantes
+
+    uuids = ["legacy-backfill-248-a", "legacy-backfill-248-b"]
+    visit_uuid = "legacy-backfill-visita-248"
+    try:
+        with SessionLocal() as db:
+            residente = db.query(User).filter(User.username == "residente1").first()
+            for uuid in uuids:
+                db.add(
+                    Package(
+                        uuid=uuid,
+                        short_code=None,
+                        conjunto_id=residente.conjunto_id,
+                        resident_id=residente.id,
+                        status="en_porteria",
+                        tower="1",
+                        apartment="101",
+                    )
+                )
+            db.add(
+                Visit(
+                    uuid=visit_uuid,
+                    short_code=None,
+                    conjunto_id=residente.conjunto_id,
+                    visitor_name="Visita Backfill",
+                    subject="backfill",
+                    visitor_role="visitante",
+                    resident_id=residente.id,
+                    tower="1",
+                    apartment="101",
+                    status="pendiente",
+                    expires_at=utcnow() + timedelta(hours=2),
+                )
+            )
+            db.commit()
+            assert asignar_codigos_faltantes(db) >= 3
+            codigos = [
+                p.short_code
+                for p in db.query(Package).filter(Package.uuid.in_(uuids)).all()
+            ] + [db.query(Visit).filter(Visit.uuid == visit_uuid).first().short_code]
+            assert all(codigos)
+            assert len(set(codigos)) == len(codigos)
+    finally:
+        for uuid in uuids:
+            _borrar_paquete(uuid)
+        _borrar_visita(visit_uuid)
+
+
+def test_perfil_invalido_no_muta_contactos_y_nonadmin_no_cambia_formato(client):
+    with SessionLocal() as db:
+        residente = db.query(User).filter(User.username == "residente1").first()
+        original = (residente.celular, residente.email)
+    login(client, "residente1")
+    try:
+        r = client.patch(
+            "/api/perfil",
+            json={"celular": "300 123 4567", "email": "no-es-correo"},
+        )
+        assert r.status_code == 400
+        r = client.patch(
+            "/api/perfil",
+            json={"formato_codigo": "qr", "email": "cambio@example.com"},
+        )
+        assert r.status_code == 403
+        with SessionLocal() as db:
+            residente = db.query(User).filter(User.username == "residente1").first()
+            assert (residente.celular, residente.email) == original
+        assert _formato_conjunto() == "barras"
+    finally:
+        with SessionLocal() as db:
+            residente = db.query(User).filter(User.username == "residente1").first()
+            residente.celular, residente.email = original
+            db.commit()
+
+
 def test_migracion_formato_conjunto_conserva_eleccion_de_admin(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'vie-formato.db'}")
     with engine.begin() as conn:
