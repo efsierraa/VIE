@@ -1695,17 +1695,19 @@ def change_my_password(
     verificar_limite(request, "pw-me", 10, 600)
     if not verify_password(data.actual, user.password_hash):
         registrar_intento(request, "pw-me")
+        ip = ip_cliente(request)
         log.warning(
             "cambio_clave_fallado usuario=%s ip=%s",
             user.username,
-            ip_cliente(request),
+            ip,
         )
-        log.debug(
-            "cambio_clave_fallado_peer usuario=%s ip=%s peer=%s",
-            user.username,
-            ip_cliente(request),
-            ip_socket(request),
-        )
+        if log.isEnabledFor(logging.DEBUG):
+            log.debug(
+                "cambio_clave_fallado_peer usuario=%s ip=%s peer=%s",
+                user.username,
+                ip,
+                ip_socket(request),
+            )
         raise HTTPException(400, "La clave actual es incorrecta")
     if len(data.nueva) < 8:
         raise HTTPException(400, "La nueva clave debe tener al menos 8 caracteres")

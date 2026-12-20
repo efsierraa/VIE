@@ -91,7 +91,7 @@ Memoria y limpieza:
   hay que usar límites de borde o migrar los contadores a Redis.
 - Los límites por ruta responden con la clave `error.api.demasiados_intentos`
   («Demasiados intentos; espera unos minutos»), pensada para ventanas de varios
-  minutos, mientras el límite global usa `error.demasiadas_solicitudes`
+  minutos, mientras el límite global usa `error.demasiadas_peticiones`
   («Demasiadas solicitudes; intenta de nuevo en unos segundos»), para ráfagas
   cortas; ambos incluyen `Retry-After` y se traducen según `vie_idioma`.
 - Los intentos por ruta usan una cola por `(nombre de límite, IP)` con eventos
@@ -126,7 +126,7 @@ La política implementada en `app/limitador.py` es:
 |---|---|---|
 | `VIE_CLIENT_IP_HEADER` | vacío (por defecto), `cf-connecting-ip`, `x-forwarded-for` | Cabecera que se acepta como IP del cliente. Vacío ignora todas las cabeceras y usa la IP del socket |
 | `VIE_PROXY_CONFIABLE` | `1` o vacío (por defecto) | Permite aceptar la cabecera sin `VIE_TRUSTED_PROXIES`, declarando que el único acceso público es el borde confiable (el blueprint de Render la define en `1`) |
-| `VIE_PROXY_HOPS` | entero ≥ 1 (por defecto `1`) | Con `x-forwarded-for`, cuántas entradas confiables se cuentan desde la derecha; nunca se toma la primera entrada. Si es mayor que 1 exige `VIE_TRUSTED_PROXIES`; sin redes, la cabecera se ignora |
+| `VIE_PROXY_HOPS` | entero ≥ 1 (por defecto `1`) | Con `x-forwarded-for`, cuántas entradas confiables se cuentan desde la derecha; nunca se toma la primera entrada. Si es mayor que 1 exige `VIE_TRUSTED_PROXIES`; sin redes, la cabecera se ignora. Con `1`, el proxy confiable debe anexar la IP del cliente como última entrada |
 | `VIE_TRUSTED_PROXIES` | IPs o CIDR separados por coma | Si se define, la cabecera solo se acepta cuando la IP del socket pertenece a una de esas redes; con `x-forwarded-for` también se validan los saltos intermedios desechados |
 
 Reglas:
@@ -161,6 +161,9 @@ Reglas:
   porque el acceso público pasa por el borde de Render y la instancia no está
   expuesta directamente. Si se retira `VIE_PROXY_CONFIABLE`, la cabecera se
   ignora y se usa la IP del proxy (bucket compartido pero no falsificable).
+  Con `VIE_PROXY_CONFIABLE=1`, sin `VIE_TRUSTED_PROXIES` y sin
+  `--no-proxy-headers` en `sys.argv`, el arranque registra
+  `proxy_headers_uvicorn_activos` como advertencia.
 - `VIE_TRUSTED_PROXIES` debe incluir las redes de todos los proxies del borde y
   de los saltos intermedios (pueden ser rangos públicos de Render/Cloudflare si
   el borde y los saltos los usan); si no cubre un salto, esa cabecera se
@@ -172,10 +175,10 @@ Reglas:
   el comando anterior, uvicorn seguirá reescribiendo `request.client.host` con
   la primera entrada de `X-Forwarded-For` que Render anexa sin limpiar.
 - Los logs de advertencia de `login_fallido` y `cambio_clave_fallado`
-  registran la IP resuelta (`ip`); el peer del socket se registra además en
-  nivel debug (`login_fallido_peer` y `cambio_clave_fallado_peer`) para
-  diagnosticar la configuración de proxy sin exponer la topología interna en
-  los logs normales. Las pruebas eliminan el límite global y, con
+  registran la IP resuelta (`ip`); el peer del socket se registra además solo
+  si el nivel debug está habilitado (`login_fallido_peer` y
+  `cambio_clave_fallado_peer`) para diagnosticar la configuración de proxy sin
+  exponer la topología interna en los logs normales. Las pruebas eliminan el límite global y, con
   uvicorn por defecto,
   el middleware de proxy headers seguiría pudiendo reescribir
   `request.client.host`; por eso los comandos de arranque del repo usan
@@ -279,11 +282,12 @@ Resultados reales de esa ejecución:
 | Global con cupo holgado (1 000 000) | 500 | 200: 500 | 17.22 | 22.01 | 18.00 | 0 | 0 |
 | Global limitado a 50 en 60 s | 500 | 200: 50; 429: 450 | 6.38 | 17.50 | 7.36 | 0.90 | 450 |
 
-Lectura: con cupo holgado el costo medido es del orden del ruido de la prueba
-en proceso (la media pasó de 17.76 a 18.00 ms; ejecuciones sucesivas variaron
-según la carga del equipo); con límite de 50 pasaron 50 respuestas `200` y las
-450 restantes recibieron `429`, todas con `Retry-After`. La muestra no mide
-latencia de red ni la CPU limitada de Render.
+Lectura: el escenario con cupo holgado mide el costo del limitador sin
+rechazos y no valida el `429`; para eso está el escenario limitado. La media
+con cupo holgado pasó de 17.76 a 18.00 ms (ruido de la prueba en proceso;
+ejecuciones sucesivas variaron según la carga del equipo); con límite de 50
+pasaron 50 respuestas `200` y las 450 restantes recibieron `429`, todas con
+`Retry-After`. La muestra no mide latencia de red ni la CPU limitada de Render.
 
 ## Pruebas automatizadas
 
@@ -298,7 +302,8 @@ latencia de red ni la CPU limitada de Render.
 - Tope de claves en ambos mapas, limpieza de claves vencidas y poda periódica.
 - Concurrencia del token bucket (25 permitidas de 200 llamadas concurrentes).
 - `413` por `Content-Length` sin leer el cuerpo, por cuerpo troceado (ASGI y app
-  real) y que el límite por defecto cubra adjuntos y cargas legítimas.
+  real) y que el límite por defecto cubra adjuntos y cargas legítimas; con
+  `Transfer-Encoding` se ignora `Content-Length` y se cuenta al leer.
 - Exclusión de `/health`, `/i18n` y `/static`, normalización de rutas y que la
   app siga funcionando con los limitadores activos.
 - Mensajes visibles de `429` y `413` traducidos en español e inglés desde

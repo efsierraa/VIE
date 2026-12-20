@@ -255,6 +255,22 @@ def test_429_prevalece_sobre_413_y_no_lee_el_cuerpo(client, monkeypatch):
     assert "supera el tamaño" not in respuesta.text
 
 
+def test_redes_confiables_aceptan_ipv4_mapeada_en_ipv6(monkeypatch):
+    monkeypatch.setattr(
+        limitador, "PROXIES_CONFIABLES", (ip_network("::ffff:10.0.0.0/104"),)
+    )
+    assert limitador._ip_en_redes("::ffff:10.0.0.5") is True
+    monkeypatch.setattr(
+        limitador, "PROXIES_CONFIABLES", (ip_network("10.0.0.0/8"),)
+    )
+    assert limitador._ip_en_redes("::ffff:10.0.0.5") is True
+    monkeypatch.setattr(
+        limitador, "PROXIES_CONFIABLES", (ip_network("2001:db8::/32"),)
+    )
+    assert limitador._ip_en_redes("2001:db8::1") is True
+    assert limitador._ip_en_redes("::ffff:10.0.0.5") is False
+
+
 def test_ip_cliente_xff_toma_saltos_desde_la_derecha(monkeypatch):
     monkeypatch.setattr(limitador, "MODO_IP", "x-forwarded-for")
     monkeypatch.setattr(limitador, "PROXY_HOPS", 2)

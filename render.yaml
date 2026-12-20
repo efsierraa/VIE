@@ -23,6 +23,10 @@ services:
       # de Render; con VIE_PROXY_CONFIABLE=1 sin VIE_TRUSTED_PROXIES la cabecera
       # se acepta de cualquier peer, asi que no lo definas fuera de ese borde.
       # Sin la marca y sin VIE_TRUSTED_PROXIES la cabecera se ignora.
+      # AVISO: si un servicio existente conserva el startCommand anterior (sin
+      # --no-proxy-headers), elimina VIE_PROXY_CONFIABLE o recrea el servicio
+      # desde este blueprint; de lo contrario la cabecera se aceptaria sobre
+      # un request.client.host ya reescrito por uvicorn.
       - key: VIE_CLIENT_IP_HEADER
         value: cf-connecting-ip
       - key: VIE_PROXY_CONFIABLE

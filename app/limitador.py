@@ -10,6 +10,7 @@ import ipaddress
 import logging
 import os
 import posixpath
+import sys
 import threading
 import time
 from collections import OrderedDict, deque
@@ -107,6 +108,12 @@ def avisar_configuracion_proxy() -> None:
             "usalo solo detras del borde o define VIE_TRUSTED_PROXIES",
             MODO_IP,
         )
+        if "--no-proxy-headers" not in sys.argv:
+            _log.warning(
+                "proxy_headers_uvicorn_activos cabecera=%s: arranca uvicorn con "
+                "--no-proxy-headers o elimina VIE_PROXY_CONFIABLE",
+                MODO_IP,
+            )
 
 
 def reiniciar() -> None:
@@ -162,10 +169,18 @@ def _ip_en_redes(ip: str) -> bool:
     if not ip or not PROXIES_CONFIABLES:
         return False
     try:
-        direccion = ipaddress.ip_address(ip)
+        direccion = ipaddress.ip_address(ip.strip())
     except ValueError:
-        return False
-    return any(direccion in red for red in PROXIES_CONFIABLES)
+        normalizada = _normalizar_ip(ip)
+        if not normalizada:
+            return False
+        direccion = ipaddress.ip_address(normalizada)
+    candidatas = [direccion]
+    if isinstance(direccion, ipaddress.IPv6Address) and direccion.ipv4_mapped:
+        candidatas.append(direccion.ipv4_mapped)
+    elif isinstance(direccion, ipaddress.IPv4Address):
+        candidatas.append(ipaddress.IPv6Address(f"::ffff:{direccion}"))
+    return any(candidata in red for candidata in candidatas for red in PROXIES_CONFIABLES)
 
 
 def _peer_confiable(peer: str) -> bool:
@@ -177,7 +192,7 @@ def _peer_confiable(peer: str) -> bool:
     """
     if not PROXIES_CONFIABLES:
         return CONFIAR_PROXY
-    return _ip_en_redes(_normalizar_ip(peer))
+    return _ip_en_redes(peer)
 
 
 def _ip_desde_cabecera(request: Request) -> str:
@@ -204,7 +219,7 @@ def _ip_desde_cabecera(request: Request) -> str:
         # las redes confiables cuando hay redes configuradas.
         if PROXIES_CONFIABLES and PROXY_HOPS > 1:
             for salto in entradas[-(PROXY_HOPS - 1):]:
-                if not _ip_en_redes(_normalizar_ip(salto)):
+                if not _ip_en_redes(salto):
                     return ""
         # Los proxies confiables anexan sus entradas por la derecha; la primera
         # entrada la puede escribir el cliente y no se usa nunca.
@@ -395,13 +410,12 @@ def consumir_global(request: Request) -> int | None:
             tokens, ultimo = cubo
             tokens = min(capacidad, tokens + max(0.0, ahora - ultimo) * tasa)
         if tokens < 1.0:
+            # Un cubo nuevo empieza lleno (capacidad >= 1), así que aquí no
+            # puede ser None; se guarda el saldo restante sin consumir.
             espera = max(1, int(ceil((1.0 - tokens) / tasa)))
-            if cubo is None:
-                _cubos[ip] = [tokens, ahora]
-            else:
-                cubo[0] = tokens
-                cubo[1] = ahora
-                _cubos.move_to_end(ip)
+            cubo[0] = tokens
+            cubo[1] = ahora
+            _cubos.move_to_end(ip)
             return espera
         if cubo is None:
             _cubos[ip] = [tokens - 1.0, ahora]
@@ -438,7 +452,7 @@ def _largo_declarado(scope) -> int | None:
 async def _responder_413(scope, receive, send) -> None:
     detalle = i18n.traducir(
         i18n.idioma_de_scope(scope),
-        "error.solicitud_demasiado_grande",
+        "error.solicitud_excede_tamano",
     )
     respuesta = JSONResponse(
         {"detail": detalle},
@@ -480,10 +494,11 @@ class LimiteSolicitudMiddleware:
         estado_enviado = None
 
         async def responder_413():
-            nonlocal respondido_413
+            nonlocal respondido_413, respuesta_iniciada
             if respondido_413 or respuesta_iniciada:
                 return
             respondido_413 = True
+            respuesta_iniciada = True
             await _responder_413(scope, receive, send)
 
         async def recibir():
@@ -499,7 +514,7 @@ class LimiteSolicitudMiddleware:
 
         async def enviar(mensaje):
             nonlocal respuesta_iniciada, respuesta_terminada, estado_enviado
-            if excedido and not respuesta_iniciada:
+            if respondido_413 or (excedido and not respuesta_iniciada):
                 # La app intentó responder después del corte (FastAPI puede
                 # convertir el error de parseo en 400 o 500): se descarta y
                 # este middleware envía el 413.

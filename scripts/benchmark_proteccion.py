@@ -157,12 +157,16 @@ async def _ejecutar(args) -> dict:
         resultados["base_sin_limitador"] = await _correr(
             args.requests, args.concurrency, app
         )
-        if resultados["base_sin_limitador"]["estados"] != {200: args.requests}:
+        base = resultados["base_sin_limitador"]
+        if base["estados"].get(200, 0) != args.requests:
             raise SystemExit(
                 "El escenario base no devolvió 200 en todas las solicitudes: "
-                f"{resultados['base_sin_limitador']['estados']}"
+                f"{base['estados']} p95_ms={base['p95_ms']} "
+                f"media_ms={base['media_ms']}"
             )
 
+        # Cupo holgado: mide el costo del limitador sin rechazos; la
+        # validación de 429 la cubre el escenario global_limitado.
         limitador.reiniciar()
         limitador.HABILITADO = True
         limitador.LIMITE_GLOBAL_MAX = 1_000_000
@@ -170,10 +174,12 @@ async def _ejecutar(args) -> dict:
         resultados["global_holgado"] = await _correr(
             args.requests, args.concurrency, app
         )
-        if resultados["global_holgado"]["estados"] != {200: args.requests}:
+        holgado = resultados["global_holgado"]
+        if holgado["estados"].get(200, 0) != args.requests:
             raise SystemExit(
                 "El escenario con cupo holgado no devolvió 200 en todas las "
-                f"solicitudes: {resultados['global_holgado']['estados']}"
+                f"solicitudes: {holgado['estados']} p95_ms={holgado['p95_ms']} "
+                f"media_ms={holgado['media_ms']}"
             )
 
         limitador.reiniciar()

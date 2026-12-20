@@ -1296,7 +1296,7 @@ async def limite_global(request: Request, call_next):
     espera = limitador.consumir_global(request)
     if espera is not None:
         return JSONResponse(
-            {"detail": i18n.tr(request, "error.demasiadas_solicitudes")},
+            {"detail": i18n.tr(request, "error.demasiadas_peticiones")},
             status_code=429,
             headers={"Retry-After": str(espera)},
         )

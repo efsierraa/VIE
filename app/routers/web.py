@@ -579,17 +579,19 @@ def login(
     user = _usuario_de_login(db, codigo, username)
     if user is None or not verify_password(password, user.password_hash):
         registrar_intento(request, "login")
+        ip = ip_cliente(request)
         log.warning(
             "login_fallido ip=%s conjunto=%s usuario=%s",
-            ip_cliente(request),
+            ip,
             codigo,
             username,
         )
-        log.debug(
-            "login_fallido_peer ip=%s peer=%s",
-            ip_cliente(request),
-            ip_socket(request),
-        )
+        if log.isEnabledFor(logging.DEBUG):
+            log.debug(
+                "login_fallido_peer ip=%s peer=%s",
+                ip,
+                ip_socket(request),
+            )
         return templates.TemplateResponse(
             request,
             "login.html",
