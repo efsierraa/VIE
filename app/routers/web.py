@@ -49,7 +49,7 @@ from app.documentos import (
     etiqueta_tipo,
     nombre_tipo,
 )
-from app.limitador import registrar_intento, verificar_limite
+from app.limitador import ip_cliente, registrar_intento, verificar_limite
 from app.models import (
     CODIGO_PLATAFORMA,
     MINUTOS_GRACIA_EDICION,
@@ -581,7 +581,7 @@ def login(
         registrar_intento(request, "login")
         log.warning(
             "login_fallido ip=%s conjunto=%s usuario=%s",
-            request.client.host if request.client else "?",
+            ip_cliente(request),
             codigo,
             username,
         )

@@ -33,6 +33,7 @@ Para VIE el marco de referencia práctico es doble:
 | Foto de soporte del documento: se valida/re-codifica sin EXIF y se cifra en `document_evidence_photos` (clave derivada de `VIE_SECRET`), retención 12 meses, solo guarda/admin del conjunto, purga con el registro o por vencimiento | `app/evidencia_foto.py`, `app/models.py`, `app/routers/api.py`, `tests/test_documentos_identidad.py` | CC6.1, CC6.3, CC6.7, C8.1 |
 | Evidencia de documento de no registrado: el servidor analiza el contenido y calcula un HMAC-SHA-256 canónico (no confía en una firma del cliente); solo guarda la firma, no el contenido crudo ni fotos de cédula. Cada cotejo posterior de guarda o administración se agrega a `package_document_checks` (append-only: quién, cuándo, formato, coincide), no sobrescribe los anteriores y también queda en el control de ediciones; el residente ve el resultado sin número ni firma. Las respuestas de confirmar, disputar y resolver usan `para_residente=True` para el residente | `app/documentos.py`, `app/models.py`, `app/routers/api.py`, `tests/test_documentos_identidad.py` | CC6.1, CC6.3, CC6.7, C8.1 |
 | Secretos por variables de entorno, nunca en el repo; `generateValue` en Render | `security.py`, `render.yaml` | CC6.1 |
+| Protección contra abuso: límite global por IP (token bucket con `429` y `Retry-After`), límites por ruta, tamaño máximo de solicitud (`413`), memoria acotada e IP real detrás de Render (`CF-Connecting-IP` y uvicorn sin proxy headers) | `app/limitador.py`, `app/main.py`, `render.yaml`, `tests/test_proteccion_ddos.py`, `docs/seguridad-ddos.md` | CC6.6, CC7.1, A1.3 |
 | Plan de contingencia operativo si el servicio cae (método manual de siempre) | `pitch.md`, README | A1.3 (disponibilidad) |
 
 ### Módulo de soporte
@@ -68,8 +69,8 @@ retención y borrado.
 
 - **CSRF sin tokens**: los formularios con efectos usan JSON (no enviable cross-site sin CORS) y las cookies son SameSite=Lax. Aceptado para MVP; añadir tokens si algún día hay formularios POST con efectos que no sean JSON.
 - **Códigos cortos adivinables**: 31^6 ≈ 887 millones de combinaciones + un solo uso + vigencia horaria + límite de 60 intentos/10 min por IP. Riesgo residual bajo para el contexto (portería de un conjunto).
-- **Limitador en memoria**: se reinicia al redeploy. Suficiente con una instancia; con varias, migrar a Redis (documentado en el módulo).
-- **Rate limit detrás del proxy de Render**: la clave es la IP de `request.client`, que puede ser la del proxy y compartir un solo bucket entre todos los usuarios. Aceptado para el piloto; si crece, configurar proxies confiables o separar el límite de login por usuario. No se cambia ahora para no confiar en cabeceras `X-Forwarded-For` falsificables.
+- **Limitador en memoria**: se reinicia al redeploy o al despertar del servicio gratuito. Suficiente con una instancia; con varias, migrar a Redis (documentado en el módulo y en `docs/seguridad-ddos.md`).
+- **IP detrás del proxy de Render**: resuelta con `VIE_CLIENT_IP_HEADER=cf-connecting-ip` y `uvicorn --no-proxy-headers` en `render.yaml`; en local se ignora la cabecera y se usa la IP del socket; con `X-Forwarded-For` se cuentan saltos desde la derecha. Detalle y fuentes en `docs/seguridad-ddos.md`.
 
 ## 5. Hallazgos pendientes (política, no código)
 
@@ -120,7 +121,7 @@ El reparto final depende del contrato y de la revisión legal de cada operación
 .venv\Scripts\python -m pytest tests -q   # suite local, incluidas las de seguridad
 ```
 
-Revisa `SECURITY.md` (reporte de vulnerabilidades), `app/limitador.py`, `decodificar_foto()` en `app/routers/api.py` y el middleware de cabeceras en `app/main.py`.
+Revisa `SECURITY.md` (reporte de vulnerabilidades), `app/limitador.py`, `decodificar_foto()` en `app/routers/api.py` y el middleware de cabeceras en `app/main.py`. Los límites de tasa, la política de IP, el benchmark local reproducible y las fuentes de Render/Cloudflare están en `docs/seguridad-ddos.md`.
 
 ## 9. Actualización: Code Scanning (diciembre de 2026)
 
@@ -128,3 +129,11 @@ Revisa `SECURITY.md` (reporte de vulnerabilidades), `app/limitador.py`, `decodif
 |---|---|---|---|
 | H8 | Media | `POST /api/users/csv` devolvía el texto crudo de cualquier `ValueError` al crear una cuenta, aunque una dependencia pudiera incluir detalle interno | `UsuarioInvalido` lleva un código estable; `_mensaje_error_usuario()` traduce solo códigos conocidos. El resto queda en el log del servidor y al cliente le llega un texto genérico. El duplicado conserva el nombre de usuario tomado de la fila o del formulario |
 | — | Alta (falso positivo) | `js/xss-through-dom` en `app/static/js/soporte.js`: CodeQL sigue el flujo de `input.files` a `img.src`, `video.src` y `a.href` | Las URLs nacen de `URL.createObjectURL` y siempre son `blob:`; no son HTML ni JavaScript. Se descarta con esa justificación en la alerta |
+
+## 10. Actualización: protección contra abuso y DDoS (diciembre de 2026)
+
+- `app/limitador.py` añade un token bucket global por IP (`429` con `Retry-After`), conserva los límites por ruta con la IP resuelta y añade `Retry-After`, acota claves y eventos por mapa, limpia claves vencidas y expone `MAX_SOLICITUD_BYTES` con `LimiteSolicitudMiddleware` (`413` sin acumular el cuerpo).
+- `app/main.py` aplica el límite global a las rutas dinámicas (excluye `/health` y `/static` normalizados), el middleware de tamaño y propaga `X-Request-Id` y cabeceras de seguridad a los `429`/`413`.
+- `render.yaml` arranca uvicorn con `--no-proxy-headers` y define `VIE_CLIENT_IP_HEADER=cf-connecting-ip`; `VIE_TRUSTED_PROXIES` permite restringir el peer que puede presentar la cabecera. La decisión, las fuentes de Render/Cloudflare y el benchmark local están en `docs/seguridad-ddos.md`.
+- `tests/test_proteccion_ddos.py` prueba `429`/`Retry-After`, aislamiento y anti-spoofing, tope/limpieza de memoria, concurrencia, `413` y compatibilidad con endpoints existentes.
+- Límite conocido: el estado es por proceso y se pierde al reiniciar; para escalar a varias instancias hay que migrar los contadores a un almacén compartido.

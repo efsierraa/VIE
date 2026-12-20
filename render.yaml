@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-proxy-headers
     envVars:
       - key: PYTHON_VERSION
         value: 3.13.5
@@ -14,6 +14,11 @@ services:
         generateValue: true
       - key: VIE_COOKIE_SECURE
         value: "1"
+      # Render recibe el trafico a traves de Cloudflare; CF-Connecting-IP no lo
+      # puede falsificar el cliente. --no-proxy-headers evita que uvicorn
+      # confie en el X-Forwarded-For que Render anexa sin limpiar.
+      - key: VIE_CLIENT_IP_HEADER
+        value: cf-connecting-ip
       - key: VIE_DATABASE_URL
         sync: false  # pega aquí tu URL de Postgres (Neon: postgresql://...)
       - key: VIE_GITHUB_TOKEN

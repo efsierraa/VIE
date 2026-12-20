@@ -19,7 +19,10 @@ Respondemos en un máximo de 7 días y publicamos el fix junto con un aviso.
 - Sesiones firmadas (HttpOnly, SameSite=Lax, Secure en producción, expiran a las 12 h)
 - Autorización por conjunto, por rol y por propietario del recurso (sin IDOR conocidos); cruzar de conjunto devuelve 404
 - Códigos QR firmados con HMAC y sal por dominio (visita ≠ paquete), de un solo uso, con vigencia controlada en la base de datos y marca de tiempo de emisión validada contra la vida del registro (margen de reloj de 5 min)
-- Limitador de intentos contra fuerza bruta en login, escaneos y cambios de clave
+- Límite global por IP (token bucket, `429` con `Retry-After`), límites por ruta contra
+  fuerza bruta (login, 2FA, invitaciones, escaneos, cambio de clave e integraciones) y
+  tamaño máximo de solicitud (`413`) con memoria acotada; IP resuelta con política de
+  proxy para Render (`docs/seguridad-ddos.md`)
 - Fotos de paquetes validadas y re-codificadas en el servidor (sin EXIF/GPS, reescalado forzado)
 - Cabeceras de seguridad (CSP, nosniff, X-Frame-Options, Referrer-Policy, HSTS en producción)
 - Eventos de seguridad en el log JSON (logins, 2FA, cambios de clave, altas/bajas, reinicios 2FA, entregas)
