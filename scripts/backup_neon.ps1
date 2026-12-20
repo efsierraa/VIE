@@ -77,6 +77,6 @@ try {
     }
 }
 Write-Output "Respaldo: $archivo"
-Write-Output "Restaura (prueba en BD vacía, NUNCA sobre producción sin ventana):"
+Write-Output "Restaura solo en una base de pruebas vacía; sobre producción exige aprobación explícita previa del mantenedor humano por operación (AGENTS.md):"
 Write-Output "  `$env:VIE_RESTORE_URL = 'postgresql://.../neondb_test?sslmode=require'"
 Write-Output "  gunzip -c `"$archivo`" | psql `$env:VIE_RESTORE_URL"
