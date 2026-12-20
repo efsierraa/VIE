@@ -83,6 +83,8 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "scripts/sync_wiki.py" in workflow
     assert ".github/workflows/wiki-sync.yml" in workflow
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in workflow
+    assert "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7" in workflow
+    assert 'python-version: "3.13"' in workflow
     assert "VIE_WIKI_TOKEN: ${{ github.token }}" in workflow
     assert "VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git" in workflow
     assert "x-access-token" not in workflow
@@ -108,6 +110,8 @@ def test_sanitize_oculta_credenciales():
     assert "secreto" not in modulo._sanitize("https://x-access-token:sec@reto@github.com/a/b")
     assert "secreto" not in modulo._sanitize("https://x-access-token:secreto@github.com/ruta@v2")
     assert modulo._sanitize("https://github.com/ruta@v2") == "https://github.com/ruta@v2"
+    assert modulo._sanitize("fallo con token secreto", secreto="secreto") == "fallo con token ***"
+    assert modulo._sanitize("error github.com/x-access-token:secreto@host", secreto="secreto") == "error github.com/x-access-token:***@host"
 
 
 def test_separa_credenciales_del_remoto():
@@ -121,6 +125,20 @@ def test_separa_credenciales_del_remoto():
     assert usuario == "usuario"
     assert clave == "p@ss"
     assert modulo._sin_credenciales("https://github.com/a@v2") == ("https://github.com/a@v2", None, None)
+
+
+def test_entorno_git_conserva_config_por_entorno(tmp_path, monkeypatch):
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.sshCommand")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "ssh")
+    modulo = _cargar_sync_wiki()
+    entorno = modulo._entorno_git(tmp_path, "usuario", "secreto")
+    assert entorno["GIT_CONFIG_COUNT"] == "2"
+    assert entorno["GIT_CONFIG_KEY_0"] == "core.sshCommand"
+    assert entorno["GIT_CONFIG_KEY_1"] == "credential.helper"
+    assert entorno["GIT_CONFIG_VALUE_1"] == ""
+    assert entorno["VIE_WIKI_TOKEN"] == "secreto"
+    assert "secreto" not in Path(entorno["GIT_ASKPASS"]).read_text(encoding="utf-8")
 
 
 def _git(*args: str, cwd: Path | None = None) -> str:
@@ -216,6 +234,10 @@ def test_sync_wiki_diagnostica_rama_inexistente_y_fallo_de_acceso(tmp_path):
     assert r.returncode != 0
     assert "Nombre de rama inválido" in r.stderr
 
+    r = _publicar(origen, remoto.as_uri(), "--branch=foo..bar")
+    assert r.returncode != 0
+    assert "Nombre de rama inválido" in r.stderr
+
     r = _publicar(origen, (tmp_path / "no-existe.git").as_uri())
     assert r.returncode != 0
     assert "No se pudo acceder" in r.stderr
@@ -293,4 +315,4 @@ def test_sync_wiki_reintenta_push_rechazado(tmp_path, monkeypatch):
     _git("config", "core.autocrlf", "false", cwd=lectura)
     assert (lectura / "Home.md").read_text(encoding="utf-8").strip() == "# VIE\n\nContenido nuevo."
     assert not (lectura / "viejo.md").exists()
-    assert "viejo.md" in _git("log", "-1", "--format=%B", cwd=lectura)
+    assert "viejo.md" not in _git("log", "-1", "--format=%B", cwd=lectura)

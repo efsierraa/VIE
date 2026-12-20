@@ -29,11 +29,17 @@ MAX_INTENTOS_PUSH = 3
 MARCAS_RECHAZO_PUSH = ("[rejected]", "non-fast-forward", "fetch first", "failed to push some refs")
 
 
-def _sanitize(text: str) -> str:
-    return URL_CREDENTIALS_RE.sub(r"\1***@", text)
+def _sanitize(text: str, secreto: str | None = None) -> str:
+    texto = URL_CREDENTIALS_RE.sub(r"\1***@", text)
+    if secreto is None:
+        secreto = os.environ.get("VIE_WIKI_TOKEN")
+    if secreto:
+        texto = texto.replace(secreto, "***")
+    return texto
 
 
 def _run(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> str:
+    secreto = (env or {}).get("VIE_WIKI_TOKEN")
     try:
         result = subprocess.run(
             cmd,
@@ -46,11 +52,11 @@ def _run(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = N
         )
     except (OSError, subprocess.SubprocessError) as exc:
         raise RuntimeError(
-            f"No se pudo ejecutar '{_sanitize(' '.join(cmd))}': {_sanitize(str(exc))}"
+            f"No se pudo ejecutar '{_sanitize(' '.join(cmd), secreto)}': {_sanitize(str(exc), secreto)}"
         ) from None
     if result.returncode != 0:
         detalle = (result.stderr or result.stdout or "").strip()
-        raise RuntimeError(f"Falló '{_sanitize(' '.join(cmd))}': {_sanitize(detalle)}")
+        raise RuntimeError(f"Falló '{_sanitize(' '.join(cmd), secreto)}': {_sanitize(detalle, secreto)}")
     return result.stdout.strip()
 
 
@@ -82,22 +88,32 @@ def _entorno_git(tmp: Path, usuario: str, token: str) -> dict[str, str]:
     )
     askpass.chmod(0o700)
     entorno = dict(os.environ)
+    try:
+        count = int(entorno.get("GIT_CONFIG_COUNT", "0"))
+    except ValueError:
+        count = 0
+    entorno["GIT_CONFIG_COUNT"] = str(count + 1)
+    entorno[f"GIT_CONFIG_KEY_{count}"] = "credential.helper"
+    entorno[f"GIT_CONFIG_VALUE_{count}"] = ""
     entorno.update(
         {
             "GIT_ASKPASS": str(askpass),
             "GIT_TERMINAL_PROMPT": "0",
             "VIE_WIKI_USER": usuario,
             "VIE_WIKI_TOKEN": token,
-            "GIT_CONFIG_COUNT": "1",
-            "GIT_CONFIG_KEY_0": "credential.helper",
-            "GIT_CONFIG_VALUE_0": "",
         }
     )
     return entorno
 
 
 def _validar_rama(branch: str) -> None:
-    if not branch or not RAMA_RE.fullmatch(branch):
+    if (
+        not branch
+        or not RAMA_RE.fullmatch(branch)
+        or ".." in branch
+        or "//" in branch
+        or branch.endswith("/")
+    ):
         raise RuntimeError(f"Nombre de rama inválido: {branch!r}. Usa un nombre como master o main.")
     try:
         _run(["git", "check-ref-format", f"refs/heads/{branch}"])
@@ -108,12 +124,13 @@ def _validar_rama(branch: str) -> None:
 
 
 def _verificar_rama_remota(remote: str, branch: str, env: dict[str, str] | None = None) -> None:
+    secreto = (env or {}).get("VIE_WIKI_TOKEN")
     try:
         refs = _run(["git", "ls-remote", "--heads", remote, f"refs/heads/{branch}"], env=env)
     except RuntimeError as exc:
         raise RuntimeError(
             f"No se pudo acceder al remoto de la wiki para consultar la rama '{branch}'. "
-            f"Revisa la URL, los permisos del token y la conexión. Detalle: {_sanitize(str(exc))}"
+            f"Revisa la URL, los permisos del token y la conexión. Detalle: {_sanitize(str(exc), secreto)}"
         ) from None
     if not refs:
         raise RuntimeError(
@@ -142,21 +159,18 @@ def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
 
     eliminados: list[str] = []
     for entry in clone.iterdir():
-        if entry.name == ".git":
+        if entry.name == ".git" or entry.name in nombres_origen:
             continue
-        if entry.name not in nombres_origen:
-            if entry.is_dir():
-                rutas = sorted(
-                    ruta.relative_to(clone).as_posix()
-                    for ruta in entry.rglob("*")
-                    if ruta.is_file()
-                )
-                eliminados.extend(rutas or [entry.name + "/"])
-            else:
-                eliminados.append(entry.name)
         if entry.is_dir():
+            rutas = sorted(
+                ruta.relative_to(clone).as_posix()
+                for ruta in entry.rglob("*")
+                if ruta.is_file()
+            )
+            eliminados.extend(rutas or [entry.name + "/"])
             shutil.rmtree(entry)
         else:
+            eliminados.append(entry.name)
             entry.unlink()
 
     for archivo in files:
@@ -201,10 +215,9 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
         )
         _run(["git", "config", "core.autocrlf", "false"], cwd=clone)
 
-        eliminados: set[str] = set()
         intentos = 1 if dry_run else MAX_INTENTOS_PUSH
         for intento in range(1, intentos + 1):
-            eliminados.update(_aplicar_espejo(clone, files))
+            eliminados = set(_aplicar_espejo(clone, files))
 
             _run(["git", "add", "--all"], cwd=clone)
             cambios = _run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=clone)
