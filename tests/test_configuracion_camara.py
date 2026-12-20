@@ -87,7 +87,6 @@ def test_zoom_compartido_y_camara_de_documentos():
         "aplicarControlesCamaraDocumento",
         "recortarDocumento",
         "abrirStreamDocumento",
-        "FORMATOS_DOCUMENTO",
     ):
         assert texto in identificacion
     porteria = open("app/static/js/porteria.js", encoding="utf-8").read()

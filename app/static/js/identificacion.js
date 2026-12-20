@@ -15,9 +15,7 @@
   const INTEGRIDAD_HTML5_QRCODE = "sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+";
   const URL_JSQR = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
   const INTEGRIDAD_JSQR = "sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx";
-  const FORMATOS_DOCUMENTO = ["qr_code", "pdf417"];
-  const INTERVALO_NATIVO_DOCUMENTO_MS = 140;
-  const INTERVALO_ZXING_DOCUMENTO_MS = 280;
+  const INTERVALO_DOCUMENTO_MS = 160;
   const METODOS_CODIGO = new Set(["pdf417", "qr", "mrz"]);
   const ETIQUETAS_METODO = {
     manual: "digitado a mano",
@@ -141,21 +139,32 @@
     if (promesaJsQR) return promesaJsQR;
     promesaJsQR = new Promise((resolve, reject) => {
       const script = document.createElement("script");
+      let terminado = false;
+      let temporizador = null;
+      const terminar = (error) => {
+        if (terminado) return;
+        terminado = true;
+        if (temporizador) clearTimeout(temporizador);
+        if (error) {
+          script.remove();
+          reject(error);
+        } else {
+          resolve();
+        }
+      };
       script.src = URL_JSQR;
       script.integrity = INTEGRIDAD_JSQR;
       script.crossOrigin = "anonymous";
       script.async = true;
       script.onload = () => {
-        if (typeof window.jsQR === "function") resolve();
-        else {
-          script.remove();
-          reject(new Error("El lector QR de documentos no quedó disponible"));
-        }
+        if (typeof window.jsQR === "function") terminar();
+        else terminar(new Error("El lector QR de documentos no quedó disponible"));
       };
-      script.onerror = () => {
-        script.remove();
-        reject(new Error("No se pudo cargar el lector QR de documentos"));
-      };
+      script.onerror = () => terminar(new Error("No se pudo cargar el lector QR de documentos"));
+      temporizador = setTimeout(
+        () => terminar(new Error("Tiempo de espera agotado al cargar el lector QR de documentos")),
+        10000
+      );
       document.head.append(script);
     }).catch((err) => {
       promesaJsQR = null;
@@ -487,12 +496,10 @@
       if (Array.isArray(disponibles) && disponibles.includes(valor)) modos.push([clave, valor]);
     }
     if (!modos.length) return;
-    (async () => {
-      for (const [clave, valor] of modos) {
-        try { await pista.applyConstraints({ advanced: [{ [clave]: valor }] }); }
-        catch (err) { console.warn("control de cámara no aplicado:", clave, err); }
-      }
-    })();
+    Promise.allSettled(modos.map(async ([clave, valor]) => {
+      try { await pista.applyConstraints({ advanced: [{ [clave]: valor }] }); }
+      catch (err) { console.warn("control de cámara no aplicado:", clave, err); }
+    }));
   }
 
   async function abrirStreamDocumento() {
@@ -500,21 +507,30 @@
       throw new Error("La cámara no está disponible en este navegador");
     }
     const id = camaraGuardada();
-    const restricciones = (automatica) => ({
-      audio: false,
-      video: {
-        ...(id && !automatica ? { deviceId: { exact: id } } : { facingMode: { ideal: "environment" } }),
-        width: { ideal: 1920 },
-        height: { ideal: 1080 },
-      },
-    });
+    const base = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+    const pedir = (video) => navigator.mediaDevices.getUserMedia({ audio: false, video });
+    let respaldo = false;
+    let stream;
     try {
-      return { stream: await navigator.mediaDevices.getUserMedia(restricciones(false)), respaldo: false };
+      stream = await pedir(id ? { ...base, deviceId: { exact: id } } : { ...base, facingMode: { ideal: "environment" } });
     } catch (err) {
       if (!id || !esErrorCamaraNoDisponible(err)) throw err;
-      const stream = await navigator.mediaDevices.getUserMedia(restricciones(true));
-      return { stream, respaldo: true };
+      respaldo = true;
+      stream = await pedir({ ...base, facingMode: { ideal: "environment" } });
     }
+    if (!id) {
+      const pista = stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+      const facing = pista && typeof pista.getSettings === "function" ? pista.getSettings().facingMode : "";
+      if (facing === "user") {
+        stream.getTracks().forEach((track) => track.stop());
+        try {
+          stream = await pedir({ ...base, facingMode: { exact: "environment" } });
+        } catch (err) {
+          stream = await pedir({ ...base, facingMode: { ideal: "environment" } });
+        }
+      }
+    }
+    return { stream, respaldo };
   }
 
   function limpiarMotorDocumento(inst) {
@@ -525,6 +541,14 @@
       try { motor.lector.clear(); } catch (err) { /* nodo oculto ya retirado */ }
     }
     if (motor.contenedor && motor.contenedor.parentNode) motor.contenedor.remove();
+    if (motor.canvas) {
+      motor.canvas.width = 0;
+      motor.canvas.height = 0;
+    }
+    motor.canvas = null;
+    motor.contexto = null;
+    motor.imagenMejorada = null;
+    motor.histograma = null;
   }
 
   async function crearMotorDocumento(inst) {
@@ -560,7 +584,6 @@
     try { await cargarJsQR(); }
     catch (err) { console.warn("jsQR para documentos:", err); }
     return {
-      tipo: "mixto",
       detectorPdf,
       lector,
       contenedor,
@@ -574,14 +597,13 @@
     };
   }
 
-  function recortarDocumento(inst, video, forzarCanvas = false) {
+  function recortarDocumento(inst, video) {
     const motor = inst.motorDocumento;
     if (!motor) return null;
     const ancho = video.videoWidth || video.width || 0;
     const alto = video.videoHeight || video.height || 0;
     if (!ancho || !alto) return null;
     const nivel = zoomDigitalDocumento(inst.contenedorCamara);
-    if (nivel <= 1 && !forzarCanvas) return video;
     const anchoRecorte = nivel > 1 ? Math.max(1, Math.round(ancho / nivel)) : ancho;
     const altoRecorte = nivel > 1 ? Math.max(1, Math.round(alto / nivel)) : alto;
     const canvas = motor.canvas || (motor.canvas = document.createElement("canvas"));
@@ -630,35 +652,36 @@
     return typeof qr.data === "string" ? qr.data : "";
   }
 
+  function grisPixel(datos, indice) {
+    return (datos[indice] * 77 + datos[indice + 1] * 150 + datos[indice + 2] * 29) >> 8;
+  }
+
+  function percentilHistograma(hist, total, fraccion) {
+    const objetivo = Math.max(1, Math.round(total * fraccion));
+    let acumulado = 0;
+    for (let i = 0; i < 256; i += 1) {
+      acumulado += hist[i];
+      if (acumulado >= objetivo) return i;
+    }
+    return 255;
+  }
+
   function imagenContrasteDocumento(motor, imagen) {
     const src = imagen.data;
     const total = src.length >> 2;
     if (!total) return null;
     const hist = motor.histograma;
     hist.fill(0);
-    for (let i = 0, j = 0; i < total; i += 1, j += 4) {
-      const gris = (src[j] * 77 + src[j + 1] * 150 + src[j + 2] * 29) >> 8;
-      hist[gris] += 1;
-    }
-    const percentil = (fraccion) => {
-      const objetivo = Math.max(1, Math.round(total * fraccion));
-      let acumulado = 0;
-      for (let i = 0; i < 256; i += 1) {
-        acumulado += hist[i];
-        if (acumulado >= objetivo) return i;
-      }
-      return 255;
-    };
-    const bajo = percentil(0.02);
-    const alto = percentil(0.98);
+    for (let i = 0, j = 0; i < total; i += 1, j += 4) hist[grisPixel(src, j)] += 1;
+    const bajo = percentilHistograma(hist, total, 0.02);
+    const alto = percentilHistograma(hist, total, 0.98);
     const rango = Math.max(1, alto - bajo);
     if (!motor.imagenMejorada || motor.imagenMejorada.width !== imagen.width || motor.imagenMejorada.height !== imagen.height) {
       motor.imagenMejorada = new ImageData(imagen.width, imagen.height);
     }
     const out = motor.imagenMejorada.data;
     for (let i = 0, j = 0; i < total; i += 1, j += 4) {
-      const gris = (src[j] * 77 + src[j + 1] * 150 + src[j + 2] * 29) >> 8;
-      const v = Math.max(0, Math.min(255, Math.round(((gris - bajo) * 255) / rango)));
+      const v = Math.max(0, Math.min(255, Math.round(((grisPixel(src, j) - bajo) * 255) / rango)));
       out[j] = v;
       out[j + 1] = v;
       out[j + 2] = v;
@@ -723,21 +746,12 @@
       for (let x = 0; x < rw; x += 1) {
         const sx = Math.min(ancho - 1, roiX0 + Math.floor(x * pasoX));
         const j = (sy * ancho + sx) * 4;
-        const v = (datos[j] * 77 + datos[j + 1] * 150 + datos[j + 2] * 29) >> 8;
+        const v = grisPixel(datos, j);
         gris[y * rw + x] = v;
         hist[v] += 1;
       }
     }
-    const percentil = (fraccion) => {
-      const objetivo = Math.max(1, Math.round(total * fraccion));
-      let acumulado = 0;
-      for (let i = 0; i < 256; i += 1) {
-        acumulado += hist[i];
-        if (acumulado >= objetivo) return i;
-      }
-      return 255;
-    };
-    const contraste = percentil(0.95) - percentil(0.05);
+    const contraste = percentilHistograma(hist, total, 0.95) - percentilHistograma(hist, total, 0.05);
     if (contraste < 18) return { contraste, nitidez: 0, bordes: 0 };
     let lapSuma = 0;
     let interior = 0;
@@ -775,7 +789,7 @@
       if (calidad.nitidez >= 0.10 && calidad.bordes >= 0.06) base = "verde";
       else if (calidad.nitidez >= 0.04 && calidad.bordes >= 0.035) base = "amarillo";
     }
-    const foco = inst.focoDocumento || (inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0, puntaje: 0 });
+    const foco = inst.focoDocumento || (inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0 });
     let destino = base;
     if (base === "rojo" && foco.estado === "amarillo" && calidad.nitidez >= 0.03 && calidad.bordes >= 0.03) destino = "amarillo";
     if (base === "amarillo" && foco.estado === "verde" && calidad.nitidez >= 0.085 && calidad.bordes >= 0.055) destino = "verde";
@@ -793,14 +807,13 @@
       foco.pendiente = destino;
       foco.cuenta = 1;
     }
-    foco.puntaje = calidad.nitidez;
     fijarIndicadorDocumento(inst, foco.estado);
   }
 
   async function detectarTextoDocumento(inst, video) {
     const motor = inst.motorDocumento;
     if (!motor) return "";
-    const canvas = recortarDocumento(inst, video, true);
+    const canvas = recortarDocumento(inst, video);
     if (!canvas) return "";
     let imagen = null;
     try {
@@ -871,10 +884,7 @@
   }
 
   function iniciarBucleDocumento(inst, sesion, video) {
-    const motor = inst.motorDocumento;
-    const intervalo = motor && motor.tipo === "nativo"
-      ? INTERVALO_NATIVO_DOCUMENTO_MS
-      : INTERVALO_ZXING_DOCUMENTO_MS;
+    const intervalo = INTERVALO_DOCUMENTO_MS;
     const tick = async () => {
       sesion.timer = null;
       if (inst.sesionCamara !== sesion || inst.destruido) return;
@@ -912,7 +922,7 @@
     }
     limpiarMotorDocumento(inst);
     ocultarIndicadorDocumento(inst);
-    inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0, puntaje: 0 };
+    inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0 };
     if (typeof window.ocultarZoomCamara === "function") {
       try { window.ocultarZoomCamara(inst.contenedorCamara); } catch (err) { /* control ausente */ }
     }
@@ -1176,7 +1186,7 @@
     inst.contenedorCamara.hidden = false;
     inst.botonEscanear.setAttribute("aria-expanded", "true");
     actualizarInterfaz(inst);
-    inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0, puntaje: 0 };
+    inst.focoDocumento = { estado: "rojo", pendiente: "", cuenta: 0 };
     fijarIndicadorDocumento(inst, "rojo");
     marcarEstado(inst, "Apunta al código del reverso. En la cédula digital, acerca el QR hasta que ocupe el marco; el zoom ayuda si está lejos.", "");
     try {
