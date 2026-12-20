@@ -575,7 +575,7 @@ def test_backfill_asigna_codigos_unicos_a_varios_legados(client):
                 )
             )
             db.commit()
-            assert asignar_codigos_faltantes(db) >= 3
+            assert asignar_codigos_faltantes(db, lote=1) >= 3
             codigos = [
                 p.short_code
                 for p in db.query(Package).filter(Package.uuid.in_(uuids)).all()

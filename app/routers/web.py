@@ -73,6 +73,7 @@ from app.models import (
 from app.routers.api import (
     asegurar_codigo_paquete,
     fotos_documento_presentes,
+    imagen_codigo_pase,
     parse_destino,
     qr_data_uri,
     texto_recordatorio_paquetes,
@@ -1146,12 +1147,13 @@ def residente_page(
         _pagina(pagina_p),
         25,
     )
-    asignados = False
-    for p in pkgs:
-        if p.status == "en_porteria":
-            asignados = asegurar_codigo_paquete(db, p, commit=False) or asignados
-    if asignados:
-        db.commit()
+    if any(p.status == "en_porteria" and not p.short_code for p in pkgs):
+        asignados = False
+        for p in pkgs:
+            if p.status == "en_porteria":
+                asignados = asegurar_codigo_paquete(db, p, commit=False) or asignados
+        if asignados:
+            db.commit()
     paquetes = []
     ultimas_verificaciones, _ = _ultimas_verificaciones(db, list(pkgs), user.conjunto_id)
     for p in pkgs:
@@ -1163,7 +1165,7 @@ def residente_page(
             destino = texto_destino(user, user.tower, user.apartment)
             if destino:
                 lineas.append(destino)
-            qr_uri, formato = codigo_pase_data_uri(user, sign_package(p.uuid), p.short_code, lineas)
+            qr_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
         evidencia_doc, evidencia_codigo = _evidencia_documento_residente(p)
         ultima = ultimas_verificaciones.get(p.id)
         paquetes.append(

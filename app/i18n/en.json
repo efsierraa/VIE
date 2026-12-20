@@ -912,6 +912,7 @@
   "error.api.falta_codigo_o_qr_paquete": "Package code or QR is missing",
   "error.api.formato_codigo_invalido": "Invalid code format",
   "error.api.formato_solo_admin": "Only building administration can choose the code format",
+  "error.api.registro_sin_codigo": "The record has no short code; the code cannot be generated",
   "error.api.foto_soporte_no_disponible": "Supporting photo not available",
   "error.api.guia_duplicada": "More than one package has that tracking number: use the short code",
   "error.api.campos_conjunto_requeridos": "Provide at least one field: name, code or status",

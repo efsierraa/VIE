@@ -912,6 +912,7 @@
   "error.api.falta_codigo_o_qr_paquete": "Falta el código o el QR del paquete",
   "error.api.formato_codigo_invalido": "Formato de código no válido",
   "error.api.formato_solo_admin": "Solo la administración del conjunto puede elegir el formato de los códigos",
+  "error.api.registro_sin_codigo": "El registro no tiene código corto; no se puede generar el código",
   "error.api.foto_soporte_no_disponible": "Foto de soporte no disponible",
   "error.api.guia_duplicada": "Hay más de un paquete con esa guía: usa el código corto",
   "error.api.campos_conjunto_requeridos": "Indica al menos un campo: nombre, código o estado",

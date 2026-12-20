@@ -441,6 +441,11 @@ def _agregar_formato_codigo_conjunto() -> None:
                         for conjunto_id, formato_heredado in filas
                         if str(formato_heredado or "").strip().lower() == "qr"
                     ]
+                else:
+                    _vie_log.warning(
+                        "formato_codigo_herencia_omitida: users no tiene la columna legada; "
+                        "los conjuntos quedan en barras"
+                    )
             agregar = (
                 "ADD COLUMN IF NOT EXISTS"
                 if engine.dialect.name == "postgresql"
