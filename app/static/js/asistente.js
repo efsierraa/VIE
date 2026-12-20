@@ -51,7 +51,28 @@ function urlWikiSegura(valor, base) {
     if (!url.pathname.startsWith(rutaBase)) return "";
     let segmentos;
     try {
-      segmentos = url.pathname.split("/").map(decodeURIComponent);
+      segmentos = url.pathname.split("/").map((parte) => {
+        let actual = parte;
+        for (let i = 0; i < 2; i += 1) {
+          let siguiente;
+          try {
+            siguiente = decodeURIComponent(actual);
+          } catch {
+            if (i === 0) throw new Error("segmento");
+            break;
+          }
+          actual = siguiente;
+          if (
+            actual === "." ||
+            actual === ".." ||
+            actual.includes("/") ||
+            actual.includes("\\")
+          ) {
+            throw new Error("segmento");
+          }
+        }
+        return actual;
+      });
     } catch {
       return "";
     }
@@ -267,23 +288,21 @@ function configurarAsistente(dialogo) {
       mostrarEstadoFotos(window.t("asistente.fotos_espera"));
       return;
     }
-    if (!maxFotos || !maxBytesFoto) return;
+    if (!maxFotos || !maxBytesFoto) {
+      mostrarEstadoFotos(window.t("asistente.fotos_invalida"));
+      return;
+    }
     agregandoFotos = true;
     mostrarEstadoFotos("");
     const tipos = new Set(["image/jpeg", "image/png", "image/webp"]);
     try {
-      const lecturas = await Promise.all(
-        archivos.map(async (archivo) => {
-          try {
-            return {archivo, dataUrl: await leerDataUrl(archivo), error: false};
-          } catch {
-            return {archivo, dataUrl: "", error: true};
-          }
-        })
+      const candidatos = [];
+      let totalCandidatos = fotosSeleccionadas.reduce(
+        (suma, foto) => suma + (Number(foto.size) || 0),
+        0
       );
-      for (const lectura of lecturas) {
-        const {archivo, dataUrl, error} = lectura;
-        if (fotosSeleccionadas.length >= maxFotos) {
+      for (const archivo of archivos) {
+        if (fotosSeleccionadas.length + candidatos.length >= maxFotos) {
           mostrarEstadoFotos(window.t("asistente.fotos_maximo", {max: maxFotos}));
           break;
         }
@@ -297,16 +316,26 @@ function configurarAsistente(dialogo) {
           );
           continue;
         }
-        const totalActual = fotosSeleccionadas.reduce(
-          (suma, foto) => suma + (Number(foto.size) || 0),
-          0
-        );
-        if (maxBytesFotos > 0 && totalActual + archivo.size > maxBytesFotos) {
+        if (maxBytesFotos > 0 && totalCandidatos + archivo.size > maxBytesFotos) {
           mostrarEstadoFotos(
             window.t("asistente.fotos_total", {max_mb: formatoMb(maxBytesFotos)})
           );
           break;
         }
+        candidatos.push(archivo);
+        totalCandidatos += archivo.size;
+      }
+      const lecturas = await Promise.all(
+        candidatos.map(async (archivo) => {
+          try {
+            return {archivo, dataUrl: await leerDataUrl(archivo), error: false};
+          } catch {
+            return {archivo, dataUrl: "", error: true};
+          }
+        })
+      );
+      for (const lectura of lecturas) {
+        const {archivo, dataUrl, error} = lectura;
         if (error || !/^data:image\/(?:jpeg|png|webp);base64,/i.test(dataUrl)) {
           mostrarEstadoFotos(window.t("asistente.fotos_invalida"));
           continue;
@@ -633,7 +662,14 @@ function configurarAsistente(dialogo) {
   configurarVoz();
 
   campo.addEventListener("keydown", (evento) => {
-    if (evento.key !== "Enter" || evento.shiftKey || evento.isComposing) return;
+    if (
+      evento.key !== "Enter" ||
+      evento.shiftKey ||
+      evento.isComposing ||
+      evento.keyCode === 229
+    ) {
+      return;
+    }
     evento.preventDefault();
     if (typeof form.requestSubmit === "function") form.requestSubmit();
     else form.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true}));

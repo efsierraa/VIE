@@ -193,7 +193,8 @@
       const ayuda = t("soporte.handoff_ayuda");
       const restante = 6000 - descripcion.length - 1;
       if (restante > 0) {
-        descripcion = `${descripcion}\n${ayuda}`.trim().slice(0, 6000);
+        const completa = descripcion ? `${descripcion}\n${ayuda}` : ayuda;
+        descripcion = completa.length <= 6000 ? completa : ayuda.slice(0, 6000);
       }
     }
     return {titulo, descripcion};

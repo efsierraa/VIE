@@ -14,6 +14,7 @@
 <body data-usa-torre="{{ 'true' if cfg.usa_torre else 'false' }}" data-etiqueta-torre="{{ cfg.etiqueta_torre|e }}" data-etiqueta-apartamento="{{ cfg.etiqueta_apartamento|e }}" data-formato-compacto="{{ 'true' if cfg.usa_formato_compacto else 'false' }}" data-max-largo-etiqueta="{{ cfg.max_largo_etiqueta }}">
 {% set ruta_actual = request.url.path.rstrip('/') %}
 {% set muestra_asistente = tabs and ruta_actual not in ('/soporte', '/admin/soporte') %}
+{% set carga_handoff = ruta_actual == '/soporte' or muestra_asistente %}
 <header class="top">
   <a class="brand" href="/">VIE</a>
   <nav>
@@ -106,7 +107,7 @@
 <script src="/i18n/{{ idioma|urlencode }}.js?v={{ catalogo_version }}"></script>
 <script src="{{ estatico('/static/app.js') }}"></script>
 <script src="{{ estatico('/static/js/zoom_camara.js') }}"></script>
-{% if ruta_actual == '/soporte' or muestra_asistente %}
+{% if carga_handoff %}
 <script src="{{ estatico('/static/js/asistente_handoff.js') }}" defer></script>
 {% endif %}
 {% block scripts %}{% endblock %}

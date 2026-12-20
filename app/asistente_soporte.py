@@ -752,8 +752,21 @@ def _obtener_paginas_remoto(*, forzar: bool = False) -> list[Pagina]:
             log.warning("asistente_wiki_sin_lock_multiproceso")
             return _sincronizar_y_cachear(remoto, rama, destino, clave)
         ruta_bloqueo = destino.parent / f"{destino.name}.lock"
+
+        def cache_vigente():
+            if forzar:
+                return None
+            with _WIKI_LOCK:
+                cacheado = _cache_wiki.get(clave)
+                if cacheado is not None and time.monotonic() - cacheado[0] < TTL_WIKI_SEGUNDOS:
+                    return cacheado[2]
+            return None
+
         with _lock_archivo(ruta_bloqueo, esperar=False) as lock_archivo:
             if lock_archivo:
+                en_cache = cache_vigente()
+                if en_cache is not None:
+                    return en_cache
                 return _sincronizar_y_cachear(remoto, rama, destino, clave)
         paginas = _paginas_remotas_en_disco(destino, clave)
         if paginas is not None:
@@ -768,6 +781,9 @@ def _obtener_paginas_remoto(*, forzar: bool = False) -> list[Pagina]:
                 if paginas is not None:
                     return paginas
                 raise WikiNoDisponible("No se pudo acceder a la wiki de VIE")
+            en_cache = cache_vigente()
+            if en_cache is not None:
+                return en_cache
             if not forzar:
                 paginas = _paginas_remotas_en_disco(destino, clave)
                 if paginas is not None:
@@ -1599,6 +1615,7 @@ def evaluar_respuesta(
     texto = respuesta.get("texto") if isinstance(respuesta.get("texto"), str) else ""
     for destino in _MD_ENLACE_RE.findall(texto):
         limpio = destino.strip()
+        slug = None
         if not limpio or limpio.startswith("#"):
             continue
         if "://" in limpio:
