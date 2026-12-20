@@ -182,7 +182,11 @@ function detenerCamaraGuia() {
     const cierre = cerrarEscaner(escaner, {btnDetener: "#btn-detener-camara-guia", btnAbrir: "#btn-cam-guia", contenedor: "#reader-guia"})
       .catch(err => console.error("cerrar escáner de guía:", err))
       .finally(() => { if (!escanerGuia) vaciarVisorGuia(); });
-    cierreGuiaPendiente = cierreGuiaPendiente.then(() => cierre, () => cierre);
+    const cadena = cierreGuiaPendiente.then(() => cierre, () => cierre);
+    cierreGuiaPendiente = cadena;
+    cadena.finally(() => {
+      if (cierreGuiaPendiente === cadena) cierreGuiaPendiente = Promise.resolve();
+    }).catch(err => console.error("limpiar cierre de guía:", err));
   } else {
     vaciarVisorGuia();
   }
@@ -233,7 +237,7 @@ function normalizarGuia(texto) {
 
 function guiaEscaneadaValida(texto) {
   const valor = String(texto ?? "");
-  if (valor.length > 120) return false;
+  if (valor.length > MAX_GUIA * 3) return false;
   const normalizada = normalizarGuia(valor);
   // Mínimo 6 para no aceptar lecturas parciales o ruido; si la etiqueta real es
   // más corta, el campo manual y el servidor admiten desde 1 carácter.
@@ -458,12 +462,14 @@ async function iniciarCamaraGuia() {
       if (!inicio || !inicio.escaner) {
         const fallido = escanerGuia;
         escanerGuia = null;
+        ocultarIndicadorCamara("#reader-guia");
         limpiarControlesGuia();
         if (fallido) {
           try {
             await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara-guia", btnAbrir: "#btn-cam-guia", contenedor: "#reader-guia"});
           } catch (cerrarErr) { console.error("cerrar escáner de guía:", cerrarErr); }
         }
+        vaciarVisorGuia();
         return;
       }
       if (escanerGuia !== inicio.escaner) return;

@@ -18,6 +18,8 @@ const TEXTO_LECTOR_USB_LARGO = "El código es demasiado largo. Inténtalo de nue
 const TEXTO_LECTOR_USB_GUIA_PREFIJO = "Guía leída: ";
 const TEXTO_LECTOR_USB_GUIA_ACCIONES = ". Elige Registrar paquete o Entregar paquete. Para el código de entrega, pulsa Código de entrega.";
 const TEXTO_LECTOR_USB_ENTREGA_REVISAR = "Destino: Código de entrega. Revisa el paquete y confirma la entrega.";
+// Contratos globales consumidos por guarda_ingresos.js y guarda_paquetes.js
+// (scripts clásicos cargados después de porteria.js).
 const TEXTO_ERROR_ESCANEO_CAMARA = "El escáner tuvo un problema al procesar la imagen.";
 const TEXTO_ERROR_ESCANEO_MANUAL = TEXTO_ERROR_ESCANEO_CAMARA + " Si el código no se lee, escríbelo o pégalo.";
 const TEXTO_ERROR_ESCANEO_PAQUETE = TEXTO_ERROR_ESCANEO_CAMARA + " Si el código no se lee, escríbelo y pulsa Buscar.";
@@ -323,7 +325,11 @@ function elementosIndicadorCamara(visor) {
   const clave = typeof visor === "string" ? visor : null;
   if (clave) {
     const guardado = cacheIndicadorCamara.get(clave);
-    if (guardado && guardado.vista.isConnected) return guardado;
+    if (guardado && guardado.vista.isConnected
+      && guardado.indicador && guardado.indicador.isConnected
+      && guardado.texto && guardado.texto.isConnected) {
+      return guardado;
+    }
     cacheIndicadorCamara.delete(clave);
   }
   const raiz = resolverElemento(visor);
@@ -331,7 +337,7 @@ function elementosIndicadorCamara(visor) {
     ? (raiz.closest("[data-vista-camara]") || raiz.closest(".camara-vista"))
     : null;
   if (!vista) {
-    const claveAviso = String(visor);
+    const claveAviso = typeof visor === "string" ? visor : visor;
     if (!visoresSinVistaAvisados.has(claveAviso)) {
       visoresSinVistaAvisados.add(claveAviso);
       console.warn("No se encontró .camara-vista para el semáforo de cámara:", visor);
