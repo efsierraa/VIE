@@ -99,7 +99,8 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     run_block = workflow.split("run: |", 1)[1].splitlines()[1:4]
     run_text = " ".join(line.strip() for line in run_block if line.strip())
     assert "${{" not in run_text
-    assert "${VIE_WIKI_SHA}" in run_text
+    assert "scripts/sync_wiki.py --source docs/wiki" in run_text
+    assert "--message" not in run_text
 
 
 def _cargar_sync_wiki():
@@ -118,6 +119,14 @@ def test_sanitize_oculta_credenciales():
     assert modulo._sanitize("fallo con token secreto", secreto="secreto") == "fallo con token ***"
     assert modulo._sanitize("error github.com/x-access-token:secreto@host", secreto="secreto") == "error github.com/x-access-token:***@host"
     assert modulo._sanitize("https://github.com/a/b?token=secreto&x=1") == "https://github.com/a/b?token=***&x=1"
+
+
+def test_mensaje_por_defecto_usa_sha(monkeypatch):
+    modulo = _cargar_sync_wiki()
+    monkeypatch.delenv("VIE_WIKI_SHA", raising=False)
+    assert modulo._mensaje_por_defecto() == "docs(wiki): publica docs/wiki"
+    monkeypatch.setenv("VIE_WIKI_SHA", "abc123")
+    assert modulo._mensaje_por_defecto() == "docs(wiki): sincroniza docs/wiki (abc123)"
 
 
 def test_separa_credenciales_del_remoto():

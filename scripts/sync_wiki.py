@@ -13,7 +13,10 @@ elimina de la wiki las páginas que ya no estén en el origen. No admite
 subdirectorios en el origen. No imprime tokens ni URLs con credenciales.
 
 Código de salida: 0 si la wiki queda sincronizada (con o sin cambios) y 1 si hay error.
+Si está definida VIE_WIKI_SHA, el mensaje de commit por defecto la incluye.
 """
+
+from __future__ import annotations
 
 import argparse
 import os
@@ -29,7 +32,7 @@ URL_CREDENTIALS_RE = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*://)[^\s/]*@")
 QUERY_TOKEN_RE = re.compile(r"([?&](?:token|access_token|private_token)=)[^&\s'\"]+", re.IGNORECASE)
 RAMA_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 MAX_INTENTOS_PUSH = 3
-MARCAS_RECHAZO_PUSH = ("[rejected]", "non-fast-forward", "fetch first", "failed to push some refs")
+MARCAS_RECHAZO_PUSH = ("non-fast-forward", "fetch first")
 ASKPASS_TOKEN_VAR = "VIE_WIKI_ASKPASS_TOKEN"
 
 
@@ -189,7 +192,8 @@ def _verificar_rama_remota(remote: str, branch: str, env: dict[str, str] | None 
     except RuntimeError as exc:
         raise RuntimeError(
             f"No se pudo acceder al remoto de la wiki para consultar la rama '{branch}'. "
-            f"Revisa la URL, los permisos del token y la conexión. Detalle: {_sanitize(str(exc), secreto)}"
+            f"Revisa la URL, los permisos del token, que la Wiki del repositorio exista y esté habilitada, "
+            f"y la conexión. Detalle: {_sanitize(str(exc), secreto)}"
         ) from None
     if not refs:
         raise RuntimeError(
@@ -430,6 +434,13 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
     raise RuntimeError("La sincronización de la wiki terminó sin publicar ni detectar cambios.")
 
 
+def _mensaje_por_defecto() -> str:
+    sha = os.environ.get("VIE_WIKI_SHA", "").strip()
+    if sha:
+        return f"docs(wiki): sincroniza docs/wiki ({sha})"
+    return "docs(wiki): publica docs/wiki"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", default="docs/wiki", help="Carpeta con las páginas (por defecto docs/wiki).")
@@ -439,7 +450,11 @@ def main() -> int:
         default=os.environ.get("VIE_WIKI_BRANCH", "master"),
         help="Rama de la wiki que se actualiza (por defecto VIE_WIKI_BRANCH o master).",
     )
-    parser.add_argument("--message", default="docs(wiki): publica docs/wiki", help="Mensaje del commit en la wiki; no puede estar vacío.")
+    parser.add_argument(
+        "--message",
+        default=_mensaje_por_defecto(),
+        help="Mensaje del commit en la wiki; no puede estar vacío y por defecto incluye VIE_WIKI_SHA si existe.",
+    )
     parser.add_argument(
         "--dry-run",
         action="store_true",
