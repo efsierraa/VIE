@@ -1,0 +1,33 @@
+# Guarda
+
+La cuenta de guarda trabaja en la portería de un conjunto. Tiene dos pantallas principales: `/guarda` para visitas y `/guarda/paquetes` para paquetes. La cuenta del rol `piscina` usa `/piscina` (ver [Piscina](piscina)).
+
+## Portería: visitas
+
+- **Escanear pase:** en `/guarda` elige el modo **Entrada** o **Salida**, escanea el código con el lector USB (predeterminado) o con la cámara, o digita el código corto de 6 caracteres. El servidor registra la entrada o la salida.
+- **Lector USB:** funciona con lectores que emulan teclado. La lectura se procesa aunque el foco no esté en el campo. Si la cámara está abierta, se detiene al llegar la lectura.
+- **Cámara:** lee QR y códigos de barras. Si el servidor rechaza el código (4xx), la cámara se cierra y el error queda a la vista; si falla la red o hay un 5xx, puedes reintentar con la cámara abierta.
+- **Entrada manual:** registra a quien no trae pase. Pide nombres y apellidos separados, asunto, celular del visitante (móvil con WhatsApp, obligatorio), rol del visitante y, si aplica, identificación. Si el documento no tiene código legible, la foto de soporte es obligatoria.
+- **Visitas activas:** consulta quién está dentro y vigente, con buscador y paginación.
+- **Editar ingreso manual:** puedes corregir tus propios ingresos manuales mientras sigan `pendiente` o `dentro`, durante los primeros 60 minutos. Una visita manual con salida registrada o cancelada queda congelada.
+- **Cierre automático:** si nadie marca la salida, la visita `dentro` pasa a `finalizada` cuando vence el pase y queda con la nota «salida automática».
+
+Los detalles del pase, los estados y los roles del visitante están en [Visitas](visitas).
+
+## Portería: paquetes
+
+- **Escanear código:** la tarjeta inicial tiene el selector **Guía del paquete** o **Código de entrega**. En **Guía del paquete**, la lectura deja visibles **Registrar paquete** y **Entregar paquete**; el botón **Continuar** solo aparece cuando hay que avanzar. Una guía de más de 40 caracteres se rechaza.
+- **Registrar paquete:** añade la foto, asigna al residente buscando por nombre o por torre y apartamento juntos (`T4 1005`, `4 1005`, `4-1005` o `T4.1005`). Sin guía también puedes registrar el paquete.
+- **Destinatario no registrado:** marca «El destinatario NO está registrado», digita nombres y apellidos, celular obligatorio (móvil con WhatsApp), torre y apartamento, y toma la foto. No se pide documento al registrar. El paquete nace con QR de reclamo y código corto.
+- **Entregar paquete:** escanea el QR o código de reclamo en **Código de entrega**, o busca el paquete por código corto, nombre, torre y apartamento, guía, celular o descripción. **Ver foto** muestra la imagen antes de entregar; pulsa **Marcar entregado**.
+- **Entrega segura:** solo el QR firmado de un paquete de residente registrado se registra como `qr` y exoneraría al celador en una disputa. Las demás vías abren el diálogo **Entrega sin QR** y piden confirmación explícita; «No acepto» es la opción inicial.
+- **Disputas abiertas:** aparecen las de cualquier fecha. Puedes cotejar de nuevo el documento de quien reclamó un paquete de no registrado con la evidencia guardada.
+- **Pendientes y entregados:** las listas del día incluyen los paquetes en portería y los entregados.
+
+El flujo completo, los estados y los métodos de entrega están en [Paquetes](paquetes). La captura de documentos está en [Documentos de identidad](documentos-de-identidad).
+
+## Perfil y apoyo
+
+- En **Mi perfil** (`/cuenta`) están tus datos, contactos, cambio de clave y verificación en dos pasos (opcional para guarda).
+- El formato de los códigos generados lo elige solo administración; el guarda ve siempre el formato efectivo y puede escanear cualquiera de los dos.
+- Para reportar un error de la app usa [Soporte](soporte). Si la app falla, el procedimiento de respaldo es registrar a mano o volver a llamar y anotar.

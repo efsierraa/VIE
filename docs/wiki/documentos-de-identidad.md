@@ -1,0 +1,61 @@
+# Documentos de identidad
+
+Los campos que piden identificación —ingreso manual y edición de visitas en `/guarda`, nueva visita en `/residente`, edición en `/admin/historial` y reclamo de un paquete de no registrado en `/guarda/paquetes`— aceptan tres tipos de documento:
+
+| Tipo | Código | Número | Cómo se recibe |
+|---|---|---|---|
+| Cédula de ciudadanía (predeterminada) | `CC` | 3 a 10 dígitos. | Por el **PDF417** de la cédula amarilla o por el **QR** de la cédula digital; si no hay código legible, foto de soporte. |
+| Cédula de extranjería | `CE` | 3 a 15 letras o dígitos. | Por el **QR** de la cédula de extranjería (se guarda como evidencia) y luego se escribe el número; si no hay código, foto de soporte. |
+| Pasaporte | `PAS` | 4 a 20 letras o dígitos. | El número se digita y se toma una **foto de soporte** de la página de datos. El chip NFC no se lee desde un navegador web. |
+
+Si no se envía tipo, la API toma `CC`; los registros históricos con número de cédula se leen como cédula de ciudadanía.
+
+## Flujo de recepción
+
+```mermaid
+flowchart TD
+  A[Campo de identificación] --> B{Tipo de documento}
+  B -->|Cédula de ciudadanía o de extranjería| C[Escanear código con cámara o lector 2D]
+  B -->|Pasaporte| D[Digitar número y tomar foto de soporte]
+  C --> E{¿Qué código es?}
+  E -->|PDF417 de cédula amarilla| F[Lee número, nombres y apellidos; coteja con etiqueta o formulario y completa nombres vacíos]
+  E -->|QR de cédula digital o de extranjería| G[Guarda firma HMAC del código; pide escribir el número]
+  E -->|Zona MRZ como texto| H[Valida dígitos de control y extrae número y nombres]
+  E -->|Sin código legible| I[Tomar foto de soporte obligatoria]
+  F --> J[Guardar]
+  G --> J
+  H --> J
+  D --> J
+  I --> J
+```
+
+## Qué hace VIE con cada tipo de código
+
+- **PDF417 de la cédula amarilla:** la cámara o un lector 2D extrae número, nombres, apellidos y fecha de nacimiento. Si los campos de nombres están vacíos, los completa; si ya tienen nombres, los coteja y muestra «coinciden» o «NO coinciden». La lectura de un PDF417 real por cámara está pendiente de validar con documentos físicos.
+- **QR de la cédula digital y de la cédula de extranjería:** VIE **no descifra** el QR ni lo valida contra la Registraduría o Migración Colombia. El servidor calcula un **HMAC-SHA-256** del contenido, lo guarda como firma o evidencia y no guarda el contenido crudo. Luego se escribe el número que aparece en el documento.
+- **MRZ:** cuando llega como texto, VIE valida los dígitos de control y extrae número y nombres; la interfaz no hace OCR de la MRZ.
+- **Pasaporte:** el chip NFC (ICAO 9303) no se puede leer desde un navegador web; por eso se digita el número y se toma una foto de la página de datos.
+
+## Foto de soporte
+
+- Se elige con la cámara del teléfono o un archivo JPEG, PNG o WebP, se comprime en el navegador y el servidor la valida con Pillow, la re-codifica a JPEG y elimina EXIF/GPS.
+- Es **obligatoria** cuando el documento no tiene código legible; es opcional cuando ya se escaneó un PDF417, QR o MRZ.
+- Se guarda cifrada en la tabla aparte `document_evidence_photos` durante 12 meses y la ven solo guarda y administración; el residente no la ve.
+
+## Cuándo el número digitado no basta
+
+- En la **portería** (ingreso manual) y en el **reclamo de paquete de no registrado**, el número digitado a mano no es evidencia suficiente: se exige un código legible o la foto de soporte. “Recibir con código” es la opción recomendada y predeterminada.
+- En la **nueva visita del residente**, el número es opcional y se guarda como referencia manual (`id_metodo=manual`) sin pedir código ni foto, porque el residente normalmente no tiene el documento físico del visitante.
+- Un documento digitado a mano no tiene firma y no se puede cotejar.
+
+## Cotejo posterior y disputas
+
+En una disputa, portería o administración pueden **cotejar de nuevo** el documento de quien reclamó un paquete con la evidencia guardada:
+
+- Se puede recibir el documento por cámara, lector USB 2D o texto pegado; el servidor analiza el contenido, compara la firma y registra cada intento en el historial append-only `package_document_checks` con quién, cuándo, formato y si coincidió.
+- Como el QR no trae el número en claro, el cotejo pide escribir el número del documento y el servidor lo compara con el registrado antes de declarar coincidencia.
+- La foto de soporte no tiene cotejo automático por código: la revisa una persona de guarda o administración.
+- El residente ve el resultado de la disputa sin el número ni la firma y no puede abrir la foto.
+- El cotejo no valida la identidad ni consulta a la Registraduría o Migración Colombia; solo compara la evidencia con la guardada.
+
+Detalle técnico: [`docs/documentos-identidad.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad.md).

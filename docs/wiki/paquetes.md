@@ -1,0 +1,86 @@
+# Paquetes
+
+Módulo de recepción, aviso, entrega y confirmación de paquetes. El guarda registra el paquete con foto, el residente recibe un código de reclamo y confirma la entrega, y administración supervisa el historial y las disputas.
+
+## Flujo
+
+```mermaid
+flowchart TD
+  A[Llega un paquete] --> B[Guarda escanea la guía o registra sin guía]
+  B --> C[Foto + residente registrado]
+  B --> D[Destinatario NO registrado: nombre, celular, torre y apto, foto]
+  C --> E[Paquete en_porteria con QR de reclamo y código corto]
+  D --> E
+  E --> F[Residente con cuenta recibe aviso]
+  F --> G[Guarda entrega: QR, código o búsqueda con documento]
+  G --> H[Paquete entregado]
+  H --> I{Residente confirma o disputa}
+  I -->|Confirma o pasan 30 días| J[confirmado]
+  I -->|No lo recibí| K[disputa]
+  K -->|Resuelta por portería y administración| J
+```
+
+## Estados
+
+| Estado | Significado | Reglas |
+|---|---|---|
+| `en_porteria` | El paquete está en portería y aún no se entrega. | Se puede editar, asignar o cancelar. Cancelar un registro erróneo solo aplica desde `en_porteria` y borra la foto de inmediato. |
+| `entregado` | El guarda marcó la entrega. | El residente debe confirmar o marcar «No lo recibí». Si no hace ninguna de las dos cosas en 30 días, se autoconfirma. La foto se borra 30 días después de la entrega. |
+| `disputa` | El residente marcó «No lo recibí». | Detiene el reloj de autoconfirmación. Administración y portería revisan la evidencia y resuelven; al resolver vuelve a `confirmado`. |
+| `confirmado` | El residente confirmó la recepción o la app autoconfirmó. | Estado final; se purga a los 12 meses. |
+| `cancelado` | Registro erróneo cancelado en portería. | Se purga a los 12 meses. |
+
+## Recepción en portería
+
+En `/guarda/paquetes`, la tarjeta **Escanear código** permite leer la **Guía del paquete** con el lector USB o la cámara, o digitar el número de guía. La guía es opcional; si el código supera 40 caracteres, la tarjeta avisa y no escribe la guía recortada. Tras leer la guía aparecen **Registrar paquete** y **Entregar paquete**; **Continuar** se oculta mientras esas acciones están visibles.
+
+1. **Registrar paquete:** añade la foto (comprimida en el navegador), asigna al residente y envía el formulario. La búsqueda de residente es por nombre o por **torre y apartamento juntos** (`T4 1005`, `4 1005`, `4-1005`, `T4.1005`); torre sola o apartamento solo no arroja resultados. Sin guía puedes registrar el paquete igualmente.
+2. **Destinatario no registrado:** marca «El destinatario NO está registrado» y completa nombres y apellidos, celular obligatorio (móvil con WhatsApp), torre y apartamento obligatorios, y foto. No se pide documento al registrar porque quien trae el paquete es la transportadora. El paquete nace con QR de reclamo y código corto.
+3. **Celular:** es obligatorio para registrar y editar un paquete mientras siga en portería; debe ser un móvil con WhatsApp. Los paquetes históricos sin celular siguen reclamables y se pueden completar al editarlos.
+
+## Avisos y recordatorios
+
+- Cuando un paquete queda `en_porteria` para un **residente con cuenta**, la app envía un aviso inmediato y recordatorios mientras siga pendiente, con una ventana de tres días entre avisos reales.
+- Si el conjunto tiene correo y WhatsApp encendidos y el residente tiene ambos contactos, se intentan los dos canales; WhatsApp es el principal y un fallo no bloquea al otro.
+- El aviso incluye total de paquetes, códigos cortos, guías y descripciones; nunca la foto.
+- No se avisa a terceros sin cuenta ni por entrega, confirmación o disputa.
+- Los intentos quedan en `notification_logs` con estado `enviado`, `error` o `seco` y una clave única por paquete, canal y fecha de Bogotá para evitar avisos repetidos el mismo día.
+
+## Entrega
+
+En portería el residente muestra su QR o código de barras, o el guarda busca el paquete.
+
+- En **Código de entrega**, el lector USB lee códigos de barras y la cámara lee QR y códigos de barras. **Ver foto** muestra la foto del paquete antes de entregar.
+- **Buscar paquete:** por código corto (búsqueda principal), nombre del destinatario, torre y apartamento, número de guía, celular o descripción. Cada resultado muestra código, nombre, destino y demás datos.
+- **Marcar entregado:** registra la entrega y el método. Si el paquete no aparece, ya fue entregado o el código no es válido, el visor se cierra y el error queda a la vista; solo un 5xx mantiene la cámara abierta para reintentar.
+- **Entregar paquete desde la guía:** busca el paquete y deja el foco en **Marcar entregado** o en el documento si el destinatario no está registrado. Si la guía no existe o el paquete ya se entregó, muestra el error en la misma tarjeta y ofrece **Registrar este paquete** con la guía cargada.
+
+### Métodos de entrega y responsabilidad
+
+| Método | Cuándo | Efecto en una disputa |
+|---|---|---|
+| `qr` | Se escaneó el QR firmado de un paquete de **residente registrado**. | **Entrega segura**: exonera al celador y queda registro permanente en el control de ediciones. |
+| `codigo` | Se digitó el código corto o se localizó el paquete por número de guía. | Alternativa: no prueba que el residente presentó su QR; no exonera. |
+| `busqueda` | No registrado hallado por código, nombre, destino, guía, celular o descripción, o con su QR de reclamo. | Alternativa: exige documento del destinatario; no exonera. |
+| `NULL` | Entregas anteriores al registro del método. | Sin método registrado; sin exoneración documentada. |
+
+- El QR firmado de un residente registrado **conserva la confirmación simple**. Cualquier otra vía abre el diálogo **Entrega sin QR** (o **Entrega con QR de no registrado**): **No acepto** recibe el foco inicial, Escape o clic fuera cancela sin enviar, y solo **Acepto la entrega** registra el método alternativo.
+- Un token alterado o de otro paquete responde 400 y no entrega. Un paquete entregado o cancelado se rechaza por su estado. El QR lleva marca de tiempo de emisión firmada con margen de 5 minutos; no vence por antigüedad mientras el paquete siga en portería.
+- El QR de un no registrado se acepta, pero la entrega queda como `busqueda` y exige documento.
+- El código de barras de reclamo es una alternativa válida, pero no lleva la firma del residente y no exonera al celador.
+
+## Destinatario no registrado y disputas
+
+Al reclamar un paquete de no registrado, la persona presenta su QR y su documento de identidad. El guarda coteja el nombre con el documento, lo recibe por su código (PDF417 de cédula amarilla o QR de cédula digital o de extranjería como firma) o digita el número como alternativa; sin código legible la foto de soporte es obligatoria. La entrega se registra como `busqueda` y no exonera.
+
+- **Asignación:** administración recibe la alerta de paquetes sin residente en el dashboard, registra al residente en **Nueva cuenta** y pulsa **Asignar a residente**. El paquete gana dueño y el residente lo ve en su app. También se puede asignar un paquete después de entregado.
+- **Disputas abiertas:** las de cualquier fecha aparecen en `/guarda/paquetes`. Guarda y administración pueden **cotejar de nuevo** el documento con la evidencia guardada; cada intento queda en `package_document_checks` con quién, cuándo, formato y si coincidió.
+- La foto de soporte del documento no tiene cotejo automático por código: la revisa una persona de guarda o administración. El residente ve el resultado de la disputa sin número ni firma del documento.
+
+## Confirmación y retención
+
+- En `/residente`, **Mis paquetes** permite confirmar la recepción o marcar **No lo recibí**. Mientras haya entregados sin confirmar, un recordatorio muestra los días restantes; la ✕ lo cierra solo en la carga actual.
+- Administración ve los **entregados sin confirmar** en el dashboard y en `/admin/historial?tipo=paquetes&estado=entregado`, con «hace N días sin confirmar (auto a 30)», y exporta ese filtro a Excel.
+- Las fotos de paquetes entregados se borran 30 días después de la entrega; las de paquetes pendientes se conservan hasta entregarse. Los registros `entregado`, `confirmado` o `cancelado` se purgan a los 12 meses.
+
+Detalles técnicos: [`docs/paquetes-confirmacion.md`](https://github.com/efsierraa/VIE/blob/main/docs/paquetes-confirmacion.md), [`docs/entrega-qr.md`](https://github.com/efsierraa/VIE/blob/main/docs/entrega-qr.md) y [`docs/documentos-identidad.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad.md).

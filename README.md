@@ -20,6 +20,7 @@ La idea completa, los objetivos y el impacto están en [pitch.md](pitch.md).
 ## Índice
 
 - [Qué es VIE](#qué-es-vie)
+- [Documentación para usuarios](#documentación-para-usuarios)
 - [Cómo funciona](#cómo-funciona)
 - [Organizaciones y conjuntos](#organizaciones-y-conjuntos)
 - [Invitaciones y recordatorios automáticos](#invitaciones-y-recordatorios-automáticos)
@@ -49,6 +50,15 @@ suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea 
 | **Soporte** | Enviar reportes con adjuntos que se convierten en issues de GitHub |
 
 En el celular, las páginas se organizan con una barra de navegación inferior.
+
+## Documentación para usuarios
+
+La guía de uso y operación para guarda, administración, residente y empresa de seguridad
+está en la [wiki de VIE](https://github.com/efsierraa/VIE/wiki). Sus páginas fuente viven
+en [`docs/wiki/`](docs/wiki/) y se publican al integrar cambios en `main`; la regla de qué
+se publica en la wiki y cómo se actualiza está en
+[docs/wiki-publicacion.md](docs/wiki-publicacion.md). El desarrollo, despliegue, respaldos,
+seguridad y bitácoras técnicas siguen en este README y en [`docs/`](docs/).
 
 ## Cómo funciona
 
