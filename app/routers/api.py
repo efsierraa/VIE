@@ -175,9 +175,17 @@ def _procesar_foto_documento(data_uri: str | None) -> tuple[bytes, str, str] | N
     try:
         jpeg, mime = decodificar_foto(data_uri, max_lado=1600)
     except ValueError as exc:
+        clave = getattr(exc, "clave", None)
+        if not isinstance(clave, str) or not i18n.clave_existe(clave):
+            log.warning(
+                "foto_documento_invalida tipo=%s detalle=%s",
+                type(exc).__name__,
+                exc,
+            )
+            clave = "error.api.foto_invalida"
         raise DocumentoInvalido(
             "error.api.foto_documento_invalida",
-            detalle=getattr(exc, "clave", str(exc)),
+            detalle=clave,
         ) from exc
     firma = firma_foto_documento(jpeg)
     return cifrar_foto_documento(jpeg), mime, firma
@@ -483,10 +491,15 @@ def _clave_error_usuario(exc: ValueError, username: str | None = None) -> tuple[
     return MENSAJES_ERROR_USUARIO.get(codigo, "error.usuario.operacion_incompleta"), {}
 
 
-def _mensaje_error_usuario(exc: ValueError, username: str | None = None) -> str:
-    """Traduce un UsuarioInvalido por su código; nunca reenvía el texto crudo."""
-    if getattr(exc, "mensaje_custom", False):
-        return str(exc)
+def _mensaje_error_usuario(
+    exc: ValueError, username: str | None = None, conjunto=None
+) -> str:
+    """Traduce un UsuarioInvalido por su código; nunca usa el texto de la excepción."""
+    codigo = getattr(exc, "codigo", "")
+    if codigo == "ubicacion_larga":
+        return mensaje_ubicacion_larga(conjunto)
+    if codigo == "residente_ubicacion":
+        return mensaje_ubicacion_faltante(conjunto, contexto="residente")
     clave, parametros = _clave_error_usuario(exc, username)
     return i18n.t(clave, **parametros)
 
@@ -546,14 +559,11 @@ def _crear_usuario(
     if len(nombres) > 120 or len(apellidos) > 120:
         raise UsuarioInvalido("nombres_largos")
     if len(tower or "") > 10 or len(apartment or "") > 10:
-        raise UsuarioInvalido("ubicacion_larga", mensaje_ubicacion_larga(conjunto))
+        raise UsuarioInvalido("ubicacion_larga")
     if role not in ROLES:
         raise UsuarioInvalido("rol_invalido")
     if role == "residente" and falta_ubicacion(conjunto, tower, apartment):
-        raise UsuarioInvalido(
-            "residente_ubicacion",
-            mensaje_ubicacion_faltante(conjunto, contexto="residente"),
-        )
+        raise UsuarioInvalido("residente_ubicacion")
     if db.query(User).filter(User.conjunto_id == conjunto_id, User.username == username).first():
         raise UsuarioInvalido("username_duplicado")
     try:
@@ -1358,7 +1368,7 @@ async def create_user(
         raise
     except ValueError as exc:
         db.rollback()
-        raise HTTPException(400, _mensaje_error_usuario(exc, data.username)) from exc
+        raise HTTPException(400, _mensaje_error_usuario(exc, data.username, admin)) from exc
     except Exception:
         db.rollback()
         raise
@@ -1563,7 +1573,7 @@ async def import_users_csv(
                     type(exc).__name__,
                     exc,
                 )
-            errores.append(f"línea {num}: {_mensaje_error_usuario(exc, username)}")
+            errores.append(f"línea {num}: {_mensaje_error_usuario(exc, username, admin)}")
     log.info("csv_importado por=%s creados=%s errores=%s", admin.username, creados, len(errores))
     return {"ok": True, "creados": creados, "errores": errores}
 
@@ -1994,7 +2004,7 @@ def decodificar_foto(data_uri: str, max_lado: int = 1200) -> tuple[bytes, str]:
         if img.width * img.height > FOTO_MAX_PIXELES:
             raise FotoInvalida("error.api.foto_pixeles")
         img.load()
-    except ValueError:
+    except FotoInvalida:
         raise
     except Exception:
         raise FotoInvalida("error.api.foto_invalida")
@@ -3912,7 +3922,7 @@ async def crear_admin(
     try:
         username = validar_usuario(data.username)
     except ValueError as error:
-        raise HTTPException(400, _mensaje_error_usuario(error, data.username)) from error
+        raise HTTPException(400, _mensaje_error_usuario(error, data.username, conjunto)) from error
     if db.query(User).filter(User.conjunto_id == conjunto.id, User.username == username).first():
         raise HTTPException(
             400, i18n.t("error.api.username_duplicado", username=username)

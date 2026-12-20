@@ -617,7 +617,7 @@ def test_configuracion_usa_tipo_real_de_conjunto():
 
     from app.models import UsuarioInvalido
 
-    assert str(UsuarioInvalido("clave_corta", "")) == ""
+    assert UsuarioInvalido("clave_corta").clave == "error.usuario.clave_corta"
 
     from app.main import _error_columna_existente
 
