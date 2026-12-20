@@ -414,9 +414,20 @@ a.small {
   color: var(--verde-oscuro);
   text-decoration: underline;
 }
-/* La tabla conserva su densidad; la regla móvil sube estas acciones a 44 px. */
+/* La tabla conserva su densidad; la regla móvil sube estas acciones a 44 px.
+   Las acciones directas de una celda llevan margen vertical para no tocarse
+   cuando envuelven en escritorio; el móvil fija esos mismos márgenes. */
 td button.small,
 td a.small { min-height: 0; }
+td > button.small,
+td > a.small { margin-top: 0.25rem; margin-bottom: 0.25rem; }
+.acciones-cuenta-botones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+.acciones-cuenta-botones button.small { margin: 0; }
 /* La paginación es un control, no un enlace inline: conserva el objetivo táctil. */
 .paginador a.small { display: inline-flex; align-items: center; min-height: 44px; }
 button.small:hover,
@@ -1362,7 +1373,6 @@ a.github:hover { background: #000; }
     grid-template-columns: repeat(2, minmax(auto, 1fr));
     gap: 0.5rem;
   }
-  .acciones-cuenta-botones button.small { margin: 0; }
 }
 
 @media (min-width: 560px) {

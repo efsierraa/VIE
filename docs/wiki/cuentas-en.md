@@ -67,6 +67,6 @@ Each person updates their details in **My profile** (`/cuenta`):
 
 - **My mobile phone and email:** optional in the profile. The mobile phone is the WhatsApp number for package notices; notices are sent only to residents with accounts.
 - **Format of my codes:** only administration chooses between **barcode** (default) and **QR**; other roles always use barcode. Administration changes are recorded in edit control.
-- **Two-step verification** and **Change my password**.
+- **Two-step verification** and **Change my password**. The action buttons in each section, such as **Reconfigure second factor** and **Regenerate backup codes**, are separated and wrap without touching on mobile and desktop.
 
 Technical details for messaging and invitations: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).
