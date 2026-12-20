@@ -19,6 +19,13 @@ El formulario tiene tres controles:
 - **Etiqueta para torre**: nombre visible del campo (máximo 40 caracteres, solo letras y espacios).
 - **Etiqueta para apartamento**: nombre visible del campo (máximo 40 caracteres, solo letras y espacios).
 
+Los dos campos de etiqueta se apilan a ancho completo en móvil (hasta 560 px) y, desde
+561 px, comparten dos columnas de igual ancho con los controles alineados en la misma
+línea visual. En pantallas de hasta 700 px los campos conservan 44 px de alto y el foco
+muestra el contorno y el borde verdes; la disposición no genera desbordamiento
+horizontal. Las capturas y medidas están en
+[`docs/qa/campos-configuracion-245/`](qa/campos-configuracion-245/README.md).
+
 Al guardar se llama a `PATCH /api/admin/configuracion` con
 `{"usa_torre": bool, "etiqueta_torre": str, "etiqueta_apartamento": str}`. La respuesta
 devuelve los valores guardados y la edición queda en el control de ediciones del conjunto

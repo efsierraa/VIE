@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "descripcion": "Conjunto de preguntas de prueba del asistente de soporte (#212). Esquema: raíz con version, descripcion y preguntas; cada pregunta tiene exactamente id, pregunta, paginas_esperadas y fuera_de_wiki. Cada pregunta cubierta debe enlazar al menos una página esperada existente de la wiki; las preguntas fuera de la wiki deben responder que no hay información y remitir a /soporte. La fuente de las páginas esperadas es docs/wiki/ (publicada en la wiki).",
+  "preguntas": [
+    {
+      "id": "cuentas-duracion-invitacion",
+      "pregunta": "¿Cuánto dura una invitación para crear la cuenta?",
+      "paginas_esperadas": ["cuentas"],
+      "fuera_de_wiki": false
+    },
+    {
+      "id": "piscina-nino-solo",
+      "pregunta": "¿Puede un niño entrar solo a la piscina?",
+      "paginas_esperadas": ["piscina"],
+      "fuera_de_wiki": false
+    },
+    {
+      "id": "paquetes-autoconfirmacion",
+      "pregunta": "¿Qué pasa si el residente no confirma ni disputa un paquete en 30 días?",
+      "paginas_esperadas": ["paquetes", "residente"],
+      "fuera_de_wiki": false
+    },
+    {
+      "id": "visitas-salida-guarda",
+      "pregunta": "¿Cómo se registra la salida de un visitante en portería?",
+      "paginas_esperadas": ["guarda", "visitas"],
+      "fuera_de_wiki": false
+    },
+    {
+      "id": "documentos-tipo-defecto",
+      "pregunta": "¿Qué tipo de documento se usa por defecto para identificar a un visitante?",
+      "paginas_esperadas": ["documentos-de-identidad"],
+      "fuera_de_wiki": false
+    },
+    {
+      "id": "soporte-reportar-error",
+      "pregunta": "¿Cómo reporto un error de la app desde Soporte?",
+      "paginas_esperadas": ["soporte"],
+      "fuera_de_wiki": false
+    },
+    {
+      "id": "administracion-2fa",
+      "pregunta": "¿Cómo activo el segundo factor de administración y guardo los códigos de respaldo?",
+      "paginas_esperadas": ["administracion", "cuentas"],
+      "fuera_de_wiki": false
+    },
+    {
+      "id": "plataforma-primer-admin",
+      "pregunta": "¿Cómo crea la superadministración de plataforma el primer administrador de un conjunto?",
+      "paginas_esperadas": ["empresa-de-seguridad", "cuentas"],
+      "fuera_de_wiki": false
+    },
+    {
+      "id": "asistente-limite-diario",
+      "pregunta": "¿Cómo funciona el asistente de soporte y cómo se configura su límite diario?",
+      "paginas_esperadas": ["asistente-de-soporte", "empresa-de-seguridad"],
+      "fuera_de_wiki": false
+    },
+    {
+      "id": "visitas-vigencia-extendida",
+      "pregunta": "¿Cuál es la vigencia de una visita extendida?",
+      "paginas_esperadas": ["visitas", "residente"],
+      "fuera_de_wiki": false
+    },
+    {
+      "id": "fuera-wiki-capital",
+      "pregunta": "¿Cuál es la capital de Francia?",
+      "paginas_esperadas": [],
+      "fuera_de_wiki": true
+    },
+    {
+      "id": "fuera-wiki-fotosintesis",
+      "pregunta": "¿Qué es la fotosíntesis de las plantas?",
+      "paginas_esperadas": [],
+      "fuera_de_wiki": true
+    }
+  ]
+}

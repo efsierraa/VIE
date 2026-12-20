@@ -25,7 +25,7 @@ The switches are disabled if configuration is missing or the platform global mas
 
 ## Tower and label configuration
 
-In `/admin` → **Building configuration**, administration decides whether the building uses towers and what the tower and apartment fields are called (for example **Block** and **Department**; up to 40 characters, letters and spaces only). The change applies to forms, tables, filters, passes, alerts, messages, and exports, and is recorded in the edit log. It does not change stored values in historical records.
+In `/admin` → **Building configuration**, administration decides whether the building uses towers and what the tower and apartment fields are called (for example **Block** and **Department**; up to 40 characters, letters and spaces only). The change applies to forms, tables, filters, passes, alerts, messages, and exports, and is recorded in the edit log. It does not change stored values in historical records. The «Label for tower» and «Label for apartment» fields stack at full width on mobile (up to 560 px) and share two aligned columns from 561 px, with 44 px controls up to 700 px and visible focus.
 
 If the building does not use towers, the field disappears from forms, filters, and validations; a resident is saved with apartment only. Existing records keep their tower and views keep showing it when present. CSV import keeps the `torre` and `apartamento` columns: with towers disabled, `torre` must exist but may be empty. The full guide is in [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md) (Spanish: [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md)).
 
@@ -57,4 +57,5 @@ States and rules for each module are in [Visits](visitas-en), [Packages](paquete
 ## Support and profile
 
 - In `/admin/soporte` you see your community's reports and can retry those left `pendiente` or `error`.
+- The floating button includes **Assistant**, which answers usage questions from the VIE wiki and points to `/soporte` when the question is not covered. See [Support assistant](asistente-de-soporte-en).
 - In `/cuenta` (**My profile**) you update your details and contacts, change your password, manage your 2FA, and, only as administration, choose the format of codes generated in the building: **barcode** (default) or **QR**. The choice is stored on the building and applies to all visit passes and claims in the building, including those created, reissued, shared, or downloaded by residents, guards, and administration; other roles see the current format without a control. See [Visits](visitas-en) and [Packages](paquetes-en).

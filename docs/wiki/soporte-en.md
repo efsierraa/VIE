@@ -56,6 +56,10 @@ An attachment release failure does not prevent creating the issue: the issue is 
 
 Administration reviews the community's reports in `/admin/soporte` and retries those that are `pendiente` or `error`. If a report is already `enviado`, retry returns its current state without creating another issue; attachments already published are not uploaded again.
 
+## Support assistant
+
+The app's floating button includes **Assistant**, a dialog for usage questions that answers from the VIE wiki as its only source and cites the pages used. If the wiki does not cover the question, the assistant is disabled or out of quota, or the model or wiki fails, the **Continue in Support** link opens this form with a draft of the question, last answer or notice, references, attached photos if they fit, and the language. Nothing is published automatically: review the text, attach anything missing, and check the consent box before sending; the draft is cleared after a successful submission. The assistant only guides: it does not report errors or access resident, visit, or package data. Details in [Support assistant](asistente-de-soporte-en).
+
 ## Publication configuration
 
 Publication requires `VIE_GITHUB_TOKEN` in the app environment, with **Issues: Read and write** and **Contents: Read and write** permissions on `efsierraa/VIE` (or `repo` in a classic token). The repository is configured with `VIE_GITHUB_REPO` (default `efsierraa/VIE`). The token is read on each call and is never written to logs or the error field.

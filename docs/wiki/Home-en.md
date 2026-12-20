@@ -24,12 +24,17 @@ To install, develop, deploy, back up, or audit security, see the [repository REA
 | **Pool** | Entry and exit for adults, children, and guests, with a mandatory companion. | [Pool](piscina-en) |
 | **Accounts and invitations** | Account creation, 72-hour invitations, passwords, 2FA, and role permissions. | [Accounts](cuentas-en) |
 | **Support** | Reports with screenshots or video that are published as GitHub issues. | [Support](soporte-en) |
+| **Support assistant** | Usage questions answered only from the wiki, with voice, optional photos, references, a daily limit, and a Support draft. | [Support assistant](asistente-de-soporte-en) |
 | **Identity documents** | National ID card, foreigner ID card, and passport by code or photo. | [Identity documents](documentos-de-identidad-en) |
 
 ## Usage limits and common messages
 
 - `429` with `Retry-After`: the app received too many requests from your connection in a short time, or you exceeded the allowed attempts on a protected route (for example, the 2FA code). Wait the seconds indicated in `Retry-After` and try again; do not keep sending requests.
 - `413`: the submission exceeds the maximum allowed size. If it happens when sending a support report, check that attachments do not exceed 25 MB in total.
+
+## Interface language
+
+The header includes a selector with flags (Colombia for Spanish, United Kingdom for English) and the **ES** and **EN** codes. Spanish is neutral Latin American Spanish (LATAM), not from Spain. Choosing an option reloads the screen in that language without changing the route, and the preference is stored in this browser for one year; Spanish is the default. The selector works with a keyboard and screen reader, and the active language is highlighted.
 
 ## What is published here
 

@@ -1,0 +1,213 @@
+{
+  "escenario": "Diálogo Asistente abierto desde /guarda con respuesta simulada de la wiki (piscina), foto adjunta y handoff a /soporte",
+  "modelo": "servidor HTTP local compatible OpenAI (sin red); no es OpenCode Go real",
+  "anchos_px": [
+    390,
+    610,
+    1100
+  ],
+  "peticiones_modelo_redactadas": [
+    {
+      "ruta": "/v1/chat/completions",
+      "modelo": "deepseek-v4.1-flash",
+      "sesion": "vie-asistente-<redacted>",
+      "autorizacion": "Bearer <redacted>"
+    }
+  ],
+  "resultados": [
+    {
+      "ancho_px": 390,
+      "captura": "asistente-dialogo-390.png",
+      "metricas": {
+        "ventana": {
+          "ancho": 390,
+          "alto": 844
+        },
+        "dialogo": {
+          "ancho": 358,
+          "alto": 640,
+          "abierto": true
+        },
+        "desborde_horizontal": 0,
+        "tamano_fuente_campo": "16px",
+        "mensajes": {
+          "desborde_vertical": "auto",
+          "alto_desplazable": 224,
+          "alto_visible": 154
+        },
+        "objetivos_tactiles": [
+          {
+            "selector": "#asistente-cerrar-x",
+            "ancho": 44,
+            "alto": 44
+          },
+          {
+            "selector": "#asistente-enviar",
+            "ancho": 74.1,
+            "alto": 44
+          },
+          {
+            "selector": "#asistente-voz",
+            "ancho": 146.6,
+            "alto": 44
+          },
+          {
+            "selector": "label[for=\"asistente-fotos\"]",
+            "ancho": 125.4,
+            "alto": 44
+          },
+          {
+            "selector": "#asistente-cerrar",
+            "ancho": 82.5,
+            "alto": 44
+          },
+          {
+            "selector": ".dialogo-asistente-enlaces a",
+            "ancho": 162.8,
+            "alto": 44
+          }
+        ],
+        "referencias": 1,
+        "texto_asistente": "Los niños siempre entran y salen con un adulto; la salida se registra en grupo desde /piscina.",
+        "controles": {
+          "voz_visible": true,
+          "fotos_visible": true,
+          "aviso_fotos_visible": true,
+          "fotos_enviadas_aviso": true
+        }
+      }
+    },
+    {
+      "ancho_px": 610,
+      "captura": "asistente-dialogo-610.png",
+      "metricas": {
+        "ventana": {
+          "ancho": 610,
+          "alto": 800
+        },
+        "dialogo": {
+          "ancho": 544,
+          "alto": 640,
+          "abierto": true
+        },
+        "desborde_horizontal": 0,
+        "tamano_fuente_campo": "16px",
+        "mensajes": {
+          "desborde_vertical": "auto",
+          "alto_desplazable": 189,
+          "alto_visible": 189
+        },
+        "objetivos_tactiles": [
+          {
+            "selector": "#asistente-cerrar-x",
+            "ancho": 44,
+            "alto": 44
+          },
+          {
+            "selector": "#asistente-enviar",
+            "ancho": 80.5,
+            "alto": 44
+          },
+          {
+            "selector": "#asistente-voz",
+            "ancho": 146.6,
+            "alto": 44
+          },
+          {
+            "selector": "label[for=\"asistente-fotos\"]",
+            "ancho": 125.4,
+            "alto": 44
+          },
+          {
+            "selector": "#asistente-cerrar",
+            "ancho": 82.5,
+            "alto": 44
+          },
+          {
+            "selector": ".dialogo-asistente-enlaces a",
+            "ancho": 162.8,
+            "alto": 44
+          }
+        ],
+        "referencias": 1,
+        "texto_asistente": "Los niños siempre entran y salen con un adulto; la salida se registra en grupo desde /piscina.",
+        "controles": {
+          "voz_visible": true,
+          "fotos_visible": true,
+          "aviso_fotos_visible": true,
+          "fotos_enviadas_aviso": true
+        }
+      }
+    },
+    {
+      "ancho_px": 1100,
+      "captura": "asistente-dialogo-1100.png",
+      "metricas": {
+        "ventana": {
+          "ancho": 1100,
+          "alto": 900
+        },
+        "dialogo": {
+          "ancho": 544,
+          "alto": 640,
+          "abierto": true
+        },
+        "desborde_horizontal": 0,
+        "tamano_fuente_campo": "16px",
+        "mensajes": {
+          "desborde_vertical": "auto",
+          "alto_desplazable": 189,
+          "alto_visible": 189
+        },
+        "objetivos_tactiles": [
+          {
+            "selector": "#asistente-cerrar-x",
+            "ancho": 44,
+            "alto": 44
+          },
+          {
+            "selector": "#asistente-enviar",
+            "ancho": 80.5,
+            "alto": 44
+          },
+          {
+            "selector": "#asistente-voz",
+            "ancho": 146.6,
+            "alto": 44
+          },
+          {
+            "selector": "label[for=\"asistente-fotos\"]",
+            "ancho": 125.4,
+            "alto": 44
+          },
+          {
+            "selector": "#asistente-cerrar",
+            "ancho": 82.5,
+            "alto": 44
+          },
+          {
+            "selector": ".dialogo-asistente-enlaces a",
+            "ancho": 162.8,
+            "alto": 44
+          }
+        ],
+        "referencias": 1,
+        "texto_asistente": "Los niños siempre entran y salen con un adulto; la salida se registra en grupo desde /piscina.",
+        "controles": {
+          "voz_visible": true,
+          "fotos_visible": true,
+          "aviso_fotos_visible": true,
+          "fotos_enviadas_aviso": true
+        }
+      }
+    }
+  ],
+  "handoff": {
+    "ruta": "/soporte",
+    "titulo": "Asistente: ¿Puede un niño entrar solo a la piscina?",
+    "descripcion": "Pregunta: ¿Puede un niño entrar solo a la piscina?\nRespuesta o aviso del asistente: Los niños siempre entran y salen con un adulto; la salida se registra en grupo desde /piscina.\nReferencias citadas: Piscina (https://github.com/efsierraa/VIE/wiki/piscina)\nFotos adjuntas: 1\nIdioma: Español",
+    "adjuntos": 1,
+    "aviso_visible": true,
+    "consentimiento_marcado": false
+  }
+}

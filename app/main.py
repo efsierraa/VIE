@@ -687,6 +687,8 @@ def _migrar_multiconjunto() -> None:
 def _ensure_schema():
     """Crea tablas y columnas nuevas sin borrar datos existentes."""
     Base.metadata.create_all(engine)
+    # Tablas nuevas del asistente de soporte (#212): `create_all` las crea en
+    # SQLite y PostgreSQL si faltan; no alteran tablas existentes ni datos.
     _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido

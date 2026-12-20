@@ -24,6 +24,7 @@ REQUIRED_PAGES = {
     "piscina.md",
     "cuentas.md",
     "soporte.md",
+    "asistente-de-soporte.md",
     "documentos-de-identidad.md",
 }
 
@@ -38,6 +39,7 @@ PAGINAS_USUARIO = {
     "piscina",
     "cuentas",
     "soporte",
+    "asistente-de-soporte",
     "documentos-de-identidad",
 }
 

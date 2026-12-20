@@ -24,12 +24,17 @@ Para instalar, desarrollar, desplegar, respaldar o auditar seguridad, consulta e
 | **Piscina** | Entradas y salidas de adultos, niños e invitados, con acompañante obligatorio. | [Piscina](piscina) |
 | **Cuentas e invitaciones** | Alta de cuentas, invitaciones de 72 horas, contraseñas, 2FA y permisos por rol. | [Cuentas](cuentas) |
 | **Soporte** | Reportes con capturas o video que se publican como issues de GitHub. | [Soporte](soporte) |
+| **Asistente de soporte** | Preguntas de uso respondidas solo con la wiki, con voz, fotos opcionales, referencias, límite diario y borrador para Soporte. | [Asistente de soporte](asistente-de-soporte) |
 | **Documentos de identidad** | Cédula de ciudadanía, cédula de extranjería y pasaporte por código o foto. | [Documentos de identidad](documentos-de-identidad) |
 
 ## Límites de uso y mensajes frecuentes
 
 - `429` con `Retry-After`: la app recibió demasiadas solicitudes en poco tiempo desde tu conexión o superaste los intentos permitidos en una ruta protegida (por ejemplo, el código 2FA). Espera los segundos que indica `Retry-After` y vuelve a intentar; no sigas enviando solicitudes.
 - `413`: el envío supera el tamaño máximo permitido. Si ocurre al enviar un reporte de soporte, revisa que los adjuntos no superen 25 MB en total.
+
+## Idioma de la interfaz
+
+La cabecera incluye un selector con banderas (Colombia para español, Reino Unido para inglés) y las siglas **ES** y **EN**. El español es neutral de Latinoamérica (LATAM), no de España. Al elegir una opción, la pantalla se recarga en el idioma elegido sin cambiar de ruta y la preferencia queda guardada en este navegador durante un año; el español es el idioma por defecto. El selector funciona con teclado y lector de pantalla, y el idioma activo queda resaltado.
 
 ## Qué se publica aquí
 

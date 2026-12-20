@@ -1,0 +1,1797 @@
+{
+  "antes": {
+    "es-390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "idioma": "es",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "bodyScrollWidth": 375,
+      "desbordePagina": false,
+      "row": {
+        "display": "flex",
+        "gridTemplateColumns": "none",
+        "gap": "9.6px",
+        "alignItems": "center",
+        "rect": {
+          "x": 33,
+          "y": 942.6,
+          "width": 309,
+          "height": 101.6,
+          "top": 942.6,
+          "bottom": 1044.1,
+          "left": 33,
+          "right": 342,
+          "marginTop": "0px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "0px",
+          "border": "0px none rgb(38, 50, 56)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "center",
+          "overflowX": "visible"
+        }
+      },
+      "torre": {
+        "label": {
+          "x": 33,
+          "y": 952.6,
+          "width": 149.7,
+          "height": 70.4,
+          "top": 952.6,
+          "bottom": 1023,
+          "left": 33,
+          "right": 182.7,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Etiqueta para torre",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 33,
+            "y": 952.6,
+            "width": 118.9,
+            "height": 20,
+            "top": 952.6,
+            "bottom": 972.6
+          }
+        ],
+        "input": {
+          "x": 33,
+          "y": 979,
+          "width": 149.7,
+          "height": 44,
+          "top": 979,
+          "bottom": 1023,
+          "left": 33,
+          "right": 182.7,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "apartamento": {
+        "label": {
+          "x": 192.3,
+          "y": 942.6,
+          "width": 149.7,
+          "height": 90.4,
+          "top": 942.6,
+          "bottom": 1033,
+          "left": 192.3,
+          "right": 342,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Etiqueta para apartamento",
+        "lineas": 2,
+        "rectsTexto": [
+          {
+            "x": 192.3,
+            "y": 942.6,
+            "width": 84.1,
+            "height": 20,
+            "top": 942.6,
+            "bottom": 962.6
+          },
+          {
+            "x": 192.3,
+            "y": 962.6,
+            "width": 81.7,
+            "height": 20,
+            "top": 962.6,
+            "bottom": 982.6
+          }
+        ],
+        "input": {
+          "x": 192.3,
+          "y": 989,
+          "width": 149.7,
+          "height": 44,
+          "top": 989,
+          "bottom": 1033,
+          "left": 192.3,
+          "right": 342,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "alineacion": {
+        "inputTopDiff": -10,
+        "inputBottomDiff": -10,
+        "inputHeightDiff": 0,
+        "inputWidthDiff": 0,
+        "labelBottomGapTorre": 6.4,
+        "labelBottomGapApto": 6.4
+      }
+    },
+    "es-610": {
+      "viewport": {
+        "width": 610,
+        "height": 900
+      },
+      "idioma": "es",
+      "scrollWidth": 595,
+      "clientWidth": 595,
+      "bodyScrollWidth": 595,
+      "desbordePagina": false,
+      "row": {
+        "display": "flex",
+        "gridTemplateColumns": "none",
+        "gap": "9.6px",
+        "alignItems": "center",
+        "rect": {
+          "x": 33,
+          "y": 755,
+          "width": 529,
+          "height": 81.6,
+          "top": 755,
+          "bottom": 836.6,
+          "left": 33,
+          "right": 562,
+          "marginTop": "0px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "0px",
+          "border": "0px none rgb(38, 50, 56)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "center",
+          "overflowX": "visible"
+        }
+      },
+      "torre": {
+        "label": {
+          "x": 33,
+          "y": 755,
+          "width": 259.7,
+          "height": 70.4,
+          "top": 755,
+          "bottom": 825.4,
+          "left": 33,
+          "right": 292.7,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Etiqueta para torre",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 33,
+            "y": 755,
+            "width": 118.9,
+            "height": 20,
+            "top": 755,
+            "bottom": 775
+          }
+        ],
+        "input": {
+          "x": 33,
+          "y": 781.4,
+          "width": 259.7,
+          "height": 44,
+          "top": 781.4,
+          "bottom": 825.4,
+          "left": 33,
+          "right": 292.7,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "apartamento": {
+        "label": {
+          "x": 302.3,
+          "y": 755,
+          "width": 259.7,
+          "height": 70.4,
+          "top": 755,
+          "bottom": 825.4,
+          "left": 302.3,
+          "right": 562,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Etiqueta para apartamento",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 302.3,
+            "y": 755,
+            "width": 169.8,
+            "height": 20,
+            "top": 755,
+            "bottom": 775
+          }
+        ],
+        "input": {
+          "x": 302.3,
+          "y": 781.4,
+          "width": 259.7,
+          "height": 44,
+          "top": 781.4,
+          "bottom": 825.4,
+          "left": 302.3,
+          "right": 562,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "alineacion": {
+        "inputTopDiff": 0,
+        "inputBottomDiff": 0,
+        "inputHeightDiff": 0,
+        "inputWidthDiff": 0,
+        "labelBottomGapTorre": 6.4,
+        "labelBottomGapApto": 6.4
+      }
+    },
+    "es-1100": {
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "idioma": "es",
+      "scrollWidth": 1085,
+      "clientWidth": 1085,
+      "bodyScrollWidth": 1085,
+      "desbordePagina": false,
+      "row": {
+        "display": "flex",
+        "gridTemplateColumns": "none",
+        "gap": "9.6px",
+        "alignItems": "center",
+        "rect": {
+          "x": 195.5,
+          "y": 610,
+          "width": 694,
+          "height": 75.2,
+          "top": 610,
+          "bottom": 685.2,
+          "left": 195.5,
+          "right": 889.5,
+          "marginTop": "0px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "0px",
+          "border": "0px none rgb(38, 50, 56)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "center",
+          "overflowX": "visible"
+        }
+      },
+      "torre": {
+        "label": {
+          "x": 195.5,
+          "y": 610,
+          "width": 342.2,
+          "height": 64,
+          "top": 610,
+          "bottom": 674,
+          "left": 195.5,
+          "right": 537.7,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Etiqueta para torre",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 195.5,
+            "y": 610,
+            "width": 118.9,
+            "height": 20,
+            "top": 610,
+            "bottom": 630
+          }
+        ],
+        "input": {
+          "x": 195.5,
+          "y": 636.4,
+          "width": 342.2,
+          "height": 37.6,
+          "top": 636.4,
+          "bottom": 674,
+          "left": 195.5,
+          "right": 537.7,
+          "marginTop": "6.4px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "apartamento": {
+        "label": {
+          "x": 547.3,
+          "y": 610,
+          "width": 342.2,
+          "height": 64,
+          "top": 610,
+          "bottom": 674,
+          "left": 547.3,
+          "right": 889.5,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Etiqueta para apartamento",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 547.3,
+            "y": 610,
+            "width": 169.8,
+            "height": 20,
+            "top": 610,
+            "bottom": 630
+          }
+        ],
+        "input": {
+          "x": 547.3,
+          "y": 636.4,
+          "width": 342.2,
+          "height": 37.6,
+          "top": 636.4,
+          "bottom": 674,
+          "left": 547.3,
+          "right": 889.5,
+          "marginTop": "6.4px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "alineacion": {
+        "inputTopDiff": 0,
+        "inputBottomDiff": 0,
+        "inputHeightDiff": 0,
+        "inputWidthDiff": 0,
+        "labelBottomGapTorre": 6.4,
+        "labelBottomGapApto": 6.4
+      }
+    },
+    "en-390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "idioma": "en",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "bodyScrollWidth": 375,
+      "desbordePagina": false,
+      "row": {
+        "display": "flex",
+        "gridTemplateColumns": "none",
+        "gap": "9.6px",
+        "alignItems": "center",
+        "rect": {
+          "x": 33,
+          "y": 942.6,
+          "width": 309,
+          "height": 81.6,
+          "top": 942.6,
+          "bottom": 1024.1,
+          "left": 33,
+          "right": 342,
+          "marginTop": "0px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "0px",
+          "border": "0px none rgb(38, 50, 56)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "center",
+          "overflowX": "visible"
+        }
+      },
+      "torre": {
+        "label": {
+          "x": 33,
+          "y": 942.6,
+          "width": 149.7,
+          "height": 70.4,
+          "top": 942.6,
+          "bottom": 1013,
+          "left": 33,
+          "right": 182.7,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Label for tower",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 33,
+            "y": 942.6,
+            "width": 95.7,
+            "height": 20,
+            "top": 942.6,
+            "bottom": 962.6
+          }
+        ],
+        "input": {
+          "x": 33,
+          "y": 969,
+          "width": 149.7,
+          "height": 44,
+          "top": 969,
+          "bottom": 1013,
+          "left": 33,
+          "right": 182.7,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "apartamento": {
+        "label": {
+          "x": 192.3,
+          "y": 942.6,
+          "width": 149.7,
+          "height": 70.4,
+          "top": 942.6,
+          "bottom": 1013,
+          "left": 192.3,
+          "right": 342,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Label for apartment",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 192.3,
+            "y": 942.6,
+            "width": 125.4,
+            "height": 20,
+            "top": 942.6,
+            "bottom": 962.6
+          }
+        ],
+        "input": {
+          "x": 192.3,
+          "y": 969,
+          "width": 149.7,
+          "height": 44,
+          "top": 969,
+          "bottom": 1013,
+          "left": 192.3,
+          "right": 342,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "alineacion": {
+        "inputTopDiff": 0,
+        "inputBottomDiff": 0,
+        "inputHeightDiff": 0,
+        "inputWidthDiff": 0,
+        "labelBottomGapTorre": 6.4,
+        "labelBottomGapApto": 6.4
+      }
+    },
+    "en-610": {
+      "viewport": {
+        "width": 610,
+        "height": 900
+      },
+      "idioma": "en",
+      "scrollWidth": 595,
+      "clientWidth": 595,
+      "bodyScrollWidth": 595,
+      "desbordePagina": false,
+      "row": {
+        "display": "flex",
+        "gridTemplateColumns": "none",
+        "gap": "9.6px",
+        "alignItems": "center",
+        "rect": {
+          "x": 33,
+          "y": 737,
+          "width": 529,
+          "height": 81.6,
+          "top": 737,
+          "bottom": 818.6,
+          "left": 33,
+          "right": 562,
+          "marginTop": "0px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "0px",
+          "border": "0px none rgb(38, 50, 56)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "center",
+          "overflowX": "visible"
+        }
+      },
+      "torre": {
+        "label": {
+          "x": 33,
+          "y": 737,
+          "width": 259.7,
+          "height": 70.4,
+          "top": 737,
+          "bottom": 807.4,
+          "left": 33,
+          "right": 292.7,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Label for tower",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 33,
+            "y": 737,
+            "width": 95.7,
+            "height": 20,
+            "top": 737,
+            "bottom": 757
+          }
+        ],
+        "input": {
+          "x": 33,
+          "y": 763.4,
+          "width": 259.7,
+          "height": 44,
+          "top": 763.4,
+          "bottom": 807.4,
+          "left": 33,
+          "right": 292.7,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "apartamento": {
+        "label": {
+          "x": 302.3,
+          "y": 737,
+          "width": 259.7,
+          "height": 70.4,
+          "top": 737,
+          "bottom": 807.4,
+          "left": 302.3,
+          "right": 562,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Label for apartment",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 302.3,
+            "y": 737,
+            "width": 125.4,
+            "height": 20,
+            "top": 737,
+            "bottom": 757
+          }
+        ],
+        "input": {
+          "x": 302.3,
+          "y": 763.4,
+          "width": 259.7,
+          "height": 44,
+          "top": 763.4,
+          "bottom": 807.4,
+          "left": 302.3,
+          "right": 562,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "alineacion": {
+        "inputTopDiff": 0,
+        "inputBottomDiff": 0,
+        "inputHeightDiff": 0,
+        "inputWidthDiff": 0,
+        "labelBottomGapTorre": 6.4,
+        "labelBottomGapApto": 6.4
+      }
+    },
+    "en-1100": {
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "idioma": "en",
+      "scrollWidth": 1085,
+      "clientWidth": 1085,
+      "bodyScrollWidth": 1085,
+      "desbordePagina": false,
+      "row": {
+        "display": "flex",
+        "gridTemplateColumns": "none",
+        "gap": "9.6px",
+        "alignItems": "center",
+        "rect": {
+          "x": 195.5,
+          "y": 610,
+          "width": 694,
+          "height": 75.2,
+          "top": 610,
+          "bottom": 685.2,
+          "left": 195.5,
+          "right": 889.5,
+          "marginTop": "0px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "0px",
+          "border": "0px none rgb(38, 50, 56)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "center",
+          "overflowX": "visible"
+        }
+      },
+      "torre": {
+        "label": {
+          "x": 195.5,
+          "y": 610,
+          "width": 342.2,
+          "height": 64,
+          "top": 610,
+          "bottom": 674,
+          "left": 195.5,
+          "right": 537.7,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Label for tower",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 195.5,
+            "y": 610,
+            "width": 95.7,
+            "height": 20,
+            "top": 610,
+            "bottom": 630
+          }
+        ],
+        "input": {
+          "x": 195.5,
+          "y": 636.4,
+          "width": 342.2,
+          "height": 37.6,
+          "top": 636.4,
+          "bottom": 674,
+          "left": 195.5,
+          "right": 537.7,
+          "marginTop": "6.4px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "apartamento": {
+        "label": {
+          "x": 547.3,
+          "y": 610,
+          "width": 342.2,
+          "height": 64,
+          "top": 610,
+          "bottom": 674,
+          "left": 547.3,
+          "right": 889.5,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Label for apartment",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 547.3,
+            "y": 610,
+            "width": 125.4,
+            "height": 20,
+            "top": 610,
+            "bottom": 630
+          }
+        ],
+        "input": {
+          "x": 547.3,
+          "y": 636.4,
+          "width": 342.2,
+          "height": 37.6,
+          "top": 636.4,
+          "bottom": 674,
+          "left": 547.3,
+          "right": 889.5,
+          "marginTop": "6.4px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "alineacion": {
+        "inputTopDiff": 0,
+        "inputBottomDiff": 0,
+        "inputHeightDiff": 0,
+        "inputWidthDiff": 0,
+        "labelBottomGapTorre": 6.4,
+        "labelBottomGapApto": 6.4
+      }
+    }
+  },
+  "despues": {
+    "es-390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "idioma": "es",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "bodyScrollWidth": 375,
+      "desbordePagina": false,
+      "row": {
+        "display": "grid",
+        "gridTemplateColumns": "309px",
+        "gap": "12.8px",
+        "alignItems": "end",
+        "rect": {
+          "x": 33,
+          "y": 942.6,
+          "width": 309,
+          "height": 153.6,
+          "top": 942.6,
+          "bottom": 1096.1,
+          "left": 33,
+          "right": 342,
+          "marginTop": "0px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "0px",
+          "border": "0px none rgb(38, 50, 56)",
+          "display": "grid",
+          "gridTemplateColumns": "309px",
+          "alignItems": "end",
+          "overflowX": "visible"
+        }
+      },
+      "torre": {
+        "label": {
+          "x": 33,
+          "y": 942.6,
+          "width": 309,
+          "height": 70.4,
+          "top": 942.6,
+          "bottom": 1013,
+          "left": 33,
+          "right": 342,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Etiqueta para torre",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 33,
+            "y": 942.6,
+            "width": 118.9,
+            "height": 20,
+            "top": 942.6,
+            "bottom": 962.6
+          }
+        ],
+        "input": {
+          "x": 33,
+          "y": 969,
+          "width": 309,
+          "height": 44,
+          "top": 969,
+          "bottom": 1013,
+          "left": 33,
+          "right": 342,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "apartamento": {
+        "label": {
+          "x": 33,
+          "y": 1025.8,
+          "width": 309,
+          "height": 70.4,
+          "top": 1025.8,
+          "bottom": 1096.1,
+          "left": 33,
+          "right": 342,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Etiqueta para apartamento",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 33,
+            "y": 1025.8,
+            "width": 169.8,
+            "height": 20,
+            "top": 1025.8,
+            "bottom": 1045.8
+          }
+        ],
+        "input": {
+          "x": 33,
+          "y": 1052.1,
+          "width": 309,
+          "height": 44,
+          "top": 1052.1,
+          "bottom": 1096.1,
+          "left": 33,
+          "right": 342,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "alineacion": {
+        "inputTopDiff": -83.2,
+        "inputBottomDiff": -83.2,
+        "inputHeightDiff": 0,
+        "inputWidthDiff": 0,
+        "labelBottomGapTorre": 6.4,
+        "labelBottomGapApto": 6.3
+      }
+    },
+    "es-610": {
+      "viewport": {
+        "width": 610,
+        "height": 900
+      },
+      "idioma": "es",
+      "scrollWidth": 595,
+      "clientWidth": 595,
+      "bodyScrollWidth": 595,
+      "desbordePagina": false,
+      "row": {
+        "display": "grid",
+        "gridTemplateColumns": "259.703px 259.703px",
+        "gap": "9.6px",
+        "alignItems": "end",
+        "rect": {
+          "x": 33,
+          "y": 755,
+          "width": 529,
+          "height": 70.4,
+          "top": 755,
+          "bottom": 825.4,
+          "left": 33,
+          "right": 562,
+          "marginTop": "0px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "0px",
+          "border": "0px none rgb(38, 50, 56)",
+          "display": "grid",
+          "gridTemplateColumns": "259.703px 259.703px",
+          "alignItems": "end",
+          "overflowX": "visible"
+        }
+      },
+      "torre": {
+        "label": {
+          "x": 33,
+          "y": 755,
+          "width": 259.7,
+          "height": 70.4,
+          "top": 755,
+          "bottom": 825.4,
+          "left": 33,
+          "right": 292.7,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Etiqueta para torre",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 33,
+            "y": 755,
+            "width": 118.9,
+            "height": 20,
+            "top": 755,
+            "bottom": 775
+          }
+        ],
+        "input": {
+          "x": 33,
+          "y": 781.4,
+          "width": 259.7,
+          "height": 44,
+          "top": 781.4,
+          "bottom": 825.4,
+          "left": 33,
+          "right": 292.7,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "apartamento": {
+        "label": {
+          "x": 302.3,
+          "y": 755,
+          "width": 259.7,
+          "height": 70.4,
+          "top": 755,
+          "bottom": 825.4,
+          "left": 302.3,
+          "right": 562,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Etiqueta para apartamento",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 302.3,
+            "y": 755,
+            "width": 169.8,
+            "height": 20,
+            "top": 755,
+            "bottom": 775
+          }
+        ],
+        "input": {
+          "x": 302.3,
+          "y": 781.4,
+          "width": 259.7,
+          "height": 44,
+          "top": 781.4,
+          "bottom": 825.4,
+          "left": 302.3,
+          "right": 562,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "alineacion": {
+        "inputTopDiff": 0,
+        "inputBottomDiff": 0,
+        "inputHeightDiff": 0,
+        "inputWidthDiff": 0,
+        "labelBottomGapTorre": 6.4,
+        "labelBottomGapApto": 6.4
+      }
+    },
+    "es-1100": {
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "idioma": "es",
+      "scrollWidth": 1085,
+      "clientWidth": 1085,
+      "bodyScrollWidth": 1085,
+      "desbordePagina": false,
+      "row": {
+        "display": "grid",
+        "gridTemplateColumns": "342.203px 342.203px",
+        "gap": "9.6px",
+        "alignItems": "end",
+        "rect": {
+          "x": 195.5,
+          "y": 610,
+          "width": 694,
+          "height": 64,
+          "top": 610,
+          "bottom": 674,
+          "left": 195.5,
+          "right": 889.5,
+          "marginTop": "0px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "0px",
+          "border": "0px none rgb(38, 50, 56)",
+          "display": "grid",
+          "gridTemplateColumns": "342.203px 342.203px",
+          "alignItems": "end",
+          "overflowX": "visible"
+        }
+      },
+      "torre": {
+        "label": {
+          "x": 195.5,
+          "y": 610,
+          "width": 342.2,
+          "height": 64,
+          "top": 610,
+          "bottom": 674,
+          "left": 195.5,
+          "right": 537.7,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Etiqueta para torre",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 195.5,
+            "y": 610,
+            "width": 118.9,
+            "height": 20,
+            "top": 610,
+            "bottom": 630
+          }
+        ],
+        "input": {
+          "x": 195.5,
+          "y": 636.4,
+          "width": 342.2,
+          "height": 37.6,
+          "top": 636.4,
+          "bottom": 674,
+          "left": 195.5,
+          "right": 537.7,
+          "marginTop": "6.4px",
+          "minHeight": "auto",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "apartamento": {
+        "label": {
+          "x": 547.3,
+          "y": 610,
+          "width": 342.2,
+          "height": 64,
+          "top": 610,
+          "bottom": 674,
+          "left": 547.3,
+          "right": 889.5,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Etiqueta para apartamento",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 547.3,
+            "y": 610,
+            "width": 169.8,
+            "height": 20,
+            "top": 610,
+            "bottom": 630
+          }
+        ],
+        "input": {
+          "x": 547.3,
+          "y": 636.4,
+          "width": 342.2,
+          "height": 37.6,
+          "top": 636.4,
+          "bottom": 674,
+          "left": 547.3,
+          "right": 889.5,
+          "marginTop": "6.4px",
+          "minHeight": "auto",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "alineacion": {
+        "inputTopDiff": 0,
+        "inputBottomDiff": 0,
+        "inputHeightDiff": 0,
+        "inputWidthDiff": 0,
+        "labelBottomGapTorre": 6.4,
+        "labelBottomGapApto": 6.4
+      }
+    },
+    "en-390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "idioma": "en",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "bodyScrollWidth": 375,
+      "desbordePagina": false,
+      "row": {
+        "display": "grid",
+        "gridTemplateColumns": "309px",
+        "gap": "12.8px",
+        "alignItems": "end",
+        "rect": {
+          "x": 33,
+          "y": 942.6,
+          "width": 309,
+          "height": 153.6,
+          "top": 942.6,
+          "bottom": 1096.1,
+          "left": 33,
+          "right": 342,
+          "marginTop": "0px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "0px",
+          "border": "0px none rgb(38, 50, 56)",
+          "display": "grid",
+          "gridTemplateColumns": "309px",
+          "alignItems": "end",
+          "overflowX": "visible"
+        }
+      },
+      "torre": {
+        "label": {
+          "x": 33,
+          "y": 942.6,
+          "width": 309,
+          "height": 70.4,
+          "top": 942.6,
+          "bottom": 1013,
+          "left": 33,
+          "right": 342,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Label for tower",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 33,
+            "y": 942.6,
+            "width": 95.7,
+            "height": 20,
+            "top": 942.6,
+            "bottom": 962.6
+          }
+        ],
+        "input": {
+          "x": 33,
+          "y": 969,
+          "width": 309,
+          "height": 44,
+          "top": 969,
+          "bottom": 1013,
+          "left": 33,
+          "right": 342,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "apartamento": {
+        "label": {
+          "x": 33,
+          "y": 1025.8,
+          "width": 309,
+          "height": 70.4,
+          "top": 1025.8,
+          "bottom": 1096.1,
+          "left": 33,
+          "right": 342,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Label for apartment",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 33,
+            "y": 1025.8,
+            "width": 125.4,
+            "height": 20,
+            "top": 1025.8,
+            "bottom": 1045.8
+          }
+        ],
+        "input": {
+          "x": 33,
+          "y": 1052.1,
+          "width": 309,
+          "height": 44,
+          "top": 1052.1,
+          "bottom": 1096.1,
+          "left": 33,
+          "right": 342,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "alineacion": {
+        "inputTopDiff": -83.2,
+        "inputBottomDiff": -83.2,
+        "inputHeightDiff": 0,
+        "inputWidthDiff": 0,
+        "labelBottomGapTorre": 6.4,
+        "labelBottomGapApto": 6.3
+      }
+    },
+    "en-610": {
+      "viewport": {
+        "width": 610,
+        "height": 900
+      },
+      "idioma": "en",
+      "scrollWidth": 595,
+      "clientWidth": 595,
+      "bodyScrollWidth": 595,
+      "desbordePagina": false,
+      "row": {
+        "display": "grid",
+        "gridTemplateColumns": "259.703px 259.703px",
+        "gap": "9.6px",
+        "alignItems": "end",
+        "rect": {
+          "x": 33,
+          "y": 737,
+          "width": 529,
+          "height": 70.4,
+          "top": 737,
+          "bottom": 807.4,
+          "left": 33,
+          "right": 562,
+          "marginTop": "0px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "0px",
+          "border": "0px none rgb(38, 50, 56)",
+          "display": "grid",
+          "gridTemplateColumns": "259.703px 259.703px",
+          "alignItems": "end",
+          "overflowX": "visible"
+        }
+      },
+      "torre": {
+        "label": {
+          "x": 33,
+          "y": 737,
+          "width": 259.7,
+          "height": 70.4,
+          "top": 737,
+          "bottom": 807.4,
+          "left": 33,
+          "right": 292.7,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Label for tower",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 33,
+            "y": 737,
+            "width": 95.7,
+            "height": 20,
+            "top": 737,
+            "bottom": 757
+          }
+        ],
+        "input": {
+          "x": 33,
+          "y": 763.4,
+          "width": 259.7,
+          "height": 44,
+          "top": 763.4,
+          "bottom": 807.4,
+          "left": 33,
+          "right": 292.7,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "apartamento": {
+        "label": {
+          "x": 302.3,
+          "y": 737,
+          "width": 259.7,
+          "height": 70.4,
+          "top": 737,
+          "bottom": 807.4,
+          "left": 302.3,
+          "right": 562,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Label for apartment",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 302.3,
+            "y": 737,
+            "width": 125.4,
+            "height": 20,
+            "top": 737,
+            "bottom": 757
+          }
+        ],
+        "input": {
+          "x": 302.3,
+          "y": 763.4,
+          "width": 259.7,
+          "height": 44,
+          "top": 763.4,
+          "bottom": 807.4,
+          "left": 302.3,
+          "right": 562,
+          "marginTop": "6.4px",
+          "minHeight": "44px",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "alineacion": {
+        "inputTopDiff": 0,
+        "inputBottomDiff": 0,
+        "inputHeightDiff": 0,
+        "inputWidthDiff": 0,
+        "labelBottomGapTorre": 6.4,
+        "labelBottomGapApto": 6.4
+      }
+    },
+    "en-1100": {
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "idioma": "en",
+      "scrollWidth": 1085,
+      "clientWidth": 1085,
+      "bodyScrollWidth": 1085,
+      "desbordePagina": false,
+      "row": {
+        "display": "grid",
+        "gridTemplateColumns": "342.203px 342.203px",
+        "gap": "9.6px",
+        "alignItems": "end",
+        "rect": {
+          "x": 195.5,
+          "y": 610,
+          "width": 694,
+          "height": 64,
+          "top": 610,
+          "bottom": 674,
+          "left": 195.5,
+          "right": 889.5,
+          "marginTop": "0px",
+          "minHeight": "0px",
+          "fontSize": "16px",
+          "padding": "0px",
+          "border": "0px none rgb(38, 50, 56)",
+          "display": "grid",
+          "gridTemplateColumns": "342.203px 342.203px",
+          "alignItems": "end",
+          "overflowX": "visible"
+        }
+      },
+      "torre": {
+        "label": {
+          "x": 195.5,
+          "y": 610,
+          "width": 342.2,
+          "height": 64,
+          "top": 610,
+          "bottom": 674,
+          "left": 195.5,
+          "right": 537.7,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Label for tower",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 195.5,
+            "y": 610,
+            "width": 95.7,
+            "height": 20,
+            "top": 610,
+            "bottom": 630
+          }
+        ],
+        "input": {
+          "x": 195.5,
+          "y": 636.4,
+          "width": 342.2,
+          "height": 37.6,
+          "top": 636.4,
+          "bottom": 674,
+          "left": 195.5,
+          "right": 537.7,
+          "marginTop": "6.4px",
+          "minHeight": "auto",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "apartamento": {
+        "label": {
+          "x": 547.3,
+          "y": 610,
+          "width": 342.2,
+          "height": 64,
+          "top": 610,
+          "bottom": 674,
+          "left": 547.3,
+          "right": 889.5,
+          "marginTop": "0px",
+          "minHeight": "auto",
+          "fontSize": "14.4px",
+          "padding": "0px",
+          "border": "0px none rgb(95, 106, 109)",
+          "display": "flex",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "visible"
+        },
+        "texto": "Label for apartment",
+        "lineas": 1,
+        "rectsTexto": [
+          {
+            "x": 547.3,
+            "y": 610,
+            "width": 125.4,
+            "height": 20,
+            "top": 610,
+            "bottom": 630
+          }
+        ],
+        "input": {
+          "x": 547.3,
+          "y": 636.4,
+          "width": 342.2,
+          "height": 37.6,
+          "top": 636.4,
+          "bottom": 674,
+          "left": 547.3,
+          "right": 889.5,
+          "marginTop": "6.4px",
+          "minHeight": "auto",
+          "fontSize": "16px",
+          "padding": "8.8px 9.6px",
+          "border": "1px solid rgb(215, 219, 221)",
+          "display": "block",
+          "gridTemplateColumns": "none",
+          "alignItems": "normal",
+          "overflowX": "clip"
+        }
+      },
+      "alineacion": {
+        "inputTopDiff": 0,
+        "inputBottomDiff": 0,
+        "inputHeightDiff": 0,
+        "inputWidthDiff": 0,
+        "labelBottomGapTorre": 6.4,
+        "labelBottomGapApto": 6.4
+      }
+    },
+    "foco-390": {
+      "active": true,
+      "outlineWidth": "2px",
+      "outlineStyle": "solid",
+      "outlineColor": "rgb(46, 125, 50)",
+      "borderColor": "rgb(46, 125, 50)"
+    }
+  }
+}

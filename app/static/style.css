@@ -424,8 +424,116 @@ a.small:hover { background: none; color: var(--verde); }
 button.small.danger { color: var(--error); }
 button.small.danger:hover { background: none; color: #a91e1e; }
 
+/* Selector de idioma: dos opciones segmentadas con bandera local y sigla.
+   El grupo blanco separa el control de la cabecera verde; el idioma activo se
+   distingue por relleno oscuro y anillo interior blanco, no solo por color.
+   Se declaran después de las reglas globales de botones y se prefijan con
+   `.top` y `button.idioma-opcion` para que `button:hover` no sustituya ningún
+   estado; los hover excluyen `:not([aria-current="true"])` y la base inactiva
+   también gana a `button:hover` en táctil, sin bloque hover:none. */
+.top .selector-idioma {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+}
+.top .selector-idioma-grupo {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #fff;
+}
+.top .selector-idioma button.idioma-opcion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 0.35rem;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 0.65rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--verde-oscuro);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .top .selector-idioma button.idioma-opcion:not([aria-current="true"]):hover {
+    background: var(--verde-suave);
+    color: var(--verde-oscuro);
+  }
+}
+.top .selector-idioma button.idioma-opcion[aria-current="true"] {
+  background: var(--verde-oscuro);
+  color: #fff;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.top .selector-idioma button.idioma-opcion:active {
+  background: var(--verde-suave);
+  color: var(--verde-oscuro);
+}
+.top .selector-idioma button.idioma-opcion[aria-current="true"]:active {
+  background: var(--verde);
+  color: #fff;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+/* El foco se dibuja fuera del botón sobre el blanco del grupo, con un halo
+   exterior blanco que lo separa del relleno cuando el botón está activo. */
+.top .selector-idioma button.idioma-opcion:focus-visible,
+.top .selector-idioma button.idioma-opcion:focus-visible:active {
+  outline: 2px solid var(--verde-oscuro);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 1px #fff;
+}
+.top .selector-idioma button.idioma-opcion[aria-current="true"]:focus-visible,
+.top .selector-idioma button.idioma-opcion[aria-current="true"]:focus-visible:active {
+  box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px #fff;
+}
+.top .selector-idioma .bandera-idioma {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 16px;
+  border-radius: 2px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+
 .row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
 .row label { flex: 1 1 140px; min-width: 0; }
+/* Etiquetas de torre y apartamento (issue #245): dos columnas de igual ancho
+   con el borde inferior de los inputs alineado aunque una etiqueta ocupe dos
+   líneas; en móvil se apilan a ancho completo. */
+.campos-etiquetas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+.campos-etiquetas label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  margin-bottom: 0;
+  min-width: 0;
+}
+.campos-etiquetas label input { margin-top: 0.4rem; }
+@media (max-width: 560px) {
+  .campos-etiquetas {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem;
+  }
+}
 /* Botones que continúan un formulario: separados para que no se toquen */
 .row.acciones-bajo-formulario { margin-top: 0.6rem; }
 
@@ -1707,6 +1815,237 @@ dialog.dialogo-verificar::backdrop { background: rgba(0, 0, 0, 0.45); }
 @media (max-width: 480px) {
   .dialogo-verificar .row { flex-direction: column; align-items: stretch; }
   .dialogo-verificar .row button { width: 100%; }
+}
+
+/* Asistente de soporte: diálogo con cabecera fija, mensajes con scroll y
+   compositor fijo al pie, hermano del menú flotante en base.html. */
+dialog.dialogo-asistente {
+  width: min(34rem, calc(100vw - 2rem));
+  max-width: 100%;
+  margin: auto;
+  height: min(40rem, calc(100vh - 2rem));
+  height: min(40rem, calc(100dvh - 2rem));
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid var(--gris-borde);
+  border-radius: 14px;
+  color: inherit;
+  background: var(--superficie);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+dialog.dialogo-asistente[open] { display: flex; flex-direction: column; }
+dialog.dialogo-asistente::backdrop { background: rgba(0, 0, 0, 0.45); }
+.dialogo-asistente-cabecera {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--gris-borde);
+}
+.dialogo-asistente-cabecera h2 { margin: 0; font-size: 1.05rem; }
+.dialogo-asistente .cerrar-tarjeta {
+  position: static;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+}
+.dialogo-asistente-cuerpo {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.75rem 1rem;
+  overflow: hidden;
+}
+.dialogo-asistente-cuerpo .hint { margin: 0; }
+.dialogo-asistente-cuerpo .alert { margin: 0; }
+.dialogo-asistente-mensajes {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-right: 0.2rem;
+}
+.asistente-mensaje {
+  max-width: 92%;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.asistente-mensaje p { margin: 0; }
+.asistente-mensaje-usuario {
+  align-self: flex-end;
+  background: var(--verde-suave);
+  color: var(--verde-oscuro);
+}
+.asistente-mensaje-asistente {
+  align-self: flex-start;
+  background: var(--gris-suave);
+  color: var(--gris-texto);
+}
+.asistente-referencias {
+  margin: 0.45rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.88rem;
+}
+.asistente-referencias li { margin: 0.15rem 0; }
+.asistente-referencias a { color: var(--verde-oscuro); }
+.asistente-sin-cobertura {
+  margin-top: 0.45rem;
+  font-size: 0.88rem;
+}
+.asistente-sin-cobertura a { color: var(--verde-oscuro); font-weight: 600; }
+.dialogo-asistente-pie {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 0.9rem;
+  border-top: 1px solid var(--gris-borde);
+  background: var(--superficie);
+}
+.dialogo-asistente-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0;
+}
+.dialogo-asistente-form label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--gris-texto);
+}
+.dialogo-asistente-voz {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
+}
+.dialogo-asistente-voz button {
+  min-height: 44px;
+}
+.dialogo-asistente-voz .hint {
+  margin: 0;
+  font-size: 0.82rem;
+}
+.dialogo-asistente-fotos {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
+  margin-top: 0.1rem;
+}
+.dialogo-asistente-fotos label.button {
+  margin: 0;
+  min-height: 44px;
+}
+#asistente-fotos:focus-visible + label[for="asistente-fotos"] {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
+}
+.dialogo-asistente-fotos-lista {
+  flex-basis: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.asistente-foto {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 1 1 140px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.25rem;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+  background: var(--superficie);
+}
+.asistente-foto img {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.asistente-foto-nombre {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+.asistente-foto button {
+  flex: none;
+  min-height: 44px;
+}
+.dialogo-asistente-fotos .hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+}
+.dialogo-asistente-envio {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.dialogo-asistente-envio textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 8rem;
+  padding: 0.55rem 0.6rem;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.35;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: inherit;
+  resize: none;
+}
+.dialogo-asistente-envio textarea:focus {
+  outline: 2px solid var(--verde);
+  border-color: var(--verde);
+}
+.dialogo-asistente-envio button[type="submit"] {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+}
+.dialogo-asistente-enlaces {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.dialogo-asistente-enlaces a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.2rem;
+  color: var(--verde-oscuro);
+  font-weight: 600;
+}
+.dialogo-asistente-enlaces .button { min-height: 44px; }
+@media (max-width: 480px) {
+  dialog.dialogo-asistente {
+    width: calc(100vw - 2rem);
+  }
+  .dialogo-asistente-envio button[type="submit"] { padding-left: 0.9rem; padding-right: 0.9rem; }
 }
 
 /* Tablas de paquetes: acciones fijas en escritorio y tarjetas en móvil. */

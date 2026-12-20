@@ -45,6 +45,7 @@ The app covers two main flows — **people** (QR visits and pool) and **packages
 | **Admin · History** | Filter entries, packages, and pool by type, date, status, text, or tower; export to Excel; assign packages even after delivery; control edits (what changed, who, and when); and reissue the QR for `pendiente` or `dentro` visits and `en_porteria` packages, with WhatsApp delivery and download from a single card |
 | **Pool** | Record entries and exits for adults, children, and guests |
 | **Support** | Send reports with attachments that become GitHub issues |
+| **Support assistant** | Answer usage questions only from the wiki, with voice, optional photos, references, a daily limit, and a Support draft |
 
 On mobile, pages are organized with a bottom navigation bar.
 
@@ -54,7 +55,7 @@ The usage and operation guide for guards, administration, residents, and securit
 
 ## Languages
 
-The interface is available in Spanish and English. The selector is in the header; the preference is stored in the `vie_idioma` cookie for one year and Spanish is the default. The app declares the active language in `<html lang="...">`, translates templates, JavaScript messages, visible API errors, and export labels, and reads texts from `app/i18n/es.json` and `app/i18n/en.json`.
+The interface is available in neutral Latin American Spanish (LATAM) and English. The header shows a selector with flags (Colombia for Spanish, not Spain, and the United Kingdom for English) and the ES and EN codes that switches the language without leaving the current screen and works without JavaScript; the preference is stored in the `vie_idioma` cookie for one year and Spanish is the default. The app declares the active language in `<html lang="...">`, translates templates, JavaScript messages, visible API errors, and export labels, and reads texts from `app/i18n/es.json` and `app/i18n/en.json`.
 
 Every interface change updates both catalogs in the same PR; `tests/test_idiomas.py` fails if a key is missing in one language. User documentation is also maintained in both languages: this English README, the English wiki pages (`*-en.md`), and the user guides under `docs/` use Spanish and English counterparts with language links. The architecture, scope, and steps to add texts or languages are in [docs/idiomas.md](docs/idiomas.md).
 
@@ -145,6 +146,14 @@ Any authenticated account opens `/soporte` and sends a report of type **error**,
 The issue and its attachments are **public**: the form requires a consent checkbox and the description is published with `@` mentions neutralized. Attachments are stored outside `app/static`, with a random name, and downloading them requires an administration session for the same community.
 
 Without `VIE_GITHUB_TOKEN`, the report remains **pending**; if creating the issue fails it becomes **error**. In both cases it is kept, administration sees it in `/admin/soporte`, and retry is possible. A release or asset failure does not prevent the issue: it is created anyway with a note in the body. Complete guide, token permissions, and diagnostics in [docs/soporte-en.md](docs/soporte-en.md).
+
+### Support assistant
+
+The floating button includes **Assistant**, a dialog that answers usage questions with the VIE wiki as its only source and links the pages supporting each answer. If the wiki does not cover the question, it points to `/soporte`. It answers in the active interface language and prefers the wiki's `*-en.md` pages when the interface is in English. It does not access private resident, visit, package, or account data, and it performs no actions in the app.
+
+It includes **Dictate question** (Web Speech API when the browser allows it; text stays editable and no audio is sent or stored), up to **3 JPEG/PNG/WebP photos of 2 MB each** (6 MB total) with preview and remove, and the **Continue in Support** link that opens `/soporte` with a `sessionStorage` draft of the question, last answer or notice, references, photos if they fit, and language. Nothing is published automatically: the form requires consent and the draft is cleared on submit. Photos are sent to the model only with `VIE_AGENTE_VISION=1`; otherwise a notice is shown and they are kept for the handoff.
+
+It uses OpenCode Go (`deepseek-v4.1-flash` by default) through `VIE_AGENTE_API_KEY`; without that key it responds unavailable and the platform panel shows it. Superadministration enables or disables it and sets a **global** daily request limit (UTC date; `0` or empty = no limit) from `/plataforma → Support assistant`. The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte.md](docs/asistente-soporte.md). The user page is in the wiki: [Support assistant](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-en).
 
 ### Invitations and automatic reminders
 
@@ -279,6 +288,15 @@ Open `http://127.0.0.1:8000`.
 | `VIE_GITHUB_TOKEN` | Token for publishing support reports; without it they stay pending | empty |
 | `VIE_GITHUB_REPO` | Repository where support issues are created | `efsierraa/VIE` |
 | `VIE_FEEDBACK_DIR` | Local attachments folder, outside `app/static` | `data/feedback` |
+| `VIE_AGENTE_API_KEY` | Model API key for the support assistant; without it the assistant responds unavailable | empty |
+| `VIE_AGENTE_MODELO` | Assistant model | `deepseek-v4.1-flash` |
+| `VIE_AGENTE_URL` | OpenAI-compatible provider base URL | `https://opencode.ai/inference/go/openai/v1` |
+| `VIE_AGENTE_VISION` | `1` only if the configured model accepts images; photos go to a vision model and otherwise stay for the Support draft | `0` |
+| `VIE_WIKI_DIR` | Injectable local wiki directory (tests/local operation) | empty |
+| `VIE_WIKI_REMOTE` | Git repository of the wiki the assistant reads | `https://github.com/efsierraa/VIE.wiki.git` |
+| `VIE_WIKI_BRANCH` | Wiki branch | `master` |
+| `VIE_WIKI_ALLOW_LOCAL` | Tests/development only: `1` allows `file://`/`http://` remotes and local paths outside production | `0` |
+| `VIE_WIKI_CACHE_DIR` | Cache directory for the wiki clone | system temp |
 
 Messaging is configured from `/plataforma → Message integrations`. The `VIE_SMTP_*` and `VIE_WHATSAPP_*` variables are only imported once at startup if the database does not yet have credentials; the complete guide is in [docs/integraciones.md](docs/integraciones.md). On Render free plans, SMTP ports `25`, `465`, and `587` are blocked.
 

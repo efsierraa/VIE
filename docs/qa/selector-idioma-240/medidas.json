@@ -1,0 +1,595 @@
+{
+  "metadata": {
+    "date": "2026-12-20",
+    "commit": "32d1c18",
+    "branch": "efsierraa/selector-idioma-240",
+    "browser": "Chrome/159.0.8154.113",
+    "tool": "Chrome DevTools Protocol (headless)",
+    "page": "GET /login"
+  },
+  "windows": {
+    "390x844": {
+      "es": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "scroll_width": 390,
+        "horizontal_overflow": false,
+        "language": "es",
+        "form": {
+          "action": "/idioma",
+          "method": "post"
+        },
+        "group": {
+          "x": 12.8,
+          "y": 58.4,
+          "width": 146.9,
+          "height": 52,
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(255, 255, 255)",
+          "weight": "400",
+          "cursor": "auto"
+        },
+        "buttons": [
+          {
+            "value": "es",
+            "aria_label": "Español (Latinoamérica)",
+            "aria_current": "true",
+            "abbreviation": "ES",
+            "x": 16.8,
+            "y": 62.4,
+            "width": 65.9,
+            "height": 44,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(27, 94, 32)",
+            "weight": "600",
+            "cursor": "pointer"
+          },
+          {
+            "value": "en",
+            "aria_label": "English",
+            "aria_current": null,
+            "abbreviation": "EN",
+            "x": 86.7,
+            "y": 62.4,
+            "width": 68.9,
+            "height": 44,
+            "color": "rgb(27, 94, 32)",
+            "background": "rgba(0, 0, 0, 0)",
+            "weight": "600",
+            "cursor": "pointer"
+          }
+        ],
+        "flags": [
+          {
+            "src": "/static/bandera-co.svg",
+            "alt": "",
+            "aria_hidden": "true",
+            "natural_size": "225x150",
+            "x": 27.2,
+            "y": 76.4,
+            "width": 24,
+            "height": 16
+          },
+          {
+            "src": "/static/bandera-gb.svg",
+            "alt": "",
+            "aria_hidden": "true",
+            "natural_size": "225x150",
+            "x": 97.1,
+            "y": 76.4,
+            "width": 24,
+            "height": 16
+          }
+        ],
+        "inactive_hover": {
+          "button": "en",
+          "background": "rgb(232, 245, 233)",
+          "color": "rgb(27, 94, 32)"
+        }
+      },
+      "en": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "scroll_width": 390,
+        "horizontal_overflow": false,
+        "language": "en",
+        "form": {
+          "action": "/idioma",
+          "method": "post"
+        },
+        "group": {
+          "x": 12.8,
+          "y": 58.4,
+          "width": 146.9,
+          "height": 52,
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(255, 255, 255)",
+          "weight": "400",
+          "cursor": "auto"
+        },
+        "buttons": [
+          {
+            "value": "es",
+            "aria_label": "Spanish (Latin America)",
+            "aria_current": null,
+            "abbreviation": "ES",
+            "x": 16.8,
+            "y": 62.4,
+            "width": 65.9,
+            "height": 44,
+            "color": "rgb(27, 94, 32)",
+            "background": "rgba(0, 0, 0, 0)",
+            "weight": "600",
+            "cursor": "pointer"
+          },
+          {
+            "value": "en",
+            "aria_label": "English",
+            "aria_current": "true",
+            "abbreviation": "EN",
+            "x": 86.7,
+            "y": 62.4,
+            "width": 68.9,
+            "height": 44,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(27, 94, 32)",
+            "weight": "600",
+            "cursor": "pointer"
+          }
+        ],
+        "flags": [
+          {
+            "src": "/static/bandera-co.svg",
+            "alt": "",
+            "aria_hidden": "true",
+            "natural_size": "225x150",
+            "x": 27.2,
+            "y": 76.4,
+            "width": 24,
+            "height": 16
+          },
+          {
+            "src": "/static/bandera-gb.svg",
+            "alt": "",
+            "aria_hidden": "true",
+            "natural_size": "225x150",
+            "x": 97.1,
+            "y": 76.4,
+            "width": 24,
+            "height": 16
+          }
+        ]
+      }
+    },
+    "610x844": {
+      "es": {
+        "viewport": {
+          "width": 610,
+          "height": 844
+        },
+        "scroll_width": 610,
+        "horizontal_overflow": false,
+        "language": "es",
+        "form": {
+          "action": "/idioma",
+          "method": "post"
+        },
+        "group": {
+          "x": 12.8,
+          "y": 58.4,
+          "width": 146.9,
+          "height": 52,
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(255, 255, 255)",
+          "weight": "400",
+          "cursor": "auto"
+        },
+        "buttons": [
+          {
+            "value": "es",
+            "aria_label": "Español (Latinoamérica)",
+            "aria_current": "true",
+            "abbreviation": "ES",
+            "x": 16.8,
+            "y": 62.4,
+            "width": 65.9,
+            "height": 44,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(27, 94, 32)",
+            "weight": "600",
+            "cursor": "pointer"
+          },
+          {
+            "value": "en",
+            "aria_label": "English",
+            "aria_current": null,
+            "abbreviation": "EN",
+            "x": 86.7,
+            "y": 62.4,
+            "width": 68.9,
+            "height": 44,
+            "color": "rgb(27, 94, 32)",
+            "background": "rgba(0, 0, 0, 0)",
+            "weight": "600",
+            "cursor": "pointer"
+          }
+        ],
+        "flags": [
+          {
+            "src": "/static/bandera-co.svg",
+            "alt": "",
+            "aria_hidden": "true",
+            "natural_size": "225x150",
+            "x": 27.2,
+            "y": 76.4,
+            "width": 24,
+            "height": 16
+          },
+          {
+            "src": "/static/bandera-gb.svg",
+            "alt": "",
+            "aria_hidden": "true",
+            "natural_size": "225x150",
+            "x": 97.1,
+            "y": 76.4,
+            "width": 24,
+            "height": 16
+          }
+        ]
+      },
+      "en": {
+        "viewport": {
+          "width": 610,
+          "height": 844
+        },
+        "scroll_width": 610,
+        "horizontal_overflow": false,
+        "language": "en",
+        "form": {
+          "action": "/idioma",
+          "method": "post"
+        },
+        "group": {
+          "x": 12.8,
+          "y": 58.4,
+          "width": 146.9,
+          "height": 52,
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(255, 255, 255)",
+          "weight": "400",
+          "cursor": "auto"
+        },
+        "buttons": [
+          {
+            "value": "es",
+            "aria_label": "Spanish (Latin America)",
+            "aria_current": null,
+            "abbreviation": "ES",
+            "x": 16.8,
+            "y": 62.4,
+            "width": 65.9,
+            "height": 44,
+            "color": "rgb(27, 94, 32)",
+            "background": "rgba(0, 0, 0, 0)",
+            "weight": "600",
+            "cursor": "pointer"
+          },
+          {
+            "value": "en",
+            "aria_label": "English",
+            "aria_current": "true",
+            "abbreviation": "EN",
+            "x": 86.7,
+            "y": 62.4,
+            "width": 68.9,
+            "height": 44,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(27, 94, 32)",
+            "weight": "600",
+            "cursor": "pointer"
+          }
+        ],
+        "flags": [
+          {
+            "src": "/static/bandera-co.svg",
+            "alt": "",
+            "aria_hidden": "true",
+            "natural_size": "225x150",
+            "x": 27.2,
+            "y": 76.4,
+            "width": 24,
+            "height": 16
+          },
+          {
+            "src": "/static/bandera-gb.svg",
+            "alt": "",
+            "aria_hidden": "true",
+            "natural_size": "225x150",
+            "x": 97.1,
+            "y": 76.4,
+            "width": 24,
+            "height": 16
+          }
+        ]
+      }
+    },
+    "1100x844": {
+      "es": {
+        "viewport": {
+          "width": 1100,
+          "height": 844
+        },
+        "scroll_width": 1100,
+        "horizontal_overflow": false,
+        "language": "es",
+        "form": {
+          "action": "/idioma",
+          "method": "post"
+        },
+        "group": {
+          "x": 937.1,
+          "y": 11.2,
+          "width": 146.9,
+          "height": 52,
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(255, 255, 255)",
+          "weight": "400",
+          "cursor": "auto"
+        },
+        "buttons": [
+          {
+            "value": "es",
+            "aria_label": "Español (Latinoamérica)",
+            "aria_current": "true",
+            "abbreviation": "ES",
+            "x": 941.1,
+            "y": 15.2,
+            "width": 65.9,
+            "height": 44,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(27, 94, 32)",
+            "weight": "600",
+            "cursor": "pointer"
+          },
+          {
+            "value": "en",
+            "aria_label": "English",
+            "aria_current": null,
+            "abbreviation": "EN",
+            "x": 1011.1,
+            "y": 15.2,
+            "width": 68.9,
+            "height": 44,
+            "color": "rgb(27, 94, 32)",
+            "background": "rgba(0, 0, 0, 0)",
+            "weight": "600",
+            "cursor": "pointer"
+          }
+        ],
+        "flags": [
+          {
+            "src": "/static/bandera-co.svg",
+            "alt": "",
+            "aria_hidden": "true",
+            "natural_size": "225x150",
+            "x": 951.5,
+            "y": 29.2,
+            "width": 24,
+            "height": 16
+          },
+          {
+            "src": "/static/bandera-gb.svg",
+            "alt": "",
+            "aria_hidden": "true",
+            "natural_size": "225x150",
+            "x": 1021.5,
+            "y": 29.2,
+            "width": 24,
+            "height": 16
+          }
+        ]
+      },
+      "en": {
+        "viewport": {
+          "width": 1100,
+          "height": 844
+        },
+        "scroll_width": 1100,
+        "horizontal_overflow": false,
+        "language": "en",
+        "form": {
+          "action": "/idioma",
+          "method": "post"
+        },
+        "group": {
+          "x": 937.1,
+          "y": 11.2,
+          "width": 146.9,
+          "height": 52,
+          "color": "rgb(255, 255, 255)",
+          "background": "rgb(255, 255, 255)",
+          "weight": "400",
+          "cursor": "auto"
+        },
+        "buttons": [
+          {
+            "value": "es",
+            "aria_label": "Spanish (Latin America)",
+            "aria_current": null,
+            "abbreviation": "ES",
+            "x": 941.1,
+            "y": 15.2,
+            "width": 65.9,
+            "height": 44,
+            "color": "rgb(27, 94, 32)",
+            "background": "rgba(0, 0, 0, 0)",
+            "weight": "600",
+            "cursor": "pointer"
+          },
+          {
+            "value": "en",
+            "aria_label": "English",
+            "aria_current": "true",
+            "abbreviation": "EN",
+            "x": 1011.1,
+            "y": 15.2,
+            "width": 68.9,
+            "height": 44,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(27, 94, 32)",
+            "weight": "600",
+            "cursor": "pointer"
+          }
+        ],
+        "flags": [
+          {
+            "src": "/static/bandera-co.svg",
+            "alt": "",
+            "aria_hidden": "true",
+            "natural_size": "225x150",
+            "x": 951.5,
+            "y": 29.2,
+            "width": 24,
+            "height": 16
+          },
+          {
+            "src": "/static/bandera-gb.svg",
+            "alt": "",
+            "aria_hidden": "true",
+            "natural_size": "225x150",
+            "x": 1021.5,
+            "y": 29.2,
+            "width": 24,
+            "height": 16
+          }
+        ]
+      }
+    }
+  },
+  "no_js_scenario": {
+    "path": "/login",
+    "language": "en",
+    "cookie": "vie_idioma=en",
+    "buttons": [
+      {
+        "value": "es",
+        "aria_current": null
+      },
+      {
+        "value": "en",
+        "aria_current": "true"
+      }
+    ]
+  },
+  "keyboard_focus": [
+    {
+      "element": "INPUT",
+      "type": "text",
+      "name": "username",
+      "id": null,
+      "class": null,
+      "value": "",
+      "aria_label": null,
+      "aria_current": null,
+      "outline": "2px solid rgb(46, 125, 50)",
+      "outline_offset": "0px",
+      "shadow": "none",
+      "width": 324,
+      "height": 44
+    },
+    {
+      "element": "INPUT",
+      "type": "password",
+      "name": "password",
+      "id": null,
+      "class": null,
+      "value": "",
+      "aria_label": null,
+      "aria_current": null,
+      "outline": "2px solid rgb(46, 125, 50)",
+      "outline_offset": "0px",
+      "shadow": "none",
+      "width": 324,
+      "height": 44
+    },
+    {
+      "element": "BUTTON",
+      "type": "button",
+      "name": null,
+      "id": null,
+      "class": "pw-eye",
+      "value": "",
+      "aria_label": "Mostrar clave",
+      "aria_current": null,
+      "outline": "1px auto rgb(16, 16, 16)",
+      "outline_offset": "0px",
+      "shadow": "none",
+      "width": 28,
+      "height": 28
+    },
+    {
+      "element": "BUTTON",
+      "type": "submit",
+      "name": null,
+      "id": null,
+      "class": null,
+      "value": "",
+      "aria_label": null,
+      "aria_current": null,
+      "outline": "1px auto rgb(16, 16, 16)",
+      "outline_offset": "0px",
+      "shadow": "none",
+      "width": 78.8,
+      "height": 44
+    },
+    {
+      "element": "A",
+      "type": "",
+      "name": null,
+      "id": null,
+      "class": null,
+      "value": null,
+      "aria_label": null,
+      "aria_current": null,
+      "outline": "2px solid rgb(46, 125, 50)",
+      "outline_offset": "2px",
+      "shadow": "none",
+      "width": 109.2,
+      "height": 17
+    },
+    {
+      "element": "A",
+      "type": "",
+      "name": null,
+      "id": null,
+      "class": "brand",
+      "value": null,
+      "aria_label": null,
+      "aria_current": null,
+      "outline": "1px auto rgb(16, 16, 16)",
+      "outline_offset": "1px",
+      "shadow": "none",
+      "width": 44,
+      "height": 44
+    },
+    {
+      "element": "BUTTON",
+      "type": "submit",
+      "name": "idioma",
+      "id": null,
+      "class": "idioma-opcion",
+      "value": "es",
+      "aria_label": "Español (Latinoamérica)",
+      "aria_current": "true",
+      "outline": "2px solid rgb(27, 94, 32)",
+      "outline_offset": "1px",
+      "shadow": "rgb(255, 255, 255) 0px 0px 0px 2px inset, rgb(255, 255, 255) 0px 0px 0px 1px",
+      "width": 65.9,
+      "height": 44
+    }
+  ]
+}

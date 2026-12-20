@@ -51,6 +51,7 @@ suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea 
 | **Admin · Historial** | Filtrar ingresos, paquetes y piscina por tipo, fecha, estado, texto o destino; exportar a Excel; asignar paquetes incluso después de entregados; controlar ediciones (qué cambió, quién y cuándo); y reemitir el QR de visitas `pendiente` o `dentro` y de paquetes `en_porteria`, con envío por WhatsApp y descarga desde una sola tarjeta |
 | **Piscina** | Registrar entradas y salidas de adultos, niños e invitados |
 | **Soporte** | Enviar reportes con adjuntos que se convierten en issues de GitHub |
+| **Asistente de soporte** | Responder dudas de uso solo con la wiki, con voz, fotos opcionales, referencias, límite diario y borrador para Soporte |
 
 En el celular, las páginas se organizan con una barra de navegación inferior.
 
@@ -67,11 +68,14 @@ bitácoras técnicas siguen en este README y en [`docs/`](docs/).
 
 ## Idiomas
 
-La interfaz está disponible en español e inglés. El selector está en la cabecera; la
-preferencia se guarda en la cookie `vie_idioma` durante un año y el español queda como
-idioma por defecto. La app declara el idioma activo en `<html lang="...">`, traduce
-plantillas, mensajes de JavaScript, errores visibles de la API y etiquetas de exportación,
-y lee los textos de `app/i18n/es.json` y `app/i18n/en.json`.
+La interfaz está disponible en español neutral de Latinoamérica (LATAM) e inglés. La
+cabecera muestra un selector con banderas (la de Colombia para español, no la de España,
+y la del Reino Unido para inglés) y las siglas ES y EN que cambia el idioma sin salir de la
+pantalla actual y funciona sin JavaScript; la preferencia se guarda en la cookie
+`vie_idioma` durante un año y el español queda como idioma por defecto. La app declara el
+idioma activo en `<html lang="...">`, traduce plantillas, mensajes de JavaScript, errores
+visibles de la API y etiquetas de exportación, y lee los textos de `app/i18n/es.json` y
+`app/i18n/en.json`.
 
 Todo cambio de interfaz actualiza los dos catálogos en la misma PR; `tests/test_idiomas.py`
 falla si una clave falta en un idioma. La documentación de usuario también se mantiene en
@@ -396,6 +400,25 @@ reintentarlo. Un fallo del release o de un asset no impide el issue: se crea igu
 nota en el cuerpo. Guía completa, permisos del token y diagnóstico en
 [docs/soporte.md](docs/soporte.md).
 
+### Asistente de soporte
+
+El botón flotante incluye **Asistente**, un diálogo que responde dudas de uso con la
+wiki de VIE como única fuente y enlaza las páginas que respaldan cada respuesta. Si la
+wiki no cubre la pregunta, remite a `/soporte`. Responde en el idioma activo de la
+interfaz y prefiere las páginas `*-en.md` de la wiki cuando el idioma es inglés. No consulta
+datos privados de residentes, visitas, paquetes ni cuentas, y no ejecuta acciones en la app.
+
+Incluye **Dictar pregunta** (Web Speech API cuando el navegador lo permite; el texto queda editable, no se envía ni guarda audio), hasta **3 fotos JPEG/PNG/WebP de 2 MB cada una** (6 MB en total) con vista previa y quitar, y el enlace **Continuar en Soporte** que abre `/soporte` con un borrador en `sessionStorage` de la pregunta, última respuesta o aviso, referencias, fotos si caben e idioma. Nada se publica automáticamente: el formulario exige consentimiento y el borrador se limpia al enviar. Las fotos solo se envían al modelo con `VIE_AGENTE_VISION=1`; si el modelo no tiene visión, se avisa y se conservan para el handoff.
+
+Usa OpenCode Go (`deepseek-v4.1-flash` por defecto) mediante `VIE_AGENTE_API_KEY`; sin
+la clave responde no disponible y el panel de plataforma lo indica. La superadministración
+lo enciende o apaga y fija un límite diario **global** de solicitudes (fecha UTC; `0` o
+vacío = sin límite) desde `/plataforma → Asistente de soporte`. El contador es persistente
+y, al agotarse, la app responde 429 sin llamar al modelo. La arquitectura, las variables,
+la fuente de la wiki y cómo evaluar respuestas están en
+[docs/asistente-soporte.md](docs/asistente-soporte.md). La página de usuario está en la
+wiki: [Asistente de soporte](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte).
+
 ### Invitaciones y recordatorios automáticos
 
 Las altas individuales —cualquier rol desde `/admin/cuentas` y administradores desde
@@ -600,6 +623,15 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_GITHUB_TOKEN` | Token para publicar los reportes de soporte; sin él quedan pendientes | vacío |
 | `VIE_GITHUB_REPO` | Repositorio donde se crean los issues de soporte | `efsierraa/VIE` |
 | `VIE_FEEDBACK_DIR` | Carpeta local de adjuntos, fuera de `app/static` | `data/feedback` |
+| `VIE_AGENTE_API_KEY` | Clave del modelo del asistente de soporte; sin ella responde no disponible | vacío |
+| `VIE_AGENTE_MODELO` | Modelo del asistente | `deepseek-v4.1-flash` |
+| `VIE_AGENTE_URL` | Base compatible OpenAI del proveedor | `https://opencode.ai/inference/go/openai/v1` |
+| `VIE_AGENTE_VISION` | `1` solo si el modelo configurado admite imágenes; las fotos se envían al modelo con visión y, si no, quedan para el borrador de Soporte | `0` |
+| `VIE_WIKI_DIR` | Directorio local de wiki inyectable (pruebas/operación local) | vacío |
+| `VIE_WIKI_REMOTE` | Repositorio Git de la wiki que lee el asistente | `https://github.com/efsierraa/VIE.wiki.git` |
+| `VIE_WIKI_BRANCH` | Rama de la wiki | `master` |
+| `VIE_WIKI_ALLOW_LOCAL` | Solo pruebas/desarrollo: `1` permite remotos `file://`/`http://` y rutas locales fuera de producción | `0` |
+| `VIE_WIKI_CACHE_DIR` | Caché del clon de la wiki | temporal del sistema |
 
 La mensajería se configura desde `/plataforma → Integraciones de mensajes`. Las variables
 `VIE_SMTP_*` y `VIE_WHATSAPP_*` solo se importan una vez al arrancar si la base aún no tiene

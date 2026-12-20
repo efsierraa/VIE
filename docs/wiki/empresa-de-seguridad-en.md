@@ -30,6 +30,7 @@ flowchart TD
 - Creates and renames organizations, creates communities, and creates the first administrator of each community with at least one contact (email or WhatsApp-enabled mobile phone). The account is created pending and the app tries to send the invitation automatically; it also shows the manual link once.
 - Configures **Message integrations**: public HTTPS URL, SMTP email, and WhatsApp/Twilio. Credentials are stored encrypted with `VIE_CREDENTIALS_KEY` and are never returned in full; you can test each connection.
 - Turns the email and WhatsApp master switches on or off for the whole platform.
+- Configures the **Support assistant**: turns it on or off for the whole platform and sets its global daily request limit (`0` or empty = no limit). The panel shows whether the provider key is missing and how many requests were made on the UTC day. See [Support assistant](asistente-de-soporte-en).
 - Does not see visits, packages, residents, or pool data from the communities.
 
 The first superadministrator is created from the console with `seed_platform.py`. If the phone and backup codes are lost, recovery is also done from the console (`seed_platform.py --reset-2fa`). Deployment steps are in the [README](https://github.com/efsierraa/VIE/blob/main/README.en.md).
