@@ -8,6 +8,7 @@ on:
       - "scripts/sync_wiki.py"
       - ".github/workflows/wiki-sync.yml"
   workflow_dispatch:
+    # La ejecución manual solo publica si se lanza desde main (ver if del job).
 
 permissions:
   contents: read
@@ -18,6 +19,7 @@ concurrency:
 
 jobs:
   sync-wiki:
+    # Un dispatch desde otra rama se omite a propósito para no publicar esa rama.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -38,6 +40,5 @@ jobs:
           VIE_WIKI_TOKEN: ${{ github.token }}
           VIE_WIKI_BRANCH: master
           VIE_WIKI_SHA: ${{ github.sha }}
-        run: >-
-          python scripts/sync_wiki.py --source docs/wiki
-          --message "docs(wiki): sincroniza docs/wiki (${VIE_WIKI_SHA})"
+        run: |
+          python scripts/sync_wiki.py --source docs/wiki --message "docs(wiki): sincroniza docs/wiki (${VIE_WIKI_SHA})"
