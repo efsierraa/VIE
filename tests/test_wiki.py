@@ -94,22 +94,24 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "VIE_WIKI_TOKEN: ${{ github.token }}" in workflow
     assert "VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git" in workflow
     assert "persist-credentials: false" in workflow
-    assert "pip install pytest" in workflow
+    assert 'pip install "pytest==9.1.1"' in workflow
     assert "python -m pytest --noconftest tests/test_wiki.py -q" in workflow
     assert "dry_run:" in workflow
-    assert "VIE_WIKI_DRY_RUN: ${{ github.event.inputs.dry_run }}" in workflow
+    assert "VIE_WIKI_DRY_RUN: ${{ inputs.dry_run }}" in workflow
+    assert "if: github.ref != 'refs/heads/main'" in workflow
     assert "x-access-token" not in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
     assert "VIE_WIKI_BRANCH: master" in workflow
     assert "github.event_name == 'push' || github.event_name == 'workflow_dispatch'" in workflow
     assert "ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.sha }}" in workflow
     assert '"AGENTS.md"' in workflow
-    assert "run: |" in workflow
-    run_block = workflow.split("run: |", 1)[1].splitlines()[1:4]
+    publish_section = workflow.split("Publicar páginas de docs/wiki en la wiki", 1)[1]
+    run_block = publish_section.split("run: |", 1)[1].splitlines()[1:4]
     run_text = " ".join(line.strip() for line in run_block if line.strip())
     assert "${{" not in run_text
     assert "scripts/sync_wiki.py --source docs/wiki" in run_text
     assert "--message" not in run_text
+    assert "Modo dry-run" in workflow
 
 
 def _cargar_sync_wiki():
@@ -160,6 +162,8 @@ def test_separa_credenciales_del_remoto():
         modulo._sin_credenciales("https://TOKEN@github.com/efsierraa/VIE.wiki.git")
     with pytest.raises(RuntimeError, match="clave sin usuario"):
         modulo._sin_credenciales("https://:TOKEN@github.com/efsierraa/VIE.wiki.git")
+    with pytest.raises(RuntimeError, match="usuario sin clave"):
+        modulo._sin_credenciales("https://otro@github.com/efsierraa/VIE.wiki.git?token=SECRETO")
     with pytest.raises(RuntimeError, match="token en la URL está vacío"):
         modulo._sin_credenciales("https://github.com/efsierraa/VIE.wiki.git?token=")
     assert modulo._sin_credenciales("https://github.com/a/b#frag") == ("https://github.com/a/b", None, None)
@@ -259,6 +263,7 @@ def test_entorno_git_conserva_config_por_entorno(tmp_path, monkeypatch):
     assert "VIE_WIKI_TOKEN" not in sin_token
     assert "VIE_WIKI_ASKPASS_TOKEN" not in sin_token
     assert "GIT_ASKPASS" in sin_token
+    assert "exit 1" in Path(sin_token["GIT_ASKPASS"]).read_text(encoding="utf-8")
 
 
 def _git(*args: str, cwd: Path | None = None) -> str:
