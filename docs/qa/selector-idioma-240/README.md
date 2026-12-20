@@ -3,7 +3,7 @@
 Capturas y medidas del selector segmentado de `app/templates/base.html` en Chrome
 159.0.8154.113 headless sobre `GET /login` local (Python 3.15, FastAPI/uvicorn, SQLite).
 Las capturas y `medidas.json` se generaron con Chrome DevTools Protocol; `medidas.json`
-conserva las medidas completas, con metadatos de fecha, commit (`38c48007a8`), rama,
+conserva las medidas completas, con metadatos de fecha, commit (`5927b489ac`), rama,
 navegador, herramienta y página, y claves en minúsculas con guion bajo. Las ventanas se
 agrupan por resolución e idioma (`ventanas.<resolucion>.<idioma>`); el hover del botón
 inactivo se anida en `ventanas.390x844.es.hover_inactivo`, el escenario sin JavaScript en
@@ -51,8 +51,8 @@ y el selector queda bajo la marca; en 1100 px queda alineado a la derecha.
 El anillo de foco (`outline-offset: 1px`) ocupa el padding blanco de 4 px del grupo: deja
 1 px de blanco entre el relleno y el anillo, 2 px de anillo y 1 px de blanco hasta el borde
 del grupo; el hueco de 4 px entre botones también evita tocar al vecino. El idioma activo
-combina fondo verde oscuro, texto blanco, anillo interior blanco de 2 px,
-`aria-pressed="true"` y `aria-current="true"`; no depende solo del color. Durante `:active`
+combina fondo verde oscuro, texto blanco, anillo interior blanco de 2 px y
+`aria-current="true"`; no depende solo del color. Durante `:active`
 el botón activo pasa a `--verde` (`#2e7d32`) conservando el anillo blanco interior, y el
 inactivo a `--verde-suave`; el hover no se aplica al botón activo y en táctil solo queda el
 estado pulsado.
@@ -60,8 +60,8 @@ estado pulsado.
 ## Teclado y sin JavaScript
 
 - Al tabular hasta `ES`, `document.activeElement` es `BUTTON.idioma-opcion` con
-  `aria-label="Español (Latinoamérica)"`, `aria-pressed="true"` y
-  `aria-current="true"`, `outline: 2px solid rgb(27, 94, 32)` con `outline-offset: 1px`,
+  `aria-label="Español (Latinoamérica)"` y `aria-current="true"`, `outline: 2px solid
+  rgb(27, 94, 32)` con `outline-offset: 1px`,
   anillo interior blanco de 2 px, halo exterior blanco de 1 px y 65,9×44 px. El recorrido
   de `medidas.json` omite el nodo `BODY` (foco fuera del documento), registra tipo, `name`
   e `id` de cada control y no duplica la última entrada.
@@ -71,8 +71,7 @@ estado pulsado.
   cambiar de idioma.
 - Con `Emulation.setScriptExecutionDisabled(true)`, un clic real en `EN` envió
   `POST /idioma`, volvió a `/login` con `lang="en"` y cookie `vie_idioma=en`; el marcado
-  quedó con `ES` en `aria-pressed="false"` y sin `aria-current`, y `EN` con
-  `aria-pressed="true"` y `aria-current="true"`.
+  quedó con `ES` sin `aria-current` y `EN` con `aria-current="true"`.
 - Las banderas llevan `alt=""` y `aria-hidden="true"`; el grupo tiene `aria-label`
   «Idioma»/«Language» y cada botón tiene el nombre del idioma como `aria-label`
   (`Español (Latinoamérica)`, `Spanish (Latin America)`, `English`); la sigla visible

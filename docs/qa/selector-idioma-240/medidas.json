@@ -1,7 +1,7 @@
 {
   "metadatos": {
     "fecha": "2026-12-20",
-    "commit": "38c48007a8",
+    "commit": "5927b489ac",
     "rama": "efsierraa/selector-idioma-240",
     "navegador": "Chrome/159.0.8154.113",
     "herramienta": "Chrome DevTools Protocol (headless)",
@@ -35,7 +35,6 @@
           {
             "valor": "es",
             "aria_label": "Español (Latinoamérica)",
-            "aria_pressed": "true",
             "aria_current": "true",
             "sigla": "ES",
             "x": 16.8,
@@ -50,7 +49,6 @@
           {
             "valor": "en",
             "aria_label": "English",
-            "aria_pressed": "false",
             "aria_current": null,
             "sigla": "EN",
             "x": 86.7,
@@ -117,7 +115,6 @@
           {
             "valor": "es",
             "aria_label": "Spanish (Latin America)",
-            "aria_pressed": "false",
             "aria_current": null,
             "sigla": "ES",
             "x": 16.8,
@@ -132,7 +129,6 @@
           {
             "valor": "en",
             "aria_label": "English",
-            "aria_pressed": "true",
             "aria_current": "true",
             "sigla": "EN",
             "x": 86.7,
@@ -196,7 +192,6 @@
           {
             "valor": "es",
             "aria_label": "Español (Latinoamérica)",
-            "aria_pressed": "true",
             "aria_current": "true",
             "sigla": "ES",
             "x": 16.8,
@@ -211,7 +206,6 @@
           {
             "valor": "en",
             "aria_label": "English",
-            "aria_pressed": "false",
             "aria_current": null,
             "sigla": "EN",
             "x": 86.7,
@@ -273,7 +267,6 @@
           {
             "valor": "es",
             "aria_label": "Spanish (Latin America)",
-            "aria_pressed": "false",
             "aria_current": null,
             "sigla": "ES",
             "x": 16.8,
@@ -288,7 +281,6 @@
           {
             "valor": "en",
             "aria_label": "English",
-            "aria_pressed": "true",
             "aria_current": "true",
             "sigla": "EN",
             "x": 86.7,
@@ -352,7 +344,6 @@
           {
             "valor": "es",
             "aria_label": "Español (Latinoamérica)",
-            "aria_pressed": "true",
             "aria_current": "true",
             "sigla": "ES",
             "x": 941.1,
@@ -367,7 +358,6 @@
           {
             "valor": "en",
             "aria_label": "English",
-            "aria_pressed": "false",
             "aria_current": null,
             "sigla": "EN",
             "x": 1011.1,
@@ -429,7 +419,6 @@
           {
             "valor": "es",
             "aria_label": "Spanish (Latin America)",
-            "aria_pressed": "false",
             "aria_current": null,
             "sigla": "ES",
             "x": 941.1,
@@ -444,7 +433,6 @@
           {
             "valor": "en",
             "aria_label": "English",
-            "aria_pressed": "true",
             "aria_current": "true",
             "sigla": "EN",
             "x": 1011.1,
@@ -489,12 +477,10 @@
     "botones": [
       {
         "valor": "es",
-        "aria_pressed": "false",
         "aria_current": null
       },
       {
         "valor": "en",
-        "aria_pressed": "true",
         "aria_current": "true"
       }
     ]
@@ -508,7 +494,6 @@
       "clase": null,
       "valor": "",
       "aria_label": null,
-      "aria_pressed": null,
       "aria_current": null,
       "outline": "2px solid rgb(46, 125, 50)",
       "outline_offset": "0px",
@@ -524,7 +509,6 @@
       "clase": null,
       "valor": "",
       "aria_label": null,
-      "aria_pressed": null,
       "aria_current": null,
       "outline": "2px solid rgb(46, 125, 50)",
       "outline_offset": "0px",
@@ -540,7 +524,6 @@
       "clase": "pw-eye",
       "valor": "",
       "aria_label": "Mostrar clave",
-      "aria_pressed": null,
       "aria_current": null,
       "outline": "1px auto rgb(16, 16, 16)",
       "outline_offset": "0px",
@@ -556,7 +539,6 @@
       "clase": null,
       "valor": "",
       "aria_label": null,
-      "aria_pressed": null,
       "aria_current": null,
       "outline": "1px auto rgb(16, 16, 16)",
       "outline_offset": "0px",
@@ -572,7 +554,6 @@
       "clase": null,
       "valor": null,
       "aria_label": null,
-      "aria_pressed": null,
       "aria_current": null,
       "outline": "2px solid rgb(46, 125, 50)",
       "outline_offset": "2px",
@@ -588,7 +569,6 @@
       "clase": "brand",
       "valor": null,
       "aria_label": null,
-      "aria_pressed": null,
       "aria_current": null,
       "outline": "1px auto rgb(16, 16, 16)",
       "outline_offset": "1px",
@@ -604,7 +584,6 @@
       "clase": "idioma-opcion",
       "valor": "es",
       "aria_label": "Español (Latinoamérica)",
-      "aria_pressed": "true",
       "aria_current": "true",
       "outline": "2px solid rgb(27, 94, 32)",
       "outline_offset": "1px",
