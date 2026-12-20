@@ -66,14 +66,21 @@ def _run(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = N
 
 def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
     if "://" not in remote:
-        return remote, None, None
+        raise RuntimeError(
+            "El remoto debe ser una URL con esquema https://, http:// o file://; "
+            "no se admiten rutas locales ni direcciones SCP/SSH."
+        )
     try:
         partes = urlsplit(remote)
     except ValueError as exc:
         raise RuntimeError(f"URL de remoto inválida: {_sanitize(str(exc))}") from None
+    if partes.scheme not in {"https", "http", "file"}:
+        raise RuntimeError(
+            f"Esquema de remoto no soportado: {partes.scheme!r}. Usa https://, http:// o file://."
+        )
     usuario = unquote(partes.username) if partes.username is not None else None
     clave = unquote(partes.password) if partes.password else None
-    if clave is None and usuario is not None:
+    if partes.scheme in {"https", "http"} and clave is None and usuario is not None:
         clave = usuario
         usuario = None
     consulta = partes.query
@@ -95,6 +102,7 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
             )
         clave = token_query
     if usuario is None and clave is None:
+        # Sin credenciales ni token en query se preserva la URL original intacta.
         return remote, None, None
     netloc = partes.netloc.rsplit("@", 1)[-1]
     limpio = urlunsplit((partes.scheme, netloc, partes.path, consulta, partes.fragment))
@@ -104,6 +112,7 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
 def _entorno_base() -> dict[str, str]:
     entorno = dict(os.environ)
     entorno["GIT_TERMINAL_PROMPT"] = "0"
+    entorno.pop("GIT_ASKPASS", None)
     entorno.pop("VIE_WIKI_TOKEN", None)
     entorno.pop(ASKPASS_TOKEN_VAR, None)
     return entorno
@@ -114,16 +123,15 @@ def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
     if not token:
         return entorno
     fd, ruta = tempfile.mkstemp(prefix="askpass-", suffix=".sh", dir=tmp)
-    os.close(fd)
     askpass = Path(ruta)
-    askpass.write_text(
-        "#!/bin/sh\n"
-        'case "$1" in\n'
-        "  Username*) printf '%s\\n' \"$VIE_WIKI_USER\" ;;\n"
-        f"  *) printf '%s\\n' \"${ASKPASS_TOKEN_VAR}\" ;;\n"
-        "esac\n",
-        encoding="utf-8",
-    )
+    with os.fdopen(fd, "w", encoding="utf-8") as archivo:
+        archivo.write(
+            "#!/bin/sh\n"
+            'case "$1" in\n'
+            "  Username*) printf '%s\\n' \"$VIE_WIKI_USER\" ;;\n"
+            f"  *) printf '%s\\n' \"${ASKPASS_TOKEN_VAR}\" ;;\n"
+            "esac\n"
+        )
     askpass.chmod(0o700)
     try:
         count = int(entorno.get("GIT_CONFIG_COUNT", "0"))
@@ -256,6 +264,8 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
     files = [p for p in entradas if p.is_file()]
     if any(archivo.name == ".git" for archivo in files):
         raise RuntimeError("docs/wiki no puede contener un archivo llamado .git.")
+    if any("\n" in archivo.name or "\r" in archivo.name for archivo in files):
+        raise RuntimeError("docs/wiki no puede contener nombres de archivo con saltos de línea.")
     if not message or not message.strip():
         raise RuntimeError("El mensaje de commit de la wiki no puede estar vacío.")
 
@@ -295,14 +305,18 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                 print("Wiki sin cambios.")
                 return False
             if dry_run:
+                print("Estado de cambios detectados (sin commit ni push):")
                 print(_sanitize(cambios))
                 return True
 
             mensaje_commit = message
             if eliminados:
+                nombres_eliminados = sorted(
+                    set(nombre.replace("\r", "\\r").replace("\n", "\\n") for nombre in eliminados)
+                )
                 mensaje_commit = (
                     f"{message}\n\nElimina de la wiki entradas ausentes en docs/wiki: "
-                    + ", ".join(sorted(set(eliminados)))
+                    + ", ".join(nombres_eliminados)
                 )
 
             _run(
@@ -331,7 +345,17 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                 if not _es_rechazo_push(str(exc)):
                     raise
                 if intento >= intentos:
-                    lista_eliminados = ", ".join(sorted(set(eliminados))) or "ninguna"
+                    lista_eliminados = (
+                        ", ".join(
+                            sorted(
+                                set(
+                                    nombre.replace("\r", "\\r").replace("\n", "\\n")
+                                    for nombre in eliminados
+                                )
+                            )
+                        )
+                        or "ninguna"
+                    )
                     raise RuntimeError(
                         f"El push de la wiki fue rechazado por fast-forward tras {intentos} intentos; "
                         f"eliminaciones de la última pasada: {lista_eliminados}. "
@@ -351,17 +375,24 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                         cwd=clone,
                         env=env_base,
                     )
-                    if cambios_remotos:
-                        raise RuntimeError(
-                            "La wiki cambió durante la sincronización; rutas concurrentes: "
-                            + _sanitize(cambios_remotos.replace("\n", ", "), token)
-                            + ". No se reintenta automáticamente para no sobrescribir cambios ajenos."
-                        )
+                except RuntimeError as exc_reintento:
+                    raise RuntimeError(
+                        f"El push fue rechazado y no se pudo consultar la rama '{branch}' para reintentar: "
+                        f"{_sanitize(str(exc_reintento), token)}. "
+                        f"Rechazo anterior: {_sanitize(str(exc), token)}"
+                    ) from None
+                if cambios_remotos:
+                    raise RuntimeError(
+                        "La wiki cambió durante la sincronización; rutas concurrentes: "
+                        + _sanitize(cambios_remotos.replace("\n", ", "), token)
+                        + ". No se reintenta automáticamente para no sobrescribir cambios ajenos."
+                    )
+                try:
                     _run(["git", "reset", "--hard", "--quiet", "FETCH_HEAD"], cwd=clone, env=env_base)
                     base_remoto = _run(["git", "rev-parse", "HEAD"], cwd=clone, env=env_base)
                 except RuntimeError as exc_reintento:
                     raise RuntimeError(
-                        f"El push fue rechazado y no se pudo actualizar la rama '{branch}' para reintentar: "
+                        f"El push fue rechazado y no se pudo actualizar el clon para reintentar: "
                         f"{_sanitize(str(exc_reintento), token)}. "
                         f"Rechazo anterior: {_sanitize(str(exc), token)}"
                     ) from None

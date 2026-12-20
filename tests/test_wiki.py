@@ -131,6 +131,12 @@ def test_separa_credenciales_del_remoto():
     assert usuario == "usuario"
     assert clave == "p@ss"
     assert modulo._sin_credenciales("https://github.com/a@v2") == ("https://github.com/a@v2", None, None)
+    with pytest.raises(RuntimeError, match="URL con esquema"):
+        modulo._sin_credenciales("repo.wiki.git")
+    with pytest.raises(RuntimeError, match="URL con esquema"):
+        modulo._sin_credenciales("git@github.com:efsierraa/VIE.wiki.git")
+    with pytest.raises(RuntimeError, match="no soportado"):
+        modulo._sin_credenciales("ssh://git@github.com/efsierraa/VIE.wiki.git")
     limpio, usuario, clave = modulo._sin_credenciales("https://TOKEN@github.com/efsierraa/VIE.wiki.git")
     assert limpio == "https://github.com/efsierraa/VIE.wiki.git"
     assert usuario is None
@@ -169,6 +175,7 @@ def test_entorno_git_conserva_config_por_entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.sshCommand")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "ssh")
     monkeypatch.setenv("VIE_WIKI_TOKEN", "no-debe-heredarse")
+    monkeypatch.setenv("GIT_ASKPASS", "/askpass-heredado")
     modulo = _cargar_sync_wiki()
     entorno = modulo._entorno_git(tmp_path, "usuario", "secreto")
     assert entorno["GIT_CONFIG_COUNT"] == "2"
@@ -184,6 +191,7 @@ def test_entorno_git_conserva_config_por_entorno(tmp_path, monkeypatch):
     assert sin_token["GIT_TERMINAL_PROMPT"] == "0"
     assert "VIE_WIKI_TOKEN" not in sin_token
     assert "VIE_WIKI_ASKPASS_TOKEN" not in sin_token
+    assert "GIT_ASKPASS" not in sin_token
 
 
 def _git(*args: str, cwd: Path | None = None) -> str:
