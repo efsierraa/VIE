@@ -134,10 +134,10 @@ def test_espanol_es_el_idioma_por_defecto(client):
     selector = _selector_idioma(r.text)
     assert 'action="/idioma"' in selector
     assert 'role="group" aria-label="Idioma"' in selector
-    assert 'aria-label="Español (Latinoamérica)" aria-current="true"' in selector
-    assert 'aria-label="English"' in selector
+    assert 'aria-label="Español (Latinoamérica)" aria-pressed="true" aria-current="true"' in selector
+    assert 'aria-label="English" aria-pressed="false"' in selector
     assert selector.count('aria-current="true"') == 1
-    assert "aria-pressed" not in selector
+    assert selector.count('aria-pressed="true"') == 1
 
 
 def test_cookie_invalida_cae_al_espanol(client):
@@ -160,10 +160,10 @@ def test_selector_guarda_cookie_y_cambia_pagina(client):
     assert "Sign in" in r.text
     selector = _selector_idioma(r.text)
     assert 'role="group" aria-label="Language"' in selector
-    assert 'aria-label="Spanish (Latin America)"' in selector
-    assert 'aria-label="English" aria-current="true"' in selector
+    assert 'aria-label="Spanish (Latin America)" aria-pressed="false"' in selector
+    assert 'aria-label="English" aria-pressed="true" aria-current="true"' in selector
     assert selector.count('aria-current="true"') == 1
-    assert "aria-pressed" not in selector
+    assert selector.count('aria-pressed="true"') == 1
     assert "/i18n/en.js" in r.text
 
 
@@ -226,16 +226,18 @@ def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, i
         ("en", "EN", "English", "/static/bandera-gb.svg"),
     )
     for codigo, sigla, nombre, bandera in opciones:
+        activo = "true" if codigo == idioma else "false"
         assert f'name="idioma" value="{codigo}"' in selector
         assert f'aria-label="{nombre}"' in selector
+        assert f'aria-label="{nombre}" aria-pressed="{activo}"' in selector
         if codigo == idioma:
-            assert f'aria-label="{nombre}" aria-current="true"' in selector
+            assert f'aria-label="{nombre}" aria-pressed="true" aria-current="true"' in selector
         else:
-            assert f'aria-label="{nombre}" aria-current' not in selector
+            assert f'aria-label="{nombre}" aria-pressed="false" aria-current' not in selector
         assert f'src="{bandera}" alt="" aria-hidden="true" width="24" height="16"' in selector
         assert f'<span class="idioma-sigla" aria-hidden="true">{sigla}</span>' in selector
     assert selector.count('aria-current="true"') == 1
-    assert "aria-pressed" not in selector
+    assert selector.count('aria-pressed="true"') == 1
     client.cookies.clear()
 
 
