@@ -142,7 +142,11 @@ def new_short_code(db: Session) -> str:
 
 
 def imagen_codigo_pase(usuario, token: str, short_code: str | None, lineas: list[str]):
-    """Genera la imagen del pase; un registro sin código corto responde 409."""
+    """Genera la imagen del pase.
+
+    En formato `barras` un registro sin código corto responde 409; en `qr` el
+    token firmado sigue siendo suficiente para generar el QR.
+    """
     try:
         return codigo_pase_data_uri(usuario, token, short_code, lineas)
     except ValueError as exc:
@@ -1423,6 +1427,7 @@ def actualizar_perfil(
             raise HTTPException(400, "error.api.formato_codigo_invalido")
         if user.conjunto is None:
             raise HTTPException(403, "error.api.cuenta_sin_conjunto_activo")
+    conjunto = user.conjunto if formato_solicitado is not None else None
     nuevo_celular = None
     if "celular" in data.model_fields_set:
         try:
@@ -1446,14 +1451,13 @@ def actualizar_perfil(
         user.email = nuevo_email
     cambios_formato = []
     if formato_solicitado is not None:
-        conjunto = user.conjunto
         anterior = formato_efectivo(conjunto)
         if anterior != formato_solicitado:
             cambios_formato.append(f"formato_codigo: '{anterior}' → '{formato_solicitado}'")
         conjunto.formato_codigo = formato_solicitado
     if cambios:
         _registrar_edicion(db, "usuario", user.username, user, cambios)
-    if cambios_formato:
+    if cambios_formato and conjunto is not None:
         _registrar_edicion(
             db,
             "conjunto",
@@ -2104,6 +2108,7 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
     `autoflush=False`, y confirma una vez por lote para acotar memoria y la
     transacción de arranque.
     """
+    lote = max(1, int(lote))
     total = 0
     for modelo in (Package, Visit):
         while True:
@@ -3568,13 +3573,13 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
                 except HTTPException as exc:
                     if exc.status_code != 409:
                         raise
+                    log.warning("paquete_sin_codigo_en_lista uuid=%s", p.uuid)
                     codigo_uri, formato = None, None
                 d["qr_data_uri"] = codigo_uri
                 d["formato_codigo"] = formato
             out.append(d)
     except Exception:
-        if asignados:
-            db.rollback()
+        db.rollback()
         raise
     if asignados:
         db.commit()

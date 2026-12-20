@@ -119,6 +119,11 @@ The migration lives in `app/main.py::_agregar_formato_codigo_conjunto()` and run
    same transaction. The `ALTER` and the single inheritance update commit together; if
    no valid administrator existed, the column keeps the default value `barras`.
 
+`_ensure_schema()` runs `_migrar_multiconjunto()` before this migration: in a database
+predating multi-building support, the default building already exists and
+`users.conjunto_id` is filled when the administration choice is inherited, so it is not
+lost.
+
 ## Where the code lives
 
 - `app/codigos.py`: QR and Code128 generator, `formato_efectivo`, `codigo_barras_unico`,

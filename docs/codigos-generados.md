@@ -121,6 +121,10 @@ La migración vive en `app/main.py::_agregar_formato_codigo_conjunto()` y la eje
    juntos; si no hubo administrador válido, la columna conserva el valor por defecto
    `barras`.
 
+`_ensure_schema()` ejecuta `_migrar_multiconjunto()` antes de esta migración: en una base
+anterior a multi-conjunto, el conjunto por defecto ya existe y `users.conjunto_id` está
+rellenado cuando se hereda la elección de administración, así no se pierde.
+
 ## Dónde vive el código
 
 - `app/codigos.py`: generador QR y Code128, `formato_efectivo`, `codigo_barras_unico`,

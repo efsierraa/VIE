@@ -393,8 +393,10 @@ def _agregar_formato_codigo_conjunto() -> None:
     `barras`. La migración solo corre cuando la columna falta: si ya existe no
     vuelve a copiar `users.formato_codigo`, porque administración pudo cambiarla
     después. La herencia se lee dentro de la transacción, después de serializar
-    el arranque en PostgreSQL; en SQLite las escrituras se serializan en la base
-    y el perdedor de una carrera recibe la columna ya creada por el ganador,
+    el arranque en PostgreSQL y de ejecutar `_migrar_multiconjunto` (que rellena
+    `users.conjunto_id` en bases previas a multi-conjunto); en SQLite las
+    escrituras se serializan en la base y el perdedor de una carrera recibe la
+    columna ya creada por el ganador,
     que confirmó la herencia en la misma transacción. El ALTER y la única
     actualización de herencia se confirman juntos.
     """
@@ -446,6 +448,11 @@ def _agregar_formato_codigo_conjunto() -> None:
                         "formato_codigo_herencia_omitida: users no tiene la columna legada; "
                         "los conjuntos quedan en barras"
                     )
+            else:
+                _vie_log.warning(
+                    "formato_codigo_herencia_omitida: no existe la tabla users; "
+                    "los conjuntos quedan en barras"
+                )
             agregar = (
                 "ADD COLUMN IF NOT EXISTS"
                 if engine.dialect.name == "postgresql"
@@ -713,7 +720,6 @@ def _ensure_schema():
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido
     _agregar_configuracion_ubicacion()  # base anterior a #227: torre con etiquetas por defecto
-    _agregar_formato_codigo_conjunto()  # #248: formato efectivo por conjunto
     _unificar_codigos_conjunto()  # #116: unicidad de code sin distinguir mayúsculas
     insp = inspect(engine)
     cols = {c["name"] for c in insp.get_columns("users")}
@@ -909,6 +915,9 @@ def _ensure_schema():
                 if not _hay_indice(conn, "ix_notification_logs_paquete_canal_estado"):
                     raise
     _migrar_multiconjunto()
+    # #248: formato efectivo por conjunto, después de rellenar users.conjunto_id
+    # en bases anteriores a multi-conjunto.
+    _agregar_formato_codigo_conjunto()
 
 
 def preparar_esquema() -> None:

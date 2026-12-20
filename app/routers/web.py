@@ -1165,6 +1165,7 @@ def residente_page(
                 except HTTPException as exc:
                     if exc.status_code != 409:
                         raise
+                    log.warning("paquete_sin_codigo_en_residente uuid=%s", p.uuid)
                     qr_uri, formato = None, None
             evidencia_doc, evidencia_codigo = _evidencia_documento_residente(p)
             ultima = ultimas_verificaciones.get(p.id)
@@ -1185,8 +1186,7 @@ def residente_page(
                 }
             )
     except Exception:
-        if asignados:
-            db.rollback()
+        db.rollback()
         raise
     if asignados:
         db.commit()
