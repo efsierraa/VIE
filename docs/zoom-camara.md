@@ -19,6 +19,13 @@ La app usa dos mecanismos:
 
 No agrega dependencias ni requiere configuración.
 
+Si un código de barras o un QR no queda bien enfocado o no se lee al primer intento,
+prueba distintos niveles de zoom y aleja o acerca el celular (o la etiqueta). La nitidez
+cambia con la distancia y el nivel de zoom; no conviene quedarse en el primer nivel ni
+en la primera distancia. Como el zoom digital solo amplía los píxeles disponibles, si
+el código se ve borroso a un nivel alto, baja el zoom o acerca la etiqueta; si el
+recorte corta las barras o su zona de silencio, centra el código o baja el zoom.
+
 ## Visores
 
 Tres visores de cámara comparten el mismo control:
