@@ -984,7 +984,6 @@ function crearResultadoTercero(p, resultados) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "tercero-resultado";
-  btn.dataset.tercero = p.uuid || "";
   const codigo = p.short_code || "Sin código";
   const nombre = p.nombre_tercero || "Sin nombre";
   const destino = p.tower || p.apartment
@@ -1021,7 +1020,7 @@ function crearResultadoTercero(p, resultados) {
   if (destino) datos.push(destino);
   if (p.numero_guia) datos.push("Guía: " + p.numero_guia);
   if (p.tercero_celular) datos.push("Celular: " + p.tercero_celular);
-  const fecha = typeof formatearFechaHora === "function" ? formatearFechaHora(p.created_at) : "";
+  const fecha = formatearFechaHora(p.created_at);
   if (fecha) datos.push("Recibido: " + fecha);
   if (datos.length) {
     const meta = document.createElement("span");
@@ -1070,7 +1069,9 @@ document.getElementById("tercero-form").addEventListener("submit", async e => {
     mostrarMensajeTercero(resultados, j.detail || "Error buscando paquetes de no registrados.", "alert error");
     return;
   }
-  const paquetes = Array.isArray(j.paquetes) ? j.paquetes : [];
+  const paquetes = (Array.isArray(j.paquetes) ? j.paquetes : []).filter(
+    (p) => p && typeof p === "object" && p.uuid
+  );
   if (!paquetes.length) {
     mostrarMensajeTercero(
       resultados,
@@ -1082,6 +1083,8 @@ document.getElementById("tercero-form").addEventListener("submit", async e => {
   resultados.replaceChildren();
   const cantidad = document.createElement("p");
   cantidad.className = "hint tercero-cantidad";
+  cantidad.setAttribute("role", "status");
+  cantidad.setAttribute("aria-live", "polite");
   cantidad.textContent = paquetes.length === 1
     ? "1 paquete encontrado."
     : paquetes.length + " paquetes encontrados.";

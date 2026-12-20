@@ -63,7 +63,7 @@ function formatearFechaHora(iso) {
       timeZone: "America/Bogota",
     }).format(fecha);
   } catch (err) {
-    return fecha.toISOString().slice(0, 16).replace("T", " ");
+    return fecha.toISOString().slice(0, 16).replace("T", " ") + " UTC";
   }
 }
 

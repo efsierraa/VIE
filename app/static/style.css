@@ -852,7 +852,7 @@ button.pkg-preview-boton:hover { background: none; }
 .pkg-resultados { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.5rem; }
 .pkg-resultados:empty { display: none; }
 .pkg-resultados button { text-align: left; background: #eceff1; color: #37474f; font-size: 0.9rem; }
-.pkg-resultados button:hover { background: #cfd8dc; }
+.pkg-resultados button:hover { background: var(--gris-hover); }
 
 /* Resultados de búsqueda de paquetes de no registrados: código visible y
    datos del paquete antes de abrir la ficha de entrega. */
@@ -893,6 +893,7 @@ button.pkg-preview-boton:hover { background: none; }
 .tercero-resultado-texto { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
 .tercero-resultado-principal { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; font-size: 0.95rem; }
 .tercero-resultado-codigo { letter-spacing: 0.03em; color: var(--verde-oscuro); }
+.tercero-resultado-nombre { font-weight: 600; }
 .tercero-resultado-meta,
 .tercero-resultado-desc { overflow-wrap: anywhere; }
 .tercero-resultado-meta { font-size: 0.82rem; color: var(--gris-texto); }

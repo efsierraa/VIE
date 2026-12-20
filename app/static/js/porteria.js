@@ -1661,13 +1661,24 @@ async function ejecutarCodigoPorteria(raw) {
       return "terminal";
     }
     if (j.package.tercero) {
-      renderTercero(j.package, resultBody, tokenFirmado);  // reclamo con cédula: la foto ayuda a cotejar
-    } else {
-      if (!j.residente || !j.residente.nombre || !j.residente.tower || !j.residente.apartment) {
+      if (!renderTercero(j.package, resultBody, tokenFirmado)) {  // reclamo con cédula: la foto ayuda a cotejar
         show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
         return "terminal";
       }
-      renderPaquete(j, resultBody, tokenFirmado);
+    } else {
+      if (
+        !j.residente ||
+        String(j.residente.nombre ?? "").trim() === "" ||
+        String(j.residente.tower ?? "").trim() === "" ||
+        String(j.residente.apartment ?? "").trim() === ""
+      ) {
+        show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+        return "terminal";
+      }
+      if (!renderPaquete(j, resultBody, tokenFirmado)) {
+        show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
+        return "terminal";
+      }
     }
     resultCard.classList.remove("hidden");
     guiarA(resultCard, true);
@@ -1895,11 +1906,11 @@ function htmlFotoPaquete(p) {
     : '<p class="hint">Sin foto del paquete.</p>';
 }
 
-function htmlCodigoPaquete(p, nota) {
+function htmlCodigoPaquete(p, notaHtml = "") {
   const partes = [];
   if (p.short_code) partes.push('<span class="mono">' + esc(p.short_code) + '</span>');
   if (p.numero_guia) partes.push('Guía: ' + esc(p.numero_guia));
-  if (nota) partes.push(nota);
+  if (notaHtml) partes.push(notaHtml);
   return partes.length ? '<p class="pkg-datos pkg-datos-codigo">' + partes.join(' · ') + '</p>' : '';
 }
 
