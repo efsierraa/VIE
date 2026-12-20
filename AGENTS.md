@@ -142,12 +142,21 @@ Ninguna PR llega a revisión humana con hallazgos de
 [OpenCodeReview](https://open-code-review.ai/) abiertos: se corrige todo lo que la
 revisión marque y se vuelve a ejecutar.
 
-- En GitHub lo ejecuta `.github/workflows/ocr-review.yml` al abrir o actualizar la PR
-  (y con `/open-code-review` en un comentario). Sin las credenciales `OCR_LLM_*` el
-  job se omite con un aviso.
-- Ciclo obligatorio: abrir o actualizar la PR → leer los hallazgos → corregirlos y
-  subirlos → volver a ejecutar la revisión hasta que no queden hallazgos pendientes →
-  solo entonces pedir revisión humana.
+- En GitHub la ejecuta `.github/workflows/ocr-review.yml` cuando un mantenedor —o un
+  agente u orquestador autorizado por él que comenta con su cuenta— escribe
+  `/open-code-review` o `@open-code-review` en la PR. Abrir o actualizar la PR no
+  dispara la revisión por sí solo, y el workflow verifica el permiso (`admin`,
+  `maintain` o `write`) con la API de GitHub; los comentarios de bots, de terceros sin
+  permiso o fuera de una PR se ignoran. Sin las credenciales `OCR_LLM_*` el job se
+  omite con un aviso. El mecanismo y su motivo están en
+  [`docs/revision-opencode-review.md`](docs/revision-opencode-review.md).
+- El mantenedor autoriza explícitamente a sus agentes y orquestador a invocar la
+  revisión en su nombre tras cada apertura o actualización de PR, sin que tenga que
+  intervenir en cada ronda.
+- Ciclo obligatorio: abrir o actualizar la PR → el agente u orquestador comenta
+  `/open-code-review` o `@open-code-review` en la PR con la cuenta del mantenedor →
+  leer los hallazgos → corregirlos, responder y resolver los hilos → repetir hasta que
+  no queden hallazgos pendientes → solo entonces pedir revisión humana.
 - En local, si el CLI `ocr` está instalado, pásalo sobre el diff antes de subir. Si no
   está instalado, no lo instales a ciegas: dilo y usa la revisión de la PR.
 - Si un hallazgo se rechaza, se explica en la PR con el motivo técnico; nunca se
