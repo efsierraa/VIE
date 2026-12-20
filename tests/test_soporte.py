@@ -501,3 +501,36 @@ def test_maximo_cinco_reportes_por_hora(client):
         assert _enviar(client).status_code == 200
     respuesta = _enviar(client)
     assert respuesta.status_code == 429
+
+
+def test_envio_final_borrador_handoff_requiere_consentimiento(client):
+    login(client, "guarda1")
+    borrador = {
+        "kind": "error",
+        "title": "Asistente: ¿Puede un niño entrar solo a la piscina?",
+        "description": (
+            "Pregunta: ¿Puede un niño entrar solo a la piscina?\n"
+            "Respuesta o aviso del asistente: No tengo esa información en la wiki de VIE.\n"
+            "Referencias citadas: Piscina (https://github.com/efsierraa/VIE/wiki/piscina)\n"
+            "Fotos adjuntas: 1\n"
+            "Idioma: Español"
+        ),
+        "page_url": "/soporte",
+    }
+    archivos = [("archivos", ("captura.png", _png(), "image/png"))]
+    sin_consentimiento = _enviar(
+        client,
+        datos=dict(borrador, consentimiento=""),
+        archivos=archivos,
+    )
+    assert sin_consentimiento.status_code == 400
+    con_consentimiento = _enviar(
+        client,
+        datos=dict(borrador, consentimiento="1"),
+        archivos=archivos,
+    )
+    assert con_consentimiento.status_code == 200, con_consentimiento.text
+    cuerpo = con_consentimiento.json()
+    assert cuerpo["ok"] is True
+    assert cuerpo["adjuntos"][0]["filename"] == "captura.png"
+    assert cuerpo["adjuntos"][0]["mime"] == "image/png"

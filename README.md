@@ -51,7 +51,7 @@ suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea 
 | **Admin · Historial** | Filtrar ingresos, paquetes y piscina por tipo, fecha, estado, texto o destino; exportar a Excel; asignar paquetes incluso después de entregados; controlar ediciones (qué cambió, quién y cuándo); y reemitir el QR de visitas `pendiente` o `dentro` y de paquetes `en_porteria`, con envío por WhatsApp y descarga desde una sola tarjeta |
 | **Piscina** | Registrar entradas y salidas de adultos, niños e invitados |
 | **Soporte** | Enviar reportes con adjuntos que se convierten en issues de GitHub |
-| **Asistente de soporte** | Responder dudas de uso solo con la wiki, con referencias y límite diario opcional |
+| **Asistente de soporte** | Responder dudas de uso solo con la wiki, con voz, fotos opcionales, referencias, límite diario y borrador para Soporte |
 
 En el celular, las páginas se organizan con una barra de navegación inferior.
 
@@ -402,6 +402,8 @@ wiki no cubre la pregunta, remite a `/soporte`. Responde en el idioma activo de 
 interfaz y prefiere las páginas `*-en.md` de la wiki cuando el idioma es inglés. No consulta
 datos privados de residentes, visitas, paquetes ni cuentas, y no ejecuta acciones en la app.
 
+Incluye **Dictar pregunta** (Web Speech API cuando el navegador lo permite; el texto queda editable, no se envía ni guarda audio), hasta **3 fotos JPEG/PNG/WebP de 2 MB cada una** (6 MB en total) con vista previa y quitar, y el enlace **Continuar en Soporte** que abre `/soporte` con un borrador en `sessionStorage` de la pregunta, última respuesta o aviso, referencias, fotos si caben e idioma. Nada se publica automáticamente: el formulario exige consentimiento y el borrador se limpia al enviar. Las fotos solo se envían al modelo con `VIE_AGENTE_VISION=1`; si el modelo no tiene visión, se avisa y se conservan para el handoff.
+
 Usa OpenCode Go (`deepseek-v4.1-flash` por defecto) mediante `VIE_AGENTE_API_KEY`; sin
 la clave responde no disponible y el panel de plataforma lo indica. La superadministración
 lo enciende o apaga y fija un límite diario **global** de solicitudes (fecha UTC; `0` o
@@ -618,6 +620,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_AGENTE_API_KEY` | Clave del modelo del asistente de soporte; sin ella responde no disponible | vacío |
 | `VIE_AGENTE_MODELO` | Modelo del asistente | `deepseek-v4.1-flash` |
 | `VIE_AGENTE_URL` | Base compatible OpenAI del proveedor | `https://opencode.ai/inference/go/openai/v1` |
+| `VIE_AGENTE_VISION` | `1` solo si el modelo configurado admite imágenes; las fotos se envían al modelo con visión y, si no, quedan para el borrador de Soporte | `0` |
 | `VIE_WIKI_DIR` | Directorio local de wiki inyectable (pruebas/operación local) | vacío |
 | `VIE_WIKI_REMOTE` | Repositorio Git de la wiki que lee el asistente | `https://github.com/efsierraa/VIE.wiki.git` |
 | `VIE_WIKI_BRANCH` | Rama de la wiki | `master` |

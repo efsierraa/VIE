@@ -13,6 +13,12 @@ El botón flotante de la app incluye **Asistente**, disponible en las pantallas 
 
 El enlace a **Soporte** permanece visible dentro del diálogo. El asistente solo orienta sobre el uso de la app; para reportar un error o pedir un cambio se usa el formulario de `/soporte`.
 
+## Voz y fotos
+
+- **Dictar la pregunta:** el botón **Dictar pregunta** usa el reconocimiento de voz del navegador (Web Speech API) cuando está disponible. El texto dictado se inserta en el campo, se puede editar antes de enviar y no se graba ni se envía audio; el micrófono requiere HTTPS o `localhost`. Si el navegador no lo soporta o se deniega el permiso, el diálogo muestra un aviso accesible y permite escribir normalmente.
+- **Fotos:** se pueden adjuntar hasta **3 fotos JPEG, PNG o WebP**, de **2 MB cada una** y **6 MB en total**, con vista previa y botón **Quitar**. El servidor verifica el MIME y el contenido real con Pillow, re-codifica las imágenes para quitar metadatos y no las guarda. El modelo recibe las fotos solo si la plataforma configuró un modelo con visión (`VIE_AGENTE_VISION=1`); si no, muestra un aviso, no analiza las imágenes y las conserva para el borrador de Soporte.
+- **Handoff a Soporte:** el enlace **Continuar en Soporte** del diálogo abre `/soporte` con un borrador en `sessionStorage` que incluye la pregunta, la última respuesta o aviso, las referencias citadas, las fotos adjuntas si caben y el idioma. Nada se publica automáticamente: la persona revisa el formulario y marca el consentimiento; el borrador se limpia tras un envío exitoso y no se pierde el texto si vuelve atrás.
+
 ## Disponibilidad y límite diario
 
 - **Desactivado:** si la superadministración de plataforma apagó el asistente, el diálogo muestra un aviso persistente y oculta el campo de pregunta.
@@ -24,7 +30,7 @@ El estado se consulta al abrir el diálogo, de modo que un cambio de configuraci
 
 ## Privacidad
 
-El asistente no consulta ni devuelve datos privados de residentes, visitas, paquetes, documentos ni cuentas. Al proveedor del modelo solo se envían la pregunta escrita por la persona y extractos de páginas públicas de la wiki de VIE. El asistente no ejecuta acciones en la app.
+El asistente no consulta ni devuelve datos privados de residentes, visitas, paquetes, documentos ni cuentas. Al proveedor del modelo solo se envían la pregunta escrita por la persona, las fotos que ella adjunte cuando el modelo tenga visión y extractos de páginas públicas de la wiki de VIE. El dictado no envía ni almacena audio; las fotos no se guardan en el servidor y el borrador de Soporte vive solo en la sesión del navegador hasta enviar el formulario con consentimiento. El asistente no ejecuta acciones en la app.
 
 ## Fuente de las respuestas
 

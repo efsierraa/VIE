@@ -45,7 +45,7 @@ The app covers two main flows — **people** (QR visits and pool) and **packages
 | **Admin · History** | Filter entries, packages, and pool by type, date, status, text, or tower; export to Excel; assign packages even after delivery; control edits (what changed, who, and when); and reissue the QR for `pendiente` or `dentro` visits and `en_porteria` packages, with WhatsApp delivery and download from a single card |
 | **Pool** | Record entries and exits for adults, children, and guests |
 | **Support** | Send reports with attachments that become GitHub issues |
-| **Support assistant** | Answer usage questions only from the wiki, with references and an optional daily limit |
+| **Support assistant** | Answer usage questions only from the wiki, with voice, optional photos, references, a daily limit, and a Support draft |
 
 On mobile, pages are organized with a bottom navigation bar.
 
@@ -150,6 +150,8 @@ Without `VIE_GITHUB_TOKEN`, the report remains **pending**; if creating the issu
 ### Support assistant
 
 The floating button includes **Assistant**, a dialog that answers usage questions with the VIE wiki as its only source and links the pages supporting each answer. If the wiki does not cover the question, it points to `/soporte`. It answers in the active interface language and prefers the wiki's `*-en.md` pages when the interface is in English. It does not access private resident, visit, package, or account data, and it performs no actions in the app.
+
+It includes **Dictate question** (Web Speech API when the browser allows it; text stays editable and no audio is sent or stored), up to **3 JPEG/PNG/WebP photos of 2 MB each** (6 MB total) with preview and remove, and the **Continue in Support** link that opens `/soporte` with a `sessionStorage` draft of the question, last answer or notice, references, photos if they fit, and language. Nothing is published automatically: the form requires consent and the draft is cleared on submit. Photos are sent to the model only with `VIE_AGENTE_VISION=1`; otherwise a notice is shown and they are kept for the handoff.
 
 It uses OpenCode Go (`deepseek-v4.1-flash` by default) through `VIE_AGENTE_API_KEY`; without that key it responds unavailable and the platform panel shows it. Superadministration enables or disables it and sets a **global** daily request limit (UTC date; `0` or empty = no limit) from `/plataforma → Support assistant`. The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte.md](docs/asistente-soporte.md). The user page is in the wiki: [Support assistant](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-en).
 
@@ -289,6 +291,7 @@ Open `http://127.0.0.1:8000`.
 | `VIE_AGENTE_API_KEY` | Model API key for the support assistant; without it the assistant responds unavailable | empty |
 | `VIE_AGENTE_MODELO` | Assistant model | `deepseek-v4.1-flash` |
 | `VIE_AGENTE_URL` | OpenAI-compatible provider base URL | `https://opencode.ai/inference/go/openai/v1` |
+| `VIE_AGENTE_VISION` | `1` only if the configured model accepts images; photos go to a vision model and otherwise stay for the Support draft | `0` |
 | `VIE_WIKI_DIR` | Injectable local wiki directory (tests/local operation) | empty |
 | `VIE_WIKI_REMOTE` | Git repository of the wiki the assistant reads | `https://github.com/efsierraa/VIE.wiki.git` |
 | `VIE_WIKI_BRANCH` | Wiki branch | `master` |

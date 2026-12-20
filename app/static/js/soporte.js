@@ -20,6 +20,7 @@
   const lista = document.getElementById("soporte-adjuntos");
   const cajaError = document.getElementById("soporte-error");
   const cajaEnviado = document.getElementById("soporte-enviado");
+  const avisoHandoff = document.getElementById("soporte-handoff-aviso");
   const botonEnviar = document.getElementById("soporte-enviar");
   const botonGrabar = document.getElementById("soporte-grabar");
   const botonCancelar = document.getElementById("soporte-cancelar-grabacion");
@@ -52,6 +53,49 @@
   function limpiarEnviado() {
     cajaEnviado.hidden = true;
     cajaEnviado.textContent = "";
+  }
+
+  function dataUrlAFile(dataUrl, nombre, mime) {
+    if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:")) return null;
+    const coma = dataUrl.indexOf(",");
+    if (coma < 0) return null;
+    const coincidencia = /^data:(image\/(?:jpeg|png|webp));base64$/i.exec(dataUrl.slice(0, coma));
+    if (!coincidencia) return null;
+    let binario;
+    try {
+      binario = atob(dataUrl.slice(coma + 1));
+    } catch {
+      return null;
+    }
+    const bytes = new Uint8Array(binario.length);
+    for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
+    const tipo = typeof mime === "string" && /^image\/(?:jpeg|png|webp)$/i.test(mime)
+      ? mime.toLowerCase()
+      : coincidencia[1].toLowerCase();
+    return new File([bytes], String(nombre || "foto").slice(0, 120), {type: tipo});
+  }
+
+  function aplicarHandoff() {
+    if (!window.VieHandoff) return;
+    const datos = window.VieHandoff.leer();
+    if (!datos) return;
+    const borrador = window.VieHandoff.describir(datos, window.tSeguro);
+    const campoTitulo = form.querySelector("input[name=title]");
+    const campoDescripcion = form.querySelector("textarea[name=description]");
+    if (campoTitulo && !campoTitulo.value.trim()) campoTitulo.value = borrador.titulo;
+    if (campoDescripcion && !campoDescripcion.value.trim()) {
+      campoDescripcion.value = borrador.descripcion;
+    }
+    const fotos = Array.isArray(datos.fotos) ? datos.fotos : [];
+    for (const foto of fotos.slice(0, MAX_ARCHIVOS)) {
+      if (!foto || typeof foto !== "object") continue;
+      const archivo = dataUrlAFile(foto.data_url, foto.nombre, foto.mime);
+      if (archivo) agregarArchivos([archivo]);
+    }
+    if (avisoHandoff) {
+      avisoHandoff.textContent = window.tSeguro("soporte.handoff_ayuda");
+      avisoHandoff.hidden = false;
+    }
   }
 
   function crearAdjunto(entrada) {
@@ -308,6 +352,8 @@
     }, 1000);
   }
 
+  aplicarHandoff();
+
   if (puedeGrabar && botonGrabar && botonCancelar && avisoGrabacion) {
     botonGrabar.addEventListener("click", () => {
       if (grabador && grabador.state !== "inactive") {
@@ -380,6 +426,11 @@
       }
       form.reset();
       vaciarAdjuntos();
+      if (window.VieHandoff) window.VieHandoff.limpiar();
+      if (avisoHandoff) {
+        avisoHandoff.hidden = true;
+        avisoHandoff.textContent = "";
+      }
       mostrarEnviado(cuerpo);
     } catch {
       mostrarError([window.tSeguro("js.soporte.no_enviar_red", {conexion: AVISO_SIN_CONEXION})]);

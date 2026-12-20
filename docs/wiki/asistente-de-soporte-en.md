@@ -13,6 +13,12 @@ The app's floating button includes **Assistant**, available on screens that show
 
 The **Support** link remains visible inside the dialog. The assistant only guides app usage; to report an error or request a change, use the `/soporte` form.
 
+## Voice and photos
+
+- **Dictate the question:** the **Dictate question** button uses the browser's speech recognition (Web Speech API) when available. Dictated text is inserted into the field, can be edited before sending, and no audio is recorded or sent; the microphone requires HTTPS or `localhost`. If the browser does not support it or permission is denied, the dialog shows an accessible notice and lets you type normally.
+- **Photos:** attach up to **3 JPEG, PNG, or WebP photos**, **2 MB each** and **6 MB total**, with preview and a **Remove** button. The server verifies the real MIME and content with Pillow, re-encodes images to strip metadata, and does not store them. The model receives photos only if the platform configured a vision-capable model (`VIE_AGENTE_VISION=1`); otherwise it shows a notice, does not analyze the images, and keeps them for the Support draft.
+- **Support handoff:** the **Continue in Support** link in the dialog opens `/soporte` with a `sessionStorage` draft containing the question, last answer or notice, cited references, attached photos if they fit, and the language. Nothing is published automatically: the person reviews the form and checks consent; the draft is cleared after a successful submission and the text is not lost when going back.
+
 ## Availability and daily limit
 
 - **Disabled:** if platform superadministration turned the assistant off, the dialog shows a persistent notice and hides the question field.
@@ -24,7 +30,7 @@ The state is checked when the dialog opens, so a configuration change or quota r
 
 ## Privacy
 
-The assistant does not read or return private data about residents, visits, packages, documents, or accounts. Only the question written by the person and excerpts from public VIE wiki pages are sent to the model provider. The assistant performs no actions in the app.
+The assistant does not read or return private data about residents, visits, packages, documents, or accounts. Only the question written by the person, photos they attach when the model supports vision, and excerpts from public VIE wiki pages are sent to the model provider. Dictation sends and stores no audio; photos are not stored on the server, and the Support draft lives only in the browser session until the form is submitted with consent. The assistant performs no actions in the app.
 
 ## Answer sources
 

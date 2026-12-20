@@ -1737,8 +1737,8 @@ dialog.dialogo-asistente {
   width: min(34rem, calc(100vw - 2rem));
   max-width: 100%;
   margin: auto;
-  height: min(36rem, calc(100vh - 2rem));
-  height: min(36rem, calc(100dvh - 2rem));
+  height: min(40rem, calc(100vh - 2rem));
+  height: min(40rem, calc(100dvh - 2rem));
   max-height: calc(100vh - 2rem);
   max-height: calc(100dvh - 2rem);
   padding: 0;
@@ -1840,6 +1840,77 @@ dialog.dialogo-asistente::backdrop { background: rgba(0, 0, 0, 0.45); }
   font-weight: 600;
   color: var(--gris-texto);
 }
+.dialogo-asistente-voz {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
+}
+.dialogo-asistente-voz button {
+  min-height: 44px;
+}
+.dialogo-asistente-voz .hint {
+  margin: 0;
+  font-size: 0.82rem;
+}
+.dialogo-asistente-fotos {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
+  margin-top: 0.1rem;
+}
+.dialogo-asistente-fotos label.button {
+  margin: 0;
+  min-height: 44px;
+}
+#asistente-fotos:focus-visible + label[for="asistente-fotos"] {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
+}
+.dialogo-asistente-fotos-lista {
+  flex-basis: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.asistente-foto {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 1 1 140px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.25rem;
+  border: 1px solid var(--gris-borde);
+  border-radius: 8px;
+  background: var(--superficie);
+}
+.asistente-foto img {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.asistente-foto-nombre {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+.asistente-foto button {
+  flex: none;
+  min-height: 44px;
+}
+.dialogo-asistente-fotos .hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+}
 .dialogo-asistente-envio {
   display: flex;
   align-items: flex-end;
@@ -1887,7 +1958,7 @@ dialog.dialogo-asistente::backdrop { background: rgba(0, 0, 0, 0.45); }
 @media (max-width: 480px) {
   dialog.dialogo-asistente {
     width: calc(100vw - 2rem);
-    height: min(36rem, calc(100dvh - 2rem));
+    height: min(40rem, calc(100dvh - 2rem));
   }
   .dialogo-asistente-envio button[type="submit"] { padding-left: 0.9rem; padding-right: 0.9rem; }
 }

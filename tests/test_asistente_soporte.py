@@ -1,16 +1,21 @@
 """Asistente de soporte (#212): wiki dinámica, recuperación, modelo mockeado,
 cupo diario global, permisos, panel y diálogo. Ninguna prueba abre red."""
 
+import base64
 import importlib.util
+import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from html.parser import HTMLParser
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from PIL import Image
 from fastapi.testclient import TestClient
 
 from conftest import login
@@ -697,7 +702,18 @@ def test_ui_render_menu_dialogo_panel_y_csp(client, cliente_superadmin, monkeypa
 
     # Sin scripts inline en la plantilla base ni en el diálogo.
     base = (ROOT / "app" / "templates" / "base.html").read_text(encoding="utf-8")
-    assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", base)
+    class _ScriptsInline(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.inline = []
+
+        def handle_starttag(self, tag, attrs):
+            if tag.lower() == "script" and not dict(attrs).get("src"):
+                self.inline.append(tag)
+
+    parser = _ScriptsInline()
+    parser.feed(base)
+    assert not parser.inline
     assert "style=" not in base
     js = (ROOT / "app" / "static" / "js" / "asistente.js").read_text(encoding="utf-8")
     assert "innerHTML" not in js
@@ -1060,3 +1076,269 @@ def test_panel_asistente_tolera_estado_no_disponible(cliente_superadmin, monkeyp
     assert "Estado no disponible" in panel
     assert "Desactivado" not in panel
     assert 'value=""' in panel
+
+
+def _data_url_foto(formato="PNG", color=(220, 40, 40)):
+    salida = io.BytesIO()
+    Image.new("RGB", (16, 16), color).save(salida, formato)
+    mime = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}[formato]
+    return f"data:{mime};base64," + base64.b64encode(salida.getvalue()).decode()
+
+
+def test_procesar_fotos_valida_formato_real_y_limites(monkeypatch):
+    fotos, error = asistente.procesar_fotos(
+        [
+            {"data_url": _data_url_foto("PNG"), "nombre": "captura.png"},
+            {"data_url": _data_url_foto("JPEG"), "nombre": "../foto.jpg"},
+            {"data_url": _data_url_foto("WEBP"), "nombre": "foto.webp"},
+        ]
+    )
+    assert error is None
+    assert [foto.mime for foto in fotos] == [
+        "image/png",
+        "image/jpeg",
+        "image/webp",
+    ]
+    assert "/" not in fotos[1].nombre and "\\" not in fotos[1].nombre
+    for foto in fotos:
+        assert foto.data_url.startswith(f"data:{foto.mime};base64,")
+        datos = base64.b64decode(foto.data_url.split(",", 1)[1])
+        assert Image.open(io.BytesIO(datos)).format in {"PNG", "JPEG", "WEBP"}
+
+    exif = Image.Exif()
+    exif[0x010F] = "CamaraPrivada"
+    salida = io.BytesIO()
+    Image.new("RGB", (16, 16), (20, 120, 220)).save(salida, "JPEG", exif=exif)
+    con_exif, error = asistente.procesar_fotos(
+        ["data:image/jpeg;base64," + base64.b64encode(salida.getvalue()).decode()]
+    )
+    assert error is None and con_exif
+    limpia = Image.open(io.BytesIO(base64.b64decode(con_exif[0].data_url.split(",", 1)[1])))
+    assert "exif" not in limpia.info
+
+    for valor in (
+        "data:image/svg+xml;base64," + base64.b64encode(b"<svg/>").decode(),
+        "data:image/gif;base64," + base64.b64encode(b"GIF89a").decode(),
+        {"data_url": "data:image/png;base64," + base64.b64encode(b"no es imagen").decode()},
+        "data:image/png;base64,AAAA",
+    ):
+        _, error = asistente.procesar_fotos([valor])
+        assert error is not None and error[0] in {"asistente.fotos_tipo", "asistente.fotos_invalida"}
+
+    _, error = asistente.procesar_fotos(
+        ["data:image/png;base64," + base64.b64encode(b"no es imagen").decode()]
+    )
+    assert error[0] == "asistente.fotos_invalida"
+    jpeg = _data_url_foto("JPEG").split(",", 1)[1]
+    _, error = asistente.procesar_fotos([f"data:image/png;base64,{jpeg}"])
+    assert error[0] == "asistente.fotos_tipo"
+
+    _, error = asistente.procesar_fotos(
+        [{"data_url": _data_url_foto("PNG")}] * (asistente.MAX_FOTOS + 1)
+    )
+    assert error == ("asistente.fotos_maximo", {"max": asistente.MAX_FOTOS})
+
+    monkeypatch.setattr(asistente, "MAX_BYTES_FOTO", 1)
+    _, error = asistente.procesar_fotos([{"data_url": _data_url_foto("PNG")}])
+    assert error[0] in {"asistente.fotos_tamano", "asistente.fotos_total"}
+    monkeypatch.setattr(asistente, "MAX_BYTES_FOTO", 2 * 1024 * 1024)
+    monkeypatch.setattr(asistente, "MAX_BYTES_FOTOS", 1)
+    _, error = asistente.procesar_fotos([{"data_url": _data_url_foto("PNG")}])
+    assert error[0] == "asistente.fotos_total"
+
+
+def test_api_fotos_sin_vision_no_envia_imagenes_y_avisa(client, monkeypatch):
+    monkeypatch.delenv("VIE_AGENTE_VISION", raising=False)
+    llamadas = _mock_modelo(monkeypatch, texto="Entra con adulto.", slugs=["piscina"])
+    login(client, "guarda1")
+    r = client.post(
+        "/api/asistente/pregunta",
+        json={
+            "pregunta": "¿Puede un niño entrar solo a la piscina?",
+            "fotos": [{"data_url": _data_url_foto("PNG"), "nombre": "captura.png"}],
+        },
+    )
+    assert r.status_code == 200, r.text
+    cuerpo = r.json()
+    assert cuerpo["respuesta"]["fotos"][0]["enviada_al_modelo"] is False
+    assert "no analiza fotos" in cuerpo["respuesta"]["aviso_fotos"]
+    assert "data:image" not in r.text
+    assert cuerpo["estado"]["vision_disponible"] is False
+    assert isinstance(llamadas[0]["mensajes"][1]["content"], str)
+    assert "data:image" not in json.dumps(llamadas[0]["mensajes"])
+    assert json.loads(llamadas[0]["mensajes"][1]["content"])["pregunta"].startswith("¿Puede")
+
+
+def test_api_fotos_con_vision_las_envia_al_modelo(client, monkeypatch):
+    monkeypatch.setenv("VIE_AGENTE_VISION", "1")
+    llamadas = _mock_modelo(monkeypatch, texto="Mira la foto.", slugs=["piscina"])
+    login(client, "guarda1")
+    r = client.post(
+        "/api/asistente/pregunta",
+        json={
+            "pregunta": "¿Puede un niño entrar solo a la piscina?",
+            "fotos": [{"data_url": _data_url_foto("PNG"), "nombre": "captura.png"}],
+        },
+    )
+    assert r.status_code == 200, r.text
+    cuerpo = r.json()
+    assert cuerpo["respuesta"]["fotos"][0]["enviada_al_modelo"] is True
+    assert "aviso_fotos" not in cuerpo["respuesta"]
+    contenido = llamadas[0]["mensajes"][1]["content"]
+    assert isinstance(contenido, list)
+    assert json.loads(contenido[0]["text"])["fotos_adjuntas"] == 1
+    assert contenido[1]["type"] == "image_url"
+    assert contenido[1]["image_url"]["url"].startswith("data:image/png;base64,")
+    assert "fotos adjuntas" in llamadas[0]["mensajes"][0]["content"].lower()
+    assert "data:image" not in r.text
+
+
+def test_api_fotos_invalidas_responden_400_sin_consumir_cupo(client, monkeypatch):
+    llamadas = _mock_modelo(monkeypatch)
+    login(client, "guarda1")
+    r = client.post(
+        "/api/asistente/pregunta",
+        json={
+            "pregunta": "¿Puede un niño entrar solo a la piscina?",
+            "fotos": [{"data_url": _data_url_foto("PNG")}] * (asistente.MAX_FOTOS + 1),
+        },
+    )
+    cuerpo = _assert_error_asistente(r, 400, "foto_invalida")
+    assert "hasta 3" in cuerpo["mensaje"]
+    r = client.post(
+        "/api/asistente/pregunta",
+        json={
+            "pregunta": "¿Puede un niño entrar solo a la piscina?",
+            "fotos": ["data:image/png;base64,AAAA"],
+        },
+    )
+    _assert_error_asistente(r, 400, "foto_invalida")
+    assert llamadas == []
+    assert client.get("/api/asistente/estado").json()["usado"] == 0
+
+
+def test_interfaz_voz_fotos_y_handoff(client):
+    login(client, "guarda1")
+    html = client.get("/guarda").text
+    assert 'id="asistente-voz"' in html
+    assert 'aria-pressed="false"' in html
+    assert "Dictar pregunta" in html
+    assert 'id="asistente-voz-estado"' in html
+    assert 'id="asistente-fotos"' in html
+    assert 'accept="image/jpeg,image/png,image/webp"' in html
+    assert 'id="asistente-fotos-lista"' in html
+    assert 'id="asistente-fotos-aviso"' in html
+    assert 'id="asistente-enlace-soporte" href="/soporte">Continuar en Soporte</a>' in html
+    assert "asistente_handoff.js?v=" in html
+
+    js = (ROOT / "app" / "static" / "js" / "asistente.js").read_text(encoding="utf-8")
+    for fragmento in (
+        "SpeechRecognition",
+        "webkitSpeechRecognition",
+        "asistente.voz_no_disponible",
+        "asistente.voz_denegado",
+        "asistente.voz_error",
+        "asistente.voz_detener",
+        "readAsDataURL",
+        "asistente.fotos_maximo",
+        "asistente.fotos_tamano",
+        "window.VieHandoff",
+    ):
+        assert fragmento in js
+    assert "MediaRecorder" not in js and "new FormData" not in js
+    soporte_html = client.get("/soporte").text
+    assert 'id="soporte-handoff-aviso"' in soporte_html
+    soporte_js = (ROOT / "app" / "static" / "js" / "soporte.js").read_text(encoding="utf-8")
+    for fragmento in (
+        "window.VieHandoff.leer()",
+        "window.VieHandoff.describir",
+        "window.VieHandoff.limpiar()",
+        "input[name=title]",
+        "textarea[name=description]",
+        "soporte-handoff-aviso",
+    ):
+        assert fragmento in soporte_js
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_handoff_payload_precarga_y_cuota_con_node():
+    catalogo = json.loads((ROOT / "app" / "i18n" / "en.json").read_text(encoding="utf-8"))
+    script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+let store = {};
+let cuota = false;
+const storage = {
+  setItem(k, v) {
+    if (cuota && String(v).includes('data:image')) throw new Error('quota');
+    store[k] = String(v);
+  },
+  getItem(k) {
+    return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null;
+  },
+  removeItem(k) { delete store[k]; }
+};
+const window = {sessionStorage: storage};
+const ctx = vm.createContext({window, console});
+vm.runInContext(fs.readFileSync(input.modulo, 'utf8'), ctx);
+const api = window.VieHandoff;
+const payload = api.construirPayload(input.entrada);
+const guardado = api.guardar(payload);
+const leido = api.leer();
+const t = (clave, params) => {
+  const texto = input.catalogo[clave] || clave;
+  return texto.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (m, n) =>
+    params && Object.prototype.hasOwnProperty.call(params, n) ? String(params[n]) : m);
+};
+const borrador = api.describir(leido, t);
+api.limpiar();
+const limpio = api.leer();
+cuota = true;
+const cuotaResultado = api.guardar(api.construirPayload(input.entrada));
+const sinFotos = api.leer();
+console.log(JSON.stringify({guardado, leido, borrador, limpio, cuotaResultado, sinFotos}));
+"""
+    entrada = {
+        "idioma": "en",
+        "pregunta": "How do I deliver a package?",
+        "respuesta": "I don't have that information in the VIE wiki.",
+        "referencias": [
+            {
+                "titulo": "Packages",
+                "url": "https://github.com/efsierraa/VIE/wiki/paquetes-en",
+            }
+        ],
+        "fotos": [{"nombre": "captura.png", "data_url": _data_url_foto("PNG")}],
+    }
+    r = subprocess.run(
+        ["node", "-e", script],
+        input=json.dumps(
+            {
+                "modulo": str(ROOT / "app" / "static" / "js" / "asistente_handoff.js"),
+                "catalogo": catalogo,
+                "entrada": entrada,
+            }
+        ),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        cwd=str(ROOT),
+    )
+    assert r.returncode == 0, r.stderr or r.stdout
+    datos = json.loads(r.stdout)
+    assert datos["guardado"] == "completo"
+    assert datos["leido"]["idioma"] == "en"
+    assert datos["leido"]["pregunta"] == entrada["pregunta"]
+    assert len(datos["leido"]["fotos"]) == 1
+    assert datos["borrador"]["titulo"].startswith("Assistant: How do I deliver a package?")
+    descripcion = datos["borrador"]["descripcion"]
+    assert "Question: How do I deliver a package?" in descripcion
+    assert "Assistant answer or notice: I don't have that information in the VIE wiki." in descripcion
+    assert "Cited references: Packages (https://github.com/efsierraa/VIE/wiki/paquetes-en)" in descripcion
+    assert "Attached photos: 1" in descripcion
+    assert "Language: English" in descripcion
+    assert datos["limpio"] is None
+    assert datos["cuotaResultado"] == "sin_fotos"
+    assert datos["sinFotos"]["fotos"] == []
+    assert datos["sinFotos"]["fotos_omitidas"] is True

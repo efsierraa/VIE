@@ -4,6 +4,7 @@
 <h1>{{ t('soporte.titulo') }}</h1>
 <noscript><p class="alert error">{{ t('soporte.noscript') }}</p></noscript>
 <p class="hint">{{ t('soporte.ayuda') }}</p>
+<p id="soporte-handoff-aviso" class="alert alerta" role="status" hidden></p>
 {% if user.role in ("admin", "superadmin") %}
 <p class="hint"><a href="/admin/soporte">{{ t('soporte.ver_reportes') }}</a></p>
 {% endif %}

@@ -13,6 +13,9 @@ paquetes o cuentas.
 
 from __future__ import annotations
 
+import base64
+import binascii
+import io
 import json
 import logging
 import os
@@ -40,6 +43,7 @@ except ImportError:  # Linux/macOS
     msvcrt = None
 
 import httpx
+from PIL import Image, UnidentifiedImageError
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -63,6 +67,23 @@ MAX_CHARS_EXTRACTO = 1800
 MAX_CHARS_RESPUESTA = 4000
 MAX_SLUGS = 8
 MAX_LIMITE_DIARIO = 1_000_000
+MAX_FOTOS = 3
+MAX_BYTES_FOTO = 2 * 1024 * 1024
+MAX_BYTES_FOTOS = 6 * 1024 * 1024
+MAX_PIXELES_FOTO = 12_000_000
+MIMES_FOTO = {
+    "image/jpeg": ("JPEG", ".jpg"),
+    "image/png": ("PNG", ".png"),
+    "image/webp": ("WEBP", ".webp"),
+}
+_MIME_FOTO_RE = re.compile(r"^data:(image/(?:jpeg|png|webp));base64$", re.IGNORECASE)
+_ERRORES_IMAGEN = (
+    UnidentifiedImageError,
+    OSError,
+    ValueError,
+    SyntaxError,
+    getattr(Image, "DecompressionBombError", OSError),
+)
 TTL_WIKI_SEGUNDOS = 60.0
 TIMEOUT_GIT_SEGUNDOS = 20
 TIMEOUT_MODELO_SEGUNDOS = 60
@@ -84,6 +105,113 @@ def texto_sin_cobertura(idioma: str | None = None) -> str:
 
 def texto_sin_disponibilidad(idioma: str | None = None) -> str:
     return i18n.traducir(_idioma(idioma), "asistente.sin_disponibilidad")
+
+
+@dataclass(frozen=True)
+class FotoAsistente:
+    nombre: str
+    mime: str
+    size: int
+    data_url: str
+
+
+def _nombre_foto(valor, indice: int, extension: str) -> str:
+    nombre = re.sub(r"[\x00-\x1f\x7f/\\]+", "_", str(valor or "")).strip()[-120:]
+    return nombre or f"foto-{indice}{extension}"
+
+
+def procesar_fotos(
+    fotos, *, idioma: str | None = None
+) -> tuple[list[FotoAsistente], tuple[str, dict] | None]:
+    """Valida y normaliza fotos JPEG/PNG/WebP sin escribirlas a disco.
+
+    Devuelve `(fotos, error)`; el error es una clave i18n y sus parámetros.
+    Re-codifica con Pillow para verificar el contenido real y quitar metadatos.
+    """
+    if fotos is None:
+        return [], None
+    if not isinstance(fotos, list):
+        return [], ("asistente.fotos_tipo", {})
+    if len(fotos) > MAX_FOTOS:
+        return [], ("asistente.fotos_maximo", {"max": MAX_FOTOS})
+    resultado: list[FotoAsistente] = []
+    total_crudo = 0
+    total_salida = 0
+    max_mb = max(1, MAX_BYTES_FOTO // (1024 * 1024))
+    total_mb = max(1, MAX_BYTES_FOTOS // (1024 * 1024))
+    for indice, item in enumerate(fotos, 1):
+        if isinstance(item, dict):
+            data_url = item.get("data_url")
+            nombre = item.get("nombre")
+        elif isinstance(item, str):
+            data_url = item
+            nombre = None
+        else:
+            return [], ("asistente.fotos_tipo", {})
+        if not isinstance(data_url, str):
+            return [], ("asistente.fotos_tipo", {})
+        cabecera, separador, b64 = data_url.partition(",")
+        coincidencia = _MIME_FOTO_RE.fullmatch(cabecera.strip()) if separador else None
+        if coincidencia is None or not b64:
+            return [], ("asistente.fotos_tipo", {})
+        mime = coincidencia.group(1).lower()
+        formato_esperado, extension = MIMES_FOTO[mime]
+        if len(b64) > ((MAX_BYTES_FOTO + 2) // 3) * 4 + 4:
+            return [], ("asistente.fotos_tamano", {"max_mb": max_mb})
+        try:
+            crudo = base64.b64decode(b64, validate=True)
+        except (binascii.Error, ValueError):
+            return [], ("asistente.fotos_invalida", {})
+        if not crudo:
+            return [], ("asistente.fotos_invalida", {})
+        if len(crudo) > MAX_BYTES_FOTO:
+            return [], ("asistente.fotos_tamano", {"max_mb": max_mb})
+        total_crudo += len(crudo)
+        if total_crudo > MAX_BYTES_FOTOS:
+            return [], ("asistente.fotos_total", {"max_mb": total_mb})
+        try:
+            with Image.open(io.BytesIO(crudo)) as imagen:
+                if imagen.format != formato_esperado:
+                    return [], ("asistente.fotos_tipo", {})
+                ancho, alto = imagen.size
+                if ancho <= 0 or alto <= 0 or ancho * alto > MAX_PIXELES_FOTO:
+                    return [], ("asistente.fotos_pixeles", {})
+                imagen.verify()
+            with Image.open(io.BytesIO(crudo)) as imagen:
+                imagen.load()
+                salida = io.BytesIO()
+                if formato_esperado == "JPEG":
+                    imagen.convert("RGB").save(
+                        salida, format="JPEG", quality=85, optimize=True
+                    )
+                elif formato_esperado == "PNG":
+                    imagen.save(salida, format="PNG", optimize=True)
+                else:
+                    if imagen.mode not in ("RGB", "RGBA"):
+                        imagen = imagen.convert("RGBA" if "A" in imagen.getbands() else "RGB")
+                    imagen.save(salida, format="WEBP", quality=85)
+            datos_finales = salida.getvalue()
+        except _ERRORES_IMAGEN:
+            return [], ("asistente.fotos_invalida", {})
+        if not datos_finales:
+            return [], ("asistente.fotos_invalida", {})
+        if len(datos_finales) > MAX_BYTES_FOTO:
+            return [], ("asistente.fotos_tamano", {"max_mb": max_mb})
+        total_salida += len(datos_finales)
+        if total_salida > MAX_BYTES_FOTOS:
+            return [], ("asistente.fotos_total", {"max_mb": total_mb})
+        resultado.append(
+            FotoAsistente(
+                nombre=_nombre_foto(nombre, indice, extension),
+                mime=mime,
+                size=len(datos_finales),
+                data_url=(
+                    f"data:{mime};base64,"
+                    + base64.b64encode(datos_finales).decode("ascii")
+                ),
+            )
+        )
+    return resultado, None
 
 
 def idioma_de_pagina(pagina: "Pagina") -> str:
@@ -650,23 +778,46 @@ def construir_mensajes(
     resultados: list[tuple[Pagina, str]],
     *,
     idioma: str | None = None,
+    fotos: list[FotoAsistente] | None = None,
+    usar_vision: bool | None = None,
 ) -> list[dict]:
     """Mensajes para el modelo: instrucciones del idioma activo + pregunta y extractos.
 
     La pregunta viaja como campo dentro de un JSON; el prompt la declara no
-    confiable. Solo se incluyen pregunta y wiki: nada de datos de la base.
+    confiable. Las fotos solo se adjuntan al modelo si se indica (o detecta)
+    soporte de visión; nunca se escriben a disco ni se registran.
     """
+    idioma_actual = _idioma(idioma)
     paginas = [
         {"slug": pagina.slug, "titulo": pagina.titulo, "extracto": extracto}
         for pagina, extracto in resultados
     ]
-    contenido_usuario = json.dumps(
-        {"pregunta": pregunta, "paginas": paginas, "idioma": _idioma(idioma)},
-        ensure_ascii=False,
+    datos_usuario = {
+        "pregunta": pregunta,
+        "paginas": paginas,
+        "idioma": idioma_actual,
+    }
+    incluir_fotos = bool(fotos) and (
+        modelo_soporta_vision() if usar_vision is None else usar_vision
     )
+    if incluir_fotos:
+        datos_usuario["fotos_adjuntas"] = len(fotos)
+    contenido_usuario = json.dumps(datos_usuario, ensure_ascii=False)
+    sistema = instrucciones_sistema(idioma_actual)
+    if incluir_fotos:
+        sistema += "\n- " + i18n.traducir(idioma_actual, "asistente.regla_fotos")
+        contenido: str | list[dict] = [
+            {"type": "text", "text": contenido_usuario},
+            *[
+                {"type": "image_url", "image_url": {"url": foto.data_url}}
+                for foto in fotos or []
+            ],
+        ]
+    else:
+        contenido = contenido_usuario
     return [
-        {"role": "system", "content": instrucciones_sistema(idioma)},
-        {"role": "user", "content": contenido_usuario},
+        {"role": "system", "content": sistema},
+        {"role": "user", "content": contenido},
     ]
 
 
@@ -687,6 +838,18 @@ def configuracion_modelo() -> dict:
 
 def modelo_configurado() -> bool:
     return bool((os.environ.get("VIE_AGENTE_API_KEY") or "").strip())
+
+
+def modelo_soporta_vision() -> bool:
+    """`VIE_AGENTE_VISION=1` habilita el envío de fotos al modelo multimodal."""
+    return (os.environ.get("VIE_AGENTE_VISION") or "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "si",
+        "sí",
+        "on",
+    }
 
 
 def _validar_url_modelo(url: str) -> str:
@@ -970,6 +1133,9 @@ def estado_publico(db: Session, config: AsistenteConfig | None = None) -> dict:
         "motivo": motivo,
         "max_pregunta": MAX_PREGUNTA,
         "max_limite_diario": MAX_LIMITE_DIARIO,
+        "max_fotos": MAX_FOTOS,
+        "max_bytes_foto": MAX_BYTES_FOTO,
+        "vision_disponible": modelo_soporta_vision(),
         "wiki_url_base": WIKI_URL_BASE,
     }
 
@@ -1077,13 +1243,43 @@ def liberar_solicitud(db: Session, *, intentos: int = 2) -> bool:
     return False
 
 
+def _fotos_de_respuesta(
+    fotos: list[FotoAsistente],
+    usar_vision: bool,
+    idioma: str | None = None,
+) -> dict:
+    if not fotos:
+        return {}
+    datos = {
+        "fotos": [
+            {
+                "nombre": foto.nombre,
+                "mime": foto.mime,
+                "size": foto.size,
+                "enviada_al_modelo": usar_vision,
+            }
+            for foto in fotos
+        ]
+    }
+    if not usar_vision:
+        datos["aviso_fotos"] = i18n.traducir(
+            _idioma(idioma), "asistente.fotos_sin_vision"
+        )
+    return datos
+
+
 def responder_pregunta(
-    db: Session, pregunta: str, *, idioma: str | None = None
+    db: Session,
+    pregunta: str,
+    *,
+    idioma: str | None = None,
+    fotos: list[FotoAsistente] | None = None,
 ) -> dict:
     """Responde una pregunta: cupo, wiki, recuperación y modelo.
 
     Las preguntas sin cobertura no llaman al modelo ni consumen cupo. Si el
     modelo o la lectura de la wiki fallan, el lugar reservado se devuelve.
+    Las fotos ya vienen validadas por `procesar_fotos`; nunca se persisten.
     """
     idioma_actual = _idioma(idioma)
     pregunta = (pregunta or "").strip()
@@ -1118,13 +1314,17 @@ def responder_pregunta(
     if not resultados and len(preferidas) < len(paginas):
         otras = [p for p in paginas if idioma_de_pagina(p) != idioma_actual]
         resultados = recuperar(pregunta, otras)
+    vision = modelo_soporta_vision()
+    fotos_actuales = fotos or []
     if not resultados:
+        respuesta_sin = {
+            "texto": texto_sin_cobertura(idioma_actual),
+            "referencias": [],
+            "sin_cobertura": True,
+            **_fotos_de_respuesta(fotos_actuales, vision, idioma_actual),
+        }
         return {
-            "respuesta": {
-                "texto": texto_sin_cobertura(idioma_actual),
-                "referencias": [],
-                "sin_cobertura": True,
-            },
+            "respuesta": respuesta_sin,
             "estado": estado_publico(db),
         }
 
@@ -1136,7 +1336,13 @@ def responder_pregunta(
     exito = False
     respuesta: dict | None = None
     try:
-        mensajes = construir_mensajes(pregunta, resultados, idioma=idioma_actual)
+        mensajes = construir_mensajes(
+            pregunta,
+            resultados,
+            idioma=idioma_actual,
+            fotos=fotos_actuales,
+            usar_vision=vision,
+        )
         config_modelo = configuracion_modelo()
         contenido = llamar_modelo(
             mensajes,
@@ -1149,6 +1355,7 @@ def responder_pregunta(
         respuesta = validar_respuesta_modelo(
             datos, paginas_por_slug, idioma=idioma_actual
         )
+        respuesta.update(_fotos_de_respuesta(fotos_actuales, vision, idioma_actual))
         exito = True
     finally:
         if not exito:

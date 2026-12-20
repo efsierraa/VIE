@@ -5,6 +5,6 @@
 | Render | Hosting + HTTPS, DDoS de borde (Cloudflare) | Caída, logs 7 días, abuso de capa 7 | Redeploy desde Git, `/health`, límites de aplicación, revisión semanal, `docs/seguridad-ddos.md` |
 | Neon | Postgres + PITR | Borrado, región | Respaldo lógico + prueba trimestral |
 | GitHub | Código + CI + Dependabot | Acceso | Solo admins del repo hacen merge; Dependabot semanal con auto-merge tras aprobación y checks de tests (SQLite y PostgreSQL) y pip-audit |
-| OpenCode Go | Modelo del asistente de soporte | Transferencia a un tercero y costo por solicitud | Solo se activa con `VIE_AGENTE_API_KEY`; envía únicamente la pregunta escrita y extractos públicos de la wiki (sin datos de residentes, visitas, paquetes ni cuentas). La superadministración puede desactivarlo y fijar un límite diario global. |
+| OpenCode Go | Modelo del asistente de soporte | Transferencia a un tercero y costo por solicitud | Solo se activa con `VIE_AGENTE_API_KEY`; envía la pregunta escrita, extractos públicos de la wiki y, solo con `VIE_AGENTE_VISION=1`, las fotos que la persona adjunta (sin datos de residentes, visitas, paquetes ni cuentas). La superadministración puede desactivarlo y fijar un límite diario global. |
 
 Revisión anual: confirma planes, regiones y contactos. Si pasas a más conjuntos o datos sensibles extra, reevalúa planes pagos.
