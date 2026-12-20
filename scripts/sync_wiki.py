@@ -567,7 +567,7 @@ def main() -> int:
     parser.add_argument("--remote", default=os.environ.get("VIE_WIKI_REMOTE", ""), help="URL del repositorio .wiki.git.")
     parser.add_argument(
         "--branch",
-        default=os.environ.get("VIE_WIKI_BRANCH", "master"),
+        default=os.environ.get("VIE_WIKI_BRANCH", "").strip() or "master",
         help="Rama de la wiki que se actualiza (por defecto VIE_WIKI_BRANCH o master).",
     )
     parser.add_argument(

@@ -1,0 +1,42 @@
+**Idioma / Language:** [Español](asistente-de-soporte) | English
+
+# Support assistant
+
+The app's floating button includes **Assistant**, available on screens that show the floating menu (it does not appear on `/soporte` or `/admin/soporte`). It opens a dialog to answer usage questions without leaving the app.
+
+## How to use it
+
+1. Tap the floating button and choose **Assistant**.
+2. Write your question and press **Send**. With a keyboard, `Enter` sends and `Shift+Enter` inserts a line break.
+3. The answer includes links to the VIE wiki pages that support it. If the wiki does not cover the question, the assistant says so and offers the link to `/soporte`.
+4. Close the dialog with **✕**, **Close**, or `Escape`.
+
+The **Support** link remains visible inside the dialog. The assistant only guides app usage; to report an error or request a change, use the `/soporte` form.
+
+## Availability and daily limit
+
+- **Disabled:** if platform superadministration turned the assistant off, the dialog shows a persistent notice and hides the question field.
+- **No quota:** the daily limit is **global across the whole platform** and resets at midnight UTC. When exhausted, the dialog warns that the daily quota is used up, keeps the typed text for copying, and offers `/soporte`. The question is not sent to the model.
+- **Not configured:** if the model provider key is missing, the assistant responds unavailable and points to `/soporte`.
+- **Wiki unavailable:** if the wiki cannot be read and there is no cached copy, the app shows a controlled error with a `/soporte` link instead of inventing an answer.
+
+The state is checked when the dialog opens, so a configuration change or quota reset shows up when reopening it. The request counter is stored in the database and survives restarts and sign-outs.
+
+## Privacy
+
+The assistant does not read or return private data about residents, visits, packages, documents, or accounts. Only the question written by the person and excerpts from public VIE wiki pages are sent to the model provider. The assistant performs no actions in the app.
+
+## Answer sources
+
+The only allowed source is VIE's GitHub wiki (`https://github.com/efsierraa/VIE/wiki`). The app reads the published wiki pages directly, without a fixed index: a new or edited page is available as soon as synchronization publishes it to the wiki branch (the read cache lasts at most 60 seconds). Source pages live in `docs/wiki/` and are published by the repository workflow; the rule is in [`docs/wiki-publicacion.md`](https://github.com/efsierraa/VIE/blob/main/docs/wiki-publicacion.md).
+
+The assistant selects the English wiki pages (`*-en.md`) when the active interface language is English and the Spanish pages when it is Spanish. If the active language has no matching pages, it uses the available wiki pages as a fallback. The model is instructed to answer in the active language, and the references it returns are validated on the server against the real wiki pages. Any nonexistent page is discarded; if no real page supports the answer, the no-coverage notice with a `/soporte` link is shown.
+
+## Platform settings
+
+Platform superadministration controls the assistant from `/plataforma → Support assistant`:
+
+- **Assistant enabled:** switch to enable or disable it across the whole platform.
+- **Daily request limit:** integer between 0 and 1,000,000. `0` or empty means no limit. The panel shows how many requests have been made on the current UTC day and warns when the provider key is missing.
+
+Changes are recorded in the application log with the author and previous/new values. The technical guide, environment variables, and evaluation procedure are in [`docs/asistente-soporte.md`](https://github.com/efsierraa/VIE/blob/main/docs/asistente-soporte.md).

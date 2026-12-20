@@ -156,6 +156,46 @@
   </form>
 </details>
 
+{% if asistente %}
+{% set max_limite = "{:,}".format(asistente.max_limite_diario) %}
+{% if idioma == "es" %}{% set max_limite = max_limite.replace(",", ".") %}{% endif %}
+<details class="card" id="asistente-config">
+  <summary>
+    <span class="integracion-linea">
+      <span>{{ t('plataforma.asistente_titulo') }}</span>
+      <span class="integracion-resumen">
+        <span class="chip {{ 'estado-activo' if asistente.habilitado else 'estado-inactivo' }}">{{ t('plataforma.asistente_activo_chip') if asistente.habilitado else t('plataforma.asistente_desactivado') }}</span>
+        <span class="chip">{{ t('plataforma.asistente_sin_limite') if not asistente.limite_diario else t('plataforma.asistente_por_dia', limite=asistente.limite_diario) }}</span>
+        {% if not asistente.modelo_configurado %}
+        <span class="chip pendiente">{{ t('plataforma.asistente_sin_api_key') }}</span>
+        {% endif %}
+      </span>
+    </span>
+  </summary>
+  <p class="hint">{{ t('plataforma.asistente_ayuda', maximo=max_limite)|html_catalogo }}</p>
+  {% if not asistente.modelo_configurado %}
+  <p class="alert alerta" role="status">{{ t('plataforma.asistente_falta_key')|html_catalogo }}</p>
+  {% endif %}
+  {% if asistente.limite_diario %}
+  <p class="hint">{{ t('plataforma.asistente_uso_con_limite_singular' if asistente.usado == 1 else 'plataforma.asistente_uso_con_limite_plural', fecha=asistente.fecha_utc, usado=asistente.usado, limite=asistente.limite_diario) }}</p>
+  {% else %}
+  <p class="hint">{{ t('plataforma.asistente_uso_ilimitado_singular' if asistente.usado == 1 else 'plataforma.asistente_uso_ilimitado_plural', fecha=asistente.fecha_utc, usado=asistente.usado) }}</p>
+  {% endif %}
+  <form class="form" data-accion="asistente">
+    <label class="switch" for="asistente-habilitado">
+      <input type="checkbox" id="asistente-habilitado" name="habilitado" role="switch"{% if asistente.habilitado %} checked{% endif %}>
+      <span class="switch-pista" aria-hidden="true"></span>
+      <span>{{ t('plataforma.asistente_activo_label') }}</span>
+    </label>
+    <label>{{ t('plataforma.asistente_limite_label') }}
+      <input name="limite_diario" type="number" min="0" max="{{ asistente.max_limite_diario }}" step="1" inputmode="numeric" value="{{ asistente.limite_diario }}" placeholder="0" aria-describedby="asistente-limite-ayuda">
+    </label>
+    <p id="asistente-limite-ayuda" class="hint">{{ t('plataforma.asistente_limite_ayuda', maximo=max_limite) }}</p>
+    <button type="submit">{{ t('plataforma.asistente_guardar') }}</button>
+  </form>
+</details>
+{% endif %}
+
 {% for item in organizaciones %}
 {% set abierta = item.o.id == org_recomendada_id or (not org_recomendada_id and loop.first) %}
 <details class="card org" data-org="{{ item.o.id }}" data-buscar="{{ item.buscar }}" data-pendientes="{{ item.n_pendientes }}"{% if abierta %} open{% endif %}{% if item.o.id == org_recomendada_id %} data-recomendada="1"{% endif %}>

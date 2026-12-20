@@ -506,6 +506,42 @@ class FeedbackAttachment(Base):
     feedback = relationship("Feedback", back_populates="attachments")
 
 
+class AsistenteConfig(Base):
+    """Configuración global del asistente de soporte (singleton id=1).
+
+    `habilitado` enciende o apaga el asistente para toda la plataforma.
+    `limite_diario` es el máximo global de solicitudes al modelo por día UTC;
+    0 significa sin límite.
+    """
+
+    __tablename__ = "asistente_config"
+
+    id = Column(Integer, primary_key=True)
+    habilitado = Column(Boolean, default=True, nullable=False)
+    limite_diario = Column(Integer, default=0, nullable=False)
+    actualizado_por = Column(String(50))
+    actualizado_at = Column(
+        DateTime,
+        default=utcnow,
+        onupdate=utcnow,
+        server_default=func.current_timestamp(),
+        nullable=False,
+    )
+
+
+class AsistenteUsoDiario(Base):
+    """Contador diario global de solicitudes que llegan al modelo.
+
+    Una fila por fecha UTC (`YYYY-MM-DD`). Persiste entre reinicios y es la
+    fuente de verdad del cupo; los contadores no se reinician con la sesión.
+    """
+
+    __tablename__ = "asistente_uso_diario"
+
+    fecha = Column(String(10), primary_key=True)
+    solicitudes = Column(Integer, default=0, nullable=False)
+
+
 class IntegrationSetting(Base):
     """Configuración global de mensajería (singleton id=1).
 

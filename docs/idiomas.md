@@ -63,8 +63,8 @@ La traducción cubre la interfaz web, los mensajes visibles de JavaScript, los e
 La regla también cubre la documentación dirigida a usuarios y operación. Todo cambio de
 flujo, estado, requisito, pantalla, mensaje visible o procedimiento de soporte actualiza
 en la misma PR la versión en español y la versión en inglés. El agente de soporte (#212)
-usa estas versiones para atender usuarios que no leen español y debe conservar la paridad
-cuando cambie un procedimiento de soporte.
+lee la wiki publicada, prefiere las páginas `*-en.md` cuando la interfaz está en inglés y
+debe conservar la paridad cuando cambie un procedimiento de soporte.
 
 ### Lo que está en español e inglés
 
@@ -82,6 +82,7 @@ cuando cambie un procedimiento de soporte.
 | Documentos de identidad | `docs/documentos-identidad.md` | `docs/documentos-identidad-en.md` |
 | Entrega verificada por QR | `docs/entrega-qr.md` | `docs/entrega-qr-en.md` |
 | Soporte | `docs/soporte.md` | `docs/soporte-en.md` |
+| Asistente de soporte (wiki) | `docs/wiki/asistente-de-soporte.md` | `docs/wiki/asistente-de-soporte-en.md` |
 
 Las páginas de usuario de la wiki llevan un enlace de idioma en la primera línea:
 español apunta a la página base y a `<pagina>-en`; inglés apunta a la página base y a
@@ -96,7 +97,8 @@ La documentación interna de desarrollo, seguridad, SOC 2, runbooks, QA, experim
 configuración técnica detallada de proveedores sigue solo en español. Son documentos de
 trabajo técnico, no guías de usuario:
 
-- `docs/idiomas.md` y `docs/wiki-publicacion.md`;
+- `docs/idiomas.md`, `docs/wiki-publicacion.md` y `docs/asistente-soporte.md` (guía
+  técnica interna del asistente; la página de usuario sí mantiene ambos idiomas);
 - `docs/experimentos-*.md`, `docs/restauracion-barras.md`, `docs/escaneo-barras.md`,
   `docs/zoom-camara.md`;
 - `docs/integraciones.md` y `docs/whatsapp-twilio.md` (detalle técnico y de proveedores);

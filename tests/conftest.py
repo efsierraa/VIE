@@ -39,6 +39,13 @@ for _variable in (
     "VIE_WHATSAPP_MODO",
     "VIE_CREDENTIALS_KEY",
     "RENDER_EXTERNAL_URL",
+    "VIE_AGENTE_API_KEY",
+    "VIE_AGENTE_MODELO",
+    "VIE_AGENTE_URL",
+    "VIE_WIKI_DIR",
+    "VIE_WIKI_REMOTE",
+    "VIE_WIKI_CACHE_DIR",
+    "VIE_WIKI_BRANCH",
 ):
     os.environ[_variable] = ""
 

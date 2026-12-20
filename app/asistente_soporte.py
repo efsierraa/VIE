@@ -1,0 +1,1194 @@
+"""Asistente de soporte basado en la wiki de GitHub de VIE.
+
+La fuente única es la wiki real (`VIE.wiki.git`) o un directorio inyectable
+`VIE_WIKI_DIR` (pruebas y operación local). No se usa `docs/wiki/` de forma
+implícita en producción: si `VIE_WIKI_DIR` no está definido, se clona o
+actualiza el repositorio git de la wiki en una caché local con TTL corto.
+
+El modelo se invoca por HTTP con un endpoint compatible con OpenAI Chat
+Completions (OpenCode Go por defecto). Solo se le envía la pregunta del usuario
+y extractos de páginas de la wiki; nunca datos privados de residentes, visitas,
+paquetes o cuentas.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+import unicodedata
+import uuid
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import quote, unquote, urlsplit
+
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
+try:
+    import msvcrt
+except ImportError:  # Linux/macOS
+    msvcrt = None
+
+import httpx
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app import i18n
+from app.models import AsistenteConfig, AsistenteUsoDiario
+from app.utils import utcnow
+
+log = logging.getLogger("vie")
+
+WIKI_URL_BASE = "https://github.com/efsierraa/VIE/wiki"
+WIKI_REMOTO_DEFECTO = "https://github.com/efsierraa/VIE.wiki.git"
+WIKI_RAMA_DEFECTO = "master"
+AGENTE_URL_DEFECTO = "https://opencode.ai/inference/go/openai/v1"
+AGENTE_MODELO_DEFECTO = "deepseek-v4.1-flash"
+
+# Límites documentados en docs/asistente-soporte.md.
+MAX_PREGUNTA = 500
+MAX_EXTRACTOS = 5
+MAX_CHARS_EXTRACTO = 1800
+MAX_CHARS_RESPUESTA = 4000
+MAX_SLUGS = 8
+MAX_LIMITE_DIARIO = 1_000_000
+TTL_WIKI_SEGUNDOS = 60.0
+TIMEOUT_GIT_SEGUNDOS = 20
+TIMEOUT_MODELO_SEGUNDOS = 60
+ID_CONFIG = 1
+
+SIN_CAMBIOS = object()
+
+
+def _idioma(idioma: str | None = None) -> str:
+    """Idioma explícito o el activo del request; nunca queda fuera de es/en."""
+    if idioma is None:
+        return i18n.idioma_contexto()
+    return i18n.normalizar_idioma(idioma)
+
+
+def texto_sin_cobertura(idioma: str | None = None) -> str:
+    return i18n.traducir(_idioma(idioma), "asistente.no_cobertura")
+
+
+def texto_sin_disponibilidad(idioma: str | None = None) -> str:
+    return i18n.traducir(_idioma(idioma), "asistente.sin_disponibilidad")
+
+
+def idioma_de_pagina(pagina: "Pagina") -> str:
+    """Las páginas `*-en.md` forman la wiki en inglés; el resto, la española."""
+    return "en" if pagina.slug.endswith("-en") else "es"
+
+
+def paginas_para_idioma(paginas: list["Pagina"], idioma: str | None = None) -> list["Pagina"]:
+    """Filtra la wiki al idioma activo; si esa versión no existe, usa la disponible."""
+    objetivo = _idioma(idioma)
+    preferidas = [pagina for pagina in paginas if idioma_de_pagina(pagina) == objetivo]
+    return preferidas or list(paginas)
+
+
+# Palabras vacías habituales en español e inglés: no ayudan a recuperar páginas.
+_PALABRAS_VACIAS = {
+    "a", "al", "algo", "algun", "alguna", "algunas", "alguno", "algunos",
+    "ante", "antes", "asi", "aun", "aunque", "bien", "cada", "casi", "como",
+    "con", "cual", "cuales", "cuando", "cuanto", "de", "debe", "deben", "debo",
+    "del", "desde", "donde", "dos", "el", "ella", "ellas", "ello", "ellos",
+    "en", "entre", "era", "es", "esa", "esas", "ese", "eso", "esos", "esta",
+    "estan", "estas", "este", "esto", "estos", "fue", "ha", "hace", "hacen",
+    "hacer", "hago", "hasta", "hay", "la", "las", "le", "les", "lo", "los",
+    "mas", "me", "mi", "mis", "muy", "no", "nos", "o", "otra", "otro", "para",
+    "pero", "poco", "por", "porque", "puede", "pueden", "puedo", "que", "quien",
+    "quienes", "se", "sea", "sin", "sino", "sobre", "su", "sus", "tambien",
+    "te", "tiene", "tienen", "tengo", "todo", "todos", "tu", "tus", "un",
+    "una", "unas", "uno", "unos", "y", "ya", "yo",
+    "about", "after", "all", "also", "am", "an", "and", "any", "are", "as",
+    "at", "be", "because", "before", "being", "between", "both", "but", "by",
+    "can", "could", "did", "do", "does", "doing", "for", "from", "had", "has",
+    "have", "he", "her", "here", "him", "his", "how", "i", "if", "in", "into",
+    "is", "it", "its", "just", "me", "more", "most", "my", "no", "not", "of",
+    "on", "or", "our", "out", "she", "should", "so", "some", "such", "than",
+    "that", "the", "their", "them", "then", "there", "these", "they", "this",
+    "those", "through", "to", "too", "under", "up", "very", "was", "we", "were",
+    "what", "when", "where", "which", "while", "who", "why", "will", "with",
+    "would", "you", "your",
+}
+
+
+class AsistenteInvalido(ValueError):
+    """Dato de entrada o de configuración inválido."""
+
+
+class AsistenteDesactivado(RuntimeError):
+    """El superadministrador apagó el asistente para toda la plataforma."""
+
+
+class ModeloNoConfigurado(RuntimeError):
+    """Falta VIE_AGENTE_API_KEY."""
+
+
+class CupoAgotado(RuntimeError):
+    """Se alcanzó el límite diario global de solicitudes al modelo."""
+
+
+class WikiNoDisponible(RuntimeError):
+    """No se pudo leer la wiki y no hay una copia en caché utilizable."""
+
+
+class ModeloError(RuntimeError):
+    """El proveedor del modelo falló o devolvió una respuesta inválida."""
+
+
+@dataclass(frozen=True)
+class Pagina:
+    slug: str
+    titulo: str
+    contenido: str
+    url: str
+    normalizado: str = field(init=False, repr=False, compare=False)
+    titulo_normalizado: str = field(init=False, repr=False, compare=False)
+    bloques: tuple[tuple[str, str], ...] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self):
+        object.__setattr__(self, "normalizado", _normalizar(self.contenido))
+        object.__setattr__(
+            self, "titulo_normalizado", _normalizar(f"{self.titulo} {self.slug}")
+        )
+        bloques = tuple(
+            (bloque.strip(), _normalizar(bloque))
+            for bloque in re.split(r"\n\s*\n", self.contenido.strip())
+            if bloque.strip()
+        )
+        object.__setattr__(self, "bloques", bloques)
+
+
+_cache_wiki: dict[str, tuple[float, tuple, list[Pagina]]] = {}
+# `_WIKI_LOCK` protege la caché en memoria y la lectura/swap del directorio.
+# `_WIKI_SYNC_LOCK` serializa la clonación remota sin bloquear a los lectores.
+_WIKI_LOCK = threading.RLock()
+_WIKI_SYNC_LOCK = threading.Lock()
+
+
+def limpiar_cache_wiki() -> None:
+    """Vacía la caché de páginas; las pruebas la usan tras cambiar la fuente."""
+    with _WIKI_LOCK:
+        _cache_wiki.clear()
+
+
+# --- Fuente: wiki real ---
+
+
+def _titulo_pagina(contenido: str, slug: str) -> str:
+    for linea in contenido.splitlines():
+        texto = linea.strip()
+        if texto.startswith("# "):
+            titulo = texto[2:].strip()
+            if titulo:
+                return titulo
+    return slug.replace("-", " ").capitalize()
+
+
+def _pagina_desde_archivo(archivo: Path) -> Pagina | None:
+    if archivo.name.startswith("_"):
+        return None
+    slug = archivo.stem.strip()
+    if not slug:
+        return None
+    try:
+        contenido = archivo.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        log.warning("asistente_wiki_archivo_ilegible archivo=%s", archivo.name)
+        return None
+    return Pagina(
+        slug=slug,
+        titulo=_titulo_pagina(contenido, slug),
+        contenido=contenido,
+        url=f"{WIKI_URL_BASE}/{quote(slug, safe='-_.~')}",
+    )
+
+
+def _leer_directorio_wiki(directorio: Path) -> list[Pagina]:
+    paginas = []
+    for archivo in sorted(directorio.glob("*.md")):
+        pagina = _pagina_desde_archivo(archivo)
+        if pagina is not None:
+            paginas.append(pagina)
+    return paginas
+
+
+def _firma_directorio(directorio: Path) -> tuple:
+    firma = []
+    for archivo in sorted(directorio.glob("*.md")):
+        if archivo.name.startswith("_"):
+            continue
+        try:
+            datos = archivo.stat()
+        except OSError:
+            continue
+        firma.append((archivo.name, datos.st_mtime_ns, datos.st_size))
+    return tuple(firma)
+
+
+def _hay_paginas(directorio: Path) -> bool:
+    if not directorio.is_dir():
+        return False
+    try:
+        return any(
+            archivo.is_file() and archivo.suffix == ".md" and not archivo.name.startswith("_")
+            for archivo in directorio.iterdir()
+        )
+    except OSError:
+        return False
+
+
+def _directorio_cache_remoto() -> Path:
+    configurado = (os.environ.get("VIE_WIKI_CACHE_DIR") or "").strip()
+    if configurado:
+        return Path(configurado)
+    return Path(tempfile.gettempdir()) / "vie-wiki-cache"
+
+
+@contextmanager
+def _lock_archivo(ruta: Path, *, esperar: bool = False, timeout: float | None = None):
+    """Lock de archivo entre procesos, con espera acotada opcional."""
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    limite = None
+    if esperar and timeout is not None:
+        limite = time.monotonic() + max(timeout, 0.0)
+    with open(ruta, "a+b") as archivo:
+        if fcntl is not None:
+            while True:
+                flags = fcntl.LOCK_EX | (0 if esperar else fcntl.LOCK_NB)
+                try:
+                    fcntl.flock(archivo.fileno(), flags)
+                    break
+                except OSError:
+                    if not esperar or (limite is not None and time.monotonic() >= limite):
+                        yield False
+                        return
+                    time.sleep(0.2)
+            try:
+                yield True
+            finally:
+                try:
+                    fcntl.flock(archivo.fileno(), fcntl.LOCK_UN)
+                except OSError:
+                    pass
+            return
+        if msvcrt is not None:
+            archivo.seek(0, os.SEEK_END)
+            if archivo.tell() == 0:
+                archivo.write(b"\0")
+                archivo.flush()
+            archivo.seek(0)
+            while True:
+                modo = msvcrt.LK_LOCK if (esperar and limite is None) else msvcrt.LK_NBLCK
+                try:
+                    msvcrt.locking(archivo.fileno(), modo, 1)
+                    break
+                except OSError:
+                    if not esperar or (limite is not None and time.monotonic() >= limite):
+                        yield False
+                        return
+                    time.sleep(0.2)
+            try:
+                yield True
+            finally:
+                try:
+                    archivo.seek(0)
+                    msvcrt.locking(archivo.fileno(), msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+            return
+        log.warning("asistente_wiki_lock_archivo_no_soportado")
+        yield False
+
+
+def _validar_remoto(remoto: str) -> str:
+    if "://" in remoto:
+        partes = urlsplit(remoto)
+        if partes.scheme not in {"https", "http", "file"}:
+            raise WikiNoDisponible("Esquema de remoto no soportado")
+        if partes.username is not None or partes.password is not None:
+            raise WikiNoDisponible(
+                "La URL de la wiki no puede incluir credenciales embebidas"
+            )
+    elif remoto.startswith("ext::") or ("@" in remoto and ":" in remoto):
+        raise WikiNoDisponible("Esquema de remoto no soportado")
+    return remoto
+
+
+def _rama_wiki() -> str:
+    rama = (os.environ.get("VIE_WIKI_BRANCH") or WIKI_RAMA_DEFECTO).strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", rama or ""):
+        raise WikiNoDisponible("La rama configurada para la wiki no es válida")
+    return rama
+
+
+def _ejecutar_git(argumentos: list[str]) -> subprocess.CompletedProcess:
+    entorno = os.environ.copy()
+    entorno["GIT_TERMINAL_PROMPT"] = "0"
+    return subprocess.run(
+        ["git", *argumentos],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=TIMEOUT_GIT_SEGUNDOS,
+        env=entorno,
+    )
+
+
+def _reemplazar_directorio(origen: Path, destino: Path) -> None:
+    """Instala `origen` en `destino` sin borrar la copia previa antes de tiempo."""
+    if not destino.exists():
+        origen.rename(destino)
+        return
+    respaldo = destino.with_name(f"{destino.name}.old-{uuid.uuid4().hex[:8]}")
+    destino.rename(respaldo)
+    try:
+        origen.rename(destino)
+    except OSError:
+        if not destino.exists() and respaldo.exists():
+            respaldo.rename(destino)
+        raise
+    shutil.rmtree(respaldo, ignore_errors=True)
+
+
+def _sincronizar_remoto(remoto: str, rama: str) -> Path:
+    """Clona la wiki en la caché local y la instala de forma atómica.
+
+    Si el remoto falla pero ya existe una copia con páginas, se usa la copia
+    (caché) para no dejar al asistente sin fuente. Nunca se registra la URL del
+    remoto porque puede incluir un token. La sección crítica se ejecuta bajo
+    `_WIKI_LOCK` y sin modificar el directorio cacheado mientras se lee.
+    """
+    destino = _directorio_cache_remoto()
+    temporal: Path | None = None
+    try:
+        padre = destino.parent
+        padre.mkdir(parents=True, exist_ok=True)
+        temporal = Path(tempfile.mkdtemp(prefix="vie-wiki-", dir=str(padre)))
+        clon = _ejecutar_git(
+            ["clone", "--depth", "1", "--branch", rama, "--", remoto, str(temporal)]
+        )
+        if clon.returncode != 0:
+            log.warning("asistente_wiki_clone_fallido codigo=%s", clon.returncode)
+            shutil.rmtree(temporal, ignore_errors=True)
+            temporal = None
+            if _hay_paginas(destino):
+                return destino
+            raise WikiNoDisponible("No se pudo acceder a la wiki de VIE")
+        with _WIKI_LOCK:
+            _reemplazar_directorio(temporal, destino)
+            temporal = None
+        return destino
+    except (OSError, subprocess.SubprocessError) as exc:
+        log.warning("asistente_wiki_git_error tipo=%s", type(exc).__name__)
+        if temporal is not None:
+            shutil.rmtree(temporal, ignore_errors=True)
+        if _hay_paginas(destino):
+            return destino
+        raise WikiNoDisponible("No se pudo acceder a la wiki de VIE") from exc
+
+
+def obtener_paginas(*, forzar: bool = False) -> list[Pagina]:
+    """Enumera dinámicamente todos los .md de la wiki (sin índice fijo).
+
+    Fuente:
+    - `VIE_WIKI_DIR`: directorio local; la caché se invalida al cambiar el
+      listado o la fecha de modificación de cualquier .md (efecto inmediato) y
+      también por TTL.
+    - Sin `VIE_WIKI_DIR`: repositorio `VIE_WIKI_REMOTE` (por defecto
+      `https://github.com/efsierraa/VIE.wiki.git`), rama `VIE_WIKI_BRANCH`
+      (por defecto `master`), clonado en `VIE_WIKI_CACHE_DIR` o en la carpeta
+      temporal del sistema. El remoto se actualiza como máximo una vez cada
+      `TTL_WIKI_SEGUNDOS` (60 s); si falla y hay caché, se usa la caché.
+    """
+    if (os.environ.get("VIE_WIKI_DIR") or "").strip():
+        with _WIKI_LOCK:
+            return _obtener_paginas_directorio(forzar=forzar)
+    return _obtener_paginas_remoto(forzar=forzar)
+
+
+def _obtener_paginas_directorio(*, forzar: bool = False) -> list[Pagina]:
+    directorio = Path((os.environ.get("VIE_WIKI_DIR") or "").strip())
+    ahora = time.monotonic()
+    if not directorio.is_dir():
+        raise WikiNoDisponible("El directorio de la wiki no está disponible")
+    clave = f"dir:{directorio.resolve()}"
+    firma = _firma_directorio(directorio)
+    cacheado = _cache_wiki.get(clave)
+    if (
+        not forzar
+        and cacheado is not None
+        and cacheado[1] == firma
+        and ahora - cacheado[0] < TTL_WIKI_SEGUNDOS
+    ):
+        return cacheado[2]
+    paginas = _leer_directorio_wiki(directorio)
+    if not paginas:
+        raise WikiNoDisponible("La wiki no contiene páginas disponibles")
+    _cache_wiki[clave] = (ahora, firma, paginas)
+    return paginas
+
+
+def _paginas_remotas_en_disco(
+    destino: Path, clave: str | None = None
+) -> list[Pagina] | None:
+    with _WIKI_LOCK:
+        if not _hay_paginas(destino):
+            return None
+        paginas = _leer_directorio_wiki(destino)
+        if not paginas:
+            return None
+        if clave is not None:
+            _cache_wiki[clave] = (time.monotonic(), (), paginas)
+        return paginas
+
+
+def _sincronizar_y_cachear(
+    remoto: str, rama: str, destino: Path, clave: str
+) -> list[Pagina]:
+    directorio = _sincronizar_remoto(remoto, rama)
+    with _WIKI_LOCK:
+        paginas = _leer_directorio_wiki(directorio)
+        if not paginas:
+            raise WikiNoDisponible("La wiki no contiene páginas disponibles")
+        _cache_wiki[clave] = (time.monotonic(), (), paginas)
+        return paginas
+
+
+def _obtener_paginas_remoto(*, forzar: bool = False) -> list[Pagina]:
+    remoto = _validar_remoto(
+        (os.environ.get("VIE_WIKI_REMOTE") or "").strip() or WIKI_REMOTO_DEFECTO
+    )
+    rama = _rama_wiki()
+    destino = _directorio_cache_remoto()
+    clave = f"git:{remoto}|{rama}|{destino}"
+    ahora = time.monotonic()
+    with _WIKI_LOCK:
+        cacheado = _cache_wiki.get(clave)
+        if not forzar and cacheado is not None and ahora - cacheado[0] < TTL_WIKI_SEGUNDOS:
+            return cacheado[2]
+        paginas_previas = cacheado[2] if cacheado is not None else None
+        cache_ts = cacheado[0] if cacheado is not None else None
+
+    adquirido_sync = _WIKI_SYNC_LOCK.acquire(blocking=False)
+    if not adquirido_sync:
+        if (
+            not forzar
+            and paginas_previas is not None
+            and cache_ts is not None
+            and time.monotonic() - cache_ts < TTL_WIKI_SEGUNDOS
+        ):
+            return paginas_previas
+        if not forzar:
+            paginas = _paginas_remotas_en_disco(destino)
+            if paginas is not None:
+                return paginas
+        adquirido_sync = _WIKI_SYNC_LOCK.acquire(timeout=TIMEOUT_GIT_SEGUNDOS + 5)
+        if not adquirido_sync:
+            if not forzar:
+                paginas = _paginas_remotas_en_disco(destino)
+                if paginas is not None:
+                    return paginas
+            raise WikiNoDisponible("No se pudo acceder a la wiki de VIE")
+    try:
+        with _WIKI_LOCK:
+            cacheado = _cache_wiki.get(clave)
+            if (
+                not forzar
+                and cacheado is not None
+                and time.monotonic() - cacheado[0] < TTL_WIKI_SEGUNDOS
+            ):
+                return cacheado[2]
+        if fcntl is None and msvcrt is None:
+            log.warning("asistente_wiki_sin_lock_multiproceso")
+            return _sincronizar_y_cachear(remoto, rama, destino, clave)
+        ruta_bloqueo = destino.parent / f"{destino.name}.lock"
+        with _lock_archivo(ruta_bloqueo, esperar=False) as lock_archivo:
+            if lock_archivo:
+                return _sincronizar_y_cachear(remoto, rama, destino, clave)
+        if not forzar:
+            paginas = _paginas_remotas_en_disco(destino)
+            if paginas is not None:
+                return paginas
+        with _lock_archivo(
+            ruta_bloqueo,
+            esperar=True,
+            timeout=TIMEOUT_GIT_SEGUNDOS + 5,
+        ) as lock_archivo:
+            if not lock_archivo:
+                if not forzar:
+                    paginas = _paginas_remotas_en_disco(destino)
+                    if paginas is not None:
+                        return paginas
+                raise WikiNoDisponible("No se pudo acceder a la wiki de VIE")
+            if not forzar:
+                paginas = _paginas_remotas_en_disco(destino, clave)
+                if paginas is not None:
+                    return paginas
+            return _sincronizar_y_cachear(remoto, rama, destino, clave)
+    finally:
+        if adquirido_sync:
+            _WIKI_SYNC_LOCK.release()
+
+
+# --- Recuperación y prompt ---
+
+
+def _normalizar(texto: str) -> str:
+    descompuesto = unicodedata.normalize("NFKD", texto or "")
+    sin_tildes = "".join(ch for ch in descompuesto if not unicodedata.combining(ch))
+    return sin_tildes.lower()
+
+
+def _tokens(texto: str) -> list[str]:
+    tokens = re.findall(r"[a-z0-9]{2,}", _normalizar(texto))
+    utiles = [token for token in tokens if token not in _PALABRAS_VACIAS]
+    return utiles or tokens
+
+
+def _extracto(pagina: Pagina, tokens: list[str], max_chars: int = MAX_CHARS_EXTRACTO) -> str:
+    contenido = pagina.contenido.strip()
+    if len(contenido) <= max_chars:
+        return contenido
+    bloques = pagina.bloques
+    if len(bloques) <= 1:
+        return contenido[:max_chars].rstrip() + "…"
+    puntuados = []
+    for indice, (bloque, normalizado) in enumerate(bloques):
+        puntos = sum(normalizado.count(token) for token in tokens)
+        puntuados.append((puntos, indice, bloque))
+    elegidos: list[tuple[int, str]] = []
+    total = 0
+    for puntos, indice, bloque in sorted(puntuados, key=lambda item: (-item[0], item[1])):
+        if puntos == 0 and elegidos:
+            break
+        if elegidos and total + len(bloque) + 2 > max_chars:
+            continue
+        elegidos.append((indice, bloque))
+        total += len(bloque) + 2
+        if total >= max_chars:
+            break
+    if not elegidos:
+        return contenido[:max_chars].rstrip() + "…"
+    elegidos.sort()
+    texto = "\n\n".join(bloque for _, bloque in elegidos)
+    if len(texto) > max_chars:
+        texto = texto[:max_chars].rstrip() + "…"
+    return texto
+
+
+def recuperar(pregunta: str, paginas: list[Pagina], limite: int = MAX_EXTRACTOS) -> list[tuple[Pagina, str]]:
+    """Páginas relevantes con su extracto, ordenadas por coincidencia.
+
+    Puntuación simple y determinista: el título y el slug pesan más que el
+    cuerpo. Una página con 0 coincidencias no se envía al modelo.
+    """
+    tokens = _tokens(pregunta)
+    if not tokens:
+        return []
+    puntuados = []
+    for pagina in paginas:
+        puntaje = 0
+        for token in tokens:
+            if token in pagina.titulo_normalizado:
+                puntaje += 5
+            apariciones = pagina.normalizado.count(token)
+            if apariciones:
+                puntaje += min(apariciones, 5)
+        if puntaje > 0:
+            puntuados.append((puntaje, pagina))
+    puntuados.sort(key=lambda item: (-item[0], item[1].slug))
+    return [
+        (pagina, _extracto(pagina, tokens))
+        for _, pagina in puntuados[: max(1, limite)]
+    ]
+
+
+def instrucciones_sistema(idioma: str | None = None) -> str:
+    """Instrucciones del modelo en el idioma activo, con la no cobertura exacta."""
+    return i18n.traducir(
+        _idioma(idioma),
+        "asistente.prompt_sistema",
+        no_cobertura=texto_sin_cobertura(idioma),
+    )
+
+
+def construir_mensajes(
+    pregunta: str,
+    resultados: list[tuple[Pagina, str]],
+    *,
+    idioma: str | None = None,
+) -> list[dict]:
+    """Mensajes para el modelo: instrucciones del idioma activo + pregunta y extractos.
+
+    La pregunta viaja como campo dentro de un JSON; el prompt la declara no
+    confiable. Solo se incluyen pregunta y wiki: nada de datos de la base.
+    """
+    paginas = [
+        {"slug": pagina.slug, "titulo": pagina.titulo, "extracto": extracto}
+        for pagina, extracto in resultados
+    ]
+    contenido_usuario = json.dumps(
+        {"pregunta": pregunta, "paginas": paginas, "idioma": _idioma(idioma)},
+        ensure_ascii=False,
+    )
+    return [
+        {"role": "system", "content": instrucciones_sistema(idioma)},
+        {"role": "user", "content": contenido_usuario},
+    ]
+
+
+# --- Modelo OpenCode Go / compatible OpenAI ---
+
+
+def configuracion_modelo() -> dict:
+    api_key = (os.environ.get("VIE_AGENTE_API_KEY") or "").strip()
+    modelo = (os.environ.get("VIE_AGENTE_MODELO") or "").strip() or AGENTE_MODELO_DEFECTO
+    url = (os.environ.get("VIE_AGENTE_URL") or "").strip().rstrip("/") or AGENTE_URL_DEFECTO
+    return {
+        "api_key": api_key,
+        "modelo": modelo,
+        "url": url,
+        "configurado": bool(api_key),
+    }
+
+
+def modelo_configurado() -> bool:
+    return bool((os.environ.get("VIE_AGENTE_API_KEY") or "").strip())
+
+
+def llamar_modelo(mensajes: list[dict], *, url: str, api_key: str, modelo: str) -> str:
+    """Llama a chat completions y devuelve el contenido de texto.
+
+    Inyectable en pruebas: se parchea esta función para no abrir red.
+    """
+    endpoint = url if url.endswith("/chat/completions") else f"{url.rstrip('/')}/chat/completions"
+    encabezados = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        # OpenCode Go exige un ID de sesión por conversación; cada pregunta
+        # es una conversación independiente y se identifica con un UUID nuevo.
+        "x-opencode-session": f"vie-asistente-{uuid.uuid4().hex[:16]}",
+    }
+    carga = {
+        "model": modelo,
+        "messages": mensajes,
+        "temperature": 0.2,
+        "max_tokens": 800,
+    }
+    try:
+        with httpx.Client(timeout=TIMEOUT_MODELO_SEGUNDOS) as cliente:
+            respuesta = cliente.post(endpoint, headers=encabezados, json=carga)
+    except (httpx.HTTPError, OSError) as exc:
+        log.warning("asistente_modelo_red_error tipo=%s", type(exc).__name__)
+        raise ModeloError("No se pudo contactar al modelo") from exc
+    if respuesta.status_code >= 400:
+        log.warning("asistente_modelo_http_error status=%s", respuesta.status_code)
+        raise ModeloError("El modelo respondió con error")
+    try:
+        datos = respuesta.json()
+        contenido = datos["choices"][0]["message"]["content"]
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise ModeloError("Respuesta del modelo con formato inesperado") from exc
+    if not isinstance(contenido, str) or not contenido.strip():
+        raise ModeloError("Respuesta del modelo vacía")
+    return contenido
+
+
+def _extraer_json(texto: str) -> dict:
+    limpio = (texto or "").strip()
+    if limpio.startswith("```"):
+        limpio = re.sub(r"^```(?:json)?\s*", "", limpio)
+        limpio = re.sub(r"\s*```$", "", limpio)
+    try:
+        datos = json.loads(limpio)
+    except json.JSONDecodeError:
+        inicio = limpio.find("{")
+        fin = limpio.rfind("}")
+        if inicio < 0 or fin <= inicio:
+            raise ModeloError("El modelo no devolvió JSON válido")
+        try:
+            datos = json.loads(limpio[inicio : fin + 1])
+        except json.JSONDecodeError as exc:
+            raise ModeloError("El modelo no devolvió JSON válido") from exc
+    if not isinstance(datos, dict):
+        raise ModeloError("El modelo no devolvió un objeto JSON")
+    return datos
+
+
+def validar_respuesta_modelo(
+    datos: dict, paginas_por_slug: dict[str, Pagina], *, idioma: str | None = None
+) -> dict:
+    """Convierte la salida del modelo en respuesta con referencias reales.
+
+    Cualquier slug que no exista en la wiki se ignora. Si no queda ninguna
+    referencia válida, se responde con el texto de no cobertura y enlace a
+    Soporte, sin inventar contenido.
+    """
+    texto = datos.get("texto")
+    if not isinstance(texto, str):
+        raise ModeloError("El modelo no devolvió texto")
+    texto = texto.strip()[:MAX_CHARS_RESPUESTA]
+    if not texto:
+        raise ModeloError("El modelo devolvió texto vacío")
+    crudos = datos.get("slugs")
+    if not isinstance(crudos, list):
+        crudos = []
+    referencias = []
+    vistos = set()
+    for valor in crudos:
+        if not isinstance(valor, str):
+            continue
+        slug = valor.strip()
+        if not slug or slug in vistos:
+            continue
+        pagina = paginas_por_slug.get(slug)
+        if pagina is None:
+            continue
+        vistos.add(slug)
+        referencias.append(
+            {"slug": pagina.slug, "titulo": pagina.titulo, "url": pagina.url}
+        )
+        if len(referencias) >= MAX_SLUGS:
+            break
+    if not referencias:
+        return {
+            "texto": texto_sin_cobertura(idioma),
+            "referencias": [],
+            "sin_cobertura": True,
+        }
+    return {
+        "texto": texto,
+        "referencias": referencias,
+        "sin_cobertura": False,
+    }
+
+
+# --- Configuración, cupo diario y estado ---
+
+
+def fecha_utc() -> str:
+    """Fecha del cupo en UTC (`YYYY-MM-DD`); el reinicio es a medianoche UTC."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def obtener_config(
+    db: Session, *, crear: bool = False, commit: bool = True
+) -> AsistenteConfig | None:
+    """Lee el singleton; solo crea la fila cuando `crear=True` explícitamente."""
+    reg = db.get(AsistenteConfig, ID_CONFIG)
+    if reg is not None or not crear:
+        return reg
+    reg = AsistenteConfig(id=ID_CONFIG)
+    db.add(reg)
+    if not commit:
+        db.flush()
+        return reg
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        reg = db.get(AsistenteConfig, ID_CONFIG)
+        if reg is None:
+            raise
+        return reg
+    db.refresh(reg)
+    return reg
+
+
+def normalizar_limite(valor, *, idioma: str | None = None) -> int:
+    """Convierte el límite a entero entre 0 y MAX_LIMITE_DIARIO (0 = ilimitado)."""
+    idioma_actual = _idioma(idioma)
+    maximo = f"{MAX_LIMITE_DIARIO:,}"
+    if idioma_actual == "es":
+        maximo = maximo.replace(",", ".")
+    mensaje = i18n.traducir(
+        idioma_actual, "asistente.limite_invalido", maximo=maximo
+    )
+    if valor is None:
+        return 0
+    if isinstance(valor, (bool, float)):
+        raise AsistenteInvalido(mensaje)
+    if isinstance(valor, int):
+        if valor < 0 or valor > MAX_LIMITE_DIARIO:
+            raise AsistenteInvalido(mensaje)
+        return valor
+    if isinstance(valor, str):
+        texto = valor.strip()
+        if texto == "":
+            return 0
+        if not texto.isascii() or not texto.isdigit():
+            raise AsistenteInvalido(mensaje)
+        numero = int(texto)
+        if numero > MAX_LIMITE_DIARIO:
+            raise AsistenteInvalido(mensaje)
+        return numero
+    raise AsistenteInvalido(mensaje)
+
+
+def guardar_config(
+    db: Session,
+    *,
+    habilitado=SIN_CAMBIOS,
+    limite_diario=SIN_CAMBIOS,
+    por: str,
+) -> AsistenteConfig:
+    """Actualiza la configuración global y registra el cambio en el log.
+
+    No usa EditLog porque el superadministrador no pertenece a ningún conjunto
+    y `edit_logs.conjunto_id` es obligatorio; el cambio queda en el log
+    estructurado de la aplicación con autor y valores anterior/nuevo.
+    """
+    idioma_actual = _idioma()
+    if habilitado is not SIN_CAMBIOS and not isinstance(habilitado, bool):
+        raise AsistenteInvalido(
+            i18n.traducir(idioma_actual, "asistente.habilitado_invalido")
+        )
+    nuevo_limite = SIN_CAMBIOS
+    if limite_diario is not SIN_CAMBIOS:
+        nuevo_limite = normalizar_limite(limite_diario, idioma=idioma_actual)
+    reg = obtener_config(db, crear=True)
+    if reg is None:
+        raise AsistenteInvalido(
+            i18n.traducir(idioma_actual, "asistente.config_no_disponible")
+        )
+    cambios = []
+    if habilitado is not SIN_CAMBIOS:
+        anterior = bool(reg.habilitado)
+        if anterior != habilitado:
+            cambios.append(f"habilitado: {anterior} → {habilitado}")
+            reg.habilitado = habilitado
+    if nuevo_limite is not SIN_CAMBIOS:
+        anterior = int(reg.limite_diario or 0)
+        if anterior != nuevo_limite:
+            cambios.append(f"límite diario: {anterior} → {nuevo_limite}")
+            reg.limite_diario = nuevo_limite
+    if cambios:
+        reg.actualizado_por = (por or "").strip()[:50] or None
+        reg.actualizado_at = utcnow()
+        try:
+            db.commit()
+            db.refresh(reg)
+        except IntegrityError:
+            db.rollback()
+            raise
+        log.info(
+            "asistente_config_actualizada por=%s cambios=%s",
+            reg.actualizado_por or "?",
+            "; ".join(cambios),
+        )
+    return reg
+
+
+def _fila_uso(db: Session, fecha: str, *, bloquear: bool = False) -> AsistenteUsoDiario | None:
+    consulta = db.query(AsistenteUsoDiario).filter(AsistenteUsoDiario.fecha == fecha)
+    if bloquear:
+        consulta = consulta.with_for_update()
+    return consulta.first()
+
+
+def estado_publico(db: Session, config: AsistenteConfig | None = None) -> dict:
+    """Estado que consume el diálogo y el panel; nunca incluye la API key."""
+    reg = config if config is not None else obtener_config(db, crear=False)
+    habilitado = bool(reg.habilitado) if reg is not None else True
+    limite = int(reg.limite_diario or 0) if reg is not None else 0
+    fecha = fecha_utc()
+    fila = _fila_uso(db, fecha)
+    usado = int(fila.solicitudes) if fila is not None else 0
+    configurado = modelo_configurado()
+    cupo_agotado = limite > 0 and usado >= limite
+    if not habilitado:
+        motivo = "desactivado"
+    elif not configurado:
+        motivo = "sin_api_key"
+    elif cupo_agotado:
+        motivo = "cupo_agotado"
+    else:
+        motivo = ""
+    return {
+        "fecha_utc": fecha,
+        "habilitado": habilitado,
+        "modelo_configurado": configurado,
+        "limite_diario": limite,
+        "usado": usado,
+        "restante": None if limite == 0 else max(limite - usado, 0),
+        "cupo_agotado": cupo_agotado,
+        "disponible": not motivo,
+        "motivo": motivo,
+        "max_pregunta": MAX_PREGUNTA,
+        "max_limite_diario": MAX_LIMITE_DIARIO,
+        "wiki_url_base": WIKI_URL_BASE,
+    }
+
+
+def reservar_solicitud(db: Session, *, idioma: str | None = None) -> bool:
+    """Reserva un lugar del cupo global diario (UTC) de forma atómica.
+
+    Relee la configuración justo antes de reservar para que un cambio
+    concurrente de límite o de estado no use un límite obsoleto. Devuelve
+    False sin modificar el contador si el límite ya se alcanzó.
+    """
+    reg = (
+        db.query(AsistenteConfig)
+        .filter(AsistenteConfig.id == ID_CONFIG)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
+    idioma_actual = _idioma(idioma)
+    if reg is not None and not bool(reg.habilitado):
+        raise AsistenteDesactivado(
+            i18n.traducir(idioma_actual, "asistente.desactivado")
+        )
+    if not modelo_configurado():
+        raise ModeloNoConfigurado(texto_sin_disponibilidad(idioma_actual))
+    limite_diario = int(reg.limite_diario or 0) if reg is not None else 0
+    fecha = fecha_utc()
+    fila = _fila_uso(db, fecha, bloquear=True)
+    condiciones = [AsistenteUsoDiario.fecha == fecha]
+    if limite_diario > 0:
+        condiciones.append(AsistenteUsoDiario.solicitudes < limite_diario)
+    incremento = (
+        update(AsistenteUsoDiario)
+        .where(*condiciones)
+        .values(solicitudes=AsistenteUsoDiario.solicitudes + 1)
+    )
+    try:
+        resultado = db.execute(incremento)
+        if resultado.rowcount > 0:
+            db.commit()
+            return True
+        if fila is not None:
+            db.commit()
+            return False
+        nueva_fila = AsistenteUsoDiario(fecha=fecha, solicitudes=0)
+        try:
+            with db.begin_nested():
+                db.add(nueva_fila)
+                db.flush()
+        except IntegrityError:
+            if nueva_fila in db:
+                db.expunge(nueva_fila)
+        resultado = db.execute(incremento)
+        db.commit()
+        return resultado.rowcount > 0
+    except SQLAlchemyError:
+        db.rollback()
+        raise
+
+
+def liberar_solicitud(db: Session, *, intentos: int = 2) -> bool:
+    """Devuelve el lugar reservado; reintenta y registra si no puede hacerlo."""
+    fecha = fecha_utc()
+    intentos = max(1, intentos)
+    for intento in range(1, intentos + 1):
+        try:
+            db.execute(
+                update(AsistenteUsoDiario)
+                .where(
+                    AsistenteUsoDiario.fecha == fecha,
+                    AsistenteUsoDiario.solicitudes > 0,
+                )
+                .values(solicitudes=AsistenteUsoDiario.solicitudes - 1)
+            )
+            db.commit()
+            return True
+        except SQLAlchemyError:
+            try:
+                db.rollback()
+            except SQLAlchemyError:
+                pass
+            if intento >= intentos:
+                log.error(
+                    "asistente_cupo_liberacion_perdida fecha=%s intentos=%s",
+                    fecha,
+                    intento,
+                )
+                raise
+    return False
+
+
+def responder_pregunta(
+    db: Session, pregunta: str, *, idioma: str | None = None
+) -> dict:
+    """Responde una pregunta: cupo, wiki, recuperación y modelo.
+
+    Las preguntas sin cobertura no llaman al modelo ni consumen cupo. Si el
+    modelo o la lectura de la wiki fallan, el lugar reservado se devuelve.
+    """
+    idioma_actual = _idioma(idioma)
+    pregunta = (pregunta or "").strip()
+    if not pregunta:
+        raise AsistenteInvalido(
+            i18n.traducir(idioma_actual, "asistente.pregunta_requerida")
+        )
+    if len(pregunta) > MAX_PREGUNTA:
+        raise AsistenteInvalido(
+            i18n.traducir(
+                idioma_actual,
+                "asistente.pregunta_larga",
+                max=MAX_PREGUNTA,
+            )
+        )
+    reg = obtener_config(db, crear=False)
+    estado = estado_publico(db, reg)
+    if not estado["habilitado"]:
+        raise AsistenteDesactivado(
+            i18n.traducir(idioma_actual, "asistente.desactivado")
+        )
+    if not estado["modelo_configurado"]:
+        raise ModeloNoConfigurado(texto_sin_disponibilidad(idioma_actual))
+    if estado["cupo_agotado"]:
+        raise CupoAgotado(
+            i18n.traducir(idioma_actual, "asistente.cupo_agotado")
+        )
+
+    paginas = obtener_paginas()
+    preferidas = paginas_para_idioma(paginas, idioma_actual)
+    resultados = recuperar(pregunta, preferidas)
+    if not resultados and len(preferidas) < len(paginas):
+        otras = [p for p in paginas if idioma_de_pagina(p) != idioma_actual]
+        resultados = recuperar(pregunta, otras)
+    if not resultados:
+        return {
+            "respuesta": {
+                "texto": texto_sin_cobertura(idioma_actual),
+                "referencias": [],
+                "sin_cobertura": True,
+            },
+            "estado": estado_publico(db),
+        }
+
+    if not reservar_solicitud(db, idioma=idioma_actual):
+        raise CupoAgotado(
+            i18n.traducir(idioma_actual, "asistente.cupo_agotado")
+        )
+
+    exito = False
+    try:
+        mensajes = construir_mensajes(pregunta, resultados, idioma=idioma_actual)
+        config_modelo = configuracion_modelo()
+        contenido = llamar_modelo(
+            mensajes,
+            url=config_modelo["url"],
+            api_key=config_modelo["api_key"],
+            modelo=config_modelo["modelo"],
+        )
+        datos = _extraer_json(contenido)
+        paginas_por_slug = {pagina.slug: pagina for pagina, _ in resultados}
+        respuesta = validar_respuesta_modelo(
+            datos, paginas_por_slug, idioma=idioma_actual
+        )
+        exito = True
+    finally:
+        if not exito:
+            try:
+                liberar_solicitud(db)
+            except SQLAlchemyError:
+                log.warning(
+                    "asistente_cupo_liberacion_fallida fecha=%s", fecha_utc()
+                )
+                try:
+                    db.rollback()
+                except SQLAlchemyError:
+                    pass
+
+    log.info(
+        "asistente_respuesta refs=%s sin_cobertura=%s",
+        len(respuesta["referencias"]),
+        respuesta["sin_cobertura"],
+    )
+    return {"respuesta": respuesta, "estado": estado_publico(db)}
+
+
+# --- Evaluador del conjunto de preguntas ---
+
+_URL_WIKI_RE = re.compile(re.escape(WIKI_URL_BASE) + r"/([A-Za-z0-9._~%-]+)")
+_MD_ENLACE_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+
+
+def evaluar_respuesta(
+    respuesta: dict,
+    paginas_existentes: set[str],
+    *,
+    paginas_esperadas: list[str] | None = None,
+    fuera_de_wiki: bool = False,
+) -> tuple[bool, str]:
+    """Evalúa una respuesta contra la wiki real.
+
+    - Falla si cita cualquier slug inexistente (referencia estructurada o
+      enlace Markdown/URL en el texto).
+    - En preguntas cubiertas, pasa si al menos una referencia es una página
+      esperada existente y la respuesta no es de no cobertura.
+    - En preguntas fuera de la wiki, pasa si no cita páginas, dice que no
+      tiene la información y remite a `/soporte`.
+    """
+    if not isinstance(respuesta, dict):
+        return False, "la respuesta no es un objeto"
+    referencias = respuesta.get("referencias") or []
+    slugs: list[str] = []
+    if isinstance(referencias, list):
+        for referencia in referencias:
+            if isinstance(referencia, dict) and isinstance(referencia.get("slug"), str):
+                slugs.append(referencia["slug"])
+            elif isinstance(referencia, str):
+                slugs.append(referencia)
+    inventadas = sorted({slug for slug in slugs if slug not in paginas_existentes})
+    if inventadas:
+        return False, "referencias inexistentes: " + ", ".join(inventadas)
+
+    texto = respuesta.get("texto") if isinstance(respuesta.get("texto"), str) else ""
+    for destino in _MD_ENLACE_RE.findall(texto):
+        limpio = destino.strip()
+        if limpio.startswith(("#", "http://", "https://")):
+            continue
+        slug = unquote(limpio.split("#", 1)[0])
+        if slug.endswith(".md"):
+            slug = slug[:-3]
+        if slug and slug not in paginas_existentes:
+            return False, f"enlace inventado en el texto: {slug}"
+    for destino in _URL_WIKI_RE.findall(texto):
+        slug = unquote(destino.split("#", 1)[0])
+        if slug not in paginas_existentes:
+            return False, f"enlace inventado en el texto: {slug}"
+
+    if fuera_de_wiki:
+        if slugs:
+            return False, "una pregunta fuera de la wiki no debe citar páginas"
+        normalizado = _normalizar(texto)
+        if (
+            "no tengo" not in normalizado
+            and "i don't have" not in normalizado
+            and "i do not have" not in normalizado
+        ):
+            return False, "debe indicar que no tiene la información"
+        if "/soporte" not in texto:
+            return False, "debe remitir a /soporte"
+        return True, "ok"
+
+    if not texto.strip():
+        return False, "respuesta vacía"
+    if respuesta.get("sin_cobertura"):
+        return False, "respondió sin cobertura"
+    esperadas = [
+        slug for slug in (paginas_esperadas or []) if slug in paginas_existentes
+    ]
+    if not esperadas:
+        return False, "el conjunto de preguntas no tiene una página esperada existente"
+    if not any(slug in slugs for slug in esperadas):
+        return False, "ninguna referencia coincide con la página esperada"
+    return True, "ok"

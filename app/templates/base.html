@@ -51,9 +51,36 @@
     <a href="{{ tab.url }}" class="{{ 'activa' if tab.activa else '' }}"{% if tab.activa %} aria-current="page"{% endif %}>{{ tab.nombre }}</a>
     {% endfor %}
     {% block menu_extra %}{% endblock %}
+    <button type="button" class="menu-accion" aria-haspopup="dialog" aria-controls="dialogo-asistente">{{ t('base.asistente') }}</button>
     <a href="/acerca">{{ t('base.acerca_de') }}</a>
   </nav>
 </div>
+<dialog id="dialogo-asistente" class="dialogo-asistente" aria-labelledby="asistente-titulo" aria-describedby="asistente-ayuda">
+  <div class="dialogo-asistente-cabecera">
+    <h2 id="asistente-titulo">{{ t('asistente.titulo') }}</h2>
+    <button type="button" class="cerrar-tarjeta" id="asistente-cerrar-x" aria-label="{{ t('comun.cerrar') }}">✕</button>
+  </div>
+  <div class="dialogo-asistente-cuerpo">
+    <p id="asistente-ayuda" class="hint">{{ t('asistente.ayuda') }}</p>
+    <p id="asistente-estado" class="alert alerta" role="status" aria-live="polite" hidden></p>
+    <div id="asistente-mensajes" class="dialogo-asistente-mensajes" role="log" aria-live="polite" aria-relevant="additions"></div>
+    <p id="asistente-error" class="alert error" role="alert" hidden></p>
+  </div>
+  <div class="dialogo-asistente-pie">
+    <form id="asistente-form" class="dialogo-asistente-form" hidden>
+      <label for="asistente-pregunta">{{ t('asistente.pregunta_label') }}</label>
+      <div class="dialogo-asistente-envio">
+        <textarea id="asistente-pregunta" name="pregunta" rows="2" enterkeyhint="send" placeholder="{{ t('asistente.pregunta_placeholder') }}"></textarea>
+        <button type="submit" id="asistente-enviar">{{ t('asistente.enviar') }}</button>
+      </div>
+    </form>
+    <div class="dialogo-asistente-enlaces">
+      <a href="/soporte">{{ t('base.soporte') }}</a>
+      <button type="button" id="asistente-cerrar" class="button secundario">{{ t('comun.cerrar') }}</button>
+    </div>
+  </div>
+</dialog>
+<script src="{{ estatico('/static/js/asistente.js') }}" defer></script>
 {% endif %}
 <dialog id="visor-imagen" class="visor-foto" aria-label="{{ t('base.imagen_ampliada') }}">
   <div class="visor-foto-marco">

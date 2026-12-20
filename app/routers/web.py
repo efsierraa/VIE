@@ -16,7 +16,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import and_, false, func, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app import i18n, integraciones
+from app import asistente_soporte, i18n, integraciones
 from app.auth import (
     PLATAFORMA_CONJUNTO_COOKIE,
     PLATAFORMA_ORG_COOKIE,
@@ -947,6 +947,7 @@ def plataforma_page(
             "integracion": integraciones.contexto_ui(
                 db, base_peticion=str(request.base_url)
             ),
+            "asistente": asistente_soporte.estado_publico(db),
         },
     )
     if org_valida_query is not None or conjunto_valido_query is not None:

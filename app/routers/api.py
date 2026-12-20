@@ -9,10 +9,11 @@ import re
 import secrets
 import threading
 from datetime import timedelta
+from typing import Any
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from PIL import Image
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, case, func, literal, or_
@@ -20,7 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
-from app import i18n, integraciones, invitaciones, recordatorios
+from app import asistente_soporte, i18n, integraciones, invitaciones, recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
 from app.configuracion_conjunto import (
     configuracion_ubicacion,
@@ -4166,6 +4167,235 @@ def actualizar_integraciones(
         ) from exc
     log.info("integraciones_actualizadas campos=%s por=%s", ",".join(sorted(campos)), admin.username)
     return {"ok": True, "integracion": integraciones.contexto_ui(db)}
+
+
+class PreguntaAsistenteIn(BaseModel):
+    pregunta: str = ""
+
+
+class AsistenteConfigIn(BaseModel):
+    habilitado: Any = None
+    limite_diario: Any = None
+
+
+def _estado_asistente_seguro(db: Session) -> dict:
+    """Estado para errores; ninguna falla de lectura convierte el error en 500."""
+    try:
+        return asistente_soporte.estado_publico(db)
+    except Exception as exc:
+        log.warning("asistente_estado_error tipo=%s", type(exc).__name__)
+        try:
+            db.rollback()
+        except Exception:
+            pass
+    try:
+        with SessionLocal() as nueva:
+            return asistente_soporte.estado_publico(nueva)
+    except Exception as exc:
+        log.warning("asistente_estado_no_disponible tipo=%s", type(exc).__name__)
+        return {
+            "fecha_utc": asistente_soporte.fecha_utc(),
+            "habilitado": None,
+            "modelo_configurado": asistente_soporte.modelo_configurado(),
+            "limite_diario": None,
+            "usado": None,
+            "restante": None,
+            "cupo_agotado": None,
+            "disponible": False,
+            "motivo": "estado_no_disponible",
+            "max_pregunta": asistente_soporte.MAX_PREGUNTA,
+            "max_limite_diario": asistente_soporte.MAX_LIMITE_DIARIO,
+            "wiki_url_base": asistente_soporte.WIKI_URL_BASE,
+        }
+
+
+def _error_asistente(
+    status_code: int, motivo: str, mensaje: str, *, estado: dict
+) -> JSONResponse:
+    return JSONResponse(
+        {
+            "ok": False,
+            "motivo": motivo,
+            "detail": mensaje,
+            "mensaje": mensaje,
+            "soporte": "/soporte",
+            "estado": estado,
+        },
+        status_code=status_code,
+    )
+
+
+@router.get("/asistente/estado")
+def estado_asistente(
+    user: User = Depends(require_api(*ROLES, ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Estado del diálogo: configuración, cupo y disponibilidad del modelo."""
+    return _estado_asistente_seguro(db)
+
+
+@router.post("/asistente/pregunta")
+def preguntar_asistente(
+    request: Request,
+    data: PreguntaAsistenteIn,
+    user: User = Depends(require_api(*ROLES, ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Responde una pregunta de uso usando solo la wiki; nunca datos privados."""
+    pregunta = (data.pregunta or "").strip()
+    idioma = i18n.idioma_contexto()
+    if not pregunta:
+        return _error_asistente(
+            400,
+            "pregunta_invalida",
+            i18n.tr(request, "asistente.pregunta_requerida"),
+            estado=_estado_asistente_seguro(db),
+        )
+    if len(pregunta) > asistente_soporte.MAX_PREGUNTA:
+        return _error_asistente(
+            400,
+            "pregunta_invalida",
+            i18n.tr(
+                request,
+                "asistente.pregunta_larga",
+                max=asistente_soporte.MAX_PREGUNTA,
+            ),
+            estado=_estado_asistente_seguro(db),
+        )
+    try:
+        verificar_limite(request, "asistente-pregunta", 20, 60)
+    except HTTPException:
+        return _error_asistente(
+            429,
+            "demasiados_intentos",
+            i18n.tr(request, "error.api.demasiados_intentos"),
+            estado=_estado_asistente_seguro(db),
+        )
+    registrar_intento(request, "asistente-pregunta")
+    try:
+        resultado = asistente_soporte.responder_pregunta(
+            db, pregunta, idioma=idioma
+        )
+    except asistente_soporte.AsistenteInvalido as exc:
+        return _error_asistente(
+            400,
+            "pregunta_invalida",
+            str(exc),
+            estado=_estado_asistente_seguro(db),
+        )
+    except asistente_soporte.AsistenteDesactivado:
+        return _error_asistente(
+            503,
+            "desactivado",
+            i18n.tr(request, "asistente.desactivado"),
+            estado=_estado_asistente_seguro(db),
+        )
+    except asistente_soporte.ModeloNoConfigurado:
+        return _error_asistente(
+            503,
+            "sin_api_key",
+            i18n.tr(request, "asistente.sin_disponibilidad"),
+            estado=_estado_asistente_seguro(db),
+        )
+    except asistente_soporte.WikiNoDisponible:
+        log.warning("asistente_wiki_no_disponible usuario=%s", user.username)
+        return _error_asistente(
+            503,
+            "fuente_no_disponible",
+            i18n.tr(request, "asistente.wiki_no_disponible"),
+            estado=_estado_asistente_seguro(db),
+        )
+    except asistente_soporte.CupoAgotado:
+        return _error_asistente(
+            429,
+            "cupo_agotado",
+            i18n.tr(request, "asistente.cupo_agotado"),
+            estado=_estado_asistente_seguro(db),
+        )
+    except asistente_soporte.ModeloError:
+        log.warning("asistente_modelo_error usuario=%s", user.username)
+        return _error_asistente(
+            502,
+            "modelo_error",
+            i18n.tr(request, "asistente.modelo_error"),
+            estado=_estado_asistente_seguro(db),
+        )
+    log.info(
+        "asistente_consulta usuario=%s rol=%s sin_cobertura=%s refs=%s",
+        user.username,
+        user.role,
+        resultado["respuesta"]["sin_cobertura"],
+        len(resultado["respuesta"]["referencias"]),
+    )
+    return {"ok": True, **resultado}
+
+
+@router.patch("/plataforma/asistente")
+def actualizar_asistente(
+    request: Request,
+    data: AsistenteConfigIn,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Enciende/apaga el asistente y fija el límite diario global (UTC)."""
+    campos = set(data.model_fields_set)
+    if not campos & {"habilitado", "limite_diario"}:
+        return _error_asistente(
+            400,
+            "configuracion_invalida",
+            i18n.tr(request, "asistente.config_sin_campos"),
+            estado=_estado_asistente_seguro(db),
+        )
+    if "habilitado" in campos and not isinstance(data.habilitado, bool):
+        return _error_asistente(
+            400,
+            "configuracion_invalida",
+            i18n.tr(request, "asistente.habilitado_invalido"),
+            estado=_estado_asistente_seguro(db),
+        )
+    if "limite_diario" in campos and data.limite_diario is None:
+        return _error_asistente(
+            400,
+            "configuracion_invalida",
+            i18n.tr(request, "asistente.limite_null"),
+            estado=_estado_asistente_seguro(db),
+        )
+    try:
+        asistente_soporte.guardar_config(
+            db,
+            habilitado=(
+                data.habilitado
+                if "habilitado" in campos
+                else asistente_soporte.SIN_CAMBIOS
+            ),
+            limite_diario=(
+                data.limite_diario
+                if "limite_diario" in campos
+                else asistente_soporte.SIN_CAMBIOS
+            ),
+            por=admin.username,
+        )
+    except asistente_soporte.AsistenteInvalido as exc:
+        return _error_asistente(
+            400,
+            "configuracion_invalida",
+            str(exc),
+            estado=_estado_asistente_seguro(db),
+        )
+    except IntegrityError:
+        db.rollback()
+        return _error_asistente(
+            409,
+            "conflicto_configuracion",
+            i18n.tr(request, "asistente.config_conflicto"),
+            estado=_estado_asistente_seguro(db),
+        )
+    log.info(
+        "asistente_config_actualizada por=%s campos=%s",
+        admin.username,
+        ",".join(sorted(campos)),
+    )
+    return {"ok": True, "asistente": asistente_soporte.estado_publico(db)}
 
 
 @router.post("/plataforma/integraciones/probar")

@@ -51,6 +51,7 @@ suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea 
 | **Admin · Historial** | Filtrar ingresos, paquetes y piscina por tipo, fecha, estado, texto o destino; exportar a Excel; asignar paquetes incluso después de entregados; controlar ediciones (qué cambió, quién y cuándo); y reemitir el QR de visitas `pendiente` o `dentro` y de paquetes `en_porteria`, con envío por WhatsApp y descarga desde una sola tarjeta |
 | **Piscina** | Registrar entradas y salidas de adultos, niños e invitados |
 | **Soporte** | Enviar reportes con adjuntos que se convierten en issues de GitHub |
+| **Asistente de soporte** | Responder dudas de uso solo con la wiki, con referencias y límite diario opcional |
 
 En el celular, las páginas se organizan con una barra de navegación inferior.
 
@@ -393,6 +394,23 @@ reintentarlo. Un fallo del release o de un asset no impide el issue: se crea igu
 nota en el cuerpo. Guía completa, permisos del token y diagnóstico en
 [docs/soporte.md](docs/soporte.md).
 
+### Asistente de soporte
+
+El botón flotante incluye **Asistente**, un diálogo que responde dudas de uso con la
+wiki de VIE como única fuente y enlaza las páginas que respaldan cada respuesta. Si la
+wiki no cubre la pregunta, remite a `/soporte`. Responde en el idioma activo de la
+interfaz y prefiere las páginas `*-en.md` de la wiki cuando el idioma es inglés. No consulta
+datos privados de residentes, visitas, paquetes ni cuentas, y no ejecuta acciones en la app.
+
+Usa OpenCode Go (`deepseek-v4.1-flash` por defecto) mediante `VIE_AGENTE_API_KEY`; sin
+la clave responde no disponible y el panel de plataforma lo indica. La superadministración
+lo enciende o apaga y fija un límite diario **global** de solicitudes (fecha UTC; `0` o
+vacío = sin límite) desde `/plataforma → Asistente de soporte`. El contador es persistente
+y, al agotarse, la app responde 429 sin llamar al modelo. La arquitectura, las variables,
+la fuente de la wiki y cómo evaluar respuestas están en
+[docs/asistente-soporte.md](docs/asistente-soporte.md). La página de usuario está en la
+wiki: [Asistente de soporte](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte).
+
 ### Invitaciones y recordatorios automáticos
 
 Las altas individuales —cualquier rol desde `/admin/cuentas` y administradores desde
@@ -597,6 +615,13 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_GITHUB_TOKEN` | Token para publicar los reportes de soporte; sin él quedan pendientes | vacío |
 | `VIE_GITHUB_REPO` | Repositorio donde se crean los issues de soporte | `efsierraa/VIE` |
 | `VIE_FEEDBACK_DIR` | Carpeta local de adjuntos, fuera de `app/static` | `data/feedback` |
+| `VIE_AGENTE_API_KEY` | Clave del modelo del asistente de soporte; sin ella responde no disponible | vacío |
+| `VIE_AGENTE_MODELO` | Modelo del asistente | `deepseek-v4.1-flash` |
+| `VIE_AGENTE_URL` | Base compatible OpenAI del proveedor | `https://opencode.ai/inference/go/openai/v1` |
+| `VIE_WIKI_DIR` | Directorio local de wiki inyectable (pruebas/operación local) | vacío |
+| `VIE_WIKI_REMOTE` | Repositorio Git de la wiki que lee el asistente | `https://github.com/efsierraa/VIE.wiki.git` |
+| `VIE_WIKI_BRANCH` | Rama de la wiki | `master` |
+| `VIE_WIKI_CACHE_DIR` | Caché del clon de la wiki | temporal del sistema |
 
 La mensajería se configura desde `/plataforma → Integraciones de mensajes`. Las variables
 `VIE_SMTP_*` y `VIE_WHATSAPP_*` solo se importan una vez al arrancar si la base aún no tiene

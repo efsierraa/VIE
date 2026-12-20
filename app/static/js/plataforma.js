@@ -293,6 +293,39 @@ document.addEventListener("submit", async evento => {
       return;
     }
 
+    if (form.dataset.accion === "asistente") {
+      const limiteCrudo = String(datos.limite_diario ?? "").trim();
+      if (limiteCrudo !== "") {
+        const campoLimite = form.querySelector("input[name=limite_diario]");
+        const maxLimite = Number(campoLimite && campoLimite.max);
+        if (!/^\d+$/.test(limiteCrudo)) {
+          alert(window.t("js.plataforma.asistente_limite_entero"));
+          return;
+        }
+        if (!Number.isInteger(maxLimite) || maxLimite <= 0) {
+          alert(window.t("js.plataforma.asistente_max_ilegible"));
+          return;
+        }
+        if (Number(limiteCrudo) > maxLimite) {
+          const locale = window.VIE_IDIOMA === "en" ? "en-US" : "es-CO";
+          alert(window.t("js.plataforma.asistente_limite_max", {
+            max: maxLimite.toLocaleString(locale)
+          }));
+          return;
+        }
+      }
+      const interruptor = form.querySelector("input[name=habilitado]");
+      if (!interruptor) {
+        alert(window.t("js.plataforma.asistente_interruptor_falta"));
+        return;
+      }
+      await guardar("/api/plataforma/asistente", "PATCH", {
+        habilitado: Boolean(interruptor.checked),
+        limite_diario: limiteCrudo === "" ? 0 : Number(limiteCrudo),
+      }, "#asistente-config");
+      return;
+    }
+
     if (form.dataset.accion === "smtp") {
       const puerto = Number(datos.smtp_port);
       if (!Number.isInteger(puerto) || puerto < 1 || puerto > 65535) {

@@ -1,0 +1,40 @@
+# QA del asistente de soporte (#212)
+
+El asistente se probó con la suite automática (`tests/test_asistente_soporte.py`) y con una captura real del diálogo a 390, 610 y 1100 px.
+
+## Conjunto de preguntas
+
+[`preguntas.json`](preguntas.json) reúne 10 preguntas cubiertas por la wiki (con sus páginas esperadas) y 2 preguntas fuera de la wiki que deben responder «no tengo esa información» y remitir a `/soporte`. La prueba valida que las páginas esperadas existan en `docs/wiki/`, que la recuperación encuentre al menos una página esperada en cada pregunta cubierta y que el evaluador rechace respuestas sin la página esperada o con enlaces inventados.
+
+## Escenario visual
+
+- **Rama:** `efsierraa/asistente-212`, rebasada sobre `main` e integrada con la interfaz y la wiki bilingües (#225).
+- **App:** servidor local con SQLite temporal, usuario `qa_guarda` del conjunto `qa`, wiki inyectada desde `docs/wiki/` con `VIE_WIKI_DIR`.
+- **Modelo:** servidor HTTP local compatible con OpenAI Chat Completions que responde una cita simulada de la página `piscina`. No se llamó a OpenCode Go real ni se abrió red externa.
+- **Recorrido:** iniciar sesión como guarda, abrir `/guarda`, abrir el menú flotante, pulsar **Asistente**, esperar el estado, preguntar «¿Puede un niño entrar solo a la piscina?» y capturar el diálogo con la respuesta y su referencia.
+- **Guion reproducible:** `ignored/qa-asistente-soporte/qa_asistente.py` (ignorado por git, igual que otros guiones de QA del repositorio). Las métricas y capturas de abajo son la salida real de ese script; están en [`resultados.json`](resultados.json).
+
+`resultados.json` guarda `resultados` como una lista en el mismo orden que `anchos_px`; cada entrada declara su `ancho_px` y su `captura`. Las métricas usan nombres en español snake_case (`ventana`, `desborde_horizontal`, `tamano_fuente_campo`, `mensajes.desborde_vertical`, `alto_desplazable`, `alto_visible`, `objetivos_tactiles`, `texto_asistente`). El campo `auth` de `peticiones_modelo_redactadas` se publica siempre como `Bearer <redacted>`: el guion no conserva ni versiona el valor de la clave.
+
+## Resultados medidos
+
+| Ancho | Diálogo (ancho × alto) | Desborde horizontal | Fuente del campo | Objetivos táctiles (cerrar ✕ / Enviar / Cerrar / Soporte) | Referencias |
+|---|---|---|---|---|---|
+| 390 px | 358 × 576 px | 0 px | 16 px | 44×44 / 74,1×44 / 82,5×44 / 64,4×44 px | 1 |
+| 610 px | 544 × 576 px | 0 px | 16 px | 44×44 / 80,5×44 / 82,5×44 / 64,4×44 px | 1 |
+| 1100 px | 544 × 576 px | 0 px | 16 px | 44×44 / 80,5×44 / 82,5×44 / 64,4×44 px | 1 |
+
+La lista de mensajes tiene `overflow-y: auto`, el diálogo se mantiene abierto en los tres anchos y la respuesta simulada muestra la referencia **Piscina** como enlace a la wiki. El menú flotante a 390 px muestra **Asistente** antes de **Acerca de**.
+
+## Capturas
+
+- [`menu-asistente-390.png`](menu-asistente-390.png)
+- [`asistente-dialogo-390.png`](asistente-dialogo-390.png)
+- [`asistente-dialogo-610.png`](asistente-dialogo-610.png)
+- [`asistente-dialogo-1100.png`](asistente-dialogo-1100.png)
+
+## Límites
+
+- La captura visual cubre el estado activo en español con una respuesta simulada; los estados desactivado, sin cupo, sin API key y sin wiki, y la interfaz/panel en inglés con recuperación de páginas `*-en.md`, se cubren en `tests/test_asistente_soporte.py` (render, respuestas 429/503, idioma activo y ausencia de llamada al modelo), no con capturas.
+- El modelo real OpenCode Go no se llamó: las pruebas y la captura usan un cliente falso local.
+- La prueba de lector de teclado móvil real no se ejecutó; se midieron tamaños táctiles y el campo usa `font-size: 16px` para evitar el zoom de iOS.

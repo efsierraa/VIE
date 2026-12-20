@@ -10,4 +10,5 @@
   - [Piscina](piscina)
   - [Cuentas](cuentas)
   - [Soporte](soporte)
+  - [Asistente de soporte](asistente-de-soporte) · [Support assistant](asistente-de-soporte-en)
   - [Documentos de identidad](documentos-de-identidad)
