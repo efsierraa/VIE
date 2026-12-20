@@ -2822,7 +2822,7 @@ def buscar_paquetes_terceros(
             torre, apto = destino
             query = query.filter(
                 func.upper(Package.tower) == torre,
-                Package.apartment.ilike(_patron_like(apto), escape="\\"),
+                func.upper(Package.apartment) == apto.upper(),
             )
         else:
             destino_texto = func.upper(
@@ -2839,8 +2839,6 @@ def buscar_paquetes_terceros(
                 Package.tercero_apellidos,
                 Package.tercero_celular,
                 Package.description,
-                Package.tower,
-                Package.apartment,
                 destino_texto,
             )
             for termino in q.split():
@@ -2854,12 +2852,18 @@ def buscar_paquetes_terceros(
         (func.upper(func.coalesce(Package.numero_guia, "")) == q_upper, 1),
         else_=2,
     )
-    pkgs = (
+    encontrados = (
         query.order_by(orden, Package.created_at.desc(), Package.id.desc())
-        .limit(10)
+        .limit(11)
         .all()
     )
-    return {"ok": True, "paquetes": [package_dict(p, include_photo=True) for p in pkgs]}
+    hay_mas = len(encontrados) > 10
+    pkgs = encontrados[:10]
+    return {
+        "ok": True,
+        "paquetes": [package_dict(p, include_photo=True) for p in pkgs],
+        "hay_mas": hay_mas,
+    }
 
 
 class AsignarIn(BaseModel):

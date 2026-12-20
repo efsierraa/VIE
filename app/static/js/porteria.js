@@ -1887,17 +1887,30 @@ function confirmarEntrega(box, texto, uuid) {
   recargarPorteria();
 }
 
-function renderPaquete(j, box, token) {
-  const p = j.package || {};
-  const foto = p.photo_data_uri
+function htmlFotoPaquete(p) {
+  return p.photo_data_uri
     ? '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete" aria-label="Ampliar foto del paquete">' +
       '<img src="' + esc(p.photo_data_uri) + '" class="pkg-preview" alt="">' +
       '</button>'
     : '<p class="hint">Sin foto del paquete.</p>';
-  const codigo = p.short_code
-    ? '<p class="pkg-datos pkg-datos-codigo"><span class="mono">' + esc(p.short_code) + '</span>' +
-      (p.numero_guia ? ' · Guía: ' + esc(p.numero_guia) : '') + '</p>'
-    : (p.numero_guia ? '<p class="pkg-datos pkg-datos-codigo">Guía: ' + esc(p.numero_guia) + '</p>' : '');
+}
+
+function htmlCodigoPaquete(p, nota) {
+  const partes = [];
+  if (p.short_code) partes.push('<span class="mono">' + esc(p.short_code) + '</span>');
+  if (p.numero_guia) partes.push('Guía: ' + esc(p.numero_guia));
+  if (nota) partes.push(nota);
+  return partes.length ? '<p class="pkg-datos pkg-datos-codigo">' + partes.join(' · ') + '</p>' : '';
+}
+
+function renderPaquete(j, box, token) {
+  const p = j.package || {};
+  if (!p.uuid) {
+    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
+    return;
+  }
+  const foto = htmlFotoPaquete(p);
+  const codigo = htmlCodigoPaquete(p);
   const recibido = formatearFechaHora(p.created_at);
   const residente = j.residente || {};
   box.innerHTML =
@@ -1940,17 +1953,15 @@ function textoMetodoDocumento(metodo) {
 
 function renderTercero(p, box, token) {
   if (window.Identificacion) Identificacion.destruir(box);
+  if (!p || !p.uuid) {
+    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
+    return;
+  }
   const quien = p.tercero_nombres
     ? 'Nombres: ' + esc(p.tercero_nombres) + ' · <strong>Apellidos: ' + esc(p.tercero_apellidos) + '</strong>'
     : '<strong>' + esc(p.nombre_tercero) + '</strong>';
-  const foto = p.photo_data_uri
-    ? '<button type="button" class="pkg-preview-boton" data-ampliar-imagen data-imagen-alt="Foto del paquete" aria-label="Ampliar foto del paquete">' +
-      '<img src="' + esc(p.photo_data_uri) + '" class="pkg-preview" alt="">' +
-      '</button>'
-    : '<p class="hint">Sin foto del paquete.</p>';
-  const codigo = p.short_code
-    ? '<p class="pkg-datos pkg-datos-codigo"><span class="mono">' + esc(p.short_code) + '</span> <span class="chip manual">No registrado</span></p>'
-    : '';
+  const foto = htmlFotoPaquete(p);
+  const codigo = htmlCodigoPaquete(p, '<span class="chip manual">No registrado</span>');
   const destino = (p.tower || p.apartment)
     ? '<br>Torre ' + esc(p.tower || "?") + ' · Apartamento ' + esc(p.apartment || "?")
     : '';

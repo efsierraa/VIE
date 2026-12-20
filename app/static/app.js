@@ -60,6 +60,7 @@ function formatearFechaHora(iso) {
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
+      timeZone: "America/Bogota",
     }).format(fecha);
   } catch (err) {
     return fecha.toLocaleString();

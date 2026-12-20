@@ -1050,7 +1050,8 @@ document.getElementById("tercero-form").addEventListener("submit", async e => {
   const turno = ++turnoBusquedaTerceros;
   const q = document.getElementById("tercero-q").value.trim();
   const resultados = document.getElementById("tercero-resultados");
-  mostrarMensajeTercero(resultados, "Buscando paquetes…", "hint");
+  const buscando = document.getElementById("tercero-buscando");
+  if (buscando) buscando.hidden = false;
   let r;
   let j;
   try {
@@ -1058,11 +1059,13 @@ document.getElementById("tercero-form").addEventListener("submit", async e => {
     j = await r.json().catch(() => ({}));
   } catch (err) {
     if (turno !== turnoBusquedaTerceros) return;
+    if (buscando) buscando.hidden = true;
     console.error("buscar paquetes de no registrados:", err);
     mostrarMensajeTercero(resultados, "No se pudo buscar. Revisa la conexión e inténtalo de nuevo.", "alert error");
     return;
   }
   if (turno !== turnoBusquedaTerceros) return;
+  if (buscando) buscando.hidden = true;
   if (!r.ok || !j.ok) {
     mostrarMensajeTercero(resultados, j.detail || "Error buscando paquetes de no registrados.", "alert error");
     return;
@@ -1082,7 +1085,7 @@ document.getElementById("tercero-form").addEventListener("submit", async e => {
   cantidad.textContent = paquetes.length === 1
     ? "1 paquete encontrado."
     : paquetes.length + " paquetes encontrados.";
-  if (paquetes.length === 10) cantidad.textContent += " Afina la búsqueda si no aparece.";
+  if (j.hay_mas) cantidad.textContent += " Afina la búsqueda si no aparece.";
   resultados.append(cantidad);
   paquetes.forEach(p => resultados.append(crearResultadoTercero(p, resultados)));
 });
