@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 RUTA = "/acerca"
 MAX_SOLICITUDES = 10_000
+MAX_CONCURRENCIA = 500
 _ENTORNO_CONFIGURADO = False
 
 
@@ -88,23 +89,21 @@ async def _correr(requests: int, concurrency: int, aplicacion) -> dict:
                 ),
             )
 
-        pendientes = iter(range(requests))
         latencias: list[float] = []
         estados: Counter[int] = Counter()
         con_retry_after = 0
+        workers = min(concurrency, requests)
 
-        async def worker():
+        async def worker(indice: int):
             nonlocal con_retry_after
-            for _ in pendientes:
+            for _ in range(indice, requests, workers):
                 latencia, estado, tiene_retry = await una()
                 latencias.append(latencia)
                 estados[estado] += 1
                 if tiene_retry:
                     con_retry_after += 1
 
-        await asyncio.gather(
-            *(worker() for _ in range(min(concurrency, requests)))
-        )
+        await asyncio.gather(*(worker(indice) for indice in range(workers)))
 
     total = len(latencias)
     return {
@@ -127,6 +126,10 @@ async def _ejecutar(args) -> dict:
     if args.requests > MAX_SOLICITUDES:
         raise SystemExit(
             f"--requests no puede superar {MAX_SOLICITUDES} para acotar memoria"
+        )
+    if args.concurrency > MAX_CONCURRENCIA:
+        raise SystemExit(
+            f"--concurrency no puede superar {MAX_CONCURRENCIA} para acotar tareas"
         )
     _configurar_entorno()
     import httpx

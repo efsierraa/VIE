@@ -580,11 +580,15 @@ def login(
     if user is None or not verify_password(password, user.password_hash):
         registrar_intento(request, "login")
         log.warning(
-            "login_fallido ip=%s peer=%s conjunto=%s usuario=%s",
+            "login_fallido ip=%s conjunto=%s usuario=%s",
             ip_cliente(request),
-            ip_socket(request),
             codigo,
             username,
+        )
+        log.debug(
+            "login_fallido_peer ip=%s peer=%s",
+            ip_cliente(request),
+            ip_socket(request),
         )
         return templates.TemplateResponse(
             request,

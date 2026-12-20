@@ -83,7 +83,17 @@ Memoria y limpieza:
   al tope se descarta el cubo menos usado recientemente en tiempo constante;
   los cubos inactivos por una ventana completa y las claves de intentos
   vencidas se podan de la cola LRU para que rotar IPs no vuelva cara cada
-  solicitud.
+  solicitud. Descartar un cubo inactivo tras una ventana completa equivale a
+  su recarga total a la tasa configurada; si un atacante rota más claves que
+  el tope y fuerza la evicción de un cubo aún no vencido, ese cubo se recrea
+  lleno al volver. Es el intercambio explícito entre memoria acotada y cupo
+  exacto en una instancia sin almacén compartido; para garantías más estrictas
+  hay que usar límites de borde o migrar los contadores a Redis.
+- Los límites por ruta responden con la clave `error.api.demasiados_intentos`
+  («Demasiados intentos; espera unos minutos»), pensada para ventanas de varios
+  minutos, mientras el límite global usa `error.demasiadas_solicitudes`
+  («Demasiadas solicitudes; intenta de nuevo en unos segundos»), para ráfagas
+  cortas; ambos incluyen `Retry-After` y se traducen según `vie_idioma`.
 - Los intentos por ruta usan una cola por `(nombre de límite, IP)` con eventos
   de la última hora, tope de 1024 eventos por clave y tope de claves (`popleft`
   descarta el evento más antiguo). Los llamadores actuales usan `max_intentos`
@@ -161,9 +171,11 @@ Reglas:
   `--no-proxy-headers` (o recrea el servicio desde el blueprint). Si conserva
   el comando anterior, uvicorn seguirá reescribiendo `request.client.host` con
   la primera entrada de `X-Forwarded-For` que Render anexa sin limpiar.
-- Los logs de `login_fallido` y `cambio_clave_fallado` registran la IP
-  resuelta (`ip`) y la del socket (`peer`), para no depender solo de una
-  cabecera en la auditoría. Las pruebas eliminan el límite global y, con
+- Los logs de advertencia de `login_fallido` y `cambio_clave_fallado`
+  registran la IP resuelta (`ip`); el peer del socket se registra además en
+  nivel debug (`login_fallido_peer` y `cambio_clave_fallado_peer`) para
+  diagnosticar la configuración de proxy sin exponer la topología interna en
+  los logs normales. Las pruebas eliminan el límite global y, con
   uvicorn por defecto,
   el middleware de proxy headers seguiría pudiendo reescribir
   `request.client.host`; por eso los comandos de arranque del repo usan

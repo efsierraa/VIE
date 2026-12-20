@@ -1696,7 +1696,12 @@ def change_my_password(
     if not verify_password(data.actual, user.password_hash):
         registrar_intento(request, "pw-me")
         log.warning(
-            "cambio_clave_fallado usuario=%s ip=%s peer=%s",
+            "cambio_clave_fallado usuario=%s ip=%s",
+            user.username,
+            ip_cliente(request),
+        )
+        log.debug(
+            "cambio_clave_fallado_peer usuario=%s ip=%s peer=%s",
             user.username,
             ip_cliente(request),
             ip_socket(request),

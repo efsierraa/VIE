@@ -533,6 +533,13 @@ def test_token_bucket_es_thread_safe_y_exacto(monkeypatch):
     assert all(isinstance(r, int) and r >= 1 for r in rechazadas)
 
 
+def test_largo_declarado_ignora_content_length_con_transfer_encoding():
+    alcance = _scope(
+        cabeceras=[("Transfer-Encoding", "chunked"), ("Content-Length", "1")]
+    )
+    assert limitador._largo_declarado(alcance) is None
+
+
 def test_413_por_content_length_no_lee_el_cuerpo(monkeypatch):
     monkeypatch.setattr(limitador, "MAX_SOLICITUD_BYTES", 1024)
     salida = []

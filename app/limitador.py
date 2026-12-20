@@ -414,8 +414,13 @@ class _SolicitudDemasiadoGrande(Exception):
 
 
 def _largo_declarado(scope) -> int | None:
+    encabezados = scope.get("headers", [])
+    # Con Transfer-Encoding el cuerpo puede venir troceado y Content-Length no
+    # describe el tamaño real: se ignora y el corte se cuenta al leer.
+    if any(nombre.lower() == b"transfer-encoding" for nombre, _ in encabezados):
+        return None
     mayor = None
-    for nombre, valor in scope.get("headers", []):
+    for nombre, valor in encabezados:
         if nombre.lower() != b"content-length":
             continue
         try:
