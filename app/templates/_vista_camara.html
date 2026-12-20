@@ -1,7 +1,9 @@
 {#- Visor de cámara compartido por /guarda y /guarda/paquetes. El semáforo
     de foco se ancla al tamaño real del video para compartir coordenadas con
     el marco de lectura; `porteria.js` alterna `data-estado` en la vista y en
-    el indicador (`rojo`, `amarillo`, `verde`, `inactivo`). -#}
+    el indicador (`rojo`, `amarillo`, `verde`, `inactivo`). Contrato estable con
+    porteria.js: `[data-vista-camara]`, `[data-indicador-camara]` y
+    `[data-indicador-texto]`; no renombrar sin actualizar los selectores del JS. -#}
 {% macro vista_camara(reader_id, indicador_id, texto_id, vista_id="") -%}
 <div{% if vista_id %} id="{{ vista_id }}"{% endif %} class="camara-vista" data-vista-camara data-estado="inactivo">
   <div id="{{ reader_id }}" class="reader"></div>

@@ -358,17 +358,20 @@ function escribirEstadoIndicadorCamara(visor, estado) {
   aplicarEstadoIndicadorCamara(elementosIndicadorCamara(visor), estado);
 }
 
+function estadoIndicadorValido(estado) {
+  return Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_CAMARA, estado);
+}
+
 function estadoIndicadorCamara(resultado) {
   if (!resultado || !resultado.ejecutado || resultado.error || resultado.motivo === "error") return "rojo";
   if (resultado.valor) return "rojo";
-  const foco = resultado.estadoFoco;
-  return Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_CAMARA, foco) ? foco : "rojo";
+  return estadoIndicadorValido(resultado.estadoFoco) ? resultado.estadoFoco : "rojo";
 }
 
 function fijarIndicadorCamara(visor, estado) {
   const elementos = elementosIndicadorCamara(visor);
   if (!elementos) return;
-  const valido = Object.prototype.hasOwnProperty.call(TEXTOS_INDICADOR_CAMARA, estado) ? estado : "rojo";
+  const valido = estadoIndicadorValido(estado) ? estado : "rojo";
   aplicarEstadoIndicadorCamara(elementos, valido);
   if (elementos.indicador && elementos.indicador.classList.contains("hidden")) {
     elementos.indicador.classList.remove("hidden");
@@ -409,6 +412,7 @@ function soportaQrNativo() {
         return Array.isArray(formatos) && formatos.includes("qr_code");
       } catch (err) {
         console.error("formatos de BarcodeDetector:", err);
+        promesaSoporteQrNativo = null;
         return false;
       }
     })();
@@ -487,6 +491,8 @@ function errorLectorBarras(mensaje, causa) {
   return err;
 }
 
+// Contrato compartido con guarda_paquetes.js para mapear el fallo del lector a
+// un mensaje específico (mensajeErrorInicioGuia).
 function esErrorLectorBarras(err) {
   return Boolean(err && err.name === "LectorBarrasError");
 }
@@ -809,7 +815,13 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
     if (limpio === ultimaLectura && ahora - ultimaLecturaMs < DEDUPE_LECTURA_MS) return false;
     ultimaLectura = limpio;
     ultimaLecturaMs = ahora;
-    const retorno = alEscanear(limpio);
+    let retorno;
+    try {
+      retorno = alEscanear(limpio);
+    } catch (err) {
+      console.error("procesar lectura de cámara:", err);
+      return false;
+    }
     if (retorno && typeof retorno.then === "function") {
       retorno.catch(err => console.error("procesar lectura de cámara:", err));
     }

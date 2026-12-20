@@ -183,7 +183,8 @@ function detenerCamaraGuia() {
       .catch(err => console.error("cerrar escáner de guía:", err))
       .finally(() => { if (!escanerGuia) vaciarVisorGuia(); });
     cierreGuiaPendiente = cierre;
-    cierre.finally(() => { if (cierreGuiaPendiente === cierre) cierreGuiaPendiente = null; });
+    cierre.finally(() => { if (cierreGuiaPendiente === cierre) cierreGuiaPendiente = null; })
+      .catch(err => console.error("limpiar cierre de guía:", err));
   } else {
     vaciarVisorGuia();
   }
@@ -450,7 +451,14 @@ async function iniciarCamaraGuia() {
         }
       );
       if (!inicio || !inicio.escaner) {
+        const fallido = escanerGuia;
+        escanerGuia = null;
         limpiarControlesGuia();
+        if (fallido) {
+          try {
+            await cerrarEscaner(fallido, {btnDetener: "#btn-detener-camara-guia", btnAbrir: "#btn-cam-guia", contenedor: "#reader-guia"});
+          } catch (cerrarErr) { console.error("cerrar escáner de guía:", cerrarErr); }
+        }
         return;
       }
       if (escanerGuia !== inicio.escaner) return;
