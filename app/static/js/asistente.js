@@ -51,7 +51,7 @@ function urlWikiSegura(valor, base) {
     if (!url.pathname.startsWith(rutaBase)) return "";
     let segmentos;
     try {
-      segmentos = url.pathname.split("/").map((parte) => {
+      segmentos = url.pathname.split("/").filter(Boolean).map((parte) => {
         let actual = parte;
         for (let i = 0; i < 2; i += 1) {
           let siguiente;

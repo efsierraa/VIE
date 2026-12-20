@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import base64
 import binascii
+import getpass
+import hashlib
 import io
 import json
 import logging
@@ -81,6 +83,20 @@ MIMES_FOTO = {
     "image/webp": ("WEBP", ".webp"),
 }
 _MIME_FOTO_RE = re.compile(r"^data:(image/(?:jpeg|png|webp));base64$", re.IGNORECASE)
+_URL_WIKI_PREFIJO = WIKI_URL_BASE.rstrip("/") + "/"
+_URL_HTTP_RE = re.compile(r"https?://[^\s<>\"'\]]+", re.IGNORECASE)
+_MD_ENLACE_RE = re.compile(r"\[[^\]]*\]\(((?:[^()]|\([^)]*\))*)\)")
+_MD_REF_RE = re.compile(r"\[[^\]]*\]\s*\[[^\]]*\]|^\s*\[[^\]]+\]:\s*\S+", re.MULTILINE)
+
+
+def _limpiar_destino_url(destino: str) -> str:
+    """Quita puntuación final sin partir paréntesis balanceados de un slug."""
+    limpio = destino.rstrip(".,;:!?")
+    while limpio.endswith(")") and limpio.count(")") > limpio.count("("):
+        limpio = limpio[:-1]
+    return limpio
+
+
 _ERRORES_IMAGEN = (
     UnidentifiedImageError,
     OSError,
@@ -388,7 +404,9 @@ def _directorio_cache_remoto() -> Path:
     configurado = (os.environ.get("VIE_WIKI_CACHE_DIR") or "").strip()
     if configurado:
         return Path(configurado)
-    return Path(tempfile.gettempdir()) / "vie-wiki-cache"
+    usuario = getpass.getuser() or str(os.getpid())
+    sufijo = hashlib.sha256(usuario.encode("utf-8")).hexdigest()[:10]
+    return Path(tempfile.gettempdir()) / f"vie-wiki-cache-{sufijo}"
 
 
 @contextmanager
@@ -405,7 +423,14 @@ def _lock_archivo(ruta: Path, *, esperar: bool = False, timeout: float | None = 
     limite = None
     if esperar and timeout is not None:
         limite = time.monotonic() + max(timeout, 0.0)
-    with open(ruta, "a+b") as archivo:
+    flags_apertura = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(ruta, flags_apertura, 0o600)
+    except OSError:
+        log.warning("asistente_wiki_lock_archivo_no_disponible")
+        yield False
+        return
+    with os.fdopen(descriptor, "r+b") as archivo:
         if fcntl is not None:
             adquirido = False
             while True:
@@ -619,13 +644,25 @@ def _sincronizar_remoto(remoto: str, rama: str) -> Path:
     temporal: Path | None = None
     try:
         padre = destino.parent
-        padre.mkdir(parents=True, exist_ok=True)
+        padre.mkdir(parents=True, exist_ok=True, mode=0o700)
+        try:
+            padre.chmod(0o700)
+        except OSError:
+            pass
         temporal = Path(tempfile.mkdtemp(prefix="vie-wiki-", dir=str(padre)))
         clon = _ejecutar_git(
             ["clone", "--depth", "1", "--branch", rama, "--", remoto, str(temporal)]
         )
         if clon.returncode != 0:
-            log.warning("asistente_wiki_clone_fallido codigo=%s", clon.returncode)
+            linea_error = next(
+                (linea.strip() for linea in (clon.stderr or "").splitlines() if linea.strip()),
+                "",
+            ).replace(remoto, "<remoto>")[:200]
+            log.warning(
+                "asistente_wiki_clone_fallido codigo=%s stderr=%s",
+                clon.returncode,
+                linea_error,
+            )
             shutil.rmtree(temporal, ignore_errors=True)
             temporal = None
             if _hay_paginas(destino):
@@ -1242,27 +1279,24 @@ def estado_publico_seguro(db: Session) -> dict:
                 "asistente_estado_rollback_error tipo=%s",
                 type(rollback_exc).__name__,
             )
-    try:
-        return estado_publico(db)
-    except Exception:
-        return {
-            "fecha_utc": fecha_utc(),
-            "habilitado": None,
-            "modelo_configurado": modelo_configurado(),
-            "limite_diario": None,
-            "usado": None,
-            "restante": None,
-            "cupo_agotado": None,
-            "disponible": False,
-            "motivo": "estado_no_disponible",
-            "max_pregunta": MAX_PREGUNTA,
-            "max_limite_diario": MAX_LIMITE_DIARIO,
-            "max_fotos": MAX_FOTOS,
-            "max_bytes_foto": MAX_BYTES_FOTO,
-            "max_bytes_fotos": MAX_BYTES_FOTOS,
-            "vision_disponible": modelo_soporta_vision(),
-            "wiki_url_base": WIKI_URL_BASE,
-        }
+    return {
+        "fecha_utc": fecha_utc(),
+        "habilitado": None,
+        "modelo_configurado": modelo_configurado(),
+        "limite_diario": None,
+        "usado": None,
+        "restante": None,
+        "cupo_agotado": None,
+        "disponible": False,
+        "motivo": "estado_no_disponible",
+        "max_pregunta": MAX_PREGUNTA,
+        "max_limite_diario": MAX_LIMITE_DIARIO,
+        "max_fotos": MAX_FOTOS,
+        "max_bytes_foto": MAX_BYTES_FOTO,
+        "max_bytes_fotos": MAX_BYTES_FOTOS,
+        "vision_disponible": modelo_soporta_vision(),
+        "wiki_url_base": WIKI_URL_BASE,
+    }
 
 
 def estado_publico(db: Session, config: AsistenteConfig | None = None) -> dict:
@@ -1361,8 +1395,7 @@ def reservar_solicitud(
         raise ModeloNoConfigurado(texto_sin_disponibilidad(idioma_actual))
     limite_diario = int(reg.limite_diario or 0) if reg is not None else 0
     fecha_reserva = fecha or fecha_utc()
-    fecha = fecha_reserva
-    condiciones = [AsistenteUsoDiario.fecha == fecha]
+    condiciones = [AsistenteUsoDiario.fecha == fecha_reserva]
     if limite_diario > 0:
         condiciones.append(AsistenteUsoDiario.solicitudes < limite_diario)
     incremento = (
@@ -1371,7 +1404,7 @@ def reservar_solicitud(
         .values(solicitudes=AsistenteUsoDiario.solicitudes + 1)
     )
     try:
-        _asegurar_fila_uso(db, fecha)
+        _asegurar_fila_uso(db, fecha_reserva)
         resultado = db.execute(incremento)
         db.commit()
         return resultado.rowcount > 0
@@ -1558,19 +1591,6 @@ def responder_pregunta(
 
 
 # --- Evaluador del conjunto de preguntas ---
-
-_URL_WIKI_PREFIJO = WIKI_URL_BASE.rstrip("/") + "/"
-_URL_HTTP_RE = re.compile(r"https?://[^\s<>\"'\]]+", re.IGNORECASE)
-_MD_ENLACE_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
-_MD_REF_RE = re.compile(r"\[[^\]]*\]\s*\[[^\]]*\]|^\s*\[[^\]]+\]:\s*\S+", re.MULTILINE)
-
-
-def _limpiar_destino_url(destino: str) -> str:
-    """Quita puntuación final sin partir paréntesis balanceados de un slug."""
-    limpio = destino.rstrip(".,;:!?")
-    while limpio.endswith(")") and limpio.count(")") > limpio.count("("):
-        limpio = limpio[:-1]
-    return limpio
 
 
 def _slug_wiki_desde_url(destino: str) -> str | None:

@@ -43,6 +43,7 @@ for _variable in (
     "VIE_AGENTE_MODELO",
     "VIE_AGENTE_URL",
     "VIE_AGENTE_VISION",
+    "VIE_ENV",
     "VIE_WIKI_DIR",
     "VIE_WIKI_REMOTE",
     "VIE_WIKI_TOKEN",

@@ -1653,7 +1653,7 @@
   "piscina.buscar_residente_sin_torre": "Search resident (name or destination, e.g. 101)",
   "piscina.residente_placeholder_con_torre": "e.g. Mariana or {torre} 4 1005",
   "piscina.residente_placeholder_sin_torre": "e.g. Mariana or 101",
-  "base.asistente": "Assistant",
+  "asistente.menu_boton": "Assistant",
   "asistente.titulo": "Support assistant",
   "asistente.ayuda": "Answers usage questions using only the VIE wiki. It does not access private resident, visit, or package data.",
   "asistente.pregunta_label": "Question",
