@@ -427,12 +427,10 @@ button.small.danger:hover { background: none; color: #a91e1e; }
 /* Selector de idioma: dos opciones segmentadas con bandera local y sigla.
    El grupo blanco separa el control de la cabecera verde; el idioma activo se
    distingue por relleno oscuro y anillo interior blanco, no solo por color.
-   Cada botón conserva un objetivo táctil de 44×44 px y el foco visible de 2 px
-   queda rodeado de 1 px blanco: no toca el relleno activo ni los vecinos.
    Se declaran después de las reglas globales de botones y se prefijan con
-   `.top` y `button.idioma-opcion` (0,3,2 base; 0,4,2 con :hover) para que
-   `button:hover` (0,1,1) no sustituya ningún estado; los hover excluyen
-   `:not([aria-current="true"])`. */
+   `.top` y `button.idioma-opcion` para que `button:hover` no sustituya ningún
+   estado; los hover excluyen `:not([aria-current="true"])` y la base inactiva
+   también gana a `button:hover` en táctil, sin bloque hover:none. */
 .top .selector-idioma {
   display: flex;
   align-items: center;
@@ -476,13 +474,6 @@ button.small.danger:hover { background: none; color: #a91e1e; }
     color: var(--verde-oscuro);
   }
 }
-/* En táctil el hover se queda pegado; solo :active da respuesta al toque. */
-@media (hover: none) {
-  .top .selector-idioma button.idioma-opcion:not([aria-current="true"]):hover {
-    background: transparent;
-    color: var(--verde-oscuro);
-  }
-}
 .top .selector-idioma button.idioma-opcion[aria-current="true"] {
   background: var(--verde-oscuro);
   color: #fff;
@@ -497,10 +488,8 @@ button.small.danger:hover { background: none; color: #a91e1e; }
   color: #fff;
   box-shadow: inset 0 0 0 2px #fff;
 }
-/* Offset 1 px en lugar de los 2 px del resto de controles: el grupo tiene 4 px
-   blancos de padding y hueco, así que el anillo queda rodeado de blanco (7,87:1)
-   sin tocar el relleno activo ni al botón vecino. El halo exterior de 1 px
-   blanco separa el anillo del relleno cuando el botón está activo. */
+/* El foco se dibuja fuera del botón sobre el blanco del grupo, con un halo
+   exterior blanco que lo separa del relleno cuando el botón está activo. */
 .top .selector-idioma button.idioma-opcion:focus-visible,
 .top .selector-idioma button.idioma-opcion:focus-visible:active {
   outline: 2px solid var(--verde-oscuro);

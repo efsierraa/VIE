@@ -23,6 +23,7 @@ from pathlib import Path
 
 from markupsafe import Markup
 
+# Códigos de dos letras: el selector de la cabecera muestra codigo.upper() como sigla.
 IDIOMAS = ("es", "en")
 IDIOMA_POR_DEFECTO = "es"
 COOKIE_IDIOMA = "vie_idioma"

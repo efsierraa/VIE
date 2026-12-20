@@ -47,7 +47,7 @@ Los macros importados que llaman `t()` necesitan `with context` en el `{% from .
 
 ## Cómo agregar un idioma
 
-1. Agrega el código a `IDIOMAS` en `app/i18n.py`, sus claves `idioma.nombre.<codigo>` en ambos catálogos con el nombre del idioma y su variante, y su bandera local en `app/static/` registrada en `BANDERAS_IDIOMA`; la sigla visible del botón se forma con el código en mayúsculas. Si la variante es neutral o compartida por varios países, documenta la referencia visual elegida (para `es` es la bandera de Colombia, nunca la de España).
+1. Agrega el código a `IDIOMAS` en `app/i18n.py`, sus claves `idioma.nombre.<codigo>` en ambos catálogos con el nombre del idioma y su variante, y su bandera local en `app/static/` registrada en `BANDERAS_IDIOMA`; la sigla visible del botón se forma con el código en mayúsculas, así que el código debe ser de dos letras. Si la variante es neutral o compartida por varios países, documenta la referencia visual elegida (para `es` es la bandera de Colombia, nunca la de España).
 2. Crea `app/i18n/<codigo>.json` con todas las claves de `es.json` y sus marcadores correspondientes.
 3. Ejecuta `tests/test_idiomas.py` y revisa las pantallas principales en ese idioma; el selector, la cookie, `<html lang>` y `/i18n/<codigo>.js` usan la lista de idiomas sin cambios adicionales.
 4. Revisa que los textos largos no rompan la cabecera, los botones ni las tablas en móvil y escritorio.
