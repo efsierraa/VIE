@@ -750,7 +750,11 @@ def visit_pass(
     destino = texto_destino(user, visit.tower, visit.apartment, mostrar_torre=True)
     if destino:
         lineas.append(destino)
-    codigo_uri, formato = imagen_codigo_pase(user, token, visit.short_code, lineas)
+    try:
+        codigo_uri, formato = imagen_codigo_pase(user, token, visit.short_code, lineas)
+    except Exception:
+        db.rollback()
+        raise
     if asignado:
         db.commit()
     return {
@@ -2135,6 +2139,21 @@ def asegurar_codigo_paquete(db: Session, pkg: Package, *, commit: bool = True) -
         db.flush()
     log.info("codigo_paquete_asignado uuid=%s", pkg.uuid)
     return True
+
+
+def asegurar_codigos_paquetes(db: Session, pkgs: list[Package]) -> bool:
+    """Asigna código a los paquetes en portería que no lo tienen.
+
+    Devuelve si asignó alguno para que el llamador confirme después de generar
+    las imágenes. Si no falta ningún código, no consulta ni escribe.
+    """
+    if not any(p.status == "en_porteria" and not p.short_code for p in pkgs):
+        return False
+    asignados = False
+    for p in pkgs:
+        if p.status == "en_porteria":
+            asignados = asegurar_codigo_paquete(db, p, commit=False) or asignados
+    return asignados
 
 
 def asegurar_codigo_visita(db: Session, visit: Visit, *, commit: bool = True) -> bool:
@@ -3525,13 +3544,7 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
         .limit(20)
         .all()
     )
-    if any(p.status == "en_porteria" and not p.short_code for p in pkgs):
-        asignados = False
-        for p in pkgs:
-            if p.status == "en_porteria":
-                asignados = asegurar_codigo_paquete(db, p, commit=False) or asignados
-        if asignados:
-            db.commit()
+    asignados = asegurar_codigos_paquetes(db, pkgs)
     out = []
     for p in pkgs:
         d = package_dict(p, para_residente=True)
@@ -3542,10 +3555,17 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
             destino = texto_destino(user, user.tower, user.apartment)
             if destino:
                 lineas.append(destino)
-            codigo_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
+            try:
+                codigo_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
+            except HTTPException as exc:
+                if exc.status_code != 409:
+                    raise
+                codigo_uri, formato = None, None
             d["qr_data_uri"] = codigo_uri
             d["formato_codigo"] = formato
         out.append(d)
+    if asignados:
+        db.commit()
     pendientes = sum(1 for p in pkgs if p.status == "en_porteria")
     return {"ok": True, "pendientes": pendientes, "packages": out}
 
@@ -3578,7 +3598,11 @@ def paquete_pass(
     destino = texto_destino(user, pkg.tower, pkg.apartment, mostrar_torre=True)
     if destino:
         lineas.append(destino)
-    codigo_uri, formato = imagen_codigo_pase(user, token, pkg.short_code, lineas)
+    try:
+        codigo_uri, formato = imagen_codigo_pase(user, token, pkg.short_code, lineas)
+    except Exception:
+        db.rollback()
+        raise
     if asignado:
         db.commit()
     return {

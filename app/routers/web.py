@@ -71,14 +71,14 @@ from app.models import (
     etiqueta_rol_visitante,
 )
 from app.routers.api import (
-    asegurar_codigo_paquete,
+    asegurar_codigos_paquetes,
     fotos_documento_presentes,
     imagen_codigo_pase,
     parse_destino,
     qr_data_uri,
     texto_recordatorio_paquetes,
 )
-from app.codigos import codigo_pase_data_uri, formato_efectivo
+from app.codigos import formato_efectivo
 from app.configuracion_conjunto import configuracion_ubicacion, texto_destino
 from app.security import sign_package
 from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
@@ -1147,13 +1147,7 @@ def residente_page(
         _pagina(pagina_p),
         25,
     )
-    if any(p.status == "en_porteria" and not p.short_code for p in pkgs):
-        asignados = False
-        for p in pkgs:
-            if p.status == "en_porteria":
-                asignados = asegurar_codigo_paquete(db, p, commit=False) or asignados
-        if asignados:
-            db.commit()
+    asignados = asegurar_codigos_paquetes(db, pkgs)
     paquetes = []
     ultimas_verificaciones, _ = _ultimas_verificaciones(db, list(pkgs), user.conjunto_id)
     for p in pkgs:
@@ -1165,7 +1159,12 @@ def residente_page(
             destino = texto_destino(user, user.tower, user.apartment)
             if destino:
                 lineas.append(destino)
-            qr_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
+            try:
+                qr_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
+            except HTTPException as exc:
+                if exc.status_code != 409:
+                    raise
+                qr_uri = None
         evidencia_doc, evidencia_codigo = _evidencia_documento_residente(p)
         ultima = ultimas_verificaciones.get(p.id)
         paquetes.append(
@@ -1184,6 +1183,8 @@ def residente_page(
                 "doc_verificado_coincide": ultima.coincide if ultima else None,
             }
         )
+    if asignados:
+        db.commit()
     pendientes = (
         db.query(Package)
         .filter(Package.resident_id == user.id, Package.status == "en_porteria")

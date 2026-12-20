@@ -5,10 +5,12 @@
     "base_sqlite": "ignored/qa248/vie_qa_248.db",
     "conjunto": "qa248",
     "admin_antes": {
-      "users.formato_codigo": "qr"
+      "tabla": "users",
+      "formato_codigo": "qr"
     },
     "admin_despues": {
-      "conjuntos.formato_codigo": "qr"
+      "tabla": "conjuntos",
+      "formato_codigo": "qr"
     },
     "viewports": [
       390,
@@ -4844,9 +4846,15 @@
     }
   },
   "cambio_a_barras_ui": {
+    "tipo": "interaccion",
     "aviso": "Formato del conjunto guardado: código de barras.",
-    "radioBarras": true,
-    "img": {
+    "radios": [
+      {
+        "value": "barras",
+        "checked": true
+      }
+    ],
+    "imagen": {
       "clase": "pkg-qr formato-barras",
       "natural": {
         "width": 448,

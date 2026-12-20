@@ -535,6 +535,42 @@ def test_paquete_legado_sin_codigo_se_completa_en_vista_y_lista(client):
         _borrar_paquete(uuid)
 
 
+def test_paquete_sin_codigo_no_rompe_vista_ni_lista(client, monkeypatch):
+    uuid = "legacy-paquete-sin-codigo-409-248"
+    with SessionLocal() as db:
+        residente = db.query(User).filter(User.username == "residente1").first()
+        db.add(
+            Package(
+                uuid=uuid,
+                short_code=None,
+                conjunto_id=residente.conjunto_id,
+                resident_id=residente.id,
+                description="paquete sin código",
+                status="en_porteria",
+                tower="1",
+                apartment="101",
+            )
+        )
+        db.commit()
+    from app.routers import api as api_module, web as web_module
+
+    monkeypatch.setattr(api_module, "asegurar_codigos_paquetes", lambda db, pkgs: False)
+    monkeypatch.setattr(web_module, "asegurar_codigos_paquetes", lambda db, pkgs: False)
+    try:
+        login(client, "residente1")
+        r = client.get("/residente")
+        assert r.status_code == 200, r.text
+        assert f'id="pkgqr-{uuid}"' not in r.text
+        r = client.get("/api/packages/mine")
+        assert r.status_code == 200, r.text
+        item = next(p for p in r.json()["packages"] if p["uuid"] == uuid)
+        assert item["short_code"] is None
+        assert item["qr_data_uri"] is None
+        assert item["formato_codigo"] is None
+    finally:
+        _borrar_paquete(uuid)
+
+
 def test_conjunto_nuevo_tiene_barras_por_defecto(client):
     assert _formato_conjunto() == "barras"
 
