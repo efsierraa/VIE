@@ -1,10 +1,12 @@
 name: OpenCodeReview
 
-# Revisión manual de PRs con OpenCodeReview.
-# Abrir o actualizar una PR no dispara la revisión: cada ejecución consume
-# presupuesto del modelo. Solo un mantenedor del repositorio (permiso `admin`,
-# `maintain` o `write` según la API de permisos de colaborador) la invoca
-# comentando `/open-code-review` o `@open-code-review` en la PR.
+# Revisión de PRs con OpenCodeReview.
+# El flujo es automático para los agentes de los mantenedores: tras abrir,
+# actualizar o hacer push a una PR, el agente comenta `/open-code-review` o
+# `@open-code-review` con la cuenta del mantenedor. Abrir o actualizar una PR
+# no dispara la revisión por sí solo, porque cada ejecución consume presupuesto
+# del modelo; el guardrail es que solo una cuenta con permiso `admin`,
+# `maintain` o `write` (según la API de permisos de colaborador) puede invocarla.
 #
 # Configura en Settings -> Secrets and variables -> Actions:
 #   secret    OCR_LLM_URL
@@ -16,6 +18,7 @@ name: OpenCodeReview
 # Se usa `issue_comment` (no `pull_request_target`): el workflow corre desde `main`
 # con el token del repo base, pero no hace checkout del código del PR; el job
 # `permisos` verifica al autor del comentario antes de exponer los secretos OCR.
+# Terceros sin permiso de mantenedor y PRs no autorizadas no lo disparan.
 
 on:
   issue_comment:

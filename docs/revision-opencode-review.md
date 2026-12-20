@@ -2,13 +2,15 @@
 
 [OpenCodeReview](https://open-codereview.ai/) revisa el diff de una PR con un modelo y publica los hallazgos como comentarios en la PR. Lo ejecuta [`.github/workflows/ocr-review.yml`](../.github/workflows/ocr-review.yml).
 
-## Por qué la invocación es manual
+## Por qué la invocación es por comentario autorizado
 
-Cada ejecución manda el diff al proveedor del modelo y consume presupuesto. Si el workflow se disparara al abrir o actualizar cada PR, cualquier cambio —incluidos PRs de forks y de Dependabot— gastaría presupuesto sin que nadie lo haya pedido, y un participante sin permisos de mantenimiento podría provocar ejecuciones comentando en la PR. Por eso la revisión solo arranca cuando un mantenedor del repositorio la pide de forma explícita.
+Cada ejecución manda el diff al proveedor del modelo y consume presupuesto. Si el workflow se disparara al abrir o actualizar cada PR, cualquier cambio —incluidos PRs de forks y de Dependabot— gastaría presupuesto sin que nadie lo haya pedido, y un participante sin permisos de mantenimiento podría provocar ejecuciones comentando en la PR. Por eso la revisión solo arranca con un comentario explícito de una cuenta con permiso de mantenedor.
+
+La revisión sigue siendo parte obligatoria y automática del flujo de cada PR: el mantenedor autoriza explícitamente a sus agentes y orquestador a invocarla en su nombre usando su cuenta (`efsierraa`). Tras abrir o actualizar una PR, y tras cada push, el agente comenta `/open-code-review` o `@open-code-review`; el workflow lo acepta porque la cuenta tiene permiso de mantenedor. El mantenedor no tiene que intervenir en cada ronda. El guardrail es únicamente que solo una cuenta de mantenedor (`admin`, `maintain` o `write`) puede invocarlo: no se permite que terceros ni PRs no autorizadas lo disparen automáticamente.
 
 ## Cómo se invoca
 
-Un mantenedor comenta en la PR, empezando por una de estas dos formas:
+Un mantenedor, o un agente u orquestador autorizado que comenta con la cuenta del mantenedor, escribe en la PR un comentario que empiece por una de estas dos formas:
 
 - `/open-code-review`
 - `@open-code-review`
@@ -64,9 +66,14 @@ Si faltan `OCR_LLM_URL`, `OCR_LLM_AUTH_TOKEN` o `OCR_LLM_MODEL`, el job `review`
 
 El workflow no hace `actions/checkout` ni lee archivos locales del PR: el paso previo consulta los metadatos de la PR (`base_ref` y `head_sha`) con la API y la acción trabaja con esos datos. Usa la configuración de `main` con el token del repositorio base y permisos mínimos (`contents: read`, `pull-requests: write`). No usa `pull_request_target`.
 
-## Para volver a revisar
+## Ciclo de revisión por ronda
 
-Después de subir correcciones, un mantenedor vuelve a comentar `/open-code-review` o `@open-code-review` en la PR. El workflow usa el SHA actual del head de la PR y conserva la sesión de OpenCode Go asociada al número de PR.
+1. El agente abre o actualiza la PR.
+2. El agente comenta `/open-code-review` o `@open-code-review` en la PR con la cuenta del mantenedor.
+3. OpenCodeReview publica los hallazgos; el agente los corrige, responde cada hilo y lo resuelve.
+4. El agente sube los cambios y repite desde el paso 2 hasta que no queden hallazgos abiertos.
+
+En cada ronda el workflow usa el SHA actual del head de la PR y conserva la sesión de OpenCode Go asociada al número de PR.
 
 ## Cómo comprobar el workflow
 
@@ -74,7 +81,7 @@ Después de subir correcciones, un mantenedor vuelve a comentar `/open-code-revi
 
 - no tenga disparador `pull_request` ni `pull_request_target`;
 - se active solo por `issue_comment` de tipo `created`;
-- exija PR, autor no bot, comando al inicio del cuerpo y permiso de mantenedor consultado con la API;
+- exija PR, autor no bot, comando al inicio del cuerpo y permiso de mantenedor consultado con la API (lo que incluye a la cuenta del mantenedor aunque el comentario lo publique un agente autorizado);
 - acepte `admin`, `maintain` y `write`, y rechace el resto;
 - conserve los permisos `contents: read` y `pull-requests: write` y el aviso sin credenciales.
 
