@@ -61,7 +61,7 @@ jobs:
 
   sync-wiki:
     needs: validate
-    if: needs.validate.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run != 'true'))
+    if: github.ref == 'refs/heads/main' && needs.validate.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false))
     runs-on: ubuntu-latest
     concurrency:
       group: wiki-sync-publish-${{ github.ref }}
@@ -92,7 +92,4 @@ jobs:
           VIE_WIKI_TOKEN: ${{ github.token }}
           VIE_WIKI_BRANCH: master
           VIE_WIKI_SHA: ${{ github.sha }}
-          VIE_WIKI_DRY_RUN: "false"
-        run: |
-          echo "Modo dry-run: ${VIE_WIKI_DRY_RUN}"
-          python scripts/sync_wiki.py --source docs/wiki
+        run: python scripts/sync_wiki.py --source docs/wiki
