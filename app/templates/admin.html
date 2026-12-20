@@ -14,6 +14,32 @@
   <a class="stat" href="/admin/cuentas?estado=activa"><strong>{{ stats.activos }}</strong><span>{{ t('admin.cuentas_activas') }}</span></a>
 </div>
 
+{% set torre_lower = cfg.etiqueta_torre|lower %}
+{% set apartamento_lower = cfg.etiqueta_apartamento|lower %}
+<section class="card" id="configuracion-conjunto">
+  <h2>{{ t('admin.config_titulo') }}</h2>
+  <p class="hint">{{ t('admin.config_intro', torre=torre_lower, apartamento=apartamento_lower) }}</p>
+  <form id="configuracion-form" class="form">
+    <label class="switch" for="usa-torre-toggle">
+      <input type="checkbox" id="usa-torre-toggle" role="switch" aria-describedby="usa-torre-ayuda"{% if cfg.usa_torre %} checked{% endif %}>
+      <span class="switch-pista" aria-hidden="true"></span>
+      <span>{{ t('admin.config_usa_torre', torre=torre_lower) }}</span>
+    </label>
+    <p class="hint" id="usa-torre-ayuda">{{ t('admin.config_ayuda', torre=torre_lower) }}</p>
+    <div class="row">
+      <label>{{ t('admin.config_etiqueta_torre', torre=torre_lower) }}
+        <input id="config-etiqueta-torre" name="etiqueta_torre" required maxlength="40" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*" title="{{ t('admin.config_solo_letras') }}" value="{{ cfg.etiqueta_torre }}" placeholder="{{ t('admin.config_placeholder_torre') }}" autocomplete="off">
+      </label>
+      <label>{{ t('admin.config_etiqueta_apartamento', apartamento=apartamento_lower) }}
+        <input id="config-etiqueta-apartamento" name="etiqueta_apartamento" required maxlength="40" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*" title="{{ t('admin.config_solo_letras') }}" value="{{ cfg.etiqueta_apartamento }}" placeholder="{{ t('admin.config_placeholder_apartamento') }}" autocomplete="off">
+      </label>
+    </div>
+    <p class="hint">{{ t('admin.config_ayuda_etiquetas') }}</p>
+    <button type="submit">{{ t('admin.config_guardar') }}</button>
+  </form>
+  <p id="configuracion-aviso" class="alert ok" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+</section>
+
 <section class="card">
   <h2>{{ t('admin.recordatorios_titulo') }}</h2>
   <label class="switch" for="whatsapp-toggle">

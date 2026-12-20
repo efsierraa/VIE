@@ -22,6 +22,18 @@ from starlette.concurrency import run_in_threadpool
 
 from app import i18n, integraciones, invitaciones, recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
+from app.configuracion_conjunto import (
+    configuracion_ubicacion,
+    mensaje_ubicacion_faltante,
+    mensaje_ubicacion_larga,
+    falta_ubicacion,
+    mensaje_ubicacion_obligatoria,
+    normalizar_destino_visita,
+    normalizar_ubicacion,
+    normalizar_ubicacion_manual,
+    texto_destino,
+    validar_etiqueta_ubicacion,
+)
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular, normalizar_email
 from app.database import SessionLocal, get_db
 from app.documentos import (
@@ -101,7 +113,7 @@ from app.codigos import (
     timestamp_codigo_valido,
 )
 from app.tenancy import exigir_conjunto, objeto_conjunto, usuario_conjunto, validar_codigo
-from app.utils import format_duration, utcnow
+from app.utils import format_duration, patron_like, utcnow
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger("vie")
@@ -427,7 +439,7 @@ class ManualIn(BaseModel):
     id_foto_b64: str | None = Field(default=None, max_length=3_000_000)
     visitor_role: str
     visitor_role_otro: str | None = None
-    tower: str
+    tower: str | None = None
     apartment: str
 
 
@@ -473,6 +485,8 @@ def _clave_error_usuario(exc: ValueError, username: str | None = None) -> tuple[
 
 def _mensaje_error_usuario(exc: ValueError, username: str | None = None) -> str:
     """Traduce un UsuarioInvalido por su código; nunca reenvía el texto crudo."""
+    if getattr(exc, "mensaje_custom", False):
+        return str(exc)
     clave, parametros = _clave_error_usuario(exc, username)
     return i18n.t(clave, **parametros)
 
@@ -521,8 +535,10 @@ def _crear_usuario(
     username = validar_usuario(username)
     nombres = nombres.strip()
     apellidos = apellidos.strip()
-    tower = (tower or "").strip().upper() or None
-    apartment = (apartment or "").strip() or None
+    conjunto = db.get(Conjunto, conjunto_id)
+    if conjunto is None:
+        raise UsuarioInvalido("conjunto_invalido")
+    tower, apartment = normalizar_ubicacion(conjunto, tower, apartment)
     if len(password) < 8:
         raise UsuarioInvalido("clave_corta")
     if not nombres or not apellidos:
@@ -530,11 +546,14 @@ def _crear_usuario(
     if len(nombres) > 120 or len(apellidos) > 120:
         raise UsuarioInvalido("nombres_largos")
     if len(tower or "") > 10 or len(apartment or "") > 10:
-        raise UsuarioInvalido("ubicacion_larga")
+        raise UsuarioInvalido("ubicacion_larga", mensaje_ubicacion_larga(conjunto))
     if role not in ROLES:
         raise UsuarioInvalido("rol_invalido")
-    if role == "residente" and not (tower and apartment):
-        raise UsuarioInvalido("residente_ubicacion")
+    if role == "residente" and falta_ubicacion(conjunto, tower, apartment):
+        raise UsuarioInvalido(
+            "residente_ubicacion",
+            mensaje_ubicacion_faltante(conjunto, contexto="residente"),
+        )
     if db.query(User).filter(User.conjunto_id == conjunto_id, User.username == username).first():
         raise UsuarioInvalido("username_duplicado")
     try:
@@ -588,8 +607,11 @@ def create_visit(
     visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
     if data.hours not in VALID_HOURS:
         raise HTTPException(400, "Vigencia no válida")
-    if not user.tower or not user.apartment:
-        raise HTTPException(400, "Tu cuenta no tiene torre/apartamento; pide a administración que la complete")
+    if falta_ubicacion(user, user.tower, user.apartment):
+        raise HTTPException(
+            400,
+            mensaje_ubicacion_faltante(user, contexto="cuenta"),
+        )
     visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True)
     try:
         foto_info = _procesar_foto_documento(data.id_foto_b64)
@@ -620,7 +642,9 @@ def create_visit(
         visitor_role=visitor_role,
         visitor_role_otro=visitor_role_otro,
         resident_id=user.id,
-        tower=user.tower,
+        # Conserva la torre histórica del residente para trazabilidad aunque
+        # el conjunto ya no la capture; las vistas la muestran cuando existe.
+        tower=normalizar_ubicacion_manual(user, user.tower, user.apartment)[0] or "",
         apartment=user.apartment,
         expires_at=utcnow() + timedelta(hours=data.hours),
     )
@@ -639,7 +663,10 @@ def create_visit(
     db.refresh(visit)
 
     token = sign_visit(visit.uuid)
-    lineas = [f"Código: {visit.short_code}", f"T{visit.tower} · {visit.apartment}"]
+    lineas = [f"Código: {visit.short_code}"]
+    destino = texto_destino(user, visit.tower, visit.apartment)
+    if destino:
+        lineas.append(destino)
     codigo_uri, formato = codigo_pase_data_uri(user, token, visit.short_code, lineas)
     return {
         "ok": True,
@@ -699,7 +726,10 @@ def visit_pass(
     if visit.status == "pendiente" and visit.expires_at <= utcnow():
         raise HTTPException(400, "QR expirado")
     token = sign_visit(visit.uuid)
-    lineas = [f"Código: {visit.short_code}", f"T{visit.tower} · {visit.apartment}"]
+    lineas = [f"Código: {visit.short_code}"]
+    destino = texto_destino(user, visit.tower, visit.apartment, mostrar_torre=True)
+    if destino:
+        lineas.append(destino)
     codigo_uri, formato = codigo_pase_data_uri(user, token, visit.short_code, lineas)
     return {
         "ok": True,
@@ -781,8 +811,11 @@ def _residente_piscina(db: Session, resident_id: int, conjunto_id: int) -> User:
         or residente.conjunto_id != conjunto_id
     ):
         raise HTTPException(404, "Residente no encontrado")
-    if not residente.tower or not residente.apartment:
-        raise HTTPException(400, "El residente no tiene torre/apartamento registrado")
+    if falta_ubicacion(residente, residente.tower, residente.apartment):
+        raise HTTPException(
+            400,
+            mensaje_ubicacion_faltante(residente, contexto="residente_registrado"),
+        )
     return residente
 
 
@@ -809,7 +842,7 @@ def _fila_adulto(db: Session, residente: User, guard: User) -> PoolAccess:
             conjunto_id=guard.conjunto_id,
             persona_tipo="adulto",
             resident_id=residente.id,
-            tower=residente.tower,
+            tower=normalizar_ubicacion_manual(guard, residente.tower, residente.apartment)[0],
             apartment=residente.apartment,
             entry_guard_id=guard.id,
         )
@@ -869,7 +902,7 @@ def ingreso_piscina_nino(
             acompanante_acceso_id=fila_adulto.id,
             menor_nombre=nombre,
             menor_edad=edad,
-            tower=acompanante.tower,
+            tower=normalizar_ubicacion_manual(guard, acompanante.tower, acompanante.apartment)[0],
             apartment=acompanante.apartment,
             entry_guard_id=guard.id,
         )
@@ -919,7 +952,7 @@ def ingreso_piscina_invitado(
         persona_tipo="invitado",
         resident_id=padrino.id,
         invitado_nombre=nombre,
-        tower=padrino.tower,
+        tower=normalizar_ubicacion_manual(guard, padrino.tower, padrino.apartment)[0],
         apartment=padrino.apartment,
         entry_guard_id=guard.id,
     )
@@ -940,7 +973,7 @@ def ingreso_piscina_invitado(
                 acompanante_acceso_id=fila_inv.id,
                 menor_nombre=nino_nombre,
                 menor_edad=nino_edad,
-                tower=padrino.tower,
+                tower=normalizar_ubicacion_manual(guard, padrino.tower, padrino.apartment)[0],
                 apartment=padrino.apartment,
                 entry_guard_id=guard.id,
             )
@@ -1204,11 +1237,22 @@ def manual_entry(
         data.visitor_nombres, data.visitor_apellidos, data.visitor_name
     )
     subject = data.subject.strip()
-    tower = data.tower.strip().upper()
-    apartment = data.apartment.strip()
-    if not visitor_name or not subject or not tower or not apartment:
-        raise HTTPException(400, "Nombre, asunto, torre y apartamento son obligatorios")
-    if len(subject) > 120 or len(tower) > 10 or len(apartment) > 10:
+    cfg = configuracion_ubicacion(guard)
+    tower, apartment = normalizar_ubicacion_manual(guard, data.tower, data.apartment)
+    if not cfg["usa_torre"]:
+        # Visit.tower es NOT NULL: la cadena vacía representa «sin torre».
+        tower = tower or ""
+    falta_destino = falta_ubicacion(guard, tower, apartment)
+    if not visitor_name or not subject or falta_destino:
+        if cfg["usa_torre"]:
+            mensaje = (
+                f"Nombre, asunto, {cfg['etiqueta_torre'].lower()} y "
+                f"{cfg['etiqueta_apartamento'].lower()} son obligatorios"
+            )
+        else:
+            mensaje = f"Nombre, asunto y {cfg['etiqueta_apartamento'].lower()} son obligatorios"
+        raise HTTPException(400, mensaje)
+    if len(subject) > 120 or len(tower or "") > 10 or len(apartment or "") > 10:
         raise HTTPException(400, "Campo demasiado largo")
     visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
     visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True)
@@ -1258,11 +1302,11 @@ def manual_entry(
     db.commit()
     db.refresh(visit)
     token = sign_visit(visit.uuid)
-    lineas = [
-        f"{i18n.t('comun.codigo')}: {visit.short_code}",
-        f"T{visit.tower} · {visit.apartment}",
-        i18n.t("api.msg.vigente_1hora"),
-    ]
+    lineas = [f"{i18n.t('comun.codigo')}: {visit.short_code}"]
+    destino = texto_destino(guard, visit.tower, visit.apartment)
+    if destino:
+        lineas.append(destino)
+    lineas.append(i18n.t("api.msg.vigente_1hora"))
     codigo_uri, formato = codigo_pase_data_uri(guard, token, visit.short_code, lineas)
     return {
         "ok": True,
@@ -1407,12 +1451,20 @@ def editar_cuenta(
         raise HTTPException(400, "Nombres y apellidos son obligatorios")
     if len(nombres) > 80 or len(apellidos) > 80:
         raise HTTPException(400, "Nombres o apellidos demasiado largos")
-    tower = (data.tower or "").strip().upper() or None
-    apartment = (data.apartment or "").strip() or None
-    if len(tower or "") > 10 or len(apartment or "") > 10:
-        raise HTTPException(400, "Torre o apartamento demasiado largos")
-    if user.role == "residente" and not (tower and apartment):
-        raise HTTPException(400, "Un residente requiere torre y apartamento")
+    cfg = configuracion_ubicacion(admin)
+    tower, apartment = normalizar_ubicacion(admin, data.tower, data.apartment)
+    if not cfg["usa_torre"]:
+        # Con torre desactivada el campo no se muestra; conserva la torre que
+        # el registro ya tenía para no perder su historial.
+        tower = user.tower
+    if (cfg["usa_torre"] and len(tower or "") > 10) or len(apartment or "") > 10:
+        raise HTTPException(400, mensaje_ubicacion_larga(admin))
+    falta_destino = falta_ubicacion(admin, tower, apartment)
+    if user.role == "residente" and falta_destino:
+        raise HTTPException(
+            400,
+            mensaje_ubicacion_faltante(admin, contexto="residente"),
+        )
     try:
         celular = normalizar_celular(data.celular)
         email = normalizar_email(data.email)
@@ -1683,6 +1735,60 @@ def toggle_email(
         etiqueta="Correo",
         evento="correo_conmutado",
     )
+
+
+class ConfiguracionConjuntoIn(BaseModel):
+    usa_torre: bool
+    etiqueta_torre: str
+    etiqueta_apartamento: str
+
+
+@router.patch("/admin/configuracion")
+def actualizar_configuracion_conjunto(
+    data: ConfiguracionConjuntoIn,
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Guarda si el conjunto usa torre y las etiquetas de torre y apartamento.
+
+    `require_api("admin")` acepta solo al rol admin del conjunto: rechaza a la
+    superadministración (que no tiene conjunto) y a los demás roles. La
+    edición queda en el control de ediciones del conjunto.
+    """
+    conjunto = db.get(Conjunto, exigir_conjunto(admin))
+    if conjunto is None:
+        raise HTTPException(404, "Conjunto no encontrado")
+    try:
+        etiqueta_torre = validar_etiqueta_ubicacion(data.etiqueta_torre)
+        etiqueta_apartamento = validar_etiqueta_ubicacion(data.etiqueta_apartamento)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    cambios = []
+    if bool(conjunto.usa_torre) != bool(data.usa_torre):
+        cambios.append(f"uso de torre: {conjunto.usa_torre} → {bool(data.usa_torre)}")
+    if (conjunto.etiqueta_torre or "") != etiqueta_torre:
+        cambios.append(f"etiqueta de torre: '{conjunto.etiqueta_torre}' → '{etiqueta_torre}'")
+    if (conjunto.etiqueta_apartamento or "") != etiqueta_apartamento:
+        cambios.append(
+            f"etiqueta de apartamento: '{conjunto.etiqueta_apartamento}' → '{etiqueta_apartamento}'"
+        )
+    conjunto.usa_torre = bool(data.usa_torre)
+    conjunto.etiqueta_torre = etiqueta_torre
+    conjunto.etiqueta_apartamento = etiqueta_apartamento
+    _registrar_edicion(db, "conjunto", str(conjunto.id), admin, cambios)
+    db.commit()
+    log.info(
+        "configuracion_conjunto_guardada conjunto=%s usa_torre=%s por=%s",
+        conjunto.id,
+        conjunto.usa_torre,
+        admin.username,
+    )
+    return {
+        "ok": True,
+        "usa_torre": bool(conjunto.usa_torre),
+        "etiqueta_torre": conjunto.etiqueta_torre,
+        "etiqueta_apartamento": conjunto.etiqueta_apartamento,
+    }
 
 
 @router.post("/me/password")
@@ -2262,16 +2368,20 @@ def foto_documento_paquete(
     )
 
 
-# Torre y apto juntos: "T4 1005", "4 1005", "4-1005", "t4.1005". El apto siempre lleva dígitos.
+# Torre y apto juntos: "T4 1005", "4 1005", "4-1005", "T4.1005", "PH 101-A". El apto
+# lleva al menos un dígito para no confundir un nombre con un destino.
 # Patrón lineal a propósito: `([A-Za-z0-9]*\d[A-Za-z0-9]*)` es ambiguo y CodeQL lo marcó como
 # polinómico (ReDoS) sobre la búsqueda del usuario. El "apto con al menos un dígito" se
 # verifica con `any(...isdigit())` en `parse_torre_apto`.
-TORRE_APTO_RE = re.compile(r"^(?:t([A-Za-z0-9]{1,3})|(\d{1,3}))[\s\-_.#]+([A-Za-z0-9]+)$", re.IGNORECASE)
+TORRE_APTO_RE = re.compile(
+    r"^(?:t([A-Za-z0-9-]{1,10})|([A-Za-z0-9]{1,10}))[\s\-_.#]+([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)$",
+    re.IGNORECASE,
+)
 MAX_LARGO_BUSQUEDA = 60  # cota defensiva: ninguna búsqueda legítima de destino supera esto
 
 
 def parse_torre_apto(texto: str) -> tuple[str, str] | None:
-    """Devuelve (torre, apto) para un destino tipo T4 1005 / 4-1005 / T4.1005, o None."""
+    """Devuelve (torre, apto) para un destino tipo T4 1005 / 4-1005 / PH 101-A, o None."""
     if not texto or len(texto) > MAX_LARGO_BUSQUEDA:
         return None
     m = TORRE_APTO_RE.match(texto)
@@ -2280,39 +2390,64 @@ def parse_torre_apto(texto: str) -> tuple[str, str] | None:
     return (m.group(1) or m.group(2)).upper(), m.group(3)
 
 
+def parse_destino(cfg: dict, texto: str) -> tuple[str, str] | None:
+    """Interpreta un destino usando la etiqueta configurada de torre.
+
+    Acepta el prefijo «T» de siempre y la etiqueta del conjunto (por ejemplo
+    «Bloque 4 1005» o «Bloque 4-1005»). Sin torre no hay destino compuesto.
+    """
+    if not cfg["usa_torre"]:
+        return None
+    etiqueta = (cfg["etiqueta_torre"] or "").strip()
+    if etiqueta:
+        prefijo = etiqueta.lower() + " "
+        if texto.lower().startswith(prefijo):
+            texto = texto[len(prefijo):]
+    return parse_torre_apto(texto)
+
+
 @router.get("/residentes")
 def buscar_residentes(
     q: str = "",
     user: User = Depends(require_api("guarda", "piscina", "admin")),
     db: Session = Depends(get_db),
 ):
+    cfg = configuracion_ubicacion(user)
     query = db.query(User).filter(
         User.conjunto_id == exigir_conjunto(user),
         User.role == "residente",
         User.active.is_(True),
     )
     q = q.strip()
+    if len(q) > MAX_LARGO_BUSQUEDA:
+        raise HTTPException(400, "La búsqueda es demasiado larga")
     users = []
     if q:
-        destino = parse_torre_apto(q)
+        destino = parse_destino(cfg, q)
         if destino:
             # destino exacto: torre Y apartamento, nunca uno solo
             torre, apto = destino
-            query = query.filter(func.upper(User.tower) == torre, User.apartment.ilike(apto))
+            query = query.filter(
+                func.upper(User.tower) == torre,
+                User.apartment.ilike(apto, escape="!"),
+            )
             users = query.order_by(User.apartment, User.username).limit(10).all()
         else:
-            # por nombre: cada palabra (con letras) debe aparecer en usuario, nombres o apellidos.
-            # los números solos no buscan: apto o torre sin su par darían demasiados resultados
-            tokens = [t for t in q.split() if not t.isdigit()]
+            # Cada palabra debe aparecer en algún campo de búsqueda. Con torre,
+            # los números solos no buscan (apto o torre sin su par darían demasiados
+            # resultados). Sin torre, el apartamento es un destino válido y se
+            # busca también en cada palabra.
+            if cfg["usa_torre"]:
+                tokens = [t for t in q.split() if not t.isdigit()][:10]
+                campos = (User.username, User.nombres, User.apellidos)
+            else:
+                tokens = q.split()[:10]
+                campos = (User.apartment, User.username, User.nombres, User.apellidos)
             if tokens:
                 for token in tokens:
-                    like = f"%{token}%"
+                    like = patron_like(token)
                     query = query.filter(
-                        or_(
-                            User.username.ilike(like),
-                            User.nombres.ilike(like),
-                            User.apellidos.ilike(like),
-                        )
+                        or_(*(campo.ilike(like, escape="!") for campo in campos))
                     )
                 users = query.order_by(User.tower, User.apartment, User.username).limit(10).all()
     return {
@@ -2367,7 +2502,7 @@ def registrar_paquete(
         numero_guia=numero_guia,
         photo=foto,
         photo_mime=mime,
-        tower=residente.tower,
+        tower=normalizar_ubicacion_manual(guard, residente.tower, residente.apartment)[0],
         apartment=residente.apartment,
     )
     db.add(pkg)
@@ -2457,7 +2592,7 @@ class PackageManualIn(BaseModel):
     apellidos: str | None = None
     nombre: str | None = None  # compatibilidad: clientes antiguos
     celular: str | None = None  # obligatorio: móvil con WhatsApp para enviar el QR
-    tower: str
+    tower: str | None = None
     apartment: str
     description: str | None = None
     numero_guia: str | None = None  # opcional, de la etiqueta
@@ -2476,7 +2611,7 @@ class EditarVisitaIn(BaseModel):
     id_foto_b64: str | None = Field(default=None, max_length=3_000_000)
     visitor_role: str
     visitor_role_otro: str | None = None
-    tower: str
+    tower: str | None = None
     apartment: str
     visitor_celular: str | None = None  # obligatorio si la visita está pendiente o dentro; vacío en finalizada/cancelada
 
@@ -2485,7 +2620,7 @@ class EditarPaqueteIn(BaseModel):
     nombres: str
     apellidos: str
     celular: str | None = None  # obligatorio mientras el tercero siga en portería; vacío no borra
-    tower: str
+    tower: str | None = None
     apartment: str
     description: str | None = None
     numero_guia: str | None = None  # None = no tocar; "" = borrar
@@ -2579,11 +2714,21 @@ def editar_visita(
 
     completo, nombres, apellidos = resolver_nombre(data.visitor_nombres, data.visitor_apellidos)
     subject = data.subject.strip()
-    tower = data.tower.strip().upper()
-    apartment = data.apartment.strip()
-    if not subject or not tower or not apartment:
-        raise HTTPException(400, "Asunto, torre y apartamento son obligatorios")
-    if len(subject) > 120 or len(tower) > 10 or len(apartment) > 10:
+    cfg = configuracion_ubicacion(user)
+    if cfg["usa_torre"]:
+        tower = normalizar_destino_visita(user, data.tower, data.apartment)[0]
+    else:
+        # El campo torre no se muestra; un registro existente conserva su torre.
+        tower = visit.tower
+    apartment = (data.apartment or "").strip() or None
+    falta_destino = falta_ubicacion(user, tower, apartment)
+    if not subject or falta_destino:
+        if cfg["usa_torre"]:
+            mensaje = f"Asunto, {cfg['etiqueta_torre'].lower()} y {cfg['etiqueta_apartamento'].lower()} son obligatorios"
+        else:
+            mensaje = f"Asunto y {cfg['etiqueta_apartamento'].lower()} son obligatorios"
+        raise HTTPException(400, mensaje)
+    if len(subject) > 120 or (cfg["usa_torre"] and len(tower or "") > 10) or len(apartment or "") > 10:
         raise HTTPException(400, "Campo demasiado largo")
     visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
     foto_info = None
@@ -2733,12 +2878,17 @@ def editar_paquete(
 
     celular = _celular_whatsapp_paquete(data.celular)
     completo, nombres, apellidos = resolver_nombre(data.nombres, data.apellidos)
-    tower = data.tower.strip().upper()
-    apartment = data.apartment.strip()
-    if not tower or not apartment:
-        raise HTTPException(400, "Torre y apartamento son obligatorios")
-    if len(tower) > 10 or len(apartment) > 10:
-        raise HTTPException(400, "Torre o apartamento demasiado largos")
+    cfg = configuracion_ubicacion(user)
+    if cfg["usa_torre"]:
+        tower = (data.tower or "").strip().upper() or None
+    else:
+        # El campo torre no se muestra; un registro existente conserva su torre.
+        tower = pkg.tower
+    apartment = (data.apartment or "").strip() or None
+    if falta_ubicacion(user, tower, apartment):
+        raise HTTPException(400, mensaje_ubicacion_obligatoria(user))
+    if (cfg["usa_torre"] and len(tower or "") > 10) or len(apartment or "") > 10:
+        raise HTTPException(400, mensaje_ubicacion_larga(user))
     description = (data.description or "").strip() or None
     if description and len(description) > 200:
         raise HTTPException(400, "La descripción es demasiado larga")
@@ -2783,17 +2933,17 @@ def registrar_paquete_tercero(
 ):
     """Paquete para alguien sin cuenta: llega por transportadora. Se registran los nombres
     y apellidos del destinatario (dos campos, como en la etiqueta) y su destino
-    (torre y apartamento de la etiqueta — obligatorios). Al reclamar se coteja el
-    nombre con la cédula."""
+    (torre y apartamento si el conjunto usa torre; sin ella, solo apartamento).
+    Al reclamar se coteja el nombre con la cédula."""
     nombre, t_nombres, t_apellidos = resolver_nombre(data.nombres, data.apellidos, data.nombre)
     if len(nombre) > 120:
         raise HTTPException(400, "El nombre es demasiado largo")
-    tower = data.tower.strip().upper()
-    apartment = data.apartment.strip()
-    if not tower or not apartment:
-        raise HTTPException(400, "La torre y el apartamento del destinatario son obligatorios")
-    if len(tower) > 10 or len(apartment) > 10:
-        raise HTTPException(400, "Torre o apartamento demasiado largos")
+    cfg = configuracion_ubicacion(guard)
+    tower, apartment = normalizar_ubicacion_manual(guard, data.tower, data.apartment)
+    if falta_ubicacion(guard, tower, apartment):
+        raise HTTPException(400, mensaje_ubicacion_obligatoria(guard))
+    if len(tower or "") > 10 or len(apartment or "") > 10:
+        raise HTTPException(400, mensaje_ubicacion_larga(guard))
     description = (data.description or "").strip() or None
     if description and len(description) > 200:
         raise HTTPException(400, "La descripción es demasiado larga")
@@ -2826,18 +2976,15 @@ def registrar_paquete_tercero(
     db.refresh(pkg)
     log.info("paquete_tercero_registrado nombre=%s por=%s", nombre, guard.username)
     token = sign_package(pkg.uuid)
-    lineas = [f"Código: {pkg.short_code}", f"T{tower} · {apartment}"]
+    lineas = [f"Código: {pkg.short_code}"]
+    destino = texto_destino(guard, tower, apartment)
+    if destino:
+        lineas.append(destino)
     qr, formato = codigo_pase_data_uri(guard, token, pkg.short_code, lineas)
     return {"ok": True, "token": token, "formato_codigo": formato, "qr_data_uri": qr, "package": package_dict(pkg)}
 
 
 MAX_LARGO_BUSQUEDA_PAQUETES = 80
-
-
-def _patron_like(texto: str) -> str:
-    """Patrón literal para búsquedas contains; escapa los comodines de LIKE."""
-    escapado = texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escapado}%"
 
 
 @router.get("/packages/terceros")
@@ -2856,14 +3003,9 @@ def buscar_paquetes_terceros(
     q = q.strip()
     if len(q) > MAX_LARGO_BUSQUEDA_PAQUETES:
         raise HTTPException(400, "La búsqueda es demasiado larga")
+    cfg = configuracion_ubicacion(guard)
     if q:
-        destino_texto = func.upper(
-            literal("T")
-            + func.coalesce(Package.tower, "")
-            + literal(" ")
-            + func.coalesce(Package.apartment, "")
-        )
-        campos = (
+        campos_lista = [
             Package.short_code,
             Package.numero_guia,
             Package.nombre_tercero,
@@ -2871,23 +3013,42 @@ def buscar_paquetes_terceros(
             Package.tercero_apellidos,
             Package.tercero_celular,
             Package.description,
-            destino_texto,
-        )
-        destino = parse_torre_apto(q)
+            Package.apartment,
+        ]
+        if cfg["usa_torre"]:
+            etiqueta = cfg["etiqueta_torre"].strip()
+            campos_lista.extend(
+                [
+                    func.upper(
+                        literal(f"{etiqueta} ")
+                        + func.coalesce(Package.tower, "")
+                        + literal(" ")
+                        + func.coalesce(Package.apartment, "")
+                    ),
+                    func.upper(
+                        literal("T")
+                        + func.coalesce(Package.tower, "")
+                        + literal(" ")
+                        + func.coalesce(Package.apartment, "")
+                    ),
+                ]
+            )
+        campos = tuple(campos_lista)
+        destino = parse_destino(cfg, q)
         if destino:
             torre, apto = destino
             exacto = and_(
                 func.upper(Package.tower) == torre,
                 func.upper(Package.apartment) == apto.upper(),
             )
-            patron = _patron_like(q)
-            otros = or_(*(campo.ilike(patron, escape="\\") for campo in campos))
+            patron = patron_like(q)
+            otros = or_(*(campo.ilike(patron, escape="!") for campo in campos))
             query = query.filter(or_(exacto, otros))
         else:
-            for termino in q.split():
-                patron = _patron_like(termino)
+            for termino in q.split()[:10]:
+                patron = patron_like(termino)
                 query = query.filter(
-                    or_(*(campo.ilike(patron, escape="\\") for campo in campos))
+                    or_(*(campo.ilike(patron, escape="!") for campo in campos))
                 )
     q_upper = q.upper()
     orden = case(
@@ -2960,10 +3121,24 @@ def asignar_paquete(
     )
     if residente is None:
         raise HTTPException(400, "Residente no encontrado o no válido")
+    if falta_ubicacion(admin, residente.tower, residente.apartment):
+        raise HTTPException(
+            400,
+            mensaje_ubicacion_faltante(admin, contexto="residente_registrado"),
+        )
+    cfg = configuracion_ubicacion(admin)
+    if cfg["usa_torre"]:
+        torre, apto = normalizar_ubicacion(admin, residente.tower, residente.apartment)
+    else:
+        # Un paquete de tercero pudo traer la torre real en su etiqueta:
+        # se conserva esa primero y, si falta, se usa la del residente.
+        torre, apto = normalizar_ubicacion_manual(
+            admin, pkg.tower or residente.tower, residente.apartment
+        )
     pkg.resident_id = residente.id
     pkg.tercero = False
-    pkg.tower = residente.tower
-    pkg.apartment = residente.apartment
+    pkg.tower = torre
+    pkg.apartment = apto
     if pkg.status == "en_porteria":
         pkg.short_code = _codigo_unico(db, Package)
     db.commit()
@@ -3261,8 +3436,9 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
             if p.photo:
                 d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
             lineas = [f"Código: {p.short_code}"] if p.short_code else []
-            if user.tower and user.apartment:
-                lineas.append(f"T{user.tower} · {user.apartment}")
+            destino = texto_destino(user, user.tower, user.apartment)
+            if destino:
+                lineas.append(destino)
             codigo_uri, formato = codigo_pase_data_uri(user, sign_package(p.uuid), p.short_code, lineas)
             d["qr_data_uri"] = codigo_uri
             d["formato_codigo"] = formato
@@ -3295,8 +3471,9 @@ def paquete_pass(
     lineas = []
     if pkg.short_code:
         lineas.append(f"Código: {pkg.short_code}")
-    if pkg.tower and pkg.apartment:
-        lineas.append(f"T{pkg.tower} · {pkg.apartment}")
+    destino = texto_destino(user, pkg.tower, pkg.apartment, mostrar_torre=True)
+    if destino:
+        lineas.append(destino)
     codigo_uri, formato = codigo_pase_data_uri(user, token, pkg.short_code, lineas)
     return {
         "ok": True,

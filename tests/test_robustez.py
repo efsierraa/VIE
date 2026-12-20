@@ -30,7 +30,7 @@ def test_crear_cuenta_con_campos_largos_da_400_no_500(client):
         json={"nombres": "Ok", "apellidos": "Ok", "username": "torrelarga", "role": "residente", "tower": "T" * 11, "apartment": "101", "email": "torrelarga@example.com"},
     )
     assert r.status_code == 400
-    assert "Torre" in r.json()["detail"]
+    assert "torre" in r.json()["detail"]
 
 
 def test_csv_no_expone_el_texto_de_una_excepcion_desconocida(client, monkeypatch):

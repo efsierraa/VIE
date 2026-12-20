@@ -23,6 +23,7 @@ MENSAJES_ERROR_USUARIO = {
     "nombres_obligatorios": "error.usuario.nombres_obligatorios",
     "nombres_largos": "error.usuario.nombres_largos",
     "ubicacion_larga": "error.usuario.ubicacion_larga",
+    "conjunto_invalido": "error.usuario.conjunto_invalido",
     "rol_invalido": "error.usuario.rol_invalido",
     "residente_ubicacion": "error.usuario.residente_ubicacion",
     "username_longitud": "error.usuario.username_longitud",
@@ -34,11 +35,17 @@ MENSAJES_ERROR_USUARIO = {
 
 
 class UsuarioInvalido(ValueError):
-    """Error de validación con un código estable para traducirlo en la API."""
+    """Error de validación con un código estable para traducirlo en la API.
 
-    def __init__(self, codigo: str):
+    `mensaje` solo debe usarse en códigos cuyo texto se compone dinámicamente
+    (por ejemplo `ubicacion_larga` o `residente_ubicacion`); para el resto el
+    texto sale de `MENSAJES_ERROR_USUARIO` y coincide con el código.
+    """
+
+    def __init__(self, codigo: str, mensaje: str | None = None):
+        self.mensaje_custom = mensaje is not None
         clave = MENSAJES_ERROR_USUARIO.get(codigo, "error.usuario.generico")
-        super().__init__(clave)
+        super().__init__(mensaje if mensaje is not None else clave)
         self.codigo = codigo
         self.clave = clave
 
@@ -121,6 +128,15 @@ class Conjunto(Base):
     )
     email_habilitado = Column(
         Boolean, default=True, server_default=text("true"), nullable=False
+    )
+    # Configuración de residencia (#227): si el conjunto usa torre y cómo se
+    # llaman los campos de torre y apartamento en la interfaz.
+    usa_torre = Column(Boolean, default=True, server_default=text("true"), nullable=False)
+    etiqueta_torre = Column(
+        String(40), default="Torre", server_default="Torre", nullable=False
+    )
+    etiqueta_apartamento = Column(
+        String(40), default="Apartamento", server_default="Apartamento", nullable=False
     )
     created_at = Column(DateTime, default=utcnow, nullable=False)
 

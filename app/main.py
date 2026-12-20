@@ -318,6 +318,72 @@ def _agregar_email_habilitado() -> None:
             raise
 
 
+def _error_columna_existente(error, columna: str) -> bool:
+    """Detecta el error de una columna ya agregada por otro worker."""
+    original = getattr(error, "orig", error)
+    codigo = getattr(original, "pgcode", None) or getattr(original, "sqlstate", None)
+    if codigo == "42701":  # PostgreSQL duplicate_column
+        return True
+    texto = str(original).lower()
+    return "duplicate column" in texto or (
+        columna.lower() in texto and "already exists" in texto
+    )
+
+
+def _agregar_configuracion_ubicacion() -> None:
+    """Agrega por conjunto el uso de torre y sus etiquetas (#227).
+
+    Los conjuntos existentes conservan el comportamiento anterior: usan torre y
+    mantienen las etiquetas «Torre» y «Apartamento». La migración es idempotente
+    y no toca los valores guardados de usuarios, visitas, paquetes ni piscina.
+    """
+    existentes = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
+    faltantes = {"usa_torre", "etiqueta_torre", "etiqueta_apartamento"} - existentes
+    if not faltantes:
+        return
+    verdadero = "TRUE" if engine.dialect.name == "postgresql" else "1"
+    agregar = "ADD COLUMN IF NOT EXISTS" if engine.dialect.name == "postgresql" else "ADD COLUMN"
+    sentencias = {
+        "usa_torre": f"ALTER TABLE conjuntos {agregar} usa_torre BOOLEAN DEFAULT {verdadero} NOT NULL",
+        "etiqueta_torre": (
+            f"ALTER TABLE conjuntos {agregar} etiqueta_torre VARCHAR(40) "
+            "DEFAULT 'Torre' NOT NULL"
+        ),
+        "etiqueta_apartamento": (
+            f"ALTER TABLE conjuntos {agregar} etiqueta_apartamento VARCHAR(40) "
+            "DEFAULT 'Apartamento' NOT NULL"
+        ),
+    }
+    for columna in ("usa_torre", "etiqueta_torre", "etiqueta_apartamento"):
+        if columna not in faltantes:
+            continue
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(sentencias[columna])
+        except SQLAlchemyError as error:
+            # En SQLite no hay IF NOT EXISTS para ADD COLUMN: otro worker pudo
+            # agregar esta columna entre la inspección y el ALTER. Se tolera
+            # solo si el error original es de columna duplicada y la columna
+            # ya existe de verdad en la tabla; cualquier otro fallo se relanza.
+            # Cada columna es una sentencia independiente, así un reintento
+            # completa las faltantes.
+            presentes = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
+            if not _error_columna_existente(error, columna) or columna not in presentes:
+                _vie_log.exception(
+                    "configuracion_ubicacion_migracion_fallo columna=%s original=%s",
+                    columna,
+                    error,
+                )
+                raise RuntimeError(
+                    f"No se pudo agregar la columna {columna} a conjuntos"
+                ) from error
+            _vie_log.warning(
+                "configuracion_ubicacion_columna_ya_existente columna=%s error=%s",
+                columna,
+                error,
+            )
+
+
 def _sembrar_conjunto_legado() -> int | None:
     """Conjunto por defecto para los datos viejos: el de menor id, sembrado si no hay.
 
@@ -551,6 +617,7 @@ def _ensure_schema():
     _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido
+    _agregar_configuracion_ubicacion()  # base anterior a #227: torre con etiquetas por defecto
     _unificar_codigos_conjunto()  # #116: unicidad de code sin distinguir mayúsculas
     insp = inspect(engine)
     cols = {c["name"] for c in insp.get_columns("users")}

@@ -1,4 +1,15 @@
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Requiere app.js (base.html lo carga antes): usa esc() y los helpers comunes.
+if (
+  typeof esc !== "function"
+  || typeof textoDestino !== "function"
+  || typeof configuracionConjunto !== "function"
+  || typeof consumirAviso !== "function"
+  || typeof recordarAviso !== "function"
+  || typeof recordarDestino !== "function"
+  || typeof ocultarAviso !== "function"
+) {
+  throw new Error("piscina.js requiere cargar app.js antes");
+}
 const AVISO_PISCINA = "piscina-aviso";
 const DESTINO_AVISO = "#piscina-aviso";
 const DESTINO_TABLA = "#piscina-ahora";
@@ -49,7 +60,10 @@ pisInput.addEventListener("input", () => {
     if (!r.ok || id !== consulta) return;
     const j = await r.json();
     pisResultados.innerHTML = j.residentes.length
-      ? j.residentes.map(r => '<button type="button" class="small" data-id="' + r.id + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc("T" + (r.tower || "?") + " · " + (r.apartment || "?")) + '">' + esc(r.nombre) + " (" + esc(r.username) + ") · T" + esc(r.tower || "?") + " · " + esc(r.apartment || "?") + "</button>").join("")
+      ? j.residentes.map(r => {
+        const destino = textoDestino(r.tower, r.apartment, {conEtiquetas: true}) || "—";
+        return '<button type="button" class="small" data-id="' + esc(r.id) + '" data-nombre="' + esc(r.nombre) + '" data-destino="' + esc(destino) + '">' + esc(r.nombre) + " (" + esc(r.username) + ") · " + esc(destino) + "</button>";
+      }).join("")
       : '<p class="hint">' + esc(window.t("js.piscina.sin_resultados")) + '</p>';
   }, 300);
 });

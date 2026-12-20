@@ -50,7 +50,7 @@ flowchart TD
   A[Cuenta que genera el código] --> B{¿Es admin con formato qr?}
   B -->|sí| T[Token firmado con uuid y timestamp]
   B -->|no| C[Código corto + '-' + timestamp UTC en milisegundos base36]
-  T --> I[PNG con leyenda: Código y torre·apto]
+  T --> I[PNG con leyenda: Código y destino configurado]
   C --> I
   I --> S[El guarda escanea con cámara: QR o Code128]
   S --> L{¿Es código corto o barras?}
@@ -73,7 +73,8 @@ flowchart TD
   registro (con `5` minutos de margen) y el momento del escaneo (con el mismo margen).
   Un código corto escrito a mano sin timestamp sigue funcionando como antes.
 - **Imagen**: el PNG mide `404`–`448` px de ancho aproximadamente según la longitud del
-  código y lleva las mismas líneas de leyenda que el QR (código y torre·apto). En la
+  código y lleva las mismas líneas de leyenda que el QR (código y destino con las
+  etiquetas configuradas del conjunto). En la
   interfaz se muestra a ancho completo de la tarjeta (`formato-barras`) y los botones
   dicen «Ver código» o «Descargar código».
 

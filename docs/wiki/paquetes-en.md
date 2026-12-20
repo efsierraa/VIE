@@ -85,4 +85,6 @@ When claiming an unregistered package, the person presents their QR and identity
 - Administration sees **delivered without confirmation** on the dashboard and in `/admin/historial?tipo=paquetes&estado=entregado`, with "N days without confirmation (auto at 30)", and exports that filter to Excel.
 - Photos of delivered packages are deleted 30 days after delivery; photos of pending packages are kept until delivered. `entregado`, `confirmado`, or `cancelado` records are purged after 12 months.
 
+Forms, searches, passes, and exports use the configured tower and apartment labels. If the building does not use towers, package forms hide the tower field and destination is captured with apartment only; historical packages keep and show their tower when present. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+
 Technical details: [`docs/paquetes-confirmacion-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/paquetes-confirmacion-en.md), [`docs/entrega-qr-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/entrega-qr-en.md), and [`docs/documentos-identidad-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad-en.md).

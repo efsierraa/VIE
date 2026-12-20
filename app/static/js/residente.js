@@ -1,4 +1,7 @@
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Requiere app.js (base.html lo carga antes): usa esc() y los helpers comunes.
+if (typeof esc !== "function" || typeof textoPaseVisita !== "function") {
+  throw new Error("residente.js requiere cargar app.js antes");
+}
 const form = document.getElementById("visit-form");
 const result = document.getElementById("result");
 

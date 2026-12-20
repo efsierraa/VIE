@@ -4,6 +4,14 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+// Escapa texto antes de insertarlo en innerHTML. Lo usan todas las páginas
+// (base.html carga app.js antes que los scripts de cada página).
+const MAPA_ESC = Object.freeze({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"});
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => MAPA_ESC[c]);
+}
+
 // Un proxy, una sesión vencida o una respuesta HTML pueden romper r.json():
 // el llamador recibe {} y muestra su error en lugar de dejar una promesa rechazada.
 async function leerJson(r) {
@@ -17,19 +25,122 @@ async function leerJson(r) {
 // Misma frase cuando falla la red, para que el copy no se separe entre páginas.
 const AVISO_SIN_CONEXION = window.tSeguro("app.sin_conexion");
 
+// Texto plano para diálogos nativos: sin controles, una sola línea.
+function textoDialogo(texto) {
+  return String(texto ?? "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 // Contexto breve para los confirm de disputas: una línea, sin controles ni
 // saltos. Solo se muestra con textContent/confirm, nunca se inserta como HTML;
 // el atributo de origen lo escapa Jinja con el autoescape de HTML.
 function normalizarContextoConfirmacion(texto) {
-  const limpio = String(texto || "")
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const limpio = textoDialogo(texto);
   if (!limpio) return "";
   if (limpio.length <= 300) return "\n\n" + limpio;
   const recorte = limpio.slice(0, 299);
   const espacio = recorte.lastIndexOf(" ");
   return "\n\n" + (espacio > 80 ? recorte.slice(0, espacio) : recorte) + "…";
+}
+
+// Normaliza un valor booleano de configuración; ausente o vacío usa el default.
+function booleanoConfig(valor, porDefecto = true) {
+  if (valor === undefined || valor === null || String(valor).trim() === "") return porDefecto;
+  const texto = String(valor).trim().toLowerCase();
+  if (texto === "false" || texto === "0" || texto === "no" || texto === "off") return false;
+  if (texto === "true" || texto === "1" || texto === "si" || texto === "sí" || texto === "on") return true;
+  console.warn("configuracion_conjunto_booleano_desconocido", valor);
+  return porDefecto;
+}
+
+// Configuración de residencia del conjunto, expuesta en <body data-...>.
+// base.html publica los tres atributos y app.js se carga al final del body;
+// si un documento no viene de base.html, se conserva el comportamiento
+// histórico (torre activa) de forma explícita. El dataset no cambia durante la
+// vida de la página: se cachea para no releerlo ni convertirlo en cada render.
+let configuracionCache = null;
+
+function configuracionConjunto() {
+  if (configuracionCache) return configuracionCache;
+  if (!document.body) {
+    return {
+      usaTorre: true,
+      etiquetaTorre: window.tSeguro("comun.torre"),
+      etiquetaApartamento: window.tSeguro("comun.apartamento"),
+      usaFormatoCompacto: true,
+      maxLargoEtiqueta: 40,
+    };
+  }
+  const datos = document.body.dataset || {};
+  const etiquetaTorre = String(datos.etiquetaTorre || window.tSeguro("comun.torre")).trim()
+    || window.tSeguro("comun.torre");
+  const etiquetaApartamento = String(datos.etiquetaApartamento || window.tSeguro("comun.apartamento")).trim()
+    || window.tSeguro("comun.apartamento");
+  configuracionCache = {
+    usaTorre: booleanoConfig(datos.usaTorre, true),
+    etiquetaTorre,
+    etiquetaApartamento,
+    usaFormatoCompacto: booleanoConfig(datos.formatoCompacto, etiquetaTorre.toLowerCase() === "torre"),
+    maxLargoEtiqueta: Number(datos.maxLargoEtiqueta) || 40,
+  };
+  return configuracionCache;
+}
+
+// Texto del destino para mensajes, tarjetas y resultados. Con `conEtiquetas`
+// incluye las etiquetas configuradas; sin ellas usa el formato compacto de las
+// tablas (por ejemplo T4 · 1005 con los valores por defecto). Si el registro
+// conserva una torre, se muestra aunque el conjunto ya no la capture.
+function textoDestino(tower, apartment, opciones = {}) {
+  const cfg = configuracionConjunto();
+  const torre = String(tower ?? "").trim();
+  const apartamento = String(apartment ?? "").trim();
+  const conEtiquetas = Boolean(opciones.conEtiquetas);
+  const partes = [];
+  if (torre) {
+    if (conEtiquetas || !cfg.usaFormatoCompacto) partes.push(cfg.etiquetaTorre + " " + torre);
+    else partes.push("T" + torre);
+  }
+  if (apartamento) {
+    if (conEtiquetas) partes.push(cfg.etiquetaApartamento + " " + apartamento);
+    else partes.push(apartamento);
+  }
+  return partes.join(" · ");
+}
+
+// Frase de campos de ubicación con las etiquetas configuradas.
+function camposUbicacion(cfg = configuracionConjunto(), minusculas = false) {
+  const adaptar = texto => minusculas ? String(texto).toLowerCase() : String(texto);
+  if (!cfg.usaTorre) return adaptar(cfg.etiquetaApartamento);
+  return window.t("ubicacion.campos_con_torre", {
+    torre: adaptar(cfg.etiquetaTorre),
+    apartamento: adaptar(cfg.etiquetaApartamento),
+  });
+}
+
+// Lee un campo aunque la plantilla lo haya omitido según la configuración.
+function valorCampo(id) {
+  const campo = document.getElementById(id);
+  return campo ? campo.value : "";
+}
+
+// Asigna un valor solo si el campo está presente en la plantilla actual.
+function asignarCampo(id, valor) {
+  const campo = document.getElementById(id);
+  if (campo) campo.value = valor ?? "";
+}
+
+// Agrega `tower` al payload solo cuando el conjunto usa torre y el campo existe
+// en la plantilla. Se usa en altas y ediciones porque la UI no muestra el campo
+// cuando está desactivado; el backend conserva el dato histórico si existe.
+function conTorreConfigurada(datos, campoId) {
+  const resultado = {...datos};
+  const campo = document.getElementById(campoId);
+  const usaTorre = configuracionConjunto().usaTorre;
+  if (usaTorre && campo) resultado.tower = campo.value;
+  else if (usaTorre && !campo) console.warn("campo_torre_no_encontrado", campoId);
+  return resultado;
 }
 
 // Campos de documento que viajan en un PATCH de visita; sin contenido si no se
@@ -171,13 +282,25 @@ function irAlResultado(destino, {enfocar = true} = {}) {
   return el;
 }
 
-// Muestra una confirmación en la página y lleva al aviso.
-function avisarEnPagina(id, texto) {
+function pintarAviso(id, texto, clase) {
   const aviso = document.getElementById(id);
   if (!aviso) return null;
+  aviso.classList.remove("ok", "error");
+  aviso.classList.add(clase);
   aviso.hidden = false;
   aviso.textContent = texto;
-  return irAlResultado(aviso);
+  return aviso;
+}
+
+// Muestra una confirmación en la página y lleva al aviso.
+function avisarEnPagina(id, texto) {
+  const aviso = pintarAviso(id, texto, "ok");
+  return aviso ? irAlResultado(aviso) : null;
+}
+
+// Muestra un error en el aviso de la página sin mover la vista ni el foco.
+function mostrarErrorEnPagina(id, texto) {
+  return pintarAviso(id, texto, "error");
 }
 
 // Contrato: oculta y limpia el aviso antes de una nueva acción; devuelve el nodo.
@@ -460,12 +583,15 @@ function lineaPase(valor) {
 }
 
 function textoPaseVisita(v, {codigo = "", pie = ""} = {}) {
-  const lineas = [
-    window.t("guarda.pase_ingreso_titulo"),
-    window.t("guarda.pase_visitante") + ": " + lineaPase(v.visitor_name),
-    window.t("guarda.pase_asunto") + ": " + lineaPase(v.subject),
-    window.t("guarda.pase_torre") + " " + lineaPase(v.tower) + " — " + window.t("guarda.pase_apto") + " " + lineaPase(v.apartment),
-  ];
+  const lineas = [window.t("guarda.pase_ingreso_titulo")];
+  if (lineaPase(v.visitor_name)) {
+    lineas.push(window.t("guarda.pase_visitante") + ": " + lineaPase(v.visitor_name));
+  }
+  if (lineaPase(v.subject)) {
+    lineas.push(window.t("guarda.pase_asunto") + ": " + lineaPase(v.subject));
+  }
+  const destino = textoDestino(v.tower, v.apartment, {conEtiquetas: true});
+  if (destino) lineas.push(destino);
   if (codigo) lineas.push(window.t("guarda.pase_codigo") + ": " + codigo);
   if (pie) lineas.push(pie);
   return lineas.join("\n");

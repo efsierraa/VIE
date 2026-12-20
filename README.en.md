@@ -40,7 +40,7 @@ The app covers two main flows — **people** (QR visits and pool) and **packages
 |---|---|
 | **Guard · Entries** | Scan entry and exit, register manual entries, view the day's entries and active visits, and edit your own entries while they remain pending or inside, for 1 hour |
 | **Guard · Packages** | Register packages with photo, scan tracking numbers, and deliver with QR, code, or document (national ID card, foreigner ID card, or passport); pending and delivered for the day |
-| **Admin · Home** | Daily metrics and the community's email and WhatsApp switches |
+| **Admin · Home** | Daily metrics, the building's tower/label configuration, and the community's email and WhatsApp switches |
 | **Admin · Accounts** | Create accounts with email/WhatsApp invitations or CSV, resend invitations, assign passwords, and activate or deactivate |
 | **Admin · History** | Filter entries, packages, and pool by type, date, status, text, or tower; export to Excel; assign packages even after delivery; control edits (what changed, who, and when); and reissue the QR for `pendiente` or `dentro` visits and `en_porteria` packages, with WhatsApp delivery and download from a single card |
 | **Pool** | Record entries and exits for adults, children, and guests |
@@ -183,7 +183,7 @@ flowchart TD
 |---|---|
 | **Organization** | Whoever operates VIE. It can be a security company, a real estate company, or a community administration; it groups one or more communities. |
 | **Community** | The site managed in VIE and its data boundary: groups its towers or buildings and its gate. Each community has its own access code. |
-| **Tower / Building** | The internal label of a tower within the community, stored in the `tower` field. It is not the site or a data boundary. |
+| **Tower / Block / Building** | The visible name of the `tower` field inside the community. Each building decides whether it uses towers and what to call the field; stored in `conjuntos.usa_torre`, `etiqueta_torre`, and `etiqueta_apartamento`. It is not the site or a data boundary. |
 | **Gate** | The access operation of a community: the guard validates entries, delivers packages, and serves residents. Each community has its own gate and its own accounts. |
 | **Security company** | A type of organization: the one providing security staff. It is not an entity or model role; guard accounts belong to the community, not the company. |
 | **Installation** | The VIE deployment running on a server and serving one or more organizations. The "platform-wide" master switches apply to the whole installation. |
@@ -196,6 +196,14 @@ An organization does not have to be a security company: it can also be a real es
 - **Inactive community**: blocks login and open sessions for its users; data remains intact.
 - **Superadministration**: reserved code `plataforma`. It creates organizations, communities, and administrators, and does not see visits, packages, residents, or pool data.
 - **Multiple organizations**: an installation serves several organizations — a security company, a real estate company, or an administration — and the superadministrator creates and renames them from `/plataforma`; each keeps its communities and data.
+
+### Tower and label configuration
+
+Each building's administration configures in **Administration → Building configuration** (`/admin`) whether the building uses towers and what the tower and apartment fields are called (for example **Block** and **Department**). The label is used in forms, tables, filters, passes, alerts, messages and exports; it does not modify stored values.
+
+When the building does not use towers, the field disappears from forms, filters and validations, and a resident is saved with apartment only. Existing records keep their tower and views keep showing it when present. CSV import keeps its structure: the `torre` column must exist but may be empty (its value is ignored). Tower and apartment are strings and accept alphanumeric values such as `B`, `A1`, `PH` or `101-A`.
+
+Details, migration and default values in [docs/configuracion-conjunto-en.md](docs/configuracion-conjunto-en.md).
 
 The first superadministrator is created from the console; everything else is done from `/plataforma`:
 
@@ -379,8 +387,8 @@ The first row must be exactly the header, in this order:
 | `usuario` | Yes | snake_case: lowercase letters and digits, words separated by one underscore (`laura_restrepo`); 3 to 50; must not repeat within the community |
 | `clave` | Yes | Minimum 8 characters. The user can change it later in "Mi clave" |
 | `rol` | Yes | `residente`, `guarda`, `piscina`, or `admin` |
-| `torre` | Residents only | Tower number or letter (empty for guard, pool, and admin) |
-| `apartamento` | Residents only | E.g. `502` (empty for guard, pool, and admin) |
+| `torre` | Residents only | Alphanumeric tower value such as `B`, `A1`, or `PH` (empty for guard, pool, and admin). If the building disables towers, the column must exist but its value is ignored |
+| `apartamento` | Residents only | Alphanumeric apartment value such as `502`, `A1`, or `101-A` (empty for guard, pool, and admin) |
 | `celular` | No | WhatsApp for package notices: 7 to 15 digits; 10-digit Colombian numbers starting with 3 receive the `57` prefix |
 | `email` | No | Email for package notices. Only if `celular` comes before it. Stored in lowercase |
 
@@ -410,7 +418,7 @@ Pedro,Gómez,pgomez,clave456,guarda,,,,
 - Empty lines are ignored. `celular` and `email` are optional; if you use `email`, the `celular` column must come before it. Do not add more columns or change the order.
 - An invalid email rejects only that row; the rest of the file imports normally.
 - The CSV creates active accounts with the specified password. For new accounts one at a time, use **Create account** in `/admin/cuentas`: they stay pending until they accept their invitation.
-- A resident without tower and apartment is rejected; guard, pool, and admin leave them empty.
+- A resident requires apartment; if the building uses towers, also tower. Guard, pool, and admin leave both empty. If the building disabled towers, the `torre` column must exist but may be empty (its value is ignored).
 - If a row fails (duplicate username, invalid role, short password, invalid email...), the rest still imports and errors are listed at the end with their line number.
 
 Done: sign in at `https://vie-XXXX.onrender.com` with the community code and the invited administrator (or create residents and guards by CSV), and configure message integrations in `/plataforma` whenever you want automatic sends.

@@ -58,7 +58,7 @@
     {% for v in activas %}
     <tr>
       <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.short_code %}<br><small class="mono">{{ v.short_code }}</small>{% endif %}{% if v.visitor_celular %} <small>· {{ v.visitor_celular }}</small>{% endif %}{% if v.id_number %}<br><small>{{ etiqueta_tipo(v.id_tipo) }} {{ v.id_number }}</small> {{ chip_metodo_documento(v.id_metodo) }}{% endif %}{% if v.uuid in fotos_documento %}<br><a class="small" href="/api/visits/{{ v.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="{{ t('guarda.foto_documento_alt') }}">{{ t('chip.ver_foto_documento') }}</a>{% endif %}</td>
-      <td>T{{ v.tower }} · {{ v.apartment }}</td>
+      <td>{{ texto_destino(user, v.tower, v.apartment) or "—" }}</td>
       <td>{{ v.entry_at|dt }}</td>
       <td>{{ v.expires_at|dt }}{% if v|extendida %} <span class="chip extendida">{{ t('guarda.extendida') }}</span>{% endif %}</td>
       <td><span class="chip status-dentro">{{ t('estado.activa') }}</span></td>
@@ -96,8 +96,10 @@
     </label>
     {{ campo_rol_visitante("rol-manual", "rol-manual-otro") }}
     <div class="row">
-      <label>{{ t('comun.torre') }} <input name="tower" required></label>
-      <label>{{ t('comun.apartamento') }} <input name="apartment" required></label>
+      {% if cfg.usa_torre %}
+      <label>{{ cfg.etiqueta_torre }} <input name="tower" required maxlength="10" placeholder="{{ t('cuentas.torre_placeholder') }}"></label>
+      {% endif %}
+      <label>{{ cfg.etiqueta_apartamento }} <input name="apartment" required maxlength="10" placeholder="{{ t('cuentas.apartamento_placeholder') }}"></label>
     </div>
     <p class="hint">{{ t('guarda.ayuda_pase_manual')|html_catalogo }}</p>
     <button type="submit">{{ t('guarda.registrar_entrada_manual') }}</button>
@@ -115,7 +117,7 @@
     <tr>
       <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.manual %} <span class="chip manual">{{ t('estado.manual') }}</span>{% endif %}{% if v.uuid in editados %} <span class="chip editada">{{ t('estado.editada') }}</span>{% endif %}{% if v.short_code %}<br><small class="mono">{{ v.short_code }}</small>{% endif %}{% if v.visitor_celular %} <small>· {{ v.visitor_celular }}</small>{% endif %}{% if v.id_number %}<br><small>{{ etiqueta_tipo(v.id_tipo) }} {{ v.id_number }}</small> {{ chip_metodo_documento(v.id_metodo) }}{% endif %}{% if v.uuid in fotos_documento %}<br><a class="small" href="/api/visits/{{ v.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="{{ t('guarda.foto_documento_alt') }}">{{ t('chip.ver_foto_documento') }}</a>{% endif %}</td>
       <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
-      <td>T{{ v.tower }} · {{ v.apartment }}</td>
+      <td>{{ texto_destino(user, v.tower, v.apartment) or "—" }}</td>
       <td><span class="chip status-{{ v.status }}">{{ estado_label(v.status) }}</span></td>
       <td>{{ v.entry_at|dt }}</td>
       <td>{{ v.exit_at|dt }}{% if v.salida_auto %}<br><small class="auto">{{ t('guarda.salida_automatica') }}</small>{% endif %}</td>
@@ -155,8 +157,10 @@
     </label>
     {{ campo_rol_visitante("edit-v-rol", "edit-v-rol-otro") }}
     <div class="row">
-      <label>{{ t('comun.torre') }} <input id="edit-v-torre" required maxlength="10"></label>
-      <label>{{ t('comun.apartamento') }} <input id="edit-v-apto" required maxlength="10"></label>
+      {% if cfg.usa_torre %}
+      <label>{{ cfg.etiqueta_torre }} <input id="edit-v-torre" required maxlength="10"></label>
+      {% endif %}
+      <label>{{ cfg.etiqueta_apartamento }} <input id="edit-v-apto" required maxlength="10"></label>
     </div>
     <p class="hint">{{ t('guarda.ayuda_editar') }}</p>
     <button type="submit">{{ t('comun.guardar_cambios') }}</button>

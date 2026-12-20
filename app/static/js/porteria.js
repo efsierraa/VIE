@@ -1,8 +1,8 @@
 // Común de portería: funciones compartidas por Ingresos y Paquetes.
-// Usa resolverElemento, irAlResultado, recordarDestino y selectorAtributo de
-// app.js, y el control de zoom compartido de zoom_camara.js (activarZoomCamara/
-// ocultarZoomCamara), que base.html carga antes de este archivo.
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Usa esc, textoDestino, textoDialogo, resolverElemento, irAlResultado,
+// recordarDestino y selectorAtributo de app.js, y el control de zoom compartido
+// de zoom_camara.js (activarZoomCamara/ocultarZoomCamara), que base.html carga
+// antes de este archivo.
 
 // Nombre completo en texto plano traducido; el marcado vive aquí, no en el catálogo.
 function htmlNombrePersona(nombres, apellidos, nombreCompleto) {
@@ -1564,15 +1564,6 @@ async function ejecutarCodigoPorteria(raw) {
         return "terminal";
       }
     } else {
-      if (
-        !j.residente ||
-        String(j.residente.nombre ?? "").trim() === "" ||
-        String(j.residente.tower ?? "").trim() === "" ||
-        String(j.residente.apartment ?? "").trim() === ""
-      ) {
-        show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
-        return "terminal";
-      }
       if (!renderPaquete(j, resultBody, tokenFirmado)) {
         show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
         return "terminal";
@@ -1588,10 +1579,10 @@ async function ejecutarCodigoPorteria(raw) {
     }
     const personaLegible = htmlNombrePersona(v.visitor_nombres, v.visitor_apellidos, v.visitor_name);
     const quien = personaLegible + ' (' + esc(v.visitor_role_label || v.visitor_role) + ')';
+    const destino = textoDestino(v.tower, v.apartment, {conEtiquetas: true});
     show('<p class="alert ok">' + esc(j.message) + '</p>' +
       '<p>' + quien + '<br>' +
-      esc(v.subject) + '<br>' + esc(window.tSeguro("comun.torre")) + ' ' + esc(v.tower)
-      + ' · ' + esc(window.tSeguro("comun.apartamento")) + ' ' + esc(v.apartment) +
+      esc(v.subject) + (destino ? '<br>' + esc(destino) : '') +
       (v.id_number ? '<br>' + esc(window.tSeguro("js.porteria.id")) + ': ' + esc(etiquetaTipoDocumento(v.id_tipo)) + ' ' + esc(v.id_number) : '') + '</p>');
     recargarPorteria();
   }
@@ -1822,10 +1813,27 @@ function renderPaquete(j, box, token) {
   const foto = htmlFotoPaquete(p);
   const codigo = htmlCodigoPaquete(p);
   const recibido = formatearFechaHora(p.created_at);
-  const residente = j.residente || {};
+  if (!j.residente || typeof j.residente !== "object" || Array.isArray(j.residente)) {
+    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
+    return false;
+  }
+  const residente = j.residente;
+  const cfg = configuracionConjunto();
+  const nombreResidente = String(residente.nombre ?? "").trim();
+  const faltaDestino = String(residente.apartment ?? "").trim() === ""
+    || (cfg.usaTorre && String(residente.tower ?? "").trim() === "");
+  if (!nombreResidente || faltaDestino) {
+    box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
+    return false;
+  }
+  const destino = textoDestino(residente.tower, residente.apartment, {conEtiquetas: true});
+  // confirm() es texto plano: se quitan controles y se colapsan espacios, sin
+  // escapar entidades HTML.
+  const destinoConfirmacion = textoDialogo(destino);
+  const nombreConfirmacion = textoDialogo(nombreResidente);
   box.innerHTML =
     codigo +
-    '<p class="pkg-datos"><strong>' + esc(residente.nombre) + '</strong> · ' + esc(window.tSeguro("comun.torre")) + ' ' + esc(residente.tower) + ' · ' + esc(residente.apartment) +
+    '<p class="pkg-datos"><strong>' + esc(nombreResidente) + '</strong>' + (destino ? ' · ' + esc(destino) : '') +
     (p.description ? '<br>' + esc(p.description) : '') + '</p>' +
     (recibido ? '<p class="pkg-datos pkg-datos-meta">' + esc(window.tSeguro("residente.recibido")) + ': ' + esc(recibido) + '</p>' : '') +
     foto +
@@ -1836,9 +1844,8 @@ function renderPaquete(j, box, token) {
     box,
     window.tSeguro("js.porteria.paquete_entregado_confirmar"),
     window.tSeguro("js.porteria.confirmar_entrega_qr", {
-      nombre: residente.nombre || "—",
-      torre: residente.tower || "?",
-      apartamento: residente.apartment || "?",
+      nombre: nombreConfirmacion,
+      destino: destinoConfirmacion ? " (" + destinoConfirmacion + ")" : "",
     }),
     token
   );
@@ -1876,9 +1883,8 @@ function renderTercero(p, box, token) {
   const quien = htmlNombrePersona(p.tercero_nombres, p.tercero_apellidos, p.nombre_tercero);
   const foto = htmlFotoPaquete(p);
   const codigo = htmlCodigoPaquete(p, '<span class="chip manual">' + esc(window.tSeguro("paquetes.no_registrado")) + '</span>');
-  const destino = (p.tower || p.apartment)
-    ? '<br>' + esc(window.tSeguro("comun.torre")) + ' ' + esc(p.tower || "?") + ' · ' + esc(window.tSeguro("comun.apartamento")) + ' ' + esc(p.apartment || "?")
-    : '';
+  const destinoTexto = textoDestino(p.tower, p.apartment, {conEtiquetas: true});
+  const destino = destinoTexto ? '<br>' + esc(destinoTexto) : '';
   const meta = [];
   if (p.tercero_celular) meta.push(esc(window.tSeguro("js.porteria.celular")) + ': ' + esc(p.tercero_celular));
   const recibido = formatearFechaHora(p.created_at);

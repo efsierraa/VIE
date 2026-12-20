@@ -1,0 +1,785 @@
+"""Configuración de torre opcional y etiquetas por conjunto (#227)."""
+import io
+import re
+import uuid as uuid_mod
+
+import pytest
+from openpyxl import Workbook, load_workbook
+from sqlalchemy import create_engine, inspect, text
+
+from conftest import conjunto_test_id, crear_cuenta_activa, login
+
+from app import main as main_mod
+from app.auth import hash_password
+from app.database import SessionLocal
+from app.models import (
+    CODIGO_PLATAFORMA,
+    ROLE_SUPERADMIN,
+    Conjunto,
+    EditLog,
+    Organization,
+    Package,
+    PoolAccess,
+    User,
+    Visit,
+)
+
+FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
+
+@pytest.fixture(autouse=True)
+def restaurar_configuracion():
+    """Cada prueba parte de la configuración por defecto del conjunto de pruebas."""
+    with SessionLocal() as db:
+        conjunto = db.get(Conjunto, conjunto_test_id())
+        original = (conjunto.usa_torre, conjunto.etiqueta_torre, conjunto.etiqueta_apartamento)
+        conjunto.usa_torre = True
+        conjunto.etiqueta_torre = "Torre"
+        conjunto.etiqueta_apartamento = "Apartamento"
+        db.commit()
+    yield
+    with SessionLocal() as db:
+        conjunto = db.get(Conjunto, conjunto_test_id())
+        conjunto.usa_torre, conjunto.etiqueta_torre, conjunto.etiqueta_apartamento = original
+        db.commit()
+
+
+def _configurar(usa_torre: bool, torre: str = "Torre", apartamento: str = "Apartamento") -> None:
+    with SessionLocal() as db:
+        conjunto = db.get(Conjunto, conjunto_test_id())
+        conjunto.usa_torre = usa_torre
+        conjunto.etiqueta_torre = torre
+        conjunto.etiqueta_apartamento = apartamento
+        db.commit()
+
+
+def _username(prefijo: str) -> str:
+    return f"{prefijo}_{uuid_mod.uuid4().hex[:8]}"
+
+
+def test_migracion_completa_columnas_parciales(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path / 'vie-config-parcial.db'}")
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TABLE conjuntos (id INTEGER PRIMARY KEY, name VARCHAR(120) NOT NULL, "
+            "code VARCHAR(40) NOT NULL, usa_torre BOOLEAN DEFAULT 0 NOT NULL)"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO conjuntos (name, code, usa_torre) VALUES ('Parcial', 'parcial', 0)"
+        )
+    monkeypatch.setattr(main_mod, "engine", engine)
+    try:
+        main_mod._agregar_configuracion_ubicacion()
+        columnas = {columna["name"] for columna in inspect(engine).get_columns("conjuntos")}
+        assert {"usa_torre", "etiqueta_torre", "etiqueta_apartamento"} <= columnas
+        with engine.begin() as conn:
+            fila = conn.execute(
+                text("SELECT usa_torre, etiqueta_torre, etiqueta_apartamento FROM conjuntos")
+            ).one()
+        assert fila[0] in (0, False)  # la columna existente no se sobrescribe
+        assert fila[1] == "Torre"
+        assert fila[2] == "Apartamento"
+    finally:
+        engine.dispose()
+
+
+def test_migracion_configuracion_por_defecto(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path / 'vie-config-viejo.db'}")
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TABLE conjuntos (id INTEGER PRIMARY KEY, name VARCHAR(120) NOT NULL, "
+            "code VARCHAR(40) NOT NULL)"
+        )
+        conn.exec_driver_sql("INSERT INTO conjuntos (name, code) VALUES ('Viejo', 'viejo')")
+    monkeypatch.setattr(main_mod, "engine", engine)
+    try:
+        main_mod._agregar_configuracion_ubicacion()
+        main_mod._agregar_configuracion_ubicacion()  # idempotente
+        columnas = {columna["name"] for columna in inspect(engine).get_columns("conjuntos")}
+        assert {"usa_torre", "etiqueta_torre", "etiqueta_apartamento"} <= columnas
+        with engine.begin() as conn:
+            fila = conn.execute(
+                text("SELECT usa_torre, etiqueta_torre, etiqueta_apartamento FROM conjuntos")
+            ).one()
+        assert fila[0] in (1, True)
+        assert fila[1] == "Torre"
+        assert fila[2] == "Apartamento"
+    finally:
+        engine.dispose()
+
+
+def test_conjunto_nuevo_tiene_valores_por_defecto():
+    with SessionLocal() as db:
+        org = Organization(name=_username("org"))
+        conjunto = Conjunto(name=_username("conj"), code=_username("cod")[:30], organization=org)
+        db.add_all([org, conjunto])
+        db.commit()
+        db.refresh(conjunto)
+        assert conjunto.usa_torre is True
+        assert conjunto.etiqueta_torre == "Torre"
+        assert conjunto.etiqueta_apartamento == "Apartamento"
+
+
+def test_patch_configuracion_solo_admin_audita_y_valida(client):
+    payload = {"usa_torre": False, "etiqueta_torre": "Bloque", "etiqueta_apartamento": "Departamento"}
+    for usuario in ("guarda1", "residente1"):
+        login(client, usuario)
+        assert client.patch("/api/admin/configuracion", json=payload).status_code == 403
+
+    superuser = _username("super")
+    with SessionLocal() as db:
+        db.add(
+            User(
+                username=superuser,
+                password_hash=hash_password("clave123"),
+                nombres="Súper",
+                apellidos="Admin",
+                role=ROLE_SUPERADMIN,
+                active=True,
+            )
+        )
+        db.commit()
+    try:
+        login(client, superuser, conjunto=CODIGO_PLATAFORMA)
+        assert client.patch("/api/admin/configuracion", json=payload).status_code == 403
+    finally:
+        with SessionLocal() as db:
+            db.query(User).filter(User.username == superuser).delete(synchronize_session=False)
+            db.commit()
+
+    login(client, "admin1")
+    assert client.patch(
+        "/api/admin/configuracion",
+        json={"usa_torre": True, "etiqueta_torre": " ", "etiqueta_apartamento": "Depto"},
+    ).status_code == 400
+    assert client.patch(
+        "/api/admin/configuracion",
+        json={"usa_torre": True, "etiqueta_torre": "X" * 41, "etiqueta_apartamento": "Depto"},
+    ).status_code == 400
+    r = client.patch(
+        "/api/admin/configuracion",
+        json={"usa_torre": True, "etiqueta_torre": "Bloque <b>", "etiqueta_apartamento": "Depto"},
+    )
+    assert r.status_code == 400
+    assert "solo pueden llevar letras y espacios" in r.json()["detail"]
+    assert client.patch(
+        "/api/admin/configuracion",
+        json={"usa_torre": False, "etiqueta_torre": "", "etiqueta_apartamento": "Depto"},
+    ).status_code == 400
+    r = client.patch(
+        "/api/admin/configuracion",
+        json={"usa_torre": True, "etiqueta_torre": "Bloque   Norte", "etiqueta_apartamento": "Depto"},
+    )
+    assert r.status_code == 200
+    assert r.json()["etiqueta_torre"] == "Bloque Norte"
+
+    r = client.patch("/api/admin/configuracion", json=payload)
+    assert r.status_code == 200
+    assert r.json()["ok"] is True
+    assert r.json()["usa_torre"] is False
+    assert r.json()["etiqueta_torre"] == "Bloque"
+    assert r.json()["etiqueta_apartamento"] == "Departamento"
+
+    with SessionLocal() as db:
+        conjunto = db.get(Conjunto, conjunto_test_id())
+        assert conjunto.usa_torre is False
+        assert conjunto.etiqueta_torre == "Bloque"
+        assert conjunto.etiqueta_apartamento == "Departamento"
+        fila = (
+            db.query(EditLog)
+            .filter(EditLog.entity_type == "conjunto", EditLog.entity_uuid == str(conjunto.id))
+            .order_by(EditLog.id.desc())
+            .first()
+        )
+        assert fila is not None
+        assert "uso de torre" in fila.cambios
+        assert "Bloque" in fila.cambios
+
+    page = client.get("/admin").text
+    assert "Configuración del conjunto" in page
+    assert 'id="configuracion-conjunto"' in page
+    assert 'id="config-etiqueta-torre"' in page
+    assert 'value="Bloque"' in page
+    assert 'value="Departamento"' in page
+    assert 'pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*"' in page
+    assert 'title="Solo letras y espacios"' in page
+    checkbox = re.search(r'<input[^>]*id="usa-torre-toggle"[^>]*>', page)
+    assert checkbox and "checked" not in checkbox.group(0)
+    assert 'data-usa-torre="false"' in page
+    assert 'data-etiqueta-torre="Bloque"' in page
+    assert 'data-etiqueta-apartamento="Departamento"' in page
+
+
+def test_torre_desactivada_crea_residente_con_apartamento_y_preserva_el_existente(client):
+    _configurar(False, "Bloque", "Departamento")
+    login(client, "admin1")
+
+    username = _username("sin_torre")
+    r = client.post(
+        "/api/users",
+        json={
+            "nombres": "Sin",
+            "apellidos": "Torre",
+            "username": username,
+            "role": "residente",
+            "tower": "PH",
+            "apartment": "101-A",
+            "email": f"{username}@example.com",
+        },
+    )
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        creada = db.query(User).filter(User.username == username).one()
+        assert creada.tower is None  # la columna torre se ignora al guardar
+        assert creada.apartment == "101-A"  # valor alfanumérico conservado
+
+    r = client.post(
+        "/api/users",
+        json={
+            "nombres": "Sin",
+            "apellidos": "Apartamento",
+            "username": _username("sin_apto"),
+            "role": "residente",
+            "apartment": "",
+            "email": f"{_username('sin_apto')}@example.com",
+        },
+    )
+    assert r.status_code == 400
+    assert "departamento" in r.json()["detail"].lower()
+
+    existente = crear_cuenta_activa(
+        _username("con_torre"), role="residente", tower="B", apartment="101"
+    )
+    r = client.patch(
+        f"/api/users/{existente}/editar",
+        json={"nombres": "Con", "apellidos": "Torre", "tower": "", "apartment": "202-A"},
+    )
+    assert r.status_code == 200
+    with SessionLocal() as db:
+        cuenta = db.get(User, existente)
+        assert cuenta.tower == "B"  # la torre previa se conserva
+        assert cuenta.apartment == "202-A"
+
+    # CSV conserva su estructura; con torre desactivada la columna se ignora.
+    csv_ok = (
+        "nombres,apellidos,usuario,clave,rol,torre,apartamento\n"
+        f"CSV,Alfanumerico,{_username('csv_ok')},clave123,residente,PH,A1\n"
+    )
+    r = client.post(
+        "/api/users/csv",
+        files={"file": ("usuarios.csv", io.BytesIO(csv_ok.encode("utf-8")), "text/csv")},
+    )
+    assert r.status_code == 200
+    assert r.json()["creados"] == 1, r.json()
+    with SessionLocal() as db:
+        por_csv = db.query(User).filter(User.apellidos == "Alfanumerico").order_by(User.id.desc()).first()
+        assert por_csv.tower is None
+        assert por_csv.apartment == "A1"
+
+    csv_falta = (
+        "nombres,apellidos,usuario,clave,rol,torre,apartamento\n"
+        f"CSV,SinApto,{_username('csv_mal')},clave123,residente,B,\n"
+    )
+    r = client.post(
+        "/api/users/csv",
+        files={"file": ("usuarios.csv", io.BytesIO(csv_falta.encode("utf-8")), "text/csv")},
+    )
+    assert r.status_code == 200
+    assert r.json()["creados"] == 0
+    assert "departamento" in r.json()["errores"][0].lower()
+
+    page = client.get("/admin/cuentas").text
+    assert 'name="tower"' not in page
+    assert 'id="edit-c-torre"' not in page
+    assert "<label>Departamento" in page
+    assert "la columna <code>torre</code> debe existir pero puede ir vacía (su valor se ignora)" in page
+
+
+def test_guardado_visita_paquete_y_piscina_con_torre_desactivada(client):
+    _configurar(False, "Bloque", "Departamento")
+    residencia = _username("res_sin_torre")
+    rid = crear_cuenta_activa(residencia, role="residente", tower=None, apartment="A1")
+
+    login(client, residencia)
+    r = client.post(
+        "/api/visits",
+        json={
+            "visitor_nombres": "Visita",
+            "visitor_apellidos": "Sin Torre",
+            "subject": "prueba",
+            "visitor_role": "visitante",
+            "hours": 4,
+            "visitor_celular": "300 123 4567",
+        },
+    )
+    assert r.status_code == 200, r.text
+    visita_uuid = r.json()["visit"]["uuid"]
+    assert r.json()["visit"]["tower"] == ""
+    assert r.json()["visit"]["apartment"] == "A1"
+    with SessionLocal() as db:
+        v = db.query(Visit).filter(Visit.uuid == visita_uuid).one()
+        assert v.tower == ""
+        assert v.apartment == "A1"
+
+    login(client, "guarda1")
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "id_number": "1020304050",
+            "id_tipo": "CC",
+            "id_foto_b64": FOTO,
+            "visitor_nombres": "Manual",
+            "visitor_apellidos": "Alfanumérico",
+            "subject": "sin torre",
+            "visitor_role": "visitante",
+            "tower": "",
+            "apartment": "101-A",
+            "visitor_celular": "300 123 4567",
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["visit"]["tower"] == ""
+    assert r.json()["visit"]["apartment"] == "101-A"
+
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "id_number": "1020304051",
+            "id_tipo": "CC",
+            "id_foto_b64": FOTO,
+            "visitor_nombres": "Manual",
+            "visitor_apellidos": "Legado",
+            "subject": "torre legada",
+            "visitor_role": "visitante",
+            "tower": "B",
+            "apartment": "101-A",
+            "visitor_celular": "300 123 4567",
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["visit"]["tower"] == "B"
+    uuid_legado = r.json()["visit"]["uuid"]
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "id_number": "1020304052",
+            "id_tipo": "CC",
+            "id_foto_b64": FOTO,
+            "visitor_nombres": "Manual",
+            "visitor_apellidos": "Largo",
+            "subject": "torre larga",
+            "visitor_role": "visitante",
+            "tower": "X" * 11,
+            "apartment": "101-A",
+            "visitor_celular": "300 123 4567",
+        },
+    )
+    assert r.status_code == 400
+    assert "largo" in r.json()["detail"].lower()
+    r = client.patch(
+        f"/api/visits/{uuid_legado}/editar",
+        json={
+            "visitor_nombres": "Manual",
+            "visitor_apellidos": "Legado",
+            "subject": "torre legada editada",
+            "visitor_role": "visitante",
+            "apartment": "101-A",
+            "visitor_celular": "300 123 4567",
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["visit"]["tower"] == "B"
+
+    r = client.post(
+        "/api/packages/manual",
+        json={
+            "nombre": "Tercero Sin Torre",
+            "tower": "",
+            "apartment": "PH",
+            "celular": "311 222 3344",
+            "photo_b64": FOTO,
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["package"]["tower"] is None
+    assert r.json()["package"]["apartment"] == "PH"
+    with SessionLocal() as db:
+        pkg = db.query(Package).filter(Package.uuid == r.json()["package"]["uuid"]).one()
+        assert pkg.tower is None
+        assert pkg.apartment == "PH"
+
+    r = client.post(
+        "/api/packages",
+        json={"resident_id": rid, "description": "caja", "photo_b64": FOTO},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["package"]["tower"] is None
+    assert r.json()["package"]["apartment"] == "A1"
+
+    login(client, "admin1")
+    r = client.post("/api/piscina/ingreso", json={"resident_id": rid})
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        fila = db.query(PoolAccess).filter(PoolAccess.resident_id == rid).order_by(PoolAccess.id.desc()).first()
+        assert fila.apartment == "A1"
+        assert fila.tower is None
+
+
+def test_valores_alfanumericos_con_torre_activa(client):
+    _configurar(True, "Bloque", "Departamento")
+    login(client, "admin1")
+    username = _username("alfa")
+    r = client.post(
+        "/api/users",
+        json={
+            "nombres": "Alfa",
+            "apellidos": "Numérico",
+            "username": username,
+            "role": "residente",
+            "tower": "ph",
+            "apartment": "101-A",
+            "email": f"{username}@example.com",
+        },
+    )
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        cuenta = db.query(User).filter(User.username == username).one()
+        assert cuenta.tower == "PH"
+        assert cuenta.apartment == "101-A"
+
+    login(client, "guarda1")
+    r = client.post(
+        "/api/packages/manual",
+        json={
+            "nombre": "Tercero Alfa",
+            "tower": "b",
+            "apartment": "A1",
+            "celular": "311 222 3344",
+            "photo_b64": FOTO,
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["package"]["tower"] == "B"
+    assert r.json()["package"]["apartment"] == "A1"
+
+
+def test_etiquetas_en_plantillas_y_ocultamiento_en_operacion(client):
+    _configurar(True, "Bloque", "Departamento")
+    login(client, "residente1")
+    r = client.post(
+        "/api/visits",
+        json={
+            "visitor_nombres": "Etiqueta",
+            "visitor_apellidos": "Visible",
+            "subject": "prueba de etiquetas",
+            "visitor_role": "visitante",
+            "hours": 4,
+            "visitor_celular": "300 123 4567",
+        },
+    )
+    assert r.status_code == 200, r.text
+    page = client.get("/cuenta").text
+    assert "Bloque 1 · 101" in page
+
+    login(client, "guarda1")
+    r = client.post("/api/scan", json={"token": r.json()["token"], "action": "entrada"})
+    assert r.status_code == 200, r.text
+    page = client.get("/guarda").text
+    assert '<label>Bloque <input name="tower"' in page
+    assert '<label>Departamento <input name="apartment"' in page
+    assert "Bloque 1 · 101" in page  # destino de la visita
+    assert 'data-etiqueta-torre="Bloque"' in page
+    assert 'data-etiqueta-apartamento="Departamento"' in page
+
+    login(client, "admin1")
+    page = client.get("/admin/cuentas").text
+    assert "Bloque · Departamento" in page
+    assert "Bloque" in page and "Departamento" in page
+    page = client.get("/admin/historial").text
+    assert '<label>Bloque <input name="torre"' in page
+    assert '<label>Departamento <input name="apto"' in page
+    assert "Bloque 1 · 101" in page
+
+    _configurar(False, "Bloque", "Departamento")
+    page = client.get("/admin/historial?torre=B").text
+    assert 'name="torre"' not in page
+    assert "&torre=" not in page
+    assert '<label>Departamento <input name="apto"' in page
+    assert "Bloque 1 · 101" in page  # el historial conserva la torre existente
+
+    login(client, "guarda1")
+    page = client.get("/guarda").text
+    assert 'name="tower"' not in page
+    assert 'id="edit-v-torre"' not in page
+    assert "<label>Bloque" not in page  # el campo de captura desaparece
+    assert "Bloque 1 · 101" in page  # el registro histórico conserva su torre visible
+
+    login(client, "admin1")
+    page = client.get("/admin/cuentas?q=residente1").text
+    assert 'name="tower"' not in page
+    assert '<label>Bloque' not in page
+    assert "<th>Bloque · Departamento</th>" in page
+    assert "Bloque 1 · 101" in page  # la tabla de cuentas conserva la torre histórica
+
+
+def test_js_usa_configuracion_y_etiquetas():
+    app_js = open("app/static/app.js", encoding="utf-8").read()
+    assert "function configuracionConjunto" in app_js
+    assert "function textoDestino" in app_js
+    assert "datos.usaTorre" in app_js
+
+    for archivo in (
+        "app/static/js/guarda_ingresos.js",
+        "app/static/js/guarda_paquetes.js",
+        "app/static/js/porteria.js",
+        "app/static/js/residente.js",
+        "app/static/js/admin_historial.js",
+        "app/static/js/piscina.js",
+    ):
+        codigo = open(archivo, encoding="utf-8").read()
+        assert "textoDestino(" in codigo or "textoPaseVisita(" in codigo, archivo
+    paquetes_js = open("app/static/js/guarda_paquetes.js", encoding="utf-8").read()
+    assert "configuracionConjunto()" in paquetes_js
+    assert "camposUbicacion(cfg, true)" in paquetes_js
+    assert "etiquetaApartamento" in app_js
+    assert "conTorreConfigurada({" in paquetes_js
+    assert "function booleanoConfig" in app_js
+    assert 'window.t("js.config.etiquetas_caracteres")' in open(
+        "app/static/js/admin.js", encoding="utf-8"
+    ).read()
+    assert "Las etiquetas solo pueden llevar letras y espacios." in open(
+        "app/i18n/es.json", encoding="utf-8"
+    ).read()
+    assert "function conTorreConfigurada" in app_js
+    assert "incluirTorre" not in app_js
+    assert "function asignarCampo" in app_js
+    assert "function mostrarErrorEnPagina" in app_js
+    assert "function esc" in app_js
+    assert "if (usaTorre && campo)" in app_js
+    for archivo in (
+        "app/static/js/admin.js",
+        "app/static/js/piscina.js",
+        "app/static/js/porteria.js",
+        "app/static/js/residente.js",
+    ):
+        assert "const esc =" not in open(archivo, encoding="utf-8").read(), archivo
+    base_html = open("app/templates/base.html", encoding="utf-8").read()
+    assert base_html.index("/static/app.js") < base_html.index("{% block scripts %}")
+    for plantilla in (
+        "admin.html",
+        "admin_cuentas.html",
+        "admin_historial.html",
+        "guarda.html",
+        "guarda_paquetes.html",
+        "piscina.html",
+        "residente.html",
+    ):
+        assert '{% extends "base.html" %}' in open(
+            f"app/templates/{plantilla}", encoding="utf-8"
+        ).read()
+    admin_js = open("app/static/js/admin.js", encoding="utf-8").read()
+    assert 'mostrarErrorEnPagina("configuracion-aviso"' in admin_js
+    assert "if (!toggle)" in admin_js
+    assert "configuracionEnviando" in admin_js
+    assert 'valorCampo("config-etiqueta-torre")' in admin_js
+    assert 'valorCampo("config-etiqueta-apartamento")' in admin_js
+    assert 'window.t("js.config.sin_confirmar")' in admin_js
+    for archivo in (
+        "app/static/js/guarda_ingresos.js",
+        "app/static/js/guarda_paquetes.js",
+        "app/static/js/admin.js",
+        "app/static/js/admin_historial.js",
+    ):
+        codigo = open(archivo, encoding="utf-8").read()
+        assert "conTorreConfigurada({" in codigo, archivo
+    assert "configuracionConjunto().usaTorre ? {tower" not in paquetes_js
+
+
+def test_configuracion_usa_tipo_real_de_conjunto():
+    from types import SimpleNamespace
+
+    from app.configuracion_conjunto import _conjunto_de, configuracion_ubicacion, texto_destino
+
+    with SessionLocal() as db:
+        conjunto = db.get(Conjunto, conjunto_test_id())
+        admin = db.query(User).filter(User.username == "admin1").one()
+        falso = SimpleNamespace(usa_torre=False, etiqueta_torre="Falso", conjunto=conjunto)
+        assert _conjunto_de(conjunto) is conjunto
+        assert _conjunto_de(admin) is conjunto
+        assert _conjunto_de(falso) is conjunto
+        assert configuracion_ubicacion(falso)["etiqueta_torre"] == conjunto.etiqueta_torre
+
+    assert texto_destino(None, "4", "1005") == "T4 · 1005"
+    cfg_custom = SimpleNamespace(
+        usa_torre=True, etiqueta_torre="Bloque", etiqueta_apartamento="Departamento"
+    )
+    assert texto_destino(SimpleNamespace(conjunto=cfg_custom), "4", "1005") == "Bloque 4 · 1005"
+
+    from app.models import UsuarioInvalido
+
+    assert str(UsuarioInvalido("clave_corta", "")) == ""
+
+    from app.main import _error_columna_existente
+
+    assert _error_columna_existente(SimpleNamespace(orig=Exception("duplicate column name: usa_torre")), "usa_torre")
+    assert not _error_columna_existente(SimpleNamespace(orig=Exception("database is locked")), "usa_torre")
+    assert not _error_columna_existente(SimpleNamespace(orig=Exception("table \"conjuntos\" already exists")), "usa_torre")
+    assert _error_columna_existente(SimpleNamespace(orig=Exception('column "usa_torre" of relation "conjuntos" already exists')), "usa_torre")
+
+
+def test_destino_con_etiqueta_de_varias_palabras(client):
+    _configurar(True, "Torre Principal", "Departamento")
+    rid = crear_cuenta_activa(
+        _username("destino_multipalabra"), role="residente", tower="PH", apartment="101-A"
+    )
+    login(client, "guarda1")
+    for consulta in ("Torre Principal PH 101-A", "PH 101-A"):
+        r = client.get("/api/residentes", params={"q": consulta})
+        assert r.status_code == 200, r.text
+        assert rid in {res["id"] for res in r.json()["residentes"]}
+    _configurar(True, "Torre", "Apartamento")
+    r = client.get("/api/residentes", params={"q": "Torre PH 101-A"})
+    assert r.status_code == 200, r.text
+    assert rid in {res["id"] for res in r.json()["residentes"]}
+
+    from app.utils import patron_like
+
+    assert patron_like("%") == "%!%%"
+    assert patron_like("_") == "%!_%"
+
+
+def test_busqueda_residentes_sin_torre_por_varias_palabras_y_apartamento(client):
+    _configurar(False, "Bloque", "Departamento")
+    sufijo = uuid_mod.uuid4().hex[:8]
+    apto = f"A{sufijo[:3]}"
+    ana_perez = crear_cuenta_activa(
+        _username("ana_perez"),
+        nombres="Ana",
+        apellidos=f"Pérez{sufijo}",
+        apartment=apto,
+    )
+    ana_gomez = crear_cuenta_activa(
+        _username("ana_gomez"),
+        nombres="Ana",
+        apellidos=f"Gómez{sufijo}",
+        apartment=f"B{sufijo[:3]}",
+    )
+    login(client, "guarda1")
+
+    r = client.get("/api/residentes", params={"q": f"Ana Pérez{sufijo}"})
+    assert r.status_code == 200
+    ids = {res["id"] for res in r.json()["residentes"]}
+    assert ana_perez in ids
+    assert ana_gomez not in ids
+
+    r = client.get("/api/residentes", params={"q": apto})
+    assert r.status_code == 200
+    ids = {res["id"] for res in r.json()["residentes"]}
+    assert ana_perez in ids
+
+    r = client.get("/api/residentes", params={"q": "x" * 61})
+    assert r.status_code == 400
+
+    r = client.get("/api/residentes", params={"q": "%"})
+    assert r.status_code == 200
+    ids = {res["id"] for res in r.json()["residentes"]}
+    assert ana_perez not in ids
+    assert ana_gomez not in ids
+
+
+def test_exportacion_paquetes_usa_etiquetas_y_exige_contexto(client):
+    from app.routers.web import _hoja_paquetes
+
+    _configurar(True, "Bloque", "Departamento")
+    login(client, "admin1")
+    r = client.get("/admin/exportar?paquetes=1")
+    assert r.status_code == 200
+    wb = load_workbook(io.BytesIO(r.content))
+    hoja = wb["Paquetes"]
+    assert hoja.cell(1, 5).value == "Bloque"
+    assert hoja.cell(1, 6).value == "Departamento"
+
+    wb_sin_contexto = Workbook()
+    with pytest.raises(ValueError):
+        _hoja_paquetes(wb_sin_contexto, [], {})
+    with SessionLocal() as db:
+        with pytest.raises(ValueError):
+            _hoja_paquetes(wb_sin_contexto, [], {}, db=db, conjunto_id=999_999)
+        with pytest.raises(ValueError):
+            _hoja_paquetes(wb_sin_contexto, [], {}, db=db)
+        _hoja_paquetes(wb_sin_contexto, [], {}, db=db, conjunto_id=conjunto_test_id())
+    hoja_contexto = wb_sin_contexto["Paquetes"]
+    assert hoja_contexto.cell(1, 5).value == "Bloque"
+    assert hoja_contexto.cell(1, 6).value == "Departamento"
+
+    wb_config = Workbook()
+    _hoja_paquetes(
+        wb_config,
+        [],
+        {},
+        config={"usa_torre": True, "etiqueta_torre": "Módulo", "etiqueta_apartamento": "Unidad"},
+    )
+    assert wb_config["Paquetes"].cell(1, 5).value == "Módulo"
+    assert wb_config["Paquetes"].cell(1, 6).value == "Unidad"
+
+
+def test_base_tolera_usuario_ausente(client):
+    page = client.get("/login").text
+    assert 'data-usa-torre="true"' in page
+    assert 'data-etiqueta-torre="Torre"' in page
+
+
+def test_paquete_sin_torre_con_residente_historico_se_reclama_y_confirma(client):
+    _configurar(False, "Bloque", "Departamento")
+    username = _username("res_pkg")
+    rid = crear_cuenta_activa(
+        username, role="residente", tower="B", apartment="A1"
+    )
+    login(client, "guarda1")
+    r = client.post(
+        "/api/packages",
+        json={"resident_id": rid, "description": "caja", "photo_b64": FOTO},
+    )
+    assert r.status_code == 200, r.text
+    pkg_uuid = r.json()["package"]["uuid"]
+    assert r.json()["package"]["tower"] == "B"
+    assert r.json()["package"]["apartment"] == "A1"
+
+    login(client, username)
+    r = client.get(f"/api/packages/{pkg_uuid}/pass")
+    assert r.status_code == 200, r.text
+    token = r.json()["token"]
+
+    login(client, "guarda1")
+    r = client.post(f"/api/packages/{pkg_uuid}/entregar", json={"token": token})
+    assert r.status_code == 200, r.text
+    assert r.json()["package"]["status"] == "entregado"
+
+    login(client, username)
+    r = client.post(f"/api/packages/{pkg_uuid}/confirmar")
+    assert r.status_code == 200, r.text
+    assert r.json()["package"]["status"] == "confirmado"
+
+    login(client, username)
+    r = client.post(
+        "/api/visits",
+        json={
+            "visitor_nombres": "Visita",
+            "visitor_apellidos": "Histórica",
+            "subject": "torre histórica",
+            "visitor_role": "visitante",
+            "hours": 4,
+            "visitor_celular": "300 123 4567",
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["visit"]["tower"] == "B"
+    assert r.json()["visit"]["apartment"] == "A1"
+
+    login(client, "admin1")
+    r = client.post("/api/piscina/ingreso", json={"resident_id": rid})
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        fila = db.query(PoolAccess).filter(PoolAccess.resident_id == rid).order_by(PoolAccess.id.desc()).first()
+        assert fila.tower == "B"
+        assert fila.apartment == "A1"

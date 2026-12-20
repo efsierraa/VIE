@@ -8,8 +8,10 @@ Las cuentas pertenecen a un conjunto y tienen uno de estos roles: `admin` (admin
 |---|---|---|
 | `admin` | `/admin`, `/admin/cuentas`, `/admin/historial`, `/admin/soporte`. | No requeridos. |
 | `guarda` | `/guarda` y `/guarda/paquetes`. | No requeridos. |
-| `residente` | `/residente`. | Obligatorios. |
+| `residente` | `/residente`. | Apartamento obligatorio; torre si el conjunto la usa. |
 | `piscina` | `/piscina`. | No requeridos. |
+
+La administración decide en `/admin` → **Configuración del conjunto** si el conjunto usa torre y cómo se llaman los campos de torre y apartamento. Las etiquetas cambian formularios, tablas, filtros, pases, mensajes y exportación sin reescribir datos históricos. Si la torre está desactivada, el campo desaparece de altas y edición, los residentes se guardan solo con apartamento y las cuentas históricas conservan su torre visible. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md) y su versión en inglés [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
 ## Alta de una cuenta
 
@@ -54,7 +56,7 @@ Administración → **Importar usuarios desde CSV** crea cuentas **activas** con
 - `usuario`: snake_case, de 3 a 50 caracteres, único dentro del conjunto.
 - `clave`: mínimo 8 caracteres.
 - `rol`: `residente`, `guarda`, `piscina` o `admin`.
-- `torre` y `apartamento`: obligatorios solo para residentes; vacíos para los demás roles.
+- `torre` y `apartamento`: para residentes, apartamento obligatorio y torre obligatoria solo si el conjunto usa torre; vacíos para los demás roles. Con torre desactivada, la columna `torre` debe existir pero puede ir vacía y su valor se ignora.
 - `celular`: 7 a 15 dígitos; los 10 colombianos que empiezan por 3 reciben el prefijo 57. `email` se guarda en minúsculas.
 - Si una fila falla, el resto se importa igual y al final se listan los errores con su número de línea.
 - Archivo UTF-8 (o CSV clásico de Windows); el importador espera comas. Hay un ejemplo en `/static/ejemplo_usuarios.csv` y el formato completo en el [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).

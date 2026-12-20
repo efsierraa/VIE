@@ -22,8 +22,10 @@
       </select>
     </label>
     <div class="row" id="apt-fields">
-      <label>{{ t('comun.torre') }} <input name="tower" placeholder="{{ t('cuentas.torre_placeholder') }}"></label>
-      <label>{{ t('comun.apartamento') }} <input name="apartment" placeholder="{{ t('cuentas.apartamento_placeholder') }}"></label>
+      {% if cfg.usa_torre %}
+      <label>{{ cfg.etiqueta_torre }} <input name="tower" maxlength="10" placeholder="{{ t('cuentas.torre_placeholder') }}"></label>
+      {% endif %}
+      <label>{{ cfg.etiqueta_apartamento }} <input name="apartment" maxlength="10" placeholder="{{ t('cuentas.apartamento_placeholder') }}"></label>
     </div>
     <div class="row">
       <label>{{ t('comun.celular_whatsapp') }} <input name="celular" inputmode="tel" placeholder="{{ t('cuentas.celular_placeholder') }}"></label>
@@ -38,7 +40,7 @@
 
 <details class="card">
   <summary>{{ t('cuentas.importar_summary') }}</summary>
-  <p class="hint">{{ t('cuentas.importar_ayuda')|html_catalogo }}</p>
+  <p class="hint">{% if cfg.usa_torre %}{{ t('cuentas.importar_ayuda_con_torre', torre=(cfg.etiqueta_torre|lower), apartamento=(cfg.etiqueta_apartamento|lower))|html_catalogo }}{% else %}{{ t('cuentas.importar_ayuda_sin_torre', apartamento=(cfg.etiqueta_apartamento|lower))|html_catalogo }}{% endif %}</p>
   <form id="csv-form" class="form inline">
     <input type="file" id="csv-file" accept=".csv,text/csv" required>
     <button type="submit">{{ t('cuentas.importar') }}</button>
@@ -77,11 +79,12 @@
   </form>
   {% set conjunto_codigo = user.conjunto.code if user.conjunto else t('cuentas.sin_conjunto_codigo') %}
   {% set cuentas_texto = t('cuentas.cuenta_singular') if total == 1 else t('cuentas.cuenta_plural') %}
-  <p class="hint">{{ t('cuentas.resumen_conjunto', codigo=(conjunto_codigo|e), total=total, cuentas=(cuentas_texto|e), filtrado=((t('cuentas.filtrado')|e) if (f_q or f_rol or f_estado) else ''), pagina=pager_u.pagina)|html_catalogo }}</p>
+  {% set destino_ayuda = t('cuentas.resumen_destino_con_torre', torre=(cfg.etiqueta_torre|lower), apartamento=(cfg.etiqueta_apartamento|lower)) if cfg.usa_torre else t('cuentas.resumen_destino_sin_torre', apartamento=(cfg.etiqueta_apartamento|lower)) %}
+  <p class="hint">{{ t('cuentas.resumen_conjunto_ubicacion', codigo=(conjunto_codigo|e), total=total, cuentas=(cuentas_texto|e), filtrado=((t('cuentas.filtrado')|e) if (f_q or f_rol or f_estado) else ''), pagina=pager_u.pagina, destino=(destino_ayuda|e))|html_catalogo }}</p>
   <div class="table-wrap">
   {% if users %}
   <table class="tabla-cuentas">
-    <thead><tr><th>{{ t('comun.usuario') }}</th><th>{{ t('comun.nombre') }}</th><th>{{ t('comun.rol') }}</th><th>{{ t('cuentas.torre_apto') }}</th><th>{{ t('cuentas.contacto') }}</th><th>{{ t('comun.estado') }}</th><th></th></tr></thead>
+    <thead><tr><th>{{ t('comun.usuario') }}</th><th>{{ t('comun.nombre') }}</th><th>{{ t('comun.rol') }}</th><th>{% if cfg.usa_torre or users|map(attribute="tower")|select|list %}{{ cfg.etiqueta_torre }} · {% endif %}{{ cfg.etiqueta_apartamento }}</th><th>{{ t('cuentas.contacto') }}</th><th>{{ t('comun.estado') }}</th><th></th></tr></thead>
     <tbody>
     {% for u in users %}
     {% set inv = invitaciones.get(u.id) %}
@@ -90,7 +93,7 @@
       <td>{{ u.username }}</td>
       <td>{{ u.nombre_completo }}</td>
       <td><span class="chip role-{{ u.role }}">{{ u.role }}</span></td>
-      <td>{% if u.tower %}T{{ u.tower }} · {{ u.apartment }}{% else %}—{% endif %}</td>
+      <td>{{ texto_destino(user, u.tower, u.apartment, mostrar_torre=True) or "—" }}</td>
       <td class="contacto">
         <div>{{ u.celular or "—" }}</div>
         {% if u.email %}<div class="contacto-email">{{ u.email }}</div>{% endif %}
@@ -154,10 +157,12 @@
       <label>{{ t('cuentas.correo_opcional') }} <input id="edit-c-email" type="email" maxlength="120" autocomplete="email" placeholder="{{ t('cuentas.correo_placeholder') }}"></label>
     </div>
     <div class="row">
-      <label>{{ t('comun.torre') }} <input id="edit-c-torre" maxlength="10"></label>
-      <label>{{ t('comun.apartamento') }} <input id="edit-c-apto" maxlength="10"></label>
+      {% if cfg.usa_torre %}
+      <label>{{ cfg.etiqueta_torre }} <input id="edit-c-torre" maxlength="10" placeholder="{{ t('cuentas.torre_placeholder') }}"></label>
+      {% endif %}
+      <label>{{ cfg.etiqueta_apartamento }} <input id="edit-c-apto" maxlength="10" placeholder="{{ t('cuentas.apartamento_placeholder') }}"></label>
     </div>
-    <p class="hint">{{ t('cuentas.ayuda_editar') }}</p>
+    <p class="hint">{% if cfg.usa_torre %}{{ t('cuentas.ayuda_editar_con_torre', torre=(cfg.etiqueta_torre|lower), apartamento=(cfg.etiqueta_apartamento|lower)) }}{% else %}{{ t('cuentas.ayuda_editar_sin_torre', apartamento=(cfg.etiqueta_apartamento|lower)) }}{% endif %}</p>
     <button type="submit">{{ t('comun.guardar_cambios') }}</button>
   </form>
 </section>

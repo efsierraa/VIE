@@ -46,9 +46,9 @@ suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea 
 |---|---|
 | **Guarda · Ingresos** | Escanear entrada y salida, registrar ingresos manuales, consultar ingresos del día y visitas activas, y editar sus propios ingresos mientras sigan pendientes o dentro, durante 1 hora |
 | **Guarda · Paquetes** | Registrar paquetes con foto, escanear guías y entregar con QR, código o documento (cédula de ciudadanía, cédula de extranjería o pasaporte); pendientes y entregados del día |
-| **Admin · Inicio** | Métricas del día y los interruptores de correo y WhatsApp del conjunto |
+| **Admin · Inicio** | Métricas del día, la configuración de torre y etiquetas del conjunto, y los interruptores de correo y WhatsApp |
 | **Admin · Cuentas** | Crear cuentas con invitación por correo/WhatsApp o por CSV, reenviar invitaciones, asignar claves y activar o desactivar |
-| **Admin · Historial** | Filtrar ingresos, paquetes y piscina por tipo, fecha, estado, texto o torre; exportar a Excel; asignar paquetes incluso después de entregados; controlar ediciones (qué cambió, quién y cuándo); y reemitir el QR de visitas `pendiente` o `dentro` y de paquetes `en_porteria`, con envío por WhatsApp y descarga desde una sola tarjeta |
+| **Admin · Historial** | Filtrar ingresos, paquetes y piscina por tipo, fecha, estado, texto o destino; exportar a Excel; asignar paquetes incluso después de entregados; controlar ediciones (qué cambió, quién y cuándo); y reemitir el QR de visitas `pendiente` o `dentro` y de paquetes `en_porteria`, con envío por WhatsApp y descarga desde una sola tarjeta |
 | **Piscina** | Registrar entradas y salidas de adultos, niños e invitados |
 | **Soporte** | Enviar reportes con adjuntos que se convierten en issues de GitHub |
 
@@ -468,7 +468,7 @@ flowchart TD
 |---|---|
 | **Organización** | Quien opera VIE. Puede ser una empresa de seguridad, una inmobiliaria o la administración de un conjunto; agrupa uno o varios conjuntos. |
 | **Conjunto** | El sitio administrado en VIE y su frontera de datos: agrupa sus torres o edificios y su portería. Cada conjunto tiene su propio código de acceso. |
-| **Torre / Edificio** | La etiqueta interna de una torre dentro del conjunto, guardada en el campo `tower`. No es el sitio ni una frontera de datos. |
+| **Torre / Bloque / Edificio** | El nombre visible del campo `tower` dentro del conjunto. Cada conjunto decide si usa torre y cómo se llama; se guarda en `conjuntos.usa_torre`, `etiqueta_torre` y `etiqueta_apartamento`. No es el sitio ni una frontera de datos. |
 | **Portería** | La operación de acceso de un conjunto: el guarda valida ingresos, entrega paquetes y atiende residentes. Cada conjunto tiene la suya y sus propias cuentas. |
 | **Empresa de seguridad** | Un tipo de organización: la que aporta el personal de vigilancia. No es una entidad ni un rol del modelo; las cuentas de guarda pertenecen al conjunto, no a la empresa. |
 | **Instalación** | El despliegue de VIE que corre en un servidor y sirve a una o varias organizaciones. Los interruptores maestros «para toda la plataforma» aplican a la instalación completa. |
@@ -488,8 +488,25 @@ una entidad ni un rol; es solo un ejemplo de quién puede operar una organizaci�
 - **Superadministración**: código reservado `plataforma`. Crea organizaciones, conjuntos y
   administradores, y no ve visitas, paquetes, residentes ni piscina.
 - **Varias organizaciones**: una instalación sirve a varias organizaciones —una empresa de
-  seguridad, una inmobiliaria o una administración— y el superadministrador las crea y
-  renombra desde `/plataforma`; cada una conserva sus conjuntos y sus datos.
+   seguridad, una inmobiliaria o una administración— y el superadministrador las crea y
+   renombra desde `/plataforma`; cada una conserva sus conjuntos y sus datos.
+
+### Configuración de torre y etiquetas
+
+La administración del conjunto configura en **Administración → Configuración del conjunto**
+(`/admin`) si el conjunto usa torre y cómo se llaman los campos de torre y apartamento
+(por ejemplo **Bloque** y **Departamento**). La etiqueta se usa en formularios, tablas,
+filtros, pases, alertas, mensajes y exportación; no modifica los valores ya guardados.
+
+Cuando el conjunto no usa torre, el campo desaparece de formularios, filtros y
+validaciones, y un residente se guarda solo con apartamento. Los registros existentes
+conservan su torre y las vistas la siguen mostrando cuando existe. La importación CSV
+mantiene su estructura: la columna `torre` debe existir pero puede ir vacía (su valor se
+ignora). Torre y apartamento son cadenas y aceptan valores alfanuméricos como `B`, `A1`,
+`PH` o `101-A`.
+
+Detalle, migración y valores por defecto en
+[docs/configuracion-conjunto.md](docs/configuracion-conjunto.md).
 
 El primer superadministrador se crea por consola; todo lo demás se hace desde `/plataforma`:
 
@@ -731,8 +748,8 @@ La primera fila debe ser exactamente el encabezado, en este orden:
 | `usuario` | Sí | snake_case: minúsculas y dígitos, palabras separadas por un guion bajo (`laura_restrepo`); 3 a 50; no puede repetirse dentro del conjunto |
 | `clave` | Sí | Mínimo 8 caracteres. El usuario puede cambiarla después en "Mi clave" |
 | `rol` | Sí | `residente`, `guarda`, `piscina` o `admin` |
-| `torre` | Solo residentes | Número o letra de la torre (vacía para guarda, piscina y admin) |
-| `apartamento` | Solo residentes | Ej: `502` (vacío para guarda, piscina y admin) |
+| `torre` | Solo residentes | Cadena alfanumérica de la torre, por ejemplo `B`, `A1` o `PH` (vacía para guarda, piscina y admin). Si el conjunto no usa torre, la columna debe existir pero su valor se ignora |
+| `apartamento` | Solo residentes | Cadena alfanumérica, por ejemplo `502`, `A1` o `101-A` (vacío para guarda, piscina y admin) |
 | `celular` | No | WhatsApp de los avisos de paquetes: 7 a 15 dígitos; los 10 colombianos que empiezan por 3 reciben el prefijo 57 |
 | `email` | No | Correo de los avisos de paquetes. Solo si antes viene `celular`. Se guarda en minúsculas |
 
@@ -768,7 +785,10 @@ Pedro,Gómez,pgomez,clave456,guarda,,,,
 - Un correo inválido rechaza solo esa fila; el resto del archivo se importa igual.
 - El CSV crea cuentas activas con la clave indicada. Para cuentas nuevas una a una, usa
   **Crear cuenta** en `/admin/cuentas`: quedan pendientes hasta aceptar su invitación.
-- Un residente sin torre y apartamento se rechaza; guarda, piscina y admin las dejan vacías.
+- Un residente requiere apartamento; si el conjunto usa torre, también la torre. Guarda,
+  piscina y admin dejan esos campos vacíos. Si el conjunto desactivó torre, la columna
+  `torre` debe existir pero puede ir vacía (su valor se ignora; ver
+  [docs/configuracion-conjunto.md](docs/configuracion-conjunto.md)).
 - Si una fila falla (usuario repetido, rol inválido, clave corta, correo inválido...), el
   resto se importa igual y al final se listan los errores con su número de línea.
 

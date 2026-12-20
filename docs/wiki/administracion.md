@@ -19,8 +19,15 @@ En el uso diario digitas el código actual (o un respaldo). Hay 5 intentos cada 
 
 - **Avisos e invitaciones por correo**: encendido por defecto cuando el maestro y SMTP están configurados.
 - **Recordatorios por WhatsApp (Twilio)**: apagado por defecto.
+- **Configuración del conjunto:** define si el conjunto usa torre y cómo se llaman los campos de torre y apartamento; ver la sección siguiente.
 
 Los interruptores se deshabilitan si falta la configuración o el maestro global de la plataforma está apagado. Cada cambio queda en el control de ediciones.
+
+## Configuración de torre y etiquetas
+
+En `/admin` → **Configuración del conjunto** la administración decide si el conjunto usa torre y cómo se llaman los campos de torre y apartamento (por ejemplo **Bloque** y **Departamento**; máximo 40 caracteres, solo letras y espacios). El cambio se aplica a formularios, tablas, filtros, pases, alertas, mensajes y exportación, y queda en el control de ediciones. No cambia los valores guardados de registros históricos.
+
+Si el conjunto no usa torre, el campo desaparece de formularios, filtros y validaciones; un residente se guarda solo con apartamento. Los registros existentes conservan su torre y las vistas la siguen mostrando cuando existe. La importación CSV mantiene las columnas `torre` y `apartamento`: con torre desactivada, `torre` debe existir pero puede ir vacía. La guía completa está en [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md) y su versión en inglés en [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
 
 ## Cuentas
 
@@ -36,7 +43,7 @@ Detalle en [Cuentas](cuentas).
 
 ## Historial y supervisión
 
-En `/admin/historial` puedes filtrar **Ingresos**, **Paquetes** y **Piscina** por tipo, fecha, estado, texto o torre, y exportar las filas filtradas a Excel con **Exportar a Excel**.
+- En `/admin/historial` puedes filtrar **Ingresos**, **Paquetes** y **Piscina** por tipo, fecha, estado, texto o torre (cuando el conjunto usa torre), y exportar las filas filtradas a Excel con **Exportar a Excel**. La exportación conserva la torre histórica de cada registro cuando existe.
 
 - **Reemitir pases:** para visitas en estado `pendiente` o `dentro` y paquetes en `en_porteria`, la tarjeta permite reemitir el QR o código, enviarlo por WhatsApp y descargarlo.
 - **Asignar paquetes:** puedes asignar un paquete a un residente incluso después de entregado. Los paquetes de no registrados aparecen como alerta hasta que se asignan.

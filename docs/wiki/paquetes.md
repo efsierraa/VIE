@@ -85,4 +85,6 @@ Al reclamar un paquete de no registrado, la persona presenta su QR y su document
 - Administración ve los **entregados sin confirmar** en el dashboard y en `/admin/historial?tipo=paquetes&estado=entregado`, con «hace N días sin confirmar (auto a 30)», y exporta ese filtro a Excel.
 - Las fotos de paquetes entregados se borran 30 días después de la entrega; las de paquetes pendientes se conservan hasta entregarse. Los registros `entregado`, `confirmado` o `cancelado` se purgan a los 12 meses.
 
+Los formularios, búsquedas, pases y exportación usan las etiquetas configuradas para torre y apartamento. Si el conjunto no usa torre, los formularios de paquetes ocultan el campo de torre y el destino se captura solo con apartamento; los paquetes históricos conservan y muestran su torre cuando existe. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+
 Detalles técnicos: [`docs/paquetes-confirmacion.md`](https://github.com/efsierraa/VIE/blob/main/docs/paquetes-confirmacion.md), [`docs/entrega-qr.md`](https://github.com/efsierraa/VIE/blob/main/docs/entrega-qr.md) y [`docs/documentos-identidad.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad.md).

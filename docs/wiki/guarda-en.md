@@ -33,3 +33,7 @@ The full flow, states, and delivery methods are in [Packages](paquetes-en). Docu
 - **My profile** (`/cuenta`) contains your details, contacts, password change, and two-step verification (optional for guards).
 - Only administration chooses the format of generated codes; the guard always sees the effective format and can scan either one.
 - To report an app error, use [Support](soporte-en). If the app fails, the fallback procedure is to record it by hand or call again and write it down.
+
+## Tower and label configuration
+
+Gate forms and tables use the tower and apartment labels configured by administration. If the building does not use towers, the tower field does not appear in forms or filters; historical records that keep a tower still show it in tables, passes, and results. When typing a destination or searching for a resident, use the configured label. See [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).

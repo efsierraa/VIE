@@ -142,10 +142,13 @@
       {{ t('paquetes.tercero_check') }}
     </label>
     <div id="pkg-bloque-residente">
+      {% set ejemplo_destino = (cfg.etiqueta_torre ~ " 4 1005") if cfg.usa_torre else "101" %}
+      {% set torre_lower = cfg.etiqueta_torre|lower %}
+      {% set apartamento_lower = cfg.etiqueta_apartamento|lower %}
       <label>{{ t('paquetes.residente') }}
-        <input id="pkg-residente" placeholder="{{ t('paquetes.residente_placeholder') }}" autocomplete="off">
+        <input id="pkg-residente" placeholder="{{ t('paquetes.residente_placeholder_destino', destino=ejemplo_destino) }}" autocomplete="off">
       </label>
-      <p class="hint">{{ t('paquetes.residente_ayuda') }}</p>
+      <p class="hint">{% if cfg.usa_torre %}{{ t('paquetes.residente_ayuda_con_torre', torre=torre_lower, apartamento=apartamento_lower) }}{% else %}{{ t('paquetes.residente_ayuda_sin_torre', apartamento=apartamento_lower) }}{% endif %}</p>
       <div id="pkg-resultados" class="pkg-resultados"></div>
       <input type="hidden" id="pkg-resident-id">
     </div>
@@ -163,10 +166,12 @@
       </label>
       <p class="hint">{{ t('paquetes.celular_destinatario_ayuda') }}</p>
       <div class="row">
-        <label>{{ t('comun.torre') }} <input id="pkg-tercero-torre" maxlength="10" placeholder="{{ t('paquetes.torre_placeholder') }}" disabled></label>
-        <label>{{ t('comun.apartamento') }} <input id="pkg-tercero-apto" maxlength="10" placeholder="{{ t('paquetes.apto_placeholder') }}" disabled></label>
+        {% if cfg.usa_torre %}
+        <label>{{ cfg.etiqueta_torre }} <input id="pkg-tercero-torre" maxlength="10" placeholder="{{ t('paquetes.torre_placeholder') }}" disabled></label>
+        {% endif %}
+        <label>{{ cfg.etiqueta_apartamento }} <input id="pkg-tercero-apto" maxlength="10" placeholder="{{ t('paquetes.apto_placeholder') }}" disabled></label>
       </div>
-      <p class="hint">{{ t('paquetes.torre_apto_ayuda') }}</p>
+      <p class="hint">{% if cfg.usa_torre %}{{ t('paquetes.destino_ayuda_con_torre', torre=torre_lower, apartamento=apartamento_lower) }}{% else %}{{ t('paquetes.destino_ayuda_sin_torre', apartamento=apartamento_lower) }}{% endif %}</p>
     </div>
     <label>{{ t('paquetes.descripcion_opcional') }}
       <input id="pkg-desc" maxlength="200" placeholder="{{ t('paquetes.descripcion_placeholder') }}">
@@ -187,15 +192,17 @@
 </section>
 
 <section class="card">
+  {% set campos_ayuda = t('ubicacion.campos_con_torre', torre=torre_lower, apartamento=apartamento_lower) if cfg.usa_torre else apartamento_lower %}
+  {% set ejemplo_busqueda = (cfg.etiqueta_torre ~ " 4 1005") if cfg.usa_torre else "101 o 101-A" %}
   <h2>{{ t('paquetes.entregar_paquete') }}</h2>
-  <p class="hint">{{ t('paquetes.entregar_ayuda') }}</p>
+  <p class="hint">{{ t('paquetes.entregar_ayuda_campos', campos=campos_ayuda) }}</p>
 
   <h3>{{ t('paquetes.no_registrado_titulo') }}</h3>
-  <p class="hint" id="tercero-ayuda">{{ t('paquetes.tercero_ayuda') }}</p>
+  <p class="hint" id="tercero-ayuda">{{ t('paquetes.tercero_ayuda_destino', destino=ejemplo_busqueda) }}</p>
   <form id="tercero-form" class="form tercero-busqueda">
     <label for="tercero-q">{{ t('paquetes.buscar_tercero_label') }}</label>
     <div class="tercero-busqueda-fila">
-      <input id="tercero-q" type="search" name="q" maxlength="80" placeholder="{{ t('paquetes.buscar_tercero_placeholder') }}" autocomplete="off" inputmode="search" aria-describedby="tercero-ayuda">
+      <input id="tercero-q" type="search" name="q" maxlength="80" placeholder="{{ t('paquetes.buscar_tercero_placeholder_destino', destino=ejemplo_destino) }}" autocomplete="off" inputmode="search" aria-describedby="tercero-ayuda">
       <button type="submit">{{ t('comun.buscar') }}</button>
     </div>
   </form>
@@ -260,8 +267,10 @@
       <label>{{ t('comun.apellidos') }} <input id="edit-p-apellidos" required maxlength="80"></label>
     </div>
     <div class="row">
-      <label>{{ t('comun.torre') }} <input id="edit-p-torre" required maxlength="10"></label>
-      <label>{{ t('comun.apartamento') }} <input id="edit-p-apto" required maxlength="10"></label>
+      {% if cfg.usa_torre %}
+      <label>{{ cfg.etiqueta_torre }} <input id="edit-p-torre" required maxlength="10"></label>
+      {% endif %}
+      <label>{{ cfg.etiqueta_apartamento }} <input id="edit-p-apto" required maxlength="10"></label>
     </div>
     <label>{{ t('paquetes.numero_guia_opcional') }} <input id="edit-p-guia" maxlength="40"></label>
     <label>{{ t('paquetes.descripcion_opcional') }} <input id="edit-p-desc" maxlength="200"></label>

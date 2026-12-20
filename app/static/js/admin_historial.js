@@ -34,7 +34,7 @@ function llenarVisita(btn) {
   rol.value = btn.dataset.rol || "visitante";
   rolOtro.value = btn.dataset.rolOtro || "";
   sincronizarRolVisitante(rol, document.getElementById("edit-v-rol-otro-campo"));
-  document.getElementById("edit-v-torre").value = btn.dataset.torre || "";
+  asignarCampo("edit-v-torre", btn.dataset.torre || "");
   document.getElementById("edit-v-apto").value = btn.dataset.apto || "";
   const card = document.getElementById("edit-visita-card");
   card.classList.remove("hidden");
@@ -45,7 +45,7 @@ function llenarPaquete(btn) {
   form.dataset.uuid = btn.dataset.editarPaquete;
   document.getElementById("edit-p-nombres").value = btn.dataset.nombres || "";
   document.getElementById("edit-p-apellidos").value = btn.dataset.apellidos || "";
-  document.getElementById("edit-p-torre").value = btn.dataset.torre || "";
+  asignarCampo("edit-p-torre", btn.dataset.torre || "");
   document.getElementById("edit-p-apto").value = btn.dataset.apto || "";
   document.getElementById("edit-p-desc").value = btn.dataset.desc || "";
   document.getElementById("edit-p-guia").value = btn.dataset.guia || "";
@@ -72,7 +72,7 @@ if (editVForm) {
       alert(window.t("js.comun.error_leer_id"));
       return;
     }
-    const r = await fetch("/api/visits/" + editVForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
+    const datos = conTorreConfigurada({
       visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
       visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
       subject: document.getElementById("edit-v-asunto").value,
@@ -82,10 +82,17 @@ if (editVForm) {
       visitor_celular: document.getElementById("edit-v-cel").value,
       visitor_role: document.getElementById("edit-v-rol").value,
       visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
-      tower: document.getElementById("edit-v-torre").value,
       apartment: document.getElementById("edit-v-apto").value,
-    })});
-    const j = await r.json();
+    }, "edit-v-torre");
+    let r;
+    try {
+      r = await fetch("/api/visits/" + editVForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(datos)});
+    } catch (error) {
+      console.error("editar visita:", error);
+      alert(window.t("js.historial.error_editar_visita") + " " + AVISO_SIN_CONEXION);
+      return;
+    }
+    const j = await leerJson(r);
     if (r.ok && j.ok) location.reload();
     else alert(j.detail || window.t("js.historial.error_editar_visita"));
   });
@@ -96,16 +103,23 @@ if (editPForm) {
     e.preventDefault();
     const celular = document.getElementById("edit-p-cel").value.trim();
     if (!celular) { alert(window.t("js.historial.celular_obligatorio")); return; }
-    const r = await fetch("/api/packages/" + editPForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
+    const datos = conTorreConfigurada({
       nombres: document.getElementById("edit-p-nombres").value.trim(),
       apellidos: document.getElementById("edit-p-apellidos").value.trim(),
-      tower: document.getElementById("edit-p-torre").value,
       apartment: document.getElementById("edit-p-apto").value,
       numero_guia: document.getElementById("edit-p-guia").value,
       description: document.getElementById("edit-p-desc").value,
       celular,
-    })});
-    const j = await r.json();
+    }, "edit-p-torre");
+    let r;
+    try {
+      r = await fetch("/api/packages/" + editPForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(datos)});
+    } catch (error) {
+      console.error("editar paquete:", error);
+      alert(window.t("js.historial.error_editar_paquete") + " " + AVISO_SIN_CONEXION);
+      return;
+    }
+    const j = await leerJson(r);
     if (r.ok && j.ok) location.reload();
     else alert(j.detail || window.t("js.historial.error_editar_paquete"));
   });
@@ -236,7 +250,8 @@ if (paseHistorialCard) {
       const destinatario = p.tercero ? (p.nombre_tercero || "").trim() : "";
       let texto = window.t("js.historial.paquete_texto_titulo");
       if (destinatario && destinatario !== "—") texto += window.t("js.historial.paquete_texto_destinatario") + destinatario + "\n";
-      if (p.tower && p.apartment) texto += "T" + p.tower + " · " + p.apartment + "\n";
+      const destino = textoDestino(p.tower, p.apartment, {conEtiquetas: true});
+      if (destino) texto += destino + "\n";
       if (codigo) texto += window.t("js.historial.paquete_texto_codigo") + codigo + "\n";
       texto += p.tercero
         ? window.t("js.historial.pase_tercero_texto")

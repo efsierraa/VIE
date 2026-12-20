@@ -362,7 +362,7 @@ if (editCard && editForm) {
     rol.value = btn.dataset.rol || "visitante";
     rolOtro.value = btn.dataset.rolOtro || "";
     sincronizarRolVisitante(rol, document.getElementById("edit-v-rol-otro-campo"));
-    document.getElementById("edit-v-torre").value = btn.dataset.torre || "";
+    asignarCampo("edit-v-torre", btn.dataset.torre || "");
     document.getElementById("edit-v-apto").value = btn.dataset.apto || "";
     editCard.classList.remove("hidden");
     editCard.scrollIntoView({behavior: "smooth"});
@@ -384,7 +384,7 @@ if (editCard && editForm) {
     let r;
     let j;
     try {
-      r = await fetch("/api/visits/" + editForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
+      const datos = conTorreConfigurada({
         visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
         visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
         subject: document.getElementById("edit-v-asunto").value,
@@ -394,9 +394,9 @@ if (editCard && editForm) {
         visitor_celular: document.getElementById("edit-v-cel").value,
         visitor_role: document.getElementById("edit-v-rol").value,
         visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
-        tower: document.getElementById("edit-v-torre").value,
         apartment: document.getElementById("edit-v-apto").value,
-      })});
+      }, "edit-v-torre");
+      r = await fetch("/api/visits/" + editForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(datos)});
       j = await leerJson(r);
     } catch (error) {
       console.error("editar visita:", error);
