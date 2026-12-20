@@ -4,10 +4,11 @@ Capturas y medidas del selector segmentado de `app/templates/base.html` en Chrom
 159.0.8154.113 headless sobre `GET /login` local (Python 3.15, FastAPI/uvicorn, SQLite).
 Las capturas y `medidas.json` se generaron con Chrome DevTools Protocol; `medidas.json`
 conserva las medidas completas, con metadatos de fecha, commit (`32d1c18`), rama,
-navegador, herramienta y página, y claves en minúsculas con guion bajo. Las ventanas se
-agrupan por resolución e idioma (`ventanas.<resolucion>.<idioma>`); el hover del botón
-inactivo se anida en `ventanas.390x844.es.hover_inactivo`, el escenario sin JavaScript en
-`escenario_sin_js.botones` y el recorrido de foco en `foco_teclado`. El hover se midió una
+navegador, herramienta y página. Las claves están en inglés en minúsculas con guion bajo
+(los identificadores HTML y CSS conservan su nombre técnico). Las ventanas se agrupan por
+resolución e idioma (`windows.<resolucion>.<language>`); el hover del botón inactivo se
+anida en `windows.390x844.es.inactive_hover`, el escenario sin JavaScript en
+`no_js_scenario.buttons` y el recorrido de foco en `keyboard_focus`. El hover se midió una
 sola vez en 390×844 en español como muestra representativa: sus colores no dependen del
 ancho de ventana ni del idioma.
 
@@ -65,8 +66,8 @@ estado pulsado.
   `aria-label="Español (Latinoamérica)"` y `aria-current="true"`, `outline: 2px solid
   rgb(27, 94, 32)` con `outline-offset: 1px`,
   anillo interior blanco de 2 px, halo exterior blanco de 1 px y 65,9×44 px. El recorrido
-  de `medidas.json` omite el nodo `BODY` (foco fuera del documento), registra tipo, `name`
-  e `id` de cada control y no duplica la última entrada.
+  de `medidas.json` omite el nodo `BODY` (foco fuera del documento), registra `type`,
+  `name` e `id` de cada control y no duplica la última entrada.
 - Con el puntero sobre `EN` inactivo, el fondo calculado es `rgb(232, 245, 233)` y el
   texto `rgb(27, 94, 32)`: la regla de hover del selector gana a `button:hover`.
 - Los dos pesos de fuente son 600; el estado activo no cambia de peso ni de ancho al
