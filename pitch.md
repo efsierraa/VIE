@@ -32,7 +32,7 @@ El resultado: riesgo de seguridad real, trabajo pesado e injusto para el guarda,
 
 1. El **guarda** registra el paquete con foto y, si existe, el número de guía escaneado o digitado. Lo asigna a un residente o lo registra para alguien **no registrado** con su celular, torre y apartamento.
 2. El residente recibe el aviso en su app —y por correo o WhatsApp si el conjunto lo tiene configurado— con foto, descripción, código corto y **QR para reclamar**.
-3. En portería, el residente muestra su QR. El guarda **ve la foto**, escanea y marca la entrega. Si la entrega se hizo con el **QR firmado de un residente registrado**, queda como **entrega segura**: ante una disputa exonera al celador. El código corto, la búsqueda por nombre y cédula y el QR de un no registrado son alternativas válidas, pero no exoneran igual, y la app pide al guarda una confirmación explícita antes de usarlas.
+3. En portería, el residente muestra su QR. El guarda **ve la foto**, escanea y marca la entrega. Si la entrega se hizo con el **QR firmado de un residente registrado**, queda como **entrega segura**: ante una disputa exonera al celador. El código corto, la búsqueda por código, nombre, destino, guía, celular o descripción y la cédula y el QR de un no registrado son alternativas válidas, pero no exoneran igual, y la app pide al guarda una confirmación explícita antes de usarlas.
 4. El residente **confirma la recepción** o marca «No lo recibí»; en ese caso el paquete queda en disputa para administración. Si no confirma en 30 días, se autoconfirma.
 
 ### Piscina

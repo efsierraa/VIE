@@ -50,7 +50,7 @@ function datosDocumentoVisita(doc) {
 // Fecha y hora local de un instante UTC que llega como ISO sin zona.
 function formatearFechaHora(iso) {
   if (!iso) return "";
-  const texto = String(iso);
+  const texto = String(iso).trim().replace(" ", "T");
   const fecha = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(texto) ? texto : texto + "Z");
   if (Number.isNaN(fecha.getTime())) return "";
   try {
@@ -63,7 +63,7 @@ function formatearFechaHora(iso) {
       timeZone: "America/Bogota",
     }).format(fecha);
   } catch (err) {
-    return fecha.toLocaleString();
+    return fecha.toISOString().slice(0, 16).replace("T", " ");
   }
 }
 

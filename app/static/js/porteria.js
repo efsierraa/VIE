@@ -1656,14 +1656,14 @@ async function ejecutarCodigoPorteria(raw) {
     return ESTADOS_TERMINALES.has(r.status) ? "terminal" : "reintentar";
   }
   if (j.tipo === "paquete") {
-    if (!j.package) {
+    if (!j.package || !j.package.uuid) {
       show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
       return "terminal";
     }
     if (j.package.tercero) {
       renderTercero(j.package, resultBody, tokenFirmado);  // reclamo con cédula: la foto ayuda a cotejar
     } else {
-      if (!j.residente) {
+      if (!j.residente || !j.residente.nombre || !j.residente.tower || !j.residente.apartment) {
         show('<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>');
         return "terminal";
       }
@@ -1904,10 +1904,11 @@ function htmlCodigoPaquete(p, nota) {
 }
 
 function renderPaquete(j, box, token) {
+  if (!box) return false;
   const p = j.package || {};
   if (!p.uuid) {
     box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
-    return;
+    return false;
   }
   const foto = htmlFotoPaquete(p);
   const codigo = htmlCodigoPaquete(p);
@@ -1925,9 +1926,10 @@ function renderPaquete(j, box, token) {
     p.uuid,
     box,
     "Paquete entregado. El residente debe confirmar en su app.",
-    "¿Confirmas que entregaste el paquete a " + residente.nombre + " (Torre " + residente.tower + " · " + residente.apartment + ")?",
+    "¿Confirmas que entregaste el paquete a " + (residente.nombre || "—") + " (Torre " + (residente.tower || "?") + " · " + (residente.apartment || "?") + ")?",
     token
   );
+  return true;
 }
 
 function etiquetaTipoDocumento(tipo) {
@@ -1952,10 +1954,11 @@ function textoMetodoDocumento(metodo) {
 }
 
 function renderTercero(p, box, token) {
+  if (!box) return false;
   if (window.Identificacion) Identificacion.destruir(box);
   if (!p || !p.uuid) {
     box.innerHTML = '<p class="alert error">' + esc(MSG_RESPUESTA_INVALIDA) + '</p>';
-    return;
+    return false;
   }
   const quien = p.tercero_nombres
     ? 'Nombres: ' + esc(p.tercero_nombres) + ' · <strong>Apellidos: ' + esc(p.tercero_apellidos) + '</strong>'
@@ -1966,7 +1969,6 @@ function renderTercero(p, box, token) {
     ? '<br>Torre ' + esc(p.tower || "?") + ' · Apartamento ' + esc(p.apartment || "?")
     : '';
   const meta = [];
-  if (p.numero_guia) meta.push('Guía: ' + esc(p.numero_guia));
   if (p.tercero_celular) meta.push('Celular: ' + esc(p.tercero_celular));
   const recibido = formatearFechaHora(p.created_at);
   if (recibido) meta.push('Recibido: ' + esc(recibido));
@@ -1982,7 +1984,7 @@ function renderTercero(p, box, token) {
     '<button id="btn-entregar" type="button">Marcar entregado</button>';
   const contenedorId = box.querySelector("[data-id-tercero]");
   const botonEntregar = box.querySelector("#btn-entregar");
-  if (!contenedorId || !botonEntregar) return;
+  if (!contenedorId || !botonEntregar) return false;
   if (window.Identificacion) {
     Identificacion.montar(contenedorId, {
       campos: {
@@ -2075,6 +2077,7 @@ function renderTercero(p, box, token) {
       "Paquete entregado. Documento registrado como evidencia."
     );
   });
+  return true;
 }
 
 function enlazarEntregar(uuid, box, mensajeOk, confirmMsg, token) {

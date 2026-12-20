@@ -15,7 +15,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image
 from pydantic import BaseModel, Field
-from sqlalchemy import case, func, literal, or_
+from sqlalchemy import and_, case, func, literal, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
@@ -2817,30 +2817,33 @@ def buscar_paquetes_terceros(
     if len(q) > MAX_LARGO_BUSQUEDA_PAQUETES:
         raise HTTPException(400, "La búsqueda es demasiado larga")
     if q:
+        destino_texto = func.upper(
+            literal("T")
+            + func.coalesce(Package.tower, "")
+            + literal(" ")
+            + func.coalesce(Package.apartment, "")
+        )
+        campos = (
+            Package.short_code,
+            Package.numero_guia,
+            Package.nombre_tercero,
+            Package.tercero_nombres,
+            Package.tercero_apellidos,
+            Package.tercero_celular,
+            Package.description,
+            destino_texto,
+        )
         destino = parse_torre_apto(q)
         if destino:
             torre, apto = destino
-            query = query.filter(
+            exacto = and_(
                 func.upper(Package.tower) == torre,
                 func.upper(Package.apartment) == apto.upper(),
             )
+            patron = _patron_like(q)
+            otros = or_(*(campo.ilike(patron, escape="\\") for campo in campos))
+            query = query.filter(or_(exacto, otros))
         else:
-            destino_texto = func.upper(
-                literal("T")
-                + func.coalesce(Package.tower, "")
-                + literal(" ")
-                + func.coalesce(Package.apartment, "")
-            )
-            campos = (
-                Package.short_code,
-                Package.numero_guia,
-                Package.nombre_tercero,
-                Package.tercero_nombres,
-                Package.tercero_apellidos,
-                Package.tercero_celular,
-                Package.description,
-                destino_texto,
-            )
             for termino in q.split():
                 patron = _patron_like(termino)
                 query = query.filter(
@@ -2851,7 +2854,7 @@ def buscar_paquetes_terceros(
         (func.upper(func.coalesce(Package.short_code, "")) == q_upper, 0),
         (func.upper(func.coalesce(Package.numero_guia, "")) == q_upper, 1),
         else_=2,
-    )
+    ) if q else literal(0)
     encontrados = (
         query.order_by(orden, Package.created_at.desc(), Package.id.desc())
         .limit(11)
