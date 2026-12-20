@@ -97,12 +97,17 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert 'pip install "pytest==9.1.1"' in workflow
     assert "python -m pytest --noconftest tests/test_wiki.py -q" in workflow
     assert "dry_run:" in workflow
-    assert "VIE_WIKI_DRY_RUN: ${{ inputs.dry_run }}" in workflow
+    assert "VIE_WIKI_DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}" in workflow
     assert "x-access-token" not in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
     assert "VIE_WIKI_BRANCH: master" in workflow
-    assert "github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')" in workflow
+    assert "(github.event_name == 'push' && github.sha != '')" in workflow
+    assert "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')" in workflow
     assert "group: wiki-sync-${{ github.ref }}" in workflow
+    assert "cancel-in-progress: true" in workflow
+    assert "shell: bash" in workflow
+    assert "needs: validate" in workflow
+    assert "  validate:" in workflow
     assert "cache: pip" not in workflow
     assert "ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.sha }}" in workflow
     assert '"AGENTS.md"' in workflow
@@ -113,6 +118,7 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "scripts/sync_wiki.py --source docs/wiki" in run_text
     assert "--message" not in run_text
     assert "Modo dry-run" in workflow
+    assert "echo \"Modo dry-run" in workflow
 
 
 def _cargar_sync_wiki():

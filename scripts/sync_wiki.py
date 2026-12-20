@@ -398,6 +398,7 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
         base_remoto = _run(["git", "rev-parse", "HEAD"], cwd=clone, env=env_base)
 
         intentos = 1 if dry_run else MAX_INTENTOS_PUSH
+        eliminados_previos: set[str] = set()
         for intento in range(1, intentos + 1):
             eliminados = _aplicar_espejo(clone, files)
 
@@ -405,7 +406,14 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
             cambios = _run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=clone, env=env_base)
             if not cambios:
                 if intento > 1:
-                    print("Wiki ya sincronizada: el contenido remoto coincide con docs/wiki.")
+                    if eliminados_previos:
+                        print(
+                            "Wiki ya sincronizada: el contenido remoto coincide con docs/wiki; "
+                            "eliminaciones de intentos previos ya reflejadas: "
+                            + _formatear_eliminados(sorted(eliminados_previos))
+                        )
+                    else:
+                        print("Wiki ya sincronizada: el contenido remoto coincide con docs/wiki.")
                     return False
                 print("Wiki sin cambios.")
                 return False
@@ -460,6 +468,7 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                     f"Detalle: {_sanitize(str(exc), token)}",
                     file=sys.stderr,
                 )
+                eliminados_previos.update(eliminados)
                 try:
                     _verificar_rama_remota(remote_limpio, branch, env=env_remoto)
                     _run(["git", "fetch", "--quiet", "origin", branch], cwd=clone, env=env_remoto)
