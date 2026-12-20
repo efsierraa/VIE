@@ -10,7 +10,7 @@ El campo de identificación usaba `html5-qrcode` directamente sobre la cámara, 
 | El PDF417 de prueba en video Y4M no se leía en 4,5 s; el estado seguía en «Apunta al código…». | El PDF417 se lee por cámara con `Html5Qrcode.scanFileV2` sobre el cuadro completo (ZXing), rellena número `1150940755`, método `pdf417`, firma HMAC de 64 hex y nombres. |
 | El decodificador dependía de la región interna de `html5-qrcode` y no aplicaba el zoom digital al cuadro. | Con `BarcodeDetector` (`qr_code` y `pdf417`) detecta sobre el video; si no está disponible, captura el cuadro o el recorte digital a un canvas y lo decodifica con ZXing. |
 | La cámara de identificación no aplicaba enfoque/exposición/balance continuos. | Aplica los mismos controles continuos que los visores de portería. |
-| El QR de la cédula funcionaba con `html5-qrcode`. | El QR sigue funcionando: se guarda como evidencia, método `qr` y firma de 64 hex. |
+| El QR de la cédula funcionaba con `html5-qrcode`. | El QR sigue funcionando: se guarda como evidencia, método `qr` y firma de 64 hex. El fallback añade `jsQR` porque el ZXing antiguo de `html5-qrcode` no lee QR de alta densidad (cédula digital); un QR sintético de 109 módulos/800 bytes a 520 px se lee en ~0,8 s. |
 | El visor no tenía guía visual. | Un marco tenue ayuda a centrar el código sin impedir el gesto de zoom. |
 
 ## QA antes/después
@@ -27,6 +27,10 @@ Guion reproducible: `ignored/qa-escaner-cedula/qa.py`. Usa Chrome headless con u
 - **Regresión de guías:** en `/guarda/paquetes`, la cámara de guía sigue mostrando la píldora y `+` cambia a `1,5×` usando el módulo compartido `zoom_camara.js`.
 
 Capturas: `antes-pdf417-sin-zoom-390.png`, `despues-camara-zoom-1x-390.png`, `despues-camara-zoom-15x-390.png`, `despues-pdf417-leido-390.png`, `despues-pdf417-leido-1100.png`, `despues-qr-leido-390.png`, `despues-residente-camara-390.png`.
+
+## Caso de cédula digital
+
+La cédula digital nueva (policarbonato) no tiene PDF417: en el reverso trae un QR cifrado de alta densidad y una MRZ TD1 impresa. La foto de referencia recibida (953×1271 px) dejaba el QR en ~200 px para ~130 módulos, ≈1,5 px por módulo: ni `zxing-cpp` ni OpenCV ni `jsQR` pueden recuperar ese QR desde la foto, porque la información ya está submuestreada. En la cámara en vivo hay que **acercar el QR hasta que ocupe el marco**; con el QR a 520 px y 109 módulos, `jsQR` lo lee. Si aun así no lee, el flujo admite **Tomar foto del documento** y digitar el número; el servidor guarda la foto cifrada como evidencia. La MRZ todavía no se lee por OCR de cámara; solo se acepta como texto pegado o enviado por lector.
 
 ## Límites
 

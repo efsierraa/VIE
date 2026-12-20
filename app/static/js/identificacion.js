@@ -13,6 +13,8 @@
   const CLAVE_CAMARA = "vie_camara_id";
   const URL_HTML5_QRCODE = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
   const INTEGRIDAD_HTML5_QRCODE = "sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+";
+  const URL_JSQR = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
+  const INTEGRIDAD_JSQR = "sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx";
   const FORMATOS_DOCUMENTO = ["qr_code", "pdf417"];
   const INTERVALO_NATIVO_DOCUMENTO_MS = 140;
   const INTERVALO_ZXING_DOCUMENTO_MS = 280;
@@ -29,13 +31,13 @@
   const TEXTOS = {
     CC: {
       escanear: "Escanear código de la cédula",
-      ayudaCodigo: "Método recomendado. Escanea el reverso de la cédula: la cédula amarilla trae el número y los nombres; la cédula digital pide escribir el número y guarda el código como evidencia. Si no lee, usa «Digitar número».",
+      ayudaCodigo: "Método recomendado. Escanea el reverso de la cédula: la cédula amarilla trae el número y los nombres; la cédula digital pide escribir el número y guarda el código como evidencia. Acerca la cámara al QR hasta que ocupe el marco; si no lee, usa «Tomar foto del documento» y digita el número.",
       ayudaManual: "Escribe el número tal como aparece en la cédula. Si el documento no tiene código legible, toma una foto de soporte: el número solo no basta.",
       pistaNumero: "Ej: 1020304050",
     },
     CE: {
       escanear: "Escanear código de la cédula de extranjería",
-      ayudaCodigo: "Método recomendado. Escanea el código de la cédula de extranjería: se guarda como evidencia y luego escribe el número que aparece en el documento. Si no lee, usa «Digitar número».",
+      ayudaCodigo: "Método recomendado. Escanea el código de la cédula de extranjería: se guarda como evidencia y luego escribe el número que aparece en el documento. Acerca la cámara al QR hasta que ocupe el marco; si no lee, usa «Tomar foto del documento» y digita el número.",
       ayudaManual: "Escribe el número tal como aparece en la cédula de extranjería. Si el documento no tiene código legible, toma una foto de soporte: el número solo no basta.",
       pistaNumero: "Ej: 1234567",
     },
@@ -72,6 +74,7 @@
 
   let secuencia = 0;
   let promesaHtml5Qrcode = null;
+  let promesaJsQR = null;
   let ultimoEnfocado = null;
   const instancias = new Map();
 
@@ -125,6 +128,34 @@
       throw err;
     });
     return promesaHtml5Qrcode;
+  }
+
+  function cargarJsQR() {
+    if (typeof window.jsQR === "function") return Promise.resolve();
+    if (promesaJsQR) return promesaJsQR;
+    promesaJsQR = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = URL_JSQR;
+      script.integrity = INTEGRIDAD_JSQR;
+      script.crossOrigin = "anonymous";
+      script.async = true;
+      script.onload = () => {
+        if (typeof window.jsQR === "function") resolve();
+        else {
+          script.remove();
+          reject(new Error("El lector QR de documentos no quedó disponible"));
+        }
+      };
+      script.onerror = () => {
+        script.remove();
+        reject(new Error("No se pudo cargar el lector QR de documentos"));
+      };
+      document.head.append(script);
+    }).catch((err) => {
+      promesaJsQR = null;
+      throw err;
+    });
+    return promesaJsQR;
   }
 
   function camaraGuardada() {
@@ -484,7 +515,7 @@
     const motor = inst.motorDocumento;
     inst.motorDocumento = null;
     if (!motor) return;
-    if (motor.tipo === "zxing") {
+    if (motor.tipo === "mixto") {
       try { motor.lector.clear(); } catch (err) { /* nodo oculto ya retirado */ }
       if (motor.contenedor && motor.contenedor.parentNode) motor.contenedor.remove();
     }
@@ -503,6 +534,8 @@
       }
     }
     await cargarHtml5Qrcode();
+    try { await cargarJsQR(); }
+    catch (err) { console.warn("jsQR para documentos:", err); }
     const id = `lector-doc-${inst.id}-${Date.now()}`;
     const contenedor = document.createElement("div");
     contenedor.id = id;
@@ -516,7 +549,15 @@
     const opciones = { verbose: false };
     if (formatos) opciones.formatsToSupport = [formatos.PDF_417, formatos.QR_CODE];
     const lector = new window.Html5Qrcode(id, opciones);
-    return { tipo: "zxing", lector, contenedor, ocupado: false, canvas: null };
+    return {
+      tipo: "mixto",
+      lector,
+      contenedor,
+      ocupado: false,
+      canvas: null,
+      contexto: null,
+      ultimoZxing: 0,
+    };
   }
 
   function recortarDocumento(inst, video, forzarCanvas = false) {
@@ -534,7 +575,7 @@
       canvas.width = anchoRecorte;
       canvas.height = altoRecorte;
     }
-    const ctx = canvas.getContext("2d");
+    const ctx = motor.contexto || (motor.contexto = canvas.getContext("2d", { willReadFrequently: true }));
     if (!ctx) return null;
     ctx.drawImage(
       video,
@@ -569,11 +610,24 @@
         : null;
       return primero ? primero.rawValue : "";
     }
-    if (motor.ocupado) return "";
+    const canvas = recortarDocumento(inst, video, true);
+    if (!canvas) return "";
+    // QR: jsQR tolera QR de alta densidad (cédula digital) mejor que el ZXing
+    // antiguo de html5-qrcode; se intenta en cada cuadro a bajo costo.
+    if (typeof window.jsQR === "function" && motor.contexto) {
+      try {
+        const imagen = motor.contexto.getImageData(0, 0, canvas.width, canvas.height);
+        const qr = window.jsQR(imagen.data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
+        if (qr && typeof qr.data === "string" && qr.data) return qr.data;
+      } catch (err) {
+        console.debug("jsQR documento:", err);
+      }
+    }
+    // PDF417: el lector ZXing de html5-qrcode se llama con límite de frecuencia.
+    if (motor.ocupado || Date.now() - motor.ultimoZxing < 220) return "";
     motor.ocupado = true;
+    motor.ultimoZxing = Date.now();
     try {
-      const canvas = recortarDocumento(inst, video, true);
-      if (!canvas) return "";
       const blob = await blobDocumento(canvas);
       if (!blob) return "";
       const archivo = new File([blob], "documento.jpg", { type: blob.type || "image/jpeg" });
@@ -892,11 +946,11 @@
     inst.contenedorCamara.hidden = false;
     inst.botonEscanear.setAttribute("aria-expanded", "true");
     actualizarInterfaz(inst);
-    marcarEstado(inst, "Apunta al código del reverso del documento. Usa el zoom si está lejos.", "");
+    marcarEstado(inst, "Apunta al código del reverso. En la cédula digital, acerca el QR hasta que ocupe el marco; el zoom ayuda si está lejos.", "");
     try {
       const motor = await crearMotorDocumento(inst);
       if (inst.destruido || generacion !== inst.generacionCamara || !inst.contenedorCamara.isConnected) {
-        if (motor && motor.tipo === "zxing") {
+        if (motor && motor.tipo === "mixto") {
           try { motor.lector.clear(); } catch (err) { /* sin nodo */ }
           if (motor.contenedor && motor.contenedor.parentNode) motor.contenedor.remove();
         }

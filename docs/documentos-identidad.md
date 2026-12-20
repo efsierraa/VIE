@@ -47,9 +47,11 @@ mismo proceso que los lectores de QR y códigos de barras: cámara seleccionada 
 exposición y balance de blancos continuos cuando la pista los expone, y la píldora de
 zoom compartida (`1×`–`10×` nativo si la cámara lo permite, o zoom digital por recorte
 central). Para decodificar, usa `BarcodeDetector` con formatos `qr_code` y `pdf417`
-cuando el navegador los soporta; si no, analiza el cuadro completo con el decodificador
-incluido (`html5-qrcode`/ZXing), aplicando primero el recorte del zoom digital y
-reintentando cada cuadro. Del código extrae número de documento, nombres, apellidos y
+cuando el navegador los soporta; si no, usa `jsQR` para el QR de alta densidad de la
+cédula digital y el decodificador incluido (`html5-qrcode`/ZXing) para PDF417,
+aplicando primero el recorte del zoom digital y reintentando cada cuadro. El QR de la
+cédula digital es muy denso: la cámara debe acercarse hasta que ocupe el marco; si aun
+así no lee, se toma la foto de soporte y se digita el número. Del código extrae número de documento, nombres, apellidos y
 fecha de nacimiento; con los nombres:
 
 - Si el formulario de nombres y apellidos está vacío, lo completa.

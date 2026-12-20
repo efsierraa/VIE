@@ -74,6 +74,8 @@ def test_zoom_compartido_y_camara_de_documentos():
     for texto in (
         "BarcodeDetector",
         "scanFileV2",
+        "jsQR",
+        "cargarJsQR",
         "data-zoom-camara",
         "activarZoomCamara",
         "aplicarControlesCamaraDocumento",
