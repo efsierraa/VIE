@@ -153,11 +153,6 @@ def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
         except OSError:
             if os.name != "nt":
                 raise
-    except OSError:
-        os.close(fd)
-        askpass.unlink(missing_ok=True)
-        raise
-    try:
         archivo = os.fdopen(fd, "w", encoding="utf-8")
     except OSError:
         try:
@@ -249,9 +244,7 @@ def _es_rechazo_push(mensaje: str) -> bool:
     # Git corre con LC_ALL=C; las dos marcas pueden venir en líneas distintas
     # (por ejemplo, una línea con "non-fast-forward" y otra con "failed to push").
     texto = mensaje.lower().replace("_", "-")
-    return any(marca in texto for marca in MARCAS_RECHAZO_PUSH) and (
-        "[rejected]" in texto or "failed to push" in texto
-    )
+    return any(marca in texto for marca in MARCAS_RECHAZO_PUSH)
 
 
 def _limpiar_control(nombre: str) -> str:
@@ -318,7 +311,7 @@ def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
     if colisiones:
         raise RuntimeError(
             "La wiki contiene directorios con el mismo nombre que archivos de docs/wiki: "
-            + ", ".join(sorted(colisiones))
+            + _resumir_nombres(colisiones)
         )
 
     eliminados: list[str] = []
@@ -449,7 +442,8 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                 return False
             if dry_run:
                 print("Estado de cambios detectados (sin commit ni push):")
-                print(_sanitize(cambios))
+                for linea in cambios.splitlines():
+                    print(_sanitize(_limpiar_control(linea), token))
                 return True
 
             mensaje_commit = message
