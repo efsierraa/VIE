@@ -263,12 +263,12 @@ Resultados reales de esa ejecución:
 
 | Escenario | Solicitudes | Estados | p50 (ms) | p95 (ms) | Media (ms) | Tasa 429 | 429 con `Retry-After` |
 |---|---:|---|---:|---:|---:|---:|---:|
-| Base sin limitador | 500 | 200: 500 | 20.27 | 36.68 | 22.12 | 0 | 0 |
-| Global con cupo holgado (1 000 000) | 500 | 200: 500 | 21.29 | 27.49 | 22.44 | 0 | 0 |
-| Global limitado a 50 en 60 s | 500 | 200: 50; 429: 450 | 7.79 | 22.95 | 9.40 | 0.90 | 450 |
+| Base sin limitador | 500 | 200: 500 | 16.76 | 22.93 | 17.76 | 0 | 0 |
+| Global con cupo holgado (1 000 000) | 500 | 200: 500 | 17.22 | 22.01 | 18.00 | 0 | 0 |
+| Global limitado a 50 en 60 s | 500 | 200: 50; 429: 450 | 6.38 | 17.50 | 7.36 | 0.90 | 450 |
 
 Lectura: con cupo holgado el costo medido es del orden del ruido de la prueba
-en proceso (la media pasó de 22.12 a 22.44 ms; ejecuciones sucesivas variaron
+en proceso (la media pasó de 17.76 a 18.00 ms; ejecuciones sucesivas variaron
 según la carga del equipo); con límite de 50 pasaron 50 respuestas `200` y las
 450 restantes recibieron `429`, todas con `Retry-After`. La muestra no mide
 latencia de red ni la CPU limitada de Render.

@@ -89,22 +89,24 @@ async def _correr(requests: int, concurrency: int, aplicacion) -> dict:
             )
 
         pendientes = iter(range(requests))
+        latencias: list[float] = []
+        estados: Counter[int] = Counter()
+        con_retry_after = 0
 
         async def worker():
-            salida = []
+            nonlocal con_retry_after
             for _ in pendientes:
-                salida.append(await una())
-            return salida
+                latencia, estado, tiene_retry = await una()
+                latencias.append(latencia)
+                estados[estado] += 1
+                if tiene_retry:
+                    con_retry_after += 1
 
-        grupos = await asyncio.gather(
+        await asyncio.gather(
             *(worker() for _ in range(min(concurrency, requests)))
         )
-        mediciones = [m for grupo in grupos for m in grupo]
 
-    latencias = [m[0] for m in mediciones]
-    estados: Counter[int] = Counter(m[1] for m in mediciones)
-    con_retry_after = sum(1 for m in mediciones if m[2])
-    total = len(mediciones)
+    total = len(latencias)
     return {
         "solicitudes": total,
         "estados": dict(sorted(estados.items())),
@@ -196,11 +198,10 @@ async def _ejecutar(args) -> dict:
             )
     finally:
         limitador.reiniciar()
-        (
-            limitador.HABILITADO,
-            limitador.LIMITE_GLOBAL_MAX,
-            limitador.LIMITE_GLOBAL_VENTANA,
-        ) = originales
+        habilitado, maximo, ventana = originales
+        limitador.HABILITADO = habilitado
+        limitador.LIMITE_GLOBAL_MAX = maximo
+        limitador.LIMITE_GLOBAL_VENTANA = ventana
 
     return {
         "parametros": {
