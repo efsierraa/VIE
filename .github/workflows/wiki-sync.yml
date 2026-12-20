@@ -30,7 +30,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Publicar páginas de docs/wiki en la wiki
         env:
-          VIE_WIKI_REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.wiki.git
+          VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git
+          VIE_WIKI_TOKEN: ${{ github.token }}
           VIE_WIKI_BRANCH: ${{ inputs.wiki_branch || 'master' }}
           VIE_WIKI_SHA: ${{ github.sha }}
         run: >-
