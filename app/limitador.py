@@ -57,7 +57,7 @@ PROXY_HOPS = _entero_entorno("VIE_PROXY_HOPS", 1, 1)
 PROXIES_CONFIABLES = _redes_confiables_entorno()
 
 _INTERVALO_PODA = 1024
-_MAX_LIMPIEZA_POR_PASO = 256
+_MAX_LIMPIEZA_POR_PASO = 64
 _VENTANA_MAX_INTENTOS = 3600
 
 _intentos: OrderedDict[str, deque[float]] = OrderedDict()
@@ -152,9 +152,11 @@ def _ip_desde_cabecera(request: Request) -> str:
         return _normalizar_ip(valores[0])
     if MODO_IP == "x-forwarded-for":
         valores = request.headers.getlist("x-forwarded-for")
-        if not valores:
+        # Varias cabeceras X-Forwarded-For permiten dejar una entrada del
+        # cliente a la derecha; solo se acepta una cabecera con la lista.
+        if len(valores) != 1:
             return ""
-        entradas = [parte.strip() for parte in ",".join(valores).split(",")]
+        entradas = [parte.strip() for parte in valores[0].split(",")]
         if len(entradas) < PROXY_HOPS:
             return ""
         # Los proxies confiables anexan sus entradas por la derecha; la primera
@@ -246,13 +248,13 @@ def limpiar_expirados(ahora: float | None = None) -> None:
 
 def verificar_limite(request: Request, nombre: str, max_intentos: int, ventana_seg: int) -> None:
     """Lanza 429 con Retry-After si ya se superó el máximo de intentos."""
+    if not HABILITADO:
+        return
     if max_intentos > MAX_EVENTOS_POR_CLAVE:
         raise ValueError(
             f"max_intentos ({max_intentos}) supera el tope de eventos por clave "
             f"({MAX_EVENTOS_POR_CLAVE})"
         )
-    if not HABILITADO:
-        return
     k = _clave(request, nombre)
     ahora = _ahora()
     with _lock:
@@ -389,6 +391,7 @@ class LimiteSolicitudMiddleware:
         total = 0
         excedido = False
         respuesta_iniciada = False
+        respuesta_terminada = False
 
         async def recibir():
             nonlocal total, excedido
@@ -398,10 +401,11 @@ class LimiteSolicitudMiddleware:
                 if total > limite:
                     excedido = True
                     raise _SolicitudDemasiadoGrande()
+            # `http.disconnect` se entrega a la app: no hay más bytes que contar.
             return mensaje
 
         async def enviar(mensaje):
-            nonlocal respuesta_iniciada
+            nonlocal respuesta_iniciada, respuesta_terminada
             if excedido and not respuesta_iniciada:
                 # La app intentó responder después del corte (FastAPI puede
                 # convertir el error de parseo en 400 o 500): se descarta y
@@ -409,12 +413,20 @@ class LimiteSolicitudMiddleware:
                 return
             if mensaje.get("type") == "http.response.start":
                 respuesta_iniciada = True
+            elif mensaje.get("type") == "http.response.body" and not mensaje.get("more_body"):
+                respuesta_terminada = True
             await send(mensaje)
 
         try:
             await self.app(scope, recibir, enviar)
         except _SolicitudDemasiadoGrande:
-            if respuesta_iniciada:
-                raise
+            if not respuesta_iniciada:
+                await _responder_413(scope, receive, send)
+                return
+            if not respuesta_terminada:
+                try:
+                    await send({"type": "http.response.body", "body": b"", "more_body": False})
+                except Exception:
+                    _log.debug("respuesta_ya_cerrada")
         if excedido and not respuesta_iniciada:
             await _responder_413(scope, receive, send)

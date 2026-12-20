@@ -7,8 +7,11 @@ comprobar que el bloqueo responde con Retry-After.
 Uso:
     python scripts/benchmark_proteccion.py --requests 200 --concurrency 20 --limit 50
 
-El script mide la ruta pública /acerca sin sesión (no consulta la base: si no
-hay cookie, `current_user_or_none` retorna None) y falla si el escenario base
+El script mide la ruta pública /acerca sin sesión. Sin cookie,
+`current_user_or_none` retorna None antes de consultar la base, aunque FastAPI
+sí crea la sesión SQLAlchemy del `Depends(get_db)`. Corre sin lifespan (ASGI
+directo): el benchmark mide middleware + plantilla, `EsperarEsquemaMiddleware`
+no retiene porque `arranque_terminado` es None, y el escenario base falla si
 no devuelve 200 en todas las solicitudes.
 """
 from __future__ import annotations

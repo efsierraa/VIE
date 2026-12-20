@@ -54,8 +54,10 @@ flowchart TD
 
 El middleware de tamaño va por dentro del límite global y por fuera de
 `GZipMiddleware` y de la espera de esquema: una solicitud enorme se rechaza
-antes de esperar a la base. Las respuestas `429` y `413` pasan por los
-middlewares externos y conservan `X-Request-Id` y las cabeceras de seguridad.
+antes de esperar a la base. Si una IP ya superó el límite global, el `429` se
+responde antes del límite de tamaño y sin leer el cuerpo. Las respuestas `429`
+y `413` pasan por los middleware externos y conservan `X-Request-Id` y las
+cabeceras de seguridad.
 
 ## Límite global por IP
 
@@ -84,7 +86,7 @@ Memoria y limpieza:
   de la última hora, tope de 1024 eventos por clave y tope de claves (`popleft`
   descarta el evento más antiguo; `verificar_limite` valida que `max_intentos`
   no supere ese tope). Cada 1024 operaciones se poda la cola LRU de ambos mapas
-  hasta 256 claves vencidas por mapa, para no recorrer todo el diccionario
+  hasta 64 claves vencidas por mapa, para no recorrer todo el diccionario
   dentro del lock.
 - Si se escala a varias instancias, este estado no se comparte; los límites por
   IP seguirían siendo por proceso hasta migrar a un almacén compartido.
@@ -114,8 +116,10 @@ La política implementada en `app/limitador.py` es:
 Reglas:
 
 - Si la cabecera falta, viene duplicada, no es una IP válida o el peer no está
-  en `VIE_TRUSTED_PROXIES`, se usa la IP del socket. La IP del socket nunca se
-  toma de cabeceras del cliente.
+  en `VIE_TRUSTED_PROXIES`, se usa la IP del socket. Para `X-Forwarded-For` se
+  exige una sola cabecera con la lista separada por comas (varias cabeceras se
+  rechazan y caen al socket). La IP del socket nunca se toma de cabeceras del
+  cliente.
 - En Render, `render.yaml` usa `VIE_CLIENT_IP_HEADER=cf-connecting-ip` y
   `startCommand: uvicorn ... --no-proxy-headers`. Cloudflare documenta que
   `CF-Connecting-IP` lleva la IP del cliente que conecta a Cloudflare y

@@ -119,6 +119,10 @@ def test_max_intentos_no_supera_el_tope_de_eventos(monkeypatch):
         limitador.verificar_limite(
             _request(), "x", limitador.MAX_EVENTOS_POR_CLAVE + 1, 60
         )
+    monkeypatch.setattr(limitador, "HABILITADO", False)
+    limitador.verificar_limite(
+        _request(), "x", limitador.MAX_EVENTOS_POR_CLAVE + 1, 60
+    )
 
 
 def test_limite_global_aisla_por_ip(monkeypatch):
@@ -152,6 +156,39 @@ def test_sin_proxy_configurado_se_ignoran_cabeceras_falsificadas(monkeypatch):
         },
     )
     assert r.status_code == 429
+
+
+def test_xff_repetida_se_rechaza_y_usa_socket(monkeypatch):
+    monkeypatch.setattr(limitador, "MODO_IP", "x-forwarded-for")
+    monkeypatch.setattr(limitador, "PROXY_HOPS", 1)
+    monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
+    peticion = Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/",
+            "headers": [
+                (b"x-forwarded-for", b"198.51.100.7"),
+                (b"x-forwarded-for", b"203.0.113.99"),
+            ],
+            "client": ("10.0.0.5", 12345),
+        }
+    )
+    assert limitador.ip_cliente(peticion) == "10.0.0.5"
+
+
+def test_429_prevalece_sobre_413_y_no_lee_el_cuerpo(client, monkeypatch):
+    _activar_global(monkeypatch, maximo=1)
+    monkeypatch.setattr(limitador, "MAX_SOLICITUD_BYTES", 1024)
+    assert client.get("/acerca").status_code == 200
+    respuesta = client.post(
+        "/login",
+        content=b"x" * 2048,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    assert respuesta.status_code == 429
+    assert respuesta.headers["retry-after"]
+    assert "supera el tamaño" not in respuesta.text
 
 
 def test_ip_cliente_xff_toma_saltos_desde_la_derecha(monkeypatch):
