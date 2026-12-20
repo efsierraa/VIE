@@ -54,6 +54,6 @@ jobs:
           VIE_WIKI_TOKEN: ${{ github.token }}
           VIE_WIKI_BRANCH: master
           VIE_WIKI_SHA: ${{ github.sha }}
-          VIE_WIKI_DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          VIE_WIKI_DRY_RUN: ${{ github.event.inputs.dry_run == 'true' }}
         run: |
           python scripts/sync_wiki.py --source docs/wiki
