@@ -87,8 +87,11 @@ visible de contraste y brillo en la vista y, en el escáner de guías, un realce
 filas antes de binarizarlas y una validación del ancho de símbolo (con zoom digital) para
 descartar lecturas espurias. El zoom digital recorta y amplía el mismo encuadre que recibe el decodificador;
 en los visores de QR amplía la vista. El doble toque en el video —o doble clic con
-ratón— alterna entre el nivel base y el siguiente. El límite de lectura depende de los
-píxeles que la cámara entregue al recorte; detalle y bitácora en
+ratón— alterna entre el nivel base y el siguiente. Si un código de barras o un QR no
+queda bien enfocado o no se lee al primer intento, prueba distintos niveles de zoom y
+acerca o aleja el celular o la etiqueta; el zoom digital no añade resolución, así que un
+nivel alto puede pedir bajar el zoom o acercar el código. El límite de lectura depende
+de los píxeles que la cámara entregue al recorte; detalle y bitácora en
 [docs/zoom-camara.md](docs/zoom-camara.md) y [docs/experimentos-zoom.md](docs/experimentos-zoom.md).
 
 **Configuración de cámara**: en `/guarda` y `/guarda/paquetes`, el menú flotante incluye

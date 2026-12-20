@@ -200,9 +200,11 @@ zoom digital no puede inventar resolución cuando el código ocupa menos de dos 
 módulo en el cuadro de la cámara.
 
 La ayuda bajo el visor pide poner el código dentro del recuadro y mantener la etiqueta
-quieta. Si el texto se ve borroso, el guardia acerca o aleja la etiqueta hasta que se vea
-nítida o usa el zoom de la cámara. La Brio 100 tiene foco fijo y no tiene zoom nativo;
-el zoom digital de la app recorta el centro del cuadro y el lector usa ese mismo recorte.
+quieta. Si un código de barras o un QR no queda bien enfocado o no se lee al primer
+intento, el guardia prueba distintos niveles de zoom y acerca o aleja el celular (o la
+etiqueta) hasta que el código se vea nítido. La Brio 100 tiene foco fijo y no tiene zoom
+nativo; el zoom digital de la app recorta el centro del cuadro y el lector usa ese mismo
+recorte.
 Si aun así no se lee, la guía se puede digitar y **Continuar** sigue disponible. La
 cámara se detiene al leer y la tarjeta muestra **Registrar paquete** y **Entregar
 paquete**; no se envía nada solo.
@@ -398,7 +400,8 @@ lector.liberar();
   visores y en el modo QR del visor de guías.
 - Un código muy desenfocado, con movimiento fuerte o con barras destruidas puede no
   leerse en una pasada; si al mover la etiqueta se ve más nítido, conviene darle una
-  segunda oportunidad o digitar la guía. En el banco sintético fallan dos casos extremos:
+  segunda oportunidad, probando antes otros niveles de zoom y otras distancias del
+  celular o la etiqueta, o digitar la guía. En el banco sintético fallan dos casos extremos:
   desenfoque de `2,6 px` sobre un módulo de `4,1 px` y barrido horizontal de `9 px`; en
   ambos la etiqueta conserva su tamaño pero el patrón de barras ya no se distingue.
 - El lector de guías acepta textos de `6` a `40` caracteres alfanuméricos o con guion. Un
