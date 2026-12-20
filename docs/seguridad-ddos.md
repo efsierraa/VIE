@@ -150,6 +150,10 @@ Reglas:
   porque el acceso público pasa por el borde de Render y la instancia no está
   expuesta directamente. Si se retira `VIE_PROXY_CONFIABLE`, la cabecera se
   ignora y se usa la IP del proxy (bucket compartido pero no falsificable).
+- `VIE_TRUSTED_PROXIES` debe incluir las redes de todos los proxies del borde y
+  de los saltos intermedios (pueden ser rangos públicos de Render/Cloudflare si
+  el borde y los saltos los usan); si no cubre un salto, esa cabecera se
+  descarta y se usa la IP del socket.
 - **Servicio existente en Render:** el `startCommand` se guarda en el dashboard
   y no se actualiza solo al cambiar `render.yaml`. Antes de confiar en
   `CF-Connecting-IP`, confirma que el Start Command efectivo incluye

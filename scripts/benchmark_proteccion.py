@@ -32,10 +32,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 RUTA = "/acerca"
 IP_CLIENTE = ("198.51.100.10", 50000)
+MAX_SOLICITUDES = 10_000
+_ENTORNO_CONFIGURADO = False
 
 
 def _configurar_entorno() -> None:
     """Fija el entorno seguro antes de importar la app en un proceso aislado."""
+    global _ENTORNO_CONFIGURADO
+    if _ENTORNO_CONFIGURADO:
+        return
     if any(nombre == "app" or nombre.startswith("app.") for nombre in sys.modules):
         raise SystemExit(
             "Ejecuta el benchmark en un proceso aislado: "
@@ -53,6 +58,7 @@ def _configurar_entorno() -> None:
     os.environ["VIE_TRUSTED_PROXIES"] = ""
     os.environ["VIE_PROXY_CONFIABLE"] = ""
     os.environ["VIE_PROXY_HOPS"] = "1"
+    _ENTORNO_CONFIGURADO = True
 
 
 def _percentil(valores: list[float], porcentaje: float) -> float:
@@ -107,6 +113,10 @@ async def _ejecutar(args) -> dict:
         raise SystemExit(
             "Para observar 429 usa --limit menor que --requests: "
             f"limit={args.limit}, requests={args.requests}"
+        )
+    if args.requests > MAX_SOLICITUDES:
+        raise SystemExit(
+            f"--requests no puede superar {MAX_SOLICITUDES} para acotar memoria"
         )
     _configurar_entorno()
     import httpx
@@ -168,10 +178,13 @@ async def _ejecutar(args) -> dict:
                 "El escenario limitado solo debe devolver 200 o 429: "
                 f"{limitado}"
             )
-        if estados_429 <= 0 or con_retry_after != estados_429:
+        if estados_429 <= 0:
             raise SystemExit(
-                "El escenario limitado debe producir 429 con Retry-After: "
-                f"{limitado}"
+                f"El escenario limitado no produjo 429: {limitado['estados']}"
+            )
+        if con_retry_after != estados_429:
+            raise SystemExit(
+                f"Algún 429 no trajo Retry-After: {limitado}"
             )
     finally:
         limitador.reiniciar()

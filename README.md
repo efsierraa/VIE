@@ -660,6 +660,10 @@ navegador no envía cookies `Secure` por HTTP y el login falla.
 ## Despliegue gratuito
 
 El repo incluye [`render.yaml`](render.yaml): Render lee ese archivo y crea el servicio solo.
+Si actualizas un servicio ya creado, revisa que su **Start Command** en el dashboard
+incluya `--no-proxy-headers` (o recréalo desde el blueprint); si conserva el comando
+anterior, la IP del cliente no debe considerarse confiable. Detalle en
+[docs/seguridad-ddos.md](docs/seguridad-ddos.md).
 La base de datos va en **Neon** (Postgres gratuito permanente).
 
 ### Paso 1 — Base de datos en Neon

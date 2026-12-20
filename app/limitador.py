@@ -156,7 +156,10 @@ def _peer(request: Request) -> str:
 def _ip_en_redes(ip: str) -> bool:
     if not ip or not PROXIES_CONFIABLES:
         return False
-    direccion = ipaddress.ip_address(ip)
+    try:
+        direccion = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
     return any(direccion in red for red in PROXIES_CONFIABLES)
 
 
