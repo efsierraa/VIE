@@ -42,7 +42,7 @@
       <label>Apellidos <input id="visit-apellidos" name="visitor_apellidos" required maxlength="80" placeholder="Ej: Pérez Gómez"></label>
     </div>
     <label>Asunto <input name="subject" required maxlength="120" placeholder="Ej: visita familiar, entrega a domicilio"></label>
-    {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta="Identificación", nombres_id="visit-nombres", apellidos_id="visit-apellidos", ayuda="Si tienes el documento del visitante a mano, escanea su código (la cédula digital pide escribir el número) o toma una foto de soporte; si no hay código legible, la foto es obligatoria. Si no tienes el documento, puedes dejar la identificación vacía.") }}
+    {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta="Documento del visitante", con_escaneo=False, con_foto=False, solo_numero=True, nombres_id="visit-nombres", apellidos_id="visit-apellidos", ayuda="Opcional: escribe el número del documento si lo tienes. No necesitas escanear ni tomar foto; portería puede verificar el documento al ingresar. Si no lo tienes, deja el campo vacío.") }}
     <label>Celular del visitante (WhatsApp)
       <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ej: 300 123 4567" aria-describedby="residente-celular-ayuda">
       <span class="campo-ayuda" id="residente-celular-ayuda">Obligatorio para enviar el pase; debe ser un móvil con WhatsApp.</span>

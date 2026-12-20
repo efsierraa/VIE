@@ -572,19 +572,15 @@ def create_visit(
     if not user.tower or not user.apartment:
         raise HTTPException(400, "Tu cuenta no tiene torre/apartamento; pide a administración que la complete")
     visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True)
-    tiene_documento = bool(
-        (data.id_number or "").strip()
-        or (data.id_contenido or "").strip()
-        or (data.id_foto_b64 or "").strip()
-        or (data.id_metodo or "").strip()
-        or (data.id_firma or "").strip()
-    )
     try:
         foto_info = _procesar_foto_documento(data.id_foto_b64)
+        # El residente normalmente solo conoce el número del visitante, no tiene
+        # su documento físico: el número se guarda como referencia manual, sin
+        # exigir código ni foto. Si aporta una foto o un código real, se valida.
         id_tipo, id_number, id_metodo, id_firma = _documento_de_visita(
             data,
             foto_info=foto_info,
-            evidencia_obligatoria=tiene_documento,
+            evidencia_obligatoria=False,
         )
     except DocumentoInvalido as exc:
         raise HTTPException(400, str(exc))
@@ -2527,6 +2523,11 @@ def editar_visita(
     visit = objeto_conjunto(db, Visit, user, uuid=visit_uuid)
     if visit is None or not visit.manual:
         raise HTTPException(404, "Visita no encontrada o no editable (solo ingresos manuales)")
+    if visit.status not in ("pendiente", "dentro") or visit.exit_at is not None:
+        raise HTTPException(
+            400,
+            "La visita ya salió o fue cancelada: su información queda congelada y no se puede editar",
+        )
     momento = visit.entry_at or visit.created_at
     if not _puede_editar(visit.entry_guard_id or visit.resident_id, momento, user):
         if (visit.entry_guard_id or visit.resident_id) != user.id:

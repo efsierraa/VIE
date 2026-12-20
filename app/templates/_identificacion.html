@@ -2,7 +2,7 @@
    controles (tipo de documento, número, modo y cámara) y conserva estos
    nombres de campo para que el formulario los envíe igual que antes.
    Parámetros: nombres de los campos ocultos/visibles y ayudas opcionales. #}
-{% macro campo_identificacion(numero, tipo, metodo, firma, numero_id="", etiqueta="Identificación", obligatorio=False, con_escaneo=True, nombres_id="", apellidos_id="", ayuda="", foto="id_foto_b64") -%}
+{% macro campo_identificacion(numero, tipo, metodo, firma, numero_id="", etiqueta="Identificación", obligatorio=False, con_escaneo=True, con_foto=True, solo_numero=False, nombres_id="", apellidos_id="", ayuda="", foto="id_foto_b64") -%}
 <div class="campo-id" data-identificacion
      data-campo-numero="{{ numero }}"
      data-campo-tipo="{{ tipo }}"
@@ -12,6 +12,8 @@
      data-etiqueta="{{ etiqueta }}"
      data-obligatorio="{{ '1' if obligatorio else '0' }}"
      data-con-escaneo="{{ '1' if con_escaneo else '0' }}"
+     data-con-foto="{{ '1' if con_foto else '0' }}"
+     data-solo-numero="{{ '1' if solo_numero else '0' }}"
      {% if numero_id %}data-numero-id="{{ numero_id }}"{% endif %}
      {% if nombres_id %}data-nombres-id="{{ nombres_id }}"{% endif %}
      {% if apellidos_id %}data-apellidos-id="{{ apellidos_id }}"{% endif %}

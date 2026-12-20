@@ -40,7 +40,7 @@ suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea 
 
 | Módulo | Qué resuelve |
 |---|---|
-| **Guarda · Ingresos** | Escanear entrada y salida, registrar ingresos manuales, consultar ingresos del día y visitas activas, y editar sus propios ingresos durante 1 hora |
+| **Guarda · Ingresos** | Escanear entrada y salida, registrar ingresos manuales, consultar ingresos del día y visitas activas, y editar sus propios ingresos mientras sigan pendientes o dentro, durante 1 hora |
 | **Guarda · Paquetes** | Registrar paquetes con foto, escanear guías y entregar con QR, código o documento (cédula de ciudadanía, cédula de extranjería o pasaporte); pendientes y entregados del día |
 | **Admin · Inicio** | Métricas del día y los interruptores de correo y WhatsApp del conjunto |
 | **Admin · Cuentas** | Crear cuentas con invitación por correo/WhatsApp o por CSV, reenviar invitaciones, asignar claves y activar o desactivar |
@@ -79,21 +79,23 @@ rechaza el código con un 4xx (QR inválido, visita ya registrada), la cámara t
 cierra y el error queda a la vista; solo un fallo de red o del servidor (5xx) la mantiene
 abierta para reintentar.
 
-**Zoom de cámara**: en `/guarda` y `/guarda/paquetes`, una píldora discreta **− 1× +**
-aparece sobre la banda inferior del video mientras la cámara está activa. Si la pista
-expone zoom nativo, los botones aplican ese zoom hasta `10×` respecto del nivel base; si
-no —como en webcams de escritorio—, se activa el **zoom digital** con niveles `1×`, `1,5×`,
-`2×`, `3×`, `4×`, `5×`, `6×`, `7×`, `8×`, `9×` y `10×`. Al acercar se aplica un realce
-visible de contraste y brillo en la vista y, en el escáner de guías, un realce 1D sobre las
-filas antes de binarizarlas y una validación del ancho de símbolo (con zoom digital) para
-descartar lecturas espurias. El zoom digital recorta y amplía el mismo encuadre que recibe el decodificador;
-en los visores de QR amplía la vista. El doble toque en el video —o doble clic con
-ratón— alterna entre el nivel base y el siguiente. Si un código de barras o un QR no
-queda bien enfocado o no se lee al primer intento, prueba distintos niveles de zoom y
-acerca o aleja el celular o la etiqueta; el zoom digital no añade resolución, así que un
-nivel alto puede pedir bajar el zoom o acercar el código. El límite de lectura depende
-de los píxeles que la cámara entregue al recorte; detalle y bitácora en
-[docs/zoom-camara.md](docs/zoom-camara.md) y [docs/experimentos-zoom.md](docs/experimentos-zoom.md).
+**Zoom de cámara**: en `/guarda`, `/guarda/paquetes` y en la cámara de los campos de
+identificación (portería, paquetes de no registrados, nueva visita del residente y
+edición de administración), una píldora discreta **− 1× +** aparece sobre la banda
+inferior del video mientras la cámara está activa. Si la pista expone zoom nativo, los
+botones aplican ese zoom hasta `10×` respecto del nivel base; si no —como en webcams de
+escritorio—, se activa el **zoom digital** con niveles `1×`, `1,5×`, `2×`, `3×`, `4×`,
+`5×`, `6×`, `7×`, `8×`, `9×` y `10×`. Al acercar se aplica un realce visible de contraste
+y brillo en la vista y, en el escáner de guías y en la lectura de documentos, el mismo
+recorte central llega al decodificador. El zoom digital recorta y amplía el mismo
+encuadre que recibe el decodificador; en los visores de QR amplía la vista. El doble
+toque en el video —o doble clic con ratón— alterna entre el nivel base y el siguiente. Si
+un código de barras o un QR no queda bien enfocado o no se lee al primer intento, prueba
+distintos niveles de zoom y acerca o aleja el celular o la etiqueta; el zoom digital no
+añade resolución, así que un nivel alto puede pedir bajar el zoom o acercar el código. El
+límite de lectura depende de los píxeles que la cámara entregue al recorte; detalle y
+bitácora en [docs/zoom-camara.md](docs/zoom-camara.md) y
+[docs/experimentos-zoom.md](docs/experimentos-zoom.md).
 
 **Configuración de cámara**: en `/guarda` y `/guarda/paquetes`, el menú flotante incluye
 **Configuración de cámara** para elegir qué cámara de video usan los tres visores en este
@@ -112,6 +114,10 @@ recomendada y predeterminada es **recibir el documento por su código**:
 - **Cédula amarilla con hologramas**: VIE lee el **PDF417** del reverso con la cámara o un
   lector 2D, extrae número, nombres y apellidos y los coteja con la etiqueta del paquete o
   con los nombres del formulario. Si los campos de nombres están vacíos, los completa.
+  La cámara de identificación usa el mismo visor de alta resolución, enfoque continuo y
+  zoom nativo o digital (`1×` a `10×`) que los lectores de QR y códigos de barras; si el
+  navegador ofrece `BarcodeDetector` decodifica QR y PDF417 con él y, si no, analiza el
+  cuadro completo con el decodificador incluido (ZXing), aplicando el recorte del zoom.
   El parser tolera NUL presentes, colapsados o ausentes (en este último caso recupera solo
   el número). El layout de campos proviene de documentación técnica abierta (ingeniería
   inversa, no especificación oficial) y la lectura por cámara de un PDF417 real queda por
@@ -133,7 +139,12 @@ recomendada y predeterminada es **recibir el documento por su código**:
   exigen código o foto, no solo el número digitado.
 
 La opción **Digitar número** sigue disponible como alternativa, pero sin código exige
-la foto de soporte y no se puede cerrar un registro manual solo con el número. El tipo de documento, el
+la foto de soporte y no se puede cerrar un registro manual solo con el número en
+portería o en el reclamo de un paquete de no registrado. En la **nueva visita del
+residente** el número es opcional y se guarda como referencia manual (`id_metodo=manual`)
+sin pedir código ni foto, porque el residente normalmente no tiene el documento físico
+del visitante; el cotejo posterior con firma aplica a las evidencias capturadas en
+portería, administración o el reclamo de paquetes. El tipo de documento, el
 método (`manual`, `pdf417`, `qr`, `mrz`) y la firma del código se guardan como evidencia
 en visitas y en la entrega de paquetes de no registrados; las tablas y el Excel muestran
 tipo y método. En una disputa, portería o administración pueden **cotejar de nuevo** el
@@ -175,7 +186,10 @@ en [docs/escaneo-barras.md](docs/escaneo-barras.md) y
 
 **Celular**: el del visitante es obligatorio al crear o editar una visita activa y debe
 ser un móvil con WhatsApp, porque es el canal del pase. Las visitas históricas sin celular
-siguen consultables y una visita legada activa se puede completar al editarla. En paquetes
+siguen consultables y una visita legada activa se puede completar al editarla. Una visita
+manual con salida registrada o cancelada queda congelada: ni portería ni administración
+pueden editar sus datos, para no alterar el historial después de que la persona salió.
+En paquetes
 de no registrados el celular también es obligatorio para enviar el QR al destinatario. En
 perfiles es opcional. Los paquetes históricos sin número siguen reclamables y se completan
 al editarlos. El celular se muestra en tablas, historiales y Excel, y queda como contacto
