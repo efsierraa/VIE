@@ -26,7 +26,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   # Solo las invocaciones comparten grupo; un comentario cualquiera no debe
@@ -71,8 +70,10 @@ jobs:
             const username = context.payload.comment.user.login;
             const permitidos = ['admin', 'maintain', 'write'];
             let permiso = 'none';
+            let rol = 'none';
             let esMantenedor = false;
             let verificado = false;
+            core.setOutput('es_mantenedor', 'false');
             try {
               const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
                 owner: context.repo.owner,
@@ -80,25 +81,36 @@ jobs:
                 username,
               });
               permiso = data.permission || 'none';
-              esMantenedor = permitidos.includes(permiso);
+              rol = data.role_name || 'none';
+              esMantenedor = permitidos.includes(permiso) || permitidos.includes(rol);
               verificado = true;
+              core.setOutput('es_mantenedor', String(esMantenedor));
             } catch (error) {
-              core.notice(
-                `No se pudo verificar el permiso de ${username} (${error.status || error.message}); se omite OpenCodeReview.`,
-              );
+              const status = error.status;
+              const mensaje = `No se pudo verificar el permiso de ${username} (${status || error.message}); se omite OpenCodeReview.`;
+              if (!status || status >= 500 || status === 429) {
+                core.setFailed(mensaje);
+              } else {
+                core.warning(mensaje);
+              }
             }
-            core.setOutput('es_mantenedor', String(esMantenedor));
             if (esMantenedor) {
-              core.notice(`${username} tiene permiso ${permiso}; se ejecuta OpenCodeReview.`);
+              core.notice(`${username} tiene permiso ${permiso} (rol ${rol}); se ejecuta OpenCodeReview.`);
             } else if (verificado) {
-              core.notice(`${username} no tiene permiso de mantenedor (${permiso}); se omite OpenCodeReview.`);
+              core.notice(`${username} no tiene permiso de mantenedor (${permiso}, rol ${rol}); se omite OpenCodeReview.`);
             }
 
   review:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: permisos
-    if: needs.permisos.outputs.es_mantenedor == 'true'
+    permissions:
+      contents: read
+      pull-requests: write
+    if: |
+      !cancelled()
+      && needs.permisos.result == 'success'
+      && needs.permisos.outputs.es_mantenedor == 'true'
     env:
       OCR_ENABLED: ${{ secrets.OCR_LLM_URL != '' && secrets.OCR_LLM_AUTH_TOKEN != '' && vars.OCR_LLM_MODEL != '' }}
     steps:
@@ -134,6 +146,6 @@ jobs:
           effort: medium
           max_tokens_budget: '2000000'
           # OpenCode Go exige un ID de sesión estable por conversación.
-          llm_extra_headers: x-opencode-session=ocr-${{ github.event.issue.number }}
+          llm_extra_headers: x-opencode-session=ocr-${{ github.event.issue.number || github.run_id }}
           base_ref: ${{ steps.pr-context.outputs.base_ref }}
           head_sha: ${{ steps.pr-context.outputs.head_sha }}

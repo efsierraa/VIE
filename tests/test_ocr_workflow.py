@@ -38,8 +38,12 @@ def test_job_review_requiere_verificacion_de_permisos():
     assert "permisos" in jobs
     review = jobs["review"]
     assert review["needs"] == "permisos"
-    assert review["if"] == "needs.permisos.outputs.es_mantenedor == 'true'"
-    assert workflow["permissions"] == {"contents": "read", "pull-requests": "write"}
+    assert "!cancelled()" in review["if"]
+    assert "needs.permisos.result == 'success'" in review["if"]
+    assert "needs.permisos.outputs.es_mantenedor == 'true'" in review["if"]
+    assert workflow["permissions"] == {"contents": "read"}
+    assert review["permissions"] == {"contents": "read", "pull-requests": "write"}
+    assert "permissions" not in jobs["permisos"]
 
 
 def test_permisos_exige_pr_comando_y_autor_no_bot():
@@ -63,8 +67,14 @@ def test_permisos_consulta_api_y_acepta_solo_niveles_de_mantenedor():
     assert "context.actor" not in script
     assert "['admin', 'maintain', 'write']" in script
     assert "let esMantenedor = false;" in script
+    assert "permiso = data.permission || 'none';" in script
+    assert "rol = data.role_name || 'none';" in script
+    assert "permitidos.includes(permiso) || permitidos.includes(rol)" in script
     assert "try {" in script and "} catch (error) {" in script
+    assert "core.setOutput('es_mantenedor', 'false');" in script
     assert "core.setOutput('es_mantenedor', String(esMantenedor))" in script
+    assert "core.setFailed(mensaje)" in script
+    assert "core.warning(mensaje)" in script
     assert "read" not in script.split("permitidos =")[1].split(";")[0]
     assert "triage" not in script.split("permitidos =")[1].split(";")[0]
     assert "none" not in script.split("permitidos =")[1].split(";")[0]
@@ -86,6 +96,7 @@ def test_secretos_solo_en_job_review_y_sin_checkout():
     resolver = next(paso for paso in pasos if paso.get("id") == "pr-context")
     assert resolver["if"] == "env.OCR_ENABLED == 'true'"
     assert "context.issue.number" in resolver["with"]["script"]
+    assert "github.event.issue.number || github.run_id" in texto_review
 
 
 def test_concurrency_solo_agrupa_invocaciones():

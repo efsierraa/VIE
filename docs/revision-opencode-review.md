@@ -47,7 +47,9 @@ El job `permisos` consulta `GET /repos/{owner}/{repo}/collaborators/{username}/p
 | `triage` | No |
 | `none` | No |
 
-No se usa `author_association` como única condición: `COLLABORATOR` incluye colaboradores externos con permiso de solo lectura o triage. La API devuelve el permiso efectivo, que es el criterio que decide si el job `review` corre.
+La API devuelve dos campos: `permission` con los roles base (`admin`, `write`, `read`, `none`) y `role_name` con el rol efectivo más alto, que puede ser `maintain` o `triage`. El script acepta si cualquiera de los dos está en `admin`, `maintain` o `write`. No se usa `author_association` como única condición: `COLLABORATOR` incluye colaboradores externos con permiso de solo lectura o triage. El permiso efectivo es el criterio que decide si el job `review` corre.
+
+El output `es_mantenedor` arranca en `false`. Un error 404 o 403 de la API publica un aviso y omite la revisión; un 5xx, un 429 o un fallo sin estado marcan el job `permisos` como fallido para que la PR muestre que no se pudo verificar el permiso en vez de quedar en verde sin revisión.
 
 Los secretos `OCR_LLM_*` solo se referencian en el job `review`; si el job `permisos` no devuelve `es_mantenedor=true`, `review` se salta y no llega a ejecutarse la acción ni se consumen credenciales.
 
@@ -64,7 +66,7 @@ Configura en GitHub → *Settings → Secrets and variables → Actions*:
 
 Si faltan `OCR_LLM_URL`, `OCR_LLM_AUTH_TOKEN` o `OCR_LLM_MODEL`, el job `review` publica un aviso y termina en verde sin ejecutar la acción.
 
-El workflow no hace `actions/checkout` ni lee archivos locales del PR: el paso previo consulta los metadatos de la PR (`base_ref` y `head_sha`) con la API y la acción trabaja con esos datos. Usa la configuración de `main` con el token del repositorio base y permisos mínimos (`contents: read`, `pull-requests: write`). No usa `pull_request_target`.
+El workflow no hace `actions/checkout` ni lee archivos locales del PR: el paso previo consulta los metadatos de la PR (`base_ref` y `head_sha`) con la API y la acción trabaja con esos datos. Usa la configuración de `main` con el token del repositorio base. Los permisos son mínimos y por job: `contents: read` en todo el workflow y `pull-requests: write` solo en el job `review`, que publica los comentarios; el job `permisos` corre con `contents: read`. No usa `pull_request_target` ni amplía permisos con `issues: write`.
 
 ## Ciclo de revisión por ronda
 
@@ -82,7 +84,8 @@ En cada ronda el workflow usa el SHA actual del head de la PR y conserva la sesi
 - no tenga disparador `pull_request` ni `pull_request_target`;
 - se active solo por `issue_comment` de tipo `created`;
 - exija PR, autor no bot, comando al inicio del cuerpo y permiso de mantenedor consultado con la API (lo que incluye a la cuenta del mantenedor aunque el comentario lo publique un agente autorizado);
-- acepte `admin`, `maintain` y `write`, y rechace el resto;
-- conserve los permisos `contents: read` y `pull-requests: write` y el aviso sin credenciales.
+- acepte `admin`, `maintain` y `write` en `permission` o `role_name`, y rechace el resto;
+- capture errores de la API (output `false` por defecto, fallo visible en 5xx/429 y aviso en 404/403);
+- conserve los permisos por job (`contents: read` en el workflow, `pull-requests: write` solo en `review`) y el aviso sin credenciales.
 
 En GitHub, el evento `issue_comment` ejecuta la versión del workflow que está en la rama por defecto (`main`). Para probar un cambio del workflow en una PR hay que fusionarlo o ejecutar la lógica de la prueba en local.
