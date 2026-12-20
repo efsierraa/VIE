@@ -6,11 +6,13 @@ import asyncio
 import json
 from unittest.mock import MagicMock
 
+import pytest
 from conftest import login
 from fastapi import Request
 
 import app.main as main
 from app.database import SessionLocal
+from app.documentos import DocumentoInvalido
 from app.main import error_interno
 from app.models import User
 from app.routers import api as api_router
@@ -55,6 +57,55 @@ def test_csv_no_expone_el_texto_de_una_excepcion_desconocida(client, monkeypatch
     assert "línea 2" in error
     assert "detalle interno" not in error
     assert "revisa los datos" in error
+    assert "Traceback" not in r.text
+
+
+def test_crear_usuario_no_expone_el_texto_de_una_excepcion_desconocida(client, monkeypatch):
+    login(client, "admin1")
+
+    def fallar(*args, **kwargs):
+        raise ValueError("detalle interno en /ruta/secreta")
+
+    monkeypatch.setattr(api_router, "_crear_usuario", fallar)
+    r = client.post(
+        "/api/users",
+        json={
+            "nombres": "Caso",
+            "apellidos": "Raro",
+            "username": "caso_raro",
+            "role": "guarda",
+            "email": "caso_raro@example.com",
+        },
+    )
+    assert r.status_code == 400
+    assert r.json()["detail"] == "No se pudo completar la operación: revisa los datos"
+    assert "detalle interno" not in r.text
+    assert "Traceback" not in r.text
+
+
+def test_procesar_foto_documento_no_expone_el_texto_de_una_excepcion_desconocida(monkeypatch):
+    def fallar(*args, **kwargs):
+        raise ValueError("detalle interno de la librería")
+
+    monkeypatch.setattr(api_router, "decodificar_foto", fallar)
+    with pytest.raises(DocumentoInvalido) as info:
+        api_router._procesar_foto_documento("data:image/png;base64,AAAA")
+    detalle = api_router._detalle_documento(info.value)
+    assert "detalle interno" not in detalle
+    assert "no es una imagen válida" in detalle
+
+
+def test_decodificar_foto_traduce_valueerror_de_pillow(monkeypatch):
+    from PIL import Image
+
+    def fallar(*args, **kwargs):
+        raise ValueError("detalle interno de la librería")
+
+    monkeypatch.setattr(Image, "open", fallar)
+    with pytest.raises(api_router.FotoInvalida) as info:
+        api_router.decodificar_foto("data:image/png;base64,iVBORw0KGgo=")
+    assert info.value.clave == "error.api.foto_invalida"
+    assert "detalle interno" not in str(info.value)
 
 
 def test_csv_duplicado_conserva_el_usuario_en_el_mensaje(client):

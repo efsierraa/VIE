@@ -35,17 +35,11 @@ MENSAJES_ERROR_USUARIO = {
 
 
 class UsuarioInvalido(ValueError):
-    """Error de validación con un código estable para traducirlo en la API.
+    """Error de validación con un código estable para traducirlo en la API."""
 
-    `mensaje` solo debe usarse en códigos cuyo texto se compone dinámicamente
-    (por ejemplo `ubicacion_larga` o `residente_ubicacion`); para el resto el
-    texto sale de `MENSAJES_ERROR_USUARIO` y coincide con el código.
-    """
-
-    def __init__(self, codigo: str, mensaje: str | None = None):
-        self.mensaje_custom = mensaje is not None
+    def __init__(self, codigo: str):
         clave = MENSAJES_ERROR_USUARIO.get(codigo, "error.usuario.generico")
-        super().__init__(mensaje if mensaje is not None else clave)
+        super().__init__(clave)
         self.codigo = codigo
         self.clave = clave
 
