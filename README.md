@@ -545,8 +545,8 @@ $env:VIE_SECRET = "dev-secret-local-cambia-esto"
 $env:VIE_SEED_CLAVE = "una-clave-segura"
 .venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
 
-# levantar el servidor
-.venv\Scripts\python -m uvicorn app.main:app --reload
+# levantar el servidor (sin proxy headers de uvicorn: la IP sale del socket)
+.venv\Scripts\python -m uvicorn app.main:app --reload --no-proxy-headers
 ```
 
 Abre `http://127.0.0.1:8000`.
@@ -565,6 +565,15 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_COOKIE_SECURE` | `1` para cookies solo por HTTPS (producción) | `0` |
 | `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas y paquetes terminales | `12` |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP a admin y superadmin; `0` solo tests | `1` |
+| `VIE_RATE_LIMIT` | `1` activa límites de tasa (global y por ruta); `0` para pruebas | `1` |
+| `VIE_RATE_LIMIT_GLOBAL` | Ráfaga máxima por IP; `0` desactiva solo el límite global | `600` |
+| `VIE_RATE_LIMIT_GLOBAL_VENTANA` | Segundos de recarga de la ráfaga | `60` |
+| `VIE_RATE_LIMIT_MAX_CLAVES` | Máximo de IPs en cada mapa de contadores | `10000` |
+| `VIE_MAX_REQUEST_BYTES` | Tamaño máximo de solicitud en bytes; `0` lo desactiva | `33554432` (32 MiB) |
+| `VIE_CLIENT_IP_HEADER` | Cabecera de IP del proxy: vacío (socket), `cf-connecting-ip`, `x-forwarded-for` | vacío |
+| `VIE_PROXY_CONFIABLE` | `1` acepta la cabecera aunque no haya `VIE_TRUSTED_PROXIES` (solo detrás de un borde) | vacío |
+| `VIE_PROXY_HOPS` | Saltos confiables desde la derecha con `x-forwarded-for` | `1` |
+| `VIE_TRUSTED_PROXIES` | IPs/CIDR de proxies de los que se acepta la cabecera | vacío |
 | `VIE_DEFAULT_ORG_NAME` | Organización de los datos migrados | `Organización principal` |
 | `VIE_DEFAULT_CONJUNTO_NAME` | Conjunto de los datos migrados | `Conjunto principal` |
 | `VIE_DEFAULT_CONJUNTO_CODE` | Código de login de ese conjunto | `principal` |
@@ -624,7 +633,7 @@ Con el celular y el PC en la **misma red Wi-Fi**:
 4. Reinicia uvicorn con esos archivos, escuchando en la red:
 
    ```powershell
-   .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 `
+   .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers `
      --ssl-keyfile $env:USERPROFILE\certs\192.168.1.50-key.pem `
      --ssl-certfile $env:USERPROFILE\certs\192.168.1.50.pem
    ```
@@ -651,6 +660,10 @@ navegador no envía cookies `Secure` por HTTP y el login falla.
 ## Despliegue gratuito
 
 El repo incluye [`render.yaml`](render.yaml): Render lee ese archivo y crea el servicio solo.
+Si actualizas un servicio ya creado, revisa que su **Start Command** en el dashboard
+incluya `--no-proxy-headers` (o recréalo desde el blueprint); si conserva el comando
+anterior, la IP del cliente no debe considerarse confiable. Detalle en
+[docs/seguridad-ddos.md](docs/seguridad-ddos.md).
 La base de datos va en **Neon** (Postgres gratuito permanente).
 
 ### Paso 1 — Base de datos en Neon
@@ -768,7 +781,7 @@ de mensajes en `/plataforma` cuando quieras envíos automáticos.
 Render suspende el servicio gratuito tras 15 minutos sin tráfico y lo reactiva con la
 siguiente visita; el primer arranque tarda alrededor de un minuto. Al arrancar, la app abre
 el puerto HTTP sin esperar a las migraciones: la preparación de la base corre en segundo
-plano, `/health` y `/static` responden de inmediato, y las demás rutas esperan hasta que el
+plano, `/health`, `/i18n` y `/static` responden de inmediato, y las demás rutas esperan hasta que el
 esquema está listo (o devuelven 503 con `Retry-After` si la espera supera 75 segundos). La
 conexión a Postgres tiene un timeout de 10 segundos, cada intento de arranque se corta a
 los 60 segundos y los errores de conexión se reintentan cada 5 segundos hasta 12 intentos,
@@ -786,8 +799,12 @@ comportamiento de la app no evita la suspensión del plan gratuito.
   por rol y por propietario.
 - 2FA TOTP obligatorio para administración y plataforma ([guía](docs/2fa-admin.md)); QR
   firmados con HMAC (sal separada) y un solo uso.
-- Limitador de fuerza bruta, cabeceras de seguridad (CSP, HSTS...), fotos validadas y sin
-  EXIF.
+- Límite global por IP (token bucket configurable, `429` con `Retry-After`), límites por
+  ruta para login, 2FA, invitación, escaneos, cambio de clave e integraciones, y tamaño
+  máximo de solicitud (`413`) con memoria acotada. La IP del cliente se resuelve con
+  política de proxy en Render (`CF-Connecting-IP` y uvicorn sin proxy headers); ver
+  [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
+- Cabeceras de seguridad (CSP, HSTS...), fotos validadas y sin EXIF.
 - Invitaciones de un solo uso con token hasheado y vencimiento a 72 horas.
 - Logs JSON, `/health`, retención de 12 meses para visitas y paquetes, 30 días para
   fotos de paquetes y 12 meses para fotos de soporte de documento (cifradas), CI con

@@ -9,3 +9,4 @@ Operador: la administración del conjunto. VIE es la herramienta.
 5. HTTPS siempre (Render). Cookies Secure + HttpOnly + SameSite=Lax. Sesión 12 h.
 6. Logs semanales: el admin revisa `login_fallido`, `2fa_fallido`, `clave_*`, `2fa_reiniciado` en Render (retención 7 días).
 7. Incidentes: ver `respuesta-incidentes.md`. Vulnerabilidades: `SECURITY.md`.
+8. Abuso y tasa: límite global por IP, límites por ruta, tamaño máximo de solicitud y memoria acotada (ver `docs/seguridad-ddos.md`). Render aporta protección DDoS de borde; el código no sustituye una protección volumétrica.

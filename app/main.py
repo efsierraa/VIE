@@ -26,7 +26,7 @@ from sqlalchemy.exc import (
     TimeoutError as SQLAlchemyTimeoutError,
 )
 
-from app import i18n, integraciones, recordatorios
+from app import i18n, integraciones, limitador, recordatorios
 from app.contactos import ContactoInvalido
 from app.database import Base, SessionLocal, engine
 from app.models import ROLE_SUPERADMIN, User
@@ -1058,12 +1058,7 @@ class EsperarEsquemaMiddleware:
     def _ruta_libre(path: str) -> bool:
         limpio = unquote(path).replace("\\", "/")
         normalizado = posixpath.normpath("/" + limpio.lstrip("/"))
-        return (
-            normalizado in RUTAS_SIN_ESQUEMA
-            or normalizado.startswith("/i18n/")
-            or normalizado == "/static"
-            or normalizado.startswith("/static/")
-        )
+        return normalizado in RUTAS_SIN_ESQUEMA or limitador.ruta_sin_limite(path)
 
     @staticmethod
     async def _responder_503(scope, receive, send, detalle: str) -> None:
@@ -1115,6 +1110,7 @@ class EsperarEsquemaMiddleware:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _verificar_secreto()
+    limitador.avisar_configuracion_proxy()
     app.state.arranque_terminado = asyncio.Event()
     app.state.arranque_ok = False
     app.state.arranque_timeout = False
@@ -1204,6 +1200,7 @@ app.add_middleware(EsperarEsquemaMiddleware)
 # respuesta final, incluidos los estáticos, y conserva las cabeceras de seguridad y
 # X-Request-Id que añaden los middleware internos.
 app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
+app.add_middleware(limitador.LimiteSolicitudMiddleware)
 app.mount("/static", EstaticosConCache(directory="app/static"), name="static")
 app.include_router(web.router)
 app.include_router(api.router)
@@ -1285,6 +1282,25 @@ def cambiar_idioma(request: Request, idioma: str = Form(...), siguiente: str = F
         secure=os.environ.get("VIE_COOKIE_SECURE") == "1",
     )
     return respuesta
+
+
+@app.middleware("http")
+async def limite_global(request: Request, call_next):
+    """Límite global de solicitudes por IP; /health y /static no consumen."""
+    if (
+        not limitador.HABILITADO
+        or limitador.LIMITE_GLOBAL_MAX <= 0
+        or limitador.ruta_sin_limite(request.url.path)
+    ):
+        return await call_next(request)
+    espera = limitador.consumir_global(request)
+    if espera is not None:
+        return JSONResponse(
+            {"detail": i18n.tr(request, "error.demasiadas_peticiones")},
+            status_code=429,
+            headers={"Retry-After": str(espera)},
+        )
+    return await call_next(request)
 
 
 @app.middleware("http")

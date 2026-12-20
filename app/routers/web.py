@@ -49,7 +49,7 @@ from app.documentos import (
     etiqueta_tipo,
     nombre_tipo,
 )
-from app.limitador import registrar_intento, verificar_limite
+from app.limitador import ip_cliente, ip_socket, registrar_intento, verificar_limite
 from app.models import (
     CODIGO_PLATAFORMA,
     MINUTOS_GRACIA_EDICION,
@@ -579,12 +579,19 @@ def login(
     user = _usuario_de_login(db, codigo, username)
     if user is None or not verify_password(password, user.password_hash):
         registrar_intento(request, "login")
+        ip = ip_cliente(request)
         log.warning(
             "login_fallido ip=%s conjunto=%s usuario=%s",
-            request.client.host if request.client else "?",
+            ip,
             codigo,
             username,
         )
+        if log.isEnabledFor(logging.DEBUG):
+            log.debug(
+                "login_fallido_peer ip=%s peer=%s",
+                ip,
+                ip_socket(request),
+            )
         return templates.TemplateResponse(
             request,
             "login.html",

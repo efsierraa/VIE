@@ -237,8 +237,8 @@ $env:VIE_SECRET = "dev-secret-local-cambia-esto"
 $env:VIE_SEED_CLAVE = "una-clave-segura"
 .venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
 
-# start the server
-.venv\Scripts\python -m uvicorn app.main:app --reload
+# start the server (without uvicorn proxy headers: client IP comes from the socket)
+.venv\Scripts\python -m uvicorn app.main:app --reload --no-proxy-headers
 ```
 
 Open `http://127.0.0.1:8000`.
@@ -256,6 +256,15 @@ Open `http://127.0.0.1:8000`.
 | `VIE_COOKIE_SECURE` | `1` for HTTPS-only cookies (production) | `0` |
 | `VIE_RETENTION_MONTHS` | Months before purging terminal visits and packages | `12` |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` requires TOTP for admin and superadmin; `0` only for tests | `1` |
+| `VIE_RATE_LIMIT` | `1` enables rate limits (global and per route); `0` for tests | `1` |
+| `VIE_RATE_LIMIT_GLOBAL` | Maximum burst per IP; `0` disables only the global limit | `600` |
+| `VIE_RATE_LIMIT_GLOBAL_VENTANA` | Seconds to refill the burst | `60` |
+| `VIE_RATE_LIMIT_MAX_CLAVES` | Maximum IPs stored in each counter map | `10000` |
+| `VIE_MAX_REQUEST_BYTES` | Maximum request size in bytes; `0` disables it | `33554432` (32 MiB) |
+| `VIE_CLIENT_IP_HEADER` | Proxy IP header: empty (socket), `cf-connecting-ip`, `x-forwarded-for` | empty |
+| `VIE_PROXY_CONFIABLE` | `1` accepts the header even without `VIE_TRUSTED_PROXIES` (only behind an edge) | empty |
+| `VIE_PROXY_HOPS` | Trusted hops from the right with `x-forwarded-for` | `1` |
+| `VIE_TRUSTED_PROXIES` | IPs/CIDRs of proxies whose header is accepted | empty |
 | `VIE_DEFAULT_ORG_NAME` | Organization for migrated data | `Organización principal` |
 | `VIE_DEFAULT_CONJUNTO_NAME` | Community for migrated data | `Conjunto principal` |
 | `VIE_DEFAULT_CONJUNTO_CODE` | Login code for that community | `principal` |
@@ -299,7 +308,7 @@ With the phone and PC on the **same Wi-Fi network**:
 4. Restart uvicorn with those files, listening on the network:
 
    ```powershell
-   .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 `
+   .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers `
      --ssl-keyfile $env:USERPROFILE\certs\192.168.1.50-key.pem `
      --ssl-certfile $env:USERPROFILE\certs\192.168.1.50.pem
    ```
@@ -316,7 +325,11 @@ Do not disable TLS verification to remove the warning: neither `verify=False` in
 
 ## Free deployment
 
-The repository includes [`render.yaml`](render.yaml): Render reads that file and creates the service on its own. The database runs on **Neon** (permanent free Postgres).
+The repository includes [`render.yaml`](render.yaml): Render reads that file and creates the service on its own.
+If you update an existing service, check that its **Start Command** in the dashboard includes
+`--no-proxy-headers` (or recreate it from the blueprint); if it keeps the old command, do not
+consider the client IP trustworthy. Details in [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
+The database runs on **Neon** (permanent free Postgres).
 
 ### Step 1 — Database on Neon
 
@@ -404,7 +417,7 @@ Done: sign in at `https://vie-XXXX.onrender.com` with the community code and the
 
 ### Free service wake-up
 
-Render suspends the free service after 15 minutes without traffic and reactivates it on the next visit; the first startup takes around a minute. On startup, the app opens the HTTP port without waiting for migrations: database preparation runs in the background, `/health` and `/static` respond immediately, and other routes wait until the schema is ready (or return 503 with `Retry-After` if the wait exceeds 75 seconds). The Postgres connection has a 10-second timeout, each startup attempt is cut off at 60 seconds, and connection errors are retried every 5 seconds up to 12 attempts, so a suspended Neon does not leave startup hanging without opening the port. If attempts are exhausted, routes return 503 immediately and the log records `arranque_db_fallo`.
+Render suspends the free service after 15 minutes without traffic and reactivates it on the next visit; the first startup takes around a minute. On startup, the app opens the HTTP port without waiting for migrations: database preparation runs in the background, `/health`, `/i18n`, and `/static` respond immediately, and other routes wait until the schema is ready (or return 503 with `Retry-After` if the wait exceeds 75 seconds). The Postgres connection has a 10-second timeout, each startup attempt is cut off at 60 seconds, and connection errors are retried every 5 seconds up to 12 attempts, so a suspended Neon does not leave startup hanging without opening the port. If attempts are exhausted, routes return 503 immediately and the log records `arranque_db_fallo`.
 
 If the service responds `503` with `x-render-routing: hibernate-wake-error`, Render could not wake the instance (for example, after exhausting the month's 750 free hours or due to a provider failure). Check the logs and service status in Render; this app behavior does not avoid free-plan suspension.
 
@@ -412,7 +425,8 @@ If the service responds `503` with `x-render-routing: hibernate-wake-error`, Ren
 
 - Passwords with bcrypt (minimum 8), signed sessions with expiration, authorization by community, role, and owner.
 - Mandatory TOTP 2FA for administration and platform ([guide](docs/2fa-admin-en.md)); QR codes signed with HMAC (separate salt) and single-use.
-- Brute-force limiter, security headers (CSP, HSTS...), validated photos without EXIF.
+- Global per-IP limit (configurable token bucket, `429` with `Retry-After`), per-route limits for login, 2FA, invitations, scans, password changes, and integrations, and a maximum request size (`413`) with bounded memory. The client IP is resolved with a proxy policy on Render (`CF-Connecting-IP` and uvicorn without proxy headers); see [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
+- Security headers (CSP, HSTS...), validated photos without EXIF.
 - Single-use invitations with hashed token and 72-hour expiration.
 - JSON logs, `/health`, 12-month retention for visits and packages, 30 days for package photos, and 12 months for encrypted document support photos, CI with pytest + pip-audit, and verified backups.
 

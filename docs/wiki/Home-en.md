@@ -26,6 +26,11 @@ To install, develop, deploy, back up, or audit security, see the [repository REA
 | **Support** | Reports with screenshots or video that are published as GitHub issues. | [Support](soporte-en) |
 | **Identity documents** | National ID card, foreigner ID card, and passport by code or photo. | [Identity documents](documentos-de-identidad-en) |
 
+## Usage limits and common messages
+
+- `429` with `Retry-After`: the app received too many requests from your connection in a short time, or you exceeded the allowed attempts on a protected route (for example, the 2FA code). Wait the seconds indicated in `Retry-After` and try again; do not keep sending requests.
+- `413`: the submission exceeds the maximum allowed size. If it happens when sending a support report, check that attachments do not exceed 25 MB in total.
+
 ## What is published here
 
 - **In this wiki:** user and operating flows by role and module, states, requirements, visible messages, high-level operational settings, and business rules.

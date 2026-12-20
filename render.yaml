@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-proxy-headers
     envVars:
       - key: PYTHON_VERSION
         value: 3.13.5
@@ -13,6 +13,23 @@ services:
       - key: VIE_CREDENTIALS_KEY
         generateValue: true
       - key: VIE_COOKIE_SECURE
+        value: "1"
+      # Render recibe el trafico a traves de Cloudflare; CF-Connecting-IP no lo
+      # puede falsificar el cliente. Requiere --no-proxy-headers en el
+      # startCommand efectivo (este archivo o el dashboard de Render): si un
+      # servicio existente conserva el comando previo, uvicorn reescribe
+      # request.client.host con X-Forwarded-For y la IP seria falsificable.
+      # VIE_PROXY_CONFIABLE=1 declara que el unico acceso publico es el borde
+      # de Render; con VIE_PROXY_CONFIABLE=1 sin VIE_TRUSTED_PROXIES la cabecera
+      # se acepta de cualquier peer, asi que no lo definas fuera de ese borde.
+      # Sin la marca y sin VIE_TRUSTED_PROXIES la cabecera se ignora.
+      # AVISO: si un servicio existente conserva el startCommand anterior (sin
+      # --no-proxy-headers), elimina VIE_PROXY_CONFIABLE o recrea el servicio
+      # desde este blueprint; de lo contrario la cabecera se aceptaria sobre
+      # un request.client.host ya reescrito por uvicorn.
+      - key: VIE_CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: VIE_PROXY_CONFIABLE
         value: "1"
       - key: VIE_DATABASE_URL
         sync: false  # pega aquí tu URL de Postgres (Neon: postgresql://...)
