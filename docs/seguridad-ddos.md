@@ -112,7 +112,7 @@ La política implementada en `app/limitador.py` es:
 |---|---|---|
 | `VIE_CLIENT_IP_HEADER` | vacío (por defecto), `cf-connecting-ip`, `x-forwarded-for` | Cabecera que se acepta como IP del cliente. Vacío ignora todas las cabeceras y usa la IP del socket |
 | `VIE_PROXY_CONFIABLE` | `1` o vacío (por defecto) | Permite aceptar la cabecera sin `VIE_TRUSTED_PROXIES`, declarando que el único acceso público es el borde confiable (el blueprint de Render la define en `1`) |
-| `VIE_PROXY_HOPS` | entero ≥ 1 (por defecto `1`) | Con `x-forwarded-for`, cuántas entradas confiables se cuentan desde la derecha; nunca se toma la primera entrada |
+| `VIE_PROXY_HOPS` | entero ≥ 1 (por defecto `1`) | Con `x-forwarded-for`, cuántas entradas confiables se cuentan desde la derecha; nunca se toma la primera entrada. Si es mayor que 1 exige `VIE_TRUSTED_PROXIES`; sin redes, la cabecera se ignora |
 | `VIE_TRUSTED_PROXIES` | IPs o CIDR separados por coma | Si se define, la cabecera solo se acepta cuando la IP del socket pertenece a una de esas redes; con `x-forwarded-for` también se validan los saltos intermedios desechados |
 
 Reglas:
@@ -125,6 +125,8 @@ Reglas:
   usa la IP del socket. Para `X-Forwarded-For` se exige una sola cabecera con
   la lista separada por comas (varias cabeceras se rechazan y caen al socket) y,
   si hay redes configuradas, los saltos intermedios deben pertenecer a ellas.
+  Con `VIE_PROXY_HOPS > 1` y sin `VIE_TRUSTED_PROXIES`, la cabecera
+  `X-Forwarded-For` se ignora y el arranque registra `xff_saltos_sin_redes`.
   La IP del socket nunca se toma de cabeceras del cliente.
 - En Render, `render.yaml` usa `VIE_CLIENT_IP_HEADER=cf-connecting-ip` y
   `startCommand: uvicorn ... --no-proxy-headers`. Cloudflare documenta que

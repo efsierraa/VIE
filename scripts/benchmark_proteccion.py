@@ -33,6 +33,13 @@ os.environ["VIE_SECRET"] = "benchmark-local-no-produccion"
 os.environ["VIE_COOKIE_SECURE"] = "0"
 os.environ["VIE_RATE_LIMIT"] = "1"
 os.environ["VIE_DATABASE_URL"] = "sqlite:///:memory:"
+os.environ["VIE_RATE_LIMIT_GLOBAL"] = "600"
+os.environ["VIE_RATE_LIMIT_GLOBAL_VENTANA"] = "60"
+os.environ["VIE_RATE_LIMIT_MAX_CLAVES"] = "10000"
+os.environ["VIE_MAX_REQUEST_BYTES"] = str(32 * 1024 * 1024)
+os.environ["VIE_CLIENT_IP_HEADER"] = ""
+os.environ["VIE_TRUSTED_PROXIES"] = ""
+os.environ["VIE_PROXY_CONFIABLE"] = ""
 
 import httpx  # noqa: E402
 
@@ -86,12 +93,6 @@ async def _correr(requests: int, concurrency: int) -> dict:
 
 
 async def _ejecutar(args) -> dict:
-    # Calienta plantillas y caché de estáticos antes de medir.
-    transporte = httpx.ASGITransport(app=app, client=IP_CLIENTE)
-    async with httpx.AsyncClient(transport=transporte, base_url="http://testserver") as cliente:
-        for _ in range(3):
-            await cliente.get(RUTA)
-
     originales = (
         limitador.HABILITADO,
         limitador.LIMITE_GLOBAL_MAX,
@@ -99,6 +100,14 @@ async def _ejecutar(args) -> dict:
     )
     resultados = {}
     try:
+        # Calienta plantillas y caché de estáticos antes de medir.
+        transporte = httpx.ASGITransport(app=app, client=IP_CLIENTE)
+        async with httpx.AsyncClient(
+            transport=transporte, base_url="http://testserver"
+        ) as cliente:
+            for _ in range(3):
+                await cliente.get(RUTA)
+
         limitador.reiniciar()
         limitador.HABILITADO = False
         resultados["base_sin_limitador"] = await _correr(args.requests, args.concurrency)

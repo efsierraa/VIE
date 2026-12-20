@@ -85,6 +85,12 @@ def avisar_configuracion_proxy() -> None:
     """Avisa si la cabecera de IP configurada se ignora o se acepta sin redes."""
     if not MODO_IP:
         return
+    if MODO_IP == "x-forwarded-for" and PROXY_HOPS > 1 and not PROXIES_CONFIABLES:
+        _log.warning(
+            "xff_saltos_sin_redes saltos=%s: se ignora X-Forwarded-For hasta "
+            "definir VIE_TRUSTED_PROXIES",
+            PROXY_HOPS,
+        )
     if not PROXIES_CONFIABLES and not CONFIAR_PROXY:
         _log.warning(
             "proxy_sin_confianza cabecera=%s: se ignora hasta definir "
@@ -172,6 +178,10 @@ def _ip_desde_cabecera(request: Request) -> str:
             return ""
         return _normalizar_ip(valores[0])
     if MODO_IP == "x-forwarded-for":
+        # Con más de un salto no se puede distinguir qué entradas anexó el
+        # borde sin redes confiables: se ignora la cabecera completa.
+        if PROXY_HOPS > 1 and not PROXIES_CONFIABLES:
+            return ""
         valores = request.headers.getlist("x-forwarded-for")
         # Varias cabeceras X-Forwarded-For permiten dejar una entrada del
         # cliente a la derecha; solo se acepta una cabecera con la lista.

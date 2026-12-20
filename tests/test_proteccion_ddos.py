@@ -251,6 +251,18 @@ def test_ip_cliente_xff_toma_saltos_desde_la_derecha(monkeypatch):
     assert limitador.ip_cliente(peer_no_confiable) == "203.0.113.50"
 
 
+def test_xff_varios_saltos_sin_redes_se_ignora(monkeypatch):
+    monkeypatch.setattr(limitador, "MODO_IP", "x-forwarded-for")
+    monkeypatch.setattr(limitador, "PROXY_HOPS", 2)
+    monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
+    monkeypatch.setattr(limitador, "CONFIAR_PROXY", True)
+    peticion = _request(
+        cabeceras=[("x-forwarded-for", "6.6.6.6, 198.51.100.7, 10.0.0.6")],
+        peer="10.0.0.5",
+    )
+    assert limitador.ip_cliente(peticion) == "10.0.0.5"
+
+
 def test_cabecera_se_ignora_sin_redes_ni_opt_in_explicito(monkeypatch):
     monkeypatch.setattr(limitador, "MODO_IP", "cf-connecting-ip")
     monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
