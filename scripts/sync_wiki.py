@@ -131,7 +131,8 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
 def _entorno_base() -> dict[str, str]:
     entorno = dict(os.environ)
     entorno["GIT_TERMINAL_PROMPT"] = "0"
-    entorno.setdefault("LC_ALL", "C")
+    entorno["LC_ALL"] = "C"
+    entorno["LC_MESSAGES"] = "C"
     entorno.pop("GIT_ASKPASS", None)
     entorno.pop("GIT_CONFIG_PARAMETERS", None)
     entorno.pop("VIE_WIKI_TOKEN", None)
@@ -299,13 +300,14 @@ def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
             )
         if clave not in nombres_por_cf:
             continue
+        if entry.is_dir():
+            colisiones.append(entry.name)
+            continue
         if entry.name != nombres_por_cf[clave]:
             raise RuntimeError(
                 f"La wiki contiene '{entry.name}', que colisiona por mayúsculas/minúsculas con "
                 f"'{nombres_por_cf[clave]}' de docs/wiki."
             )
-        if entry.is_dir():
-            colisiones.append(entry.name)
     if colisiones:
         raise RuntimeError(
             "La wiki contiene directorios con el mismo nombre que archivos de docs/wiki: "
@@ -407,9 +409,6 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
     token = token_env or clave_remota
     message = _sanitize(message, token)
 
-    if MAX_INTENTOS_PUSH < 1:
-        raise RuntimeError("MAX_INTENTOS_PUSH debe ser al menos 1.")
-
     with tempfile.TemporaryDirectory(prefix="vie-wiki-") as tmp:
         tmp_path = Path(tmp)
         if os.name != "nt":
@@ -449,13 +448,20 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                     + _sanitize(_formatear_eliminados(eliminados), token)
                 )
 
+            actor = os.environ.get("GITHUB_ACTOR", "").strip()
+            nombre_autor = actor or "github-actions[bot]"
+            email_autor = (
+                f"{actor}@users.noreply.github.com"
+                if actor
+                else "41898282+github-actions[bot]@users.noreply.github.com"
+            )
             _run(
                 [
                     "git",
                     "-c",
-                    "user.name=github-actions[bot]",
+                    f"user.name={nombre_autor}",
                     "-c",
-                    "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+                    f"user.email={email_autor}",
                     "commit",
                     "--quiet",
                     "--cleanup=verbatim",

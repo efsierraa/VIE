@@ -98,17 +98,17 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert (ROOT / "requirements-wiki.txt").read_text(encoding="utf-8").strip() == "pytest==9.1.1"
     assert "python -m pytest --noconftest tests/test_wiki.py -q" in workflow
     assert "dry_run:" in workflow
-    assert "VIE_WIKI_DRY_RUN: ${{ inputs.dry_run || 'false' }}" in workflow
+    assert 'VIE_WIKI_DRY_RUN: "false"' in workflow
     assert "x-access-token" not in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
     assert "VIE_WIKI_BRANCH: master" in workflow
     assert "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')" in workflow
     assert "needs.validate.result == 'success'" in workflow
-    assert "inputs.dry_run != true" in workflow
+    assert "github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run != 'true')" in workflow
     assert "Simular sincronización (dry-run)" in workflow
     assert 'VIE_WIKI_DRY_RUN: "true"' in workflow
     assert "group: wiki-sync-validate-${{ github.ref }}" in workflow
-    assert "group: wiki-sync-publish" in workflow
+    assert "group: wiki-sync-publish-${{ github.ref }}" in workflow
     assert "cancel-in-progress: true" in workflow
     assert "cancel-in-progress: false" in workflow
     assert "cache: pip" in workflow
@@ -266,9 +266,10 @@ def test_entorno_git_conserva_config_por_entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "ssh")
     monkeypatch.setenv("VIE_WIKI_TOKEN", "no-debe-heredarse")
     monkeypatch.setenv("GIT_ASKPASS", "/askpass-heredado")
-    monkeypatch.delenv("LC_ALL", raising=False)
+    monkeypatch.setenv("LC_ALL", "es_ES.UTF-8")
     modulo = _cargar_sync_wiki()
     assert modulo._entorno_base()["LC_ALL"] == "C"
+    assert modulo._entorno_base()["LC_MESSAGES"] == "C"
     entorno = modulo._entorno_git(tmp_path, "usuario", "secreto")
     assert entorno["GIT_CONFIG_COUNT"] == "2"
     assert entorno["GIT_CONFIG_KEY_0"] == "core.sshCommand"
