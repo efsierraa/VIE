@@ -16,6 +16,8 @@ on:
         type: string
 
 permissions:
+  # GITHUB_TOKEN con contents: write puede empujar al repositorio .wiki.git
+  # de este mismo repositorio; el job solo lee el código origen.
   contents: write
 
 concurrency:
@@ -28,6 +30,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
       - name: Publicar páginas de docs/wiki en la wiki
         env:
           VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git
@@ -35,5 +40,5 @@ jobs:
           VIE_WIKI_BRANCH: ${{ inputs.wiki_branch || 'master' }}
           VIE_WIKI_SHA: ${{ github.sha }}
         run: >-
-          python3 scripts/sync_wiki.py --source docs/wiki
+          python scripts/sync_wiki.py --source docs/wiki
           --message "docs(wiki): sincroniza docs/wiki (${VIE_WIKI_SHA})"
