@@ -103,12 +103,15 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "VIE_WIKI_BRANCH: master" in workflow
     assert "(github.event_name == 'push' && github.sha != '')" in workflow
     assert "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')" in workflow
-    assert "group: wiki-sync-${{ github.ref }}" in workflow
+    assert "group: wiki-sync-validate-${{ github.ref }}" in workflow
+    assert "group: wiki-sync-publish" in workflow
     assert "cancel-in-progress: true" in workflow
+    assert "cancel-in-progress: false" in workflow
+    assert "cache: pip" in workflow
+    assert "cache-dependency-path: requirements.txt" in workflow
     assert "shell: bash" in workflow
     assert "needs: validate" in workflow
     assert "  validate:" in workflow
-    assert "cache: pip" not in workflow
     assert "ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.sha }}" in workflow
     assert '"AGENTS.md"' in workflow
     publish_section = workflow.split("Publicar páginas de docs/wiki en la wiki", 1)[1]
@@ -254,7 +257,9 @@ def test_entorno_git_conserva_config_por_entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "ssh")
     monkeypatch.setenv("VIE_WIKI_TOKEN", "no-debe-heredarse")
     monkeypatch.setenv("GIT_ASKPASS", "/askpass-heredado")
+    monkeypatch.delenv("LC_ALL", raising=False)
     modulo = _cargar_sync_wiki()
+    assert modulo._entorno_base()["LC_ALL"] == "C"
     entorno = modulo._entorno_git(tmp_path, "usuario", "secreto")
     assert entorno["GIT_CONFIG_COUNT"] == "2"
     assert entorno["GIT_CONFIG_KEY_0"] == "core.sshCommand"

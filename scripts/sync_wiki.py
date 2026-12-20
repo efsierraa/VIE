@@ -131,6 +131,7 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
 def _entorno_base() -> dict[str, str]:
     entorno = dict(os.environ)
     entorno["GIT_TERMINAL_PROMPT"] = "0"
+    entorno.setdefault("LC_ALL", "C")
     entorno.pop("GIT_ASKPASS", None)
     entorno.pop("GIT_CONFIG_PARAMETERS", None)
     entorno.pop("VIE_WIKI_TOKEN", None)
