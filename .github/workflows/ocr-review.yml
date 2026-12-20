@@ -30,7 +30,8 @@ permissions:
 
 concurrency:
   # Solo las invocaciones comparten grupo; un comentario cualquiera no debe
-  # cancelar una revisión en curso.
+  # cancelar una revisión en curso. El filtro debe coincidir con el `if` del
+  # job `permisos`: `concurrency` no admite `env` ni salidas de otro job.
   group: >-
     ${{
       (
@@ -50,6 +51,8 @@ jobs:
   permisos:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Mantén este filtro en sincronía con `concurrency.group`; el test
+    # `test_ocr_workflow.py` comprueba que ambos exijan lo mismo.
     if: |
       github.event.issue.pull_request
       && github.event.comment.user.type != 'Bot'
@@ -65,19 +68,31 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
-            const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              username: context.actor,
-            });
+            const username = context.payload.comment.user.login;
             const permitidos = ['admin', 'maintain', 'write'];
-            const esMantenedor = permitidos.includes(data.permission);
+            let permiso = 'none';
+            let esMantenedor = false;
+            let verificado = false;
+            try {
+              const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                username,
+              });
+              permiso = data.permission || 'none';
+              esMantenedor = permitidos.includes(permiso);
+              verificado = true;
+            } catch (error) {
+              core.notice(
+                `No se pudo verificar el permiso de ${username} (${error.status || error.message}); se omite OpenCodeReview.`,
+              );
+            }
             core.setOutput('es_mantenedor', String(esMantenedor));
-            core.notice(
-              esMantenedor
-                ? `${context.actor} tiene permiso ${data.permission}; se ejecuta OpenCodeReview.`
-                : `${context.actor} no tiene permiso de mantenedor (${data.permission || 'none'}); se omite OpenCodeReview.`,
-            );
+            if (esMantenedor) {
+              core.notice(`${username} tiene permiso ${permiso}; se ejecuta OpenCodeReview.`);
+            } else if (verificado) {
+              core.notice(`${username} no tiene permiso de mantenedor (${permiso}); se omite OpenCodeReview.`);
+            }
 
   review:
     runs-on: ubuntu-latest

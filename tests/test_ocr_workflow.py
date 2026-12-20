@@ -57,9 +57,13 @@ def test_permisos_consulta_api_y_acepta_solo_niveles_de_mantenedor():
     paso = next(s for s in job["steps"] if s.get("id") == "permiso")
     assert paso["uses"].startswith("actions/github-script@")
     script = paso["with"]["script"]
+    assert "const username = context.payload.comment.user.login;" in script
     assert "getCollaboratorPermissionLevel" in script
-    assert "username: context.actor" in script
+    assert "username," in script
+    assert "context.actor" not in script
     assert "['admin', 'maintain', 'write']" in script
+    assert "let esMantenedor = false;" in script
+    assert "try {" in script and "} catch (error) {" in script
     assert "core.setOutput('es_mantenedor', String(esMantenedor))" in script
     assert "read" not in script.split("permitidos =")[1].split(";")[0]
     assert "triage" not in script.split("permitidos =")[1].split(";")[0]
@@ -92,3 +96,17 @@ def test_concurrency_solo_agrupa_invocaciones():
     assert "startsWith(github.event.comment.body, '@open-code-review')" in grupo
     assert "github.event_name == 'pull_request'" not in grupo
     assert "github.event_name == 'pull_request'" not in WORKFLOW.read_text(encoding="utf-8")
+
+
+def test_filtro_de_disparo_coincide_en_concurrency_y_permisos():
+    workflow = cargar_workflow()
+    grupo = workflow["concurrency"]["group"]
+    condicion = workflow["jobs"]["permisos"]["if"]
+    for predicado in (
+        "github.event.issue.pull_request",
+        "github.event.comment.user.type != 'Bot'",
+        "startsWith(github.event.comment.body, '/open-code-review')",
+        "startsWith(github.event.comment.body, '@open-code-review')",
+    ):
+        assert predicado in grupo
+        assert predicado in condicion
