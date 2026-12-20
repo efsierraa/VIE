@@ -8,6 +8,12 @@ on:
       - "scripts/sync_wiki.py"
       - ".github/workflows/wiki-sync.yml"
   workflow_dispatch:
+    inputs:
+      wiki_branch:
+        description: "Rama del repositorio VIE.wiki.git que se actualiza"
+        required: false
+        default: "master"
+        type: string
 
 permissions:
   contents: write
@@ -21,8 +27,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Publicar páginas de docs/wiki en la wiki
         env:
           VIE_WIKI_REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.wiki.git
-        run: python3 scripts/sync_wiki.py --source docs/wiki --branch master --message "docs(wiki): sincroniza docs/wiki (${{ github.sha }})"
+          VIE_WIKI_BRANCH: ${{ inputs.wiki_branch || 'master' }}
+          VIE_WIKI_SHA: ${{ github.sha }}
+        run: python3 scripts/sync_wiki.py --source docs/wiki --message "docs(wiki): sincroniza docs/wiki (${VIE_WIKI_SHA})"
