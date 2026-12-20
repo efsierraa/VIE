@@ -28,10 +28,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-os.environ.setdefault("VIE_SECRET", "benchmark-local-no-produccion")
-os.environ.setdefault("VIE_COOKIE_SECURE", "0")
-os.environ.setdefault("VIE_RATE_LIMIT", "1")
-os.environ.setdefault("VIE_DATABASE_URL", "sqlite:///:memory:")
+# Se fuerzan para que un .env o el entorno local no apunten a datos reales.
+os.environ["VIE_SECRET"] = "benchmark-local-no-produccion"
+os.environ["VIE_COOKIE_SECURE"] = "0"
+os.environ["VIE_RATE_LIMIT"] = "1"
+os.environ["VIE_DATABASE_URL"] = "sqlite:///:memory:"
 
 import httpx  # noqa: E402
 
@@ -118,6 +119,13 @@ async def _ejecutar(args) -> dict:
         limitador.LIMITE_GLOBAL_MAX = args.limit
         limitador.LIMITE_GLOBAL_VENTANA = args.window
         resultados["global_limitado"] = await _correr(args.requests, args.concurrency)
+        if resultados["global_limitado"]["429_con_retry_after"] != resultados[
+            "global_limitado"
+        ]["estados"].get(429, 0) or not resultados["global_limitado"]["estados"].get(429):
+            raise SystemExit(
+                "El escenario limitado debe producir 429 con Retry-After: "
+                f"{resultados['global_limitado']}"
+            )
     finally:
         limitador.reiniciar()
         (

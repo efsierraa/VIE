@@ -85,10 +85,10 @@ Memoria y limpieza:
   solicitud.
 - Los intentos por ruta usan una cola por `(nombre de límite, IP)` con eventos
   de la última hora, tope de 1024 eventos por clave y tope de claves (`popleft`
-  descarta el evento más antiguo; `verificar_limite` valida que `max_intentos`
-  no supere ese tope). La poda revisa hasta 64 claves de cada mapa sin cortarse
-  en la primera clave viva, y acelera de cada 1024 a cada 64 operaciones
-  cuando algún mapa alcanza el 80 % de `MAX_CLAVES`.
+  descarta el evento más antiguo). Los llamadores actuales usan `max_intentos`
+  de 120 o menos, por debajo del tope. La poda revisa hasta 64 claves de cada
+  mapa sin cortarse en la primera clave viva, y acelera de cada 1024 a cada 64
+  operaciones cuando algún mapa alcanza el 80 % de `MAX_CLAVES`.
 - Si se escala a varias instancias, este estado no se comparte; los límites por
   IP seguirían siendo por proceso hasta migrar a un almacén compartido.
 

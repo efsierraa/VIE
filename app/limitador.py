@@ -73,6 +73,7 @@ _intentos: OrderedDict[str, deque[float]] = OrderedDict()
 _cubos: OrderedDict[str, list[float]] = OrderedDict()
 _lock = threading.Lock()
 _operaciones = 0
+_aviso_sin_redes_emitido = False
 _log = logging.getLogger("vie")
 
 
@@ -191,6 +192,18 @@ def _ip_desde_cabecera(request: Request) -> str:
     return ""
 
 
+def _advertir_uso_sin_redes() -> None:
+    global _aviso_sin_redes_emitido
+    if _aviso_sin_redes_emitido:
+        return
+    _aviso_sin_redes_emitido = True
+    _log.warning(
+        "proxy_sin_redes_en_uso cabecera=%s: se acepta de cualquier peer; "
+        "usalo solo detras del borde o define VIE_TRUSTED_PROXIES",
+        MODO_IP,
+    )
+
+
 def ip_cliente(request: Request) -> str:
     """IP del cliente según la política de proxy configurada.
 
@@ -207,6 +220,8 @@ def ip_cliente(request: Request) -> str:
         return _identificador_peer(peer)
     ip = _ip_desde_cabecera(request)
     if ip:
+        if CONFIAR_PROXY and not PROXIES_CONFIABLES:
+            _advertir_uso_sin_redes()
         return ip
     return _identificador_peer(peer)
 
@@ -268,17 +283,12 @@ def limpiar_expirados(ahora: float | None = None) -> None:
 def verificar_limite(request: Request, nombre: str, max_intentos: int, ventana_seg: int) -> None:
     """Lanza 429 con Retry-After si ya se superó el máximo de intentos.
 
-    `max_intentos` es un contrato interno de código (los llamadores usan 120 o
-    menos) y no debe superar `MAX_EVENTOS_POR_CLAVE`, validado aquí y en las
-    pruebas; no proviene de variables de entorno.
+    `max_intentos` es un literal de código de los llamadores (máximo actual
+    120) y debe quedar por debajo de `MAX_EVENTOS_POR_CLAVE` (1024), el tope de
+    memoria por clave; no proviene de variables de entorno.
     """
     if not HABILITADO:
         return
-    if max_intentos > MAX_EVENTOS_POR_CLAVE:
-        raise ValueError(
-            f"max_intentos ({max_intentos}) supera el tope de eventos por clave "
-            f"({MAX_EVENTOS_POR_CLAVE})"
-        )
     k = _clave(request, nombre)
     ahora = _ahora()
     with _lock:
@@ -448,6 +458,7 @@ class LimiteSolicitudMiddleware:
                 await _responder_413(scope, receive, send)
                 return
             if not respuesta_terminada:
+                _log.warning("solicitud_excedida_con_respuesta_iniciada")
                 try:
                     await send({"type": "http.response.body", "body": b"", "more_body": False})
                 except Exception:

@@ -20,7 +20,9 @@ services:
       # servicio existente conserva el comando previo, uvicorn reescribe
       # request.client.host con X-Forwarded-For y la IP seria falsificable.
       # VIE_PROXY_CONFIABLE=1 declara que el unico acceso publico es el borde
-      # de Render; sin el, o sin VIE_TRUSTED_PROXIES, la cabecera se ignora.
+      # de Render; con VIE_PROXY_CONFIABLE=1 sin VIE_TRUSTED_PROXIES la cabecera
+      # se acepta de cualquier peer, asi que no lo definas fuera de ese borde.
+      # Sin la marca y sin VIE_TRUSTED_PROXIES la cabecera se ignora.
       - key: VIE_CLIENT_IP_HEADER
         value: cf-connecting-ip
       - key: VIE_PROXY_CONFIABLE

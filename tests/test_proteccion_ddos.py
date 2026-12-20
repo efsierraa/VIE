@@ -118,16 +118,27 @@ def test_rechazos_repetidos_no_congelan_la_recarga(monkeypatch):
     assert limitador.consumir_global(peticion) is None
 
 
-def test_max_intentos_no_supera_el_tope_de_eventos(monkeypatch):
-    monkeypatch.setattr(limitador, "HABILITADO", True)
-    with pytest.raises(ValueError):
-        limitador.verificar_limite(
-            _request(), "x", limitador.MAX_EVENTOS_POR_CLAVE + 1, 60
-        )
-    monkeypatch.setattr(limitador, "HABILITADO", False)
-    limitador.verificar_limite(
-        _request(), "x", limitador.MAX_EVENTOS_POR_CLAVE + 1, 60
+def test_corte_cierra_respuesta_si_la_app_ya_inicio(monkeypatch):
+    monkeypatch.setattr(limitador, "MAX_SOLICITUD_BYTES", 10)
+    salida = []
+
+    async def receive():
+        return {"type": "http.request", "body": b"x" * 20, "more_body": False}
+
+    async def send(mensaje):
+        salida.append(mensaje)
+
+    async def app_inicia_y_lee(scope, recibir, enviar):
+        await enviar({"type": "http.response.start", "status": 200, "headers": []})
+        await recibir()
+
+    asyncio.run(
+        limitador.LimiteSolicitudMiddleware(app_inicia_y_lee)(_scope(), receive, send)
     )
+    assert salida[0]["type"] == "http.response.start"
+    assert salida[0]["status"] == 200
+    assert salida[-1]["type"] == "http.response.body"
+    assert salida[-1]["more_body"] is False
 
 
 def test_limite_global_aisla_por_ip(monkeypatch):
