@@ -25,15 +25,21 @@
     <a class="link" href="/cuenta">{{ t('base.mi_perfil') }}</a>
     <a class="link" href="/logout">{{ t('base.salir') }}</a>
     {% endif %}
-    <form class="selector-idioma" method="post" action="/idioma" aria-label="{{ t('idioma.etiqueta') }}">
+    <form class="selector-idioma" method="post" action="/idioma">
       <input type="hidden" name="siguiente" value="{{ request.url.path|e }}{% if request.url.query %}?{{ request.url.query|e }}{% endif %}">
-      <label class="solo-lector" for="selector-idioma">{{ t('idioma.etiqueta') }}</label>
-      <select id="selector-idioma" name="idioma">
+      {# Dos submit con aria-current en el idioma activo: no se usa aria-pressed
+         porque estos botones envían el formulario y recargan la página, ni un
+         radiogroup porque exige flechas; el estado se recalcula en cada render
+         del servidor y no es un toggle en cliente. El botón activo sigue
+         habilitado para conservar el foco y el anuncio del estado. #}
+      <div class="selector-idioma-grupo" role="group" aria-label="{{ t('idioma.etiqueta') }}" title="{{ t('idioma.etiqueta') }}">
         {% for codigo, nombre in idiomas_disponibles %}
-        <option value="{{ codigo }}"{% if codigo == idioma %} selected{% endif %}>{{ nombre }}</option>
+        <button type="submit" name="idioma" value="{{ codigo }}" class="idioma-opcion" aria-label="{{ t('idioma.opcion', nombre=nombre) }}"{% if codigo == idioma %} aria-current="true"{% endif %}>
+          <img class="bandera-idioma" src="{{ banderas_idioma[codigo] }}" alt="" aria-hidden="true" width="24" height="16">
+          <span class="idioma-sigla" aria-hidden="true">{{ codigo|upper }}</span>
+        </button>
         {% endfor %}
-      </select>
-      <button type="submit" class="small secundario">{{ t('idioma.cambiar') }}</button>
+      </div>
     </form>
   </nav>
 </header>

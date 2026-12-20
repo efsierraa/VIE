@@ -31,6 +31,10 @@ To install, develop, deploy, back up, or audit security, see the [repository REA
 - `429` with `Retry-After`: the app received too many requests from your connection in a short time, or you exceeded the allowed attempts on a protected route (for example, the 2FA code). Wait the seconds indicated in `Retry-After` and try again; do not keep sending requests.
 - `413`: the submission exceeds the maximum allowed size. If it happens when sending a support report, check that attachments do not exceed 25 MB in total.
 
+## Interface language
+
+The header includes a selector with flags (Colombia for Spanish, United Kingdom for English) and the **ES** and **EN** codes. Spanish is neutral Latin American Spanish (LATAM), not from Spain. Choosing an option reloads the screen in that language without changing the route, and the preference is stored in this browser for one year; Spanish is the default. The selector works with a keyboard and screen reader, and the active language is highlighted.
+
 ## What is published here
 
 - **In this wiki:** user and operating flows by role and module, states, requirements, visible messages, high-level operational settings, and business rules.

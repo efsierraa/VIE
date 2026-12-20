@@ -31,6 +31,10 @@ Para instalar, desarrollar, desplegar, respaldar o auditar seguridad, consulta e
 - `429` con `Retry-After`: la app recibió demasiadas solicitudes en poco tiempo desde tu conexión o superaste los intentos permitidos en una ruta protegida (por ejemplo, el código 2FA). Espera los segundos que indica `Retry-After` y vuelve a intentar; no sigas enviando solicitudes.
 - `413`: el envío supera el tamaño máximo permitido. Si ocurre al enviar un reporte de soporte, revisa que los adjuntos no superen 25 MB en total.
 
+## Idioma de la interfaz
+
+La cabecera incluye un selector con banderas (Colombia para español, Reino Unido para inglés) y las siglas **ES** y **EN**. El español es neutral de Latinoamérica (LATAM), no de España. Al elegir una opción, la pantalla se recarga en el idioma elegido sin cambiar de ruta y la preferencia queda guardada en este navegador durante un año; el español es el idioma por defecto. El selector funciona con teclado y lector de pantalla, y el idioma activo queda resaltado.
+
 ## Qué se publica aquí
 
 - **En esta wiki:** flujos de usuario y operación por rol y por módulo, estados, requisitos, mensajes visibles, configuración operativa de alto nivel y reglas de negocio.
