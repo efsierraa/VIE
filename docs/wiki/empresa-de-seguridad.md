@@ -1,0 +1,55 @@
+# Empresa de seguridad y plataforma
+
+Una instalación de VIE puede servir a varias organizaciones. La **organización** es quien opera la app: una empresa de seguridad, una inmobiliaria o la administración de un conjunto. Cada organización tiene uno o varios **conjuntos**, y cada conjunto es la frontera de datos.
+
+```mermaid
+flowchart TD
+  P[Superadministración de plataforma] --> O[Organización]
+  O --> C1[Conjunto A]
+  O --> C2[Conjunto B]
+  C1 --> U1[Cuentas: admin, guarda, residente, piscina]
+  C1 --> D1[Visitas, paquetes, piscina e historial]
+  C2 --> U2[Cuentas propias]
+  C2 --> D2[Datos propios]
+```
+
+«Empresa de seguridad» no es un rol de la app ni una entidad en el modelo: es un tipo de organización. Las cuentas de guarda pertenecen al conjunto, no a la empresa.
+
+## Qué hace la empresa de seguridad
+
+- Opera la portería de los conjuntos que tiene a cargo y crea sus organizaciones y conjuntos desde la plataforma.
+- Crea el primer administrador de cada conjunto por invitación y decide la configuración de mensajes de la plataforma.
+- La administración y el consejo de cada conjunto supervisan sus propios datos; la empresa no ve ni modifica datos operativos desde la plataforma.
+
+## Plataforma
+
+La **superadministración de plataforma** entra por `/login` con el código reservado `plataforma` y su usuario. El 2FA también es obligatorio. Desde `/plataforma`:
+
+- Crea y renombra organizaciones, crea conjuntos y crea el primer administrador de cada conjunto con al menos un contacto (correo o celular móvil con WhatsApp). La cuenta nace pendiente y la app intenta enviar la invitación automáticamente; también muestra el enlace manual una sola vez.
+- Configura **Integraciones de mensajes**: URL pública HTTPS, correo SMTP y WhatsApp/Twilio. Las credenciales se guardan cifradas con `VIE_CREDENTIALS_KEY` y nunca se devuelven completas; puede probar cada conexión.
+- Activa los interruptores maestros de correo y WhatsApp para toda la plataforma.
+- No ve visitas, paquetes, residentes ni piscina de los conjuntos.
+
+El primer superadministrador se crea por consola con `seed_platform.py`. Si pierde el teléfono y los códigos de respaldo, la recuperación también es por consola (`seed_platform.py --reset-2fa`). Los pasos de despliegue están en el [README](https://github.com/efsierraa/VIE#readme).
+
+## Aislamiento y login
+
+- **Login:** código del conjunto + usuario. El nombre de usuario es único por conjunto; el mismo usuario puede existir en dos conjuntos. El navegador recuerda el código después de escribirlo una vez.
+- **Aislamiento:** visitas, paquetes, piscina, cuentas e historial se filtran por conjunto. Un usuario de otro conjunto recibe 404 o 400, nunca datos ajenos.
+- **Conjunto inactivo:** bloquea el login y las sesiones abiertas de sus usuarios; los datos quedan intactos.
+- **Datos heredados:** al arrancar se migran a «Organización principal / Conjunto principal» con código `principal`. Los códigos de conjunto son únicos sin distinguir mayúsculas.
+
+## Mensajes e invitaciones
+
+Cada administrador de conjunto decide en `/admin` si su conjunto usa correo y WhatsApp. La plataforma configura las credenciales y los maestros:
+
+- Las **invitaciones** intentan primero correo y, si falta o falla, WhatsApp. Nunca envían ambos si el primero tuvo éxito. Si no hay URL pública HTTPS válida, no se envían enlaces automáticos y queda el enlace manual.
+- Los **avisos de paquetes** se envían solo a residentes con cuenta cuando el paquete queda `en_porteria`, con una ventana de tres días entre avisos reales. WhatsApp es el canal principal; si ambos canales están encendidos se intentan los dos.
+- En producción WhatsApp exige plantillas aprobadas por Meta y un remitente aprobado. El sandbox gratuito solo entrega a números unidos al sandbox.
+- Los interruptores por conjunto nacen así: correo encendido (si hay SMTP y maestro) y WhatsApp apagado.
+
+La guía operativa de URL pública, SMTP, Twilio, plantillas, costos y diagnóstico está solo en el repositorio: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md) y [`docs/whatsapp-twilio.md`](https://github.com/efsierraa/VIE/blob/main/docs/whatsapp-twilio.md).
+
+## Cuentas del personal
+
+La empresa y la administración del conjunto crean cuentas de `guarda`, `piscina` y `admin` por invitación o CSV. Ver [Cuentas](cuentas). Para la configuración de 2FA y recuperación, ver [Administración](administracion).

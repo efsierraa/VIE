@@ -1,0 +1,504 @@
+"""Wiki de usuario: páginas fuente, enlaces, regla de publicación y sincronización."""
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+WIKI_DIR = ROOT / "docs" / "wiki"
+LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+
+REQUIRED_PAGES = {
+    "Home.md",
+    "_Sidebar.md",
+    "guarda.md",
+    "administracion.md",
+    "residente.md",
+    "empresa-de-seguridad.md",
+    "visitas.md",
+    "paquetes.md",
+    "piscina.md",
+    "cuentas.md",
+    "soporte.md",
+    "documentos-de-identidad.md",
+}
+
+
+def _links(page: Path) -> list[str]:
+    return LINK_RE.findall(page.read_text(encoding="utf-8"))
+
+
+def test_paginas_de_la_wiki_existen():
+    presentes = {p.name for p in WIKI_DIR.glob("*.md")}
+    assert REQUIRED_PAGES <= presentes
+
+
+def test_enlaces_internos_de_la_wiki_resuelven():
+    rotos = []
+    for page in sorted(WIKI_DIR.glob("*.md")):
+        for destino in _links(page):
+            if destino.startswith(("http://", "https://", "#")):
+                continue
+            nombre = destino.split("#", 1)[0]
+            if not nombre.endswith(".md"):
+                nombre += ".md"
+            if not (WIKI_DIR / nombre).is_file():
+                rotos.append(f"{page.name} -> {destino}")
+    assert not rotos, "Enlaces internos rotos: " + ", ".join(rotos)
+
+
+def test_home_indexa_roles_y_modulos():
+    texto = (WIKI_DIR / "Home.md").read_text(encoding="utf-8")
+    for destino in (
+        "guarda",
+        "administracion",
+        "residente",
+        "empresa-de-seguridad",
+        "visitas",
+        "paquetes",
+        "piscina",
+        "cuentas",
+        "soporte",
+    ):
+        assert f"]({destino})" in texto
+
+
+def test_readme_enlaza_a_la_wiki_y_a_la_regla():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "https://github.com/efsierraa/VIE/wiki" in readme
+    assert "docs/wiki-publicacion.md" in readme
+    assert "docs/wiki/" in readme
+    agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert "docs/wiki/" in agents
+    assert "scripts/sync_wiki.py" in agents
+    assert "docs/wiki-publicacion.md" in agents
+    assert "UX/UI" in agents
+    publicacion = (ROOT / "docs" / "wiki-publicacion.md").read_text(encoding="utf-8")
+    assert "UX/UI" in publicacion
+
+
+def test_workflow_wiki_publica_al_cambiar_docs_wiki():
+    workflow = (ROOT / ".github" / "workflows" / "wiki-sync.yml").read_text(encoding="utf-8")
+    assert "docs/wiki/**" in workflow
+    assert "contents: read" in workflow
+    assert "contents: write" in workflow
+    assert "scripts/sync_wiki.py" in workflow
+    assert ".github/workflows/wiki-sync.yml" in workflow
+    assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in workflow
+    assert "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7" in workflow
+    assert 'python-version: "3.13"' in workflow
+    assert "VIE_WIKI_TOKEN: ${{ github.token }}" in workflow
+    assert "VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git" in workflow
+    assert "persist-credentials: false" in workflow
+    assert "pip install -r requirements-wiki.txt" in workflow
+    assert (ROOT / "requirements-wiki.txt").read_text(encoding="utf-8").strip() == "pytest==9.1.1"
+    assert "python -m pytest --noconftest tests/test_wiki.py -q" in workflow
+    assert "dry_run:" in workflow
+    assert "VIE_WIKI_DRY_RUN: \"false\"" not in workflow
+    assert "x-access-token" not in workflow
+    assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
+    assert "VIE_WIKI_BRANCH: master" in workflow
+    assert "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')" in workflow
+    assert "needs.validate.result == 'success'" in workflow
+    assert "github.ref == 'refs/heads/main' && needs.validate.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false))" in workflow
+    assert "Simular sincronización (dry-run)" in workflow
+    assert 'VIE_WIKI_DRY_RUN: "true"' in workflow
+    assert "group: wiki-sync-validate-${{ github.ref }}" in workflow
+    assert "group: wiki-sync-publish-${{ github.ref }}" in workflow
+    assert "cancel-in-progress: true" in workflow
+    assert "cancel-in-progress: false" in workflow
+    assert "cache: pip" in workflow
+    assert "cache-dependency-path: requirements-wiki.txt" in workflow
+    assert "shell: bash" in workflow
+    assert "needs: validate" in workflow
+    assert "  validate:" in workflow
+    assert "ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.sha }}" in workflow
+    assert '"AGENTS.md"' in workflow
+    publish_section = workflow.split("Publicar páginas de docs/wiki en la wiki", 1)[1]
+    run_block = publish_section.split("run:", 1)[1].splitlines()[:3]
+    run_text = " ".join(line.strip() for line in run_block if line.strip())
+    assert "${{" not in run_text
+    assert "scripts/sync_wiki.py --source docs/wiki" in run_text
+    assert "--message" not in run_text
+    assert "echo \"Modo dry-run" not in workflow
+
+
+def _cargar_sync_wiki():
+    spec = importlib.util.spec_from_file_location("sync_wiki", ROOT / "scripts" / "sync_wiki.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def test_sanitize_oculta_credenciales():
+    modulo = _cargar_sync_wiki()
+    assert modulo._sanitize("https://x-access-token:secreto@github.com/a/b") == "https://***@github.com/a/b"
+    assert "secreto" not in modulo._sanitize("https://x-access-token:sec@reto@github.com/a/b")
+    assert "secreto" not in modulo._sanitize("https://x-access-token:secreto@github.com/ruta@v2")
+    assert modulo._sanitize("https://github.com/ruta@v2") == "https://github.com/ruta@v2"
+    assert modulo._sanitize("fallo con token secreto", secreto="secreto") == "fallo con token ***"
+    assert modulo._sanitize("error github.com/x-access-token:secreto@host", secreto="secreto") == "error github.com/x-access-token:***@host"
+    assert modulo._sanitize("https://github.com/a/b?token=secreto&x=1") == "https://github.com/a/b?token=***&x=1"
+    assert modulo._formatear_eliminados(["\x80malo"]) == "\\x80malo"
+    assert modulo._formatear_eliminados(["\u2028malo"]) == "\\u2028malo"
+
+
+def test_mensaje_por_defecto_usa_sha(monkeypatch):
+    modulo = _cargar_sync_wiki()
+    monkeypatch.delenv("VIE_WIKI_SHA", raising=False)
+    assert modulo._mensaje_por_defecto() == "docs(wiki): publica docs/wiki"
+    monkeypatch.setenv("VIE_WIKI_SHA", "abc123")
+    assert modulo._mensaje_por_defecto() == "docs(wiki): sincroniza docs/wiki (abc123)"
+
+
+def test_separa_credenciales_del_remoto():
+    modulo = _cargar_sync_wiki()
+    limpio, usuario, clave = modulo._sin_credenciales("https://x-access-token:secreto@github.com/efsierraa/VIE.wiki.git")
+    assert limpio == "https://github.com/efsierraa/VIE.wiki.git"
+    assert usuario == "x-access-token"
+    assert clave == "secreto"
+    limpio, usuario, clave = modulo._sin_credenciales("https://usuario:p@ss@github.com/a@v2")
+    assert limpio == "https://github.com/a@v2"
+    assert usuario == "usuario"
+    assert clave == "p@ss"
+    assert modulo._sin_credenciales("https://github.com/a@v2") == ("https://github.com/a@v2", None, None)
+    with pytest.raises(RuntimeError, match="URL con esquema"):
+        modulo._sin_credenciales("repo.wiki.git")
+    with pytest.raises(RuntimeError, match="URL con esquema"):
+        modulo._sin_credenciales("git@github.com:efsierraa/VIE.wiki.git")
+    with pytest.raises(RuntimeError, match="no soportado"):
+        modulo._sin_credenciales("ssh://git@github.com/efsierraa/VIE.wiki.git")
+    with pytest.raises(RuntimeError, match="usa https://"):
+        modulo._sin_credenciales("http://github.com/efsierraa/VIE.wiki.git")
+    with pytest.raises(RuntimeError, match="usuario sin clave"):
+        modulo._sin_credenciales("https://TOKEN@github.com/efsierraa/VIE.wiki.git")
+    with pytest.raises(RuntimeError, match="clave sin usuario"):
+        modulo._sin_credenciales("https://:TOKEN@github.com/efsierraa/VIE.wiki.git")
+    with pytest.raises(RuntimeError, match="usuario del remoto"):
+        modulo._sin_credenciales("https://%22%24%28id%29:TOKEN@github.com/efsierraa/VIE.wiki.git")
+    with pytest.raises(RuntimeError, match="usuario sin clave"):
+        modulo._sin_credenciales("https://otro@github.com/efsierraa/VIE.wiki.git?token=SECRETO")
+    with pytest.raises(RuntimeError, match="token en la URL está vacío"):
+        modulo._sin_credenciales("https://github.com/efsierraa/VIE.wiki.git?token=")
+    with pytest.raises(RuntimeError, match="file:// no admite credenciales"):
+        modulo._sin_credenciales("file:///tmp/repo.git?token=SECRETO")
+    assert modulo._sin_credenciales("https://github.com/a/b#frag") == ("https://github.com/a/b", None, None)
+    limpio, usuario, clave = modulo._sin_credenciales("https://github.com/efsierraa/VIE.wiki.git?token=secreto&x=1")
+    assert limpio == "https://github.com/efsierraa/VIE.wiki.git?x=1"
+    assert usuario is None
+    assert clave == "secreto"
+
+
+def test_aplicar_espejo_rechaza_colision_por_mayusculas(tmp_path, monkeypatch):
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    archivo = origen / "Home.md"
+    archivo.write_text("# VIE\n", encoding="utf-8")
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    (clone / "home.md").write_text("# Otro\n", encoding="utf-8")
+    modulo = _cargar_sync_wiki()
+    with pytest.raises(RuntimeError, match="mayúsculas"):
+        modulo._aplicar_espejo(clone, [archivo])
+
+    class EntradaFalsa:
+        def __init__(self, nombre):
+            self.name = nombre
+
+        def is_symlink(self):
+            return False
+
+    clone_wiki = tmp_path / "clone_wiki"
+    clone_wiki.mkdir()
+    original = Path.iterdir
+    monkeypatch.setattr(
+        Path,
+        "iterdir",
+        lambda self: iter([EntradaFalsa("Guia.md"), EntradaFalsa("guia.md")]) if self == clone_wiki else original(self),
+    )
+    with pytest.raises(RuntimeError, match="entradas que solo difieren"):
+        modulo._aplicar_espejo(clone_wiki, [archivo])
+
+
+def test_sync_wiki_rechaza_credenciales_en_url_y_token_distintos(tmp_path, monkeypatch):
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n", encoding="utf-8")
+    monkeypatch.setenv("VIE_WIKI_TOKEN", "token-env")
+    modulo = _cargar_sync_wiki()
+    with pytest.raises(RuntimeError, match="VIE_WIKI_TOKEN"):
+        modulo.sync(origen, "https://usuario:token-url@github.com/a/b.wiki.git", "master", "msg")
+
+
+def test_sync_wiki_rechaza_mensaje_con_control(tmp_path):
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n", encoding="utf-8")
+    modulo = _cargar_sync_wiki()
+    with pytest.raises(RuntimeError, match="caracteres de control"):
+        modulo.sync(origen, (tmp_path / "remoto.git").as_uri(), "master", "mensaje\x00invalido")
+
+
+def test_aplicar_espejo_elimina_symlink_de_la_wiki(tmp_path, monkeypatch):
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    archivo = origen / "Home.md"
+    archivo.write_text("# VIE\n", encoding="utf-8")
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    (clone / "Home.md").write_text("# Viejo\n", encoding="utf-8")
+    enlace = clone / "enlace.md"
+    enlace.write_text("# Enlace\n", encoding="utf-8")
+    original = Path.is_symlink
+    monkeypatch.setattr(Path, "is_symlink", lambda self: self == enlace or original(self))
+    modulo = _cargar_sync_wiki()
+    eliminados = modulo._aplicar_espejo(clone, [archivo])
+    assert "enlace.md" in eliminados
+    assert not enlace.exists()
+
+
+def test_entorno_git_conserva_config_por_entorno(tmp_path, monkeypatch):
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.sshCommand")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "ssh")
+    monkeypatch.setenv("VIE_WIKI_TOKEN", "no-debe-heredarse")
+    monkeypatch.setenv("GIT_ASKPASS", "/askpass-heredado")
+    monkeypatch.setenv("LC_ALL", "es_ES.UTF-8")
+    modulo = _cargar_sync_wiki()
+    assert modulo._entorno_base()["LC_ALL"] == "C"
+    assert modulo._entorno_base()["LC_MESSAGES"] == "C"
+    entorno = modulo._entorno_git(tmp_path, "usuario", "secreto")
+    assert entorno["GIT_CONFIG_COUNT"] == "2"
+    assert entorno["GIT_CONFIG_KEY_0"] == "core.sshCommand"
+    assert entorno["GIT_CONFIG_KEY_1"] == "credential.helper"
+    assert entorno["GIT_CONFIG_VALUE_1"] == ""
+    assert entorno["VIE_WIKI_ASKPASS_TOKEN"] == "secreto"
+    assert "VIE_WIKI_TOKEN" not in entorno
+    askpass = Path(entorno["GIT_ASKPASS"])
+    assert "secreto" not in askpass.read_text(encoding="utf-8")
+    assert "VIE_WIKI_ASKPASS_TOKEN" in askpass.read_text(encoding="utf-8")
+    sin_token = modulo._entorno_git(tmp_path, "usuario", None)
+    assert sin_token["GIT_TERMINAL_PROMPT"] == "0"
+    assert "VIE_WIKI_TOKEN" not in sin_token
+    assert "VIE_WIKI_ASKPASS_TOKEN" not in sin_token
+    assert "GIT_ASKPASS" in sin_token
+    assert "exit 1" in Path(sin_token["GIT_ASKPASS"]).read_text(encoding="utf-8")
+
+
+def _git(*args: str, cwd: Path | None = None) -> str:
+    r = subprocess.run(
+        ["git", *args],
+        cwd=str(cwd) if cwd else None,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    assert r.returncode == 0, r.stderr or r.stdout
+    return r.stdout.strip()
+
+
+def _publicar(origen: Path, remoto: str, *extra: str):
+    return subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "sync_wiki.py"), "--source", str(origen), "--remote", remoto, *extra],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+
+def _repo_wiki_inicial(tmp_path: Path) -> Path:
+    remoto = tmp_path / "remoto.git"
+    _git("init", "--bare", "--initial-branch=master", str(remoto))
+    semilla = tmp_path / "semilla"
+    _git("clone", remoto.as_uri(), str(semilla))
+    _git("config", "core.autocrlf", "false", cwd=semilla)
+    _git("config", "user.name", "Prueba", cwd=semilla)
+    _git("config", "user.email", "prueba@example.com", cwd=semilla)
+    (semilla / "Home.md").write_text("# VIE\n\nContenido viejo.\n", encoding="utf-8")
+    _git("add", "Home.md", cwd=semilla)
+    _git("commit", "-m", "wiki inicial", cwd=semilla)
+    _git("push", "origin", "HEAD:master", cwd=semilla)
+    return remoto
+
+
+def test_sync_wiki_espeja_actualiza_y_elimina(tmp_path):
+    remoto = _repo_wiki_inicial(tmp_path)
+
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n\nContenido nuevo.\n", encoding="utf-8")
+    os.utime(origen / "Home.md", (946684800, 946684800))
+    (origen / "guarda.md").write_text("# Guarda\n\nPágina nueva.\n", encoding="utf-8")
+
+    r = _publicar(origen, remoto.as_uri())
+    assert r.returncode == 0, r.stderr or r.stdout
+    _git("clone", remoto.as_uri(), str(tmp_path / "lectura"))
+    lectura = tmp_path / "lectura"
+    _git("config", "core.autocrlf", "false", cwd=lectura)
+    assert (lectura / "Home.md").read_text(encoding="utf-8").strip() == "# VIE\n\nContenido nuevo."
+    assert (lectura / "guarda.md").read_text(encoding="utf-8").strip() == "# Guarda\n\nPágina nueva."
+
+    r = _publicar(origen, remoto.as_uri())
+    assert r.returncode == 0, r.stderr or r.stdout
+    assert "Wiki sin cambios" in r.stdout
+
+    (origen / "guarda.md").unlink()
+    r = _publicar(origen, remoto.as_uri())
+    assert r.returncode == 0, r.stderr or r.stdout
+    _git("pull", "origin", "master", cwd=lectura)
+    assert not (lectura / "guarda.md").exists()
+    assert "Elimina de la wiki entradas ausentes en docs/wiki: guarda.md" in _git("log", "-1", "--format=%B", cwd=lectura)
+
+
+def test_sync_wiki_rechaza_enlaces_simbolicos(tmp_path, monkeypatch):
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n", encoding="utf-8")
+    (origen / "enlace.md").write_text("# Enlace\n", encoding="utf-8")
+    original = Path.is_symlink
+    monkeypatch.setattr(Path, "is_symlink", lambda self: self.name == "enlace.md" or original(self))
+    modulo = _cargar_sync_wiki()
+    with pytest.raises(RuntimeError, match="enlaces simbólicos"):
+        modulo.sync(origen, str(tmp_path / "remoto.git"), "master", "msg")
+
+
+def test_sync_wiki_rechaza_subdirectorios(tmp_path):
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n", encoding="utf-8")
+    (origen / "sub").mkdir()
+
+    r = _publicar(origen, (tmp_path / "remoto.git").as_uri())
+    assert r.returncode != 0
+    assert "subdirectorios" in r.stderr
+    assert "sub" in r.stderr
+
+
+def test_sync_wiki_diagnostica_rama_inexistente_y_fallo_de_acceso(tmp_path):
+    remoto = _repo_wiki_inicial(tmp_path)
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n", encoding="utf-8")
+
+    r = _publicar(origen, remoto.as_uri(), "--branch", "rama-que-no-existe")
+    assert r.returncode != 0
+    assert "no existe" in r.stderr
+
+    r = _publicar(origen, remoto.as_uri(), "--branch=--upload-pack=malo")
+    assert r.returncode != 0
+    assert "Nombre de rama inválido" in r.stderr
+
+    r = _publicar(origen, remoto.as_uri(), "--branch=foo..bar")
+    assert r.returncode != 0
+    assert "Nombre de rama inválido" in r.stderr
+
+    r = _publicar(origen, remoto.as_uri(), "--branch=feature*")
+    assert r.returncode != 0
+    assert "caracteres glob" in r.stderr
+
+    r = _publicar(origen, (tmp_path / "no-existe.git").as_uri())
+    assert r.returncode != 0
+    assert "No se pudo acceder" in r.stderr
+
+
+def test_sync_wiki_lista_archivos_eliminados_en_subdirectorios(tmp_path):
+    remoto = _repo_wiki_inicial(tmp_path)
+    manual = tmp_path / "manual"
+    _git("clone", remoto.as_uri(), str(manual))
+    _git("config", "core.autocrlf", "false", cwd=manual)
+    _git("config", "user.name", "Prueba", cwd=manual)
+    _git("config", "user.email", "prueba@example.com", cwd=manual)
+    (manual / "viejo").mkdir()
+    (manual / "viejo" / "sub.md").write_text("# Viejo\n", encoding="utf-8")
+    _git("add", "viejo", cwd=manual)
+    _git("commit", "-m", "página manual", cwd=manual)
+    _git("push", "origin", "HEAD:master", cwd=manual)
+
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n\nContenido nuevo.\n", encoding="utf-8")
+
+    r = _publicar(origen, remoto.as_uri())
+    assert r.returncode == 0, r.stderr or r.stdout
+    _git("clone", remoto.as_uri(), str(tmp_path / "lectura2"))
+    lectura = tmp_path / "lectura2"
+    _git("config", "core.autocrlf", "false", cwd=lectura)
+    assert not (lectura / "viejo").exists()
+    mensaje = _git("log", "-1", "--format=%B", cwd=lectura)
+    assert "viejo/sub.md" in mensaje
+
+
+def test_sync_wiki_no_sobrescribe_cambios_concurrentes(tmp_path, monkeypatch):
+    remoto = _repo_wiki_inicial(tmp_path)
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n\nContenido nuevo.\n", encoding="utf-8")
+
+    modulo = _cargar_sync_wiki()
+    original = modulo._run
+    carrera = {"hecha": False}
+
+    def run_con_carrera(cmd, cwd=None, env=None):
+        if cmd[:2] == ["git", "push"] and not carrera["hecha"]:
+            carrera["hecha"] = True
+            manual = tmp_path / "manual2"
+            _git("clone", remoto.as_uri(), str(manual))
+            _git("config", "core.autocrlf", "false", cwd=manual)
+            _git("config", "user.name", "Otra", cwd=manual)
+            _git("config", "user.email", "otra@example.com", cwd=manual)
+            (manual / "Home.md").write_text("# VIE\n\nCambio concurrente.\n", encoding="utf-8")
+            (manual / "manual.md").write_text("# Manual\n", encoding="utf-8")
+            _git("add", "-A", cwd=manual)
+            _git("commit", "-m", "cambio concurrente", cwd=manual)
+            _git("push", "origin", "HEAD:master", cwd=manual)
+        return original(cmd, cwd=cwd, env=env)
+
+    monkeypatch.setattr(modulo, "_run", run_con_carrera)
+    with pytest.raises(RuntimeError, match="cambió durante la sincronización"):
+        modulo.sync(origen, remoto.as_uri(), "master", "docs(wiki): prueba")
+    assert carrera["hecha"]
+
+    _git("clone", remoto.as_uri(), str(tmp_path / "lectura3"))
+    lectura = tmp_path / "lectura3"
+    _git("config", "core.autocrlf", "false", cwd=lectura)
+    assert (lectura / "Home.md").read_text(encoding="utf-8").strip() == "# VIE\n\nCambio concurrente."
+    assert (lectura / "manual.md").exists()
+
+
+def test_sync_wiki_reintenta_push_rechazado_sin_cambios_en_arbol(tmp_path, monkeypatch):
+    remoto = _repo_wiki_inicial(tmp_path)
+    origen = tmp_path / "origen"
+    origen.mkdir()
+    (origen / "Home.md").write_text("# VIE\n\nContenido nuevo.\n", encoding="utf-8")
+
+    modulo = _cargar_sync_wiki()
+    original = modulo._run
+    carrera = {"hecha": False}
+
+    def run_con_carrera(cmd, cwd=None, env=None):
+        if cmd[:2] == ["git", "push"] and not carrera["hecha"]:
+            carrera["hecha"] = True
+            manual = tmp_path / "manual3"
+            _git("clone", remoto.as_uri(), str(manual))
+            _git("config", "core.autocrlf", "false", cwd=manual)
+            _git("config", "user.name", "Otra", cwd=manual)
+            _git("config", "user.email", "otra@example.com", cwd=manual)
+            _git("commit", "--allow-empty", "-m", "carrera sin cambios", cwd=manual)
+            _git("push", "origin", "HEAD:master", cwd=manual)
+        return original(cmd, cwd=cwd, env=env)
+
+    monkeypatch.setattr(modulo, "_run", run_con_carrera)
+    assert modulo.sync(origen, remoto.as_uri(), "master", "docs(wiki): prueba") is True
+    assert carrera["hecha"]
+    assert modulo.sync(origen, remoto.as_uri(), "master", "docs(wiki): prueba") is False
+
+    _git("clone", remoto.as_uri(), str(tmp_path / "lectura4"))
+    lectura = tmp_path / "lectura4"
+    _git("config", "core.autocrlf", "false", cwd=lectura)
+    assert (lectura / "Home.md").read_text(encoding="utf-8").strip() == "# VIE\n\nContenido nuevo."

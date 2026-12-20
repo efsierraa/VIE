@@ -1,0 +1,51 @@
+# Administración
+
+La cuenta de administración pertenece a un conjunto y entra por `/login` con el código del conjunto y su usuario. El segundo factor TOTP es obligatorio: sin código de 6 dígitos no se entra a `/admin`.
+
+## Primer acceso y 2FA
+
+1. Ingresa usuario y clave.
+2. Si es tu primera vez, la app muestra **Activa tu segundo factor** con un QR y un secreto manual.
+3. Agrega la cuenta en Google Authenticator, Authy, 1Password, Bitwarden u otra app TOTP y escribe el código de 6 dígitos.
+4. Guarda los 8 códigos de respaldo; se muestran una sola vez y cada uno sirve una sola vez.
+
+En el uso diario digitas el código actual (o un respaldo). Hay 5 intentos cada 5 minutos; al sexto la app responde `429`. Administración y plataforma no pueden desactivar el 2FA; guarda y residente sí lo usan de forma opcional. La guía completa y la recuperación están en [`docs/2fa-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin.md).
+
+## Inicio
+
+`/admin` muestra las métricas del día, los avisos de **paquetes sin residente** y **entregados sin confirmar**, y los interruptores de canales del conjunto:
+
+- **Avisos e invitaciones por correo**: encendido por defecto cuando el maestro y SMTP están configurados.
+- **Recordatorios por WhatsApp (Twilio)**: apagado por defecto.
+
+Los interruptores se deshabilitan si falta la configuración o el maestro global de la plataforma está apagado. Cada cambio queda en el control de ediciones.
+
+## Cuentas
+
+En `/admin/cuentas` creas y administras las cuentas de tu conjunto: `admin`, `guarda`, `residente` y `piscina`.
+
+- **Nueva cuenta:** se crea inactiva con al menos un contacto (correo o celular móvil con WhatsApp). La app intenta enviar la invitación por correo y, si no puede, por WhatsApp; siempre muestra el enlace manual con **Copiar enlace**, **Abrir WhatsApp** y **Abrir correo**.
+- **Invitación:** dura 72 horas, sirve una sola vez y se invalida al reenviarla o generar una nueva. Mientras está pendiente no se puede asignar clave ni activar manualmente. El invitado define su clave (8 a 72 bytes) en `/invitacion/<token>` y luego entra con el código del conjunto.
+- **Reenviar invitación / Nueva invitación:** genera un enlace nuevo e invalida el anterior. Desactivar la cuenta revoca el enlace pendiente.
+- **Importar usuarios desde CSV:** crea cuentas activas con la columna `clave`; revisa el formato en el [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).
+- **Activar, desactivar, asignar clave y reiniciar 2FA:** se hace desde la misma lista de cuentas. El reinicio de 2FA exige un motivo y queda registrado.
+
+Detalle en [Cuentas](cuentas).
+
+## Historial y supervisión
+
+En `/admin/historial` puedes filtrar **Ingresos**, **Paquetes** y **Piscina** por tipo, fecha, estado, texto o torre, y exportar las filas filtradas a Excel con **Exportar a Excel**.
+
+- **Reemitir pases:** para visitas en estado `pendiente` o `dentro` y paquetes en `en_porteria`, la tarjeta permite reemitir el QR o código, enviarlo por WhatsApp y descargarlo.
+- **Asignar paquetes:** puedes asignar un paquete a un residente incluso después de entregado. Los paquetes de no registrados aparecen como alerta hasta que se asignan.
+- **Control de ediciones:** muestra qué cambió, quién y cuándo, incluidas las ediciones de portería, los cambios de formato de código, los reinicios de 2FA y las resoluciones de disputa.
+- **Editar ingreso manual y paquete de no registrado:** desde el historial puedes corregir datos con los mismos cotejos de identidad; una visita ya salida o cancelada no se edita.
+- **Cotejo de documentos en disputas:** administración y portería pueden volver a analizar el documento con la evidencia guardada; cada intento queda en el historial append-only.
+- **Piscina:** administración ve las filas de piscina con persona, tipo, vínculo, destino, entrada, salida y duración, y las exporta a Excel.
+
+Los estados y reglas de cada módulo están en [Visitas](visitas), [Paquetes](paquetes) y [Piscina](piscina).
+
+## Soporte y perfil
+
+- En `/admin/soporte` ves los reportes del conjunto y puedes reintentar los que quedaron `pendiente` o `error`.
+- En `/cuenta` (**Mi perfil**) actualizas tus datos y contactos, cambias tu clave, gestionas tu 2FA y, solo como administración, eliges el formato de los códigos generados: **código de barras** (predeterminado) o **QR**. El formato afecta los pases y reclamos que generas, reemites, compartes o descargas; el resto de los roles usa siempre código de barras. Ver [Visitas](visitas) y [Paquetes](paquetes).

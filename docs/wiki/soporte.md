@@ -1,0 +1,59 @@
+# Soporte
+
+Cualquier cuenta autenticada puede enviar un reporte desde `/soporte` para reportar un error, una sugerencia u otro problema. El reporte se publica como issue en el repositorio de GitHub del proyecto, con el contexto necesario para reproducirlo.
+
+## Enviar un reporte
+
+1. Abre `/soporte` y elige el tipo: **error**, **sugerencia** u **otro**.
+2. Escribe un título y una descripción; adjunta hasta 4 imágenes o videos si hace falta.
+3. Marca la casilla de consentimiento. Sin ella la app rechaza el envío.
+4. Envía el formulario.
+
+La app completa el contexto: conjunto, rol y usuario, pantalla, versión desplegada, navegador y fecha. El reporte se guarda antes de intentar publicarlo, así que no se pierde si GitHub no está configurado o falla.
+
+## Límites
+
+| Dato | Límite |
+|---|---|
+| Tipo | `error`, `sugerencia` u `otro`. |
+| Título | 5 a 160 caracteres. |
+| Descripción | 20 a 6000 caracteres. |
+| Adjuntos por reporte | 4. |
+| Imagen PNG, JPEG o WebP | 5 MB cada una; se verifica con Pillow. |
+| Video WebM, MP4 o MOV | 15 MB cada uno. |
+| Total de adjuntos | 25 MB. |
+| Reportes por cuenta | 5 cada hora. |
+
+## Privacidad
+
+- **El issue y sus adjuntos son públicos.** No adjuntes claves, documentos de identidad ni datos de terceros; la app no puede detectarlos y la advertencia y tu revisión antes de enviar son la barrera.
+- Las menciones `@` del título y la descripción se neutralizan para que GitHub no notifique a nadie.
+- Los archivos se guardan fuera de `app/static`, con nombre aleatorio, y su descarga exige sesión de administración del mismo conjunto (o superadministración).
+- `page_url` y el user-agent se truncan; la ruta se guarda relativa, sin dominio.
+
+## Estados y reintento
+
+```mermaid
+stateDiagram-v2
+  [*] --> enviado: Se crea el issue en GitHub
+  [*] --> pendiente: No hay token o configuración
+  [*] --> error: Falla la creación del issue
+  pendiente --> enviado: Administración reintenta
+  error --> enviado: Administración reintenta
+```
+
+| Estado | Qué significa |
+|---|---|
+| `pendiente` | El reporte está guardado; falta el token o la configuración de GitHub. |
+| `error` | No se pudo crear el issue; el detalle queda guardado, truncado y sin token. |
+| `enviado` | El issue existe; `issue_number` e `issue_url` apuntan a él. |
+
+Un fallo del release de adjuntos no impide crear el issue: el issue se crea igual con una nota en el cuerpo sobre los adjuntos que no se pudieron publicar. Un envío inválido responde 4xx y no guarda nada.
+
+Administración revisa los reportes del conjunto en `/admin/soporte` y reintenta los que están `pendiente` o `error`. Si un reporte ya está `enviado`, el reintento devuelve su estado actual sin crear otro issue; los adjuntos ya publicados no se vuelven a subir.
+
+## Configuración de publicación
+
+La publicación requiere `VIE_GITHUB_TOKEN` en el entorno de la app, con permisos de **Issues: Read and write** y **Contents: Read and write** sobre `efsierraa/VIE` (o `repo` en un token clásico). El repositorio se configura con `VIE_GITHUB_REPO` (por defecto `efsierraa/VIE`). El token se lee en cada llamada y nunca se escribe en logs ni en el campo de error.
+
+Sin token, los reportes quedan `pendiente` y administración los reintenta cuando la publicación esté configurada. La guía completa de permisos, release `feedback-media` y diagnóstico está solo en el repositorio: [`docs/soporte.md`](https://github.com/efsierraa/VIE/blob/main/docs/soporte.md).

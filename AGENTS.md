@@ -1,5 +1,12 @@
 # VIE — reglas para agentes
 
+## Reglas y forma de trabajo
+
+Las reglas permanentes y la forma de trabajar viven en `AGENTS.md`, no en archivos de
+memoria del agente. Los archivos de memoria no son fuente de verdad para reglas; toda
+regla nueva o cambio de regla se añade o actualiza en `AGENTS.md` mediante una PR. Esta
+instrucción es sí misma una regla documentada.
+
 ## Escritura
 
 Todo texto dirigido a personas pasa por la skill **clarity** antes de darse por
@@ -90,6 +97,23 @@ Quien coordina trabaja como orquestador: divide el trabajo en slices independien
 y los delega a workers en paralelo. El coordinador conserva el plan, la integración
 y la decisión de alcance; un worker no redefine el problema.
 
+Ante errores 429 o rate limit del proveedor, los agentes y workers reintentan
+automáticamente cada 30 s con intentos prácticamente ilimitados, sin detener la tarea
+(configuración global de Pi/OMP).
+
+## Conflictos de rebase y merge
+
+Todo conflicto de merge o rebase se resuelve automáticamente en la rama de trabajo. El
+agente o worker rebasa o integra la base vigente, resuelve cada conflicto conservando la
+intención de ambos cambios, ejecuta las pruebas, `node --check` sobre los JavaScript
+modificados y el ciclo de OpenCodeReview, y continúa sin pedir al mantenedor que resuelva
+conflictos.
+
+Si el conflicto es semánticamente ambiguo, elige la solución que preserve ambos
+comportamientos y lo documenta en la PR. Solo escala al mantenedor si no existe una forma
+segura de resolverlo. El procedimiento operativo está en
+[`docs/resolucion-conflictos.md`](docs/resolucion-conflictos.md).
+
 ## UI y UX
 
 Siempre que un cambio toque pantallas, diálogos, menús, formularios o flujos de
@@ -97,6 +121,15 @@ interacción, el coordinador crea workers de UI/UX cuando lo considere necesario
 revisar la propuesta y las capturas finales en móvil y escritorio. El coordinador integra
 los hallazgos y conserva la decisión de alcance; los workers no editan código sin
 coordinación.
+
+Todo cambio que afecte UX/UI —pantallas, diálogos, menús, formularios, flujos de
+interacción, textos visibles o accesibilidad— se documenta en la misma PR: actualiza
+`docs/`, `docs/wiki/` cuando sea relevante para usuarios, `README.md` y
+`app/templates/acerca.html` según aplique, con capturas o QA cuando corresponda. El
+cambio no se considera terminado sin su documentación. La regla de wiki exige que todo
+cambio de flujo, estado, requisito, pantalla o texto visible actualice `docs/wiki/` en
+la misma PR y que la wiki se sincronice desde `docs/wiki/`, nunca editando directo en
+GitHub.
 
 ## Estado de sesión
 
@@ -110,6 +143,13 @@ Toda PR actualiza `README.md`, `docs/`, `.env.example` y, cuando cambia el texto
 producto o la forma en que se presenta la app, `app/templates/acerca.html` (la página
 `/acerca`). La documentación describe el cambio tal como queda en el repo.
 
+Todo cambio de flujo, estado, requisito, pantalla o texto visible en la app actualiza en
+la misma PR la página correspondiente de `docs/wiki/` (y `_Sidebar.md` o `Home.md` si
+añade una página), además de `README.md`, `docs/`, `.env.example` y `/acerca` cuando
+aplique. La wiki de GitHub se sincroniza desde `docs/wiki/` mediante
+`scripts/sync_wiki.py` y el workflow; no se edita directamente en GitHub y el cambio de
+la wiki viaja en la misma PR. La regla completa está en `docs/wiki-publicacion.md`.
+
 Si el cambio afecta cómo se explica la app —quién la administra, quién la usa, qué rol
 hace qué— la página `/acerca` se actualiza en la misma PR, con `clarity`.
 
@@ -122,9 +162,9 @@ Un cambio mayor no se mergea con documentación vieja. Se considera mayor: model
 o migración, roles o permisos, autenticación, contrato de API, variables de entorno,
 despliegue, respaldos, retención, flujos o pantallas de usuario, y las integraciones de
 soporte o notificaciones. La PR actualiza en el mismo cambio todo lo afectado: `README.md`,
-`docs/`, `.env.example`, `app/templates/acerca.html`, la auditoría y los runbooks. Si algún
-documento no aplica, se dice en la sección Documentación con el motivo. “Después lo
-actualizamos” no es una opción.
+`docs/`, `docs/wiki/`, `.env.example`, `app/templates/acerca.html`, la auditoría y los
+runbooks. Si algún documento no aplica, se dice en la sección Documentación con el motivo.
+“Después lo actualizamos” no es una opción.
 
 La documentación se escribe con **clarity** y no inventa cifras, alcances ni
 atribuciones. Si falta un dato, se marca o se pregunta.
@@ -233,3 +273,17 @@ Todo intento de datos, modelo o decodificador se registra en
 `docs/experimentos-restauracion.md`: commit, dataset, referencia, adaptación, métricas y
 decisión. La bitácora se actualiza en cada intento y el intento debe tener su propio
 commit de código, datos o modelo antes de cerrarse; los fracasos también se registran.
+
+Reglas de investigación del proyecto:
+
+- **Dataset como artefacto de primera clase.** Todo dataset está versionado y mantiene
+  manifiesto y procedencia, checksums, splits sin fuga, licencias o atribución,
+  generadores deterministas y validación. Los datos reales, sintéticos y públicos forman
+  parte del mismo dataset mantenido.
+- **Prevenir sobreajuste.** Añade más datos públicos o sintéticos cuando aporten valor,
+  augmentation realista, validación separada sin fuga, early stopping y controles de no
+  regresión; no entrenes hasta memorizar un video de prueba.
+- **Evidencia científica actual.** Cada mejora del framework de restauración o escaneo
+  se apoya en literatura científica actual; si no hay solución directa, combina métodos y
+  aporta evidencia reproducible (autoresearch/deepresearch). Revisa y actualiza la
+  literatura y la bitácora en cada iteración, sin inventar citas ni resultados.

@@ -1,0 +1,95 @@
+name: Wiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/wiki/**"
+      - "docs/wiki-publicacion.md"
+      - "README.md"
+      - "AGENTS.md"
+      - "tests/test_wiki.py"
+      - "requirements-wiki.txt"
+      - "scripts/sync_wiki.py"
+      - ".github/workflows/wiki-sync.yml"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Solo mostrar cambios, sin publicar"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    # En push la rama la restringe on.push.branches; en dispatch exigimos refs/heads/main.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: wiki-sync-validate-${{ github.ref }}
+      cancel-in-progress: true
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-wiki.txt
+      - name: Instalar pytest para validar
+        run: pip install -r requirements-wiki.txt
+      - name: Validar páginas y script de la wiki
+        run: python -m pytest --noconftest tests/test_wiki.py -q
+      - name: Simular sincronización (dry-run)
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        shell: bash
+        env:
+          VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git
+          VIE_WIKI_TOKEN: ${{ github.token }}
+          VIE_WIKI_BRANCH: master
+          VIE_WIKI_SHA: ${{ github.sha }}
+          VIE_WIKI_DRY_RUN: "true"
+        run: python scripts/sync_wiki.py --source docs/wiki
+
+  sync-wiki:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && needs.validate.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false))
+    runs-on: ubuntu-latest
+    concurrency:
+      group: wiki-sync-publish-${{ github.ref }}
+      cancel-in-progress: false
+    timeout-minutes: 10
+    permissions:
+      # Solo este job tiene contents: write; el token permite empujar al
+      # repositorio .wiki.git de este mismo repositorio. El checkout usa
+      # persist-credentials: false y el token solo se entrega al paso de
+      # publicación como VIE_WIKI_TOKEN; nunca se imprime.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-wiki.txt
+      - name: Instalar dependencias de la wiki
+        run: pip install -r requirements-wiki.txt
+      - name: Publicar páginas de docs/wiki en la wiki
+        shell: bash
+        env:
+          VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git
+          VIE_WIKI_TOKEN: ${{ github.token }}
+          VIE_WIKI_BRANCH: master
+          VIE_WIKI_SHA: ${{ github.sha }}
+        run: python scripts/sync_wiki.py --source docs/wiki

@@ -1,0 +1,68 @@
+# Cuentas e invitaciones
+
+Las cuentas pertenecen a un conjunto y tienen uno de estos roles: `admin` (administración), `guarda`, `residente` o `piscina`. La superadministración de plataforma usa un código de acceso aparte (`plataforma`) y no es una cuenta de conjunto. Ver [Empresa de seguridad y plataforma](empresa-de-seguridad).
+
+| Rol | Dónde trabaja | Torre/apto |
+|---|---|---|
+| `admin` | `/admin`, `/admin/cuentas`, `/admin/historial`, `/admin/soporte`. | No requeridos. |
+| `guarda` | `/guarda` y `/guarda/paquetes`. | No requeridos. |
+| `residente` | `/residente`. | Obligatorios. |
+| `piscina` | `/piscina`. | No requeridos. |
+
+## Alta de una cuenta
+
+Desde `/admin/cuentas` (administración del conjunto) o `/plataforma` (primer administrador de un conjunto):
+
+1. Se crea la cuenta **inactiva** con nombres, apellidos, usuario, rol y al menos un contacto: correo o celular móvil con WhatsApp.
+2. La app intenta enviar la invitación por **correo** y, si falta, está apagado o falla, por **WhatsApp**. Nunca envía ambos si el primero tuvo éxito.
+3. Si no hay canal configurado o falla, la cuenta no se revierte: se muestra el enlace de invitación una sola vez con **Copiar enlace**, **Abrir WhatsApp** y **Abrir correo**.
+4. El invitado abre `/invitacion/<token>`, define su clave (8 a 72 bytes), queda activo y entra por `/login` con el código del conjunto.
+
+```mermaid
+stateDiagram-v2
+  [*] --> pendiente: Cuenta creada con invitación
+  pendiente --> activa: Invitado define su clave
+  pendiente --> pendiente: Reenviar / nueva invitación (invalida la anterior)
+  pendiente --> inactiva: Desactivar (revoca el enlace)
+  activa --> inactiva: Desactivar
+  inactiva --> activa: Activar
+```
+
+## Invitaciones
+
+- La invitación dura **72 horas**, sirve una sola vez y se regenera desde la misma cuenta.
+- **Reenviar invitación** o **Nueva invitación** genera un enlace nuevo e invalida el anterior.
+- Mientras la cuenta esté pendiente de invitación **no se puede asignar clave manualmente ni activar**.
+- La lista de cuentas muestra el estado `pendiente de invitación`, `invitación vencida` o `invitación revocada`.
+- Desactivar la cuenta revoca el enlace pendiente.
+- La invitación se envía solo si hay una URL pública HTTPS válida; si no, queda el enlace manual (en HTTP local usa el origen del navegador).
+
+## Contraseña y 2FA
+
+- La clave debe tener entre 8 y 72 bytes. Se cambia en **Mi perfil** (`/cuenta` → **Cambiar mi clave**).
+- Cuando la cuenta ya está activa, administración puede asignar una clave desde **Cuentas**.
+- **2FA TOTP obligatorio** para administración y plataforma: sin código de 6 dígitos no se entra a `/admin` ni a `/plataforma`. Guarda y residente pueden activarlo u omitirlo.
+- Cada cuenta que activa 2FA recibe 8 códigos de respaldo de un solo uso. Administración puede reiniciar el 2FA de otra cuenta de su conjunto con un motivo; el superadministrador de plataforma se recupera por consola (`seed_platform.py --reset-2fa`). Ver [`docs/2fa-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin.md).
+
+## Importar usuarios por CSV
+
+Administración → **Importar usuarios desde CSV** crea cuentas **activas** con la columna `clave`; es distinto de **Nueva cuenta**, que crea cuentas pendientes de invitación.
+
+- Encabezado obligatorio, en orden: `nombres,apellidos,usuario,clave,rol,torre,apartamento`; opcionalmente `celular,email` al final (si usas `email`, `celular` debe venir antes).
+- `usuario`: snake_case, de 3 a 50 caracteres, único dentro del conjunto.
+- `clave`: mínimo 8 caracteres.
+- `rol`: `residente`, `guarda`, `piscina` o `admin`.
+- `torre` y `apartamento`: obligatorios solo para residentes; vacíos para los demás roles.
+- `celular`: 7 a 15 dígitos; los 10 colombianos que empiezan por 3 reciben el prefijo 57. `email` se guarda en minúsculas.
+- Si una fila falla, el resto se importa igual y al final se listan los errores con su número de línea.
+- Archivo UTF-8 (o CSV clásico de Windows); el importador espera comas. Hay un ejemplo en `/static/ejemplo_usuarios.csv` y el formato completo en el [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).
+
+## Contactos y perfil
+
+Cada persona actualiza sus datos en **Mi perfil** (`/cuenta`):
+
+- **Mi celular y correo:** opcionales en el perfil. El celular es el WhatsApp para avisos de paquetes; los avisos se envían solo a residentes con cuenta.
+- **Formato de mis códigos:** solo administración elige entre **código de barras** (predeterminado) y **QR**; el resto de los roles usa siempre código de barras. Los cambios de administración quedan en el control de ediciones.
+- **Verificación en dos pasos** y **Cambiar mi clave**.
+
+Detalle técnico de mensajería e invitaciones: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).

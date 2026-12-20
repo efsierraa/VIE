@@ -1,0 +1,13 @@
+- [Inicio](Home)
+- **Por rol**
+  - [Guarda](guarda)
+  - [Administración](administracion)
+  - [Residente](residente)
+  - [Empresa de seguridad](empresa-de-seguridad)
+- **Por módulo**
+  - [Visitas QR](visitas)
+  - [Paquetes](paquetes)
+  - [Piscina](piscina)
+  - [Cuentas](cuentas)
+  - [Soporte](soporte)
+  - [Documentos de identidad](documentos-de-identidad)
