@@ -25,7 +25,8 @@ permissions:
 
 jobs:
   validate:
-    if: (github.event_name == 'push' && github.sha != '') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    # En push la rama la restringe on.push.branches; en dispatch exigimos refs/heads/main.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     concurrency:
       group: wiki-sync-validate-${{ github.ref }}
@@ -47,9 +48,20 @@ jobs:
         run: pip install -r requirements-wiki.txt
       - name: Validar páginas y script de la wiki
         run: python -m pytest --noconftest tests/test_wiki.py -q
+      - name: Simular sincronización (dry-run)
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        shell: bash
+        env:
+          VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git
+          VIE_WIKI_TOKEN: ${{ github.token }}
+          VIE_WIKI_BRANCH: master
+          VIE_WIKI_SHA: ${{ github.sha }}
+          VIE_WIKI_DRY_RUN: "true"
+        run: python scripts/sync_wiki.py --source docs/wiki
 
   sync-wiki:
     needs: validate
+    if: needs.validate.result == 'success' && inputs.dry_run != true
     runs-on: ubuntu-latest
     concurrency:
       group: wiki-sync-publish
