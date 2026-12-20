@@ -14,6 +14,9 @@
   const MS_IGNORAR_TERMINAL = 150;
   const MS_SILENCIO_SIN_SUFIJO = 120;
   const MODIFICADORES = new Set(["Shift", "CapsLock", "AltGraph"]);
+  // Cuántos capturadores activos tiene cada documento; las páginas consultan
+  // si ya hay uno instalado antes de crear otro.
+  const capturadoresPorDocumento = new WeakMap();
 
   function esTerminal(e) {
     return e.key === "Enter" || e.key === "Tab";
@@ -137,6 +140,9 @@
     if (typeof alEscanear !== "function") {
       throw new Error("El capturador necesita alEscanear");
     }
+    capturadoresPorDocumento.set(
+      documento, (capturadoresPorDocumento.get(documento) || 0) + 1
+    );
 
     let pausado = false;
     let destruido = false;
@@ -200,17 +206,23 @@
         return;
       }
       const ahora = Date.now();
-      if (hayDialogoAbierto(documento)) {
-        // La ráfaga se dirigía a un diálogo modal: no se entrega ni activa
-        // el botón o control enfocado; se restaura el estado del formulario.
+      const activo = documento.activeElement;
+      const dialogoAbierto = hayDialogoAbierto(documento);
+      const enDialogo = Boolean(
+        activo && typeof activo.closest === "function" && activo.closest("dialog[open]")
+      );
+      const dentroCampo = esCampoEscaneo(activo) && (!dialogoAbierto || enDialogo);
+      if (dialogoAbierto && !dentroCampo) {
+        // La ráfaga se dirigía a un diálogo modal sin un campo de escaneo
+        // enfocado: no se entrega ni activa el botón o control enfocado; se
+        // restaura el estado del formulario. Un campo [data-lector-usb] dentro
+        // del diálogo (p. ej. el número del documento a cotejar) sí la recibe.
         const restauracion = snapshot;
         reiniciar();
         ignorarHasta = ahora + MS_IGNORAR_TERMINAL;
         if (restauracion) restaurarEstadoCampo(restauracion);
         return;
       }
-      const activo = documento.activeElement;
-      const dentroCampo = esCampoEscaneo(activo);
       const restauracion = snapshot;
       reiniciar();
       ignorarHasta = ahora + MS_IGNORAR_TERMINAL;
@@ -330,9 +342,13 @@
         pausado = false;
       },
       destruir() {
+        if (destruido) return;
         destruido = true;
         reiniciar();
         documento.removeEventListener("keydown", alPulsar, true);
+        const restantes = (capturadoresPorDocumento.get(documento) || 1) - 1;
+        if (restantes > 0) capturadoresPorDocumento.set(documento, restantes);
+        else capturadoresPorDocumento.delete(documento);
       },
       reiniciarDedupe() {
         ultimoTexto = "";
@@ -344,5 +360,9 @@
     };
   }
 
-  if (typeof window !== "undefined") window.LectorUSB = {crearCapturador};
+  function tieneCapturador(documento = typeof document !== "undefined" ? document : null) {
+    return Boolean(documento && (capturadoresPorDocumento.get(documento) || 0) > 0);
+  }
+
+  if (typeof window !== "undefined") window.LectorUSB = {crearCapturador, tieneCapturador};
 })();

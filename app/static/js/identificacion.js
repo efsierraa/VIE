@@ -43,6 +43,19 @@
     },
   };
 
+  const TEXTOS_VERIFICACION = {
+    etiquetaNumero: "Número leído del documento",
+    pistaNumero: "Se llena al escanear",
+    pistaQr: "El QR no trae número en claro",
+    capturado: "Código capturado. Comparando con la evidencia…",
+    lecturaCorta: "La lectura es demasiado corta para un documento. Escanea o pega el código completo.",
+    qrLeido: "QR capturado. Escribe el número que aparece en el documento para cotejarlo con la evidencia.",
+    qrEscribiendo: "Número escrito. Cotejando con la evidencia…",
+    qrSinNumero: "Escribe el número que aparece en el documento para cotejar el QR.",
+    formatoInvalido: "El código leído no es un documento válido para cotejar.",
+  };
+  const MIN_LECTURA_DOCUMENTO = 16;
+
   let secuencia = 0;
   let promesaHtml5Qrcode = null;
   let ultimoEnfocado = null;
@@ -164,6 +177,17 @@
     else inst.cotejoEl.setAttribute("role", "status");
   }
 
+  function notificarEvento(inst, nombre, dato) {
+    const fn = inst.opciones[nombre];
+    if (typeof fn !== "function") return;
+    Promise.resolve()
+      .then(() => fn(dato))
+      .catch((err) => {
+        console.error("evento de verificación:", err);
+        marcarEstado(inst, "No se pudo actualizar el estado del cotejo. Inténtalo de nuevo.", "error");
+      });
+  }
+
   function actualizarOcultos(inst) {
     inst.metodoInput.value = inst.estado.metodo || "";
     inst.firmaInput.value = inst.estado.firma || "";
@@ -171,6 +195,9 @@
 
   function numeroEditable(inst) {
     const tipo = tipoActual(inst);
+    if (inst.opciones.modoVerificacion) {
+      return inst.estado.metodo === "qr" && Boolean(inst.estado.firma);
+    }
     if (tipo === "PAS") return true;
     return inst.modo === "manual" || (Boolean(inst.estado.firma) && inst.estado.metodo === "qr");
   }
@@ -183,13 +210,20 @@
     const enCodigo = inst.modo === "codigo" && !esPasaporte;
 
     inst.numeroInput.inputMode = tipo === "CC" ? "numeric" : "text";
-    inst.numeroInput.placeholder = textos.pistaNumero;
+    if (inst.opciones.modoVerificacion) {
+      inst.numeroInput.placeholder = inst.estado.metodo === "qr"
+        ? TEXTOS_VERIFICACION.pistaQr
+        : TEXTOS_VERIFICACION.pistaNumero;
+    } else {
+      inst.numeroInput.placeholder = textos.pistaNumero;
+    }
     inst.numeroInput.readOnly = !numeroEditable(inst);
     inst.numeroInput.required = Boolean(inst.opciones.obligatorio);
+    inst.tipoSelect.disabled = Boolean(inst.opciones.modoVerificacion);
 
     inst.botonEscanear.hidden = !conEscaneo;
     inst.botonEscanear.textContent = inst.camaraAbierta ? "Detener cámara" : (inst.opciones.ayudaEscanear || textos.escanear);
-    inst.botonDigitar.hidden = !conEscaneo;
+    inst.botonDigitar.hidden = !conEscaneo || Boolean(inst.opciones.modoVerificacion);
     inst.ayudaCodigo.textContent = inst.opciones.ayuda || textos.ayudaCodigo;
     inst.ayudaManual.textContent = textos.ayudaManual;
     inst.ayudaCodigo.hidden = !enCodigo;
@@ -208,8 +242,16 @@
     actualizarInterfaz(inst);
   }
 
+  function cancelarProgramacionQr(inst) {
+    if (inst.temporizadorQr) {
+      clearTimeout(inst.temporizadorQr);
+      inst.temporizadorQr = null;
+    }
+  }
+
   function descartarFirma(inst) {
     inst.estado.firma = "";
+    inst.estado.contenido = "";
     inst.estado.metodo = inst.numeroInput.value.trim() ? "manual" : "";
     inst.estado.numero = inst.numeroInput.value.trim();
     delete inst.contenedor.dataset.metodo;
@@ -295,13 +337,94 @@
     }
   }
 
-  function aplicarLectura(inst, datos) {
+  function emitirCapturaVerificacion(inst, token) {
+    if (typeof inst.opciones.alCapturar !== "function") return;
+    const captura = {
+      tipo: tipoActual(inst),
+      numero: inst.estado.numero || "",
+      metodo: inst.estado.metodo,
+      firma: inst.estado.firma,
+      formato: inst.estado.metodo,
+      contenido: inst.estado.contenido,
+    };
+    Promise.resolve()
+      .then(() => {
+        if (inst.destruido || token !== inst.tokenAnalisis) return;
+        return inst.opciones.alCapturar(captura);
+      })
+      .catch((err) => {
+        console.error("captura para verificación:", err);
+        notificarEvento(inst, "alErrorLectura", "No se pudo procesar la captura del documento.");
+      });
+  }
+
+  function programarComparacionQr(inst) {
+    cancelarProgramacionQr(inst);
+    const token = inst.tokenAnalisis;
+    const contenidoProgramado = inst.estado.contenido;
+    const numeroProgramado = inst.estado.numero;
+    inst.temporizadorQr = setTimeout(() => {
+      inst.temporizadorQr = null;
+      if (
+        inst.destruido ||
+        token !== inst.tokenAnalisis ||
+        inst.estado.metodo !== "qr" ||
+        !inst.estado.firma ||
+        !inst.estado.numero ||
+        inst.estado.numero !== numeroProgramado ||
+        inst.estado.contenido !== contenidoProgramado
+      ) {
+        return;
+      }
+      emitirCapturaVerificacion(inst, token);
+    }, 350);
+  }
+
+  function aplicarLectura(inst, datos, contenido = "", token = null) {
     const formato = datos.formato;
+    if (inst.opciones.modoVerificacion) {
+      const formatosValidos = ["pdf417", "mrz", "qr"];
+      if (!formatosValidos.includes(formato)) {
+        const mensaje = TEXTOS_VERIFICACION.formatoInvalido;
+        marcarEstado(inst, mensaje, "error");
+        notificarEvento(inst, "alErrorLectura", mensaje);
+        return;
+      }
+    }
     if (datos.tipo && TEXTOS[datos.tipo] && datos.tipo !== tipoActual(inst)) {
       inst.tipoSelect.value = datos.tipo;
     }
     inst.estado.tipo = tipoActual(inst);
     inst.estado.firma = datos.firma || "";
+    inst.estado.contenido = contenido || "";
+    if (inst.opciones.modoVerificacion) {
+      if (formato === "qr") {
+        inst.estado.numero = "";
+        inst.numeroInput.value = "";
+        inst.estado.metodo = "qr";
+        inst.modo = "codigo";
+        actualizarOcultos(inst);
+        inst.contenedor.dataset.metodo = formato;
+        marcarEstado(inst, TEXTOS_VERIFICACION.qrLeido, "aviso");
+        actualizarInterfaz(inst);
+        inst.numeroInput.focus({ preventScroll: true });
+        // Se compara enseguida firma, tipo y formato; si todo coincide, el
+        // servidor responde requiere_numero y el campo habilitado pide escribir
+        // el número para completar el cotejo.
+        emitirCapturaVerificacion(inst, token);
+        return;
+      }
+      inst.estado.numero = datos.numero || "";
+      inst.estado.metodo = formato;
+      inst.numeroInput.value = inst.estado.numero;
+      inst.modo = "codigo";
+      actualizarOcultos(inst);
+      inst.contenedor.dataset.metodo = formato;
+      marcarEstado(inst, TEXTOS_VERIFICACION.capturado, "");
+      actualizarInterfaz(inst);
+      emitirCapturaVerificacion(inst, token);
+      return;
+    }
     if (formato === "pdf417" || formato === "mrz") {
       inst.estado.numero = datos.numero || "";
       inst.estado.metodo = formato;
@@ -345,8 +468,10 @@
       marcarEstado(inst, "Ya hay un código en análisis; espera un momento.", "aviso");
       return false;
     }
+    cancelarProgramacionQr(inst);
     inst.analizando = true;
     const token = ++inst.tokenAnalisis;
+    if (inst.opciones.modoVerificacion) notificarEvento(inst, "alIniciarCaptura");
     // La evidencia anterior se conserva hasta que el nuevo código se valide:
     // si el análisis falla o se descarta, el estado previo queda intacto.
     marcarEstado(inst, "Analizando el código…", "");
@@ -359,15 +484,19 @@
       const j = await leerRespuesta(r);
       if (token !== inst.tokenAnalisis || inst.destruido) return false;
       if (!r.ok || !j.ok) {
-        marcarEstado(inst, mensajeError(j), "error");
+        const mensaje = mensajeError(j);
+        marcarEstado(inst, mensaje, "error");
+        if (inst.opciones.modoVerificacion) notificarEvento(inst, "alErrorLectura", mensaje);
         return false;
       }
-      aplicarLectura(inst, j);
+      aplicarLectura(inst, j, contenido, token);
       return true;
     } catch (err) {
       if (token !== inst.tokenAnalisis || inst.destruido) return false;
       console.error("analizar documento:", err);
-      marcarEstado(inst, "No se pudo analizar el código. Revisa tu conexión o digita el número.", "error");
+      const mensaje = "No se pudo analizar el código. Revisa tu conexión o digita el número.";
+      marcarEstado(inst, mensaje, "error");
+      if (inst.opciones.modoVerificacion) notificarEvento(inst, "alErrorLectura", mensaje);
       return false;
     } finally {
       if (token === inst.tokenAnalisis) inst.analizando = false;
@@ -465,7 +594,7 @@
   function crearInstancia(contenedor, opciones) {
     const idSecuencia = ++secuencia;
     const campos = opciones.campos || {};
-    const estado = { tipo: "CC", numero: "", metodo: "", firma: "" };
+    const estado = { tipo: "CC", numero: "", metodo: "", firma: "", contenido: "" };
 
     const fieldset = crear("fieldset", { class: "form campo-id-conjunto" });
     const legend = crear("legend", null, opciones.etiqueta || "Identificación");
@@ -478,7 +607,8 @@
     TIPOS.forEach((t) => tipoSelect.append(crear("option", { value: t.valor }, t.etiqueta)));
     etiquetaTipo.append(tipoSelect);
 
-    const etiquetaNumero = crear("label", null, "Número");
+    const etiquetaNumero = crear("label");
+    etiquetaNumero.append(crear("span", null, opciones.modoVerificacion ? TEXTOS_VERIFICACION.etiquetaNumero : "Número"));
     const numeroInput = crear("input", {
       type: "text",
       name: campos.numero || "id_number",
@@ -489,6 +619,7 @@
     });
     if (opciones.numeroId) numeroInput.id = opciones.numeroId;
     if (opciones.obligatorio) numeroInput.required = true;
+    if (opciones.modoVerificacion) numeroInput.setAttribute("data-lector-usb", "");
     etiquetaNumero.append(numeroInput);
     fila.append(etiquetaTipo, etiquetaNumero);
 
@@ -573,6 +704,7 @@
       procesandoEscaneo: false,
       analizando: false,
       tokenAnalisis: 0,
+      temporizadorQr: null,
       destruido: false,
     };
 
@@ -587,6 +719,7 @@
       inst.analizando = false;
       inst.estado.tipo = nuevo;
       inst.estado.firma = "";
+      inst.estado.contenido = "";
       inst.estado.metodo = teniaNumero ? "manual" : "";
       inst.estado.numero = inst.numeroInput.value.trim();
       inst.modo = nuevo === "PAS" || teniaNumero ? "manual" : "codigo";
@@ -604,6 +737,25 @@
 
     numeroInput.addEventListener("input", () => {
       const valor = numeroInput.value.trim();
+      if (inst.opciones.modoVerificacion) {
+        if (
+          inst.estado.metodo !== "qr" ||
+          !inst.estado.firma ||
+          inst.numeroInput.readOnly
+        ) {
+          return;
+        }
+        inst.estado.numero = valor;
+        actualizarOcultos(inst);
+        cancelarProgramacionQr(inst);
+        if (!valor) {
+          marcarEstado(inst, TEXTOS_VERIFICACION.qrSinNumero, "aviso");
+          return;
+        }
+        marcarEstado(inst, TEXTOS_VERIFICACION.qrEscribiendo, "");
+        programarComparacionQr(inst);
+        return;
+      }
       inst.estado.numero = valor;
       if (inst.estado.firma && inst.estado.metodo === "qr") {
         actualizarOcultos(inst);
@@ -748,6 +900,7 @@
       numero: inst.estado.numero,
       metodo: inst.estado.metodo || "",
       firma: inst.estado.firma || "",
+      contenido: inst.estado.contenido || "",
     };
   }
 
@@ -763,6 +916,7 @@
     inst.numeroInput.value = datos.numero || "";
     inst.estado.numero = inst.numeroInput.value.trim();
     inst.estado.firma = datos.firma || "";
+    inst.estado.contenido = "";
     inst.estado.metodo = String(datos.metodo || "").trim().toLowerCase() || (inst.estado.numero ? "manual" : "");
     if (inst.estado.firma && !inst.estado.metodo) inst.estado.metodo = "qr";
     if (inst.tipoSelect.value === "PAS" && inst.estado.firma && inst.estado.metodo !== "mrz") {
@@ -790,6 +944,7 @@
     const inst = instanciaDe(raiz);
     if (!inst) return;
     if (ultimoEnfocado === inst) ultimoEnfocado = null;
+    cancelarProgramacionQr(inst);
     inst.tokenAnalisis += 1;
     inst.analizando = false;
     if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
@@ -799,6 +954,7 @@
     inst.estado.numero = "";
     inst.estado.metodo = "";
     inst.estado.firma = "";
+    inst.estado.contenido = "";
     inst.modo = "codigo";
     actualizarOcultos(inst);
     delete inst.contenedor.dataset.coincide;
@@ -833,7 +989,8 @@
   // Un lector USB en modo teclado puede enviar el código como ráfaga. Solo se
   // consume si el foco está en el campo Número de una identificación.
   function recibirLectura(texto) {
-    if (!esCodigoDocumentoFuerte(texto)) return false;
+    const valor = String(texto || "");
+    if (!valor.trim()) return false;
     const activo = document.activeElement;
     let inst = null;
     for (const candidata of instancias.values()) {
@@ -843,8 +1000,37 @@
       }
     }
     if (!inst) return false;
+    // En una identificación normal solo se consume un PDF417/MRZ fuerte para no
+    // confundir tecleo rápido con un código. En el diálogo de cotejo se acepta
+    // cualquier lectura completa del lector 2D (incluido el QR) porque el foco
+    // está en el campo dedicado; si el QR ya se leyó y el campo está editable,
+    // una ráfaga numérica se toma como el número escrito, no como otro código.
+    if (inst.opciones.modoVerificacion) {
+      const limpio = valor.trim();
+      if (
+        inst.estado.metodo === "qr" &&
+        inst.estado.firma &&
+        !inst.numeroInput.readOnly &&
+        /^\d{1,15}$/.test(limpio)
+      ) {
+        inst.estado.numero = limpio;
+        inst.numeroInput.value = limpio;
+        actualizarOcultos(inst);
+        cancelarProgramacionQr(inst);
+        marcarEstado(inst, TEXTOS_VERIFICACION.qrEscribiendo, "");
+        programarComparacionQr(inst);
+        return true;
+      }
+      if (limpio.length < MIN_LECTURA_DOCUMENTO) {
+        marcarEstado(inst, TEXTOS_VERIFICACION.lecturaCorta, "error");
+        notificarEvento(inst, "alErrorLectura", TEXTOS_VERIFICACION.lecturaCorta);
+        return true;
+      }
+    } else if (!esCodigoDocumentoFuerte(valor)) {
+      return false;
+    }
     if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
-    analizarContenido(inst, texto);
+    analizarContenido(inst, valor);
     return true;
   }
 
@@ -858,6 +1044,7 @@
       inst = contenedor ? instancias.get(contenedor) : null;
     }
     if (!inst) return;
+    cancelarProgramacionQr(inst);
     inst.destruido = true;
     inst.tokenAnalisis += 1;
     inst.analizando = false;
@@ -876,6 +1063,14 @@
 
   function etiquetaMetodo(metodo) {
     return ETIQUETAS_METODO[String(metodo || "").trim().toLowerCase()] || "digitado a mano";
+  }
+
+  function fijarEstado(raiz, texto, tipo = "") {
+    const inst = instanciaDe(raiz);
+    if (!inst) return false;
+    const clase = ["", "ok", "aviso", "error"].includes(String(tipo || "")) ? String(tipo || "") : "";
+    marcarEstado(inst, texto || "", clase);
+    return true;
   }
 
   if (typeof document !== "undefined") {
@@ -898,6 +1093,8 @@
     instanciaEnfocada,
     etiquetaTipo,
     etiquetaMetodo,
+    fijarEstado,
+    minimoLecturaDocumento: MIN_LECTURA_DOCUMENTO,
     tipos: TIPOS.slice(),
   };
 })();

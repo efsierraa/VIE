@@ -1,0 +1,20 @@
+<dialog id="dialogo-verificar-documento" class="dialogo-verificar" aria-labelledby="verificar-titulo" aria-describedby="verificar-resumen">
+  <div class="dialogo-verificar-cabecera">
+    <h2 id="verificar-titulo">Cotejar documento de la entrega</h2>
+    <button type="button" class="cerrar-tarjeta" id="verificar-cerrar" aria-label="Cerrar">✕</button>
+  </div>
+  <p id="verificar-resumen" class="hint"></p>
+  <p class="hint">Escanea de nuevo el documento o pega su código. La app lo analiza y lo compara con la evidencia guardada al entregar; no guarda la imagen ni el contenido del documento. Cotejar confirma que es el mismo código leído al entregar; no valida la identidad ni consulta a la Registraduría o Migración.</p>
+  <div id="verificar-id"></div>
+  <p id="verificar-resultado" class="alert" role="status" aria-live="polite" hidden></p>
+  <details class="verificar-texto">
+    <summary aria-label="Pegar el código o la franja del documento">Pegar el código o la franja del documento</summary>
+    <label>Contenido leído del documento
+      <textarea id="verificar-contenido" rows="3" maxlength="4096" autocomplete="off"></textarea>
+    </label>
+    <button type="button" id="verificar-comparar-texto">Cotejar con la evidencia</button>
+  </details>
+  <div class="row dialogo-verificar-acciones">
+    <button type="button" id="verificar-cerrar-abajo" class="secundario">Cerrar</button>
+  </div>
+</dialog>

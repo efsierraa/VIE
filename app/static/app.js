@@ -17,6 +17,35 @@ async function leerJson(r) {
 // Misma frase cuando falla la red, para que el copy no se separe entre páginas.
 const AVISO_SIN_CONEXION = "Revisa tu conexión e inténtalo de nuevo.";
 
+// Contexto breve para los confirm de disputas: una línea, sin controles ni
+// saltos. Solo se muestra con textContent/confirm, nunca se inserta como HTML;
+// el atributo de origen lo escapa Jinja con el autoescape de HTML.
+function normalizarContextoConfirmacion(texto) {
+  const limpio = String(texto || "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!limpio) return "";
+  if (limpio.length <= 300) return "\n\n" + limpio;
+  const recorte = limpio.slice(0, 299);
+  const espacio = recorte.lastIndexOf(" ");
+  return "\n\n" + (espacio > 80 ? recorte.slice(0, espacio) : recorte) + "…";
+}
+
+// Campos de documento que viajan en un PATCH de visita; sin contenido si no se
+// escaneó un código nuevo (el backend conserva la evidencia anterior).
+function datosDocumentoVisita(doc) {
+  if (!doc) return {};
+  const datos = {
+    id_number: doc.numero,
+    id_tipo: doc.tipo,
+    id_metodo: doc.metodo,
+    id_firma: doc.firma,
+  };
+  if (doc.contenido) datos.id_contenido = doc.contenido;
+  return datos;
+}
+
 // --- Rol de visitante: «Otro» muestra un campo de texto obligatorio ---
 function sincronizarRolVisitante(select, campoOtro) {
   if (!select || !campoOtro) return;

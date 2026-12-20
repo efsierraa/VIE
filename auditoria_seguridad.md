@@ -30,6 +30,7 @@ Para VIE el marco de referencia práctico es doble:
 | HTTPS obligatorio (Render) + cookies Secure en producción + TLS hacia la base (Neon `sslmode=require`) | `render.yaml`, `database.py` | CC6.6 |
 | Datos mínimos: identificación del visitante opcional; visitantes no crean cuentas; el rol piscina se crea sin torre ni apartamento | `api.py` | C8.1 (privacidad) |
 | Retención: fotos de paquetes entregados se borran a los 30 días; visitas y paquetes terminales se purgan a los 12 meses (automático) | `api.py::limpiar_fotos_vencidas`, `purgar_visitas_antiguas`, `purgar_paquetes_antiguos` | C8.1 |
+| Evidencia de documento de no registrado: el servidor analiza el contenido y calcula un HMAC-SHA-256 canónico (no confía en una firma del cliente); solo guarda la firma, no el contenido crudo ni fotos de cédula. Cada cotejo posterior de guarda o administración se agrega a `package_document_checks` (append-only: quién, cuándo, formato, coincide), no sobrescribe los anteriores y también queda en el control de ediciones; el residente ve el resultado sin número ni firma. Las respuestas de confirmar, disputar y resolver usan `para_residente=True` para el residente | `app/documentos.py`, `app/models.py`, `app/routers/api.py`, `tests/test_documentos_identidad.py` | CC6.1, CC6.3, CC6.7, C8.1 |
 | Secretos por variables de entorno, nunca en el repo; `generateValue` en Render | `security.py`, `render.yaml` | CC6.1 |
 | Plan de contingencia operativo si el servicio cae (método manual de siempre) | `pitch.md`, README | A1.3 (disponibilidad) |
 
@@ -106,7 +107,7 @@ VIE es el software. Si el proveedor que lo despliega u opera trata datos por cue
 
 **Medidas alineadas**: minimización (identificación opcional, visitantes sin cuenta), EXIF/GPS eliminado de las fotos, retención de fotos 30 días después de la entrega, acceso restringido por rol y base operada por la empresa o el conjunto.
 
-**Dato personal — cédula en paquetes de no registrados**: el paquete llega por transportadora, así que al registrar solo se anota el nombre del destinatario (el de la etiqueta). Al reclamar, el guarda coteja el nombre con la cédula física que presenta la persona y registra el **número de cédula como evidencia** de quién reclamó. No se almacenan fotos de cédulas. El número solo es visible para guardas en la tarjeta de entrega y para administración en el Excel.
+**Dato personal — cédula en paquetes de no registrados**: el paquete llega por transportadora, así que al registrar solo se anota el nombre del destinatario (el de la etiqueta). Al reclamar, el guarda coteja el nombre con el documento físico que presenta la persona (CC, CE o pasaporte) y registra el **tipo, número, método y, si se recibió por código, un HMAC-SHA-256 del contenido como evidencia** de quién reclamó. El contenido crudo del código y las fotos de cédulas no se almacenan. El número y la firma son visibles para guardas en la tarjeta de entrega y para administración en el historial y el Excel; el residente solo ve tipo, método y el resultado del cotejo posterior, sin número ni firma. Ante una disputa, guarda o administración pueden cotejar de nuevo el documento con la evidencia; el intento queda en el historial append-only `package_document_checks`.
 
 **Pendiente del responsable** (empresa y/o administración, no del software): aviso de privacidad en portería y recepción, autorización de tratamiento para visitantes, canal para derechos de los titulares, revisión del contrato de encargo y evaluación de registro en el RNBD cuando corresponda.
 
@@ -115,7 +116,7 @@ El reparto final depende del contrato y de la revisión legal de cada operación
 ## 8. Cómo verificar tú mismo
 
 ```powershell
-.venv\Scripts\python -m pytest   # 39 pruebas, incluidas las de seguridad
+.venv\Scripts\python -m pytest tests -q   # suite local, incluidas las de seguridad
 ```
 
 Revisa `SECURITY.md` (reporte de vulnerabilidades), `app/limitador.py`, `decodificar_foto()` en `app/routers/api.py` y el middleware de cabeceras en `app/main.py`.

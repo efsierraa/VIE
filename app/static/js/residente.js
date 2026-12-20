@@ -64,6 +64,22 @@ function mostrarPase(j) {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(form).entries());
+  let docVisita = null;
+  try {
+    docVisita = window.Identificacion ? Identificacion.leer(form) : null;
+  } catch (err) {
+    console.error("leer identificación:", err);
+    alert("No se pudo leer la identificación del formulario. Inténtalo de nuevo.");
+    return;
+  }
+  if (docVisita) {
+    data.id_tipo = docVisita.tipo;
+    data.id_number = docVisita.numero;
+    data.id_metodo = docVisita.metodo;
+    data.id_firma = docVisita.firma;
+    if (docVisita.contenido) data.id_contenido = docVisita.contenido;
+    else delete data.id_contenido;
+  }
   data.hours = parseInt(data.hours, 10);
   let r;
   let j;
@@ -112,18 +128,18 @@ document.querySelectorAll("[data-confirmar]").forEach(btn => btn.addEventListene
 }));
 
 document.querySelectorAll("[data-disputar]").forEach(btn => btn.addEventListener("click", async () => {
-  if (!confirm("¿Confirmas que NO recibiste este paquete? Administración lo revisará.")) return;
+  if (!confirm("¿Confirmas que NO recibiste este paquete? Administración revisará el documento de quien reclamó y la verificación de portería; podrás dar tu versión al resolver la disputa.")) return;
   const r = await fetch("/api/packages/" + btn.dataset.disputar + "/disputar", {method: "POST"});
   if (r.ok) location.reload();
   else { const j = await r.json(); alert(j.detail || "Error"); }
 }));
 
 document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener("click", async () => {
-  if (!confirm("¿Confirmas que la disputa quedó resuelta? La otra parte también debe aceptar.")) return;
+  if (!confirm("Al aceptar, el paquete quedará como recibido cuando portería también confirme. Si aún no lo recibiste, no aceptes y contacta administración. ¿Aceptas y confirmas la recepción?")) return;
   const r = await fetch("/api/packages/" + btn.dataset.resolver + "/resolver", {method: "POST"});
   const j = await r.json();
   if (r.ok && j.ok) {
-    alert(j.resuelta ? "Disputa resuelta: el paquete quedó confirmado." : "Tu acuerdo quedó registrado; falta que la otra parte confirme.");
+    alert(j.resuelta ? "Disputa resuelta: el paquete quedó confirmado como recibido." : "Tu acuerdo quedó registrado; falta que portería confirme.");
     location.reload();
   } else {
     alert(j.detail || "Error resolviendo la disputa");

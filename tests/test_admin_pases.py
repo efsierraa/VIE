@@ -84,7 +84,7 @@ def _crear_paquete(*, descripcion: str, status: str, tercero: bool = False) -> s
 
 
 def _fila(page: str, marca: str) -> str:
-    for fila in re.findall(r"<tr>.*?</tr>", page, re.S):
+    for fila in re.findall(r"<tr[^>]*>.*?</tr>", page, re.S):
         if marca in fila:
             return fila
     raise AssertionError(f"no se encontró la fila de {marca}")

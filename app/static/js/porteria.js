@@ -1881,7 +1881,7 @@ function confirmarEntrega(box, texto, uuid) {
   if (hayTabla) {
     // El filtro y la paginación podrían dejar la fila fuera de la página 1.
     prepararPaginaPaquetes();
-    if (uuid) recordarDestino("tr" + selectorAtributo("data-paquete-entregado", uuid), "#entregados-hoy");
+    if (uuid) recordarDestino("#entregados-hoy tr" + selectorAtributo("data-paquete-entregado", uuid), "#entregados-hoy");
     else recordarDestino("#entregados-hoy");
   }
   recargarPorteria();
@@ -1957,9 +1957,18 @@ function renderTercero(p, box, token) {
       '<input id="tercero-cedula" maxlength="30" autocomplete="off"></label></div>';
   }
   botonEntregar.addEventListener("click", async () => {
-    const doc = window.Identificacion
-      ? Identificacion.leer(box)
-      : {tipo: "CC", numero: (box.querySelector("#tercero-cedula") || {}).value || "", metodo: "manual", firma: ""};
+    let doc = null;
+    try {
+      doc = window.Identificacion
+        ? Identificacion.leer(box)
+        : {tipo: "CC", numero: (box.querySelector("#tercero-cedula") || {}).value || "", metodo: "manual", firma: "", contenido: ""};
+    } catch (err) {
+      console.error("leer identificación:", err);
+    }
+    if (!doc) {
+      alert("No se pudo leer la identificación del formulario. Inténtalo de nuevo.");
+      return;
+    }
     const numero = String((doc && doc.numero) || "").trim();
     if (!numero) {
       if (window.Identificacion) Identificacion.marcarError(box, "Escribe o escanea el número del documento de quien reclama.");
@@ -1989,6 +1998,7 @@ function renderTercero(p, box, token) {
         tipo_documento: doc.tipo,
         metodo_documento: doc.metodo,
         firma_documento: doc.firma,
+        contenido_documento: doc.contenido || "",
         token,
       })},
       "Paquete entregado. Documento registrado como evidencia."

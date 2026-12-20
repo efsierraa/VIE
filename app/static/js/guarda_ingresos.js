@@ -204,6 +204,22 @@ document.getElementById("btn-detener-camara").addEventListener("click", async ()
 document.getElementById("manual-form").addEventListener("submit", async e => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target).entries());
+  let docManual = null;
+  try {
+    docManual = window.Identificacion ? Identificacion.leer(e.target) : null;
+  } catch (err) {
+    console.error("leer identificación:", err);
+    show('<p class="alert error">No se pudo leer la identificación del formulario. Inténtalo de nuevo.</p>');
+    return;
+  }
+  if (docManual) {
+    data.id_tipo = docManual.tipo;
+    data.id_number = docManual.numero;
+    data.id_metodo = docManual.metodo;
+    data.id_firma = docManual.firma;
+    if (docManual.contenido) data.id_contenido = docManual.contenido;
+    else delete data.id_contenido;
+  }
   let r;
   let j;
   try {
@@ -311,11 +327,16 @@ if (editCard && editForm) {
   }));
   editForm.addEventListener("submit", async e => {
     e.preventDefault();
-    const docEdit = window.Identificacion
-      ? Identificacion.leer(editForm)
-      : {numero: document.getElementById("edit-v-id").value, tipo: "CC", metodo: "", firma: ""};
+    let docEdit = null;
+    try {
+      docEdit = window.Identificacion
+        ? Identificacion.leer(editForm)
+        : {numero: document.getElementById("edit-v-id").value, tipo: "CC", metodo: "", firma: ""};
+    } catch (err) {
+      console.error("leer identificación:", err);
+    }
     if (!docEdit) {
-      alert("No se pudo leer el formulario de identificación.");
+      alert("No se pudo leer la identificación del formulario. Inténtalo de nuevo.");
       return;
     }
     let r;
@@ -325,10 +346,9 @@ if (editCard && editForm) {
         visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
         visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
         subject: document.getElementById("edit-v-asunto").value,
-        id_number: docEdit.numero,
-        id_tipo: docEdit.tipo,
-        id_metodo: docEdit.metodo,
-        id_firma: docEdit.firma,
+        ...(typeof datosDocumentoVisita === "function"
+          ? datosDocumentoVisita(docEdit)
+          : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma}),
         visitor_celular: document.getElementById("edit-v-cel").value,
         visitor_role: document.getElementById("edit-v-rol").value,
         visitor_role_otro: document.getElementById("edit-v-rol-otro").value,

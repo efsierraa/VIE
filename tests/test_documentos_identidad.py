@@ -111,7 +111,11 @@ def test_analizar_codigo_pdf417_devuelve_firma_estable():
     assert primero["numero"] == "1150940755"
     assert re.fullmatch(r"[0-9a-f]{64}", primero["firma"])
     assert primero["firma"] == segundo["firma"]
-    assert analizar_codigo("CC", _pdf417_texto(ap1="OTRO"))["firma"] != primero["firma"]
+    assert analizar_codigo("CC", _pdf417_texto(numero="51907053"))["firma"] != primero["firma"]
+    # La firma canónica no depende de los NUL ni de los nombres: el mismo
+    # documento leído con o sin relleno da la misma firma para re-verificar.
+    sin_nulos = re.sub(rb"\x00+", b"", _pdf417_crudo()).decode("latin-1")
+    assert analizar_codigo("CC", sin_nulos)["firma"] == primero["firma"]
     assert "DATE" not in primero
 
 
@@ -280,6 +284,7 @@ def test_visita_manual_guarda_tipo_metodo_y_firma(client):
             "id_tipo": "CC",
             "id_metodo": "pdf417",
             "id_firma": analizado["firma"],
+            "id_contenido": _pdf417_texto(),
         },
     )
     assert r.status_code == 200, r.text
@@ -328,6 +333,7 @@ def test_editar_visita_conserva_evidencia_si_no_cambia_el_documento(client):
             "id_tipo": "CC",
             "id_metodo": "pdf417",
             "id_firma": analizado["firma"],
+            "id_contenido": _pdf417_texto(),
         },
     )
     v = r.json()["visit"]
@@ -365,8 +371,8 @@ def test_editar_visita_cambiar_numero_pasa_a_manual(client):
             "visitor_celular": "300 123 4567",
             "id_number": "1150940755",
             "id_tipo": "CC",
-            "id_metodo": "qr",
-            "id_firma": "a" * 64,
+            "id_metodo": "pdf417",
+            "id_contenido": _pdf417_texto(),
         },
     )
     v = r.json()["visit"]
@@ -415,6 +421,7 @@ def test_entrega_paquete_tercero_guarda_tipo_y_metodo(client):
             "tipo_documento": "CC",
             "metodo_documento": "pdf417",
             "firma_documento": analizado["firma"],
+            "contenido_documento": _pdf417_texto(),
         },
     )
     assert r.status_code == 200, r.text
@@ -422,6 +429,7 @@ def test_entrega_paquete_tercero_guarda_tipo_y_metodo(client):
     assert entregado["cedula_tercero"] == "1150940755"
     assert entregado["tipo_doc_tercero"] == "CC"
     assert entregado["metodo_doc_tercero"] == "pdf417"
+    assert entregado["firma_doc_tercero"] == analizado["firma"]
 
 
 def test_entrega_paquete_tercero_rechaza_tipo_invalido(client):
@@ -492,6 +500,7 @@ def test_editar_visita_con_payload_del_cliente_conserva_evidencia(client):
             "id_tipo": "CC",
             "id_metodo": "pdf417",
             "id_firma": analizado["firma"],
+            "id_contenido": _pdf417_texto(),
         },
     )
     v = r.json()["visit"]
@@ -541,6 +550,7 @@ def test_cambiar_tipo_en_edicion_descarta_la_firma(client):
             "id_tipo": "CC",
             "id_metodo": "pdf417",
             "id_firma": analizado["firma"],
+            "id_contenido": _pdf417_texto(),
         },
     )
     v = r.json()["visit"]
@@ -777,3 +787,641 @@ def test_mrz_td1_concatenada_con_prefijo():
     texto = "XYZ" + _td1().replace("\n", "")
     datos = parse_mrz(texto)
     assert datos and datos["numero"] == "1234567890"
+
+
+# --- Verificación posterior del documento ----------------------------------
+
+FOTO_QA = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
+
+def _crear_tercero(client, nombres="Verifica", apellidos="Documento", descripcion="QA verificación"):
+    r = client.post(
+        "/api/packages/manual",
+        json={
+            "nombres": nombres,
+            "apellidos": apellidos,
+            "tower": "4",
+            "apartment": "1005",
+            "celular": "311 222 3344",
+            "description": descripcion,
+            "photo_b64": FOTO_QA,
+        },
+    )
+    assert r.status_code == 200, r.text
+    return r.json()["package"]
+
+
+def _entregar_pdf(client, uuid, *, numero="1150940755", contenido=None):
+    return client.post(
+        f"/api/packages/{uuid}/entregar",
+        json={
+            "cedula": numero,
+            "tipo_documento": "CC",
+            "contenido_documento": _pdf417_texto() if contenido is None else contenido,
+        },
+    )
+
+
+def test_analizar_codigo_mrz_firma_canonica_ignora_ruido():
+    limpio = analizar_codigo("CC", _td1())
+    con_ruido = analizar_codigo("CC", "encabezado OCR\n" + _td1() + "\npie")
+    assert limpio["formato"] == "mrz"
+    assert limpio["firma"] == con_ruido["firma"]
+    assert analizar_codigo("PAS", _td3())["firma"] == analizar_codigo("PAS", _td3().replace("\n", ""))["firma"]
+
+
+def test_analizar_codigo_qr_firma_depende_del_contenido():
+    a = analizar_codigo("CC", "https://example.invalid/qr-a-" + "x" * 30)
+    b = analizar_codigo("CC", "https://example.invalid/qr-b-" + "x" * 30)
+    a2 = analizar_codigo("CC", "https://example.invalid/qr-a-" + "x" * 30)
+    assert a["firma"] == a2["firma"]
+    assert a["firma"] != b["firma"]
+
+
+def test_visita_rechaza_metodo_codigo_sin_contenido(client):
+    login(client, "guarda1")
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Sin",
+            "visitor_apellidos": "Contenido",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1150940755",
+            "id_tipo": "CC",
+            "id_metodo": "qr",
+            "id_firma": "a" * 64,
+        },
+    )
+    assert r.status_code == 400
+    assert "contenido" in r.json()["detail"].lower()
+
+
+def test_visita_con_contenido_analiza_en_servidor(client):
+    login(client, "guarda1")
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Servidor",
+            "visitor_apellidos": "Analiza",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1150940755",
+            "id_tipo": "CC",
+            "id_contenido": _pdf417_texto(),
+        },
+    )
+    assert r.status_code == 200, r.text
+    v = r.json()["visit"]
+    from app.database import SessionLocal
+    from app.models import Visit
+
+    with SessionLocal() as db:
+        fila = db.query(Visit).filter(Visit.uuid == v["uuid"]).first()
+        assert fila.id_metodo == "pdf417"
+        assert fila.id_tipo == "CC"
+        assert fila.id_firma == analizar_codigo("CC", _pdf417_texto())["firma"]
+    # Un número escrito que no coincide con el código se rechaza.
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "No",
+            "visitor_apellidos": "Coincide",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "99887766",
+            "id_tipo": "CC",
+            "id_contenido": _pdf417_texto(),
+        },
+    )
+    assert r.status_code == 400
+    assert "no coincide" in r.json()["detail"].lower()
+
+
+def test_editar_visita_con_contenido_reanaliza_y_sin_contenido_rechaza_codigo(client):
+    login(client, "guarda1")
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Manual",
+            "visitor_apellidos": "Luego código",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1150940755",
+            "id_tipo": "CC",
+        },
+    )
+    v = r.json()["visit"]
+    r = client.patch(
+        f"/api/visits/{v['uuid']}/editar",
+        json={
+            "visitor_nombres": "Manual",
+            "visitor_apellidos": "Luego código",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1150940755",
+            "id_tipo": "CC",
+            "id_contenido": _pdf417_texto(),
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["visit"]["id_metodo"] == "pdf417"
+    # Cambiar el número con método de código pero sin contenido no se acepta.
+    r = client.patch(
+        f"/api/visits/{v['uuid']}/editar",
+        json={
+            "visitor_nombres": "Manual",
+            "visitor_apellidos": "Luego código",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "99887766",
+            "id_tipo": "CC",
+            "id_metodo": "pdf417",
+            "id_firma": "a" * 64,
+        },
+    )
+    assert r.status_code == 400
+    assert "contenido" in r.json()["detail"].lower()
+
+
+def test_entrega_tercero_rechaza_codigo_sin_contenido(client):
+    login(client, "guarda1")
+    pkg = _crear_tercero(client, descripcion="QA sin contenido")
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/entregar",
+        json={
+            "cedula": "1150940755",
+            "tipo_documento": "CC",
+            "metodo_documento": "qr",
+            "firma_documento": "a" * 64,
+        },
+    )
+    assert r.status_code == 400
+    assert "contenido" in r.json()["detail"].lower()
+
+
+def test_entrega_tercero_con_contenido_analiza_en_servidor(client):
+    login(client, "guarda1")
+    pkg = _crear_tercero(client, descripcion="QA servidor entrega")
+    r = _entregar_pdf(client, pkg["uuid"])
+    assert r.status_code == 200, r.text
+    entregado = r.json()["package"]
+    assert entregado["metodo_doc_tercero"] == "pdf417"
+    assert entregado["firma_doc_tercero"] == analizar_codigo("CC", _pdf417_texto())["firma"]
+    # Número escrito que no coincide con el código.
+    pkg2 = _crear_tercero(client, descripcion="QA número no coincide")
+    r = _entregar_pdf(client, pkg2["uuid"], numero="99887766")
+    assert r.status_code == 400
+    assert "no coincide" in r.json()["detail"].lower()
+
+
+def test_verificar_documento_coincide_no_coincide_y_manual(client):
+    login(client, "guarda1")
+    pkg = _crear_tercero(client, descripcion="QA verificar")
+    assert _entregar_pdf(client, pkg["uuid"]).status_code == 200
+
+    # Coincide con el mismo PDF417; también con la variante sin NUL (firma canónica).
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": _pdf417_texto()},
+    )
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["ok"] is True and j["verificable"] is True and j["coincide"] is True
+    assert j["firma_coincide"] is True and j["tipo_coincide"] is True and j["numero_coincide"] is True
+    assert "coincide con la evidencia" in j["mensaje"]
+    sin_nulos = re.sub(rb"\x00+", b"", _pdf417_crudo()).decode("latin-1")
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": sin_nulos},
+    )
+    assert r.status_code == 200 and r.json()["coincide"] is True
+
+    # Otro documento no coincide.
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": _pdf417_texto(numero="51907053")},
+    )
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["verificable"] is True and j["coincide"] is False
+    assert "no coincide" in j["mensaje"].lower()
+
+    # Historial append-only: quedan las tres verificaciones, en orden.
+    from app.database import SessionLocal
+    from app.models import EditLog, Package, PackageDocumentCheck
+
+    with SessionLocal() as db:
+        fila = db.query(Package).filter(Package.uuid == pkg["uuid"]).first()
+        assert not hasattr(fila, "doc_verificado_at")
+        ediciones = db.query(EditLog).filter(EditLog.entity_uuid == pkg["uuid"]).all()
+        assert sum("cotejo de documento:" in e.cambios for e in ediciones) == 3
+        assert any("no coincide (pdf417)" in e.cambios for e in ediciones)
+        checks = (
+            db.query(PackageDocumentCheck)
+            .filter(PackageDocumentCheck.package_id == fila.id)
+            .order_by(PackageDocumentCheck.id)
+            .all()
+        )
+        assert len(checks) == 3
+        assert [c.coincide for c in checks] == [True, True, False]
+        assert len({c.verifier_id for c in checks}) == 1
+        assert checks[-1].created_at is not None
+        assert all(c.formato == "pdf417" for c in checks)
+    # Evidencia manual: no verificable.
+    pkg_manual = _crear_tercero(client, descripcion="QA manual sin firma")
+    r = client.post(
+        f"/api/packages/{pkg_manual['uuid']}/entregar",
+        json={"cedula": "1020304050", "tipo_documento": "CC"},
+    )
+    assert r.status_code == 200, r.text
+    r = client.post(
+        f"/api/packages/{pkg_manual['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": _pdf417_texto()},
+    )
+    assert r.status_code == 200
+    j = r.json()
+    assert j["verificable"] is False and j["coincide"] is False
+    assert "digitado a mano" in j["mensaje"].lower()
+
+    # Un residente no puede verificar.
+    login(client, "residente1")
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": _pdf417_texto()},
+    )
+    assert r.status_code == 403
+
+    # Administración sí puede.
+    login(client, "admin1")
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": _pdf417_texto()},
+    )
+    assert r.status_code == 200 and r.json()["coincide"] is True
+    with SessionLocal() as db:
+        fila = db.query(Package).filter(Package.uuid == pkg["uuid"]).first()
+        checks = (
+            db.query(PackageDocumentCheck)
+            .filter(PackageDocumentCheck.package_id == fila.id)
+            .order_by(PackageDocumentCheck.id)
+            .all()
+        )
+        assert len(checks) == 4 and checks[-1].coincide is True
+        assert len({c.verifier_id for c in checks}) == 2
+
+
+def test_verificar_documento_rechaza_codigo_invalido_o_sin_documento(client):
+    login(client, "guarda1")
+    pkg = _crear_tercero(client, descripcion="QA en portería")
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": _pdf417_texto()},
+    )
+    assert r.status_code == 400
+    pkg2 = _crear_tercero(client, descripcion="QA código inválido")
+    assert _entregar_pdf(client, pkg2["uuid"]).status_code == 200
+    r = client.post(
+        f"/api/packages/{pkg2['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": "   "},
+    )
+    assert r.status_code == 400
+
+
+def test_verificacion_visible_en_admin_residente_y_excel(client):
+    import io
+
+    import openpyxl
+
+    login(client, "guarda1")
+    pkg = _crear_tercero(client, descripcion="QA visible verificación")
+    assert _entregar_pdf(client, pkg["uuid"]).status_code == 200
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": _pdf417_texto()},
+    )
+    assert r.status_code == 200 and r.json()["coincide"] is True
+
+    login(client, "admin1")
+    r = client.get("/admin/historial?tipo=paquetes&q=" + pkg["short_code"])
+    assert r.status_code == 200
+    page = r.text
+    assert "Documento por código" in page
+    assert "Documento cotejado: coincide" in page
+    assert "Cotejar documento" in page
+    assert f'data-verificar-documento="{pkg["uuid"]}"' in page
+    assert 'data-contexto="Paquete ' in page
+
+    r = client.get("/admin/exportar?paquetes=1&desde=2020-01-01&hasta=2040-12-31")
+    wb = openpyxl.load_workbook(io.BytesIO(r.content))
+    hoja = wb["Paquetes"]
+    encabezados = [c.value for c in hoja[1]]
+    ver_col = encabezados.index("Verificación del documento")
+    fila = next(f for f in hoja.iter_rows(min_row=2, values_only=True) if f[7] == "QA visible verificación")
+    assert fila[ver_col] == "coincide"
+    assert fila[encabezados.index("Verificada por")] == "Guarda de Turno"
+    assert fila[encabezados.index("Formato verificado")] == "código PDF417"
+    assert fila[encabezados.index("N.º de verificaciones")] == 1
+    assert fila[encabezados.index("Verificada el")]
+
+    # Asignar el paquete al residente no borra la evidencia; el residente ve el
+    # resumen sin el número de documento.
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/asignar",
+        json={"username": "residente1"},
+    )
+    assert r.status_code == 200, r.text
+    login(client, "residente1")
+    r = client.get("/residente")
+    assert r.status_code == 200
+    page = r.text
+    assert "Documento de quien reclamó: C.C. · recibido por código de la cédula" in page
+    assert "Cotejo posterior: coincide" in page
+    assert "1150940755" not in page
+
+
+def test_residente_no_recibe_documento_ni_firma_en_acciones(client):
+    """Confirmar, disputar y resolver devuelven el paquete sin cédula ni firma."""
+    login(client, "guarda1")
+    pkg1 = _crear_tercero(client, descripcion="QA privacidad confirmar")
+    pkg2 = _crear_tercero(client, descripcion="QA privacidad disputar")
+    for pkg in (pkg1, pkg2):
+        assert _entregar_pdf(client, pkg["uuid"]).status_code == 200
+    login(client, "admin1")
+    for pkg in (pkg1, pkg2):
+        r = client.post(f"/api/packages/{pkg['uuid']}/asignar", json={"username": "residente1"})
+        assert r.status_code == 200, r.text
+    login(client, "residente1")
+    r = client.post(f"/api/packages/{pkg1['uuid']}/confirmar")
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["ok"] is True
+    assert "cedula_tercero" not in j["package"]
+    assert "firma_doc_tercero" not in j["package"]
+    assert "1150940755" not in r.text
+    r = client.post(f"/api/packages/{pkg2['uuid']}/disputar")
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert "cedula_tercero" not in j["package"]
+    assert "firma_doc_tercero" not in j["package"]
+    assert "1150940755" not in r.text
+    r = client.post(f"/api/packages/{pkg2['uuid']}/resolver")
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["ok"] is True
+    assert "cedula_tercero" not in j["package"]
+    assert "firma_doc_tercero" not in j["package"]
+    assert "1150940755" not in r.text
+
+
+def test_guarda_ve_disputas_de_dias_anteriores(client):
+    from datetime import timedelta
+
+    from app.database import SessionLocal
+    from app.models import Package, utcnow
+
+    login(client, "guarda1")
+    pkg = _crear_tercero(client, descripcion="QA disputa vieja")
+    assert _entregar_pdf(client, pkg["uuid"]).status_code == 200
+    login(client, "admin1")
+    r = client.post(f"/api/packages/{pkg['uuid']}/asignar", json={"username": "residente1"})
+    assert r.status_code == 200, r.text
+    login(client, "residente1")
+    r = client.post(f"/api/packages/{pkg['uuid']}/disputar")
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        fila = db.query(Package).filter(Package.uuid == pkg["uuid"]).first()
+        fila.delivered_at = utcnow() - timedelta(days=2)
+        db.commit()
+    login(client, "guarda1")
+    page = client.get("/guarda/paquetes").text
+    assert "Disputas abiertas" in page
+    assert f'data-resolver="{pkg["uuid"]}"' in page
+    assert f'data-verificar-documento="{pkg["uuid"]}"' in page
+    assert "Cotejar documento" in page
+    assert "QA disputa vieja" in page
+
+
+def test_entrega_y_verificacion_con_qr_y_mrz(client):
+    login(client, "guarda1")
+    qr = "https://example.invalid/qr-cifrado-" + "z" * 64
+    pkg = _crear_tercero(client, descripcion="QA verificación QR")
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/entregar",
+        json={
+            "cedula": "1020304050",
+            "tipo_documento": "CC",
+            "contenido_documento": qr,
+        },
+    )
+    assert r.status_code == 200, r.text
+    entregado = r.json()["package"]
+    assert entregado["metodo_doc_tercero"] == "qr"
+    assert entregado["firma_doc_tercero"] == analizar_codigo("CC", qr)["firma"]
+    # El QR no trae el número en claro: sin número no se declara coincidencia.
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": qr},
+    )
+    assert r.status_code == 200
+    j = r.json()
+    assert j["requiere_numero"] is True and j["coincide"] is False
+    assert j["numero_coincide"] is None and j["firma_coincide"] is True
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": qr, "numero": "1020304050"},
+    )
+    assert r.status_code == 200 and r.json()["coincide"] is True
+    assert r.json()["numero_coincide"] is True
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": qr, "numero": "999999"},
+    )
+    assert r.status_code == 200 and r.json()["coincide"] is False
+    assert r.json()["numero_coincide"] is False
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": "https://example.invalid/qr-otro-" + "z" * 64, "numero": "1020304050"},
+    )
+    assert r.status_code == 200 and r.json()["coincide"] is False
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CE", "contenido": qr, "numero": "1020304050"},
+    )
+    assert r.status_code == 200 and r.json()["coincide"] is False
+    assert r.json()["tipo_coincide"] is False
+
+    # MRZ TD3 de pasaporte: se registra y se verifica de nuevo.
+    pkg_pas = _crear_tercero(client, descripcion="QA verificación pasaporte")
+    r = client.post(
+        f"/api/packages/{pkg_pas['uuid']}/entregar",
+        json={
+            "cedula": "AB1234567",
+            "tipo_documento": "PAS",
+            "contenido_documento": _td3(),
+        },
+    )
+    assert r.status_code == 200, r.text
+    j = r.json()["package"]
+    assert j["tipo_doc_tercero"] == "PAS"
+    assert j["metodo_doc_tercero"] == "mrz"
+    r = client.post(
+        f"/api/packages/{pkg_pas['uuid']}/verificar-documento",
+        json={"tipo": "PAS", "contenido": _td3()},
+    )
+    assert r.status_code == 200 and r.json()["coincide"] is True
+    r = client.post(
+        f"/api/packages/{pkg_pas['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": _td3()},
+    )
+    # La MRZ TD3 identifica el pasaporte aunque la petición pida comparar como CC.
+    assert r.status_code == 200 and r.json()["coincide"] is True
+    assert r.json()["tipo"] == "PAS" and r.json()["tipo_coincide"] is True
+
+
+def test_contenido_solo_nul_no_acepta_firma_del_cliente(client):
+    """Un contenido no vacío aunque sea solo NUL siempre pasa por el analizador."""
+    login(client, "guarda1")
+    firma_cliente = "a" * 64
+    r = client.post(
+        "/api/visits/manual",
+        json={
+            "visitor_nombres": "Nul",
+            "visitor_apellidos": "Cliente",
+            "subject": "x",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+            "id_number": "1020304050",
+            "id_tipo": "CC",
+            "id_metodo": "qr",
+            "id_firma": firma_cliente,
+            "id_contenido": "\x00\x00",
+        },
+    )
+    assert r.status_code == 400
+    assert "contenido" in r.json()["detail"].lower()
+
+    base = {
+        "visitor_nombres": "Nul",
+        "visitor_apellidos": "Cliente",
+        "subject": "x",
+        "visitor_role": "visitante",
+        "tower": "2",
+        "apartment": "201",
+        "visitor_celular": "300 123 4567",
+        "id_number": "1020304050",
+        "id_tipo": "CC",
+    }
+    r = client.post("/api/visits/manual", json={**base, "id_metodo": "manual"})
+    assert r.status_code == 200, r.text
+    r = client.patch(
+        f"/api/visits/{r.json()['visit']['uuid']}/editar",
+        json={
+            **base,
+            "id_metodo": "qr",
+            "id_firma": firma_cliente,
+            "id_contenido": "\x00\x00",
+        },
+    )
+    assert r.status_code == 400
+    assert "contenido" in r.json()["detail"].lower()
+
+    pkg = _crear_tercero(client, descripcion="QA NUL cliente")
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/entregar",
+        json={
+            "cedula": "1020304050",
+            "tipo_documento": "CC",
+            "metodo_documento": "qr",
+            "firma_documento": firma_cliente,
+            "contenido_documento": "\x00\x00",
+        },
+    )
+    assert r.status_code == 400
+    assert "contenido" in r.json()["detail"].lower()
+
+
+def test_verificar_documento_valida_largo_y_formato(client):
+    login(client, "guarda1")
+    pkg = _crear_tercero(client, descripcion="QA verificación largo")
+    assert _entregar_pdf(client, pkg["uuid"]).status_code == 200
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": "x" * 4097},
+    )
+    assert r.status_code == 422
+
+    qr = "https://example.invalid/qr-codigo-" + "z" * 40
+    pkg_qr = _crear_tercero(client, descripcion="QA verificación formato")
+    r = client.post(
+        f"/api/packages/{pkg_qr['uuid']}/entregar",
+        json={"cedula": "1020304050", "tipo_documento": "CC", "contenido_documento": qr},
+    )
+    assert r.status_code == 200, r.text
+    from app.database import SessionLocal
+    from app.models import Package
+
+    with SessionLocal() as db:
+        fila = db.query(Package).filter(Package.uuid == pkg_qr["uuid"]).first()
+        fila.metodo_doc_tercero = "pdf417"
+        db.commit()
+    r = client.post(
+        f"/api/packages/{pkg_qr['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": qr},
+    )
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["formato_coincide"] is False and j["coincide"] is False
+    assert "otro formato" in j["mensaje"].lower()
+
+
+def test_verificar_documento_acepta_firma_legada_del_contenido_crudo(client):
+    from app.documentos import firma_codigo
+    from app.database import SessionLocal
+    from app.models import Package
+
+    login(client, "guarda1")
+    pkg = _crear_tercero(client, descripcion="QA firma legada")
+    assert _entregar_pdf(client, pkg["uuid"]).status_code == 200
+    with SessionLocal() as db:
+        fila = db.query(Package).filter(Package.uuid == pkg["uuid"]).first()
+        fila.firma_doc_tercero = firma_codigo(_pdf417_texto())
+        db.commit()
+    r = client.post(
+        f"/api/packages/{pkg['uuid']}/verificar-documento",
+        json={"tipo": "CC", "contenido": _pdf417_texto()},
+    )
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["coincide"] is True and j["firma_legada"] is True
+    assert j["firma_coincide"] is True
+    from app.models import EditLog
+
+    with SessionLocal() as db:
+        edicion = (
+            db.query(EditLog)
+            .filter(EditLog.entity_uuid == pkg["uuid"])
+            .order_by(EditLog.id.desc())
+            .first()
+        )
+        assert "firma legada" in edicion.cambios

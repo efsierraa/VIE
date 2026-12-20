@@ -60,21 +60,25 @@ const editVForm = document.getElementById("edit-visita-form");
 if (editVForm) {
   editVForm.addEventListener("submit", async e => {
     e.preventDefault();
-    const docEdit = window.Identificacion
-      ? Identificacion.leer(editVForm)
-      : {numero: document.getElementById("edit-v-id").value, tipo: "CC", metodo: "", firma: ""};
+    let docEdit = null;
+    try {
+      docEdit = window.Identificacion
+        ? Identificacion.leer(editVForm)
+        : {numero: document.getElementById("edit-v-id").value, tipo: "CC", metodo: "", firma: ""};
+    } catch (err) {
+      console.error("leer identificación:", err);
+    }
     if (!docEdit) {
-      alert("No se pudo leer el formulario de identificación.");
+      alert("No se pudo leer la identificación del formulario. Inténtalo de nuevo.");
       return;
     }
     const r = await fetch("/api/visits/" + editVForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
       visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
       visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
       subject: document.getElementById("edit-v-asunto").value,
-      id_number: docEdit.numero,
-      id_tipo: docEdit.tipo,
-      id_metodo: docEdit.metodo,
-      id_firma: docEdit.firma,
+      ...(typeof datosDocumentoVisita === "function"
+        ? datosDocumentoVisita(docEdit)
+        : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma}),
       visitor_celular: document.getElementById("edit-v-cel").value,
       visitor_role: document.getElementById("edit-v-rol").value,
       visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
@@ -109,7 +113,8 @@ if (editPForm) {
 
 // Resolución de disputas a dos partes (lado portería/administración)
 document.querySelectorAll("[data-resolver]").forEach(btn => btn.addEventListener("click", async () => {
-  if (!confirm("¿Confirmas que la disputa quedó resuelta? El residente también debe aceptar.")) return;
+  const contexto = normalizarContextoConfirmacion(btn.dataset.contexto);
+  if (!confirm("¿Confirmas que la disputa quedó resuelta? El residente también debe confirmar la recepción." + contexto)) return;
   const r = await fetch("/api/packages/" + btn.dataset.resolver + "/resolver", {method: "POST"});
   const j = await r.json();
   if (r.ok && j.ok) {

@@ -65,7 +65,7 @@ def test_endpoint_manual_requiere_admin(client):
 
 def test_purga_paquetes_terminales_antiguos():
     from app.database import SessionLocal
-    from app.models import Package, User
+    from app.models import Package, PackageDocumentCheck, User
     from app.routers.api import purgar_paquetes_antiguos
     from app.utils import utcnow
 
@@ -89,6 +89,18 @@ def test_purga_paquetes_terminales_antiguos():
             return p.uuid
 
         viejo = crear("entregado", 400)
+        pkg_viejo = db.query(Package).filter(Package.uuid == viejo).first()
+        db.add(
+            PackageDocumentCheck(
+                conjunto_id=pkg_viejo.conjunto_id,
+                package_id=pkg_viejo.id,
+                package_uuid=pkg_viejo.uuid,
+                verifier_id=residente.id,
+                formato="pdf417",
+                coincide=True,
+            )
+        )
+        db.commit()
         cancelado = crear("cancelado", 500)
         reciente = crear("entregado", 10)
         pendiente = crear("en_porteria", 400)
@@ -99,3 +111,9 @@ def test_purga_paquetes_terminales_antiguos():
         assert db.query(Package).filter(Package.uuid == cancelado).first() is None
         assert db.query(Package).filter(Package.uuid == reciente).first() is not None
         assert db.query(Package).filter(Package.uuid == pendiente).first() is not None
+        assert (
+            db.query(PackageDocumentCheck)
+            .filter(PackageDocumentCheck.package_uuid == viejo)
+            .count()
+            == 0
+        )
