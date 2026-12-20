@@ -139,6 +139,9 @@ def test_entorno_git_conserva_config_por_entorno(tmp_path, monkeypatch):
     assert entorno["GIT_CONFIG_VALUE_1"] == ""
     assert entorno["VIE_WIKI_TOKEN"] == "secreto"
     assert "secreto" not in Path(entorno["GIT_ASKPASS"]).read_text(encoding="utf-8")
+    sin_token = modulo._entorno_git(tmp_path, "usuario", None)
+    assert sin_token["GIT_TERMINAL_PROMPT"] == "0"
+    assert "VIE_WIKI_TOKEN" not in sin_token or sin_token["VIE_WIKI_TOKEN"] == os.environ.get("VIE_WIKI_TOKEN")
 
 
 def _git(*args: str, cwd: Path | None = None) -> str:

@@ -76,7 +76,11 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
     return limpio, usuario, clave
 
 
-def _entorno_git(tmp: Path, usuario: str, token: str) -> dict[str, str]:
+def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
+    entorno = dict(os.environ)
+    entorno["GIT_TERMINAL_PROMPT"] = "0"
+    if not token:
+        return entorno
     askpass = tmp / "askpass.sh"
     askpass.write_text(
         "#!/bin/sh\n"
@@ -87,7 +91,6 @@ def _entorno_git(tmp: Path, usuario: str, token: str) -> dict[str, str]:
         encoding="utf-8",
     )
     askpass.chmod(0o700)
-    entorno = dict(os.environ)
     try:
         count = int(entorno.get("GIT_CONFIG_COUNT", "0"))
     except ValueError:
@@ -98,7 +101,6 @@ def _entorno_git(tmp: Path, usuario: str, token: str) -> dict[str, str]:
     entorno.update(
         {
             "GIT_ASKPASS": str(askpass),
-            "GIT_TERMINAL_PROMPT": "0",
             "VIE_WIKI_USER": usuario,
             "VIE_WIKI_TOKEN": token,
         }
@@ -206,21 +208,21 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
 
     with tempfile.TemporaryDirectory(prefix="vie-wiki-") as tmp:
         tmp_path = Path(tmp)
-        env_git = _entorno_git(tmp_path, usuario, token) if token else None
+        env_git = _entorno_git(tmp_path, usuario, token)
         _verificar_rama_remota(remote_limpio, branch, env=env_git)
         clone = tmp_path / "wiki"
         _run(
             ["git", "clone", "--quiet", "--branch", branch, "--single-branch", remote_limpio, str(clone)],
             env=env_git,
         )
-        _run(["git", "config", "core.autocrlf", "false"], cwd=clone)
+        _run(["git", "config", "core.autocrlf", "false"], cwd=clone, env=env_git)
 
         intentos = 1 if dry_run else MAX_INTENTOS_PUSH
         for intento in range(1, intentos + 1):
             eliminados = set(_aplicar_espejo(clone, files))
 
-            _run(["git", "add", "--all"], cwd=clone)
-            cambios = _run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=clone)
+            _run(["git", "add", "--all"], cwd=clone, env=env_git)
+            cambios = _run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=clone, env=env_git)
             if not cambios:
                 print("Wiki sin cambios.")
                 return False
@@ -248,6 +250,7 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                     mensaje_commit,
                 ],
                 cwd=clone,
+                env=env_git,
             )
 
             try:
@@ -262,17 +265,17 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                 if intento >= intentos:
                     raise RuntimeError(
                         f"El push de la wiki fue rechazado por fast-forward tras {intentos} intentos: "
-                        f"{_sanitize(str(exc))}"
+                        f"{_sanitize(str(exc), token)}"
                     ) from None
                 print(
                     f"Aviso: push de la wiki rechazado (intento {intento}/{intentos}); "
                     f"se verifica la rama '{branch}', se actualiza y se reaplica el espejo. "
-                    f"Detalle: {_sanitize(str(exc))}",
+                    f"Detalle: {_sanitize(str(exc), token)}",
                     file=sys.stderr,
                 )
                 _verificar_rama_remota(remote_limpio, branch, env=env_git)
                 _run(["git", "fetch", "--quiet", "origin", branch], cwd=clone, env=env_git)
-                _run(["git", "reset", "--hard", "--quiet", "FETCH_HEAD"], cwd=clone)
+                _run(["git", "reset", "--hard", "--quiet", "FETCH_HEAD"], cwd=clone, env=env_git)
                 continue
 
             print(f"Wiki actualizada: {len(files)} archivos en {branch}.")
