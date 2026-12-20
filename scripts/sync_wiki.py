@@ -119,6 +119,8 @@ def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
                 "El remoto incluye más de una credencial en la URL; usa VIE_WIKI_TOKEN."
             )
         clave = token_query
+    if partes.scheme == "file" and (usuario is not None or clave is not None):
+        raise RuntimeError("El esquema file:// no admite credenciales ni token en la URL.")
     netloc = partes.netloc.rsplit("@", 1)[-1]
     if usuario is None and clave is None:
         # Sin credenciales ni token en query se devuelve la URL normalizada sin fragmento.
@@ -166,7 +168,8 @@ def _entorno_git(tmp: Path, usuario: str, token: str | None) -> dict[str, str]:
                     "#!/bin/sh\n"
                     'case "$1" in\n'
                     "  Username*) printf '%s\\n' \"$VIE_WIKI_USER\" ;;\n"
-                    f"  *) printf '%s\\n' \"${ASKPASS_TOKEN_VAR}\" ;;\n"
+                    f"  *assword*) printf '%s\\n' \"${ASKPASS_TOKEN_VAR}\" ;;\n"
+                    "  *) exit 1 ;;\n"
                     "esac\n"
                 )
             else:
@@ -238,8 +241,12 @@ def _verificar_rama_remota(remote: str, branch: str, env: dict[str, str] | None 
 
 
 def _es_rechazo_push(mensaje: str) -> bool:
-    texto = mensaje.lower()
-    return any(marca in texto for marca in MARCAS_RECHAZO_PUSH)
+    for linea in mensaje.lower().splitlines():
+        if any(marca in linea.replace("_", "-") for marca in MARCAS_RECHAZO_PUSH) and (
+            "[rejected]" in linea or "failed to push" in linea
+        ):
+            return True
+    return False
 
 
 def _limpiar_control(nombre: str) -> str:
@@ -312,12 +319,21 @@ def _aplicar_espejo(clone: Path, files: list[Path]) -> list[str]:
             eliminados.append(entry.name)
             entry.unlink()
         elif entry.is_dir():
-            rutas = sorted(
-                ruta.relative_to(clone).as_posix()
-                for ruta in entry.rglob("*")
-                if ruta.is_file()
-            )
-            eliminados.extend(rutas or [entry.name + "/"])
+            rutas: list[str] = []
+            tiene_symlink = False
+            for raiz, directorios, archivos in os.walk(entry, followlinks=False):
+                base = Path(raiz)
+                for nombre in directorios + archivos:
+                    ruta = base / nombre
+                    if ruta.is_symlink():
+                        tiene_symlink = True
+                    elif ruta.is_file():
+                        rutas.append(ruta.relative_to(clone).as_posix())
+            if tiene_symlink:
+                raise RuntimeError(
+                    f"La wiki contiene enlaces simbólicos dentro del directorio a eliminar: {entry.name}."
+                )
+            eliminados.extend(sorted(rutas) or [entry.name + "/"])
             shutil.rmtree(entry)
         else:
             eliminados.append(entry.name)
@@ -359,7 +375,7 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
             + _resumir_nombres(subdirectorios)
         )
     files = [p for p in entradas if p.is_file()]
-    if any(archivo.name == ".git" for archivo in files):
+    if any(archivo.name.casefold() == ".git" for archivo in files):
         raise RuntimeError("docs/wiki no puede contener un archivo llamado .git.")
     if any("\n" in archivo.name or "\r" in archivo.name for archivo in files):
         raise RuntimeError("docs/wiki no puede contener nombres de archivo con saltos de línea.")
@@ -410,7 +426,7 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
                     if eliminados_previos:
                         print(
                             "Wiki ya sincronizada: el contenido remoto coincide con docs/wiki; "
-                            "eliminaciones de intentos previos ya reflejadas: "
+                            "eliminaciones de intentos previos ya no están en el remoto: "
                             + _formatear_eliminados(sorted(eliminados_previos))
                         )
                     else:

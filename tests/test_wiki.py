@@ -97,7 +97,7 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert 'pip install "pytest==9.1.1"' in workflow
     assert "python -m pytest --noconftest tests/test_wiki.py -q" in workflow
     assert "dry_run:" in workflow
-    assert "VIE_WIKI_DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}" in workflow
+    assert "VIE_WIKI_DRY_RUN: ${{ inputs.dry_run || 'false' }}" in workflow
     assert "x-access-token" not in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
     assert "VIE_WIKI_BRANCH: master" in workflow
@@ -176,6 +176,8 @@ def test_separa_credenciales_del_remoto():
         modulo._sin_credenciales("https://otro@github.com/efsierraa/VIE.wiki.git?token=SECRETO")
     with pytest.raises(RuntimeError, match="token en la URL está vacío"):
         modulo._sin_credenciales("https://github.com/efsierraa/VIE.wiki.git?token=")
+    with pytest.raises(RuntimeError, match="file:// no admite credenciales"):
+        modulo._sin_credenciales("file:///tmp/repo.git?token=SECRETO")
     assert modulo._sin_credenciales("https://github.com/a/b#frag") == ("https://github.com/a/b", None, None)
     limpio, usuario, clave = modulo._sin_credenciales("https://github.com/efsierraa/VIE.wiki.git?token=secreto&x=1")
     assert limpio == "https://github.com/efsierraa/VIE.wiki.git?x=1"
