@@ -555,10 +555,11 @@ function crearBucleLectorBarras(video, opciones = {}) {
           if (pausado) {
             // La pausa ocultó el semáforo; al reanudar se muestra rojo hasta la siguiente vuelta.
           } else if (valorAtendido) {
-            const elementos = elementosIndicadorCamara(visor);
-            if (elementos && elementos.indicador && !elementos.indicador.classList.contains("hidden")) {
-              fijarIndicadorCamara(visor, "rojo");
-            }
+            // Espera a que un posible cierre o pausa se aplique antes de repintar;
+            // si el visor sigue activo, el semáforo vuelve a rojo aunque estuviera oculto.
+            Promise.resolve().then(() => {
+              if (!detenido && !pausado && !pausaPendiente) fijarIndicadorCamara(visor, "rojo");
+            });
           } else if (resultado.motivo !== "ocupado") {
             actualizarIndicadorCamaraResultado(visor, resultado);
           }

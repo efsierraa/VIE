@@ -156,8 +156,6 @@ function mostrarControlesGuiaActivos() {
 }
 
 function limpiarControlesGuia() {
-  const cont = document.getElementById("reader-guia");
-  if (cont) cont.replaceChildren();
   const detener = document.getElementById("btn-detener-camara-guia");
   const abrir = document.getElementById("btn-cam-guia");
   if (detener) detener.classList.add("hidden");
@@ -165,6 +163,11 @@ function limpiarControlesGuia() {
     abrir.disabled = false;
     abrir.setAttribute("aria-expanded", "false");
   }
+}
+
+function vaciarVisorGuia() {
+  const cont = document.getElementById("reader-guia");
+  if (cont) cont.replaceChildren();
 }
 
 function detenerCamaraGuia() {
@@ -176,7 +179,10 @@ function detenerCamaraGuia() {
   limpiarControlesGuia();
   if (escaner) {
     cerrarEscaner(escaner, {btnDetener: "#btn-detener-camara-guia", btnAbrir: "#btn-cam-guia", contenedor: "#reader-guia"})
-      .catch(err => console.error("cerrar escáner de guía:", err));
+      .catch(err => console.error("cerrar escáner de guía:", err))
+      .finally(() => { if (!escanerGuia) vaciarVisorGuia(); });
+  } else {
+    vaciarVisorGuia();
   }
   restaurarAyudaGuia();
 }
@@ -341,7 +347,7 @@ function mostrarOpcionesGuia(texto, {desdeCamara = false, enfocarAccion = false}
   limpiarMensajeEscaner();
   mostrarSubmitGuia(false);  // justo antes de mostrar el panel
   if (mismoValor) {
-    if (escanerGuia || guiaIniciando) detenerCamaraGuia();  // un escaneo nuevo siempre cierra la cámara
+    detenerCamaraGuia();  // un escaneo nuevo siempre cierra la cámara
     if (!desdeCamara) {
       const accion = enfocarAccion ? escanerAcciones.querySelector('[data-ir="' + ACCION_REGISTRAR + '"]') : null;
       irAlResultado(accion || escanerAcciones);
@@ -438,7 +444,6 @@ async function iniciarCamaraGuia() {
             }
             if (erroresConsecutivos >= 3) {
               detenerCamaraGuia();
-              mostrarErrorMejoraGuia();
             }
           },
         }
@@ -812,11 +817,30 @@ document.getElementById("btn-cam-pkg").addEventListener("click", async () => {
       await cerrarEscaner(lector, {btnDetener: "#btn-detener-camara-pkg", btnAbrir: "#btn-cam-pkg", contenedor: "#reader-pkg"});
       if (resultado === "ok" && destinoLector === "entrega") enfocarSiguienteEntrega();
     };
+    let erroresEscaneoPkg = 0;
+    let errorEscaneoPkgMostrado = false;
     const inicio = await iniciarEscanerAmbos(
       "reader-pkg",
       {fps: 10, qrbox: 250},
       alEscanear,
-      (nuevo) => { escanerPkg = nuevo; }
+      (nuevo) => { escanerPkg = nuevo; },
+      {
+        alResultado: (resultado) => {
+          erroresEscaneoPkg = 0;
+          if (resultado.error && !errorEscaneoPkgMostrado) {
+            errorEscaneoPkgMostrado = true;
+            mostrarAvisoCamara("El escáner tuvo un problema al procesar la imagen. Si el código no se lee, escríbelo y pulsa Buscar.");
+          }
+        },
+        alError: (err) => {
+          erroresEscaneoPkg += 1;
+          console.error("escaneo de paquete:", err);
+          if (erroresEscaneoPkg >= 3) {
+            void detenerCamaraPkg();
+            mostrarAvisoCamara("El escáner tuvo un problema al procesar la imagen. Si el código no se lee, escríbelo y pulsa Buscar.");
+          }
+        },
+      }
     );
     if (!escanerPkg) return;  // un acierto pudo cerrarla antes de que start() resolviera
     if (inicio.aviso) mostrarAvisoCamara(inicio.aviso);
