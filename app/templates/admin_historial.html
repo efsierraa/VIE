@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_metodo_entrega.html" import chip_metodo_entrega %}
 {% from "_rol_visitante.html" import campo_rol_visitante %}
+{% from "_identificacion.html" import campo_identificacion %}
 {% block title %}Historial — Administración — VIE{% endblock %}
 {% block content %}
 <h1>Historial</h1>
@@ -84,7 +85,7 @@
       <td>{{ v.exit_at|dt }}</td>
       <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>
       <td>{{ names.get(v.entry_guard_id, "—") }}</td>
-      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr-hist-visita="{{ v.uuid }}">Ver código</button> {% endif %}{% if v.manual %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr-hist-visita="{{ v.uuid }}">Ver código</button> {% endif %}{% if v.manual %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-idtipo="{{ v.id_tipo or 'CC' }}" data-idmetodo="{{ v.id_metodo or '' }}" data-idfirma="{{ v.id_firma or '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -114,7 +115,7 @@
     {% for item in paquetes_hist %}
     <tr>
       <td>{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">no registrado</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">editado</span>{% endif %}{% if item.p.numero_guia %}<br><small>Guía: {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><span class="observacion" title="{{ item.descripcion }}">{{ item.descripcion }}</span>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="Foto del paquete {{ item.p.short_code or item.p.nombre_tercero }}">Ver imagen</a>{% else %}<br><small>Imagen borrada (30 días tras entrega)</small>{% endif %}</td>
-      <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.cedula %} · C.C. {{ item.cedula }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
+      <td>{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.documento %} · {{ item.documento }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}</td>
       <td><span class="chip status-{{ item.p.status }}">{{ item.p.status }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.status == "entregado" and item.dias_sin_confirmar is not none %} <small class="auto">hace {{ item.dias_sin_confirmar }} día{{ "" if item.dias_sin_confirmar == 1 else "s" }} sin confirmar (auto a 30)</small>{% endif %}{% if item.p.resuelta_at %} <small class="auto">disputa resuelta</small>{% endif %}</td>
       <td>{{ item.p.created_at|dt }}</td>
       <td>{{ item.p.delivered_at|dt }}</td>
@@ -230,7 +231,7 @@
       <label>Apellidos <input id="edit-v-apellidos" required maxlength="80"></label>
     </div>
     <label>Asunto <input id="edit-v-asunto" required maxlength="120"></label>
-    <label>Identificación (opcional) <input id="edit-v-id" maxlength="30"></label>
+    {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta="Identificación", numero_id="edit-v-id", nombres_id="edit-v-nombres", apellidos_id="edit-v-apellidos") }}
     <label>Celular del visitante (WhatsApp)
       <input id="edit-v-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required aria-describedby="edit-v-cel-ayuda">
       <span class="campo-ayuda" id="edit-v-cel-ayuda">Obligatorio mientras la visita esté activa; debe ser un móvil con WhatsApp.</span>
@@ -270,5 +271,6 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ estatico('/static/js/identificacion.js') }}" defer></script>
 <script src="{{ estatico('/static/js/admin_historial.js') }}" defer></script>
 {% endblock %}

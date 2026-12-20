@@ -1,0 +1,16 @@
+{
+  "modo": "todo",
+  "antes": {
+    "páginas": {
+      "guarda_manual_overflow_390": 0,
+      "paquetes_reclamo_overflow_390": 0
+    }
+  },
+  "después": {
+    "páginas": {
+      "guarda_manual_overflow_390": 0,
+      "paquetes_reclamo_overflow_390": 0
+    }
+  },
+  "errores_consola": []
+}

@@ -16,7 +16,16 @@ function llenarVisita(btn) {
   document.getElementById("edit-v-nombres").value = btn.dataset.nombres || "";
   document.getElementById("edit-v-apellidos").value = btn.dataset.apellidos || "";
   document.getElementById("edit-v-asunto").value = btn.dataset.asunto || "";
-  document.getElementById("edit-v-id").value = btn.dataset.idnum || "";
+  if (window.Identificacion) {
+    Identificacion.establecer(form, {
+      tipo: btn.dataset.idtipo || "CC",
+      numero: btn.dataset.idnum || "",
+      metodo: btn.dataset.idmetodo || "",
+      firma: btn.dataset.idfirma || "",
+    });
+  } else {
+    document.getElementById("edit-v-id").value = btn.dataset.idnum || "";
+  }
   const editCel = document.getElementById("edit-v-cel");
   editCel.value = btn.dataset.cel || "";
   editCel.required = ["pendiente", "dentro"].includes(btn.dataset.estado || "pendiente");
@@ -51,11 +60,21 @@ const editVForm = document.getElementById("edit-visita-form");
 if (editVForm) {
   editVForm.addEventListener("submit", async e => {
     e.preventDefault();
+    const docEdit = window.Identificacion
+      ? Identificacion.leer(editVForm)
+      : {numero: document.getElementById("edit-v-id").value, tipo: "CC", metodo: "", firma: ""};
+    if (!docEdit) {
+      alert("No se pudo leer el formulario de identificación.");
+      return;
+    }
     const r = await fetch("/api/visits/" + editVForm.dataset.uuid + "/editar", {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
       visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
       visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
       subject: document.getElementById("edit-v-asunto").value,
-      id_number: document.getElementById("edit-v-id").value,
+      id_number: docEdit.numero,
+      id_tipo: docEdit.tipo,
+      id_metodo: docEdit.metodo,
+      id_firma: docEdit.firma,
       visitor_celular: document.getElementById("edit-v-cel").value,
       visitor_role: document.getElementById("edit-v-rol").value,
       visitor_role_otro: document.getElementById("edit-v-rol-otro").value,

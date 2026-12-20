@@ -40,6 +40,7 @@ from app.auth import (
 )
 from app.contactos import celular_para_whatsapp
 from app.database import get_db
+from app.documentos import etiqueta_documento, etiqueta_metodo, etiqueta_tipo, nombre_tipo
 from app.limitador import registrar_intento, verificar_limite
 from app.models import (
     CODIGO_PLATAFORMA,
@@ -89,6 +90,9 @@ templates.env.globals["VISITOR_ROLE_OPTIONS"] = [
     (rol, VISITOR_ROLE_LABELS[rol]) for rol in VISITOR_ROLES
 ]
 templates.env.globals["rol_visitante_label"] = etiqueta_rol_visitante
+templates.env.globals["etiqueta_documento"] = etiqueta_documento
+templates.env.globals["etiqueta_tipo"] = etiqueta_tipo
+templates.env.globals["etiqueta_metodo"] = etiqueta_metodo
 
 _hash_estaticos: dict[str, tuple[float, str]] = {}
 
@@ -315,6 +319,9 @@ def paquetes_con_nombres(db: Session, pkgs: list[Package], conjunto_id: int) -> 
                 "foto_disponible": p.photo is not None,
                 "destinatario": (p.nombre_tercero or "—") if p.tercero else (residente.nombre_completo if residente else "—"),
                 "cedula": p.cedula_tercero or "",
+                "documento": etiqueta_documento(p.tipo_doc_tercero, p.cedula_tercero),
+                "tipo_doc": (p.tipo_doc_tercero or "CC") if p.cedula_tercero else "",
+                "metodo_doc": p.metodo_doc_tercero or "",
                 "celular": (p.tercero_celular or "") if p.tercero else (residente.celular if residente else ""),
                 "destino": destino,
                 "entrego": usuarios[p.delivered_by].nombre_completo if p.delivered_by and p.delivered_by in usuarios else "",
@@ -1624,6 +1631,7 @@ def exportar_visitas(
                 "Fecha entrada", "Hora entrada", "Visitante", "Identificación", "Celular", "Rol",
                 "Asunto", "Torre", "Apartamento", "Autorizó", "Estado",
                 "Hora salida", "Duración", "Registró", "Entrada manual",
+                "Tipo de documento", "Método de identificación",
             ]
         )
         for v in visits:
@@ -1648,6 +1656,8 @@ def exportar_visitas(
                     dur,
                     names.get(v.entry_guard_id, ""),
                     "sí" if v.manual else "no",
+                    nombre_tipo(v.id_tipo) if v.id_number else "",
+                    etiqueta_metodo(v.id_metodo),
                 ]
             )
 
@@ -1738,6 +1748,7 @@ def _hoja_paquetes(wb, pkgs, usuarios):
         [
             "Fecha registro", "Destinatario", "Cédula", "Celular", "Torre", "Apartamento", "Número de guía",
             "Descripción", "Estado", "Entregado", "Confirmado", "Entregó", "Método",
+            "Tipo de documento", "Método de identificación",
         ]
     )
     for p in pkgs:
@@ -1779,5 +1790,7 @@ def _hoja_paquetes(wb, pkgs, usuarios):
                 confirmado.strftime("%d/%m/%Y %H:%M") if confirmado else "",
                 usuarios[p.delivered_by].nombre_completo if p.delivered_by and p.delivered_by in usuarios else "",
                 metodo_entrega,
+                nombre_tipo(p.tipo_doc_tercero) if p.cedula_tercero else "",
+                etiqueta_metodo(p.metodo_doc_tercero),
             ]
         )
