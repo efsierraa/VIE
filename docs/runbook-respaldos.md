@@ -15,7 +15,7 @@ El archivo es un gzip real, no un ZIP: se descomprime con `gunzip`/`zcat`, no co
 ## Probar la restauración (cada trimestre)
 
 1. Crea una rama de Neon o una BD `neondb_test` vacía. Copia su connection string a `VIE_RESTORE_URL`.
-2. Restaura ahí, nunca sobre producción sin ventana acordada.
+2. Restaura ahí, nunca sobre producción: una restauración sobre producción es una operación destructiva y requiere aprobación explícita previa de un mantenedor humano por operación (ver [`AGENTS.md`](../AGENTS.md)).
 
    ```powershell
    $env:VIE_RESTORE_URL = "postgresql://.../neondb_test?sslmode=require"

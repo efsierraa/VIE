@@ -119,6 +119,34 @@ hallazgos abiertos, se corrigen en una PR nueva o se descartan con la justificac
 técnica registrada en la alerta. Los comentarios `codeql[...]` en el código no
 silencian el análisis.
 
+## Secretos de base de datos y operaciones destructivas
+
+Esta sección aplica a todo agente y worker que trabaja en el repositorio, aunque
+ejecute con el usuario del sistema y pueda leer archivos ignorados o variables de
+entorno del host.
+
+- **Secretos de base de datos.** Un agente no lee, imprime, copia, registra ni usa
+  secretos de base de datos de producción: `.env`, `ignored/secrets.env`, variables
+  de entorno del host ni credenciales equivalentes. Solo puede usarlos con
+  instrucción explícita del mantenedor para una tarea concreta. Los agentes usan
+  únicamente bases de pruebas aisladas y ningún test apunta a producción:
+  `tests/conftest.py` rechaza una `VIE_TEST_DATABASE_URL` cuyo nombre de base no
+  contenga `test`, exige `VIE_TEST_DB_RESET=1` para vaciar su esquema y, si no hay
+  URL de pruebas, usa SQLite local en lugar de `VIE_DATABASE_URL`. Los archivos
+  `.env` e `ignored/` no se versionan ni se comparten.
+- **Operaciones destructivas.** Toda operación destructiva o potencialmente
+  irreversible sobre una base de datos requiere aprobación explícita previa de un
+  mantenedor humano, por operación. Incluye `DROP`, `TRUNCATE`, `DELETE` masivo o
+  sin `WHERE`, purgas, resets, restauraciones, migraciones o `ALTER` que puedan
+  perder datos y borrado de tablas o columnas. Antes de ejecutarla, el agente se
+  detiene, expone el comando o SQL exacto, la base y el entorno objetivo y el
+  impacto esperado, y espera la aprobación. Sin aprobación no ejecuta la operación
+  ni la rodea con scripts u otras vías.
+
+El manejo de secretos y las operaciones destructivas son responsabilidad humana.
+El detalle operativo de respaldos y restauraciones está en
+[`docs/runbook-respaldos.md`](docs/runbook-respaldos.md).
+
 ## Paralelismo
 
 Quien coordina trabaja como orquestador: divide el trabajo en slices independientes

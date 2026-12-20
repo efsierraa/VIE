@@ -33,6 +33,28 @@ Respondemos en un máximo de 7 días y publicamos el fix junto con un aviso.
 - Altas e importación CSV: al cliente solo le llegan mensajes ligados a códigos de validación; el texto de excepciones inesperadas se registra en el servidor
 - Salud pública `/health` + `X-Request-Id`; HTTPS obligatorio en producción; tráfico a la base cifrado
 
+## Secretos de base de datos y operaciones destructivas
+
+Los agentes que trabajan en este repositorio corren con el usuario del sistema y
+pueden leer archivos ignorados o variables de entorno del host, pero no leen,
+imprimen, copian, registran ni usan secretos de base de datos de producción
+(`.env`, `ignored/secrets.env`, variables de entorno del host ni credenciales
+equivalentes), salvo instrucción explícita del mantenedor para una tarea concreta.
+Usan únicamente bases de pruebas aisladas: `tests/conftest.py` rechaza una
+`VIE_TEST_DATABASE_URL` cuyo nombre de base no contenga `test`, exige
+`VIE_TEST_DB_RESET=1` para vaciar su esquema y no toma `VIE_DATABASE_URL` cuando no
+hay una base de pruebas definida.
+
+Toda operación destructiva o potencialmente irreversible sobre una base de datos
+(`DROP`, `TRUNCATE`, `DELETE` masivo o sin `WHERE`, purgas, resets, restauraciones,
+migraciones o `ALTER` con pérdida de datos, borrado de tablas o columnas) requiere
+aprobación explícita previa de un mantenedor humano, por operación. Antes de
+ejecutarla, el agente expone el comando o SQL exacto, la base y el entorno objetivo
+y el impacto, y espera la aprobación; no la ejecuta ni la rodea por su cuenta. El
+manejo de secretos y las operaciones destructivas son responsabilidad humana; los
+archivos `.env` e `ignored/` no se versionan ni se comparten. La regla completa
+está en [AGENTS.md](AGENTS.md).
+
 ## Análisis estático
 
 Code Scanning (CodeQL) revisa `main`. Un hallazgo se corrige o se descarta con una
