@@ -81,8 +81,11 @@ Memoria y limpieza:
   limpieza de cubos rellenos o vencidos corre en la poda periódica para que
   rotar IPs no vuelva cara cada solicitud.
 - Los intentos por ruta usan una cola por `(nombre de límite, IP)` con eventos
-  de la última hora, tope de 1024 eventos por clave y tope de claves. Cada 1024
-  operaciones se barren claves vencidas de ambos mapas.
+  de la última hora, tope de 1024 eventos por clave y tope de claves (`popleft`
+  descarta el evento más antiguo; `verificar_limite` valida que `max_intentos`
+  no supere ese tope). Cada 1024 operaciones se poda la cola LRU de ambos mapas
+  hasta 256 claves vencidas por mapa, para no recorrer todo el diccionario
+  dentro del lock.
 - Si se escala a varias instancias, este estado no se comparte; los límites por
   IP seguirían siendo por proceso hasta migrar a un almacén compartido.
 
@@ -237,14 +240,15 @@ Resultados reales de esa ejecución:
 
 | Escenario | Solicitudes | Estados | p50 (ms) | p95 (ms) | Media (ms) | Tasa 429 | 429 con `Retry-After` |
 |---|---:|---|---:|---:|---:|---:|---:|
-| Base sin limitador | 500 | 200: 500 | 12.79 | 24.61 | 14.35 | 0 | 0 |
-| Global con cupo holgado (1 000 000) | 500 | 200: 500 | 12.55 | 18.43 | 13.08 | 0 | 0 |
-| Global limitado a 50 en 60 s | 500 | 200: 50; 429: 450 | 5.20 | 14.37 | 6.92 | 0.90 | 450 |
+| Base sin limitador | 500 | 200: 500 | 22.31 | 32.25 | 23.89 | 0 | 0 |
+| Global con cupo holgado (1 000 000) | 500 | 200: 500 | 24.80 | 33.20 | 25.17 | 0 | 0 |
+| Global limitado a 50 en 60 s | 500 | 200: 50; 429: 450 | 11.34 | 25.68 | 13.44 | 0.90 | 450 |
 
 Lectura: con cupo holgado el costo medido es del orden del ruido de la prueba
-en proceso (la media bajó de 14.35 a 13.08 ms); con límite de 50 pasaron 50
-respuestas `200` y las 450 restantes recibieron `429`, todas con `Retry-After`.
-La muestra no mide latencia de red ni la CPU limitada de Render.
+en proceso (la media pasó de 23.89 a 25.17 ms; ejecuciones sucesivas variaron
+entre ~12 y ~28 ms de media según la carga del equipo); con límite de 50
+pasaron 50 respuestas `200` y las 450 restantes recibieron `429`, todas con
+`Retry-After`. La muestra no mide latencia de red ni la CPU limitada de Render.
 
 ## Pruebas automatizadas
 

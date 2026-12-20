@@ -57,6 +57,7 @@ PROXY_HOPS = _entero_entorno("VIE_PROXY_HOPS", 1, 1)
 PROXIES_CONFIABLES = _redes_confiables_entorno()
 
 _INTERVALO_PODA = 1024
+_MAX_LIMPIEZA_POR_PASO = 256
 _VENTANA_MAX_INTENTOS = 3600
 
 _intentos: OrderedDict[str, deque[float]] = OrderedDict()
@@ -87,6 +88,23 @@ def reiniciar() -> None:
         _intentos.clear()
         _cubos.clear()
         _operaciones = 0
+
+
+def _identificador_peer(peer: str) -> str:
+    """Clave estable para el peer: IP normalizada o literal del socket.
+
+    `testclient` y otros nombres de socket locales no son IPs; se conservan
+    como literales para no mezclarlos con peers distintos. Si el servidor no
+    entrega `client`, no hay identidad disponible y todas esas solicitudes
+    comparten `desconocida` (uvicorn siempre lo entrega).
+    """
+    ip = _normalizar_ip(peer)
+    if ip:
+        return ip
+    texto = (peer or "").strip().lower()
+    if texto and len(texto) <= 64:
+        return f"peer:{texto}"
+    return "desconocida"
 
 
 def _normalizar_ip(valor: str | None) -> str:
@@ -156,13 +174,13 @@ def ip_cliente(request: Request) -> str:
     """
     peer = _peer(request)
     if not MODO_IP:
-        return _normalizar_ip(peer) or "desconocida"
+        return _identificador_peer(peer)
     if not _peer_confiable(peer):
-        return _normalizar_ip(peer) or "desconocida"
+        return _identificador_peer(peer)
     ip = _ip_desde_cabecera(request)
     if ip:
         return ip
-    return _normalizar_ip(peer) or "desconocida"
+    return _identificador_peer(peer)
 
 
 def ruta_sin_limite(path: str) -> bool:
@@ -181,24 +199,33 @@ def _clave(request: Request, nombre: str) -> str:
 
 
 def _limpiar_intentos(ahora: float) -> None:
-    for clave in list(_intentos):
-        dq = _intentos[clave]
-        if not dq or dq[-1] < ahora - _VENTANA_MAX_INTENTOS:
-            del _intentos[clave]
+    """Poda acotada: `_intentos` está ordenado por último uso (más antiguo primero)."""
+    limite = ahora - _VENTANA_MAX_INTENTOS
+    for _ in range(_MAX_LIMPIEZA_POR_PASO):
+        if not _intentos:
+            return
+        clave, dq = next(iter(_intentos.items()))
+        if dq and dq[-1] >= limite:
+            return
+        del _intentos[clave]
 
 
 def _limpiar_cubos(ahora: float) -> None:
+    """Poda acotada por la cola LRU: vencidos o ya rellenos completos."""
     if LIMITE_GLOBAL_MAX <= 0:
         _cubos.clear()
         return
     capacidad = float(LIMITE_GLOBAL_MAX)
     ventana = float(max(1, LIMITE_GLOBAL_VENTANA))
     tasa = capacidad / ventana
-    for ip in list(_cubos):
-        tokens, ultimo = _cubos[ip]
+    for _ in range(_MAX_LIMPIEZA_POR_PASO):
+        if not _cubos:
+            return
+        ip, (tokens, ultimo) = next(iter(_cubos.items()))
         inactivo = (ahora - ultimo) >= ventana
-        if inactivo or tokens + (ahora - ultimo) * tasa >= capacidad:
-            del _cubos[ip]
+        if not inactivo and tokens + (ahora - ultimo) * tasa < capacidad:
+            return
+        del _cubos[ip]
 
 
 def _podar_si_toca(ahora: float) -> None:
@@ -267,6 +294,10 @@ def registrar_intento(request: Request, nombre: str) -> None:
         while dq and dq[0] < ahora - _VENTANA_MAX_INTENTOS:
             dq.popleft()
         dq.append(ahora)
+        # Se conservan los últimos MAX_EVENTOS_POR_CLAVE intentos; con
+        # max_intentos <= MAX_EVENTOS_POR_CLAVE (validado en verificar_limite)
+        # la cola alcanza para decidir cualquier ventana. popleft descarta el
+        # evento más antiguo, no el más reciente.
         while len(dq) > MAX_EVENTOS_POR_CLAVE:
             dq.popleft()
         while len(_intentos) > MAX_CLAVES:
@@ -297,21 +328,18 @@ def consumir_global(request: Request) -> int | None:
         else:
             tokens, ultimo = cubo
             tokens = min(capacidad, tokens + (ahora - ultimo) * tasa)
-            _cubos.move_to_end(ip)
         if tokens < 1.0:
             espera = max(1, int(ceil((1.0 - tokens) / tasa)))
             _cubos[ip] = [tokens, ahora]
+            _cubos.move_to_end(ip)
             return espera
         _cubos[ip] = [tokens - 1.0, ahora]
+        _cubos.move_to_end(ip)
         return None
 
 
-class _SolicitudDemasiadoGrande(HTTPException):
-    def __init__(self):
-        super().__init__(
-            status_code=413,
-            detail="La solicitud supera el tamaño máximo permitido",
-        )
+class _SolicitudDemasiadoGrande(Exception):
+    """Señal interna del middleware para cortar un cuerpo demasiado grande."""
 
 
 def _largo_declarado(scope) -> int | None:
@@ -340,8 +368,10 @@ class LimiteSolicitudMiddleware:
     """Rechaza con 413 solicitudes que superen `MAX_SOLICITUD_BYTES`.
 
     Revisa `Content-Length` antes de leer el cuerpo y, si el cliente miente o
-    usa transferencia troceada, corta al superar el límite mientras lee. No
-    acumula el cuerpo en memoria.
+    usa transferencia troceada, corta al superar el límite mientras la app
+    consume el cuerpo. Es defensa de mejor esfuerzo: si el cliente se
+    desconecta (`http.disconnect`) o la app responde sin leer el resto, no hay
+    más bytes que contar. No acumula el cuerpo en memoria.
     """
 
     def __init__(self, app):
@@ -357,19 +387,26 @@ class LimiteSolicitudMiddleware:
             await _responder_413(scope, receive, send)
             return
         total = 0
+        excedido = False
         respuesta_iniciada = False
 
         async def recibir():
-            nonlocal total
+            nonlocal total, excedido
             mensaje = await receive()
             if mensaje.get("type") == "http.request":
                 total += len(mensaje.get("body", b""))
                 if total > limite:
+                    excedido = True
                     raise _SolicitudDemasiadoGrande()
             return mensaje
 
         async def enviar(mensaje):
             nonlocal respuesta_iniciada
+            if excedido and not respuesta_iniciada:
+                # La app intentó responder después del corte (FastAPI puede
+                # convertir el error de parseo en 400 o 500): se descarta y
+                # este middleware envía el 413.
+                return
             if mensaje.get("type") == "http.response.start":
                 respuesta_iniciada = True
             await send(mensaje)
@@ -379,4 +416,5 @@ class LimiteSolicitudMiddleware:
         except _SolicitudDemasiadoGrande:
             if respuesta_iniciada:
                 raise
+        if excedido and not respuesta_iniciada:
             await _responder_413(scope, receive, send)

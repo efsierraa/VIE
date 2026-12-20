@@ -399,6 +399,32 @@ def test_413_por_content_length_no_lee_el_cuerpo(monkeypatch):
     assert salida[0]["status"] == 413
 
 
+def test_413_reemplaza_la_respuesta_de_una_app_que_atrapa_el_corte(monkeypatch):
+    monkeypatch.setattr(limitador, "MAX_SOLICITUD_BYTES", 10)
+    salida = []
+
+    async def receive():
+        return {"type": "http.request", "body": b"x" * 20, "more_body": False}
+
+    async def send(mensaje):
+        salida.append(mensaje)
+
+    async def app_atrapa(scope, recibir, enviar):
+        try:
+            await recibir()
+        except Exception:
+            pass
+        await enviar({"type": "http.response.start", "status": 400, "headers": []})
+        await enviar({"type": "http.response.body", "body": b"error"})
+
+    asyncio.run(
+        limitador.LimiteSolicitudMiddleware(app_atrapa)(_scope(), receive, send)
+    )
+    inicios = [m for m in salida if m.get("type") == "http.response.start"]
+    assert len(inicios) == 1
+    assert inicios[0]["status"] == 413
+
+
 def test_413_corta_el_cuerpo_troceado_sin_content_length(monkeypatch):
     monkeypatch.setattr(limitador, "MAX_SOLICITUD_BYTES", 1000)
     salida = []

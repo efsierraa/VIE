@@ -6,6 +6,10 @@ comprobar que el bloqueo responde con Retry-After.
 
 Uso:
     python scripts/benchmark_proteccion.py --requests 200 --concurrency 20 --limit 50
+
+El script mide la ruta pública /acerca sin sesión (no consulta la base: si no
+hay cookie, `current_user_or_none` retorna None) y falla si el escenario base
+no devuelve 200 en todas las solicitudes.
 """
 from __future__ import annotations
 
@@ -45,24 +49,27 @@ def _percentil(valores: list[float], porcentaje: float) -> float:
 
 async def _correr(requests: int, concurrency: int) -> dict:
     semaforo = asyncio.Semaphore(concurrency)
-    latencias: list[float] = []
-    estados: Counter[int] = Counter()
-    con_retry_after = 0
     transporte = httpx.ASGITransport(app=app, client=IP_CLIENTE)
     async with httpx.AsyncClient(transport=transporte, base_url="http://testserver") as cliente:
         async def una():
-            nonlocal con_retry_after
             async with semaforo:
                 inicio = time.perf_counter()
                 respuesta = await cliente.get(RUTA)
-                latencias.append((time.perf_counter() - inicio) * 1000)
-                estados[respuesta.status_code] += 1
-                if respuesta.status_code == 429 and respuesta.headers.get("retry-after"):
-                    con_retry_after += 1
+                return (
+                    (time.perf_counter() - inicio) * 1000,
+                    respuesta.status_code,
+                    bool(
+                        respuesta.status_code == 429
+                        and respuesta.headers.get("retry-after")
+                    ),
+                )
 
-        await asyncio.gather(*(una() for _ in range(requests)))
+        mediciones = await asyncio.gather(*(una() for _ in range(requests)))
 
-    total = sum(estados.values())
+    latencias = [m[0] for m in mediciones]
+    estados: Counter[int] = Counter(m[1] for m in mediciones)
+    con_retry_after = sum(1 for m in mediciones if m[2])
+    total = len(mediciones)
     return {
         "solicitudes": total,
         "estados": dict(sorted(estados.items())),
@@ -91,6 +98,11 @@ async def _ejecutar(args) -> dict:
         limitador.reiniciar()
         limitador.HABILITADO = False
         resultados["base_sin_limitador"] = await _correr(args.requests, args.concurrency)
+        if resultados["base_sin_limitador"]["estados"] != {200: args.requests}:
+            raise SystemExit(
+                "El escenario base no devolvió 200 en todas las solicitudes: "
+                f"{resultados['base_sin_limitador']['estados']}"
+            )
 
         limitador.reiniciar()
         limitador.HABILITADO = True
@@ -123,12 +135,22 @@ async def _ejecutar(args) -> dict:
     }
 
 
+def _positivo(texto: str) -> int:
+    try:
+        valor = int(texto)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("debe ser un entero positivo") from exc
+    if valor <= 0:
+        raise argparse.ArgumentTypeError("debe ser mayor que cero")
+    return valor
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--requests", type=int, default=200)
-    parser.add_argument("--concurrency", type=int, default=20)
-    parser.add_argument("--limit", type=int, default=50)
-    parser.add_argument("--window", type=int, default=60)
+    parser.add_argument("--requests", type=_positivo, default=200)
+    parser.add_argument("--concurrency", type=_positivo, default=20)
+    parser.add_argument("--limit", type=_positivo, default=50)
+    parser.add_argument("--window", type=_positivo, default=60)
     args = parser.parse_args()
     print(json.dumps(asyncio.run(_ejecutar(args)), indent=2, ensure_ascii=False))
 
