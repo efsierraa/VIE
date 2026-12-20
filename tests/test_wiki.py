@@ -79,6 +79,7 @@ def test_readme_enlaza_a_la_wiki_y_a_la_regla():
 def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     workflow = (ROOT / ".github" / "workflows" / "wiki-sync.yml").read_text(encoding="utf-8")
     assert "docs/wiki/**" in workflow
+    assert "contents: read" in workflow
     assert "contents: write" in workflow
     assert "scripts/sync_wiki.py" in workflow
     assert ".github/workflows/wiki-sync.yml" in workflow
@@ -89,7 +90,7 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git" in workflow
     assert "x-access-token" not in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
-    assert "VIE_WIKI_BRANCH: ${{ inputs.wiki_branch || 'master' }}" in workflow
+    assert "VIE_WIKI_BRANCH: ${{ github.event.inputs.wiki_branch || 'master' }}" in workflow
     assert "run: >-" in workflow
     run_block = workflow.split("run: >-", 1)[1].splitlines()[1:4]
     run_text = " ".join(line.strip() for line in run_block if line.strip())
