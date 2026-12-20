@@ -143,7 +143,7 @@ if (pkgFotoCamara) {
 // `#reader` y `#reader-pkg` (ver `iniciarEscanerAmbos` en porteria.js).
 let escanerGuia = null;
 let guiaIniciando = false;
-let cierreGuiaPendiente = null;
+let cierreGuiaPendiente = Promise.resolve();
 
 function mostrarControlesGuiaActivos() {
   const abrir = document.getElementById("btn-cam-guia");
@@ -182,9 +182,7 @@ function detenerCamaraGuia() {
     const cierre = cerrarEscaner(escaner, {btnDetener: "#btn-detener-camara-guia", btnAbrir: "#btn-cam-guia", contenedor: "#reader-guia"})
       .catch(err => console.error("cerrar escáner de guía:", err))
       .finally(() => { if (!escanerGuia) vaciarVisorGuia(); });
-    cierreGuiaPendiente = cierre;
-    cierre.finally(() => { if (cierreGuiaPendiente === cierre) cierreGuiaPendiente = null; })
-      .catch(err => console.error("limpiar cierre de guía:", err));
+    cierreGuiaPendiente = cierreGuiaPendiente.then(() => cierre, () => cierre);
   } else {
     vaciarVisorGuia();
   }
@@ -204,8 +202,10 @@ function restaurarAyudaGuia() {
 }
 
 function mensajeErrorInicioGuia(err) {
-  if (esErrorLectorBarras(err)) {
-    return TEXTO_ERROR_LECTOR_GUIA;
+  if (typeof esErrorLectorBarras === "function" && esErrorLectorBarras(err)) {
+    return typeof TEXTO_ERROR_LECTOR_GUIA === "string"
+      ? TEXTO_ERROR_LECTOR_GUIA
+      : "No se pudo activar el lector de códigos. Digita el número de guía.";
   }
   return mensajeErrorCamara(err) + " Digita el número de guía.";
 }
@@ -426,6 +426,11 @@ async function iniciarCamaraGuia() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       limpiarControlesGuia();
       mostrarAvisoGuia("La cámara requiere HTTPS o localhost. Digita el número de guía.");
+      return;
+    }
+    if (typeof iniciarEscanerAmbos !== "function" || typeof crearManejadorErroresEscaneo !== "function") {
+      limpiarControlesGuia();
+      mostrarAvisoGuia("No se pudo cargar el lector de cámara. Recarga la página e inténtalo de nuevo.");
       return;
     }
     const reporteErrores = crearManejadorErroresEscaneo({

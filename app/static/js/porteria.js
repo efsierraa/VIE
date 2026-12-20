@@ -296,7 +296,7 @@ const INTERVALO_LECTURA_MS = 150;
 const DEDUPE_LECTURA_MS = 1500;
 const TIEMPO_MAX_DETECTAR_MS = 2000;
 const AVISO_BARRAS_PARCIAL = "No se pudo activar la lectura de códigos de barras; solo se leerán QR.";
-const AVISO_QR_PARCIAL = "No se pudo activar el lector de QR; el visor seguirá con el lector de códigos de barras Code128.";
+const AVISO_QR_PARCIAL = "No se pudo activar el lector de QR; el visor seguirá con el lector de códigos de barras disponible.";
 
 function formatosBarrasDetector() {
   const utilidades = window.EscaneoBarras && window.EscaneoBarras.utilidades;
@@ -314,7 +314,7 @@ const TEXTOS_INDICADOR_CAMARA = Object.freeze({
   verde: "Mantén quieto",
 });
 
-let avisoIndicadorSinVista = false;
+const visoresSinVistaAvisados = new Set();
 const cacheIndicadorCamara = new Map();
 
 // El visor se resuelve una vez por selector y se reutiliza mientras siga en el
@@ -328,11 +328,12 @@ function elementosIndicadorCamara(visor) {
   }
   const raiz = resolverElemento(visor);
   const vista = raiz && typeof raiz.closest === "function"
-    ? raiz.closest(".camara-vista")
+    ? (raiz.closest("[data-vista-camara]") || raiz.closest(".camara-vista"))
     : null;
   if (!vista) {
-    if (!avisoIndicadorSinVista) {
-      avisoIndicadorSinVista = true;
+    const claveAviso = String(visor);
+    if (!visoresSinVistaAvisados.has(claveAviso)) {
+      visoresSinVistaAvisados.add(claveAviso);
       console.warn("No se encontró .camara-vista para el semáforo de cámara:", visor);
     }
     return null;
@@ -352,10 +353,6 @@ function aplicarEstadoIndicadorCamara(elementos, estado) {
   if (elementos.indicador && elementos.indicador.dataset.estado !== estado) {
     elementos.indicador.dataset.estado = estado;
   }
-}
-
-function escribirEstadoIndicadorCamara(visor, estado) {
-  aplicarEstadoIndicadorCamara(elementosIndicadorCamara(visor), estado);
 }
 
 function estadoIndicadorValido(estado) {
@@ -403,6 +400,9 @@ function validadorTextoLibre() {
 
 let promesaSoporteQrNativo = null;
 
+// Cachea la consulta de la sesión. La ausencia de BarcodeDetector también se
+// cachea: un polyfill cargado más tarde no cambia el soporte del navegador
+// durante esta sesión.
 function soportaQrNativo() {
   if (!promesaSoporteQrNativo) {
     promesaSoporteQrNativo = (async () => {
@@ -1045,10 +1045,10 @@ async function iniciarEscanerAmbos(contenedorId, configuracion, alEscanear, asig
           bucle = null;
         }
         console.error("lector de barras en visor:", err);
-        aviso = AVISO_BARRAS_PARCIAL;
+        aviso = [aviso, AVISO_BARRAS_PARCIAL].filter(Boolean).join(" ");
       }
     } else {
-      aviso = AVISO_BARRAS_PARCIAL;
+      aviso = [aviso, AVISO_BARRAS_PARCIAL].filter(Boolean).join(" ");
     }
     return { escaner: lector, aviso };
   } catch (err) {

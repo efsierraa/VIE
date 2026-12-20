@@ -171,8 +171,8 @@ section.card > h3 { font-size: 0.95rem; margin: 0.2rem 0 0.6rem; }
 
 /* Semáforo de foco compartido: rojo sin código, amarillo con código pero foco
    mejorable y verde con el código enfocado. `data-estado` lo alternan
-   escribirEstadoIndicadorCamara/fijarIndicadorCamara/ocultarIndicadorCamara y
-   también pinta el marco del visor (`.camara-vista .reader::after`). */
+   fijarIndicadorCamara/ocultarIndicadorCamara y también pinta el marco del
+   visor (`.camara-vista .reader::after`). */
 .camara-indicador {
   position: absolute;
   top: calc(var(--marco-guia-y) - var(--marco-guia-hueco));
