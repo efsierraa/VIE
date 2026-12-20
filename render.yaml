@@ -19,8 +19,12 @@ services:
       # startCommand efectivo (este archivo o el dashboard de Render): si un
       # servicio existente conserva el comando previo, uvicorn reescribe
       # request.client.host con X-Forwarded-For y la IP seria falsificable.
+      # VIE_PROXY_CONFIABLE=1 declara que el unico acceso publico es el borde
+      # de Render; sin el, o sin VIE_TRUSTED_PROXIES, la cabecera se ignora.
       - key: VIE_CLIENT_IP_HEADER
         value: cf-connecting-ip
+      - key: VIE_PROXY_CONFIABLE
+        value: "1"
       - key: VIE_DATABASE_URL
         sync: false  # pega aquí tu URL de Postgres (Neon: postgresql://...)
       - key: VIE_GITHUB_TOKEN

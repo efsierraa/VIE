@@ -66,6 +66,10 @@ def _activar_global(monkeypatch, maximo=2, ventana=60):
     monkeypatch.setattr(limitador, "LIMITE_GLOBAL_VENTANA", ventana)
 
 
+def _confiar_proxy(monkeypatch):
+    monkeypatch.setattr(limitador, "CONFIAR_PROXY", True)
+
+
 def test_limite_global_responde_429_con_retry_after_y_cabeceras(client, monkeypatch):
     _activar_global(monkeypatch, maximo=3)
     for _ in range(3):
@@ -103,6 +107,7 @@ def test_rechazos_repetidos_no_congelan_la_recarga(monkeypatch):
     _activar_global(monkeypatch, maximo=1, ventana=60)
     monkeypatch.setattr(limitador, "MODO_IP", "cf-connecting-ip")
     monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
+    _confiar_proxy(monkeypatch)
     peticion = _request(cabeceras=[("cf-connecting-ip", "198.51.100.7")])
     assert limitador.consumir_global(peticion) is None
     for paso in range(1, 6):
@@ -162,6 +167,7 @@ def test_xff_repetida_se_rechaza_y_usa_socket(monkeypatch):
     monkeypatch.setattr(limitador, "MODO_IP", "x-forwarded-for")
     monkeypatch.setattr(limitador, "PROXY_HOPS", 1)
     monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
+    _confiar_proxy(monkeypatch)
     peticion = Request(
         {
             "type": "http",
@@ -198,16 +204,22 @@ def test_ip_cliente_xff_toma_saltos_desde_la_derecha(monkeypatch):
         limitador, "PROXIES_CONFIABLES", (ip_network("10.0.0.0/8"),)
     )
     peticion = _request(
-        cabeceras=[("x-forwarded-for", "6.6.6.6, 198.51.100.7, 104.23.160.178")],
+        cabeceras=[("x-forwarded-for", "6.6.6.6, 198.51.100.7, 10.0.0.6")],
         peer="10.0.0.5",
     )
     assert limitador.ip_cliente(peticion) == "198.51.100.7"
 
     falsificada = _request(
-        cabeceras=[("x-forwarded-for", "7.7.7.7, 198.51.100.7, 104.23.160.178")],
+        cabeceras=[("x-forwarded-for", "7.7.7.7, 198.51.100.7, 10.0.0.6")],
         peer="10.0.0.5",
     )
     assert limitador.ip_cliente(falsificada) == "198.51.100.7"
+
+    salto_no_confiable = _request(
+        cabeceras=[("x-forwarded-for", "6.6.6.6, 198.51.100.7, 203.0.113.99")],
+        peer="10.0.0.5",
+    )
+    assert limitador.ip_cliente(salto_no_confiable) == "10.0.0.5"
 
     corta = _request(
         cabeceras=[("x-forwarded-for", "198.51.100.7")],
@@ -222,10 +234,20 @@ def test_ip_cliente_xff_toma_saltos_desde_la_derecha(monkeypatch):
     assert limitador.ip_cliente(invalida) == "10.0.0.5"
 
     peer_no_confiable = _request(
-        cabeceras=[("x-forwarded-for", "6.6.6.6, 198.51.100.7, 104.23.160.178")],
+        cabeceras=[("x-forwarded-for", "6.6.6.6, 198.51.100.7, 10.0.0.6")],
         peer="203.0.113.50",
     )
     assert limitador.ip_cliente(peer_no_confiable) == "203.0.113.50"
+
+
+def test_cabecera_se_ignora_sin_redes_ni_opt_in_explicito(monkeypatch):
+    monkeypatch.setattr(limitador, "MODO_IP", "cf-connecting-ip")
+    monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
+    monkeypatch.setattr(limitador, "CONFIAR_PROXY", False)
+    peticion = _request(
+        cabeceras=[("cf-connecting-ip", "198.51.100.7")], peer="10.0.0.5"
+    )
+    assert limitador.ip_cliente(peticion) == "10.0.0.5"
 
 
 def test_xff_falsificado_no_evade_el_limite_global(monkeypatch):
@@ -239,17 +261,17 @@ def test_xff_falsificado_no_evade_el_limite_global(monkeypatch):
     for _ in range(2):
         r = cliente.get(
             "/acerca",
-            headers={"X-Forwarded-For": "6.6.6.6, 198.51.100.7, 104.23.160.178"},
+            headers={"X-Forwarded-For": "6.6.6.6, 198.51.100.7, 10.0.0.6"},
         )
         assert r.status_code == 200
     r = cliente.get(
         "/acerca",
-        headers={"X-Forwarded-For": "9.9.9.9, 198.51.100.7, 104.23.160.178"},
+        headers={"X-Forwarded-For": "9.9.9.9, 198.51.100.7, 10.0.0.6"},
     )
     assert r.status_code == 429
     r = cliente.get(
         "/acerca",
-        headers={"X-Forwarded-For": "6.6.6.6, 198.51.100.8, 104.23.160.178"},
+        headers={"X-Forwarded-For": "6.6.6.6, 198.51.100.8, 10.0.0.6"},
     )
     assert r.status_code == 200
 
@@ -257,6 +279,7 @@ def test_xff_falsificado_no_evade_el_limite_global(monkeypatch):
 def test_ip_cliente_cf_connecting_ip_y_peer_no_confiable(monkeypatch):
     monkeypatch.setattr(limitador, "MODO_IP", "cf-connecting-ip")
     monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
+    _confiar_proxy(monkeypatch)
 
     peticion = _request(
         cabeceras=[
@@ -293,6 +316,7 @@ def test_cf_connecting_ip_aisla_y_no_deja_falsificar_xff(monkeypatch):
     _activar_global(monkeypatch, maximo=2)
     monkeypatch.setattr(limitador, "MODO_IP", "cf-connecting-ip")
     monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
+    _confiar_proxy(monkeypatch)
     cliente = TestClient(app, client=("10.0.0.5", 1234))
     for indice in range(2):
         r = cliente.get(
@@ -323,6 +347,7 @@ def test_limite_login_usa_ip_resuelta_y_devuelve_retry_after(monkeypatch):
     monkeypatch.setattr(limitador, "LIMITE_GLOBAL_MAX", 0)
     monkeypatch.setattr(limitador, "MODO_IP", "cf-connecting-ip")
     monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
+    _confiar_proxy(monkeypatch)
     cliente = TestClient(app, client=("10.0.0.5", 1234))
     datos = {"conjunto": "test", "username": "admin1", "password": "incorrecta"}
     for indice in range(10):
@@ -358,6 +383,7 @@ def test_cap_de_claves_en_ambos_limitadores(monkeypatch):
     monkeypatch.setattr(limitador, "MAX_CLAVES", 3)
     monkeypatch.setattr(limitador, "MODO_IP", "cf-connecting-ip")
     monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
+    _confiar_proxy(monkeypatch)
     monkeypatch.setattr(limitador, "HABILITADO", True)
     for indice in range(10):
         peticion = _request(
@@ -384,6 +410,15 @@ def test_limpieza_de_claves_vencidas(monkeypatch):
     assert "198.51.100.2" in limitador._cubos
 
 
+def test_limpieza_no_se_detiene_en_la_primera_viva(monkeypatch):
+    monkeypatch.setattr(limitador, "_ahora", lambda: 5000.0)
+    limitador._intentos["login:viva"] = deque([4999.0])
+    limitador._intentos["login:vencida"] = deque([100.0])
+    limitador.limpiar_expirados()
+    assert "login:viva" in limitador._intentos
+    assert "login:vencida" not in limitador._intentos
+
+
 def test_limpieza_automatica_periodica(monkeypatch):
     monkeypatch.setattr(limitador, "_ahora", lambda: 5000.0)
     monkeypatch.setattr(limitador, "HABILITADO", True)
@@ -401,6 +436,7 @@ def test_token_bucket_es_thread_safe_y_exacto(monkeypatch):
     _activar_global(monkeypatch, maximo=25)
     monkeypatch.setattr(limitador, "MODO_IP", "cf-connecting-ip")
     monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
+    _confiar_proxy(monkeypatch)
     monkeypatch.setattr(limitador, "_ahora", lambda: 1000.0)
     peticion = _request(cabeceras=[("cf-connecting-ip", "198.51.100.50")])
     with ThreadPoolExecutor(max_workers=20) as pool:

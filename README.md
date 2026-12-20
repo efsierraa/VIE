@@ -571,6 +571,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_RATE_LIMIT_MAX_CLAVES` | Máximo de IPs en cada mapa de contadores | `10000` |
 | `VIE_MAX_REQUEST_BYTES` | Tamaño máximo de solicitud en bytes; `0` lo desactiva | `33554432` (32 MiB) |
 | `VIE_CLIENT_IP_HEADER` | Cabecera de IP del proxy: vacío (socket), `cf-connecting-ip`, `x-forwarded-for` | vacío |
+| `VIE_PROXY_CONFIABLE` | `1` acepta la cabecera aunque no haya `VIE_TRUSTED_PROXIES` (solo detrás de un borde) | vacío |
 | `VIE_PROXY_HOPS` | Saltos confiables desde la derecha con `x-forwarded-for` | `1` |
 | `VIE_TRUSTED_PROXIES` | IPs/CIDR de proxies de los que se acepta la cabecera | vacío |
 | `VIE_DEFAULT_ORG_NAME` | Organización de los datos migrados | `Organización principal` |

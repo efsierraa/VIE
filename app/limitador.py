@@ -13,6 +13,7 @@ import posixpath
 import threading
 import time
 from collections import OrderedDict, deque
+from itertools import islice
 from math import ceil
 from urllib.parse import unquote
 
@@ -55,8 +56,16 @@ MAX_SOLICITUD_BYTES = _entero_entorno("VIE_MAX_REQUEST_BYTES", 32 * 1024 * 1024,
 MODO_IP = _modo_ip_entorno()
 PROXY_HOPS = _entero_entorno("VIE_PROXY_HOPS", 1, 1)
 PROXIES_CONFIABLES = _redes_confiables_entorno()
+CONFIAR_PROXY = os.environ.get("VIE_PROXY_CONFIABLE", "").strip().lower() in (
+    "1",
+    "true",
+    "si",
+    "sí",
+)
 
 _INTERVALO_PODA = 1024
+_INTERVALO_PODA_PRESION = 64
+_UMBRAL_PRESION = 0.8
 _MAX_LIMPIEZA_POR_PASO = 64
 _VENTANA_MAX_INTENTOS = 3600
 
@@ -72,10 +81,18 @@ def _ahora() -> float:
 
 
 def avisar_configuracion_proxy() -> None:
-    """Avisa si se acepta una cabecera de IP sin restringir el peer."""
-    if MODO_IP and not PROXIES_CONFIABLES and os.environ.get("RENDER", "").lower() != "true":
+    """Avisa si la cabecera de IP configurada se ignora o se acepta sin redes."""
+    if not MODO_IP:
+        return
+    if not PROXIES_CONFIABLES and not CONFIAR_PROXY:
         _log.warning(
-            "proxy_sin_redes_confiables cabecera=%s: se acepta de cualquier peer; "
+            "proxy_sin_confianza cabecera=%s: se ignora hasta definir "
+            "VIE_TRUSTED_PROXIES o VIE_PROXY_CONFIABLE=1",
+            MODO_IP,
+        )
+    elif not PROXIES_CONFIABLES and CONFIAR_PROXY:
+        _log.warning(
+            "proxy_confiable_sin_redes cabecera=%s: se acepta de cualquier peer; "
             "usalo solo detras del borde o define VIE_TRUSTED_PROXIES",
             MODO_IP,
         )
@@ -128,20 +145,23 @@ def _peer(request: Request) -> str:
     return request.client.host if request.client else ""
 
 
-def _peer_confiable(peer: str) -> bool:
-    """Indica si se acepta la cabecera de IP presentada por este peer.
-
-    Sin `VIE_TRUSTED_PROXIES` se confía en la frontera del despliegue (por
-    ejemplo, el proxy de Render); con redes configuradas solo se aceptan esos
-    peers. Esta es la única definición de la política de confianza.
-    """
-    if not PROXIES_CONFIABLES:
-        return True
-    ip = _normalizar_ip(peer)
-    if not ip:
+def _ip_en_redes(ip: str) -> bool:
+    if not ip or not PROXIES_CONFIABLES:
         return False
     direccion = ipaddress.ip_address(ip)
     return any(direccion in red for red in PROXIES_CONFIABLES)
+
+
+def _peer_confiable(peer: str) -> bool:
+    """Indica si se acepta la cabecera de IP presentada por este peer.
+
+    Con `VIE_TRUSTED_PROXIES` solo se aceptan esos peers. Sin redes, la
+    cabecera solo se acepta si `VIE_PROXY_CONFIABLE=1` declara explícitamente
+    que el servicio está detrás de un borde confiable; por defecto se ignora.
+    """
+    if not PROXIES_CONFIABLES:
+        return CONFIAR_PROXY
+    return _ip_en_redes(_normalizar_ip(peer))
 
 
 def _ip_desde_cabecera(request: Request) -> str:
@@ -159,6 +179,12 @@ def _ip_desde_cabecera(request: Request) -> str:
         entradas = [parte.strip() for parte in valores[0].split(",")]
         if len(entradas) < PROXY_HOPS:
             return ""
+        # Los saltos intermedios a la derecha del cliente deben pertenecer a
+        # proxies confiables cuando hay redes configuradas.
+        if PROXIES_CONFIABLES and PROXY_HOPS > 1:
+            for salto in entradas[-(PROXY_HOPS - 1):]:
+                if not _ip_en_redes(_normalizar_ip(salto)):
+                    return ""
         # Los proxies confiables anexan sus entradas por la derecha; la primera
         # entrada la puede escribir el cliente y no se usa nunca.
         return _normalizar_ip(entradas[-PROXY_HOPS])
@@ -201,39 +227,32 @@ def _clave(request: Request, nombre: str) -> str:
 
 
 def _limpiar_intentos(ahora: float) -> None:
-    """Poda acotada: `_intentos` está ordenado por último uso (más antiguo primero)."""
+    """Poda acotada de claves vencidas entre las primeras de la cola LRU."""
     limite = ahora - _VENTANA_MAX_INTENTOS
-    for _ in range(_MAX_LIMPIEZA_POR_PASO):
-        if not _intentos:
-            return
-        clave, dq = next(iter(_intentos.items()))
-        if dq and dq[-1] >= limite:
-            return
-        del _intentos[clave]
+    for clave, dq in list(islice(_intentos.items(), _MAX_LIMPIEZA_POR_PASO)):
+        if not dq or dq[-1] < limite:
+            del _intentos[clave]
 
 
 def _limpiar_cubos(ahora: float) -> None:
-    """Poda acotada por la cola LRU: vencidos o ya rellenos completos."""
+    """Poda acotada de cubos inactivos entre los primeros de la cola LRU."""
     if LIMITE_GLOBAL_MAX <= 0:
         _cubos.clear()
         return
-    capacidad = float(LIMITE_GLOBAL_MAX)
     ventana = float(max(1, LIMITE_GLOBAL_VENTANA))
-    tasa = capacidad / ventana
-    for _ in range(_MAX_LIMPIEZA_POR_PASO):
-        if not _cubos:
-            return
-        ip, (tokens, ultimo) = next(iter(_cubos.items()))
-        inactivo = (ahora - ultimo) >= ventana
-        if not inactivo and tokens + (ahora - ultimo) * tasa < capacidad:
-            return
-        del _cubos[ip]
+    for ip, cubo in list(islice(_cubos.items(), _MAX_LIMPIEZA_POR_PASO)):
+        _, ultimo = cubo
+        if (ahora - ultimo) >= ventana:
+            del _cubos[ip]
 
 
 def _podar_si_toca(ahora: float) -> None:
     global _operaciones
     _operaciones += 1
-    if _operaciones % _INTERVALO_PODA == 0:
+    umbral = int(MAX_CLAVES * _UMBRAL_PRESION)
+    presion = len(_intentos) >= umbral or len(_cubos) >= umbral
+    intervalo = _INTERVALO_PODA_PRESION if presion else _INTERVALO_PODA
+    if _operaciones % intervalo == 0:
         _limpiar_intentos(ahora)
         _limpiar_cubos(ahora)
 
@@ -247,7 +266,12 @@ def limpiar_expirados(ahora: float | None = None) -> None:
 
 
 def verificar_limite(request: Request, nombre: str, max_intentos: int, ventana_seg: int) -> None:
-    """Lanza 429 con Retry-After si ya se superó el máximo de intentos."""
+    """Lanza 429 con Retry-After si ya se superó el máximo de intentos.
+
+    `max_intentos` es un contrato interno de código (los llamadores usan 120 o
+    menos) y no debe superar `MAX_EVENTOS_POR_CLAVE`, validado aquí y en las
+    pruebas; no proviene de variables de entorno.
+    """
     if not HABILITADO:
         return
     if max_intentos > MAX_EVENTOS_POR_CLAVE:

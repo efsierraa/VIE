@@ -79,15 +79,16 @@ necesarios para el siguiente token, mínimo 1.
 Memoria y limpieza:
 
 - Los cubos usan `OrderedDict` con tope `VIE_RATE_LIMIT_MAX_CLAVES`. Al llegar
-  al tope se descarta el cubo menos usado recientemente en tiempo constante; la
-  limpieza de cubos rellenos o vencidos corre en la poda periódica para que
-  rotar IPs no vuelva cara cada solicitud.
+  al tope se descarta el cubo menos usado recientemente en tiempo constante;
+  los cubos inactivos por una ventana completa y las claves de intentos
+  vencidas se podan de la cola LRU para que rotar IPs no vuelva cara cada
+  solicitud.
 - Los intentos por ruta usan una cola por `(nombre de límite, IP)` con eventos
   de la última hora, tope de 1024 eventos por clave y tope de claves (`popleft`
   descarta el evento más antiguo; `verificar_limite` valida que `max_intentos`
-  no supere ese tope). Cada 1024 operaciones se poda la cola LRU de ambos mapas
-  hasta 64 claves vencidas por mapa, para no recorrer todo el diccionario
-  dentro del lock.
+  no supere ese tope). La poda revisa hasta 64 claves de cada mapa sin cortarse
+  en la primera clave viva, y acelera de cada 1024 a cada 64 operaciones
+  cuando algún mapa alcanza el 80 % de `MAX_CLAVES`.
 - Si se escala a varias instancias, este estado no se comparte; los límites por
   IP seguirían siendo por proceso hasta migrar a un almacén compartido.
 
@@ -110,16 +111,21 @@ La política implementada en `app/limitador.py` es:
 | Variable | Valores | Comportamiento |
 |---|---|---|
 | `VIE_CLIENT_IP_HEADER` | vacío (por defecto), `cf-connecting-ip`, `x-forwarded-for` | Cabecera que se acepta como IP del cliente. Vacío ignora todas las cabeceras y usa la IP del socket |
+| `VIE_PROXY_CONFIABLE` | `1` o vacío (por defecto) | Permite aceptar la cabecera sin `VIE_TRUSTED_PROXIES`, declarando que el único acceso público es el borde confiable (el blueprint de Render la define en `1`) |
 | `VIE_PROXY_HOPS` | entero ≥ 1 (por defecto `1`) | Con `x-forwarded-for`, cuántas entradas confiables se cuentan desde la derecha; nunca se toma la primera entrada |
-| `VIE_TRUSTED_PROXIES` | IPs o CIDR separados por coma | Si se define, la cabecera solo se acepta cuando la IP del socket pertenece a una de esas redes |
+| `VIE_TRUSTED_PROXIES` | IPs o CIDR separados por coma | Si se define, la cabecera solo se acepta cuando la IP del socket pertenece a una de esas redes; con `x-forwarded-for` también se validan los saltos intermedios desechados |
 
 Reglas:
 
-- Si la cabecera falta, viene duplicada, no es una IP válida o el peer no está
-  en `VIE_TRUSTED_PROXIES`, se usa la IP del socket. Para `X-Forwarded-For` se
-  exige una sola cabecera con la lista separada por comas (varias cabeceras se
-  rechazan y caen al socket). La IP del socket nunca se toma de cabeceras del
-  cliente.
+- Sin `VIE_TRUSTED_PROXIES` y sin `VIE_PROXY_CONFIABLE=1`, la cabecera se ignora
+  y se usa la IP del socket; el arranque registra `proxy_sin_confianza`. Si se
+  configura `VIE_PROXY_CONFIABLE=1` sin redes, se acepta de cualquier peer y el
+  arranque registra `proxy_confiable_sin_redes`. Si la cabecera falta, viene
+  duplicada, no es una IP válida o el peer no está en `VIE_TRUSTED_PROXIES`, se
+  usa la IP del socket. Para `X-Forwarded-For` se exige una sola cabecera con
+  la lista separada por comas (varias cabeceras se rechazan y caen al socket) y,
+  si hay redes configuradas, los saltos intermedios deben pertenecer a ellas.
+  La IP del socket nunca se toma de cabeceras del cliente.
 - En Render, `render.yaml` usa `VIE_CLIENT_IP_HEADER=cf-connecting-ip` y
   `startCommand: uvicorn ... --no-proxy-headers`. Cloudflare documenta que
   `CF-Connecting-IP` lleva la IP del cliente que conecta a Cloudflare y
@@ -134,10 +140,11 @@ Reglas:
   proxies confiables que anexan su entrada. Una prueba pública de terceros en
   Render observó `forged, cliente, cloudflare` (dos saltos), pero Render no
   garantiza ese número; por eso el blueprint prefiere `cf-connecting-ip`.
-- Si `VIE_CLIENT_IP_HEADER` está definido sin `VIE_TRUSTED_PROXIES`, el arranque
-  registra `proxy_sin_redes_confiables` fuera de Render (cuando `RENDER` no es
-  `true`); en ese caso cualquier peer puede presentar la cabecera y solo debe
-  usarse detrás de un borde que la controle.
+- En `render.yaml`, `VIE_CLIENT_IP_HEADER=cf-connecting-ip` se acompaña de
+  `VIE_PROXY_CONFIABLE=1` y `--no-proxy-headers`: la cabecera solo se confía
+  porque el acceso público pasa por el borde de Render y la instancia no está
+  expuesta directamente. Si se retira `VIE_PROXY_CONFIABLE`, la cabecera se
+  ignora y se usa la IP del proxy (bucket compartido pero no falsificable).
 - **Servicio existente en Render:** el `startCommand` se guarda en el dashboard
   y no se actualiza solo al cambiar `render.yaml`. Antes de confiar en
   `CF-Connecting-IP`, confirma que el Start Command efectivo incluye
