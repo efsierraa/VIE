@@ -6,10 +6,11 @@ Uso normal (lo mismo que hace el workflow al integrar en main):
     python scripts/sync_wiki.py --source docs/wiki --remote <url>
 
 El remoto también se puede pasar en la variable de entorno VIE_WIKI_REMOTE y la
-rama en VIE_WIKI_BRANCH (por defecto master). El script espeja la carpeta:
-copia todos los archivos de primer nivel, actualiza los existentes y elimina de
-la wiki las páginas que ya no estén en el origen. No admite subdirectorios en
-el origen. No imprime tokens ni URLs con credenciales.
+rama en VIE_WIKI_BRANCH (por defecto master). Para HTTPS con token, pasa el
+token por VIE_WIKI_TOKEN y deja la URL sin credenciales. El script espeja la
+carpeta: copia todos los archivos de primer nivel, actualiza los existentes y
+elimina de la wiki las páginas que ya no estén en el origen. No admite
+subdirectorios en el origen. No imprime tokens ni URLs con credenciales.
 """
 
 import argparse
@@ -20,22 +21,24 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import unquote, urlsplit, urlunsplit
 
-CREDENTIALS_RE = re.compile(r"://[^\s/]+@")
+URL_CREDENTIALS_RE = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*://)[^\s/]*@")
 RAMA_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 MAX_INTENTOS_PUSH = 3
 MARCAS_RECHAZO_PUSH = ("[rejected]", "non-fast-forward", "fetch first", "failed to push some refs")
 
 
 def _sanitize(text: str) -> str:
-    return CREDENTIALS_RE.sub("://***@", text)
+    return URL_CREDENTIALS_RE.sub(r"\1***@", text)
 
 
-def _run(cmd: list[str], cwd: Path | None = None) -> str:
+def _run(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None) -> str:
     try:
         result = subprocess.run(
             cmd,
             cwd=str(cwd) if cwd else None,
+            env=env,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -51,6 +54,48 @@ def _run(cmd: list[str], cwd: Path | None = None) -> str:
     return result.stdout.strip()
 
 
+def _sin_credenciales(remote: str) -> tuple[str, str | None, str | None]:
+    if "://" not in remote:
+        return remote, None, None
+    try:
+        partes = urlsplit(remote)
+    except ValueError as exc:
+        raise RuntimeError(f"URL de remoto inválida: {_sanitize(str(exc))}") from None
+    usuario = unquote(partes.username) if partes.username is not None else None
+    clave = unquote(partes.password) if partes.password else None
+    if usuario is None and clave is None:
+        return remote, None, None
+    netloc = partes.netloc.rsplit("@", 1)[-1]
+    limpio = urlunsplit((partes.scheme, netloc, partes.path, partes.query, partes.fragment))
+    return limpio, usuario, clave
+
+
+def _entorno_git(tmp: Path, usuario: str, token: str) -> dict[str, str]:
+    askpass = tmp / "askpass.sh"
+    askpass.write_text(
+        "#!/bin/sh\n"
+        'case "$1" in\n'
+        "  Username*) printf '%s\\n' \"$VIE_WIKI_USER\" ;;\n"
+        "  *) printf '%s\\n' \"$VIE_WIKI_TOKEN\" ;;\n"
+        "esac\n",
+        encoding="utf-8",
+    )
+    askpass.chmod(0o700)
+    entorno = dict(os.environ)
+    entorno.update(
+        {
+            "GIT_ASKPASS": str(askpass),
+            "GIT_TERMINAL_PROMPT": "0",
+            "VIE_WIKI_USER": usuario,
+            "VIE_WIKI_TOKEN": token,
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "credential.helper",
+            "GIT_CONFIG_VALUE_0": "",
+        }
+    )
+    return entorno
+
+
 def _validar_rama(branch: str) -> None:
     if not branch or not RAMA_RE.fullmatch(branch):
         raise RuntimeError(f"Nombre de rama inválido: {branch!r}. Usa un nombre como master o main.")
@@ -62,9 +107,9 @@ def _validar_rama(branch: str) -> None:
         ) from None
 
 
-def _verificar_rama_remota(remote: str, branch: str) -> None:
+def _verificar_rama_remota(remote: str, branch: str, env: dict[str, str] | None = None) -> None:
     try:
-        refs = _run(["git", "ls-remote", "--heads", remote, f"refs/heads/{branch}"])
+        refs = _run(["git", "ls-remote", "--heads", remote, f"refs/heads/{branch}"], env=env)
     except RuntimeError as exc:
         raise RuntimeError(
             f"No se pudo acceder al remoto de la wiki para consultar la rama '{branch}'. "
@@ -141,16 +186,25 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
         raise RuntimeError("El mensaje de commit de la wiki no puede estar vacío.")
 
     _validar_rama(branch)
-    _verificar_rama_remota(remote, branch)
+    remote_limpio, usuario_remoto, clave_remota = _sin_credenciales(remote)
+    usuario = usuario_remoto or os.environ.get("VIE_WIKI_USER") or "x-access-token"
+    token = os.environ.get("VIE_WIKI_TOKEN") or clave_remota
 
     with tempfile.TemporaryDirectory(prefix="vie-wiki-") as tmp:
-        clone = Path(tmp) / "wiki"
-        _run(["git", "clone", "--quiet", "--branch", branch, "--single-branch", remote, str(clone)])
+        tmp_path = Path(tmp)
+        env_git = _entorno_git(tmp_path, usuario, token) if token else None
+        _verificar_rama_remota(remote_limpio, branch, env=env_git)
+        clone = tmp_path / "wiki"
+        _run(
+            ["git", "clone", "--quiet", "--branch", branch, "--single-branch", remote_limpio, str(clone)],
+            env=env_git,
+        )
         _run(["git", "config", "core.autocrlf", "false"], cwd=clone)
 
+        eliminados: set[str] = set()
         intentos = 1 if dry_run else MAX_INTENTOS_PUSH
         for intento in range(1, intentos + 1):
-            eliminados = _aplicar_espejo(clone, files)
+            eliminados.update(_aplicar_espejo(clone, files))
 
             _run(["git", "add", "--all"], cwd=clone)
             cambios = _run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=clone)
@@ -184,11 +238,27 @@ def sync(source: Path, remote: str, branch: str, message: str, dry_run: bool = F
             )
 
             try:
-                _run(["git", "push", "--quiet", "--no-verify", "origin", f"HEAD:{branch}"], cwd=clone)
+                _run(
+                    ["git", "push", "--quiet", "--no-verify", "origin", f"HEAD:{branch}"],
+                    cwd=clone,
+                    env=env_git,
+                )
             except RuntimeError as exc:
-                if intento >= intentos or not _es_rechazo_push(str(exc)):
+                if not _es_rechazo_push(str(exc)):
                     raise
-                _run(["git", "fetch", "--quiet", "origin", branch], cwd=clone)
+                if intento >= intentos:
+                    raise RuntimeError(
+                        f"El push de la wiki fue rechazado por fast-forward tras {intentos} intentos: "
+                        f"{_sanitize(str(exc))}"
+                    ) from None
+                print(
+                    f"Aviso: push de la wiki rechazado (intento {intento}/{intentos}); "
+                    f"se verifica la rama '{branch}', se actualiza y se reaplica el espejo. "
+                    f"Detalle: {_sanitize(str(exc))}",
+                    file=sys.stderr,
+                )
+                _verificar_rama_remota(remote_limpio, branch, env=env_git)
+                _run(["git", "fetch", "--quiet", "origin", branch], cwd=clone, env=env_git)
                 _run(["git", "reset", "--hard", "--quiet", "FETCH_HEAD"], cwd=clone)
                 continue
 

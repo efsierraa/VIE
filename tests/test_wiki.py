@@ -83,6 +83,9 @@ def test_workflow_wiki_publica_al_cambiar_docs_wiki():
     assert "scripts/sync_wiki.py" in workflow
     assert ".github/workflows/wiki-sync.yml" in workflow
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in workflow
+    assert "VIE_WIKI_TOKEN: ${{ github.token }}" in workflow
+    assert "VIE_WIKI_REMOTE: https://github.com/${{ github.repository }}.wiki.git" in workflow
+    assert "x-access-token" not in workflow
     assert "VIE_WIKI_SHA: ${{ github.sha }}" in workflow
     assert "VIE_WIKI_BRANCH: ${{ inputs.wiki_branch || 'master' }}" in workflow
     assert "run: >-" in workflow
@@ -103,6 +106,21 @@ def test_sanitize_oculta_credenciales():
     modulo = _cargar_sync_wiki()
     assert modulo._sanitize("https://x-access-token:secreto@github.com/a/b") == "https://***@github.com/a/b"
     assert "secreto" not in modulo._sanitize("https://x-access-token:sec@reto@github.com/a/b")
+    assert "secreto" not in modulo._sanitize("https://x-access-token:secreto@github.com/ruta@v2")
+    assert modulo._sanitize("https://github.com/ruta@v2") == "https://github.com/ruta@v2"
+
+
+def test_separa_credenciales_del_remoto():
+    modulo = _cargar_sync_wiki()
+    limpio, usuario, clave = modulo._sin_credenciales("https://x-access-token:secreto@github.com/efsierraa/VIE.wiki.git")
+    assert limpio == "https://github.com/efsierraa/VIE.wiki.git"
+    assert usuario == "x-access-token"
+    assert clave == "secreto"
+    limpio, usuario, clave = modulo._sin_credenciales("https://usuario:p@ss@github.com/a@v2")
+    assert limpio == "https://github.com/a@v2"
+    assert usuario == "usuario"
+    assert clave == "p@ss"
+    assert modulo._sin_credenciales("https://github.com/a@v2") == ("https://github.com/a@v2", None, None)
 
 
 def _git(*args: str, cwd: Path | None = None) -> str:
@@ -232,6 +250,16 @@ def test_sync_wiki_lista_archivos_eliminados_en_subdirectorios(tmp_path):
 
 def test_sync_wiki_reintenta_push_rechazado(tmp_path, monkeypatch):
     remoto = _repo_wiki_inicial(tmp_path)
+    inicial = tmp_path / "inicial"
+    _git("clone", remoto.as_uri(), str(inicial))
+    _git("config", "core.autocrlf", "false", cwd=inicial)
+    _git("config", "user.name", "Prueba", cwd=inicial)
+    _git("config", "user.email", "prueba@example.com", cwd=inicial)
+    (inicial / "viejo.md").write_text("# Viejo\n", encoding="utf-8")
+    _git("add", "viejo.md", cwd=inicial)
+    _git("commit", "-m", "página vieja", cwd=inicial)
+    _git("push", "origin", "HEAD:master", cwd=inicial)
+
     origen = tmp_path / "origen"
     origen.mkdir()
     (origen / "Home.md").write_text("# VIE\n\nContenido nuevo.\n", encoding="utf-8")
@@ -240,7 +268,7 @@ def test_sync_wiki_reintenta_push_rechazado(tmp_path, monkeypatch):
     original = modulo._run
     carrera = {"hecha": False}
 
-    def run_con_carrera(cmd, cwd=None):
+    def run_con_carrera(cmd, cwd=None, env=None):
         if cmd[:2] == ["git", "push"] and not carrera["hecha"]:
             carrera["hecha"] = True
             manual = tmp_path / "manual2"
@@ -249,10 +277,11 @@ def test_sync_wiki_reintenta_push_rechazado(tmp_path, monkeypatch):
             _git("config", "user.name", "Otra", cwd=manual)
             _git("config", "user.email", "otra@example.com", cwd=manual)
             (manual / "Home.md").write_text("# VIE\n\nCambio concurrente.\n", encoding="utf-8")
-            _git("add", "Home.md", cwd=manual)
+            (manual / "viejo.md").unlink()
+            _git("add", "-A", cwd=manual)
             _git("commit", "-m", "cambio concurrente", cwd=manual)
             _git("push", "origin", "HEAD:master", cwd=manual)
-        return original(cmd, cwd=cwd)
+        return original(cmd, cwd=cwd, env=env)
 
     monkeypatch.setattr(modulo, "_run", run_con_carrera)
     assert modulo.sync(origen, remoto.as_uri(), "master", "docs(wiki): prueba") is True
@@ -263,3 +292,5 @@ def test_sync_wiki_reintenta_push_rechazado(tmp_path, monkeypatch):
     lectura = tmp_path / "lectura3"
     _git("config", "core.autocrlf", "false", cwd=lectura)
     assert (lectura / "Home.md").read_text(encoding="utf-8").strip() == "# VIE\n\nContenido nuevo."
+    assert not (lectura / "viejo.md").exists()
+    assert "viejo.md" in _git("log", "-1", "--format=%B", cwd=lectura)

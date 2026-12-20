@@ -17,8 +17,8 @@ Una página de la wiki explica cómo se usa la app; no documenta codecs internos
 1. Las páginas fuente son los archivos Markdown de `docs/wiki/`. `Home.md` es la portada y `_Sidebar.md` es la barra lateral.
 2. Todo cambio de flujo, estado, requisito, pantalla o texto visible en la app actualiza en la misma PR la página correspondiente de `docs/wiki/` y, si afecta el uso de la app, el `README.md`.
 3. Los cambios de la wiki se hacen por PR en el repositorio. **No se edita la wiki directamente en GitHub**: la siguiente sincronización reemplaza el contenido de la wiki con el de `docs/wiki/` y borra las páginas que ya no estén en la carpeta.
-4. Al integrar en `main` un cambio en `docs/wiki/`, `scripts/sync_wiki.py` o `.github/workflows/wiki-sync.yml`, el workflow `wiki-sync` copia el contenido de `docs/wiki/` al repositorio de la wiki y hace un commit con el SHA de `main`, que llega al script por `VIE_WIKI_SHA`. No lleva credenciales adicionales: usa el `GITHUB_TOKEN` del workflow con `contents: write`.
-5. Las páginas se publican en la rama `master` del repositorio de la wiki. El workflow la lee de `inputs.wiki_branch` (valor por defecto `master`, editable al ejecutarlo con `workflow_dispatch`) y la pasa por `VIE_WIKI_BRANCH`. El nombre de la rama se valida con `git check-ref-format` antes de usarlo en cualquier comando Git. La sincronización es un espejo completo de archivos planos: añade, actualiza y elimina páginas para que la wiki coincida con `docs/wiki/`; `docs/wiki/` no admite subdirectorios y el script falla con un mensaje claro si los encuentra. Cualquier página creada o editada manualmente en GitHub que no esté en `docs/wiki/` se elimina en la siguiente sincronización; si se eliminan entradas, el commit lo indica en el cuerpo del mensaje con rutas relativas, incluidos los archivos dentro de subdirectorios de la wiki. Si la wiki tiene un directorio con el mismo nombre que un archivo de `docs/wiki/`, el script falla antes de borrar.
+4. Al integrar en `main` un cambio en `docs/wiki/`, `scripts/sync_wiki.py` o `.github/workflows/wiki-sync.yml`, el workflow `wiki-sync` copia el contenido de `docs/wiki/` al repositorio de la wiki y hace un commit con el SHA de `main`, que llega al script por `VIE_WIKI_SHA`. No lleva credenciales adicionales: usa el `GITHUB_TOKEN` del workflow con `contents: write`, pasado aparte como `VIE_WIKI_TOKEN`; la URL del remoto (`VIE_WIKI_REMOTE`) no incluye credenciales y el script entrega el token a Git por `GIT_ASKPASS`, sin escribirlo en la URL, en `.git/config` ni en los argumentos de los comandos.
+5. Las páginas se publican en la rama `master` del repositorio de la wiki. El workflow la lee de `inputs.wiki_branch` (valor por defecto `master`, editable al ejecutarlo con `workflow_dispatch`) y la pasa por `VIE_WIKI_BRANCH`. El nombre de la rama se valida con `git check-ref-format` antes de usarlo en cualquier comando Git. La sincronización es un espejo completo de archivos planos: añade, actualiza y elimina páginas para que la wiki coincida con `docs/wiki/`; `docs/wiki/` no admite subdirectorios y el script falla con un mensaje claro si los encuentra. Cualquier página creada o editada manualmente en GitHub que no esté en `docs/wiki/` se elimina en la siguiente sincronización; si se eliminan entradas, el commit lo indica en el cuerpo del mensaje con rutas relativas acumuladas entre reintentos, incluidos los archivos dentro de subdirectorios de la wiki. Si la wiki tiene un directorio con el mismo nombre que un archivo de `docs/wiki/`, el script falla antes de borrar.
 6. Si la wiki directa se editó por error, el cambio se revierte al hacer la siguiente sincronización; si el contenido era necesario, se pasa primero a `docs/wiki/` en una PR.
 
 ## Procedimiento manual
@@ -26,7 +26,8 @@ Una página de la wiki explica cómo se usa la app; no documenta codecs internos
 La publicación normal la hace el workflow al integrar en `main`. Para publicar o revisar desde local:
 
 ```bash
-export VIE_WIKI_REMOTE="https://x-access-token:$(gh auth token)@github.com/efsierraa/VIE.wiki.git"
+export VIE_WIKI_REMOTE="https://github.com/efsierraa/VIE.wiki.git"
+export VIE_WIKI_TOKEN="$(gh auth token)"
 python scripts/sync_wiki.py --source docs/wiki --branch master
 ```
 
@@ -35,7 +36,8 @@ python scripts/sync_wiki.py --source docs/wiki --branch master
 - `--remote` tiene prioridad sobre `VIE_WIKI_REMOTE`. El script no imprime la URL ni el token en sus mensajes de error, incluidos los de `OSError` o `subprocess.SubprocessError`.
 - `--branch` tiene prioridad sobre `VIE_WIKI_BRANCH`; si no se indica ninguno, usa `master`. El nombre se valida antes de usarlo en `git ls-remote`, `git clone` o `git push`.
 - El script falla si no existe `docs/wiki/Home.md`, si `docs/wiki/` contiene subdirectorios, si el mensaje está vacío, si la rama no es válida o si el remoto no se puede clonar. Antes de clonar consulta la rama con `git ls-remote --heads` para distinguir «la rama no existe» de «no se pudo acceder al remoto o faltan permisos».
-- Si el `git push` se rechaza por fast-forward porque la wiki cambió durante la sincronización, el script hace `git fetch` y `git reset --hard` de la rama, vuelve a aplicar el espejo y reintenta hasta 3 veces; el push usa `--no-verify`.
+- Si el `git push` se rechaza por fast-forward porque la wiki cambió durante la sincronización, el script avisa en stderr con el detalle, verifica que la rama siga existiendo, hace `git fetch` y `git reset --hard` de la rama, vuelve a aplicar el espejo y reintenta hasta 3 veces; si persiste, informa del último rechazo y de la lista acumulada de eliminaciones. El push usa `--no-verify`.
+- Para HTTPS con token, `VIE_WIKI_REMOTE` no debe llevar credenciales: usa `VIE_WIKI_TOKEN` (y opcionalmente `VIE_WIKI_USER`, por defecto `x-access-token`). Si un remoto antiguo sí trae credenciales en la URL, el script las separa de la URL antes de pasarla a Git y las usa por `GIT_ASKPASS`; nunca persiste la URL con credenciales en `.git/config`.
 
 ## Creación inicial de la wiki
 
