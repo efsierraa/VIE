@@ -94,6 +94,7 @@ def avisar_configuracion_proxy() -> None:
             "definir VIE_TRUSTED_PROXIES",
             PROXY_HOPS,
         )
+        return
     if not PROXIES_CONFIABLES and not CONFIAR_PROXY:
         _log.warning(
             "proxy_sin_confianza cabecera=%s: se ignora hasta definir "
@@ -110,11 +111,13 @@ def avisar_configuracion_proxy() -> None:
 
 def reiniciar() -> None:
     """Borra todos los contadores en memoria (para pruebas y mantenimiento)."""
-    global _operaciones
+    global _operaciones, _aviso_sin_redes_emitido
     with _lock:
         _intentos.clear()
         _cubos.clear()
         _operaciones = 0
+    with _aviso_lock:
+        _aviso_sin_redes_emitido = False
 
 
 def _identificador_peer(peer: str) -> str:
