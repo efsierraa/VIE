@@ -111,8 +111,11 @@ The migration lives in `app/main.py::_agregar_formato_codigo_conjunto()` and run
 3. To inherit, it takes the administrator with a valid value (`qr` or `barras`) and the
    highest `users.id`, preferring active administrators over inactive ones. If no
    administrator has a valid value, the building stays on `barras`.
-4. The `ALTER` and inheritance commit together; two concurrent startups do not duplicate
-   the column, and either one tolerates a column-already-exists error.
+4. The `ALTER` and inheritance commit together. On PostgreSQL an advisory lock serializes
+   concurrent worker startups and `ADD COLUMN IF NOT EXISTS` avoids duplicating the
+   column; the second worker sees the created column and does not reapply inheritance.
+   The resulting column keeps the default value `barras` when no valid administrator
+   existed.
 
 ## Where the code lives
 

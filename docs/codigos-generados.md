@@ -112,8 +112,11 @@ La migración vive en `app/main.py::_agregar_formato_codigo_conjunto()` y la eje
 3. Para heredar, toma el administrador con un valor válido (`qr` o `barras`) de mayor
    `users.id`, prefiriendo administradores activos sobre inactivos. Si no hay ningún
    administrador con valor válido, el conjunto queda en `barras`.
-4. El `ALTER` y la herencia se confirman juntos; dos arranques concurrentes no duplican
-   la columna y uno de ellos tolera el error de columna ya existente.
+4. El `ALTER` y la herencia se confirman juntos. En PostgreSQL un advisory lock
+   serializa el arranque de workers concurrentes y `ADD COLUMN IF NOT EXISTS` evita
+   duplicar la columna; el segundo worker ve la columna creada y no reaplica la herencia.
+   En la base resultante la columna queda con valor por defecto `barras` cuando no hubo
+   administrador válido.
 
 ## Dónde vive el código
 

@@ -1408,7 +1408,7 @@ def actualizar_perfil(
         if not formato_codigo_valido(formato_solicitado):
             raise HTTPException(400, "error.api.formato_codigo_invalido")
         if user.conjunto is None:
-            raise HTTPException(403, "error.api.formato_solo_admin")
+            raise HTTPException(403, "error.api.cuenta_sin_conjunto_activo")
     cambios = []
     if "celular" in data.model_fields_set:
         try:
@@ -2096,6 +2096,10 @@ def asegurar_codigo_paquete(db: Session, pkg: Package, *, commit: bool = True) -
     if commit:
         db.commit()
         db.refresh(pkg)
+    else:
+        # La sesión usa autoflush=False: el flush hace visible el código a
+        # `_codigo_unico` en la siguiente vuelta del bucle, sin confirmar aún.
+        db.flush()
     log.info("codigo_paquete_asignado uuid=%s", pkg.uuid)
     return True
 

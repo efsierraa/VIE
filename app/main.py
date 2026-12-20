@@ -433,8 +433,19 @@ def _agregar_formato_codigo_conjunto() -> None:
             ]
     try:
         with engine.begin() as conn:
+            if engine.dialect.name == "postgresql":
+                # Serializa arranques concurrentes: el segundo worker espera y
+                # luego ve la columna ya creada sin reaplicar la herencia.
+                conn.exec_driver_sql("SELECT pg_advisory_xact_lock(741248, 1)")
+            if "formato_codigo" in {c["name"] for c in inspect(conn).get_columns("conjuntos")}:
+                return
+            agregar = (
+                "ADD COLUMN IF NOT EXISTS"
+                if engine.dialect.name == "postgresql"
+                else "ADD COLUMN"
+            )
             conn.exec_driver_sql(
-                "ALTER TABLE conjuntos ADD COLUMN formato_codigo "
+                f"ALTER TABLE conjuntos {agregar} formato_codigo "
                 "VARCHAR(10) DEFAULT 'barras' NOT NULL"
             )
             if herencia_qr:
