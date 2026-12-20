@@ -1,6 +1,7 @@
 // Común de portería: funciones compartidas por Ingresos y Paquetes.
 // Usa resolverElemento, irAlResultado, recordarDestino y selectorAtributo de
-// app.js, que base.html carga antes de este archivo en las dos páginas.
+// app.js, y el control de zoom compartido de zoom_camara.js (activarZoomCamara/
+// ocultarZoomCamara), que base.html carga antes de este archivo.
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const MSG_RESPUESTA_INVALIDA = "Respuesta inválida del servidor";
 const TEXTOS_LECTOR_USB = Object.freeze({
