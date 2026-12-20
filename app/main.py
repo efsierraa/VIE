@@ -384,6 +384,63 @@ def _agregar_configuracion_ubicacion() -> None:
             )
 
 
+def _agregar_formato_codigo_conjunto() -> None:
+    """Agrega `conjuntos.formato_codigo` y conserva la elección de administración (#248).
+
+    La fuente de verdad es el conjunto. Si la columna falta, hereda el valor del
+    administrador válido con mayor `id` de cada conjunto, prefiriendo
+    administradores activos sobre inactivos; sin administrador válido queda
+    `barras`. La migración solo corre cuando la columna falta: si ya existe no
+    vuelve a copiar `users.formato_codigo`, porque administración pudo cambiarla
+    después. El ALTER y la herencia se confirman en la misma transacción.
+    """
+    if "formato_codigo" in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
+        return
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "ALTER TABLE conjuntos ADD COLUMN formato_codigo "
+                "VARCHAR(10) DEFAULT 'barras' NOT NULL"
+            )
+            tablas = set(inspect(conn).get_table_names())
+            if "users" not in tablas:
+                return
+            columnas_users = {c["name"] for c in inspect(conn).get_columns("users")}
+            if not {"conjunto_id", "role", "formato_codigo"} <= columnas_users:
+                return
+            prioridad_activo = (
+                "CASE WHEN u.active THEN 0 ELSE 1 END, " if "active" in columnas_users else ""
+            )
+            filas = conn.execute(
+                text(
+                    "SELECT c.id, ("
+                    "SELECT u.formato_codigo FROM users u "
+                    "WHERE u.conjunto_id = c.id "
+                    "AND LOWER(TRIM(COALESCE(u.role, ''))) = 'admin' "
+                    "AND LOWER(TRIM(COALESCE(u.formato_codigo, ''))) IN ('qr', 'barras') "
+                    f"ORDER BY {prioridad_activo}u.id DESC LIMIT 1"
+                    ") FROM conjuntos c"
+                )
+            ).all()
+            for conjunto_id, formato_heredado in filas:
+                if str(formato_heredado or "").strip().lower() == "qr":
+                    conn.execute(
+                        text("UPDATE conjuntos SET formato_codigo = 'qr' WHERE id = :id"),
+                        {"id": conjunto_id},
+                    )
+    except SQLAlchemyError as error:
+        presentes = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
+        if (
+            not _error_columna_existente(error, "formato_codigo")
+            or "formato_codigo" not in presentes
+        ):
+            _vie_log.exception("formato_codigo_conjunto_migracion_fallo original=%s", error)
+            raise RuntimeError(
+                "No se pudo agregar la columna formato_codigo a conjuntos"
+            ) from error
+        _vie_log.warning("formato_codigo_conjunto_columna_ya_existente error=%s", error)
+
+
 def _sembrar_conjunto_legado() -> int | None:
     """Conjunto por defecto para los datos viejos: el de menor id, sembrado si no hay.
 
@@ -618,6 +675,7 @@ def _ensure_schema():
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido
     _agregar_configuracion_ubicacion()  # base anterior a #227: torre con etiquetas por defecto
+    _agregar_formato_codigo_conjunto()  # #248: formato efectivo por conjunto
     _unificar_codigos_conjunto()  # #116: unicidad de code sin distinguir mayúsculas
     insp = inspect(engine)
     cols = {c["name"] for c in insp.get_columns("users")}
@@ -699,47 +757,6 @@ def _ensure_schema():
     if "email" not in usr_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN email VARCHAR(120)")
-    if "formato_codigo" not in usr_cols:
-        with engine.begin() as conn:
-            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN formato_codigo VARCHAR(10) DEFAULT 'barras' NOT NULL")
-    # Solo administración elige formato; el resto siempre usa código de barras.
-    # Normaliza solo si quedan filas que lo necesiten para no escribir en cada arranque.
-    filtro_formato = "formato_codigo IS NULL OR formato_codigo NOT IN ('qr', 'barras')"
-    if "role" in usr_cols:
-        filtro_formato += (
-            " OR (LOWER(TRIM(COALESCE(role, ''))) <> 'admin' "
-            "AND COALESCE(formato_codigo, '') <> 'barras')"
-        )
-    with engine.begin() as conn:
-        if conn.exec_driver_sql(f"SELECT 1 FROM users WHERE {filtro_formato} LIMIT 1").first() is not None:
-            conn.exec_driver_sql(
-                f"UPDATE users SET formato_codigo = 'barras' WHERE {filtro_formato}"
-            )
-    # SQLite no permite cambiar el DEFAULT de una columna existente sin
-    # reconstruir la tabla; las cuentas nuevas reciben 'barras' por el
-    # default del modelo y la normalización anterior cubre las filas actuales.
-    if engine.dialect.name == "postgresql":
-        consulta_default = (
-            "SELECT column_default FROM information_schema.columns "
-            "WHERE table_schema = current_schema() AND table_name = 'users' "
-            "AND column_name = 'formato_codigo'"
-        )
-        for intento in range(2):
-            try:
-                with engine.begin() as conn:
-                    default_actual = conn.exec_driver_sql(consulta_default).scalar()
-                    texto_default = str(default_actual or "")
-                    if "'" in texto_default:
-                        default_limpio = texto_default.split("'", 1)[1].split("'", 1)[0].strip().lower()
-                    else:
-                        default_limpio = texto_default.strip().lower()
-                    if default_limpio != "barras":
-                        conn.exec_driver_sql("ALTER TABLE users ALTER COLUMN formato_codigo SET DEFAULT 'barras'")
-                break
-            except OperationalError:
-                # Otro worker pudo cambiar el default entre la lectura y el ALTER.
-                if intento == 1:
-                    raise
     # 2FA TOTP (SOC2 CC6.1)
     if "totp_secret" not in usr_cols:
         with engine.begin() as conn:

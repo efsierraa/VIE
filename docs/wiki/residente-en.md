@@ -30,7 +30,7 @@ The full process is in [Packages](paquetes-en).
 
 In **My profile** (`/cuenta`) you update your details, mobile phone, and email, change your password, and enable two-step verification (optional for residents).
 
-Administration decides the format of your codes: if you are not administration, your visit passes and package claims are always generated as **barcode**. Gate scanners accept both barcode and QR.
+Administration decides the format of codes in the building: it applies to every visit pass and package claim in the building, including those you create, share, or download, and is the same for residents, guards, and administration. In `/cuenta` you see the current format without a control to change it. Gate scanners accept both barcode and QR.
 
 ## Support
 

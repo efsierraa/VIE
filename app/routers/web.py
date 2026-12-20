@@ -71,6 +71,7 @@ from app.models import (
     etiqueta_rol_visitante,
 )
 from app.routers.api import (
+    asegurar_codigo_paquete,
     fotos_documento_presentes,
     parse_destino,
     qr_data_uri,
@@ -1149,6 +1150,7 @@ def residente_page(
         qr_uri = None
         formato = "qr"
         if en_porteria:
+            asegurar_codigo_paquete(db, p)
             lineas = [f"{i18n.t('comun.codigo')}: {p.short_code}"] if p.short_code else []
             destino = texto_destino(user, user.tower, user.apartment)
             if destino:

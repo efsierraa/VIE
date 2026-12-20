@@ -468,7 +468,7 @@ class PerfilIn(BaseModel):
 
     celular: str | None = None  # opcional: cada quien actualiza el suyo
     email: str | None = None  # opcional: recibe los avisos de paquetes
-    formato_codigo: str | None = None  # "qr" o "barras"; null o "" restablece barras
+    formato_codigo: str | None = None  # formato del conjunto; solo admin lo envía
 
 
 # Cualquier otro ValueError puede traer texto interno (por ejemplo, de una
@@ -724,7 +724,7 @@ def visit_pass(
     if visit.status not in ("pendiente", "dentro"):
         raise HTTPException(400, "Este pase ya fue usado o cancelado")
     if visit.status == "pendiente" and visit.expires_at <= utcnow():
-        raise HTTPException(400, "QR expirado")
+        raise HTTPException(400, "error.api.qr_expirado")
     token = sign_visit(visit.uuid)
     lineas = [f"Código: {visit.short_code}"]
     destino = texto_destino(user, visit.tower, visit.apartment, mostrar_torre=True)
@@ -1104,7 +1104,7 @@ def _procesar_visita(db: Session, guard: User, visit: Visit, action: str) -> dic
     now = utcnow()
     if visit.status == "pendiente":
         if now > visit.expires_at:
-            raise HTTPException(400, "QR expirado")
+            raise HTTPException(400, "error.api.qr_expirado")
         if action != "entrada":
             raise HTTPException(400, "El visitante aún no ha ingresado")
         visit.status = "dentro"
@@ -1383,9 +1383,13 @@ def actualizar_perfil(
 ):
     """Cada quien actualiza su propio celular y correo (opcionales). Un campo
     ausente no se toca; `null` o `""` lo borra. En `formato_codigo`, solo
-    administración puede enviarlo y `null` o `""` restablece el valor por
-    defecto (`barras`). El resto de sus datos (nombres, torre, apto) solo los
-    cambia administración."""
+    administración puede enviarlo, el valor se guarda en el conjunto y `null`
+    o `""` restablece el valor por defecto (`barras`). El resto de sus datos
+    (nombres, torre, apto) solo los cambia administración."""
+    if "formato_codigo" in data.model_fields_set and user.role != "admin":
+        # Se valida antes de tocar celular o correo: un rechazo no debe dejar
+        # cambios a medias en la sesión.
+        raise HTTPException(403, "error.api.formato_solo_admin")
     cambios = []
     if "celular" in data.model_fields_set:
         try:
@@ -1403,17 +1407,23 @@ def actualizar_perfil(
         if (user.email or "") != (nuevo_email or ""):
             cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
         user.email = nuevo_email
+    cambios_formato = []
     if "formato_codigo" in data.model_fields_set:
         # Solo el rol admin del conjunto elige formato; superadmin no tiene datos operativos.
-        if user.role != "admin":
-            raise HTTPException(403, "Solo la administración del conjunto puede elegir el formato de los códigos")
         formato = str(data.formato_codigo or "").strip().lower() or FORMATO_DEFECTO
         if not formato_codigo_valido(formato):
-            raise HTTPException(400, "Formato de código no válido")
-        if (user.formato_codigo or FORMATO_DEFECTO) != formato:
-            cambios.append(f"formato_codigo: '{user.formato_codigo or FORMATO_DEFECTO}' → '{formato}'")
-        user.formato_codigo = formato
-    _registrar_edicion(db, "usuario", user.username, user, cambios)
+            raise HTTPException(400, "error.api.formato_codigo_invalido")
+        conjunto = user.conjunto
+        if conjunto is None:
+            raise HTTPException(403, "error.api.formato_solo_admin")
+        anterior = formato_efectivo(conjunto)
+        if anterior != formato:
+            cambios_formato.append(f"formato_codigo: '{anterior}' → '{formato}'")
+        conjunto.formato_codigo = formato
+    if cambios:
+        _registrar_edicion(db, "usuario", user.username, user, cambios)
+    if cambios_formato:
+        _registrar_edicion(db, "conjunto", str(user.conjunto_id), user, cambios_formato)
     db.commit()
     return {
         "ok": True,
@@ -2057,6 +2067,21 @@ def asignar_codigos_faltantes(db: Session) -> int:
         db.commit()
         log.info("codigos_asignados=%s", len(huerfanos))
     return len(huerfanos)
+
+
+def asegurar_codigo_paquete(db: Session, pkg: Package) -> None:
+    """Completa el código corto de un paquete legado antes de emitir su pase.
+
+    En formato `barras` el generador no puede caer a QR; si el registro es
+    anterior al backfill de arranque, aquí recibe su código antes de generar la
+    imagen. La operación es idempotente y no toca paquetes que ya lo tienen.
+    """
+    if pkg.short_code:
+        return
+    pkg.short_code = _codigo_unico(db, Package)
+    db.commit()
+    db.refresh(pkg)
+    log.info("codigo_paquete_asignado uuid=%s", pkg.uuid)
 
 
 def auto_finalizar_visitas(db: Session) -> int:
@@ -3433,6 +3458,7 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
     for p in pkgs:
         d = package_dict(p, para_residente=True)
         if p.status == "en_porteria":
+            asegurar_codigo_paquete(db, p)
             if p.photo:
                 d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
             lineas = [f"Código: {p.short_code}"] if p.short_code else []
@@ -3464,9 +3490,10 @@ def paquete_pass(
     if user.role == "residente" and pkg.resident_id != user.id:
         raise HTTPException(404, "Paquete no encontrado")
     if user.role == "guarda" and not pkg.tercero:
-        raise HTTPException(403, "El QR de un paquete de residente solo lo emite el residente o administración")
+        raise HTTPException(403, "error.api.qr_solo_residente_admin")
     if pkg.status != "en_porteria":
         raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
+    asegurar_codigo_paquete(db, pkg)
     token = sign_package(pkg.uuid)
     lineas = []
     if pkg.short_code:

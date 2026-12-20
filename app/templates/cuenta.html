@@ -29,12 +29,12 @@
   </form>
   <p id="contacto-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   {% endif %}
+  {% set formato_actual = (formato_codigo_efectivo | default('barras'))|string|trim|lower %}
   {% if user.role == "admin" %}
   <h2>{{ t('cuenta.formato_titulo') }}</h2>
-  <p class="hint">{{ t('cuenta.formato_ayuda') }}</p>
-  {% set formato_actual = (formato_codigo_efectivo | default(user.formato_codigo or 'barras'))|string|trim|lower %}
-  <form id="formato-form" class="form">
-    <fieldset class="config-opcion-bloque">
+  <p class="hint" id="formato-ayuda">{{ t('cuenta.formato_ayuda') }}</p>
+  <form id="formato-form" class="form" aria-describedby="formato-ayuda">
+    <fieldset class="config-opcion-bloque" aria-describedby="formato-ayuda">
       <legend>{{ t('cuenta.formato_legend') }}</legend>
       <label><input type="radio" name="formato-codigo" value="qr" {% if formato_actual == 'qr' %}checked{% endif %}> {{ t('cuenta.qr') }}</label>
       <label><input type="radio" name="formato-codigo" value="barras" {% if formato_actual != 'qr' %}checked{% endif %}> {{ t('cuenta.codigo_barras') }}</label>
@@ -42,9 +42,10 @@
     <button type="submit">{{ t('cuenta.guardar_formato') }}</button>
   </form>
   <p id="formato-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
-  {% else %}
+  {% elif user.conjunto %}
   <h2>{{ t('cuenta.formato_solo_admin_titulo') }}</h2>
-  <p class="hint">{{ t('cuenta.formato_solo_admin_ayuda') }}</p>
+  <p class="hint" id="formato-actual"><strong>{{ t('cuenta.formato_actual', formato=t('cuenta.qr') if formato_actual == 'qr' else t('cuenta.codigo_barras')) }}</strong></p>
+  <p class="hint" id="formato-solo-admin-ayuda">{{ t('cuenta.formato_solo_admin_ayuda') }}</p>
   {% endif %}
   <h2>{{ t('cuenta.2fa_titulo') }}</h2>
   <p class="hint" id="2fa-estado">{{ t('cuenta.2fa_cargando') }}</p>

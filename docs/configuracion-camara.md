@@ -48,7 +48,8 @@ siguiente intento de respaldo del lector, también en un visor abierto. Cuando l
 restauración está desactivada, `/guarda` y `/guarda/paquetes` muestran la línea
 `#estado-restauracion`: «Restauración experimental con IA desactivada: el lector usa solo
 procesamiento de imágenes.». El formato de los códigos generados (QR o código de barras
-con código corto y timestamp) no se configura aquí: cada usuario lo elige en **Mi perfil**.
+con código corto y timestamp) no se configura aquí: la administración del conjunto lo elige
+en **Mi perfil** y aplica a todos los roles del conjunto.
 La evidencia de QA del interruptor está en
 [docs/qa/restauracion-ia-178/README.md](qa/restauracion-ia-178/README.md).
 

@@ -1,11 +1,10 @@
 """Generación de pases en QR o Code128 y lectura del código de barras corto.
 
-El formato se guarda por usuario (`users.formato_codigo`), pero solo
-administración puede cambiarlo. Residentes, guardas y demás roles generan
-siempre el formato por defecto: código de barras Code128 con el código corto y
-una marca de tiempo base36. El QR lleva el token firmado. Al escanear se separa
-el código corto del timestamp y se valida que corresponda a la vida del
-registro.
+El formato efectivo es la configuración del conjunto (`conjuntos.formato_codigo`);
+la administración lo elige y aplica a todos los roles del conjunto. El valor por
+defecto es código de barras Code128 con el código corto y una marca de tiempo
+base36. El QR lleva el token firmado. Al escanear se separa el código corto del
+timestamp y se valida que corresponda a la vida del registro.
 """
 import base64
 import io
@@ -41,14 +40,17 @@ def formato_codigo_valido(valor) -> bool:
 
 
 def formato_efectivo(usuario) -> str:
-    """Formato con el que se generan los códigos de `usuario`.
+    """Formato con el que se generan los códigos del conjunto de `usuario`.
 
-    Solo el rol `admin` puede elegir entre QR y código de barras; cualquier
-    otro rol usa siempre `FORMATO_DEFECTO`, aunque la fila tenga otro valor.
+    Acepta un usuario (lee `usuario.conjunto`) o directamente un `Conjunto`.
+    La elección es del conjunto y aplica a todos los roles; sin conjunto o con
+    un valor desconocido cae a `FORMATO_DEFECTO`.
     """
-    if getattr(usuario, "role", None) != "admin":
-        return FORMATO_DEFECTO
-    formato = str(getattr(usuario, "formato_codigo", None) or FORMATO_DEFECTO).strip().lower()
+    if hasattr(usuario, "conjunto"):
+        conjunto = usuario.conjunto
+    else:
+        conjunto = usuario
+    formato = str(getattr(conjunto, "formato_codigo", None) or FORMATO_DEFECTO).strip().lower()
     if not formato_codigo_valido(formato):
         log.warning("formato_codigo desconocido %r; se usa %s", formato, FORMATO_DEFECTO)
         return FORMATO_DEFECTO
@@ -201,13 +203,16 @@ def barcode_pase_data_uri(texto: str, lineas: list[str]) -> str:
 
 
 def codigo_pase_data_uri(usuario, token: str, short_code: str | None, lineas: list[str], momento=None):
-    """Imagen del pase según el formato efectivo del usuario.
+    """Imagen del pase según el formato efectivo del conjunto.
 
     Devuelve `(data_uri, formato)`. En modo `barras` el contenido es el código
-    corto con marca de tiempo (base36); si no hay código corto, cae a QR.
+    corto con marca de tiempo (base36); si falta el código corto se levanta
+    `ValueError` en lugar de generar un QR que contradiga la configuración.
     """
     formato = formato_efectivo(usuario)
-    if formato == "barras" and short_code:
+    if formato == "barras":
+        if not short_code:
+            raise ValueError("No se puede generar un código de barras sin código corto")
         if momento is None:
             from app.utils import utcnow
             momento = utcnow()

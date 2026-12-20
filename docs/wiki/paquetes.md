@@ -11,7 +11,7 @@ flowchart TD
   A[Llega un paquete] --> B[Guarda escanea la guía o registra sin guía]
   B --> C[Foto + residente registrado]
   B --> D[Destinatario NO registrado: nombre, celular, torre y apto, foto]
-  C --> E[Paquete en_porteria con QR de reclamo y código corto]
+  C --> E[Paquete en_porteria con código de reclamo y código corto]
   D --> E
   E --> F[Residente con cuenta recibe aviso]
   F --> G[Guarda entrega: QR, código o búsqueda con documento]
@@ -37,7 +37,7 @@ flowchart TD
 En `/guarda/paquetes`, la tarjeta **Escanear código** permite leer la **Guía del paquete** con el lector USB o la cámara, o digitar el número de guía. La guía es opcional; si el código supera 40 caracteres, la tarjeta avisa y no escribe la guía recortada. Tras leer la guía aparecen **Registrar paquete** y **Entregar paquete**; **Continuar** se oculta mientras esas acciones están visibles.
 
 1. **Registrar paquete:** añade la foto (comprimida en el navegador), asigna al residente y envía el formulario. La búsqueda de residente es por nombre o por **torre y apartamento juntos** (`T4 1005`, `4 1005`, `4-1005`, `T4.1005`); torre sola o apartamento solo no arroja resultados. Sin guía puedes registrar el paquete igualmente.
-2. **Destinatario no registrado:** marca «El destinatario NO está registrado» y completa nombres y apellidos, celular obligatorio (móvil con WhatsApp), torre y apartamento obligatorios, y foto. No se pide documento al registrar porque quien trae el paquete es la transportadora. El paquete nace con QR de reclamo y código corto.
+2. **Destinatario no registrado:** marca «El destinatario NO está registrado» y completa nombres y apellidos, celular obligatorio (móvil con WhatsApp), torre y apartamento obligatorios, y foto. No se pide documento al registrar porque quien trae el paquete es la transportadora. El paquete nace con código de reclamo (QR o código de barras según el formato del conjunto) y código corto.
 3. **Celular:** es obligatorio para registrar y editar un paquete mientras siga en portería; debe ser un móvil con WhatsApp. Los paquetes históricos sin celular siguen reclamables y se pueden completar al editarlos.
 
 ## Avisos y recordatorios
@@ -63,7 +63,7 @@ En portería el residente muestra su QR o código de barras, o el guarda busca e
 |---|---|---|
 | `qr` | Se escaneó el QR firmado de un paquete de **residente registrado**. | **Entrega segura**: exonera al celador y queda registro permanente en el control de ediciones. |
 | `codigo` | Se digitó el código corto o se localizó el paquete por número de guía. | Alternativa: no prueba que el residente presentó su QR; no exonera. |
-| `busqueda` | No registrado hallado por código, nombre, destino, guía, celular o descripción, o con su QR de reclamo. | Alternativa: exige documento del destinatario; no exonera. |
+| `busqueda` | No registrado hallado por código, nombre, destino, guía, celular o descripción, o con su QR o código de barras de reclamo. | Alternativa: exige documento del destinatario; no exonera. |
 | `NULL` | Entregas anteriores al registro del método. | Sin método registrado; sin exoneración documentada. |
 
 - El QR firmado de un residente registrado **conserva la confirmación simple**. Cualquier otra vía abre el diálogo **Entrega sin QR** (o **Entrega con QR de no registrado**): **No acepto** recibe el foco inicial, Escape o clic fuera cancela sin enviar, y solo **Acepto la entrega** registra el método alternativo.

@@ -30,7 +30,7 @@ El proceso completo está en [Paquetes](paquetes).
 
 En **Mi perfil** (`/cuenta`) actualizas tus datos, celular y correo, cambias tu clave y activas la verificación en dos pasos (opcional para residente).
 
-El formato de tus códigos lo decide administración: si no eres administración, tus pases de visita y reclamos de paquete se generan siempre como **código de barras**. Los visores de portería aceptan tanto código de barras como QR.
+El formato de los códigos del conjunto lo decide administración: aplica a todos los pases de visita y reclamos de paquete del conjunto, incluidos los que generas, compartes o descargas, y es el mismo para residentes, guardas y administración. En `/cuenta` ves el formato actual sin control para cambiarlo. Los visores de portería aceptan tanto código de barras como QR.
 
 ## Soporte
 

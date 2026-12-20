@@ -138,6 +138,11 @@ class Conjunto(Base):
     etiqueta_apartamento = Column(
         String(40), default="Apartamento", server_default="Apartamento", nullable=False
     )
+    # Formato de los pases de visita y reclamos de paquete del conjunto (#248).
+    # La administración lo elige en /cuenta; aplica a todos los roles.
+    formato_codigo = Column(
+        String(10), default="barras", server_default="barras", nullable=False
+    )
     created_at = Column(DateTime, default=utcnow, nullable=False)
 
     # lazy="joined": el header y el login leen siempre nombre y organización;
@@ -180,9 +185,6 @@ class User(Base):
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), index=True)
     celular = Column(String(20))  # opcional, con WhatsApp
     email = Column(String(120))  # opcional, avisos de paquetes por correo
-    # Formato de los códigos que este usuario genera para pases y reclamos.
-    # Solo administración lo elige; el valor por defecto es el código de barras.
-    formato_codigo = Column(String(10), nullable=False, default="barras", server_default="barras")
     tower = Column(String(10))
     apartment = Column(String(10))
     active = Column(Boolean, default=True, nullable=False)

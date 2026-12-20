@@ -1,17 +1,32 @@
-"""Pases unificados por WhatsApp: QR con leyenda incrustada + texto siempre juntos,
-botón disponible con o sin celular, y QR de reclamo para paquetes de tercero."""
+"""Pases unificados por WhatsApp: código con leyenda incrustada + texto siempre
+juntos, botón disponible con o sin celular, y reclamo para paquetes de tercero."""
 import base64
 import io
 import re
 
-from conftest import login
+import pytest
+
+from conftest import conjunto_test_id, login
 
 from PIL import Image
 
 from app.database import SessionLocal
-from app.models import Package, User
+from app.models import Conjunto, Package, User
 
 FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
+
+@pytest.fixture(autouse=True)
+def _formato_aislado():
+    def fijar(valor):
+        with SessionLocal() as db:
+            conjunto = db.get(Conjunto, conjunto_test_id())
+            conjunto.formato_codigo = valor
+            db.commit()
+
+    fijar("barras")
+    yield
+    fijar("barras")
 
 
 def _alto_qr(data_uri: str) -> int:
@@ -193,7 +208,7 @@ def test_whatsapp_sin_condicionar_al_celular(client):
     assert "ClipboardItem" not in app  # ya no depende de que el usuario pegue
     # el respaldo también es completo: descarga + texto copiado
     assert 'window.t("app.compartir_respaldo")' in app
-    assert "Descargamos el QR" in catalogo
+    assert "Descargamos la imagen del código" in catalogo
     assert "clipboard.writeText(texto)" in app
 def test_ver_qr_en_pendientes_con_tarjeta_de_pase(client):
     login(client, "guarda1")

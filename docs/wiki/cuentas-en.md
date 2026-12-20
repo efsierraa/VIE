@@ -66,7 +66,7 @@ Administration → **Import users from CSV** creates **active** accounts with th
 Each person updates their details in **My profile** (`/cuenta`):
 
 - **My mobile phone and email:** optional in the profile. The mobile phone is the WhatsApp number for package notices; notices are sent only to residents with accounts.
-- **Format of my codes:** only administration chooses between **barcode** (default) and **QR**; other roles always use barcode. Administration changes are recorded in edit control.
+- **Format of building codes:** only building administration chooses between **barcode** (default) and **QR**. The choice applies to every visit pass and package claim in the building, regardless of role; other accounts see the current format without a control. Administration changes are recorded in edit control.
 - **Two-step verification** and **Change my password**.
 
 Technical details for messaging and invitations: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).

@@ -40,19 +40,19 @@ The resident creates the visit in `/residente` with these requirements:
 - Optional identification: document type and number. In a resident's new visit, the number may remain as a manual reference (`manual`) without asking for a code or photo. See [Identity documents](documentos-de-identidad-en).
 - Validity: 1, 2, 4, 8, 12, or 24 hours; extended visits of 2, 7, 15, or 30 days for visiting family or renovations.
 
-The pass is shared by WhatsApp with an image and text, and includes a **6-character short code** and a QR code or barcode according to the configured format. The pass can be shown again while the visit is `pendiente` (valid) or `dentro`; an expired `pendiente` visit responds "QR expirado".
+The pass is shared by WhatsApp with an image and text, and includes a **6-character short code** and a QR code or barcode according to the building format. The pass can be shown again while the visit is `pendiente` (valid) or `dentro`; an expired `pendiente` visit responds "Pass expired".
 
 ### Code format
 
-- **Code128 barcode** is the default and is generated for all roles. It carries `CODIGO-TIMESTAMP` and is a valid alternative for typing or scanning.
-- Only **community administration** can choose **QR** in **My profile** (`/cuenta`). The QR carries an HMAC-signed token. The chosen format applies to passes that administration generates, reissues, shares, or downloads.
-- Gate scanners always accept both formats: QR with the camera and barcode with the USB reader or camera.
+- **Code128 barcode** is the default. It carries `CODIGO-TIMESTAMP` and is a valid alternative for typing or scanning.
+- Only **building administration** can choose between **barcode** and **QR** in **My profile** (`/cuenta`). The QR carries an HMAC-signed token. The format is stored on the building and applies to every pass created, reissued, shared, or downloaded, regardless of role.
+- Gate scanners always accept both formats regardless of the current configuration: QR with the camera and barcode with the USB reader or camera.
 
 ## Recording entry and exit
 
 In `/guarda`, the guard chooses **Entry** or **Exit** and uses the USB reader (default), the camera, or the typed short code.
 
-- **Pending + entry:** becomes `dentro` and records the time and entry guard. If the pass has expired, it responds "QR expirado". If exit is attempted before entry: "El visitante aún no ha ingresado".
+- **Pending + entry:** becomes `dentro` and records the time and entry guard. If the pass has expired, it responds "Pass expired". If exit is attempted before entry: "El visitante aún no ha ingresado".
 - **Inside + exit:** becomes `finalizada`, records the time and exit guard, and shows the duration. If a new entry is attempted: "El visitante ya ingresó; usa el modo salida".
 - **Finalized or cancelled:** the scan is rejected ("Visita ya finalizada" or "Visita cancelada").
 - **USB reader:** reads visit passes and package claims; recognizes short code, timestamped barcode, and QR token. If the camera is open, it stops when the reading arrives.
