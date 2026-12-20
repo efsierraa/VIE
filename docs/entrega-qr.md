@@ -64,14 +64,19 @@ como `qr`; el arranque la corrige a `busqueda`.
 ## Cotejo del documento en una disputa
 
 En una entrega a un no registrado, la evidencia de identidad es el documento recibido:
-el número y, si se recibió por código, la firma HMAC del PDF417, del QR o de la MRZ.
-Ante una disputa, portería o administración pueden volver a escanear o pegar el
-documento de quien reclamó y la app lo analiza en el servidor y lo compara con esa
-firma; el resultado queda en `package_document_checks` (append-only) con quién, cuándo,
-formato y si coincidió. Como el QR no trae el número en claro, al cotejarlo la interfaz
-pide escribir el número del documento y el servidor lo compara con el registrado antes de
-declarar coincidencia. El residente ve el resultado sin el número ni la firma. El
-cotejo no valida la identidad ni consulta a la Registraduría o Migración. Si el
+el número, el código con su firma HMAC (PDF417, QR o MRZ) o, si no hay código legible,
+una **foto de soporte** cifrada (12 meses, visible solo para guarda y administración) con
+su firma de integridad calculada por el servidor. El número digitado solo no basta en el
+reclamo de un no registrado. Ante una disputa, portería o administración pueden volver a
+escanear o pegar el documento de código de quien reclamó y la app lo analiza en el
+servidor y lo compara con la firma guardada; el resultado queda en
+`package_document_checks` (append-only) con quién, cuándo, formato y si coincidió. Como
+el QR no trae el número en claro, al cotejarlo la interfaz pide escribir el número del
+documento y el servidor lo compara con el registrado antes de declarar coincidencia; el
+QR no vincula ese número al documento. La foto de soporte no tiene cotejo automático por
+código: la revisa una persona de guarda o administración. El residente ve el resultado
+sin el número ni la firma y no puede abrir la foto. El cotejo no valida la identidad ni
+consulta a la Registraduría o Migración. Si el
 documento se digitó a mano no hay firma que comparar; la interfaz lo explica y no ofrece
 el botón. Detalle en [docs/documentos-identidad.md](documentos-identidad.md#cotejo-posterior-y-disputas).
 

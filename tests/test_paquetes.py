@@ -247,7 +247,7 @@ def test_paquete_tercero_flujo(client):
     assert "cédula" in r.json()["detail"]
 
     # entrega con la cédula de quien reclama, que queda como evidencia
-    r = client.post(f"/api/packages/{pkg['uuid']}/entregar", json={"cedula": "1020304050"})
+    r = client.post(f"/api/packages/{pkg['uuid']}/entregar", json={ "foto_documento_b64": FOTO,"cedula": "1020304050"})
     assert r.status_code == 200
     assert r.json()["package"]["cedula_tercero"] == "1020304050"
 
@@ -300,7 +300,7 @@ def test_asignar_paquete_tercero_ya_entregado(client):
     login(client, "guarda1")
     r = client.post("/api/packages/manual", json={"nombre": "Entregado a Otro", "tower": "9", "apartment": "909", "celular": "311 222 3344", "photo_b64": FOTO})
     pkg = r.json()["package"]
-    client.post(f"/api/packages/{pkg['uuid']}/entregar", json={"cedula": "44332211"})
+    client.post(f"/api/packages/{pkg['uuid']}/entregar", json={ "foto_documento_b64": FOTO,"cedula": "44332211"})
 
     login(client, "admin1")
     crear_cuenta_activa(
@@ -354,7 +354,7 @@ def test_limpieza_foto_tercero_deja_evidencia_de_cedula(client):
         json={"nombre": "Evidencia Cedula", "tower": "7", "apartment": "707", "celular": "311 222 3344", "photo_b64": FOTO},
     )
     pkg = r.json()["package"]
-    client.post(f"/api/packages/{pkg['uuid']}/entregar", json={"cedula": "556677"})
+    client.post(f"/api/packages/{pkg['uuid']}/entregar", json={ "foto_documento_b64": FOTO,"cedula": "556677"})
 
     db = SessionLocal()
     p = db.query(Package).filter(Package.uuid == pkg["uuid"]).first()
@@ -386,7 +386,7 @@ def test_registro_de_entregas_visible_para_cotejo(client):
         json={"nombre": "Cotejo Vecino", "tower": "9", "apartment": "901", "description": "caja frágil", "celular": "311 222 3344", "photo_b64": FOTO},
     )
     pkg = r.json()["package"]
-    client.post(f"/api/packages/{pkg['uuid']}/entregar", json={"cedula": "777888"})
+    client.post(f"/api/packages/{pkg['uuid']}/entregar", json={ "foto_documento_b64": FOTO,"cedula": "777888"})
 
     # el guarda lo ve en el registro de paquetes, con destinatario, cédula y destino
     page = client.get("/guarda/paquetes")
@@ -423,7 +423,7 @@ def test_foto_borrada_tras_plazo_muestra_mensaje(client):
         json={"nombre": "Foto Vencida", "tower": "3", "apartment": "303", "celular": "311 222 3344", "photo_b64": FOTO},
     )
     pkg = r.json()["package"]
-    client.post(f"/api/packages/{pkg['uuid']}/entregar", json={"cedula": "112233"})
+    client.post(f"/api/packages/{pkg['uuid']}/entregar", json={ "foto_documento_b64": FOTO,"cedula": "112233"})
 
     # forzar el vencimiento y pasar la limpieza
     db = SessionLocal()

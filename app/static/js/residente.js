@@ -73,12 +73,27 @@ form.addEventListener("submit", async (e) => {
     return;
   }
   if (docVisita) {
+    const usaDocumento = Boolean(
+      docVisita.numero || docVisita.foto || docVisita.firma || docVisita.contenido
+    );
+    const evidenciaNueva = Boolean(docVisita.foto || docVisita.contenido);
+    if (usaDocumento && (!docVisita.numero || !evidenciaNueva)) {
+      Identificacion.marcarError(
+        form,
+        !docVisita.numero
+          ? "Escribe el número del documento."
+          : "Falta evidencia: escanea el código del documento o toma una foto de soporte."
+      );
+      return;
+    }
     data.id_tipo = docVisita.tipo;
     data.id_number = docVisita.numero;
     data.id_metodo = docVisita.metodo;
     data.id_firma = docVisita.firma;
     if (docVisita.contenido) data.id_contenido = docVisita.contenido;
     else delete data.id_contenido;
+    if (docVisita.foto) data.id_foto_b64 = docVisita.foto;
+    else delete data.id_foto_b64;
   }
   data.hours = parseInt(data.hours, 10);
   let r;

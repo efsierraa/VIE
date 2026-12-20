@@ -1,0 +1,69 @@
+{
+  "antes": {
+    "guarda_manual": {
+      "botonFoto": false,
+      "textoOpcional": true,
+      "overflow": -15
+    },
+    "guarda_overflow_390": 0,
+    "errores_consola": []
+  },
+  "despues": {
+    "guarda_manual": {
+      "botonFoto": "Tomar foto del documento",
+      "textoOpcional": false,
+      "altoFoto": 44,
+      "overflow": -15
+    },
+    "sin_foto": {
+      "estado": "Falta evidencia: escanea el código del documento o toma una foto de soporte.",
+      "resultado": "✕"
+    },
+    "con_foto": {
+      "preview": true,
+      "src": "data:image/jpeg;base64,",
+      "hiddenLen": 23503,
+      "estado": "Foto de soporte lista para guardar. Se guardará cifrada 12 meses; solo la ven guarda y administración.",
+      "altoBoton": 44,
+      "overflow": 0,
+      "evidencia": true,
+      "verFotoVisible": false
+    },
+    "pasaporte_ui": {
+      "scanHidden": true,
+      "fotoTexto": "Tomar foto del pasaporte"
+    },
+    "pasaporte_envio": "✕ Entrada manual registrada. Entrega el pase al visitante:Código para portería: YKZVGWEl pase es válido por 1 hora: sirve para marcar la salida y, si nadie la marca, se marca sola al vencer. Para visi",
+    "visita_pasaporte_fila": {
+      "fila": true,
+      "href": "/api/visits/14990d7f-dab8-4c22-9df6-235206129dd3/documento-foto",
+      "chip": true,
+      "dataUri": false
+    },
+    "foto_guardia_status": 200,
+    "foco_documento_tercero": true,
+    "dialogo_paquete_foto": "Documento recibido con foto de soporte: C.C. 1020304050. La foto queda cifrada 12 meses y solo la ven guarda y administración. La entrega de un no registrado sigue siendo una alternativa y no exonera como el QR de un residente. ¿Confirmas la entrega?",
+    "paquete_foto_fila": {
+      "fila": true,
+      "href": "/api/packages/b6a60ab3-6537-4663-a454-b45305c24c6c/documento-foto",
+      "chip": true,
+      "dataUri": false
+    },
+    "admin": {
+      "linkVisita": true,
+      "linkPaquete": true,
+      "fotoChip": true,
+      "overflow": -15
+    },
+    "residente": {
+      "enlaceFoto": false,
+      "botonFoto": true,
+      "overflow": -15
+    },
+    "residente_foto_status": {
+      "visita": 403,
+      "paquete": 403
+    },
+    "errores_consola": []
+  }
+}

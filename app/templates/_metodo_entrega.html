@@ -29,6 +29,8 @@
 <span class="chip doc-codigo" title="El QR del documento se guardó como evidencia; se puede cotejar de nuevo escaneando el documento.">Documento por QR</span>
 {%- elif metodo == "mrz" -%}
 <span class="chip doc-codigo" title="La franja del documento se guardó como evidencia; se puede cotejar de nuevo con la franja.">Documento por franja</span>
+{%- elif metodo == "foto" -%}
+<span class="chip doc-foto" title="Foto de soporte cifrada (12 meses); sin cotejo automático por código.">Documento con foto</span>
 {%- elif metodo == "manual" -%}
 <span class="chip doc-manual" title="Número digitado a mano; no hay firma de código y no se puede cotejar de nuevo.">Documento manual · no verificable</span>
 {%- elif not metodo -%}
@@ -44,6 +46,7 @@
 {% macro evidencia_documento_item(item) -%}
 {{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.documento %} · {{ item.documento }} {{ chip_metodo_documento(item.metodo_doc) }}{% elif item.metodo_doc %} · {{ chip_metodo_documento(item.metodo_doc) }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}
 {% if item.doc_verificado_at %}<br><small class="verificacion-doc {{ 'ok' if item.doc_verificado_coincide else 'error' }}">Documento cotejado: {{ 'coincide' if item.doc_verificado_coincide else 'NO coincide' }}{% if item.doc_verificado_formato %} · {{ item.doc_verificado_formato }}{% endif %}{% if item.doc_verificado_por %} · {{ item.doc_verificado_por }}{% endif %} · {{ item.doc_verificado_at|dt }}{% if item.doc_verificaciones > 1 %} ({{ item.doc_verificaciones }} veces){% endif %}</small>{% endif %}
-{% if item.documento and not item.doc_verificable %}<br><small class="nota-manual">Sin firma de código: no se puede cotejar de nuevo.</small>{% elif item.metodo_doc and not item.doc_verificable %}<br><small class="nota-manual">Evidencia incompleta: falta el número del documento; no se puede cotejar.</small>{% endif %}
+{% if item.metodo_doc == "foto" %}<br><small class="nota-manual">Foto de soporte cifrada (12 meses); sin cotejo automático por código.</small>{% elif item.documento and not item.doc_verificable %}<br><small class="nota-manual">Sin firma de código: no se puede cotejar de nuevo.</small>{% elif item.metodo_doc and not item.doc_verificable %}<br><small class="nota-manual">Evidencia incompleta: falta el número del documento; no se puede cotejar.</small>{% endif %}
+{% if item.foto_documento %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="Foto de soporte del documento de quien reclamó el paquete {{ item.p.short_code or item.p.nombre_tercero or item.p.uuid }}">Ver foto del documento</a>{% endif %}
 {% if item.doc_verificable %}<br><button class="small" type="button" data-verificar-documento="{{ item.p.uuid }}" data-documento="{{ item.documento }}" data-tipo="{{ item.tipo_doc }}" data-metodo="{{ item.metodo_doc }}" data-contexto="Paquete {{ item.p.short_code or item.p.nombre_tercero or '—' }} · {{ item.destinatario }}{% if item.destino %} · {{ item.destino }}{% endif %} · entregado {{ item.p.delivered_at|dt }}" aria-label="Cotejar documento del paquete {{ item.p.short_code or item.p.nombre_tercero or item.p.uuid }}">Cotejar documento</button>{% endif %}
 {%- endmacro %}

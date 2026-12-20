@@ -20,8 +20,8 @@ function llenarVisita(btn) {
     Identificacion.establecer(form, {
       tipo: btn.dataset.idtipo || "CC",
       numero: btn.dataset.idnum || "",
-      metodo: btn.dataset.idmetodo || "",
-      firma: btn.dataset.idfirma || "",
+      evidenciaPrevia: btn.dataset.idmetodo || "",
+      fotoUrl: btn.dataset.fotoUrl || "",
     });
   } else {
     document.getElementById("edit-v-id").value = btn.dataset.idnum || "";
@@ -241,10 +241,10 @@ if (paseHistorialCard) {
       if (p.tower && p.apartment) texto += "T" + p.tower + " · " + p.apartment + "\n";
       if (codigo) texto += "Código: " + codigo + "\n";
       texto += p.tercero
-        ? "Presenta este código y tu cédula para reclamarlo."
+        ? "Presenta este código y tu cédula o documento para reclamarlo."
         : "Presenta este código en portería para reclamarlo.";
       let nota = "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: este código QR es su evidencia de entrega.";
-      if (p.tercero) nota = "Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula.";
+      if (p.tercero) nota = "Muéstralo o reenvíalo mientras el paquete esté en portería. Al reclamar se cotejan nombres y apellidos con la cédula o documento.";
       else if (j.formato_codigo === "barras") nota = "Muéstralo o reenvíalo al residente mientras el paquete esté en portería: el código de barras es una alternativa válida, aunque no es tan seguro como el QR y no reemplaza la evidencia firmada.";
       return {
         titulo: "Código de reclamo del paquete",

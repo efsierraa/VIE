@@ -1,6 +1,6 @@
 import re
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, func, text
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import relationship
 
 from app.contactos import MENSAJE_CELULAR_INVALIDO, MENSAJE_EMAIL_INVALIDO
@@ -87,6 +87,7 @@ VISIT_STATUS = ("pendiente", "dentro", "finalizada", "cancelada")
 VALID_HOURS = (1, 2, 4, 8, 12, 24, 48, 168, 360, 720)  # hasta 30 días: visitas extendidas
 PACKAGE_STATUS = ("en_porteria", "entregado", "confirmado", "disputa", "cancelado")
 DIAS_FOTO_ENTREGADA = 30
+DIAS_FOTO_DOCUMENTO = 365  # 12 meses de retención para fotos de soporte de identidad
 DIAS_AUTOCONFIRMACION = 30  # entregado sin confirmar tras 30 días se confirma solo (y dispara recordatorios)
 MESES_RETENCION_VISITAS = 12  # SOC2/CC + habeas data: visitas finalizadas/canceladas se purgan tras 12 meses
 MINUTOS_GRACIA_EDICION = 60  # el guarda puede editar lo suyo durante 1 hora
@@ -303,6 +304,37 @@ class Package(Base):
     resuelta_porteria = Column(Boolean, default=False, nullable=False)
     resuelta_residente = Column(Boolean, default=False, nullable=False)
     resuelta_at = Column(DateTime)
+
+
+class DocumentEvidencePhoto(Base):
+    """Foto de soporte de un documento de identidad, cifrada y con vencimiento.
+
+    Se guarda en una tabla aparte para no exponerla en los listados ni mezclarla
+    con la foto del paquete (que tiene retención de 30 días). `entity_type` es
+    ``visita`` o ``paquete``; el registro dueño se identifica por su UUID y
+    conjunto. `expires_at` fija la retención de 12 meses desde la captura.
+    """
+
+    __tablename__ = "document_evidence_photos"
+    __table_args__ = (
+        UniqueConstraint(
+            "conjunto_id", "entity_type", "entity_uuid", name="uq_document_photos_entity"
+        ),
+        CheckConstraint(
+            "entity_type IN ('visita', 'paquete')",
+            name="ck_document_photos_entity_type",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    conjunto_id = Column(Integer, ForeignKey("conjuntos.id", ondelete="CASCADE"), nullable=False, index=True)
+    entity_type = Column(String(10), nullable=False)  # visita | paquete
+    entity_uuid = Column(String(36), nullable=False)
+    image = Column(LargeBinary, nullable=False)  # JPEG cifrado con Fernet
+    mime = Column(String(40), nullable=False, default="image/jpeg")
+    created_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False, index=True)
 
 
 class PackageDocumentCheck(Base):

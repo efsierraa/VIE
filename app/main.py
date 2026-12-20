@@ -874,6 +874,7 @@ def _trabajo_arranque(parada: threading.Event | None = None) -> None:
             api.purgar_visitas_antiguas,  # SOC2/CC + habeas data: retención 12 meses
             api.purgar_paquetes_antiguos,  # misma retención para paquetes terminales
             api.autoconfirmar_paquetes,  # regla de 30 días: entregados sin confirmar
+            api.limpiar_fotos_documento_vencidas,  # retención de 12 meses de fotos de soporte
         )
         for limpieza in limpiezas:
             if detener():

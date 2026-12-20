@@ -5,6 +5,8 @@ from conftest import login
 from app.database import SessionLocal
 from app.models import Package, User
 
+FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
 
 def _residente1_id() -> int:
     db = SessionLocal()
@@ -17,7 +19,7 @@ def test_diff_id_vacio_sin_none(client):
     login(client, "guarda1")
     r = client.post(
         "/api/visits/manual",
-        json={
+        json={ "id_foto_b64": FOTO,
             "visitor_nombres": "Diff",
             "visitor_apellidos": "Limpio",
             "subject": "x",
@@ -30,7 +32,7 @@ def test_diff_id_vacio_sin_none(client):
     )
     visit = r.json()["visit"]
 
-    # el admin borra el ID (queda vacío, no 'None')
+    # el admin no puede vaciar el documento sin evidencia nueva
     login(client, "admin1")
     r = client.patch(
         f"/api/visits/{visit['uuid']}/editar",
@@ -45,12 +47,25 @@ def test_diff_id_vacio_sin_none(client):
             "visitor_celular": "300 123 4567",
         },
     )
-    assert r.status_code == 200
-
+    assert r.status_code == 400
+    # editar otro campo sin tocar el documento sí procede y conserva la evidencia
+    r = client.patch(
+        f"/api/visits/{visit['uuid']}/editar",
+        json={
+            "visitor_nombres": "Diff",
+            "visitor_apellidos": "Limpio",
+            "subject": "asunto corregido",
+            "visitor_role": "visitante",
+            "tower": "2",
+            "apartment": "201",
+            "visitor_celular": "300 123 4567",
+        },
+    )
+    assert r.status_code == 200, r.text
     page = client.get("/admin/historial").text
     control = page.split("Control de ediciones")[1].split("</section>")[0]
     assert "'None'" not in control
-    assert "ID: &#39;1234567&#39; → &#39;&#39;" in control  # el HTML escapa las comillas
+    assert "asunto:" in control
 
 
 def test_etiqueta_paquete_registrado_con_codigo(client):
@@ -61,7 +76,7 @@ def test_etiqueta_paquete_registrado_con_codigo(client):
         json={"resident_id": _residente1_id(), "description": "paquete etiqueta", "photo_b64": FOTO},
     )
     pkg = r.json()["package"]
-    client.post(f"/api/packages/{pkg['uuid']}/entregar", json={"cedula": "555"})
+    client.post(f"/api/packages/{pkg['uuid']}/entregar", json={ "foto_documento_b64": FOTO,"cedula": "555"})
     login(client, "residente1")
     client.post(f"/api/packages/{pkg['uuid']}/disputar")
     login(client, "admin1")

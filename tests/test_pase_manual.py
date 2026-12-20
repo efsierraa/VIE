@@ -10,12 +10,14 @@ from app.models import Visit
 from app.routers.api import auto_finalizar_visitas
 from app.utils import utcnow
 
+FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
 
 def _entrada_manual(client, nombres="Manual", apellidos="Con Pase") -> dict:
     login(client, "guarda1")
     r = client.post(
         "/api/visits/manual",
-        json={
+        json={ "id_number": "1020304050", "id_tipo": "CC", "id_foto_b64": FOTO,
             "visitor_nombres": nombres,
             "visitor_apellidos": apellidos,
             "subject": "visita sin QR previo",

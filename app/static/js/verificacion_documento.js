@@ -177,6 +177,8 @@
     const documento = normalizarTexto(btn.dataset.documento, 160) || "documento registrado";
     const metodo = btn.dataset.metodo || "";
     const contexto = normalizarTexto(btn.dataset.contexto, 300);
+    const detallesPegado = dialogo.querySelector(".verificar-texto");
+    if (detallesPegado) detallesPegado.open = Boolean(metodo && metodo !== "manual" && metodo !== "foto");
     resumen.textContent = (contexto ? contexto + ". " : "") +
       "Evidencia de la entrega: " + documento +
       (metodo ? " · " + (ETIQUETAS_METODO[metodo] || metodo) : "") +
@@ -200,6 +202,7 @@
       ayuda: "Escanea el documento de quien reclamó. La app analiza el código y lo compara con la evidencia guardada; puedes usar la cámara o un lector 2D con el foco en el campo Número leído.",
       ayudaEscanear: "Escanear documento",
       modoVerificacion: true,
+      conFoto: false,
       alCapturar: (captura) => {
         comparar(uuidActual, captura.contenido, captura.numero).catch((err) => {
           console.error("cotejar captura:", err);

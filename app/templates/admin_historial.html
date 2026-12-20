@@ -76,7 +76,7 @@
     <tbody>
     {% for v in visits %}
     <tr>
-      <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.manual %} <span class="chip manual">manual</span>{% endif %}{% if v.uuid in editados %} <span class="chip editada">editada</span>{% endif %}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}</td>
+      <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.manual %} <span class="chip manual">manual</span>{% endif %}{% if v.uuid in editados %} <span class="chip editada">editada</span>{% endif %}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}{% if v.id_number %}<br><small>{{ etiqueta_tipo(v.id_tipo) }} {{ v.id_number }}</small> {{ chip_metodo_documento(v.id_metodo) }}{% endif %}{% if v.uuid in fotos_documento %}<br><a class="small" href="/api/visits/{{ v.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="Foto de soporte del documento del visitante">Ver foto del documento</a>{% endif %}</td>
       <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
       <td>T{{ v.tower }} · {{ v.apartment }}</td>
       <td>{{ names.get(v.resident_id, "—") }}</td>
@@ -85,7 +85,7 @@
       <td>{{ v.exit_at|dt }}</td>
       <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>
       <td>{{ names.get(v.entry_guard_id, "—") }}</td>
-      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr-hist-visita="{{ v.uuid }}">Ver código</button> {% endif %}{% if v.manual %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-idtipo="{{ v.id_tipo or 'CC' }}" data-idmetodo="{{ v.id_metodo or '' }}" data-idfirma="{{ v.id_firma or '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr-hist-visita="{{ v.uuid }}">Ver código</button> {% endif %}{% if v.manual %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-idtipo="{{ v.id_tipo or 'CC' }}" data-idmetodo="{{ v.id_metodo or '' }}" data-foto-url="{{ ('/api/visits/' ~ v.uuid ~ '/documento-foto') if v.uuid in fotos_documento else '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>

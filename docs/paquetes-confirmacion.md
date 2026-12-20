@@ -59,10 +59,13 @@ diálogo **Entrega sin QR** antes de registrar; si el guarda cancela, el paquete
 sigue en portería y no se envía nada.
 
 En una disputa de un paquete de no registrado, la evidencia de quién reclamó es el
-documento recibido. Guarda y administración pueden **cotejar de nuevo** el documento
-con la firma guardada; cada intento queda en `package_document_checks` y el resultado
-se ve en la ficha y el Excel. Las disputas abiertas de cualquier fecha se listan en
-`/guarda/paquetes` → **Disputas abiertas**. Detalle en
+documento recibido: código (PDF417/QR/MRZ) o una **foto de soporte** cifrada (12 meses,
+visible solo para guarda y administración) si no hay código legible; el número digitado
+solo no basta. Guarda y administración pueden **cotejar de nuevo** el documento de
+código con la firma guardada; cada intento queda en `package_document_checks` y el
+resultado se ve en la ficha y el Excel. La foto no tiene cotejo automático por código.
+Las disputas abiertas de cualquier fecha se listan en `/guarda/paquetes` → **Disputas
+abiertas**. Detalle en
 [documentos-identidad.md](documentos-identidad.md#cotejo-posterior-y-disputas).
 
 ## Relación con otras reglas

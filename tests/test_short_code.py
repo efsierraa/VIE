@@ -1,5 +1,7 @@
 from conftest import login
 
+FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
 
 def test_codigo_corto_flujo_completo(client):
     login(client, "residente1")
@@ -49,7 +51,7 @@ def test_entrada_manual_genera_codigo_para_salida(client):
     login(client, "guarda1")
     r = client.post(
         "/api/visits/manual",
-        json={
+        json={ "id_number": "1020304050", "id_tipo": "CC", "id_foto_b64": FOTO,
             "visitor_name": "Domi Urbano",
             "subject": "entrega",
             "visitor_role": "domiciliario",

@@ -24,7 +24,7 @@ El archivo es un gzip real, no un ZIP: se descomprime con `gunzip`/`zcat`, no co
    ```
 
    `gzip -t` confirma que el archivo no está truncado; si falla, no lo restaures.
-3. Levanta la app apuntando a la restaurada y verifica: login con el código de un conjunto, historial, una foto de paquete. Si es una base migrada, confirma que cada conjunto conserva sus datos.
+3. Levanta la app apuntando a la restaurada y verifica: login con el código de un conjunto, historial, una foto de paquete y una foto de soporte de documento (cifrada, visible solo a guarda/admin). Si es una base migrada, confirma que cada conjunto conserva sus datos.
 4. Anota en `docs/respaldos-evidencia.md`: fecha, quién, tamaño, resultado, hallazgos.
 
 ## Qué cubre

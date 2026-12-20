@@ -13,12 +13,13 @@
   const CLAVE_CAMARA = "vie_camara_id";
   const URL_HTML5_QRCODE = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
   const INTEGRIDAD_HTML5_QRCODE = "sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+";
-  const LARGO_CODIGO_MINIMO = 40;
+  const METODOS_CODIGO = new Set(["pdf417", "qr", "mrz"]);
   const ETIQUETAS_METODO = {
     manual: "digitado a mano",
     pdf417: "código de la cédula",
     qr: "QR (evidencia)",
     mrz: "franja del documento",
+    foto: "foto del documento",
   };
   const ETIQUETAS_TIPO_CORTAS = { CC: "C.C.", CE: "C.E.", PAS: "Pasaporte" };
 
@@ -26,19 +27,19 @@
     CC: {
       escanear: "Escanear código de la cédula",
       ayudaCodigo: "Método recomendado. Escanea el reverso de la cédula: la cédula amarilla trae el número y los nombres; la cédula digital pide escribir el número y guarda el código como evidencia. Si no lee, usa «Digitar número».",
-      ayudaManual: "Escribe el número tal como aparece en la cédula. Queda como método manual, sin evidencia de código.",
+      ayudaManual: "Escribe el número tal como aparece en la cédula. Si el documento no tiene código legible, toma una foto de soporte: el número solo no basta.",
       pistaNumero: "Ej: 1020304050",
     },
     CE: {
       escanear: "Escanear código de la cédula de extranjería",
       ayudaCodigo: "Método recomendado. Escanea el código de la cédula de extranjería: se guarda como evidencia y luego escribe el número que aparece en el documento. Si no lee, usa «Digitar número».",
-      ayudaManual: "Escribe el número tal como aparece en la cédula de extranjería. Queda como método manual, sin evidencia de código.",
+      ayudaManual: "Escribe el número tal como aparece en la cédula de extranjería. Si el documento no tiene código legible, toma una foto de soporte: el número solo no basta.",
       pistaNumero: "Ej: 1234567",
     },
     PAS: {
       escanear: "",
       ayudaCodigo: "",
-      ayudaManual: "El chip NFC del pasaporte no se puede leer desde el navegador. Escribe el número tal como aparece en el pasaporte.",
+      ayudaManual: "El chip NFC del pasaporte no se puede leer desde el navegador. Toma una foto de la página de datos y escribe el número tal como aparece en el pasaporte.",
       pistaNumero: "Ej: AB123456",
     },
   };
@@ -55,6 +56,16 @@
     formatoInvalido: "El código leído no es un documento válido para cotejar.",
   };
   const MIN_LECTURA_DOCUMENTO = 16;
+  const TEXTOS_FOTO = {
+    sinCodigo: "Sin código legible: toma una foto del documento. Se guarda cifrada 12 meses y solo la ven guarda y administración.",
+    conCodigo: "Foto de soporte opcional: puedes tomarla como respaldo. Se guarda cifrada 12 meses y solo la ven guarda y administración.",
+    lista: "Foto de soporte lista para guardar. Se guardará cifrada 12 meses; solo la ven guarda y administración.",
+    pasaporte: "Toma una foto de la página de datos del pasaporte. El chip NFC no se lee en el navegador.",
+    faltante: "Falta evidencia: escanea el código del documento o toma una foto de soporte.",
+    errorTipo: "La foto debe ser JPEG, PNG o WEBP.",
+    errorGrande: "La foto es demasiado grande. Toma una foto más cercana o elige otra imagen.",
+    errorLeer: "No se pudo leer la imagen. Si tu cámara guarda en HEIC, cambia a JPEG o elige otra foto.",
+  };
 
   let secuencia = 0;
   let promesaHtml5Qrcode = null;
@@ -165,6 +176,10 @@
     else if (tipo === "error") inst.estadoEl.classList.add("campo-id-error");
     if (texto && tipo === "error") inst.estadoEl.setAttribute("role", "alert");
     else inst.estadoEl.setAttribute("role", "status");
+    if (inst.numeroInput) {
+      if (tipo === "error") inst.numeroInput.setAttribute("aria-invalid", "true");
+      else inst.numeroInput.removeAttribute("aria-invalid");
+    }
   }
 
   function marcarCotejo(inst, texto, tipo) {
@@ -191,6 +206,145 @@
   function actualizarOcultos(inst) {
     inst.metodoInput.value = inst.estado.metodo || "";
     inst.firmaInput.value = inst.estado.firma || "";
+    if (inst.fotoHidden) inst.fotoHidden.value = inst.estado.foto || "";
+  }
+
+  function blobADataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const lector = new FileReader();
+      lector.onload = () => resolve(String(lector.result || ""));
+      lector.onerror = () => reject(new Error(TEXTOS_FOTO.errorLeer));
+      lector.readAsDataURL(blob);
+    });
+  }
+
+  function comprimirFotoDocumento(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type || "")) {
+        reject(new Error(TEXTOS_FOTO.errorTipo));
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        reject(new Error(TEXTOS_FOTO.errorGrande));
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = async () => {
+        try {
+          if (!img.naturalWidth || !img.naturalHeight) {
+            throw new Error(TEXTOS_FOTO.errorLeer);
+          }
+          const max = 1500;
+          const escala = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+          const w = Math.max(1, Math.round(img.naturalWidth * escala));
+          const h = Math.max(1, Math.round(img.naturalHeight * escala));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) throw new Error(TEXTOS_FOTO.errorLeer);
+          ctx.drawImage(img, 0, 0, w, h);
+          let calidad = 0.85;
+          const aBlob = (q) => new Promise((res) => canvas.toBlob(res, "image/jpeg", q));
+          let blob = await aBlob(calidad);
+          if (!blob) throw new Error(TEXTOS_FOTO.errorLeer);
+          for (let intento = 0; blob && blob.size > 2_000_000 && intento < 4; intento += 1) {
+            calidad -= 0.1;
+            blob = await aBlob(calidad);
+          }
+          if (!blob) throw new Error(TEXTOS_FOTO.errorLeer);
+          if (blob.size > 2_300_000) throw new Error(TEXTOS_FOTO.errorGrande);
+          const data = await blobADataUrl(blob);
+          if (data.length > 2_900_000) throw new Error(TEXTOS_FOTO.errorGrande);
+          resolve(data);
+        } catch (err) {
+          reject(err instanceof Error ? err : new Error(TEXTOS_FOTO.errorLeer));
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error(TEXTOS_FOTO.errorLeer));
+      };
+      img.src = url;
+    });
+  }
+
+  function textoAyudaFoto(inst) {
+    const esPasaporte = tipoActual(inst) === "PAS";
+    if (inst.estado.foto) return "Puedes cambiar la foto o quitarla antes de guardar; se guardará cifrada 12 meses.";
+    const tieneCodigo = Boolean(inst.estado.firma && METODOS_CODIGO.has(inst.estado.metodo));
+    if (tieneCodigo) return TEXTOS_FOTO.conCodigo;
+    return esPasaporte ? TEXTOS_FOTO.pasaporte : TEXTOS_FOTO.sinCodigo;
+  }
+
+  function urlFotoSegura(url) {
+    const texto = String(url || "").trim();
+    if (!texto) return "";
+    try {
+      const u = new URL(texto, window.location.origin);
+      if (u.origin !== window.location.origin) return "";
+      return u.pathname + u.search + u.hash;
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function actualizarFotoUI(inst) {
+    if (
+      !inst.accionesFoto || !inst.ayudaFoto || !inst.fotoImg ||
+      !inst.botonFoto || !inst.fotoPreview || !inst.fotoExistenteLink
+    ) {
+      return;
+    }
+    const visible = !inst.opciones.modoVerificacion && inst.opciones.conFoto !== false;
+    inst.accionesFoto.hidden = !visible;
+    if (!visible) return;
+    const esPasaporte = tipoActual(inst) === "PAS";
+    const conFoto = Boolean(inst.estado.foto);
+    const valorExistente = urlFotoSegura(inst.estado.fotoExistente);
+    const existente = Boolean(valorExistente);
+    inst.botonFoto.textContent = conFoto || existente
+      ? "Cambiar foto del documento"
+      : (esPasaporte ? "Tomar foto del pasaporte" : "Tomar foto del documento");
+    inst.ayudaFoto.textContent = textoAyudaFoto(inst);
+    inst.fotoExistenteLink.hidden = !(existente && !conFoto);
+    if (existente) inst.fotoExistenteLink.href = valorExistente;
+    inst.fotoPreview.hidden = !conFoto;
+    if (conFoto) inst.fotoImg.src = inst.estado.foto;
+    else inst.fotoImg.removeAttribute("src");
+  }
+
+  function limpiarEvidenciaPrevia(inst) {
+    inst.estado.evidenciaPrevia = "";
+    inst.estado.fotoExistente = "";
+    actualizarFotoUI(inst);
+  }
+
+  // Un código nuevo reemplaza la evidencia previa; se fija como referencia
+  // para que editar el número no restaure una evidencia de otro documento.
+  function fijarEvidenciaDeCodigo(inst) {
+    inst.estado.evidenciaPrevia = "";
+    inst.estado.fotoExistente = "";
+    inst.estado.evidenciaOriginal = "";
+    inst.estado.fotoOriginal = "";
+    inst.estado.numeroOriginal = inst.estado.numero;
+    inst.estado.tipoOriginal = inst.estado.tipo;
+    actualizarFotoUI(inst);
+  }
+
+  function restaurarEvidenciaSiVuelveAlOriginal(inst, valor) {
+    const volvio = inst.estado.numeroOriginal !== null
+      && valor === inst.estado.numeroOriginal
+      && tipoActual(inst) === inst.estado.tipoOriginal;
+    if (!volvio || inst.estado.firma || inst.estado.foto) return false;
+    if (!inst.estado.evidenciaOriginal && !inst.estado.fotoOriginal) return false;
+    inst.estado.evidenciaPrevia = inst.estado.evidenciaOriginal;
+    inst.estado.fotoExistente = inst.estado.fotoOriginal;
+    actualizarFotoUI(inst);
+    return true;
   }
 
   function numeroEditable(inst) {
@@ -228,9 +382,12 @@
     inst.ayudaManual.textContent = textos.ayudaManual;
     inst.ayudaCodigo.hidden = !enCodigo;
     inst.ayudaManual.hidden = enCodigo;
+    actualizarFotoUI(inst);
 
     const descripcion = enCodigo ? inst.ayudaCodigo.id : inst.ayudaManual.id;
-    inst.numeroInput.setAttribute("aria-describedby", descripcion);
+    const descripciones = [descripcion, inst.estadoEl.id, inst.cotejoEl.id];
+    if (inst.ayudaFoto && !inst.accionesFoto.hidden) descripciones.push(inst.ayudaFoto.id);
+    inst.numeroInput.setAttribute("aria-describedby", descripciones.join(" "));
     inst.botonEscanear.setAttribute("aria-describedby", inst.ayudaCodigo.id);
   }
 
@@ -382,6 +539,7 @@
 
   function aplicarLectura(inst, datos, contenido = "", token = null) {
     const formato = datos.formato;
+    const escritoPrevio = inst.numeroInput.value.trim();
     if (inst.opciones.modoVerificacion) {
       const formatosValidos = ["pdf417", "mrz", "qr"];
       if (!formatosValidos.includes(formato)) {
@@ -418,6 +576,7 @@
       inst.estado.metodo = formato;
       inst.numeroInput.value = inst.estado.numero;
       inst.modo = "codigo";
+      fijarEvidenciaDeCodigo(inst);
       actualizarOcultos(inst);
       inst.contenedor.dataset.metodo = formato;
       marcarEstado(inst, TEXTOS_VERIFICACION.capturado, "");
@@ -434,8 +593,16 @@
       inst.contenedor.dataset.metodo = formato;
       const nombre = datos.nombre_completo || [datos.nombres, datos.apellidos].filter(Boolean).join(" ");
       const prefijo = formato === "pdf417" ? "Código de la cédula leído" : "Franja del documento leída";
-      marcarEstado(inst, `${prefijo}: ${inst.estado.numero}${nombre ? " · " + nombre : ""}.`, "ok");
+      const avisoNumero = escritoPrevio && inst.estado.numero && escritoPrevio !== inst.estado.numero
+        ? `El número escrito (${escritoPrevio}) no coincidía con el código (${inst.estado.numero}); se usó el del código.`
+        : "";
+      marcarEstado(
+        inst,
+        `${prefijo}: ${inst.estado.numero}${nombre ? " · " + nombre : ""}.${avisoNumero ? " " + avisoNumero : ""}`,
+        avisoNumero ? "aviso" : "ok"
+      );
       compararYCotejar(inst, datos);
+      if (avisoNumero) marcarCotejo(inst, avisoNumero, "error");
       actualizarInterfaz(inst);
       return;
     }
@@ -449,6 +616,7 @@
       inst.estado.numero = "";
       inst.numeroInput.value = "";
     }
+    fijarEvidenciaDeCodigo(inst);
     actualizarOcultos(inst);
     inst.contenedor.dataset.metodo = "qr";
     avisoQrSinNombres(inst);
@@ -594,7 +762,20 @@
   function crearInstancia(contenedor, opciones) {
     const idSecuencia = ++secuencia;
     const campos = opciones.campos || {};
-    const estado = { tipo: "CC", numero: "", metodo: "", firma: "", contenido: "" };
+    const estado = {
+      tipo: "CC",
+      numero: "",
+      metodo: "",
+      firma: "",
+      contenido: "",
+      foto: "",
+      fotoExistente: "",
+      evidenciaPrevia: "",
+      numeroOriginal: null,
+      tipoOriginal: "",
+      evidenciaOriginal: "",
+      fotoOriginal: "",
+    };
 
     const fieldset = crear("fieldset", { class: "form campo-id-conjunto" });
     const legend = crear("legend", null, opciones.etiqueta || "Identificación");
@@ -638,6 +819,60 @@
     }, "Digitar número");
     acciones.append(botonEscanear, botonDigitar);
 
+    const accionesFoto = crear("div", { class: "campo-id-foto-acciones", "data-id-foto-acciones": "" });
+    const botonFoto = crear("button", {
+      type: "button",
+      class: "secundario",
+      "data-id-foto-tomar": "",
+      "aria-describedby": `id-ayuda-foto-${idSecuencia}`,
+    }, "Tomar foto del documento");
+    const fotoArchivo = crear("input", {
+      type: "file",
+      accept: "image/jpeg,image/png,image/webp",
+      capture: "environment",
+      class: "hidden",
+      "data-id-foto-archivo": "",
+      tabindex: "-1",
+    });
+    const fotoPreview = crear("div", {
+      class: "campo-id-foto-vista", "data-id-foto-vista": "", hidden: true,
+    });
+    const fotoAmpliar = crear("button", {
+      type: "button",
+      class: "campo-id-foto-miniatura",
+      "data-ampliar-imagen": "",
+      "data-imagen-alt": "Foto de soporte del documento",
+      "aria-label": "Ampliar foto de soporte del documento",
+    });
+    const fotoImg = crear("img", {
+      alt: "Vista previa de la foto de soporte del documento",
+      "data-id-foto-img": "",
+    });
+    fotoAmpliar.append(fotoImg);
+    const fotoQuitar = crear("button", {
+      type: "button", class: "small secundario", "data-id-foto-quitar": "",
+    }, "Quitar foto");
+    fotoPreview.append(fotoAmpliar, fotoQuitar);
+    const fotoExistenteLink = crear("a", {
+      class: "small",
+      "data-id-foto-existente": "",
+      "data-ampliar-imagen": "",
+      "data-imagen-alt": "Foto de soporte guardada del documento",
+      href: "#",
+      hidden: true,
+    }, "Ver foto de soporte guardada");
+    const ayudaFoto = crear("p", {
+      class: "hint campo-id-ayuda",
+      id: `id-ayuda-foto-${idSecuencia}`,
+      "data-id-ayuda-foto": "",
+    });
+    const fotoHidden = crear("input", {
+      type: "hidden", name: campos.foto || "id_foto_b64", "data-id-foto": "",
+    });
+    accionesFoto.append(
+      botonFoto, fotoArchivo, fotoPreview, fotoExistenteLink, ayudaFoto, fotoHidden
+    );
+
     const ayudaCodigo = crear("p", {
       class: "hint campo-id-ayuda", id: `id-ayuda-codigo-${idSecuencia}`, "data-id-ayuda-codigo": "",
     });
@@ -676,7 +911,10 @@
     const metodoInput = crear("input", { type: "hidden", name: campos.metodo || "id_metodo", "data-id-metodo": "" });
     const firmaInput = crear("input", { type: "hidden", name: campos.firma || "id_firma", "data-id-firma": "" });
 
-    fieldset.append(fila, acciones, ayudaCodigo, ayudaManual, contenedorCamara, estadoEl, cotejoEl, metodoInput, firmaInput);
+    fieldset.append(
+      fila, acciones, accionesFoto, ayudaCodigo, ayudaManual,
+      contenedorCamara, estadoEl, cotejoEl, metodoInput, firmaInput
+    );
     contenedor.replaceChildren(fieldset);
 
     const inst = {
@@ -689,6 +927,16 @@
       numeroInput,
       botonEscanear,
       botonDigitar,
+      accionesFoto,
+      botonFoto,
+      fotoArchivo,
+      fotoPreview,
+      fotoImg,
+      fotoAmpliar,
+      fotoQuitar,
+      fotoExistenteLink,
+      ayudaFoto,
+      fotoHidden,
       ayudaCodigo,
       ayudaManual,
       contenedorCamara,
@@ -712,7 +960,9 @@
       const anterior = inst.estado.tipo;
       const nuevo = tipoActual(inst);
       if (anterior === nuevo) return;
-      const teniaFirma = Boolean(inst.estado.firma);
+      const teniaEvidencia = Boolean(
+        inst.estado.firma || inst.estado.foto || inst.estado.fotoExistente || inst.estado.evidenciaPrevia
+      );
       const teniaNumero = Boolean(inst.numeroInput.value.trim());
       if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
       inst.tokenAnalisis += 1;
@@ -720,6 +970,15 @@
       inst.estado.tipo = nuevo;
       inst.estado.firma = "";
       inst.estado.contenido = "";
+      inst.estado.foto = "";
+      inst.estado.fotoExistente = "";
+      inst.estado.evidenciaPrevia = "";
+      inst.estado.evidenciaOriginal = "";
+      inst.estado.fotoOriginal = "";
+      inst.estado.numeroOriginal = null;
+      inst.estado.tipoOriginal = "";
+      inst.fotoHidden.value = "";
+      inst.fotoArchivo.value = "";
       inst.estado.metodo = teniaNumero ? "manual" : "";
       inst.estado.numero = inst.numeroInput.value.trim();
       inst.modo = nuevo === "PAS" || teniaNumero ? "manual" : "codigo";
@@ -728,8 +987,8 @@
       delete contenedor.dataset.metodo;
       aplicarTipo(inst);
       marcarCotejo(inst, "", "");
-      if (teniaFirma) {
-        marcarEstado(inst, "Se descartó la evidencia del código anterior. Vuelve a escanear el documento o deja el número como digitado a mano.", "aviso");
+      if (teniaEvidencia) {
+        marcarEstado(inst, "Cambió el tipo de documento: vuelve a escanear el código o toma una foto de soporte.", "aviso");
       } else {
         marcarEstado(inst, "", "");
       }
@@ -756,6 +1015,19 @@
         programarComparacionQr(inst);
         return;
       }
+      if (
+        inst.estado.evidenciaPrevia &&
+        inst.estado.numeroOriginal !== null &&
+        valor !== inst.estado.numeroOriginal
+      ) {
+        inst.estado.firma = "";
+        inst.estado.contenido = "";
+        limpiarEvidenciaPrevia(inst);
+        delete contenedor.dataset.metodo;
+        delete contenedor.dataset.coincide;
+      } else if (!inst.estado.firma && !inst.estado.foto) {
+        restaurarEvidenciaSiVuelveAlOriginal(inst, valor);
+      }
       inst.estado.numero = valor;
       if (inst.estado.firma && inst.estado.metodo === "qr") {
         actualizarOcultos(inst);
@@ -769,7 +1041,26 @@
       }
       if (inst.estado.firma) {
         descartarFirma(inst);
+        if (inst.estado.foto) {
+          inst.estado.metodo = "foto";
+          actualizarOcultos(inst);
+          actualizarInterfaz(inst);
+          marcarEstado(inst, valor ? "Número editado: se descartó la evidencia de código; queda la foto de soporte." : "", valor ? "aviso" : "");
+          return;
+        }
         marcarEstado(inst, valor ? "Número editado a mano: se descartó la evidencia del código leído." : "", valor ? "aviso" : "");
+        return;
+      }
+      if (inst.estado.foto) {
+        inst.estado.metodo = "foto";
+        actualizarOcultos(inst);
+        if (inst.modo !== "manual") inst.modo = "manual";
+        actualizarInterfaz(inst);
+        marcarEstado(
+          inst,
+          valor ? TEXTOS_FOTO.lista : TEXTOS_FOTO.faltante,
+          valor ? "ok" : "aviso"
+        );
         return;
       }
       inst.estado.metodo = valor ? "manual" : "";
@@ -777,7 +1068,7 @@
       if (valor) {
         if (inst.modo !== "manual") inst.modo = "manual";
         actualizarInterfaz(inst);
-        marcarEstado(inst, "Método manual: este número queda como digitado a mano, sin evidencia de código.", "");
+        marcarEstado(inst, "Sin evidencia: falta escanear el código o tomar una foto de soporte.", "aviso");
       } else {
         actualizarInterfaz(inst);
         marcarEstado(inst, "", "");
@@ -793,14 +1084,90 @@
         descartarFirma(inst);
         marcarCotejo(inst, "", "");
       }
+      if (inst.estado.foto) inst.estado.metodo = "foto";
       inst.modo = "manual";
+      actualizarOcultos(inst);
       actualizarInterfaz(inst);
       numeroInput.focus({ preventScroll: true });
       if (inst.estado.firma && inst.estado.metodo === "qr") {
         marcarEstado(inst, "Escribe el número que aparece en la cédula; el QR queda como evidencia.", "ok");
+      } else if (inst.estado.foto) {
+        marcarEstado(inst, "Escribe el número tal como aparece en el documento; la foto de soporte queda lista para guardar.", "");
       } else {
-        marcarEstado(inst, "Método manual: escribe el número tal como aparece en el documento.", "");
+        marcarEstado(inst, "Escribe el número. Si el documento no tiene código legible, toma una foto de soporte.", "");
       }
+    });
+
+    botonFoto.addEventListener("click", () => {
+      inst.fotoArchivo.click();
+      if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
+    });
+
+    inst.fotoArchivo.addEventListener("change", async () => {
+      const archivo = inst.fotoArchivo.files && inst.fotoArchivo.files[0];
+      inst.fotoArchivo.value = "";
+      if (!archivo) return;
+      marcarEstado(inst, "Preparando la foto del documento…", "");
+      try {
+        const data = await comprimirFotoDocumento(archivo);
+        if (inst.destruido) return;
+        const teniaCodigo = Boolean(inst.estado.firma && METODOS_CODIGO.has(inst.estado.metodo));
+        const previaCodigo = Boolean(
+          inst.estado.evidenciaPrevia && METODOS_CODIGO.has(inst.estado.evidenciaPrevia)
+        );
+        inst.estado.foto = data;
+        inst.fotoHidden.value = data;
+        if (!teniaCodigo) {
+          if (
+            previaCodigo &&
+            inst.estado.numeroOriginal !== null &&
+            inst.numeroInput.value.trim() === inst.estado.numeroOriginal &&
+            tipoActual(inst) === inst.estado.tipoOriginal
+          ) {
+            // Se deja el método vacío para que el servidor conserve la evidencia
+            // previa del mismo documento y añada esta foto opcional.
+            inst.estado.metodo = "";
+            inst.estado.firma = "";
+            inst.estado.contenido = "";
+          } else {
+            inst.estado.metodo = "foto";
+            inst.estado.firma = "";
+            inst.estado.contenido = "";
+            inst.modo = "manual";
+          }
+        }
+        actualizarOcultos(inst);
+        actualizarInterfaz(inst);
+        marcarEstado(inst, TEXTOS_FOTO.lista, "ok");
+        inst.fotoAmpliar.focus({ preventScroll: true });
+      } catch (err) {
+        if (!inst.destruido) {
+          marcarEstado(inst, err && err.message ? err.message : TEXTOS_FOTO.errorLeer, "error");
+        }
+      }
+    });
+
+    inst.fotoQuitar.addEventListener("click", () => {
+      inst.estado.foto = "";
+      inst.fotoHidden.value = "";
+      inst.fotoArchivo.value = "";
+      if (!(inst.estado.firma && METODOS_CODIGO.has(inst.estado.metodo))) {
+        if (inst.estado.evidenciaPrevia) {
+          inst.estado.metodo = "";
+          inst.estado.fotoExistente = inst.estado.fotoOriginal;
+        } else {
+          inst.estado.metodo = inst.numeroInput.value.trim() ? "manual" : "";
+        }
+      }
+      actualizarOcultos(inst);
+      actualizarInterfaz(inst);
+      if (inst.estado.evidenciaPrevia) {
+        marcarEstado(inst, "Se retiró la foto nueva; se conserva la evidencia guardada. Si querías cambiarla, vuelve a tomar la foto.", "aviso");
+      } else {
+        marcarEstado(inst, TEXTOS_FOTO.faltante, "aviso");
+      }
+      if (!inst.accionesFoto.hidden) inst.botonFoto.focus({ preventScroll: true });
+      else inst.numeroInput.focus({ preventScroll: true });
     });
 
     botonEscanear.addEventListener("click", () => {
@@ -837,6 +1204,7 @@
     instancias.set(contenedor, inst);
     aplicarTipo(inst);
     actualizarOcultos(inst);
+    actualizarFotoUI(inst);
     marcarEstado(inst, "", "");
     marcarCotejo(inst, "", "");
     return inst;
@@ -850,7 +1218,9 @@
         tipo: d.campoTipo || "id_tipo",
         metodo: d.campoMetodo || "id_metodo",
         firma: d.campoFirma || "id_firma",
+        foto: d.campoFoto || "id_foto_b64",
       },
+      conFoto: d.conFoto !== "0",
       etiqueta: d.etiqueta || "Identificación",
       obligatorio: d.obligatorio === "1",
       conEscaneo: d.conEscaneo !== "0",
@@ -901,6 +1271,8 @@
       metodo: inst.estado.metodo || "",
       firma: inst.estado.firma || "",
       contenido: inst.estado.contenido || "",
+      foto: inst.estado.foto || "",
+      evidenciaPrevia: inst.estado.evidenciaPrevia || "",
     };
   }
 
@@ -915,9 +1287,20 @@
     inst.estado.tipo = inst.tipoSelect.value;
     inst.numeroInput.value = datos.numero || "";
     inst.estado.numero = inst.numeroInput.value.trim();
+    inst.estado.numeroOriginal = inst.estado.numero;
     inst.estado.firma = datos.firma || "";
     inst.estado.contenido = "";
-    inst.estado.metodo = String(datos.metodo || "").trim().toLowerCase() || (inst.estado.numero ? "manual" : "");
+    inst.estado.foto = "";
+    inst.estado.fotoExistente = datos.fotoUrl || "";
+    inst.estado.evidenciaPrevia = datos.evidenciaPrevia || "";
+    inst.estado.tipoOriginal = inst.estado.tipo;
+    inst.estado.evidenciaOriginal = inst.estado.evidenciaPrevia;
+    inst.estado.fotoOriginal = inst.estado.fotoExistente;
+    inst.fotoHidden.value = "";
+    inst.fotoArchivo.value = "";
+    const tienePrevia = Boolean(inst.estado.evidenciaPrevia || inst.estado.fotoExistente);
+    inst.estado.metodo = String(datos.metodo || "").trim().toLowerCase()
+      || (inst.estado.numero && !tienePrevia ? "manual" : "");
     if (inst.estado.firma && !inst.estado.metodo) inst.estado.metodo = "qr";
     if (inst.tipoSelect.value === "PAS" && inst.estado.firma && inst.estado.metodo !== "mrz") {
       // Un pasaporte solo tiene evidencia de código si vino de una MRZ TD3.
@@ -928,12 +1311,21 @@
     else inst.modo = inst.estado.firma ? "codigo" : (inst.tipoSelect.value === "PAS" ? "manual" : "codigo");
     aplicarTipo(inst);
     actualizarOcultos(inst);
+    actualizarFotoUI(inst);
     delete inst.contenedor.dataset.coincide;
     delete inst.contenedor.dataset.metodo;
     marcarCotejo(inst, "", "");
     if (inst.estado.firma) {
       const metodo = ETIQUETAS_METODO[inst.estado.metodo] || inst.estado.metodo;
       marcarEstado(inst, `Documento recibido por código (${metodo}); la evidencia se conserva si no cambias el número ni el tipo.`, "ok");
+    } else if (tienePrevia) {
+      const previa = ETIQUETAS_METODO[inst.estado.evidenciaPrevia] || inst.estado.evidenciaPrevia || "foto de soporte";
+      marcarEstado(
+        inst,
+        `Evidencia guardada (${previa}). Si cambias el documento, escanea el código o toma una foto nueva.`
+          + (inst.estado.fotoExistente ? " Puedes ver o reemplazar la foto de soporte." : ""),
+        ""
+      );
     } else {
       marcarEstado(inst, "", "");
     }
@@ -955,11 +1347,21 @@
     inst.estado.metodo = "";
     inst.estado.firma = "";
     inst.estado.contenido = "";
+    inst.estado.foto = "";
+    inst.estado.fotoExistente = "";
+    inst.estado.evidenciaPrevia = "";
+    inst.estado.numeroOriginal = null;
+    inst.estado.evidenciaOriginal = "";
+    inst.estado.fotoOriginal = "";
+    inst.estado.tipoOriginal = "";
+    inst.fotoHidden.value = "";
+    inst.fotoArchivo.value = "";
     inst.modo = "codigo";
     actualizarOcultos(inst);
     delete inst.contenedor.dataset.coincide;
     delete inst.contenedor.dataset.metodo;
     aplicarTipo(inst);
+    actualizarFotoUI(inst);
     marcarEstado(inst, "", "");
     marcarCotejo(inst, "", "");
   }
@@ -1062,7 +1464,19 @@
   }
 
   function etiquetaMetodo(metodo) {
-    return ETIQUETAS_METODO[String(metodo || "").trim().toLowerCase()] || "digitado a mano";
+    const clave = String(metodo || "").trim().toLowerCase();
+    if (!clave) return ETIQUETAS_METODO.manual;
+    return ETIQUETAS_METODO[clave] || "método no reconocido";
+  }
+
+  function esMetodoCodigo(metodo) {
+    return METODOS_CODIGO.has(String(metodo || "").trim().toLowerCase());
+  }
+
+  function evidenciaPresente(doc) {
+    if (!doc) return false;
+    const codigo = Boolean(doc.firma && esMetodoCodigo(doc.metodo));
+    return Boolean(doc.foto) || codigo;
   }
 
   function fijarEstado(raiz, texto, tipo = "") {
@@ -1094,6 +1508,8 @@
     etiquetaTipo,
     etiquetaMetodo,
     fijarEstado,
+    evidenciaPresente,
+    esMetodoCodigo,
     minimoLecturaDocumento: MIN_LECTURA_DOCUMENTO,
     tipos: TIPOS.slice(),
   };

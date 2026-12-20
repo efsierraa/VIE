@@ -50,7 +50,7 @@ def test_entrada_manual_con_dos_campos(client):
     login(client, "guarda1")
     r = client.post(
         "/api/visits/manual",
-        json={
+        json={ "id_number": "1020304050", "id_tipo": "CC", "id_foto_b64": FOTO,
             "visitor_nombres": "Ana Lucía",
             "visitor_apellidos": "Torres Río",
             "subject": "domiciliario",

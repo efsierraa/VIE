@@ -4,7 +4,7 @@
     <button type="button" class="cerrar-tarjeta" id="verificar-cerrar" aria-label="Cerrar">✕</button>
   </div>
   <p id="verificar-resumen" class="hint"></p>
-  <p class="hint">Escanea de nuevo el documento o pega su código. La app lo analiza y lo compara con la evidencia guardada al entregar; no guarda la imagen ni el contenido del documento. Cotejar confirma que es el mismo código leído al entregar; no valida la identidad ni consulta a la Registraduría o Migración.</p>
+  <p class="hint">Escanea de nuevo el documento o pega su código. La app analiza el código y lo compara con la evidencia guardada al entregar; del código solo se guarda una firma HMAC, no el contenido escaneado. Si la entrega tiene foto de soporte, se guarda cifrada durante 12 meses y solo la ven guarda y administración. Cotejar confirma que el código reanalizado coincide con la evidencia guardada y que el número escrito coincide con el registrado; el QR cifrado no vincula el número al documento. No valida la identidad ni consulta a la Registraduría o Migración.</p>
   <div id="verificar-id"></div>
   <p id="verificar-resultado" class="alert" role="status" aria-live="polite" hidden></p>
   <details class="verificar-texto">

@@ -2,6 +2,7 @@
 {% from "_zoom_camara.html" import zoom_camara %}
 {% from "_rol_visitante.html" import campo_rol_visitante %}
 {% from "_identificacion.html" import campo_identificacion %}
+{% from "_metodo_entrega.html" import chip_metodo_documento %}
 {% block title %}Ingresos — Portería — VIE{% endblock %}
 {% block content %}
 <h1>Portería</h1>
@@ -44,7 +45,8 @@
 <section class="card">
   <p class="hint">Dentro del conjunto y con QR vigente. Útil para cotejar si un visitante está registrado y activo:</p>
   <form method="get" action="/guarda" class="form inline">
-    <input name="q_activas" value="{{ f_q_activas }}" placeholder="Nombre del visitante" autocomplete="off">
+    <label class="solo-lector" for="q-activas">Buscar visitante activo</label>
+    <input id="q-activas" name="q_activas" value="{{ f_q_activas }}" placeholder="Nombre del visitante" autocomplete="off">
     <button type="submit">Buscar</button>
   </form>
   <div class="table-wrap">
@@ -54,7 +56,7 @@
     <tbody>
     {% for v in activas %}
     <tr>
-      <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.short_code %}<br><small class="mono">{{ v.short_code }}</small>{% endif %}{% if v.visitor_celular %} <small>· {{ v.visitor_celular }}</small>{% endif %}</td>
+      <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.short_code %}<br><small class="mono">{{ v.short_code }}</small>{% endif %}{% if v.visitor_celular %} <small>· {{ v.visitor_celular }}</small>{% endif %}{% if v.id_number %}<br><small>{{ etiqueta_tipo(v.id_tipo) }} {{ v.id_number }}</small> {{ chip_metodo_documento(v.id_metodo) }}{% endif %}{% if v.uuid in fotos_documento %}<br><a class="small" href="/api/visits/{{ v.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="Foto de soporte del documento del visitante">Ver foto del documento</a>{% endif %}</td>
       <td>T{{ v.tower }} · {{ v.apartment }}</td>
       <td>{{ v.entry_at|dt }}</td>
       <td>{{ v.expires_at|dt }}{% if v|extendida %} <span class="chip extendida">extendida</span>{% endif %}</td>
@@ -84,8 +86,9 @@
       <label>Nombres <input id="manual-nombres" name="visitor_nombres" required maxlength="80"></label>
       <label>Apellidos <input id="manual-apellidos" name="visitor_apellidos" required maxlength="80"></label>
     </div>
-    <label>Asunto <input name="subject" required></label>
-    {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta="Identificación", nombres_id="manual-nombres", apellidos_id="manual-apellidos") }}
+    <label>Asunto <input name="subject" required maxlength="120"></label>
+    {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta="Identificación", obligatorio=True, nombres_id="manual-nombres", apellidos_id="manual-apellidos") }}
+    <p class="hint">La identificación es obligatoria: escanea el código del documento (QR, PDF417 o MRZ) o, si no tiene código legible, toma una foto de soporte. Con código, la foto es opcional.</p>
     <label>Celular del visitante (WhatsApp)
       <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required placeholder="Ej: 300 123 4567" aria-describedby="guarda-celular-ayuda">
       <span class="campo-ayuda" id="guarda-celular-ayuda">Obligatorio para enviar el pase; debe ser un móvil con WhatsApp.</span>
@@ -109,7 +112,7 @@
     <tbody>
     {% for v in visits %}
     <tr>
-      <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.manual %} <span class="chip manual">manual</span>{% endif %}{% if v.uuid in editados %} <span class="chip editada">editada</span>{% endif %}{% if v.short_code %}<br><small class="mono">{{ v.short_code }}</small>{% endif %}{% if v.visitor_celular %} <small>· {{ v.visitor_celular }}</small>{% endif %}</td>
+      <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.manual %} <span class="chip manual">manual</span>{% endif %}{% if v.uuid in editados %} <span class="chip editada">editada</span>{% endif %}{% if v.short_code %}<br><small class="mono">{{ v.short_code }}</small>{% endif %}{% if v.visitor_celular %} <small>· {{ v.visitor_celular }}</small>{% endif %}{% if v.id_number %}<br><small>{{ etiqueta_tipo(v.id_tipo) }} {{ v.id_number }}</small> {{ chip_metodo_documento(v.id_metodo) }}{% endif %}{% if v.uuid in fotos_documento %}<br><a class="small" href="/api/visits/{{ v.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="Foto de soporte del documento del visitante">Ver foto del documento</a>{% endif %}</td>
       <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
       <td>T{{ v.tower }} · {{ v.apartment }}</td>
       <td><span class="chip status-{{ v.status }}">{{ v.status }}</span></td>
@@ -117,7 +120,7 @@
       <td>{{ v.exit_at|dt }}{% if v.salida_auto %}<br><small class="auto">salida automática</small>{% endif %}</td>
       <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>
       <td>{{ names.get(v.entry_guard_id, "—") }}</td>
-      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">Ver código</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-idtipo="{{ v.id_tipo or 'CC' }}" data-idmetodo="{{ v.id_metodo or '' }}" data-idfirma="{{ v.id_firma or '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr="{{ v.uuid }}">Ver código</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-idtipo="{{ v.id_tipo or 'CC' }}" data-idmetodo="{{ v.id_metodo or '' }}" data-foto-url="{{ ('/api/visits/' ~ v.uuid ~ '/documento-foto') if v.uuid in fotos_documento else '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">Editar</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>

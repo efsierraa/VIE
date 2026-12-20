@@ -48,7 +48,7 @@ def test_qr_manual_lleva_validez_1_hora_en_la_leyenda(client):
     login(client, "guarda1")
     r = client.post(
         "/api/visits/manual",
-        json={"visitor_nombres": "Manual", "visitor_apellidos": "Leyenda", "subject": "x", "visitor_role": "visitante", "tower": "2", "apartment": "201", "visitor_celular": "300 123 4567"},
+        json={ "id_number": "1020304050", "id_tipo": "CC", "id_foto_b64": FOTO,"visitor_nombres": "Manual", "visitor_apellidos": "Leyenda", "subject": "x", "visitor_role": "visitante", "tower": "2", "apartment": "201", "visitor_celular": "300 123 4567"},
     )
     j = r.json()
     assert j["formato_codigo"] == "barras"
@@ -128,7 +128,7 @@ def test_qr_tercero_muere_tras_entrega(client):
     )
     j = r.json()
     pkg = j["package"]
-    client.post(f"/api/packages/{pkg['uuid']}/entregar", json={"cedula": "12345"})
+    client.post(f"/api/packages/{pkg['uuid']}/entregar", json={ "foto_documento_b64": FOTO,"cedula": "12345"})
     r = client.post("/api/packages/scan", json={"code": pkg["short_code"]})
     assert r.status_code == 400
     assert "entregado" in r.json()["detail"]

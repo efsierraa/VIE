@@ -6,6 +6,8 @@ from app.database import SessionLocal
 from app.models import Visit
 from app.utils import utcnow
 
+FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
 
 def _crear_visita(client, nombre="Juan Pérez"):
     r = client.post(
@@ -76,7 +78,7 @@ def test_entrada_manual(client):
     login(client, "guarda1")
     r = client.post(
         "/api/visits/manual",
-        json={
+        json={ "id_number": "1020304050", "id_tipo": "CC", "id_foto_b64": FOTO,
             "visitor_name": "Domiciliario Rápido",
             "subject": "entrega",
             "visitor_role": "domiciliario",

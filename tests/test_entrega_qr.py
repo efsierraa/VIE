@@ -9,6 +9,8 @@ from app.database import SessionLocal
 from app.models import EditLog, Package, User
 from app.security import sign_package
 
+FOTO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
 
 @pytest.fixture(autouse=True)
 def _limpiar_huellas():
@@ -109,7 +111,7 @@ def test_disputa_con_qr_deja_nota_exoneratoria(client):
 def test_tercero_entregado_por_busqueda(client):
     uuid = _paquete_tercero(client)
     login(client, "guarda1")
-    r = client.post(f"/api/packages/{uuid}/entregar", json={"cedula": "123456789"})
+    r = client.post(f"/api/packages/{uuid}/entregar", json={ "foto_documento_b64": FOTO,"cedula": "123456789"})
     assert r.status_code == 200, r.text
     assert r.json()["package"]["metodo_entrega"] == "busqueda"
 
@@ -127,7 +129,7 @@ def test_guarda_con_acceso_al_qr_de_tercero_y_admin_todo(client):
     r = client.get(f"/api/packages/{uuid}/pass")
     assert r.status_code == 200, r.text
     # el tercero reclama con su QR + cédula: el QR solo valida, la entrega es búsqueda
-    r = client.post(f"/api/packages/{uuid}/entregar", json={"cedula": "987654321", "token": sign_package(uuid)})
+    r = client.post(f"/api/packages/{uuid}/entregar", json={ "foto_documento_b64": FOTO,"cedula": "987654321", "token": sign_package(uuid)})
     assert r.status_code == 200, r.text
     assert r.json()["package"]["metodo_entrega"] == "busqueda"
 
@@ -143,7 +145,7 @@ def test_tercero_con_qr_no_exonera_en_disputa(client):
     login(client, "guarda1")
     r = client.post(
         f"/api/packages/{uuid}/entregar",
-        json={"cedula": "987654321", "token": sign_package(uuid)},
+        json={ "foto_documento_b64": FOTO,"cedula": "987654321", "token": sign_package(uuid)},
     )
     assert r.status_code == 200, r.text
     assert r.json()["package"]["metodo_entrega"] == "busqueda"

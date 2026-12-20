@@ -94,7 +94,8 @@
 <h2>Pendientes por entregar</h2>
 <section class="card" id="pendientes">
   <form method="get" action="/guarda/paquetes" class="form inline">
-    <input name="q" value="{{ q }}" placeholder="Buscar por número de guía" autocomplete="off">
+    <label class="solo-lector" for="q-guia">Buscar por número de guía</label>
+    <input id="q-guia" name="q" value="{{ q }}" placeholder="Buscar por número de guía" autocomplete="off">
     <button type="submit">Buscar</button>
     {% if q %}<a class="small" href="/guarda/paquetes">Limpiar</a>{% endif %}
   </form>
@@ -195,8 +196,9 @@
   <p class="hint">Para entregar el código, elige el destino «Código de entrega» en la sección de escaneo y usa el lector USB o la cámara. Si el destinatario no está registrado, búscalo por nombre y confirma con su cédula:</p>
 
   <h3>No registrado (entrega con documento)</h3>
-  <p class="hint">Busca por nombre, compara el nombre con el documento que presenta la persona, recíbelo por su código o digita el número y marca la entrega:</p>
+  <p class="hint">Busca por nombre, compara el nombre con el documento que presenta la persona y recíbelo por su código (QR, PDF417 o MRZ) o, si no tiene código legible, toma una foto de soporte y digita el número. Con código, la foto es opcional.</p>
   <form id="tercero-form" class="form inline">
+    <label class="solo-lector" for="tercero-q">Buscar destinatario no registrado</label>
     <input id="tercero-q" placeholder="Nombre del destinatario" autocomplete="off">
     <button type="submit">Buscar</button>
   </form>
@@ -229,7 +231,7 @@
 
 <h2>Entregados hoy</h2>
 <section class="card" id="entregados-hoy">
-  <p class="hint">Las disputas abiertas, de hoy o de días anteriores, están arriba en «Disputas abiertas». En entregas a no registrados, «Cotejar documento» vuelve a escanear la cédula y compara el código con la evidencia guardada al entregar; no valida la identidad ni consulta a la Registraduría o Migración. Los documentos digitados a mano no tienen firma de código y no se pueden cotejar de nuevo.</p>
+  <p class="hint">Las disputas abiertas, de hoy o de días anteriores, están arriba en «Disputas abiertas». En entregas a no registrados, «Cotejar documento» vuelve a escanear la cédula y compara el código con la evidencia guardada al entregar; no valida la identidad ni consulta a la Registraduría o Migración. Si la entrega tiene foto de soporte, se guarda cifrada 12 meses y solo la pueden revisar guarda y administración; sin código no hay cotejo automático.</p>
   {% if entregados_hoy %}
   <div class="table-wrap tabla-wrap-cartas">
   <table class="tabla-cartas">
