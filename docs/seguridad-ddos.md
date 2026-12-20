@@ -30,10 +30,11 @@ configuran los límites. El código reduce abuso dirigido a la lógica de la app
   cabeceras. En Render el blueprint activa `CF-Connecting-IP` y desactiva los
   proxy headers de uvicorn; no se confía en la primera entrada de
   `X-Forwarded-For`.
-- **`/health` y `/static`.** No consumen el límite global. `/health` debe
-  responder a Render y a monitores de disponibilidad; los estáticos son recursos
-  de una misma pantalla y bloquearlos dejaría la interfaz rota sin proteger las
-  rutas que usan la base. Las rutas dinámicas sí consumen el límite.
+- **`/health`, `/i18n` y `/static`.** No consumen el límite global. `/health`
+  debe responder a Render y a monitores de disponibilidad; `/i18n` sirve el
+  catálogo de textos del idioma activo y `/static` los recursos de una misma
+  pantalla; bloquearlos dejaría la interfaz rota sin proteger las rutas que usan
+  la base. Las rutas dinámicas sí consumen el límite.
 
 ## Dónde se aplican los límites
 
@@ -42,7 +43,7 @@ flowchart TD
   C[Cliente] --> E[Borde Render / Cloudflare]
   E --> U[uvicorn --no-proxy-headers]
   U --> H[Cabeceras de seguridad + X-Request-Id]
-  H --> P{¿Ruta /health o /static?}
+  H --> P{¿Ruta /health, /i18n o /static?}
   P -- sí --> R[Ruta o estático]
   P -- no --> G[Límite global por IP: token bucket]
   G -- sin token --> R429[429 + Retry-After]
@@ -96,7 +97,7 @@ Memoria y limpieza:
   IP seguirían siendo por proceso hasta migrar a un almacén compartido.
 
 La ruta se normaliza (decodifica `%xx`, unifica separadores y resuelve `..`)
-antes de decidir si es `/health` o `/static`; una ruta como
+antes de decidir si es `/health`, `/i18n` o `/static`; una ruta como
 `/static/../login` no queda excluida.
 
 ## IP del cliente detrás de un proxy
@@ -262,15 +263,15 @@ Resultados reales de esa ejecución:
 
 | Escenario | Solicitudes | Estados | p50 (ms) | p95 (ms) | Media (ms) | Tasa 429 | 429 con `Retry-After` |
 |---|---:|---|---:|---:|---:|---:|---:|
-| Base sin limitador | 500 | 200: 500 | 25.50 | 35.62 | 26.75 | 0 | 0 |
-| Global con cupo holgado (1 000 000) | 500 | 200: 500 | 27.18 | 37.90 | 27.58 | 0 | 0 |
-| Global limitado a 50 en 60 s | 500 | 200: 50; 429: 450 | 10.47 | 28.84 | 12.83 | 0.90 | 450 |
+| Base sin limitador | 500 | 200: 500 | 20.27 | 36.68 | 22.12 | 0 | 0 |
+| Global con cupo holgado (1 000 000) | 500 | 200: 500 | 21.29 | 27.49 | 22.44 | 0 | 0 |
+| Global limitado a 50 en 60 s | 500 | 200: 50; 429: 450 | 7.79 | 22.95 | 9.40 | 0.90 | 450 |
 
 Lectura: con cupo holgado el costo medido es del orden del ruido de la prueba
-en proceso (la media pasó de 26.75 a 27.58 ms; ejecuciones sucesivas variaron
-entre ~13 y ~28 ms de media según la carga del equipo); con límite de 50
-pasaron 50 respuestas `200` y las 450 restantes recibieron `429`, todas con
-`Retry-After`. La muestra no mide latencia de red ni la CPU limitada de Render.
+en proceso (la media pasó de 22.12 a 22.44 ms; ejecuciones sucesivas variaron
+según la carga del equipo); con límite de 50 pasaron 50 respuestas `200` y las
+450 restantes recibieron `429`, todas con `Retry-After`. La muestra no mide
+latencia de red ni la CPU limitada de Render.
 
 ## Pruebas automatizadas
 
@@ -286,8 +287,10 @@ pasaron 50 respuestas `200` y las 450 restantes recibieron `429`, todas con
 - Concurrencia del token bucket (25 permitidas de 200 llamadas concurrentes).
 - `413` por `Content-Length` sin leer el cuerpo, por cuerpo troceado (ASGI y app
   real) y que el límite por defecto cubra adjuntos y cargas legítimas.
-- Exclusión de `/health` y `/static`, normalización de rutas y que la app siga
-  funcionando con los limitadores activos.
+- Exclusión de `/health`, `/i18n` y `/static`, normalización de rutas y que la
+  app siga funcionando con los limitadores activos.
+- Mensajes visibles de `429` y `413` traducidos en español e inglés desde
+  `app/i18n/es.json` y `app/i18n/en.json`.
 
 La suite completa se ejecuta con `python -m pytest -q`.
 

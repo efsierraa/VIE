@@ -26,6 +26,11 @@ Para instalar, desarrollar, desplegar, respaldar o auditar seguridad, consulta e
 | **Soporte** | Reportes con capturas o video que se publican como issues de GitHub. | [Soporte](soporte) |
 | **Documentos de identidad** | Cédula de ciudadanía, cédula de extranjería y pasaporte por código o foto. | [Documentos de identidad](documentos-de-identidad) |
 
+## Límites de uso y mensajes frecuentes
+
+- `429` con `Retry-After`: la app recibió demasiadas solicitudes en poco tiempo desde tu conexión o superaste los intentos permitidos en una ruta protegida (por ejemplo, el código 2FA). Espera los segundos que indica `Retry-After` y vuelve a intentar; no sigas enviando solicitudes.
+- `413`: el envío supera el tamaño máximo permitido. Si ocurre al enviar un reporte de soporte, revisa que los adjuntos no superen 25 MB en total.
+
 ## Qué se publica aquí
 
 - **En esta wiki:** flujos de usuario y operación por rol y por módulo, estados, requisitos, mensajes visibles, configuración operativa de alto nivel y reglas de negocio.

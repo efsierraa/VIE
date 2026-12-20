@@ -276,6 +276,8 @@
   "error.base_preparando": "La aplicación está preparando la base de datos. Reintenta en unos segundos.",
   "error.base_lenta": "La base de datos está tardando demasiado. Reintenta en unos segundos.",
   "error.base_no_preparada": "No se pudo preparar la base de datos. Revisa los logs del servicio.",
+  "error.demasiadas_solicitudes": "Demasiadas solicitudes; intenta de nuevo en unos segundos",
+  "error.solicitud_demasiado_grande": "La solicitud supera el tamaño máximo permitido",
   "error.email_invalido": "Correo electrónico no válido",
   "error.celular_invalido": "Número de celular no válido (7 a 15 dígitos)",
   "error.usuario.clave_corta": "La clave debe tener al menos 8 caracteres",

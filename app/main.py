@@ -3,6 +3,7 @@ import html
 import json
 import logging
 import os
+import posixpath
 import re
 import threading
 import time
@@ -1295,7 +1296,7 @@ async def limite_global(request: Request, call_next):
     espera = limitador.consumir_global(request)
     if espera is not None:
         return JSONResponse(
-            {"detail": "Demasiadas solicitudes; intenta de nuevo en unos segundos"},
+            {"detail": i18n.tr(request, "error.demasiadas_solicitudes")},
             status_code=429,
             headers={"Retry-After": str(espera)},
         )

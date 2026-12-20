@@ -26,6 +26,8 @@ The app completes the context: community, role and user, screen, deployed versio
 | Total attachments | 25 MB. |
 | Reports per account | 5 per hour. |
 
+The complete form submission cannot exceed 32 MiB; if it does, the app responds `413` without saving the report.
+
 ## Privacy
 
 - **The issue and its attachments are public.** Do not attach passwords, identity documents, or third-party data; the app cannot detect them and the warning and your review before sending are the barrier.

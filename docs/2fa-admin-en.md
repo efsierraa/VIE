@@ -54,7 +54,7 @@ You have 5 attempts every 5 min. On the 6th you will see `429`. Wait and retry.
 | Code always invalid | Check the phone time (TOTP requires an exact clock). There is a ±30 s tolerance. Try the next code. |
 | I lost the phone and have no backups (community administration) | Ask another admin to press **2FA** on your row in **Accounts** and enter the reason. It is recorded in the log (`2fa_reiniciado`) and in edit control (`/admin/historial`). On your next login, repeat activation. API path: `POST /api/users/{id}/2fa/reset {"motivo": "…"}`. |
 | I lost the phone and have no backups (platform superadministrator) | There is no other admin to reset you: run `seed_platform.py --reset-2fa --usuario <usuario>` on the server and activate the second factor when signing in. |
-| I see `429 Demasiados intentos` | Wait 5 min. There are 5 attempts per window for `/login/2fa`. |
+| I see `429 Too many attempts; wait a few minutes` | Wait 5 min. There are 5 attempts per window for `/login/2fa`. |
 | QR does not load | Use the manual secret. If it persists, check `/static` and CSP. |
 
 ## Disable in tests

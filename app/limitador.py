@@ -20,6 +20,8 @@ from urllib.parse import unquote
 from fastapi import HTTPException, Request
 from starlette.responses import JSONResponse
 
+from app import i18n
+
 
 def _entero_entorno(nombre: str, defecto: int, minimo: int = 0) -> int:
     try:
@@ -248,11 +250,12 @@ def ip_cliente(request: Request) -> str:
 
 
 def ruta_sin_limite(path: str) -> bool:
-    """Rutas que no consumen el límite global: /health y /static."""
+    """Rutas que no consumen el límite global: /health, /i18n y /static."""
     limpio = unquote(path or "").replace("\\", "/")
     normalizado = posixpath.normpath("/" + limpio.lstrip("/"))
     return (
-        normalizado == "/health"
+        normalizado in ("/health", "/i18n")
+        or normalizado.startswith("/i18n/")
         or normalizado == "/static"
         or normalizado.startswith("/static/")
     )
@@ -328,7 +331,7 @@ def verificar_limite(request: Request, nombre: str, max_intentos: int, ventana_s
             espera = max(1, int(ceil(dq[0] + ventana_seg - ahora)))
             raise HTTPException(
                 429,
-                "Demasiados intentos; espera unos minutos",
+                "error.api.demasiados_intentos",
                 headers={"Retry-After": str(espera)},
             )
 
@@ -425,8 +428,12 @@ def _largo_declarado(scope) -> int | None:
 
 
 async def _responder_413(scope, receive, send) -> None:
+    detalle = i18n.traducir(
+        i18n.idioma_de_scope(scope),
+        "error.solicitud_demasiado_grande",
+    )
     respuesta = JSONResponse(
-        {"detail": "La solicitud supera el tamaño máximo permitido"},
+        {"detail": detalle},
         status_code=413,
     )
     await respuesta(scope, receive, send)

@@ -26,6 +26,8 @@ La app completa el contexto: conjunto, rol y usuario, pantalla, versión despleg
 | Total de adjuntos | 25 MB. |
 | Reportes por cuenta | 5 cada hora. |
 
+El envío completo del formulario no puede superar 32 MiB; si se supera, la app responde `413` sin guardar el reporte.
+
 ## Privacidad
 
 - **El issue y sus adjuntos son públicos.** No adjuntes claves, documentos de identidad ni datos de terceros; la app no puede detectarlos y la advertencia y tu revisión antes de enviar son la barrera.

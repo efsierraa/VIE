@@ -70,6 +70,37 @@ def _confiar_proxy(monkeypatch):
     monkeypatch.setattr(limitador, "CONFIAR_PROXY", True)
 
 
+def test_limite_global_mensaje_en_ingles(client, monkeypatch):
+    _activar_global(monkeypatch, maximo=1)
+    client.cookies.set("vie_idioma", "en")
+    try:
+        assert client.get("/acerca").status_code == 200
+        respuesta = client.get("/acerca")
+        assert respuesta.status_code == 429
+        assert respuesta.json()["detail"] == "Too many requests; try again in a few seconds"
+        assert int(respuesta.headers["retry-after"]) >= 1
+    finally:
+        client.cookies.clear()
+
+
+def test_413_mensaje_en_ingles(client, monkeypatch):
+    _activar_global(monkeypatch, maximo=10)
+    monkeypatch.setattr(limitador, "MAX_SOLICITUD_BYTES", 1024)
+    client.cookies.set("vie_idioma", "en")
+    try:
+        respuesta = client.post(
+            "/login",
+            content=b"x" * 2048,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        assert respuesta.status_code == 413
+        assert respuesta.json()["detail"] == "The request exceeds the maximum allowed size"
+        assert respuesta.headers["x-request-id"]
+        assert "default-src 'self'" in respuesta.headers["content-security-policy"]
+    finally:
+        client.cookies.clear()
+
+
 def test_limite_global_responde_429_con_retry_after_y_cabeceras(client, monkeypatch):
     _activar_global(monkeypatch, maximo=3)
     for _ in range(3):
@@ -388,6 +419,7 @@ def test_limite_login_usa_ip_resuelta_y_devuelve_retry_after(monkeypatch):
     monkeypatch.setattr(limitador, "PROXIES_CONFIABLES", ())
     _confiar_proxy(monkeypatch)
     cliente = TestClient(app, client=("10.0.0.5", 1234))
+    cliente.cookies.set("vie_idioma", "en")
     datos = {"conjunto": "test", "username": "admin1", "password": "incorrecta"}
     for indice in range(10):
         r = cliente.post(
@@ -409,6 +441,7 @@ def test_limite_login_usa_ip_resuelta_y_devuelve_retry_after(monkeypatch):
     )
     assert bloqueada.status_code == 429
     assert int(bloqueada.headers["retry-after"]) >= 1
+    assert bloqueada.json()["detail"] == "Too many attempts; wait a few minutes"
     otra_ip = cliente.post(
         "/login",
         data=datos,
@@ -694,6 +727,7 @@ def test_health_y_estaticos_no_consumen_el_limite_global(client, monkeypatch):
     _activar_global(monkeypatch, maximo=1)
     for _ in range(3):
         assert client.get("/health").status_code == 200
+        assert client.get("/i18n/es.js").status_code == 200
         assert client.get("/static/js/piscina.js").status_code == 200
     assert client.get("/acerca").status_code == 200
     assert client.get("/acerca").status_code == 429
@@ -702,10 +736,13 @@ def test_health_y_estaticos_no_consumen_el_limite_global(client, monkeypatch):
 def test_rutas_sin_limite_normalizadas():
     assert limitador.ruta_sin_limite("/health")
     assert limitador.ruta_sin_limite("/health/")
+    assert limitador.ruta_sin_limite("/i18n")
+    assert limitador.ruta_sin_limite("/i18n/es.js")
     assert limitador.ruta_sin_limite("/static/app.js")
     assert limitador.ruta_sin_limite("/%73tatic/app.js")
     assert limitador.ruta_sin_limite("/static/../login") is False
     assert limitador.ruta_sin_limite("/static%2f..%2flogin") is False
+    assert limitador.ruta_sin_limite("/i18n/../login") is False
     assert limitador.ruta_sin_limite("/login") is False
 
 
