@@ -8,7 +8,6 @@ envía a Twilio ni a SMTP. La excepción es de dominio: `main.py` la traduce a
 handler global.
 """
 
-
 import re
 
 from app.paises import PerfilPais, obtener_perfil
