@@ -1605,7 +1605,7 @@
   "export.no_coincide": "no coincide",
   "export.si": "sí",
   "export.no": "no",
-  "acerca.parrafo_idiomas": "La interfaz está disponible en español neutral de Latinoamérica, inglés de Estados Unidos, portugués de Brasil y francés de Canadá. En la cabecera, el selector con banderas y las siglas ES, EN, PT y FR cambia el idioma sin salir de la pantalla actual; la preferencia se recuerda en este navegador y el español es el idioma por defecto.",
+  "acerca.parrafo_idiomas": "La interfaz está disponible en español neutral de Latinoamérica, inglés de Estados Unidos, portugués de Brasil y francés de Canadá. La bandera del español combina las de Colombia y México, los dos mercados hispanohablantes más importantes. En la cabecera, el selector con banderas y las siglas ES, EN, PT y FR cambia el idioma sin salir de la pantalla actual; la preferencia se recuerda en este navegador y el español es el idioma por defecto.",
   "acerca.parrafo_configuracion": "<strong>Configuración por conjunto.</strong> La administración de cada conjunto decide si usa torre y cómo se llaman los campos de torre y apartamento (por ejemplo Bloque y Departamento). La etiqueta cambia la presentación en formularios, tablas, filtros, pases, alertas y exportación; si el conjunto no usa torre, el campo desaparece de formularios, filtros, validaciones e importación CSV, y los residentes se guardan solo con apartamento. Los registros existentes conservan su torre y las vistas la siguen mostrando cuando existe. Los dos campos aceptan valores alfanuméricos como B, A1, PH o 101-A.",
   "ubicacion.etiqueta_vacia": "Las etiquetas no pueden quedar vacías",
   "ubicacion.etiqueta_larga": "Las etiquetas no pueden superar {maximo} caracteres",

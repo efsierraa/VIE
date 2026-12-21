@@ -28,7 +28,7 @@ IDIOMAS = ("es", "en", "pt", "fr")
 IDIOMA_POR_DEFECTO = "es"
 COOKIE_IDIOMA = "vie_idioma"
 BANDERAS_IDIOMA = {
-    "es": "/static/bandera-co.svg",
+    "es": "/static/bandera-es.svg",
     "en": "/static/bandera-us.svg",
     "pt": "/static/bandera-br.svg",
     "fr": "/static/bandera-ca.svg",
