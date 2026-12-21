@@ -66,6 +66,7 @@ from app.paises import (
     perfil_traducido_seguro,
     zona_horaria_de,
     zona_horaria_efectiva,
+    zona_pais_de,
 )
 from app.models import (
     CODIGO_PLATAFORMA,
@@ -1623,11 +1624,7 @@ def admin_page(
     conjunto = user.conjunto
     zona_opciones = opciones_zona_horaria(conjunto.pais if conjunto is not None else None)
     zona_efectiva = zona_horaria_efectiva(conjunto).key
-    perfil_zona_pais = perfil_seguro(conjunto.pais if conjunto is not None else None)
-    try:
-        zona_pais = zona_horaria_de(perfil_zona_pais).key
-    except (ZoneInfoNotFoundError, PaisInvalido, KeyError, ValueError):
-        zona_pais = zona_horaria_efectiva(None).key
+    zona_pais = zona_pais_de(conjunto).key
     zona_pais_nombre = perfil_traducido_seguro(
         conjunto.pais if conjunto is not None else None
     ).nombre

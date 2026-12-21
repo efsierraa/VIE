@@ -435,8 +435,10 @@ def _agregar_zona_horaria_conjunto() -> None:
                 f"ALTER TABLE conjuntos ADD COLUMN {existe}zona_horaria VARCHAR(64)"
             )
     except SQLAlchemyError as exc:
+        if _error_de_conexion(exc):
+            raise
         actuales = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
-        if "zona_horaria" not in actuales:
+        if not _error_columna_existente(exc, "zona_horaria") or "zona_horaria" not in actuales:
             _vie_log.exception(
                 "agregar_zona_horaria_conjunto_fallo tipo=%s detalle=%s",
                 type(exc).__name__,
@@ -445,12 +447,11 @@ def _agregar_zona_horaria_conjunto() -> None:
             raise RuntimeError(
                 "No se pudo agregar la columna zona_horaria a conjuntos"
             ) from exc
-        if not _error_columna_existente(exc, "zona_horaria"):
-            _vie_log.exception(
-                "agregar_zona_horaria_conjunto_carrera_no_duplicada tipo=%s detalle=%s",
-                type(exc).__name__,
-                exc,
-            )
+        _vie_log.warning(
+            "agregar_zona_horaria_conjunto_carrera tipo=%s detalle=%s",
+            type(exc).__name__,
+            exc,
+        )
 
 
 def _agregar_configuracion_ubicacion() -> None:

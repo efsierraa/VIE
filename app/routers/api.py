@@ -87,6 +87,7 @@ from app.paises import (
     validar_zona_horaria,
     zona_horaria_efectiva,
     zona_horaria_de,
+    zona_pais_de,
 )
 from app.models import (
     DIAS_AUTOCONFIRMACION,
@@ -137,7 +138,6 @@ from app.codigos import (
     timestamp_codigo_valido,
 )
 from app.tenancy import exigir_conjunto, objeto_conjunto, usuario_conjunto, validar_codigo
-from app.utils import BOGOTA
 from app.utils import format_duration, patron_like, utcnow
 
 router = APIRouter(prefix="/api")
@@ -2103,13 +2103,7 @@ def actualizar_configuracion_conjunto(
             f"etiqueta de apartamento: '{conjunto.etiqueta_apartamento}' → '{etiqueta_apartamento}'"
         )
     if zona_horaria_actual != zona_horaria_nueva:
-        try:
-            zona_pais = zona_horaria_de(perfil_seguro(conjunto.pais)).key
-        except (ZoneInfoNotFoundError, PaisInvalido, KeyError, ValueError, TypeError):
-            try:
-                zona_pais = zona_horaria_efectiva(None).key
-            except (ZoneInfoNotFoundError, PaisInvalido, KeyError, ValueError, TypeError):
-                zona_pais = BOGOTA.key
+        zona_pais = zona_pais_de(conjunto).key
         anterior = zona_horaria_actual or f"según el país ({zona_pais})"
         nueva = zona_horaria_nueva or f"según el país ({zona_pais})"
         cambios.append(f"zona horaria: {anterior} → {nueva}")

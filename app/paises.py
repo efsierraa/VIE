@@ -905,6 +905,12 @@ def _conjunto_objetivo(obj):
     """Acepta un `Conjunto`, un usuario con `conjunto` o None."""
     if obj is None or isinstance(obj, (str, PerfilPais)):
         return None
+    try:
+        from app.models import Conjunto as _Conjunto
+    except Exception:
+        _Conjunto = ()
+    if _Conjunto and isinstance(obj, _Conjunto):
+        return obj
     if hasattr(obj, "conjunto"):
         return getattr(obj, "conjunto", None)
     if hasattr(obj, "pais") and hasattr(obj, "zona_horaria"):
@@ -942,6 +948,26 @@ def _zona_guardada(obj) -> ZoneInfo | None:
         return None
 
 
+def _zona_por_defecto() -> ZoneInfo:
+    try:
+        return _zoneinfo(PERFILES[PAIS_DEFECTO].zona_horaria)
+    except (ZoneInfoNotFoundError, ValueError, TypeError, KeyError):
+        log.error("zona_horaria_defecto_invalida")
+        return ZoneInfo("UTC")
+
+
+def zona_pais_de(conjunto) -> ZoneInfo:
+    """Zona por defecto del perfil del país del conjunto, con fallback seguro."""
+    obj = _conjunto_objetivo(conjunto)
+    pais = getattr(obj, "pais", None) if obj is not None else None
+    perfil = perfil_seguro(pais if isinstance(pais, str) else None)
+    try:
+        return _zoneinfo(perfil.zona_horaria)
+    except (ZoneInfoNotFoundError, ValueError, TypeError):
+        log.warning("zona_horaria_perfil_invalida perfil=%s", perfil.codigo)
+        return _zona_por_defecto()
+
+
 def zona_horaria_efectiva(conjunto) -> ZoneInfo:
     """Zona horaria operativa del conjunto.
 
@@ -960,11 +986,7 @@ def zona_horaria_efectiva(conjunto) -> ZoneInfo:
         return _zoneinfo(perfil.zona_horaria)
     except (ZoneInfoNotFoundError, ValueError, TypeError):
         log.warning("zona_horaria_perfil_invalida perfil=%s", perfil.codigo)
-        try:
-            return _zoneinfo(PERFILES[PAIS_DEFECTO].zona_horaria)
-        except (ZoneInfoNotFoundError, ValueError, TypeError, KeyError):
-            log.error("zona_horaria_defecto_invalida")
-            return ZoneInfo("UTC")
+        return _zona_por_defecto()
 
 
 def origen_zona_horaria(conjunto) -> str:
