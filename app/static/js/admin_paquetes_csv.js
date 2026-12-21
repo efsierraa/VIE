@@ -352,12 +352,14 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       if (generacion !== generacionCsv) return;
       if (!r.ok || !j.ok) {
         limpiarVistaCsv();
+        inputCsv.value = "";
         mostrarErrorCsv(mensajeErrorCsv(r, j, "js.paquetes_csv.error_archivo"));
         return;
       }
       const d = datosDeRespuesta(j);
       if (!d || !Array.isArray(j.filas)) {
         limpiarVistaCsv();
+        inputCsv.value = "";
         mostrarErrorCsv(texto("js.paquetes_csv.error_respuesta"));
         return;
       }
@@ -388,6 +390,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       if (error && error.name === "AbortError") return;
       if (generacion !== generacionCsv) return;
       limpiarVistaCsv();
+      inputCsv.value = "";
       mostrarErrorCsv(texto("js.paquetes_csv.error_red"));
     } finally {
       if (generacion === generacionCsv) {
@@ -415,11 +418,13 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     if (!archivo) {
       establecerEstadoCsv("");
       limpiarVistaCsv();
+      inputCsv.value = "";
       return;
     }
     if (!coincideArchivoPrevisualizado(archivo)) {
       mostrarErrorCsv(texto("js.paquetes_csv.archivo_cambio"));
       limpiarVistaCsv();
+      inputCsv.value = "";
       return;
     }
     enviando = true;
@@ -479,6 +484,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
         // éxito, error de servidor o fallo de red. Tras un error se revisa de
         // nuevo el archivo antes de reintentar.
         confirmarHabilitado = false;
+        inputCsv.value = "";
         limpiarControlesCsv();
       }
     }

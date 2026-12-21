@@ -1661,7 +1661,7 @@ def descargar_plantilla_paquetes_csv(
         headers={
             "Content-Disposition": 'attachment; filename="plantilla_paquetes_contingencia.csv"',
             "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "no-store",
+            "Cache-Control": "private, no-store",
         },
     )
 
@@ -2008,7 +2008,9 @@ def admin_historial_page(
 
     def _etiqueta_log(l: EditLog) -> str:
         if l.entity_type == "csv":
-            return i18n.t("historial.etiqueta_importacion_csv", referencia=l.entity_uuid)
+            return i18n.t(
+                "historial.etiqueta_importacion_csv", referencia=l.entity_uuid or "—"
+            )
         if l.entity_type == "usuario":
             return i18n.t(
                 "historial.etiqueta_cuenta",
