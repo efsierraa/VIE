@@ -103,6 +103,15 @@ from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
 from app.utils import BOGOTA, format_duration, patron_like, utcnow
 
 
+def _aplicar_zona_efectiva(perfil: PerfilPais, conjunto) -> PerfilPais:
+    """Sustituye la zona del perfil por la zona efectiva del conjunto."""
+    if conjunto is None:
+        return perfil
+    return dataclasses.replace(
+        perfil, zona_horaria=zona_horaria_efectiva(conjunto).key
+    )
+
+
 def _perfil_de_usuario(user) -> PerfilPais:
     """Perfil del conjunto del usuario para plantillas y filtros de fecha.
 
@@ -114,11 +123,7 @@ def _perfil_de_usuario(user) -> PerfilPais:
     """
     conjunto = getattr(user, "conjunto", None) if user is not None else None
     perfil = perfil_traducido_seguro(getattr(conjunto, "pais", None))
-    if conjunto is not None:
-        perfil = dataclasses.replace(
-            perfil, zona_horaria=zona_horaria_efectiva(conjunto).key
-        )
-    return perfil
+    return _aplicar_zona_efectiva(perfil, conjunto)
 
 log = logging.getLogger("vie")
 _aviso_perfil_contexto = False
@@ -269,11 +274,7 @@ def _perfil_de_contexto(context) -> PerfilPais:
         return _perfil_de_usuario(user)
     conjunto = context.get("conjunto")
     if conjunto is not None and hasattr(conjunto, "pais"):
-        perfil_conjunto = perfil_seguro(conjunto.pais)
-        return dataclasses.replace(
-            perfil_conjunto,
-            zona_horaria=zona_horaria_efectiva(conjunto).key,
-        )
+        return _aplicar_zona_efectiva(perfil_seguro(conjunto.pais), conjunto)
     global _aviso_perfil_contexto
     if not _aviso_perfil_contexto:
         _aviso_perfil_contexto = True
@@ -1622,7 +1623,11 @@ def admin_page(
     conjunto = user.conjunto
     zona_opciones = opciones_zona_horaria(conjunto.pais if conjunto is not None else None)
     zona_efectiva = zona_horaria_efectiva(conjunto).key
-    zona_pais = zona_horaria_de(perfil_seguro(conjunto.pais if conjunto is not None else None)).key
+    perfil_zona_pais = perfil_seguro(conjunto.pais if conjunto is not None else None)
+    zona_pais = zona_horaria_de(perfil_zona_pais).key
+    zona_pais_nombre = perfil_traducido_seguro(
+        conjunto.pais if conjunto is not None else None
+    ).nombre
     zona_es_personalizada = origen_zona_horaria(conjunto) == "personalizada"
     zona_seleccionada = ""
     if zona_es_personalizada and conjunto is not None:
@@ -1644,6 +1649,7 @@ def admin_page(
             "zona_horaria_historica": zona_historica,
             "zona_horaria_efectiva": zona_efectiva,
             "zona_horaria_pais": zona_pais,
+            "zona_pais_nombre": zona_pais_nombre,
             "zona_horaria_origen": "personalizada" if zona_es_personalizada else "pais",
             "email_habilitado": bool(
                 conjunto

@@ -948,15 +948,7 @@ def validar_zona_horaria(codigo_pais, valor: str | None) -> str | None:
         if isinstance(codigo_pais, PerfilPais)
         else codigo_pais
     )
-    if not isinstance(codigo, str) or codigo not in PAISES_HABILITADOS:
-        raise ZonaHorariaInvalida(
-            _texto_i18n(
-                "error.zona_horaria.invalida",
-                f"Zona horaria no válida para este país: {texto}",
-                zona=texto,
-            )
-        )
-    zonas = ZONAS_POR_PAIS.get(codigo, ())
+    zonas = ZONAS_POR_PAIS.get(codigo, ()) if isinstance(codigo, str) and codigo in PAISES_HABILITADOS else ()
     if texto not in zonas:
         raise ZonaHorariaInvalida(
             _texto_i18n(
@@ -965,16 +957,6 @@ def validar_zona_horaria(codigo_pais, valor: str | None) -> str | None:
                 zona=texto,
             )
         )
-    try:
-        _zoneinfo(texto)
-    except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise ZonaHorariaInvalida(
-            _texto_i18n(
-                "error.zona_horaria.invalida",
-                f"Zona horaria no válida para este país: {texto}",
-                zona=texto,
-            )
-        ) from exc
     return texto
 
 
@@ -986,7 +968,7 @@ def opciones_zona_horaria(codigo_pais=None) -> list[dict[str, str]]:
         else codigo_pais
     )
     perfil = perfil_seguro(codigo if isinstance(codigo, str) else None)
-    zonas = ZONAS_POR_PAIS.get(perfil.codigo, ZONAS_POR_PAIS[PAIS_DEFECTO])
+    zonas = ZONAS_POR_PAIS.get(perfil.codigo, ())
     return [
         {
             "valor": zona,
