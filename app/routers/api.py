@@ -52,6 +52,7 @@ from app.documentos import (
     normalizar_documento_con_codigo,
     normalizar_numero,
     normalizar_tipo,
+    parse_mrz,
 )
 from app.evidencia_foto import (
     FotoDocumentoInvalida,
@@ -67,6 +68,7 @@ from app.github_issues import (
 )
 from app.integraciones import IntegracionInvalida
 from app.limitador import ip_cliente, ip_socket, registrar_intento, verificar_limite
+from app.paises import PAIS_DEFECTO, PaisInvalido, perfil_seguro, validar_codigo_pais
 from app.models import (
     DIAS_AUTOCONFIRMACION,
     DIAS_FOTO_DOCUMENTO,
@@ -121,6 +123,53 @@ log = logging.getLogger("vie")
 
 # Sin letras ambiguas (I, L, O se confunden con 1, 0)
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+def _pais_de_conjunto(conjunto: Conjunto | None) -> str:
+    """Código de país habilitado del conjunto; histórico inválido → CO."""
+    return perfil_seguro(conjunto.pais if conjunto is not None else None).codigo
+
+
+def _pais_de_conjunto_id(db: Session, conjunto_id: int | None) -> str:
+    """País del conjunto destino para altas que no dependen del actor."""
+    if conjunto_id is None:
+        return PAIS_DEFECTO
+    return _pais_de_conjunto(db.get(Conjunto, conjunto_id))
+
+
+def _pais_de_usuario(user: User | None) -> str:
+    """País del conjunto del usuario para operaciones en su propio conjunto.
+
+    `current_user_or_none` (app/auth.py) carga `User.conjunto` con joinedload
+    en todas las dependencias `require_api`/`require_page`, así que esta
+    lectura no dispara una consulta perezosa. El superadministrador sin
+    conjunto cae a CO. Para altas de plataforma en otro conjunto usa
+    `_pais_de_conjunto` o `_pais_de_conjunto_id`.
+    """
+    if user is None or user.conjunto is None:
+        return PAIS_DEFECTO
+    return _pais_de_conjunto(user.conjunto)
+
+
+def _conservar_si_igual(valor: str | None, original: str | None) -> tuple[bool, str | None]:
+    """Indica si el input coincide con el valor guardado y cuál conservar.
+
+    Se ignoran espacios exteriores para que un frontend que recorta el campo
+    no obligue a revalidar un dato histórico que la persona no cambió. El
+    valor original se conserva tal cual estaba guardado, incluido vacío/None.
+    """
+    if valor == original:
+        return True, original
+    if any(
+        ord(ch) < 32 or ord(ch) == 127
+        for ch in (valor or "") + (original or "")
+    ):
+        return False, None
+    if not original:
+        return (not (valor or "").strip(), original)
+    if valor is not None and valor.strip() == original.strip():
+        return True, original
+    return False, None
 
 
 def _codigo_unico(db: Session, modelo) -> str:
@@ -278,9 +327,11 @@ def fotos_documento_presentes(
 def _documento_de_visita(
     data,
     original_numero: str | None = None,
+    tipo_guardado: str | None = None,
     *,
     foto_info: tuple[bytes, str, str] | None = None,
     evidencia_obligatoria: bool = False,
+    pais: str | None = None,
 ) -> tuple[str | None, str | None, str | None, str | None]:
     """Evidencia de documento: código analizado o foto validada por el servidor.
 
@@ -291,7 +342,11 @@ def _documento_de_visita(
     contenido = data.id_contenido or ""
     if contenido:
         return normalizar_documento_con_codigo(
-            tipo=data.id_tipo, contenido=contenido, numero=data.id_number
+            tipo=data.id_tipo,
+            contenido=contenido,
+            numero=data.id_number,
+            tipo_guardado=tipo_guardado,
+            pais=pais,
         )
     if foto_info is not None:
         return normalizar_documento(
@@ -299,6 +354,8 @@ def _documento_de_visita(
             numero=data.id_number,
             metodo="foto",
             firma=foto_info[2],
+            tipo_guardado=tipo_guardado,
+            pais=pais,
         )
     # Sin contenido ni foto no se acepta firma/método de código del cliente.
     if (data.id_firma or "").strip() or (data.id_metodo or "").strip().lower() in METODOS_EVIDENCIA:
@@ -311,6 +368,8 @@ def _documento_de_visita(
         metodo=data.id_metodo,
         firma=data.id_firma,
         original_numero=original_numero,
+        tipo_guardado=tipo_guardado,
+        pais=pais,
     )
     return tipo, numero, metodo, firma
 
@@ -377,7 +436,13 @@ def _rol_visitante(rol: str | None, rol_otro: str | None) -> tuple[str, str | No
     return valor, detalle
 
 
-def _celular_visitante(celular: str | None, *, obligatorio: bool) -> str | None:
+def _celular_visitante(
+    celular: str | None,
+    *,
+    obligatorio: bool,
+    pais: str | None = None,
+    original: str | None = None,
+) -> str | None:
     """Normaliza el celular del visitante y, en visitas activas, exige un móvil.
 
     `normalizar_celular` conserva fijos e indicativos incompletos para no
@@ -385,12 +450,15 @@ def _celular_visitante(celular: str | None, *, obligatorio: bool) -> str | None:
     puede usar. El formato inválido sigue saliendo como `ContactoInvalido`,
     que el handler global traduce a 400.
     """
-    normalizado = normalizar_celular(celular)
-    if obligatorio and celular_para_whatsapp(normalizado) is None:
-        raise HTTPException(
-            400,
-            "El celular del visitante es obligatorio y debe ser un móvil con WhatsApp",
-        )
+    # Un registro histórico editado sin tocar el celular conserva su valor
+    # guardado, aunque no sea móvil, para permitir editar otros campos; si se
+    # cambia, se valida con el país actual del conjunto.
+    coincide, conservado = _conservar_si_igual(celular, original)
+    if coincide and conservado:
+        return conservado
+    normalizado = normalizar_celular(celular, pais)
+    if obligatorio and celular_para_whatsapp(normalizado, pais) is None:
+        raise HTTPException(400, "error.api.celular_visitante_obligatorio")
     return normalizado
 
 
@@ -423,7 +491,7 @@ def analizar_documento(
 ):
     """Interpreta el código de una cédula: PDF417, MRZ o QR como firma."""
     try:
-        return analizar_codigo(data.tipo, data.contenido)
+        return analizar_codigo(data.tipo, data.contenido, pais=_pais_de_usuario(user))
     except DocumentoInvalido as exc:
         raise HTTPException(400, _detalle_documento(exc))
 
@@ -489,6 +557,10 @@ def _clave_error_usuario(exc: ValueError, username: str | None = None) -> tuple[
     codigo = getattr(exc, "codigo", "")
     if codigo == "username_duplicado" and username:
         return "error.usuario.username_duplicado_detalle", {"username": username.strip().lower()}
+    if codigo == "celular_invalido" and getattr(exc, "clave", None):
+        clave = exc.clave
+        if i18n.clave_existe(clave):
+            return clave, getattr(exc, "parametros", {})
     return MENSAJES_ERROR_USUARIO.get(codigo, "error.usuario.operacion_incompleta"), {}
 
 
@@ -506,25 +578,19 @@ def _mensaje_error_usuario(
 
 
 def _contactos_invitacion(
-    celular: str | None, email: str | None
+    celular: str | None, email: str | None, *, pais: str | None = None
 ) -> tuple[str | None, str | None]:
     """Normaliza el contacto de una cuenta por invitar; exige uno utilizable."""
     try:
-        cel = normalizar_celular(celular)
+        cel = normalizar_celular(celular, pais)
         em = normalizar_email(email)
     except ContactoInvalido as exc:
         raise HTTPException(400, str(exc)) from exc
-    whatsapp = celular_para_whatsapp(cel) if cel else None
+    whatsapp = celular_para_whatsapp(cel, pais) if cel else None
     if cel and whatsapp is None:
-        raise HTTPException(
-            400,
-            "El celular debe ser un móvil con WhatsApp; déjalo vacío y usa un correo",
-        )
+        raise HTTPException(400, "error.api.celular_solo_movil_whatsapp")
     if not whatsapp and not em:
-        raise HTTPException(
-            400,
-            "Indica un correo o un celular con WhatsApp para enviar la invitación",
-        )
+        raise HTTPException(400, "error.api.contacto_invitacion_requerido")
     return cel, em
 
 
@@ -544,6 +610,7 @@ def _crear_usuario(
     creado_por: str = "sistema",
     active: bool = True,
     commit: bool = True,
+    pais: str | None = None,
 ) -> User:
     """Crea un usuario validando todo; levanta UsuarioInvalido con el motivo."""
     username = validar_usuario(username)
@@ -567,10 +634,12 @@ def _crear_usuario(
         raise UsuarioInvalido("residente_ubicacion")
     if db.query(User).filter(User.conjunto_id == conjunto_id, User.username == username).first():
         raise UsuarioInvalido("username_duplicado")
+    if pais is None:
+        pais = _pais_de_conjunto_id(db, conjunto_id)
     try:
-        celular = normalizar_celular(celular)
+        celular = normalizar_celular(celular, pais)
     except ContactoInvalido as exc:
-        raise UsuarioInvalido("celular_invalido") from exc
+        raise UsuarioInvalido("celular_invalido", clave=exc.clave, parametros=exc.parametros) from exc
     try:
         email = normalizar_email(email)
     except ContactoInvalido as exc:
@@ -623,7 +692,8 @@ def create_visit(
             400,
             mensaje_ubicacion_faltante(user, contexto="cuenta"),
         )
-    visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True)
+    pais = _pais_de_usuario(user)
+    visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True, pais=pais)
     try:
         foto_info = _procesar_foto_documento(data.id_foto_b64)
         # El residente normalmente solo conoce el número del visitante, no tiene
@@ -633,6 +703,7 @@ def create_visit(
             data,
             foto_info=foto_info,
             evidencia_obligatoria=False,
+            pais=pais,
         )
     except DocumentoInvalido as exc:
         raise HTTPException(400, _detalle_documento(exc))
@@ -1266,11 +1337,12 @@ def manual_entry(
     if len(subject) > 120 or len(tower or "") > 10 or len(apartment or "") > 10:
         raise HTTPException(400, "Campo demasiado largo")
     visitor_role, visitor_role_otro = _rol_visitante(data.visitor_role, data.visitor_role_otro)
-    visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True)
+    pais = _pais_de_usuario(guard)
+    visitor_celular = _celular_visitante(data.visitor_celular, obligatorio=True, pais=pais)
     try:
         foto_info = _procesar_foto_documento(data.id_foto_b64)
         id_tipo, id_number, id_metodo, id_firma = _documento_de_visita(
-            data, foto_info=foto_info, evidencia_obligatoria=True
+            data, foto_info=foto_info, evidencia_obligatoria=True, pais=pais
         )
     except DocumentoInvalido as exc:
         raise HTTPException(400, _detalle_documento(exc))
@@ -1340,7 +1412,11 @@ async def create_user(
     db: Session = Depends(get_db),
 ):
     """Toda alta individual nace pendiente y recibe una invitación de un solo uso."""
-    celular, email = _contactos_invitacion(data.celular, data.email)
+    conjunto_id = exigir_conjunto(admin)
+    # La validación de contacto y documento usa el país del conjunto destino,
+    # la misma convención que crear_admin en plataforma.
+    pais = _pais_de_conjunto_id(db, conjunto_id)
+    celular, email = _contactos_invitacion(data.celular, data.email, pais=pais)
     try:
         user = _crear_usuario(
             db,
@@ -1349,7 +1425,7 @@ async def create_user(
             username=data.username,
             password=secrets.token_urlsafe(32),
             role=data.role,
-            conjunto_id=exigir_conjunto(admin),
+            conjunto_id=conjunto_id,
             tower=data.tower,
             apartment=data.apartment,
             celular=celular,
@@ -1357,6 +1433,7 @@ async def create_user(
             creado_por=admin.username,
             active=False,
             commit=False,
+            pais=pais,
         )
         try:
             token = invitaciones.nueva_invitacion(db, user)
@@ -1398,19 +1475,29 @@ def actualizar_perfil(
     defecto (`barras`). El resto de sus datos (nombres, torre, apto) solo los
     cambia administración."""
     cambios = []
+    pais = _pais_de_usuario(user)
     if "celular" in data.model_fields_set:
-        try:
-            nuevo = normalizar_celular(data.celular)
-        except ContactoInvalido as exc:
-            raise HTTPException(400, str(exc)) from exc
+        # Si la persona guarda sin cambiar el número, un valor histórico se
+        # conserva sin revalidarlo; si lo cambia, se valida con el país actual.
+        coincide, conservado = _conservar_si_igual(data.celular, user.celular)
+        nuevo = conservado if coincide else None
+        if not coincide:
+            try:
+                nuevo = normalizar_celular(data.celular, pais)
+            except ContactoInvalido as exc:
+                raise HTTPException(400, str(exc)) from exc
         if (user.celular or "") != (nuevo or ""):
             cambios.append(f"celular: '{user.celular or ''}' → '{nuevo or ''}'")
         user.celular = nuevo
     if "email" in data.model_fields_set:
-        try:
-            nuevo_email = normalizar_email(data.email)
-        except ContactoInvalido as exc:
-            raise HTTPException(400, str(exc)) from exc
+        coincide_email, conservado_email = _conservar_si_igual(data.email, user.email)
+        if coincide_email:
+            nuevo_email = conservado_email
+        else:
+            try:
+                nuevo_email = normalizar_email(data.email)
+            except ContactoInvalido as exc:
+                raise HTTPException(400, str(exc)) from exc
         if (user.email or "") != (nuevo_email or ""):
             cambios.append(f"email: '{user.email or ''}' → '{nuevo_email or ''}'")
         user.email = nuevo_email
@@ -1476,11 +1563,31 @@ def editar_cuenta(
             400,
             mensaje_ubicacion_faltante(admin, contexto="residente"),
         )
-    try:
-        celular = normalizar_celular(data.celular)
-        email = normalizar_email(data.email)
-    except ContactoInvalido as exc:
-        raise HTTPException(400, str(exc)) from exc
+    pais = _pais_de_conjunto_id(db, user.conjunto_id)
+    # PATCH: si `celular` no viene en el cuerpo se conserva; si viene (aunque
+    # sea null o vacío) se valida/borra. Un valor histórico solo se conserva
+    # cuando el input coincide exactamente con el guardado.
+    if "celular" in data.model_fields_set:
+        coincide, conservado = _conservar_si_igual(data.celular, user.celular)
+        celular = conservado
+        if not coincide:
+            try:
+                celular = normalizar_celular(data.celular, pais)
+            except ContactoInvalido as exc:
+                raise HTTPException(400, str(exc)) from exc
+    else:
+        celular = user.celular
+    if "email" in data.model_fields_set:
+        coincide_email, conservado_email = _conservar_si_igual(data.email, user.email)
+        if coincide_email:
+            email = conservado_email
+        else:
+            try:
+                email = normalizar_email(data.email)
+            except ContactoInvalido as exc:
+                raise HTTPException(400, str(exc)) from exc
+    else:
+        email = user.email
 
     cambios = []
     pares = (
@@ -1535,6 +1642,8 @@ async def import_users_csv(
         )
     con_celular = len(encabezado) >= 8
     con_email = len(encabezado) == 9
+    conjunto_id = exigir_conjunto(admin)
+    pais = _pais_de_conjunto_id(db, conjunto_id)
 
     creados, errores = 0, []
     for num, fila in enumerate(filas[1:], start=2):
@@ -1554,12 +1663,13 @@ async def import_users_csv(
                 username=username,
                 password=clave,
                 role=rol,
-                conjunto_id=exigir_conjunto(admin),
+                conjunto_id=conjunto_id,
                 tower=torre,
                 apartment=apto,
                 celular=celular,
                 email=email,
                 creado_por=f"{admin.username} (csv)",
+                pais=pais,
             )
             creados += 1
         except ValueError as exc:
@@ -2681,22 +2791,25 @@ def _puede_editar(registrado_por: int | None, momento, user: User) -> bool:
     return utcnow() - momento <= timedelta(minutes=MINUTOS_GRACIA_EDICION)
 
 
-def _celular_whatsapp_paquete(celular: str | None) -> str:
+def _celular_whatsapp_paquete(
+    celular: str | None, *, pais: str | None = None, original: str | None = None
+) -> str:
     """Celular del destinatario de un tercero, listo para enviarle el QR.
 
     A diferencia del perfil, aquí el número no es opcional: sin un móvil que
     reciba WhatsApp no hay a quién avisarle. Vacío, fijo o formato inválido son
-    400. La columna sigue siendo nullable para los paquetes históricos.
+    400. La columna sigue siendo nullable para los paquetes históricos; un
+    valor guardado que no se modifica se conserva sin revalidarlo.
     """
+    coincide, conservado = _conservar_si_igual(celular, original)
+    if coincide and conservado:
+        return conservado
     try:
-        normalizado = normalizar_celular(celular)
+        normalizado = normalizar_celular(celular, pais)
     except ContactoInvalido:
         normalizado = None
-    if not normalizado or not celular_para_whatsapp(normalizado):
-        raise HTTPException(
-            400,
-            "El celular del destinatario es obligatorio y debe ser un móvil con WhatsApp",
-        )
+    if not normalizado or not celular_para_whatsapp(normalizado, pais):
+        raise HTTPException(400, "error.api.celular_destinatario_obligatorio")
     return normalizado
 
 
@@ -2746,6 +2859,7 @@ def editar_visita(
     conservar_foto = True
     tipo_previo = (visit.id_tipo or "CC").strip().upper()
     metodo_previo = (visit.id_metodo or "").strip().lower()
+    pais = _pais_de_conjunto_id(db, visit.conjunto_id)
     try:
         foto_info = _procesar_foto_documento(data.id_foto_b64)
         datos_id = any(
@@ -2801,8 +2915,10 @@ def editar_visita(
                 id_tipo, id_number, id_metodo, id_firma = _documento_de_visita(
                     data,
                     original_numero=visit.id_number if mismo_documento else None,
+                    tipo_guardado=visit.id_tipo if mismo_documento else None,
                     foto_info=foto_info,
                     evidencia_obligatoria=True,
+                    pais=pais,
                 )
                 # Un código nuevo del mismo documento conserva la foto opcional;
                 # si el documento cambia sin foto nueva, la foto anterior se borra.
@@ -2814,7 +2930,10 @@ def editar_visita(
     except DocumentoInvalido as exc:
         raise HTTPException(400, _detalle_documento(exc)) from exc
     celular = _celular_visitante(
-        data.visitor_celular, obligatorio=visit.status in ("pendiente", "dentro")
+        data.visitor_celular,
+        obligatorio=visit.status in ("pendiente", "dentro"),
+        pais=pais,
+        original=visit.visitor_celular,
     )
 
     cambios = []
@@ -2887,7 +3006,11 @@ def editar_paquete(
             raise HTTPException(403, "Solo quien registró el paquete puede editarlo (o administración)")
         raise HTTPException(400, "Pasó el periodo de gracia de 1 hora; pide a administración que lo edite")
 
-    celular = _celular_whatsapp_paquete(data.celular)
+    celular = _celular_whatsapp_paquete(
+        data.celular,
+        pais=_pais_de_conjunto_id(db, pkg.conjunto_id),
+        original=pkg.tercero_celular,
+    )
     completo, nombres, apellidos = resolver_nombre(data.nombres, data.apellidos)
     cfg = configuracion_ubicacion(user)
     if cfg["usa_torre"]:
@@ -2958,7 +3081,10 @@ def registrar_paquete_tercero(
     description = (data.description or "").strip() or None
     if description and len(description) > 200:
         raise HTTPException(400, "La descripción es demasiado larga")
-    celular = _celular_whatsapp_paquete(data.celular)
+    conjunto_id = exigir_conjunto(guard)
+    celular = _celular_whatsapp_paquete(
+        data.celular, pais=_pais_de_conjunto_id(db, conjunto_id)
+    )
     try:
         numero_guia = normalizar_guia(data.numero_guia)
         foto, mime = decodificar_foto(data.photo_b64)
@@ -2966,7 +3092,7 @@ def registrar_paquete_tercero(
         raise HTTPException(400, getattr(e, "clave", str(e)))
 
     pkg = Package(
-        conjunto_id=exigir_conjunto(guard),
+        conjunto_id=conjunto_id,
         uuid=str(uuid4()),
         short_code=_codigo_unico(db, Package),
         resident_id=guard.id,  # placeholder hasta que administración asigne un residente
@@ -3194,6 +3320,7 @@ def entregar_paquete(
     if pkg.tercero:
         # El documento de quien reclama queda como evidencia; se coteja el nombre con la etiqueta.
         contenido_doc = (data.contenido_documento if data else None) or ""
+        pais = _pais_de_conjunto_id(db, pkg.conjunto_id)
         try:
             foto_doc = _procesar_foto_documento(
                 data.foto_documento_b64 if data else None
@@ -3203,6 +3330,7 @@ def entregar_paquete(
                     tipo=data.tipo_documento if data else None,
                     contenido=contenido_doc,
                     numero=data.cedula if data else None,
+                    pais=pais,
                 )
             elif foto_doc is not None:
                 tipo_doc, numero_doc, metodo_doc, firma_doc = normalizar_documento(
@@ -3210,11 +3338,12 @@ def entregar_paquete(
                     numero=data.cedula if data else None,
                     metodo="foto",
                     firma=foto_doc[2],
+                    pais=pais,
                 )
             else:
                 if data is not None:
                     try:
-                        tipo_valido = normalizar_tipo(data.tipo_documento)
+                        tipo_valido = normalizar_tipo(data.tipo_documento, pais=pais)
                         normalizar_numero(tipo_valido, data.cedula)
                     except DocumentoInvalido as exc:
                         raise HTTPException(400, _detalle_documento(exc)) from exc
@@ -3301,7 +3430,12 @@ def verificar_documento_paquete(
             "mensaje": mensaje,
         }
     try:
-        resultado = analizar_codigo(data.tipo or pkg.tipo_doc_tercero or "CC", data.contenido)
+        resultado = analizar_codigo(
+            data.tipo or pkg.tipo_doc_tercero or "CC",
+            data.contenido,
+            pais=_pais_de_conjunto_id(db, pkg.conjunto_id),
+            tipo_guardado=pkg.tipo_doc_tercero,
+        )
     except DocumentoInvalido as exc:
         raise HTTPException(400, _detalle_documento(exc))
     tipo_esperado = (pkg.tipo_doc_tercero or "CC").upper()
@@ -3315,6 +3449,20 @@ def verificar_documento_paquete(
         # firma canónica (PR #206), solo con el mismo método y texto exacto.
         firma_legada = firmas_coinciden(pkg.firma_doc_tercero, firma_codigo(data.contenido))
         firma_ok = firma_legada
+    if not firma_ok and formato_ok and formato == "mrz":
+        mrz_legado = parse_mrz(data.contenido)
+        formato_legado = mrz_legado.get("mrz_formato") if mrz_legado else None
+        numero_legado = mrz_legado.get("numero") if mrz_legado else None
+        if (
+            formato_legado
+            and numero_legado
+            and firmas_coinciden(
+                pkg.firma_doc_tercero,
+                firma_codigo(f"mrz\n{formato_legado}\n{numero_legado}"),
+            )
+        ):
+            firma_ok = True
+            firma_legada = True
     numero = resultado.get("numero")
     numero_presentado = numero
     numero_ok = None
@@ -3669,12 +3817,14 @@ class ConjuntoIn(BaseModel):
     organization_id: int
     nombre: str
     codigo: str
+    pais: str | None = None  # ISO 3166-1 alfa-2; omitido = CO por compatibilidad
 
 
 class ConjuntoPatchIn(BaseModel):
     nombre: str | None = None
     codigo: str | None = None
     activo: bool | None = None
+    pais: str | None = None
 
 
 class AdminIn(BaseModel):
@@ -3794,6 +3944,12 @@ def crear_conjunto(
         codigo = validar_codigo(data.codigo)
     except ValueError as e:
         raise HTTPException(400, str(e))
+    try:
+        # En el alta, omitir pais mantiene compatibilidad; un vacío explícito
+        # se valida igual que en la edición.
+        pais = PAIS_DEFECTO if data.pais is None else validar_codigo_pais(data.pais)
+    except PaisInvalido as e:
+        raise HTTPException(400, str(e))
     if (
         db.query(Conjunto)
         .filter(Conjunto.organization_id == org.id, func.lower(Conjunto.name) == nombre.lower())
@@ -3802,7 +3958,7 @@ def crear_conjunto(
         raise HTTPException(400, "Ese conjunto ya existe en la organización")
     if db.query(Conjunto).filter(func.lower(Conjunto.code) == codigo).first():
         raise HTTPException(400, "Ese código ya está en uso")
-    conjunto = Conjunto(organization_id=org.id, name=nombre, code=codigo, active=True)
+    conjunto = Conjunto(organization_id=org.id, name=nombre, code=codigo, pais=pais, active=True)
     db.add(conjunto)
     try:
         db.flush()
@@ -3811,7 +3967,7 @@ def crear_conjunto(
             "conjunto",
             str(conjunto.id),
             admin,
-            [f"conjunto creado: {nombre} ({codigo})"],
+            [f"conjunto creado: {nombre} ({codigo}, {pais})"],
             conjunto_id=conjunto.id,
         )
         db.commit()
@@ -3820,13 +3976,21 @@ def crear_conjunto(
         db.rollback()
         raise HTTPException(400, "Ese nombre o código de conjunto ya está en uso")
     db.refresh(conjunto)
-    log.info("plataforma_conjunto_creado id=%s nombre=%s codigo=%s por=%s", conjunto.id, nombre, codigo, admin.username)
+    log.info(
+        "plataforma_conjunto_creado id=%s nombre=%s codigo=%s pais=%s por=%s",
+        conjunto.id,
+        nombre,
+        codigo,
+        pais,
+        admin.username,
+    )
     return {
         "ok": True,
         "conjunto": {
             "id": conjunto.id,
             "name": conjunto.name,
             "code": conjunto.code,
+            "pais": conjunto.pais,
             "active": conjunto.active,
         },
     }
@@ -3840,8 +4004,8 @@ def editar_conjunto(
     db: Session = Depends(get_db),
 ):
     conjunto = _conjunto_o_404(db, conjunto_id)
-    if data.nombre is None and data.codigo is None and data.activo is None:
-        raise HTTPException(400, "Indica al menos un campo: nombre, código o estado")
+    if data.nombre is None and data.codigo is None and data.activo is None and data.pais is None:
+        raise HTTPException(400, "error.api.campos_conjunto_requeridos")
     cambios = []
     if data.nombre is not None:
         nombre = _texto(data.nombre, i18n.t("error.api.nombre_conjunto"), 2, 120)
@@ -3872,6 +4036,14 @@ def editar_conjunto(
     if data.activo is not None and data.activo != conjunto.active:
         cambios.append(f"activo: {conjunto.active} → {data.activo}")
         conjunto.active = data.activo
+    if data.pais is not None:
+        try:
+            pais = validar_codigo_pais(data.pais)
+        except PaisInvalido as e:
+            raise HTTPException(400, str(e))
+        if pais != conjunto.pais:
+            cambios.append(f"país: '{conjunto.pais}' → '{pais}'")
+            conjunto.pais = pais
     if not cambios:
         return {
             "ok": True,
@@ -3879,6 +4051,7 @@ def editar_conjunto(
                 "id": conjunto.id,
                 "name": conjunto.name,
                 "code": conjunto.code,
+                "pais": conjunto.pais,
                 "active": conjunto.active,
             },
         }
@@ -3889,11 +4062,12 @@ def editar_conjunto(
         db.rollback()
         raise HTTPException(400, "Ese nombre o código de conjunto ya está en uso")
     log.info(
-        "plataforma_conjunto_editado id=%s por=%s campos=%s activo=%s",
+        "plataforma_conjunto_editado id=%s por=%s campos=%s activo=%s pais=%s",
         conjunto.id,
         admin.username,
         len(cambios),
         conjunto.active,
+        conjunto.pais,
     )
     return {
         "ok": True,
@@ -3901,6 +4075,7 @@ def editar_conjunto(
             "id": conjunto.id,
             "name": conjunto.name,
             "code": conjunto.code,
+            "pais": conjunto.pais,
             "active": conjunto.active,
         },
     }
@@ -3916,10 +4091,12 @@ async def crear_admin(
 ):
     conjunto = _conjunto_o_404(db, conjunto_id)
     if not conjunto.active:
-        raise HTTPException(400, "El conjunto está inactivo: actívalo antes de crear administradores")
+        raise HTTPException(400, "error.api.conjunto_inactivo_admin")
     nombres = _texto(data.nombres, i18n.t("error.api.nombres_persona"), 2, 120)
     apellidos = _texto(data.apellidos, i18n.t("error.api.apellidos_persona"), 2, 120)
-    celular, email = _contactos_invitacion(data.celular, data.email)
+    celular, email = _contactos_invitacion(
+        data.celular, data.email, pais=_pais_de_conjunto(conjunto)
+    )
     try:
         username = validar_usuario(data.username)
     except ValueError as error:

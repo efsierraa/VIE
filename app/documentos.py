@@ -31,13 +31,13 @@ import re
 import unicodedata
 
 from app import i18n
+from app.paises import REGISTRO_DOCUMENTOS, PerfilPais, obtener_perfil
 from app.security import SECRET
 
-TIPOS_DOCUMENTO = {
-    "CC": "Cédula de ciudadanía",
-    "CE": "Cédula de extranjería",
-    "PAS": "Pasaporte",
-}
+# Registro global de códigos conocidos (incluye tipos históricos). Las
+# etiquetas no dependen del país actual del conjunto: un registro guardado con
+# un tipo que el país ya no ofrece se sigue mostrando con su nombre.
+TIPOS_DOCUMENTO = {codigo: tipo.nombre for codigo, tipo in REGISTRO_DOCUMENTOS.items()}
 METODOS_DOCUMENTO = ("manual", "pdf417", "qr", "mrz", "foto")
 METODOS_CODIGO = frozenset({"pdf417", "qr", "mrz"})
 METODOS_EVIDENCIA = METODOS_CODIGO | {"foto"}
@@ -46,11 +46,6 @@ LARGO_MAXIMO_NUMERO = 30
 LARGO_MAXIMO_CONTENIDO = 4096
 
 FIRMA_RE = re.compile(r"^[0-9a-f]{64}$")
-# Cédula de ciudadanía: 3 a 10 dígitos (los números históricos cortos se
-# conservan). Cédula de extranjería y pasaporte: alfanuméricos en mayúsculas.
-NUMERO_CC_RE = re.compile(r"^\d{3,10}$")
-NUMERO_CE_RE = re.compile(r"^[A-Z0-9]{3,15}$")
-NUMERO_PAS_RE = re.compile(r"^[A-Z0-9]{4,20}$")
 
 
 class DocumentoInvalido(ValueError):
@@ -62,11 +57,34 @@ class DocumentoInvalido(ValueError):
         super().__init__(i18n.t(clave, **parametros) if i18n.clave_existe(clave) else clave)
 
 
-def normalizar_tipo(valor: str | None) -> str:
+def normalizar_tipo(
+    valor: str | None,
+    *,
+    pais: str | PerfilPais | None = None,
+    tipo_guardado: str | None = None,
+) -> str:
+    """Normaliza el tipo y lo valida contra el perfil del país.
+
+    `tipo_guardado` es el tipo ya persistido del registro y permite conservarlo
+    cuando el país dejó de ofrecerlo; nunca debe venir del payload del cliente.
+    """
+    perfil = obtener_perfil(pais)
     tipo = (valor or "").strip().upper()
     if not tipo:
-        return TIPO_DEFECTO
-    if tipo not in TIPOS_DOCUMENTO:
+        defecto = perfil.tipo_documento_defecto
+        if defecto not in perfil.tipos_documento or defecto not in REGISTRO_DOCUMENTOS:
+            raise DocumentoInvalido("error.doc.tipo_invalido")
+        return defecto
+    if tipo not in REGISTRO_DOCUMENTOS:
+        raise DocumentoInvalido("error.doc.tipo_invalido")
+    # Un registro histórico conserva su tipo aunque el país actual ya no lo
+    # ofrezca; un tipo nuevo debe estar habilitado en el perfil.
+    # `tipo_guardado` solo debe venir de un registro persistido, nunca del
+    # payload nuevo del cliente.
+    original = (tipo_guardado or "").strip().upper()
+    if tipo not in perfil.tipos_documento and (
+        not original or original not in REGISTRO_DOCUMENTOS or tipo != original
+    ):
         raise DocumentoInvalido("error.doc.tipo_invalido")
     return tipo
 
@@ -103,9 +121,24 @@ def etiqueta_metodo(metodo: str | None) -> str:
     return (metodo or "").strip()
 
 
-def normalizar_numero(tipo: str, numero: str | None, *, original: str | None = None) -> str | None:
+def _nombre_tipo_i18n(codigo: str) -> str:
+    """Nombre traducido del tipo, con el registro global como respaldo."""
+    clave = f"doc.tipo.{codigo}"
+    if i18n.clave_existe(clave):
+        return i18n.t(clave)
+    info = REGISTRO_DOCUMENTOS.get(codigo)
+    return info.nombre if info is not None else codigo
+
+
+def normalizar_numero(
+    tipo: str,
+    numero: str | None,
+    *,
+    original: str | None = None,
+) -> str | None:
     """Valida y compacta el número según el tipo de documento.
 
+    La regla del número pertenece al tipo (registro global), no al país actual.
     `original` permite conservar un valor histórico que ya estaba guardado
     aunque no siga el formato actual: editar otro campo no debe romperlo.
     """
@@ -114,20 +147,22 @@ def normalizar_numero(tipo: str, numero: str | None, *, original: str | None = N
         return None
     if len(valor) > LARGO_MAXIMO_NUMERO:
         raise DocumentoInvalido("error.doc.numero_largo")
+    info = REGISTRO_DOCUMENTOS.get((tipo or "").strip().upper())
+    if info is None:
+        raise DocumentoInvalido("error.doc.tipo_invalido")
     if original is not None and valor == (original or "").strip():
         return valor
     compacto = re.sub(r"[\s.]+", "", valor)
-    if tipo == "CC":
-        if not NUMERO_CC_RE.fullmatch(compacto):
-            raise DocumentoInvalido("error.doc.cc_formato")
-        return compacto
-    compacto = compacto.upper()
-    if tipo == "CE":
-        if not NUMERO_CE_RE.fullmatch(compacto):
-            raise DocumentoInvalido("error.doc.ce_formato")
-        return compacto
-    if not NUMERO_PAS_RE.fullmatch(compacto):
-        raise DocumentoInvalido("error.doc.pas_formato")
+    if info.mayusculas:
+        compacto = compacto.upper()
+    if not info.patron.fullmatch(compacto):
+        clave = f"error.doc.{info.codigo.lower()}_formato"
+        if i18n.clave_existe(clave):
+            raise DocumentoInvalido(clave)
+        raise DocumentoInvalido(
+            "error.doc.numero_formato",
+            tipo=_nombre_tipo_i18n(info.codigo),
+        )
     return compacto
 
 
@@ -169,10 +204,11 @@ def normalizar_metodo(
         return metodo
     if not firma:
         raise DocumentoInvalido("error.doc.falta_firma")
-    if metodo == "pdf417" and tipo != "CC":
-        raise DocumentoInvalido("error.doc.pdf417_solo_cc")
-    if metodo == "qr" and tipo == "PAS":
-        raise DocumentoInvalido("error.doc.pas_solo_qr")
+    info = REGISTRO_DOCUMENTOS.get((tipo or "").strip().upper())
+    if info is None:
+        raise DocumentoInvalido("error.doc.tipo_invalido")
+    if metodo in METODOS_CODIGO and metodo not in info.metodos_codigo:
+        raise DocumentoInvalido("error.doc.metodo_no_aplica")
     return metodo
 
 
@@ -181,6 +217,8 @@ def normalizar_documento_con_codigo(
     tipo: str | None,
     contenido: str | None,
     numero: str | None = None,
+    tipo_guardado: str | None = None,
+    pais: str | PerfilPais | None = None,
 ) -> tuple[str | None, str | None, str | None, str | None]:
     """Analiza el código en el servidor y devuelve la evidencia normalizada.
 
@@ -190,7 +228,7 @@ def normalizar_documento_con_codigo(
     """
     if not (contenido or "").strip("\x00 \t\r\n"):
         raise DocumentoInvalido("error.doc.contenido_requerido")
-    resultado = analizar_codigo(tipo, contenido)
+    resultado = analizar_codigo(tipo, contenido, pais=pais, tipo_guardado=tipo_guardado)
     tipo_codigo = resultado["tipo"]
     numero_codigo = resultado.get("numero")
     escrito = (numero or "").strip()
@@ -212,6 +250,8 @@ def normalizar_documento_con_codigo(
         numero=numero_final,
         metodo=resultado["formato"],
         firma=resultado["firma"],
+        tipo_guardado=tipo_guardado,
+        pais=pais,
     )
 
 
@@ -222,16 +262,20 @@ def normalizar_documento(
     metodo: str | None = None,
     firma: str | None = None,
     original_numero: str | None = None,
+    tipo_guardado: str | None = None,
+    pais: str | PerfilPais | None = None,
 ) -> tuple[str | None, str | None, str | None, str | None]:
     """Devuelve (tipo, número, método, firma) listos para la base.
 
     Sin número ni firma no hay documento: todo queda en None. Con número, el
     tipo por defecto es cédula de ciudadanía.
     """
-    tipo_norm = normalizar_tipo(tipo)
+    tipo_norm = normalizar_tipo(tipo, pais=pais, tipo_guardado=tipo_guardado)
     numero_norm = normalizar_numero(tipo_norm, numero, original=original_numero)
     firma_norm = normalizar_firma(firma)
-    metodo_norm = normalizar_metodo(metodo, tipo=tipo_norm, numero=numero_norm, firma=firma_norm)
+    metodo_norm = normalizar_metodo(
+        metodo, tipo=tipo_norm, numero=numero_norm, firma=firma_norm
+    )
     if numero_norm is None:
         return None, None, None, None
     return tipo_norm, numero_norm, metodo_norm, firma_norm
@@ -404,7 +448,7 @@ def _pdf417_sin_nulos(data: bytes) -> dict | None:
         return None
     crudo = digitos[-10:].decode("ascii")
     numero = crudo.lstrip("0") or crudo
-    if not NUMERO_CC_RE.fullmatch(numero):
+    if not REGISTRO_DOCUMENTOS["CC"].patron.fullmatch(numero):
         return None
     return {
         "formato": "pdf417",
@@ -615,7 +659,13 @@ def _parece_mrz(texto: str) -> bool:
     return len(compacto) >= 60 and bool(re.match(r"^(?:ID|I<|IC|AC|P<)[A-Z]{3}", compacto))
 
 
-def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
+def analizar_codigo(
+    tipo_valor: str | None,
+    contenido: str | None,
+    *,
+    tipo_guardado: str | None = None,
+    pais: str | PerfilPais | None = None,
+) -> dict:
     """Interpreta el contenido leído de un código de documento.
 
     Responde con formato, número (si el código lo trae en claro), nombres,
@@ -623,18 +673,31 @@ def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
     de extranjería se acepta como firma sin número: la persona termina de
     escribir el número.
     """
-    tipo = normalizar_tipo(tipo_valor)
+    perfil = obtener_perfil(pais)
     raw = "" if contenido is None else str(contenido)
     if not raw.strip("\x00 \t\r\n"):
         raise DocumentoInvalido("error.doc.codigo_vacio")
     if len(raw) > LARGO_MAXIMO_CONTENIDO:
         raise DocumentoInvalido("error.doc.codigo_largo")
+    tipo_explicito = None
+    if (tipo_valor or "").strip():
+        tipo_explicito = normalizar_tipo(
+            tipo_valor, pais=perfil, tipo_guardado=tipo_guardado
+        )
     pdf = parse_pdf417(raw)
     if pdf:
         # Firma canónica: el número del documento, no el contenido crudo (los
         # lectores USB pueden omitir NUL y cambiar el texto sin cambiar la
         # identidad leída). Permite volver a verificar el mismo documento.
         firma = firma_codigo(f"pdf417\n{pdf['numero']}")
+        tipo_guardado_norm = (tipo_guardado or "").strip().upper()
+        if "CC" not in perfil.tipos_documento and tipo_guardado_norm != "CC":
+            raise DocumentoInvalido(
+                "error.doc.tipo_no_habilitado",
+                tipo=_nombre_tipo_i18n("CC"),
+            )
+        # El PDF417 identifica el documento como CC y ese tipo derivado
+        # prevalece; el tipo explícito ya se validó contra el perfil arriba.
         return {
             "ok": True,
             "tipo": "CC",
@@ -652,8 +715,27 @@ def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
 
     mrz = parse_mrz(raw)
     if mrz:
-        tipo_final = "PAS" if mrz["mrz_formato"] == "TD3" else tipo
-        firma = firma_codigo(f"mrz\n{mrz['mrz_formato']}\n{mrz['numero']}")
+        if mrz["mrz_formato"] == "TD3":
+            tipo_final = "PAS"
+            tipo_guardado_norm = (tipo_guardado or "").strip().upper()
+            if tipo_final not in perfil.tipos_documento and tipo_guardado_norm != "PAS":
+                raise DocumentoInvalido(
+                    "error.doc.tipo_no_habilitado",
+                    tipo=_nombre_tipo_i18n("PAS"),
+                )
+        else:
+            # MRZ TD1/TD2: el tipo lo elige la persona; sin tipo explícito se
+            # reutiliza el tipo guardado para verificar evidencia histórica.
+            if tipo_explicito is None:
+                guardado = (tipo_guardado or "").strip().upper()
+                if not guardado:
+                    raise DocumentoInvalido("error.doc.tipo_requerido_mrz")
+                tipo_final = normalizar_tipo(
+                    guardado, pais=perfil, tipo_guardado=guardado
+                )
+            else:
+                tipo_final = tipo_explicito
+        firma = firma_codigo(f"mrz\n{tipo_final}\n{mrz['mrz_formato']}\n{mrz['numero']}")
         return {
             "ok": True,
             "tipo": tipo_final,
@@ -669,6 +751,15 @@ def analizar_codigo(tipo_valor: str | None, contenido: str | None) -> dict:
     if _parece_mrz(raw):
         raise DocumentoInvalido("error.doc.mrz_invalida")
 
+    # QR opaco: el contenido no determina el tipo; usa el elegido o el defecto.
+    tipo = tipo_explicito or perfil.tipo_documento_defecto
+    tipo_guardado_norm = (tipo_guardado or "").strip().upper()
+    if tipo not in REGISTRO_DOCUMENTOS:
+        raise DocumentoInvalido("error.doc.tipo_invalido")
+    if tipo not in perfil.tipos_documento and not (
+        tipo_guardado_norm in REGISTRO_DOCUMENTOS and tipo == tipo_guardado_norm
+    ):
+        raise DocumentoInvalido("error.doc.tipo_no_habilitado", tipo=_nombre_tipo_i18n(tipo))
     if tipo == "PAS":
         raise DocumentoInvalido("error.doc.pas_sin_codigo")
     if len(raw) < 16:

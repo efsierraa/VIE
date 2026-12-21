@@ -32,21 +32,58 @@
   const LOCALE = String(window.VIE_IDIOMA || "es") === "en" ? "en-US" : "es-CO";
   const FORMATO_ENTERO = new Intl.NumberFormat(LOCALE, {maximumFractionDigits: 0, useGrouping: false});
   const FORMATO_NUMERO = new Intl.NumberFormat(LOCALE, {minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false});
-  const FORMATO_FECHA = new Intl.DateTimeFormat(LOCALE, {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "America/Bogota",
-  });
+  const ZONA_RESPALDO = "America/Bogota";
+  let zonaSolicitadaCache = "";
+  let formatoFechaCache = null;
+  let avisadoSinZona = false;
+  let avisadoZonaInvalida = false;
+
+  function formatoFecha() {
+    const zona = typeof window.zonaHorariaDePagina === "function"
+      ? window.zonaHorariaDePagina()
+      : "";
+    let efectiva = zona || ZONA_RESPALDO;
+    const claveCache = efectiva;
+    if (!zona && !avisadoSinZona) {
+      avisadoSinZona = true;
+      console.warn("zona horaria de página no disponible; se usa " + efectiva);
+    }
+    if (formatoFechaCache && zonaSolicitadaCache === claveCache) return formatoFechaCache;
+    try {
+      formatoFechaCache = new Intl.DateTimeFormat(LOCALE, {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: efectiva,
+      });
+    } catch (err) {
+      if (!avisadoZonaInvalida) {
+        avisadoZonaInvalida = true;
+        console.warn("zona horaria no válida en soporte; se usa " + ZONA_RESPALDO);
+      }
+      efectiva = ZONA_RESPALDO;
+      formatoFechaCache = new Intl.DateTimeFormat(LOCALE, {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: efectiva,
+      });
+    }
+    zonaSolicitadaCache = claveCache;
+    return formatoFechaCache;
+  }
 
   function formatearFecha(valor) {
     if (!valor) return "—";
     const texto = /(?:z|[+-]\d{2}:?\d{2})$/i.test(valor) ? valor : valor + "Z";
     const fecha = new Date(texto);
-    return Number.isNaN(fecha.getTime()) ? valor : FORMATO_FECHA.format(fecha);
+    return Number.isNaN(fecha.getTime()) ? valor : formatoFecha().format(fecha);
   }
 
   function formatearTamano(bytes) {

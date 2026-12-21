@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ t('plataforma.titulo_pagina') }}{% endblock %}
 {% block content %}
+{% set opciones_pais = paises_opciones() %}
+{% set codigos_pais = opciones_pais | map(attribute='codigo') | list %}
 <h1>{{ t('plataforma.titulo') }}</h1>
 <p class="hint">{{ t('plataforma.ayuda') }}</p>
 
@@ -35,6 +37,13 @@
     </label>
     <label>{{ t('plataforma.conjunto') }} <input name="nombre" required minlength="2" maxlength="120" placeholder="{{ t('plataforma.ej_conjunto') }}"></label>
     <label>{{ t('comun.codigo') }} <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('plataforma.codigo_title') }}" autocapitalize="none" spellcheck="false" placeholder="{{ t('plataforma.ej_codigo') }}"></label>
+    <label>{{ t('pais.etiqueta') }}
+      <select name="pais" required>
+        {% for opcion in opciones_pais %}
+        <option value="{{ opcion.codigo }}" data-habilitado="1"{% if opcion.codigo == pais_defecto %} selected{% endif %}>{{ opcion.etiqueta }}</option>
+        {% endfor %}
+      </select>
+    </label>
     <button type="submit">{{ t('plataforma.crear_conjunto') }}</button>
   </form>
   {% else %}
@@ -228,15 +237,33 @@
   {% endif %}
 
   {% for fila in item.conjuntos %}
+  {% set pais_guardado = (fila.c.pais or '')|string|trim|upper %}
+  {% set pais_no_habilitado = pais_guardado and pais_guardado not in codigos_pais %}
+  {% set perfil_fila = fila.perfil if fila.perfil is defined else none %}
+  {% set pais_mostrado = t('pais.no_habilitado', codigo=fila.c.pais) if pais_no_habilitado else ((perfil_fila.nombre if perfil_fila else fila.c.pais) if fila.c.pais else t('pais.sin_pais')) %}
   <div class="card conjunto" data-conjunto="{{ fila.c.id }}" data-buscar="{{ fila.buscar }}" data-pendientes="{{ fila.n_pendientes }}"{% if fila.c.id == conjunto_recomendado_id %} data-recomendado="1"{% endif %}>
-    <h3>{{ fila.c.name }} <span class="chip {{ 'estado-activo' if fila.c.active else 'estado-inactivo' }}">{{ t('estado.activo') if fila.c.active else t('estado.inactivo') }}</span>{% if fila.c.id == conjunto_recomendado_id %} <span class="chip recomendada">{{ t('plataforma.recomendado') }}</span>{% endif %}</h3>
+    <h3>{{ fila.c.name }} <span class="chip {{ 'estado-activo' if fila.c.active else 'estado-inactivo' }}">{{ t('estado.activo') if fila.c.active else t('estado.inactivo') }}</span> <span class="chip">{{ pais_mostrado }}</span>{% if fila.c.id == conjunto_recomendado_id %} <span class="chip recomendada">{{ t('plataforma.recomendado') }}</span>{% endif %}</h3>
     <p class="hint">{{ t('plataforma.codigo_acceso') }} <code>{{ fila.c.code }}</code></p>
-    <form class="form inline" data-accion="editar-conjunto" data-id="{{ fila.c.id }}" data-activo-actual="{{ '1' if fila.c.active else '0' }}">
+    <form class="form inline form-conjunto" data-accion="editar-conjunto" data-id="{{ fila.c.id }}" data-activo-actual="{{ '1' if fila.c.active else '0' }}" data-pais-actual="{{ fila.c.pais or '' }}">
       <label>{{ t('comun.nombre') }} <input name="nombre" required minlength="2" maxlength="120" value="{{ fila.c.name }}"></label>
       <label>{{ t('comun.codigo') }} <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('plataforma.codigo_title') }}" autocapitalize="none" spellcheck="false" value="{{ fila.c.code }}"></label>
+      <label>{{ t('pais.etiqueta') }}
+        <select name="pais"{% if pais_guardado %} required{% endif %}>
+          {% if not pais_guardado %}
+          <option value="" data-legado="1" selected>{{ t('pais.sin_pais') }}</option>
+          {% endif %}
+          {% for opcion in opciones_pais %}
+          <option value="{{ opcion.codigo }}" data-habilitado="1"{% if not pais_no_habilitado and opcion.codigo == pais_guardado %} selected{% endif %}>{{ opcion.etiqueta }}</option>
+          {% endfor %}
+          {% if pais_no_habilitado %}
+          <option value="{{ fila.c.pais }}" data-legado="1" selected>{{ t('pais.no_habilitado', codigo=fila.c.pais) }}</option>
+          {% endif %}
+        </select>
+      </label>
       <label>{{ t('estado.activo') }} <input type="checkbox" name="activo" {% if fila.c.active %}checked{% endif %}></label>
       <button type="submit">{{ t('comun.guardar') }}</button>
     </form>
+    <p class="hint">{{ t('plataforma.ayuda_pais') }}</p>
     <p>
       <button type="button" class="small {{ 'danger' if fila.c.active else '' }}" data-accion="estado-conjunto" data-id="{{ fila.c.id }}" data-activo-destino="{{ '0' if fila.c.active else '1' }}">
         {{ t('plataforma.desactivar_conjunto') if fila.c.active else t('plataforma.activar_conjunto') }}
@@ -279,11 +306,11 @@
       <label>{{ t('comun.nombres') }} <input name="nombres" required minlength="2" maxlength="120"></label>
       <label>{{ t('comun.apellidos') }} <input name="apellidos" required minlength="2" maxlength="120"></label>
       <label>{{ t('comun.usuario') }} <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" title="{{ t('plataforma.admin_usuario_title') }}" autocapitalize="none" spellcheck="false" placeholder="{{ t('plataforma.ej_admin_usuario') }}"></label>
-      <label>{{ t('comun.celular_whatsapp') }} <input name="celular" inputmode="tel" placeholder="{{ t('plataforma.ej_celular') }}"></label>
+      <label>{{ t('comun.celular_whatsapp') }} <input name="celular" inputmode="tel" placeholder="{{ perfil_fila.placeholder_celular if perfil_fila else '' }}"></label>
       <label>{{ t('comun.correo') }} <input name="email" type="email" autocomplete="email" placeholder="{{ t('plataforma.ej_correo') }}"></label>
       <button type="submit">{{ t('plataforma.crear_admin') }}</button>
     </form>
-    <p class="hint">{{ t('plataforma.ayuda_crear_admin') }}</p>
+    <p class="hint">{{ t('plataforma.ayuda_crear_admin', movil=(perfil_fila.texto_movil_whatsapp if perfil_fila else '')) }}</p>
     {% else %}
     <p class="hint">{{ t('plataforma.activar_conjunto_admin') }}</p>
     {% endif %}

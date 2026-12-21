@@ -1852,25 +1852,62 @@ function renderPaquete(j, box, token) {
   return true;
 }
 
-function etiquetaTipoDocumento(tipo) {
-  if (window.Identificacion && typeof Identificacion.etiquetaTipo === "function") {
-    return Identificacion.etiquetaTipo(tipo);
+function tipoDocumentoPorDefecto() {
+  if (typeof window.tipoPorDefectoDocumento === "function") {
+    const tipo = window.tipoPorDefectoDocumento();
+    if (tipo) return tipo;
   }
-  if (tipo === "CE") return window.tSeguro("doc.etiqueta.CE");
-  if (tipo === "PAS") return window.tSeguro("doc.etiqueta.PAS");
-  return window.tSeguro("doc.etiqueta.CC");
+  if (window.Identificacion && typeof window.Identificacion.tipoPorDefecto === "function") {
+    return window.Identificacion.tipoPorDefecto();
+  }
+  return "CC";
+}
+
+function etiquetaTipoDocumento(tipo) {
+  const tSeguro = (clave) => (
+    typeof window.tSeguro === "function" ? window.tSeguro(clave) : ""
+  );
+  if (typeof window.etiquetaTipoDePagina === "function") {
+    const etiqueta = window.etiquetaTipoDePagina(tipo);
+    if (etiqueta) return etiqueta;
+  }
+  if (window.Identificacion && typeof window.Identificacion.etiquetaTipo === "function") {
+    const etiqueta = window.Identificacion.etiquetaTipo(tipo);
+    if (etiqueta) return etiqueta;
+  }
+  const codigo = String(tipo || "").trim().toUpperCase();
+  if (/^[A-Z0-9_]{1,8}$/.test(codigo)) {
+    const clave = "doc.etiqueta." + codigo;
+    const etiqueta = tSeguro(clave);
+    if (typeof etiqueta === "string" && etiqueta && etiqueta !== clave) {
+      return etiqueta;
+    }
+  }
+  const generico = tSeguro("doc.documento_generico");
+  return typeof generico === "string" && generico && generico !== "doc.documento_generico"
+    ? generico
+    : (codigo || "");
 }
 
 function textoMetodoDocumento(metodo) {
-  if (window.Identificacion && typeof Identificacion.etiquetaMetodo === "function") {
-    return Identificacion.etiquetaMetodo(metodo);
+  const clave = String(metodo || "").trim().toLowerCase();
+  const tSeguro = (claveTexto) => (
+    typeof window.tSeguro === "function" ? window.tSeguro(claveTexto) : ""
+  );
+  if (typeof window.etiquetaMetodoDePagina === "function") {
+    const etiqueta = window.etiquetaMetodoDePagina(clave);
+    if (typeof etiqueta === "string" && etiqueta.trim()) return etiqueta;
   }
-  if (metodo === "pdf417") return window.tSeguro("doc.metodo.pdf417");
-  if (metodo === "qr") return window.tSeguro("doc.metodo.qr");
-  if (metodo === "mrz") return window.tSeguro("doc.metodo.mrz");
-  if (metodo === "foto") return window.tSeguro("doc.metodo.foto");
-  if (metodo === "manual") return window.tSeguro("doc.metodo.manual");
-  return window.tSeguro("doc.metodo.no_reconocido");
+  if (window.Identificacion && typeof Identificacion.etiquetaMetodo === "function") {
+    const etiqueta = Identificacion.etiquetaMetodo(clave);
+    if (typeof etiqueta === "string" && etiqueta.trim()) return etiqueta;
+  }
+  if (clave === "pdf417") return tSeguro("doc.metodo.pdf417");
+  if (clave === "qr") return tSeguro("doc.metodo.qr");
+  if (clave === "mrz") return tSeguro("doc.metodo.mrz");
+  if (clave === "foto") return tSeguro("doc.metodo.foto");
+  if (clave === "manual") return tSeguro("doc.metodo.manual");
+  return tSeguro("doc.metodo.no_reconocido");
 }
 
 function renderTercero(p, box, token) {
@@ -1929,7 +1966,7 @@ function renderTercero(p, box, token) {
     try {
       doc = window.Identificacion
         ? Identificacion.leer(box)
-        : {tipo: "CC", numero: (box.querySelector("#tercero-cedula") || {}).value || "", metodo: "manual", firma: "", contenido: ""};
+        : {tipo: tipoDocumentoPorDefecto(), numero: (box.querySelector("#tercero-cedula") || {}).value || "", metodo: "manual", firma: "", contenido: ""};
     } catch (err) {
       console.error("leer identificación:", err);
     }

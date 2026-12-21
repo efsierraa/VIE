@@ -1,10 +1,12 @@
-<dialog id="dialogo-verificar-documento" class="dialogo-verificar" aria-labelledby="verificar-titulo" aria-describedby="verificar-resumen">
+{% set perfil_verificacion = perfil_de_usuario(user if user is defined else None) if perfil_de_usuario is defined else none %}
+{% set autoridad_verificacion = (perfil_verificacion.autoridad_documento if perfil_verificacion else '') or t('js.verif.autoridad_generica') %}
+<dialog id="dialogo-verificar-documento" class="dialogo-verificar" aria-labelledby="verificar-titulo" aria-describedby="verificar-resumen" data-autoridad="{{ autoridad_verificacion|e }}">
   <div class="dialogo-verificar-cabecera">
     <h2 id="verificar-titulo">{{ t('verificar.titulo') }}</h2>
     <button type="button" class="cerrar-tarjeta" id="verificar-cerrar" aria-label="{{ t('comun.cerrar') }}">✕</button>
   </div>
   <p id="verificar-resumen" class="hint"></p>
-  <p class="hint">{{ t('verificar.ayuda') }}</p>
+  <p class="hint">{{ t('verificar.ayuda', autoridad=autoridad_verificacion)|e }}</p>
   <div id="verificar-id"></div>
   <p id="verificar-resultado" class="alert" role="status" aria-live="polite" hidden></p>
   <details class="verificar-texto">

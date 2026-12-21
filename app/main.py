@@ -30,6 +30,7 @@ from app import i18n, integraciones, limitador, recordatorios
 from app.contactos import ContactoInvalido
 from app.database import Base, SessionLocal, engine
 from app.models import ROLE_SUPERADMIN, User
+from app.paises import PAIS_DEFECTO
 from app.routers import api, web
 from app.tenancy import validar_codigo
 from app.utils import utcnow
@@ -146,6 +147,93 @@ def _agregar_columnas_conjunto_id() -> None:
         # El índice va aparte: si la columna la creó otro worker, igual se asegura.
         with engine.begin() as conn:
             conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS ix_{tabla}_conjunto_id ON {tabla} (conjunto_id)")
+
+
+def _agregar_pais_conjunto() -> None:
+    """Agrega `conjuntos.pais` (ISO 3166-1 alfa-2) a una base existente.
+
+    Los conjuntos anteriores a #226 quedan en Colombia (`PAIS_DEFECTO`); no se
+    reescriben ni revalidan visitas, paquetes, cuentas ni documentos. En una
+    base nueva la columna ya nace con default `PAIS_DEFECTO` desde el modelo.
+    Idempotente para SQLite y PostgreSQL, y va antes de cualquier lectura ORM
+    del arranque. Si la columna ya existe, no abre transacción de escritura."""
+    columnas = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
+    if "pais" not in columnas:
+        try:
+            with engine.begin() as conn:
+                # PAIS_DEFECTO está validado como ISO de dos letras en app/paises.py;
+                # el DDL no admite un parámetro enlazado para DEFAULT.
+                if not isinstance(PAIS_DEFECTO, str) or not re.fullmatch(
+                    r"[A-Z]{2}", PAIS_DEFECTO
+                ):
+                    raise RuntimeError("PAIS_DEFECTO no es un código ISO de dos letras")
+                pais_sql = PAIS_DEFECTO.replace("'", "''")
+                existe = "IF NOT EXISTS " if engine.dialect.name == "postgresql" else ""
+                conn.exec_driver_sql(
+                    f"ALTER TABLE conjuntos ADD COLUMN {existe}pais VARCHAR(2) "
+                    f"NOT NULL DEFAULT '{pais_sql}'"
+                )
+        except SQLAlchemyError as exc:
+            # Otro worker pudo agregar la columna entre la inspección y el ALTER.
+            # La existencia real de la columna decide si fue una carrera, sin
+            # depender del texto del error del driver.
+            actuales = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
+            if "pais" not in actuales:
+                _vie_log.warning(
+                    "agregar_pais_conjunto_falló tipo=%s detalle=%s",
+                    type(exc).__name__,
+                    exc,
+                )
+                raise
+            _vie_log.warning(
+                "agregar_pais_conjunto_carrera tipo=%s detalle=%s",
+                type(exc).__name__,
+                exc,
+            )
+    # Solo se repara si hay filas nulas o vacías; el arranque normal no abre
+    # una transacción de escritura. Un fallo del UPDATE se propaga y no se
+    # confunde con la carrera del ALTER.
+    with engine.connect() as conn:
+        necesita_reparar = (
+            conn.execute(
+                text(
+                    "SELECT 1 FROM conjuntos "
+                    "WHERE pais IS NULL OR TRIM(COALESCE(pais, '')) = '' LIMIT 1"
+                )
+            ).first()
+            is not None
+        )
+    if necesita_reparar:
+        try:
+            with engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "UPDATE conjuntos SET pais = :pais "
+                        "WHERE pais IS NULL OR TRIM(COALESCE(pais, '')) = ''"
+                    ),
+                    {"pais": PAIS_DEFECTO},
+                )
+        except SQLAlchemyError as exc:
+            _vie_log.warning(
+                "agregar_pais_conjunto_reparacion_error tipo=%s detalle=%s",
+                type(exc).__name__,
+                exc,
+            )
+            # Otro worker pudo reparar las filas o bloquear la base; solo se
+            # tolera si ya no queda nada pendiente.
+            with engine.connect() as conn:
+                pendiente = (
+                    conn.execute(
+                        text(
+                            "SELECT 1 FROM conjuntos "
+                            "WHERE pais IS NULL OR TRIM(COALESCE(pais, '')) = '' LIMIT 1"
+                        )
+                    ).first()
+                    is not None
+                )
+            if pendiente:
+                raise
+            _vie_log.warning("agregar_pais_conjunto_reparacion_carrera")
 
 
 def _indices_unicos_sqlite(conn, tabla: str, columna: str) -> list[str]:
@@ -424,13 +512,14 @@ def _sembrar_conjunto_legado() -> int | None:
         conn.execute(
             text(
                 "INSERT INTO conjuntos "
-                "(organization_id, name, code, active, whatsapp_habilitado, email_habilitado, created_at) "
-                "VALUES (:o, :n, :k, :a, :w, :e, :c) ON CONFLICT DO NOTHING"
+                "(organization_id, name, code, pais, active, whatsapp_habilitado, email_habilitado, created_at) "
+                "VALUES (:o, :n, :k, :p, :a, :w, :e, :c) ON CONFLICT DO NOTHING"
             ),
             {
                 "o": org_id,
                 "n": nombre_conj,
                 "k": codigo,
+                "p": PAIS_DEFECTO,
                 "a": True,
                 "w": False,
                 "e": True,
@@ -617,6 +706,7 @@ def _ensure_schema():
     # Tablas nuevas del asistente de soporte (#212): `create_all` las crea en
     # SQLite y PostgreSQL si faltan; no alteran tablas existentes ni datos.
     _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
+    _agregar_pais_conjunto()  # #226: columna y default CO antes de leer Conjunto
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido
     _agregar_configuracion_ubicacion()  # base anterior a #227: torre con etiquetas por defecto
@@ -1421,7 +1511,9 @@ async def cabeceras_seguridad(request: Request, call_next):
 
 @app.exception_handler(ContactoInvalido)
 async def contacto_invalido_handler(request: Request, exc: ContactoInvalido):
-    detalle = i18n.traducir_detalle(i18n.idioma_contexto(), exc.clave)
+    idioma = i18n.idioma_contexto()
+    parametros = getattr(exc, "parametros", None) or {}
+    detalle = i18n.traducir(idioma, exc.clave, **parametros)
     return JSONResponse({"detail": detalle}, status_code=400)
 
 

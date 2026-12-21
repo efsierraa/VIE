@@ -140,8 +140,11 @@ y la página muestra el aviso. Si la cámara guardada desaparece, la app usa la 
 lo avisa.
 Detalle en [docs/configuracion-camara.md](docs/configuracion-camara.md).
 
-**Documentos de identidad**: los campos de identificación aceptan **cédula de ciudadanía**
-(por defecto), **cédula de extranjería** y **pasaporte**. Para las cédulas, la opción
+**Documentos de identidad**: los campos de identificación aceptan los tipos del país del
+conjunto; con Colombia (`CO`), el único país habilitado por ahora, son **cédula de
+ciudadanía** (por defecto), **cédula de extranjería** y **pasaporte**. El país se guarda en
+cada conjunto y define reglas, etiquetas, zona horaria y textos; ver
+[docs/paises.md](docs/paises.md). Para las cédulas, la opción
 recomendada y predeterminada es **recibir el documento por su código**:
 
 - **Cédula amarilla con hologramas**: VIE lee el **PDF417** del reverso con la cámara o un
@@ -455,9 +458,10 @@ Twilio y usa el respaldo. El sandbox permite texto libre solo a números unidos 
 Twilio exige además consentimiento del destinatario.
 
 Los intentos de paquete quedan en `notification_logs` con estado `enviado`, `error` o
-`seco`, y una clave única por paquete, canal y fecha de Bogotá evita avisos repetidos el
-mismo día. El correo se guarda en minúsculas; para WhatsApp, los 10 dígitos colombianos que
-empiezan por 3 reciben el prefijo 57, y los fijos o números sin indicativo se omiten.
+`seco`, y una clave única por paquete, canal y fecha local del conjunto evita avisos
+repetidos el mismo día. El correo se guarda en minúsculas; para WhatsApp se aplica el
+perfil del país del conjunto: con Colombia (`CO`), los 10 dígitos que empiezan por 3
+reciben el prefijo 57, y los fijos o números sin indicativo se omiten.
 
 La guía paso a paso —URL pública, SMTP, Twilio, variables de plantilla, activación por
 conjunto, credenciales heredadas y diagnóstico— está en
@@ -511,8 +515,16 @@ una entidad ni un rol; es solo un ejemplo de quién puede operar una organizaci�
 - **Superadministración**: código reservado `plataforma`. Crea organizaciones, conjuntos y
   administradores, y no ve visitas, paquetes, residentes ni piscina.
 - **Varias organizaciones**: una instalación sirve a varias organizaciones —una empresa de
-   seguridad, una inmobiliaria o una administración— y el superadministrador las crea y
-   renombra desde `/plataforma`; cada una conserva sus conjuntos y sus datos.
+  seguridad, una inmobiliaria o una administración— y el superadministrador las crea y
+  renombra desde `/plataforma`; cada una conserva sus conjuntos y sus datos.
+- **País del conjunto**: cada conjunto guarda un código ISO 3166-1 alfa-2 en `pais`
+  (por defecto `CO`). El país define el formato de celular y WhatsApp, los tipos y reglas
+  de documentos, la zona horaria y los textos de ayuda. La lista inicial solo habilita
+  Colombia (`CO`); solo la superadministración cambia el país desde `/plataforma`, la
+  administración del conjunto lo ve en modo lectura en `/admin/cuentas` y `/cuenta`, y
+  las páginas operativas no llevan selector. Los datos existentes se conservan y las
+  ediciones posteriores solo validan los campos modificados. Detalle, decisión UI/UX y
+  pasos para agregar un país en [docs/paises.md](docs/paises.md).
 
 ### Configuración de torre y etiquetas
 
@@ -559,9 +571,11 @@ El CSV de administración sigue creando cuentas activas con su columna `clave`.
 
 Los datos que ya existían se migran solos al arrancar a “Organización principal / Conjunto
 principal”, con código `principal`. Los nombres y el código se ajustan con las variables
-`VIE_DEFAULT_*`. El arranque también exige que los códigos de conjunto sean únicos sin
-distinguir mayúsculas: si una base vieja guarda `Norte` y `norte`, la aplicación no arranca
-y el error nombra los códigos que hay que corregir.
+`VIE_DEFAULT_*`. Los conjuntos anteriores a #226 quedan en Colombia (`CO`); la migración
+agrega `pais` sin revalidar sus visitas, paquetes, cuentas ni documentos. El arranque
+también exige que los códigos de conjunto sean únicos sin distinguir mayúsculas: si una
+base vieja guarda `Norte` y `norte`, la aplicación no arranca y el error nombra los códigos
+que hay que corregir.
 
 ## Stack
 
@@ -782,7 +796,7 @@ La primera fila debe ser exactamente el encabezado, en este orden:
 | `rol` | Sí | `residente`, `guarda`, `piscina` o `admin` |
 | `torre` | Solo residentes | Cadena alfanumérica de la torre, por ejemplo `B`, `A1` o `PH` (vacía para guarda, piscina y admin). Si el conjunto no usa torre, la columna debe existir pero su valor se ignora |
 | `apartamento` | Solo residentes | Cadena alfanumérica, por ejemplo `502`, `A1` o `101-A` (vacío para guarda, piscina y admin) |
-| `celular` | No | WhatsApp de los avisos de paquetes: 7 a 15 dígitos; los 10 colombianos que empiezan por 3 reciben el prefijo 57 |
+| `celular` | No | WhatsApp de los avisos de paquetes: 7 a 15 dígitos; el perfil del país decide el prefijo y las reglas (con Colombia, 10 dígitos que empiezan por 3 reciben el prefijo 57) |
 | `email` | No | Correo de los avisos de paquetes. Solo si antes viene `celular`. Se guarda en minúsculas |
 
 Ejemplo de 8 columnas, sin correo:

@@ -4,14 +4,16 @@
 {% from "_vista_camara.html" import vista_camara, ayuda_indicador with context %}
 {% block title %}{{ t('paquetes.titulo_pagina') }}{% endblock %}
 {% block content %}
+{% set perfil = perfil_de_usuario(user if user is defined else None) %}
 {#- Contrato: item viene de paquetes_con_nombres (p, destinatario, celular,
     documento, tipo_doc, metodo_doc, doc_verificable, doc_verificado_*,
     doc_verificaciones, destino, entrego, descripcion, foto_disponible). -#}
-{% macro fila_guardado(item) -%}
+{% macro fila_guardado(item, perfil=none) -%}
+{%- set perfil = perfil or (perfil_de_usuario(user if user is defined else None) if perfil_de_usuario is defined else none) -%}
 <tr data-paquete-entregado="{{ item.p.uuid }}" data-paquete-fila="{{ item.p.uuid }}">
   <td data-etiqueta="{{ t('comun.paquete') }}">{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">{{ t('paquetes.no_registrado') }}</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">{{ t('estado.editado') }}</span>{% endif %}{% if item.p.numero_guia %}<br><small>{{ t('paquetes.guia_label') }} {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><small>{{ item.descripcion }}</small>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="{{ t('paquetes.foto_paquete_alt', referencia=item.p.short_code or item.p.nombre_tercero) }}">{{ t('paquetes.ver_imagen') }}</a>{% else %}<br><small>{{ t('paquetes.imagen_borrada') }}</small>{% endif %}</td>
-  <td data-etiqueta="{{ t('paquetes.entregado_a') }}">{{ evidencia_documento_item(item) }}</td>
-  <td data-etiqueta="{{ t('comun.estado') }}"><span class="chip status-{{ item.p.status }}">{{ estado_label(item.p.status) }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">{{ t('estado.disputa_resuelta') }}</small>{% endif %}</td>
+  <td data-etiqueta="{{ t('paquetes.entregado_a') }}">{{ evidencia_documento_item(item, perfil) }}</td>
+  <td data-etiqueta="{{ t('comun.estado') }}"><span class="chip status-{{ item.p.status }}">{{ estado_label(item.p.status) }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega, perfil) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">{{ t('estado.disputa_resuelta') }}</small>{% endif %}</td>
   <td data-etiqueta="{{ t('paquetes.hora') }}">{{ item.p.delivered_at|dt }}</td>
   <td data-etiqueta="{{ t('paquetes.entrego') }}">{{ item.entrego }}{% if item.p.status == "disputa" and not item.p.resuelta_porteria %}<br><button class="small" type="button" data-resolver="{{ item.p.uuid }}" data-contexto="{{ t('chip.contexto_paquete', referencia=item.p.short_code or item.p.nombre_tercero or '—', destinatario=item.destinatario) }}{% if item.doc_verificado_at %} · {{ t('paquetes.contexto_documento_cotejado', resultado=(t('chip.cotejado_coincide') if item.doc_verificado_coincide else t('chip.cotejado_no_coincide'))) }}{% elif item.documento %}{% if item.doc_verificable %} · {{ t('paquetes.contexto_documento_por_codigo') }}{% else %} · {{ t('paquetes.contexto_documento_manual') }}{% endif %}{% endif %}" aria-label="{{ t('paquetes.resolver_disputa_alt', referencia=item.p.short_code or item.p.nombre_tercero or item.p.uuid) }}">{{ t('paquetes.resolver_disputa') }}</button>{% if item.p.resuelta_residente %}<br><small class="auto">{{ t('paquetes.residente_acepto') }}</small>{% endif %}{% elif item.p.status == "disputa" and item.p.resuelta_porteria %}<br><small class="auto">{{ t('paquetes.porteria_acepto') }}</small>{% endif %}</td>
 </tr>
@@ -139,7 +141,7 @@
   <form id="pkg-form" class="form">
     <label class="check">
       <input type="checkbox" id="pkg-es-tercero">
-      {{ t('paquetes.tercero_check') }}
+      {{ t('paquetes.tercero_check', documento=perfil.documento_principal) }}
     </label>
     <div id="pkg-bloque-residente">
       {% set ejemplo_destino = (cfg.etiqueta_torre ~ " 4 1005") if cfg.usa_torre else "101" %}
@@ -162,16 +164,16 @@
         </label>
       </div>
       <label>{{ t('paquetes.celular_destinatario') }}
-        <input id="pkg-tercero-celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="{{ t('cuentas.celular_placeholder') }}" required disabled>
+        <input id="pkg-tercero-celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="{{ perfil.placeholder_celular }}" required disabled>
       </label>
-      <p class="hint">{{ t('paquetes.celular_destinatario_ayuda') }}</p>
+      <p class="hint">{{ t('paquetes.celular_destinatario_ayuda', ayuda=perfil.ayuda_whatsapp) }}</p>
       <div class="row">
         {% if cfg.usa_torre %}
         <label>{{ cfg.etiqueta_torre }} <input id="pkg-tercero-torre" maxlength="10" placeholder="{{ t('paquetes.torre_placeholder') }}" disabled></label>
         {% endif %}
         <label>{{ cfg.etiqueta_apartamento }} <input id="pkg-tercero-apto" maxlength="10" placeholder="{{ t('paquetes.apto_placeholder') }}" disabled></label>
       </div>
-      <p class="hint">{% if cfg.usa_torre %}{{ t('paquetes.destino_ayuda_con_torre', torre=torre_lower, apartamento=apartamento_lower) }}{% else %}{{ t('paquetes.destino_ayuda_sin_torre', apartamento=apartamento_lower) }}{% endif %}</p>
+      <p class="hint">{% if cfg.usa_torre %}{{ t('paquetes.destino_ayuda_con_torre', torre=torre_lower, apartamento=apartamento_lower) }}{% else %}{{ t('paquetes.destino_ayuda_sin_torre', apartamento=apartamento_lower) }}{% endif %} {{ t('paquetes.torre_apto_ayuda', documento=perfil.documento_principal) }}</p>
     </div>
     <label>{{ t('paquetes.descripcion_opcional') }}
       <input id="pkg-desc" maxlength="200" placeholder="{{ t('paquetes.descripcion_placeholder') }}">
@@ -195,7 +197,7 @@
   {% set campos_ayuda = t('ubicacion.campos_con_torre', torre=torre_lower, apartamento=apartamento_lower) if cfg.usa_torre else apartamento_lower %}
   {% set ejemplo_busqueda = (cfg.etiqueta_torre ~ " 4 1005") if cfg.usa_torre else "101 o 101-A" %}
   <h2>{{ t('paquetes.entregar_paquete') }}</h2>
-  <p class="hint">{{ t('paquetes.entregar_ayuda_campos', campos=campos_ayuda) }}</p>
+  <p class="hint">{{ t('paquetes.entregar_ayuda_campos', campos=campos_ayuda) }} {{ t('paquetes.entregar_ayuda', documento=perfil.documento_principal) }}</p>
 
   <h3>{{ t('paquetes.no_registrado_titulo') }}</h3>
   <p class="hint" id="tercero-ayuda">{{ t('paquetes.tercero_ayuda_destino', destino=ejemplo_busqueda) }}</p>
@@ -218,7 +220,7 @@
   <table class="tabla-cartas">
     <thead><tr><th>{{ t('comun.paquete') }}</th><th>{{ t('paquetes.entregado_a') }}</th><th>{{ t('comun.estado') }}</th><th>{{ t('paquetes.hora') }}</th><th>{{ t('paquetes.entrego') }}</th></tr></thead>
     <tbody>
-    {% for item in disputas_guardia %}{{ fila_guardado(item) }}{% endfor %}
+    {% for item in disputas_guardia %}{{ fila_guardado(item, perfil) }}{% endfor %}
     </tbody>
   </table>
   </div>
@@ -236,13 +238,13 @@
 
 <h2>{{ t('paquetes.entregados_hoy') }}</h2>
 <section class="card" id="entregados-hoy">
-  <p class="hint">{{ t('paquetes.entregados_ayuda') }}</p>
+  <p class="hint">{{ t('paquetes.entregados_ayuda', documento=perfil.documento_principal, autoridad=perfil.autoridad_documento) }}</p>
   {% if entregados_hoy %}
   <div class="table-wrap tabla-wrap-cartas">
   <table class="tabla-cartas">
     <thead><tr><th>{{ t('comun.paquete') }}</th><th>{{ t('paquetes.entregado_a') }}</th><th>{{ t('comun.estado') }}</th><th>{{ t('paquetes.hora') }}</th><th>{{ t('paquetes.entrego') }}</th></tr></thead>
     <tbody>
-    {% for item in entregados_hoy %}{{ fila_guardado(item) }}{% endfor %}
+    {% for item in entregados_hoy %}{{ fila_guardado(item, perfil) }}{% endfor %}
     </tbody>
   </table>
   </div>
@@ -275,9 +277,9 @@
     <label>{{ t('paquetes.numero_guia_opcional') }} <input id="edit-p-guia" maxlength="40"></label>
     <label>{{ t('paquetes.descripcion_opcional') }} <input id="edit-p-desc" maxlength="200"></label>
     <label>{{ t('paquetes.celular_destinatario') }}
-      <input id="edit-p-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required>
+      <input id="edit-p-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required placeholder="{{ perfil.placeholder_celular }}">
     </label>
-    <p class="hint">{{ t('paquetes.editar_celular_ayuda') }}</p>
+    <p class="hint">{{ t('paquetes.editar_celular_ayuda', ayuda=perfil.ayuda_whatsapp) }}</p>
     <p class="hint">{{ t('paquetes.editar_ayuda') }}</p>
     <button type="submit">{{ t('comun.guardar_cambios') }}</button>
   </form>
@@ -288,7 +290,7 @@
   <h2>{{ t('paquetes.pase_titulo') }}</h2>
   <div class="qr-box"><img id="pkg-pase-img" alt="{{ t('comun.codigo_paquete') }}"></div>
   <p class="short-code">{{ t('comun.codigo') }}: <strong id="pkg-pase-codigo"></strong></p>
-  <p class="hint">{{ t('paquetes.pase_ayuda') }}</p>
+  <p class="hint">{{ t('paquetes.pase_ayuda', documento=perfil.documento_principal) }}</p>
   <div class="row">
     <button id="pkg-pase-wa" type="button">{{ t('comun.enviar_whatsapp') }}</button>
     <a id="pkg-pase-descargar" class="button" download="paquete-vie.png">{{ t('comun.descargar_codigo') }}</a>

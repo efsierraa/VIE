@@ -11,6 +11,18 @@ La investigación de soporte (formatos de documento, códigos legibles y límite
 navegador) está en
 [`outputs/identificacion-documentos-co.md`](../outputs/identificacion-documentos-co.md).
 
+El país del conjunto (`Conjunto.pais`, ver [`docs/paises.md`](paises.md)) decide qué tipos
+de documento se ofrecen para registros nuevos y con qué reglas. La lista inicial solo
+tiene Colombia (`CO`), por lo que esta tabla describe el comportamiento vigente. Las
+etiquetas de tipos históricos se resuelven por el registro global de códigos de
+`app/paises.py`, no por la lista del país actual; al editar un registro sin cambiar su
+documento se conserva el valor guardado sin revalidarlo.
+
+Cuando el contenido identifica el tipo por sí mismo, ese tipo derivado tiene prioridad
+sobre el selector: PDF417 corresponde a `CC` y MRZ TD3 a `PAS`. Para un QR opaco o una
+MRZ TD1/TD2, el servidor valida el tipo elegido contra los tipos habilitados del perfil.
+Un PDF417 o un pasaporte no habilitado en el país se rechaza con un mensaje específico.
+
 ## Tipos de documento
 
 | Tipo | Código guardado | Número | Qué hace VIE |

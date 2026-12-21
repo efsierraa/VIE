@@ -330,6 +330,25 @@ def test_contacto_manual_tolera_celular_invalido(db_tmp):
     assert invitaciones.contacto_manual(user)["whatsapp"] == ""
 
 
+def test_contacto_manual_tolera_pais_historico(db_tmp):
+    _, user, _ = db_tmp
+    assert invitaciones.contacto_manual(user, "ZZ")["whatsapp"] == "573001234567"
+
+
+def test_enviar_invitacion_tolera_pais_historico(db_tmp):
+    db, user, conjunto = db_tmp
+    conjunto.pais = "ZZ"
+    user.email = None
+    db.commit()
+    token = invitaciones.nueva_invitacion(db, user)
+    resultado = asyncio.run(
+        invitaciones.enviar_invitacion(
+            db, user, token, adaptadores={}, base_peticion="https://vie.example.com"
+        )
+    )
+    assert resultado["contacto"]["whatsapp"] == "573001234567"
+
+
 def test_credenciales_cifradas_y_url_validada(db_tmp):
     db, _, _ = db_tmp
     with pytest.raises(integraciones.IntegracionInvalida):

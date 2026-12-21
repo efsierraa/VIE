@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ t('cuentas.titulo_pagina') }}{% endblock %}
 {% block content %}
+{% set perfil = perfil_de_usuario(user if user is defined else None) %}
 <h1>{{ t('cuentas.titulo') }}</h1>
 
 <section class="card">
@@ -28,10 +29,10 @@
       <label>{{ cfg.etiqueta_apartamento }} <input name="apartment" maxlength="10" placeholder="{{ t('cuentas.apartamento_placeholder') }}"></label>
     </div>
     <div class="row">
-      <label>{{ t('comun.celular_whatsapp') }} <input name="celular" inputmode="tel" placeholder="{{ t('cuentas.celular_placeholder') }}"></label>
+      <label>{{ t('comun.celular_whatsapp') }} <input name="celular" inputmode="tel" placeholder="{{ perfil.placeholder_celular }}"></label>
       <label>{{ t('cuentas.correo') }} <input name="email" type="email" autocomplete="email" placeholder="{{ t('cuentas.correo_placeholder') }}"></label>
     </div>
-    <p class="hint">{{ t('cuentas.ayuda_contacto') }}</p>
+    <p class="hint">{{ t('cuentas.ayuda_contacto', movil=perfil.texto_movil_whatsapp) }}</p>
     <button type="submit">{{ t('cuentas.crear') }}</button>
   </form>
 </section>
@@ -79,8 +80,9 @@
   </form>
   {% set conjunto_codigo = user.conjunto.code if user.conjunto else t('cuentas.sin_conjunto_codigo') %}
   {% set cuentas_texto = t('cuentas.cuenta_singular') if total == 1 else t('cuentas.cuenta_plural') %}
+  {% set pais_guardado = (' · ' ~ t('pais.codigo_guardado', codigo=(user.conjunto.pais|e))) if (user.conjunto and user.conjunto.pais and (user.conjunto.pais|string|trim|upper) != (perfil.codigo|string|trim|upper)) else '' %}
   {% set destino_ayuda = t('cuentas.resumen_destino_con_torre', torre=(cfg.etiqueta_torre|lower), apartamento=(cfg.etiqueta_apartamento|lower)) if cfg.usa_torre else t('cuentas.resumen_destino_sin_torre', apartamento=(cfg.etiqueta_apartamento|lower)) %}
-  <p class="hint">{{ t('cuentas.resumen_conjunto_ubicacion', codigo=(conjunto_codigo|e), total=total, cuentas=(cuentas_texto|e), filtrado=((t('cuentas.filtrado')|e) if (f_q or f_rol or f_estado) else ''), pagina=pager_u.pagina, destino=(destino_ayuda|e))|html_catalogo }}</p>
+  <p class="hint">{{ t('cuentas.resumen_conjunto_ubicacion', codigo=(conjunto_codigo|e), total=total, cuentas=(cuentas_texto|e), filtrado=((t('cuentas.filtrado')|e) if (f_q or f_rol or f_estado) else ''), pais=(perfil.nombre|e), pais_guardado=pais_guardado, pagina=pager_u.pagina, destino=(destino_ayuda|e))|html_catalogo }}</p>
   <div class="table-wrap">
   {% if users %}
   <table class="tabla-cuentas">
@@ -89,6 +91,8 @@
     {% for u in users %}
     {% set inv = invitaciones.get(u.id) %}
     {% set pendiente = inv is not none and inv.used_at is none %}
+    {#- El chip de canal depende del conjunto dueño de la cuenta, no del admin que mira. -#}
+    {% set perfil_u = perfil_de_usuario(u) %}
     <tr data-usuario="{{ u.username }}">
       <td>{{ u.username }}</td>
       <td>{{ u.nombre_completo }}</td>
@@ -97,7 +101,7 @@
       <td class="contacto">
         <div>{{ u.celular or "—" }}</div>
         {% if u.email %}<div class="contacto-email">{{ u.email }}</div>{% endif %}
-        {% set sin_contacto = not u.email and not celular_para_whatsapp(u.celular) %}
+        {% set sin_contacto = not u.email and not celular_para_whatsapp(u.celular, perfil_u.codigo) %}
         {% if sin_contacto and not u.active %}
         <span class="chip sin-canal" title="{{ t('cuentas.sin_canal_invitacion_title') }}">{{ t('cuentas.sin_canal_invitacion') }}</span>
         {% elif sin_contacto and u.role == "residente" %}
@@ -113,7 +117,7 @@
       </td>
       <td class="acciones-cuenta">
         <div class="acciones-cuenta-botones">
-          <button class="small" data-editar-cuenta="{{ u.id }}" data-usuario="{{ u.username }}" data-nombres="{{ u.nombres }}" data-apellidos="{{ u.apellidos }}" data-cel="{{ u.celular or '' }}" data-email="{{ u.email or '' }}" data-torre="{{ u.tower or '' }}" data-apto="{{ u.apartment or '' }}">{{ t('comun.editar') }}</button>
+          <button class="small" data-editar-cuenta="{{ u.id }}" data-usuario="{{ u.username }}" data-nombres="{{ u.nombres }}" data-apellidos="{{ u.apellidos }}" data-cel="{{ u.celular or '' }}" data-email="{{ u.email or '' }}" data-torre="{{ u.tower or '' }}" data-apto="{{ u.apartment or '' }}" data-ayuda-whatsapp="{{ perfil_u.ayuda_whatsapp }}" data-placeholder-celular="{{ perfil_u.placeholder_celular }}">{{ t('comun.editar') }}</button>
           {% if u.id != user.id %}
             {% if pendiente %}
             <button class="small" data-reenviar-invitacion="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">{{ t('cuentas.reenviar_invitacion') }}</button>
@@ -144,6 +148,7 @@
   <p class="hint">{{ t('cuentas.ayuda_tabla') }}</p>
 </section>
 
+{#- Las cuentas listadas comparten el conjunto del admin; admin.js actualiza el perfil del botón al abrir la tarjeta. -#}
 <section id="edit-cuenta-card" class="card hidden">
   <button type="button" class="cerrar-tarjeta" data-cerrar="edit-cuenta-card" aria-label="{{ t('comun.cerrar') }}">✕</button>
   <h2>{{ t('cuentas.editar_titulo') }} <span id="edit-c-usuario"></span></h2>
@@ -153,7 +158,7 @@
       <label>{{ t('comun.apellidos') }} <input id="edit-c-apellidos" required maxlength="80"></label>
     </div>
     <div class="row">
-      <label>{{ t('cuentas.celular_opcional') }} <input id="edit-c-cel" maxlength="20" inputmode="tel"></label>
+      <label>{{ t('cuentas.celular_opcional') }} <input id="edit-c-cel" maxlength="20" inputmode="tel" placeholder="{{ perfil.placeholder_celular }}"></label>
       <label>{{ t('cuentas.correo_opcional') }} <input id="edit-c-email" type="email" maxlength="120" autocomplete="email" placeholder="{{ t('cuentas.correo_placeholder') }}"></label>
     </div>
     <div class="row">
@@ -162,7 +167,7 @@
       {% endif %}
       <label>{{ cfg.etiqueta_apartamento }} <input id="edit-c-apto" maxlength="10" placeholder="{{ t('cuentas.apartamento_placeholder') }}"></label>
     </div>
-    <p class="hint">{% if cfg.usa_torre %}{{ t('cuentas.ayuda_editar_con_torre', torre=(cfg.etiqueta_torre|lower), apartamento=(cfg.etiqueta_apartamento|lower)) }}{% else %}{{ t('cuentas.ayuda_editar_sin_torre', apartamento=(cfg.etiqueta_apartamento|lower)) }}{% endif %}</p>
+    <p class="hint" id="edit-c-ayuda">{% if cfg.usa_torre %}{{ t('cuentas.ayuda_editar_con_torre', torre=(cfg.etiqueta_torre|lower), apartamento=(cfg.etiqueta_apartamento|lower), ayuda=perfil.ayuda_whatsapp) }}{% else %}{{ t('cuentas.ayuda_editar_sin_torre', apartamento=(cfg.etiqueta_apartamento|lower), ayuda=perfil.ayuda_whatsapp) }}{% endif %}</p>
     <button type="submit">{{ t('comun.guardar_cambios') }}</button>
   </form>
 </section>

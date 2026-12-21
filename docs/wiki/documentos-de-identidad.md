@@ -2,7 +2,7 @@
 
 # Documentos de identidad
 
-Los campos que piden identificación —ingreso manual y edición de visitas en `/guarda`, nueva visita en `/residente`, edición en `/admin/historial` y reclamo de un paquete de no registrado en `/guarda/paquetes`— aceptan tres tipos de documento:
+Los campos que piden identificación —ingreso manual y edición de visitas en `/guarda`, nueva visita en `/residente`, edición en `/admin/historial` y reclamo de un paquete de no registrado en `/guarda/paquetes`— aceptan los tipos de documento del país del conjunto. Con Colombia (`CO`), el único país habilitado por ahora, son tres:
 
 | Tipo | Código | Número | Cómo se recibe |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Los campos que piden identificación —ingreso manual y edición de visitas en 
 | Cédula de extranjería | `CE` | 3 a 15 letras o dígitos. | Por el **QR** de la cédula de extranjería (se guarda como evidencia) y luego se escribe el número; si no hay código, foto de soporte. |
 | Pasaporte | `PAS` | 4 a 20 letras o dígitos. | El número se digita y se toma una **foto de soporte** de la página de datos. El chip NFC no se lee desde un navegador web. |
 
-Si no se envía tipo, la API toma `CC`; los registros históricos con número de cédula se leen como cédula de ciudadanía.
+Si no se envía tipo, la API toma el tipo por defecto del país (`CC` para Colombia); los registros históricos con número de cédula se leen como cédula de ciudadanía. El país decide qué tipos se ofrecen para registros nuevos, las reglas de celular y WhatsApp, la zona horaria y los textos; los registros ya guardados conservan su tipo y su etiqueta aunque el país cambie. Detalle en [`docs/paises.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises.md).
 
 ## Flujo de recepción
 

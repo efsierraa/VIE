@@ -7,6 +7,24 @@ function idValido(valor) {
   return Number.isInteger(numero) && numero > 0 ? numero : null;
 }
 
+function paisOpcionNormalizada(select, valor) {
+  const normalizado = String(valor || "").trim().toUpperCase();
+  const opcion = normalizado && select
+    ? Array.from(select.options).find((item) => item.value.trim().toUpperCase() === normalizado)
+    : null;
+  return { normalizado, opcion };
+}
+
+function paisEsValido(form, valor, permitirLegado = "") {
+  const select = form && form.querySelector ? form.querySelector("select[name=pais]") : null;
+  const { normalizado, opcion } = paisOpcionNormalizada(select, valor);
+  if (!select) return false;
+  if (!opcion) return false;
+  const legado = String(permitirLegado || "").trim().toUpperCase();
+  if (opcion.dataset.habilitado === "1") return true;
+  return opcion.dataset.legado === "1" && normalizado === legado;
+}
+
 function idObligatorio(valor) {
   const id = idValido(valor);
   if (!id) alert(window.t("js.plataforma.id_invalido"));
@@ -240,11 +258,19 @@ document.addEventListener("submit", async evento => {
         alert(window.t("js.plataforma.nombre_codigo_conjunto_requerido"));
         return;
       }
-      await guardar("/api/plataforma/conjuntos", "POST", {
+      if (!paisEsValido(form, datos.pais)) {
+        alert(window.t("pais.seleccion_requerida"));
+        return;
+      }
+      const paisEnvio = String(datos.pais || "").trim().toUpperCase();
+      const cuerpoAlta = {
         organization_id: orgId,
         nombre: datos.nombre,
-        codigo: datos.codigo
-      }, respuesta => respuesta.conjunto ? ".conjunto" + selectorAtributo("data-conjunto", respuesta.conjunto.id) : null);
+        codigo: datos.codigo,
+      };
+      if (paisEnvio) cuerpoAlta.pais = paisEnvio;
+      await guardar("/api/plataforma/conjuntos", "POST", cuerpoAlta,
+        respuesta => respuesta.conjunto ? ".conjunto" + selectorAtributo("data-conjunto", respuesta.conjunto.id) : null);
       return;
     }
 
@@ -252,20 +278,57 @@ document.addEventListener("submit", async evento => {
       const conjuntoId = idObligatorio(form.dataset.id);
       if (!conjuntoId) return;
       const estabaActivo = form.dataset.activoActual === "1";
+      const paisActual = String(form.dataset.paisActual || "").trim();
+      const paisSeleccionado = String(datos.pais || "").trim();
+      const selectPais = form.querySelector("select[name=pais]");
+      const paisInicial = selectPais ? selectPais.value : "";
+      const paisInicialIndex = selectPais ? selectPais.selectedIndex : -1;
       const casilla = form.querySelector("input[name=activo]");
+      const restaurar = () => {
+        if (casilla) casilla.checked = estabaActivo;
+        if (!selectPais) return;
+        if (Array.from(selectPais.options).some((opcion) => opcion.value === paisInicial)) {
+          selectPais.value = paisInicial;
+        } else if (paisInicialIndex >= 0 && selectPais.options[paisInicialIndex]) {
+          selectPais.selectedIndex = paisInicialIndex;
+        }
+      };
       if (!datos.nombre || !datos.codigo) {
         alert(window.t("js.plataforma.nombre_codigo_conjunto_requerido"));
-        if (casilla) casilla.checked = estabaActivo;
+        restaurar();
+        return;
+      }
+      if (!paisEsValido(form, paisSeleccionado, paisActual)) {
+        alert(window.t("pais.seleccion_requerida"));
+        restaurar();
         return;
       }
       const quedaActivo = "activo" in datos;
       if (estabaActivo && !quedaActivo &&
           !confirm(window.t("js.plataforma.confirmar_desmarcar_activo"))) {
-        if (casilla) casilla.checked = estabaActivo;  // la vista vuelve al estado real
+        restaurar();
         return;
       }
-      // El estado solo viaja si cambió: editar el nombre no desactiva nada.
+      // Un conjunto sin país conserva el vacío si no se elige uno; si se elige
+      // un país habilitado, sí es un cambio y se confirma como tal.
+      const paisActualNorm = paisActual.toUpperCase();
+      const paisSeleccionadoNorm = paisSeleccionado.toUpperCase();
+      const { opcion: opcionPais } = paisOpcionNormalizada(selectPais, paisSeleccionado);
+      const paisLegadoActual = Boolean(
+        opcionPais && opcionPais.dataset.legado === "1"
+        && paisSeleccionadoNorm === paisActualNorm
+      );
+      const paisCambio = Boolean(selectPais)
+        && !paisLegadoActual
+        && paisSeleccionadoNorm !== paisActualNorm;
+      if (paisCambio && !confirm(window.t("pais.ayuda_cambio"))) {
+        restaurar();
+        return;
+      }
+      // El estado y el país solo viajan si cambiaron: editar el nombre no
+      // desactiva nada ni reenvía un país legado que el backend no habilitaría.
       const cuerpo = {nombre: datos.nombre, codigo: datos.codigo};
+      if (paisCambio) cuerpo.pais = paisSeleccionadoNorm;
       if (estabaActivo !== quedaActivo) cuerpo.activo = quedaActivo;
       await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", cuerpo,
         ".conjunto" + selectorAtributo("data-conjunto", conjuntoId));

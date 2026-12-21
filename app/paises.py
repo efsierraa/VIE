@@ -1,0 +1,571 @@
+"""Catálogo de países habilitados y perfiles de reglas locales.
+
+El país vive únicamente en el conjunto (`Conjunto.pais`, ISO 3166-1 alfa-2).
+Toda regla que dependa del territorio —prefijo y formato de celular, tipos de
+documento, etiquetas, métodos, zona horaria y textos de ayuda— se resuelve con
+el perfil del conjunto destino. El servidor es la autoridad: el cliente recibe
+la configuración derivada de este catálogo y no mantiene listas propias.
+
+Lista inicial: solo Colombia (`CO`). Un país no se muestra ni se acepta en la
+API hasta que tenga un perfil completo aquí. Para agregar uno nuevo:
+
+1. Añade sus tipos de documento a `REGISTRO_DOCUMENTOS` (si no existen) con su
+   nombre, etiqueta, regla de número, métodos y textos de la interfaz.
+2. Crea su `PerfilPais` en `PERFILES` con prefijo, longitudes de celular,
+   zona horaria, textos de ayuda y tipos permitidos.
+3. Agrega el código a `PAISES_HABILITADOS`.
+4. Si el país necesita un lector de código nuevo, agrega el método en
+   `app/documentos.py` y en `app/static/js/identificacion.js`.
+5. Escribe pruebas del perfil, valida `python -m pytest -q` y actualiza
+   `docs/paises.md`.
+
+Las etiquetas de tipos históricos se resuelven por `REGISTRO_DOCUMENTOS`, no
+por la lista del país actual: cambiar el país de un conjunto no rompe la
+lectura de registros anteriores.
+"""
+from __future__ import annotations
+
+import dataclasses
+import json
+import re
+from dataclasses import dataclass
+from functools import lru_cache
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+PAIS_DEFECTO = "CO"
+
+
+class PaisInvalido(ValueError):
+    """Código de país ausente o no habilitado en el catálogo."""
+
+
+@dataclass(frozen=True)
+class TipoDocumento:
+    codigo: str
+    nombre: str
+    etiqueta: str
+    patron: re.Pattern[str]
+    mayusculas: bool
+    metodos_codigo: tuple[str, ...]
+    lectores: tuple[str, ...]
+    input_mode: str
+    solo_manual: bool
+    pista_numero: str
+    escanear: str
+    ayuda_codigo: str
+    ayuda_manual: str
+    foto_boton: str
+    foto_ayuda_sin_codigo: str
+
+    @property
+    def con_lector(self) -> bool:
+        """Si la interfaz ofrece escanear el código de este tipo."""
+        return bool(self.lectores)
+
+    @property
+    def etiqueta_corta(self) -> str:
+        """Etiqueta breve para tablas y chips; el catálogo puede traducirla."""
+        return self.etiqueta
+
+
+@dataclass(frozen=True)
+class PerfilPais:
+    codigo: str
+    nombre: str
+    prefijo: str
+    longitud_nacional: int
+    movil_nacional_empieza: str
+    min_digitos_contacto: int
+    max_digitos_contacto: int
+    min_digitos_whatsapp: int
+    max_digitos_whatsapp: int
+    zona_horaria: str
+    placeholder_celular: str
+    ayuda_whatsapp: str
+    texto_movil_whatsapp: str
+    documento_principal: str
+    # Nombre de la autoridad sin artículo; las plantillas agregan "la".
+    autoridad_documento: str
+    texto_reclamo_documento: str
+    texto_cotejo_nombre: str
+    texto_cotejo_nombre_apellidos: str
+    tipos_documento: tuple[str, ...]
+    tipo_documento_defecto: str
+
+    @property
+    def etiqueta(self) -> str:
+        """Texto visible del selector: país e indicativo."""
+        return f"{self.nombre} (+{self.prefijo})"
+
+    def tipo(self, codigo: str) -> TipoDocumento:
+        return REGISTRO_DOCUMENTOS[codigo]
+
+    def tipos(self) -> tuple[TipoDocumento, ...]:
+        return tuple(REGISTRO_DOCUMENTOS[codigo] for codigo in self.tipos_documento)
+
+
+# Registro global de códigos de documento conocidos. Incluye tipos históricos
+# aunque el país actual no los ofrezca, para poder mostrar sus etiquetas.
+REGISTRO_DOCUMENTOS: dict[str, TipoDocumento] = {
+    "CC": TipoDocumento(
+        codigo="CC",
+        nombre="Cédula de ciudadanía",
+        etiqueta="C.C.",
+        patron=re.compile(r"^\d{3,10}$"),
+        mayusculas=False,
+        metodos_codigo=("pdf417", "qr", "mrz"),
+        lectores=("pdf417", "qr", "mrz"),
+        input_mode="numeric",
+        solo_manual=False,
+        pista_numero="Ej: 1020304050",
+        escanear="Escanear código de la cédula",
+        ayuda_codigo=(
+            "Método recomendado. Escanea el reverso de la cédula: la cédula amarilla "
+            "trae el número y los nombres; la cédula digital pide escribir el número y "
+            "guarda el código como evidencia. Acerca la cámara al QR hasta que ocupe el "
+            "marco; si no lee, usa «Tomar foto del documento» y digita el número."
+        ),
+        ayuda_manual=(
+            "Escribe el número tal como aparece en la cédula. Si el documento no tiene "
+            "código legible, toma una foto de soporte: el número solo no basta."
+        ),
+        foto_boton="Tomar foto del documento",
+        foto_ayuda_sin_codigo=(
+            "Sin código legible: toma una foto del documento. Se guarda cifrada 12 meses "
+            "y solo la ven guarda y administración."
+        ),
+    ),
+    "CE": TipoDocumento(
+        codigo="CE",
+        nombre="Cédula de extranjería",
+        etiqueta="C.E.",
+        patron=re.compile(r"^[A-Z0-9]{3,15}$"),
+        mayusculas=True,
+        metodos_codigo=("qr", "mrz"),
+        lectores=("qr", "mrz"),
+        input_mode="text",
+        solo_manual=False,
+        pista_numero="Ej: 1234567",
+        escanear="Escanear código de la cédula de extranjería",
+        ayuda_codigo=(
+            "Método recomendado. Escanea el código de la cédula de extranjería: se guarda "
+            "como evidencia y luego escribe el número que aparece en el documento. Acerca "
+            "la cámara al QR hasta que ocupe el marco; si no lee, usa «Tomar foto del "
+            "documento» y digita el número."
+        ),
+        ayuda_manual=(
+            "Escribe el número tal como aparece en la cédula de extranjería. Si el "
+            "documento no tiene código legible, toma una foto de soporte: el número solo "
+            "no basta."
+        ),
+        foto_boton="Tomar foto del documento",
+        foto_ayuda_sin_codigo=(
+            "Sin código legible: toma una foto del documento. Se guarda cifrada 12 meses "
+            "y solo la ven guarda y administración."
+        ),
+    ),
+    "PAS": TipoDocumento(
+        codigo="PAS",
+        nombre="Pasaporte",
+        etiqueta="Pasaporte",
+        patron=re.compile(r"^[A-Z0-9]{4,20}$"),
+        mayusculas=True,
+        metodos_codigo=("mrz",),
+        lectores=(),
+        input_mode="text",
+        solo_manual=True,
+        pista_numero="Ej: AB123456",
+        escanear="",
+        ayuda_codigo="",
+        ayuda_manual=(
+            "El chip NFC del pasaporte no se puede leer desde el navegador. Toma una foto "
+            "de la página de datos y escribe el número tal como aparece en el pasaporte."
+        ),
+        foto_boton="Tomar foto del pasaporte",
+        foto_ayuda_sin_codigo=(
+            "Toma una foto de la página de datos del pasaporte. El chip NFC no se lee en "
+            "el navegador."
+        ),
+    ),
+}
+
+
+PERFILES: dict[str, PerfilPais] = {
+    "CO": PerfilPais(
+        codigo="CO",
+        nombre="Colombia",
+        prefijo="57",
+        longitud_nacional=10,
+        movil_nacional_empieza="3",
+        min_digitos_contacto=7,
+        max_digitos_contacto=15,
+        min_digitos_whatsapp=10,
+        max_digitos_whatsapp=15,
+        zona_horaria="America/Bogota",
+        placeholder_celular="Ej: 300 123 4567",
+        ayuda_whatsapp="debe ser un móvil con WhatsApp",
+        texto_movil_whatsapp="móvil con WhatsApp",
+        documento_principal="cédula",
+        autoridad_documento="Registraduría o Migración",
+        texto_reclamo_documento="Presenta este código y tu cédula o documento para reclamarlo.",
+        texto_cotejo_nombre="Al reclamar se coteja el nombre con la cédula.",
+        texto_cotejo_nombre_apellidos=(
+            "Al reclamar se cotejan nombres y apellidos con la cédula o documento."
+        ),
+        tipos_documento=("CC", "CE", "PAS"),
+        tipo_documento_defecto="CC",
+    ),
+}
+
+# Orden en que se muestran en el selector de /plataforma.
+PAISES_HABILITADOS: tuple[str, ...] = ("CO",)
+
+
+_CLAVES_TIPO_UI = {
+    "CC": {
+        "etiqueta": "doc.tipo.CC",
+        "etiqueta_corta": "doc.etiqueta.CC",
+        "pista_numero": "js.id.pista_cc",
+        "escanear": "js.id.esc_documento",
+        "ayuda_codigo": "js.id.ayuda_codigo_cc",
+        "ayuda_manual": "js.id.ayuda_manual_cc",
+        "foto_boton": "js.id.tomar_foto_doc",
+        "foto_ayuda_sin_codigo": "js.id.foto_sin_codigo",
+    },
+    "CE": {
+        "etiqueta": "doc.tipo.CE",
+        "etiqueta_corta": "doc.etiqueta.CE",
+        "pista_numero": "js.id.pista_ce",
+        "escanear": "js.id.esc_ce",
+        "ayuda_codigo": "js.id.ayuda_codigo_ce",
+        "ayuda_manual": "js.id.ayuda_manual_ce",
+        "foto_boton": "js.id.tomar_foto_doc",
+        "foto_ayuda_sin_codigo": "js.id.foto_sin_codigo",
+    },
+    "PAS": {
+        "etiqueta": "doc.tipo.PAS",
+        "etiqueta_corta": "doc.etiqueta.PAS",
+        "pista_numero": "js.id.pista_pas",
+        "ayuda_manual": "js.id.ayuda_manual_pas",
+        "foto_boton": "js.id.tomar_foto_pas",
+        "foto_ayuda_sin_codigo": "js.id.foto_pasaporte",
+    },
+}
+
+
+def _validar_catalogo() -> None:
+    """Invariante de importación: todo país habilitado tiene perfil completo.
+
+    `PAISES_HABILITADOS` conserva el orden del selector y es la única lista de
+    aceptación de la API; `PERFILES` es la fuente de reglas. Si divergen, el
+    proceso falla al importar en vez de aceptar un país sin perfil o esconder
+    un perfil silenciosamente.
+    """
+    if not re.fullmatch(r"[A-Z]{2}", PAIS_DEFECTO):
+        raise RuntimeError("PAIS_DEFECTO debe ser un código ISO de dos letras mayúsculas")
+    faltantes = sorted(set(PAISES_HABILITADOS) - set(PERFILES))
+    if faltantes:
+        raise RuntimeError(f"Países habilitados sin perfil en app/paises.py: {', '.join(faltantes)}")
+    sobrantes = sorted(set(PERFILES) - set(PAISES_HABILITADOS))
+    if sobrantes:
+        raise RuntimeError(f"Perfiles sin país habilitado en app/paises.py: {', '.join(sobrantes)}")
+    if PAIS_DEFECTO not in PAISES_HABILITADOS:
+        raise RuntimeError(f"El país por defecto {PAIS_DEFECTO} debe estar habilitado")
+    if PAIS_DEFECTO not in PERFILES:
+        raise RuntimeError(f"El país por defecto {PAIS_DEFECTO} no tiene perfil")
+    for codigo in PAISES_HABILITADOS:
+        perfil = PERFILES[codigo]
+        if perfil.codigo != codigo:
+            raise RuntimeError(f"Perfil {codigo} tiene codigo={perfil.codigo!r}")
+        desconocidos = sorted(set(perfil.tipos_documento) - set(REGISTRO_DOCUMENTOS))
+        if desconocidos:
+            raise RuntimeError(
+                f"El perfil {codigo} usa tipos de documento no registrados: {', '.join(desconocidos)}"
+            )
+        if perfil.tipo_documento_defecto not in perfil.tipos_documento:
+            raise RuntimeError(
+                f"El tipo por defecto {perfil.tipo_documento_defecto!r} no está en el perfil {codigo}"
+            )
+        if not perfil.prefijo.isdigit():
+            raise RuntimeError(f"El prefijo del perfil {codigo} debe ser numérico")
+        if len(perfil.prefijo) != 2:
+            raise RuntimeError(
+                f"El perfil {codigo} debe usar un prefijo de dos dígitos"
+            )
+        if perfil.longitud_nacional <= len(perfil.prefijo):
+            raise RuntimeError(
+                f"El perfil {codigo} necesita longitud_nacional mayor que su prefijo"
+            )
+        if (
+            not isinstance(perfil.movil_nacional_empieza, str)
+            or not perfil.movil_nacional_empieza.isdigit()
+        ):
+            raise RuntimeError(
+                f"El perfil {codigo} necesita movil_nacional_empieza con dígitos no vacíos"
+            )
+        if len(perfil.movil_nacional_empieza) > perfil.longitud_nacional:
+            raise RuntimeError(
+                f"El perfil {codigo} tiene movil_nacional_empieza más largo que el número nacional"
+            )
+        if perfil.min_digitos_contacto > perfil.max_digitos_contacto:
+            raise RuntimeError(f"El perfil {codigo} tiene min/max_digitos_contacto inconsistentes")
+        if perfil.min_digitos_whatsapp > perfil.max_digitos_whatsapp:
+            raise RuntimeError(f"El perfil {codigo} tiene min/max_digitos_whatsapp inconsistentes")
+        largo_nacional_internacional = len(perfil.prefijo) + perfil.longitud_nacional
+        if not (
+            perfil.min_digitos_contacto
+            <= largo_nacional_internacional
+            <= perfil.max_digitos_contacto
+        ):
+            raise RuntimeError(
+                f"El perfil {codigo} no acepta el largo internacional de su número nacional"
+            )
+        if not (
+            perfil.min_digitos_whatsapp
+            <= largo_nacional_internacional
+            <= perfil.max_digitos_whatsapp
+        ):
+            raise RuntimeError(
+                f"El perfil {codigo} no acepta el largo internacional de su número nacional en WhatsApp"
+            )
+        try:
+            ZoneInfo(perfil.zona_horaria)
+        except ZoneInfoNotFoundError as exc:
+            raise RuntimeError(
+                f"El perfil {codigo} usa una zona horaria no válida: {perfil.zona_horaria!r}"
+            ) from exc
+    faltan_ui = sorted(set(REGISTRO_DOCUMENTOS) - set(_CLAVES_TIPO_UI))
+    if faltan_ui:
+        raise RuntimeError(
+            f"Tipos de documento sin claves de interfaz: {', '.join(faltan_ui)}"
+        )
+
+
+_validar_catalogo()
+
+
+def _texto_i18n(clave: str, valor: str, **parametros) -> str:
+    from app import i18n
+
+    return i18n.t(clave, **parametros) if i18n.clave_existe(clave) else valor
+
+
+def normalizar_codigo_pais(valor: str | None, *, defecto: str | None = PAIS_DEFECTO) -> str:
+    """Normaliza un código ISO; sin valor usa el país por defecto si se indica."""
+    codigo = (valor or "").strip().upper()
+    if not codigo:
+        if defecto is not None:
+            candidato = (defecto or "").strip().upper()
+            if not re.fullmatch(r"[A-Z]{2}", candidato):
+                raise PaisInvalido(_texto_i18n("error.pais.invalido", "País no válido"))
+            if candidato not in PAISES_HABILITADOS or candidato not in PERFILES:
+                raise PaisInvalido(
+                    _texto_i18n(
+                        "error.pais.no_soportado",
+                        f"País no soportado: {candidato}",
+                        codigo=candidato,
+                    )
+                )
+            return candidato
+        raise PaisInvalido(_texto_i18n("error.pais.invalido", "País no válido"))
+    if not re.fullmatch(r"[A-Z]{2}", codigo):
+        raise PaisInvalido(_texto_i18n("error.pais.invalido", "País no válido"))
+    # _validar_catalogo garantiza PAISES_HABILITADOS ⊆ PERFILES.
+    if codigo not in PAISES_HABILITADOS or codigo not in PERFILES:
+        raise PaisInvalido(
+            _texto_i18n(
+                "error.pais.no_soportado",
+                f"País no soportado: {codigo}",
+                codigo=codigo,
+            )
+        )
+    return codigo
+
+
+def validar_codigo_pais(valor: str | None) -> str:
+    """Código obligatorio de un país habilitado; 400 en la API si no existe."""
+    return normalizar_codigo_pais(valor, defecto=None)
+
+
+def obtener_perfil(codigo: str | PerfilPais | None = None) -> PerfilPais:
+    """Perfil del país; sin código usa Colombia. Código desconocido → PaisInvalido."""
+    if isinstance(codigo, PerfilPais):
+        return codigo
+    return PERFILES[normalizar_codigo_pais(codigo)]
+
+
+def perfil_seguro(codigo: str | None = None) -> PerfilPais:
+    """Perfil para presentación; un dato histórico inválido cae a Colombia."""
+    try:
+        return obtener_perfil(codigo)
+    except PaisInvalido:
+        return PERFILES[PAIS_DEFECTO]
+
+
+def paises_habilitados() -> tuple[PerfilPais, ...]:
+    return tuple(PERFILES[codigo] for codigo in PAISES_HABILITADOS)
+
+
+def _campo_traducido(base: PerfilPais, canonico: PerfilPais | None, campo: str, clave: str) -> str:
+    valor = getattr(base, campo)
+    if canonico is not None and valor != getattr(canonico, campo):
+        return valor
+    return _texto_i18n(clave, valor)
+
+
+def perfil_traducido(codigo: str | PerfilPais | None = None) -> PerfilPais:
+    """Perfil con sus textos visibles en el idioma activo.
+
+    Los perfiles del catálogo usan `pais.<codigo>.*`; un perfil de prueba que
+    cambia un campo conserva su valor literal y el resto se traduce si existe
+    la clave del idioma.
+    """
+    base = obtener_perfil(codigo)
+    canonico = PERFILES.get(base.codigo)
+    codigo_pais = base.codigo
+    return dataclasses.replace(
+        base,
+        nombre=_campo_traducido(base, canonico, "nombre", f"pais.{codigo_pais}.nombre"),
+        placeholder_celular=_campo_traducido(
+            base, canonico, "placeholder_celular", f"pais.{codigo_pais}.placeholder_celular"
+        ),
+        ayuda_whatsapp=_campo_traducido(
+            base, canonico, "ayuda_whatsapp", f"pais.{codigo_pais}.ayuda_whatsapp"
+        ),
+        texto_movil_whatsapp=_campo_traducido(
+            base,
+            canonico,
+            "texto_movil_whatsapp",
+            f"pais.{codigo_pais}.texto_movil_whatsapp",
+        ),
+        documento_principal=_campo_traducido(
+            base,
+            canonico,
+            "documento_principal",
+            f"pais.{codigo_pais}.documento_principal",
+        ),
+        autoridad_documento=_campo_traducido(
+            base,
+            canonico,
+            "autoridad_documento",
+            f"pais.{codigo_pais}.autoridad_documento",
+        ),
+        texto_reclamo_documento=_campo_traducido(
+            base,
+            canonico,
+            "texto_reclamo_documento",
+            f"pais.{codigo_pais}.texto_reclamo_documento",
+        ),
+        texto_cotejo_nombre=_campo_traducido(
+            base,
+            canonico,
+            "texto_cotejo_nombre",
+            f"pais.{codigo_pais}.texto_cotejo_nombre",
+        ),
+        texto_cotejo_nombre_apellidos=_campo_traducido(
+            base,
+            canonico,
+            "texto_cotejo_nombre_apellidos",
+            f"pais.{codigo_pais}.texto_cotejo_nombre_apellidos",
+        ),
+    )
+
+
+def perfil_traducido_seguro(codigo: str | PerfilPais | None = None) -> PerfilPais:
+    """Perfil traducido para presentación; un código histórico cae a Colombia."""
+    return perfil_traducido(perfil_seguro(codigo))
+
+
+def opciones_pais() -> list[dict[str, str]]:
+    """Opciones del selector de país servidas al cliente."""
+    return [
+        {
+            "codigo": perfil.codigo,
+            "nombre": perfil.nombre,
+            "prefijo": perfil.prefijo,
+            "etiqueta": perfil.etiqueta,
+        }
+        for perfil in (perfil_traducido(p.codigo) for p in paises_habilitados())
+    ]
+
+
+@lru_cache(maxsize=16)
+def _zoneinfo(nombre: str) -> ZoneInfo:
+    """Instancia inmutable y cacheada por nombre de zona."""
+    return ZoneInfo(nombre)
+
+
+def zona_horaria_de(codigo: str | PerfilPais | None = None) -> ZoneInfo:
+    return _zoneinfo(obtener_perfil(codigo).zona_horaria)
+
+
+def _texto_tipo_ui(tipo: TipoDocumento, campo: str) -> str:
+    valor = getattr(tipo, campo)
+    clave = _CLAVES_TIPO_UI.get(tipo.codigo, {}).get(campo)
+    return _texto_i18n(clave, valor) if clave else valor
+
+
+def perfil_ui(perfil: str | PerfilPais | None = None) -> dict:
+    """Configuración serializable para plantillas y para identificacion.js."""
+    actual = perfil_traducido_seguro(perfil)
+    return {
+        "codigo": actual.codigo,
+        "nombre": actual.nombre,
+        "prefijo": actual.prefijo,
+        "etiqueta": actual.etiqueta,
+        "zona_horaria": actual.zona_horaria,
+        "placeholder_celular": actual.placeholder_celular,
+        "ayuda_whatsapp": actual.ayuda_whatsapp,
+        "texto_movil_whatsapp": actual.texto_movil_whatsapp,
+        "documento_principal": actual.documento_principal,
+        "autoridad_documento": actual.autoridad_documento,
+        "texto_reclamo_documento": actual.texto_reclamo_documento,
+        "texto_cotejo_nombre": actual.texto_cotejo_nombre,
+        "texto_cotejo_nombre_apellidos": actual.texto_cotejo_nombre_apellidos,
+        "tipo_defecto": actual.tipo_documento_defecto,
+        "tipos": [
+            {
+                "valor": tipo.codigo,
+                "etiqueta": _texto_tipo_ui(tipo, "etiqueta"),
+                "etiqueta_corta": _texto_tipo_ui(tipo, "etiqueta_corta"),
+                "con_lector": tipo.con_lector,
+                "input_mode": tipo.input_mode,
+                "solo_manual": tipo.solo_manual,
+                "metodos_codigo": list(tipo.metodos_codigo),
+                "pista_numero": _texto_tipo_ui(tipo, "pista_numero"),
+                "escanear": _texto_tipo_ui(tipo, "escanear"),
+                "ayuda_codigo": _texto_tipo_ui(tipo, "ayuda_codigo"),
+                "ayuda_manual": _texto_tipo_ui(tipo, "ayuda_manual"),
+                "foto_boton": _texto_tipo_ui(tipo, "foto_boton"),
+                "foto_ayuda_sin_codigo": _texto_tipo_ui(tipo, "foto_ayuda_sin_codigo"),
+            }
+            for tipo in actual.tipos()
+        ],
+        # Registro global: permite mostrar etiquetas de tipos históricos aunque
+        # el país actual no los ofrezca para registros nuevos.
+        "etiquetas_tipo": {
+            codigo: _texto_i18n(f"doc.etiqueta.{codigo}", tipo.etiqueta)
+            for codigo, tipo in REGISTRO_DOCUMENTOS.items()
+        },
+        "nombres_tipo": {
+            codigo: _texto_i18n(f"doc.tipo.{codigo}", tipo.nombre)
+            for codigo, tipo in REGISTRO_DOCUMENTOS.items()
+        },
+    }
+
+
+def perfil_json(codigo: str | PerfilPais | None = None) -> str:
+    """JSON compacto para `data-perfil-pais`.
+
+    Es un dato de presentación: un código histórico o deshabilitado degrada
+    explícitamente a Colombia en lugar de romper el render de toda la página.
+    """
+    try:
+        return json.dumps(perfil_ui(codigo), ensure_ascii=False, separators=(",", ":"))
+    except (TypeError, ValueError):
+        try:
+            return json.dumps(
+                perfil_ui(perfil_seguro(None)), ensure_ascii=False, separators=(",", ":")
+            )
+        except (TypeError, ValueError):
+            return "{}"

@@ -6,6 +6,10 @@ Fields that request identification — manual entry and visit editing in `/guard
 
 Support research (document formats, readable codes, and browser limits) is in [`outputs/identificacion-documentos-co.md`](../outputs/identificacion-documentos-co.md).
 
+The building country (`Conjunto.pais`, see [`docs/paises-en.md`](paises-en.md)) decides which document types are offered for new records and with which rules. The initial list has only Colombia (`CO`), so this table describes current behavior. Historical type labels come from the global code registry in `app/paises.py`, not from the current country's list; editing a record without changing its document keeps the stored value without revalidating it.
+
+When the content identifies the type by itself, that derived type takes priority over the selector: PDF417 corresponds to `CC` and MRZ TD3 to `PAS`. For an opaque QR or an MRZ TD1/TD2, the server validates the chosen type against the profile's enabled types. A PDF417 or passport not enabled in the country is rejected with a specific message.
+
 ## Document types
 
 | Type | Stored code | Number | What VIE does |
