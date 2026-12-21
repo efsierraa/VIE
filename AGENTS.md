@@ -39,14 +39,15 @@ diagrama ya muestra. Si el diagrama no aclara una relación, no lo pongas.
 
 ## Idiomas
 
-La app se sirve en español e inglés; el español es el idioma por defecto cuando no hay
-preferencia guardada. La preferencia vive en la cookie `vie_idioma`, el selector está en la
-cabecera de `app/templates/base.html` y `<html lang>` declara el idioma activo.
+La app se sirve en español, inglés y portugués de Brasil; el español es el idioma por
+defecto cuando no hay preferencia guardada. La preferencia vive en la cookie
+`vie_idioma`, el selector está en la cabecera de `app/templates/base.html` y
+`<html lang>` declara el idioma activo (`es`, `en` o `pt-BR`).
 
 Todo cambio que agregue, modifique o elimine texto visible en plantillas, JavaScript,
-mensajes de error de la API o etiquetas de exportación actualiza `app/i18n/es.json` y
-`app/i18n/en.json` en la misma PR. No se escribe texto visible nuevo directamente en una
-plantilla o en un archivo JavaScript: se usa una clave del catálogo.
+mensajes de error de la API o etiquetas de exportación actualiza `app/i18n/es.json`,
+`app/i18n/en.json` y `app/i18n/pt.json` en la misma PR. No se escribe texto visible nuevo
+directamente en una plantilla o en un archivo JavaScript: se usa una clave del catálogo.
 
 Las claves son estables y planas; los marcadores `{nombre}` deben existir en todos los
 idiomas. `app/i18n.py` valida la paridad al cargar los catálogos y `tests/test_idiomas.py`
@@ -54,16 +55,18 @@ falla si una clave existe en un idioma y falta en otro, si un valor está vacío
 marcadores no coinciden. La guía para agregar textos e idiomas está en
 [`docs/idiomas.md`](docs/idiomas.md).
 
-Todo cambio de interfaz, mensaje visible o documentación de usuario actualiza en la misma
-PR sus versiones en español e inglés; no se considera terminado si falta una de las dos.
-Esto cubre plantillas, JavaScript, errores de la API, exportaciones, `README.en.md`, las
-páginas de usuario de `docs/wiki/` (con copia `<pagina>-en.md` y enlaces de idioma en
-ambas), las guías de usuario de `docs/` que tengan contraparte `-en.md` y `/acerca` cuando
-aplique. El alcance cerrado de lo que está en ambos idiomas y lo que queda fuera por ser
-desarrollo interno, SOC 2, runbooks, QA o configuración técnica de proveedores está en
-[`docs/idiomas.md`](docs/idiomas.md). El agente de soporte (#212) usa y mantiene las
-versiones en inglés de la wiki y de las guías de soporte para atender usuarios que no leen
-español; si cambia un flujo o mensaje de soporte, actualiza ambas versiones en la misma PR.
+Todo cambio de interfaz, mensaje visible o documentación de usuario se actualiza en todos
+los idiomas que la app tenga disponibles en la misma PR; no se considera terminado si
+falta alguno. Hoy son español, inglés y portugués de Brasil. Esto cubre plantillas,
+JavaScript, errores de la API, exportaciones, `README.en.md`/`README.pt.md`, las páginas
+de usuario de `docs/wiki/` (con copias `<pagina>-en.md` y `<pagina>-pt.md` y enlaces de
+idioma en todas), las guías de usuario de `docs/` que tengan contraparte `-en.md`/`-pt.md`
+y `/acerca` cuando aplique. El alcance cerrado de lo que está traducido y lo que queda
+fuera por ser desarrollo interno, SOC 2, runbooks, QA o configuración técnica de
+proveedores está en [`docs/idiomas.md`](docs/idiomas.md). El agente de soporte (#212) usa
+y mantiene las versiones en inglés y portugués de la wiki y de las guías de soporte para
+atender a usuarios que no leen español; si cambia un flujo o mensaje de soporte, actualiza
+todas las versiones en la misma PR.
 
 ## Issue y PR obligatorios
 
@@ -200,13 +203,14 @@ producto o la forma en que se presenta la app, `app/templates/acerca.html` (la p
 `/acerca`). La documentación describe el cambio tal como queda en el repo.
 
 Todo cambio de flujo, estado, requisito, pantalla o texto visible en la app actualiza en
-la misma PR la página correspondiente de `docs/wiki/` (y `_Sidebar.md` o `Home.md` si
-añade una página), además de `README.md`, `docs/`, `.env.example` y `/acerca` cuando
-aplique. Cuando la página o la guía de usuario tiene versión en inglés, la PR actualiza
-también `<pagina>-en.md`, su enlace de idioma y, si cambia el README, `README.en.md`. La
-wiki de GitHub se sincroniza desde `docs/wiki/` mediante `scripts/sync_wiki.py` y el
-workflow; no se edita directamente en GitHub y el cambio de la wiki viaja en la misma PR.
-La regla completa está en `docs/wiki-publicacion.md`.
+la misma PR la página correspondiente de `docs/wiki/` (y `_Sidebar.md`, `Home.md` o
+`Home-*.md` si añade una página), además de `README.md`, `docs/`, `.env.example` y
+`/acerca` cuando aplique. Como la página o la guía de usuario está en todos los idiomas
+disponibles, la PR actualiza también `<pagina>-en.md`, `<pagina>-pt.md`, sus enlaces de
+idioma y, si cambia el README, `README.en.md` y `README.pt.md`. La wiki de GitHub se
+sincroniza desde `docs/wiki/` mediante `scripts/sync_wiki.py` y el workflow; no se edita
+directamente en GitHub y el cambio de la wiki viaja en la misma PR. La regla completa está
+en `docs/wiki-publicacion.md`.
 
 Si el cambio afecta cómo se explica la app —quién la administra, quién la usa, qué rol
 hace qué— la página `/acerca` se actualiza en la misma PR, con `clarity`.

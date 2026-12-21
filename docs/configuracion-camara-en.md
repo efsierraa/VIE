@@ -1,6 +1,6 @@
 # Camera settings
 
-[Español](configuracion-camara.md) | English
+[Español](configuracion-camara.md) | English | [Português](configuracion-camara-pt.md)
 
 The three gate scanners use the device camera and share the preference for which camera to use and whether experimental AI restoration is enabled. Both preferences are per device and browser, not per account; device names are not sent to the server. The scanners accept both QR codes and barcodes; the format of generated passes and claims is chosen in **My profile** (see [codigos-generados-en.md](codigos-generados-en.md)).
 

@@ -1,6 +1,6 @@
 # Support: reports with screenshots and videos
 
-[Español](soporte.md) | English
+[Español](soporte.md) | English | [Português](soporte-pt.md)
 
 Any authenticated account can report an error, suggestion, or other problem from `/soporte`, with up to 4 images or videos. The app saves the report and its attachments before attempting to publish it; if GitHub is not configured or fails, the report is not lost and administration retries it from `/admin/soporte`.
 

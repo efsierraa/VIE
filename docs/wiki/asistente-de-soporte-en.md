@@ -1,4 +1,4 @@
-**Idioma / Language:** [Español](asistente-de-soporte) | English
+**Idioma / Language:** [Español](asistente-de-soporte) | English | [Português](asistente-de-soporte-pt)
 
 # Support assistant
 

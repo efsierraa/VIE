@@ -1,6 +1,6 @@
 # 2FA for administration and platform — enable and use
 
-[Español](2fa-admin.md) | English
+[Español](2fa-admin.md) | English | [Português](2fa-admin-pt.md)
 
 Administration and platform require a second factor (TOTP, 6 digits every 30 s). Without it, you cannot enter `/admin` or `/plataforma`.
 

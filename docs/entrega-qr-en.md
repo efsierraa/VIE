@@ -1,6 +1,6 @@
 # QR-verified package delivery
 
-[Español](entrega-qr.md) | English
+[Español](entrega-qr.md) | English | [Português](entrega-qr-pt.md)
 
 ## The idea
 

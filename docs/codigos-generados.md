@@ -1,6 +1,6 @@
 # Códigos generados: QR o código de barras
 
-[Español](codigos-generados.md) | [English](codigos-generados-en.md)
+[Español](codigos-generados.md) | [English](codigos-generados-en.md) | [Português](codigos-generados-pt.md)
 
 Los pases de visita y los códigos de reclamo de paquetes se generan en dos formatos
 posibles: **QR** o **código de barras Code128**. La administración del conjunto elige el

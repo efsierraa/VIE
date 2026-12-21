@@ -1,4 +1,4 @@
-**Idioma / Language:** [Español](guarda) | English
+**Idioma / Language:** [Español](guarda) | English | [Português](guarda-pt)
 
 # Guard
 

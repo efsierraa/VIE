@@ -1,6 +1,6 @@
 # Soporte: reportes con capturas y videos
 
-[Español](soporte.md) | [English](soporte-en.md)
+[Español](soporte.md) | [English](soporte-en.md) | [Português](soporte-pt.md)
 
 Cualquier cuenta autenticada puede reportar un error, una sugerencia u otro
 problema desde `/soporte`, con hasta 4 imágenes o videos. La app guarda el

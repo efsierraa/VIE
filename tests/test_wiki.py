@@ -75,22 +75,45 @@ def test_paginas_en_ingles_de_la_wiki_existen():
     assert not faltantes, "Faltan páginas en inglés: " + ", ".join(faltantes)
 
 
+def test_paginas_en_portugues_de_la_wiki_existen():
+    faltantes = []
+    for nombre in sorted(PAGINAS_USUARIO):
+        if not (WIKI_DIR / f"{nombre}-pt.md").is_file():
+            faltantes.append(f"{nombre}-pt.md")
+    assert not faltantes, "Faltan páginas en portugués: " + ", ".join(faltantes)
+
+
 def test_enlaces_de_idioma_apuntan_a_la_pagina_correcta():
     errores = []
     for nombre in sorted(PAGINAS_USUARIO):
         espanol = (WIKI_DIR / f"{nombre}.md").read_text(encoding="utf-8")
         ingles = (WIKI_DIR / f"{nombre}-en.md").read_text(encoding="utf-8")
+        portugues = (WIKI_DIR / f"{nombre}-pt.md").read_text(encoding="utf-8")
         if f"[English]({nombre}-en)" not in espanol:
             errores.append(f"{nombre}.md no enlaza {nombre}-en")
+        if f"[Português]({nombre}-pt)" not in espanol:
+            errores.append(f"{nombre}.md no enlaza {nombre}-pt")
         if f"[Español]({nombre})" not in ingles:
             errores.append(f"{nombre}-en.md no enlaza {nombre}")
-        for pagina, texto in ((f"{nombre}.md", espanol), (f"{nombre}-en.md", ingles)):
+        if f"[Português]({nombre}-pt)" not in ingles:
+            errores.append(f"{nombre}-en.md no enlaza {nombre}-pt")
+        if f"[Español]({nombre})" not in portugues:
+            errores.append(f"{nombre}-pt.md no enlaza {nombre}")
+        if f"[English]({nombre}-en)" not in portugues:
+            errores.append(f"{nombre}-pt.md no enlaza {nombre}-en")
+        for pagina, texto in (
+            (f"{nombre}.md", espanol),
+            (f"{nombre}-en.md", ingles),
+            (f"{nombre}-pt.md", portugues),
+        ):
             encabezado = " ".join(texto.splitlines()[:4])
             if "Idioma / Language" not in encabezado:
                 errores.append(f"{pagina} no tiene enlace de idioma en la cabecera")
     sidebar = (WIKI_DIR / "_Sidebar.md").read_text(encoding="utf-8")
     if "[English](Home-en)" not in sidebar:
         errores.append("_Sidebar.md no enlaza Home-en")
+    if "[Português](Home-pt)" not in sidebar:
+        errores.append("_Sidebar.md no enlaza Home-pt")
     assert not errores, "Enlaces de idioma incorrectos: " + ", ".join(errores)
 
 
@@ -98,6 +121,12 @@ def test_home_en_indexa_las_paginas_en_ingles():
     texto = (WIKI_DIR / "Home-en.md").read_text(encoding="utf-8")
     for nombre in sorted(PAGINAS_USUARIO - {"Home"}):
         assert f"]({nombre}-en)" in texto
+
+
+def test_home_pt_indexa_las_paginas_en_portugues():
+    texto = (WIKI_DIR / "Home-pt.md").read_text(encoding="utf-8")
+    for nombre in sorted(PAGINAS_USUARIO - {"Home"}):
+        assert f"]({nombre}-pt)" in texto
 
 
 def test_enlaces_internos_de_la_wiki_resuelven():
@@ -136,20 +165,34 @@ def test_readme_enlaza_a_la_wiki_y_a_la_regla():
     assert "docs/wiki-publicacion.md" in readme
     assert "docs/wiki/" in readme
     assert "README.en.md" in readme
+    assert "README.pt.md" in readme
     readme_en = (ROOT / "README.en.md").read_text(encoding="utf-8")
     assert "README.md" in readme_en
+    assert "README.pt.md" in readme_en
     assert "docs/wiki/" in readme_en
+    readme_pt = (ROOT / "README.pt.md").read_text(encoding="utf-8")
+    assert "README.md" in readme_pt
+    assert "README.en.md" in readme_pt
+    assert "docs/wiki/" in readme_pt
     for archivo in sorted(GUIA_USUARIO_BILINGUE):
         espanol = ROOT / "docs" / f"{archivo}.md"
         ingles = ROOT / "docs" / f"{archivo}-en.md"
+        portugues = ROOT / "docs" / f"{archivo}-pt.md"
         assert espanol.is_file(), f"Falta {espanol}"
         assert ingles.is_file(), f"Falta {ingles}"
+        assert portugues.is_file(), f"Falta {portugues}"
         texto_es = espanol.read_text(encoding="utf-8")
         texto_en = ingles.read_text(encoding="utf-8")
+        texto_pt = portugues.read_text(encoding="utf-8")
         assert f"[English]({archivo}-en.md)" in texto_es
+        assert f"[Português]({archivo}-pt.md)" in texto_es
         assert f"[Español]({archivo}.md)" in texto_en
+        assert f"[Português]({archivo}-pt.md)" in texto_en
+        assert f"[Español]({archivo}.md)" in texto_pt
+        assert f"[English]({archivo}-en.md)" in texto_pt
     for nombre in sorted(PAGINAS_USUARIO):
         assert (WIKI_DIR / f"{nombre}-en.md").is_file()
+        assert (WIKI_DIR / f"{nombre}-pt.md").is_file()
     agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "docs/wiki/" in agents
     assert "scripts/sync_wiki.py" in agents
@@ -159,9 +202,11 @@ def test_readme_enlaza_a_la_wiki_y_a_la_regla():
     assert "UX/UI" in publicacion
     assert "*-en.md" not in publicacion or "<pagina>-en.md" in publicacion
     assert "README.en.md" in publicacion
+    assert "README.pt.md" in publicacion
     idiomas = (ROOT / "docs" / "idiomas.md").read_text(encoding="utf-8")
-    assert "Documentación de usuario en ambos idiomas" in idiomas
+    assert "Documentación de usuario en todos los idiomas" in idiomas
     assert "README.en.md" in idiomas
+    assert "README.pt.md" in idiomas
     assert "#212" in idiomas
 
 
