@@ -319,13 +319,13 @@ footer p { margin: 4px 0; }
     <h3>Listado de pull requests</h3>
     <p class="sub">Incluye humanas y Dependabot. «Issue» muestra solo referencias explícitas de cierre (Closes/Fixes/Resolves) encontradas en el cuerpo.</p>
     <div class="filters">
-      <input id="q-prs" type="search" placeholder="Buscar número, título, autor o issue…" aria-label="Buscar pull requests">
-      <select id="f-status" data-key="status" aria-label="Estado de las PRs">
+      <input id="q-prs" type="search" autocomplete="off" placeholder="Buscar número, título, autor o issue…" aria-label="Buscar pull requests">
+      <select id="f-status" data-key="status" autocomplete="off" aria-label="Estado de las PRs">
         <option value="all">Todos los estados</option>
         <option value="merged">Mergeadas</option>
         <option value="closed">Cerradas sin merge</option>
       </select>
-      <select id="f-type" data-key="type" aria-label="Tipo de PR">
+      <select id="f-type" data-key="type" autocomplete="off" aria-label="Tipo de PR">
         <option value="all">Todos los tipos</option>
         <option value="feat">feat</option>
         <option value="fix">fix</option>
@@ -336,10 +336,11 @@ footer p { margin: 4px 0; }
         <option value="test">test</option>
         <option value="otro">otro</option>
       </select>
-      <select id="f-month" data-key="month" aria-label="Mes de apertura de la PR">
+      <select id="f-month" data-key="month" autocomplete="off" aria-label="Mes de apertura de la PR">
         <option value="all">Todos los meses</option>
         <option value="2026-09">sep 2026</option>
         <option value="2026-10">oct 2026</option>
+        <option value="2026-11">nov 2026</option>
         <option value="2026-12">dic 2026</option>
       </select>
       <span class="count" id="prs-count">Mostrando 155 de 155</span>
@@ -371,17 +372,19 @@ footer p { margin: 4px 0; }
     <h3>Listado de issues</h3>
     <p class="sub">Filtra por texto, etiqueta o mes de creación.</p>
     <div class="filters">
-      <input id="q-issues" type="search" placeholder="Buscar número o título…" aria-label="Buscar issues">
-      <select id="f-label-issue" data-key="label" aria-label="Etiqueta del issue">
+      <input id="q-issues" type="search" autocomplete="off" placeholder="Buscar número o título…" aria-label="Buscar issues">
+      <select id="f-label-issue" data-key="label" autocomplete="off" aria-label="Etiqueta del issue">
         <option value="all">Todas las etiquetas</option>
         <option value="enhancement">enhancement</option>
         <option value="documentation">documentation</option>
         <option value="bug">bug</option>
         <option value="none">Sin etiqueta</option>
       </select>
-      <select id="f-month-issue" data-key="month" aria-label="Mes de creación del issue">
+      <select id="f-month-issue" data-key="month" autocomplete="off" aria-label="Mes de creación del issue">
         <option value="all">Todos los meses</option>
         <option value="2026-09">sep 2026</option>
+        <option value="2026-10">oct 2026</option>
+        <option value="2026-11">nov 2026</option>
         <option value="2026-12">dic 2026</option>
       </select>
       <span class="count" id="issues-count">Mostrando 118 de 118</span>
@@ -438,10 +441,11 @@ footer p { margin: 4px 0; }
           if (!key) return;
           var value = row.dataset[key] || '';
           if (key === 'label') {
+            var tokens = value.split(/\s+/).filter(Boolean);
             if (sel.value === 'none') {
-              ok = ok && (value === '' || value === 'none');
+              ok = ok && (tokens.length === 0 || (tokens.length === 1 && tokens[0] === 'none'));
             } else {
-              ok = ok && value.split(' ').indexOf(sel.value) !== -1;
+              ok = ok && tokens.indexOf(sel.value) !== -1;
             }
           } else {
             ok = ok && value === sel.value;
@@ -454,6 +458,7 @@ footer p { margin: 4px 0; }
     }
     q.addEventListener('input', apply);
     selects.forEach(function (sel) { sel.addEventListener('change', apply); });
+    apply();
   }
   wireTable({table:'tabla-prs', q:'q-prs', count:'prs-count', selects:['f-status','f-type','f-month']});
   wireTable({table:'tabla-issues', q:'q-issues', count:'issues-count', selects:['f-label-issue','f-month-issue']});
