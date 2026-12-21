@@ -1316,16 +1316,12 @@ def guardar_config(
         if anterior != nuevo_limite:
             cambios.append(f"límite diario: {anterior} → {nuevo_limite}")
             reg.limite_diario = nuevo_limite
+    cambios_texto = "; ".join(cambios)
+    autor = (por or "").strip()[:50] or None
     cambio_api_key = False
     if nueva_api_key is not SIN_CAMBIOS:
         if nueva_api_key is None:
-            db.execute(
-                update(AsistenteConfig)
-                .where(AsistenteConfig.id == reg.id)
-                .values(api_key_cifrada=None)
-                .execution_options(synchronize_session=False)
-            )
-            cambio_api_key = True
+            reg.api_key_cifrada = None
         else:
             try:
                 cifrada = integraciones.cifrar({"api_key": nueva_api_key})
@@ -1335,15 +1331,10 @@ def guardar_config(
                         idioma_actual, "asistente.config_falta_clave_cifrado"
                     )
                 ) from exc
-            db.execute(
-                update(AsistenteConfig)
-                .where(AsistenteConfig.id == reg.id)
-                .values(api_key_cifrada=cifrada)
-                .execution_options(synchronize_session=False)
-            )
-            cambio_api_key = True
+            reg.api_key_cifrada = cifrada
+        cambio_api_key = True
     if cambios or cambio_api_key:
-        reg.actualizado_por = (por or "").strip()[:50] or None
+        reg.actualizado_por = autor
         reg.actualizado_at = utcnow()
         try:
             db.commit()
@@ -1353,8 +1344,8 @@ def guardar_config(
             raise
         log.info(
             "asistente_config_actualizada por=%s cambios=%s",
-            reg.actualizado_por or "?",
-            "; ".join(cambios),
+            autor or "?",
+            cambios_texto,
         )
     return reg
 
