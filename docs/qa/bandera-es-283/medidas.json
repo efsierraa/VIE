@@ -1,303 +1,310 @@
 {
   "metadata": {
-    "date": "2026-12-21",
-    "branch": "efsierraa/bandera-es-283",
-    "tool": "Chrome DevTools Protocol (headless)",
-    "page": "GET /login",
-    "browser": "Chrome/159.0.8154.113"
+    "fecha": "2026-12-21T17:36:00-05:00",
+    "rama": "efsierraa/bandera-es-283",
+    "commit": "77b972ad420e0b0d0a2c3cbae7f09e9070568edc",
+    "pagina": "GET /login",
+    "servidor": "uvicorn local en http://127.0.0.1:8791 con SQLite aislada (ignored/qa-283/qa.db); VIE_ENFORCE_ADMIN_2FA=0, VIE_COOKIE_SECURE=0, VIE_RATE_LIMIT=0",
+    "navegador": "Chrome/159.0.8154.113",
+    "protocolo": "Chrome DevTools Protocol (headless)",
+    "anchos": [
+      390,
+      1100
+    ],
+    "idiomas": [
+      "es"
+    ]
   },
   "windows": {
-    "selector-idioma-390": {
-      "url": "http://127.0.0.1:8791/login",
-      "lang": "es",
-      "viewport": {
-        "width": 390,
-        "height": 844
-      },
-      "client_width": 390,
-      "scroll_width": 390,
-      "scroll_height": 844,
-      "horizontal_overflow": false,
-      "selector": {
-        "x": 12.8,
-        "y": 58.39,
-        "width": 241.36,
-        "height": 50,
-        "right": 254.16,
-        "bottom": 108.39
-      },
-      "group": {
-        "x": 12.8,
-        "y": 58.39,
-        "width": 241.36,
-        "height": 50,
-        "right": 254.16,
-        "bottom": 108.39
-      },
-      "buttons": [
-        {
-          "value": "es",
-          "aria_label": "Español (Latinoamérica)",
-          "aria_current": "true",
-          "rect": {
-            "x": 15.8,
-            "y": 61.39,
-            "width": 56.19,
-            "height": 44,
-            "right": 71.98,
-            "bottom": 105.39
+    "390x844": {
+      "es": {
+        "url": "/login",
+        "language": "es",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "client_width": 390,
+        "client_height": 844,
+        "scroll_width": 390,
+        "scroll_height": 844,
+        "horizontal_overflow": false,
+        "form": {
+          "action": "/idioma",
+          "method": "post"
+        },
+        "group": {
+          "x": 12.8,
+          "y": 58.39,
+          "width": 241.36,
+          "height": 50,
+          "right": 254.16,
+          "bottom": 108.39
+        },
+        "buttons": [
+          {
+            "value": "es",
+            "aria_label": "Español (Latinoamérica)",
+            "aria_current": "true",
+            "rect": {
+              "x": 15.8,
+              "y": 61.39,
+              "width": 56.19,
+              "height": 44,
+              "right": 71.98,
+              "bottom": 105.39
+            },
+            "flag_src": "/static/bandera-es.svg",
+            "flag_natural": [
+              225,
+              150
+            ],
+            "flag_rect": {
+              "x": 22.98,
+              "y": 75.39,
+              "width": 24,
+              "height": 16,
+              "right": 46.98,
+              "bottom": 91.39
+            }
           },
-          "flag_src": "/static/bandera-es.svg",
-          "flag_natural": [
-            225,
-            150
-          ],
-          "flag_rect": {
-            "x": 22.98,
-            "y": 75.39,
-            "width": 24,
-            "height": 16,
-            "right": 46.98,
-            "bottom": 91.39
+          {
+            "value": "en",
+            "aria_label": "Inglés (Estados Unidos)",
+            "aria_current": null,
+            "rect": {
+              "x": 73.98,
+              "y": 61.39,
+              "width": 59.03,
+              "height": 44,
+              "right": 133.02,
+              "bottom": 105.39
+            },
+            "flag_src": "/static/bandera-us.svg",
+            "flag_natural": [
+              225,
+              150
+            ],
+            "flag_rect": {
+              "x": 81.17,
+              "y": 75.39,
+              "width": 24,
+              "height": 16,
+              "right": 105.17,
+              "bottom": 91.39
+            }
+          },
+          {
+            "value": "pt",
+            "aria_label": "Portugués (Brasil)",
+            "aria_current": null,
+            "rect": {
+              "x": 135.02,
+              "y": 61.39,
+              "width": 57.14,
+              "height": 44,
+              "right": 192.16,
+              "bottom": 105.39
+            },
+            "flag_src": "/static/bandera-br.svg",
+            "flag_natural": [
+              225,
+              150
+            ],
+            "flag_rect": {
+              "x": 142.2,
+              "y": 75.39,
+              "width": 24,
+              "height": 16,
+              "right": 166.2,
+              "bottom": 91.39
+            }
+          },
+          {
+            "value": "fr",
+            "aria_label": "Francés (Canadá)",
+            "aria_current": null,
+            "rect": {
+              "x": 194.16,
+              "y": 61.39,
+              "width": 57,
+              "height": 44,
+              "right": 251.16,
+              "bottom": 105.39
+            },
+            "flag_src": "/static/bandera-ca.svg",
+            "flag_natural": [
+              225,
+              150
+            ],
+            "flag_rect": {
+              "x": 201.34,
+              "y": 75.39,
+              "width": 24,
+              "height": 16,
+              "right": 225.34,
+              "bottom": 91.39
+            }
+          }
+        ],
+        "footer_flag": {
+          "src": "/static/bandera-co.svg",
+          "rect": {
+            "x": 320.17,
+            "y": 727.34,
+            "width": 19.19,
+            "height": 12.8,
+            "right": 339.36,
+            "bottom": 740.14
           }
         },
-        {
-          "value": "en",
-          "aria_label": "Inglés (Estados Unidos)",
-          "aria_current": null,
-          "rect": {
-            "x": 73.98,
-            "y": 61.39,
-            "width": 59.03,
-            "height": 44,
-            "right": 133.02,
-            "bottom": 105.39
-          },
-          "flag_src": "/static/bandera-us.svg",
-          "flag_natural": [
-            225,
-            150
-          ],
-          "flag_rect": {
-            "x": 81.17,
-            "y": 75.39,
-            "width": 24,
-            "height": 16,
-            "right": 105.17,
-            "bottom": 91.39
-          }
-        },
-        {
-          "value": "pt",
-          "aria_label": "Portugués (Brasil)",
-          "aria_current": null,
-          "rect": {
-            "x": 135.02,
-            "y": 61.39,
-            "width": 57.14,
-            "height": 44,
-            "right": 192.16,
-            "bottom": 105.39
-          },
-          "flag_src": "/static/bandera-br.svg",
-          "flag_natural": [
-            225,
-            150
-          ],
-          "flag_rect": {
-            "x": 142.2,
-            "y": 75.39,
-            "width": 24,
-            "height": 16,
-            "right": 166.2,
-            "bottom": 91.39
-          }
-        },
-        {
-          "value": "fr",
-          "aria_label": "Francés (Canadá)",
-          "aria_current": null,
-          "rect": {
-            "x": 194.16,
-            "y": 61.39,
-            "width": 57,
-            "height": 44,
-            "right": 251.16,
-            "bottom": 105.39
-          },
-          "flag_src": "/static/bandera-ca.svg",
-          "flag_natural": [
-            225,
-            150
-          ],
-          "flag_rect": {
-            "x": 201.34,
-            "y": 75.39,
-            "width": 24,
-            "height": 16,
-            "right": 225.34,
-            "bottom": 91.39
-          }
-        }
-      ],
-      "footer_flag": {
-        "src": "/static/bandera-co.svg",
-        "rect": {
-          "x": 320.17,
-          "y": 727.34,
-          "width": 19.19,
-          "height": 12.8,
-          "right": 339.36,
-          "bottom": 740.14
-        }
-      },
-      "overflowing": []
+        "overflowingElements": []
+      }
     },
-    "selector-idioma-1100": {
-      "url": "http://127.0.0.1:8791/login",
-      "lang": "es",
-      "viewport": {
-        "width": 1100,
-        "height": 900
-      },
-      "client_width": 1100,
-      "scroll_width": 1100,
-      "scroll_height": 900,
-      "horizontal_overflow": false,
-      "selector": {
-        "x": 795.45,
-        "y": 11.19,
-        "width": 288.55,
-        "height": 52,
-        "right": 1084,
-        "bottom": 63.19
-      },
-      "group": {
-        "x": 795.45,
-        "y": 11.19,
-        "width": 288.55,
-        "height": 52,
-        "right": 1084,
-        "bottom": 63.19
-      },
-      "buttons": [
-        {
-          "value": "es",
-          "aria_label": "Español (Latinoamérica)",
-          "aria_current": "true",
-          "rect": {
-            "x": 799.45,
-            "y": 15.19,
-            "width": 65.92,
-            "height": 44,
-            "right": 865.38,
-            "bottom": 59.19
+    "1100x900": {
+      "es": {
+        "url": "/login",
+        "language": "es",
+        "viewport": {
+          "width": 1100,
+          "height": 900
+        },
+        "client_width": 1100,
+        "client_height": 900,
+        "scroll_width": 1100,
+        "scroll_height": 900,
+        "horizontal_overflow": false,
+        "form": {
+          "action": "/idioma",
+          "method": "post"
+        },
+        "group": {
+          "x": 795.45,
+          "y": 11.19,
+          "width": 288.55,
+          "height": 52,
+          "right": 1084,
+          "bottom": 63.19
+        },
+        "buttons": [
+          {
+            "value": "es",
+            "aria_label": "Español (Latinoamérica)",
+            "aria_current": "true",
+            "rect": {
+              "x": 799.45,
+              "y": 15.19,
+              "width": 65.92,
+              "height": 44,
+              "right": 865.38,
+              "bottom": 59.19
+            },
+            "flag_src": "/static/bandera-es.svg",
+            "flag_natural": [
+              225,
+              150
+            ],
+            "flag_rect": {
+              "x": 809.84,
+              "y": 29.19,
+              "width": 24,
+              "height": 16,
+              "right": 833.84,
+              "bottom": 45.19
+            }
           },
-          "flag_src": "/static/bandera-es.svg",
-          "flag_natural": [
-            225,
-            150
-          ],
-          "flag_rect": {
-            "x": 809.84,
-            "y": 29.19,
-            "width": 24,
-            "height": 16,
-            "right": 833.84,
-            "bottom": 45.19
+          {
+            "value": "en",
+            "aria_label": "Inglés (Estados Unidos)",
+            "aria_current": null,
+            "rect": {
+              "x": 869.38,
+              "y": 15.19,
+              "width": 68.94,
+              "height": 44,
+              "right": 938.31,
+              "bottom": 59.19
+            },
+            "flag_src": "/static/bandera-us.svg",
+            "flag_natural": [
+              225,
+              150
+            ],
+            "flag_rect": {
+              "x": 879.77,
+              "y": 29.19,
+              "width": 24,
+              "height": 16,
+              "right": 903.77,
+              "bottom": 45.19
+            }
+          },
+          {
+            "value": "pt",
+            "aria_label": "Portugués (Brasil)",
+            "aria_current": null,
+            "rect": {
+              "x": 942.31,
+              "y": 15.19,
+              "width": 66.92,
+              "height": 44,
+              "right": 1009.23,
+              "bottom": 59.19
+            },
+            "flag_src": "/static/bandera-br.svg",
+            "flag_natural": [
+              225,
+              150
+            ],
+            "flag_rect": {
+              "x": 952.7,
+              "y": 29.19,
+              "width": 24,
+              "height": 16,
+              "right": 976.7,
+              "bottom": 45.19
+            }
+          },
+          {
+            "value": "fr",
+            "aria_label": "Francés (Canadá)",
+            "aria_current": null,
+            "rect": {
+              "x": 1013.23,
+              "y": 15.19,
+              "width": 66.77,
+              "height": 44,
+              "right": 1080,
+              "bottom": 59.19
+            },
+            "flag_src": "/static/bandera-ca.svg",
+            "flag_natural": [
+              225,
+              150
+            ],
+            "flag_rect": {
+              "x": 1023.63,
+              "y": 29.19,
+              "width": 24,
+              "height": 16,
+              "right": 1047.63,
+              "bottom": 45.19
+            }
+          }
+        ],
+        "footer_flag": {
+          "src": "/static/bandera-co.svg",
+          "rect": {
+            "x": 675.17,
+            "y": 783.34,
+            "width": 19.19,
+            "height": 12.8,
+            "right": 694.36,
+            "bottom": 796.14
           }
         },
-        {
-          "value": "en",
-          "aria_label": "Inglés (Estados Unidos)",
-          "aria_current": null,
-          "rect": {
-            "x": 869.38,
-            "y": 15.19,
-            "width": 68.94,
-            "height": 44,
-            "right": 938.31,
-            "bottom": 59.19
-          },
-          "flag_src": "/static/bandera-us.svg",
-          "flag_natural": [
-            225,
-            150
-          ],
-          "flag_rect": {
-            "x": 879.77,
-            "y": 29.19,
-            "width": 24,
-            "height": 16,
-            "right": 903.77,
-            "bottom": 45.19
-          }
-        },
-        {
-          "value": "pt",
-          "aria_label": "Portugués (Brasil)",
-          "aria_current": null,
-          "rect": {
-            "x": 942.31,
-            "y": 15.19,
-            "width": 66.92,
-            "height": 44,
-            "right": 1009.23,
-            "bottom": 59.19
-          },
-          "flag_src": "/static/bandera-br.svg",
-          "flag_natural": [
-            225,
-            150
-          ],
-          "flag_rect": {
-            "x": 952.7,
-            "y": 29.19,
-            "width": 24,
-            "height": 16,
-            "right": 976.7,
-            "bottom": 45.19
-          }
-        },
-        {
-          "value": "fr",
-          "aria_label": "Francés (Canadá)",
-          "aria_current": null,
-          "rect": {
-            "x": 1013.23,
-            "y": 15.19,
-            "width": 66.77,
-            "height": 44,
-            "right": 1080,
-            "bottom": 59.19
-          },
-          "flag_src": "/static/bandera-ca.svg",
-          "flag_natural": [
-            225,
-            150
-          ],
-          "flag_rect": {
-            "x": 1023.63,
-            "y": 29.19,
-            "width": 24,
-            "height": 16,
-            "right": 1047.63,
-            "bottom": 45.19
-          }
-        }
-      ],
-      "footer_flag": {
-        "src": "/static/bandera-co.svg",
-        "rect": {
-          "x": 675.17,
-          "y": 783.34,
-          "width": 19.19,
-          "height": 12.8,
-          "right": 694.36,
-          "bottom": 796.14
-        }
-      },
-      "overflowing": []
+        "overflowingElements": []
+      }
     }
   }
 }
