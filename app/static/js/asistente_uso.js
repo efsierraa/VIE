@@ -289,11 +289,33 @@ async function peticionUso(ruta, metodo = "GET", cuerpo = undefined) {
   return {ok: true, datos: datos || {}, status: respuesta.status};
 }
 
-function marcarCargaUso(activa) {
+function iniciarCargaUso() {
   if (!tarjetaUso) return;
-  tarjetaUso.setAttribute("aria-busy", activa ? "true" : "false");
+  const cargas = Number(tarjetaUso.dataset.cargas || "0") + 1;
+  tarjetaUso.dataset.cargas = String(cargas);
+  tarjetaUso.setAttribute("aria-busy", "true");
   const estado = document.getElementById("asistente-uso-estado");
-  if (estado) estado.textContent = activa ? window.t("plataforma.uso_cargando") : "";
+  if (estado) estado.textContent = window.t("plataforma.uso_cargando");
+}
+
+function terminarCargaUso() {
+  if (!tarjetaUso) return;
+  const cargas = Math.max(0, Number(tarjetaUso.dataset.cargas || "0") - 1);
+  tarjetaUso.dataset.cargas = String(cargas);
+  if (cargas > 0) return;
+  tarjetaUso.setAttribute("aria-busy", "false");
+  const estado = document.getElementById("asistente-uso-estado");
+  if (estado) estado.textContent = "";
+}
+
+function nuevaVersionUso(clave) {
+  const siguiente = Number(tarjetaUso.dataset[clave] || "0") + 1;
+  tarjetaUso.dataset[clave] = String(siguiente);
+  return siguiente;
+}
+
+function versionVigenteUso(clave, version) {
+  return Number(tarjetaUso.dataset[clave] || "0") === version;
 }
 
 function mostrarErrorCargaUso(mensaje) {
@@ -349,6 +371,23 @@ function diaProyeccionUso(datos) {
     return Number(hasta.slice(8, 10));
   }
   return null;
+}
+
+function textoProyeccionUso(proyeccion, esUsd) {
+  if (proyeccion === null) return window.t("plataforma.uso_proyeccion_sin_datos");
+  if (esUsd) return formatearUsdUso(proyeccion);
+  return window.t("plataforma.uso_allowance_celda", {
+    valor: formatearEnteroUso(proyeccion),
+    unidad: window.t("plataforma.uso_unidad_tokens"),
+  });
+}
+
+function textoMontoPresupuestoUso(valor, esUsd) {
+  if (esUsd) return formatearUsdUso(valor);
+  return window.t("plataforma.uso_allowance_celda", {
+    valor: formatearEnteroUso(valor),
+    unidad: window.t("plataforma.uso_unidad_tokens"),
+  });
 }
 
 function pintarResumenUso(datos) {
@@ -448,12 +487,7 @@ function pintarResumenUso(datos) {
     const porcentaje = presupuestoValor > 0 ? (gastoValor / presupuestoValor) * 100 : 0;
     const gastoTxt = esUsd ? formatearUsdUso(gastoValor) : formatearEnteroUso(gastoValor);
     const presupuestoTxt = esUsd ? formatearUsdUso(presupuestoValor) : formatearEnteroUso(presupuestoValor);
-    const restanteTxt = esUsd
-      ? formatearUsdUso(restanteValor)
-      : window.t("plataforma.uso_allowance_celda", {
-        valor: formatearEnteroUso(restanteValor),
-        unidad: window.t("plataforma.uso_unidad_tokens"),
-      });
+    const restanteTxt = textoMontoPresupuestoUso(restanteValor, esUsd);
     const porcentajeTxt = formatearPorcentajeUso(porcentaje);
 
     if (chipGasto) {
@@ -494,24 +528,22 @@ function pintarResumenUso(datos) {
 
     const proyeccionCruda = esUsd ? pres.proyeccion_costo_usd : pres.proyeccion_tokens;
     const proyeccion = numeroUso(proyeccionCruda);
-    const proyeccionTxt = proyeccion === null
-      ? window.t("plataforma.uso_proyeccion_sin_datos")
-      : esUsd
-        ? formatearUsdUso(proyeccion)
-        : window.t("plataforma.uso_allowance_celda", {
-          valor: formatearEnteroUso(proyeccion),
-          unidad: window.t("plataforma.uso_unidad_tokens"),
-        });
-    fijarTextoUso("asistente-uso-proyeccion", proyeccionTxt);
+    fijarTextoUso("asistente-uso-proyeccion", textoProyeccionUso(proyeccion, esUsd));
     if (chipProyeccion) {
       if (proyeccion === null) {
         chipProyeccion.hidden = true;
       } else {
         chipProyeccion.hidden = false;
         chipProyeccion.className = "chip";
-        chipProyeccion.textContent = esUsd
-          ? window.t("plataforma.uso_chip_proyeccion", {monto: formatearUsdUso(proyeccion)})
-          : window.t("plataforma.uso_chip_proyeccion_tokens", {tokens: formatearEnteroUso(proyeccion)});
+        if (esUsd) {
+          chipProyeccion.textContent = window.t("plataforma.uso_chip_proyeccion", {
+            monto: formatearUsdUso(proyeccion),
+          });
+        } else {
+          chipProyeccion.textContent = window.t("plataforma.uso_chip_proyeccion_tokens", {
+            tokens: formatearEnteroUso(proyeccion),
+          });
+        }
       }
     }
     if (proyDetalle) {
@@ -521,18 +553,15 @@ function pintarResumenUso(datos) {
       } else {
         const porcentajeProyeccion = presupuestoValor > 0 ? (proyeccion / presupuestoValor) * 100 : 0;
         const parametros = {
-          monto: esUsd
-            ? formatearUsdUso(proyeccion)
-            : window.t("plataforma.uso_allowance_celda", {
-              valor: formatearEnteroUso(proyeccion),
-              unidad: window.t("plataforma.uso_unidad_tokens"),
-            }),
+          monto: textoProyeccionUso(proyeccion, esUsd),
           porcentaje: formatearPorcentajeUso(porcentajeProyeccion),
         };
         const dia = diaProyeccionUso(datos);
-        proyDetalle.textContent = dia !== null
-          ? window.t("plataforma.uso_proyeccion_dia", {...parametros, dia})
-          : window.t("plataforma.uso_proyeccion_generica", parametros);
+        if (dia !== null) {
+          proyDetalle.textContent = window.t("plataforma.uso_proyeccion_dia", {...parametros, dia});
+        } else {
+          proyDetalle.textContent = window.t("plataforma.uso_proyeccion_generica", parametros);
+        }
       }
     }
   }
@@ -709,6 +738,25 @@ function pintarSerieUso(serie, periodo) {
   }
 }
 
+function crearCeldaUsuarioUso(usuario) {
+  const celda = crearCeldaUso(window.t("comun.usuario"));
+  const nombre = document.createElement("strong");
+  nombre.textContent = usuario.nombre || usuario.username || window.t("comun.sin_dato");
+  celda.appendChild(nombre);
+  if (usuario.nombre && usuario.username) {
+    celda.appendChild(document.createElement("br"));
+    const alias = document.createElement("small");
+    alias.textContent = usuario.username;
+    celda.appendChild(alias);
+  }
+  const chips = document.createElement("div");
+  chips.className = "uso-chips";
+  if (usuario.rol) chips.appendChild(crearChipUso(etiquetaRolUso(usuario.rol), `role-${usuario.rol}`));
+  if (usuario.conjunto) chips.appendChild(crearChipUso(usuario.conjunto, "conjunto"));
+  if (chips.childElementCount) celda.appendChild(chips);
+  return celda;
+}
+
 function pintarTopUso(top) {
   const cuerpo = document.getElementById("asistente-uso-top-cuerpo");
   const vacio = document.getElementById("asistente-uso-top-vacio");
@@ -735,22 +783,7 @@ function pintarTopUso(top) {
     puesto.textContent = String(indice + 1);
     fila.appendChild(puesto);
 
-    const celdaUsuario = crearCeldaUso(window.t("comun.usuario"));
-    const nombre = document.createElement("strong");
-    nombre.textContent = usuario.nombre || usuario.username || window.t("comun.sin_dato");
-    celdaUsuario.appendChild(nombre);
-    if (usuario.nombre && usuario.username) {
-      celdaUsuario.appendChild(document.createElement("br"));
-      const alias = document.createElement("small");
-      alias.textContent = usuario.username;
-      celdaUsuario.appendChild(alias);
-    }
-    const chips = document.createElement("div");
-    chips.className = "uso-chips";
-    if (usuario.rol) chips.appendChild(crearChipUso(etiquetaRolUso(usuario.rol), `role-${usuario.rol}`));
-    if (usuario.conjunto) chips.appendChild(crearChipUso(usuario.conjunto, "conjunto"));
-    if (chips.childElementCount) celdaUsuario.appendChild(chips);
-    fila.appendChild(celdaUsuario);
+    fila.appendChild(crearCeldaUsuarioUso(usuario));
 
     const solicitudes = crearCeldaUso(window.t("plataforma.uso_col_solicitudes"));
     solicitudes.textContent = formatearEnteroUso(usuario.solicitudes ?? 0);
@@ -902,23 +935,7 @@ function penalizacionVigenteUso(valor) {
 function crearFilaUsuarioUso(usuario) {
   const fila = document.createElement("tr");
   fila.dataset.usuario = usuario.username || "";
-
-  const celdaUsuario = crearCeldaUso(window.t("comun.usuario"));
-  const nombre = document.createElement("strong");
-  nombre.textContent = usuario.nombre || usuario.username || window.t("comun.sin_dato");
-  celdaUsuario.appendChild(nombre);
-  if (usuario.nombre && usuario.username) {
-    celdaUsuario.appendChild(document.createElement("br"));
-    const alias = document.createElement("small");
-    alias.textContent = usuario.username;
-    celdaUsuario.appendChild(alias);
-  }
-  const chips = document.createElement("div");
-  chips.className = "uso-chips";
-  if (usuario.rol) chips.appendChild(crearChipUso(etiquetaRolUso(usuario.rol), `role-${usuario.rol}`));
-  if (usuario.conjunto) chips.appendChild(crearChipUso(usuario.conjunto, "conjunto"));
-  if (chips.childElementCount) celdaUsuario.appendChild(chips);
-  fila.appendChild(celdaUsuario);
+  fila.appendChild(crearCeldaUsuarioUso(usuario));
 
   const celdaUso = crearCeldaUso(window.t("plataforma.uso_col_uso"));
   celdaUso.textContent = window.t("plataforma.uso_uso_celda", {
@@ -1072,18 +1089,21 @@ function pintarUsuariosUso(datos, filtros) {
 }
 
 async function cargarResumenUso() {
+  if (!tarjetaUso) return false;
   const rango = periodoConFechasUso();
   if (!rango) return false;
+  const version = nuevaVersionUso("versionResumen");
   ocultarErrorCargaUso();
-  marcarCargaUso(true);
+  iniciarCargaUso();
   let res;
   try {
     res = await peticionUso(
       `/resumen?desde=${encodeURIComponent(rango.desde)}&hasta=${encodeURIComponent(rango.hasta)}`,
     );
   } finally {
-    marcarCargaUso(false);
+    terminarCargaUso();
   }
+  if (!versionVigenteUso("versionResumen", version)) return false;
   if (!res || !res.ok) {
     mostrarErrorCargaUso((res && res.error) || window.t("plataforma.uso_error_carga"));
     return false;
@@ -1093,34 +1113,53 @@ async function cargarResumenUso() {
 }
 
 async function cargarUsuariosUso(opciones = {}) {
+  if (!tarjetaUso) return;
   const rango = periodoConFechasUso();
   if (!rango) return;
+  const paginaPrevia = tarjetaUso.dataset.pagina;
   if (opciones.reiniciarPagina) tarjetaUso.dataset.pagina = "1";
   const filtros = leerFiltrosUsuariosUso();
   const pagina = Math.max(1, numeroUso(tarjetaUso.dataset.pagina) ?? 1);
+  const version = nuevaVersionUso("versionUsuarios");
   ocultarErrorCargaUso();
-  marcarCargaUso(true);
+  iniciarCargaUso();
   let res;
   try {
     res = await peticionUso(consultaUsuariosUso(rango, pagina, filtros));
   } finally {
-    marcarCargaUso(false);
+    terminarCargaUso();
   }
+  if (!versionVigenteUso("versionUsuarios", version)) return;
   if (!res || !res.ok) {
+    if (paginaPrevia !== undefined) tarjetaUso.dataset.pagina = paginaPrevia;
     mostrarErrorCargaUso((res && res.error) || window.t("plataforma.uso_error_carga"));
     return;
   }
-  pintarUsuariosUso(res.datos || {}, filtros);
+  const datos = res.datos || {};
+  const total = Math.max(0, numeroUso(datos.total) ?? 0);
+  const porPagina = Math.max(1, numeroUso(datos.por_pagina) ?? USO_POR_PAGINA);
+  const paginas = Math.max(1, Math.ceil(total / porPagina));
+  if (total > 0 && pagina > paginas) {
+    tarjetaUso.dataset.pagina = String(paginas);
+    await cargarUsuariosUso();
+    return;
+  }
+  pintarUsuariosUso(datos, filtros);
 }
 
-async function cargarUsoCompleto() {
-  if (!tarjetaUso || tarjetaUso.dataset.cargando === "1") return;
+async function cargarUsoCompleto(opciones = {}) {
+  if (!tarjetaUso) return;
+  if (!opciones.forzar && Number(tarjetaUso.dataset.cargandoCompleto || "0") > 0) return;
   const rango = periodoConFechasUso();
   if (!rango) return;
-  tarjetaUso.dataset.cargando = "1";
+  tarjetaUso.dataset.cargandoCompleto = String(
+    Number(tarjetaUso.dataset.cargandoCompleto || "0") + 1,
+  );
+  const versionResumen = nuevaVersionUso("versionResumen");
+  const versionUsuarios = nuevaVersionUso("versionUsuarios");
   limpiarAvisoUso();
   ocultarErrorCargaUso();
-  marcarCargaUso(true);
+  iniciarCargaUso();
   const filtros = leerFiltrosUsuariosUso();
   const pagina = Math.max(1, numeroUso(tarjetaUso.dataset.pagina) ?? 1);
   let resResumen;
@@ -1133,22 +1172,30 @@ async function cargarUsoCompleto() {
       peticionUso(consultaUsuariosUso(rango, pagina, filtros)),
     ]);
   } finally {
-    marcarCargaUso(false);
-    delete tarjetaUso.dataset.cargando;
+    terminarCargaUso();
+    const restantes = Math.max(0, Number(tarjetaUso.dataset.cargandoCompleto || "0") - 1);
+    if (restantes === 0) delete tarjetaUso.dataset.cargandoCompleto;
+    else tarjetaUso.dataset.cargandoCompleto = String(restantes);
   }
+  const resumenVigente = versionVigenteUso("versionResumen", versionResumen);
+  const usuariosVigente = versionVigenteUso("versionUsuarios", versionUsuarios);
   let fallo = "";
-  if (resResumen && resResumen.ok) {
-    pintarResumenUso(resResumen.datos || {});
-  } else {
-    fallo = (resResumen && resResumen.error) || window.t("plataforma.uso_error_carga");
+  if (resumenVigente) {
+    if (resResumen && resResumen.ok) {
+      pintarResumenUso(resResumen.datos || {});
+    } else {
+      fallo = (resResumen && resResumen.error) || window.t("plataforma.uso_error_carga");
+    }
   }
-  if (resUsuarios && resUsuarios.ok) {
-    pintarUsuariosUso(resUsuarios.datos || {}, filtros);
-  } else if (!fallo) {
-    fallo = (resUsuarios && resUsuarios.error) || window.t("plataforma.uso_error_carga");
+  if (usuariosVigente) {
+    if (resUsuarios && resUsuarios.ok) {
+      pintarUsuariosUso(resUsuarios.datos || {}, filtros);
+    } else if (!fallo) {
+      fallo = (resUsuarios && resUsuarios.error) || window.t("plataforma.uso_error_carga");
+    }
   }
   if (fallo) mostrarErrorCargaUso(fallo);
-  else tarjetaUso.dataset.cargado = "1";
+  else if (resumenVigente && usuariosVigente) tarjetaUso.dataset.cargado = "1";
 }
 
 function actualizarCurlUso() {
@@ -1237,29 +1284,31 @@ function anadirFilaPrecioUso(precio, cargada = false) {
 function pintarPresupuestoFormularioUso(pres) {
   const form = document.getElementById("asistente-uso-presupuesto-form");
   if (!form) return;
-  fijarCampoUso(form, "presupuesto_mensual_usd", textoCampoPresupuestoUso(pres.mensual_costo_usd));
-  fijarCampoUso(form, "presupuesto_mensual_tokens", textoCampoPresupuestoUso(pres.mensual_tokens));
-  if (Object.prototype.hasOwnProperty.call(pres, "margen_dinamico_pct")) {
-    fijarCampoUso(form, "margen_dinamico_pct", textoCampoOpcionalUso(pres.margen_dinamico_pct));
-  }
-  if (Object.prototype.hasOwnProperty.call(pres, "delay_umbral_solicitudes")) {
-    fijarCampoUso(form, "delay_umbral_solicitudes", textoCampoOpcionalUso(pres.delay_umbral_solicitudes));
-  }
-  if (Object.prototype.hasOwnProperty.call(pres, "delay_segundos")) {
-    fijarCampoUso(form, "delay_segundos", textoCampoOpcionalUso(pres.delay_segundos));
-  }
-  fijarCampoUso(form, "allowance_dinamica", Boolean(pres.allowance_dinamica));
-  fijarCampoUso(form, "presupuesto_duro", Boolean(pres.presupuesto_duro));
+  if (form.dataset.pendiente !== "1") {
+    fijarCampoUso(form, "presupuesto_mensual_usd", textoCampoPresupuestoUso(pres.mensual_costo_usd));
+    fijarCampoUso(form, "presupuesto_mensual_tokens", textoCampoPresupuestoUso(pres.mensual_tokens));
+    if (Object.prototype.hasOwnProperty.call(pres, "margen_dinamico_pct")) {
+      fijarCampoUso(form, "margen_dinamico_pct", textoCampoOpcionalUso(pres.margen_dinamico_pct));
+    }
+    if (Object.prototype.hasOwnProperty.call(pres, "delay_umbral_solicitudes")) {
+      fijarCampoUso(form, "delay_umbral_solicitudes", textoCampoOpcionalUso(pres.delay_umbral_solicitudes));
+    }
+    if (Object.prototype.hasOwnProperty.call(pres, "delay_segundos")) {
+      fijarCampoUso(form, "delay_segundos", textoCampoOpcionalUso(pres.delay_segundos));
+    }
+    fijarCampoUso(form, "allowance_dinamica", Boolean(pres.allowance_dinamica));
+    fijarCampoUso(form, "presupuesto_duro", Boolean(pres.presupuesto_duro));
 
-  const contenedorPrecios = document.getElementById("asistente-uso-precios");
-  if (contenedorPrecios) {
-    const precios = Array.isArray(pres.precios) ? pres.precios : null;
-    if (precios) {
-      limpiarHijosUso(contenedorPrecios);
-      if (precios.length) precios.forEach(precio => anadirFilaPrecioUso(precio, true));
-      else anadirFilaPrecioUso(null, false);
-    } else if (!contenedorPrecios.querySelector(".uso-precio-fila")) {
-      anadirFilaPrecioUso(null, false);
+    const contenedorPrecios = document.getElementById("asistente-uso-precios");
+    if (contenedorPrecios) {
+      const precios = Array.isArray(pres.precios) ? pres.precios : null;
+      if (precios) {
+        limpiarHijosUso(contenedorPrecios);
+        if (precios.length) precios.forEach(precio => anadirFilaPrecioUso(precio, true));
+        else anadirFilaPrecioUso(null, false);
+      } else if (!contenedorPrecios.querySelector(".uso-precio-fila")) {
+        anadirFilaPrecioUso(null, false);
+      }
     }
   }
 
@@ -1320,6 +1369,7 @@ function recogerPreciosUso() {
   const contenedor = document.getElementById("asistente-uso-precios");
   if (!contenedor) return {ok: true, precios: []};
   const precios = [];
+  const modelosVistos = new Set();
   for (const fila of contenedor.querySelectorAll(".uso-precio-fila")) {
     const modeloEl = fila.querySelector('[data-campo="modelo"]');
     const entradaEl = fila.querySelector('[data-campo="entrada"]');
@@ -1329,6 +1379,9 @@ function recogerPreciosUso() {
     const salidaCruda = salidaEl ? salidaEl.value.trim() : "";
     if (!modelo && !entradaCruda && !salidaCruda) continue;
     if (!modelo || !entradaCruda || !salidaCruda) return {ok: false, precios: []};
+    const claveModelo = modelo.toLowerCase();
+    if (modelosVistos.has(claveModelo)) return {ok: false, precios: []};
+    modelosVistos.add(claveModelo);
     const entrada = numeroUso(entradaCruda);
     const salida = numeroUso(salidaCruda);
     if (entrada === null || salida === null || entrada < 0 || salida < 0) {
@@ -1416,6 +1469,7 @@ async function guardarPresupuestoUso(evento) {
       mostrarErrorPresupuestoUso(res.error || window.t("plataforma.uso_error_guardar"));
       return;
     }
+    form.dataset.pendiente = "0";
     avisarUso(window.t("plataforma.uso_presupuesto_guardado"));
     await cargarResumenUso();
   } finally {
@@ -1458,7 +1512,14 @@ function mismaFechaMinutoUso(a, b) {
   if (Number.isNaN(primera.getTime()) || Number.isNaN(segunda.getTime())) {
     return String(a) === String(b);
   }
-  return Math.abs(primera.getTime() - segunda.getTime()) < 60000;
+  return Math.floor(primera.getTime() / 60000) === Math.floor(segunda.getTime() / 60000);
+}
+
+function debeConfirmarBajaAllowanceUso(allowance, original, efectiva) {
+  if (allowance === null) return false;
+  if (original !== null) return allowance < original;
+  if (efectiva !== null) return allowance < efectiva;
+  return false;
 }
 
 function finDeMesUso() {
@@ -1597,10 +1658,10 @@ async function guardarLimitesUso(evento, quitar) {
     const efectivaOriginalCruda = dialogo.dataset.allowanceEfectivaOriginal || "";
     const efectivaOriginal = efectivaOriginalCruda === "" ? null : numeroUso(efectivaOriginalCruda);
     const penalizacionOriginal = dialogo.dataset.penalizacionOriginal || "";
-    const bajaAllowance = allowance !== null && (
-      allowanceOriginal !== null
-        ? allowance < allowanceOriginal
-        : (efectivaOriginal !== null ? allowance < efectivaOriginal : true)
+    const bajaAllowance = debeConfirmarBajaAllowanceUso(
+      allowance,
+      allowanceOriginal,
+      efectivaOriginal,
     );
     if (bajaAllowance) {
       const valor = window.t("plataforma.uso_allowance_celda", {
@@ -1646,7 +1707,10 @@ async function guardarLimitesUso(evento, quitar) {
         datosFila.penalizacion_hasta = cuerpo.penalizacion_hasta;
       }
       if (fila) {
-        fila.replaceWith(crearFilaUsuarioUso(datosFila));
+        const nuevaFila = crearFilaUsuarioUso(datosFila);
+        fila.replaceWith(nuevaFila);
+        const nuevoBoton = nuevaFila.querySelector("button[data-ajustar-uso]");
+        if (nuevoBoton) abridorLimitesUso = nuevoBoton;
         actualizada = true;
       }
     }
@@ -1738,6 +1802,14 @@ async function descargarExportacionUso(evento) {
       if (respuesta.status === 401) detalle = window.t("js.plataforma.sesion_expirada");
       else if (respuesta.status === 403) detalle = window.t("js.plataforma.sin_permisos");
       mostrarErrorExportarUso(detalle || window.t("plataforma.uso_exportacion_error"));
+      return;
+    }
+    const tipo = (respuesta.headers.get("content-type") || "").toLowerCase();
+    const tipoValido = formato === "csv"
+      ? tipo.startsWith("text/csv")
+      : tipo.includes("application/json");
+    if (!tipoValido) {
+      mostrarErrorExportarUso(window.t("plataforma.uso_exportacion_error"));
       return;
     }
     const blob = await respuesta.blob();
@@ -1925,10 +1997,18 @@ function enlazarEventosUso() {
   const botonRevocarToken = document.getElementById("asistente-uso-token-revocar");
   const botonCopiarToken = document.getElementById("asistente-uso-token-copiar");
 
+  if (formPresupuesto) formPresupuesto.dataset.pendiente = "0";
+  const marcarPresupuestoPendienteUso = () => {
+    if (formPresupuesto) formPresupuesto.dataset.pendiente = "1";
+  };
+
   tarjetaUso.addEventListener("toggle", () => {
     if (tarjetaUso.open) {
       actualizarCurlUso();
-      if (tarjetaUso.dataset.cargado !== "1" && tarjetaUso.dataset.cargando !== "1") {
+      if (
+        tarjetaUso.dataset.cargado !== "1"
+        && Number(tarjetaUso.dataset.cargandoCompleto || "0") === 0
+      ) {
         cargarUsoCompleto();
       }
     } else {
@@ -1982,13 +2062,13 @@ function enlazarEventosUso() {
       tarjetaUso.dataset.pagina = "1";
       tarjetaUso.dataset.cargado = "";
       actualizarCurlUso();
-      cargarUsoCompleto();
+      cargarUsoCompleto({forzar: true});
     });
   }
 
   if (reintentar) {
     reintentar.addEventListener("click", () => {
-      if (tarjetaUso.open) cargarUsoCompleto();
+      if (tarjetaUso.open) cargarUsoCompleto({forzar: true});
       else cargarResumenUso();
     });
   }
@@ -2065,9 +2145,12 @@ function enlazarEventosUso() {
 
   if (formPresupuesto) {
     formPresupuesto.addEventListener("submit", guardarPresupuestoUso);
+    formPresupuesto.addEventListener("input", marcarPresupuestoPendienteUso);
+    formPresupuesto.addEventListener("change", marcarPresupuestoPendienteUso);
   }
   if (botonAnadirPrecio) {
     botonAnadirPrecio.addEventListener("click", () => {
+      marcarPresupuestoPendienteUso();
       anadirFilaPrecioUso(null, false);
       const filas = document.querySelectorAll("#asistente-uso-precios .uso-precio-fila");
       const ultima = filas[filas.length - 1];
@@ -2081,7 +2164,10 @@ function enlazarEventosUso() {
       const boton = origen ? origen.closest("button[data-quitar-precio]") : null;
       if (!boton) return;
       const fila = boton.closest(".uso-precio-fila");
-      if (fila) fila.remove();
+      if (fila) {
+        fila.remove();
+        marcarPresupuestoPendienteUso();
+      }
     });
   }
 
@@ -2125,7 +2211,7 @@ function enlazarEventosUso() {
     if (!tarjetaUso.open) return;
     tarjetaUso.dataset.pagina = "1";
     tarjetaUso.dataset.cargado = "";
-    cargarUsoCompleto();
+    cargarUsoCompleto({forzar: true});
   });
 }
 

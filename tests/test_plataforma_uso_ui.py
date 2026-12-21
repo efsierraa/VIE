@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+from html.parser import HTMLParser
 from pathlib import Path
 from uuid import uuid4
 
@@ -81,11 +82,28 @@ def test_tarjeta_uso_en_plataforma_plegada_y_ordenada(cliente_superadmin):
     assert "asistente_uso.js?v=" in panel
 
 
+class _HtmlSinInline(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.scripts_inline = 0
+        self.eventos_inline = []
+
+    def handle_starttag(self, tag, attrs):
+        atributos = dict(attrs)
+        if tag.lower() == "script" and not atributos.get("src"):
+            self.scripts_inline += 1
+        for nombre, _valor in attrs:
+            if nombre.lower().startswith("on"):
+                self.eventos_inline.append(f"{tag}:{nombre}")
+
+
 def test_plantilla_uso_respeta_csp_sin_estilos_ni_scripts_inline(cliente_superadmin):
     panel = cliente_superadmin.get("/plataforma").text
     assert "style=" not in panel
-    assert re.search(r"<script(?![^>]*\bsrc=)[^>]*>", panel) is None
-    assert re.search(r"\son[a-z]+\s*=", panel, re.IGNORECASE) is None
+    parser = _HtmlSinInline()
+    parser.feed(panel)
+    assert parser.scripts_inline == 0
+    assert not parser.eventos_inline
 
 
 def test_ids_del_dashboard_existen_en_la_plantilla(cliente_superadmin):
