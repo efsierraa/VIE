@@ -1776,9 +1776,7 @@ def test_compositor_unico_microfono_asa_y_pensando(client):
     for fragmento in (
         "dataset.dictando",
         "aria-pressed",
-        "es-CO",
-        "en-US",
-        "pt-BR",
+        "localeDeIdioma",
         "localStorage",
         "pointerdown",
         "ArrowRight",

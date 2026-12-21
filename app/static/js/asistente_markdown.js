@@ -53,6 +53,10 @@
   function agregarEnlace(nodo, etiqueta, urlTexto, base, profundidad) {
     const url = urlWikiSegura(urlTexto, base);
     if (!url) {
+      if (profundidad >= 4) {
+        anexarTexto(nodo, `[${etiqueta}](${urlTexto})`);
+        return;
+      }
       anexarTexto(nodo, "[");
       analizarInline(etiqueta, nodo, base, profundidad + 1);
       anexarTexto(nodo, `](${urlTexto})`);
