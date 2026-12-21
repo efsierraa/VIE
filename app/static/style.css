@@ -2188,6 +2188,7 @@ small.nota-manual { color: var(--gris-texto); }
   border: 1px solid var(--gris-borde);
   border-radius: var(--radio);
   background: var(--gris-suave);
+  color: var(--gris-texto);
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   font-size: 0.8rem;
   line-height: 1.45;

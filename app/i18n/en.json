@@ -1825,6 +1825,7 @@
   "js.paquetes_csv.guia_preview": "Tracking number: {guia}",
   "js.paquetes_csv.recibido_preview": "Received by: {nombre}",
   "js.paquetes_csv.archivo_grande": "The file exceeds the maximum of {max} MB.",
+  "js.paquetes_csv.config_invalida": "The page is missing the import routes; reload the page.",
   "error.api.paquetes_csv_vacio": "The CSV is empty or has no data rows",
   "error.api.paquetes_csv_grande": "The CSV cannot exceed {max} MB",
   "error.api.paquetes_csv_utf8": "The CSV must be UTF-8 encoded",

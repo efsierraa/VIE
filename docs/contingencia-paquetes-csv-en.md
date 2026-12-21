@@ -69,7 +69,9 @@ delimited)”. A file in `cp1252` or `ISO-8859-1` is rejected as non-UTF-8.
 
 The header accepts the canonical names in the table above and also the community's
 configured labels for tower and apartment (for example `bloque` and `departamento`)
-instead of `torre` and `apartamento`. Column order is free; the template already includes
+instead of `torre` and `apartamento`. If a configured label matches a reserved column
+(`usuario`, `estado`, `guia`, etc.), use the canonical name `torre` or `apartamento`; the
+label never overrides reserved columns. Column order is free; the template already includes
 the complete order. Tower and apartment values are alphanumeric and accept the formats the
 app already uses (`A1`, `PH`, `101-A`).
 

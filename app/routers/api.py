@@ -1587,47 +1587,53 @@ async def import_users_csv(
 
 
 async def _leer_csv_paquetes(file: UploadFile) -> tuple[bytes, str]:
-    """Lee el CSV con tope de bytes, en bucle, sin cargar archivos enormes."""
-    partes: list[bytes] = []
-    total = 0
-    maximo = CSV_PAQUETES_MAX_BYTES + 1
-    while total < maximo:
-        trozo = await file.read(maximo - total)
+    """Lee como máximo CSV_MAX_BYTES y rechaza el archivo si excede el tope."""
+    buffer = bytearray()
+    while len(buffer) <= CSV_PAQUETES_MAX_BYTES:
+        trozo = await file.read(min(65536, CSV_PAQUETES_MAX_BYTES + 1 - len(buffer)))
         if not trozo:
             break
-        partes.append(trozo)
-        total += len(trozo)
-    raw = b"".join(partes)
-    if len(raw) > CSV_PAQUETES_MAX_BYTES:
-        raise HTTPException(
-            400,
-            i18n.t("error.api.paquetes_csv_grande", max=CSV_PAQUETES_MAX_MB),
-        )
-    return raw, file.filename or "recepciones.csv"
+        if len(buffer) + len(trozo) > CSV_PAQUETES_MAX_BYTES:
+            raise HTTPException(
+                400,
+                i18n.t("error.api.paquetes_csv_grande", max=CSV_PAQUETES_MAX_MB),
+            )
+        buffer.extend(trozo)
+    return bytes(buffer), file.filename or "recepciones.csv"
+
+
+def _ejecutar_csv_paquetes(funcion, admin_id: int, raw: bytes, nombre: str) -> dict:
+    """Abre sesión propia dentro del hilo del threadpool y ejecuta la importación."""
+    with SessionLocal() as db:
+        admin = db.get(User, admin_id)
+        if admin is None:
+            raise HTTPException(401, i18n.t("error.api.no_autenticado"))
+        exigir_conjunto(admin)
+        return funcion(raw, admin, db, nombre)
 
 
 @router.post("/admin/paquetes/csv/preview")
 async def preview_paquetes_csv(
     file: UploadFile = File(...),
     admin: User = Depends(require_api("admin")),
-    db: Session = Depends(get_db),
 ):
     """Valida el CSV de contingencia fila por fila sin crear paquetes."""
-    exigir_conjunto(admin)
     raw, nombre = await _leer_csv_paquetes(file)
-    return await run_in_threadpool(previsualizar_paquetes_csv, raw, admin, db, nombre)
+    return await run_in_threadpool(
+        _ejecutar_csv_paquetes, previsualizar_paquetes_csv, admin.id, raw, nombre
+    )
 
 
 @router.post("/admin/paquetes/csv/importar")
 async def import_paquetes_csv(
     file: UploadFile = File(...),
     admin: User = Depends(require_api("admin")),
-    db: Session = Depends(get_db),
 ):
     """Importa las filas válidas en `en_porteria`, sin duplicar ni notificar."""
-    exigir_conjunto(admin)
     raw, nombre = await _leer_csv_paquetes(file)
-    return await run_in_threadpool(importar_paquetes_csv, raw, admin, db, nombre)
+    return await run_in_threadpool(
+        _ejecutar_csv_paquetes, importar_paquetes_csv, admin.id, raw, nombre
+    )
 
 
 @router.post("/users/{user_id}/invitacion")

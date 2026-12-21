@@ -17,6 +17,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   const urlImportar = formCsv.dataset.importUrl || "";
   const maxBytesCsv = Number(formCsv.dataset.maxBytes) || 0;
   const maxMbCsv = formCsv.dataset.maxMb || "";
+  if (maxBytesCsv <= 0) console.warn("paquetes_csv_max_bytes_ausente");
   const leerJsonCsv = typeof leerJson === "function" ? leerJson : async r => {
     try {
       return await r.json();
@@ -86,6 +87,8 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     if (tituloVistaCsv) tituloVistaCsv.textContent = texto("paquetes_csv.vista_titulo");
   }
 
+  // Contrato de _publicar_fila: crear/creado/duplicado/error. Cualquier otro
+  // valor se trata como error visible en la UI.
   function etiquetaEstadoCsv(estado) {
     return texto(ETIQUETAS_ESTADO_CSV[estado] || "js.paquetes_csv.estado_error");
   }
@@ -100,7 +103,8 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     const td = document.createElement("td");
     td.dataset.etiqueta = columna.etiqueta || "";
     td.dataset.columna = columna.clave || "";
-    td.textContent = contenido == null ? "" : String(contenido);
+    const vacio = contenido === null || contenido === undefined;
+    td.textContent = vacio ? "" : String(contenido);
     return td;
   }
 
@@ -141,7 +145,12 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     const td = document.createElement("td");
     td.dataset.etiqueta = columna.etiqueta || "";
     td.dataset.columna = columna.clave || "";
-    lineasPaqueteCsv(fila).forEach(linea => {
+    const lineas = lineasPaqueteCsv(fila);
+    if (!lineas.length) {
+      td.textContent = texto("comun.sin_dato");
+      return td;
+    }
+    lineas.forEach(linea => {
       const div = document.createElement("div");
       div.className = "paquetes-csv-dato";
       div.textContent = linea;
@@ -171,9 +180,22 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     });
   }
 
-  function archivoDentroDelLimiteCsv(archivo) {
-    if (maxBytesCsv <= 0 || !archivo || archivo.size <= maxBytesCsv) return true;
-    mostrarErrorCsv(texto("js.paquetes_csv.archivo_grande", {max: maxMbCsv}));
+  function archivoParaEnviarCsv() {
+    const archivo = inputCsv.files && inputCsv.files[0];
+    if (!archivo) {
+      mostrarErrorCsv(texto("js.paquetes_csv.elige_archivo"));
+      return null;
+    }
+    if (maxBytesCsv > 0 && archivo.size > maxBytesCsv) {
+      mostrarErrorCsv(texto("js.paquetes_csv.archivo_grande", {max: maxMbCsv}));
+      return null;
+    }
+    return archivo;
+  }
+
+  function urlCsvValida(url) {
+    if (url) return true;
+    mostrarErrorCsv(texto("js.paquetes_csv.config_invalida"));
     return false;
   }
 
@@ -188,9 +210,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     };
   }
 
-  function enviarArchivoCsv(url) {
-    const archivo = inputCsv.files && inputCsv.files[0];
-    if (!archivo) return Promise.resolve(null);
+  function enviarArchivoCsv(url, archivo) {
     const fd = new FormData();
     fd.append("file", archivo, archivo.name);
     return fetch(url, {method: "POST", body: fd});
@@ -200,11 +220,12 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     e.preventDefault();
     if (enviando) return;
     ocultarErrorCsv();
-    if (!inputCsv.files || !inputCsv.files[0]) {
-      mostrarErrorCsv(texto("js.paquetes_csv.elige_archivo"));
+    if (!urlCsvValida(urlPreview)) {
+      limpiarVistaCsv();
       return;
     }
-    if (!archivoDentroDelLimiteCsv(inputCsv.files[0])) {
+    const archivo = archivoParaEnviarCsv();
+    if (!archivo) {
       limpiarVistaCsv();
       return;
     }
@@ -214,12 +235,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     bloquearCsv(btnConfirm, true);
     establecerEstadoCsv(texto("js.paquetes_csv.revisando"));
     try {
-      const r = await enviarArchivoCsv(urlPreview);
-      if (!r) {
-        limpiarVistaCsv();
-        mostrarErrorCsv(texto("js.paquetes_csv.elige_archivo"));
-        return;
-      }
+      const r = await enviarArchivoCsv(urlPreview, archivo);
       const j = await leerJsonCsv(r);
       if (!r.ok || !j.ok) {
         limpiarVistaCsv();
@@ -264,11 +280,12 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   btnConfirm.addEventListener("click", async () => {
     if (enviando) return;
     ocultarErrorCsv();
-    if (!inputCsv.files || !inputCsv.files[0]) {
-      mostrarErrorCsv(texto("js.paquetes_csv.elige_archivo"));
+    if (!urlCsvValida(urlImportar)) {
+      limpiarVistaCsv();
       return;
     }
-    if (!archivoDentroDelLimiteCsv(inputCsv.files[0])) {
+    const archivo = archivoParaEnviarCsv();
+    if (!archivo) {
       limpiarVistaCsv();
       return;
     }
@@ -278,11 +295,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     establecerEstadoCsv(texto("js.paquetes_csv.importando"));
     let exito = false;
     try {
-      const r = await enviarArchivoCsv(urlImportar);
-      if (!r) {
-        mostrarErrorCsv(texto("js.paquetes_csv.elige_archivo"));
-        return;
-      }
+      const r = await enviarArchivoCsv(urlImportar, archivo);
       const j = await leerJsonCsv(r);
       if (!r.ok || !j.ok) {
         if (r.status === 400 || r.status === 413) limpiarVistaCsv();

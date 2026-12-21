@@ -466,6 +466,9 @@ def _validar_fila(
         residente_username = None
         resident_id = None
 
+    if destinatario == "residente" and resident_id is None:
+        raise ErrorFila(i18n.t("error.api.paquetes_csv_residente_identificacion"))
+
     marca_unica = valores["marca_unica"]
     if marca_unica:
         clave_contingencia = f"marca:{marca_unica}"
@@ -618,6 +621,35 @@ def _violacion_unica(error: IntegrityError) -> bool:
     return "unique" in texto or "duplicate key" in texto
 
 
+def _estado_duplicado_existente(
+    db: Session, cid: int, datos: dict
+) -> tuple[str, str] | None:
+    existe = (
+        db.query(Package.id)
+        .filter(
+            Package.conjunto_id == cid,
+            Package.clave_contingencia == datos["clave_contingencia"],
+        )
+        .first()
+    )
+    if existe is not None:
+        return "duplicado", _motivo_duplicado_clave(datos["clave_contingencia"])
+    guia = datos["numero_guia"]
+    if guia:
+        guia_existe = (
+            db.query(Package.id)
+            .filter(
+                Package.conjunto_id == cid,
+                Package.numero_guia == guia,
+                Package.status == "en_porteria",
+            )
+            .first()
+        )
+        if guia_existe is not None:
+            return "duplicado", i18n.t("error.api.paquetes_csv_duplicado_guia", guia=guia)
+    return None
+
+
 def _insertar_paquete(
     db: Session,
     api_mod,
@@ -633,12 +665,15 @@ def _insertar_paquete(
     código corto o UUID se reintenta con datos nuevos; si persiste, la fila se
     marca como error sin tumbar las filas ya creadas en la misma importación.
     """
+    if not datos["tercero"] and datos["resident_id"] is None:
+        return "error", i18n.t("error.api.paquetes_csv_error_guardar")
+    resident_id = admin.id if datos["tercero"] else datos["resident_id"]
     for _intento in range(3):
         pkg = Package(
             conjunto_id=cid,
             uuid=str(uuid4()),
             short_code=None,
-            resident_id=datos["resident_id"] or admin.id,
+            resident_id=resident_id,
             description=datos["description"],
             numero_guia=datos["numero_guia"],
             status="en_porteria",
@@ -677,33 +712,15 @@ def _insertar_paquete(
                 or "",
                 getattr(getattr(original, "diag", None), "constraint_name", None) or "",
             )
-            existe = (
-                db.query(Package.id)
-                .filter(
-                    Package.conjunto_id == cid,
-                    Package.clave_contingencia == datos["clave_contingencia"],
-                )
-                .first()
-            )
-            if existe is not None:
-                return "duplicado", _motivo_duplicado_clave(datos["clave_contingencia"])
-            guia = datos["numero_guia"]
-            if guia:
-                guia_existe = (
-                    db.query(Package.id)
-                    .filter(
-                        Package.conjunto_id == cid,
-                        Package.numero_guia == guia,
-                        Package.status == "en_porteria",
-                    )
-                    .first()
-                )
-                if guia_existe is not None:
-                    return "duplicado", i18n.t(
-                        "error.api.paquetes_csv_duplicado_guia", guia=guia
-                    )
+            duplicado = _estado_duplicado_existente(db, cid, datos)
+            if duplicado is not None:
+                return duplicado
             if not _violacion_unica(error):
                 return "error", i18n.t("error.api.paquetes_csv_error_guardar")
+    # Otra importación pudo insertar la fila mientras se reintentaba el código.
+    duplicado = _estado_duplicado_existente(db, cid, datos)
+    if duplicado is not None:
+        return duplicado
     return "error", i18n.t("error.api.paquetes_csv_error_guardar")
 
 

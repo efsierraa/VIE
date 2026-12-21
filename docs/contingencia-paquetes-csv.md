@@ -70,9 +70,12 @@ no UTF-8.
 
 El encabezado admite los nombres canónicos de la tabla anterior y también las etiquetas
 configuradas del conjunto para torre y apartamento (por ejemplo `bloque` y
-`departamento`) en lugar de `torre` y `apartamento`. El orden de las columnas es libre; la
-plantilla ya trae el orden completo. Los valores de torre y apartamento son alfanuméricos y
-aceptan los formatos que ya usa la app (`A1`, `PH`, `101-A`).
+`departamento`) en lugar de `torre` y `apartamento`. Si una etiqueta configurada coincide
+con una columna reservada (`usuario`, `estado`, `guia`, etc.), usa el nombre canónico
+`torre` o `apartamento`: la etiqueta no reemplaza columnas reservadas. El orden de las
+columnas es libre; la plantilla ya trae el orden completo. Los valores de torre y
+apartamento son alfanuméricos y aceptan los formatos que ya usa la app (`A1`, `PH`,
+`101-A`).
 
 Ejemplo con las etiquetas por defecto:
 

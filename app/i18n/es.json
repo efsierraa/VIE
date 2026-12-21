@@ -1825,6 +1825,7 @@
   "js.paquetes_csv.guia_preview": "Guía: {guia}",
   "js.paquetes_csv.recibido_preview": "Recibió: {nombre}",
   "js.paquetes_csv.archivo_grande": "El archivo supera el máximo de {max} MB.",
+  "js.paquetes_csv.config_invalida": "La pantalla no tiene configuradas las rutas de importación; recarga la página.",
   "error.api.paquetes_csv_vacio": "El CSV está vacío o no tiene filas de datos",
   "error.api.paquetes_csv_grande": "El CSV no puede superar {max} MB",
   "error.api.paquetes_csv_utf8": "El CSV debe estar en UTF-8",

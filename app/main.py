@@ -674,16 +674,47 @@ def _agregar_columnas_contingencia_paquetes() -> None:
         texto = "".join(c if c.isprintable() else "?" for c in texto)[:60]
         return texto
 
-    def indice_valido(nombre: str, columnas: list[str]) -> bool:
+    def definicion_indice(nombre: str) -> str:
+        with engine.begin() as conn:
+            if engine.dialect.name == "postgresql":
+                fila = conn.exec_driver_sql(
+                    "SELECT indexdef FROM pg_indexes "
+                    "WHERE schemaname = current_schema() AND indexname = %s",
+                    (nombre,),
+                ).first()
+            else:
+                fila = conn.exec_driver_sql(
+                    "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?",
+                    (nombre,),
+                ).first()
+        return (fila[0] if fila and fila[0] else "") or ""
+
+    def indice_valido(
+        nombre: str, columnas: list[str], fragmentos: tuple[str, ...] = ()
+    ) -> bool:
         indices = {i.get("name"): i for i in inspect(engine).get_indexes("packages")}
         actual = indices.get(nombre)
         if actual is None:
             return False
-        if not actual.get("unique") or list(actual.get("column_names") or []) != columnas:
+        columnas_actuales = list(actual.get("column_names") or [])
+        if (
+            not actual.get("unique")
+            or len(columnas_actuales) != len(columnas)
+            or set(columnas_actuales) != set(columnas)
+        ):
             raise RuntimeError(
                 f"El índice {nombre} existe pero no es único sobre "
                 f"({', '.join(columnas)}); corrígelo y vuelve a arrancar."
             )
+        if fragmentos:
+            definicion = " ".join(
+                definicion_indice(nombre).lower().replace("(", " ").replace(")", " ").split()
+            )
+            if not all(fragmento.lower() in definicion for fragmento in fragmentos):
+                raise RuntimeError(
+                    f"El índice {nombre} existe pero no tiene la condición parcial esperada; "
+                    "corrígelo y vuelve a arrancar."
+                )
         return True
 
     def asegurar_indice(
@@ -693,8 +724,9 @@ def _agregar_columnas_contingencia_paquetes() -> None:
         sentencia: str,
         mensaje_duplicados: str,
         mensaje_error: str,
+        fragmentos: tuple[str, ...] = (),
     ) -> None:
-        if indice_valido(nombre, columnas):
+        if indice_valido(nombre, columnas, fragmentos):
             return
         with engine.begin() as conn:
             duplicados = conn.exec_driver_sql(consulta_duplicados).all()
@@ -721,7 +753,7 @@ def _agregar_columnas_contingencia_paquetes() -> None:
                 nombre,
                 error,
             )
-        if not indice_valido(nombre, columnas):
+        if not indice_valido(nombre, columnas, fragmentos):
             raise RuntimeError(mensaje_error)
     # La comprobación de duplicados y el CREATE van en transacciones separadas:
     # si otro proceso inserta un duplicado entre ambas, CREATE falla y el
@@ -755,6 +787,7 @@ def _agregar_columnas_contingencia_paquetes() -> None:
         "se puede crear el índice único: {detalle}. Corrige los duplicados y vuelve a arrancar.",
         "No se pudo verificar el índice único de guías en portería de la contingencia; "
         "revisa la base y vuelve a arrancar.",
+        ("where", "importado_contingencia", "en_porteria", "numero_guia", "is not null"),
     )
 
 
