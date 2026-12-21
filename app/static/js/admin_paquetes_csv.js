@@ -49,7 +49,9 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   let generacionCsv = 0;
 
   function texto(clave, parametros) {
-    return window.tSeguro(clave, parametros);
+    return typeof window.tSeguro === "function"
+      ? window.tSeguro(clave, parametros)
+      : (typeof window.t === "function" ? window.t(clave, parametros) : clave);
   }
 
   function bloquearCsv(boton, activo) {
@@ -191,12 +193,16 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   }
 
   function archivoParaEnviarCsv() {
+    if (maxBytesCsv <= 0) {
+      mostrarErrorCsv(texto("js.paquetes_csv.config_invalida"));
+      return null;
+    }
     const archivo = inputCsv.files && inputCsv.files[0];
     if (!archivo) {
       mostrarErrorCsv(texto("js.paquetes_csv.elige_archivo"));
       return null;
     }
-    if (maxBytesCsv > 0 && archivo.size > maxBytesCsv) {
+    if (archivo.size > maxBytesCsv) {
       mostrarErrorCsv(texto("js.paquetes_csv.archivo_grande", {max: maxMbCsv}));
       return null;
     }
@@ -325,7 +331,12 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       if (generacion !== generacionCsv) return;
       if (!r.ok || !j.ok) {
         if (r.status >= 400 && r.status < 500) limpiarVistaCsv();
-        mostrarErrorCsv(mensajeErrorCsv(r, j, "js.paquetes_csv.error_importar"));
+        const aviso = mensajeErrorCsv(r, j, "js.paquetes_csv.error_importar");
+        mostrarErrorCsv(
+          r.status >= 500
+            ? aviso + " " + texto("js.paquetes_csv.reintento_seguro")
+            : aviso
+        );
         return;
       }
       renderFilasCsv(j.filas);
@@ -348,7 +359,9 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       irAlResultado(vistaCsv);
     } catch (error) {
       if (generacion !== generacionCsv) return;
-      mostrarErrorCsv(texto("js.paquetes_csv.error_red"));
+      mostrarErrorCsv(
+        texto("js.paquetes_csv.error_red") + " " + texto("js.paquetes_csv.reintento_seguro")
+      );
     } finally {
       enviando = false;
       establecerEstadoCsv("");

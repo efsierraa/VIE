@@ -1505,7 +1505,7 @@ def admin_paquetes_csv_page(
 ):
     """Importación de paquetes recibidos en un CSV durante una caída (#244)."""
     cfg = configuracion_ubicacion(user)
-    idioma = (i18n.idioma_de_request(request) or "es").split("-")[0].lower()
+    idioma = i18n.idioma_de_request(request)
     return templates.TemplateResponse(
         request,
         "admin_paquetes_csv.html",

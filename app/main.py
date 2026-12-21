@@ -663,10 +663,10 @@ def _agregar_columnas_contingencia_paquetes() -> None:
                 error,
             )
     # `create_all` ya crea ix_packages_numero_guia por `index=True` en bases
-    # nuevas; en bases previas se crea una sola vez si falta.
-    indices_packages = {i.get("name") for i in inspect(engine).get_indexes("packages")}
-    if "ix_packages_numero_guia" not in indices_packages:
-        with engine.begin() as conn:
+    # nuevas; en bases previas se crea una sola vez si falta. Se verifica con
+    # SQL crudo para no depender del inspector sobre índices parciales.
+    with engine.begin() as conn:
+        if not _hay_indice(conn, "ix_packages_numero_guia"):
             conn.exec_driver_sql(
                 "CREATE INDEX IF NOT EXISTS ix_packages_numero_guia ON packages (numero_guia)"
             )

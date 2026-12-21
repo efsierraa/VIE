@@ -27,8 +27,9 @@ Reglas de la importación:
   usuario, el conteo de filas y una referencia al archivo (nombre y sha256).
 - La importación es por fila para los errores de datos (se informa el motivo y
   el resto sigue) y una sola transacción al final: un fallo no recuperable de
-  la base revierte el lote completo sin dejar una importación parcial sin
-  registro en el control de ediciones.
+  la base (SQLAlchemyError fuera de IntegrityError) revierte el lote completo
+  sin dejar una importación parcial sin registro en el control de ediciones.
+  Un IntegrityError que no es de unicidad se informa como error de la fila.
 - La unicidad de `clave_contingencia` y un índice único parcial de guías para
   paquetes importados en `en_porteria` respaldan la idempotencia también frente
   a importaciones concurrentes.
@@ -670,6 +671,9 @@ def _insertar_paquete(
     """
     if not datos["tercero"] and datos["resident_id"] is None:
         return "error", i18n.t("error.api.paquetes_csv_error_guardar")
+    # Mismo patrón que el alta en línea de terceros: quien registra queda como
+    # titular temporal de la FK resident_id (NOT NULL) y tercero=True lo separa
+    # de los paquetes propios en los listados.
     resident_id = admin.id if datos["tercero"] else datos["resident_id"]
     for _intento in range(3):
         pkg = Package(
