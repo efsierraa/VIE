@@ -415,7 +415,7 @@ wiki no cubre la pregunta, remite a `/soporte`. Responde en el idioma activo de 
 interfaz y prefiere las páginas `*-en.md` de la wiki cuando el idioma es inglés. No consulta
 datos privados de residentes, visitas, paquetes ni cuentas, y no ejecuta acciones en la app.
 
-Incluye **Dictar pregunta** (Web Speech API cuando el navegador lo permite; el texto queda editable, no se envía ni guarda audio), hasta **3 fotos JPEG/PNG/WebP de 2 MB cada una** (6 MB en total) con vista previa y quitar, y el enlace **Continuar en Soporte** que abre `/soporte` con un borrador en `sessionStorage` de la pregunta, última respuesta o aviso, referencias, fotos si caben e idioma. Nada se publica automáticamente: el formulario exige consentimiento y el borrador se limpia al enviar. Las fotos solo se envían al modelo con `VIE_AGENTE_VISION=1`; si el modelo no tiene visión, se avisa y se conservan para el handoff.
+Incluye un compositor único con micrófono (**Dictar pregunta**, Web Speech API cuando el navegador lo permite; el texto queda editable, no se envía ni guarda audio), adjuntar hasta **3 fotos JPEG/PNG/WebP de 2 MB cada una** (6 MB en total) con vista previa y quitar, y enviar. Las respuestas se muestran con Markdown seguro (párrafos, negritas, listas, código y enlaces solo a la wiki), con estado **Pensando…** mientras se espera; en escritorio el diálogo se redimensiona con asa y recuerda el tamaño, y en móvil ocupa la pantalla. Incluye el enlace **Continuar en Soporte** que abre `/soporte` con un borrador en `sessionStorage` de la pregunta, última respuesta o aviso, referencias, fotos si caben e idioma. Nada se publica automáticamente: el formulario exige consentimiento y el borrador se limpia al enviar. Las fotos solo se envían al modelo con `VIE_AGENTE_VISION=1`; si el modelo no tiene visión, se avisa y se conservan para el handoff.
 
 Usa OpenCode Go (`deepseek-v4.1-flash` por defecto). La superadministración configura la
 clave API desde `/plataforma → Asistente de soporte`; se guarda cifrada con
@@ -561,6 +561,17 @@ ignora). Torre y apartamento son cadenas y aceptan valores alfanuméricos como `
 
 Detalle, migración y valores por defecto en
 [docs/configuracion-conjunto.md](docs/configuracion-conjunto.md).
+
+### Zona horaria del conjunto
+
+Cada conjunto puede elegir una zona horaria IANA en **Administración → Configuración del
+conjunto** (`/admin`). Sin override hereda la zona del perfil del país (`America/Bogota`,
+`America/Mexico_City` o `America/New_York`); las opciones curadas incluyen varias zonas de
+México y Estados Unidos. La zona efectiva se usa en fechas y horas visibles, «hoy»,
+filtros por día, métricas diarias, exportaciones, recordatorios y fechas del CSV de
+contingencia. Las marcas guardadas siguen en UTC y los vencimientos, códigos QR y tokens no
+cambian. El límite diario del asistente sigue siendo global en UTC y no se reinicia por la
+zona del conjunto. Detalle en [docs/paises.md](docs/paises.md).
 
 El primer superadministrador se crea por consola; todo lo demás se hace desde `/plataforma`:
 
@@ -893,9 +904,10 @@ inglés en
 - **Formato:** CSV UTF-8 separado por comas, máximo 1 MB y 1000 filas de datos. El
   encabezado es
   `fecha_hora,destinatario,usuario,nombres,apellidos,torre,apartamento,descripcion,guia,recibido_por,estado,celular,marca_unica`.
-  La fecha y hora se escriben en hora de Bogotá (`AAAA-MM-DD HH:MM`). Si el conjunto no usa
-  torre, `torre` puede ir vacía u omitirse; se aceptan las etiquetas configuradas de torre
-  y apartamento y valores alfanuméricos como `A1`, `PH` o `101-A`.
+  La fecha y hora se escriben en la zona horaria efectiva del conjunto (`AAAA-MM-DD
+  HH:MM`). Si el conjunto no usa torre, `torre` puede ir vacía u omitirse; se aceptan las
+  etiquetas configuradas de torre y apartamento y valores alfanuméricos como `A1`, `PH` o
+  `101-A`.
 - **Residentes y terceros:** el residente se identifica por `usuario` o por coincidencia
   exacta de nombres, apellidos y ubicación; si no existe o es ambigua, la fila se rechaza.
   Los terceros se crean con `tercero=True` y los datos disponibles.

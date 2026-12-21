@@ -152,7 +152,7 @@ Without `VIE_GITHUB_TOKEN`, the report remains **pending**; if creating the issu
 
 The floating button includes **Assistant**, a dialog that answers usage questions with the VIE wiki as its only source and links the pages supporting each answer. If the wiki does not cover the question, it points to `/soporte`. It answers in the active interface language and prefers the wiki's `*-en.md` pages when the interface is in English. It does not access private resident, visit, package, or account data, and it performs no actions in the app.
 
-It includes **Dictate question** (Web Speech API when the browser allows it; text stays editable and no audio is sent or stored), up to **3 JPEG/PNG/WebP photos of 2 MB each** (6 MB total) with preview and remove, and the **Continue in Support** link that opens `/soporte` with a `sessionStorage` draft of the question, last answer or notice, references, photos if they fit, and language. Nothing is published automatically: the form requires consent and the draft is cleared on submit. Photos are sent to the model only with `VIE_AGENTE_VISION=1`; otherwise a notice is shown and they are kept for the handoff.
+It includes a single composer with a microphone (**Dictate question**, Web Speech API when the browser allows it; text stays editable and no audio is sent or stored), up to **3 JPEG/PNG/WebP photos of 2 MB each** (6 MB total) with preview and remove, and send. Answers render safe Markdown (paragraphs, bold, lists, code, and links only to the wiki), with a **Thinking…** state while waiting; on desktop the dialog can be resized with a handle and remembers its size, while on mobile it fills the screen. It includes the **Continue in Support** link that opens `/soporte` with a `sessionStorage` draft of the question, last answer or notice, references, photos if they fit, and language. Nothing is published automatically: the form requires consent and the draft is cleared on submit. Photos are sent to the model only with `VIE_AGENTE_VISION=1`; otherwise a notice is shown and they are kept for the handoff.
 
 It uses OpenCode Go (`deepseek-v4.1-flash` by default). Platform superadministration configures the API key from `/plataforma → Support assistant`; it is stored encrypted with `VIE_CREDENTIALS_KEY` and is never shown. If no key is stored, the app uses `VIE_AGENTE_API_KEY` as a fallback; without either one it responds unavailable and the panel shows it. The same card enables or disables the assistant and sets a **global** daily request limit (UTC date; `0` or empty = no limit). The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte.md](docs/asistente-soporte.md). The user page is in the wiki: [Support assistant](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-en).
 
@@ -222,6 +222,17 @@ Each building's administration configures in **Administration → Building confi
 When the building does not use towers, the field disappears from forms, filters and validations, and a resident is saved with apartment only. Existing records keep their tower and views keep showing it when present. CSV import keeps its structure: the `torre` column must exist but may be empty (its value is ignored). Tower and apartment are strings and accept alphanumeric values such as `B`, `A1`, `PH` or `101-A`.
 
 Details, migration and default values in [docs/configuracion-conjunto-en.md](docs/configuracion-conjunto-en.md).
+
+### Building time zone
+
+Each building can choose an IANA time zone in **Administration → Building configuration**
+(`/admin`). Without an override it inherits the country profile's zone (`America/Bogota`,
+`America/Mexico_City`, or `America/New_York`); the curated options include several zones
+in Mexico and the United States. The effective zone is used for visible dates and times,
+“today”, day filters, daily metrics, exports, reminders, and contingency CSV dates.
+Stored timestamps remain in UTC, and expirations, QR codes, and tokens do not change. The
+support assistant's daily limit remains global in UTC and does not reset per building time
+zone. Details in [docs/paises-en.md](docs/paises-en.md).
 
 The first superadministrator is created from the console; everything else is done from `/plataforma`:
 
@@ -470,9 +481,9 @@ Spanish version in
 
 - **Format:** UTF-8 comma-separated CSV, at most 1 MB and 1000 data rows. The header is
   `fecha_hora,destinatario,usuario,nombres,apellidos,torre,apartamento,descripcion,guia,recibido_por,estado,celular,marca_unica`.
-  Date and time are written in Bogotá time (`YYYY-MM-DD HH:MM`). If the community does not
-  use towers, `torre` may be empty or omitted; configured tower and apartment labels and
-  alphanumeric values such as `A1`, `PH`, or `101-A` are accepted.
+  Date and time are written in the building's effective time zone (`YYYY-MM-DD HH:MM`).
+  If the community does not use towers, `torre` may be empty or omitted; configured tower
+  and apartment labels and alphanumeric values such as `A1`, `PH`, or `101-A` are accepted.
 - **Residents and third parties:** a resident is identified by `usuario` or by an exact
   match of first names, last names, and location; if missing or ambiguous, the row is
   rejected. Third parties are created with `tercero=True` and the available data.

@@ -183,7 +183,7 @@ Antes de existir este panel, SMTP y Twilio se configuraban con `VIE_SMTP_*` y `V
 3. **WhatsApp no configurado o falla:** revisa SID, token, remitente `whatsapp:+...`, modo y plantillas. En producción sin plantilla aprobada no se llama a Twilio.
 4. **Twilio responde 401/403:** credenciales incorrectas o permisos insuficientes. **404:** remitente o cuenta no disponible. **Error de red:** revisa salida a `api.twilio.com`.
 5. **Envío real falló pero el otro canal sigue:** es el comportamiento esperado; cada canal registra su propio estado.
-6. **Avisos de paquete:** consulta `notification_logs` (`estado`: `enviado`, `error`, `seco`) y `clave_unica` por paquete, canal y fecha de Bogotá.
+6. **Avisos de paquete:** consulta `notification_logs` (`estado`: `enviado`, `error`, `seco`) y `clave_unica` por paquete, canal y fecha local del conjunto (su zona horaria efectiva).
 7. **Invitaciones:** el estado de la cuenta en `/admin/cuentas` muestra `pendiente de invitación`, `invitación vencida` o `invitación revocada`. Regenera el enlace si hace falta; el anterior deja de servir.
 
 La configuración de Soporte con GitHub es independiente de esta guía; consulta [`docs/soporte.md`](soporte.md).

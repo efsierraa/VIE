@@ -7,16 +7,18 @@ The app's floating button includes **Assistant**, available on screens that show
 ## How to use it
 
 1. Tap the floating button and choose **Assistant**.
-2. Write your question and press **Send**. With a keyboard, `Enter` sends and `Shift+Enter` inserts a line break.
-3. The answer includes links to the VIE wiki pages that support it. If the wiki does not cover the question, the assistant says so and offers the link to `/soporte`.
-4. Close the dialog with **✕**, **Close**, or `Escape`.
+2. Write your question in the footer field. The microphone, photo, and send icons share the same composer. With a keyboard, `Enter` sends and `Shift+Enter` inserts a line break.
+3. While the assistant answers, **Thinking…** appears with animated dots. The answer is formatted with paragraphs, bold, lists, code, and wiki links; any HTML in the response is shown as text.
+4. The answer includes links to the VIE wiki pages that support it. If the wiki does not cover the question, the assistant says so and offers the link to `/soporte`.
+5. On desktop, the bottom-right handle resizes the dialog with the pointer or the keyboard (arrow keys change 16 px, `Shift` + arrow 48 px, and `Home` resets); the browser remembers the size. On mobile the dialog fills the screen and the composer stays fixed at the bottom.
+6. Close the dialog with **✕**, **Close**, or `Escape`.
 
-The **Support** link remains visible inside the dialog. The assistant only guides app usage; to report an error or request a change, use the `/soporte` form.
+The **Support** link remains visible inside the dialog. The assistant only guides app usage; to report an error or request a change, use the `/soporte` form. If the system has reduced motion enabled, animations do not play.
 
 ## Voice and photos
 
-- **Dictate the question:** the **Dictate question** button uses the browser's speech recognition (Web Speech API) when available. Dictated text is inserted into the field, can be edited before sending, and no audio is recorded or sent; the microphone requires HTTPS or `localhost`. If the browser does not support it or permission is denied, the dialog shows an accessible notice and lets you type normally.
-- **Photos:** attach up to **3 JPEG, PNG, or WebP photos**, **2 MB each** and **6 MB total**, with preview and a **Remove** button. The server verifies the real MIME and content with Pillow, re-encodes images to strip metadata, and does not store them. The model receives photos only if the platform configured a vision-capable model (`VIE_AGENTE_VISION=1`); otherwise it shows a notice, does not analyze the images, and keeps them for the Support draft.
+- **Dictate the question:** the composer's microphone icon uses the browser's speech recognition (Web Speech API) when available and lights up while listening. Dictated text is inserted into the field, can be edited before sending, and no audio is recorded or sent; the microphone requires HTTPS or `localhost`. If the browser does not support it, the button is disabled with a visible notice; if permission is denied, the dialog says so and lets you type normally.
+- **Photos:** the photo icon attaches up to **3 JPEG, PNG, or WebP photos**, **2 MB each** and **6 MB total**, with preview and a **Remove** button. The limits and types text appears when photos are selected or on an error, not permanently. The server verifies the real MIME and content with Pillow, re-encodes images to strip metadata, and does not store them. The model receives photos only if the platform configured a vision-capable model (`VIE_AGENTE_VISION=1`); otherwise it shows a notice, does not analyze the images, and keeps them for the Support draft.
 - **Support handoff:** the **Continue in Support** link in the dialog opens `/soporte` with a `sessionStorage` draft containing the question, last answer or notice, cited references, attached photos if they fit, and the language. Nothing is published automatically: the person reviews the form and checks consent; the draft is cleared when loaded into Support or after a successful submission and expires after 30 minutes. If `sessionStorage` quota omits the photos, the form warns so they can be attached again.
 
 ## Availability and daily limit

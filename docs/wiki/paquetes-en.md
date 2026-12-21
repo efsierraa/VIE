@@ -45,7 +45,7 @@ In `/guarda/paquetes`, the **Scan code** card lets you read the **Package tracki
 If the app is unavailable, the gate records each received package on a CSV template. Administration imports it when the service returns:
 
 1. **Before the outage:** download the template at `/admin/paquetes/csv` (**Download CSV template**) or use [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Print it or share it with the gate.
-2. **During the outage:** one row per received package, UTF-8 comma-separated, with reception date and time in Bogotá time (`YYYY-MM-DD HH:MM`), recipient (`residente` or `tercero`), username or first and last names, tower (when the community uses it) and apartment, description, optional tracking number, `recibido_por`, and optional `marca_unica`.
+2. **During the outage:** one row per received package, UTF-8 comma-separated, with reception date and time in the building's effective time zone (`YYYY-MM-DD HH:MM`), recipient (`residente` or `tercero`), username or first and last names, tower (when the community uses it) and apartment, description, optional tracking number, `recibido_por`, and optional `marca_unica`.
 3. **When the service returns:** administration uploads the CSV at `/admin/paquetes/csv`, reviews the row-by-row preview, and confirms. Only valid rows are created; each error is reported with its line and reason.
 
 Import rules:
@@ -66,7 +66,7 @@ Full guide in [`docs/contingencia-paquetes-csv-en.md`](https://github.com/efsier
 - If the community has email and WhatsApp on and the resident has both contacts, both channels are tried; WhatsApp is primary and a failure does not block the other.
 - The notice includes the total number of packages, short codes, tracking numbers, and descriptions; never the photo.
 - Third parties without accounts are not notified, nor is anyone notified on delivery, confirmation, or dispute.
-- Attempts are recorded in `notification_logs` with status `enviado`, `error`, or `seco` and a unique key per package, channel, and Bogotá date to avoid repeated notices on the same day.
+- Attempts are recorded in `notification_logs` with status `enviado`, `error`, or `seco` and a unique key per package, channel, and local date of the building (its effective time zone) to avoid repeated notices on the same day.
 
 ## Delivery
 

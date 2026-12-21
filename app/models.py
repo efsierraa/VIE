@@ -132,6 +132,10 @@ class Conjunto(Base):
         default=PAIS_DEFECTO,
         server_default=text(f"'{PAIS_DEFECTO}'"),
     )
+    # Zona horaria IANA del conjunto (#258). NULL hereda la zona del perfil del
+    # país (`Conjunto.pais`). La API valida contra el catálogo curado de
+    # app/paises.py; un valor histórico válido se respeta al leer.
+    zona_horaria = Column(String(64), nullable=True)
     active = Column(Boolean, default=True, nullable=False)
     # Interruptores por conjunto: WhatsApp nace apagado (tiene costo) y correo
     # nace encendido (sin costo por mensaje); los maestros globales viven en
