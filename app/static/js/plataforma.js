@@ -204,6 +204,14 @@ if (entradaBusqueda) {
 
 // Solo se envía la clave si la persona la escribió: un autocompletado del
 // navegador no debe reemplazar la clave guardada al cambiar otro campo.
+function campoAutocompletado(campo) {
+  try {
+    return campo.matches(":-webkit-autofill") || campo.matches(":autofill");
+  } catch (error) {
+    return false;
+  }
+}
+
 function marcarApiKeyModificada(evento) {
   const campo = evento.target instanceof HTMLInputElement ? evento.target : null;
   if (!campo || campo.name !== "api_key") return;
@@ -217,14 +225,17 @@ function marcarApiKeyModificada(evento) {
     }
     return;
   }
-  if (!campo.value.trim()) campo.dataset.modificado = "0";
+  if (!campo.value.trim()) {
+    campo.dataset.modificado = "0";
+    return;
+  }
+  if (!campoAutocompletado(campo)) campo.dataset.modificado = "1";
 }
 
 const formAsistenteApi = document.querySelector('#asistente-config form[data-accion="asistente"]');
 if (formAsistenteApi) {
   formAsistenteApi.addEventListener("beforeinput", marcarApiKeyModificada);
   formAsistenteApi.addEventListener("input", marcarApiKeyModificada);
-  formAsistenteApi.addEventListener("change", marcarApiKeyModificada);
 }
 
 document.addEventListener("submit", async evento => {

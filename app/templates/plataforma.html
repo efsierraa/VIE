@@ -165,7 +165,7 @@
 {% if asistente.cifrado_configurado is defined and asistente.cifrado_configurado is not none %}
 {% set cifrado_ok = asistente.cifrado_configurado %}
 {% else %}
-{% set cifrado_ok = true %}
+{% set cifrado_ok = false %}
 {% endif %}
 {% if not cifrado_ok %}
 {% set api_key_placeholder = t('plataforma.asistente_api_key_placeholder_sin_cifrado') %}
@@ -207,7 +207,7 @@
   {% if asistente.modelo_configurado is not none and not asistente.modelo_configurado %}
   <p class="alert alerta" role="status">{{ t('plataforma.asistente_falta_key')|html_catalogo }}</p>
   {% endif %}
-  {% if not cifrado_ok %}
+  {% if not cifrado_ok and asistente.cifrado_configurado is not none %}
   <p class="alert alerta" role="status">{{ t('plataforma.asistente_falta_credentials_key')|html_catalogo }}</p>
   {% endif %}
   {% if api_key_ilegible %}
@@ -233,7 +233,7 @@
     </label>
     <p id="asistente-limite-ayuda" class="hint">{{ t('plataforma.asistente_limite_ayuda', maximo=max_limite) }}</p>
     <label>{{ t('plataforma.asistente_api_key_label') }}
-      <input name="api_key" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" data-modificado="0" maxlength="{{ MAX_API_KEY_ASISTENTE }}" placeholder="{{ api_key_placeholder }}" aria-describedby="asistente-api-key-ayuda"{% if api_key_deshabilitado %} disabled title="{{ api_key_titulo }}"{% endif %}>
+      <input name="api_key" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" data-modificado="0" maxlength="{{ MAX_API_KEY_ASISTENTE }}" placeholder="{{ api_key_placeholder|e }}" aria-describedby="asistente-api-key-ayuda"{% if api_key_deshabilitado %} disabled title="{{ api_key_titulo|e }}"{% endif %}>
     </label>
     <p id="asistente-api-key-ayuda" class="hint">{{ t('plataforma.asistente_api_key_ayuda')|html_catalogo }}</p>
     {% if asistente.api_key_entorno | default(false) %}
