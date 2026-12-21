@@ -9,7 +9,7 @@ import threading
 import time
 import traceback
 import uuid
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager, contextmanager, suppress
 from urllib.parse import unquote, urlparse
 
 from fastapi import FastAPI, Form, HTTPException, Request
@@ -384,6 +384,25 @@ def _agregar_configuracion_ubicacion() -> None:
             )
 
 
+@contextmanager
+def _transaccion_migracion_formato():
+    """Transacción de la migración con lock de escritura inicial en SQLite."""
+    if engine.dialect.name == "sqlite":
+        conn = engine.connect()
+        try:
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+        return
+    with engine.begin() as conn:
+        yield conn
+
+
 def _agregar_formato_codigo_conjunto() -> None:
     """Agrega `conjuntos.formato_codigo` y conserva la elección de administración (#248).
 
@@ -394,12 +413,11 @@ def _agregar_formato_codigo_conjunto() -> None:
     vuelve a copiar `users.formato_codigo`, porque administración pudo cambiarla
     después. Se ejecuta después de `_migrar_multiconjunto` (que rellena
     `users.conjunto_id` en bases previas a multi-conjunto). En PostgreSQL un
-    advisory lock serializa el arranque de workers concurrentes. En SQLite las
-    escrituras se serializan en la base; si dos arranques chocan con la columna
-    ya creada tras el commit del ganador, el perdedor tolera el error de columna
-    existente porque el ALTER y la actualización de herencia del ganador se
-    confirmaron juntos. Un bloqueo o fallo de conexión no se oculta: se relanza
-    como error de arranque.
+    advisory lock serializa el arranque de workers concurrentes; en SQLite la
+    transacción abre con `BEGIN IMMEDIATE`, de modo que el segundo arranque
+    espera el lock de escritura y, al entrar, ve la columna ya creada y no
+    reaplica la herencia. Un bloqueo o fallo de conexión no se tolera como
+    columna existente: se relanza como error de arranque.
     """
     try:
         existentes = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
@@ -411,7 +429,7 @@ def _agregar_formato_codigo_conjunto() -> None:
     if "formato_codigo" in existentes:
         return
     try:
-        with engine.begin() as conn:
+        with _transaccion_migracion_formato() as conn:
             if engine.dialect.name == "postgresql":
                 # Serializa arranques concurrentes: el segundo worker espera y
                 # luego ve la columna ya creada sin reaplicar la herencia.

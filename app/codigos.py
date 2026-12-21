@@ -207,8 +207,13 @@ def barcode_pase_data_uri(texto: str, lineas: list[str]) -> str:
     return _data_uri_png(_lienzo_con_leyenda(imagen, lineas))
 
 
-class CodigoCortoRequerido(ValueError):
-    """El formato barras necesita un código corto para generar el pase."""
+class CodigoCortoRequerido(Exception):
+    """El formato barras necesita un código corto para generar el pase.
+
+    Los routers que generan pases deben capturarla y mapearla a un 409
+    (`imagen_codigo_pase`); no debe confundirse con errores `ValueError`
+    internos de Code128.
+    """
 
 
 def codigo_pase_data_uri(usuario, token: str, short_code: str | None, lineas: list[str], momento=None):
@@ -221,11 +226,12 @@ def codigo_pase_data_uri(usuario, token: str, short_code: str | None, lineas: li
     """
     formato = formato_efectivo(usuario)
     if formato == "barras":
-        if not short_code:
+        codigo = str(short_code or "").strip()
+        if not codigo:
             raise CodigoCortoRequerido("No se puede generar un código de barras sin código corto")
         if momento is None:
             from app.utils import utcnow
             momento = utcnow()
-        contenido = codigo_barras_unico(short_code, momento)
+        contenido = codigo_barras_unico(codigo, momento)
         return barcode_pase_data_uri(contenido, lineas), "barras"
     return qr_pase_data_uri(token, lineas), "qr"

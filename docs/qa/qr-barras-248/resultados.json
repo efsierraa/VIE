@@ -1,15 +1,15 @@
 {
   "entorno": {
-    "url": null,
+    "direccion": null,
     "navegador": "Chrome 159.0.0.0 en Windows",
     "base_datos": "SQLite aislada de QA (ruta local no versionada)",
     "conjunto": "conjunto de QA",
     "admin_antes": {
-      "tabla": "users",
+      "tabla_origen": "users",
       "formato_codigo": "qr"
     },
     "admin_despues": {
-      "tabla": "conjuntos",
+      "tabla_destino": "conjuntos",
       "formato_codigo": "qr"
     },
     "puntos_de_corte": [
@@ -17,8 +17,8 @@
       610,
       1100
     ],
-    "alto_viewport": 900,
-    "device_pixel_ratio": 1
+    "alto_pantalla": 900,
+    "densidad_pixeles": 1
   },
   "antes": {
     "cuenta_admin": {
@@ -212,8 +212,14 @@
     "vistas_medidas": 36,
     "desborde_pagina": false,
     "botones_accion_alto": {
-      "390": 44,
-      "610": 44,
+      "390": {
+        "min": 44,
+        "max": 44
+      },
+      "610": {
+        "min": 44,
+        "max": 44
+      },
       "1100": {
         "min": 33.2,
         "max": 40.2

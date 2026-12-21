@@ -146,6 +146,25 @@ def new_short_code(db: Session) -> str:
     return _codigo_unico(db, Visit)
 
 
+def _asignar_codigo_con_reintento(db: Session, modelo, obj, intentos: int = 4) -> None:
+    """Asigna y hace flush de un código corto, reintentando si choca el índice."""
+    for intento in range(intentos):
+        candidato = _codigo_unico(db, modelo)
+        try:
+            with db.begin_nested():
+                obj.short_code = candidato
+                db.flush()
+            return
+        except IntegrityError:
+            obj.short_code = None
+            log.warning(
+                "codigo_corto_colision modelo=%s intento=%s",
+                modelo.__name__,
+                intento + 1,
+            )
+    raise RuntimeError("No se pudo asignar un código corto único")
+
+
 def imagen_codigo_pase(usuario, token: str, short_code: str | None, lineas: list[str]):
     """Genera la imagen del pase.
 
@@ -2149,6 +2168,8 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
                 db.rollback()
                 raise
             total += len(filas)
+            # Solo se reinicia tras un lote confirmado; los fallos consecutivos
+            # agotan el tope aunque la reconsulta devuelva las mismas filas.
             reintentos = 0
     if total:
         log.info("codigos_asignados=%s", total)
@@ -2165,8 +2186,7 @@ def asegurar_codigo_paquete(db: Session, pkg: Package) -> bool:
     """
     if pkg.short_code:
         return False
-    pkg.short_code = _codigo_unico(db, Package)
-    db.flush()
+    _asignar_codigo_con_reintento(db, Package, pkg)
     log.info("codigo_paquete_asignado uuid=%s", pkg.uuid)
     return True
 
@@ -2189,8 +2209,7 @@ def asegurar_codigo_visita(db: Session, visit: Visit) -> bool:
     """Completa el código corto de una visita legada con `flush()`."""
     if visit.short_code:
         return False
-    visit.short_code = _codigo_unico(db, Visit)
-    db.flush()
+    _asignar_codigo_con_reintento(db, Visit, visit)
     log.info("codigo_visita_asignado uuid=%s", visit.uuid)
     return True
 
