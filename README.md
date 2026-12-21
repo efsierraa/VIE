@@ -69,14 +69,14 @@ bitácoras técnicas siguen en este README y en [`docs/`](docs/).
 
 ## Idiomas
 
-La interfaz está disponible en español neutral de Latinoamérica (LATAM) e inglés. La
-cabecera muestra un selector con banderas (la de Colombia para español, no la de España,
-y la del Reino Unido para inglés) y las siglas ES y EN que cambia el idioma sin salir de la
-pantalla actual y funciona sin JavaScript; la preferencia se guarda en la cookie
-`vie_idioma` durante un año y el español queda como idioma por defecto. La app declara el
-idioma activo en `<html lang="...">`, traduce plantillas, mensajes de JavaScript, errores
-visibles de la API y etiquetas de exportación, y lee los textos de `app/i18n/es.json` y
-`app/i18n/en.json`.
+La interfaz está disponible en español neutral de Latinoamérica (LATAM) e inglés de
+Estados Unidos. La cabecera muestra un selector con banderas (la de Colombia para español,
+no la de España, y la de Estados Unidos para inglés) y las siglas ES y EN que cambia el
+idioma sin salir de la pantalla actual y funciona sin JavaScript; la preferencia se guarda
+en la cookie `vie_idioma` durante un año y el español queda como idioma por defecto. La app
+declara el idioma activo en `<html lang="...">`, traduce plantillas, mensajes de
+JavaScript, errores visibles de la API y etiquetas de exportación, y lee los textos de
+`app/i18n/es.json` y `app/i18n/en.json`.
 
 Todo cambio de interfaz actualiza los dos catálogos en la misma PR; `tests/test_idiomas.py`
 falla si una clave falta en un idioma. La documentación de usuario también se mantiene en
