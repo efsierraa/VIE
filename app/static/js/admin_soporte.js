@@ -29,7 +29,9 @@
     return clave ? window.tSeguro(clave) : (kind || "—");
   }
 
-  const LOCALE = window.localeDeIdioma();
+  const LOCALE = typeof window.localeDeIdioma === "function"
+    ? window.localeDeIdioma()
+    : "es-CO";
   const FORMATO_ENTERO = new Intl.NumberFormat(LOCALE, {maximumFractionDigits: 0, useGrouping: false});
   const FORMATO_NUMERO = new Intl.NumberFormat(LOCALE, {minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false});
   const ZONA_RESPALDO = "America/Bogota";

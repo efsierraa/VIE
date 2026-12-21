@@ -253,14 +253,17 @@ def paginas_para_idioma(paginas: list["Pagina"], idioma: str | None = None) -> l
     """
     objetivo = _idioma(idioma)
     preferidas = [pagina for pagina in paginas if idioma_de_pagina(pagina) == objetivo]
-    if preferidas or objetivo == i18n.IDIOMA_POR_DEFECTO:
-        return preferidas or list(paginas)
-    base = [
-        pagina
-        for pagina in paginas
-        if idioma_de_pagina(pagina) == i18n.IDIOMA_POR_DEFECTO
-    ]
-    return base or list(paginas)
+    if preferidas:
+        return preferidas
+    if objetivo != i18n.IDIOMA_POR_DEFECTO:
+        base = [
+            pagina
+            for pagina in paginas
+            if idioma_de_pagina(pagina) == i18n.IDIOMA_POR_DEFECTO
+        ]
+        if base:
+            return base
+    return list(paginas)
 
 
 # Palabras vacías habituales en español, inglés y portugués: no ayudan a recuperar páginas.
@@ -287,7 +290,9 @@ _PALABRAS_VACIAS = {
     "those", "through", "to", "too", "under", "up", "very", "was", "we", "were",
     "what", "when", "where", "which", "while", "who", "why", "will", "with",
     "would", "you", "your",
-    # Portugués (pt-BR), sin tildes tras `_normalizar`. No repite palabras del bloque ES.
+    # Portugués (pt-BR), sin tildes tras `_normalizar`. Algunas palabras también
+    # están en el bloque ES; se conservan las dos listas completas para que cada
+    # idioma se pueda mantener por separado (el set deduplica).
     "ao", "aos", "aquela", "aquele", "aquilo", "as", "ate", "com", "como",
     "da", "das", "dela", "dele", "depois", "do", "dos", "ela", "elas", "ele",
     "eles", "em", "eram", "essa", "essas", "esse", "esses", "esta", "estao",
