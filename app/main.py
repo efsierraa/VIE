@@ -180,7 +180,7 @@ def _agregar_pais_conjunto() -> None:
             actuales = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
             if "pais" not in actuales:
                 _vie_log.warning(
-                    "agregar_pais_conjunto_falló tipo=%s detalle=%s",
+                    "agregar_pais_conjunto_fallo tipo=%s detalle=%s",
                     type(exc).__name__,
                     exc,
                 )

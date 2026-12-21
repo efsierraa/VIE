@@ -1564,7 +1564,14 @@
     const perfil = opciones.perfil
       ? perfilEfectivo(opciones.perfil)
       : perfilDelDocumento(contenedor);
-    const tipos = tiposDePerfil(perfil).slice();
+    const tipos = [];
+    const tiposVistos = new Set();
+    tiposDePerfil(perfil).forEach((tipo) => {
+      const clave = String(tipo.valor || "").toUpperCase();
+      if (!clave || tiposVistos.has(clave)) return;
+      tiposVistos.add(clave);
+      tipos.push(tipo);
+    });
     if (!tipos.length) tipos.push(normalizarTipoDocumento(PERFIL_FALLBACK.tipos[0]));
     const valoresTipo = tipos.map((tipo) => String(tipo.valor || "").toUpperCase());
     let tipoDefecto = String(perfil.tipo_defecto || "").toUpperCase();
@@ -2169,6 +2176,7 @@
       inst.fotoArchivo.value = "";
       actualizarOcultos(inst);
       actualizarFotoUI(inst);
+      actualizarInterfaz(inst);
       marcarCotejo(inst, "", "");
       marcarEstado(inst, window.tSeguro("js.id.sin_tipo_documento"), "error");
       return inst;

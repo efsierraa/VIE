@@ -42,7 +42,8 @@ function perfilDePagina() {
     perfilPaginaRaiz = document.querySelector("[data-perfil-pais]");
   }
   const raiz = perfilPaginaRaiz;
-  const crudo = raiz && raiz.dataset ? raiz.dataset.perfilPais : "";
+  if (!raiz) return null;
+  const crudo = raiz.dataset ? raiz.dataset.perfilPais : "";
   if (
     perfilPaginaCache !== undefined
     && perfilPaginaCacheRaiz === raiz
