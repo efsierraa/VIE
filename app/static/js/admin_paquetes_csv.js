@@ -385,6 +385,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       vistaCsv.classList.remove("hidden");
       irAlResultadoCsv(vistaCsv);
     } catch (error) {
+      if (error && error.name === "AbortError") return;
       if (generacion !== generacionCsv) return;
       limpiarVistaCsv();
       mostrarErrorCsv(texto("js.paquetes_csv.error_red"));
@@ -466,6 +467,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       }
       irAlResultadoCsv(vistaCsv);
     } catch (error) {
+      if (error && error.name === "AbortError") return;
       if (generacion !== generacionCsv) return;
       limpiarVistaCsv();
       mostrarErrorCsv(
