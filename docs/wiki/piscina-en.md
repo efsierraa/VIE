@@ -41,7 +41,7 @@ In `/piscina`:
 
 - **At the pool now:** list with search and pagination.
 - **Today's entries:** records for the day.
-- **Record entry:** adult resident, guest, or child with companion.
+- **Record entry:** adult resident, guest, or child with companion. Consecutive entry buttons, such as **＋ Add guest's child** and **Guest entry**, are separated and wrap without touching on mobile and desktop.
 
 The **At the pool now** search accepts:
 
