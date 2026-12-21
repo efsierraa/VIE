@@ -48,7 +48,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import i18n
@@ -717,6 +717,12 @@ def _insertar_paquete(
                 return duplicado
             if not _violacion_unica(error):
                 return "error", i18n.t("error.api.paquetes_csv_error_guardar")
+        except SQLAlchemyError:
+            # Error no recuperable de base (conexión, restricción ajena): se
+            # expulsa el objeto pendiente y el lote completo se revierte arriba.
+            if pkg in db:
+                db.expunge(pkg)
+            raise
     # Otra importación pudo insertar la fila mientras se reintentaba el código.
     duplicado = _estado_duplicado_existente(db, cid, datos)
     if duplicado is not None:

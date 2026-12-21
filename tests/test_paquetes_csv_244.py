@@ -176,7 +176,7 @@ def test_plantilla_y_pagina_admin_bilingue(client):
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/csv")
     assert "attachment" in r.headers["content-disposition"]
-    assert r.content.decode("utf-8") == CABECERA + "\n"
+    assert r.content.decode("utf-8") == "\ufeff" + CABECERA + "\n"
     assert open("app/static/ejemplo_paquetes_contingencia.csv", encoding="utf-8").read() == CABECERA + "\n"
     assert open("docs/plantilla-paquetes-contingencia.csv", encoding="utf-8").read() == CABECERA + "\n"
 

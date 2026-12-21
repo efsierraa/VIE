@@ -1588,9 +1588,16 @@ async def import_users_csv(
 
 async def _leer_csv_paquetes(file: UploadFile) -> tuple[bytes, str]:
     """Lee como máximo CSV_MAX_BYTES y rechaza el archivo si excede el tope."""
+    nombre = file.filename or "recepciones.csv"
+    content_type = (file.content_type or "").lower()
+    if not nombre.lower().endswith(".csv") and not content_type.startswith("text/csv"):
+        raise HTTPException(400, i18n.t("error.api.paquetes_csv_tipo"))
     buffer = bytearray()
     while len(buffer) <= CSV_PAQUETES_MAX_BYTES:
-        trozo = await file.read(min(65536, CSV_PAQUETES_MAX_BYTES + 1 - len(buffer)))
+        restante = CSV_PAQUETES_MAX_BYTES + 1 - len(buffer)
+        if restante <= 0:
+            break
+        trozo = await file.read(min(65536, restante))
         if not trozo:
             break
         if len(buffer) + len(trozo) > CSV_PAQUETES_MAX_BYTES:
@@ -1599,7 +1606,7 @@ async def _leer_csv_paquetes(file: UploadFile) -> tuple[bytes, str]:
                 i18n.t("error.api.paquetes_csv_grande", max=CSV_PAQUETES_MAX_MB),
             )
         buffer.extend(trozo)
-    return bytes(buffer), file.filename or "recepciones.csv"
+    return bytes(buffer), nombre
 
 
 def _ejecutar_csv_paquetes(funcion, admin_id: int, raw: bytes, nombre: str) -> dict:

@@ -1529,7 +1529,8 @@ def descargar_plantilla_paquetes_csv(
 ):
     """Plantilla CSV descargable desde la pantalla de importación."""
     return Response(
-        content=(PLANTILLA_ENCABEZADO + "\n").encode("utf-8"),
+        # BOM UTF-8 para que Excel reconozca la codificación al guardar la plantilla.
+        content=("\ufeff" + PLANTILLA_ENCABEZADO + "\n").encode("utf-8"),
         media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": 'attachment; filename="plantilla_paquetes_contingencia.csv"'

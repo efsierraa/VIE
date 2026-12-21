@@ -2199,6 +2199,10 @@ small.nota-manual { color: var(--gris-texto); }
 #paquetes-csv-tabla td { padding: 0.4rem 0.35rem; }
 #paquetes-csv-tabla [data-columna="paquete"] { overflow-wrap: break-word; }
 #paquetes-csv-tabla [data-columna="motivo"] { overflow-wrap: anywhere; }
+.chip.estado-csv-crear,
+.chip.estado-csv-creado { background: var(--ok-suave); color: var(--ok); }
+.chip.estado-csv-duplicado { background: var(--alerta-suave); color: #8d6e00; }
+.chip.estado-csv-error { background: var(--error-suave); color: var(--error); }
 .paquetes-csv-dato + .paquetes-csv-dato { margin-top: 0.15rem; }
 @media (min-width: 701px) {
   .table-wrap table#paquetes-csv-tabla { min-width: 0; }

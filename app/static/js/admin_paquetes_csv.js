@@ -1,5 +1,6 @@
 // Importación de paquetes por CSV durante una contingencia (#244).
 // El archivo se valida primero en /preview; solo al confirmar se llama a /importar.
+(() => {
 const formCsv = document.getElementById("paquetes-csv-form");
 const inputCsv = document.getElementById("paquetes-csv-file");
 const btnPreview = document.getElementById("paquetes-csv-previsualizar");
@@ -36,6 +37,12 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     creado: "js.paquetes_csv.estado_creado",
     duplicado: "js.paquetes_csv.estado_duplicado",
     error: "js.paquetes_csv.estado_error",
+  };
+  const CLASES_ESTADO_CSV = {
+    crear: "chip estado-csv-crear",
+    creado: "chip estado-csv-creado",
+    duplicado: "chip estado-csv-duplicado",
+    error: "chip estado-csv-error",
   };
   let enviando = false;
   let confirmarHabilitado = false;
@@ -94,9 +101,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   }
 
   function claseEstadoCsv(estado) {
-    if (estado === "error") return "chip status-cancelada";
-    if (estado === "duplicado") return "chip pendiente";
-    return "chip status-confirmado";
+    return CLASES_ESTADO_CSV[estado] || CLASES_ESTADO_CSV.error;
   }
 
   function crearCeldaCsv(columna, contenido) {
@@ -199,6 +204,12 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     return false;
   }
 
+  function mensajeErrorCsv(r, j, claveBase) {
+    if (j && typeof j.detail === "string" && j.detail.trim()) return j.detail.trim();
+    const base = texto(claveBase);
+    return r ? texto("js.paquetes_csv.error_http", {mensaje: base, status: r.status}) : base;
+  }
+
   function datosDeRespuesta(j) {
     const resumen = j && j.resumen ? j.resumen : {};
     return {
@@ -239,7 +250,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       const j = await leerJsonCsv(r);
       if (!r.ok || !j.ok) {
         limpiarVistaCsv();
-        mostrarErrorCsv(j.detail || texto("js.paquetes_csv.error_archivo"));
+        mostrarErrorCsv(mensajeErrorCsv(r, j, "js.paquetes_csv.error_archivo"));
         return;
       }
       renderFilasCsv(j.filas);
@@ -299,7 +310,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       const j = await leerJsonCsv(r);
       if (!r.ok || !j.ok) {
         if (r.status === 400 || r.status === 413) limpiarVistaCsv();
-        mostrarErrorCsv(j.detail || texto("js.paquetes_csv.error_importar"));
+        mostrarErrorCsv(mensajeErrorCsv(r, j, "js.paquetes_csv.error_importar"));
         return;
       }
       renderFilasCsv(j.filas);
@@ -327,15 +338,14 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       establecerEstadoCsv("");
       bloquearCsv(btnPreview, false);
       btnConfirm.removeAttribute("aria-busy");
-      if (exito) {
+      if (exito || !confirmarHabilitado) {
         btnConfirm.hidden = true;
         btnConfirm.disabled = true;
       } else {
         // La vista previa sigue vigente: un fallo transitorio permite
         // reintentar la importación sin volver a revisar el archivo.
         btnConfirm.hidden = false;
-        if (confirmarHabilitado) btnConfirm.disabled = false;
-        else btnConfirm.disabled = true;
+        btnConfirm.disabled = false;
       }
     }
   });
@@ -348,3 +358,4 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
 
   if (ayudaConfirmar) ayudaConfirmar.hidden = true;
 }
+})();
