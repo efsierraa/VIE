@@ -1871,7 +1871,8 @@ console.log(JSON.stringify({
   raiz: serializar(render),
   urlValida: window.VieMarkdown.urlWikiSegura(input.urlValida, input.base),
   urlExterna: window.VieMarkdown.urlWikiSegura(input.urlExterna, input.base),
-  urlJs: window.VieMarkdown.urlWikiSegura(input.urlJs, input.base)
+  urlJs: window.VieMarkdown.urlWikiSegura(input.urlJs, input.base),
+  urlDobleBarra: window.VieMarkdown.urlWikiSegura(input.urlDobleBarra, input.base)
 }));
 """
     base = "https://github.com/efsierraa/VIE/wiki"
@@ -1896,6 +1897,7 @@ console.log(JSON.stringify({
                 "urlValida": base + "/piscina",
                 "urlExterna": "https://evil.example/x",
                 "urlJs": "javascript:alert(1)",
+                "urlDobleBarra": "//evil.example/x",
             }
         ),
         capture_output=True,
@@ -1908,6 +1910,7 @@ console.log(JSON.stringify({
     assert datos["urlValida"] == base + "/piscina"
     assert datos["urlExterna"] == ""
     assert datos["urlJs"] == ""
+    assert datos["urlDobleBarra"] == ""
 
     def recorrer(nodo):
         if "etiqueta" not in nodo:

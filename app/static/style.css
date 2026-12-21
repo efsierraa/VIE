@@ -2146,12 +2146,13 @@ dialog.dialogo-asistente [hidden] { display: none !important; }
   flex: none;
   min-height: 44px;
 }
+.dialogo-asistente-pie { padding-right: 3rem; }
 .dialogo-asistente-enlaces {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding-right: 3rem;
+  padding-right: 0;
 }
 .dialogo-asistente-enlaces a {
   display: inline-flex;

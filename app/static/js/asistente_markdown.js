@@ -3,7 +3,9 @@
 (function (global) {
   function urlWikiSegura(valor, base) {
     if (typeof valor !== "string" || typeof base !== "string") return "";
+    if (valor.trim().startsWith("//")) return "";
     const prefijo = base.trim().replace(/\/+$/, "");
+    if (!prefijo || prefijo.includes("?") || prefijo.includes("#")) return "";
     if (!prefijo) return "";
     try {
       const url = new URL(valor);
@@ -50,16 +52,10 @@
     if (texto) nodo.appendChild(document.createTextNode(texto));
   }
 
-  function agregarEnlace(nodo, etiqueta, urlTexto, base, profundidad) {
+  function agregarEnlace(nodo, etiqueta, urlTexto, base) {
     const url = urlWikiSegura(urlTexto, base);
     if (!url) {
-      if (profundidad >= 4) {
-        anexarTexto(nodo, `[${etiqueta}](${urlTexto})`);
-        return;
-      }
-      anexarTexto(nodo, "[");
-      analizarInline(etiqueta, nodo, base, profundidad + 1);
-      anexarTexto(nodo, `](${urlTexto})`);
+      anexarTexto(nodo, `[${etiqueta}](${urlTexto})`);
       return;
     }
     const enlace = document.createElement("a");
@@ -153,8 +149,7 @@
               destino,
               texto.slice(i + 1, cierreEtiqueta),
               texto.slice(cierreEtiqueta + 2, finUrl),
-              base,
-              profundidad
+              base
             );
             i = finUrl + 1;
             continue;
@@ -169,6 +164,10 @@
 
   function esFence(linea) {
     return /^\s*```/.test(linea);
+  }
+
+  function esFenceCierre(linea) {
+    return /^\s*```\s*$/.test(linea);
   }
 
   function esItemDesordenado(linea) {
@@ -195,7 +194,7 @@
       if (esFence(linea)) {
         const codigoLineas = [];
         i += 1;
-        while (i < lineas.length && !esFence(lineas[i])) {
+        while (i < lineas.length && !esFenceCierre(lineas[i])) {
           codigoLineas.push(lineas[i]);
           i += 1;
         }
@@ -211,6 +210,10 @@
         const ordenada = esItemOrdenado(linea);
         const lista = document.createElement(ordenada ? "ol" : "ul");
         const patron = ordenada ? /^\s*\d+\.\s+(.*)$/ : /^\s*[-*]\s+(.*)$/;
+        if (ordenada) {
+          const numeroInicial = Number.parseInt(linea.match(/^\s*(\d+)\./)[1], 10);
+          if (numeroInicial > 1) lista.setAttribute("start", String(numeroInicial));
+        }
         while (i < lineas.length && (ordenada ? esItemOrdenado(lineas[i]) : esItemDesordenado(lineas[i]))) {
           const coincide = lineas[i].match(patron);
           if (!coincide) break;

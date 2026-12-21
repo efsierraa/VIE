@@ -399,7 +399,8 @@ function configurarAsistente(dialogo) {
   }
 
   function idiomaReconocimiento() {
-    return window.localeDeIdioma();
+    if (typeof window.localeDeIdioma === "function") return window.localeDeIdioma();
+    return "es-CO";
   }
 
   function actualizarBotonVoz(activo) {
@@ -813,6 +814,11 @@ function configurarAsistente(dialogo) {
   function terminarEnvio() {
     dialogo.dataset.enviando = "0";
     form.removeAttribute("aria-busy");
+    enviar.disabled = !(
+      dialogo.dataset.estado === "listo" &&
+      !form.hidden &&
+      !campo.readOnly
+    );
   }
 
   function bloquearPorCupo() {
@@ -879,7 +885,14 @@ function configurarAsistente(dialogo) {
   configurarVoz();
   configurarAsa();
   sincronizarTamano();
-  window.addEventListener("resize", sincronizarTamano);
+  function manejarResize() {
+    if (!dialogo.isConnected) {
+      window.removeEventListener("resize", manejarResize);
+      return;
+    }
+    sincronizarTamano();
+  }
+  window.addEventListener("resize", manejarResize);
 
   campo.addEventListener("keydown", (evento) => {
     if (
@@ -929,7 +942,7 @@ function configurarAsistente(dialogo) {
     enviar.disabled = true;
     let pensando = null;
     try {
-      crearMensaje(lista, "usuario", pregunta, false, dialogo.dataset.wikiUrlBase || "");
+      crearMensaje(lista, "usuario", pregunta, false);
       pensando = mostrarPensando();
       let respuesta;
       try {
@@ -992,6 +1005,10 @@ function configurarAsistente(dialogo) {
       llevarRespuestaAVista(respuestaNueva);
     } finally {
       if (pensando) quitarPensando(pensando);
+      const contenedorMensajes = lista.parentNode;
+      if (contenedorMensajes) {
+        contenedorMensajes.querySelectorAll(".asistente-pensando").forEach(quitarPensando);
+      }
       terminarEnvio();
     }
   });
