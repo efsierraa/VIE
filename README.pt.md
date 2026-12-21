@@ -782,8 +782,9 @@ O banco de dados fica no **Neon** (Postgres gratuito permanente).
    convite mesmo que você não salve uma URL. Se quiser confirmar uma URL ou usar um domínio
    próprio, salve-a em `/plataforma → Integrações de mensagens`; a URL salva tem
    prioridade sobre a do Render. `render.yaml` também gera `VIE_CREDENTIALS_KEY` para
-   cifrar as credenciais que você salva pelo painel e `VIE_PII_KEY` para cifrar a PII;
-   se o seu serviço existente não tem `VIE_PII_KEY`, defina-a no Render ou o app
+   cifrar as credenciais que você salva pelo painel e pede `VIE_PII_KEY` (como
+   `VIE_DATABASE_URL`): gere uma chave aleatória, cole no Render e guarde fora do
+   Render; se o seu serviço existente não tem `VIE_PII_KEY`, defina-a no Render ou o app
    derivará a chave de `VIE_SECRET` com aviso.
 
 Também pode usar o botão:

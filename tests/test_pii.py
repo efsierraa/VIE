@@ -149,6 +149,8 @@ def test_clave_ausente_deriva_y_clave_incorrecta_falla(monkeypatch):
     assert pii.descifrar_texto(token_legado) == "dato"
 
     monkeypatch.setenv("VIE_PII_KEY", "clave-nueva")
+    # Sin VIE_PII_KEY_PREVIA, VIE_SECRET actúa como clave previa implícita.
+    assert pii.descifrar_texto(token_legado) == "dato"
     token_nuevo = pii.cifrar_texto("dato")
     monkeypatch.setenv("VIE_PII_KEY", "clave-equivocada")
     with pytest.raises(pii.PiiDescifradoError):

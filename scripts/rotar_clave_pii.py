@@ -31,11 +31,16 @@ def main() -> int:
         return 2
     from app.database import engine
     from app.main import migrar_pii
+    from app import pii
 
     try:
         migrar_pii()
     except Exception as exc:  # mensaje explícito, sin PII ni clave
-        print(f"La rotación de PII falló: {type(exc).__name__}", file=sys.stderr)
+        detalle = pii.redactar_pii(str(exc))[:300]
+        print(
+            f"La rotación de PII falló: {type(exc).__name__}: {detalle}",
+            file=sys.stderr,
+        )
         return 1
     finally:
         engine.dispose()

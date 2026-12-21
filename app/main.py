@@ -73,7 +73,7 @@ class _RedactarPiiFilter(logging.Filter):
                     {
                         "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                         "level": "error",
-                        "logger": "vie",
+                        "logger": record.name,
                         "msg": "vie_log_redaccion_fallida",
                         "tipo": type(exc).__name__,
                     },
@@ -161,6 +161,9 @@ def _indice_pool_es_hash(conn) -> bool:
             "WHERE c.relname = 'uq_pool_nino_abierto'"
         ).all()
         return [str(fila[0]).lower() for fila in filas] == ["menor_nombre_hash"]
+    indices = conn.exec_driver_sql("PRAGMA index_list('pool_access')").all()
+    if not any(len(fila) > 1 and fila[1] == "uq_pool_nino_abierto" for fila in indices):
+        return False
     filas = conn.exec_driver_sql(
         "PRAGMA index_info('uq_pool_nino_abierto')"
     ).all()
@@ -1280,14 +1283,14 @@ def _migrar_pii() -> None:
                 with engine.begin() as conn:
                     if ultimo_id is None:
                         fotos = conn.exec_driver_sql(
-                            "SELECT id, photo FROM packages "
-                            "WHERE photo IS NOT NULL ORDER BY id LIMIT 50"
+                            f"SELECT {clave_tabla}, photo FROM packages "
+                            f"WHERE photo IS NOT NULL ORDER BY {clave_tabla} LIMIT 50"
                         ).all()
                     else:
                         fotos = conn.exec_driver_sql(
-                            "SELECT id, photo FROM packages "
-                            "WHERE photo IS NOT NULL AND id > :ultimo "
-                            "ORDER BY id LIMIT 50",
+                            f"SELECT {clave_tabla}, photo FROM packages "
+                            f"WHERE photo IS NOT NULL AND {clave_tabla} > :ultimo "
+                            f"ORDER BY {clave_tabla} LIMIT 50",
                             {"ultimo": ultimo_id},
                         ).all()
                     if not fotos:

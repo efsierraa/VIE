@@ -471,14 +471,17 @@ def _validar_fila(
         resident_id = None
 
     marca_unica = valores["marca_unica"]
-    if marca_unica:
+    normalizado_marca = _normalizar_texto(marca_unica)
+    digest_marca = (
+        pii.hmac_campo("contingencia", normalizado_marca)
+        if normalizado_marca
+        else None
+    )
+    if marca_unica and digest_marca:
         # Se compara sin mayúsculas, tildes ni espacios repetidos para evitar
         # duplicados por diferencias de captura; la marca es PII de búsqueda y
         # se guarda como HMAC ciego, no como texto ni hash plano.
-        normalizado_marca = _normalizar_texto(marca_unica)
-        clave_contingencia = (
-            f"marca:{pii.hmac_campo('contingencia', normalizado_marca)}"
-        )
+        clave_contingencia = f"marca:{digest_marca}"
         clave_legado = f"marca:{normalizado_marca}"
     else:
         base = {

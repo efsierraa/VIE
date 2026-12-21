@@ -2872,7 +2872,7 @@ def buscar_residentes(
             users = [
                 u
                 for u, _username, _nombres, _apellidos, apartment in preparados
-                if (u.tower or "").upper() == torre and apartment == buscado
+                if (u.tower or "").strip().upper() == torre and apartment == buscado
             ]
             users.sort(
                 key=lambda u: (
@@ -3509,29 +3509,28 @@ def buscar_paquetes_terceros(
 
         if destino:
             torre, apto = destino
+            buscado = pii.normalizar_busqueda(q)
             encontrados = [
                 p
                 for p in candidatos
                 if (
-                    (p.tower or "").upper() == torre
-                    and (p.apartment or "").upper() == apto.upper()
+                    (p.tower or "").strip().upper() == torre
+                    and (p.apartment or "").strip().upper() == apto.upper()
                 )
-                or any(
-                    pii.normalizar_busqueda(q) in pii.normalizar_busqueda(v)
-                    for v in _campos(p)
-                )
+                or any(buscado in pii.normalizar_busqueda(v) for v in _campos(p))
             ]
         else:
             terminos = q.split()[:10]
+            terminos_norm = [pii.normalizar_busqueda(t) for t in terminos]
             encontrados = [
                 p
                 for p in candidatos
                 if all(
                     any(
-                        pii.normalizar_busqueda(t) in pii.normalizar_busqueda(v)
+                        t in pii.normalizar_busqueda(v)
                         for v in _campos(p)
                     )
-                    for t in terminos
+                    for t in terminos_norm
                 )
             ]
         encontrados.sort(

@@ -44,8 +44,10 @@ registration where applicable.
 - **Previous key.** `VIE_PII_KEY_PREVIA` decrypts tokens from the previous key
   during rotation and makes HMAC comparisons accept both the current and previous
   hash while migration recalculates them. If the previous key was derived from
-  `VIE_SECRET`, put the `VIE_SECRET` value in `VIE_PII_KEY_PREVIA` while rotating. Do
-  not serve new requests until migration completes; then remove the previous key.
+  `VIE_SECRET`, put the `VIE_SECRET` value in `VIE_PII_KEY_PREVIA` while rotating;
+  if you omit it, the app uses `VIE_SECRET` as an implicit previous key while
+  migration re-encrypts. Do not serve new requests until migration completes; then
+  remove the previous key.
 - **Wrong or missing key.** A token that opens with neither the current nor the
   previous key raises `PiiDescifradoError`; migration aborts startup with an explicit
   message and never returns a wrong value silently. If both `VIE_PII_KEY` and

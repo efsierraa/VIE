@@ -46,8 +46,9 @@ traitement et enregistrement auprès de la SIC le cas échéant.
   clé pendant une rotation et fait accepter aux comparaisons HMAC le hash actuel comme
   l’ancien pendant que la migration les recalcule. Si l’ancienne clé était dérivée de
   `VIE_SECRET`, mettez la valeur de `VIE_SECRET` dans `VIE_PII_KEY_PREVIA` pendant la
-  rotation. Ne servez pas de nouvelles requêtes avant la fin de la migration ; retirez
-  ensuite la clé précédente.
+  rotation ; si vous l’omettez, l’application utilise `VIE_SECRET` comme clé précédente
+  implicite pendant le rechiffrement. Ne servez pas de nouvelles requêtes avant la fin
+  de la migration ; retirez ensuite la clé précédente.
 - **Clé incorrecte ou absente.** Un jeton qui ne s’ouvre ni avec la clé actuelle ni avec
   la précédente lève `PiiDescifradoError` ; la migration arrête le démarrage avec un
   message explicite et ne renvoie jamais une valeur erronée en silence. Si

@@ -46,8 +46,10 @@ encargo y registro ante la SIC cuando corresponda.
   anterior durante una rotación y hace que las comparaciones por HMAC acepten tanto
   el hash actual como el anterior mientras la migración termina de recalcularlos. Si
   la clave anterior se derivaba de `VIE_SECRET`, se escribe el valor de `VIE_SECRET`
-  en `VIE_PII_KEY_PREVIA` mientras dure la rotación. No se sirven peticiones nuevas
-  hasta que la migración completa; después se retira la clave previa.
+  en `VIE_PII_KEY_PREVIA` mientras dure la rotación; si se omite, la app usa
+  `VIE_SECRET` como clave previa implícita mientras la migración re-cifra. No se
+  sirven peticiones nuevas hasta que la migración completa; después se retira la
+  clave previa.
 - **Clave incorrecta o ausente.** Un token que no abre con la clave actual ni con la
   previa levanta `PiiDescifradoError`; la migración aborta el arranque con un mensaje
   explícito y nunca devuelve un valor incorrecto en silencio. Si faltan `VIE_PII_KEY`

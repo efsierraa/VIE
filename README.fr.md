@@ -752,9 +752,10 @@ tourne sur **Neon** (Postgres gratuit permanent).
    confirmer une URL ou utiliser un domaine personnalisé, enregistrez-la dans
    `/plataforma → Intégrations de messagerie`; l’URL enregistrée a priorité sur celle de
    Render. `render.yaml` génère aussi `VIE_CREDENTIALS_KEY` pour chiffrer les identifiants
-   que vous enregistrez depuis le panneau et `VIE_PII_KEY` pour chiffrer la PII ; si votre
-   service existant n’a pas `VIE_PII_KEY`, définissez-la dans Render ou l’application la
-   dérivera de `VIE_SECRET` avec un avertissement.
+   que vous enregistrez depuis le panneau et demande `VIE_PII_KEY` (comme
+   `VIE_DATABASE_URL`) : générez une clé aléatoire, collez-la dans Render et conservez-la
+   hors de Render ; si votre service existant n’a pas `VIE_PII_KEY`, définissez-la dans
+   Render ou l’application la dérivera de `VIE_SECRET` avec un avertissement.
 
 Vous pouvez aussi utiliser le bouton :
 [![Déployer sur Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)

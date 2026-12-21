@@ -1561,7 +1561,7 @@ def piscina_page(
                 buscado = pii.normalizar_busqueda(apto)
 
                 def _destino(f):
-                    return (f.tower or "") == torre and (
+                    return (f.tower or "").strip().upper() == torre and (
                         pii.normalizar_busqueda(f.apartment) == buscado
                     )
 
@@ -1945,7 +1945,7 @@ def admin_historial_page(
                 ]
             if cfg["usa_torre"] and torre.strip():
                 candidatas = [
-                    v for v in candidatas if (v.tower or "") == torre.strip().upper()
+                    v for v in candidatas if (v.tower or "").strip().upper() == torre.strip().upper()
                 ]
             if apto:
                 candidatas = [
@@ -1994,7 +1994,7 @@ def admin_historial_page(
                 ]
             if cfg["usa_torre"] and torre.strip():
                 candidatos = [
-                    p for p in candidatos if (p.tower or "") == torre.strip().upper()
+                    p for p in candidatos if (p.tower or "").strip().upper() == torre.strip().upper()
                 ]
             if apto:
                 candidatos = [
@@ -2047,7 +2047,7 @@ def admin_historial_page(
             )
             if cfg["usa_torre"] and torre.strip():
                 candidatas = [
-                    f for f in candidatas if (f.tower or "") == torre.strip().upper()
+                    f for f in candidatas if (f.tower or "").strip().upper() == torre.strip().upper()
                 ]
             if apto:
                 candidatas = [

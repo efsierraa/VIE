@@ -1311,10 +1311,15 @@ def _agregados_por_username(
         if not solo:
             return {}
         consulta = consulta.filter(AsistenteUsoEvento.username.in_(solo))
-    return {
-        fila[0]: (fila[1], fila[2], fila[3], fila[4], fila[5])
-        for fila in consulta.group_by(AsistenteUsoEvento.username_hash).all()
-    }
+    resultado = {}
+    for fila in consulta.group_by(AsistenteUsoEvento.username_hash).all():
+        # `func.max` sobre la columna Pii puede entregar el texto ya
+        # descifrado por el TypeDecorator o el token crudo según el dialecto;
+        # `descifrar_texto` normaliza ambos casos sin tocar texto plano.
+        username = pii.descifrar_texto(fila[0])
+        if username:
+            resultado[username] = (fila[1], fila[2], fila[3], fila[4], fila[5])
+    return resultado
 
 
 def _ultimos_eventos(
@@ -1392,57 +1397,6 @@ def _entradas_usuarios(
         )
     return entradas
 
-
-_REEMPLAZOS_SQL_ACENTOS = (
-    ("á", "a"),
-    ("à", "a"),
-    ("â", "a"),
-    ("ã", "a"),
-    ("ä", "a"),
-    ("é", "e"),
-    ("è", "e"),
-    ("ê", "e"),
-    ("ë", "e"),
-    ("í", "i"),
-    ("ì", "i"),
-    ("î", "i"),
-    ("ï", "i"),
-    ("ó", "o"),
-    ("ò", "o"),
-    ("ô", "o"),
-    ("õ", "o"),
-    ("ö", "o"),
-    ("ú", "u"),
-    ("ù", "u"),
-    ("û", "u"),
-    ("ü", "u"),
-    ("ç", "c"),
-    ("ñ", "n"),
-    ("Á", "a"),
-    ("À", "a"),
-    ("Â", "a"),
-    ("Ã", "a"),
-    ("Ä", "a"),
-    ("É", "e"),
-    ("È", "e"),
-    ("Ê", "e"),
-    ("Ë", "e"),
-    ("Í", "i"),
-    ("Ì", "i"),
-    ("Î", "i"),
-    ("Ï", "i"),
-    ("Ó", "o"),
-    ("Ò", "o"),
-    ("Ô", "o"),
-    ("Õ", "o"),
-    ("Ö", "o"),
-    ("Ú", "u"),
-    ("Ù", "u"),
-    ("Û", "u"),
-    ("Ü", "u"),
-    ("Ç", "c"),
-    ("Ñ", "n"),
-)
 
 _CTE_USUARIOS = """
 WITH agg AS (
@@ -1799,6 +1753,10 @@ def _resumen_top_usuarios(
         .group_by(AsistenteUsoEvento.username_hash)
         .all()
     )
+    filas = [
+        (pii.descifrar_texto(fila[0]) or "", *fila[1:])
+        for fila in filas
+    ]
     filas.sort(
         key=lambda fila: (-int(fila[2] or 0), -int(fila[1] or 0), fila[0] or "")
     )

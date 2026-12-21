@@ -783,9 +783,10 @@ La base de datos va en **Neon** (Postgres gratuito permanente).
    invitación aunque no guardes una URL. Si quieres confirmar una URL o usar un dominio
    propio, guárdala en `/plataforma → Integraciones de mensajes`; la URL guardada tiene
    prioridad sobre la de Render. `render.yaml` también genera `VIE_CREDENTIALS_KEY` para
-   cifrar las credenciales que guardes desde el panel y `VIE_PII_KEY` para cifrar la PII;
-   si tu servicio existente no tiene `VIE_PII_KEY`, defínela en Render o la app derivará
-   la clave de `VIE_SECRET` con aviso.
+   cifrar las credenciales que guardes desde el panel y pide `VIE_PII_KEY` (como
+   `VIE_DATABASE_URL`): genera una clave aleatoria, pégala en Render y guárdala fuera de
+   Render; si tu servicio existente no tiene `VIE_PII_KEY`, defínela en Render o la app
+   derivará la clave de `VIE_SECRET` con aviso.
 
 También puedes usar el botón:
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)

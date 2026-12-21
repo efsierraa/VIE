@@ -79,7 +79,13 @@ def _secreto_previo() -> str | None:
     if not (os.environ.get("VIE_PII_KEY") or "").strip():
         return None
     previo = (os.environ.get("VIE_PII_KEY_PREVIA") or "").strip()
-    return previo or None
+    if previo:
+        return previo
+    # Si la instalación venía cifrando con la clave derivada de VIE_SECRET y
+    # se define VIE_PII_KEY sin VIE_PII_KEY_PREVIA, se sigue pudiendo abrir
+    # lo existente mientras la migración lo re-cifra con la clave nueva.
+    legado = (os.environ.get("VIE_SECRET") or "").strip()
+    return legado or None
 
 
 @lru_cache(maxsize=16)
@@ -358,8 +364,10 @@ class _HashComparator(TypeDecorator.Comparator):
             return self.expr.in_(other)
         hashes: list[str] = []
         vacios: list[str] = []
+        otros: list[object] = []
         for valor in valores:
             if not isinstance(valor, str):
+                otros.append(valor)
                 continue
             digests = _digests_hmac(self.campo, valor)
             if not digests:
@@ -372,6 +380,8 @@ class _HashComparator(TypeDecorator.Comparator):
             expresiones.append(self._columna().in_(hashes))
         if vacios:
             expresiones.append(self.expr.in_(vacios))
+        if otros:
+            expresiones.append(self.expr.in_(otros))
         if not expresiones:
             return false()
         return or_(*expresiones) if len(expresiones) > 1 else expresiones[0]

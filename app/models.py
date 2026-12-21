@@ -198,17 +198,17 @@ class User(Base):
     username_hash = Column(String(64), nullable=False)
     password_hash = Column(String(255), nullable=False)
     nombres = Column(pii.PiiNombres, nullable=False, default="")
-    nombres_hash = Column(String(64))
+    nombres_hash = Column(String(64), index=True)
     apellidos = Column(pii.PiiApellidos, nullable=False, default="")
-    apellidos_hash = Column(String(64))
+    apellidos_hash = Column(String(64), index=True)
     role = Column(String(20), nullable=False)  # admin | guarda | residente | piscina | superadmin
     # Frontera de datos. NULL solo en el superadministrador de plataforma, que no
     # tiene conjunto y por eso no ve visitas, paquetes, residentes ni piscina.
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), index=True)
     celular = Column(pii.PiiCelular)  # opcional, con WhatsApp
-    celular_hash = Column(String(64))
+    celular_hash = Column(String(64), index=True)
     email = Column(pii.PiiEmail)  # opcional, avisos de paquetes por correo
-    email_hash = Column(String(64))
+    email_hash = Column(String(64), index=True)
     tower = Column(pii.PiiText)
     apartment = Column(pii.PiiText)
     active = Column(Boolean, default=True, nullable=False)
@@ -257,14 +257,14 @@ class Visit(Base):
     short_code = Column(String(8), unique=True, index=True)  # código corto para digitar en portería
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
     visitor_name = Column(pii.PiiVisitanteNombre, nullable=False)  # "Nombres Apellidos" para mostrar y buscar
-    visitor_name_hash = Column(String(64))
+    visitor_name_hash = Column(String(64), index=True)
     visitor_nombres = Column(pii.PiiText)  # dos campos claros: nombres y apellidos por separado
     visitor_apellidos = Column(pii.PiiText)
     visitor_celular = Column(pii.PiiVisitanteCelular)  # obligatorio para crear/editar visitas activas; nullable por las históricas
-    visitor_celular_hash = Column(String(64))
+    visitor_celular_hash = Column(String(64), index=True)
     subject = Column(pii.PiiText, nullable=False)
     id_number = Column(pii.PiiDocumento)
-    id_number_hash = Column(String(64))
+    id_number_hash = Column(String(64), index=True)
     # Documento de identidad: tipo (CC, CE, PAS), método de recepción
     # (manual, pdf417, qr, mrz) y firma HMAC del código escaneado. NULL en
     # registros anteriores equivale a cédula de ciudadanía digitada a mano.
@@ -322,7 +322,7 @@ class Package(Base):
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
     resident_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     description = Column(pii.PiiDescripcion)
-    description_hash = Column(String(64))
+    description_hash = Column(String(64), index=True)
     numero_guia = Column(String(40), index=True)  # opcional: código de barras de la etiqueta
     photo = Column(pii.PiiBinary)
     photo_mime = Column(String(40))
@@ -343,13 +343,13 @@ class Package(Base):
     # y se guarda el número de cédula de quien reclamó como evidencia.
     tercero = Column(Boolean, default=False, nullable=False)
     nombre_tercero = Column(pii.PiiNombreTercero)  # "Nombres Apellidos" del destinatario de la etiqueta
-    nombre_tercero_hash = Column(String(64))
+    nombre_tercero_hash = Column(String(64), index=True)
     tercero_nombres = Column(pii.PiiText)
     tercero_apellidos = Column(pii.PiiText)
     # móvil con WhatsApp del destinatario: obligatorio al registrar o editar un
     # tercero en portería; nullable para los paquetes históricos sin número.
     tercero_celular = Column(pii.PiiTerceroCelular)
-    tercero_celular_hash = Column(String(64))
+    tercero_celular_hash = Column(String(64), index=True)
     cedula_tercero = Column(pii.PiiCedulaTercero)  # cédula de quien reclamó, al entregar
     cedula_tercero_hash = Column(String(64), index=True)
     # Tipo, método y firma del documento de quien reclamó (misma semántica que Visit).
@@ -481,10 +481,10 @@ class PoolAccess(Base):
     resident_id = Column(Integer, ForeignKey("users.id"))  # adulto: él; niño: acompañante; invitado: padrino
     acompanante_acceso_id = Column(Integer, ForeignKey("pool_access.id"))
     menor_nombre = Column(pii.PiiMenorNombre)
-    menor_nombre_hash = Column(String(64))
+    menor_nombre_hash = Column(String(64), index=True)
     menor_edad = Column(Integer)
     invitado_nombre = Column(pii.PiiInvitadoNombre)
-    invitado_nombre_hash = Column(String(64))
+    invitado_nombre_hash = Column(String(64), index=True)
     tower = Column(pii.PiiText)  # foto del destino al entrar
     apartment = Column(pii.PiiText)
     entry_at = Column(DateTime, default=utcnow, nullable=False)

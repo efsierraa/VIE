@@ -13,7 +13,7 @@ services:
       - key: VIE_CREDENTIALS_KEY
         generateValue: true
       - key: VIE_PII_KEY
-        generateValue: true
+        sync: false  # clave dedicada de PII; genera una y guárdala fuera de Render (docs/pii.md)
       - key: VIE_COOKIE_SECURE
         value: "1"
       # Render recibe el trafico a traves de Cloudflare; CF-Connecting-IP no lo
