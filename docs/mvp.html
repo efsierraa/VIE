@@ -81,6 +81,7 @@ section { margin: 0 0 46px; }
 .weekdays span { line-height: 22px; }
 .heatmap-grid { display: grid; grid-template-rows: repeat(7, 22px); grid-auto-flow: column; grid-auto-columns: 22px; gap: 5px; }
 .hm-cell { display: block; width: 22px; height: 22px; border-radius: 4px; border: 1px solid #e1e8e2; background: #edf1ee; }
+.hm-cell.lvl-0 { background: #edf1ee; border-color: #e1e8e2; }
 .hm-cell.lvl-1 { background: #c8e6c9; border-color: #b7dcb9; }
 .hm-cell.lvl-2 { background: #81c784; border-color: #6fbd73; }
 .hm-cell.lvl-3 { background: #4caf50; border-color: #43a047; }
@@ -311,7 +312,7 @@ footer p { margin: 4px 0; }
         <div class="stat-box"><strong>88,7 %</strong><span>mergeadas el mismo día</span></div>
         <div class="stat-box"><strong>17 d 15 h</strong><span>mediana Dependabot</span></div>
       </div>
-      <p class="sub" style="margin-top:12px">Las 142 PRs humanas se mergearon en mediana de 44 min (media 2 h 28 min). Las 13 de Dependabot (8 mergeadas) elevaron la media general a 40 h 37 min por dos PRs abiertas el 1 oct y mergeadas el 9 dic.</p>
+      <p class="sub" style="margin-top:12px">Las 134 PRs humanas mergeadas se fusionaron en mediana de 44 min (media 2 h 28 min). Las 13 de Dependabot (8 mergeadas) elevaron la media general a 40 h 37 min por dos PRs abiertas el 1 oct y mergeadas el 9 dic.</p>
     </article>
   </div>
   <article class="card" style="margin-top:16px">
@@ -319,12 +320,12 @@ footer p { margin: 4px 0; }
     <p class="sub">Incluye humanas y Dependabot. «Issue» muestra solo referencias explícitas de cierre (Closes/Fixes/Resolves) encontradas en el cuerpo.</p>
     <div class="filters">
       <input id="q-prs" type="search" placeholder="Buscar número, título, autor o issue…" aria-label="Buscar pull requests">
-      <select id="f-status" aria-label="Estado de las PRs">
+      <select id="f-status" data-key="status" aria-label="Estado de las PRs">
         <option value="all">Todos los estados</option>
         <option value="merged">Mergeadas</option>
         <option value="closed">Cerradas sin merge</option>
       </select>
-      <select id="f-type" aria-label="Tipo de PR">
+      <select id="f-type" data-key="type" aria-label="Tipo de PR">
         <option value="all">Todos los tipos</option>
         <option value="feat">feat</option>
         <option value="fix">fix</option>
@@ -332,9 +333,10 @@ footer p { margin: 4px 0; }
         <option value="chore">chore</option>
         <option value="ci">ci</option>
         <option value="perf">perf</option>
+        <option value="test">test</option>
         <option value="otro">otro</option>
       </select>
-      <select id="f-month" aria-label="Mes de apertura de la PR">
+      <select id="f-month" data-key="month" aria-label="Mes de apertura de la PR">
         <option value="all">Todos los meses</option>
         <option value="2026-09">sep 2026</option>
         <option value="2026-10">oct 2026</option>
@@ -370,14 +372,14 @@ footer p { margin: 4px 0; }
     <p class="sub">Filtra por texto, etiqueta o mes de creación.</p>
     <div class="filters">
       <input id="q-issues" type="search" placeholder="Buscar número o título…" aria-label="Buscar issues">
-      <select id="f-label-issue" aria-label="Etiqueta del issue">
+      <select id="f-label-issue" data-key="label" aria-label="Etiqueta del issue">
         <option value="all">Todas las etiquetas</option>
         <option value="enhancement">enhancement</option>
         <option value="documentation">documentation</option>
         <option value="bug">bug</option>
         <option value="none">Sin etiqueta</option>
       </select>
-      <select id="f-month-issue" aria-label="Mes de creación del issue">
+      <select id="f-month-issue" data-key="month" aria-label="Mes de creación del issue">
         <option value="all">Todos los meses</option>
         <option value="2026-09">sep 2026</option>
         <option value="2026-12">dic 2026</option>
@@ -414,22 +416,23 @@ footer p { margin: 4px 0; }
 </footer>
 <script>
 (function () {
-  function norm(s) { return (s || '').toString().toLocaleLowerCase('es'); }
+  function norm(s) { return (s || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   function wireTable(config) {
     var table = document.getElementById(config.table);
-    if (!table) return;
-    var rows = Array.prototype.slice.call(table.tBodies[0].rows);
     var q = document.getElementById(config.q);
     var count = document.getElementById(config.count);
-    var selects = config.selects.map(function (id) { return document.getElementById(id); });
+    if (!table || !q || !count || !table.tBodies.length) return;
+    var rows = Array.prototype.slice.call(table.tBodies[0].rows);
+    var selects = config.selects.map(function (id) { return document.getElementById(id); }).filter(Boolean);
     function apply() {
       var text = norm(q.value).trim();
       var shown = 0;
       rows.forEach(function (row) {
         var ok = !text || norm(row.dataset.search).indexOf(text) !== -1;
         selects.forEach(function (sel) {
-          if (!sel || sel.value === 'all') return;
+          if (sel.value === 'all') return;
           var key = sel.dataset.key;
+          if (!key) return;
           var value = row.dataset[key] || '';
           if (key === 'label') {
             ok = ok && (' ' + value + ' ').indexOf(' ' + sel.value + ' ') !== -1;
@@ -443,7 +446,7 @@ footer p { margin: 4px 0; }
       count.textContent = 'Mostrando ' + shown + ' de ' + rows.length;
     }
     q.addEventListener('input', apply);
-    selects.forEach(function (sel) { sel.dataset.key = sel.getAttribute('id') === 'f-status' ? 'status' : (sel.getAttribute('id') === 'f-type' ? 'type' : (sel.getAttribute('id') === 'f-label-issue' ? 'label' : 'month')); sel.addEventListener('change', apply); });
+    selects.forEach(function (sel) { sel.addEventListener('change', apply); });
   }
   wireTable({table:'tabla-prs', q:'q-prs', count:'prs-count', selects:['f-status','f-type','f-month']});
   wireTable({table:'tabla-issues', q:'q-issues', count:'issues-count', selects:['f-label-issue','f-month-issue']});
