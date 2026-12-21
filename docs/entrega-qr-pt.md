@@ -24,7 +24,7 @@ na portaria — a mesma lógica do passe de visita de uso único.
 |---|---|---|
 | `qr` | Foi escaneado o código de retirada assinado de um residente registrado | Verificação criptográfica no servidor: `decode_package_token(token)` coincide com o uuid e a emissão cai dentro da vida do pacote; isenta |
 | `codigo` | Digitou-se o código curto ou localizou-se o pacote pelo número de guia (residente) | O código/guia aparece na tabela de pendentes: não prova que o residente estava lá |
-| `busqueda` | Não registrado encontrado por código, nome, destino, guia, celular ou descrição, ou com seu QR de retirada | Compensa-se com a **carteira de identidade** de quem retira; não isenta |
+| `busqueda` | Não registrado encontrado por código, nome, destino, guia, celular ou descrição, ou com seu QR de retirada | Compensa-se com o **documento de identidade** de quem retira; não isenta |
 | `NULL` | Entregas anteriores ao registro de métodos | Sem isenção documentada |
 
 Um token alterado ou de outro pacote → **400 e não entrega**. Um token válido de um
@@ -38,12 +38,12 @@ idade: enquanto o pacote estiver na portaria, seu QR — e uma captura compartil
 servindo até a entrega. O modelo completo está em [SECURITY.md](../SECURITY.md).
 
 Na portaria, um código de retirada válido fecha a câmera e deixa o foco em **Marcar
-entregue** (ou no campo de carteira de identidade se o destinatário não está registrado).
+entregue** (ou no campo do documento de identidade se o destinatário não está registrado).
 Um token inválido ou vencido mostra o erro e também fecha o visor; só uma falha de rede
 ou do servidor (5xx) mantém a câmera aberta para tentar de novo.
 
 Se a entrega não for o QR de um residente registrado (código curto, busca de um não
-registrado, seu QR de retirada ou carteira de identidade), **Marcar entregue** abre o
+registrado, seu QR de retirada ou documento de identidade), **Marcar entregue** abre o
 diálogo **Entrega sem QR**; para o QR de um não registrado o título é **Entrega com QR de
 não registrado** e o texto avisa que é uma alternativa. «Não aceito» tem o foco inicial;
 Escape e o clique fora também cancelam, sem enviar a entrega. Só **Aceito a entrega**

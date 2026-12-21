@@ -2,7 +2,7 @@
 
 # Pièces d’identité
 
-Les champs qui demandent une identification — entrée manuelle et modification de visite dans `/guarda`, nouvelle visite dans `/residente`, modification dans `/admin/historial` et réclamation d’un colis de non-enregistré dans `/guarda/paquetes` — acceptent les types de pièces du pays de l’immeuble. La liste initiale active la Colombie (`CO`), le Mexique (`MX`), les États-Unis (`US`) et le Brésil (`BR`).
+Les champs qui demandent une identification — entrée manuelle et modification de visite dans `/guarda`, nouvelle visite dans `/residente`, modification dans `/admin/historial` et réclamation d’un colis de non-enregistré dans `/guarda/paquetes` — acceptent les types de pièces du pays de l’immeuble. La liste initiale active la Colombie (`CO`), le Mexique (`MX`), les États-Unis (`US`), le Canada (`CA`) et le Brésil (`BR`).
 
 | Type | Code | Numéro | Comment elle est reçue |
 |---|---|---|---|
@@ -35,7 +35,17 @@ Le Brésil (`BR`) utilise ces types, aussi avec numéro manuel et photo justific
 | Carteira Nacional de Habilitação | `CNH` | 11 chiffres. | Numéro manuel et photo de la CNH. |
 | Passeport | `PAS` | 4 à 20 lettres ou chiffres. | Numéro manuel et photo de la page des données. |
 
-Si aucun type n’est envoyé, l’API utilise le type par défaut du pays (`CC` en Colombie, `INE` au Mexique, `DL` aux États-Unis, `CPF` au Brésil); les registres historiques conservent leur type et leur étiquette. Le pays décide des types offerts pour les nouveaux registres, des règles de cellulaire et WhatsApp, de la zone horaire et des textes; les registres déjà enregistrés conservent leur type et leur étiquette même si le pays change. Au Mexique, aux États-Unis et au Brésil, les types actuels sont manuels avec photo justificative : l’interface n’affiche pas de scan pour eux. Détails dans [`docs/paises-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-fr.md).
+Le Canada (`CA`) utilise ces types, aussi avec numéro manuel et photo justificative :
+
+| Type | Code | Numéro | Comment elle est reçue |
+|---|---|---|---|
+| Permis de conduire (défaut) | `DL` | 4 à 20 lettres ou chiffres. | Numéro manuel et photo du permis. |
+| Carte d’identité provinciale | `PID` | 4 à 20 lettres ou chiffres (enregistrée en majuscules; omettez les traits d’union et les espaces). | Numéro manuel et photo de la carte d’identité provinciale. |
+| Passeport | `PAS` | 4 à 20 lettres ou chiffres. | Numéro manuel et photo de la page des données. |
+
+Les formats provinciaux varient; le Canada ne recueille ni le numéro d’assurance sociale (NAS) ni les cartes de santé provinciales.
+
+Si aucun type n’est envoyé, l’API utilise le type par défaut du pays (`CC` en Colombie, `INE` au Mexique, `DL` aux États-Unis, `DL` au Canada, `CPF` au Brésil); les registres historiques conservent leur type et leur étiquette. Le pays décide des types offerts pour les nouveaux registres, des règles de cellulaire et WhatsApp, de la zone horaire et des textes; les registres déjà enregistrés conservent leur type et leur étiquette même si le pays change. Au Mexique, aux États-Unis, au Canada et au Brésil, les types actuels sont manuels avec photo justificative : l’interface n’affiche pas de scan pour eux. Détails dans [`docs/paises-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-fr.md).
 
 ## Flux de réception
 

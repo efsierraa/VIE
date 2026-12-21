@@ -65,7 +65,7 @@ no UTF-8.
 | `guia` | No | Número de guía de la etiqueta: letras, dígitos y guiones, máximo 40 caracteres; se guarda en mayúsculas. No puede repetirse mientras haya un paquete en portería con esa guía; una guía de un paquete ya entregado, cancelado o histórico puede reutilizarse en otra recepción. |
 | `recibido_por` | Sí | Nombre de quien recibió el paquete en portería; máximo 120 caracteres. |
 | `estado` | No | Vacío o `en_porteria`. Cualquier otro valor rechaza la fila (ver la sección de paquetes ya entregados o devueltos). |
-| `celular` | No | Para un `tercero`: 7 a 15 dígitos; los 10 colombianos reciben el prefijo 57. No se usa para enviar avisos. |
+| `celular` | No | Para un `tercero`: 7 a 15 dígitos; se valida con el perfil del país del conjunto (Colombia: los 10 dígitos que empiezan por 3 reciben 57; México: los 10 nacionales reciben 52; Estados Unidos y Canadá: los 10 nacionales reciben 1; Brasil: los 11 nacionales reciben 55). No se usa para enviar avisos. |
 | `marca_unica` | No | Identificador de la fila, máximo 80 caracteres. Sirve para reconocer una fila ya importada; se compara sin distinguir mayúsculas, tildes ni espacios repetidos. Si falta, se usa un hash del contenido de la fila. |
 
 El encabezado admite los nombres canónicos de la tabla anterior y también las etiquetas

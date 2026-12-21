@@ -57,7 +57,7 @@ Administration → **Importer des utilisateurs depuis un CSV** crée des comptes
 - `clave` : minimum 8 caractères.
 - `rol` : `residente`, `guarda`, `piscina` ou `admin`.
 - `torre` et `apartamento` : pour les résidents, l’appartement est obligatoire et la tour seulement si l’immeuble utilise des tours; vide pour les autres rôles. Avec les tours désactivées, la colonne `torre` doit exister mais peut être vide et sa valeur est ignorée.
-- `celular` : 7 à 15 chiffres; le profil du pays décide du préfixe et des règles (Colombie : les numéros de 10 chiffres commençant par 3 reçoivent `57`; Mexique : les numéros nationaux de 10 chiffres reçoivent `52`; États-Unis : les numéros nationaux de 10 chiffres reçoivent `1`). `email` est enregistré en minuscules.
+- `celular` : 7 à 15 chiffres; le profil du pays décide du préfixe et des règles (Colombie : les numéros de 10 chiffres commençant par 3 reçoivent `57`; Mexique : les numéros nationaux de 10 chiffres reçoivent `52`; États-Unis et Canada : les numéros nationaux de 10 chiffres reçoivent `1`; Brésil : les numéros nationaux de 11 chiffres reçoivent `55`). Les États-Unis et le Canada partagent le préfixe `+1` et ne se distinguent pas par leurs chiffres. `email` est enregistré en minuscules.
 - Si une ligne échoue, les autres sont importées quand même et les erreurs sont listées à la fin avec leur numéro de ligne.
 - Fichier UTF-8 (ou CSV Windows classique); l’importateur attend des virgules. Un exemple se trouve dans `/static/ejemplo_usuarios.csv` et le format complet dans le [README](https://github.com/efsierraa/VIE/blob/main/README.fr.md#importation-dutilisateurs-par-csv).
 

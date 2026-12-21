@@ -12,8 +12,8 @@ recibí", esa evidencia **exonera al celador**: la responsabilidad de custodiar 
 presentar su QR es del residente.
 
 El QR de un paquete **registrado manualmente** también lleva el uuid firmado y se puede
-escanear, pero solo valida el paquete: la entrega se registra como `busqueda`, la cédula
-sigue siendo obligatoria y **no exonera** al celador.
+escanear, pero solo valida el paquete: la entrega se registra como `busqueda`, el documento
+de identidad sigue siendo obligatorio y **no exonera** al celador.
 
 El QR no prueba quién sostenía el teléfono; prueba que el reclamo firmado se usó en
 portería — la misma lógica del pase de visita de un solo uso.
@@ -24,12 +24,12 @@ portería — la misma lógica del pase de visita de un solo uso.
 |---|---|---|
 | `qr` | Se escaneó el reclamo firmado de un residente registrado | Verificación criptográfica server-side: `decode_package_token(token)` coincide con el uuid y la emisión cae dentro de la vida del paquete; exonera |
 | `codigo` | Se digitó el código corto o se localizó el paquete por número de guía (residente) | El código/guía se ve en la tabla de pendientes: no prueba que el residente estuviera |
-| `busqueda` | No registrado hallado por código, nombre, destino, guía, celular o descripción, o con su QR de reclamo | Se compensa con la **cédula** de quien reclama; no exonera |
+| `busqueda` | No registrado hallado por código, nombre, destino, guía, celular o descripción, o con su QR de reclamo | Se compensa con el **documento de identidad** de quien reclama; no exonera |
 | `NULL` | Entregas anteriores al registro de métodos | Sin exoneración documentada |
 
 Un token alterado o de otro paquete → **400 y no se entrega**. Un token válido de un
 paquete con `tercero = true` se acepta, pero la entrega queda como `busqueda` y exige
-cédula: el QR de un no registrado no es una entrega segura.
+el documento de identidad: el QR de un no registrado no es una entrega segura.
 
 El QR incluye la marca de tiempo de emisión firmada. Al escanear se rechaza si esa
 marca está más de 5 minutos en el futuro o más de 5 minutos antes de la creación del
@@ -39,12 +39,12 @@ captura compartida— sigue sirviendo hasta la entrega. El modelo completo está
 [SECURITY.md](../SECURITY.md).
 
 En portería, un reclamo válido cierra la cámara y deja el foco en **Marcar
-entregado** (o en el campo de cédula si el destinatario no está registrado). Un
+entregado** (o en el campo del documento de identidad si el destinatario no está registrado). Un
 token inválido o vencido muestra el error y también cierra el visor; solo un
 fallo de red o del servidor (5xx) conserva la cámara abierta para reintentar.
 
 Si la entrega no es el QR de un residente registrado (código corto, búsqueda de un
-no registrado, su QR de reclamo o cédula), **Marcar entregado** abre el diálogo
+no registrado, su QR de reclamo o documento de identidad), **Marcar entregado** abre el diálogo
 **Entrega sin QR**; para el QR de un no registrado el título es **Entrega con QR de
 no registrado** y el texto avisa que es una alternativa. «No acepto» tiene el foco
 inicial; Escape y el clic fuera también cancelan, sin enviar la entrega. Solo

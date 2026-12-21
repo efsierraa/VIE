@@ -31,9 +31,14 @@ Antes de configurar el canal necesitas:
 - El **celular del destinatario en formato internacional**. VIE aplica el perfil del país
   del conjunto (`app/paises.py`, ver [`docs/paises.md`](paises.md)). Colombia (`CO`)
   antepone `+57` a los 10 dígitos que empiezan por 3 y descarta fijos; México (`MX`)
-  antepone `+52` a los 10 nacionales; Estados Unidos (`US`) antepone `+1` a los 10
-  nacionales. Los números internacionales explícitos de 11 a 15 dígitos se conservan y un
-  número de 7 a 9 dígitos no recibe WhatsApp.
+  antepone `+52` a los 10 nacionales; Estados Unidos (`US`) y Canadá (`CA`) anteponen
+  `+1` a los 10 nacionales. Estados Unidos y Canadá comparten el indicativo `+1`: VIE no
+  puede distinguir ambos países por los dígitos, así que un número nacional de 10 dígitos
+  se normaliza igual en los dos perfiles y un contacto guardado en un conjunto `US` sigue
+  siendo válido en `CA` y viceversa; no se aplica validación NANP adicional solo para
+  Canadá. Brasil (`BR`) antepone `+55` a los 11 nacionales que cumplen el patrón de móvil.
+  Los números internacionales explícitos de 11 a 15 dígitos se conservan y un número de 7
+  a 9 dígitos no recibe WhatsApp.
 - El **consentimiento del destinatario**. En el sandbox, el residente se une con su propio
   celular; en producción, WhatsApp exige que la persona haya aceptado recibir mensajes de
   tu negocio.

@@ -64,7 +64,7 @@ delimited)”. A file in `cp1252` or `ISO-8859-1` is rejected as non-UTF-8.
 | `guia` | No | Tracking number from the label: letters, digits, and hyphens, up to 40 characters; stored in uppercase. It cannot repeat while a package with that tracking number remains at the gate; a tracking number from a delivered, cancelled, or historical package may be reused in another reception. |
 | `recibido_por` | Yes | Name of who received the package at the gate; up to 120 characters. |
 | `estado` | No | Empty or `en_porteria`. Any other value rejects the row (see the section on already delivered or returned packages). |
-| `celular` | No | For a `tercero`: 7 to 15 digits; 10-digit Colombian numbers receive the 57 prefix. Not used to send notices. |
+| `celular` | No | For a `tercero`: 7 to 15 digits; validated with the building country's profile (Colombia: 10-digit numbers starting with 3 receive 57; Mexico: 10-digit national numbers receive 52; United States and Canada: 10-digit national numbers receive 1; Brazil: 11-digit national numbers receive 55). Not used to send notices. |
 | `marca_unica` | No | Row identifier, up to 80 characters. Used to recognize an already imported row; it is compared ignoring case, accents, and repeated spaces. If missing, a hash of the row content is used. |
 
 The header accepts the canonical names in the table above and also the community's

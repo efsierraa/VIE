@@ -147,11 +147,13 @@ Detalhes em [docs/configuracion-camara.md](docs/configuracion-camara.md).
 
 **Documentos de identidade**: os campos de identificação aceitam os tipos do país do
 condomínio. A lista inicial habilita Colômbia (`CO`: cédula de cidadania, cédula de
-estrangeiro e passaporte), México (`MX`: credencial INE, CURP e passaporte) e Estados Unidos
-(`US`: carteira de motorista, identificação estadual e passaporte). O país fica salvo em
-cada condomínio e define regras, rótulos, fuso horário e textos; veja
-[docs/paises.md](docs/paises.md). Os tipos sem leitor (INE, CURP, carteira/ID estadual e
-passaporte) pedem número manual e foto de suporte e ocultam o escaneamento. Para as cédulas
+estrangeiro e passaporte), México (`MX`: credencial INE, CURP e passaporte), Estados Unidos
+(`US`: carteira de motorista, identificação estadual e passaporte), Canadá (`CA`: carteira
+de motorista, identidade provincial `PID` e passaporte) e Brasil (`BR`: CPF, RG, CNH e
+passaporte). O país fica salvo em cada condomínio e define regras, rótulos, fuso horário e
+textos; veja [docs/paises.md](docs/paises.md). Os tipos sem leitor (INE, CURP,
+carteira/ID estadual, `PID`, CPF, RG, CNH e passaporte) pedem número manual e foto de
+suporte e ocultam o escaneamento. Para as cédulas
 colombianas, a opção recomendada e padrão é **receber o documento pelo seu
 código**:
 
@@ -482,9 +484,10 @@ As tentativas de pacote ficam em `notification_logs` com status `enviado`, `erro
 `seco`, e uma chave única por pacote, canal e data local do condomínio evita avisos
 repetidos no mesmo dia. O e-mail é salvo em minúsculas; para WhatsApp aplica-se o
 perfil do país do condomínio: na Colômbia (`CO`) os 10 dígitos que começam com 3
-recebem 57; no México (`MX`) os 10 nacionais recebem 52; nos Estados Unidos (`US`) os
-10 nacionais recebem 1. Os fixos ou números sem DDD são omitidos quando o perfil
-não os aceita como WhatsApp.
+recebem 57; no México (`MX`) os 10 nacionais recebem 52; nos Estados Unidos (`US`) e no
+Canadá (`CA`) os 10 nacionais recebem 1 e compartilham o indicativo `+1` sem se
+distinguirem pelos dígitos; no Brasil (`BR`) os 11 nacionais recebem 55. Os fixos ou
+números sem DDD são omitidos quando o perfil não os aceita como WhatsApp.
 
 O guia passo a passo —URL pública, SMTP, Twilio, variáveis de modelo, ativação por
 condomínio, credenciais legadas e diagnóstico— está em
@@ -543,7 +546,8 @@ uma entidade nem um papel; é só um exemplo de quem pode operar uma organizaç�
 - **País do condomínio**: cada condomínio guarda um código ISO 3166-1 alfa-2 em `pais`
   (padrão `CO`). O país define o formato de celular e WhatsApp, os tipos e regras
   de documentos, o fuso horário e os textos de ajuda. A lista inicial habilita
-  Colômbia (`CO`), México (`MX`) e Estados Unidos (`US`); só a superadministração
+  Colômbia (`CO`), México (`MX`), Estados Unidos (`US`), Canadá (`CA`) e Brasil (`BR`);
+  só a superadministração
   muda o país em `/plataforma`, a administração do condomínio o vê em modo leitura
   em `/admin/cuentas` e `/cuenta`, e as páginas operacionais não têm seletor. Os dados
   existentes são conservados e as edições posteriores só validam os campos modificados.
@@ -570,8 +574,9 @@ Detalhes, migração e valores padrão em
 
 Cada condomínio pode escolher um fuso horário IANA em **Administração → Configuração do
 condomínio** (`/admin`). Sem override, herda o fuso do perfil do país (`America/Bogota`,
-`America/Mexico_City`, `America/New_York` ou `America/Sao_Paulo`); as opções curadas incluem
-vários fusos do México, dos Estados Unidos e do Brasil. O fuso efetivo é usado nas datas e
+`America/Mexico_City`, `America/New_York`, `America/Toronto` ou `America/Sao_Paulo`); as
+opções curadas incluem vários fusos do México, dos Estados Unidos, do Canadá e do Brasil.
+O fuso efetivo é usado nas datas e
 horas visíveis, no «hoje», nos filtros por dia, nas métricas diárias, nas exportações, nos
 lembretes e nas datas do CSV de contingência. As marcas salvas continuam em UTC e
 vencimentos, códigos QR e tokens não mudam. O limite diário do assistente continua global
@@ -830,7 +835,7 @@ A primeira linha deve ser exatamente o cabeçalho, nesta ordem:
 | `rol` | Sim | `residente`, `guarda`, `piscina` ou `admin` |
 | `torre` | Somente moradores | String alfanumérica da torre, por exemplo `B`, `A1` ou `PH` (vazia para vigilante, piscina e admin). Se o condomínio não usa torre, a coluna deve existir mas seu valor é ignorado |
 | `apartamento` | Somente moradores | String alfanumérica, por exemplo `502`, `A1` ou `101-A` (vazia para vigilante, piscina e admin) |
-| `celular` | Não | WhatsApp dos avisos de pacotes: 7 a 15 dígitos; o perfil do país decide o prefixo e as regras (Colômbia: 10 dígitos que começam com 3 recebem 57; México: 10 nacionais recebem 52; Estados Unidos: 10 nacionais recebem 1) |
+| `celular` | Não | WhatsApp dos avisos de pacotes: 7 a 15 dígitos; o perfil do país decide o prefixo e as regras (Colômbia: 10 dígitos que começam com 3 recebem 57; México: 10 nacionais recebem 52; Estados Unidos e Canadá: 10 nacionais recebem 1, com `+1` compartilhado; Brasil: 11 nacionais recebem 55) |
 | `email` | Não | E-mail dos avisos de pacotes. Só se antes vier `celular`. Salvo em minúsculas |
 
 Exemplo de 8 colunas, sem e-mail:

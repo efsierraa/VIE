@@ -6,8 +6,8 @@ Os campos que pedem identificação —entrada manual e edição de visitas em `
 visita em `/residente`, edição em `/admin/historial` e retirada de um pacote de não
 cadastrado em `/guarda/paquetes`— aceitam os tipos de documento do país do condomínio. Na
 Colômbia, as cédulas oferecem como método recomendado **receber o documento pelo seu
-código**; no México, nos Estados Unidos e no Brasil, os tipos iniciais são manuais com
-foto de comprovação.
+código**; no México, nos Estados Unidos, no Canadá e no Brasil, os tipos iniciais são
+manuais com foto de comprovação.
 
 A pesquisa de suporte (formatos de documento, códigos legíveis e limites do navegador)
 está em
@@ -15,7 +15,8 @@ está em
 
 O país do condomínio (`Conjunto.pais`, ver [`docs/paises-pt.md`](paises-pt.md)) decide
 quais tipos de documento são oferecidos para registros novos e com quais regras. A lista
-inicial habilita Colômbia (`CO`), México (`MX`), Estados Unidos (`US`) e Brasil (`BR`). Os rótulos de
+inicial habilita Colômbia (`CO`), México (`MX`), Estados Unidos (`US`), Canadá (`CA`) e
+Brasil (`BR`). Os rótulos de
 tipos históricos são resolvidos pelo registro global de códigos de `app/paises.py`, não
 pela lista do país atual; ao editar um registro sem mudar seu documento, o valor salvo é
 preservado sem revalidação.
@@ -35,13 +36,19 @@ PDF417 ou um passaporte não habilitado no país é recusado com uma mensagem es
 
 O México (`MX`) oferece `INE` (padrão, 10 a 20 letras ou dígitos), `CURP` (18 caracteres)
 e `PAS`; os Estados Unidos (`US`) oferecem `DL` (padrão, 4 a 20 letras ou dígitos), `ID`
-(4 a 20 letras ou dígitos) e `PAS`; o Brasil (`BR`) oferece `CPF` (padrão, 11 dígitos),
+(4 a 20 letras ou dígitos) e `PAS`; o Canadá (`CA`) oferece `DL` (padrão, carteira de
+motorista, 4 a 20 letras ou dígitos), `PID` (identidade provincial, 4 a 20 letras ou
+dígitos, salvo em maiúsculas) e `PAS`; o Brasil (`BR`) oferece `CPF` (padrão, 11 dígitos),
 `RG` (Registro Geral, 5 a 14 letras ou dígitos, salvo em maiúsculas), `CNH` (Carteira
 Nacional de Habilitação, 11 dígitos) e `PAS`. Esses tipos não têm leitor de código na
-interface: pedem número manual e foto de comprovação.
+interface: pedem número manual e foto de comprovação. Os formatos provinciais canadenses
+variam e podem incluir hífens: o app pede omitir hífens e espaços e recusa o número se
+forem escritos. No Canadá não se recolhem o número de seguro social (SIN) nem as
+carteiras de saúde provinciais.
 
 Sem tipo explícito, a API adota o tipo padrão do país (`CC` na Colômbia, `INE` no
-México, `DL` nos Estados Unidos). Os registros históricos preservam seu tipo e seu
+México, `DL` nos Estados Unidos, `DL` no Canadá, `CPF` no Brasil). Os registros
+históricos preservam seu tipo e seu
 rótulo.
 
 ## Como receber a cédula
@@ -171,7 +178,7 @@ permite **Tirar foto do documento**:
 
 | Campo em visitas | Campo em pacotes | Valores |
 |---|---|---|
-| `id_tipo` | `tipo_doc_tercero` | `CC`, `CE`, `PAS` |
+| `id_tipo` | `tipo_doc_tercero` | Código do registro global (`CC`, `CE`, `DL`, `PID`, `ID`, `INE`, `CURP`, `CPF`, `RG`, `CNH`, `PAS`) |
 | `id_metodo` | `metodo_doc_tercero` | `manual` (legado), `pdf417`, `qr`, `mrz`, `foto` |
 | `id_firma` | `firma_doc_tercero` | HMAC-SHA-256 (64 hex) do código escaneado ou da foto normalizada; vazio em registros manuais históricos |
 | `document_evidence_photos` | `document_evidence_photos` | Foto cifrada, MIME, quem a tirou, data da captura e vencimento em 12 meses |
@@ -204,7 +211,9 @@ restrita a portaria/administração e é limpa aos 12 meses ou com o registro; n
 exposta nas respostas do morador. O HMAC é determinista (mesma entrada e mesmo segredo
 dão a mesma assinatura), assim não se promete que impeça correlacionar leituras; sua
 vantagem é não armazenar biometria nem o conteúdo bruto. O número e os nomes já eram
-guardados antes desta função em visitas e na entrega de pacotes de não cadastrados.
+guardados antes desta função em visitas e na entrega de pacotes de não cadastrados. No
+Canadá não se recolhem o número de seguro social (SIN) nem as carteiras de saúde
+provinciais.
 
 ## Conferência posterior e disputas
 

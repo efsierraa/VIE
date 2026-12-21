@@ -159,6 +159,17 @@ def test_home_fr_indexa_las_paginas_en_frances():
         assert f"]({nombre}-fr)" in texto
 
 
+def test_guias_mencionan_canada_y_pid_en_los_cuatro_idiomas():
+    for archivo in ("paises.md", "paises-en.md", "paises-pt.md", "paises-fr.md"):
+        texto = (ROOT / "docs" / archivo).read_text(encoding="utf-8")
+        assert "CA" in texto and "PID" in texto, archivo
+    for sufijo in ("", "-en", "-pt", "-fr"):
+        texto = (WIKI_DIR / f"documentos-de-identidad{sufijo}.md").read_text(
+            encoding="utf-8"
+        )
+        assert "CA" in texto and "PID" in texto, f"documentos-de-identidad{sufijo}.md"
+
+
 def test_enlaces_internos_de_la_wiki_resuelven():
     rotos = []
     for page in sorted(WIKI_DIR.glob("*.md")):

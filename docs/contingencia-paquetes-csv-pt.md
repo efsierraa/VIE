@@ -65,7 +65,7 @@ como não UTF-8.
 | `guia` | Não | Número de guia da etiqueta: letras, dígitos e hífens, máximo 40 caracteres; é gravado em maiúsculas. Não pode se repetir enquanto houver um pacote na portaria com essa guia; uma guia de um pacote já entregue, cancelado ou histórico pode ser reutilizada em outro recebimento. |
 | `recibido_por` | Sim | Nome de quem recebeu o pacote na portaria; máximo 120 caracteres. |
 | `estado` | Não | Vazio ou `en_porteria`. Qualquer outro valor rejeita a linha (ver a seção de pacotes já entregues ou devolvidos). |
-| `celular` | Não | Para um `tercero`: 7 a 15 dígitos; os 10 números colombianos recebem o prefixo 57. Não é usado para enviar avisos. |
+| `celular` | Não | Para um `tercero`: 7 a 15 dígitos; é validado com o perfil do país do condomínio (Colômbia: os 10 dígitos que começam com 3 recebem 57; México: os 10 nacionais recebem 52; Estados Unidos e Canadá: os 10 nacionais recebem 1; Brasil: os 11 nacionais recebem 55). Não é usado para enviar avisos. |
 | `marca_unica` | Não | Identificador da linha, máximo 80 caracteres. Serve para reconhecer uma linha já importada; é comparado sem distinguir maiúsculas, acentos nem espaços repetidos. Se faltar, usa-se um hash do conteúdo da linha. |
 
 O cabeçalho admite os nomes canônicos da tabela anterior e também as etiquetas

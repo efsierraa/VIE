@@ -68,9 +68,12 @@ def celular_para_whatsapp(
     Las reglas salen del perfil del conjunto destino. Los números nacionales
     de `longitud_nacional` reciben el prefijo del país; en Colombia (`CO`), los
     10 dígitos que empiezan por 3 reciben 57 y los fijos o ambiguos se
-    descartan. En México (`MX`) y Estados Unidos (`US`) el nacional de 10
-    dígitos recibe 52 o 1 y se acepta como WhatsApp. En Brasil (`BR`) el número
-    con prefijo 55 debe cumplir `DDD + 9 + 8 dígitos` (móvil) según
+    descartan. En México (`MX`), Estados Unidos (`US`) y Canadá (`CA`) el
+    nacional de 10 dígitos recibe 52 o 1 y se acepta como WhatsApp. Estados
+    Unidos y Canadá comparten el indicativo `+1`: VIE no distingue ambos países
+    por los dígitos, así que un número de 10 dígitos guardado en un conjunto de
+    uno es válido como nacional en el otro. En Brasil (`BR`) el número con
+    prefijo 55 debe cumplir `DDD + 9 + 8 dígitos` (móvil) según
     `movil_nacional_patron`; los fijos con 55 se descartan. Los números
     internacionales explícitos de 11–15 dígitos se conservan. No es un error
     de guardado: el perfil conserva el contacto, pero el recordatorio no lo usa.
@@ -114,8 +117,10 @@ def normalizar_celular(
     sin indicativo se guardan, pero `celular_para_whatsapp` los descarta para
     el canal. Un nacional de `longitud_nacional` recibe el prefijo del país. En
     Colombia, un nacional que ya empieza por 57 se conserva sin volver a
-    prefijarlo y se considera ambiguo para WhatsApp. Vacío → None. Inválido →
-    ContactoInvalido.
+    prefijarlo y se considera ambiguo para WhatsApp. Estados Unidos y Canadá
+    comparten el prefijo `1`: un contacto de 10 dígitos en cualquiera de los dos
+    perfiles recibe `1` y no se distingue el país por los dígitos. Vacío → None.
+    Inválido → ContactoInvalido.
     """
     perfil = obtener_perfil(pais)
     digitos = "".join(ch for ch in (cel or "") if ch.isdigit())

@@ -48,7 +48,7 @@ Nem todas as entregas têm o mesmo peso numa disputa. Se um pacote de residente
 registrado foi entregue após escanear seu QR assinado (`metodo_entrega = qr` e
 `tercero = false`), essa evidência isenta o porteiro. Se foi entregue com o código
 curto (`codigo`) ou localizando um não registrado por código, nome, destino, guia,
-celular ou descrição e confirmando com a carteira de identidade (`busqueda`),
+celular ou descrição e confirmando com o documento de identidade (`busqueda`),
 incluído o QR de um pacote registrado manualmente, são alternativas: não provam
 que o residente apresentou seu QR e não isentam o porteiro. As entregas anteriores
 ao registro do método (`NULL`) são mostradas como **Sin método registrado** e

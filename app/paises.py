@@ -6,8 +6,9 @@ documento, etiquetas, métodos, zona horaria y textos de ayuda— se resuelve co
 el perfil del conjunto destino. El servidor es la autoridad: el cliente recibe
 la configuración derivada de este catálogo y no mantiene listas propias.
 
-Lista inicial: Colombia (`CO`), México (`MX`), Estados Unidos (`US`) y Brasil (`BR`). Un país
-no se muestra ni se acepta en la API hasta que tenga un perfil completo aquí.
+Lista inicial: Colombia (`CO`), México (`MX`), Estados Unidos (`US`), Canadá (`CA`) y
+Brasil (`BR`). Un país no se muestra ni se acepta en la API hasta que tenga un perfil
+completo aquí.
 Para agregar uno nuevo:
 
 1. Añade sus tipos de documento a `REGISTRO_DOCUMENTOS` (si no existen) con su
@@ -107,7 +108,12 @@ class PerfilPais:
 
     @property
     def etiqueta(self) -> str:
-        """Texto visible del selector: país e indicativo."""
+        """Texto visible del selector: país e indicativo.
+
+        Es solo texto de presentación: el nombre del país distingue las
+        opciones aunque compartan prefijo (`Estados Unidos (+1)` y
+        `Canadá (+1)`); el identificador que se envía es `codigo`.
+        """
         return f"{self.nombre} (+{self.prefijo})"
 
     def tipo(self, codigo: str) -> TipoDocumento:
@@ -315,6 +321,30 @@ REGISTRO_DOCUMENTOS: dict[str, TipoDocumento] = {
             "y solo la ven guarda y administración."
         ),
     ),
+    "PID": TipoDocumento(
+        codigo="PID",
+        nombre="Identificación provincial",
+        etiqueta="ID provincial",
+        patron=re.compile(r"^[A-Z0-9]{4,20}$"),
+        mayusculas=True,
+        metodos_codigo=(),
+        lectores=(),
+        input_mode="text",
+        solo_manual=True,
+        pista_numero="Ej: 123456789",
+        escanear="",
+        ayuda_codigo="",
+        ayuda_manual=(
+            "Escribe el número de tu identificación provincial tal como aparece en el "
+            "documento; omite guiones y espacios. Toma una foto de soporte: el número "
+            "solo no basta."
+        ),
+        foto_boton="Tomar foto de la identificación provincial",
+        foto_ayuda_sin_codigo=(
+            "Toma una foto de tu identificación provincial. Se guarda cifrada 12 meses "
+            "y solo la ven guarda y administración."
+        ),
+    ),
     "DL": TipoDocumento(
         codigo="DL",
         nombre="Licencia de conducir",
@@ -329,13 +359,14 @@ REGISTRO_DOCUMENTOS: dict[str, TipoDocumento] = {
         escanear="",
         ayuda_codigo="",
         ayuda_manual=(
-            "Escribe el número de tu licencia de conducir o ID estatal tal como aparece "
-            "en el documento. Toma una foto de soporte: el número solo no basta."
+            "Escribe el número de tu licencia de conducir o identificación oficial tal "
+            "como aparece en el documento. Toma una foto de soporte: el número solo no "
+            "basta."
         ),
-        foto_boton="Tomar foto de la licencia o ID",
+        foto_boton="Tomar foto de la licencia o identificación",
         foto_ayuda_sin_codigo=(
-            "Toma una foto de tu licencia de conducir o ID estatal. Se guarda cifrada 12 "
-            "meses y solo la ven guarda y administración."
+            "Toma una foto de tu licencia de conducir o identificación oficial. Se guarda "
+            "cifrada 12 meses y solo la ven guarda y administración."
         ),
     ),
     "ID": TipoDocumento(
@@ -447,6 +478,38 @@ PERFILES: dict[str, PerfilPais] = {
         tipo_documento_defecto="DL",
         ambiguo_nacional=False,
     ),
+    "CA": PerfilPais(
+        codigo="CA",
+        nombre="Canadá",
+        prefijo="1",
+        longitud_nacional=10,
+        movil_nacional_empieza="",
+        min_digitos_contacto=7,
+        max_digitos_contacto=15,
+        min_digitos_whatsapp=10,
+        max_digitos_whatsapp=15,
+        zona_horaria="America/Toronto",
+        placeholder_celular="Ej: 416 555 1234",
+        ayuda_whatsapp="debe ser un número de 10 dígitos con WhatsApp",
+        texto_movil_whatsapp="celular de 10 dígitos con WhatsApp",
+        documento_principal="licencia de conducir o identificación provincial",
+        autoridad_documento="autoridad provincial o federal",
+        texto_reclamo_documento=(
+            "Presenta este código y tu licencia de conducir, identificación provincial "
+            "o pasaporte para reclamarlo."
+        ),
+        texto_cotejo_nombre=(
+            "Al reclamar se coteja el nombre con la licencia de conducir o la "
+            "identificación provincial."
+        ),
+        texto_cotejo_nombre_apellidos=(
+            "Al reclamar se cotejan nombres y apellidos con la licencia de conducir, "
+            "la identificación provincial o el pasaporte."
+        ),
+        tipos_documento=("DL", "PID", "PAS"),
+        tipo_documento_defecto="DL",
+        ambiguo_nacional=False,
+    ),
     "BR": PerfilPais(
         codigo="BR",
         nombre="Brasil",
@@ -478,7 +541,7 @@ PERFILES: dict[str, PerfilPais] = {
 }
 
 # Orden en que se muestran en el selector de /plataforma.
-PAISES_HABILITADOS: tuple[str, ...] = ("CO", "MX", "US", "BR")
+PAISES_HABILITADOS: tuple[str, ...] = ("CO", "MX", "US", "CA", "BR")
 
 # Zonas IANA curadas por país (#258). La primera es la zona por defecto del
 # perfil del país; un conjunto sin `zona_horaria` hereda esa.
@@ -506,6 +569,22 @@ ZONAS_POR_PAIS: dict[str, tuple[str, ...]] = {
         "Pacific/Honolulu",
         "America/Adak",
         "America/Puerto_Rico",
+    ),
+    "CA": (
+        "America/Toronto",
+        "America/Vancouver",
+        "America/Edmonton",
+        "America/Winnipeg",
+        "America/Regina",
+        "America/Whitehorse",
+        "America/Yellowknife",
+        "America/Iqaluit",
+        "America/Moncton",
+        "America/Halifax",
+        "America/St_Johns",
+        "America/Goose_Bay",
+        "America/Cambridge_Bay",
+        "America/Rankin_Inlet",
     ),
     "BR": (
         "America/Sao_Paulo",
@@ -571,6 +650,14 @@ _CLAVES_TIPO_UI = {
         "ayuda_manual": "js.id.ayuda_manual_curp",
         "foto_boton": "js.id.foto_curp",
         "foto_ayuda_sin_codigo": "js.id.foto_curp_ayuda",
+    },
+    "PID": {
+        "etiqueta": "doc.tipo.PID",
+        "etiqueta_corta": "doc.etiqueta.PID",
+        "pista_numero": "js.id.pista_pid",
+        "ayuda_manual": "js.id.ayuda_manual_pid",
+        "foto_boton": "js.id.foto_pid",
+        "foto_ayuda_sin_codigo": "js.id.foto_pid_ayuda",
     },
     "DL": {
         "etiqueta": "doc.tipo.DL",
@@ -878,7 +965,10 @@ def perfil_traducido_seguro(codigo: str | PerfilPais | None = None) -> PerfilPai
 
 
 def opciones_pais() -> list[dict[str, str]]:
-    """Opciones del selector de país servidas al cliente."""
+    """Opciones del selector de país servidas al cliente.
+
+    `codigo` es el identificador que se envía; `etiqueta` es el texto visible.
+    """
     return [
         {
             "codigo": perfil.codigo,

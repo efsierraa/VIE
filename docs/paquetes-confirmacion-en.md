@@ -29,7 +29,7 @@ On app startup (lifespan, together with the other automatic sweeps in `app/main.
 
 ## Delivery method and disputes
 
-Not all deliveries carry the same weight in a dispute. If a registered resident's package was delivered after scanning their signed QR (`metodo_entrega = qr` and `tercero = false`), that evidence exonerates the guard. If it was delivered with the short code (`codigo`) or by locating an unregistered recipient by code, name, destination, tracking number, phone, or description and confirming with the ID card (`busqueda`), including the QR of a manually registered package, those are alternatives: they do not prove the resident presented their QR and do not exonerate the guard. Deliveries before method recording (`NULL`) are shown as **Sin método registrado** and also have no documented exoneration.
+Not all deliveries carry the same weight in a dispute. If a registered resident's package was delivered after scanning their signed QR (`metodo_entrega = qr` and `tercero = false`), that evidence exonerates the guard. If it was delivered with the short code (`codigo`) or by locating an unregistered recipient by code, name, destination, tracking number, phone, or description and confirming with the identity document (`busqueda`), including the QR of a manually registered package, those are alternatives: they do not prove the resident presented their QR and do not exonerate the guard. Deliveries before method recording (`NULL`) are shown as **Sin método registrado** and also have no documented exoneration.
 
 The complete QR rule and who can issue it are in [entrega-qr-en.md](entrega-qr-en.md).
 

@@ -65,7 +65,7 @@ from app.configuracion_conjunto import (
 )
 from app.contactos import ContactoInvalido, normalizar_celular
 from app.models import Conjunto, Package, User
-from app.paises import zona_horaria_efectiva
+from app.paises import perfil_seguro, zona_horaria_efectiva
 
 log = logging.getLogger("vie")
 
@@ -316,6 +316,7 @@ def _validar_fila(
     por_usuario: dict[str, list[dict]],
     por_nombre_ubicacion: dict[tuple[str, str, str, str], list[dict]],
     zona,
+    pais: str,
 ) -> dict:
     for campo, maximo in MAX_LARGO.items():
         if len(valores[campo]) > maximo:
@@ -373,7 +374,7 @@ def _validar_fila(
     celular = None
     if valores["celular"]:
         try:
-            celular = normalizar_celular(valores["celular"])
+            celular = normalizar_celular(valores["celular"], pais)
         except ContactoInvalido as exc:
             raise ErrorFila(str(exc)) from exc
 
@@ -824,6 +825,8 @@ def _procesar(
         raise HTTPException(400, i18n.t("error.api.paquetes_csv_sin_conjunto"))
     cfg = configuracion_ubicacion(conjunto)
     zona = zona_horaria_efectiva(conjunto)
+    # Un país histórico no habilitado cae a Colombia, igual que la zona efectiva.
+    pais = perfil_seguro(conjunto.pais).codigo
     mapa = _mapear_cabecera(cabecera, cfg)
     por_usuario, por_nombre_ubicacion = _indice_residentes(db, admin, cid, cfg)
 
@@ -847,7 +850,9 @@ def _procesar(
         for indice, nombre in mapa.items():
             valores[nombre] = _limpiar(cruda[indice]) if indice < len(cruda) else ""
         try:
-            fila = _validar_fila(valores, admin, cfg, por_usuario, por_nombre_ubicacion, zona)
+            fila = _validar_fila(
+                valores, admin, cfg, por_usuario, por_nombre_ubicacion, zona, pais
+            )
         except ErrorFila as exc:
             filas.append(
                 {

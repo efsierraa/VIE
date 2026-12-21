@@ -93,7 +93,7 @@ At the gate, the resident shows their QR or barcode, or the guard searches for t
 
 ## Unregistered recipient and disputes
 
-When claiming an unregistered package, the person presents their QR and identity document. The guard checks the name against the document, receives it by code (PDF417 from the yellow ID card or QR from the digital ID or foreigner ID as a signature), or types the number as an alternative; without a readable code, the supporting photo is required. Delivery is recorded as `busqueda` and does not exonerate.
+When claiming an unregistered package, the person presents their QR and identity document. The guard checks the name against the document, receives it by code if the type has a reader (PDF417 from the Colombian ID card or QR from the digital or foreigner ID as a signature), or types the number as an alternative; without a readable code, the supporting photo is required. Delivery is recorded as `busqueda` and does not exonerate.
 
 - **Assignment:** administration receives the alert for packages without a resident on the dashboard, registers the resident in **New account**, and presses **Assign to resident**. The package gets an owner and the resident sees it in their app. A package can also be assigned after delivery.
 - **Open disputes:** disputes from any date appear in `/guarda/paquetes`. Guard and administration can **re-check** the document against the saved evidence; every attempt is recorded in `package_document_checks` with who, when, format, and whether it matched.

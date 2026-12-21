@@ -2,7 +2,7 @@
 
 # Identity documents
 
-Fields that request identification — manual entry and visit editing in `/guarda`, new visit in `/residente`, editing in `/admin/historial`, and claiming an unregistered package in `/guarda/paquetes` — accept the building country's document types. The initial list enables Colombia (`CO`), Mexico (`MX`), the United States (`US`), and Brazil (`BR`).
+Fields that request identification — manual entry and visit editing in `/guarda`, new visit in `/residente`, editing in `/admin/historial`, and claiming an unregistered package in `/guarda/paquetes` — accept the building country's document types. The initial list enables Colombia (`CO`), Mexico (`MX`), the United States (`US`), Canada (`CA`), and Brazil (`BR`).
 
 | Type | Code | Number | How it is received |
 |---|---|---|---|
@@ -35,7 +35,17 @@ Brazil (`BR`) uses these types, also with a manual number and supporting photo:
 | Carteira Nacional de Habilitação | `CNH` | 11 digits. | Manual number and photo of the CNH. |
 | Passport | `PAS` | 4 to 20 letters or digits. | Manual number and photo of the data page. |
 
-If no type is sent, the API uses the country's default type (`CC` in Colombia, `INE` in Mexico, `DL` in the United States, `CPF` in Brazil); historical records keep their type and label. The country decides which types are offered for new records, mobile and WhatsApp rules, time zone, and texts; already stored records keep their type and label even if the country changes. In Mexico, the United States, and Brazil the current types are manual with a supporting photo: the interface does not show scanning for them. Details in [`docs/paises-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-en.md).
+Canada (`CA`) uses these types, also with a manual number and supporting photo:
+
+| Type | Code | Number | How it is received |
+|---|---|---|---|
+| Driver's license (default) | `DL` | 4 to 20 letters or digits. | Manual number and photo of the license. |
+| Provincial ID | `PID` | 4 to 20 letters or digits (stored in uppercase; omit hyphens and spaces). | Manual number and photo of the provincial ID. |
+| Passport | `PAS` | 4 to 20 letters or digits. | Manual number and photo of the data page. |
+
+Provincial formats vary; Canada does not collect the social insurance number (SIN) or provincial health cards.
+
+If no type is sent, the API uses the country's default type (`CC` in Colombia, `INE` in Mexico, `DL` in the United States, `DL` in Canada, `CPF` in Brazil); historical records keep their type and label. The country decides which types are offered for new records, mobile and WhatsApp rules, time zone, and texts; already stored records keep their type and label even if the country changes. In Mexico, the United States, Canada, and Brazil the current types are manual with a supporting photo: the interface does not show scanning for them. Details in [`docs/paises-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-en.md).
 
 ## Reception flow
 
