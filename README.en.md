@@ -52,7 +52,7 @@ On mobile, pages are organized with a bottom navigation bar.
 
 ## User documentation
 
-The usage and operation guide for guards, administration, residents, and security companies is in the [VIE wiki](https://github.com/efsierraa/VIE/wiki). Its source pages live in [`docs/wiki/`](docs/wiki/) and are published when changes are merged into `main`; each user page has English (`*-en.md`), Portuguese (`*-pt.md`), and French (`*-fr.md`) versions with language links at the top. The rule for what is published in the wiki and how it is updated is in [docs/wiki-publicacion.md](docs/wiki-publicacion.md). The versions of this README are [README.md](README.md), [README.pt.md](README.pt.md), and [README.fr.md](README.fr.md). Development, deployment, backups, security, and technical logs continue in this README and in [`docs/`](docs/).
+The usage and operation guide for guards, administration, residents, and security companies is in the [VIE wiki](https://github.com/efsierraa/VIE/wiki). Its source pages live in [`docs/wiki/`](docs/wiki/) and are published when changes are merged into `main`; each user page has English (`*-en.md`), Portuguese (`*-pt.md`), and French (`*-fr.md`) versions with language links at the top. The rule for what is published in the wiki and how it is updated is in [docs/wiki-publicacion.md](docs/wiki-publicacion.md). The versions of this README are [README.md](README.md), [README.pt.md](README.pt.md), and [README.fr.md](README.fr.md). Development, deployment, backups, security, and technical logs continue in this README and in [`docs/`](docs/). The journey to the first stable release is in [docs/mvp.html](docs/mvp.html): a self-contained visual report, in Spanish, detailing the commits, pull requests, and issues of the MVP.
 
 ## Languages
 

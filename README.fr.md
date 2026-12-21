@@ -66,9 +66,10 @@ des changements dans `main`; chaque page utilisateur a ses versions en anglais (
 portugais (`*-pt.md`) et français (`*-fr.md`), avec un lien de langue en haut. La règle de
 ce qui est publié dans la wiki et de sa mise à jour est dans
 [docs/wiki-publicacion.md](docs/wiki-publicacion.md). Les versions de ce README sont
-[README.md](README.md), [README.en.md](README.en.md) et [README.pt.md](README.pt.md). Le
-développement, le déploiement, les sauvegardes, la sécurité et les journaux techniques
-restent dans ce README et dans [`docs/`](docs/).
+[README.md](README.md), [README.en.md](README.en.md) et [README.pt.md](README.pt.md). Le développement, le déploiement, les sauvegardes, la sécurité et les journaux techniques
+restent dans ce README et dans [`docs/`](docs/). Le parcours de la première version stable
+est dans [docs/mvp.html](docs/mvp.html) : un rapport visuel autonome, en espagnol, avec le
+détail des commits, pull requests et issues du MVP.
 
 ## Langues
 
