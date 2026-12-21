@@ -335,6 +335,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     if (!urlPreviewNormalizada) {
       limpiarVistaCsv();
       inputCsv.value = "";
+      limpiarControlesCsv();
       return;
     }
     const archivo = archivoParaEnviarCsv();
@@ -424,6 +425,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     if (!urlImportarNormalizada) {
       limpiarVistaCsv();
       inputCsv.value = "";
+      limpiarControlesCsv();
       return;
     }
     const archivo = archivoParaEnviarCsv();
