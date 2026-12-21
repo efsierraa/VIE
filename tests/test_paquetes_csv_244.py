@@ -699,6 +699,30 @@ def test_guia_de_paquete_entregado_se_puede_reutilizar(client):
         assert db.query(Package).filter(Package.numero_guia == "GUID-VIEJA").count() == 2
 
 
+def test_fallo_al_registrar_edicion_revierte_el_lote(client, monkeypatch):
+    from app.routers import api as api_mod
+
+    login(client, "admin1")
+
+    def fallar(*args, **kwargs):
+        raise RuntimeError("fallo simulado de edicion")
+
+    monkeypatch.setattr(api_mod, "_registrar_edicion", fallar)
+    contenido = _csv(
+        [
+            _fila(descripcion="CSV244 rollback 1"),
+            _fila(descripcion="CSV244 rollback 2", marca_unica="RB-2"),
+        ]
+    )
+    with pytest.raises(RuntimeError):
+        _importar(client, contenido, "paquetes244_rollback.csv")
+    with SessionLocal() as db:
+        assert (
+            db.query(Package).filter(Package.description.like("CSV244 rollback%")).count()
+            == 0
+        )
+
+
 def test_colision_de_codigo_corto_no_aborta_la_importacion(client, monkeypatch):
     from app.routers import api as api_mod
 
@@ -802,6 +826,10 @@ def test_limites_archivo_vacio_enorme_filas_y_encabezado(client):
     filas = [_fila(descripcion=f"CSV244 fila {i}") for i in range(1001)]
     r = _preview(client, _csv(filas))
     assert r.status_code == 400 and "1000" in r.json()["detail"]
+
+    filas = [_fila(descripcion=f"CSV244 limite {i}") for i in range(1000)]
+    r = _preview(client, _csv(filas))
+    assert r.status_code == 200 and r.json()["resumen"]["total"] == 1000
 
     with SessionLocal() as db:
         assert db.query(Package).filter(Package.description.like("CSV244%")).count() == 0

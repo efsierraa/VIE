@@ -49,6 +49,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from fastapi import HTTPException
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, InvalidRequestError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -782,7 +783,24 @@ def _insertar_paquete(
     duplicado = _estado_duplicado_existente(db, cid, datos)
     if duplicado is not None:
         return duplicado
+    log.warning("paquetes_csv_reintentos_agotados linea=%s", linea)
     return "error", i18n.t("error.api.paquetes_csv_error_guardar")
+
+
+def _iniciar_transaccion_sqlite(db: Session) -> None:
+    """Fuerza BEGIN real en SQLite antes de los savepoints por fila.
+
+    El driver pysqlite no emite BEGIN para lecturas; sin una transacción
+    externa real, RELEASE SAVEPOINT confirma las filas en lugar de dejarlas
+    bajo el rollback del lote.
+    """
+    if db.get_bind().dialect.name != "sqlite":
+        return
+    conn = db.connection()
+    dbapi = getattr(conn.connection, "dbapi_connection", None)
+    if dbapi is not None and getattr(dbapi, "in_transaction", False):
+        return
+    db.execute(text("BEGIN"))
 
 
 def _procesar(
@@ -793,6 +811,8 @@ def _procesar(
     *,
     importar: bool,
 ) -> dict:
+    if importar:
+        _iniciar_transaccion_sqlite(db)
     filas_crudas, cabecera = _parsear_filas(raw)
     cfg = configuracion_ubicacion(admin)
     mapa = _mapear_cabecera(cabecera, cfg)
@@ -895,6 +915,8 @@ def _procesar(
             api_mod._registrar_edicion(
                 db, "csv", referencia, admin, cambios, conjunto_id=cid
             )
+            # La transacción externa ya es real en SQLite (BEGIN explícito)
+            # o PostgreSQL; el commit único confirma paquetes y edición.
             db.commit()
             log.info(
                 "paquetes_csv_importado por=%s conjunto=%s referencia=%s creados=%s duplicados=%s rechazados=%s",
