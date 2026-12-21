@@ -908,6 +908,7 @@ def _procesar(
             rechazados = sum(1 for fila in filas if fila["estado"] == "error")
             cambios = [
                 f"Importación CSV de paquetes: {referencia}",
+                f"sha256: {digest}",
                 f"filas creadas: {creados}",
                 f"filas duplicadas: {duplicados}",
                 f"filas rechazadas: {rechazados}",

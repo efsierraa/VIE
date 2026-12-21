@@ -93,7 +93,10 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
 
   function mostrarErrorCsv(mensaje) {
     if (!errorCsv) return;
-    errorCsv.textContent = String(mensaje || "").slice(0, 300);
+    const textoError = String(mensaje || "").replace(/\s+/g, " ").trim();
+    errorCsv.textContent = textoError.length > 300
+      ? textoError.slice(0, 300) + "…"
+      : textoError;
     errorCsv.hidden = false;
   }
 
@@ -287,7 +290,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
 
   function mensajeErrorCsv(r, j, claveBase) {
     if (j && typeof j.detail === "string" && j.detail.trim()) {
-      return j.detail.trim().replace(/\s+/g, " ").slice(0, 300);
+      return j.detail.trim();
     }
     if (r && r.ok) return texto("js.paquetes_csv.error_respuesta_invalida");
     const base = texto(claveBase);
@@ -439,6 +442,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     enviando = true;
     inputCsv.disabled = true;
     const generacion = generacionCsv;
+    let conservarArchivo = false;
     bloquearCsv(btnPreview, true);
     bloquearCsv(btnConfirm, true);
     establecerEstadoCsv(texto("js.paquetes_csv.importando"));
@@ -448,6 +452,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       if (generacion !== generacionCsv) return;
       if (!r.ok || !j.ok) {
         limpiarVistaCsv();
+        conservarArchivo = r.status >= 500;
         const aviso = mensajeErrorCsv(r, j, "js.paquetes_csv.error_importar");
         mostrarErrorCsv(
           r.status >= 500
@@ -491,6 +496,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       }
       if (generacion !== generacionCsv) return;
       limpiarVistaCsv();
+      conservarArchivo = true;
       mostrarErrorCsv(
         texto("js.paquetes_csv.error_red") + " " + texto("js.paquetes_csv.reintento_seguro")
       );
@@ -500,7 +506,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
         // éxito, error de servidor o fallo de red. Tras un error se revisa de
         // nuevo el archivo antes de reintentar.
         confirmarHabilitado = false;
-        inputCsv.value = "";
+        if (!conservarArchivo) inputCsv.value = "";
         limpiarControlesCsv();
       }
     }
@@ -523,8 +529,10 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   // estado listo para revisar el archivo nuevo y los finally obsoletos salen.
   inputCsv.addEventListener("change", () => {
     if (!configValida) return;
-    if (enviando && controladorCsv) controladorCsv.abort();
+    // Primero se invalida la generación y luego se aborta; así el catch/finally
+    // de la petición anterior ya observa una generación obsoleta.
     generacionCsv += 1;
+    if (enviando && controladorCsv) controladorCsv.abort();
     ocultarErrorCsv();
     limpiarVistaCsv();
     limpiarControlesCsv();
