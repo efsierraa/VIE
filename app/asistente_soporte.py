@@ -1314,7 +1314,6 @@ def guardar_config(
     if nueva_api_key is not SIN_CAMBIOS:
         if nueva_api_key is None:
             reg.api_key_cifrada = None
-            cambios.append("api_key: eliminada")
         else:
             try:
                 cifrada = integraciones.cifrar({"api_key": nueva_api_key})
@@ -1325,8 +1324,7 @@ def guardar_config(
                     )
                 ) from exc
             reg.api_key_cifrada = cifrada
-            cambios.append("api_key: actualizada")
-    if cambios:
+    if cambios or nueva_api_key is not SIN_CAMBIOS:
         reg.actualizado_por = (por or "").strip()[:50] or None
         reg.actualizado_at = utcnow()
         try:
