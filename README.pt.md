@@ -75,9 +75,10 @@ commits, pull requests e issues do MVP.
 
 A interface está disponível em espanhol neutro da América Latina (LATAM), inglês dos Estados
 Unidos, português do Brasil e francês do Canadá. O cabeçalho mostra um seletor com bandeiras
-(a da Colômbia para espanhol, não a da Espanha, a dos Estados Unidos para inglês, a do Brasil
-para português e a do Canadá para francês) e as siglas ES, EN, PT e FR que mudam o idioma
-sem sair da tela atual e funcionam sem JavaScript; a preferência fica salva no cookie
+(uma bandeira híbrida da Colômbia e do México para espanhol, não a da Espanha, a dos Estados
+Unidos para inglês, a do Brasil para português e a do Canadá para francês) e as siglas ES,
+EN, PT e FR que mudam o idioma sem sair da tela atual e funcionam sem JavaScript; a
+preferência fica salva no cookie
 `vie_idioma` por um ano e o espanhol continua como idioma padrão. O app declara o idioma
 ativo em `<html lang="...">` (`es`, `en-US`, `pt-BR` ou `fr-CA`), traduz templates,
 mensagens de JavaScript, erros visíveis da API e rótulos de exportação, e lê os textos de

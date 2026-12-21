@@ -34,7 +34,7 @@ Pour installer, développer, déployer, sauvegarder ou auditer la sécurité, co
 
 ## Langue de l’interface
 
-L’en-tête inclut un sélecteur avec drapeaux (Colombie pour l’espagnol, États-Unis pour l’anglais, Brésil pour le portugais et Canada pour le français) et les sigles **ES**, **EN**, **PT** et **FR**. La documentation est disponible en espagnol neutre d’Amérique latine (LATAM), anglais (États-Unis), portugais du Brésil et français du Canada. L’espagnol est neutre d’Amérique latine (LATAM), pas d’Espagne. Lorsque vous choisissez une option, l’écran se recharge dans la langue choisie sans changer de route et la préférence est enregistrée dans ce navigateur pendant un an; l’espagnol est la langue par défaut. Le sélecteur fonctionne au clavier et avec un lecteur d’écran, et la langue active est mise en évidence.
+L’en-tête inclut un sélecteur avec drapeaux (un drapeau hybride de la Colombie et du Mexique pour l’espagnol, États-Unis pour l’anglais, Brésil pour le portugais et Canada pour le français) et les sigles **ES**, **EN**, **PT** et **FR**. La documentation est disponible en espagnol neutre d’Amérique latine (LATAM), anglais (États-Unis), portugais du Brésil et français du Canada. L’espagnol est neutre d’Amérique latine (LATAM), pas d’Espagne. Lorsque vous choisissez une option, l’écran se recharge dans la langue choisie sans changer de route et la préférence est enregistrée dans ce navigateur pendant un an; l’espagnol est la langue par défaut. Le sélecteur fonctionne au clavier et avec un lecteur d’écran, et la langue active est mise en évidence.
 
 ## Ce qui est publié ici
 

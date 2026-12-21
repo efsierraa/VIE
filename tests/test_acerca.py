@@ -7,6 +7,7 @@ def test_acerca_es_publica_y_completa(client):
     assert r.status_code == 200
     assert "Hecho con amor en" in r.text
     assert "bandera-co.svg" in r.text  # el emoji de bandera no se ve en Windows: va como imagen
+    assert "Colombia y México" in r.text  # la bandera del español mezcla ambos países
     assert "github.com/efsierraa/VIE" in r.text
     assert "pull requests" in r.text.lower()
     assert "software libre" in r.text
@@ -26,6 +27,7 @@ def test_acerca_en_frances(client):
     assert '<html lang="fr-CA" dir="ltr">' in r.text
     assert "Fait avec amour en" in r.text
     assert "français du Canada" in r.text
+    assert "Colombie et du Mexique" in r.text
     assert "ES, EN, PT et FR" in r.text
     assert "Canada (<code>CA</code>)" in r.text
     client.cookies.clear()

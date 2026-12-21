@@ -352,7 +352,7 @@ def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, i
     assert "España" not in selector
     assert re.findall(r'name="idioma" value="([^"]+)"', selector) == ["es", "en", "pt", "fr"]
     opciones = (
-        ("es", "ES", nombres["es"], "/static/bandera-co.svg"),
+        ("es", "ES", nombres["es"], "/static/bandera-es.svg"),
         ("en", "EN", nombres["en"], "/static/bandera-us.svg"),
         ("pt", "PT", nombres["pt"], "/static/bandera-br.svg"),
         ("fr", "FR", nombres["fr"], "/static/bandera-ca.svg"),
@@ -371,7 +371,10 @@ def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, i
     client.cookies.clear()
 
 
-@pytest.mark.parametrize("bandera", ["bandera-co.svg", "bandera-us.svg", "bandera-br.svg", "bandera-ca.svg"])
+@pytest.mark.parametrize(
+    "bandera",
+    ["bandera-es.svg", "bandera-co.svg", "bandera-us.svg", "bandera-br.svg", "bandera-ca.svg"],
+)
 def test_banderas_del_selector_son_assets_locales(client, bandera):
     r = client.get(f"/static/{bandera}")
     assert r.status_code == 200
@@ -388,13 +391,41 @@ def test_banderas_cubren_todos_los_idiomas():
 def test_ingles_declara_variante_de_estados_unidos_y_conserva_codigo_en():
     assert i18n.LANG_HTML == {"es": "es", "en": "en-US", "pt": "pt-BR", "fr": "fr-CA"}
     assert i18n.BANDERAS_IDIOMA == {
-        "es": "/static/bandera-co.svg",
+        "es": "/static/bandera-es.svg",
         "en": "/static/bandera-us.svg",
         "pt": "/static/bandera-br.svg",
         "fr": "/static/bandera-ca.svg",
     }
     assert (RAIZ / "app" / "static" / "bandera-us.svg").is_file()
     assert not (RAIZ / "app" / "static" / "bandera-gb.svg").exists()
+
+
+def test_bandera_es_es_hibrida_local_de_colombia_y_mexico(client):
+    r = client.get("/static/bandera-es.svg")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("image/svg+xml")
+    svg = r.text
+    assert '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40"' in svg
+    assert "<text" not in svg
+    assert "<script" not in svg
+    assert "<image" not in svg
+    assert "href=" not in svg
+    # Colores de Colombia y de México; la composición se divide en diagonal.
+    for color in ("#FCD116", "#003893", "#006847", "#CE1126"):
+        assert color in svg
+    assert "clip-path" in svg
+
+
+def test_bandera_co_sigue_en_el_pie_y_en_acerca_como_pais(client):
+    client.cookies.clear()
+    pagina = client.get("/login").text
+    selector = _selector_idioma(pagina)
+    assert 'src="/static/bandera-es.svg"' in selector
+    assert "bandera-co.svg" not in selector
+    pie = re.search(r'<footer class="foot">.*?</footer>', pagina, re.S)
+    assert pie and 'src="/static/bandera-co.svg"' in pie.group(0)
+    acerca = client.get("/acerca").text
+    assert 'src="/static/bandera-co.svg"' in acerca
 
 
 def test_ingles_sirve_bandera_us_y_conserva_cookie_y_catalogo_js(client):
