@@ -1,4 +1,4 @@
-**Idioma / Language:** Español | [English](Home-en) | [Português](Home-pt)
+**Idioma / Language:** Español | [English](Home-en) | [Português](Home-pt) | [Français](Home-fr)
 
 # VIE — documentación de usuario
 
@@ -34,7 +34,7 @@ Para instalar, desarrollar, desplegar, respaldar o auditar seguridad, consulta e
 
 ## Idioma de la interfaz
 
-La cabecera incluye un selector con banderas (Colombia para español, Estados Unidos para inglés) y las siglas **ES** y **EN**. El español es neutral de Latinoamérica (LATAM), no de España. Al elegir una opción, la pantalla se recarga en el idioma elegido sin cambiar de ruta y la preferencia queda guardada en este navegador durante un año; el español es el idioma por defecto. El selector funciona con teclado y lector de pantalla, y el idioma activo queda resaltado.
+La cabecera incluye un selector con banderas (Colombia para español, Estados Unidos para inglés, Brasil para portugués y Canadá para francés) y las siglas **ES**, **EN**, **PT** y **FR**. La interfaz está disponible en español neutral de Latinoamérica (LATAM), inglés de Estados Unidos, portugués de Brasil y francés de Canadá. El español es neutral de Latinoamérica (LATAM), no de España. Al elegir una opción, la pantalla se recarga en el idioma elegido sin cambiar de ruta y la preferencia queda guardada en este navegador durante un año; el español es el idioma por defecto. El selector funciona con teclado y lector de pantalla, y el idioma activo queda resaltado.
 
 ## Qué se publica aquí
 

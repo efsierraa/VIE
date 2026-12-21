@@ -1,4 +1,4 @@
-**Idioma / Language:** Español | [English](piscina-en) | [Português](piscina-pt)
+**Idioma / Language:** Español | [English](piscina-en) | [Português](piscina-pt) | [Français](piscina-fr)
 
 # Piscina
 

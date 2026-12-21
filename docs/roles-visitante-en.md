@@ -1,6 +1,6 @@
 # Visitor roles
 
-[Español](roles-visitante.md) | English | [Português](roles-visitante-pt.md)
+[Español](roles-visitante.md) | English | [Português](roles-visitante-pt.md) | [Français](roles-visitante-fr.md)
 
 ## What it solves
 

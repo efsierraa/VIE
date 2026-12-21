@@ -1,6 +1,6 @@
 # VIE — Vigilancia de Ingresos y Egresos
 
-[Español](README.md) | English | [Português](README.pt.md)
+[Español](README.md) | English | [Português](README.pt.md) | [Français](README.fr.md)
 
 [![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
@@ -52,13 +52,13 @@ On mobile, pages are organized with a bottom navigation bar.
 
 ## User documentation
 
-The usage and operation guide for guards, administration, residents, and security companies is in the [VIE wiki](https://github.com/efsierraa/VIE/wiki). Its source pages live in [`docs/wiki/`](docs/wiki/) and are published when changes are merged into `main`; the rule for what is published in the wiki and how it is updated is in [docs/wiki-publicacion.md](docs/wiki-publicacion.md). Development, deployment, backups, security, and technical logs continue in this README and in [`docs/`](docs/).
+The usage and operation guide for guards, administration, residents, and security companies is in the [VIE wiki](https://github.com/efsierraa/VIE/wiki). Its source pages live in [`docs/wiki/`](docs/wiki/) and are published when changes are merged into `main`; each user page has English (`*-en.md`), Portuguese (`*-pt.md`), and French (`*-fr.md`) versions with language links at the top. The rule for what is published in the wiki and how it is updated is in [docs/wiki-publicacion.md](docs/wiki-publicacion.md). The versions of this README are [README.md](README.md), [README.pt.md](README.pt.md), and [README.fr.md](README.fr.md). Development, deployment, backups, security, and technical logs continue in this README and in [`docs/`](docs/).
 
 ## Languages
 
-The interface is available in neutral Latin American Spanish (LATAM) and English (United States). The header shows a selector with flags (Colombia for Spanish, not Spain, and the United States for English) and the ES and EN codes that switches the language without leaving the current screen and works without JavaScript; the preference is stored in the `vie_idioma` cookie for one year and Spanish is the default. The app declares the active language in `<html lang="...">`, translates templates, JavaScript messages, visible API errors, and export labels, and reads texts from `app/i18n/es.json` and `app/i18n/en.json`.
+The interface is available in neutral Latin American Spanish (LATAM), English (United States), Brazilian Portuguese, and Canadian French. The header shows a selector with flags (Colombia for Spanish, not Spain, the United States for English, Brazil for Portuguese, and Canada for French) and the ES, EN, PT, and FR codes that switch the language without leaving the current screen and work without JavaScript; the preference is stored in the `vie_idioma` cookie for one year and Spanish is the default. The app declares the active language in `<html lang="...">` (`es`, `en-US`, `pt-BR`, or `fr-CA`), translates templates, JavaScript messages, visible API errors, and export labels, and reads texts from `app/i18n/es.json`, `app/i18n/en.json`, `app/i18n/pt.json`, and `app/i18n/fr.json`.
 
-Every interface change updates both catalogs in the same PR; `tests/test_idiomas.py` fails if a key is missing in one language. User documentation is also maintained in both languages: this English README, the English wiki pages (`*-en.md`), and the user guides under `docs/` use Spanish and English counterparts with language links. The architecture, scope, and steps to add texts or languages are in [docs/idiomas.md](docs/idiomas.md).
+Every interface change updates all four catalogs in the same PR; `tests/test_idiomas.py` fails if a key is missing in one language. User documentation is also maintained in all four languages: [README.md](README.md), [README.pt.md](README.pt.md), [README.fr.md](README.fr.md), the wiki pages (`*-en.md`, `*-pt.md`, and `*-fr.md`), and the user guides under `docs/` with their counterparts and language links. The architecture, scope, and steps to add texts or languages are in [docs/idiomas.md](docs/idiomas.md).
 
 ## How it works
 

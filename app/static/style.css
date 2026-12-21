@@ -1416,6 +1416,17 @@ a.github:hover { background: #000; }
     justify-content: center;
     padding: 0 0.35rem;
   }
+  /* Cuatro banderas y siglas en móvil: compacta el grupo sin bajar del
+     objetivo táctil de 44×44 para que el selector no desborde en 320 px. */
+  .top .selector-idioma-grupo {
+    gap: 2px;
+    padding: 3px;
+  }
+  .top .selector-idioma button.idioma-opcion {
+    gap: 0.2rem;
+    padding: 0 0.45rem;
+    font-size: 0.8rem;
+  }
 
   .filtros-historial .row {
     flex-direction: column;

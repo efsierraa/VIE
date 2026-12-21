@@ -1,6 +1,6 @@
 # Entrega de pacotes verificada por QR
 
-[Español](entrega-qr.md) | [English](entrega-qr-en.md) | Português
+[Español](entrega-qr.md) | [English](entrega-qr-en.md) | Português | [Français](entrega-qr-fr.md)
 
 ## A ideia
 

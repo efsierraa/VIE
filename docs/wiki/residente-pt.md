@@ -1,4 +1,4 @@
-**Idioma / Language:** [Español](residente) | [English](residente-en) | Português
+**Idioma / Language:** [Español](residente) | [English](residente-en) | Português | [Français](residente-fr)
 
 # Morador
 

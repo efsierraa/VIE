@@ -24,16 +24,18 @@ from pathlib import Path
 from markupsafe import Markup
 
 # Códigos de dos letras: el selector de la cabecera muestra codigo.upper() como sigla.
-IDIOMAS = ("es", "en", "pt")
+IDIOMAS = ("es", "en", "pt", "fr")
 IDIOMA_POR_DEFECTO = "es"
 COOKIE_IDIOMA = "vie_idioma"
 BANDERAS_IDIOMA = {
     "es": "/static/bandera-co.svg",
     "en": "/static/bandera-us.svg",
     "pt": "/static/bandera-br.svg",
+    "fr": "/static/bandera-ca.svg",
 }
-LANG_HTML = {"es": "es", "en": "en-US", "pt": "pt-BR"}
-SEPARADORES_MILES = {"es": ".", "en": ",", "pt": "."}
+LANG_HTML = {"es": "es", "en": "en-US", "pt": "pt-BR", "fr": "fr-CA"}
+# `Intl.NumberFormat("fr-CA")` agrupa con U+00A0 (espacio duro), verificado con Node 24.
+SEPARADORES_MILES = {"es": ".", "en": ",", "pt": ".", "fr": "\u00a0"}
 if (
     set(BANDERAS_IDIOMA) != set(IDIOMAS)
     or set(LANG_HTML) != set(IDIOMAS)

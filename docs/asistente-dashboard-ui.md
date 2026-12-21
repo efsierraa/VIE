@@ -9,7 +9,7 @@ Referencia de la parte de interfaz de la tarjeta **Uso y presupuesto del asisten
 | `app/templates/plataforma.html` | Tarjeta plegable `#asistente-uso`, filtros, paneles vacíos, `<details>` de configuración y exportación, y `<dialog>` de límites por usuario. |
 | `app/static/js/asistente_uso.js` | Carga y pintado de datos, filtros, serie SVG, tabla de usuarios, diálogo, formulario de presupuesto, exportación y token. |
 | `app/static/style.css` | Layout responsive, SVG, barras horizontales y diálogo. Sin estilos inline. |
-| `app/i18n/{es,en,pt}.json` | Claves `plataforma.uso_*` en los tres idiomas; la vista previa del diálogo reutiliza los mensajes `asistente.demora`, `asistente.allowance_agotada` y `asistente.penalizado` del backend. |
+| `app/i18n/{es,en,pt,fr}.json` | Claves `plataforma.uso_*` en los cuatro idiomas; la vista previa del diálogo reutiliza los mensajes `asistente.demora`, `asistente.allowance_agotada` y `asistente.penalizado` del backend. |
 | `tests/test_plataforma_uso_ui.py` | Plantilla, CSP, IDs, paridad de claves, seguridad del JS y sintaxis. |
 
 La tarjeta se coloca después de `#asistente-config` y antes de la lista de organizaciones. Arranca cerrada, se abre al pulsarla o con `#asistente-uso`, y no altera el resto de la página. La CSP se mantiene: los estilos están en `style.css`, el script es externo y se carga con `estatico()`, y el JS no usa `innerHTML` ni `style=`.

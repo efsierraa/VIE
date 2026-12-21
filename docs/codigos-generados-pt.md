@@ -1,6 +1,6 @@
 # Códigos gerados: QR ou código de barras
 
-[Español](codigos-generados.md) | [English](codigos-generados-en.md) | Português
+[Español](codigos-generados.md) | [English](codigos-generados-en.md) | Português | [Français](codigos-generados-fr.md)
 
 Os passes de visita e os códigos de retirada de pacotes são gerados em dois formatos
 possíveis: **QR** ou **código de barras Code128**. A administração do conjunto escolhe o

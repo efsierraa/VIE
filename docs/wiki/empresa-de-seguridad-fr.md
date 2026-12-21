@@ -1,0 +1,59 @@
+**Langue / Language:** [Español](empresa-de-seguridad) | [English](empresa-de-seguridad-en) | [Português](empresa-de-seguridad-pt) | Français
+
+# Entreprise de sécurité et plateforme
+
+Une installation de VIE peut servir plusieurs organisations. L’**organisation** exploite l’application : une entreprise de sécurité, une société immobilière ou une administration d’immeuble. Chaque organisation a un ou plusieurs **immeubles**, et chaque immeuble est une frontière de données.
+
+```mermaid
+flowchart TD
+  P[Superadministration de la plateforme] --> O[Organisation]
+  O --> C1[Immeuble A]
+  O --> C2[Immeuble B]
+  C1 --> U1[Comptes : admin, garde, résident, piscine]
+  C1 --> D1[Visites, colis, piscine et historique]
+  C2 --> U2[Comptes propres]
+  C2 --> D2[Données propres]
+```
+
+« Entreprise de sécurité » n’est pas un rôle ni une entité de l’application : c’est un type d’organisation. Les comptes de garde appartiennent à l’immeuble, pas à l’entreprise.
+
+## Ce que fait l’entreprise de sécurité
+
+- Exploite la guérite des immeubles qu’elle gère et crée ses organisations et ses immeubles depuis la plateforme.
+- Crée le premier administrateur de chaque immeuble par invitation et décide de la configuration des messages de la plateforme.
+- L’administration et le conseil de chaque immeuble supervisent leurs propres données; l’entreprise ne voit ni ne modifie les données opérationnelles depuis la plateforme.
+
+## Plateforme
+
+La **superadministration de la plateforme** se connecte par `/login` avec le code réservé `plataforma` et son nom d’utilisateur. La 2FA y est aussi obligatoire. Depuis `/plataforma` :
+
+- Crée et renomme des organisations, crée des immeubles et crée le premier administrateur de chaque immeuble avec au moins un contact (courriel ou cellulaire compatible WhatsApp). Le compte est créé en attente et l’application essaie d’envoyer l’invitation automatiquement; elle affiche aussi le lien manuel une fois.
+- Choisit le pays de l’immeuble lors de sa création ou de sa modification. La liste initiale active la Colombie (`CO`), le Mexique (`MX`) et les États-Unis (`US`); changer le pays ne modifie pas les visites, colis, comptes, pièces d’identité ni l’historique enregistrés. Détails dans [`docs/paises-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-fr.md).
+- Configure les **Intégrations de messagerie** : URL publique HTTPS, courriel SMTP et WhatsApp/Twilio. Les identifiants sont conservés chiffrés avec `VIE_CREDENTIALS_KEY` et ne sont jamais renvoyés en entier; vous pouvez tester chaque connexion.
+- Active ou désactive les interrupteurs maîtres de courriel et de WhatsApp pour toute la plateforme.
+- Configure l’**Assistant d’assistance** : l’active ou le désactive pour toute la plateforme, enregistre ou supprime la clé API du fournisseur (conservée chiffrée avec `VIE_CREDENTIALS_KEY` et jamais affichée; s’il n’y a pas de clé enregistrée, `VIE_AGENTE_API_KEY` est utilisée) et fixe sa limite journalière globale de requêtes (`0` ou vide = sans limite). Le panneau montre si une clé est configurée et combien de requêtes ont été faites dans le jour UTC. Voir [Assistant d’assistance](asistente-de-soporte-fr).
+- Ne voit pas les visites, colis, résidents ni données de piscine des immeubles.
+
+Le premier superadministrateur se crée depuis la console avec `seed_platform.py`. Si le téléphone et les codes de secours sont perdus, la récupération se fait aussi depuis la console (`seed_platform.py --reset-2fa`). Les étapes de déploiement sont dans le [README](https://github.com/efsierraa/VIE/blob/main/README.fr.md).
+
+## Isolation et connexion
+
+- **Connexion :** code de l’immeuble + nom d’utilisateur. Le nom d’utilisateur est unique par immeuble; le même nom d’utilisateur peut exister dans deux immeubles. Le navigateur retient le code après l’avoir saisi une fois.
+- **Isolation :** les visites, colis, piscine, comptes et l’historique sont filtrés par immeuble. Un utilisateur d’un autre immeuble reçoit 404 ou 400, jamais les données d’autrui.
+- **Immeuble inactif :** bloque la connexion et les sessions ouvertes de ses utilisateurs; les données restent intactes.
+- **Données héritées :** au démarrage, les données héritées sont migrées vers « Organisation principale / Immeuble principal » avec le code `principal`. Les codes d’immeuble sont uniques sans tenir compte de la casse.
+
+## Messages et invitations
+
+L’administrateur de chaque immeuble décide dans `/admin` si son immeuble utilise le courriel et WhatsApp. La plateforme configure les identifiants et les interrupteurs maîtres :
+
+- **Invitations :** essaient le courriel d’abord et, s’il manque ou échoue, WhatsApp. Les deux ne sont jamais envoyés si le premier réussit. Sans URL publique HTTPS valide, aucun lien automatique n’est envoyé et le lien manuel reste disponible.
+- **Avis de colis :** envoyés seulement aux résidents ayant un compte lorsque le colis est `en_porteria`, avec une fenêtre de trois jours entre avis réels. WhatsApp est le canal principal; si les deux canaux sont actifs, les deux sont essayés.
+- En production, WhatsApp exige des modèles approuvés par Meta et un expéditeur approuvé. Le sandbox gratuit ne livre qu’aux numéros joints au sandbox.
+- Les interrupteurs de l’immeuble commencent ainsi : courriel actif (si SMTP et l’interrupteur maître sont disponibles) et WhatsApp inactif.
+
+Le guide d’exploitation de l’URL publique, SMTP, Twilio, modèles, coûts et diagnostics vit seulement dans le dépôt : [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md) et [`docs/whatsapp-twilio.md`](https://github.com/efsierraa/VIE/blob/main/docs/whatsapp-twilio.md).
+
+## Comptes du personnel
+
+L’entreprise et l’administration de l’immeuble créent les comptes `guarda`, `piscina` et `admin` par invitation ou CSV. Voir [Comptes](cuentas-fr). Pour la configuration et la récupération de la 2FA, voir [Administration](administracion-fr).

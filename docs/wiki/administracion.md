@@ -1,4 +1,4 @@
-**Idioma / Language:** Español | [English](administracion-en) | [Português](administracion-pt)
+**Idioma / Language:** Español | [English](administracion-en) | [Português](administracion-pt) | [Français](administracion-fr)
 
 # Administración
 

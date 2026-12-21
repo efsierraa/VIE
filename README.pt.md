@@ -1,6 +1,6 @@
 # VIE — Vigilância de Entradas e Saídas
 
-[Español](README.md) | [English](README.en.md) | Português
+[Español](README.md) | [English](README.en.md) | Português | [Français](README.fr.md)
 
 [![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
 [![Licença MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
@@ -61,28 +61,32 @@ No celular, as páginas são organizadas com uma barra de navegação inferior.
 O guia de uso e operação para vigilante, administração, morador e empresa de segurança
 está na [wiki do VIE](https://github.com/efsierraa/VIE/wiki). Suas páginas-fonte ficam
 em [`docs/wiki/`](docs/wiki/) e são publicadas ao integrar mudanças em `main`; cada página
-de usuário tem sua versão em inglês (`*-en.md`) e um link de idioma no topo.
+de usuário tem suas versões em inglês (`*-en.md`), português (`*-pt.md`) e francês (`*-fr.md`)
+com links de idioma no topo.
 A regra de o que é publicado na wiki e como é atualizado está em
-[docs/wiki-publicacion.md](docs/wiki-publicacion.md). A versão em inglês deste README
-está em [README.en.md](README.en.md). O desenvolvimento, a implantação, os backups, a
-segurança e as bitácoras técnicas continuam neste README e em [`docs/`](docs/).
+[docs/wiki-publicacion.md](docs/wiki-publicacion.md). As versões deste README estão em
+[README.en.md](README.en.md), [README.pt.md](README.pt.md) e [README.fr.md](README.fr.md).
+O desenvolvimento, a implantação, os backups, a segurança e as bitácoras técnicas continuam
+neste README e em [`docs/`](docs/).
 
 ## Idiomas
 
-A interface está disponível em espanhol neutro da América Latina (LATAM) e em inglês dos
-Estados Unidos. O cabeçalho mostra um seletor com bandeiras (a da Colômbia para espanhol,
-não a da Espanha, e a dos Estados Unidos para inglês) e as siglas ES e EN que mudam o
-idioma sem sair da tela atual e funcionam sem JavaScript; a preferência fica salva no
-cookie `vie_idioma` por um ano e o espanhol continua como idioma padrão. O app declara o
-idioma ativo em `<html lang="...">`, traduz templates, mensagens de JavaScript, erros
-visíveis da API e rótulos de exportação, e lê os textos de `app/i18n/es.json` e
-`app/i18n/en.json`.
+A interface está disponível em espanhol neutro da América Latina (LATAM), inglês dos Estados
+Unidos, português do Brasil e francês do Canadá. O cabeçalho mostra um seletor com bandeiras
+(a da Colômbia para espanhol, não a da Espanha, a dos Estados Unidos para inglês, a do Brasil
+para português e a do Canadá para francês) e as siglas ES, EN, PT e FR que mudam o idioma
+sem sair da tela atual e funcionam sem JavaScript; a preferência fica salva no cookie
+`vie_idioma` por um ano e o espanhol continua como idioma padrão. O app declara o idioma
+ativo em `<html lang="...">` (`es`, `en-US`, `pt-BR` ou `fr-CA`), traduz templates,
+mensagens de JavaScript, erros visíveis da API e rótulos de exportação, e lê os textos de
+`app/i18n/es.json`, `app/i18n/en.json`, `app/i18n/pt.json` e `app/i18n/fr.json`.
 
-Toda mudança de interface atualiza os dois catálogos na mesma PR; `tests/test_idiomas.py`
-falha se uma chave faltar em um idioma. A documentação de usuário também é mantida em
-ambos os idiomas: `README.en.md`, as páginas `*-en.md` de `docs/wiki/` e os guias de usuário
-de `docs/` com sua contraparte em inglês e links de idioma. A arquitetura, o escopo e
-os passos para adicionar textos ou idiomas estão em [docs/idiomas.md](docs/idiomas.md).
+Toda mudança de interface atualiza os quatro catálogos na mesma PR; `tests/test_idiomas.py`
+falha se uma chave faltar em um idioma. A documentação de usuário também é mantida nos
+quatro idiomas: [README.md](README.md), [README.en.md](README.en.md), [README.fr.md](README.fr.md),
+as páginas `*-en.md`, `*-pt.md` e `*-fr.md` de `docs/wiki/` e os guias de usuário de `docs/`
+com suas contrapartes e links de idioma. A arquitetura, o escopo e os passos para adicionar
+textos ou idiomas estão em [docs/idiomas.md](docs/idiomas.md).
 
 ## Como funciona
 

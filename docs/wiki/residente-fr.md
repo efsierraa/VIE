@@ -1,0 +1,42 @@
+**Langue / Language:** [Español](residente) | [English](residente-en) | [Português](residente-pt) | Français
+
+# Résident
+
+Le compte résident se connecte par `/login` avec le code de l’immeuble et son nom d’utilisateur. `/residente` contient **Ma résidence**, **Nouvelle visite**, **Mes visites**, **Mes colis** et les colis à la guérite.
+
+## Visites
+
+1. Dans **Nouvelle visite**, saisissez les prénoms et le nom de famille du visiteur séparément, l’objet, le cellulaire du visiteur (obligatoire, compatible WhatsApp), le rôle du visiteur et la pièce d’identité si vous l’avez.
+2. Choisissez la période de validité : de 1 à 24 heures, ou une visite prolongée de 2 à 30 jours pour de la famille en visite ou des rénovations.
+3. À l’enregistrement, vous recevez le laissez-passer à partager par WhatsApp (image et texte) avec un code QR ou un code à barres et un code court de 6 caractères.
+4. Tant que la visite est `pendiente`, vous pouvez l’annuler. Si le visiteur perd le laissez-passer, vous pouvez le montrer de nouveau dans **Mes visites** tant qu’elle est encore `pendiente` ou `dentro`.
+5. Le laissez-passer est à usage unique pour l’entrée. Un deuxième scan marque la sortie; si personne ne la marque, l’application ferme la visite automatiquement à la fin de la période de validité.
+
+Le rôle du visiteur se choisit parmi Visiteur, Ami ou famille, Livreur, Travailleur ou technicien, Service domestique, Fournisseur, Santé ou proche aidant, Promeneur d’animaux et **Autre** (avec un détail jusqu’à 60 caractères). Le rôle ne fait que classer la visite; il ne change pas les permissions ni le flux du laissez-passer. Détails dans [Visites](visitas-fr).
+
+Dans une nouvelle visite, le numéro de pièce d’identité est facultatif et, s’il est saisi, est enregistré comme référence manuelle : les résidents n’ont normalement pas la pièce physique du visiteur. Si vous avez une caméra, vous pouvez aussi scanner le code de la pièce. Voir [Pièces d’identité](documentos-de-identidad-fr).
+
+## Colis
+
+- Quand un colis arrive pour votre compte, l’application vous avise et l’affiche dans **Colis à la guérite** avec une photo, une description, le code court et le code QR ou le code à barres pour le réclamer.
+- Si un colis à la guérite n’a pas de code court au chargement de la liste, la carte montre un avis traduit à la place de l’image du code; le reste des colis reste disponible.
+- À la guérite, montrez votre code QR (livraison sécurisée) ou votre code. Lors de la livraison, le garde enregistre la livraison.
+- Après la livraison, dans **Mes colis** vous pouvez **confirmer la réception** ou marquer **Je ne l’ai pas reçu**. Si vous marquez que vous ne l’avez pas reçu, le colis passe à `disputa` pour que l’administration et le personnel de guérite l’examinent.
+- Si vous ne confirmez ni ne contestez pendant 30 jours, le colis se confirme automatiquement. Tant que des colis attendent confirmation, l’application montre un rappel avec les jours restants; vous pouvez le fermer avec ✕, mais il réapparaît au chargement suivant tant que des colis restent en attente.
+- Dans un litige vous voyez le résultat, mais pas le numéro de pièce ni la signature de la personne qui a réclamé le colis.
+
+Le processus complet est dans [Colis](paquetes-fr).
+
+## Profil et codes
+
+Dans **Mon profil** (`/cuenta`) vous mettez à jour vos données, votre cellulaire et votre courriel, changez votre mot de passe et activez la vérification en deux étapes (facultative pour les résidents).
+
+L’administration décide du format des codes dans l’immeuble : il s’applique à chaque laissez-passer de visite et réclamation de colis de l’immeuble, y compris ceux que vous créez, partagez ou téléchargez, et il est le même pour les résidents, les gardes et l’administration. Dans `/cuenta` vous voyez le format actuel sans contrôle pour le changer. Les scanners de la guérite acceptent à la fois le code à barres et le QR.
+
+## Assistance
+
+Tout compte authentifié peut ouvrir `/soporte` et envoyer un signalement avec des captures d’écran ou une courte vidéo. Voir [Assistance](soporte-fr).
+
+## Tour et étiquettes configurables
+
+L’administration définit les étiquettes de votre résidence, de vos laissez-passer et de vos destinations dans `/admin`. Si l’immeuble n’utilise pas de tours, votre résidence exige seulement l’appartement et les formulaires cachent la tour; si votre compte conserve une tour historique, les vues et laissez-passer continuent de l’afficher. Le format de destination des laissez-passer utilise les étiquettes configurées. Voir [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).

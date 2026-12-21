@@ -1,6 +1,6 @@
 # Países e regras locais
 
-[Español](paises.md) | [English](paises-en.md) | Português
+[Español](paises.md) | [English](paises-en.md) | Português | [Français](paises-fr.md)
 
 O VIE guarda o país no **condomínio** (`Conjunto.pais`) como código ISO 3166-1 alfa-2 de
 duas letras. O país não é guardado na organização, na conta, na visita nem no pacote:

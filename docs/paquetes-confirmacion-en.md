@@ -1,6 +1,6 @@
 # Packages: receipt confirmation
 
-[Español](paquetes-confirmacion.md) | English | [Português](paquetes-confirmacion-pt.md)
+[Español](paquetes-confirmacion.md) | English | [Português](paquetes-confirmacion-pt.md) | [Français](paquetes-confirmacion-fr.md)
 
 Package state flow: `en_porteria` → `entregado` → `confirmado` (or `disputa`, resolved by both parties, or `cancelado` at the gate).
 

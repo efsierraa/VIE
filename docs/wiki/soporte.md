@@ -1,4 +1,4 @@
-**Idioma / Language:** Español | [English](soporte-en) | [Português](soporte-pt)
+**Idioma / Language:** Español | [English](soporte-en) | [Português](soporte-pt) | [Français](soporte-fr)
 
 # Soporte
 

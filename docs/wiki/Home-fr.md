@@ -1,0 +1,43 @@
+**Langue / Language:** [Español](Home) | [English](Home-en) | [Português](Home-pt) | Français
+
+# VIE — documentation utilisateur
+
+VIE est une application pour la guérite des immeubles résidentiels : visites avec laissez-passer QR, colis avec photo et réclamation, piscine, comptes et assistance. Cette wiki explique comment utiliser et exploiter l’application, organisée par rôle et par module.
+
+Pour installer, développer, déployer, sauvegarder ou auditer la sécurité, consultez le [README du dépôt](https://github.com/efsierraa/VIE/blob/main/README.fr.md) et le dossier [`docs/`](https://github.com/efsierraa/VIE/tree/main/docs). La limite entre cette wiki et la documentation technique est décrite dans [ce qui est publié ici](#ce-qui-est-publié-ici).
+
+## Par rôle
+
+| Rôle | Ce qu’il fait | Page |
+|---|---|---|
+| **Garde** | Enregistre les entrées et sorties des visites, livre les colis et traite les litiges depuis la guérite. | [Garde](guarda-fr) |
+| **Administration et conseil** | Gère les comptes, supervise l’historique, contrôle les modifications, réémet les laissez-passer et gère l’assistance. | [Administration](administracion-fr) |
+| **Résident** | Crée des laissez-passer de visite, partage le code avec son visiteur et confirme ou conteste ses colis. | [Résident](residente-fr) |
+| **Entreprise de sécurité et plateforme** | Exploite plusieurs immeubles : organisations, immeubles, comptes et configuration des messages. | [Entreprise de sécurité](empresa-de-seguridad-fr) |
+
+## Par module
+
+| Module | Ce qu’il couvre | Page |
+|---|---|---|
+| **Visites QR** | Laissez-passer à usage unique, entrée et sortie, visites actives, modification et fermeture automatique. | [Visites](visitas-fr) |
+| **Colis** | Réception avec photo, avis au résident, livraison sécurisée par QR, litiges, autoconfirmation et importation CSV des colis reçus pendant une panne. | [Colis](paquetes-fr) |
+| **Piscine** | Entrées et sorties d’adultes, d’enfants et d’invités, avec accompagnateur obligatoire. | [Piscine](piscina-fr) |
+| **Comptes et invitations** | Création de comptes, invitations de 72 heures, mots de passe, 2FA et permissions par rôle. | [Comptes](cuentas-fr) |
+| **Assistance** | Signalements avec captures ou vidéo publiés comme issues GitHub. | [Assistance](soporte-fr) |
+| **Assistant d’assistance** | Questions d’utilisation répondues seulement avec la wiki, avec voix, photos facultatives, références, limite journalière, clé du fournisseur configurable dans la plateforme et brouillon pour Assistance. | [Assistant d’assistance](asistente-de-soporte-fr) |
+| **Pièces d’identité** | Carte d’identité de citoyenneté, carte d’identité d’étranger et passeport par code ou photo. | [Pièces d’identité](documentos-de-identidad-fr) |
+
+## Limites d’utilisation et messages fréquents
+
+- `429` avec `Retry-After` : l’application a reçu trop de requêtes en peu de temps depuis votre connexion ou vous avez dépassé les tentatives permises sur une route protégée (par exemple le code 2FA). Attendez les secondes indiquées par `Retry-After` et réessayez; n’envoyez pas d’autres requêtes.
+- `413` : l’envoi dépasse la taille maximale permise. Si cela arrive lors de l’envoi d’un signalement à l’Assistance, vérifiez que les pièces jointes ne dépassent pas 25 Mo au total.
+
+## Langue de l’interface
+
+L’en-tête inclut un sélecteur avec drapeaux (Colombie pour l’espagnol, États-Unis pour l’anglais, Brésil pour le portugais et Canada pour le français) et les sigles **ES**, **EN**, **PT** et **FR**. La documentation est disponible en espagnol neutre d’Amérique latine (LATAM), anglais (États-Unis), portugais du Brésil et français du Canada. L’espagnol est neutre d’Amérique latine (LATAM), pas d’Espagne. Lorsque vous choisissez une option, l’écran se recharge dans la langue choisie sans changer de route et la préférence est enregistrée dans ce navigateur pendant un an; l’espagnol est la langue par défaut. Le sélecteur fonctionne au clavier et avec un lecteur d’écran, et la langue active est mise en évidence.
+
+## Ce qui est publié ici
+
+- **Dans cette wiki :** les flux d’utilisation et d’exploitation par rôle et par module, les statuts, les exigences, les messages visibles, la configuration opérationnelle de haut niveau et les règles d’affaires.
+- **Seulement dans le dépôt :** développement et architecture, déploiement, variables d’environnement, sauvegardes et restauration, sécurité et audit, preuves de QA, expérimentations et configuration détaillée des fournisseurs (SMTP, Twilio, jeton GitHub).
+- **Règle de mise à jour :** les pages sources vivent dans `docs/wiki/` du dépôt et sont publiées par un workflow lors de l’intégration de changements dans `main`. Les changements se font par PR dans le dépôt; modifier une page directement sur GitHub est écrasé à la synchronisation suivante. Détails dans [wiki-publicacion.md](https://github.com/efsierraa/VIE/blob/main/docs/wiki-publicacion.md).
