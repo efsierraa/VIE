@@ -46,7 +46,7 @@
     </form>
   </nav>
 </header>
-<main class="wrap"{% if user is defined and user and perfil_de_usuario is defined and perfil_json is defined %} data-perfil-pais="{{ perfil_json(perfil_de_usuario(user))|e }}"{% endif %}>
+<main class="wrap{% block wrap_clase %}{% endblock %}"{% if user is defined and user and perfil_de_usuario is defined and perfil_json is defined %} data-perfil-pais="{{ perfil_json(perfil_de_usuario(user))|e }}"{% endif %}>
 {% block content %}{% endblock %}
 </main>
 <footer class="foot">VIE — software libre (MIT) · {% if user and ruta_actual not in ('/soporte', '/admin/soporte') %}<a href="/soporte">{{ t('base.soporte') }}</a> · {% endif %}<a href="/acerca">{{ t('base.hecho_con_amor') }}<span class="solo-lector"> {{ t('base.colombia') }}</span></a> <img class="bandera" src="/static/bandera-co.svg" alt="" aria-hidden="true" width="30" height="20"></footer>
@@ -57,7 +57,7 @@
   </button>
   <nav class="menu-panel" id="menu-panel" aria-label="{{ t('base.secciones') }}">
     {% for tab in tabs|default([], true) %}
-    <a href="{{ tab.url }}" class="{{ 'activa' if tab.activa else '' }}"{% if tab.activa %} aria-current="page"{% endif %}>{{ tab.nombre }}</a>
+    <a href="{{ tab.url }}" class="{{ 'activa' if tab.activa else '' }}"{% if tab.activa %} aria-current="page"{% endif %}{% if tab.contador %} aria-label="{{ tab.nombre }}: {{ t('nav.disputas_abiertas', n=tab.contador) }}"{% endif %}>{{ tab.nombre }}{% if tab.contador %}<span class="menu-contador" aria-hidden="true">{{ tab.contador }}</span>{% endif %}</a>
     {% endfor %}
     {% block menu_extra %}{% endblock %}
     <button type="button" class="menu-accion" aria-haspopup="dialog" aria-controls="dialogo-asistente">{{ t('asistente.menu_boton') }}</button>

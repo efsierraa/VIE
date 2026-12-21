@@ -200,8 +200,9 @@ documento com a evidência salva: o servidor analisa o conteúdo recebido (câme
 leitor USB 2D ou texto colado), compara a assinatura e registra cada tentativa em um histórico
 append-only (`package_document_checks`) com quem, quando, formato e se coincidiu. O
 morador vê o resultado sem o número nem a assinatura do documento. As disputas abertas
-de qualquer data aparecem separadas em `/guarda/paquetes`; os documentos digitados à
-mão não têm assinatura e não podem ser conferidos. Detalhes em
+de qualquer data aparecem separadas em `/guarda/paquetes` e na central de administração
+`/admin/disputas`; os documentos digitados à mão não têm assinatura e não podem ser
+conferidos. Detalhes em
 [docs/documentos-identidad.md](docs/documentos-identidad.md) e verificação em
 [docs/qa/identificacion-documentos-204/README.md](docs/qa/identificacion-documentos-204/README.md)
 e [docs/qa/verificacion-documento-208/README.md](docs/qa/verificacion-documento-208/README.md).
@@ -315,10 +316,14 @@ está em [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
    uma disputa isenta o vigilante, e o vigilante não pode gerar esse QR; só o morador e
    a administração o emitem. Veja [docs/entrega-qr.md](docs/entrega-qr.md).
 4. O morador **confirma o recebimento** ou marca "Não recebi"; nesse caso o pacote
-   fica em disputa para a administração. As disputas abertas, sejam do dia ou de dias
-   anteriores, são listadas em **Disputas abertas** em `/guarda/paquetes`; vigilante e
-   administração podem conferir o documento com a evidência salva e resolver a
-   disputa.
+   fica em disputa para a administração. O painel **Disputas abertas** de `/admin` resume
+   os casos e abre a central **Disputas** (`/admin/disputas`), onde a administração filtra
+   por estado, busca, torre, apartamento, data de entrega e ordem, revisa a evidência e
+   confirma o lado da portaria. As disputas abertas, sejam do dia ou de dias anteriores,
+   também são listadas em **Disputas abertas** em `/guarda/paquetes`. A resolução é em
+   duas partes: portaria (vigilante ou administração) e morador confirmam separadamente e
+   só se fecha quando ambos aceitam; cada confirmação fica no controle de edições. Guia em
+   [docs/centro-disputas-admin-pt.md](docs/centro-disputas-admin-pt.md).
 5. Se não confirmar em **30 dias**, o pacote é **autoconfirmado**. Seu app mostra um
    **lembrete em tempo real** com os dias que faltam, que pode ser fechado. A regra completa
    está em [docs/paquetes-confirmacion.md](docs/paquetes-confirmacion.md). A administração

@@ -44,6 +44,7 @@ from app.configuracion_conjunto import (
 )
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular, normalizar_email
 from app.database import SessionLocal, get_db
+from app.disputas import datos_caso_api
 from app.documentos import (
     LARGO_MAXIMO_CONTENIDO,
     METODOS_CODIGO,
@@ -4107,6 +4108,39 @@ def resolver_disputa(
         "exonera": exonera,
         "package": package_dict(pkg, para_residente=user.role == "residente"),
     }
+
+
+@router.get("/admin/disputas/{package_uuid}")
+def detalle_disputa_admin(
+    package_uuid: str,
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Detalle de un caso de disputa del conjunto de administración.
+
+    Un uuid de otro conjunto no existe (404). Solo devuelve casos abiertos o
+    resueltos y el historial de ediciones acotado al paquete; las fotos siguen
+    por sus endpoints con control de retención y rol.
+    """
+    pkg = objeto_conjunto(db, Package, admin, uuid=package_uuid)
+    if pkg is None or (pkg.status != "disputa" and pkg.resuelta_at is None):
+        raise HTTPException(404, "Paquete no encontrado")
+    from app.routers.web import paquetes_con_nombres
+
+    item = paquetes_con_nombres(db, [pkg], admin.conjunto_id)[0]
+    logs = (
+        db.query(EditLog)
+        .options(joinedload(EditLog.editor))
+        .filter(
+            EditLog.conjunto_id == admin.conjunto_id,
+            EditLog.entity_type == "paquete",
+            EditLog.entity_uuid == pkg.uuid,
+        )
+        .order_by(EditLog.id.desc())
+        .all()
+    )
+    zona = zona_horaria_efectiva(admin.conjunto)
+    return {"ok": True, "caso": datos_caso_api(item, logs, zona)}
 
 
 @router.post("/users/{user_id}/toggle")

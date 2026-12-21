@@ -1,0 +1,170 @@
+"""Reglas de presentación y triage del centro de disputas de administración.
+
+La antigüedad de un caso se mide desde `delivered_at`: el modelo no guarda una
+fecha de apertura de la disputa. El color y la barra son señales de prioridad;
+la fuente de verdad sigue siendo la fecha de entrega y el estado de cada parte.
+
+La resolución es de dos partes: portería (guarda o administración) y residente.
+El paquete solo pasa a `confirmado` cuando ambas confirman y `resuelta_at` queda
+fijado; cualquier fila posterior sin `resuelta_at` no se presenta como resuelta.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from app import i18n
+from app.models import Package
+from app.utils import utcnow
+
+
+def edad_horas(pkg: Package, ahora: datetime | None = None) -> float:
+    """Horas transcurridas desde la entrega (0 si no hay fecha)."""
+    if not pkg.delivered_at:
+        return 0.0
+    ahora = ahora or utcnow()
+    return max((ahora - pkg.delivered_at).total_seconds() / 3600.0, 0.0)
+
+
+def porcentaje_edad(horas: float) -> int:
+    """Barra visual 0–7 días; no sustituye el texto de antigüedad."""
+    return int(round(min(max(horas / (7 * 24.0), 0.0), 1.0) * 100))
+
+
+def tramo_urgencia(pkg: Package, horas: float) -> str:
+    """Urgencia para el riel y la barra: baja (<24 h), media (1–3 días), alta (>3 días)."""
+    if pkg.resuelta_at is not None:
+        return "resuelta"
+    if horas < 24:
+        return "baja"
+    if horas <= 72:
+        return "media"
+    return "alta"
+
+
+def texto_edad(horas: float) -> str:
+    """«Entregado hace …» con unidad localizada, calculado siempre desde UTC."""
+    if horas < 1:
+        cantidad = max(int(round(horas * 60)), 1)
+        unidad = i18n.t("disputas.unidad_min")
+    elif horas < 24:
+        cantidad = max(int(horas), 1)
+        unidad = i18n.t("disputas.unidad_hora")
+    else:
+        cantidad = max(int(horas // 24), 1)
+        unidad = i18n.t(
+            "disputas.unidad_dia" if cantidad == 1 else "disputas.unidad_dias"
+        )
+    return i18n.t(
+        "disputas.entregado_hace",
+        tiempo=i18n.t("disputas.hace", n=cantidad, unidad=unidad),
+    )
+
+
+def estado_caso(pkg: Package) -> str:
+    """Estado de las dos partes para tarjetas y panel del dashboard."""
+    if pkg.resuelta_at is not None:
+        return "resuelta"
+    if not pkg.resuelta_porteria and not pkg.resuelta_residente:
+        return "faltan_ambas"
+    if not pkg.resuelta_porteria:
+        return "falta_porteria"
+    if not pkg.resuelta_residente:
+        return "falta_residente"
+    return "resuelta"
+
+
+def exonera(pkg: Package) -> bool:
+    """Solo el QR firmado de un residente registrado exonera al celador."""
+    return pkg.metodo_entrega == "qr" and not pkg.tercero
+
+
+def enriquecer_item(item: dict, ahora: datetime | None = None) -> dict:
+    """Añade edad, urgencia y estado del caso a un item de `paquetes_con_nombres`."""
+    ahora = ahora or utcnow()
+    pkg = item["p"]
+    horas = edad_horas(pkg, ahora)
+    return {
+        **item,
+        "edad_horas": horas,
+        "edad_texto": texto_edad(horas),
+        "edad_pct": porcentaje_edad(horas),
+        "urgencia": tramo_urgencia(pkg, horas),
+        "estado_caso": estado_caso(pkg),
+        "exonera": exonera(pkg),
+        "foto_expirada": bool(
+            pkg.photo is None
+            and pkg.photo_delete_after is not None
+            and pkg.photo_delete_after <= ahora
+        ),
+    }
+
+
+def _iso_utc(valor: datetime | None) -> str | None:
+    if valor is None:
+        return None
+    return valor.replace(microsecond=0).isoformat() + "Z"
+
+
+def _fecha_local(valor: datetime | None, zona) -> str:
+    if valor is None:
+        return ""
+    return valor.replace(tzinfo=timezone.utc).astimezone(zona).strftime("%d/%m %H:%M")
+
+
+def datos_caso_api(
+    item: dict,
+    logs: list,
+    zona,
+    ahora: datetime | None = None,
+) -> dict:
+    """Detalle acotado de un caso para el drawer (sin binarios ni fotos)."""
+    ahora = ahora or utcnow()
+    datos = enriquecer_item(item, ahora)
+    pkg = datos["p"]
+    return {
+        "uuid": pkg.uuid,
+        "short_code": pkg.short_code or "",
+        "numero_guia": pkg.numero_guia or "",
+        "descripcion": datos["descripcion"],
+        "destinatario": datos["destinatario"],
+        "tercero": bool(pkg.tercero),
+        "documento": datos["documento"],
+        "tipo_doc": datos["tipo_doc"],
+        "metodo_doc": datos["metodo_doc"],
+        "doc_verificable": bool(datos["doc_verificable"]),
+        "foto_documento": bool(datos["foto_documento"]),
+        "doc_verificado_at": _iso_utc(datos["doc_verificado_at"]),
+        "doc_verificado_at_label": _fecha_local(datos["doc_verificado_at"], zona),
+        "doc_verificado_coincide": datos["doc_verificado_coincide"],
+        "doc_verificado_por": datos["doc_verificado_por"] or "",
+        "doc_verificado_formato": datos["doc_verificado_formato"] or "",
+        "doc_verificaciones": int(datos["doc_verificaciones"] or 0),
+        "celular": datos["celular"] or "",
+        "destino": datos["destino"] or "",
+        "entregado_el": _iso_utc(pkg.delivered_at),
+        "entregado_el_label": _fecha_local(pkg.delivered_at, zona),
+        "entrego": datos["entrego"] or "",
+        "metodo_entrega": pkg.metodo_entrega or "",
+        "exonera": datos["exonera"],
+        "foto_disponible": bool(datos["foto_disponible"]),
+        "foto_expirada": datos["foto_expirada"],
+        "status": pkg.status,
+        "resuelta_porteria": bool(pkg.resuelta_porteria),
+        "resuelta_residente": bool(pkg.resuelta_residente),
+        "resuelta_at": _iso_utc(pkg.resuelta_at),
+        "resuelta_at_label": _fecha_local(pkg.resuelta_at, zona),
+        "edad_horas": round(datos["edad_horas"], 1),
+        "edad_texto": datos["edad_texto"],
+        "urgencia": datos["urgencia"],
+        "estado_caso": datos["estado_caso"],
+        "logs": [
+            {
+                "creado_at": _iso_utc(log.creado_at),
+                "fecha_label": _fecha_local(log.creado_at, zona),
+                "editor": log.editor.username if log.editor is not None else "",
+                "cambios": log.cambios,
+            }
+            for log in logs
+        ],
+    }

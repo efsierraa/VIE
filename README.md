@@ -201,8 +201,9 @@ documento con la evidencia guardada: el servidor analiza el contenido recibido (
 lector USB 2D o texto pegado), compara la firma y registra cada intento en un historial
 append-only (`package_document_checks`) con quién, cuándo, formato y si coincidió. El
 residente ve el resultado sin el número ni la firma del documento. Las disputas abiertas
-de cualquier fecha aparecen separadas en `/guarda/paquetes`; los documentos digitados a
-mano no tienen firma y no se pueden cotejar. Detalle en
+de cualquier fecha aparecen separadas en `/guarda/paquetes` y en el centro de
+administración `/admin/disputas`; los documentos digitados a mano no tienen firma y no se
+pueden cotejar. Detalle en
 [docs/documentos-identidad.md](docs/documentos-identidad.md) y verificación en
 [docs/qa/identificacion-documentos-204/README.md](docs/qa/identificacion-documentos-204/README.md)
 y [docs/qa/verificacion-documento-208/README.md](docs/qa/verificacion-documento-208/README.md).
@@ -316,10 +317,14 @@ está en [`datasets/escaneo-guias/`](datasets/escaneo-guias/README.md).
    una disputa exonera al celador, y el guarda no puede generar ese QR; solo el residente y
    administración lo emiten. Ver [docs/entrega-qr.md](docs/entrega-qr.md).
 4. El residente **confirma la recepción** o marca "No lo recibí"; en ese caso el paquete
-   queda en disputa para administración. Las disputas abiertas, sean del día o de días
-   anteriores, se listan en **Disputas abiertas** en `/guarda/paquetes`; guarda y
-   administración pueden cotejar el documento con la evidencia guardada y resolver la
-   disputa.
+   queda en disputa para administración. El panel **Disputas abiertas** de `/admin` resume
+   los casos y abre el centro **Disputas** (`/admin/disputas`), donde administración
+   filtra por estado, búsqueda, torre, apartamento, fecha de entrega y orden, revisa la
+   evidencia y confirma el lado de portería. Las disputas abiertas, sean del día o de días
+   anteriores, también se listan en **Disputas abiertas** en `/guarda/paquetes`. La
+   resolución es de dos partes: portería (guarda o administración) y residente confirman
+   por separado y solo se cierra cuando ambas aceptan; cada confirmación queda en el
+   control de ediciones. Guía en [docs/centro-disputas-admin.md](docs/centro-disputas-admin.md).
 5. Si no confirma en **30 días**, el paquete se **autoconfirma**. Su app muestra un
    **recordatorio en tiempo real** con los días que le quedan, cerrable. La regla completa
    está en [docs/paquetes-confirmacion.md](docs/paquetes-confirmacion.md). Administración
