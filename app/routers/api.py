@@ -262,12 +262,18 @@ def imagen_paquete_residente(user: User, p: Package, contexto: str):
     except HTTPException as exc:
         if exc.status_code != 409 or exc.detail != "error.api.registro_sin_codigo":
             raise
+        detalle_original = exc.detail
         detalle = (
-            exc.detail
-            if isinstance(exc.detail, str) and i18n.clave_existe(exc.detail)
+            detalle_original
+            if isinstance(detalle_original, str) and i18n.clave_existe(detalle_original)
             else "error.api.registro_sin_codigo"
         )
-        log.warning("paquete_sin_codigo_en_%s uuid=%s detalle=%s", contexto, p.uuid, detalle)
+        log.warning(
+            "paquete_sin_codigo_en_%s uuid=%s detalle_original=%s",
+            contexto,
+            p.uuid,
+            detalle_original,
+        )
         return None, formato_efectivo(user), detalle
 
 
@@ -2305,19 +2311,21 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
                     _asignar_codigo_con_reintento(db, modelo, fila)
                     asignados_lote += 1
                 except RuntimeError:
+                    db.expire(fila, ["short_code"])
                     log.exception(
                         "codigos_backfill_fila_omitida modelo=%s id=%s",
                         modelo.__name__,
                         fila.id,
                     )
                     omitidos_modelo += 1
+            siguiente_ultimo_id = filas[-1].id
             try:
                 db.commit()
             except SQLAlchemyError:
                 db.rollback()
                 raise
             total += asignados_lote
-            ultimo_id = filas[-1].id
+            ultimo_id = siguiente_ultimo_id
         if omitidos_modelo:
             log.warning(
                 "codigos_backfill_omitidos modelo=%s total=%s",
@@ -2326,6 +2334,8 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
             )
     if total:
         log.info("codigos_asignados=%s", total)
+    if db.in_transaction():
+        db.rollback()
     return total
 
 
