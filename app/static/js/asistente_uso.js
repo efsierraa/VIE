@@ -232,8 +232,14 @@ function aplicarPeriodoUso(estado) {
   if (select) select.value = estado.periodo;
   if (desdeCampo) desdeCampo.hidden = !personalizado;
   if (hastaCampo) hastaCampo.hidden = !personalizado;
-  if (desdeInput && estado.desde) desdeInput.value = estado.desde;
-  if (hastaInput && estado.hasta) hastaInput.value = estado.hasta;
+  if (desdeInput) {
+    desdeInput.disabled = !personalizado;
+    if (estado.desde) desdeInput.value = estado.desde;
+  }
+  if (hastaInput) {
+    hastaInput.disabled = !personalizado;
+    if (estado.hasta) hastaInput.value = estado.hasta;
+  }
   tarjetaUso.dataset.periodo = estado.periodo;
   tarjetaUso.dataset.desde = estado.desde || "";
   tarjetaUso.dataset.hasta = estado.hasta || "";
@@ -612,13 +618,23 @@ function pintarSerieUso(serie, periodo) {
   if (datosDetalle) datosDetalle.hidden = false;
 
   let datos = items;
-  const desde = periodo && periodo.desde ? normalizarFechaUso(periodo.desde) : "";
-  const hasta = periodo && periodo.hasta ? normalizarFechaUso(periodo.hasta) : "";
+  let desde = periodo && periodo.desde ? normalizarFechaUso(periodo.desde) : "";
+  let hasta = periodo && periodo.hasta ? normalizarFechaUso(periodo.hasta) : "";
+  if (!desde || !hasta) {
+    const solicitado = periodoConFechasUso();
+    if (solicitado) {
+      desde = solicitado.desde;
+      hasta = solicitado.hasta;
+    }
+  }
+  if ((!desde || !hasta) && items.length) {
+    desde = items[0].fecha;
+    hasta = items[items.length - 1].fecha;
+  }
   let diasPeriodo = 0;
   if (desde && hasta) {
-    diasPeriodo = Math.round(
-      (new Date(`${hasta}T00:00:00Z`) - new Date(`${desde}T00:00:00Z`)) / 86400000,
-    ) + 1;
+    const milisegundos = new Date(`${hasta}T00:00:00Z`) - new Date(`${desde}T00:00:00Z`);
+    if (Number.isFinite(milisegundos)) diasPeriodo = Math.round(milisegundos / 86400000) + 1;
   }
   if (diasPeriodo > 60) {
     const semanas = new Map();
@@ -1039,10 +1055,15 @@ function aplicarUsuarioRespuestaUso(datos, usuario) {
 }
 
 function buscarBotonAjusteUso(username) {
-  const objetivo = normalizarUsuarioUso(username);
+  const objetivo = String(username || "");
+  if (!objetivo) return null;
+  const normalizado = normalizarUsuarioUso(objetivo);
   const botones = document.querySelectorAll("#asistente-uso-usuarios-cuerpo button[data-ajustar-uso]");
   for (const boton of botones) {
-    if (normalizarUsuarioUso(boton.dataset.ajustarUso) === objetivo) return boton;
+    if (boton.dataset.ajustarUso === objetivo) return boton;
+  }
+  for (const boton of botones) {
+    if (normalizarUsuarioUso(boton.dataset.ajustarUso) === normalizado) return boton;
   }
   return null;
 }
@@ -1229,6 +1250,13 @@ function textoCampoPresupuestoUso(valor) {
 function textoCampoOpcionalUso(valor) {
   const numero = numeroUso(valor);
   return numero === null ? "" : String(numero);
+}
+
+function deshabilitarFormularioUso(form, deshabilitado) {
+  if (!form) return;
+  form.querySelectorAll("input, select, button").forEach(control => {
+    control.disabled = deshabilitado;
+  });
 }
 
 function fijarCampoUso(form, nombre, valor) {
@@ -1477,12 +1505,13 @@ async function guardarPresupuestoUso(evento) {
     presupuesto_mensual_tokens: tokens,
     allowance_dinamica: Boolean(campo("allowance_dinamica")?.checked),
     presupuesto_duro: Boolean(campo("presupuesto_duro")?.checked),
+    margen_dinamico_pct: margenCrudo === "" ? 0 : Number(margenCrudo),
+    delay_umbral_solicitudes: umbralCrudo === "" ? 0 : Number(umbralCrudo),
+    delay_segundos: delayCrudo === "" ? 0 : Number(delayCrudo),
+    precios: resultadoPrecios.precios,
   };
-  if (margenCrudo !== "") cuerpo.margen_dinamico_pct = Number(margenCrudo);
-  if (umbralCrudo !== "") cuerpo.delay_umbral_solicitudes = Number(umbralCrudo);
-  if (delayCrudo !== "") cuerpo.delay_segundos = Number(delayCrudo);
-  if (resultadoPrecios.precios.length) cuerpo.precios = resultadoPrecios.precios;
 
+  deshabilitarFormularioUso(form, true);
   if (boton) boton.disabled = true;
   try {
     const res = await peticionUso("/presupuesto", "PATCH", cuerpo);
@@ -1494,6 +1523,7 @@ async function guardarPresupuestoUso(evento) {
     avisarUso(window.t("plataforma.uso_presupuesto_guardado"));
     await cargarResumenUso();
   } finally {
+    deshabilitarFormularioUso(form, false);
     if (boton) boton.disabled = false;
   }
 }
@@ -1599,6 +1629,7 @@ function abrirDialogoLimitesUso(boton) {
     if (boton.dataset.conjunto) partes.push(boton.dataset.conjunto);
     linea.textContent = partes.join(" · ");
   }
+  dialogo.setAttribute("aria-describedby", "asistente-uso-limites-usuario");
   const unidad = document.getElementById("asistente-uso-limites-allowance-unidad");
   if (unidad) unidad.textContent = window.t("plataforma.uso_allowance_unidad");
   const campoAllowance = document.getElementById("asistente-uso-limites-allowance");
@@ -1731,11 +1762,9 @@ async function guardarLimitesUso(evento, quitar) {
     if (actualizada) {
       cerrarDialogoLimitesUso();
     } else {
-      abridorLimitesUso = null;
-      cerrarDialogoLimitesUso();
       await cargarUsuariosUso();
-      const botonNuevo = buscarBotonAjusteUso(username);
-      if (botonNuevo) botonNuevo.focus();
+      abridorLimitesUso = buscarBotonAjusteUso(username);
+      cerrarDialogoLimitesUso();
     }
     avisarUso(window.t(
       quitar ? "plataforma.uso_limites_quitados" : "plataforma.uso_limites_guardados",
@@ -1876,8 +1905,10 @@ async function cargarEstadoTokenUso() {
   const estadoEl = document.getElementById("asistente-uso-token-estado");
   const botonRevocar = document.getElementById("asistente-uso-token-revocar");
   if (!estadoEl || !tarjetaUso) return;
+  const version = nuevaVersionUso("versionToken");
   ocultarErrorTokenUso();
   const res = await peticionUso("/export-token/estado");
+  if (!versionVigenteUso("versionToken", version)) return;
   if (!res.ok) {
     mostrarErrorTokenUso(res.error || window.t("plataforma.uso_error_carga"));
     return;
@@ -1926,6 +1957,7 @@ async function generarTokenUso() {
       mostrarErrorTokenUso(window.t("js.plataforma.operacion_incompleta"));
       return;
     }
+    nuevaVersionUso("versionToken");
     tarjetaUso.dataset.tokenActivo = "1";
     if (botonRevocar) botonRevocar.hidden = false;
     if (estadoEl) {
@@ -1956,6 +1988,7 @@ async function revocarTokenUso() {
       mostrarErrorTokenUso(res.error || window.t("js.plataforma.operacion_incompleta"));
       return;
     }
+    nuevaVersionUso("versionToken");
     tarjetaUso.dataset.tokenActivo = "0";
     boton.hidden = true;
     limpiarTokenEnPantallaUso();
@@ -2034,6 +2067,10 @@ function enlazarEventosUso() {
       }
     } else {
       limpiarTokenEnPantallaUso();
+      if (formPresupuesto && formPresupuesto.dataset.pendiente === "1") {
+        formPresupuesto.dataset.pendiente = "0";
+        tarjetaUso.dataset.cargado = "";
+      }
     }
   });
 
@@ -2044,6 +2081,10 @@ function enlazarEventosUso() {
       const hastaCampo = document.getElementById("asistente-uso-hasta-campo");
       if (desdeCampo) desdeCampo.hidden = !personalizado;
       if (hastaCampo) hastaCampo.hidden = !personalizado;
+      const desdeInput = document.getElementById("asistente-uso-desde");
+      const hastaInput = document.getElementById("asistente-uso-hasta");
+      if (desdeInput) desdeInput.disabled = !personalizado;
+      if (hastaInput) hastaInput.disabled = !personalizado;
       ocultarErrorFiltroUso();
       if (personalizado) {
         const desdeInput = document.getElementById("asistente-uso-desde");
@@ -2130,6 +2171,7 @@ function enlazarEventosUso() {
 
   if (dialogoLimites) {
     dialogoLimites.addEventListener("close", () => {
+      dialogoLimites.removeAttribute("aria-describedby");
       const username = dialogoLimites.dataset.username || "";
       if (abridorLimitesUso && document.contains(abridorLimitesUso)) {
         abridorLimitesUso.focus();
@@ -2226,6 +2268,9 @@ function enlazarEventosUso() {
   }
 
   window.addEventListener("pagehide", limpiarTokenEnPantallaUso);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") limpiarTokenEnPantallaUso();
+  });
   window.addEventListener("hashchange", () => {
     if (location.hash !== "#asistente-uso") return;
     if (!tarjetaUso.open) tarjetaUso.open = true;

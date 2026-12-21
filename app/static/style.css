@@ -2433,7 +2433,7 @@ small.nota-manual { color: var(--gris-texto); }
 .uso-barra { display: block; min-width: 52px; }
 .uso-barra-fondo { fill: var(--gris-hover); }
 .uso-barra-valor { fill: var(--verde); }
-#asistente-uso .uso-detalle { margin-top: 0.9rem; border-top: 1px solid #eef1f0; padding-top: 0.6rem; }
+#asistente-uso .uso-detalle { margin-top: 0.9rem; border-top: 1px solid var(--gris-suave); padding-top: 0.6rem; }
 #asistente-uso .uso-detalle > summary {
   cursor: pointer;
   min-height: 44px;
@@ -2449,7 +2449,7 @@ small.nota-manual { color: var(--gris-texto); }
 .uso-precio-fila label { flex: 1 1 8rem; }
 .uso-precio-fila button { flex: none; }
 .uso-previa {
-  background: #f6f8f7;
+  background: var(--gris-suave);
   border: 1px dashed var(--gris-borde);
   border-radius: 8px;
   padding: 0.6rem;
