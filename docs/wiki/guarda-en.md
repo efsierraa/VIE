@@ -32,7 +32,7 @@ The full flow, states, and delivery methods are in [Packages](paquetes-en). Docu
 
 - **My profile** (`/cuenta`) contains your details, contacts, password change, and two-step verification (optional for guards).
 - Only administration chooses the building's code format and it applies to every role; the guard always sees the effective format and can scan either one.
-- To report an app error, use [Support](soporte-en). If the app fails, the fallback procedure is to record it by hand or call again and write it down.
+- To report an app error, use [Support](soporte-en). If the app fails, record each received package on the contingency CSV template and hand it to administration when the service returns. The template and instructions are in [`docs/contingencia-paquetes-csv-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-en.md) and the flow summary in [Packages](paquetes-en#reception-during-an-outage-csv). Do not mark packages as delivered or returned in the CSV: record the reception and complete delivery or cancellation at the gate when the app returns.
 
 ## Tower and label configuration
 

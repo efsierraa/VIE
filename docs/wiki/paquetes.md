@@ -40,6 +40,26 @@ En `/guarda/paquetes`, la tarjeta **Escanear código** permite leer la **Guía d
 2. **Destinatario no registrado:** marca «El destinatario NO está registrado» y completa nombres y apellidos, celular obligatorio (móvil con WhatsApp), torre y apartamento obligatorios, y foto. No se pide documento al registrar porque quien trae el paquete es la transportadora. El paquete nace con código de reclamo (QR o código de barras según el formato del conjunto) y código corto.
 3. **Celular:** es obligatorio para registrar y editar un paquete mientras siga en portería; debe ser un móvil con WhatsApp. Los paquetes históricos sin celular siguen reclamables y se pueden completar al editarlos.
 
+## Recepción durante una caída (CSV)
+
+Si la app no está disponible, la portería registra cada paquete recibido en una plantilla CSV. Administración la importa cuando vuelve el servicio:
+
+1. **Antes de la caída:** descarga la plantilla en `/admin/paquetes/csv` (**Descargar plantilla CSV**) o usa [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Imprímela o compártela con portería.
+2. **Durante la caída:** una fila por paquete recibido, en UTF-8 separado por comas, con fecha y hora de recepción en hora de Bogotá (`AAAA-MM-DD HH:MM`), destinatario (`residente` o `tercero`), usuario o nombres y apellidos, torre (si el conjunto la usa) y apartamento, descripción, guía opcional, `recibido_por` y `marca_unica` opcional.
+3. **Al volver el servicio:** administración sube el CSV en `/admin/paquetes/csv`, revisa la vista previa fila por fila y confirma. Solo se crean las filas válidas; cada error se informa con su línea y motivo.
+
+Reglas de la importación:
+
+- Los residentes se identifican por `usuario` o por coincidencia exacta de nombres, apellidos y ubicación; si no existe o es ambigua, la fila es error. Los terceros se crean con `tercero=True` y los datos disponibles.
+- Los paquetes importados quedan en `en_porteria`, aparecen en el historial y se entregan con el flujo normal.
+- Volver a subir el mismo archivo no duplica paquetes: la fila se reconoce por `marca_unica` o por un hash de su contenido, y una guía de un paquete que sigue en portería también se reconoce como duplicada; una guía de un paquete entregado, cancelado o histórico puede reutilizarse.
+- El CSV solo importa recepciones (`estado` vacío o `en_porteria`). Las filas con `entregado`, `devuelto` o `cancelado` se rechazan: la entrega o cancelación se completa en portería con el flujo normal.
+- La fecha y hora de recepción no puede ser futura; se toleran 5 minutos de margen para relojes desfasados.
+- Los paquetes importados **no envían avisos ni recordatorios** automáticos al residente.
+- El archivo admite hasta 1 MB y 1000 filas; uno mayor o vacío se rechaza completo. La importación queda en el control de ediciones con usuario, conteos y referencia del archivo.
+
+Guía completa en [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md).
+
 ## Avisos y recordatorios
 
 - Cuando un paquete queda `en_porteria` para un **residente con cuenta**, la app envía un aviso inmediato y recordatorios mientras siga pendiente, con una ventana de tres días entre avisos reales.

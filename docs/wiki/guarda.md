@@ -32,7 +32,7 @@ El flujo completo, los estados y los métodos de entrega están en [Paquetes](pa
 
 - En **Mi perfil** (`/cuenta`) están tus datos, contactos, cambio de clave y verificación en dos pasos (opcional para guarda).
 - El formato de los códigos del conjunto lo elige solo administración y aplica a todos los roles; el guarda ve siempre el formato efectivo y puede escanear cualquiera de los dos.
-- Para reportar un error de la app usa [Soporte](soporte). Si la app falla, el procedimiento de respaldo es registrar a mano o volver a llamar y anotar.
+- Para reportar un error de la app usa [Soporte](soporte). Si la app falla, registra cada paquete recibido en la plantilla CSV de contingencia y entrégala a administración al volver el servicio. La plantilla y las instrucciones están en [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md) y el resumen del flujo en [Paquetes](paquetes#recepción-durante-una-caída-csv). No marques paquetes como entregados o devueltos en el CSV: anota la recepción y completa la entrega o cancelación en portería cuando vuelva la app.
 
 ## Configuración de torre y etiquetas
 

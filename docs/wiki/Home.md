@@ -20,7 +20,7 @@ Para instalar, desarrollar, desplegar, respaldar o auditar seguridad, consulta e
 | Módulo | Qué cubre | Página |
 |---|---|---|
 | **Visitas QR** | Pase de un solo uso, entrada y salida, visitas activas, edición y cierre automático. | [Visitas](visitas) |
-| **Paquetes** | Recepción con foto, aviso al residente, entrega segura por QR, disputas y autoconfirmación. | [Paquetes](paquetes) |
+| **Paquetes** | Recepción con foto, aviso al residente, entrega segura por QR, disputas, autoconfirmación e importación CSV de paquetes recibidos durante una caída. | [Paquetes](paquetes) |
 | **Piscina** | Entradas y salidas de adultos, niños e invitados, con acompañante obligatorio. | [Piscina](piscina) |
 | **Cuentas e invitaciones** | Alta de cuentas, invitaciones de 72 horas, contraseñas, 2FA y permisos por rol. | [Cuentas](cuentas) |
 | **Soporte** | Reportes con capturas o video que se publican como issues de GitHub. | [Soporte](soporte) |

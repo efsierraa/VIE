@@ -40,6 +40,26 @@ In `/guarda/paquetes`, the **Scan code** card lets you read the **Package tracki
 2. **Unregistered recipient:** check "The recipient is NOT registered" and complete first and last names, required mobile phone (WhatsApp-enabled), required tower and apartment, and photo. No document is requested at registration because the courier brings the package. The package is created with a claim code (QR or barcode according to the building format) and short code.
 3. **Mobile phone:** required to register and edit a package while it remains at the gate; it must be a WhatsApp-enabled mobile phone. Historical packages without a phone number remain claimable and can be completed when edited.
 
+## Reception during an outage (CSV)
+
+If the app is unavailable, the gate records each received package on a CSV template. Administration imports it when the service returns:
+
+1. **Before the outage:** download the template at `/admin/paquetes/csv` (**Download CSV template**) or use [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Print it or share it with the gate.
+2. **During the outage:** one row per received package, UTF-8 comma-separated, with reception date and time in Bogotá time (`YYYY-MM-DD HH:MM`), recipient (`residente` or `tercero`), username or first and last names, tower (when the community uses it) and apartment, description, optional tracking number, `recibido_por`, and optional `marca_unica`.
+3. **When the service returns:** administration uploads the CSV at `/admin/paquetes/csv`, reviews the row-by-row preview, and confirms. Only valid rows are created; each error is reported with its line and reason.
+
+Import rules:
+
+- Residents are identified by `usuario` or by an exact match of first names, last names, and location; if missing or ambiguous, the row is an error. Third parties are created with `tercero=True` and the available data.
+- Imported packages remain `en_porteria`, appear in history, and are delivered through the normal flow.
+- Uploading the same file again does not duplicate packages: the row is recognized by `marca_unica` or by a hash of its content, and a tracking number of a package still at the gate is also recognized as a duplicate; a tracking number from a delivered, cancelled, or historical package may be reused.
+- The CSV only imports receptions (`estado` empty or `en_porteria`). Rows with `entregado`, `devuelto`, or `cancelado` are rejected: delivery or cancellation is completed at the gate through the normal flow.
+- The reception date and time cannot be in the future; a 5-minute margin is allowed for clock differences.
+- Imported packages **do not send automatic notices or reminders** to the resident.
+- The file allows up to 1 MB and 1000 rows; a larger or empty file is rejected as a whole. The import is recorded in the edit log with user, counts, and file reference.
+
+Full guide in [`docs/contingencia-paquetes-csv-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-en.md).
+
 ## Notices and reminders
 
 - When a package becomes `en_porteria` for a **resident with an account**, the app sends an immediate notice and reminders while it remains pending, with a three-day window between actual notices.

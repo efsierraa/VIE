@@ -20,7 +20,7 @@ To install, develop, deploy, back up, or audit security, see the [repository REA
 | Module | What it covers | Page |
 |---|---|---|
 | **QR visits** | Single-use pass, entry and exit, active visits, editing, and automatic closure. | [Visits](visitas-en) |
-| **Packages** | Reception with photo, resident notification, secure QR delivery, disputes, and auto-confirmation. | [Packages](paquetes-en) |
+| **Packages** | Reception with photo, resident notification, secure QR delivery, disputes, auto-confirmation, and CSV import for packages received during an outage. | [Packages](paquetes-en) |
 | **Pool** | Entry and exit for adults, children, and guests, with a mandatory companion. | [Pool](piscina-en) |
 | **Accounts and invitations** | Account creation, 72-hour invitations, passwords, 2FA, and role permissions. | [Accounts](cuentas-en) |
 | **Support** | Reports with screenshots or video that are published as GitHub issues. | [Support](soporte-en) |

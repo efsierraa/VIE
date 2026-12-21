@@ -41,6 +41,17 @@ In `/admin/cuentas` you create and manage your community's accounts: `admin`, `g
 
 Details in [Accounts](cuentas-en).
 
+## Packages received during an outage (CSV)
+
+If the app was unavailable, the gate records packages on a CSV template and administration imports them when the service returns:
+
+1. At `/admin/paquetes/csv`, download the template (**Download CSV template**), or use [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). The link is also on the **Packages received during an outage (CSV)** card on `/admin`.
+2. When the service returns, upload the CSV, press **Review CSV**, and review the preview: rows to create, duplicates, and rejected rows with a reason per line. Nothing is created until **Confirm import**.
+3. Imported packages remain `en_porteria`, appear in history, and are delivered through the normal flow. They do not send automatic notices or reminders.
+4. The import is recorded in the **Edit log** with your user, date, created/duplicate/rejected counts, and the file name and hash; it does not store row content.
+
+Limits: 1 MB, 1000 rows, UTF-8 comma-separated. Uploading the same file again does not duplicate packages (unique mark, row hash, or a tracking number of a package still at the gate; a tracking number from a delivered or historical package may be reused). Rows with `entregado`, `devuelto`, or `cancelado` status are rejected: delivery or cancellation is completed at the gate through the normal flow. Full guide in [`docs/contingencia-paquetes-csv-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-en.md).
+
 ## History and supervision
 
 - In `/admin/historial` you can filter **Entries**, **Packages**, and **Pool** by type, date, status, text, or tower (when the building uses towers), and export filtered rows to Excel with **Export to Excel**. Exports keep each record's historical tower when present.

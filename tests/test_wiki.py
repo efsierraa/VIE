@@ -47,6 +47,7 @@ GUIA_USUARIO_BILINGUE = {
     "2fa-admin",
     "codigos-generados",
     "configuracion-camara",
+    "contingencia-paquetes-csv",
     "documentos-identidad",
     "entrega-qr",
     "paquetes-confirmacion",

@@ -32,6 +32,7 @@ La idea completa, los objetivos y el impacto están en [pitch.md](pitch.md).
 - [Demo desde el celular](#demo-desde-el-celular)
 - [Despliegue gratuito](#despliegue-gratuito)
 - [Importar usuarios por CSV](#importar-usuarios-por-csv)
+- [Importar paquetes por CSV durante una caída](#importar-paquetes-por-csv-durante-una-caída)
 - [Seguridad](#seguridad)
 - [Tests y CI](#tests-y-ci)
 - [Contribuir](#contribuir)
@@ -46,7 +47,7 @@ suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea 
 |---|---|
 | **Guarda · Ingresos** | Escanear entrada y salida, registrar ingresos manuales, consultar ingresos del día y visitas activas, y editar sus propios ingresos mientras sigan pendientes o dentro, durante 1 hora |
 | **Guarda · Paquetes** | Registrar paquetes con foto, escanear guías y entregar con QR, código o documento de identidad (los tipos dependen del país del conjunto); pendientes y entregados del día |
-| **Admin · Inicio** | Métricas del día, la configuración de torre y etiquetas del conjunto, y los interruptores de correo y WhatsApp |
+| **Admin · Inicio** | Métricas del día, la configuración de torre y etiquetas del conjunto, los interruptores de correo y WhatsApp y el acceso a la importación CSV de paquetes recibidos durante una caída |
 | **Admin · Cuentas** | Crear cuentas con invitación por correo/WhatsApp o por CSV, reenviar invitaciones, asignar claves y activar o desactivar |
 | **Admin · Historial** | Filtrar ingresos, paquetes y piscina por tipo, fecha, estado, texto o destino; exportar a Excel; asignar paquetes incluso después de entregados; controlar ediciones (qué cambió, quién y cuándo); y reemitir el QR de visitas `pendiente` o `dentro` y de paquetes `en_porteria`, con envío por WhatsApp y descarga desde una sola tarjeta |
 | **Piscina** | Registrar entradas y salidas de adultos, niños e invitados |
@@ -377,7 +378,7 @@ siga en portería; debe ser un móvil con WhatsApp (la API rechaza fijos, númer
 indicativo y formatos inválidos). Los paquetes históricos sin celular **siguen reclamables**
 y al editarlos se puede completar el número.
 
-Si la app falla, el guarda registra a mano o vuelve al método de siempre: llamar y anotar.
+Si la app falla, el guarda registra cada paquete recibido en la plantilla CSV de contingencia y administración la importa al volver el servicio. Ver [Importar paquetes por CSV durante una caída](#importar-paquetes-por-csv-durante-una-caída) y la guía completa en [docs/contingencia-paquetes-csv.md](docs/contingencia-paquetes-csv.md).
 
 ### Piscina
 
@@ -868,6 +869,43 @@ Si el servicio responde `503` con `x-render-routing: hibernate-wake-error`, Rend
 despertar la instancia (por ejemplo, por agotar las 750 horas gratuitas del mes o por una
 falla del proveedor). Revisa los logs y el estado del servicio en Render; este
 comportamiento de la app no evita la suspensión del plan gratuito.
+
+## Importar paquetes por CSV durante una caída
+
+Si la app no está disponible, portería registra las recepciones en la plantilla CSV
+[`docs/plantilla-paquetes-contingencia.csv`](docs/plantilla-paquetes-contingencia.csv)
+(descargable en `/admin/paquetes/csv` con **Descargar plantilla CSV**). Al volver el
+servicio, administración entra a `/admin/paquetes/csv`, sube el archivo, revisa la vista
+previa fila por fila y confirma la importación. La guía completa para portería y
+administración está en
+[`docs/contingencia-paquetes-csv.md`](docs/contingencia-paquetes-csv.md) y su versión en
+inglés en
+[`docs/contingencia-paquetes-csv-en.md`](docs/contingencia-paquetes-csv-en.md).
+
+- **Formato:** CSV UTF-8 separado por comas, máximo 1 MB y 1000 filas de datos. El
+  encabezado es
+  `fecha_hora,destinatario,usuario,nombres,apellidos,torre,apartamento,descripcion,guia,recibido_por,estado,celular,marca_unica`.
+  La fecha y hora se escriben en hora de Bogotá (`AAAA-MM-DD HH:MM`). Si el conjunto no usa
+  torre, `torre` puede ir vacía u omitirse; se aceptan las etiquetas configuradas de torre
+  y apartamento y valores alfanuméricos como `A1`, `PH` o `101-A`.
+- **Residentes y terceros:** el residente se identifica por `usuario` o por coincidencia
+  exacta de nombres, apellidos y ubicación; si no existe o es ambigua, la fila se rechaza.
+  Los terceros se crean con `tercero=True` y los datos disponibles.
+- **Estado:** solo se importan recepciones (`estado` vacío o `en_porteria`). Las filas con
+  `entregado`, `devuelto` o `cancelado` se rechazan con un motivo claro: la entrega o
+  cancelación se completa en portería con el flujo normal. Los paquetes importados quedan
+  en `en_porteria`, aparecen en el historial y se entregan como cualquier otro.
+- **Idempotencia:** volver a subir el mismo archivo no duplica paquetes. Cada fila se
+  reconoce por `marca_unica` o por un hash determinista de su contenido, y una guía de un
+  paquete que sigue en portería también impide duplicar; una guía de un paquete entregado,
+  cancelado o histórico puede reutilizarse.
+- **Sin avisos:** los paquetes importados de una contingencia no disparan avisos inmediatos
+  ni recordatorios automáticos al residente.
+- **Auditoría:** cada importación confirmada queda en el control de ediciones con el
+  usuario, la fecha, cuántas filas se crearon, duplicaron o rechazaron y la referencia del
+  archivo; no se guarda el contenido de las filas.
+- **Permisos:** solo el rol `admin` del conjunto puede previsualizar e importar, y los
+  datos quedan aislados por `conjunto_id`.
 
 ## Seguridad
 

@@ -7,6 +7,8 @@ el log estructurado, pero no se abre ninguna conexión. En producción WhatsApp
 usa plantillas aprobadas; en sandbox se permite texto libre.
 
 El mensaje agrupa los paquetes `en_porteria` de un residente y dice el total.
+Los paquetes importados de una contingencia (`importado_contingencia`) quedan
+excluidos del aviso inmediato y de los recordatorios periódicos.
 `clave_unica` (paquete + canal + fecha Bogotá) impide que dos instancias avisen
 dos veces el mismo día; la consulta de tres días evita repetir el recordatorio
 antes de tiempo. Nunca se avisan paquetes entregados, confirmados, en disputa,
@@ -437,6 +439,7 @@ def _paquetes_pendientes(db: Session, residente_id: int) -> list[Package]:
             Package.resident_id == residente_id,
             Package.status == "en_porteria",
             Package.tercero.is_(False),
+            Package.importado_contingencia.is_(False),
         )
         .order_by(Package.id)
         .all()
@@ -696,7 +699,12 @@ async def notificar_paquete_nuevo(
     try:
         with SessionLocal() as db:
             paquete = db.get(Package, package_id)
-            if paquete is None or paquete.status != "en_porteria" or paquete.tercero:
+            if (
+                paquete is None
+                or paquete.status != "en_porteria"
+                or paquete.tercero
+                or paquete.importado_contingencia
+            ):
                 return
             residente = db.get(User, paquete.resident_id)
             if residente is None or not residente.active:
@@ -732,6 +740,7 @@ async def enviar_recordatorios(
             .filter(
                 Package.status == "en_porteria",
                 Package.tercero.is_(False),
+                Package.importado_contingencia.is_(False),
                 User.active.is_(True),
             )
             .order_by(Package.id)

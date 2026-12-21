@@ -880,6 +880,254 @@ def _migrar_multiconjunto() -> None:
                         conn.exec_driver_sql(f"ALTER TABLE {tabla} ALTER COLUMN conjunto_id SET NOT NULL")
 
 
+def _agregar_columnas_contingencia_paquetes() -> None:
+    """Columnas e índice de la importación CSV de contingencia (#244).
+
+    Idempotente: en una base existente agrega solo lo que falta y reafirma el
+    índice único por conjunto y clave de fila. Cada columna se confirma en su
+    propia transacción; si una falla, las anteriores quedan aplicadas y el
+    siguiente arranque continúa desde la que falta. En SQLite y PostgreSQL los
+    índices únicos permiten varios NULL (paquetes registrados en línea).
+    Tolera que otro worker haya agregado una columna o creado el índice entre
+    la inspección y la sentencia; un índice que falla por duplicados responde
+    con un mensaje accionable en lugar de dejar el arranque a medias.
+    """
+    insp = inspect(engine)
+    if "packages" not in insp.get_table_names():
+        return
+    cols = {c["name"] for c in insp.get_columns("packages")}
+    falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+    agregar = "ADD COLUMN IF NOT EXISTS" if engine.dialect.name == "postgresql" else "ADD COLUMN"
+    sentencias = {
+        "recibido_por": f"ALTER TABLE packages {agregar} recibido_por VARCHAR(120)",
+        "importado_contingencia": (
+            f"ALTER TABLE packages {agregar} importado_contingencia BOOLEAN DEFAULT {falso} NOT NULL"
+        ),
+        "clave_contingencia": f"ALTER TABLE packages {agregar} clave_contingencia VARCHAR(160)",
+    }
+    for columna in (
+        "recibido_por",
+        "importado_contingencia",
+        "clave_contingencia",
+    ):
+        if columna in cols:
+            continue
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(sentencias[columna])
+        except SQLAlchemyError as error:
+            presentes = {c["name"] for c in inspect(engine).get_columns("packages")}
+            if columna not in presentes:
+                _vie_log.exception(
+                    "contingencia_paquetes_migracion_fallo columna=%s original=%s",
+                    columna,
+                    error,
+                )
+                raise RuntimeError(
+                    f"No se pudo agregar la columna {columna} a packages"
+                ) from error
+            _vie_log.warning(
+                "contingencia_paquetes_columna_ya_existente columna=%s error=%s",
+                columna,
+                error,
+            )
+    # `create_all` ya crea ix_packages_numero_guia por `index=True` en bases
+    # nuevas; en bases previas se crea una sola vez si falta. Se verifica con
+    # SQL crudo para no depender del inspector sobre índices parciales.
+    with engine.begin() as conn:
+        if not _hay_indice(conn, "ix_packages_numero_guia"):
+            conn.exec_driver_sql(
+                "CREATE INDEX IF NOT EXISTS ix_packages_numero_guia ON packages (numero_guia)"
+            )
+
+    def clave_legible(valor) -> str:
+        # La clave puede venir de marca_unica (texto libre del CSV): se recorta
+        # antes del regex de credenciales para no recorrer textos enormes.
+        texto = _sin_credenciales(str(valor)[:200])
+        texto = "".join(c if c.isprintable() else "?" for c in texto)[:60]
+        return texto
+
+    def definicion_indice(nombre: str) -> str:
+        with engine.begin() as conn:
+            if engine.dialect.name == "postgresql":
+                fila = conn.exec_driver_sql(
+                    "SELECT indexdef FROM pg_indexes "
+                    "WHERE schemaname = current_schema() AND indexname = %s",
+                    (nombre,),
+                ).first()
+            else:
+                fila = conn.exec_driver_sql(
+                    "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?",
+                    (nombre,),
+                ).first()
+        return (fila[0] if fila and fila[0] else "") or ""
+
+    def indice_valido(
+        nombre: str,
+        columnas: list[str],
+        fragmentos: tuple[str, ...] = (),
+        prohibidos: tuple[str, ...] = (),
+    ) -> bool:
+        indices = {i.get("name"): i for i in inspect(engine).get_indexes("packages")}
+        actual = indices.get(nombre)
+        if actual is None:
+            return False
+        columnas_actuales = list(actual.get("column_names") or [])
+        definicion_cruda = definicion_indice(nombre)
+        definicion_legible = "".join(
+            c if c.isprintable() else "?" for c in _sin_credenciales(definicion_cruda[:200])
+        )[:200]
+        if not actual.get("unique") or len(columnas_actuales) != len(columnas) or set(
+            columnas_actuales
+        ) != set(columnas):
+            _vie_log.error(
+                "contingencia_paquetes_indice_invalido indice=%s definicion=%s",
+                nombre,
+                definicion_legible,
+            )
+            raise RuntimeError(
+                f"El índice {nombre} existe pero no es único sobre "
+                f"({', '.join(columnas)}); definición actual: {definicion_legible}; "
+                "corrígelo y vuelve a arrancar."
+            )
+        definicion_compacta = "".join(definicion_cruda.lower().split())
+        columnas_en_orden = "(" + ",".join(c.lower() for c in columnas) + ")"
+        if columnas_en_orden not in definicion_compacta:
+            _vie_log.error(
+                "contingencia_paquetes_indice_orden indice=%s definicion=%s",
+                nombre,
+                definicion_legible,
+            )
+            raise RuntimeError(
+                f"El índice {nombre} existe pero sus columnas no están en el orden "
+                f"({', '.join(columnas)}); definición actual: {definicion_legible}; "
+                "corrígelo y vuelve a arrancar."
+            )
+        if fragmentos or prohibidos:
+            definicion = " ".join(
+                definicion_cruda.lower()
+                .replace("::text", " ")
+                .replace('"', " ")
+                .replace("(", " ")
+                .replace(")", " ")
+                .split()
+            )
+            if fragmentos and not all(
+                fragmento.lower() in definicion for fragmento in fragmentos
+            ):
+                raise RuntimeError(
+                    f"El índice {nombre} existe pero no tiene la condición parcial esperada; "
+                    "corrígelo y vuelve a arrancar."
+                )
+            if any(prohibido.lower() in definicion for prohibido in prohibidos):
+                raise RuntimeError(
+                    f"El índice {nombre} existe con una definición no admitida; "
+                    "corrígelo y vuelve a arrancar."
+                )
+        return True
+
+    def asegurar_indice(
+        nombre: str,
+        columnas: list[str],
+        consulta_duplicados: str,
+        sentencia: str,
+        mensaje_duplicados: str,
+        mensaje_error: str,
+        fragmentos: tuple[str, ...] = (),
+        prohibidos: tuple[str, ...] = (),
+    ) -> None:
+        if indice_valido(nombre, columnas, fragmentos, prohibidos):
+            return
+        with engine.begin() as conn:
+            duplicados = conn.exec_driver_sql(consulta_duplicados).all()
+        if duplicados:
+            detalle = ", ".join(
+                f"{clave_legible(fila[1])} (conjunto {fila[0]})"
+                for fila in duplicados[:5]
+            )
+            raise RuntimeError(mensaje_duplicados.format(detalle=detalle))
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(sentencia)
+        except SQLAlchemyError as error:
+            with engine.begin() as conn:
+                existe = _hay_indice(conn, nombre)
+            if not existe:
+                original = getattr(error, "orig", error)
+                codigo = getattr(original, "pgcode", None) or getattr(
+                    original, "sqlstate", None
+                )
+                texto_error = str(original).lower()
+                if (
+                    codigo == "23505"
+                    or "duplicate key" in texto_error
+                    or "unique constraint failed" in texto_error
+                ):
+                    with engine.begin() as conn:
+                        concurrentes = conn.exec_driver_sql(consulta_duplicados).all()
+                    detalle = ", ".join(
+                        f"{clave_legible(fila[1])} (conjunto {fila[0]})"
+                        for fila in concurrentes[:5]
+                    ) or "duplicados detectados durante la creación del índice"
+                    _vie_log.warning(
+                        "contingencia_paquetes_indice_duplicados indice=%s detalle=%s",
+                        nombre,
+                        detalle,
+                    )
+                    raise RuntimeError(
+                        mensaje_duplicados.format(detalle=detalle)
+                    ) from error
+                _vie_log.exception(
+                    "contingencia_paquetes_indice_fallo indice=%s error=%s",
+                    nombre,
+                    error,
+                )
+                raise RuntimeError(mensaje_error) from error
+            _vie_log.warning(
+                "contingencia_paquetes_indice_ya_existente indice=%s error=%s",
+                nombre,
+                error,
+            )
+        if not indice_valido(nombre, columnas, fragmentos, prohibidos):
+            raise RuntimeError(mensaje_error)
+    # La comprobación de duplicados y el CREATE van en transacciones separadas:
+    # si otro proceso inserta un duplicado entre ambas, CREATE falla, se
+    # releen los duplicados y se detiene con mensaje_duplicados.
+
+    asegurar_indice(
+        "uq_packages_conjunto_clave_contingencia",
+        ["conjunto_id", "clave_contingencia"],
+        "SELECT conjunto_id, clave_contingencia, COUNT(*) FROM packages "
+        "WHERE conjunto_id IS NOT NULL AND clave_contingencia IS NOT NULL "
+        "GROUP BY conjunto_id, clave_contingencia HAVING COUNT(*) > 1",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_packages_conjunto_clave_contingencia "
+        "ON packages (conjunto_id, clave_contingencia)",
+        "Hay paquetes con la misma clave de contingencia dentro de un conjunto y no se "
+        "puede crear el índice único: {detalle}. Corrige los duplicados y vuelve a arrancar.",
+        "No se pudo verificar el índice único de las claves de contingencia; revisa la base "
+        "y vuelve a arrancar.",
+        prohibidos=("nulls not distinct",),
+    )
+    asegurar_indice(
+        "uq_packages_contingencia_guia_porteria",
+        ["conjunto_id", "numero_guia"],
+        "SELECT conjunto_id, numero_guia, COUNT(*) FROM packages "
+        "WHERE conjunto_id IS NOT NULL AND importado_contingencia "
+        "AND status = 'en_porteria' AND numero_guia IS NOT NULL "
+        "GROUP BY conjunto_id, numero_guia HAVING COUNT(*) > 1",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_packages_contingencia_guia_porteria "
+        "ON packages (conjunto_id, numero_guia) "
+        "WHERE importado_contingencia AND status = 'en_porteria' "
+        "AND numero_guia IS NOT NULL",
+        "Hay paquetes importados en portería con la misma guía dentro de un conjunto y no "
+        "se puede crear el índice único: {detalle}. Corrige los duplicados y vuelve a arrancar.",
+        "No se pudo verificar el índice único de guías en portería de la contingencia; "
+        "revisa la base y vuelve a arrancar.",
+        ("where", "importado_contingencia", "en_porteria", "numero_guia", "is not null"),
+        prohibidos=("nulls not distinct",),
+    )
+
+
 def _ensure_schema():
     """Crea tablas y columnas nuevas sin borrar datos existentes."""
     Base.metadata.create_all(engine)
@@ -960,7 +1208,8 @@ def _ensure_schema():
     if "numero_guia" not in pkg_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN numero_guia VARCHAR(40)")
-            conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_packages_numero_guia ON packages (numero_guia)")
+        # El índice ix_packages_numero_guia se asegura en
+        # _agregar_columnas_contingencia_paquetes para tener un solo sitio.
     usr_cols = {c["name"] for c in insp.get_columns("users")}
     if "revoked_at" not in {c["name"] for c in insp.get_columns("invitations")}:
         # La tabla nació en esta versión; una base intermedia puede no tenerla.
@@ -1085,6 +1334,7 @@ def _ensure_schema():
             with engine.begin() as conn:
                 if not _hay_indice(conn, "ix_notification_logs_paquete_canal_estado"):
                     raise
+    _agregar_columnas_contingencia_paquetes()  # #244: CSV de contingencia
     _migrar_multiconjunto()
     # #248: formato efectivo por conjunto, después de rellenar users.conjunto_id
     # en bases anteriores a multi-conjunto.

@@ -94,6 +94,7 @@ from app.routers.api import (
 )
 from app.codigos import formato_efectivo
 from app.configuracion_conjunto import configuracion_ubicacion, texto_destino
+from app.paquetes_csv import CSV_MAX_BYTES, CSV_MAX_FILAS, CSV_MAX_MB, PLANTILLA_ENCABEZADO
 from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
 from app.utils import BOGOTA, format_duration, patron_like, utcnow
 
@@ -117,6 +118,10 @@ templates = Jinja2Templates(
     context_processors=[i18n.contexto_plantilla],
 )
 templates.env.filters["html_catalogo"] = i18n.html_catalogo
+
+# La wiki publica Paquetes en español e inglés; un idioma futuro sin página
+# propia cae a la versión en español de forma explícita.
+WIKI_PAGINA_PAQUETES = {"es": "paquetes", "en": "paquetes-en"}
 
 HOME = {
     "admin": "/admin",
@@ -215,6 +220,7 @@ NAVEGACION = {
     "admin": [
         ("inicio", "/admin", "nav.inicio"),
         ("cuentas", "/admin/cuentas", "nav.cuentas"),
+        ("paquetes-csv", "/admin/paquetes/csv", "nav.paquetes_csv"),
         ("historial", "/admin/historial", "nav.historial"),
         ("soporte-admin", "/admin/soporte", "nav.soporte_admin"),
     ],
@@ -1621,6 +1627,48 @@ def admin_page(
     )
 
 
+@router.get("/admin/paquetes/csv", response_class=HTMLResponse)
+def admin_paquetes_csv_page(
+    request: Request,
+    user: User = Depends(require_page("admin")),
+):
+    """Importación de paquetes recibidos en un CSV durante una caída (#244)."""
+    cfg = configuracion_ubicacion(user)
+    idioma = i18n.idioma_de_request(request)
+    return templates.TemplateResponse(
+        request,
+        "admin_paquetes_csv.html",
+        {
+            "user": user,
+            "cfg": cfg,
+            "max_bytes": CSV_MAX_BYTES,
+            "max_filas": CSV_MAX_FILAS,
+            "max_mb": CSV_MAX_MB,
+            "wiki_paquetes_slug": WIKI_PAGINA_PAQUETES.get(idioma, "paquetes"),
+            "url_csv_preview": "/api/admin/paquetes/csv/preview",
+            "url_csv_importar": "/api/admin/paquetes/csv/importar",
+            "tabs": nav_de("admin", "paquetes-csv"),
+        },
+    )
+
+
+@router.get("/admin/paquetes/plantilla.csv")
+def descargar_plantilla_paquetes_csv(
+    user: User = Depends(require_page("admin")),
+):
+    """Plantilla CSV descargable desde la pantalla de importación."""
+    return Response(
+        # BOM UTF-8 para que Excel reconozca la codificación al guardar la plantilla.
+        content=("\ufeff" + PLANTILLA_ENCABEZADO + "\n").encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="plantilla_paquetes_contingencia.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
 @router.get("/cuenta", response_class=HTMLResponse)
 def cuenta_page(
     request: Request,
@@ -1971,6 +2019,10 @@ def admin_historial_page(
         return i18n.t("historial.etiqueta_paquete", nombre=nombre, sufijo=sufijo)
 
     def _etiqueta_log(l: EditLog) -> str:
+        if l.entity_type == "csv":
+            return i18n.t(
+                "historial.etiqueta_importacion_csv", referencia=l.entity_uuid or "—"
+            )
         if l.entity_type == "usuario":
             return i18n.t(
                 "historial.etiqueta_cuenta",

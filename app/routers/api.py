@@ -68,6 +68,13 @@ from app.github_issues import (
 )
 from app.integraciones import IntegracionInvalida
 from app.limitador import ip_cliente, ip_socket, registrar_intento, verificar_limite
+from app.paquetes_csv import (
+    CSV_MAX_BYTES as CSV_PAQUETES_MAX_BYTES,
+    CSV_MAX_MB as CSV_PAQUETES_MAX_MB,
+    importar_paquetes_csv,
+    normalizar_guia,
+    previsualizar_paquetes_csv,
+)
 from app.paises import (
     PAIS_DEFECTO,
     PaisInvalido,
@@ -1802,6 +1809,77 @@ async def import_users_csv(
     return {"ok": True, "creados": creados, "errores": errores}
 
 
+async def _leer_csv_paquetes(file: UploadFile) -> tuple[bytes, str]:
+    """Lee como máximo CSV_MAX_BYTES y rechaza el archivo si excede el tope."""
+    nombre = file.filename or "recepciones.csv"
+    content_type = (file.content_type or "").lower()
+    if not nombre.lower().endswith(".csv") and not content_type.startswith("text/csv"):
+        raise HTTPException(400, i18n.t("error.api.paquetes_csv_tipo"))
+    buffer = bytearray()
+    while len(buffer) <= CSV_PAQUETES_MAX_BYTES:
+        restante = CSV_PAQUETES_MAX_BYTES + 1 - len(buffer)
+        trozo = await file.read(min(65536, restante))
+        if not trozo:
+            break
+        buffer.extend(trozo)
+        if len(buffer) > CSV_PAQUETES_MAX_BYTES:
+            raise HTTPException(
+                400,
+                i18n.t("error.api.paquetes_csv_grande", max=CSV_PAQUETES_MAX_MB),
+            )
+    return bytes(buffer), nombre
+
+
+def _ejecutar_csv_paquetes(funcion, admin_id: int, raw: bytes, nombre: str) -> dict:
+    """Abre sesión propia dentro del hilo del threadpool y ejecuta la importación."""
+    with SessionLocal() as db:
+        admin = db.get(User, admin_id)
+        if admin is None or not admin.active:
+            raise HTTPException(401, i18n.t("error.api.no_autenticado"))
+        if admin.role != "admin":
+            raise HTTPException(403, i18n.t("error.no_autorizado"))
+        exigir_conjunto(admin)
+        return funcion(raw, admin, db, nombre)
+
+
+@router.post("/admin/paquetes/csv/preview")
+async def preview_paquetes_csv(
+    request: Request,
+    file: UploadFile = File(...),
+    admin: User = Depends(require_api("admin")),
+):
+    """Valida el CSV de contingencia fila por fila sin crear paquetes."""
+    verificar_limite(request, "paquetes-csv", 30, 600)
+    registrar_intento(request, "paquetes-csv")
+    exigir_conjunto(admin)
+    try:
+        raw, nombre = await _leer_csv_paquetes(file)
+    finally:
+        await file.close()
+    return await run_in_threadpool(
+        _ejecutar_csv_paquetes, previsualizar_paquetes_csv, admin.id, raw, nombre
+    )
+
+
+@router.post("/admin/paquetes/csv/importar")
+async def import_paquetes_csv(
+    request: Request,
+    file: UploadFile = File(...),
+    admin: User = Depends(require_api("admin")),
+):
+    """Importa las filas válidas en `en_porteria`, sin duplicar ni notificar."""
+    verificar_limite(request, "paquetes-csv", 30, 600)
+    registrar_intento(request, "paquetes-csv")
+    exigir_conjunto(admin)
+    try:
+        raw, nombre = await _leer_csv_paquetes(file)
+    finally:
+        await file.close()
+    return await run_in_threadpool(
+        _ejecutar_csv_paquetes, importar_paquetes_csv, admin.id, raw, nombre
+    )
+
+
 @router.post("/users/{user_id}/invitacion")
 async def regenerate_user_invitation(
     user_id: int,
@@ -2167,23 +2245,6 @@ def regenerar_respaldo(
 FOTO_MAX_BYTES = 2_000_000
 FOTO_MAX_PIXELES = 12_000_000
 FOTO_MIMES = ("image/jpeg", "image/png", "image/webp")
-
-GUIA_MAX = 40
-GUIA_RE = re.compile(r"^[A-Z0-9-]+$")
-
-
-def normalizar_guia(valor: str | None) -> str | None:
-    """Número de guía opcional: mayúsculas y sin espacios. Acepta letras, dígitos
-    y guiones; el formato cambia según la transportadora."""
-    guia = (valor or "").strip().upper()
-    if not guia:
-        return None
-    if len(guia) > GUIA_MAX:
-        raise ValueError(i18n.t("error.api.guia_larga", max=GUIA_MAX))
-    if not GUIA_RE.fullmatch(guia):
-        raise ValueError(i18n.t("error.api.guia_formato"))
-    return guia
-
 
 class PackageIn(BaseModel):
     resident_id: int

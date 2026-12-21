@@ -280,6 +280,28 @@ class Visit(Base):
 
 class Package(Base):
     __tablename__ = "packages"
+    __table_args__ = (
+        Index(
+            "uq_packages_conjunto_clave_contingencia",
+            "conjunto_id",
+            "clave_contingencia",
+            unique=True,
+        ),
+        # uq_packages_contingencia_guia_porteria debe espejar la condición
+        # declarada en _agregar_columnas_contingencia_paquetes (app/main.py).
+        Index(
+            "uq_packages_contingencia_guia_porteria",
+            "conjunto_id",
+            "numero_guia",
+            unique=True,
+            sqlite_where=text(
+                "importado_contingencia AND status = 'en_porteria' AND numero_guia IS NOT NULL"
+            ),
+            postgresql_where=text(
+                "importado_contingencia AND status = 'en_porteria' AND numero_guia IS NOT NULL"
+            ),
+        ),
+    )
 
     id = Column(Integer, primary_key=True)
     uuid = Column(String(36), unique=True, nullable=False, index=True)
@@ -328,6 +350,17 @@ class Package(Base):
     resuelta_porteria = Column(Boolean, default=False, nullable=False)
     resuelta_residente = Column(Boolean, default=False, nullable=False)
     resuelta_at = Column(DateTime)
+
+    # Contingencia (#244): el paquete se registró en un CSV durante una caída.
+    # `recibido_por` conserva quién lo recibió en portería en el papel;
+    # `clave_contingencia` es exclusiva de la importación CSV (marca única o
+    # hash determinista) y su índice único es sobre toda la tabla;
+    # `importado_contingencia` excluye los recordatorios.
+    recibido_por = Column(String(120))
+    importado_contingencia = Column(
+        Boolean, default=False, server_default=text("false"), nullable=False
+    )
+    clave_contingencia = Column(String(160))
 
 
 class DocumentEvidencePhoto(Base):
@@ -448,7 +481,7 @@ class EditLog(Base):
 
     id = Column(Integer, primary_key=True)
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
-    entity_type = Column(String(10), nullable=False)  # visita | paquete | usuario | conjunto
+    entity_type = Column(String(10), nullable=False)  # visita | paquete | usuario | conjunto | csv
     # uuid de visita/paquete, username (hasta 50) o id de conjunto: 80 cubre los tres.
     entity_uuid = Column(String(80), nullable=False, index=True)
     editor_id = Column(Integer, ForeignKey("users.id"), nullable=False)

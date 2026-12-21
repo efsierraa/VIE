@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}{{ t('paquetes_csv.titulo_pagina') }}{% endblock %}
+{% block content %}
+<h1>{{ t('paquetes_csv.titulo') }}</h1>
+
+<section class="card" id="paquetes-csv-ayuda">
+  <p>{{ t('paquetes_csv.intro') }}</p>
+  <div class="row">
+    <a class="button" href="/admin/paquetes/plantilla.csv" download>{{ t('paquetes_csv.descargar_plantilla') }}</a>
+  </div>
+  <h2>{{ t('paquetes_csv.pasos_titulo') }}</h2>
+  <ol>
+    <li>{{ t('paquetes_csv.paso_1') }}</li>
+    <li>{{ t('paquetes_csv.paso_2') }}</li>
+    <li>{{ t('paquetes_csv.paso_3') }}</li>
+  </ol>
+  <p class="hint">{{ t('paquetes_csv.reglas_archivo', max_mb=max_mb, max_filas=max_filas) }}</p>
+  <p class="hint">{{ t('paquetes_csv.reglas_idempotencia') }}</p>
+  <p class="hint">{{ t('paquetes_csv.reglas_estado') }}</p>
+  <p class="hint">{{ t('paquetes_csv.reglas_notificaciones') }}</p>
+  <p class="hint">{{ t('paquetes_csv.reglas_edicion') }}</p>
+  <p class="hint">{{ t('paquetes_csv.docs_ayuda') }}
+    <a href="{{ WIKI_URL_BASE }}/{{ wiki_paquetes_slug }}" target="_blank" rel="noopener noreferrer">{{ t('paquetes_csv.wiki_paquetes') }}</a>
+  </p>
+  <details class="card">
+    <summary>{{ t('paquetes_csv.columnas_titulo') }}</summary>
+    <p class="hint">{{ t('paquetes_csv.columnas_intro', torre=cfg.etiqueta_torre, apartamento=cfg.etiqueta_apartamento) }}</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ t('paquetes_csv.ayuda_columna') }}</th>
+            <th>{{ t('paquetes_csv.ayuda_obligatoria') }}</th>
+            <th>{{ t('paquetes_csv.ayuda_reglas') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>fecha_hora</code></td><td>{{ t('paquetes_csv.obligatoria_si') }}</td><td>{{ t('paquetes_csv.regla_fecha_hora') }}</td></tr>
+          <tr><td><code>destinatario</code></td><td>{{ t('paquetes_csv.obligatoria_si') }}</td><td>{{ t('paquetes_csv.regla_destinatario') }}</td></tr>
+          <tr><td><code>usuario</code></td><td>{{ t('paquetes_csv.obligatoria_condicional') }}</td><td>{{ t('paquetes_csv.regla_usuario') }}</td></tr>
+          <tr><td><code>nombres</code></td><td>{{ t('paquetes_csv.obligatoria_condicional') }}</td><td>{{ t('paquetes_csv.regla_nombres') }}</td></tr>
+          <tr><td><code>apellidos</code></td><td>{{ t('paquetes_csv.obligatoria_condicional') }}</td><td>{{ t('paquetes_csv.regla_apellidos') }}</td></tr>
+          <tr><td><code>torre</code></td><td>{% if cfg.usa_torre %}{{ t('paquetes_csv.obligatoria_si') }}{% else %}{{ t('paquetes_csv.obligatoria_no') }}{% endif %}</td><td>{% if cfg.usa_torre %}{{ t('paquetes_csv.regla_torre', torre=cfg.etiqueta_torre) }}{% else %}{{ t('paquetes_csv.regla_torre_sin_torre', torre=cfg.etiqueta_torre) }}{% endif %}</td></tr>
+          <tr><td><code>apartamento</code></td><td>{{ t('paquetes_csv.obligatoria_si') }}</td><td>{{ t('paquetes_csv.regla_apartamento', apartamento=cfg.etiqueta_apartamento) }}</td></tr>
+          <tr><td><code>descripcion</code></td><td>{{ t('paquetes_csv.obligatoria_no') }}</td><td>{{ t('paquetes_csv.regla_descripcion') }}</td></tr>
+          <tr><td><code>guia</code></td><td>{{ t('paquetes_csv.obligatoria_no') }}</td><td>{{ t('paquetes_csv.regla_guia') }}</td></tr>
+          <tr><td><code>recibido_por</code></td><td>{{ t('paquetes_csv.obligatoria_si') }}</td><td>{{ t('paquetes_csv.regla_recibido_por') }}</td></tr>
+          <tr><td><code>estado</code></td><td>{{ t('paquetes_csv.obligatoria_no') }}</td><td>{{ t('paquetes_csv.regla_estado') }}</td></tr>
+          <tr><td><code>celular</code></td><td>{{ t('paquetes_csv.obligatoria_no') }}</td><td>{{ t('paquetes_csv.regla_celular') }}</td></tr>
+          <tr><td><code>marca_unica</code></td><td>{{ t('paquetes_csv.obligatoria_no') }}</td><td>{{ t('paquetes_csv.regla_marca_unica') }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">{{ t('paquetes_csv.regla_destino_tercero') }}</p>
+    <p class="hint">{{ t('paquetes_csv.ejemplo_titulo') }}</p>
+    <pre class="paquetes-csv-ejemplo"><code>{{ t('paquetes_csv.ejemplo') }}</code></pre>
+  </details>
+</section>
+
+<section class="card" id="paquetes-csv-importar">
+  <h2>{{ t('paquetes_csv.subir_titulo') }}</h2>
+  <p class="hint">{{ t('paquetes_csv.subir_ayuda') }}</p>
+  <form id="paquetes-csv-form" class="form" data-preview-url="{{ url_csv_preview }}" data-import-url="{{ url_csv_importar }}" data-max-bytes="{{ max_bytes }}" data-max-mb="{{ max_mb }}">
+    <label>{{ t('paquetes_csv.archivo_label') }}
+      <input type="file" id="paquetes-csv-file" name="file" accept=".csv,text/csv" required>
+    </label>
+    <div class="row">
+      <button type="submit" id="paquetes-csv-previsualizar">{{ t('paquetes_csv.previsualizar') }}</button>
+    </div>
+  </form>
+  <p id="paquetes-csv-estado" class="hint" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+  <p id="paquetes-csv-error" class="alert error" role="alert" hidden></p>
+</section>
+
+<section class="card hidden" id="paquetes-csv-vista" aria-labelledby="paquetes-csv-vista-titulo">
+  <h2 id="paquetes-csv-vista-titulo" tabindex="-1">{{ t('paquetes_csv.vista_titulo') }}</h2>
+  <p id="paquetes-csv-resumen" class="hint" role="status" aria-live="polite"></p>
+  {# data-columna debe coincidir con CLAVES_COLUMNAS_CSV/renderFilasCsv en admin_paquetes_csv.js: linea, estado, paquete, motivo. #}
+  <div class="table-wrap tabla-wrap-cartas">
+    <table id="paquetes-csv-tabla" class="tabla-cartas">
+      <thead>
+        <tr>
+          <th data-columna="linea">{{ t('paquetes_csv.col_linea') }}</th>
+          <th data-columna="estado">{{ t('paquetes_csv.col_estado') }}</th>
+          <th data-columna="paquete">{{ t('comun.paquete') }}</th>
+          <th data-columna="motivo">{{ t('paquetes_csv.col_motivo') }}</th>
+        </tr>
+      </thead>
+      <tbody id="paquetes-csv-filas"></tbody>
+    </table>
+  </div>
+  <div class="row">
+    <button type="button" id="paquetes-csv-confirmar" disabled>{{ t('paquetes_csv.confirmar') }}</button>
+  </div>
+  <p id="paquetes-csv-confirmar-ayuda" class="hint" hidden></p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{# Requiere i18n_base.js y app.js (tSeguro, irAlResultado, leerJson) cargados antes en base.html. #}
+<script src="{{ estatico('/static/js/admin_paquetes_csv.js') }}" defer></script>
+{% endblock %}

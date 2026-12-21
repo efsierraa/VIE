@@ -41,6 +41,17 @@ En `/admin/cuentas` creas y administras las cuentas de tu conjunto: `admin`, `gu
 
 Detalle en [Cuentas](cuentas).
 
+## Paquetes recibidos durante una caída (CSV)
+
+Si la app no estaba disponible, la portería registra los paquetes en una plantilla CSV y administración los importa al volver el servicio:
+
+1. En `/admin/paquetes/csv` descarga la plantilla (**Descargar plantilla CSV**), o usa [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). El enlace también está en la tarjeta **Paquetes recibidos durante una caída (CSV)** de `/admin`.
+2. Al volver el servicio, sube el CSV, pulsa **Revisar CSV** y revisa la vista previa: filas por crear, duplicadas y rechazadas con motivo por línea. No se crea nada hasta **Confirmar importación**.
+3. Los paquetes importados quedan en `en_porteria`, aparecen en el historial y se entregan con el flujo normal. No envían avisos ni recordatorios automáticos.
+4. La importación queda en el **Control de ediciones** con tu usuario, la fecha, los conteos de creadas, duplicadas y rechazadas, y el nombre y hash del archivo; no guarda el contenido de las filas.
+
+Límites: 1 MB, 1000 filas, UTF-8 separado por comas. Volver a subir el mismo archivo no duplica paquetes (marca única, hash de fila o guía de un paquete que sigue en portería; una guía de un paquete entregado o histórico puede reutilizarse). Las filas con estado `entregado`, `devuelto` o `cancelado` se rechazan: la entrega o cancelación se completa en portería con el flujo normal. Guía completa en [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md).
+
 ## Historial y supervisión
 
 - En `/admin/historial` puedes filtrar **Ingresos**, **Paquetes** y **Piscina** por tipo, fecha, estado, texto o torre (cuando el conjunto usa torre), y exportar las filas filtradas a Excel con **Exportar a Excel**. La exportación conserva la torre histórica de cada registro cuando existe.

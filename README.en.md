@@ -27,6 +27,7 @@ The full rationale, goals, and impact are in [pitch.md](pitch.md).
 - [Mobile demo](#mobile-demo)
 - [Free deployment](#free-deployment)
 - [Import users from CSV](#import-users-from-csv)
+- [Import packages from CSV during an outage](#import-packages-from-csv-during-an-outage)
 - [Security](#security)
 - [Tests and CI](#tests-and-ci)
 - [Contributing](#contributing)
@@ -40,7 +41,7 @@ The app covers two main flows — **people** (QR visits and pool) and **packages
 |---|---|
 | **Guard · Entries** | Scan entry and exit, register manual entries, view the day's entries and active visits, and edit your own entries while they remain pending or inside, for 1 hour |
 | **Guard · Packages** | Register packages with photo, scan tracking numbers, and deliver with QR, code, or identity document (types depend on the building country); pending and delivered for the day |
-| **Admin · Home** | Daily metrics, the building's tower/label configuration, and the community's email and WhatsApp switches |
+| **Admin · Home** | Daily metrics, the building's tower/label configuration, the community's email and WhatsApp switches, and access to CSV import for packages received during an outage |
 | **Admin · Accounts** | Create accounts with email/WhatsApp invitations or CSV, resend invitations, assign passwords, and activate or deactivate |
 | **Admin · History** | Filter entries, packages, and pool by type, date, status, text, or tower; export to Excel; assign packages even after delivery; control edits (what changed, who, and when); and reissue the QR for `pendiente` or `dentro` visits and `en_porteria` packages, with WhatsApp delivery and download from a single card |
 | **Pool** | Record entries and exits for adults, children, and guests |
@@ -133,7 +134,7 @@ When a package arrives by courier for a person without an account — most likel
 
 The **recipient's mobile phone** is required to register and edit the package while it remains at the gate; it must be a WhatsApp-enabled mobile phone (the API rejects landlines, numbers without a country code, and invalid formats). Historical packages without a phone number **remain claimable** and the number can be completed when editing.
 
-If the app fails, the guard records by hand or returns to the usual method: call and write it down.
+If the app fails, the guard records each received package on the contingency CSV template and administration imports it when the service returns. See [Import packages from CSV during an outage](#import-packages-from-csv-during-an-outage) and the full guide in [docs/contingencia-paquetes-csv-en.md](docs/contingencia-paquetes-csv-en.md).
 
 ### Pool
 
@@ -447,6 +448,42 @@ Done: sign in at `https://vie-XXXX.onrender.com` with the community code and the
 Render suspends the free service after 15 minutes without traffic and reactivates it on the next visit; the first startup takes around a minute. On startup, the app opens the HTTP port without waiting for migrations: database preparation runs in the background, `/health`, `/i18n`, and `/static` respond immediately, and other routes wait until the schema is ready (or return 503 with `Retry-After` if the wait exceeds 75 seconds). The Postgres connection has a 10-second timeout, each startup attempt is cut off at 60 seconds, and connection errors are retried every 5 seconds up to 12 attempts, so a suspended Neon does not leave startup hanging without opening the port. If attempts are exhausted, routes return 503 immediately and the log records `arranque_db_fallo`.
 
 If the service responds `503` with `x-render-routing: hibernate-wake-error`, Render could not wake the instance (for example, after exhausting the month's 750 free hours or due to a provider failure). Check the logs and service status in Render; this app behavior does not avoid free-plan suspension.
+
+## Import packages from CSV during an outage
+
+If the app is unavailable, the gate records receptions on the CSV template
+[`docs/plantilla-paquetes-contingencia.csv`](docs/plantilla-paquetes-contingencia.csv)
+(downloadable at `/admin/paquetes/csv` with **Download CSV template**). When the service
+returns, administration goes to `/admin/paquetes/csv`, uploads the file, reviews the
+row-by-row preview, and confirms the import. The full guide for the gate and
+administration is in
+[`docs/contingencia-paquetes-csv-en.md`](docs/contingencia-paquetes-csv-en.md) and its
+Spanish version in
+[`docs/contingencia-paquetes-csv.md`](docs/contingencia-paquetes-csv.md).
+
+- **Format:** UTF-8 comma-separated CSV, at most 1 MB and 1000 data rows. The header is
+  `fecha_hora,destinatario,usuario,nombres,apellidos,torre,apartamento,descripcion,guia,recibido_por,estado,celular,marca_unica`.
+  Date and time are written in Bogotá time (`YYYY-MM-DD HH:MM`). If the community does not
+  use towers, `torre` may be empty or omitted; configured tower and apartment labels and
+  alphanumeric values such as `A1`, `PH`, or `101-A` are accepted.
+- **Residents and third parties:** a resident is identified by `usuario` or by an exact
+  match of first names, last names, and location; if missing or ambiguous, the row is
+  rejected. Third parties are created with `tercero=True` and the available data.
+- **Status:** only receptions are imported (`estado` empty or `en_porteria`). Rows with
+  `entregado`, `devuelto`, or `cancelado` are rejected with a clear reason: delivery or
+  cancellation is completed at the gate through the normal flow. Imported packages remain
+  `en_porteria`, appear in history, and are delivered like any other package.
+- **Idempotency:** uploading the same file again does not duplicate packages. Each row is
+  recognized by `marca_unica` or by a deterministic hash of its content, and a tracking
+  number of a package still at the gate also prevents duplication; a tracking number from
+  a delivered, cancelled, or historical package may be reused.
+- **No notices:** packages imported from a contingency do not trigger immediate notices or
+  automatic reminders to the resident.
+- **Audit:** each confirmed import is recorded in the edit log with the user, date, how
+  many rows were created, duplicated, or rejected, and the file reference; row content is
+  not stored.
+- **Permissions:** only the community's `admin` role can preview and import, and data
+  stays isolated by `conjunto_id`.
 
 ## Security
 
