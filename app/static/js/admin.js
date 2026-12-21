@@ -310,7 +310,7 @@ function actualizarZonaEfectiva() {
   else if (personalizada) clave = "admin.config_zona_efectiva_personalizada";
   salida.textContent = typeof window.tSeguro === "function"
     ? window.tSeguro(clave, {zona})
-    : (typeof window.t === "function" ? window.t(clave, {zona}) : clave);
+    : clave;
 }
 const zonaHorariaSelect = document.getElementById("config-zona-horaria");
 if (zonaHorariaSelect) {
@@ -365,7 +365,10 @@ if (configuracionForm) {
           usa_torre: usaTorre,
           etiqueta_torre: etiquetaTorre,
           etiqueta_apartamento: etiquetaApartamento,
-          ...(zonaHorariaSelect ? {zona_horaria: zonaHorariaSelect.value} : {}),
+          ...(() => {
+            const selectZona = document.getElementById("config-zona-horaria");
+            return selectZona ? {zona_horaria: selectZona.value} : {};
+          })(),
         }),
       });
       const j = await leerJson(r);

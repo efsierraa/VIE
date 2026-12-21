@@ -2119,11 +2119,12 @@ def actualizar_configuracion_conjunto(
     conjunto.zona_horaria = zona_horaria_nueva
     _registrar_edicion(db, "conjunto", str(conjunto.id), admin, cambios)
     db.commit()
+    zona_efectiva = zona_horaria_efectiva(conjunto).key
     log.info(
         "configuracion_conjunto_guardada conjunto=%s usa_torre=%s zona_horaria=%s por=%s",
         conjunto.id,
         conjunto.usa_torre,
-        zona_horaria_efectiva(conjunto).key,
+        zona_efectiva,
         admin.username,
     )
     return {
@@ -2132,7 +2133,7 @@ def actualizar_configuracion_conjunto(
         "etiqueta_torre": conjunto.etiqueta_torre,
         "etiqueta_apartamento": conjunto.etiqueta_apartamento,
         "zona_horaria": conjunto.zona_horaria,
-        "zona_horaria_efectiva": zona_horaria_efectiva(conjunto).key,
+        "zona_horaria_efectiva": zona_efectiva,
     }
 
 

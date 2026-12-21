@@ -1622,10 +1622,7 @@ def admin_page(
     canales = integraciones.estado_admin(db)
     conjunto = user.conjunto
     zona_opciones = opciones_zona_horaria(conjunto.pais if conjunto is not None else None)
-    try:
-        zona_efectiva = zona_horaria_efectiva(conjunto).key
-    except (ZoneInfoNotFoundError, PaisInvalido, KeyError, ValueError):
-        zona_efectiva = zona_horaria_efectiva(None).key
+    zona_efectiva = zona_horaria_efectiva(conjunto).key
     perfil_zona_pais = perfil_seguro(conjunto.pais if conjunto is not None else None)
     try:
         zona_pais = zona_horaria_de(perfil_zona_pais).key

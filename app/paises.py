@@ -1010,12 +1010,7 @@ def validar_zona_horaria(
     zonas = ZONAS_POR_PAIS.get(codigo, ())
     if texto not in zonas:
         actual_str = actual.strip() if isinstance(actual, str) else ""
-        es_de_otro_pais = any(
-            texto in otras
-            for otro, otras in ZONAS_POR_PAIS.items()
-            if otro != codigo
-        )
-        conservado = bool(actual_str) and texto == actual_str and not es_de_otro_pais
+        conservado = bool(actual_str) and texto == actual_str
         if not conservado:
             raise ZonaHorariaInvalida(
                 _texto_i18n(
