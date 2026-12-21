@@ -108,7 +108,12 @@ class PerfilPais:
 
     @property
     def etiqueta(self) -> str:
-        """Texto visible del selector: país e indicativo."""
+        """Texto visible del selector: país e indicativo.
+
+        Es solo texto de presentación: el nombre del país distingue las
+        opciones aunque compartan prefijo (`Estados Unidos (+1)` y
+        `Canadá (+1)`); el identificador que se envía es `codigo`.
+        """
         return f"{self.nombre} (+{self.prefijo})"
 
     def tipo(self, codigo: str) -> TipoDocumento:
@@ -960,7 +965,10 @@ def perfil_traducido_seguro(codigo: str | PerfilPais | None = None) -> PerfilPai
 
 
 def opciones_pais() -> list[dict[str, str]]:
-    """Opciones del selector de país servidas al cliente."""
+    """Opciones del selector de país servidas al cliente.
+
+    `codigo` es el identificador que se envía; `etiqueta` es el texto visible.
+    """
     return [
         {
             "codigo": perfil.codigo,
