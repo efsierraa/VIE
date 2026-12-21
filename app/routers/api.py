@@ -4476,8 +4476,6 @@ def actualizar_asistente(
                 mensaje = i18n.tr(
                     request, "asistente.config_api_key_no_guardada"
                 )
-        elif requiere_cifrado and not integraciones.cifrado_configurado():
-            mensaje = i18n.tr(request, "asistente.config_falta_clave_cifrado")
         elif "limite_diario" in campos:
             mensaje = i18n.tr(
                 request,
@@ -4518,11 +4516,12 @@ def actualizar_asistente(
             i18n.tr(request, "asistente.config_almacenamiento_no_disponible"),
             estado=_estado_asistente_seguro(db),
         )
-    log.info(
-        "asistente_config_actualizada por=%s campos=%s",
-        admin.username,
-        ",".join(sorted(campos_registrados)),
-    )
+    if campos_registrados:
+        log.info(
+            "asistente_config_actualizada por=%s campos=%s",
+            admin.username,
+            ",".join(sorted(campos_registrados)),
+        )
     return {"ok": True, "asistente": asistente_soporte.estado_publico(db)}
 
 

@@ -174,6 +174,14 @@
 {% else %}
 {% set api_key_placeholder = t('plataforma.asistente_api_key_placeholder') %}
 {% endif %}
+{% set api_key_deshabilitado = (not cifrado_ok) or (asistente.habilitado is none) %}
+{% if asistente.habilitado is none %}
+{% set api_key_titulo = t('plataforma.asistente_estado_no_disponible') %}
+{% elif not cifrado_ok %}
+{% set api_key_titulo = t('plataforma.asistente_api_key_placeholder_sin_cifrado') %}
+{% else %}
+{% set api_key_titulo = "" %}
+{% endif %}
 <details class="card" id="asistente-config">
   <summary>
     <span class="integracion-linea">
@@ -225,7 +233,7 @@
     </label>
     <p id="asistente-limite-ayuda" class="hint">{{ t('plataforma.asistente_limite_ayuda', maximo=max_limite) }}</p>
     <label>{{ t('plataforma.asistente_api_key_label') }}
-      <input name="api_key" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" data-modificado="0" maxlength="{{ MAX_API_KEY_ASISTENTE }}" placeholder="{{ api_key_placeholder }}" aria-describedby="asistente-api-key-ayuda"{% if not cifrado_ok or asistente.habilitado is none %} disabled title="{{ t('plataforma.asistente_estado_no_disponible') if asistente.habilitado is none else t('plataforma.asistente_api_key_placeholder_sin_cifrado') }}"{% endif %}>
+      <input name="api_key" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" data-modificado="0" maxlength="{{ MAX_API_KEY_ASISTENTE }}" placeholder="{{ api_key_placeholder }}" aria-describedby="asistente-api-key-ayuda"{% if api_key_deshabilitado %} disabled title="{{ api_key_titulo }}"{% endif %}>
     </label>
     <p id="asistente-api-key-ayuda" class="hint">{{ t('plataforma.asistente_api_key_ayuda')|html_catalogo }}</p>
     {% if asistente.api_key_entorno | default(false) %}

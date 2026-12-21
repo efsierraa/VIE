@@ -983,9 +983,11 @@ def _clave_guardada(reg: AsistenteConfig | None) -> str:
         )
         return ""
     if not isinstance(datos, dict):
+        log.warning("asistente_api_key_formato_invalido")
         return ""
     valor = datos.get("api_key")
     if not isinstance(valor, str):
+        log.warning("asistente_api_key_formato_invalido")
         return ""
     return valor.strip()
 

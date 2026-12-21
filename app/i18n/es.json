@@ -1212,6 +1212,7 @@
   "js.plataforma.prueba_incompleta": "No se pudo completar la prueba de conexión.",
   "js.plataforma.confirmar_eliminar_api_key": "Se eliminará la clave guardada del asistente. Si VIE_AGENTE_API_KEY está definida, se usará esa variable. ¿Continuar?",
   "js.plataforma.confirmar_eliminar_api_key_cambios": "Se eliminará la clave guardada del asistente y se descartarán los cambios sin guardar de esta tarjeta. Si VIE_AGENTE_API_KEY está definida, se usará esa variable. ¿Continuar?",
+  "js.plataforma.confirmar_api_key": "El campo de la clave tiene texto que no se confirmó como edición (por ejemplo, autocompletado). Escríbela o pégala de nuevo para guardarla; si solo ibas a cambiar el interruptor o el límite, borra ese texto.",
   "js.soporte.estado_pendiente": "Pendiente",
   "js.soporte.estado_enviado": "Enviado",
   "js.soporte.estado_error": "Error",

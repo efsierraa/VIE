@@ -1212,6 +1212,7 @@
   "js.plataforma.prueba_incompleta": "Could not complete the connection test.",
   "js.plataforma.confirmar_eliminar_api_key": "The saved assistant key will be removed. If VIE_AGENTE_API_KEY is set, that variable will be used. Continue?",
   "js.plataforma.confirmar_eliminar_api_key_cambios": "The saved assistant key will be removed and unsaved changes in this card will be discarded. If VIE_AGENTE_API_KEY is set, that variable will be used. Continue?",
+  "js.plataforma.confirmar_api_key": "The key field contains text that was not confirmed as an edit (for example, autofill). Type or paste the key again to save it; if you were only changing the switch or the limit, clear that text first.",
   "js.soporte.estado_pendiente": "Pending",
   "js.soporte.estado_enviado": "Sent",
   "js.soporte.estado_error": "Error",

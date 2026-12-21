@@ -208,7 +208,11 @@ function marcarApiKeyModificada(evento) {
   const campo = evento.target instanceof HTMLInputElement ? evento.target : null;
   if (!campo || campo.name !== "api_key") return;
   if (evento.type === "beforeinput") {
-    if (evento.inputType && !evento.inputType.startsWith("history")) {
+    if (
+      evento.inputType &&
+      !evento.inputType.startsWith("history") &&
+      evento.inputType !== "insertReplacementText"
+    ) {
       campo.dataset.modificado = "1";
     }
     return;
@@ -349,11 +353,12 @@ document.addEventListener("submit", async evento => {
         limite_diario: limiteCrudo === "" ? 0 : Number(limiteCrudo),
       };
       const campoApi = form.querySelector("input[name=api_key]");
-      // El valor no vacío cuenta aunque el gestor de contraseñas no marque la
-      // bandera; el campo se limpia solo cuando el guardado tiene éxito.
-      const apiKey = campoApi && (campoApi.dataset.modificado === "1" || campoApi.value.trim() !== "")
-        ? campoApi.value.trim()
-        : "";
+      const valorApi = campoApi ? campoApi.value.trim() : "";
+      if (campoApi && valorApi && campoApi.dataset.modificado !== "1") {
+        alert(window.tSeguro("js.plataforma.confirmar_api_key"));
+        return;
+      }
+      const apiKey = campoApi && campoApi.dataset.modificado === "1" ? valorApi : "";
       if (apiKey) cuerpo.api_key = apiKey;
       const respuesta = await guardar("/api/plataforma/asistente", "PATCH", cuerpo, "#asistente-config");
       if (respuesta && campoApi) {
@@ -452,12 +457,7 @@ document.addEventListener("click", async evento => {
       const cambiosPendientes =
         interruptor.checked !== interruptor.defaultChecked ||
         campoLimite.value !== campoLimite.defaultValue ||
-        Boolean(
-          campoApi && (
-            campoApi.dataset.modificado === "1" ||
-            campoApi.value.trim() !== campoApi.defaultValue.trim()
-          )
-        );
+        Boolean(campoApi && campoApi.dataset.modificado === "1");
       const claveConfirmacion = cambiosPendientes
         ? "js.plataforma.confirmar_eliminar_api_key_cambios"
         : "js.plataforma.confirmar_eliminar_api_key";

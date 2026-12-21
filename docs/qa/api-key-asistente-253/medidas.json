@@ -9,7 +9,8 @@
   },
   "escenario": "superadministrador qa_jefe; clave API guardada desde el formulario con VIE_CREDENTIALS_KEY definida; VIE_AGENTE_API_KEY vacía. El campo vuelve vacío tras la recarga; el chip Configurado confirma la clave persistida y secreto_en_html comprueba que no se filtra.",
   "notas": [
-    "Los tamaños de 1100 px bajan de 44 px por los estilos de punteros finos: los objetivos táctiles de 44 px aplican a viewport táctil (mismo patrón observado en docs/qa/campos-configuracion-245/medidas.json)."
+    "Los tamaños de 1100 px bajan de 44 px por los estilos de punteros finos: los objetivos táctiles de 44 px aplican a viewport táctil (mismo patrón observado en docs/qa/campos-configuracion-245/medidas.json).",
+    "boton_eliminar usa button.small (enlace subrayado) y mide 18.2 px de alto en escritorio; en móvil la regla táctil lo lleva a 44 px, igual que el resto de botones."
   ],
   "anchos": [390, 610, 1100],
   "comun": {
