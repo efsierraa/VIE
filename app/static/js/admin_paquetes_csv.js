@@ -58,6 +58,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   let confirmarHabilitado = false;
   let generacionCsv = 0;
   let controladorCsv = null;
+  let archivoPrevisualizado = null;
 
   function texto(clave, parametros) {
     if (typeof window.tSeguro === "function") return window.tSeguro(clave, parametros);
@@ -110,6 +111,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     vistaCsv.classList.add("hidden");
     if (filasCsv) filasCsv.replaceChildren();
     if (resumenCsv) resumenCsv.textContent = "";
+    archivoPrevisualizado = null;
     confirmarHabilitado = false;
     btnConfirm.disabled = true;
     btnConfirm.hidden = true;
@@ -249,6 +251,16 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     return archivo;
   }
 
+  function coincideArchivoPrevisualizado(archivo) {
+    return Boolean(
+      archivo
+      && archivoPrevisualizado
+      && archivo.name === archivoPrevisualizado.name
+      && archivo.size === archivoPrevisualizado.size
+      && archivo.lastModified === archivoPrevisualizado.lastModified
+    );
+  }
+
   function normalizarUrlCsv(url) {
     if (!url) {
       mostrarErrorCsv(texto("js.paquetes_csv.config_invalida"));
@@ -268,7 +280,9 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   }
 
   function mensajeErrorCsv(r, j, claveBase) {
-    if (j && typeof j.detail === "string" && j.detail.trim()) return j.detail.trim();
+    if (j && typeof j.detail === "string" && j.detail.trim()) {
+      return j.detail.trim().replace(/\s+/g, " ").slice(0, 300);
+    }
     if (r && r.ok) return texto("js.paquetes_csv.error_respuesta_invalida");
     const base = texto(claveBase);
     return r ? texto("js.paquetes_csv.error_http", {mensaje: base, status: r.status}) : base;
@@ -336,11 +350,12 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
         return;
       }
       const d = datosDeRespuesta(j);
-      if (!d) {
+      if (!d || !Array.isArray(j.filas)) {
         limpiarVistaCsv();
         mostrarErrorCsv(texto("js.paquetes_csv.error_respuesta"));
         return;
       }
+      archivoPrevisualizado = archivo;
       renderFilasCsv(j.filas);
       if (resumenCsv) {
         resumenCsv.textContent = texto("js.paquetes_csv.resumen_preview", {
@@ -395,6 +410,11 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       limpiarVistaCsv();
       return;
     }
+    if (!coincideArchivoPrevisualizado(archivo)) {
+      mostrarErrorCsv(texto("js.paquetes_csv.archivo_cambio"));
+      limpiarVistaCsv();
+      return;
+    }
     enviando = true;
     inputCsv.disabled = true;
     const generacion = generacionCsv;
@@ -416,7 +436,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
         return;
       }
       const d = datosDeRespuesta(j);
-      if (!d) {
+      if (!d || !Array.isArray(j.filas)) {
         limpiarVistaCsv();
         mostrarErrorCsv(texto("js.paquetes_csv.error_respuesta"));
         return;

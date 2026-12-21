@@ -743,7 +743,9 @@ def _agregar_columnas_contingencia_paquetes() -> None:
     """Columnas e índice de la importación CSV de contingencia (#244).
 
     Idempotente: en una base existente agrega solo lo que falta y reafirma el
-    índice único por conjunto y clave de fila. En SQLite y PostgreSQL los
+    índice único por conjunto y clave de fila. Cada columna se confirma en su
+    propia transacción; si una falla, las anteriores quedan aplicadas y el
+    siguiente arranque continúa desde la que falta. En SQLite y PostgreSQL los
     índices únicos permiten varios NULL (paquetes registrados en línea).
     Tolera que otro worker haya agregado una columna o creado el índice entre
     la inspección y la sentencia; un índice que falla por duplicados responde
@@ -800,9 +802,9 @@ def _agregar_columnas_contingencia_paquetes() -> None:
             )
 
     def clave_legible(valor) -> str:
-        # La clave puede venir de marca_unica (texto libre del CSV): se redacta
-        # con el mismo filtro de credenciales y se recorta antes del log.
-        texto = _sin_credenciales(str(valor))
+        # La clave puede venir de marca_unica (texto libre del CSV): se recorta
+        # antes del regex de credenciales para no recorrer textos enormes.
+        texto = _sin_credenciales(str(valor)[:200])
         texto = "".join(c if c.isprintable() else "?" for c in texto)[:60]
         return texto
 
@@ -832,15 +834,36 @@ def _agregar_columnas_contingencia_paquetes() -> None:
         if actual is None:
             return False
         columnas_actuales = list(actual.get("column_names") or [])
-        if not actual.get("unique") or columnas_actuales != list(columnas):
+        definicion_cruda = definicion_indice(nombre)
+        if not actual.get("unique") or len(columnas_actuales) != len(columnas) or set(
+            columnas_actuales
+        ) != set(columnas):
+            _vie_log.error(
+                "contingencia_paquetes_indice_invalido indice=%s definicion=%s",
+                nombre,
+                definicion_cruda,
+            )
             raise RuntimeError(
                 f"El índice {nombre} existe pero no es único sobre "
-                f"({', '.join(columnas)}); corrígelo y vuelve a arrancar."
+                f"({', '.join(columnas)}); definición actual: {definicion_cruda}; "
+                "corrígelo y vuelve a arrancar."
+            )
+        definicion_compacta = "".join(definicion_cruda.lower().split())
+        columnas_en_orden = "(" + ",".join(c.lower() for c in columnas) + ")"
+        if columnas_en_orden not in definicion_compacta:
+            _vie_log.error(
+                "contingencia_paquetes_indice_orden indice=%s definicion=%s",
+                nombre,
+                definicion_cruda,
+            )
+            raise RuntimeError(
+                f"El índice {nombre} existe pero sus columnas no están en el orden "
+                f"({', '.join(columnas)}); definición actual: {definicion_cruda}; "
+                "corrígelo y vuelve a arrancar."
             )
         if fragmentos or prohibidos:
             definicion = " ".join(
-                definicion_indice(nombre)
-                .lower()
+                definicion_cruda.lower()
                 .replace("::text", " ")
                 .replace('"', " ")
                 .replace("(", " ")
