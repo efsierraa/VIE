@@ -9,7 +9,7 @@ import threading
 import time
 import traceback
 import uuid
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager, contextmanager, suppress
 from urllib.parse import unquote, urlparse
 
 from fastapi import FastAPI, Form, HTTPException, Request
@@ -470,6 +470,147 @@ def _agregar_configuracion_ubicacion() -> None:
                 columna,
                 error,
             )
+
+
+@contextmanager
+def _transaccion_migracion_formato():
+    """Transacción de la migración con lock de escritura inicial en SQLite."""
+    if engine.dialect.name == "sqlite":
+        conn = None
+        try:
+            conn = engine.connect()
+            if conn.in_transaction():
+                conn.rollback()
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+            yield conn
+            conn.commit()
+        except Exception:
+            if conn is not None:
+                conn.rollback()
+            raise
+        finally:
+            if conn is not None:
+                conn.close()
+        return
+    with engine.begin() as conn:
+        yield conn
+
+
+def _agregar_formato_codigo_conjunto() -> None:
+    """Agrega `conjuntos.formato_codigo` y conserva la elección de administración (#248).
+
+    La fuente de verdad es el conjunto. Si la columna falta, hereda el valor del
+    administrador válido con mayor `id` de cada conjunto, prefiriendo
+    administradores activos sobre inactivos; sin administrador válido queda
+    `barras`. La migración solo corre cuando la columna falta: si ya existe no
+    vuelve a copiar `users.formato_codigo`, porque administración pudo cambiarla
+    después. Se ejecuta después de `_migrar_multiconjunto` (que rellena
+    `users.conjunto_id` en bases previas a multi-conjunto). En PostgreSQL un
+    advisory lock serializa el arranque de workers concurrentes; en SQLite la
+    transacción abre con `BEGIN IMMEDIATE`, de modo que el segundo arranque
+    espera el lock de escritura y, al entrar, ve la columna ya creada y no
+    reaplica la herencia. Un bloqueo o fallo de conexión no se tolera como
+    columna existente: se relanza como error de arranque.
+    """
+    try:
+        existentes = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
+    except SQLAlchemyError as error:
+        if _error_de_conexion(error):
+            raise
+        _vie_log.exception("formato_codigo_conjunto_inspeccion_fallo original=%s", error)
+        raise RuntimeError(
+            "No se pudo inspeccionar conjuntos para agregar formato_codigo"
+        ) from error
+    if "formato_codigo" in existentes:
+        return
+    try:
+        with _transaccion_migracion_formato() as conn:
+            if engine.dialect.name == "postgresql":
+                # Serializa arranques concurrentes: el segundo worker espera y
+                # luego ve la columna ya creada sin reaplicar la herencia.
+                conn.exec_driver_sql("SELECT pg_advisory_xact_lock(741248, 1)")
+            if "formato_codigo" in {c["name"] for c in inspect(conn).get_columns("conjuntos")}:
+                return
+            herencia: list[tuple[int, str]] = []
+            tablas = set(inspect(conn).get_table_names())
+            if "users" in tablas:
+                columnas_users = {c["name"] for c in inspect(conn).get_columns("users")}
+                if {"conjunto_id", "role", "formato_codigo"} <= columnas_users:
+                    # `orden` solo puede ser una de estas cadenas literales;
+                    # no se interpola entrada externa en el SQL.
+                    if "active" in columnas_users:
+                        activo = (
+                            "u.active"
+                            if engine.dialect.name == "postgresql"
+                            else "COALESCE(u.active, 0) <> 0"
+                        )
+                        orden = f"CASE WHEN {activo} THEN 0 ELSE 1 END, u.id DESC"
+                    else:
+                        orden = "u.id DESC"
+                    filas = conn.execute(
+                        text(
+                            "SELECT c.id, ("
+                            "SELECT u.formato_codigo FROM users u "
+                            "WHERE u.conjunto_id = c.id "
+                            "AND LOWER(TRIM(COALESCE(u.role, ''))) = 'admin' "
+                            "AND LOWER(TRIM(COALESCE(u.formato_codigo, ''))) IN ('qr', 'barras') "
+                            f"ORDER BY {orden} LIMIT 1"
+                            ") FROM conjuntos c"
+                        )
+                    ).all()
+                    # El SELECT elige la elección vigente (qr o barras) y se
+                    # escribe explícitamente, sin depender del DEFAULT.
+                    herencia = [
+                        (int(conjunto_id), str(formato_heredado).strip().lower())
+                        for conjunto_id, formato_heredado in filas
+                        if str(formato_heredado or "").strip().lower() in ("qr", "barras")
+                    ]
+                else:
+                    _vie_log.warning(
+                        "formato_codigo_herencia_omitida: users no tiene la columna legada; "
+                        "los conjuntos quedan en barras"
+                    )
+            else:
+                _vie_log.warning(
+                    "formato_codigo_herencia_omitida: no existe la tabla users; "
+                    "los conjuntos quedan en barras"
+                )
+            agregar = (
+                "ADD COLUMN IF NOT EXISTS"
+                if engine.dialect.name == "postgresql"
+                else "ADD COLUMN"
+            )
+            conn.exec_driver_sql(
+                f"ALTER TABLE conjuntos {agregar} formato_codigo "
+                "VARCHAR(10) DEFAULT 'barras' NOT NULL"
+            )
+            if herencia:
+                conn.execute(
+                    text(
+                        "UPDATE conjuntos SET formato_codigo = :formato WHERE id = :conjunto_id"
+                    ),
+                    [
+                        {"formato": formato, "conjunto_id": conjunto_id}
+                        for conjunto_id, formato in herencia
+                    ],
+                )
+    except SQLAlchemyError as error:
+        if _error_de_conexion(error):
+            raise
+        if _error_columna_existente(error, "formato_codigo"):
+            try:
+                presente = "formato_codigo" in {
+                    c["name"] for c in inspect(engine).get_columns("conjuntos")
+                }
+            except SQLAlchemyError:
+                presente = False
+            if presente:
+                _vie_log.warning("formato_codigo_conjunto_columna_ya_existente error=%s", error)
+                return
+        _vie_log.exception("formato_codigo_conjunto_migracion_fallo original=%s", error)
+        raise RuntimeError(
+            "No se pudo agregar la columna formato_codigo a conjuntos"
+        ) from error
 
 
 def _agregar_api_key_asistente() -> None:
@@ -1080,47 +1221,6 @@ def _ensure_schema():
     if "email" not in usr_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN email VARCHAR(120)")
-    if "formato_codigo" not in usr_cols:
-        with engine.begin() as conn:
-            conn.exec_driver_sql("ALTER TABLE users ADD COLUMN formato_codigo VARCHAR(10) DEFAULT 'barras' NOT NULL")
-    # Solo administración elige formato; el resto siempre usa código de barras.
-    # Normaliza solo si quedan filas que lo necesiten para no escribir en cada arranque.
-    filtro_formato = "formato_codigo IS NULL OR formato_codigo NOT IN ('qr', 'barras')"
-    if "role" in usr_cols:
-        filtro_formato += (
-            " OR (LOWER(TRIM(COALESCE(role, ''))) <> 'admin' "
-            "AND COALESCE(formato_codigo, '') <> 'barras')"
-        )
-    with engine.begin() as conn:
-        if conn.exec_driver_sql(f"SELECT 1 FROM users WHERE {filtro_formato} LIMIT 1").first() is not None:
-            conn.exec_driver_sql(
-                f"UPDATE users SET formato_codigo = 'barras' WHERE {filtro_formato}"
-            )
-    # SQLite no permite cambiar el DEFAULT de una columna existente sin
-    # reconstruir la tabla; las cuentas nuevas reciben 'barras' por el
-    # default del modelo y la normalización anterior cubre las filas actuales.
-    if engine.dialect.name == "postgresql":
-        consulta_default = (
-            "SELECT column_default FROM information_schema.columns "
-            "WHERE table_schema = current_schema() AND table_name = 'users' "
-            "AND column_name = 'formato_codigo'"
-        )
-        for intento in range(2):
-            try:
-                with engine.begin() as conn:
-                    default_actual = conn.exec_driver_sql(consulta_default).scalar()
-                    texto_default = str(default_actual or "")
-                    if "'" in texto_default:
-                        default_limpio = texto_default.split("'", 1)[1].split("'", 1)[0].strip().lower()
-                    else:
-                        default_limpio = texto_default.strip().lower()
-                    if default_limpio != "barras":
-                        conn.exec_driver_sql("ALTER TABLE users ALTER COLUMN formato_codigo SET DEFAULT 'barras'")
-                break
-            except OperationalError:
-                # Otro worker pudo cambiar el default entre la lectura y el ALTER.
-                if intento == 1:
-                    raise
     # 2FA TOTP (SOC2 CC6.1)
     if "totp_secret" not in usr_cols:
         with engine.begin() as conn:
@@ -1236,6 +1336,9 @@ def _ensure_schema():
                     raise
     _agregar_columnas_contingencia_paquetes()  # #244: CSV de contingencia
     _migrar_multiconjunto()
+    # #248: formato efectivo por conjunto, después de rellenar users.conjunto_id
+    # en bases anteriores a multi-conjunto.
+    _agregar_formato_codigo_conjunto()
 
 
 def preparar_esquema() -> None:

@@ -13,8 +13,8 @@ La tarjeta **Escanear código** de `/guarda/paquetes` tiene un selector de desti
 cada destino y comparte con los visores de QR la **Configuración de cámara** (la elección
 de cámara y la restauración experimental con IA). Todos los visores aceptan QR y códigos
 de barras. El formato con el que se generan los pases de visita y los reclamos de paquete
-lo elige la administración del conjunto en **Mi perfil**; el resto de los roles usa
-siempre código de barras, el formato por defecto. Ver
+lo elige la administración del conjunto en **Mi perfil** y aplica a todos los roles del
+conjunto; el formato por defecto es código de barras. Ver
 [codigos-generados.md](codigos-generados.md).
 
 ## Lector USB

@@ -40,19 +40,19 @@ El residente crea la visita en `/residente` con estos requisitos:
 - Identificación opcional: tipo de documento y número. En la nueva visita del residente el número puede quedar como referencia manual (`manual`) sin pedir código ni foto. Ver [Documentos de identidad](documentos-de-identidad).
 - Vigencia: 1, 2, 4, 8, 12 o 24 horas; visitas extendidas de 2, 7, 15 o 30 días para familia de visita o remodelaciones.
 
-El pase se comparte por WhatsApp con imagen y texto, e incluye un **código corto de 6 caracteres** y un QR o código de barras según el formato configurado. El pase se puede re-mostrar mientras la visita esté `pendiente` (vigente) o `dentro`; una visita `pendiente` vencida responde «QR expirado».
+El pase se comparte por WhatsApp con imagen y texto, e incluye un **código corto de 6 caracteres** y un QR o código de barras según el formato del conjunto. El pase se puede re-mostrar mientras la visita esté `pendiente` (vigente) o `dentro`; una visita `pendiente` vencida responde «Pase expirado».
 
 ### Formato del código
 
-- El **código de barras** Code128 es el predeterminado y se genera para todos los roles. Lleva `CODIGO-TIMESTAMP` y es una alternativa válida para digitar o escanear.
-- Solo la **administración del conjunto** puede elegir **QR** en **Mi perfil** (`/cuenta`). El QR lleva un token firmado con HMAC. El formato elegido aplica a los pases que administración genera, reemite, comparte o descarga.
-- Los visores de portería aceptan siempre ambos formatos: QR con la cámara y código de barras con lector USB o cámara.
+- El **código de barras** Code128 es el predeterminado. Lleva `CODIGO-TIMESTAMP` y es una alternativa válida para digitar o escanear.
+- Solo la **administración del conjunto** puede elegir entre **código de barras** y **QR** en **Mi perfil** (`/cuenta`). El QR lleva un token firmado con HMAC. El formato se guarda en el conjunto y aplica a todos los pases que se crean, reemiten, comparten o descargan, sin importar el rol.
+- Los visores de portería aceptan siempre ambos formatos sin importar la configuración actual: QR con la cámara y código de barras con lector USB o cámara.
 
 ## Registrar entrada y salida
 
 En `/guarda` el guarda elige el modo **Entrada** o **Salida** y usa el lector USB (predeterminado), la cámara o el código corto digitado.
 
-- **Pendiente + entrada:** pasa a `dentro` y guarda la hora y el guarda de entrada. Si el pase ya venció responde «QR expirado». Si se intenta salida antes de entrar: «El visitante aún no ha ingresado».
+- **Pendiente + entrada:** pasa a `dentro` y guarda la hora y el guarda de entrada. Si el pase ya venció responde «Pase expirado». Si se intenta salida antes de entrar: «El visitante aún no ha ingresado».
 - **Dentro + salida:** pasa a `finalizada`, guarda la hora y el guarda de salida y muestra la duración. Si se intenta una nueva entrada: «El visitante ya ingresó; usa el modo salida».
 - **Finalizada o cancelada:** se rechaza el escaneo («Visita ya finalizada» o «Visita cancelada»).
 - **Lector USB:** lee pases de visita y reclamos de paquete; reconoce código corto, código de barras con marca de tiempo y el token QR. Si la cámara está abierta, se detiene al recibir la lectura.
