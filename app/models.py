@@ -1,6 +1,6 @@
 import re
 
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, func, text
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import relationship
 
 from app import i18n
@@ -563,6 +563,12 @@ class AsistenteConfig(Base):
     `limite_diario` es el máximo global de solicitudes al modelo por día UTC;
     0 significa sin límite. `api_key_cifrada` guarda la clave del proveedor con
     Fernet (`VIE_CREDENTIALS_KEY`), igual que SMTP y Twilio; nunca se expone.
+
+    Presupuesto y límites (#265): `presupuesto_mensual_tokens` y
+    `presupuesto_mensual_usd` valen 0 cuando no hay tope; los precios por
+    modelo viven en `asistente_precio`. `delay_umbral_solicitudes` y
+    `delay_segundos` aplican el umbral suave sin bloquear el worker. El token
+    de exportación se guarda solo como hash SHA-256 (`export_token_hash`).
     """
 
     __tablename__ = "asistente_config"
@@ -571,6 +577,16 @@ class AsistenteConfig(Base):
     habilitado = Column(Boolean, default=True, nullable=False)
     limite_diario = Column(Integer, default=0, nullable=False)
     api_key_cifrada = Column(Text)
+    presupuesto_mensual_tokens = Column(Integer, default=0, nullable=False)
+    presupuesto_mensual_usd = Column(Numeric(12, 6), default=0, nullable=False)
+    allowance_dinamica = Column(Boolean, default=False, nullable=False)
+    margen_dinamico_pct = Column(Integer, default=0, nullable=False)
+    delay_umbral_solicitudes = Column(Integer, default=0, nullable=False)
+    delay_segundos = Column(Integer, default=0, nullable=False)
+    presupuesto_duro = Column(Boolean, default=False, nullable=False)
+    export_token_hash = Column(String(64))
+    export_token_creado_at = Column(DateTime)
+    export_token_ultimo_uso_at = Column(DateTime)
     actualizado_por = Column(String(50))
     actualizado_at = Column(
         DateTime,
@@ -592,6 +608,96 @@ class AsistenteUsoDiario(Base):
 
     fecha = Column(String(10), primary_key=True)
     solicitudes = Column(Integer, default=0, nullable=False)
+
+
+class AsistentePrecio(Base):
+    """Precio configurable por modelo, en USD por millón de tokens (#265).
+
+    Un modelo sin fila aquí tiene costo 0 y nunca se inventa un precio.
+    """
+
+    __tablename__ = "asistente_precio"
+
+    modelo = Column(String(120), primary_key=True)
+    entrada_usd_millon = Column(Numeric(12, 6), default=0, nullable=False)
+    salida_usd_millon = Column(Numeric(12, 6), default=0, nullable=False)
+    actualizado_por = Column(String(50))
+    actualizado_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class AsistenteUsuarioPolitica(Base):
+    """Override de límites por usuario (#265).
+
+    `allowance_diaria` NULL significa sin override (se usa la dinámica o el
+    cupo global); 0 bloquea al usuario. `penalizacion_hasta` en UTC activa un
+    429 con `Retry-After` mientras esté vigente. La clave lógica es `username`,
+    la misma que usa el endpoint `/usuarios/{username}` y los eventos.
+    """
+
+    __tablename__ = "asistente_usuario_politica"
+
+    id = Column(Integer, primary_key=True)
+    username = Column(String(50), unique=True, nullable=False, index=True)
+    user_id = Column(Integer)
+    allowance_diaria = Column(Integer)
+    delay_segundos = Column(Integer, default=0, nullable=False)
+    penalizacion_hasta = Column(DateTime)
+    actualizado_por = Column(String(50))
+    actualizado_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class AsistenteUsoEvento(Base):
+    """Evento auditable por solicitud al asistente (#265).
+
+    Guarda snapshots de identidad, modelo, tokens, costo y estado; nunca el
+    texto de la pregunta, la respuesta, las fotos ni otro dato privado.
+    """
+
+    __tablename__ = "asistente_uso_evento"
+    __table_args__ = (
+        Index("ix_asistente_uso_evento_fecha_rol", "fecha_utc", "rol"),
+        Index("ix_asistente_uso_evento_fecha_username", "fecha_utc", "username"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False, index=True)
+    fecha_utc = Column(String(10), nullable=False, index=True)
+    username = Column(String(50), nullable=False, index=True)
+    user_id = Column(Integer)
+    rol = Column(String(20), nullable=False, default="")
+    conjunto_id = Column(Integer)
+    conjunto = Column(String(120))
+    modelo = Column(String(120))
+    tokens_entrada = Column(Integer, default=0, nullable=False)
+    tokens_salida = Column(Integer, default=0, nullable=False)
+    tokens_total = Column(Integer, default=0, nullable=False)
+    costo_usd = Column(Numeric(12, 6), default=0, nullable=False)
+    estado = Column(String(20), default="ok", nullable=False)  # ok | rechazada | demorada | error
+    latencia_ms = Column(Integer, default=0, nullable=False)
+    demorada = Column(Boolean, default=False, nullable=False)
+    allowance_efectiva = Column(Integer)
+    retry_after = Column(Integer)
+    motivo = Column(String(40), default="", nullable=False)
+
+
+class AsistenteAuditoria(Base):
+    """Control de cambios de plataforma del asistente (#265).
+
+    `edit_logs` exige `conjunto_id` y el superadministrador no pertenece a un
+    conjunto; por eso los cambios de presupuesto, precios, políticas y token
+    de exportación se guardan aquí con actor y fecha, además del log
+    estructurado. Nunca guarda secretos ni hashes de token.
+    """
+
+    __tablename__ = "asistente_auditoria"
+
+    id = Column(Integer, primary_key=True)
+    created_at = Column(DateTime, default=utcnow, nullable=False, index=True)
+    actor = Column(String(50), nullable=False)
+    actor_id = Column(Integer)
+    accion = Column(String(60), nullable=False)
+    entidad = Column(String(120), nullable=False)
+    detalle = Column(Text, nullable=False, default="")
 
 
 class IntegrationSetting(Base):

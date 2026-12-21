@@ -29,6 +29,8 @@ La lógica vive en `app/asistente_soporte.py`. Los endpoints están en `app/rout
 | `POST /api/asistente/pregunta` | Cualquier cuenta con sesión | Body `{"pregunta": "...", "fotos": [{"data_url": "data:image/...;base64,...", "nombre": "..."}]}`; `fotos` es opcional (máximo 3). Responde `texto`, `referencias`, `sin_cobertura`, `fotos` (metadatos `nombre`, `mime`, `enviada_al_modelo` sin `data_url`) y, si no hay visión, `aviso_fotos`; aplica cupo y validación de referencias. |
 | `PATCH /api/plataforma/asistente` | Solo `ROLE_SUPERADMIN` | Body con `habilitado: bool`, `limite_diario: int|str|None` y/o `api_key: str|null`. `api_key` guarda o reemplaza la clave cifrada; `""` o espacios conservan la guardada; `null` la elimina. Valida los campos y guarda la configuración. |
 
+Los endpoints de presupuesto, usuarios, resumen y exportación de #265 se describen en [Presupuesto, costos y límites por usuario](#presupuesto-costos-y-límites-por-usuario-265).
+
 Errores estructurados de `POST /api/asistente/pregunta` (siempre con `ok: false`, `detail`, `mensaje`, `motivo`, `soporte: "/soporte"` y el `estado` actualizado):
 
 | HTTP | `motivo` | Cuándo |
@@ -36,8 +38,10 @@ Errores estructurados de `POST /api/asistente/pregunta` (siempre con `ok: false`
 | 400 | `pregunta_invalida` | Pregunta vacía o de más de 500 caracteres. |
 | 400 | `foto_invalida` | Más de 3 fotos, una foto de más de 2 MB (6 MB en total), data URL mal formada, tipo no permitido o contenido que Pillow no reconoce. No consume cupo ni llama al modelo. |
 | 429 | `demasiados_intentos` | Más de 20 solicitudes por IP en 60 s; no procesa ni llama al modelo. |
-| 429 | `cupo_agotado` | El contador UTC del día alcanzó el límite global. No se llama al modelo. |
-| 502 | `modelo_error` | El proveedor respondió con error o JSON inválido; el cupo reservado se devuelve. |
+| 429 | `cupo_agotado` | El contador UTC del día alcanzó el límite global. No se llama al modelo. Incluye `Retry-After` hasta la medianoche UTC. |
+| 429 | `demora`, `penalizacion`, `umbral` | Límite suave por usuario o umbral diario (#265): responde `Retry-After`, `retry_after`, `demorada: true` y registra un evento `demorada` sin llamar al modelo ni gastar cupo. |
+| 429 | `allowance_agotada`, `presupuesto_agotado` | Allowance diaria del usuario o presupuesto mensual duro agotado (#265): responde `Retry-After`, `retry_after`, `demorada: false` y registra un evento `rechazada` sin llamar al modelo ni gastar cupo. |
+| 502 | `modelo_error` | El proveedor respondió con error o JSON inválido; el cupo reservado se devuelve y se registra un evento `error`. |
 | 503 | `desactivado` | El superadministrador apagó el asistente. |
 | 503 | `sin_api_key` | No hay clave API guardada en el panel ni `VIE_AGENTE_API_KEY` en el entorno. |
 | 503 | `fuente_no_disponible` | No se pudo leer la wiki y no hay copia en caché. |
@@ -113,6 +117,70 @@ La clave nunca se devuelve en respuestas, no se registra en logs y no se incluye
 - Las preguntas que no encuentran páginas en la wiki no llaman al modelo y no consumen cupo. Si el modelo sí se invoca y devuelve JSON válido sin referencias (`sin_cobertura: true`), esa invocación consume cupo aunque el servidor descarte sus slugs. Los fallos de la llamada al modelo (red, HTTP, timeout o JSON inválido) y cualquier excepción posterior a la reserva liberan el lugar en un bloque `finally` sin enmascarar el error original; `liberar_solicitud` hace un decremento atómico con hasta dos intentos y registra `asistente_cupo_liberacion_perdida` si ambos fallan. El limitador por IP (20/60 s) registra las preguntas válidas que atraviesan el endpoint, aunque luego fallen por cupo, wiki o modelo, para evitar abuso; los 400 de validación previos no consumen ese presupuesto.
 - El cupo se reinicia al cambiar la fecha UTC; no se reinicia al reabrir el diálogo, cerrar sesión ni reiniciar la app, porque el contador es persistente.
 - Los cambios de configuración los hace solo `ROLE_SUPERADMIN` desde `PATCH /api/plataforma/asistente` y el panel `/plataforma → Asistente de soporte`. Quedan en el log estructurado (`asistente_config_actualizada`) con autor y valores anterior/nuevo. No se usa `edit_logs` porque la tabla exige `conjunto_id` y el superadministrador no pertenece a un conjunto.
+
+## Presupuesto, costos y límites por usuario (#265)
+
+El issue #265 agrega telemetría por solicitud, presupuesto mensual, precios por modelo, límites individuales y una API de exportación. La lógica pura y las consultas viven en `app/asistente_presupuesto.py`; `app/asistente_soporte.py` registra los eventos y aplica los límites antes de reservar cupo o llamar al modelo.
+
+### Modelo de datos
+
+- `asistente_uso_evento`: una fila por solicitud que llega al modelo o por rechazo, demora o error. Guarda `created_at`, `fecha_utc`, `username`, `rol`, `conjunto_id`, `conjunto` (snapshot), `user_id` (snapshot opcional), `modelo`, `tokens_entrada`, `tokens_salida`, `tokens_total`, `costo_usd` (`NUMERIC(12,6)`), `estado` (`ok`, `rechazada`, `demorada`, `error`), `latencia_ms`, `demorada`, `allowance_efectiva`, `retry_after` y `motivo`. Nunca guarda la pregunta, la respuesta, las fotos ni otros datos privados.
+- `asistente_precio`: precio por modelo en USD por millón de tokens (`modelo` como clave primaria, `entrada_usd_millon`, `salida_usd_millon`). Un modelo sin fila cuesta `0.000000`.
+- `asistente_usuario_politica`: clave `username` única (la misma del endpoint y de los eventos); `allowance_diaria` nullable (`NULL` = sin override, `0` bloquea), `delay_segundos`, `penalizacion_hasta` en UTC, `actualizado_por` y `actualizado_at`.
+- `asistente_auditoria`: cambios de plataforma con `actor`, `actor_id`, `accion`, `entidad`, `detalle` JSON y `created_at`. No usa `edit_logs` porque esa tabla exige `conjunto_id` y el superadministrador no pertenece a un conjunto; se suma al log estructurado (`asistente_presupuesto_actualizado`, `asistente_usuario_politica_actualizada`, `asistente_export_token_generado`, `asistente_export_token_revocado`). Nunca guarda el token ni su hash.
+- `asistente_config` suma `presupuesto_mensual_tokens` (0 = sin tope), `presupuesto_mensual_usd` (`NUMERIC(12,6)`, 0 = sin tope), `allowance_dinamica`, `margen_dinamico_pct` (0–100), `delay_umbral_solicitudes`, `delay_segundos`, `presupuesto_duro`, `export_token_hash` (SHA-256), `export_token_creado_at` y `export_token_ultimo_uso_at`. `_agregar_presupuesto_asistente()` agrega las columnas de forma idempotente en SQLite y PostgreSQL; las tablas nuevas las crea `Base.metadata.create_all`. Los valores por defecto neutros preservan `limite_diario=0` y el comportamiento sin presupuesto configurado.
+
+### Captura de tokens y costo
+
+- En `llamar_modelo()` se lee `usage` de la respuesta del proveedor con los nombres OpenAI (`prompt_tokens`, `completion_tokens`, `total_tokens`) o los alias `input_tokens`/`output_tokens`; si falta `total_tokens` se usa la suma de entrada y salida. Un campo ausente, negativo o no entero queda en `0`; no se estiman tokens a partir del texto.
+- Costo: `(tokens_entrada × entrada_usd_millon + tokens_salida × salida_usd_millon) / 1.000.000`, redondeado a 6 decimales (`ROUND_HALF_UP`). Si el modelo no tiene precio o el proveedor no devuelve `usage`, el costo es `0.000000`.
+- Cada llamada registra `ok` o `error` (con `motivo` `modelo_error` o `error_interno` y los tokens/costo obtenidos si el proveedor ya respondió). Los rechazos por cupo, presupuesto, allowance o umbral y las demoras por penalización, delay o umbral registran un evento con `tokens=0` y `costo=0`; la latencia se mide en milisegundos. Las preguntas sin cobertura no llaman al modelo y no generan evento.
+
+### Presupuesto mensual, proyección y allowance dinámica
+
+- El mes es UTC y abarca desde `YYYY-MM-01` hasta el inicio del mes siguiente. `tokens_mes` y `costo_usd_mes` suman todos los eventos del mes; `solicitudes_mes` cuenta solo los `ok` (denominador de promedios).
+- Proyección lineal al cierre: `valor_mes × días_del_mes / día_utc_actual`, con redondeo a entero para tokens y a 6 decimales para USD.
+- El presupuesto está agotado cuando `presupuesto_mensual_tokens > 0` y `tokens_mes >= tope`, o `presupuesto_mensual_usd > 0` y `costo_usd_mes >= tope`. Con `presupuesto_duro=true` la solicitud responde 429 `presupuesto_agotado` con `Retry-After` hasta el inicio del próximo mes UTC; con `presupuesto_duro=false` se registra la advertencia `asistente_presupuesto_suave_excedido` y se aplica la allowance dinámica (si está activa), sin bloquear por sí solo.
+- Allowance dinámica (solo si `allowance_dinamica=true`): para cada tope configurado con uso promedio positivo se calcula `promedio = uso_mes / solicitudes_mes`, `solicitudes_restantes = max(tope - uso_mes, 0) / promedio`, `factor_proyeccion = min(1, tope / proyeccion_mes)` (1 si la proyección no supera el tope) y `cupo_diario = solicitudes_restantes × factor_proyeccion / días_restantes_mes / demanda_activa`, donde `días_restantes_mes = días_del_mes - día_actual + 1` y `demanda_activa` es el número de `username` distintos con al menos un evento hoy UTC (mínimo 1). Se toma el mínimo entre los topes candidatos, se aplica `(100 - margen_dinamico_pct) / 100` y se trunca hacia abajo. Sin tope configurado, sin `ok` en el mes o con promedio `0` devuelve `null` (sin límite derivado; no se inventan solicitudes).
+- La allowance efectiva es `min(override, dinámica)` cuando ambos existen; si solo hay uno, ese; si ninguno, `null` (sin límite por usuario). Un override `0` bloquea y nunca puede ser superado por la dinámica.
+
+### Orden de aplicación de límites y 429
+
+Antes de reservar cupo diario o consultar la wiki se evalúan, en este orden: (1) `penalizacion_hasta` vigente → 429 `penalizacion`; (2) `delay_segundos` del usuario mayor que 0 → 429 `demora`; (3) presupuesto duro agotado → 429 `presupuesto_agotado`; (4) `delay_umbral_solicitudes > 0` y el usuario alcanzó ese número de llamadas hoy UTC (`ok` y `error`) → 429 `umbral`; (5) `allowance_efectiva` no nula y solicitudes `ok` de hoy mayores o iguales a la allowance → 429 `allowance_agotada`. Todos responden `Retry-After` y un cuerpo con `ok: false`, `motivo`, `retry_after`, `demorada`, `allowance_efectiva`, `detail`/`mensaje`, `soporte` y `estado`, sin dormir al worker ni llamar al modelo. Para `umbral`, el `Retry-After` es `delay_segundos` global si es mayor que 0 o los segundos hasta la próxima medianoche UTC; para `penalizacion`/`demora` es el tiempo restante de la penalización o el delay del usuario; para `allowance_agotada` y `presupuesto_agotado` son los segundos hasta la medianoche o el inicio del próximo mes UTC. El cupo diario global (`limite_diario`) se mantiene igual que antes y también responde `Retry-After` hasta la medianoche UTC. Los eventos `demorada` son los motivos `penalizacion`, `demora` y `umbral`; los `rechazada` son `cupo_agotado`, `presupuesto_agotado` y `allowance_agotada`.
+
+### Endpoints de superadministración
+
+Todos usan sesión `ROLE_SUPERADMIN` (`require_api(ROLE_SUPERADMIN)`) salvo la exportación con bearer, devuelven errores `{ok: false, motivo, detail, mensaje}` y aceptan `desde`/`hasta` en `YYYY-MM-DD` (por defecto últimos 30 días UTC; máximo 366 días; `desde <= hasta`).
+
+| Endpoint | Uso |
+|---|---|
+| `GET /api/plataforma/asistente/resumen?desde&hasta` | `periodo`, `presupuesto`, `totales`, `serie_diaria` (rellena días sin eventos con ceros), `por_rol` y `top_usuarios` (10 mayores por tokens). El bloque `presupuesto` siempre refleja el mes UTC en curso: `mensual_tokens`, `mensual_costo_usd`, `tokens_mes`, `costo_usd_mes`, `restante_tokens`, `restante_costo_usd`, `proyeccion_tokens`, `proyeccion_costo_usd`, `allowance_dinamica`, `margen_dinamico_pct`, `presupuesto_duro`, además de `delay_umbral_solicitudes`, `delay_segundos` y `precios`. |
+| `GET /api/plataforma/asistente/usuarios?desde&hasta&buscar&pagina=1&por_pagina=25` | Lista paginada (`por_pagina` máximo 100) con `username`, `nombre`, `rol`, `conjunto`, `solicitudes`, `tokens_total`, `costo_usd`, `allowance_diaria`, `allowance_efectiva`, `delay_segundos`, `penalizacion_hasta`, `demoradas` y `rechazadas`. `buscar` filtra sin tildes ni mayúsculas por usuario, nombre, rol y conjunto. Incluye cuentas sin eventos y usuarios con eventos aunque la cuenta ya no exista. |
+| `PATCH /api/plataforma/asistente/presupuesto` | Acepta un subconjunto de `presupuesto_mensual_tokens` (entero 0..1.000.000.000), `presupuesto_mensual_usd` (0..1.000.000, 6 decimales), `precios` (lista que reemplaza la tabla completa: `modelo`, `entrada_usd_millon`, `salida_usd_millon`; máximo 100.000 USD por millón), `allowance_dinamica`, `margen_dinamico_pct` (0..100), `delay_umbral_solicitudes` (0..1.000.000), `delay_segundos` (0..3600) y `presupuesto_duro`. Normaliza strings numéricos, valida rangos y audita; devuelve `{ok, presupuesto}`. |
+| `PATCH /api/plataforma/asistente/usuarios/{username}` | Acepta solo los campos presentes de `allowance_diaria` (entero 0..1.000.000 o `null`), `delay_segundos` (0..3600) y `penalizacion_hasta` (ISO 8601 UTC o `null`, máximo 366 días a futuro). Audita y devuelve `{ok, usuario}` con la fila actualizada. Usuario inexistente → 404. |
+| `GET /api/plataforma/asistente/export-token/estado` | `{ok, activo, creado_at, ultimo_uso_at}`; nunca devuelve token ni hash. |
+| `POST /api/plataforma/asistente/export-token` | Genera un token aleatorio (`secrets.token_urlsafe(32)`), guarda solo su SHA-256 y lo devuelve una vez en `token`; audita. |
+| `DELETE /api/plataforma/asistente/export-token` | Revoca el token vigente (hash y fechas a `null`); audita. |
+| `GET /api/plataforma/asistente/exportar` | Sesión superadmin **o** `Authorization: Bearer <token>` de solo lectura (sin CSRF, límite de 60 solicitudes por IP cada 60 s). Filtros `desde`, `hasta`, `formato=json|csv`, `username`, `rol`, `conjunto_id`, `pagina`, `por_pagina` (1..1000, por defecto 100). Orden estable por `created_at` e `id`; `total` cuenta todas las filas filtradas. No incluye contenido de preguntas. |
+
+Ejemplo de exportación con token de solo lectura:
+
+```bash
+TOKEN="<token-generado-una-vez>"
+curl -sS -H "Authorization: Bearer $TOKEN" \
+  "https://<host>/api/plataforma/asistente/exportar?desde=2026-04-01&hasta=2026-04-30&formato=json&por_pagina=100"
+curl -sS -H "Authorization: Bearer $TOKEN" \
+  -o asistente-uso.csv \
+  "https://<host>/api/plataforma/asistente/exportar?desde=2026-04-01&hasta=2026-04-30&formato=csv"
+```
+
+El JSON devuelve `ok`, `generado_at`, `periodo`, `total`, `pagina`, `por_pagina` y `filas` con `fecha_utc`, `hora_utc`, `username`, `rol`, `conjunto_id`, `conjunto`, `modelo`, `tokens_entrada`, `tokens_salida`, `tokens_total`, `costo_usd`, `estado`, `latencia_ms`, `demorada` y `allowance_efectiva`; los importes son strings con 6 decimales. El CSV usa esa misma cabecera, `Content-Disposition: attachment`, y neutraliza fórmulas peligrosas anteponiendo `'` a las celdas que empiezan con `=`, `+`, `-`, `@`, tabulador o salto de línea. Rotación: generar un token nuevo reemplaza el hash anterior y deja inválido el viejo; `DELETE` revoca sin necesidad de rotar. El token es de solo lectura y no sirve para los endpoints de sesión.
+
+### Retención y auditoría
+
+- `asistente_uso_evento` y `asistente_auditoria` no tienen purga automática: conservan el histórico de uso y los cambios de plataforma. El crecimiento es una fila por solicitud, rechazo, demora o error y una por cambio administrativo; no contienen el texto de preguntas, respuestas ni fotos. Para aplicar una retención distinta, borra filas por `fecha_utc` (eventos) o `created_at` (auditoría).
+- Los cambios de presupuesto, precios, políticas y token quedan en `asistente_auditoria` (actor, actor_id, acción, entidad, detalle JSON y fecha) y en el log estructurado; nunca incluyen la clave API, el token de exportación ni su hash.
+- No hay variables de entorno nuevas para #265: el presupuesto, los precios, las políticas y el token viven en la base y se gestionan desde la API de superadministración. `VIE_AGENTE_MODELO` sigue definiendo el nombre del modelo cuyos precios se aplican.
 
 ## Interfaz
 
