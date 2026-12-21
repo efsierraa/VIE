@@ -49,7 +49,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, InvalidRequestError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app import i18n
@@ -672,6 +672,16 @@ def _estado_duplicado_existente(
     return None
 
 
+def _descartar_pendiente(db: Session, pkg: Package) -> None:
+    """Expulsa de la sesión un paquete fallido si sigue adjunto."""
+    try:
+        if pkg in db:
+            db.expunge(pkg)
+    except InvalidRequestError:
+        # Ya no está adjunto (por ejemplo, rollback en cascada del savepoint).
+        pass
+
+
 def _insertar_paquete(
     db: Session,
     api_mod,
@@ -725,8 +735,7 @@ def _insertar_paquete(
             # externa sigue usable para consultar duplicados. Se expulsa el
             # objeto pendiente por si el rollback del savepoint lo dejó en la
             # sesión antes de reintentar con un paquete nuevo.
-            if pkg in db:
-                db.expunge(pkg)
+            _descartar_pendiente(db, pkg)
             original = getattr(error, "orig", error)
             log.warning(
                 "paquetes_csv_insert_integridad linea=%s tipo=%s codigo=%s restriccion=%s",
@@ -747,8 +756,7 @@ def _insertar_paquete(
         except SQLAlchemyError:
             # Error no recuperable de base (conexión, restricción ajena): se
             # expulsa el objeto pendiente y el lote completo se revierte arriba.
-            if pkg in db:
-                db.expunge(pkg)
+            _descartar_pendiente(db, pkg)
             raise
     # Otra importación pudo insertar la fila mientras se reintentaba el código.
     duplicado = _estado_duplicado_existente(db, cid, datos)

@@ -364,7 +364,6 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     bloquearCsv(btnPreview, true);
     bloquearCsv(btnConfirm, true);
     establecerEstadoCsv(texto("js.paquetes_csv.importando"));
-    let exito = false;
     try {
       const r = await enviarArchivoCsv(urlImportarNormalizada, archivo);
       const j = await leerJsonCsv(r);
@@ -394,7 +393,6 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
         });
       }
       if (tituloVistaCsv) tituloVistaCsv.textContent = texto("paquetes_csv.resultado_titulo");
-      exito = true;
       btnConfirm.hidden = true;
       btnConfirm.disabled = true;
       if (ayudaConfirmar) {
@@ -413,15 +411,11 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       establecerEstadoCsv("");
       if (columnasCompletas) bloquearCsv(btnPreview, false);
       btnConfirm.removeAttribute("aria-busy");
-      if (generacion !== generacionCsv || exito || !confirmarHabilitado) {
-        btnConfirm.hidden = true;
-        btnConfirm.disabled = true;
-      } else {
-        // La vista previa sigue vigente: un fallo transitorio permite
-        // reintentar la importación sin volver a revisar el archivo.
-        btnConfirm.hidden = false;
-        btnConfirm.disabled = false;
-      }
+      // Cualquier intento de importación termina ocultando el confirmar:
+      // éxito, error de servidor o fallo de red. Tras un error se revisa de
+      // nuevo el archivo antes de reintentar.
+      btnConfirm.hidden = true;
+      btnConfirm.disabled = true;
     }
   });
 
