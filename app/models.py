@@ -282,6 +282,8 @@ class Package(Base):
             "clave_contingencia",
             unique=True,
         ),
+        # uq_packages_contingencia_guia_porteria debe espejar la condición
+        # declarada en _agregar_columnas_contingencia_paquetes (app/main.py).
         Index(
             "uq_packages_contingencia_guia_porteria",
             "conjunto_id",

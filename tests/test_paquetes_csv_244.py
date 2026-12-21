@@ -951,7 +951,8 @@ def test_migracion_columnas_e_indice_idempotente(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'vie-paquetes-csv.db'}")
     with engine.begin() as conn:
         conn.exec_driver_sql(
-            "CREATE TABLE packages (id INTEGER PRIMARY KEY, conjunto_id INTEGER, status VARCHAR(20))"
+            "CREATE TABLE packages (id INTEGER PRIMARY KEY, conjunto_id INTEGER, "
+            "status VARCHAR(20), numero_guia VARCHAR(40))"
         )
         conn.exec_driver_sql(
             "INSERT INTO packages (conjunto_id, status) VALUES (1, 'en_porteria')"

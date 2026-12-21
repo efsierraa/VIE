@@ -758,7 +758,6 @@ def _agregar_columnas_contingencia_paquetes() -> None:
     falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
     agregar = "ADD COLUMN IF NOT EXISTS" if engine.dialect.name == "postgresql" else "ADD COLUMN"
     sentencias = {
-        "numero_guia": f"ALTER TABLE packages {agregar} numero_guia VARCHAR(40)",
         "recibido_por": f"ALTER TABLE packages {agregar} recibido_por VARCHAR(120)",
         "importado_contingencia": (
             f"ALTER TABLE packages {agregar} importado_contingencia BOOLEAN DEFAULT {falso} NOT NULL"
@@ -766,7 +765,6 @@ def _agregar_columnas_contingencia_paquetes() -> None:
         "clave_contingencia": f"ALTER TABLE packages {agregar} clave_contingencia VARCHAR(160)",
     }
     for columna in (
-        "numero_guia",
         "recibido_por",
         "importado_contingencia",
         "clave_contingencia",
@@ -835,17 +833,20 @@ def _agregar_columnas_contingencia_paquetes() -> None:
             return False
         columnas_actuales = list(actual.get("column_names") or [])
         definicion_cruda = definicion_indice(nombre)
+        definicion_legible = "".join(
+            c if c.isprintable() else "?" for c in _sin_credenciales(definicion_cruda[:200])
+        )[:200]
         if not actual.get("unique") or len(columnas_actuales) != len(columnas) or set(
             columnas_actuales
         ) != set(columnas):
             _vie_log.error(
                 "contingencia_paquetes_indice_invalido indice=%s definicion=%s",
                 nombre,
-                definicion_cruda,
+                definicion_legible,
             )
             raise RuntimeError(
                 f"El índice {nombre} existe pero no es único sobre "
-                f"({', '.join(columnas)}); definición actual: {definicion_cruda}; "
+                f"({', '.join(columnas)}); definición actual: {definicion_legible}; "
                 "corrígelo y vuelve a arrancar."
             )
         definicion_compacta = "".join(definicion_cruda.lower().split())
@@ -854,11 +855,11 @@ def _agregar_columnas_contingencia_paquetes() -> None:
             _vie_log.error(
                 "contingencia_paquetes_indice_orden indice=%s definicion=%s",
                 nombre,
-                definicion_cruda,
+                definicion_legible,
             )
             raise RuntimeError(
                 f"El índice {nombre} existe pero sus columnas no están en el orden "
-                f"({', '.join(columnas)}); definición actual: {definicion_cruda}; "
+                f"({', '.join(columnas)}); definición actual: {definicion_legible}; "
                 "corrígelo y vuelve a arrancar."
             )
         if fragmentos or prohibidos:
@@ -1066,7 +1067,8 @@ def _ensure_schema():
     if "numero_guia" not in pkg_cols:
         with engine.begin() as conn:
             conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN numero_guia VARCHAR(40)")
-            conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_packages_numero_guia ON packages (numero_guia)")
+        # El índice ix_packages_numero_guia se asegura en
+        # _agregar_columnas_contingencia_paquetes para tener un solo sitio.
     usr_cols = {c["name"] for c in insp.get_columns("users")}
     if "revoked_at" not in {c["name"] for c in insp.get_columns("invitations")}:
         # La tabla nació en esta versión; una base intermedia puede no tenerla.

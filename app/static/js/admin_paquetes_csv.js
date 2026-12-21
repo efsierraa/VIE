@@ -387,7 +387,14 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       vistaCsv.classList.remove("hidden");
       irAlResultadoCsv(vistaCsv);
     } catch (error) {
-      if (error && error.name === "AbortError") return;
+      if (error && error.name === "AbortError") {
+        if (generacion === generacionCsv) {
+          limpiarVistaCsv();
+          confirmarHabilitado = false;
+          limpiarControlesCsv();
+        }
+        return;
+      }
       if (generacion !== generacionCsv) return;
       limpiarVistaCsv();
       inputCsv.value = "";
@@ -472,7 +479,14 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       }
       irAlResultadoCsv(vistaCsv);
     } catch (error) {
-      if (error && error.name === "AbortError") return;
+      if (error && error.name === "AbortError") {
+        if (generacion === generacionCsv) {
+          limpiarVistaCsv();
+          confirmarHabilitado = false;
+          limpiarControlesCsv();
+        }
+        return;
+      }
       if (generacion !== generacionCsv) return;
       limpiarVistaCsv();
       mostrarErrorCsv(
