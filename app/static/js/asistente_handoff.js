@@ -29,7 +29,7 @@
     if (typeof traducido === "string" && traducido && traducido !== clave) return traducido;
     if (idioma === "pt") return "Português (Brasil)";
     if (idioma === "en") return "English";
-    return "Español";
+    return "Español (Latinoamérica)";
   }
 
   function recortarTitulo(valor, maximo) {

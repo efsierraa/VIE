@@ -1795,8 +1795,7 @@ def cambiar_idioma(request: Request, idioma: str = Form(...), siguiente: str = F
         if not origen_partes.netloc or origen_partes.netloc != host_actual:
             raise HTTPException(403, i18n.t("error.origen_no_permitido"))
     # Valores constantes para que la cookie no dependa de texto del formulario.
-    idioma_normalizado = i18n.normalizar_idioma(idioma)
-    elegido = idioma_normalizado if idioma_normalizado in i18n.IDIOMAS else i18n.IDIOMA_POR_DEFECTO
+    elegido = i18n.normalizar_idioma(idioma)
     ruta = siguiente.replace("\\", "")
     partes = urlparse(ruta)
     ruta_decodificada = unquote(partes.path)

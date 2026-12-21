@@ -270,6 +270,7 @@ def test_celular_brasil_nacional_internacional_e_invalido():
     assert celular_para_whatsapp("55 11 3456 7890", "BR") is None
     assert celular_para_whatsapp("551134567890", "BR") is None
     assert celular_para_whatsapp("55 11 81234 5678", "BR") is None
+    assert celular_para_whatsapp("551191234567899", "BR") == "551191234567899"
     assert celular_para_whatsapp("123456789012", "BR") == "123456789012"
     assert celular_para_whatsapp("123456789012345", "BR") == "123456789012345"
     with pytest.raises(ContactoInvalido):
