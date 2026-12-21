@@ -75,6 +75,10 @@
     }
     let i = 0;
     let buffer = "";
+    let sinBacktick = false;
+    let sinDoble = false;
+    let sinSimple = false;
+    let sinCorchete = false;
     const vaciar = () => {
       if (!buffer) return;
       anexarTexto(destino, buffer);
@@ -83,51 +87,68 @@
     while (i < texto.length) {
       const caracter = texto[i];
       if (caracter === "`") {
-        const fin = texto.indexOf("`", i + 1);
-        if (fin > i + 1) {
-          vaciar();
-          const codigo = document.createElement("code");
-          codigo.textContent = texto.slice(i + 1, fin);
-          destino.appendChild(codigo);
-          i = fin + 1;
-          continue;
+        if (!sinBacktick) {
+          const fin = texto.indexOf("`", i + 1);
+          if (fin > i + 1) {
+            vaciar();
+            const codigo = document.createElement("code");
+            codigo.textContent = texto.slice(i + 1, fin);
+            destino.appendChild(codigo);
+            i = fin + 1;
+            continue;
+          }
+          if (fin === -1) sinBacktick = true;
         }
-        buffer += texto.slice(i);
-        break;
+        buffer += caracter;
+        i += 1;
+        continue;
       }
       if (caracter === "*" && texto[i + 1] === "*") {
-        const fin = texto.indexOf("**", i + 2);
-        if (fin > i + 2) {
-          vaciar();
-          const fuerte = document.createElement("strong");
-          analizarInline(texto.slice(i + 2, fin), fuerte, base, profundidad + 1);
-          destino.appendChild(fuerte);
-          i = fin + 2;
-          continue;
+        if (!sinDoble) {
+          const fin = texto.indexOf("**", i + 2);
+          if (fin > i + 2) {
+            vaciar();
+            const fuerte = document.createElement("strong");
+            analizarInline(texto.slice(i + 2, fin), fuerte, base, profundidad + 1);
+            destino.appendChild(fuerte);
+            i = fin + 2;
+            continue;
+          }
+          if (fin === -1) sinDoble = true;
         }
-        buffer += texto.slice(i);
-        break;
+        buffer += caracter;
+        i += 1;
+        continue;
       }
       if (caracter === "*") {
-        const fin = texto.indexOf("*", i + 1);
-        if (fin > i + 1 && texto[i + 1] !== "*" && texto[fin + 1] !== "*") {
-          vaciar();
-          const enfasis = document.createElement("em");
-          analizarInline(texto.slice(i + 1, fin), enfasis, base, profundidad + 1);
-          destino.appendChild(enfasis);
-          i = fin + 1;
-          continue;
+        if (!sinSimple) {
+          const fin = texto.indexOf("*", i + 1);
+          if (fin > i + 1 && texto[i + 1] !== "*" && texto[fin + 1] !== "*") {
+            vaciar();
+            const enfasis = document.createElement("em");
+            analizarInline(texto.slice(i + 1, fin), enfasis, base, profundidad + 1);
+            destino.appendChild(enfasis);
+            i = fin + 1;
+            continue;
+          }
+          if (fin === -1) sinSimple = true;
         }
-        if (fin === -1) {
-          buffer += texto.slice(i);
-          break;
-        }
+        buffer += caracter;
+        i += 1;
+        continue;
       }
       if (caracter === "[") {
+        if (sinCorchete) {
+          buffer += caracter;
+          i += 1;
+          continue;
+        }
         const cierreEtiqueta = texto.indexOf("]", i + 1);
         if (cierreEtiqueta === -1) {
-          buffer += texto.slice(i);
-          break;
+          sinCorchete = true;
+          buffer += caracter;
+          i += 1;
+          continue;
         }
         if (cierreEtiqueta > i + 1 && texto[cierreEtiqueta + 1] === "(") {
           let nivelParentesis = 0;
