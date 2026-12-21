@@ -224,8 +224,14 @@ function configurarAsistente(dialogo) {
     const locale = typeof window.localeDeIdioma === "function"
       ? window.localeDeIdioma()
       : "es-CO";
-    const decimal = locale === "en-US" ? "." : ",";
-    return mb.toFixed(1).replace(".", decimal);
+    try {
+      return new Intl.NumberFormat(locale, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }).format(mb);
+    } catch {
+      return mb.toFixed(1).replace(".", ",");
+    }
   }
 
   function actualizarAyudaFotos() {

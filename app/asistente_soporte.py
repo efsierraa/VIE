@@ -1702,7 +1702,7 @@ def responder_pregunta(
     preferidas = paginas_para_idioma(paginas, idioma_actual)
     resultados = recuperar(pregunta, preferidas)
     if not resultados and len(preferidas) < len(paginas):
-        otras = [p for p in paginas if idioma_de_pagina(p) != idioma_actual]
+        otras = [p for p in paginas if p not in preferidas]
         resultados = recuperar(pregunta, otras)
     vision = modelo_soporta_vision()
     fotos_actuales = fotos or []

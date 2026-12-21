@@ -173,10 +173,12 @@ def formatear_entero(valor: int | str | None, idioma: str | None = None) -> str:
     Acepta un entero o una cadena numérica; `None` o un valor no convertible se
     formatean como 0 para no romper plantillas.
     """
+    if valor is None or (isinstance(valor, str) and not valor.strip()):
+        return ""
     try:
         numero = int(valor)
     except (TypeError, ValueError):
-        numero = 0
+        return ""
     codigo = normalizar_idioma(idioma) if idioma is not None else idioma_contexto()
     return f"{numero:,}".replace(",", SEPARADORES_MILES[codigo])
 

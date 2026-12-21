@@ -228,10 +228,10 @@
   <p class="hint">{{ t('plataforma.asistente_estado_no_disponible') }}</p>
   {% elif asistente.limite_diario %}
   {% set clave_uso = 'plataforma.asistente_uso_con_limite_singular' if asistente.usado == 1 else 'plataforma.asistente_uso_con_limite_plural' %}
-  <p class="hint">{{ t(clave_uso, fecha=asistente.fecha_utc, usado=asistente.usado, limite=formatear_entero(asistente.limite_diario|int, idioma)) }}</p>
+  <p class="hint">{{ t(clave_uso, fecha=asistente.fecha_utc, usado=formatear_entero(asistente.usado|int, idioma), limite=formatear_entero(asistente.limite_diario|int, idioma)) }}</p>
   {% else %}
   {% set clave_uso = 'plataforma.asistente_uso_sin_limite_singular' if asistente.usado == 1 else 'plataforma.asistente_uso_sin_limite_plural' %}
-  <p class="hint">{{ t(clave_uso, fecha=asistente.fecha_utc, usado=asistente.usado) }}</p>
+  <p class="hint">{{ t(clave_uso, fecha=asistente.fecha_utc, usado=formatear_entero(asistente.usado|int, idioma)) }}</p>
   {% endif %}
   <form class="form" data-accion="asistente">
     <label class="switch" for="asistente-habilitado">
