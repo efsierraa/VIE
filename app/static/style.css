@@ -2465,7 +2465,7 @@ dialog.dialogo-uso {
   max-width: 100%;
   margin: auto;
   max-height: calc(100vh - 2rem);
-  max-height: calc(100dvh - 2rem);
+  max-height: calc(100dvh - 2rem); /* fallback: navegadores sin dvh usan el vh anterior */
   overflow-y: auto;
   border: 1px solid var(--gris-borde);
   border-radius: 14px;

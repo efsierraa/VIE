@@ -2152,7 +2152,6 @@
   "plataforma.uso_error_carga_usuarios": "Could not load the users table. Try again.",
   "plataforma.uso_error_filtro_fechas_falta": "Choose both dates for the custom period.",
   "plataforma.uso_error_filtro_fechas": "The start date must be on or before the end date.",
-  "plataforma.uso_error_numero_no_negativo": "{campo} must be a number equal to or greater than zero.",
   "plataforma.uso_error_usd": "The USD budget must be a non-negative number with up to 6 decimals.",
   "plataforma.uso_sin_cambios": "There are no changes to save.",
   "plataforma.uso_confirmar_quitar_presupuesto": "You are removing the configured monthly budget. Save anyway?",
@@ -2188,7 +2187,6 @@
   "plataforma.uso_uso_celda": "{solicitudes} · {tokens} tokens · {costo}",
   "plataforma.uso_allowance_celda": "{valor} {unidad}",
   "plataforma.uso_unidad_tokens": "tokens",
-  "plataforma.uso_unidad_usd": "USD",
   "plataforma.uso_chip_dinamica": "Dynamic",
   "plataforma.uso_chip_manual": "Manual",
   "plataforma.uso_chip_demorado": "Delayed",
@@ -2216,5 +2214,6 @@
   "plataforma.uso_exportacion_iniciada": "Download started.",
   "plataforma.uso_exportacion_error": "Could not export the data.",
   "plataforma.uso_exportacion_tiempo": "The export took too long. Try again.",
+  "plataforma.uso_exportacion_grande": "The export is too large to download from the panel.",
   "plataforma.uso_curl_comando": "curl -H \"Authorization: Bearer <tu-token>\" \"{url}\""
 }

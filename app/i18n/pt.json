@@ -2152,7 +2152,6 @@
   "plataforma.uso_error_carga_usuarios": "Não foi possível carregar a tabela de usuários. Tente novamente.",
   "plataforma.uso_error_filtro_fechas_falta": "Escolha as duas datas para o período personalizado.",
   "plataforma.uso_error_filtro_fechas": "A data inicial deve ser anterior ou igual à final.",
-  "plataforma.uso_error_numero_no_negativo": "{campo} deve ser um número igual ou maior que zero.",
   "plataforma.uso_error_usd": "O orçamento em USD deve ser um número não negativo com até 6 casas decimais.",
   "plataforma.uso_sin_cambios": "Não há alterações para salvar.",
   "plataforma.uso_confirmar_quitar_presupuesto": "Você vai remover o orçamento mensal configurado. Salvar mesmo assim?",
@@ -2188,7 +2187,6 @@
   "plataforma.uso_uso_celda": "{solicitudes} · {tokens} tokens · {costo}",
   "plataforma.uso_allowance_celda": "{valor} {unidad}",
   "plataforma.uso_unidad_tokens": "tokens",
-  "plataforma.uso_unidad_usd": "USD",
   "plataforma.uso_chip_dinamica": "Dinâmica",
   "plataforma.uso_chip_manual": "Manual",
   "plataforma.uso_chip_demorado": "Atrasado",
@@ -2216,5 +2214,6 @@
   "plataforma.uso_exportacion_iniciada": "Download iniciado.",
   "plataforma.uso_exportacion_error": "Não foi possível exportar os dados.",
   "plataforma.uso_exportacion_tiempo": "A exportação demorou demais. Tente novamente.",
+  "plataforma.uso_exportacion_grande": "A exportação é grande demais para baixar pelo painel.",
   "plataforma.uso_curl_comando": "curl -H \"Authorization: Bearer <tu-token>\" \"{url}\""
 }

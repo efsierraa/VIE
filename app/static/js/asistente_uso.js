@@ -9,6 +9,7 @@ const NS_SVG = "http://www.w3.org/2000/svg";
 const PERIODOS_USO = ["mes", "7d", "30d", "personalizado"];
 const USO_VIDA_BLOB_MS = 60000;
 const USO_TIMEOUT_EXPORTAR_MS = 60000;
+const USO_MAX_EXPORT_BYTES = 25 * 1024 * 1024;
 const tarjetaUso = document.getElementById("asistente-uso");
 let abridorLimitesUso = null;
 let contadorSeriesUso = 0;
@@ -418,16 +419,24 @@ function pintarResumenUso(datos) {
     rangoEl.hidden = false;
   }
 
-  const usdPres = numeroUso(pres.mensual_costo_usd);
-  const tokPres = numeroUso(pres.mensual_tokens);
-  let modo = "sin";
-  if (usdPres !== null && usdPres > 0) modo = "usd";
-  else if (tokPres !== null && tokPres > 0) modo = "tokens";
-
   const totalesSolicitudes = numeroUso(totales.solicitudes) ?? 0;
   const totalesTokens = numeroUso(totales.tokens_total) ?? 0;
   const costoMes = numeroUso(pres.costo_usd_mes) ?? numeroUso(totales.costo_usd) ?? 0;
   const tokensMes = numeroUso(pres.tokens_mes) ?? totalesTokens;
+  const usdPres = numeroUso(pres.mensual_costo_usd);
+  const tokPres = numeroUso(pres.mensual_tokens);
+  const tieneUsd = usdPres !== null && usdPres > 0;
+  const tieneTokens = tokPres !== null && tokPres > 0;
+  let modo = "sin";
+  if (tieneUsd && tieneTokens) {
+    // Con ambos topes configurados, la barra y los chips muestran el que está
+    // más cerca de agotarse; el backend aplica los dos.
+    modo = (costoMes / usdPres) >= (tokensMes / tokPres) ? "usd" : "tokens";
+  } else if (tieneUsd) {
+    modo = "usd";
+  } else if (tieneTokens) {
+    modo = "tokens";
+  }
 
   fijarTextoUso("asistente-uso-gasto", formatearUsdUso(totales.costo_usd ?? 0));
   fijarTextoUso("asistente-uso-tokens", formatearEnteroUso(totalesTokens));
@@ -1257,6 +1266,16 @@ function actualizarCurlUso() {
   codigo.textContent = window.tSeguro("plataforma.uso_curl_comando", {url});
 }
 
+function mismoNumeroCampoUso(actual, original) {
+  const actualTxt = String(actual || "").trim();
+  const originalTxt = String(original || "").trim();
+  if (actualTxt === "" && originalTxt === "") return true;
+  if (actualTxt === "" || originalTxt === "") return false;
+  const valorActual = numeroUso(actualTxt);
+  const valorOriginal = numeroUso(originalTxt);
+  return valorActual !== null && valorOriginal !== null && valorActual === valorOriginal;
+}
+
 function textoCampoPresupuestoUso(valor) {
   const numero = numeroUso(valor);
   return numero === null || numero === 0 ? "" : String(numero);
@@ -1542,9 +1561,9 @@ async function guardarPresupuestoUso(evento) {
   const usdDefault = campoUsd ? campoUsd.defaultValue.trim() : "";
   const tokensDefault = campoTokens ? campoTokens.defaultValue.trim() : "";
   const quitaPresupuesto = (
-    (numeroUso(usdDefault) ?? 0) > 0 && usdCrudo !== usdDefault && usd === 0
+    (numeroUso(usdDefault) ?? 0) > 0 && usd === 0
   ) || (
-    (numeroUso(tokensDefault) ?? 0) > 0 && tokensCrudo !== tokensDefault && tokens === 0
+    (numeroUso(tokensDefault) ?? 0) > 0 && tokens === 0
   );
   if (
     quitaPresupuesto
@@ -1553,21 +1572,25 @@ async function guardarPresupuestoUso(evento) {
     return;
   }
   const cuerpo = {};
-  if (usdCrudo !== usdDefault) cuerpo.presupuesto_mensual_usd = usd;
-  if (tokensCrudo !== tokensDefault) cuerpo.presupuesto_mensual_tokens = tokens;
+  if (!mismoNumeroCampoUso(usdCrudo, usdDefault)) {
+    cuerpo.presupuesto_mensual_usd = usd;
+  }
+  if (!mismoNumeroCampoUso(tokensCrudo, tokensDefault)) {
+    cuerpo.presupuesto_mensual_tokens = tokens;
+  }
   if (campoAllowance && campoAllowance.checked !== campoAllowance.defaultChecked) {
     cuerpo.allowance_dinamica = campoAllowance.checked;
   }
   if (campoDuro && campoDuro.checked !== campoDuro.defaultChecked) {
     cuerpo.presupuesto_duro = campoDuro.checked;
   }
-  if (margenCrudo !== (campoMargen ? campoMargen.defaultValue.trim() : "")) {
+  if (!mismoNumeroCampoUso(margenCrudo, campoMargen ? campoMargen.defaultValue : "")) {
     cuerpo.margen_dinamico_pct = margenCrudo === "" ? 0 : Number(margenCrudo);
   }
-  if (umbralCrudo !== (campoUmbral ? campoUmbral.defaultValue.trim() : "")) {
+  if (!mismoNumeroCampoUso(umbralCrudo, campoUmbral ? campoUmbral.defaultValue : "")) {
     cuerpo.delay_umbral_solicitudes = umbralCrudo === "" ? 0 : Number(umbralCrudo);
   }
-  if (delayCrudo !== (campoDelay ? campoDelay.defaultValue.trim() : "")) {
+  if (!mismoNumeroCampoUso(delayCrudo, campoDelay ? campoDelay.defaultValue : "")) {
     cuerpo.delay_segundos = delayCrudo === "" ? 0 : Number(delayCrudo);
   }
   const preciosCargados = contenedorPrecios
@@ -1880,16 +1903,20 @@ function ocultarErrorExportarUso() {
 function nombreArchivoExportacionUso(disposicion, rango, formato) {
   let nombre = "";
   if (disposicion) {
-    const exacto = /filename\*=UTF-8''([^;]+)/i.exec(disposicion);
-    const simple = /filename="?([^";]+)"?/i.exec(disposicion);
-    if (exacto) {
+    const extendido = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;\r\n]+)/i.exec(disposicion);
+    if (extendido) {
+      const valor = extendido[1].trim().replace(/^"|"$/g, "");
       try {
-        nombre = decodeURIComponent(exacto[1]);
+        nombre = decodeURIComponent(valor);
       } catch (error) {
-        nombre = exacto[1];
+        nombre = valor;
       }
-    } else if (simple) {
-      nombre = simple[1];
+    }
+    if (!nombre) {
+      const simple = /filename\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;\s]+))/i.exec(disposicion);
+      if (simple) {
+        nombre = (simple[1] || simple[2] || "").replace(/\\(.)/g, "$1");
+      }
     }
   }
   nombre = String(nombre || "").trim().replace(/[\\/:*?"<>|]+/g, "_");
@@ -1963,9 +1990,18 @@ async function descargarExportacionUso(evento) {
       mostrarErrorExportarUso(window.tSeguro("plataforma.uso_exportacion_error"));
       return;
     }
+    const largoCabecera = Number(respuesta.headers.get("content-length") || "0");
+    if (Number.isFinite(largoCabecera) && largoCabecera > USO_MAX_EXPORT_BYTES) {
+      mostrarErrorExportarUso(window.tSeguro("plataforma.uso_exportacion_grande"));
+      return;
+    }
     const blob = await respuesta.blob();
     if (!blob.size) {
       mostrarErrorExportarUso(window.tSeguro("plataforma.uso_exportacion_error"));
+      return;
+    }
+    if (blob.size > USO_MAX_EXPORT_BYTES) {
+      mostrarErrorExportarUso(window.tSeguro("plataforma.uso_exportacion_grande"));
       return;
     }
     const nombre = nombreArchivoExportacionUso(
@@ -2168,6 +2204,12 @@ function enlazarEventosUso() {
   tarjetaUso.addEventListener("toggle", () => {
     if (tarjetaUso.open) {
       actualizarCurlUso();
+      const detallesExportacionAbierto = document.getElementById("asistente-uso-exportacion");
+      if (detallesExportacionAbierto && detallesExportacionAbierto.open) {
+        limpiarTokenEnPantallaUso();
+        ocultarErrorTokenUso();
+        cargarEstadoTokenUso();
+      }
       if (
         tarjetaUso.dataset.cargado !== "1"
         && Number(tarjetaUso.dataset.cargandoCompleto || "0") === 0
@@ -2196,9 +2238,13 @@ function enlazarEventosUso() {
       if (hastaInput) hastaInput.disabled = !personalizado;
       ocultarErrorFiltroUso();
       if (personalizado) {
-        const rango = periodoConFechasUso();
-        if (desdeInput && !desdeInput.value && rango) desdeInput.value = rango.desde;
-        if (hastaInput && !hastaInput.value && rango) hastaInput.value = rango.hasta;
+        const rango = periodoConFechasUso() || calcularRangoUso("mes", "", "");
+        if (desdeInput && !desdeInput.value) desdeInput.value = rango.desde;
+        if (hastaInput && !hastaInput.value) hastaInput.value = rango.hasta;
+        if (desdeInput && hastaInput && desdeInput.value && hastaInput.value
+          && desdeInput.value > hastaInput.value) {
+          hastaInput.value = desdeInput.value;
+        }
       }
     });
   }
