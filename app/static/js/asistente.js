@@ -221,7 +221,9 @@ function configurarAsistente(dialogo) {
   function formatoMb(bytes) {
     const mb = bytes / (1024 * 1024);
     if (Number.isInteger(mb)) return String(mb);
-    const locale = window.localeDeIdioma();
+    const locale = typeof window.localeDeIdioma === "function"
+      ? window.localeDeIdioma()
+      : "es-CO";
     const decimal = locale === "en-US" ? "." : ",";
     return mb.toFixed(1).replace(".", decimal);
   }
@@ -446,7 +448,9 @@ function configurarAsistente(dialogo) {
         };
       }
       textoBaseVoz = campo.value.trim();
-      reconocimiento.lang = window.localeDeIdioma();
+      reconocimiento.lang = typeof window.localeDeIdioma === "function"
+        ? window.localeDeIdioma()
+        : "es-CO";
       try {
         reconocimiento.start();
       } catch {

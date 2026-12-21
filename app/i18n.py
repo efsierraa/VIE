@@ -34,8 +34,14 @@ BANDERAS_IDIOMA = {
 }
 LANG_HTML = {"es": "es", "en": "en", "pt": "pt-BR"}
 SEPARADORES_MILES = {"es": ".", "en": ",", "pt": "."}
-if set(BANDERAS_IDIOMA) != set(IDIOMAS) or set(LANG_HTML) != set(IDIOMAS):
-    raise ValueError("BANDERAS_IDIOMA y LANG_HTML deben cubrir exactamente IDIOMAS")
+if (
+    set(BANDERAS_IDIOMA) != set(IDIOMAS)
+    or set(LANG_HTML) != set(IDIOMAS)
+    or set(SEPARADORES_MILES) != set(IDIOMAS)
+):
+    raise ValueError(
+        "BANDERAS_IDIOMA, LANG_HTML y SEPARADORES_MILES deben cubrir exactamente IDIOMAS"
+    )
 MAX_EDAD_COOKIE_IDIOMA = 60 * 60 * 24 * 365
 
 _DIRECTORIO = Path(__file__).with_name("i18n")
