@@ -1248,10 +1248,12 @@ def _migrar_pii() -> None:
                         f"ORDER BY {clave_tabla} LIMIT 500"
                     ).all()
                 else:
-                    filas = conn.exec_driver_sql(
-                        f"SELECT {seleccion} FROM {tabla} "
-                        f"WHERE {clave_tabla} > :ultimo "
-                        f"ORDER BY {clave_tabla} LIMIT 500",
+                    filas = conn.execute(
+                        text(
+                            f"SELECT {seleccion} FROM {tabla} "
+                            f"WHERE {clave_tabla} > :ultimo "
+                            f"ORDER BY {clave_tabla} LIMIT 500"
+                        ),
                         {"ultimo": ultimo},
                     ).all()
                 if not filas:
@@ -1322,10 +1324,12 @@ def _migrar_pii() -> None:
                             f"WHERE photo IS NOT NULL ORDER BY {clave_tabla} LIMIT 50"
                         ).all()
                     else:
-                        fotos = conn.exec_driver_sql(
-                            f"SELECT {clave_tabla}, photo FROM packages "
-                            f"WHERE photo IS NOT NULL AND {clave_tabla} > :ultimo "
-                            f"ORDER BY {clave_tabla} LIMIT 50",
+                        fotos = conn.execute(
+                            text(
+                                f"SELECT {clave_tabla}, photo FROM packages "
+                                f"WHERE photo IS NOT NULL AND {clave_tabla} > :ultimo "
+                                f"ORDER BY {clave_tabla} LIMIT 50"
+                            ),
                             {"ultimo": ultimo_id},
                         ).all()
                     if not fotos:
