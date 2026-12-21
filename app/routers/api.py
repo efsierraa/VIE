@@ -750,26 +750,21 @@ def visit_pass(
     if visit.status == "pendiente" and visit.expires_at <= utcnow():
         raise HTTPException(400, "error.api.qr_expirado")
     asignado = asegurar_codigo_visita(db, visit)
-    try:
-        token = sign_visit(visit.uuid)
-        lineas = [f"Código: {visit.short_code}"]
-        destino = texto_destino(user, visit.tower, visit.apartment, mostrar_torre=True)
-        if destino:
-            lineas.append(destino)
-        codigo_uri, formato = imagen_codigo_pase(user, token, visit.short_code, lineas)
-        respuesta = {
-            "ok": True,
-            "token": token,
-            "formato_codigo": formato,
-            "qr_data_uri": codigo_uri,
-            "visit": visit_dict(visit),
-        }
-        if asignado:
-            db.commit()
-    except Exception:
-        db.rollback()
-        raise
-    return respuesta
+    if asignado:
+        db.commit()
+    token = sign_visit(visit.uuid)
+    lineas = [f"Código: {visit.short_code}"]
+    destino = texto_destino(user, visit.tower, visit.apartment, mostrar_torre=True)
+    if destino:
+        lineas.append(destino)
+    codigo_uri, formato = imagen_codigo_pase(user, token, visit.short_code, lineas)
+    return {
+        "ok": True,
+        "token": token,
+        "formato_codigo": formato,
+        "qr_data_uri": codigo_uri,
+        "visit": visit_dict(visit),
+    }
 
 
 # --- Guarda ---------------------------------------------------------------
@@ -2132,6 +2127,12 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
             except IntegrityError:
                 db.rollback()
                 reintentos += 1
+                log.warning(
+                    "codigos_backfill_colision modelo=%s lote=%s intento=%s",
+                    modelo.__name__,
+                    len(filas),
+                    reintentos,
+                )
                 if reintentos > 3:
                     raise
                 continue
@@ -3556,34 +3557,34 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
         .all()
     )
     asignados = asegurar_codigos_paquetes(db, pkgs)
+    if asignados:
+        db.commit()
     out = []
     pendientes = 0
-    try:
-        for p in pkgs:
-            d = package_dict(p, para_residente=True)
-            if p.status == "en_porteria":
-                pendientes += 1
-                if p.photo:
-                    d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
-                lineas = [f"Código: {p.short_code}"] if p.short_code else []
-                destino = texto_destino(user, user.tower, user.apartment)
-                if destino:
-                    lineas.append(destino)
-                try:
-                    codigo_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
-                except HTTPException as exc:
-                    if exc.status_code != 409:
-                        raise
-                    log.warning("paquete_sin_codigo_en_lista uuid=%s", p.uuid)
-                    codigo_uri, formato = None, "barras"
-                d["qr_data_uri"] = codigo_uri
-                d["formato_codigo"] = formato
-            out.append(d)
-        if asignados:
-            db.commit()
-    except Exception:
-        db.rollback()
-        raise
+    for p in pkgs:
+        d = package_dict(p, para_residente=True)
+        if p.status == "en_porteria":
+            pendientes += 1
+            if p.photo:
+                d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
+            lineas = [f"Código: {p.short_code}"] if p.short_code else []
+            destino = texto_destino(user, user.tower, user.apartment)
+            if destino:
+                lineas.append(destino)
+            try:
+                codigo_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
+            except HTTPException as exc:
+                if exc.status_code != 409:
+                    raise
+                log.warning(
+                    "paquete_sin_codigo_en_lista uuid=%s detalle=%s",
+                    p.uuid,
+                    exc.detail,
+                )
+                codigo_uri, formato = None, formato_efectivo(user)
+            d["qr_data_uri"] = codigo_uri
+            d["formato_codigo"] = formato
+        out.append(d)
     return {"ok": True, "pendientes": pendientes, "packages": out}
 
 
@@ -3608,28 +3609,23 @@ def paquete_pass(
     if pkg.status != "en_porteria":
         raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
     asignado = asegurar_codigo_paquete(db, pkg)
-    try:
-        token = sign_package(pkg.uuid)
-        lineas = []
-        if pkg.short_code:
-            lineas.append(f"Código: {pkg.short_code}")
-        destino = texto_destino(user, pkg.tower, pkg.apartment, mostrar_torre=True)
-        if destino:
-            lineas.append(destino)
-        codigo_uri, formato = imagen_codigo_pase(user, token, pkg.short_code, lineas)
-        respuesta = {
-            "ok": True,
-            "token": token,
-            "formato_codigo": formato,
-            "qr_data_uri": codigo_uri,
-            "package": package_dict(pkg, include_photo=True, para_residente=user.role == "residente"),
-        }
-        if asignado:
-            db.commit()
-    except Exception:
-        db.rollback()
-        raise
-    return respuesta
+    if asignado:
+        db.commit()
+    token = sign_package(pkg.uuid)
+    lineas = []
+    if pkg.short_code:
+        lineas.append(f"Código: {pkg.short_code}")
+    destino = texto_destino(user, pkg.tower, pkg.apartment, mostrar_torre=True)
+    if destino:
+        lineas.append(destino)
+    codigo_uri, formato = imagen_codigo_pase(user, token, pkg.short_code, lineas)
+    return {
+        "ok": True,
+        "token": token,
+        "formato_codigo": formato,
+        "qr_data_uri": codigo_uri,
+        "package": package_dict(pkg, include_photo=True, para_residente=user.role == "residente"),
+    }
 
 
 @router.post("/packages/{package_uuid}/confirmar")

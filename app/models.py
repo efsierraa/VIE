@@ -8,7 +8,8 @@ from app.contactos import MENSAJE_CELULAR_INVALIDO, MENSAJE_EMAIL_INVALIDO
 from app.database import Base
 from app.utils import utcnow
 
-ROLES = ("admin", "guarda", "residente", "piscina")
+ROLE_ADMIN = "admin"
+ROLES = (ROLE_ADMIN, "guarda", "residente", "piscina")
 ROLE_SUPERADMIN = "superadmin"  # plataforma: crea organizaciones, conjuntos y admins; sin datos operativos
 CODIGO_PLATAFORMA = "plataforma"  # código reservado del login del superadministrador
 HORAS_INVITACION = 72  # vigencia del enlace de un solo uso que define la clave del admin invitado

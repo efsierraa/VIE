@@ -30,7 +30,7 @@
   <p id="contacto-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   {% endif %}
   {% set formato_actual = (formato_codigo_efectivo|string|trim|lower) %}
-  {% if user.role == "admin" %}
+  {% if formato_editable %}
   <h2>{{ t('cuenta.formato_titulo') }}</h2>
   <p class="hint" id="formato-ayuda">{{ t('cuenta.formato_ayuda') }}</p>
   <form id="formato-form" class="form">

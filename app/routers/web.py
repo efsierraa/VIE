@@ -54,6 +54,7 @@ from app.models import (
     CODIGO_PLATAFORMA,
     MINUTOS_GRACIA_EDICION,
     PACKAGE_STATUS,
+    ROLE_ADMIN,
     ROLE_SUPERADMIN,
     ROLES,
     USUARIO_RE,
@@ -1148,48 +1149,48 @@ def residente_page(
         25,
     )
     asignados = asegurar_codigos_paquetes(db, pkgs)
+    if asignados:
+        db.commit()
     paquetes = []
     ultimas_verificaciones, _ = _ultimas_verificaciones(db, list(pkgs), user.conjunto_id)
-    try:
-        for p in pkgs:
-            en_porteria = p.status == "en_porteria"
-            qr_uri = None
-            formato = "qr"
-            if en_porteria:
-                lineas = [f"{i18n.t('comun.codigo')}: {p.short_code}"] if p.short_code else []
-                destino = texto_destino(user, user.tower, user.apartment)
-                if destino:
-                    lineas.append(destino)
-                try:
-                    qr_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
-                except HTTPException as exc:
-                    if exc.status_code != 409:
-                        raise
-                    log.warning("paquete_sin_codigo_en_residente uuid=%s", p.uuid)
-                    qr_uri, formato = None, "barras"
-            evidencia_doc, evidencia_codigo = _evidencia_documento_residente(p)
-            ultima = ultimas_verificaciones.get(p.id)
-            paquetes.append(
-                {
-                    "p": p,
-                    "photo": (
-                        f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
-                        if en_porteria and p.photo
-                        else None
-                    ),
-                    "qr": qr_uri,
-                    "formato": formato,
-                    "evidencia_doc": evidencia_doc,
-                    "evidencia_codigo": evidencia_codigo,
-                    "doc_verificado_at": ultima.created_at if ultima else None,
-                    "doc_verificado_coincide": ultima.coincide if ultima else None,
-                }
-            )
-        if asignados:
-            db.commit()
-    except Exception:
-        db.rollback()
-        raise
+    for p in pkgs:
+        en_porteria = p.status == "en_porteria"
+        qr_uri = None
+        formato = "qr"
+        if en_porteria:
+            lineas = [f"{i18n.t('comun.codigo')}: {p.short_code}"] if p.short_code else []
+            destino = texto_destino(user, user.tower, user.apartment)
+            if destino:
+                lineas.append(destino)
+            try:
+                qr_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
+            except HTTPException as exc:
+                if exc.status_code != 409:
+                    raise
+                log.warning(
+                    "paquete_sin_codigo_en_residente uuid=%s detalle=%s",
+                    p.uuid,
+                    exc.detail,
+                )
+                qr_uri, formato = None, formato_efectivo(user)
+        evidencia_doc, evidencia_codigo = _evidencia_documento_residente(p)
+        ultima = ultimas_verificaciones.get(p.id)
+        paquetes.append(
+            {
+                "p": p,
+                "photo": (
+                    f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
+                    if en_porteria and p.photo
+                    else None
+                ),
+                "qr": qr_uri,
+                "formato": formato,
+                "evidencia_doc": evidencia_doc,
+                "evidencia_codigo": evidencia_codigo,
+                "doc_verificado_at": ultima.created_at if ultima else None,
+                "doc_verificado_coincide": ultima.coincide if ultima else None,
+            }
+        )
     pendientes = (
         db.query(Package)
         .filter(Package.resident_id == user.id, Package.status == "en_porteria")
@@ -1520,6 +1521,7 @@ def cuenta_page(
             "user": user,
             "tabs": nav_de(user.role, ""),
             "formato_codigo_efectivo": formato_efectivo(user),
+            "formato_editable": user.role == ROLE_ADMIN,
         },
     )
 
