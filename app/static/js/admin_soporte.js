@@ -65,15 +65,19 @@
         console.warn("zona horaria no válida en soporte; se usa " + ZONA_RESPALDO);
       }
       efectiva = ZONA_RESPALDO;
-      formatoFechaCache = new Intl.DateTimeFormat(LOCALE, {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-        timeZone: efectiva,
-      });
+      try {
+        formatoFechaCache = new Intl.DateTimeFormat(LOCALE, {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+          timeZone: efectiva,
+        });
+      } catch (err2) {
+        formatoFechaCache = null;
+      }
     }
     zonaSolicitadaCache = claveCache;
     return formatoFechaCache;
@@ -83,7 +87,9 @@
     if (!valor) return "—";
     const texto = /(?:z|[+-]\d{2}:?\d{2})$/i.test(valor) ? valor : valor + "Z";
     const fecha = new Date(texto);
-    return Number.isNaN(fecha.getTime()) ? valor : formatoFecha().format(fecha);
+    if (Number.isNaN(fecha.getTime())) return valor;
+    const formato = formatoFecha();
+    return formato ? formato.format(fecha) : valor;
   }
 
   function formatearTamano(bytes) {

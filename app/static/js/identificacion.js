@@ -257,8 +257,10 @@
   }
 
   function tipoHistorico(inst, clave) {
-    if (!etiquetaGlobalExiste(inst.perfil, clave)) return null;
-    const etiqueta = etiquetaGlobalTipo(inst.perfil, clave);
+    if (!clave || tipoEnPerfil(inst, clave)) return null;
+    const etiqueta = etiquetaGlobalExiste(inst.perfil, clave)
+      ? etiquetaGlobalTipo(inst.perfil, clave)
+      : clave;
     // Un tipo histórico solo puede venir de un registro guardado. El perfil
     // actual no conoce sus métodos de código, así que no se descarta la
     // evidencia previa al restaurar el formulario; tampoco se ofrece escanear.
@@ -326,19 +328,18 @@
       objetivo = inst.tipoDefecto || "";
     } else if (tipoEnPerfil(inst, clave)) {
       quitarOpcionHistorica(inst, "");
-    } else if (etiquetaGlobalExiste(inst.perfil, clave)) {
-      // Tipo guardado que el país actual no ofrece pero el registro global
-      // conoce: se conserva como opción histórica para no perder la evidencia
-      // al editar otros campos.
+    } else if (clave) {
+      // Tipo guardado que el país actual no ofrece: se conserva como opción
+      // histórica para no perder la evidencia al editar otros campos.
       quitarOpcionHistorica(inst, clave);
       if (!Array.from(inst.tipoSelect.options).some((opcion) => opcion.value === clave)) {
+        const etiqueta = etiquetaGlobalExiste(inst.perfil, clave)
+          ? etiquetaGlobalTipo(inst.perfil, clave)
+          : clave;
         inst.tipoSelect.append(
-          crear("option", { value: clave, "data-historico": "1" }, etiquetaGlobalTipo(inst.perfil, clave))
+          crear("option", { value: clave, "data-historico": "1" }, etiqueta)
         );
       }
-    } else {
-      quitarOpcionHistorica(inst, "");
-      objetivo = "";
     }
     const opciones = Array.from(inst.tipoSelect.options);
     if (objetivo && opciones.some((opcion) => opcion.value === objetivo)) {

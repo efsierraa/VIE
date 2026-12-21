@@ -2,7 +2,7 @@
 {% block title %}{{ t('plataforma.titulo_pagina') }}{% endblock %}
 {% block content %}
 {% set opciones_pais = paises_opciones() %}
-{% set codigos_pais = opciones_pais | map(attribute='codigo') | list %}
+{% set codigos_pais = opciones_pais | map(attribute='codigo') | map('upper') | list %}
 <h1>{{ t('plataforma.titulo') }}</h1>
 <p class="hint">{{ t('plataforma.ayuda') }}</p>
 

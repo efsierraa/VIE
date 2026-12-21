@@ -155,7 +155,9 @@ function etiquetaTipoDePagina(tipo) {
       return etiquetaDoc;
     }
   }
-  return generico;
+  return typeof generico === "string" && generico && generico !== "doc.documento_generico"
+    ? generico
+    : "";
 }
 
 const CLAVES_METODO_RESPALDO = {
