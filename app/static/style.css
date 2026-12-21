@@ -2151,7 +2151,7 @@ dialog.dialogo-asistente [hidden] { display: none !important; }
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding-right: 2.4rem;
+  padding-right: 3rem;
 }
 .dialogo-asistente-enlaces a {
   display: inline-flex;
