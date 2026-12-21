@@ -2215,5 +2215,6 @@
   "plataforma.uso_token_revocado": "Token revoked.",
   "plataforma.uso_exportacion_iniciada": "Download started.",
   "plataforma.uso_exportacion_error": "Could not export the data.",
+  "plataforma.uso_exportacion_tiempo": "The export took too long. Try again.",
   "plataforma.uso_curl_comando": "curl -H \"Authorization: Bearer <tu-token>\" \"{url}\""
 }

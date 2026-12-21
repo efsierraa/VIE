@@ -8,6 +8,7 @@ const USO_POR_PAGINA = 20;
 const NS_SVG = "http://www.w3.org/2000/svg";
 const PERIODOS_USO = ["mes", "7d", "30d", "personalizado"];
 const USO_VIDA_BLOB_MS = 60000;
+const USO_TIMEOUT_EXPORTAR_MS = 60000;
 const tarjetaUso = document.getElementById("asistente-uso");
 let abridorLimitesUso = null;
 let contadorSeriesUso = 0;
@@ -586,6 +587,7 @@ function pintarResumenUso(datos) {
 }
 
 function inicioSemanaIso(fecha) {
+  if (!normalizarFechaUso(fecha)) return "";
   const valor = new Date(`${fecha}T00:00:00Z`);
   const dia = valor.getUTCDay();
   const desplazamiento = (dia + 6) % 7;
@@ -642,10 +644,13 @@ function pintarSerieUso(serie, periodo) {
     const milisegundos = new Date(`${hasta}T00:00:00Z`) - new Date(`${desde}T00:00:00Z`);
     if (Number.isFinite(milisegundos)) diasPeriodo = Math.round(milisegundos / 86400000) + 1;
   }
+  // Regla de agregación: si el rango solicitado o representado supera 60 días,
+  // las barras y la tabla agrupan por semana UTC (lunes como inicio).
   if (diasPeriodo > 60) {
     const semanas = new Map();
     items.forEach(dia => {
       const inicio = inicioSemanaIso(dia.fecha);
+      if (!inicio) return;
       const acumulado = semanas.get(inicio) || {fecha: inicio, solicitudes: 0, tokens: 0, costo: 0};
       acumulado.solicitudes += dia.solicitudes;
       acumulado.tokens += dia.tokens;
@@ -1141,9 +1146,9 @@ async function cargarResumenUso() {
 }
 
 async function cargarUsuariosUso(opciones = {}) {
-  if (!tarjetaUso) return;
+  if (!tarjetaUso) return false;
   const rango = periodoConFechasUso();
-  if (!rango) return;
+  if (!rango) return false;
   const paginaPrevia = tarjetaUso.dataset.pagina;
   if (opciones.reiniciarPagina) tarjetaUso.dataset.pagina = "1";
   const filtros = leerFiltrosUsuariosUso();
@@ -1157,13 +1162,13 @@ async function cargarUsuariosUso(opciones = {}) {
   } finally {
     terminarCargaUso();
   }
-  if (!versionVigenteUso("versionUsuarios", version)) return;
+  if (!versionVigenteUso("versionUsuarios", version)) return false;
   if (!res || !res.ok) {
     if (paginaPrevia !== undefined) tarjetaUso.dataset.pagina = paginaPrevia;
     mostrarErrorCargaUso(
       (res && res.error) || window.tSeguro("plataforma.uso_error_carga_usuarios"),
     );
-    return;
+    return false;
   }
   const datos = res.datos || {};
   const total = Math.max(0, numeroUso(datos.total) ?? 0);
@@ -1171,10 +1176,10 @@ async function cargarUsuariosUso(opciones = {}) {
   const paginas = Math.max(1, Math.ceil(total / porPagina));
   if (total > 0 && pagina > paginas && !opciones.reintento) {
     tarjetaUso.dataset.pagina = String(paginas);
-    await cargarUsuariosUso({...opciones, reintento: true});
-    return;
+    return cargarUsuariosUso({...opciones, reintento: true});
   }
   pintarUsuariosUso(datos, filtros);
+  return true;
 }
 
 async function cargarUsoCompleto(opciones = {}) {
@@ -1260,6 +1265,19 @@ function textoCampoPresupuestoUso(valor) {
 function textoCampoOpcionalUso(valor) {
   const numero = numeroUso(valor);
   return numero === null ? "" : String(numero);
+}
+
+function marcarPresupuestoGuardadoUso(form) {
+  if (!form) return;
+  form.querySelectorAll("input").forEach(campo => {
+    if (campo.type === "checkbox") campo.defaultChecked = campo.checked;
+    else campo.defaultValue = campo.value;
+  });
+  const contenedorPrecios = document.getElementById("asistente-uso-precios");
+  if (contenedorPrecios) {
+    const resultado = recogerPreciosUso();
+    if (resultado.ok) contenedorPrecios.dataset.cargados = JSON.stringify(resultado.precios);
+  }
 }
 
 function deshabilitarFormularioUso(form, deshabilitado) {
@@ -1573,6 +1591,7 @@ async function guardarPresupuestoUso(evento) {
       return;
     }
     form.dataset.pendiente = "0";
+    marcarPresupuestoGuardadoUso(form);
     avisarUso(window.tSeguro("plataforma.uso_presupuesto_guardado"));
     await cargarResumenUso();
   } finally {
@@ -1829,17 +1848,21 @@ async function procesarGuardarLimitesUso(dialogo, quitar) {
         actualizada = true;
       }
     }
+    let avisar = true;
     if (actualizada) {
       cerrarDialogoLimitesUso();
     } else {
-      await cargarUsuariosUso();
-      abridorLimitesUso = buscarBotonAjusteUso(username);
+      const recargada = await cargarUsuariosUso();
+      avisar = Boolean(recargada);
+      if (recargada) abridorLimitesUso = buscarBotonAjusteUso(username);
       cerrarDialogoLimitesUso();
     }
-    avisarUso(window.tSeguro(
-      quitar ? "plataforma.uso_limites_quitados" : "plataforma.uso_limites_guardados",
-      {usuario: nombre},
-    ));
+    if (avisar) {
+      avisarUso(window.tSeguro(
+        quitar ? "plataforma.uso_limites_quitados" : "plataforma.uso_limites_guardados",
+        {usuario: nombre},
+      ));
+    }
   } finally {
     if (botonGuardar) botonGuardar.disabled = false;
     if (botonQuitar) botonQuitar.disabled = false;
@@ -1896,15 +1919,24 @@ async function descargarExportacionUso(evento) {
   if (conjunto) parametros.set("conjunto_id", conjunto);
 
   if (boton) boton.disabled = true;
+  const controlador = typeof AbortController === "function" ? new AbortController() : null;
+  const temporizador = controlador
+    ? window.setTimeout(() => controlador.abort(), USO_TIMEOUT_EXPORTAR_MS)
+    : null;
   try {
     let respuesta;
     try {
-      respuesta = await fetch(`${API_USO}/exportar?${parametros.toString()}`, {
+      const opcionesFetch = {
         method: "GET",
         headers: {Accept: formato === "csv" ? "text/csv" : "application/json"},
-      });
+      };
+      if (controlador) opcionesFetch.signal = controlador.signal;
+      respuesta = await fetch(`${API_USO}/exportar?${parametros.toString()}`, opcionesFetch);
     } catch (error) {
-      mostrarErrorExportarUso(window.tSeguro("js.plataforma.sin_conectar"));
+      const mensaje = error && error.name === "AbortError"
+        ? window.tSeguro("plataforma.uso_exportacion_tiempo")
+        : window.tSeguro("js.plataforma.sin_conectar");
+      mostrarErrorExportarUso(mensaje);
       return;
     }
     if (!respuesta.ok) {
@@ -1951,6 +1983,7 @@ async function descargarExportacionUso(evento) {
     window.setTimeout(() => URL.revokeObjectURL(url), USO_VIDA_BLOB_MS);
     avisarUso(window.tSeguro("plataforma.uso_exportacion_iniciada"));
   } finally {
+    if (temporizador !== null) window.clearTimeout(temporizador);
     if (boton) boton.disabled = false;
   }
 }

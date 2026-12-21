@@ -2475,14 +2475,14 @@ dialog.dialogo-uso {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 dialog.dialogo-uso::backdrop { background: rgba(0, 0, 0, 0.45); }
-.dialogo-uso-cabecera {
+dialog.dialogo-uso .dialogo-uso-cabecera {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   margin-bottom: 0.4rem;
 }
-.dialogo-uso-cabecera h2 { margin: 0; font-size: 1.05rem; }
+dialog.dialogo-uso .dialogo-uso-cabecera h2 { margin: 0; font-size: 1.05rem; }
 .dialogo-uso .cerrar-tarjeta { position: static; flex: none; width: 44px; height: 44px; min-height: 44px; }
 @media (min-width: 701px) {
   #asistente-uso .uso-columnas {
@@ -2496,7 +2496,6 @@ dialog.dialogo-uso::backdrop { background: rgba(0, 0, 0, 0.45); }
   #asistente-uso .uso-filtros button { width: 100%; }
   #asistente-uso .uso-precio-fila button { width: 100%; }
   #asistente-uso .paginador { flex-wrap: wrap; gap: 0.5rem; }
-  #asistente-uso .uso-detalle > summary { min-height: 44px; }
   .dialogo-uso .row button { width: 100%; }
   .dialogo-uso input,
   .dialogo-uso select { font-size: 16px; min-height: 44px; }
