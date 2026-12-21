@@ -153,6 +153,7 @@ HOME = {
     ROLE_SUPERADMIN: "/plataforma",
 }
 templates.env.globals["HOME"] = HOME  # el chip del usuario enlaza al inicio de su rol
+templates.env.globals["formatear_entero"] = i18n.formatear_entero
 templates.env.globals["CODIGO_PATTERN"] = CODIGO_RE.pattern  # una sola regla: la del backend
 templates.env.globals["USUARIO_PATTERN"] = USUARIO_RE.pattern
 

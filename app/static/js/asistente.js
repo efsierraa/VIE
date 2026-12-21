@@ -221,9 +221,18 @@ function configurarAsistente(dialogo) {
   function formatoMb(bytes) {
     const mb = bytes / (1024 * 1024);
     if (Number.isInteger(mb)) return String(mb);
-    const locale = window.localeDeIdioma();
-    const decimal = locale === "en-US" ? "." : ",";
-    return mb.toFixed(1).replace(".", decimal);
+    const locale = typeof window.localeDeIdioma === "function"
+      ? window.localeDeIdioma()
+      : "es-CO";
+    try {
+      return new Intl.NumberFormat(locale, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }).format(mb);
+    } catch {
+      const separador = locale.startsWith("en") ? "." : ",";
+      return mb.toFixed(1).replace(".", separador);
+    }
   }
 
   function actualizarAyudaFotos() {
@@ -446,7 +455,11 @@ function configurarAsistente(dialogo) {
         };
       }
       textoBaseVoz = campo.value.trim();
-      reconocimiento.lang = window.localeDeIdioma();
+      // El locale de voz coincide hoy con LOCALES; si cambia la variante
+      // regional de la interfaz, ajustar este mapeo junto con i18n_base.js.
+      reconocimiento.lang = typeof window.localeDeIdioma === "function"
+        ? window.localeDeIdioma()
+        : "es-CO";
       try {
         reconocimiento.start();
       } catch {

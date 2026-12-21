@@ -465,7 +465,9 @@ function formatearFechaHora(iso) {
   if (Number.isNaN(fecha.getTime())) return "";
   try {
     const zona = zonaHorariaDePagina();
-    const locale = window.localeDeIdioma();
+    const locale = typeof window.localeDeIdioma === "function"
+      ? window.localeDeIdioma()
+      : "es-CO";
     const opciones = {
       day: "2-digit",
       month: "2-digit",

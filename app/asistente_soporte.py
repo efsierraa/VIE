@@ -253,14 +253,17 @@ def paginas_para_idioma(paginas: list["Pagina"], idioma: str | None = None) -> l
     """
     objetivo = _idioma(idioma)
     preferidas = [pagina for pagina in paginas if idioma_de_pagina(pagina) == objetivo]
-    if preferidas or objetivo == i18n.IDIOMA_POR_DEFECTO:
-        return preferidas or list(paginas)
-    base = [
-        pagina
-        for pagina in paginas
-        if idioma_de_pagina(pagina) == i18n.IDIOMA_POR_DEFECTO
-    ]
-    return base or list(paginas)
+    if preferidas:
+        return preferidas
+    if objetivo != i18n.IDIOMA_POR_DEFECTO:
+        base = [
+            pagina
+            for pagina in paginas
+            if idioma_de_pagina(pagina) == i18n.IDIOMA_POR_DEFECTO
+        ]
+        if base:
+            return base
+    return list(paginas)
 
 
 # Palabras vacías habituales en español, inglés y portugués: no ayudan a recuperar páginas.
@@ -287,16 +290,17 @@ _PALABRAS_VACIAS = {
     "those", "through", "to", "too", "under", "up", "very", "was", "we", "were",
     "what", "when", "where", "which", "while", "who", "why", "will", "with",
     "would", "you", "your",
-    # Portugués (pt-BR), sin tildes tras `_normalizar`.
+    # Portugués (pt-BR), sin tildes tras `_normalizar`. Algunas palabras también
+    # están en el bloque ES; se conservan las dos listas completas para que cada
+    # idioma se pueda mantener por separado (el set deduplica).
     "ao", "aos", "aquela", "aquele", "aquilo", "as", "ate", "com", "como",
     "da", "das", "dela", "dele", "depois", "do", "dos", "ela", "elas", "ele",
-    "eles", "em", "entre", "era", "eram", "essa", "essas", "esse", "esses",
-    "esta", "estao", "estas", "este", "estes", "eu", "foi", "for", "foram",
-    "ha", "isso", "isto", "ja", "la", "lhe", "lhes", "mas", "me", "mesmo",
-    "meu", "meus", "minha", "minhas", "muito", "na", "nao", "nas", "nem",
-    "no", "nos", "nossa", "nossas", "nosso", "nossos", "num", "numa", "o",
-    "os", "ou", "pela", "pelas", "pelo", "pelos", "pode", "podem", "por",
-    "porque", "qual", "quais", "quando", "que", "quem", "se", "sem", "ser",
+    "eles", "em", "eram", "essa", "essas", "esse", "esses", "esta", "estao",
+    "estas", "estes", "eu", "foi", "for", "foram", "ha", "isso", "isto", "ja",
+    "la", "lhe", "lhes", "mas", "mesmo", "meu", "meus", "minha", "minhas",
+    "muito", "na", "nao", "nas", "nem", "no", "nossa", "nossas", "nosso",
+    "nossos", "num", "numa", "o", "os", "ou", "pela", "pelas", "pelo", "pelos",
+    "pode", "podem", "por", "qual", "quais", "quando", "quem", "sem", "ser",
     "seu", "seus", "sua", "suas", "tambem", "te", "tem", "tendo", "tenho",
     "ter", "teu", "teus", "tua", "tuas", "um", "uma", "umas", "uns", "voce",
     "voces", "vos",
@@ -1698,7 +1702,7 @@ def responder_pregunta(
     preferidas = paginas_para_idioma(paginas, idioma_actual)
     resultados = recuperar(pregunta, preferidas)
     if not resultados and len(preferidas) < len(paginas):
-        otras = [p for p in paginas if idioma_de_pagina(p) != idioma_actual]
+        otras = [p for p in paginas if p not in preferidas]
         resultados = recuperar(pregunta, otras)
     vision = modelo_soporta_vision()
     fotos_actuales = fotos or []
