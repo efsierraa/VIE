@@ -515,6 +515,8 @@ def _agregar_formato_codigo_conjunto() -> None:
     try:
         existentes = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
     except SQLAlchemyError as error:
+        if _error_de_conexion(error):
+            raise
         _vie_log.exception("formato_codigo_conjunto_inspeccion_fallo original=%s", error)
         raise RuntimeError(
             "No se pudo inspeccionar conjuntos para agregar formato_codigo"
@@ -593,6 +595,8 @@ def _agregar_formato_codigo_conjunto() -> None:
                     ],
                 )
     except SQLAlchemyError as error:
+        if _error_de_conexion(error):
+            raise
         if _error_columna_existente(error, "formato_codigo"):
             try:
                 presente = "formato_codigo" in {

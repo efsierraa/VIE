@@ -200,8 +200,12 @@ def new_short_code(db: Session) -> str:
 
 def _colision_codigo_corto(error: IntegrityError) -> bool:
     """True solo si el IntegrityError corresponde al índice de short_code."""
-    texto = str(getattr(error, "orig", error)).lower()
-    return "short_code" in texto
+    original = getattr(error, "orig", error)
+    codigo = getattr(original, "pgcode", None) or getattr(original, "sqlstate", None)
+    texto = str(original).lower()
+    if codigo != "23505" and "unique constraint failed" not in texto:
+        return False
+    return "short_code" in texto or "codigo_corto" in texto
 
 
 def _asignar_codigo_con_reintento(db: Session, modelo, obj, intentos: int = 4) -> None:
@@ -219,7 +223,7 @@ def _asignar_codigo_con_reintento(db: Session, modelo, obj, intentos: int = 4) -
             if not _colision_codigo_corto(error):
                 raise
             ultimo_error = error
-            obj.short_code = None
+            db.expire(obj, ["short_code"])
             log.warning(
                 "codigo_corto_colision modelo=%s intento=%s candidato=%s",
                 modelo.__name__,
@@ -256,7 +260,7 @@ def imagen_paquete_residente(user: User, p: Package, contexto: str):
         codigo_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
         return codigo_uri, formato, None
     except HTTPException as exc:
-        if exc.status_code != 409:
+        if exc.status_code != 409 or exc.detail != "error.api.registro_sin_codigo":
             raise
         detalle = (
             exc.detail
@@ -2283,12 +2287,16 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
     lote = max(1, int(lote))
     total = 0
     for modelo in (Package, Visit):
-        omitidos: set[int] = set()
+        ultimo_id = 0
+        omitidos_modelo = 0
         while True:
-            consulta = db.query(modelo).filter(modelo.short_code.is_(None))
-            if omitidos:
-                consulta = consulta.filter(~modelo.id.in_(omitidos))
-            filas = consulta.order_by(modelo.id).limit(lote).all()
+            filas = (
+                db.query(modelo)
+                .filter(modelo.short_code.is_(None), modelo.id > ultimo_id)
+                .order_by(modelo.id)
+                .limit(lote)
+                .all()
+            )
             if not filas:
                 break
             asignados_lote = 0
@@ -2302,13 +2310,20 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
                         modelo.__name__,
                         fila.id,
                     )
-                    omitidos.add(fila.id)
+                    omitidos_modelo += 1
             try:
                 db.commit()
             except SQLAlchemyError:
                 db.rollback()
                 raise
             total += asignados_lote
+            ultimo_id = filas[-1].id
+        if omitidos_modelo:
+            log.warning(
+                "codigos_backfill_omitidos modelo=%s total=%s",
+                modelo.__name__,
+                omitidos_modelo,
+            )
     if total:
         log.info("codigos_asignados=%s", total)
     return total
