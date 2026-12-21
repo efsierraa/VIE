@@ -71,13 +71,13 @@ neste README e em [`docs/`](docs/).
 
 ## Idiomas
 
-A interface está disponível em espanhol neutro da América Latina (LATAM), inglês, português
-do Brasil e francês do Canadá. O cabeçalho mostra um seletor com bandeiras (a da Colômbia
-para espanhol, não a da Espanha, a do Reino Unido para inglês, a do Brasil para português e
-a do Canadá para francês) e as siglas ES, EN, PT e FR que mudam o idioma sem sair da tela
-atual e funcionam sem JavaScript; a preferência fica salva no cookie
-`vie_idioma` por um ano e o espanhol continua como idioma padrão. O app declara o
-idioma ativo em `<html lang="...">` (`es`, `en`, `pt-BR` ou `fr-CA`), traduz templates,
+A interface está disponível em espanhol neutro da América Latina (LATAM), inglês dos Estados
+Unidos, português do Brasil e francês do Canadá. O cabeçalho mostra um seletor com bandeiras
+(a da Colômbia para espanhol, não a da Espanha, a dos Estados Unidos para inglês, a do Brasil
+para português e a do Canadá para francês) e as siglas ES, EN, PT e FR que mudam o idioma
+sem sair da tela atual e funcionam sem JavaScript; a preferência fica salva no cookie
+`vie_idioma` por um ano e o espanhol continua como idioma padrão. O app declara o idioma
+ativo em `<html lang="...">` (`es`, `en-US`, `pt-BR` ou `fr-CA`), traduz templates,
 mensagens de JavaScript, erros visíveis da API e rótulos de exportação, e lê os textos de
 `app/i18n/es.json`, `app/i18n/en.json`, `app/i18n/pt.json` e `app/i18n/fr.json`.
 
@@ -431,6 +431,14 @@ e, ao se esgotar, o app responde 429 sem chamar o modelo. A arquitetura, as vari
 a fonte da wiki e como avaliar respostas estão em
 [docs/asistente-soporte.md](docs/asistente-soporte.md). A página de usuário está na
 wiki: [Assistente de suporte](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte).
+
+Desde #265 o assistente registra telemetria por solicitação (usuário, papel, conjunto, modelo,
+tokens, custo estimado, latência e estado; nunca o texto da pergunta), aplica orçamento mensal
+em tokens ou USD com preços por modelo e limites por usuário (allowance, delay, penalização e
+allowance dinâmica), e expõe à superadministração o resumo, a tabela de usuários e a exportação
+JSON/CSV com um token de somente leitura revogável. As fórmulas, endpoints e o exemplo de
+`curl` estão em
+[docs/asistente-soporte.md](docs/asistente-soporte.md#presupuesto-costos-y-límites-por-usuario-265).
 
 ### Convites e lembretes automáticos
 
@@ -1021,9 +1029,10 @@ O projeto segue estas regras:
   como guia de estilo.
 - **Merge**: só o mantenedor (`@efsierraa`) aprova ou faz merge de PRs.
 
-As regras completas —documentação, stacks de PRs, revisão com três workers e frontend—
-estão em [AGENTS.md](AGENTS.md). Problemas de segurança não vão para uma issue pública: use
-[SECURITY.md](SECURITY.md).
+As regras completas —documentação, stacks de PRs, modo assembleia com perfis funcionais e
+frontend— estão em [AGENTS.md](AGENTS.md); o protocolo, os modelos e o plano de avaliação
+da assembleia estão em [docs/modo-asamblea.md](docs/modo-asamblea.md) (espanhol e inglês).
+Problemas de segurança não vão para uma issue pública: use [SECURITY.md](SECURITY.md).
 
 ## Licença
 

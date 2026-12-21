@@ -1,11 +1,7 @@
 # Idiomas de la interfaz
 
-VIE se sirve en español (`es`), inglés (`en`), portugués de Brasil (`pt`) y francés de
-Canadá (`fr`, locale `fr-CA`). El español es **español neutral de Latinoamérica (LATAM)**,
-no español de España, y es el idioma por defecto cuando no hay preferencia guardada o la
-cookie tiene un valor no soportado. La preferencia se aplica a plantillas, mensajes de
-JavaScript, errores visibles de la API, etiquetas de exportación y la documentación de
-usuario.
+VIE se sirve en español (`es`), inglés de Estados Unidos (`en`, locale `en-US`), portugués
+de Brasil (`pt`) y francés de Canadá (`fr`, locale `fr-CA`). El español es **español neutral de Latinoamérica (LATAM)**, no español de España, y es el idioma por defecto cuando no hay preferencia guardada o la cookie tiene un valor no soportado. La preferencia se aplica a plantillas, mensajes de JavaScript, errores visibles de la API, etiquetas de exportación y la documentación de usuario.
 
 ## Arquitectura
 
@@ -28,23 +24,23 @@ flowchart LR
 - El selector de idioma vive en la cabecera de `app/templates/base.html` como un grupo
   segmentado de cuatro botones (`ES`, `EN`, `PT` y `FR`) con banderas locales de
   `app/static/` (`bandera-co.svg`, bandera de Colombia como referencia visual del español
-  neutral LATAM, no la de España; `bandera-gb.svg` para inglés; `bandera-br.svg` para
-  portugués de Brasil; y `bandera-ca.svg` para francés de Canadá) y el nombre accesible
-  localizado con el nombre completo del idioma (por ejemplo «Español (Latinoamérica)»,
-  «Spanish (Latin America)», «Português (Brasil)» y «Français (Canada)»). El grupo lleva
-  `aria-label` y `title` con `idioma.etiqueta` («Idioma»/«Language»/«Langue») como pista
-  visual. Cada botón envía `POST /idioma` con el idioma elegido y el campo oculto
-  `siguiente`. El idioma activo lleva `aria-current="true"` y es el único con ese estado;
-  los botones no usan `aria-pressed` porque envían el formulario y recargan la página, ni
-  un `radiogroup` porque exige flechas. El botón activo sigue habilitado para conservar el
-  foco y el anuncio del estado.
+  neutral LATAM, no la de España; `bandera-us.svg` para inglés de Estados Unidos;
+  `bandera-br.svg` para portugués de Brasil; y `bandera-ca.svg` para francés de Canadá) y el
+  nombre accesible localizado con el nombre completo del idioma (por ejemplo «Español
+  (Latinoamérica)», «Inglés (Estados Unidos)», «English (United States)», «Português
+  (Brasil)» y «Français (Canada)»). El grupo lleva `aria-label` y `title` con
+  `idioma.etiqueta` («Idioma»/«Language»/«Langue») como pista visual. Cada botón envía
+  `POST /idioma` con el idioma elegido y el campo oculto `siguiente`. El idioma activo lleva
+  `aria-current="true"` y es el único con ese estado; los botones no usan `aria-pressed`
+  porque envían el formulario y recargan la página, ni un `radiogroup` porque exige
+  flechas. El botón activo sigue habilitado para conservar el foco y el anuncio del estado.
 - `/idioma` guarda la cookie `vie_idioma` durante un año (`path=/`, `SameSite=Lax`,
   `Secure` cuando `VIE_COOKIE_SECURE=1`) y redirige a la ruta de retorno. Solo acepta
   valores de `IDIOMAS`; cualquier otro valor cae al idioma por defecto.
-- `<html lang="...">` usa el idioma activo del request: `es`, `en`, `pt-BR` o `fr-CA` (el
-  código de catálogo y cookie para portugués es `pt` y para francés es `fr`; `LANG_HTML`
-  los declara como `pt-BR` y `fr-CA`). En el JavaScript, `window.t` se alimenta del script
-  same-origin `/i18n/<idioma>.js`, generado por `catalogo_js`.
+- `<html lang="...">` usa el idioma activo del request: `es`, `en-US`, `pt-BR` o `fr-CA`
+  (los códigos de catálogo y cookie son `es`, `en`, `pt` y `fr`; `LANG_HTML` los declara
+  como `es`, `en-US`, `pt-BR` y `fr-CA`). En el JavaScript, `window.t` se alimenta del
+  script same-origin `/i18n/<idioma>.js`, generado por `catalogo_js`.
 - `app/static/js/i18n_base.js` mapea el código de catálogo al locale BCP-47 para
   `Intl.NumberFormat` y `Intl.DateTimeFormat`: `es` → `es-CO`, `en` → `en-US`, `pt` →
   `pt-BR` y `fr` → `fr-CA`. Los formatos de número, fecha y moneda y el idioma de la
@@ -103,17 +99,18 @@ Los macros importados que llaman `t()` necesitan `with context` en el
    miles en `SEPARADORES_MILES`; la sigla visible del botón se forma con el código en
    mayúsculas, así que el código debe ser de dos letras. Si la variante es neutral o
    compartida por varios países, documenta la referencia visual elegida (para `es` es la
-   bandera de Colombia, nunca la de España).
+   bandera de Colombia, nunca la de España). Si la variante corresponde a un país, usa su
+   bandera (para `en` es la de Estados Unidos y para `fr` la de Canadá) y declara su locale
+   en `LANG_HTML` (`en-US`, `fr-CA`).
 2. Crea `app/i18n/<codigo>.json` con todas las claves de `es.json` y sus marcadores
    correspondientes.
 3. Agrega el locale BCP-47 en `LOCALES` de `app/static/js/i18n_base.js` y revisa
    `app/static/js/asistente_handoff.js` y cualquier JS que reconozca códigos de idioma.
    Agrega o revisa las páginas de wiki del idioma en `app/asistente_soporte.py`
-   (`idioma_de_pagina`), las palabras vacías francesas o del nuevo idioma en
-   `_PALABRAS_VACIAS` y el slug de Paquetes en `WIKI_PAGINA_PAQUETES`
-   (`app/routers/web.py`).
-4. Agrega la documentación de usuario y sus enlaces de idioma en `README.*.md`,
-   `docs/wiki/` y las guías de `docs/` (ver secciones siguientes).
+   (`idioma_de_pagina`), las palabras vacías del nuevo idioma en `_PALABRAS_VACIAS` y el
+   slug de Paquetes en `WIKI_PAGINA_PAQUETES` (`app/routers/web.py`).
+4. Agrega la documentación de usuario y sus enlaces de idioma en `README.*.md`, `docs/wiki/`
+   y las guías de `docs/` (ver secciones siguientes).
 5. Ejecuta `tests/test_idiomas.py`, `tests/test_wiki.py`,
    `tests/test_asistente_soporte.py` y revisa las pantallas principales en ese idioma; el
    selector, la cookie, `<html lang>` y `/i18n/<codigo>.js` usan la lista de idiomas sin
@@ -129,18 +126,18 @@ preferencia del navegador.
 
 La traducción cubre la interfaz web, los mensajes visibles de JavaScript, los errores que
 la API devuelve a la interfaz y las etiquetas de las exportaciones. Los cuerpos de correo y
-WhatsApp que se envían desde `app/recordatorios.py` y `app/invitaciones.py` se generan
-fuera de la sesión del navegador y no usan la cookie de idioma; los textos de auditoría
-guardados en la base se conservan como datos históricos.
+WhatsApp que se envían desde `app/recordatorios.py` y `app/invitaciones.py` se generan fuera
+de la sesión del navegador y no usan la cookie de idioma; los textos de auditoría guardados
+en la base se conservan como datos históricos.
 
 ## Documentación de usuario en todos los idiomas
 
 La regla también cubre la documentación dirigida a usuarios y operación. Todo cambio de
 flujo, estado, requisito, pantalla, mensaje visible o procedimiento de soporte actualiza
-en la misma PR todas las versiones disponibles: español, inglés, portugués de Brasil y
-francés de Canadá. El agente de soporte (#212) lee la wiki publicada, prefiere las páginas
-`*-fr.md`, `*-en.md` o `*-pt.md` según el idioma activo del usuario y debe conservar la
-paridad cuando cambie un procedimiento de soporte.
+en la misma PR todas las versiones disponibles: español, inglés de Estados Unidos,
+portugués de Brasil y francés de Canadá. El agente de soporte (#212) lee la wiki publicada,
+prefiere las páginas `*-fr.md`, `*-en.md` o `*-pt.md` según el idioma activo del usuario y
+debe conservar la paridad cuando cambie un procedimiento de soporte.
 
 ### Lo que está en español, inglés, portugués y francés
 
@@ -162,8 +159,8 @@ paridad cuando cambie un procedimiento de soporte.
 | Contingencia de paquetes por CSV | `docs/contingencia-paquetes-csv.md` | `docs/contingencia-paquetes-csv-en.md` | `docs/contingencia-paquetes-csv-pt.md` | `docs/contingencia-paquetes-csv-fr.md` |
 | Asistente de soporte (wiki) | `docs/wiki/asistente-de-soporte.md` | `docs/wiki/asistente-de-soporte-en.md` | `docs/wiki/asistente-de-soporte-pt.md` | `docs/wiki/asistente-de-soporte-fr.md` |
 
-Las páginas de usuario de la wiki llevan un enlace de idioma en la primera línea y
-enlazan las cuatro versiones: la página base en español, `<pagina>-en`, `<pagina>-pt` y
+Las páginas de usuario de la wiki llevan un enlace de idioma en la primera línea y enlazan
+las cuatro versiones: la página base en español, `<pagina>-en`, `<pagina>-pt` y
 `<pagina>-fr`. `_Sidebar.md` es global y enlaza `Home`, `Home-en`, `Home-pt` y `Home-fr`.
 En las guías de `docs/`, los archivos español, inglés, portugués y francés se enlazan entre
 sí en la línea de idioma. Las páginas de la wiki en inglés, portugués y francés enlazan la
@@ -176,18 +173,18 @@ La documentación interna de desarrollo, seguridad, SOC 2, runbooks, QA, experim
 configuración técnica detallada de proveedores sigue solo en español. Son documentos de
 trabajo técnico, no guías de usuario:
 
-- `docs/idiomas.md`, `docs/wiki-publicacion.md` y `docs/asistente-soporte.md` (guía
-  técnica interna del asistente; la página de usuario sí mantiene sus versiones en los
-  cuatro idiomas y `docs/asistente-soporte-en.md` se mantiene como guía técnica en inglés);
+- `docs/idiomas.md`, `docs/wiki-publicacion.md` y `docs/asistente-soporte.md` (guía técnica
+  interna del asistente; la página de usuario sí mantiene los cuatro idiomas y
+  `docs/asistente-soporte-en.md` se mantiene como guía técnica en inglés);
 - `docs/experimentos-*.md`, `docs/restauracion-barras.md`, `docs/escaneo-barras.md`,
   `docs/zoom-camara.md`;
 - `docs/integraciones.md` y `docs/whatsapp-twilio.md` (detalle técnico y de proveedores);
-- `docs/dependabot-auto-merge.md`, `docs/runbook-respaldos.md`,
-  `docs/respaldos-evidencia.md`, `docs/soc2/`, `docs/qa/` y `docs/evidencia/`.
+- `docs/dependabot-auto-merge.md`, `docs/runbook-respaldos.md`, `docs/respaldos-evidencia.md`,
+  `docs/soc2/`, `docs/qa/` y `docs/evidencia/`.
 
-Si alguno de esos documentos pasa a ser guía de usuario o cambia el alcance de soporte,
-se agrega a la tabla anterior con sus versiones `-en.md`, `-pt.md` y `-fr.md` y sus
-enlaces de idioma. El cuerpo de la PR debe decir qué documento quedó fuera y por qué.
+Si alguno de esos documentos pasa a ser guía de usuario o cambia el alcance de soporte, se
+agrega a la tabla anterior con sus versiones `-en.md`, `-pt.md` y `-fr.md` y sus enlaces de
+idioma. El cuerpo de la PR debe decir qué documento quedó fuera y por qué.
 
 ### Cómo mantener la paridad
 
@@ -195,8 +192,8 @@ enlaces de idioma. El cuerpo de la PR debe decir qué documento quedó fuera y p
    `README.md`/`README.en.md`/`README.pt.md`/`README.fr.md`, la página
    `docs/wiki/<pagina>.md`/`<pagina>-en.md`/`<pagina>-pt.md`/`<pagina>-fr.md` o la guía
    `docs/<archivo>.md`/`<archivo>-en.md`/`<archivo>-pt.md`/`<archivo>-fr.md`.
-2. Conserva enlaces, cifras, ejemplos, nombres de archivos y comandos idénticos en todos
-   los idiomas; traduce solo lo que explica al lector.
+2. Conserva enlaces, cifras, ejemplos, nombres de archivos y comandos idénticos en todos los
+   idiomas; traduce solo lo que explica al lector.
 3. Deja el enlace de idioma en la línea correspondiente y actualiza
    `docs/wiki/Home-en.md`, `docs/wiki/Home-pt.md`, `docs/wiki/Home-fr.md` y `_Sidebar.md`
    cuando agregues una página de wiki.
@@ -214,10 +211,11 @@ enlaces de idioma. El cuerpo de la PR debe decir qué documento quedó fuera y p
 - el selector de cabecera muestra una opción por idioma con bandera local, sigla, nombre
   accesible, estado activo `aria-current` y el formulario `POST /idioma` con `siguiente`;
 - la cookie `vie_idioma` cambia el idioma de la respuesta, el atributo `<html lang>`
-  (`es`, `en`, `pt-BR` o `fr-CA`) y el catálogo `/i18n/<idioma>.js`;
+  (`es`, `en-US`, `pt-BR` o `fr-CA`) y el catálogo `/i18n/<idioma>.js`;
 - el español es el idioma por defecto cuando no hay cookie o el valor no es válido;
 - la bandera `/static/bandera-ca.svg` se sirve y `fr` está en `IDIOMAS`, `LANG_HTML` y
-  `SEPARADORES_MILES`.
+  `SEPARADORES_MILES`, y la bandera `/static/bandera-us.svg` se sirve para inglés con
+  `en-US`.
 
 `tests/test_wiki.py` comprueba además la paridad de las páginas de usuario de la wiki en
 español, inglés, portugués y francés y sus enlaces de idioma, la presencia de

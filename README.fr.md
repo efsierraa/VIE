@@ -72,17 +72,17 @@ restent dans ce README et dans [`docs/`](docs/).
 
 ## Langues
 
-L’interface est disponible en espagnol neutre d’Amérique latine (LATAM), en anglais, en
-portugais du Brésil et en français du Canada. L’en-tête montre un sélecteur avec drapeaux
-(celui de la Colombie pour l’espagnol, pas celui de l’Espagne, celui du Royaume-Uni pour
-l’anglais, celui du Brésil pour le portugais et celui du Canada pour le français) et les
-sigles **ES**, **EN**, **PT** et **FR** qui changent la langue sans quitter l’écran actuel
-et fonctionnent sans JavaScript; la préférence est enregistrée dans le cookie `vie_idioma`
-pendant un an et l’espagnol est la langue par défaut. L’application déclare la langue
-active dans `<html lang="...">` (`es`, `en`, `pt-BR` ou `fr-CA`), traduit les gabarits, les
-messages JavaScript, les erreurs visibles de l’API et les étiquettes d’exportation, et lit
-les textes de `app/i18n/es.json`, `app/i18n/en.json`, `app/i18n/pt.json` et
-`app/i18n/fr.json`.
+L’interface est disponible en espagnol neutre d’Amérique latine (LATAM), en anglais
+(États-Unis), en portugais du Brésil et en français du Canada. L’en-tête montre un
+sélecteur avec drapeaux (celui de la Colombie pour l’espagnol, pas celui de l’Espagne,
+celui des États-Unis pour l’anglais, celui du Brésil pour le portugais et celui du Canada
+pour le français) et les sigles **ES**, **EN**, **PT** et **FR** qui changent la langue
+sans quitter l’écran actuel et fonctionnent sans JavaScript; la préférence est enregistrée
+dans le cookie `vie_idioma` pendant un an et l’espagnol est la langue par défaut.
+L’application déclare la langue active dans `<html lang="...">` (`es`, `en-US`, `pt-BR` ou
+`fr-CA`), traduit les gabarits, les messages JavaScript, les erreurs visibles de l’API et
+les étiquettes d’exportation, et lit les textes de `app/i18n/es.json`, `app/i18n/en.json`,
+`app/i18n/pt.json` et `app/i18n/fr.json`.
 
 Tout changement d’interface actualise les quatre catalogues dans la même PR;
 `tests/test_idiomas.py` échoue si une clé manque dans une langue. La documentation

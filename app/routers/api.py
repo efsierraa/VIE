@@ -13,7 +13,7 @@ from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfoNotFoundError
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from PIL import Image
 from pydantic import BaseModel, Field
@@ -22,8 +22,14 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
-from app import asistente_soporte, i18n, integraciones, invitaciones, recordatorios
-from app.auth import etiqueta_totp, hash_password, require_api, verify_password
+from app import asistente_presupuesto, asistente_soporte, i18n, integraciones, invitaciones, recordatorios
+from app.auth import (
+    current_user_or_none,
+    etiqueta_totp,
+    hash_password,
+    require_api,
+    verify_password,
+)
 from app.configuracion_conjunto import (
     configuracion_ubicacion,
     mensaje_ubicacion_faltante,
@@ -4718,6 +4724,55 @@ def _error_asistente(
     )
 
 
+def _error_plataforma_asistente(
+    request: Request,
+    exc: asistente_presupuesto.DatoAsistenteInvalido,
+) -> JSONResponse:
+    mensaje = i18n.tr(request, exc.clave, **exc.parametros)
+    return JSONResponse(
+        {
+            "ok": False,
+            "motivo": exc.motivo,
+            "detail": mensaje,
+            "mensaje": mensaje,
+        },
+        status_code=exc.status_code,
+    )
+
+
+def _error_plataforma_asistente_texto(
+    request: Request, status_code: int, motivo: str, clave: str
+) -> JSONResponse:
+    mensaje = i18n.tr(request, clave)
+    return JSONResponse(
+        {
+            "ok": False,
+            "motivo": motivo,
+            "detail": mensaje,
+            "mensaje": mensaje,
+        },
+        status_code=status_code,
+    )
+
+
+def _error_bd_plataforma_asistente(
+    request: Request, db: Session, admin: User, etiqueta: str, exc: SQLAlchemyError
+) -> JSONResponse:
+    try:
+        db.rollback()
+    except SQLAlchemyError:
+        pass
+    log.warning(
+        "%s_bd_error usuario=%s tipo=%s", etiqueta, admin.username, type(exc).__name__
+    )
+    return _error_plataforma_asistente_texto(
+        request,
+        503,
+        "almacenamiento_no_disponible",
+        "asistente.config_almacenamiento_no_disponible",
+    )
+
+
 @router.get("/asistente/estado")
 def estado_asistente(
     user: User = Depends(require_api(*ROLES, ROLE_SUPERADMIN)),
@@ -4776,7 +4831,7 @@ def preguntar_asistente(
         )
     try:
         resultado = asistente_soporte.responder_pregunta(
-            db, pregunta, idioma=idioma, fotos=fotos
+            db, pregunta, idioma=idioma, fotos=fotos, usuario=user
         )
     except asistente_soporte.AsistenteInvalido:
         if len(pregunta) > asistente_soporte.MAX_PREGUNTA:
@@ -4816,11 +4871,38 @@ def preguntar_asistente(
             estado=_estado_asistente_seguro(db),
         )
     except asistente_soporte.CupoAgotado:
-        return _error_asistente(
-            429,
-            "cupo_agotado",
-            i18n.tr(request, "asistente.cupo_agotado"),
-            estado=_estado_asistente_seguro(db),
+        retry = asistente_presupuesto.segundos_hasta_medianoche(utcnow())
+        return JSONResponse(
+            {
+                "ok": False,
+                "motivo": "cupo_agotado",
+                "detail": i18n.tr(request, "asistente.cupo_agotado"),
+                "mensaje": i18n.tr(request, "asistente.cupo_agotado"),
+                "soporte": "/soporte",
+                "estado": _estado_asistente_seguro(db),
+                "retry_after": retry,
+                "demorada": False,
+            },
+            status_code=429,
+            headers={"Retry-After": str(retry)},
+        )
+    except asistente_soporte.LimiteAsistente as exc:
+        mensaje = i18n.tr(request, exc.clave_mensaje, **exc.parametros)
+        retry = exc.retry_after if exc.retry_after is not None else 1
+        return JSONResponse(
+            {
+                "ok": False,
+                "motivo": exc.motivo,
+                "detail": mensaje,
+                "mensaje": mensaje,
+                "soporte": "/soporte",
+                "estado": _estado_asistente_seguro(db),
+                "retry_after": exc.retry_after,
+                "demorada": exc.estado_evento == "demorada",
+                "allowance_efectiva": exc.allowance_efectiva,
+            },
+            status_code=429,
+            headers={"Retry-After": str(retry)},
         )
     except asistente_soporte.ModeloError:
         log.warning("asistente_modelo_error usuario=%s", user.username)
@@ -5023,6 +5105,240 @@ def actualizar_asistente(
             ",".join(sorted(campos_registrados)),
         )
     return {"ok": True, "asistente": asistente_soporte.estado_publico(db)}
+
+
+@router.get("/plataforma/asistente/resumen")
+def resumen_asistente(
+    request: Request,
+    desde: str | None = None,
+    hasta: str | None = None,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Resumen de uso, costo y presupuesto del asistente para la dashboard."""
+    try:
+        return asistente_presupuesto.resumen(db, desde=desde, hasta=hasta)
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        return _error_bd_plataforma_asistente(
+            request, db, admin, "asistente_resumen", exc
+        )
+
+
+@router.get("/plataforma/asistente/usuarios")
+def usuarios_asistente(
+    request: Request,
+    desde: str | None = None,
+    hasta: str | None = None,
+    buscar: str | None = None,
+    pagina: str | None = None,
+    por_pagina: str | None = None,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Tabla paginada de usuarios con uso, allowance y penalizaciones."""
+    try:
+        return asistente_presupuesto.listar_usuarios(
+            db,
+            desde=desde,
+            hasta=hasta,
+            buscar=buscar,
+            pagina=pagina,
+            por_pagina=por_pagina,
+        )
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        return _error_bd_plataforma_asistente(
+            request, db, admin, "asistente_usuarios", exc
+        )
+
+
+@router.patch("/plataforma/asistente/presupuesto")
+def actualizar_presupuesto_asistente(
+    request: Request,
+    data: Any = Body(...),
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Actualiza presupuesto mensual, precios por modelo y límites globales."""
+    if not isinstance(data, dict):
+        return _error_plataforma_asistente_texto(
+            request,
+            400,
+            "presupuesto_invalido",
+            "asistente.presupuesto_campos_invalidos",
+        )
+    try:
+        bloque = asistente_presupuesto.actualizar_presupuesto(
+            db, data, actor=admin
+        )
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        return _error_bd_plataforma_asistente(
+            request, db, admin, "asistente_presupuesto", exc
+        )
+    return {"ok": True, "presupuesto": bloque}
+
+
+@router.patch("/plataforma/asistente/usuarios/{username}")
+def actualizar_usuario_asistente(
+    username: str,
+    request: Request,
+    data: Any = Body(...),
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Fija allowance diaria, delay o penalización de un usuario."""
+    if not isinstance(data, dict):
+        return _error_plataforma_asistente_texto(
+            request,
+            400,
+            "politica_invalida",
+            "asistente.politica_campos_invalidos",
+        )
+    try:
+        usuario = asistente_presupuesto.actualizar_politica_usuario(
+            db, username, data, actor=admin
+        )
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        return _error_bd_plataforma_asistente(
+            request, db, admin, "asistente_usuario_politica", exc
+        )
+    return {"ok": True, "usuario": usuario}
+
+
+@router.get("/plataforma/asistente/export-token/estado")
+def estado_export_token_asistente(
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Estado del token de exportación; nunca devuelve hash ni token."""
+    return {"ok": True, **asistente_presupuesto.estado_token_exportacion(db)}
+
+
+@router.post("/plataforma/asistente/export-token")
+def generar_export_token_asistente(
+    request: Request,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Genera un token nuevo; el valor se devuelve una sola vez."""
+    try:
+        datos = asistente_presupuesto.generar_token_exportacion(db, actor=admin)
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        return _error_bd_plataforma_asistente(
+            request, db, admin, "asistente_export_token", exc
+        )
+    return {"ok": True, **datos}
+
+
+@router.delete("/plataforma/asistente/export-token")
+def revocar_export_token_asistente(
+    request: Request,
+    admin: User = Depends(require_api(ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Revoca el token de exportación vigente."""
+    try:
+        estado = asistente_presupuesto.revocar_token_exportacion(db, actor=admin)
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        return _error_bd_plataforma_asistente(
+            request, db, admin, "asistente_export_token", exc
+        )
+    return {"ok": True, **estado}
+
+
+def _autorizar_exportacion_asistente(
+    request: Request, db: Session = Depends(get_db)
+) -> str:
+    """Sesión de superadmin o bearer de exportación (solo lectura)."""
+    autorizacion = request.headers.get("authorization")
+    if autorizacion is not None and autorizacion.strip():
+        partes = autorizacion.strip().split(None, 1)
+        if (
+            len(partes) != 2
+            or partes[0].lower() != "bearer"
+            or not partes[1].strip()
+            or not asistente_presupuesto.validar_token_exportacion(
+                db, partes[1].strip()
+            )
+        ):
+            raise HTTPException(
+                401, i18n.tr(request, "asistente.export_token_invalido")
+            )
+        return "token"
+    usuario = current_user_or_none(request, db)
+    if usuario is None:
+        raise HTTPException(401, i18n.t("error.api.no_autenticado"))
+    if usuario.role != ROLE_SUPERADMIN:
+        raise HTTPException(403, i18n.t("error.no_autorizado"))
+    return "sesion"
+
+
+@router.get("/plataforma/asistente/exportar")
+def exportar_asistente(
+    request: Request,
+    desde: str | None = None,
+    hasta: str | None = None,
+    formato: str | None = None,
+    username: str | None = None,
+    rol: str | None = None,
+    conjunto_id: str | None = None,
+    pagina: str | None = None,
+    por_pagina: str | None = None,
+    db: Session = Depends(get_db),
+):
+    """Exporta eventos de uso en JSON o CSV con sesión o bearer de solo lectura."""
+    acceso = _autorizar_exportacion_asistente(request, db)
+    verificar_limite(request, "asistente-exportar", 60, 60)
+    registrar_intento(request, "asistente-exportar")
+    try:
+        resultado = asistente_presupuesto.exportar(
+            db,
+            desde=desde,
+            hasta=hasta,
+            formato=formato,
+            username=username,
+            rol=rol,
+            conjunto_id=conjunto_id,
+            pagina=pagina,
+            por_pagina=por_pagina,
+        )
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        log.warning("asistente_exportar_bd_error tipo=%s", type(exc).__name__)
+        try:
+            db.rollback()
+        except SQLAlchemyError:
+            pass
+        return _error_plataforma_asistente_texto(
+            request,
+            503,
+            "almacenamiento_no_disponible",
+            "asistente.config_almacenamiento_no_disponible",
+        )
+    if acceso == "token":
+        asistente_presupuesto.marcar_uso_token_exportacion(db)
+    if resultado["formato"] == "csv":
+        return Response(
+            content=resultado["contenido"],
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{resultado["nombre_archivo"]}"',
+                "Cache-Control": "no-store",
+            },
+        )
+    return resultado["payload"]
 
 
 @router.post("/plataforma/integraciones/probar")

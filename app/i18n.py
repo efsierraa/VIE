@@ -29,11 +29,11 @@ IDIOMA_POR_DEFECTO = "es"
 COOKIE_IDIOMA = "vie_idioma"
 BANDERAS_IDIOMA = {
     "es": "/static/bandera-co.svg",
-    "en": "/static/bandera-gb.svg",
+    "en": "/static/bandera-us.svg",
     "pt": "/static/bandera-br.svg",
     "fr": "/static/bandera-ca.svg",
 }
-LANG_HTML = {"es": "es", "en": "en", "pt": "pt-BR", "fr": "fr-CA"}
+LANG_HTML = {"es": "es", "en": "en-US", "pt": "pt-BR", "fr": "fr-CA"}
 # `Intl.NumberFormat("fr-CA")` agrupa con U+00A0 (espacio duro), verificado con Node 24.
 SEPARADORES_MILES = {"es": ".", "en": ",", "pt": ".", "fr": "\u00a0"}
 if (

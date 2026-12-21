@@ -688,6 +688,70 @@ def _agregar_api_key_asistente() -> None:
         )
 
 
+_COLUMNAS_PRESUPUESTO_ASISTENTE = (
+    ("presupuesto_mensual_tokens", "INTEGER DEFAULT 0 NOT NULL"),
+    ("presupuesto_mensual_usd", "NUMERIC(12, 6) DEFAULT 0 NOT NULL"),
+    ("allowance_dinamica", "BOOLEAN DEFAULT {falso} NOT NULL"),
+    ("margen_dinamico_pct", "INTEGER DEFAULT 0 NOT NULL"),
+    ("delay_umbral_solicitudes", "INTEGER DEFAULT 0 NOT NULL"),
+    ("delay_segundos", "INTEGER DEFAULT 0 NOT NULL"),
+    ("presupuesto_duro", "BOOLEAN DEFAULT {falso} NOT NULL"),
+    ("export_token_hash", "VARCHAR(64)"),
+    ("export_token_creado_at", "TIMESTAMP"),
+    ("export_token_ultimo_uso_at", "TIMESTAMP"),
+)
+
+
+def _agregar_presupuesto_asistente() -> None:
+    """Agrega columnas de presupuesto, límites y token de exportación (#265).
+
+    `create_all` crea las tablas nuevas (`asistente_uso_evento`,
+    `asistente_precio`, `asistente_usuario_politica`, `asistente_auditoria`)
+    pero no altera `asistente_config` si ya existía. Las columnas nuevas nacen
+    con valores neutros (0/FALSE/NULL) para no cambiar el comportamiento de
+    una base con `limite_diario=0` ni sin presupuesto configurado. Idempotente
+    en SQLite y PostgreSQL.
+    """
+    if "asistente_config" not in set(inspect(engine).get_table_names()):
+        return
+    existentes = {
+        columna["name"] for columna in inspect(engine).get_columns("asistente_config")
+    }
+    falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+    faltantes = [
+        (nombre, definicion.format(falso=falso))
+        for nombre, definicion in _COLUMNAS_PRESUPUESTO_ASISTENTE
+        if nombre not in existentes
+    ]
+    if not faltantes:
+        return
+    agregar = (
+        "ADD COLUMN IF NOT EXISTS "
+        if engine.dialect.name == "postgresql"
+        else "ADD COLUMN "
+    )
+    try:
+        with engine.begin() as conn:
+            for nombre, definicion in faltantes:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE asistente_config {agregar}{nombre} {definicion}"
+                )
+    except SQLAlchemyError as error:
+        presentes = {
+            columna["name"] for columna in inspect(engine).get_columns("asistente_config")
+        }
+        if any(nombre not in presentes for nombre, _ in faltantes):
+            _vie_log.exception(
+                "asistente_presupuesto_migracion_fallo original=%s", error
+            )
+            raise RuntimeError(
+                "No se pudieron agregar las columnas de presupuesto del asistente"
+            ) from error
+        _vie_log.warning(
+            "asistente_presupuesto_columnas_ya_existentes error=%s", error
+        )
+
+
 def _sembrar_conjunto_legado() -> int | None:
     """Conjunto por defecto para los datos viejos: el de menor id, sembrado si no hay.
 
@@ -1170,6 +1234,7 @@ def _ensure_schema():
     # Tablas nuevas del asistente de soporte (#212): `create_all` las crea en
     # SQLite y PostgreSQL si faltan; no alteran tablas existentes ni datos.
     _agregar_api_key_asistente()  # #253: clave del proveedor cifrada
+    _agregar_presupuesto_asistente()  # #265: presupuesto, límites y exportación
     _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
     _agregar_pais_conjunto()  # #226: columna y default CO antes de leer Conjunto
     _agregar_zona_horaria_conjunto()  # #258: override IANA opcional (NULL = país)

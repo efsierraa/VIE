@@ -71,15 +71,16 @@ y en [`docs/`](docs/).
 
 ## Idiomas
 
-La interfaz está disponible en español neutral de Latinoamérica (LATAM), inglés, portugués
-de Brasil y francés de Canadá. La cabecera muestra un selector con banderas (la de Colombia
-para español, no la de España, la del Reino Unido para inglés, la de Brasil para portugués y
-la de Canadá para francés) y las siglas ES, EN, PT y FR que cambian el idioma sin salir de
-la pantalla actual y funcionan sin JavaScript; la preferencia se guarda en la cookie
-`vie_idioma` durante un año y el español queda como idioma por defecto. La app declara el
-idioma activo en `<html lang="...">` (`es`, `en`, `pt-BR` o `fr-CA`), traduce plantillas,
-mensajes de JavaScript, errores visibles de la API y etiquetas de exportación, y lee los
-textos de `app/i18n/es.json`, `app/i18n/en.json`, `app/i18n/pt.json` y `app/i18n/fr.json`.
+La interfaz está disponible en español neutral de Latinoamérica (LATAM), inglés de Estados
+Unidos, portugués de Brasil y francés de Canadá. La cabecera muestra un selector con
+banderas (la de Colombia para español, no la de España, la de Estados Unidos para inglés, la
+de Brasil para portugués y la de Canadá para francés) y las siglas ES, EN, PT y FR que
+cambian el idioma sin salir de la pantalla actual y funcionan sin JavaScript; la preferencia
+se guarda en la cookie `vie_idioma` durante un año y el español queda como idioma por
+defecto. La app declara el idioma activo en `<html lang="...">` (`es`, `en-US`, `pt-BR` o
+`fr-CA`), traduce plantillas, mensajes de JavaScript, errores visibles de la API y
+etiquetas de exportación, y lee los textos de `app/i18n/es.json`, `app/i18n/en.json`,
+`app/i18n/pt.json` y `app/i18n/fr.json`.
 
 Todo cambio de interfaz actualiza los cuatro catálogos en la misma PR; `tests/test_idiomas.py`
 falla si una clave falta en un idioma. La documentación de usuario también se mantiene en
@@ -431,6 +432,14 @@ y, al agotarse, la app responde 429 sin llamar al modelo. La arquitectura, las v
 la fuente de la wiki y cómo evaluar respuestas están en
 [docs/asistente-soporte.md](docs/asistente-soporte.md). La página de usuario está en la
 wiki: [Asistente de soporte](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte).
+
+Desde #265 el asistente registra telemetría por solicitud (usuario, rol, conjunto, modelo,
+tokens, costo estimado, latencia y estado; nunca el texto de la pregunta), aplica presupuesto
+mensual en tokens o USD con precios por modelo y límites por usuario (allowance, delay,
+penalización y allowance dinámica), y expone al superadministrador el resumen, la tabla de
+usuarios y la exportación JSON/CSV con un token de solo lectura revocable. Las fórmulas,
+endpoints y el ejemplo de `curl` están en
+[docs/asistente-soporte.md](docs/asistente-soporte.md#presupuesto-costos-y-límites-por-usuario-265).
 
 ### Invitaciones y recordatorios automáticos
 
@@ -1021,9 +1030,11 @@ El proyecto sigue estas reglas:
   como guía de estilo.
 - **Merge**: solo el mantenedor (`@efsierraa`) aprueba o fusiona PRs.
 
-Las reglas completas —documentación, stacks de PRs, revisión con tres workers y frontend—
-están en [AGENTS.md](AGENTS.md). Los problemas de seguridad no van a un issue público: usa
-[SECURITY.md](SECURITY.md).
+Las reglas completas —documentación, stacks de PRs, modo asamblea con perfiles funcionales
+y frontend— están en [AGENTS.md](AGENTS.md); el protocolo, las plantillas y el plan de
+evaluación de la asamblea están en [docs/modo-asamblea.md](docs/modo-asamblea.md)
+([English](docs/modo-asamblea-en.md)). Los problemas de seguridad no van a un issue
+público: usa [SECURITY.md](SECURITY.md).
 
 ## Licencia
 
