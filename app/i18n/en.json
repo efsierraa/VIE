@@ -1828,6 +1828,7 @@
   "js.paquetes_csv.config_invalida": "The page is missing part of the import configuration; reload the page.",
   "js.paquetes_csv.error_http": "{mensaje} (HTTP {status})",
   "js.paquetes_csv.reintento_seguro": "Retrying with the same file does not duplicate packages.",
+  "js.paquetes_csv.error_respuesta": "The server response is missing the import summary; review the preview again.",
   "error.api.paquetes_csv_vacio": "The CSV is empty or has no data rows",
   "error.api.paquetes_csv_grande": "The CSV cannot exceed {max} MB",
   "error.api.paquetes_csv_tipo": "The file must be a CSV",

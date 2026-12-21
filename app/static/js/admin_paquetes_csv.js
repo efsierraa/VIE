@@ -32,6 +32,10 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     clave: th.dataset.columna || "",
     etiqueta: th.textContent.trim(),
   }));
+  const CLAVES_COLUMNAS_CSV = ["linea", "estado", "paquete", "motivo"];
+  if (CLAVES_COLUMNAS_CSV.some(clave => !columnasCsv.some(col => col.clave === clave))) {
+    console.warn("paquetes_csv_columnas_incompletas");
+  }
   const ETIQUETAS_ESTADO_CSV = {
     crear: "js.paquetes_csv.estado_crear",
     creado: "js.paquetes_csv.estado_creado",
@@ -49,9 +53,10 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   let generacionCsv = 0;
 
   function texto(clave, parametros) {
-    return typeof window.tSeguro === "function"
-      ? window.tSeguro(clave, parametros)
-      : (typeof window.t === "function" ? window.t(clave, parametros) : clave);
+    if (typeof window.tSeguro === "function") return window.tSeguro(clave, parametros);
+    if (typeof window.t === "function") return window.t(clave, parametros);
+    console.warn("tseguro_ausente", clave);
+    return clave;
   }
 
   function bloquearCsv(boton, activo) {
@@ -210,9 +215,21 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   }
 
   function urlCsvValida(url) {
-    if (url) return true;
-    mostrarErrorCsv(texto("js.paquetes_csv.config_invalida"));
-    return false;
+    if (!url) {
+      mostrarErrorCsv(texto("js.paquetes_csv.config_invalida"));
+      return false;
+    }
+    let destino = null;
+    try {
+      destino = new URL(url, window.location.origin);
+    } catch {
+      destino = null;
+    }
+    if (!destino || destino.origin !== window.location.origin) {
+      mostrarErrorCsv(texto("js.paquetes_csv.config_invalida"));
+      return false;
+    }
+    return true;
   }
 
   function mensajeErrorCsv(r, j, claveBase) {
@@ -222,7 +239,8 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   }
 
   function datosDeRespuesta(j) {
-    const resumen = j && j.resumen ? j.resumen : {};
+    if (!j || !j.resumen || typeof j.resumen !== "object") return null;
+    const resumen = j.resumen;
     return {
       total: Number(resumen.total) || 0,
       creados: Number(resumen.creados) || 0,
@@ -235,7 +253,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   function enviarArchivoCsv(url, archivo) {
     const fd = new FormData();
     fd.append("file", archivo, archivo.name);
-    return fetch(url, {method: "POST", body: fd});
+    return fetch(url, {method: "POST", body: fd, credentials: "same-origin"});
   }
 
   formCsv.addEventListener("submit", async e => {
@@ -266,8 +284,13 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
         mostrarErrorCsv(mensajeErrorCsv(r, j, "js.paquetes_csv.error_archivo"));
         return;
       }
-      renderFilasCsv(j.filas);
       const d = datosDeRespuesta(j);
+      if (!d) {
+        limpiarVistaCsv();
+        mostrarErrorCsv(texto("js.paquetes_csv.error_respuesta"));
+        return;
+      }
+      renderFilasCsv(j.filas);
       if (resumenCsv) {
         resumenCsv.textContent = texto("js.paquetes_csv.resumen_preview", {
           total: d.total,
@@ -330,7 +353,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       const j = await leerJsonCsv(r);
       if (generacion !== generacionCsv) return;
       if (!r.ok || !j.ok) {
-        if (r.status >= 400 && r.status < 500) limpiarVistaCsv();
+        if (r.status >= 400) limpiarVistaCsv();
         const aviso = mensajeErrorCsv(r, j, "js.paquetes_csv.error_importar");
         mostrarErrorCsv(
           r.status >= 500
@@ -339,8 +362,13 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
         );
         return;
       }
-      renderFilasCsv(j.filas);
       const d = datosDeRespuesta(j);
+      if (!d) {
+        limpiarVistaCsv();
+        mostrarErrorCsv(texto("js.paquetes_csv.error_respuesta"));
+        return;
+      }
+      renderFilasCsv(j.filas);
       if (resumenCsv) {
         resumenCsv.textContent = texto("js.paquetes_csv.resumen_importado", {
           creados: d.creados,
@@ -359,6 +387,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       irAlResultado(vistaCsv);
     } catch (error) {
       if (generacion !== generacionCsv) return;
+      limpiarVistaCsv();
       mostrarErrorCsv(
         texto("js.paquetes_csv.error_red") + " " + texto("js.paquetes_csv.reintento_seguro")
       );

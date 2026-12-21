@@ -407,10 +407,6 @@ def _validar_fila(
                 )
             tower, apartment = torre_res, apto_res
             resident_id = residente["id"]
-            nombre_destinatario = (
-                f"{residente['nombres']} {residente['apellidos']}".strip()
-                or residente["username"]
-            )
         else:
             if not nombres or not apellidos:
                 raise ErrorFila(i18n.t("error.api.paquetes_csv_residente_identificacion"))
@@ -442,10 +438,10 @@ def _validar_fila(
                 )
             tower, apartment = torre_res, apto_res
             resident_id = residente["id"]
-            nombre_destinatario = (
-                f"{residente['nombres']} {residente['apellidos']}".strip()
-                or residente["username"]
-            )
+        nombre_destinatario = (
+            f"{residente['nombres']} {residente['apellidos']}".strip()
+            or residente["username"]
+        )
         tercero = False
         tercero_nombres = None
         tercero_apellidos = None
@@ -469,9 +465,6 @@ def _validar_fila(
         nombre_destinatario = nombre_tercero
         residente_username = None
         resident_id = None
-
-    if destinatario == "residente" and resident_id is None:
-        raise ErrorFila(i18n.t("error.api.paquetes_csv_residente_identificacion"))
 
     marca_unica = valores["marca_unica"]
     if marca_unica:
@@ -625,32 +618,54 @@ def _violacion_unica(error: IntegrityError) -> bool:
     return "unique" in texto or "duplicate key" in texto
 
 
+def _restriccion_duplicado_contingencia(error: IntegrityError) -> str | None:
+    """Clave de contingencia o guía en portería, solo si esa restricción falló."""
+    original = getattr(error, "orig", error)
+    nombre = str(
+        getattr(getattr(original, "diag", None), "constraint_name", None) or ""
+    ).lower()
+    if "clave_contingencia" in nombre:
+        return "clave"
+    if "guia_porteria" in nombre or "numero_guia" in nombre:
+        return "guia"
+    texto = str(original).lower()
+    if "clave_contingencia" in texto:
+        return "clave"
+    if "numero_guia" in texto:
+        return "guia"
+    return None
+
+
 def _estado_duplicado_existente(
-    db: Session, cid: int, datos: dict
+    db: Session, cid: int, datos: dict, tipo: str | None = None
 ) -> tuple[str, str] | None:
-    existe = (
-        db.query(Package.id)
-        .filter(
-            Package.conjunto_id == cid,
-            Package.clave_contingencia == datos["clave_contingencia"],
-        )
-        .first()
-    )
-    if existe is not None:
-        return "duplicado", _motivo_duplicado_clave(datos["clave_contingencia"])
-    guia = datos["numero_guia"]
-    if guia:
-        guia_existe = (
+    if tipo in (None, "clave"):
+        existe = (
             db.query(Package.id)
             .filter(
                 Package.conjunto_id == cid,
-                Package.numero_guia == guia,
-                Package.status == "en_porteria",
+                Package.clave_contingencia == datos["clave_contingencia"],
             )
             .first()
         )
-        if guia_existe is not None:
-            return "duplicado", i18n.t("error.api.paquetes_csv_duplicado_guia", guia=guia)
+        if existe is not None:
+            return "duplicado", _motivo_duplicado_clave(datos["clave_contingencia"])
+    if tipo in (None, "guia"):
+        guia = datos["numero_guia"]
+        if guia:
+            guia_existe = (
+                db.query(Package.id)
+                .filter(
+                    Package.conjunto_id == cid,
+                    Package.numero_guia == guia,
+                    Package.status == "en_porteria",
+                )
+                .first()
+            )
+            if guia_existe is not None:
+                return "duplicado", i18n.t(
+                    "error.api.paquetes_csv_duplicado_guia", guia=guia
+                )
     return None
 
 
@@ -719,9 +734,11 @@ def _insertar_paquete(
                 or "",
                 getattr(getattr(original, "diag", None), "constraint_name", None) or "",
             )
-            duplicado = _estado_duplicado_existente(db, cid, datos)
-            if duplicado is not None:
-                return duplicado
+            tipo_duplicado = _restriccion_duplicado_contingencia(error)
+            if tipo_duplicado is not None:
+                duplicado = _estado_duplicado_existente(db, cid, datos, tipo_duplicado)
+                if duplicado is not None:
+                    return duplicado
             if not _violacion_unica(error):
                 return "error", i18n.t("error.api.paquetes_csv_error_guardar")
         except SQLAlchemyError:

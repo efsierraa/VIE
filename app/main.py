@@ -712,7 +712,13 @@ def _agregar_columnas_contingencia_paquetes() -> None:
             )
         if fragmentos:
             definicion = " ".join(
-                definicion_indice(nombre).lower().replace("(", " ").replace(")", " ").split()
+                definicion_indice(nombre)
+                .lower()
+                .replace("::text", " ")
+                .replace('"', " ")
+                .replace("(", " ")
+                .replace(")", " ")
+                .split()
             )
             if not all(fragmento.lower() in definicion for fragmento in fragmentos):
                 raise RuntimeError(
