@@ -50,6 +50,8 @@ async function leerJsonRespuesta(respuesta) {
   }
 }
 
+// asistente_markdown.js se carga antes con defer; si el módulo falta, las
+// referencias se muestran sin enlace y el texto como párrafo plano.
 function urlWikiSegura(valor, base) {
   if (!window.VieMarkdown || typeof window.VieMarkdown.urlWikiSegura !== "function") return "";
   return window.VieMarkdown.urlWikiSegura(valor, base);
@@ -898,6 +900,7 @@ function configurarAsistente(dialogo) {
   configurarVoz();
   configurarAsa();
   sincronizarTamano();
+  sincronizarDescripcionFotos();
   function manejarResize() {
     if (!dialogo.isConnected) {
       window.removeEventListener("resize", manejarResize);
@@ -906,6 +909,9 @@ function configurarAsistente(dialogo) {
     if (dialogo.open) sincronizarTamano();
   }
   window.addEventListener("resize", manejarResize);
+  window.addEventListener("pagehide", () => {
+    window.removeEventListener("resize", manejarResize);
+  }, {once: true});
 
   campo.addEventListener("keydown", (evento) => {
     if (
@@ -1016,6 +1022,8 @@ function configurarAsistente(dialogo) {
         aplicarCompositor(true, false, true);
       }
       llevarRespuestaAVista(respuestaNueva);
+    } catch {
+      mostrarErrorTemporal(window.tSeguro("js.asistente.envio_error"));
     } finally {
       if (pensando) quitarPensando(pensando);
       terminarEnvio();

@@ -2088,8 +2088,7 @@ dialog.dialogo-asistente::backdrop { background: rgba(0, 0, 0, 0.45); }
   outline-offset: 2px;
 }
 .dialogo-asistente .boton-icono:disabled { opacity: 0.45; cursor: not-allowed; }
-#asistente-fotos:focus-visible + label[for="asistente-fotos"],
-.dialogo-asistente-herramientas:has(#asistente-fotos:focus-visible) label[for="asistente-fotos"] {
+#asistente-fotos:focus-visible + label[for="asistente-fotos"] {
   outline: 2px solid var(--verde);
   outline-offset: 2px;
 }
@@ -2215,8 +2214,8 @@ dialog.dialogo-asistente::backdrop { background: rgba(0, 0, 0, 0.45); }
 }
 @media (max-width: 560px) {
   dialog.dialogo-asistente {
-    width: 100vw;
-    max-width: 100vw;
+    width: 100%;
+    max-width: 100%;
     height: 100vh;
     height: 100dvh;
     max-height: 100vh;
@@ -2243,6 +2242,7 @@ dialog.dialogo-asistente::backdrop { background: rgba(0, 0, 0, 0.45); }
   .asistente-redimensionar { display: none; }
 }
 @media (pointer: coarse) {
+  .dialogo-asistente-pie { padding-right: calc(1rem + env(safe-area-inset-right)); }
   .dialogo-asistente-enlaces { padding-right: 0; }
   .asistente-redimensionar { display: none; }
 }
