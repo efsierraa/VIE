@@ -17,8 +17,8 @@ function paisOpcionNormalizada(select, valor) {
 
 function paisEsValido(form, valor, permitirLegado = "") {
   const select = form && form.querySelector ? form.querySelector("select[name=pais]") : null;
+  if (!select) return true;
   const { normalizado, opcion } = paisOpcionNormalizada(select, valor);
-  if (!select) return false;
   if (!opcion) return false;
   const legado = String(permitirLegado || "").trim().toUpperCase();
   if (opcion.dataset.habilitado === "1") return true;

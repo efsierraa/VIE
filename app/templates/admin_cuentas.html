@@ -117,7 +117,7 @@
       </td>
       <td class="acciones-cuenta">
         <div class="acciones-cuenta-botones">
-          <button class="small" data-editar-cuenta="{{ u.id }}" data-usuario="{{ u.username }}" data-nombres="{{ u.nombres }}" data-apellidos="{{ u.apellidos }}" data-cel="{{ u.celular or '' }}" data-email="{{ u.email or '' }}" data-torre="{{ u.tower or '' }}" data-apto="{{ u.apartment or '' }}" data-ayuda-whatsapp="{{ perfil_u.ayuda_whatsapp }}" data-placeholder-celular="{{ perfil_u.placeholder_celular }}">{{ t('comun.editar') }}</button>
+          <button class="small" data-editar-cuenta="{{ u.id }}" data-usuario="{{ u.username }}" data-nombres="{{ u.nombres }}" data-apellidos="{{ u.apellidos }}" data-cel="{{ u.celular or '' }}" data-email="{{ u.email or '' }}" data-torre="{{ u.tower or '' }}" data-apto="{{ u.apartment or '' }}" data-placeholder-celular="{{ perfil_u.placeholder_celular }}">{{ t('comun.editar') }}</button>
           {% if u.id != user.id %}
             {% if pendiente %}
             <button class="small" data-reenviar-invitacion="{{ u.id }}" data-nombre="{{ u.nombre_completo }}">{{ t('cuentas.reenviar_invitacion') }}</button>

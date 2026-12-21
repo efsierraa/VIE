@@ -10,6 +10,10 @@
     window.tSeguro = function (clave) { return clave; };
   }
   const DOCUMENTO_GENERICO = window.tSeguro("doc.documento_generico");
+  function esClavePeligrosa(clave) {
+    const k = String(clave || "").toLowerCase();
+    return k === "__proto__" || k === "constructor" || k === "prototype";
+  }
   const CLAVE_CAMARA = "vie_camara_id";
   const URL_HTML5_QRCODE = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
   const INTEGRIDAD_HTML5_QRCODE = "sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+";
@@ -109,8 +113,7 @@
     const base = {};
     if (tipo && typeof tipo === "object") {
       Object.entries(tipo).forEach(([clave, valor]) => {
-        const k = String(clave).toLowerCase();
-        if (k === "__proto__" || k === "constructor" || k === "prototype") return;
+        if (esClavePeligrosa(clave)) return;
         base[clave] = valor;
       });
     }
@@ -139,7 +142,7 @@
     const base = {};
     if (perfil && typeof perfil === "object") {
       Object.entries(perfil).forEach(([clave, valor]) => {
-        if (clave === "__proto__" || clave === "constructor" || clave === "prototype") return;
+        if (esClavePeligrosa(clave)) return;
         if (clave === "etiquetas_tipo") return;
         base[clave] = valor;
       });
@@ -173,9 +176,8 @@
     }
     const etiquetas = Object.create(null);
     Object.entries(etiquetasBase).forEach(([clave, valor]) => {
+      if (esClavePeligrosa(clave)) return;
       const k = String(clave).toUpperCase();
-      const kMin = k.toLowerCase();
-      if (kMin === "__proto__" || kMin === "constructor" || kMin === "prototype") return;
       etiquetas[k] = valor;
     });
     tipos.forEach((tipo) => {
@@ -1570,9 +1572,7 @@
     const tiposPorValor = Object.create(null);
     tipos.forEach((tipo) => {
       const claveTipo = String(tipo.valor || "").toUpperCase();
-      if (claveTipo === "__PROTO__" || claveTipo === "CONSTRUCTOR" || claveTipo === "PROTOTYPE") {
-        return;
-      }
+      if (esClavePeligrosa(claveTipo)) return;
       tiposPorValor[claveTipo] = tipo;
     });
     const estado = {

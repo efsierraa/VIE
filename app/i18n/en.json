@@ -1751,8 +1751,6 @@
   "js.soporte.handoff_idioma": "Language: {idioma}",
   "acerca.asistente_p3": "It lets you dictate the question, attach up to {max} photos, consult only the wiki, and carry the conversation preloaded into Support when there is no coverage or a service failure, without publishing anything automatically.",
   "error.doc.tipo_requerido_mrz": "Specify the document type for this MRZ",
-  "cuentas.ayuda_editar_pre": "A resident requires tower and apartment. Mobile (",
-  "cuentas.ayuda_editar_post": ") and email are optional and used for package notices. Every edit is recorded in the edit log.",
   "app.fecha_utc_respaldo": "{fecha} UTC",
   "js.verif.sin_tipo": "Could not determine the document type to check. Reload the page and try again.",
   "js.verif.autoridad_generica": "competent authority",

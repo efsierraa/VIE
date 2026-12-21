@@ -141,9 +141,7 @@ const editCuentaCard = document.getElementById("edit-cuenta-card");
 const editCuentaForm = document.getElementById("edit-cuenta-form");
 if (editCuentaCard && editCuentaForm) {
   const editCel = document.getElementById("edit-c-cel");
-  const editAyuda = document.getElementById("edit-c-ayuda-whatsapp");
   const placeholderCelularBase = editCel ? editCel.placeholder : "";
-  const ayudaWhatsappBase = editAyuda ? editAyuda.textContent : "";
   document.querySelectorAll("[data-editar-cuenta]").forEach(btn => btn.addEventListener("click", () => {
     editCuentaForm.dataset.id = btn.dataset.editarCuenta;
     editCuentaForm.dataset.usuario = String(btn.dataset.usuario || "").trim().toLowerCase();
@@ -153,9 +151,6 @@ if (editCuentaCard && editCuentaForm) {
     if (editCel) {
       editCel.value = btn.dataset.cel || "";
       editCel.placeholder = btn.dataset.placeholderCelular || placeholderCelularBase;
-    }
-    if (editAyuda) {
-      editAyuda.textContent = btn.dataset.ayudaWhatsapp || ayudaWhatsappBase;
     }
     document.getElementById("edit-c-email").value = btn.dataset.email || "";
     asignarCampo("edit-c-torre", btn.dataset.torre || "");

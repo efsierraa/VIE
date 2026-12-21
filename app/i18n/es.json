@@ -1751,8 +1751,6 @@
   "js.soporte.handoff_idioma": "Idioma: {idioma}",
   "acerca.asistente_p3": "Permite dictar la pregunta, adjuntar hasta {max} fotos, consultar solo la wiki y llevar la conversación precargada a Soporte cuando no hay cobertura o el servicio falla, sin publicar nada automáticamente.",
   "error.doc.tipo_requerido_mrz": "Indica el tipo de documento para esta MRZ",
-  "cuentas.ayuda_editar_pre": "Un residente requiere torre y apartamento. El celular (",
-  "cuentas.ayuda_editar_post": ") y el correo son opcionales y se usan para los avisos de paquetes. Toda edición queda registrada en el control de ediciones.",
   "app.fecha_utc_respaldo": "{fecha} UTC",
   "js.verif.sin_tipo": "No se pudo determinar el tipo de documento para cotejar. Recarga la página e inténtalo de nuevo.",
   "js.verif.autoridad_generica": "autoridad competente",
