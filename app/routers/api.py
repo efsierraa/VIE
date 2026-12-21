@@ -5278,9 +5278,9 @@ def _autorizar_exportacion_asistente(
         return "token"
     usuario = current_user_or_none(request, db)
     if usuario is None:
-        raise HTTPException(401, "No autenticado")
+        raise HTTPException(401, i18n.t("error.api.no_autenticado"))
     if usuario.role != ROLE_SUPERADMIN:
-        raise HTTPException(403, "No autorizado")
+        raise HTTPException(403, i18n.t("error.no_autorizado"))
     return "sesion"
 
 
@@ -5298,9 +5298,9 @@ def exportar_asistente(
     db: Session = Depends(get_db),
 ):
     """Exporta eventos de uso en JSON o CSV con sesión o bearer de solo lectura."""
+    acceso = _autorizar_exportacion_asistente(request, db)
     verificar_limite(request, "asistente-exportar", 60, 60)
     registrar_intento(request, "asistente-exportar")
-    acceso = _autorizar_exportacion_asistente(request, db)
     try:
         resultado = asistente_presupuesto.exportar(
             db,

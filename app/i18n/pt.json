@@ -1996,7 +1996,7 @@
   "js.id.ayuda_manual_cnh": "Digite o número da CNH exatamente como aparece no seu documento. Tire uma foto de comprovação: o número sozinho não basta.",
   "js.id.foto_cnh": "Tirar foto da CNH",
   "js.id.foto_cnh_ayuda": "Tire uma foto da sua CNH. Ela é salva criptografada por 12 meses e só a veem porteiro e administração.",
-  "asistente.demorado": "O assistente aplicou uma espera à sua conta. Tente novamente em {segundos} segundos ou escreva para o Suporte em /soporte.",
+  "asistente.demora": "O assistente aplicou uma espera à sua conta. Tente novamente em {segundos} segundos ou escreva para o Suporte em /soporte.",
   "asistente.penalizado": "Sua conta está com uma pausa temporária no assistente. Tente novamente em {segundos} segundos ou escreva para o Suporte em /soporte.",
   "asistente.umbral_alcanzado": "Você atingiu o limite temporário de solicitações do assistente. Tente novamente em {segundos} segundos ou escreva para o Suporte em /soporte.",
   "asistente.allowance_agotada": "Você atingiu seu limite diário de solicitações do assistente. Volte amanhã ou escreva para o Suporte em /soporte.",

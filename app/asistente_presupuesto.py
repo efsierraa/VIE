@@ -33,11 +33,10 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any
 
-from sqlalchemy import case, func
+from sqlalchemy import case, func, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app import i18n
 from app.database import SessionLocal
 from app.models import (
     AsistenteAuditoria,
@@ -48,7 +47,7 @@ from app.models import (
     Conjunto,
     User,
 )
-from app.utils import utcnow
+from app.utils import patron_like, utcnow
 
 log = logging.getLogger("vie")
 
@@ -64,6 +63,9 @@ MAX_PENALIZACION_DIAS = 366
 MAX_TOKENS_PROVEEDOR = 1_000_000_000
 MAX_USUARIOS_POR_PAGINA = 100
 MAX_EXPORT_POR_PAGINA = 1000
+# Tope absoluto de página: evita OFFSET arbitrariamente grandes; además se
+# omite la consulta paginada cuando el desplazamiento supera el total.
+MAX_PAGINA = 10_000
 MAX_RANGO_DIAS = 366
 DIAS_POR_DEFECTO = 30
 TOP_USUARIOS_LIMITE = 10
@@ -446,15 +448,20 @@ def _normalizar_pagina(valor: Any, *, defecto: int, maximo: int | None, clave: s
 def normalizar_paginacion(
     pagina: Any, por_pagina: Any, *, max_por_pagina: int
 ) -> tuple[int, int]:
-    return (
-        _normalizar_pagina(pagina, defecto=1, maximo=None, clave="asistente.paginacion_invalida"),
-        _normalizar_pagina(
-            por_pagina,
-            defecto=25 if max_por_pagina == MAX_USUARIOS_POR_PAGINA else 100,
-            maximo=max_por_pagina,
-            clave="asistente.paginacion_invalida",
-        ),
+    numero_pagina = _normalizar_pagina(
+        pagina, defecto=1, maximo=None, clave="asistente.paginacion_invalida"
     )
+    if numero_pagina > MAX_PAGINA:
+        raise DatoAsistenteInvalido(
+            "paginacion_invalida", "asistente.paginacion_invalida"
+        )
+    tamano_pagina = _normalizar_pagina(
+        por_pagina,
+        defecto=25 if max_por_pagina == MAX_USUARIOS_POR_PAGINA else 100,
+        maximo=max_por_pagina,
+        clave="asistente.paginacion_invalida",
+    )
+    return numero_pagina, tamano_pagina
 
 
 def normalizar_conjunto_id(valor: Any) -> int | None:
@@ -865,7 +872,7 @@ def evaluar_limites(
             "demorada",
             "demora",
             retry,
-            "asistente.demorado",
+            "asistente.demora",
             {"segundos": retry},
         )
     if presupuesto_duro and presupuesto_agotado:
@@ -1156,17 +1163,37 @@ def actualizar_presupuesto(
         ]
         if anteriores != nuevos:
             cambios["precios"] = {"anterior": anteriores, "nuevo": nuevos}
-            db.query(AsistentePrecio).delete()
-            for fila in normalizado["precios"]:
-                db.add(
-                    AsistentePrecio(
-                        modelo=fila["modelo"],
-                        entrada_usd_millon=fila["entrada_usd_millon"],
-                        salida_usd_millon=fila["salida_usd_millon"],
-                        actualizado_por=getattr(actor, "username", None) or str(actor or "")[:50],
-                        actualizado_at=momento,
+            autor = (getattr(actor, "username", None) or str(actor or ""))[:50]
+            existentes = {
+                fila.modelo: fila for fila in db.query(AsistentePrecio).all()
+            }
+            modelos_nuevos = {
+                fila["modelo"]: fila for fila in normalizado["precios"]
+            }
+            for modelo, fila_existente in existentes.items():
+                if modelo not in modelos_nuevos:
+                    db.delete(fila_existente)
+            for modelo, fila in modelos_nuevos.items():
+                actual = existentes.get(modelo)
+                if actual is None:
+                    db.add(
+                        AsistentePrecio(
+                            modelo=modelo,
+                            entrada_usd_millon=fila["entrada_usd_millon"],
+                            salida_usd_millon=fila["salida_usd_millon"],
+                            actualizado_por=autor,
+                            actualizado_at=momento,
+                        )
                     )
-                )
+                else:
+                    actual.entrada_usd_millon = fila["entrada_usd_millon"]
+                    actual.salida_usd_millon = fila["salida_usd_millon"]
+                    actual.actualizado_por = autor
+                    actual.actualizado_at = momento
+            # Upsert/borrado incremental dentro de la misma transacción: los
+            # lectores concurrentes ven el estado anterior o el definitivo,
+            # nunca una tabla vacía a medio reemplazo.
+            db.flush()
     if cambios:
         if config_nueva:
             db.add(config)
@@ -1365,6 +1392,131 @@ def _entradas_usuarios(
     return entradas
 
 
+_REEMPLAZOS_SQL_ACENTOS = (
+    ("á", "a"),
+    ("à", "a"),
+    ("â", "a"),
+    ("ã", "a"),
+    ("ä", "a"),
+    ("é", "e"),
+    ("è", "e"),
+    ("ê", "e"),
+    ("ë", "e"),
+    ("í", "i"),
+    ("ì", "i"),
+    ("î", "i"),
+    ("ï", "i"),
+    ("ó", "o"),
+    ("ò", "o"),
+    ("ô", "o"),
+    ("õ", "o"),
+    ("ö", "o"),
+    ("ú", "u"),
+    ("ù", "u"),
+    ("û", "u"),
+    ("ü", "u"),
+    ("ç", "c"),
+    ("ñ", "n"),
+    ("Á", "a"),
+    ("À", "a"),
+    ("Â", "a"),
+    ("Ã", "a"),
+    ("Ä", "a"),
+    ("É", "e"),
+    ("È", "e"),
+    ("Ê", "e"),
+    ("Ë", "e"),
+    ("Í", "i"),
+    ("Ì", "i"),
+    ("Î", "i"),
+    ("Ï", "i"),
+    ("Ó", "o"),
+    ("Ò", "o"),
+    ("Ô", "o"),
+    ("Õ", "o"),
+    ("Ö", "o"),
+    ("Ú", "u"),
+    ("Ù", "u"),
+    ("Û", "u"),
+    ("Ü", "u"),
+    ("Ç", "c"),
+    ("Ñ", "n"),
+)
+
+_CTE_USUARIOS = """
+WITH agg AS (
+    SELECT username,
+           COUNT(*) AS solicitudes,
+           COALESCE(SUM(tokens_total), 0) AS tokens_total,
+           COALESCE(SUM(costo_usd), 0) AS costo_total,
+           COALESCE(SUM(CASE WHEN estado = 'demorada' THEN 1 ELSE 0 END), 0) AS demoradas,
+           COALESCE(SUM(CASE WHEN estado = 'rechazada' THEN 1 ELSE 0 END), 0) AS rechazadas,
+           MAX(id) AS ultimo_id
+    FROM asistente_uso_evento
+    WHERE fecha_utc >= :inicio AND fecha_utc <= :fin
+    GROUP BY username
+),
+ultimos AS (
+    SELECT e.username, e.rol, e.conjunto
+    FROM asistente_uso_evento e
+    JOIN agg a ON a.ultimo_id = e.id
+),
+user_first AS (
+    SELECT u.id, u.username, u.nombres, u.apellidos, u.role, u.conjunto_id
+    FROM users u
+    WHERE u.id = (
+        SELECT MIN(u2.id) FROM users u2 WHERE u2.username = u.username
+    )
+),
+base AS (
+    SELECT f.username,
+           TRIM(COALESCE(f.nombres, '') || ' ' || COALESCE(f.apellidos, '')) AS nombre,
+           f.role AS rol_usuario,
+           c.name AS conjunto_usuario
+    FROM user_first f
+    LEFT JOIN conjuntos c ON c.id = f.conjunto_id
+    WHERE f.role <> 'superadmin'
+    UNION ALL
+    SELECT f.username,
+           TRIM(COALESCE(f.nombres, '') || ' ' || COALESCE(f.apellidos, '')) AS nombre,
+           f.role AS rol_usuario,
+           c.name AS conjunto_usuario
+    FROM user_first f
+    LEFT JOIN conjuntos c ON c.id = f.conjunto_id
+    JOIN agg a ON a.username = f.username
+    WHERE f.role = 'superadmin'
+    UNION ALL
+    SELECT a.username, '' AS nombre, '' AS rol_usuario, '' AS conjunto_usuario
+    FROM agg a
+    WHERE NOT EXISTS (
+        SELECT 1 FROM user_first f WHERE f.username = a.username
+    )
+),
+detalle AS (
+    SELECT b.username,
+           b.nombre,
+           COALESCE(ul.rol, b.rol_usuario, '') AS rol,
+           COALESCE(ul.conjunto, b.conjunto_usuario, '') AS conjunto,
+           COALESCE(a.solicitudes, 0) AS solicitudes,
+           COALESCE(a.tokens_total, 0) AS tokens_total,
+           COALESCE(a.costo_total, 0) AS costo_total,
+           COALESCE(a.demoradas, 0) AS demoradas,
+           COALESCE(a.rechazadas, 0) AS rechazadas
+    FROM base b
+    LEFT JOIN agg a ON a.username = b.username
+    LEFT JOIN ultimos ul ON ul.username = b.username
+)
+"""
+
+
+def _sql_texto_normalizado(expresion: str) -> str:
+    """Expresión SQL portable (SQLite/PostgreSQL) sin mayúsculas ni tildes."""
+    resultado = f"LOWER({expresion})"
+    for origen, destino in _REEMPLAZOS_SQL_ACENTOS:
+        resultado = f"REPLACE({resultado}, '{origen}', '{destino}')"
+    return resultado
+
+
 def listar_usuarios(
     db: Session,
     *,
@@ -1375,44 +1527,108 @@ def listar_usuarios(
     por_pagina: Any = None,
     ahora: datetime | None = None,
 ) -> dict:
+    """Lista usuarios con filtro y paginación en SQL (sin cargar todo en memoria)."""
     momento = ahora or utcnow()
     inicio, fin = resolver_periodo(desde, hasta, hoy=momento.date())
     numero_pagina, tamano_pagina = normalizar_paginacion(
         pagina, por_pagina, max_por_pagina=MAX_USUARIOS_POR_PAGINA
     )
-    entradas = _entradas_usuarios(db, inicio, fin, ahora=momento)
     termino = _normalizar_texto_busqueda(buscar)
+    parametros = {"inicio": inicio.isoformat(), "fin": fin.isoformat()}
+    filtro_sql = ""
     if termino:
-        entradas = [
-            entrada
-            for entrada in entradas
-            if termino
-            in _normalizar_texto_busqueda(
-                " ".join(
-                    [
-                        entrada["username"],
-                        entrada["nombre"],
-                        entrada["rol"],
-                        entrada["conjunto"],
-                    ]
-                )
-            )
-        ]
-    entradas.sort(
-        key=lambda item: (
-            -item["solicitudes"],
-            -item["tokens_total"],
-            item["username"],
+        campos = (
+            "d.username || ' ' || d.nombre || ' ' || d.rol || ' ' || d.conjunto"
         )
+        filtro_sql = (
+            f"WHERE {_sql_texto_normalizado(campos)} LIKE :patron ESCAPE '!'"
+        )
+        parametros["patron"] = patron_like(termino)
+    total = int(
+        db.execute(
+            text(
+                _CTE_USUARIOS + f"SELECT COUNT(*) FROM detalle d {filtro_sql}"
+            ),
+            parametros,
+        ).scalar()
+        or 0
     )
-    total = len(entradas)
     inicio_pagina = (numero_pagina - 1) * tamano_pagina
+    filas: list[dict] = []
+    if inicio_pagina < total:
+        ejecucion = db.execute(
+            text(
+                _CTE_USUARIOS
+                + "SELECT d.username, d.nombre, d.rol, d.conjunto, d.solicitudes, "
+                "d.tokens_total, d.costo_total, d.demoradas, d.rechazadas "
+                f"FROM detalle d {filtro_sql} "
+                "ORDER BY d.solicitudes DESC, d.tokens_total DESC, d.username ASC "
+                "LIMIT :limite OFFSET :desplazamiento"
+            ),
+            {
+                **parametros,
+                "limite": tamano_pagina,
+                "desplazamiento": inicio_pagina,
+            },
+        )
+        filas = [dict(fila._mapping) for fila in ejecucion.all()]
+    if not filas:
+        return {
+            "ok": True,
+            "total": total,
+            "pagina": numero_pagina,
+            "por_pagina": tamano_pagina,
+            "usuarios": [],
+        }
+    config = _config_actual(db)
+    contexto = construir_contexto(db, config=config, ahora=momento)
+    usernames = [fila["username"] for fila in filas]
+    politicas = {
+        politica.username: politica
+        for politica in db.query(AsistenteUsuarioPolitica)
+        .filter(AsistenteUsuarioPolitica.username.in_(usernames))
+        .all()
+    }
+    usuarios = []
+    for fila in filas:
+        username = fila["username"]
+        politica = politicas.get(username)
+        override = (
+            int(politica.allowance_diaria)
+            if politica is not None and politica.allowance_diaria is not None
+            else None
+        )
+        usuarios.append(
+            {
+                "username": username,
+                "nombre": fila["nombre"] or "",
+                "rol": fila["rol"] or "",
+                "conjunto": fila["conjunto"] or "",
+                "solicitudes": int(fila["solicitudes"] or 0),
+                "tokens_total": int(fila["tokens_total"] or 0),
+                "costo_usd": formatear_usd(fila["costo_total"] or 0),
+                "allowance_diaria": override,
+                "allowance_efectiva": calcular_allowance_efectiva(
+                    config, contexto, override
+                ),
+                "delay_segundos": (
+                    int(politica.delay_segundos or 0)
+                    if politica is not None
+                    else 0
+                ),
+                "penalizacion_hasta": _serializar_penalizacion(
+                    politica.penalizacion_hasta if politica is not None else None
+                ),
+                "demoradas": int(fila["demoradas"] or 0),
+                "rechazadas": int(fila["rechazadas"] or 0),
+            }
+        )
     return {
         "ok": True,
         "total": total,
         "pagina": numero_pagina,
         "por_pagina": tamano_pagina,
-        "usuarios": entradas[inicio_pagina : inicio_pagina + tamano_pagina],
+        "usuarios": usuarios,
     }
 
 
@@ -1903,8 +2119,31 @@ def serializar_evento_exportacion(evento: AsistenteUsoEvento) -> dict:
     }
 
 
+def _primer_caracter_significativo(texto: str) -> str:
+    """Primer carácter visible: omite controles, formatos e invisibles Unicode."""
+    for caracter in texto:
+        if unicodedata.category(caracter) in {
+            "Cc",
+            "Cf",
+            "Cs",
+            "Co",
+            "Cn",
+            "Zl",
+            "Zp",
+            "Zs",
+        }:
+            continue
+        return caracter
+    return ""
+
+
 def celda_csv_segura(valor: Any) -> str:
-    """Convierte a texto y neutraliza fórmulas de hoja de cálculo."""
+    """Convierte a texto y neutraliza fórmulas de hoja de cálculo.
+
+    Además de `=`, `+`, `-`, `@`, tabulador y saltos de línea, mira el primer
+    carácter significativo saltando controles, espacios y formatos invisibles
+    (`\\u200b`, `\\ufeff`, `\\u00a0`, etc.): si es de fórmula, antepone `'`.
+    """
     if valor is None:
         return ""
     if isinstance(valor, bool):
@@ -1913,11 +2152,15 @@ def celda_csv_segura(valor: Any) -> str:
         texto = formatear_usd(valor)
     else:
         texto = str(valor)
-    peligro = ("=", "+", "-", "@", "\t", "\r", "\n")
-    if texto[:1] in peligro:
-        return "'" + texto
-    sin_espacios = texto.lstrip()
-    if sin_espacios != texto and sin_espacios[:1] in ("=", "+", "-", "@"):
+    if not texto:
+        return texto
+    peligro_inicial = ("=", "+", "-", "@", "\t", "\r", "\n")
+    if texto[0] in peligro_inicial or _primer_caracter_significativo(texto) in (
+        "=",
+        "+",
+        "-",
+        "@",
+    ):
         return "'" + texto
     return texto
 
@@ -1969,12 +2212,18 @@ def exportar(
     if conjunto is not None:
         consulta = consulta.filter(AsistenteUsoEvento.conjunto_id == conjunto)
     total = consulta.count()
-    eventos = (
-        consulta.order_by(AsistenteUsoEvento.created_at.asc(), AsistenteUsoEvento.id.asc())
-        .offset((numero_pagina - 1) * tamano_pagina)
-        .limit(tamano_pagina)
-        .all()
-    )
+    inicio_pagina = (numero_pagina - 1) * tamano_pagina
+    if inicio_pagina >= total:
+        eventos = []
+    else:
+        eventos = (
+            consulta.order_by(
+                AsistenteUsoEvento.created_at.asc(), AsistenteUsoEvento.id.asc()
+            )
+            .offset(inicio_pagina)
+            .limit(tamano_pagina)
+            .all()
+        )
     filas = [serializar_evento_exportacion(evento) for evento in eventos]
     periodo = {
         "desde": inicio.isoformat(),

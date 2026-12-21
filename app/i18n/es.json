@@ -1996,7 +1996,7 @@
   "js.id.ayuda_manual_cnh": "Escribe el número de la CNH tal como aparece en tu documento. Toma una foto de soporte: el número solo no basta.",
   "js.id.foto_cnh": "Tomar foto de la CNH",
   "js.id.foto_cnh_ayuda": "Toma una foto de tu CNH. Se guarda cifrada 12 meses y solo la ven guarda y administración.",
-  "asistente.demorado": "El asistente aplicó una espera a tu cuenta. Inténtalo de nuevo en {segundos} segundos o escribe a Soporte en /soporte.",
+  "asistente.demora": "El asistente aplicó una espera a tu cuenta. Inténtalo de nuevo en {segundos} segundos o escribe a Soporte en /soporte.",
   "asistente.penalizado": "Tu cuenta tiene una pausa temporal en el asistente. Inténtalo de nuevo en {segundos} segundos o escribe a Soporte en /soporte.",
   "asistente.umbral_alcanzado": "Alcanzaste el límite temporal de solicitudes del asistente. Inténtalo de nuevo en {segundos} segundos o escribe a Soporte en /soporte.",
   "asistente.allowance_agotada": "Alcanzaste tu límite diario de solicitudes del asistente. Vuelve mañana o escribe a Soporte en /soporte.",

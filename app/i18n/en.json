@@ -1996,7 +1996,7 @@
   "js.id.ayuda_manual_cnh": "Enter the CNH number exactly as it appears on your document. Take a supporting photo: the number alone is not enough.",
   "js.id.foto_cnh": "Take CNH photo",
   "js.id.foto_cnh_ayuda": "Take a photo of your CNH. It is stored encrypted for 12 months and only guards and administration can see it.",
-  "asistente.demorado": "The assistant applied a delay to your account. Try again in {segundos} seconds or write to Support at /soporte.",
+  "asistente.demora": "The assistant applied a delay to your account. Try again in {segundos} seconds or write to Support at /soporte.",
   "asistente.penalizado": "Your account has a temporary pause on the assistant. Try again in {segundos} seconds or write to Support at /soporte.",
   "asistente.umbral_alcanzado": "You reached the assistant's temporary request limit. Try again in {segundos} seconds or write to Support at /soporte.",
   "asistente.allowance_agotada": "You reached your daily assistant request limit. Come back tomorrow or write to Support at /soporte.",

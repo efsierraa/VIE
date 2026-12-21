@@ -40,7 +40,7 @@ WIKI_DIR = ROOT / "docs" / "wiki"
 PREGUNTA_PISCINA = "¿Puede un niño entrar solo a la piscina?"
 
 CLAVES_I18N_265 = (
-    "asistente.demorado",
+    "asistente.demora",
     "asistente.penalizado",
     "asistente.umbral_alcanzado",
     "asistente.allowance_agotada",
@@ -1571,3 +1571,215 @@ def test_claves_i18n_nuevas_en_es_en_pt():
         for clave in CLAVES_I18N_265:
             assert clave in catalogos[idioma], (idioma, clave)
             assert catalogos[idioma][clave].strip(), (idioma, clave)
+    assert "asistente.demorado" not in catalogos["es"]
+
+
+@pytest.mark.parametrize(
+    "valor",
+    [
+        "=SUM(A1)",
+        "+1+1",
+        "-2+3",
+        "@cmd",
+        "\t=cmd",
+        "\r=cmd",
+        "\n=cmd",
+        "\u200b=SUM(A1)",
+        "\ufeff+cmd",
+        "\u00a0-cmd",
+        "\u202e@cmd",
+        " \u2003=cmd",
+        "\u200b\u00a0=cmd",
+        "\x00=cmd",
+    ],
+)
+def test_celda_csv_segura_neutraliza_invisibles_y_controles(valor):
+    assert presupuesto.celda_csv_segura(valor) == "'" + valor
+
+
+def test_celda_csv_segura_conserva_texto_normal():
+    for valor in ("normal", "0.123456", "2026-04-01", "\u200btexto"):
+        assert presupuesto.celda_csv_segura(valor) == valor
+    assert presupuesto.celda_csv_segura(None) == ""
+    assert presupuesto.celda_csv_segura(True) == "true"
+    assert presupuesto.celda_csv_segura(Decimal("0.001000")) == "0.001000"
+
+
+def test_paginacion_rechaza_pagina_excesiva_y_evita_offset_grande(client, superadmin):
+    _evento(
+        username="guarda1",
+        rol="guarda",
+        fecha_utc="2026-04-10",
+        ahora=datetime(2026, 4, 10, 10, 0, 0),
+    )
+    for ruta, extra in (
+        ("/api/plataforma/asistente/usuarios", ""),
+        ("/api/plataforma/asistente/exportar", "&formato=json"),
+    ):
+        r = superadmin.get(
+            f"{ruta}?desde=2026-04-01&hasta=2026-04-30&pagina=1000000000000000000{extra}"
+        )
+        assert r.status_code == 400, (ruta, r.text)
+        assert r.json()["motivo"] == "paginacion_invalida"
+        r = superadmin.get(
+            f"{ruta}?desde=2026-04-01&hasta=2026-04-30&pagina=10001{extra}"
+        )
+        assert r.status_code == 400, (ruta, r.text)
+        # Página válida pero fuera del total: lista vacía sin OFFSET en SQL.
+        tamano = 100 if ruta.endswith("/usuarios") else 1000
+        r = superadmin.get(
+            f"{ruta}?desde=2026-04-01&hasta=2026-04-30&pagina=9999&por_pagina={tamano}{extra}"
+        )
+        assert r.status_code == 200, (ruta, r.text)
+        cuerpo = r.json()
+        assert cuerpo["pagina"] == 9999
+        assert cuerpo["por_pagina"] == tamano
+        if ruta.endswith("/usuarios"):
+            assert cuerpo["usuarios"] == []
+        else:
+            assert cuerpo["filas"] == []
+            assert cuerpo["total"] == 1
+
+
+def test_usuarios_busqueda_sql_sin_tildes_y_mayusculas(superadmin):
+    sufijo = uuid4().hex[:6]
+    username = f"u265t{sufijo}"
+    crear_cuenta_activa(
+        username,
+        role="guarda",
+        nombres="Álvaro",
+        apellidos="Muñoz",
+    )
+    _evento(
+        username=username,
+        rol="guarda",
+        conjunto="Conjunto Test",
+        tokens_total=120,
+        costo_usd=Decimal("0.001200"),
+        fecha_utc="2026-04-10",
+        ahora=datetime(2026, 4, 10, 10, 0, 0),
+    )
+    for termino in ("alvaro", "ALVARO", "munoz", "MUÑOZ", username.upper()):
+        r = superadmin.get(
+            "/api/plataforma/asistente/usuarios?desde=2026-04-01&hasta=2026-04-30"
+            f"&buscar={termino}"
+        )
+        assert r.status_code == 200, (termino, r.text)
+        cuerpo = r.json()
+        assert any(
+            fila["username"] == username for fila in cuerpo["usuarios"]
+        ), (termino, cuerpo)
+        fila = next(u for u in cuerpo["usuarios"] if u["username"] == username)
+        assert fila["nombre"] == "Álvaro Muñoz"
+        assert fila["rol"] == "guarda"
+        assert fila["solicitudes"] == 1
+        assert fila["tokens_total"] == 120
+        assert fila["costo_usd"] == "0.001200"
+
+
+def test_precios_actualizan_incrementalmente_sin_duplicar(superadmin):
+    r = superadmin.patch(
+        "/api/plataforma/asistente/presupuesto",
+        json={
+            "precios": [
+                {
+                    "modelo": "modelo-a",
+                    "entrada_usd_millon": "1",
+                    "salida_usd_millon": "2",
+                },
+                {
+                    "modelo": "modelo-b",
+                    "entrada_usd_millon": "3",
+                    "salida_usd_millon": "4",
+                },
+            ]
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert [f["modelo"] for f in r.json()["presupuesto"]["precios"]] == [
+        "modelo-a",
+        "modelo-b",
+    ]
+    with SessionLocal() as db:
+        antes = {fila.modelo: fila for fila in db.query(AsistentePrecio).all()}
+        assert set(antes) == {"modelo-a", "modelo-b"}
+
+    r = superadmin.patch(
+        "/api/plataforma/asistente/presupuesto",
+        json={
+            "precios": [
+                {
+                    "modelo": "modelo-a",
+                    "entrada_usd_millon": "5",
+                    "salida_usd_millon": "6",
+                },
+                {
+                    "modelo": "modelo-c",
+                    "entrada_usd_millon": "7",
+                    "salida_usd_millon": "8",
+                },
+            ]
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["presupuesto"]["precios"] == [
+        {
+            "modelo": "modelo-a",
+            "entrada_usd_millon": "5.000000",
+            "salida_usd_millon": "6.000000",
+        },
+        {
+            "modelo": "modelo-c",
+            "entrada_usd_millon": "7.000000",
+            "salida_usd_millon": "8.000000",
+        },
+    ]
+    with SessionLocal() as db:
+        filas = {fila.modelo: fila for fila in db.query(AsistentePrecio).all()}
+        assert set(filas) == {"modelo-a", "modelo-c"}
+        assert Decimal(str(filas["modelo-a"].entrada_usd_millon)) == Decimal("5")
+        assert Decimal(str(filas["modelo-a"].salida_usd_millon)) == Decimal("6")
+        assert Decimal(str(filas["modelo-c"].entrada_usd_millon)) == Decimal("7")
+        assert Decimal(str(filas["modelo-c"].salida_usd_millon)) == Decimal("8")
+
+
+def test_exportar_autentica_antes_del_rate_limit_y_traduce_errores(
+    client, superadmin, monkeypatch
+):
+    monkeypatch.setattr(limitador, "HABILITADO", True)
+    limitador._intentos.clear()
+    try:
+        anonimo = TestClient(app)
+        for _ in range(61):
+            r = anonimo.get("/api/plataforma/asistente/exportar")
+            assert r.status_code == 401
+            assert r.json()["detail"] == "No autenticado"
+        assert not any(
+            clave.startswith("asistente-exportar:")
+            for clave in limitador._intentos
+        )
+        anonimo.cookies.set("vie_idioma", "en")
+        r = anonimo.get("/api/plataforma/asistente/exportar")
+        assert r.status_code == 401
+        assert r.json()["detail"] == "Not authenticated"
+        anonimo.cookies.delete("vie_idioma")
+
+        token = superadmin.post(
+            "/api/plataforma/asistente/export-token"
+        ).json()["token"]
+        r = anonimo.get(
+            "/api/plataforma/asistente/exportar?desde=2026-04-01&hasta=2026-04-01",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert r.status_code == 200, r.text
+
+        login(client, "guarda1")
+        client.cookies.set("vie_idioma", "en")
+        try:
+            r = client.get("/api/plataforma/asistente/exportar")
+            assert r.status_code == 403
+            assert r.json()["detail"] == "Not authorized"
+        finally:
+            client.cookies.delete("vie_idioma")
+    finally:
+        limitador._intentos.clear()
