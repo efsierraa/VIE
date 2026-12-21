@@ -1999,6 +1999,7 @@
   "admin.config_zona_historica": "Zona guardada: {zona}",
   "admin.config_zona_efectiva_pais": "Zona efectiva: {zona} (según el país)",
   "admin.config_zona_efectiva_personalizada": "Zona efectiva: {zona} (personalizada)",
+  "admin.config_zona_efectiva_historica": "Zona efectiva: {zona} (guardada fuera del catálogo del país)",
   "admin.config_zona_ayuda": "Se usa para fechas, horas, «hoy», filtros por día, métricas diarias, exportaciones y recordatorios. Las marcas guardadas siguen en UTC; los vencimientos, códigos QR y tokens no cambian.",
   "zona.lugar.America/Bogota": "Bogotá",
   "zona.lugar.America/Mexico_City": "Ciudad de México",

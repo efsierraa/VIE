@@ -78,6 +78,7 @@ from app.paquetes_csv import (
 from app.paises import (
     PAIS_DEFECTO,
     PaisInvalido,
+    ZONAS_POR_PAIS,
     ZonaHorariaInvalida,
     perfil_seguro,
     perfil_traducido_seguro,
@@ -2085,8 +2086,10 @@ def actualizar_configuracion_conjunto(
     zona_horaria_nueva = zona_horaria_actual
     if "zona_horaria" in data.model_fields_set:
         try:
-            zona_horaria_nueva = validar_zona_horaria(conjunto.pais, data.zona_horaria)
-        except ZonaHorariaInvalida as exc:
+            zona_horaria_nueva = validar_zona_horaria(
+                conjunto.pais, data.zona_horaria, actual=zona_horaria_actual
+            )
+        except ValueError as exc:
             raise HTTPException(400, str(exc))
     cambios = []
     if bool(conjunto.usa_torre) != bool(data.usa_torre):
@@ -4355,6 +4358,15 @@ def editar_conjunto(
         if pais != conjunto.pais:
             cambios.append(f"país: '{conjunto.pais}' → '{pais}'")
             conjunto.pais = pais
+            if (
+                conjunto.zona_horaria
+                and conjunto.zona_horaria not in ZONAS_POR_PAIS.get(pais, ())
+            ):
+                cambios.append(
+                    f"zona horaria: '{conjunto.zona_horaria}' → automática "
+                    f"(no pertenece al catálogo de {pais})"
+                )
+                conjunto.zona_horaria = None
     if not cambios:
         return {
             "ok": True,

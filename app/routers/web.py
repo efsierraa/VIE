@@ -1636,6 +1636,12 @@ def admin_page(
     zona_historica = (
         zona_seleccionada if zona_seleccionada and zona_seleccionada not in zona_valores else ""
     )
+    if zona_historica:
+        zona_origen = "historica"
+    elif zona_es_personalizada:
+        zona_origen = "personalizada"
+    else:
+        zona_origen = "pais"
     return templates.TemplateResponse(
         request,
         "admin.html",
@@ -1650,7 +1656,7 @@ def admin_page(
             "zona_horaria_efectiva": zona_efectiva,
             "zona_horaria_pais": zona_pais,
             "zona_pais_nombre": zona_pais_nombre,
-            "zona_horaria_origen": "personalizada" if zona_es_personalizada else "pais",
+            "zona_horaria_origen": zona_origen,
             "email_habilitado": bool(
                 conjunto
                 and conjunto.email_habilitado

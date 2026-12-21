@@ -301,12 +301,14 @@ function actualizarZonaEfectiva() {
   const salida = document.getElementById("config-zona-efectiva");
   if (!select || !salida) return;
   const zonaPais = select.dataset.zonaPais || "";
-  const personalizada = Boolean(select.value);
-  const zona = personalizada ? select.value : zonaPais;
-  salida.textContent = window.tSeguro(
-    personalizada ? "admin.config_zona_efectiva_personalizada" : "admin.config_zona_efectiva_pais",
-    {zona}
-  );
+  const opcion = select.selectedOptions && select.selectedOptions[0];
+  const historica = Boolean(opcion && opcion.dataset.historica);
+  const personalizada = Boolean(select.value) && !historica;
+  const zona = personalizada || historica ? select.value : zonaPais;
+  let clave = "admin.config_zona_efectiva_pais";
+  if (historica) clave = "admin.config_zona_efectiva_historica";
+  else if (personalizada) clave = "admin.config_zona_efectiva_personalizada";
+  salida.textContent = window.tSeguro(clave, {zona});
 }
 const zonaHorariaSelect = document.getElementById("config-zona-horaria");
 if (zonaHorariaSelect) {

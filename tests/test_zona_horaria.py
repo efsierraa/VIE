@@ -146,6 +146,9 @@ def test_catalogo_zonas_herencia_y_fallbacks():
         paises.validar_zona_horaria("US", "No/Existe")
     with pytest.raises(paises.ZonaHorariaInvalida):
         paises.validar_zona_horaria("CO", "Europe/Madrid")
+    assert paises.validar_zona_horaria(
+        "CO", "Europe/Madrid", actual="Europe/Madrid"
+    ) == "Europe/Madrid"
     with pytest.raises(paises.ZonaHorariaInvalida):
         paises.validar_zona_horaria(None, "America/Bogota")
     with pytest.raises(paises.ZonaHorariaInvalida):
@@ -374,7 +377,7 @@ def test_admin_render_selector_heredado_override_e_historico(client):
     _conjunto_datos(pais="CO", zona_horaria="Europe/Madrid")
     page = client.get("/admin").text
     assert '<option value="Europe/Madrid" data-historica="1" selected>Zona guardada: Europe/Madrid</option>' in page
-    assert "Zona efectiva: Europe/Madrid (personalizada)" in page
+    assert "Zona efectiva: Europe/Madrid (guardada fuera del catálogo del país)" in page
     assert _conjunto_actual().zona_horaria == "Europe/Madrid"
 
     # Datos que recibe el cliente llevan la zona efectiva del conjunto.

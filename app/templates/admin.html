@@ -27,7 +27,6 @@
 
 {% set torre_lower = cfg.etiqueta_torre|lower %}
 {% set apartamento_lower = cfg.etiqueta_apartamento|lower %}
-{% set perfil_pais = perfil_de_usuario(user if user is defined else none) %}
 <section class="card" id="configuracion-conjunto">
   <h2>{{ t('admin.config_titulo') }}</h2>
   <p class="hint">{{ t('admin.config_intro', torre=torre_lower, apartamento=apartamento_lower) }}</p>
@@ -61,7 +60,7 @@
           {% endif %}
         </select>
       </label>
-      <p id="config-zona-efectiva" class="hint" role="status" aria-live="polite">{% if zona_horaria_origen == 'personalizada' %}{{ t('admin.config_zona_efectiva_personalizada', zona=zona_horaria_efectiva) }}{% else %}{{ t('admin.config_zona_efectiva_pais', zona=zona_horaria_efectiva) }}{% endif %}</p>
+      <p id="config-zona-efectiva" class="hint" role="status" aria-live="polite">{% if zona_horaria_origen == 'historica' %}{{ t('admin.config_zona_efectiva_historica', zona=zona_horaria_efectiva) }}{% elif zona_horaria_origen == 'personalizada' %}{{ t('admin.config_zona_efectiva_personalizada', zona=zona_horaria_efectiva) }}{% else %}{{ t('admin.config_zona_efectiva_pais', zona=zona_horaria_efectiva) }}{% endif %}</p>
       <p class="hint">{{ t('admin.config_zona_ayuda') }}</p>
     </div>
     <button type="submit">{{ t('admin.config_guardar') }}</button>

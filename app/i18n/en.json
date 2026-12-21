@@ -1999,6 +1999,7 @@
   "admin.config_zona_historica": "Stored zone: {zona}",
   "admin.config_zona_efectiva_pais": "Effective time zone: {zona} (according to the country)",
   "admin.config_zona_efectiva_personalizada": "Effective time zone: {zona} (custom)",
+  "admin.config_zona_efectiva_historica": "Effective time zone: {zona} (stored outside the country catalog)",
   "admin.config_zona_ayuda": "Used for dates, times, “today”, day filters, daily metrics, exports, and reminders. Stored timestamps remain in UTC; expirations, QR codes, and tokens do not change.",
   "zona.lugar.America/Bogota": "Bogota",
   "zona.lugar.America/Mexico_City": "Mexico City",

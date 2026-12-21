@@ -1999,6 +1999,7 @@
   "admin.config_zona_historica": "Fuso salvo: {zona}",
   "admin.config_zona_efectiva_pais": "Fuso efetivo: {zona} (conforme o país)",
   "admin.config_zona_efectiva_personalizada": "Fuso efetivo: {zona} (personalizado)",
+  "admin.config_zona_efectiva_historica": "Fuso efetivo: {zona} (guardado fora do catálogo do país)",
   "admin.config_zona_ayuda": "Usado para datas, horas, “hoje”, filtros por dia, métricas diárias, exportações e lembretes. As marcas salvas continuam em UTC; vencimentos, códigos QR e tokens não mudam.",
   "zona.lugar.America/Bogota": "Bogotá",
   "zona.lugar.America/Mexico_City": "Cidade do México",

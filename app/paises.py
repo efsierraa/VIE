@@ -932,11 +932,14 @@ def origen_zona_horaria(conjunto) -> str:
     return "personalizada" if _zona_guardada(_conjunto_objetivo(conjunto)) else "pais"
 
 
-def validar_zona_horaria(codigo_pais, valor: str | None) -> str | None:
+def validar_zona_horaria(
+    codigo_pais, valor: str | None, actual: str | None = None
+) -> str | None:
     """Valida al guardar contra `ZONAS_POR_PAIS` del país del conjunto.
 
     `None` o cadena vacía limpian el override. Un valor fuera de la lista
-    curada (aunque sea un identificador IANA existente) se rechaza.
+    curada se rechaza salvo que sea exactamente el override histórico ya
+    guardado y siga siendo un identificador IANA válido.
     """
     if valor is None:
         return None
@@ -950,13 +953,25 @@ def validar_zona_horaria(codigo_pais, valor: str | None) -> str | None:
     )
     zonas = ZONAS_POR_PAIS.get(codigo, ()) if isinstance(codigo, str) and codigo in PAISES_HABILITADOS else ()
     if texto not in zonas:
-        raise ZonaHorariaInvalida(
-            _texto_i18n(
-                "error.zona_horaria.invalida",
-                f"Zona horaria no válida para este país: {texto}",
-                zona=texto,
+        conservado = actual is not None and texto == str(actual).strip()
+        if not conservado:
+            raise ZonaHorariaInvalida(
+                _texto_i18n(
+                    "error.zona_horaria.invalida",
+                    f"Zona horaria no válida para este país: {texto}",
+                    zona=texto,
+                )
             )
-        )
+        try:
+            _zoneinfo(texto)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ZonaHorariaInvalida(
+                _texto_i18n(
+                    "error.zona_horaria.invalida",
+                    f"Zona horaria no válida para este país: {texto}",
+                    zona=texto,
+                )
+            ) from exc
     return texto
 
 
@@ -995,9 +1010,13 @@ def perfil_ui(
     actual = perfil_traducido_seguro(perfil)
     if zona_horaria:
         try:
-            actual = dataclasses.replace(actual, zona_horaria=_zoneinfo(zona_horaria).key)
+            zona_efectiva = _zoneinfo(zona_horaria).key
         except (ZoneInfoNotFoundError, ValueError):
-            pass
+            try:
+                zona_efectiva = _zoneinfo(actual.zona_horaria).key
+            except (ZoneInfoNotFoundError, ValueError):
+                zona_efectiva = PERFILES[PAIS_DEFECTO].zona_horaria
+        actual = dataclasses.replace(actual, zona_horaria=zona_efectiva)
     return {
         "codigo": actual.codigo,
         "nombre": actual.nombre,
