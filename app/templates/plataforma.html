@@ -258,6 +258,310 @@
 </details>
 {% endif %}
 
+<details class="card" id="asistente-uso">
+  <summary>
+    <span class="integracion-linea">
+      <span>{{ t('plataforma.uso_titulo') }}</span>
+      <span class="integracion-resumen" id="asistente-uso-resumen-chips">
+        <span class="chip" id="asistente-uso-chip-estado" hidden></span>
+        <span class="chip" id="asistente-uso-chip-gasto" hidden></span>
+        <span class="chip" id="asistente-uso-chip-proyeccion" hidden></span>
+        <span class="chip" id="asistente-uso-chip-tokens" hidden></span>
+      </span>
+    </span>
+  </summary>
+  <p id="asistente-uso-rango" class="hint" hidden></p>
+  <p id="asistente-uso-estado" class="hint" role="status" aria-live="polite"></p>
+  <div id="asistente-uso-error" class="alert error" role="alert" hidden>
+    <span id="asistente-uso-error-texto"></span>
+    <button type="button" class="small" id="asistente-uso-reintentar">{{ t('plataforma.uso_reintentar') }}</button>
+  </div>
+  <p id="asistente-uso-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
+
+  <form class="form inline filters uso-filtros" id="asistente-uso-filtros" method="get" action="/plataforma">
+    <label>{{ t('plataforma.uso_periodo_label') }}
+      <select name="uso_periodo" id="asistente-uso-periodo">
+        <option value="mes">{{ t('plataforma.uso_periodo_mes') }}</option>
+        <option value="7d">{{ t('plataforma.uso_periodo_7d') }}</option>
+        <option value="30d">{{ t('plataforma.uso_periodo_30d') }}</option>
+        <option value="personalizado">{{ t('plataforma.uso_periodo_personalizado') }}</option>
+      </select>
+    </label>
+    <label id="asistente-uso-desde-campo" hidden>{{ t('plataforma.uso_desde') }}
+      <input type="date" name="uso_desde" id="asistente-uso-desde">
+    </label>
+    <label id="asistente-uso-hasta-campo" hidden>{{ t('plataforma.uso_hasta') }}
+      <input type="date" name="uso_hasta" id="asistente-uso-hasta">
+    </label>
+    <button type="submit">{{ t('plataforma.uso_aplicar') }}</button>
+  </form>
+  <p class="hint">{{ t('plataforma.uso_nota_utc') }}</p>
+  <p id="asistente-uso-filtro-error" class="alert error" role="alert" hidden></p>
+
+  <h3>{{ t('plataforma.uso_resumen_titulo') }}</h3>
+  <div class="stats" id="asistente-uso-stats">
+    <div class="stat"><strong id="asistente-uso-gasto">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.uso_stat_gasto') }}</span></div>
+    <div class="stat"><strong id="asistente-uso-restante">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.uso_stat_restante') }}</span></div>
+    <div class="stat"><strong id="asistente-uso-proyeccion">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.uso_stat_proyeccion') }}</span></div>
+    <div class="stat"><strong id="asistente-uso-tokens">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.uso_stat_tokens') }}</span></div>
+    <div class="stat"><strong id="asistente-uso-solicitudes">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.uso_stat_solicitudes') }}</span></div>
+    <div class="stat"><strong id="asistente-uso-usuarios-activos">{{ t('comun.sin_dato') }}</strong><span>{{ t('plataforma.uso_stat_usuarios') }}</span></div>
+  </div>
+  <div class="uso-progreso-linea">
+    <progress id="asistente-uso-progreso" max="100" value="0" aria-label="{{ t('plataforma.uso_progreso_aria') }}" hidden></progress>
+    <p id="asistente-uso-progreso-texto" class="hint" hidden></p>
+  </div>
+  <p id="asistente-uso-sin-presupuesto" class="hint" hidden>{{ t('plataforma.uso_sin_presupuesto') }}. <a href="#asistente-uso-presupuesto">{{ t('plataforma.uso_configurar_presupuesto') }}</a></p>
+  <p id="asistente-uso-proyeccion-detalle" class="hint" hidden></p>
+  <p class="hint">{{ t('plataforma.uso_nota_costos') }}</p>
+
+  <h3>{{ t('plataforma.uso_serie_titulo') }}</h3>
+  <p id="asistente-uso-serie-subtitulo" class="hint" hidden></p>
+  <p id="asistente-uso-serie-vacio" class="hint" hidden>{{ t('plataforma.uso_vacio_consumo') }}</p>
+  <div id="asistente-uso-serie" class="uso-serie"></div>
+  <details id="asistente-uso-serie-datos">
+    <summary>{{ t('plataforma.uso_ver_datos_diarios') }}</summary>
+    <div class="table-wrap">
+      <table class="uso-tabla">
+        <thead>
+          <tr>
+            <th scope="col">{{ t('plataforma.uso_col_fecha') }}</th>
+            <th scope="col">{{ t('plataforma.uso_col_solicitudes') }}</th>
+            <th scope="col">{{ t('plataforma.uso_col_tokens') }}</th>
+            <th scope="col">{{ t('plataforma.uso_col_costo') }}</th>
+          </tr>
+        </thead>
+        <tbody id="asistente-uso-serie-cuerpo"></tbody>
+      </table>
+    </div>
+  </details>
+
+  <div class="uso-columnas">
+    <section aria-labelledby="asistente-uso-top-titulo">
+      <h3 id="asistente-uso-top-titulo">{{ t('plataforma.uso_top_titulo') }}</h3>
+      <p id="asistente-uso-top-vacio" class="hint" hidden>{{ t('plataforma.uso_sin_usuarios') }}</p>
+      <div id="asistente-uso-top-wrap" class="table-wrap tabla-wrap-cartas">
+        <table class="tabla-cartas uso-tabla">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('plataforma.uso_col_puesto') }}</th>
+              <th scope="col">{{ t('comun.usuario') }}</th>
+              <th scope="col">{{ t('plataforma.uso_col_solicitudes') }}</th>
+              <th scope="col">{{ t('plataforma.uso_col_tokens') }}</th>
+              <th scope="col">{{ t('plataforma.uso_col_costo') }}</th>
+              <th scope="col"><span class="solo-lector">{{ t('plataforma.uso_col_barra') }}</span></th>
+            </tr>
+          </thead>
+          <tbody id="asistente-uso-top-cuerpo"></tbody>
+        </table>
+      </div>
+    </section>
+    <section aria-labelledby="asistente-uso-roles-titulo">
+      <h3 id="asistente-uso-roles-titulo">{{ t('plataforma.uso_roles_titulo') }}</h3>
+      <p id="asistente-uso-estados" class="hint" hidden></p>
+      <p id="asistente-uso-roles-vacio" class="hint" hidden>{{ t('plataforma.uso_vacio_consumo') }}</p>
+      <div id="asistente-uso-roles-wrap" class="table-wrap">
+        <table class="uso-tabla">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('comun.rol') }}</th>
+              <th scope="col">{{ t('plataforma.uso_col_solicitudes') }}</th>
+              <th scope="col">{{ t('plataforma.uso_col_tokens') }}</th>
+              <th scope="col">{{ t('plataforma.uso_col_costo') }}</th>
+              <th scope="col">{{ t('plataforma.uso_col_porcentaje') }}</th>
+            </tr>
+          </thead>
+          <tbody id="asistente-uso-roles-cuerpo"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <h3>{{ t('plataforma.uso_usuarios_titulo') }}</h3>
+  <form class="form inline filters uso-filtros" id="asistente-uso-usuarios-filtros">
+    <label>{{ t('comun.buscar') }}
+      <input type="search" name="buscar" id="asistente-uso-usuarios-buscar" autocomplete="off" spellcheck="false" placeholder="{{ t('plataforma.uso_usuarios_buscar') }}">
+    </label>
+    <label>{{ t('comun.rol') }}
+      <select name="rol" id="asistente-uso-usuarios-rol">
+        <option value="">{{ t('plataforma.uso_filtro_todos') }}</option>
+        <option value="admin">{{ t('rol.admin') }}</option>
+        <option value="guarda">{{ t('rol.guarda') }}</option>
+        <option value="residente">{{ t('rol.residente') }}</option>
+        <option value="piscina">{{ t('rol.piscina') }}</option>
+        <option value="superadmin">{{ t('rol.superadmin') }}</option>
+      </select>
+    </label>
+    <label>{{ t('plataforma.conjunto') }}
+      <select name="conjunto_id" id="asistente-uso-usuarios-conjunto">
+        <option value="">{{ t('plataforma.uso_filtro_todos') }}</option>
+        {% for item in organizaciones %}
+        {% for fila in item.conjuntos %}
+        <option value="{{ fila.c.id }}">{{ fila.c.name }}</option>
+        {% endfor %}
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">{{ t('plataforma.uso_filtrar') }}</button>
+  </form>
+  <p id="asistente-uso-usuarios-vacio" class="hint" hidden>{{ t('plataforma.uso_sin_usuarios') }}</p>
+  <div class="table-wrap tabla-wrap-cartas">
+    <table class="tabla-cartas tabla-acciones-fija uso-tabla">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('comun.usuario') }}</th>
+          <th scope="col">{{ t('plataforma.uso_col_uso') }}</th>
+          <th scope="col">{{ t('plataforma.uso_col_allowance') }}</th>
+          <th scope="col">{{ t('comun.estado') }}</th>
+          <th scope="col">{{ t('comun.acciones') }}</th>
+        </tr>
+      </thead>
+      <tbody id="asistente-uso-usuarios-cuerpo"></tbody>
+    </table>
+  </div>
+  <div class="paginador" id="asistente-uso-usuarios-paginador">
+    <button type="button" class="small" id="asistente-uso-usuarios-anterior">{{ t('comun.anterior') }}</button>
+    <span id="asistente-uso-usuarios-pagina"></span>
+    <button type="button" class="small" id="asistente-uso-usuarios-siguiente">{{ t('comun.siguiente') }}</button>
+  </div>
+
+  <details class="uso-detalle" id="asistente-uso-presupuesto">
+    <summary><span id="asistente-uso-presupuesto-resumen">{{ t('plataforma.uso_presupuesto_titulo') }}</span></summary>
+    <form class="form" id="asistente-uso-presupuesto-form" novalidate>
+      <div class="row">
+        <label>{{ t('plataforma.uso_presupuesto_usd') }}
+          <input name="presupuesto_mensual_usd" type="number" min="0" step="0.01" inputmode="decimal">
+        </label>
+        <label>{{ t('plataforma.uso_presupuesto_tokens') }}
+          <input name="presupuesto_mensual_tokens" type="number" min="0" step="1" inputmode="numeric">
+        </label>
+      </div>
+      <p class="hint">{{ t('plataforma.uso_presupuesto_ayuda') }}</p>
+      <p id="asistente-uso-actualizado" class="hint" hidden></p>
+      <fieldset class="uso-precios">
+        <legend>{{ t('plataforma.uso_precios_leyenda') }}</legend>
+        <p class="hint">{{ t('plataforma.uso_precios_ejemplo') }}</p>
+        <div id="asistente-uso-precios"></div>
+        <button type="button" class="small" id="asistente-uso-anadir-precio">{{ t('plataforma.uso_precio_anadir') }}</button>
+      </fieldset>
+      <div class="row">
+        <label>{{ t('plataforma.uso_margen_label') }}
+          <input name="margen_dinamico_pct" type="number" min="0" max="100" step="1" inputmode="numeric">
+        </label>
+        <label>{{ t('plataforma.uso_umbral_delay_label') }}
+          <input name="delay_umbral_solicitudes" type="number" min="0" step="1" inputmode="numeric">
+        </label>
+        <label>{{ t('plataforma.uso_delay_global_label') }}
+          <input name="delay_segundos" type="number" min="0" step="1" inputmode="numeric">
+        </label>
+      </div>
+      <label class="switch" for="asistente-uso-allowance-dinamica">
+        <input type="checkbox" id="asistente-uso-allowance-dinamica" name="allowance_dinamica" role="switch">
+        <span class="switch-pista" aria-hidden="true"></span>
+        <span>{{ t('plataforma.uso_allowance_dinamica_label') }}</span>
+      </label>
+      <p class="hint">{{ t('plataforma.uso_allowance_dinamica_ayuda') }}</p>
+      <label class="switch" for="asistente-uso-presupuesto-duro">
+        <input type="checkbox" id="asistente-uso-presupuesto-duro" name="presupuesto_duro" role="switch">
+        <span class="switch-pista" aria-hidden="true"></span>
+        <span>{{ t('plataforma.uso_presupuesto_duro_label') }}</span>
+      </label>
+      <p class="hint">{{ t('plataforma.uso_presupuesto_duro_ayuda') }}</p>
+      <p id="asistente-uso-presupuesto-error" class="alert error" role="alert" hidden></p>
+      <button type="submit" id="asistente-uso-presupuesto-guardar">{{ t('plataforma.uso_guardar_config') }}</button>
+    </form>
+  </details>
+
+  <details class="uso-detalle" id="asistente-uso-exportacion">
+    <summary>{{ t('plataforma.uso_exportacion_titulo') }}</summary>
+    <form class="form" id="asistente-uso-exportar-form">
+      <div class="row">
+        <label>{{ t('plataforma.uso_exportar_formato') }}
+          <select name="formato" id="asistente-uso-exportar-formato">
+            <option value="csv">{{ t('plataforma.uso_exportar_csv') }}</option>
+            <option value="json">{{ t('plataforma.uso_exportar_json') }}</option>
+          </select>
+        </label>
+        <label>{{ t('plataforma.uso_exportar_usuario') }}
+          <input name="username" autocomplete="off" spellcheck="false">
+        </label>
+        <label>{{ t('comun.rol') }}
+          <select name="rol" id="asistente-uso-exportar-rol">
+            <option value="">{{ t('plataforma.uso_filtro_todos') }}</option>
+            <option value="admin">{{ t('rol.admin') }}</option>
+            <option value="guarda">{{ t('rol.guarda') }}</option>
+            <option value="residente">{{ t('rol.residente') }}</option>
+            <option value="piscina">{{ t('rol.piscina') }}</option>
+            <option value="superadmin">{{ t('rol.superadmin') }}</option>
+          </select>
+        </label>
+        <label>{{ t('plataforma.uso_exportar_conjunto') }}
+          <select name="conjunto_id" id="asistente-uso-exportar-conjunto">
+            <option value="">{{ t('plataforma.uso_filtro_todos') }}</option>
+            {% for item in organizaciones %}
+            {% for fila in item.conjuntos %}
+            <option value="{{ fila.c.id }}">{{ fila.c.name }}</option>
+            {% endfor %}
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <p class="hint">{{ t('plataforma.uso_exportar_ayuda') }}</p>
+      <p id="asistente-uso-exportar-error" class="alert error" role="alert" hidden></p>
+      <button type="submit" id="asistente-uso-exportar-descargar">{{ t('plataforma.uso_exportar_descargar') }}</button>
+    </form>
+    <h4>{{ t('plataforma.uso_token_titulo') }}</h4>
+    <p id="asistente-uso-token-estado" class="hint" role="status" aria-live="polite"></p>
+    <div class="row">
+      <button type="button" id="asistente-uso-token-generar">{{ t('plataforma.uso_token_generar') }}</button>
+      <button type="button" class="secundario" id="asistente-uso-token-revocar" hidden>{{ t('plataforma.uso_token_revocar') }}</button>
+    </div>
+    <div id="asistente-uso-token-nuevo" hidden>
+      <code class="token" id="asistente-uso-token-valor"></code>
+      <div class="row">
+        <button type="button" class="small" id="asistente-uso-token-copiar">{{ t('plataforma.uso_token_copiar') }}</button>
+      </div>
+      <p class="hint">{{ t('plataforma.uso_token_aviso') }}</p>
+    </div>
+    <p id="asistente-uso-token-error" class="alert error" role="alert" hidden></p>
+    <p class="hint">{{ t('plataforma.uso_curl_titulo') }}</p>
+    <p class="hint"><code class="bloque" id="asistente-uso-curl"></code></p>
+  </details>
+</details>
+
+<dialog id="asistente-uso-limites-dialogo" class="dialogo-uso" aria-labelledby="asistente-uso-limites-titulo">
+  <div class="dialogo-uso-cabecera">
+    <h2 id="asistente-uso-limites-titulo">{{ t('plataforma.uso_dialogo_titulo') }}</h2>
+    <button type="button" class="cerrar-tarjeta" id="asistente-uso-limites-cerrar-x" aria-label="{{ t('comun.cerrar') }}">✕</button>
+  </div>
+  <p id="asistente-uso-limites-usuario" class="hint"></p>
+  <form id="asistente-uso-limites-form" class="form" novalidate>
+    <label>{{ t('plataforma.uso_limites_allowance') }} <span id="asistente-uso-limites-allowance-unidad" class="hint"></span>
+      <input name="allowance_diaria" id="asistente-uso-limites-allowance" type="number" min="0" step="1" inputmode="numeric">
+    </label>
+    <p class="hint">{{ t('plataforma.uso_limites_allowance_ayuda') }}</p>
+    <label>{{ t('plataforma.uso_limites_delay') }}
+      <input name="delay_segundos" id="asistente-uso-limites-delay" type="number" min="0" step="1" inputmode="numeric">
+    </label>
+    <p class="hint">{{ t('plataforma.uso_limites_delay_ayuda') }}</p>
+    <label>{{ t('plataforma.uso_limites_penalizacion') }}
+      <input name="penalizacion_hasta" id="asistente-uso-limites-penalizacion" type="datetime-local">
+    </label>
+    <p class="hint">{{ t('plataforma.uso_limites_penalizacion_ayuda') }}</p>
+    <div class="uso-previa" aria-live="polite">
+      <h3>{{ t('plataforma.uso_limites_previa_titulo') }}</h3>
+      <p id="asistente-uso-limites-previa-vacia" class="hint">{{ t('plataforma.uso_limites_previa_vacia') }}</p>
+      <ul id="asistente-uso-limites-previa" class="uso-previa-lista"></ul>
+    </div>
+    <p id="asistente-uso-limites-error" class="alert error" role="alert" hidden></p>
+    <div class="row">
+      <button type="submit" id="asistente-uso-limites-guardar">{{ t('comun.guardar') }}</button>
+      <button type="button" class="secundario" id="asistente-uso-limites-quitar">{{ t('plataforma.uso_limites_quitar') }}</button>
+      <button type="button" class="secundario" id="asistente-uso-limites-cancelar">{{ t('comun.cancelar') }}</button>
+    </div>
+  </form>
+</dialog>
+
 {% for item in organizaciones %}
 {% set abierta = item.o.id == org_recomendada_id or (not org_recomendada_id and loop.first) %}
 <details class="card org" data-org="{{ item.o.id }}" data-buscar="{{ item.buscar }}" data-pendientes="{{ item.n_pendientes }}"{% if abierta %} open{% endif %}{% if item.o.id == org_recomendada_id %} data-recomendada="1"{% endif %}>
@@ -368,4 +672,5 @@
 {% block scripts %}
 <script src="{{ estatico('/static/js/invitacion_ui.js') }}" defer></script>
 <script src="{{ estatico('/static/js/plataforma.js') }}" defer></script>
+<script src="{{ estatico('/static/js/asistente_uso.js') }}" defer></script>
 {% endblock %}

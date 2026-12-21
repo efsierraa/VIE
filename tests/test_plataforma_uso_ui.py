@@ -1,0 +1,168 @@
+"""UI del dashboard de uso del asistente en /plataforma (#265)."""
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.auth import hash_password
+from app.database import SessionLocal
+from app.main import app
+from app.models import CODIGO_PLATAFORMA, ROLE_SUPERADMIN, User
+from conftest import login
+
+RAIZ = Path(__file__).resolve().parents[1]
+JS_USO = RAIZ / "app" / "static" / "js" / "asistente_uso.js"
+PLANTILLA = RAIZ / "app" / "templates" / "plataforma.html"
+PATRON_CLAVE_USO = re.compile(r"(plataforma\.uso_[A-Za-z0-9_]+)")
+
+
+def _catalogos() -> dict[str, dict[str, str]]:
+    return {
+        idioma: json.loads((RAIZ / "app" / "i18n" / f"{idioma}.json").read_text(encoding="utf-8"))
+        for idioma in ("es", "en", "pt")
+    }
+
+
+def _marcadores(texto: str) -> set[str]:
+    return set(re.findall(r"\{([A-Za-z_][A-Za-z0-9_]*)\}", texto))
+
+
+@pytest.fixture
+def cliente_superadmin():
+    sufijo = uuid4().hex[:8]
+    username = f"jefeuso{sufijo}"
+    with SessionLocal() as db:
+        cuenta = User(
+            username=username,
+            password_hash=hash_password("claveSuper1"),
+            nombres="Súper",
+            apellidos="Uso",
+            role=ROLE_SUPERADMIN,
+            conjunto_id=None,
+            active=True,
+        )
+        db.add(cuenta)
+        db.commit()
+        usuario_id = cuenta.id
+    cliente = TestClient(app)
+    try:
+        login(cliente, username, password="claveSuper1", conjunto=CODIGO_PLATAFORMA)
+        cliente.username_superadmin_uso = username
+        yield cliente
+    finally:
+        with SessionLocal() as db:
+            db.query(User).filter(User.id == usuario_id).delete()
+            db.commit()
+
+
+def test_tarjeta_uso_en_plataforma_plegada_y_ordenada(cliente_superadmin):
+    panel = cliente_superadmin.get("/plataforma").text
+    assert 'id="asistente-config"' in panel
+    assert 'id="asistente-uso"' in panel
+    assert panel.index('id="asistente-config"') < panel.index('id="asistente-uso"') < panel.index("data-org=")
+
+    etiqueta = re.search(r'<details[^>]*id="asistente-uso"[^>]*>', panel).group(0)
+    assert " open" not in etiqueta
+
+    assert 'id="asistente-uso-limites-dialogo"' in panel
+    assert 'aria-labelledby="asistente-uso-limites-titulo"' in panel
+    assert '<progress' in panel
+    assert 'role="status"' in panel
+    assert 'role="alert"' in panel
+    assert 'scope="col"' in panel
+    assert 'class="tabla-cartas' in panel
+    assert 'id="asistente-uso-token-nuevo" hidden' in panel
+    assert "asistente_uso.js?v=" in panel
+
+
+def test_plantilla_uso_respeta_csp_sin_estilos_ni_scripts_inline(cliente_superadmin):
+    panel = cliente_superadmin.get("/plataforma").text
+    assert "style=" not in panel
+    assert re.search(r"<script(?![^>]*\bsrc=)[^>]*>", panel) is None
+    assert re.search(r"\son[a-z]+\s*=", panel, re.IGNORECASE) is None
+
+
+def test_ids_del_dashboard_existen_en_la_plantilla(cliente_superadmin):
+    js = JS_USO.read_text(encoding="utf-8")
+    panel = cliente_superadmin.get("/plataforma").text
+    ids = set(re.findall(r'getElementById\("([^"]+)"\)', js))
+    assert ids
+    faltantes = sorted(ident for ident in ids if f'id="{ident}"' not in panel)
+    assert not faltantes, "IDs usados por asistente_uso.js sin nodo en la plantilla: " + ", ".join(faltantes)
+
+
+def test_claves_de_uso_existen_en_los_tres_catalogos():
+    catalogos = _catalogos()
+    js = JS_USO.read_text(encoding="utf-8")
+    plantilla = PLANTILLA.read_text(encoding="utf-8")
+    claves = set(PATRON_CLAVE_USO.findall(plantilla)) | set(PATRON_CLAVE_USO.findall(js))
+    assert claves, "no se encontraron claves plataforma.uso_*"
+    faltantes = []
+    for clave in sorted(claves):
+        for idioma, catalogo in catalogos.items():
+            valor = catalogo.get(clave)
+            if not valor:
+                faltantes.append(f"{idioma}:{clave}")
+                continue
+            if _marcadores(valor) != _marcadores(catalogos["es"].get(clave, "")):
+                faltantes.append(f"{idioma}:{clave} (marcadores)")
+    assert not faltantes, "Claves incompletas o con marcadores distintos: " + ", ".join(faltantes)
+
+
+def test_catalogo_uso_sin_claves_huerfanas_entre_idiomas():
+    catalogos = _catalogos()
+    es = {clave for clave in catalogos["es"] if clave.startswith("plataforma.uso_")}
+    en = {clave for clave in catalogos["en"] if clave.startswith("plataforma.uso_")}
+    pt = {clave for clave in catalogos["pt"] if clave.startswith("plataforma.uso_")}
+    assert es == en == pt
+    assert len(es) > 100
+
+
+def test_curl_de_ejemplo_no_expone_el_token_real():
+    for idioma, catalogo in _catalogos().items():
+        assert "<tu-token>" in catalogo["plataforma.uso_curl_comando"], idioma
+
+
+@pytest.mark.parametrize(
+    "codigo, texto",
+    [
+        ("es", "Uso y presupuesto del asistente"),
+        ("en", "Assistant usage and budget"),
+        ("pt", "Uso e orçamento do assistente"),
+    ],
+)
+def test_tarjeta_uso_traducida(cliente_superadmin, codigo, texto):
+    cliente_superadmin.cookies.set("vie_idioma", codigo)
+    panel = cliente_superadmin.get("/plataforma").text
+    assert texto in panel
+
+
+def test_js_uso_usa_dom_seguro_y_no_guarda_secretos():
+    js = JS_USO.read_text(encoding="utf-8")
+    assert "innerHTML" not in js
+    assert "localStorage" not in js
+    assert "sessionStorage" not in js
+    assert "document.cookie" not in js
+    assert "Authorization" not in js
+    assert "Bearer" not in js
+    assert "eval(" not in js
+    assert "createElementNS" in js and "textContent" in js and "createElement" in js
+    assert "showModal" in js
+    for ruta in ("/resumen?", "/usuarios?", "/presupuesto", "/export-token", "/export-token/estado", "/exportar?"):
+        assert ruta in js, ruta
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_sintaxis_js_del_dashboard():
+    r = subprocess.run(
+        ["node", "--check", str(JS_USO)],
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 0, f"Error de sintaxis en {JS_USO}:\n{r.stderr}"
