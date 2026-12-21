@@ -59,10 +59,12 @@ Se midieron en las tres anchuras los grupos de botones consecutivos de `/login`,
 | `/admin/historial` a 1100: acciones de un paquete en `td` | «Ver código» y «Asignar a residente» tocándose en vertical (0 px). | Separación vertical de 8 px solo en celdas con dos o más acciones directas consecutivas; las de una sola acción no cambian de altura y a 390/610 se conservan los márgenes táctiles. |
 | `/admin/cuentas` a 1100: `.acciones-cuenta-botones` | 2,4 px de separación vertical accidental por la línea de texto. | `gap` explícito de 4 px vertical y 8 px horizontal; en móvil se conserva la rejilla de dos columnas con `gap: 0.5rem`. |
 
-Tras el cambio, la auditoría de las 42 vistas reporta 0 grupos de botones
-tocándose o solapándose, 0 botones sin objetivo táctil cuando la regla móvil
-aplica, y `scrollWidth == innerWidth` en todas. No se modificaron reglas de
-foco ni etiquetas accesibles.
+La auditoría considera toque una separación menor de 2 px o cualquier
+solapamiento; por eso `/admin/cuentas` (2,4 px antes) figura en la tabla de
+`tablas` pero no entre las 8 vistas con problema. Tras el cambio, las 42 vistas
+reportan 0 grupos de botones tocándose o solapándose, 0 botones sin objetivo
+táctil cuando la regla móvil aplica, y `scrollWidth == innerWidth` en todas.
+No se modificaron reglas de foco ni etiquetas accesibles.
 
 En `/piscina` en inglés, a 390/610/1100 px, los botones miden 44/44/21,19 y
 37,19 px de alto, al menos 117,89 px de ancho, `margin-right: 0px` y
@@ -84,6 +86,6 @@ español e inglés.
 
 ## Verificación
 
-- `python -m pytest -q`: 662 pruebas en verde, 2 avisos de dependencias.
+- `python -m pytest -q`: 718 pruebas en verde, 3 avisos.
 - `node --check` sobre los JavaScript de `app/static/js/` y `app/static/app.js`:
   sin errores (no se modificó JavaScript en este cambio).
