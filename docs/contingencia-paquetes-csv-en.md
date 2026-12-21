@@ -65,7 +65,7 @@ delimited)”. A file in `cp1252` or `ISO-8859-1` is rejected as non-UTF-8.
 | `recibido_por` | Yes | Name of who received the package at the gate; up to 120 characters. |
 | `estado` | No | Empty or `en_porteria`. Any other value rejects the row (see the section on already delivered or returned packages). |
 | `celular` | No | For a `tercero`: 7 to 15 digits; 10-digit Colombian numbers receive the 57 prefix. Not used to send notices. |
-| `marca_unica` | No | Row identifier, up to 80 characters. Used to recognize an already imported row; if missing, a hash of the row content is used. |
+| `marca_unica` | No | Row identifier, up to 80 characters. Used to recognize an already imported row; it is compared ignoring case, accents, and repeated spaces. If missing, a hash of the row content is used. |
 
 The header accepts the canonical names in the table above and also the community's
 configured labels for tower and apartment (for example `bloque` and `departamento`)

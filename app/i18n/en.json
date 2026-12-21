@@ -1792,7 +1792,7 @@
   "paquetes_csv.regla_recibido_por": "Name of who received the package at the gate; up to 120 characters.",
   "paquetes_csv.regla_estado": "Optional. Empty or en_porteria. Any other status rejects the row.",
   "paquetes_csv.regla_celular": "Optional for tercero: 7 to 15 digits; 10-digit Colombian numbers receive the 57 prefix. Not used to send notices.",
-  "paquetes_csv.regla_marca_unica": "Optional; row identifier (up to 80) to make the import idempotent. If missing, a content hash is used.",
+  "paquetes_csv.regla_marca_unica": "Optional; row identifier (up to 80) to make the import idempotent. It is compared ignoring case, accents, and repeated spaces. If missing, a content hash is used.",
   "paquetes_csv.regla_destino_tercero": "For a tercero, tower and apartment are stored as they appear on the label, just like manual registration; they are not checked against the resident registry.",
   "paquetes_csv.ejemplo_titulo": "Example",
   "paquetes_csv.ejemplo": "fecha_hora,destinatario,usuario,nombres,apellidos,torre,apartamento,descripcion,guia,recibido_por,estado,celular,marca_unica\n2026-01-15 10:30,residente,residente1,Residenta,Uno,1,101,Medium box,ABC-12345,Guard Shift,en_porteria,,\n2026-01-15 10:35,tercero,,Ana,Martínez,1,101,White envelope,,Guard Shift,,3001234567,C-002",

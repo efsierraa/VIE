@@ -66,7 +66,7 @@ no UTF-8.
 | `recibido_por` | Sí | Nombre de quien recibió el paquete en portería; máximo 120 caracteres. |
 | `estado` | No | Vacío o `en_porteria`. Cualquier otro valor rechaza la fila (ver la sección de paquetes ya entregados o devueltos). |
 | `celular` | No | Para un `tercero`: 7 a 15 dígitos; los 10 colombianos reciben el prefijo 57. No se usa para enviar avisos. |
-| `marca_unica` | No | Identificador de la fila, máximo 80 caracteres. Sirve para reconocer una fila ya importada; si falta, se usa un hash del contenido de la fila. |
+| `marca_unica` | No | Identificador de la fila, máximo 80 caracteres. Sirve para reconocer una fila ya importada; se compara sin distinguir mayúsculas, tildes ni espacios repetidos. Si falta, se usa un hash del contenido de la fila. |
 
 El encabezado admite los nombres canónicos de la tabla anterior y también las etiquetas
 configuradas del conjunto para torre y apartamento (por ejemplo `bloque` y

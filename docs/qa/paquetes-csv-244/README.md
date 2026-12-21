@@ -34,8 +34,10 @@ español e inglés, a 390 × 844, 610 × 900 y 1100 × 900 px.
 - En `filas`, la vista previa usa `crear` para las filas que se crearían; el resultado
   usa `creado` para las ya creadas. Duplicados y errores conservan `duplicado` y `error` en
   ambas fases, tal como responde la API.
-- `entorno`: datos de la ejecución (navegador, servidor, base aislada, variables y canales
-  de notificación vacíos).
+- `entorno`: datos de la ejecución (navegador, servidor, base aislada, variables, canales
+  de notificación vacíos y `casos_negativos` declarados en la muestra).
+- `filas[].texto` guarda el texto completo renderizado de cada fila; el recorte visual lo
+  aplica solo el CSS.
 
 ## Capturas
 

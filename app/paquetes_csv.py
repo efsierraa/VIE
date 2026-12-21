@@ -468,7 +468,10 @@ def _validar_fila(
 
     marca_unica = valores["marca_unica"]
     if marca_unica:
-        clave_contingencia = f"marca:{marca_unica}"
+        # Se compara sin mayúsculas, tildes ni espacios repetidos para evitar
+        # duplicados por diferencias de captura; el texto original se conserva
+        # en la vista previa y el registro.
+        clave_contingencia = f"marca:{_normalizar_texto(marca_unica)}"
     else:
         base = {
             "fecha": fecha_utc.isoformat(),

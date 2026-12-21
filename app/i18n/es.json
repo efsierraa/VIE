@@ -1792,7 +1792,7 @@
   "paquetes_csv.regla_recibido_por": "Nombre de quien recibió el paquete en portería; máximo 120 caracteres.",
   "paquetes_csv.regla_estado": "Opcional. Vacío o en_porteria. Cualquier otro estado rechaza la fila.",
   "paquetes_csv.regla_celular": "Opcional para tercero: 7 a 15 dígitos; los 10 colombianos reciben el prefijo 57. No se usa para enviar avisos.",
-  "paquetes_csv.regla_marca_unica": "Opcional; identificador de la fila (máximo 80) para hacer idempotente la importación. Si falta, se usa un hash del contenido.",
+  "paquetes_csv.regla_marca_unica": "Opcional; identificador de la fila (máximo 80) para hacer idempotente la importación. Se compara sin distinguir mayúsculas, tildes ni espacios repetidos. Si falta, se usa un hash del contenido.",
   "paquetes_csv.regla_destino_tercero": "Para un tercero, torre y apartamento se guardan tal como vienen en la etiqueta, igual que en el registro manual; no se validan contra el padrón de residentes.",
   "paquetes_csv.ejemplo_titulo": "Ejemplo",
   "paquetes_csv.ejemplo": "fecha_hora,destinatario,usuario,nombres,apellidos,torre,apartamento,descripcion,guia,recibido_por,estado,celular,marca_unica\n2026-01-15 10:30,residente,residente1,Residenta,Uno,1,101,Caja mediana,ABC-12345,Guarda Turno,en_porteria,,\n2026-01-15 10:35,tercero,,Ana,Martínez,1,101,Sobre blanco,,Guarda Turno,,3001234567,C-002",

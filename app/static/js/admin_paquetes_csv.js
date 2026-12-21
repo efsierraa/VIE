@@ -19,6 +19,11 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   const maxBytesCsv = Number(formCsv.dataset.maxBytes) || 0;
   const maxMbCsv = formCsv.dataset.maxMb || "";
   if (maxBytesCsv <= 0) console.warn("paquetes_csv_max_bytes_ausente");
+  const irAlResultadoCsv = typeof irAlResultado === "function"
+    ? irAlResultado
+    : destino => {
+      if (destino && typeof destino.scrollIntoView === "function") destino.scrollIntoView();
+    };
   const leerJsonCsv = typeof leerJson === "function" ? leerJson : async r => {
     try {
       return await r.json();
@@ -187,10 +192,10 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     filasCsv.replaceChildren();
     (Array.isArray(filas) ? filas : []).forEach(fila => {
       const tr = document.createElement("tr");
-      const estado = typeof fila.estado === "string"
-        && Object.prototype.hasOwnProperty.call(ETIQUETAS_ESTADO_CSV, fila.estado)
-        ? fila.estado
-        : "error";
+      const estadoConocido = typeof fila.estado === "string"
+        && Object.prototype.hasOwnProperty.call(ETIQUETAS_ESTADO_CSV, fila.estado);
+      if (!estadoConocido) console.warn("paquetes_csv_estado_desconocido", fila.estado);
+      const estado = estadoConocido ? fila.estado : "error";
       tr.dataset.estado = estado;
       columnasCsv.forEach(columna => {
         if (columna.clave === "linea") {
@@ -322,7 +327,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
         ayudaConfirmar.hidden = false;
       }
       vistaCsv.classList.remove("hidden");
-      irAlResultado(vistaCsv);
+      irAlResultadoCsv(vistaCsv);
     } catch (error) {
       if (generacion !== generacionCsv) return;
       limpiarVistaCsv();
@@ -330,7 +335,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     } finally {
       enviando = false;
       establecerEstadoCsv("");
-      bloquearCsv(btnPreview, false);
+      if (columnasCompletas) bloquearCsv(btnPreview, false);
       btnConfirm.removeAttribute("aria-busy");
       if (generacion !== generacionCsv) {
         btnConfirm.hidden = true;
@@ -396,7 +401,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
         ayudaConfirmar.hidden = true;
         ayudaConfirmar.textContent = "";
       }
-      irAlResultado(vistaCsv);
+      irAlResultadoCsv(vistaCsv);
     } catch (error) {
       if (generacion !== generacionCsv) return;
       limpiarVistaCsv();
@@ -406,7 +411,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     } finally {
       enviando = false;
       establecerEstadoCsv("");
-      bloquearCsv(btnPreview, false);
+      if (columnasCompletas) bloquearCsv(btnPreview, false);
       btnConfirm.removeAttribute("aria-busy");
       if (generacion !== generacionCsv || exito || !confirmarHabilitado) {
         btnConfirm.hidden = true;

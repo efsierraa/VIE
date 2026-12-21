@@ -15,7 +15,11 @@
       "VIE_RATE_LIMIT": "0"
     },
     "notificaciones": "canales SMTP/WhatsApp vacíos",
-    "formato": "1 MB, 1000 filas, UTF-8, comas"
+    "formato": "1 MB, 1000 filas, UTF-8, comas",
+    "casos_negativos": [
+      "fecha inválida: 2026-12-19 25:99",
+      "estado no importable: entregado"
+    ]
   },
   "mediciones_pagina": [
     {
@@ -372,7 +376,7 @@
         },
         {
           "estado": "error",
-          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
+          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o devuelto debe completarse en portería con el flujo normal."
         }
       ],
       "idioma": "es"
@@ -441,7 +445,7 @@
         },
         {
           "estado": "error",
-          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
+          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o devuelto debe completarse en portería con el flujo normal."
         }
       ],
       "idioma": "es"
@@ -510,7 +514,7 @@
         },
         {
           "estado": "error",
-          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
+          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o devuelto debe completarse en portería con el flujo normal."
         }
       ],
       "idioma": "es"
@@ -579,7 +583,7 @@
         },
         {
           "estado": "error",
-          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
+          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already delivered or returned must be completed at the gate through the normal flow."
         }
       ],
       "idioma": "en"
@@ -648,7 +652,7 @@
         },
         {
           "estado": "error",
-          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
+          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already delivered or returned must be completed at the gate through the normal flow."
         }
       ],
       "idioma": "en"
@@ -717,7 +721,7 @@
         },
         {
           "estado": "error",
-          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
+          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already delivered or returned must be completed at the gate through the normal flow."
         }
       ],
       "idioma": "en"
@@ -788,7 +792,7 @@
         },
         {
           "estado": "error",
-          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
+          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o devuelto debe completarse en portería con el flujo normal."
         }
       ],
       "idioma": "es"
@@ -857,7 +861,7 @@
         },
         {
           "estado": "error",
-          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
+          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o devuelto debe completarse en portería con el flujo normal."
         }
       ],
       "idioma": "es"
@@ -926,7 +930,7 @@
         },
         {
           "estado": "error",
-          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
+          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o devuelto debe completarse en portería con el flujo normal."
         }
       ],
       "idioma": "es"
@@ -995,7 +999,7 @@
         },
         {
           "estado": "error",
-          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
+          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already delivered or returned must be completed at the gate through the normal flow."
         }
       ],
       "idioma": "en"
@@ -1064,7 +1068,7 @@
         },
         {
           "estado": "error",
-          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
+          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already delivered or returned must be completed at the gate through the normal flow."
         }
       ],
       "idioma": "en"
@@ -1133,7 +1137,7 @@
         },
         {
           "estado": "error",
-          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
+          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already delivered or returned must be completed at the gate through the normal flow."
         }
       ],
       "idioma": "en"

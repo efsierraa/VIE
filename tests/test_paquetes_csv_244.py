@@ -348,7 +348,7 @@ def test_tercero_con_datos_disponibles_y_sin_notificaciones(client):
         assert p.numero_guia == "ABC-123"
         assert p.resident_id == _residente_id("admin1")
         assert p.importado_contingencia is True
-        assert p.clave_contingencia == "marca:C-002"
+        assert p.clave_contingencia == "marca:c-002"
         p2 = db.query(Package).filter(Package.description == "CSV244 tercero sin cel").one()
         assert p2.tercero_celular is None
         assert db.query(NotificationLog).filter(NotificationLog.package_id.in_([p.id, p2.id])).count() == 0
@@ -524,6 +524,14 @@ def test_idempotencia_archivo_guia_y_marca(client):
     )
     assert r.json()["creados"] == 0 and r.json()["duplicados"] == 1
     assert "marca única" in r.json()["filas"][0]["motivo"]
+
+    # La marca se compara sin mayúsculas, tildes ni espacios repetidos.
+    r = _importar(
+        client,
+        _csv([_fila(descripcion="CSV244 idem marca normalizada", marca_unica="  m-1  ")]),
+        "paquetes244_idem_norm.csv",
+    )
+    assert r.json()["creados"] == 0 and r.json()["duplicados"] == 1
 
     # Otra fila con la misma guía tampoco duplica.
     r = _importar(
