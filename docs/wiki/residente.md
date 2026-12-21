@@ -19,6 +19,7 @@ En la nueva visita el número de documento es opcional y, si lo escribes, queda 
 ## Paquetes
 
 - Cuando llega un paquete con tu cuenta, la app te avisa y lo muestra en **Paquetes en portería** con foto, descripción, código corto y el QR o código de barras para reclamarlo.
+- Si un paquete en portería no tiene código corto al cargarse la lista, la tarjeta muestra un aviso traducido en lugar de la imagen del código; el resto de paquetes sigue disponible.
 - En portería presentas tu QR (entrega segura) o tu código. Al entregar el guarda registra la entrega.
 - Después de la entrega, en **Mis paquetes** puedes **confirmar la recepción** o marcar **No lo recibí**. Si marcas que no lo recibiste, el paquete pasa a `disputa` para que administración y portería lo revisen.
 - Si no confirmas ni disputas en 30 días, el paquete se autoconfirma. Mientras estén pendientes de confirmar, la app muestra un recordatorio con los días restantes; puedes cerrarlo con la ✕, pero vuelve a aparecer en la siguiente carga mientras queden paquetes por confirmar.

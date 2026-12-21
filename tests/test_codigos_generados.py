@@ -561,12 +561,14 @@ def test_paquete_sin_codigo_no_rompe_vista_ni_lista(client, monkeypatch):
         r = client.get("/residente")
         assert r.status_code == 200, r.text
         assert f'id="pkgqr-{uuid}"' not in r.text
+        assert "El registro no tiene código corto; no se puede generar el código" in r.text
         r = client.get("/api/packages/mine")
         assert r.status_code == 200, r.text
         item = next(p for p in r.json()["packages"] if p["uuid"] == uuid)
         assert item["short_code"] is None
         assert item["qr_data_uri"] is None
         assert item["formato_codigo"] == "barras"
+        assert item["codigo_error"] == "error.api.registro_sin_codigo"
     finally:
         _borrar_paquete(uuid)
 

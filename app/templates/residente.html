@@ -28,6 +28,7 @@
     </div>
     <button class="small" data-pkgqr="{{ item.p.uuid }}">{{ t('comun.ver_codigo') }}</button>
   </div>
+  {% if item.codigo_error %}<p class="hint" role="status">{{ t(item.codigo_error) }}</p>{% endif %}
   {% if item.qr %}<img id="pkgqr-{{ item.p.uuid }}" src="{{ item.qr }}" class="pkg-qr hidden{% if item.formato == 'barras' %} formato-barras{% endif %}" alt="{{ t('comun.codigo_paquete') }}">{% endif %}
   {% endif %}{% endfor %}
   <p class="hint">{{ t('residente.ayuda_paquetes') }}</p>

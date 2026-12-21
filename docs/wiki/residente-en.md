@@ -19,6 +19,7 @@ In a new visit, the document number is optional and, if typed, is stored as a ma
 ## Packages
 
 - When a package arrives for your account, the app notifies you and shows it in **Packages at the gate** with a photo, description, short code, and the QR code or barcode to claim it.
+- If a package at the gate has no short code when the list loads, the card shows a translated notice instead of the code image; the rest of the packages remain available.
 - At the gate, show your QR code (secure delivery) or your code. When delivering, the guard records the delivery.
 - After delivery, in **My packages** you can **confirm receipt** or mark **I did not receive it**. If you mark that you did not receive it, the package moves to `disputa` for administration and gate staff to review.
 - If you do not confirm or dispute within 30 days, the package auto-confirms. While packages are pending confirmation, the app shows a reminder with the remaining days; you can close it with ✕, but it appears again on the next load while packages remain pending.

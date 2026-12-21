@@ -2162,7 +2162,7 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
                         modelo.__name__,
                         total,
                     )
-                    raise
+                    break
                 continue
             except Exception:
                 db.rollback()
@@ -3591,6 +3591,7 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
     pendientes = 0
     for p in pkgs:
         d = package_dict(p, para_residente=True)
+        d["codigo_error"] = None
         if p.status == "en_porteria":
             pendientes += 1
             if p.photo:
@@ -3610,6 +3611,7 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
                     exc.detail,
                 )
                 codigo_uri, formato = None, formato_efectivo(user)
+                d["codigo_error"] = exc.detail
             d["qr_data_uri"] = codigo_uri
             d["formato_codigo"] = formato
         out.append(d)

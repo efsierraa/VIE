@@ -1157,6 +1157,7 @@ def residente_page(
         en_porteria = p.status == "en_porteria"
         qr_uri = None
         formato = "qr"
+        codigo_error = None
         if en_porteria:
             lineas = [f"{i18n.t('comun.codigo')}: {p.short_code}"] if p.short_code else []
             destino = texto_destino(user, user.tower, user.apartment)
@@ -1173,6 +1174,7 @@ def residente_page(
                     exc.detail,
                 )
                 qr_uri, formato = None, formato_efectivo(user)
+                codigo_error = exc.detail
         evidencia_doc, evidencia_codigo = _evidencia_documento_residente(p)
         ultima = ultimas_verificaciones.get(p.id)
         paquetes.append(
@@ -1185,6 +1187,7 @@ def residente_page(
                 ),
                 "qr": qr_uri,
                 "formato": formato,
+                "codigo_error": codigo_error,
                 "evidencia_doc": evidencia_doc,
                 "evidencia_codigo": evidencia_codigo,
                 "doc_verificado_at": ultima.created_at if ultima else None,

@@ -29,7 +29,12 @@
   </form>
   <p id="contacto-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   {% endif %}
-  {% set formato_actual = (formato_codigo_efectivo|string|trim|lower) %}
+  {% set formato_actual = (formato_codigo_efectivo|default('')|string|trim|lower) %}
+  {% if formato_actual == 'qr' %}
+  {% set formato_legible = t('cuenta.qr') %}
+  {% else %}
+  {% set formato_legible = t('cuenta.codigo_barras') %}
+  {% endif %}
   {% if formato_editable %}
   <h2>{{ t('cuenta.formato_titulo') }}</h2>
   <p class="hint" id="formato-ayuda">{{ t('cuenta.formato_ayuda') }}</p>
@@ -45,7 +50,7 @@
   {# La superadministración de plataforma no tiene conjunto ni datos operativos. #}
   {% elif user.conjunto %}
   <h2>{{ t('cuenta.formato_solo_admin_titulo') }}</h2>
-  <p class="hint" id="formato-actual"><strong>{{ t('cuenta.formato_actual', formato=t('cuenta.qr') if formato_actual == 'qr' else t('cuenta.codigo_barras')) }}</strong></p>
+  <p class="hint" id="formato-actual"><strong>{{ t('cuenta.formato_actual', formato=formato_legible) }}</strong></p>
   <p class="hint" id="formato-solo-admin-ayuda">{{ t('cuenta.formato_solo_admin_ayuda') }}</p>
   {% endif %}
   <h2>{{ t('cuenta.2fa_titulo') }}</h2>

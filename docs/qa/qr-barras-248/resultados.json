@@ -5,13 +5,14 @@
     "base_datos": "SQLite aislada de QA (ruta local no versionada)",
     "conjunto": "conjunto de QA",
     "admin_antes": {
-      "tabla_origen": "users",
+      "tabla": "users",
       "formato_codigo": "qr"
     },
     "admin_despues": {
-      "tabla_destino": "conjuntos",
+      "tabla": "conjuntos",
       "formato_codigo": "qr"
     },
+    "nota_migracion_formato": "El formato de códigos pasa de users.formato_codigo a conjuntos.formato_codigo.",
     "puntos_de_corte": [
       390,
       610,
@@ -95,6 +96,7 @@
       "imagen_natural": {
         "ancho": 222,
         "alto": 306,
+        "clase": null,
         "formato": "qr"
       },
       "render": {
@@ -120,7 +122,7 @@
     },
     "cuenta_residente": {
       "formato_visible": "Formato actual: QR",
-      "controles": false
+      "controles_formato_visibles": false
     },
     "residente_DBKTH7": {
       "imagen_natural": {
@@ -148,6 +150,7 @@
       "imagen_natural": {
         "ancho": 222,
         "alto": 306,
+        "clase": null,
         "formato": "qr"
       },
       "render": {
@@ -169,6 +172,7 @@
       "imagen_natural": {
         "ancho": 222,
         "alto": 306,
+        "clase": null,
         "formato": "qr"
       },
       "render": {
@@ -190,6 +194,7 @@
       "imagen_natural": {
         "ancho": 222,
         "alto": 306,
+        "clase": null,
         "formato": "qr"
       },
       "render": {

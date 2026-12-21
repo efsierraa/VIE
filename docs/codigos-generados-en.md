@@ -127,6 +127,10 @@ predating multi-building support, the default building already exists and
 `users.conjunto_id` is filled when the administration choice is inherited, so it is not
 lost.
 
+If a package at the gate has no short code when listed, the API adds
+`codigo_error: "error.api.registro_sin_codigo"` and `/residente` shows the translated
+notice without hiding the rest of the packages.
+
 ## Where the code lives
 
 - `app/codigos.py`: QR and Code128 generator, `formato_efectivo`, `codigo_barras_unico`,

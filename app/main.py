@@ -500,14 +500,7 @@ def _agregar_formato_codigo_conjunto() -> None:
                     ],
                 )
     except SQLAlchemyError as error:
-        try:
-            presentes = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
-        except SQLAlchemyError:
-            presentes = set()
-        if (
-            not _error_columna_existente(error, "formato_codigo")
-            or "formato_codigo" not in presentes
-        ):
+        if not _error_columna_existente(error, "formato_codigo"):
             _vie_log.exception("formato_codigo_conjunto_migracion_fallo original=%s", error)
             raise RuntimeError(
                 "No se pudo agregar la columna formato_codigo a conjuntos"

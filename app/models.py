@@ -108,13 +108,7 @@ class Conjunto(Base):
     de cada torre dentro del conjunto, no el tenant."""
 
     __tablename__ = "conjuntos"
-    __table_args__ = (
-        UniqueConstraint("organization_id", "name", name="uq_conjuntos_org_name"),
-        CheckConstraint(
-            "formato_codigo IN ('qr', 'barras')",
-            name="ck_conjuntos_formato_codigo",
-        ),
-    )
+    __table_args__ = (UniqueConstraint("organization_id", "name", name="uq_conjuntos_org_name"),)
 
     id = Column(Integer, primary_key=True)
     organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)

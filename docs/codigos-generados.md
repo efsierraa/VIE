@@ -127,6 +127,10 @@ La migración vive en `app/main.py::_agregar_formato_codigo_conjunto()` y la eje
 anterior a multi-conjunto, el conjunto por defecto ya existe y `users.conjunto_id` está
 rellenado cuando se hereda la elección de administración, así no se pierde.
 
+Si un paquete en portería no tiene código corto al listarse, la API añade
+`codigo_error: "error.api.registro_sin_codigo"` y `/residente` muestra el aviso traducido
+sin ocultar el resto de paquetes.
+
 ## Dónde vive el código
 
 - `app/codigos.py`: generador QR y Code128, `formato_efectivo`, `codigo_barras_unico`,
