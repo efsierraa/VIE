@@ -342,13 +342,14 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       limpiarVistaCsv();
       mostrarErrorCsv(texto("js.paquetes_csv.error_red"));
     } finally {
-      if (generacion !== generacionCsv) return;
-      enviando = false;
-      establecerEstadoCsv("");
-      if (columnasCompletas) bloquearCsv(btnPreview, false);
-      btnConfirm.removeAttribute("aria-busy");
-      btnConfirm.disabled = !confirmarHabilitado;
-      if (!confirmarHabilitado) btnConfirm.hidden = true;
+      if (generacion === generacionCsv) {
+        enviando = false;
+        establecerEstadoCsv("");
+        if (columnasCompletas) bloquearCsv(btnPreview, false);
+        btnConfirm.removeAttribute("aria-busy");
+        btnConfirm.disabled = !confirmarHabilitado;
+        if (!confirmarHabilitado) btnConfirm.hidden = true;
+      }
     }
   });
 
@@ -413,17 +414,18 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
         texto("js.paquetes_csv.error_red") + " " + texto("js.paquetes_csv.reintento_seguro")
       );
     } finally {
-      if (generacion !== generacionCsv) return;
-      enviando = false;
-      establecerEstadoCsv("");
-      if (columnasCompletas) bloquearCsv(btnPreview, false);
-      btnConfirm.removeAttribute("aria-busy");
-      // Cualquier intento de importación termina ocultando el confirmar:
-      // éxito, error de servidor o fallo de red. Tras un error se revisa de
-      // nuevo el archivo antes de reintentar.
-      confirmarHabilitado = false;
-      btnConfirm.hidden = true;
-      btnConfirm.disabled = true;
+      if (generacion === generacionCsv) {
+        enviando = false;
+        establecerEstadoCsv("");
+        if (columnasCompletas) bloquearCsv(btnPreview, false);
+        btnConfirm.removeAttribute("aria-busy");
+        // Cualquier intento de importación termina ocultando el confirmar:
+        // éxito, error de servidor o fallo de red. Tras un error se revisa de
+        // nuevo el archivo antes de reintentar.
+        confirmarHabilitado = false;
+        btnConfirm.hidden = true;
+        btnConfirm.disabled = true;
+      }
     }
   });
 

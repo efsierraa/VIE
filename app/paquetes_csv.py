@@ -627,15 +627,22 @@ def _restriccion_duplicado_contingencia(error: IntegrityError) -> str | None:
     nombre = str(
         getattr(getattr(original, "diag", None), "constraint_name", None) or ""
     ).lower()
-    if "clave_contingencia" in nombre:
-        return "clave"
-    if "guia_porteria" in nombre or "numero_guia" in nombre:
-        return "guia"
+    if nombre:
+        if "clave_contingencia" in nombre:
+            return "clave"
+        if "guia_porteria" in nombre or "numero_guia" in nombre:
+            return "guia"
     texto = str(original).lower()
-    if "clave_contingencia" in texto:
+    if "uq_packages_conjunto_clave_contingencia" in texto:
         return "clave"
-    if "numero_guia" in texto:
+    if "uq_packages_contingencia_guia_porteria" in texto:
         return "guia"
+    # SQLite no expone constraint_name: exige el par de columnas del índice.
+    if "unique constraint failed" in texto:
+        if "packages.conjunto_id" in texto and "packages.clave_contingencia" in texto:
+            return "clave"
+        if "packages.conjunto_id" in texto and "packages.numero_guia" in texto:
+            return "guia"
     return None
 
 

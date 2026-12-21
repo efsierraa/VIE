@@ -822,7 +822,10 @@ def _agregar_columnas_contingencia_paquetes() -> None:
         return (fila[0] if fila and fila[0] else "") or ""
 
     def indice_valido(
-        nombre: str, columnas: list[str], fragmentos: tuple[str, ...] = ()
+        nombre: str,
+        columnas: list[str],
+        fragmentos: tuple[str, ...] = (),
+        prohibidos: tuple[str, ...] = (),
     ) -> bool:
         indices = {i.get("name"): i for i in inspect(engine).get_indexes("packages")}
         actual = indices.get(nombre)
@@ -834,7 +837,7 @@ def _agregar_columnas_contingencia_paquetes() -> None:
                 f"El índice {nombre} existe pero no es único sobre "
                 f"({', '.join(columnas)}); corrígelo y vuelve a arrancar."
             )
-        if fragmentos:
+        if fragmentos or prohibidos:
             definicion = " ".join(
                 definicion_indice(nombre)
                 .lower()
@@ -844,9 +847,16 @@ def _agregar_columnas_contingencia_paquetes() -> None:
                 .replace(")", " ")
                 .split()
             )
-            if not all(fragmento.lower() in definicion for fragmento in fragmentos):
+            if fragmentos and not all(
+                fragmento.lower() in definicion for fragmento in fragmentos
+            ):
                 raise RuntimeError(
                     f"El índice {nombre} existe pero no tiene la condición parcial esperada; "
+                    "corrígelo y vuelve a arrancar."
+                )
+            if any(prohibido.lower() in definicion for prohibido in prohibidos):
+                raise RuntimeError(
+                    f"El índice {nombre} existe con una definición no admitida; "
                     "corrígelo y vuelve a arrancar."
                 )
         return True
@@ -859,8 +869,9 @@ def _agregar_columnas_contingencia_paquetes() -> None:
         mensaje_duplicados: str,
         mensaje_error: str,
         fragmentos: tuple[str, ...] = (),
+        prohibidos: tuple[str, ...] = (),
     ) -> None:
-        if indice_valido(nombre, columnas, fragmentos):
+        if indice_valido(nombre, columnas, fragmentos, prohibidos):
             return
         with engine.begin() as conn:
             duplicados = conn.exec_driver_sql(consulta_duplicados).all()
@@ -912,7 +923,7 @@ def _agregar_columnas_contingencia_paquetes() -> None:
                 nombre,
                 error,
             )
-        if not indice_valido(nombre, columnas, fragmentos):
+        if not indice_valido(nombre, columnas, fragmentos, prohibidos):
             raise RuntimeError(mensaje_error)
     # La comprobación de duplicados y el CREATE van en transacciones separadas:
     # si otro proceso inserta un duplicado entre ambas, CREATE falla, se
@@ -930,6 +941,7 @@ def _agregar_columnas_contingencia_paquetes() -> None:
         "puede crear el índice único: {detalle}. Corrige los duplicados y vuelve a arrancar.",
         "No se pudo verificar el índice único de las claves de contingencia; revisa la base "
         "y vuelve a arrancar.",
+        prohibidos=("nulls not distinct",),
     )
     asegurar_indice(
         "uq_packages_contingencia_guia_porteria",
@@ -947,6 +959,7 @@ def _agregar_columnas_contingencia_paquetes() -> None:
         "No se pudo verificar el índice único de guías en portería de la contingencia; "
         "revisa la base y vuelve a arrancar.",
         ("where", "importado_contingencia", "en_porteria", "numero_guia", "is not null"),
+        prohibidos=("nulls not distinct",),
     )
 
 
