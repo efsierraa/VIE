@@ -1323,14 +1323,16 @@ def _agregados_uso(
     ids = [fila[1] for fila in filas]
     if not ids:
         return []
-    eventos = {
-        fila[0]: fila[1]
-        for fila in db.query(
-            AsistenteUsoEvento.id, AsistenteUsoEvento.username
-        )
-        .filter(AsistenteUsoEvento.id.in_(ids))
-        .all()
-    }
+    eventos = {}
+    # Se consulta por lotes para no superar el límite de parámetros ligados.
+    for inicio_lote in range(0, len(ids), 500):
+        lote = ids[inicio_lote : inicio_lote + 500]
+        for fila in (
+            db.query(AsistenteUsoEvento.id, AsistenteUsoEvento.username)
+            .filter(AsistenteUsoEvento.id.in_(lote))
+            .all()
+        ):
+            eventos[fila[0]] = fila[1]
     resultado = []
     for fila in filas:
         username = eventos.get(fila[1])
@@ -1352,6 +1354,7 @@ def _agregados_por_username(
         for username, solicitudes, tokens, costo, demoradas, rechazadas in _agregados_uso(
             db, inicio, fin, solo=solo
         )
+        if username
     }
 
 
@@ -2063,11 +2066,24 @@ def validar_token_exportacion(db: Session, token: str) -> bool:
     if config is None or not config.export_token_hash:
         return False
     esperado = str(config.export_token_hash).lower()
-    candidatos = (
-        hash_token_exportacion(token),
-        hashlib.sha256(token.encode("utf-8")).hexdigest(),
-    )
-    return any(hmac.compare_digest(esperado, calculado) for calculado in candidatos)
+    hmac_actual = hash_token_exportacion(token).lower()
+    if hmac.compare_digest(esperado, hmac_actual):
+        return True
+    legado = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    if not hmac.compare_digest(esperado, legado):
+        return False
+    # Un token legado válido se migra en cuanto se usa para cerrar la ventana
+    # de aceptación del SHA-256 sin clave.
+    try:
+        config.export_token_hash = hmac_actual
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        log.warning(
+            "asistente_export_token_migracion_no_guardada tipo=%s",
+            type(exc).__name__,
+        )
+    return True
 
 
 def marcar_uso_token_exportacion(

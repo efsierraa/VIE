@@ -678,7 +678,7 @@ def _estado_duplicado_existente(
             db.query(Package.id)
             .filter(
                 Package.conjunto_id == cid,
-                or_(*(Package.clave_contingencia == clave for clave in claves_buscar)),
+                Package.clave_contingencia.in_(claves_buscar),
             )
             .first()
         )
