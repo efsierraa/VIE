@@ -818,13 +818,11 @@ def _procesar(
     filas_crudas, cabecera = _parsear_filas(raw)
     cid = admin.conjunto_id
     conjunto = db.get(Conjunto, cid) if cid is not None else None
-    if conjunto is not None:
-        cfg = configuracion_ubicacion(conjunto)
-        zona = zona_horaria_efectiva(conjunto)
-    else:
+    if conjunto is None:
         log.warning("paquetes_csv_sin_conjunto admin=%s cid=%s", admin.id, cid)
-        cfg = configuracion_ubicacion(admin)
-        zona = zona_horaria_efectiva(admin)
+        raise HTTPException(400, i18n.t("error.api.paquetes_csv_sin_conjunto"))
+    cfg = configuracion_ubicacion(conjunto)
+    zona = zona_horaria_efectiva(conjunto)
     mapa = _mapear_cabecera(cabecera, cfg)
     por_usuario, por_nombre_ubicacion = _indice_residentes(db, admin, cid, cfg)
 

@@ -572,6 +572,7 @@ button.small.danger:hover { background: none; color: #a91e1e; }
   margin-bottom: 0;
 }
 .campo-zona-horaria select {
+  width: 100%;
   min-height: 44px;
   font-size: 16px;
 }

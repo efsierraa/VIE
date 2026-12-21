@@ -304,11 +304,13 @@ function actualizarZonaEfectiva() {
   const opcion = select.selectedOptions && select.selectedOptions[0];
   const historica = Boolean(opcion && opcion.dataset.historica);
   const personalizada = Boolean(select.value) && !historica;
-  const zona = personalizada || historica ? select.value : zonaPais;
+  const zona = select.value || zonaPais;
   let clave = "admin.config_zona_efectiva_pais";
   if (historica) clave = "admin.config_zona_efectiva_historica";
   else if (personalizada) clave = "admin.config_zona_efectiva_personalizada";
-  salida.textContent = window.tSeguro(clave, {zona});
+  salida.textContent = typeof window.tSeguro === "function"
+    ? window.tSeguro(clave, {zona})
+    : clave;
 }
 const zonaHorariaSelect = document.getElementById("config-zona-horaria");
 if (zonaHorariaSelect) {

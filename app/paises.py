@@ -914,11 +914,11 @@ def _zona_guardada(obj) -> ZoneInfo | None:
     if not isinstance(nombre, str):
         return None
     nombre = nombre.strip()
-    if not nombre:
+    if not nombre or len(nombre) > 64:
         return None
     try:
         return _zoneinfo(nombre)
-    except (ZoneInfoNotFoundError, ValueError):
+    except (ZoneInfoNotFoundError, ValueError, TypeError):
         return None
 
 
@@ -936,7 +936,7 @@ def zona_horaria_efectiva(conjunto) -> ZoneInfo:
     perfil = perfil_seguro(pais if isinstance(pais, str) else None)
     try:
         return _zoneinfo(perfil.zona_horaria)
-    except (ZoneInfoNotFoundError, ValueError):
+    except (ZoneInfoNotFoundError, ValueError, TypeError):
         return _zoneinfo(PERFILES[PAIS_DEFECTO].zona_horaria)
 
 
@@ -966,7 +966,8 @@ def validar_zona_horaria(
     )
     zonas = ZONAS_POR_PAIS.get(codigo, ()) if isinstance(codigo, str) else ()
     if texto not in zonas:
-        conservado = actual is not None and texto == str(actual).strip()
+        actual_str = actual.strip() if isinstance(actual, str) else ""
+        conservado = bool(actual_str) and texto == actual_str
         if not conservado:
             raise ZonaHorariaInvalida(
                 _texto_i18n(
@@ -1021,13 +1022,13 @@ def perfil_ui(
     ella se usa la zona por defecto del perfil del país.
     """
     actual = perfil_traducido_seguro(perfil)
-    if zona_horaria:
+    if isinstance(zona_horaria, str) and zona_horaria.strip():
         try:
-            zona_efectiva = _zoneinfo(zona_horaria).key
-        except (ZoneInfoNotFoundError, ValueError):
+            zona_efectiva = _zoneinfo(zona_horaria.strip()).key
+        except (ZoneInfoNotFoundError, ValueError, TypeError):
             try:
                 zona_efectiva = _zoneinfo(actual.zona_horaria).key
-            except (ZoneInfoNotFoundError, ValueError):
+            except (ZoneInfoNotFoundError, ValueError, TypeError):
                 zona_efectiva = PERFILES[PAIS_DEFECTO].zona_horaria
         actual = dataclasses.replace(actual, zona_horaria=zona_efectiva)
     return {
