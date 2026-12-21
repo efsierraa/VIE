@@ -74,14 +74,13 @@ from app.models import (
 from app.routers.api import (
     asegurar_codigos_paquetes,
     fotos_documento_presentes,
-    imagen_codigo_pase,
+    imagen_paquete_residente,
     parse_destino,
     qr_data_uri,
     texto_recordatorio_paquetes,
 )
 from app.codigos import formato_efectivo
 from app.configuracion_conjunto import configuracion_ubicacion, texto_destino
-from app.security import sign_package
 from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
 from app.utils import BOGOTA, format_duration, patron_like, utcnow
 
@@ -1159,22 +1158,7 @@ def residente_page(
         formato = "qr"
         codigo_error = None
         if en_porteria:
-            lineas = [f"{i18n.t('comun.codigo')}: {p.short_code}"] if p.short_code else []
-            destino = texto_destino(user, user.tower, user.apartment)
-            if destino:
-                lineas.append(destino)
-            try:
-                qr_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
-            except HTTPException as exc:
-                if exc.status_code != 409:
-                    raise
-                log.warning(
-                    "paquete_sin_codigo_en_residente uuid=%s detalle=%s",
-                    p.uuid,
-                    exc.detail,
-                )
-                qr_uri, formato = None, formato_efectivo(user)
-                codigo_error = exc.detail
+            qr_uri, formato, codigo_error = imagen_paquete_residente(user, p, "residente")
         evidencia_doc, evidencia_codigo = _evidencia_documento_residente(p)
         ultima = ultimas_verificaciones.get(p.id)
         paquetes.append(
@@ -1517,13 +1501,17 @@ def cuenta_page(
     user: User = Depends(require_page("admin", "guarda", "residente", ROLE_SUPERADMIN)),
 ):
     """Mi cuenta: celular propio y cambio de clave, para todos los roles."""
+    formato = formato_efectivo(user)
     return templates.TemplateResponse(
         request,
         "cuenta.html",
         {
             "user": user,
             "tabs": nav_de(user.role, ""),
-            "formato_codigo_efectivo": formato_efectivo(user),
+            "formato_codigo_efectivo": formato,
+            "formato_codigo_legible": (
+                i18n.t("cuenta.qr") if formato == "qr" else i18n.t("cuenta.codigo_barras")
+            ),
             "formato_editable": user.role == ROLE_ADMIN,
         },
     )

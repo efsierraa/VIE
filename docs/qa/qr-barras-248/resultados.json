@@ -2,7 +2,7 @@
   "issue": 248,
   "nota_migracion_formato": "El formato de códigos pasa de users.formato_codigo a conjuntos.formato_codigo.",
   "entorno": {
-    "direccion": null,
+    "servidor": "http://127.0.0.1:8138",
     "navegador": "Chrome 159.0.0.0 en Windows",
     "base_datos": "SQLite aislada de QA (ruta local no versionada)",
     "conjunto": "conjunto de QA",
@@ -33,17 +33,17 @@
       },
       "render": [
         {
-          "ancho_px": 390,
+          "viewport_px": 390,
           "ancho": 309,
           "alto": 143.5
         },
         {
-          "ancho_px": 610,
+          "viewport_px": 610,
           "ancho": 340,
           "alto": 157.8
         },
         {
-          "ancho_px": 1100,
+          "viewport_px": 1100,
           "ancho": 340,
           "alto": 157.8
         }
@@ -59,17 +59,17 @@
       },
       "render": [
         {
-          "ancho_px": 390,
+          "viewport_px": 390,
           "ancho": 309,
           "alto": 144.5
         },
         {
-          "ancho_px": 610,
+          "viewport_px": 610,
           "ancho": 340,
           "alto": 158.9
         },
         {
-          "ancho_px": 1100,
+          "viewport_px": 1100,
           "ancho": 340,
           "alto": 158.9
         }
@@ -85,17 +85,17 @@
       },
       "render": [
         {
-          "ancho_px": 390,
+          "viewport_px": 390,
           "ancho": 309,
           "alto": 144.5
         },
         {
-          "ancho_px": 610,
+          "viewport_px": 610,
           "ancho": 340,
           "alto": 158.9
         },
         {
-          "ancho_px": 1100,
+          "viewport_px": 1100,
           "ancho": 340,
           "alto": 158.9
         }
@@ -111,17 +111,17 @@
       },
       "render": [
         {
-          "ancho_px": 390,
+          "viewport_px": 390,
           "ancho": 220,
           "alto": 302.5
         },
         {
-          "ancho_px": 610,
+          "viewport_px": 610,
           "ancho": 220,
           "alto": 302.5
         },
         {
-          "ancho_px": 1100,
+          "viewport_px": 1100,
           "ancho": 220,
           "alto": 302.5
         }
@@ -147,17 +147,17 @@
       },
       "render": [
         {
-          "ancho_px": 390,
+          "viewport_px": 390,
           "ancho": 200,
           "alto": 275.7
         },
         {
-          "ancho_px": 610,
+          "viewport_px": 610,
           "ancho": 200,
           "alto": 275.7
         },
         {
-          "ancho_px": 1100,
+          "viewport_px": 1100,
           "ancho": 200,
           "alto": 275.7
         }
@@ -173,17 +173,17 @@
       },
       "render": [
         {
-          "ancho_px": 390,
+          "viewport_px": 390,
           "ancho": 220,
           "alto": 302.5
         },
         {
-          "ancho_px": 610,
+          "viewport_px": 610,
           "ancho": 220,
           "alto": 302.5
         },
         {
-          "ancho_px": 1100,
+          "viewport_px": 1100,
           "ancho": 220,
           "alto": 302.5
         }
@@ -199,17 +199,17 @@
       },
       "render": [
         {
-          "ancho_px": 390,
+          "viewport_px": 390,
           "ancho": 220,
           "alto": 302.5
         },
         {
-          "ancho_px": 610,
+          "viewport_px": 610,
           "ancho": 220,
           "alto": 302.5
         },
         {
-          "ancho_px": 1100,
+          "viewport_px": 1100,
           "ancho": 220,
           "alto": 302.5
         }
@@ -225,17 +225,17 @@
       },
       "render": [
         {
-          "ancho_px": 390,
+          "viewport_px": 390,
           "ancho": 220,
           "alto": 302.5
         },
         {
-          "ancho_px": 610,
+          "viewport_px": 610,
           "ancho": 220,
           "alto": 302.5
         },
         {
-          "ancho_px": 1100,
+          "viewport_px": 1100,
           "ancho": 220,
           "alto": 302.5
         }
@@ -247,17 +247,17 @@
     "desborde_pagina": false,
     "botones_accion_alto": [
       {
-        "ancho_px": 390,
+        "viewport_px": 390,
         "min": 44,
         "max": 44
       },
       {
-        "ancho_px": 610,
+        "viewport_px": 610,
         "min": 44,
         "max": 44
       },
       {
-        "ancho_px": 1100,
+        "viewport_px": 1100,
         "min": 33.2,
         "max": 40.2
       }

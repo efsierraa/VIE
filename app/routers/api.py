@@ -149,9 +149,9 @@ def new_short_code(db: Session) -> str:
 def _asignar_codigo_con_reintento(db: Session, modelo, obj, intentos: int = 4) -> None:
     """Asigna y hace flush de un código corto, reintentando si choca el índice."""
     for intento in range(intentos):
-        candidato = _codigo_unico(db, modelo)
         try:
             with db.begin_nested():
+                candidato = _codigo_unico(db, modelo)
                 obj.short_code = candidato
                 db.flush()
             return
@@ -175,6 +175,32 @@ def imagen_codigo_pase(usuario, token: str, short_code: str | None, lineas: list
         return codigo_pase_data_uri(usuario, token, short_code, lineas)
     except CodigoCortoRequerido as exc:
         raise HTTPException(409, "error.api.registro_sin_codigo") from exc
+
+
+def imagen_paquete_residente(user: User, p: Package, contexto: str):
+    """Imagen del paquete para las listas del residente y su posible 409.
+
+    Devuelve `(imagen, formato, codigo_error)`. Ante un 409 de código ausente
+    registra el contexto, usa el formato efectivo y devuelve una clave de
+    catálogo válida para que la plantilla pueda mostrar el aviso.
+    """
+    lineas = [f"{i18n.t('comun.codigo')}: {p.short_code}"] if p.short_code else []
+    destino = texto_destino(user, user.tower, user.apartment)
+    if destino:
+        lineas.append(destino)
+    try:
+        codigo_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
+        return codigo_uri, formato, None
+    except HTTPException as exc:
+        if exc.status_code != 409:
+            raise
+        detalle = (
+            exc.detail
+            if isinstance(exc.detail, str) and i18n.clave_existe(exc.detail)
+            else "error.api.registro_sin_codigo"
+        )
+        log.warning("paquete_sin_codigo_en_%s uuid=%s detalle=%s", contexto, p.uuid, detalle)
+        return None, formato_efectivo(user), detalle
 
 
 def _token_de_visita_vigente(token: QrToken, visit: Visit) -> bool:
@@ -2131,46 +2157,28 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
     lote = max(1, int(lote))
     total = 0
     for modelo in (Package, Visit):
-        reintentos = 0
+        omitidos: set[int] = set()
         while True:
-            filas = (
-                db.query(modelo)
-                .filter(modelo.short_code.is_(None))
-                .order_by(modelo.id)
-                .limit(lote)
-                .all()
-            )
+            consulta = db.query(modelo).filter(modelo.short_code.is_(None))
+            if omitidos:
+                consulta = consulta.filter(~modelo.id.in_(omitidos))
+            filas = consulta.order_by(modelo.id).limit(lote).all()
             if not filas:
                 break
-            try:
-                for fila in filas:
-                    fila.short_code = _codigo_unico(db, modelo)
-                    db.flush()
-                db.commit()
-            except IntegrityError:
-                db.rollback()
-                reintentos += 1
-                log.warning(
-                    "codigos_backfill_colision modelo=%s lote=%s intento=%s",
-                    modelo.__name__,
-                    len(filas),
-                    reintentos,
-                )
-                if reintentos > 3:
+            asignados_lote = 0
+            for fila in filas:
+                try:
+                    _asignar_codigo_con_reintento(db, modelo, fila)
+                    asignados_lote += 1
+                except RuntimeError:
                     log.warning(
-                        "codigos_backfill_abortado modelo=%s total=%s",
+                        "codigos_backfill_fila_omitida modelo=%s id=%s",
                         modelo.__name__,
-                        total,
+                        fila.id,
                     )
-                    break
-                continue
-            except Exception:
-                db.rollback()
-                raise
-            total += len(filas)
-            # Solo se reinicia tras un lote confirmado; los fallos consecutivos
-            # agotan el tope aunque la reconsulta devuelva las mismas filas.
-            reintentos = 0
+                    omitidos.add(fila.id)
+            db.commit()
+            total += asignados_lote
     if total:
         log.info("codigos_asignados=%s", total)
     return total
@@ -3599,24 +3607,10 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
             pendientes += 1
             if p.photo:
                 d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
-            lineas = [f"Código: {p.short_code}"] if p.short_code else []
-            destino = texto_destino(user, user.tower, user.apartment)
-            if destino:
-                lineas.append(destino)
-            try:
-                codigo_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
-            except HTTPException as exc:
-                if exc.status_code != 409:
-                    raise
-                log.warning(
-                    "paquete_sin_codigo_en_lista uuid=%s detalle=%s",
-                    p.uuid,
-                    exc.detail,
-                )
-                codigo_uri, formato = None, formato_efectivo(user)
-                d["codigo_error"] = exc.detail
+            codigo_uri, formato, codigo_error = imagen_paquete_residente(user, p, "lista")
             d["qr_data_uri"] = codigo_uri
             d["formato_codigo"] = formato
+            d["codigo_error"] = codigo_error
         out.append(d)
     return {"ok": True, "pendientes": pendientes, "packages": out}
 
