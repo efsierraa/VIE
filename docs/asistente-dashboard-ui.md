@@ -46,9 +46,9 @@ Base: `/api/plataforma/asistente`.
 ### Decisiones de integración
 
 - **Allowance diaria:** `allowance_diaria` es un entero de solicitudes por día UTC (`0` bloquea; vacío usa la allowance dinámica o global). El diálogo lo muestra con esa unidad y la vista previa usa los mismos mensajes que el backend envía al usuario limitado.
-- **Proyección:** el backend proyecta el mes UTC en curso según el día actual; la UI muestra el día UTC actual y oculta la proyección cuando el mes no tiene consumo todavía.
+- **Proyección:** el backend proyecta el mes UTC en curso según el día actual; la UI etiqueta la proyección con el día UTC actual y muestra el valor que devuelve la API.
 - **Usuarios:** el total de la estadística «Usuarios» sale de `/usuarios` sin filtros; la búsqueda de la tabla no reduce la estadística.
-- **Presupuesto:** los valores numéricos se envían como números JSON y `precios` se incluye cuando hay filas con modelo. El formulario conserva cambios pendientes si llega una recarga de resumen desde otra acción y solo los reemplaza tras guardar.
+- **Presupuesto:** los valores numéricos se envían como números JSON; `margen_dinamico_pct`, `delay_umbral_solicitudes`, `delay_segundos` y `precios` viajan siempre (vacío o `0` limpia el valor y `precios: []` borra todos los precios). El formulario conserva cambios pendientes ante recargas de resumen mientras la tarjeta sigue abierta y los descarta al cerrarla o tras guardar.
 - **Auditoría:** la API no expone un `actualizado_at`/`actualizado_por` del presupuesto; la línea «Última actualización» solo se muestra si el backend llegara a enviarlos.
 - **Exportación:** la UI valida el `Content-Type` (`text/csv` o `application/json`) antes de descargar el blob y usa el nombre de `Content-Disposition` si viene.
 

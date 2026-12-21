@@ -24,19 +24,19 @@ function numeroUso(valor) {
 
 function formatearEnteroUso(valor) {
   const numero = numeroUso(valor);
-  if (numero === null) return window.t("comun.sin_dato");
+  if (numero === null) return window.tSeguro("comun.sin_dato");
   return new Intl.NumberFormat(localeUso(), {maximumFractionDigits: 0}).format(numero);
 }
 
 function formatearPorcentajeUso(valor) {
   const numero = numeroUso(valor);
-  if (numero === null) return window.t("comun.sin_dato");
+  if (numero === null) return window.tSeguro("comun.sin_dato");
   return new Intl.NumberFormat(localeUso(), {maximumFractionDigits: 1}).format(numero);
 }
 
 function formatearUsdUso(valor) {
   const numero = numeroUso(valor);
-  if (numero === null) return window.t("comun.sin_dato");
+  if (numero === null) return window.tSeguro("comun.sin_dato");
   if (numero > 0 && numero < 0.01) {
     const centavo = new Intl.NumberFormat(localeUso(), {
       style: "currency",
@@ -44,7 +44,7 @@ function formatearUsdUso(valor) {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(0.01);
-    return window.t("plataforma.uso_menor_que", {monto: centavo});
+    return window.tSeguro("plataforma.uso_menor_que", {monto: centavo});
   }
   return new Intl.NumberFormat(localeUso(), {
     style: "currency",
@@ -66,7 +66,7 @@ function fechaDesdeValorUso(valor) {
 }
 
 function formatearFechaUso(iso, conHora = false) {
-  if (!iso) return window.t("comun.sin_dato");
+  if (!iso) return window.tSeguro("comun.sin_dato");
   const fecha = fechaDesdeValorUso(iso);
   if (!fecha) return String(iso);
   try {
@@ -92,7 +92,7 @@ function formatearFechaHoraUso(iso) {
 
 function formatearFechaCortaUso(iso) {
   const fecha = fechaDesdeValorUso(iso);
-  if (!fecha) return String(iso || window.t("comun.sin_dato"));
+  if (!fecha) return String(iso || window.tSeguro("comun.sin_dato"));
   try {
     return new Intl.DateTimeFormat(localeUso(), {
       day: "numeric",
@@ -130,8 +130,8 @@ function normalizarFechaUso(valor) {
 
 function palabraSolicitudesUso(cantidad) {
   return cantidad === 1
-    ? window.t("plataforma.uso_solicitud_singular")
-    : window.t("plataforma.uso_solicitud_plural");
+    ? window.tSeguro("plataforma.uso_solicitud_singular")
+    : window.tSeguro("plataforma.uso_solicitud_plural");
 }
 
 function textoSolicitudesUso(cantidad) {
@@ -165,9 +165,9 @@ function crearCeldaUso(etiqueta) {
 }
 
 function etiquetaRolUso(rol) {
-  if (!rol) return window.t("comun.sin_dato");
+  if (!rol) return window.tSeguro("comun.sin_dato");
   const clave = `rol.${rol}`;
-  const texto = window.t(clave);
+  const texto = window.tSeguro(clave);
   return texto === clave ? String(rol) : texto;
 }
 
@@ -271,13 +271,13 @@ async function peticionUso(ruta, metodo = "GET", cuerpo = undefined) {
   try {
     respuesta = await fetch(`${API_USO}${ruta}`, opciones);
   } catch (error) {
-    return {ok: false, error: window.t("js.plataforma.sin_conectar"), status: 0};
+    return {ok: false, error: window.tSeguro("js.plataforma.sin_conectar"), status: 0};
   }
   if (respuesta.status === 401) {
-    return {ok: false, error: window.t("js.plataforma.sesion_expirada"), status: 401};
+    return {ok: false, error: window.tSeguro("js.plataforma.sesion_expirada"), status: 401};
   }
   if (respuesta.status === 403) {
-    return {ok: false, error: window.t("js.plataforma.sin_permisos"), status: 403};
+    return {ok: false, error: window.tSeguro("js.plataforma.sin_permisos"), status: 403};
   }
   let datos = null;
   try {
@@ -290,7 +290,7 @@ async function peticionUso(ruta, metodo = "GET", cuerpo = undefined) {
     const detalle = datos && typeof datos.detail === "string" ? datos.detail : "";
     return {
       ok: false,
-      error: detalle || window.t("js.plataforma.operacion_incompleta"),
+      error: detalle || window.tSeguro("js.plataforma.operacion_incompleta"),
       status: respuesta.status,
     };
   }
@@ -303,7 +303,7 @@ function iniciarCargaUso() {
   tarjetaUso.dataset.cargas = String(cargas);
   tarjetaUso.setAttribute("aria-busy", "true");
   const estado = document.getElementById("asistente-uso-estado");
-  if (estado) estado.textContent = window.t("plataforma.uso_cargando");
+  if (estado) estado.textContent = window.tSeguro("plataforma.uso_cargando");
 }
 
 function terminarCargaUso() {
@@ -378,19 +378,19 @@ function diaProyeccionUso(datos) {
 }
 
 function textoProyeccionUso(proyeccion, esUsd) {
-  if (proyeccion === null) return window.t("plataforma.uso_proyeccion_sin_datos");
+  if (proyeccion === null) return window.tSeguro("plataforma.uso_proyeccion_sin_datos");
   if (esUsd) return formatearUsdUso(proyeccion);
-  return window.t("plataforma.uso_allowance_celda", {
+  return window.tSeguro("plataforma.uso_allowance_celda", {
     valor: formatearEnteroUso(proyeccion),
-    unidad: window.t("plataforma.uso_unidad_tokens"),
+    unidad: window.tSeguro("plataforma.uso_unidad_tokens"),
   });
 }
 
 function textoMontoPresupuestoUso(valor, esUsd) {
   if (esUsd) return formatearUsdUso(valor);
-  return window.t("plataforma.uso_allowance_celda", {
+  return window.tSeguro("plataforma.uso_allowance_celda", {
     valor: formatearEnteroUso(valor),
-    unidad: window.t("plataforma.uso_unidad_tokens"),
+    unidad: window.tSeguro("plataforma.uso_unidad_tokens"),
   });
 }
 
@@ -402,7 +402,7 @@ function pintarResumenUso(datos) {
   const rango = periodoConFechasUso();
   const rangoEl = document.getElementById("asistente-uso-rango");
   if (rangoEl && rango) {
-    rangoEl.textContent = window.t("plataforma.uso_rango", {
+    rangoEl.textContent = window.tSeguro("plataforma.uso_rango", {
       desde: periodo.desde || rango.desde,
       hasta: periodo.hasta || rango.hasta,
     });
@@ -419,8 +419,6 @@ function pintarResumenUso(datos) {
   const totalesTokens = numeroUso(totales.tokens_total) ?? 0;
   const costoMes = numeroUso(pres.costo_usd_mes) ?? numeroUso(totales.costo_usd) ?? 0;
   const tokensMes = numeroUso(pres.tokens_mes) ?? totalesTokens;
-  const hayDatosProyeccion = (numeroUso(pres.tokens_mes) ?? 0) > 0
-    || (numeroUso(pres.costo_usd_mes) ?? 0) > 0;
 
   fijarTextoUso("asistente-uso-gasto", formatearUsdUso(costoMes));
   fijarTextoUso("asistente-uso-tokens", formatearEnteroUso(totalesTokens));
@@ -445,7 +443,7 @@ function pintarResumenUso(datos) {
   if (chipTokens) {
     chipTokens.hidden = false;
     chipTokens.className = "chip";
-    chipTokens.textContent = window.t("plataforma.uso_chip_tokens", {
+    chipTokens.textContent = window.tSeguro("plataforma.uso_chip_tokens", {
       tokens: formatearEnteroUso(tokensMes),
     });
   }
@@ -455,7 +453,7 @@ function pintarResumenUso(datos) {
     if (chipGasto) {
       chipGasto.hidden = false;
       chipGasto.className = "chip";
-      chipGasto.textContent = window.t("plataforma.uso_sin_presupuesto");
+      chipGasto.textContent = window.tSeguro("plataforma.uso_sin_presupuesto");
     }
     if (progreso) {
       progreso.hidden = true;
@@ -464,12 +462,12 @@ function pintarResumenUso(datos) {
     if (progresoTexto) progresoTexto.hidden = true;
     if (sinPresupuesto) sinPresupuesto.hidden = false;
     if (proyDetalle) proyDetalle.hidden = true;
-    fijarTextoUso("asistente-uso-restante", window.t("comun.sin_dato"));
-    const proyeccionUsd = hayDatosProyeccion ? numeroUso(pres.proyeccion_costo_usd) : null;
+    fijarTextoUso("asistente-uso-restante", window.tSeguro("comun.sin_dato"));
+    const proyeccionUsd = numeroUso(pres.proyeccion_costo_usd);
     fijarTextoUso(
       "asistente-uso-proyeccion",
       proyeccionUsd === null
-        ? window.t("plataforma.uso_proyeccion_sin_datos")
+        ? window.tSeguro("plataforma.uso_proyeccion_sin_datos")
         : formatearUsdUso(proyeccionUsd),
     );
     if (chipProyeccion) {
@@ -478,7 +476,7 @@ function pintarResumenUso(datos) {
       } else {
         chipProyeccion.hidden = false;
         chipProyeccion.className = "chip";
-        chipProyeccion.textContent = window.t("plataforma.uso_chip_proyeccion", {
+        chipProyeccion.textContent = window.tSeguro("plataforma.uso_chip_proyeccion", {
           monto: formatearUsdUso(proyeccionUsd),
         });
       }
@@ -498,7 +496,7 @@ function pintarResumenUso(datos) {
     if (chipGasto) {
       chipGasto.hidden = false;
       chipGasto.className = "chip";
-      chipGasto.textContent = window.t(
+      chipGasto.textContent = window.tSeguro(
         esUsd ? "plataforma.uso_chip_gasto" : "plataforma.uso_chip_gasto_tokens",
         {gasto: gastoTxt, presupuesto: presupuestoTxt, porcentaje: porcentajeTxt},
       );
@@ -507,13 +505,13 @@ function pintarResumenUso(datos) {
       chipEstado.hidden = false;
       if (porcentaje < 80) {
         chipEstado.className = "chip estado-activo";
-        chipEstado.textContent = window.t("plataforma.uso_chip_dentro");
+        chipEstado.textContent = window.tSeguro("plataforma.uso_chip_dentro");
       } else if (porcentaje <= 100) {
         chipEstado.className = "chip pendiente";
-        chipEstado.textContent = window.t("plataforma.uso_chip_cerca", {restante: restanteTxt});
+        chipEstado.textContent = window.tSeguro("plataforma.uso_chip_cerca", {restante: restanteTxt});
       } else {
         chipEstado.className = "chip estado-inactivo";
-        chipEstado.textContent = window.t("plataforma.uso_chip_agotado");
+        chipEstado.textContent = window.tSeguro("plataforma.uso_chip_agotado");
       }
     }
     if (progreso) {
@@ -522,7 +520,7 @@ function pintarResumenUso(datos) {
     }
     if (progresoTexto) {
       progresoTexto.hidden = false;
-      progresoTexto.textContent = window.t("plataforma.uso_progreso_texto", {
+      progresoTexto.textContent = window.tSeguro("plataforma.uso_progreso_texto", {
         porcentaje: porcentajeTxt,
         gasto: gastoTxt,
         presupuesto: presupuestoTxt,
@@ -532,7 +530,7 @@ function pintarResumenUso(datos) {
     fijarTextoUso("asistente-uso-restante", restanteTxt);
 
     const proyeccionCruda = esUsd ? pres.proyeccion_costo_usd : pres.proyeccion_tokens;
-    const proyeccion = hayDatosProyeccion ? numeroUso(proyeccionCruda) : null;
+    const proyeccion = numeroUso(proyeccionCruda);
     fijarTextoUso("asistente-uso-proyeccion", textoProyeccionUso(proyeccion, esUsd));
     if (chipProyeccion) {
       if (proyeccion === null) {
@@ -541,11 +539,11 @@ function pintarResumenUso(datos) {
         chipProyeccion.hidden = false;
         chipProyeccion.className = "chip";
         if (esUsd) {
-          chipProyeccion.textContent = window.t("plataforma.uso_chip_proyeccion", {
+          chipProyeccion.textContent = window.tSeguro("plataforma.uso_chip_proyeccion", {
             monto: formatearUsdUso(proyeccion),
           });
         } else {
-          chipProyeccion.textContent = window.t("plataforma.uso_chip_proyeccion_tokens", {
+          chipProyeccion.textContent = window.tSeguro("plataforma.uso_chip_proyeccion_tokens", {
             tokens: formatearEnteroUso(proyeccion),
           });
         }
@@ -554,7 +552,7 @@ function pintarResumenUso(datos) {
     if (proyDetalle) {
       proyDetalle.hidden = false;
       if (proyeccion === null) {
-        proyDetalle.textContent = window.t("plataforma.uso_proyeccion_sin_datos");
+        proyDetalle.textContent = window.tSeguro("plataforma.uso_proyeccion_sin_datos");
       } else {
         const porcentajeProyeccion = presupuestoValor > 0 ? (proyeccion / presupuestoValor) * 100 : 0;
         const parametros = {
@@ -563,9 +561,9 @@ function pintarResumenUso(datos) {
         };
         const dia = diaProyeccionUso(datos);
         if (dia !== null) {
-          proyDetalle.textContent = window.t("plataforma.uso_proyeccion_dia", {...parametros, dia});
+          proyDetalle.textContent = window.tSeguro("plataforma.uso_proyeccion_dia", {...parametros, dia});
         } else {
-          proyDetalle.textContent = window.t("plataforma.uso_proyeccion_generica", parametros);
+          proyDetalle.textContent = window.tSeguro("plataforma.uso_proyeccion_generica", parametros);
         }
       }
     }
@@ -648,7 +646,7 @@ function pintarSerieUso(serie, periodo) {
     });
     datos = Array.from(semanas.values()).sort((a, b) => a.fecha.localeCompare(b.fecha));
     if (subtitulo) {
-      subtitulo.textContent = window.t("plataforma.uso_serie_subtitulo_semanal", {
+      subtitulo.textContent = window.tSeguro("plataforma.uso_serie_subtitulo_semanal", {
         dias: formatearEnteroUso(diasPeriodo),
       });
       subtitulo.hidden = false;
@@ -656,6 +654,7 @@ function pintarSerieUso(serie, periodo) {
   } else if (subtitulo) {
     subtitulo.hidden = true;
   }
+  if (!datos.length) return;
 
   const totalSolicitudes = datos.reduce((suma, dia) => suma + dia.solicitudes, 0);
   const totalCosto = datos.reduce((suma, dia) => suma + dia.costo, 0);
@@ -678,9 +677,9 @@ function pintarSerieUso(serie, periodo) {
     "aria-labelledby": idTituloSerie,
   });
   const titulo = crearSvgUso("title", {id: idTituloSerie});
-  titulo.textContent = window.t("plataforma.uso_serie_svg_titulo");
+  titulo.textContent = window.tSeguro("plataforma.uso_serie_svg_titulo");
   const descripcion = crearSvgUso("desc");
-  descripcion.textContent = window.t("plataforma.uso_serie_svg_desc", {
+  descripcion.textContent = window.tSeguro("plataforma.uso_serie_svg_desc", {
     solicitudes: textoSolicitudesUso(totalSolicitudes),
     costo: formatearUsdUso(totalCosto),
     fecha: formatearFechaUso(diaMayor.fecha),
@@ -719,7 +718,7 @@ function pintarSerieUso(serie, periodo) {
     });
     if (alto > 0) {
       const rotulo = crearSvgUso("title");
-      rotulo.textContent = window.t("plataforma.uso_serie_barra", {
+      rotulo.textContent = window.tSeguro("plataforma.uso_serie_barra", {
         fecha: formatearFechaCortaUso(dia.fecha),
         resumen: textoSolicitudesUso(dia.solicitudes),
         costo: formatearUsdUso(dia.costo),
@@ -759,9 +758,9 @@ function pintarSerieUso(serie, periodo) {
 }
 
 function crearCeldaUsuarioUso(usuario) {
-  const celda = crearCeldaUso(window.t("comun.usuario"));
+  const celda = crearCeldaUso(window.tSeguro("comun.usuario"));
   const nombre = document.createElement("strong");
-  nombre.textContent = usuario.nombre || usuario.username || window.t("comun.sin_dato");
+  nombre.textContent = usuario.nombre || usuario.username || window.tSeguro("comun.sin_dato");
   celda.appendChild(nombre);
   if (usuario.nombre && usuario.username) {
     celda.appendChild(document.createElement("br"));
@@ -805,21 +804,21 @@ function pintarTopUso(top) {
   top.forEach((usuario, indice) => {
     const fila = document.createElement("tr");
     fila.dataset.usuario = usuario.username || "";
-    const puesto = crearCeldaUso(window.t("plataforma.uso_col_puesto"));
+    const puesto = crearCeldaUso(window.tSeguro("plataforma.uso_col_puesto"));
     puesto.textContent = String(indice + 1);
     fila.appendChild(puesto);
 
     fila.appendChild(crearCeldaUsuarioUso(usuario));
 
-    const solicitudes = crearCeldaUso(window.t("plataforma.uso_col_solicitudes"));
+    const solicitudes = crearCeldaUso(window.tSeguro("plataforma.uso_col_solicitudes"));
     solicitudes.textContent = formatearEnteroUso(usuario.solicitudes ?? 0);
     fila.appendChild(solicitudes);
 
-    const tokens = crearCeldaUso(window.t("plataforma.uso_col_tokens"));
+    const tokens = crearCeldaUso(window.tSeguro("plataforma.uso_col_tokens"));
     tokens.textContent = formatearEnteroUso(usuario.tokens_total ?? 0);
     fila.appendChild(tokens);
 
-    const costo = crearCeldaUso(window.t("plataforma.uso_col_costo"));
+    const costo = crearCeldaUso(window.tSeguro("plataforma.uso_col_costo"));
     costo.textContent = formatearUsdUso(usuario.costo_usd);
     fila.appendChild(costo);
 
@@ -902,7 +901,7 @@ function pintarRolesUso(porRol, totalSolicitudes) {
 
     const porcentaje = document.createElement("td");
     const proporcion = total > 0 ? ((numeroUso(filaRol.solicitudes) ?? 0) / total) * 100 : 0;
-    porcentaje.textContent = window.t("plataforma.uso_porcentaje", {
+    porcentaje.textContent = window.tSeguro("plataforma.uso_porcentaje", {
       valor: formatearPorcentajeUso(proporcion),
     });
     fila.appendChild(porcentaje);
@@ -921,7 +920,7 @@ function pintarEstadosUso(totales) {
     return;
   }
   elemento.hidden = false;
-  elemento.textContent = window.t("plataforma.uso_estados_resumen", {
+  elemento.textContent = window.tSeguro("plataforma.uso_estados_resumen", {
     rechazadas: formatearEnteroUso(rechazadas ?? 0),
     demoradas: formatearEnteroUso(demoradas ?? 0),
     errores: formatearEnteroUso(errores ?? 0),
@@ -955,8 +954,8 @@ function crearFilaUsuarioUso(usuario) {
   fila.dataset.usuario = usuario.username || "";
   fila.appendChild(crearCeldaUsuarioUso(usuario));
 
-  const celdaUso = crearCeldaUso(window.t("plataforma.uso_col_uso"));
-  celdaUso.textContent = window.t("plataforma.uso_uso_celda", {
+  const celdaUso = crearCeldaUso(window.tSeguro("plataforma.uso_col_uso"));
+  celdaUso.textContent = window.tSeguro("plataforma.uso_uso_celda", {
     solicitudes: textoSolicitudesUso(usuario.solicitudes),
     tokens: formatearEnteroUso(usuario.tokens_total),
     costo: formatearUsdUso(usuario.costo_usd),
@@ -966,31 +965,31 @@ function crearFilaUsuarioUso(usuario) {
   const allowanceManual = numeroUso(usuario.allowance_diaria);
   const allowanceEfectiva = numeroUso(usuario.allowance_efectiva);
 
-  const celdaAllowance = crearCeldaUso(window.t("plataforma.uso_col_allowance"));
+  const celdaAllowance = crearCeldaUso(window.tSeguro("plataforma.uso_col_allowance"));
   celdaAllowance.textContent = allowanceEfectiva === null
-    ? window.t("comun.sin_dato")
+    ? window.tSeguro("comun.sin_dato")
     : formatearEnteroUso(allowanceEfectiva);
   fila.appendChild(celdaAllowance);
 
-  const celdaEstado = crearCeldaUso(window.t("comun.estado"));
+  const celdaEstado = crearCeldaUso(window.tSeguro("comun.estado"));
   const chipsEstado = document.createElement("div");
   chipsEstado.className = "uso-chips";
   chipsEstado.appendChild(crearChipUso(
-    window.t(allowanceManual !== null ? "plataforma.uso_chip_manual" : "plataforma.uso_chip_dinamica"),
+    window.tSeguro(allowanceManual !== null ? "plataforma.uso_chip_manual" : "plataforma.uso_chip_dinamica"),
     allowanceManual !== null ? "manual" : "estado-activo",
   ));
   const demoradas = numeroUso(usuario.demoradas) ?? 0;
   const delay = numeroUso(usuario.delay_segundos) ?? 0;
   if (demoradas > 0 || delay > 0) {
-    chipsEstado.appendChild(crearChipUso(window.t("plataforma.uso_chip_demorado"), "pendiente"));
+    chipsEstado.appendChild(crearChipUso(window.tSeguro("plataforma.uso_chip_demorado"), "pendiente"));
   }
   if (penalizacionVigenteUso(usuario.penalizacion_hasta)) {
-    chipsEstado.appendChild(crearChipUso(window.t("plataforma.uso_chip_penalizado"), "estado-inactivo"));
+    chipsEstado.appendChild(crearChipUso(window.tSeguro("plataforma.uso_chip_penalizado"), "estado-inactivo"));
   }
   celdaEstado.appendChild(chipsEstado);
   fila.appendChild(celdaEstado);
 
-  const celdaAcciones = crearCeldaUso(window.t("comun.acciones"));
+  const celdaAcciones = crearCeldaUso(window.tSeguro("comun.acciones"));
   const boton = document.createElement("button");
   boton.type = "button";
   boton.className = "small";
@@ -1007,7 +1006,7 @@ function crearFilaUsuarioUso(usuario) {
   boton.dataset.costo = String(usuario.costo_usd ?? "");
   boton.dataset.demoradas = String(demoradas);
   boton.dataset.rechazadas = String(numeroUso(usuario.rechazadas) ?? 0);
-  boton.textContent = window.t("plataforma.uso_ajustar_limites");
+  boton.textContent = window.tSeguro("plataforma.uso_ajustar_limites");
   celdaAcciones.appendChild(boton);
   fila.appendChild(celdaAcciones);
   return fila;
@@ -1105,7 +1104,7 @@ function pintarUsuariosUso(datos, filtros) {
   if (botonSiguiente) botonSiguiente.disabled = pagina >= paginas;
   const info = document.getElementById("asistente-uso-usuarios-pagina");
   if (info) {
-    info.textContent = window.t("plataforma.uso_pagina_info", {pagina, paginas});
+    info.textContent = window.tSeguro("plataforma.uso_pagina_info", {pagina, paginas});
   }
 }
 
@@ -1126,7 +1125,7 @@ async function cargarResumenUso() {
   }
   if (!versionVigenteUso("versionResumen", version)) return false;
   if (!res || !res.ok) {
-    mostrarErrorCargaUso((res && res.error) || window.t("plataforma.uso_error_carga"));
+    mostrarErrorCargaUso((res && res.error) || window.tSeguro("plataforma.uso_error_carga"));
     return false;
   }
   pintarResumenUso(res.datos || {});
@@ -1153,7 +1152,7 @@ async function cargarUsuariosUso(opciones = {}) {
   if (!versionVigenteUso("versionUsuarios", version)) return;
   if (!res || !res.ok) {
     if (paginaPrevia !== undefined) tarjetaUso.dataset.pagina = paginaPrevia;
-    mostrarErrorCargaUso((res && res.error) || window.t("plataforma.uso_error_carga"));
+    mostrarErrorCargaUso((res && res.error) || window.tSeguro("plataforma.uso_error_carga"));
     return;
   }
   const datos = res.datos || {};
@@ -1205,14 +1204,14 @@ async function cargarUsoCompleto(opciones = {}) {
     if (resResumen && resResumen.ok) {
       pintarResumenUso(resResumen.datos || {});
     } else {
-      fallo = (resResumen && resResumen.error) || window.t("plataforma.uso_error_carga");
+      fallo = (resResumen && resResumen.error) || window.tSeguro("plataforma.uso_error_carga");
     }
   }
   if (usuariosVigente) {
     if (resUsuarios && resUsuarios.ok) {
       pintarUsuariosUso(resUsuarios.datos || {}, filtros);
     } else if (!fallo) {
-      fallo = (resUsuarios && resUsuarios.error) || window.t("plataforma.uso_error_carga");
+      fallo = (resUsuarios && resUsuarios.error) || window.tSeguro("plataforma.uso_error_carga");
     }
   }
   if (fallo) mostrarErrorCargaUso(fallo);
@@ -1239,7 +1238,7 @@ function actualizarCurlUso() {
     if (conjunto) parametros.set("conjunto_id", conjunto);
   }
   const url = `${location.origin}${API_USO}/exportar?${parametros.toString()}`;
-  codigo.textContent = window.t("plataforma.uso_curl_comando", {url});
+  codigo.textContent = window.tSeguro("plataforma.uso_curl_comando", {url});
 }
 
 function textoCampoPresupuestoUso(valor) {
@@ -1283,7 +1282,7 @@ function anadirFilaPrecioUso(precio, cargada = false) {
   ];
   definiciones.forEach(definicion => {
     const etiqueta = document.createElement("label");
-    etiqueta.appendChild(document.createTextNode(window.t(definicion.etiqueta)));
+    etiqueta.appendChild(document.createTextNode(window.tSeguro(definicion.etiqueta)));
     const entrada = document.createElement("input");
     entrada.type = definicion.tipo;
     entrada.dataset.campo = definicion.campo;
@@ -1310,7 +1309,7 @@ function anadirFilaPrecioUso(precio, cargada = false) {
   quitar.type = "button";
   quitar.className = "small";
   quitar.dataset.quitarPrecio = "1";
-  quitar.textContent = window.t("plataforma.uso_precio_quitar");
+  quitar.textContent = window.tSeguro("plataforma.uso_precio_quitar");
   fila.appendChild(quitar);
   if (cargada && precio && typeof precio === "object") {
     fila.dataset.modeloOriginal = String(precio.modelo || "");
@@ -1355,9 +1354,9 @@ function pintarPresupuestoFormularioUso(pres) {
     const actor = pres.actualizado_por || pres.actor || "";
     if (fecha || actor) {
       actualizado.hidden = false;
-      actualizado.textContent = window.t("plataforma.uso_actualizado", {
-        fecha: fecha ? formatearFechaHoraUso(fecha) : window.t("comun.sin_dato"),
-        actor: actor || window.t("comun.sin_dato"),
+      actualizado.textContent = window.tSeguro("plataforma.uso_actualizado", {
+        fecha: fecha ? formatearFechaHoraUso(fecha) : window.tSeguro("comun.sin_dato"),
+        actor: actor || window.tSeguro("comun.sin_dato"),
       });
     } else {
       actualizado.hidden = true;
@@ -1369,23 +1368,23 @@ function pintarPresupuestoFormularioUso(pres) {
     const usd = numeroUso(pres.mensual_costo_usd);
     const tokens = numeroUso(pres.mensual_tokens);
     const estado = pres.allowance_dinamica
-      ? window.t("plataforma.uso_allowance_activa")
-      : window.t("plataforma.uso_allowance_manual_estado");
+      ? window.tSeguro("plataforma.uso_allowance_activa")
+      : window.tSeguro("plataforma.uso_allowance_manual_estado");
     if (usd !== null && usd > 0) {
-      resumen.textContent = window.t("plataforma.uso_presupuesto_resumen", {
+      resumen.textContent = window.tSeguro("plataforma.uso_presupuesto_resumen", {
         valor: formatearUsdUso(usd),
         estado,
       });
     } else if (tokens !== null && tokens > 0) {
-      resumen.textContent = window.t("plataforma.uso_presupuesto_resumen", {
-        valor: window.t("plataforma.uso_allowance_celda", {
+      resumen.textContent = window.tSeguro("plataforma.uso_presupuesto_resumen", {
+        valor: window.tSeguro("plataforma.uso_allowance_celda", {
           valor: formatearEnteroUso(tokens),
-          unidad: window.t("plataforma.uso_unidad_tokens"),
+          unidad: window.tSeguro("plataforma.uso_unidad_tokens"),
         }),
         estado,
       });
     } else {
-      resumen.textContent = window.t("plataforma.uso_presupuesto_resumen_sin", {estado});
+      resumen.textContent = window.tSeguro("plataforma.uso_presupuesto_resumen_sin", {estado});
     }
   }
 }
@@ -1445,8 +1444,8 @@ async function guardarPresupuestoUso(evento) {
   if (usdCrudo !== "") {
     usd = numeroUso(usdCrudo);
     if (usd === null || usd < 0) {
-      mostrarErrorPresupuestoUso(window.t("plataforma.uso_error_numero_no_negativo", {
-        campo: window.t("plataforma.uso_presupuesto_usd"),
+      mostrarErrorPresupuestoUso(window.tSeguro("plataforma.uso_error_numero_no_negativo", {
+        campo: window.tSeguro("plataforma.uso_presupuesto_usd"),
       }));
       return;
     }
@@ -1455,8 +1454,8 @@ async function guardarPresupuestoUso(evento) {
   if (tokensCrudo !== "") {
     const numeroTokens = Number(tokensCrudo);
     if (!/^\d+$/.test(tokensCrudo) || !Number.isSafeInteger(numeroTokens)) {
-      mostrarErrorPresupuestoUso(window.t("plataforma.uso_error_entero_no_negativo", {
-        campo: window.t("plataforma.uso_presupuesto_tokens"),
+      mostrarErrorPresupuestoUso(window.tSeguro("plataforma.uso_error_entero_no_negativo", {
+        campo: window.tSeguro("plataforma.uso_presupuesto_tokens"),
       }));
       return;
     }
@@ -1470,8 +1469,8 @@ async function guardarPresupuestoUso(evento) {
       || margen < 0
       || margen > 100
     ) {
-      mostrarErrorPresupuestoUso(window.t("plataforma.uso_error_porcentaje", {
-        campo: window.t("plataforma.uso_margen_label"),
+      mostrarErrorPresupuestoUso(window.tSeguro("plataforma.uso_error_porcentaje", {
+        campo: window.tSeguro("plataforma.uso_margen_label"),
       }));
       return;
     }
@@ -1479,8 +1478,8 @@ async function guardarPresupuestoUso(evento) {
   if (umbralCrudo !== "") {
     const umbral = Number(umbralCrudo);
     if (!/^\d+$/.test(umbralCrudo) || !Number.isSafeInteger(umbral)) {
-      mostrarErrorPresupuestoUso(window.t("plataforma.uso_error_entero_no_negativo", {
-        campo: window.t("plataforma.uso_umbral_delay_label"),
+      mostrarErrorPresupuestoUso(window.tSeguro("plataforma.uso_error_entero_no_negativo", {
+        campo: window.tSeguro("plataforma.uso_umbral_delay_label"),
       }));
       return;
     }
@@ -1488,15 +1487,15 @@ async function guardarPresupuestoUso(evento) {
   if (delayCrudo !== "") {
     const delay = Number(delayCrudo);
     if (!/^\d+$/.test(delayCrudo) || !Number.isSafeInteger(delay)) {
-      mostrarErrorPresupuestoUso(window.t("plataforma.uso_error_entero_no_negativo", {
-        campo: window.t("plataforma.uso_delay_global_label"),
+      mostrarErrorPresupuestoUso(window.tSeguro("plataforma.uso_error_entero_no_negativo", {
+        campo: window.tSeguro("plataforma.uso_delay_global_label"),
       }));
       return;
     }
   }
   const resultadoPrecios = recogerPreciosUso();
   if (!resultadoPrecios.ok) {
-    mostrarErrorPresupuestoUso(window.t("plataforma.uso_error_precio"));
+    mostrarErrorPresupuestoUso(window.tSeguro("plataforma.uso_error_precio"));
     return;
   }
 
@@ -1516,11 +1515,11 @@ async function guardarPresupuestoUso(evento) {
   try {
     const res = await peticionUso("/presupuesto", "PATCH", cuerpo);
     if (!res.ok) {
-      mostrarErrorPresupuestoUso(res.error || window.t("plataforma.uso_error_guardar"));
+      mostrarErrorPresupuestoUso(res.error || window.tSeguro("plataforma.uso_error_guardar"));
       return;
     }
     form.dataset.pendiente = "0";
-    avisarUso(window.t("plataforma.uso_presupuesto_guardado"));
+    avisarUso(window.tSeguro("plataforma.uso_presupuesto_guardado"));
     await cargarResumenUso();
   } finally {
     deshabilitarFormularioUso(form, false);
@@ -1583,19 +1582,19 @@ function actualizarPreviaLimitesUso() {
   const delayCrudo = (document.getElementById("asistente-uso-limites-delay")?.value || "").trim();
   const penalValor = document.getElementById("asistente-uso-limites-penalizacion")?.value || "";
   if (/^\d+$/.test(delayCrudo) && Number(delayCrudo) > 0) {
-    mensajes.push(window.t("asistente.demora", {
+    mensajes.push(window.tSeguro("asistente.demora", {
       segundos: formatearEnteroUso(Number(delayCrudo)),
     }));
   }
   if (/^\d+$/.test(allowanceCruda)) {
-    mensajes.push(window.t("asistente.allowance_agotada"));
+    mensajes.push(window.tSeguro("asistente.allowance_agotada"));
   }
   if (penalValor) {
     const fecha = new Date(penalValor);
     if (!Number.isNaN(fecha.getTime())) {
       const segundos = Math.max(0, Math.floor((fecha.getTime() - Date.now()) / 1000));
       if (segundos > 0) {
-        mensajes.push(window.t("asistente.penalizado", {
+        mensajes.push(window.tSeguro("asistente.penalizado", {
           segundos: formatearEnteroUso(segundos),
         }));
       }
@@ -1631,7 +1630,7 @@ function abrirDialogoLimitesUso(boton) {
   }
   dialogo.setAttribute("aria-describedby", "asistente-uso-limites-usuario");
   const unidad = document.getElementById("asistente-uso-limites-allowance-unidad");
-  if (unidad) unidad.textContent = window.t("plataforma.uso_allowance_unidad");
+  if (unidad) unidad.textContent = window.tSeguro("plataforma.uso_allowance_unidad");
   const campoAllowance = document.getElementById("asistente-uso-limites-allowance");
   const campoDelay = document.getElementById("asistente-uso-limites-delay");
   const campoPenal = document.getElementById("asistente-uso-limites-penalizacion");
@@ -1662,7 +1661,16 @@ function cerrarDialogoLimitesUso() {
 async function guardarLimitesUso(evento, quitar) {
   if (evento) evento.preventDefault();
   const dialogo = document.getElementById("asistente-uso-limites-dialogo");
-  if (!dialogo) return;
+  if (!dialogo || dialogo.dataset.enCurso === "1") return;
+  dialogo.dataset.enCurso = "1";
+  try {
+    await procesarGuardarLimitesUso(dialogo, quitar);
+  } finally {
+    delete dialogo.dataset.enCurso;
+  }
+}
+
+async function procesarGuardarLimitesUso(dialogo, quitar) {
   const username = dialogo.dataset.username || "";
   const nombre = dialogo.dataset.nombre || username;
   if (!username) return;
@@ -1678,7 +1686,7 @@ async function guardarLimitesUso(evento, quitar) {
     let allowance = null;
     if (allowanceCruda !== "") {
       if (!/^\d+$/.test(allowanceCruda) || !Number.isSafeInteger(Number(allowanceCruda))) {
-        mostrarErrorLimitesUso(window.t("plataforma.uso_limites_error_allowance"));
+        mostrarErrorLimitesUso(window.tSeguro("plataforma.uso_limites_error_allowance"));
         return;
       }
       allowance = Number(allowanceCruda);
@@ -1687,7 +1695,7 @@ async function guardarLimitesUso(evento, quitar) {
     let delay = 0;
     if (delayCrudo !== "") {
       if (!/^\d+$/.test(delayCrudo) || !Number.isSafeInteger(Number(delayCrudo))) {
-        mostrarErrorLimitesUso(window.t("plataforma.uso_limites_error_delay"));
+        mostrarErrorLimitesUso(window.tSeguro("plataforma.uso_limites_error_delay"));
         return;
       }
       delay = Number(delayCrudo);
@@ -1697,7 +1705,7 @@ async function guardarLimitesUso(evento, quitar) {
     if (penalValor) {
       penalizacion = datetimeLocalAIsoUso(penalValor);
       if (!penalizacion) {
-        mostrarErrorLimitesUso(window.t("plataforma.uso_limites_error_fecha"));
+        mostrarErrorLimitesUso(window.tSeguro("plataforma.uso_limites_error_fecha"));
         return;
       }
     }
@@ -1713,7 +1721,7 @@ async function guardarLimitesUso(evento, quitar) {
     );
     if (bajaAllowance) {
       const valor = textoSolicitudesUso(allowance);
-      if (!confirm(window.t("plataforma.uso_confirmar_bajar_allowance", {usuario: nombre, valor}))) {
+      if (!confirm(window.tSeguro("plataforma.uso_confirmar_bajar_allowance", {usuario: nombre, valor}))) {
         return;
       }
     }
@@ -1721,7 +1729,7 @@ async function guardarLimitesUso(evento, quitar) {
       && !mismaFechaMinutoUso(penalizacionOriginal || null, penalizacion);
     if (aplicaPenalizacion) {
       const fecha = formatearFechaHoraUso(penalizacion);
-      if (!confirm(window.t("plataforma.uso_confirmar_penalizacion", {usuario: nombre, fecha}))) {
+      if (!confirm(window.tSeguro("plataforma.uso_confirmar_penalizacion", {usuario: nombre, fecha}))) {
         return;
       }
     }
@@ -1733,7 +1741,7 @@ async function guardarLimitesUso(evento, quitar) {
   try {
     const res = await peticionUso(`/usuarios/${encodeURIComponent(username)}`, "PATCH", cuerpo);
     if (!res.ok) {
-      mostrarErrorLimitesUso(res.error || window.t("plataforma.uso_error_guardar"));
+      mostrarErrorLimitesUso(res.error || window.tSeguro("plataforma.uso_error_guardar"));
       return;
     }
     const usuarioRespuesta = res.datos && res.datos.usuario ? res.datos.usuario : null;
@@ -1766,7 +1774,7 @@ async function guardarLimitesUso(evento, quitar) {
       abridorLimitesUso = buscarBotonAjusteUso(username);
       cerrarDialogoLimitesUso();
     }
-    avisarUso(window.t(
+    avisarUso(window.tSeguro(
       quitar ? "plataforma.uso_limites_quitados" : "plataforma.uso_limites_guardados",
       {usuario: nombre},
     ));
@@ -1838,20 +1846,23 @@ async function descargarExportacionUso(evento) {
         headers: {Accept: formato === "csv" ? "text/csv" : "application/json"},
       });
     } catch (error) {
-      mostrarErrorExportarUso(window.t("js.plataforma.sin_conectar"));
+      mostrarErrorExportarUso(window.tSeguro("js.plataforma.sin_conectar"));
       return;
     }
     if (!respuesta.ok) {
       let detalle = "";
-      try {
-        const datos = await respuesta.json();
-        if (datos && typeof datos.detail === "string") detalle = datos.detail;
-      } catch (error) {
-        detalle = "";
+      const tipoError = (respuesta.headers.get("content-type") || "").toLowerCase();
+      if (tipoError.includes("application/json")) {
+        try {
+          const datos = await respuesta.json();
+          if (datos && typeof datos.detail === "string") detalle = datos.detail;
+        } catch (error) {
+          detalle = "";
+        }
       }
-      if (respuesta.status === 401) detalle = window.t("js.plataforma.sesion_expirada");
-      else if (respuesta.status === 403) detalle = window.t("js.plataforma.sin_permisos");
-      mostrarErrorExportarUso(detalle || window.t("plataforma.uso_exportacion_error"));
+      if (respuesta.status === 401) detalle = window.tSeguro("js.plataforma.sesion_expirada");
+      else if (respuesta.status === 403) detalle = window.tSeguro("js.plataforma.sin_permisos");
+      mostrarErrorExportarUso(detalle || window.tSeguro("plataforma.uso_exportacion_error"));
       return;
     }
     const tipo = (respuesta.headers.get("content-type") || "").toLowerCase();
@@ -1859,7 +1870,7 @@ async function descargarExportacionUso(evento) {
       ? tipo.startsWith("text/csv")
       : tipo.includes("application/json");
     if (!tipoValido) {
-      mostrarErrorExportarUso(window.t("plataforma.uso_exportacion_error"));
+      mostrarErrorExportarUso(window.tSeguro("plataforma.uso_exportacion_error"));
       return;
     }
     const blob = await respuesta.blob();
@@ -1876,7 +1887,7 @@ async function descargarExportacionUso(evento) {
     enlace.click();
     enlace.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), USO_VIDA_BLOB_MS);
-    avisarUso(window.t("plataforma.uso_exportacion_iniciada"));
+    avisarUso(window.tSeguro("plataforma.uso_exportacion_iniciada"));
   } finally {
     if (boton) boton.disabled = false;
   }
@@ -1910,7 +1921,7 @@ async function cargarEstadoTokenUso() {
   const res = await peticionUso("/export-token/estado");
   if (!versionVigenteUso("versionToken", version)) return;
   if (!res.ok) {
-    mostrarErrorTokenUso(res.error || window.t("plataforma.uso_error_carga"));
+    mostrarErrorTokenUso(res.error || window.tSeguro("plataforma.uso_error_carga"));
     return;
   }
   const datos = res.datos || {};
@@ -1918,13 +1929,13 @@ async function cargarEstadoTokenUso() {
   tarjetaUso.dataset.tokenActivo = activo ? "1" : "0";
   if (botonRevocar) botonRevocar.hidden = !activo;
   if (!activo) {
-    estadoEl.textContent = window.t("plataforma.uso_token_sin");
+    estadoEl.textContent = window.tSeguro("plataforma.uso_token_sin");
     return;
   }
   const ultimo = datos.ultimo_uso_at || datos.ultimo_uso || "";
-  estadoEl.textContent = window.t("plataforma.uso_token_activo", {
+  estadoEl.textContent = window.tSeguro("plataforma.uso_token_activo", {
     creado: formatearFechaHoraUso(datos.creado_at),
-    ultimo: ultimo ? formatearFechaHoraUso(ultimo) : window.t("plataforma.uso_token_nunca"),
+    ultimo: ultimo ? formatearFechaHoraUso(ultimo) : window.tSeguro("plataforma.uso_token_nunca"),
   });
 }
 
@@ -1935,6 +1946,8 @@ async function generarTokenUso() {
   const contenedor = document.getElementById("asistente-uso-token-nuevo");
   const valorEl = document.getElementById("asistente-uso-token-valor");
   if (!boton || !contenedor || !valorEl || !tarjetaUso) return;
+  if (tarjetaUso.dataset.tokenEnCurso === "1") return;
+  tarjetaUso.dataset.tokenEnCurso = "1";
   ocultarErrorTokenUso();
   boton.disabled = true;
   try {
@@ -1943,49 +1956,52 @@ async function generarTokenUso() {
     }
     if (
       tarjetaUso.dataset.tokenActivo === "1"
-      && !confirm(window.t("plataforma.uso_token_reemplazar"))
+      && !confirm(window.tSeguro("plataforma.uso_token_reemplazar"))
     ) {
       return;
     }
     const res = await peticionUso("/export-token", "POST", {});
     if (!res.ok) {
-      mostrarErrorTokenUso(res.error || window.t("js.plataforma.operacion_incompleta"));
+      mostrarErrorTokenUso(res.error || window.tSeguro("js.plataforma.operacion_incompleta"));
       return;
     }
     const token = res.datos && typeof res.datos.token === "string" ? res.datos.token : "";
     if (!token) {
-      mostrarErrorTokenUso(window.t("js.plataforma.operacion_incompleta"));
+      mostrarErrorTokenUso(window.tSeguro("js.plataforma.operacion_incompleta"));
       return;
     }
     nuevaVersionUso("versionToken");
     tarjetaUso.dataset.tokenActivo = "1";
     if (botonRevocar) botonRevocar.hidden = false;
     if (estadoEl) {
-      estadoEl.textContent = window.t("plataforma.uso_token_activo", {
+      estadoEl.textContent = window.tSeguro("plataforma.uso_token_activo", {
         creado: formatearFechaHoraUso(res.datos.creado_at),
-        ultimo: window.t("plataforma.uso_token_nunca"),
+        ultimo: window.tSeguro("plataforma.uso_token_nunca"),
       });
     }
     valorEl.textContent = token;
     contenedor.hidden = false;
-    avisarUso(window.t("plataforma.uso_token_generado"));
+    avisarUso(window.tSeguro("plataforma.uso_token_generado"));
     const copiar = document.getElementById("asistente-uso-token-copiar");
     if (copiar) copiar.focus();
   } finally {
     boton.disabled = false;
+    delete tarjetaUso.dataset.tokenEnCurso;
   }
 }
 
 async function revocarTokenUso() {
   const boton = document.getElementById("asistente-uso-token-revocar");
   if (!boton || !tarjetaUso) return;
-  if (!confirm(window.t("plataforma.uso_token_revocar_confirmar"))) return;
-  ocultarErrorTokenUso();
-  boton.disabled = true;
+  if (tarjetaUso.dataset.tokenEnCurso === "1") return;
+  tarjetaUso.dataset.tokenEnCurso = "1";
   try {
+    if (!confirm(window.tSeguro("plataforma.uso_token_revocar_confirmar"))) return;
+    ocultarErrorTokenUso();
+    boton.disabled = true;
     const res = await peticionUso("/export-token", "DELETE");
     if (!res.ok) {
-      mostrarErrorTokenUso(res.error || window.t("js.plataforma.operacion_incompleta"));
+      mostrarErrorTokenUso(res.error || window.tSeguro("js.plataforma.operacion_incompleta"));
       return;
     }
     nuevaVersionUso("versionToken");
@@ -1993,10 +2009,11 @@ async function revocarTokenUso() {
     boton.hidden = true;
     limpiarTokenEnPantallaUso();
     const estadoEl = document.getElementById("asistente-uso-token-estado");
-    if (estadoEl) estadoEl.textContent = window.t("plataforma.uso_token_sin");
-    avisarUso(window.t("plataforma.uso_token_revocado"));
+    if (estadoEl) estadoEl.textContent = window.tSeguro("plataforma.uso_token_sin");
+    avisarUso(window.tSeguro("plataforma.uso_token_revocado"));
   } finally {
     boton.disabled = false;
+    delete tarjetaUso.dataset.tokenEnCurso;
   }
 }
 
@@ -2029,11 +2046,12 @@ async function copiarTokenUso() {
       copiado = false;
     }
   }
-  if (copiado) avisarUso(window.t("plataforma.uso_token_copiado"));
-  else mostrarErrorTokenUso(window.t("plataforma.uso_token_error_copiar"));
+  if (copiado) avisarUso(window.tSeguro("plataforma.uso_token_copiado"));
+  else mostrarErrorTokenUso(window.tSeguro("plataforma.uso_token_error_copiar"));
 }
 
 function enlazarEventosUso() {
+  if (!tarjetaUso) return;
   const dialogoLimites = document.getElementById("asistente-uso-limites-dialogo");
   const formFiltros = document.getElementById("asistente-uso-filtros");
   const selectPeriodo = document.getElementById("asistente-uso-periodo");
@@ -2105,11 +2123,11 @@ function enlazarEventosUso() {
       const hasta = (document.getElementById("asistente-uso-hasta")?.value || "").trim();
       if (periodo === "personalizado") {
         if (!desde || !hasta) {
-          mostrarErrorFiltroUso(window.t("plataforma.uso_error_filtro_fechas_falta"));
+          mostrarErrorFiltroUso(window.tSeguro("plataforma.uso_error_filtro_fechas_falta"));
           return;
         }
         if (!normalizarFechaUso(desde) || !normalizarFechaUso(hasta) || desde > hasta) {
-          mostrarErrorFiltroUso(window.t("plataforma.uso_error_filtro_fechas"));
+          mostrarErrorFiltroUso(window.tSeguro("plataforma.uso_error_filtro_fechas"));
           return;
         }
       }
@@ -2237,6 +2255,7 @@ function enlazarEventosUso() {
   if (detallesExportacion) {
     detallesExportacion.addEventListener("toggle", () => {
       if (detallesExportacion.open) {
+        actualizarCurlUso();
         limpiarTokenEnPantallaUso();
         ocultarErrorTokenUso();
         cargarEstadoTokenUso();
