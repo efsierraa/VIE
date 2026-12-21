@@ -366,7 +366,7 @@ document.addEventListener("submit", async evento => {
       const campoApi = form.querySelector("input[name=api_key]");
       const valorApi = campoApi ? campoApi.value.trim() : "";
       if (campoApi && valorApi && campoApi.dataset.modificado !== "1") {
-        alert(window.tSeguro("js.plataforma.confirmar_api_key"));
+        alert(window.t("js.plataforma.confirmar_api_key"));
         return;
       }
       const apiKey = campoApi && campoApi.dataset.modificado === "1" ? valorApi : "";
@@ -472,7 +472,7 @@ document.addEventListener("click", async evento => {
       const claveConfirmacion = cambiosPendientes
         ? "js.plataforma.confirmar_eliminar_api_key_cambios"
         : "js.plataforma.confirmar_eliminar_api_key";
-      if (!confirm(window.tSeguro(claveConfirmacion))) return;
+      if (!confirm(window.t(claveConfirmacion))) return;
       await guardar("/api/plataforma/asistente", "PATCH", {api_key: null}, "#asistente-config");
       return;
     }

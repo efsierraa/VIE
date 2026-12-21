@@ -979,7 +979,7 @@ def _clave_guardada(reg: AsistenteConfig | None) -> str:
         datos = integraciones.descifrar(reg.api_key_cifrada)
     except Exception as exc:
         log.warning(
-            "asistente_api_key_descifrado_fallido tipo=%s", type(exc).__name__
+            "asistente_api_key_descifrado_inesperado tipo=%s", type(exc).__name__
         )
         return ""
     if not isinstance(datos, dict):
@@ -1393,7 +1393,10 @@ def guardar_api_key(
         db.rollback()
         raise
     if commit:
-        log.info("asistente_api_key_actualizada por=%s", autor or "?")
+        if clave is None:
+            log.info("asistente_api_key_eliminada por=%s", autor or "?")
+        else:
+            log.info("asistente_api_key_guardada por=%s", autor or "?")
     return True
 
 
@@ -1683,6 +1686,7 @@ def responder_pregunta(
             "estado": estado_publico(db),
         }
 
+    config_modelo = configuracion_modelo(config=reg)
     db.close()
     fecha_reserva = fecha_utc()
     with SessionLocal() as cupo_db:
@@ -1704,7 +1708,6 @@ def responder_pregunta(
             fotos=fotos_actuales,
             usar_vision=vision,
         )
-        config_modelo = configuracion_modelo()
         contenido = llamar_modelo(
             mensajes,
             url=config_modelo["url"],

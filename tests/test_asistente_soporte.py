@@ -659,7 +659,7 @@ def test_api_key_se_guarda_cifrada_no_se_expone_y_funciona_sin_entorno(
     assert secreta not in r.text
     assert llamadas and llamadas[-1]["api_key"] == secreta
     assert any("asistente_config_actualizada" in mensaje for mensaje in registros)
-    assert any("asistente_api_key_actualizada" in mensaje for mensaje in registros)
+    assert any("asistente_api_key_guardada" in mensaje for mensaje in registros)
     assert all(secreta not in mensaje for mensaje in registros)
 
 
