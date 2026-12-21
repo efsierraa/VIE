@@ -751,63 +751,21 @@ def _condicion_estado_disputa(estado: str, corte_resueltas):
 
 def _conteos_disputas_sql(db: Session, base, corte_resueltas) -> dict:
     """Conteos de los cuatro buckets en una sola consulta agregada."""
-    fila = base.with_entities(
-        func.coalesce(
-            func.sum(case((Package.status == "disputa", 1), else_=0)), 0
-        ),
+    estados = ("abierta", "porteria", "residente", "resuelta")
+    columnas = [
         func.coalesce(
             func.sum(
                 case(
-                    (
-                        and_(
-                            Package.status == "disputa",
-                            Package.resuelta_porteria.is_(False),
-                        ),
-                        1,
-                    ),
+                    (_condicion_estado_disputa(estado, corte_resueltas), 1),
                     else_=0,
                 )
             ),
             0,
-        ),
-        func.coalesce(
-            func.sum(
-                case(
-                    (
-                        and_(
-                            Package.status == "disputa",
-                            Package.resuelta_porteria.is_(True),
-                            Package.resuelta_residente.is_(False),
-                        ),
-                        1,
-                    ),
-                    else_=0,
-                )
-            ),
-            0,
-        ),
-        func.coalesce(
-            func.sum(
-                case(
-                    (
-                        and_(
-                            Package.resuelta_at.isnot(None),
-                            Package.resuelta_at >= corte_resueltas,
-                        ),
-                        1,
-                    ),
-                    else_=0,
-                )
-            ),
-            0,
-        ),
-    ).one()
-    return {
-        "abierta": int(fila[0]),
-        "porteria": int(fila[1]),
-        "residente": int(fila[2]),
-        "resuelta": int(fila[3]),
-    }
+        )
+        for estado in estados
+    ]
+    fila = base.with_entities(*columnas).one()
+    return {estado: int(valor) for estado, valor in zip(estados, fila)}
 
 
 def _ordenar_query_disputas(query, estado: str, orden: str):

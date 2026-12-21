@@ -1,8 +1,8 @@
 {
   "metadata": {
-    "fecha": "2026-12-21T23:01:11.955Z",
+    "fecha": "2026-12-21T23:09:04.388Z",
     "rama": "efsierraa/disputas-admin-281",
-    "commit": "7f71564b",
+    "commit": "8981f864",
     "pagina": "GET /admin y /admin/disputas",
     "servidor": "uvicorn local con SQLite aislada ignored/qa-281/vie.db",
     "navegador": "Chrome/159.0.8154.113",
@@ -28,7 +28,10 @@
       "botonAbrir": null,
       "drawer": null,
       "drawerEstado": false,
-      "activo": "BODY",
+      "foco": {
+        "caso": "",
+        "elemento": "BODY"
+      },
       "aviso": "",
       "anuncio": "",
       "total": ""
@@ -48,7 +51,10 @@
       "botonAbrir": null,
       "drawer": null,
       "drawerEstado": false,
-      "activo": "BODY",
+      "foco": {
+        "caso": "",
+        "elemento": "BODY"
+      },
       "aviso": "",
       "anuncio": "",
       "total": ""
@@ -75,7 +81,10 @@
       },
       "drawer": null,
       "drawerEstado": false,
-      "activo": "BODY",
+      "foco": {
+        "caso": "",
+        "elemento": "BODY"
+      },
       "aviso": "",
       "anuncio": "",
       "total": "5 casos abiertos"
@@ -102,7 +111,10 @@
       },
       "drawer": null,
       "drawerEstado": false,
-      "activo": "BODY",
+      "foco": {
+        "caso": "",
+        "elemento": "BODY"
+      },
       "aviso": "",
       "anuncio": "",
       "total": "5 casos abiertos"
@@ -122,7 +134,10 @@
       "botonAbrir": null,
       "drawer": null,
       "drawerEstado": false,
-      "activo": "BODY",
+      "foco": {
+        "caso": "",
+        "elemento": "BODY"
+      },
       "aviso": "",
       "anuncio": "",
       "total": "0 casos abiertos"
@@ -142,7 +157,10 @@
       "botonAbrir": null,
       "drawer": null,
       "drawerEstado": false,
-      "activo": "BODY",
+      "foco": {
+        "caso": "",
+        "elemento": "BODY"
+      },
       "aviso": "",
       "anuncio": "",
       "total": "0 casos abiertos"
@@ -169,23 +187,16 @@
       },
       "drawer": null,
       "drawerEstado": false,
-      "activo": "BODY",
+      "foco": {
+        "caso": "",
+        "elemento": "BODY"
+      },
       "aviso": "",
       "anuncio": "",
       "total": "5 casos resueltos"
     },
     {
-      "etiqueta": "detalle-1280.png-metricas",
-      "drawerEstado": true,
-      "seccionesDrawer": 4,
-      "focoInicial": "drawer-titulo",
-      "confirmarVisible": true,
-      "cotejo": [
-        "Cotejo del 20/12 18:00: NO coincide · código PDF417 · María Gómez"
-      ],
-      "tieneDocumento": true,
-      "tieneFotoPaquete": true,
-      "tieneHistorial": true,
+      "etiqueta": "detalle-1280.png",
       "viewport": {
         "w": 1280,
         "h": 1000
@@ -212,23 +223,25 @@
         "right": 1265,
         "bottom": 1000
       },
-      "activo": "drawer-titulo",
+      "drawerEstado": true,
+      "foco": {
+        "caso": "",
+        "elemento": "H2#drawer-titulo"
+      },
       "aviso": "",
       "anuncio": "",
-      "total": "5 casos abiertos"
-    },
-    {
-      "etiqueta": "detalle-390.png-metricas",
-      "drawerEstado": true,
+      "total": "5 casos abiertos",
       "seccionesDrawer": 4,
-      "focoInicial": "drawer-titulo",
       "confirmarVisible": true,
       "cotejo": [
-        "Cotejo del 20/12 18:00: NO coincide · código PDF417 · María Gómez"
+        "Cotejo del 20/12 18:08: NO coincide · código PDF417 · María Gómez"
       ],
       "tieneDocumento": true,
       "tieneFotoPaquete": true,
-      "tieneHistorial": true,
+      "tieneHistorial": true
+    },
+    {
+      "etiqueta": "detalle-390.png",
       "viewport": {
         "w": 390,
         "h": 1200
@@ -255,17 +268,40 @@
         "right": 390,
         "bottom": 1200
       },
-      "activo": "drawer-titulo",
+      "drawerEstado": true,
+      "foco": {
+        "caso": "",
+        "elemento": "H2#drawer-titulo"
+      },
       "aviso": "",
       "anuncio": "",
-      "total": "5 casos abiertos"
-    },
+      "total": "5 casos abiertos",
+      "seccionesDrawer": 4,
+      "confirmarVisible": true,
+      "cotejo": [
+        "Cotejo del 20/12 18:08: NO coincide · código PDF417 · María Gómez"
+      ],
+      "tieneDocumento": true,
+      "tieneFotoPaquete": true,
+      "tieneHistorial": true
+    }
+  ],
+  "interacciones": [
     {
       "etiqueta": "escape-cierra-drawer",
-      "focoAntes": "drawer-titulo",
-      "abierto": false,
-      "focoCaso": "eca39e90-5dfc-4202-a229-a669b83eee5f",
-      "focoElemento": "BUTTON[data-abrir-caso]"
+      "antes": {
+        "foco": {
+          "caso": "",
+          "elemento": "H2#drawer-titulo"
+        }
+      },
+      "despues": {
+        "abierto": false,
+        "foco": {
+          "caso": "fe89b715-ef24-477e-a1ea-f50bc977b6c4",
+          "elemento": "BUTTON[data-abrir-caso]"
+        }
+      }
     },
     {
       "etiqueta": "confirmar-porteria-y-resolver",
@@ -278,10 +314,16 @@
       },
       "botonPorteriaVisible": true,
       "dialogoAbierto": true,
-      "focoDialogo": "confirmar-cancelar",
+      "focoDialogo": {
+        "caso": "",
+        "elemento": "BUTTON#confirmar-cancelar"
+      },
       "trasCancelar": {
         "dialogo": false,
-        "foco": "confirmar-porteria"
+        "foco": {
+          "caso": "",
+          "elemento": "BUTTON#confirmar-porteria"
+        }
       },
       "despues": {
         "drawer": false,
@@ -292,8 +334,10 @@
         "residente": "1",
         "resueltas": "6",
         "anuncio": "Disputa resuelta: el paquete quedó confirmado.",
-        "focoCaso": "54ce2a4f-bd01-4785-a7bc-05c0095ab846",
-        "focoElemento": "BUTTON[data-abrir-caso]"
+        "foco": {
+          "caso": "67ee4f41-acca-49bc-b847-caa503a77874",
+          "elemento": "BUTTON[data-abrir-caso]"
+        }
       }
     },
     {
@@ -334,7 +378,8 @@
     {
       "etiqueta": "reduced-motion",
       "animationName": "none",
-      "transitionDuration": "0s"
+      "animationElemento": "#drawer-disputa",
+      "transitionDurationMs": 0
     }
   ],
   "errores": []

@@ -4125,6 +4125,8 @@ def detalle_disputa_admin(
     pkg = objeto_conjunto(db, Package, admin, uuid=package_uuid)
     if pkg is None or (pkg.status != "disputa" and pkg.resuelta_at is None):
         raise HTTPException(404, "Paquete no encontrado")
+    # Import local a propósito: web importa rutas de api al cargar el módulo y
+    # este endpoint reutiliza el formateo de paquetes con nombres de web.
     from app.routers.web import paquetes_con_nombres
 
     item = paquetes_con_nombres(db, [pkg], admin.conjunto_id)[0]

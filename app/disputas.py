@@ -40,6 +40,8 @@ def tramo_urgencia(pkg: Package, horas: float) -> str:
     """
     if pkg.resuelta_at is not None:
         return "resuelta"
+    if getattr(pkg, "delivered_at", None) is None:
+        return "sin_fecha"
     if horas < 24:
         return "baja"
     if horas <= 72:
@@ -90,10 +92,15 @@ def enriquecer_item(item: dict, ahora: datetime | None = None) -> dict:
     ahora = ahora or utcnow()
     pkg = item["p"]
     horas = edad_horas(pkg, ahora)
+    edad_texto = (
+        i18n.t("disputas.sin_fecha_entrega")
+        if pkg.delivered_at is None
+        else texto_edad(horas)
+    )
     return {
         **item,
         "edad_horas": horas,
-        "edad_texto": texto_edad(horas),
+        "edad_texto": edad_texto,
         "edad_pct": porcentaje_edad(horas),
         "urgencia": tramo_urgencia(pkg, horas),
         "estado_caso": estado_caso(pkg),

@@ -297,6 +297,8 @@ def test_centro_filtros_estados_y_orden(client, esc):
     assert 'data-abrir-caso="' + p_ambas["uuid"] + '"' in page
     # la lista sin filtros PII conserva la evidencia de foto ya cargada
     assert "Foto del paquete" in page
+    # el estado vacío se renderiza una sola vez en servidor y queda oculto
+    assert 'id="disputas-vacio" hidden' in page
 
     # orden reciente invierte la lista
     page_reciente = client.get("/admin/disputas?orden=reciente").text
@@ -401,12 +403,21 @@ def test_es_disputa_resuelta_reciente_normaliza_fecha_aware():
     )
 
 
+def test_paquete_sin_fecha_de_entrega_no_muestra_un_minuto_ni_urgencia_baja():
+    from app.disputas import enriquecer_item
+
+    pkg = Package(delivered_at=None)
+    item = enriquecer_item({"p": pkg, "destinatario": "Sin fecha"})
+    assert item["edad_texto"] == "Sin fecha de entrega"
+    assert item["urgencia"] == "sin_fecha"
+
+
 def test_urgencia_respeta_bordes_de_media_y_documenta_la_barra():
     from types import SimpleNamespace
 
     from app.disputas import tramo_urgencia
 
-    pkg = SimpleNamespace(resuelta_at=None)
+    pkg = SimpleNamespace(resuelta_at=None, delivered_at=utcnow())
     assert tramo_urgencia(pkg, 23.99) == "baja"
     assert tramo_urgencia(pkg, 24.0) == "media"
     assert tramo_urgencia(pkg, 72.0) == "media"

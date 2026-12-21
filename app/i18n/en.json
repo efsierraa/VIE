@@ -2306,6 +2306,7 @@
   "disputas.estado_falta_cierre": "Dispute closure pending",
   "disputas.resuelta_el": "Resolved {fecha}",
   "disputas.entregado_hace": "Delivered {tiempo}",
+  "disputas.sin_fecha_entrega": "No delivery date",
   "disputas.hace": "{n} {unidad} ago",
   "disputas.unidad_min": "min",
   "disputas.unidad_hora": "h",

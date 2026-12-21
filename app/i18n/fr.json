@@ -2306,6 +2306,7 @@
   "disputas.estado_falta_cierre": "Clôture du litige en attente",
   "disputas.resuelta_el": "Résolu le {fecha}",
   "disputas.entregado_hace": "Livré {tiempo}",
+  "disputas.sin_fecha_entrega": "Sans date de livraison",
   "disputas.hace": "il y a {n} {unidad}",
   "disputas.unidad_min": "min",
   "disputas.unidad_hora": "h",

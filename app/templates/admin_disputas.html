@@ -191,8 +191,8 @@
   </article>
   {% endfor %}
 </section>
-{% else %}
-<section class="disputas-vacio">
+{% endif %}
+<section class="disputas-vacio" id="disputas-vacio"{% if disputas_items %} hidden{% endif %}>
   <span class="disputas-vacio-ico" aria-hidden="true">
     <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
   </span>
@@ -214,7 +214,6 @@
   <a class="button secundario" href="/admin/disputas?estado=resuelta&dias=30">{{ t('admin.disputas_ver_resueltas') }}</a>
   {% endif %}
 </section>
-{% endif %}
 
 {% if pager_disputas.anterior or pager_disputas.siguiente %}
 <p class="paginador">

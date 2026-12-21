@@ -2306,6 +2306,7 @@
   "disputas.estado_falta_cierre": "Falta fechar a disputa",
   "disputas.resuelta_el": "Resolvida em {fecha}",
   "disputas.entregado_hace": "Entregue {tiempo}",
+  "disputas.sin_fecha_entrega": "Sem data de entrega",
   "disputas.hace": "há {n} {unidad}",
   "disputas.unidad_min": "min",
   "disputas.unidad_hora": "h",

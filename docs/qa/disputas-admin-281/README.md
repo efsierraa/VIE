@@ -35,7 +35,9 @@ No se usaron datos reales ni secretos de `.env`.
 | `vacio-filtrado-1280.png`, `vacio-filtrado-390.png` | `/admin/disputas?q=no-existe-qa`: estado sin coincidencias con **Limpiar filtros**. |
 | `resueltas-1280.png` | `/admin/disputas?estado=resuelta&dias=30`: casos resueltos y selector de rango de días. |
 
-`medidas.json` contiene las mediciones crudas de cada vista y de las interacciones.
+`medidas.json` incluye `metadata` (fecha, rama, commit, navegador y anchos), `medidas`
+de cada vista con el campo de foco `{caso, elemento}` e `interacciones` para Escape,
+confirmación, QR y movimiento reducido.
 
 ## Resultados medidos
 

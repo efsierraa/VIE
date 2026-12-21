@@ -201,9 +201,18 @@
 
   function actualizarEnlaceHistorial(caso) {
     if (!enlaceHistorial) return;
+    if (!URLS.historial) {
+      enlaceHistorial.href = "";
+      return;
+    }
     const busqueda = caso.short_code || caso.numero_guia || "";
-    enlaceHistorial.href = URLS.historial
-      + (busqueda ? "&q=" + encodeURIComponent(busqueda) : "");
+    try {
+      const url = new URL(URLS.historial, window.location.origin);
+      if (busqueda) url.searchParams.set("q", busqueda);
+      enlaceHistorial.href = url.pathname + url.search;
+    } catch (error) {
+      enlaceHistorial.href = URLS.historial;
+    }
   }
 
   function bloqueEstadoParte(lado, confirmada) {
@@ -529,8 +538,12 @@
 
   const seccionListaInicial = document.getElementById("disputas-lista");
   const casoInicialEl = document.getElementById("disputas-caso-inicial");
-  const filtroEstado = seccionListaInicial
+  const ESTADOS_FILTRO = ["abierta", "porteria", "residente", "resuelta"];
+  const estadoServidor = seccionListaInicial
     ? seccionListaInicial.dataset.estadoFiltro || "abierta"
+    : "abierta";
+  const filtroEstado = ESTADOS_FILTRO.includes(estadoServidor)
+    ? estadoServidor
     : "abierta";
   const totalEl = document.getElementById("disputas-total");
   let totalActual = totalEl ? parseInt(totalEl.dataset.total, 10) || 0 : 0;
@@ -688,7 +701,9 @@
   ) {
     const token = ++tokenDetalle;
     if (peticionDetalle) peticionDetalle.abort();
-    peticionDetalle = typeof AbortController === "function" ? new AbortController() : null;
+    const controlador =
+      typeof AbortController === "function" ? new AbortController() : null;
+    peticionDetalle = controlador;
     reintentoUuid = uuid;
     if (mostrarCarga) {
       esqueleto.hidden = false;
@@ -718,11 +733,12 @@
         {
           credentials: "same-origin",
           headers: {Accept: "application/json"},
-          signal: peticionDetalle ? peticionDetalle.signal : undefined,
+          signal: controlador ? controlador.signal : undefined,
         }
       );
       datos = await leerRespuesta(respuesta);
     } catch (error) {
+      if (peticionDetalle === controlador) peticionDetalle = null;
       if (error && error.name === "AbortError") return;
       if (token !== tokenDetalle || uuid !== uuidActual) return;
       const mensajeRed = texto("disputas.error_caso") + " " + texto("js.disputas.error_red");
@@ -733,6 +749,7 @@
       mostrarErrorCarga(mensajeRed);
       return;
     }
+    if (peticionDetalle === controlador) peticionDetalle = null;
     if (token !== tokenDetalle || uuid !== uuidActual) return;
     if (!respuesta.ok || !datos || !datos.ok || !datos.caso) {
       const detalle = detalleDeError(datos);
@@ -843,62 +860,23 @@
       if (nota) nota.textContent = texto("disputas.parte_confirmada_nota");
     }
     const residente = tarjeta.querySelector('.disputa-parte[data-lado="residente"]');
+    const residenteConfirmada =
+      residente && residente.dataset.confirmada === "true";
     const conector = tarjeta.querySelector(".disputa-conector");
     if (conector) {
-      conector.dataset.completo =
-        residente && residente.dataset.confirmada === "true" ? "true" : "false";
+      conector.dataset.completo = residenteConfirmada ? "true" : "false";
     }
-    tarjeta.dataset.estadoCaso = "falta_residente";
-  }
-
-  function hayFiltrosActivos() {
-    try {
-      const params = new URLSearchParams(location.search);
-      return ["q", "torre", "apto", "desde", "hasta"].some((clave) =>
-        Boolean((params.get(clave) || "").trim())
-      );
-    } catch (error) {
-      return false;
-    }
+    tarjeta.dataset.estadoCaso = residenteConfirmada
+      ? "falta_cierre"
+      : "falta_residente";
   }
 
   function mostrarVacioSiHaceFalta() {
     const lista = document.getElementById("disputas-lista");
-    if (!lista || lista.querySelector(".disputa-caso")) return;
-    const vacio = crear("section", "disputas-vacio");
-    const iconoVacio = crear("span", "disputas-vacio-ico");
-    iconoVacio.setAttribute("aria-hidden", "true");
-    iconoVacio.appendChild(icono("check"));
-    vacio.appendChild(iconoVacio);
-    let tituloClave = "disputas.vacio_titulo";
-    let textoClave = "disputas.vacio_texto";
-    let enlaceHref = "/admin/disputas?estado=resuelta&dias=30";
-    let enlaceClave = "admin.disputas_ver_resueltas";
-    if (filtroEstado === "resuelta") {
-      tituloClave = "disputas.vacio_resueltas";
-      textoClave = "disputas.vacio_resueltas_texto";
-      enlaceHref = "/admin/disputas?estado=abierta";
-      enlaceClave = "disputas.ver_abiertas";
-    } else if (hayFiltrosActivos()) {
-      tituloClave = "disputas.vacio_filtrado_titulo";
-      textoClave = "disputas.vacio_filtrado_texto";
-      enlaceHref = "/admin/disputas";
-      enlaceClave = "disputas.limpiar";
-    } else if (filtroEstado !== "abierta") {
-      tituloClave = "disputas.vacio_estado_titulo";
-      textoClave = "disputas.vacio_estado_texto";
-      enlaceHref = "/admin/disputas?estado=abierta";
-      enlaceClave = "disputas.ver_abiertas";
-    }
-    const enlace = crear("a", "button secundario", texto(enlaceClave));
-    enlace.href = enlaceHref;
-    anadir(
-      vacio,
-      crear("h2", "", texto(tituloClave)),
-      crear("p", "", texto(textoClave)),
-      enlace
-    );
-    lista.replaceWith(vacio);
+    if (lista && lista.querySelector(".disputa-caso")) return;
+    const vacio = document.getElementById("disputas-vacio");
+    if (lista) lista.hidden = true;
+    if (vacio) vacio.hidden = false;
   }
 
   function quitarTarjeta(tarjeta, enfocar) {
@@ -930,13 +908,16 @@
     }
     tarjeta.classList.add("disputa-caso-saliendo");
     let hecho = false;
+    let temporizador = null;
     const terminar = () => {
       if (hecho) return;
       hecho = true;
+      if (temporizador !== null) window.clearTimeout(temporizador);
+      tarjeta.removeEventListener("transitionend", terminar);
       quitar();
     };
-    tarjeta.addEventListener("transitionend", terminar, {once: true});
-    window.setTimeout(terminar, 220);
+    tarjeta.addEventListener("transitionend", terminar);
+    temporizador = window.setTimeout(terminar, 220);
   }
 
   let focoDialogo = null;
@@ -1051,6 +1032,8 @@
     if (confirmarPorteria) confirmarPorteria.setAttribute("aria-busy", "true");
     let respuesta = null;
     let datos = {};
+    // Sin token CSRF: la sesión usa cookie SameSite=Lax (app/auth.py) y este
+    // POST no viaja entre sitios; el resto de mutaciones sigue el mismo patrón.
     try {
       respuesta = await fetch(
         urlConUuid(URLS.resolver, uuid),
