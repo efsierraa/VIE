@@ -5729,7 +5729,12 @@ def exportar_asistente_conjunto(
     por_pagina: str | None = None,
     db: Session = Depends(get_db),
 ):
-    """Exporta solo los eventos con clave propia del conjunto autorizado."""
+    """Exporta solo los eventos con clave propia del conjunto autorizado.
+
+    Autoriza por sesión de admin del conjunto o por bearer de exportación
+    acotado al conjunto del token; un `conjunto_id` de query distinto se
+    rechaza con 403 sin revelar si el conjunto existe.
+    """
     acceso, conjunto_id, reg = _autorizar_exportacion_asistente_conjunto(
         request, db
     )

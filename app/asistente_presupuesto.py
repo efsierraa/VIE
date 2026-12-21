@@ -1167,14 +1167,16 @@ def serializar_presupuesto(
     contexto: ContextoPresupuesto | None = None,
     ahora: datetime | None = None,
     conjunto_id: int | None = None,
+    clave_origen: str | None = None,
 ) -> dict:
     momento = ahora or utcnow()
+    origen = clave_origen or ("propia" if conjunto_id is not None else "plataforma")
     contexto_actual = contexto or construir_contexto(
         db,
         config=config,
         ahora=momento,
         conjunto_id=conjunto_id,
-        clave_origen="propia" if conjunto_id is not None else "plataforma",
+        clave_origen=origen,
     )
     tope_tokens = int(getattr(config, "presupuesto_mensual_tokens", 0) or 0)
     tope_usd = cuantizar_usd(getattr(config, "presupuesto_mensual_usd", 0) or 0)
@@ -1358,11 +1360,6 @@ def _entrada_usuario(
     exponer_politicas: bool = True,
 ) -> dict:
     solicitudes, tokens_total, costo, demoradas, rechazadas = agregado
-    override = (
-        int(politica.allowance_diaria)
-        if politica is not None and politica.allowance_diaria is not None
-        else None
-    )
     rol = (ultimo_evento.rol if ultimo_evento is not None else "") or (
         user.role if user is not None else ""
     )
@@ -1384,6 +1381,11 @@ def _entrada_usuario(
         "costo_usd": formatear_usd(costo or 0),
     }
     if exponer_politicas:
+        override = (
+            int(politica.allowance_diaria)
+            if politica is not None and politica.allowance_diaria is not None
+            else None
+        )
         entrada.update(
             {
                 "allowance_diaria": override,
@@ -1830,11 +1832,6 @@ def listar_usuarios(
     for fila in filas:
         username = fila["username"]
         politica = politicas.get(username)
-        override = (
-            int(politica.allowance_diaria)
-            if politica is not None and politica.allowance_diaria is not None
-            else None
-        )
         entrada = {
             "username": username,
             "nombre": fila["nombre"] or "",
@@ -1847,6 +1844,11 @@ def listar_usuarios(
             "rechazadas": int(fila["rechazadas"] or 0),
         }
         if conjunto_id is None:
+            override = (
+                int(politica.allowance_diaria)
+                if politica is not None and politica.allowance_diaria is not None
+                else None
+            )
             entrada.update(
                 {
                     "allowance_diaria": override,
@@ -2112,11 +2114,6 @@ def _resumen_top_usuarios(
             conjunto_nombre = conjuntos.get(usuario.conjunto_id, "")
         evento = ultimos.get(username)
         politica = politicas.get(username)
-        override = (
-            int(politica.allowance_diaria)
-            if politica is not None and politica.allowance_diaria is not None
-            else None
-        )
         nombre = ""
         if usuario is not None:
             nombre = f"{usuario.nombres or ''} {usuario.apellidos or ''}".strip()
@@ -2134,6 +2131,11 @@ def _resumen_top_usuarios(
             "demoradas": int(demoradas or 0),
         }
         if conjunto_id is None:
+            override = (
+                int(politica.allowance_diaria)
+                if politica is not None and politica.allowance_diaria is not None
+                else None
+            )
             entrada.update(
                 {
                     "allowance_diaria": override,
@@ -2184,6 +2186,7 @@ def resumen(
             contexto=contexto,
             ahora=momento,
             conjunto_id=conjunto_id,
+            clave_origen=clave_origen,
         ),
         "totales": _resumen_totales(
             db, inicio, fin, conjunto_id=conjunto_id, clave_origen=clave_origen

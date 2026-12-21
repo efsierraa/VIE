@@ -14,7 +14,7 @@ Capturas de `/admin/asistente` y de la tarjeta de acceso de `/admin` tomadas con
 
 ## Medidas y resultado
 
-`medidas.json` registra `scrollWidth`, `clientWidth`, `scrollHeight`, `bodyScrollWidth` y `overflow` por captura. En las siete vistas `scrollWidth === clientWidth` y `bodyScrollWidth === clientWidth`: no hay desbordamiento horizontal del documento a 1280 ni a 390 px. Las tablas anchas (precios, usuarios y eventos) quedan dentro de `.table-wrap` con desplazamiento interno.
+`medidas.json` registra `scroll_width`, `client_width`, `scroll_height`, `body_scroll_width` y `overflow` por captura, con bloque `metadata` de fecha, rama, commit, servidor y navegador. En las siete vistas `scroll_width === client_width` y `body_scroll_width === client_width`: no hay desbordamiento horizontal del documento a 1280 ni a 390 px. Las tablas anchas (precios, usuarios y eventos) quedan dentro de `.table-wrap` con desplazamiento interno.
 
 Estados cubiertos en las capturas: clave propia activa, onboarding por herencia de plataforma, tarjeta de acceso en `/admin`. Los estados de clave ilegible, plataforma desactivada y error de carga están cubiertos por `tests/test_asistente_conjunto_282.py` (HTML y API); no se incluyó captura de esos estados para no dejar bases o sesiones de QA manipuladas.
 

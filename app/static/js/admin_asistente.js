@@ -551,7 +551,7 @@ function iniciarToken() {
         }
         if (valorToken) valorToken.textContent = token;
         if (bloqueNuevo) bloqueNuevo.hidden = false;
-        botonGenerar.hidden = true;
+        if (botonGenerar) botonGenerar.hidden = true;
         if (botonRevocar) botonRevocar.hidden = false;
         if (estado) {
           estado.textContent = t("admin.asistente.token_estado_activo", {

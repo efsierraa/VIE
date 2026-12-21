@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from sqlalchemy import and_, false, func, or_
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
 from app import (
@@ -1659,7 +1660,7 @@ def admin_page(
     zona = _zona_de_usuario(user)
     today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(zona).date()
     start_utc, _ = day_window_utc(today_local, zona)
-    cid = user.conjunto_id
+    cid = exigir_conjunto(user)
     stats = {
         "hoy": db.query(Visit)
         .filter(Visit.conjunto_id == cid, Visit.entry_at.isnot(None), Visit.entry_at >= start_utc)
@@ -1764,13 +1765,17 @@ def _datos_grafica_serie(serie: list[dict]) -> dict:
             }
         )
     paso_etiqueta = max(1, n // 6)
+    indices_etiqueta = (
+        set(range(0, n, paso_etiqueta)) | {n - 1}
+        if n > 0
+        else set()
+    )
     etiquetas = [
         {
             "x": round(margen + indice * espacio + espacio / 2, 2),
-            "texto": (fila.get("fecha") or "")[5:],
+            "texto": (serie[indice].get("fecha") or "")[5:],
         }
-        for indice, fila in enumerate(serie)
-        if indice % paso_etiqueta == 0 or indice == n - 1
+        for indice in sorted(indices_etiqueta)
     ]
     return {
         "barras": barras,
@@ -1875,16 +1880,17 @@ def admin_asistente_page(
                     user.username,
                     type(fallback_exc).__name__,
                 )
-        except Exception as exc:  # la página no debe caerse por un fallo de BD
+        except SQLAlchemyError as exc:  # la página no debe caerse por un fallo de BD
             log.warning(
                 "admin_asistente_carga_error usuario=%s tipo=%s",
                 user.username,
                 type(exc).__name__,
+                exc_info=True,
             )
             try:
                 db.rollback()
-            except Exception:
-                pass
+            except SQLAlchemyError:
+                log.warning("admin_asistente_rollback_error", exc_info=True)
             datos_error = i18n.tr(
                 request, "asistente.config_almacenamiento_no_disponible"
             )

@@ -276,7 +276,7 @@
           <span class="chip">{{ nombre_conjunto }}</span>
         </div>
         <p class="hint">{{ t('admin.asistente.exportar_texto', conjunto=nombre_conjunto) }}</p>
-        <form class="form" id="form-exportar" method="get" action="/api/admin/asistente/exportar">
+        <form class="form" id="form-exportar" novalidate>
           <div class="row">
             <label>{{ t('admin.asistente.exportar_formato') }}
               <select name="formato">
@@ -456,7 +456,8 @@
             <td data-etiqueta="{{ t('admin.asistente.col_tokens') }}">{{ formatear_entero(evento.tokens_total, idioma) }}</td>
             <td data-etiqueta="{{ t('admin.asistente.col_costo') }}">{{ evento.costo_usd }} USD</td>
             {% set claves_estado_evento = {'ok': 'admin.asistente.evento_estado_ok', 'rechazada': 'admin.asistente.evento_estado_rechazada', 'demorada': 'admin.asistente.evento_estado_demorada', 'error': 'admin.asistente.evento_estado_error'} %}
-            <td data-etiqueta="{{ t('admin.asistente.col_estado') }}"><span class="chip {{ 'estado-activo' if evento.estado == 'ok' else ('estado-inactivo' if evento.estado == 'error' else 'pendiente') }}">{{ t(claves_estado_evento.get(evento.estado, 'admin.asistente.evento_estado_error')) }}</span></td>
+            {% set clave_estado = claves_estado_evento.get(evento.estado) %}
+            <td data-etiqueta="{{ t('admin.asistente.col_estado') }}"><span class="chip {{ 'estado-activo' if evento.estado == 'ok' else ('estado-inactivo' if evento.estado == 'error' else 'pendiente') }}">{{ t(clave_estado) if clave_estado else evento.estado }}</span></td>
             <td data-etiqueta="{{ t('admin.asistente.col_origen') }}"><span class="chip">{{ t('admin.asistente.origen_propio') if evento.clave_origen == 'propia' else t('admin.asistente.origen_plataforma') }}</span></td>
           </tr>
           {% endfor %}
@@ -493,11 +494,11 @@
       <span class="chip estado-inactivo">{{ t('admin.asistente.chip_ilegible') }}</span>
     </div>
     <p class="hint">{{ t('admin.asistente.ilegible_texto') }}</p>
-    <form class="form form-clave" id="form-clave-reemplazar" data-accion="guardar-clave">
-      <label for="form-clave-reemplazar-input">{{ t('admin.asistente.nueva_clave_label') }}
-        <input id="form-clave-reemplazar-input" name="api_key" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="{{ max_api_key }}" placeholder="{{ t('admin.asistente.clave_placeholder') }}" aria-describedby="form-clave-reemplazar-ayuda"{% if not cifrado_ok %} disabled{% endif %}>
+    <form class="form form-clave" id="form-clave-ilegible" data-accion="guardar-clave">
+      <label for="form-clave-ilegible-input">{{ t('admin.asistente.nueva_clave_label') }}
+        <input id="form-clave-ilegible-input" name="api_key" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="{{ max_api_key }}" placeholder="{{ t('admin.asistente.clave_placeholder') }}" aria-describedby="form-clave-ilegible-ayuda"{% if not cifrado_ok %} disabled{% endif %}>
       </label>
-      <p id="form-clave-reemplazar-ayuda" class="hint">{{ t('admin.asistente.clave_ayuda') }}</p>
+      <p id="form-clave-ilegible-ayuda" class="hint">{{ t('admin.asistente.clave_ayuda') }}</p>
       <div class="row">
         <button type="submit"{% if not cifrado_ok %} disabled{% endif %}>{{ t('admin.asistente.guardar_nueva_clave') }}</button>
         <button type="button" class="button peligro" data-accion="abrir-eliminar-clave">{{ t('admin.asistente.eliminar_clave') }}</button>
