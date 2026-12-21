@@ -110,16 +110,18 @@ La migración vive en `app/main.py::_agregar_formato_codigo_conjunto()` y la eje
 2. Si falta, agrega la columna con valor por defecto `barras` y, en la misma transacción,
    hereda la elección de administración por conjunto.
 3. Para heredar, toma el administrador con un valor válido (`qr` o `barras`) de mayor
-   `users.id`, prefiriendo administradores activos sobre inactivos. Si no hay ningún
+   `users.id`, prefiriendo administradores activos sobre inactivos, y escribe
+   explícitamente el formato de cada conjunto (incluido `barras`). Si no hay ningún
    administrador con valor válido, el conjunto queda en `barras`.
 4. La herencia se lee dentro de la transacción. En PostgreSQL un advisory lock
    serializa el arranque de workers concurrentes y `ADD COLUMN IF NOT EXISTS` evita
    duplicar la columna; el segundo worker espera, ve la columna creada y no reaplica la
-   herencia. En SQLite las escrituras se serializan en la base; el perdedor de una
-   carrera recibe la columna ya creada por el ganador, que confirmó la herencia en la
-   misma transacción. El `ALTER` y la única actualización de herencia se confirman
-   juntos; si no hubo administrador válido, la columna conserva el valor por defecto
-   `barras`.
+   herencia. En SQLite las escrituras se serializan en la base; si dos arranques chocan
+   con la columna ya creada tras el commit del ganador, el perdedor tolera el error de
+   columna existente porque el `ALTER` y la herencia del ganador se confirmaron juntos.
+   Un bloqueo o fallo de conexión no se oculta: el arranque falla con el error original.
+   El `ALTER` y la actualización de herencia se confirman juntos; si no hubo
+   administrador válido, la columna conserva el valor por defecto `barras`.
 
 `_ensure_schema()` ejecuta `_migrar_multiconjunto()` antes de esta migración: en una base
 anterior a multi-conjunto, el conjunto por defecto ya existe y `users.conjunto_id` está

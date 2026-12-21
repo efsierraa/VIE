@@ -16,7 +16,7 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import bindparam, inspect, text
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import (
     DBAPIError,
     IntegrityError,
@@ -392,17 +392,17 @@ def _agregar_formato_codigo_conjunto() -> None:
     administradores activos sobre inactivos; sin administrador válido queda
     `barras`. La migración solo corre cuando la columna falta: si ya existe no
     vuelve a copiar `users.formato_codigo`, porque administración pudo cambiarla
-    después. La herencia se lee dentro de la transacción, después de serializar
-    el arranque en PostgreSQL y de ejecutar `_migrar_multiconjunto` (que rellena
-    `users.conjunto_id` en bases previas a multi-conjunto); en SQLite las
-    escrituras se serializan en la base y el perdedor de una carrera recibe la
-    columna ya creada por el ganador,
-    que confirmó la herencia en la misma transacción. El ALTER y la única
-    actualización de herencia se confirman juntos.
+    después. Se ejecuta después de `_migrar_multiconjunto` (que rellena
+    `users.conjunto_id` en bases previas a multi-conjunto). En PostgreSQL un
+    advisory lock serializa el arranque de workers concurrentes. En SQLite las
+    escrituras se serializan en la base; si dos arranques chocan con la columna
+    ya creada tras el commit del ganador, el perdedor tolera el error de columna
+    existente porque el ALTER y la actualización de herencia del ganador se
+    confirmaron juntos. Un bloqueo o fallo de conexión no se oculta: se relanza
+    como error de arranque.
     """
     if "formato_codigo" in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
         return
-    creada = False
     try:
         with engine.begin() as conn:
             if engine.dialect.name == "postgresql":
@@ -411,7 +411,7 @@ def _agregar_formato_codigo_conjunto() -> None:
                 conn.exec_driver_sql("SELECT pg_advisory_xact_lock(741248, 1)")
             if "formato_codigo" in {c["name"] for c in inspect(conn).get_columns("conjuntos")}:
                 return
-            herencia_qr: list[int] = []
+            herencia: list[tuple[int, str]] = []
             tablas = set(inspect(conn).get_table_names())
             if "users" in tablas:
                 columnas_users = {c["name"] for c in inspect(conn).get_columns("users")}
@@ -436,12 +436,12 @@ def _agregar_formato_codigo_conjunto() -> None:
                             ") FROM conjuntos c"
                         )
                     ).all()
-                    # El SELECT elige la elección vigente (qr o barras). Solo
-                    # actualiza cuando es qr: `barras` ya es el DEFAULT.
-                    herencia_qr = [
-                        int(conjunto_id)
+                    # El SELECT elige la elección vigente (qr o barras) y se
+                    # escribe explícitamente, sin depender del DEFAULT.
+                    herencia = [
+                        (int(conjunto_id), str(formato_heredado).strip().lower())
                         for conjunto_id, formato_heredado in filas
-                        if str(formato_heredado or "").strip().lower() == "qr"
+                        if str(formato_heredado or "").strip().lower() in ("qr", "barras")
                     ]
                 else:
                     _vie_log.warning(
@@ -462,19 +462,23 @@ def _agregar_formato_codigo_conjunto() -> None:
                 f"ALTER TABLE conjuntos {agregar} formato_codigo "
                 "VARCHAR(10) DEFAULT 'barras' NOT NULL"
             )
-            creada = True
-            if herencia_qr:
+            if herencia:
                 conn.execute(
                     text(
-                        "UPDATE conjuntos SET formato_codigo = 'qr' WHERE id IN :ids"
-                    ).bindparams(bindparam("ids", expanding=True)),
-                    {"ids": herencia_qr},
+                        "UPDATE conjuntos SET formato_codigo = :formato WHERE id = :conjunto_id"
+                    ),
+                    [
+                        {"formato": formato, "conjunto_id": conjunto_id}
+                        for conjunto_id, formato in herencia
+                    ],
                 )
     except SQLAlchemyError as error:
-        presentes = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
+        try:
+            presentes = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
+        except SQLAlchemyError:
+            presentes = set()
         if (
-            creada
-            or not _error_columna_existente(error, "formato_codigo")
+            not _error_columna_existente(error, "formato_codigo")
             or "formato_codigo" not in presentes
         ):
             _vie_log.exception("formato_codigo_conjunto_migracion_fallo original=%s", error)

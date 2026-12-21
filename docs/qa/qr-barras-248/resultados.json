@@ -1,9 +1,9 @@
 {
   "entorno": {
-    "url": "http://127.0.0.1:8138",
+    "url": "http://127.0.0.1:<puerto-local>",
     "navegador": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
-    "base_sqlite": "ignored/qa248/vie_qa_248.db",
-    "conjunto": "qa248",
+    "base_sqlite": "SQLite aislada de QA (ruta local no versionada)",
+    "conjunto": "conjunto de QA",
     "admin_antes": {
       "tabla": "users",
       "formato_codigo": "qr"

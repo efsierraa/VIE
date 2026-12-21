@@ -105,6 +105,7 @@ from app.security import (
 )
 from app.codigos import (
     FORMATO_DEFECTO,
+    CodigoCortoRequerido,
     codigo_pase_data_uri,
     formato_codigo_valido,
     formato_efectivo,
@@ -149,7 +150,7 @@ def imagen_codigo_pase(usuario, token: str, short_code: str | None, lineas: list
     """
     try:
         return codigo_pase_data_uri(usuario, token, short_code, lineas)
-    except ValueError as exc:
+    except CodigoCortoRequerido as exc:
         raise HTTPException(409, "error.api.registro_sin_codigo") from exc
 
 
@@ -748,19 +749,13 @@ def visit_pass(
         raise HTTPException(400, "Este pase ya fue usado o cancelado")
     if visit.status == "pendiente" and visit.expires_at <= utcnow():
         raise HTTPException(400, "error.api.qr_expirado")
-    asignado = asegurar_codigo_visita(db, visit, commit=False)
+    asegurar_codigo_visita(db, visit)
     token = sign_visit(visit.uuid)
     lineas = [f"Código: {visit.short_code}"]
     destino = texto_destino(user, visit.tower, visit.apartment, mostrar_torre=True)
     if destino:
         lineas.append(destino)
-    try:
-        codigo_uri, formato = imagen_codigo_pase(user, token, visit.short_code, lineas)
-    except Exception:
-        db.rollback()
-        raise
-    if asignado:
-        db.commit()
+    codigo_uri, formato = imagen_codigo_pase(user, token, visit.short_code, lineas)
     return {
         "ok": True,
         "token": token,
@@ -1413,8 +1408,8 @@ def actualizar_perfil(
 ):
     """Cada quien actualiza su propio celular y correo (opcionales). Un campo
     ausente no se toca; `null` o `""` lo borra. En `formato_codigo`, solo
-    administración puede enviarlo, el valor se guarda en el conjunto y `null`
-    o `""` restablece el valor por defecto (`barras`). El resto de sus datos
+    administración puede enviarlo, el valor se guarda en el conjunto y `null`,
+    `""` o solo espacios restablece el valor por defecto (`barras`). El resto de sus datos
     (nombres, torre, apto) solo los cambia administración."""
     formato_solicitado = None
     if "formato_codigo" in data.model_fields_set:
@@ -1457,7 +1452,7 @@ def actualizar_perfil(
         conjunto.formato_codigo = formato_solicitado
     if cambios:
         _registrar_edicion(db, "usuario", user.username, user, cambios)
-    if cambios_formato and conjunto is not None:
+    if cambios_formato:
         _registrar_edicion(
             db,
             "conjunto",
@@ -2121,67 +2116,54 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
             )
             if not filas:
                 break
-            for fila in filas:
-                fila.short_code = _codigo_unico(db, modelo)
-                db.flush()
-            db.commit()
+            try:
+                for fila in filas:
+                    fila.short_code = _codigo_unico(db, modelo)
+                    db.flush()
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
             total += len(filas)
     if total:
         log.info("codigos_asignados=%s", total)
     return total
 
 
-def asegurar_codigo_paquete(db: Session, pkg: Package, *, commit: bool = True) -> bool:
+def asegurar_codigo_paquete(db: Session, pkg: Package) -> bool:
     """Completa el código corto de un paquete legado antes de emitir su pase.
 
     En formato `barras` el generador no puede caer a QR; si el registro es
-    anterior al backfill de arranque, aquí recibe su código antes de generar la
-    imagen. Devuelve si asignó un código; con `commit=False` el llamador puede
-    confirmar una sola vez al terminar una lista.
+    anterior al backfill de arranque, aquí recibe su código y se confirma de
+    inmediato antes de generar la imagen. Devuelve si asignó un código.
     """
     if pkg.short_code:
         return False
     pkg.short_code = _codigo_unico(db, Package)
-    if commit:
-        db.commit()
-        db.refresh(pkg)
-    else:
-        # La sesión usa autoflush=False: el flush hace visible el código a
-        # `_codigo_unico` en la siguiente vuelta del bucle, sin confirmar aún.
-        db.flush()
+    db.commit()
+    db.refresh(pkg)
     log.info("codigo_paquete_asignado uuid=%s", pkg.uuid)
     return True
 
 
-def asegurar_codigos_paquetes(db: Session, pkgs: list[Package]) -> bool:
-    """Asigna código a los paquetes en portería que no lo tienen.
+def asegurar_codigos_paquetes(db: Session, pkgs: list[Package]) -> None:
+    """Completa códigos de paquetes legados en portería, confirmando cada uno.
 
-    Devuelve si asignó alguno para que el llamador confirme después de generar
-    las imágenes. Si no falta ningún código, no consulta ni escribe.
+    Si no falta ningún código, el recorrido es solo en memoria y no consulta ni
+    escribe en la base.
     """
-    if not any(p.status == "en_porteria" and not p.short_code for p in pkgs):
-        return False
-    asignados = False
     for p in pkgs:
-        if p.status == "en_porteria":
-            asignados = asegurar_codigo_paquete(db, p, commit=False) or asignados
-    return asignados
+        if p.status == "en_porteria" and not p.short_code:
+            asegurar_codigo_paquete(db, p)
 
 
-def asegurar_codigo_visita(db: Session, visit: Visit, *, commit: bool = True) -> bool:
-    """Completa el código corto de una visita legada antes de emitir su pase.
-
-    Devuelve si asignó un código. Con `commit=False` el llamador puede confirmar
-    al terminar de generar la imagen.
-    """
+def asegurar_codigo_visita(db: Session, visit: Visit) -> bool:
+    """Completa el código corto de una visita legada y lo confirma de inmediato."""
     if visit.short_code:
         return False
     visit.short_code = _codigo_unico(db, Visit)
-    if commit:
-        db.commit()
-        db.refresh(visit)
-    else:
-        db.flush()
+    db.commit()
+    db.refresh(visit)
     log.info("codigo_visita_asignado uuid=%s", visit.uuid)
     return True
 
@@ -3556,33 +3538,27 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
         .limit(20)
         .all()
     )
-    asignados = asegurar_codigos_paquetes(db, pkgs)
+    asegurar_codigos_paquetes(db, pkgs)
     out = []
-    try:
-        for p in pkgs:
-            d = package_dict(p, para_residente=True)
-            if p.status == "en_porteria":
-                if p.photo:
-                    d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
-                lineas = [f"Código: {p.short_code}"] if p.short_code else []
-                destino = texto_destino(user, user.tower, user.apartment)
-                if destino:
-                    lineas.append(destino)
-                try:
-                    codigo_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
-                except HTTPException as exc:
-                    if exc.status_code != 409:
-                        raise
-                    log.warning("paquete_sin_codigo_en_lista uuid=%s", p.uuid)
-                    codigo_uri, formato = None, None
-                d["qr_data_uri"] = codigo_uri
-                d["formato_codigo"] = formato
-            out.append(d)
-    except Exception:
-        db.rollback()
-        raise
-    if asignados:
-        db.commit()
+    for p in pkgs:
+        d = package_dict(p, para_residente=True)
+        if p.status == "en_porteria":
+            if p.photo:
+                d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
+            lineas = [f"Código: {p.short_code}"] if p.short_code else []
+            destino = texto_destino(user, user.tower, user.apartment)
+            if destino:
+                lineas.append(destino)
+            try:
+                codigo_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
+            except HTTPException as exc:
+                if exc.status_code != 409:
+                    raise
+                log.warning("paquete_sin_codigo_en_lista uuid=%s", p.uuid)
+                codigo_uri, formato = None, None
+            d["qr_data_uri"] = codigo_uri
+            d["formato_codigo"] = formato
+        out.append(d)
     pendientes = sum(1 for p in pkgs if p.status == "en_porteria")
     return {"ok": True, "pendientes": pendientes, "packages": out}
 
@@ -3607,7 +3583,7 @@ def paquete_pass(
         raise HTTPException(403, "error.api.qr_solo_residente_admin")
     if pkg.status != "en_porteria":
         raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
-    asignado = asegurar_codigo_paquete(db, pkg, commit=False)
+    asegurar_codigo_paquete(db, pkg)
     token = sign_package(pkg.uuid)
     lineas = []
     if pkg.short_code:
@@ -3615,13 +3591,7 @@ def paquete_pass(
     destino = texto_destino(user, pkg.tower, pkg.apartment, mostrar_torre=True)
     if destino:
         lineas.append(destino)
-    try:
-        codigo_uri, formato = imagen_codigo_pase(user, token, pkg.short_code, lineas)
-    except Exception:
-        db.rollback()
-        raise
-    if asignado:
-        db.commit()
+    codigo_uri, formato = imagen_codigo_pase(user, token, pkg.short_code, lineas)
     return {
         "ok": True,
         "token": token,

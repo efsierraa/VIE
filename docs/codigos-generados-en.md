@@ -109,15 +109,18 @@ The migration lives in `app/main.py::_agregar_formato_codigo_conjunto()` and run
 2. If it is missing, it adds the column with default `barras` and, in the same
    transaction, inherits the administration choice for each building.
 3. To inherit, it takes the administrator with a valid value (`qr` or `barras`) and the
-   highest `users.id`, preferring active administrators over inactive ones. If no
-   administrator has a valid value, the building stays on `barras`.
+   highest `users.id`, preferring active administrators over inactive ones, and writes
+   each building's format explicitly (including `barras`). If no administrator has a
+   valid value, the building stays on `barras`.
 4. Inheritance is read inside the transaction. On PostgreSQL an advisory lock serializes
    concurrent worker startups and `ADD COLUMN IF NOT EXISTS` avoids duplicating the
    column; the second worker waits, sees the created column, and does not reapply
-   inheritance. On SQLite, writes are serialized by the database; the loser of a race
-   receives the column already created by the winner, who committed inheritance in the
-   same transaction. The `ALTER` and the single inheritance update commit together; if
-   no valid administrator existed, the column keeps the default value `barras`.
+   inheritance. On SQLite, writes are serialized by the database; if two startups
+   collide with the column already created after the winner committed, the loser tolerates
+   the existing-column error because the winner's `ALTER` and inheritance committed
+   together. A lock or connection failure is not hidden: startup fails with the original
+   error. The `ALTER` and the inheritance update commit together; if no valid
+   administrator existed, the column keeps the default value `barras`.
 
 `_ensure_schema()` runs `_migrar_multiconjunto()` before this migration: in a database
 predating multi-building support, the default building already exists and
