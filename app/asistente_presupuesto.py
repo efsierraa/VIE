@@ -1334,10 +1334,13 @@ def _agregados_uso(
     resultado = []
     for fila in filas:
         username = eventos.get(fila[1])
-        if username:
-            resultado.append(
-                (username, fila[2], fila[3], fila[4], fila[5], fila[6])
+        if not username:
+            log.warning(
+                "asistente_uso_sin_username username_hash=%s", fila[0]
             )
+        resultado.append(
+            (username or "", fila[2], fila[3], fila[4], fila[5], fila[6])
+        )
     return resultado
 
 

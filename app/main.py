@@ -176,7 +176,8 @@ def _indice_pool_es_hash(conn) -> bool:
         "PRAGMA index_info('uq_pool_nino_abierto')"
     ).all()
     return [str(fila[2]).lower() for fila in filas if len(fila) > 2] == [
-        "menor_nombre_hash"
+        "acompanante_acceso_id",
+        "menor_nombre_hash",
     ]
 
 

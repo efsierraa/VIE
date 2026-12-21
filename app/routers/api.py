@@ -1154,9 +1154,9 @@ def ingreso_piscina_invitado(
     db.add(fila_inv)
     db.flush()
     creados = [nombre]
-    vistos_inv = {nombre.lower()}
+    vistos_inv = {pii.normalizar_para_hmac("nombre", nombre)}
     for nino_nombre, nino_edad in limpios:
-        clave = nino_nombre.lower()
+        clave = pii.normalizar_para_hmac("nombre", nino_nombre)
         if clave in vistos_inv:
             continue
         vistos_inv.add(clave)
@@ -3634,9 +3634,9 @@ def asignar_paquete(
     db.commit()
     log.info(
         "paquete_asignado usuario=%s estado=%s por=%s",
-        residente.username,
+        pii.hmac_campo("username", residente.username),
         pkg.status,
-        admin.username,
+        pii.hmac_campo("username", admin.username),
     )
     return {"ok": True, "package": package_dict(pkg)}
 

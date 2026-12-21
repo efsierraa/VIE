@@ -347,7 +347,7 @@ class _HashComparator(TypeDecorator.Comparator):
         if isinstance(other, str):
             digests = _digests_hmac(self.campo, other)
             if not digests:
-                return self.expr == other
+                return self._columna().is_(None)
             return or_(*(self._columna() == digest for digest in digests))
         return self.expr == other
 
@@ -360,7 +360,7 @@ class _HashComparator(TypeDecorator.Comparator):
         if isinstance(other, str):
             digests = _digests_hmac(self.campo, other)
             if not digests:
-                return self.expr != other
+                return self._columna().isnot(None)
             return and_(*(self._columna() != digest for digest in digests))
         return self.expr != other
 
@@ -386,7 +386,7 @@ class _HashComparator(TypeDecorator.Comparator):
         if hashes:
             expresiones.append(self._columna().in_(hashes))
         if vacios:
-            expresiones.append(self.expr.in_(vacios))
+            expresiones.append(self._columna().is_(None))
         if otros:
             expresiones.append(self.expr.in_(otros))
         if not expresiones:
