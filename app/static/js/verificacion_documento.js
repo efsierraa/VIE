@@ -111,7 +111,10 @@
       : window.tSeguro("js.verif.no_coincide"));
     if (!j.coincide && j.verificable !== false) {
       const partes = [];
-      if (j.numero) partes.push(etiquetaTipoCorta(j.tipo) + " " + j.numero);
+      if (j.numero) {
+        const etiqueta = etiquetaTipoCorta(j.tipo);
+        partes.push((etiqueta ? etiqueta + " " : "") + j.numero);
+      }
       if (j.nombre_completo) partes.push(j.nombre_completo);
       if (partes.length) texto += window.tSeguro("js.verif.documento_presentado", {partes: partes.join(" · ")});
     }
@@ -145,7 +148,11 @@
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tipo: tipoStored, contenido: valor, numero: String(numero || "") }),
+        body: JSON.stringify({
+          ...(tipoStored ? { tipo: tipoStored } : {}),
+          contenido: valor,
+          numero: String(numero || ""),
+        }),
       });
       j = await leerRespuesta(r);
     } catch (err) {

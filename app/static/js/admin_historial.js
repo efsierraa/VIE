@@ -10,6 +10,33 @@ document.querySelectorAll("[data-asignar]").forEach(btn => btn.addEventListener(
 }));
 
 // Edición de ingresos manuales y paquetes de tercero (administración, a voluntad)
+function leerDocumentoLegado(form) {
+  if (!form || !form.querySelector) return null;
+  const input = form.querySelector("[data-id-numero], input[name=id_number], #edit-v-id");
+  if (!input) return null;
+  const select = form.querySelector("[data-id-tipo], select[name=id_tipo]");
+  const metodoInput = form.querySelector("[data-id-metodo], input[name=id_metodo]");
+  const firmaInput = form.querySelector("[data-id-firma], input[name=id_firma]");
+  const numero = String(input.value || "").trim();
+  const metodo = metodoInput ? metodoInput.value : "";
+  const firma = firmaInput ? firmaInput.value : "";
+  if (!numero || (!metodo && !firma)) {
+    return { numero: "", tipo: "", metodo: "", firma: "", sinDocumento: true };
+  }
+  return {
+    numero,
+    tipo: String((form.dataset && form.dataset.tipoOriginal) || (select && select.value) || "").toUpperCase(),
+    metodo,
+    firma,
+    sinDocumento: false,
+  };
+}
+
+function textoPerfilHistorial(clave) {
+  return typeof window.textoPerfilDePagina === "function"
+    ? String(window.textoPerfilDePagina(clave) || "").trim()
+    : "";
+}
 function llenarVisita(btn) {
   const form = document.getElementById("edit-visita-form");
   form.dataset.uuid = btn.dataset.editarVisita;
@@ -89,7 +116,10 @@ if (editVForm) {
       alert(window.tSeguro("js.comun.error_leer_id"));
       return;
     }
-    if (!docEdit) {
+    if (!docEdit || typeof docEdit !== "object") {
+      docEdit = leerDocumentoLegado(editVForm);
+    }
+    if (!docEdit || typeof docEdit !== "object") {
       alert(window.tSeguro("js.comun.error_leer_id"));
       return;
     }
@@ -274,12 +304,8 @@ if (paseHistorialCard) {
       const destino = textoDestino(p.tower, p.apartment, {conEtiquetas: true});
       if (destino) texto += destino + "\n";
       if (codigo) texto += window.t("js.historial.paquete_texto_codigo") + codigo + "\n";
-      const textoReclamo = (typeof window.textoPerfilDePagina === "function"
-        ? window.textoPerfilDePagina("texto_reclamo_documento")
-        : "").trim();
-      const textoCotejo = (typeof window.textoPerfilDePagina === "function"
-        ? window.textoPerfilDePagina("texto_cotejo_nombre_apellidos")
-        : "").trim();
+      const textoReclamo = textoPerfilHistorial("texto_reclamo_documento");
+      const textoCotejo = textoPerfilHistorial("texto_cotejo_nombre_apellidos");
       texto += p.tercero
         ? (textoReclamo || window.t("js.historial.pase_tercero_texto"))
         : window.t("js.historial.pase_residente_texto");

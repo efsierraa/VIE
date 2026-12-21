@@ -138,8 +138,9 @@ function etiquetaTipoDePagina(tipo) {
   const etiquetas = etiquetasRaw && typeof etiquetasRaw === "object" && !Array.isArray(etiquetasRaw)
     ? etiquetasRaw
     : {};
-  if (Object.prototype.hasOwnProperty.call(etiquetas, clave)) {
-    const valor = etiquetas[clave];
+  const claveEtiqueta = Object.keys(etiquetas).find((item) => String(item).toUpperCase() === clave);
+  if (claveEtiqueta) {
+    const valor = etiquetas[claveEtiqueta];
     if (typeof valor === "string" && valor) return valor;
   }
   const tipos = perfil && Array.isArray(perfil.tipos) ? perfil.tipos : [];
@@ -292,7 +293,7 @@ function documentoEdicionVisita(form) {
   const numero = input ? input.value.trim() : "";
   const metodo = metodoInput ? metodoInput.value : "";
   const firma = firmaInput ? firmaInput.value : "";
-  if (!numero && !metodo && !firma) {
+  if (!numero || (!metodo && !firma)) {
     return { numero: "", tipo: "", metodo: "", firma: "", sinDocumento: true };
   }
   const tipo = String(

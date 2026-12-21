@@ -448,6 +448,7 @@ def _celular_visitante(
     obligatorio: bool,
     pais: str | None = None,
     original: str | None = None,
+    es_edicion: bool = False,
 ) -> str | None:
     """Normaliza el celular del visitante y, en visitas activas, exige un móvil.
 
@@ -460,7 +461,7 @@ def _celular_visitante(
     # guardado, aunque no sea móvil, para permitir editar otros campos; si se
     # cambia, se valida con el país actual del conjunto.
     coincide, conservado = _conservar_si_igual(celular, original)
-    if coincide and conservado:
+    if coincide and (conservado or es_edicion):
         return conservado
     normalizado = normalizar_celular(celular, pais)
     if obligatorio and celular_para_whatsapp(normalizado, pais) is None:
@@ -2940,6 +2941,7 @@ def editar_visita(
         obligatorio=visit.status in ("pendiente", "dentro"),
         pais=pais,
         original=visit.visitor_celular,
+        es_edicion=True,
     )
 
     cambios = []
