@@ -64,7 +64,7 @@ from app.configuracion_conjunto import (
     texto_destino,
 )
 from app.contactos import ContactoInvalido, normalizar_celular
-from app.models import Package, User
+from app.models import Conjunto, Package, User
 from app.paises import zona_horaria_efectiva
 
 log = logging.getLogger("vie")
@@ -816,10 +816,16 @@ def _procesar(
     if importar:
         _iniciar_transaccion_sqlite(db)
     filas_crudas, cabecera = _parsear_filas(raw)
-    cfg = configuracion_ubicacion(admin)
-    zona = zona_horaria_efectiva(admin)
-    mapa = _mapear_cabecera(cabecera, cfg)
     cid = admin.conjunto_id
+    conjunto = db.get(Conjunto, cid) if cid is not None else None
+    if conjunto is not None:
+        cfg = configuracion_ubicacion(conjunto)
+        zona = zona_horaria_efectiva(conjunto)
+    else:
+        log.warning("paquetes_csv_sin_conjunto admin=%s cid=%s", admin.id, cid)
+        cfg = configuracion_ubicacion(admin)
+        zona = zona_horaria_efectiva(admin)
+    mapa = _mapear_cabecera(cabecera, cfg)
     por_usuario, por_nombre_ubicacion = _indice_residentes(db, admin, cid, cfg)
 
     filas: list[dict] = []

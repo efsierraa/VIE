@@ -604,7 +604,10 @@ async def enviar_a_residente(
     conjunto = _conjunto_de_residente(residente, db)
     perfil = perfil_seguro(conjunto.pais if conjunto is not None else None)
     destinos = _destinatarios(residente, perfil)
-    zona = zona_horaria_efectiva(conjunto)
+    try:
+        zona = zona_horaria_efectiva(conjunto)
+    except (ZoneInfoNotFoundError, KeyError, ValueError):
+        zona = BOGOTA
     fecha = fecha_en_zona(momento, zona)
     corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)
     enviados = 0

@@ -2334,16 +2334,14 @@ def _hoja_paquetes(
     if (db is None) != (conjunto_id is None):
         raise ValueError("_hoja_paquetes necesita db y conjunto_id juntos")
     conjunto = None
-    if config is None or zona is None:
-        if db is None or conjunto_id is None:
-            if config is None:
-                raise ValueError("_hoja_paquetes necesita config o db y conjunto_id")
-        else:
-            conjunto = db.get(Conjunto, conjunto_id)
-            if conjunto is None:
-                raise ValueError("_hoja_paquetes no encontró el conjunto de la exportación")
-            if config is None:
-                config = configuracion_ubicacion(conjunto)
+    if (config is None or zona is None) and db is not None and conjunto_id is not None:
+        conjunto = db.get(Conjunto, conjunto_id)
+        if conjunto is None:
+            raise ValueError("_hoja_paquetes no encontró el conjunto de la exportación")
+        if config is None:
+            config = configuracion_ubicacion(conjunto)
+    if config is None:
+        raise ValueError("_hoja_paquetes necesita config o db y conjunto_id")
     if zona is None:
         zona = zona_horaria_efectiva(conjunto) if conjunto is not None else BOGOTA
     cfg = config
