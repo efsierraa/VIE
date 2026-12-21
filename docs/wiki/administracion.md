@@ -45,7 +45,7 @@ Detalle en [Cuentas](cuentas).
 
 - En `/admin/historial` puedes filtrar **Ingresos**, **Paquetes** y **Piscina** por tipo, fecha, estado, texto o torre (cuando el conjunto usa torre), y exportar las filas filtradas a Excel con **Exportar a Excel**. La exportación conserva la torre histórica de cada registro cuando existe.
 
-- **Reemitir pases:** para visitas en estado `pendiente` o `dentro` y paquetes en `en_porteria`, la tarjeta permite reemitir el QR o código, enviarlo por WhatsApp y descargarlo.
+- **Reemitir pases:** para visitas en estado `pendiente` o `dentro` y paquetes en `en_porteria`, la tarjeta permite reemitir el código (QR o código de barras según el formato del conjunto), enviarlo por WhatsApp y descargarlo.
 - **Asignar paquetes:** puedes asignar un paquete a un residente incluso después de entregado. Los paquetes de no registrados aparecen como alerta hasta que se asignan.
 - **Control de ediciones:** muestra qué cambió, quién y cuándo, incluidas las ediciones de portería, los cambios de formato de código, los reinicios de 2FA y las resoluciones de disputa.
 - **Editar ingreso manual y paquete de no registrado:** desde el historial puedes corregir datos con los mismos cotejos de identidad; una visita ya salida o cancelada no se edita.
@@ -58,4 +58,4 @@ Los estados y reglas de cada módulo están en [Visitas](visitas), [Paquetes](pa
 
 - En `/admin/soporte` ves los reportes del conjunto y puedes reintentar los que quedaron `pendiente` o `error`.
 - El botón flotante incluye **Asistente**, que responde dudas de uso con la wiki de VIE y enlaza a `/soporte` cuando no cubre la pregunta. La clave del proveedor se configura solo desde `/plataforma`, se guarda cifrada y nunca se muestra. Ver [Asistente de soporte](asistente-de-soporte).
-- En `/cuenta` (**Mi perfil**) actualizas tus datos y contactos, cambias tu clave, gestionas tu 2FA y, solo como administración, eliges el formato de los códigos generados: **código de barras** (predeterminado) o **QR**. El formato afecta los pases y reclamos que generas, reemites, compartes o descargas; el resto de los roles usa siempre código de barras. Ver [Visitas](visitas) y [Paquetes](paquetes).
+- En `/cuenta` (**Mi perfil**) actualizas tus datos y contactos, cambias tu clave, gestionas tu 2FA y, solo como administración, eliges el formato de los códigos generados del conjunto: **código de barras** (predeterminado) o **QR**. La elección se guarda en el conjunto y afecta todos los pases y reclamos del conjunto, incluidos los que crean, reemiten, comparten o descargan residentes, guardas y administración; el resto de los roles ve el formato actual sin control. Ver [Visitas](visitas) y [Paquetes](paquetes).

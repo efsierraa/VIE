@@ -1,0 +1,289 @@
+{
+  "issue": 248,
+  "nota_migracion_formato": "El formato de códigos pasa de users.formato_codigo a conjuntos.formato_codigo.",
+  "entorno": {
+    "servidor": "http://127.0.0.1:8138",
+    "navegador": "Chrome 159.0.0.0 en Windows",
+    "base_datos": "SQLite aislada de QA (ruta local no versionada)",
+    "conjunto": "conjunto de QA",
+    "anchos_px": [
+      390,
+      610,
+      1100
+    ],
+    "alto_pantalla": 900,
+    "device_scale_factor": 1
+  },
+  "antes": {
+    "cuenta_admin": {
+      "titulo": "Formato de mis códigos",
+      "boton_guardar": "Guardar formato"
+    },
+    "cuenta_residente": {
+      "formato_visible": null,
+      "controles_formato_visibles": false
+    },
+    "residente": {
+      "codigo": "DBKTH7",
+      "imagen_natural": {
+        "ancho": 448,
+        "alto": 208,
+        "clase": "pkg-qr formato-barras",
+        "formato": "code128"
+      },
+      "render": [
+        {
+          "viewport_px": 390,
+          "ancho": 309,
+          "alto": 143.5
+        },
+        {
+          "viewport_px": 610,
+          "ancho": 340,
+          "alto": 157.8
+        },
+        {
+          "viewport_px": 1100,
+          "ancho": 340,
+          "alto": 157.8
+        }
+      ]
+    },
+    "guarda": {
+      "codigo": "VIS248",
+      "imagen_natural": {
+        "ancho": 448,
+        "alto": 208,
+        "clase": "formato-barras",
+        "formato": "code128"
+      },
+      "render": [
+        {
+          "viewport_px": 390,
+          "ancho": 309,
+          "alto": 144.5
+        },
+        {
+          "viewport_px": 610,
+          "ancho": 340,
+          "alto": 158.9
+        },
+        {
+          "viewport_px": 1100,
+          "ancho": 340,
+          "alto": 158.9
+        }
+      ]
+    },
+    "paquetes": {
+      "codigo": "TRC248",
+      "imagen_natural": {
+        "ancho": 448,
+        "alto": 208,
+        "clase": "formato-barras",
+        "formato": "code128"
+      },
+      "render": [
+        {
+          "viewport_px": 390,
+          "ancho": 309,
+          "alto": 144.5
+        },
+        {
+          "viewport_px": 610,
+          "ancho": 340,
+          "alto": 158.9
+        },
+        {
+          "viewport_px": 1100,
+          "ancho": 340,
+          "alto": 158.9
+        }
+      ]
+    },
+    "historial": {
+      "codigo": "TRC248",
+      "imagen_natural": {
+        "ancho": 222,
+        "alto": 306,
+        "clase": null,
+        "formato": "qr"
+      },
+      "render": [
+        {
+          "viewport_px": 390,
+          "ancho": 220,
+          "alto": 302.5
+        },
+        {
+          "viewport_px": 610,
+          "ancho": 220,
+          "alto": 302.5
+        },
+        {
+          "viewport_px": 1100,
+          "ancho": 220,
+          "alto": 302.5
+        }
+      ]
+    }
+  },
+  "despues": {
+    "cuenta_admin": {
+      "titulo": "Formato de los códigos del conjunto",
+      "boton_guardar": "Guardar formato del conjunto"
+    },
+    "cuenta_residente": {
+      "formato_visible": "Formato actual: QR",
+      "controles_formato_visibles": false
+    },
+    "residente": {
+      "codigo": "DBKTH7",
+      "imagen_natural": {
+        "ancho": 222,
+        "alto": 306,
+        "clase": "pkg-qr",
+        "formato": "qr"
+      },
+      "render": [
+        {
+          "viewport_px": 390,
+          "ancho": 200,
+          "alto": 275.7
+        },
+        {
+          "viewport_px": 610,
+          "ancho": 200,
+          "alto": 275.7
+        },
+        {
+          "viewport_px": 1100,
+          "ancho": 200,
+          "alto": 275.7
+        }
+      ]
+    },
+    "guarda": {
+      "codigo": "VIS248",
+      "imagen_natural": {
+        "ancho": 222,
+        "alto": 306,
+        "clase": null,
+        "formato": "qr"
+      },
+      "render": [
+        {
+          "viewport_px": 390,
+          "ancho": 220,
+          "alto": 302.5
+        },
+        {
+          "viewport_px": 610,
+          "ancho": 220,
+          "alto": 302.5
+        },
+        {
+          "viewport_px": 1100,
+          "ancho": 220,
+          "alto": 302.5
+        }
+      ]
+    },
+    "paquetes": {
+      "codigo": "TRC248",
+      "imagen_natural": {
+        "ancho": 222,
+        "alto": 306,
+        "clase": null,
+        "formato": "qr"
+      },
+      "render": [
+        {
+          "viewport_px": 390,
+          "ancho": 220,
+          "alto": 302.5
+        },
+        {
+          "viewport_px": 610,
+          "ancho": 220,
+          "alto": 302.5
+        },
+        {
+          "viewport_px": 1100,
+          "ancho": 220,
+          "alto": 302.5
+        }
+      ]
+    },
+    "historial": {
+      "codigo": "TRC248",
+      "imagen_natural": {
+        "ancho": 222,
+        "alto": 306,
+        "clase": null,
+        "formato": "qr"
+      },
+      "render": [
+        {
+          "viewport_px": 390,
+          "ancho": 220,
+          "alto": 302.5
+        },
+        {
+          "viewport_px": 610,
+          "ancho": 220,
+          "alto": 302.5
+        },
+        {
+          "viewport_px": 1100,
+          "ancho": 220,
+          "alto": 302.5
+        }
+      ]
+    }
+  },
+  "responsivo": {
+    "vistas_medidas": 36,
+    "desborde_pagina": false,
+    "botones_accion_alto": [
+      {
+        "viewport_px": 390,
+        "alto_min": 44,
+        "alto_max": 44
+      },
+      {
+        "viewport_px": 610,
+        "alto_min": 44,
+        "alto_max": 44
+      },
+      {
+        "viewport_px": 1100,
+        "alto_min": 33.2,
+        "alto_max": 40.2
+      }
+    ]
+  },
+  "cambio_a_barras_interfaz": {
+    "tipo": "interaccion",
+    "aviso": "Formato del conjunto guardado: código de barras.",
+    "radios": [
+      {
+        "valor": "barras",
+        "marcado": true
+      }
+    ],
+    "imagen": {
+      "clase": "pkg-qr formato-barras",
+      "ancho_natural_px": 448,
+      "alto_natural_px": 208,
+      "render": [
+        {
+          "viewport_px": 390,
+          "ancho_px": 309,
+          "alto_px": 143.5
+        }
+      ]
+    },
+    "formato_restaurado": "qr"
+  }
+}

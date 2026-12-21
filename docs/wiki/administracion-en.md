@@ -45,7 +45,7 @@ Details in [Accounts](cuentas-en).
 
 - In `/admin/historial` you can filter **Entries**, **Packages**, and **Pool** by type, date, status, text, or tower (when the building uses towers), and export filtered rows to Excel with **Export to Excel**. Exports keep each record's historical tower when present.
 
-- **Reissue passes:** for visits in `pendiente` or `dentro` status and packages in `en_porteria`, the card lets you reissue the QR code or code, send it by WhatsApp, and download it.
+- **Reissue passes:** for visits in `pendiente` or `dentro` status and packages in `en_porteria`, the card lets you reissue the code (QR or barcode according to the building format), send it by WhatsApp, and download it.
 - **Assign packages:** you can assign a package to a resident even after delivery. Packages from unregistered recipients appear as alerts until assigned.
 - **Edit control:** shows what changed, who changed it, and when, including gate edits, code format changes, 2FA resets, and dispute resolutions.
 - **Edit manual entry and unregistered package:** from history you can correct data with the same identity checks; a visit already exited or cancelled cannot be edited.
@@ -58,4 +58,4 @@ States and rules for each module are in [Visits](visitas-en), [Packages](paquete
 
 - In `/admin/soporte` you see your community's reports and can retry those left `pendiente` or `error`.
 - The floating button includes **Assistant**, which answers usage questions from the VIE wiki and points to `/soporte` when the question is not covered. The provider key is configured only from `/plataforma`, stored encrypted, and never shown. See [Support assistant](asistente-de-soporte-en).
-- In `/cuenta` (**My profile**) you update your details and contacts, change your password, manage your 2FA, and, only as administration, choose the format of generated codes: **barcode** (default) or **QR**. The format affects the passes and claims you generate, reissue, share, or download; other roles always use barcode. See [Visits](visitas-en) and [Packages](paquetes-en).
+- In `/cuenta` (**My profile**) you update your details and contacts, change your password, manage your 2FA, and, only as administration, choose the format of codes generated in the building: **barcode** (default) or **QR**. The choice is stored on the building and applies to all visit passes and claims in the building, including those created, reissued, shared, or downloaded by residents, guards, and administration; other roles see the current format without a control. See [Visits](visitas-en) and [Packages](paquetes-en).

@@ -27,7 +27,11 @@
       {% if item.p.description %}<span>{{ item.p.description }}</span>{% endif %}
       <small>{{ t('residente.en_porteria_desde', fecha=item.p.created_at|dt) }}</small>
     </div>
+    {% if item.codigo_error %}
+    <p class="hint" role="status">{{ t(item.codigo_error) }}</p>
+    {% else %}
     <button class="small" data-pkgqr="{{ item.p.uuid }}">{{ t('comun.ver_codigo') }}</button>
+    {% endif %}
   </div>
   {% if item.qr %}<img id="pkgqr-{{ item.p.uuid }}" src="{{ item.qr }}" class="pkg-qr hidden{% if item.formato == 'barras' %} formato-barras{% endif %}" alt="{{ t('comun.codigo_paquete') }}">{% endif %}
   {% endif %}{% endfor %}

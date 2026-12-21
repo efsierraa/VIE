@@ -67,6 +67,7 @@ from app.models import (
     CODIGO_PLATAFORMA,
     MINUTOS_GRACIA_EDICION,
     PACKAGE_STATUS,
+    ROLE_ADMIN,
     ROLE_SUPERADMIN,
     ROLES,
     USUARIO_RE,
@@ -84,14 +85,15 @@ from app.models import (
     etiqueta_rol_visitante,
 )
 from app.routers.api import (
+    asegurar_codigos_paquetes,
     fotos_documento_presentes,
+    imagen_paquete_residente,
     parse_destino,
     qr_data_uri,
     texto_recordatorio_paquetes,
 )
-from app.codigos import codigo_pase_data_uri, formato_efectivo
+from app.codigos import formato_efectivo
 from app.configuracion_conjunto import configuracion_ubicacion, texto_destino
-from app.security import sign_package
 from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
 from app.utils import BOGOTA, format_duration, patron_like, utcnow
 
@@ -1267,18 +1269,18 @@ def residente_page(
         _pagina(pagina_p),
         25,
     )
+    asignados = asegurar_codigos_paquetes(db, pkgs)
+    if asignados:
+        db.commit()
     paquetes = []
     ultimas_verificaciones, _ = _ultimas_verificaciones(db, list(pkgs), user.conjunto_id)
     for p in pkgs:
         en_porteria = p.status == "en_porteria"
         qr_uri = None
         formato = "qr"
+        codigo_error = None
         if en_porteria:
-            lineas = [f"{i18n.t('comun.codigo')}: {p.short_code}"] if p.short_code else []
-            destino = texto_destino(user, user.tower, user.apartment)
-            if destino:
-                lineas.append(destino)
-            qr_uri, formato = codigo_pase_data_uri(user, sign_package(p.uuid), p.short_code, lineas)
+            qr_uri, formato, codigo_error = imagen_paquete_residente(user, p, "residente")
         evidencia_doc, evidencia_codigo = _evidencia_documento_residente(p)
         ultima = ultimas_verificaciones.get(p.id)
         paquetes.append(
@@ -1291,6 +1293,7 @@ def residente_page(
                 ),
                 "qr": qr_uri,
                 "formato": formato,
+                "codigo_error": codigo_error,
                 "evidencia_doc": evidencia_doc,
                 "evidencia_codigo": evidencia_codigo,
                 "doc_verificado_at": ultima.created_at if ultima else None,
@@ -1623,14 +1626,23 @@ def cuenta_page(
     request: Request,
     user: User = Depends(require_page("admin", "guarda", "residente", ROLE_SUPERADMIN)),
 ):
-    """Mi cuenta: celular propio y cambio de clave, para todos los roles."""
+    """Mi cuenta: celular propio y cambio de clave, para todos los roles.
+
+    Pasa a la plantilla `formato_codigo_efectivo`, `formato_codigo_legible` y
+    `formato_editable` para que el render no duplique la lógica de formato.
+    """
+    formato = formato_efectivo(user)
     return templates.TemplateResponse(
         request,
         "cuenta.html",
         {
             "user": user,
             "tabs": nav_de(user.role, ""),
-            "formato_codigo_efectivo": formato_efectivo(user),
+            "formato_codigo_efectivo": formato,
+            "formato_codigo_legible": (
+                i18n.t("cuenta.qr") if formato == "qr" else i18n.t("cuenta.codigo_barras")
+            ),
+            "formato_editable": user.role == ROLE_ADMIN,
         },
     )
 

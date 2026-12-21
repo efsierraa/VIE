@@ -198,14 +198,17 @@ mano no tienen firma y no se pueden cotejar. Detalle en
 y [docs/qa/verificacion-documento-208/README.md](docs/qa/verificacion-documento-208/README.md).
 
 **Formato de códigos generados**: en **Mi perfil** (`/cuenta`), solo la administración del
-conjunto elige si los pases de visita y reclamos de paquete que genera salen como **código
-de barras** Code128 (por defecto) o como **QR**; el resto de los roles usa siempre código
-de barras, y la superadministración de plataforma no opera visitas ni paquetes. El código
-de barras lleva el código corto con una marca de tiempo única; los visores aceptan ambos
-formatos. El lector USB lee todos los códigos de barras y la cámara sigue disponible para
-QR y como respaldo. En paquetes, el código de barras es una alternativa válida para
-reclamar, aunque no es tan seguro como el QR firmado y no exonera al celador en una
-disputa. Detalle en [docs/codigos-generados.md](docs/codigos-generados.md).
+conjunto elige si los pases de visita y reclamos de paquete generados del conjunto salen
+como **código de barras** Code128 (por defecto) o como **QR**. La elección se guarda en el
+conjunto y aplica a todos los roles, incluidos residentes y guardas, y a los códigos que
+se crean, reemiten, comparten o descargan desde `/residente`, `/guarda`, `/guarda/paquetes`
+y `/admin/historial`; la superadministración de plataforma no opera visitas ni paquetes.
+El código de barras lleva el código corto con una marca de tiempo única; los visores
+aceptan ambos formatos sin importar la configuración actual. El lector USB lee todos los
+códigos de barras y la cámara sigue disponible para QR y como respaldo. En paquetes, el
+código de barras es una alternativa válida para reclamar, aunque no es tan seguro como el
+QR firmado y no exonera al celador en una disputa. Detalle en
+[docs/codigos-generados.md](docs/codigos-generados.md).
 
 **Lector USB de códigos de barras**: en `/guarda` y `/guarda/paquetes`, un lector USB en
 modo teclado (USB-KB) es el método predeterminado para leer códigos de barras. El lector

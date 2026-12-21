@@ -1,11 +1,10 @@
 """Generación de pases en QR o Code128 y lectura del código de barras corto.
 
-El formato se guarda por usuario (`users.formato_codigo`), pero solo
-administración puede cambiarlo. Residentes, guardas y demás roles generan
-siempre el formato por defecto: código de barras Code128 con el código corto y
-una marca de tiempo base36. El QR lleva el token firmado. Al escanear se separa
-el código corto del timestamp y se valida que corresponda a la vida del
-registro.
+El formato efectivo es la configuración del conjunto (`conjuntos.formato_codigo`);
+la administración lo elige y aplica a todos los roles del conjunto. El valor por
+defecto es código de barras Code128 con el código corto y una marca de tiempo
+base36. El QR lleva el token firmado. Al escanear se separa el código corto del
+timestamp y se valida que corresponda a la vida del registro.
 """
 import base64
 import io
@@ -16,6 +15,8 @@ from functools import lru_cache
 
 import qrcode
 from PIL import Image, ImageDraw, ImageFont
+
+from app.models import ROLE_SUPERADMIN, Conjunto, User
 
 FORMATOS_CODIGO = ("qr", "barras")
 FORMATO_DEFECTO = "barras"
@@ -40,15 +41,28 @@ def formato_codigo_valido(valor) -> bool:
     return valor in FORMATOS_CODIGO
 
 
-def formato_efectivo(usuario) -> str:
-    """Formato con el que se generan los códigos de `usuario`.
+def formato_efectivo(usuario: User | Conjunto) -> str:
+    """Formato con el que se generan los códigos del conjunto de `usuario`.
 
-    Solo el rol `admin` puede elegir entre QR y código de barras; cualquier
-    otro rol usa siempre `FORMATO_DEFECTO`, aunque la fila tenga otro valor.
+    Acepta un `User` ligado a la sesión (lee `usuario.conjunto`) o directamente
+    un `Conjunto`. Un User desconectado propaga `DetachedInstanceError` al leer
+    la relación, en lugar de asumir un formato. Un usuario sin conjunto
+    (superadministración o huérfano) usa `FORMATO_DEFECTO`; la elección es del
+    conjunto y aplica a todos sus roles.
     """
-    if getattr(usuario, "role", None) != "admin":
-        return FORMATO_DEFECTO
-    formato = str(getattr(usuario, "formato_codigo", None) or FORMATO_DEFECTO).strip().lower()
+    if isinstance(usuario, Conjunto):
+        conjunto = usuario
+    elif hasattr(usuario, "conjunto"):
+        conjunto = usuario.conjunto
+        if conjunto is None and getattr(usuario, "role", None) != ROLE_SUPERADMIN:
+            log.debug(
+                "formato_efectivo_usuario_sin_conjunto tipo=%s",
+                type(usuario).__name__,
+            )
+    else:
+        log.warning("formato_efectivo_sin_conjunto tipo=%s", type(usuario).__name__)
+        conjunto = None
+    formato = str(getattr(conjunto, "formato_codigo", None) or FORMATO_DEFECTO).strip().lower()
     if not formato_codigo_valido(formato):
         log.warning("formato_codigo desconocido %r; se usa %s", formato, FORMATO_DEFECTO)
         return FORMATO_DEFECTO
@@ -200,17 +214,31 @@ def barcode_pase_data_uri(texto: str, lineas: list[str]) -> str:
     return _data_uri_png(_lienzo_con_leyenda(imagen, lineas))
 
 
+class CodigoCortoRequerido(Exception):
+    """El formato barras necesita un código corto para generar el pase.
+
+    Los routers que generan pases deben capturarla y mapearla a un 409
+    (`imagen_codigo_pase`); no debe confundirse con errores `ValueError`
+    internos de Code128.
+    """
+
+
 def codigo_pase_data_uri(usuario, token: str, short_code: str | None, lineas: list[str], momento=None):
-    """Imagen del pase según el formato efectivo del usuario.
+    """Imagen del pase según el formato efectivo del conjunto.
 
     Devuelve `(data_uri, formato)`. En modo `barras` el contenido es el código
-    corto con marca de tiempo (base36); si no hay código corto, cae a QR.
+    corto con marca de tiempo (base36); si falta el código corto se levanta
+    `CodigoCortoRequerido` en lugar de generar un QR que contradiga la
+    configuración.
     """
     formato = formato_efectivo(usuario)
-    if formato == "barras" and short_code:
+    if formato == "barras":
+        codigo = str(short_code or "").strip()
+        if not codigo:
+            raise CodigoCortoRequerido("No se puede generar un código de barras sin código corto")
         if momento is None:
             from app.utils import utcnow
             momento = utcnow()
-        contenido = codigo_barras_unico(short_code, momento)
+        contenido = codigo_barras_unico(codigo, momento)
         return barcode_pase_data_uri(contenido, lineas), "barras"
     return qr_pase_data_uri(token, lineas), "qr"

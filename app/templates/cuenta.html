@@ -32,22 +32,23 @@
   <p class="hint">{{ t('cuenta.celular_ayuda_extra', ayuda=perfil.ayuda_whatsapp) }}</p>
   <p id="contacto-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
   {% endif %}
-  {% if user.role == "admin" %}
+  {% if formato_editable|default(false) %}
   <h2>{{ t('cuenta.formato_titulo') }}</h2>
-  <p class="hint">{{ t('cuenta.formato_ayuda') }}</p>
-  {% set formato_actual = (formato_codigo_efectivo | default(user.formato_codigo or 'barras'))|string|trim|lower %}
+  <p class="hint" id="formato-ayuda">{{ t('cuenta.formato_ayuda') }}</p>
   <form id="formato-form" class="form">
-    <fieldset class="config-opcion-bloque">
+    <fieldset class="config-opcion-bloque" aria-describedby="formato-ayuda">
       <legend>{{ t('cuenta.formato_legend') }}</legend>
-      <label><input type="radio" name="formato-codigo" value="qr" {% if formato_actual == 'qr' %}checked{% endif %}> {{ t('cuenta.qr') }}</label>
-      <label><input type="radio" name="formato-codigo" value="barras" {% if formato_actual != 'qr' %}checked{% endif %}> {{ t('cuenta.codigo_barras') }}</label>
+      <label><input type="radio" name="formato-codigo" value="qr" {% if formato_codigo_efectivo == 'qr' %}checked{% endif %}> {{ t('cuenta.qr') }}</label>
+      <label><input type="radio" name="formato-codigo" value="barras" {% if formato_codigo_efectivo != 'qr' %}checked{% endif %}> {{ t('cuenta.codigo_barras') }}</label>
     </fieldset>
     <button type="submit">{{ t('cuenta.guardar_formato') }}</button>
   </form>
   <p id="formato-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
-  {% else %}
+  {# La superadministración de plataforma no tiene conjunto ni datos operativos. #}
+  {% elif user.conjunto %}
   <h2>{{ t('cuenta.formato_solo_admin_titulo') }}</h2>
-  <p class="hint">{{ t('cuenta.formato_solo_admin_ayuda') }}</p>
+  <p class="hint" id="formato-actual"><strong>{{ t('cuenta.formato_actual', formato=formato_codigo_legible) }}</strong></p>
+  <p class="hint" id="formato-solo-admin-ayuda">{{ t('cuenta.formato_solo_admin_ayuda') }}</p>
   {% endif %}
   <h2>{{ t('cuenta.2fa_titulo') }}</h2>
   <p class="hint" id="2fa-estado">{{ t('cuenta.2fa_cargando') }}</p>

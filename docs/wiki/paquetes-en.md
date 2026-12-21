@@ -11,7 +11,7 @@ flowchart TD
   A[Package arrives] --> B[Guard scans tracking code or registers without it]
   B --> C[Photo + registered resident]
   B --> D[Recipient NOT registered: name, phone, tower and apt, photo]
-  C --> E[Package en_porteria with claim QR and short code]
+  C --> E[Package en_porteria with claim code and short code]
   D --> E
   E --> F[Resident with account receives notice]
   F --> G[Guard delivers: QR, code, or search with document]
@@ -37,7 +37,7 @@ flowchart TD
 In `/guarda/paquetes`, the **Scan code** card lets you read the **Package tracking number** with the USB reader or camera, or type the tracking number. The tracking number is optional; if the code exceeds 40 characters, the card warns and does not write a truncated number. After reading the tracking number, **Register package** and **Deliver package** appear; **Continue** hides while those actions are visible.
 
 1. **Register package:** add the photo (compressed in the browser), assign the resident, and submit the form. Resident search is by name or by **tower and apartment together** (`T4 1005`, `4 1005`, `4-1005`, `T4.1005`); tower alone or apartment alone returns no results. You can register the package without a tracking number as well.
-2. **Unregistered recipient:** check "The recipient is NOT registered" and complete first and last names, required mobile phone (WhatsApp-enabled), required tower and apartment, and photo. No document is requested at registration because the courier brings the package. The package is created with a claim QR code and short code.
+2. **Unregistered recipient:** check "The recipient is NOT registered" and complete first and last names, required mobile phone (WhatsApp-enabled), required tower and apartment, and photo. No document is requested at registration because the courier brings the package. The package is created with a claim code (QR or barcode according to the building format) and short code.
 3. **Mobile phone:** required to register and edit a package while it remains at the gate; it must be a WhatsApp-enabled mobile phone. Historical packages without a phone number remain claimable and can be completed when edited.
 
 ## Notices and reminders
@@ -63,7 +63,7 @@ At the gate, the resident shows their QR or barcode, or the guard searches for t
 |---|---|---|
 | `qr` | The signed QR of a **registered resident's** package was scanned. | **Secure delivery**: exonerates the guard and leaves a permanent record in edit control. |
 | `codigo` | The short code was typed or the package was found by tracking number. | Alternative: does not prove the resident presented their QR; does not exonerate. |
-| `busqueda` | Unregistered recipient found by code, name, destination, tracking number, phone, or description, or with their claim QR. | Alternative: requires the recipient's document; does not exonerate. |
+| `busqueda` | Unregistered recipient found by code, name, destination, tracking number, phone, or description, or with their claim QR or barcode. | Alternative: requires the recipient's document; does not exonerate. |
 | `NULL` | Deliveries before the method was recorded. | No method recorded; no documented exoneration. |
 
 - The signed QR of a registered resident **keeps simple confirmation**. Any other route opens the **Delivery without QR** dialog (or **Delivery with unregistered QR**): **I do not accept** receives initial focus, Escape or clicking outside cancels without submitting, and only **I accept delivery** records the alternative method.
