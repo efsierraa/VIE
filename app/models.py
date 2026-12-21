@@ -346,8 +346,9 @@ class Package(Base):
 
     # Contingencia (#244): el paquete se registró en un CSV durante una caída.
     # `recibido_por` conserva quién lo recibió en portería en el papel;
-    # `clave_contingencia` hace idempotente la importación por fila (marca única
-    # o hash determinista) y `importado_contingencia` excluye los recordatorios.
+    # `clave_contingencia` es exclusiva de la importación CSV (marca única o
+    # hash determinista) y su índice único es sobre toda la tabla;
+    # `importado_contingencia` excluye los recordatorios.
     recibido_por = Column(String(120))
     importado_contingencia = Column(
         Boolean, default=False, server_default=text("false"), nullable=False

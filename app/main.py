@@ -879,13 +879,38 @@ def _agregar_columnas_contingencia_paquetes() -> None:
                 conn.exec_driver_sql(sentencia)
         except SQLAlchemyError as error:
             with engine.begin() as conn:
-                if not _hay_indice(conn, nombre):
-                    _vie_log.exception(
-                        "contingencia_paquetes_indice_fallo indice=%s error=%s",
+                existe = _hay_indice(conn, nombre)
+            if not existe:
+                original = getattr(error, "orig", error)
+                codigo = getattr(original, "pgcode", None) or getattr(
+                    original, "sqlstate", None
+                )
+                texto_error = str(original).lower()
+                if (
+                    codigo == "23505"
+                    or "duplicate key" in texto_error
+                    or "unique constraint failed" in texto_error
+                ):
+                    with engine.begin() as conn:
+                        concurrentes = conn.exec_driver_sql(consulta_duplicados).all()
+                    detalle = ", ".join(
+                        f"{clave_legible(fila[1])} (conjunto {fila[0]})"
+                        for fila in concurrentes[:5]
+                    ) or "duplicados detectados durante la creación del índice"
+                    _vie_log.warning(
+                        "contingencia_paquetes_indice_duplicados indice=%s detalle=%s",
                         nombre,
-                        error,
+                        detalle,
                     )
-                    raise RuntimeError(mensaje_error) from error
+                    raise RuntimeError(
+                        mensaje_duplicados.format(detalle=detalle)
+                    ) from error
+                _vie_log.exception(
+                    "contingencia_paquetes_indice_fallo indice=%s error=%s",
+                    nombre,
+                    error,
+                )
+                raise RuntimeError(mensaje_error) from error
             _vie_log.warning(
                 "contingencia_paquetes_indice_ya_existente indice=%s error=%s",
                 nombre,
@@ -894,8 +919,8 @@ def _agregar_columnas_contingencia_paquetes() -> None:
         if not indice_valido(nombre, columnas, fragmentos):
             raise RuntimeError(mensaje_error)
     # La comprobación de duplicados y el CREATE van en transacciones separadas:
-    # si otro proceso inserta un duplicado entre ambas, CREATE falla y el
-    # arranque se detiene con mensaje_error (nunca queda un índice inválido).
+    # si otro proceso inserta un duplicado entre ambas, CREATE falla, se
+    # releen los duplicados y se detiene con mensaje_duplicados.
 
     asegurar_indice(
         "uq_packages_conjunto_clave_contingencia",
