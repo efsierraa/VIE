@@ -642,7 +642,12 @@ def _query_base_disputas(
 
 
 def _condicion_resuelta_reciente(corte_resueltas):
-    """Predicado SQL compartido para resueltas dentro de la ventana de días."""
+    """Predicado SQL compartido para resueltas dentro de la ventana de días.
+
+    `resuelta_at` es el sello de cierre; una fila legada con `status=disputa`
+    y `resuelta_at` fijado cuenta como resuelta, nunca como abierta (la
+    condición de abierta exige `resuelta_at IS NULL`).
+    """
     return and_(
         Package.resuelta_at.isnot(None),
         Package.resuelta_at >= corte_resueltas,
@@ -669,7 +674,9 @@ def _condicion_estado_disputa(estado: str, corte_resueltas):
             Package.resuelta_porteria.is_(True),
             Package.resuelta_residente.is_(False),
         )
-    return _condicion_resuelta_reciente(corte_resueltas)
+    if estado == "resuelta":
+        return _condicion_resuelta_reciente(corte_resueltas)
+    raise ValueError(f"Estado de disputa desconocido: {estado!r}")
 
 
 def _conteos_disputas_sql(db: Session, base, corte_resueltas) -> dict:
@@ -722,7 +729,7 @@ def _fecha_naive(valor):
 def _es_disputa_resuelta_reciente(p: Package, corte_resueltas) -> bool:
     """Mismo criterio de resuelta reciente que la condición SQL de la ruta."""
     fecha = _fecha_naive(p.resuelta_at)
-    return fecha is not None and fecha >= corte_resueltas
+    return fecha is not None and fecha >= _fecha_naive(corte_resueltas)
 
 
 def _disputas_candidatos(
@@ -2020,6 +2027,7 @@ def admin_disputas_page(
         pagina_pkgs = seleccion[inicio : inicio + por_pagina]
         if pagina_pkgs:
             ids_pagina = [p.id for p in pagina_pkgs]
+            orden_pagina = {p.id: p for p in pagina_pkgs}
             completos = {
                 p.id: p
                 for p in db.query(Package)
@@ -2027,7 +2035,11 @@ def admin_disputas_page(
                 .populate_existing()
                 .all()
             }
-            pagina_pkgs = [completos[p.id] for p in pagina_pkgs if p.id in completos]
+            # Mantiene tamaño y orden del slice aunque un registro cambie en
+            # paralelo: cae al objeto ya cargado si desapareció de la relectura.
+            pagina_pkgs = [
+                completos.get(pid, orden_pagina[pid]) for pid in ids_pagina
+            ]
     else:
         base = _query_base_disputas(
             db, user, desde=f_desde, hasta=f_hasta, zona=zona
@@ -2140,6 +2152,7 @@ def admin_disputas_page(
             .filter(
                 Package.conjunto_id == user.conjunto_id,
                 Package.status == "disputa",
+                Package.resuelta_at.is_(None),
             )
             .count()
         )

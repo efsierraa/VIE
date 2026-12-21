@@ -4065,13 +4065,22 @@ def resolver_disputa(
     ambos = pkg.resuelta_porteria and pkg.resuelta_residente
     if ambos:
         # Estado legado o de carrera: ambas partes ya aceptaron pero faltaba
-        # sellar el cierre. Cualquier parte autorizada completa la transición.
+        # sellar el cierre. Solo portería/admin puede completar la transición;
+        # el residente no debe cerrar una disputa ya confirmada por ambas.
+        if user.role == "residente":
+            raise HTTPException(
+                400,
+                "La disputa ya tiene ambas confirmaciones; falta el cierre de portería",
+            )
         pkg.status = "confirmado"
         if pkg.confirmed_at is None:
             pkg.confirmed_at = utcnow()
         if pkg.resuelta_at is None:
             pkg.resuelta_at = utcnow()
-        cambios = ["disputa: cierre completado (ambas partes ya habían aceptado)"]
+        cambios = [
+            f"disputa: cierre completado por portería ({user.username}) "
+            "tras confirmaciones de ambas partes"
+        ]
         if exonera:
             cambios.append("entrega verificada por QR (responsabilidad del residente)")
         _registrar_edicion(db, "paquete", pkg.uuid, user, cambios)

@@ -126,7 +126,7 @@ def etiqueta_fecha_local(valor: datetime | None, zona) -> str:
         return ""
     if valor.tzinfo is None:
         valor = valor.replace(tzinfo=timezone.utc)
-    return valor.astimezone(zona).strftime("%d/%m %H:%M")
+    return valor.astimezone(zona or timezone.utc).strftime("%d/%m %H:%M")
 
 
 def datos_caso_api(
@@ -143,38 +143,40 @@ def datos_caso_api(
         "uuid": pkg.uuid,
         "short_code": pkg.short_code or "",
         "numero_guia": pkg.numero_guia or "",
-        "descripcion": datos["descripcion"],
-        "destinatario": datos["destinatario"],
+        "descripcion": datos.get("descripcion") or "",
+        "destinatario": datos.get("destinatario") or "",
         "tercero": bool(pkg.tercero),
-        "documento": datos["documento"],
-        "tipo_doc": datos["tipo_doc"],
-        "metodo_doc": datos["metodo_doc"],
-        "doc_verificable": bool(datos["doc_verificable"]),
-        "foto_documento": bool(datos["foto_documento"]),
-        "doc_verificado_at": _iso_utc(datos["doc_verificado_at"]),
-        "doc_verificado_at_label": etiqueta_fecha_local(datos["doc_verificado_at"], zona),
-        "doc_verificado_coincide": datos["doc_verificado_coincide"],
-        "doc_verificado_por": datos["doc_verificado_por"] or "",
-        "doc_verificado_formato": datos["doc_verificado_formato"] or "",
-        "doc_verificaciones": int(datos["doc_verificaciones"] or 0),
-        "celular": datos["celular"] or "",
-        "destino": datos["destino"] or "",
+        "documento": datos.get("documento") or "",
+        "tipo_doc": datos.get("tipo_doc") or "",
+        "metodo_doc": datos.get("metodo_doc") or "",
+        "doc_verificable": bool(datos.get("doc_verificable")),
+        "foto_documento": bool(datos.get("foto_documento")),
+        "doc_verificado_at": _iso_utc(datos.get("doc_verificado_at")),
+        "doc_verificado_at_label": etiqueta_fecha_local(
+            datos.get("doc_verificado_at"), zona
+        ),
+        "doc_verificado_coincide": datos.get("doc_verificado_coincide"),
+        "doc_verificado_por": datos.get("doc_verificado_por") or "",
+        "doc_verificado_formato": datos.get("doc_verificado_formato") or "",
+        "doc_verificaciones": int(datos.get("doc_verificaciones") or 0),
+        "celular": datos.get("celular") or "",
+        "destino": datos.get("destino") or "",
         "entregado_el": _iso_utc(pkg.delivered_at),
         "entregado_el_label": etiqueta_fecha_local(pkg.delivered_at, zona),
-        "entrego": datos["entrego"] or "",
+        "entrego": datos.get("entrego") or "",
         "metodo_entrega": pkg.metodo_entrega or "",
-        "exonera": datos["exonera"],
-        "foto_disponible": bool(datos["foto_disponible"]),
-        "foto_expirada": datos["foto_expirada"],
+        "exonera": datos.get("exonera", exonera(pkg)),
+        "foto_disponible": bool(datos.get("foto_disponible")),
+        "foto_expirada": bool(datos.get("foto_expirada")),
         "status": pkg.status,
         "resuelta_porteria": bool(pkg.resuelta_porteria),
         "resuelta_residente": bool(pkg.resuelta_residente),
         "resuelta_at": _iso_utc(pkg.resuelta_at),
         "resuelta_at_label": etiqueta_fecha_local(pkg.resuelta_at, zona),
-        "edad_horas": round(datos["edad_horas"], 1),
-        "edad_texto": datos["edad_texto"],
-        "urgencia": datos["urgencia"],
-        "estado_caso": datos["estado_caso"],
+        "edad_horas": round(datos.get("edad_horas", datos["edad_horas"]), 1),
+        "edad_texto": datos.get("edad_texto", datos["edad_texto"]),
+        "urgencia": datos.get("urgencia", datos["urgencia"]),
+        "estado_caso": datos.get("estado_caso", estado_caso(pkg)),
         "logs": [
             {
                 "creado_at": _iso_utc(log.creado_at),

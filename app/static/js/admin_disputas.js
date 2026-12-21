@@ -621,9 +621,12 @@
     };
     document.querySelectorAll("[data-pill-estado]").forEach((enlace) => {
       const clave = enlace.dataset.pillEstado;
-      if (!Object.prototype.hasOwnProperty.call(conteos, clave)) return;
+      const claveI18n = clavesPill[clave];
+      if (!claveI18n || !Object.prototype.hasOwnProperty.call(conteos, clave)) {
+        return;
+      }
       enlace.dataset.conteo = String(conteos[clave]);
-      enlace.textContent = texto(clavesPill[clave], {n: conteos[clave]});
+      enlace.textContent = texto(claveI18n, {n: conteos[clave]});
     });
     const kpiMap = {
       abierta: "abiertas",
@@ -1013,7 +1016,9 @@
     cache.delete(uuid);
     casoActual = actualizado;
     const tarjeta = buscarTarjeta(uuid);
-    const actualizarResumen = Boolean(tarjeta) || !tieneFiltrosDeLista();
+    // Los deltas del servidor mantienen sincronizados KPI, pills e insignia
+    // aunque el caso se haya abierto por enlace profundo fuera de la lista.
+    const actualizarResumen = true;
     const aplicarDeltas = (deltas) => {
       if (Object.prototype.hasOwnProperty.call(deltas, "abierta")) {
         actualizarBadgeGlobal(deltas.abierta);
