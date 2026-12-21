@@ -2149,6 +2149,7 @@
   "plataforma.uso_limites_quitar": "Clear adjustments",
   "plataforma.uso_cargando": "Loading assistant usage…",
   "plataforma.uso_error_carga": "Could not load assistant usage. Try again.",
+  "plataforma.uso_error_carga_usuarios": "Could not load the users table. Try again.",
   "plataforma.uso_error_filtro_fechas_falta": "Choose both dates for the custom period.",
   "plataforma.uso_error_filtro_fechas": "The start date must be on or before the end date.",
   "plataforma.uso_error_numero_no_negativo": "{campo} must be a number equal to or greater than zero.",

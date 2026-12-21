@@ -2149,6 +2149,7 @@
   "plataforma.uso_limites_quitar": "Remover ajustes",
   "plataforma.uso_cargando": "Carregando uso do assistente…",
   "plataforma.uso_error_carga": "Não foi possível carregar o uso do assistente. Tente novamente.",
+  "plataforma.uso_error_carga_usuarios": "Não foi possível carregar a tabela de usuários. Tente novamente.",
   "plataforma.uso_error_filtro_fechas_falta": "Escolha as duas datas para o período personalizado.",
   "plataforma.uso_error_filtro_fechas": "A data inicial deve ser anterior ou igual à final.",
   "plataforma.uso_error_numero_no_negativo": "{campo} deve ser um número igual ou maior que zero.",

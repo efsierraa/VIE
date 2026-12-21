@@ -326,17 +326,29 @@ function versionVigenteUso(clave, version) {
   return Number(tarjetaUso.dataset[clave] || "0") === version;
 }
 
-function mostrarErrorCargaUso(mensaje) {
-  const caja = document.getElementById("asistente-uso-error");
-  const texto = document.getElementById("asistente-uso-error-texto");
-  if (!caja || !texto) return;
-  texto.textContent = mensaje;
+function mostrarErrorUso(idCaja, mensaje, idTexto = "") {
+  const caja = document.getElementById(idCaja);
+  if (!caja) return;
+  if (idTexto) {
+    const texto = document.getElementById(idTexto);
+    if (texto) texto.textContent = mensaje;
+  } else {
+    caja.textContent = mensaje;
+  }
   caja.hidden = false;
 }
 
-function ocultarErrorCargaUso() {
-  const caja = document.getElementById("asistente-uso-error");
+function ocultarErrorUso(idCaja) {
+  const caja = document.getElementById(idCaja);
   if (caja) caja.hidden = true;
+}
+
+function mostrarErrorCargaUso(mensaje) {
+  mostrarErrorUso("asistente-uso-error", mensaje, "asistente-uso-error-texto");
+}
+
+function ocultarErrorCargaUso() {
+  ocultarErrorUso("asistente-uso-error");
 }
 
 function avisarUso(texto) {
@@ -354,15 +366,11 @@ function limpiarAvisoUso() {
 }
 
 function mostrarErrorFiltroUso(mensaje) {
-  const caja = document.getElementById("asistente-uso-filtro-error");
-  if (!caja) return;
-  caja.textContent = mensaje;
-  caja.hidden = false;
+  mostrarErrorUso("asistente-uso-filtro-error", mensaje);
 }
 
 function ocultarErrorFiltroUso() {
-  const caja = document.getElementById("asistente-uso-filtro-error");
-  if (caja) caja.hidden = true;
+  ocultarErrorUso("asistente-uso-filtro-error");
 }
 
 function diaProyeccionUso(datos) {
@@ -740,7 +748,7 @@ function pintarSerieUso(serie, periodo) {
   contenedor.appendChild(svg);
 
   if (cuerpo) {
-    items.forEach(dia => {
+    datos.forEach(dia => {
       const fila = document.createElement("tr");
       [
         formatearFechaUso(dia.fecha),
@@ -1152,7 +1160,9 @@ async function cargarUsuariosUso(opciones = {}) {
   if (!versionVigenteUso("versionUsuarios", version)) return;
   if (!res || !res.ok) {
     if (paginaPrevia !== undefined) tarjetaUso.dataset.pagina = paginaPrevia;
-    mostrarErrorCargaUso((res && res.error) || window.tSeguro("plataforma.uso_error_carga"));
+    mostrarErrorCargaUso(
+      (res && res.error) || window.tSeguro("plataforma.uso_error_carga_usuarios"),
+    );
     return;
   }
   const datos = res.datos || {};
@@ -1211,7 +1221,8 @@ async function cargarUsoCompleto(opciones = {}) {
     if (resUsuarios && resUsuarios.ok) {
       pintarUsuariosUso(resUsuarios.datos || {}, filtros);
     } else if (!fallo) {
-      fallo = (resUsuarios && resUsuarios.error) || window.tSeguro("plataforma.uso_error_carga");
+      fallo = (resUsuarios && resUsuarios.error)
+        || window.tSeguro("plataforma.uso_error_carga_usuarios");
     }
   }
   if (fallo) mostrarErrorCargaUso(fallo);
@@ -1390,15 +1401,11 @@ function pintarPresupuestoFormularioUso(pres) {
 }
 
 function mostrarErrorPresupuestoUso(mensaje) {
-  const caja = document.getElementById("asistente-uso-presupuesto-error");
-  if (!caja) return;
-  caja.textContent = mensaje;
-  caja.hidden = false;
+  mostrarErrorUso("asistente-uso-presupuesto-error", mensaje);
 }
 
 function ocultarErrorPresupuestoUso() {
-  const caja = document.getElementById("asistente-uso-presupuesto-error");
-  if (caja) caja.hidden = true;
+  ocultarErrorUso("asistente-uso-presupuesto-error");
 }
 
 function recogerPreciosUso() {
@@ -1499,16 +1506,25 @@ async function guardarPresupuestoUso(evento) {
     return;
   }
 
+  const campoMargen = campo("margen_dinamico_pct");
+  const campoUmbral = campo("delay_umbral_solicitudes");
+  const campoDelay = campo("delay_segundos");
   const cuerpo = {
     presupuesto_mensual_usd: usd,
     presupuesto_mensual_tokens: tokens,
     allowance_dinamica: Boolean(campo("allowance_dinamica")?.checked),
     presupuesto_duro: Boolean(campo("presupuesto_duro")?.checked),
-    margen_dinamico_pct: margenCrudo === "" ? 0 : Number(margenCrudo),
-    delay_umbral_solicitudes: umbralCrudo === "" ? 0 : Number(umbralCrudo),
-    delay_segundos: delayCrudo === "" ? 0 : Number(delayCrudo),
     precios: resultadoPrecios.precios,
   };
+  if (margenCrudo !== (campoMargen ? campoMargen.defaultValue.trim() : "")) {
+    cuerpo.margen_dinamico_pct = margenCrudo === "" ? 0 : Number(margenCrudo);
+  }
+  if (umbralCrudo !== (campoUmbral ? campoUmbral.defaultValue.trim() : "")) {
+    cuerpo.delay_umbral_solicitudes = umbralCrudo === "" ? 0 : Number(umbralCrudo);
+  }
+  if (delayCrudo !== (campoDelay ? campoDelay.defaultValue.trim() : "")) {
+    cuerpo.delay_segundos = delayCrudo === "" ? 0 : Number(delayCrudo);
+  }
 
   deshabilitarFormularioUso(form, true);
   if (boton) boton.disabled = true;
@@ -1528,15 +1544,11 @@ async function guardarPresupuestoUso(evento) {
 }
 
 function mostrarErrorLimitesUso(mensaje) {
-  const caja = document.getElementById("asistente-uso-limites-error");
-  if (!caja) return;
-  caja.textContent = mensaje;
-  caja.hidden = false;
+  mostrarErrorUso("asistente-uso-limites-error", mensaje);
 }
 
 function ocultarErrorLimitesUso() {
-  const caja = document.getElementById("asistente-uso-limites-error");
-  if (caja) caja.hidden = true;
+  ocultarErrorUso("asistente-uso-limites-error");
 }
 
 function isoADatetimeLocalUso(iso) {
@@ -1785,15 +1797,11 @@ async function procesarGuardarLimitesUso(dialogo, quitar) {
 }
 
 function mostrarErrorExportarUso(mensaje) {
-  const caja = document.getElementById("asistente-uso-exportar-error");
-  if (!caja) return;
-  caja.textContent = mensaje;
-  caja.hidden = false;
+  mostrarErrorUso("asistente-uso-exportar-error", mensaje);
 }
 
 function ocultarErrorExportarUso() {
-  const caja = document.getElementById("asistente-uso-exportar-error");
-  if (caja) caja.hidden = true;
+  ocultarErrorUso("asistente-uso-exportar-error");
 }
 
 function nombreArchivoExportacionUso(disposicion, rango, formato) {
@@ -1874,6 +1882,10 @@ async function descargarExportacionUso(evento) {
       return;
     }
     const blob = await respuesta.blob();
+    if (!blob.size) {
+      mostrarErrorExportarUso(window.tSeguro("plataforma.uso_exportacion_error"));
+      return;
+    }
     const nombre = nombreArchivoExportacionUso(
       respuesta.headers.get("Content-Disposition"),
       rango,
@@ -1894,15 +1906,11 @@ async function descargarExportacionUso(evento) {
 }
 
 function mostrarErrorTokenUso(mensaje) {
-  const caja = document.getElementById("asistente-uso-token-error");
-  if (!caja) return;
-  caja.textContent = mensaje;
-  caja.hidden = false;
+  mostrarErrorUso("asistente-uso-token-error", mensaje);
 }
 
 function ocultarErrorTokenUso() {
-  const caja = document.getElementById("asistente-uso-token-error");
-  if (caja) caja.hidden = true;
+  ocultarErrorUso("asistente-uso-token-error");
 }
 
 function limpiarTokenEnPantallaUso() {
@@ -2105,8 +2113,6 @@ function enlazarEventosUso() {
       if (hastaInput) hastaInput.disabled = !personalizado;
       ocultarErrorFiltroUso();
       if (personalizado) {
-        const desdeInput = document.getElementById("asistente-uso-desde");
-        const hastaInput = document.getElementById("asistente-uso-hasta");
         const rango = periodoConFechasUso();
         if (desdeInput && !desdeInput.value && rango) desdeInput.value = rango.desde;
         if (hastaInput && !hastaInput.value && rango) hastaInput.value = rango.hasta;
