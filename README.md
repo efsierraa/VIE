@@ -1017,9 +1017,11 @@ El proyecto sigue estas reglas:
   como guía de estilo.
 - **Merge**: solo el mantenedor (`@efsierraa`) aprueba o fusiona PRs.
 
-Las reglas completas —documentación, stacks de PRs, revisión con tres workers y frontend—
-están en [AGENTS.md](AGENTS.md). Los problemas de seguridad no van a un issue público: usa
-[SECURITY.md](SECURITY.md).
+Las reglas completas —documentación, stacks de PRs, modo asamblea con perfiles funcionales
+y frontend— están en [AGENTS.md](AGENTS.md); el protocolo, las plantillas y el plan de
+evaluación de la asamblea están en [docs/modo-asamblea.md](docs/modo-asamblea.md)
+([English](docs/modo-asamblea-en.md)). Los problemas de seguridad no van a un issue
+público: usa [SECURITY.md](SECURITY.md).
 
 ## Licencia
 

@@ -544,7 +544,7 @@ The project follows these rules:
 - **Frontend**: Jinja2 and vanilla JavaScript, no bundler or framework, with the Zen of Python as a style guide.
 - **Merge**: only the maintainer (`@efsierraa`) approves or merges PRs.
 
-The complete rules — documentation, PR stacks, review with three workers, and frontend — are in [AGENTS.md](AGENTS.md). Security issues do not go to a public issue: use [SECURITY.md](SECURITY.md).
+The complete rules — documentation, PR stacks, assembly mode with functional profiles, and frontend — are in [AGENTS.md](AGENTS.md); the assembly protocol, templates, and evaluation plan are in [docs/modo-asamblea-en.md](docs/modo-asamblea-en.md) ([Español](docs/modo-asamblea.md)). Security issues do not go to a public issue: use [SECURITY.md](SECURITY.md).
 
 ## License
 
