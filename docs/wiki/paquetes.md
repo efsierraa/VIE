@@ -52,7 +52,7 @@ Reglas de la importación:
 
 - Los residentes se identifican por `usuario` o por coincidencia exacta de nombres, apellidos y ubicación; si no existe o es ambigua, la fila es error. Los terceros se crean con `tercero=True` y los datos disponibles.
 - Los paquetes importados quedan en `en_porteria`, aparecen en el historial y se entregan con el flujo normal.
-- Volver a subir el mismo archivo no duplica paquetes: la fila se reconoce por `marca_unica` o por un hash de su contenido, y una guía ya registrada en el conjunto también se reconoce como duplicada.
+- Volver a subir el mismo archivo no duplica paquetes: la fila se reconoce por `marca_unica` o por un hash de su contenido, y una guía de un paquete que sigue en portería también se reconoce como duplicada; una guía de un paquete entregado, cancelado o histórico puede reutilizarse.
 - El CSV solo importa recepciones (`estado` vacío o `en_porteria`). Las filas con `entregado`, `devuelto` o `cancelado` se rechazan: la entrega o cancelación se completa en portería con el flujo normal.
 - Los paquetes importados **no envían avisos ni recordatorios** automáticos al residente.
 - El archivo admite hasta 1 MB y 1000 filas; uno mayor o vacío se rechaza completo. La importación queda en el control de ediciones con usuario, conteos y referencia del archivo.

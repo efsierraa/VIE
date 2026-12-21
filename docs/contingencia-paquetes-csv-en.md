@@ -53,7 +53,7 @@ delimited)”.
 
 | Column | Required | Rule |
 |---|---|---|
-| `fecha_hora` | Yes | Reception date and time in Bogotá time (UTC-5), format `YYYY-MM-DD HH:MM`. Seconds and ISO 8601 values with an offset (`YYYY-MM-DDTHH:MM:SS-05:00` or `Z`) are accepted. Stored as the package creation date in UTC. |
+| `fecha_hora` | Yes | Reception date and time in Bogotá time (UTC-5), format `YYYY-MM-DD HH:MM`. Seconds and ISO 8601 values with an explicit offset (`YYYY-MM-DDTHH:MM:SS-05:00` or `Z`) are accepted; a `T` value without an offset is rejected. Stored as the package creation date in UTC. |
 | `destinatario` | Yes | `residente` or `tercero`. |
 | `usuario` | Depends | For a resident: their active username in the community. If provided, `torre` and `apartamento` must match the resident's. |
 | `nombres` | Depends | Required for a `tercero` and for a resident identified without `usuario`. First names; up to 80 characters. |
@@ -61,7 +61,7 @@ delimited)”.
 | `torre` | If the community uses towers | Value of the tower or configured label (for example `B`, `A1`, `PH`), up to 10 characters; stored in uppercase. If the community does not use towers, it may be empty or omitted and its value is ignored. |
 | `apartamento` | Yes | Value of the apartment or configured label (for example `502`, `A1`, `101-A`), up to 10 characters. |
 | `descripcion` | No | Short package description; up to 200 characters. |
-| `guia` | No | Tracking number from the label: letters, digits, and hyphens, up to 40 characters; stored in uppercase. It cannot repeat within the community. |
+| `guia` | No | Tracking number from the label: letters, digits, and hyphens, up to 40 characters; stored in uppercase. It cannot repeat while a package with that tracking number remains at the gate; a tracking number from a delivered, cancelled, or historical package may be reused in another reception. |
 | `recibido_por` | Yes | Name of who received the package at the gate; up to 120 characters. |
 | `estado` | No | Empty or `en_porteria`. Any other value rejects the row (see the section on already delivered or returned packages). |
 | `celular` | No | For a `tercero`: 7 to 15 digits; 10-digit Colombian numbers receive the 57 prefix. Not used to send notices. |
@@ -99,7 +99,8 @@ With `destinatario=tercero`, an unregistered-recipient package (`tercero=True`) 
 with the available data: first names, last names, destination, description, tracking
 number, and optional mobile phone. The package is provisionally linked to the importing
 account until administration assigns it to a resident, just like a third-party package
-registered at the gate.
+registered at the gate. Tower and apartment are stored as they appear on the label, just
+like manual registration; they are not checked against the resident registry.
 
 ### Packages already delivered or returned during the outage
 
@@ -121,8 +122,8 @@ document data when required; cancellation only applies from `en_porteria`.
    and shows a **preview** without creating packages: total, rows to create, duplicates,
    and rejected rows, with the reason per line.
 3. Fix the file if there are errors and review it again. Duplicates are not errors: they
-   indicate the row was already imported or the tracking number already exists in the
-   community.
+   indicate the row was already imported or a package at the gate already has that
+   tracking number.
 4. Press **Confirm import**. Only valid rows are created; rows with errors or duplicates
    are skipped and the final result shows created, duplicate, and rejected counts with the
    reason for each row.
@@ -153,13 +154,16 @@ Each valid row gets a key persisted on the package:
 - Otherwise, it is a deterministic hash of the date, recipient type, destination,
   description, tracking number, receiver, mobile phone, and recipient data.
 
-Before creating a package, the key and tracking number are checked within the community.
-Uploading the same file again creates no packages: every row appears as a duplicate. A row
-repeated inside the same file is also marked as a duplicate, and a tracking number that
-already exists in the community (for example, a package registered online before the
-outage) prevents duplication. A row whose content changed without `marca_unica` or a
-tracking number is considered a different package; to correct an already imported row, edit
-it from history or register it again only if it truly is another package.
+Before creating a package, the key is checked and the import verifies that no other
+package at the gate has the same tracking number. Uploading the same file again creates no
+packages: every row appears as a duplicate. A row repeated inside the same file is also
+marked as a duplicate, and a tracking number from a package still at the gate (for example,
+a package registered online before the outage) prevents duplication. A tracking number from
+a delivered, cancelled, or historical package may be reused in another reception; if the
+row has no `marca_unica`, the row key still prevents duplicating the exact same reception.
+A row whose content changed without `marca_unica` or a tracking number is considered a
+different package; to correct an already imported row, edit it from history or register it
+again only if it truly is another package.
 
 ### No automatic notifications
 

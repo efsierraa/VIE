@@ -872,8 +872,9 @@ inglés en
   cancelación se completa en portería con el flujo normal. Los paquetes importados quedan
   en `en_porteria`, aparecen en el historial y se entregan como cualquier otro.
 - **Idempotencia:** volver a subir el mismo archivo no duplica paquetes. Cada fila se
-  reconoce por `marca_unica` o por un hash determinista de su contenido, y una guía ya
-  registrada en el conjunto también impide duplicar.
+  reconoce por `marca_unica` o por un hash determinista de su contenido, y una guía de un
+  paquete que sigue en portería también impide duplicar; una guía de un paquete entregado,
+  cancelado o histórico puede reutilizarse.
 - **Sin avisos:** los paquetes importados de una contingencia no disparan avisos inmediatos
   ni recordatorios automáticos al residente.
 - **Auditoría:** cada importación confirmada queda en el control de ediciones con el

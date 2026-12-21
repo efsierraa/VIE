@@ -53,7 +53,7 @@ CSV UTF-8 (delimitado por comas)».
 
 | Columna | Obligatoria | Regla |
 |---|---|---|
-| `fecha_hora` | Sí | Fecha y hora de recepción en hora de Bogotá (UTC-5), formato `AAAA-MM-DD HH:MM`. Se aceptan segundos y marcas ISO 8601 con zona (`AAAA-MM-DDTHH:MM:SS-05:00` o `Z`). Se guarda como la fecha de creación del paquete en UTC. |
+| `fecha_hora` | Sí | Fecha y hora de recepción en hora de Bogotá (UTC-5), formato `AAAA-MM-DD HH:MM`. Se aceptan segundos y marcas ISO 8601 con zona explícita (`AAAA-MM-DDTHH:MM:SS-05:00` o `Z`); una marca con `T` sin zona se rechaza. Se guarda como la fecha de creación del paquete en UTC. |
 | `destinatario` | Sí | `residente` o `tercero`. |
 | `usuario` | Según el caso | Para un residente: su usuario activo en el conjunto. Si se escribe, `torre` y `apartamento` deben coincidir con los del residente. |
 | `nombres` | Según el caso | Obligatorio para un `tercero` y para un residente que se identifica sin `usuario`. Nombres de pila; máximo 80 caracteres. |
@@ -61,7 +61,7 @@ CSV UTF-8 (delimitado por comas)».
 | `torre` | Si el conjunto usa torre | Valor de la torre o etiqueta configurada (por ejemplo `B`, `A1`, `PH`), máximo 10 caracteres; se guarda en mayúsculas. Si el conjunto no usa torre, puede ir vacía u omitirse y su valor se ignora. |
 | `apartamento` | Sí | Valor del apartamento o etiqueta configurada (por ejemplo `502`, `A1`, `101-A`), máximo 10 caracteres. |
 | `descripcion` | No | Descripción breve del paquete; máximo 200 caracteres. |
-| `guia` | No | Número de guía de la etiqueta: letras, dígitos y guiones, máximo 40 caracteres; se guarda en mayúsculas. No puede repetirse en el conjunto. |
+| `guia` | No | Número de guía de la etiqueta: letras, dígitos y guiones, máximo 40 caracteres; se guarda en mayúsculas. No puede repetirse mientras haya un paquete en portería con esa guía; una guía de un paquete ya entregado, cancelado o histórico puede reutilizarse en otra recepción. |
 | `recibido_por` | Sí | Nombre de quien recibió el paquete en portería; máximo 120 caracteres. |
 | `estado` | No | Vacío o `en_porteria`. Cualquier otro valor rechaza la fila (ver la sección de paquetes ya entregados o devueltos). |
 | `celular` | No | Para un `tercero`: 7 a 15 dígitos; los 10 colombianos reciben el prefijo 57. No se usa para enviar avisos. |
@@ -97,7 +97,9 @@ fecha_hora,destinatario,usuario,nombres,apellidos,torre,apartamento,descripcion,
 Con `destinatario=tercero` se crea un paquete de no registrado (`tercero=True`) con los
 datos disponibles: nombres, apellidos, destino, descripción, guía y celular opcional. El
 paquete queda enlazado provisionalmente a la cuenta que importa hasta que administración
-lo asigne a un residente, igual que un paquete de tercero registrado en portería.
+lo asigne a un residente, igual que un paquete de tercero registrado en portería. La torre
+y el apartamento se guardan tal como vienen en la etiqueta, igual que en el registro
+manual; no se validan contra el padrón de residentes.
 
 ### Paquetes ya entregados o devueltos durante la caída
 
@@ -119,7 +121,7 @@ datos del documento cuando corresponde; la cancelación solo aplica desde `en_po
    muestra una **vista previa** sin crear paquetes: total, filas por crear, duplicadas y
    rechazadas, con el motivo por línea.
 3. Corrige el archivo si hay errores y vuelve a revisarlo. Los duplicados no son errores:
-   indican que esa fila ya se importó o que la guía ya existe en el conjunto.
+   indican que esa fila ya se importó o que ya hay un paquete en portería con esa guía.
 4. Pulsa **Confirmar importación**. Solo se crean las filas válidas; las filas con error o
    duplicadas no se importan y el resultado final muestra creados, duplicados y rechazados
    con el motivo de cada fila.
@@ -150,13 +152,16 @@ Cada fila válida recibe una clave persistida en el paquete:
 - Si no, es un hash determinista de la fecha, el destinatario, el destino, la descripción,
   la guía, quien recibió, el celular y los datos del destinatario.
 
-Antes de crear se comprueban la clave y la guía en el conjunto. Volver a subir el mismo
-archivo no crea paquetes: todas las filas aparecen como duplicadas. Una fila repetida
-dentro del mismo archivo también se marca como duplicada, y una guía que ya existe en el
-conjunto (por ejemplo, un paquete registrado en línea antes de la caída) impide duplicar.
-Una fila que cambió su contenido sin `marca_unica` ni guía se considera un paquete distinto;
-para corregir una fila ya importada, edítala desde el historial o regístrala de nuevo solo
-si de verdad es otro paquete.
+Antes de crear se comprueba la clave y que no haya otro paquete en portería con la misma
+guía. Volver a subir el mismo archivo no crea paquetes: todas las filas aparecen como
+duplicadas. Una fila repetida dentro del mismo archivo también se marca como duplicada, y
+una guía de un paquete que sigue en portería (por ejemplo, un paquete registrado en línea
+antes de la caída) impide duplicar. Una guía de un paquete ya entregado, cancelado o
+histórico puede reutilizarse en otra recepción; si la fila no tiene `marca_unica`, la clave
+de la fila sigue evitando duplicar exactamente la misma recepción. Una fila que cambió su
+contenido sin `marca_unica` ni guía se considera un paquete distinto; para corregir una
+fila ya importada, edítala desde el historial o regístrala de nuevo solo si de verdad es
+otro paquete.
 
 ### Sin notificaciones automáticas
 

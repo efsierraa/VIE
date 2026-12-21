@@ -20,6 +20,9 @@ Reglas de la importación:
   no se inventan estados que exigen evidencia de entrega.
 - Los paquetes importados quedan marcados con `importado_contingencia=True` y
   los recordatorios los excluyen; no se envían avisos al residente.
+- La fecha de recepción se convierte a UTC naive para `Package.created_at`,
+  igual que `utcnow()` en el resto de la app; la vista previa muestra la hora
+  local de Bogotá.
 - Toda importación confirmada se registra en el control de ediciones con el
   usuario, el conteo de filas y una referencia al archivo (nombre y sha256).
 """
@@ -94,6 +97,9 @@ LARGO_NOMBRE_TERCERO = 120
 PLANTILLA_ENCABEZADO = ",".join(COLUMNAS)
 
 ESTADOS_IMPORTABLES = {"", "en porteria"}
+ISO_CON_ZONA_RE = re.compile(
+    r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$"
+)
 
 
 class ErrorFila(ValueError):
@@ -198,7 +204,8 @@ def _parsear_fecha_hora(valor: str) -> datetime:
     """Fecha/hora de recepción → UTC naive.
 
     Formato canónico `AAAA-MM-DD HH:MM` en hora de Bogotá (UTC-5). También se
-    aceptan segundos y marcas ISO 8601 con zona (`-05:00`, `Z`).
+    aceptan segundos y marcas ISO 8601 con zona explícita (`-05:00`, `Z`). Una
+    marca ISO con `T` pero sin zona se rechaza para no asumir una zona distinta.
     """
     texto = _limpiar(valor)
     invalida = i18n.t("error.api.paquetes_csv_fecha_invalida", valor=valor)
@@ -215,7 +222,7 @@ def _parsear_fecha_hora(valor: str) -> datetime:
             momento = datetime.strptime(texto, "%Y-%m-%d %H:%M:%S")
         except ValueError:
             momento = None
-    elif "T" in texto or (" " in texto and re.match(r"^\d{4}-\d{2}-\d{2}", texto)):
+    elif ISO_CON_ZONA_RE.fullmatch(texto):
         try:
             momento = datetime.fromisoformat(texto)
         except ValueError:
@@ -240,9 +247,17 @@ def _clave_ubicacion(cfg: dict, tower: str | None, apartment: str | None) -> tup
 
 def _indice_residentes(
     db: Session, admin: User, cid: int, cfg: dict
-) -> tuple[dict[str, list[User]], dict[tuple[str, str, str, str], list[User]]]:
-    residentes = (
-        db.query(User)
+) -> tuple[dict[str, list[dict]], dict[tuple[str, str, str, str], list[dict]]]:
+    """Índices de residentes activos con solo las columnas necesarias."""
+    filas = (
+        db.query(
+            User.id,
+            User.username,
+            User.nombres,
+            User.apellidos,
+            User.tower,
+            User.apartment,
+        )
         .filter(
             User.conjunto_id == cid,
             User.role == "residente",
@@ -250,18 +265,26 @@ def _indice_residentes(
         )
         .all()
     )
-    por_usuario: dict[str, list[User]] = defaultdict(list)
-    por_nombre_ubicacion: dict[tuple[str, str, str, str], list[User]] = defaultdict(list)
-    for usuario in residentes:
-        por_usuario[(usuario.username or "").strip().lower()].append(usuario)
-        torre, apto = normalizar_ubicacion(admin, usuario.tower, usuario.apartment)
+    por_usuario: dict[str, list[dict]] = defaultdict(list)
+    por_nombre_ubicacion: dict[tuple[str, str, str, str], list[dict]] = defaultdict(list)
+    for fila in filas:
+        residente = {
+            "id": fila[0],
+            "username": fila[1] or "",
+            "nombres": fila[2] or "",
+            "apellidos": fila[3] or "",
+            "tower": fila[4],
+            "apartment": fila[5],
+        }
+        por_usuario[residente["username"].strip().lower()].append(residente)
+        torre, apto = normalizar_ubicacion(admin, residente["tower"], residente["apartment"])
         clave = (
-            _normalizar_texto(usuario.nombres),
-            _normalizar_texto(usuario.apellidos),
+            _normalizar_texto(residente["nombres"]),
+            _normalizar_texto(residente["apellidos"]),
             _clave_ubicacion(cfg, torre, apto)[0],
             _clave_ubicacion(cfg, torre, apto)[1],
         )
-        por_nombre_ubicacion[clave].append(usuario)
+        por_nombre_ubicacion[clave].append(residente)
     return por_usuario, por_nombre_ubicacion
 
 
@@ -269,8 +292,8 @@ def _validar_fila(
     valores: dict[str, str],
     admin: User,
     cfg: dict,
-    por_usuario: dict[str, list[User]],
-    por_nombre_ubicacion: dict[tuple[str, str, str, str], list[User]],
+    por_usuario: dict[str, list[dict]],
+    por_nombre_ubicacion: dict[tuple[str, str, str, str], list[dict]],
 ) -> dict:
     for campo, maximo in MAX_LARGO.items():
         if len(valores[campo]) > maximo:
@@ -349,7 +372,7 @@ def _validar_fila(
                 )
             residente = candidatos[0]
             torre_res, apto_res = normalizar_ubicacion(
-                admin, residente.tower, residente.apartment
+                admin, residente["tower"], residente["apartment"]
             )
             if falta_ubicacion(admin, torre_res, apto_res):
                 raise ErrorFila(
@@ -361,12 +384,15 @@ def _validar_fila(
                 raise ErrorFila(
                     i18n.t(
                         "error.api.paquetes_csv_ubicacion_no_coincide",
-                        usuario=residente.username,
+                        usuario=residente["username"],
                     )
                 )
             tower, apartment = torre_res, apto_res
-            resident_id = residente.id
-            nombre_destinatario = residente.nombre_completo
+            resident_id = residente["id"]
+            nombre_destinatario = (
+                f"{residente['nombres']} {residente['apellidos']}".strip()
+                or residente["username"]
+            )
         else:
             if not nombres or not apellidos:
                 raise ErrorFila(i18n.t("error.api.paquetes_csv_residente_identificacion"))
@@ -390,20 +416,23 @@ def _validar_fila(
                 )
             residente = candidatos[0]
             torre_res, apto_res = normalizar_ubicacion(
-                admin, residente.tower, residente.apartment
+                admin, residente["tower"], residente["apartment"]
             )
             if falta_ubicacion(admin, torre_res, apto_res):
                 raise ErrorFila(
                     mensaje_ubicacion_faltante(admin, contexto="residente_registrado")
                 )
             tower, apartment = torre_res, apto_res
-            resident_id = residente.id
-            nombre_destinatario = residente.nombre_completo
+            resident_id = residente["id"]
+            nombre_destinatario = (
+                f"{residente['nombres']} {residente['apellidos']}".strip()
+                or residente["username"]
+            )
         tercero = False
         tercero_nombres = None
         tercero_apellidos = None
         nombre_tercero = None
-        residente_username = residente.username
+        residente_username = residente["username"]
     else:
         if not nombres or not apellidos:
             raise ErrorFila(i18n.t("error.api.paquetes_csv_tercero_nombre"))
@@ -501,7 +530,14 @@ def _existentes(
         lote = guias_lista[inicio : inicio + 400]
         filas = (
             db.query(Package.numero_guia)
-            .filter(Package.conjunto_id == cid, Package.numero_guia.in_(lote))
+            .filter(
+                Package.conjunto_id == cid,
+                Package.numero_guia.in_(lote),
+                # Solo bloquea una guía que sigue en portería; una guía ya
+                # entregada o cancelada puede reutilizarse legítimamente por
+                # la transportadora en otra recepción.
+                Package.status == "en_porteria",
+            )
             .all()
         )
         existentes_guias.update(fila[0] for fila in filas if fila[0])
@@ -557,6 +593,63 @@ def _referencia_archivo(nombre: str | None, digest: str) -> str:
     base = "".join(c for c in base if c.isprintable() and c not in "\r\n\t").strip()
     base = base[:40] or "recepciones.csv"
     return f"{base} [{digest[:12]}]"[:80]
+
+
+def _insertar_paquete(
+    db: Session,
+    api_mod,
+    cid: int,
+    admin: User,
+    datos: dict,
+) -> tuple[str, str | None]:
+    """Inserta una fila con reintentos de código corto y errores por fila.
+
+    Una colisión con la clave de contingencia se reporta como duplicado (otro
+    administrador pudo importar la misma fila en paralelo). Una colisión de
+    código corto o UUID se reintenta con datos nuevos; si persiste, la fila se
+    marca como error sin tumbar las filas ya creadas en la misma importación.
+    """
+    for _intento in range(3):
+        pkg = Package(
+            conjunto_id=cid,
+            uuid=str(uuid4()),
+            short_code=None,
+            resident_id=datos["resident_id"] or admin.id,
+            description=datos["description"],
+            numero_guia=datos["numero_guia"],
+            status="en_porteria",
+            created_at=datos["created_at"],
+            tercero=datos["tercero"],
+            nombre_tercero=datos["nombre_tercero"],
+            tercero_nombres=datos["tercero_nombres"],
+            tercero_apellidos=datos["tercero_apellidos"],
+            tercero_celular=datos["tercero_celular"],
+            tower=datos["tower"],
+            apartment=datos["apartment"],
+            recibido_por=datos["recibido_por"],
+            importado_contingencia=True,
+            clave_contingencia=datos["clave_contingencia"],
+        )
+        try:
+            with db.begin_nested():
+                pkg.short_code = api_mod._codigo_unico(db, Package)
+                db.add(pkg)
+                db.flush()
+            return "creado", None
+        except IntegrityError:
+            if pkg in db:
+                db.expunge(pkg)
+            existe = (
+                db.query(Package.id)
+                .filter(
+                    Package.conjunto_id == cid,
+                    Package.clave_contingencia == datos["clave_contingencia"],
+                )
+                .first()
+            )
+            if existe is not None:
+                return "duplicado", _motivo_duplicado_clave(datos["clave_contingencia"])
+    return "error", i18n.t("error.api.paquetes_csv_error_guardar")
 
 
 def _procesar(
@@ -647,52 +740,9 @@ def _procesar(
             for fila in filas:
                 if fila["estado"] != "crear":
                     continue
-                datos = fila["datos"]
-                pkg = Package(
-                    conjunto_id=cid,
-                    uuid=str(uuid4()),
-                    short_code=None,
-                    resident_id=datos["resident_id"] or admin.id,
-                    description=datos["description"],
-                    numero_guia=datos["numero_guia"],
-                    status="en_porteria",
-                    created_at=datos["created_at"],
-                    tercero=datos["tercero"],
-                    nombre_tercero=datos["nombre_tercero"],
-                    tercero_nombres=datos["tercero_nombres"],
-                    tercero_apellidos=datos["tercero_apellidos"],
-                    tercero_celular=datos["tercero_celular"],
-                    tower=datos["tower"],
-                    apartment=datos["apartment"],
-                    recibido_por=datos["recibido_por"],
-                    importado_contingencia=True,
-                    clave_contingencia=datos["clave_contingencia"],
-                )
-                try:
-                    with db.begin_nested():
-                        pkg.short_code = api_mod._codigo_unico(db, Package)
-                        db.add(pkg)
-                        db.flush()
-                except IntegrityError:
-                    if pkg in db:
-                        db.expunge(pkg)
-                    existe = (
-                        db.query(Package.id)
-                        .filter(
-                            Package.conjunto_id == cid,
-                            Package.clave_contingencia == datos["clave_contingencia"],
-                        )
-                        .first()
-                    )
-                    if existe is None:
-                        raise
-                    fila["estado"] = "duplicado"
-                    fila["motivo"] = _motivo_duplicado_clave(
-                        datos["clave_contingencia"]
-                    )
-                    continue
-                fila["estado"] = "creado"
-                fila["motivo"] = None
+                estado, motivo = _insertar_paquete(db, api_mod, cid, admin, fila["datos"])
+                fila["estado"] = estado
+                fila["motivo"] = motivo
 
             creados = sum(1 for fila in filas if fila["estado"] == "creado")
             duplicados = sum(1 for fila in filas if fila["estado"] == "duplicado")

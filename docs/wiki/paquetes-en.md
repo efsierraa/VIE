@@ -52,7 +52,7 @@ Import rules:
 
 - Residents are identified by `usuario` or by an exact match of first names, last names, and location; if missing or ambiguous, the row is an error. Third parties are created with `tercero=True` and the available data.
 - Imported packages remain `en_porteria`, appear in history, and are delivered through the normal flow.
-- Uploading the same file again does not duplicate packages: the row is recognized by `marca_unica` or by a hash of its content, and a tracking number already in the community is also recognized as a duplicate.
+- Uploading the same file again does not duplicate packages: the row is recognized by `marca_unica` or by a hash of its content, and a tracking number of a package still at the gate is also recognized as a duplicate; a tracking number from a delivered, cancelled, or historical package may be reused.
 - The CSV only imports receptions (`estado` empty or `en_porteria`). Rows with `entregado`, `devuelto`, or `cancelado` are rejected: delivery or cancellation is completed at the gate through the normal flow.
 - Imported packages **do not send automatic notices or reminders** to the resident.
 - The file allows up to 1 MB and 1000 rows; a larger or empty file is rejected as a whole. The import is recorded in the edit log with user, counts, and file reference.

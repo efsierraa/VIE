@@ -658,17 +658,31 @@ def _agregar_columnas_contingencia_paquetes() -> None:
             )
 
     indice = "uq_packages_conjunto_clave_contingencia"
+    indices = {i.get("name"): i for i in inspect(engine).get_indexes("packages")}
+    indice_actual = indices.get(indice)
+    if indice_actual is not None:
+        if not indice_actual.get("unique") or list(
+            indice_actual.get("column_names") or []
+        ) != ["conjunto_id", "clave_contingencia"]:
+            raise RuntimeError(
+                f"El índice {indice} existe pero no es único sobre "
+                "(conjunto_id, clave_contingencia); corrígelo y vuelve a arrancar."
+            )
+        return
     with engine.begin() as conn:
-        if _hay_indice(conn, indice):
-            return
         duplicados = conn.exec_driver_sql(
             "SELECT conjunto_id, clave_contingencia, COUNT(*) FROM packages "
             "WHERE clave_contingencia IS NOT NULL "
             "GROUP BY conjunto_id, clave_contingencia HAVING COUNT(*) > 1"
         ).all()
     if duplicados:
+        def clave_legible(valor) -> str:
+            texto = _sin_credenciales(str(valor))
+            texto = "".join(c if c.isprintable() else "?" for c in texto)[:60]
+            return texto
+
         detalle = ", ".join(
-            f"{clave} (conjunto {cid})" for cid, clave, _ in duplicados[:5]
+            f"{clave_legible(clave)} (conjunto {cid})" for cid, clave, _ in duplicados[:5]
         )
         raise RuntimeError(
             "Hay paquetes con la misma clave de contingencia dentro de un conjunto y no "
@@ -692,6 +706,18 @@ def _agregar_columnas_contingencia_paquetes() -> None:
                 ) from error
         _vie_log.warning(
             "contingencia_paquetes_indice_ya_existente error=%s", error
+        )
+    indices = {i.get("name"): i for i in inspect(engine).get_indexes("packages")}
+    indice_actual = indices.get(indice)
+    if (
+        indice_actual is None
+        or not indice_actual.get("unique")
+        or list(indice_actual.get("column_names") or [])
+        != ["conjunto_id", "clave_contingencia"]
+    ):
+        raise RuntimeError(
+            f"No se pudo verificar el índice único {indice} sobre "
+            "(conjunto_id, clave_contingencia); revisa la base y vuelve a arrancar."
         )
 
 

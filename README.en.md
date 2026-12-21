@@ -474,7 +474,8 @@ Spanish version in
   `en_porteria`, appear in history, and are delivered like any other package.
 - **Idempotency:** uploading the same file again does not duplicate packages. Each row is
   recognized by `marca_unica` or by a deterministic hash of its content, and a tracking
-  number already in the community also prevents duplication.
+  number of a package still at the gate also prevents duplication; a tracking number from
+  a delivered, cancelled, or historical package may be reused.
 - **No notices:** packages imported from a contingency do not trigger immediate notices or
   automatic reminders to the resident.
 - **Audit:** each confirmed import is recorded in the edit log with the user, date, how

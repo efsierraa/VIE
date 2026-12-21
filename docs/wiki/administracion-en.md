@@ -50,7 +50,7 @@ If the app was unavailable, the gate records packages on a CSV template and admi
 3. Imported packages remain `en_porteria`, appear in history, and are delivered through the normal flow. They do not send automatic notices or reminders.
 4. The import is recorded in the **Edit log** with your user, date, created/duplicate/rejected counts, and the file name and hash; it does not store row content.
 
-Limits: 1 MB, 1000 rows, UTF-8 comma-separated. Uploading the same file again does not duplicate packages (unique mark, row hash, or an existing tracking number). Rows with `entregado`, `devuelto`, or `cancelado` status are rejected: delivery or cancellation is completed at the gate through the normal flow. Full guide in [`docs/contingencia-paquetes-csv-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-en.md).
+Limits: 1 MB, 1000 rows, UTF-8 comma-separated. Uploading the same file again does not duplicate packages (unique mark, row hash, or a tracking number of a package still at the gate; a tracking number from a delivered or historical package may be reused). Rows with `entregado`, `devuelto`, or `cancelado` status are rejected: delivery or cancellation is completed at the gate through the normal flow. Full guide in [`docs/contingencia-paquetes-csv-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-en.md).
 
 ## History and supervision
 

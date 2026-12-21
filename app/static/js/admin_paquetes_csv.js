@@ -285,8 +285,11 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
         btnConfirm.hidden = true;
         btnConfirm.disabled = true;
       } else {
+        // La vista previa sigue vigente: un fallo transitorio permite
+        // reintentar la importación sin volver a revisar el archivo.
         btnConfirm.hidden = false;
-        btnConfirm.disabled = !confirmarHabilitado;
+        if (confirmarHabilitado) btnConfirm.disabled = false;
+        else btnConfirm.disabled = true;
       }
     }
   });

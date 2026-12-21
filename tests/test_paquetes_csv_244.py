@@ -602,6 +602,108 @@ def test_fecha_limite_local_no_se_rechaza_por_el_cambio_a_utc(client):
         assert p2.created_at == datetime(2101, 1, 1, 4, 30)
 
 
+def test_fecha_iso_con_zona_y_sin_zona(client):
+    login(client, "admin1")
+    contenido = _csv(
+        [
+            _fila(
+                fecha="2026-01-15T10:30", descripcion="CSV244 iso sin zona",
+                marca_unica="ISO-1",
+            ),
+            _fila(
+                fecha="2026-01-15T10:30-05:00", descripcion="CSV244 iso con zona",
+                marca_unica="ISO-2",
+            ),
+        ]
+    )
+    r = _importar(client, contenido, "paquetes244_iso.csv")
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["creados"] == 1 and j["rechazados"] == 1
+    assert "Fecha y hora inválida" in j["filas"][0]["motivo"]
+    with SessionLocal() as db:
+        p = db.query(Package).filter(Package.description == "CSV244 iso con zona").one()
+        assert p.created_at == datetime(2026, 1, 15, 15, 30)
+        assert db.query(Package).filter(Package.description == "CSV244 iso sin zona").count() == 0
+
+
+def test_guia_de_paquete_entregado_se_puede_reutilizar(client):
+    with SessionLocal() as db:
+        existente = Package(
+            conjunto_id=conjunto_test_id(),
+            uuid=str(uuid4()),
+            short_code=_codigo_unico(db, Package),
+            resident_id=_residente_id("residente1"),
+            description="CSV244 entregado existente",
+            numero_guia="GUID-VIEJA",
+            status="entregado",
+            tower="1",
+            apartment="101",
+            recibido_por="CSV244 Guarda",
+        )
+        db.add(existente)
+        db.commit()
+    login(client, "admin1")
+    r = _importar(
+        client,
+        _csv(
+            [
+                _fila(
+                    descripcion="CSV244 guia reutilizada", guia="GUID-VIEJA",
+                    marca_unica="REUSE-1",
+                )
+            ]
+        ),
+        "paquetes244_reuse.csv",
+    )
+    assert r.status_code == 200 and r.json()["creados"] == 1, r.text
+    with SessionLocal() as db:
+        assert db.query(Package).filter(Package.numero_guia == "GUID-VIEJA").count() == 2
+
+
+def test_colision_de_codigo_corto_no_aborta_la_importacion(client, monkeypatch):
+    from app.routers import api as api_mod
+
+    with SessionLocal() as db:
+        existente = Package(
+            conjunto_id=conjunto_test_id(),
+            uuid=str(uuid4()),
+            short_code="CSV244",
+            resident_id=_residente_id("residente1"),
+            description="CSV244 codigo corto ocupado",
+            status="en_porteria",
+            tower="1",
+            apartment="101",
+            recibido_por="CSV244 Guarda",
+        )
+        db.add(existente)
+        db.commit()
+    monkeypatch.setattr(api_mod, "_codigo_unico", lambda db, modelo: "CSV244")
+    login(client, "admin1")
+    r = _importar(
+        client,
+        _csv(
+            [
+                _fila(descripcion="CSV244 colision 1", marca_unica="COL-1"),
+                _fila(descripcion="CSV244 colision 2", marca_unica="COL-2"),
+            ]
+        ),
+        "paquetes244_colision.csv",
+    )
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["creados"] == 0 and j["rechazados"] == 2
+    assert all("conflicto de datos" in fila["motivo"] for fila in j["filas"])
+    with SessionLocal() as db:
+        assert db.query(Package).filter(Package.description.like("CSV244 colision%")).count() == 0
+        log = (
+            db.query(EditLog)
+            .filter(EditLog.entity_type == "csv", EditLog.entity_uuid.like("paquetes244_colision%"))
+            .one()
+        )
+        assert "filas rechazadas: 2" in log.cambios
+
+
 def test_estado_entregado_devuelto_o_cancelado_se_rechaza(client):
     login(client, "admin1")
     contenido = _csv(

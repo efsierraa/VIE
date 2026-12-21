@@ -50,7 +50,7 @@ Si la app no estaba disponible, la portería registra los paquetes en una planti
 3. Los paquetes importados quedan en `en_porteria`, aparecen en el historial y se entregan con el flujo normal. No envían avisos ni recordatorios automáticos.
 4. La importación queda en el **Control de ediciones** con tu usuario, la fecha, los conteos de creadas, duplicadas y rechazadas, y el nombre y hash del archivo; no guarda el contenido de las filas.
 
-Límites: 1 MB, 1000 filas, UTF-8 separado por comas. Volver a subir el mismo archivo no duplica paquetes (marca única, hash de fila o guía ya registrada). Las filas con estado `entregado`, `devuelto` o `cancelado` se rechazan: la entrega o cancelación se completa en portería con el flujo normal. Guía completa en [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md).
+Límites: 1 MB, 1000 filas, UTF-8 separado por comas. Volver a subir el mismo archivo no duplica paquetes (marca única, hash de fila o guía de un paquete que sigue en portería; una guía de un paquete entregado o histórico puede reutilizarse). Las filas con estado `entregado`, `devuelto` o `cancelado` se rechazan: la entrega o cancelación se completa en portería con el flujo normal. Guía completa en [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md).
 
 ## Historial y supervisión
 
