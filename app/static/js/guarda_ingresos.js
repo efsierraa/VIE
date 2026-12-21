@@ -361,9 +361,9 @@ if (editCard && editForm) {
         : editForm.querySelector("[data-id-numero], input[name=id_number], #edit-v-id");
       if (!idInput) {
         alert(window.tSeguro("js.comun.error_leer_id"));
-      } else {
-        idInput.value = btn.dataset.idnum || "";
+        return;
       }
+      idInput.value = btn.dataset.idnum || "";
       if (typeof window.aplicarTipoEdicion === "function") {
         window.aplicarTipoEdicion(editForm, tipoOriginal);
       } else {
