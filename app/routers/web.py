@@ -259,7 +259,9 @@ NAVEGACION = {
         ("soporte", "/admin/soporte", "nav.soporte"),
     ],
 }
-# Clave accesible del contador por sección; una sección sin entrada no muestra contador.
+# Clave accesible del contador por sección. Toda sección cuya `contadores` entre
+# en `nav_de` debe declarar aquí su clave i18n; sin entrada el contador no se
+# añade a la navegación para no mostrar un aria-label incorrecto.
 NAV_CONTADOR_ARIA = {"disputas": "nav.disputas_abiertas"}
 
 
@@ -656,21 +658,21 @@ def paginar_lista(items: list, pagina: int, por: int):
     return items[inicio : inicio + por], pagina > 1, len(items) > inicio + por
 
 
-def _usuarios_por_ids(db, ids, conjunto_id: int) -> dict:
+def _usuarios_por_ids(
+    db, ids, conjunto_id: int, *, solo_residentes: bool = True
+) -> dict:
     """Carga usuarios por id en lotes para no superar el límite de parámetros."""
     lista = list(ids)
     resultado = {}
     for inicio in range(0, len(lista), 500):
         lote = lista[inicio : inicio + 500]
-        for usuario in (
-            db.query(User)
-            .filter(
-                User.id.in_(lote),
-                User.conjunto_id == conjunto_id,
-                User.role == "residente",
-            )
-            .all()
-        ):
+        consulta = db.query(User).filter(
+            User.id.in_(lote),
+            User.conjunto_id == conjunto_id,
+        )
+        if solo_residentes:
+            consulta = consulta.filter(User.role == "residente")
+        for usuario in consulta.all():
             resultado[usuario.id] = usuario
     return resultado
 
@@ -838,7 +840,8 @@ def _fecha_naive(valor):
 
 def _es_disputa_resuelta_reciente(p: Package, corte_resueltas) -> bool:
     """Mismo criterio de resuelta reciente que la condición SQL de la ruta."""
-    return p.resuelta_at is not None and p.resuelta_at >= corte_resueltas
+    fecha = _fecha_naive(p.resuelta_at)
+    return fecha is not None and fecha >= corte_resueltas
 
 
 def _disputas_candidatos(
@@ -896,12 +899,15 @@ def _disputas_candidatos(
     )
     if q:
         residentes = _usuarios_por_ids(
-            db, {p.resident_id for p in candidatos}, user.conjunto_id
+            db,
+            {p.resident_id for p in candidatos},
+            user.conjunto_id,
+            solo_residentes=False,
         )
         tokens = q.split()[:10]
 
         def _coincide(p: Package) -> bool:
-            residente = residentes.get(p.resident_id)
+            residente = residentes.get(p.resident_id) if not p.tercero else None
             valores = [
                 p.short_code,
                 p.nombre_tercero,
@@ -2220,9 +2226,7 @@ def admin_disputas_page(
         )
         if activo
     )
-    tiene_filtros = bool(
-        f_q or (cfg["usa_torre"] and f_torre) or f_apto or f_desde or f_hasta
-    )
+    tiene_filtros = filtros_avanzados > 0
     caso_limpio = (caso or "").strip()
     caso_inicial = ""
     if caso_limpio:

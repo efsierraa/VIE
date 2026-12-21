@@ -84,7 +84,7 @@
 </form>
 
 <div class="resumen-lista">
-  <strong id="disputas-total" data-total="{{ disputas_total }}" role="status" aria-live="polite">{{ t('disputas.resultados_resueltas_uno') if f_estado == "resuelta" and disputas_total == 1 else t('disputas.resultados_resueltas_otros', n=disputas_total) if f_estado == "resuelta" else t('disputas.resultados_uno') if disputas_total == 1 else t('disputas.resultados_otros', n=disputas_total) }}</strong>
+  <strong id="disputas-total" data-total="{{ disputas_total }}" role="status" aria-live="polite">{% if f_estado == "resuelta" %}{% if disputas_total == 1 %}{{ t('disputas.resultados_resueltas_uno') }}{% else %}{{ t('disputas.resultados_resueltas_otros', n=disputas_total) }}{% endif %}{% else %}{% if disputas_total == 1 %}{{ t('disputas.resultados_uno') }}{% else %}{{ t('disputas.resultados_otros', n=disputas_total) }}{% endif %}{% endif %}</strong>
   <p class="hint">
     {% if f_estado == "resuelta" %}
       {% if f_orden == "reciente" %}{{ t('disputas.orden_por_resolucion') }}{% else %}{{ t('disputas.orden_por_antiguedad') }}{% endif %}
@@ -224,7 +224,7 @@
 </p>
 {% endif %}
 
-<dialog id="drawer-disputa" class="drawer-disputa" aria-labelledby="drawer-titulo" aria-describedby="drawer-resumen">
+<dialog id="drawer-disputa" class="drawer-disputa" aria-labelledby="drawer-titulo" aria-describedby="drawer-resumen" data-url-detalle="/api/admin/disputas/{uuid}" data-url-resolver="/api/packages/{uuid}/resolver" data-url-foto="/api/packages/{uuid}/foto" data-url-documento-foto="/api/packages/{uuid}/documento-foto" data-url-historial="/admin/historial?tipo=paquetes&estado=disputa">
   <div class="drawer-disputa-cabecera">
     <div class="drawer-disputa-cabecera-texto">
       <p class="drawer-disputa-kicker">{{ t('disputas.caso_kicker') }}</p>

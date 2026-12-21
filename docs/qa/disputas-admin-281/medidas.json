@@ -1,4 +1,17 @@
 {
+  "metadata": {
+    "fecha": "2026-12-21T23:01:11.955Z",
+    "rama": "efsierraa/disputas-admin-281",
+    "commit": "7f71564b",
+    "pagina": "GET /admin y /admin/disputas",
+    "servidor": "uvicorn local con SQLite aislada ignored/qa-281/vie.db",
+    "navegador": "Chrome/159.0.8154.113",
+    "protocolo": "Chrome DevTools Protocol (headless)",
+    "anchos": [
+      1280,
+      390
+    ]
+  },
   "medidas": [
     {
       "etiqueta": "admin-1280.png",
@@ -168,7 +181,7 @@
       "focoInicial": "drawer-titulo",
       "confirmarVisible": true,
       "cotejo": [
-        "Cotejo del 20/12 17:54: NO coincide · código PDF417 · María Gómez"
+        "Cotejo del 20/12 18:00: NO coincide · código PDF417 · María Gómez"
       ],
       "tieneDocumento": true,
       "tieneFotoPaquete": true,
@@ -211,7 +224,7 @@
       "focoInicial": "drawer-titulo",
       "confirmarVisible": true,
       "cotejo": [
-        "Cotejo del 20/12 17:54: NO coincide · código PDF417 · María Gómez"
+        "Cotejo del 20/12 18:00: NO coincide · código PDF417 · María Gómez"
       ],
       "tieneDocumento": true,
       "tieneFotoPaquete": true,
@@ -251,7 +264,7 @@
       "etiqueta": "escape-cierra-drawer",
       "focoAntes": "drawer-titulo",
       "abierto": false,
-      "focoCaso": "54d390de-ecbb-46b2-b9ed-c570dbee6b6d",
+      "focoCaso": "eca39e90-5dfc-4202-a229-a669b83eee5f",
       "focoElemento": "BUTTON[data-abrir-caso]"
     },
     {
@@ -279,7 +292,7 @@
         "residente": "1",
         "resueltas": "6",
         "anuncio": "Disputa resuelta: el paquete quedó confirmado.",
-        "focoCaso": "ab73bc16-035e-4b62-a2ff-cb53d459326a",
+        "focoCaso": "54ce2a4f-bd01-4785-a7bc-05c0095ab846",
         "focoElemento": "BUTTON[data-abrir-caso]"
       }
     },

@@ -4,7 +4,7 @@ import base64
 import io
 import shutil
 import subprocess
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -295,6 +295,8 @@ def test_centro_filtros_estados_y_orden(client, esc):
     assert "Disputa abierta" in page
     assert 'data-lado="porteria"' in page and 'data-lado="residente"' in page
     assert 'data-abrir-caso="' + p_ambas["uuid"] + '"' in page
+    # la lista sin filtros PII conserva la evidencia de foto ya cargada
+    assert "Foto del paquete" in page
 
     # orden reciente invierte la lista
     page_reciente = client.get("/admin/disputas?orden=reciente").text
@@ -383,6 +385,20 @@ def test_centro_filtros_estados_y_orden(client, esc):
         "/admin/disputas", params={"caso": "00000000-0000-0000-0000-000000000000"}
     ).text
     assert "data-caso-inicial=" not in page_ajeno
+
+
+def test_es_disputa_resuelta_reciente_normaliza_fecha_aware():
+    from app.routers import web as web_mod
+
+    paquete = Package(
+        resuelta_at=datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    )
+    assert web_mod._es_disputa_resuelta_reciente(
+        paquete, datetime(2026, 12, 20, 12, 0)
+    )
+    assert not web_mod._es_disputa_resuelta_reciente(
+        paquete, datetime(2026, 12, 22, 12, 0)
+    )
 
 
 def test_urgencia_respeta_bordes_de_media_y_documenta_la_barra():

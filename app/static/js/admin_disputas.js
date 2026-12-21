@@ -36,6 +36,17 @@
   if (!cuerpo || !esqueleto || !contenido || !pie) return;
 
   const NS_SVG = "http://www.w3.org/2000/svg";
+  const URLS = {
+    detalle: drawer.dataset.urlDetalle || "",
+    resolver: drawer.dataset.urlResolver || "",
+    foto: drawer.dataset.urlFoto || "",
+    documentoFoto: drawer.dataset.urlDocumentoFoto || "",
+    historial: drawer.dataset.urlHistorial || "",
+  };
+
+  function urlConUuid(plantilla, uuid) {
+    return String(plantilla || "").replace("{uuid}", encodeURIComponent(uuid));
+  }
   const ICONOS = {
     check: [{tag: "path", attrs: {d: "M20 6 9 17l-5-5"}}],
     circulo: [{tag: "circle", attrs: {cx: "12", cy: "12", r: "9"}}],
@@ -81,6 +92,9 @@
   function texto(clave, parametros) {
     if (typeof window.tSeguro === "function") return window.tSeguro(clave, parametros);
     if (typeof window.t === "function") return window.t(clave, parametros);
+    if (typeof console !== "undefined" && console.warn) {
+      console.warn("i18n_sin_catalogo", clave);
+    }
     return clave;
   }
 
@@ -111,12 +125,27 @@
     return j && typeof j.detail === "string" ? j.detail.trim() : "";
   }
 
+  const ESTADOS_CASO = {
+    resuelta: "disputas.estado_resuelta",
+    faltan_ambas: "disputas.estado_faltan_ambas",
+    falta_porteria: "disputas.estado_falta_porteria",
+    falta_residente: "disputas.estado_falta_residente",
+    falta_cierre: "disputas.estado_falta_cierre",
+  };
+
   function estadoCasoDe(caso) {
     if (caso.resuelta_at) return "resuelta";
     if (!caso.resuelta_porteria && !caso.resuelta_residente) return "faltan_ambas";
     if (!caso.resuelta_porteria) return "falta_porteria";
     if (!caso.resuelta_residente) return "falta_residente";
     return "falta_cierre";
+  }
+
+  function estadoVisibleDe(caso) {
+    if (caso && typeof caso.estado_caso === "string" && ESTADOS_CASO[caso.estado_caso]) {
+      return caso.estado_caso;
+    }
+    return estadoCasoDe(caso || {});
   }
 
   const CHIP_METODO_ENTREGA = {
@@ -156,19 +185,14 @@
   function actualizarCabecera(caso) {
     if (tituloRef) tituloRef.textContent = referenciaDe(caso);
     if (tituloDestino) tituloDestino.textContent = caso.destino || "—";
-    const estado = estadoCasoDe(caso);
+    const estado = estadoVisibleDe(caso);
     let etiqueta;
     if (estado === "resuelta") {
       if (chipDrawer) chipDrawer.className = "chip status-confirmado";
       etiqueta = texto("disputas.resuelta_el", {fecha: caso.resuelta_at_label || "—"});
     } else {
       if (chipDrawer) chipDrawer.className = "chip status-disputa";
-      const claveEstado = {
-        faltan_ambas: "disputas.estado_faltan_ambas",
-        falta_porteria: "disputas.estado_falta_porteria",
-        falta_residente: "disputas.estado_falta_residente",
-        falta_cierre: "disputas.estado_falta_cierre",
-      }[estado] || "disputas.estado_faltan_ambas";
+      const claveEstado = ESTADOS_CASO[estado] || ESTADOS_CASO.faltan_ambas;
       etiqueta = texto("disputas.estado_abierta") + " · " + texto(claveEstado);
     }
     if (chipDrawer) chipDrawer.textContent = etiqueta;
@@ -178,7 +202,7 @@
   function actualizarEnlaceHistorial(caso) {
     if (!enlaceHistorial) return;
     const busqueda = caso.short_code || caso.numero_guia || "";
-    enlaceHistorial.href = "/admin/historial?tipo=paquetes&estado=disputa"
+    enlaceHistorial.href = URLS.historial
       + (busqueda ? "&q=" + encodeURIComponent(busqueda) : "");
   }
 
@@ -332,7 +356,7 @@
     const referencia = referenciaDe(caso);
     if (caso.foto_documento) {
       const enlace = crear("a", "small", texto("chip.ver_foto_documento"));
-      enlace.href = "/api/packages/" + encodeURIComponent(caso.uuid) + "/documento-foto";
+      enlace.href = urlConUuid(URLS.documentoFoto, caso.uuid);
       enlace.dataset.ampliarImagen = "";
       enlace.dataset.imagenAlt = texto("chip.foto_documento_alt", {referencia});
       acciones.appendChild(enlace);
@@ -371,7 +395,7 @@
       cuerpoFoto.appendChild(crear("p", "hint", texto("disputas.foto_retencion")));
       const acciones = crear("div", "evidencia-acciones");
       const enlace = crear("a", "small", texto("disputas.ver_foto"));
-      enlace.href = "/api/packages/" + encodeURIComponent(caso.uuid) + "/foto";
+      enlace.href = urlConUuid(URLS.foto, caso.uuid);
       enlace.dataset.ampliarImagen = "";
       enlace.dataset.imagenAlt = texto("paquetes.foto_paquete_alt", {
         referencia: referenciaDe(caso),
@@ -446,7 +470,7 @@
       confirmarPorteria.removeAttribute("aria-busy");
       confirmarPorteria.removeAttribute("aria-label");
     }
-    const estado = estadoCasoDe(caso);
+    const estado = estadoVisibleDe(caso);
     if (caso.status === "disputa" && !caso.resuelta_porteria) {
       if (confirmarPorteria) {
         confirmarPorteria.hidden = false;
@@ -501,6 +525,7 @@
   let devolverFocoAlCerrar = true;
   let focoRespaldo = null;
   const cache = new Map();
+  let abiertasGlobal = null;
 
   const seccionListaInicial = document.getElementById("disputas-lista");
   const casoInicialEl = document.getElementById("disputas-caso-inicial");
@@ -574,18 +599,26 @@
     if (!Object.prototype.hasOwnProperty.call(deltas, "abierta")) return;
     const enlaceMenu = document.querySelector('.menu-panel a[href="/admin/disputas"]');
     if (!enlaceMenu) return;
-    const insignia = enlaceMenu.querySelector(".menu-contador");
-    if (!insignia) return;
-    const actual = parseInt(insignia.textContent, 10) || 0;
-    const nuevo = Math.max(actual + deltas.abierta, 0);
-    if (nuevo > 0) {
-      insignia.textContent = String(nuevo);
+    if (abiertasGlobal === null) {
+      const actual = enlaceMenu.querySelector(".menu-contador");
+      abiertasGlobal = actual ? parseInt(actual.textContent, 10) || 0 : 0;
+    }
+    abiertasGlobal = Math.max(abiertasGlobal + deltas.abierta, 0);
+    let insignia = enlaceMenu.querySelector(".menu-contador");
+    if (abiertasGlobal > 0) {
+      if (!insignia) {
+        insignia = document.createElement("span");
+        insignia.className = "menu-contador";
+        insignia.setAttribute("aria-hidden", "true");
+        enlaceMenu.appendChild(insignia);
+      }
+      insignia.textContent = String(abiertasGlobal);
       enlaceMenu.setAttribute(
         "aria-label",
-        texto("nav.disputas") + ": " + texto("nav.disputas_abiertas", {n: nuevo})
+        texto("nav.disputas") + ": " + texto("nav.disputas_abiertas", {n: abiertasGlobal})
       );
     } else {
-      insignia.remove();
+      if (insignia) insignia.remove();
       enlaceMenu.removeAttribute("aria-label");
     }
   }
@@ -681,7 +714,7 @@
     let datos;
     try {
       respuesta = await fetch(
-        "/api/admin/disputas/" + encodeURIComponent(uuid),
+        urlConUuid(URLS.detalle, uuid),
         {
           credentials: "same-origin",
           headers: {Accept: "application/json"},
@@ -692,17 +725,23 @@
     } catch (error) {
       if (error && error.name === "AbortError") return;
       if (token !== tokenDetalle || uuid !== uuidActual) return;
-      if (!mostrarCarga) return;
-      mostrarErrorCarga(texto("disputas.error_caso") + " " + texto("js.disputas.error_red"));
+      const mensajeRed = texto("disputas.error_caso") + " " + texto("js.disputas.error_red");
+      if (!mostrarCarga) {
+        mostrarErrorAccion(mensajeRed);
+        return;
+      }
+      mostrarErrorCarga(mensajeRed);
       return;
     }
     if (token !== tokenDetalle || uuid !== uuidActual) return;
     if (!respuesta.ok || !datos || !datos.ok || !datos.caso) {
-      if (!mostrarCarga) return;
       const detalle = detalleDeError(datos);
-      mostrarErrorCarga(
-        texto("disputas.error_caso") + (detalle ? " " + detalle : "")
-      );
+      const mensajeError = texto("disputas.error_caso") + (detalle ? " " + detalle : "");
+      if (!mostrarCarga) {
+        mostrarErrorAccion(mensajeError);
+        return;
+      }
+      mostrarErrorCarga(mensajeError);
       return;
     }
     cache.set(uuid, datos.caso);
@@ -952,13 +991,13 @@
     const paquete = datos.package || {};
     const previo = casoActual || cache.get(uuid) || {};
     const actualizado = Object.assign({}, previo, {
-      resuelta_porteria: true,
-      resuelta_residente: datos.resuelta ? true : Boolean(previo.resuelta_residente),
-      status: datos.resuelta ? "confirmado" : (paquete.status || previo.status || "disputa"),
-      resuelta_at: paquete.resuelta_at || previo.resuelta_at || null,
+      resuelta_porteria: Boolean(paquete.resuelta_porteria),
+      resuelta_residente: Boolean(paquete.resuelta_residente),
+      status: paquete.status || previo.status || "disputa",
+      resuelta_at: paquete.resuelta_at || null,
       resuelta_at_label: previo.resuelta_at_label || "",
+      metodo_entrega: paquete.metodo_entrega || previo.metodo_entrega || null,
     });
-    if (paquete.metodo_entrega) actualizado.metodo_entrega = paquete.metodo_entrega;
     actualizado.estado_caso = estadoCasoDe(actualizado);
     cache.delete(uuid);
     casoActual = actualizado;
@@ -1014,7 +1053,7 @@
     let datos = {};
     try {
       respuesta = await fetch(
-        "/api/packages/" + encodeURIComponent(uuid) + "/resolver",
+        urlConUuid(URLS.resolver, uuid),
         {
           method: "POST",
           credentials: "same-origin",

@@ -57,7 +57,7 @@
   </button>
   <nav class="menu-panel" id="menu-panel" aria-label="{{ t('base.secciones') }}">
     {% for tab in tabs|default([], true) %}
-    <a href="{{ tab.url }}" class="{{ 'activa' if tab.activa else '' }}"{% if tab.activa %} aria-current="page"{% endif %}{% if tab.contador %} aria-label="{{ tab.nombre|e }}: {{ tab.contador_aria|e }}"{% endif %}>{{ tab.nombre }}{% if tab.contador %}<span class="menu-contador" aria-hidden="true">{{ tab.contador|e }}</span>{% endif %}</a>
+    <a href="{{ tab.url }}" class="{{ 'activa' if tab.activa else '' }}"{% if tab.activa %} aria-current="page"{% endif %}{% if tab.contador and tab.contador_aria %} aria-label="{{ tab.nombre|e }}: {{ tab.contador_aria|e }}"{% endif %}>{{ tab.nombre }}{% if tab.contador %}<span class="menu-contador" aria-hidden="true">{{ tab.contador|e }}</span>{% endif %}</a>
     {% endfor %}
     {% block menu_extra %}{% endblock %}
     <button type="button" class="menu-accion" aria-haspopup="dialog" aria-controls="dialogo-asistente">{{ t('asistente.menu_boton') }}</button>
