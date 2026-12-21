@@ -1,0 +1,870 @@
+{
+  "metadata": {
+    "fecha": "2026-12-21T18:59:14.220Z",
+    "rama": "efsierraa/canada-277",
+    "commit": "f1d78267f7a8acf3ca12839d551009f29a66daf6",
+    "pagina": "GET /plataforma (superadministrador qa_jefe, código plataforma)",
+    "servidor": "uvicorn local con SQLite aislada ignored/qa-277/qa.db; VIE_ENFORCE_ADMIN_2FA=0, VIE_COOKIE_SECURE=0, VIE_RATE_LIMIT=0",
+    "navegador": "Chrome/159.0.8154.113",
+    "protocolo": "Chrome DevTools Protocol (headless)",
+    "anchos": [
+      390,
+      610,
+      1100
+    ],
+    "idiomas": [
+      "es",
+      "en",
+      "pt",
+      "fr"
+    ]
+  },
+  "resultados": [
+    {
+      "idioma": "es",
+      "ancho": 390,
+      "alto": 844,
+      "movil": true,
+      "url": "/plataforma",
+      "title": "Plataforma — VIE",
+      "lang": "es",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "docClientWidth": 390,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "horizontalOverflow": false,
+      "options": [
+        {
+          "value": "CO",
+          "label": "Colombia (+57)"
+        },
+        {
+          "value": "MX",
+          "label": "México (+52)"
+        },
+        {
+          "value": "US",
+          "label": "Estados Unidos (+1)"
+        },
+        {
+          "value": "CA",
+          "label": "Canadá (+1)"
+        },
+        {
+          "value": "BR",
+          "label": "Brasil (+55)"
+        }
+      ],
+      "optionCount": 5,
+      "selectedValue": "CA",
+      "selectedLabel": "Canadá (+1)",
+      "selectRect": {
+        "x": 33,
+        "y": 345.69,
+        "width": 324,
+        "height": 44,
+        "fontSize": "16px"
+      },
+      "formRect": {
+        "x": 33,
+        "y": 109.69,
+        "width": 324,
+        "height": 332
+      },
+      "overflowingElements": [],
+      "antes_seleccionar_ca": {
+        "selectedValue": "CO",
+        "selectedLabel": "Colombia (+57)",
+        "horizontalOverflow": false,
+        "docScrollWidth": 390
+      },
+      "opciones_esperadas": [
+        "Colombia (+57)",
+        "México (+52)",
+        "Estados Unidos (+1)",
+        "Canadá (+1)",
+        "Brasil (+55)"
+      ],
+      "opciones_coinciden": true,
+      "captura": "plataforma-es-390.png"
+    },
+    {
+      "idioma": "es",
+      "ancho": 610,
+      "alto": 844,
+      "movil": true,
+      "url": "/plataforma",
+      "title": "Plataforma — VIE",
+      "lang": "es",
+      "viewport": {
+        "width": 610,
+        "height": 844
+      },
+      "docClientWidth": 610,
+      "docScrollWidth": 610,
+      "bodyScrollWidth": 610,
+      "horizontalOverflow": false,
+      "options": [
+        {
+          "value": "CO",
+          "label": "Colombia (+57)"
+        },
+        {
+          "value": "MX",
+          "label": "México (+52)"
+        },
+        {
+          "value": "US",
+          "label": "Estados Unidos (+1)"
+        },
+        {
+          "value": "CA",
+          "label": "Canadá (+1)"
+        },
+        {
+          "value": "BR",
+          "label": "Brasil (+55)"
+        }
+      ],
+      "optionCount": 5,
+      "selectedValue": "CA",
+      "selectedLabel": "Canadá (+1)",
+      "selectRect": {
+        "x": 33,
+        "y": 201.7,
+        "width": 395.86,
+        "height": 44,
+        "fontSize": "16px"
+      },
+      "formRect": {
+        "x": 33,
+        "y": 109.7,
+        "width": 544,
+        "height": 136
+      },
+      "overflowingElements": [],
+      "antes_seleccionar_ca": {
+        "selectedValue": "CO",
+        "selectedLabel": "Colombia (+57)",
+        "horizontalOverflow": false,
+        "docScrollWidth": 610
+      },
+      "opciones_esperadas": [
+        "Colombia (+57)",
+        "México (+52)",
+        "Estados Unidos (+1)",
+        "Canadá (+1)",
+        "Brasil (+55)"
+      ],
+      "opciones_coinciden": true,
+      "captura": "plataforma-es-610.png"
+    },
+    {
+      "idioma": "es",
+      "ancho": 1100,
+      "alto": 900,
+      "movil": false,
+      "url": "/plataforma",
+      "title": "Plataforma — VIE",
+      "lang": "es",
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "docClientWidth": 1085,
+      "docScrollWidth": 1085,
+      "bodyScrollWidth": 1085,
+      "horizontalOverflow": false,
+      "options": [
+        {
+          "value": "CO",
+          "label": "Colombia (+57)"
+        },
+        {
+          "value": "MX",
+          "label": "México (+52)"
+        },
+        {
+          "value": "US",
+          "label": "Estados Unidos (+1)"
+        },
+        {
+          "value": "CA",
+          "label": "Canadá (+1)"
+        },
+        {
+          "value": "BR",
+          "label": "Brasil (+55)"
+        }
+      ],
+      "optionCount": 5,
+      "selectedValue": "CA",
+      "selectedLabel": "Canadá (+1)",
+      "selectRect": {
+        "x": 722,
+        "y": 140.3,
+        "width": 167.5,
+        "height": 38.59,
+        "fontSize": "16px"
+      },
+      "formRect": {
+        "x": 195.5,
+        "y": 120.3,
+        "width": 694,
+        "height": 103.78
+      },
+      "overflowingElements": [],
+      "antes_seleccionar_ca": {
+        "selectedValue": "CO",
+        "selectedLabel": "Colombia (+57)",
+        "horizontalOverflow": false,
+        "docScrollWidth": 1085
+      },
+      "opciones_esperadas": [
+        "Colombia (+57)",
+        "México (+52)",
+        "Estados Unidos (+1)",
+        "Canadá (+1)",
+        "Brasil (+55)"
+      ],
+      "opciones_coinciden": true,
+      "captura": "plataforma-es-1100.png"
+    },
+    {
+      "idioma": "en",
+      "ancho": 390,
+      "alto": 844,
+      "movil": true,
+      "url": "/plataforma",
+      "title": "Platform — VIE",
+      "lang": "en-US",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "docClientWidth": 390,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "horizontalOverflow": false,
+      "options": [
+        {
+          "value": "CO",
+          "label": "Colombia (+57)"
+        },
+        {
+          "value": "MX",
+          "label": "Mexico (+52)"
+        },
+        {
+          "value": "US",
+          "label": "United States (+1)"
+        },
+        {
+          "value": "CA",
+          "label": "Canada (+1)"
+        },
+        {
+          "value": "BR",
+          "label": "Brazil (+55)"
+        }
+      ],
+      "optionCount": 5,
+      "selectedValue": "CA",
+      "selectedLabel": "Canada (+1)",
+      "selectRect": {
+        "x": 33,
+        "y": 345.69,
+        "width": 324,
+        "height": 44,
+        "fontSize": "16px"
+      },
+      "formRect": {
+        "x": 33,
+        "y": 109.69,
+        "width": 324,
+        "height": 332
+      },
+      "overflowingElements": [],
+      "antes_seleccionar_ca": {
+        "selectedValue": "CO",
+        "selectedLabel": "Colombia (+57)",
+        "horizontalOverflow": false,
+        "docScrollWidth": 390
+      },
+      "opciones_esperadas": [
+        "Colombia (+57)",
+        "Mexico (+52)",
+        "United States (+1)",
+        "Canada (+1)",
+        "Brazil (+55)"
+      ],
+      "opciones_coinciden": true,
+      "captura": "plataforma-en-390.png"
+    },
+    {
+      "idioma": "en",
+      "ancho": 610,
+      "alto": 844,
+      "movil": true,
+      "url": "/plataforma",
+      "title": "Platform — VIE",
+      "lang": "en-US",
+      "viewport": {
+        "width": 610,
+        "height": 844
+      },
+      "docClientWidth": 610,
+      "docScrollWidth": 610,
+      "bodyScrollWidth": 610,
+      "horizontalOverflow": false,
+      "options": [
+        {
+          "value": "CO",
+          "label": "Colombia (+57)"
+        },
+        {
+          "value": "MX",
+          "label": "Mexico (+52)"
+        },
+        {
+          "value": "US",
+          "label": "United States (+1)"
+        },
+        {
+          "value": "CA",
+          "label": "Canada (+1)"
+        },
+        {
+          "value": "BR",
+          "label": "Brazil (+55)"
+        }
+      ],
+      "optionCount": 5,
+      "selectedValue": "CA",
+      "selectedLabel": "Canada (+1)",
+      "selectRect": {
+        "x": 33,
+        "y": 201.7,
+        "width": 393.19,
+        "height": 44,
+        "fontSize": "16px"
+      },
+      "formRect": {
+        "x": 33,
+        "y": 109.7,
+        "width": 544,
+        "height": 136
+      },
+      "overflowingElements": [],
+      "antes_seleccionar_ca": {
+        "selectedValue": "CO",
+        "selectedLabel": "Colombia (+57)",
+        "horizontalOverflow": false,
+        "docScrollWidth": 610
+      },
+      "opciones_esperadas": [
+        "Colombia (+57)",
+        "Mexico (+52)",
+        "United States (+1)",
+        "Canada (+1)",
+        "Brazil (+55)"
+      ],
+      "opciones_coinciden": true,
+      "captura": "plataforma-en-610.png"
+    },
+    {
+      "idioma": "en",
+      "ancho": 1100,
+      "alto": 900,
+      "movil": false,
+      "url": "/plataforma",
+      "title": "Platform — VIE",
+      "lang": "en-US",
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "docClientWidth": 1085,
+      "docScrollWidth": 1085,
+      "bodyScrollWidth": 1085,
+      "horizontalOverflow": false,
+      "options": [
+        {
+          "value": "CO",
+          "label": "Colombia (+57)"
+        },
+        {
+          "value": "MX",
+          "label": "Mexico (+52)"
+        },
+        {
+          "value": "US",
+          "label": "United States (+1)"
+        },
+        {
+          "value": "CA",
+          "label": "Canada (+1)"
+        },
+        {
+          "value": "BR",
+          "label": "Brazil (+55)"
+        }
+      ],
+      "optionCount": 5,
+      "selectedValue": "CA",
+      "selectedLabel": "Canada (+1)",
+      "selectRect": {
+        "x": 722,
+        "y": 143.3,
+        "width": 167.5,
+        "height": 38.59,
+        "fontSize": "16px"
+      },
+      "formRect": {
+        "x": 195.5,
+        "y": 123.3,
+        "width": 694,
+        "height": 103.78
+      },
+      "overflowingElements": [],
+      "antes_seleccionar_ca": {
+        "selectedValue": "CO",
+        "selectedLabel": "Colombia (+57)",
+        "horizontalOverflow": false,
+        "docScrollWidth": 1085
+      },
+      "opciones_esperadas": [
+        "Colombia (+57)",
+        "Mexico (+52)",
+        "United States (+1)",
+        "Canada (+1)",
+        "Brazil (+55)"
+      ],
+      "opciones_coinciden": true,
+      "captura": "plataforma-en-1100.png"
+    },
+    {
+      "idioma": "pt",
+      "ancho": 390,
+      "alto": 844,
+      "movil": true,
+      "url": "/plataforma",
+      "title": "Plataforma — VIE",
+      "lang": "pt-BR",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "docClientWidth": 390,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "horizontalOverflow": false,
+      "options": [
+        {
+          "value": "CO",
+          "label": "Colômbia (+57)"
+        },
+        {
+          "value": "MX",
+          "label": "México (+52)"
+        },
+        {
+          "value": "US",
+          "label": "Estados Unidos (+1)"
+        },
+        {
+          "value": "CA",
+          "label": "Canadá (+1)"
+        },
+        {
+          "value": "BR",
+          "label": "Brasil (+55)"
+        }
+      ],
+      "optionCount": 5,
+      "selectedValue": "CA",
+      "selectedLabel": "Canadá (+1)",
+      "selectRect": {
+        "x": 33,
+        "y": 345.69,
+        "width": 324,
+        "height": 44,
+        "fontSize": "16px"
+      },
+      "formRect": {
+        "x": 33,
+        "y": 109.69,
+        "width": 324,
+        "height": 332
+      },
+      "overflowingElements": [],
+      "antes_seleccionar_ca": {
+        "selectedValue": "CO",
+        "selectedLabel": "Colômbia (+57)",
+        "horizontalOverflow": false,
+        "docScrollWidth": 390
+      },
+      "opciones_esperadas": [
+        "Colômbia (+57)",
+        "México (+52)",
+        "Estados Unidos (+1)",
+        "Canadá (+1)",
+        "Brasil (+55)"
+      ],
+      "opciones_coinciden": true
+    },
+    {
+      "idioma": "pt",
+      "ancho": 610,
+      "alto": 844,
+      "movil": true,
+      "url": "/plataforma",
+      "title": "Plataforma — VIE",
+      "lang": "pt-BR",
+      "viewport": {
+        "width": 610,
+        "height": 844
+      },
+      "docClientWidth": 610,
+      "docScrollWidth": 610,
+      "bodyScrollWidth": 610,
+      "horizontalOverflow": false,
+      "options": [
+        {
+          "value": "CO",
+          "label": "Colômbia (+57)"
+        },
+        {
+          "value": "MX",
+          "label": "México (+52)"
+        },
+        {
+          "value": "US",
+          "label": "Estados Unidos (+1)"
+        },
+        {
+          "value": "CA",
+          "label": "Canadá (+1)"
+        },
+        {
+          "value": "BR",
+          "label": "Brasil (+55)"
+        }
+      ],
+      "optionCount": 5,
+      "selectedValue": "CA",
+      "selectedLabel": "Canadá (+1)",
+      "selectRect": {
+        "x": 33,
+        "y": 201.7,
+        "width": 378.98,
+        "height": 44,
+        "fontSize": "16px"
+      },
+      "formRect": {
+        "x": 33,
+        "y": 109.7,
+        "width": 544,
+        "height": 136
+      },
+      "overflowingElements": [],
+      "antes_seleccionar_ca": {
+        "selectedValue": "CO",
+        "selectedLabel": "Colômbia (+57)",
+        "horizontalOverflow": false,
+        "docScrollWidth": 610
+      },
+      "opciones_esperadas": [
+        "Colômbia (+57)",
+        "México (+52)",
+        "Estados Unidos (+1)",
+        "Canadá (+1)",
+        "Brasil (+55)"
+      ],
+      "opciones_coinciden": true
+    },
+    {
+      "idioma": "pt",
+      "ancho": 1100,
+      "alto": 900,
+      "movil": false,
+      "url": "/plataforma",
+      "title": "Plataforma — VIE",
+      "lang": "pt-BR",
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "docClientWidth": 1085,
+      "docScrollWidth": 1085,
+      "bodyScrollWidth": 1085,
+      "horizontalOverflow": false,
+      "options": [
+        {
+          "value": "CO",
+          "label": "Colômbia (+57)"
+        },
+        {
+          "value": "MX",
+          "label": "México (+52)"
+        },
+        {
+          "value": "US",
+          "label": "Estados Unidos (+1)"
+        },
+        {
+          "value": "CA",
+          "label": "Canadá (+1)"
+        },
+        {
+          "value": "BR",
+          "label": "Brasil (+55)"
+        }
+      ],
+      "optionCount": 5,
+      "selectedValue": "CA",
+      "selectedLabel": "Canadá (+1)",
+      "selectRect": {
+        "x": 722,
+        "y": 140.3,
+        "width": 167.5,
+        "height": 38.59,
+        "fontSize": "16px"
+      },
+      "formRect": {
+        "x": 195.5,
+        "y": 120.3,
+        "width": 694,
+        "height": 103.78
+      },
+      "overflowingElements": [],
+      "antes_seleccionar_ca": {
+        "selectedValue": "CO",
+        "selectedLabel": "Colômbia (+57)",
+        "horizontalOverflow": false,
+        "docScrollWidth": 1085
+      },
+      "opciones_esperadas": [
+        "Colômbia (+57)",
+        "México (+52)",
+        "Estados Unidos (+1)",
+        "Canadá (+1)",
+        "Brasil (+55)"
+      ],
+      "opciones_coinciden": true
+    },
+    {
+      "idioma": "fr",
+      "ancho": 390,
+      "alto": 844,
+      "movil": true,
+      "url": "/plataforma",
+      "title": "Plateforme — VIE",
+      "lang": "fr-CA",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "docClientWidth": 390,
+      "docScrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "horizontalOverflow": false,
+      "options": [
+        {
+          "value": "CO",
+          "label": "Colombie (+57)"
+        },
+        {
+          "value": "MX",
+          "label": "Mexique (+52)"
+        },
+        {
+          "value": "US",
+          "label": "États-Unis (+1)"
+        },
+        {
+          "value": "CA",
+          "label": "Canada (+1)"
+        },
+        {
+          "value": "BR",
+          "label": "Brésil (+55)"
+        }
+      ],
+      "optionCount": 5,
+      "selectedValue": "CA",
+      "selectedLabel": "Canada (+1)",
+      "selectRect": {
+        "x": 33,
+        "y": 345.88,
+        "width": 324,
+        "height": 44,
+        "fontSize": "16px"
+      },
+      "formRect": {
+        "x": 33,
+        "y": 109.88,
+        "width": 324,
+        "height": 332
+      },
+      "overflowingElements": [],
+      "antes_seleccionar_ca": {
+        "selectedValue": "CO",
+        "selectedLabel": "Colombie (+57)",
+        "horizontalOverflow": false,
+        "docScrollWidth": 390
+      },
+      "opciones_esperadas": [
+        "Colombie (+57)",
+        "Mexique (+52)",
+        "États-Unis (+1)",
+        "Canada (+1)",
+        "Brésil (+55)"
+      ],
+      "opciones_coinciden": true
+    },
+    {
+      "idioma": "fr",
+      "ancho": 610,
+      "alto": 844,
+      "movil": true,
+      "url": "/plataforma",
+      "title": "Plateforme — VIE",
+      "lang": "fr-CA",
+      "viewport": {
+        "width": 610,
+        "height": 844
+      },
+      "docClientWidth": 610,
+      "docScrollWidth": 610,
+      "bodyScrollWidth": 610,
+      "horizontalOverflow": false,
+      "options": [
+        {
+          "value": "CO",
+          "label": "Colombie (+57)"
+        },
+        {
+          "value": "MX",
+          "label": "Mexique (+52)"
+        },
+        {
+          "value": "US",
+          "label": "États-Unis (+1)"
+        },
+        {
+          "value": "CA",
+          "label": "Canada (+1)"
+        },
+        {
+          "value": "BR",
+          "label": "Brésil (+55)"
+        }
+      ],
+      "optionCount": 5,
+      "selectedValue": "CA",
+      "selectedLabel": "Canada (+1)",
+      "selectRect": {
+        "x": 33,
+        "y": 201.7,
+        "width": 379.89,
+        "height": 44,
+        "fontSize": "16px"
+      },
+      "formRect": {
+        "x": 33,
+        "y": 109.7,
+        "width": 544,
+        "height": 136
+      },
+      "overflowingElements": [],
+      "antes_seleccionar_ca": {
+        "selectedValue": "CO",
+        "selectedLabel": "Colombie (+57)",
+        "horizontalOverflow": false,
+        "docScrollWidth": 610
+      },
+      "opciones_esperadas": [
+        "Colombie (+57)",
+        "Mexique (+52)",
+        "États-Unis (+1)",
+        "Canada (+1)",
+        "Brésil (+55)"
+      ],
+      "opciones_coinciden": true
+    },
+    {
+      "idioma": "fr",
+      "ancho": 1100,
+      "alto": 900,
+      "movil": false,
+      "url": "/plataforma",
+      "title": "Plateforme — VIE",
+      "lang": "fr-CA",
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "docClientWidth": 1085,
+      "docScrollWidth": 1085,
+      "bodyScrollWidth": 1085,
+      "horizontalOverflow": false,
+      "options": [
+        {
+          "value": "CO",
+          "label": "Colombie (+57)"
+        },
+        {
+          "value": "MX",
+          "label": "Mexique (+52)"
+        },
+        {
+          "value": "US",
+          "label": "États-Unis (+1)"
+        },
+        {
+          "value": "CA",
+          "label": "Canada (+1)"
+        },
+        {
+          "value": "BR",
+          "label": "Brésil (+55)"
+        }
+      ],
+      "optionCount": 5,
+      "selectedValue": "CA",
+      "selectedLabel": "Canada (+1)",
+      "selectRect": {
+        "x": 722,
+        "y": 140.3,
+        "width": 167.5,
+        "height": 38.59,
+        "fontSize": "16px"
+      },
+      "formRect": {
+        "x": 195.5,
+        "y": 120.3,
+        "width": 694,
+        "height": 103.78
+      },
+      "overflowingElements": [],
+      "antes_seleccionar_ca": {
+        "selectedValue": "CO",
+        "selectedLabel": "Colombie (+57)",
+        "horizontalOverflow": false,
+        "docScrollWidth": 1085
+      },
+      "opciones_esperadas": [
+        "Colombie (+57)",
+        "Mexique (+52)",
+        "États-Unis (+1)",
+        "Canada (+1)",
+        "Brésil (+55)"
+      ],
+      "opciones_coinciden": true
+    }
+  ]
+}

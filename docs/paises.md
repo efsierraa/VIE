@@ -174,8 +174,11 @@ Las pruebas de `tests/test_paises.py` comprueban el selector, el chip y el busca
 `/plataforma`; el país en modo lectura en `/admin/cuentas` y `/cuenta`; la ausencia de
 selector en las páginas operativas y en `/login`; que las páginas operativas sirven el
 perfil al JavaScript; que un país histórico inválido no rompe el render; y el fallback
-del cliente sin perfil o con `tipos` vacío. La verificación visual en navegador no se
-ejecutó en este entorno: no hay capturas nuevas en `docs/qa/`.
+del cliente sin perfil o con `tipos` vacío. La verificación visual de `/plataforma` en
+Chrome headless a 390, 610 y 1100 px, con sesión de superadministración y los cuatro
+idiomas, está en [`docs/qa/canada-277/README.md`](qa/canada-277/README.md): confirma las
+cinco opciones del selector, la etiqueta localizada de Canadá y la ausencia de
+desbordamiento horizontal.
 
 ## Cómo agregar un país nuevo
 

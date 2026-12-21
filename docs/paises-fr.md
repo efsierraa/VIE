@@ -73,7 +73,7 @@ Les trois consultations UI/UX de #226 ont convenu du même dessin et le coordina
 
 ### Vérification du rendu
 
-Les tests de `tests/test_paises.py` vérifient le sélecteur, la puce et la recherche dans `/plataforma`; le pays en lecture seule dans `/admin/cuentas` et `/cuenta`; l’absence de sélecteur sur les pages opérationnelles et `/login`; que les pages opérationnelles servent le profil au JavaScript; qu’un pays historique invalide ne casse pas le rendu; et le repli client sans profil ou avec `tipos` vide. La vérification visuelle dans un navigateur n’a pas été exécutée dans cet environnement : il n’y a pas de nouvelles captures dans `docs/qa/`.
+Les tests de `tests/test_paises.py` vérifient le sélecteur, la puce et la recherche dans `/plataforma`; le pays en lecture seule dans `/admin/cuentas` et `/cuenta`; l’absence de sélecteur sur les pages opérationnelles et `/login`; que les pages opérationnelles servent le profil au JavaScript; qu’un pays historique invalide ne casse pas le rendu; et le repli client sans profil ou avec `tipos` vide. La vérification visuelle de `/plataforma` dans Chrome headless à 390, 610 et 1100 px, avec une session de superadministration et les quatre langues, est dans [`docs/qa/canada-277/README.md`](qa/canada-277/README.md) : elle confirme les cinq options du sélecteur, l’étiquette localisée du Canada et l’absence de débordement horizontal.
 
 ## Ajouter un nouveau pays
 

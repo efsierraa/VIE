@@ -169,8 +169,10 @@ The tests in `tests/test_paises.py` check the selector, chip, and search in `/pl
 the read-only country in `/admin/cuentas` and `/cuenta`; the absence of a selector on
 operational pages and `/login`; that operational pages serve the profile to JavaScript;
 that an invalid historical country does not break rendering; and the client fallback
-without a profile or with empty `tipos`. Browser visual verification was not run in this
-environment: there are no new screenshots in `docs/qa/`.
+without a profile or with empty `tipos`. Visual verification of `/plataforma` in headless
+Chrome at 390, 610, and 1100 px, with a superadministration session and the four
+languages, is in [`docs/qa/canada-277/README.md`](qa/canada-277/README.md): it confirms
+the selector's five options, Canada's localized label, and no horizontal overflow.
 
 ## Adding a new country
 
