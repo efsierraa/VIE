@@ -397,16 +397,14 @@ def _agregar_api_key_asistente() -> None:
         columna["name"] for columna in inspect(engine).get_columns("asistente_config")
     }:
         return
-    agregar = (
-        "ADD COLUMN IF NOT EXISTS"
+    sentencia = (
+        "ALTER TABLE asistente_config ADD COLUMN IF NOT EXISTS api_key_cifrada TEXT"
         if engine.dialect.name == "postgresql"
-        else "ADD COLUMN"
+        else "ALTER TABLE asistente_config ADD COLUMN api_key_cifrada TEXT"
     )
     try:
         with engine.begin() as conn:
-            conn.exec_driver_sql(
-                f"ALTER TABLE asistente_config {agregar} api_key_cifrada TEXT"
-            )
+            conn.exec_driver_sql(sentencia)
     except SQLAlchemyError as error:
         presentes = {
             columna["name"] for columna in inspect(engine).get_columns("asistente_config")

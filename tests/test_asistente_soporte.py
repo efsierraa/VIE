@@ -765,6 +765,26 @@ def test_api_key_validacion_y_falta_credentials_key(cliente_superadmin, monkeypa
     assert estado["api_key_guardada_ilegible"] is False
 
 
+def test_actualizar_asistente_es_atomico_si_falla_guardar_clave(
+    cliente_superadmin, monkeypatch
+):
+    monkeypatch.setenv("VIE_CREDENTIALS_KEY", "clave-cifrado-prueba")
+
+    def falla(datos):
+        raise integraciones.IntegracionInvalida("fallo simulado")
+
+    monkeypatch.setattr(integraciones, "cifrar", falla)
+    r = cliente_superadmin.patch(
+        "/api/plataforma/asistente",
+        json={"limite_diario": 9, "api_key": "clave-nueva"},
+    )
+    _assert_error_asistente(r, 400, "configuracion_invalida")
+    assert "clave api" in r.json()["mensaje"].lower()
+    with SessionLocal() as db:
+        reg = db.get(AsistenteConfig, asistente.ID_CONFIG)
+        assert reg is None or reg.limite_diario == 0
+
+
 def test_clave_guardada_tolera_error_inesperado_de_descifrado(
     cliente_superadmin, monkeypatch
 ):

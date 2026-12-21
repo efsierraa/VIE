@@ -4421,29 +4421,63 @@ def actualizar_asistente(
                 estado=_estado_asistente_seguro(db),
             )
     campos_registrados = set(campos)
+    habilitado_arg = (
+        data.habilitado
+        if "habilitado" in campos
+        else asistente_soporte.SIN_CAMBIOS
+    )
+    limite_arg = (
+        data.limite_diario
+        if "limite_diario" in campos
+        else asistente_soporte.SIN_CAMBIOS
+    )
+    hay_config = bool(campos & {"habilitado", "limite_diario"})
+    hay_api_key = "api_key" in campos
+    fase = "config"
     try:
-        if campos & {"habilitado", "limite_diario"}:
+        if hay_config and hay_api_key:
             asistente_soporte.guardar_config(
                 db,
-                habilitado=(
-                    data.habilitado
-                    if "habilitado" in campos
-                    else asistente_soporte.SIN_CAMBIOS
-                ),
-                limite_diario=(
-                    data.limite_diario
-                    if "limite_diario" in campos
-                    else asistente_soporte.SIN_CAMBIOS
-                ),
+                habilitado=habilitado_arg,
+                limite_diario=limite_arg,
                 por=admin.username,
+                commit=False,
             )
-        if "api_key" in campos:
+            fase = "api_key"
+            if not asistente_soporte.guardar_api_key(
+                db, data.api_key, por=admin.username, commit=False
+            ):
+                campos_registrados.discard("api_key")
+            fase = "commit"
+            db.commit()
+        elif hay_api_key:
+            fase = "api_key"
             if not asistente_soporte.guardar_api_key(
                 db, data.api_key, por=admin.username
             ):
                 campos_registrados.discard("api_key")
+        else:
+            asistente_soporte.guardar_config(
+                db,
+                habilitado=habilitado_arg,
+                limite_diario=limite_arg,
+                por=admin.username,
+            )
     except asistente_soporte.AsistenteInvalido:
-        if requiere_cifrado and not integraciones.cifrado_configurado():
+        try:
+            db.rollback()
+        except SQLAlchemyError:
+            pass
+        if fase == "api_key":
+            if requiere_cifrado and not integraciones.cifrado_configurado():
+                mensaje = i18n.tr(
+                    request, "asistente.config_falta_clave_cifrado"
+                )
+            else:
+                mensaje = i18n.tr(
+                    request, "asistente.config_api_key_no_guardada"
+                )
+        elif requiere_cifrado and not integraciones.cifrado_configurado():
             mensaje = i18n.tr(request, "asistente.config_falta_clave_cifrado")
         elif "limite_diario" in campos:
             mensaje = i18n.tr(

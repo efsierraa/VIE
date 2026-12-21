@@ -987,37 +987,41 @@ def _clave_guardada(reg: AsistenteConfig | None) -> str:
     return str(datos.get("api_key") or "").strip()
 
 
+def _configuracion_con_reg(reg: AsistenteConfig | None) -> dict:
+    clave_guardada = _clave_guardada(reg)
+    api_key = clave_guardada or _clave_entorno()
+    return {
+        "api_key": api_key,
+        "configurado": bool(api_key),
+        "origen": "guardada" if clave_guardada else ("entorno" if api_key else ""),
+        "guardada_ilegible": bool(
+            reg is not None and reg.api_key_cifrada and not clave_guardada
+        ),
+    }
+
+
 def configuracion_modelo(
     db: Session | None = None, *, config: AsistenteConfig | None = None
 ) -> dict:
     """Prioridad: clave guardada cifrada en el panel > VIE_AGENTE_API_KEY."""
-    clave_guardada = ""
     reg = config
-    if reg is not None:
-        clave_guardada = _clave_guardada(reg)
-    else:
+    if reg is None:
         try:
             if db is not None:
                 reg = obtener_config(db, crear=False)
             else:
                 with SessionLocal() as propia:
                     reg = obtener_config(propia, crear=False)
-            clave_guardada = _clave_guardada(reg)
         except SQLAlchemyError:
             log.warning("asistente_config_lectura_fallida")
             reg = None
-    api_key = clave_guardada or _clave_entorno()
+    datos = _configuracion_con_reg(reg)
     modelo = (os.environ.get("VIE_AGENTE_MODELO") or "").strip() or AGENTE_MODELO_DEFECTO
     url = (os.environ.get("VIE_AGENTE_URL") or "").strip().rstrip("/") or AGENTE_URL_DEFECTO
     return {
-        "api_key": api_key,
+        **datos,
         "modelo": modelo,
         "url": url,
-        "configurado": bool(api_key),
-        "origen": "guardada" if clave_guardada else ("entorno" if api_key else ""),
-        "guardada_ilegible": bool(
-            reg is not None and reg.api_key_cifrada and not clave_guardada
-        ),
     }
 
 
@@ -1277,6 +1281,7 @@ def guardar_config(
     habilitado=SIN_CAMBIOS,
     limite_diario=SIN_CAMBIOS,
     por: str,
+    commit: bool = True,
 ) -> AsistenteConfig:
     """Actualiza la configuración global y registra el cambio en el log.
 
@@ -1292,7 +1297,7 @@ def guardar_config(
     nuevo_limite = SIN_CAMBIOS
     if limite_diario is not SIN_CAMBIOS:
         nuevo_limite = normalizar_limite(limite_diario, idioma=idioma_actual)
-    reg = obtener_config(db, crear=True)
+    reg = obtener_config(db, crear=True, commit=commit)
     if reg is None:
         raise AsistenteInvalido(
             i18n.traducir(idioma_actual, "asistente.config_no_disponible")
@@ -1312,16 +1317,20 @@ def guardar_config(
         reg.actualizado_por = (por or "").strip()[:50] or None
         reg.actualizado_at = utcnow()
         try:
-            db.commit()
-            db.refresh(reg)
+            if commit:
+                db.commit()
+                db.refresh(reg)
+            else:
+                db.flush()
         except IntegrityError:
             db.rollback()
             raise
-        log.info(
-            "asistente_config_actualizada por=%s cambios=%s",
-            reg.actualizado_por or "?",
-            "; ".join(cambios),
-        )
+        if commit:
+            log.info(
+                "asistente_config_actualizada por=%s cambios=%s",
+                reg.actualizado_por or "?",
+                "; ".join(cambios),
+            )
     return reg
 
 
@@ -1331,6 +1340,7 @@ def guardar_api_key(
     *,
     por: str,
     idioma: str | None = None,
+    commit: bool = True,
 ) -> bool:
     """Guarda, reemplaza o elimina la clave API cifrada.
 
@@ -1348,7 +1358,7 @@ def guardar_api_key(
             raise AsistenteInvalido(
                 i18n.traducir(idioma_actual, "asistente.config_falta_clave_cifrado")
             )
-    reg = obtener_config(db, crear=True)
+    reg = obtener_config(db, crear=True, commit=commit)
     if reg is None:
         raise AsistenteInvalido(
             i18n.traducir(idioma_actual, "asistente.config_no_disponible")
@@ -1365,8 +1375,11 @@ def guardar_api_key(
     reg.actualizado_por = (por or "").strip()[:50] or None
     reg.actualizado_at = utcnow()
     try:
-        db.commit()
-        db.refresh(reg)
+        if commit:
+            db.commit()
+            db.refresh(reg)
+        else:
+            db.flush()
     except IntegrityError:
         db.rollback()
         raise
@@ -1426,7 +1439,7 @@ def estado_publico(db: Session, config: AsistenteConfig | None = None) -> dict:
     fecha = fecha_utc()
     fila = _fila_uso(db, fecha)
     usado = int(fila.solicitudes) if fila is not None else 0
-    config_modelo = configuracion_modelo(db, config=reg)
+    config_modelo = _configuracion_con_reg(reg)
     configurado = config_modelo["configurado"]
     cupo_agotado = limite > 0 and usado >= limite
     if not habilitado:
