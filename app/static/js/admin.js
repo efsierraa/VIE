@@ -310,7 +310,7 @@ function actualizarZonaEfectiva() {
   else if (personalizada) clave = "admin.config_zona_efectiva_personalizada";
   salida.textContent = typeof window.tSeguro === "function"
     ? window.tSeguro(clave, {zona})
-    : clave;
+    : (typeof window.t === "function" ? window.t(clave, {zona}) : clave);
 }
 const zonaHorariaSelect = document.getElementById("config-zona-horaria");
 if (zonaHorariaSelect) {

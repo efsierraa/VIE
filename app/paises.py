@@ -28,12 +28,16 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import logging
 import re
 from dataclasses import dataclass
 from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from app import i18n
+
 PAIS_DEFECTO = "CO"
+log = logging.getLogger(__name__)
 
 
 class PaisInvalido(ValueError):
@@ -720,9 +724,7 @@ def _validar_catalogo() -> None:
         raise RuntimeError(
             "ZONAS_POR_PAIS tiene países no habilitados: " + ", ".join(zonas_sobrantes)
         )
-    from app import i18n as _i18n
-
-    catalogos = _i18n.catalogos()
+    catalogos = i18n.catalogos()
     zonas_catalogo = {zona for zonas in ZONAS_POR_PAIS.values() for zona in zonas}
     for idioma, catalogo in catalogos.items():
         faltan_zonas = sorted(
@@ -903,9 +905,11 @@ def _conjunto_objetivo(obj):
     """Acepta un `Conjunto`, un usuario con `conjunto` o None."""
     if obj is None or isinstance(obj, (str, PerfilPais)):
         return None
+    if hasattr(obj, "conjunto"):
+        return getattr(obj, "conjunto", None)
     if hasattr(obj, "pais") and hasattr(obj, "zona_horaria"):
         return obj
-    return getattr(obj, "conjunto", None)
+    return None
 
 
 def _zona_guardada(obj) -> ZoneInfo | None:
@@ -914,11 +918,15 @@ def _zona_guardada(obj) -> ZoneInfo | None:
     if not isinstance(nombre, str):
         return None
     nombre = nombre.strip()
-    if not nombre or len(nombre) > 64:
+    if not nombre:
+        return None
+    if len(nombre) > 64:
+        log.warning("zona_horaria_guardada_invalida largo=%s", len(nombre))
         return None
     try:
         return _zoneinfo(nombre)
-    except (ZoneInfoNotFoundError, ValueError, TypeError):
+    except (ZoneInfoNotFoundError, ValueError, TypeError) as exc:
+        log.warning("zona_horaria_guardada_invalida tipo=%s", type(exc).__name__)
         return None
 
 
@@ -937,6 +945,7 @@ def zona_horaria_efectiva(conjunto) -> ZoneInfo:
     try:
         return _zoneinfo(perfil.zona_horaria)
     except (ZoneInfoNotFoundError, ValueError, TypeError):
+        log.warning("zona_horaria_perfil_invalida perfil=%s", perfil.codigo)
         return _zoneinfo(PERFILES[PAIS_DEFECTO].zona_horaria)
 
 
@@ -964,7 +973,15 @@ def validar_zona_horaria(
         if isinstance(codigo_pais, PerfilPais)
         else codigo_pais
     )
-    zonas = ZONAS_POR_PAIS.get(codigo, ()) if isinstance(codigo, str) else ()
+    if not isinstance(codigo, str) or codigo not in PAISES_HABILITADOS:
+        raise ZonaHorariaInvalida(
+            _texto_i18n(
+                "error.pais.no_soportado",
+                f"País no soportado: {codigo}",
+                codigo=str(codigo or ""),
+            )
+        )
+    zonas = ZONAS_POR_PAIS.get(codigo, ())
     if texto not in zonas:
         actual_str = actual.strip() if isinstance(actual, str) else ""
         conservado = bool(actual_str) and texto == actual_str

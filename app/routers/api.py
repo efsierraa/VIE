@@ -2104,7 +2104,7 @@ def actualizar_configuracion_conjunto(
     if zona_horaria_actual != zona_horaria_nueva:
         try:
             zona_pais = zona_horaria_de(perfil_seguro(conjunto.pais)).key
-        except (ZoneInfoNotFoundError, ValueError):
+        except (ZoneInfoNotFoundError, ValueError, TypeError):
             zona_pais = zona_horaria_efectiva(None).key
         anterior = zona_horaria_actual or f"según el país ({zona_pais})"
         nueva = zona_horaria_nueva or f"según el país ({zona_pais})"
@@ -4362,12 +4362,10 @@ def editar_conjunto(
         if pais != conjunto.pais:
             cambios.append(f"país: '{conjunto.pais}' → '{pais}'")
             conjunto.pais = pais
-            if (
-                conjunto.zona_horaria
-                and conjunto.zona_horaria not in ZONAS_POR_PAIS.get(pais, ())
-            ):
+            zona_guardada = (conjunto.zona_horaria or "").strip()
+            if zona_guardada and zona_guardada not in ZONAS_POR_PAIS.get(pais, ()):
                 cambios.append(
-                    f"zona horaria: '{conjunto.zona_horaria}' → automática "
+                    f"zona horaria: '{zona_guardada}' → automática "
                     f"(no pertenece al catálogo de {pais})"
                 )
                 conjunto.zona_horaria = None
