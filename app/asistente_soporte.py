@@ -975,7 +975,13 @@ def _clave_guardada(reg: AsistenteConfig | None) -> str:
         return ""
     if not integraciones.cifrado_configurado():
         return ""
-    datos = integraciones.descifrar(reg.api_key_cifrada)
+    try:
+        datos = integraciones.descifrar(reg.api_key_cifrada)
+    except Exception as exc:
+        log.warning(
+            "asistente_api_key_descifrado_fallido tipo=%s", type(exc).__name__
+        )
+        return ""
     if not isinstance(datos, dict):
         return ""
     return str(datos.get("api_key") or "").strip()

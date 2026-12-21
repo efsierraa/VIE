@@ -4420,6 +4420,7 @@ def actualizar_asistente(
                 i18n.tr(request, "asistente.config_falta_clave_cifrado"),
                 estado=_estado_asistente_seguro(db),
             )
+    campos_registrados = set(campos)
     try:
         if campos & {"habilitado", "limite_diario"}:
             asistente_soporte.guardar_config(
@@ -4437,9 +4438,10 @@ def actualizar_asistente(
                 por=admin.username,
             )
         if "api_key" in campos:
-            asistente_soporte.guardar_api_key(
+            if not asistente_soporte.guardar_api_key(
                 db, data.api_key, por=admin.username
-            )
+            ):
+                campos_registrados.discard("api_key")
     except asistente_soporte.AsistenteInvalido:
         if requiere_cifrado and not integraciones.cifrado_configurado():
             mensaje = i18n.tr(request, "asistente.config_falta_clave_cifrado")
@@ -4486,7 +4488,7 @@ def actualizar_asistente(
     log.info(
         "asistente_config_actualizada por=%s campos=%s",
         admin.username,
-        ",".join(sorted(campos)),
+        ",".join(sorted(campos_registrados)),
     )
     return {"ok": True, "asistente": asistente_soporte.estado_publico(db)}
 

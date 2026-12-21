@@ -1,16 +1,38 @@
 {
-  "fecha": "2026-12-20",
-  "rama": "efsierraa/feat-api-key-panel-253",
-  "pagina": "/plataforma → Asistente de soporte (detalle abierto)",
-  "entorno": {
+  "metadata": {
+    "fecha_hora": "2026-12-20T18:39:14-05:00",
+    "commit": "442b6a8",
+    "rama": "efsierraa/feat-api-key-panel-253",
+    "pagina": "/plataforma → Asistente de soporte (detalle abierto)",
     "servidor": "uvicorn local en http://127.0.0.1:8765 con SQLite aislada",
-    "navegador": "Chrome/159.0.8154.113 headless (CDP)",
-    "datos": "superadministrador qa_jefe; clave API guardada desde el formulario con VIE_CREDENTIALS_KEY definida; VIE_AGENTE_API_KEY vacía"
+    "navegador": "Chrome/159.0.8154.113 headless (CDP)"
   },
+  "escenario": "superadministrador qa_jefe; clave API guardada desde el formulario con VIE_CREDENTIALS_KEY definida; VIE_AGENTE_API_KEY vacía. El campo vuelve vacío tras la recarga; el chip Configurado confirma la clave persistida y secreto_en_html comprueba que no se filtra.",
   "notas": [
     "Los tamaños de 1100 px bajan de 44 px por los estilos de punteros finos: los objetivos táctiles de 44 px aplican a viewport táctil (mismo patrón observado en docs/qa/campos-configuracion-245/medidas.json)."
   ],
   "anchos": [390, 610, 1100],
+  "comun": {
+    "chips": ["Activo", "Sin límite", "Configurado"],
+    "campo_clave": {
+      "atributos": {
+        "type": "password",
+        "name": "api_key",
+        "autocomplete": "new-password",
+        "maxlength": "500",
+        "placeholder": "Dejar vacío para conservar",
+        "data_modificado": "0"
+      },
+      "tamano_fuente_campo": "16px",
+      "valor": ""
+    },
+    "textos_botones": {
+      "guardar": "Guardar asistente",
+      "eliminar": "Eliminar clave guardada"
+    },
+    "aviso_vie_credentials_key_visible": false,
+    "secreto_en_html": false
+  },
   "resultados": [
     {
       "ancho": 390,
@@ -28,34 +50,19 @@
         "alto": 653.7,
         "desborde_horizontal": 0
       },
-      "chips": ["Activo", "Sin límite", "Configurado"],
       "campo_clave": {
         "ancho": 324,
-        "alto": 44,
-        "atributos": {
-          "type": "password",
-          "name": "api_key",
-          "autocomplete": "new-password",
-          "maxlength": "500",
-          "placeholder": "Dejar vacío para conservar",
-          "data_modificado": "0"
-        },
-        "tamano_fuente_campo": "16px",
-        "valor": ""
+        "alto": 44
       },
       "boton_guardar": {
         "ancho": 162.4,
-        "alto": 44,
-        "texto": "Guardar asistente"
+        "alto": 44
       },
       "boton_eliminar": {
         "ancho": 150.7,
         "alto": 44,
-        "texto": "Eliminar clave guardada",
         "visible": true
-      },
-      "aviso_vie_credentials_key_visible": false,
-      "secreto_en_html": false
+      }
     },
     {
       "ancho": 610,
@@ -73,34 +80,19 @@
         "alto": 596.3,
         "desborde_horizontal": 0
       },
-      "chips": ["Activo", "Sin límite", "Configurado"],
       "campo_clave": {
         "ancho": 544,
-        "alto": 44,
-        "atributos": {
-          "type": "password",
-          "name": "api_key",
-          "autocomplete": "new-password",
-          "maxlength": "500",
-          "placeholder": "Dejar vacío para conservar",
-          "data_modificado": "0"
-        },
-        "tamano_fuente_campo": "16px",
-        "valor": ""
+        "alto": 44
       },
       "boton_guardar": {
         "ancho": 162.4,
-        "alto": 44,
-        "texto": "Guardar asistente"
+        "alto": 44
       },
       "boton_eliminar": {
         "ancho": 150.7,
         "alto": 44,
-        "texto": "Eliminar clave guardada",
         "visible": true
-      },
-      "aviso_vie_credentials_key_visible": false,
-      "secreto_en_html": false
+      }
     },
     {
       "ancho": 1100,
@@ -118,34 +110,19 @@
         "alto": 518.3,
         "desborde_horizontal": 0
       },
-      "chips": ["Activo", "Sin límite", "Configurado"],
       "campo_clave": {
         "ancho": 694,
-        "alto": 37.6,
-        "atributos": {
-          "type": "password",
-          "name": "api_key",
-          "autocomplete": "new-password",
-          "maxlength": "500",
-          "placeholder": "Dejar vacío para conservar",
-          "data_modificado": "0"
-        },
-        "tamano_fuente_campo": "16px",
-        "valor": ""
+        "alto": 37.6
       },
       "boton_guardar": {
         "ancho": 162.4,
-        "alto": 37.2,
-        "texto": "Guardar asistente"
+        "alto": 37.2
       },
       "boton_eliminar": {
         "ancho": 150.7,
         "alto": 18.2,
-        "texto": "Eliminar clave guardada",
         "visible": true
-      },
-      "aviso_vie_credentials_key_visible": false,
-      "secreto_en_html": false
+      }
     }
   ]
 }

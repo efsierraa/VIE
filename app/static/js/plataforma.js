@@ -206,17 +206,22 @@ if (entradaBusqueda) {
 // navegador no debe reemplazar la clave guardada al cambiar otro campo.
 function marcarApiKeyModificada(evento) {
   const campo = evento.target instanceof HTMLInputElement ? evento.target : null;
-  if (!campo || campo.name !== "api_key" || !campo.closest("#asistente-config")) return;
+  if (!campo || campo.name !== "api_key") return;
   if (evento.type === "beforeinput") {
-    campo.dataset.modificado = "1";
+    if (evento.inputType && !evento.inputType.startsWith("history")) {
+      campo.dataset.modificado = "1";
+    }
     return;
   }
   if (!campo.value.trim()) campo.dataset.modificado = "0";
 }
 
-document.addEventListener("beforeinput", marcarApiKeyModificada);
-document.addEventListener("input", marcarApiKeyModificada);
-document.addEventListener("change", marcarApiKeyModificada);
+const formAsistenteApi = document.querySelector('#asistente-config form[data-accion="asistente"]');
+if (formAsistenteApi) {
+  formAsistenteApi.addEventListener("beforeinput", marcarApiKeyModificada);
+  formAsistenteApi.addEventListener("input", marcarApiKeyModificada);
+  formAsistenteApi.addEventListener("change", marcarApiKeyModificada);
+}
 
 document.addEventListener("submit", async evento => {
   const form = evento.target instanceof Element ? evento.target : null;
@@ -344,6 +349,8 @@ document.addEventListener("submit", async evento => {
         limite_diario: limiteCrudo === "" ? 0 : Number(limiteCrudo),
       };
       const campoApi = form.querySelector("input[name=api_key]");
+      // El valor no vacío cuenta aunque el gestor de contraseñas no marque la
+      // bandera; el campo se limpia solo cuando el guardado tiene éxito.
       const apiKey = campoApi && (campoApi.dataset.modificado === "1" || campoApi.value.trim() !== "")
         ? campoApi.value.trim()
         : "";
@@ -445,7 +452,8 @@ document.addEventListener("click", async evento => {
       const cambiosPendientes =
         interruptor.checked !== interruptor.defaultChecked ||
         campoLimite.value !== campoLimite.defaultValue ||
-        Boolean(campoApi.dataset.modificado === "1" || campoApi.value.trim());
+        campoApi.dataset.modificado === "1" ||
+        campoApi.value.trim() !== campoApi.defaultValue.trim();
       const claveConfirmacion = cambiosPendientes
         ? "js.plataforma.confirmar_eliminar_api_key_cambios"
         : "js.plataforma.confirmar_eliminar_api_key";

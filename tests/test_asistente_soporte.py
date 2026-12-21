@@ -765,6 +765,27 @@ def test_api_key_validacion_y_falta_credentials_key(cliente_superadmin, monkeypa
     assert estado["api_key_guardada_ilegible"] is False
 
 
+def test_clave_guardada_tolera_error_inesperado_de_descifrado(
+    cliente_superadmin, monkeypatch
+):
+    monkeypatch.setenv("VIE_AGENTE_API_KEY", "")
+    monkeypatch.setenv("VIE_CREDENTIALS_KEY", "clave-cifrado-prueba")
+    assert cliente_superadmin.patch(
+        "/api/plataforma/asistente", json={"api_key": "clave-guardada"}
+    ).status_code == 200
+
+    def falla(token):
+        raise RuntimeError("fallo simulado")
+
+    monkeypatch.setattr(integraciones, "descifrar", falla)
+    r = cliente_superadmin.get("/api/asistente/estado")
+    assert r.status_code == 200
+    estado = r.json()
+    assert estado["modelo_configurado"] is False
+    assert estado["api_key_guardada"] is False
+    assert estado["api_key_guardada_ilegible"] is True
+
+
 def test_api_key_rotada_queda_ilegible_y_se_puede_eliminar(
     cliente_superadmin, monkeypatch
 ):
