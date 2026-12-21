@@ -22,19 +22,22 @@ import logging
 import smtplib
 import ssl
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfoNotFoundError
 from email.message import EmailMessage
 from typing import Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm.exc import DetachedInstanceError
 
 from app import integraciones
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_email
 from app.database import SessionLocal
-from app.models import NotificationLog, Package, User
+from app.models import Conjunto, NotificationLog, Package, User
+from app.paises import PerfilPais, perfil_seguro, zona_horaria_de
 from app.utils import BOGOTA, utcnow
 
 log = logging.getLogger("vie")
@@ -303,10 +306,19 @@ def adaptadores_actuales() -> dict[str, Adaptador]:
         }
 
 
-def fecha_bogota(ahora: datetime) -> str:
-    """Fecha local del edificio a partir de una hora UTC naive."""
+def fecha_en_zona(ahora: datetime, zona) -> str:
+    """Fecha local del edificio según la zona horaria de su país."""
     momento = ahora if ahora.tzinfo else ahora.replace(tzinfo=timezone.utc)
-    return momento.astimezone(BOGOTA).date().isoformat()
+    return momento.astimezone(zona).date().isoformat()
+
+
+def fecha_bogota(ahora: datetime) -> str:
+    """Fecha local del edificio (Colombia) a partir de una hora UTC naive.
+
+    Se conserva por compatibilidad; el envío real usa la zona del perfil del
+    conjunto (`fecha_en_zona`). Para CO el resultado es idéntico.
+    """
+    return fecha_en_zona(ahora, BOGOTA)
 
 
 def clave_unica(package_id: int, canal: str, fecha: str) -> str:
@@ -362,22 +374,53 @@ def texto_paquetes(paquetes: list[Package]) -> tuple[str, str]:
     return asunto, "\n".join(lineas)
 
 
-def _destinatarios(residente: User) -> dict[str, str]:
+def _conjunto_de_residente(residente: User, db: Session | None = None):
+    """Conjunto del residente; reintenta por id y degrada a None si falla."""
+    try:
+        return residente.conjunto
+    except (SQLAlchemyError, DetachedInstanceError) as exc:
+        if db is not None and getattr(residente, "conjunto_id", None) is not None:
+            log.warning(
+                "recordatorio_conjunto_reintento residente=%s tipo=%s",
+                getattr(residente, "username", "?"),
+                type(exc).__name__,
+            )
+            try:
+                return db.get(Conjunto, residente.conjunto_id)
+            except SQLAlchemyError:
+                log.exception(
+                    "recordatorio_conjunto_fallo residente=%s",
+                    getattr(residente, "username", "?"),
+                )
+                return None
+        log.warning(
+            "recordatorio_conjunto_fallo residente=%s tipo=%s; se usa correo por defecto",
+            getattr(residente, "username", "?"),
+            type(exc).__name__,
+        )
+        return None
+
+
+def _destinatarios(residente: User, perfil: PerfilPais) -> dict[str, str]:
     """Contactos listos para cada canal.
 
     Un valor histórico inválido apaga ese canal y se registra; el barrido
     sigue con el resto. `ContactoInvalido` se captura aquí a propósito: el
-    envío es best effort y no debe detener a los demás residentes.
+    envío es best effort y no debe detener a los demás residentes. El perfil
+    se recibe ya derivado una sola vez para la zona horaria y los contactos.
     """
     destinos = {}
-    for canal, valor, normalizar in (
-        (CANAL_EMAIL, residente.email, normalizar_email),
-        (CANAL_WHATSAPP, residente.celular, celular_para_whatsapp),
+    for canal, valor in (
+        (CANAL_EMAIL, residente.email),
+        (CANAL_WHATSAPP, residente.celular),
     ):
         if not valor:
             continue
         try:
-            normalizado = normalizar(valor)
+            if canal == CANAL_EMAIL:
+                normalizado = normalizar_email(valor)
+            else:
+                normalizado = celular_para_whatsapp(valor, perfil)
         except ContactoInvalido:
             normalizado = None
         if not normalizado:
@@ -512,14 +555,13 @@ def _marcar(
     db.commit()
 
 
-def _canal_habilitado(residente: User, canal: str, adaptador: Adaptador | None = None) -> bool:
+def _canal_habilitado(conjunto, canal: str, adaptador: Adaptador | None = None) -> bool:
     """Interruptor del conjunto + maestro global; apagado no reclama ni toca red.
 
     Un conjunto ausente (dato corrupto) mantiene el correo como antes y apaga
     WhatsApp."""
     if adaptador is not None and not adaptador.habilitado_global:
         return False
-    conjunto = residente.conjunto
     if conjunto is None:
         return canal == CANAL_EMAIL
     if canal == CANAL_WHATSAPP:
@@ -556,8 +598,14 @@ async def enviar_a_residente(
     # El mensaje lleva el total y todos los pendientes: el residente ve el
     # acumulado. El reclamo y la marca de aviso son por paquete elegible.
     asunto, texto = texto_paquetes(paquetes)
-    destinos = _destinatarios(residente)
-    fecha = fecha_bogota(momento)
+    conjunto = _conjunto_de_residente(residente, db)
+    perfil = perfil_seguro(conjunto.pais if conjunto is not None else None)
+    destinos = _destinatarios(residente, perfil)
+    try:
+        zona = zona_horaria_de(perfil)
+    except (ZoneInfoNotFoundError, KeyError, ValueError):
+        zona = BOGOTA
+    fecha = fecha_en_zona(momento, zona)
     corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)
     enviados = 0
     for canal in CANALES:
@@ -565,7 +613,7 @@ async def enviar_a_residente(
         adaptador = canales.get(canal)
         if not destinatario or adaptador is None:
             continue
-        if not _canal_habilitado(residente, canal, adaptador):
+        if not _canal_habilitado(conjunto, canal, adaptador):
             continue
         if avisados is None:
             avisados_canal = _paquetes_avisados(db, [p.id for p in paquetes], canal, corte)

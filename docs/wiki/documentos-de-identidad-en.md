@@ -2,7 +2,7 @@
 
 # Identity documents
 
-Fields that request identification — manual entry and visit editing in `/guarda`, new visit in `/residente`, editing in `/admin/historial`, and claiming an unregistered package in `/guarda/paquetes` — accept three document types:
+Fields that request identification — manual entry and visit editing in `/guarda`, new visit in `/residente`, editing in `/admin/historial`, and claiming an unregistered package in `/guarda/paquetes` — accept the building country's document types. The initial list enables Colombia (`CO`), Mexico (`MX`), and the United States (`US`).
 
 | Type | Code | Number | How it is received |
 |---|---|---|---|
@@ -10,7 +10,23 @@ Fields that request identification — manual entry and visit editing in `/guard
 | Foreigner ID card | `CE` | 3 to 15 letters or digits. | From the **QR** on the foreigner ID card (stored as evidence), then type the number; if there is no code, supporting photo. |
 | Passport | `PAS` | 4 to 20 letters or digits. | The number is typed and a **supporting photo** of the data page is taken. The NFC chip is not read from a web browser. |
 
-If no type is sent, the API uses `CC`; historical records with an ID number are read as a national ID card.
+Mexico (`MX`) uses these types, all with a manual number and supporting photo (no code reader in the interface):
+
+| Type | Code | Number | How it is received |
+|---|---|---|---|
+| Voter ID (default) | `INE` | 10 to 20 letters or digits. | Manual number and photo of the card. |
+| CURP | `CURP` | 18 characters in the official format. | Manual number and photo of the document. |
+| Passport | `PAS` | 4 to 20 letters or digits. | Manual number and photo of the data page. |
+
+The United States (`US`) uses these types, also with a manual number and supporting photo:
+
+| Type | Code | Number | How it is received |
+|---|---|---|---|
+| Driver's license (default) | `DL` | 4 to 20 letters or digits. | Manual number and photo of the license or ID. |
+| State ID | `ID` | 4 to 20 letters or digits. | Manual number and photo of the ID. |
+| Passport | `PAS` | 4 to 20 letters or digits. | Manual number and photo of the data page. |
+
+If no type is sent, the API uses the country's default type (`CC` in Colombia, `INE` in Mexico, `DL` in the United States); historical records keep their type and label. The country decides which types are offered for new records, mobile and WhatsApp rules, time zone, and texts; already stored records keep their type and label even if the country changes. In Mexico and the United States the current types are manual with a supporting photo: the interface does not show scanning for them. Details in [`docs/paises-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-en.md).
 
 ## Reception flow
 

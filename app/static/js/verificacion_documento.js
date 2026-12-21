@@ -18,6 +18,7 @@
   ) {
     return;
   }
+  const TIPO_GENERICO_PERFIL = "DOC";
   const CLAVES_METODO_FALLBACK = {
     manual: "doc.metodo.manual",
     pdf417: "doc.metodo.pdf417",
@@ -27,17 +28,22 @@
   };
 
   function etiquetaMetodo(metodo) {
+    const clave = String(metodo || "").trim().toLowerCase();
+    if (typeof window.etiquetaMetodoDePagina === "function") {
+      const etiqueta = window.etiquetaMetodoDePagina(clave);
+      if (typeof etiqueta === "string" && etiqueta.trim()) return etiqueta;
+    }
     if (window.Identificacion && typeof window.Identificacion.etiquetaMetodo === "function") {
-      const etiqueta = window.Identificacion.etiquetaMetodo(metodo);
+      const etiqueta = window.Identificacion.etiquetaMetodo(clave);
       if (etiqueta) return etiqueta;
     }
-    const clave = CLAVES_METODO_FALLBACK[String(metodo || "").trim().toLowerCase()];
-    return clave ? window.tSeguro(clave) : (String(metodo || "").trim() || window.tSeguro("doc.metodo.no_reconocido"));
+    const claveCatalogo = CLAVES_METODO_FALLBACK[clave];
+    return claveCatalogo ? window.tSeguro(claveCatalogo) : window.tSeguro("doc.metodo.no_reconocido");
   }
 
   let uuidActual = null;
   let uuidVerificado = null;
-  let tipoStored = "CC";
+  let tipoStored = "";
   let abridor = null;
   let huboVerificacion = false;
   let capturadorUsbCotejo = null;
@@ -86,9 +92,20 @@
   }
 
   function etiquetaTipoCorta(tipo) {
-    if (tipo === "CE") return window.tSeguro("doc.etiqueta.CE");
-    if (tipo === "PAS") return window.tSeguro("doc.etiqueta.PAS");
-    return window.tSeguro("doc.etiqueta.CC");
+    const generico = window.tSeguro("doc.documento_generico");
+    if (window.Identificacion && typeof window.Identificacion.etiquetaTipoCorta === "function") {
+      const etiqueta = window.Identificacion.etiquetaTipoCorta(tipo, dialogo);
+      if (etiqueta) return etiqueta;
+    }
+    if (window.Identificacion && typeof window.Identificacion.etiquetaTipo === "function") {
+      const etiqueta = window.Identificacion.etiquetaTipo(tipo, dialogo);
+      if (etiqueta) return etiqueta;
+    }
+    if (typeof window.etiquetaTipoDePagina === "function") {
+      const etiqueta = window.etiquetaTipoDePagina(tipo);
+      if (etiqueta) return etiqueta;
+    }
+    return generico;
   }
 
   function textoResultado(j) {
@@ -97,7 +114,10 @@
       : window.tSeguro("js.verif.no_coincide"));
     if (!j.coincide && j.verificable !== false) {
       const partes = [];
-      if (j.numero) partes.push(etiquetaTipoCorta(j.tipo) + " " + j.numero);
+      if (j.numero) {
+        const etiqueta = etiquetaTipoCorta(j.tipo);
+        partes.push((etiqueta ? etiqueta + " " : "") + j.numero);
+      }
       if (j.nombre_completo) partes.push(j.nombre_completo);
       if (partes.length) texto += window.tSeguro("js.verif.documento_presentado", {partes: partes.join(" · ")});
     }
@@ -131,7 +151,11 @@
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tipo: tipoStored, contenido: valor, numero: String(numero || "") }),
+        body: JSON.stringify({
+          ...(tipoStored ? { tipo: tipoStored } : {}),
+          contenido: valor,
+          numero: String(numero || ""),
+        }),
       });
       j = await leerRespuesta(r);
     } catch (err) {
@@ -178,21 +202,35 @@
       alert(window.tSeguro("js.verif.no_identificar"));
       return;
     }
+    const perfil = window.Identificacion && typeof window.Identificacion.perfil === "function"
+      ? window.Identificacion.perfil(dialogo)
+      : null;
+    const tipoDefecto = window.Identificacion && typeof window.Identificacion.tipoPorDefecto === "function"
+      ? window.Identificacion.tipoPorDefecto(dialogo)
+      : "";
+    const tipoPerfil = String(tipoDefecto || "").trim().toUpperCase();
+    const tipoCandidato = String(
+      btn.dataset.tipo
+      || (tipoPerfil && tipoPerfil !== TIPO_GENERICO_PERFIL ? tipoPerfil : "")
+    ).trim().toUpperCase();
     limpiar();
     huboVerificacion = false;
     abridor = btn;
     seccionOrigen = btn.closest("section[id]") ? btn.closest("section[id]").id : "";
     uuidActual = uuid;
-    tipoStored = (btn.dataset.tipo || "CC").toUpperCase();
+    tipoStored = tipoCandidato;
     const documento = normalizarTexto(btn.dataset.documento, 160) || window.tSeguro("js.verif.documento_registrado");
     const metodo = btn.dataset.metodo || "";
     const contexto = normalizarTexto(btn.dataset.contexto, 300);
+    const autoridad = normalizarTexto(dialogo.dataset ? dialogo.dataset.autoridad : "", 120)
+      || (perfil && perfil.autoridad_documento)
+      || window.tSeguro("js.verif.autoridad_generica");
     const detallesPegado = dialogo.querySelector(".verificar-texto");
     if (detallesPegado) detallesPegado.open = Boolean(metodo && metodo !== "manual" && metodo !== "foto");
     const claveResumen = metodo ? "js.verif.resumen_con_metodo" : "js.verif.resumen";
     const parametrosResumen = metodo ? {documento, metodo: etiquetaMetodo(metodo)} : {documento};
     resumen.textContent = (contexto ? contexto + ". " : "") +
-      window.tSeguro(claveResumen, parametrosResumen);
+      window.tSeguro(claveResumen, {...parametrosResumen, autoridad});
     if (!dialogo.open) dialogo.showModal();
     if (capturadorUsbCotejo) {
       capturadorUsbCotejo.reanudar();

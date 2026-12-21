@@ -1,13 +1,15 @@
 {#- Contenido de la celda «Entregado a»: requiere un item de paquetes_con_nombres
     (ver contrato en guarda_paquetes.html). Las claves chip.* no deben incluir
     separadores finales; los « · » se concatenan en esta macro. -#}
-{% macro chip_metodo_entrega(metodo) -%}
+{% macro chip_metodo_entrega(metodo, perfil=none) -%}
+{%- set perfil = perfil if perfil is not none else (perfil_de_usuario(user if user is defined else None) if perfil_de_usuario is defined else none) -%}
+{%- set documento = (perfil.documento_principal if perfil and perfil.documento_principal else t('doc.documento_generico')) -%}
 {%- if metodo == "qr" -%}
 <span class="chip metodo-qr" title="{{ t('chip.entrega_qr_title') }}">{{ t('chip.entrega_qr') }}</span>
 {%- elif metodo == "codigo" -%}
 <span class="chip metodo-alternativa" title="{{ t('chip.entrega_codigo_title') }}">{{ t('chip.entrega_codigo') }}</span>
 {%- elif metodo == "busqueda" -%}
-<span class="chip metodo-alternativa" title="{{ t('chip.entrega_busqueda_title') }}">{{ t('chip.entrega_busqueda') }}</span>
+<span class="chip metodo-alternativa" title="{{ t('chip.entrega_busqueda_title', documento=documento) }}">{{ t('chip.entrega_busqueda') }}</span>
 {%- elif metodo is none -%}
 <span class="chip metodo-sin-registro" title="{{ t('chip.entrega_sin_metodo_title') }}">{{ t('chip.entrega_sin_metodo') }}</span>
 {%- else -%}
@@ -17,9 +19,11 @@
 
 
 {#- Los métodos deben corresponder con METODOS_DOCUMENTO/METODOS_CODIGO de app/documentos.py. -#}
-{% macro chip_metodo_documento(metodo) -%}
+{% macro chip_metodo_documento(metodo, perfil=none) -%}
+{%- set perfil = perfil if perfil is not none else (perfil_de_usuario(user if user is defined else None) if perfil_de_usuario is defined else none) -%}
+{%- set documento = (perfil.documento_principal if perfil and perfil.documento_principal else t('doc.documento_generico')) -%}
 {%- if metodo == "pdf417" -%}
-<span class="chip doc-codigo" title="{{ t('chip.doc_codigo_title') }}">{{ t('chip.doc_codigo') }}</span>
+<span class="chip doc-codigo" title="{{ t('chip.doc_codigo_title', documento=documento) }}">{{ t('chip.doc_codigo') }}</span>
 {%- elif metodo == "qr" -%}
 <span class="chip doc-codigo" title="{{ t('chip.doc_qr_title') }}">{{ t('chip.doc_qr') }}</span>
 {%- elif metodo == "mrz" -%}
@@ -36,8 +40,9 @@
 {%- endmacro %}
 
 
-{% macro evidencia_documento_item(item) -%}
-{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.documento %} · {{ item.documento }} {{ chip_metodo_documento(item.metodo_doc) }}{% elif item.metodo_doc %} · {{ chip_metodo_documento(item.metodo_doc) }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}
+{% macro evidencia_documento_item(item, perfil=none) -%}
+{%- set perfil = perfil if perfil is not none else (perfil_de_usuario(user if user is defined else None) if perfil_de_usuario is defined else none) -%}
+{{ item.destinatario }}{% if item.celular %} <small>{{ item.celular }}</small>{% endif %}{% if item.documento %} · {{ item.documento }} {{ chip_metodo_documento(item.metodo_doc, perfil) }}{% elif item.metodo_doc %} · {{ chip_metodo_documento(item.metodo_doc, perfil) }}{% endif %}{% if item.destino %} · {{ item.destino }}{% endif %}
 {% if item.doc_verificado_at %}<br><small class="verificacion-doc {{ 'ok' if item.doc_verificado_coincide else 'error' }}">{{ t('chip.cotejado', resultado=(t('chip.cotejado_coincide') if item.doc_verificado_coincide else t('chip.cotejado_no_coincide'))) }}{% if item.doc_verificado_formato %} · {{ item.doc_verificado_formato }}{% endif %}{% if item.doc_verificado_por %} · {{ item.doc_verificado_por }}{% endif %} · {{ item.doc_verificado_at|dt }}{% if item.doc_verificaciones > 1 %} {{ t('chip.veces', veces=item.doc_verificaciones) }}{% endif %}</small>{% endif %}
 {% if item.metodo_doc == "foto" %}<br><small class="nota-manual">{{ t('chip.foto_soporte_nota') }}</small>{% elif item.documento and not item.doc_verificable %}<br><small class="nota-manual">{{ t('chip.sin_firma_nota') }}</small>{% elif item.metodo_doc and not item.doc_verificable %}<br><small class="nota-manual">{{ t('chip.evidencia_incompleta') }}</small>{% endif %}
 {% set referencia_paquete = item.p.short_code or item.p.nombre_tercero or t('comun.sin_dato') %}

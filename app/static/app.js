@@ -24,6 +24,305 @@ async function leerJson(r) {
 
 // Misma frase cuando falla la red, para que el copy no se separe entre páginas.
 const AVISO_SIN_CONEXION = window.tSeguro("app.sin_conexion");
+const ZONA_HORARIA_RESPALDO = "America/Bogota";
+
+// El servidor sirve el perfil del país del conjunto en data-perfil-pais
+// (base.html). Estas funciones son el único lector/fallback de textos de
+// perfil en el cliente; identificacion.js mantiene su propia normalización
+// para el campo de documento. El perfil es estático por página: se cachea
+// por valor crudo del atributo y se invalida si cambia.
+let perfilPaginaCache = undefined;
+let perfilPaginaCacheCrudo = null;
+let perfilPaginaCacheRaiz = null;
+let perfilPaginaRaiz = null;
+
+function perfilDePagina() {
+  if (typeof document === "undefined") return null;
+  if (!perfilPaginaRaiz || !perfilPaginaRaiz.isConnected) {
+    perfilPaginaRaiz = document.querySelector("[data-perfil-pais]");
+  }
+  const raiz = perfilPaginaRaiz;
+  if (!raiz) return null;
+  const crudo = raiz.dataset ? raiz.dataset.perfilPais : "";
+  if (
+    perfilPaginaCache !== undefined
+    && perfilPaginaCacheRaiz === raiz
+    && perfilPaginaCacheCrudo === crudo
+  ) {
+    return perfilPaginaCache;
+  }
+  let perfil = null;
+  if (crudo) {
+    try {
+      perfil = JSON.parse(crudo);
+    } catch (err) {
+      console.warn("perfil de país inválido; se usa el respaldo de página:", err);
+      perfil = null;
+    }
+  }
+  perfilPaginaCache = perfil;
+  perfilPaginaCacheRaiz = raiz;
+  perfilPaginaCacheCrudo = crudo;
+  return perfil;
+}
+
+// Respaldo documentado solo para páginas sin data-perfil-pais o con JSON
+// inválido (las vistas con usuario sirven el atributo desde base.html). Usa
+// texto genérico de documento, sin afirmar reglas específicas de un país.
+const TEXTOS_PERFIL_RESPALDO = {
+  texto_reclamo_documento: window.tSeguro("js.perfil.texto_reclamo_documento"),
+  texto_cotejo_nombre: window.tSeguro("js.perfil.texto_cotejo_nombre"),
+  texto_cotejo_nombre_apellidos: window.tSeguro("js.perfil.texto_cotejo_nombre_apellidos"),
+};
+
+const CAMPOS_PERFIL_AVISADOS = new Set();
+
+function textoPerfilDePagina(campo) {
+  const perfil = perfilDePagina();
+  if (perfil && perfil[campo]) return perfil[campo];
+  const respaldo = TEXTOS_PERFIL_RESPALDO[campo] || "";
+  if (!respaldo && !CAMPOS_PERFIL_AVISADOS.has(campo)) {
+    CAMPOS_PERFIL_AVISADOS.add(campo);
+    console.warn("perfil sin texto para " + campo);
+  }
+  return respaldo;
+}
+
+let zonaHorariaCache = undefined;
+let zonaHorariaCachePerfil = null;
+let zonaHorariaCacheCrudo = null;
+
+function zonaHorariaDePagina() {
+  const perfil = perfilDePagina();
+  const crudoZona = perfil && perfil.zona_horaria ? String(perfil.zona_horaria) : "";
+  if (
+    zonaHorariaCache !== undefined
+    && zonaHorariaCachePerfil === perfil
+    && zonaHorariaCacheCrudo === crudoZona
+  ) {
+    return zonaHorariaCache;
+  }
+  const candidata = (perfil && perfil.zona_horaria) || "";
+  // Respaldo explícito al país por defecto del servidor (CO). Las vistas con
+  // perfil siempre traen zona_horaria; si falta o es inválida, se avisa.
+  let valida = ZONA_HORARIA_RESPALDO;
+  if (!candidata) {
+    console.warn("perfil sin zona_horaria; se usa " + ZONA_HORARIA_RESPALDO);
+  } else {
+    try {
+      if (typeof Intl === "undefined" || typeof Intl.DateTimeFormat !== "function") {
+        throw new Error("Intl no disponible");
+      }
+      const formato = new Intl.DateTimeFormat(undefined, { timeZone: candidata });
+      if (!formato.resolvedOptions || !formato.resolvedOptions().timeZone) {
+        throw new Error("zona sin resolver");
+      }
+      valida = candidata;
+    } catch (err) {
+      console.warn("zona horaria de perfil no válida; se usa " + ZONA_HORARIA_RESPALDO + ":", candidata);
+    }
+  }
+  zonaHorariaCache = valida;
+  zonaHorariaCachePerfil = perfil;
+  zonaHorariaCacheCrudo = crudoZona;
+  return valida;
+}
+
+function etiquetaTipoDePagina(tipo) {
+  const generico = window.tSeguro("doc.documento_generico");
+  const perfil = perfilDePagina();
+  let clave = String(tipo || "").toUpperCase();
+  if (!clave) clave = String((perfil && perfil.tipo_defecto) || "").toUpperCase();
+  if (!clave) return generico;
+  const etiquetasRaw = perfil && perfil.etiquetas_tipo;
+  const etiquetas = etiquetasRaw && typeof etiquetasRaw === "object" && !Array.isArray(etiquetasRaw)
+    ? etiquetasRaw
+    : {};
+  const claveEtiqueta = Object.keys(etiquetas).find((item) => String(item).toUpperCase() === clave);
+  if (claveEtiqueta) {
+    const valor = etiquetas[claveEtiqueta];
+    if (typeof valor === "string" && valor) return valor;
+  }
+  const tipos = perfil && Array.isArray(perfil.tipos) ? perfil.tipos : [];
+  const info = tipos.find((item) => String((item && item.valor) || "").toUpperCase() === clave);
+  if (info) {
+    const etiqueta = info.etiqueta_corta || info.etiqueta;
+    if (typeof etiqueta === "string" && etiqueta) return etiqueta;
+  }
+  if (/^[A-Z0-9_]{1,8}$/.test(clave)) {
+    const claveDoc = "doc.etiqueta." + clave;
+    const etiquetaDoc = window.tSeguro(claveDoc);
+    if (typeof etiquetaDoc === "string" && etiquetaDoc && etiquetaDoc !== claveDoc) {
+      return etiquetaDoc;
+    }
+  }
+  return typeof generico === "string" && generico && generico !== "doc.documento_generico"
+    ? generico
+    : "";
+}
+
+const CLAVES_METODO_RESPALDO = {
+  manual: "doc.metodo.manual",
+  pdf417: "doc.metodo.pdf417",
+  qr: "doc.metodo.qr",
+  mrz: "doc.metodo.mrz",
+  foto: "doc.metodo.foto",
+};
+
+function etiquetaMetodoDePagina(metodo) {
+  const clave = String(metodo || "").trim().toLowerCase();
+  if (!clave) return window.tSeguro(CLAVES_METODO_RESPALDO.manual);
+  if (window.Identificacion && typeof window.Identificacion.etiquetaMetodo === "function") {
+    return window.Identificacion.etiquetaMetodo(clave);
+  }
+  const claveCatalogo = CLAVES_METODO_RESPALDO[clave];
+  return window.tSeguro(claveCatalogo || "doc.metodo.no_reconocido");
+}
+
+function tipoPorDefectoDocumento() {
+  const perfil = perfilDePagina();
+  if (perfil) {
+    const tipos = Array.isArray(perfil.tipos) ? perfil.tipos : [];
+    const tipo = String(perfil.tipo_defecto || (tipos[0] && tipos[0].valor) || "").toUpperCase();
+    if (tipo) return tipo;
+  }
+  if (window.Identificacion && typeof window.Identificacion.tipoPorDefecto === "function") {
+    const tipo = window.Identificacion.tipoPorDefecto();
+    if (tipo) return tipo;
+  }
+  return "";
+}
+
+function campoTipoEdicion(form) {
+  const contenedor = form && form.querySelector
+    ? form.querySelector("[data-identificacion]")
+    : null;
+  return (form && form.querySelector
+    ? form.querySelector("[data-id-tipo], select[name=id_tipo]")
+    : null) || (contenedor && contenedor.querySelector
+    ? contenedor.querySelector("select")
+    : null);
+}
+
+function aplicarTipoEdicion(form, tipoOriginal) {
+  const select = campoTipoEdicion(form);
+  const tipo = String(
+    tipoOriginal
+    || (select && select.options && select.options[0] && select.options[0].value)
+    || tipoPorDefectoDocumento()
+    || ""
+  ).toUpperCase();
+  if (select && tipo) {
+    Array.from(select.options).forEach((opcion) => {
+      if (opcion.dataset.historicoEdicion !== "1") return;
+      if (opcion.value !== tipo) {
+        opcion.remove();
+        return;
+      }
+      delete opcion.dataset.historicoEdicion;
+      delete opcion.dataset.historico;
+    });
+    const existe = Array.from(select.options).some((opcion) => opcion.value === tipo);
+    if (existe) {
+      select.value = tipo;
+    } else {
+      const opcion = document.createElement("option");
+      opcion.value = tipo;
+      opcion.textContent = window.tSeguro("doc.documento_generico");
+      opcion.dataset.historico = "1";
+      opcion.dataset.historicoEdicion = "1";
+      select.append(opcion);
+      select.value = tipo;
+    }
+  }
+  return tipo;
+}
+
+function campoNumeroEdicion(form) {
+  if (!form || !form.querySelector) return null;
+  const contenedor = form.querySelector("[data-identificacion]");
+  const numeroId = contenedor && contenedor.dataset ? contenedor.dataset.numeroId : "";
+  const porId = numeroId && form.ownerDocument
+    ? (() => {
+      const candidato = form.ownerDocument.getElementById(numeroId);
+      return candidato && typeof form.contains === "function" && form.contains(candidato)
+        ? candidato
+        : null;
+    })()
+    : null;
+  return form.querySelector("[data-id-numero], input[name=id_number]")
+    || porId
+    || form.querySelector("#edit-v-id");
+}
+
+// Lectura del documento en formularios de edición. Si identificacion.js no
+// está disponible, usa el tipo original guardado en el dataset del formulario
+// (o el select montado) para no enviar un id_tipo vacío.
+function documentoEdicionVisita(form) {
+  if (window.Identificacion && typeof window.Identificacion.leer === "function") {
+    const doc = window.Identificacion.leer(form);
+    if (!doc || typeof doc !== "object") {
+      return { numero: "", tipo: "", metodo: "", firma: "", sinDocumento: true };
+    }
+    const tieneDatos = Boolean(
+      doc.numero || doc.metodo || doc.firma
+      || doc.contenido || doc.foto || doc.evidenciaPrevia
+    );
+    return tieneDatos ? { ...doc, sinDocumento: false } : {
+      numero: "", tipo: "", metodo: "", firma: "", sinDocumento: true,
+    };
+  }
+  // Estos selectores deben mantenerse alineados con `campo_identificacion`
+  // y con los campos que monta `identificacion.js` en los formularios de edición.
+  const input = campoNumeroEdicion(form);
+  const select = campoTipoEdicion(form);
+  const metodoInput = form && form.querySelector
+    ? form.querySelector("[data-id-metodo], input[name=id_metodo]")
+    : null;
+  const firmaInput = form && form.querySelector
+    ? form.querySelector("[data-id-firma], input[name=id_firma]")
+    : null;
+  const contenedor = form && form.querySelector
+    ? form.querySelector("[data-identificacion]")
+    : null;
+  const oculto = Boolean(
+    contenedor && (
+      contenedor.hidden
+      || (contenedor.classList && contenedor.classList.contains("hidden"))
+      || (contenedor.closest && contenedor.closest("[hidden]"))
+    )
+  );
+  const hayNumero = Boolean(
+    input && input.type !== "hidden" && !input.disabled && !input.readOnly
+  );
+  if (!contenedor || oculto || !hayNumero) {
+    // Sin el campo visible del número no hay documento editable que leer;
+    // editar otros datos no debe pisar la evidencia guardada con vacíos.
+    if (contenedor && !oculto && !hayNumero) {
+      console.warn("contenedor de identificación sin campo de número visible");
+    }
+    return { numero: "", tipo: "", metodo: "", firma: "", sinDocumento: true };
+  }
+  const numero = input ? input.value.trim() : "";
+  const metodo = metodoInput ? metodoInput.value : "";
+  const firma = firmaInput ? firmaInput.value : "";
+  if (!numero || (!metodo && !firma)) {
+    return { numero: "", tipo: "", metodo: "", firma: "", sinDocumento: true };
+  }
+  const tipo = String(
+    (form && form.dataset && form.dataset.tipoOriginal)
+    || (select && select.value)
+    || tipoPorDefectoDocumento()
+    || ""
+  ).toUpperCase();
+  return {
+    numero,
+    tipo,
+    metodo,
+    firma,
+    sinDocumento: false,
+  };
+}
 
 // Texto plano para diálogos nativos: sin controles, una sola línea.
 function textoDialogo(texto) {
@@ -146,7 +445,7 @@ function conTorreConfigurada(datos, campoId) {
 // Campos de documento que viajan en un PATCH de visita; sin contenido si no se
 // escaneó un código nuevo (el backend conserva la evidencia anterior).
 function datosDocumentoVisita(doc) {
-  if (!doc) return {};
+  if (!doc || doc.sinDocumento) return {};
   const datos = {
     id_number: doc.numero,
     id_tipo: doc.tipo,
@@ -165,17 +464,35 @@ function formatearFechaHora(iso) {
   const fecha = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(texto) ? texto : texto + "Z");
   if (Number.isNaN(fecha.getTime())) return "";
   try {
+    const zona = zonaHorariaDePagina();
     const idiomaDocumento = (document.documentElement && document.documentElement.lang) || window.VIE_IDIOMA || "es";
-    return new Intl.DateTimeFormat(String(idiomaDocumento).toLowerCase().startsWith("en") ? "en-US" : "es-CO", {
+    const locale = String(idiomaDocumento).toLowerCase().startsWith("en") ? "en-US" : "es-CO";
+    const opciones = {
       day: "2-digit",
       month: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
-      timeZone: "America/Bogota",
-    }).format(fecha);
+      timeZone: zona,
+    };
+    try {
+      return new Intl.DateTimeFormat(locale, opciones).format(fecha);
+    } catch (err) {
+      try {
+        return new Intl.DateTimeFormat(locale, {
+          ...opciones,
+          timeZone: ZONA_HORARIA_RESPALDO,
+        }).format(fecha);
+      } catch (errRespaldo) {
+        return window.tSeguro("app.fecha_utc_respaldo", {
+          fecha: fecha.toISOString().slice(0, 16).replace("T", " "),
+        });
+      }
+    }
   } catch (err) {
-    return fecha.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+    return window.tSeguro("app.fecha_utc_respaldo", {
+      fecha: fecha.toISOString().slice(0, 16).replace("T", " "),
+    });
   }
 }
 
@@ -200,6 +517,16 @@ function configurarRolVisitante(select, campoOtro) {
 document.querySelectorAll("[data-rol-otro-campo]").forEach(select => {
   configurarRolVisitante(select, document.getElementById(select.dataset.rolOtroCampo));
 });
+
+// Los scripts de cada pantalla comprueban estas funciones en window.
+window.zonaHorariaDePagina = zonaHorariaDePagina;
+window.textoPerfilDePagina = textoPerfilDePagina;
+window.etiquetaTipoDePagina = etiquetaTipoDePagina;
+window.etiquetaMetodoDePagina = etiquetaMetodoDePagina;
+window.tipoPorDefectoDocumento = tipoPorDefectoDocumento;
+window.campoNumeroEdicion = campoNumeroEdicion;
+window.aplicarTipoEdicion = aplicarTipoEdicion;
+window.documentoEdicionVisita = documentoEdicionVisita;
 
 // --- Llevar al resultado después de una acción ---
 // Un solo lugar mueve la vista y el foco. Tras una recarga, la página guarda

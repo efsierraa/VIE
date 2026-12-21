@@ -4,6 +4,7 @@
 {% from "_identificacion.html" import campo_identificacion with context %}
 {% block title %}{{ t('historial.titulo_pagina') }}{% endblock %}
 {% block content %}
+{% set perfil = perfil_de_usuario(user if user is defined else None) %}
 <h1>{{ t('historial.titulo') }}</h1>
 
 <section class="card">
@@ -78,7 +79,7 @@
     <tbody>
     {% for v in visits %}
     <tr>
-      <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.manual %} <span class="chip manual">{{ t('estado.manual') }}</span>{% endif %}{% if v.uuid in editados %} <span class="chip editada">{{ t('estado.editada') }}</span>{% endif %}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}{% if v.id_number %}<br><small>{{ etiqueta_tipo(v.id_tipo) }} {{ v.id_number }}</small> {{ chip_metodo_documento(v.id_metodo) }}{% endif %}{% if v.uuid in fotos_documento %}<br><a class="small" href="/api/visits/{{ v.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="{{ t('guarda.foto_documento_alt') }}">{{ t('chip.ver_foto_documento') }}</a>{% endif %}</td>
+      <td>{{ v.visitor_name }}<br><small>{{ rol_visitante_label(v.visitor_role, v.visitor_role_otro) }}</small>{% if v.manual %} <span class="chip manual">{{ t('estado.manual') }}</span>{% endif %}{% if v.uuid in editados %} <span class="chip editada">{{ t('estado.editada') }}</span>{% endif %}{% if v.visitor_celular %}<br><small>{{ v.visitor_celular }}</small>{% endif %}{% if v.id_number %}<br><small>{{ etiqueta_tipo(v.id_tipo) }} {{ v.id_number }}</small> {{ chip_metodo_documento(v.id_metodo, perfil) }}{% endif %}{% if v.uuid in fotos_documento %}<br><a class="small" href="/api/visits/{{ v.uuid }}/documento-foto" data-ampliar-imagen data-imagen-alt="{{ t('guarda.foto_documento_alt') }}">{{ t('chip.ver_foto_documento') }}</a>{% endif %}</td>
       <td><span class="observacion" title="{{ v.subject }}">{{ v.subject }}</span></td>
       <td>{{ texto_destino(user, v.tower, v.apartment, mostrar_torre=True) or "—" }}</td>
       <td>{{ names.get(v.resident_id, "—") }}</td>
@@ -87,7 +88,7 @@
       <td>{{ v.exit_at|dt }}</td>
       <td>{% if v.entry_at and v.exit_at %}{{ (v.exit_at - v.entry_at)|dur }}{% else %}—{% endif %}</td>
       <td>{{ names.get(v.entry_guard_id, "—") }}</td>
-      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr-hist-visita="{{ v.uuid }}">{{ t('comun.ver_codigo') }}</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-idtipo="{{ v.id_tipo or 'CC' }}" data-idmetodo="{{ v.id_metodo or '' }}" data-foto-url="{{ ('/api/visits/' ~ v.uuid ~ '/documento-foto') if v.uuid in fotos_documento else '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">{{ t('comun.editar') }}</button>{% endif %}</td>
+      <td>{% if v.status in ("pendiente", "dentro") %}<button class="small" data-verqr-hist-visita="{{ v.uuid }}">{{ t('comun.ver_codigo') }}</button> {% endif %}{% if v.uuid in editables %}<button class="small" data-editar-visita="{{ v.uuid }}" data-nombres="{{ v.visitor_nombres or '' }}" data-apellidos="{{ v.visitor_apellidos or '' }}" data-asunto="{{ v.subject }}" data-idnum="{{ v.id_number or '' }}" data-idtipo="{{ v.id_tipo or '' }}" data-idmetodo="{{ v.id_metodo or '' }}" data-foto-url="{{ ('/api/visits/' ~ v.uuid ~ '/documento-foto') if v.uuid in fotos_documento else '' }}" data-cel="{{ v.visitor_celular or '' }}" data-rol="{{ v.visitor_role }}" data-rol-otro="{{ v.visitor_role_otro or '' }}" data-torre="{{ v.tower }}" data-apto="{{ v.apartment }}" data-estado="{{ v.status }}">{{ t('comun.editar') }}</button>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -109,7 +110,7 @@
 {% if ver_paquetes %}
 <h2>{{ t('historial.tab_paquetes') }}</h2>
 <section class="card">
-  <p class="hint">{{ t('historial.paquetes_ayuda') }}</p>
+  <p class="hint">{{ t('historial.paquetes_ayuda', documento=perfil.documento_principal, autoridad=perfil.autoridad_documento) }}</p>
   <div class="table-wrap{% if paquetes_hist %} tabla-wrap-cartas{% endif %}">
   {% if paquetes_hist %}
   <table class="tabla-cartas tabla-acciones-fija">
@@ -118,8 +119,8 @@
     {% for item in paquetes_hist %}
     <tr data-paquete-fila="{{ item.p.uuid }}">
       <td data-etiqueta="{{ t('comun.paquete') }}">{% if item.p.short_code %}{{ item.p.short_code }}{% elif item.p.tercero %}{{ item.p.nombre_tercero }} <span class="chip manual">{{ t('paquetes.no_registrado') }}</span>{% endif %}{% if item.p.uuid in editados %} <span class="chip editada">{{ t('estado.editado') }}</span>{% endif %}{% if item.p.numero_guia %}<br><small>{{ t('paquetes.guia_label') }} {{ item.p.numero_guia }}</small>{% endif %}{% if item.descripcion %}<br><span class="observacion" title="{{ item.descripcion }}">{{ item.descripcion }}</span>{% endif %}{% if item.foto_disponible %}<br><a class="small" href="/api/packages/{{ item.p.uuid }}/foto" data-ampliar-imagen data-imagen-alt="{{ t('paquetes.foto_paquete_alt', referencia=item.p.short_code or item.p.nombre_tercero) }}">{{ t('paquetes.ver_imagen') }}</a>{% else %}<br><small>{{ t('paquetes.imagen_borrada') }}</small>{% endif %}</td>
-      <td data-etiqueta="{{ t('paquetes.entregado_a') }}">{{ evidencia_documento_item(item) }}</td>
-      <td data-etiqueta="{{ t('comun.estado') }}"><span class="chip status-{{ item.p.status }}">{{ estado_label(item.p.status) }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.status == "entregado" and item.dias_sin_confirmar is not none %} <small class="auto">{{ t('historial.dias_sin_confirmar', n=item.dias_sin_confirmar, dias=(t('historial.dia') if item.dias_sin_confirmar == 1 else t('historial.dias'))) }}</small>{% endif %}{% if item.p.resuelta_at %} <small class="auto">{{ t('estado.disputa_resuelta') }}</small>{% endif %}</td>
+      <td data-etiqueta="{{ t('paquetes.entregado_a') }}">{{ evidencia_documento_item(item, perfil) }}</td>
+      <td data-etiqueta="{{ t('comun.estado') }}"><span class="chip status-{{ item.p.status }}">{{ estado_label(item.p.status) }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega, perfil) }}{% endif %}{% if item.p.status == "entregado" and item.dias_sin_confirmar is not none %} <small class="auto">{{ t('historial.dias_sin_confirmar', n=item.dias_sin_confirmar, dias=(t('historial.dia') if item.dias_sin_confirmar == 1 else t('historial.dias'))) }}</small>{% endif %}{% if item.p.resuelta_at %} <small class="auto">{{ t('estado.disputa_resuelta') }}</small>{% endif %}</td>
       <td data-etiqueta="{{ t('paquetes.recibido') }}">{{ item.p.created_at|dt }}</td>
       <td data-etiqueta="{{ t('paquetes.entregado') }}">{{ item.p.delivered_at|dt }}</td>
       <td data-etiqueta="{{ t('historial.confirmado') }}">{{ item.p.confirmed_at|dt }}</td>
@@ -236,8 +237,8 @@
     <label>{{ t('comun.asunto') }} <input id="edit-v-asunto" required maxlength="120"></label>
     {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta=t('guarda.identificacion'), numero_id="edit-v-id", nombres_id="edit-v-nombres", apellidos_id="edit-v-apellidos") }}
     <label>{{ t('comun.celular_whatsapp') }}
-      <input id="edit-v-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required aria-describedby="edit-v-cel-ayuda">
-      <span class="campo-ayuda" id="edit-v-cel-ayuda">{{ t('guarda.celular_visita_ayuda') }}</span>
+      <input id="edit-v-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required placeholder="{{ perfil.placeholder_celular }}" aria-describedby="edit-v-cel-ayuda">
+      <span class="campo-ayuda" id="edit-v-cel-ayuda">{{ t('guarda.celular_visita_ayuda', ayuda=perfil.ayuda_whatsapp) }}</span>
     </label>
     {{ campo_rol_visitante("edit-v-rol", "edit-v-rol-otro") }}
     <div class="row">
@@ -268,9 +269,9 @@
     <label>{{ t('paquetes.numero_guia_opcional') }} <input id="edit-p-guia" maxlength="40"></label>
     <label>{{ t('paquetes.descripcion_opcional') }} <input id="edit-p-desc" maxlength="200"></label>
     <label>{{ t('paquetes.celular_destinatario') }}
-      <input id="edit-p-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required>
+      <input id="edit-p-cel" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" required placeholder="{{ perfil.placeholder_celular }}">
     </label>
-    <p class="hint">{{ t('paquetes.editar_celular_ayuda') }}</p>
+    <p class="hint">{{ t('paquetes.editar_celular_ayuda', ayuda=perfil.ayuda_whatsapp) }}</p>
     <p class="hint">{{ t('historial.edicion_registrada') }}</p>
     <button type="submit">{{ t('comun.guardar_cambios') }}</button>
   </form>

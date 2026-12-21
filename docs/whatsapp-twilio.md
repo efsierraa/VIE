@@ -28,10 +28,12 @@ Antes de configurar el canal necesitas:
 - El **Account SID** (empieza por `AC`) y el **Auth Token** de esa cuenta.
 - Un **remitente**: el número del sandbox para pruebas o un remitente de WhatsApp Business
   aprobado para producción.
-- El **celular del destinatario en formato internacional**. VIE interpreta 10 dígitos como
-  colombianos: si empiezan por 3 les agrega `+57`; los fijos y los que no empiezan por 3 se
-  descartan. Para otro país, guarda el número con su indicativo (11 a 15 dígitos). Un número
-  de 7 a 9 dígitos no recibe WhatsApp.
+- El **celular del destinatario en formato internacional**. VIE aplica el perfil del país
+  del conjunto (`app/paises.py`, ver [`docs/paises.md`](paises.md)). Colombia (`CO`)
+  antepone `+57` a los 10 dígitos que empiezan por 3 y descarta fijos; México (`MX`)
+  antepone `+52` a los 10 nacionales; Estados Unidos (`US`) antepone `+1` a los 10
+  nacionales. Los números internacionales explícitos de 11 a 15 dígitos se conservan y un
+  número de 7 a 9 dígitos no recibe WhatsApp.
 - El **consentimiento del destinatario**. En el sandbox, el residente se une con su propio
   celular; en producción, WhatsApp exige que la persona haya aceptado recibir mensajes de
   tu negocio.
@@ -188,8 +190,9 @@ Para invitaciones, el resultado del intento se devuelve al panel al crear o reen
 
 **No hay reintentos con backoff para avisos de paquete.** Un `error` no se reintenta de
 inmediato. `seco` y `error` no cuentan como aviso entregado, así que un barrido de otro día
-puede volver a intentarlo; la clave única por paquete, canal y fecha de Bogotá impide un
-segundo intento el mismo día (el intento omitido deja `recordatorio_omitido`). Solo las filas
-`enviado` cuentan para la ventana de tres días entre recordatorios. Las invitaciones no se
+puede volver a intentarlo; la clave única por paquete, canal y fecha local del conjunto
+(`America/Bogota` para Colombia, según el perfil del país) impide un segundo intento el
+mismo día (el intento omitido deja `recordatorio_omitido`). Solo las filas `enviado`
+cuentan para la ventana de tres días entre recordatorios. Las invitaciones no se
 reintentan automáticamente: el administrador debe pulsar **Reenviar invitación** o **Nueva
 invitación**.

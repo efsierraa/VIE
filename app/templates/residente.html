@@ -4,6 +4,7 @@
 {% from "_identificacion.html" import campo_identificacion with context %}
 {% block title %}{{ t('residente.titulo_pagina') }}{% endblock %}
 {% block content %}
+{% set perfil = perfil_de_usuario(user if user is defined else None) %}
 <h1>{{ t('residente.titulo') }}</h1>
 {% if aviso %}
 <section class="card" id="aviso-card">
@@ -48,8 +49,8 @@
     <label>{{ t('comun.asunto') }} <input name="subject" required maxlength="120" placeholder="{{ t('residente.asunto_placeholder') }}"></label>
     {{ campo_identificacion("id_number", "id_tipo", "id_metodo", "id_firma", etiqueta=t('residente.documento_visitante'), con_escaneo=False, con_foto=False, solo_numero=True, nombres_id="visit-nombres", apellidos_id="visit-apellidos", ayuda=t('residente.ayuda_documento_visitante')) }}
     <label>{{ t('comun.celular_whatsapp') }}
-      <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required placeholder="{{ t('residente.celular_placeholder') }}" aria-describedby="residente-celular-ayuda">
-      <span class="campo-ayuda" id="residente-celular-ayuda">{{ t('residente.celular_ayuda') }}</span>
+      <input name="visitor_celular" type="tel" inputmode="tel" autocomplete="tel" required placeholder="{{ perfil.placeholder_celular }}" aria-describedby="residente-celular-ayuda">
+      <span class="campo-ayuda" id="residente-celular-ayuda">{{ t('residente.celular_ayuda', ayuda=perfil.ayuda_whatsapp) }}</span>
     </label>
     {{ campo_rol_visitante("rol-visita", "rol-visita-otro") }}
     <label>{{ t('residente.vigencia') }}
@@ -147,7 +148,7 @@
         {% if item.evidencia_doc %}<br><small class="evidencia-doc">{{ item.evidencia_doc }}</small>{% endif %}
         {% if item.doc_verificado_at %}<br><small class="verificacion-doc {{ cotejo_clase }}">{{ t('residente.cotejo_posterior', resultado=cotejo_resultado, fecha=item.doc_verificado_at|dt) }}</small>{% elif item.evidencia_codigo and item.p.status in ("entregado", "disputa") %}<br><small class="verificacion-doc">{{ t('residente.cotejo_sin_verificar') }}</small>{% endif %}
       </td>
-      <td data-etiqueta="{{ t('residente.estado') }}"><span class="chip status-{{ item.p.status }}">{{ estado_label(item.p.status) }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">{{ t('estado.disputa_resuelta') }}</small>{% endif %}</td>
+      <td data-etiqueta="{{ t('residente.estado') }}"><span class="chip status-{{ item.p.status }}">{{ estado_label(item.p.status) }}</span>{% if item.p.delivered_at %} {{ chip_metodo_entrega(item.p.metodo_entrega, perfil) }}{% endif %}{% if item.p.resuelta_at %} <small class="auto">{{ t('estado.disputa_resuelta') }}</small>{% endif %}</td>
       <td data-etiqueta="{{ t('residente.recibido') }}">{{ item.p.created_at|dt }}</td>
       <td data-etiqueta="{{ t('residente.entregado') }}">{{ item.p.delivered_at|dt }}</td>
       <td data-etiqueta="{{ t('residente.acciones') }}">{% if item.p.status == "entregado" %}<button class="small" type="button" data-confirmar="{{ item.p.uuid }}">{{ t('residente.confirmar_recepcion') }}</button><button class="small danger" type="button" data-disputar="{{ item.p.uuid }}">{{ t('residente.no_recibi') }}</button>{% elif item.p.status == "disputa" %}{% if item.p.resuelta_residente %}<small class="auto">{{ t('residente.acuerdo_registrado') }}</small>{% else %}<button class="small" type="button" data-resolver="{{ item.p.uuid }}">{{ t('paquetes.resolver_disputa') }}</button>{% if item.p.resuelta_porteria %}<br><small class="auto">{{ t('residente.porteria_confirmo') }}</small>{% else %}<br><small class="hint">{{ t('residente.aceptar_ayuda') }}</small>{% endif %}{% endif %}{% endif %}</td>

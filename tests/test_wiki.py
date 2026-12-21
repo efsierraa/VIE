@@ -51,6 +51,7 @@ GUIA_USUARIO_BILINGUE = {
     "entrega-qr",
     "paquetes-confirmacion",
     "piscina",
+    "paises",
     "roles-visitante",
     "soporte",
 }

@@ -5,18 +5,25 @@
 (function () {
   "use strict";
 
-  const TIPOS = [
-    { valor: "CC", etiqueta: window.tSeguro("doc.tipo.CC") },
-    { valor: "CE", etiqueta: window.tSeguro("doc.tipo.CE") },
-    { valor: "PAS", etiqueta: window.tSeguro("doc.tipo.PAS") },
-  ];
+  if (typeof window.tSeguro !== "function") {
+    console.warn("i18n_base.js no cargó tSeguro; se usan claves como respaldo");
+    window.tSeguro = function (clave) { return clave; };
+  }
+  const DOCUMENTO_GENERICO = window.tSeguro("doc.documento_generico");
+  function esClavePeligrosa(clave) {
+    const k = String(clave || "").toLowerCase();
+    return k === "__proto__" || k === "constructor" || k === "prototype";
+  }
   const CLAVE_CAMARA = "vie_camara_id";
   const URL_HTML5_QRCODE = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
   const INTEGRIDAD_HTML5_QRCODE = "sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+";
   const URL_JSQR = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
   const INTEGRIDAD_JSQR = "sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx";
   const INTERVALO_DOCUMENTO_MS = 160;
+  // Métodos de código que entiende el analizador del servidor; cada perfil
+  // declara cuáles acepta por tipo en `metodos_codigo`.
   const METODOS_CODIGO = new Set(["pdf417", "qr", "mrz"]);
+  const METODOS_AVISADOS = new Set();
   const ETIQUETAS_METODO = {
     manual: window.tSeguro("doc.metodo.manual"),
     pdf417: window.tSeguro("doc.metodo.pdf417"),
@@ -24,33 +31,6 @@
     mrz: window.tSeguro("doc.metodo.mrz"),
     foto: window.tSeguro("doc.metodo.foto"),
   };
-  const ETIQUETAS_TIPO_CORTAS = {
-    CC: window.tSeguro("doc.etiqueta.CC"),
-    CE: window.tSeguro("doc.etiqueta.CE"),
-    PAS: window.tSeguro("doc.etiqueta.PAS"),
-  };
-
-  const TEXTOS = {
-    CC: {
-      escanear: window.tSeguro("js.id.esc_documento"),
-      ayudaCodigo: window.tSeguro("js.id.ayuda_codigo_cc"),
-      ayudaManual: window.tSeguro("js.id.ayuda_manual_cc"),
-      pistaNumero: window.tSeguro("js.id.pista_cc"),
-    },
-    CE: {
-      escanear: window.tSeguro("js.id.esc_ce"),
-      ayudaCodigo: window.tSeguro("js.id.ayuda_codigo_ce"),
-      ayudaManual: window.tSeguro("js.id.ayuda_manual_ce"),
-      pistaNumero: window.tSeguro("js.id.pista_ce"),
-    },
-    PAS: {
-      escanear: "",
-      ayudaCodigo: "",
-      ayudaManual: window.tSeguro("js.id.ayuda_manual_pas"),
-      pistaNumero: window.tSeguro("js.id.pista_pas"),
-    },
-  };
-
   const TEXTOS_VERIFICACION = {
     etiquetaNumero: window.tSeguro("js.id.ver_etiqueta_numero"),
     pistaNumero: window.tSeguro("js.id.ver_pista_numero"),
@@ -67,11 +47,48 @@
     sinCodigo: window.tSeguro("js.id.foto_sin_codigo"),
     conCodigo: window.tSeguro("js.id.foto_con_codigo"),
     lista: window.tSeguro("js.id.foto_lista"),
-    pasaporte: window.tSeguro("js.id.foto_pasaporte"),
     faltante: window.tSeguro("js.id.foto_faltante"),
     errorTipo: window.tSeguro("js.id.foto_error_tipo"),
     errorGrande: window.tSeguro("js.id.foto_error_grande"),
     errorLeer: window.tSeguro("js.id.foto_error_leer"),
+  };
+
+  // Respaldo mínimo si la página no trae data-perfil-pais (componente aislado o
+  // página sin sesión). El servidor sigue siendo la autoridad y el perfil real
+  // trae los textos/reglas del país; aquí solo hay una opción genérica para no
+  // renderizar un selector vacío, sin duplicar datos de negocio.
+  const PERFIL_FALLBACK = {
+    codigo: "",
+    nombre: "",
+    prefijo: "",
+    etiqueta: "",
+    zona_horaria: "",
+    placeholder_celular: "",
+    ayuda_whatsapp: "",
+    texto_movil_whatsapp: "",
+    documento_principal: DOCUMENTO_GENERICO.toLowerCase(),
+    autoridad_documento: "",
+    texto_reclamo_documento: "",
+    texto_cotejo_nombre: "",
+    texto_cotejo_nombre_apellidos: "",
+    tipo_defecto: "DOC",
+    etiquetas_tipo: {},
+    tipos: [
+      {
+        valor: "DOC",
+        etiqueta: DOCUMENTO_GENERICO,
+        etiqueta_corta: DOCUMENTO_GENERICO,
+        con_lector: false,
+        input_mode: "text",
+        solo_manual: true,
+        pista_numero: "",
+        escanear: "",
+        ayuda_codigo: "",
+        ayuda_manual: "",
+        foto_boton: window.tSeguro("js.id.tomar_foto_doc"),
+        foto_ayuda_sin_codigo: TEXTOS_FOTO.sinCodigo,
+      },
+    ],
   };
 
   const TEXTOS_INDICADOR_DOCUMENTO = {
@@ -84,7 +101,255 @@
   let promesaHtml5Qrcode = null;
   let promesaJsQR = null;
   let ultimoEnfocado = null;
+  const perfilesCache = new WeakMap();
   const instancias = new Map();
+
+  // El servidor sirve la configuración del país del conjunto en
+  // data-perfil-pais (base.html). El módulo no mantiene listas de países ni de
+  // tipos: todo lo que varía por territorio llega en ese JSON.
+  function normalizarTipoDocumento(tipo) {
+    const base = {};
+    if (tipo && typeof tipo === "object") {
+      Object.entries(tipo).forEach(([clave, valor]) => {
+        if (esClavePeligrosa(clave)) return;
+        base[clave] = valor;
+      });
+    }
+    const valor = String(base.valor || "").toUpperCase();
+    const etiqueta = base.etiqueta || base.nombre || valor;
+    return {
+      ...base,
+      valor,
+      etiqueta,
+      etiqueta_corta: base.etiqueta_corta || etiqueta,
+      con_lector: Boolean(base.con_lector),
+      input_mode: base.input_mode || "text",
+      solo_manual: Boolean(base.solo_manual),
+      metodos_codigo: Array.isArray(base.metodos_codigo) ? base.metodos_codigo.slice() : [],
+      metodos_codigo_conocidos: Array.isArray(base.metodos_codigo),
+      pista_numero: base.pista_numero || "",
+      escanear: base.escanear || "",
+      ayuda_codigo: base.ayuda_codigo || "",
+      ayuda_manual: base.ayuda_manual || "",
+      foto_boton: base.foto_boton || window.tSeguro("js.id.tomar_foto_doc"),
+      foto_ayuda_sin_codigo: base.foto_ayuda_sin_codigo || TEXTOS_FOTO.sinCodigo,
+    };
+  }
+
+  function perfilEfectivo(perfil) {
+    const base = {};
+    if (perfil && typeof perfil === "object") {
+      Object.entries(perfil).forEach(([clave, valor]) => {
+        if (esClavePeligrosa(clave)) return;
+        if (clave === "etiquetas_tipo") return;
+        base[clave] = valor;
+      });
+    }
+    let tipos = Array.isArray(base.tipos)
+      ? base.tipos
+        .map((tipo) => normalizarTipoDocumento(tipo))
+        .filter((tipo) => tipo.valor)
+      : [];
+    const etiquetasRaw = perfil && typeof perfil === "object" ? perfil.etiquetas_tipo : null;
+    const etiquetasBase = etiquetasRaw && typeof etiquetasRaw === "object" && !Array.isArray(etiquetasRaw)
+      ? etiquetasRaw
+      : {};
+    if (!tipos.length) {
+      const claves = Object.keys(etiquetasBase);
+      if (claves.length) {
+        // Un perfil sin `tipos` pero con el registro global de etiquetas
+        // históricas conserva opciones manuales en lugar de un selector vacío.
+        tipos = claves.map((valor) => normalizarTipoDocumento({
+          valor,
+          etiqueta: etiquetasBase[valor] || valor,
+          etiqueta_corta: etiquetasBase[valor] || valor,
+          con_lector: false,
+          input_mode: "text",
+          solo_manual: true,
+        }));
+      }
+      if (!tipos.length) {
+        tipos = PERFIL_FALLBACK.tipos.map((tipo) => normalizarTipoDocumento(tipo));
+      }
+    }
+    const etiquetas = Object.create(null);
+    Object.entries(etiquetasBase).forEach(([clave, valor]) => {
+      if (esClavePeligrosa(clave)) return;
+      const k = String(clave).toUpperCase();
+      etiquetas[k] = valor;
+    });
+    tipos.forEach((tipo) => {
+      const clave = String(tipo.valor || "").toUpperCase();
+      if (!clave) return;
+      if (!etiquetas[clave]) etiquetas[clave] = tipo.etiqueta_corta || tipo.etiqueta;
+    });
+    const valores = tipos.map((tipo) => tipo.valor);
+    let defecto = String(base.tipo_defecto || "").toUpperCase();
+    if (!defecto || !valores.includes(defecto)) defecto = valores[0] || "";
+    const campo = (nombre) => (
+      Object.prototype.hasOwnProperty.call(base, nombre)
+      && base[nombre] !== undefined
+      && base[nombre] !== null
+        ? base[nombre]
+        : PERFIL_FALLBACK[nombre]
+    );
+    return {
+      ...PERFIL_FALLBACK,
+      ...base,
+      codigo: campo("codigo"),
+      nombre: campo("nombre"),
+      prefijo: campo("prefijo"),
+      etiqueta: campo("etiqueta"),
+      zona_horaria: campo("zona_horaria"),
+      placeholder_celular: campo("placeholder_celular"),
+      ayuda_whatsapp: campo("ayuda_whatsapp"),
+      texto_movil_whatsapp: campo("texto_movil_whatsapp"),
+      documento_principal: campo("documento_principal"),
+      autoridad_documento: campo("autoridad_documento"),
+      texto_reclamo_documento: campo("texto_reclamo_documento"),
+      texto_cotejo_nombre: campo("texto_cotejo_nombre"),
+      texto_cotejo_nombre_apellidos: campo("texto_cotejo_nombre_apellidos"),
+      etiquetas_tipo: etiquetas,
+      tipos,
+      tipo_defecto: defecto,
+    };
+  }
+
+  function parsearPerfilCrudo(crudo) {
+    let parseado = null;
+    if (crudo) {
+      try {
+        parseado = JSON.parse(crudo);
+      } catch (err) {
+        console.error("perfil de país:", err);
+      }
+    }
+    return perfilEfectivo(parseado);
+  }
+
+  function perfilDelDocumento(contenedor) {
+    if (typeof document === "undefined") return perfilEfectivo(null);
+    // Prioriza el ancestro del contenedor; si vive fuera de <main> (diálogo,
+    // lector USB en body) usa el perfil global. El caché se valida por el
+    // valor crudo del atributo para reutilizarlo entre formularios.
+    let raiz = contenedor && contenedor.closest
+      ? contenedor.closest("[data-perfil-pais]")
+      : null;
+    if (!raiz) raiz = document.querySelector("[data-perfil-pais]");
+    if (!raiz) return perfilEfectivo(null);
+    const crudo = (raiz.dataset && raiz.dataset.perfilPais) || "";
+    const guardado = perfilesCache.get(raiz);
+    if (guardado && guardado.crudo === crudo) return guardado.perfil;
+    const perfil = parsearPerfilCrudo(crudo);
+    perfilesCache.set(raiz, {crudo, perfil});
+    return perfil;
+  }
+
+  function tiposDePerfil(perfil) {
+    return perfil && Array.isArray(perfil.tipos) ? perfil.tipos : [];
+  }
+
+  function tipoHistorico(inst, clave) {
+    if (!clave || tipoEnPerfil(inst, clave)) return null;
+    const etiqueta = etiquetaGlobalExiste(inst.perfil, clave)
+      ? etiquetaGlobalTipo(inst.perfil, clave)
+      : clave;
+    // Un tipo histórico solo puede venir de un registro guardado. El perfil
+    // actual no conoce sus métodos de código, así que no se descarta la
+    // evidencia previa al restaurar el formulario; tampoco se ofrece escanear.
+    return normalizarTipoDocumento({
+      valor: clave,
+      etiqueta,
+      etiqueta_corta: etiqueta,
+      con_lector: false,
+      input_mode: "text",
+      solo_manual: true,
+    });
+  }
+
+  function tipoEnPerfil(inst, clave) {
+    return Boolean(
+      inst && inst.tiposPorValor
+      && Object.prototype.hasOwnProperty.call(inst.tiposPorValor, clave)
+    );
+  }
+
+  function tipoPorValor(inst, tipo) {
+    const clave = String(tipo || "").toUpperCase();
+    const propio = tipoEnPerfil(inst, clave) ? inst.tiposPorValor[clave] : null;
+    return propio || tipoHistorico(inst, clave);
+  }
+
+  function perfilTipoActual(inst) {
+    const actual = tipoPorValor(inst, tipoActual(inst));
+    if (actual) return actual;
+    if (inst && inst.tiposPorValor && inst.tipoDefecto) {
+      return inst.tiposPorValor[inst.tipoDefecto] || {};
+    }
+    return {};
+  }
+
+  function etiquetaGlobalTipo(perfil, tipo) {
+    const clave = String(tipo || "").toUpperCase();
+    if (!clave) return DOCUMENTO_GENERICO;
+    const etiquetas = (perfil && perfil.etiquetas_tipo) || {};
+    return Object.prototype.hasOwnProperty.call(etiquetas, clave)
+      ? etiquetas[clave]
+      : DOCUMENTO_GENERICO;
+  }
+
+  function etiquetaGlobalExiste(perfil, tipo) {
+    const clave = String(tipo || "").toUpperCase();
+    if (!clave) return false;
+    const etiquetas = (perfil && perfil.etiquetas_tipo) || {};
+    return Object.prototype.hasOwnProperty.call(etiquetas, clave);
+  }
+
+  function quitarOpcionHistorica(inst, mantener) {
+    if (!inst.tipoSelect || !inst.tipoSelect.querySelectorAll) return;
+    Array.from(inst.tipoSelect.querySelectorAll('option[data-historico="1"]')).forEach((opcion) => {
+      if (opcion.value !== mantener) opcion.remove();
+    });
+  }
+
+  function seleccionarTipo(inst, tipo) {
+    if (!inst || !inst.tipoSelect) return;
+    const clave = String(tipo || inst.tipoDefecto || "").toUpperCase();
+    let objetivo = clave;
+    if (!clave) {
+      quitarOpcionHistorica(inst, "");
+      objetivo = inst.tipoDefecto || "";
+    } else if (tipoEnPerfil(inst, clave)) {
+      quitarOpcionHistorica(inst, "");
+    } else if (clave) {
+      // Tipo guardado que el país actual no ofrece: se conserva como opción
+      // histórica para no perder la evidencia al editar otros campos.
+      quitarOpcionHistorica(inst, clave);
+      if (!Array.from(inst.tipoSelect.options).some((opcion) => opcion.value === clave)) {
+        const etiqueta = etiquetaGlobalExiste(inst.perfil, clave)
+          ? etiquetaGlobalTipo(inst.perfil, clave)
+          : clave;
+        inst.tipoSelect.append(
+          crear("option", { value: clave, "data-historico": "1" }, etiqueta)
+        );
+      }
+    }
+    const opciones = Array.from(inst.tipoSelect.options);
+    if (objetivo && opciones.some((opcion) => opcion.value === objetivo)) {
+      inst.tipoSelect.value = objetivo;
+      return;
+    }
+    const respaldo = inst.tipoDefecto
+      || (opciones[0] && opciones[0].value)
+      || "";
+    if (respaldo && opciones.some((opcion) => opcion.value === respaldo)) {
+      inst.tipoSelect.value = respaldo;
+    } else if (opciones.length) {
+      inst.tipoSelect.selectedIndex = 0;
+    } else {
+      inst.tipoSelect.value = "";
+    }
+  }
 
   function crear(tag, atributos, texto) {
     const el = document.createElement(tag);
@@ -210,11 +475,10 @@
   }
 
   function tipoActual(inst) {
-    return (inst.tipoSelect.value || "CC").toUpperCase();
-  }
-
-  function textosDelTipo(inst) {
-    return TEXTOS[tipoActual(inst)] || TEXTOS.CC;
+    const valor = (inst && inst.tipoSelect ? inst.tipoSelect.value : "")
+      || (inst && inst.tipoDefecto)
+      || "";
+    return String(valor).toUpperCase();
   }
 
   function quitarClasesEstado(el) {
@@ -326,11 +590,11 @@
   }
 
   function textoAyudaFoto(inst) {
-    const esPasaporte = tipoActual(inst) === "PAS";
+    const info = perfilTipoActual(inst);
     if (inst.estado.foto) return window.tSeguro("js.id.foto_cambiar_ayuda");
     const tieneCodigo = Boolean(inst.estado.firma && METODOS_CODIGO.has(inst.estado.metodo));
     if (tieneCodigo) return TEXTOS_FOTO.conCodigo;
-    return esPasaporte ? TEXTOS_FOTO.pasaporte : TEXTOS_FOTO.sinCodigo;
+    return info.foto_ayuda_sin_codigo || TEXTOS_FOTO.sinCodigo;
   }
 
   function urlFotoSegura(url) {
@@ -355,13 +619,13 @@
     const visible = !inst.opciones.modoVerificacion && inst.opciones.conFoto !== false && !inst.opciones.soloNumero;
     inst.accionesFoto.hidden = !visible;
     if (!visible) return;
-    const esPasaporte = tipoActual(inst) === "PAS";
+    const info = perfilTipoActual(inst);
     const conFoto = Boolean(inst.estado.foto);
     const valorExistente = urlFotoSegura(inst.estado.fotoExistente);
     const existente = Boolean(valorExistente);
     inst.botonFoto.textContent = conFoto || existente
       ? window.tSeguro("js.id.cambiar_foto")
-      : (esPasaporte ? window.tSeguro("js.id.tomar_foto_pas") : window.tSeguro("js.id.tomar_foto_doc"));
+      : (info.foto_boton || window.tSeguro("js.id.tomar_foto_doc"));
     inst.ayudaFoto.textContent = textoAyudaFoto(inst);
     inst.fotoExistenteLink.hidden = !(existente && !conFoto);
     if (existente) inst.fotoExistenteLink.href = valorExistente;
@@ -401,42 +665,45 @@
   }
 
   function numeroEditable(inst) {
-    const tipo = tipoActual(inst);
+    const info = perfilTipoActual(inst);
     if (inst.opciones.modoVerificacion) {
       return inst.estado.metodo === "qr" && Boolean(inst.estado.firma);
     }
     if (inst.opciones.soloNumero) return true;
-    if (tipo === "PAS") return true;
+    if (info.solo_manual) return true;
     return inst.modo === "manual" || (Boolean(inst.estado.firma) && inst.estado.metodo === "qr");
   }
 
   function actualizarInterfaz(inst) {
-    const tipo = tipoActual(inst);
-    const textos = TEXTOS[tipo] || TEXTOS.CC;
-    const esPasaporte = tipo === "PAS";
+    const info = perfilTipoActual(inst);
     const soloNumero = Boolean(inst.opciones.soloNumero);
-    const conEscaneo = inst.opciones.conEscaneo && !esPasaporte && !soloNumero;
-    const enCodigo = inst.modo === "codigo" && !esPasaporte && !soloNumero;
+    const conEscaneo = Boolean(inst.opciones.conEscaneo && info.con_lector && !soloNumero);
+    const enCodigo = inst.modo === "codigo" && !info.solo_manual && !soloNumero;
 
-    inst.numeroInput.inputMode = tipo === "CC" ? "numeric" : "text";
+    const modoEntrada = String(info.input_mode || "text").toLowerCase();
+    inst.numeroInput.inputMode = ["numeric", "text", "tel"].includes(modoEntrada)
+      ? modoEntrada
+      : "text";
     if (inst.opciones.modoVerificacion) {
       inst.numeroInput.placeholder = inst.estado.metodo === "qr"
         ? TEXTOS_VERIFICACION.pistaQr
         : TEXTOS_VERIFICACION.pistaNumero;
     } else {
-      inst.numeroInput.placeholder = textos.pistaNumero;
+      inst.numeroInput.placeholder = info.pista_numero || "";
     }
     inst.numeroInput.readOnly = !numeroEditable(inst);
     inst.numeroInput.required = Boolean(inst.opciones.obligatorio);
     inst.tipoSelect.disabled = Boolean(inst.opciones.modoVerificacion);
 
     inst.botonEscanear.hidden = !conEscaneo;
-    inst.botonEscanear.textContent = inst.camaraAbierta ? window.tSeguro("comun.detener_camara") : (inst.opciones.ayudaEscanear || textos.escanear);
+    inst.botonEscanear.textContent = inst.camaraAbierta
+      ? window.tSeguro("comun.detener_camara")
+      : (inst.opciones.ayudaEscanear || info.escanear || window.tSeguro("js.id.esc_documento"));
     inst.botonDigitar.hidden = !conEscaneo || Boolean(inst.opciones.modoVerificacion);
-    inst.ayudaCodigo.textContent = inst.opciones.ayuda || textos.ayudaCodigo;
+    inst.ayudaCodigo.textContent = inst.opciones.ayuda || info.ayuda_codigo || "";
     inst.ayudaManual.textContent = soloNumero && inst.opciones.ayuda
       ? inst.opciones.ayuda
-      : textos.ayudaManual;
+      : (info.ayuda_manual || "");
     inst.ayudaCodigo.hidden = !enCodigo;
     inst.ayudaManual.hidden = enCodigo;
     actualizarFotoUI(inst);
@@ -449,9 +716,14 @@
   }
 
   function aplicarTipo(inst) {
+    if (inst.tipoSelect && !inst.tipoSelect.value && inst.tipoDefecto) {
+      inst.tipoSelect.value = inst.tipoDefecto;
+    }
     const tipo = tipoActual(inst);
+    const info = perfilTipoActual(inst);
+    quitarOpcionHistorica(inst, tipoEnPerfil(inst, tipo) ? "" : tipo);
     inst.estado.tipo = tipo;
-    if (inst.opciones.soloNumero || tipo === "PAS") inst.modo = "manual";
+    if (inst.opciones.soloNumero || info.solo_manual) inst.modo = "manual";
     else if (inst.modo !== "manual") inst.modo = "codigo";
     actualizarInterfaz(inst);
   }
@@ -1053,8 +1325,13 @@
         return;
       }
     }
-    if (datos.tipo && TEXTOS[datos.tipo] && datos.tipo !== tipoActual(inst)) {
-      inst.tipoSelect.value = datos.tipo;
+    if (
+      datos.tipo &&
+      (tipoEnPerfil(inst, String(datos.tipo).toUpperCase()) ||
+        etiquetaGlobalExiste(inst.perfil, datos.tipo)) &&
+      String(datos.tipo).toUpperCase() !== tipoActual(inst)
+    ) {
+      seleccionarTipo(inst, datos.tipo);
     }
     inst.estado.tipo = tipoActual(inst);
     inst.estado.firma = datos.firma || "";
@@ -1278,8 +1555,29 @@
   function crearInstancia(contenedor, opciones) {
     const idSecuencia = ++secuencia;
     const campos = opciones.campos || {};
+    const perfil = opciones.perfil
+      ? perfilEfectivo(opciones.perfil)
+      : perfilDelDocumento(contenedor);
+    const tipos = [];
+    const tiposVistos = new Set();
+    tiposDePerfil(perfil).forEach((tipo) => {
+      const clave = String(tipo.valor || "").toUpperCase();
+      if (!clave || tiposVistos.has(clave)) return;
+      tiposVistos.add(clave);
+      tipos.push(tipo);
+    });
+    if (!tipos.length) tipos.push(normalizarTipoDocumento(PERFIL_FALLBACK.tipos[0]));
+    const valoresTipo = tipos.map((tipo) => String(tipo.valor || "").toUpperCase());
+    let tipoDefecto = String(perfil.tipo_defecto || "").toUpperCase();
+    if (!valoresTipo.includes(tipoDefecto)) tipoDefecto = valoresTipo[0] || "";
+    const tiposPorValor = Object.create(null);
+    tipos.forEach((tipo) => {
+      const claveTipo = String(tipo.valor || "").toUpperCase();
+      if (esClavePeligrosa(claveTipo)) return;
+      tiposPorValor[claveTipo] = tipo;
+    });
     const estado = {
-      tipo: "CC",
+      tipo: tipoDefecto,
       numero: "",
       metodo: "",
       firma: "",
@@ -1301,7 +1599,8 @@
     const fila = crear("div", { class: "campo-id-fila" });
     const etiquetaTipo = crear("label", null, window.tSeguro("identificacion.tipo"));
     const tipoSelect = crear("select", { name: campos.tipo || "id_tipo", "data-id-tipo": "" });
-    TIPOS.forEach((t) => tipoSelect.append(crear("option", { value: t.valor }, t.etiqueta)));
+    tipos.forEach((t) => tipoSelect.append(crear("option", { value: t.valor }, t.etiqueta)));
+    if (tipoDefecto) tipoSelect.value = tipoDefecto;
     etiquetaTipo.append(tipoSelect);
 
     const etiquetaNumero = crear("label");
@@ -1327,7 +1626,7 @@
       "data-id-escanear": "",
       "aria-controls": `id-camara-${idSecuencia}`,
       "aria-expanded": "false",
-    }, window.tSeguro("js.id.esc_documento"));
+    }, (tiposPorValor[tipoDefecto] || {}).escanear || window.tSeguro("js.id.esc_documento"));
     const botonDigitar = crear("button", {
       type: "button",
       class: "secundario",
@@ -1468,6 +1767,9 @@
       id: idSecuencia,
       contenedor,
       opciones,
+      perfil,
+      tiposPorValor,
+      tipoDefecto,
       estado,
       modo: opciones.soloNumero ? "manual" : "codigo",
       tipoSelect,
@@ -1533,7 +1835,8 @@
       inst.fotoArchivo.value = "";
       inst.estado.metodo = teniaNumero ? "manual" : "";
       inst.estado.numero = inst.numeroInput.value.trim();
-      inst.modo = inst.opciones.soloNumero || nuevo === "PAS" || teniaNumero ? "manual" : "codigo";
+      const infoNuevo = tipoPorValor(inst, nuevo) || {};
+      inst.modo = inst.opciones.soloNumero || infoNuevo.solo_manual || teniaNumero ? "manual" : "codigo";
       actualizarOcultos(inst);
       delete contenedor.dataset.coincide;
       delete contenedor.dataset.metodo;
@@ -1847,8 +2150,31 @@
     if (ultimoEnfocado === inst && document.activeElement !== inst.numeroInput) ultimoEnfocado = null;
     inst.tokenAnalisis += 1;
     inst.analizando = false;
-    const tipo = String(datos.tipo || "CC").toUpperCase();
-    inst.tipoSelect.value = TEXTOS[tipo] ? tipo : "CC";
+    const tipo = String(datos.tipo || inst.tipoDefecto || "").toUpperCase();
+    seleccionarTipo(inst, tipo);
+    if (!inst.tipoSelect || !inst.tipoSelect.value) {
+      inst.estado.tipo = "";
+      inst.estado.numero = "";
+      inst.estado.metodo = "";
+      inst.estado.firma = "";
+      inst.estado.contenido = "";
+      inst.estado.foto = "";
+      inst.estado.fotoExistente = "";
+      inst.estado.evidenciaPrevia = "";
+      inst.estado.numeroOriginal = null;
+      inst.estado.evidenciaOriginal = "";
+      inst.estado.fotoOriginal = "";
+      inst.estado.tipoOriginal = "";
+      inst.numeroInput.value = "";
+      inst.fotoHidden.value = "";
+      inst.fotoArchivo.value = "";
+      actualizarOcultos(inst);
+      actualizarFotoUI(inst);
+      actualizarInterfaz(inst);
+      marcarCotejo(inst, "", "");
+      marcarEstado(inst, window.tSeguro("js.id.sin_tipo_documento"), "error");
+      return inst;
+    }
     inst.estado.tipo = inst.tipoSelect.value;
     inst.numeroInput.value = datos.numero || "";
     inst.estado.numero = inst.numeroInput.value.trim();
@@ -1867,13 +2193,21 @@
     inst.estado.metodo = String(datos.metodo || "").trim().toLowerCase()
       || (inst.estado.numero && !tienePrevia ? "manual" : "");
     if (inst.estado.firma && !inst.estado.metodo) inst.estado.metodo = "qr";
-    if (inst.tipoSelect.value === "PAS" && inst.estado.firma && inst.estado.metodo !== "mrz") {
-      // Un pasaporte solo tiene evidencia de código si vino de una MRZ TD3.
+    const infoTipo = tipoPorValor(inst, inst.tipoSelect.value) || {};
+    // Los tipos históricos y el fallback no conocen métodos del perfil y
+    // conservan la evidencia previa; un tipo de perfil sí filtra por método.
+    const conoceMetodos = infoTipo.metodos_codigo_conocidos === true;
+    if (
+      inst.estado.firma
+      && conoceMetodos
+      && !(infoTipo.metodos_codigo || []).includes(inst.estado.metodo)
+    ) {
+      // Un tipo solo conserva firma de código con los métodos que admite.
       inst.estado.firma = "";
       inst.estado.metodo = inst.estado.numero ? "manual" : "";
     }
     if (inst.estado.numero && !inst.estado.firma) inst.modo = "manual";
-    else inst.modo = inst.estado.firma ? "codigo" : (inst.tipoSelect.value === "PAS" ? "manual" : "codigo");
+    else inst.modo = inst.estado.firma ? "codigo" : (infoTipo.solo_manual ? "manual" : "codigo");
     aplicarTipo(inst);
     actualizarOcultos(inst);
     actualizarFotoUI(inst);
@@ -1907,8 +2241,8 @@
     inst.tokenAnalisis += 1;
     inst.analizando = false;
     if (inst.camaraAbierta || inst.navegadorListo) detenerCamara(inst);
-    inst.estado.tipo = "CC";
-    inst.tipoSelect.value = "CC";
+    inst.estado.tipo = inst.tipoDefecto;
+    inst.tipoSelect.value = inst.tipoDefecto;
     inst.numeroInput.value = "";
     inst.estado.numero = "";
     inst.estado.metodo = "";
@@ -2026,14 +2360,44 @@
     return ultimoEnfocado && ultimoEnfocado.contenedor.isConnected ? ultimoEnfocado : null;
   }
 
-  function etiquetaTipo(tipo) {
-    return ETIQUETAS_TIPO_CORTAS[String(tipo || "CC").toUpperCase()] || ETIQUETAS_TIPO_CORTAS.CC;
+  function etiquetaTipoConPerfil(tipo, perfil) {
+    let clave = String(tipo || "").toUpperCase();
+    if (!clave) {
+      const defecto = String(perfil.tipo_defecto || "").toUpperCase();
+      if (defecto && etiquetaGlobalExiste(perfil, defecto)) clave = defecto;
+    }
+    if (!clave || !etiquetaGlobalExiste(perfil, clave)) return DOCUMENTO_GENERICO;
+    return etiquetaGlobalTipo(perfil, clave);
+  }
+
+  function etiquetaTipo(tipo, contenedor) {
+    return etiquetaTipoConPerfil(tipo, perfilDelDocumento(contenedor));
+  }
+
+  function etiquetaTipoCorta(tipo, contenedor) {
+    const perfil = perfilDelDocumento(contenedor);
+    const clave = String(tipo || "").toUpperCase();
+    const info = tiposDePerfil(perfil).find(
+      (item) => String(item.valor || "").toUpperCase() === clave
+    );
+    if (info && info.etiqueta_corta) return info.etiqueta_corta;
+    return etiquetaTipoConPerfil(tipo, perfil);
+  }
+
+  function tipoPorDefecto(contenedor) {
+    const perfil = perfilDelDocumento(contenedor);
+    const tipos = tiposDePerfil(perfil);
+    return String(perfil.tipo_defecto || (tipos[0] && tipos[0].valor) || "").toUpperCase();
   }
 
   function etiquetaMetodo(metodo) {
     const clave = String(metodo || "").trim().toLowerCase();
     if (!clave) return ETIQUETAS_METODO.manual;
-    return ETIQUETAS_METODO[clave] || String(metodo || "").trim() || window.tSeguro("doc.metodo.no_reconocido");
+    if (!ETIQUETAS_METODO[clave] && !METODOS_AVISADOS.has(clave)) {
+      METODOS_AVISADOS.add(clave);
+      console.warn("método de documento no reconocido:", clave);
+    }
+    return ETIQUETAS_METODO[clave] || window.tSeguro("doc.metodo.no_reconocido");
   }
 
   function esMetodoCodigo(metodo) {
@@ -2078,6 +2442,14 @@
     evidenciaPresente,
     esMetodoCodigo,
     minimoLecturaDocumento: MIN_LECTURA_DOCUMENTO,
-    tipos: TIPOS.slice(),
+    tipoPorDefecto,
+    etiquetaTipoCorta,
+    perfil: perfilDelDocumento,
+    tiposDe(contenedor) {
+      return tiposDePerfil(perfilDelDocumento(contenedor));
+    },
+    get tipos() {
+      return perfilDelDocumento().tipos || [];
+    },
   };
 })();

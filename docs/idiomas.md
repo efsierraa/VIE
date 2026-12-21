@@ -80,6 +80,7 @@ debe conservar la paridad cuando cambie un procedimiento de soporte.
 | Códigos generados | `docs/codigos-generados.md` | `docs/codigos-generados-en.md` |
 | Configuración de cámara | `docs/configuracion-camara.md` | `docs/configuracion-camara-en.md` |
 | Documentos de identidad | `docs/documentos-identidad.md` | `docs/documentos-identidad-en.md` |
+| Países y reglas locales | `docs/paises.md` | `docs/paises-en.md` |
 | Entrega verificada por QR | `docs/entrega-qr.md` | `docs/entrega-qr-en.md` |
 | Soporte | `docs/soporte.md` | `docs/soporte-en.md` |
 | Asistente de soporte (wiki) | `docs/wiki/asistente-de-soporte.md` | `docs/wiki/asistente-de-soporte-en.md` |
