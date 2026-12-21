@@ -2378,7 +2378,6 @@
   "disputas.vacio_estado_texto": "Try another state or view all open cases.",
   "disputas.ver_abiertas": "View open",
   "js.disputas.error_resolver": "Error confirming the dispute",
-  "js.disputas.error_cargar": "Could not load the case. Try again.",
   "js.disputas.error_red": "Could not connect. Check your connection and try again.",
   "acerca.parrafo_disputas": "<strong>Disputes.</strong> On <code>/admin</code> administration sees open cases and opens <code>/admin/disputas</code>, where it filters by status, search, tower, apartment, and delivery date. Each case shows the saved evidence (delivery method, claimant's document, package photo) and both parties' status; the dispute closes only when the gate and the resident both confirm. Confirming the gate side is recorded in edit control."
 }

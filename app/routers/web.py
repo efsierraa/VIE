@@ -788,6 +788,11 @@ def _fecha_naive(valor):
     return valor
 
 
+def _es_disputa_resuelta_reciente(p: Package, corte_resueltas) -> bool:
+    """Mismo criterio de resuelta reciente que la condición SQL de la ruta."""
+    return p.resuelta_at is not None and p.resuelta_at >= corte_resueltas
+
+
 def _disputas_candidatos(
     db: Session,
     user: User,
@@ -2047,7 +2052,7 @@ def admin_disputas_page(
         resueltas = [
             p
             for p in candidatos
-            if p.resuelta_at is not None and p.resuelta_at >= corte_resueltas
+            if _es_disputa_resuelta_reciente(p, corte_resueltas)
         ]
         conteos = {
             "abierta": len(abiertas),
@@ -2115,8 +2120,8 @@ def admin_disputas_page(
             "apto": f_apto,
             "desde": f_desde,
             "hasta": f_hasta,
-            "orden": f_orden,
-            "dias": f_dias,
+            "orden": "" if f_orden == orden_defecto else f_orden,
+            "dias": f_dias if f_estado == "resuelta" else "",
         },
         "pagina",
     )

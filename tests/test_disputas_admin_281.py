@@ -385,6 +385,18 @@ def test_centro_filtros_estados_y_orden(client, esc):
     assert "data-caso-inicial=" not in page_ajeno
 
 
+def test_urgencia_respeta_bordes_de_media_y_documenta_la_barra():
+    from types import SimpleNamespace
+
+    from app.disputas import tramo_urgencia
+
+    pkg = SimpleNamespace(resuelta_at=None)
+    assert tramo_urgencia(pkg, 23.99) == "baja"
+    assert tramo_urgencia(pkg, 24.0) == "media"
+    assert tramo_urgencia(pkg, 72.0) == "media"
+    assert tramo_urgencia(pkg, 72.01) == "alta"
+
+
 def test_estado_caso_no_marca_resuelta_sin_fecha_de_cierre(client, esc):
     pkg = _crear_disputa(client, esc, descripcion="cierre pendiente")
     _fijar_paquete(

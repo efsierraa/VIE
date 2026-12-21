@@ -3165,6 +3165,8 @@ dialog.dialogo-entrega button:focus-visible {
   to { background-position: -200% 0; }
 }
 
+.disputa-esqueleto { padding-bottom: 0.2rem; }
+
 /* Drawer de detalle */
 dialog.drawer-disputa {
   position: fixed;

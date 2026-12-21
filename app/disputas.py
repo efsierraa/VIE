@@ -32,7 +32,12 @@ def porcentaje_edad(horas: float) -> int:
 
 
 def tramo_urgencia(pkg: Package, horas: float) -> str:
-    """Urgencia para el riel y la barra: baja (<24 h), media (1–3 días), alta (>3 días)."""
+    """Urgencia del riel y la barra.
+
+    Baja por debajo de 24 h, media entre 24 h y 72 h inclusive (el borde de
+    3 días pertenece a media) y alta por encima de 72 h. La barra se satura
+    al 100 % a los 7 días sin cambiar de tramo.
+    """
     if pkg.resuelta_at is not None:
         return "resuelta"
     if horas < 24:
@@ -104,7 +109,9 @@ def enriquecer_item(item: dict, ahora: datetime | None = None) -> dict:
 def _iso_utc(valor: datetime | None) -> str | None:
     if valor is None:
         return None
-    return valor.replace(microsecond=0).isoformat() + "Z"
+    if valor.tzinfo is not None:
+        valor = valor.astimezone(timezone.utc)
+    return valor.replace(microsecond=0, tzinfo=None).isoformat() + "Z"
 
 
 def _fecha_local(valor: datetime | None, zona) -> str:

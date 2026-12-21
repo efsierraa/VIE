@@ -2378,7 +2378,6 @@
   "disputas.vacio_estado_texto": "Tente outro estado ou veja todas as abertas.",
   "disputas.ver_abiertas": "Ver abertas",
   "js.disputas.error_resolver": "Erro ao confirmar a disputa",
-  "js.disputas.error_cargar": "Não foi possível carregar o caso. Tente novamente.",
   "js.disputas.error_red": "Não foi possível conectar. Verifique a conexão e tente novamente.",
   "acerca.parrafo_disputas": "<strong>Disputas.</strong> Em <code>/admin</code> a administração vê os casos abertos e entra em <code>/admin/disputas</code>, onde filtra por estado, busca, torre, apartamento e data de entrega. Cada caso mostra a evidência salva (método de entrega, documento de quem reclamou e foto do pacote) e o estado das duas partes; a disputa só é fechada quando a portaria e o morador confirmam. Confirmar o lado da portaria fica no controle de edições."
 }

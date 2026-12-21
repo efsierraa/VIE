@@ -498,7 +498,6 @@
   let tokenDetalle = 0;
   let peticionDetalle = null;
   let guardando = false;
-  let focoTrasConfirmar = null;
   const cache = new Map();
 
   const seccionListaInicial = document.getElementById("disputas-lista");
@@ -655,6 +654,10 @@
       pie.hidden = true;
       if (cargando) cargando.hidden = false;
       cuerpo.setAttribute("aria-busy", "true");
+    } else {
+      esqueleto.hidden = true;
+      if (cargando) cargando.hidden = true;
+      cuerpo.setAttribute("aria-busy", "false");
     }
     if (!conservarAviso && aviso) {
       aviso.hidden = true;

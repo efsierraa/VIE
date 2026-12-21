@@ -2378,7 +2378,6 @@
   "disputas.vacio_estado_texto": "Prueba con otro estado o mira todas las abiertas.",
   "disputas.ver_abiertas": "Ver abiertas",
   "js.disputas.error_resolver": "Error confirmando la disputa",
-  "js.disputas.error_cargar": "No se pudo cargar el caso. Reintenta.",
   "js.disputas.error_red": "No se pudo conectar. Revisa la conexión e inténtalo de nuevo.",
   "acerca.parrafo_disputas": "<strong>Disputas.</strong> En <code>/admin</code> la administración ve los casos abiertos y entra a <code>/admin/disputas</code>, donde filtra por estado, búsqueda, torre, apartamento y fecha de entrega. Cada caso muestra la evidencia guardada (método de entrega, documento de quien reclamó y foto del paquete) y el estado de las dos partes; la disputa solo se cierra cuando portería y residente confirman. Confirmar el lado de portería queda en el control de ediciones."
 }

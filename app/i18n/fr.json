@@ -2378,7 +2378,6 @@
   "disputas.vacio_estado_texto": "Essayez un autre état ou consultez tous les litiges ouverts.",
   "disputas.ver_abiertas": "Voir les ouverts",
   "js.disputas.error_resolver": "Erreur lors de la confirmation du litige",
-  "js.disputas.error_cargar": "Impossible de charger le cas. Réessayez.",
   "js.disputas.error_red": "Impossible de se connecter. Vérifiez la connexion et réessayez.",
   "acerca.parrafo_disputas": "<strong>Litiges.</strong> Dans <code>/admin</code>, l’administration voit les cas ouverts et entre dans <code>/admin/disputas</code>, où elle filtre par statut, recherche, tour, appartement et date de livraison. Chaque cas montre la preuve enregistrée (méthode de livraison, pièce du réclamant, photo du colis) et le statut des deux parties; le litige ne se ferme que lorsque la guérite et le résident confirment. La confirmation du côté guérite est consignée dans le contrôle des modifications."
 }

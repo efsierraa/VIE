@@ -163,12 +163,12 @@
     },
     {
       "etiqueta": "detalle-1280.png-metricas",
-      "estadoDrawer": true,
+      "drawerEstado": true,
       "seccionesDrawer": 4,
       "focoInicial": "drawer-titulo",
       "confirmarVisible": true,
       "cotejo": [
-        "Cotejo del 20/12 17:43: NO coincide · código PDF417 · María Gómez"
+        "Cotejo del 20/12 17:48: NO coincide · código PDF417 · María Gómez"
       ],
       "tieneDocumento": true,
       "tieneFotoPaquete": true,
@@ -199,7 +199,6 @@
         "right": 1265,
         "bottom": 1000
       },
-      "drawerEstado": true,
       "activo": "drawer-titulo",
       "aviso": "",
       "anuncio": "",
@@ -207,12 +206,12 @@
     },
     {
       "etiqueta": "detalle-390.png-metricas",
-      "estadoDrawer": true,
+      "drawerEstado": true,
       "seccionesDrawer": 4,
       "focoInicial": "drawer-titulo",
       "confirmarVisible": true,
       "cotejo": [
-        "Cotejo del 20/12 17:43: NO coincide · código PDF417 · María Gómez"
+        "Cotejo del 20/12 17:48: NO coincide · código PDF417 · María Gómez"
       ],
       "tieneDocumento": true,
       "tieneFotoPaquete": true,
@@ -243,7 +242,6 @@
         "right": 390,
         "bottom": 1200
       },
-      "drawerEstado": true,
       "activo": "drawer-titulo",
       "aviso": "",
       "anuncio": "",
@@ -253,7 +251,7 @@
       "etiqueta": "escape-cierra-drawer",
       "focoAntes": "drawer-titulo",
       "abierto": false,
-      "foco": "56f01dd8-eb1e-494e-83b7-9034190d5ea2"
+      "foco": "5d75d3ce-2bd4-4026-b206-b5c920def460"
     },
     {
       "etiqueta": "confirmar-porteria-y-resolver",
@@ -280,7 +278,7 @@
         "residente": "1",
         "resueltas": "6",
         "anuncio": "Disputa resuelta: el paquete quedó confirmado.",
-        "foco": "0a1ea4e0-14a7-4d46-b48c-2ea8989b4f94"
+        "foco": "f4623c27-b2ea-406b-91a9-77352c337e75"
       }
     },
     {
@@ -289,7 +287,7 @@
       "aviso": "Tu lado quedó confirmado. Falta que el residente confirme.",
       "confirmarVisible": false,
       "pieNota": "Portería ya confirmó; falta el residente.",
-      "partePorteria": "true",
+      "partePorteria": true,
       "error": "",
       "total": "4 casos abiertos",
       "abiertas": "4",
