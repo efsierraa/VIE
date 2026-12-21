@@ -30,7 +30,7 @@
   }
 
   const IDIOMA = String(window.VIE_IDIOMA || "es").toLowerCase();
-  const LOCALE = IDIOMA.startsWith("pt") ? "pt-BR" : IDIOMA.startsWith("en") ? "en-US" : "es-CO";
+  const LOCALE = window.localeDeIdioma(IDIOMA);
   const FORMATO_ENTERO = new Intl.NumberFormat(LOCALE, {maximumFractionDigits: 0, useGrouping: false});
   const FORMATO_NUMERO = new Intl.NumberFormat(LOCALE, {minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false});
   const ZONA_RESPALDO = "America/Bogota";

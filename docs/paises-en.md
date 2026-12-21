@@ -27,6 +27,9 @@ countries “in preparation”.
 | Time zone | `America/Bogota` | `America/Mexico_City` | `America/New_York` | `America/Sao_Paulo` |
 | Mobile placeholder | `e.g. 300 123 4567` | `e.g. 55 1234 5678` | `e.g. 212 555 1234` | `e.g. 11 91234 5678` |
 
+In Brazil, a number with prefix `55` only works for WhatsApp if the national part is
+`area code + 9 + 8 digits` (mobile); landlines with `55` are discarded as in Colombia.
+
 The new `INE`, `CURP`, `DL`, `ID`, `CPF`, `RG`, and `CNH` types have no country-specific
 code reader: the interface hides scanning, asks for the number manually, and requests a
 supporting photo. `PAS` also offers no reader in the interface; its NFC chip is not read

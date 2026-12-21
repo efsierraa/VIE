@@ -30,7 +30,7 @@
 
   const adjuntos = [];
   const IDIOMA = String(window.VIE_IDIOMA || "es").toLowerCase();
-  const LOCALE_TAMANO = IDIOMA.startsWith("pt") ? "pt-BR" : IDIOMA.startsWith("en") ? "en-US" : "es-CO";
+  const LOCALE_TAMANO = window.localeDeIdioma(IDIOMA);
   const FORMATO_TAMANO = typeof Intl === "object" && typeof Intl.NumberFormat === "function"
     ? new Intl.NumberFormat(LOCALE_TAMANO, {minimumFractionDigits: 1, maximumFractionDigits: 1})
     : null;

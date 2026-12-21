@@ -1396,13 +1396,13 @@ def test_panel_asistente_y_limite_en_portugues(cliente_superadmin):
         cliente_superadmin.cookies.clear()
 
 
-def test_wiki_paquetes_pt_usa_pagina_propia_o_cae_a_espanol(tmp_path, monkeypatch, client):
+def test_wiki_paquetes_pt_usa_pagina_propia(client):
     from app.routers import web as web_router
 
-    monkeypatch.setattr(web_router, "_WIKI_DIR_LOCAL", tmp_path)
-    assert web_router._slug_wiki_paquetes("pt") == "paquetes"
-    (tmp_path / "paquetes-pt.md").write_text("# Encomendas\n", encoding="utf-8")
+    assert web_router._slug_wiki_paquetes("es") == "paquetes"
+    assert web_router._slug_wiki_paquetes("en") == "paquetes-en"
     assert web_router._slug_wiki_paquetes("pt") == "paquetes-pt"
+    assert web_router._slug_wiki_paquetes("fr") == "paquetes"
     client.cookies.set("vie_idioma", "pt")
     try:
         login(client, "admin1")

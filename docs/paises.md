@@ -28,6 +28,9 @@ preparación”.
 | Zona horaria | `America/Bogota` | `America/Mexico_City` | `America/New_York` | `America/Sao_Paulo` |
 | Placeholder de celular | `Ej: 300 123 4567` | `Ej: 55 1234 5678` | `Ej: 212 555 1234` | `Ej: 11 91234 5678` |
 
+En Brasil, un número con prefijo `55` solo sirve para WhatsApp si la parte nacional tiene
+`DDD + 9 + 8 dígitos` (móvil); los fijos con `55` se descartan como en Colombia.
+
 Los tipos nuevos `INE`, `CURP`, `DL`, `ID`, `CPF`, `RG` y `CNH` no tienen lector de código
 específico: la interfaz oculta el escaneo, pide el número manual y una foto de soporte.
 `PAS` tampoco ofrece lector en la interfaz; su chip NFC no se lee desde el navegador.

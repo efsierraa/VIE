@@ -9,6 +9,8 @@ handler global.
 """
 
 
+import re
+
 from app.paises import PerfilPais, obtener_perfil
 
 
@@ -86,9 +88,14 @@ def celular_para_whatsapp(
         and digitos.startswith(perfil.prefijo)
     ):
         return None
-    if len(digitos) == largo_nacional and digitos.startswith(perfil.prefijo):
-        if movil and not digitos[len(perfil.prefijo):].startswith(movil):
-            return None
+    if digitos.startswith(perfil.prefijo):
+        nacional = digitos[len(perfil.prefijo):]
+        if perfil.movil_nacional_patron:
+            if not re.fullmatch(perfil.movil_nacional_patron, nacional):
+                return None
+        elif len(digitos) == largo_nacional:
+            if movil and not nacional.startswith(movil):
+                return None
     return digitos
 
 

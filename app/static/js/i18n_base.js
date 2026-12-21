@@ -13,5 +13,16 @@
     return clave;
   };
 
+  const LOCALES = {es: "es-CO", en: "en-US", pt: "pt-BR"};
+
+  window.localeDeIdioma = function (codigo) {
+    const fuente = codigo
+      || window.VIE_IDIOMA
+      || (document.documentElement && document.documentElement.lang)
+      || "es";
+    const idioma = String(fuente).toLowerCase().slice(0, 2);
+    return LOCALES[idioma] || "es-CO";
+  };
+
   window.t = window.t || tBase;
 })();

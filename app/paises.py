@@ -95,6 +95,9 @@ class PerfilPais:
     # Solo aplica a países donde un nacional de longitud_nacional que empieza
     # por el indicativo se considera ambiguo (Colombia: 10 dígitos con 57).
     ambiguo_nacional: bool = True
+    # Patrón opcional sobre la parte nacional (sin prefijo) para validar que un
+    # número con prefijo puede recibir WhatsApp; Brasil exige DDD + 9 + 8 dígitos.
+    movil_nacional_patron: str = ""
 
     @property
     def etiqueta(self) -> str:
@@ -444,6 +447,7 @@ PERFILES: dict[str, PerfilPais] = {
         prefijo="55",
         longitud_nacional=11,
         movil_nacional_empieza="",
+        movil_nacional_patron=r"\d{2}9\d{8}",
         min_digitos_contacto=10,
         max_digitos_contacto=15,
         min_digitos_whatsapp=12,
@@ -612,6 +616,13 @@ def _validar_catalogo() -> None:
             raise RuntimeError(
                 f"El perfil {codigo} tiene movil_nacional_empieza más largo que el número nacional"
             )
+        if perfil.movil_nacional_patron:
+            try:
+                re.compile(perfil.movil_nacional_patron)
+            except re.error as exc:
+                raise RuntimeError(
+                    f"El perfil {codigo} tiene un movil_nacional_patron inválido"
+                ) from exc
         if perfil.min_digitos_contacto > perfil.max_digitos_contacto:
             raise RuntimeError(f"El perfil {codigo} tiene min/max_digitos_contacto inconsistentes")
         if perfil.min_digitos_whatsapp > perfil.max_digitos_whatsapp:

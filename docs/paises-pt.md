@@ -28,6 +28,9 @@ preparação”.
 | Fuso horário | `America/Bogota` | `America/Mexico_City` | `America/New_York` | `America/Sao_Paulo` |
 | Placeholder de celular | `Ex: 300 123 4567` | `Ex: 55 1234 5678` | `Ex: 212 555 1234` | `Ex: 11 91234 5678` |
 
+No Brasil, um número com prefixo `55` só serve para WhatsApp se a parte nacional tiver
+`DDD + 9 + 8 dígitos` (celular); os fixos com `55` são descartados como na Colômbia.
+
 Os tipos novos `INE`, `CURP`, `DL`, `ID`, `CPF`, `RG` e `CNH` não têm leitor de código
 específico: a interface oculta a leitura de código, pede o número manualmente e uma foto
 de comprovação. `PAS` também não oferece leitor na interface; seu chip NFC não é lido pelo

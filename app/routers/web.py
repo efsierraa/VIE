@@ -119,19 +119,15 @@ templates = Jinja2Templates(
 )
 templates.env.filters["html_catalogo"] = i18n.html_catalogo
 
-# La wiki publica Paquetes en español, inglés y portugués; si la página del
-# idioma no existe en la fuente publicada, se usa la versión en español.
+# La wiki publica Paquetes en español, inglés y portugués. El enlace usa el
+# slug del idioma activo; la wiki es la fuente de verdad y no se consulta el
+# checkout local para decidir si la página existe.
 WIKI_PAGINA_PAQUETES = {"es": "paquetes", "en": "paquetes-en", "pt": "paquetes-pt"}
-_WIKI_DIR_LOCAL = Path(__file__).resolve().parents[2] / "docs" / "wiki"
 
 
 def _slug_wiki_paquetes(idioma: str) -> str:
-    """Slug de Paquetes con fallback explícito a español si falta la página."""
-    defecto = WIKI_PAGINA_PAQUETES["es"]
-    slug = WIKI_PAGINA_PAQUETES.get(idioma, defecto)
-    if slug == defecto or (_WIKI_DIR_LOCAL / f"{slug}.md").is_file():
-        return slug
-    return defecto
+    """Slug de Paquetes para el idioma activo, con español como defecto."""
+    return WIKI_PAGINA_PAQUETES.get(idioma, WIKI_PAGINA_PAQUETES["es"])
 
 HOME = {
     "admin": "/admin",
