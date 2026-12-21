@@ -10,7 +10,9 @@
       const url = new URL(valor);
       const baseUrl = new URL(prefijo + "/");
       if (url.username || url.password) return "";
-      if (url.search || url.hash) return "";
+      // Los fragmentos (#seccion) son válidos dentro de una página de la wiki;
+      // una query se rechaza para mantener el contrato de enlaces de referencia.
+      if (url.search) return "";
       if (url.protocol !== baseUrl.protocol || url.origin !== baseUrl.origin) return "";
       const rutaBase = baseUrl.pathname.replace(/\/+$/, "") + "/";
       if (!url.pathname.startsWith(rutaBase)) return "";
@@ -210,6 +212,8 @@
         const ordenada = esItemOrdenado(linea);
         const lista = document.createElement(ordenada ? "ol" : "ul");
         const patron = ordenada ? /^\s*\d+\.\s+(.*)$/ : /^\s*[-*]\s+(.*)$/;
+        // Se admiten párrafos, listas planas, negritas, énfasis, código y
+        // enlaces; las sublistas indentadas se muestran como ítems hermanos.
         if (ordenada) {
           const inicio = linea.match(/^\s*(\d+)/);
           const numeroInicial = Number.parseInt(inicio ? inicio[1] : "1", 10);

@@ -101,7 +101,6 @@ function textoEstadoNoDisponible(motivo) {
 
 function configurarAsistente(dialogo) {
   if (!dialogo || dialogo.dataset.asistenteConfigurado === "1") return;
-  dialogo.dataset.asistenteConfigurado = "1";
   const botonAbrir = document.querySelector('button[aria-controls="dialogo-asistente"]');
   const cerrarX = dialogo.querySelector("#asistente-cerrar-x");
   const cerrarPie = dialogo.querySelector("#asistente-cerrar");
@@ -120,6 +119,7 @@ function configurarAsistente(dialogo) {
   const avisoFotos = dialogo.querySelector("#asistente-fotos-aviso");
   const asa = dialogo.querySelector("#asistente-redimensionar");
   if (!botonAbrir || !form || !campo || !enviar || !lista || !estado || !error) return;
+  dialogo.dataset.asistenteConfigurado = "1";
 
   let maxFotos = 0;
   let maxBytesFoto = 0;
@@ -507,6 +507,8 @@ function configurarAsistente(dialogo) {
 
   // --- Redimensionado en escritorio ---------------------------------------
 
+  // Mantener en sincronía con `dialog.dialogo-asistente` en style.css
+  // (width min(34rem), height min(40rem), max alto/áncho del viewport).
   const CLAVE_TAMANO_ASISTENTE = "vie-asistente-tamano";
   const MIN_ANCHO_ASISTENTE = 320;
   const MIN_ALTO_ASISTENTE = 360;
@@ -621,7 +623,6 @@ function configurarAsistente(dialogo) {
           false
         );
       };
-      if (finArrastre) finArrastre(false);
       const terminar = (persistir) => {
         window.removeEventListener("pointermove", mover);
         window.removeEventListener("pointerup", soltar);
@@ -644,6 +645,7 @@ function configurarAsistente(dialogo) {
         if (fin.pointerId !== inicio.id) return;
         terminar(true);
       };
+      if (finArrastre) finArrastre(false);
       finArrastre = terminar;
       window.addEventListener("pointermove", mover);
       window.addEventListener("pointerup", soltar);

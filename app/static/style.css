@@ -2049,6 +2049,7 @@ dialog.dialogo-asistente::backdrop { background: rgba(0, 0, 0, 0.45); }
   outline-offset: 2px;
 }
 .dialogo-asistente-herramientas {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.05rem;
@@ -2080,8 +2081,8 @@ dialog.dialogo-asistente::backdrop { background: rgba(0, 0, 0, 0.45); }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.dialogo-asistente .boton-icono:hover { background: var(--gris-suave); color: var(--verde-oscuro); }
-.dialogo-asistente .boton-icono:active { transform: scale(0.96); }
+.dialogo-asistente .boton-icono:not(:disabled):hover { background: var(--gris-suave); color: var(--verde-oscuro); }
+.dialogo-asistente .boton-icono:not(:disabled):active { transform: scale(0.96); }
 .dialogo-asistente .boton-icono:focus-visible,
 .asistente-redimensionar:focus-visible {
   outline: 2px solid var(--verde);
