@@ -90,7 +90,7 @@ def celular_para_whatsapp(
         return None
     if digitos.startswith(perfil.prefijo):
         nacional = digitos[len(perfil.prefijo):]
-        if perfil.movil_nacional_patron:
+        if perfil.movil_nacional_patron and len(digitos) <= largo_nacional:
             if not re.fullmatch(perfil.movil_nacional_patron, nacional):
                 return None
         elif len(digitos) == largo_nacional:
