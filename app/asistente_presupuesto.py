@@ -973,11 +973,36 @@ def contar_eventos_usuario(
     return int(consulta.scalar() or 0)
 
 
+def _username_es_unico(db: Session, username: str) -> bool:
+    """True si ninguna otra cuenta comparte el username (evita cruzar conjuntos)."""
+    if not username:
+        return True
+    return (
+        len(
+            db.query(User.id)
+            .filter(User.username == username)
+            .limit(2)
+            .all()
+        )
+        <= 1
+    )
+
+
 def obtener_politica(
     db: Session, username: str, *, user_id: int | None = None
 ) -> AsistenteUsuarioPolitica | None:
     if not username and user_id is None:
         return None
+    legada: AsistenteUsuarioPolitica | None = None
+    if username and _username_es_unico(db, username):
+        legada = (
+            db.query(AsistenteUsuarioPolitica)
+            .filter(
+                AsistenteUsuarioPolitica.username == username,
+                AsistenteUsuarioPolitica.user_id.is_(None),
+            )
+            .first()
+        )
     if user_id is not None:
         fila = (
             db.query(AsistenteUsuarioPolitica)
@@ -986,26 +1011,9 @@ def obtener_politica(
         )
         if fila is not None:
             return fila
-        if not username:
-            return None
-        # Políticas legadas sin user_id: solo se aceptan si el username coincide.
-        return (
-            db.query(AsistenteUsuarioPolitica)
-            .filter(
-                AsistenteUsuarioPolitica.username == username,
-                AsistenteUsuarioPolitica.user_id.is_(None),
-            )
-            .first()
-        )
-    # Sin cuenta asociada: preferir la fila legada y no elegir un homónimo al azar.
-    legada = (
-        db.query(AsistenteUsuarioPolitica)
-        .filter(
-            AsistenteUsuarioPolitica.username == username,
-            AsistenteUsuarioPolitica.user_id.is_(None),
-        )
-        .first()
-    )
+        # La política legada solo aplica si el username no es ambiguo entre
+        # cuentas; nunca se usa la de otro homónimo de conjunto distinto.
+        return legada
     if legada is not None:
         return legada
     filas = (
@@ -1548,20 +1556,35 @@ def _politicas_para_usuarios(
             por_user_id[fila.user_id] = fila
     legacy: dict[str, AsistenteUsuarioPolitica] = {}
     usernames = {username for username in usuarios if username}
+    ambiguos: set[str] = set()
     if usernames:
-        for fila in (
-            db.query(AsistenteUsuarioPolitica)
-            .filter(
-                AsistenteUsuarioPolitica.username.in_(usernames),
-                AsistenteUsuarioPolitica.user_id.is_(None),
+        ambiguos = {
+            fila[0]
+            for fila in (
+                db.query(User.username)
+                .filter(User.username.in_(usernames))
+                .group_by(User.username)
+                .having(func.count(User.id) > 1)
+                .all()
             )
-            .all()
-        ):
-            legacy[fila.username] = fila
+        }
+        # Las filas legadas sin user_id solo son seguras cuando el username
+        # identifica una única cuenta; con homónimos no se aplican a ninguna.
+        legados_utiles = usernames - ambiguos
+        if legados_utiles:
+            for fila in (
+                db.query(AsistenteUsuarioPolitica)
+                .filter(
+                    AsistenteUsuarioPolitica.username.in_(legados_utiles),
+                    AsistenteUsuarioPolitica.user_id.is_(None),
+                )
+                .all()
+            ):
+                legacy[fila.username] = fila
     resultado: dict[str, AsistenteUsuarioPolitica | None] = {}
     for username, cuenta in usuarios.items():
         fila = por_user_id.get(cuenta.id) if cuenta is not None else None
-        if fila is None:
+        if fila is None and username not in ambiguos:
             fila = legacy.get(username)
         resultado[username] = fila
     return resultado
@@ -1776,15 +1799,12 @@ def _entradas_usuarios(
         conjunto_id=conjunto_id,
         user_id=user_id,
     )
-    politicas = (
-        _politicas_para_usuarios(db, usuarios)
-        if (conjunto_id is None and exponer_politicas is not False)
-        or exponer_politicas is True
-        else {}
-    )
-    conjuntos = _nombres_conjuntos_usuarios(db, usuarios)
     if exponer_politicas is None:
         exponer_politicas = conjunto_id is None
+    politicas = (
+        _politicas_para_usuarios(db, usuarios) if exponer_politicas else {}
+    )
+    conjuntos = _nombres_conjuntos_usuarios(db, usuarios)
     entradas = []
     for username in candidatos:
         usuario = usuarios.get(username)
@@ -1825,6 +1845,7 @@ ultimos AS (
     SELECT a.username_hash, e.username, e.rol, e.conjunto
     FROM asistente_uso_evento e
     JOIN agg a ON a.ultimo_id = e.id
+    WHERE e.clave_origen = :clave_origen __FILTRO_ULTIMO__
 ),
 user_first AS (
     SELECT u.id, u.username_hash, u.username, u.nombres, u.apellidos, u.role, u.conjunto_id
@@ -1884,15 +1905,19 @@ detalle AS (
 
 
 def _cte_usuarios_sql(conjunto_id: int | None) -> str:
+    """CTE acotado: `agg`, `ultimos` y `base` comparten alcance y origen."""
     filtro_agg = "AND clave_origen = :clave_origen"
+    filtro_ultimo = ""
     filtro_user2 = ""
     filtro_base = ""
     if conjunto_id is not None:
         filtro_agg += " AND conjunto_id = :conjunto_id"
+        filtro_ultimo = "AND e.conjunto_id = :conjunto_id"
         filtro_user2 = "AND u2.conjunto_id = :conjunto_id"
         filtro_base = "AND f.conjunto_id = :conjunto_id"
     return (
         _CTE_USUARIOS.replace("__FILTRO_AGG__", filtro_agg)
+        .replace("__FILTRO_ULTIMO__", filtro_ultimo)
         .replace("__FILTRO_USER2__", filtro_user2)
         .replace("__FILTRO_BASE__", filtro_base)
     )
@@ -2422,8 +2447,20 @@ def actualizar_politica_usuario(
             "usuario_ambiguo", "asistente.usuario_ambiguo", status_code=409
         )
     usuario = usuarios[0]
+    if user_id is not None and int(usuario.id) != int(user_id):
+        raise DatoAsistenteInvalido(
+            "usuario_no_encontrado", "asistente.usuario_no_encontrado", status_code=404
+        )
+    if conjunto_id is not None and int(usuario.conjunto_id or 0) != int(conjunto_id):
+        raise DatoAsistenteInvalido(
+            "usuario_no_encontrado", "asistente.usuario_no_encontrado", status_code=404
+        )
     if not username:
         username = (usuario.username or "").strip().lower()
+    elif (usuario.username or "").strip().lower() != username:
+        raise DatoAsistenteInvalido(
+            "usuario_no_encontrado", "asistente.usuario_no_encontrado", status_code=404
+        )
     usuario_id = int(usuario.id)
     usuario_conjunto_id = usuario.conjunto_id
     normalizado = normalizar_politica_patch(datos, ahora=momento)

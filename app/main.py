@@ -1456,27 +1456,6 @@ def _migrar_pii() -> None:
                 )
 
     if "asistente_usuario_politica" in tablas:
-        insp_pol = inspect(engine)
-        restricciones = insp_pol.get_unique_constraints("asistente_usuario_politica")
-        indices = insp_pol.get_indexes("asistente_usuario_politica")
-        with engine.begin() as conn:
-            for restriccion in restricciones:
-                if list(restriccion.get("column_names") or []) == ["username"]:
-                    conn.exec_driver_sql(
-                        'ALTER TABLE asistente_usuario_politica DROP CONSTRAINT '
-                        f'"{restriccion["name"]}"'
-                    )
-            for indice in indices:
-                if not indice.get("unique"):
-                    continue
-                columnas = list(indice.get("column_names") or [])
-                nombre = indice.get("name") or ""
-                if columnas == ["username"]:
-                    if indice.get("duplicates_constraint"):
-                        continue
-                    conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
-                elif nombre == "uq_asistente_usuario_politica_username_hash":
-                    conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
         with engine.begin() as conn:
             duplicados_cuenta = conn.exec_driver_sql(
                 "SELECT user_id, COUNT(*) FROM asistente_usuario_politica "
@@ -1496,6 +1475,12 @@ def _migrar_pii() -> None:
                 f"en asistente_usuario_politica y no se puede crear el índice único: {detalle}. "
                 "Corrige los duplicados y vuelve a arrancar."
             )
+        insp_pol = inspect(engine)
+        restricciones = insp_pol.get_unique_constraints("asistente_usuario_politica")
+        indices = insp_pol.get_indexes("asistente_usuario_politica")
+        # Crear primero las protecciones nuevas y retirar las antiguas en la
+        # misma transacción: si la creación falla, la tabla conserva su índice
+        # único anterior y no queda una ventana sin unicidad.
         with engine.begin() as conn:
             conn.exec_driver_sql(
                 "CREATE UNIQUE INDEX IF NOT EXISTS "
@@ -1509,6 +1494,23 @@ def _migrar_pii() -> None:
                 "ON asistente_usuario_politica (username_hash) "
                 "WHERE user_id IS NULL"
             )
+            for restriccion in restricciones:
+                if list(restriccion.get("column_names") or []) == ["username"]:
+                    conn.exec_driver_sql(
+                        'ALTER TABLE asistente_usuario_politica DROP CONSTRAINT '
+                        f'"{restriccion["name"]}"'
+                    )
+            for indice in indices:
+                if not indice.get("unique"):
+                    continue
+                columnas = list(indice.get("column_names") or [])
+                nombre = indice.get("name") or ""
+                if columnas == ["username"]:
+                    if indice.get("duplicates_constraint"):
+                        continue
+                    conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
+                elif nombre == "uq_asistente_usuario_politica_username_hash":
+                    conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
     if "asistente_uso_evento" in tablas:
         with engine.begin() as conn:
             for nombre in (

@@ -712,7 +712,7 @@ class AsistenteConfigConjunto(Base):
 
     id = Column(Integer, primary_key=True)
     conjunto_id = Column(
-        Integer, ForeignKey("conjuntos.id"), nullable=False, unique=True, index=True
+        Integer, ForeignKey("conjuntos.id"), nullable=False, unique=True
     )
     api_key_cifrada = Column(Text)
     presupuesto_mensual_tokens = Column(Integer, default=0, nullable=False)
@@ -776,8 +776,9 @@ class AsistenteUsuarioPolitica(Base):
 
     `allowance_diaria` NULL significa sin override (se usa la dinámica o el
     cupo global); 0 bloquea al usuario. `penalizacion_hasta` en UTC activa un
-    429 con `Retry-After` mientras esté vigente. La clave lógica es `username`,
-    la misma que usa el endpoint `/usuarios/{username}` y los eventos.
+    429 con `Retry-After` mientras esté vigente. La identidad de la política es
+    `user_id` (una por cuenta); las filas legadas con `user_id` NULL conservan
+    unicidad por `username_hash` solo si el username no es ambiguo.
     """
 
     __tablename__ = "asistente_usuario_politica"

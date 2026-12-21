@@ -1874,7 +1874,7 @@ def admin_asistente_page(
                     desde_defecto, hasta_defecto, hoy=hoy
                 )
                 periodo = {"desde": inicio.isoformat(), "hasta": fin.isoformat()}
-            except Exception as fallback_exc:
+            except asistente_presupuesto.DatoAsistenteInvalido as fallback_exc:
                 log.warning(
                     "admin_asistente_periodo_fallback usuario=%s tipo=%s",
                     user.username,

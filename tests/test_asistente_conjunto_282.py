@@ -594,7 +594,11 @@ def test_revalida_interruptor_global_justo_antes_de_llamar_con_clave_propia(
     assert r.json()["motivo"] == "desactivado"
     assert llamadas == []
     with SessionLocal() as db:
-        assert db.query(AsistenteUsoEvento).count() == 0
+        eventos = db.query(AsistenteUsoEvento).all()
+        assert len(eventos) == 1
+        assert eventos[0].estado == "rechazada"
+        assert eventos[0].motivo == "desactivado"
+        assert eventos[0].clave_origen == "propia"
 
 
 # --- Resolución, presupuestos y precios -------------------------------------
@@ -1147,12 +1151,57 @@ def test_politica_usuario_homonimos_usa_user_id_y_conjunto_sin_mezclar():
             )
         )
         db.commit()
-        legado = asistente_presupuesto.obtener_politica(
+        # Con dos homónimos, la fila legada es ambigua y no aplica a ninguno.
+        assert asistente_presupuesto.obtener_politica(
             db, username, user_id=id_b
+        ) is None
+        assert asistente_presupuesto.obtener_politica(
+            db, username, user_id=id_a
+        ).user_id == id_a
+
+    username_unico = f"leg282{uuid4().hex[:6]}"
+    id_unico = crear_cuenta_activa(
+        username_unico,
+        role="guarda",
+        nombres="Unico",
+        apellidos="Legado",
+        conjunto_id=conjunto_test_id(),
+    )
+    _USUARIOS_CREADOS.append(id_unico)
+    with SessionLocal() as db:
+        db.add(
+            AsistenteUsuarioPolitica(
+                username=username_unico, user_id=None, allowance_diaria=3
+            )
+        )
+        db.commit()
+        legado = asistente_presupuesto.obtener_politica(
+            db, username_unico, user_id=id_unico
         )
         assert legado is not None
         assert legado.user_id is None
-        assert legado.allowance_diaria == 1
+        assert legado.allowance_diaria == 3
+
+    r = superadmin.patch(
+        f"/api/plataforma/asistente/usuarios/{username}?user_id={id_unico}",
+        json={"allowance_diaria": 8},
+    )
+    assert r.status_code == 404, r.text
+
+
+def test_exportar_conjunto_verifica_limite_antes_de_validar_bearer(client, monkeypatch):
+    from app.routers import api as api_mod
+
+    def limite_agotado(*args, **kwargs):
+        raise api_mod.HTTPException(429, "demasiados_intentos")
+
+    monkeypatch.setattr(api_mod, "verificar_limite", limite_agotado)
+    anonimo = TestClient(app)
+    r = anonimo.get(
+        "/api/admin/asistente/exportar",
+        headers={"Authorization": "Bearer token-invalido"},
+    )
+    assert r.status_code == 429
 
 
 def test_token_exportacion_conjunto_revocable_y_aislado(client):
@@ -1335,6 +1384,42 @@ def test_carrera_eliminar_clave_y_generar_token_no_reactiva(client):
         headers={"Authorization": f"Bearer {token_viejo}"},
     )
     assert r.status_code == 401
+
+
+def test_migracion_politicas_no_quita_indice_si_hay_duplicados(tmp_path, monkeypatch):
+    from app import main as main_mod
+
+    motor = create_engine(f"sqlite:///{tmp_path / 'vie-282-politicas.db'}")
+    with motor.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TABLE asistente_usuario_politica ("
+            "id INTEGER PRIMARY KEY, username TEXT NOT NULL, "
+            "username_hash VARCHAR(64), user_id INTEGER, allowance_diaria INTEGER, "
+            "delay_segundos INTEGER NOT NULL DEFAULT 0, penalizacion_hasta TIMESTAMP, "
+            "actualizado_por TEXT, actualizado_at TIMESTAMP NOT NULL)"
+        )
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX uq_asistente_usuario_politica_username_hash "
+            "ON asistente_usuario_politica (username_hash)"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO asistente_usuario_politica "
+            "(id, username, username_hash, user_id, allowance_diaria, actualizado_at) "
+            "VALUES (1, 'legacy-a', 'hash-a', 1, 1, '2026-01-01 00:00:00'), "
+            "(2, 'legacy-b', 'hash-b', 1, 2, '2026-01-01 00:00:00')"
+        )
+    monkeypatch.setattr(main_mod, "engine", motor)
+    try:
+        with pytest.raises(RuntimeError, match="políticas de usuario repetidas"):
+            main_mod._migrar_pii()
+        indices = {
+            indice["name"]
+            for indice in inspect(motor).get_indexes("asistente_usuario_politica")
+        }
+        assert "uq_asistente_usuario_politica_username_hash" in indices
+        assert "uq_asistente_usuario_politica_user_id" not in indices
+    finally:
+        motor.dispose()
 
 
 def test_permisos_de_endpoints_admin_asistente(client):

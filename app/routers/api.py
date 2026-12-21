@@ -5744,8 +5744,11 @@ def exportar_asistente_conjunto(
 
     Autoriza por sesión de admin del conjunto o por bearer de exportación
     acotado al conjunto del token; un `conjunto_id` de query distinto se
-    rechaza con 403 sin revelar si el conjunto existe.
+    rechaza con 403 sin revelar si el conjunto existe. El límite de intentos
+    por IP se aplica antes de validar el bearer para que probar tokens cuente.
     """
+    verificar_limite(request, "asistente-exportar-conjunto", 60, 60)
+    registrar_intento(request, "asistente-exportar-conjunto")
     acceso, conjunto_id, reg = _autorizar_exportacion_asistente_conjunto(
         request, db
     )
@@ -5754,8 +5757,6 @@ def exportar_asistente_conjunto(
         exigido = _exigir_clave_propia_conjunto(request, db, conjunto_id)
         if exigido is not True:
             return exigido
-    verificar_limite(request, "asistente-exportar-conjunto", 60, 60)
-    registrar_intento(request, "asistente-exportar-conjunto")
     conjunto = db.get(Conjunto, conjunto_id)
     nombre_conjunto = conjunto.name if conjunto is not None else None
     try:

@@ -454,7 +454,8 @@ def guardar_clave_propia(
         raise _error_dato(
             "asistente.config_no_disponible", "configuracion_invalida"
         )
-    anterior = bool(reg.api_key_cifrada)
+    anterior_cifrada = reg.api_key_cifrada
+    anterior = bool(anterior_cifrada)
     try:
         cifrada = integraciones.cifrar({"api_key": clave})
     except integraciones.IntegracionInvalida as exc:
@@ -462,16 +463,40 @@ def guardar_clave_propia(
         raise _error_dato(
             "asistente.config_falta_clave_cifrado", "configuracion_invalida"
         ) from exc
-    reg.api_key_cifrada = cifrada
+    autor = _username_actor(actor)
+    valores = {
+        "api_key_cifrada": cifrada,
+        "actualizado_por": autor,
+        "actualizado_at": momento,
+    }
     if not anterior:
         # Al pasar de sin-clave a con-clave no debe sobrevivir un token de una
         # clave eliminada por una carrera previa; el token solo nace al pedirlo.
-        reg.export_token_hash = None
-        reg.export_token_creado_at = None
-        reg.export_token_ultimo_uso_at = None
-    autor = _username_actor(actor)
-    reg.actualizado_por = autor
-    reg.actualizado_at = momento
+        valores.update(
+            {
+                "export_token_hash": None,
+                "export_token_creado_at": None,
+                "export_token_ultimo_uso_at": None,
+            }
+        )
+    filtro = [AsistenteConfigConjunto.id == reg.id]
+    if anterior_cifrada is None:
+        filtro.append(AsistenteConfigConjunto.api_key_cifrada.is_(None))
+    else:
+        filtro.append(AsistenteConfigConjunto.api_key_cifrada == anterior_cifrada)
+    actualizados = (
+        db.query(AsistenteConfigConjunto)
+        .filter(*filtro)
+        .update(valores, synchronize_session=False)
+    )
+    if actualizados != 1:
+        db.rollback()
+        raise _error_dato(
+            "asistente.config_conflicto",
+            "conflicto_configuracion",
+            status_code=409,
+        )
+    db.refresh(reg)
     accion = "clave_propia_reemplazada" if anterior else "clave_propia_guardada"
     username, texto = presupuesto._agregar_auditoria(
         db,
@@ -585,6 +610,7 @@ def eliminar_clave_propia(
     except SQLAlchemyError:
         db.rollback()
         raise
+    db.refresh(reg)
     log.info(
         "asistente_clave_propia_eliminada conjunto=%s por=%s token_revocado=%s",
         conjunto_id,
@@ -644,16 +670,12 @@ def actualizar_presupuesto_conjunto(
 ) -> dict:
     """Valida, aplica y audita el presupuesto/precios/límites del conjunto."""
     momento = ahora or utcnow()
-    resolucion = resolver_por_conjunto(db, conjunto_id)
-    if resolucion.origen_efectivo != "propia":
-        raise _error_dato(
-            "asistente_conjunto.requiere_clave_propia",
-            "sin_clave_propia",
-            status_code=409,
-        )
     normalizado = presupuesto.normalizar_presupuesto_patch(datos)
-    reg = _obtener_config_conjunto(db, conjunto_id, crear=False)
-    if reg is None:
+    reg = _obtener_config_conjunto(
+        db, conjunto_id, crear=False, bloquear=True
+    )
+    clave_actual, almacenada, ilegible = clave_propia_de_registro(reg)
+    if reg is None or not almacenada or ilegible or not clave_actual:
         raise _error_dato(
             "asistente_conjunto.requiere_clave_propia",
             "sin_clave_propia",
@@ -729,7 +751,18 @@ def actualizar_presupuesto_conjunto(
                     actual.salida_usd_millon = fila["salida_usd_millon"]
                     actual.actualizado_por = autor
                     actual.actualizado_at = momento
-            db.flush()
+            try:
+                db.flush()
+            except IntegrityError as exc:
+                db.rollback()
+                raise _error_dato(
+                    "asistente.config_conflicto",
+                    "conflicto_configuracion",
+                    status_code=409,
+                ) from exc
+            except SQLAlchemyError:
+                db.rollback()
+                raise
     if cambios:
         reg.actualizado_por = _username_actor(actor)
         reg.actualizado_at = momento
@@ -855,6 +888,7 @@ def generar_token_exportacion_conjunto(
         conjunto_id,
         username,
     )
+    db.refresh(reg)
     log.info(
         "asistente_auditoria accion=export_token_conjunto_generado por=%s entidad=asistente_config_conjunto:%s detalle=%s",
         username,
@@ -931,6 +965,7 @@ def revocar_token_exportacion_conjunto(
         conjunto_id,
         username,
     )
+    db.refresh(reg)
     log.info(
         "asistente_auditoria accion=export_token_conjunto_revocado por=%s entidad=asistente_config_conjunto:%s detalle=%s",
         username,
@@ -946,26 +981,27 @@ def validar_token_exportacion_conjunto(
     if not isinstance(token, str) or not token or len(token) > 500:
         return None
     esperado = presupuesto.hash_token_exportacion(token).lower()
-    filas = (
+    reg = (
         db.query(AsistenteConfigConjunto)
         .filter(AsistenteConfigConjunto.export_token_hash == esperado)
-        .all()
+        .limit(1)
+        .first()
     )
-    for reg in filas:
-        actual = str(reg.export_token_hash or "").lower()
-        if not actual or not hmac.compare_digest(actual, esperado):
-            continue
-        if reg.conjunto_id is None:
-            continue
-        conjunto = db.get(Conjunto, int(reg.conjunto_id))
-        if conjunto is None or not conjunto.active:
-            continue
-        # El token de exportación solo vale mientras la clave propia del
-        # conjunto siga siendo legible; borrarla o quedar ilegible lo invalida.
-        if resolver_por_conjunto(db, int(reg.conjunto_id)).origen_efectivo != "propia":
-            continue
-        return reg
-    return None
+    if reg is None or reg.conjunto_id is None:
+        return None
+    actual = str(reg.export_token_hash or "").lower()
+    if not actual or not hmac.compare_digest(actual, esperado):
+        return None
+    conjunto = db.get(Conjunto, int(reg.conjunto_id))
+    if conjunto is None or not conjunto.active:
+        return None
+    # Solo se descifra una vez y sin resolver toda la configuración del
+    # conjunto: el hash busca por índice y el bearer exige que la clave siga
+    # legible para no sobrevivir a su borrado o a un cambio de cifrado.
+    clave, almacenada, ilegible = clave_propia_de_registro(reg)
+    if not almacenada or ilegible or not clave:
+        return None
+    return reg
 
 
 def marcar_uso_token_exportacion_conjunto(

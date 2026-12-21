@@ -24,8 +24,12 @@ function liberarBoton(boton) {
 }
 
 function mostrarError(nodo, texto) {
-  if (!nodo) return;
-  nodo.textContent = texto || t("js.admin_asistente.error_generico");
+  const mensaje = texto || t("js.admin_asistente.error_generico");
+  if (!nodo) {
+    if (typeof window.alert === "function") window.alert(mensaje);
+    return;
+  }
+  nodo.textContent = mensaje;
   nodo.hidden = false;
 }
 
@@ -64,13 +68,6 @@ function valorCampo(input) {
   return input ? String(input.value || "").trim() : "";
 }
 
-function numeroCampo(input) {
-  const texto = valorCampo(input);
-  if (!texto) return 0;
-  const numero = Number(texto);
-  return Number.isFinite(numero) ? numero : NaN;
-}
-
 function mostrarAvisoPendiente() {
   const aviso = document.getElementById("admin-asistente-aviso");
   if (!aviso || typeof consumirAviso !== "function") return;
@@ -96,11 +93,11 @@ async function guardarClave(evento) {
   if (form.dataset.enviando === "1") return;
   const input = form.querySelector('input[name="api_key"]');
   const boton = form.querySelector('button[type="submit"]');
-  const error = form.querySelector("[data-error-clave]");
-  ocultarError(error);
+  const nodoError = form.querySelector("[data-error-clave]");
+  ocultarError(nodoError);
   const valor = valorCampo(input);
   if (!valor) {
-    mostrarError(error, t("js.admin_asistente.clave_requerida"));
+    mostrarError(nodoError, t("js.admin_asistente.clave_requerida"));
     if (input) input.focus();
     return;
   }
@@ -114,7 +111,7 @@ async function guardarClave(evento) {
     });
     if (!resultado.ok || !resultado.datos || resultado.datos.ok !== true) {
       mostrarError(
-        error,
+        nodoError,
         mensajeRespuesta(resultado.datos, t("js.admin_asistente.clave_error_guardar")),
       );
       return;
@@ -122,8 +119,8 @@ async function guardarClave(evento) {
     if (input) input.value = "";
     recordarAvisoSiExiste(t("js.admin_asistente.clave_guardada"));
     confirmarRecargaDestino("#clave-api", "#resumen");
-  } catch (errorRed) {
-    mostrarError(error, t("js.admin_asistente.error_red"));
+  } catch {
+    mostrarError(nodoError, t("js.admin_asistente.error_red"));
   } finally {
     delete form.dataset.enviando;
     liberarBoton(boton);
@@ -165,7 +162,7 @@ function iniciarFormularioClave() {
 
 function iniciarDialogoEliminar() {
   const dialogo = document.getElementById("dialogo-eliminar-clave");
-  const error = document.getElementById("eliminar-clave-error");
+  const nodoError = document.getElementById("eliminar-clave-error");
   const botonConfirmar = document.getElementById("btn-confirmar-eliminar-clave");
   const botonCancelar = document.getElementById("dialogo-eliminar-clave-cancelar");
   if (!dialogo) return;
@@ -173,7 +170,7 @@ function iniciarDialogoEliminar() {
 
   const abrir = (boton) => {
     disparador = boton || null;
-    ocultarError(error);
+    ocultarError(nodoError);
     if (typeof dialogo.showModal === "function") dialogo.showModal();
     else dialogo.setAttribute("open", "");
     if (botonCancelar) botonCancelar.focus();
@@ -197,21 +194,21 @@ function iniciarDialogoEliminar() {
   botonConfirmar.addEventListener("click", async () => {
     if (botonConfirmar.dataset.enviando === "1") return;
     botonConfirmar.dataset.enviando = "1";
-    ocultarError(error);
+    ocultarError(nodoError);
     bloquearBoton(botonConfirmar);
     try {
       const resultado = await pedirJson("/clave", {method: "DELETE"});
       if (!resultado.ok || !resultado.datos || resultado.datos.ok !== true) {
         mostrarError(
-          error,
+          nodoError,
           mensajeRespuesta(resultado.datos, t("js.admin_asistente.clave_error_eliminar")),
         );
         return;
       }
       recordarAvisoSiExiste(t("js.admin_asistente.clave_eliminada"));
       confirmarRecargaDestino("#centro-costos", "#asistente-onboarding");
-    } catch (errorRed) {
-      mostrarError(error, t("js.admin_asistente.error_red"));
+    } catch {
+      mostrarError(nodoError, t("js.admin_asistente.error_red"));
     } finally {
       delete botonConfirmar.dataset.enviando;
       liberarBoton(botonConfirmar);
@@ -308,11 +305,21 @@ function restablecerPrecioFila(boton) {
 function recogerPrecios() {
   const filas = document.querySelectorAll("#precios-cuerpo tr[data-precio-fila]");
   const precios = [];
+  const numero = (valor) => {
+    if (valor === "") return 0;
+    const numero = Number(valor);
+    if (!Number.isFinite(numero)) {
+      throw new Error(t("js.admin_asistente.config_error_precio"));
+    }
+    return numero;
+  };
   for (const fila of filas) {
     const modelo = valorCampo(fila.querySelector('[data-campo="modelo"]'));
     const entrada = valorCampo(fila.querySelector('[data-campo="entrada"]'));
     const salida = valorCampo(fila.querySelector('[data-campo="salida"]'));
     const origen = fila.dataset.origen;
+    const entradaNum = numero(entrada);
+    const salidaNum = numero(salida);
     if (origen === "propio") {
       if (!modelo) throw new Error(t("js.admin_asistente.config_error_modelo"));
       precios.push({
@@ -322,13 +329,8 @@ function recogerPrecios() {
       });
       continue;
     }
-    const entradaNum = Number(entrada || 0);
-    const salidaNum = Number(salida || 0);
     const originalEntrada = Number(fila.dataset.originalEntrada || 0);
     const originalSalida = Number(fila.dataset.originalSalida || 0);
-    if (Number.isNaN(entradaNum) || Number.isNaN(salidaNum)) {
-      throw new Error(t("js.admin_asistente.config_error_precio"));
-    }
     if (entradaNum !== originalEntrada || salidaNum !== originalSalida) {
       precios.push({
         modelo,
@@ -345,7 +347,7 @@ function iniciarConfiguracion() {
   if (!form) return;
   const tbody = document.getElementById("precios-cuerpo");
   const botonAnadir = document.getElementById("btn-anadir-precio");
-  const error = document.getElementById("configuracion-costos-error");
+  const nodoError = document.getElementById("configuracion-costos-error");
   const estado = document.getElementById("configuracion-costos-estado");
   if (botonAnadir && tbody) {
     botonAnadir.addEventListener("click", () => {
@@ -366,7 +368,7 @@ function iniciarConfiguracion() {
     evento.preventDefault();
     if (form.dataset.enviando === "1") return;
     const boton = document.getElementById("configuracion-costos-guardar");
-    ocultarError(error);
+    ocultarError(nodoError);
     if (estado) {
       estado.textContent = "";
       estado.hidden = true;
@@ -375,7 +377,7 @@ function iniciarConfiguracion() {
     try {
       precios = recogerPrecios();
     } catch (errorPrecio) {
-      mostrarError(error, errorPrecio.message);
+      mostrarError(nodoError, errorPrecio.message);
       return;
     }
     const campo = (nombre) => {
@@ -409,7 +411,7 @@ function iniciarConfiguracion() {
       });
       if (!resultado.ok || !resultado.datos || resultado.datos.ok !== true) {
         mostrarError(
-          error,
+          nodoError,
           mensajeRespuesta(resultado.datos, t("js.admin_asistente.config_error_guardar")),
         );
         if (estado) estado.hidden = true;
@@ -417,8 +419,8 @@ function iniciarConfiguracion() {
       }
       recordarAvisoSiExiste(t("js.admin_asistente.config_guardada"));
       confirmarRecargaDestino("#configuracion-costos");
-    } catch (errorRed) {
-      mostrarError(error, t("js.admin_asistente.error_red"));
+    } catch {
+      mostrarError(nodoError, t("js.admin_asistente.error_red"));
       if (estado) estado.hidden = true;
     } finally {
       delete form.dataset.enviando;
@@ -429,20 +431,27 @@ function iniciarConfiguracion() {
 
 function nombreArchivoDeRespuesta(disposicion, formato) {
   const coincidencia = /filename="?([^";]+)"?/i.exec(disposicion || "");
-  if (coincidencia && coincidencia[1]) return coincidencia[1];
+  if (coincidencia && coincidencia[1]) {
+    const base = coincidencia[1]
+      .split(/[\\/]/)
+      .pop()
+      .replace(/[\x00-\x1f\x7f]/g, "")
+      .trim();
+    if (base && base !== "." && base !== "..") return base;
+  }
   return `asistente-uso.${formato === "csv" ? "csv" : "json"}`;
 }
 
 function iniciarExportacion() {
   const form = document.getElementById("form-exportar");
   if (!form) return;
-  const error = document.getElementById("exportar-error");
+  const nodoError = document.getElementById("exportar-error");
   const estado = document.getElementById("exportar-estado");
   const boton = document.getElementById("btn-exportar-descargar");
   form.addEventListener("submit", async (evento) => {
     evento.preventDefault();
     if (form.dataset.enviando === "1") return;
-    ocultarError(error);
+    ocultarError(nodoError);
     if (estado) {
       estado.textContent = "";
       estado.hidden = true;
@@ -470,10 +479,10 @@ function iniciarExportacion() {
         try {
           const datos = await respuesta.json();
           mensaje = mensajeRespuesta(datos, mensaje);
-        } catch (errorJson) {
+        } catch {
           mensaje = t("js.admin_asistente.exportar_error");
         }
-        mostrarError(error, mensaje);
+        mostrarError(nodoError, mensaje);
         return;
       }
       const blob = await respuesta.blob();
@@ -493,8 +502,8 @@ function iniciarExportacion() {
         estado.textContent = t("js.admin_asistente.exportar_listo");
         estado.hidden = false;
       }
-    } catch (errorRed) {
-      mostrarError(error, t("js.admin_asistente.error_red"));
+    } catch {
+      mostrarError(nodoError, t("js.admin_asistente.error_red"));
     } finally {
       delete form.dataset.enviando;
       liberarBoton(boton);
@@ -504,7 +513,7 @@ function iniciarExportacion() {
 
 function iniciarToken() {
   const estado = document.getElementById("token-estado");
-  const error = document.getElementById("token-error");
+  const nodoError = document.getElementById("token-error");
   const aviso = document.getElementById("token-aviso");
   const botonGenerar = document.getElementById("btn-generar-token");
   const botonRevocar = document.getElementById("btn-revocar-token");
@@ -531,7 +540,7 @@ function iniciarToken() {
   if (botonGenerar) {
     botonGenerar.addEventListener("click", async () => {
       if (botonGenerar.dataset.enviando === "1") return;
-      ocultarError(error);
+      ocultarError(nodoError);
       ocultarAviso();
       botonGenerar.dataset.enviando = "1";
       bloquearBoton(botonGenerar);
@@ -539,14 +548,14 @@ function iniciarToken() {
         const resultado = await pedirJson("/export-token", {method: "POST"});
         if (!resultado.ok || !resultado.datos || resultado.datos.ok !== true) {
           mostrarError(
-            error,
+            nodoError,
             mensajeRespuesta(resultado.datos, t("js.admin_asistente.token_error_generar")),
           );
           return;
         }
         const token = String(resultado.datos.token || "");
         if (!token) {
-          mostrarError(error, t("js.admin_asistente.token_error_generar"));
+          mostrarError(nodoError, t("js.admin_asistente.token_error_generar"));
           return;
         }
         if (valorToken) valorToken.textContent = token;
@@ -559,8 +568,8 @@ function iniciarToken() {
             ultimo: t("comun.sin_dato"),
           });
         }
-      } catch (errorRed) {
-        mostrarError(error, t("js.admin_asistente.error_red"));
+      } catch {
+        mostrarError(nodoError, t("js.admin_asistente.error_red"));
       } finally {
         delete botonGenerar.dataset.enviando;
         liberarBoton(botonGenerar);
@@ -571,7 +580,7 @@ function iniciarToken() {
     botonRevocar.addEventListener("click", async () => {
       if (botonRevocar.dataset.enviando === "1") return;
       if (!window.confirm(t("js.admin_asistente.token_revocar_confirmar"))) return;
-      ocultarError(error);
+      ocultarError(nodoError);
       ocultarAviso();
       botonRevocar.dataset.enviando = "1";
       bloquearBoton(botonRevocar);
@@ -579,7 +588,7 @@ function iniciarToken() {
         const resultado = await pedirJson("/export-token", {method: "DELETE"});
         if (!resultado.ok || !resultado.datos || resultado.datos.ok !== true) {
           mostrarError(
-            error,
+            nodoError,
             mensajeRespuesta(resultado.datos, t("js.admin_asistente.token_error_revocar")),
           );
           return;
@@ -588,8 +597,8 @@ function iniciarToken() {
         botonRevocar.hidden = true;
         if (botonGenerar) botonGenerar.hidden = false;
         if (estado) estado.textContent = t("admin.asistente.token_estado_inactivo");
-      } catch (errorRed) {
-        mostrarError(error, t("js.admin_asistente.error_red"));
+      } catch {
+        mostrarError(nodoError, t("js.admin_asistente.error_red"));
       } finally {
         delete botonRevocar.dataset.enviando;
         liberarBoton(botonRevocar);
@@ -603,8 +612,8 @@ function iniciarToken() {
       try {
         await navigator.clipboard.writeText(token);
         mostrarAviso(t("js.admin_asistente.token_copiado"));
-      } catch (errorCopiar) {
-        mostrarError(error, t("js.admin_asistente.token_copiar_error"));
+      } catch {
+        mostrarError(nodoError, t("js.admin_asistente.token_copiar_error"));
       }
     });
   }

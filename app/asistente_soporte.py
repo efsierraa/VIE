@@ -2106,6 +2106,15 @@ def responder_pregunta(
         respuesta.update(_fotos_de_respuesta(fotos_actuales, vision, idioma_actual))
         exito = True
     except AsistenteDesactivado:
+        _registrar_evento_asistente(
+            snapshot,
+            modelo=modelo_actual,
+            estado="rechazada",
+            motivo="desactivado",
+            allowance_efectiva=allowance_efectiva,
+            ahora=ahora,
+            clave_origen=scope_clave_origen,
+        )
         raise
     except ModeloError:
         capturado = consumir_uso_llamada()
@@ -2178,15 +2187,19 @@ def responder_pregunta(
         ahora=ahora,
         clave_origen=scope_clave_origen,
     )
-    db.expire_all()
     log.info(
         "asistente_respuesta refs=%s sin_cobertura=%s",
         len(respuesta["referencias"]),
         respuesta["sin_cobertura"],
     )
+    with SessionLocal() as estado_db:
+        resolucion_final = asistente_conjunto.resolver_por_conjunto(
+            estado_db, scope_conjunto_id
+        )
+        estado_final = estado_publico(estado_db, resolucion=resolucion_final)
     return {
         "respuesta": respuesta,
-        "estado": estado_publico(db, usuario=usuario),
+        "estado": estado_final,
     }
 
 
