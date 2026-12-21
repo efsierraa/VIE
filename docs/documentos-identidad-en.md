@@ -2,11 +2,11 @@
 
 [Español](documentos-identidad.md) | English
 
-Fields that request identification — manual entry and visit editing in `/guarda`, new visit in `/residente`, editing in `/admin/historial`, and claiming an unregistered package in `/guarda/paquetes` — accept the building country's document types. In Colombia, ID cards offer **receive the document by its code** as the recommended method; in Mexico and the United States, the initial types are manual with a supporting photo.
+Fields that request identification — manual entry and visit editing in `/guarda`, new visit in `/residente`, editing in `/admin/historial`, and claiming an unregistered package in `/guarda/paquetes` — accept the building country's document types. In Colombia, ID cards offer **receive the document by its code** as the recommended method; in Mexico, the United States, and Brazil, the initial types are manual with a supporting photo.
 
 Support research (document formats, readable codes, and browser limits) is in [`outputs/identificacion-documentos-co.md`](../outputs/identificacion-documentos-co.md).
 
-The building country (`Conjunto.pais`, see [`docs/paises-en.md`](paises-en.md)) decides which document types are offered for new records and with which rules. The initial list enables Colombia (`CO`), Mexico (`MX`), and the United States (`US`). Historical type labels come from the global code registry in `app/paises.py`, not from the current country's list; editing a record without changing its document keeps the stored value without revalidating it.
+The building country (`Conjunto.pais`, see [`docs/paises-en.md`](paises-en.md)) decides which document types are offered for new records and with which rules. The initial list enables Colombia (`CO`), Mexico (`MX`), the United States (`US`), and Brazil (`BR`). Historical type labels come from the global code registry in `app/paises.py`, not from the current country's list; editing a record without changing its document keeps the stored value without revalidating it.
 
 When the content identifies the type by itself, that derived type takes priority over the selector: PDF417 corresponds to `CC` and MRZ TD3 to `PAS`. For an opaque QR or an MRZ TD1/TD2, the server validates the chosen type against the profile's enabled types. A PDF417 or passport not enabled in the country is rejected with a specific message.
 
@@ -20,11 +20,14 @@ When the content identifies the type by itself, that derived type takes priority
 
 Mexico (`MX`) offers `INE` (default, 10 to 20 letters or digits), `CURP` (18 characters),
 and `PAS`; the United States (`US`) offers `DL` (default, 4 to 20 letters or digits), `ID`
-(4 to 20 letters or digits), and `PAS`. Those types have no code reader in the interface:
-they ask for a manual number and a supporting photo.
+(4 to 20 letters or digits), and `PAS`; Brazil (`BR`) offers `CPF` (default, 11 digits),
+`RG` (Registro Geral, 5 to 14 letters or digits, stored in uppercase), `CNH` (Carteira
+Nacional de Habilitação, 11 digits), and `PAS`. Those types have no code reader in the
+interface: they ask for a manual number and a supporting photo.
 
 Without an explicit type, the API uses the country's default type (`CC` in Colombia, `INE`
-in Mexico, `DL` in the United States). Historical records keep their type and label.
+in Mexico, `DL` in the United States, `CPF` in Brazil). Historical records keep their type
+and label.
 
 ## How the ID card is received
 

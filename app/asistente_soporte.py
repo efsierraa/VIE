@@ -114,7 +114,7 @@ SIN_CAMBIOS = object()
 
 
 def _idioma(idioma: str | None = None) -> str:
-    """Idioma explícito o el activo del request; nunca queda fuera de es/en."""
+    """Idioma explícito o el activo del request; nunca queda fuera de los idiomas soportados."""
     if idioma is None:
         return i18n.idioma_contexto()
     return i18n.normalizar_idioma(idioma)
@@ -237,18 +237,33 @@ def procesar_fotos(
 
 
 def idioma_de_pagina(pagina: "Pagina") -> str:
-    """Las páginas `*-en.md` forman la wiki en inglés; el resto, la española."""
-    return "en" if pagina.slug.endswith("-en") else "es"
+    """Las páginas `*-en.md` son inglés, `*-pt.md` portugués y el resto español."""
+    if pagina.slug.endswith("-en"):
+        return "en"
+    if pagina.slug.endswith("-pt"):
+        return "pt"
+    return "es"
 
 
 def paginas_para_idioma(paginas: list["Pagina"], idioma: str | None = None) -> list["Pagina"]:
-    """Filtra la wiki al idioma activo; si esa versión no existe, usa la disponible."""
+    """Filtra la wiki al idioma activo con fallback explícito.
+
+    Si el idioma activo no tiene páginas propias, usa las páginas en español
+    (idioma por defecto) y, si tampoco existen, cualquier página disponible.
+    """
     objetivo = _idioma(idioma)
     preferidas = [pagina for pagina in paginas if idioma_de_pagina(pagina) == objetivo]
-    return preferidas or list(paginas)
+    if preferidas or objetivo == i18n.IDIOMA_POR_DEFECTO:
+        return preferidas or list(paginas)
+    base = [
+        pagina
+        for pagina in paginas
+        if idioma_de_pagina(pagina) == i18n.IDIOMA_POR_DEFECTO
+    ]
+    return base or list(paginas)
 
 
-# Palabras vacías habituales en español e inglés: no ayudan a recuperar páginas.
+# Palabras vacías habituales en español, inglés y portugués: no ayudan a recuperar páginas.
 _PALABRAS_VACIAS = {
     "a", "al", "algo", "algun", "alguna", "algunas", "alguno", "algunos",
     "ante", "antes", "asi", "aun", "aunque", "bien", "cada", "casi", "como",
@@ -272,6 +287,19 @@ _PALABRAS_VACIAS = {
     "those", "through", "to", "too", "under", "up", "very", "was", "we", "were",
     "what", "when", "where", "which", "while", "who", "why", "will", "with",
     "would", "you", "your",
+    # Portugués (pt-BR), sin tildes tras `_normalizar`.
+    "ao", "aos", "aquela", "aquele", "aquilo", "as", "ate", "com", "como",
+    "da", "das", "dela", "dele", "depois", "do", "dos", "ela", "elas", "ele",
+    "eles", "em", "entre", "era", "eram", "essa", "essas", "esse", "esses",
+    "esta", "estao", "estas", "este", "estes", "eu", "foi", "for", "foram",
+    "ha", "isso", "isto", "ja", "la", "lhe", "lhes", "mas", "me", "mesmo",
+    "meu", "meus", "minha", "minhas", "muito", "na", "nao", "nas", "nem",
+    "no", "nos", "nossa", "nossas", "nosso", "nossos", "num", "numa", "o",
+    "os", "ou", "pela", "pelas", "pelo", "pelos", "pode", "podem", "por",
+    "porque", "qual", "quais", "quando", "que", "quem", "se", "sem", "ser",
+    "seu", "seus", "sua", "suas", "tambem", "te", "tem", "tendo", "tenho",
+    "ter", "teu", "teus", "tua", "tuas", "um", "uma", "umas", "uns", "voce",
+    "voces", "vos",
 }
 
 
@@ -1238,7 +1266,7 @@ def normalizar_limite(valor, *, idioma: str | None = None) -> int:
     """Convierte el límite a entero entre 0 y MAX_LIMITE_DIARIO (0 = ilimitado)."""
     idioma_actual = _idioma(idioma)
     maximo = f"{MAX_LIMITE_DIARIO:,}"
-    if idioma_actual == "es":
+    if idioma_actual in {"es", "pt"}:
         maximo = maximo.replace(",", ".")
     mensaje = i18n.traducir(
         idioma_actual, "asistente.config_limite_invalido", maximo=maximo

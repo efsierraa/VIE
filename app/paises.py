@@ -6,7 +6,7 @@ documento, etiquetas, métodos, zona horaria y textos de ayuda— se resuelve co
 el perfil del conjunto destino. El servidor es la autoridad: el cliente recibe
 la configuración derivada de este catálogo y no mantiene listas propias.
 
-Lista inicial: Colombia (`CO`), México (`MX`) y Estados Unidos (`US`). Un país
+Lista inicial: Colombia (`CO`), México (`MX`), Estados Unidos (`US`) y Brasil (`BR`). Un país
 no se muestra ni se acepta en la API hasta que tenga un perfil completo aquí.
 Para agregar uno nuevo:
 
@@ -191,6 +191,75 @@ REGISTRO_DOCUMENTOS: dict[str, TipoDocumento] = {
             "el navegador."
         ),
     ),
+    "CPF": TipoDocumento(
+        codigo="CPF",
+        nombre="CPF",
+        etiqueta="CPF",
+        patron=re.compile(r"^\d{11}$"),
+        mayusculas=False,
+        metodos_codigo=(),
+        lectores=(),
+        input_mode="text",
+        solo_manual=True,
+        pista_numero="Ej: 12345678901",
+        escanear="",
+        ayuda_codigo="",
+        ayuda_manual=(
+            "Escribe el CPF de 11 dígitos tal como aparece en tu documento. Toma una "
+            "foto de soporte: el número solo no basta."
+        ),
+        foto_boton="Tomar foto del documento",
+        foto_ayuda_sin_codigo=(
+            "Toma una foto del documento donde aparece tu CPF. Se guarda cifrada 12 meses "
+            "y solo la ven guarda y administración."
+        ),
+    ),
+    "RG": TipoDocumento(
+        codigo="RG",
+        nombre="Registro Geral",
+        etiqueta="RG",
+        patron=re.compile(r"^[A-Z0-9]{5,14}$"),
+        mayusculas=True,
+        metodos_codigo=(),
+        lectores=(),
+        input_mode="text",
+        solo_manual=True,
+        pista_numero="Ej: 123456789",
+        escanear="",
+        ayuda_codigo="",
+        ayuda_manual=(
+            "Escribe el número o código del RG tal como aparece en tu documento. Toma "
+            "una foto de soporte: el número solo no basta."
+        ),
+        foto_boton="Tomar foto del documento",
+        foto_ayuda_sin_codigo=(
+            "Toma una foto del documento donde aparece tu RG. Se guarda cifrada 12 meses "
+            "y solo la ven guarda y administración."
+        ),
+    ),
+    "CNH": TipoDocumento(
+        codigo="CNH",
+        nombre="Carteira Nacional de Habilitação",
+        etiqueta="CNH",
+        patron=re.compile(r"^\d{11}$"),
+        mayusculas=False,
+        metodos_codigo=(),
+        lectores=(),
+        input_mode="text",
+        solo_manual=True,
+        pista_numero="Ej: 12345678901",
+        escanear="",
+        ayuda_codigo="",
+        ayuda_manual=(
+            "Escribe el número de la CNH tal como aparece en tu documento. Toma una "
+            "foto de soporte: el número solo no basta."
+        ),
+        foto_boton="Tomar foto de la CNH",
+        foto_ayuda_sin_codigo=(
+            "Toma una foto de tu CNH. Se guarda cifrada 12 meses y solo la ven guarda y "
+            "administración."
+        ),
+    ),
     "INE": TipoDocumento(
         codigo="INE",
         nombre="Credencial para votar (INE)",
@@ -369,10 +438,37 @@ PERFILES: dict[str, PerfilPais] = {
         tipo_documento_defecto="DL",
         ambiguo_nacional=False,
     ),
+    "BR": PerfilPais(
+        codigo="BR",
+        nombre="Brasil",
+        prefijo="55",
+        longitud_nacional=11,
+        movil_nacional_empieza="",
+        min_digitos_contacto=10,
+        max_digitos_contacto=15,
+        min_digitos_whatsapp=12,
+        max_digitos_whatsapp=15,
+        zona_horaria="America/Sao_Paulo",
+        placeholder_celular="Ej: 11 91234 5678",
+        ayuda_whatsapp="debe ser un número de 11 dígitos con WhatsApp",
+        texto_movil_whatsapp="celular de 11 dígitos con WhatsApp",
+        documento_principal="identificación CPF",
+        autoridad_documento="autoridad emisora",
+        texto_reclamo_documento=(
+            "Presenta este código y tu CPF o documento para reclamarlo."
+        ),
+        texto_cotejo_nombre="Al reclamar se coteja el nombre con el CPF.",
+        texto_cotejo_nombre_apellidos=(
+            "Al reclamar se cotejan nombres y apellidos con el CPF o documento."
+        ),
+        tipos_documento=("CPF", "RG", "CNH", "PAS"),
+        tipo_documento_defecto="CPF",
+        ambiguo_nacional=False,
+    ),
 }
 
 # Orden en que se muestran en el selector de /plataforma.
-PAISES_HABILITADOS: tuple[str, ...] = ("CO", "MX", "US")
+PAISES_HABILITADOS: tuple[str, ...] = ("CO", "MX", "US", "BR")
 
 
 _CLAVES_TIPO_UI = {
@@ -435,6 +531,30 @@ _CLAVES_TIPO_UI = {
         "ayuda_manual": "js.id.ayuda_manual_id",
         "foto_boton": "js.id.foto_id",
         "foto_ayuda_sin_codigo": "js.id.foto_id_ayuda",
+    },
+    "CPF": {
+        "etiqueta": "doc.tipo.CPF",
+        "etiqueta_corta": "doc.etiqueta.CPF",
+        "pista_numero": "js.id.pista_cpf",
+        "ayuda_manual": "js.id.ayuda_manual_cpf",
+        "foto_boton": "js.id.foto_cpf",
+        "foto_ayuda_sin_codigo": "js.id.foto_cpf_ayuda",
+    },
+    "RG": {
+        "etiqueta": "doc.tipo.RG",
+        "etiqueta_corta": "doc.etiqueta.RG",
+        "pista_numero": "js.id.pista_rg",
+        "ayuda_manual": "js.id.ayuda_manual_rg",
+        "foto_boton": "js.id.foto_rg",
+        "foto_ayuda_sin_codigo": "js.id.foto_rg_ayuda",
+    },
+    "CNH": {
+        "etiqueta": "doc.tipo.CNH",
+        "etiqueta_corta": "doc.etiqueta.CNH",
+        "pista_numero": "js.id.pista_cnh",
+        "ayuda_manual": "js.id.ayuda_manual_cnh",
+        "foto_boton": "js.id.foto_cnh",
+        "foto_ayuda_sin_codigo": "js.id.foto_cnh_ayuda",
     },
 }
 

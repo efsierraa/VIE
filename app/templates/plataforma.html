@@ -167,7 +167,7 @@
 
 {% if asistente %}
 {% set max_limite = "{:,}".format(asistente.max_limite_diario or 0) %}
-{% if idioma == "es" %}{% set max_limite = max_limite.replace(",", ".") %}{% endif %}
+{% if idioma in ("es", "pt") %}{% set max_limite = max_limite.replace(",", ".") %}{% endif %}
 {% set api_key_guardada = asistente.api_key_guardada | default(false) %}
 {% set api_key_almacenada = asistente.api_key_almacenada | default(false) %}
 {% set api_key_ilegible = asistente.api_key_guardada_ilegible | default(false) %}

@@ -24,12 +24,17 @@ from pathlib import Path
 from markupsafe import Markup
 
 # Códigos de dos letras: el selector de la cabecera muestra codigo.upper() como sigla.
-IDIOMAS = ("es", "en")
+IDIOMAS = ("es", "en", "pt")
 IDIOMA_POR_DEFECTO = "es"
 COOKIE_IDIOMA = "vie_idioma"
-BANDERAS_IDIOMA = {"es": "/static/bandera-co.svg", "en": "/static/bandera-gb.svg"}
-if set(BANDERAS_IDIOMA) != set(IDIOMAS):
-    raise ValueError("BANDERAS_IDIOMA debe cubrir exactamente IDIOMAS")
+BANDERAS_IDIOMA = {
+    "es": "/static/bandera-co.svg",
+    "en": "/static/bandera-gb.svg",
+    "pt": "/static/bandera-br.svg",
+}
+LANG_HTML = {"es": "es", "en": "en", "pt": "pt-BR"}
+if set(BANDERAS_IDIOMA) != set(IDIOMAS) or set(LANG_HTML) != set(IDIOMAS):
+    raise ValueError("BANDERAS_IDIOMA y LANG_HTML deben cubrir exactamente IDIOMAS")
 MAX_EDAD_COOKIE_IDIOMA = 60 * 60 * 24 * 365
 
 _DIRECTORIO = Path(__file__).with_name("i18n")
@@ -280,6 +285,7 @@ def contexto_plantilla(request) -> dict:
     datos = catalogos().get(idioma, {})
     return {
         "idioma": idioma,
+        "lang_html": LANG_HTML.get(idioma, idioma),
         "idiomas_disponibles": [
             (clave, traducir(idioma, f"idioma.nombre.{clave}")) for clave in IDIOMAS
         ],

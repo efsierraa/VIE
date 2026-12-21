@@ -1261,6 +1261,157 @@ def test_recuperacion_prompt_y_fallback_en_ingles():
     assert "/soporte" in sin_refs["texto"]
 
 
+def test_recuperacion_prompt_y_fallback_en_portugues():
+    paginas = [
+        asistente.Pagina(
+            slug="piscina",
+            titulo="Piscina",
+            contenido="Un niño no puede entrar solo a la piscina; debe ir con un adulto.",
+            url="https://github.com/efsierraa/VIE/wiki/piscina",
+        ),
+        asistente.Pagina(
+            slug="piscina-en",
+            titulo="Pool",
+            contenido="A child cannot enter the pool alone; an adult must accompany them.",
+            url="https://github.com/efsierraa/VIE/wiki/piscina-en",
+        ),
+        asistente.Pagina(
+            slug="piscina-pt",
+            titulo="Piscina",
+            contenido="Uma criança não pode entrar sozinha na piscina; precisa de um adulto.",
+            url="https://github.com/efsierraa/VIE/wiki/piscina-pt",
+        ),
+    ]
+    assert asistente.idioma_de_pagina(paginas[2]) == "pt"
+    portuguesas = asistente.paginas_para_idioma(paginas, "pt")
+    assert [pagina.slug for pagina in portuguesas] == ["piscina-pt"]
+
+    resultados = asistente.recuperar(
+        "Uma criança pode entrar sozinha na piscina?", portuguesas
+    )
+    assert resultados and resultados[0][0].slug == "piscina-pt"
+    mensajes = asistente.construir_mensajes(
+        "Uma criança pode entrar sozinha na piscina?", resultados, idioma="pt"
+    )
+    sistema = mensajes[0]["content"]
+    assert "Responda em português" in sistema
+    assert "dados privados" in sistema
+    contenido = json.loads(mensajes[1]["content"])
+    assert contenido["idioma"] == "pt"
+    assert "piscina-pt" in {pagina["slug"] for pagina in contenido["paginas"]}
+
+    sin_refs = asistente.validar_respuesta_modelo(
+        {"texto": "Inventado", "slugs": ["no-existe"]}, {}, idioma="pt"
+    )
+    assert sin_refs["sin_cobertura"] is True
+    assert sin_refs["texto"] == asistente.texto_sin_cobertura("pt")
+    assert "/soporte" in sin_refs["texto"]
+
+    # Sin páginas en portugués, cae explícitamente al español antes que a otro idioma.
+    assert [pagina.slug for pagina in asistente.paginas_para_idioma(paginas[:2], "pt")] == [
+        "piscina"
+    ]
+    assert [
+        pagina.slug for pagina in asistente.paginas_para_idioma([paginas[1]], "pt")
+    ] == ["piscina-en"]
+
+
+def test_normalizar_limite_en_portugues_usa_punto_de_miles():
+    with pytest.raises(asistente.AsistenteInvalido) as excinfo:
+        asistente.normalizar_limite("1.5", idioma="pt")
+    assert "1.000.000" in str(excinfo.value)
+    assert "1,000,000" not in str(excinfo.value)
+    assert asistente.normalizar_limite("10", idioma="pt") == 10
+
+
+def test_respuesta_referencia_y_errores_en_portugues(client, monkeypatch):
+    paginas = [
+        asistente.Pagina(
+            slug="piscina",
+            titulo="Piscina",
+            contenido="Un niño no puede entrar solo a la piscina; debe ir con un adulto.",
+            url="https://github.com/efsierraa/VIE/wiki/piscina",
+        ),
+        asistente.Pagina(
+            slug="piscina-pt",
+            titulo="Piscina",
+            contenido="Uma criança não pode entrar sozinha na piscina; precisa de um adulto.",
+            url="https://github.com/efsierraa/VIE/wiki/piscina-pt",
+        ),
+    ]
+    monkeypatch.setattr(asistente, "obtener_paginas", lambda **kwargs: paginas)
+    llamadas = _mock_modelo(
+        monkeypatch,
+        texto="Uma criança precisa de um adulto.",
+        slugs=["piscina-pt", "inventada"],
+    )
+    client.cookies.set("vie_idioma", "pt")
+    try:
+        login(client, "guarda1")
+        r = client.post(
+            "/api/asistente/pregunta",
+            json={"pregunta": "Uma criança pode entrar sozinha na piscina?"},
+        )
+        assert r.status_code == 200, r.text
+        cuerpo = r.json()
+        assert cuerpo["respuesta"]["texto"] == "Uma criança precisa de um adulto."
+        assert [ref["slug"] for ref in cuerpo["respuesta"]["referencias"]] == ["piscina-pt"]
+        assert cuerpo["respuesta"]["referencias"][0]["url"].endswith("/piscina-pt")
+        assert len(llamadas) == 1
+        mensajes = llamadas[0]["mensajes"]
+        assert "Responda em português" in mensajes[0]["content"]
+        assert json.loads(mensajes[1]["content"])["idioma"] == "pt"
+
+        r = client.post(
+            "/api/asistente/pregunta",
+            json={"pregunta": "Qual é a capital da França?"},
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["respuesta"]["sin_cobertura"] is True
+        assert r.json()["respuesta"]["texto"] == asistente.texto_sin_cobertura("pt")
+        assert len(llamadas) == 1
+
+        r = client.post("/api/asistente/pregunta", json={"pregunta": "   "})
+        _assert_error_asistente(r, 400, "pregunta_invalida")
+        assert r.json()["mensaje"] == "Digite uma pergunta."
+    finally:
+        client.cookies.clear()
+
+
+def test_panel_asistente_y_limite_en_portugues(cliente_superadmin):
+    cliente_superadmin.cookies.set("vie_idioma", "pt")
+    try:
+        panel = cliente_superadmin.get("/plataforma").text
+        assert '<html lang="pt-BR" dir="ltr">' in panel
+        assert "Assistente de suporte" in panel
+        assert "Sem limite" in panel
+        assert "1.000.000" in panel
+        r = cliente_superadmin.patch(
+            "/api/plataforma/asistente", json={"limite_diario": -1}
+        )
+        _assert_error_asistente(r, 400, "configuracion_invalida")
+        assert "limite diário" in r.json()["mensaje"].lower()
+        assert "1.000.000" in r.json()["mensaje"]
+    finally:
+        cliente_superadmin.cookies.clear()
+
+
+def test_wiki_paquetes_pt_usa_pagina_propia_o_cae_a_espanol(tmp_path, monkeypatch, client):
+    from app.routers import web as web_router
+
+    monkeypatch.setattr(web_router, "_WIKI_DIR_LOCAL", tmp_path)
+    assert web_router._slug_wiki_paquetes("pt") == "paquetes"
+    (tmp_path / "paquetes-pt.md").write_text("# Encomendas\n", encoding="utf-8")
+    assert web_router._slug_wiki_paquetes("pt") == "paquetes-pt"
+    client.cookies.set("vie_idioma", "pt")
+    try:
+        login(client, "admin1")
+        page = client.get("/admin/paquetes/csv").text
+        assert f'{asistente.WIKI_URL_BASE}/paquetes-pt' in page
+    finally:
+        client.cookies.clear()
+
+
 def test_respuesta_referencia_y_errores_en_ingles(client, monkeypatch):
     llamadas = _mock_modelo(
         monkeypatch,
@@ -1675,6 +1826,52 @@ console.log(JSON.stringify({guardado, leido, borrador, limpio, cuotaResultado, s
     assert datos["cuotaResultado"] == "sin_fotos"
     assert datos["sinFotos"]["fotos"] == []
     assert datos["sinFotos"]["fotos_omitidas"] is True
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_handoff_portugues_normaliza_codigo_y_usa_catalogo_pt():
+    catalogo = json.loads((ROOT / "app" / "i18n" / "pt.json").read_text(encoding="utf-8"))
+    script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+const window = {};
+const ctx = vm.createContext({window, console});
+vm.runInContext(fs.readFileSync(input.modulo, 'utf8'), ctx);
+const api = window.VieHandoff;
+const payload = api.construirPayload({
+  idioma: "pt-BR",
+  pregunta: "Como entregar um pacote?",
+  respuesta: "Resposta de teste.",
+  referencias: [],
+  fotos: []
+});
+const t = (clave, params) => {
+  const texto = input.catalogo[clave] || clave;
+  return texto.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (m, n) =>
+    params && Object.prototype.hasOwnProperty.call(params, n) ? String(params[n]) : m);
+};
+const borrador = api.describir(payload, t);
+console.log(JSON.stringify({payload, borrador}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        input=json.dumps(
+            {
+                "modulo": str(ROOT / "app" / "static" / "js" / "asistente_handoff.js"),
+                "catalogo": catalogo,
+            }
+        ),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        cwd=str(ROOT),
+    )
+    assert r.returncode == 0, r.stderr or r.stdout
+    datos = json.loads(r.stdout)
+    assert datos["payload"]["idioma"] == "pt"
+    assert datos["borrador"]["titulo"].startswith("Assistente: Como entregar um pacote?")
+    assert "Idioma: Português (Brasil)" in datos["borrador"]["descripcion"]
 
 
 def test_remoto_wiki_restringe_esquemas_locales_en_produccion(monkeypatch):

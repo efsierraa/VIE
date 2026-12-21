@@ -221,7 +221,8 @@ function configurarAsistente(dialogo) {
   function formatoMb(bytes) {
     const mb = bytes / (1024 * 1024);
     if (Number.isInteger(mb)) return String(mb);
-    return mb.toFixed(1).replace(".", window.VIE_IDIOMA === "en" ? "." : ",");
+    const idioma = String(window.VIE_IDIOMA || "es").toLowerCase();
+    return mb.toFixed(1).replace(".", idioma.startsWith("en") ? "." : ",");
   }
 
   function actualizarAyudaFotos() {
@@ -444,7 +445,10 @@ function configurarAsistente(dialogo) {
         };
       }
       textoBaseVoz = campo.value.trim();
-      reconocimiento.lang = window.VIE_IDIOMA === "en" ? "en-US" : "es-CO";
+      const idiomaVoz = String(window.VIE_IDIOMA || "es").toLowerCase();
+      reconocimiento.lang = idiomaVoz.startsWith("pt")
+        ? "pt-BR"
+        : idiomaVoz.startsWith("en") ? "en-US" : "es-CO";
       try {
         reconocimiento.start();
       } catch {

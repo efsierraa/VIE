@@ -4658,7 +4658,7 @@ class AsistenteConfigIn(BaseModel):
 
 def _maximo_limite_texto(request: Request) -> str:
     maximo = f"{asistente_soporte.MAX_LIMITE_DIARIO:,}"
-    if i18n.idioma_de_request(request) == "es":
+    if i18n.idioma_de_request(request) in {"es", "pt"}:
         maximo = maximo.replace(",", ".")
     return maximo
 

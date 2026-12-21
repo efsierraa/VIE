@@ -29,7 +29,8 @@
   const avisoGrabacion = document.getElementById("soporte-grabacion-aviso");
 
   const adjuntos = [];
-  const LOCALE_TAMANO = String(window.VIE_IDIOMA || "es").toLowerCase().startsWith("en") ? "en-US" : "es-CO";
+  const IDIOMA = String(window.VIE_IDIOMA || "es").toLowerCase();
+  const LOCALE_TAMANO = IDIOMA.startsWith("pt") ? "pt-BR" : IDIOMA.startsWith("en") ? "en-US" : "es-CO";
   const FORMATO_TAMANO = typeof Intl === "object" && typeof Intl.NumberFormat === "function"
     ? new Intl.NumberFormat(LOCALE_TAMANO, {minimumFractionDigits: 1, maximumFractionDigits: 1})
     : null;

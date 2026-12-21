@@ -16,6 +16,22 @@
     return typeof valor === "string" ? valor.trim().slice(0, maximo) : "";
   }
 
+  function normalizarIdioma(valor) {
+    const idioma = String(valor || "es").toLowerCase();
+    if (idioma.startsWith("pt")) return "pt";
+    if (idioma.startsWith("en")) return "en";
+    return "es";
+  }
+
+  function nombreIdioma(idioma, traducir) {
+    const clave = `idioma.nombre.${idioma}`;
+    const traducido = typeof traducir === "function" ? traducir(clave) : "";
+    if (typeof traducido === "string" && traducido && traducido !== clave) return traducido;
+    if (idioma === "pt") return "Português (Brasil)";
+    if (idioma === "en") return "English";
+    return "Español";
+  }
+
   function recortarTitulo(valor, maximo) {
     return recortar(valor, maximo)
       .replace(/[;\r\n]+/g, " ")
@@ -37,7 +53,7 @@
 
   function normalizarPayload(entrada, creadoEn) {
     const datos = entrada && typeof entrada === "object" ? entrada : {};
-    const idioma = String(datos.idioma || "es").toLowerCase().startsWith("en") ? "en" : "es";
+    const idioma = normalizarIdioma(datos.idioma);
     const pregunta = recortar(datos.pregunta, 500);
     const respuesta = recortar(datos.respuesta, 4000);
     const referencias = (Array.isArray(datos.referencias) ? datos.referencias : [])
@@ -148,7 +164,7 @@
   function describir(datos, traducir) {
     const t = typeof traducir === "function" ? traducir : (clave) => clave;
     const fuente = datos && typeof datos === "object" ? datos : {};
-    const idioma = String(fuente.idioma || "es").toLowerCase().startsWith("en") ? "en" : "es";
+    const idioma = normalizarIdioma(fuente.idioma);
     const pregunta = recortar(fuente.pregunta, 500);
     const respuesta = recortar(fuente.respuesta, 4000);
     const referencias = (Array.isArray(fuente.referencias) ? fuente.referencias : [])
@@ -176,7 +192,7 @@
     if (fuente.fotos_omitidas) {
       lineas.push(t("js.soporte.handoff_fotos_omitidas"));
     }
-    lineas.push(t("js.soporte.handoff_idioma", {idioma: idioma === "en" ? "English" : "Español"}));
+    lineas.push(t("js.soporte.handoff_idioma", {idioma: nombreIdioma(idioma, t)}));
     const titulo = t("js.soporte.handoff_titulo", {
       pregunta: pregunta || t("js.soporte.handoff_sin_pregunta")
     }).trim().slice(0, 160);

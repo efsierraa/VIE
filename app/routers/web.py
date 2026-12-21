@@ -119,9 +119,19 @@ templates = Jinja2Templates(
 )
 templates.env.filters["html_catalogo"] = i18n.html_catalogo
 
-# La wiki publica Paquetes en español e inglés; un idioma futuro sin página
-# propia cae a la versión en español de forma explícita.
-WIKI_PAGINA_PAQUETES = {"es": "paquetes", "en": "paquetes-en"}
+# La wiki publica Paquetes en español, inglés y portugués; si la página del
+# idioma no existe en la fuente publicada, se usa la versión en español.
+WIKI_PAGINA_PAQUETES = {"es": "paquetes", "en": "paquetes-en", "pt": "paquetes-pt"}
+_WIKI_DIR_LOCAL = Path(__file__).resolve().parents[2] / "docs" / "wiki"
+
+
+def _slug_wiki_paquetes(idioma: str) -> str:
+    """Slug de Paquetes con fallback explícito a español si falta la página."""
+    defecto = WIKI_PAGINA_PAQUETES["es"]
+    slug = WIKI_PAGINA_PAQUETES.get(idioma, defecto)
+    if slug == defecto or (_WIKI_DIR_LOCAL / f"{slug}.md").is_file():
+        return slug
+    return defecto
 
 HOME = {
     "admin": "/admin",
@@ -1644,7 +1654,7 @@ def admin_paquetes_csv_page(
             "max_bytes": CSV_MAX_BYTES,
             "max_filas": CSV_MAX_FILAS,
             "max_mb": CSV_MAX_MB,
-            "wiki_paquetes_slug": WIKI_PAGINA_PAQUETES.get(idioma, "paquetes"),
+            "wiki_paquetes_slug": _slug_wiki_paquetes(idioma),
             "url_csv_preview": "/api/admin/paquetes/csv/preview",
             "url_csv_importar": "/api/admin/paquetes/csv/importar",
             "tabs": nav_de("admin", "paquetes-csv"),

@@ -1,4 +1,4 @@
-"""Catálogos bilingües y preferencia de idioma de la interfaz."""
+"""Catálogos multilingües y preferencia de idioma de la interfaz."""
 import json
 import re
 from pathlib import Path
@@ -29,11 +29,12 @@ def _marcadores(texto: str) -> set[str]:
 def test_catalogos_tienen_las_mismas_claves_y_marcadores():
     datos = _catalogos()
     referencia = datos["es"]
-    assert datos["en"].keys() == referencia.keys()
-    for clave, valor in referencia.items():
-        assert isinstance(valor, str) and valor.strip(), f"es: {clave}"
-        assert isinstance(datos["en"][clave], str) and datos["en"][clave].strip(), f"en: {clave}"
-        assert _marcadores(datos["en"][clave]) == _marcadores(valor), clave
+    for idioma, catalogo in datos.items():
+        assert catalogo.keys() == referencia.keys()
+        for clave, valor in referencia.items():
+            assert isinstance(valor, str) and valor.strip(), f"es: {clave}"
+            assert isinstance(catalogo[clave], str) and catalogo[clave].strip(), f"{idioma}: {clave}"
+            assert _marcadores(catalogo[clave]) == _marcadores(valor), f"{idioma}: {clave}"
     i18n.validar_catalogos(datos)
 
 
@@ -68,7 +69,20 @@ def test_contexto_plantilla_usa_el_idioma_del_contexto():
     try:
         contexto = i18n.contexto_plantilla(None)
         assert contexto["idioma"] == "en"
+        assert contexto["lang_html"] == "en"
         assert contexto["t"]("login.titulo") == "Sign in"
+    finally:
+        i18n.restaurar_idioma_contexto(token, anterior)
+
+
+def test_contexto_plantilla_expone_lang_html_para_portugues():
+    anterior = i18n.idioma_contexto_bruto()
+    token = i18n.establecer_idioma_contexto("pt")
+    try:
+        contexto = i18n.contexto_plantilla(None)
+        assert contexto["idioma"] == "pt"
+        assert contexto["lang_html"] == "pt-BR"
+        assert contexto["t"]("login.titulo") == "Entrar"
     finally:
         i18n.restaurar_idioma_contexto(token, anterior)
 
@@ -136,6 +150,8 @@ def test_espanol_es_el_idioma_por_defecto(client):
     assert 'role="group" aria-label="Idioma"' in selector
     assert 'aria-label="Español (Latinoamérica)" aria-current="true"' in selector
     assert 'aria-label="English"' in selector
+    assert 'aria-label="Portugués (Brasil)"' in selector
+    assert re.findall(r'name="idioma" value="([^"]+)"', selector) == ["es", "en", "pt"]
     assert selector.count('aria-current="true"') == 1
     assert "aria-pressed" not in selector
 
@@ -162,9 +178,32 @@ def test_selector_guarda_cookie_y_cambia_pagina(client):
     assert 'role="group" aria-label="Language"' in selector
     assert 'aria-label="Spanish (Latin America)"' in selector
     assert 'aria-label="English" aria-current="true"' in selector
+    assert 'aria-label="Portuguese (Brazil)"' in selector
     assert selector.count('aria-current="true"') == 1
     assert "aria-pressed" not in selector
     assert "/i18n/en.js" in r.text
+
+
+def test_selector_guarda_cookie_pt_y_declara_html_lang_pt_br(client):
+    client.cookies.clear()
+    r = client.post("/idioma", data={"idioma": "pt", "siguiente": "/login"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/login"
+    assert "vie_idioma=pt" in r.headers["set-cookie"]
+
+    r = client.get("/login")
+    assert r.status_code == 200
+    assert '<html lang="pt-BR" dir="ltr">' in r.text
+    assert "Entrar" in r.text
+    selector = _selector_idioma(r.text)
+    assert 'role="group" aria-label="Idioma"' in selector
+    assert 'aria-label="Português (Brasil)" aria-current="true"' in selector
+    assert 'aria-label="Espanhol (América Latina)"' in selector
+    assert 'aria-label="English"' in selector
+    assert selector.count('aria-current="true"') == 1
+    assert "aria-pressed" not in selector
+    assert "/i18n/pt.js" in r.text
+    client.cookies.clear()
 
 
 def test_selector_rechaza_origen_externo(client):
@@ -205,13 +244,26 @@ def _selector_idioma(pagina: str) -> str:
 
 
 @pytest.mark.parametrize(
-    "idioma, etiqueta, nombre_es",
+    "idioma, etiqueta, nombres",
     [
-        ("es", "Idioma", "Español (Latinoamérica)"),
-        ("en", "Language", "Spanish (Latin America)"),
+        ("es", "Idioma", {
+            "es": "Español (Latinoamérica)",
+            "en": "English",
+            "pt": "Portugués (Brasil)",
+        }),
+        ("en", "Language", {
+            "es": "Spanish (Latin America)",
+            "en": "English",
+            "pt": "Portuguese (Brazil)",
+        }),
+        ("pt", "Idioma", {
+            "es": "Espanhol (América Latina)",
+            "en": "English",
+            "pt": "Português (Brasil)",
+        }),
     ],
 )
-def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, idioma, etiqueta, nombre_es):
+def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, idioma, etiqueta, nombres):
     client.cookies.clear()
     client.cookies.set("vie_idioma", idioma)
     selector = _selector_idioma(client.get("/login").text)
@@ -221,9 +273,11 @@ def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, i
     assert 'name="siguiente" value="/login"' in selector
     assert f'role="group" aria-label="{etiqueta}" title="{etiqueta}"' in selector
     assert "España" not in selector
+    assert re.findall(r'name="idioma" value="([^"]+)"', selector) == ["es", "en", "pt"]
     opciones = (
-        ("es", "ES", nombre_es, "/static/bandera-co.svg"),
-        ("en", "EN", "English", "/static/bandera-gb.svg"),
+        ("es", "ES", nombres["es"], "/static/bandera-co.svg"),
+        ("en", "EN", nombres["en"], "/static/bandera-gb.svg"),
+        ("pt", "PT", nombres["pt"], "/static/bandera-br.svg"),
     )
     for codigo, sigla, nombre, bandera in opciones:
         assert f'name="idioma" value="{codigo}"' in selector
@@ -239,7 +293,7 @@ def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, i
     client.cookies.clear()
 
 
-@pytest.mark.parametrize("bandera", ["bandera-co.svg", "bandera-gb.svg"])
+@pytest.mark.parametrize("bandera", ["bandera-co.svg", "bandera-gb.svg", "bandera-br.svg"])
 def test_banderas_del_selector_son_assets_locales(client, bandera):
     r = client.get(f"/static/{bandera}")
     assert r.status_code == 200
@@ -267,6 +321,10 @@ def test_idioma_es_declara_variante_neutral_latinoamericana():
     assert datos["en"]["idioma.nombre.es"] == "Spanish (Latin America)"
     assert datos["es"]["idioma.nombre.en"] == "English"
     assert datos["en"]["idioma.nombre.en"] == "English"
+    assert datos["es"]["idioma.nombre.pt"] == "Portugués (Brasil)"
+    assert datos["en"]["idioma.nombre.pt"] == "Portuguese (Brazil)"
+    assert datos["pt"]["idioma.nombre.pt"] == "Português (Brasil)"
+    assert datos["pt"]["idioma.nombre.es"] == "Espanhol (América Latina)"
     assert datos["es"]["idioma.nombre.es"] not in ("Español de España", "Spanish (Spain)")
     assert datos["en"]["idioma.nombre.es"] not in ("Español de España", "Spanish (Spain)")
     for idioma in i18n.IDIOMAS:
@@ -291,6 +349,11 @@ def test_catalogo_js_del_idioma_activo(client):
     assert "<strong>" not in r.text
     assert "\\u003cstrong>" in r.text
     assert "\u2028" not in r.text and "\u2029" not in r.text
+
+    r_pt = client.get("/i18n/pt.js")
+    assert r_pt.status_code == 200
+    assert 'window.VIE_IDIOMA = "pt"' in r_pt.text
+    assert '"js.id.digitar": "Digitar número"' in r_pt.text
 
 
 def test_base_versiona_el_catalogo_sin_incrustar_la_query(client):
@@ -363,15 +426,16 @@ def test_cookie_de_idioma_solo_usa_valores_permitidos(client, valor):
     assert "\r" not in r.headers["set-cookie"] and "\n" not in r.headers["set-cookie"]
 
 
-def test_cookie_de_idioma_normaliza_mayusculas(client):
+@pytest.mark.parametrize("valor, esperado", [("EN", "en"), ("PT", "pt")])
+def test_cookie_de_idioma_normaliza_mayusculas(client, valor, esperado):
     client.cookies.clear()
     r = client.post(
         "/idioma",
-        data={"idioma": "EN", "siguiente": "/login"},
+        data={"idioma": valor, "siguiente": "/login"},
         follow_redirects=False,
     )
     assert r.status_code == 303
-    assert "vie_idioma=en" in r.headers["set-cookie"]
+    assert f"vie_idioma={esperado}" in r.headers["set-cookie"]
 
 
 def test_roles_de_visitante_tienen_etiqueta_traducida():
@@ -400,7 +464,19 @@ def test_pagina_residente_en_ingles(client):
     client.cookies.clear()
 
 
-def test_claves_usadas_existen_en_los_dos_catalogos():
+def test_pagina_residente_en_portugues(client):
+    client.cookies.clear()
+    login(client, "residente1")
+    client.cookies.set("vie_idioma", "pt")
+    r = client.get("/residente")
+    assert r.status_code == 200
+    assert '<html lang="pt-BR" dir="ltr">' in r.text
+    assert "Minha residência" in r.text
+    assert "Nova visita" in r.text
+    client.cookies.clear()
+
+
+def test_claves_usadas_existen_en_todos_los_catalogos():
     datos = _catalogos()
     prefijos = {clave.split(".", 1)[0] for clave in datos["es"] if "." in clave}
     patron = re.compile(r'''(["'])([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_-]+)+)\1''')

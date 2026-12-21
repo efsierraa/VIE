@@ -449,7 +449,7 @@ a.small:hover { background: none; color: var(--verde); }
 button.small.danger { color: var(--error); }
 button.small.danger:hover { background: none; color: #a91e1e; }
 
-/* Selector de idioma: dos opciones segmentadas con bandera local y sigla.
+/* Selector de idioma: tres opciones segmentadas con bandera local y sigla.
    El grupo blanco separa el control de la cabecera verde; el idioma activo se
    distingue por relleno oscuro y anillo interior blanco, no solo por color.
    Se declaran después de las reglas globales de botones y se prefijan con
