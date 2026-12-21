@@ -820,6 +820,7 @@ def _procesar(
     conjunto = db.get(Conjunto, cid) if cid is not None else None
     if conjunto is None:
         log.warning("paquetes_csv_sin_conjunto admin=%s cid=%s", admin.id, cid)
+        db.rollback()
         raise HTTPException(400, i18n.t("error.api.paquetes_csv_sin_conjunto"))
     cfg = configuracion_ubicacion(conjunto)
     zona = zona_horaria_efectiva(conjunto)

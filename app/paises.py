@@ -913,20 +913,32 @@ def _conjunto_objetivo(obj):
 
 
 def _zona_guardada(obj) -> ZoneInfo | None:
-    """Instancia de la zona guardada en el conjunto si es IANA válida."""
+    """Zona guardada si es un IANA válido; un histórico fuera del catálogo se respeta."""
     nombre = getattr(obj, "zona_horaria", None) if obj is not None else None
     if not isinstance(nombre, str):
         return None
     nombre = nombre.strip()
     if not nombre:
         return None
+    pais = getattr(obj, "pais", None)
+    conjunto_id = getattr(obj, "id", None)
     if len(nombre) > 64:
-        log.warning("zona_horaria_guardada_invalida largo=%s", len(nombre))
+        log.warning(
+            "zona_horaria_guardada_invalida conjunto=%s pais=%s largo=%s",
+            conjunto_id,
+            pais,
+            len(nombre),
+        )
         return None
     try:
         return _zoneinfo(nombre)
     except (ZoneInfoNotFoundError, ValueError, TypeError) as exc:
-        log.warning("zona_horaria_guardada_invalida tipo=%s", type(exc).__name__)
+        log.warning(
+            "zona_horaria_guardada_invalida conjunto=%s pais=%s tipo=%s",
+            conjunto_id,
+            pais,
+            type(exc).__name__,
+        )
         return None
 
 
