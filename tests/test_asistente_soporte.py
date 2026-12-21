@@ -1054,8 +1054,83 @@ def test_ui_render_menu_dialogo_panel_y_csp(client, cliente_superadmin, monkeypa
     assert "asistente.js" not in anonimo.get("/login").text
     login(client, "residente1")
     residente = client.get("/residente").text
-    assert 'id="dialogo-asistente"' not in residente
-    assert "asistente.js" not in residente
+    assert 'id="dialogo-asistente"' in residente
+    assert "asistente.js" in residente
+    assert 'aria-controls="dialogo-asistente"' in residente
+
+
+def test_asistente_visible_para_residente_en_su_pagina(client, monkeypatch):
+    _mock_modelo(monkeypatch)
+    login(client, "residente1")
+
+    html = client.get("/residente").text
+    assert 'class="fab"' in html
+    assert 'id="menu-panel"' in html
+    assert 'class="menu-accion" aria-haspopup="dialog" aria-controls="dialogo-asistente">Asistente</button>' in html
+    assert 'id="dialogo-asistente"' in html
+    assert 'id="asistente-form"' in html
+    assert 'href="/acerca"' in html
+    assert 'src="/static/js/asistente_markdown.js?v=' in html
+    assert 'src="/static/js/asistente.js?v=' in html
+    assert 'src="/static/js/asistente_handoff.js?v=' in html
+
+    # El residente puede consultar estado y preguntar.
+    assert client.get("/api/asistente/estado").status_code == 200
+    r = client.post(
+        "/api/asistente/pregunta",
+        json={"pregunta": "¿Puede un niño entrar solo a la piscina?"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["respuesta"]["texto"] == "Respuesta de prueba."
+
+    # /soporte sigue sin menú flotante ni diálogo.
+    soporte = client.get("/soporte").text
+    assert 'class="fab"' not in soporte
+    assert 'id="dialogo-asistente"' not in soporte
+    assert "asistente.js" not in soporte
+
+    # /admin/soporte no está permitido para residente y tampoco renderiza el asistente.
+    admin_soporte = client.get("/admin/soporte")
+    assert admin_soporte.status_code == 403
+    assert 'id="dialogo-asistente"' not in admin_soporte.text
+    assert 'class="fab"' not in admin_soporte.text
+
+
+def test_asistente_visible_por_rol_y_oculto_en_soporte(client, cliente_superadmin):
+    login(client, "guarda1")
+    guarda = client.get("/guarda").text
+    assert 'id="dialogo-asistente"' in guarda
+    assert 'aria-controls="dialogo-asistente"' in guarda
+    assert 'href="/guarda/paquetes"' in guarda
+    assert 'href="/acerca"' in guarda
+
+    login(client, "admin1")
+    admin = client.get("/admin").text
+    assert 'id="dialogo-asistente"' in admin
+    assert 'aria-controls="dialogo-asistente"' in admin
+    assert 'href="/admin/cuentas"' in admin
+    admin_soporte = client.get("/admin/soporte").text
+    assert 'class="fab"' not in admin_soporte
+    assert 'id="dialogo-asistente"' not in admin_soporte
+    assert "asistente.js" not in admin_soporte
+
+    plataforma = cliente_superadmin.get("/plataforma").text
+    assert 'id="dialogo-asistente"' in plataforma
+    assert 'href="/plataforma"' in plataforma
+    soporte = cliente_superadmin.get("/soporte").text
+    assert 'id="dialogo-asistente"' not in soporte
+
+    anonimo = TestClient(app)
+    for ruta in ("/login", "/acerca"):
+        html = anonimo.get(ruta).text
+        assert 'class="fab"' not in html
+        assert 'id="dialogo-asistente"' not in html
+        assert "asistente.js" not in html
+
+    login(anonimo, "residente1")
+    acerca = anonimo.get("/acerca").text
+    assert 'id="dialogo-asistente"' in acerca
+    assert 'aria-controls="dialogo-asistente"' in acerca
 
 
 def test_error_inesperado_libera_cupo(monkeypatch):

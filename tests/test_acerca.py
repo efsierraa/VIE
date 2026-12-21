@@ -30,3 +30,9 @@ def test_menu_flotante_por_rol(client):
     assert "/admin/cuentas" in page.text
     assert "/admin/historial" in page.text
     assert "/acerca" in page.text
+
+    login(client, "residente1")
+    page = client.get("/residente")
+    assert 'class="fab"' in page.text
+    assert 'aria-controls="dialogo-asistente"' in page.text
+    assert "/acerca" in page.text
