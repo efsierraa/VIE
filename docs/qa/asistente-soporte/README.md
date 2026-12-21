@@ -39,6 +39,7 @@ El handoff medido en `/soporte` a 390 px precarga el título `Asistente: ¿Puede
 
 ## Límites
 
+- Las capturas y métricas de esta página corresponden a #212. La interfaz de #259 (compositor único, asa de redimensionado, Markdown seguro, estado pensando y hoja móvil) se valida con `tests/test_asistente_soporte.py`, `tests/test_sintaxis_js.py` y `node --check`; no se tomaron capturas nuevas en este cambio.
 - La captura visual cubre el estado activo en español con una respuesta simulada, una foto PNG y el handoff a `/soporte`; los estados desactivado, sin cupo, sin API key y sin wiki, y la interfaz/panel en inglés con recuperación de páginas `*-en.md`, se cubren en `tests/test_asistente_soporte.py` (render, respuestas 429/503, idioma activo y ausencia de llamada al modelo), no con capturas.
 - El micrófono y la voz real no se probaron en Chrome headless; la suite automatizada valida la presencia del botón y sus claves de estado, no una sesión real de reconocimiento. El envío real a OpenCode Go con visión activa tampoco se ejecutó: las pruebas cubren la validación de fotos, el payload al modelo simulado con `VIE_AGENTE_VISION=1`, el aviso con `0` y el resultado del handoff.
 - El modelo real OpenCode Go no se llamó: las pruebas y la captura usan un cliente falso local.
