@@ -2139,6 +2139,7 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
                 db.rollback()
                 raise
             total += len(filas)
+            reintentos = 0
     if total:
         log.info("codigos_asignados=%s", total)
     return total
@@ -3574,7 +3575,7 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
                     if exc.status_code != 409:
                         raise
                     log.warning("paquete_sin_codigo_en_lista uuid=%s", p.uuid)
-                    codigo_uri, formato = None, None
+                    codigo_uri, formato = None, "barras"
                 d["qr_data_uri"] = codigo_uri
                 d["formato_codigo"] = formato
             out.append(d)

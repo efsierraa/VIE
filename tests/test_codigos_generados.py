@@ -566,7 +566,7 @@ def test_paquete_sin_codigo_no_rompe_vista_ni_lista(client, monkeypatch):
         item = next(p for p in r.json()["packages"] if p["uuid"] == uuid)
         assert item["short_code"] is None
         assert item["qr_data_uri"] is None
-        assert item["formato_codigo"] is None
+        assert item["formato_codigo"] == "barras"
     finally:
         _borrar_paquete(uuid)
 
