@@ -45,7 +45,7 @@ En `/guarda/paquetes`, la tarjeta **Escanear código** permite leer la **Guía d
 Si la app no está disponible, la portería registra cada paquete recibido en una plantilla CSV. Administración la importa cuando vuelve el servicio:
 
 1. **Antes de la caída:** descarga la plantilla en `/admin/paquetes/csv` (**Descargar plantilla CSV**) o usa [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Imprímela o compártela con portería.
-2. **Durante la caída:** una fila por paquete recibido, en UTF-8 separado por comas, con fecha y hora de recepción en hora de Bogotá (`AAAA-MM-DD HH:MM`), destinatario (`residente` o `tercero`), usuario o nombres y apellidos, torre (si el conjunto la usa) y apartamento, descripción, guía opcional, `recibido_por` y `marca_unica` opcional.
+2. **Durante la caída:** una fila por paquete recibido, en UTF-8 separado por comas, con fecha y hora de recepción en la zona horaria efectiva del conjunto (`AAAA-MM-DD HH:MM`), destinatario (`residente` o `tercero`), usuario o nombres y apellidos, torre (si el conjunto la usa) y apartamento, descripción, guía opcional, `recibido_por` y `marca_unica` opcional.
 3. **Al volver el servicio:** administración sube el CSV en `/admin/paquetes/csv`, revisa la vista previa fila por fila y confirma. Solo se crean las filas válidas; cada error se informa con su línea y motivo.
 
 Reglas de la importación:
@@ -66,7 +66,7 @@ Guía completa en [`docs/contingencia-paquetes-csv.md`](https://github.com/efsie
 - Si el conjunto tiene correo y WhatsApp encendidos y el residente tiene ambos contactos, se intentan los dos canales; WhatsApp es el principal y un fallo no bloquea al otro.
 - El aviso incluye total de paquetes, códigos cortos, guías y descripciones; nunca la foto.
 - No se avisa a terceros sin cuenta ni por entrega, confirmación o disputa.
-- Los intentos quedan en `notification_logs` con estado `enviado`, `error` o `seco` y una clave única por paquete, canal y fecha de Bogotá para evitar avisos repetidos el mismo día.
+- Los intentos quedan en `notification_logs` con estado `enviado`, `error` o `seco` y una clave única por paquete, canal y fecha local del conjunto (su zona horaria efectiva) para evitar avisos repetidos el mismo día.
 
 ## Entrega
 

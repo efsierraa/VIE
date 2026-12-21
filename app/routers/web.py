@@ -1,4 +1,5 @@
 import base64
+import dataclasses
 import hashlib
 from collections.abc import Mapping
 import io
@@ -58,10 +59,14 @@ from app.paises import (
     PaisInvalido,
     PerfilPais,
     opciones_pais,
+    opciones_zona_horaria,
+    origen_zona_horaria,
     perfil_json,
     perfil_seguro,
     perfil_traducido_seguro,
     zona_horaria_de,
+    zona_horaria_efectiva,
+    zona_pais_de,
 )
 from app.models import (
     CODIGO_PLATAFORMA,
@@ -99,16 +104,27 @@ from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
 from app.utils import BOGOTA, format_duration, patron_like, utcnow
 
 
+def _aplicar_zona_efectiva(perfil: PerfilPais, conjunto) -> PerfilPais:
+    """Sustituye la zona del perfil por la zona efectiva del conjunto."""
+    if conjunto is None:
+        return perfil
+    return dataclasses.replace(
+        perfil, zona_horaria=zona_horaria_efectiva(conjunto).key
+    )
+
+
 def _perfil_de_usuario(user) -> PerfilPais:
     """Perfil del conjunto del usuario para plantillas y filtros de fecha.
 
     Sin usuario, sin conjunto o con un país histórico deshabilitado degrada
-    explícitamente a Colombia (`perfil_seguro`). Siempre devuelve un
-    `PerfilPais` completo, por lo que las plantillas pueden leer sus atributos
-    sin guardas adicionales.
+    explícitamente a Colombia (`perfil_seguro`). La zona horaria es la efectiva
+    del conjunto (#258): override IANA válido si existe, o la del país.
+    Siempre devuelve un `PerfilPais` completo, por lo que las plantillas pueden
+    leer sus atributos sin guardas adicionales.
     """
     conjunto = getattr(user, "conjunto", None) if user is not None else None
-    return perfil_traducido_seguro(getattr(conjunto, "pais", None))
+    perfil = perfil_traducido_seguro(getattr(conjunto, "pais", None))
+    return _aplicar_zona_efectiva(perfil, conjunto)
 
 log = logging.getLogger("vie")
 _aviso_perfil_contexto = False
@@ -260,7 +276,7 @@ def _perfil_de_contexto(context) -> PerfilPais:
         return _perfil_de_usuario(user)
     conjunto = context.get("conjunto")
     if conjunto is not None and hasattr(conjunto, "pais"):
-        return perfil_seguro(conjunto.pais)
+        return _aplicar_zona_efectiva(perfil_seguro(conjunto.pais), conjunto)
     global _aviso_perfil_contexto
     if not _aviso_perfil_contexto:
         _aviso_perfil_contexto = True
@@ -583,10 +599,11 @@ def paquetes_con_nombres(
 
 
 def day_window_utc(day, zona) -> tuple[datetime, datetime]:
-    """Ventana UTC del día local en la zona obligatoria del perfil del conjunto.
+    """Ventana UTC del día local en la zona efectiva del conjunto.
 
     No hay fallback a Colombia: cada llamador debe pasar la zona derivada del
-    perfil de su conjunto para que un olvido no desplace los filtros.
+    conjunto (override o perfil del país) para que un olvido no desplace los
+    filtros.
     """
     if zona is None:
         raise ValueError("day_window_utc necesita zona")
@@ -1606,6 +1623,26 @@ def admin_page(
     }
     canales = integraciones.estado_admin(db)
     conjunto = user.conjunto
+    zona_opciones = opciones_zona_horaria(conjunto.pais if conjunto is not None else None)
+    zona_efectiva = zona_horaria_efectiva(conjunto).key
+    zona_pais = zona_pais_de(conjunto).key
+    zona_pais_nombre = perfil_traducido_seguro(
+        conjunto.pais if conjunto is not None else None
+    ).nombre
+    zona_es_personalizada = origen_zona_horaria(conjunto) == "personalizada"
+    zona_seleccionada = ""
+    if zona_es_personalizada and conjunto is not None:
+        zona_seleccionada = (conjunto.zona_horaria or "").strip()
+    zona_valores = {opcion["valor"] for opcion in zona_opciones}
+    zona_historica = (
+        zona_seleccionada if zona_seleccionada and zona_seleccionada not in zona_valores else ""
+    )
+    if zona_historica:
+        zona_origen = "historica"
+    elif zona_es_personalizada:
+        zona_origen = "personalizada"
+    else:
+        zona_origen = "pais"
     return templates.TemplateResponse(
         request,
         "admin.html",
@@ -1614,6 +1651,13 @@ def admin_page(
             "stats": stats,
             "fecha_hoy": today_local.isoformat(),
             "tabs": nav_de("admin", "inicio"),
+            "zona_horaria_opciones": zona_opciones,
+            "zona_horaria_seleccionada": zona_seleccionada,
+            "zona_horaria_historica": zona_historica,
+            "zona_horaria_efectiva": zona_efectiva,
+            "zona_horaria_pais": zona_pais,
+            "zona_pais_nombre": zona_pais_nombre,
+            "zona_horaria_origen": zona_origen,
             "email_habilitado": bool(
                 conjunto
                 and conjunto.email_habilitado
@@ -2280,22 +2324,28 @@ def _append_fila(ws, valores) -> None:
 def _hoja_paquetes(
     wb, pkgs, usuarios, db=None, conjunto_id=None, zona=None, config=None, documento=None
 ):
-    """Hoja Paquetes con las etiquetas del conjunto y la zona de su perfil.
+    """Hoja Paquetes con las etiquetas del conjunto y su zona horaria efectiva.
 
     `config` debe venir de la configuración efectiva del conjunto, o `db` y
     `conjunto_id` juntos para resolverla e incluir los cotejos de documentos.
-    `zona` es la zona horaria del perfil; si falta, se usa la de Colombia.
+    `zona` es la zona horaria efectiva del conjunto; una zona explícita tiene
+    prioridad, si no se pasa y hay `db`/`conjunto_id` se resuelve desde el
+    conjunto y, sin contexto, se usa la de Colombia.
+    `config` puede venir explícito; si falta se resuelve con el conjunto.
     """
-    zona = zona or BOGOTA
     if (db is None) != (conjunto_id is None):
         raise ValueError("_hoja_paquetes necesita db y conjunto_id juntos")
-    if config is None:
-        if db is None or conjunto_id is None:
-            raise ValueError("_hoja_paquetes necesita config o db y conjunto_id")
+    conjunto = None
+    if (config is None or zona is None) and db is not None and conjunto_id is not None:
         conjunto = db.get(Conjunto, conjunto_id)
         if conjunto is None:
             raise ValueError("_hoja_paquetes no encontró el conjunto de la exportación")
-        config = configuracion_ubicacion(conjunto)
+        if config is None:
+            config = configuracion_ubicacion(conjunto)
+    if config is None:
+        raise ValueError("_hoja_paquetes necesita config o db y conjunto_id")
+    if zona is None:
+        zona = zona_horaria_efectiva(conjunto) if conjunto is not None else BOGOTA
     cfg = config
     encabezado_documento = i18n.t("export.cedula")
     if documento:

@@ -19,7 +19,7 @@ For daily use, enter the current code (or a backup code). There are 5 attempts e
 
 - **Email notices and invitations**: on by default when the platform master switch and SMTP are configured.
 - **WhatsApp reminders (Twilio)**: off by default.
-- **Building configuration:** defines whether the building uses towers and what the tower and apartment fields are called; see the next section.
+- **Building configuration:** defines whether the building uses towers, what the tower and apartment fields are called, and the building's time zone; see the following sections.
 
 The switches are disabled if configuration is missing or the platform global master switch is off. Every change is recorded in the edit log.
 
@@ -28,6 +28,14 @@ The switches are disabled if configuration is missing or the platform global mas
 In `/admin` → **Building configuration**, administration decides whether the building uses towers and what the tower and apartment fields are called (for example **Block** and **Department**; up to 40 characters, letters and spaces only). The change applies to forms, tables, filters, passes, alerts, messages, and exports, and is recorded in the edit log. It does not change stored values in historical records. The «Label for tower» and «Label for apartment» fields stack at full width on mobile (up to 560 px) and share two aligned columns from 561 px, with 44 px controls up to 700 px and visible focus.
 
 If the building does not use towers, the field disappears from forms, filters, and validations; a resident is saved with apartment only. Existing records keep their tower and views keep showing it when present. CSV import keeps the `torre` and `apartamento` columns: with towers disabled, `torre` must exist but may be empty. The full guide is in [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md) (Spanish: [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md)).
+
+## Building time zone
+
+In `/admin` → **Building configuration**, building administration chooses the IANA time zone the building operates in. The **According to the country** option (empty value) inherits the country profile's zone: `America/Bogota` in Colombia, `America/Mexico_City` in Mexico, and `America/New_York` in the United States. It can also choose another curated zone of its country (for example `America/Cancun` in Mexico or `America/Los_Angeles` in the United States). Each option shows the localized label and the visible IANA identifier; if the record keeps a historical zone outside the list, it appears as a selected custom option. Below the selector, the effective zone and its origin (“according to the country” or “custom”) are shown and update when the option changes.
+
+The effective zone is used for displayed dates and times, “today” on screens, day boundaries in history and metrics, exports, package reminders, and validation, preview, and date formatting in the contingency CSV. Stored timestamps remain in UTC: changing the zone does not modify existing instants, expirations, QR codes, or tokens. The support assistant's daily limit (#212) remains global in UTC and does not reset per building time zone.
+
+The change is saved with the same **Save configuration** button and is recorded in the edit log. Only the building `admin` role can change it; platform superadministration, guards, residents, and pool staff cannot. A zone outside the country catalog is rejected with `400`. Technical details, catalog, and migration are in [`docs/paises-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-en.md).
 
 ## Accounts
 

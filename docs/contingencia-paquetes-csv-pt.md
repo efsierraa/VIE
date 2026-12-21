@@ -54,7 +54,7 @@ como não UTF-8.
 
 | Coluna | Obrigatória | Regra |
 |---|---|---|
-| `fecha_hora` | Sim | Data e hora de recebimento no horário de Bogotá (UTC-5), formato `AAAA-MM-DD HH:MM`. Aceitam-se segundos e marcas ISO 8601 com fuso explícito (`AAAA-MM-DDTHH:MM:SS-05:00` ou `Z`); uma marca com `T` sem fuso é rejeitada. Não pode ser futura (tolera-se margem de 5 minutos). É gravada como a data de criação do pacote em UTC. |
+| `fecha_hora` | Sim | Data e hora de recebimento no fuso horário efetivo do condomínio (seu override IANA ou o fuso do perfil do país; por padrão `America/Bogota`), formato `AAAA-MM-DD HH:MM`. Aceitam-se segundos e marcas ISO 8601 com fuso explícito (`AAAA-MM-DDTHH:MM:SS-05:00` ou `Z`); uma marca com `T` sem fuso é rejeitada. Não pode ser futura (tolera-se margem de 5 minutos). É gravada como a data de criação do pacote em UTC. |
 | `destinatario` | Sim | `residente` ou `tercero`. |
 | `usuario` | Conforme o caso | Para um residente: seu usuário ativo no condomínio. Se for informado, `torre` e `apartamento` devem coincidir com os do residente. |
 | `nombres` | Conforme o caso | Obrigatório para um `tercero` e para um residente que se identifica sem `usuario`. Nomes próprios; máximo 80 caracteres. |

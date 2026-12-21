@@ -45,7 +45,7 @@ Em `/guarda/paquetes`, o cartão **Escanear código** permite ler a **Guia da en
 Se o aplicativo não está disponível, a portaria registra cada encomenda recebida em um modelo CSV. A administração a importa quando o serviço volta:
 
 1. **Antes da queda:** baixe o modelo em `/admin/paquetes/csv` (**Baixar modelo CSV**) ou use [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Imprima-o ou compartilhe-o com a portaria.
-2. **Durante a queda:** uma linha por encomenda recebida, em UTF-8 separado por vírgulas, com data e hora de recebimento no horário de Bogotá (`AAAA-MM-DD HH:MM`), destinatário (`residente` ou `tercero`), usuário ou nomes e sobrenomes, torre (se o condomínio a usa) e apartamento, descrição, guia opcional, `recibido_por` e `marca_unica` opcional.
+2. **Durante a queda:** uma linha por encomenda recebida, em UTF-8 separado por vírgulas, com data e hora de recebimento no fuso horário efetivo do condomínio (`AAAA-MM-DD HH:MM`), destinatário (`residente` ou `tercero`), usuário ou nomes e sobrenomes, torre (se o condomínio a usa) e apartamento, descrição, guia opcional, `recibido_por` e `marca_unica` opcional.
 3. **Quando o serviço voltar:** a administração envia o CSV em `/admin/paquetes/csv`, revisa a prévia linha por linha e confirma. Só são criadas as linhas válidas; cada erro é informado com sua linha e motivo.
 
 Regras da importação:
@@ -66,7 +66,7 @@ Guia completo em [`docs/contingencia-paquetes-csv.md`](https://github.com/efsier
 - Se o condomínio tem e-mail e WhatsApp ligados e o morador tem ambos os contatos, tentam-se os dois canais; o WhatsApp é o principal e uma falha não bloqueia o outro.
 - O aviso inclui total de encomendas, códigos curtos, guias e descrições; nunca a foto.
 - Não se avisa a terceiros sem conta nem por entrega, confirmação ou disputa.
-- As tentativas ficam em `notification_logs` com estado `enviado`, `error` ou `seco` e uma chave única por encomenda, canal e data de Bogotá para evitar avisos repetidos no mesmo dia.
+- As tentativas ficam em `notification_logs` com estado `enviado`, `error` ou `seco` e uma chave única por encomenda, canal e data local do condomínio (seu fuso horário efetivo) para evitar avisos repetidos no mesmo dia.
 
 ## Entrega
 

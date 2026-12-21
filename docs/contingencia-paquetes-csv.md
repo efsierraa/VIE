@@ -54,7 +54,7 @@ no UTF-8.
 
 | Columna | Obligatoria | Regla |
 |---|---|---|
-| `fecha_hora` | Sí | Fecha y hora de recepción en hora de Bogotá (UTC-5), formato `AAAA-MM-DD HH:MM`. Se aceptan segundos y marcas ISO 8601 con zona explícita (`AAAA-MM-DDTHH:MM:SS-05:00` o `Z`); una marca con `T` sin zona se rechaza. No puede ser futura (se toleran 5 minutos de margen). Se guarda como la fecha de creación del paquete en UTC. |
+| `fecha_hora` | Sí | Fecha y hora de recepción en la zona horaria efectiva del conjunto (su override IANA o la zona del perfil del país; por defecto `America/Bogota`), formato `AAAA-MM-DD HH:MM`. Se aceptan segundos y marcas ISO 8601 con zona explícita (`AAAA-MM-DDTHH:MM:SS-05:00` o `Z`); una marca con `T` sin zona se rechaza. No puede ser futura (se toleran 5 minutos de margen). Se guarda como la fecha de creación del paquete en UTC. |
 | `destinatario` | Sí | `residente` o `tercero`. |
 | `usuario` | Según el caso | Para un residente: su usuario activo en el conjunto. Si se escribe, `torre` y `apartamento` deben coincidir con los del residente. |
 | `nombres` | Según el caso | Obligatorio para un `tercero` y para un residente que se identifica sin `usuario`. Nombres de pila; máximo 80 caracteres. |

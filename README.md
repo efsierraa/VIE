@@ -554,6 +554,17 @@ ignora). Torre y apartamento son cadenas y aceptan valores alfanuméricos como `
 Detalle, migración y valores por defecto en
 [docs/configuracion-conjunto.md](docs/configuracion-conjunto.md).
 
+### Zona horaria del conjunto
+
+Cada conjunto puede elegir una zona horaria IANA en **Administración → Configuración del
+conjunto** (`/admin`). Sin override hereda la zona del perfil del país (`America/Bogota`,
+`America/Mexico_City` o `America/New_York`); las opciones curadas incluyen varias zonas de
+México y Estados Unidos. La zona efectiva se usa en fechas y horas visibles, «hoy»,
+filtros por día, métricas diarias, exportaciones, recordatorios y fechas del CSV de
+contingencia. Las marcas guardadas siguen en UTC y los vencimientos, códigos QR y tokens no
+cambian. El límite diario del asistente sigue siendo global en UTC y no se reinicia por la
+zona del conjunto. Detalle en [docs/paises.md](docs/paises.md).
+
 El primer superadministrador se crea por consola; todo lo demás se hace desde `/plataforma`:
 
 ```powershell
@@ -885,9 +896,10 @@ inglés en
 - **Formato:** CSV UTF-8 separado por comas, máximo 1 MB y 1000 filas de datos. El
   encabezado es
   `fecha_hora,destinatario,usuario,nombres,apellidos,torre,apartamento,descripcion,guia,recibido_por,estado,celular,marca_unica`.
-  La fecha y hora se escriben en hora de Bogotá (`AAAA-MM-DD HH:MM`). Si el conjunto no usa
-  torre, `torre` puede ir vacía u omitirse; se aceptan las etiquetas configuradas de torre
-  y apartamento y valores alfanuméricos como `A1`, `PH` o `101-A`.
+  La fecha y hora se escriben en la zona horaria efectiva del conjunto (`AAAA-MM-DD
+  HH:MM`). Si el conjunto no usa torre, `torre` puede ir vacía u omitirse; se aceptan las
+  etiquetas configuradas de torre y apartamento y valores alfanuméricos como `A1`, `PH` o
+  `101-A`.
 - **Residentes y terceros:** el residente se identifica por `usuario` o por coincidencia
   exacta de nombres, apellidos y ubicación; si no existe o es ambigua, la fila se rechaza.
   Los terceros se crean con `tercero=True` y los datos disponibles.

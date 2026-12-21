@@ -13,11 +13,12 @@ The building administration (role `admin`) edits it in **Administration → Buil
 configuration** at `/admin`. Platform superadministration has no operational data and
 cannot change these values; guards, pool staff, and residents cannot either.
 
-The form has three controls:
+The form has four controls:
 
 - **The building uses towers**: turns the tower field on or off.
 - **Label for tower**: visible field name (up to 40 characters, letters and spaces only).
 - **Label for apartment**: visible field name (up to 40 characters, letters and spaces only).
+- **Time zone**: the building's IANA zone; empty inherits the country zone (see below).
 
 The two label fields stack at full width on mobile (up to 560 px) and, from 561 px,
 share two equal-width columns with the controls aligned on the same visual line. On
@@ -26,9 +27,27 @@ and border; the layout does not overflow horizontally. Captures and measurements
 [`docs/qa/campos-configuracion-245/`](qa/campos-configuracion-245/README.md).
 
 Saving calls `PATCH /api/admin/configuracion` with
-`{"usa_torre": bool, "etiqueta_torre": str, "etiqueta_apartamento": str}`. The response
-returns the saved values and the edit appears in the building's edit log with the rest of
-the audited changes.
+`{"usa_torre": bool, "etiqueta_torre": str, "etiqueta_apartamento": str, "zona_horaria": str}`.
+The response returns the saved values, `zona_horaria` and `zona_horaria_efectiva`, and the
+edit appears in the building's edit log with the rest of the audited changes. If
+`zona_horaria` is omitted from the JSON, the current value is kept; `""` or `null` clears
+the override.
+
+## Building time zone
+
+The `#config-zona-horaria` selector (`name="zona_horaria"`) is full width below the tower
+and apartment labels, outside the two-column grid. The empty **According to the country**
+option shows the country profile's zone; the other options are the country's curated zones
+with localized label and visible IANA ID. A historical zone outside the list appears
+selected as a custom option. Below it, `#config-zona-efectiva` (`role="status"`) shows the
+effective zone and its origin and updates when the selector changes. Controls are at least
+44 px high with 16 px text and visible focus, and stack without horizontal overflow on
+mobile.
+
+The effective zone is used for all local-time-dependent dates and times; stored
+timestamps remain in UTC, and expirations, QR codes, and tokens do not change. The support
+assistant's daily limit remains global in UTC. Catalog and fallback details are in
+[docs/paises-en.md](paises-en.md).
 
 ## Behavior when towers are disabled
 
