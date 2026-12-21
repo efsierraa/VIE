@@ -579,6 +579,29 @@ def test_idempotencia_archivo_guia_y_marca(client):
         assert db.query(Package).filter(Package.description.like("CSV244%")).count() == 6
 
 
+def test_fecha_limite_local_no_se_rechaza_por_el_cambio_a_utc(client):
+    login(client, "admin1")
+    contenido = _csv(
+        [
+            _fila(
+                fecha="2000-01-01 00:30", descripcion="CSV244 fecha limite inicio",
+                marca_unica="FL-1",
+            ),
+            _fila(
+                fecha="2100-12-31 23:30", descripcion="CSV244 fecha limite fin",
+                marca_unica="FL-2",
+            ),
+        ]
+    )
+    r = _importar(client, contenido, "paquetes244_fechas.csv")
+    assert r.status_code == 200 and r.json()["creados"] == 2, r.text
+    with SessionLocal() as db:
+        p1 = db.query(Package).filter(Package.description == "CSV244 fecha limite inicio").one()
+        p2 = db.query(Package).filter(Package.description == "CSV244 fecha limite fin").one()
+        assert p1.created_at == datetime(2000, 1, 1, 5, 30)
+        assert p2.created_at == datetime(2101, 1, 1, 4, 30)
+
+
 def test_estado_entregado_devuelto_o_cancelado_se_rechaza(client):
     login(client, "admin1")
     contenido = _csv(

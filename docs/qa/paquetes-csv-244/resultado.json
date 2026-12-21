@@ -1300,7 +1300,7 @@
       "ancho": 1100
     }
   ],
-  "dashboard": [
+  "tarjeta_admin": [
     {
       "viewport": {
         "width": 390,
@@ -1317,7 +1317,10 @@
       },
       "tarjetaAyuda": null,
       "tarjetaImportar": null,
-      "botonPlantilla": null,
+      "botonPlantilla": {
+        "width": 200.56,
+        "height": 44
+      },
       "botonRevisar": null,
       "inputArchivo": null,
       "botonConfirmar": null,
@@ -1329,19 +1332,13 @@
       "confirmarDeshabilitado": null,
       "filas": [],
       "errores": [],
-      "dashboard": {
-        "atajo": {
-          "width": 358,
-          "height": 277.97
-        },
-        "botonAbrir": {
-          "width": 227.5,
-          "height": 44
-        },
-        "botonPlantilla": {
-          "width": 200.56,
-          "height": 44
-        }
+      "atajo": {
+        "width": 358,
+        "height": 277.97
+      },
+      "botonAbrir": {
+        "width": 227.5,
+        "height": 44
       },
       "idioma": "es",
       "ancho": 390
@@ -1362,7 +1359,10 @@
       },
       "tarjetaAyuda": null,
       "tarjetaImportar": null,
-      "botonPlantilla": null,
+      "botonPlantilla": {
+        "width": 200.56,
+        "height": 44
+      },
       "botonRevisar": null,
       "inputArchivo": null,
       "botonConfirmar": null,
@@ -1374,19 +1374,13 @@
       "confirmarDeshabilitado": null,
       "filas": [],
       "errores": [],
-      "dashboard": {
-        "atajo": {
-          "width": 578,
-          "height": 166.38
-        },
-        "botonAbrir": {
-          "width": 227.5,
-          "height": 44
-        },
-        "botonPlantilla": {
-          "width": 200.56,
-          "height": 44
-        }
+      "atajo": {
+        "width": 578,
+        "height": 166.38
+      },
+      "botonAbrir": {
+        "width": 227.5,
+        "height": 44
       },
       "idioma": "es",
       "ancho": 610
@@ -1407,7 +1401,10 @@
       },
       "tarjetaAyuda": null,
       "tarjetaImportar": null,
-      "botonPlantilla": null,
+      "botonPlantilla": {
+        "width": 200.56,
+        "height": 42.19
+      },
       "botonRevisar": null,
       "inputArchivo": null,
       "botonConfirmar": null,
@@ -1419,19 +1416,13 @@
       "confirmarDeshabilitado": null,
       "filas": [],
       "errores": [],
-      "dashboard": {
-        "atajo": {
-          "width": 728,
-          "height": 164.56
-        },
-        "botonAbrir": {
-          "width": 227.5,
-          "height": 40.19
-        },
-        "botonPlantilla": {
-          "width": 200.56,
-          "height": 42.19
-        }
+      "atajo": {
+        "width": 728,
+        "height": 164.56
+      },
+      "botonAbrir": {
+        "width": 227.5,
+        "height": 40.19
       },
       "idioma": "es",
       "ancho": 1100

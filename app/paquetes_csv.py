@@ -223,13 +223,14 @@ def _parsear_fecha_hora(valor: str) -> datetime:
     if momento is None:
         raise ErrorFila(invalida)
     if momento.tzinfo is None:
-        momento = momento.replace(tzinfo=BOGOTA).astimezone(timezone.utc)
+        local = momento.replace(tzinfo=BOGOTA)
     else:
-        momento = momento.astimezone(timezone.utc)
-    momento = momento.replace(tzinfo=None)
-    if momento.year < 2000 or momento.year > 2100:
+        local = momento.astimezone(BOGOTA)
+    # El rango se valida en la fecha local del edificio, antes de pasar a UTC,
+    # para no rechazar 2000-01-01 00:30 ni 2100-12-31 23:30 por el cambio de día.
+    if local.year < 2000 or local.year > 2100:
         raise ErrorFila(invalida)
-    return momento
+    return local.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def _clave_ubicacion(cfg: dict, tower: str | None, apartment: str | None) -> tuple[str, str]:
@@ -524,20 +525,21 @@ def _marcar_duplicados(
         datos = fila["datos"]
         guia = datos["numero_guia"]
         clave = datos["clave_contingencia"]
-        if guia and guia in vistos_guias:
-            fila["estado"] = "duplicado"
-            fila["motivo"] = i18n.t("error.api.paquetes_csv_duplicado_guia", guia=guia)
-            vistos_claves.add(clave)
-            continue
-        if clave in vistos_claves:
-            fila["estado"] = "duplicado"
-            fila["motivo"] = _motivo_duplicado_clave(clave)
-            if guia:
-                vistos_guias.add(guia)
-            continue
+        guia_repetida = bool(guia and guia in vistos_guias)
+        clave_repetida = clave in vistos_claves
+        # Ambas claves se reservan siempre, aunque el motivo reportado sea uno
+        # solo, para que las filas siguientes sean idempotentes por las dos vías.
         vistos_claves.add(clave)
         if guia:
             vistos_guias.add(guia)
+        if guia_repetida:
+            fila["estado"] = "duplicado"
+            fila["motivo"] = i18n.t("error.api.paquetes_csv_duplicado_guia", guia=guia)
+            continue
+        if clave_repetida:
+            fila["estado"] = "duplicado"
+            fila["motivo"] = _motivo_duplicado_clave(clave)
+            continue
 
 
 def _publicar_fila(fila: dict) -> dict:
