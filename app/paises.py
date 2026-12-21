@@ -947,6 +947,8 @@ def zona_horaria_efectiva(conjunto) -> ZoneInfo:
 
     Orden: override IANA válido del conjunto → zona del perfil del país →
     Colombia. Un valor histórico inválido o NULL cae a la siguiente opción.
+    Si hasta el perfil de Colombia falla en tzdata se registra el error y se
+    devuelve UTC como último recurso para no romper el envío de recordatorios.
     """
     obj = _conjunto_objetivo(conjunto)
     guardada = _zona_guardada(obj)
@@ -1008,7 +1010,12 @@ def validar_zona_horaria(
     zonas = ZONAS_POR_PAIS.get(codigo, ())
     if texto not in zonas:
         actual_str = actual.strip() if isinstance(actual, str) else ""
-        conservado = bool(actual_str) and texto == actual_str
+        es_de_otro_pais = any(
+            texto in otras
+            for otro, otras in ZONAS_POR_PAIS.items()
+            if otro != codigo
+        )
+        conservado = bool(actual_str) and texto == actual_str and not es_de_otro_pais
         if not conservado:
             raise ZonaHorariaInvalida(
                 _texto_i18n(
@@ -1019,7 +1026,7 @@ def validar_zona_horaria(
             )
         try:
             _zoneinfo(texto)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
+        except (ZoneInfoNotFoundError, ValueError, TypeError) as exc:
             raise ZonaHorariaInvalida(
                 _texto_i18n(
                     "error.zona_horaria.invalida",
