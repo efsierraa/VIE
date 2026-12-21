@@ -1,0 +1,1014 @@
+# VIE — Vigilancia de Ingresos y Egresos
+
+[Español](README.md) | [English](README.en.md) | [Português](README.pt.md) | Français
+
+[![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
+[![Licence MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
+[![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB.svg)](https://www.python.org/)
+
+**Le contrôle d’accès de votre immeuble, en un seul scan.**
+
+VIE est une application gratuite et libre pour la guérite des immeubles résidentiels. Le
+résident génère un laissez-passer QR à usage unique, le garde le valide en quelques
+secondes et l’administration conserve l’historique. Elle enregistre aussi les colis avec
+photo, avis et QR de réclamation, contrôle la piscine et reçoit les signalements
+d’assistance.
+
+Elle est pensée pour les **entreprises de sécurité** qui exploitent la guérite de
+plusieurs immeubles : l’entreprise gère l’exploitation et les comptes de son personnel, et
+l’administration et le conseil de chaque immeuble supervisent ses données.
+
+L’idée complète, les objectifs et l’impact sont dans [pitch.md](pitch.md).
+
+## Index
+
+- [Ce qu’est VIE](#ce-quest-vie)
+- [Documentation utilisateur](#documentation-utilisateur)
+- [Langues](#langues)
+- [Fonctionnement](#fonctionnement)
+- [Organisations et immeubles](#organisations-et-immeubles)
+- [Pile technologique](#pile-technologique)
+- [Démarrer localement](#démarrer-localement)
+- [Démonstration mobile](#démonstration-mobile)
+- [Déploiement gratuit](#déploiement-gratuit)
+- [Importer des utilisateurs par CSV](#importer-des-utilisateurs-par-csv)
+- [Importer des colis par CSV pendant une panne](#importer-des-colis-par-csv-pendant-une-panne)
+- [Sécurité](#sécurité)
+- [Tests et CI](#tests-et-ci)
+- [Contribuer](#contribuer)
+- [Licence](#licence)
+
+## Ce qu’est VIE
+
+L’application couvre deux flux principaux —**personnes** (visites QR et piscine) et
+**colis**— et ajoute l’assistance et l’administration multi-immeuble. Chaque écran résout
+une tâche de guérite :
+
+| Module | Ce qu’il résout |
+|---|---|
+| **Garde · Entrées** | Scanner l’entrée et la sortie, enregistrer les entrées manuelles, consulter les entrées du jour et les visites actives, et modifier ses propres entrées tant qu’elles restent en attente ou à l’intérieur, pendant 1 heure |
+| **Garde · Colis** | Enregistrer les colis avec photo, scanner les numéros de suivi et livrer avec QR, code ou pièce d’identité (les types dépendent du pays de l’immeuble); colis en attente et livrés du jour |
+| **Admin · Accueil** | Métriques du jour, configuration de tour et d’étiquettes de l’immeuble, interrupteurs de courriel et WhatsApp, et accès à l’importation CSV des colis reçus pendant une panne |
+| **Admin · Comptes** | Créer des comptes avec invitation par courriel/WhatsApp ou CSV, renvoyer les invitations, attribuer des mots de passe et activer ou désactiver |
+| **Admin · Historique** | Filtrer les entrées, colis et piscine par type, date, statut, texte ou destination; exporter vers Excel; assigner des colis même après livraison; contrôler les modifications (qui a changé quoi et quand); et réémettre le QR des visites `pendiente` ou `dentro` et des colis `en_porteria`, avec envoi WhatsApp et téléchargement depuis une seule carte |
+| **Piscine** | Enregistrer les entrées et sorties des adultes, enfants et invités |
+| **Assistance** | Envoyer des signalements avec pièces jointes qui deviennent des issues GitHub |
+| **Assistant d’assistance** | Répondre aux questions d’utilisation seulement avec la wiki, avec voix, photos facultatives, références, limite journalière et brouillon pour l’Assistance |
+
+Sur mobile, les pages sont organisées avec une barre de navigation inférieure.
+
+## Documentation utilisateur
+
+Le guide d’utilisation et d’exploitation pour les gardes, l’administration, les résidents
+et l’entreprise de sécurité est dans la [wiki de VIE](https://github.com/efsierraa/VIE/wiki).
+Ses pages sources vivent dans [`docs/wiki/`](docs/wiki/) et sont publiées à l’intégration
+des changements dans `main`; chaque page utilisateur a ses versions en anglais (`*-en.md`),
+portugais (`*-pt.md`) et français (`*-fr.md`), avec un lien de langue en haut. La règle de
+ce qui est publié dans la wiki et de sa mise à jour est dans
+[docs/wiki-publicacion.md](docs/wiki-publicacion.md). Les versions de ce README sont
+[README.md](README.md), [README.en.md](README.en.md) et [README.pt.md](README.pt.md). Le
+développement, le déploiement, les sauvegardes, la sécurité et les journaux techniques
+restent dans ce README et dans [`docs/`](docs/).
+
+## Langues
+
+L’interface est disponible en espagnol neutre d’Amérique latine (LATAM), en anglais, en
+portugais du Brésil et en français du Canada. L’en-tête montre un sélecteur avec drapeaux
+(celui de la Colombie pour l’espagnol, pas celui de l’Espagne, celui du Royaume-Uni pour
+l’anglais, celui du Brésil pour le portugais et celui du Canada pour le français) et les
+sigles **ES**, **EN**, **PT** et **FR** qui changent la langue sans quitter l’écran actuel
+et fonctionnent sans JavaScript; la préférence est enregistrée dans le cookie `vie_idioma`
+pendant un an et l’espagnol est la langue par défaut. L’application déclare la langue
+active dans `<html lang="...">` (`es`, `en`, `pt-BR` ou `fr-CA`), traduit les gabarits, les
+messages JavaScript, les erreurs visibles de l’API et les étiquettes d’exportation, et lit
+les textes de `app/i18n/es.json`, `app/i18n/en.json`, `app/i18n/pt.json` et
+`app/i18n/fr.json`.
+
+Tout changement d’interface actualise les quatre catalogues dans la même PR;
+`tests/test_idiomas.py` échoue si une clé manque dans une langue. La documentation
+utilisateur est aussi maintenue dans les quatre langues : `README.md`, `README.en.md`,
+`README.pt.md`, `README.fr.md`, les pages `*-en.md`, `*-pt.md` et `*-fr.md` de `docs/wiki/`
+et les guides utilisateur de `docs/` avec leurs contreparties et liens de langue.
+L’architecture, la portée et les étapes pour ajouter des textes ou des langues sont dans
+[docs/idiomas.md](docs/idiomas.md).
+
+## Fonctionnement
+
+### Visites
+
+1. **Résident :** crée une visite avec prénoms et nom de famille séparés, objet, pièce
+   d’identité facultative (type du pays de l’immeuble), **cellulaire du visiteur
+   obligatoire — compatible WhatsApp** et rôle. Le rôle se choisit parmi Visiteur, Ami ou
+   famille, Livreur, Travailleur ou technicien, Service domestique, Fournisseur, Santé ou
+   proche aidant, Promeneur d’animaux ou **Autre** (avec un texte modifiable); détails dans
+   [docs/roles-visitante-fr.md](docs/roles-visitante-fr.md). La personne reçoit un **QR à
+   usage unique** à partager par WhatsApp — image et texte — avec un **code court de 6
+   caractères**. La validité va de 1 à 24 heures; pour de la famille en visite ou des
+   rénovations, il existe des **visites prolongées** de 2 à 30 jours.
+2. **Garde :** scanne le laissez-passer avec le **lecteur USB** (par défaut) ou la caméra,
+   ou saisit le code court, et enregistre l’**entrée**. Le lecteur lit à la fois le code à
+   barres du laissez-passer lorsque l’administration a choisi ce format et le QR par
+   caméra. Un deuxième scan facultatif marque la **sortie** et calcule la durée. Si
+   personne ne marque la sortie, l’application la **marque automatiquement à l’expiration
+   du QR** et ajoute la note « sortie automatique ».
+3. **Visites actives :** le garde peut vérifier à tout moment quelles visites sont **à
+   l’intérieur et valides**, avec recherche par nom et pagination.
+4. **Administration :** supervise tout depuis l’historique avec une traçabilité complète.
+
+Quand un QR valide est lu, la caméra se ferme et le résultat reste visible. Si le serveur
+rejette le code avec un 4xx (QR invalide, visite déjà enregistrée), la caméra se ferme
+aussi et l’erreur reste visible; seule une panne réseau ou serveur (5xx) la laisse ouverte
+pour réessayer.
+
+**Zoom de caméra :** dans `/guarda`, `/guarda/paquetes` et la caméra des champs
+d’identification (guérite, colis de non-enregistré, nouvelle visite du résident et
+modification par l’administration), une pastille discrète **− 1× +** apparaît sur le bas
+de la vidéo pendant que la caméra est active. Si la piste expose le zoom natif, les boutons
+appliquent ce zoom jusqu’à `10×` par rapport au niveau de base; sinon — comme sur les
+webcams d’ordinateur — un **zoom numérique** est activé avec les niveaux `1×`, `1.5×`,
+`2×`, `3×`, `4×`, `5×`, `6×`, `7×`, `8×`, `9×` et `10×`. Le zoom applique un renforcement
+visible du contraste et de la luminosité à la vue et, dans le lecteur de caméra et la
+lecture de pièces, le même recadrage central atteint le décodeur.
+
+**Paramètres de la caméra :** dans `/guarda` et `/guarda/paquetes`, le menu flottant
+inclut **Paramètres de la caméra** pour choisir la caméra vidéo utilisée par les trois
+scanners de cet appareil et pour activer ou désactiver la **restauration expérimentale par
+IA**. Les deux préférences sont enregistrées dans le navigateur. La restauration est
+désactivée par défaut; activée, le lecteur télécharge et exécute les modèles quand la
+capture est encore floue. Désactivée, elle lit seulement avec le lecteur Code128 et le
+traitement d’image, et la page affiche l’avis. Si la caméra enregistrée disparaît,
+l’application utilise la caméra automatique et l’avertit. Détails dans
+[docs/configuracion-camara-fr.md](docs/configuracion-camara-fr.md).
+
+**Pièces d’identité :** les champs d’identification acceptent les types de pièces du pays
+de l’immeuble. La liste initiale active la Colombie (`CO` : carte d’identité de
+citoyenneté, carte d’étranger et passeport), le Mexique (`MX` : INE, CURP et passeport),
+les États-Unis (`US` : permis de conduire, carte d’identité d’État et passeport) et le
+Brésil (`BR` : CPF, RG, CNH et passeport). Le pays est enregistré sur chaque immeuble et
+définit les règles, étiquettes, la zone horaire et les textes; voir
+[docs/paises-fr.md](docs/paises-fr.md). Les types sans lecteur (INE, CURP, permis/carte
+d’État et passeport) demandent un numéro manuel et une photo justificative et cachent le
+scan. Pour les cartes d’identité colombiennes, l’option recommandée et par défaut est
+**recevoir la pièce par son code** :
+
+- **Carte d’identité jaune à hologrammes :** VIE lit le **PDF417** au revers avec la
+  caméra ou un lecteur 2D, extrait le numéro, les prénoms et le nom de famille, et les
+  compare aux noms de l’étiquette du colis ou du formulaire. Si les champs de nom sont
+  vides, il les remplit. La caméra d’identification utilise le même scanner haute
+  résolution, mise au point continue et zoom natif ou numérique (`1×` à `10×`) que les
+  lecteurs QR et codes à barres; si le navigateur offre `BarcodeDetector`, il décode QR et
+  PDF417 avec lui; sinon il analyse l’image complète avec le décodeur inclus (ZXing) en
+  appliquant le recadrage de zoom. Le parseur tolère des NUL présents, réduits ou absents
+  (dans ce dernier cas il ne récupère que le numéro). La disposition des champs vient de
+  documentation technique ouverte (rétro-ingénierie, pas une spécification officielle).
+- **Carte numérique (polycarbonate) et carte d’étranger :** le QR est un code chiffré que
+  VIE ne déchiffre ni ne valide auprès de la Registraduría ou de Migración Colombia. Il est
+  capturé et un **HMAC-SHA-256** est enregistré comme signature (preuve) sans conserver le
+  contenu brut; le numéro inscrit sur la pièce est ensuite saisi. La **zone MRZ** TD1/TD3
+  est validée si elle arrive comme texte (chiffres de contrôle), pas par OCR de caméra.
+- **Passeport :** le numéro est saisi et une **photo justificative** de la page des
+  données est prise. La puce **NFC** du passeport électronique (ICAO 9303) ne peut pas être
+  lue dans un navigateur Web : Web NFC ne gère que l’NDEF et l’accès ISO-DEP n’est pas
+  disponible; l’interface le dit lorsque Passeport est choisi.
+- **Photo justificative :** si la pièce n’a pas de code lisible, la photo est obligatoire;
+  avec un code scanné, elle est facultative. Le serveur valide et réencode le JPEG sans
+  EXIF/GPS, la conserve chiffrée dans la table séparée `document_evidence_photos` pendant
+  12 mois et la montre seulement au garde et à l’administration; le résident ne la voit
+  pas. L’entrée manuelle d’un visiteur non enregistré et la réclamation d’un colis de
+  non-enregistré exigent un code ou une photo, pas seulement le numéro saisi.
+
+**Format des codes générés :** dans **Mon profil** (`/cuenta`), seule l’administration de
+l’immeuble choisit si les laissez-passer de visite et les codes de réclamation de colis
+générés dans l’immeuble sortent en **code à barres Code128** (défaut) ou en **QR**. Le
+choix est enregistré sur l’immeuble et s’applique à tous les rôles, y compris résidents et
+gardes, et aux codes créés, réémis, partagés ou téléchargés depuis `/residente`,
+`/guarda`, `/guarda/paquetes` et `/admin/historial`; la superadministration de la
+plateforme n’exploite ni visites ni colis. Le code à barres porte le code court avec un
+horodatage unique; les scanners acceptent les deux formats indépendamment de la
+configuration actuelle.
+
+**Lecteur USB de codes à barres :** dans `/guarda` et `/guarda/paquetes`, un lecteur USB
+en mode clavier (USB-KB) est la méthode par défaut pour lire les codes à barres. Le lecteur
+de référence est le **SAT LD101R PLUS 1D laser USB**, qui envoie par défaut le code comme
+clavier et termine par Entrée; le lecteur de l’application reconnaît cette rafale (avec
+Entrée, Tab ou sans suffixe après `120 ms` de silence) et traite la lecture même si le
+focus n’est pas dans le champ du code. Il fonctionne avec les lecteurs USB ou Bluetooth
+qui émulent un clavier; ceux qui n’utilisent que USB-COM/série ou HID POS doivent être
+configurés en mode clavier. Dans `/guarda` il lit les laissez-passer de visite (entrée et
+sortie, y compris ceux générés en code à barres plutôt qu’en QR) et les codes de
+réclamation des colis. Dans `/guarda/paquetes`, le **numéro de suivi du colis** se lit avec
+le lecteur USB; la caméra reste en solution de rechange.
+
+**Cellulaire :** le cellulaire du visiteur est obligatoire lors de la création ou de la
+modification d’une visite active et doit être un mobile compatible WhatsApp, car c’est le
+canal du laissez-passer. Les visites historiques sans numéro restent consultables et une
+visite héritée active peut être complétée lors de la modification. Une visite manuelle
+avec sortie enregistrée ou annulée est figée : ni la guérite ni l’administration ne
+peuvent modifier ses données, pour éviter d’altérer l’historique après le départ de la
+personne. Dans les colis de non-enregistré, le numéro est aussi obligatoire pour envoyer le
+QR au destinataire. Dans les profils, il est facultatif. Les colis historiques sans numéro
+restent réclamables et sont complétés lors de la modification.
+
+### Colis
+
+Réception avec photo, avis au résident avec QR de réclamation, livraison vérifiée et
+confirmation. Sans cahiers ni appels téléphoniques.
+
+Le numéro de suivi se lit avec le lecteur USB (par défaut); si la caméra est utilisée, le
+scanner utilise `BarcodeDetector` quand le navigateur l’offre et, s’il n’y a pas de
+lecture, son propre lecteur Code128. Le lecteur de caméra fait la moyenne d’images stables,
+cherche d’abord dans le cadre du guide puis dans l’image complète, applique une mise au
+point douce, un agrandissement `2×` ou `4×` et un seuillage adaptatif avec bords
+sous-pixel, gère les étiquettes tournées et exige un consensus de lignes avant de livrer
+le numéro de suivi. Quand la capture est encore floue et que la restauration expérimentale
+par IA est activée, un restaurateur 1D dans le navigateur récupère les profils de barres
+alignés, les passe par un réseau entraîné avec des profils Code128 synthétiques et réels,
+et ne livre le texte que lorsqu’il se répète dans deux images différentes.
+
+1. Un colis arrive. Le **garde** commence à **Scanner un code**, première carte de
+   `/guarda/paquetes`, avec la destination **Numéro de suivi du colis**. Passez le **lecteur
+   USB** sur le **code à barres** de l’étiquette (Code128, EAN-13 ou QR), ou saisissez le
+   **numéro de suivi** et appuyez sur **Continuer**; il est facultatif. La carte affiche
+   **Enregistrer le colis** et **Livrer le colis** sans avancer toute seule. Pendant que
+   ces actions sont visibles, **Continuer** est masqué; il revient lors de la modification
+   ou de l’effacement du numéro de suivi, ou si l’envoi signale une erreur. Quand on
+   descend dans **Enregistrer le colis**, la carte répète le numéro de suivi capturé avec
+   un lien **Changer**; sans numéro de suivi, elle rappelle qu’on peut enregistrer sans
+   numéro ou le capturer ci-dessus avec **Capturer le numéro de suivi**. Si le code dépasse
+   40 caractères, la carte avertit et n’enregistre pas de numéro tronqué. Pour enregistrer,
+   ajoutez la **photo** (compressée dans le navigateur), assignez le résident et soumettez
+   le formulaire; le numéro de suivi reste dans le registre. Pour trouver le résident,
+   cherchez par prénom ou nom de famille; pour la destination, **tour et appartement
+   ensemble** : `T4 1005`, `4 1005`, `4-1005` ou `T4.1005`. La tour seule ou l’appartement
+   seul ne retourne aucun résultat.
+2. Le résident voit l’avis dans son application : photo, description, code court et **QR
+   ou code à barres pour le réclamer**, selon le format configuré.
+3. À la guérite, le résident montre le QR ou le code à barres. Le garde choisit la
+   destination **Code de livraison** et **voit la photo**, trouve le colis et appuie sur
+   **Marquer comme livré**. Le lecteur USB lit directement le code à barres; la caméra lit
+   les QR et les codes à barres. À la lecture, la caméra se ferme et le focus passe à
+   **Marquer comme livré** — ou au champ de la pièce d’identité si le destinataire n’est
+   pas enregistré. Si le colis n’apparaît pas, a déjà été livré ou si le code est invalide,
+   le scanner se ferme et l’erreur reste visible; seule une panne réseau ou serveur (5xx)
+   laisse la caméra ouverte pour réessayer.
+4. Le résident **confirme la réception** ou marque « Je ne l’ai pas reçu »; dans ce cas le
+   colis passe en litige pour l’administration. Les litiges ouverts, du jour ou de jours
+   antérieurs, sont listés dans **Litiges ouverts** de `/guarda/paquetes`; le garde et
+   l’administration peuvent comparer la pièce avec la preuve enregistrée et résoudre le
+   litige.
+5. Si le résident ne confirme pas dans les **30 jours**, le colis **se confirme
+   automatiquement**. Son application montre un **rappel en temps réel** avec les jours
+   restants, qui peut être fermé. La règle complète est dans
+   [docs/paquetes-confirmacion-fr.md](docs/paquetes-confirmacion-fr.md). L’administration
+   inspecte les éléments en attente depuis le tableau de bord et l’historique.
+6. Les photos des colis livrés sont **supprimées automatiquement 30 jours après** la
+   livraison; les photos des colis en attente sont conservées jusqu’à la livraison. Les
+   **registres de colis livrés, confirmés ou annulés sont purgés après 12 mois**, comme les
+   visites.
+
+**Méthode de livraison.** Le QR signé d’un colis **d’un résident enregistré** est une
+**livraison sécurisée** : il est enregistré comme `qr` et, dans un litige, dégage le garde
+de responsabilité. Les autres méthodes permettent la livraison mais sont des solutions de
+rechange et ne dégagent pas de la même façon :
+
+| Méthode | Comment elle est enregistrée | Ce qu’elle implique |
+|---|---|---|
+| QR signé d’un résident enregistré | `qr` | Livraison sécurisée; dégage le garde |
+| Code court | Solution de rechange · code | Ne prouve pas que le résident a présenté son QR |
+| Recherche de non-enregistré par code, nom, destination, numéro de suivi, cellulaire ou description, et pièce d’identité | `busqueda` | La pièce (CC, CE ou passeport) est exigée; le QR identifie seulement le colis |
+| QR d’un colis enregistré manuellement | Solution de rechange | Ne dégage pas de la même façon |
+
+La guérite, l’historique et la vue du résident montrent la méthode à côté du statut avec
+les puces **Livraison sécurisée · QR**, **Solution de rechange · code**, **Solution de
+rechange · recherche** et **Aucune méthode enregistrée** (livraisons antérieures à
+l’enregistrement de la méthode). L’export Excel utilise les mêmes termes dans la colonne
+**Méthode**.
+
+Quand la livraison n’est pas le QR d’un résident enregistré, l’application demande une
+confirmation explicite dans le dialogue **Livraison sans QR** : « Je n’accepte pas »
+reçoit le focus initial, annuler avec Échap ou cliquer à l’extérieur n’envoie rien, et seul
+**J’accepte la livraison** enregistre la méthode alternative. Le QR d’un destinataire non
+enregistré ouvre le même dialogue avec un avertissement qu’il s’agit d’une solution de
+rechange et qu’il ne dégage pas. Le QR d’un résident enregistré conserve la confirmation
+simple.
+
+#### Colis pour un destinataire non enregistré
+
+Quand un colis arrive par livreur pour une personne sans compte — le plus souvent un
+nouveau résident —, le garde coche **« Le destinataire n’est PAS enregistré »** :
+
+1. Saisissez le **nom du destinataire** (prénoms et nom de famille séparément), son
+   **cellulaire** (obligatoire, compatible WhatsApp), la **tour et l’appartement** —
+   obligatoires, ils figurent sur l’étiquette — et prenez la **photo**. Aucune pièce
+   d’identité n’est demandée à l’enregistrement : le livreur a apporté le colis.
+2. Le colis est **créé avec un QR de réclamation et un code court**. Envoyez le QR et le
+   texte au destinataire par WhatsApp; l’image porte le code imprimé. Vous pouvez aussi le
+   renvoyer avec **Voir le QR** depuis la liste des colis en attente.
+3. À la réclamation, la personne présente **son QR et sa pièce d’identité**. Le garde
+   scanne le QR ou le code du colis, ou le trouve dans **Livrer le colis** par **code
+   court** (recherche principale), nom du destinataire, tour et appartement, numéro de
+   suivi, cellulaire ou description; chaque résultat montre le code, le nom, la destination
+   et d’autres détails du colis. Puis le garde vérifie le nom par rapport à la pièce,
+   **reçoit la pièce par son code** (PDF417 de la carte jaune ou QR de la carte numérique
+   ou d’étranger comme signature), ou **saisit le numéro** en solution de rechange, et
+   confirme dans **Livraison sans QR**. Ce QR est une solution de rechange : il ne dégage
+   pas le garde.
+4. L’administration reçoit l’**alerte** des « colis sans résident » sur le tableau de bord,
+   enregistre le résident dans « Nouveau compte » et appuie sur **Assigner à un résident**.
+   Le colis obtient un propriétaire et le résident le voit dans son application.
+5. S’il n’est jamais assigné, le colis est livré avec la pièce d’identité et reste dans
+   l’historique.
+6. La photo est supprimée 30 jours après la livraison; le numéro de la pièce et la
+   signature du code scanné restent dans le registre comme preuve.
+
+Le **cellulaire du destinataire** est obligatoire pour enregistrer et modifier le colis
+tant qu’il reste à la guérite; il doit être un mobile compatible WhatsApp (l’API rejette
+les fixes, les numéros sans indicatif et les formats invalides). Les colis historiques
+sans numéro de cellulaire **restent réclamables** et le numéro peut être complété lors de
+la modification.
+
+Si l’application tombe en panne, le garde enregistre chaque colis reçu sur le modèle CSV
+de contingence et l’administration l’importe au retour du service. Voir [Importer des
+colis par CSV pendant une panne](#importer-des-colis-par-csv-pendant-une-panne) et le guide
+complet dans [docs/contingencia-paquetes-csv-fr.md](docs/contingencia-paquetes-csv-fr.md).
+
+### Piscine
+
+Le rôle piscine enregistre les entrées et sorties des **adultes résidents**, des
+**enfants** — toujours avec leur accompagnateur; ils n’entrent ni ne sortent jamais seuls
+— et plusieurs mineurs par adulte, avec prénoms et nom de famille. Les **invités** sont
+liés à un résident hôte et peuvent aussi amener des enfants. La page montre la liste « à la
+piscine » avec recherche, et l’administration supervise tout dans Historique. Règle
+complète dans [docs/piscina-fr.md](docs/piscina-fr.md).
+
+### Assistance
+
+Tout compte authentifié ouvre `/soporte` et envoie un signalement de type **erreur**,
+**suggestion** ou **autre**, avec titre, description et jusqu’à 4 images ou vidéos.
+L’application complète le contexte — immeuble, rôle, utilisateur, écran, navigateur,
+version déployée et date — et crée une issue `[Soporte] <titre>` dans `efsierraa/VIE`. Les
+pièces jointes sont téléversées comme assets du release `feedback-media`.
+
+L’issue et ses pièces jointes sont **publiques** : le formulaire exige une case de
+consentement et la description est publiée avec les mentions `@` neutralisées. Les pièces
+jointes sont enregistrées hors de `app/static`, avec un nom aléatoire, et leur
+téléchargement exige une session d’administration du même immeuble.
+
+Sans `VIE_GITHUB_TOKEN`, le signalement reste **en attente**; si la création de l’issue
+échoue, il passe en **erreur**. Dans les deux cas il est conservé, l’administration le voit
+dans `/admin/soporte` et un nouvel essai est possible. Un échec du release ou d’un asset
+n’empêche pas l’issue : elle est créée quand même avec une note dans le corps. Guide
+complet, permissions du jeton et diagnostics dans [docs/soporte-fr.md](docs/soporte-fr.md).
+
+### Assistant d’assistance
+
+Le bouton flottant inclut **Assistant**, un dialogue qui répond aux questions
+d’utilisation avec la wiki de VIE comme seule source et enlace les pages qui appuient
+chaque réponse. Si la wiki ne couvre pas la question, il renvoie vers `/soporte`. Il répond
+dans la langue active de l’interface et préfère les pages `*-fr.md` lorsque l’interface
+est en français, `*-en.md` en anglais et `*-pt.md` en portugais.
+
+Il comprend un compositeur unique avec microphone (**Dicter la question**, Web Speech API si
+le navigateur le permet; le texte reste modifiable et aucun audio n’est envoyé ni
+enregistré), jusqu’à **3 photos JPEG/PNG/WebP de 2 Mo chacune** (6 Mo au total) avec aperçu
+et retrait, et envoi. Les réponses rendent du Markdown sûr (paragraphes, gras, listes,
+code et liens uniquement vers la wiki), avec un état **Réflexion…** en attendant; sur
+ordinateur le dialogue peut être redimensionné avec une poignée et se souvient de sa
+taille, sur mobile il occupe tout l’écran. Il inclut le lien **Continuer dans
+l’Assistance** qui ouvre `/soporte` avec un brouillon `sessionStorage` de la question, la
+dernière réponse ou l’avis, les références, les photos si elles tiennent et la langue.
+Rien n’est publié automatiquement : le formulaire exige le consentement et le brouillon
+est effacé après un envoi réussi.
+
+Il utilise OpenCode Go (`deepseek-v4.1-flash` par défaut). La superadministration de la
+plateforme configure la clé API depuis `/plataforma → Assistant d’assistance`; elle est
+enregistrée chiffrée avec `VIE_CREDENTIALS_KEY` et n’est jamais affichée. Si aucune clé
+n’est enregistrée, l’application utilise `VIE_AGENTE_API_KEY` en solution de rechange;
+sans aucune des deux, elle répond indisponible et le panneau l’affiche. La même carte
+active ou désactive l’assistant et fixe une limite journalière **globale** de requêtes
+(date UTC; `0` ou vide = sans limite). Le compteur est persistant, et lorsqu’il est épuisé
+l’application répond 429 sans appeler le modèle. Architecture, variables, source wiki et
+évaluation des réponses dans [docs/asistente-soporte.md](docs/asistente-soporte.md). La
+page utilisateur est dans la wiki : [Assistant d’assistance](docs/wiki/asistente-de-soporte-fr.md).
+
+### Invitations et rappels automatiques
+
+Les inscriptions individuelles — tout rôle depuis `/admin/cuentas` et les administrateurs
+depuis `/plataforma` — créent un compte **inactif** avec au moins un contact (courriel ou
+cellulaire compatible WhatsApp) et envoient une invitation pour définir le mot de passe.
+L’invitation dure **72 heures**, ne fonctionne qu’une seule fois et se régénère depuis le
+même compte; tant qu’elle est en attente, un mot de passe ne peut pas être attribué et le
+compte ne peut pas être activé manuellement. Le CSV d’administration conserve sa colonne
+`clave` et crée des comptes actifs.
+
+L’invitation essaie d’abord le **courriel**; s’il manque, est désactivé ou échoue, elle
+essaie **WhatsApp**. Elle n’envoie jamais les deux si le premier a réussi. Le lien manuel
+est toujours affiché une fois avec **Copier le lien**, **Ouvrir WhatsApp** et **Ouvrir le
+courriel**; si l’API n’est pas configurée ou échoue, le compte n’est pas annulé et le lien
+reste disponible.
+
+Un colis `en_porteria` avise immédiatement un résident ayant un compte et lui rappelle
+tant qu’il reste en attente, avec une fenêtre de trois jours entre avis réels. Si les deux
+canaux sont actifs et que les contacts existent, WhatsApp et courriel sont envoyés à chaque
+avis; WhatsApp est le canal principal et un échec ne bloque pas l’autre. Les tiers sans
+compte ne sont pas avisés, et personne ne l’est à la livraison, la confirmation ou un
+litige. Le message inclut le total, le code court, le numéro de suivi et la description;
+jamais la photo.
+
+**Configuration.** Le superadministrateur configure l’URL publique HTTPS, SMTP et Twilio
+dans `/plataforma → Intégrations de messagerie`, enregistre les identifiants chiffrés avec
+`VIE_CREDENTIALS_KEY` et peut tester chaque connexion. Dans `/admin`, chaque administrateur
+d’immeuble active ou désactive **courriel** et **WhatsApp** pour son immeuble : le
+courriel commence actif et WhatsApp inactif. Pour les liens d’invitation, l’URL effective
+suit cette priorité : l’URL enregistrée dans le panneau, `RENDER_EXTERNAL_URL` de Render si
+elle est définie et valide, puis l’origine HTTPS de la requête courante. S’il n’y a pas
+d’URL HTTPS publique, aucun lien automatique n’est envoyé et le lien manuel reste
+disponible.
+
+Chaque message WhatsApp est facturé au compte Twilio et Meta peut facturer par
+conversation ou modèle. En production, l’application envoie toujours des modèles approuvés
+par Meta pour les invitations et les avis de colis; si le modèle manque, elle n’ouvre pas
+de connexion à Twilio et utilise la solution de rechange. Le sandbox permet le texte libre
+uniquement vers les numéros joints au sandbox. Twilio exige aussi le consentement du
+destinataire.
+
+Les tentatives de colis sont consignées dans `notification_logs` avec le statut `enviado`,
+`error` ou `seco`, et une clé unique par colis, canal et date locale de l’immeuble empêche
+les avis répétés le même jour. Le courriel est enregistré en minuscules; pour WhatsApp, le
+profil du pays de l’immeuble s’applique : avec la Colombie (`CO`), les numéros de 10
+chiffres commençant par 3 reçoivent le préfixe `57`, et les fixes ou numéros sans indicatif
+sont ignorés.
+
+Le guide pas à pas — URL publique, SMTP, Twilio, variables des modèles, activation par
+immeuble, identifiants hérités et diagnostics — est dans
+[docs/integraciones.md](docs/integraciones.md). Les coûts Twilio, le sandbox, la
+production et la vérification sont dans
+[docs/whatsapp-twilio.md](docs/whatsapp-twilio.md).
+
+Le plan gratuit de Render bloque les ports SMTP sortants `25`, `465` et `587` : avec lui,
+le courriel ne peut pas se connecter à Gmail ou à un autre serveur et les invitations
+utilisent le lien manuel. Gmail sert de SMTP gratuit avec la vérification en deux étapes,
+un mot de passe d’application et une limite d’environ 500 destinataires par jour.
+Exigences et alternatives dans
+[docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
+
+## Organisations et immeubles
+
+Une installation — un déploiement de VIE sur un serveur — peut servir plusieurs
+organisations, et chaque organisation a un ou plusieurs **immeubles**. L’immeuble est la
+frontière des données.
+
+```mermaid
+flowchart TD
+  P[Superadministration] --> O[Organisation]
+  O --> C1[Immeuble]
+  O --> C2[Immeuble]
+  C1 --> U[Comptes : admin, garde, résident, piscine]
+  C1 --> D[Visites, colis, piscine et historique]
+```
+
+### Glossaire
+
+| Terme | Définition |
+|---|---|
+| **Organisation** | Celui qui exploite VIE. Ce peut être une entreprise de sécurité, une société immobilière ou une administration d’immeuble; elle regroupe un ou plusieurs immeubles. |
+| **Immeuble** | Le site géré dans VIE et sa frontière de données : il regroupe ses tours ou bâtiments et sa guérite. Chaque immeuble a son propre code d’accès. |
+| **Tour / Bloc / Bâtiment** | Le nom visible du champ `tower` à l’intérieur de l’immeuble. Chaque immeuble décide s’il utilise des tours et comment appeler le champ; stocké dans `conjuntos.usa_torre`, `etiqueta_torre` et `etiqueta_apartamento`. Ce n’est pas le site ni une frontière de données. |
+| **Guérite** | L’opération d’accès d’un immeuble : le garde valide les entrées, livre les colis et sert les résidents. Chaque immeuble a sa propre guérite et ses propres comptes. |
+| **Entreprise de sécurité** | Un type d’organisation : celle qui fournit le personnel de sécurité. Ce n’est pas une entité ni un rôle du modèle; les comptes de garde appartiennent à l’immeuble, pas à l’entreprise. |
+| **Installation** | Le déploiement de VIE sur un serveur qui sert une ou plusieurs organisations. Les interrupteurs maîtres « de plateforme » s’appliquent à toute l’installation. |
+| **Plateforme** | La superadministration de l’installation : crée les organisations, les immeubles et les administrateurs, et ne voit pas les données opérationnelles. On y accède avec le code réservé `plataforma`. |
+
+- **Connexion :** code de l’immeuble + nom d’utilisateur. Le même nom d’utilisateur peut
+  exister dans deux immeubles car il est unique **par immeuble**. Le code est saisi une
+  fois et le navigateur s’en souvient.
+- **Isolation :** les visites, colis, piscine, comptes et l’historique sont filtrés par
+  immeuble. Un garde, un admin ou un système d’un autre immeuble reçoit 404 ou 400, jamais
+  les données d’autrui.
+- **Immeuble inactif :** bloque la connexion et les sessions ouvertes de ses utilisateurs;
+  les données restent intactes.
+- **Superadministration :** code réservé `plataforma`. Elle crée les organisations, les
+  immeubles et les administrateurs, et ne voit pas les visites, colis, résidents ni données
+  de piscine.
+- **Plusieurs organisations :** une installation sert plusieurs organisations — une
+  entreprise de sécurité, une société immobilière ou une administration — et le
+  superadministrateur les crée et les renomme depuis `/plataforma`; chacune conserve ses
+  immeubles et ses données.
+- **Pays de l’immeuble :** chaque immeuble enregistre un code ISO 3166-1 alpha-2 dans
+  `pais` (défaut `CO`). Le pays définit le format du cellulaire et de WhatsApp, les types
+  et règles de pièces d’identité, la zone horaire et les textes d’aide. La liste initiale
+  active la Colombie (`CO`), le Mexique (`MX`), les États-Unis (`US`) et le Brésil (`BR`);
+  seule la superadministration de la plateforme change le pays depuis `/plataforma`,
+  l’administration de l’immeuble le voit en lecture seule dans `/admin/cuentas` et
+  `/cuenta`, et les pages opérationnelles n’ont pas de sélecteur. Les données existantes
+  sont préservées et les modifications ultérieures ne valident que les champs modifiés.
+  Détails, décision UI/UX et étapes pour ajouter un pays dans
+  [docs/paises-fr.md](docs/paises-fr.md).
+
+### Configuration de tour et d’étiquettes
+
+L’administration de chaque immeuble configure dans **Administration → Configuration de
+l’immeuble** (`/admin`) si l’immeuble utilise des tours et comment s’appellent les champs
+de tour et d’appartement (par exemple **Bloc** et **Département**). L’étiquette est
+utilisée dans les formulaires, tableaux, filtres, laissez-passer, alertes, messages et
+exportations; elle ne modifie pas les valeurs enregistrées.
+
+Quand l’immeuble n’utilise pas de tours, le champ disparaît des formulaires, filtres et
+validations, et un résident est enregistré avec l’appartement seulement. Les registres
+existants conservent leur tour et les vues continuent de l’afficher lorsqu’elle est
+présente. L’importation CSV conserve sa structure : la colonne `torre` doit exister mais
+peut être vide (sa valeur est ignorée). La tour et l’appartement sont des chaînes et
+acceptent des valeurs alphanumériques comme `B`, `A1`, `PH` ou `101-A`.
+
+Détails, migration et valeurs par défaut dans
+[docs/configuracion-conjunto.md](docs/configuracion-conjunto.md).
+
+### Zone horaire de l’immeuble
+
+Chaque immeuble peut choisir une zone horaire IANA dans **Administration → Configuration de
+l’immeuble** (`/admin`). Sans surcharge, il hérite de la zone du profil du pays
+(`America/Bogota`, `America/Mexico_City` ou `America/New_York`, ainsi que
+`America/Sao_Paulo` pour le Brésil); les options sélectionnées incluent plusieurs zones au
+Mexique, aux États-Unis et au Brésil. La zone effective sert aux dates et heures visibles,
+à « aujourd’hui », aux filtres par jour, aux métriques journalières, aux exportations, aux
+rappels et aux dates du CSV de contingence. Les horodatages enregistrés restent en UTC, et
+expirations, codes QR et jetons ne changent pas. La limite journalière de l’assistant
+d’assistance reste globale en UTC et ne se réinitialise pas selon la zone horaire de
+l’immeuble. Détails dans [docs/paises-fr.md](docs/paises-fr.md).
+
+Le premier superadministrateur se crée depuis la console; tout le reste se fait depuis
+`/plataforma` :
+
+```powershell
+.venv\Scripts\python seed_platform.py --usuario jefe --clave una-clave-segura --nombres "María" --apellidos "Pérez"
+```
+
+Connectez-vous avec le code `plataforma` et ce nom d’utilisateur. Si le superadministrateur
+perd le téléphone et les codes de secours, la récupération se fait aussi depuis la
+console : `seed_platform.py --reset-2fa --usuario jefe`.
+
+### Invitations de comptes
+
+Depuis `/plataforma`, le superadministrateur crée l’organisation, l’immeuble et son
+premier administrateur avec au moins un contact (courriel ou cellulaire compatible
+WhatsApp). Le compte est créé en attente et l’application essaie d’envoyer l’invitation
+automatiquement; elle affiche aussi le lien une fois pour le copier ou l’ouvrir dans
+WhatsApp ou le courriel.
+
+L’administration de l’immeuble crée les autres comptes depuis **Comptes** avec le même
+flux d’invitation : résident, garde, piscine ou admin. La personne invitée ouvre le lien,
+définit son mot de passe (8 à 72 octets), devient active et se connecte par la connexion
+normale avec le code de l’immeuble. Le lien est valable **72 heures** et à usage unique;
+**Renvoyer l’invitation** ou **Nouvelle invitation** en génère un nouveau et invalide le
+précédent. Désactiver le compte révoque le lien en attente. Tant que le compte est en
+attente, « Mot de passe » ne peut pas être utilisé et il ne peut pas être activé.
+
+Le CSV d’administration crée toujours des comptes actifs avec sa colonne `clave`.
+
+Les données existantes migrent automatiquement au démarrage vers « Organisation principale
+/ Immeuble principal », avec le code `principal`. Les noms et le code s’ajustent avec les
+variables `VIE_DEFAULT_*`. Les immeubles antérieurs à #226 restent sur la Colombie (`CO`);
+la migration ajoute `pais` sans revalider leurs visites, colis, comptes ni pièces
+d’identité. Le démarrage exige aussi que les codes d’immeuble soient uniques sans tenir
+compte de la casse : si une ancienne base enregistre `Norte` et `norte`, l’application ne
+démarre pas et l’erreur nomme les codes à corriger.
+
+## Pile technologique
+
+| Couche | Technologie |
+|---|---|
+| **Backend** | Python + FastAPI, SQLAlchemy, SQLite (développement) / Postgres (production) |
+| **Frontend** | Jinja2 + CSS personnalisé, sans frameworks. PWA installable sur Android. Ressources statiques avec hachage de contenu, gzip et un service worker cache-first pour les URL versionnées. Le style suit le Zen de Python : règles dans [AGENTS.md](AGENTS.md) |
+| **QR** | Signé HMAC (itsdangerous), à usage unique validé sur le serveur |
+| **Tests** | pytest |
+
+## Démarrer localement
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+
+# secret local (ne pas réutiliser cette valeur en production)
+$env:VIE_SECRET = "dev-secret-local-cambia-esto"
+
+# créer le superadministrateur de plateforme (le mot de passe est lu dans l’environnement)
+$env:VIE_SEED_CLAVE = "una-clave-segura"
+.venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
+
+# démarrer le serveur (sans les en-têtes proxy d’uvicorn : l’IP client vient du socket)
+.venv\Scripts\python -m uvicorn app.main:app --reload --no-proxy-headers
+```
+
+Ouvrez `http://127.0.0.1:8000`.
+
+> La caméra du scanner ne fonctionne que sur `https://` ou `localhost`. Pour tester depuis
+> un téléphone, suivez [Démonstration mobile](#démonstration-mobile).
+
+### Variables d’environnement
+
+| Variable | Description | Défaut |
+|---|---|---|
+| `VIE_DATABASE_URL` | URL SQLAlchemy; obligatoire en production (Render ou `VIE_ENV=production`) | `sqlite:///./vie.db` seulement en local |
+| `VIE_ENV` | `production` marque l’environnement comme production même sans `RENDER` | vide |
+| `VIE_SECRET` | Secret de signature des QR et des sessions | `dev-secret-change-me` (à changer!) |
+| `VIE_CREDENTIALS_KEY` | Clé de chiffrement des identifiants SMTP/Twilio et de la clé API de l’assistant enregistrés dans le panneau | vide |
+| `VIE_COOKIE_SECURE` | `1` pour des cookies HTTPS seulement (production) | `0` |
+| `VIE_RETENTION_MONTHS` | Mois avant purge des visites et colis terminaux | `12` |
+| `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP pour l’admin et le superadmin; `0` seulement pour les tests | `1` |
+| `VIE_RATE_LIMIT` | `1` active les limites de débit (globale et par route); `0` pour les tests | `1` |
+| `VIE_RATE_LIMIT_GLOBAL` | Rafale maximale par IP; `0` désactive seulement la limite globale | `600` |
+| `VIE_RATE_LIMIT_GLOBAL_VENTANA` | Secondes pour recharger la rafale | `60` |
+| `VIE_RATE_LIMIT_MAX_CLAVES` | Maximum d’IP enregistrées dans chaque carte de compteurs | `10000` |
+| `VIE_MAX_REQUEST_BYTES` | Taille maximale de requête en octets; `0` la désactive | `33554432` (32 MiO) |
+| `VIE_CLIENT_IP_HEADER` | En-tête d’IP proxy : vide (socket), `cf-connecting-ip`, `x-forwarded-for` | vide |
+| `VIE_PROXY_CONFIABLE` | `1` accepte l’en-tête même sans `VIE_TRUSTED_PROXIES` (seulement derrière un bord) | vide |
+| `VIE_PROXY_HOPS` | Sauts de confiance depuis la droite avec `x-forwarded-for` | `1` |
+| `VIE_TRUSTED_PROXIES` | IP/CIDR des proxies dont l’en-tête est accepté | vide |
+| `VIE_DEFAULT_ORG_NAME` | Organisation pour les données migrées | `Organización principal` |
+| `VIE_DEFAULT_CONJUNTO_NAME` | Immeuble pour les données migrées | `Conjunto principal` |
+| `VIE_DEFAULT_CONJUNTO_CODE` | Code de connexion de cet immeuble | `principal` |
+| `VIE_GITHUB_TOKEN` | Jeton pour publier les signalements d’assistance; sans lui ils restent en attente | vide |
+| `VIE_GITHUB_REPO` | Dépôt où les issues d’assistance sont créées | `efsierraa/VIE` |
+| `VIE_FEEDBACK_DIR` | Dossier local des pièces jointes, hors de `app/static` | `data/feedback` |
+| `VIE_AGENTE_API_KEY` | Clé du modèle de l’assistant en solution de rechange lorsqu’aucune n’est enregistrée dans le panneau; sans aucune des deux l’assistant répond indisponible | vide |
+| `VIE_AGENTE_MODELO` | Modèle de l’assistant | `deepseek-v4.1-flash` |
+| `VIE_AGENTE_URL` | URL de base du fournisseur compatible OpenAI | `https://opencode.ai/inference/go/openai/v1` |
+| `VIE_AGENTE_VISION` | `1` seulement si le modèle configuré accepte les images; les photos vont au modèle de vision et sinon restent pour le brouillon d’Assistance | `0` |
+| `VIE_WIKI_DIR` | Dossier local de wiki injectable (tests/exploitation locale) | vide |
+| `VIE_WIKI_REMOTE` | Dépôt Git de la wiki que l’assistant lit | `https://github.com/efsierraa/VIE.wiki.git` |
+| `VIE_WIKI_BRANCH` | Branche de la wiki | `master` |
+| `VIE_WIKI_ALLOW_LOCAL` | Tests/développement seulement : `1` autorise les dépôts `file://`/`http://` et les chemins locaux hors production | `0` |
+| `VIE_WIKI_CACHE_DIR` | Dossier de cache du clone de la wiki | dossier temporaire du système |
+
+La messagerie se configure depuis `/plataforma → Intégrations de messagerie`. Les
+variables `VIE_SMTP_*` et `VIE_WHATSAPP_*` ne sont importées qu’une fois au démarrage si
+la base n’a pas encore d’identifiants; le guide complet est dans
+[docs/integraciones.md](docs/integraciones.md). Sur les plans gratuits de Render, les ports
+SMTP `25`, `465` et `587` sont bloqués.
+
+## Démonstration mobile
+
+Pour tester le scanner sur un téléphone, l’application doit être servie en HTTPS : la
+caméra ne fonctionne que dans un contexte sécurisé. En local, uvicorn utilise un
+certificat auto-signé émis pour l’IP du réseau local (`192.168.x.x`). Le navigateur montre
+un avertissement de connexion non privée (« La connexion n’est pas privée ») parce que le
+certificat a été signé par votre PC et non par une autorité reconnue par le navigateur.
+**C’est normal et ce n’est pas un échec de l’application.**
+
+En production (Render), le certificat est émis par une autorité publique et le navigateur
+le valide sans avertissement. L’avertissement n’existe que dans la démonstration locale.
+
+### Supprimer l’avertissement avec mkcert
+
+[mkcert](https://github.com/FiloSottile/mkcert) crée une autorité locale, l’installe sur le
+PC et émet un certificat pour l’IP. Le téléphone doit faire confiance à cette même
+autorité.
+
+Avec le téléphone et le PC sur le **même réseau Wi-Fi** :
+
+1. Installez mkcert sur le PC (`choco install mkcert` ou le binaire des
+   [versions](https://github.com/FiloSottile/mkcert/releases)) et créez l’autorité locale :
+
+   ```powershell
+   mkcert -install
+   ```
+
+2. Émettez le certificat pour l’IP du PC. Remplacez `192.168.1.50` par celle affichée par
+   `ipconfig` (Adresse IPv4). Les fichiers vont hors du dépôt, dans votre profil :
+
+   ```powershell
+   mkdir $env:USERPROFILE\certs -Force
+   mkcert -key-file $env:USERPROFILE\certs\192.168.1.50-key.pem `
+     -cert-file $env:USERPROFILE\certs\192.168.1.50.pem `
+     192.168.1.50
+   ```
+
+3. Copiez l’autorité sur le téléphone et installez-la comme certificat de confiance.
+   `mkcert -CAROOT` montre le dossier; le fichier est `rootCA.pem`.
+   - **Android** : Paramètres → Sécurité → Chiffrement et identifiants → Installer un
+     certificat → Certificat CA → choisissez `rootCA.pem`. Le chemin varie selon le
+     fabricant.
+   - **iOS** : envoyez `rootCA.pem` par AirDrop ou Courriel, installez-le dans Paramètres
+     → Profil téléchargé, puis activez-le dans Paramètres → Général → Informations →
+     Réglages de confiance des certificats.
+
+4. Redémarrez uvicorn avec ces fichiers, en écoutant sur le réseau :
+
+   ```powershell
+   .venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers `
+     --ssl-keyfile $env:USERPROFILE\certs\192.168.1.50-key.pem `
+     --ssl-certfile $env:USERPROFILE\certs\192.168.1.50.pem
+   ```
+
+5. Ouvrez `https://192.168.1.50:8000` sur le téléphone. L’avertissement disparaît et la
+   caméra fonctionne.
+
+Si le téléphone ne peut pas charger la page, vérifiez qu’il est sur le même réseau (un
+réseau invité ou un VLAN peut l’isoler) et que le pare-feu du PC autorise le port 8000. Le
+certificat est valable pour cette IP : si le routeur change l’IP du PC, émettez-le de
+nouveau.
+
+### Ce qu’il ne faut pas faire
+
+Ne désactivez pas la vérification TLS pour supprimer l’avertissement : ni `verify=False`
+dans le code, ni `curl -k`, ni des éléments comme `--ignore-certificate-errors`, ni
+l’exception permanente de Chrome (« Vous avez choisi de désactiver les avertissements de
+sécurité pour ce site »). Cela affaiblit la connexion et masque un vrai problème;
+l’autorité mkcert est la solution.
+
+`VIE_COOKIE_SECURE=1` reste défini dans la démonstration HTTPS : avec cette variable, les
+cookies de session ne voyagent que sur HTTPS. Ne la mettez pas à `0` pour contourner
+l’avertissement (l’avertissement vient du certificat, pas du cookie) : le certificat mkcert
+permet d’utiliser HTTPS sans avertissement. Dans le flux HTTP de
+[Démarrer localement](#démarrer-localement), la variable est en revanche à `0` : le
+navigateur n’envoie pas les cookies `Secure` sur HTTP et la connexion échoue.
+
+## Déploiement gratuit
+
+Le dépôt inclut [`render.yaml`](render.yaml) : Render lit ce fichier et crée le service
+tout seul. Si vous mettez à jour un service existant, vérifiez que sa **Commande de
+démarrage** dans le tableau de bord inclut `--no-proxy-headers` (ou recréez-le depuis le
+plan directeur); si elle garde l’ancienne commande, ne considérez pas l’IP client comme
+fiable. Détails dans [docs/seguridad-ddos.md](docs/seguridad-ddos.md). La base de données
+tourne sur **Neon** (Postgres gratuit permanent).
+
+### Étape 1 — Base de données sur Neon
+
+1. Créez un compte sur [neon.tech](https://neon.tech) (gratuit, sans carte).
+2. Créez un projet et copiez la **chaîne de connexion** (elle ressemble à
+   `postgresql://usuario:clave@ep-xxx.aws.neon.tech/neondb?sslmode=require`).
+
+### Étape 2 — Créer le service sur Render
+
+1. Allez sur [dashboard.render.com](https://dashboard.render.com) avec votre compte GitHub.
+2. **New + → Blueprint** → sélectionnez le dépôt `efsierraa/VIE`.
+3. Render lit `render.yaml` et demande `VIE_DATABASE_URL` → collez l’URL Neon.
+4. **Apply** → premier build (~2 min). HTTPS est inclus, donc la caméra du garde
+   fonctionne. Render attribue une URL comme `https://vie.onrender.com` et expose
+   `RENDER_EXTERNAL_URL` : l’application l’utilise automatiquement en solution de rechange
+   pour les liens d’invitation même si vous n’enregistrez pas d’URL. Si vous voulez
+   confirmer une URL ou utiliser un domaine personnalisé, enregistrez-la dans
+   `/plataforma → Intégrations de messagerie`; l’URL enregistrée a priorité sur celle de
+   Render. `render.yaml` génère aussi `VIE_CREDENTIALS_KEY` pour chiffrer les identifiants
+   que vous enregistrez depuis le panneau.
+
+Vous pouvez aussi utiliser le bouton :
+[![Déployer sur Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)
+
+> **Courriel SMTP sur le plan gratuit.** Render bloque les ports sortants `25`, `465` et
+> `587` sur les services web gratuits. **Tester la connexion** et les envois SMTP échouent
+> avec `OSError: error de red` même si Gmail est correctement configuré; les invitations
+> restent disponibles comme lien manuel. Pour le courriel automatique, passez le service à
+> un plan Render payant (autorise `465` et `587`) ou intégrez un fournisseur d’API HTTPS,
+> qui n’est pas implémenté aujourd’hui. Exigences Gmail et alternatives dans
+> [docs/integraciones.md](docs/integraciones.md#requisitos-del-proveedor-y-de-red).
+
+### Étape 3 — Créer le superadministrateur
+
+Depuis votre PC, en pointant vers la base de production :
+
+```powershell
+$env:VIE_DATABASE_URL = "postgresql://...neon.tech/neondb?sslmode=require"
+$env:VIE_SEED_CLAVE = "una-clave-segura"
+.venv\Scripts\python seed_platform.py --usuario jefe --nombres "María" --apellidos "Pérez"
+```
+
+Sans `VIE_SEED_CLAVE`, le script demande le mot de passe sur la console. `--clave` existe
+encore pour l’automatisation, mais laisse le mot de passe dans l’historique du shell et la
+liste des processus.
+
+Connectez-vous avec le code `plataforma` et créez l’organisation, l’immeuble et son premier
+administrateur par invitation depuis `/plataforma`. Cet administrateur se connecte ensuite
+avec le code de l’immeuble.
+
+> Le seed migre le schéma (colonnes et index). Arrêtez le service avant de l’exécuter
+> contre une base en usage.
+
+## Importer des utilisateurs par CSV
+
+Administration → « Importer des utilisateurs depuis un CSV ». Un fichier d’exemple prêt à
+copier se trouve dans l’application elle-même : `/static/ejemplo_usuarios.csv`.
+
+### Format
+
+La première ligne doit être exactement l’en-tête, dans cet ordre :
+
+| Colonne | Obligatoire | Règles |
+|---|---|---|
+| `nombres` | Oui | Prénoms |
+| `apellidos` | Oui | Nom de famille |
+| `usuario` | Oui | snake_case : lettres minuscules et chiffres, mots séparés par un seul trait de soulignement (`laura_restrepo`); 3 à 50; ne doit pas se répéter dans l’immeuble |
+| `clave` | Oui | Minimum 8 caractères. La personne peut le changer plus tard dans « Mon mot de passe » |
+| `rol` | Oui | `residente`, `guarda`, `piscina` ou `admin` |
+| `torre` | Résidents seulement | Valeur de tour alphanumérique comme `B`, `A1` ou `PH` (vide pour garde, piscine et admin). Si l’immeuble désactive les tours, la colonne doit exister mais sa valeur est ignorée |
+| `apartamento` | Résidents seulement | Valeur d’appartement alphanumérique comme `502`, `A1` ou `101-A` (vide pour garde, piscine et admin) |
+| `celular` | Non | WhatsApp pour les avis de colis : 7 à 15 chiffres; le profil du pays décide du préfixe et des règles (Colombie : les numéros de 10 chiffres commençant par 3 reçoivent `57`; Mexique : les numéros nationaux de 10 chiffres reçoivent `52`; États-Unis : les numéros nationaux de 10 chiffres reçoivent `1`) |
+| `email` | Non | Courriel pour les avis de colis. Seulement si `celular` vient avant. Enregistré en minuscules |
+
+Exemple avec 8 colonnes, sans courriel :
+
+```csv
+nombres,apellidos,usuario,clave,rol,torre,apartamento
+Camila,Rojas,camilar,clave123,residente,3,301
+Pedro,Gómez,pgomez,clave456,guarda,,
+Laura,Restrepo,lrestrepo,clave789,residente,5,1204
+Sofía,Marín,smarin,clave321,piscina,,
+```
+
+Avec courriel, le fichier ajoute `celular` et `email` après `apartamento` :
+
+```csv
+nombres,apellidos,usuario,clave,rol,torre,apartamento,celular,email
+Camila,Rojas,camilar,clave123,residente,3,301,300 123 4567,persona@correo.com
+Pedro,Gómez,pgomez,clave456,guarda,,,,
+```
+
+### Règles et conseils
+
+- Les espaces autour des valeurs sont tolérés, mais il est plus propre de ne pas en mettre.
+- Le nom d’utilisateur est en **snake_case** : lettres minuscules et chiffres, mots
+  séparés par un seul trait de soulignement. Les majuscules deviennent minuscules; les
+  traits d’union, points, espaces ou traits de soulignement consécutifs sont rejetés avec
+  le numéro de ligne.
+- Encodage UTF-8. Depuis Excel : « Enregistrer sous → **CSV UTF-8 (délimité par des
+  virgules)** ». N’utilisez pas « CSV (délimité par des points-virgules) » — l’importateur
+  attend des virgules (il accepte aussi le CSV Windows classique, encodage cp1252).
+- Les lignes vides sont ignorées. `celular` et `email` sont facultatifs; si vous utilisez
+  `email`, la colonne `celular` doit venir avant. N’ajoutez pas d’autres colonnes et ne
+  changez pas l’ordre.
+- Un courriel invalide rejette seulement cette ligne; le reste du fichier s’importe
+  normalement.
+- Le CSV crée des comptes actifs avec le mot de passe indiqué. Pour de nouveaux comptes
+  un par un, utilisez **Créer le compte** dans `/admin/cuentas` : ils restent en attente
+  jusqu’à accepter leur invitation.
+- Un résident exige un appartement; si l’immeuble utilise des tours, aussi une tour. Garde,
+  piscine et admin laissent les deux vides. Si l’immeuble a désactivé les tours, la colonne
+  `torre` doit exister mais peut être vide (sa valeur est ignorée).
+- Si une ligne échoue (nom d’utilisateur en double, rôle invalide, mot de passe court,
+  courriel invalide…), le reste s’importe quand même et les erreurs sont listées à la fin
+  avec leur numéro de ligne.
+
+### Réveil du service gratuit
+
+Render suspend le service gratuit après 15 minutes sans trafic et le réactive à la visite
+suivante; le premier démarrage prend environ une minute. Au démarrage, l’application ouvre
+le port HTTP sans attendre les migrations : la préparation de la base tourne en arrière-plan,
+`/health`, `/i18n` et `/static` répondent immédiatement, et les autres routes attendent que
+le schéma soit prêt (ou répondent 503 avec `Retry-After` si l’attente dépasse 75 secondes).
+La connexion Postgres a un délai de 10 secondes, chaque tentative de démarrage est coupée
+à 60 secondes et les erreurs de connexion sont réessayées toutes les 5 secondes jusqu’à 12
+tentatives, pour qu’un Neon suspendu ne laisse pas le démarrage bloqué sans ouvrir le port.
+Si les tentatives sont épuisées, les routes répondent 503 immédiatement et le journal
+enregistre l’échec de démarrage de la base.
+
+Si le service répond `503` avec `x-render-routing: hibernate-wake-error`, Render n’a pas
+pu réveiller l’instance (par exemple après avoir épuisé les 750 heures gratuites du mois ou
+à cause d’une défaillance du fournisseur). Vérifiez les journaux et l’état du service dans
+Render; ce comportement de l’application n’évite pas la suspension du plan gratuit.
+
+## Importer des colis par CSV pendant une panne
+
+Si l’application est indisponible, la guérite enregistre les réceptions sur le modèle CSV
+[`docs/plantilla-paquetes-contingencia.csv`](docs/plantilla-paquetes-contingencia.csv)
+(téléchargeable dans `/admin/paquetes/csv` avec **Télécharger le modèle CSV**). Au retour
+du service, l’administration va dans `/admin/paquetes/csv`, téléverse le fichier, examine
+l’aperçu ligne par ligne et confirme l’importation. Le guide complet pour la guérite et
+l’administration est dans
+[`docs/contingencia-paquetes-csv-fr.md`](docs/contingencia-paquetes-csv-fr.md).
+
+- **Format :** CSV UTF-8 séparé par des virgules, au plus 1 Mo et 1000 lignes de données.
+  L’en-tête est
+  `fecha_hora,destinatario,usuario,nombres,apellidos,torre,apartamento,descripcion,guia,recibido_por,estado,celular,marca_unica`.
+  La date et l’heure s’écrivent dans la zone horaire effective de l’immeuble
+  (`AAAA-MM-JJ HH:MM`). Si l’immeuble n’utilise pas de tours, `torre` peut être vide ou
+  omise; les étiquettes configurées de tour et d’appartement et les valeurs alphanumériques
+  comme `A1`, `PH` ou `101-A` sont acceptées.
+- **Résidents et tiers :** un résident est identifié par `usuario` ou par une correspondance
+  exacte de prénoms, nom de famille et emplacement; si elle manque ou est ambiguë, la ligne
+  est rejetée. Les tiers sont créés avec `tercero=True` et les données disponibles.
+- **Statut :** seules les réceptions sont importées (`estado` vide ou `en_porteria`). Les
+  lignes avec `entregado`, `devuelto` ou `cancelado` sont rejetées avec un motif clair : la
+  livraison ou l’annulation se termine à la guérite par le flux normal. Les colis importés
+  restent `en_porteria`, apparaissent dans l’historique et sont livrés comme tout autre
+  colis.
+- **Idempotence :** téléverser le même fichier de nouveau ne duplique pas les colis. Chaque
+  ligne est reconnue par `marca_unica` ou par un hachage déterministe de son contenu, et un
+  numéro de suivi d’un colis encore à la guérite empêche aussi la duplication; un numéro de
+  suivi d’un colis livré, annulé ou historique peut être réutilisé.
+- **Aucun avis :** les colis importés d’une contingence ne déclenchent pas d’avis immédiat
+  ni de rappels automatiques au résident.
+- **Audit :** chaque importation confirmée est consignée dans le journal des modifications
+  avec l’utilisateur, la date, combien de lignes ont été créées, dupliquées ou rejetées, et
+  la référence du fichier; le contenu des lignes n’est pas conservé.
+- **Permissions :** seul le rôle `admin` de l’immeuble peut prévisualiser et importer, et les
+  données restent isolées par `conjunto_id`.
+
+## Sécurité
+
+- Mots de passe avec bcrypt (minimum 8), sessions signées avec expiration, autorisation par
+  immeuble, rôle et propriétaire.
+- 2FA TOTP obligatoire pour l’administration et la plateforme
+  ([guide](docs/2fa-admin-fr.md)); codes QR signés par HMAC (sel distinct) et à usage
+  unique.
+- Limite globale par IP (seau à jetons configurable, `429` avec `Retry-After`), limites
+  par route pour connexion, 2FA, invitations, scans, changements de mot de passe et
+  intégrations, et taille maximale de requête (`413`) avec mémoire bornée. L’IP client est
+  résolue avec une politique de proxy sur Render (`CF-Connecting-IP` et uvicorn sans
+  en-têtes proxy); voir [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
+- En-têtes de sécurité (CSP, HSTS…), photos validées sans EXIF.
+- Invitations à usage unique avec jeton haché et expiration de 72 heures.
+- Journaux JSON, `/health`, rétention de 12 mois pour visites et colis, 30 jours pour les
+  photos de colis et 12 mois pour les photos chiffrées des pièces d’identité, CI avec
+  pytest + pip-audit et sauvegardes vérifiées.
+
+**Analyse statique.** CodeQL analyse `main` avec
+[Code Scanning](https://github.com/efsierraa/VIE/security/code-scanning). Après chaque
+fusion, les alertes ouvertes sont examinées : elles sont corrigées ou écartées avec la
+justification technique consignée dans l’alerte. Les commentaires `codeql[...]` dans le code
+ne silencent pas l’analyse.
+
+Audit complet et correspondance SOC 2 / loi 1581 dans
+[auditoria_seguridad.md](auditoria_seguridad.md). Comment signaler une vulnérabilité :
+[SECURITY.md](SECURITY.md).
+
+## Tests et CI
+
+```powershell
+.venv\Scripts\python -m pytest
+```
+
+Chaque push et chaque PR exécute la suite `pytest` complète contre SQLite et PostgreSQL
+dans [`.github/workflows/ci.yml`](.github/workflows/ci.yml), plus `pip-audit`. Les contrôles
+requis sont `tests` et `pip-audit` : une mise à jour de dépendance qui casse PostgreSQL ou
+introduit une vulnérabilité connue ne fusionne pas. Les actions sont épinglées par SHA et
+Dependabot active l’auto-fusion sur ses PR; la fusion attend l’approbation humaine et ces
+contrôles.
+
+Le workflow qui active cet auto-merge,
+[`.github/workflows/dependabot-auto-merge.yml`](.github/workflows/dependabot-auto-merge.yml),
+utilise `pull_request_target` car il a besoin du jeton d’écriture du dépôt de base et
+n’exécute pas le code de la PR. Depuis le 2 décembre 2026, GitHub bloque cet événement par
+défaut sur les dépôts publics; le dépôt l’autorise seulement pour ce fichier avec une
+politique Actions (`Permitir pull_request_target en dependabot-auto-merge`) qui ne vit pas
+dans Git. S’il manque, chaque exécution se termine en `startup_failure`, avec 0 job et sans
+journaux. Pour le recréer et voir pourquoi `pull_request` et `workflow_run` ont été écartés,
+voir [`docs/dependabot-auto-merge.md`](docs/dependabot-auto-merge.md).
+
+[OpenCodeReview](https://open-codereview.ai/) examine aussi le diff d’une PR et publie ses
+constats en commentaires (`.github/workflows/ocr-review.yml`). La révision s’invoque par un
+commentaire explicite : ouvrir ou mettre à jour une PR ne la déclenche pas toute seule,
+car chaque exécution consomme du budget de modèle. Seul un mainteneur du dépôt avec la
+permission `admin`, `maintain` ou `write` —ou un agent ou un orchestrateur autorisé par lui
+qui commente avec son compte— l’invoque en écrivant `/open-code-review` ou
+`@open-code-review` sur la PR. Le mainteneur préautorise ses agents à le faire après chaque
+ouverture, mise à jour ou push de PR, sans intervenir à chaque tour; le flux est automatique
+pour ses agents.
+
+| Type | Nom | Valeur |
+|---|---|---|
+| Secret | `OCR_LLM_URL` | Point de terminaison du modèle (par exemple, `https://api.openai.com/v1/chat/completions`) |
+| Secret | `OCR_LLM_AUTH_TOKEN` | Jeton du fournisseur |
+| Variable | `OCR_LLM_MODEL` | Nom du modèle |
+| Variable | `OCR_LLM_USE_ANTHROPIC` | `true` pour Claude; `false` ou vide pour compatible OpenAI |
+
+Sans ces identifiants, le job OCR est omis avec un avertissement et la CI reste verte.
+OpenCodeReview révise le diff avec un modèle; il n’exécute pas l’application et ne remplace
+pas les tests. Détails sur le déclenchement, la vérification des permissions et la raison
+du contrôle des coûts dans
+[`docs/revision-opencode-review.md`](docs/revision-opencode-review.md).
+
+Si vous utilisez **OpenCode Go**, le point de terminaison est
+`https://opencode.ai/inference/go/openai/v1/chat/completions`, le modèle est
+`deepseek-v4.1-flash` et `OCR_LLM_USE_ANTHROPIC=false`. Créez une **clé de compte de
+service** dans OpenCode Console pour la CI. Le workflow envoie déjà l’en-tête
+`x-opencode-session` qu’exige Go.
+
+## Contribuer
+
+Toute personne peut ouvrir une issue ou une PR; aucune autorisation préalable n’est
+nécessaire. Les personnes sans permission d’écriture travaillent depuis un fork.
+
+Le projet suit ces règles :
+
+- **Issue et PR :** chaque changement part d’une issue. La PR la lie avec `Closes #N` et
+  suit le [modèle](.github/PULL_REQUEST_TEMPLATE.md). Ne poussez jamais directement sur
+  `main`.
+- **Documentation dans la même PR :** `README.md`, `docs/`, `.env.example` et `/acerca`
+  sont mis à jour quand le changement les affecte. S’ils ne s’appliquent pas, la PR le dit
+  avec le motif.
+- **Qualité :** avant de demander une révision, la CI doit passer et OpenCodeReview ne doit
+  avoir aucun constat en attente (l’agent autorisé du mainteneur l’invoque avec
+  `/open-code-review` sur la PR). Après chaque fusion, les alertes de
+  [Code Scanning](#sécurité) sont examinées et corrigées ou écartées avec justification.
+- **Frontend :** Jinja2 et JavaScript vanilla, sans bundler ni framework, avec le Zen de
+  Python comme guide de style.
+- **Fusion :** seul le mainteneur (`@efsierraa`) approuve ou fusionne les PR.
+
+Les règles complètes — documentation, piles de PR, révision avec trois workers et frontend
+— sont dans [AGENTS.md](AGENTS.md). Les problèmes de sécurité ne vont pas dans une issue
+publique : utilisez [SECURITY.md](SECURITY.md).
+
+## Licence
+
+[MIT](LICENSE) — utilisez-la, adaptez-la et améliorez-la. Faite avec le cœur, pour ceux
+qui gardent la porte.

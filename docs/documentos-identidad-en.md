@@ -1,6 +1,6 @@
 # Identity documents in VIE
 
-[Español](documentos-identidad.md) | English | [Português](documentos-identidad-pt.md)
+[Español](documentos-identidad.md) | English | [Português](documentos-identidad-pt.md) | [Français](documentos-identidad-fr.md)
 
 Fields that request identification — manual entry and visit editing in `/guarda`, new visit in `/residente`, editing in `/admin/historial`, and claiming an unregistered package in `/guarda/paquetes` — accept the building country's document types. In Colombia, ID cards offer **receive the document by its code** as the recommended method; in Mexico, the United States, and Brazil, the initial types are manual with a supporting photo.
 

@@ -237,11 +237,13 @@ def procesar_fotos(
 
 
 def idioma_de_pagina(pagina: "Pagina") -> str:
-    """Las páginas `*-en.md` son inglés, `*-pt.md` portugués y el resto español."""
+    """Las páginas `*-en.md` son inglés, `*-pt.md` portugués, `*-fr.md` francés y el resto español."""
     if pagina.slug.endswith("-en"):
         return "en"
     if pagina.slug.endswith("-pt"):
         return "pt"
+    if pagina.slug.endswith("-fr"):
+        return "fr"
     return "es"
 
 
@@ -266,7 +268,7 @@ def paginas_para_idioma(paginas: list["Pagina"], idioma: str | None = None) -> l
     return list(paginas)
 
 
-# Palabras vacías habituales en español, inglés y portugués: no ayudan a recuperar páginas.
+# Palabras vacías habituales en español, inglés, portugués y francés: no ayudan a recuperar páginas.
 _PALABRAS_VACIAS = {
     "a", "al", "algo", "algun", "alguna", "algunas", "alguno", "algunos",
     "ante", "antes", "asi", "aun", "aunque", "bien", "cada", "casi", "como",
@@ -304,6 +306,15 @@ _PALABRAS_VACIAS = {
     "seu", "seus", "sua", "suas", "tambem", "te", "tem", "tendo", "tenho",
     "ter", "teu", "teus", "tua", "tuas", "um", "uma", "umas", "uns", "voce",
     "voces", "vos",
+    # Francés (fr-CA), sin tildes ni acentos tras `_normalizar`. Se conserva la
+    # lista completa del idioma aunque el set deduplique coincidencias.
+    "au", "aux", "avec", "ce", "cela", "ces", "cet", "cette", "comme", "comment",
+    "dans", "de", "des", "du", "elle", "elles", "en", "est", "et", "eux", "il",
+    "ils", "je", "la", "le", "les", "leur", "leurs", "lui", "ma", "mais", "me",
+    "mes", "moi", "mon", "ne", "nos", "notre", "nous", "on", "ou", "par", "pas",
+    "peut", "peuvent", "pour", "pourquoi", "qu", "que", "quel", "quelle",
+    "quelles", "quels", "qui", "sa", "sans", "se", "ses", "son", "sont", "sur",
+    "ta", "te", "tes", "toi", "ton", "tu", "un", "une", "vos", "votre", "vous",
 }
 
 
@@ -1269,9 +1280,7 @@ def obtener_config(
 def normalizar_limite(valor, *, idioma: str | None = None) -> int:
     """Convierte el límite a entero entre 0 y MAX_LIMITE_DIARIO (0 = ilimitado)."""
     idioma_actual = _idioma(idioma)
-    maximo = f"{MAX_LIMITE_DIARIO:,}"
-    if idioma_actual in {"es", "pt"}:
-        maximo = maximo.replace(",", ".")
+    maximo = i18n.formatear_entero(MAX_LIMITE_DIARIO, idioma_actual)
     mensaje = i18n.traducir(
         idioma_actual, "asistente.config_limite_invalido", maximo=maximo
     )

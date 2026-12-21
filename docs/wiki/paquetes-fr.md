@@ -1,0 +1,110 @@
+**Langue / Language:** [Español](paquetes) | [English](paquetes-en) | [Português](paquetes-pt) | Français
+
+# Colis
+
+Module de réception, avis, livraison et confirmation des colis. Le garde enregistre le colis avec une photo, le résident reçoit un code de réclamation et confirme la livraison, et l’administration supervise l’historique et les litiges.
+
+## Flux
+
+```mermaid
+flowchart TD
+  A[Un colis arrive] --> B[Le garde scanne le numéro de suivi ou enregistre sans suivi]
+  B --> C[Photo + résident enregistré]
+  B --> D[Destinataire NON enregistré : nom, cellulaire, tour et appt, photo]
+  C --> E[Colis en_porteria avec code de réclamation et code court]
+  D --> E
+  E --> F[Le résident avec compte reçoit un avis]
+  F --> G[Le garde livre : QR, code ou recherche avec pièce d’identité]
+  G --> H[Colis livré]
+  H --> I{Le résident confirme ou conteste}
+  I -->|Confirme ou 30 jours passent| J[confirmado]
+  I -->|Je ne l’ai pas reçu| K[disputa]
+  K -->|Résolu par la guérite et l’administration| J
+```
+
+## Statuts
+
+| Statut | Signification | Règles |
+|---|---|---|
+| `en_porteria` | Le colis est à la guérite et pas encore livré. | Il peut être modifié, assigné ou annulé. L’annulation d’un enregistrement erroné s’applique seulement depuis `en_porteria` et supprime immédiatement la photo. |
+| `entregado` | Le garde a marqué la livraison. | Le résident doit confirmer ou marquer « Je ne l’ai pas reçu ». S’il ne fait ni l’un ni l’autre dans les 30 jours, le colis se confirme automatiquement. La photo est supprimée 30 jours après la livraison. |
+| `disputa` | Le résident a marqué « Je ne l’ai pas reçu ». | Arrête l’horloge d’autoconfirmation. L’administration et le personnel de guérite examinent la preuve et résolvent le litige; à la résolution, le colis revient à `confirmado`. |
+| `confirmado` | Le résident a confirmé la réception ou l’application a confirmé automatiquement. | Statut final; purgé après 12 mois. |
+| `cancelado` | Enregistrement erroné annulé à la guérite. | Purgé après 12 mois. |
+
+## Réception à la guérite
+
+Dans `/guarda/paquetes`, la carte **Scanner un code** permet de lire le **Numéro de suivi du colis** avec le lecteur USB ou la caméra, ou de saisir le numéro de suivi. Le numéro de suivi est facultatif; si le code dépasse 40 caractères, la carte avertit et n’enregistre pas de numéro tronqué. Après la lecture du numéro de suivi, **Enregistrer le colis** et **Livrer le colis** apparaissent; **Continuer** est masqué tant que ces actions sont visibles.
+
+1. **Enregistrer le colis :** ajoutez la photo (compressée dans le navigateur), assignez le résident et soumettez le formulaire. La recherche de résident se fait par nom ou par **tour et appartement ensemble** (`T4 1005`, `4 1005`, `4-1005`, `T4.1005`); la tour seule ou l’appartement seul ne retourne aucun résultat. Vous pouvez aussi enregistrer le colis sans numéro de suivi.
+2. **Destinataire non enregistré :** cochez « Le destinataire n’est PAS enregistré » et complétez prénoms et nom de famille, cellulaire obligatoire (compatible WhatsApp), tour et appartement obligatoires, et photo. Aucune pièce d’identité n’est demandée à l’enregistrement, car le livreur apporte le colis. Le colis est créé avec un code de réclamation (QR ou code à barres selon le format de l’immeuble) et un code court.
+3. **Cellulaire :** obligatoire pour enregistrer et modifier un colis tant qu’il reste à la guérite; il doit être un cellulaire compatible WhatsApp. Les colis historiques sans numéro de cellulaire restent réclamables et peuvent être complétés lors de la modification.
+
+## Réception pendant une panne (CSV)
+
+Si l’application n’est pas disponible, la guérite enregistre chaque colis reçu sur un modèle CSV. L’administration l’importe au retour du service :
+
+1. **Avant la panne :** téléchargez le modèle dans `/admin/paquetes/csv` (**Télécharger le modèle CSV**) ou utilisez [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Imprimez-le ou partagez-le avec la guérite.
+2. **Pendant la panne :** une ligne par colis reçu, UTF-8 séparé par des virgules, avec date et heure de réception à la zone horaire effective de l’immeuble (`AAAA-MM-JJ HH:MM`), destinataire (`residente` ou `tercero`), nom d’utilisateur ou prénoms et nom de famille, tour (lorsque l’immeuble l’utilise) et appartement, description, numéro de suivi facultatif, `recibido_por` et `marca_unica` facultatif.
+3. **Au retour du service :** l’administration téléverse le CSV dans `/admin/paquetes/csv`, examine l’aperçu ligne par ligne et confirme. Seules les lignes valides sont créées; chaque erreur est signalée avec sa ligne et son motif.
+
+Règles d’importation :
+
+- Les résidents sont identifiés par `usuario` ou par une correspondance exacte de prénoms, nom de famille et emplacement; si la correspondance manque ou est ambiguë, la ligne est une erreur. Les tiers sont créés avec `tercero=True` et les données disponibles.
+- Les colis importés restent `en_porteria`, apparaissent dans l’historique et se livrent par le flux normal.
+- Téléverser le même fichier de nouveau ne duplique pas les colis : la ligne est reconnue par `marca_unica` ou par un hachage de son contenu, et un numéro de suivi d’un colis encore à la guérite est aussi reconnu comme doublon; un numéro de suivi d’un colis livré, annulé ou historique peut être réutilisé.
+- Le CSV importe seulement des réceptions (`estado` vide ou `en_porteria`). Les lignes avec `entregado`, `devuelto` ou `cancelado` sont rejetées : la livraison ou l’annulation se termine à la guérite par le flux normal.
+- La date et l’heure de réception ne peuvent pas être dans le futur; une marge de 5 minutes est permise pour les différences d’horloge.
+- Les colis importés **n’envoient pas d’avis ni de rappels automatiques** au résident.
+- Le fichier permet jusqu’à 1 Mo et 1000 lignes; un fichier plus grand ou vide est rejeté en entier. L’importation est consignée dans le journal des modifications avec l’utilisateur, les compteurs et la référence du fichier.
+
+Guide complet dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-fr.md).
+
+## Avis et rappels
+
+- Quand un colis devient `en_porteria` pour un **résident ayant un compte**, l’application envoie un avis immédiat et des rappels tant qu’il reste en attente, avec une fenêtre de trois jours entre avis réels.
+- Si l’immeuble a le courriel et WhatsApp actifs et que le résident a les deux contacts, les deux canaux sont essayés; WhatsApp est principal et un échec ne bloque pas l’autre.
+- L’avis inclut le nombre total de colis, les codes courts, les numéros de suivi et les descriptions; jamais la photo.
+- Les tiers sans compte ne sont pas avisés, et personne ne l’est lors de la livraison, la confirmation ou un litige.
+- Les tentatives sont consignées dans `notification_logs` avec statut `enviado`, `error` ou `seco` et une clé unique par colis, canal et date locale de l’immeuble (sa zone horaire effective) pour éviter des avis répétés le même jour.
+
+## Livraison
+
+À la guérite, le résident montre son QR ou son code à barres, ou le garde recherche le colis.
+
+- Dans **Code de livraison**, le lecteur USB lit les codes à barres et la caméra lit les codes QR et les codes à barres. **Voir la photo** montre la photo du colis avant la livraison.
+- **Rechercher un colis :** par code court (recherche principale), nom du destinataire, tour et appartement, numéro de suivi, cellulaire ou description. Chaque résultat montre le code, le nom, la destination et d’autres détails.
+- **Marquer comme livré :** enregistre la livraison et la méthode. Si le colis n’apparaît pas, a déjà été livré ou si le code est invalide, le scanner se ferme et l’erreur reste visible; seul un 5xx laisse la caméra ouverte pour réessayer.
+- **Livrer un colis depuis le numéro de suivi :** trouve le colis et laisse le focus sur **Marquer comme livré** ou sur la pièce d’identité si le destinataire n’est pas enregistré. Si le numéro de suivi n’existe pas ou si le colis a déjà été livré, l’erreur s’affiche dans la même carte et propose **Enregistrer ce colis** avec le numéro de suivi chargé.
+
+### Méthodes de livraison et responsabilité
+
+| Méthode | Quand | Effet en cas de litige |
+|---|---|---|
+| `qr` | Le QR signé d’un colis d’un **résident enregistré** a été scanné. | **Livraison sécurisée** : dégage le garde de responsabilité et laisse un registre permanent dans le contrôle des modifications. |
+| `codigo` | Le code court a été saisi ou le colis a été trouvé par numéro de suivi. | Solution de rechange : ne prouve pas que le résident a présenté son QR; ne dégage pas. |
+| `busqueda` | Destinataire non enregistré trouvé par code, nom, destination, numéro de suivi, cellulaire ou description, ou avec son QR ou code à barres de réclamation. | Solution de rechange : exige la pièce d’identité du destinataire; ne dégage pas. |
+| `NULL` | Livraisons antérieures à l’enregistrement de la méthode. | Aucune méthode enregistrée; aucun dégagement documenté. |
+
+- Le QR signé d’un résident enregistré **conserve la confirmation simple**. Toute autre voie ouvre le dialogue **Livraison sans QR** (ou **Livraison avec QR non enregistré**) : **Je n’accepte pas** reçoit le focus initial, Échap ou cliquer à l’extérieur annule sans soumettre, et seul **J’accepte la livraison** enregistre la méthode alternative.
+- Un jeton altéré ou un jeton d’un autre colis répond 400 et ne livre pas. Un colis livré ou annulé est rejeté par son statut. Le QR porte un horodatage d’émission signé avec une marge de 5 minutes; il n’expire pas avec l’âge tant que le colis reste à la guérite.
+- Le QR d’un destinataire non enregistré est accepté, mais la livraison est enregistrée comme `busqueda` et exige une pièce d’identité.
+- Le code à barres de réclamation est une solution de rechange valable, mais il ne porte pas la signature du résident et ne dégage pas le garde.
+
+## Destinataire non enregistré et litiges
+
+À la réclamation d’un colis de non-enregistré, la personne présente son QR et sa pièce d’identité. Le garde vérifie le nom par rapport à la pièce, reçoit le colis par code (PDF417 de la carte jaune ou QR de la carte numérique ou d’étranger comme signature), ou saisit le numéro comme solution de rechange; sans code lisible, la photo justificative est obligatoire. La livraison est enregistrée comme `busqueda` et ne dégage pas.
+
+- **Assignation :** l’administration reçoit l’alerte des colis sans résident sur le tableau de bord, enregistre le résident dans **Nouveau compte** et appuie sur **Assigner à un résident**. Le colis obtient un propriétaire et le résident le voit dans son application. Un colis peut aussi être assigné après la livraison.
+- **Litiges ouverts :** les litiges de n’importe quelle date apparaissent dans `/guarda/paquetes`. Le garde et l’administration peuvent **vérifier de nouveau** la pièce par rapport à la preuve enregistrée; chaque tentative est consignée dans `package_document_checks` avec qui, quand, le format et si elle correspondait.
+- La photo justificative de la pièce n’a pas de vérification automatique de code : un garde ou une personne de l’administration l’examine. Le résident voit l’issue du litige sans le numéro de pièce ni la signature.
+
+## Confirmation et conservation
+
+- Dans `/residente`, **Mes colis** permet de confirmer la réception ou de marquer **Je ne l’ai pas reçu**. Tant qu’il y a des colis livrés en attente de confirmation, un rappel montre les jours restants; ✕ le ferme seulement pour le chargement courant.
+- L’administration voit **livrés sans confirmation** sur le tableau de bord et dans `/admin/historial?tipo=paquetes&estado=entregado`, avec « N jours sans confirmation (automatique à 30) », et exporte ce filtre vers Excel.
+- Les photos des colis livrés sont supprimées 30 jours après la livraison; les photos des colis en attente sont conservées jusqu’à la livraison. Les registres `entregado`, `confirmado` ou `cancelado` sont purgés après 12 mois.
+
+Les formulaires, recherches, laissez-passer et exportations utilisent les étiquettes configurées de tour et d’appartement. Si l’immeuble n’utilise pas de tours, les formulaires de colis cachent le champ tour et la destination est capturée avec l’appartement seulement; les colis historiques conservent et montrent leur tour lorsqu’elle est présente. Voir [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+
+Détails techniques : [`docs/paquetes-confirmacion-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/paquetes-confirmacion-fr.md), [`docs/entrega-qr-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/entrega-qr-fr.md) et [`docs/documentos-identidad-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad-fr.md).

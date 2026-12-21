@@ -1320,6 +1320,61 @@ def test_recuperacion_prompt_y_fallback_en_portugues():
     ] == ["piscina-en"]
 
 
+def test_recuperacion_prompt_y_fallback_en_frances():
+    paginas = [
+        asistente.Pagina(
+            slug="piscina",
+            titulo="Piscina",
+            contenido="Un niño no puede entrar solo a la piscina; debe ir con un adulto.",
+            url="https://github.com/efsierraa/VIE/wiki/piscina",
+        ),
+        asistente.Pagina(
+            slug="piscina-fr",
+            titulo="Piscine",
+            contenido="Un enfant ne peut pas entrer seul à la piscine; il doit être accompagné d’un adulte.",
+            url="https://github.com/efsierraa/VIE/wiki/piscina-fr",
+        ),
+    ]
+    assert asistente.idioma_de_pagina(paginas[1]) == "fr"
+    francesas = asistente.paginas_para_idioma(paginas, "fr")
+    assert [pagina.slug for pagina in francesas] == ["piscina-fr"]
+
+    resultados = asistente.recuperar(
+        "Un enfant peut-il entrer seul à la piscine?", francesas
+    )
+    assert resultados and resultados[0][0].slug == "piscina-fr"
+    mensajes = asistente.construir_mensajes(
+        "Un enfant peut-il entrer seul à la piscine?", resultados, idioma="fr"
+    )
+    sistema = mensajes[0]["content"]
+    assert "Réponds en français" in sistema
+    assert "données privées" in sistema
+    assert "non fiable" in sistema
+    contenido = json.loads(mensajes[1]["content"])
+    assert contenido["idioma"] == "fr"
+    assert "piscina-fr" in {pagina["slug"] for pagina in contenido["paginas"]}
+
+    sin_refs = asistente.validar_respuesta_modelo(
+        {"texto": "Inventé", "slugs": ["no-existe"]}, {}, idioma="fr"
+    )
+    assert sin_refs["sin_cobertura"] is True
+    assert sin_refs["texto"] == asistente.texto_sin_cobertura("fr")
+    assert "/soporte" in sin_refs["texto"]
+
+    # Sin páginas en francés, cae explícitamente al español antes que a otro idioma.
+    assert [
+        pagina.slug for pagina in asistente.paginas_para_idioma([paginas[0]], "fr")
+    ] == ["piscina"]
+
+
+def test_normalizar_limite_en_frances_usa_espacio_como_separador():
+    with pytest.raises(asistente.AsistenteInvalido) as excinfo:
+        asistente.normalizar_limite("1.5", idioma="fr")
+    assert "1\u00a0000\u00a0000" in str(excinfo.value)
+    assert "1,000,000" not in str(excinfo.value)
+    assert asistente.normalizar_limite("10", idioma="fr") == 10
+
+
 def test_normalizar_limite_en_portugues_usa_punto_de_miles():
     with pytest.raises(asistente.AsistenteInvalido) as excinfo:
         asistente.normalizar_limite("1.5", idioma="pt")
@@ -1406,12 +1461,15 @@ def test_wiki_paquetes_pt_usa_pagina_propia(client):
     assert web_router._slug_wiki_paquetes("es") == "paquetes"
     assert web_router._slug_wiki_paquetes("en") == "paquetes-en"
     assert web_router._slug_wiki_paquetes("pt") == "paquetes-pt"
-    assert web_router._slug_wiki_paquetes("fr") == "paquetes"
+    assert web_router._slug_wiki_paquetes("fr") == "paquetes-fr"
     client.cookies.set("vie_idioma", "pt")
     try:
         login(client, "admin1")
         page = client.get("/admin/paquetes/csv").text
         assert f'{asistente.WIKI_URL_BASE}/paquetes-pt' in page
+        client.cookies.set("vie_idioma", "fr")
+        page_fr = client.get("/admin/paquetes/csv").text
+        assert f'{asistente.WIKI_URL_BASE}/paquetes-fr' in page_fr
     finally:
         client.cookies.clear()
 
@@ -1443,7 +1501,7 @@ def test_respuesta_referencia_y_errores_en_ingles(client, monkeypatch):
 
         r = client.post(
             "/api/asistente/pregunta",
-            json={"pregunta": "What is the capital of France?"},
+            json={"pregunta": "What is the capital of Mars?"},
         )
         assert r.status_code == 200, r.text
         assert r.json()["respuesta"]["sin_cobertura"] is True
@@ -2038,6 +2096,52 @@ console.log(JSON.stringify({guardado, leido, borrador, limpio, cuotaResultado, s
     assert datos["cuotaResultado"] == "sin_fotos"
     assert datos["sinFotos"]["fotos"] == []
     assert datos["sinFotos"]["fotos_omitidas"] is True
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_handoff_frances_normaliza_codigo_y_usa_catalogo_fr():
+    catalogo = json.loads((ROOT / "app" / "i18n" / "fr.json").read_text(encoding="utf-8"))
+    script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+const window = {};
+const ctx = vm.createContext({window, console});
+vm.runInContext(fs.readFileSync(input.modulo, 'utf8'), ctx);
+const api = window.VieHandoff;
+const payload = api.construirPayload({
+  idioma: "fr-CA",
+  pregunta: "Comment livrer un colis?",
+  respuesta: "Réponse de test.",
+  referencias: [],
+  fotos: []
+});
+const t = (clave, params) => {
+  const texto = input.catalogo[clave] || clave;
+  return texto.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (m, n) =>
+    params && Object.prototype.hasOwnProperty.call(params, n) ? String(params[n]) : m);
+};
+const borrador = api.describir(payload, t);
+console.log(JSON.stringify({payload, borrador}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        input=json.dumps(
+            {
+                "modulo": str(ROOT / "app" / "static" / "js" / "asistente_handoff.js"),
+                "catalogo": catalogo,
+            }
+        ),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        cwd=str(ROOT),
+    )
+    assert r.returncode == 0, r.stderr or r.stdout
+    datos = json.loads(r.stdout)
+    assert datos["payload"]["idioma"] == "fr"
+    assert datos["borrador"]["titulo"].startswith("Assistant : Comment livrer un colis?")
+    assert "Langue : Français (Canada)" in datos["borrador"]["descripcion"]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")

@@ -1,4 +1,4 @@
-**Idioma / Language:** [Español](visitas) | English | [Português](visitas-pt)
+**Idioma / Language:** [Español](visitas) | English | [Português](visitas-pt) | [Français](visitas-fr)
 
 # QR visits
 

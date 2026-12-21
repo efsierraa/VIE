@@ -1,6 +1,6 @@
 # Configuração de câmera
 
-[Español](configuracion-camara.md) | [English](configuracion-camara-en.md) | Português
+[Español](configuracion-camara.md) | [English](configuracion-camara-en.md) | Português | [Français](configuracion-camara-fr.md)
 
 Os três visores de portaria usam a câmera do dispositivo e compartilham a preferência
 de qual câmera usar e se a restauração experimental com IA é usada. Ambas as preferências

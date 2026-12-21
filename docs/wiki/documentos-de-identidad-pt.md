@@ -1,4 +1,4 @@
-**Idioma / Language:** [Español](documentos-de-identidad) | [English](documentos-de-identidad-en) | Português
+**Idioma / Language:** [Español](documentos-de-identidad) | [English](documentos-de-identidad-en) | Português | [Français](documentos-de-identidad-fr)
 
 # Documentos de identidade
 

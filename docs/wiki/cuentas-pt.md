@@ -1,4 +1,4 @@
-**Idioma / Language:** [Español](cuentas) | [English](cuentas-en) | Português
+**Idioma / Language:** [Español](cuentas) | [English](cuentas-en) | Português | [Français](cuentas-fr)
 
 # Contas e convites
 

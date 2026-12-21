@@ -1,6 +1,6 @@
 # Documentos de identidade no VIE
 
-[Español](documentos-identidad.md) | [English](documentos-identidad-en.md) | Português
+[Español](documentos-identidad.md) | [English](documentos-identidad-en.md) | Português | [Français](documentos-identidad-fr.md)
 
 Os campos que pedem identificação —entrada manual e edição de visitas em `/guarda`, nova
 visita em `/residente`, edição em `/admin/historial` e retirada de um pacote de não

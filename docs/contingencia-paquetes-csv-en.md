@@ -1,4 +1,4 @@
-**Idioma / Language:** [Español](contingencia-paquetes-csv.md) | English | [Português](contingencia-paquetes-csv-pt.md)
+**Idioma / Language:** [Español](contingencia-paquetes-csv.md) | English | [Português](contingencia-paquetes-csv-pt.md) | [Français](contingencia-paquetes-csv-fr.md)
 
 # Receiving packages by CSV during an outage
 

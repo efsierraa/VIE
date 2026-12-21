@@ -1,4 +1,4 @@
-**Idioma / Language:** [Español](empresa-de-seguridad) | English | [Português](empresa-de-seguridad-pt)
+**Idioma / Language:** [Español](empresa-de-seguridad) | English | [Português](empresa-de-seguridad-pt) | [Français](empresa-de-seguridad-fr)
 
 # Security company and platform
 

@@ -1,6 +1,6 @@
 # Piscina: entradas e saídas com acompanhante
 
-[Español](piscina.md) | [English](piscina-en.md) | Português
+[Español](piscina.md) | [English](piscina-en.md) | Português | [Français](piscina-fr.md)
 
 Papel `piscina` (guarda de piscina). Registra quem está dentro da área. Uma
 regra sustenta o fluxo: **um adulto residente entra sozinho; as crianças nunca

@@ -20,6 +20,7 @@
     const idioma = String(valor || "es").toLowerCase();
     if (idioma.startsWith("pt")) return "pt";
     if (idioma.startsWith("en")) return "en";
+    if (idioma.startsWith("fr")) return "fr";
     return "es";
   }
 
@@ -29,6 +30,7 @@
     if (typeof traducido === "string" && traducido && traducido !== clave) return traducido;
     if (idioma === "pt") return "Português (Brasil)";
     if (idioma === "en") return "English";
+    if (idioma === "fr") return "Français (Canada)";
     return "Español (Latinoamérica)";
   }
 

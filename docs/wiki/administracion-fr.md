@@ -1,0 +1,79 @@
+**Langue / Language:** [Español](administracion) | [English](administracion-en) | [Português](administracion-pt) | Français
+
+# Administration
+
+Le compte d’administration appartient à un immeuble et se connecte par `/login` avec le code de l’immeuble et son nom d’utilisateur. L’authentification à deux facteurs TOTP est obligatoire : sans code à 6 chiffres, impossible d’entrer dans `/admin`.
+
+## Premier accès et 2FA
+
+1. Saisissez votre nom d’utilisateur et votre mot de passe.
+2. À votre première visite, l’application affiche **Activer votre deuxième facteur** avec un code QR et un secret manuel.
+3. Ajoutez le compte dans Google Authenticator, Authy, 1Password, Bitwarden ou une autre application TOTP et saisissez le code à 6 chiffres.
+4. Enregistrez les 8 codes de secours; ils ne sont affichés qu’une seule fois et chacun ne fonctionne qu’une fois.
+
+Pour l’usage quotidien, saisissez le code courant (ou un code de secours). Il y a 5 tentatives toutes les 5 minutes; à la sixième, l’application répond `429`. L’administration et la plateforme ne peuvent pas désactiver la 2FA; les gardes et les résidents l’utilisent à leur choix. Le guide complet et la récupération sont dans [`docs/2fa-admin-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-fr.md).
+
+## Accueil
+
+`/admin` montre les métriques du jour, les alertes **colis sans résident** et **livrés sans confirmation**, et les interrupteurs de canaux de l’immeuble :
+
+- **Avis et invitations par courriel :** actifs par défaut lorsque l’interrupteur maître de la plateforme et SMTP sont configurés.
+- **Rappels WhatsApp (Twilio) :** inactifs par défaut.
+- **Configuration de l’immeuble :** définit si l’immeuble utilise des tours, comment s’appellent les champs de tour et d’appartement et la zone horaire de l’immeuble; voir les sections suivantes.
+
+Les interrupteurs sont désactivés si la configuration manque ou si l’interrupteur maître global de la plateforme est éteint. Chaque changement est consigné dans le journal des modifications.
+
+## Configuration de tour et d’étiquettes
+
+Dans `/admin` → **Configuration de l’immeuble**, l’administration décide si l’immeuble utilise des tours et comment s’appellent les champs de tour et d’appartement (par exemple **Bloc** et **Département**; jusqu’à 40 caractères, lettres et espaces seulement). Le changement s’applique aux formulaires, tableaux, filtres, laissez-passer, alertes, messages et exportations, et est consigné dans le journal des modifications. Il ne modifie pas les valeurs enregistrées dans les registres historiques. Les champs « Étiquette pour tour » et « Étiquette pour appartement » s’empilent à pleine largeur sur mobile (jusqu’à 560 px) et partagent deux colonnes alignées à partir de 561 px, avec des contrôles de 44 px jusqu’à 700 px et un focus visible.
+
+Si l’immeuble n’utilise pas de tours, le champ disparaît des formulaires, filtres et validations; un résident est enregistré avec l’appartement seulement. Les registres existants conservent leur tour et les vues continuent de l’afficher lorsqu’elle est présente. L’importation CSV conserve les colonnes `torre` et `apartamento` : avec les tours désactivées, `torre` doit exister mais peut être vide. Le guide complet est dans [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+
+## Zone horaire de l’immeuble
+
+Dans `/admin` → **Configuration de l’immeuble**, l’administration de l’immeuble choisit la zone horaire IANA d’exploitation. L’option **Selon le pays** (valeur vide) hérite de la zone du profil du pays : `America/Bogota` en Colombie, `America/Mexico_City` au Mexique et `America/New_York` aux États-Unis. Elle peut aussi choisir une autre zone sélectionnée de son pays (par exemple `America/Cancun` au Mexique ou `America/Los_Angeles` aux États-Unis). Chaque option montre l’étiquette localisée et l’identifiant IANA visible; si le registre conserve une zone historique hors de la liste, elle apparaît comme option personnalisée sélectionnée. Sous le sélecteur s’affichent la zone effective et son origine (« selon le pays » ou « personnalisée »), mises à jour quand l’option change.
+
+La zone effective sert aux dates et heures affichées, à « aujourd’hui » sur les écrans, aux limites de jour dans l’historique et les métriques, aux exportations, aux rappels de colis et à la validation, à l’aperçu et au formatage des dates du CSV de contingence. Les horodatages enregistrés restent en UTC : changer la zone ne modifie pas les instants existants, les expirations, les codes QR ni les jetons. La limite journalière de l’assistant d’assistance (#212) reste globale en UTC et ne se réinitialise pas selon la zone horaire de l’immeuble.
+
+Le changement est enregistré avec le même bouton **Enregistrer la configuration** et consigné dans le journal des modifications. Seul le rôle `admin` de l’immeuble peut le modifier; la superadministration de la plateforme, les gardes, les résidents et le personnel de piscine ne le peuvent pas. Une zone hors du catalogue du pays est rejetée avec `400`. Détails techniques, catalogue et migration dans [`docs/paises-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-fr.md).
+
+## Comptes
+
+Dans `/admin/cuentas` vous créez et gérez les comptes de votre immeuble : `admin`, `guarda`, `residente` et `piscina`.
+
+- **Nouveau compte :** créé inactif avec au moins un contact (courriel ou cellulaire compatible WhatsApp). L’application essaie d’envoyer l’invitation par courriel et, si elle ne peut pas, par WhatsApp; elle affiche toujours le lien manuel avec **Copier le lien**, **Ouvrir WhatsApp** et **Ouvrir le courriel**.
+- **Invitation :** dure 72 heures, ne fonctionne qu’une seule fois et est invalidée lorsqu’on la renvoie ou qu’on en génère une nouvelle. Tant qu’elle est en attente, vous ne pouvez pas attribuer de mot de passe ni activer manuellement. La personne invitée définit son mot de passe (8 à 72 octets) à `/invitacion/<token>` puis se connecte avec le code de l’immeuble.
+- **Renvoyer l’invitation / Nouvelle invitation :** génère un nouveau lien et invalide le précédent. Désactiver le compte révoque le lien en attente.
+- **Importer des utilisateurs depuis un CSV :** crée des comptes actifs avec la colonne `clave`; vérifiez le format dans le [README](https://github.com/efsierraa/VIE/blob/main/README.fr.md#importation-dutilisateurs-par-csv).
+- **Activer, désactiver, attribuer un mot de passe et réinitialiser la 2FA :** depuis la même liste de comptes. La réinitialisation de la 2FA exige un motif et est consignée.
+
+Détails dans [Comptes](cuentas-fr).
+
+## Colis reçus pendant une panne (CSV)
+
+Si l’application a été indisponible, la guérite enregistre les colis sur un modèle CSV et l’administration les importe au retour du service :
+
+1. Dans `/admin/paquetes/csv`, téléchargez le modèle (**Télécharger le modèle CSV**) ou utilisez [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Le lien est aussi sur la carte **Colis reçus pendant une panne (CSV)** de `/admin`.
+2. Au retour du service, téléversez le CSV, appuyez sur **Vérifier le CSV** et examinez l’aperçu : lignes à créer, doublons et lignes rejetées avec leur motif ligne par ligne. Rien n’est créé tant que vous n’appuyez pas sur **Confirmer l’importation**.
+3. Les colis importés restent `en_porteria`, apparaissent dans l’historique et se livrent par le flux normal. Ils n’envoient pas d’avis ni de rappels automatiques.
+4. L’importation est consignée dans le **Journal des modifications** avec votre utilisateur, la date, les compteurs créés/doublons/rejetés, et le nom et le hachage du fichier; le contenu des lignes n’est pas conservé.
+
+Limites : 1 Mo, 1000 lignes, UTF-8 séparé par des virgules. Téléverser le même fichier de nouveau ne duplique pas les colis (marque unique, hachage de ligne ou numéro de suivi d’un colis encore à la guérite; un numéro de suivi d’un colis livré ou historique peut être réutilisé). Les lignes avec statut `entregado`, `devuelto` ou `cancelado` sont rejetées : la livraison ou l’annulation se termine à la guérite par le flux normal. Guide complet dans [`docs/contingencia-paquetes-csv-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv-fr.md).
+
+## Historique et supervision
+
+- Dans `/admin/historial` vous pouvez filtrer **Entrées**, **Colis** et **Piscine** par type, date, statut, texte ou tour (lorsque l’immeuble utilise des tours) et exporter les lignes filtrées vers Excel avec **Exporter en Excel**. Les exportations conservent la tour historique de chaque registre lorsqu’elle est présente.
+- **Réémettre des laissez-passer :** pour les visites en statut `pendiente` ou `dentro` et les colis en `en_porteria`, la carte permet de réémettre le code (QR ou code à barres selon le format de l’immeuble), de l’envoyer par WhatsApp et de le télécharger.
+- **Assigner des colis :** vous pouvez assigner un colis à un résident même après la livraison. Les colis de destinataires non enregistrés apparaissent comme alertes jusqu’à leur assignation.
+- **Contrôle des modifications :** montre ce qui a changé, qui l’a changé et quand, y compris les modifications de la guérite, les changements de format des codes, les réinitialisations de 2FA et les résolutions de litiges.
+- **Modifier une entrée manuelle et un colis de non-enregistré :** depuis l’historique, vous pouvez corriger les données avec les mêmes vérifications d’identité; une visite déjà sortie ou annulée ne peut pas être modifiée.
+- **Vérifications de pièces dans les litiges :** l’administration et le personnel de guérite peuvent réanalyser la pièce par rapport à la preuve enregistrée; chaque tentative est consignée dans l’historique en ajout seul.
+- **Piscine :** l’administration voit les lignes de piscine avec personne, type, lien, destination, entrée, sortie et durée, et les exporte vers Excel.
+
+Les statuts et règles de chaque module sont dans [Visites](visitas-fr), [Colis](paquetes-fr) et [Piscine](piscina-fr).
+
+## Assistance et profil
+
+- Dans `/admin/soporte` vous voyez les signalements de votre immeuble et pouvez réessayer ceux qui sont restés `pendiente` ou `error`.
+- Le bouton flottant inclut **Assistant**, qui répond aux questions d’utilisation à partir de la wiki de VIE et renvoie vers `/soporte` lorsque la question n’est pas couverte. La clé du fournisseur se configure seulement dans `/plataforma`, est conservée chiffrée et n’est jamais affichée. Voir [Assistant d’assistance](asistente-de-soporte-fr).
+- Dans `/cuenta` (**Mon profil**) vous mettez à jour vos données et contacts, changez votre mot de passe, gérez votre 2FA et, comme administration seulement, choisissez le format des codes générés dans l’immeuble : **code à barres** (défaut) ou **QR**. Le choix est enregistré sur l’immeuble et s’applique à tous les laissez-passer de visite et réclamations de l’immeuble, y compris ceux créés, réémis, partagés ou téléchargés par les résidents, les gardes et l’administration; les autres rôles voient le format actuel sans contrôle. Voir [Visites](visitas-fr) et [Colis](paquetes-fr).

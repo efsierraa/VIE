@@ -1,4 +1,4 @@
-**Idioma / Language:** Español | [English](asistente-de-soporte-en) | [Português](asistente-de-soporte-pt)
+**Idioma / Language:** Español | [English](asistente-de-soporte-en) | [Português](asistente-de-soporte-pt) | [Français](asistente-de-soporte-fr)
 
 # Asistente de soporte
 

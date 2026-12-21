@@ -135,10 +135,15 @@ templates = Jinja2Templates(
 )
 templates.env.filters["html_catalogo"] = i18n.html_catalogo
 
-# La wiki publica Paquetes en español, inglés y portugués. El enlace usa el
-# slug del idioma activo; la wiki es la fuente de verdad y no se consulta el
-# checkout local para decidir si la página existe.
-WIKI_PAGINA_PAQUETES = {"es": "paquetes", "en": "paquetes-en", "pt": "paquetes-pt"}
+# La wiki publica Paquetes en español, inglés, portugués y francés de Canadá.
+# El enlace usa el slug del idioma activo; la wiki es la fuente de verdad y no
+# se consulta el checkout local para decidir si la página existe.
+WIKI_PAGINA_PAQUETES = {
+    "es": "paquetes",
+    "en": "paquetes-en",
+    "pt": "paquetes-pt",
+    "fr": "paquetes-fr",
+}
 
 
 def _slug_wiki_paquetes(idioma: str) -> str:

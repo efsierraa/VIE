@@ -1,6 +1,6 @@
 # Countries and local rules
 
-[Español](paises.md) | English | [Português](paises-pt.md)
+[Español](paises.md) | English | [Português](paises-pt.md) | [Français](paises-fr.md)
 
 VIE stores the country on the **building** (`Conjunto.pais`) as a two-letter ISO 3166-1
 alpha-2 code. The country is not stored on the organization, account, visit, or package:
