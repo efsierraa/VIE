@@ -75,10 +75,11 @@ de commits, pull requests e issues del MVP.
 
 La interfaz está disponible en español neutral de Latinoamérica (LATAM), inglés de Estados
 Unidos, portugués de Brasil y francés de Canadá. La cabecera muestra un selector con
-banderas (la de Colombia para español, no la de España, la de Estados Unidos para inglés, la
-de Brasil para portugués y la de Canadá para francés) y las siglas ES, EN, PT y FR que
-cambian el idioma sin salir de la pantalla actual y funcionan sin JavaScript; la preferencia
-se guarda en la cookie `vie_idioma` durante un año y el español queda como idioma por
+banderas (una bandera híbrida de Colombia y México para español, no la de España, la de
+Estados Unidos para inglés, la de Brasil para portugués y la de Canadá para francés) y las
+siglas ES, EN, PT y FR que cambian el idioma sin salir de la pantalla actual y funcionan sin
+JavaScript; la preferencia se guarda en la cookie `vie_idioma` durante un año y el español
+queda como idioma por
 defecto. La app declara el idioma activo en `<html lang="...">` (`es`, `en-US`, `pt-BR` o
 `fr-CA`), traduce plantillas, mensajes de JavaScript, errores visibles de la API y
 etiquetas de exportación, y lee los textos de `app/i18n/es.json`, `app/i18n/en.json`,
