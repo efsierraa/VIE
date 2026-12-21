@@ -230,7 +230,8 @@ function configurarAsistente(dialogo) {
         maximumFractionDigits: 1,
       }).format(mb);
     } catch {
-      return mb.toFixed(1).replace(".", ",");
+      const separador = locale.startsWith("en") ? "." : ",";
+      return mb.toFixed(1).replace(".", separador);
     }
   }
 
@@ -454,6 +455,8 @@ function configurarAsistente(dialogo) {
         };
       }
       textoBaseVoz = campo.value.trim();
+      // El locale de voz coincide hoy con LOCALES; si cambia la variante
+      // regional de la interfaz, ajustar este mapeo junto con i18n_base.js.
       reconocimiento.lang = typeof window.localeDeIdioma === "function"
         ? window.localeDeIdioma()
         : "es-CO";

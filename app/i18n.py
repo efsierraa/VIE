@@ -170,8 +170,8 @@ def idioma_de_scope(scope: dict) -> str:
 def formatear_entero(valor: int | str | None, idioma: str | None = None) -> str:
     """Entero con separador de miles según el idioma activo o indicado.
 
-    Acepta un entero o una cadena numérica; `None` o un valor no convertible se
-    formatean como 0 para no romper plantillas.
+    Acepta un entero o una cadena numérica; `None`, vacío o un valor no
+    convertible devuelven cadena vacía para no mostrar un 0 engañoso.
     """
     if valor is None or (isinstance(valor, str) and not valor.strip()):
         return ""
@@ -180,7 +180,9 @@ def formatear_entero(valor: int | str | None, idioma: str | None = None) -> str:
     except (TypeError, ValueError):
         return ""
     codigo = normalizar_idioma(idioma) if idioma is not None else idioma_contexto()
-    return f"{numero:,}".replace(",", SEPARADORES_MILES[codigo])
+    signo = "-" if numero < 0 else ""
+    agrupado = f"{abs(numero):,}".split(",")
+    return signo + SEPARADORES_MILES[codigo].join(agrupado)
 
 
 def idioma_contexto() -> str:
