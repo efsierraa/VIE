@@ -18,7 +18,7 @@
       1100
     ],
     "alto_viewport": 900,
-    "dpr": 1
+    "device_pixel_ratio": 1
   },
   "antes": {
     "cuenta_admin": {
@@ -211,10 +211,13 @@
   "responsivo": {
     "vistas_medidas": 36,
     "desborde_pagina": false,
-    "botones_accion_alto_390_610": 44,
-    "botones_accion_alto_1100": {
-      "min": 33.2,
-      "max": 40.2
+    "botones_accion_alto": {
+      "390": 44,
+      "610": 44,
+      "1100": {
+        "min": 33.2,
+        "max": 40.2
+      }
     }
   },
   "cambio_a_barras_ui": {
@@ -222,8 +225,8 @@
     "aviso": "Formato del conjunto guardado: código de barras.",
     "radios": [
       {
-        "value": "barras",
-        "checked": true
+        "valor": "barras",
+        "marcado": true
       }
     ],
     "imagen": {
@@ -233,6 +236,6 @@
       "ancho_render_390": 309,
       "alto_render_390": 143.5
     },
-    "restaurado": true
+    "formato_restaurado": "qr"
   }
 }

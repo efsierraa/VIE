@@ -401,7 +401,14 @@ def _agregar_formato_codigo_conjunto() -> None:
     confirmaron juntos. Un bloqueo o fallo de conexión no se oculta: se relanza
     como error de arranque.
     """
-    if "formato_codigo" in {c["name"] for c in inspect(engine).get_columns("conjuntos")}:
+    try:
+        existentes = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
+    except SQLAlchemyError as error:
+        _vie_log.exception("formato_codigo_conjunto_inspeccion_fallo original=%s", error)
+        raise RuntimeError(
+            "No se pudo inspeccionar conjuntos para agregar formato_codigo"
+        ) from error
+    if "formato_codigo" in existentes:
         return
     try:
         with engine.begin() as conn:
@@ -416,6 +423,8 @@ def _agregar_formato_codigo_conjunto() -> None:
             if "users" in tablas:
                 columnas_users = {c["name"] for c in inspect(conn).get_columns("users")}
                 if {"conjunto_id", "role", "formato_codigo"} <= columnas_users:
+                    # `orden` solo puede ser una de estas cadenas literales;
+                    # no se interpola entrada externa en el SQL.
                     if "active" in columnas_users:
                         activo = (
                             "u.active"

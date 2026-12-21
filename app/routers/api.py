@@ -74,6 +74,7 @@ from app.models import (
     HORAS_VISITA_MANUAL,
     MENSAJES_ERROR_USUARIO,
     MINUTOS_GRACIA_EDICION,
+    ROLE_ADMIN,
     ROLE_SUPERADMIN,
     ROLES,
     VALID_HOURS,
@@ -125,6 +126,9 @@ CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
 
 def _codigo_unico(db: Session, modelo) -> str:
+    # La sesión usa autoflush=False: hacer flush antes de consultar asegura ver
+    # también los códigos ya asignados en esta misma transacción.
+    db.flush()
     while True:
         code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
         usado = db.query(modelo).filter(modelo.short_code == code).first() is not None
@@ -1417,7 +1421,7 @@ def actualizar_perfil(
     if "formato_codigo" in data.model_fields_set:
         # Se valida antes de tocar celular o correo: un rechazo no debe dejar
         # cambios a medias en la sesión.
-        if user.role != "admin":
+        if user.role != ROLE_ADMIN:
             raise HTTPException(403, "error.api.formato_solo_admin")
         formato_solicitado = str(data.formato_codigo or "").strip().lower() or FORMATO_DEFECTO
         if not formato_codigo_valido(formato_solicitado):
@@ -2134,6 +2138,11 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
                     reintentos,
                 )
                 if reintentos > 3:
+                    log.warning(
+                        "codigos_backfill_abortado modelo=%s total=%s",
+                        modelo.__name__,
+                        total,
+                    )
                     raise
                 continue
             except Exception:
