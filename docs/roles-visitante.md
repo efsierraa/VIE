@@ -1,6 +1,6 @@
 # Roles del visitante
 
-[Español](roles-visitante.md) | [English](roles-visitante-en.md)
+[Español](roles-visitante.md) | [English](roles-visitante-en.md) | [Português](roles-visitante-pt.md)
 
 ## Qué resuelve
 

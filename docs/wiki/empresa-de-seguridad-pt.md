@@ -1,0 +1,59 @@
+**Idioma / Language:** [Español](empresa-de-seguridad) | [English](empresa-de-seguridad-en) | Português
+
+# Empresa de segurança e plataforma
+
+Uma instalação do VIE pode atender a várias organizações. A **organização** é quem opera o aplicativo: uma empresa de segurança, uma imobiliária ou a administração de um condomínio. Cada organização tem um ou vários **condomínios**, e cada condomínio é a fronteira de dados.
+
+```mermaid
+flowchart TD
+  P[Superadministração da plataforma] --> O[Organização]
+  O --> C1[Condomínio A]
+  O --> C2[Condomínio B]
+  C1 --> U1[Contas: admin, guarda, morador, piscina]
+  C1 --> D1[Visitas, encomendas, piscina e histórico]
+  C2 --> U2[Contas próprias]
+  C2 --> D2[Dados próprios]
+```
+
+«Empresa de segurança» não é um papel do aplicativo nem uma entidade no modelo: é um tipo de organização. As contas de guarda pertencem ao condomínio, não à empresa.
+
+## O que a empresa de segurança faz
+
+- Opera a portaria dos condomínios que tem sob sua responsabilidade e cria suas organizações e condomínios pela plataforma.
+- Cria o primeiro administrador de cada condomínio por convite e decide a configuração de mensagens da plataforma.
+- A administração e o conselho de cada condomínio supervisionam seus próprios dados; a empresa não vê nem modifica dados operacionais pela plataforma.
+
+## Plataforma
+
+A **superadministração da plataforma** entra por `/login` com o código reservado `plataforma` e seu usuário. O 2FA também é obrigatório. Em `/plataforma`:
+
+- Cria e renomeia organizações, cria condomínios e cria o primeiro administrador de cada condomínio com pelo menos um contato (e-mail ou celular móvel com WhatsApp). A conta nasce pendente e o aplicativo tenta enviar o convite automaticamente; também mostra o link manual uma única vez.
+- Escolhe o país do condomínio ao criá-lo ou editá-lo. A lista inicial habilita Colômbia (`CO`), México (`MX`) e Estados Unidos (`US`); mudar o país não altera visitas, encomendas, contas, documentos nem histórico já guardados. Detalhes em [`docs/paises.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises.md).
+- Configura **Integrações de mensagens**: URL pública HTTPS, e-mail SMTP e WhatsApp/Twilio. As credenciais são guardadas cifradas com `VIE_CREDENTIALS_KEY` e nunca são devolvidas completas; é possível testar cada conexão.
+- Ativa os interruptores mestres de e-mail e WhatsApp para toda a plataforma.
+- Configura o **Assistente de suporte**: liga ou desliga para toda a plataforma, guarda ou exclui a chave de API do provedor (é guardada cifrada com `VIE_CREDENTIALS_KEY` e nunca é mostrada; se faltar uma chave guardada, usa `VIE_AGENTE_API_KEY`) e fixa seu limite diário global de solicitações (`0` ou vazio = sem limite). O painel mostra se há chave configurada e quantas solicitações vão no dia UTC. Ver [Assistente de suporte](asistente-de-soporte-pt).
+- Não vê visitas, encomendas, moradores nem piscina dos condomínios.
+
+O primeiro superadministrador é criado por console com `seed_platform.py`. Se perder o telefone e os códigos de backup, a recuperação também é por console (`seed_platform.py --reset-2fa`). Os passos de implantação estão no [README](https://github.com/efsierraa/VIE#readme).
+
+## Isolamento e login
+
+- **Login:** código do condomínio + usuário. O nome de usuário é único por condomínio; o mesmo usuário pode existir em dois condomínios. O navegador lembra o código depois de digitá-lo uma vez.
+- **Isolamento:** visitas, encomendas, piscina, contas e histórico são filtrados por condomínio. Um usuário de outro condomínio recebe 404 ou 400, nunca dados alheios.
+- **Condomínio inativo:** bloqueia o login e as sessões abertas de seus usuários; os dados ficam intactos.
+- **Dados herdados:** ao iniciar, são migrados para «Organização principal / Condomínio principal» com código `principal`. Os códigos de condomínio são únicos sem distinção de maiúsculas.
+
+## Mensagens e convites
+
+Cada administrador de condomínio decide em `/admin` se seu condomínio usa e-mail e WhatsApp. A plataforma configura as credenciais e os mestres:
+
+- Os **convites** tentam primeiro o e-mail e, se faltar ou falhar, o WhatsApp. Nunca enviam ambos se o primeiro tiver sucesso. Se não houver URL pública HTTPS válida, os links automáticos não são enviados e fica o link manual.
+- Os **avisos de encomendas** são enviados apenas a moradores com conta quando a encomenda fica `en_porteria`, com uma janela de três dias entre avisos reais. O WhatsApp é o canal principal; se ambos os canais estiverem ligados, tenta-se os dois.
+- Em produção o WhatsApp exige modelos aprovados pela Meta e um remetente aprovado. O sandbox gratuito só entrega a números ligados ao sandbox.
+- Os interruptores por condomínio nascem assim: e-mail ligado (se houver SMTP e mestre) e WhatsApp desligado.
+
+O guia operacional de URL pública, SMTP, Twilio, modelos, custos e diagnóstico está apenas no repositório: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md) e [`docs/whatsapp-twilio.md`](https://github.com/efsierraa/VIE/blob/main/docs/whatsapp-twilio.md).
+
+## Contas da equipe
+
+A empresa e a administração do condomínio criam contas de `guarda`, `piscina` e `admin` por convite ou CSV. Ver [Contas](cuentas-pt). Para a configuração de 2FA e recuperação, ver [Administração](administracion-pt).

@@ -1,6 +1,6 @@
 # Pool: entries and exits with companion
 
-[Español](piscina.md) | English
+[Español](piscina.md) | English | [Português](piscina-pt.md)
 
 Role `piscina` (pool guard). Records who is inside the area. One rule holds the flow together: **an adult resident enters alone; children never enter or leave alone**, always linked to their companion.
 

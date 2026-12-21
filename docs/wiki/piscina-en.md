@@ -1,4 +1,4 @@
-**Idioma / Language:** [Español](piscina) | English
+**Idioma / Language:** [Español](piscina) | English | [Português](piscina-pt)
 
 # Pool
 

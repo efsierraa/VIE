@@ -1,0 +1,110 @@
+**Idioma / Language:** [Español](paquetes) | [English](paquetes-en) | Português
+
+# Encomendas
+
+Módulo de recebimento, aviso, entrega e confirmação de encomendas. O guarda registra a encomenda com foto, o morador recebe um código de reclamação e confirma a entrega, e a administração supervisiona o histórico e as disputas.
+
+## Fluxo
+
+```mermaid
+flowchart TD
+  A[Chega uma encomenda] --> B[Guarda escaneia a guia ou registra sem guia]
+  B --> C[Foto + morador cadastrado]
+  B --> D[Destinatário NÃO cadastrado: nome, celular, torre e apto, foto]
+  C --> E[Encomenda en_porteria com código de reclamação e código curto]
+  D --> E
+  E --> F[Morador com conta recebe aviso]
+  F --> G[Guarda entrega: QR, código ou busca com documento]
+  G --> H[Encomenda entregue]
+  H --> I{Morador confirma ou disputa}
+  I -->|Confirma ou passam 30 dias| J[confirmado]
+  I -->|Não recebi| K[disputa]
+  K -->|Resolvida pela portaria e administração| J
+```
+
+## Estados
+
+| Estado | Significado | Regras |
+|---|---|---|
+| `en_porteria` | A encomenda está na portaria e ainda não foi entregue. | Pode ser editada, atribuída ou cancelada. Cancelar um registro errado só se aplica a partir de `en_porteria` e apaga a foto imediatamente. |
+| `entregado` | O guarda marcou a entrega. | O morador deve confirmar ou marcar «Não recebi». Se não fizer nenhuma das duas coisas em 30 dias, confirma-se automaticamente. A foto é apagada 30 dias após a entrega. |
+| `disputa` | O morador marcou «Não recebi». | Detém o relógio de autoconfirmação. Administração e portaria revisam a evidência e resolvem; ao resolver, volta para `confirmado`. |
+| `confirmado` | O morador confirmou o recebimento ou o aplicativo confirmou automaticamente. | Estado final; é purgado aos 12 meses. |
+| `cancelado` | Registro errado cancelado na portaria. | É purgado aos 12 meses. |
+
+## Recebimento na portaria
+
+Em `/guarda/paquetes`, o cartão **Escanear código** permite ler a **Guia da encomenda** com o leitor USB ou a câmera, ou digitar o número da guia. A guia é opcional; se o código ultrapassar 40 caracteres, o cartão avisa e não grava a guia truncada. Depois de ler a guia aparecem **Registrar encomenda** e **Entregar encomenda**; **Continuar** fica oculto enquanto essas ações estão visíveis.
+
+1. **Registrar encomenda:** adiciona a foto (comprimida no navegador), atribui ao morador e envia o formulário. A busca de morador é por nome ou por **torre e apartamento juntos** (`T4 1005`, `4 1005`, `4-1005`, `T4.1005`); torre sozinha ou apartamento sozinho não retornam resultados. Sem guia você também pode registrar a encomenda.
+2. **Destinatário não cadastrado:** marque «O destinatário NÃO está cadastrado» e complete nomes e sobrenomes, celular obrigatório (móvel com WhatsApp), torre e apartamento obrigatórios, e foto. Não se pede documento no registro porque quem traz a encomenda é a transportadora. A encomenda nasce com código de reclamação (QR ou código de barras conforme o formato do condomínio) e código curto.
+3. **Celular:** é obrigatório para registrar e editar uma encomenda enquanto ela ficar na portaria; deve ser um móvel com WhatsApp. As encomendas históricas sem celular continuam reclamáveis e podem ser completadas ao editá-las.
+
+## Recebimento durante uma queda (CSV)
+
+Se o aplicativo não está disponível, a portaria registra cada encomenda recebida em um modelo CSV. A administração a importa quando o serviço volta:
+
+1. **Antes da queda:** baixe o modelo em `/admin/paquetes/csv` (**Baixar modelo CSV**) ou use [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). Imprima-o ou compartilhe-o com a portaria.
+2. **Durante a queda:** uma linha por encomenda recebida, em UTF-8 separado por vírgulas, com data e hora de recebimento no horário de Bogotá (`AAAA-MM-DD HH:MM`), destinatário (`residente` ou `tercero`), usuário ou nomes e sobrenomes, torre (se o condomínio a usa) e apartamento, descrição, guia opcional, `recibido_por` e `marca_unica` opcional.
+3. **Quando o serviço voltar:** a administração envia o CSV em `/admin/paquetes/csv`, revisa a prévia linha por linha e confirma. Só são criadas as linhas válidas; cada erro é informado com sua linha e motivo.
+
+Regras da importação:
+
+- Os moradores são identificados por `usuario` ou por coincidência exata de nomes, sobrenomes e localização; se não existir ou for ambíguo, a linha é erro. Os terceiros são criados com `tercero=True` e os dados disponíveis.
+- As encomendas importadas ficam em `en_porteria`, aparecem no histórico e são entregues com o fluxo normal.
+- Enviar de novo o mesmo arquivo não duplica encomendas: a linha é reconhecida por `marca_unica` ou por um hash de seu conteúdo, e uma guia de uma encomenda que continua na portaria também é reconhecida como duplicada; uma guia de uma encomenda entregue, cancelada ou histórica pode ser reutilizada.
+- O CSV só importa recebimentos (`estado` vazio ou `en_porteria`). As linhas com `entregado`, `devuelto` ou `cancelado` são rejeitadas: a entrega ou o cancelamento é completado na portaria com o fluxo normal.
+- A data e hora de recebimento não pode ser futura; toleram-se 5 minutos de margem para relógios desajustados.
+- As encomendas importadas **não enviam avisos nem lembretes** automáticos ao morador.
+- O arquivo admite até 1 MB e 1000 linhas; um arquivo maior ou vazio é rejeitado por completo. A importação fica no controle de edições com usuário, contagens e referência do arquivo.
+
+Guia completo em [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md).
+
+## Avisos e lembretes
+
+- Quando uma encomenda fica `en_porteria` para um **morador com conta**, o aplicativo envia um aviso imediato e lembretes enquanto continuar pendente, com uma janela de três dias entre avisos reais.
+- Se o condomínio tem e-mail e WhatsApp ligados e o morador tem ambos os contatos, tentam-se os dois canais; o WhatsApp é o principal e uma falha não bloqueia o outro.
+- O aviso inclui total de encomendas, códigos curtos, guias e descrições; nunca a foto.
+- Não se avisa a terceiros sem conta nem por entrega, confirmação ou disputa.
+- As tentativas ficam em `notification_logs` com estado `enviado`, `error` ou `seco` e uma chave única por encomenda, canal e data de Bogotá para evitar avisos repetidos no mesmo dia.
+
+## Entrega
+
+Na portaria o morador mostra seu QR ou código de barras, ou o guarda busca a encomenda.
+
+- Em **Código de entrega**, o leitor USB lê códigos de barras e a câmera lê QR e códigos de barras. **Ver foto** mostra a foto da encomenda antes de entregar.
+- **Buscar encomenda:** por código curto (busca principal), nome do destinatário, torre e apartamento, número de guia, celular ou descrição. Cada resultado mostra código, nome, destino e demais dados.
+- **Marcar como entregue:** registra a entrega e o método. Se a encomenda não aparecer, já foi entregue ou o código não for válido, o visor fecha e o erro fica visível; apenas um 5xx mantém a câmera aberta para tentar de novo.
+- **Entregar encomenda pela guia:** busca a encomenda e deixa o foco em **Marcar como entregue** ou no documento se o destinatário não estiver cadastrado. Se a guia não existe ou a encomenda já foi entregue, mostra o erro no mesmo cartão e oferece **Registrar esta encomenda** com a guia carregada.
+
+### Métodos de entrega e responsabilidade
+
+| Método | Quando | Efeito em uma disputa |
+|---|---|---|
+| `qr` | Foi escaneado o QR assinado de uma encomenda de **morador cadastrado**. | **Entrega segura**: exonera o vigilante e fica registro permanente no controle de edições. |
+| `codigo` | O código curto foi digitado ou a encomenda foi localizada pelo número de guia. | Alternativa: não prova que o morador apresentou seu QR; não exonera. |
+| `busqueda` | Não cadastrado localizado por código, nome, destino, guia, celular ou descrição, ou com seu QR ou código de barras de reclamação. | Alternativa: exige documento do destinatário; não exonera. |
+| `NULL` | Entregas anteriores ao registro do método. | Sem método registrado; sem exoneração documentada. |
+
+- O QR assinado de um morador cadastrado **conserva a confirmação simples**. Qualquer outra via abre o diálogo **Entrega sem QR** (ou **Entrega com QR de não cadastrado**): **Não aceito** recebe o foco inicial, Escape ou clique fora cancela sem enviar, e somente **Aceito a entrega** registra o método alternativo.
+- Um token alterado ou de outra encomenda responde 400 e não entrega. Uma encomenda entregue ou cancelada é rejeitada pelo seu estado. O QR leva marca de tempo de emissão assinada com margem de 5 minutos; não vence por antiguidade enquanto a encomenda continuar na portaria.
+- O QR de um não cadastrado é aceito, mas a entrega fica como `busqueda` e exige documento.
+- O código de barras de reclamação é uma alternativa válida, mas não leva a assinatura do morador e não exonera o vigilante.
+
+## Destinatário não cadastrado e disputas
+
+Ao reclamar uma encomenda de não cadastrado, a pessoa apresenta seu QR e seu documento de identidade. O guarda confere o nome com o documento, recebe-a por seu código (PDF417 da cédula amarela ou QR da cédula digital ou de estrangeiro como assinatura) ou digita o número como alternativa; sem código legível a foto de suporte é obrigatória. A entrega é registrada como `busqueda` e não exonera.
+
+- **Atribuição:** a administração recebe o alerta de encomendas sem morador no dashboard, registra o morador em **Nova conta** e toca em **Atribuir a morador**. A encomenda ganha dono e o morador a vê em seu aplicativo. Também se pode atribuir uma encomenda depois de entregue.
+- **Disputas abertas:** as de qualquer data aparecem em `/guarda/paquetes`. Guarda e administração podem **conferir de novo** o documento com a evidência guardada; cada tentativa fica em `package_document_checks` com quem, quando, formato e se coincidiu.
+- A foto de suporte do documento não tem conferência automática por código: ela é revisada por uma pessoa de guarda ou administração. O morador vê o resultado da disputa sem número nem assinatura do documento.
+
+## Confirmação e retenção
+
+- Em `/residente`, **Minhas encomendas** permite confirmar o recebimento ou marcar **Não recebi**. Enquanto houver entregues sem confirmar, um lembrete mostra os dias restantes; o ✕ o fecha apenas no carregamento atual.
+- A administração vê os **entregues sem confirmar** no dashboard e em `/admin/historial?tipo=paquetes&estado=entregado`, com «há N dias sem confirmar (auto aos 30)», e exporta esse filtro para Excel.
+- As fotos de encomendas entregues são apagadas 30 dias após a entrega; as de encomendas pendentes são conservadas até serem entregues. Os registros `entregado`, `confirmado` ou `cancelado` são purgados aos 12 meses.
+
+Os formulários, buscas, passes e exportação usam os rótulos configurados para torre e apartamento. Se o condomínio não usa torre, os formulários de encomendas ocultam o campo de torre e o destino é capturado apenas com apartamento; as encomendas históricas conservam e mostram sua torre quando existe. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+
+Detalhes técnicos: [`docs/paquetes-confirmacion.md`](https://github.com/efsierraa/VIE/blob/main/docs/paquetes-confirmacion.md), [`docs/entrega-qr.md`](https://github.com/efsierraa/VIE/blob/main/docs/entrega-qr.md) e [`docs/documentos-identidad.md`](https://github.com/efsierraa/VIE/blob/main/docs/documentos-identidad.md).

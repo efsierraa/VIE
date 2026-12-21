@@ -1,8 +1,8 @@
-**Idioma / Language:** [Español](documentos-de-identidad) | English
+**Idioma / Language:** [Español](documentos-de-identidad) | English | [Português](documentos-de-identidad-pt)
 
 # Identity documents
 
-Fields that request identification — manual entry and visit editing in `/guarda`, new visit in `/residente`, editing in `/admin/historial`, and claiming an unregistered package in `/guarda/paquetes` — accept the building country's document types. The initial list enables Colombia (`CO`), Mexico (`MX`), and the United States (`US`).
+Fields that request identification — manual entry and visit editing in `/guarda`, new visit in `/residente`, editing in `/admin/historial`, and claiming an unregistered package in `/guarda/paquetes` — accept the building country's document types. The initial list enables Colombia (`CO`), Mexico (`MX`), the United States (`US`), and Brazil (`BR`).
 
 | Type | Code | Number | How it is received |
 |---|---|---|---|
@@ -26,7 +26,16 @@ The United States (`US`) uses these types, also with a manual number and support
 | State ID | `ID` | 4 to 20 letters or digits. | Manual number and photo of the ID. |
 | Passport | `PAS` | 4 to 20 letters or digits. | Manual number and photo of the data page. |
 
-If no type is sent, the API uses the country's default type (`CC` in Colombia, `INE` in Mexico, `DL` in the United States); historical records keep their type and label. The country decides which types are offered for new records, mobile and WhatsApp rules, time zone, and texts; already stored records keep their type and label even if the country changes. In Mexico and the United States the current types are manual with a supporting photo: the interface does not show scanning for them. Details in [`docs/paises-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-en.md).
+Brazil (`BR`) uses these types, also with a manual number and supporting photo:
+
+| Type | Code | Number | How it is received |
+|---|---|---|---|
+| CPF (default) | `CPF` | 11 digits. | Manual number and photo of the document. |
+| Registro Geral | `RG` | 5 to 14 letters or digits (stored in uppercase). | Manual number and photo of the document. |
+| Carteira Nacional de Habilitação | `CNH` | 11 digits. | Manual number and photo of the CNH. |
+| Passport | `PAS` | 4 to 20 letters or digits. | Manual number and photo of the data page. |
+
+If no type is sent, the API uses the country's default type (`CC` in Colombia, `INE` in Mexico, `DL` in the United States, `CPF` in Brazil); historical records keep their type and label. The country decides which types are offered for new records, mobile and WhatsApp rules, time zone, and texts; already stored records keep their type and label even if the country changes. In Mexico, the United States, and Brazil the current types are manual with a supporting photo: the interface does not show scanning for them. Details in [`docs/paises-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-en.md).
 
 ## Reception flow
 

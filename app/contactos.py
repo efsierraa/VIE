@@ -8,6 +8,7 @@ envía a Twilio ni a SMTP. La excepción es de dominio: `main.py` la traduce a
 handler global.
 """
 
+import re
 
 from app.paises import PerfilPais, obtener_perfil
 
@@ -68,7 +69,9 @@ def celular_para_whatsapp(
     de `longitud_nacional` reciben el prefijo del país; en Colombia (`CO`), los
     10 dígitos que empiezan por 3 reciben 57 y los fijos o ambiguos se
     descartan. En México (`MX`) y Estados Unidos (`US`) el nacional de 10
-    dígitos recibe 52 o 1 y se acepta como WhatsApp. Los números
+    dígitos recibe 52 o 1 y se acepta como WhatsApp. En Brasil (`BR`) el número
+    con prefijo 55 debe cumplir `DDD + 9 + 8 dígitos` (móvil) según
+    `movil_nacional_patron`; los fijos con 55 se descartan. Los números
     internacionales explícitos de 11–15 dígitos se conservan. No es un error
     de guardado: el perfil conserva el contacto, pero el recordatorio no lo usa.
     """
@@ -86,8 +89,17 @@ def celular_para_whatsapp(
         and digitos.startswith(perfil.prefijo)
     ):
         return None
-    if len(digitos) == largo_nacional and digitos.startswith(perfil.prefijo):
-        if movil and not digitos[len(perfil.prefijo):].startswith(movil):
+    if digitos.startswith(perfil.prefijo):
+        nacional = digitos[len(perfil.prefijo):]
+        if perfil.movil_nacional_patron:
+            # El patrón solo aplica al número brasileño con prefijo y largo
+            # nacional (o fijo de un dígito menos); un internacional más largo
+            # (14-15) se conserva como explícito.
+            if len(digitos) <= largo_nacional and not re.fullmatch(
+                perfil.movil_nacional_patron, nacional
+            ):
+                return None
+        elif len(digitos) == largo_nacional and movil and not nacional.startswith(movil):
             return None
     return digitos
 

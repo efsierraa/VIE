@@ -1,12 +1,12 @@
 # Documentos de identidad en VIE
 
-[Español](documentos-identidad.md) | [English](documentos-identidad-en.md)
+[Español](documentos-identidad.md) | [English](documentos-identidad-en.md) | [Português](documentos-identidad-pt.md)
 
 Los campos que piden identificación —ingreso manual y edición de visitas en `/guarda`,
 nueva visita en `/residente`, edición en `/admin/historial` y reclamo de un paquete de no
 registrado en `/guarda/paquetes`— aceptan los tipos de documento del país del conjunto. En
 Colombia las cédulas ofrecen como método recomendado **recibir el documento por su código**;
-en México y Estados Unidos los tipos iniciales son manuales con foto de soporte.
+en México, Estados Unidos y Brasil los tipos iniciales son manuales con foto de soporte.
 
 La investigación de soporte (formatos de documento, códigos legibles y límites del
 navegador) está en
@@ -14,7 +14,7 @@ navegador) está en
 
 El país del conjunto (`Conjunto.pais`, ver [`docs/paises.md`](paises.md)) decide qué tipos
 de documento se ofrecen para registros nuevos y con qué reglas. La lista inicial habilita
-Colombia (`CO`), México (`MX`) y Estados Unidos (`US`). Las
+Colombia (`CO`), México (`MX`), Estados Unidos (`US`) y Brasil (`BR`). Las
 etiquetas de tipos históricos se resuelven por el registro global de códigos de
 `app/paises.py`, no por la lista del país actual; al editar un registro sin cambiar su
 documento se conserva el valor guardado sin revalidarlo.
@@ -34,11 +34,14 @@ Un PDF417 o un pasaporte no habilitado en el país se rechaza con un mensaje esp
 
 México (`MX`) ofrece `INE` (predeterminada, 10 a 20 letras o dígitos), `CURP` (18 caracteres)
 y `PAS`; Estados Unidos (`US`) ofrece `DL` (predeterminada, 4 a 20 letras o dígitos), `ID`
-(4 a 20 letras o dígitos) y `PAS`. Esos tipos no tienen lector de código en la interfaz:
-piden número manual y foto de soporte.
+(4 a 20 letras o dígitos) y `PAS`; Brasil (`BR`) ofrece `CPF` (predeterminada, 11 dígitos),
+`RG` (Registro Geral, 5 a 14 letras o dígitos, se guarda en mayúsculas), `CNH` (Carteira
+Nacional de Habilitação, 11 dígitos) y `PAS`. Esos tipos no tienen lector de código en la
+interfaz: piden número manual y foto de soporte.
 
 Sin tipo explícito, la API toma el tipo por defecto del país (`CC` en Colombia, `INE` en
-México, `DL` en Estados Unidos). Los registros históricos conservan su tipo y su etiqueta.
+México, `DL` en Estados Unidos, `CPF` en Brasil). Los registros históricos conservan su
+tipo y su etiqueta.
 
 ## Cómo se recibe la cédula
 

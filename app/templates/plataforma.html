@@ -166,8 +166,7 @@
 </details>
 
 {% if asistente %}
-{% set max_limite = "{:,}".format(asistente.max_limite_diario or 0) %}
-{% if idioma == "es" %}{% set max_limite = max_limite.replace(",", ".") %}{% endif %}
+{% set max_limite = formatear_entero(asistente.max_limite_diario or 0, idioma) %}
 {% set api_key_guardada = asistente.api_key_guardada | default(false) %}
 {% set api_key_almacenada = asistente.api_key_almacenada | default(false) %}
 {% set api_key_ilegible = asistente.api_key_guardada_ilegible | default(false) %}
@@ -202,7 +201,7 @@
         {% else %}
         <span class="chip {{ 'estado-activo' if asistente.habilitado else 'estado-inactivo' }}">{{ t('plataforma.asistente_activo_chip') if asistente.habilitado else t('plataforma.asistente_desactivado_chip') }}</span>
         {% endif %}
-        <span class="chip">{% if asistente.limite_diario is none %}{{ t('plataforma.asistente_estado_no_disponible') }}{% elif not asistente.limite_diario %}{{ t('plataforma.asistente_sin_limite') }}{% else %}{{ t('plataforma.asistente_por_dia', limite=asistente.limite_diario) }}{% endif %}</span>
+        <span class="chip">{% if asistente.limite_diario is none %}{{ t('plataforma.asistente_estado_no_disponible') }}{% elif not asistente.limite_diario %}{{ t('plataforma.asistente_sin_limite') }}{% else %}{{ t('plataforma.asistente_por_dia', limite=formatear_entero(asistente.limite_diario, idioma)) }}{% endif %}</span>
         {% if asistente.modelo_configurado is none %}
         <span class="chip pendiente">{{ t('plataforma.asistente_estado_no_disponible') }}</span>
         {% elif asistente.modelo_configurado %}
@@ -229,10 +228,10 @@
   <p class="hint">{{ t('plataforma.asistente_estado_no_disponible') }}</p>
   {% elif asistente.limite_diario %}
   {% set clave_uso = 'plataforma.asistente_uso_con_limite_singular' if asistente.usado == 1 else 'plataforma.asistente_uso_con_limite_plural' %}
-  <p class="hint">{{ t(clave_uso, fecha=asistente.fecha_utc, usado=asistente.usado, limite=asistente.limite_diario) }}</p>
+  <p class="hint">{{ t(clave_uso, fecha=asistente.fecha_utc, usado=formatear_entero(asistente.usado, idioma), limite=formatear_entero(asistente.limite_diario, idioma)) }}</p>
   {% else %}
   {% set clave_uso = 'plataforma.asistente_uso_sin_limite_singular' if asistente.usado == 1 else 'plataforma.asistente_uso_sin_limite_plural' %}
-  <p class="hint">{{ t(clave_uso, fecha=asistente.fecha_utc, usado=asistente.usado) }}</p>
+  <p class="hint">{{ t(clave_uso, fecha=asistente.fecha_utc, usado=formatear_entero(asistente.usado, idioma)) }}</p>
   {% endif %}
   <form class="form" data-accion="asistente">
     <label class="switch" for="asistente-habilitado">

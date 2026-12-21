@@ -1,4 +1,4 @@
-**Idioma / Language:** [Español](paquetes) | English
+**Idioma / Language:** [Español](paquetes) | English | [Português](paquetes-pt)
 
 # Packages
 

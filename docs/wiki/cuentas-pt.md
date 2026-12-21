@@ -1,0 +1,74 @@
+**Idioma / Language:** [Español](cuentas) | [English](cuentas-en) | Português
+
+# Contas e convites
+
+As contas pertencem a um condomínio e têm um destes papéis: `admin` (administração), `guarda`, `residente` ou `piscina`. A superadministração da plataforma usa um código de acesso à parte (`plataforma`) e não é uma conta de condomínio. Ver [Empresa de segurança e plataforma](empresa-de-seguridad-pt).
+
+| Papel | Onde trabalha | Torre/apto |
+|---|---|---|
+| `admin` | `/admin`, `/admin/cuentas`, `/admin/historial`, `/admin/soporte`. | Não exigidos. |
+| `guarda` | `/guarda` e `/guarda/paquetes`. | Não exigidos. |
+| `residente` | `/residente`. | Apartamento obrigatório; torre se o condomínio a usa. |
+| `piscina` | `/piscina`. | Não exigidos. |
+
+A administração decide em `/admin` → **Configuração do condomínio** se o condomínio usa torre e como se chamam os campos de torre e apartamento. Os rótulos mudam formulários, tabelas, filtros, passes, mensagens e exportação sem reescrever dados históricos. Se a torre estiver desativada, o campo desaparece de cadastros e edição, os moradores são guardados apenas com apartamento e as contas históricas conservam sua torre visível. Ver [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md) e sua versão em inglês [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+
+## Cadastro de uma conta
+
+Em `/admin/cuentas` (administração do condomínio) ou `/plataforma` (primeiro administrador de um condomínio):
+
+1. A conta é criada **inativa** com nomes, sobrenomes, usuário, papel e pelo menos um contato: e-mail ou celular móvel com WhatsApp.
+2. O aplicativo tenta enviar o convite por **e-mail** e, se faltar, estiver desligado ou falhar, por **WhatsApp**. Nunca envia ambos se o primeiro tiver sucesso.
+3. Se não houver canal configurado ou se ele falhar, a conta não é revertida: o link do convite é mostrado uma única vez com **Copiar link**, **Abrir WhatsApp** e **Abrir e-mail**.
+4. O convidado abre `/invitacion/<token>`, define sua senha (8 a 72 bytes), fica ativo e entra por `/login` com o código do condomínio.
+
+```mermaid
+stateDiagram-v2
+  [*] --> pendiente: Conta criada com convite
+  pendiente --> activa: Convidado define sua senha
+  pendiente --> pendiente: Reenviar / novo convite (invalida o anterior)
+  pendiente --> inactiva: Desativar (revoga o link)
+  activa --> inactiva: Desativar
+  inactiva --> activa: Ativar
+```
+
+## Convites
+
+- O convite dura **72 horas**, serve uma única vez e é regenerado a partir da mesma conta.
+- **Reenviar convite** ou **Novo convite** gera um link novo e invalida o anterior.
+- Enquanto a conta estiver pendente de convite **não se pode atribuir senha manualmente nem ativar**.
+- A lista de contas mostra o estado `pendiente de invitación`, `invitación vencida` ou `invitación revocada`.
+- Desativar a conta revoga o link pendente.
+- O convite só é enviado se houver uma URL pública HTTPS válida; se não houver, fica o link manual (em HTTP local usa a origem do navegador).
+
+## Senha e 2FA
+
+- A senha deve ter entre 8 e 72 bytes. É alterada em **Meu perfil** (`/cuenta` → **Alterar minha senha**).
+- Quando a conta já está ativa, a administração pode atribuir uma senha em **Contas**.
+- **2FA TOTP obrigatório** para administração e plataforma: sem o código de 6 dígitos não se entra em `/admin` nem em `/plataforma`. Guarda e morador podem ativá-lo ou omiti-lo.
+- Cada conta que ativa o 2FA recebe 8 códigos de backup de uso único. A administração pode reiniciar o 2FA de outra conta do seu condomínio com um motivo; o superadministrador da plataforma é recuperado por console (`seed_platform.py --reset-2fa`). Ver [`docs/2fa-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin.md).
+
+## Importar usuários por CSV
+
+Administração → **Importar usuários a partir de CSV** cria contas **ativas** com a coluna `clave`; é diferente de **Nova conta**, que cria contas pendentes de convite.
+
+- Cabeçalho obrigatório, em ordem: `nombres,apellidos,usuario,clave,rol,torre,apartamento`; opcionalmente `celular,email` no final (se usar `email`, `celular` deve vir antes).
+- `usuario`: snake_case, de 3 a 50 caracteres, único dentro do condomínio.
+- `clave`: mínimo de 8 caracteres.
+- `rol`: `residente`, `guarda`, `piscina` ou `admin`.
+- `torre` e `apartamento`: para moradores, apartamento obrigatório e torre obrigatória apenas se o condomínio usa torre; vazios para os demais papéis. Com a torre desativada, a coluna `torre` deve existir mas pode ir vazia e seu valor é ignorado.
+- `celular`: 7 a 15 dígitos; o perfil do país decide o prefixo e as regras (Colômbia: 10 dígitos que começam por 3 recebem 57; México: 10 nacionais recebem 52; Estados Unidos: 10 nacionais recebem 1). `email` é guardado em minúsculas.
+- Se uma linha falhar, o restante é importado igualmente e ao final os erros são listados com seu número de linha.
+- Arquivo UTF-8 (ou CSV clássico do Windows); o importador espera vírgulas. Há um exemplo em `/static/ejemplo_usuarios.csv` e o formato completo no [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).
+
+## Contatos e perfil
+
+A administração do condomínio vê o país em modo somente leitura em `/admin/cuentas`, e cada pessoa o vê em **Meu perfil** (`/cuenta`) quando sua conta tem condomínio. Apenas a superadministração muda o país em `/plataforma`. Detalhes em [`docs/paises.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises.md).
+
+Cada pessoa atualiza seus dados em **Meu perfil** (`/cuenta`):
+
+- **Meu celular e e-mail:** opcionais no perfil. O celular é o WhatsApp para avisos de encomendas; os avisos são enviados apenas a moradores com conta.
+- **Formato dos códigos do condomínio:** apenas a administração escolhe entre **código de barras** (padrão) e **QR**. A escolha aplica-se a todos os passes e reclamações do condomínio, independentemente do papel; as demais contas veem o formato atual sem controle. As mudanças da administração ficam no controle de edições.
+- **Verificação em duas etapas** e **Alterar minha senha**. Os botões de ação de cada seção, como **Reconfigurar segundo fator** e **Regenerar códigos de backup**, ficam separados entre si e quebram linha sem se tocarem no celular e no desktop.
+
+Detalhe técnico de mensagens e convites: [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).

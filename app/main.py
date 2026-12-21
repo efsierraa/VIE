@@ -1795,13 +1795,7 @@ def cambiar_idioma(request: Request, idioma: str = Form(...), siguiente: str = F
         if not origen_partes.netloc or origen_partes.netloc != host_actual:
             raise HTTPException(403, i18n.t("error.origen_no_permitido"))
     # Valores constantes para que la cookie no dependa de texto del formulario.
-    idioma_normalizado = i18n.normalizar_idioma(idioma)
-    if idioma_normalizado == "en":
-        elegido = "en"
-    elif idioma_normalizado == "es":
-        elegido = "es"
-    else:
-        elegido = i18n.IDIOMA_POR_DEFECTO
+    elegido = i18n.normalizar_idioma(idioma)
     ruta = siguiente.replace("\\", "")
     partes = urlparse(ruta)
     ruta_decodificada = unquote(partes.path)
@@ -1932,7 +1926,7 @@ def forbidden_handler(request: Request, exc: web.PageForbidden):
     t = lambda clave, **parametros: i18n.traducir(idioma, clave, **parametros)
     return HTMLResponse(
         content=(
-            f"<!doctype html><html lang='{idioma}'><meta charset='utf-8'>"
+            f"<!doctype html><html lang='{i18n.LANG_HTML.get(idioma, idioma)}'><meta charset='utf-8'>"
             f"<title>VIE — {html.escape(t('error.no_autorizado'))}</title>"
             "<link rel='stylesheet' href='/static/style.css'>"
             f"<body><main class='card center'><h1>{html.escape(t('error.no_autorizado'))}</h1>"

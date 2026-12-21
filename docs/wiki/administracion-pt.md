@@ -1,0 +1,72 @@
+**Idioma / Language:** [Español](administracion) | [English](administracion-en) | Português
+
+# Administração
+
+A conta de administração pertence a um condomínio e entra por `/login` com o código do condomínio e seu usuário. O segundo fator TOTP é obrigatório: sem o código de 6 dígitos não se entra em `/admin`.
+
+## Primeiro acesso e 2FA
+
+1. Digite usuário e senha.
+2. Se for sua primeira vez, o aplicativo mostra **Ative seu segundo fator** com um QR e um segredo manual.
+3. Adicione a conta no Google Authenticator, Authy, 1Password, Bitwarden ou outro aplicativo TOTP e digite o código de 6 dígitos.
+4. Guarde os 8 códigos de backup; eles são mostrados uma única vez e cada um serve uma única vez.
+
+No uso diário você digita o código atual (ou um backup). São 5 tentativas a cada 5 minutos; na sexta o aplicativo responde `429`. Administração e plataforma não podem desativar o 2FA; guarda e morador o usam de forma opcional. O guia completo e a recuperação estão em [`docs/2fa-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin.md).
+
+## Início
+
+`/admin` mostra as métricas do dia, os avisos de **encomendas sem morador** e **entregues sem confirmar**, e os interruptores de canais do condomínio:
+
+- **Avisos e convites por e-mail**: ligado por padrão quando o mestre e o SMTP estão configurados.
+- **Lembretes por WhatsApp (Twilio)**: desligado por padrão.
+- **Configuração do condomínio:** define se o condomínio usa torre e como se chamam os campos de torre e apartamento; ver a seção seguinte.
+
+Os interruptores ficam desabilitados se faltar a configuração ou o mestre global da plataforma estiver desligado. Cada mudança fica no controle de edições.
+
+## Configuração de torre e rótulos
+
+Em `/admin` → **Configuração do condomínio** a administração decide se o condomínio usa torre e como se chamam os campos de torre e apartamento (por exemplo **Bloco** e **Departamento**; máximo de 40 caracteres, apenas letras e espaços). A mudança se aplica a formulários, tabelas, filtros, passes, alertas, mensagens e exportação, e fica no controle de edições. Não muda os valores guardados de registros históricos. Os campos «Rótulo para torre» e «Rótulo para apartamento» ficam empilhados em largura total no celular (até 560 px) e compartilham duas colunas alinhadas a partir de 561 px, com controles de 44 px até 700 px e foco visível.
+
+Se o condomínio não usa torre, o campo desaparece de formulários, filtros e validações; um morador é guardado apenas com apartamento. Os registros existentes conservam sua torre e as telas continuam mostrando-a quando existe. A importação CSV mantém as colunas `torre` e `apartamento`: com a torre desativada, `torre` deve existir mas pode ir vazia. O guia completo está em [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md) e sua versão em inglês em [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+
+## Contas
+
+Em `/admin/cuentas` você cria e administra as contas do seu condomínio: `admin`, `guarda`, `residente` e `piscina`.
+
+- **Nova conta:** é criada inativa com pelo menos um contato (e-mail ou celular móvel com WhatsApp). O aplicativo tenta enviar o convite por e-mail e, se não conseguir, por WhatsApp; sempre mostra o link manual com **Copiar link**, **Abrir WhatsApp** e **Abrir e-mail**.
+- **Convite:** dura 72 horas, serve uma única vez e é invalidado ao reenviá-lo ou gerar um novo. Enquanto está pendente não se pode atribuir senha nem ativar manualmente. O convidado define sua senha (8 a 72 bytes) em `/invitacion/<token>` e depois entra com o código do condomínio.
+- **Reenviar convite / Novo convite:** gera um link novo e invalida o anterior. Desativar a conta revoga o link pendente.
+- **Importar usuários a partir de CSV:** cria contas ativas com a coluna `clave`; revise o formato no [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).
+- **Ativar, desativar, atribuir senha e reiniciar 2FA:** é feito na mesma lista de contas. O reinício do 2FA exige um motivo e fica registrado.
+
+Detalhes em [Contas](cuentas-pt).
+
+## Encomendas recebidas durante uma queda (CSV)
+
+Se o aplicativo não estava disponível, a portaria registra as encomendas em um modelo CSV e a administração as importa quando o serviço voltar:
+
+1. Em `/admin/paquetes/csv` baixe o modelo (**Baixar modelo CSV**), ou use [`docs/plantilla-paquetes-contingencia.csv`](https://github.com/efsierraa/VIE/blob/main/docs/plantilla-paquetes-contingencia.csv). O link também está no cartão **Encomendas recebidas durante uma queda (CSV)** de `/admin`.
+2. Quando o serviço voltar, envie o CSV, toque em **Revisar CSV** e revise a prévia: linhas a criar, duplicadas e rejeitadas com motivo por linha. Nada é criado até **Confirmar importação**.
+3. As encomendas importadas ficam em `en_porteria`, aparecem no histórico e são entregues com o fluxo normal. Não enviam avisos nem lembretes automáticos.
+4. A importação fica no **Controle de edições** com seu usuário, a data, as contagens de criadas, duplicadas e rejeitadas, e o nome e hash do arquivo; não guarda o conteúdo das linhas.
+
+Limites: 1 MB, 1000 linhas, UTF-8 separado por vírgulas. Enviar de novo o mesmo arquivo não duplica encomendas (marca única, hash de linha ou guia de uma encomenda que continua na portaria; uma guia de uma encomenda entregue ou histórica pode ser reutilizada). As linhas com estado `entregado`, `devuelto` ou `cancelado` são rejeitadas: a entrega ou o cancelamento é completado na portaria com o fluxo normal. Guia completo em [`docs/contingencia-paquetes-csv.md`](https://github.com/efsierraa/VIE/blob/main/docs/contingencia-paquetes-csv.md).
+
+## Histórico e supervisão
+
+- Em `/admin/historial` você pode filtrar **Entradas**, **Encomendas** e **Piscina** por tipo, data, estado, texto ou torre (quando o condomínio usa torre), e exportar as linhas filtradas para Excel com **Exportar para Excel**. A exportação conserva a torre histórica de cada registro quando existe.
+
+- **Reemitir passes:** para visitas em estado `pendiente` ou `dentro` e encomendas em `en_porteria`, o cartão permite reemitir o código (QR ou código de barras conforme o formato do condomínio), enviá-lo por WhatsApp e baixá-lo.
+- **Atribuir encomendas:** você pode atribuir uma encomenda a um morador mesmo depois de entregue. As encomendas de não cadastrados aparecem como alerta até serem atribuídas.
+- **Controle de edições:** mostra o que mudou, quem e quando, incluindo as edições da portaria, as mudanças de formato de código, os reinícios de 2FA e as resoluções de disputa.
+- **Editar entrada manual e encomenda de não cadastrado:** do histórico você pode corrigir dados com as mesmas conferências de identidade; uma visita que já saiu ou foi cancelada não é editada.
+- **Conferência de documentos em disputas:** administração e portaria podem analisar de novo o documento com a evidência guardada; cada tentativa fica no histórico append-only.
+- **Piscina:** a administração vê as linhas da piscina com pessoa, tipo, vínculo, destino, entrada, saída e duração, e as exporta para Excel.
+
+Os estados e regras de cada módulo estão em [Visitas](visitas-pt), [Encomendas](paquetes-pt) e [Piscina](piscina-pt).
+
+## Suporte e perfil
+
+- Em `/admin/soporte` você vê os relatos do condomínio e pode tentar de novo os que ficaram `pendiente` ou `error`.
+- O botão flutuante inclui **Assistente**, que responde dúvidas de uso com a wiki do VIE e leva a `/soporte` quando não cobre a pergunta. A chave do provedor é configurada apenas em `/plataforma`, fica salva cifrada e nunca é mostrada. Ver [Assistente de suporte](asistente-de-soporte-pt).
+- Em `/cuenta` (**Meu perfil**) você atualiza seus dados e contatos, altera sua senha, gerencia seu 2FA e, apenas como administração, escolhe o formato dos códigos gerados do condomínio: **código de barras** (padrão) ou **QR**. A escolha fica salva no condomínio e afeta todos os passes e reclamações do condomínio, incluindo os que moradores, guardas e administração criam, reemitem, compartilham ou baixam; os demais papéis veem o formato atual sem controle. Ver [Visitas](visitas-pt) e [Encomendas](paquetes-pt).

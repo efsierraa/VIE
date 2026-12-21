@@ -1,0 +1,49 @@
+**Idioma / Language:** [Español](asistente-de-soporte) | [English](asistente-de-soporte-en) | Português
+
+# Assistente de suporte
+
+O botão flutuante do aplicativo inclui **Assistente**, disponível nas telas que mostram o menu flutuante (não aparece em `/soporte` nem em `/admin/soporte`). Abre um diálogo para resolver dúvidas de uso sem sair do aplicativo.
+
+## Como usá-lo
+
+1. Toque no botão flutuante e escolha **Assistente**.
+2. Escreva a pergunta e toque em **Enviar**. Com teclado, `Enter` envia e `Shift+Enter` faz uma quebra de linha.
+3. A resposta inclui links para as páginas da wiki do VIE que a sustentam. Se a wiki não cobrir a pergunta, o assistente o diz e oferece o link para `/soporte`.
+4. Feche o diálogo com **✕**, com **Fechar** ou com `Escape`.
+
+O link para **Suporte** permanece visível dentro do diálogo. O assistente apenas orienta sobre o uso do aplicativo; para relatar um erro ou pedir uma mudança usa-se o formulário de `/soporte`.
+
+## Voz e fotos
+
+- **Ditar a pergunta:** o botão **Ditar pergunta** usa o reconhecimento de voz do navegador (Web Speech API) quando disponível. O texto ditado é inserido no campo, pode ser editado antes de enviar e não grava nem envia áudio; o microfone exige HTTPS ou `localhost`. Se o navegador não o suportar ou a permissão for negada, o diálogo mostra um aviso acessível e permite escrever normalmente.
+- **Fotos:** é possível anexar até **3 fotos JPEG, PNG ou WebP**, de **2 MB cada uma** e **6 MB no total**, com prévia e botão **Remover**. O servidor verifica o MIME e o conteúdo real com Pillow, recodifica as imagens para remover metadados e não as guarda. O modelo recebe as fotos somente se a plataforma configurou um modelo com visão (`VIE_AGENTE_VISION=1`); se não, mostra um aviso, não analisa as imagens e as conserva para o rascunho de Suporte.
+- **Handoff para Suporte:** o link **Continuar em Suporte** do diálogo abre `/soporte` com um rascunho em `sessionStorage` que inclui a pergunta, a última resposta ou aviso, as referências citadas, as fotos anexadas se couberem e o idioma. Nada é publicado automaticamente: a pessoa revisa o formulário e marca o consentimento; o rascunho é limpo ao ser pré-carregado em Suporte ou após um envio bem-sucedido e expira em 30 minutos. Se a cota de `sessionStorage` omitir as fotos, o formulário avisa para anexá-las de novo.
+
+## Disponibilidade e limite diário
+
+- **Desativado:** se a superadministração da plataforma desligou o assistente, o diálogo mostra um aviso persistente e oculta o campo de pergunta.
+- **Sem cota:** o limite diário é **global para toda a plataforma** e é reiniciado à meia-noite UTC. Ao esgotar-se, o diálogo avisa que a cota do dia se esgotou, conserva o texto escrito para copiá-lo e oferece `/soporte`. A pergunta não é enviada ao modelo.
+- **Sem configuração:** se não houver chave de API guardada no painel nem `VIE_AGENTE_API_KEY` no ambiente, o assistente responde indisponível e remete a `/soporte`.
+- **Wiki indisponível:** se não for possível ler a wiki nem houver cópia em cache, o aplicativo mostra um erro controlado com link para `/soporte` em vez de inventar uma resposta.
+
+O estado é consultado ao abrir o diálogo, de modo que uma mudança de configuração ou o reinício da cota se refletem ao reabri-lo. O contador de solicitações é guardado no banco de dados e sobrevive a reinícios e encerramentos de sessão.
+
+## Privacidade
+
+O assistente não consulta nem devolve dados privados de moradores, visitas, encomendas, documentos nem contas. Ao provedor do modelo são enviados apenas a pergunta escrita pela pessoa, as fotos que ela anexar quando o modelo tiver visão e trechos de páginas públicas da wiki do VIE. O ditado não envia nem armazena áudio; as fotos não são guardadas no servidor e o rascunho de Suporte vive apenas na sessão do navegador até enviar o formulário com consentimento. O assistente não executa ações no aplicativo.
+
+## Fonte das respostas
+
+A única fonte permitida é a wiki do GitHub do VIE (`https://github.com/efsierraa/VIE/wiki`). O aplicativo lê diretamente as páginas publicadas da wiki, sem um índice fixo: uma página nova ou editada fica disponível assim que a sincronização a publica no branch da wiki (o cache de leitura dura no máximo 60 segundos). As páginas-fonte vivem em `docs/wiki/` e são publicadas com o workflow do repositório; a regra está em [`docs/wiki-publicacion.md`](https://github.com/efsierraa/VIE/blob/main/docs/wiki-publicacion.md).
+
+O assistente usa as páginas em inglês (`*-en.md`) quando o idioma ativo da interface é inglês e as páginas em espanhol quando é espanhol; se o idioma ativo não tiver páginas correspondentes, recorre às disponíveis como reserva. O modelo recebe a instrução de responder no idioma ativo. As referências devolvidas são validadas no servidor contra as páginas reais da wiki; qualquer página inexistente é descartada e, se a resposta não ficar sustentada por nenhuma página real, mostra-se o aviso de não cobertura com link para `/soporte`.
+
+## Configuração da plataforma
+
+A superadministração da plataforma controla o assistente em `/plataforma → Assistente de suporte`:
+
+- **Assistente ativo:** interruptor para habilitá-lo ou desabilitá-lo em toda a plataforma.
+- **Chave API do OpenCode Go:** campo de senha para guardar ou substituir a chave do provedor. É guardada cifrada com `VIE_CREDENTIALS_KEY`, nunca é mostrada e tem prioridade sobre `VIE_AGENTE_API_KEY`. Se já houver uma chave guardada, deixar o campo vazio conserva a atual; **Excluir chave guardada** a apaga após confirmar. Se faltar `VIE_CREDENTIALS_KEY` ou a chave guardada não puder ser decifrada, o painel avisa e pede para digitá-la de novo ou excluí-la; a reserva do ambiente continua funcionando.
+- **Limite diário de solicitações:** inteiro entre 0 e 1.000.000. `0` ou vazio significa sem limite. O painel mostra quantas solicitações vão no dia UTC atual e os chips **Configurado**, **Configurado (ambiente)** ou **Sem API key** conforme o caso.
+
+A mudança fica registrada no log da aplicação com autor e valores anterior/novo. O guia técnico, as variáveis de ambiente e o procedimento de avaliação estão em [`docs/asistente-soporte.md`](https://github.com/efsierraa/VIE/blob/main/docs/asistente-soporte.md).

@@ -119,9 +119,15 @@ templates = Jinja2Templates(
 )
 templates.env.filters["html_catalogo"] = i18n.html_catalogo
 
-# La wiki publica Paquetes en español e inglés; un idioma futuro sin página
-# propia cae a la versión en español de forma explícita.
-WIKI_PAGINA_PAQUETES = {"es": "paquetes", "en": "paquetes-en"}
+# La wiki publica Paquetes en español, inglés y portugués. El enlace usa el
+# slug del idioma activo; la wiki es la fuente de verdad y no se consulta el
+# checkout local para decidir si la página existe.
+WIKI_PAGINA_PAQUETES = {"es": "paquetes", "en": "paquetes-en", "pt": "paquetes-pt"}
+
+
+def _slug_wiki_paquetes(idioma: str) -> str:
+    """Slug de Paquetes para el idioma activo, con español como defecto."""
+    return WIKI_PAGINA_PAQUETES.get(idioma, WIKI_PAGINA_PAQUETES["es"])
 
 HOME = {
     "admin": "/admin",
@@ -131,6 +137,7 @@ HOME = {
     ROLE_SUPERADMIN: "/plataforma",
 }
 templates.env.globals["HOME"] = HOME  # el chip del usuario enlaza al inicio de su rol
+templates.env.globals["formatear_entero"] = i18n.formatear_entero
 templates.env.globals["CODIGO_PATTERN"] = CODIGO_RE.pattern  # una sola regla: la del backend
 templates.env.globals["USUARIO_PATTERN"] = USUARIO_RE.pattern
 
@@ -1644,7 +1651,7 @@ def admin_paquetes_csv_page(
             "max_bytes": CSV_MAX_BYTES,
             "max_filas": CSV_MAX_FILAS,
             "max_mb": CSV_MAX_MB,
-            "wiki_paquetes_slug": WIKI_PAGINA_PAQUETES.get(idioma, "paquetes"),
+            "wiki_paquetes_slug": _slug_wiki_paquetes(idioma),
             "url_csv_preview": "/api/admin/paquetes/csv/preview",
             "url_csv_importar": "/api/admin/paquetes/csv/importar",
             "tabs": nav_de("admin", "paquetes-csv"),
