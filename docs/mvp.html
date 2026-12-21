@@ -109,9 +109,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .badge.ok { background: var(--green-soft); color: var(--green-dark); }
 .badge.bad { background: var(--red-soft); color: var(--red); }
 .badge.bot { background: #eef1f2; color: #455a64; }
-.badge.enhancement { background: var(--blue-soft); color: var(--blue); }
-.badge.documentation { background: var(--amber-soft); color: #8a6100; }
-.badge.bug { background: var(--red-soft); color: var(--red); }
+.badge.enhancement, .badge.label-enhancement { background: var(--blue-soft); color: var(--blue); }
+.badge.documentation, .badge.label-documentation { background: var(--amber-soft); color: #8a6100; }
+.badge.bug, .badge.label-bug { background: var(--red-soft); color: var(--red); }
 .muted { color: var(--muted); }
 .type-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
 /* bars */
@@ -422,20 +422,27 @@ footer p { margin: 4px 0; }
     var q = document.getElementById(config.q);
     var count = document.getElementById(config.count);
     if (!table || !q || !count || !table.tBodies.length) return;
-    var rows = Array.prototype.slice.call(table.tBodies[0].rows);
+    var rows = Array.prototype.slice.call(table.tBodies[0].rows).map(function (row) {
+      return { row: row, text: norm(row.textContent) };
+    });
     var selects = config.selects.map(function (id) { return document.getElementById(id); }).filter(Boolean);
     function apply() {
       var text = norm(q.value).trim();
       var shown = 0;
-      rows.forEach(function (row) {
-        var ok = !text || norm(row.dataset.search).indexOf(text) !== -1;
+      rows.forEach(function (item) {
+        var row = item.row;
+        var ok = !text || item.text.indexOf(text) !== -1;
         selects.forEach(function (sel) {
           if (sel.value === 'all') return;
           var key = sel.dataset.key;
           if (!key) return;
           var value = row.dataset[key] || '';
           if (key === 'label') {
-            ok = ok && (' ' + value + ' ').indexOf(' ' + sel.value + ' ') !== -1;
+            if (sel.value === 'none') {
+              ok = ok && (value === '' || value === 'none');
+            } else {
+              ok = ok && value.split(' ').indexOf(sel.value) !== -1;
+            }
           } else {
             ok = ok && value === sel.value;
           }
