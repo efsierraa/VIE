@@ -3,6 +3,63 @@
 {% block content %}
 <h1>{{ t('admin.titulo') }}</h1>
 
+<section class="panel-disputas" data-abiertas="{{ disputas_resumen.abiertas }}" aria-labelledby="panel-disputas-titulo">
+  <div class="panel-disputas-cabecera">
+    <h2 class="panel-disputas-titulo" id="panel-disputas-titulo">
+      {% if disputas_resumen.abiertas %}
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5"/><path d="M12 17h.01"/></svg>
+      {% else %}
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+      {% endif %}
+      {{ t('admin.disputas_panel') }}
+    </h2>
+    <div class="panel-disputas-cifra">
+      <strong>{{ disputas_resumen.abiertas }}</strong>
+      <span>{% if disputas_resumen.abiertas %}{{ t('admin.disputas_resumen_porteria', n=disputas_resumen.por_confirmar_porteria) }} · {{ t('admin.disputas_resumen_residente', n=disputas_resumen.esperando_residente) }}{% else %}{{ t('admin.disputas_sin_abiertas') }}{% endif %}</span>
+    </div>
+    <div class="panel-disputas-acciones">
+      {% if disputas_resumen.abiertas %}
+      <a class="button" href="/admin/disputas">{{ t('admin.disputas_abrir_centro') }}</a>
+      {% else %}
+      <a class="button secundario" href="/admin/disputas?estado=resuelta&dias=30">{{ t('admin.disputas_ver_resueltas') }}</a>
+      {% endif %}
+    </div>
+  </div>
+  {% if disputas_urgentes %}
+  <ul class="panel-disputas-lista">
+    {% for item in disputas_urgentes %}
+    <li>
+      <a class="panel-disputas-fila" href="/admin/disputas?caso={{ item.p.uuid }}">
+        <span class="panel-disputas-ref">{{ item.p.short_code or item.p.nombre_tercero or t('disputas.sin_codigo') }}</span>
+        <span class="panel-disputas-destino">{{ item.destino or "—" }} · {{ item.destinatario }}{% if item.p.tercero %} ({{ t('paquetes.no_registrado') }}){% endif %}</span>
+        {% if item.estado_caso == "falta_residente" %}
+        <span class="chip urgencia-media">{{ t('disputas.estado_falta_residente') }}</span>
+        {% elif item.estado_caso == "falta_porteria" %}
+        <span class="chip urgencia-alta">{{ t('disputas.estado_falta_porteria') }}</span>
+        {% elif item.estado_caso == "falta_cierre" %}
+        <span class="chip urgencia-alta">{{ t('disputas.estado_falta_cierre') }}</span>
+        {% else %}
+        <span class="chip urgencia-alta">{{ t('disputas.estado_faltan_ambas') }}</span>
+        {% endif %}
+        <span class="panel-disputas-edad">{{ item.edad_texto }}</span>
+        <svg class="panel-disputas-flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif not disputas_resumen.abiertas %}
+  <div class="panel-disputas-vacio">
+    <span class="panel-disputas-vacio-ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+    </span>
+    <div class="panel-disputas-vacio-texto">
+      <p><strong>{{ t('admin.disputas_vacio_titulo') }}</strong> {{ t('admin.disputas_vacio_texto') }}</p>
+      <p class="hint">{{ t('admin.disputas_vacio_ayuda') }}</p>
+    </div>
+  </div>
+  {% endif %}
+</section>
+
 <div class="stats">
   <a class="stat" href="/admin/historial?tipo=ingresos&fecha={{ fecha_hoy }}"><strong>{{ stats.hoy }}</strong><span>{{ t('admin.entradas_hoy') }}</span></a>
   <a class="stat" href="/admin/historial?tipo=ingresos&estado=dentro"><strong>{{ stats.dentro }}</strong><span>{{ t('admin.dentro_ahora') }}</span></a>

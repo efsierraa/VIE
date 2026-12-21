@@ -73,6 +73,14 @@ Límites: 1 MB, 1000 filas, UTF-8 separado por comas. Volver a subir el mismo ar
 
 Los estados y reglas de cada módulo están en [Visitas](visitas), [Paquetes](paquetes) y [Piscina](piscina).
 
+## Centro de disputas
+
+El panel **Disputas abiertas** de `/admin` muestra el total de disputas abiertas, cuántas esperan portería y cuántas esperan al residente, los tres casos más antiguos y el acceso a `/admin/disputas`. Cuando no hay disputas abiertas muestra el estado positivo con un enlace a las resueltas recientes. El menú flotante incluye **Disputas** con un contador accesible mientras haya casos abiertos.
+
+En `/admin/disputas` la administración del conjunto filtra por estado (abiertas, portería pendiente, esperando residente y resueltas de 7, 30 o 90 días), texto (referencia, destinatario, residente, guía o descripción), torre, apartamento, fecha de entrega y orden. Cada tarjeta muestra la referencia, el destino, el destinatario, el estado de las dos partes, la antigüedad desde la entrega (rotulada **Entregado hace…**), el método de entrega con su exoneración y la evidencia disponible. **Abrir caso** muestra el detalle con los datos de la entrega, el documento de quien reclamó y su cotejo, la foto del paquete, el historial de cambios y la acción **Confirmar lado portería**.
+
+La disputa sigue siendo de dos partes: la administración solo confirma el lado de portería y el residente confirma desde su app; si ya confirmó portería no hay botón para resolver por el residente. Cada confirmación queda en el control de ediciones. Solo entra el rol `admin` del conjunto y los casos de otro conjunto responden `404`. Guía completa en [`docs/centro-disputas-admin.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin.md) y capturas en [`docs/qa/disputas-admin-281/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-admin-281/README.md).
+
 ## Soporte y perfil
 
 - En `/admin/soporte` ves los reportes del conjunto y puedes reintentar los que quedaron `pendiente` o `error`.

@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% from "_metodo_entrega.html" import chip_metodo_entrega, chip_metodo_documento with context %}
+{% block title %}{{ t('disputas.titulo_pagina') }}{% endblock %}
+{% block wrap_clase %} wrap-disputas{% endblock %}
+{% block content %}
+{% set perfil = perfil_de_usuario(user if user is defined else None) %}
+<header class="cabecera-disputas">
+  <div>
+    <h1>{{ t('disputas.titulo') }}</h1>
+    <p class="hint">{{ t('disputas.intro') }}</p>
+  </div>
+  <a class="button secundario" href="/admin">{{ t('disputas.volver_inicio') }}</a>
+</header>
+
+<p class="solo-lector" id="disputas-anuncio" role="status" aria-live="polite"></p>
+{% if caso_inicial %}<div id="disputas-caso-inicial" data-caso-inicial="{{ caso_inicial }}" hidden></div>{% endif %}
+
+<nav class="resumen-disputas" aria-label="{{ t('disputas.resumen_aria') }}">
+  <a class="resumen-kpi" data-tono="disputa" data-kpi="abiertas" href="{{ urls_estado.abierta }}"{% if f_estado == "abierta" %} aria-current="true"{% endif %}>
+    <strong>{{ disputas_resumen.abiertas }}</strong>
+    <span>{{ t('disputas.kpi_abiertas') }}</span>
+  </a>
+  <a class="resumen-kpi" data-tono="alerta" data-kpi="porteria" href="{{ urls_estado.porteria }}"{% if f_estado == "porteria" %} aria-current="true"{% endif %}>
+    <strong>{{ disputas_resumen.por_confirmar_porteria }}</strong>
+    <span>{{ t('disputas.kpi_porteria') }}</span>
+  </a>
+  <a class="resumen-kpi" data-tono="info" data-kpi="residente" href="{{ urls_estado.residente }}"{% if f_estado == "residente" %} aria-current="true"{% endif %}>
+    <strong>{{ disputas_resumen.esperando_residente }}</strong>
+    <span>{{ t('disputas.kpi_residente') }}</span>
+  </a>
+  <a class="resumen-kpi" data-tono="ok" data-kpi="resueltas" href="{{ urls_estado.resuelta }}"{% if f_estado == "resuelta" %} aria-current="true"{% endif %}>
+    <strong>{{ disputas_resumen.resueltas }}</strong>
+    <span>{{ t('disputas.kpi_resueltas', dias=f_dias) }}</span>
+  </a>
+</nav>
+
+<form class="disputas-filtros" method="get" action="/admin/disputas" role="search" aria-label="{{ t('disputas.filtros_aria') }}">
+  <input type="hidden" name="estado" value="{{ f_estado }}">
+  {% if f_estado == "resuelta" %}<input type="hidden" name="dias" value="{{ f_dias }}">{% endif %}
+  <div class="disputas-busqueda">
+    <label for="disputas-q">{{ t('disputas.buscar_label') }}
+      <input id="disputas-q" type="search" name="q" value="{{ f_q }}" placeholder="{{ t('disputas.buscar_placeholder') }}" maxlength="80" autocomplete="off">
+    </label>
+    <button type="submit">{{ t('disputas.aplicar') }}</button>
+  </div>
+
+  <nav class="tipo-links disputas-pills" aria-label="{{ t('disputas.estado_aria') }}">
+    <a class="small" href="{{ urls_estado.abierta }}"{% if f_estado == "abierta" %} aria-current="true"{% endif %} data-pill-estado="abierta" data-conteo="{{ disputas_resumen.abiertas }}">{{ t('disputas.filtro_abiertas', n=disputas_resumen.abiertas) }}</a>
+    <a class="small" href="{{ urls_estado.porteria }}"{% if f_estado == "porteria" %} aria-current="true"{% endif %} data-pill-estado="porteria" data-conteo="{{ disputas_resumen.por_confirmar_porteria }}">{{ t('disputas.filtro_porteria', n=disputas_resumen.por_confirmar_porteria) }}</a>
+    <a class="small" href="{{ urls_estado.residente }}"{% if f_estado == "residente" %} aria-current="true"{% endif %} data-pill-estado="residente" data-conteo="{{ disputas_resumen.esperando_residente }}">{{ t('disputas.filtro_residente', n=disputas_resumen.esperando_residente) }}</a>
+    <a class="small" href="{{ urls_estado.resuelta }}"{% if f_estado == "resuelta" %} aria-current="true"{% endif %} data-pill-estado="resuelta" data-conteo="{{ disputas_resumen.resueltas }}">{{ t('disputas.filtro_resueltas', n=disputas_resumen.resueltas) }}</a>
+  </nav>
+
+  <details class="disputas-mas-filtros">
+    <summary>{{ t('disputas.mas_filtros') }}{% if filtros_avanzados %} <span>· {{ t('disputas.filtros_activos', n=filtros_avanzados) }}</span>{% else %} <span>{{ t('disputas.mas_filtros_detalle') }}</span>{% endif %}</summary>
+    <div class="disputas-filtros-avanzados">
+      {% if cfg.usa_torre %}
+      <label for="disputas-torre">{{ t('disputas.filtro_torre', torre=cfg.etiqueta_torre) }}
+        <input id="disputas-torre" name="torre" value="{{ f_torre }}" maxlength="10" placeholder="{{ t('disputas.placeholder_torre') }}" autocomplete="off">
+      </label>
+      {% endif %}
+      <label for="disputas-apto">{{ t('disputas.filtro_apto', apartamento=cfg.etiqueta_apartamento) }}
+        <input id="disputas-apto" name="apto" value="{{ f_apto }}" maxlength="10" placeholder="{{ t('disputas.placeholder_apto') }}" autocomplete="off">
+      </label>
+      <label for="disputas-desde">{{ t('disputas.desde') }}
+        <input id="disputas-desde" type="date" name="desde" value="{{ f_desde }}">
+      </label>
+      <label for="disputas-hasta">{{ t('disputas.hasta') }}
+        <input id="disputas-hasta" type="date" name="hasta" value="{{ f_hasta }}">
+      </label>
+      <label for="disputas-orden">{{ t('disputas.orden') }}
+        <select id="disputas-orden" name="orden">
+          <option value="antiguedad"{% if f_orden == "antiguedad" %} selected{% endif %}>{{ t('disputas.orden_antiguos') }}</option>
+          <option value="reciente"{% if f_orden == "reciente" %} selected{% endif %}>{{ t('disputas.orden_recientes') }}</option>
+        </select>
+      </label>
+    </div>
+  </details>
+
+  <div class="disputas-filtros-pie">
+    <p class="hint">{{ t('disputas.filtros_nota') }}</p>
+    <a class="small" href="/admin/disputas">{{ t('disputas.limpiar') }}</a>
+  </div>
+</form>
+
+<div class="resumen-lista">
+  <strong id="disputas-total" data-total="{{ disputas_total }}" role="status" aria-live="polite">{% if f_estado == "resuelta" %}{% if disputas_total == 1 %}{{ t('disputas.resultados_resueltas_uno') }}{% else %}{{ t('disputas.resultados_resueltas_otros', n=disputas_total) }}{% endif %}{% else %}{% if disputas_total == 1 %}{{ t('disputas.resultados_uno') }}{% else %}{{ t('disputas.resultados_otros', n=disputas_total) }}{% endif %}{% endif %}</strong>
+  <p class="hint">
+    {% if f_estado == "resuelta" %}
+      {% if f_orden == "reciente" %}{{ t('disputas.orden_por_resolucion') }}{% else %}{{ t('disputas.orden_por_antiguedad') }}{% endif %}
+    {% elif f_orden == "reciente" %}
+      {{ t('disputas.orden_por_recientes') }}
+    {% else %}
+      {{ t('disputas.orden_por_antiguedad') }}
+    {% endif %}
+  </p>
+</div>
+
+{% if f_estado == "resuelta" %}
+<nav class="tipo-links disputas-rango" aria-label="{{ t('disputas.rango_aria') }}">
+  {% for d in dias_opciones %}
+  <a class="small" href="{{ urls_dias[d|string] }}"{% if f_dias == d|string %} aria-current="true"{% endif %}>{{ t('disputas.rango_dias', n=d) }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+
+{% if disputas_items %}
+<section class="disputas-lista" id="disputas-lista" data-estado-filtro="{{ f_estado }}" aria-label="{{ t('disputas.lista_aria') }}">
+  {% for item in disputas_items %}
+  {% set p = item.p %}
+  {% set ref = p.short_code or p.nombre_tercero or t('disputas.sin_codigo') %}
+  <article class="disputa-caso" data-urgencia="{{ item.urgencia }}" data-caso="{{ p.uuid }}" data-estado-caso="{{ item.estado_caso }}">
+    <span class="disputa-caso-rail" aria-hidden="true"></span>
+    <div class="disputa-caso-cuerpo">
+      <div class="disputa-caso-cabecera">
+        <div class="disputa-caso-titulo">
+          {% if item.estado_caso == "resuelta" %}
+          <span class="chip status-confirmado">{{ t('disputas.estado_resuelta') }}</span>
+          {% else %}
+          <span class="chip status-disputa">{{ t('disputas.estado_abierta') }}</span>
+          {% endif %}
+          <h2>
+            <span class="disputa-caso-ref">{{ ref }}</span>
+            <span class="disputa-caso-destino">{{ item.destino or "—" }}</span>
+          </h2>
+          <p class="disputa-caso-meta">
+            <strong>{{ item.destinatario }}</strong>
+            {% if p.tercero %} · <span class="chip manual">{{ t('paquetes.no_registrado') }}</span>{% endif %}
+            {% if item.entrego %} · {{ t('paquetes.entrego') }} {{ item.entrego }}{% endif %}
+            {% if p.numero_guia %} · {{ t('paquetes.guia_label') }} {{ p.numero_guia }}{% else %} · {{ t('disputas.sin_guia') }}{% endif %}
+          </p>
+        </div>
+        <div class="disputa-caso-edad">
+          <div class="disputa-caso-edad-texto">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            {{ item.edad_texto }}
+          </div>
+          <div class="disputa-barra-edad" aria-hidden="true"><span style="width: {{ item.edad_pct }}%"></span></div>
+        </div>
+      </div>
+
+      <div class="disputa-partes" role="group" aria-label="{{ t('disputas.partes_aria') }}">
+        <div class="disputa-parte" data-lado="porteria" data-confirmada="{{ 'true' if p.resuelta_porteria else 'false' }}"{% if p.status == "disputa" and not p.resuelta_porteria %} data-accionable="true"{% endif %}>
+          <span class="disputa-parte-nombre">{{ t('disputas.parte_porteria') }}</span>
+          <span class="disputa-parte-estado">
+            {% if p.resuelta_porteria %}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>{{ t('disputas.confirmo') }}
+            {% else %}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>{{ t('disputas.pendiente') }}
+            {% endif %}
+          </span>
+          <span class="disputa-parte-nota">{% if p.resuelta_porteria %}{{ t('disputas.parte_confirmada_nota') }}{% else %}{{ t('disputas.parte_porteria_pendiente_nota') }}{% endif %}</span>
+        </div>
+        <div class="disputa-conector" data-completo="{{ 'true' if p.resuelta_porteria and p.resuelta_residente else 'false' }}" aria-hidden="true"></div>
+        <div class="disputa-parte" data-lado="residente" data-confirmada="{{ 'true' if p.resuelta_residente else 'false' }}">
+          <span class="disputa-parte-nombre">{{ t('disputas.parte_residente') }}</span>
+          <span class="disputa-parte-estado">
+            {% if p.resuelta_residente %}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>{{ t('disputas.confirmo') }}
+            {% else %}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>{{ t('disputas.pendiente') }}
+            {% endif %}
+          </span>
+          <span class="disputa-parte-nota">{% if p.resuelta_residente %}{{ t('disputas.parte_confirmada_nota') }}{% else %}{{ t('disputas.parte_residente_pendiente_nota') }}{% endif %}</span>
+        </div>
+      </div>
+
+      <div class="disputa-caso-evidencia">
+        {{ chip_metodo_entrega(p.metodo_entrega, perfil) }}
+        {% if item.metodo_doc or item.documento %}
+        {{ chip_metodo_documento(item.metodo_doc, perfil) }}
+        {% endif %}
+        {% if item.doc_verificado_at %}
+        <span class="chip {{ 'cotejo-ok' if item.doc_verificado_coincide else 'cotejo-error' }}">{{ t('disputas.cotejo_chip', resultado=(t('chip.cotejado_coincide') if item.doc_verificado_coincide else t('chip.cotejado_no_coincide'))) }}</span>
+        {% endif %}
+        {% if item.exonera %}<span class="chip exoneracion">{{ t('disputas.exoneracion_chip') }}</span>{% endif %}
+        {% if item.foto_disponible %}<span class="chip">{{ t('disputas.foto_paquete') }}</span>{% endif %}
+        {% if item.foto_documento %}<span class="chip">{{ t('disputas.foto_documento_chip') }}</span>{% endif %}
+      </div>
+
+      <div class="disputa-caso-pie">
+        <p class="hint">
+          {% if p.resuelta_at %}{{ t('disputas.resuelta_el', fecha=p.resuelta_at|dt) }} · {% endif %}
+          {{ t('disputas.entregado_el', fecha=p.delivered_at|dt) }}{% if item.doc_verificaciones %} · {% if item.doc_verificaciones == 1 %}{{ t('disputas.cotejo_uno') }}{% else %}{{ t('disputas.cotejo_otros', n=item.doc_verificaciones) }}{% endif %}{% endif %}
+        </p>
+        <div class="disputa-caso-pie-acciones">
+          <button type="button" class="button" data-abrir-caso="{{ p.uuid }}" data-caso-ref="{{ ref }}" data-caso-destino="{{ item.destino or '—' }}" aria-haspopup="dialog" aria-label="{{ t('disputas.abrir_caso_aria', referencia=ref) }}">{{ t('disputas.abrir_caso') }}</button>
+        </div>
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
+<section class="disputas-vacio" id="disputas-vacio"{% if disputas_items %} hidden{% endif %}>
+  <span class="disputas-vacio-ico" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+  </span>
+  {% if f_estado == "resuelta" %}
+  <h2>{{ t('disputas.vacio_resueltas') }}</h2>
+  <p>{{ t('disputas.vacio_resueltas_texto') }}</p>
+  <a class="button secundario" href="{{ urls_estado.abierta }}">{{ t('disputas.ver_abiertas') }}</a>
+  {% elif tiene_filtros %}
+  <h2>{{ t('disputas.vacio_filtrado_titulo') }}</h2>
+  <p>{{ t('disputas.vacio_filtrado_texto') }}</p>
+  <a class="button secundario" href="/admin/disputas">{{ t('disputas.limpiar') }}</a>
+  {% elif f_estado != "abierta" %}
+  <h2>{{ t('disputas.vacio_estado_titulo') }}</h2>
+  <p>{{ t('disputas.vacio_estado_texto') }}</p>
+  <a class="button secundario" href="{{ urls_estado.abierta }}">{{ t('disputas.ver_abiertas') }}</a>
+  {% else %}
+  <h2>{{ t('disputas.vacio_titulo') }}</h2>
+  <p>{{ t('disputas.vacio_texto') }}</p>
+  <a class="button secundario" href="/admin/disputas?estado=resuelta&dias=30">{{ t('admin.disputas_ver_resueltas') }}</a>
+  {% endif %}
+</section>
+
+{% if pager_disputas.anterior or pager_disputas.siguiente %}
+<p class="paginador">
+  {% if pager_disputas.anterior %}<a class="small" href="{{ pager_disputas.url_anterior }}">{{ t('comun.anterior') }}</a>{% endif %}
+  <span>{{ t('comun.pagina', pagina=pager_disputas.pagina) }}</span>
+  {% if pager_disputas.siguiente %}<a class="small" href="{{ pager_disputas.url_siguiente }}">{{ t('comun.siguiente') }}</a>{% endif %}
+</p>
+{% endif %}
+
+<dialog id="drawer-disputa" class="drawer-disputa" aria-labelledby="drawer-titulo" aria-describedby="drawer-resumen" data-url-detalle="/api/admin/disputas/{uuid}" data-url-resolver="/api/packages/{uuid}/resolver" data-url-foto="/api/packages/{uuid}/foto" data-url-documento-foto="/api/packages/{uuid}/documento-foto" data-url-historial="/admin/historial?tipo=paquetes">
+  <div class="drawer-disputa-cabecera">
+    <div class="drawer-disputa-cabecera-texto">
+      <p class="drawer-disputa-kicker">{{ t('disputas.caso_kicker') }}</p>
+      <h2 id="drawer-titulo" tabindex="-1"><span class="disputa-caso-ref" id="drawer-ref"></span> <span class="disputa-caso-destino" id="drawer-destino"></span></h2>
+      <span class="chip status-disputa" id="drawer-chip"></span>
+      <p class="solo-lector" id="drawer-resumen"></p>
+    </div>
+    <button type="button" class="cerrar-drawer" id="cerrar-drawer" aria-label="{{ t('disputas.cerrar_caso') }}">✕</button>
+  </div>
+
+  <div class="drawer-disputa-cuerpo" id="drawer-cuerpo" aria-busy="false">
+    <div class="disputa-esqueleto" id="drawer-esqueleto" hidden aria-hidden="true">
+      <div class="esqueleto-disputa-linea"></div>
+      <div class="esqueleto-disputa-bloque"></div>
+      <div class="esqueleto-disputa-bloque"></div>
+      <div class="esqueleto-disputa-bloque"></div>
+    </div>
+    <p class="solo-lector" id="drawer-cargando" role="status" aria-live="polite" hidden>{{ t('disputas.cargando_caso') }}</p>
+    <div class="disputa-error" id="drawer-error" role="alert" hidden>
+      <p id="drawer-error-texto">{{ t('disputas.error_caso') }}</p>
+      <button type="button" class="button secundario" id="drawer-reintentar">{{ t('disputas.reintentar') }}</button>
+    </div>
+    <p class="alert error" id="drawer-accion-error" role="alert" hidden></p>
+    <p class="aviso-disputa-inline" id="drawer-aviso" role="status" aria-live="polite" hidden></p>
+    <div id="drawer-contenido" hidden></div>
+  </div>
+
+  <div class="drawer-disputa-pie" id="drawer-pie" hidden>
+    <a class="small" id="drawer-historial-enlace" href="/admin/historial?tipo=paquetes">{{ t('disputas.ver_historial') }}</a>
+    <p class="hint" id="drawer-pie-nota" hidden></p>
+    <div class="acciones">
+      <button type="button" class="button secundario" id="cerrar-drawer-abajo">{{ t('comun.cerrar') }}</button>
+      <button type="button" class="button" id="confirmar-porteria" hidden>{{ t('disputas.confirmar_porteria') }}</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dialogo-confirmar-disputa" class="dialogo-entrega" aria-labelledby="confirmar-disputa-titulo" aria-describedby="confirmar-disputa-texto">
+  <h2 id="confirmar-disputa-titulo">{{ t('disputas.confirmar_titulo') }}</h2>
+  <p id="confirmar-disputa-texto">{{ t('disputas.confirmar_texto') }}</p>
+  <p class="hint" id="confirmar-disputa-contexto"></p>
+  <p class="alert alerta" id="confirmar-disputa-exonera" hidden>{{ t('disputas.exonera_si') }}</p>
+  <div class="row">
+    <button type="button" class="button secundario" id="confirmar-cancelar">{{ t('comun.cancelar') }}</button>
+    <button type="button" class="button" id="confirmar-aceptar">{{ t('disputas.confirmar_si') }}</button>
+  </div>
+</dialog>
+
+{% include "_verificar_documento.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ estatico('/static/js/identificacion.js') }}" defer></script>
+<script src="{{ estatico('/static/js/lector_usb.js') }}" defer></script>
+<script src="{{ estatico('/static/js/verificacion_documento.js') }}" defer></script>
+<script src="{{ estatico('/static/js/admin_disputas.js') }}" defer></script>
+{% endblock %}
