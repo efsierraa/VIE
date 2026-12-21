@@ -216,6 +216,17 @@ When the building does not use towers, the field disappears from forms, filters 
 
 Details, migration and default values in [docs/configuracion-conjunto-en.md](docs/configuracion-conjunto-en.md).
 
+### Building time zone
+
+Each building can choose an IANA time zone in **Administration → Building configuration**
+(`/admin`). Without an override it inherits the country profile's zone (`America/Bogota`,
+`America/Mexico_City`, or `America/New_York`); the curated options include several zones
+in Mexico and the United States. The effective zone is used for visible dates and times,
+“today”, day filters, daily metrics, exports, reminders, and contingency CSV dates.
+Stored timestamps remain in UTC, and expirations, QR codes, and tokens do not change. The
+support assistant's daily limit remains global in UTC and does not reset per building time
+zone. Details in [docs/paises-en.md](docs/paises-en.md).
+
 The first superadministrator is created from the console; everything else is done from `/plataforma`:
 
 ```powershell
@@ -463,9 +474,9 @@ Spanish version in
 
 - **Format:** UTF-8 comma-separated CSV, at most 1 MB and 1000 data rows. The header is
   `fecha_hora,destinatario,usuario,nombres,apellidos,torre,apartamento,descripcion,guia,recibido_por,estado,celular,marca_unica`.
-  Date and time are written in Bogotá time (`YYYY-MM-DD HH:MM`). If the community does not
-  use towers, `torre` may be empty or omitted; configured tower and apartment labels and
-  alphanumeric values such as `A1`, `PH`, or `101-A` are accepted.
+  Date and time are written in the building's effective time zone (`YYYY-MM-DD HH:MM`).
+  If the community does not use towers, `torre` may be empty or omitted; configured tower
+  and apartment labels and alphanumeric values such as `A1`, `PH`, or `101-A` are accepted.
 - **Residents and third parties:** a resident is identified by `usuario` or by an exact
   match of first names, last names, and location; if missing or ambiguous, the row is
   rejected. Third parties are created with `tercero=True` and the available data.

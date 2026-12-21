@@ -77,7 +77,7 @@ linhas com filtros de **fecha**, **texto** e **torre/apto**:
 | Tipo | Adulto / Criança / Convidado (chip) |
 | Vínculo | "con {acompañante}" ou "invitado de {padrino}" |
 | Destino | Torre e apartamento guardados ao entrar; mostrados com as etiquetas configuradas do condomínio |
-| Entrada / Salida | Hora local (Bogotá) |
+| Entrada / Salida | Hora local do condomínio (seu fuso horário efetivo) |
 | Duración | Calculada quando já saiu |
 
 A **exportação para Excel** (`/admin/exportar?piscina=1`) adiciona uma planilha

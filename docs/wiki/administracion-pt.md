@@ -19,7 +19,7 @@ No uso diário você digita o código atual (ou um backup). São 5 tentativas a 
 
 - **Avisos e convites por e-mail**: ligado por padrão quando o mestre e o SMTP estão configurados.
 - **Lembretes por WhatsApp (Twilio)**: desligado por padrão.
-- **Configuração do condomínio:** define se o condomínio usa torre e como se chamam os campos de torre e apartamento; ver a seção seguinte.
+- **Configuração do condomínio:** define se o condomínio usa torre e como se chamam os campos de torre e apartamento, e o fuso horário do condomínio; ver as seções seguintes.
 
 Os interruptores ficam desabilitados se faltar a configuração ou o mestre global da plataforma estiver desligado. Cada mudança fica no controle de edições.
 
@@ -28,6 +28,14 @@ Os interruptores ficam desabilitados se faltar a configuração ou o mestre glob
 Em `/admin` → **Configuração do condomínio** a administração decide se o condomínio usa torre e como se chamam os campos de torre e apartamento (por exemplo **Bloco** e **Departamento**; máximo de 40 caracteres, apenas letras e espaços). A mudança se aplica a formulários, tabelas, filtros, passes, alertas, mensagens e exportação, e fica no controle de edições. Não muda os valores guardados de registros históricos. Os campos «Rótulo para torre» e «Rótulo para apartamento» ficam empilhados em largura total no celular (até 560 px) e compartilham duas colunas alinhadas a partir de 561 px, com controles de 44 px até 700 px e foco visível.
 
 Se o condomínio não usa torre, o campo desaparece de formulários, filtros e validações; um morador é guardado apenas com apartamento. Os registros existentes conservam sua torre e as telas continuam mostrando-a quando existe. A importação CSV mantém as colunas `torre` e `apartamento`: com a torre desativada, `torre` deve existir mas pode ir vazia. O guia completo está em [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md) e sua versão em inglês em [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+
+## Fuso horário do condomínio
+
+Em `/admin` → **Configuração do condomínio**, a administração do condomínio escolhe o fuso horário IANA com que o edifício opera. A opção **Conforme o país** (valor vazio) herda o fuso do perfil do país: `America/Bogota` na Colômbia, `America/Mexico_City` no México, `America/New_York` nos Estados Unidos e `America/Sao_Paulo` no Brasil. Também é possível escolher outro fuso curado do país (por exemplo `America/Cancun` no México, `America/Los_Angeles` nos Estados Unidos ou `America/Manaus` e `America/Cuiaba` no Brasil). Cada opção mostra o rótulo localizado e o identificador IANA visível; se o registro conservar um fuso histórico fora da lista, ele aparece como opção personalizada selecionada. Abaixo do seletor indica-se o fuso efetivo e sua origem («conforme o país» ou «personalizado») e atualiza-se ao mudar a opção.
+
+O fuso efetivo é usado nas datas e horas mostradas, no «hoje» das telas, nos limites de dia do histórico e das métricas, nas exportações, nos lembretes de encomendas e na validação, vista prévia e formato de datas do CSV de contingência. As marcas salvas continuam em UTC: mudar o fuso não altera os instantes existentes nem vencimentos, códigos QR ou tokens. O limite diário do assistente de suporte (#212) continua global em UTC e não é reiniciado pelo fuso do condomínio.
+
+A mudança é salva com o mesmo botão **Salvar configuração** e fica no controle de edições. Apenas o papel `admin` do condomínio pode alterá-la; a superadministração, os porteiros, os moradores e a piscina não. Um fuso fora do catálogo do país é recusado com `400`. Detalhes técnicos, catálogo e migração em [`docs/paises-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-pt.md).
 
 ## Contas
 

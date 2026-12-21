@@ -13,11 +13,12 @@ La administración del conjunto (rol `admin`) la edita en **Administración → 
 del conjunto**, en `/admin`. La superadministración de plataforma no tiene datos operativos
 y no puede cambiar estos valores; guarda, piscina y residentes tampoco.
 
-El formulario tiene tres controles:
+El formulario tiene cuatro controles:
 
 - **El conjunto usa torre**: activa o desactiva el campo de torre.
 - **Etiqueta para torre**: nombre visible del campo (máximo 40 caracteres, solo letras y espacios).
 - **Etiqueta para apartamento**: nombre visible del campo (máximo 40 caracteres, solo letras y espacios).
+- **Zona horaria**: zona IANA del conjunto; vacía hereda la del país (ver más abajo).
 
 Los dos campos de etiqueta se apilan a ancho completo en móvil (hasta 560 px) y, desde
 561 px, comparten dos columnas de igual ancho con los controles alineados en la misma
@@ -27,9 +28,27 @@ horizontal. Las capturas y medidas están en
 [`docs/qa/campos-configuracion-245/`](qa/campos-configuracion-245/README.md).
 
 Al guardar se llama a `PATCH /api/admin/configuracion` con
-`{"usa_torre": bool, "etiqueta_torre": str, "etiqueta_apartamento": str}`. La respuesta
-devuelve los valores guardados y la edición queda en el control de ediciones del conjunto
-con el resto de cambios auditados.
+`{"usa_torre": bool, "etiqueta_torre": str, "etiqueta_apartamento": str, "zona_horaria": str}`.
+La respuesta devuelve los valores guardados, `zona_horaria` y `zona_horaria_efectiva`, y la
+edición queda en el control de ediciones del conjunto con el resto de cambios auditados.
+Si `zona_horaria` no viene en el JSON se conserva el valor actual; `""` o `null` limpia el
+override.
+
+## Zona horaria del conjunto
+
+El selector `#config-zona-horaria` (`name="zona_horaria"`) está a ancho completo bajo las
+etiquetas de torre y apartamento, fuera de la rejilla de dos columnas. La opción vacía
+**Según el país** muestra la zona del perfil del país; las demás opciones son las zonas
+curadas del país con su etiqueta localizada e ID IANA visible. Una zona histórica fuera de
+la lista aparece seleccionada como opción personalizada. Debajo, `#config-zona-efectiva`
+(`role="status"`) indica la zona efectiva y su origen y se actualiza al cambiar el selector.
+Los controles miden al menos 44 px de alto y 16 px de texto, con foco visible, y se apilan
+sin desbordamiento horizontal en móvil.
+
+La zona efectiva se usa en todas las fechas y horas dependientes de la hora local; las
+marcas guardadas siguen en UTC y los vencimientos, QR y tokens no cambian. El límite diario
+del asistente de soporte sigue siendo global en UTC. Detalle del catálogo y los fallbacks
+en [docs/paises.md](paises.md).
 
 ## Comportamiento con torre desactivada
 

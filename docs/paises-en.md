@@ -24,7 +24,7 @@ countries “in preparation”.
 | WhatsApp | 10 to 15 digits; landlines with `57` not starting with `3`, ambiguous numbers, and 7–9 digit numbers are skipped; explicit international numbers of 11–15 digits are kept | 10 to 15 digits; 10-digit national numbers receive `52`; explicit international numbers of 11–15 digits are kept | 10 to 15 digits; 10-digit national numbers receive `1`; explicit international numbers of 11–15 digits are kept | 12 to 15 digits; 11-digit national numbers receive `55`; explicit international numbers of 12–15 digits are kept |
 | Documents | `CC` (national ID card), `CE` (foreigner ID card), `PAS` | `INE` (voter ID), `CURP`, `PAS` | `DL` (driver's license), `ID` (state ID), `PAS` | `CPF` (default), `RG` (Registro Geral), `CNH` (Carteira Nacional de Habilitação), `PAS` |
 | Default type | `CC` | `INE` | `DL` | `CPF` |
-| Time zone | `America/Bogota` | `America/Mexico_City` | `America/New_York` | `America/Sao_Paulo` |
+| Profile time zone | `America/Bogota` | `America/Mexico_City` | `America/New_York` | `America/Sao_Paulo` |
 | Mobile placeholder | `e.g. 300 123 4567` | `e.g. 55 1234 5678` | `e.g. 212 555 1234` | `e.g. 11 91234 5678` |
 
 In Brazil, a number with prefix `55` only works for WhatsApp if the national part is
@@ -37,11 +37,41 @@ from a browser. `CC` and `CE` keep Colombia's PDF417/QR/MRZ readers. Document co
 global and stable: a record saved with a type the current country no longer offers keeps
 its label and historical validation.
 
-**Time-zone limitation:** each profile uses one IANA zone for the whole country. Mexico is
-represented by `America/Mexico_City`, the United States by `America/New_York`, and Brazil
-by `America/Sao_Paulo`; states, regions, or cities are not distinguished. If that
-precision is needed later, it must be added to the profile or building before promising
-it. Dates, “today”, the daily notice key, and exports use that single zone.
+**Profile time zone:** each profile uses one default IANA zone for the whole country.
+Mexico is represented by `America/Mexico_City`, the United States by `America/New_York`,
+and Brazil by `America/Sao_Paulo`. The building can choose another curated zone of its
+country (see below).
+
+## Time zone per building
+
+Each building stores an optional IANA time zone in `Conjunto.zona_horaria`
+(`VARCHAR(64)`, `NULL` by default). A `NULL` value inherits the country profile's default
+zone (`Conjunto.pais`): `America/Bogota` in Colombia, `America/Mexico_City` in Mexico,
+`America/New_York` in the United States, and `America/Sao_Paulo` in Brazil. Building
+administration can choose another curated zone of its country to operate in territories
+with several zones (for example `America/Cancun` or `America/Monterrey` in Mexico,
+`America/Los_Angeles` in the United States, or `America/Manaus`, `America/Cuiaba`,
+`America/Rio_Branco`, and `America/Noronha` in Brazil).
+
+The curated list lives in `ZONAS_POR_PAIS` (`app/paises.py`) for each enabled country.
+On save, the zone must belong to the building country's catalog and exist in `zoneinfo`;
+arbitrary strings are not accepted. On read, `zona_horaria_efectiva(conjunto)` uses the
+stored zone if it is a valid IANA identifier, even if it is historical and no longer in
+the curated list; if it is `NULL` or invalid, it falls back to the country profile zone
+and finally to Colombia. `ZoneInfo` instances are cached by name. The effective origin is
+"according to the country" when inherited or "custom" when there is a valid override.
+
+Everything that depends on local time uses the building's effective zone: displayed dates
+and times (`fmt_dt`/`fmt_date`), screen “today”, day limits for history, metrics and
+exports, `fecha_hoy`, package reminders and their daily key, and the validation, preview,
+and date formatting of the contingency CSV. Browser data (`data-perfil-pais`, `perfil_ui`,
+and `perfil_json`) carries the building's effective zone. Stored timestamps remain in UTC,
+and changing the zone does not modify existing instants; expirations, QR codes, and
+security tokens are not reinterpreted in local time.
+
+**Support assistant daily limit (#212):** the support assistant request limit remains
+global for the whole platform and resets at midnight UTC; it does not reset or get cut per
+building time zone (explicit decision of #258).
 
 ## Migration and existing records
 

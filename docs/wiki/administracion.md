@@ -19,7 +19,7 @@ En el uso diario digitas el código actual (o un respaldo). Hay 5 intentos cada 
 
 - **Avisos e invitaciones por correo**: encendido por defecto cuando el maestro y SMTP están configurados.
 - **Recordatorios por WhatsApp (Twilio)**: apagado por defecto.
-- **Configuración del conjunto:** define si el conjunto usa torre y cómo se llaman los campos de torre y apartamento; ver la sección siguiente.
+- **Configuración del conjunto:** define si el conjunto usa torre y cómo se llaman los campos de torre y apartamento, y la zona horaria del conjunto; ver las secciones siguientes.
 
 Los interruptores se deshabilitan si falta la configuración o el maestro global de la plataforma está apagado. Cada cambio queda en el control de ediciones.
 
@@ -28,6 +28,14 @@ Los interruptores se deshabilitan si falta la configuración o el maestro global
 En `/admin` → **Configuración del conjunto** la administración decide si el conjunto usa torre y cómo se llaman los campos de torre y apartamento (por ejemplo **Bloque** y **Departamento**; máximo 40 caracteres, solo letras y espacios). El cambio se aplica a formularios, tablas, filtros, pases, alertas, mensajes y exportación, y queda en el control de ediciones. No cambia los valores guardados de registros históricos. Los campos «Etiqueta para torre» y «Etiqueta para apartamento» se apilan a ancho completo en móvil (hasta 560 px) y comparten dos columnas alineadas desde 561 px, con controles de 44 px hasta 700 px y foco visible.
 
 Si el conjunto no usa torre, el campo desaparece de formularios, filtros y validaciones; un residente se guarda solo con apartamento. Los registros existentes conservan su torre y las vistas la siguen mostrando cuando existe. La importación CSV mantiene las columnas `torre` y `apartamento`: con torre desactivada, `torre` debe existir pero puede ir vacía. La guía completa está en [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md) y su versión en inglés en [`docs/configuracion-conjunto-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto-en.md).
+
+## Zona horaria del conjunto
+
+En `/admin` → **Configuración del conjunto**, la administración del conjunto elige la zona horaria IANA con la que opera el edificio. La opción **Según el país** (valor vacío) hereda la zona del perfil del país: `America/Bogota` en Colombia, `America/Mexico_City` en México y `America/New_York` en Estados Unidos. También puede elegir otra zona curada de su país (por ejemplo `America/Cancun` en México o `America/Los_Angeles` en Estados Unidos). Cada opción muestra la etiqueta localizada y el identificador IANA visible; si el registro conserva una zona histórica fuera de la lista, se muestra como opción personalizada seleccionada. Debajo del selector se indica la zona efectiva y su origen («según el país» o «personalizada») y se actualiza al cambiar la opción.
+
+La zona efectiva se usa en las fechas y horas mostradas, el «hoy» de las pantallas, los límites de día del historial y las métricas, las exportaciones, los recordatorios de paquetes y la validación, vista previa y formato de fechas del CSV de contingencia. Las marcas guardadas siguen en UTC: cambiar la zona no modifica los instantes existentes ni los vencimientos, códigos QR o tokens. El límite diario del asistente de soporte (#212) sigue siendo global en UTC y no se reinicia por la zona del conjunto.
+
+El cambio se guarda con el mismo botón **Guardar configuración** y queda en el control de ediciones. Solo el rol `admin` del conjunto puede cambiarlo; la superadministración, guardas, residentes y piscina no. Una zona fuera del catálogo del país se rechaza con `400`. Detalle técnico, catálogo y migración en [`docs/paises.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises.md).
 
 ## Cuentas
 

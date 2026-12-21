@@ -77,7 +77,7 @@ filas con filtros de **fecha**, **texto** y **torre/apto**:
 | Tipo | Adulto / Niño / Invitado (chip) |
 | Vínculo | "con {acompañante}" o "invitado de {padrino}" |
 | Destino | Torre y apartamento guardados al entrar; se muestran con las etiquetas configuradas del conjunto |
-| Entrada / Salida | Hora local (Bogotá) |
+| Entrada / Salida | Hora local del conjunto (su zona horaria efectiva) |
 | Duración | Calculada cuando ya salió |
 
 La **exportación a Excel** (`/admin/exportar?piscina=1`) agrega una hoja

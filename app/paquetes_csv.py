@@ -22,7 +22,7 @@ Reglas de la importación:
   los recordatorios los excluyen; no se envían avisos al residente.
 - La fecha de recepción se convierte a UTC naive para `Package.created_at`,
   igual que `utcnow()` en el resto de la app; la vista previa muestra la hora
-  local de Bogotá.
+  local de la zona horaria efectiva del conjunto.
 - Toda importación confirmada se registra en el control de ediciones con el
   usuario, el conteo de filas y una referencia al archivo (nombre y sha256).
 - La importación es por fila para los errores de datos (se informa el motivo y
@@ -64,8 +64,8 @@ from app.configuracion_conjunto import (
     texto_destino,
 )
 from app.contactos import ContactoInvalido, normalizar_celular
-from app.models import Package, User
-from app.utils import BOGOTA
+from app.models import Conjunto, Package, User
+from app.paises import zona_horaria_efectiva
 
 log = logging.getLogger("vie")
 
@@ -216,12 +216,13 @@ def _parsear_filas(raw: bytes) -> tuple[list[tuple[int, list[str]]], list[str]]:
     return filas, cabecera
 
 
-def _parsear_fecha_hora(valor: str) -> datetime:
+def _parsear_fecha_hora(valor: str, zona) -> datetime:
     """Fecha/hora de recepción → UTC naive.
 
-    Formato canónico `AAAA-MM-DD HH:MM` en hora de Bogotá (UTC-5). También se
-    aceptan segundos y marcas ISO 8601 con zona explícita (`-05:00`, `Z`). Una
-    marca ISO con `T` pero sin zona se rechaza para no asumir una zona distinta.
+    Formato canónico `AAAA-MM-DD HH:MM` en la zona horaria efectiva del
+    conjunto. También se aceptan segundos y marcas ISO 8601 con zona explícita
+    (`-05:00`, `Z`). Una marca ISO con `T` pero sin zona se rechaza para no
+    asumir una zona distinta.
     """
     texto = _limpiar(valor)
     invalida = i18n.t("error.api.paquetes_csv_fecha_invalida", valor=valor)
@@ -247,15 +248,15 @@ def _parsear_fecha_hora(valor: str) -> datetime:
     if momento is None:
         raise ErrorFila(invalida)
     if momento.tzinfo is None:
-        local = momento.replace(tzinfo=BOGOTA)
+        local = momento.replace(tzinfo=zona)
     else:
-        local = momento.astimezone(BOGOTA)
+        local = momento.astimezone(zona)
     # El rango se valida en la fecha local del edificio, antes de pasar a UTC,
     # para no rechazar 2000-01-01 00:30 ni 2100-12-31 23:30 por el cambio de día.
     if local.year < 2000 or local.year > 2100:
         raise ErrorFila(invalida)
     # Margen de 5 minutos para relojes desfasados entre dispositivos.
-    if local > datetime.now(BOGOTA) + timedelta(minutes=5):
+    if local > datetime.now(zona) + timedelta(minutes=5):
         raise ErrorFila(i18n.t("error.api.paquetes_csv_fecha_futura"))
     return local.astimezone(timezone.utc).replace(tzinfo=None)
 
@@ -314,6 +315,7 @@ def _validar_fila(
     cfg: dict,
     por_usuario: dict[str, list[dict]],
     por_nombre_ubicacion: dict[tuple[str, str, str, str], list[dict]],
+    zona,
 ) -> dict:
     for campo, maximo in MAX_LARGO.items():
         if len(valores[campo]) > maximo:
@@ -321,7 +323,7 @@ def _validar_fila(
                 i18n.t("error.api.paquetes_csv_campo_largo", campo=campo, max=maximo)
             )
 
-    fecha_utc = _parsear_fecha_hora(valores["fecha_hora"])
+    fecha_utc = _parsear_fecha_hora(valores["fecha_hora"], zona)
 
     destinatario_norm = _normalizar_texto(valores["destinatario"])
     if destinatario_norm in ("residente", "resident"):
@@ -494,7 +496,7 @@ def _validar_fila(
         clave_contingencia = f"auto:{digest}"
 
     fecha_local = (
-        fecha_utc.replace(tzinfo=timezone.utc).astimezone(BOGOTA).strftime("%Y-%m-%d %H:%M")
+        fecha_utc.replace(tzinfo=timezone.utc).astimezone(zona).strftime("%Y-%m-%d %H:%M")
     )
     return {
         "linea": 0,
@@ -814,9 +816,15 @@ def _procesar(
     if importar:
         _iniciar_transaccion_sqlite(db)
     filas_crudas, cabecera = _parsear_filas(raw)
-    cfg = configuracion_ubicacion(admin)
-    mapa = _mapear_cabecera(cabecera, cfg)
     cid = admin.conjunto_id
+    conjunto = db.get(Conjunto, cid) if cid is not None else None
+    if conjunto is None:
+        log.warning("paquetes_csv_sin_conjunto admin=%s cid=%s", admin.id, cid)
+        db.rollback()
+        raise HTTPException(400, i18n.t("error.api.paquetes_csv_sin_conjunto"))
+    cfg = configuracion_ubicacion(conjunto)
+    zona = zona_horaria_efectiva(conjunto)
+    mapa = _mapear_cabecera(cabecera, cfg)
     por_usuario, por_nombre_ubicacion = _indice_residentes(db, admin, cid, cfg)
 
     filas: list[dict] = []
@@ -839,7 +847,7 @@ def _procesar(
         for indice, nombre in mapa.items():
             valores[nombre] = _limpiar(cruda[indice]) if indice < len(cruda) else ""
         try:
-            fila = _validar_fila(valores, admin, cfg, por_usuario, por_nombre_ubicacion)
+            fila = _validar_fila(valores, admin, cfg, por_usuario, por_nombre_ubicacion, zona)
         except ErrorFila as exc:
             filas.append(
                 {
