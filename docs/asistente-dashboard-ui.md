@@ -46,11 +46,11 @@ Base: `/api/plataforma/asistente`.
 ### Decisiones de integración
 
 - **Allowance diaria:** `allowance_diaria` es un entero de solicitudes por día UTC (`0` bloquea; vacío usa la allowance dinámica o global). El diálogo lo muestra con esa unidad y la vista previa usa los mismos mensajes que el backend envía al usuario limitado.
-- **Proyección:** el backend proyecta el mes UTC en curso según el día actual; la UI etiqueta la proyección con el día UTC actual y muestra el valor que devuelve la API.
+- **Proyección:** el backend proyecta el mes UTC en curso según el día actual; la UI muestra el valor que devuelve la API sin afirmar un día base que la respuesta no expone.
 - **Usuarios:** el total de la estadística «Usuarios» sale de `/usuarios` sin filtros; la búsqueda de la tabla no reduce la estadística.
 - **Presupuesto:** los valores numéricos se envían como números JSON y solo viajan los campos que cambiaron respecto a los valores cargados; vaciar un campo numérico antes lleno envía `0`, y `precios: []` borra todos los precios. Quitar un presupuesto mensual configurado pide confirmación. El formulario conserva cambios pendientes ante recargas de resumen mientras la tarjeta sigue abierta y los descarta al cerrarla o tras guardar.
 - **Resumen:** las estadísticas de gasto del periodo, tokens y solicitudes salen de `/resumen.totales`; el presupuesto restante, la proyección y la barra/chips de presupuesto usan el bloque mensual de la API e indican «(mes)» en sus etiquetas. Si están configurados a la vez topes en USD y en tokens, la barra y los chips muestran el que tiene mayor porcentaje consumido; el backend aplica ambos topes.
-- **Auditoría:** la API no expone un `actualizado_at`/`actualizado_por` del presupuesto; la línea «Última actualización» solo se muestra si el backend llegara a enviarlos.
+- **Auditoría:** la API no expone `actualizado_at`/`actualizado_por` del presupuesto; la UI no muestra una línea de última actualización para no presentar datos que no llegan.
 - **Exportación:** la UI valida el `Content-Type` (`text/csv` o `application/json`) antes de descargar el blob y usa el nombre de `Content-Disposition` si viene.
 
 ## Estados y accesibilidad

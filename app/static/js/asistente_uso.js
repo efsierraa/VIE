@@ -11,6 +11,7 @@ const USO_VIDA_BLOB_MS = 60000;
 const USO_TIMEOUT_EXPORTAR_MS = 60000;
 const USO_MAX_EXPORT_BYTES = 25 * 1024 * 1024;
 const tarjetaUso = document.getElementById("asistente-uso");
+const versionesUso = new Map();
 let abridorLimitesUso = null;
 let contadorSeriesUso = 0;
 
@@ -319,13 +320,13 @@ function terminarCargaUso() {
 }
 
 function nuevaVersionUso(clave) {
-  const siguiente = Number(tarjetaUso.dataset[clave] || "0") + 1;
-  tarjetaUso.dataset[clave] = String(siguiente);
+  const siguiente = (versionesUso.get(clave) || 0) + 1;
+  versionesUso.set(clave, siguiente);
   return siguiente;
 }
 
 function versionVigenteUso(clave, version) {
-  return Number(tarjetaUso.dataset[clave] || "0") === version;
+  return versionesUso.get(clave) === version;
 }
 
 function mostrarErrorUso(idCaja, mensaje, idTexto = "") {
@@ -373,18 +374,6 @@ function mostrarErrorFiltroUso(mensaje) {
 
 function ocultarErrorFiltroUso() {
   ocultarErrorUso("asistente-uso-filtro-error");
-}
-
-function diaProyeccionUso(datos) {
-  const pres = datos && datos.presupuesto ? datos.presupuesto : {};
-  const periodo = datos && datos.periodo ? datos.periodo : {};
-  const candidatos = [pres.dia_actual, periodo.dia_actual, datos && datos.dia_actual];
-  for (const candidato of candidatos) {
-    const numero = numeroUso(candidato);
-    if (numero !== null && numero > 0) return Math.trunc(numero);
-  }
-  const diaActual = new Date().getUTCDate();
-  return diaActual > 0 ? diaActual : null;
 }
 
 function textoProyeccionUso(proyeccion, esUsd) {
@@ -442,12 +431,6 @@ function pintarResumenUso(datos) {
   fijarTextoUso("asistente-uso-tokens", formatearEnteroUso(totalesTokens));
   fijarTextoUso("asistente-uso-solicitudes", formatearEnteroUso(totalesSolicitudes));
 
-  if (totales.usuarios_activos !== undefined && totales.usuarios_activos !== null) {
-    fijarTextoUso("asistente-uso-usuarios-activos", formatearEnteroUso(totales.usuarios_activos));
-    tarjetaUso.dataset.usuariosActivos = "resumen";
-  } else if (tarjetaUso.dataset.usuariosActivos !== "usuarios") {
-    tarjetaUso.dataset.usuariosActivos = "pendiente";
-  }
 
   const chipEstado = document.getElementById("asistente-uso-chip-estado");
   const chipGasto = document.getElementById("asistente-uso-chip-gasto");
@@ -573,16 +556,10 @@ function pintarResumenUso(datos) {
         proyDetalle.textContent = window.tSeguro("plataforma.uso_proyeccion_sin_datos");
       } else {
         const porcentajeProyeccion = presupuestoValor > 0 ? (proyeccion / presupuestoValor) * 100 : 0;
-        const parametros = {
+        proyDetalle.textContent = window.tSeguro("plataforma.uso_proyeccion_generica", {
           monto: textoProyeccionUso(proyeccion, esUsd),
           porcentaje: formatearPorcentajeUso(porcentajeProyeccion),
-        };
-        const dia = diaProyeccionUso(datos);
-        if (dia !== null) {
-          proyDetalle.textContent = window.tSeguro("plataforma.uso_proyeccion_dia", {...parametros, dia});
-        } else {
-          proyDetalle.textContent = window.tSeguro("plataforma.uso_proyeccion_generica", parametros);
-        }
+        });
       }
     }
   }
@@ -1107,10 +1084,7 @@ function pintarUsuariosUso(datos, filtros) {
 
   limpiarHijosUso(cuerpo);
   const sinFiltros = !filtros.buscar;
-  if (sinFiltros && tarjetaUso.dataset.usuariosActivos !== "resumen") {
-    fijarTextoUso("asistente-uso-usuarios-activos", formatearEnteroUso(total));
-    tarjetaUso.dataset.usuariosActivos = "usuarios";
-  }
+  if (sinFiltros) fijarTextoUso("asistente-uso-usuarios-activos", formatearEnteroUso(total));
 
   if (!usuarios.length) {
     if (vacio) vacio.hidden = false;
@@ -1184,6 +1158,7 @@ async function cargarUsuariosUso(opciones = {}) {
   const porPagina = Math.max(1, numeroUso(datos.por_pagina) ?? USO_POR_PAGINA);
   const paginas = Math.max(1, Math.ceil(total / porPagina));
   if (total > 0 && pagina > paginas && !opciones.reintento) {
+    if (!versionVigenteUso("versionUsuarios", version)) return false;
     tarjetaUso.dataset.pagina = String(paginas);
     return cargarUsuariosUso({...opciones, reintento: true});
   }
@@ -1398,21 +1373,6 @@ function pintarPresupuestoFormularioUso(pres) {
       } else if (!contenedorPrecios.querySelector(".uso-precio-fila")) {
         anadirFilaPrecioUso(null, false);
       }
-    }
-  }
-
-  const actualizado = document.getElementById("asistente-uso-actualizado");
-  if (actualizado) {
-    const fecha = pres.actualizado_at || pres.ultima_actualizacion || "";
-    const actor = pres.actualizado_por || pres.actor || "";
-    if (fecha || actor) {
-      actualizado.hidden = false;
-      actualizado.textContent = window.tSeguro("plataforma.uso_actualizado", {
-        fecha: fecha ? formatearFechaHoraUso(fecha) : window.tSeguro("comun.sin_dato"),
-        actor: actor || window.tSeguro("comun.sin_dato"),
-      });
-    } else {
-      actualizado.hidden = true;
     }
   }
 
@@ -1919,8 +1879,20 @@ function nombreArchivoExportacionUso(disposicion, rango, formato) {
       }
     }
   }
-  nombre = String(nombre || "").trim().replace(/[\\/:*?"<>|]+/g, "_");
-  if (!nombre) nombre = `asistente-uso-${rango.desde}_${rango.hasta}.${formato}`;
+  nombre = String(nombre || "")
+    .split(/[\\/]/)
+    .pop()
+    .replace(/[\u0000-\u001f<>:"|?*]+/g, "_")
+    .replace(/\.{2,}/g, ".")
+    .replace(/^\.+/, "")
+    .trim();
+  const extension = formato === "json" ? ".json" : ".csv";
+  if (!nombre.toLowerCase().endsWith(extension)) {
+    nombre = `${nombre.replace(/[.]+$/, "")}${extension}`;
+  }
+  if (!nombre || nombre === extension) {
+    nombre = `asistente-uso-${rango.desde}_${rango.hasta}${extension}`;
+  }
   return nombre;
 }
 
@@ -2042,14 +2014,14 @@ function limpiarTokenEnPantallaUso() {
 async function cargarEstadoTokenUso() {
   const estadoEl = document.getElementById("asistente-uso-token-estado");
   const botonRevocar = document.getElementById("asistente-uso-token-revocar");
-  if (!estadoEl || !tarjetaUso) return;
+  if (!estadoEl || !tarjetaUso) return false;
   const version = nuevaVersionUso("versionToken");
   ocultarErrorTokenUso();
   const res = await peticionUso("/export-token/estado");
-  if (!versionVigenteUso("versionToken", version)) return;
+  if (!versionVigenteUso("versionToken", version)) return false;
   if (!res.ok) {
     mostrarErrorTokenUso(res.error || window.tSeguro("plataforma.uso_error_carga"));
-    return;
+    return false;
   }
   const datos = res.datos || {};
   const activo = Boolean(datos.activo);
@@ -2057,13 +2029,14 @@ async function cargarEstadoTokenUso() {
   if (botonRevocar) botonRevocar.hidden = !activo;
   if (!activo) {
     estadoEl.textContent = window.tSeguro("plataforma.uso_token_sin");
-    return;
+    return true;
   }
   const ultimo = datos.ultimo_uso_at || datos.ultimo_uso || "";
   estadoEl.textContent = window.tSeguro("plataforma.uso_token_activo", {
     creado: formatearFechaHoraUso(datos.creado_at),
     ultimo: ultimo ? formatearFechaHoraUso(ultimo) : window.tSeguro("plataforma.uso_token_nunca"),
   });
+  return true;
 }
 
 async function generarTokenUso() {
@@ -2079,7 +2052,8 @@ async function generarTokenUso() {
   boton.disabled = true;
   try {
     if (tarjetaUso.dataset.tokenActivo === undefined) {
-      await cargarEstadoTokenUso();
+      const estadoOk = await cargarEstadoTokenUso();
+      if (!estadoOk) return;
     }
     if (
       tarjetaUso.dataset.tokenActivo === "1"
@@ -2139,6 +2113,7 @@ async function revocarTokenUso() {
     if (estadoEl) estadoEl.textContent = window.tSeguro("plataforma.uso_token_sin");
     avisarUso(window.tSeguro("plataforma.uso_token_revocado"));
   } finally {
+    limpiarTokenEnPantallaUso();
     boton.disabled = false;
     delete tarjetaUso.dataset.tokenEnCurso;
   }

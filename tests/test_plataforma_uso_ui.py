@@ -72,7 +72,9 @@ def test_tarjeta_uso_en_plataforma_plegada_y_ordenada(cliente_superadmin):
     assert " open" not in etiqueta
 
     assert 'id="asistente-uso-limites-dialogo"' in panel
+    assert 'aria-modal="true"' in panel
     assert 'aria-labelledby="asistente-uso-limites-titulo"' in panel
+    assert 'id="asistente-uso-actualizado"' not in panel
     assert '<progress' in panel
     assert 'role="status"' in panel
     assert 'role="alert"' in panel
@@ -133,6 +135,18 @@ def test_claves_de_uso_existen_en_los_tres_catalogos():
     assert not faltantes, "Claves incompletas o con marcadores distintos: " + ", ".join(faltantes)
 
 
+def test_catalogo_uso_sin_claves_sin_uso():
+    catalogo = _catalogos()["es"]
+    js = JS_USO.read_text(encoding="utf-8")
+    plantilla = PLANTILLA.read_text(encoding="utf-8")
+    sin_uso = sorted(
+        clave
+        for clave in catalogo
+        if clave.startswith("plataforma.uso_") and clave not in js and clave not in plantilla
+    )
+    assert not sin_uso, "Claves de uso sin referencia en plantilla/JS: " + ", ".join(sin_uso)
+
+
 def test_catalogo_uso_sin_claves_huerfanas_entre_idiomas():
     catalogos = _catalogos()
     es = {clave for clave in catalogos["es"] if clave.startswith("plataforma.uso_")}
@@ -172,6 +186,8 @@ def test_js_uso_usa_dom_seguro_y_no_guarda_secretos():
     assert "eval(" not in js
     assert "createElementNS" in js and "textContent" in js and "createElement" in js
     assert "showModal" in js
+    assert "versionesUso = new Map()" in js
+    assert "dataset.version" not in js
     for ruta in ("/resumen?", "/usuarios?", "/presupuesto", "/export-token", "/export-token/estado", "/exportar?"):
         assert ruta in js, ruta
 
