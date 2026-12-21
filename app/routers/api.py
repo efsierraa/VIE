@@ -67,6 +67,16 @@ from app.github_issues import (
 )
 from app.integraciones import IntegracionInvalida
 from app.limitador import ip_cliente, ip_socket, registrar_intento, verificar_limite
+from app.paquetes_csv import (
+    CSV_MAX_BYTES as CSV_PAQUETES_MAX_BYTES,
+    CSV_MAX_MB as CSV_PAQUETES_MAX_MB,
+    CsvContingenciaError,
+    GUIA_MAX,
+    GUIA_RE,
+    importar_paquetes_csv,
+    normalizar_guia,
+    previsualizar_paquetes_csv,
+)
 from app.models import (
     DIAS_AUTOCONFIRMACION,
     DIAS_FOTO_DOCUMENTO,
@@ -1579,6 +1589,47 @@ async def import_users_csv(
     return {"ok": True, "creados": creados, "errores": errores}
 
 
+async def _leer_csv_paquetes(file: UploadFile) -> tuple[bytes, str]:
+    """Lee el CSV con tope de tamaño para no cargar archivos enormes en memoria."""
+    raw = await file.read(CSV_PAQUETES_MAX_BYTES + 1)
+    if len(raw) > CSV_PAQUETES_MAX_BYTES:
+        raise HTTPException(
+            400,
+            i18n.t("error.api.paquetes_csv_grande", max=CSV_PAQUETES_MAX_MB),
+        )
+    return raw, file.filename or "recepciones.csv"
+
+
+@router.post("/admin/paquetes/csv/preview")
+async def preview_paquetes_csv(
+    file: UploadFile = File(...),
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Valida el CSV de contingencia fila por fila sin crear paquetes."""
+    exigir_conjunto(admin)
+    raw, nombre = await _leer_csv_paquetes(file)
+    try:
+        return previsualizar_paquetes_csv(raw, admin, db, nombre)
+    except CsvContingenciaError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/admin/paquetes/csv/importar")
+async def import_paquetes_csv(
+    file: UploadFile = File(...),
+    admin: User = Depends(require_api("admin")),
+    db: Session = Depends(get_db),
+):
+    """Importa las filas válidas en `en_porteria`, sin duplicar ni notificar."""
+    exigir_conjunto(admin)
+    raw, nombre = await _leer_csv_paquetes(file)
+    try:
+        return importar_paquetes_csv(raw, admin, db, nombre)
+    except CsvContingenciaError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
 @router.post("/users/{user_id}/invitacion")
 async def regenerate_user_invitation(
     user_id: int,
@@ -1944,23 +1995,6 @@ def regenerar_respaldo(
 FOTO_MAX_BYTES = 2_000_000
 FOTO_MAX_PIXELES = 12_000_000
 FOTO_MIMES = ("image/jpeg", "image/png", "image/webp")
-
-GUIA_MAX = 40
-GUIA_RE = re.compile(r"^[A-Z0-9-]+$")
-
-
-def normalizar_guia(valor: str | None) -> str | None:
-    """Número de guía opcional: mayúsculas y sin espacios. Acepta letras, dígitos
-    y guiones; el formato cambia según la transportadora."""
-    guia = (valor or "").strip().upper()
-    if not guia:
-        return None
-    if len(guia) > GUIA_MAX:
-        raise ValueError(i18n.t("error.api.guia_larga", max=GUIA_MAX))
-    if not GUIA_RE.fullmatch(guia):
-        raise ValueError(i18n.t("error.api.guia_formato"))
-    return guia
-
 
 class PackageIn(BaseModel):
     resident_id: int

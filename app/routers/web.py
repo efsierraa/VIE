@@ -78,6 +78,7 @@ from app.routers.api import (
 )
 from app.codigos import codigo_pase_data_uri, formato_efectivo
 from app.configuracion_conjunto import configuracion_ubicacion, texto_destino
+from app.paquetes_csv import CSV_MAX_FILAS, CSV_MAX_MB, PLANTILLA_ENCABEZADO
 from app.security import sign_package
 from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
 from app.utils import BOGOTA, format_duration, patron_like, utcnow
@@ -183,6 +184,7 @@ NAVEGACION = {
     "admin": [
         ("inicio", "/admin", "nav.inicio"),
         ("cuentas", "/admin/cuentas", "nav.cuentas"),
+        ("paquetes-csv", "/admin/paquetes/csv", "nav.paquetes_csv"),
         ("historial", "/admin/historial", "nav.historial"),
         ("soporte-admin", "/admin/soporte", "nav.soporte_admin"),
     ],
@@ -1492,6 +1494,40 @@ def admin_page(
     )
 
 
+@router.get("/admin/paquetes/csv", response_class=HTMLResponse)
+def admin_paquetes_csv_page(
+    request: Request,
+    user: User = Depends(require_page("admin")),
+):
+    """Importación de paquetes recibidos en un CSV durante una caída (#244)."""
+    cfg = configuracion_ubicacion(user)
+    return templates.TemplateResponse(
+        request,
+        "admin_paquetes_csv.html",
+        {
+            "user": user,
+            "cfg": cfg,
+            "max_filas": CSV_MAX_FILAS,
+            "max_mb": CSV_MAX_MB,
+            "tabs": nav_de("admin", "paquetes-csv"),
+        },
+    )
+
+
+@router.get("/admin/paquetes/plantilla.csv")
+def descargar_plantilla_paquetes_csv(
+    user: User = Depends(require_page("admin")),
+):
+    """Plantilla CSV descargable desde la pantalla de importación."""
+    return Response(
+        content=(PLANTILLA_ENCABEZADO + "\n").encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="plantilla_paquetes_contingencia.csv"'
+        },
+    )
+
+
 @router.get("/cuenta", response_class=HTMLResponse)
 def cuenta_page(
     request: Request,
@@ -1827,6 +1863,8 @@ def admin_historial_page(
         return i18n.t("historial.etiqueta_paquete", nombre=nombre, sufijo=sufijo)
 
     def _etiqueta_log(l: EditLog) -> str:
+        if l.entity_type == "csv":
+            return i18n.t("historial.etiqueta_importacion_csv", referencia=l.entity_uuid)
         if l.entity_type == "usuario":
             return i18n.t(
                 "historial.etiqueta_cuenta",

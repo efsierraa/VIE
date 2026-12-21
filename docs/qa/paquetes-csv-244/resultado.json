@@ -1,0 +1,1440 @@
+{
+  "issue": 244,
+  "entorno": {
+    "fecha": "2026-12-20",
+    "navegador": "Chrome headless vía CDP (puerto 9333)",
+    "servidor": "http://127.0.0.1:8777",
+    "base_datos": "ignored/qa244/qa_run.db",
+    "cuentas": [
+      "admin_qa (admin)",
+      "residente_qa (residente, torre 1, apto 101)"
+    ],
+    "variables": {
+      "VIE_ENFORCE_ADMIN_2FA": "0",
+      "VIE_COOKIE_SECURE": "0",
+      "VIE_RATE_LIMIT": "0"
+    },
+    "formato_csv": "1 MB, 1000 filas, UTF-8, comas"
+  },
+  "pagina": [
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "scrollHeight": 1969,
+      "overflowX": false,
+      "activeElement": "BODY",
+      "h1": {
+        "width": 358,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 358,
+        "height": 1261.36
+      },
+      "tarjetaImportar": {
+        "width": 358,
+        "height": 265.55
+      },
+      "botonPlantilla": {
+        "width": 198.56,
+        "height": 44
+      },
+      "botonRevisar": {
+        "width": 126.77,
+        "height": 44
+      },
+      "inputArchivo": {
+        "width": 324,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 0,
+        "height": 0
+      },
+      "tarjetaVista": {
+        "width": 0,
+        "height": 0
+      },
+      "vistaVisible": false,
+      "tituloVista": "Vista previa",
+      "resumen": "",
+      "confirmarOculto": false,
+      "confirmarDeshabilitado": true,
+      "filas": [],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "es",
+      "ancho": 390
+    },
+    {
+      "viewport": {
+        "width": 610,
+        "height": 900
+      },
+      "scrollWidth": 610,
+      "clientWidth": 610,
+      "scrollHeight": 1561,
+      "overflowX": false,
+      "activeElement": "BODY",
+      "h1": {
+        "width": 578,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 578,
+        "height": 895.36
+      },
+      "tarjetaImportar": {
+        "width": 578,
+        "height": 247.55
+      },
+      "botonPlantilla": {
+        "width": 198.56,
+        "height": 44
+      },
+      "botonRevisar": {
+        "width": 126.77,
+        "height": 44
+      },
+      "inputArchivo": {
+        "width": 544,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 0,
+        "height": 0
+      },
+      "tarjetaVista": {
+        "width": 0,
+        "height": 0
+      },
+      "vistaVisible": false,
+      "tituloVista": "Vista previa",
+      "resumen": "",
+      "confirmarOculto": false,
+      "confirmarDeshabilitado": true,
+      "filas": [],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "es",
+      "ancho": 610
+    },
+    {
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "scrollWidth": 1100,
+      "clientWidth": 1100,
+      "scrollHeight": 1342,
+      "overflowX": false,
+      "activeElement": "BODY",
+      "h1": {
+        "width": 728,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 728,
+        "height": 774.55
+      },
+      "tarjetaImportar": {
+        "width": 728,
+        "height": 240.73
+      },
+      "botonPlantilla": {
+        "width": 198.56,
+        "height": 40.19
+      },
+      "botonRevisar": {
+        "width": 126.77,
+        "height": 37.19
+      },
+      "inputArchivo": {
+        "width": 694,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 0,
+        "height": 0
+      },
+      "tarjetaVista": {
+        "width": 0,
+        "height": 0
+      },
+      "vistaVisible": false,
+      "tituloVista": "Vista previa",
+      "resumen": "",
+      "confirmarOculto": false,
+      "confirmarDeshabilitado": true,
+      "filas": [],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "es",
+      "ancho": 1100
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "scrollHeight": 1873,
+      "overflowX": false,
+      "activeElement": "BODY",
+      "h1": {
+        "width": 358,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 358,
+        "height": 1165.36
+      },
+      "tarjetaImportar": {
+        "width": 358,
+        "height": 265.55
+      },
+      "botonPlantilla": {
+        "width": 207.11,
+        "height": 44
+      },
+      "botonRevisar": {
+        "width": 125,
+        "height": 44
+      },
+      "inputArchivo": {
+        "width": 324,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 0,
+        "height": 0
+      },
+      "tarjetaVista": {
+        "width": 0,
+        "height": 0
+      },
+      "vistaVisible": false,
+      "tituloVista": "Preview",
+      "resumen": "",
+      "confirmarOculto": false,
+      "confirmarDeshabilitado": true,
+      "filas": [],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "en",
+      "ancho": 390
+    },
+    {
+      "viewport": {
+        "width": 610,
+        "height": 900
+      },
+      "scrollWidth": 610,
+      "clientWidth": 610,
+      "scrollHeight": 1540,
+      "overflowX": false,
+      "activeElement": "BODY",
+      "h1": {
+        "width": 578,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 578,
+        "height": 874.36
+      },
+      "tarjetaImportar": {
+        "width": 578,
+        "height": 247.55
+      },
+      "botonPlantilla": {
+        "width": 207.11,
+        "height": 44
+      },
+      "botonRevisar": {
+        "width": 125,
+        "height": 44
+      },
+      "inputArchivo": {
+        "width": 544,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 0,
+        "height": 0
+      },
+      "tarjetaVista": {
+        "width": 0,
+        "height": 0
+      },
+      "vistaVisible": false,
+      "tituloVista": "Preview",
+      "resumen": "",
+      "confirmarOculto": false,
+      "confirmarDeshabilitado": true,
+      "filas": [],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "en",
+      "ancho": 610
+    },
+    {
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "scrollWidth": 1100,
+      "clientWidth": 1100,
+      "scrollHeight": 1360,
+      "overflowX": false,
+      "activeElement": "BODY",
+      "h1": {
+        "width": 728,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 728,
+        "height": 792.55
+      },
+      "tarjetaImportar": {
+        "width": 728,
+        "height": 240.73
+      },
+      "botonPlantilla": {
+        "width": 207.11,
+        "height": 40.19
+      },
+      "botonRevisar": {
+        "width": 125,
+        "height": 37.19
+      },
+      "inputArchivo": {
+        "width": 694,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 0,
+        "height": 0
+      },
+      "tarjetaVista": {
+        "width": 0,
+        "height": 0
+      },
+      "vistaVisible": false,
+      "tituloVista": "Preview",
+      "resumen": "",
+      "confirmarOculto": false,
+      "confirmarDeshabilitado": true,
+      "filas": [],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "en",
+      "ancho": 1100
+    }
+  ],
+  "vista_previa": [
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "scrollHeight": 3581,
+      "overflowX": false,
+      "activeElement": "paquetes-csv-vista",
+      "h1": {
+        "width": 358,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 358,
+        "height": 1261.36
+      },
+      "tarjetaImportar": {
+        "width": 358,
+        "height": 265.55
+      },
+      "botonPlantilla": {
+        "width": 198.56,
+        "height": 44
+      },
+      "botonRevisar": {
+        "width": 126.77,
+        "height": 44
+      },
+      "inputArchivo": {
+        "width": 324,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 192.58,
+        "height": 44
+      },
+      "tarjetaVista": {
+        "width": 358,
+        "height": 1595.98
+      },
+      "vistaVisible": true,
+      "tituloVista": "Vista previa",
+      "resumen": "Total: 5 · se crearán: 2 · duplicados: 1 · rechazados: 2",
+      "confirmarOculto": false,
+      "confirmarDeshabilitado": false,
+      "filas": [
+        {
+          "estado": "crear",
+          "texto": "2Se creará2026-12-19 09:15Residente · Residente QAT1 · 101 · Caja medianaGuía: ABC-12345 · Recibió: Guarda QA"
+        },
+        {
+          "estado": "crear",
+          "texto": "3Se creará2026-12-19 09:20Tercero · Ana MartínezT1 · 101 · Sobre blancoRecibió: Guarda QA"
+        },
+        {
+          "estado": "duplicado",
+          "texto": "4Duplicado2026-12-19 09:25Residente · Residente QAT1 · 101 · Caja repetidaRecibió: Guarda QAYa se importó una fila con esa marca única"
+        },
+        {
+          "estado": "error",
+          "texto": "5Error2026-12-19 25:99Residente · Residente QAT1 · 101 · Fecha malaRecibió: Guarda QAFecha y hora inválida: «2026-12-19 25:99»; usa AAAA-MM-DD HH:MM en hora de Bogotá"
+        },
+        {
+          "estado": "error",
+          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
+        }
+      ],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "es",
+      "ancho": 390
+    },
+    {
+      "viewport": {
+        "width": 610,
+        "height": 900
+      },
+      "scrollWidth": 610,
+      "clientWidth": 610,
+      "scrollHeight": 3169,
+      "overflowX": false,
+      "activeElement": "paquetes-csv-vista",
+      "h1": {
+        "width": 578,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 578,
+        "height": 895.36
+      },
+      "tarjetaImportar": {
+        "width": 578,
+        "height": 247.55
+      },
+      "botonPlantilla": {
+        "width": 198.56,
+        "height": 44
+      },
+      "botonRevisar": {
+        "width": 126.77,
+        "height": 44
+      },
+      "inputArchivo": {
+        "width": 544,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 192.58,
+        "height": 44
+      },
+      "tarjetaVista": {
+        "width": 578,
+        "height": 1591.98
+      },
+      "vistaVisible": true,
+      "tituloVista": "Vista previa",
+      "resumen": "Total: 5 · se crearán: 2 · duplicados: 1 · rechazados: 2",
+      "confirmarOculto": false,
+      "confirmarDeshabilitado": false,
+      "filas": [
+        {
+          "estado": "crear",
+          "texto": "2Se creará2026-12-19 09:15Residente · Residente QAT1 · 101 · Caja medianaGuía: ABC-12345 · Recibió: Guarda QA"
+        },
+        {
+          "estado": "crear",
+          "texto": "3Se creará2026-12-19 09:20Tercero · Ana MartínezT1 · 101 · Sobre blancoRecibió: Guarda QA"
+        },
+        {
+          "estado": "duplicado",
+          "texto": "4Duplicado2026-12-19 09:25Residente · Residente QAT1 · 101 · Caja repetidaRecibió: Guarda QAYa se importó una fila con esa marca única"
+        },
+        {
+          "estado": "error",
+          "texto": "5Error2026-12-19 25:99Residente · Residente QAT1 · 101 · Fecha malaRecibió: Guarda QAFecha y hora inválida: «2026-12-19 25:99»; usa AAAA-MM-DD HH:MM en hora de Bogotá"
+        },
+        {
+          "estado": "error",
+          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
+        }
+      ],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "es",
+      "ancho": 610
+    },
+    {
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "scrollWidth": 1100,
+      "clientWidth": 1100,
+      "scrollHeight": 2058,
+      "overflowX": false,
+      "activeElement": "paquetes-csv-vista",
+      "h1": {
+        "width": 728,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 728,
+        "height": 774.55
+      },
+      "tarjetaImportar": {
+        "width": 728,
+        "height": 240.73
+      },
+      "botonPlantilla": {
+        "width": 198.56,
+        "height": 40.19
+      },
+      "botonRevisar": {
+        "width": 126.77,
+        "height": 37.19
+      },
+      "inputArchivo": {
+        "width": 694,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 192.58,
+        "height": 37.19
+      },
+      "tarjetaVista": {
+        "width": 728,
+        "height": 700.3
+      },
+      "vistaVisible": true,
+      "tituloVista": "Vista previa",
+      "resumen": "Total: 5 · se crearán: 2 · duplicados: 1 · rechazados: 2",
+      "confirmarOculto": false,
+      "confirmarDeshabilitado": false,
+      "filas": [
+        {
+          "estado": "crear",
+          "texto": "2Se creará2026-12-19 09:15Residente · Residente QAT1 · 101 · Caja medianaGuía: ABC-12345 · Recibió: Guarda QA"
+        },
+        {
+          "estado": "crear",
+          "texto": "3Se creará2026-12-19 09:20Tercero · Ana MartínezT1 · 101 · Sobre blancoRecibió: Guarda QA"
+        },
+        {
+          "estado": "duplicado",
+          "texto": "4Duplicado2026-12-19 09:25Residente · Residente QAT1 · 101 · Caja repetidaRecibió: Guarda QAYa se importó una fila con esa marca única"
+        },
+        {
+          "estado": "error",
+          "texto": "5Error2026-12-19 25:99Residente · Residente QAT1 · 101 · Fecha malaRecibió: Guarda QAFecha y hora inválida: «2026-12-19 25:99»; usa AAAA-MM-DD HH:MM en hora de Bogotá"
+        },
+        {
+          "estado": "error",
+          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
+        }
+      ],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "es",
+      "ancho": 1100
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "scrollHeight": 3518,
+      "overflowX": false,
+      "activeElement": "paquetes-csv-vista",
+      "h1": {
+        "width": 358,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 358,
+        "height": 1165.36
+      },
+      "tarjetaImportar": {
+        "width": 358,
+        "height": 265.55
+      },
+      "botonPlantilla": {
+        "width": 207.11,
+        "height": 44
+      },
+      "botonRevisar": {
+        "width": 125,
+        "height": 44
+      },
+      "inputArchivo": {
+        "width": 324,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 140.09,
+        "height": 44
+      },
+      "tarjetaVista": {
+        "width": 358,
+        "height": 1628.98
+      },
+      "vistaVisible": true,
+      "tituloVista": "Preview",
+      "resumen": "Total: 5 · will be created: 2 · duplicates: 1 · rejected: 2",
+      "confirmarOculto": false,
+      "confirmarDeshabilitado": false,
+      "filas": [
+        {
+          "estado": "crear",
+          "texto": "2Will be created2026-12-19 09:15Resident · Residente QAT1 · 101 · Caja medianaTracking number: ABC-12345 · Received by: Guarda QA"
+        },
+        {
+          "estado": "crear",
+          "texto": "3Will be created2026-12-19 09:20Third party · Ana MartínezT1 · 101 · Sobre blancoReceived by: Guarda QA"
+        },
+        {
+          "estado": "duplicado",
+          "texto": "4Duplicate2026-12-19 09:25Resident · Residente QAT1 · 101 · Caja repetidaReceived by: Guarda QAA row with that unique mark was already imported"
+        },
+        {
+          "estado": "error",
+          "texto": "5Error2026-12-19 25:99Resident · Residente QAT1 · 101 · Fecha malaReceived by: Guarda QAInvalid date and time: “2026-12-19 25:99”; use YYYY-MM-DD HH:MM in Bogotá time"
+        },
+        {
+          "estado": "error",
+          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
+        }
+      ],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "en",
+      "ancho": 390
+    },
+    {
+      "viewport": {
+        "width": 610,
+        "height": 900
+      },
+      "scrollWidth": 610,
+      "clientWidth": 610,
+      "scrollHeight": 3130,
+      "overflowX": false,
+      "activeElement": "paquetes-csv-vista",
+      "h1": {
+        "width": 578,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 578,
+        "height": 874.36
+      },
+      "tarjetaImportar": {
+        "width": 578,
+        "height": 247.55
+      },
+      "botonPlantilla": {
+        "width": 207.11,
+        "height": 44
+      },
+      "botonRevisar": {
+        "width": 125,
+        "height": 44
+      },
+      "inputArchivo": {
+        "width": 544,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 140.09,
+        "height": 44
+      },
+      "tarjetaVista": {
+        "width": 578,
+        "height": 1573.98
+      },
+      "vistaVisible": true,
+      "tituloVista": "Preview",
+      "resumen": "Total: 5 · will be created: 2 · duplicates: 1 · rejected: 2",
+      "confirmarOculto": false,
+      "confirmarDeshabilitado": false,
+      "filas": [
+        {
+          "estado": "crear",
+          "texto": "2Will be created2026-12-19 09:15Resident · Residente QAT1 · 101 · Caja medianaTracking number: ABC-12345 · Received by: Guarda QA"
+        },
+        {
+          "estado": "crear",
+          "texto": "3Will be created2026-12-19 09:20Third party · Ana MartínezT1 · 101 · Sobre blancoReceived by: Guarda QA"
+        },
+        {
+          "estado": "duplicado",
+          "texto": "4Duplicate2026-12-19 09:25Resident · Residente QAT1 · 101 · Caja repetidaReceived by: Guarda QAA row with that unique mark was already imported"
+        },
+        {
+          "estado": "error",
+          "texto": "5Error2026-12-19 25:99Resident · Residente QAT1 · 101 · Fecha malaReceived by: Guarda QAInvalid date and time: “2026-12-19 25:99”; use YYYY-MM-DD HH:MM in Bogotá time"
+        },
+        {
+          "estado": "error",
+          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
+        }
+      ],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "en",
+      "ancho": 610
+    },
+    {
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "scrollWidth": 1100,
+      "clientWidth": 1100,
+      "scrollHeight": 2087,
+      "overflowX": false,
+      "activeElement": "paquetes-csv-vista",
+      "h1": {
+        "width": 728,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 728,
+        "height": 792.55
+      },
+      "tarjetaImportar": {
+        "width": 728,
+        "height": 240.73
+      },
+      "botonPlantilla": {
+        "width": 207.11,
+        "height": 40.19
+      },
+      "botonRevisar": {
+        "width": 125,
+        "height": 37.19
+      },
+      "inputArchivo": {
+        "width": 694,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 140.09,
+        "height": 37.19
+      },
+      "tarjetaVista": {
+        "width": 728,
+        "height": 711.13
+      },
+      "vistaVisible": true,
+      "tituloVista": "Preview",
+      "resumen": "Total: 5 · will be created: 2 · duplicates: 1 · rejected: 2",
+      "confirmarOculto": false,
+      "confirmarDeshabilitado": false,
+      "filas": [
+        {
+          "estado": "crear",
+          "texto": "2Will be created2026-12-19 09:15Resident · Residente QAT1 · 101 · Caja medianaTracking number: ABC-12345 · Received by: Guarda QA"
+        },
+        {
+          "estado": "crear",
+          "texto": "3Will be created2026-12-19 09:20Third party · Ana MartínezT1 · 101 · Sobre blancoReceived by: Guarda QA"
+        },
+        {
+          "estado": "duplicado",
+          "texto": "4Duplicate2026-12-19 09:25Resident · Residente QAT1 · 101 · Caja repetidaReceived by: Guarda QAA row with that unique mark was already imported"
+        },
+        {
+          "estado": "error",
+          "texto": "5Error2026-12-19 25:99Resident · Residente QAT1 · 101 · Fecha malaReceived by: Guarda QAInvalid date and time: “2026-12-19 25:99”; use YYYY-MM-DD HH:MM in Bogotá time"
+        },
+        {
+          "estado": "error",
+          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
+        }
+      ],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "en",
+      "ancho": 1100
+    }
+  ],
+  "resultado": [
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "scrollHeight": 3456,
+      "overflowX": false,
+      "activeElement": "paquetes-csv-vista",
+      "h1": {
+        "width": 358,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 358,
+        "height": 1261.36
+      },
+      "tarjetaImportar": {
+        "width": 358,
+        "height": 265.55
+      },
+      "botonPlantilla": {
+        "width": 198.56,
+        "height": 44
+      },
+      "botonRevisar": {
+        "width": 126.77,
+        "height": 44
+      },
+      "inputArchivo": {
+        "width": 324,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 0,
+        "height": 0
+      },
+      "tarjetaVista": {
+        "width": 358,
+        "height": 1470.8
+      },
+      "vistaVisible": true,
+      "tituloVista": "Resultado de la importación",
+      "resumen": "Creados: 2 · duplicados: 1 · rechazados: 2",
+      "confirmarOculto": true,
+      "confirmarDeshabilitado": true,
+      "filas": [
+        {
+          "estado": "creado",
+          "texto": "2Creado2026-12-19 09:15Residente · Residente QAT1 · 101 · Caja medianaGuía: ABC-12345 · Recibió: Guarda QA"
+        },
+        {
+          "estado": "creado",
+          "texto": "3Creado2026-12-19 09:20Tercero · Ana MartínezT1 · 101 · Sobre blancoRecibió: Guarda QA"
+        },
+        {
+          "estado": "duplicado",
+          "texto": "4Duplicado2026-12-19 09:25Residente · Residente QAT1 · 101 · Caja repetidaRecibió: Guarda QAYa se importó una fila con esa marca única"
+        },
+        {
+          "estado": "error",
+          "texto": "5Error2026-12-19 25:99Residente · Residente QAT1 · 101 · Fecha malaRecibió: Guarda QAFecha y hora inválida: «2026-12-19 25:99»; usa AAAA-MM-DD HH:MM en hora de Bogotá"
+        },
+        {
+          "estado": "error",
+          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
+        }
+      ],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "es",
+      "ancho": 390
+    },
+    {
+      "viewport": {
+        "width": 610,
+        "height": 900
+      },
+      "scrollWidth": 610,
+      "clientWidth": 610,
+      "scrollHeight": 3062,
+      "overflowX": false,
+      "activeElement": "paquetes-csv-vista",
+      "h1": {
+        "width": 578,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 578,
+        "height": 895.36
+      },
+      "tarjetaImportar": {
+        "width": 578,
+        "height": 247.55
+      },
+      "botonPlantilla": {
+        "width": 198.56,
+        "height": 44
+      },
+      "botonRevisar": {
+        "width": 126.77,
+        "height": 44
+      },
+      "inputArchivo": {
+        "width": 544,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 0,
+        "height": 0
+      },
+      "tarjetaVista": {
+        "width": 578,
+        "height": 1484.8
+      },
+      "vistaVisible": true,
+      "tituloVista": "Resultado de la importación",
+      "resumen": "Creados: 2 · duplicados: 1 · rechazados: 2",
+      "confirmarOculto": true,
+      "confirmarDeshabilitado": true,
+      "filas": [
+        {
+          "estado": "creado",
+          "texto": "2Creado2026-12-19 09:15Residente · Residente QAT1 · 101 · Caja medianaGuía: ABC-12345 · Recibió: Guarda QA"
+        },
+        {
+          "estado": "creado",
+          "texto": "3Creado2026-12-19 09:20Tercero · Ana MartínezT1 · 101 · Sobre blancoRecibió: Guarda QA"
+        },
+        {
+          "estado": "duplicado",
+          "texto": "4Duplicado2026-12-19 09:25Residente · Residente QAT1 · 101 · Caja repetidaRecibió: Guarda QAYa se importó una fila con esa marca única"
+        },
+        {
+          "estado": "error",
+          "texto": "5Error2026-12-19 25:99Residente · Residente QAT1 · 101 · Fecha malaRecibió: Guarda QAFecha y hora inválida: «2026-12-19 25:99»; usa AAAA-MM-DD HH:MM en hora de Bogotá"
+        },
+        {
+          "estado": "error",
+          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
+        }
+      ],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "es",
+      "ancho": 610
+    },
+    {
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "scrollWidth": 1100,
+      "clientWidth": 1100,
+      "scrollHeight": 1976,
+      "overflowX": false,
+      "activeElement": "paquetes-csv-vista",
+      "h1": {
+        "width": 728,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 728,
+        "height": 774.55
+      },
+      "tarjetaImportar": {
+        "width": 728,
+        "height": 240.73
+      },
+      "botonPlantilla": {
+        "width": 198.56,
+        "height": 40.19
+      },
+      "botonRevisar": {
+        "width": 126.77,
+        "height": 37.19
+      },
+      "inputArchivo": {
+        "width": 694,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 0,
+        "height": 0
+      },
+      "tarjetaVista": {
+        "width": 728,
+        "height": 617.92
+      },
+      "vistaVisible": true,
+      "tituloVista": "Resultado de la importación",
+      "resumen": "Creados: 2 · duplicados: 1 · rechazados: 2",
+      "confirmarOculto": true,
+      "confirmarDeshabilitado": true,
+      "filas": [
+        {
+          "estado": "creado",
+          "texto": "2Creado2026-12-19 09:15Residente · Residente QAT1 · 101 · Caja medianaGuía: ABC-12345 · Recibió: Guarda QA"
+        },
+        {
+          "estado": "creado",
+          "texto": "3Creado2026-12-19 09:20Tercero · Ana MartínezT1 · 101 · Sobre blancoRecibió: Guarda QA"
+        },
+        {
+          "estado": "duplicado",
+          "texto": "4Duplicado2026-12-19 09:25Residente · Residente QAT1 · 101 · Caja repetidaRecibió: Guarda QAYa se importó una fila con esa marca única"
+        },
+        {
+          "estado": "error",
+          "texto": "5Error2026-12-19 25:99Residente · Residente QAT1 · 101 · Fecha malaRecibió: Guarda QAFecha y hora inválida: «2026-12-19 25:99»; usa AAAA-MM-DD HH:MM en hora de Bogotá"
+        },
+        {
+          "estado": "error",
+          "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
+        }
+      ],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "es",
+      "ancho": 1100
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "scrollHeight": 3411,
+      "overflowX": false,
+      "activeElement": "paquetes-csv-vista",
+      "h1": {
+        "width": 358,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 358,
+        "height": 1165.36
+      },
+      "tarjetaImportar": {
+        "width": 358,
+        "height": 265.55
+      },
+      "botonPlantilla": {
+        "width": 207.11,
+        "height": 44
+      },
+      "botonRevisar": {
+        "width": 125,
+        "height": 44
+      },
+      "inputArchivo": {
+        "width": 324,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 0,
+        "height": 0
+      },
+      "tarjetaVista": {
+        "width": 358,
+        "height": 1521.8
+      },
+      "vistaVisible": true,
+      "tituloVista": "Import result",
+      "resumen": "Created: 2 · duplicates: 1 · rejected: 2",
+      "confirmarOculto": true,
+      "confirmarDeshabilitado": true,
+      "filas": [
+        {
+          "estado": "creado",
+          "texto": "2Created2026-12-19 09:15Resident · Residente QAT1 · 101 · Caja medianaTracking number: ABC-12345 · Received by: Guarda QA"
+        },
+        {
+          "estado": "creado",
+          "texto": "3Created2026-12-19 09:20Third party · Ana MartínezT1 · 101 · Sobre blancoReceived by: Guarda QA"
+        },
+        {
+          "estado": "duplicado",
+          "texto": "4Duplicate2026-12-19 09:25Resident · Residente QAT1 · 101 · Caja repetidaReceived by: Guarda QAA row with that unique mark was already imported"
+        },
+        {
+          "estado": "error",
+          "texto": "5Error2026-12-19 25:99Resident · Residente QAT1 · 101 · Fecha malaReceived by: Guarda QAInvalid date and time: “2026-12-19 25:99”; use YYYY-MM-DD HH:MM in Bogotá time"
+        },
+        {
+          "estado": "error",
+          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
+        }
+      ],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "en",
+      "ancho": 390
+    },
+    {
+      "viewport": {
+        "width": 610,
+        "height": 900
+      },
+      "scrollWidth": 610,
+      "clientWidth": 610,
+      "scrollHeight": 3023,
+      "overflowX": false,
+      "activeElement": "paquetes-csv-vista",
+      "h1": {
+        "width": 578,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 578,
+        "height": 874.36
+      },
+      "tarjetaImportar": {
+        "width": 578,
+        "height": 247.55
+      },
+      "botonPlantilla": {
+        "width": 207.11,
+        "height": 44
+      },
+      "botonRevisar": {
+        "width": 125,
+        "height": 44
+      },
+      "inputArchivo": {
+        "width": 544,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 0,
+        "height": 0
+      },
+      "tarjetaVista": {
+        "width": 578,
+        "height": 1466.8
+      },
+      "vistaVisible": true,
+      "tituloVista": "Import result",
+      "resumen": "Created: 2 · duplicates: 1 · rejected: 2",
+      "confirmarOculto": true,
+      "confirmarDeshabilitado": true,
+      "filas": [
+        {
+          "estado": "creado",
+          "texto": "2Created2026-12-19 09:15Resident · Residente QAT1 · 101 · Caja medianaTracking number: ABC-12345 · Received by: Guarda QA"
+        },
+        {
+          "estado": "creado",
+          "texto": "3Created2026-12-19 09:20Third party · Ana MartínezT1 · 101 · Sobre blancoReceived by: Guarda QA"
+        },
+        {
+          "estado": "duplicado",
+          "texto": "4Duplicate2026-12-19 09:25Resident · Residente QAT1 · 101 · Caja repetidaReceived by: Guarda QAA row with that unique mark was already imported"
+        },
+        {
+          "estado": "error",
+          "texto": "5Error2026-12-19 25:99Resident · Residente QAT1 · 101 · Fecha malaReceived by: Guarda QAInvalid date and time: “2026-12-19 25:99”; use YYYY-MM-DD HH:MM in Bogotá time"
+        },
+        {
+          "estado": "error",
+          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
+        }
+      ],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "en",
+      "ancho": 610
+    },
+    {
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "scrollWidth": 1100,
+      "clientWidth": 1100,
+      "scrollHeight": 1994,
+      "overflowX": false,
+      "activeElement": "paquetes-csv-vista",
+      "h1": {
+        "width": 728,
+        "height": 27
+      },
+      "tarjetaAyuda": {
+        "width": 728,
+        "height": 792.55
+      },
+      "tarjetaImportar": {
+        "width": 728,
+        "height": 240.73
+      },
+      "botonPlantilla": {
+        "width": 207.11,
+        "height": 40.19
+      },
+      "botonRevisar": {
+        "width": 125,
+        "height": 37.19
+      },
+      "inputArchivo": {
+        "width": 694,
+        "height": 43.59
+      },
+      "botonConfirmar": {
+        "width": 0,
+        "height": 0
+      },
+      "tarjetaVista": {
+        "width": 728,
+        "height": 617.92
+      },
+      "vistaVisible": true,
+      "tituloVista": "Import result",
+      "resumen": "Created: 2 · duplicates: 1 · rejected: 2",
+      "confirmarOculto": true,
+      "confirmarDeshabilitado": true,
+      "filas": [
+        {
+          "estado": "creado",
+          "texto": "2Created2026-12-19 09:15Resident · Residente QAT1 · 101 · Caja medianaTracking number: ABC-12345 · Received by: Guarda QA"
+        },
+        {
+          "estado": "creado",
+          "texto": "3Created2026-12-19 09:20Third party · Ana MartínezT1 · 101 · Sobre blancoReceived by: Guarda QA"
+        },
+        {
+          "estado": "duplicado",
+          "texto": "4Duplicate2026-12-19 09:25Resident · Residente QAT1 · 101 · Caja repetidaReceived by: Guarda QAA row with that unique mark was already imported"
+        },
+        {
+          "estado": "error",
+          "texto": "5Error2026-12-19 25:99Resident · Residente QAT1 · 101 · Fecha malaReceived by: Guarda QAInvalid date and time: “2026-12-19 25:99”; use YYYY-MM-DD HH:MM in Bogotá time"
+        },
+        {
+          "estado": "error",
+          "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
+        }
+      ],
+      "errores": [
+        {
+          "hidden": true,
+          "texto": ""
+        }
+      ],
+      "idioma": "en",
+      "ancho": 1100
+    }
+  ],
+  "dashboard": [
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "scrollHeight": 2288,
+      "overflowX": false,
+      "activeElement": "BODY",
+      "h1": {
+        "width": 358,
+        "height": 27
+      },
+      "tarjetaAyuda": null,
+      "tarjetaImportar": null,
+      "botonPlantilla": null,
+      "botonRevisar": null,
+      "inputArchivo": null,
+      "botonConfirmar": null,
+      "tarjetaVista": null,
+      "vistaVisible": null,
+      "tituloVista": null,
+      "resumen": null,
+      "confirmarOculto": null,
+      "confirmarDeshabilitado": null,
+      "filas": [],
+      "errores": [],
+      "dashboard": {
+        "atajo": {
+          "width": 358,
+          "height": 277.97
+        },
+        "botonAbrir": {
+          "width": 227.5,
+          "height": 44
+        },
+        "botonPlantilla": {
+          "width": 200.56,
+          "height": 44
+        }
+      },
+      "idioma": "es",
+      "ancho": 390
+    },
+    {
+      "viewport": {
+        "width": 610,
+        "height": 900
+      },
+      "scrollWidth": 610,
+      "clientWidth": 610,
+      "scrollHeight": 1780,
+      "overflowX": false,
+      "activeElement": "BODY",
+      "h1": {
+        "width": 578,
+        "height": 27
+      },
+      "tarjetaAyuda": null,
+      "tarjetaImportar": null,
+      "botonPlantilla": null,
+      "botonRevisar": null,
+      "inputArchivo": null,
+      "botonConfirmar": null,
+      "tarjetaVista": null,
+      "vistaVisible": null,
+      "tituloVista": null,
+      "resumen": null,
+      "confirmarOculto": null,
+      "confirmarDeshabilitado": null,
+      "filas": [],
+      "errores": [],
+      "dashboard": {
+        "atajo": {
+          "width": 578,
+          "height": 166.38
+        },
+        "botonAbrir": {
+          "width": 227.5,
+          "height": 44
+        },
+        "botonPlantilla": {
+          "width": 200.56,
+          "height": 44
+        }
+      },
+      "idioma": "es",
+      "ancho": 610
+    },
+    {
+      "viewport": {
+        "width": 1100,
+        "height": 900
+      },
+      "scrollWidth": 1100,
+      "clientWidth": 1100,
+      "scrollHeight": 1616,
+      "overflowX": false,
+      "activeElement": "BODY",
+      "h1": {
+        "width": 728,
+        "height": 27
+      },
+      "tarjetaAyuda": null,
+      "tarjetaImportar": null,
+      "botonPlantilla": null,
+      "botonRevisar": null,
+      "inputArchivo": null,
+      "botonConfirmar": null,
+      "tarjetaVista": null,
+      "vistaVisible": null,
+      "tituloVista": null,
+      "resumen": null,
+      "confirmarOculto": null,
+      "confirmarDeshabilitado": null,
+      "filas": [],
+      "errores": [],
+      "dashboard": {
+        "atajo": {
+          "width": 728,
+          "height": 164.56
+        },
+        "botonAbrir": {
+          "width": 227.5,
+          "height": 40.19
+        },
+        "botonPlantilla": {
+          "width": 200.56,
+          "height": 42.19
+        }
+      },
+      "idioma": "es",
+      "ancho": 1100
+    }
+  ]
+}

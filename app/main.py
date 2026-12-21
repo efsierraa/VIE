@@ -611,6 +611,33 @@ def _migrar_multiconjunto() -> None:
                         conn.exec_driver_sql(f"ALTER TABLE {tabla} ALTER COLUMN conjunto_id SET NOT NULL")
 
 
+def _agregar_columnas_contingencia_paquetes() -> None:
+    """Columnas e índice de la importación CSV de contingencia (#244).
+
+    Idempotente: en una base existente agrega solo lo que falta y reafirma el
+    índice único por conjunto y clave de fila. En SQLite y PostgreSQL los
+    índices únicos permiten varios NULL (paquetes registrados en línea).
+    """
+    insp = inspect(engine)
+    if "packages" not in insp.get_table_names():
+        return
+    cols = {c["name"] for c in insp.get_columns("packages")}
+    with engine.begin() as conn:
+        if "recibido_por" not in cols:
+            conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN recibido_por VARCHAR(120)")
+        if "importado_contingencia" not in cols:
+            falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+            conn.exec_driver_sql(
+                f"ALTER TABLE packages ADD COLUMN importado_contingencia BOOLEAN DEFAULT {falso} NOT NULL"
+            )
+        if "clave_contingencia" not in cols:
+            conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN clave_contingencia VARCHAR(160)")
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_packages_conjunto_clave_contingencia "
+            "ON packages (conjunto_id, clave_contingencia)"
+        )
+
+
 def _ensure_schema():
     """Crea tablas y columnas nuevas sin borrar datos existentes."""
     Base.metadata.create_all(engine)
@@ -620,6 +647,7 @@ def _ensure_schema():
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido
     _agregar_configuracion_ubicacion()  # base anterior a #227: torre con etiquetas por defecto
+    _agregar_columnas_contingencia_paquetes()  # #244: CSV de contingencia
     _unificar_codigos_conjunto()  # #116: unicidad de code sin distinguir mayúsculas
     insp = inspect(engine)
     cols = {c["name"] for c in insp.get_columns("users")}
