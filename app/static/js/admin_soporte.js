@@ -29,8 +29,7 @@
     return clave ? window.tSeguro(clave) : (kind || "—");
   }
 
-  const IDIOMA = String(window.VIE_IDIOMA || "es").toLowerCase();
-  const LOCALE = window.localeDeIdioma(IDIOMA);
+  const LOCALE = window.localeDeIdioma();
   const FORMATO_ENTERO = new Intl.NumberFormat(LOCALE, {maximumFractionDigits: 0, useGrouping: false});
   const FORMATO_NUMERO = new Intl.NumberFormat(LOCALE, {minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false});
   const ZONA_RESPALDO = "America/Bogota";
