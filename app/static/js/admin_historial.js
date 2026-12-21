@@ -10,21 +10,61 @@ document.querySelectorAll("[data-asignar]").forEach(btn => btn.addEventListener(
 }));
 
 // Edición de ingresos manuales y paquetes de tercero (administración, a voluntad)
+function leerDocumentoLegado(form) {
+  if (!form || !form.querySelector) return null;
+  const input = form.querySelector("[data-id-numero], input[name=id_number], #edit-v-id");
+  if (!input) return null;
+  const select = form.querySelector("[data-id-tipo], select[name=id_tipo]");
+  const metodoInput = form.querySelector("[data-id-metodo], input[name=id_metodo]");
+  const firmaInput = form.querySelector("[data-id-firma], input[name=id_firma]");
+  const numero = String(input.value || "").trim();
+  const metodo = metodoInput ? metodoInput.value : "";
+  const firma = firmaInput ? firmaInput.value : "";
+  if (!numero || (!metodo && !firma)) {
+    return { numero: "", tipo: "", metodo: "", firma: "", sinDocumento: true };
+  }
+  return {
+    numero,
+    tipo: String((select && select.value) || (form.dataset && form.dataset.tipoOriginal) || "").toUpperCase(),
+    metodo,
+    firma,
+    sinDocumento: false,
+  };
+}
+
+function textoPerfilHistorial(clave) {
+  return typeof window.textoPerfilDePagina === "function"
+    ? String(window.textoPerfilDePagina(clave) || "").trim()
+    : "";
+}
 function llenarVisita(btn) {
   const form = document.getElementById("edit-visita-form");
   form.dataset.uuid = btn.dataset.editarVisita;
   document.getElementById("edit-v-nombres").value = btn.dataset.nombres || "";
   document.getElementById("edit-v-apellidos").value = btn.dataset.apellidos || "";
   document.getElementById("edit-v-asunto").value = btn.dataset.asunto || "";
+  const tipoGuardado = String(btn.dataset.idtipo || "").trim().toUpperCase();
+  const tipoOriginal = tipoGuardado
+    || (typeof window.tipoPorDefectoDocumento === "function" ? window.tipoPorDefectoDocumento() : "");
+  form.dataset.tipoOriginal = tipoOriginal;
   if (window.Identificacion) {
     Identificacion.establecer(form, {
-      tipo: btn.dataset.idtipo || "CC",
+      tipo: tipoOriginal,
       numero: btn.dataset.idnum || "",
       evidenciaPrevia: btn.dataset.idmetodo || "",
       fotoUrl: btn.dataset.fotoUrl || "",
     });
   } else {
-    document.getElementById("edit-v-id").value = btn.dataset.idnum || "";
+    const idInput = typeof window.campoNumeroEdicion === "function"
+      ? window.campoNumeroEdicion(form)
+      : form.querySelector("[data-id-numero], input[name=id_number], #edit-v-id");
+    if (idInput) idInput.value = btn.dataset.idnum || "";
+    if (typeof window.aplicarTipoEdicion === "function") {
+      window.aplicarTipoEdicion(form, tipoOriginal);
+    } else {
+      const tipoSel = form.querySelector("[data-id-tipo], select[name=id_tipo]");
+      if (tipoSel && tipoOriginal) tipoSel.value = tipoOriginal;
+    }
   }
   const editCel = document.getElementById("edit-v-cel");
   editCel.value = btn.dataset.cel || "";
@@ -61,24 +101,35 @@ if (editVForm) {
   editVForm.addEventListener("submit", async e => {
     e.preventDefault();
     let docEdit = null;
+    let errorLectura = false;
     try {
-      docEdit = window.Identificacion
-        ? Identificacion.leer(editVForm)
-        : {numero: document.getElementById("edit-v-id").value, tipo: "CC", metodo: "", firma: ""};
+      if (typeof window.documentoEdicionVisita === "function") {
+        docEdit = window.documentoEdicionVisita(editVForm);
+      } else if (window.Identificacion && typeof window.Identificacion.leer === "function") {
+        docEdit = window.Identificacion.leer(editVForm);
+      }
     } catch (err) {
       console.error("leer identificación:", err);
+      errorLectura = true;
     }
-    if (!docEdit) {
-      alert(window.t("js.comun.error_leer_id"));
+    if (errorLectura) {
+      alert(window.tSeguro("js.comun.error_leer_id"));
+      return;
+    }
+    if (!docEdit || typeof docEdit !== "object") {
+      docEdit = leerDocumentoLegado(editVForm);
+    }
+    if (!docEdit || typeof docEdit !== "object") {
+      alert(window.tSeguro("js.comun.error_leer_id"));
       return;
     }
     const datos = conTorreConfigurada({
       visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
       visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
       subject: document.getElementById("edit-v-asunto").value,
-      ...(typeof datosDocumentoVisita === "function"
+      ...(docEdit.sinDocumento ? {} : (typeof datosDocumentoVisita === "function"
         ? datosDocumentoVisita(docEdit)
-        : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma}),
+        : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma})),
       visitor_celular: document.getElementById("edit-v-cel").value,
       visitor_role: document.getElementById("edit-v-rol").value,
       visitor_role_otro: document.getElementById("edit-v-rol-otro").value,
@@ -253,12 +304,21 @@ if (paseHistorialCard) {
       const destino = textoDestino(p.tower, p.apartment, {conEtiquetas: true});
       if (destino) texto += destino + "\n";
       if (codigo) texto += window.t("js.historial.paquete_texto_codigo") + codigo + "\n";
+      const textoReclamo = textoPerfilHistorial("texto_reclamo_documento");
+      const textoCotejo = textoPerfilHistorial("texto_cotejo_nombre_apellidos");
       texto += p.tercero
-        ? window.t("js.historial.pase_tercero_texto")
+        ? (textoReclamo || window.t("js.historial.pase_tercero_texto"))
         : window.t("js.historial.pase_residente_texto");
+      // Precedencia: si el paquete es de tercero, la nota de cotejo
+      // prevalece sobre la de código de barras.
       let nota = window.t("js.historial.nota_paquete_qr");
-      if (p.tercero) nota = window.t("js.historial.nota_paquete_tercero");
-      else if (j.formato_codigo === "barras") nota = window.t("js.historial.nota_paquete_barras");
+      if (p.tercero) {
+        nota = textoCotejo
+          ? window.t("js.historial.nota_paquete_tercero_base") + " " + textoCotejo
+          : window.t("js.historial.nota_paquete_tercero");
+      } else if (j.formato_codigo === "barras") {
+        nota = window.t("js.historial.nota_paquete_barras");
+      }
       return {
         titulo: window.t("paquetes.pase_titulo"),
         qr: j.qr_data_uri,

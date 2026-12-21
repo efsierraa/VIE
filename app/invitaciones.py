@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app import i18n, integraciones, recordatorios
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_email
 from app.models import HORAS_INVITACION, Conjunto, Invitation, User
+from app.paises import perfil_seguro
 from app.utils import utcnow
 
 log = logging.getLogger("vie")
@@ -85,9 +86,10 @@ def datos_mensaje(user: User, conjunto: Conjunto, url: str) -> tuple[str, str, d
     return asunto, "\n".join(lineas), variables
 
 
-def contacto_manual(user: User) -> dict[str, str]:
+def contacto_manual(user: User, pais: str | None = None) -> dict[str, str]:
+    """Contacto visible de la invitación; el llamador pasa el país del conjunto."""
     try:
-        whatsapp = celular_para_whatsapp(user.celular) or ""
+        whatsapp = celular_para_whatsapp(user.celular, perfil_seguro(pais)) or ""
     except ContactoInvalido:
         whatsapp = ""
     return {"email": user.email or "", "whatsapp": whatsapp}
@@ -97,7 +99,7 @@ def _resultado(user: User, token: str, reg, conjunto: Conjunto | None) -> dict:
     return {
         "invitacion_url": url_relativa(token),
         "url_publica": (reg.public_url if reg is not None else "") or "",
-        "contacto": contacto_manual(user),
+        "contacto": contacto_manual(user, conjunto.pais if conjunto is not None else None),
         "username": user.username,
         "conjunto": (
             {"nombre": conjunto.name, "codigo": conjunto.code}
@@ -186,8 +188,9 @@ async def enviar_invitacion(
                 log.info("invitacion_enviada canal=%s usuario=%s", recordatorios.CANAL_EMAIL, user.username)
                 return resultado
 
+    pais = conjunto.pais if conjunto is not None else None
     try:
-        whatsapp = celular_para_whatsapp(user.celular)
+        whatsapp = celular_para_whatsapp(user.celular, perfil_seguro(pais))
     except ContactoInvalido:
         whatsapp = None
     if (

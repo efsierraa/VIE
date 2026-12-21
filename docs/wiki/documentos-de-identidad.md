@@ -2,7 +2,7 @@
 
 # Documentos de identidad
 
-Los campos que piden identificación —ingreso manual y edición de visitas en `/guarda`, nueva visita en `/residente`, edición en `/admin/historial` y reclamo de un paquete de no registrado en `/guarda/paquetes`— aceptan tres tipos de documento:
+Los campos que piden identificación —ingreso manual y edición de visitas en `/guarda`, nueva visita en `/residente`, edición en `/admin/historial` y reclamo de un paquete de no registrado en `/guarda/paquetes`— aceptan los tipos de documento del país del conjunto. La lista inicial habilita Colombia (`CO`), México (`MX`) y Estados Unidos (`US`).
 
 | Tipo | Código | Número | Cómo se recibe |
 |---|---|---|---|
@@ -10,7 +10,23 @@ Los campos que piden identificación —ingreso manual y edición de visitas en 
 | Cédula de extranjería | `CE` | 3 a 15 letras o dígitos. | Por el **QR** de la cédula de extranjería (se guarda como evidencia) y luego se escribe el número; si no hay código, foto de soporte. |
 | Pasaporte | `PAS` | 4 a 20 letras o dígitos. | El número se digita y se toma una **foto de soporte** de la página de datos. El chip NFC no se lee desde un navegador web. |
 
-Si no se envía tipo, la API toma `CC`; los registros históricos con número de cédula se leen como cédula de ciudadanía.
+México (`MX`) usa estos tipos, todos con número manual y foto de soporte (sin lector de código en la interfaz):
+
+| Tipo | Código | Número | Cómo se recibe |
+|---|---|---|---|
+| Credencial para votar (predeterminada) | `INE` | 10 a 20 letras o dígitos. | Número manual y foto de la credencial. |
+| CURP | `CURP` | 18 caracteres con el formato oficial. | Número manual y foto del documento. |
+| Pasaporte | `PAS` | 4 a 20 letras o dígitos. | Número manual y foto de la página de datos. |
+
+Estados Unidos (`US`) usa estos tipos, también con número manual y foto de soporte:
+
+| Tipo | Código | Número | Cómo se recibe |
+|---|---|---|---|
+| Licencia de conducir (predeterminada) | `DL` | 4 a 20 letras o dígitos. | Número manual y foto de la licencia o ID. |
+| Identificación estatal | `ID` | 4 a 20 letras o dígitos. | Número manual y foto de la identificación. |
+| Pasaporte | `PAS` | 4 a 20 letras o dígitos. | Número manual y foto de la página de datos. |
+
+Si no se envía tipo, la API toma el tipo por defecto del país (`CC` en Colombia, `INE` en México, `DL` en Estados Unidos); los registros históricos conservan su tipo y etiqueta. El país decide qué tipos se ofrecen para registros nuevos, las reglas de celular y WhatsApp, la zona horaria y los textos; los registros ya guardados conservan su tipo y su etiqueta aunque el país cambie. En México y Estados Unidos los tipos actuales son manuales con foto de soporte: la interfaz no muestra escaneo para ellos. Detalle en [`docs/paises.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises.md).
 
 ## Flujo de recepción
 
