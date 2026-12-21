@@ -7,16 +7,18 @@ O botão flutuante do aplicativo inclui **Assistente**, disponível nas telas qu
 ## Como usá-lo
 
 1. Toque no botão flutuante e escolha **Assistente**.
-2. Escreva a pergunta e toque em **Enviar**. Com teclado, `Enter` envia e `Shift+Enter` faz uma quebra de linha.
-3. A resposta inclui links para as páginas da wiki do VIE que a sustentam. Se a wiki não cobrir a pergunta, o assistente o diz e oferece o link para `/soporte`.
-4. Feche o diálogo com **✕**, com **Fechar** ou com `Escape`.
+2. Escreva a pergunta no campo do rodapé. Os ícones de microfone, foto e enviar ficam dentro do mesmo compositor. Com teclado, `Enter` envia e `Shift+Enter` faz uma quebra de linha.
+3. Enquanto o assistente responde, aparece **Pensando…** com pontos animados. A resposta é formatada com parágrafos, negrito, listas, código e links para a wiki; o HTML que vier na resposta é exibido como texto.
+4. A resposta inclui links para as páginas da wiki do VIE que a sustentam. Se a wiki não cobrir a pergunta, o assistente o diz e oferece o link para `/soporte`.
+5. No desktop, a alça no canto inferior direito muda o tamanho do diálogo com o ponteiro ou com o teclado (setas de 16 px, `Shift` + seta de 48 px e `Home` para restabelecer); o tamanho é lembrado no navegador. No celular, o diálogo ocupa a tela inteira e o compositor fica fixo no rodapé.
+6. Feche o diálogo com **✕**, com **Fechar** ou com `Escape`.
 
-O link para **Suporte** permanece visível dentro do diálogo. O assistente apenas orienta sobre o uso do aplicativo; para relatar um erro ou pedir uma mudança usa-se o formulário de `/soporte`.
+O link para **Suporte** permanece visível dentro do diálogo. O assistente apenas orienta sobre o uso do aplicativo; para relatar um erro ou pedir uma mudança usa-se o formulário de `/soporte`. Se o sistema tiver a redução de movimento ativada, as animações não são reproduzidas.
 
 ## Voz e fotos
 
-- **Ditar a pergunta:** o botão **Ditar pergunta** usa o reconhecimento de voz do navegador (Web Speech API) quando disponível. O texto ditado é inserido no campo, pode ser editado antes de enviar e não grava nem envia áudio; o microfone exige HTTPS ou `localhost`. Se o navegador não o suportar ou a permissão for negada, o diálogo mostra um aviso acessível e permite escrever normalmente.
-- **Fotos:** é possível anexar até **3 fotos JPEG, PNG ou WebP**, de **2 MB cada uma** e **6 MB no total**, com prévia e botão **Remover**. O servidor verifica o MIME e o conteúdo real com Pillow, recodifica as imagens para remover metadados e não as guarda. O modelo recebe as fotos somente se a plataforma configurou um modelo com visão (`VIE_AGENTE_VISION=1`); se não, mostra um aviso, não analisa as imagens e as conserva para o rascunho de Suporte.
+- **Ditar a pergunta:** o ícone de microfone do compositor usa o reconhecimento de voz do navegador (Web Speech API) quando disponível e se ilumina enquanto escuta. O texto ditado é inserido no campo, pode ser editado antes de enviar e não grava nem envia áudio; o microfone exige HTTPS ou `localhost`. Se o navegador não o suportar, o botão fica desabilitado com um aviso visível; se a permissão for negada, o diálogo o indica e permite escrever normalmente.
+- **Fotos:** o ícone de foto anexa até **3 fotos JPEG, PNG ou WebP**, de **2 MB cada uma** e **6 MB no total**, com prévia e botão **Remover**. O texto com os limites e tipos aparece ao selecionar fotos ou diante de um erro, não de forma permanente. O servidor verifica o MIME e o conteúdo real com Pillow, recodifica as imagens para remover metadados e não as guarda. O modelo recebe as fotos somente se a plataforma configurou um modelo com visão (`VIE_AGENTE_VISION=1`); se não, mostra um aviso, não analisa as imagens e as conserva para o rascunho de Suporte.
 - **Handoff para Suporte:** o link **Continuar em Suporte** do diálogo abre `/soporte` com um rascunho em `sessionStorage` que inclui a pergunta, a última resposta ou aviso, as referências citadas, as fotos anexadas se couberem e o idioma. Nada é publicado automaticamente: a pessoa revisa o formulário e marca o consentimento; o rascunho é limpo ao ser pré-carregado em Suporte ou após um envio bem-sucedido e expira em 30 minutos. Se a cota de `sessionStorage` omitir as fotos, o formulário avisa para anexá-las de novo.
 
 ## Disponibilidade e limite diário
@@ -36,7 +38,7 @@ O assistente não consulta nem devolve dados privados de moradores, visitas, enc
 
 A única fonte permitida é a wiki do GitHub do VIE (`https://github.com/efsierraa/VIE/wiki`). O aplicativo lê diretamente as páginas publicadas da wiki, sem um índice fixo: uma página nova ou editada fica disponível assim que a sincronização a publica no branch da wiki (o cache de leitura dura no máximo 60 segundos). As páginas-fonte vivem em `docs/wiki/` e são publicadas com o workflow do repositório; a regra está em [`docs/wiki-publicacion.md`](https://github.com/efsierraa/VIE/blob/main/docs/wiki-publicacion.md).
 
-O assistente usa as páginas em inglês (`*-en.md`) quando o idioma ativo da interface é inglês e as páginas em espanhol quando é espanhol; se o idioma ativo não tiver páginas correspondentes, recorre às disponíveis como reserva. O modelo recebe a instrução de responder no idioma ativo. As referências devolvidas são validadas no servidor contra as páginas reais da wiki; qualquer página inexistente é descartada e, se a resposta não ficar sustentada por nenhuma página real, mostra-se o aviso de não cobertura com link para `/soporte`.
+O assistente usa as páginas em inglês (`*-en.md`) quando o idioma ativo da interface é inglês, as páginas em português (`*-pt.md`) quando é português e as páginas em espanhol quando é espanhol; se o idioma ativo não tiver páginas correspondentes, recorre às disponíveis como reserva. O modelo recebe a instrução de responder no idioma ativo. As referências devolvidas são validadas no servidor contra as páginas reais da wiki; qualquer página inexistente é descartada e, se a resposta não ficar sustentada por nenhuma página real, mostra-se o aviso de não cobertura com link para `/soporte`.
 
 ## Configuração da plataforma
 

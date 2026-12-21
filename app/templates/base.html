@@ -77,21 +77,28 @@
   </div>
   <div class="dialogo-asistente-pie">
     <form id="asistente-form" class="dialogo-asistente-form" hidden>
-      <label for="asistente-pregunta">{{ t('asistente.pregunta_label') }}</label>
-      <div class="dialogo-asistente-voz">
-        <button type="button" id="asistente-voz" class="button secundario" aria-pressed="false" aria-label="{{ t('asistente.voz_activar') }}" title="{{ t('asistente.voz_activar') }}">{{ t('asistente.voz_activar') }}</button>
-        <span id="asistente-voz-estado" class="hint" role="status" aria-live="polite" hidden></span>
-      </div>
-      <div class="dialogo-asistente-envio">
+      <label class="solo-lector" for="asistente-pregunta">{{ t('asistente.pregunta_label') }}</label>
+      <div class="dialogo-asistente-compositor">
         <textarea id="asistente-pregunta" name="pregunta" rows="2" enterkeyhint="send" placeholder="{{ t('asistente.pregunta_placeholder') }}"></textarea>
-        <button type="submit" id="asistente-enviar">{{ t('asistente.enviar') }}</button>
+        <div class="dialogo-asistente-herramientas">
+          <button type="button" id="asistente-voz" class="boton-icono" aria-pressed="false" data-dictando="false" aria-label="{{ t('asistente.voz_activar') }}" aria-describedby="asistente-voz-estado">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M8 21h8"/></svg>
+          </button>
+          <input id="asistente-fotos" class="solo-lector" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="asistente-fotos-ayuda asistente-fotos-aviso">
+          <label class="boton-icono" for="asistente-fotos">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 15-5-5-8 8"/></svg>
+            <span class="solo-lector">{{ t('asistente.fotos_adjuntar') }}</span>
+          </label>
+          <button type="submit" id="asistente-enviar" class="boton-icono boton-enviar" aria-label="{{ t('asistente.enviar') }}" title="{{ t('asistente.enviar') }}">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12 20 4l-4 16-5-6-7-2Z"/></svg>
+          </button>
+        </div>
       </div>
-      <div class="dialogo-asistente-fotos">
-        <input id="asistente-fotos" class="solo-lector" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="asistente-fotos-ayuda asistente-fotos-aviso">
-        <label class="button secundario" for="asistente-fotos">{{ t('asistente.fotos_adjuntar') }}</label>
+      <div class="dialogo-asistente-adjuntos">
+        <span id="asistente-voz-estado" class="hint" role="status" aria-live="polite" hidden></span>
         <span id="asistente-fotos-estado" class="hint" role="status" aria-live="polite" hidden></span>
         <ul id="asistente-fotos-lista" class="dialogo-asistente-fotos-lista" aria-label="{{ t('asistente.fotos_lista_aria') }}"></ul>
-        <p id="asistente-fotos-ayuda" class="hint"></p>
+        <p id="asistente-fotos-ayuda" class="hint" hidden></p>
         <p id="asistente-fotos-aviso" class="hint" hidden>{{ t('asistente.fotos_sin_vision') }}</p>
       </div>
     </form>
@@ -100,7 +107,11 @@
       <button type="button" id="asistente-cerrar" class="button secundario">{{ t('comun.cerrar') }}</button>
     </div>
   </div>
+  <button type="button" id="asistente-redimensionar" class="asistente-redimensionar" aria-label="{{ t('asistente.redimensionar_aria') }}" title="{{ t('asistente.redimensionar_aria') }}">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 15 15 20M20 10 10 20M20 5 5 20"/></svg>
+  </button>
 </dialog>
+<script src="{{ estatico('/static/js/asistente_markdown.js') }}" defer></script>
 <script src="{{ estatico('/static/js/asistente.js') }}" defer></script>
 {% endif %}
 <dialog id="visor-imagen" class="visor-foto" aria-label="{{ t('base.imagen_ampliada') }}">

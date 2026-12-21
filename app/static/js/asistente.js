@@ -26,6 +26,10 @@ function textoAyudaSoporte() {
   return window.tSeguro("js.asistente.ayuda_soporte");
 }
 
+function textoPensando() {
+  return window.tSeguro("asistente.pensando");
+}
+
 function avisoRed() {
   return window.tSeguro("app.sin_conexion");
 }
@@ -47,56 +51,20 @@ async function leerJsonRespuesta(respuesta) {
 }
 
 function urlWikiSegura(valor, base) {
-  if (typeof valor !== "string" || typeof base !== "string") return "";
-  const prefijo = base.trim().replace(/\/+$/, "");
-  if (!prefijo) return "";
-  try {
-    const url = new URL(valor);
-    const baseUrl = new URL(prefijo + "/");
-    if (url.username || url.password) return "";
-    if (url.protocol !== baseUrl.protocol || url.origin !== baseUrl.origin) return "";
-    const rutaBase = baseUrl.pathname.replace(/\/+$/, "") + "/";
-    if (!url.pathname.startsWith(rutaBase)) return "";
-    let segmentos;
-    try {
-      segmentos = url.pathname.split("/").filter(Boolean).map((parte) => {
-        let actual = parte;
-        for (let i = 0; i < 2; i += 1) {
-          let siguiente;
-          try {
-            siguiente = decodeURIComponent(actual);
-          } catch {
-            if (i === 0) throw new Error("segmento");
-            break;
-          }
-          actual = siguiente;
-          if (
-            actual === "." ||
-            actual === ".." ||
-            actual.includes("/") ||
-            actual.includes("\\")
-          ) {
-            throw new Error("segmento");
-          }
-        }
-        return actual;
-      });
-    } catch {
-      return "";
-    }
-    if (segmentos.some((segmento) => segmento === "." || segmento === "..")) return "";
-    return url.href;
-  } catch {
-    return "";
-  }
+  if (!window.VieMarkdown || typeof window.VieMarkdown.urlWikiSegura !== "function") return "";
+  return window.VieMarkdown.urlWikiSegura(valor, base);
 }
 
-function crearMensaje(lista, rol, texto) {
+function crearMensaje(lista, rol, texto, conMarkdown) {
   const nodo = document.createElement("div");
   nodo.className = `asistente-mensaje asistente-mensaje-${rol}`;
-  const parrafo = document.createElement("p");
-  parrafo.textContent = texto;
-  nodo.appendChild(parrafo);
+  if (conMarkdown && window.VieMarkdown && typeof window.VieMarkdown.renderizar === "function") {
+    nodo.appendChild(window.VieMarkdown.renderizar(texto, dialogoAsistente ? dialogoAsistente.dataset.wikiUrlBase || "" : ""));
+  } else {
+    const parrafo = document.createElement("p");
+    parrafo.textContent = texto;
+    nodo.appendChild(parrafo);
+  }
   lista.appendChild(nodo);
   return nodo;
 }
@@ -146,6 +114,7 @@ function configurarAsistente(dialogo) {
   const listaFotos = dialogo.querySelector("#asistente-fotos-lista");
   const ayudaFotos = dialogo.querySelector("#asistente-fotos-ayuda");
   const avisoFotos = dialogo.querySelector("#asistente-fotos-aviso");
+  const asa = dialogo.querySelector("#asistente-redimensionar");
   if (!botonAbrir || !form || !campo || !enviar || !lista || !estado || !error) return;
 
   let maxFotos = 0;
@@ -163,6 +132,10 @@ function configurarAsistente(dialogo) {
   let reconocimiento = null;
   let dictando = false;
   let textoBaseVoz = "";
+  let ayudaFotosVisible = false;
+  let tamanoGuardado = null;
+  let tamanoIniciado = false;
+  let finArrastre = null;
 
   function enfocarCierre() {
     const objetivo = cerrarX || cerrarPie;
@@ -216,6 +189,32 @@ function configurarAsistente(dialogo) {
     mostrarError(mensaje);
   }
 
+  function mostrarPensando() {
+    const nodo = document.createElement("div");
+    nodo.className = "asistente-pensando";
+    nodo.setAttribute("role", "status");
+    nodo.setAttribute("aria-live", "polite");
+    const puntos = document.createElement("span");
+    puntos.className = "asistente-puntos";
+    puntos.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 3; i += 1) puntos.appendChild(document.createElement("span"));
+    const texto = document.createElement("span");
+    texto.textContent = textoPensando();
+    nodo.append(puntos, texto);
+    const contenedor = lista.parentNode;
+    if (contenedor) {
+      const referencia = error && error.parentNode === contenedor ? error : null;
+      contenedor.insertBefore(nodo, referencia);
+    } else {
+      lista.appendChild(nodo);
+    }
+    return nodo;
+  }
+
+  function quitarPensando(nodo) {
+    if (nodo && nodo.parentNode) nodo.parentNode.removeChild(nodo);
+  }
+
   // --- Fotos adjuntas -----------------------------------------------------
 
   function formatoMb(bytes) {
@@ -230,13 +229,29 @@ function configurarAsistente(dialogo) {
     if (!ayudaFotos) return;
     if (!maxFotos || !maxBytesFoto) {
       ayudaFotos.textContent = "";
+      ayudaFotos.hidden = true;
+      ayudaFotosVisible = false;
       return;
     }
     ayudaFotos.textContent = window.tSeguro("asistente.fotos_ayuda", {
       max: maxFotos,
       max_mb: formatoMb(maxBytesFoto)
     });
+    ayudaFotos.hidden = !ayudaFotosVisible;
     if (avisoFotos) avisoFotos.hidden = visionDisponible;
+  }
+
+  function mostrarAyudaFotos() {
+    if (!ayudaFotos) return;
+    if (!maxFotos || !maxBytesFoto) return;
+    ayudaFotosVisible = true;
+    ayudaFotos.hidden = false;
+  }
+
+  function ocultarAyudaFotos() {
+    if (!ayudaFotos) return;
+    ayudaFotosVisible = false;
+    ayudaFotos.hidden = true;
   }
 
   function mostrarEstadoFotos(texto) {
@@ -249,6 +264,7 @@ function configurarAsistente(dialogo) {
     if (!listaFotos) return;
     listaFotos.textContent = "";
     listaFotos.hidden = !fotosSeleccionadas.length;
+    if (fotosSeleccionadas.length) mostrarAyudaFotos();
     fotosSeleccionadas.forEach((foto, indice) => {
       const item = document.createElement("li");
       item.className = "asistente-foto";
@@ -270,6 +286,7 @@ function configurarAsistente(dialogo) {
       quitar.addEventListener("click", () => {
         fotosSeleccionadas.splice(indice, 1);
         mostrarEstadoFotos("");
+        if (!fotosSeleccionadas.length) ocultarAyudaFotos();
         renderFotos();
       });
       item.append(imagen, nombre, quitar);
@@ -280,6 +297,7 @@ function configurarAsistente(dialogo) {
   function limpiarFotosSeleccionadas() {
     fotosSeleccionadas = [];
     mostrarEstadoFotos("");
+    ocultarAyudaFotos();
     renderFotos();
   }
 
@@ -294,6 +312,7 @@ function configurarAsistente(dialogo) {
 
   async function agregarFotos(archivos) {
     if (!archivos || !archivos.length) return;
+    mostrarAyudaFotos();
     if (agregandoFotos) {
       mostrarEstadoFotos(window.tSeguro("asistente.fotos_espera"));
       return;
@@ -371,13 +390,21 @@ function configurarAsistente(dialogo) {
     estadoVoz.hidden = !texto;
   }
 
+  function idiomaReconocimiento() {
+    if (typeof window.localeDeIdioma === "function") return window.localeDeIdioma();
+    const idioma = String(window.VIE_IDIOMA || document.documentElement.lang || "es").toLowerCase();
+    if (idioma.startsWith("en")) return "en-US";
+    if (idioma.startsWith("pt")) return "pt-BR";
+    return "es-CO";
+  }
+
   function actualizarBotonVoz(activo) {
     if (!botonVoz) return;
     const etiqueta = window.tSeguro(activo ? "asistente.voz_detener" : "asistente.voz_activar");
-    botonVoz.textContent = etiqueta;
     botonVoz.setAttribute("aria-label", etiqueta);
     botonVoz.title = etiqueta;
     botonVoz.setAttribute("aria-pressed", activo ? "true" : "false");
+    botonVoz.dataset.dictando = activo ? "true" : "false";
   }
 
   function detenerDictado(mostrarMensaje) {
@@ -398,6 +425,7 @@ function configurarAsistente(dialogo) {
     const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Reconocimiento) {
       botonVoz.disabled = true;
+      botonVoz.dataset.dictando = "false";
       const mensaje = window.tSeguro("asistente.voz_no_disponible");
       botonVoz.setAttribute("aria-label", mensaje);
       botonVoz.title = mensaje;
@@ -446,7 +474,7 @@ function configurarAsistente(dialogo) {
         };
       }
       textoBaseVoz = campo.value.trim();
-      reconocimiento.lang = window.localeDeIdioma();
+      reconocimiento.lang = idiomaReconocimiento();
       try {
         reconocimiento.start();
       } catch {
@@ -454,6 +482,168 @@ function configurarAsistente(dialogo) {
         actualizarBotonVoz(false);
         mostrarEstadoVoz(window.tSeguro("asistente.voz_error"));
       }
+    });
+  }
+
+  // --- Redimensionado en escritorio ---------------------------------------
+
+  const CLAVE_TAMANO_ASISTENTE = "vie-asistente-tamano";
+  const MIN_ANCHO_ASISTENTE = 320;
+  const MIN_ALTO_ASISTENTE = 360;
+  const MAX_ANCHO_ASISTENTE = 960;
+  const PASO_TAMANO = 16;
+  const PASO_TAMANO_GRANDE = 48;
+
+  function esRedimensionable() {
+    return !esPantallaTactil() && window.innerWidth > 560;
+  }
+
+  function limitesTamano() {
+    const maxAncho = Math.max(0, Math.min(MAX_ANCHO_ASISTENTE, window.innerWidth - 32));
+    const maxAlto = Math.max(0, window.innerHeight - 32);
+    return {
+      minAncho: Math.min(MIN_ANCHO_ASISTENTE, maxAncho),
+      maxAncho,
+      minAlto: Math.min(MIN_ALTO_ASISTENTE, maxAlto),
+      maxAlto
+    };
+  }
+
+  function limitarValor(valor, minimo, maximo) {
+    return Math.min(Math.max(valor, minimo), maximo);
+  }
+
+  function leerTamanoGuardado() {
+    try {
+      const bruto = window.localStorage.getItem(CLAVE_TAMANO_ASISTENTE);
+      if (!bruto) return null;
+      const datos = JSON.parse(bruto);
+      if (!datos || !Number.isFinite(datos.ancho) || !Number.isFinite(datos.alto)) return null;
+      return {ancho: datos.ancho, alto: datos.alto};
+    } catch {
+      return null;
+    }
+  }
+
+  function guardarTamano(ancho, alto) {
+    try {
+      window.localStorage.setItem(
+        CLAVE_TAMANO_ASISTENTE,
+        JSON.stringify({ancho: Math.round(ancho), alto: Math.round(alto)})
+      );
+    } catch {
+      // El navegador puede bloquear localStorage; el tamaño sigue en memoria.
+    }
+  }
+
+  function borrarTamanoGuardado() {
+    try {
+      window.localStorage.removeItem(CLAVE_TAMANO_ASISTENTE);
+    } catch {
+      // Sin almacenamiento disponible, el tamaño se restablece en esta sesión.
+    }
+  }
+
+  function aplicarTamano(ancho, alto, persistir) {
+    const limites = limitesTamano();
+    const anchoFinal = Math.round(limitarValor(ancho, limites.minAncho, limites.maxAncho));
+    const altoFinal = Math.round(limitarValor(alto, limites.minAlto, limites.maxAlto));
+    tamanoGuardado = {ancho: anchoFinal, alto: altoFinal};
+    dialogo.style.width = `${anchoFinal}px`;
+    dialogo.style.height = `${altoFinal}px`;
+    if (persistir) guardarTamano(anchoFinal, altoFinal);
+  }
+
+  function restablecerTamano() {
+    tamanoGuardado = null;
+    tamanoIniciado = true;
+    dialogo.style.width = "";
+    dialogo.style.height = "";
+    borrarTamanoGuardado();
+  }
+
+  function sincronizarTamano() {
+    if (!tamanoIniciado) {
+      tamanoGuardado = leerTamanoGuardado();
+      tamanoIniciado = true;
+    }
+    if (!esRedimensionable()) {
+      dialogo.style.width = "";
+      dialogo.style.height = "";
+      return;
+    }
+    if (tamanoGuardado) aplicarTamano(tamanoGuardado.ancho, tamanoGuardado.alto, false);
+  }
+
+  function configurarAsa() {
+    if (!asa) return;
+    asa.addEventListener("pointerdown", (evento) => {
+      if (evento.button !== 0 || evento.pointerType === "touch" || !esRedimensionable()) return;
+      evento.preventDefault();
+      const rect = dialogo.getBoundingClientRect();
+      const inicio = {
+        id: evento.pointerId,
+        x: evento.clientX,
+        y: evento.clientY,
+        ancho: rect.width,
+        alto: rect.height
+      };
+      const mover = (movimiento) => {
+        if (movimiento.pointerId !== inicio.id) return;
+        movimiento.preventDefault();
+        aplicarTamano(
+          inicio.ancho + (movimiento.clientX - inicio.x),
+          inicio.alto + (movimiento.clientY - inicio.y),
+          false
+        );
+      };
+      if (finArrastre) finArrastre();
+      const limpiar = () => {
+        window.removeEventListener("pointermove", mover);
+        window.removeEventListener("pointerup", soltar);
+        window.removeEventListener("pointercancel", soltar);
+        try {
+          asa.releasePointerCapture(inicio.id);
+        } catch {
+          // La captura pudo no haberse concedido o ya estar liberada.
+        }
+        finArrastre = null;
+      };
+      const soltar = (fin) => {
+        if (fin.pointerId !== inicio.id) return;
+        limpiar();
+        if (tamanoGuardado) guardarTamano(tamanoGuardado.ancho, tamanoGuardado.alto);
+      };
+      finArrastre = limpiar;
+      window.addEventListener("pointermove", mover);
+      window.addEventListener("pointerup", soltar);
+      window.addEventListener("pointercancel", soltar);
+      try {
+        asa.setPointerCapture(evento.pointerId);
+      } catch {
+        // La captura es opcional; los listeners de window siguen recibiendo el arrastre.
+      }
+    });
+    dialogo.addEventListener("close", () => {
+      if (finArrastre) finArrastre();
+    });
+    asa.addEventListener("keydown", (evento) => {
+      const claves = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home"];
+      if (!claves.includes(evento.key) || !esRedimensionable()) return;
+      evento.preventDefault();
+      if (evento.key === "Home") {
+        restablecerTamano();
+        return;
+      }
+      const rect = dialogo.getBoundingClientRect();
+      const paso = evento.shiftKey ? PASO_TAMANO_GRANDE : PASO_TAMANO;
+      let ancho = rect.width;
+      let alto = rect.height;
+      if (evento.key === "ArrowRight") ancho += paso;
+      if (evento.key === "ArrowLeft") ancho -= paso;
+      if (evento.key === "ArrowDown") alto += paso;
+      if (evento.key === "ArrowUp") alto -= paso;
+      aplicarTamano(ancho, alto, true);
     });
   }
 
@@ -551,7 +741,7 @@ function configurarAsistente(dialogo) {
         ? referencia.titulo.trim()
         : (typeof referencia.slug === "string" ? referencia.slug.trim() : "");
       if (!titulo) return;
-      if (!baseWiki) {
+      if (!baseWiki || !window.VieMarkdown || typeof window.VieMarkdown.urlWikiSegura !== "function") {
         validas.push({url: "", titulo});
         return;
       }
@@ -561,7 +751,7 @@ function configurarAsistente(dialogo) {
     const sinCobertura = Boolean(datos.sin_cobertura);
     const texto = typeof datos.texto === "string" && datos.texto.trim() ? datos.texto.trim() : "";
     const textoFinal = sinCobertura ? textoSinCobertura() : (texto || textoSinCobertura());
-    const nodo = crearMensaje(lista, "asistente", textoFinal);
+    const nodo = crearMensaje(lista, "asistente", textoFinal, !sinCobertura && Boolean(texto));
     if (sinCobertura) {
       nodo.appendChild(crearAvisoSoporte(textoAyudaSoporte()));
       agregarAvisoFotos(nodo, datos);
@@ -635,6 +825,7 @@ function configurarAsistente(dialogo) {
   function abrir() {
     if (typeof cerrarMenuFlotante === "function") cerrarMenuFlotante();
     if (!dialogo.open) dialogo.showModal();
+    sincronizarTamano();
     enfocarCierre();
     cargarEstado();
   }
@@ -670,6 +861,9 @@ function configurarAsistente(dialogo) {
     });
   }
   configurarVoz();
+  configurarAsa();
+  sincronizarTamano();
+  window.addEventListener("resize", sincronizarTamano);
 
   campo.addEventListener("keydown", (evento) => {
     if (
@@ -717,68 +911,73 @@ function configurarAsistente(dialogo) {
     dialogo.dataset.enviando = "1";
     form.setAttribute("aria-busy", "true");
     enviar.disabled = true;
-    crearMensaje(lista, "usuario", pregunta);
-    let respuesta;
+    let pensando = null;
     try {
-      respuesta = await fetch(URL_PREGUNTA_ASISTENTE, {
-        method: "POST",
-        headers: CABECERAS_JSON,
-        body: JSON.stringify({
-          pregunta,
-          fotos: fotosEnviadas.map((foto) => ({
-            data_url: foto.data_url,
-            nombre: foto.nombre
-          }))
-        })
-      });
-    } catch {
+      crearMensaje(lista, "usuario", pregunta);
+      pensando = mostrarPensando();
+      let respuesta;
+      try {
+        respuesta = await fetch(URL_PREGUNTA_ASISTENTE, {
+          method: "POST",
+          headers: CABECERAS_JSON,
+          body: JSON.stringify({
+            pregunta,
+            fotos: fotosEnviadas.map((foto) => ({
+              data_url: foto.data_url,
+              nombre: foto.nombre
+            }))
+          })
+        });
+      } catch {
+        mostrarErrorTemporal(avisoRed());
+        return;
+      }
+      const datos = objetoJson(await leerJsonRespuesta(respuesta));
+      if (respuesta.status === 401) {
+        bloquearSesionVencida(false);
+        return;
+      }
+      if (!respuesta.ok) {
+        const motivo = typeof datos.motivo === "string" ? datos.motivo : "";
+        const mensaje = mensajeDeRespuesta(datos, window.tSeguro("js.asistente.envio_error"));
+        if (motivo === "cupo_agotado" || (respuesta.status === 429 && !motivo)) {
+          bloquearPorCupo();
+          return;
+        }
+        if (motivo === "desactivado" || motivo === "sin_api_key") {
+          const actual = objetoJson(datos.estado);
+          aplicarEstado(Object.keys(actual).length ? actual : {disponible: false, motivo}, {enfocar: false});
+          return;
+        }
+        mostrarErrorTemporal(mensaje);
+        return;
+      }
+      const respuestaObj = objetoJson(datos.respuesta);
+      if (typeof respuestaObj.texto !== "string" && typeof respuestaObj.sin_cobertura !== "boolean") {
+        mostrarErrorTemporal(window.tSeguro("js.asistente.respuesta_incompleta"));
+        return;
+      }
+      ultimaRespuesta = typeof respuestaObj.texto === "string" ? respuestaObj.texto.trim() : "";
+      ultimasReferencias = Array.isArray(respuestaObj.referencias) ? respuestaObj.referencias : [];
+      ultimoAviso = "";
+      const respuestaNueva = agregarRespuesta(respuestaObj);
+      campo.value = "";
+      limpiarFotosSeleccionadas();
+      const estadoNuevo = objetoJson(datos.estado);
+      if (estadoNuevo.disponible === false) {
+        aplicarEstado(estadoNuevo, {enfocar: false});
+        if (typeof datos.mensaje === "string" && datos.mensaje.trim()) {
+          mostrarError(datos.mensaje.trim());
+        }
+      } else {
+        dialogo.dataset.estado = "listo";
+        aplicarCompositor(true, false, true);
+      }
+      llevarRespuestaAVista(respuestaNueva);
+    } finally {
+      if (pensando) quitarPensando(pensando);
       terminarEnvio();
-      mostrarErrorTemporal(avisoRed());
-      return;
     }
-    const datos = objetoJson(await leerJsonRespuesta(respuesta));
-    terminarEnvio();
-    if (respuesta.status === 401) {
-      bloquearSesionVencida(false);
-      return;
-    }
-    if (!respuesta.ok) {
-      const motivo = typeof datos.motivo === "string" ? datos.motivo : "";
-      const mensaje = mensajeDeRespuesta(datos, window.tSeguro("js.asistente.envio_error"));
-      if (motivo === "cupo_agotado" || (respuesta.status === 429 && !motivo)) {
-        bloquearPorCupo();
-        return;
-      }
-      if (motivo === "desactivado" || motivo === "sin_api_key") {
-        const actual = objetoJson(datos.estado);
-        aplicarEstado(Object.keys(actual).length ? actual : {disponible: false, motivo}, {enfocar: false});
-        return;
-      }
-      mostrarErrorTemporal(mensaje);
-      return;
-    }
-    const respuestaObj = objetoJson(datos.respuesta);
-    if (typeof respuestaObj.texto !== "string" && typeof respuestaObj.sin_cobertura !== "boolean") {
-      mostrarErrorTemporal(window.tSeguro("js.asistente.respuesta_incompleta"));
-      return;
-    }
-    ultimaRespuesta = typeof respuestaObj.texto === "string" ? respuestaObj.texto.trim() : "";
-    ultimasReferencias = Array.isArray(respuestaObj.referencias) ? respuestaObj.referencias : [];
-    ultimoAviso = "";
-    const respuestaNueva = agregarRespuesta(respuestaObj);
-    campo.value = "";
-    limpiarFotosSeleccionadas();
-    const estadoNuevo = objetoJson(datos.estado);
-    if (estadoNuevo.disponible === false) {
-      aplicarEstado(estadoNuevo, {enfocar: false});
-      if (typeof datos.mensaje === "string" && datos.mensaje.trim()) {
-        mostrarError(datos.mensaje.trim());
-      }
-    } else {
-      dialogo.dataset.estado = "listo";
-      aplicarCompositor(true, false, true);
-    }
-    llevarRespuestaAVista(respuestaNueva);
   });
 }
 

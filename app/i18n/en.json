@@ -1666,6 +1666,8 @@
   "asistente.pregunta_label": "Question",
   "asistente.pregunta_placeholder": "E.g.: How do I deliver a package without a QR code?",
   "asistente.enviar": "Send",
+  "asistente.pensando": "Thinking…",
+  "asistente.redimensionar_aria": "Resize the assistant dialog. Use the arrow keys; Home resets.",
   "acerca.asistente_titulo": "Support assistant",
   "acerca.wiki_vie": "VIE wiki",
   "acerca.asistente_p1_a": "The app's floating button includes <strong>Assistant</strong>, a dialog that answers usage questions using the",

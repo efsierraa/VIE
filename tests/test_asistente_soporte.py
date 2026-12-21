@@ -984,6 +984,7 @@ def test_ui_render_menu_dialogo_panel_y_csp(client, cliente_superadmin, monkeypa
     assert 'id="asistente-pregunta"' in html
     assert '<form id="asistente-form" class="dialogo-asistente-form" hidden>' in html
     assert '<a href="/soporte">Soporte</a>' in html
+    assert 'src="/static/js/asistente_markdown.js?v=' in html and 'asistente_markdown.js?v=' in html
     assert 'src="/static/js/asistente.js?v=' in html and 'asistente.js?v=' in html
     assert re.search(r'<script[^>]*src="[^"]*asistente\.js[^"]*"[^>]*defer', html)
     assert "innerHTML" not in html
@@ -1006,8 +1007,11 @@ def test_ui_render_menu_dialogo_panel_y_csp(client, cliente_superadmin, monkeypa
     assert not parser.inline
     assert "style=" not in base
     js = (ROOT / "app" / "static" / "js" / "asistente.js").read_text(encoding="utf-8")
-    assert "innerHTML" not in js
+    markdown = (ROOT / "app" / "static" / "js" / "asistente_markdown.js").read_text(encoding="utf-8")
+    assert "innerHTML" not in js and "innerHTML" not in markdown
+    assert "insertAdjacentHTML" not in js and "insertAdjacentHTML" not in markdown
     assert "createElement" in js and "textContent" in js
+    assert "createElement" in markdown and "createTextNode" in markdown
     assert "function objetoJson" in js
     assert "async function leerJsonRespuesta(respuesta)" in js
     assert "objetoJson(await leerJsonRespuesta(respuesta))" in js
@@ -1468,7 +1472,7 @@ def test_interfaz_acerca_y_panel_en_ingles(
         assert "Answers usage questions using only the VIE wiki." in html
         assert ">Question</label>" in html
         assert 'placeholder="E.g.: How do I deliver a package without a QR code?"' in html
-        assert ">Send</button>" in html
+        assert 'id="asistente-enviar"' in html and 'aria-label="Send"' in html
         assert ">Close</button>" in html
         assert ">Support</a>" in html
 
@@ -1704,14 +1708,17 @@ def test_api_fotos_invalidas_responden_400_sin_consumir_cupo(client, monkeypatch
 def test_interfaz_voz_fotos_y_handoff(client):
     login(client, "guarda1")
     html = client.get("/guarda").text
-    assert 'id="asistente-voz"' in html
-    assert 'aria-pressed="false"' in html
-    assert "Dictar pregunta" in html
-    assert 'id="asistente-voz-estado"' in html
-    assert 'id="asistente-fotos"' in html
-    assert 'accept="image/jpeg,image/png,image/webp"' in html
-    assert 'id="asistente-fotos-lista"' in html
-    assert 'id="asistente-fotos-aviso"' in html
+    form = re.search(r'<form id="asistente-form".*?</form>', html, re.S).group(0)
+    assert 'id="asistente-voz"' in form
+    assert 'aria-pressed="false"' in form
+    assert 'data-dictando="false"' in form
+    assert "Dictar pregunta" in form
+    assert 'id="asistente-voz-estado"' in form
+    assert 'id="asistente-fotos"' in form
+    assert 'accept="image/jpeg,image/png,image/webp"' in form
+    assert 'id="asistente-fotos-lista"' in form
+    assert 'id="asistente-fotos-aviso"' in form
+    assert 'id="asistente-fotos-ayuda" class="hint" hidden' in form
     assert 'id="asistente-enlace-soporte" href="/soporte">Continuar en Soporte</a>' in html
     assert "asistente_handoff.js?v=" in html
 
@@ -1742,6 +1749,210 @@ def test_interfaz_voz_fotos_y_handoff(client):
         "soporte-handoff-aviso",
     ):
         assert fragmento in soporte_js
+
+
+def test_compositor_unico_microfono_asa_y_pensando(client):
+    login(client, "guarda1")
+    html = client.get("/guarda").text
+    form = re.search(r'<form id="asistente-form".*?</form>', html, re.S).group(0)
+    assert '<label class="solo-lector" for="asistente-pregunta">Pregunta</label>' in form
+    assert '<div class="dialogo-asistente-compositor">' in form
+    posiciones = [
+        form.index('id="asistente-pregunta"'),
+        form.index('id="asistente-voz"'),
+        form.index('id="asistente-fotos"'),
+        form.index('id="asistente-enviar"'),
+    ]
+    assert posiciones == sorted(posiciones)
+    assert '<label class="boton-icono" for="asistente-fotos"' in form
+    assert 'id="asistente-fotos-ayuda" class="hint" hidden' in form
+    assert 'id="asistente-fotos-aviso" class="hint" hidden' in form
+    assert 'id="asistente-redimensionar" class="asistente-redimensionar"' in html
+    assert 'type="button" id="asistente-redimensionar"' in html
+    assert 'aria-label="Redimensionar el diálogo del asistente' in html
+    assert re.search(r'id="asistente-redimensionar"[^>]*>\s*<svg', html)
+
+    js = (ROOT / "app" / "static" / "js" / "asistente.js").read_text(encoding="utf-8")
+    for fragmento in (
+        "dataset.dictando",
+        "aria-pressed",
+        "es-CO",
+        "en-US",
+        "pt-BR",
+        "localStorage",
+        "pointerdown",
+        "ArrowRight",
+        "ArrowLeft",
+        "ArrowUp",
+        "ArrowDown",
+        "Home",
+        "asistente.pensando",
+        "quitarPensando",
+        "finally",
+        "prefers-reduced-motion",
+    ):
+        assert fragmento in js, fragmento
+
+    css = (ROOT / "app" / "static" / "style.css").read_text(encoding="utf-8")
+    for fragmento in (
+        ".asistente-pensando",
+        ".asistente-puntos",
+        "@keyframes asistente-aparecer",
+        "@keyframes asistente-mensaje",
+        "@keyframes asistente-puntos",
+        "@keyframes asistente-pulso-mic",
+        "@media (prefers-reduced-motion: reduce)",
+        "@media (pointer: coarse)",
+        "100dvh",
+        "safe-area-inset",
+        ".asistente-redimensionar",
+    ):
+        assert fragmento in css, fragmento
+
+
+def test_markdown_y_asistente_sin_html_inseguro():
+    for nombre in ("asistente.js", "asistente_markdown.js"):
+        js = (ROOT / "app" / "static" / "js" / nombre).read_text(encoding="utf-8")
+        for prohibido in (
+            "innerHTML",
+            "insertAdjacentHTML",
+            "outerHTML",
+            "document.write",
+            "eval(",
+            "new Function",
+        ):
+            assert prohibido not in js, f"{nombre}: {prohibido}"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_markdown_renderizado_seguro_con_node():
+    script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+class NodoTexto {
+  constructor(texto) { this.nodeType = 3; this.textContent = texto; }
+}
+class NodoElemento {
+  constructor(etiqueta) {
+    this.nodeType = 1;
+    this.tagName = etiqueta.toLowerCase();
+    this.children = [];
+    this.attributes = {};
+    this.className = "";
+    this._texto = "";
+    this.style = {};
+  }
+  setAttribute(nombre, valor) { this.attributes[nombre] = String(valor); }
+  appendChild(hijo) { this.children.push(hijo); hijo.parentNode = this; return hijo; }
+  set textContent(valor) { this.children = []; this._texto = String(valor); }
+  get textContent() {
+    if (this.children.length) return this.children.map((hijo) => hijo.textContent).join("");
+    return this._texto;
+  }
+}
+const document = {
+  createElement: (etiqueta) => new NodoElemento(etiqueta),
+  createTextNode: (texto) => new NodoTexto(String(texto))
+};
+function serializar(nodo) {
+  if (nodo.nodeType === 3) return {texto: nodo.textContent};
+  return {
+    etiqueta: nodo.tagName,
+    clase: nodo.className,
+    atributos: nodo.attributes,
+    texto: nodo.children.length ? "" : nodo._texto,
+    hijos: nodo.children.map(serializar)
+  };
+}
+const window = {};
+const ctx = vm.createContext({window, document, URL, console});
+vm.runInContext(fs.readFileSync(input.modulo, 'utf8'), ctx);
+const render = window.VieMarkdown.renderizar(input.texto, input.base);
+console.log(JSON.stringify({
+  raiz: serializar(render),
+  urlValida: window.VieMarkdown.urlWikiSegura(input.urlValida, input.base),
+  urlExterna: window.VieMarkdown.urlWikiSegura(input.urlExterna, input.base),
+  urlJs: window.VieMarkdown.urlWikiSegura(input.urlJs, input.base)
+}));
+"""
+    base = "https://github.com/efsierraa/VIE/wiki"
+    texto = (
+        "**Buscar paquete**\n"
+        "- Paso *uno* con `código`\n"
+        "- Enlace [Piscina](https://github.com/efsierraa/VIE/wiki/piscina)\n\n"
+        "1. Primero\n"
+        "2. Segundo\n\n"
+        "Primera línea\nSegunda línea\n\n"
+        "[externo](https://evil.example/x) [malo](javascript:alert(1)) "
+        "<script>alert(1)</script> y <b>html</b>\n\n"
+        "```js\nconst x = \"<b>\";\n```\n"
+    )
+    r = subprocess.run(
+        ["node", "-e", script],
+        input=json.dumps(
+            {
+                "modulo": str(ROOT / "app" / "static" / "js" / "asistente_markdown.js"),
+                "texto": texto,
+                "base": base,
+                "urlValida": base + "/piscina",
+                "urlExterna": "https://evil.example/x",
+                "urlJs": "javascript:alert(1)",
+            }
+        ),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        cwd=str(ROOT),
+    )
+    assert r.returncode == 0, r.stderr or r.stdout
+    datos = json.loads(r.stdout)
+    assert datos["urlValida"] == base + "/piscina"
+    assert datos["urlExterna"] == ""
+    assert datos["urlJs"] == ""
+
+    def recorrer(nodo):
+        if "etiqueta" not in nodo:
+            return [nodo]
+        nodos = [nodo]
+        for hijo in nodo["hijos"]:
+            nodos.extend(recorrer(hijo))
+        return nodos
+
+    def texto_de(nodo):
+        if "etiqueta" not in nodo:
+            return nodo["texto"]
+        return nodo.get("texto", "") + "".join(texto_de(hijo) for hijo in nodo["hijos"])
+
+    nodos = recorrer(datos["raiz"])
+    etiquetas = {nodo["etiqueta"] for nodo in nodos if "etiqueta" in nodo}
+    assert {"div", "p", "strong", "em", "code", "ul", "ol", "li", "pre", "a", "br"} <= etiquetas
+    assert not ({"script", "b", "img", "iframe"} & etiquetas)
+    assert datos["raiz"]["clase"] == "asistente-markdown"
+
+    texto_total = texto_de(datos["raiz"])
+    assert "Buscar paquete" in texto_total
+    assert "Paso uno con código" in texto_total
+    assert "Enlace Piscina" in texto_total
+    assert "Primera línea" in texto_total and "Segunda línea" in texto_total
+    assert "<script>alert(1)</script>" in texto_total
+    assert "<b>html</b>" in texto_total
+    assert "[externo](https://evil.example/x)" in texto_total
+    assert "[malo](javascript:alert(1))" in texto_total
+    assert 'const x = "<b>";' in texto_total
+
+    enlaces = [nodo for nodo in nodos if nodo.get("etiqueta") == "a"]
+    assert len(enlaces) == 1
+    assert enlaces[0]["atributos"]["href"] == base + "/piscina"
+    assert enlaces[0]["atributos"]["target"] == "_blank"
+    assert enlaces[0]["atributos"]["rel"] == "noopener noreferrer"
+    assert texto_de(enlaces[0]) == "Piscina"
+
+    parrafos = [nodo for nodo in nodos if nodo.get("etiqueta") == "p"]
+    assert any(
+        any(hijo.get("etiqueta") == "br" for hijo in parrafo["hijos"])
+        for parrafo in parrafos
+    )
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")

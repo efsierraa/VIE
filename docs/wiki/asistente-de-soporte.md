@@ -7,16 +7,18 @@ El botón flotante de la app incluye **Asistente**, disponible en las pantallas 
 ## Cómo usarlo
 
 1. Toca el botón flotante y elige **Asistente**.
-2. Escribe la pregunta y pulsa **Enviar**. Con teclado, `Enter` envía y `Shift+Enter` hace un salto de línea.
-3. La respuesta incluye enlaces a las páginas de la wiki de VIE que la respaldan. Si la wiki no cubre la pregunta, el asistente lo dice y ofrece el enlace a `/soporte`.
-4. Cierra el diálogo con **✕**, con **Cerrar** o con `Escape`.
+2. Escribe la pregunta en el campo del pie. Los iconos de micrófono, foto y enviar están dentro del mismo compositor. Con teclado, `Enter` envía y `Shift+Enter` hace un salto de línea.
+3. Mientras el asistente responde se muestra **Pensando…** con puntos animados. La respuesta se formatea con párrafos, negritas, listas, código y enlaces a la wiki; el HTML que venga en la respuesta se muestra como texto.
+4. La respuesta incluye enlaces a las páginas de la wiki de VIE que la respaldan. Si la wiki no cubre la pregunta, el asistente lo dice y ofrece el enlace a `/soporte`.
+5. En escritorio, el asa de la esquina inferior derecha cambia el tamaño del diálogo con el puntero o con el teclado (flechas de 16 px, `Shift` + flecha de 48 px y `Home` para restablecer); el tamaño se recuerda en el navegador. En móvil el diálogo ocupa toda la pantalla y el compositor queda fijo al pie.
+6. Cierra el diálogo con **✕**, con **Cerrar** o con `Escape`.
 
-El enlace a **Soporte** permanece visible dentro del diálogo. El asistente solo orienta sobre el uso de la app; para reportar un error o pedir un cambio se usa el formulario de `/soporte`.
+El enlace a **Soporte** permanece visible dentro del diálogo. El asistente solo orienta sobre el uso de la app; para reportar un error o pedir un cambio se usa el formulario de `/soporte`. Si el sistema tiene activada la reducción de movimiento, las animaciones no se reproducen.
 
 ## Voz y fotos
 
-- **Dictar la pregunta:** el botón **Dictar pregunta** usa el reconocimiento de voz del navegador (Web Speech API) cuando está disponible. El texto dictado se inserta en el campo, se puede editar antes de enviar y no se graba ni se envía audio; el micrófono requiere HTTPS o `localhost`. Si el navegador no lo soporta o se deniega el permiso, el diálogo muestra un aviso accesible y permite escribir normalmente.
-- **Fotos:** se pueden adjuntar hasta **3 fotos JPEG, PNG o WebP**, de **2 MB cada una** y **6 MB en total**, con vista previa y botón **Quitar**. El servidor verifica el MIME y el contenido real con Pillow, re-codifica las imágenes para quitar metadatos y no las guarda. El modelo recibe las fotos solo si la plataforma configuró un modelo con visión (`VIE_AGENTE_VISION=1`); si no, muestra un aviso, no analiza las imágenes y las conserva para el borrador de Soporte.
+- **Dictar la pregunta:** el icono de micrófono del compositor usa el reconocimiento de voz del navegador (Web Speech API) cuando está disponible y se ilumina mientras escucha. El texto dictado se inserta en el campo, se puede editar antes de enviar y no se graba ni se envía audio; el micrófono requiere HTTPS o `localhost`. Si el navegador no lo soporta, el botón queda deshabilitado con un aviso visible; si se deniega el permiso, el diálogo lo indica y permite escribir normalmente.
+- **Fotos:** el icono de foto adjunta hasta **3 fotos JPEG, PNG o WebP**, de **2 MB cada una** y **6 MB en total**, con vista previa y botón **Quitar**. El texto con los límites y tipos aparece al seleccionar fotos o ante un error, no de forma permanente. El servidor verifica el MIME y el contenido real con Pillow, re-codifica las imágenes para quitar metadatos y no las guarda. El modelo recibe las fotos solo si la plataforma configuró un modelo con visión (`VIE_AGENTE_VISION=1`); si no, muestra un aviso, no analiza las imágenes y las conserva para el borrador de Soporte.
 - **Handoff a Soporte:** el enlace **Continuar en Soporte** del diálogo abre `/soporte` con un borrador en `sessionStorage` que incluye la pregunta, la última respuesta o aviso, las referencias citadas, las fotos adjuntas si caben y el idioma. Nada se publica automáticamente: la persona revisa el formulario y marca el consentimiento; el borrador se limpia al precargarse en Soporte o tras un envío exitoso y caduca a los 30 minutos. Si la cuota de `sessionStorage` omite las fotos, el formulario lo avisa para volver a adjuntarlas.
 
 ## Disponibilidad y límite diario

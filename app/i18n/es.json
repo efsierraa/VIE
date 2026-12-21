@@ -1666,6 +1666,8 @@
   "asistente.pregunta_label": "Pregunta",
   "asistente.pregunta_placeholder": "Ej: ¿Cómo entrego un paquete sin QR?",
   "asistente.enviar": "Enviar",
+  "asistente.pensando": "Pensando…",
+  "asistente.redimensionar_aria": "Redimensionar el diálogo del asistente. Usa las flechas; Inicio restablece.",
   "acerca.asistente_titulo": "Asistente de soporte",
   "acerca.wiki_vie": "wiki de VIE",
   "acerca.asistente_p1_a": "El botón flotante de la app incluye <strong>Asistente</strong>, un diálogo que responde dudas de uso con la",
