@@ -15,8 +15,8 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
-from sqlalchemy import and_, false, func, or_
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import and_, case, false, func, or_
+from sqlalchemy.orm import Session, joinedload, load_only
 
 from app import asistente_soporte, i18n, integraciones, pii
 from app.auth import (
@@ -91,7 +91,6 @@ from app.models import (
 )
 from app.routers.api import (
     asegurar_codigos_paquetes,
-    fotos_documento_presentes,
     imagen_paquete_residente,
     parse_destino,
     qr_data_uri,
@@ -99,6 +98,13 @@ from app.routers.api import (
 )
 from app.codigos import formato_efectivo
 from app.configuracion_conjunto import configuracion_ubicacion, texto_destino
+from app.disputas import enriquecer_item
+from app.paquetes_presentacion import (
+    contexto_paquetes,
+    fotos_documento_presentes,
+    paquetes_con_nombres,
+    ultimas_verificaciones as obtener_ultimas_verificaciones,
+)
 from app.paquetes_csv import CSV_MAX_BYTES, CSV_MAX_FILAS, CSV_MAX_MB, PLANTILLA_ENCABEZADO
 from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
 from app.utils import BOGOTA, format_duration, patron_like, utcnow
@@ -247,6 +253,7 @@ NAVEGACION = {
     ],
     "admin": [
         ("inicio", "/admin", "nav.inicio"),
+        ("disputas", "/admin/disputas", "nav.disputas"),
         ("cuentas", "/admin/cuentas", "nav.cuentas"),
         ("paquetes-csv", "/admin/paquetes/csv", "nav.paquetes_csv"),
         ("historial", "/admin/historial", "nav.historial"),
@@ -257,13 +264,55 @@ NAVEGACION = {
         ("soporte", "/admin/soporte", "nav.soporte"),
     ],
 }
+# Clave accesible del contador por sección. Toda sección cuya `contadores` entre
+# en `nav_de` debe declarar aquí su clave i18n; sin entrada el contador no se
+# añade a la navegación para no mostrar un aria-label incorrecto.
+NAV_CONTADOR_ARIA = {"disputas": "nav.disputas_abiertas"}
 
 
-def nav_de(role: str, activa: str | None = None) -> list[dict]:
-    return [
-        {"url": url, "nombre": i18n.t(clave_nav), "activa": clave == activa}
-        for clave, url, clave_nav in NAVEGACION.get(role, [])
-    ]
+def nav_de(
+    role: str,
+    activa: str | None = None,
+    *,
+    contadores: dict[str, int] | None = None,
+) -> list[dict]:
+    """Navegación del rol; `contadores` añade un aviso accesible por sección."""
+    tabs = []
+    for clave, url, clave_nav in NAVEGACION.get(role, []):
+        tab = {"url": url, "nombre": i18n.t(clave_nav), "activa": clave == activa}
+        contador = (contadores or {}).get(clave)
+        if contador and clave in NAV_CONTADOR_ARIA:
+            cantidad = int(contador)
+            tab["contador"] = cantidad
+            tab["contador_aria"] = i18n.t(NAV_CONTADOR_ARIA[clave], n=cantidad)
+        tabs.append(tab)
+    return tabs
+
+
+def _nav_con_disputas(
+    db: Session | None,
+    user: User | None,
+    activa: str | None = None,
+    *,
+    abiertas: int | None = None,
+) -> list[dict]:
+    """Navegación del usuario; para admin incluye el total global de disputas abiertas."""
+    if user is None:
+        return []
+    contadores = None
+    if user.role == ROLE_ADMIN and user.conjunto_id:
+        if abiertas is None:
+            abiertas = (
+                db.query(Package)
+                .filter(
+                    Package.conjunto_id == user.conjunto_id,
+                    Package.status == "disputa",
+                    Package.resuelta_at.is_(None),
+                )
+                .count()
+            )
+        contadores = {"disputas": int(abiertas)}
+    return nav_de(user.role, activa, contadores=contadores)
 
 
 def _perfil_de_contexto(context) -> PerfilPais:
@@ -484,125 +533,6 @@ def name_map(db: Session, visits: list[Visit], conjunto_id: int) -> dict[int, st
     return {u.id: u.nombre_completo for u in users}
 
 
-def _ultimas_verificaciones(db: Session, pkgs: list[Package], conjunto_id: int) -> tuple[dict[int, PackageDocumentCheck], dict[int, int]]:
-    """Última verificación y conteo por paquete (la tabla de cotejos es append-only)."""
-    ids = [p.id for p in pkgs]
-    if not ids:
-        return {}, {}
-    resumen = (
-        db.query(
-            PackageDocumentCheck.package_id,
-            func.max(PackageDocumentCheck.id).label("ultimo"),
-            func.count(PackageDocumentCheck.id).label("total"),
-        )
-        .filter(
-            PackageDocumentCheck.conjunto_id == conjunto_id,
-            PackageDocumentCheck.package_id.in_(ids),
-        )
-        .group_by(PackageDocumentCheck.package_id)
-        .all()
-    )
-    if not resumen:
-        return {}, {}
-    ultimos_ids = [fila.ultimo for fila in resumen]
-    conteo = {fila.package_id: fila.total for fila in resumen}
-    filas = (
-        db.query(PackageDocumentCheck)
-        .filter(
-            PackageDocumentCheck.conjunto_id == conjunto_id,
-            PackageDocumentCheck.id.in_(ultimos_ids),
-        )
-        .all()
-    )
-    return {fila.package_id: fila for fila in filas}, conteo
-
-
-def _contexto_paquetes(
-    db: Session, pkgs: list[Package], conjunto_id: int
-) -> tuple[dict[int, PackageDocumentCheck], dict[int, int], dict[int, User], set[str]]:
-    """Verificaciones, usuarios y fotos de soporte necesarios para las tablas."""
-    ultimas, conteo = _ultimas_verificaciones(db, pkgs, conjunto_id)
-    ids = {p.resident_id for p in pkgs} | {p.delivered_by for p in pkgs if p.delivered_by}
-    ids |= {c.verifier_id for c in ultimas.values() if c.verifier_id}
-    usuarios = (
-        {u.id: u for u in db.query(User).filter(User.id.in_(ids), User.conjunto_id == conjunto_id).all()}
-        if ids
-        else {}
-    )
-    fotos = fotos_documento_presentes(
-        db, "paquete", [p.uuid for p in pkgs], conjunto_id
-    )
-    return ultimas, conteo, usuarios, fotos
-
-
-def paquetes_con_nombres(
-    db: Session,
-    pkgs: list[Package],
-    conjunto_id: int,
-    contexto=None,
-    *,
-    historial: bool = False,
-) -> list[dict]:
-    """Paquetes + datos listos para las tablas: destinatario, cédula, foto y quién entregó."""
-    if contexto is None:
-        contexto = _contexto_paquetes(db, pkgs, conjunto_id)
-    ultimas, conteo_verificaciones, usuarios, fotos_doc = contexto
-    conjunto = db.get(Conjunto, conjunto_id) if conjunto_id is not None else None
-    out = []
-    for p in pkgs:
-        residente = usuarios.get(p.resident_id)
-        if p.tower and p.apartment:
-            destino = texto_destino(
-                conjunto,
-                p.tower,
-                p.apartment,
-                mostrar_torre=True if historial else None,
-            )  # el destino grabado en el paquete
-        elif not p.tercero and residente:
-            destino = texto_destino(
-                conjunto,
-                residente.tower,
-                residente.apartment,
-                mostrar_torre=True if historial else None,
-            )  # registros viejos: perfil
-        else:
-            destino = ""
-        ultima = ultimas.get(p.id)
-        out.append(
-            {
-                "p": p,
-                "descripcion": p.description or "",
-                "foto_disponible": p.photo is not None,
-                "destinatario": (p.nombre_tercero or "—") if p.tercero else (residente.nombre_completo if residente else "—"),
-                "cedula": p.cedula_tercero or "",
-                "documento": etiqueta_documento(p.tipo_doc_tercero, p.cedula_tercero),
-                "tipo_doc": (p.tipo_doc_tercero or "CC") if p.cedula_tercero else "",
-                "metodo_doc": p.metodo_doc_tercero or "",
-                "doc_verificable": bool(
-                    p.cedula_tercero
-                    and p.firma_doc_tercero
-                    and (p.metodo_doc_tercero or "").strip().lower() in METODOS_CODIGO
-                ),
-                "foto_documento": p.uuid in fotos_doc,
-                "doc_verificado_at": ultima.created_at if ultima else None,
-                "doc_verificado_coincide": ultima.coincide if ultima else None,
-                "doc_verificado_por": (
-                    usuarios[ultima.verifier_id].nombre_completo
-                    if ultima and ultima.verifier_id in usuarios
-                    else ""
-                ),
-                "doc_verificado_formato": etiqueta_metodo(ultima.formato) if ultima else "",
-                "doc_verificaciones": conteo_verificaciones.get(p.id, 0),
-                "celular": (p.tercero_celular or "") if p.tercero else (residente.celular if residente else ""),
-                "destino": destino,
-                "entrego": usuarios[p.delivered_by].nombre_completo if p.delivered_by and p.delivered_by in usuarios else "",
-                # inspección admin: días que lleva entregado sin confirmar (autoconfirmación a 30)
-                "dias_sin_confirmar": (utcnow() - p.delivered_at).days if p.status == "entregado" and p.delivered_at else None,
-            }
-        )
-    return out
-
-
 def day_window_utc(day, zona) -> tuple[datetime, datetime]:
     """Ventana UTC del día local en la zona efectiva del conjunto.
 
@@ -640,23 +570,283 @@ def paginar_lista(items: list, pagina: int, por: int):
     return items[inicio : inicio + por], pagina > 1, len(items) > inicio + por
 
 
-def _usuarios_por_ids(db, ids, conjunto_id: int) -> dict:
+def _usuarios_por_ids(
+    db, ids, conjunto_id: int, *, solo_residentes: bool = True
+) -> dict:
     """Carga usuarios por id en lotes para no superar el límite de parámetros."""
     lista = list(ids)
     resultado = {}
     for inicio in range(0, len(lista), 500):
         lote = lista[inicio : inicio + 500]
-        for usuario in (
-            db.query(User)
-            .filter(
-                User.id.in_(lote),
-                User.conjunto_id == conjunto_id,
-                User.role == "residente",
-            )
-            .all()
-        ):
+        consulta = db.query(User).filter(
+            User.id.in_(lote),
+            User.conjunto_id == conjunto_id,
+        )
+        if solo_residentes:
+            consulta = consulta.filter(User.role == "residente")
+        for usuario in consulta.all():
             resultado[usuario.id] = usuario
     return resultado
+
+
+def _fecha_valor(valor: str | None):
+    """Fecha ISO `AAAA-MM-DD` o None; un filtro inválido se ignora sin romper."""
+    try:
+        return datetime.strptime((valor or "").strip(), "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+
+
+def _resumen_disputas(db: Session, conjunto_id: int) -> dict:
+    """Abiertas reales (`status == disputa` sin cierre) partidas por lado."""
+    abiertas = db.query(Package).filter(
+        Package.conjunto_id == conjunto_id,
+        Package.status == "disputa",
+        Package.resuelta_at.is_(None),
+    )
+    return {
+        "abiertas": abiertas.count(),
+        "por_confirmar_porteria": abiertas.filter(
+            Package.resuelta_porteria.is_(False)
+        ).count(),
+        "esperando_residente": abiertas.filter(
+            Package.resuelta_porteria.is_(True),
+            Package.resuelta_residente.is_(False),
+        ).count(),
+    }
+
+
+def _query_base_disputas(
+    db: Session,
+    user: User,
+    *,
+    desde: str,
+    hasta: str,
+    zona,
+):
+    """Consulta base acotada al conjunto y a la ventana de fechas de entrega."""
+    query = db.query(Package).filter(Package.conjunto_id == user.conjunto_id)
+    fecha_desde = _fecha_valor(desde)
+    fecha_hasta = _fecha_valor(hasta)
+    if fecha_desde:
+        start_utc, _ = day_window_utc(fecha_desde, zona)
+        query = query.filter(
+            Package.delivered_at.isnot(None), Package.delivered_at >= start_utc
+        )
+    if fecha_hasta:
+        _, end_utc = day_window_utc(fecha_hasta, zona)
+        query = query.filter(
+            Package.delivered_at.isnot(None), Package.delivered_at <= end_utc
+        )
+    return query
+
+
+def _condicion_resuelta_reciente(corte_resueltas):
+    """Predicado SQL compartido para resueltas dentro de la ventana de días.
+
+    `resuelta_at` es el sello de cierre; una fila legada con `status=disputa`
+    y `resuelta_at` fijado cuenta como resuelta, nunca como abierta (la
+    condición de abierta exige `resuelta_at IS NULL`).
+    """
+    return and_(
+        Package.resuelta_at.isnot(None),
+        Package.resuelta_at >= corte_resueltas,
+    )
+
+
+def _condicion_estado_disputa(estado: str, corte_resueltas):
+    """Predicado SQL de cada bucket; los abiertos exigen `status == disputa` sin cierre."""
+    if estado == "abierta":
+        return and_(
+            Package.status == "disputa",
+            Package.resuelta_at.is_(None),
+        )
+    if estado == "porteria":
+        return and_(
+            Package.status == "disputa",
+            Package.resuelta_at.is_(None),
+            Package.resuelta_porteria.is_(False),
+        )
+    if estado == "residente":
+        return and_(
+            Package.status == "disputa",
+            Package.resuelta_at.is_(None),
+            Package.resuelta_porteria.is_(True),
+            Package.resuelta_residente.is_(False),
+        )
+    if estado == "resuelta":
+        return _condicion_resuelta_reciente(corte_resueltas)
+    raise ValueError(f"Estado de disputa desconocido: {estado!r}")
+
+
+def _conteos_disputas_sql(db: Session, base, corte_resueltas) -> dict:
+    """Conteos de los cuatro buckets en una sola consulta agregada."""
+    estados = ("abierta", "porteria", "residente", "resuelta")
+    columnas = [
+        func.coalesce(
+            func.sum(
+                case(
+                    (_condicion_estado_disputa(estado, corte_resueltas), 1),
+                    else_=0,
+                )
+            ),
+            0,
+        )
+        for estado in estados
+    ]
+    fila = base.with_entities(*columnas).one()
+    return {estado: int(valor) for estado, valor in zip(estados, fila)}
+
+
+def _ordenar_query_disputas(query, estado: str, orden: str):
+    """Orden SQL compatible con SQLite y PostgreSQL (NULL al final)."""
+    if estado == "resuelta" and orden == "reciente":
+        return query.order_by(
+            case((Package.resuelta_at.is_(None), 1), else_=0),
+            Package.resuelta_at.desc(),
+            Package.id.desc(),
+        )
+    if orden == "reciente":
+        return query.order_by(
+            case((Package.delivered_at.is_(None), 1), else_=0),
+            Package.delivered_at.desc(),
+            Package.id.desc(),
+        )
+    return query.order_by(
+        case((Package.delivered_at.is_(None), 1), else_=0),
+        Package.delivered_at.asc(),
+        Package.id.asc(),
+    )
+
+
+def _fecha_naive(valor):
+    """Normaliza a UTC naive solo para ordenar/comparar fechas del modelo."""
+    if valor is not None and getattr(valor, "tzinfo", None) is not None:
+        return valor.astimezone(timezone.utc).replace(tzinfo=None)
+    return valor
+
+
+def _es_disputa_resuelta_reciente(p: Package, corte_resueltas) -> bool:
+    """Mismo criterio de resuelta reciente que la condición SQL de la ruta."""
+    fecha = _fecha_naive(p.resuelta_at)
+    return fecha is not None and fecha >= _fecha_naive(corte_resueltas)
+
+
+def _disputas_candidatos(
+    db: Session,
+    user: User,
+    cfg: dict,
+    zona,
+    *,
+    q: str,
+    torre: str,
+    apto: str,
+    desde: str,
+    hasta: str,
+    corte_resueltas,
+) -> list[Package]:
+    """Paquetes en disputa abierta o resueltos dentro del rango, con filtros.
+
+    Los campos PII (`tower`, `apartment`, `short_code`, nombres, guía y
+    descripción) están cifrados o hasheados en la base: se cargan los
+    candidatos ya acotados por conjunto/estado/fecha y se filtran en memoria
+    con la misma normalización que el historial.
+    """
+    query = _query_base_disputas(
+        db, user, desde=desde, hasta=hasta, zona=zona
+    ).filter(
+        or_(
+            and_(
+                Package.status == "disputa",
+                Package.resuelta_at.is_(None),
+            ),
+            _condicion_resuelta_reciente(corte_resueltas),
+        ),
+    )
+    candidatos = (
+        query.options(
+            load_only(
+                Package.id,
+                Package.uuid,
+                Package.short_code,
+                Package.resident_id,
+                Package.tercero,
+                Package.nombre_tercero,
+                Package.description,
+                Package.numero_guia,
+                Package.tower,
+                Package.apartment,
+                Package.status,
+                Package.delivered_at,
+                Package.resuelta_porteria,
+                Package.resuelta_residente,
+                Package.resuelta_at,
+            )
+        )
+        .all()
+    )
+    if q:
+        residentes = _usuarios_por_ids(
+            db,
+            {p.resident_id for p in candidatos},
+            user.conjunto_id,
+            solo_residentes=False,
+        )
+        tokens = q.split()[:10]
+
+        def _coincide(p: Package) -> bool:
+            residente = residentes.get(p.resident_id) if not p.tercero else None
+            valores = [
+                p.short_code,
+                p.nombre_tercero,
+                p.numero_guia,
+                p.description,
+                residente.nombres if residente is not None else None,
+                residente.apellidos if residente is not None else None,
+            ]
+            return pii.coincide_tokens(valores, tokens)
+
+        candidatos = [p for p in candidatos if _coincide(p)]
+    if cfg["usa_torre"] and torre:
+        buscada = torre.upper()
+        candidatos = [
+            p for p in candidatos if (p.tower or "").strip().upper() == buscada
+        ]
+    if apto:
+        buscado = apto.upper()
+        candidatos = [
+            p for p in candidatos if (p.apartment or "").strip().upper() == buscado
+        ]
+    return candidatos
+
+
+def _ordenar_disputas(items: list[Package], estado: str, orden: str) -> list[Package]:
+    if estado == "resuelta" and orden == "reciente":
+        # Con reverse=True, True (fecha presente) va antes que False (None).
+        return sorted(
+            items,
+            key=lambda p: (
+                p.resuelta_at is not None,
+                _fecha_naive(p.resuelta_at) or datetime.min,
+            ),
+            reverse=True,
+        )
+    if orden == "reciente":
+        return sorted(
+            items,
+            key=lambda p: (
+                p.delivered_at is not None,
+                _fecha_naive(p.delivered_at) or datetime.min,
+            ),
+            reverse=True,
+        )
+    return sorted(
+        items,
+        key=lambda p: (
+            p.delivered_at is None,
+            _fecha_naive(p.delivered_at) or datetime.min,
+        ),
+    )
 
 
 def pager(pagina: int, anterior: bool, siguiente: bool, ruta: str, filtros: dict, clave: str) -> dict:
@@ -982,7 +1172,7 @@ def acerca_page(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(
         request,
         "acerca.html",
-        {"user": user, "tabs": nav_de(user.role) if user else []},
+        {"user": user, "tabs": _nav_con_disputas(db, user) if user else []},
     )
 
 
@@ -1337,7 +1527,9 @@ def residente_page(
     if asignados:
         db.commit()
     paquetes = []
-    ultimas_verificaciones, _ = _ultimas_verificaciones(db, list(pkgs), user.conjunto_id)
+    ultimas_verificaciones, _ = obtener_ultimas_verificaciones(
+        db, list(pkgs), user.conjunto_id
+    )
     for p in pkgs:
         en_porteria = p.status == "en_porteria"
         qr_uri = None
@@ -1508,7 +1700,7 @@ def guarda_paquetes_page(
         disputas_q.order_by(Package.delivered_at.desc()), _pagina(pagina_d), 50
     )
     todos = pendientes + entregados_hoy + disputas
-    contexto = _contexto_paquetes(db, todos, user.conjunto_id)
+    contexto = contexto_paquetes(db, todos, user.conjunto_id)
     pend_items = paquetes_con_nombres(db, pendientes, user.conjunto_id, contexto)
     ent_items = paquetes_con_nombres(db, entregados_hoy, user.conjunto_id, contexto)
     disp_items = paquetes_con_nombres(db, disputas, user.conjunto_id, contexto)
@@ -1661,6 +1853,27 @@ def admin_page(
         "activos": db.query(User).filter(User.conjunto_id == cid, User.active.is_(True)).count(),
         "piscina": db.query(PoolAccess).filter(PoolAccess.conjunto_id == cid, PoolAccess.exit_at.is_(None)).count(),
     }
+    disputas_resumen = _resumen_disputas(db, cid)
+    urgentes_pkgs = (
+        db.query(Package)
+        .filter(Package.conjunto_id == cid, Package.status == "disputa")
+        .order_by(
+            Package.delivered_at.is_(None),
+            Package.delivered_at.asc(),
+            Package.id.asc(),
+        )
+        .limit(3)
+        .all()
+    )
+    ahora = utcnow()
+    disputas_urgentes = (
+        [
+            enriquecer_item(item, ahora)
+            for item in paquetes_con_nombres(db, urgentes_pkgs, cid)
+        ]
+        if urgentes_pkgs
+        else []
+    )
     canales = integraciones.estado_admin(db)
     conjunto = user.conjunto
     zona_opciones = opciones_zona_horaria(conjunto.pais if conjunto is not None else None)
@@ -1690,7 +1903,14 @@ def admin_page(
             "user": user,
             "stats": stats,
             "fecha_hoy": today_local.isoformat(),
-            "tabs": nav_de("admin", "inicio"),
+            "disputas_resumen": disputas_resumen,
+            "disputas_urgentes": disputas_urgentes,
+            "tabs": _nav_con_disputas(
+                db,
+                user,
+                "inicio",
+                abiertas=disputas_resumen["abiertas"],
+            ),
             "zona_horaria_opciones": zona_opciones,
             "zona_horaria_seleccionada": zona_seleccionada,
             "zona_horaria_historica": zona_historica,
@@ -1718,10 +1938,262 @@ def admin_page(
     )
 
 
+@router.get("/admin/disputas", response_class=HTMLResponse)
+def admin_disputas_page(
+    request: Request,
+    user: User = Depends(require_page("admin")),
+    estado: str = "abierta",
+    q: str = "",
+    torre: str = "",
+    apto: str = "",
+    desde: str = "",
+    hasta: str = "",
+    orden: str = "",
+    dias: str = "30",
+    pagina: str = "1",
+    caso: str = "",
+    db: Session = Depends(get_db),
+):
+    """Centro de disputas del conjunto: triage, filtros y apertura de un caso."""
+    cfg = configuracion_ubicacion(user)
+    zona = _zona_de_usuario(user)
+    f_estado = (
+        estado if estado in ("abierta", "porteria", "residente", "resuelta") else "abierta"
+    )
+    f_q = (q or "").strip()[:80]
+    f_torre = (torre or "").strip()[:10] if cfg["usa_torre"] else ""
+    f_apto = (apto or "").strip()[:10]
+    desde_dia = _fecha_valor(desde)
+    hasta_dia = _fecha_valor(hasta)
+    f_desde = desde_dia.isoformat() if desde_dia else ""
+    f_hasta = hasta_dia.isoformat() if hasta_dia else ""
+    f_dias = dias if dias in ("7", "30", "90") else "30"
+    orden_valido = orden if orden in ("antiguedad", "reciente") else ""
+    orden_defecto = "reciente" if f_estado == "resuelta" else "antiguedad"
+    f_orden = orden_valido or orden_defecto
+
+    ahora = utcnow()
+    corte_resueltas = _fecha_naive(ahora) - timedelta(days=int(f_dias))
+    por_pagina = 25
+    pagina_num = _pagina(pagina)
+    inicio = (pagina_num - 1) * por_pagina
+    # Sin filtros de PII la consulta pagina y cuenta en SQL; con búsqueda,
+    # torre o apartamento se filtra en memoria porque esas columnas están
+    # cifradas o hasheadas en la base.
+    filtros_pii = bool(f_q or (cfg["usa_torre"] and f_torre) or f_apto)
+    if filtros_pii:
+        candidatos = _disputas_candidatos(
+            db,
+            user,
+            cfg,
+            zona,
+            q=f_q,
+            torre=f_torre,
+            apto=f_apto,
+            desde=f_desde,
+            hasta=f_hasta,
+            corte_resueltas=corte_resueltas,
+        )
+        abiertas = [
+            p
+            for p in candidatos
+            if p.status == "disputa" and p.resuelta_at is None
+        ]
+        resueltas = [
+            p
+            for p in candidatos
+            if _es_disputa_resuelta_reciente(p, corte_resueltas)
+        ]
+        conteos = {
+            "abierta": len(abiertas),
+            "porteria": sum(1 for p in abiertas if not p.resuelta_porteria),
+            "residente": sum(
+                1 for p in abiertas if p.resuelta_porteria and not p.resuelta_residente
+            ),
+            "resuelta": len(resueltas),
+        }
+        if f_estado == "abierta":
+            seleccion = abiertas
+        elif f_estado == "porteria":
+            seleccion = [p for p in abiertas if not p.resuelta_porteria]
+        elif f_estado == "residente":
+            seleccion = [
+                p for p in abiertas if p.resuelta_porteria and not p.resuelta_residente
+            ]
+        else:
+            seleccion = resueltas
+        seleccion = _ordenar_disputas(seleccion, f_estado, f_orden)
+        total = len(seleccion)
+        pagina_pkgs = seleccion[inicio : inicio + por_pagina]
+        if pagina_pkgs:
+            ids_pagina = [p.id for p in pagina_pkgs]
+            orden_pagina = {p.id: p for p in pagina_pkgs}
+            completos = {
+                p.id: p
+                for p in db.query(Package)
+                .filter(Package.id.in_(ids_pagina), Package.conjunto_id == user.conjunto_id)
+                .populate_existing()
+                .all()
+            }
+            # Mantiene tamaño y orden del slice aunque un registro cambie en
+            # paralelo: cae al objeto ya cargado si desapareció de la relectura.
+            pagina_pkgs = [
+                completos.get(pid, orden_pagina[pid]) for pid in ids_pagina
+            ]
+    else:
+        base = _query_base_disputas(
+            db, user, desde=f_desde, hasta=f_hasta, zona=zona
+        )
+        conteos = _conteos_disputas_sql(db, base, corte_resueltas)
+        # f_estado está validado a las cuatro claves de conteos.
+        total = conteos[f_estado]
+        consulta = _ordenar_query_disputas(
+            base.filter(_condicion_estado_disputa(f_estado, corte_resueltas)),
+            f_estado,
+            f_orden,
+        )
+        # El paginador usa el total ya contado; el flag de paginar() no se usa.
+        pagina_pkgs, _, _ = paginar(consulta, pagina_num, por_pagina)
+    contexto = (
+        contexto_paquetes(db, pagina_pkgs, user.conjunto_id) if pagina_pkgs else None
+    )
+    disputas_items = [
+        enriquecer_item(item, ahora)
+        for item in (
+            paquetes_con_nombres(db, pagina_pkgs, user.conjunto_id, contexto)
+            if pagina_pkgs
+            else []
+        )
+    ]
+    pager_disputas = pager(
+        pagina_num,
+        pagina_num > 1,
+        inicio + por_pagina < total,
+        "/admin/disputas",
+        {
+            "estado": f_estado,
+            "q": f_q,
+            "torre": f_torre,
+            "apto": f_apto,
+            "desde": f_desde,
+            "hasta": f_hasta,
+            "orden": "" if f_orden == orden_defecto else f_orden,
+            "dias": f_dias if f_estado == "resuelta" else "",
+        },
+        "pagina",
+    )
+    resumen = {
+        "abiertas": conteos["abierta"],
+        "por_confirmar_porteria": conteos["porteria"],
+        "esperando_residente": conteos["residente"],
+        "resueltas": conteos["resuelta"],
+    }
+
+    def _url_disputas(estado_destino: str | None = None, **cambios) -> str:
+        destino = estado_destino or f_estado
+        defecto = "reciente" if destino == "resuelta" else "antiguedad"
+        orden_destino = cambios.pop("orden", f_orden if destino == f_estado else defecto)
+        base = {
+            "estado": destino,
+            "q": f_q,
+            "torre": f_torre if cfg["usa_torre"] else "",
+            "apto": f_apto,
+            "desde": f_desde,
+            "hasta": f_hasta,
+            "dias": f_dias if destino == "resuelta" else "",
+        }
+        if orden_destino and orden_destino != defecto:
+            base["orden"] = orden_destino
+        base.update(cambios)
+        limpio = {k: v for k, v in base.items() if v}
+        return "/admin/disputas?" + urlencode(limpio) if limpio else "/admin/disputas"
+
+    urls_estado = {
+        clave: _url_disputas(clave)
+        for clave in ("abierta", "porteria", "residente", "resuelta")
+    }
+    urls_dias = {str(d): _url_disputas("resuelta", dias=str(d)) for d in (7, 30, 90)}
+    filtros_avanzados = sum(
+        1
+        for activo in (
+            bool(f_q),
+            bool(cfg["usa_torre"] and f_torre),
+            bool(f_apto),
+            bool(f_desde),
+            bool(f_hasta),
+            f_orden != orden_defecto,
+            f_estado == "resuelta" and f_dias != "30",
+        )
+        if activo
+    )
+    tiene_filtros = filtros_avanzados > 0
+    caso_limpio = (caso or "").strip()
+    caso_inicial = ""
+    if caso_limpio:
+        existe_caso = (
+            db.query(Package.id)
+            .filter(
+                Package.conjunto_id == user.conjunto_id,
+                Package.uuid == caso_limpio,
+                or_(
+                    Package.status == "disputa",
+                    Package.resuelta_at.isnot(None),
+                ),
+            )
+            .first()
+        )
+        if existe_caso is not None:
+            caso_inicial = caso_limpio
+    if not filtros_pii and not f_desde and not f_hasta:
+        abiertas_global = conteos["abierta"]
+    else:
+        abiertas_global = (
+            db.query(Package)
+            .filter(
+                Package.conjunto_id == user.conjunto_id,
+                Package.status == "disputa",
+                Package.resuelta_at.is_(None),
+            )
+            .count()
+        )
+    return templates.TemplateResponse(
+        request,
+        "admin_disputas.html",
+        {
+            "user": user,
+            "disputas_resumen": resumen,
+            "disputas_items": disputas_items,
+            "disputas_total": total,
+            "pager_disputas": pager_disputas,
+            "f_estado": f_estado,
+            "f_q": f_q,
+            "f_torre": f_torre,
+            "f_apto": f_apto,
+            "f_desde": f_desde,
+            "f_hasta": f_hasta,
+            "f_orden": f_orden,
+            "f_dias": f_dias,
+            "dias_opciones": (7, 30, 90),
+            "urls_estado": urls_estado,
+            "urls_dias": urls_dias,
+            "filtros_avanzados": filtros_avanzados,
+            "tiene_filtros": tiene_filtros,
+            "caso_inicial": caso_inicial,
+            "tabs": _nav_con_disputas(
+                db,
+                user,
+                "disputas",
+                abiertas=abiertas_global,
+            ),
+        },
+    )
+
+
 @router.get("/admin/paquetes/csv", response_class=HTMLResponse)
 def admin_paquetes_csv_page(
     request: Request,
     user: User = Depends(require_page("admin")),
+    db: Session = Depends(get_db),
 ):
     """Importación de paquetes recibidos en un CSV durante una caída (#244)."""
     cfg = configuracion_ubicacion(user)
@@ -1738,7 +2210,7 @@ def admin_paquetes_csv_page(
             "wiki_paquetes_slug": _slug_wiki_paquetes(idioma),
             "url_csv_preview": "/api/admin/paquetes/csv/preview",
             "url_csv_importar": "/api/admin/paquetes/csv/importar",
-            "tabs": nav_de("admin", "paquetes-csv"),
+            "tabs": _nav_con_disputas(db, user, "paquetes-csv"),
         },
     )
 
@@ -1764,6 +2236,7 @@ def descargar_plantilla_paquetes_csv(
 def cuenta_page(
     request: Request,
     user: User = Depends(require_page("admin", "guarda", "residente", ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
 ):
     """Mi cuenta: celular propio y cambio de clave, para todos los roles.
 
@@ -1776,7 +2249,7 @@ def cuenta_page(
         "cuenta.html",
         {
             "user": user,
-            "tabs": nav_de(user.role, ""),
+            "tabs": _nav_con_disputas(db, user),
             "formato_codigo_efectivo": formato,
             "formato_codigo_legible": (
                 i18n.t("cuenta.qr") if formato == "qr" else i18n.t("cuenta.codigo_barras")
@@ -1793,12 +2266,13 @@ def cuenta_page(
 def soporte_page(
     request: Request,
     user: User = Depends(require_page()),
+    db: Session = Depends(get_db),
 ):
     """Reportar un error o una sugerencia: cualquier cuenta autenticada."""
     return templates.TemplateResponse(
         request,
         "soporte.html",
-        {"user": user, "tabs": nav_de(user.role, "")},
+        {"user": user, "tabs": _nav_con_disputas(db, user)},
     )
 
 
@@ -1806,6 +2280,7 @@ def soporte_page(
 def admin_soporte_page(
     request: Request,
     user: User = Depends(require_page("admin", ROLE_SUPERADMIN)),
+    db: Session = Depends(get_db),
 ):
     """Reportes del conjunto y estado de su publicación en GitHub."""
     # La entrada del panel solo existe para administración; el superadministrador
@@ -1814,7 +2289,7 @@ def admin_soporte_page(
     return templates.TemplateResponse(
         request,
         "admin_soporte.html",
-        {"user": user, "tabs": nav_de(user.role, activa)},
+        {"user": user, "tabs": _nav_con_disputas(db, user, activa)},
     )
 
 
@@ -1878,7 +2353,7 @@ def admin_cuentas_page(
             "f_estado": estado,
             "total": total,
             "pager_u": pager(_pagina(pagina), u_ant, u_sig, "/admin/cuentas", {"q": q, "rol": rol, "estado": estado}, "pagina"),
-            "tabs": nav_de("admin", "cuentas"),
+            "tabs": _nav_con_disputas(db, user, "cuentas"),
         },
     )
 
@@ -2215,7 +2690,7 @@ def admin_historial_page(
             "f_q": q,
             "f_torre": torre,
             "f_apto": apto,
-            "tabs": nav_de("admin", "historial"),
+            "tabs": _nav_con_disputas(db, user, "historial"),
         },
     )
 
@@ -2454,7 +2929,9 @@ def _hoja_paquetes(
     conteo_verif: dict[int, int] = {}
     usuarios_hoja = usuarios
     if db is not None and pkgs and conjunto_id is not None:
-        verificaciones, conteo_verif = _ultimas_verificaciones(db, list(pkgs), conjunto_id)
+        verificaciones, conteo_verif = obtener_ultimas_verificaciones(
+            db, list(pkgs), conjunto_id
+        )
         ids_verif = {c.verifier_id for c in verificaciones.values() if c.verifier_id}
         if ids_verif:
             usuarios_hoja = {

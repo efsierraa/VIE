@@ -73,6 +73,14 @@ Limites: 1 MB, 1000 linhas, UTF-8 separado por vírgulas. Enviar de novo o mesmo
 
 Os estados e regras de cada módulo estão em [Visitas](visitas-pt), [Encomendas](paquetes-pt) e [Piscina](piscina-pt).
 
+## Central de disputas
+
+O painel **Disputas abertas** de `/admin` mostra o total de disputas abertas, quantas aguardam a portaria e quantas aguardam o morador, os três casos mais antigos e o acesso a `/admin/disputas`. Quando não há disputas abertas mostra o estado positivo com um link às resolvidas recentes. O menu flutuante inclui **Disputas** com um contador acessível enquanto houver casos abertos.
+
+Em `/admin/disputas` a administração do condomínio filtra por estado (abertas, portaria pendente, aguardando morador e resolvidas de 7, 30 ou 90 dias), texto (referência, destinatário, morador, guia ou descrição), torre, apartamento, data de entrega e ordem. Cada cartão mostra a referência, o destino, o destinatário, o estado das duas partes, a antiguidade desde a entrega (rotulada **Entregue…**), o método de entrega com a isenção e a evidência disponível. **Abrir caso** mostra o detalhe com os dados da entrega, o documento de quem reclamou e sua conferência, a foto do pacote, o histórico de alterações e a ação **Confirmar lado portaria**.
+
+A disputa continua em duas partes: a administração só confirma o lado da portaria e o morador confirma pelo app; se a portaria já confirmou não há botão para resolver pelo morador. Cada confirmação fica no controle de edições. Só entra o papel `admin` do condomínio e casos de outro condomínio respondem `404`. Guia completo em [`docs/centro-disputas-admin-pt.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin-pt.md) e capturas em [`docs/qa/disputas-admin-281/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-admin-281/README.md).
+
 ## Suporte e perfil
 
 - Em `/admin/soporte` você vê os relatos do condomínio e pode tentar de novo os que ficaram `pendiente` ou `error`.

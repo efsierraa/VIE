@@ -72,6 +72,14 @@ Limites : 1 Mo, 1000 lignes, UTF-8 séparé par des virgules. Téléverser le m�
 
 Les statuts et règles de chaque module sont dans [Visites](visitas-fr), [Colis](paquetes-fr) et [Piscine](piscina-fr).
 
+## Centre des litiges
+
+Le panneau **Litiges ouverts** de `/admin` montre le total des litiges ouverts, combien attendent la guérite et combien attendent le résident, les trois cas les plus anciens et l’accès à `/admin/disputas`. Sans litige ouvert, il montre l’état positif avec un lien vers les litiges résolus récemment. Le menu flottant inclut **Litiges** avec un compteur accessible tant qu’il y a des cas ouverts.
+
+Dans `/admin/disputas`, l’administration de l’immeuble filtre par statut (ouverts, guérite en attente, en attente du résident et résolus sur 7, 30 ou 90 jours), texte (référence, destinataire, résident, numéro de suivi ou description), tour, appartement, date de livraison et tri. Chaque carte montre la référence, la destination, le destinataire, le statut des deux parties, l’ancienneté depuis la livraison (libellée **Livré…**), la méthode de livraison avec son effet de dégagement et la preuve disponible. **Ouvrir le cas** montre le détail avec les données de livraison, la pièce du réclamant et sa vérification, la photo du colis, l’historique des modifications et l’action **Confirmer le côté guérite**.
+
+Le litige reste à deux parties : l’administration ne confirme que le côté guérite et le résident confirme depuis son application ; une fois la guérite confirmée, aucun bouton ne permet de résoudre à la place du résident. Chaque confirmation est consignée dans le contrôle des modifications. Seul le rôle `admin` de l’immeuble entre, et les cas d’un autre immeuble répondent `404`. Guide complet dans [`docs/centro-disputas-admin-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/centro-disputas-admin-fr.md) et captures dans [`docs/qa/disputas-admin-281/`](https://github.com/efsierraa/VIE/blob/main/docs/qa/disputas-admin-281/README.md).
+
 ## Assistance et profil
 
 - Dans `/admin/soporte` vous voyez les signalements de votre immeuble et pouvez réessayer ceux qui sont restés `pendiente` ou `error`.

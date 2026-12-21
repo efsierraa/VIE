@@ -1,0 +1,409 @@
+{
+  "metadata": {
+    "fecha": "2026-12-21T23:21:40.733Z",
+    "rama": "efsierraa/disputas-admin-281",
+    "commit": "8e0086ac",
+    "pagina": "GET /admin y /admin/disputas",
+    "servidor": "uvicorn local con SQLite aislada ignored/qa-281/vie.db",
+    "navegador": "Chrome/159.0.8154.113",
+    "protocolo": "Chrome DevTools Protocol (headless)",
+    "anchos": [
+      1280,
+      390
+    ]
+  },
+  "medidas": [
+    {
+      "etiqueta": "admin-1280.png",
+      "viewport": {
+        "w": 1280,
+        "h": 1000
+      },
+      "scroll": {
+        "clientWidth": 1265,
+        "scrollWidth": 1265,
+        "overflow": false
+      },
+      "tarjetas": 0,
+      "botonAbrir": null,
+      "drawer": null,
+      "drawerEstado": false,
+      "foco": {
+        "caso": "",
+        "elemento": "BODY"
+      },
+      "aviso": "",
+      "anuncio": "",
+      "total": ""
+    },
+    {
+      "etiqueta": "admin-390.png",
+      "viewport": {
+        "w": 390,
+        "h": 1200
+      },
+      "scroll": {
+        "clientWidth": 390,
+        "scrollWidth": 390,
+        "overflow": false
+      },
+      "tarjetas": 0,
+      "botonAbrir": null,
+      "drawer": null,
+      "drawerEstado": false,
+      "foco": {
+        "caso": "",
+        "elemento": "BODY"
+      },
+      "aviso": "",
+      "anuncio": "",
+      "total": ""
+    },
+    {
+      "etiqueta": "disputas-1280.png",
+      "viewport": {
+        "w": 1280,
+        "h": 1000
+      },
+      "scroll": {
+        "clientWidth": 1265,
+        "scrollWidth": 1265,
+        "overflow": false
+      },
+      "tarjetas": 5,
+      "botonAbrir": {
+        "w": 107.2,
+        "h": 44,
+        "top": 778,
+        "left": 1012,
+        "right": 1120,
+        "bottom": 822
+      },
+      "drawer": null,
+      "drawerEstado": false,
+      "foco": {
+        "caso": "",
+        "elemento": "BODY"
+      },
+      "aviso": "",
+      "anuncio": "",
+      "total": "5 casos abiertos"
+    },
+    {
+      "etiqueta": "disputas-390.png",
+      "viewport": {
+        "w": 390,
+        "h": 1200
+      },
+      "scroll": {
+        "clientWidth": 390,
+        "scrollWidth": 390,
+        "overflow": false
+      },
+      "tarjetas": 5,
+      "botonAbrir": {
+        "w": 327.2,
+        "h": 44,
+        "top": 1289,
+        "left": 33,
+        "right": 360,
+        "bottom": 1333
+      },
+      "drawer": null,
+      "drawerEstado": false,
+      "foco": {
+        "caso": "",
+        "elemento": "BODY"
+      },
+      "aviso": "",
+      "anuncio": "",
+      "total": "5 casos abiertos"
+    },
+    {
+      "etiqueta": "vacio-filtrado-1280.png",
+      "viewport": {
+        "w": 1280,
+        "h": 1000
+      },
+      "scroll": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "overflow": false
+      },
+      "tarjetas": 0,
+      "botonAbrir": null,
+      "drawer": null,
+      "drawerEstado": false,
+      "foco": {
+        "caso": "",
+        "elemento": "BODY"
+      },
+      "aviso": "",
+      "anuncio": "",
+      "total": "0 casos abiertos"
+    },
+    {
+      "etiqueta": "vacio-filtrado-390.png",
+      "viewport": {
+        "w": 390,
+        "h": 1200
+      },
+      "scroll": {
+        "clientWidth": 390,
+        "scrollWidth": 390,
+        "overflow": false
+      },
+      "tarjetas": 0,
+      "botonAbrir": null,
+      "drawer": null,
+      "drawerEstado": false,
+      "foco": {
+        "caso": "",
+        "elemento": "BODY"
+      },
+      "aviso": "",
+      "anuncio": "",
+      "total": "0 casos abiertos"
+    },
+    {
+      "etiqueta": "resueltas-1280.png",
+      "viewport": {
+        "w": 1280,
+        "h": 1000
+      },
+      "scroll": {
+        "clientWidth": 1265,
+        "scrollWidth": 1265,
+        "overflow": false
+      },
+      "tarjetas": 5,
+      "botonAbrir": {
+        "w": 107.2,
+        "h": 44,
+        "top": 829,
+        "left": 1012,
+        "right": 1120,
+        "bottom": 873
+      },
+      "drawer": null,
+      "drawerEstado": false,
+      "foco": {
+        "caso": "",
+        "elemento": "BODY"
+      },
+      "aviso": "",
+      "anuncio": "",
+      "total": "5 casos resueltos"
+    },
+    {
+      "etiqueta": "detalle-1280.png",
+      "viewport": {
+        "w": 1280,
+        "h": 1000
+      },
+      "scroll": {
+        "clientWidth": 1265,
+        "scrollWidth": 1265,
+        "overflow": false
+      },
+      "tarjetas": 5,
+      "botonAbrir": {
+        "w": 107.2,
+        "h": 44,
+        "top": 778,
+        "left": 1012,
+        "right": 1120,
+        "bottom": 822
+      },
+      "drawer": {
+        "w": 472,
+        "h": 1000,
+        "top": 0,
+        "left": 793,
+        "right": 1265,
+        "bottom": 1000
+      },
+      "drawerEstado": true,
+      "foco": {
+        "caso": "",
+        "elemento": "H2#drawer-titulo"
+      },
+      "aviso": "",
+      "anuncio": "",
+      "total": "5 casos abiertos",
+      "seccionesDrawer": 4,
+      "confirmarVisible": true,
+      "cotejo": [
+        "Cotejo del 20/12 18:21: NO coincide · código PDF417 · María Gómez"
+      ],
+      "tieneDocumento": true,
+      "tieneFotoPaquete": true,
+      "tieneHistorial": true
+    },
+    {
+      "etiqueta": "detalle-390.png",
+      "viewport": {
+        "w": 390,
+        "h": 1200
+      },
+      "scroll": {
+        "clientWidth": 390,
+        "scrollWidth": 390,
+        "overflow": false
+      },
+      "tarjetas": 5,
+      "botonAbrir": {
+        "w": 327.2,
+        "h": 44,
+        "top": 1289,
+        "left": 33,
+        "right": 360,
+        "bottom": 1333
+      },
+      "drawer": {
+        "w": 390,
+        "h": 1104,
+        "top": 96,
+        "left": 0,
+        "right": 390,
+        "bottom": 1200
+      },
+      "drawerEstado": true,
+      "foco": {
+        "caso": "",
+        "elemento": "H2#drawer-titulo"
+      },
+      "aviso": "",
+      "anuncio": "",
+      "total": "5 casos abiertos",
+      "seccionesDrawer": 4,
+      "confirmarVisible": true,
+      "cotejo": [
+        "Cotejo del 20/12 18:21: NO coincide · código PDF417 · María Gómez"
+      ],
+      "tieneDocumento": true,
+      "tieneFotoPaquete": true,
+      "tieneHistorial": true
+    }
+  ],
+  "interacciones": [
+    {
+      "etiqueta": "escape-cierra-drawer",
+      "antes": {
+        "foco": {
+          "caso": "",
+          "elemento": "H2#drawer-titulo"
+        }
+      },
+      "despues": {
+        "abierto": false,
+        "foco": {
+          "caso": "76d7f787-6545-45b8-9f1e-8c774f48822a",
+          "elemento": "BUTTON[data-abrir-caso]"
+        }
+      }
+    },
+    {
+      "etiqueta": "confirmar-porteria-y-resolver",
+      "antes": {
+        "total": "5 casos abiertos",
+        "abiertas": "5",
+        "porteria": "4",
+        "residente": "1",
+        "resueltas": "5"
+      },
+      "botonPorteriaVisible": true,
+      "dialogoAbierto": true,
+      "focoDialogo": {
+        "caso": "",
+        "elemento": "BUTTON#confirmar-cancelar"
+      },
+      "trasCancelar": {
+        "dialogo": false,
+        "foco": {
+          "caso": "",
+          "elemento": "BUTTON#confirmar-porteria"
+        }
+      },
+      "despues": {
+        "drawer": false,
+        "tarjetas": 4,
+        "total": "4 casos abiertos",
+        "abiertas": "4",
+        "porteria": "3",
+        "residente": "1",
+        "resueltas": "6",
+        "anuncio": "Disputa resuelta: el paquete quedó confirmado.",
+        "foco": {
+          "caso": "641a754f-7026-4da5-aae3-d5db3bc225fd",
+          "elemento": "BUTTON[data-abrir-caso]"
+        }
+      }
+    },
+    {
+      "etiqueta": "confirmar-parcial",
+      "antes": {
+        "drawer": true,
+        "aviso": "",
+        "confirmarVisible": true,
+        "pieNota": "",
+        "partePorteria": false,
+        "error": "",
+        "total": "4 casos abiertos",
+        "abiertas": "4",
+        "porteria": "3",
+        "residente": "1",
+        "resueltas": "6"
+      },
+      "despues": {
+        "drawer": true,
+        "aviso": "Tu lado quedó confirmado. Falta que el residente confirme.",
+        "confirmarVisible": false,
+        "pieNota": "Portería ya confirmó; falta el residente.",
+        "partePorteria": true,
+        "error": "",
+        "total": "4 casos abiertos",
+        "abiertas": "4",
+        "porteria": "2",
+        "residente": "2",
+        "resueltas": "6"
+      }
+    },
+    {
+      "etiqueta": "qr-exonera",
+      "exoneraTexto": "Entrega con QR firmado del residente: exonera al celador. | Guardada al recibir. Se borra sola 30 días después de la entrega.",
+      "dialogoExoneraVisible": true,
+      "dialogoExoneraTexto": "Entrega con QR firmado del residente: exonera al celador."
+    },
+    {
+      "etiqueta": "confirmar-parcial-deep-link",
+      "antes": {
+        "drawer": true,
+        "tarjetaEnLista": false,
+        "abiertas": "4",
+        "porteria": "2",
+        "residente": "2",
+        "resueltas": "6",
+        "total": "6 casos resueltos",
+        "badge": "4"
+      },
+      "despues": {
+        "drawer": true,
+        "aviso": "Tu lado quedó confirmado. Falta que el residente confirme.",
+        "abiertas": "4",
+        "porteria": "1",
+        "residente": "3",
+        "resueltas": "6",
+        "total": "6 casos resueltos",
+        "badge": "4"
+      }
+    },
+    {
+      "etiqueta": "reduced-motion",
+      "animationName": "none",
+      "animationElemento": "#drawer-disputa",
+      "transitionDurationMs": 0
+    }
+  ],
+  "errores": []
+}

@@ -255,10 +255,15 @@ et ne livre le texte que lorsqu’il se répète dans deux images différentes.
    le scanner se ferme et l’erreur reste visible; seule une panne réseau ou serveur (5xx)
    laisse la caméra ouverte pour réessayer.
 4. Le résident **confirme la réception** ou marque « Je ne l’ai pas reçu »; dans ce cas le
-   colis passe en litige pour l’administration. Les litiges ouverts, du jour ou de jours
-   antérieurs, sont listés dans **Litiges ouverts** de `/guarda/paquetes`; le garde et
-   l’administration peuvent comparer la pièce avec la preuve enregistrée et résoudre le
-   litige.
+   colis passe en litige pour l’administration. Le panneau **Litiges ouverts** de `/admin`
+   résume les cas et ouvre le centre **Litiges** (`/admin/disputas`), où l’administration
+   filtre par statut, recherche, tour, appartement, date de livraison et tri, examine la
+   preuve et confirme le côté guérite. Les litiges ouverts, du jour ou de jours antérieurs,
+   sont aussi listés dans **Litiges ouverts** de `/guarda/paquetes`. La résolution est à
+   deux parties : la guérite (garde ou administration) et le résident confirment
+   séparément et ne se clôt que lorsque les deux acceptent; chaque confirmation est
+   consignée dans le contrôle des modifications. Guide dans
+   [docs/centro-disputas-admin-fr.md](docs/centro-disputas-admin-fr.md).
 5. Si le résident ne confirme pas dans les **30 jours**, le colis **se confirme
    automatiquement**. Son application montre un **rappel en temps réel** avec les jours
    restants, qui peut être fermé. La règle complète est dans
