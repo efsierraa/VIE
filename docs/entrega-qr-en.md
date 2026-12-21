@@ -6,7 +6,7 @@
 
 The claim QR of a **registered resident's** package carries the **uuid signed with HMAC** (`sign_package` in `app/security.py`): only the server can generate it and nobody can alter it. If delivery is marked after scanning that signed claim at the gate, there is evidence that **the resident presented their claim**. In a dispute over "I did not receive it", that evidence **exonerates the guard**: it is the resident's responsibility to keep and present their QR.
 
-The QR of a **manually registered** package also carries the signed uuid and can be scanned, but it only validates the package: delivery is recorded as `busqueda`, the ID card is still required, and it **does not exonerate** the guard.
+The QR of a **manually registered** package also carries the signed uuid and can be scanned, but it only validates the package: delivery is recorded as `busqueda`, the identity document is still required, and it **does not exonerate** the guard.
 
 The QR does not prove who was holding the phone; it proves that the signed claim was used at the gate — the same logic as a single-use visit pass.
 
@@ -16,16 +16,16 @@ The QR does not prove who was holding the phone; it proves that the signed claim
 |---|---|---|
 | `qr` | The signed claim of a registered resident was scanned | Server-side cryptographic verification: `decode_package_token(token)` matches the uuid and issuance falls within the package lifetime; exonerates |
 | `codigo` | The short code was typed or the package was located by tracking number (resident) | The code/tracking number appears in the pending table: does not prove the resident was there |
-| `busqueda` | Unregistered recipient found by code, name, destination, tracking number, phone, or description, or with their claim QR | Compensated with the **ID card** of the person claiming; does not exonerate |
+| `busqueda` | Unregistered recipient found by code, name, destination, tracking number, phone, or description, or with their claim QR | Compensated with the **identity document** of the person claiming; does not exonerate |
 | `NULL` | Deliveries before method recording | No documented exoneration |
 
-An altered token or a token from another package → **400 and no delivery**. A valid token from a package with `tercero = true` is accepted, but delivery remains `busqueda` and requires an ID card: the QR of an unregistered recipient is not secure delivery.
+An altered token or a token from another package → **400 and no delivery**. A valid token from a package with `tercero = true` is accepted, but delivery remains `busqueda` and requires an identity document: the QR of an unregistered recipient is not secure delivery.
 
 The QR includes the signed issue timestamp. On scan it is rejected if that timestamp is more than 5 minutes in the future or more than 5 minutes before package creation; a delivered or cancelled package is rejected by its state. There is no expiration by age: while the package is at the gate, its QR — and a shared screenshot — keeps working until delivery. The complete model is in [SECURITY.md](../SECURITY.md).
 
-At the gate, a valid claim closes the camera and leaves focus on **Mark delivered** (or on the ID card field if the recipient is not registered). An invalid or expired token shows the error and also closes the scanner; only a network or server failure (5xx) keeps the camera open to retry.
+At the gate, a valid claim closes the camera and leaves focus on **Mark delivered** (or on the identity document field if the recipient is not registered). An invalid or expired token shows the error and also closes the scanner; only a network or server failure (5xx) keeps the camera open to retry.
 
-If delivery is not the QR of a registered resident (short code, search for an unregistered recipient, their claim QR, or ID card), **Mark delivered** opens the **Delivery without QR** dialog; for the QR of an unregistered recipient the title is **Delivery with unregistered QR** and the text warns that it is an alternative. "I do not accept" has initial focus; Escape and clicking outside also cancel, without sending the delivery. Only **I accept delivery** records the alternative method. The QR of a registered resident keeps simple confirmation.
+If delivery is not the QR of a registered resident (short code, search for an unregistered recipient, their claim QR, or identity document), **Mark delivered** opens the **Delivery without QR** dialog; for the QR of an unregistered recipient the title is **Delivery with unregistered QR** and the text warns that it is an alternative. "I do not accept" has initial focus; Escape and clicking outside also cancel, without sending the delivery. Only **I accept delivery** records the alternative method. The QR of a registered resident keeps simple confirmation.
 
 ## Exoneration rule
 

@@ -57,7 +57,7 @@ Administração → **Importar usuários a partir de CSV** cria contas **ativas*
 - `clave`: mínimo de 8 caracteres.
 - `rol`: `residente`, `guarda`, `piscina` ou `admin`.
 - `torre` e `apartamento`: para moradores, apartamento obrigatório e torre obrigatória apenas se o condomínio usa torre; vazios para os demais papéis. Com a torre desativada, a coluna `torre` deve existir mas pode ir vazia e seu valor é ignorado.
-- `celular`: 7 a 15 dígitos; o perfil do país decide o prefixo e as regras (Colômbia: 10 dígitos que começam por 3 recebem 57; México: 10 nacionais recebem 52; Estados Unidos: 10 nacionais recebem 1). `email` é guardado em minúsculas.
+- `celular`: 7 a 15 dígitos; o perfil do país decide o prefixo e as regras (Colômbia: 10 dígitos que começam por 3 recebem 57; México: 10 nacionais recebem 52; Estados Unidos e Canadá: 10 nacionais recebem 1; Brasil: 11 nacionais recebem 55). Estados Unidos e Canadá compartilham o indicativo `+1` e não se distinguem pelos dígitos. `email` é guardado em minúsculas.
 - Se uma linha falhar, o restante é importado igualmente e ao final os erros são listados com seu número de linha.
 - Arquivo UTF-8 (ou CSV clássico do Windows); o importador espera vírgulas. Há um exemplo em `/static/ejemplo_usuarios.csv` e o formato completo no [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).
 

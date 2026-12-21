@@ -10,48 +10,62 @@ when platform superadministration acts, with the building being created or manag
 ## Current scope
 
 The initial list of enabled countries includes **Colombia (`CO`)**, **Mexico (`MX`)**,
-the **United States (`US`)**, and **Brazil (`BR`)**. A code outside the catalog is rejected
-with `400` by the API and does not appear in selectors. There are no partial profiles or
-countries “in preparation”.
+the **United States (`US`)**, **Canada (`CA`)**, and **Brazil (`BR`)**, in that order in
+the selector. A code outside the catalog is rejected with `400` by the API and does not
+appear in selectors. There are no partial profiles or countries “in preparation”.
 
-| Rule | Colombia (`CO`) | Mexico (`MX`) | United States (`US`) | Brazil (`BR`) |
-|---|---|---|---|---|
-| ISO code | `CO` | `MX` | `US` | `BR` |
-| Visible name | Colombia | Mexico | United States | Brazil |
-| Mobile prefix | `57` | `52` | `1` | `55` |
-| National mobile | 10 digits; must start with `3` for WhatsApp | 10 digits | 10 digits | 11 digits (area code + 9 mobile digits) |
-| Stored contact | 7 to 15 digits; 10-digit national numbers receive `57` | 7 to 15 digits; 10-digit national numbers receive `52` | 7 to 15 digits; 10-digit national numbers receive `1` | 10 to 15 digits; 11-digit national numbers receive `55` |
-| WhatsApp | 10 to 15 digits; landlines with `57` not starting with `3`, ambiguous numbers, and 7–9 digit numbers are skipped; explicit international numbers of 11–15 digits are kept | 10 to 15 digits; 10-digit national numbers receive `52`; explicit international numbers of 11–15 digits are kept | 10 to 15 digits; 10-digit national numbers receive `1`; explicit international numbers of 11–15 digits are kept | 12 to 15 digits; 11-digit national numbers receive `55`; explicit international numbers of 12–15 digits are kept |
-| Documents | `CC` (national ID card), `CE` (foreigner ID card), `PAS` | `INE` (voter ID), `CURP`, `PAS` | `DL` (driver's license), `ID` (state ID), `PAS` | `CPF` (default), `RG` (Registro Geral), `CNH` (Carteira Nacional de Habilitação), `PAS` |
-| Default type | `CC` | `INE` | `DL` | `CPF` |
-| Profile time zone | `America/Bogota` | `America/Mexico_City` | `America/New_York` | `America/Sao_Paulo` |
-| Mobile placeholder | `e.g. 300 123 4567` | `e.g. 55 1234 5678` | `e.g. 212 555 1234` | `e.g. 11 91234 5678` |
+| Rule | Colombia (`CO`) | Mexico (`MX`) | United States (`US`) | Canada (`CA`) | Brazil (`BR`) |
+|---|---|---|---|---|---|
+| ISO code | `CO` | `MX` | `US` | `CA` | `BR` |
+| Visible name | Colombia | Mexico | United States | Canada | Brazil |
+| Mobile prefix | `57` | `52` | `1` | `1` | `55` |
+| National mobile | 10 digits; must start with `3` for WhatsApp | 10 digits | 10 digits | 10 digits | 11 digits (area code + 9 mobile digits) |
+| Stored contact | 7 to 15 digits; 10-digit national numbers receive `57` | 7 to 15 digits; 10-digit national numbers receive `52` | 7 to 15 digits; 10-digit national numbers receive `1` | 7 to 15 digits; 10-digit national numbers receive `1` | 10 to 15 digits; 11-digit national numbers receive `55` |
+| WhatsApp | 10 to 15 digits; landlines with `57` not starting with `3`, ambiguous numbers, and 7–9 digit numbers are skipped; explicit international numbers of 11–15 digits are kept | 10 to 15 digits; 10-digit national numbers receive `52`; explicit international numbers of 11–15 digits are kept | 10 to 15 digits; 10-digit national numbers receive `1`; explicit international numbers of 11–15 digits are kept | 10 to 15 digits; 10-digit national numbers receive `1`; explicit international numbers of 11–15 digits are kept | 12 to 15 digits; 11-digit national numbers receive `55`; explicit international numbers of 12–15 digits are kept |
+| Documents | `CC` (national ID card), `CE` (foreigner ID card), `PAS` | `INE` (voter ID), `CURP`, `PAS` | `DL` (driver's license), `ID` (state ID), `PAS` | `DL` (driver's license), `PID` (provincial ID), `PAS` | `CPF` (default), `RG` (Registro Geral), `CNH` (Carteira Nacional de Habilitação), `PAS` |
+| Default type | `CC` | `INE` | `DL` | `DL` | `CPF` |
+| Profile time zone | `America/Bogota` | `America/Mexico_City` | `America/New_York` | `America/Toronto` | `America/Sao_Paulo` |
+| Mobile placeholder | `e.g. 300 123 4567` | `e.g. 55 1234 5678` | `e.g. 212 555 1234` | `e.g. 416 555 1234` | `e.g. 11 91234 5678` |
 
 In Brazil, a number with prefix `55` only works for WhatsApp if the national part is
 `area code + 9 + 8 digits` (mobile); landlines with `55` are discarded as in Colombia.
 
-The new `INE`, `CURP`, `DL`, `ID`, `CPF`, `RG`, and `CNH` types have no country-specific
-code reader: the interface hides scanning, asks for the number manually, and requests a
-supporting photo. `PAS` also offers no reader in the interface; its NFC chip is not read
-from a browser. `CC` and `CE` keep Colombia's PDF417/QR/MRZ readers. Document codes are
-global and stable: a record saved with a type the current country no longer offers keeps
-its label and historical validation.
+The United States and Canada share prefix `1`: VIE cannot distinguish the two countries
+by their digits. A 10-digit national number receives `1` in either profile, and a contact
+saved in a `US` building remains valid as a national number in `CA` and vice versa. No
+extra NANP validation is applied only for Canada.
+
+The new `INE`, `CURP`, `DL`, `PID`, `ID`, `CPF`, `RG`, and `CNH` types have no
+country-specific code reader: the interface hides scanning, asks for the number manually,
+and requests a supporting photo. `PID` is the Canadian provincial ID; provincial formats
+vary and may include hyphens, so the app asks to omit hyphens and spaces and rejects the
+number if they are written. Canada does not collect the social insurance number (SIN) or
+provincial health cards. `PAS` also offers no reader in the interface; its NFC chip is not
+read from a browser. `CC` and `CE` keep Colombia's PDF417/QR/MRZ readers. Document codes
+are global and stable: a record saved with a type the current country no longer offers
+keeps its label and historical validation.
 
 **Profile time zone:** each profile uses one default IANA zone for the whole country.
 Mexico is represented by `America/Mexico_City`, the United States by `America/New_York`,
-and Brazil by `America/Sao_Paulo`. The building can choose another curated zone of its
-country (see below).
+Canada by `America/Toronto`, and Brazil by `America/Sao_Paulo`. The building can choose
+another curated zone of its country (see below).
 
 ## Time zone per building
 
 Each building stores an optional IANA time zone in `Conjunto.zona_horaria`
 (`VARCHAR(64)`, `NULL` by default). A `NULL` value inherits the country profile's default
 zone (`Conjunto.pais`): `America/Bogota` in Colombia, `America/Mexico_City` in Mexico,
-`America/New_York` in the United States, and `America/Sao_Paulo` in Brazil. Building
-administration can choose another curated zone of its country to operate in territories
-with several zones (for example `America/Cancun` or `America/Monterrey` in Mexico,
-`America/Los_Angeles` in the United States, or `America/Manaus`, `America/Cuiaba`,
-`America/Rio_Branco`, and `America/Noronha` in Brazil).
+`America/New_York` in the United States, `America/Toronto` in Canada, and
+`America/Sao_Paulo` in Brazil. Building administration can choose another curated zone of
+its country to operate in territories with several zones (for example `America/Cancun` or
+`America/Monterrey` in Mexico, `America/Los_Angeles` in the United States,
+`America/Vancouver`, `America/Edmonton`, `America/Halifax`, or `America/St_Johns` in
+Canada, or `America/Manaus`, `America/Cuiaba`, `America/Rio_Branco`, and
+`America/Noronha` in Brazil). Canada has fourteen curated zones: `America/Toronto`,
+`America/Vancouver`, `America/Edmonton`, `America/Winnipeg`, `America/Regina`,
+`America/Whitehorse`, `America/Yellowknife`, `America/Iqaluit`, `America/Moncton`,
+`America/Halifax`, `America/St_Johns`, `America/Goose_Bay`, `America/Cambridge_Bay`, and
+`America/Rankin_Inlet`; each has its `zona.lugar.<IANA>` label in all four catalogs.
 
 The curated list lives in `ZONAS_POR_PAIS` (`app/paises.py`) for each enabled country.
 On save, the zone must belong to the building country's catalog and exist in `zoneinfo`;
@@ -119,8 +133,10 @@ adopted it as the final decision:
 - **Editing:** only superadministration changes it in `/plataforma`, with a
   `<select name="pais" required>` selector in “New building” and in building editing.
   Options come from the server catalog and show country and calling code (`Colombia
-  (+57)`, `Mexico (+52)`, `United States (+1)`, `Brazil (+55)`). Creation preselects `CO`;
-  the interface always sends the explicit country.
+  (+57)`, `Mexico (+52)`, `United States (+1)`, `Canada (+1)`, `Brazil (+55)`). Creation
+  preselects `CO`; the interface always sends the explicit country. The country selector
+  does not show flags; Canada's flag (`bandera-ca.svg`) belongs to the French language
+  selector.
 - **Change:** changing the country of an existing building asks for explicit confirmation
   and warns that already stored data is not modified. The change is recorded in the edit
   log, and the page reloads focusing the building.
@@ -166,7 +182,7 @@ environment: there are no new screenshots in `docs/qa/`.
    mobile lengths, `movil_nacional_empieza` (empty if the country does not separate a
    mobile prefix), `ambiguo_nacional` (true only if a national number starting with the
    calling code must be kept as ambiguous), time zone, placeholder, and help texts in
-   all three language catalogs.
+   all four language catalogs (Spanish, English, Portuguese, and French).
 3. **Catalog:** add the code to `PAISES_HABILITADOS` in the order it should appear in the
    selector.
 4. **Reader:** if the country needs a code format VIE does not read yet, add the method in
@@ -175,19 +191,27 @@ environment: there are no new screenshots in `docs/qa/`.
 5. **Tests:** add cases for mobile normalization, documents, labels, time zone, and
    selector rendering. Keep `python -m pytest -q` and `node --check` green.
 6. **Documentation:** update this file, `docs/documentos-identidad.md`,
-   `docs/whatsapp-twilio.md`, `README.md`, and `/acerca`, in both Spanish and English.
+   `docs/whatsapp-twilio.md`, `README.md`, and `/acerca`, in all four languages.
 
 Do not add a country to the catalog without a profile, validations, tests, and
 documentation: the app does not show incomplete countries.
 
 ## Tests
 
-- `tests/test_paises.py`: initial CO/MX/US/BR catalog, profiles and JS configuration for
-  all four countries, national and international mobile numbers, documents and global
-  labels, migration of an existing database, historical compatibility, API permissions, creation/editing with audit,
+- `tests/test_paises.py`: initial CO/MX/US/CA/BR catalog, profiles and JS configuration for
+  all five countries, national and international mobile numbers (including `+1` shared by
+  the United States and Canada), documents and global labels (including `PID`), migration
+  of an existing database, historical compatibility, API permissions, creation/editing with audit,
   rendering of `/plataforma`, `/admin/cuentas`, `/cuenta`, and operational pages, safe
   fallback for an invalid historical country, mobile validation when editing accounts,
-  JS fallback without a profile, and time zone.
+  JS fallback without a profile, and time zone. It includes Canada's rendering in `/guarda`,
+  `/admin`, `/admin/cuentas`, and `/cuenta`.
+- `tests/test_zona_horaria.py`: Canada's default and curated zones, validation, translated
+  options, and country change.
+- `tests/test_paquetes_csv_244.py`: the CSV import validates the mobile number with the
+  owner building's profile (Colombia regression and Canada case).
+- `tests/test_idiomas.py`: parity of the four catalogs and new keys for Canada, `PID`, and
+  zones.
 - `tests/test_sintaxis_js.py`: `node --check` for every JS file.
 - `tests/test_paises.py::test_identificacion_js_tiene_fallback_explicito_sin_perfil`:
   runs `identificacion.js` in Node with a minimal DOM and checks the options and default

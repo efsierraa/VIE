@@ -125,6 +125,10 @@ def test_catalogo_zonas_herencia_y_fallbacks():
     assert paises.zona_horaria_efectiva(_ConjuntoFalso("CO")).key == "America/Bogota"
     assert paises.zona_horaria_efectiva(_ConjuntoFalso("MX")).key == "America/Mexico_City"
     assert paises.zona_horaria_efectiva(_ConjuntoFalso("US")).key == "America/New_York"
+    assert paises.zona_horaria_efectiva(_ConjuntoFalso("CA")).key == "America/Toronto"
+    assert paises.zona_horaria_efectiva(_ConjuntoFalso("CA", "America/Vancouver")).key == "America/Vancouver"
+    assert paises.zona_horaria_efectiva(_ConjuntoFalso("CA", "America/St_Johns")).key == "America/St_Johns"
+    assert paises.zona_horaria_efectiva(_ConjuntoFalso("CA", "No/Existe")).key == "America/Toronto"
     assert paises.zona_horaria_efectiva(_ConjuntoFalso("CO", "America/Bogota")).key == "America/Bogota"
     assert paises.zona_horaria_efectiva(_ConjuntoFalso("MX", "America/Cancun")).key == "America/Cancun"
     assert paises.zona_horaria_efectiva(_ConjuntoFalso("US", "America/Los_Angeles")).key == "America/Los_Angeles"
@@ -158,6 +162,18 @@ def test_catalogo_zonas_herencia_y_fallbacks():
     assert paises.validar_zona_horaria("BR", " America/Manaus ") == "America/Manaus"
     with pytest.raises(paises.ZonaHorariaInvalida):
         paises.validar_zona_horaria("BR", "America/Bogota")
+    assert paises.validar_zona_horaria("CA", " America/Toronto ") == "America/Toronto"
+    assert paises.validar_zona_horaria("CA", "America/Vancouver") == "America/Vancouver"
+    with pytest.raises(paises.ZonaHorariaInvalida):
+        paises.validar_zona_horaria("CA", "America/New_York")
+    with pytest.raises(paises.ZonaHorariaInvalida):
+        paises.validar_zona_horaria("CA", "America/Bogota")
+    assert len(paises.ZONAS_POR_PAIS["CA"]) == 14
+    assert paises.ZONAS_POR_PAIS["CA"][0] == "America/Toronto"
+    opciones_ca = paises.opciones_zona_horaria("CA")
+    assert {"valor": "America/Toronto", "etiqueta": "Toronto (America/Toronto)"} in opciones_ca
+    assert {"valor": "America/St_Johns", "etiqueta": "St. John's (America/St_Johns)"} in opciones_ca
+    assert {"valor": "America/Regina", "etiqueta": "Regina (America/Regina)"} in opciones_ca
 
     opciones = paises.opciones_zona_horaria("MX")
     assert {"valor": "America/Mexico_City", "etiqueta": "Ciudad de México (America/Mexico_City)"} in opciones
@@ -168,6 +184,8 @@ def test_catalogo_zonas_herencia_y_fallbacks():
         opciones_en = paises.opciones_zona_horaria("MX")
         assert {"valor": "America/Mexico_City", "etiqueta": "Mexico City (America/Mexico_City)"} in opciones_en
         assert {"valor": "America/Bogota", "etiqueta": "Bogota (America/Bogota)"} in paises.opciones_zona_horaria("CO")
+        assert {"valor": "America/Toronto", "etiqueta": "Toronto (America/Toronto)"} in paises.opciones_zona_horaria("CA")
+        assert {"valor": "America/Vancouver", "etiqueta": "Vancouver (America/Vancouver)"} in paises.opciones_zona_horaria("CA")
     finally:
         i18n.restaurar_idioma_contexto(token, anterior)
 
@@ -364,6 +382,15 @@ def test_admin_render_selector_heredado_override_e_historico(client):
     assert "Según el país (America/Mexico_City)" in page
     assert "Ciudad de México (America/Mexico_City)" in page
     assert "Zona efectiva: America/Cancun (personalizada)" in page
+
+    # Canadá: Toronto por defecto y sus zonas curadas en el selector.
+    _conjunto_datos(pais="CA", zona_horaria=None)
+    page = client.get("/admin").text
+    assert re.search(r'<option value="" selected>Según el país \(America/Toronto\)</option>', page)
+    assert '<optgroup label="Canadá">' in page
+    assert "Toronto (America/Toronto)" in page
+    assert "Vancouver (America/Vancouver)" in page
+    assert "Zona efectiva: America/Toronto (según el país)" in page
 
     # Opción heredada de país sin override.
     _conjunto_datos(pais="US", zona_horaria=None)

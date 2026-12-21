@@ -2,7 +2,7 @@
 
 # Documentos de identidad
 
-Los campos que piden identificación —ingreso manual y edición de visitas en `/guarda`, nueva visita en `/residente`, edición en `/admin/historial` y reclamo de un paquete de no registrado en `/guarda/paquetes`— aceptan los tipos de documento del país del conjunto. La lista inicial habilita Colombia (`CO`), México (`MX`), Estados Unidos (`US`) y Brasil (`BR`).
+Los campos que piden identificación —ingreso manual y edición de visitas en `/guarda`, nueva visita en `/residente`, edición en `/admin/historial` y reclamo de un paquete de no registrado en `/guarda/paquetes`— aceptan los tipos de documento del país del conjunto. La lista inicial habilita Colombia (`CO`), México (`MX`), Estados Unidos (`US`), Canadá (`CA`) y Brasil (`BR`).
 
 | Tipo | Código | Número | Cómo se recibe |
 |---|---|---|---|
@@ -35,7 +35,17 @@ Brasil (`BR`) usa estos tipos, también con número manual y foto de soporte:
 | Carteira Nacional de Habilitação | `CNH` | 11 dígitos. | Número manual y foto de la CNH. |
 | Pasaporte | `PAS` | 4 a 20 letras o dígitos. | Número manual y foto de la página de datos. |
 
-Si no se envía tipo, la API toma el tipo por defecto del país (`CC` en Colombia, `INE` en México, `DL` en Estados Unidos, `CPF` en Brasil); los registros históricos conservan su tipo y etiqueta. El país decide qué tipos se ofrecen para registros nuevos, las reglas de celular y WhatsApp, la zona horaria y los textos; los registros ya guardados conservan su tipo y su etiqueta aunque el país cambie. En México, Estados Unidos y Brasil los tipos actuales son manuales con foto de soporte: la interfaz no muestra escaneo para ellos. Detalle en [`docs/paises.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises.md).
+Canadá (`CA`) usa estos tipos, también con número manual y foto de soporte:
+
+| Tipo | Código | Número | Cómo se recibe |
+|---|---|---|---|
+| Licencia de conducir (predeterminada) | `DL` | 4 a 20 letras o dígitos. | Número manual y foto de la licencia. |
+| Identificación provincial | `PID` | 4 a 20 letras o dígitos (se guarda en mayúsculas; omite guiones y espacios). | Número manual y foto de la identificación provincial. |
+| Pasaporte | `PAS` | 4 a 20 letras o dígitos. | Número manual y foto de la página de datos. |
+
+Los formatos provinciales varían; en Canadá no se recogen el número de seguro social (SIN) ni las tarjetas de salud provinciales.
+
+Si no se envía tipo, la API toma el tipo por defecto del país (`CC` en Colombia, `INE` en México, `DL` en Estados Unidos, `DL` en Canadá, `CPF` en Brasil); los registros históricos conservan su tipo y etiqueta. El país decide qué tipos se ofrecen para registros nuevos, las reglas de celular y WhatsApp, la zona horaria y los textos; los registros ya guardados conservan su tipo y su etiqueta aunque el país cambie. En México, Estados Unidos, Canadá y Brasil los tipos actuales son manuales con foto de soporte: la interfaz no muestra escaneo para ellos. Detalle en [`docs/paises.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises.md).
 
 ## Flujo de recepción
 

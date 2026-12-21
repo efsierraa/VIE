@@ -25,7 +25,7 @@ Para instalar, desenvolver, implantar, fazer backup ou auditar segurança, consu
 | **Contas e convites** | Criação de contas, convites de 72 horas, senhas, 2FA e permissões por papel. | [Contas](cuentas-pt) |
 | **Suporte** | Relatos com capturas ou vídeo que são publicados como issues do GitHub. | [Suporte](soporte-pt) |
 | **Assistente de suporte** | Dúvidas de uso respondidas apenas com a wiki, com voz, fotos opcionais, referências, limite diário, chave do provedor configurável na plataforma e rascunho para Suporte. | [Assistente de suporte](asistente-de-soporte-pt) |
-| **Documentos de identidade** | Cédula de cidadania, cédula de estrangeiro e passaporte por código ou foto. | [Documentos de identidade](documentos-de-identidad-pt) |
+| **Documentos de identidade** | Tipos por país: Colômbia por código ou foto; México, Estados Unidos, Canadá e Brasil com número manual e foto de comprovação (incluído `PID` no Canadá). | [Documentos de identidade](documentos-de-identidad-pt) |
 
 ## Limites de uso e mensagens frequentes
 

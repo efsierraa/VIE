@@ -143,12 +143,13 @@ l’application utilise la caméra automatique et l’avertit. Détails dans
 **Pièces d’identité :** les champs d’identification acceptent les types de pièces du pays
 de l’immeuble. La liste initiale active la Colombie (`CO` : carte d’identité de
 citoyenneté, carte d’étranger et passeport), le Mexique (`MX` : INE, CURP et passeport),
-les États-Unis (`US` : permis de conduire, carte d’identité d’État et passeport) et le
+les États-Unis (`US` : permis de conduire, carte d’identité d’État et passeport), le
+Canada (`CA` : permis de conduire, carte d’identité provinciale `PID` et passeport) et le
 Brésil (`BR` : CPF, RG, CNH et passeport). Le pays est enregistré sur chaque immeuble et
 définit les règles, étiquettes, la zone horaire et les textes; voir
 [docs/paises-fr.md](docs/paises-fr.md). Les types sans lecteur (INE, CURP, permis/carte
-d’État et passeport) demandent un numéro manuel et une photo justificative et cachent le
-scan. Pour les cartes d’identité colombiennes, l’option recommandée et par défaut est
+d’État, `PID`, CPF, RG, CNH et passeport) demandent un numéro manuel et une photo
+justificative et cachent le scan. Pour les cartes d’identité colombiennes, l’option recommandée et par défaut est
 **recevoir la pièce par son code** :
 
 - **Carte d’identité jaune à hologrammes :** VIE lit le **PDF417** au revers avec la
@@ -436,8 +437,11 @@ Les tentatives de colis sont consignées dans `notification_logs` avec le statut
 `error` ou `seco`, et une clé unique par colis, canal et date locale de l’immeuble empêche
 les avis répétés le même jour. Le courriel est enregistré en minuscules; pour WhatsApp, le
 profil du pays de l’immeuble s’applique : avec la Colombie (`CO`), les numéros de 10
-chiffres commençant par 3 reçoivent le préfixe `57`, et les fixes ou numéros sans indicatif
-sont ignorés.
+chiffres commençant par 3 reçoivent le préfixe `57`; le Mexique (`MX`) attribue `52` aux
+numéros nationaux de 10 chiffres; les États-Unis (`US`) et le Canada (`CA`) attribuent `1`
+aux numéros nationaux de 10 chiffres et partagent le préfixe `+1` sans se distinguer par
+les chiffres; le Brésil (`BR`) attribue `55` aux numéros nationaux de 11 chiffres; les
+fixes ou numéros sans indicatif sont ignorés.
 
 Le guide pas à pas — URL publique, SMTP, Twilio, variables des modèles, activation par
 immeuble, identifiants hérités et diagnostics — est dans
@@ -497,7 +501,8 @@ flowchart TD
 - **Pays de l’immeuble :** chaque immeuble enregistre un code ISO 3166-1 alpha-2 dans
   `pais` (défaut `CO`). Le pays définit le format du cellulaire et de WhatsApp, les types
   et règles de pièces d’identité, la zone horaire et les textes d’aide. La liste initiale
-  active la Colombie (`CO`), le Mexique (`MX`), les États-Unis (`US`) et le Brésil (`BR`);
+  active la Colombie (`CO`), le Mexique (`MX`), les États-Unis (`US`), le Canada (`CA`) et
+  le Brésil (`BR`);
   seule la superadministration de la plateforme change le pays depuis `/plataforma`,
   l’administration de l’immeuble le voit en lecture seule dans `/admin/cuentas` et
   `/cuenta`, et les pages opérationnelles n’ont pas de sélecteur. Les données existantes
@@ -527,9 +532,10 @@ Détails, migration et valeurs par défaut dans
 
 Chaque immeuble peut choisir une zone horaire IANA dans **Administration → Configuration de
 l’immeuble** (`/admin`). Sans surcharge, il hérite de la zone du profil du pays
-(`America/Bogota`, `America/Mexico_City` ou `America/New_York`, ainsi que
-`America/Sao_Paulo` pour le Brésil); les options sélectionnées incluent plusieurs zones au
-Mexique, aux États-Unis et au Brésil. La zone effective sert aux dates et heures visibles,
+(`America/Bogota`, `America/Mexico_City`, `America/New_York`, `America/Toronto` pour le
+Canada et `America/Sao_Paulo` pour le Brésil); les options sélectionnées incluent plusieurs
+zones au Mexique, aux États-Unis, au Canada et au Brésil. La zone effective sert aux dates
+et heures visibles,
 à « aujourd’hui », aux filtres par jour, aux métriques journalières, aux exportations, aux
 rappels et aux dates du CSV de contingence. Les horodatages enregistrés restent en UTC, et
 expirations, codes QR et jetons ne changent pas. La limite journalière de l’assistant
@@ -802,7 +808,7 @@ La première ligne doit être exactement l’en-tête, dans cet ordre :
 | `rol` | Oui | `residente`, `guarda`, `piscina` ou `admin` |
 | `torre` | Résidents seulement | Valeur de tour alphanumérique comme `B`, `A1` ou `PH` (vide pour garde, piscine et admin). Si l’immeuble désactive les tours, la colonne doit exister mais sa valeur est ignorée |
 | `apartamento` | Résidents seulement | Valeur d’appartement alphanumérique comme `502`, `A1` ou `101-A` (vide pour garde, piscine et admin) |
-| `celular` | Non | WhatsApp pour les avis de colis : 7 à 15 chiffres; le profil du pays décide du préfixe et des règles (Colombie : les numéros de 10 chiffres commençant par 3 reçoivent `57`; Mexique : les numéros nationaux de 10 chiffres reçoivent `52`; États-Unis : les numéros nationaux de 10 chiffres reçoivent `1`) |
+| `celular` | Non | WhatsApp pour les avis de colis : 7 à 15 chiffres; le profil du pays décide du préfixe et des règles (Colombie : les numéros de 10 chiffres commençant par 3 reçoivent `57`; Mexique : les numéros nationaux de 10 chiffres reçoivent `52`; États-Unis et Canada : les numéros nationaux de 10 chiffres reçoivent `1`, avec `+1` partagé; Brésil : les numéros nationaux de 11 chiffres reçoivent `55`) |
 | `email` | Non | Courriel pour les avis de colis. Seulement si `celular` vient avant. Enregistré en minuscules |
 
 Exemple avec 8 colonnes, sans courriel :

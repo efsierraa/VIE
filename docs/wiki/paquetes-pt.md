@@ -93,7 +93,7 @@ Na portaria o morador mostra seu QR ou código de barras, ou o guarda busca a en
 
 ## Destinatário não cadastrado e disputas
 
-Ao reclamar uma encomenda de não cadastrado, a pessoa apresenta seu QR e seu documento de identidade. O guarda confere o nome com o documento, recebe-a por seu código (PDF417 da cédula amarela ou QR da cédula digital ou de estrangeiro como assinatura) ou digita o número como alternativa; sem código legível a foto de suporte é obrigatória. A entrega é registrada como `busqueda` e não exonera.
+Ao reclamar uma encomenda de não cadastrado, a pessoa apresenta seu QR e seu documento de identidade. O guarda confere o nome com o documento, recebe-a por seu código se o tipo tiver leitor (PDF417 da cédula colombiana ou QR da cédula digital ou de estrangeiro como assinatura) ou digita o número como alternativa; sem código legível a foto de suporte é obrigatória. A entrega é registrada como `busqueda` e não exonera.
 
 - **Atribuição:** a administração recebe o alerta de encomendas sem morador no dashboard, registra o morador em **Nova conta** e toca em **Atribuir a morador**. A encomenda ganha dono e o morador a vê em seu aplicativo. Também se pode atribuir uma encomenda depois de entregue.
 - **Disputas abertas:** as de qualquer data aparecem em `/guarda/paquetes`. Guarda e administração podem **conferir de novo** o documento com a evidência guardada; cada tentativa fica em `package_document_checks` com quem, quando, formato e se coincidiu.

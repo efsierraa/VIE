@@ -6,7 +6,8 @@ Los campos que piden identificación —ingreso manual y edición de visitas en 
 nueva visita en `/residente`, edición en `/admin/historial` y reclamo de un paquete de no
 registrado en `/guarda/paquetes`— aceptan los tipos de documento del país del conjunto. En
 Colombia las cédulas ofrecen como método recomendado **recibir el documento por su código**;
-en México, Estados Unidos y Brasil los tipos iniciales son manuales con foto de soporte.
+en México, Estados Unidos, Canadá y Brasil los tipos iniciales son manuales con foto de
+soporte.
 
 La investigación de soporte (formatos de documento, códigos legibles y límites del
 navegador) está en
@@ -14,7 +15,7 @@ navegador) está en
 
 El país del conjunto (`Conjunto.pais`, ver [`docs/paises.md`](paises.md)) decide qué tipos
 de documento se ofrecen para registros nuevos y con qué reglas. La lista inicial habilita
-Colombia (`CO`), México (`MX`), Estados Unidos (`US`) y Brasil (`BR`). Las
+Colombia (`CO`), México (`MX`), Estados Unidos (`US`), Canadá (`CA`) y Brasil (`BR`). Las
 etiquetas de tipos históricos se resuelven por el registro global de códigos de
 `app/paises.py`, no por la lista del país actual; al editar un registro sin cambiar su
 documento se conserva el valor guardado sin revalidarlo.
@@ -34,14 +35,19 @@ Un PDF417 o un pasaporte no habilitado en el país se rechaza con un mensaje esp
 
 México (`MX`) ofrece `INE` (predeterminada, 10 a 20 letras o dígitos), `CURP` (18 caracteres)
 y `PAS`; Estados Unidos (`US`) ofrece `DL` (predeterminada, 4 a 20 letras o dígitos), `ID`
-(4 a 20 letras o dígitos) y `PAS`; Brasil (`BR`) ofrece `CPF` (predeterminada, 11 dígitos),
-`RG` (Registro Geral, 5 a 14 letras o dígitos, se guarda en mayúsculas), `CNH` (Carteira
-Nacional de Habilitação, 11 dígitos) y `PAS`. Esos tipos no tienen lector de código en la
-interfaz: piden número manual y foto de soporte.
+(4 a 20 letras o dígitos) y `PAS`; Canadá (`CA`) ofrece `DL` (predeterminada, licencia de
+conducir, 4 a 20 letras o dígitos), `PID` (identificación provincial, 4 a 20 letras o
+dígitos, se guarda en mayúsculas) y `PAS`; Brasil (`BR`) ofrece `CPF` (predeterminada, 11
+dígitos), `RG` (Registro Geral, 5 a 14 letras o dígitos, se guarda en mayúsculas), `CNH`
+(Carteira Nacional de Habilitação, 11 dígitos) y `PAS`. Esos tipos no tienen lector de
+código en la interfaz: piden número manual y foto de soporte. Los formatos provinciales
+canadienses varían y pueden incluir guiones: la app pide omitir guiones y espacios y
+rechaza el número si se escriben. En Canadá no se recogen el número de seguro social (SIN)
+ni las tarjetas de salud provinciales.
 
 Sin tipo explícito, la API toma el tipo por defecto del país (`CC` en Colombia, `INE` en
-México, `DL` en Estados Unidos, `CPF` en Brasil). Los registros históricos conservan su
-tipo y su etiqueta.
+México, `DL` en Estados Unidos, `DL` en Canadá, `CPF` en Brasil). Los registros históricos
+conservan su tipo y su etiqueta.
 
 ## Cómo se recibe la cédula
 
@@ -170,7 +176,7 @@ campo **Identificación** permite **Tomar foto del documento**:
 
 | Campo en visitas | Campo en paquetes | Valores |
 |---|---|---|
-| `id_tipo` | `tipo_doc_tercero` | `CC`, `CE`, `PAS` |
+| `id_tipo` | `tipo_doc_tercero` | Código del registro global (`CC`, `CE`, `DL`, `PID`, `ID`, `INE`, `CURP`, `CPF`, `RG`, `CNH`, `PAS`) |
 | `id_metodo` | `metodo_doc_tercero` | `manual` (legado), `pdf417`, `qr`, `mrz`, `foto` |
 | `id_firma` | `firma_doc_tercero` | HMAC-SHA-256 (64 hex) del código escaneado o de la foto normalizada; vacío en registros manuales históricos |
 | `document_evidence_photos` | `document_evidence_photos` | Foto cifrada, MIME, quién la tomó, fecha de captura y vencimiento a 12 meses |
@@ -200,7 +206,8 @@ registro; nunca se expone en las respuestas del residente. El HMAC es
 determinista (misma entrada y mismo secreto dan la misma firma), así que no se promete
 que impida correlacionar lecturas; su ventaja es no almacenar biometría ni el contenido
 crudo. El número y los nombres ya se guardaban antes de esta función en visitas y en la
-entrega de paquetes de no registrados.
+entrega de paquetes de no registrados. En Canadá no se recogen el número de seguro social
+(SIN) ni las tarjetas de salud provinciales.
 
 ## Cotejo posterior y disputas
 

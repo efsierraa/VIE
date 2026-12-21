@@ -2,11 +2,11 @@
 
 [Español](documentos-identidad.md) | [English](documentos-identidad-en.md) | [Português](documentos-identidad-pt.md) | Français
 
-Les champs qui demandent une identification — entrée manuelle et modification de visite dans `/guarda`, nouvelle visite dans `/residente`, modification dans `/admin/historial` et réclamation d’un colis de non-enregistré dans `/guarda/paquetes` — acceptent les types de pièces du pays de l’immeuble. En Colombie, les cartes d’identité offrent **recevoir la pièce par son code** comme méthode recommandée; au Mexique, aux États-Unis et au Brésil, les types initiaux sont manuels avec photo justificative.
+Les champs qui demandent une identification — entrée manuelle et modification de visite dans `/guarda`, nouvelle visite dans `/residente`, modification dans `/admin/historial` et réclamation d’un colis de non-enregistré dans `/guarda/paquetes` — acceptent les types de pièces du pays de l’immeuble. En Colombie, les cartes d’identité offrent **recevoir la pièce par son code** comme méthode recommandée; au Mexique, aux États-Unis, au Canada et au Brésil, les types initiaux sont manuels avec photo justificative.
 
 La recherche sur les documents (formats, codes lisibles et limites des navigateurs) est dans [`outputs/identificacion-documentos-co.md`](../outputs/identificacion-documentos-co.md).
 
-Le pays de l’immeuble (`Conjunto.pais`, voir [`docs/paises-fr.md`](paises-fr.md)) décide quels types de pièces sont offerts pour les nouveaux registres et avec quelles règles. La liste initiale active la Colombie (`CO`), le Mexique (`MX`), les États-Unis (`US`) et le Brésil (`BR`). Les étiquettes des types historiques viennent du registre global de `app/paises.py`, pas de la liste du pays actuel; modifier un enregistrement sans changer sa pièce conserve la valeur enregistrée sans la revalider.
+Le pays de l’immeuble (`Conjunto.pais`, voir [`docs/paises-fr.md`](paises-fr.md)) décide quels types de pièces sont offerts pour les nouveaux registres et avec quelles règles. La liste initiale active la Colombie (`CO`), le Mexique (`MX`), les États-Unis (`US`), le Canada (`CA`) et le Brésil (`BR`). Les étiquettes des types historiques viennent du registre global de `app/paises.py`, pas de la liste du pays actuel; modifier un enregistrement sans changer sa pièce conserve la valeur enregistrée sans la revalider.
 
 Quand le contenu identifie lui-même le type, ce type dérivé a priorité sur le sélecteur : PDF417 correspond à `CC` et MRZ TD3 à `PAS`. Pour un QR opaque ou une MRZ TD1/TD2, le serveur valide le type choisi contre les types activés du profil. Un PDF417 ou un passeport non activé dans le pays est rejeté avec un message spécifique.
 
@@ -18,9 +18,9 @@ Quand le contenu identifie lui-même le type, ce type dérivé a priorité sur l
 | Carte d’identité d’étranger | `CE` | 3 à 15 lettres ou chiffres | Reçoit par QR de la carte d’étranger (enregistré comme preuve) et demande le numéro; s’il n’y a pas de code, photo justificative |
 | Passeport | `PAS` | 4 à 20 lettres ou chiffres | Le numéro est saisi et une photo de la page des données est prise en appui; la puce NFC n’est pas lue dans le navigateur |
 
-Le Mexique (`MX`) offre `INE` (défaut, 10 à 20 lettres ou chiffres), `CURP` (18 caractères) et `PAS`; les États-Unis (`US`) offrent `DL` (défaut, 4 à 20 lettres ou chiffres), `ID` (4 à 20 lettres ou chiffres) et `PAS`; le Brésil (`BR`) offre `CPF` (défaut, 11 chiffres), `RG` (Registro Geral, 5 à 14 lettres ou chiffres, enregistré en majuscules), `CNH` (Carteira Nacional de Habilitação, 11 chiffres) et `PAS`. Ces types n’ont pas de lecteur de code dans l’interface : ils demandent un numéro manuel et une photo justificative.
+Le Mexique (`MX`) offre `INE` (défaut, 10 à 20 lettres ou chiffres), `CURP` (18 caractères) et `PAS`; les États-Unis (`US`) offrent `DL` (défaut, 4 à 20 lettres ou chiffres), `ID` (4 à 20 lettres ou chiffres) et `PAS`; le Canada (`CA`) offre `DL` (défaut, permis de conduire, 4 à 20 lettres ou chiffres), `PID` (carte d’identité provinciale, 4 à 20 lettres ou chiffres, enregistrée en majuscules) et `PAS`; le Brésil (`BR`) offre `CPF` (défaut, 11 chiffres), `RG` (Registro Geral, 5 à 14 lettres ou chiffres, enregistré en majuscules), `CNH` (Carteira Nacional de Habilitação, 11 chiffres) et `PAS`. Ces types n’ont pas de lecteur de code dans l’interface : ils demandent un numéro manuel et une photo justificative. Les formats provinciaux canadiens varient et peuvent contenir des traits d’union : l’application demande de les omettre avec les espaces et refuse le numéro s’ils sont écrits. Le Canada ne recueille ni le numéro d’assurance sociale (NAS) ni les cartes de santé provinciales.
 
-Sans type explicite, l’API utilise le type par défaut du pays (`CC` en Colombie, `INE` au Mexique, `DL` aux États-Unis, `CPF` au Brésil). Les registres historiques conservent leur type et leur étiquette.
+Sans type explicite, l’API utilise le type par défaut du pays (`CC` en Colombie, `INE` au Mexique, `DL` aux États-Unis, `DL` au Canada, `CPF` au Brésil). Les registres historiques conservent leur type et leur étiquette.
 
 ## Comment la carte d’identité est reçue
 
@@ -85,7 +85,7 @@ Quand la pièce n’a pas de code lisible (passeport, carte endommagée ou pièc
 
 | Champ dans les visites | Champ dans les colis | Valeurs |
 |---|---|---|
-| `id_tipo` | `tipo_doc_tercero` | `CC`, `CE`, `PAS` |
+| `id_tipo` | `tipo_doc_tercero` | Code du registre global (`CC`, `CE`, `DL`, `PID`, `ID`, `INE`, `CURP`, `CPF`, `RG`, `CNH`, `PAS`) |
 | `id_metodo` | `metodo_doc_tercero` | `manual` (héritage), `pdf417`, `qr`, `mrz`, `foto` |
 | `id_firma` | `firma_doc_tercero` | HMAC-SHA-256 (64 hex) du code scanné ou de la photo normalisée; vide dans les registres manuels historiques |
 | `document_evidence_photos` | `document_evidence_photos` | Photo chiffrée, MIME, qui l’a prise, date de capture et expiration à 12 mois |
@@ -96,7 +96,8 @@ Lors de la modification d’une visite, si le numéro et le type ne changent pas
 
 ## Confidentialité
 
-Le QR chiffré de la carte numérique peut contenir des données biométriques, que la loi 1581 de 2012 classe comme données sensibles. VIE ne conserve ni le contenu brut du QR ni le contenu du code scanné : elle conserve un HMAC avec la clé du serveur et seulement les champs nécessaires pour comparer la livraison (type, numéro, prénoms ou nom du visiteur ou destinataire). La photo justificative, lorsqu’elle est capturée, est conservée chiffrée dans une table séparée, réservée au garde et à l’administration, et purgée après 12 mois ou avec le registre; elle n’est jamais exposée dans les réponses au résident. Le HMAC est déterministe (même entrée et même secret donnent la même signature), donc il ne prétend pas empêcher de corréler des lectures; son avantage est de ne pas conserver de biométrie ni de contenu brut.
+Le QR chiffré de la carte numérique peut contenir des données biométriques, que la loi 1581 de 2012 classe comme données sensibles. VIE ne conserve ni le contenu brut du QR ni le contenu du code scanné : elle conserve un HMAC avec la clé du serveur et seulement les champs nécessaires pour comparer la livraison (type, numéro, prénoms ou nom du visiteur ou destinataire). La photo justificative, lorsqu’elle est capturée, est conservée chiffrée dans une table séparée, réservée au garde et à l’administration, et purgée après 12 mois ou avec le registre; elle n’est jamais exposée dans les réponses au résident. Le HMAC est déterministe (même entrée et même secret donnent la même signature), donc il ne prétend pas empêcher de corréler des lectures; son avantage est de ne pas conserver de biométrie ni de contenu brut. Le Canada
+ne recueille ni le numéro d’assurance sociale (NAS) ni les cartes de santé provinciales.
 
 ## Comparaison ultérieure et litiges
 

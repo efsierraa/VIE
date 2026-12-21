@@ -12,6 +12,8 @@ def test_acerca_es_publica_y_completa(client):
     assert "software libre" in r.text
     assert "empresas de seguridad" in r.text
     assert "administración y el consejo" in r.text
+    assert "Canadá (<code>CA</code>)" in r.text
+    assert "identificación provincial" in r.text
     # sin sesión no hay menú flotante, pero el pie enlaza a Acerca de
     assert 'href="/acerca"' in r.text
     assert 'class="fab"' not in r.text
@@ -25,6 +27,7 @@ def test_acerca_en_frances(client):
     assert "Fait avec amour en" in r.text
     assert "français du Canada" in r.text
     assert "ES, EN, PT et FR" in r.text
+    assert "Canada (<code>CA</code>)" in r.text
     client.cookies.clear()
 
 

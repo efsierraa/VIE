@@ -93,7 +93,7 @@ En portería el residente muestra su QR o código de barras, o el guarda busca e
 
 ## Destinatario no registrado y disputas
 
-Al reclamar un paquete de no registrado, la persona presenta su QR y su documento de identidad. El guarda coteja el nombre con el documento, lo recibe por su código (PDF417 de cédula amarilla o QR de cédula digital o de extranjería como firma) o digita el número como alternativa; sin código legible la foto de soporte es obligatoria. La entrega se registra como `busqueda` y no exonera.
+Al reclamar un paquete de no registrado, la persona presenta su QR y su documento de identidad. El guarda coteja el nombre con el documento, lo recibe por su código si el tipo tiene lector (PDF417 de la cédula colombiana o QR de la cédula digital o de extranjería como firma) o digita el número como alternativa; sin código legible la foto de soporte es obligatoria. La entrega se registra como `busqueda` y no exonera.
 
 - **Asignación:** administración recibe la alerta de paquetes sin residente en el dashboard, registra al residente en **Nueva cuenta** y pulsa **Asignar a residente**. El paquete gana dueño y el residente lo ve en su app. También se puede asignar un paquete después de entregado.
 - **Disputas abiertas:** las de cualquier fecha aparecen en `/guarda/paquetes`. Guarda y administración pueden **cotejar de nuevo** el documento con la evidencia guardada; cada intento queda en `package_document_checks` con quién, cuándo, formato y si coincidió.

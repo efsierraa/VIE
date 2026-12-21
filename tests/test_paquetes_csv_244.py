@@ -354,6 +354,55 @@ def test_tercero_con_datos_disponibles_y_sin_notificaciones(client):
         assert db.query(NotificationLog).filter(NotificationLog.package_id.in_([p.id, p2.id])).count() == 0
 
 
+def test_celular_csv_usa_perfil_del_conjunto_en_canada(client):
+    with SessionLocal() as db:
+        conjunto = db.get(Conjunto, conjunto_test_id())
+        original = conjunto.pais
+        conjunto.pais = "CA"
+        db.commit()
+    try:
+        login(client, "admin1")
+        contenido = _csv(
+            [
+                _fila(
+                    destinatario="tercero", usuario="", nombres="Canadiense",
+                    apellidos="Prueba", torre="2", apartamento="202",
+                    descripcion="CSV244 canadiense", recibido_por="CSV244 Guarda",
+                    celular="416 555 1234",
+                ),
+                _fila(
+                    destinatario="tercero", usuario="", nombres="Canadiense",
+                    apellidos="Invalido", torre="2", apartamento="202",
+                    descripcion="CSV244 canadiense invalido", recibido_por="CSV244 Guarda",
+                    celular="12",
+                ),
+            ]
+        )
+        r = _preview(client, contenido)
+        assert r.status_code == 200, r.text
+        filas = r.json()["filas"]
+        assert filas[0]["estado"] == "crear"
+        assert filas[1]["estado"] == "error"
+        assert "7" in filas[1]["motivo"] and "15" in filas[1]["motivo"]
+        r = _importar(client, contenido)
+        assert r.status_code == 200, r.text
+        assert r.json()["creados"] == 1 and len(r.json()["errores"]) == 1
+        with SessionLocal() as db:
+            paquete = db.query(Package).filter(
+                Package.description == "CSV244 canadiense"
+            ).one()
+            # Perfil CA: un nacional de 10 dígitos recibe el prefijo 1, no 57.
+            assert paquete.tercero_celular == "14165551234"
+            pkg_id = paquete.id
+            db.query(Package).filter(Package.id == pkg_id).delete(synchronize_session=False)
+            db.commit()
+    finally:
+        with SessionLocal() as db:
+            conjunto = db.get(Conjunto, conjunto_test_id())
+            conjunto.pais = original
+            db.commit()
+
+
 def test_recordatorios_excluyen_paquetes_importados(client):
     residente = _usuario_csv(
         email="csv244@example.com", celular="300 999 8877", tower="9", apartment="902"

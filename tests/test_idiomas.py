@@ -38,6 +38,48 @@ def test_catalogos_tienen_las_mismas_claves_y_marcadores():
     i18n.validar_catalogos(datos)
 
 
+def test_catalogos_incluyen_canada_pid_y_zonas_curadas():
+    datos = _catalogos()
+    nombres_ca = {"es": "Canadá", "en": "Canada", "pt": "Canadá", "fr": "Canada"}
+    claves_nuevas = (
+        "pais.CA.nombre",
+        "pais.CA.placeholder_celular",
+        "pais.CA.ayuda_whatsapp",
+        "pais.CA.texto_movil_whatsapp",
+        "pais.CA.documento_principal",
+        "pais.CA.autoridad_documento",
+        "pais.CA.texto_reclamo_documento",
+        "pais.CA.texto_cotejo_nombre",
+        "pais.CA.texto_cotejo_nombre_apellidos",
+        "doc.tipo.PID",
+        "doc.etiqueta.PID",
+        "error.doc.pid_formato",
+        "js.id.pista_pid",
+        "js.id.ayuda_manual_pid",
+        "js.id.foto_pid",
+        "js.id.foto_pid_ayuda",
+        "zona.lugar.America/Toronto",
+        "zona.lugar.America/Vancouver",
+        "zona.lugar.America/Edmonton",
+        "zona.lugar.America/Winnipeg",
+        "zona.lugar.America/Regina",
+        "zona.lugar.America/Whitehorse",
+        "zona.lugar.America/Yellowknife",
+        "zona.lugar.America/Iqaluit",
+        "zona.lugar.America/Moncton",
+        "zona.lugar.America/Halifax",
+        "zona.lugar.America/St_Johns",
+        "zona.lugar.America/Goose_Bay",
+        "zona.lugar.America/Cambridge_Bay",
+        "zona.lugar.America/Rankin_Inlet",
+    )
+    for idioma in i18n.IDIOMAS:
+        catalogo = datos[idioma]
+        assert catalogo["pais.CA.nombre"] == nombres_ca[idioma]
+        for clave in claves_nuevas:
+            assert catalogo[clave].strip(), f"{idioma}: {clave}"
+
+
 def test_catalogo_incompleto_falla():
     datos = _catalogos()
     faltante = next(iter(datos["es"]))

@@ -11,48 +11,62 @@ administrando.
 ## Alcance actual
 
 La lista inicial de países habilitados incluye **Colombia (`CO`)**, **México (`MX`)**,
-**Estados Unidos (`US`)** y **Brasil (`BR`)**. Un código fuera del catálogo se rechaza con
-`400` en la API y no aparece en los selectores. No hay perfiles parciales ni países “en
-preparación”.
+**Estados Unidos (`US`)**, **Canadá (`CA`)** y **Brasil (`BR`)**, en ese orden en el
+selector. Un código fuera del catálogo se rechaza con `400` en la API y no aparece en los
+selectores. No hay perfiles parciales ni países “en preparación”.
 
-| Regla | Colombia (`CO`) | México (`MX`) | Estados Unidos (`US`) | Brasil (`BR`) |
-|---|---|---|---|---|
-| Código ISO | `CO` | `MX` | `US` | `BR` |
-| Nombre visible | Colombia | México | Estados Unidos | Brasil |
-| Prefijo de celular | `57` | `52` | `1` | `55` |
-| Celular nacional | 10 dígitos; para WhatsApp debe empezar por `3` | 10 dígitos | 10 dígitos | 11 dígitos (DDD + 9 dígitos de móvil) |
-| Contacto guardado | 7 a 15 dígitos; los 10 nacionales reciben `57` | 7 a 15 dígitos; los 10 nacionales reciben `52` | 7 a 15 dígitos; los 10 nacionales reciben `1` | 10 a 15 dígitos; los 11 nacionales reciben `55` |
-| WhatsApp | 10 a 15 dígitos; se descartan fijos con `57` sin `3`, ambiguos y 7–9 dígitos; internacionales explícitos de 11–15 se conservan | 10 a 15 dígitos; el nacional de 10 recibe `52`; internacionales explícitos de 11–15 se conservan | 10 a 15 dígitos; el nacional de 10 recibe `1`; internacionales explícitos de 11–15 se conservan | 12 a 15 dígitos; el nacional de 11 recibe `55`; internacionales explícitos de 12–15 se conservan |
-| Documentos | `CC` (cédula de ciudadanía), `CE` (cédula de extranjería), `PAS` | `INE` (credencial para votar), `CURP`, `PAS` | `DL` (licencia de conducir), `ID` (identificación estatal), `PAS` | `CPF` (predeterminado), `RG` (Registro Geral), `CNH` (Carteira Nacional de Habilitação), `PAS` |
-| Tipo por defecto | `CC` | `INE` | `DL` | `CPF` |
-| Zona horaria del perfil | `America/Bogota` | `America/Mexico_City` | `America/New_York` | `America/Sao_Paulo` |
-| Placeholder de celular | `Ej: 300 123 4567` | `Ej: 55 1234 5678` | `Ej: 212 555 1234` | `Ej: 11 91234 5678` |
+| Regla | Colombia (`CO`) | México (`MX`) | Estados Unidos (`US`) | Canadá (`CA`) | Brasil (`BR`) |
+|---|---|---|---|---|---|
+| Código ISO | `CO` | `MX` | `US` | `CA` | `BR` |
+| Nombre visible | Colombia | México | Estados Unidos | Canadá | Brasil |
+| Prefijo de celular | `57` | `52` | `1` | `1` | `55` |
+| Celular nacional | 10 dígitos; para WhatsApp debe empezar por `3` | 10 dígitos | 10 dígitos | 10 dígitos | 11 dígitos (DDD + 9 dígitos de móvil) |
+| Contacto guardado | 7 a 15 dígitos; los 10 nacionales reciben `57` | 7 a 15 dígitos; los 10 nacionales reciben `52` | 7 a 15 dígitos; los 10 nacionales reciben `1` | 7 a 15 dígitos; los 10 nacionales reciben `1` | 10 a 15 dígitos; los 11 nacionales reciben `55` |
+| WhatsApp | 10 a 15 dígitos; se descartan fijos con `57` sin `3`, ambiguos y 7–9 dígitos; internacionales explícitos de 11–15 se conservan | 10 a 15 dígitos; el nacional de 10 recibe `52`; internacionales explícitos de 11–15 se conservan | 10 a 15 dígitos; el nacional de 10 recibe `1`; internacionales explícitos de 11–15 se conservan | 10 a 15 dígitos; el nacional de 10 recibe `1`; internacionales explícitos de 11–15 se conservan | 12 a 15 dígitos; el nacional de 11 recibe `55`; internacionales explícitos de 12–15 se conservan |
+| Documentos | `CC` (cédula de ciudadanía), `CE` (cédula de extranjería), `PAS` | `INE` (credencial para votar), `CURP`, `PAS` | `DL` (licencia de conducir), `ID` (identificación estatal), `PAS` | `DL` (licencia de conducir), `PID` (identificación provincial), `PAS` | `CPF` (predeterminado), `RG` (Registro Geral), `CNH` (Carteira Nacional de Habilitação), `PAS` |
+| Tipo por defecto | `CC` | `INE` | `DL` | `DL` | `CPF` |
+| Zona horaria del perfil | `America/Bogota` | `America/Mexico_City` | `America/New_York` | `America/Toronto` | `America/Sao_Paulo` |
+| Placeholder de celular | `Ej: 300 123 4567` | `Ej: 55 1234 5678` | `Ej: 212 555 1234` | `Ej: 416 555 1234` | `Ej: 11 91234 5678` |
 
 En Brasil, un número con prefijo `55` solo sirve para WhatsApp si la parte nacional tiene
 `DDD + 9 + 8 dígitos` (móvil); los fijos con `55` se descartan como en Colombia.
 
-Los tipos nuevos `INE`, `CURP`, `DL`, `ID`, `CPF`, `RG` y `CNH` no tienen lector de código
-específico: la interfaz oculta el escaneo, pide el número manual y una foto de soporte.
-`PAS` tampoco ofrece lector en la interfaz; su chip NFC no se lee desde el navegador.
-`CC` y `CE` conservan los lectores PDF417/QR/MRZ de Colombia. Los códigos de documento son
-globales y estables: un registro guardado con un tipo que el país actual ya no ofrece
-conserva su etiqueta y su validación histórica.
+Estados Unidos y Canadá comparten el prefijo `1`: VIE no distingue ambos países por los
+dígitos. Un número nacional de 10 dígitos recibe `1` en cualquiera de los dos perfiles y
+un contacto guardado en un conjunto `US` sigue siendo válido como nacional en `CA` y
+viceversa. No se aplica una validación NANP adicional solo para Canadá.
+
+Los tipos nuevos `INE`, `CURP`, `DL`, `PID`, `ID`, `CPF`, `RG` y `CNH` no tienen lector de
+código específico: la interfaz oculta el escaneo, pide el número manual y una foto de
+soporte. `PID` es la identificación provincial canadiense; los formatos provinciales
+varían y pueden incluir guiones, así que la app pide omitir guiones y espacios y rechaza el
+número si se escriben. En Canadá no se recogen el número de seguro social (SIN) ni las
+tarjetas de salud provinciales. `PAS` tampoco ofrece lector en la interfaz; su chip NFC no
+se lee desde el navegador. `CC` y `CE` conservan los lectores PDF417/QR/MRZ de Colombia.
+Los códigos de documento son globales y estables: un registro guardado con un tipo que el
+país actual ya no ofrece conserva su etiqueta y su validación histórica.
 
 **Zona horaria del perfil:** cada perfil usa una sola zona IANA por defecto para todo el
 país. México se representa con `America/Mexico_City`, Estados Unidos con
-`America/New_York` y Brasil con `America/Sao_Paulo`. El conjunto puede elegir otra zona
-curada de su país (ver abajo).
+`America/New_York`, Canadá con `America/Toronto` y Brasil con `America/Sao_Paulo`. El
+conjunto puede elegir otra zona curada de su país (ver abajo).
 
 ## Zona horaria por conjunto
 
 Cada conjunto guarda una zona horaria IANA opcional en `Conjunto.zona_horaria`
 (`VARCHAR(64)`, `NULL` por defecto). Un valor `NULL` hereda la zona por defecto del perfil
 del país (`Conjunto.pais`): `America/Bogota` en Colombia, `America/Mexico_City` en México,
-`America/New_York` en Estados Unidos y `America/Sao_Paulo` en Brasil. La administración del
-conjunto puede elegir otra zona curada de su país para operar en territorios con varias
-zonas (por ejemplo `America/Cancun` o `America/Monterrey` en México, `America/Los_Angeles`
-en Estados Unidos, o `America/Manaus`, `America/Cuiaba`, `America/Rio_Branco` y
-`America/Noronha` en Brasil).
+`America/New_York` en Estados Unidos, `America/Toronto` en Canadá y `America/Sao_Paulo` en
+Brasil. La administración del conjunto puede elegir otra zona curada de su país para
+operar en territorios con varias zonas (por ejemplo `America/Cancun` o
+`America/Monterrey` en México, `America/Los_Angeles` en Estados Unidos, `America/Vancouver`,
+`America/Edmonton`, `America/Halifax` o `America/St_Johns` en Canadá, o `America/Manaus`,
+`America/Cuiaba`, `America/Rio_Branco` y `America/Noronha` en Brasil). Canadá tiene
+catorce zonas curadas: `America/Toronto`, `America/Vancouver`, `America/Edmonton`,
+`America/Winnipeg`, `America/Regina`, `America/Whitehorse`, `America/Yellowknife`,
+`America/Iqaluit`, `America/Moncton`, `America/Halifax`, `America/St_Johns`,
+`America/Goose_Bay`, `America/Cambridge_Bay` y `America/Rankin_Inlet`; cada una tiene su
+etiqueta `zona.lugar.<IANA>` en los cuatro catálogos.
 
 La lista curada vive en `ZONAS_POR_PAIS` (`app/paises.py`) por país habilitado. Al guardar
 se valida que la zona pertenezca al catálogo del país del conjunto y que exista en
@@ -124,8 +138,10 @@ adoptó como decisión final:
 - **Edición:** solo la superadministración lo cambia en `/plataforma`, con un selector
   `<select name="pais" required>` en «Nuevo conjunto» y en la edición del conjunto. Las
   opciones salen del catálogo del servidor y muestran país e indicativo (`Colombia
-  (+57)`, `México (+52)`, `Estados Unidos (+1)`, `Brasil (+55)`). El alta preselecciona
-  `CO`; la interfaz siempre envía el país explícito.
+  (+57)`, `México (+52)`, `Estados Unidos (+1)`, `Canadá (+1)`, `Brasil (+55)`). El alta
+  preselecciona `CO`; la interfaz siempre envía el país explícito. El selector no muestra
+  banderas de país; la bandera de Canadá (`bandera-ca.svg`) pertenece al selector de
+  idioma francés.
 - **Cambio:** al cambiar el país de un conjunto existente se pide confirmación explícita
   y se avisa que los datos ya guardados no se modifican. El cambio queda en el control de
   ediciones y la página recarga llevando la vista al conjunto.
@@ -170,8 +186,8 @@ ejecutó en este entorno: no hay capturas nuevas en `docs/qa/`.
 2. **Perfil:** crea su `PerfilPais` en `PERFILES` con prefijo (uno a tres dígitos),
    longitudes de celular, `movil_nacional_empieza` (vacío si el país no separa un prefijo
    móvil), `ambiguo_nacional` (verdadero solo si un nacional que empieza por el indicativo
-   debe conservarse como ambiguo), zona horaria, placeholder y textos de ayuda en los tres
-   catálogos de idioma.
+   debe conservarse como ambiguo), zona horaria, placeholder y textos de ayuda en los
+   cuatro catálogos de idioma (español, inglés, portugués y francés).
 3. **Catálogo:** agrega el código a `PAISES_HABILITADOS` en el orden en que debe aparecer
    en el selector.
 4. **Lector:** si el país necesita un formato de código que VIE todavía no lee, agrega el
@@ -179,6 +195,9 @@ ejecutó en este entorno: no hay capturas nuevas en `docs/qa/`.
    qué tipos tienen lector; los que no lo tienen mantienen número manual y foto.
 5. **Pruebas:** agrega casos de normalización de celular, documentos, etiquetas, zona
    horaria y render del selector. Mantén `python -m pytest -q` y `node --check` en verde.
+   Si añades un tipo de documento, agrégalo a `REGISTRO_DOCUMENTOS`, a `_CLAVES_TIPO_UI` y
+   a los cuatro catálogos (`doc.tipo.*`, `doc.etiqueta.*`, `error.doc.*_formato` y
+   `js.id.*`).
 6. **Documentación:** actualiza este archivo, `docs/documentos-identidad.md`,
    `docs/whatsapp-twilio.md`, `README.md` y `/acerca`.
 
@@ -187,13 +206,21 @@ no muestra países incompletos.
 
 ## Pruebas
 
-- `tests/test_paises.py`: catálogo inicial CO/MX/US/BR, perfiles y configuración JS de los
-  cuatro países, celular nacional e internacional, documentos y etiquetas globales,
-  migración de una base existente,
+- `tests/test_paises.py`: catálogo inicial CO/MX/US/CA/BR, perfiles y configuración JS de
+  los cinco países, celular nacional e internacional (incluido `+1` compartido entre
+  Estados Unidos y Canadá), documentos y etiquetas globales (incluido `PID`), migración
+  de una base existente,
   compatibilidad histórica, permisos de API, creación/edición con auditoría, render de
   `/plataforma`, `/admin/cuentas`, `/cuenta` y páginas operativas, fallback seguro ante
   país histórico inválido, validación de celular al editar cuentas, fallback JS sin
-  perfil, y zona horaria.
+  perfil, y zona horaria. Incluye el render de Canadá en `/guarda`, `/admin`, `/admin/cuentas`
+  y `/cuenta`.
+- `tests/test_zona_horaria.py`: zona por defecto y curadas de Canadá, validación, opciones
+  traducidas y cambio de país.
+- `tests/test_paquetes_csv_244.py`: la importación CSV valida el celular con el perfil del
+  conjunto dueño (regresión de Colombia y caso Canadá).
+- `tests/test_idiomas.py`: paridad de los cuatro catálogos y claves nuevas de Canadá, `PID`
+  y zonas.
 - `tests/test_sintaxis_js.py`: `node --check` de todos los JS.
 - `tests/test_paises.py::test_identificacion_js_tiene_fallback_explicito_sin_perfil`:
   ejecuta `identificacion.js` en Node con un DOM mínimo y comprueba las opciones y el tipo
