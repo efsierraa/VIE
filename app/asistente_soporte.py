@@ -51,9 +51,9 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app import asistente_presupuesto, i18n, integraciones
+from app import asistente_conjunto, asistente_presupuesto, i18n, integraciones
 from app.database import SessionLocal
-from app.models import AsistenteConfig, AsistenteUsoDiario
+from app.models import AsistenteConfig, AsistenteUsoDiario, AsistenteUsoEvento
 from app.utils import utcnow
 
 log = logging.getLogger("vie")
@@ -1500,10 +1500,12 @@ def _fila_uso(db: Session, fecha: str) -> AsistenteUsoDiario | None:
     )
 
 
-def estado_publico_seguro(db: Session) -> dict:
+def estado_publico_seguro(db: Session, usuario=None) -> dict:
     """Estado para vistas y errores; una falla de BD devuelve el fallback."""
     try:
-        return estado_publico(db)
+        if usuario is None:
+            return estado_publico(db)
+        return estado_publico(db, usuario=usuario)
     except Exception as exc:
         log.warning("asistente_estado_error tipo=%s", type(exc).__name__)
         try:
@@ -1538,8 +1540,86 @@ def estado_publico_seguro(db: Session) -> dict:
     }
 
 
-def estado_publico(db: Session, config: AsistenteConfig | None = None) -> dict:
+def _estado_desde_resolucion(
+    db: Session, resolucion: asistente_conjunto.ResolucionAsistente
+) -> dict:
+    fecha = fecha_utc()
+    limite = int(resolucion.limite_diario or 0)
+    if resolucion.es_propia:
+        usado = int(
+            db.query(AsistenteUsoEvento)
+            .filter(
+                AsistenteUsoEvento.fecha_utc == fecha,
+                AsistenteUsoEvento.conjunto_id == resolucion.conjunto_id,
+                AsistenteUsoEvento.clave_origen == "propia",
+            )
+            .count()
+            or 0
+        )
+        cupo_agotado = False
+        configurado = resolucion.modelo_configurado
+        api_key_guardada = resolucion.origen_efectivo == "propia"
+        api_key_almacenada = resolucion.clave_propia_almacenada
+        api_key_ilegible = resolucion.clave_propia_ilegible
+        api_key_entorno = False
+    else:
+        reg = resolucion.config_global
+        fila = _fila_uso(db, fecha)
+        usado = int(fila.solicitudes) if fila is not None else 0
+        cupo_agotado = limite > 0 and usado >= limite
+        config_modelo = _configuracion_con_reg(reg)
+        configurado = bool(config_modelo["configurado"])
+        api_key_guardada = config_modelo["origen"] == "guardada"
+        api_key_almacenada = config_modelo["almacenada"]
+        api_key_ilegible = config_modelo["guardada_ilegible"]
+        api_key_entorno = config_modelo["origen"] == "entorno"
+    if not resolucion.habilitado:
+        motivo = "desactivado"
+    elif resolucion.origen_efectivo == "ilegible":
+        motivo = "api_key_ilegible"
+    elif not configurado:
+        motivo = "sin_api_key"
+    elif cupo_agotado:
+        motivo = "cupo_agotado"
+    else:
+        motivo = ""
+    return {
+        "fecha_utc": fecha,
+        "habilitado": resolucion.habilitado,
+        "modelo_configurado": configurado,
+        "api_key_guardada": api_key_guardada,
+        "api_key_almacenada": api_key_almacenada,
+        "api_key_guardada_ilegible": api_key_ilegible,
+        "api_key_entorno": api_key_entorno,
+        "cifrado_configurado": integraciones.cifrado_configurado(),
+        "limite_diario": limite,
+        "usado": usado,
+        "restante": None if limite == 0 else max(limite - usado, 0),
+        "cupo_agotado": cupo_agotado,
+        "disponible": not motivo,
+        "motivo": motivo,
+        "max_pregunta": MAX_PREGUNTA,
+        "max_limite_diario": MAX_LIMITE_DIARIO,
+        "max_fotos": MAX_FOTOS,
+        "max_bytes_foto": MAX_BYTES_FOTO,
+        "max_bytes_fotos": MAX_BYTES_FOTOS,
+        "vision_disponible": modelo_soporta_vision(),
+        "wiki_url_base": WIKI_URL_BASE,
+    }
+
+
+def estado_publico(
+    db: Session,
+    config: AsistenteConfig | None = None,
+    *,
+    resolucion: asistente_conjunto.ResolucionAsistente | None = None,
+    usuario=None,
+) -> dict:
     """Estado que consume el diálogo y el panel; nunca incluye la API key."""
+    if resolucion is None and usuario is not None:
+        resolucion = asistente_conjunto.resolver_para_usuario(db, usuario)
+    if resolucion is not None:
+        return _estado_desde_resolucion(db, resolucion)
     reg = config if config is not None else obtener_config(db, crear=False)
     habilitado = bool(reg.habilitado) if reg is not None else True
     limite = int(reg.limite_diario or 0) if reg is not None else 0
@@ -1754,6 +1834,7 @@ def _registrar_evento_asistente(
     allowance_efectiva: int | None = None,
     retry_after: int | None = None,
     ahora=None,
+    clave_origen: str = "plataforma",
 ) -> None:
     asistente_presupuesto.registrar_evento_uso(
         username=snapshot["username"],
@@ -1773,6 +1854,7 @@ def _registrar_evento_asistente(
         allowance_efectiva=allowance_efectiva,
         retry_after=retry_after,
         ahora=ahora,
+        clave_origen=clave_origen,
     )
 
 
@@ -1809,8 +1891,8 @@ def responder_pregunta(
                 max=MAX_PREGUNTA,
             )
         )
-    reg = obtener_config(db, crear=False)
-    estado = estado_publico(db, reg)
+    resolucion = asistente_conjunto.resolver_para_usuario(db, usuario)
+    estado = estado_publico(db, resolucion=resolucion)
     if not estado["habilitado"]:
         raise AsistenteDesactivado(
             i18n.traducir(idioma_actual, "asistente.desactivado")
@@ -1819,11 +1901,20 @@ def responder_pregunta(
         raise ModeloNoConfigurado(texto_sin_disponibilidad(idioma_actual))
     ahora = utcnow()
     snapshot = _snapshot_usuario(usuario)
-    config_modelo = configuracion_modelo(config=reg)
+    reg = resolucion.config
+    config_modelo = resolucion.configuracion_modelo
     modelo_actual = config_modelo["modelo"]
-    politica = asistente_presupuesto.obtener_politica(db, snapshot["username"])
+    scope_conjunto_id = resolucion.scope_conjunto_id
+    scope_clave_origen = resolucion.scope_clave_origen
+    politica = asistente_presupuesto.obtener_politica(
+        db, snapshot["username"], user_id=snapshot["user_id"]
+    )
     contexto = asistente_presupuesto.construir_contexto(
-        db, config=reg, ahora=ahora
+        db,
+        config=reg,
+        ahora=ahora,
+        conjunto_id=scope_conjunto_id,
+        clave_origen=scope_clave_origen,
     )
     override = (
         int(politica.allowance_diaria)
@@ -1845,13 +1936,33 @@ def responder_pregunta(
             contexto.tokens_mes,
             asistente_presupuesto.formatear_usd(contexto.costo_mes),
         )
+    conjunto_contar = (
+        scope_conjunto_id
+        if resolucion.es_propia
+        else snapshot["conjunto_id"]
+    )
     solicitudes_ok_hoy = asistente_presupuesto.contar_eventos_usuario(
-        db, snapshot["username"], contexto.fecha_utc, estados=("ok",)
+        db,
+        snapshot["username"],
+        contexto.fecha_utc,
+        estados=("ok",),
+        conjunto_id=conjunto_contar,
+        clave_origen=scope_clave_origen,
     )
     intentos_hoy = asistente_presupuesto.contar_eventos_usuario(
-        db, snapshot["username"], contexto.fecha_utc, estados=("ok", "error")
+        db,
+        snapshot["username"],
+        contexto.fecha_utc,
+        estados=("ok", "error"),
+        conjunto_id=conjunto_contar,
+        clave_origen=scope_clave_origen,
     )
-    precios = asistente_presupuesto.precios_por_modelo(db)
+    precios = asistente_presupuesto.precios_por_modelo(
+        db,
+        conjunto_id=(
+            resolucion.conjunto_id if resolucion.es_propia else None
+        ),
+    )
     if estado["cupo_agotado"]:
         _registrar_evento_asistente(
             snapshot,
@@ -1861,6 +1972,7 @@ def responder_pregunta(
             allowance_efectiva=allowance_efectiva,
             retry_after=asistente_presupuesto.segundos_hasta_medianoche(ahora),
             ahora=ahora,
+            clave_origen=scope_clave_origen,
         )
         raise CupoAgotado(
             i18n.traducir(idioma_actual, "asistente.cupo_agotado")
@@ -1893,6 +2005,7 @@ def responder_pregunta(
             allowance_efectiva=allowance_efectiva,
             retry_after=decision.retry_after,
             ahora=ahora,
+            clave_origen=scope_clave_origen,
         )
         raise LimiteAsistente(
             estado_evento=decision.estado_evento,
@@ -1921,15 +2034,18 @@ def responder_pregunta(
         }
         return {
             "respuesta": respuesta_sin,
-            "estado": estado_publico(db),
+            "estado": estado_publico(db, usuario=usuario),
         }
 
-    db.close()
+    usa_cupo_plataforma = not resolucion.es_propia
     fecha_reserva = fecha_utc()
-    with SessionLocal() as cupo_db:
-        reservado = reservar_solicitud(
-            cupo_db, idioma=idioma_actual, fecha=fecha_reserva
-        )
+    db.close()
+    reservado = True
+    if usa_cupo_plataforma:
+        with SessionLocal() as cupo_db:
+            reservado = reservar_solicitud(
+                cupo_db, idioma=idioma_actual, fecha=fecha_reserva
+            )
     if not reservado:
         _registrar_evento_asistente(
             snapshot,
@@ -1939,6 +2055,7 @@ def responder_pregunta(
             allowance_efectiva=allowance_efectiva,
             retry_after=asistente_presupuesto.segundos_hasta_medianoche(ahora),
             ahora=ahora,
+            clave_origen=scope_clave_origen,
         )
         raise CupoAgotado(
             i18n.traducir(idioma_actual, "asistente.cupo_agotado")
@@ -1991,6 +2108,7 @@ def responder_pregunta(
             latencia_ms=int((time.perf_counter() - inicio_llamada) * 1000),
             allowance_efectiva=allowance_efectiva,
             ahora=ahora,
+            clave_origen=scope_clave_origen,
         )
         raise
     except Exception:
@@ -2011,10 +2129,11 @@ def responder_pregunta(
             latencia_ms=int((time.perf_counter() - inicio_llamada) * 1000),
             allowance_efectiva=allowance_efectiva,
             ahora=ahora,
+            clave_origen=scope_clave_origen,
         )
         raise
     finally:
-        if not exito:
+        if not exito and usa_cupo_plataforma:
             try:
                 with SessionLocal() as cupo_db:
                     liberar_solicitud(cupo_db, fecha=fecha_reserva)
@@ -2040,6 +2159,7 @@ def responder_pregunta(
         latencia_ms=int((time.perf_counter() - inicio_llamada) * 1000),
         allowance_efectiva=allowance_efectiva,
         ahora=ahora,
+        clave_origen=scope_clave_origen,
     )
     db.expire_all()
     log.info(
@@ -2047,7 +2167,10 @@ def responder_pregunta(
         len(respuesta["referencias"]),
         respuesta["sin_cobertura"],
     )
-    return {"respuesta": respuesta, "estado": estado_publico(db)}
+    return {
+        "respuesta": respuesta,
+        "estado": estado_publico(db, usuario=usuario),
+    }
 
 
 # --- Evaluador del conjunto de preguntas ---

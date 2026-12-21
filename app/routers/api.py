@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
-from app import asistente_presupuesto, asistente_soporte, i18n, integraciones, invitaciones, pii, recordatorios
+from app import asistente_conjunto, asistente_presupuesto, asistente_soporte, i18n, integraciones, invitaciones, pii, recordatorios
 from app.auth import (
     current_user_or_none,
     etiqueta_totp,
@@ -4758,15 +4758,19 @@ class AsistenteConfigIn(BaseModel):
     api_key: Any = None  # str guarda/reemplaza; "" conserva; null elimina
 
 
+class AsistenteClaveConjuntoIn(BaseModel):
+    api_key: Any = None
+
+
 def _maximo_limite_texto(request: Request) -> str:
     return i18n.formatear_entero(
         asistente_soporte.MAX_LIMITE_DIARIO, i18n.idioma_de_request(request)
     )
 
 
-def _estado_asistente_seguro(db: Session) -> dict:
+def _estado_asistente_seguro(db: Session, usuario=None) -> dict:
     """Estado para errores; ninguna falla de lectura convierte el error en 500."""
-    return asistente_soporte.estado_publico_seguro(db)
+    return asistente_soporte.estado_publico_seguro(db, usuario)
 
 
 def _error_asistente(
@@ -4840,7 +4844,7 @@ def estado_asistente(
     db: Session = Depends(get_db),
 ):
     """Estado del diálogo: configuración, cupo y disponibilidad del modelo."""
-    return _estado_asistente_seguro(db)
+    return _estado_asistente_seguro(db, user)
 
 
 @router.post("/asistente/pregunta")
@@ -4858,7 +4862,7 @@ def preguntar_asistente(
             400,
             "pregunta_invalida",
             i18n.tr(request, "asistente.pregunta_requerida"),
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     if len(pregunta) > asistente_soporte.MAX_PREGUNTA:
         return _error_asistente(
@@ -4869,7 +4873,7 @@ def preguntar_asistente(
                 "asistente.pregunta_larga",
                 max=asistente_soporte.MAX_PREGUNTA,
             ),
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     try:
         verificar_limite(request, "asistente-pregunta", 20, 60)
@@ -4878,7 +4882,7 @@ def preguntar_asistente(
             429,
             "demasiados_intentos",
             i18n.tr(request, "error.api.demasiados_intentos"),
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     registrar_intento(request, "asistente-pregunta")
     fotos, error_foto = asistente_soporte.procesar_fotos(data.fotos)
@@ -4888,7 +4892,7 @@ def preguntar_asistente(
             400,
             "foto_invalida",
             i18n.tr(request, clave_foto, **parametros_foto),
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     try:
         resultado = asistente_soporte.responder_pregunta(
@@ -4907,21 +4911,21 @@ def preguntar_asistente(
             400,
             "pregunta_invalida",
             mensaje,
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     except asistente_soporte.AsistenteDesactivado:
         return _error_asistente(
             503,
             "desactivado",
             i18n.tr(request, "asistente.desactivado"),
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     except asistente_soporte.ModeloNoConfigurado:
         return _error_asistente(
             503,
             "sin_api_key",
             i18n.tr(request, "asistente.sin_disponibilidad"),
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     except asistente_soporte.WikiNoDisponible:
         log.warning("asistente_wiki_no_disponible usuario=%s", user.username)
@@ -4929,7 +4933,7 @@ def preguntar_asistente(
             503,
             "fuente_no_disponible",
             i18n.tr(request, "asistente.wiki_no_disponible"),
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     except asistente_soporte.CupoAgotado:
         retry = asistente_presupuesto.segundos_hasta_medianoche(utcnow())
@@ -4940,7 +4944,7 @@ def preguntar_asistente(
                 "detail": i18n.tr(request, "asistente.cupo_agotado"),
                 "mensaje": i18n.tr(request, "asistente.cupo_agotado"),
                 "soporte": "/soporte",
-                "estado": _estado_asistente_seguro(db),
+                "estado": _estado_asistente_seguro(db, user),
                 "retry_after": retry,
                 "demorada": False,
             },
@@ -4957,7 +4961,7 @@ def preguntar_asistente(
                 "detail": mensaje,
                 "mensaje": mensaje,
                 "soporte": "/soporte",
-                "estado": _estado_asistente_seguro(db),
+                "estado": _estado_asistente_seguro(db, user),
                 "retry_after": exc.retry_after,
                 "demorada": exc.estado_evento == "demorada",
                 "allowance_efectiva": exc.allowance_efectiva,
@@ -4971,7 +4975,7 @@ def preguntar_asistente(
             502,
             "modelo_error",
             i18n.tr(request, "asistente.modelo_error"),
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     except SQLAlchemyError as exc:
         log.warning(
@@ -4987,7 +4991,7 @@ def preguntar_asistente(
             503,
             "almacenamiento_no_disponible",
             i18n.tr(request, "asistente.config_almacenamiento_no_disponible"),
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     log.info(
         "asistente_consulta usuario=%s rol=%s sin_cobertura=%s refs=%s",
@@ -5008,27 +5012,28 @@ def actualizar_asistente(
 ):
     """Enciende/apaga el asistente, fija el límite diario global (UTC) y
     guarda, reemplaza o elimina la clave API cifrada del proveedor."""
+    user = admin
     campos = set(data.model_fields_set)
     if not campos & {"habilitado", "limite_diario", "api_key"}:
         return _error_asistente(
             400,
             "configuracion_invalida",
             i18n.tr(request, "asistente.config_campos_requeridos"),
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     if "habilitado" in campos and not isinstance(data.habilitado, bool):
         return _error_asistente(
             400,
             "configuracion_invalida",
             i18n.tr(request, "asistente.config_habilitado_invalido"),
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     if "limite_diario" in campos and data.limite_diario is None:
         return _error_asistente(
             400,
             "configuracion_invalida",
             i18n.tr(request, "asistente.config_limite_null"),
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     if "limite_diario" in campos:
         try:
@@ -5042,7 +5047,7 @@ def actualizar_asistente(
                     "asistente.config_limite_invalido",
                     maximo=_maximo_limite_texto(request),
                 ),
-                estado=_estado_asistente_seguro(db),
+                estado=_estado_asistente_seguro(db, user),
             )
     requiere_cifrado = False
     if "api_key" in campos and data.api_key is not None:
@@ -5053,7 +5058,7 @@ def actualizar_asistente(
                 400,
                 "configuracion_invalida",
                 i18n.tr(request, "asistente.config_api_key_invalida"),
-                estado=_estado_asistente_seguro(db),
+                estado=_estado_asistente_seguro(db, user),
             )
         requiere_cifrado = bool(clave)
         if requiere_cifrado and not integraciones.cifrado_configurado():
@@ -5061,7 +5066,7 @@ def actualizar_asistente(
                 400,
                 "configuracion_invalida",
                 i18n.tr(request, "asistente.config_falta_clave_cifrado"),
-                estado=_estado_asistente_seguro(db),
+                estado=_estado_asistente_seguro(db, user),
             )
     campos_registrados = set(campos)
     habilitado_arg = (
@@ -5133,7 +5138,7 @@ def actualizar_asistente(
             400,
             "configuracion_invalida",
             mensaje,
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     except IntegrityError:
         db.rollback()
@@ -5141,7 +5146,7 @@ def actualizar_asistente(
             409,
             "conflicto_configuracion",
             i18n.tr(request, "asistente.config_conflicto"),
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     except SQLAlchemyError as exc:
         log.warning(
@@ -5157,7 +5162,7 @@ def actualizar_asistente(
             503,
             "almacenamiento_no_disponible",
             i18n.tr(request, "asistente.config_almacenamiento_no_disponible"),
-            estado=_estado_asistente_seguro(db),
+            estado=_estado_asistente_seguro(db, user),
         )
     if campos_registrados:
         log.info(
@@ -5396,6 +5401,387 @@ def exportar_asistente(
             media_type="text/csv; charset=utf-8",
             headers={
                 "Content-Disposition": f'attachment; filename="{resultado["nombre_archivo"]}"',
+                "Cache-Control": "no-store",
+            },
+        )
+    return resultado["payload"]
+
+
+# --- Asistencia por conjunto (administrador del conjunto, #282) --------------
+
+
+def _conjunto_admin(admin: User) -> int:
+    """Id del conjunto del administrador; nunca se toma del cliente."""
+    return exigir_conjunto(admin)
+
+
+def _validar_conjunto_cliente(request: Request, conjunto_id: int) -> None:
+    """Rechaza un `conjunto_id` de query que apunte a otro conjunto."""
+    valor = request.query_params.get("conjunto_id")
+    if valor is None or not valor.strip():
+        return
+    try:
+        solicitado = asistente_presupuesto.normalizar_conjunto_id(valor)
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        mensaje = i18n.tr(request, exc.clave, **exc.parametros)
+        raise HTTPException(400, mensaje) from exc
+    if solicitado != conjunto_id:
+        raise HTTPException(403, i18n.tr(request, "error.no_autorizado"))
+
+
+def _exigir_clave_propia_conjunto(
+    request: Request, db: Session, conjunto_id: int
+) -> bool:
+    resolucion = asistente_conjunto.resolver_por_conjunto(db, conjunto_id)
+    if resolucion.origen_efectivo == "propia":
+        return True
+    mensaje = i18n.tr(request, "asistente_conjunto.requiere_clave_propia")
+    return JSONResponse(
+        {
+            "ok": False,
+            "motivo": "sin_clave_propia",
+            "detail": mensaje,
+            "mensaje": mensaje,
+        },
+        status_code=409,
+    )
+
+
+@router.get("/admin/asistente/estado")
+def estado_asistente_conjunto(
+    request: Request,
+    admin: User = Depends(require_api(ROLE_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Estado efectivo del asistente del conjunto; nunca devuelve la clave."""
+    conjunto_id = _conjunto_admin(admin)
+    _validar_conjunto_cliente(request, conjunto_id)
+    estado = asistente_conjunto.estado_admin_seguro(db, conjunto_id)
+    return {"ok": True, "estado": estado}
+
+
+@router.post("/admin/asistente/clave")
+def guardar_clave_asistente_conjunto(
+    request: Request,
+    data: AsistenteClaveConjuntoIn,
+    admin: User = Depends(require_api(ROLE_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Guarda o reemplaza la clave API propia del conjunto (cifrada)."""
+    conjunto_id = _conjunto_admin(admin)
+    _validar_conjunto_cliente(request, conjunto_id)
+    try:
+        estado = asistente_conjunto.guardar_clave_propia(
+            db, conjunto_id, data.api_key, actor=admin
+        )
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        return _error_bd_plataforma_asistente(
+            request, db, admin, "asistente_clave_conjunto", exc
+        )
+    return {"ok": True, "estado": estado}
+
+
+@router.delete("/admin/asistente/clave")
+def eliminar_clave_asistente_conjunto(
+    request: Request,
+    admin: User = Depends(require_api(ROLE_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Elimina la clave propia y revoca el token de exportación del conjunto."""
+    conjunto_id = _conjunto_admin(admin)
+    _validar_conjunto_cliente(request, conjunto_id)
+    try:
+        estado = asistente_conjunto.eliminar_clave_propia(
+            db, conjunto_id, actor=admin
+        )
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        return _error_bd_plataforma_asistente(
+            request, db, admin, "asistente_clave_conjunto", exc
+        )
+    return {"ok": True, "estado": estado}
+
+
+@router.patch("/admin/asistente/presupuesto")
+def actualizar_presupuesto_asistente_conjunto(
+    request: Request,
+    data: Any = Body(...),
+    admin: User = Depends(require_api(ROLE_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Actualiza presupuesto, precios y límites propios del conjunto."""
+    conjunto_id = _conjunto_admin(admin)
+    _validar_conjunto_cliente(request, conjunto_id)
+    if not isinstance(data, dict):
+        return _error_plataforma_asistente_texto(
+            request,
+            400,
+            "presupuesto_invalido",
+            "asistente.presupuesto_campos_invalidos",
+        )
+    try:
+        bloque = asistente_conjunto.actualizar_presupuesto_conjunto(
+            db, conjunto_id, data, actor=admin
+        )
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        return _error_bd_plataforma_asistente(
+            request, db, admin, "asistente_presupuesto_conjunto", exc
+        )
+    return {"ok": True, "presupuesto": bloque}
+
+
+@router.get("/admin/asistente/resumen")
+def resumen_asistente_conjunto(
+    request: Request,
+    desde: str | None = None,
+    hasta: str | None = None,
+    admin: User = Depends(require_api(ROLE_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    conjunto_id = _conjunto_admin(admin)
+    _validar_conjunto_cliente(request, conjunto_id)
+    exigido = _exigir_clave_propia_conjunto(request, db, conjunto_id)
+    if exigido is not True:
+        return exigido
+    try:
+        return asistente_presupuesto.resumen(
+            db,
+            desde=desde,
+            hasta=hasta,
+            conjunto_id=conjunto_id,
+            clave_origen="propia",
+        )
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        return _error_bd_plataforma_asistente(
+            request, db, admin, "asistente_resumen_conjunto", exc
+        )
+
+
+@router.get("/admin/asistente/usuarios")
+def usuarios_asistente_conjunto(
+    request: Request,
+    desde: str | None = None,
+    hasta: str | None = None,
+    buscar: str | None = None,
+    pagina: str | None = None,
+    por_pagina: str | None = None,
+    admin: User = Depends(require_api(ROLE_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    conjunto_id = _conjunto_admin(admin)
+    _validar_conjunto_cliente(request, conjunto_id)
+    exigido = _exigir_clave_propia_conjunto(request, db, conjunto_id)
+    if exigido is not True:
+        return exigido
+    try:
+        return asistente_presupuesto.listar_usuarios(
+            db,
+            desde=desde,
+            hasta=hasta,
+            buscar=buscar,
+            pagina=pagina,
+            por_pagina=por_pagina,
+            conjunto_id=conjunto_id,
+            clave_origen="propia",
+        )
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        return _error_bd_plataforma_asistente(
+            request, db, admin, "asistente_usuarios_conjunto", exc
+        )
+
+
+@router.get("/admin/asistente/eventos")
+def eventos_asistente_conjunto(
+    request: Request,
+    desde: str | None = None,
+    hasta: str | None = None,
+    username: str | None = None,
+    rol: str | None = None,
+    pagina: str | None = None,
+    por_pagina: str | None = None,
+    admin: User = Depends(require_api(ROLE_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    conjunto_id = _conjunto_admin(admin)
+    _validar_conjunto_cliente(request, conjunto_id)
+    exigido = _exigir_clave_propia_conjunto(request, db, conjunto_id)
+    if exigido is not True:
+        return exigido
+    try:
+        return asistente_presupuesto.listar_eventos(
+            db,
+            desde=desde,
+            hasta=hasta,
+            username=username,
+            rol=rol,
+            pagina=pagina,
+            por_pagina=por_pagina,
+            conjunto_id=conjunto_id,
+            clave_origen="propia",
+        )
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        return _error_bd_plataforma_asistente(
+            request, db, admin, "asistente_eventos_conjunto", exc
+        )
+
+
+@router.get("/admin/asistente/export-token/estado")
+def estado_export_token_asistente_conjunto(
+    request: Request,
+    admin: User = Depends(require_api(ROLE_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    conjunto_id = _conjunto_admin(admin)
+    _validar_conjunto_cliente(request, conjunto_id)
+    estado = asistente_conjunto.estado_token_exportacion_conjunto(db, conjunto_id)
+    return {"ok": True, **estado}
+
+
+@router.post("/admin/asistente/export-token")
+def generar_export_token_asistente_conjunto(
+    request: Request,
+    admin: User = Depends(require_api(ROLE_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    conjunto_id = _conjunto_admin(admin)
+    _validar_conjunto_cliente(request, conjunto_id)
+    try:
+        datos = asistente_conjunto.generar_token_exportacion_conjunto(
+            db, conjunto_id, actor=admin
+        )
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        return _error_bd_plataforma_asistente(
+            request, db, admin, "asistente_export_token_conjunto", exc
+        )
+    return {"ok": True, **datos}
+
+
+@router.delete("/admin/asistente/export-token")
+def revocar_export_token_asistente_conjunto(
+    request: Request,
+    admin: User = Depends(require_api(ROLE_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    conjunto_id = _conjunto_admin(admin)
+    _validar_conjunto_cliente(request, conjunto_id)
+    try:
+        estado = asistente_conjunto.revocar_token_exportacion_conjunto(
+            db, conjunto_id, actor=admin
+        )
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        return _error_bd_plataforma_asistente(
+            request, db, admin, "asistente_export_token_conjunto", exc
+        )
+    return {"ok": True, **estado}
+
+
+def _autorizar_exportacion_asistente_conjunto(
+    request: Request, db: Session
+) -> tuple[str, int, Any]:
+    """Sesión de admin del conjunto o bearer acotado a su conjunto."""
+    autorizacion = request.headers.get("authorization")
+    if autorizacion is not None and autorizacion.strip():
+        partes = autorizacion.strip().split(None, 1)
+        if len(partes) != 2 or partes[0].lower() != "bearer" or not partes[1].strip():
+            raise HTTPException(
+                401, i18n.tr(request, "asistente.export_token_invalido")
+            )
+        reg = asistente_conjunto.validar_token_exportacion_conjunto(
+            db, partes[1].strip()
+        )
+        if reg is None:
+            raise HTTPException(
+                401, i18n.tr(request, "asistente.export_token_invalido")
+            )
+        return "token", int(reg.conjunto_id), reg
+    usuario = current_user_or_none(request, db)
+    if usuario is None:
+        raise HTTPException(401, i18n.tr(request, "error.api.no_autenticado"))
+    if usuario.role != ROLE_ADMIN:
+        raise HTTPException(403, i18n.tr(request, "error.no_autorizado"))
+    return "sesion", exigir_conjunto(usuario), None
+
+
+@router.get("/admin/asistente/exportar")
+def exportar_asistente_conjunto(
+    request: Request,
+    desde: str | None = None,
+    hasta: str | None = None,
+    formato: str | None = None,
+    username: str | None = None,
+    rol: str | None = None,
+    pagina: str | None = None,
+    por_pagina: str | None = None,
+    db: Session = Depends(get_db),
+):
+    """Exporta solo los eventos con clave propia del conjunto autorizado."""
+    acceso, conjunto_id, reg = _autorizar_exportacion_asistente_conjunto(
+        request, db
+    )
+    _validar_conjunto_cliente(request, conjunto_id)
+    if acceso == "sesion":
+        exigido = _exigir_clave_propia_conjunto(request, db, conjunto_id)
+        if exigido is not True:
+            return exigido
+    verificar_limite(request, "asistente-exportar-conjunto", 60, 60)
+    registrar_intento(request, "asistente-exportar-conjunto")
+    conjunto = db.get(Conjunto, conjunto_id)
+    nombre_conjunto = conjunto.name if conjunto is not None else None
+    try:
+        resultado = asistente_presupuesto.exportar(
+            db,
+            desde=desde,
+            hasta=hasta,
+            formato=formato,
+            username=username,
+            rol=rol,
+            conjunto_id=conjunto_id,
+            pagina=pagina,
+            por_pagina=por_pagina,
+            clave_origen="propia",
+            etiqueta_conjunto=nombre_conjunto,
+        )
+    except asistente_presupuesto.DatoAsistenteInvalido as exc:
+        return _error_plataforma_asistente(request, exc)
+    except SQLAlchemyError as exc:
+        log.warning(
+            "asistente_exportar_conjunto_bd_error tipo=%s", type(exc).__name__
+        )
+        try:
+            db.rollback()
+        except SQLAlchemyError:
+            pass
+        return _error_plataforma_asistente_texto(
+            request,
+            503,
+            "almacenamiento_no_disponible",
+            "asistente.config_almacenamiento_no_disponible",
+        )
+    if acceso == "token":
+        asistente_conjunto.marcar_uso_token_exportacion_conjunto(db, reg)
+    if resultado["formato"] == "csv":
+        return Response(
+            content=resultado["contenido"],
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="{resultado["nombre_archivo"]}"'
+                ),
                 "Cache-Control": "no-store",
             },
         )

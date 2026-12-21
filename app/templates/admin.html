@@ -14,6 +14,45 @@
   <a class="stat" href="/admin/cuentas?estado=activa"><strong>{{ stats.activos }}</strong><span>{{ t('admin.cuentas_activas') }}</span></a>
 </div>
 
+{% set ae = asistente_estado | default({}) %}
+{% set ae_origen = ae.origen_efectivo if ae.origen_efectivo is defined else none %}
+{% set ae_no_disponible = ae_origen is none or (ae.motivo if ae.motivo is defined else '') == 'estado_no_disponible' %}
+{% set ae_plataforma_ok = ae.plataforma_habilitada if ae.plataforma_habilitada is defined and ae.plataforma_habilitada is not none else true %}
+{% set ae_nombre = ae.conjunto if ae.conjunto is defined and ae.conjunto else (user.conjunto.name if user.conjunto else '') %}
+<section class="card" id="asistente-acceso" aria-labelledby="asistente-acceso-titulo">
+  <div class="card-head">
+    <h2 id="asistente-acceso-titulo">{{ t('admin.asistente.acceso_titulo') }}</h2>
+    {% if ae_no_disponible %}
+    <span class="chip pendiente">{{ t('admin.asistente.chip_no_disponible') }}</span>
+    {% elif not ae_plataforma_ok %}
+    <span class="chip estado-inactivo">{{ t('admin.asistente.chip_desactivado') }}</span>
+    {% elif ae.clave_propia_ilegible %}
+    <span class="chip estado-inactivo">{{ t('admin.asistente.chip_ilegible') }}</span>
+    {% elif ae_origen == 'propia' %}
+    <span class="chip estado-activo">{{ t('admin.asistente.chip_propia') }}</span>
+    {% else %}
+    <span class="chip">{{ t('admin.asistente.chip_heredada') }}</span>
+    {% endif %}
+  </div>
+  {% if ae_no_disponible %}
+  <p class="hint">{{ t('admin.asistente.acceso_texto_error') }}</p>
+  <a class="button" href="/admin/asistente">{{ t('admin.asistente.acceso_cta_error') }}</a>
+  {% elif not ae_plataforma_ok %}
+  <p class="hint">{{ t('admin.asistente.acceso_texto_desactivado', conjunto=ae_nombre) }}</p>
+  <a class="button secundario" href="/admin/asistente">{{ t('admin.asistente.acceso_cta_desactivado') }}</a>
+  {% elif ae.clave_propia_ilegible %}
+  <p class="hint">{{ t('admin.asistente.acceso_texto_ilegible', conjunto=ae_nombre) }}</p>
+  <a class="button" href="/admin/asistente">{{ t('admin.asistente.acceso_cta_ilegible') }}</a>
+  {% elif ae_origen == 'propia' %}
+  {% set ae_tope = ae.presupuesto_usd | default('0.000000') %}
+  <p class="hint">{% if ae_tope and ae_tope|float > 0 %}{{ t('admin.asistente.acceso_texto_propia', gasto=(ae.gasto_mes_usd | default('0.000000')), presupuesto=ae_tope) }}{% else %}{{ t('admin.asistente.acceso_texto_propia_sin_presupuesto', gasto=(ae.gasto_mes_usd | default('0.000000'))) }}{% endif %}</p>
+  <a class="button" href="/admin/asistente">{{ t('admin.asistente.acceso_cta_propia') }}</a>
+  {% else %}
+  <p class="hint">{{ t('admin.asistente.acceso_texto_heredada', conjunto=ae_nombre) }}</p>
+  <a class="button" href="/admin/asistente">{{ t('admin.asistente.acceso_cta_heredada') }}</a>
+  {% endif %}
+</section>
+
 {% if user.role == 'admin' %}
 <section class="card" id="paquetes-csv-atajo">
   <h2>{{ t('admin.paquetes_csv_titulo') }}</h2>

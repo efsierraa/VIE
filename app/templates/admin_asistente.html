@@ -1,0 +1,548 @@
+{% extends "base.html" %}
+{% block title %}{{ t('admin.asistente.titulo_pagina') }}{% endblock %}
+{% block wrap_class %} wrap-ancho{% endblock %}
+{% block content %}
+{% set origen = estado.origen_efectivo %}
+{% set es_propia = origen == 'propia' %}
+{% set es_ilegible = estado.clave_propia_ilegible %}
+{% set estado_no_disponible = origen is none or estado.motivo == 'estado_no_disponible' %}
+{% set plataforma_ok = estado.plataforma_habilitada is not none and estado.plataforma_habilitada %}
+{% set cifrado_ok = estado.cifrado_configurado is not none and estado.cifrado_configurado %}
+{% set nombre_conjunto = estado.conjunto or (conjunto.name if conjunto else t('comun.sin_dato')) %}
+{% if estado_no_disponible %}
+  {% set chip_clave = 'admin.asistente.chip_no_disponible' %}
+  {% set chip_clase = 'pendiente' %}
+{% elif not plataforma_ok %}
+  {% set chip_clave = 'admin.asistente.chip_desactivado' %}
+  {% set chip_clase = 'estado-inactivo' %}
+{% elif es_ilegible %}
+  {% set chip_clave = 'admin.asistente.chip_ilegible' %}
+  {% set chip_clase = 'estado-inactivo' %}
+{% elif es_propia %}
+  {% set chip_clave = 'admin.asistente.chip_propia' %}
+  {% set chip_clase = 'estado-activo' %}
+{% else %}
+  {% set chip_clave = 'admin.asistente.chip_heredada' %}
+  {% set chip_clase = '' %}
+{% endif %}
+<div class="centro-costos" id="centro-costos">
+  <nav class="migas" aria-label="{{ t('admin.asistente.migas_aria') }}">
+    <a href="/admin">{{ t('admin.titulo') }}</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ t('admin.asistente.titulo') }}</span>
+  </nav>
+  <header class="cabecera-pagina">
+    <h1>{{ t('admin.asistente.titulo') }}</h1>
+    <p class="hint">{{ t('admin.asistente.subtitulo') }}</p>
+  </header>
+
+  <section class="alcance-conjunto" aria-label="{{ t('admin.asistente.alcance_aria') }}">
+    <p class="alcance-linea">
+      <span class="chip ambito"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="10" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg> {{ t('admin.asistente.alcance_titulo') }}</span>
+      <strong>{{ nombre_conjunto }}</strong>
+      <span class="alcance-texto">{{ t('admin.asistente.alcance_texto') }}</span>
+    </p>
+    <span class="chip {{ chip_clase }}">{{ t(chip_clave) }}</span>
+  </section>
+
+  <p id="admin-asistente-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
+
+  {% if estado_no_disponible %}
+  <section class="card">
+    <p class="alert error" role="alert">{{ t('admin.asistente.error_estado') }}</p>
+    <p><a class="button secundario" href="/admin/asistente">{{ t('admin.asistente.reintentar') }}</a></p>
+  </section>
+  {% else %}
+  {% if not plataforma_ok %}
+  <div class="alert alerta aviso-plataforma" role="status">
+    <strong>{{ t('admin.asistente.desactivado_titulo') }}</strong>
+    <p>{{ t('admin.asistente.desactivado_texto', conjunto=nombre_conjunto) }}</p>
+  </div>
+  {% endif %}
+  {% if es_ilegible %}
+  <div class="alert error" role="alert">
+    <strong>{{ t('admin.asistente.ilegible_titulo', conjunto=nombre_conjunto) }}</strong>
+    <p>{{ t('admin.asistente.ilegible_texto') }}</p>
+  </div>
+  {% endif %}
+  {% if not cifrado_ok and estado.cifrado_configurado is not none %}
+  <p class="alert alerta" role="status">{{ t('admin.asistente.sin_cifrado') }}</p>
+  {% endif %}
+
+  {% if es_propia and not resumen %}
+  <section class="card">
+    <p class="alert error" role="alert">{{ datos_error or periodo_error or t('admin.asistente.error_estado') }}</p>
+    <p><a class="button secundario" href="/admin/asistente">{{ t('admin.asistente.reintentar') }}</a></p>
+  </section>
+  {% elif es_propia %}
+  <nav class="seccion-anclas" aria-label="{{ t('admin.asistente.anclas_aria') }}">
+    <a href="#resumen">{{ t('admin.asistente.nav_resumen') }}</a>
+    <a href="#configuracion-costos">{{ t('admin.asistente.nav_configuracion') }}</a>
+    <a href="#uso-usuarios">{{ t('admin.asistente.nav_usuarios') }}</a>
+    <a href="#eventos">{{ t('admin.asistente.nav_eventos') }}</a>
+    <a href="#exportar">{{ t('admin.asistente.nav_exportar') }}</a>
+  </nav>
+
+  <div class="centro-rejilla">
+    <div class="columna-costos">
+      <section class="card area-gasto" id="resumen" aria-labelledby="resumen-titulo">
+        <div class="card-head">
+          <h2 id="resumen-titulo">{{ t('admin.asistente.gasto_titulo') }}</h2>
+          <span class="chip">{{ resumen.periodo.desde }} — {{ resumen.periodo.hasta }} · UTC</span>
+        </div>
+        {% set tope_usd = presupuesto.mensual_costo_usd|float %}
+        {% set gasto_usd = presupuesto.costo_usd_mes|float %}
+        {% set pct_usd = ((gasto_usd / tope_usd * 100) if tope_usd > 0 else 0)|round(1) %}
+        {% set tope_tokens = presupuesto.mensual_tokens|int %}
+        {% set gasto_tokens = presupuesto.tokens_mes|int %}
+        {% set pct_tokens = ((gasto_tokens / tope_tokens * 100) if tope_tokens > 0 else 0)|round(1) %}
+        <p class="gasto-principal"><strong class="gasto-cifra">{{ presupuesto.costo_usd_mes }} USD</strong>
+          {% if tope_usd > 0 %}<span>{{ t('admin.asistente.de_presupuesto', tope=presupuesto.mensual_costo_usd) }}</span>{% else %}<span>{{ t('admin.asistente.sin_presupuesto') }}</span>{% endif %}
+        </p>
+        {% if tope_usd > 0 %}
+        <div class="barra-progreso">
+          <progress max="100" value="{{ pct_usd if pct_usd <= 100 else 100 }}" aria-label="{{ t('admin.asistente.progreso_usd_aria') }}"></progress>
+          <p class="hint">{{ t('admin.asistente.progreso_usd', pct=pct_usd, usado=presupuesto.costo_usd_mes, tope=presupuesto.mensual_costo_usd) }}</p>
+        </div>
+        {% endif %}
+        {% if tope_tokens > 0 %}
+        <div class="barra-progreso">
+          <progress max="100" value="{{ pct_tokens if pct_tokens <= 100 else 100 }}" aria-label="{{ t('admin.asistente.progreso_tokens_aria') }}"></progress>
+          <p class="hint">{{ t('admin.asistente.progreso_tokens', pct=pct_tokens, usado=formatear_entero(gasto_tokens, idioma), tope=formatear_entero(tope_tokens, idioma)) }}</p>
+        </div>
+        {% endif %}
+        <p class="hint">{{ t('admin.asistente.restante', usd=(presupuesto.restante_costo_usd or t('comun.sin_dato')), tokens=(formatear_entero(presupuesto.restante_tokens, idioma) if presupuesto.restante_tokens is not none else t('comun.sin_dato'))) }}</p>
+        <p class="hint">{{ t('admin.asistente.proyeccion', usd=presupuesto.proyeccion_costo_usd, tokens=formatear_entero(presupuesto.proyeccion_tokens, idioma)) }}</p>
+        <p class="hint">{{ t('admin.asistente.nota_costos') }}</p>
+        <div class="kpi-grid">
+          <div class="kpi"><strong>{{ formatear_entero(resumen.totales.tokens_total, idioma) }}</strong><span>{{ t('admin.asistente.stat_tokens') }}</span></div>
+          <div class="kpi"><strong>{{ formatear_entero(resumen.totales.solicitudes, idioma) }}</strong><span>{{ t('admin.asistente.stat_solicitudes') }}</span></div>
+          <div class="kpi"><strong>{{ formatear_entero(kpis.usuarios_activos, idioma) }}</strong><span>{{ t('admin.asistente.stat_usuarios_activos') }}</span></div>
+          <div class="kpi"><strong>{{ formatear_entero(kpis.dias_con_consumo, idioma) }}</strong><span>{{ t('admin.asistente.stat_dias_consumo') }}</span></div>
+        </div>
+        <form class="form inline filtros-periodo" method="get" action="/admin/asistente#resumen" aria-label="{{ t('admin.asistente.periodo_aria') }}">
+          <label>{{ t('admin.asistente.periodo_desde') }}
+            <input type="date" name="desde" value="{{ periodo.desde }}" max="{{ periodo.hasta }}">
+          </label>
+          <label>{{ t('admin.asistente.periodo_hasta') }}
+            <input type="date" name="hasta" value="{{ periodo.hasta }}" min="{{ periodo.desde }}">
+          </label>
+          <button type="submit">{{ t('admin.asistente.periodo_aplicar') }}</button>
+        </form>
+        <p class="hint">{{ t('admin.asistente.periodo_nota_utc') }}</p>
+        {% if periodo_error %}<p class="alert error" role="alert">{{ periodo_error }}</p>{% endif %}
+        {% if datos_error %}<p class="alert error" role="alert">{{ datos_error }}</p>{% endif %}
+      </section>
+
+      <section class="card area-serie" id="serie" aria-labelledby="serie-titulo">
+        <div class="card-head">
+          <h2 id="serie-titulo">{{ t('admin.asistente.serie_titulo') }}</h2>
+          <span class="chip">{{ t('admin.asistente.serie_gasto_chip') }}</span>
+        </div>
+        {% if resumen.totales.solicitudes == 0 %}
+        <p class="hint">{{ t('admin.asistente.serie_vacio') }}</p>
+        {% elif grafica %}
+        <p class="hint">{{ t('admin.asistente.serie_resumen', total=grafica.total, maximo=grafica.maximo) }}</p>
+        <svg class="uso-serie-svg" viewBox="0 0 {{ grafica.ancho|int }} 170" role="img" aria-labelledby="serie-svg-titulo serie-svg-desc">
+          <title id="serie-svg-titulo">{{ t('admin.asistente.serie_titulo') }}</title>
+          <desc id="serie-svg-desc">{{ t('admin.asistente.serie_descripcion', total=grafica.total, maximo=grafica.maximo) }}</desc>
+          {% for barra in grafica.barras %}
+          <rect class="uso-serie-barra" x="{{ barra.x }}" y="{{ barra.y }}" width="{{ barra.ancho }}" height="{{ barra.alto }}" rx="0.8"><title>{{ barra.fecha }} · {{ barra.costo_usd }} USD</title></rect>
+          {% endfor %}
+          {% for etiqueta in grafica.etiquetas %}
+          <text class="uso-eje-fecha" x="{{ etiqueta.x }}" y="166" text-anchor="middle">{{ etiqueta.texto }}</text>
+          {% endfor %}
+        </svg>
+        <details class="uso-detalle">
+          <summary>{{ t('admin.asistente.datos_diarios_titulo') }}</summary>
+          <div class="table-wrap" role="region" aria-label="{{ t('admin.asistente.datos_diarios_aria') }}" tabindex="0">
+            <table class="uso-tabla">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('admin.asistente.col_fecha') }}</th>
+                  <th scope="col">{{ t('admin.asistente.col_solicitudes') }}</th>
+                  <th scope="col">{{ t('admin.asistente.col_tokens') }}</th>
+                  <th scope="col">{{ t('admin.asistente.col_costo') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for dia in resumen.serie_diaria %}
+                <tr>
+                  <td>{{ dia.fecha }}</td>
+                  <td>{{ formatear_entero(dia.solicitudes, idioma) }}</td>
+                  <td>{{ formatear_entero(dia.tokens_total, idioma) }}</td>
+                  <td>{{ dia.costo_usd }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
+        {% endif %}
+      </section>
+
+      <section class="card area-usuarios" id="uso-usuarios" aria-labelledby="usuarios-titulo">
+        <div class="card-head">
+          <h2 id="usuarios-titulo">{{ t('admin.asistente.usuarios_titulo') }}</h2>
+          <a href="#eventos">{{ t('admin.asistente.ver_eventos') }}</a>
+        </div>
+        {% if not usuarios or not usuarios.usuarios %}
+        <p class="hint">{{ t('admin.asistente.usuarios_vacio') }}</p>
+        {% else %}
+        <div class="table-wrap tabla-wrap-cartas" role="region" aria-label="{{ t('admin.asistente.usuarios_tabla_aria') }}" tabindex="0">
+          <table class="tabla-cartas uso-tabla">
+            <thead>
+              <tr>
+                <th scope="col">{{ t('admin.asistente.col_usuario') }}</th>
+                <th scope="col">{{ t('admin.asistente.col_rol') }}</th>
+                <th scope="col">{{ t('admin.asistente.col_solicitudes') }}</th>
+                <th scope="col">{{ t('admin.asistente.col_tokens') }}</th>
+                <th scope="col">{{ t('admin.asistente.col_costo') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for fila in usuarios.usuarios %}
+              <tr>
+                <td data-etiqueta="{{ t('admin.asistente.col_usuario') }}"><strong>{{ fila.username }}</strong>{% if fila.nombre %}<br><span class="hint">{{ fila.nombre }}</span>{% endif %}</td>
+                <td data-etiqueta="{{ t('admin.asistente.col_rol') }}">{{ rol_label(fila.rol) }}</td>
+                <td data-etiqueta="{{ t('admin.asistente.col_solicitudes') }}">{{ formatear_entero(fila.solicitudes, idioma) }}</td>
+                <td data-etiqueta="{{ t('admin.asistente.col_tokens') }}">{{ formatear_entero(fila.tokens_total, idioma) }}</td>
+                <td data-etiqueta="{{ t('admin.asistente.col_costo') }}">{{ fila.costo_usd }} USD</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if url_u_ant or url_u_sig %}
+        <nav class="paginador" aria-label="{{ t('admin.asistente.paginacion_usuarios_aria') }}">
+          {% if url_u_ant %}<a class="button secundario" href="{{ url_u_ant }}">{{ t('admin.asistente.anterior') }}</a>{% endif %}
+          <span class="hint">{{ t('admin.asistente.pagina_info', pagina=usuarios.pagina, paginas=((usuarios.total + usuarios.por_pagina - 1) // usuarios.por_pagina) if usuarios.por_pagina else 1) }}</span>
+          {% if url_u_sig %}<a class="button secundario" href="{{ url_u_sig }}">{{ t('admin.asistente.siguiente') }}</a>{% endif %}
+        </nav>
+        {% endif %}
+        {% endif %}
+        <p class="hint">{{ t('admin.asistente.limites_usuario_nota') }}</p>
+      </section>
+    </div>
+
+    <aside class="columna-lateral">
+      <section class="card clave-card" id="clave-api" aria-labelledby="clave-api-titulo">
+        <div class="card-head">
+          <h2 id="clave-api-titulo">{{ t('admin.asistente.clave_titulo') }}</h2>
+          <span class="chip estado-activo">{{ t('admin.asistente.chip_propia') }}</span>
+        </div>
+        <p class="hint">{{ t('admin.asistente.propia_texto', conjunto=nombre_conjunto) }}</p>
+        {% if estado.actualizado_at %}
+        <p class="hint">{{ t('admin.asistente.clave_meta', fecha=estado.actualizado_at, actor=(estado.actualizado_por or t('comun.sin_dato'))) }}</p>
+        {% endif %}
+        <div class="acciones-clave">
+          <button type="button" class="button secundario" id="btn-reemplazar-clave">{{ t('admin.asistente.reemplazar_clave') }}</button>
+          <button type="button" class="button peligro" data-accion="abrir-eliminar-clave">{{ t('admin.asistente.eliminar_clave') }}</button>
+        </div>
+        <form class="form form-clave" id="form-clave-reemplazar" data-accion="guardar-clave" hidden>
+          <label for="form-clave-reemplazar-input">{{ t('admin.asistente.nueva_clave_label') }}
+            <input id="form-clave-reemplazar-input" name="api_key" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="{{ max_api_key }}" placeholder="{{ t('admin.asistente.clave_placeholder') }}" aria-describedby="form-clave-reemplazar-ayuda"{% if not cifrado_ok %} disabled{% endif %}>
+          </label>
+          <p id="form-clave-reemplazar-ayuda" class="hint">{{ t('admin.asistente.clave_ayuda') }}</p>
+          <p class="hint">{{ t('admin.asistente.reemplazar_texto', conjunto=nombre_conjunto) }}</p>
+          <div class="row">
+            <button type="submit"{% if not cifrado_ok %} disabled{% endif %}>{{ t('admin.asistente.guardar_nueva_clave') }}</button>
+            <button type="button" class="button secundario" id="btn-cancelar-reemplazo">{{ t('comun.cancelar') }}</button>
+          </div>
+          <p class="alert error" role="alert" data-error-clave hidden></p>
+        </form>
+        <p class="seguro-nota hint">{{ t('admin.asistente.seguridad_nota') }}</p>
+      </section>
+
+      <section class="card" aria-labelledby="resumen-config-titulo">
+        <div class="card-head">
+          <h2 id="resumen-config-titulo">{{ t('admin.asistente.config_titulo') }}</h2>
+          <a href="#configuracion-costos">{{ t('admin.asistente.editar_config') }}</a>
+        </div>
+        <ul class="resumen-lista">
+          <li><span>{{ t('admin.asistente.presupuesto_usd') }}</span><strong>{{ presupuesto.mensual_costo_usd if presupuesto.mensual_costo_usd|float > 0 else t('admin.asistente.sin_presupuesto') }}</strong></li>
+          <li><span>{{ t('admin.asistente.presupuesto_tokens') }}</span><strong>{{ formatear_entero(presupuesto.mensual_tokens, idioma) if presupuesto.mensual_tokens else t('admin.asistente.sin_presupuesto') }}</strong></li>
+          <li><span>{{ t('admin.asistente.presupuesto_duro') }}</span><strong>{{ t('admin.asistente.si') if presupuesto.presupuesto_duro else t('admin.asistente.no') }}</strong></li>
+          <li><span>{{ t('admin.asistente.allowance_dinamica') }}</span><strong>{{ t('admin.asistente.si') if presupuesto.allowance_dinamica else t('admin.asistente.no') }}</strong></li>
+          <li><span>{{ t('admin.asistente.margen_label') }}</span><strong>{{ presupuesto.margen_dinamico_pct }} %</strong></li>
+          <li><span>{{ t('admin.asistente.umbral_label') }}</span><strong>{{ formatear_entero(presupuesto.delay_umbral_solicitudes, idioma) }}</strong></li>
+          <li><span>{{ t('admin.asistente.delay_label') }}</span><strong>{{ formatear_entero(presupuesto.delay_segundos, idioma) }}</strong></li>
+        </ul>
+      </section>
+
+      <section class="card exportar-card" id="exportar" aria-labelledby="exportar-titulo">
+        <div class="card-head">
+          <h2 id="exportar-titulo">{{ t('admin.asistente.exportar_titulo') }}</h2>
+          <span class="chip">{{ nombre_conjunto }}</span>
+        </div>
+        <p class="hint">{{ t('admin.asistente.exportar_texto', conjunto=nombre_conjunto) }}</p>
+        <form class="form" id="form-exportar" method="get" action="/api/admin/asistente/exportar">
+          <div class="row">
+            <label>{{ t('admin.asistente.exportar_formato') }}
+              <select name="formato">
+                <option value="csv">{{ t('admin.asistente.exportar_csv') }}</option>
+                <option value="json">{{ t('admin.asistente.exportar_json') }}</option>
+              </select>
+            </label>
+            <label>{{ t('admin.asistente.exportar_usuario') }}
+              <input name="username" autocomplete="off" spellcheck="false" maxlength="50">
+            </label>
+          </div>
+          <div class="row">
+            <label>{{ t('admin.asistente.exportar_rol') }}
+              <select name="rol">
+                <option value="">{{ t('admin.asistente.exportar_todos') }}</option>
+                <option value="admin">{{ t('rol.admin') }}</option>
+                <option value="guarda">{{ t('rol.guarda') }}</option>
+                <option value="residente">{{ t('rol.residente') }}</option>
+                <option value="piscina">{{ t('rol.piscina') }}</option>
+              </select>
+            </label>
+          </div>
+          <p class="hint">{{ t('admin.asistente.exportar_ayuda') }}</p>
+          <p id="exportar-error" class="alert error" role="alert" hidden></p>
+          <p id="exportar-estado" class="hint" role="status" aria-live="polite" hidden></p>
+          <button type="submit" id="btn-exportar-descargar">{{ t('admin.asistente.exportar_descargar') }}</button>
+        </form>
+        <h3>{{ t('admin.asistente.token_titulo') }}</h3>
+        <p id="token-estado" class="hint" role="status" aria-live="polite">
+          {% if estado.export_token.activo %}
+          {{ t('admin.asistente.token_estado_activo', creado=estado.export_token.creado_at, ultimo=(estado.export_token.ultimo_uso_at or t('comun.sin_dato'))) }}
+          {% else %}
+          {{ t('admin.asistente.token_estado_inactivo') }}
+          {% endif %}
+        </p>
+        <div class="row">
+          <button type="button" id="btn-generar-token"{% if estado.export_token.activo %} hidden{% endif %}>{{ t('admin.asistente.token_generar') }}</button>
+          <button type="button" class="button secundario" id="btn-revocar-token"{% if not estado.export_token.activo %} hidden{% endif %}>{{ t('admin.asistente.token_revocar') }}</button>
+        </div>
+        <div id="token-nuevo" class="token-bloque" hidden>
+          <code class="bloque token" id="token-valor"></code>
+          <p class="hint">{{ t('admin.asistente.token_mostrar_una_vez') }}</p>
+          <div class="row">
+            <button type="button" class="button secundario" id="btn-copiar-token">{{ t('admin.asistente.token_copiar') }}</button>
+            <button type="button" class="button secundario" id="btn-ocultar-token">{{ t('admin.asistente.token_ocultar') }}</button>
+          </div>
+        </div>
+        <p id="token-aviso" class="alert ok" role="status" aria-live="polite" hidden></p>
+        <p id="token-error" class="alert error" role="alert" hidden></p>
+      </section>
+    </aside>
+  </div>
+
+  <section class="card config-card" id="configuracion-costos" aria-labelledby="configuracion-costos-titulo">
+    <h2 id="configuracion-costos-titulo">{{ t('admin.asistente.config_form_titulo') }}</h2>
+    <p class="hint">{{ t('admin.asistente.config_alcance', conjunto=nombre_conjunto) }}</p>
+    <form class="form" id="configuracion-costos-form" novalidate>
+      <fieldset class="config-grupo">
+        <legend>{{ t('admin.asistente.grupo_presupuesto') }}</legend>
+        <div class="row">
+          <label>{{ t('admin.asistente.presupuesto_usd') }}
+            <input name="presupuesto_mensual_usd" type="number" min="0" max="{{ max_presupuesto_usd }}" step="0.000001" inputmode="decimal" value="{{ presupuesto.mensual_costo_usd if presupuesto.mensual_costo_usd|float != 0 else '' }}">
+          </label>
+          <label>{{ t('admin.asistente.presupuesto_tokens') }}
+            <input name="presupuesto_mensual_tokens" type="number" min="0" max="{{ max_presupuesto_tokens }}" step="1" inputmode="numeric" value="{{ presupuesto.mensual_tokens if presupuesto.mensual_tokens else '' }}">
+          </label>
+        </div>
+        <p class="hint">{{ t('admin.asistente.presupuesto_ayuda') }}</p>
+        <label class="switch" for="config-presupuesto-duro">
+          <input type="checkbox" id="config-presupuesto-duro" name="presupuesto_duro" role="switch"{% if presupuesto.presupuesto_duro %} checked{% endif %}>
+          <span class="switch-pista" aria-hidden="true"></span>
+          <span>{{ t('admin.asistente.presupuesto_duro') }}</span>
+        </label>
+        <p class="hint">{{ t('admin.asistente.presupuesto_duro_ayuda') }}</p>
+      </fieldset>
+
+      <fieldset class="config-grupo">
+        <legend>{{ t('admin.asistente.grupo_limites') }}</legend>
+        <label class="switch" for="config-allowance-dinamica">
+          <input type="checkbox" id="config-allowance-dinamica" name="allowance_dinamica" role="switch"{% if presupuesto.allowance_dinamica %} checked{% endif %}>
+          <span class="switch-pista" aria-hidden="true"></span>
+          <span>{{ t('admin.asistente.allowance_dinamica') }}</span>
+        </label>
+        <p class="hint">{{ t('admin.asistente.allowance_ayuda') }}</p>
+        <div class="row">
+          <label>{{ t('admin.asistente.margen_label') }}
+            <input name="margen_dinamico_pct" type="number" min="0" max="{{ max_margen_pct }}" step="1" inputmode="numeric" value="{{ presupuesto.margen_dinamico_pct if presupuesto.margen_dinamico_pct else '' }}">
+          </label>
+          <label>{{ t('admin.asistente.umbral_label') }}
+            <input name="delay_umbral_solicitudes" type="number" min="0" max="{{ max_delay_umbral }}" step="1" inputmode="numeric" value="{{ presupuesto.delay_umbral_solicitudes if presupuesto.delay_umbral_solicitudes else '' }}">
+          </label>
+          <label>{{ t('admin.asistente.delay_label') }}
+            <input name="delay_segundos" type="number" min="0" max="{{ max_delay_segundos }}" step="1" inputmode="numeric" value="{{ presupuesto.delay_segundos if presupuesto.delay_segundos else '' }}">
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="config-grupo">
+        <legend>{{ t('admin.asistente.grupo_precios') }}</legend>
+        <p class="hint">{{ t('admin.asistente.precios_ayuda') }}</p>
+        <div class="table-wrap" role="region" aria-label="{{ t('admin.asistente.precios_tabla_aria') }}" tabindex="0">
+          <table class="uso-tabla tabla-precios">
+            <thead>
+              <tr>
+                <th scope="col">{{ t('admin.asistente.precio_modelo') }}</th>
+                <th scope="col">{{ t('admin.asistente.precio_entrada') }}</th>
+                <th scope="col">{{ t('admin.asistente.precio_salida') }}</th>
+                <th scope="col">{{ t('admin.asistente.precio_origen') }}</th>
+                <th scope="col"><span class="solo-lector">{{ t('admin.asistente.precio_accion') }}</span></th>
+              </tr>
+            </thead>
+            <tbody id="precios-cuerpo">
+              {% for precio in presupuesto.precios %}
+              {% set global_entrada = precio.entrada_global_usd_millon if precio.entrada_global_usd_millon is not none else '' %}
+              {% set global_salida = precio.salida_global_usd_millon if precio.salida_global_usd_millon is not none else '' %}
+              <tr data-precio-fila data-origen="{{ precio.origen }}" data-modelo="{{ precio.modelo }}" data-original-entrada="{{ precio.entrada_usd_millon }}" data-original-salida="{{ precio.salida_usd_millon }}" data-global-entrada="{{ global_entrada }}" data-global-salida="{{ global_salida }}">
+                <th scope="row">
+                  <label class="solo-lector" for="precio-modelo-{{ loop.index }}">{{ t('admin.asistente.precio_modelo') }}</label>
+                  <input id="precio-modelo-{{ loop.index }}" data-campo="modelo" value="{{ precio.modelo }}" maxlength="120" autocomplete="off" spellcheck="false"{% if precio.origen != 'propio' %} readonly{% endif %}>
+                </th>
+                <td>
+                  <label class="solo-lector" for="precio-entrada-{{ loop.index }}">{{ t('admin.asistente.precio_entrada') }}</label>
+                  <input id="precio-entrada-{{ loop.index }}" data-campo="entrada" type="number" min="0" max="{{ max_precio_usd_millon }}" step="0.000001" inputmode="decimal" value="{{ precio.entrada_usd_millon if precio.entrada_usd_millon|float != 0 else '' }}">
+                </td>
+                <td>
+                  <label class="solo-lector" for="precio-salida-{{ loop.index }}">{{ t('admin.asistente.precio_salida') }}</label>
+                  <input id="precio-salida-{{ loop.index }}" data-campo="salida" type="number" min="0" max="{{ max_precio_usd_millon }}" step="0.000001" inputmode="decimal" value="{{ precio.salida_usd_millon if precio.salida_usd_millon|float != 0 else '' }}">
+                </td>
+                <td data-etiqueta="{{ t('admin.asistente.precio_origen') }}"><span class="chip {{ 'estado-activo' if precio.origen == 'propio' else '' }}" data-origen-chip>{{ t('admin.asistente.origen_propio') if precio.origen == 'propio' else t('admin.asistente.origen_heredado') }}</span></td>
+                <td data-etiqueta="{{ t('admin.asistente.precio_accion') }}"><button type="button" class="small" data-accion="restablecer-precio">{{ t('admin.asistente.precio_restablecer') }}</button></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="row">
+          <button type="button" class="button secundario" id="btn-anadir-precio">{{ t('admin.asistente.precio_anadir') }}</button>
+        </div>
+      </fieldset>
+
+      <p class="hint">{{ t('admin.asistente.limites_usuario_nota') }}</p>
+      <p class="hint">{{ t('admin.asistente.config_auditoria_nota') }}</p>
+      <p id="configuracion-costos-error" class="alert error" role="alert" hidden></p>
+      <p id="configuracion-costos-estado" class="hint" role="status" aria-live="polite"></p>
+      <button type="submit" id="configuracion-costos-guardar">{{ t('admin.asistente.guardar_config') }}</button>
+    </form>
+  </section>
+
+  <section class="card area-eventos" id="eventos" aria-labelledby="eventos-titulo">
+    <div class="card-head">
+      <h2 id="eventos-titulo">{{ t('admin.asistente.eventos_titulo') }}</h2>
+      <span class="chip">{{ t('admin.asistente.eventos_chip') }}</span>
+    </div>
+    {% if not eventos or not eventos.eventos %}
+    <p class="hint">{{ t('admin.asistente.eventos_vacio') }}</p>
+    {% else %}
+    <p class="hint">{{ t('admin.asistente.eventos_nota_utc') }}</p>
+    <div class="table-wrap tabla-wrap-cartas" role="region" aria-label="{{ t('admin.asistente.eventos_tabla_aria') }}" tabindex="0">
+      <table class="tabla-cartas uso-tabla">
+        <thead>
+          <tr>
+            <th scope="col">{{ t('admin.asistente.col_fecha') }}</th>
+            <th scope="col">{{ t('admin.asistente.col_usuario') }}</th>
+            <th scope="col">{{ t('admin.asistente.col_modelo') }}</th>
+            <th scope="col">{{ t('admin.asistente.col_tokens') }}</th>
+            <th scope="col">{{ t('admin.asistente.col_costo') }}</th>
+            <th scope="col">{{ t('admin.asistente.col_estado') }}</th>
+            <th scope="col">{{ t('admin.asistente.col_origen') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for evento in eventos.eventos %}
+          <tr>
+            <td data-etiqueta="{{ t('admin.asistente.col_fecha') }}">{{ evento.fecha_utc }} {{ evento.hora_utc }} UTC</td>
+            <td data-etiqueta="{{ t('admin.asistente.col_usuario') }}">{{ evento.username }}</td>
+            <td data-etiqueta="{{ t('admin.asistente.col_modelo') }}">{{ evento.modelo or t('comun.sin_dato') }}</td>
+            <td data-etiqueta="{{ t('admin.asistente.col_tokens') }}">{{ formatear_entero(evento.tokens_total, idioma) }}</td>
+            <td data-etiqueta="{{ t('admin.asistente.col_costo') }}">{{ evento.costo_usd }} USD</td>
+            {% set claves_estado_evento = {'ok': 'admin.asistente.evento_estado_ok', 'rechazada': 'admin.asistente.evento_estado_rechazada', 'demorada': 'admin.asistente.evento_estado_demorada', 'error': 'admin.asistente.evento_estado_error'} %}
+            <td data-etiqueta="{{ t('admin.asistente.col_estado') }}"><span class="chip {{ 'estado-activo' if evento.estado == 'ok' else ('estado-inactivo' if evento.estado == 'error' else 'pendiente') }}">{{ t(claves_estado_evento.get(evento.estado, 'admin.asistente.evento_estado_error')) }}</span></td>
+            <td data-etiqueta="{{ t('admin.asistente.col_origen') }}"><span class="chip">{{ t('admin.asistente.origen_propio') if evento.clave_origen == 'propia' else t('admin.asistente.origen_plataforma') }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if url_e_ant or url_e_sig %}
+    <nav class="paginador" aria-label="{{ t('admin.asistente.paginacion_eventos_aria') }}">
+      {% if url_e_ant %}<a class="button secundario" href="{{ url_e_ant }}">{{ t('admin.asistente.anterior') }}</a>{% endif %}
+      <span class="hint">{{ t('admin.asistente.pagina_info', pagina=eventos.pagina, paginas=((eventos.total + eventos.por_pagina - 1) // eventos.por_pagina) if eventos.por_pagina else 1) }}</span>
+      {% if url_e_sig %}<a class="button secundario" href="{{ url_e_sig }}">{{ t('admin.asistente.siguiente') }}</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% endif %}
+  </section>
+
+  <dialog id="dialogo-eliminar-clave" class="dialogo-uso" aria-modal="true" aria-labelledby="dialogo-eliminar-clave-titulo">
+    <div class="dialogo-uso-cabecera">
+      <h2 id="dialogo-eliminar-clave-titulo">{{ t('admin.asistente.eliminar_titulo', conjunto=nombre_conjunto) }}</h2>
+      <button type="button" class="cerrar-tarjeta" data-cerrar-eliminar-clave aria-label="{{ t('comun.cerrar') }}">✕</button>
+    </div>
+    <p>{{ t('admin.asistente.eliminar_texto', conjunto=nombre_conjunto) }}</p>
+    <p id="eliminar-clave-error" class="alert error" role="alert" hidden></p>
+    <div class="row">
+      <button type="button" class="button secundario" id="dialogo-eliminar-clave-cancelar" autofocus>{{ t('comun.cancelar') }}</button>
+      <button type="button" class="button peligro" id="btn-confirmar-eliminar-clave">{{ t('admin.asistente.eliminar_confirmar') }}</button>
+    </div>
+  </dialog>
+
+  {% elif es_ilegible %}
+  <section class="card clave-card" id="clave-api" aria-labelledby="clave-api-titulo">
+    <div class="card-head">
+      <h2 id="clave-api-titulo">{{ t('admin.asistente.clave_titulo') }}</h2>
+      <span class="chip estado-inactivo">{{ t('admin.asistente.chip_ilegible') }}</span>
+    </div>
+    <p class="hint">{{ t('admin.asistente.ilegible_texto') }}</p>
+    <form class="form form-clave" id="form-clave-reemplazar" data-accion="guardar-clave">
+      <label for="form-clave-reemplazar-input">{{ t('admin.asistente.nueva_clave_label') }}
+        <input id="form-clave-reemplazar-input" name="api_key" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="{{ max_api_key }}" placeholder="{{ t('admin.asistente.clave_placeholder') }}" aria-describedby="form-clave-reemplazar-ayuda"{% if not cifrado_ok %} disabled{% endif %}>
+      </label>
+      <p id="form-clave-reemplazar-ayuda" class="hint">{{ t('admin.asistente.clave_ayuda') }}</p>
+      <div class="row">
+        <button type="submit"{% if not cifrado_ok %} disabled{% endif %}>{{ t('admin.asistente.guardar_nueva_clave') }}</button>
+        <button type="button" class="button peligro" data-accion="abrir-eliminar-clave">{{ t('admin.asistente.eliminar_clave') }}</button>
+      </div>
+      <p class="alert error" role="alert" data-error-clave hidden></p>
+    </form>
+    <p class="seguro-nota hint">{{ t('admin.asistente.seguridad_nota') }}</p>
+  </section>
+  <dialog id="dialogo-eliminar-clave" class="dialogo-uso" aria-modal="true" aria-labelledby="dialogo-eliminar-clave-titulo">
+    <div class="dialogo-uso-cabecera">
+      <h2 id="dialogo-eliminar-clave-titulo">{{ t('admin.asistente.eliminar_titulo', conjunto=nombre_conjunto) }}</h2>
+      <button type="button" class="cerrar-tarjeta" data-cerrar-eliminar-clave aria-label="{{ t('comun.cerrar') }}">✕</button>
+    </div>
+    <p>{{ t('admin.asistente.eliminar_texto', conjunto=nombre_conjunto) }}</p>
+    <p id="eliminar-clave-error" class="alert error" role="alert" hidden></p>
+    <div class="row">
+      <button type="button" class="button secundario" id="dialogo-eliminar-clave-cancelar" autofocus>{{ t('comun.cancelar') }}</button>
+      <button type="button" class="button peligro" id="btn-confirmar-eliminar-clave">{{ t('admin.asistente.eliminar_confirmar') }}</button>
+    </div>
+  </dialog>
+
+  {% else %}
+  <section class="card onboarding" id="asistente-onboarding" aria-labelledby="onboarding-titulo">
+    <div class="card-head">
+      <h2 id="onboarding-titulo">{{ t('admin.asistente.heredada_titulo', conjunto=nombre_conjunto) }}</h2>
+      <span class="chip">{{ t('admin.asistente.chip_heredada') }}</span>
+    </div>
+    <p>{{ t('admin.asistente.heredada_texto', conjunto=nombre_conjunto) }}</p>
+    <p class="alert alerta" role="status">{{ t('admin.asistente.global_ayuda') }}</p>
+    <p class="hint">{{ t('admin.asistente.heredada_no_datos') }}</p>
+    <form class="form form-clave" id="form-clave-onboarding" data-accion="guardar-clave">
+      <label for="form-clave-onboarding-input">{{ t('admin.asistente.clave_label') }}
+        <input id="form-clave-onboarding-input" name="api_key" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="{{ max_api_key }}" placeholder="{{ t('admin.asistente.clave_placeholder') }}" aria-describedby="form-clave-onboarding-ayuda"{% if not cifrado_ok %} disabled{% endif %}>
+      </label>
+      <p id="form-clave-onboarding-ayuda" class="hint">{{ t('admin.asistente.clave_ayuda') }}</p>
+      <button type="submit"{% if not cifrado_ok %} disabled{% endif %}>{{ t('admin.asistente.guardar_clave') }}</button>
+      <p class="alert error" role="alert" data-error-clave hidden></p>
+    </form>
+    <p class="seguro-nota hint">{{ t('admin.asistente.seguridad_nota') }}</p>
+  </section>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ estatico('/static/js/admin_asistente.js') }}" defer></script>
+{% endblock %}

@@ -821,6 +821,83 @@ def _agregar_presupuesto_asistente() -> None:
         )
 
 
+def _agregar_asistente_conjunto() -> None:
+    """Agrega columnas de ámbito por conjunto al asistente (#282).
+
+    `create_all` ya crea `asistente_config_conjunto` y
+    `asistente_precio_conjunto` cuando faltan. Esta migración solo completa
+    las tablas existentes: `asistente_uso_evento.clave_origen` (los eventos
+    previos quedan como `plataforma`) y `asistente_auditoria.conjunto_id`.
+    Idempotente en SQLite y PostgreSQL.
+    """
+    insp = inspect(engine)
+    tablas = set(insp.get_table_names())
+    pendientes: list[tuple[str, str, str]] = []
+    if "asistente_uso_evento" in tablas:
+        existentes = {
+            c["name"] for c in insp.get_columns("asistente_uso_evento")
+        }
+        if "clave_origen" not in existentes:
+            pendientes.append(
+                (
+                    "asistente_uso_evento",
+                    "clave_origen",
+                    "VARCHAR(20) DEFAULT 'plataforma' NOT NULL",
+                )
+            )
+    if "asistente_auditoria" in tablas:
+        existentes = {c["name"] for c in insp.get_columns("asistente_auditoria")}
+        if "conjunto_id" not in existentes:
+            pendientes.append(("asistente_auditoria", "conjunto_id", "INTEGER"))
+    if pendientes:
+        agregar = (
+            "ADD COLUMN IF NOT EXISTS "
+            if engine.dialect.name == "postgresql"
+            else "ADD COLUMN "
+        )
+        try:
+            with engine.begin() as conn:
+                for tabla, nombre, definicion in pendientes:
+                    conn.exec_driver_sql(
+                        f"ALTER TABLE {tabla} {agregar}{nombre} {definicion}"
+                    )
+        except SQLAlchemyError as error:
+            faltan = []
+            for tabla, nombre, _definicion in pendientes:
+                actuales = {
+                    c["name"] for c in inspect(engine).get_columns(tabla)
+                }
+                if nombre not in actuales:
+                    faltan.append(f"{tabla}.{nombre}")
+            if faltan:
+                _vie_log.exception(
+                    "asistente_conjunto_migracion_fallo faltan=%s original=%s",
+                    ",".join(faltan),
+                    error,
+                )
+                raise RuntimeError(
+                    "No se pudieron agregar las columnas por conjunto del asistente: "
+                    + ", ".join(faltan)
+                ) from error
+            _vie_log.warning(
+                "asistente_conjunto_columnas_ya_existentes error=%s", error
+            )
+    if "asistente_auditoria" in tablas:
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    "CREATE INDEX IF NOT EXISTS "
+                    "ix_asistente_auditoria_conjunto_id "
+                    "ON asistente_auditoria (conjunto_id)"
+                )
+        except SQLAlchemyError as error:
+            if not _error_columna_existente(error, "conjunto_id"):
+                _vie_log.warning(
+                    "asistente_auditoria_indice_conjunto_no_creado error=%s",
+                    error,
+                )
+
+
 def _sembrar_conjunto_legado() -> int | None:
     """Conjunto por defecto para los datos viejos: el de menor id, sembrado si no hay.
 
@@ -1691,6 +1768,7 @@ def _ensure_schema():
     # SQLite y PostgreSQL si faltan; no alteran tablas existentes ni datos.
     _agregar_api_key_asistente()  # #253: clave del proveedor cifrada
     _agregar_presupuesto_asistente()  # #265: presupuesto, límites y exportación
+    _agregar_asistente_conjunto()  # #282: configuración y eventos por conjunto
     _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
     _agregar_pais_conjunto()  # #226: columna y default CO antes de leer Conjunto
     _agregar_zona_horaria_conjunto()  # #258: override IANA opcional (NULL = país)
