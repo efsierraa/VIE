@@ -146,6 +146,15 @@ def test_catalogo_zonas_herencia_y_fallbacks():
         paises.validar_zona_horaria("US", "No/Existe")
     with pytest.raises(paises.ZonaHorariaInvalida):
         paises.validar_zona_horaria("CO", "Europe/Madrid")
+    with pytest.raises(paises.ZonaHorariaInvalida):
+        paises.validar_zona_horaria(None, "America/Bogota")
+    with pytest.raises(paises.ZonaHorariaInvalida):
+        paises.validar_zona_horaria("ZZ", "America/Bogota")
+    assert paises.zona_horaria_efectiva(_ConjuntoFalso("BR")).key == "America/Sao_Paulo"
+    assert paises.zona_horaria_efectiva(_ConjuntoFalso("BR", "America/Manaus")).key == "America/Manaus"
+    assert paises.validar_zona_horaria("BR", " America/Manaus ") == "America/Manaus"
+    with pytest.raises(paises.ZonaHorariaInvalida):
+        paises.validar_zona_horaria("BR", "America/Bogota")
 
     opciones = paises.opciones_zona_horaria("MX")
     assert {"valor": "America/Mexico_City", "etiqueta": "Ciudad de México (America/Mexico_City)"} in opciones

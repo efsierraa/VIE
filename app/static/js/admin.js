@@ -300,10 +300,10 @@ function actualizarZonaEfectiva() {
   const select = document.getElementById("config-zona-horaria");
   const salida = document.getElementById("config-zona-efectiva");
   if (!select || !salida) return;
-  const zonaPais = select.dataset.zonaPais || salida.dataset.zonaPais || "";
+  const zonaPais = select.dataset.zonaPais || "";
   const personalizada = Boolean(select.value);
   const zona = personalizada ? select.value : zonaPais;
-  salida.textContent = window.t(
+  salida.textContent = window.tSeguro(
     personalizada ? "admin.config_zona_efectiva_personalizada" : "admin.config_zona_efectiva_pais",
     {zona}
   );

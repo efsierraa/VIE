@@ -1862,7 +1862,7 @@
   "error.api.paquetes_csv_columna_repetida": "La columna «{columna}» está repetida en el encabezado",
   "error.api.paquetes_csv_faltan_columnas": "Faltan columnas obligatorias en el encabezado: {columnas}",
   "error.api.paquetes_csv_fila_columnas": "La fila tiene más columnas que el encabezado ({recibidas}; se esperaban {esperadas})",
-  "error.api.paquetes_csv_fecha_invalida": "Fecha y hora inválida: «{valor}»; usa AAAA-MM-DD HH:MM en hora de Bogotá",
+  "error.api.paquetes_csv_fecha_invalida": "Fecha y hora inválida: «{valor}»; usa AAAA-MM-DD HH:MM en la hora local del conjunto",
   "error.api.paquetes_csv_fecha_futura": "La fecha y hora de recepción no puede estar en el futuro",
   "error.api.paquetes_csv_destinatario_invalido": "Destinatario inválido: «{valor}»; usa residente o tercero",
   "error.api.paquetes_csv_estado_no_importable": "Estado no importable: «{valor}». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o devuelto debe completarse en portería con el flujo normal.",

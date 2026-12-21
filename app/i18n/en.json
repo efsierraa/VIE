@@ -1862,7 +1862,7 @@
   "error.api.paquetes_csv_columna_repetida": "Column “{columna}” is repeated in the header",
   "error.api.paquetes_csv_faltan_columnas": "Required columns are missing from the header: {columnas}",
   "error.api.paquetes_csv_fila_columnas": "The row has more columns than the header ({recibidas}; expected {esperadas})",
-  "error.api.paquetes_csv_fecha_invalida": "Invalid date and time: “{valor}”; use YYYY-MM-DD HH:MM in Bogotá time",
+  "error.api.paquetes_csv_fecha_invalida": "Invalid date and time: “{valor}”; use YYYY-MM-DD HH:MM in the building's local time",
   "error.api.paquetes_csv_fecha_futura": "The reception date and time cannot be in the future",
   "error.api.paquetes_csv_destinatario_invalido": "Invalid recipient: “{valor}”; use residente or tercero",
   "error.api.paquetes_csv_estado_no_importable": "Non-importable status: “{valor}”. The CSV only imports receptions (empty status or en_porteria); a package already delivered or returned must be completed at the gate through the normal flow.",

@@ -1030,5 +1030,6 @@ def test_zona_horaria_del_perfil_gobierna_la_fecha(monkeypatch):
 
     class ConjuntoUTC:
         pais = "XX"
+        zona_horaria = None
 
     assert web.fmt_dt({"conjunto": ConjuntoUTC()}, momento) == "11/01 03:00"

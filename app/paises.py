@@ -890,7 +890,7 @@ def _conjunto_objetivo(obj):
     """Acepta un `Conjunto`, un usuario con `conjunto` o None."""
     if obj is None or isinstance(obj, (str, PerfilPais)):
         return None
-    if hasattr(obj, "pais") or hasattr(obj, "zona_horaria"):
+    if hasattr(obj, "pais") and hasattr(obj, "zona_horaria"):
         return obj
     return getattr(obj, "conjunto", None)
 
@@ -948,8 +948,15 @@ def validar_zona_horaria(codigo_pais, valor: str | None) -> str | None:
         if isinstance(codigo_pais, PerfilPais)
         else codigo_pais
     )
-    perfil = perfil_seguro(codigo if isinstance(codigo, str) else None)
-    zonas = ZONAS_POR_PAIS.get(perfil.codigo, ())
+    if not isinstance(codigo, str) or codigo not in PAISES_HABILITADOS:
+        raise ZonaHorariaInvalida(
+            _texto_i18n(
+                "error.zona_horaria.invalida",
+                f"Zona horaria no válida para este país: {texto}",
+                zona=texto,
+            )
+        )
+    zonas = ZONAS_POR_PAIS.get(codigo, ())
     if texto not in zonas:
         raise ZonaHorariaInvalida(
             _texto_i18n(
