@@ -4421,25 +4421,25 @@ def actualizar_asistente(
                 estado=_estado_asistente_seguro(db),
             )
     try:
-        asistente_soporte.guardar_config(
-            db,
-            habilitado=(
-                data.habilitado
-                if "habilitado" in campos
-                else asistente_soporte.SIN_CAMBIOS
-            ),
-            limite_diario=(
-                data.limite_diario
-                if "limite_diario" in campos
-                else asistente_soporte.SIN_CAMBIOS
-            ),
-            api_key=(
-                data.api_key
-                if "api_key" in campos
-                else asistente_soporte.SIN_CAMBIOS
-            ),
-            por=admin.username,
-        )
+        if campos & {"habilitado", "limite_diario"}:
+            asistente_soporte.guardar_config(
+                db,
+                habilitado=(
+                    data.habilitado
+                    if "habilitado" in campos
+                    else asistente_soporte.SIN_CAMBIOS
+                ),
+                limite_diario=(
+                    data.limite_diario
+                    if "limite_diario" in campos
+                    else asistente_soporte.SIN_CAMBIOS
+                ),
+                por=admin.username,
+            )
+        if "api_key" in campos:
+            asistente_soporte.guardar_api_key(
+                db, data.api_key, por=admin.username
+            )
     except asistente_soporte.AsistenteInvalido:
         if requiere_cifrado and not integraciones.cifrado_configurado():
             mensaje = i18n.tr(request, "asistente.config_falta_clave_cifrado")

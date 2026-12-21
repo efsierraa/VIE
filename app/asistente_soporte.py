@@ -1270,7 +1270,6 @@ def guardar_config(
     *,
     habilitado=SIN_CAMBIOS,
     limite_diario=SIN_CAMBIOS,
-    api_key=SIN_CAMBIOS,
     por: str,
 ) -> AsistenteConfig:
     """Actualiza la configuración global y registra el cambio en el log.
@@ -1287,19 +1286,6 @@ def guardar_config(
     nuevo_limite = SIN_CAMBIOS
     if limite_diario is not SIN_CAMBIOS:
         nuevo_limite = normalizar_limite(limite_diario, idioma=idioma_actual)
-    nueva_api_key = SIN_CAMBIOS
-    if api_key is None:
-        nueva_api_key = None
-    elif api_key is not SIN_CAMBIOS:
-        clave = normalizar_api_key(api_key, idioma=idioma_actual)
-        if clave:
-            if not integraciones.cifrado_configurado():
-                raise AsistenteInvalido(
-                    i18n.traducir(
-                        idioma_actual, "asistente.config_falta_clave_cifrado"
-                    )
-                )
-            nueva_api_key = clave
     reg = obtener_config(db, crear=True)
     if reg is None:
         raise AsistenteInvalido(
@@ -1316,25 +1302,8 @@ def guardar_config(
         if anterior != nuevo_limite:
             cambios.append(f"límite diario: {anterior} → {nuevo_limite}")
             reg.limite_diario = nuevo_limite
-    cambios_texto = "; ".join(cambios)
-    autor = (por or "").strip()[:50] or None
-    cambio_api_key = False
-    if nueva_api_key is not SIN_CAMBIOS:
-        if nueva_api_key is None:
-            reg.api_key_cifrada = None
-        else:
-            try:
-                cifrada = integraciones.cifrar({"api_key": nueva_api_key})
-            except integraciones.IntegracionInvalida as exc:
-                raise AsistenteInvalido(
-                    i18n.traducir(
-                        idioma_actual, "asistente.config_falta_clave_cifrado"
-                    )
-                ) from exc
-            reg.api_key_cifrada = cifrada
-        cambio_api_key = True
-    if cambios or cambio_api_key:
-        reg.actualizado_por = autor
+    if cambios:
+        reg.actualizado_por = (por or "").strip()[:50] or None
         reg.actualizado_at = utcnow()
         try:
             db.commit()
@@ -1344,10 +1313,58 @@ def guardar_config(
             raise
         log.info(
             "asistente_config_actualizada por=%s cambios=%s",
-            autor or "?",
-            cambios_texto,
+            reg.actualizado_por or "?",
+            "; ".join(cambios),
         )
     return reg
+
+
+def guardar_api_key(
+    db: Session,
+    api_key,
+    *,
+    por: str,
+    idioma: str | None = None,
+) -> bool:
+    """Guarda, reemplaza o elimina la clave API cifrada.
+
+    Devuelve False si la cadena llega vacía (conservar). No registra la clave
+    en logs; el endpoint registra el nombre del campo modificado.
+    """
+    idioma_actual = _idioma(idioma)
+    if api_key is None:
+        clave = None
+    else:
+        clave = normalizar_api_key(api_key, idioma=idioma_actual)
+        if not clave:
+            return False
+        if not integraciones.cifrado_configurado():
+            raise AsistenteInvalido(
+                i18n.traducir(idioma_actual, "asistente.config_falta_clave_cifrado")
+            )
+    reg = obtener_config(db, crear=True)
+    if reg is None:
+        raise AsistenteInvalido(
+            i18n.traducir(idioma_actual, "asistente.config_no_disponible")
+        )
+    if clave is None:
+        reg.api_key_cifrada = None
+    else:
+        try:
+            reg.api_key_cifrada = integraciones.cifrar({"api_key": clave})
+        except integraciones.IntegracionInvalida as exc:
+            raise AsistenteInvalido(
+                i18n.traducir(idioma_actual, "asistente.config_falta_clave_cifrado")
+            ) from exc
+    reg.actualizado_por = (por or "").strip()[:50] or None
+    reg.actualizado_at = utcnow()
+    try:
+        db.commit()
+        db.refresh(reg)
+    except IntegrityError:
+        db.rollback()
+        raise
+    return True
 
 
 def _fila_uso(db: Session, fecha: str) -> AsistenteUsoDiario | None:
