@@ -1,3 +1,5 @@
+[Español](pii.md) · [English](pii-en.md) · [Português](pii-pt.md) · [Français](pii-fr.md)
+
 # PII protection policy (#263)
 
 This policy describes how VIE handles the personal data it stores: which fields are
@@ -40,13 +42,15 @@ registration where applicable.
   is logged once; existing installations keep working, but the policy recommends the
   dedicated key.
 - **Previous key.** `VIE_PII_KEY_PREVIA` decrypts tokens from the previous key
-  during rotation. If the previous key was derived from `VIE_SECRET`, put the
-  `VIE_SECRET` value in `VIE_PII_KEY_PREVIA` while rotating.
+  during rotation and makes HMAC comparisons accept both the current and previous
+  hash while migration recalculates them. If the previous key was derived from
+  `VIE_SECRET`, put the `VIE_SECRET` value in `VIE_PII_KEY_PREVIA` while rotating. Do
+  not serve new requests until migration completes; then remove the previous key.
 - **Wrong or missing key.** A token that opens with neither the current nor the
   previous key raises `PiiDescifradoError`; migration aborts startup with an explicit
-  message and never returns a wrong value silently. With neither `VIE_PII_KEY` nor
-  `VIE_SECRET` in development, the local development secret is used with a warning;
-  production startup already requires `VIE_SECRET`.
+  message and never returns a wrong value silently. If both `VIE_PII_KEY` and
+  `VIE_SECRET` are missing, the app fails explicitly; the local development secret
+  is accepted only with `VIE_DEV=1`.
 - **Blind HMAC.** Fields matched by equality or duplicate detection have a companion
   `*_hash` column with HMAC-SHA-256 using a separately derived key
   (`vie-pii-hmac-v1`) and a per-field normalized value: username and email in
@@ -113,7 +117,14 @@ non-reversible hash, **Exception** documented below.
 | `feedback_attachments` | `filename` | P | Encrypted text | Encrypted | Random `storage_key` outside the database |
 | `feedback` | `user_agent` | P | Plain text | Exception | Technical support metadata; see exceptions |
 | `asistente_config` | `api_key_cifrada` | C | Fernet with `VIE_CREDENTIALS_KEY` | Existing encryption | Never exposed |
+| `asistente_config` | `actualizado_por` | P | Encrypted text | Encrypted | Shown decrypted in the panel |
+| `asistente_config` | `export_token_hash` | C | `hmac:v1:` + HMAC or legacy SHA-256 | New HMAC / legacy verified | Random token; hash only |
+| `asistente_precio` | `actualizado_por` | P | Encrypted text | Encrypted | Shown decrypted in the panel |
+| `asistente_usuario_politica` | `username`, `actualizado_por` | P | Encrypted text | Encrypted + HMAC (`username`) | Unique on `username_hash`; equality search |
+| `asistente_uso_evento` | `username` | P | Encrypted text | Encrypted + HMAC | Aggregated by `username_hash`; never stores question or answer |
+| `asistente_auditoria` | `actor`, `entidad`, `detalle` | P | Encrypted text | Encrypted + HMAC (`actor`) | Platform audit; `detalle` may contain username |
 | `integration_settings` | `smtp_cifrado`, `twilio_cifrado` | C | Fernet with `VIE_CREDENTIALS_KEY` | Existing encryption | Never exposed |
+| `integration_settings` | `actualizado_por` | P | Encrypted text | Encrypted | Shown decrypted in the panel |
 | `asistente_uso_diario` | `fecha`, `solicitudes` | — | No identity | Exclusion | Global daily count only |
 
 ### Exports, notifications, and logs
@@ -217,6 +228,8 @@ registration where applicable.
 | `edit_logs.entity_uuid` in plain text when it is a username | It is the reference linking the edit to its entity and the UI shows it as a label; encrypting it would break history queries and label resolution | A database read access sees the username in the edit history | Only community administration/superadmin sees it; `cambios` is encrypted; password and the rest of the profile are encrypted; revisit with a reference hash in a future iteration |
 | `feedback.user_agent` in plain text | Used to reproduce support issues; it is technical data | May identify a device or browser | Only community administration/superadmin sees it; the report requires consent and free-text fields are encrypted; retention is pending definition by the controller |
 | `invitations.token_hash` legacy SHA-256 on older links | The original token is not stored; the HMAC cannot be recalculated without it | An active link keeps the legacy hash until regenerated | Random 32-byte token, 72 h expiry, single use, regeneration invalidates the previous one; new tokens use `hmac:v1:` |
+| `asistente_config.export_token_hash` legacy SHA-256 | Export tokens created before #263 store SHA-256; both formats are verified until regenerated | An active token keeps the legacy hash | Random 32-byte token, shown once, revoked or regenerated from the panel; new tokens use `hmac:v1:` |
+| `packages.clave_contingencia` with older `marca:`/`auto:` marks | The contingency CSV must recognize rows imported before #263 without reconstructing their HMAC from the stored SHA-256 | An old package keeps the legacy marker and old duplicates are recognized through the legacy candidate | Import checks both the new HMAC and the legacy marker; new rows use HMAC and the unique index per community remains active |
 | `users.totp_backup_hashes` unkeyed SHA-256 | The issue keeps the current backup-code algorithm and does not make them reversible | Plain hash of single-use codes | Random single-use codes, 2FA login rate limit, removed on use or regeneration |
 | `document_evidence_photos.image` Fernet derived from `VIE_SECRET` | Format predating #263; changing it without a compatibility layer would break existing photos | Key depends on `VIE_SECRET`, not `VIE_PII_KEY` | Keep `VIE_SECRET` stable; photo remains encrypted, 12-month retention, guard/admin access only; a future migration can add a prefix and rotation |
 | Partial search and ordering in memory | Encryption prevents `ILIKE` and `ORDER BY` on text | CPU/memory cost on large communities | Query is scoped to the community and non-encrypted filters; result limits and pagination are preserved; evaluate a prefix index if volume grows |

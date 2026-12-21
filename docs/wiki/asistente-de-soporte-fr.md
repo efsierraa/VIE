@@ -1,0 +1,51 @@
+**Langue / Language:** [Español](asistente-de-soporte) | [English](asistente-de-soporte-en) | [Português](asistente-de-soporte-pt) | Français
+
+# Assistant d’assistance
+
+Le bouton flottant de l’application inclut **Assistant**, disponible sur les écrans qui affichent le menu flottant (il n’apparaît pas dans `/soporte` ni dans `/admin/soporte`). Il ouvre un dialogue pour répondre aux questions d’utilisation sans quitter l’application.
+
+## Comment l’utiliser
+
+1. Touchez le bouton flottant et choisissez **Assistant**.
+2. Écrivez la question dans le champ du pied. Les icônes de microphone, de photo et d’envoi sont dans le même compositeur. Au clavier, `Enter` envoie et `Shift+Enter` insère un saut de ligne.
+3. Pendant que l’assistant répond, **Réflexion…** s’affiche avec des points animés. La réponse est formatée en paragraphes, gras, listes, code et liens vers la wiki; le HTML qui arrive dans la réponse est affiché comme texte.
+4. La réponse inclut des liens vers les pages de la wiki de VIE qui l’appuient. Si la wiki ne couvre pas la question, l’assistant le dit et offre le lien vers `/soporte`.
+5. Sur ordinateur, la poignée du coin inférieur droit change la taille du dialogue avec le pointeur ou le clavier (flèches de 16 px, `Shift` + flèche de 48 px et `Home` pour réinitialiser); la taille est mémorisée dans le navigateur. Sur mobile, le dialogue occupe tout l’écran et le compositeur reste fixe au pied.
+6. Fermez le dialogue avec **✕**, **Fermer** ou `Escape`.
+
+Le lien vers **Assistance** reste visible dans le dialogue. L’assistant oriente seulement sur l’utilisation de l’application; pour signaler une erreur ou demander un changement, on utilise le formulaire de `/soporte`. Si le système a activé la réduction des mouvements, les animations ne se jouent pas.
+
+## Voix et photos
+
+- **Dicter la question :** l’icône de microphone du compositeur utilise la reconnaissance vocale du navigateur (Web Speech API) lorsqu’elle est disponible et s’allume pendant l’écoute. Le texte dicté est inséré dans le champ, peut être modifié avant l’envoi et aucun audio n’est enregistré ni envoyé; le microphone exige HTTPS ou `localhost`. Si le navigateur ne le prend pas en charge, le bouton reste désactivé avec un avis visible; si la permission est refusée, le dialogue l’indique et permet d’écrire normalement.
+- **Photos :** l’icône de photo joint jusqu’à **3 photos JPEG, PNG ou WebP**, de **2 Mo chacune** et **6 Mo au total**, avec aperçu et bouton **Retirer**. Le texte avec les limites et les types apparaît lorsqu’on sélectionne des photos ou en cas d’erreur, pas de façon permanente. Le serveur vérifie le MIME et le contenu réel avec Pillow, réencode les images pour retirer les métadonnées et ne les enregistre pas. Le modèle reçoit les photos seulement si la plateforme a configuré un modèle avec vision (`VIE_AGENTE_VISION=1`); sinon, il affiche un avis, n’analyse pas les images et les conserve pour le brouillon d’Assistance.
+- **Transfert vers Assistance :** le lien **Continuer dans Assistance** du dialogue ouvre `/soporte` avec un brouillon dans `sessionStorage` qui inclut la question, la dernière réponse ou l’avis, les références citées, les photos jointes si elles tiennent et la langue. Rien n’est publié automatiquement : la personne vérifie le formulaire et coche le consentement; le brouillon est effacé au préchargement dans Assistance ou après un envoi réussi et expire au bout de 30 minutes. Si le quota de `sessionStorage` omet les photos, le formulaire l’avertit pour les joindre de nouveau.
+
+## Disponibilité et limite journalière
+
+- **Désactivé :** si la superadministration de la plateforme a éteint l’assistant, le dialogue montre un avis persistant et cache le champ de question.
+- **Sans quota :** la limite journalière est **globale pour toute la plateforme** et se réinitialise à minuit UTC. Lorsqu’elle est épuisée, le dialogue avertit que le quota du jour est atteint, conserve le texte écrit pour le copier et propose `/soporte`. La question n’est pas envoyée au modèle.
+- **Non configuré :** s’il n’y a pas de clé API enregistrée dans le panneau ni de `VIE_AGENTE_API_KEY` dans l’environnement, l’assistant répond indisponible et renvoie vers `/soporte`.
+- **Wiki indisponible :** si la wiki ne peut pas être lue et qu’il n’y a pas de copie en cache, l’application montre une erreur contrôlée avec lien vers `/soporte` au lieu d’inventer une réponse.
+
+L’état est vérifié à l’ouverture du dialogue, de sorte qu’un changement de configuration ou la réinitialisation du quota s’affiche en le rouvrant. Le compteur de requêtes est conservé dans la base de données et survit aux redémarrages et aux fermetures de session.
+
+## Confidentialité
+
+L’assistant ne consulte ni ne retourne de données privées sur les résidents, les visites, les colis, les pièces d’identité ni les comptes. Seuls la question écrite par la personne, les photos qu’elle joint lorsque le modèle a la vision et des extraits de pages publiques de la wiki de VIE sont envoyés au fournisseur du modèle. La dictée n’envoie ni ne stocke d’audio; les photos ne sont pas enregistrées sur le serveur et le brouillon d’Assistance vit seulement dans la session du navigateur jusqu’à l’envoi du formulaire avec consentement. L’assistant n’exécute aucune action dans l’application.
+
+## Source des réponses
+
+La seule source permise est la wiki GitHub de VIE (`https://github.com/efsierraa/VIE/wiki`). L’application lit directement les pages publiées de la wiki, sans index fixe : une page nouvelle ou modifiée est disponible dès que la synchronisation la publie dans la branche de la wiki (le cache de lecture dure au plus 60 secondes). Les pages sources vivent dans `docs/wiki/` et sont publiées par le workflow du dépôt; la règle est dans [`docs/wiki-publicacion.md`](https://github.com/efsierraa/VIE/blob/main/docs/wiki-publicacion.md).
+
+L’assistant utilise les pages en français (`*-fr.md`) lorsque la langue active de l’interface est le français, les pages en anglais (`*-en.md`) lorsqu’elle est l’anglais et les pages en espagnol lorsqu’elle est l’espagnol; si la langue active n’a pas de pages correspondantes, il recourt à celles disponibles comme solution de rechange. Le modèle reçoit l’instruction de répondre dans la langue active. Les références qu’il retourne sont validées sur le serveur contre les pages réelles de la wiki; toute page inexistante est écartée et, si la réponse ne reste appuyée par aucune page réelle, l’avis d’absence de couverture avec lien vers `/soporte` est affiché.
+
+## Configuration de la plateforme
+
+La superadministration de la plateforme contrôle l’assistant depuis `/plataforma → Assistant d’assistance` :
+
+- **Assistant activé :** interrupteur pour l’activer ou le désactiver dans toute la plateforme.
+- **Clé API OpenCode Go :** champ de mot de passe pour enregistrer ou remplacer la clé du fournisseur. Elle est enregistrée chiffrée avec `VIE_CREDENTIALS_KEY`, n’est jamais affichée et a priorité sur `VIE_AGENTE_API_KEY`. S’il y a déjà une clé enregistrée, laisser le champ vide conserve l’actuelle; **Supprimer la clé enregistrée** l’efface après confirmation. Si `VIE_CREDENTIALS_KEY` manque ou si la clé enregistrée ne peut pas être déchiffrée, le panneau avertit et demande de la saisir de nouveau ou de la supprimer; la solution de rechange de l’environnement continue de fonctionner.
+- **Limite journalière de requêtes :** entier entre 0 et 1 000 000. `0` ou vide signifie sans limite. Le panneau montre combien de requêtes ont été faites dans le jour UTC courant et les puces **Configurée**, **Configurée (environnement)** ou **Aucune clé API** selon le cas.
+
+Le changement est consigné dans le journal de l’application avec auteur et valeurs précédentes/nouvelles. Le guide technique, les variables d’environnement et la procédure d’évaluation sont dans [`docs/asistente-soporte.md`](https://github.com/efsierraa/VIE/blob/main/docs/asistente-soporte.md).

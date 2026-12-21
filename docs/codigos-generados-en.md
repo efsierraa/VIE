@@ -1,6 +1,6 @@
 # Generated codes: QR or barcode
 
-[Español](codigos-generados.md) | English | [Português](codigos-generados-pt.md)
+[Español](codigos-generados.md) | English | [Português](codigos-generados-pt.md) | [Français](codigos-generados-fr.md)
 
 Visit passes and package claim codes are generated in two possible formats: **QR** or
 **Code128 barcode**. Building administration chooses the format and it applies to every

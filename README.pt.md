@@ -1,6 +1,6 @@
 # VIE — Vigilância de Entradas e Saídas
 
-[Español](README.md) | [English](README.en.md) | Português
+[Español](README.md) | [English](README.en.md) | Português | [Français](README.fr.md)
 
 [![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
 [![Licença MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
@@ -61,28 +61,32 @@ No celular, as páginas são organizadas com uma barra de navegação inferior.
 O guia de uso e operação para vigilante, administração, morador e empresa de segurança
 está na [wiki do VIE](https://github.com/efsierraa/VIE/wiki). Suas páginas-fonte ficam
 em [`docs/wiki/`](docs/wiki/) e são publicadas ao integrar mudanças em `main`; cada página
-de usuário tem sua versão em inglês (`*-en.md`) e um link de idioma no topo.
+de usuário tem suas versões em inglês (`*-en.md`), português (`*-pt.md`) e francês (`*-fr.md`)
+com links de idioma no topo.
 A regra de o que é publicado na wiki e como é atualizado está em
-[docs/wiki-publicacion.md](docs/wiki-publicacion.md). A versão em inglês deste README
-está em [README.en.md](README.en.md). O desenvolvimento, a implantação, os backups, a
-segurança e as bitácoras técnicas continuam neste README e em [`docs/`](docs/).
+[docs/wiki-publicacion.md](docs/wiki-publicacion.md). As versões deste README estão em
+[README.en.md](README.en.md), [README.pt.md](README.pt.md) e [README.fr.md](README.fr.md).
+O desenvolvimento, a implantação, os backups, a segurança e as bitácoras técnicas continuam
+neste README e em [`docs/`](docs/).
 
 ## Idiomas
 
-A interface está disponível em espanhol neutro da América Latina (LATAM) e em inglês. O
-cabeçalho mostra um seletor com bandeiras (a da Colômbia para espanhol, não a da Espanha,
-e a do Reino Unido para inglês) e as siglas ES e EN que mudam o idioma sem sair da tela
-atual e funcionam sem JavaScript; a preferência fica salva no cookie
-`vie_idioma` por um ano e o espanhol continua como idioma padrão. O app declara o
-idioma ativo em `<html lang="...">`, traduz templates, mensagens de JavaScript, erros
-visíveis da API e rótulos de exportação, e lê os textos de `app/i18n/es.json` e
-`app/i18n/en.json`.
+A interface está disponível em espanhol neutro da América Latina (LATAM), inglês dos Estados
+Unidos, português do Brasil e francês do Canadá. O cabeçalho mostra um seletor com bandeiras
+(a da Colômbia para espanhol, não a da Espanha, a dos Estados Unidos para inglês, a do Brasil
+para português e a do Canadá para francês) e as siglas ES, EN, PT e FR que mudam o idioma
+sem sair da tela atual e funcionam sem JavaScript; a preferência fica salva no cookie
+`vie_idioma` por um ano e o espanhol continua como idioma padrão. O app declara o idioma
+ativo em `<html lang="...">` (`es`, `en-US`, `pt-BR` ou `fr-CA`), traduz templates,
+mensagens de JavaScript, erros visíveis da API e rótulos de exportação, e lê os textos de
+`app/i18n/es.json`, `app/i18n/en.json`, `app/i18n/pt.json` e `app/i18n/fr.json`.
 
-Toda mudança de interface atualiza os dois catálogos na mesma PR; `tests/test_idiomas.py`
-falha se uma chave faltar em um idioma. A documentação de usuário também é mantida em
-ambos os idiomas: `README.en.md`, as páginas `*-en.md` de `docs/wiki/` e os guias de usuário
-de `docs/` com sua contraparte em inglês e links de idioma. A arquitetura, o escopo e
-os passos para adicionar textos ou idiomas estão em [docs/idiomas.md](docs/idiomas.md).
+Toda mudança de interface atualiza os quatro catálogos na mesma PR; `tests/test_idiomas.py`
+falha se uma chave faltar em um idioma. A documentação de usuário também é mantida nos
+quatro idiomas: [README.md](README.md), [README.en.md](README.en.md), [README.fr.md](README.fr.md),
+as páginas `*-en.md`, `*-pt.md` e `*-fr.md` de `docs/wiki/` e os guias de usuário de `docs/`
+com suas contrapartes e links de idioma. A arquitetura, o escopo e os passos para adicionar
+textos ou idiomas estão em [docs/idiomas.md](docs/idiomas.md).
 
 ## Como funciona
 
@@ -427,6 +431,14 @@ e, ao se esgotar, o app responde 429 sem chamar o modelo. A arquitetura, as vari
 a fonte da wiki e como avaliar respostas estão em
 [docs/asistente-soporte.md](docs/asistente-soporte.md). A página de usuário está na
 wiki: [Assistente de suporte](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte).
+
+Desde #265 o assistente registra telemetria por solicitação (usuário, papel, conjunto, modelo,
+tokens, custo estimado, latência e estado; nunca o texto da pergunta), aplica orçamento mensal
+em tokens ou USD com preços por modelo e limites por usuário (allowance, delay, penalização e
+allowance dinâmica), e expõe à superadministração o resumo, a tabela de usuários e a exportação
+JSON/CSV com um token de somente leitura revogável. As fórmulas, endpoints e o exemplo de
+`curl` estão em
+[docs/asistente-soporte.md](docs/asistente-soporte.md#presupuesto-costos-y-límites-por-usuario-265).
 
 ### Convites e lembretes automáticos
 
@@ -1022,9 +1034,10 @@ O projeto segue estas regras:
   como guia de estilo.
 - **Merge**: só o mantenedor (`@efsierraa`) aprova ou faz merge de PRs.
 
-As regras completas —documentação, stacks de PRs, revisão com três workers e frontend—
-estão em [AGENTS.md](AGENTS.md). Problemas de segurança não vão para uma issue pública: use
-[SECURITY.md](SECURITY.md).
+As regras completas —documentação, stacks de PRs, modo assembleia com perfis funcionais e
+frontend— estão em [AGENTS.md](AGENTS.md); o protocolo, os modelos e o plano de avaliação
+da assembleia estão em [docs/modo-asamblea.md](docs/modo-asamblea.md) (espanhol e inglês).
+Problemas de segurança não vão para uma issue pública: use [SECURITY.md](SECURITY.md).
 
 ## Licença
 

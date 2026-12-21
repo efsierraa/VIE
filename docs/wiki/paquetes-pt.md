@@ -1,4 +1,4 @@
-**Idioma / Language:** [Español](paquetes) | [English](paquetes-en) | Português
+**Idioma / Language:** [Español](paquetes) | [English](paquetes-en) | Português | [Français](paquetes-fr)
 
 # Encomendas
 

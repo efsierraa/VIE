@@ -1054,8 +1054,126 @@ def test_ui_render_menu_dialogo_panel_y_csp(client, cliente_superadmin, monkeypa
     assert "asistente.js" not in anonimo.get("/login").text
     login(client, "residente1")
     residente = client.get("/residente").text
-    assert 'id="dialogo-asistente"' not in residente
-    assert "asistente.js" not in residente
+    assert 'id="dialogo-asistente"' in residente
+    assert "asistente.js" in residente
+    assert 'aria-controls="dialogo-asistente"' in residente
+
+
+def test_asistente_visible_para_residente_en_su_pagina(client, monkeypatch):
+    _mock_modelo(monkeypatch)
+    login(client, "residente1")
+
+    html = client.get("/residente").text
+    assert 'class="fab"' in html
+    assert 'id="menu-panel"' in html
+    assert 'class="menu-accion" aria-haspopup="dialog" aria-controls="dialogo-asistente">Asistente</button>' in html
+    assert 'id="dialogo-asistente"' in html
+    assert 'id="asistente-form"' in html
+    assert 'href="/acerca"' in html
+    assert 'src="/static/js/asistente_markdown.js?v=' in html
+    assert 'src="/static/js/asistente.js?v=' in html
+    assert 'src="/static/js/asistente_handoff.js?v=' in html
+
+    # El residente puede consultar estado y preguntar.
+    assert client.get("/api/asistente/estado").status_code == 200
+    r = client.post(
+        "/api/asistente/pregunta",
+        json={"pregunta": "¿Puede un niño entrar solo a la piscina?"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["respuesta"]["texto"] == "Respuesta de prueba."
+
+    # El residente conserva el asistente en las demás pantallas con menú flotante.
+    for ruta in ("/cuenta", "/acerca"):
+        html_ruta = client.get(ruta).text
+        assert 'class="fab"' in html_ruta
+        assert 'id="dialogo-asistente"' in html_ruta
+        assert 'aria-controls="dialogo-asistente"' in html_ruta
+        assert "asistente.js" in html_ruta
+
+    # /soporte sigue sin menú flotante ni diálogo.
+    soporte = client.get("/soporte").text
+    assert 'class="fab"' not in soporte
+    assert 'id="dialogo-asistente"' not in soporte
+    assert "asistente.js" not in soporte
+
+    # /admin/soporte no está permitido para residente y tampoco renderiza el asistente.
+    admin_soporte = client.get("/admin/soporte")
+    assert admin_soporte.status_code == 403
+    assert 'id="dialogo-asistente"' not in admin_soporte.text
+    assert 'class="fab"' not in admin_soporte.text
+
+
+def test_base_residente_sin_tabs_en_contexto_no_falla():
+    from starlette.requests import Request
+
+    from app import i18n
+    from app.database import SessionLocal
+    from app.models import User
+    from app.routers.web import templates
+
+    with SessionLocal() as db:
+        user = db.query(User).filter(User.username == "residente1").first()
+        assert user is not None
+        request = Request(
+            {
+                "type": "http",
+                "method": "GET",
+                "path": "/residente",
+                "headers": [],
+                "query_string": b"",
+                "server": ("testserver", 80),
+                "scheme": "http",
+                "root_path": "",
+            }
+        )
+        contexto = {
+            "request": request,
+            "user": user,
+            **i18n.contexto_plantilla(request),
+        }
+        html = templates.env.get_template("base.html").render(contexto)
+
+    assert 'class="fab"' in html
+    assert 'id="dialogo-asistente"' in html
+    assert 'aria-controls="dialogo-asistente"' in html
+
+
+def test_asistente_visible_por_rol_y_oculto_en_soporte(client, cliente_superadmin):
+    login(client, "guarda1")
+    guarda = client.get("/guarda").text
+    assert 'id="dialogo-asistente"' in guarda
+    assert 'aria-controls="dialogo-asistente"' in guarda
+    assert 'href="/guarda/paquetes"' in guarda
+    assert 'href="/acerca"' in guarda
+
+    login(client, "admin1")
+    admin = client.get("/admin").text
+    assert 'id="dialogo-asistente"' in admin
+    assert 'aria-controls="dialogo-asistente"' in admin
+    assert 'href="/admin/cuentas"' in admin
+    admin_soporte = client.get("/admin/soporte").text
+    assert 'class="fab"' not in admin_soporte
+    assert 'id="dialogo-asistente"' not in admin_soporte
+    assert "asistente.js" not in admin_soporte
+
+    plataforma = cliente_superadmin.get("/plataforma").text
+    assert 'id="dialogo-asistente"' in plataforma
+    assert 'href="/plataforma"' in plataforma
+    soporte = cliente_superadmin.get("/soporte").text
+    assert 'id="dialogo-asistente"' not in soporte
+
+    anonimo = TestClient(app)
+    for ruta in ("/login", "/acerca"):
+        html = anonimo.get(ruta).text
+        assert 'class="fab"' not in html
+        assert 'id="dialogo-asistente"' not in html
+        assert "asistente.js" not in html
+
+    login(anonimo, "residente1")
+    acerca = anonimo.get("/acerca").text
+    assert 'id="dialogo-asistente"' in acerca
+    assert 'aria-controls="dialogo-asistente"' in acerca
 
 
 def test_error_inesperado_libera_cupo(monkeypatch):
@@ -1320,6 +1438,61 @@ def test_recuperacion_prompt_y_fallback_en_portugues():
     ] == ["piscina-en"]
 
 
+def test_recuperacion_prompt_y_fallback_en_frances():
+    paginas = [
+        asistente.Pagina(
+            slug="piscina",
+            titulo="Piscina",
+            contenido="Un niño no puede entrar solo a la piscina; debe ir con un adulto.",
+            url="https://github.com/efsierraa/VIE/wiki/piscina",
+        ),
+        asistente.Pagina(
+            slug="piscina-fr",
+            titulo="Piscine",
+            contenido="Un enfant ne peut pas entrer seul à la piscine; il doit être accompagné d’un adulte.",
+            url="https://github.com/efsierraa/VIE/wiki/piscina-fr",
+        ),
+    ]
+    assert asistente.idioma_de_pagina(paginas[1]) == "fr"
+    francesas = asistente.paginas_para_idioma(paginas, "fr")
+    assert [pagina.slug for pagina in francesas] == ["piscina-fr"]
+
+    resultados = asistente.recuperar(
+        "Un enfant peut-il entrer seul à la piscine?", francesas
+    )
+    assert resultados and resultados[0][0].slug == "piscina-fr"
+    mensajes = asistente.construir_mensajes(
+        "Un enfant peut-il entrer seul à la piscine?", resultados, idioma="fr"
+    )
+    sistema = mensajes[0]["content"]
+    assert "Réponds en français" in sistema
+    assert "données privées" in sistema
+    assert "non fiable" in sistema
+    contenido = json.loads(mensajes[1]["content"])
+    assert contenido["idioma"] == "fr"
+    assert "piscina-fr" in {pagina["slug"] for pagina in contenido["paginas"]}
+
+    sin_refs = asistente.validar_respuesta_modelo(
+        {"texto": "Inventé", "slugs": ["no-existe"]}, {}, idioma="fr"
+    )
+    assert sin_refs["sin_cobertura"] is True
+    assert sin_refs["texto"] == asistente.texto_sin_cobertura("fr")
+    assert "/soporte" in sin_refs["texto"]
+
+    # Sin páginas en francés, cae explícitamente al español antes que a otro idioma.
+    assert [
+        pagina.slug for pagina in asistente.paginas_para_idioma([paginas[0]], "fr")
+    ] == ["piscina"]
+
+
+def test_normalizar_limite_en_frances_usa_espacio_como_separador():
+    with pytest.raises(asistente.AsistenteInvalido) as excinfo:
+        asistente.normalizar_limite("1.5", idioma="fr")
+    assert "1\u00a0000\u00a0000" in str(excinfo.value)
+    assert "1,000,000" not in str(excinfo.value)
+    assert asistente.normalizar_limite("10", idioma="fr") == 10
+
+
 def test_normalizar_limite_en_portugues_usa_punto_de_miles():
     with pytest.raises(asistente.AsistenteInvalido) as excinfo:
         asistente.normalizar_limite("1.5", idioma="pt")
@@ -1406,12 +1579,15 @@ def test_wiki_paquetes_pt_usa_pagina_propia(client):
     assert web_router._slug_wiki_paquetes("es") == "paquetes"
     assert web_router._slug_wiki_paquetes("en") == "paquetes-en"
     assert web_router._slug_wiki_paquetes("pt") == "paquetes-pt"
-    assert web_router._slug_wiki_paquetes("fr") == "paquetes"
+    assert web_router._slug_wiki_paquetes("fr") == "paquetes-fr"
     client.cookies.set("vie_idioma", "pt")
     try:
         login(client, "admin1")
         page = client.get("/admin/paquetes/csv").text
         assert f'{asistente.WIKI_URL_BASE}/paquetes-pt' in page
+        client.cookies.set("vie_idioma", "fr")
+        page_fr = client.get("/admin/paquetes/csv").text
+        assert f'{asistente.WIKI_URL_BASE}/paquetes-fr' in page_fr
     finally:
         client.cookies.clear()
 
@@ -1443,7 +1619,7 @@ def test_respuesta_referencia_y_errores_en_ingles(client, monkeypatch):
 
         r = client.post(
             "/api/asistente/pregunta",
-            json={"pregunta": "What is the capital of France?"},
+            json={"pregunta": "What is the capital of Mars?"},
         )
         assert r.status_code == 200, r.text
         assert r.json()["respuesta"]["sin_cobertura"] is True
@@ -2038,6 +2214,52 @@ console.log(JSON.stringify({guardado, leido, borrador, limpio, cuotaResultado, s
     assert datos["cuotaResultado"] == "sin_fotos"
     assert datos["sinFotos"]["fotos"] == []
     assert datos["sinFotos"]["fotos_omitidas"] is True
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")
+def test_handoff_frances_normaliza_codigo_y_usa_catalogo_fr():
+    catalogo = json.loads((ROOT / "app" / "i18n" / "fr.json").read_text(encoding="utf-8"))
+    script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+const window = {};
+const ctx = vm.createContext({window, console});
+vm.runInContext(fs.readFileSync(input.modulo, 'utf8'), ctx);
+const api = window.VieHandoff;
+const payload = api.construirPayload({
+  idioma: "fr-CA",
+  pregunta: "Comment livrer un colis?",
+  respuesta: "Réponse de test.",
+  referencias: [],
+  fotos: []
+});
+const t = (clave, params) => {
+  const texto = input.catalogo[clave] || clave;
+  return texto.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (m, n) =>
+    params && Object.prototype.hasOwnProperty.call(params, n) ? String(params[n]) : m);
+};
+const borrador = api.describir(payload, t);
+console.log(JSON.stringify({payload, borrador}));
+"""
+    r = subprocess.run(
+        ["node", "-e", script],
+        input=json.dumps(
+            {
+                "modulo": str(ROOT / "app" / "static" / "js" / "asistente_handoff.js"),
+                "catalogo": catalogo,
+            }
+        ),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        cwd=str(ROOT),
+    )
+    assert r.returncode == 0, r.stderr or r.stdout
+    datos = json.loads(r.stdout)
+    assert datos["payload"]["idioma"] == "fr"
+    assert datos["borrador"]["titulo"].startswith("Assistant : Comment livrer un colis?")
+    assert "Langue : Français (Canada)" in datos["borrador"]["descripcion"]
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node no está instalado")

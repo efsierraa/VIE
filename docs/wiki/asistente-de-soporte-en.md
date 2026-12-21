@@ -1,8 +1,8 @@
-**Idioma / Language:** [Español](asistente-de-soporte) | English | [Português](asistente-de-soporte-pt)
+**Idioma / Language:** [Español](asistente-de-soporte) | English | [Português](asistente-de-soporte-pt) | [Français](asistente-de-soporte-fr)
 
 # Support assistant
 
-The app's floating button includes **Assistant**, available on screens that show the floating menu (it does not appear on `/soporte` or `/admin/soporte`). It opens a dialog to answer usage questions without leaving the app.
+The app's floating button includes **Assistant**, available to any signed-in account on screens that show the floating menu (it does not appear on login, invitation, `/soporte`, or `/admin/soporte`). It opens a dialog to answer usage questions without leaving the app.
 
 ## How to use it
 

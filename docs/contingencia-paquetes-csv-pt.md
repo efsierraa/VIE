@@ -1,6 +1,6 @@
 # Recepção de pacotes por CSV durante uma queda
 
-[Español](contingencia-paquetes-csv.md) | [English](contingencia-paquetes-csv-en.md) | Português
+[Español](contingencia-paquetes-csv.md) | [English](contingencia-paquetes-csv-en.md) | Português | [Français](contingencia-paquetes-csv-fr.md)
 
 Este procedimento permite que a portaria continue registrando pacotes quando o app VIE
 não está disponível e que a administração carregue esses registros quando o serviço

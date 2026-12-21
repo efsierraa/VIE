@@ -621,6 +621,23 @@ def test_idempotencia_archivo_guia_y_marca(client):
         assert len(_paquetes_prefijo(db, "CSV244")) == 6
 
 
+def test_reconoce_marca_legada_de_contingencia(client):
+    login(client, "admin1")
+    contenido = _csv(
+        [_fila(descripcion="CSV244 marca legada", marca_unica="LEG-263")]
+    )
+    r = _importar(client, contenido, "paquetes244_legado.csv")
+    assert r.status_code == 200 and r.json()["creados"] == 1, r.text
+    with SessionLocal() as db:
+        p = db.query(Package).filter(Package.description == "CSV244 marca legada").one()
+        p.clave_contingencia = "marca:leg-263"
+        db.commit()
+    r = _importar(client, contenido, "paquetes244_legado.csv")
+    assert r.status_code == 200, r.text
+    assert r.json()["creados"] == 0
+    assert r.json()["duplicados"] == 1
+
+
 def test_fecha_limite_local_no_se_rechaza_por_el_cambio_a_utc(client):
     login(client, "admin1")
     contenido = _csv(

@@ -5,6 +5,7 @@ import logging
 import os
 import posixpath
 import re
+import sys
 import threading
 import time
 import traceback
@@ -40,12 +41,15 @@ class _JsonFormatter(logging.Formatter):
     """Logs JSON a stdout: Render los recoge; retención 7 días en plan gratis."""
 
     def format(self, record: logging.LogRecord) -> str:
+        mensaje = record.getMessage()
+        if not getattr(record, "_vie_pii_redactado", False):
+            mensaje = pii.redactar_pii(mensaje)
         return json.dumps(
             {
                 "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(record.created)),
                 "level": record.levelname.lower(),
                 "logger": record.name,
-                "msg": pii.redactar_pii(record.getMessage()),
+                "msg": mensaje,
             },
             ensure_ascii=False,
         )
@@ -55,16 +59,26 @@ class _RedactarPiiFilter(logging.Filter):
     """Quita PII de los registros antes de cualquier handler o captura de pruebas."""
 
     def filter(self, record: logging.LogRecord) -> bool:
+        if getattr(record, "_vie_pii_redactado", False):
+            return True
         try:
             record.msg = pii.redactar_pii(record.getMessage())
             record.args = ()
-        except Exception:
-            pass
+            record._vie_pii_redactado = True
+        except Exception as exc:
+            # Nunca emitir el mensaje original si falla la redacción.
+            sys.stderr.write(
+                f"vie_log_redaccion_fallida tipo={type(exc).__name__}\n"
+            )
+            record.msg = "vie_log_redaccion_fallida"
+            record.args = ()
+            record._vie_pii_redactado = True
         return True
 
 
 _handler = logging.StreamHandler()
 _handler.setFormatter(_JsonFormatter())
+_handler.addFilter(_RedactarPiiFilter())
 _vie_log = logging.getLogger("vie")
 _vie_log.handlers = [_handler]
 _vie_log.addFilter(_RedactarPiiFilter())
@@ -123,6 +137,20 @@ def _hay_indice_pool(conn) -> bool:
         ).first()
         is not None
     )
+
+
+def _indice_pool_es_hash(conn) -> bool:
+    """True si el índice de piscina ya apunta a la columna HMAC ciega."""
+    if engine.dialect.name == "postgresql":
+        fila = conn.exec_driver_sql(
+            "SELECT indexdef FROM pg_indexes WHERE indexname = 'uq_pool_nino_abierto'"
+        ).first()
+    else:
+        fila = conn.exec_driver_sql(
+            "SELECT sql FROM sqlite_master WHERE type = 'index' "
+            "AND name = 'uq_pool_nino_abierto'"
+        ).first()
+    return bool(fila and fila[0] and "menor_nombre_hash" in str(fila[0]))
 
 
 def _hay_indice(conn, nombre: str) -> bool:
@@ -701,6 +729,70 @@ def _agregar_api_key_asistente() -> None:
         )
 
 
+_COLUMNAS_PRESUPUESTO_ASISTENTE = (
+    ("presupuesto_mensual_tokens", "INTEGER DEFAULT 0 NOT NULL"),
+    ("presupuesto_mensual_usd", "NUMERIC(12, 6) DEFAULT 0 NOT NULL"),
+    ("allowance_dinamica", "BOOLEAN DEFAULT {falso} NOT NULL"),
+    ("margen_dinamico_pct", "INTEGER DEFAULT 0 NOT NULL"),
+    ("delay_umbral_solicitudes", "INTEGER DEFAULT 0 NOT NULL"),
+    ("delay_segundos", "INTEGER DEFAULT 0 NOT NULL"),
+    ("presupuesto_duro", "BOOLEAN DEFAULT {falso} NOT NULL"),
+    ("export_token_hash", "VARCHAR(64)"),
+    ("export_token_creado_at", "TIMESTAMP"),
+    ("export_token_ultimo_uso_at", "TIMESTAMP"),
+)
+
+
+def _agregar_presupuesto_asistente() -> None:
+    """Agrega columnas de presupuesto, límites y token de exportación (#265).
+
+    `create_all` crea las tablas nuevas (`asistente_uso_evento`,
+    `asistente_precio`, `asistente_usuario_politica`, `asistente_auditoria`)
+    pero no altera `asistente_config` si ya existía. Las columnas nuevas nacen
+    con valores neutros (0/FALSE/NULL) para no cambiar el comportamiento de
+    una base con `limite_diario=0` ni sin presupuesto configurado. Idempotente
+    en SQLite y PostgreSQL.
+    """
+    if "asistente_config" not in set(inspect(engine).get_table_names()):
+        return
+    existentes = {
+        columna["name"] for columna in inspect(engine).get_columns("asistente_config")
+    }
+    falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+    faltantes = [
+        (nombre, definicion.format(falso=falso))
+        for nombre, definicion in _COLUMNAS_PRESUPUESTO_ASISTENTE
+        if nombre not in existentes
+    ]
+    if not faltantes:
+        return
+    agregar = (
+        "ADD COLUMN IF NOT EXISTS "
+        if engine.dialect.name == "postgresql"
+        else "ADD COLUMN "
+    )
+    try:
+        with engine.begin() as conn:
+            for nombre, definicion in faltantes:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE asistente_config {agregar}{nombre} {definicion}"
+                )
+    except SQLAlchemyError as error:
+        presentes = {
+            columna["name"] for columna in inspect(engine).get_columns("asistente_config")
+        }
+        if any(nombre not in presentes for nombre, _ in faltantes):
+            _vie_log.exception(
+                "asistente_presupuesto_migracion_fallo original=%s", error
+            )
+            raise RuntimeError(
+                "No se pudieron agregar las columnas de presupuesto del asistente"
+            ) from error
+        _vie_log.warning(
+            "asistente_presupuesto_columnas_ya_existentes error=%s", error
+        )
+
+
 def _sembrar_conjunto_legado() -> int | None:
     """Conjunto por defecto para los datos viejos: el de menor id, sembrado si no hay.
 
@@ -1004,6 +1096,21 @@ _PII_TABLAS = {
     "edit_logs": {"texto": ("cambios",)},
     "feedback": {"texto": ("username", "title", "description", "page_url", "error")},
     "feedback_attachments": {"texto": ("filename",)},
+    "asistente_config": {"texto": ("actualizado_por",)},
+    "asistente_precio": {"texto": ("actualizado_por",)},
+    "asistente_usuario_politica": {
+        "texto": ("username", "actualizado_por"),
+        "hashes": (("username_hash", "username", "username"),),
+    },
+    "asistente_uso_evento": {
+        "texto": ("username",),
+        "hashes": (("username_hash", "username", "username"),),
+    },
+    "asistente_auditoria": {
+        "texto": ("actor", "entidad", "detalle"),
+        "hashes": (("actor_hash", "actor", "username"),),
+    },
+    "integration_settings": {"texto": ("actualizado_por",)},
 }
 
 
@@ -1065,6 +1172,14 @@ def _migrar_pii() -> None:
                         conn.exec_driver_sql(
                             "ALTER TABLE invitations ALTER COLUMN token_hash TYPE VARCHAR(128)"
                         )
+                if tabla == "asistente_config" and "export_token_hash" in info:
+                    tipo = info["export_token_hash"]["type"]
+                    largo = getattr(tipo, "length", None) or 0
+                    if isinstance(tipo, String) and largo < 128:
+                        conn.exec_driver_sql(
+                            "ALTER TABLE asistente_config "
+                            "ALTER COLUMN export_token_hash TYPE VARCHAR(128)"
+                        )
 
     resumen = {"cifrados": 0, "hashes": 0, "fotos": 0}
     for tabla, spec in _PII_TABLAS.items():
@@ -1079,69 +1194,151 @@ def _migrar_pii() -> None:
         ]
         if not texto_cols and not hashes:
             continue
-        seleccion = "id, " + ", ".join(texto_cols + [h[0] for h in hashes])
-        with engine.begin() as conn:
-            filas = conn.exec_driver_sql(f"SELECT {seleccion} FROM {tabla}").all()
-            idx_texto = {c: 1 + i for i, c in enumerate(texto_cols)}
-            idx_hash = {
-                h[0]: 1 + len(texto_cols) + i for i, h in enumerate(hashes)
-            }
-            for fila in filas:
-                plano: dict[str, str | None] = {}
-                updates: dict[str, object] = {}
-                for columna in texto_cols:
-                    valor = fila[idx_texto[columna]]
-                    try:
-                        nuevo = pii.recifrar_texto(valor)
-                    except pii.PiiDescifradoError as error:
-                        raise RuntimeError(
-                            f"No se pudo descifrar PII en {tabla}.{columna} id={fila[0]}; "
-                            "revisa VIE_PII_KEY y VIE_PII_KEY_PREVIA antes de arrancar"
-                        ) from error
-                    if nuevo != valor:
-                        updates[columna] = nuevo
-                        resumen["cifrados"] += 1
-                    plano[columna] = pii.descifrar_texto(nuevo) if nuevo is not None else None
-                for hash_col, origen, campo in hashes:
-                    esperado = pii.hmac_campo(campo, plano.get(origen))
-                    if fila[idx_hash[hash_col]] != esperado:
-                        updates[hash_col] = esperado
-                        resumen["hashes"] += 1
-                if updates:
-                    asignaciones = ", ".join(f"{c} = :{c}" for c in updates)
-                    parametros = dict(updates)
-                    parametros["_pii_id"] = fila[0]
-                    conn.execute(
-                        text(f"UPDATE {tabla} SET {asignaciones} WHERE id = :_pii_id"),
-                        parametros,
-                    )
+        pk_cols = (
+            inspect(engine).get_pk_constraint(tabla).get("constrained_columns") or ["id"]
+        )
+        clave_tabla = pk_cols[0]
+        seleccion = f"{clave_tabla}, " + ", ".join(texto_cols + [h[0] for h in hashes])
+        idx_texto = {c: 1 + i for i, c in enumerate(texto_cols)}
+        idx_hash = {h[0]: 1 + len(texto_cols) + i for i, h in enumerate(hashes)}
+        ultimo = None
+        while True:
+            with engine.begin() as conn:
+                if ultimo is None:
+                    filas = conn.exec_driver_sql(
+                        f"SELECT {seleccion} FROM {tabla} "
+                        f"ORDER BY {clave_tabla} LIMIT 500"
+                    ).all()
+                else:
+                    filas = conn.exec_driver_sql(
+                        f"SELECT {seleccion} FROM {tabla} "
+                        f"WHERE {clave_tabla} > :ultimo "
+                        f"ORDER BY {clave_tabla} LIMIT 500",
+                        {"ultimo": ultimo},
+                    ).all()
+                if not filas:
+                    break
+                for fila in filas:
+                    plano: dict[str, str | None] = {}
+                    updates: dict[str, object] = {}
+                    for columna in texto_cols:
+                        valor = fila[idx_texto[columna]]
+                        try:
+                            nuevo, plano_valor = pii.preparar_migracion_texto(valor)
+                        except pii.PiiDescifradoError as error:
+                            raise RuntimeError(
+                                f"No se pudo descifrar PII en {tabla}.{columna} "
+                                f"id={fila[0]}; revisa VIE_PII_KEY y "
+                                "VIE_PII_KEY_PREVIA antes de arrancar"
+                            ) from error
+                        if nuevo != valor:
+                            updates[columna] = nuevo
+                            resumen["cifrados"] += 1
+                        plano[columna] = plano_valor
+                    for hash_col, origen, campo in hashes:
+                        esperado = pii.hmac_campo(campo, plano.get(origen))
+                        if fila[idx_hash[hash_col]] != esperado:
+                            updates[hash_col] = esperado
+                            resumen["hashes"] += 1
+                    if updates:
+                        asignaciones = ", ".join(f"{c} = :{c}" for c in updates)
+                        parametros = dict(updates)
+                        parametros["_pii_id"] = fila[0]
+                        conn.execute(
+                            text(
+                                f"UPDATE {tabla} SET {asignaciones} "
+                                f"WHERE {clave_tabla} = :_pii_id"
+                            ),
+                            parametros,
+                        )
+                ultimo = filas[-1][0]
 
         if "photo" in spec.get("binary", ()) and tabla in tablas and "photo" in presentes:
-            with engine.begin() as conn:
-                fotos = conn.exec_driver_sql(
-                    "SELECT id, photo FROM packages WHERE photo IS NOT NULL ORDER BY id"
-                ).all()
-                for fila in fotos:
-                    valor = fila[1]
-                    try:
-                        nuevo = pii.recifrar_bytes(valor)
-                    except pii.PiiDescifradoError as error:
-                        raise RuntimeError(
-                            f"No se pudo descifrar packages.photo id={fila[0]}; "
-                            "revisa VIE_PII_KEY y VIE_PII_KEY_PREVIA antes de arrancar"
-                        ) from error
-                    if bytes(nuevo or b"") != bytes(valor or b""):
-                        conn.execute(
-                            text("UPDATE packages SET photo = :photo WHERE id = :id"),
-                            {"photo": nuevo, "id": fila[0]},
-                        )
-                        resumen["fotos"] += 1
+            ultimo_id = None
+            while True:
+                with engine.begin() as conn:
+                    if ultimo_id is None:
+                        fotos = conn.exec_driver_sql(
+                            "SELECT id, photo FROM packages "
+                            "WHERE photo IS NOT NULL ORDER BY id LIMIT 50"
+                        ).all()
+                    else:
+                        fotos = conn.exec_driver_sql(
+                            "SELECT id, photo FROM packages "
+                            "WHERE photo IS NOT NULL AND id > :ultimo "
+                            "ORDER BY id LIMIT 50",
+                            {"ultimo": ultimo_id},
+                        ).all()
+                    if not fotos:
+                        break
+                    for fila in fotos:
+                        valor = fila[1]
+                        try:
+                            nuevo = pii.recifrar_bytes(valor)
+                        except pii.PiiDescifradoError as error:
+                            raise RuntimeError(
+                                f"No se pudo descifrar packages.photo id={fila[0]}; "
+                                "revisa VIE_PII_KEY y VIE_PII_KEY_PREVIA antes de "
+                                "arrancar"
+                            ) from error
+                        if bytes(nuevo or b"") != bytes(valor or b""):
+                            conn.execute(
+                                text("UPDATE packages SET photo = :photo WHERE id = :id"),
+                                {"photo": nuevo, "id": fila[0]},
+                            )
+                            resumen["fotos"] += 1
+                    ultimo_id = fotos[-1][0]
 
         for hash_col, _origen, _campo in hashes:
             with engine.begin() as conn:
                 conn.exec_driver_sql(
                     f"CREATE INDEX IF NOT EXISTS ix_{tabla}_{hash_col} "
                     f"ON {tabla} ({hash_col})"
+                )
+
+    if "asistente_usuario_politica" in tablas:
+        insp_pol = inspect(engine)
+        restricciones = insp_pol.get_unique_constraints("asistente_usuario_politica")
+        indices = insp_pol.get_indexes("asistente_usuario_politica")
+        with engine.begin() as conn:
+            for restriccion in restricciones:
+                if list(restriccion.get("column_names") or []) == ["username"]:
+                    conn.exec_driver_sql(
+                        'ALTER TABLE asistente_usuario_politica DROP CONSTRAINT '
+                        f'"{restriccion["name"]}"'
+                    )
+            for indice in indices:
+                if not indice.get("unique"):
+                    continue
+                if list(indice.get("column_names") or []) != ["username"]:
+                    continue
+                if indice.get("duplicates_constraint"):
+                    continue
+                conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{indice["name"]}"')
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS "
+                "uq_asistente_usuario_politica_username_hash "
+                "ON asistente_usuario_politica (username_hash)"
+            )
+    if "asistente_uso_evento" in tablas:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "DROP INDEX IF EXISTS ix_asistente_uso_evento_fecha_username"
+            )
+            conn.exec_driver_sql(
+                "DROP INDEX IF EXISTS ix_asistente_uso_evento_username"
+            )
+            conn.exec_driver_sql(
+                "CREATE INDEX IF NOT EXISTS ix_asistente_uso_evento_fecha_username "
+                "ON asistente_uso_evento (fecha_utc, username_hash)"
+            )
+    if "packages" in tablas:
+        cols_paquetes = {c["name"] for c in inspect(engine).get_columns("packages")}
+        if {"conjunto_id", "tercero", "status"} <= cols_paquetes:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    "CREATE INDEX IF NOT EXISTS ix_packages_conjunto_tercero_estado "
+                    "ON packages (conjunto_id, tercero, status)"
                 )
 
     if any(resumen.values()):
@@ -1407,6 +1604,7 @@ def _ensure_schema():
     # Tablas nuevas del asistente de soporte (#212): `create_all` las crea en
     # SQLite y PostgreSQL si faltan; no alteran tablas existentes ni datos.
     _agregar_api_key_asistente()  # #253: clave del proveedor cifrada
+    _agregar_presupuesto_asistente()  # #265: presupuesto, límites y exportación
     _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
     _agregar_pais_conjunto()  # #226: columna y default CO antes de leer Conjunto
     _agregar_zona_horaria_conjunto()  # #258: override IANA opcional (NULL = país)
@@ -1549,17 +1747,22 @@ def _ensure_schema():
     # por SQL crudo porque el reflejo del inspector no lo ve de forma fiable en
     # todos los dialectos.
     with engine.begin() as conn:
-        conn.exec_driver_sql("DROP INDEX IF EXISTS uq_pool_nino_abierto")
+        if not _indice_pool_es_hash(conn):
+            conn.exec_driver_sql("DROP INDEX IF EXISTS uq_pool_nino_abierto")
         limpiados = conn.exec_driver_sql(
             "DELETE FROM pool_access WHERE persona_tipo = 'nino' AND exit_at IS NULL AND id NOT IN ("
             "SELECT MIN(id) FROM pool_access WHERE persona_tipo = 'nino' AND exit_at IS NULL "
             "GROUP BY acompanante_acceso_id, menor_nombre_hash)"
         ).rowcount
-        conn.exec_driver_sql(
-            "CREATE UNIQUE INDEX IF NOT EXISTS uq_pool_nino_abierto ON pool_access "
-            "(acompanante_acceso_id, menor_nombre_hash) "
-            "WHERE persona_tipo = 'nino' AND exit_at IS NULL"
-        )
+        try:
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_pool_nino_abierto ON pool_access "
+                "(acompanante_acceso_id, menor_nombre_hash) "
+                "WHERE persona_tipo = 'nino' AND exit_at IS NULL"
+            )
+        except OperationalError:
+            if not _indice_pool_es_hash(conn):
+                raise
         _vie_log.info(
             "pool_dedup dialeto=%s gemelos_cerrados=%s indice_nino=%s",
             engine.dialect.name,

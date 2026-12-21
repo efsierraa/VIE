@@ -1,4 +1,4 @@
-**Idioma / Language:** Español | [English](contingencia-paquetes-csv-en.md) | [Português](contingencia-paquetes-csv-pt.md)
+**Idioma / Language:** Español | [English](contingencia-paquetes-csv-en.md) | [Português](contingencia-paquetes-csv-pt.md) | [Français](contingencia-paquetes-csv-fr.md)
 
 # Recepción de paquetes por CSV durante una caída
 

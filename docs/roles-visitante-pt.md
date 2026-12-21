@@ -1,6 +1,6 @@
 # Funções do visitante
 
-[Español](roles-visitante.md) | [English](roles-visitante-en.md) | Português
+[Español](roles-visitante.md) | [English](roles-visitante-en.md) | Português | [Français](roles-visitante-fr.md)
 
 ## O que resolve
 

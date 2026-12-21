@@ -39,7 +39,7 @@ import unicodedata
 from functools import lru_cache
 
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy import LargeBinary, Text, false, true
+from sqlalchemy import LargeBinary, Text, and_, false, or_, true
 from sqlalchemy.types import TypeDecorator
 
 log = logging.getLogger("vie")
@@ -63,7 +63,12 @@ def _secreto_actual() -> str:
         return dedicado
     base = (os.environ.get("VIE_SECRET") or "").strip()
     if not base:
-        base = SECRETO_DEV
+        if (os.environ.get("VIE_DEV") or "").strip() == "1":
+            base = SECRETO_DEV
+        else:
+            raise PiiDescifradoError(
+                "Falta VIE_PII_KEY o VIE_SECRET: no se puede cifrar ni buscar PII"
+            )
     if not _avisado_secreto:
         _avisado_secreto = True
         log.warning("pii_clave_derivada_de_secreto: define VIE_PII_KEY en producción")
@@ -105,6 +110,15 @@ def _clave_hmac_actual() -> bytes:
     return _clave_hmac_de(_secreto_actual())
 
 
+def _secretos_hmac() -> list[str]:
+    actual = _secreto_actual()
+    secretos = [actual]
+    previo = _secreto_previo()
+    if previo and previo != actual:
+        secretos.append(previo)
+    return secretos
+
+
 def cifrar_texto(valor: str | None) -> str | None:
     if valor is None:
         return None
@@ -136,27 +150,33 @@ def descifrar_texto(valor: str | None) -> str | None:
     return _descifrar_token(texto)
 
 
-def recifrar_texto(valor: str | None) -> str | None:
-    """Normaliza un valor para la migración: cifra legado y rota si hace falta.
+def preparar_migracion_texto(valor: str | None) -> tuple[str | None, str | None]:
+    """Devuelve (valor_normalizado, texto_plano) con un solo descifrado.
 
-    Si el token ya abre con la clave actual se conserva byte a byte para que la
-    migración sea idempotente. Si abre con la clave previa se re-cifra con la
-    actual. Si no abre con ninguna, levanta error explícito.
+    Un valor legado en claro se cifra; un token de la clave actual se conserva
+    byte a byte; uno de la clave previa se re-cifra con la actual. Si no abre
+    con ninguna clave levanta ``PiiDescifradoError``.
     """
     if valor is None:
-        return None
+        return None, None
     texto = str(valor)
     if texto == "":
-        return ""
+        return "", ""
     if not texto.startswith(PREFIJO_CIFRADO):
-        return cifrar_texto(texto)
+        return cifrar_texto(texto), texto
     token = texto[len(PREFIJO_CIFRADO):].encode("ascii")
     try:
-        _fernet_actual().decrypt(token)
-        return texto
-    except InvalidToken:
+        plano = _fernet_actual().decrypt(token).decode("utf-8")
+        return texto, plano
+    except (InvalidToken, UnicodeDecodeError):
         plano = _descifrar_token(texto)
-        return cifrar_texto(plano)
+        return cifrar_texto(plano), plano
+
+
+def recifrar_texto(valor: str | None) -> str | None:
+    """Normaliza un valor para la migración: cifra legado y rota si hace falta."""
+    nuevo, _plano = preparar_migracion_texto(valor)
+    return nuevo
 
 
 def cifrar_bytes(valor: bytes | bytearray | memoryview | None) -> bytes | None:
@@ -236,6 +256,19 @@ def hmac_campo(campo: str, valor) -> str | None:
     return hmac.new(_clave_hmac_actual(), mensaje, hashlib.sha256).hexdigest()
 
 
+def _digests_hmac(campo: str, valor) -> list[str]:
+    normalizado = normalizar_para_hmac(campo, valor)
+    if normalizado is None or normalizado == "":
+        return []
+    mensaje = f"{campo}\x00{normalizado}".encode("utf-8")
+    digests = []
+    for secreto in _secretos_hmac():
+        digest = hmac.new(_clave_hmac_de(secreto), mensaje, hashlib.sha256).hexdigest()
+        if digest not in digests:
+            digests.append(digest)
+    return digests
+
+
 def hmac_token(token: str) -> str:
     digest = hmac_campo("token", token or "")
     return PREFIJO_HMAC + (digest or "")
@@ -266,8 +299,10 @@ def redactar_pii(texto: str | None) -> str:
         digest = hmac_campo("log", valor) or ""
         return f"{match.group(1)}=pii:{digest[:12]}"
 
+    # El valor sin comillas puede contener espacios (nombres); se acota para
+    # no recorrer líneas largas y se corta en la siguiente etiqueta clave=.
     salida = re.sub(
-        rf"(?i)\b({claves})=(\"[^\"]*\"|'[^']*'|[^\n]*?)(?=\s+[a-zA-Z_][a-zA-Z0-9_]*=|$)",
+        rf"(?i)\b({claves})=(\"[^\"]*\"|'[^']*'|[^\n]{{0,500}}?)(?=\s+[a-zA-Z_][a-zA-Z0-9_]*=|$)",
         _seudonimo,
         salida,
     )
@@ -282,26 +317,38 @@ class _HashComparator(TypeDecorator.Comparator):
     hash_col = ""
 
     def _columna(self):
-        return self.expr.table.c[self.hash_col]
+        tabla = getattr(self.expr, "table", None)
+        if tabla is None:
+            parent = getattr(self.expr, "parent", None)
+            tabla = getattr(parent, "table", None)
+        if tabla is None or self.hash_col not in tabla.c:
+            raise RuntimeError(
+                f"El comparador PII de {self.campo} necesita una columna de tabla "
+                f"con índice {self.hash_col}"
+            )
+        return tabla.c[self.hash_col]
 
-    def __eq__(self, other):
+    def _coincide(self, other):
         if other is None:
             return self.expr.is_(None)
         if isinstance(other, str):
-            digest = hmac_campo(self.campo, other)
-            if digest is None:
-                return false()
-            return self._columna() == digest
+            digests = _digests_hmac(self.campo, other)
+            if not digests:
+                return self.expr == other
+            return or_(*(self._columna() == digest for digest in digests))
         return self.expr == other
+
+    def __eq__(self, other):
+        return self._coincide(other)
 
     def __ne__(self, other):
         if other is None:
             return self.expr.isnot(None)
         if isinstance(other, str):
-            digest = hmac_campo(self.campo, other)
-            if digest is None:
-                return self.expr.isnot(None)
-            return self._columna() != digest
+            digests = _digests_hmac(self.campo, other)
+            if not digests:
+                return self.expr != other
+            return and_(*(self._columna() != digest for digest in digests))
         return self.expr != other
 
     def in_(self, other):
@@ -309,22 +356,34 @@ class _HashComparator(TypeDecorator.Comparator):
             valores = list(other)
         except TypeError:
             return self.expr.in_(other)
-        hashes = [hmac_campo(self.campo, v) for v in valores if isinstance(v, str)]
-        hashes = [h for h in hashes if h]
-        if not hashes:
+        hashes: list[str] = []
+        vacios: list[str] = []
+        for valor in valores:
+            if not isinstance(valor, str):
+                continue
+            digests = _digests_hmac(self.campo, valor)
+            if not digests:
+                vacios.append(valor)
+            for digest in digests:
+                if digest not in hashes:
+                    hashes.append(digest)
+        expresiones = []
+        if hashes:
+            expresiones.append(self._columna().in_(hashes))
+        if vacios:
+            expresiones.append(self.expr.in_(vacios))
+        if not expresiones:
             return false()
-        return self._columna().in_(hashes)
+        return or_(*expresiones) if len(expresiones) > 1 else expresiones[0]
 
     def notin_(self, other):
         try:
             valores = list(other)
         except TypeError:
             return self.expr.notin_(other)
-        hashes = [hmac_campo(self.campo, v) for v in valores if isinstance(v, str)]
-        hashes = [h for h in hashes if h]
-        if not hashes:
+        if not valores:
             return true()
-        return self._columna().notin_(hashes)
+        return ~self.in_(valores)
 
 
 class PiiText(TypeDecorator):
@@ -387,6 +446,7 @@ PiiTerceroCelular = _tipo_con_hash("TerceroCelular", "celular", "tercero_celular
 PiiCedulaTercero = _tipo_con_hash("CedulaTercero", "documento", "cedula_tercero_hash")
 PiiMenorNombre = _tipo_con_hash("MenorNombre", "nombre", "menor_nombre_hash")
 PiiInvitadoNombre = _tipo_con_hash("InvitadoNombre", "nombre", "invitado_nombre_hash")
+PiiActor = _tipo_con_hash("Actor", "username", "actor_hash")
 
 
 def normalizar_busqueda(texto: str | None) -> str:

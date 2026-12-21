@@ -49,7 +49,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import text
+from sqlalchemy import or_, text
 from sqlalchemy.exc import IntegrityError, InvalidRequestError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -475,7 +475,11 @@ def _validar_fila(
         # Se compara sin mayúsculas, tildes ni espacios repetidos para evitar
         # duplicados por diferencias de captura; la marca es PII de búsqueda y
         # se guarda como HMAC ciego, no como texto ni hash plano.
-        clave_contingencia = f"marca:{pii.hmac_campo('contingencia', _normalizar_texto(marca_unica))}"
+        normalizado_marca = _normalizar_texto(marca_unica)
+        clave_contingencia = (
+            f"marca:{pii.hmac_campo('contingencia', normalizado_marca)}"
+        )
+        clave_legado = f"marca:{normalizado_marca}"
     else:
         base = {
             "fecha": fecha_utc.isoformat(),
@@ -490,11 +494,14 @@ def _validar_fila(
             "recibido_por": _normalizar_texto(recibido_por),
             "celular": celular or "",
         }
-        digest = pii.hmac_campo(
-            "contingencia",
-            json.dumps(base, sort_keys=True, ensure_ascii=False),
-        )
+        serializado = json.dumps(base, sort_keys=True, ensure_ascii=False)
+        digest = pii.hmac_campo("contingencia", serializado)
         clave_contingencia = f"auto:{digest}"
+        # Compatibilidad con filas importadas antes de #263: su marca era el
+        # SHA-256 sin clave del mismo contenido normalizado.
+        clave_legado = (
+            "auto:" + hashlib.sha256(serializado.encode("utf-8")).hexdigest()
+        )
 
     fecha_local = (
         fecha_utc.replace(tzinfo=timezone.utc).astimezone(zona).strftime("%Y-%m-%d %H:%M")
@@ -517,6 +524,7 @@ def _validar_fila(
             "created_at": fecha_utc,
             "recibido_por": recibido_por,
             "clave_contingencia": clave_contingencia,
+            "clave_legado": clave_legado,
         },
         "preview": {
             "fecha_hora": fecha_local,
@@ -583,11 +591,16 @@ def _marcar_duplicados(
         datos = fila["datos"]
         guia = datos["numero_guia"]
         clave = datos["clave_contingencia"]
+        clave_legado = datos.get("clave_legado")
         guia_repetida = bool(guia and guia in vistos_guias)
-        clave_repetida = clave in vistos_claves
+        clave_repetida = clave in vistos_claves or (
+            bool(clave_legado) and clave_legado in vistos_claves
+        )
         # Ambas claves se reservan siempre, aunque el motivo reportado sea uno
         # solo, para que las filas siguientes sean idempotentes por las dos vías.
         vistos_claves.add(clave)
+        if clave_legado:
+            vistos_claves.add(clave_legado)
         if guia:
             vistos_guias.add(guia)
         if guia_repetida:
@@ -655,11 +668,14 @@ def _estado_duplicado_existente(
     db: Session, cid: int, datos: dict, tipo: str | None = None
 ) -> tuple[str, str] | None:
     if tipo in (None, "clave"):
+        claves_buscar = [datos["clave_contingencia"]]
+        if datos.get("clave_legado"):
+            claves_buscar.append(datos["clave_legado"])
         existe = (
             db.query(Package.id)
             .filter(
                 Package.conjunto_id == cid,
-                Package.clave_contingencia == datos["clave_contingencia"],
+                or_(*(Package.clave_contingencia == clave for clave in claves_buscar)),
             )
             .first()
         )
@@ -884,6 +900,10 @@ def _procesar(
         fila["datos"]["clave_contingencia"]
         for fila in filas
         if fila["estado"] == "crear"
+    } | {
+        fila["datos"]["clave_legado"]
+        for fila in filas
+        if fila["estado"] == "crear" and fila["datos"].get("clave_legado")
     }
     guias = {
         fila["datos"]["numero_guia"]

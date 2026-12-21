@@ -1,8 +1,8 @@
-**Idioma / Language:** Español | [English](asistente-de-soporte-en) | [Português](asistente-de-soporte-pt)
+**Idioma / Language:** Español | [English](asistente-de-soporte-en) | [Português](asistente-de-soporte-pt) | [Français](asistente-de-soporte-fr)
 
 # Asistente de soporte
 
-El botón flotante de la app incluye **Asistente**, disponible en las pantallas que muestran el menú flotante (no aparece en `/soporte` ni en `/admin/soporte`). Abre un diálogo para resolver dudas de uso sin salir de la app.
+El botón flotante de la app incluye **Asistente**, disponible para cualquier cuenta con sesión en las pantallas que muestran el menú flotante (no aparece en login, invitación, `/soporte` ni `/admin/soporte`). Abre un diálogo para resolver dudas de uso sin salir de la app.
 
 ## Cómo usarlo
 

@@ -30,6 +30,7 @@ import time
 import unicodedata
 import uuid
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -50,7 +51,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app import i18n, integraciones
+from app import asistente_presupuesto, i18n, integraciones
 from app.database import SessionLocal
 from app.models import AsistenteConfig, AsistenteUsoDiario
 from app.utils import utcnow
@@ -237,11 +238,13 @@ def procesar_fotos(
 
 
 def idioma_de_pagina(pagina: "Pagina") -> str:
-    """Las páginas `*-en.md` son inglés, `*-pt.md` portugués y el resto español."""
+    """Las páginas `*-en.md` son inglés, `*-pt.md` portugués, `*-fr.md` francés y el resto español."""
     if pagina.slug.endswith("-en"):
         return "en"
     if pagina.slug.endswith("-pt"):
         return "pt"
+    if pagina.slug.endswith("-fr"):
+        return "fr"
     return "es"
 
 
@@ -266,7 +269,7 @@ def paginas_para_idioma(paginas: list["Pagina"], idioma: str | None = None) -> l
     return list(paginas)
 
 
-# Palabras vacías habituales en español, inglés y portugués: no ayudan a recuperar páginas.
+# Palabras vacías habituales en español, inglés, portugués y francés: no ayudan a recuperar páginas.
 _PALABRAS_VACIAS = {
     "a", "al", "algo", "algun", "alguna", "algunas", "alguno", "algunos",
     "ante", "antes", "asi", "aun", "aunque", "bien", "cada", "casi", "como",
@@ -304,6 +307,15 @@ _PALABRAS_VACIAS = {
     "seu", "seus", "sua", "suas", "tambem", "te", "tem", "tendo", "tenho",
     "ter", "teu", "teus", "tua", "tuas", "um", "uma", "umas", "uns", "voce",
     "voces", "vos",
+    # Francés (fr-CA), sin tildes ni acentos tras `_normalizar`. Se conserva la
+    # lista completa del idioma aunque el set deduplique coincidencias.
+    "au", "aux", "avec", "ce", "cela", "ces", "cet", "cette", "comme", "comment",
+    "dans", "de", "des", "du", "elle", "elles", "en", "est", "et", "eux", "il",
+    "ils", "je", "la", "le", "les", "leur", "leurs", "lui", "ma", "mais", "me",
+    "mes", "moi", "mon", "ne", "nos", "notre", "nous", "on", "ou", "par", "pas",
+    "peut", "peuvent", "pour", "pourquoi", "qu", "que", "quel", "quelle",
+    "quelles", "quels", "qui", "sa", "sans", "se", "ses", "son", "sont", "sur",
+    "ta", "te", "tes", "toi", "ton", "tu", "un", "une", "vos", "votre", "vous",
 }
 
 
@@ -329,6 +341,35 @@ class WikiNoDisponible(RuntimeError):
 
 class ModeloError(RuntimeError):
     """El proveedor del modelo falló o devolvió una respuesta inválida."""
+
+
+class LimiteAsistente(RuntimeError):
+    """Un límite de usuario o presupuesto rechazó o demoró la solicitud (#265).
+
+    Lleva el motivo estable, `Retry-After` y la allowance efectiva para que la
+    API responda 429 sin dormir al worker ni llamar al modelo.
+    """
+
+    def __init__(
+        self,
+        *,
+        estado_evento: str,
+        motivo: str,
+        retry_after: int | None,
+        allowance_efectiva: int | None,
+        clave_mensaje: str,
+        parametros: dict | None = None,
+        idioma: str | None = None,
+    ):
+        self.estado_evento = estado_evento
+        self.motivo = motivo
+        self.retry_after = retry_after
+        self.allowance_efectiva = allowance_efectiva
+        self.clave_mensaje = clave_mensaje
+        self.parametros = parametros or {}
+        super().__init__(
+            i18n.traducir(_idioma(idioma), clave_mensaje, **self.parametros)
+        )
 
 
 @dataclass(frozen=True)
@@ -1100,6 +1141,23 @@ def _validar_url_modelo(url: str) -> str:
     raise ModeloError("La URL del modelo debe usar https")
 
 
+_uso_ultima_llamada: ContextVar[dict | None] = ContextVar(
+    "vie_asistente_uso_llamada", default=None
+)
+
+
+def registrar_uso_llamada(uso: dict | None) -> None:
+    """Fija el `usage` de la última llamada real al modelo en este contexto."""
+    _uso_ultima_llamada.set(uso)
+
+
+def consumir_uso_llamada() -> dict | None:
+    """Devuelve y limpia el `usage` capturado; None si no hubo o es un mock."""
+    uso = _uso_ultima_llamada.get()
+    _uso_ultima_llamada.set(None)
+    return uso
+
+
 def llamar_modelo(mensajes: list[dict], *, url: str, api_key: str, modelo: str) -> str:
     """Llama a chat completions y devuelve el contenido de texto.
 
@@ -1136,8 +1194,12 @@ def llamar_modelo(mensajes: list[dict], *, url: str, api_key: str, modelo: str) 
         raise ModeloError("La respuesta del modelo excede el máximo permitido")
     try:
         datos = respuesta.json()
+    except ValueError as exc:
+        raise ModeloError("Respuesta del modelo con formato inesperado") from exc
+    registrar_uso_llamada(asistente_presupuesto.extraer_uso_respuesta(datos))
+    try:
         contenido = datos["choices"][0]["message"]["content"]
-    except (ValueError, KeyError, IndexError, TypeError) as exc:
+    except (KeyError, IndexError, TypeError) as exc:
         raise ModeloError("Respuesta del modelo con formato inesperado") from exc
     if not isinstance(contenido, str) or not contenido.strip():
         raise ModeloError("Respuesta del modelo vacía")
@@ -1269,9 +1331,7 @@ def obtener_config(
 def normalizar_limite(valor, *, idioma: str | None = None) -> int:
     """Convierte el límite a entero entre 0 y MAX_LIMITE_DIARIO (0 = ilimitado)."""
     idioma_actual = _idioma(idioma)
-    maximo = f"{MAX_LIMITE_DIARIO:,}"
-    if idioma_actual in {"es", "pt"}:
-        maximo = maximo.replace(",", ".")
+    maximo = i18n.formatear_entero(MAX_LIMITE_DIARIO, idioma_actual)
     mensaje = i18n.traducir(
         idioma_actual, "asistente.config_limite_invalido", maximo=maximo
     )
@@ -1656,18 +1716,82 @@ def _fotos_de_respuesta(
     return datos
 
 
+def _snapshot_usuario(usuario) -> dict:
+    """Snapshot estable para eventos y políticas; nunca incluye datos privados."""
+    if usuario is None:
+        return {
+            "username": "anonimo",
+            "user_id": None,
+            "rol": "",
+            "conjunto_id": None,
+            "conjunto": "",
+        }
+    try:
+        conjunto = getattr(usuario, "conjunto", None)
+    except Exception:
+        conjunto = None
+    return {
+        "username": ((getattr(usuario, "username", "") or "").strip()[:50]) or "anonimo",
+        "user_id": getattr(usuario, "id", None),
+        "rol": (getattr(usuario, "role", "") or "").strip()[:20],
+        "conjunto_id": getattr(usuario, "conjunto_id", None),
+        "conjunto": (getattr(conjunto, "name", "") or "").strip()[:120],
+    }
+
+
+def _registrar_evento_asistente(
+    snapshot: dict,
+    *,
+    modelo: str,
+    estado: str,
+    motivo: str = "",
+    tokens_entrada: int = 0,
+    tokens_salida: int = 0,
+    tokens_total: int | None = None,
+    costo_usd=0,
+    latencia_ms: int = 0,
+    demorada: bool = False,
+    allowance_efectiva: int | None = None,
+    retry_after: int | None = None,
+    ahora=None,
+) -> None:
+    asistente_presupuesto.registrar_evento_uso(
+        username=snapshot["username"],
+        rol=snapshot["rol"],
+        user_id=snapshot["user_id"],
+        conjunto_id=snapshot["conjunto_id"],
+        conjunto=snapshot["conjunto"],
+        modelo=modelo,
+        estado=estado,
+        motivo=motivo,
+        tokens_entrada=tokens_entrada,
+        tokens_salida=tokens_salida,
+        tokens_total=tokens_total,
+        costo_usd=costo_usd,
+        latencia_ms=latencia_ms,
+        demorada=demorada,
+        allowance_efectiva=allowance_efectiva,
+        retry_after=retry_after,
+        ahora=ahora,
+    )
+
+
 def responder_pregunta(
     db: Session,
     pregunta: str,
     *,
     idioma: str | None = None,
     fotos: list[FotoAsistente] | None = None,
+    usuario=None,
 ) -> dict:
-    """Responde una pregunta: cupo, wiki, recuperación y modelo.
+    """Responde una pregunta: cupo, límites, wiki, recuperación y modelo.
 
-    Las preguntas sin cobertura no llaman al modelo ni consumen cupo. Si el
-    modelo o la lectura de la wiki fallan, el lugar reservado se devuelve.
-    Las fotos ya vienen validadas por `procesar_fotos`; nunca se persisten.
+    Las preguntas sin cobertura no llaman al modelo ni consumen cupo y no
+    generan evento de uso. Cada llamada al modelo, rechazo, demora o error
+    registra un evento con usuario/rol/conjunto, tokens, costo, latencia y
+    estado; nunca guarda la pregunta ni la respuesta. Los límites por usuario
+    y presupuesto responden con `LimiteAsistente` (429 con `Retry-After`) sin
+    dormir al worker. Las fotos ya vienen validadas y nunca se persisten.
     La contabilidad del cupo usa sesiones cortas propias con `SessionLocal`
     para no confirmar ni descartar cambios ajenos en `db`.
     """
@@ -1693,9 +1817,91 @@ def responder_pregunta(
         )
     if not estado["modelo_configurado"]:
         raise ModeloNoConfigurado(texto_sin_disponibilidad(idioma_actual))
+    ahora = utcnow()
+    snapshot = _snapshot_usuario(usuario)
+    config_modelo = configuracion_modelo(config=reg)
+    modelo_actual = config_modelo["modelo"]
+    politica = asistente_presupuesto.obtener_politica(db, snapshot["username"])
+    contexto = asistente_presupuesto.construir_contexto(
+        db, config=reg, ahora=ahora
+    )
+    override = (
+        int(politica.allowance_diaria)
+        if politica is not None and politica.allowance_diaria is not None
+        else None
+    )
+    allowance_efectiva = asistente_presupuesto.calcular_allowance_efectiva(
+        reg, contexto, override
+    )
+    motivos_presupuesto = asistente_presupuesto.motivos_presupuesto_agotado(
+        reg, contexto
+    )
+    presupuesto_duro = bool(getattr(reg, "presupuesto_duro", False))
+    if motivos_presupuesto and not presupuesto_duro:
+        log.warning(
+            "asistente_presupuesto_suave_excedido usuario=%s motivos=%s tokens_mes=%s costo_mes=%s",
+            snapshot["username"],
+            ",".join(motivos_presupuesto),
+            contexto.tokens_mes,
+            asistente_presupuesto.formatear_usd(contexto.costo_mes),
+        )
+    solicitudes_ok_hoy = asistente_presupuesto.contar_eventos_usuario(
+        db, snapshot["username"], contexto.fecha_utc, estados=("ok",)
+    )
+    intentos_hoy = asistente_presupuesto.contar_eventos_usuario(
+        db, snapshot["username"], contexto.fecha_utc, estados=("ok", "error")
+    )
+    precios = asistente_presupuesto.precios_por_modelo(db)
     if estado["cupo_agotado"]:
+        _registrar_evento_asistente(
+            snapshot,
+            modelo=modelo_actual,
+            estado="rechazada",
+            motivo="cupo_agotado",
+            allowance_efectiva=allowance_efectiva,
+            retry_after=asistente_presupuesto.segundos_hasta_medianoche(ahora),
+            ahora=ahora,
+        )
         raise CupoAgotado(
             i18n.traducir(idioma_actual, "asistente.cupo_agotado")
+        )
+    decision = asistente_presupuesto.evaluar_limites(
+        ahora=ahora,
+        allowance_efectiva=allowance_efectiva,
+        penalizacion_hasta=(
+            politica.penalizacion_hasta if politica is not None else None
+        ),
+        delay_segundos_usuario=(
+            int(politica.delay_segundos or 0) if politica is not None else 0
+        ),
+        solicitudes_ok_hoy=solicitudes_ok_hoy,
+        intentos_hoy=intentos_hoy,
+        delay_umbral_solicitudes=int(
+            getattr(reg, "delay_umbral_solicitudes", 0) or 0
+        ),
+        delay_segundos_global=int(getattr(reg, "delay_segundos", 0) or 0),
+        presupuesto_duro=presupuesto_duro,
+        presupuesto_agotado=bool(motivos_presupuesto),
+    )
+    if not decision.permitido:
+        _registrar_evento_asistente(
+            snapshot,
+            modelo=modelo_actual,
+            estado=decision.estado_evento,
+            motivo=decision.motivo,
+            demorada=decision.estado_evento == "demorada",
+            allowance_efectiva=allowance_efectiva,
+            retry_after=decision.retry_after,
+            ahora=ahora,
+        )
+        raise LimiteAsistente(
+            estado_evento=decision.estado_evento,
+            motivo=decision.motivo,
+            retry_after=decision.retry_after,
+            allowance_efectiva=allowance_efectiva,
+            clave_mensaje=decision.clave_mensaje,
+            parametros=decision.parametros,
+            idioma=idioma_actual,
         )
 
     paginas = obtener_paginas()
@@ -1718,7 +1924,6 @@ def responder_pregunta(
             "estado": estado_publico(db),
         }
 
-    config_modelo = configuracion_modelo(config=reg)
     db.close()
     fecha_reserva = fecha_utc()
     with SessionLocal() as cupo_db:
@@ -1726,12 +1931,23 @@ def responder_pregunta(
             cupo_db, idioma=idioma_actual, fecha=fecha_reserva
         )
     if not reservado:
+        _registrar_evento_asistente(
+            snapshot,
+            modelo=modelo_actual,
+            estado="rechazada",
+            motivo="cupo_agotado",
+            allowance_efectiva=allowance_efectiva,
+            retry_after=asistente_presupuesto.segundos_hasta_medianoche(ahora),
+            ahora=ahora,
+        )
         raise CupoAgotado(
             i18n.traducir(idioma_actual, "asistente.cupo_agotado")
         )
 
     exito = False
     respuesta: dict | None = None
+    inicio_llamada = time.perf_counter()
+    uso = {"tokens_entrada": 0, "tokens_salida": 0, "tokens_total": 0}
     try:
         mensajes = construir_mensajes(
             pregunta,
@@ -1740,12 +1956,16 @@ def responder_pregunta(
             fotos=fotos_actuales,
             usar_vision=vision,
         )
+        _uso_ultima_llamada.set(None)
         contenido = llamar_modelo(
             mensajes,
             url=config_modelo["url"],
             api_key=config_modelo["api_key"],
             modelo=config_modelo["modelo"],
         )
+        capturado = consumir_uso_llamada()
+        if capturado:
+            uso = capturado
         datos = _extraer_json(contenido)
         paginas_por_slug = {pagina.slug: pagina for pagina in paginas}
         respuesta = validar_respuesta_modelo(
@@ -1753,6 +1973,46 @@ def responder_pregunta(
         )
         respuesta.update(_fotos_de_respuesta(fotos_actuales, vision, idioma_actual))
         exito = True
+    except ModeloError:
+        capturado = consumir_uso_llamada()
+        if capturado:
+            uso = capturado
+        _registrar_evento_asistente(
+            snapshot,
+            modelo=modelo_actual,
+            estado="error",
+            motivo="modelo_error",
+            tokens_entrada=uso.get("tokens_entrada", 0),
+            tokens_salida=uso.get("tokens_salida", 0),
+            tokens_total=uso.get("tokens_total", 0),
+            costo_usd=asistente_presupuesto.calcular_costo_modelo(
+                modelo_actual, uso, precios
+            ),
+            latencia_ms=int((time.perf_counter() - inicio_llamada) * 1000),
+            allowance_efectiva=allowance_efectiva,
+            ahora=ahora,
+        )
+        raise
+    except Exception:
+        capturado = consumir_uso_llamada()
+        if capturado:
+            uso = capturado
+        _registrar_evento_asistente(
+            snapshot,
+            modelo=modelo_actual,
+            estado="error",
+            motivo="error_interno",
+            tokens_entrada=uso.get("tokens_entrada", 0),
+            tokens_salida=uso.get("tokens_salida", 0),
+            tokens_total=uso.get("tokens_total", 0),
+            costo_usd=asistente_presupuesto.calcular_costo_modelo(
+                modelo_actual, uso, precios
+            ),
+            latencia_ms=int((time.perf_counter() - inicio_llamada) * 1000),
+            allowance_efectiva=allowance_efectiva,
+            ahora=ahora,
+        )
+        raise
     finally:
         if not exito:
             try:
@@ -1767,6 +2027,20 @@ def responder_pregunta(
 
     if respuesta is None:
         raise ModeloError("No se pudo obtener la respuesta del asistente")
+    _registrar_evento_asistente(
+        snapshot,
+        modelo=modelo_actual,
+        estado="ok",
+        tokens_entrada=uso.get("tokens_entrada", 0),
+        tokens_salida=uso.get("tokens_salida", 0),
+        tokens_total=uso.get("tokens_total", 0),
+        costo_usd=asistente_presupuesto.calcular_costo_modelo(
+            modelo_actual, uso, precios
+        ),
+        latencia_ms=int((time.perf_counter() - inicio_llamada) * 1000),
+        allowance_efectiva=allowance_efectiva,
+        ahora=ahora,
+    )
     db.expire_all()
     log.info(
         "asistente_respuesta refs=%s sin_cobertura=%s",

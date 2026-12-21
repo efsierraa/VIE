@@ -1,3 +1,5 @@
+[Español](pii.md) · [English](pii-en.md) · [Português](pii-pt.md) · [Français](pii-fr.md)
+
 # Política de protección de PII (#263)
 
 Esta política describe cómo VIE trata los datos personales que guarda, qué campos
@@ -41,14 +43,16 @@ encargo y registro ante la SIC cuando corresponda.
   registra un aviso una sola vez; así una instalación existente sigue funcionando,
   pero la política recomienda la clave dedicada.
 - **Clave previa.** `VIE_PII_KEY_PREVIA` permite descifrar tokens de la clave
-  anterior durante una rotación. Si la clave anterior se derivaba de `VIE_SECRET`,
-  se escribe el valor de `VIE_SECRET` en `VIE_PII_KEY_PREVIA` mientras dure la
-  rotación.
+  anterior durante una rotación y hace que las comparaciones por HMAC acepten tanto
+  el hash actual como el anterior mientras la migración termina de recalcularlos. Si
+  la clave anterior se derivaba de `VIE_SECRET`, se escribe el valor de `VIE_SECRET`
+  en `VIE_PII_KEY_PREVIA` mientras dure la rotación. No se sirven peticiones nuevas
+  hasta que la migración completa; después se retira la clave previa.
 - **Clave incorrecta o ausente.** Un token que no abre con la clave actual ni con la
   previa levanta `PiiDescifradoError`; la migración aborta el arranque con un mensaje
-  explícito y nunca devuelve un valor incorrecto en silencio. Sin `VIE_PII_KEY` ni
-  `VIE_SECRET` en desarrollo se usa el secreto local de desarrollo con aviso; en
-  producción el arranque ya exige `VIE_SECRET`.
+  explícito y nunca devuelve un valor incorrecto en silencio. Si faltan `VIE_PII_KEY`
+  y `VIE_SECRET`, la app falla con error explícito; el secreto local de desarrollo
+  solo se acepta con `VIE_DEV=1`.
 - **HMAC ciego.** Los campos que se igualan o se buscan por duplicado tienen una
   columna auxiliar `*_hash` con HMAC-SHA-256 de una clave derivada aparte
   (`vie-pii-hmac-v1`) y el valor normalizado por campo: usuario y correo en
@@ -115,7 +119,14 @@ reversible existente, **Excepción** documentada abajo.
 | `feedback_attachments` | `filename` | P | Texto cifrado | Cifrado | Nombre aleatorio `storage_key` fuera de la base |
 | `feedback` | `user_agent` | P | Texto plano | Excepción | Metadato técnico para soporte; ver excepciones |
 | `asistente_config` | `api_key_cifrada` | C | Fernet con `VIE_CREDENTIALS_KEY` | Cifrado existente | Nunca se expone |
+| `asistente_config` | `actualizado_por` | P | Texto cifrado | Cifrado | Se muestra descifrado en el panel |
+| `asistente_config` | `export_token_hash` | C | `hmac:v1:` + HMAC o SHA-256 legado | HMAC nuevo / legacy verificado | Token aleatorio; solo hash |
+| `asistente_precio` | `actualizado_por` | P | Texto cifrado | Cifrado | Se muestra descifrado en el panel |
+| `asistente_usuario_politica` | `username`, `actualizado_por` | P | Texto cifrado | Cifrado + HMAC (`username`) | Único por `username_hash`; búsqueda por igualdad |
+| `asistente_uso_evento` | `username` | P | Texto cifrado | Cifrado + HMAC | Agregados por `username_hash`; nunca guarda pregunta ni respuesta |
+| `asistente_auditoria` | `actor`, `entidad`, `detalle` | P | Texto cifrado | Cifrado + HMAC (`actor`) | Auditoría de plataforma; `detalle` puede contener username |
 | `integration_settings` | `smtp_cifrado`, `twilio_cifrado` | C | Fernet con `VIE_CREDENTIALS_KEY` | Cifrado existente | Nunca se exponen |
+| `integration_settings` | `actualizado_por` | P | Texto cifrado | Cifrado | Se muestra descifrado en el panel |
 | `asistente_uso_diario` | `fecha`, `solicitudes` | — | Sin identidad | Exclusión | Solo conteo diario global |
 
 ### Exportaciones, notificaciones y logs
@@ -223,6 +234,8 @@ revisión legal ni el registro ante la SIC cuando aplique.
 | `edit_logs.entity_uuid` en texto plano cuando es un username | Es la referencia que enlaza la edición con la entidad y la interfaz la muestra como etiqueta; cifrarla rompería las consultas de historial y la resolución de etiquetas | Un acceso de lectura a la base ve el username en el historial de ediciones | Solo lo ve administración del conjunto/superadmin; `cambios` sí está cifrado; la contraseña y el resto del perfil están cifrados; revisar en una iteración futura con un hash de referencia |
 | `feedback.user_agent` en texto plano | Se usa para reproducir problemas de soporte; es un dato técnico | Puede identificar un dispositivo o navegador | Solo lo ve administración del conjunto/superadmin; el reporte exige consentimiento y los textos libres están cifrados; retención pendiente de definir por el responsable |
 | `invitations.token_hash` SHA-256 legado en enlaces anteriores | El token original no se guarda; no se puede recalcular el HMAC sin él | Un enlace activo conserva el hash legado hasta que se regenere | Token aleatorio de 32 bytes, vencimiento 72 h, un solo uso, regeneración invalida el anterior; los tokens nuevos usan `hmac:v1:` |
+| `asistente_config.export_token_hash` SHA-256 legado | Los tokens de exportación creados antes de #263 guardan SHA-256; se verifican ambos formatos hasta que se regeneren | Un token activo conserva el hash legado | Token aleatorio de 32 bytes, solo se muestra una vez, se revoca o regenera desde el panel; los tokens nuevos usan `hmac:v1:` |
+| `packages.clave_contingencia` con marcas `marca:`/`auto:` anteriores | El CSV de contingencia debe reconocer filas importadas antes de #263 sin poder reconstruir su HMAC desde el SHA-256 guardado | Un paquete viejo conserva el marcador legado y un duplicado antiguo se reconoce por el candidato legado | La importación compara el HMAC nuevo y el marcador legado; las filas nuevas usan HMAC y el índice único por conjunto sigue activo |
 | `users.totp_backup_hashes` SHA-256 sin clave | El issue mantiene el algoritmo actual de códigos de respaldo y no los hace reversibles | Hash plano de códigos de un solo uso | Códigos aleatorios de un solo uso, límite de intentos de login 2FA, se eliminan al usarse o al regenerar |
 | `document_evidence_photos.image` Fernet derivado de `VIE_SECRET` | Formato previo a #263; cambiarlo sin capa de compatibilidad rompería fotos existentes | La clave depende de `VIE_SECRET` y no de `VIE_PII_KEY` | Se conserva `VIE_SECRET` estable; la foto sigue cifrada, con retención 12 meses y acceso solo guarda/admin; una migración futura puede añadir prefijo y rotación |
 | Búsqueda parcial y orden en memoria | Cifrar impide `ILIKE` y `ORDER BY` sobre el texto | Costo de CPU/memoria en conjuntos grandes | La consulta se acota al conjunto y a los filtros no cifrados; se conservan los límites de resultados y la paginación; evaluar índice de prefijos si el volumen crece |

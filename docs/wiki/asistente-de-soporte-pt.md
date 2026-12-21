@@ -1,8 +1,8 @@
-**Idioma / Language:** [Español](asistente-de-soporte) | [English](asistente-de-soporte-en) | Português
+**Idioma / Language:** [Español](asistente-de-soporte) | [English](asistente-de-soporte-en) | Português | [Français](asistente-de-soporte-fr)
 
 # Assistente de suporte
 
-O botão flutuante do aplicativo inclui **Assistente**, disponível nas telas que mostram o menu flutuante (não aparece em `/soporte` nem em `/admin/soporte`). Abre um diálogo para resolver dúvidas de uso sem sair do aplicativo.
+O botão flutuante do aplicativo inclui **Assistente**, disponível para qualquer conta com sessão nas telas que mostram o menu flutuante (não aparece no login, convite, `/soporte` nem `/admin/soporte`). Abre um diálogo para resolver dúvidas de uso sem sair do aplicativo.
 
 ## Como usá-lo
 

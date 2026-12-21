@@ -264,21 +264,78 @@ revisión marque y se vuelve a ejecutar.
 - Si un hallazgo se rechaza, se explica en la PR con el motivo técnico; nunca se
   ignora en silencio.
 
-## Confirmación con tres workers
+## Modo asamblea: perfiles funcionales
 
-Cuando la evidencia no alcance para tomar una decisión —un juicio de UX con señales
-contradictorias, un riesgo de seguridad o pérdida de datos, un requisito ambiguo— el
-coordinador puede convocar tres workers independientes antes de implementar o mergear.
+Cuando la evidencia no alcance para tomar una decisión —un juicio de UX/UI con señales
+contradictorias, un riesgo de seguridad o pérdida de datos, un requisito ambiguo o una
+decisión de alto impacto— el coordinador puede convocar un modo asamblea con tres
+workers independientes antes de implementar o mergear. La asamblea no reparte
+personalidades inventadas: reparte **perfiles funcionales** con mandato, estándar de
+evidencia y falla que deben vigilar. No se usan rasgos de personalidad ni
+características protegidas para fabricar diversidad. El protocolo completo, las
+plantillas de paquete y acta y el plan de evaluación están en
+[`docs/modo-asamblea.md`](docs/modo-asamblea.md) y
+[English](docs/modo-asamblea-en.md).
 
-Cada worker recibe la misma pregunta y las mismas capturas, medidas o pruebas, sin ver
-el voto de los otros. Responde **confirmo**, **rechazo** o **alternativa**, con la razón
-y la evidencia que la sostiene. Decide la mayoría. Si hay empate o desacuerdo de fondo,
-la decisión vuelve al mantenedor con las tres respuestas; no se mergea por votos.
+### Asientos funcionales
 
-El panel no reemplaza pruebas, OpenCodeReview ni revisión humana, y no se usa para
-cambios rutinarios. Para un cambio estético menor basta la inspección del coordinador y
-la captura que lo demuestre; tres workers son para decisiones que no se resuelven con
-una sola medición.
+- **Persona usuaria o afectada:** representa a residente, guarda, administración o
+  soporte según el caso; aporta escenario concreto, pasos, impacto en claridad,
+  accesibilidad, flujos, roles e idiomas; vigila fricción innecesaria, mensajes
+  confusos, pérdida de acceso o de datos.
+- **Riesgo y seguridad:** protege integridad de datos, permisos, autenticación,
+  acciones irreversibles y abuso; aporta amenaza concreta, activo afectado, condición
+  de explotación, reversibilidad y control compensatorio; vigila tratar acciones
+  externas, datos personales o merges como si fueran reversibles.
+- **Operación y mantenimiento:** cuida complejidad, despliegue, migraciones, costo,
+  soporte y capacidad de retirar el cambio; aporta migración necesaria, pruebas,
+  impacto en `docs/`, wiki, i18n y runbooks, costo de mantenimiento y plan de
+  reversión; vigila cambios difíciles de desplegar, documentar, operar o mantener.
+
+En decisiones de arquitectura, investigación o dominio se puede sustituir un asiento
+por un perfil experto en ese dominio, siempre que los tres sigan siendo funcionalmente
+distintos. Para decisiones de alto riesgo, el coordinador puede asignar al asiento 3 o
+a un cuarto asiento rotatorio el mandato de **abogado del diablo**: formular el mejor
+argumento contra la opción líder y el escenario que la haría fallar. No es una
+personalidad ni un voto de bloqueo; su challenge debe responderse con evidencia y, si
+queda evidencia material sin responder, se escala al mantenedor.
+
+### Protocolo
+
+1. **Paquete común y contextos separados.** El coordinador define la decisión, las
+   opciones en orden aleatorio, los criterios de éxito y la rúbrica, las restricciones
+   y la evidencia verificable (archivos, pruebas, capturas, mediciones, documentación),
+   sin secretos ni datos personales innecesarios. Los tres asientos reciben el mismo
+   paquete y trabajan sin ver el borrador ni el voto de los otros.
+2. **Ronda 0 independiente.** Cada asiento entrega: voto (**confirmo**, **rechazo** o
+   **alternativa**), confianza informativa de 0 a 100, razones y evidencia verificable,
+   el contraargumento más fuerte contra su propia postura y qué información cambiaría
+   su voto (falsador).
+3. **Intercambio estructurado.** El coordinador comparte las posturas anonimizadas y
+   abre como máximo una o dos rondas. Cada asiento responde al argumento más fuerte
+   contrario, corrige errores factuales y dice si mantiene, cambia o matiza su voto. No
+   hay jerarquía ni líder; no se permiten afirmaciones nuevas sin evidencia o sin
+   marcar la incertidumbre.
+4. **Votación final y acta.** Voto final independiente con confianza y justificación
+   breve. El coordinador registra en el issue/PR o acta enlazada: decisión, fecha,
+   asientos y perfiles, paquete y evidencia, votos iniciales y finales, confianza,
+   argumentos clave, disenso no resuelto, tiempo y costo aproximados.
+5. **Regla de decisión.** Decide la mayoría (2 de 3) solo si no queda evidencia
+   material sin responder. Empate 1-1-1, tres alternativas, desacuerdo de fondo,
+   disidencia con evidencia material sin responder o riesgo alto se escalan al
+   mantenedor con las tres posturas y evidencias. Si el cambio es irreversible, afecta
+   seguridad, permisos o datos personales, o es un merge, el panel es asesor: la
+   aprobación del mantenedor no se delega y no se mergea por votos. La evidencia
+   (archivos, pruebas, mediciones, documentación) cuenta más que la retórica; una
+   intuición se registra como intuición y no como prueba favorable.
+
+La asamblea no reemplaza pruebas, OpenCodeReview ni revisión humana, y no se usa para
+cambios rutinarios ni cuando una sola medición, prueba o captura resuelve la duda. Para
+un cambio estético menor basta la inspección del coordinador y la captura que lo
+demuestre. Cualquier cambio a este protocolo o a los asientos va en su propia PR, con
+documentación bilingüe y el plan o resultados del piloto descrito en
+[`docs/modo-asamblea.md`](docs/modo-asamblea.md); no se presenta como mejora de
+exactitud sin medición a igual presupuesto.
 
 ## Frontend
 

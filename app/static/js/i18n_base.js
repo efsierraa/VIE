@@ -14,9 +14,9 @@
   };
 
   // Sincronizar con `IDIOMAS` y `LANG_HTML` de `app/i18n.py` al agregar idiomas.
-  const LOCALES = {es: "es-CO", en: "en-US", pt: "pt-BR"};
+  const LOCALES = {es: "es-CO", en: "en-US", pt: "pt-BR", fr: "fr-CA"};
 
-  // Acepta un código de catálogo (`es`, `en`, `pt`) o un locale BCP-47 como el
+  // Acepta un código de catálogo (`es`, `en`, `pt`, `fr`) o un locale BCP-47 como el
   // `lang` del documento (`pt-BR`); toma los dos primeros caracteres y cae a
   // `es-CO` si no está en la tabla.
   window.localeDeIdioma = function (codigo) {

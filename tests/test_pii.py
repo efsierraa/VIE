@@ -137,6 +137,13 @@ def test_cifrado_hmac_ida_vuelta_y_formato(monkeypatch):
 def test_clave_ausente_deriva_y_clave_incorrecta_falla(monkeypatch):
     monkeypatch.delenv("VIE_PII_KEY", raising=False)
     monkeypatch.delenv("VIE_PII_KEY_PREVIA", raising=False)
+    monkeypatch.delenv("VIE_SECRET", raising=False)
+    monkeypatch.delenv("VIE_DEV", raising=False)
+    with pytest.raises(pii.PiiDescifradoError):
+        pii.hmac_campo("username", "ana")
+    monkeypatch.setenv("VIE_DEV", "1")
+    assert pii.descifrar_texto(pii.cifrar_texto("dato")) == "dato"
+    monkeypatch.delenv("VIE_DEV", raising=False)
     monkeypatch.setenv("VIE_SECRET", "secreto-legado-vie")
     token_legado = pii.cifrar_texto("dato")
     assert pii.descifrar_texto(token_legado) == "dato"
@@ -156,6 +163,42 @@ def test_clave_ausente_deriva_y_clave_incorrecta_falla(monkeypatch):
 
 
 # --- Modelos, reposo y búsquedas -------------------------------------------
+
+
+def test_rotacion_hmac_acepta_hash_y_cifrado_previos(monkeypatch):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app.database import Base
+    from app.models import Conjunto, Organization, User
+
+    monkeypatch.setenv("VIE_PII_KEY", "clave-anterior")
+    monkeypatch.delenv("VIE_PII_KEY_PREVIA", raising=False)
+    motor = create_engine("sqlite://")
+    Base.metadata.create_all(motor)
+    fabrica = sessionmaker(bind=motor)
+    with fabrica() as db:
+        org = Organization(name="Org rotación")
+        conjunto = Conjunto(name="Conjunto rotación", code="rot263", organization=org)
+        db.add_all([org, conjunto])
+        db.flush()
+        db.add(
+            User(
+                username="rot263_user",
+                password_hash="x",
+                nombres="Ana",
+                apellidos="Pérez",
+                role="residente",
+                conjunto_id=conjunto.id,
+            )
+        )
+        db.commit()
+    monkeypatch.setenv("VIE_PII_KEY", "clave-nueva")
+    monkeypatch.setenv("VIE_PII_KEY_PREVIA", "clave-anterior")
+    with fabrica() as db:
+        usuario = db.query(User).filter(User.username == "rot263_user").one()
+        assert usuario.username == "rot263_user"
+    motor.dispose()
 
 
 def test_modelos_cifran_en_reposo_y_buscan_por_campos_hmac():

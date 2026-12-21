@@ -1,0 +1,74 @@
+**Langue / Language:** [Español](cuentas) | [English](cuentas-en) | [Português](cuentas-pt) | Français
+
+# Comptes et invitations
+
+Les comptes appartiennent à un immeuble et ont l’un de ces rôles : `admin` (administration), `guarda`, `residente` ou `piscina`. La superadministration de la plateforme utilise un code d’accès distinct (`plataforma`) et n’est pas un compte d’immeuble. Voir [Entreprise de sécurité et plateforme](empresa-de-seguridad-fr).
+
+| Rôle | Où il travaille | Tour/appt |
+|---|---|---|
+| `admin` | `/admin`, `/admin/cuentas`, `/admin/historial`, `/admin/soporte`. | Non requis. |
+| `guarda` | `/guarda` et `/guarda/paquetes`. | Non requis. |
+| `residente` | `/residente`. | Appartement requis; tour si l’immeuble utilise des tours. |
+| `piscina` | `/piscina`. | Non requis. |
+
+L’administration décide dans `/admin` → **Configuration de l’immeuble** si l’immeuble utilise des tours et comment s’appellent les champs de tour et d’appartement. Les étiquettes changent les formulaires, tableaux, filtres, laissez-passer, messages et exportations sans réécrire les données historiques. Si les tours sont désactivées, le champ disparaît de la création et de la modification, les résidents sont enregistrés avec l’appartement seulement et les comptes historiques conservent leur tour visible. Voir [`docs/configuracion-conjunto.md`](https://github.com/efsierraa/VIE/blob/main/docs/configuracion-conjunto.md).
+
+## Création d’un compte
+
+Depuis `/admin/cuentas` (administration de l’immeuble) ou `/plataforma` (premier administrateur d’un immeuble) :
+
+1. Le compte est créé **inactif** avec prénoms et nom de famille, nom d’utilisateur, rôle et au moins un contact : courriel ou cellulaire compatible WhatsApp.
+2. L’application essaie d’envoyer l’invitation par **courriel** et, s’il manque, est désactivé ou échoue, par **WhatsApp**. Elle n’envoie jamais les deux si le premier a réussi.
+3. Si aucun canal n’est configuré ou s’il échoue, le compte n’est pas annulé : le lien d’invitation s’affiche une fois avec **Copier le lien**, **Ouvrir WhatsApp** et **Ouvrir le courriel**.
+4. La personne invitée ouvre `/invitacion/<token>`, définit son mot de passe (8 à 72 octets), devient active et se connecte à `/login` avec le code de l’immeuble.
+
+```mermaid
+stateDiagram-v2
+  [*] --> pendiente: Compte créé avec invitation
+  pendiente --> activa: La personne invitée définit son mot de passe
+  pendiente --> pendiente: Renvoyer / nouvelle invitation (invalide la précédente)
+  pendiente --> inactiva: Désactiver (révoque le lien)
+  activa --> inactiva: Désactiver
+  inactiva --> activa: Activer
+```
+
+## Invitations
+
+- Une invitation dure **72 heures**, ne fonctionne qu’une seule fois et se régénère depuis le même compte.
+- **Renvoyer l’invitation** ou **Nouvelle invitation** génère un nouveau lien et invalide le précédent.
+- Tant que le compte est en attente d’invitation, **vous ne pouvez pas attribuer de mot de passe manuellement ni l’activer**.
+- La liste de comptes affiche `pendiente de invitación`, `invitación vencida` ou `invitación revocada`.
+- Désactiver le compte révoque le lien en attente.
+- L’invitation n’est envoyée que s’il existe une URL publique HTTPS valide; sinon le lien manuel reste disponible (en HTTP local, il utilise l’origine du navigateur).
+
+## Mot de passe et 2FA
+
+- Le mot de passe doit contenir entre 8 et 72 octets. Il se change dans **Mon profil** (`/cuenta` → **Changer mon mot de passe**).
+- Une fois le compte actif, l’administration peut attribuer un mot de passe depuis **Comptes**.
+- **2FA TOTP obligatoire** pour l’administration et la plateforme : sans code à 6 chiffres, impossible d’entrer dans `/admin` ou `/plataforma`. Les gardes et les résidents peuvent l’activer ou le sauter.
+- Chaque compte qui active la 2FA reçoit 8 codes de secours à usage unique. L’administration peut réinitialiser la 2FA d’un autre compte de son immeuble avec un motif; le superadministrateur de la plateforme se récupère depuis la console (`seed_platform.py --reset-2fa`). Voir [`docs/2fa-admin-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/2fa-admin-fr.md).
+
+## Importer des utilisateurs depuis un CSV
+
+Administration → **Importer des utilisateurs depuis un CSV** crée des comptes **actifs** avec la colonne `clave`; cela diffère de **Nouveau compte**, qui crée des comptes en attente d’invitation.
+
+- En-tête requis, dans l’ordre : `nombres,apellidos,usuario,clave,rol,torre,apartamento`; en option `celular,email` à la fin (si vous utilisez `email`, `celular` doit venir avant).
+- `usuario` : snake_case, de 3 à 50 caractères, unique dans l’immeuble.
+- `clave` : minimum 8 caractères.
+- `rol` : `residente`, `guarda`, `piscina` ou `admin`.
+- `torre` et `apartamento` : pour les résidents, l’appartement est obligatoire et la tour seulement si l’immeuble utilise des tours; vide pour les autres rôles. Avec les tours désactivées, la colonne `torre` doit exister mais peut être vide et sa valeur est ignorée.
+- `celular` : 7 à 15 chiffres; le profil du pays décide du préfixe et des règles (Colombie : les numéros de 10 chiffres commençant par 3 reçoivent `57`; Mexique : les numéros nationaux de 10 chiffres reçoivent `52`; États-Unis : les numéros nationaux de 10 chiffres reçoivent `1`). `email` est enregistré en minuscules.
+- Si une ligne échoue, les autres sont importées quand même et les erreurs sont listées à la fin avec leur numéro de ligne.
+- Fichier UTF-8 (ou CSV Windows classique); l’importateur attend des virgules. Un exemple se trouve dans `/static/ejemplo_usuarios.csv` et le format complet dans le [README](https://github.com/efsierraa/VIE/blob/main/README.fr.md#importation-dutilisateurs-par-csv).
+
+## Contacts et profil
+
+L’administration de l’immeuble voit le pays en lecture seule dans `/admin/cuentas`, et chaque personne le voit dans **Mon profil** (`/cuenta`) lorsque son compte a un immeuble. Seule la superadministration change le pays depuis `/plataforma`. Détails dans [`docs/paises-fr.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-fr.md).
+
+Chaque personne met à jour ses données dans **Mon profil** (`/cuenta`) :
+
+- **Mon cellulaire et mon courriel :** facultatifs dans le profil. Le cellulaire est le numéro WhatsApp pour les avis de colis; les avis ne sont envoyés qu’aux résidents ayant un compte.
+- **Format des codes de l’immeuble :** seule l’administration de l’immeuble choisit entre **code à barres** (défaut) et **QR**. Le choix s’applique à chaque laissez-passer de visite et réclamation de colis de l’immeuble, quel que soit le rôle; les autres comptes voient le format actuel sans contrôle. Les changements de l’administration sont consignés dans le contrôle des modifications.
+- **Vérification en deux étapes** et **Changer mon mot de passe**. Les boutons d’action de chaque section, comme **Reconfigurer le deuxième facteur** et **Régénérer les codes de secours**, sont séparés et s’enroulent sans se toucher sur mobile et ordinateur.
+
+Détails techniques de messagerie et d’invitations : [`docs/integraciones.md`](https://github.com/efsierraa/VIE/blob/main/docs/integraciones.md).

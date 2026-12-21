@@ -1,6 +1,6 @@
 # VIE — Vigilancia de Ingresos y Egresos
 
-[Español](README.md) | English | [Português](README.pt.md)
+[Español](README.md) | English | [Português](README.pt.md) | [Français](README.fr.md)
 
 [![CI](https://github.com/efsierraa/VIE/actions/workflows/ci.yml/badge.svg)](https://github.com/efsierraa/VIE/actions/workflows/ci.yml)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-2ea44f.svg)](LICENSE)
@@ -52,13 +52,13 @@ On mobile, pages are organized with a bottom navigation bar.
 
 ## User documentation
 
-The usage and operation guide for guards, administration, residents, and security companies is in the [VIE wiki](https://github.com/efsierraa/VIE/wiki). Its source pages live in [`docs/wiki/`](docs/wiki/) and are published when changes are merged into `main`; the rule for what is published in the wiki and how it is updated is in [docs/wiki-publicacion.md](docs/wiki-publicacion.md). Development, deployment, backups, security, and technical logs continue in this README and in [`docs/`](docs/).
+The usage and operation guide for guards, administration, residents, and security companies is in the [VIE wiki](https://github.com/efsierraa/VIE/wiki). Its source pages live in [`docs/wiki/`](docs/wiki/) and are published when changes are merged into `main`; each user page has English (`*-en.md`), Portuguese (`*-pt.md`), and French (`*-fr.md`) versions with language links at the top. The rule for what is published in the wiki and how it is updated is in [docs/wiki-publicacion.md](docs/wiki-publicacion.md). The versions of this README are [README.md](README.md), [README.pt.md](README.pt.md), and [README.fr.md](README.fr.md). Development, deployment, backups, security, and technical logs continue in this README and in [`docs/`](docs/).
 
 ## Languages
 
-The interface is available in neutral Latin American Spanish (LATAM) and English. The header shows a selector with flags (Colombia for Spanish, not Spain, and the United Kingdom for English) and the ES and EN codes that switches the language without leaving the current screen and works without JavaScript; the preference is stored in the `vie_idioma` cookie for one year and Spanish is the default. The app declares the active language in `<html lang="...">`, translates templates, JavaScript messages, visible API errors, and export labels, and reads texts from `app/i18n/es.json` and `app/i18n/en.json`.
+The interface is available in neutral Latin American Spanish (LATAM), English (United States), Brazilian Portuguese, and Canadian French. The header shows a selector with flags (Colombia for Spanish, not Spain, the United States for English, Brazil for Portuguese, and Canada for French) and the ES, EN, PT, and FR codes that switch the language without leaving the current screen and work without JavaScript; the preference is stored in the `vie_idioma` cookie for one year and Spanish is the default. The app declares the active language in `<html lang="...">` (`es`, `en-US`, `pt-BR`, or `fr-CA`), translates templates, JavaScript messages, visible API errors, and export labels, and reads texts from `app/i18n/es.json`, `app/i18n/en.json`, `app/i18n/pt.json`, and `app/i18n/fr.json`.
 
-Every interface change updates both catalogs in the same PR; `tests/test_idiomas.py` fails if a key is missing in one language. User documentation is also maintained in both languages: this English README, the English wiki pages (`*-en.md`), and the user guides under `docs/` use Spanish and English counterparts with language links. The architecture, scope, and steps to add texts or languages are in [docs/idiomas.md](docs/idiomas.md).
+Every interface change updates all four catalogs in the same PR; `tests/test_idiomas.py` fails if a key is missing in one language. User documentation is also maintained in all four languages: [README.md](README.md), [README.pt.md](README.pt.md), [README.fr.md](README.fr.md), the wiki pages (`*-en.md`, `*-pt.md`, and `*-fr.md`), and the user guides under `docs/` with their counterparts and language links. The architecture, scope, and steps to add texts or languages are in [docs/idiomas.md](docs/idiomas.md).
 
 ## How it works
 
@@ -155,6 +155,13 @@ The floating button includes **Assistant**, a dialog that answers usage question
 It includes a single composer with a microphone (**Dictate question**, Web Speech API when the browser allows it; text stays editable and no audio is sent or stored), up to **3 JPEG/PNG/WebP photos of 2 MB each** (6 MB total) with preview and remove, and send. Answers render safe Markdown (paragraphs, bold, lists, code, and links only to the wiki), with a **Thinking…** state while waiting; on desktop the dialog can be resized with a handle and remembers its size, while on mobile it fills the screen. It includes the **Continue in Support** link that opens `/soporte` with a `sessionStorage` draft of the question, last answer or notice, references, photos if they fit, and language. Nothing is published automatically: the form requires consent and the draft is cleared on submit. Photos are sent to the model only with `VIE_AGENTE_VISION=1`; otherwise a notice is shown and they are kept for the handoff.
 
 It uses OpenCode Go (`deepseek-v4.1-flash` by default). Platform superadministration configures the API key from `/plataforma → Support assistant`; it is stored encrypted with `VIE_CREDENTIALS_KEY` and is never shown. If no key is stored, the app uses `VIE_AGENTE_API_KEY` as a fallback; without either one it responds unavailable and the panel shows it. The same card enables or disables the assistant and sets a **global** daily request limit (UTC date; `0` or empty = no limit). The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte.md](docs/asistente-soporte.md). The user page is in the wiki: [Support assistant](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-en).
+
+Since #265 the assistant records per-request telemetry (user, role, community, model, tokens,
+estimated cost, latency, and state; never the question text), applies a monthly budget in
+tokens or USD with per-model prices and per-user limits (allowance, delay, penalty, and dynamic
+allowance), and exposes to superadministration the summary, user table, and JSON/CSV export
+with a revocable read-only token. The formulas, endpoints, and `curl` example are in
+[docs/asistente-soporte-en.md](docs/asistente-soporte-en.md#budget-costs-and-per-user-limits-265).
 
 ### Invitations and automatic reminders
 
@@ -547,7 +554,7 @@ The project follows these rules:
 - **Frontend**: Jinja2 and vanilla JavaScript, no bundler or framework, with the Zen of Python as a style guide.
 - **Merge**: only the maintainer (`@efsierraa`) approves or merges PRs.
 
-The complete rules — documentation, PR stacks, review with three workers, and frontend — are in [AGENTS.md](AGENTS.md). Security issues do not go to a public issue: use [SECURITY.md](SECURITY.md).
+The complete rules — documentation, PR stacks, assembly mode with functional profiles, and frontend — are in [AGENTS.md](AGENTS.md); the assembly protocol, templates, and evaluation plan are in [docs/modo-asamblea-en.md](docs/modo-asamblea-en.md) ([Español](docs/modo-asamblea.md)). Security issues do not go to a public issue: use [SECURITY.md](SECURITY.md).
 
 ## License
 

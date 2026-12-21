@@ -1,4 +1,4 @@
-**Idioma / Language:** Español | [English](residente-en) | [Português](residente-pt)
+**Idioma / Language:** Español | [English](residente-en) | [Português](residente-pt) | [Français](residente-fr)
 
 # Residente
 
