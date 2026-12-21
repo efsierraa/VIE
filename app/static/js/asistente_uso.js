@@ -428,7 +428,7 @@ function pintarResumenUso(datos) {
   const costoMes = numeroUso(pres.costo_usd_mes) ?? numeroUso(totales.costo_usd) ?? 0;
   const tokensMes = numeroUso(pres.tokens_mes) ?? totalesTokens;
 
-  fijarTextoUso("asistente-uso-gasto", formatearUsdUso(costoMes));
+  fijarTextoUso("asistente-uso-gasto", formatearUsdUso(totales.costo_usd ?? 0));
   fijarTextoUso("asistente-uso-tokens", formatearEnteroUso(totalesTokens));
   fijarTextoUso("asistente-uso-solicitudes", formatearEnteroUso(totalesSolicitudes));
 
@@ -1353,6 +1353,11 @@ function pintarPresupuestoFormularioUso(pres) {
         limpiarHijosUso(contenedorPrecios);
         if (precios.length) precios.forEach(precio => anadirFilaPrecioUso(precio, true));
         else anadirFilaPrecioUso(null, false);
+        contenedorPrecios.dataset.cargados = JSON.stringify(precios.map(precio => ({
+          modelo: String(precio.modelo || ""),
+          entrada_usd_millon: Number(precio.entrada_usd_millon ?? 0),
+          salida_usd_millon: Number(precio.salida_usd_millon ?? 0),
+        })));
       } else if (!contenedorPrecios.querySelector(".uso-precio-fila")) {
         anadirFilaPrecioUso(null, false);
       }
@@ -1449,11 +1454,13 @@ async function guardarPresupuestoUso(evento) {
 
   let usd = 0;
   if (usdCrudo !== "") {
-    usd = numeroUso(usdCrudo);
-    if (usd === null || usd < 0) {
-      mostrarErrorPresupuestoUso(window.tSeguro("plataforma.uso_error_numero_no_negativo", {
-        campo: window.tSeguro("plataforma.uso_presupuesto_usd"),
-      }));
+    if (!/^\d+(?:\.\d{1,6})?$/.test(usdCrudo)) {
+      mostrarErrorPresupuestoUso(window.tSeguro("plataforma.uso_error_usd"));
+      return;
+    }
+    usd = Number(usdCrudo);
+    if (!Number.isFinite(usd) || usd < 0 || usd > 1000000) {
+      mostrarErrorPresupuestoUso(window.tSeguro("plataforma.uso_error_usd"));
       return;
     }
   }
@@ -1506,16 +1513,36 @@ async function guardarPresupuestoUso(evento) {
     return;
   }
 
+  const campoUsd = campo("presupuesto_mensual_usd");
+  const campoTokens = campo("presupuesto_mensual_tokens");
+  const campoAllowance = campo("allowance_dinamica");
+  const campoDuro = campo("presupuesto_duro");
   const campoMargen = campo("margen_dinamico_pct");
   const campoUmbral = campo("delay_umbral_solicitudes");
   const campoDelay = campo("delay_segundos");
-  const cuerpo = {
-    presupuesto_mensual_usd: usd,
-    presupuesto_mensual_tokens: tokens,
-    allowance_dinamica: Boolean(campo("allowance_dinamica")?.checked),
-    presupuesto_duro: Boolean(campo("presupuesto_duro")?.checked),
-    precios: resultadoPrecios.precios,
-  };
+  const contenedorPrecios = document.getElementById("asistente-uso-precios");
+  const usdDefault = campoUsd ? campoUsd.defaultValue.trim() : "";
+  const tokensDefault = campoTokens ? campoTokens.defaultValue.trim() : "";
+  const quitaPresupuesto = (
+    (numeroUso(usdDefault) ?? 0) > 0 && usdCrudo !== usdDefault && usd === 0
+  ) || (
+    (numeroUso(tokensDefault) ?? 0) > 0 && tokensCrudo !== tokensDefault && tokens === 0
+  );
+  if (
+    quitaPresupuesto
+    && !confirm(window.tSeguro("plataforma.uso_confirmar_quitar_presupuesto"))
+  ) {
+    return;
+  }
+  const cuerpo = {};
+  if (usdCrudo !== usdDefault) cuerpo.presupuesto_mensual_usd = usd;
+  if (tokensCrudo !== tokensDefault) cuerpo.presupuesto_mensual_tokens = tokens;
+  if (campoAllowance && campoAllowance.checked !== campoAllowance.defaultChecked) {
+    cuerpo.allowance_dinamica = campoAllowance.checked;
+  }
+  if (campoDuro && campoDuro.checked !== campoDuro.defaultChecked) {
+    cuerpo.presupuesto_duro = campoDuro.checked;
+  }
   if (margenCrudo !== (campoMargen ? campoMargen.defaultValue.trim() : "")) {
     cuerpo.margen_dinamico_pct = margenCrudo === "" ? 0 : Number(margenCrudo);
   }
@@ -1524,6 +1551,17 @@ async function guardarPresupuestoUso(evento) {
   }
   if (delayCrudo !== (campoDelay ? campoDelay.defaultValue.trim() : "")) {
     cuerpo.delay_segundos = delayCrudo === "" ? 0 : Number(delayCrudo);
+  }
+  const preciosCargados = contenedorPrecios
+    ? (contenedorPrecios.dataset.cargados || "[]")
+    : "[]";
+  if (JSON.stringify(resultadoPrecios.precios) !== preciosCargados) {
+    cuerpo.precios = resultadoPrecios.precios;
+  }
+  if (!Object.keys(cuerpo).length) {
+    form.dataset.pendiente = "0";
+    avisarUso(window.tSeguro("plataforma.uso_sin_cambios"));
+    return;
   }
 
   deshabilitarFormularioUso(form, true);
@@ -1675,10 +1713,16 @@ async function guardarLimitesUso(evento, quitar) {
   const dialogo = document.getElementById("asistente-uso-limites-dialogo");
   if (!dialogo || dialogo.dataset.enCurso === "1") return;
   dialogo.dataset.enCurso = "1";
+  const botonGuardar = document.getElementById("asistente-uso-limites-guardar");
+  const botonQuitar = document.getElementById("asistente-uso-limites-quitar");
+  if (botonGuardar) botonGuardar.disabled = true;
+  if (botonQuitar) botonQuitar.disabled = true;
   try {
     await procesarGuardarLimitesUso(dialogo, quitar);
   } finally {
     delete dialogo.dataset.enCurso;
+    if (botonGuardar) botonGuardar.disabled = false;
+    if (botonQuitar) botonQuitar.disabled = false;
   }
 }
 
@@ -1726,6 +1770,12 @@ async function procesarGuardarLimitesUso(dialogo, quitar) {
     const efectivaOriginalCruda = dialogo.dataset.allowanceEfectivaOriginal || "";
     const efectivaOriginal = efectivaOriginalCruda === "" ? null : numeroUso(efectivaOriginalCruda);
     const penalizacionOriginal = dialogo.dataset.penalizacionOriginal || "";
+    if (
+      penalizacion !== null
+      && mismaFechaMinutoUso(penalizacionOriginal || null, penalizacion)
+    ) {
+      penalizacion = penalizacionOriginal || penalizacion;
+    }
     const bajaAllowance = debeConfirmarBajaAllowanceUso(
       allowance,
       allowanceOriginal,
