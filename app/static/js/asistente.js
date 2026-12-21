@@ -61,7 +61,6 @@ function crearMensaje(lista, rol, texto, conMarkdown, baseWiki) {
   if (conMarkdown && window.VieMarkdown && typeof window.VieMarkdown.renderizar === "function") {
     nodo.appendChild(window.VieMarkdown.renderizar(texto, baseWiki || ""));
   } else {
-    if (conMarkdown) console.warn("VieMarkdown no disponible; la respuesta se muestra como texto.");
     const parrafo = document.createElement("p");
     parrafo.textContent = texto;
     nodo.appendChild(parrafo);
@@ -139,6 +138,7 @@ function configurarAsistente(dialogo) {
   let tamanoGuardado = null;
   let tamanoIniciado = false;
   let finArrastre = null;
+  let puedeEnviar = true;
 
   function enfocarCierre() {
     const objetivo = cerrarX || cerrarPie;
@@ -176,7 +176,8 @@ function configurarAsistente(dialogo) {
     form.hidden = !visible;
     campo.disabled = !visible;
     campo.readOnly = Boolean(readOnly);
-    enviar.disabled = !habilitarEnvio;
+    puedeEnviar = Boolean(visible && habilitarEnvio);
+    enviar.disabled = !puedeEnviar;
   }
 
   function bloquearSesionVencida(enfocar) {
@@ -242,6 +243,16 @@ function configurarAsistente(dialogo) {
     });
     ayudaFotos.hidden = !ayudaFotosVisible;
     if (avisoFotos) avisoFotos.hidden = visionDisponible;
+    sincronizarDescripcionFotos();
+  }
+
+  function sincronizarDescripcionFotos() {
+    if (!entradaFotos) return;
+    const ids = [];
+    if (ayudaFotos && !ayudaFotos.hidden) ids.push("asistente-fotos-ayuda");
+    if (avisoFotos && !avisoFotos.hidden) ids.push("asistente-fotos-aviso");
+    if (ids.length) entradaFotos.setAttribute("aria-describedby", ids.join(" "));
+    else entradaFotos.removeAttribute("aria-describedby");
   }
 
   function mostrarAyudaFotos() {
@@ -249,12 +260,14 @@ function configurarAsistente(dialogo) {
     if (!maxFotos || !maxBytesFoto) return;
     ayudaFotosVisible = true;
     ayudaFotos.hidden = false;
+    sincronizarDescripcionFotos();
   }
 
   function ocultarAyudaFotos() {
     if (!ayudaFotos) return;
     ayudaFotosVisible = false;
     ayudaFotos.hidden = true;
+    sincronizarDescripcionFotos();
   }
 
   function mostrarEstadoFotos(texto) {
@@ -618,7 +631,11 @@ function configurarAsistente(dialogo) {
         }
         finArrastre = null;
         if (persistir && esRedimensionable() && tamanoGuardado) {
-          guardarTamano(tamanoGuardado.ancho, tamanoGuardado.alto);
+          const limites = limitesTamano();
+          const ancho = Math.round(limitarValor(tamanoGuardado.ancho, limites.minAncho, limites.maxAncho));
+          const alto = Math.round(limitarValor(tamanoGuardado.alto, limites.minAlto, limites.maxAlto));
+          tamanoGuardado = {ancho, alto};
+          guardarTamano(ancho, alto);
         }
       };
       const soltar = (fin) => {
@@ -814,11 +831,7 @@ function configurarAsistente(dialogo) {
   function terminarEnvio() {
     dialogo.dataset.enviando = "0";
     form.removeAttribute("aria-busy");
-    enviar.disabled = !(
-      dialogo.dataset.estado === "listo" &&
-      !form.hidden &&
-      !campo.readOnly
-    );
+    enviar.disabled = !puedeEnviar;
   }
 
   function bloquearPorCupo() {
@@ -890,7 +903,7 @@ function configurarAsistente(dialogo) {
       window.removeEventListener("resize", manejarResize);
       return;
     }
-    sincronizarTamano();
+    if (dialogo.open) sincronizarTamano();
   }
   window.addEventListener("resize", manejarResize);
 
@@ -1005,10 +1018,6 @@ function configurarAsistente(dialogo) {
       llevarRespuestaAVista(respuestaNueva);
     } finally {
       if (pensando) quitarPensando(pensando);
-      const contenedorMensajes = lista.parentNode;
-      if (contenedorMensajes) {
-        contenedorMensajes.querySelectorAll(".asistente-pensando").forEach(quitarPensando);
-      }
       terminarEnvio();
     }
   });

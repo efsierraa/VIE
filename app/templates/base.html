@@ -84,7 +84,7 @@
           <button type="button" id="asistente-voz" class="boton-icono" aria-pressed="false" data-dictando="false" aria-label="{{ t('asistente.voz_activar') }}" aria-describedby="asistente-voz-estado">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M8 21h8"/></svg>
           </button>
-          <input id="asistente-fotos" class="solo-lector" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="asistente-fotos-ayuda asistente-fotos-aviso">
+          <input id="asistente-fotos" class="solo-lector" type="file" accept="image/jpeg,image/png,image/webp" multiple>
           <label class="boton-icono" for="asistente-fotos">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 15-5-5-8 8"/></svg>
             <span class="solo-lector">{{ t('asistente.fotos_adjuntar') }}</span>
@@ -107,7 +107,7 @@
       <button type="button" id="asistente-cerrar" class="button secundario">{{ t('comun.cerrar') }}</button>
     </div>
   </div>
-  <button type="button" id="asistente-redimensionar" class="asistente-redimensionar" aria-label="{{ t('asistente.redimensionar_aria') }}" title="{{ t('asistente.redimensionar_aria') }}">
+  <button type="button" id="asistente-redimensionar" class="asistente-redimensionar" aria-label="{{ t('asistente.redimensionar_aria') }}" title="{{ t('asistente.redimensionar_aria') }}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 15 15 20M20 10 10 20M20 5 5 20"/></svg>
   </button>
 </dialog>

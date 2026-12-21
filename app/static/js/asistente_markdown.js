@@ -6,11 +6,11 @@
     if (valor.trim().startsWith("//")) return "";
     const prefijo = base.trim().replace(/\/+$/, "");
     if (!prefijo || prefijo.includes("?") || prefijo.includes("#")) return "";
-    if (!prefijo) return "";
     try {
       const url = new URL(valor);
       const baseUrl = new URL(prefijo + "/");
       if (url.username || url.password) return "";
+      if (url.search || url.hash) return "";
       if (url.protocol !== baseUrl.protocol || url.origin !== baseUrl.origin) return "";
       const rutaBase = baseUrl.pathname.replace(/\/+$/, "") + "/";
       if (!url.pathname.startsWith(rutaBase)) return "";
@@ -211,7 +211,8 @@
         const lista = document.createElement(ordenada ? "ol" : "ul");
         const patron = ordenada ? /^\s*\d+\.\s+(.*)$/ : /^\s*[-*]\s+(.*)$/;
         if (ordenada) {
-          const numeroInicial = Number.parseInt(linea.match(/^\s*(\d+)\./)[1], 10);
+          const inicio = linea.match(/^\s*(\d+)/);
+          const numeroInicial = Number.parseInt(inicio ? inicio[1] : "1", 10);
           if (numeroInicial > 1) lista.setAttribute("start", String(numeroInicial));
         }
         while (i < lineas.length && (ordenada ? esItemOrdenado(lineas[i]) : esItemDesordenado(lineas[i]))) {

@@ -1872,7 +1872,6 @@ dialog.dialogo-asistente[open] {
   animation: asistente-aparecer 0.18s ease-out;
 }
 dialog.dialogo-asistente::backdrop { background: rgba(0, 0, 0, 0.45); }
-dialog.dialogo-asistente [hidden] { display: none !important; }
 .dialogo-asistente-cabecera {
   flex: none;
   display: flex;
@@ -2045,13 +2044,18 @@ dialog.dialogo-asistente [hidden] { display: none !important; }
   resize: none;
 }
 .dialogo-asistente-compositor textarea:focus { outline: none; }
+.dialogo-asistente-compositor textarea:focus-visible {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
+}
 .dialogo-asistente-herramientas {
   display: flex;
   align-items: center;
   gap: 0.05rem;
   flex: none;
 }
-.dialogo-asistente .boton-icono {
+.dialogo-asistente .boton-icono,
+.dialogo-asistente label.boton-icono {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2084,7 +2088,8 @@ dialog.dialogo-asistente [hidden] { display: none !important; }
   outline-offset: 2px;
 }
 .dialogo-asistente .boton-icono:disabled { opacity: 0.45; cursor: not-allowed; }
-#asistente-fotos:focus-visible + label[for="asistente-fotos"] {
+#asistente-fotos:focus-visible + label[for="asistente-fotos"],
+.dialogo-asistente-herramientas:has(#asistente-fotos:focus-visible) label[for="asistente-fotos"] {
   outline: 2px solid var(--verde);
   outline-offset: 2px;
 }
@@ -2146,7 +2151,7 @@ dialog.dialogo-asistente [hidden] { display: none !important; }
   flex: none;
   min-height: 44px;
 }
-.dialogo-asistente-pie { padding-right: 3rem; }
+.dialogo-asistente-pie { padding-right: 3.25rem; }
 .dialogo-asistente-enlaces {
   display: flex;
   align-items: center;
