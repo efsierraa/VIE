@@ -34,8 +34,6 @@ from dataclasses import dataclass
 from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app import i18n
-
 PAIS_DEFECTO = "CO"
 log = logging.getLogger(__name__)
 
@@ -724,6 +722,8 @@ def _validar_catalogo() -> None:
         raise RuntimeError(
             "ZONAS_POR_PAIS tiene países no habilitados: " + ", ".join(zonas_sobrantes)
         )
+    from app import i18n
+
     catalogos = i18n.catalogos()
     zonas_catalogo = {zona for zonas in ZONAS_POR_PAIS.values() for zona in zonas}
     for idioma, catalogo in catalogos.items():
@@ -958,7 +958,11 @@ def zona_horaria_efectiva(conjunto) -> ZoneInfo:
         return _zoneinfo(perfil.zona_horaria)
     except (ZoneInfoNotFoundError, ValueError, TypeError):
         log.warning("zona_horaria_perfil_invalida perfil=%s", perfil.codigo)
-        return _zoneinfo(PERFILES[PAIS_DEFECTO].zona_horaria)
+        try:
+            return _zoneinfo(PERFILES[PAIS_DEFECTO].zona_horaria)
+        except (ZoneInfoNotFoundError, ValueError, TypeError, KeyError):
+            log.error("zona_horaria_defecto_invalida")
+            return ZoneInfo("UTC")
 
 
 def origen_zona_horaria(conjunto) -> str:
@@ -991,6 +995,14 @@ def validar_zona_horaria(
                 "error.pais.no_soportado",
                 f"País no soportado: {codigo}",
                 codigo=str(codigo or ""),
+            )
+        )
+    if len(texto) > 64:
+        raise ZonaHorariaInvalida(
+            _texto_i18n(
+                "error.zona_horaria.invalida",
+                f"Zona horaria no válida para este país: {texto}",
+                zona=texto,
             )
         )
     zonas = ZONAS_POR_PAIS.get(codigo, ())

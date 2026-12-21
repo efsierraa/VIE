@@ -446,7 +446,7 @@ def _agregar_zona_horaria_conjunto() -> None:
                 "No se pudo agregar la columna zona_horaria a conjuntos"
             ) from exc
         if not _error_columna_existente(exc, "zona_horaria"):
-            _vie_log.warning(
+            _vie_log.exception(
                 "agregar_zona_horaria_conjunto_carrera_no_duplicada tipo=%s detalle=%s",
                 type(exc).__name__,
                 exc,
