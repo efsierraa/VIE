@@ -153,14 +153,22 @@ def _hay_indice_pool(conn) -> bool:
 def _indice_pool_es_hash(conn) -> bool:
     """True si el índice de piscina ya apunta a la columna HMAC ciega."""
     if engine.dialect.name == "postgresql":
-        filas = conn.exec_driver_sql(
-            "SELECT a.attname FROM pg_index i "
+        fila = conn.exec_driver_sql(
+            "SELECT i.indisunique, i.indpred IS NOT NULL, "
+            "pg_get_indexdef(i.indexrelid) "
+            "FROM pg_index i "
             "JOIN pg_class c ON c.oid = i.indexrelid "
-            "JOIN pg_attribute a ON a.attrelid = i.indrelid "
-            "AND a.attnum = ANY(i.indkey) "
             "WHERE c.relname = 'uq_pool_nino_abierto'"
-        ).all()
-        return [str(fila[0]).lower() for fila in filas] == ["menor_nombre_hash"]
+        ).first()
+        if fila is None:
+            return False
+        definicion = str(fila[2]).lower()
+        return bool(
+            fila[0]
+            and fila[1]
+            and "menor_nombre_hash" in definicion
+            and "acompanante_acceso_id" in definicion
+        )
     indices = conn.exec_driver_sql("PRAGMA index_list('pool_access')").all()
     if not any(len(fila) > 1 and fila[1] == "uq_pool_nino_abierto" for fila in indices):
         return False
@@ -1206,11 +1214,15 @@ def _migrar_pii() -> None:
             continue
         presentes = {c["name"] for c in inspect(engine).get_columns(tabla)}
         texto_cols = [c for c in spec.get("texto", ()) if c in presentes]
-        hashes = [
-            h
-            for h in spec.get("hashes", ())
-            if h[0] in presentes and h[1] in presentes
-        ]
+        hashes = []
+        for h in spec.get("hashes", ()):
+            if h[1] not in presentes:
+                raise RuntimeError(
+                    f"Falta la columna origen {tabla}.{h[1]} para calcular "
+                    f"{h[0]}; completa el esquema antes de arrancar"
+                )
+            if h[0] in presentes:
+                hashes.append(h)
         if not texto_cols and not hashes:
             continue
         pk_cols = (
@@ -1244,9 +1256,13 @@ def _migrar_pii() -> None:
                     break
                 for fila in filas:
                     plano: dict[str, str | None] = {}
+                    originales: dict[str, object] = {}
                     updates: dict[str, object] = {}
+                    cambios_cifrado = 0
+                    cambios_hash = 0
                     for columna in texto_cols:
                         valor = fila[idx_texto[columna]]
+                        originales[columna] = valor
                         try:
                             nuevo, plano_valor = pii.preparar_migracion_texto(valor)
                         except pii.PiiDescifradoError as error:
@@ -1257,24 +1273,41 @@ def _migrar_pii() -> None:
                             ) from error
                         if nuevo != valor:
                             updates[columna] = nuevo
-                            resumen["cifrados"] += 1
+                            cambios_cifrado += 1
                         plano[columna] = plano_valor
                     for hash_col, origen, campo in hashes:
                         esperado = pii.hmac_campo(campo, plano.get(origen))
-                        if fila[idx_hash[hash_col]] != esperado:
+                        originales[hash_col] = fila[idx_hash[hash_col]]
+                        if originales[hash_col] != esperado:
                             updates[hash_col] = esperado
-                            resumen["hashes"] += 1
+                            cambios_hash += 1
                     if updates:
                         asignaciones = ", ".join(f"{c} = :{c}" for c in updates)
                         parametros = dict(updates)
                         parametros["_pii_id"] = fila[0]
-                        conn.execute(
+                        condiciones = []
+                        for columna in updates:
+                            valor_original = originales[columna]
+                            if valor_original is None:
+                                condiciones.append(f"{columna} IS NULL")
+                            else:
+                                parametros[f"_pii_orig_{columna}"] = valor_original
+                                condiciones.append(
+                                    f"{columna} = :_pii_orig_{columna}"
+                                )
+                        # Actualización optimista: si otra instancia ya
+                        # migró la fila, no se pisa su resultado.
+                        resultado = conn.execute(
                             text(
                                 f"UPDATE {tabla} SET {asignaciones} "
-                                f"WHERE {clave_tabla} = :_pii_id"
+                                f"WHERE {clave_tabla} = :_pii_id "
+                                f"AND {' AND '.join(condiciones)}"
                             ),
                             parametros,
                         )
+                        if resultado.rowcount:
+                            resumen["cifrados"] += cambios_cifrado
+                            resumen["hashes"] += cambios_hash
                 ultimo = filas[-1][0]
 
         if "photo" in spec.get("binary", ()) and tabla in tablas and "photo" in presentes:
@@ -1306,11 +1339,15 @@ def _migrar_pii() -> None:
                                 "arrancar"
                             ) from error
                         if bytes(nuevo or b"") != bytes(valor or b""):
-                            conn.execute(
-                                text("UPDATE packages SET photo = :photo WHERE id = :id"),
-                                {"photo": nuevo, "id": fila[0]},
+                            resultado = conn.execute(
+                                text(
+                                    "UPDATE packages SET photo = :photo "
+                                    "WHERE id = :id AND photo = :original"
+                                ),
+                                {"photo": nuevo, "id": fila[0], "original": valor},
                             )
-                            resumen["fotos"] += 1
+                            if resultado.rowcount:
+                                resumen["fotos"] += 1
                     ultimo_id = fotos[-1][0]
 
         for hash_col, _origen, _campo in hashes:
@@ -1359,20 +1396,18 @@ def _migrar_pii() -> None:
             )
     if "asistente_uso_evento" in tablas:
         with engine.begin() as conn:
-            conn.exec_driver_sql(
-                "DROP INDEX IF EXISTS ix_asistente_uso_evento_fecha_username"
-            )
-            conn.exec_driver_sql(
-                "DROP INDEX IF EXISTS ix_asistente_uso_evento_fecha_username_hash"
-            )
-            conn.exec_driver_sql(
-                "DROP INDEX IF EXISTS ix_asistente_uso_evento_username"
-            )
-            conn.exec_driver_sql(
-                "CREATE INDEX IF NOT EXISTS "
-                "ix_asistente_uso_evento_fecha_username_hash "
-                "ON asistente_uso_evento (fecha_utc, username_hash)"
-            )
+            for nombre in (
+                "ix_asistente_uso_evento_fecha_username",
+                "ix_asistente_uso_evento_username",
+            ):
+                if _hay_indice(conn, nombre):
+                    conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
+            if not _hay_indice(conn, "ix_asistente_uso_evento_fecha_username_hash"):
+                conn.exec_driver_sql(
+                    "CREATE INDEX IF NOT EXISTS "
+                    "ix_asistente_uso_evento_fecha_username_hash "
+                    "ON asistente_uso_evento (fecha_utc, username_hash)"
+                )
     if "packages" in tablas:
         cols_paquetes = {c["name"] for c in inspect(engine).get_columns("packages")}
         if {"conjunto_id", "tercero", "status"} <= cols_paquetes:

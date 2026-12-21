@@ -29,21 +29,28 @@ def main() -> int:
     if not (os.environ.get("VIE_PII_KEY") or "").strip():
         print("Falta VIE_PII_KEY: define la clave nueva antes de rotar.", file=sys.stderr)
         return 2
-    from app.database import engine
-    from app.main import migrar_pii
-    from app import pii
-
+    engine = None
     try:
+        from app.database import engine
+        from app.main import migrar_pii
+
         migrar_pii()
     except Exception as exc:  # mensaje explícito, sin PII ni clave
-        detalle = pii.redactar_pii(str(exc))[:300]
+        try:
+            from app import pii
+
+            detalle = pii.redactar_pii(str(exc))[:300]
+        except Exception:
+            detalle = ""
+        sufijo = f": {detalle}" if detalle else ""
         print(
-            f"La rotación de PII falló: {type(exc).__name__}: {detalle}",
+            f"La rotación de PII falló: {type(exc).__name__}{sufijo}",
             file=sys.stderr,
         )
         return 1
     finally:
-        engine.dispose()
+        if engine is not None:
+            engine.dispose()
     print("Rotación de PII completada; retira VIE_PII_KEY_PREVIA tras verificar la app.")
     return 0
 

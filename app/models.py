@@ -1,6 +1,6 @@
 import re
 
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, event, func, text
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, event, func, inspect as sa_inspect, text
 from sqlalchemy.orm import relationship
 
 from app import i18n, pii
@@ -647,16 +647,36 @@ def _sincronizar_hash_pii(modelo, pares):
     if getattr(modelo, "_pii_hash_registrado", False):
         return
 
-    def _antes(mapper, connection, target):
+    def _antes(mapper, connection, target, insertar):
+        estado = None if insertar else sa_inspect(target, raiseerr=False)
         for atributo, columna, campo in pares:
+            if estado is not None:
+                try:
+                    historial = estado.attrs[atributo].history
+                except (KeyError, AttributeError):
+                    historial = None
+                if historial is not None and not historial.has_changes():
+                    continue
             valor = getattr(target, atributo, None)
             # El atributo suele ser texto plano; si alguien asigna un token
             # enc:v1: se descifra para que el HMAC coincida con la migración.
             valor = pii.descifrar_texto(valor)
             setattr(target, columna, pii.hmac_campo(campo, valor))
 
-    event.listen(modelo, "before_insert", _antes)
-    event.listen(modelo, "before_update", _antes)
+    event.listen(
+        modelo,
+        "before_insert",
+        lambda mapper, connection, target: _antes(
+            mapper, connection, target, True
+        ),
+    )
+    event.listen(
+        modelo,
+        "before_update",
+        lambda mapper, connection, target: _antes(
+            mapper, connection, target, False
+        ),
+    )
     modelo._pii_hash_registrado = True
 
 

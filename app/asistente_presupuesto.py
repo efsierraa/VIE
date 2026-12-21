@@ -1289,11 +1289,19 @@ def _mapa_conjuntos(db: Session) -> dict[int, str]:
     return {fila.id: fila.name for fila in db.query(Conjunto).all()}
 
 
-def _agregados_por_username(
+def _agregados_uso(
     db: Session, inicio: date, fin: date, *, solo: set[str] | None = None
-) -> dict[str, tuple]:
+) -> list[tuple]:
+    """Agrega por username_hash y toma el username del evento más reciente.
+
+    No se usa MAX(username): sobre texto cifrado el orden lexicográfico no
+    representa al usuario y puede devolver un token distinto tras una
+    rotación. El id máximo del grupo identifica un evento concreto y su
+    username se descifra por el ORM.
+    """
     consulta = db.query(
-        func.max(AsistenteUsoEvento.username),
+        AsistenteUsoEvento.username_hash,
+        func.max(AsistenteUsoEvento.id),
         func.count(AsistenteUsoEvento.id),
         func.coalesce(func.sum(AsistenteUsoEvento.tokens_total), 0),
         func.coalesce(func.sum(AsistenteUsoEvento.costo_usd), 0),
@@ -1309,17 +1317,39 @@ def _agregados_por_username(
     )
     if solo is not None:
         if not solo:
-            return {}
+            return []
         consulta = consulta.filter(AsistenteUsoEvento.username.in_(solo))
-    resultado = {}
-    for fila in consulta.group_by(AsistenteUsoEvento.username_hash).all():
-        # `func.max` sobre la columna Pii puede entregar el texto ya
-        # descifrado por el TypeDecorator o el token crudo según el dialecto;
-        # `descifrar_texto` normaliza ambos casos sin tocar texto plano.
-        username = pii.descifrar_texto(fila[0])
+    filas = consulta.group_by(AsistenteUsoEvento.username_hash).all()
+    ids = [fila[1] for fila in filas]
+    if not ids:
+        return []
+    eventos = {
+        fila[0]: fila[1]
+        for fila in db.query(
+            AsistenteUsoEvento.id, AsistenteUsoEvento.username
+        )
+        .filter(AsistenteUsoEvento.id.in_(ids))
+        .all()
+    }
+    resultado = []
+    for fila in filas:
+        username = eventos.get(fila[1])
         if username:
-            resultado[username] = (fila[1], fila[2], fila[3], fila[4], fila[5])
+            resultado.append(
+                (username, fila[2], fila[3], fila[4], fila[5], fila[6])
+            )
     return resultado
+
+
+def _agregados_por_username(
+    db: Session, inicio: date, fin: date, *, solo: set[str] | None = None
+) -> dict[str, tuple]:
+    return {
+        username: (solicitudes, tokens, costo, demoradas, rechazadas)
+        for username, solicitudes, tokens, costo, demoradas, rechazadas in _agregados_uso(
+            db, inicio, fin, solo=solo
+        )
+    }
 
 
 def _ultimos_eventos(
@@ -1401,7 +1431,6 @@ def _entradas_usuarios(
 _CTE_USUARIOS = """
 WITH agg AS (
     SELECT username_hash,
-           MAX(username) AS username,
            COUNT(*) AS solicitudes,
            COALESCE(SUM(tokens_total), 0) AS tokens_total,
            COALESCE(SUM(costo_usd), 0) AS costo_total,
@@ -1413,7 +1442,7 @@ WITH agg AS (
     GROUP BY username_hash
 ),
 ultimos AS (
-    SELECT a.username_hash, a.username, e.rol, e.conjunto
+    SELECT a.username_hash, e.username, e.rol, e.conjunto
     FROM asistente_uso_evento e
     JOIN agg a ON a.ultimo_id = e.id
 ),
@@ -1446,9 +1475,10 @@ base AS (
     JOIN agg a ON a.username_hash = f.username_hash
     WHERE f.role = 'superadmin'
     UNION ALL
-    SELECT a.username_hash, a.username, '' AS nombres, '' AS apellidos,
+    SELECT a.username_hash, ul.username, '' AS nombres, '' AS apellidos,
            '' AS rol_usuario, '' AS conjunto_usuario
     FROM agg a
+    JOIN ultimos ul ON ul.username_hash = a.username_hash
     WHERE NOT EXISTS (
         SELECT 1 FROM user_first f WHERE f.username_hash = a.username_hash
     )
@@ -1735,27 +1765,11 @@ def _resumen_top_usuarios(
     config: AsistenteConfig | None,
     contexto: ContextoPresupuesto,
 ) -> list[dict]:
-    filas = (
-        db.query(
-            func.max(AsistenteUsoEvento.username),
-            func.count(AsistenteUsoEvento.id),
-            func.coalesce(func.sum(AsistenteUsoEvento.tokens_total), 0),
-            func.coalesce(func.sum(AsistenteUsoEvento.costo_usd), 0),
-            func.coalesce(
-                func.sum(case((AsistenteUsoEvento.estado == "demorada", 1), else_=0)),
-                0,
-            ),
-        )
-        .filter(
-            AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
-            AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
-        )
-        .group_by(AsistenteUsoEvento.username_hash)
-        .all()
-    )
     filas = [
-        (pii.descifrar_texto(fila[0]) or "", *fila[1:])
-        for fila in filas
+        (username, solicitudes, tokens, costo, demoradas)
+        for username, solicitudes, tokens, costo, demoradas, _rechazadas in _agregados_uso(
+            db, inicio, fin
+        )
     ]
     filas.sort(
         key=lambda fila: (-int(fila[2] or 0), -int(fila[1] or 0), fila[0] or "")

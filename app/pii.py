@@ -276,8 +276,12 @@ def _digests_hmac(campo: str, valor) -> list[str]:
 
 
 def hmac_token(token: str) -> str:
-    digest = hmac_campo("token", token or "")
-    return PREFIJO_HMAC + (digest or "")
+    if not isinstance(token, str) or token == "":
+        raise ValueError("token vacío para HMAC")
+    digest = hmac_campo("token", token)
+    if not digest:
+        raise ValueError("token sin contenido para HMAC")
+    return PREFIJO_HMAC + digest
 
 
 def redactar_pii(texto: str | None) -> str:
@@ -312,6 +316,9 @@ def redactar_pii(texto: str | None) -> str:
         _seudonimo,
         salida,
     )
+    # Cualquier etiqueta conocida que no haya cerrado por longitud o formato
+    # redacta el resto de la línea en lugar de dejar el valor en claro.
+    salida = re.sub(rf"(?i)\b({claves})=(?!pii:)[^\n]*", r"\1=***", salida)
     salida = re.sub(r"(?i)\bcambios=.*$", "cambios=***", salida)
     return salida
 
