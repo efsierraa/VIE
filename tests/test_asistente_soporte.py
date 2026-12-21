@@ -1083,6 +1083,14 @@ def test_asistente_visible_para_residente_en_su_pagina(client, monkeypatch):
     assert r.status_code == 200, r.text
     assert r.json()["respuesta"]["texto"] == "Respuesta de prueba."
 
+    # El residente conserva el asistente en las demás pantallas con menú flotante.
+    for ruta in ("/cuenta", "/acerca"):
+        html_ruta = client.get(ruta).text
+        assert 'class="fab"' in html_ruta
+        assert 'id="dialogo-asistente"' in html_ruta
+        assert 'aria-controls="dialogo-asistente"' in html_ruta
+        assert "asistente.js" in html_ruta
+
     # /soporte sigue sin menú flotante ni diálogo.
     soporte = client.get("/soporte").text
     assert 'class="fab"' not in soporte
@@ -1094,6 +1102,41 @@ def test_asistente_visible_para_residente_en_su_pagina(client, monkeypatch):
     assert admin_soporte.status_code == 403
     assert 'id="dialogo-asistente"' not in admin_soporte.text
     assert 'class="fab"' not in admin_soporte.text
+
+
+def test_base_residente_sin_tabs_en_contexto_no_falla():
+    from starlette.requests import Request
+
+    from app import i18n
+    from app.database import SessionLocal
+    from app.models import User
+    from app.routers.web import templates
+
+    with SessionLocal() as db:
+        user = db.query(User).filter(User.username == "residente1").first()
+        assert user is not None
+        request = Request(
+            {
+                "type": "http",
+                "method": "GET",
+                "path": "/residente",
+                "headers": [],
+                "query_string": b"",
+                "server": ("testserver", 80),
+                "scheme": "http",
+                "root_path": "",
+            }
+        )
+        contexto = {
+            "request": request,
+            "user": user,
+            **i18n.contexto_plantilla(request),
+        }
+        html = templates.env.get_template("base.html").render(contexto)
+
+    assert 'class="fab"' in html
+    assert 'id="dialogo-asistente"' in html
+    assert 'aria-controls="dialogo-asistente"' in html
 
 
 def test_asistente_visible_por_rol_y_oculto_en_soporte(client, cliente_superadmin):
