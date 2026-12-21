@@ -1829,6 +1829,7 @@
   "js.paquetes_csv.error_http": "{mensaje} (HTTP {status})",
   "js.paquetes_csv.reintento_seguro": "Retrying with the same file does not duplicate packages.",
   "js.paquetes_csv.error_respuesta": "The server response is missing the import summary; review the preview again.",
+  "js.paquetes_csv.error_columnas": "The preview table is missing expected columns; reload the page.",
   "error.api.paquetes_csv_vacio": "The CSV is empty or has no data rows",
   "error.api.paquetes_csv_grande": "The CSV cannot exceed {max} MB",
   "error.api.paquetes_csv_tipo": "The file must be a CSV",
@@ -1853,7 +1854,7 @@
   "error.api.paquetes_csv_residente_ambiguo": "Ambiguous match: {n} active residents share those details; write usuario",
   "error.api.paquetes_csv_tercero_nombre": "For a tercero, write nombres and apellidos",
   "error.api.paquetes_csv_duplicado_guia": "A package at the gate already has tracking number {guia} in this community",
-  "error.api.paquetes_csv_duplicado_marca": "A row with that unique mark was already imported",
+  "error.api.paquetes_csv_duplicado_marca": "A row with that marca_unica was already imported",
   "error.api.paquetes_csv_duplicado_fila": "This row was already imported (same date, recipient, and content)",
   "error.api.paquetes_csv_error_guardar": "The row could not be saved due to a data conflict; review the file and try again"
 }

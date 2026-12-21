@@ -1829,6 +1829,7 @@
   "js.paquetes_csv.error_http": "{mensaje} (HTTP {status})",
   "js.paquetes_csv.reintento_seguro": "El reintento con el mismo archivo no duplica paquetes.",
   "js.paquetes_csv.error_respuesta": "La respuesta del servidor no trae el resumen de la importación; revisa la vista previa.",
+  "js.paquetes_csv.error_columnas": "La tabla de vista previa no tiene todas las columnas esperadas; recarga la página.",
   "error.api.paquetes_csv_vacio": "El CSV está vacío o no tiene filas de datos",
   "error.api.paquetes_csv_grande": "El CSV no puede superar {max} MB",
   "error.api.paquetes_csv_tipo": "El archivo debe ser un CSV",

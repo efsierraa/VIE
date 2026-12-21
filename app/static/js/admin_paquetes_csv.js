@@ -33,9 +33,9 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     etiqueta: th.textContent.trim(),
   }));
   const CLAVES_COLUMNAS_CSV = ["linea", "estado", "paquete", "motivo"];
-  if (CLAVES_COLUMNAS_CSV.some(clave => !columnasCsv.some(col => col.clave === clave))) {
-    console.warn("paquetes_csv_columnas_incompletas");
-  }
+  const columnasCompletas = CLAVES_COLUMNAS_CSV.every(
+    clave => columnasCsv.some(col => col.clave === clave)
+  );
   const ETIQUETAS_ESTADO_CSV = {
     crear: "js.paquetes_csv.estado_crear",
     creado: "js.paquetes_csv.estado_creado",
@@ -132,23 +132,33 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     return td;
   }
 
+  function valorScalarCsv(valor) {
+    if (typeof valor === "string") return valor.trim();
+    if (typeof valor === "number" || typeof valor === "boolean") return String(valor);
+    return "";
+  }
+
   function lineasPaqueteCsv(fila) {
-    let destinatario = fila.destinatario || "";
+    let destinatario = valorScalarCsv(fila.destinatario);
     if (destinatario === "residente") {
       destinatario = texto("paquetes_csv.destinatario_residente");
     } else if (destinatario === "tercero") {
       destinatario = texto("paquetes_csv.destinatario_tercero");
     }
-    const nombre = String(fila.nombre || "").trim();
+    const nombre = valorScalarCsv(fila.nombre);
     if (nombre) destinatario = destinatario ? destinatario + " · " + nombre : nombre;
+    const guia = valorScalarCsv(fila.guia);
+    const recibidoPor = valorScalarCsv(fila.recibido_por);
     return [
-      String(fila.fecha_hora || ""),
+      valorScalarCsv(fila.fecha_hora),
       destinatario,
-      [fila.destino || "", fila.descripcion || ""].filter(Boolean).join(" · "),
+      [valorScalarCsv(fila.destino), valorScalarCsv(fila.descripcion)]
+        .filter(Boolean)
+        .join(" · "),
       [
-        fila.guia ? texto("js.paquetes_csv.guia_preview", {guia: fila.guia}) : "",
-        fila.recibido_por
-          ? texto("js.paquetes_csv.recibido_preview", {nombre: fila.recibido_por})
+        guia ? texto("js.paquetes_csv.guia_preview", {guia}) : "",
+        recibidoPor
+          ? texto("js.paquetes_csv.recibido_preview", {nombre: recibidoPor})
           : "",
       ].filter(Boolean).join(" · "),
     ].filter(Boolean);
@@ -214,10 +224,10 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     return archivo;
   }
 
-  function urlCsvValida(url) {
+  function normalizarUrlCsv(url) {
     if (!url) {
       mostrarErrorCsv(texto("js.paquetes_csv.config_invalida"));
-      return false;
+      return null;
     }
     let destino = null;
     try {
@@ -227,9 +237,9 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     }
     if (!destino || destino.origin !== window.location.origin) {
       mostrarErrorCsv(texto("js.paquetes_csv.config_invalida"));
-      return false;
+      return null;
     }
-    return true;
+    return destino.href;
   }
 
   function mensajeErrorCsv(r, j, claveBase) {
@@ -258,9 +268,10 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
 
   formCsv.addEventListener("submit", async e => {
     e.preventDefault();
-    if (enviando) return;
+    if (enviando || !columnasCompletas) return;
     ocultarErrorCsv();
-    if (!urlCsvValida(urlPreview)) {
+    const urlPreviewNormalizada = normalizarUrlCsv(urlPreview);
+    if (!urlPreviewNormalizada) {
       limpiarVistaCsv();
       return;
     }
@@ -276,7 +287,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     bloquearCsv(btnConfirm, true);
     establecerEstadoCsv(texto("js.paquetes_csv.revisando"));
     try {
-      const r = await enviarArchivoCsv(urlPreview, archivo);
+      const r = await enviarArchivoCsv(urlPreviewNormalizada, archivo);
       const j = await leerJsonCsv(r);
       if (generacion !== generacionCsv) return;
       if (!r.ok || !j.ok) {
@@ -301,7 +312,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       }
       if (tituloVistaCsv) tituloVistaCsv.textContent = texto("paquetes_csv.vista_titulo");
       confirmarHabilitado = d.porCrear > 0;
-      btnConfirm.hidden = false;
+      btnConfirm.hidden = !confirmarHabilitado;
       btnConfirm.disabled = !confirmarHabilitado;
       btnConfirm.removeAttribute("aria-busy");
       if (ayudaConfirmar) {
@@ -331,9 +342,10 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   });
 
   btnConfirm.addEventListener("click", async () => {
-    if (enviando) return;
+    if (enviando || !columnasCompletas) return;
     ocultarErrorCsv();
-    if (!urlCsvValida(urlImportar)) {
+    const urlImportarNormalizada = normalizarUrlCsv(urlImportar);
+    if (!urlImportarNormalizada) {
       limpiarVistaCsv();
       return;
     }
@@ -349,11 +361,11 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     establecerEstadoCsv(texto("js.paquetes_csv.importando"));
     let exito = false;
     try {
-      const r = await enviarArchivoCsv(urlImportar, archivo);
+      const r = await enviarArchivoCsv(urlImportarNormalizada, archivo);
       const j = await leerJsonCsv(r);
       if (generacion !== generacionCsv) return;
       if (!r.ok || !j.ok) {
-        if (r.status >= 400) limpiarVistaCsv();
+        limpiarVistaCsv();
         const aviso = mensajeErrorCsv(r, j, "js.paquetes_csv.error_importar");
         mostrarErrorCsv(
           r.status >= 500
@@ -407,6 +419,14 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       }
     }
   });
+
+  if (!columnasCompletas) {
+    console.warn("paquetes_csv_columnas_incompletas");
+    mostrarErrorCsv(texto("js.paquetes_csv.error_columnas"));
+    btnPreview.disabled = true;
+    btnConfirm.disabled = true;
+    btnConfirm.hidden = true;
+  }
 
   inputCsv.addEventListener("change", () => {
     generacionCsv += 1;

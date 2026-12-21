@@ -1593,19 +1593,19 @@ async def _leer_csv_paquetes(file: UploadFile) -> tuple[bytes, str]:
     if not nombre.lower().endswith(".csv") and not content_type.startswith("text/csv"):
         raise HTTPException(400, i18n.t("error.api.paquetes_csv_tipo"))
     buffer = bytearray()
-    while len(buffer) <= CSV_PAQUETES_MAX_BYTES:
+    while True:
         restante = CSV_PAQUETES_MAX_BYTES + 1 - len(buffer)
         if restante <= 0:
             break
         trozo = await file.read(min(65536, restante))
         if not trozo:
             break
-        if len(buffer) + len(trozo) > CSV_PAQUETES_MAX_BYTES:
+        buffer.extend(trozo)
+        if len(buffer) > CSV_PAQUETES_MAX_BYTES:
             raise HTTPException(
                 400,
                 i18n.t("error.api.paquetes_csv_grande", max=CSV_PAQUETES_MAX_MB),
             )
-        buffer.extend(trozo)
     return bytes(buffer), nombre
 
 

@@ -839,6 +839,9 @@ def _procesar(
     if importar:
         from app.routers import api as api_mod
 
+        creados = 0
+        duplicados = 0
+        rechazados = 0
         try:
             for fila in filas:
                 if fila["estado"] != "crear":
@@ -872,6 +875,7 @@ def _procesar(
                 rechazados,
             )
         except Exception:
+            # Ante un fallo de la transacción no se devuelve respuesta parcial.
             db.rollback()
             raise
         por_crear = 0
