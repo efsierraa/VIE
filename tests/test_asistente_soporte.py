@@ -647,6 +647,7 @@ def test_api_key_se_guarda_cifrada_no_se_expone_y_funciona_sin_entorno(
     estado = client.get("/api/asistente/estado").json()
     assert estado["modelo_configurado"] is True
     assert estado["api_key_guardada"] is True
+    assert estado["api_key_almacenada"] is True
     assert estado["api_key_guardada_ilegible"] is False
     assert estado["api_key_entorno"] is False
     assert secreta not in json.dumps(estado)
@@ -701,6 +702,7 @@ def test_api_key_reemplazar_conservar_eliminar_y_fallback_entorno(
         assert r.status_code == 200, r.text
         estado = r.json()["asistente"]
         assert estado["api_key_guardada"] is False
+        assert estado["api_key_almacenada"] is False
         assert estado["modelo_configurado"] is True  # respaldo de entorno
         assert estado["api_key_entorno"] is True
         with SessionLocal() as db:
@@ -752,7 +754,8 @@ def test_api_key_validacion_y_falta_credentials_key(cliente_superadmin, monkeypa
     estado = cliente_superadmin.get("/api/asistente/estado").json()
     assert estado["modelo_configurado"] is False
     assert estado["api_key_guardada"] is False
-    assert estado["api_key_guardada_ilegible"] is True
+    assert estado["api_key_almacenada"] is True
+    assert estado["api_key_guardada_ilegible"] is False
     assert estado["cifrado_configurado"] is False
     panel = cliente_superadmin.get("/plataforma").text
     assert "no se puede descifrar" in panel
@@ -763,6 +766,7 @@ def test_api_key_validacion_y_falta_credentials_key(cliente_superadmin, monkeypa
     with SessionLocal() as db:
         assert db.get(AsistenteConfig, asistente.ID_CONFIG).api_key_cifrada is None
     estado = cliente_superadmin.get("/api/asistente/estado").json()
+    assert estado["api_key_almacenada"] is False
     assert estado["api_key_guardada_ilegible"] is False
 
 
@@ -804,6 +808,7 @@ def test_clave_guardada_tolera_error_inesperado_de_descifrado(
     estado = r.json()
     assert estado["modelo_configurado"] is False
     assert estado["api_key_guardada"] is False
+    assert estado["api_key_almacenada"] is True
     assert estado["api_key_guardada_ilegible"] is True
 
 
@@ -820,6 +825,7 @@ def test_api_key_rotada_queda_ilegible_y_se_puede_eliminar(
     estado = cliente_superadmin.get("/api/asistente/estado").json()
     assert estado["modelo_configurado"] is False
     assert estado["api_key_guardada"] is False
+    assert estado["api_key_almacenada"] is True
     assert estado["api_key_guardada_ilegible"] is True
     assert estado["cifrado_configurado"] is True
     panel = cliente_superadmin.get("/plataforma").text
@@ -829,6 +835,7 @@ def test_api_key_rotada_queda_ilegible_y_se_puede_eliminar(
     r = cliente_superadmin.patch("/api/plataforma/asistente", json={"api_key": None})
     assert r.status_code == 200, r.text
     assert r.json()["asistente"]["api_key_guardada_ilegible"] is False
+    assert r.json()["asistente"]["api_key_almacenada"] is False
 
 
 def test_migracion_agrega_api_key_cifrada_sin_tocar_filas(tmp_path, monkeypatch):
@@ -1371,6 +1378,7 @@ def test_estado_publico_seguro_no_afirma_estado_sin_bd(monkeypatch):
     assert estado["habilitado"] is None
     assert estado["modelo_configurado"] is None
     assert estado["api_key_guardada"] is None
+    assert estado["api_key_almacenada"] is None
     assert estado["api_key_guardada_ilegible"] is None
     assert estado["api_key_entorno"] is None
     assert estado["cifrado_configurado"] is None

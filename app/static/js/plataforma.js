@@ -462,7 +462,7 @@ document.addEventListener("click", async evento => {
         !formAsistente || !interruptor || !campoLimite ||
         interruptor.disabled || campoLimite.disabled
       ) {
-        alert(window.tSeguro("plataforma.asistente_estado_no_disponible"));
+        alert(window.t("plataforma.asistente_estado_no_disponible"));
         return;
       }
       const cambiosPendientes =

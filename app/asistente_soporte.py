@@ -999,8 +999,12 @@ def _configuracion_con_reg(reg: AsistenteConfig | None) -> dict:
         "api_key": api_key,
         "configurado": bool(api_key),
         "origen": "guardada" if clave_guardada else ("entorno" if api_key else ""),
+        "almacenada": bool(reg is not None and reg.api_key_cifrada),
         "guardada_ilegible": bool(
-            reg is not None and reg.api_key_cifrada and not clave_guardada
+            reg is not None
+            and reg.api_key_cifrada
+            and integraciones.cifrado_configurado()
+            and not clave_guardada
         ),
     }
 
@@ -1419,6 +1423,7 @@ def estado_publico_seguro(db: Session) -> dict:
         "habilitado": None,
         "modelo_configurado": None,
         "api_key_guardada": None,
+        "api_key_almacenada": None,
         "api_key_guardada_ilegible": None,
         "api_key_entorno": None,
         "cifrado_configurado": None,
@@ -1462,6 +1467,7 @@ def estado_publico(db: Session, config: AsistenteConfig | None = None) -> dict:
         "habilitado": habilitado,
         "modelo_configurado": configurado,
         "api_key_guardada": config_modelo["origen"] == "guardada",
+        "api_key_almacenada": config_modelo["almacenada"],
         "api_key_guardada_ilegible": config_modelo["guardada_ilegible"],
         "api_key_entorno": config_modelo["origen"] == "entorno",
         "cifrado_configurado": integraciones.cifrado_configurado(),

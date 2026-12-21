@@ -4476,14 +4476,14 @@ def actualizar_asistente(
                 mensaje = i18n.tr(
                     request, "asistente.config_api_key_no_guardada"
                 )
+        elif "habilitado" in campos:
+            mensaje = i18n.tr(request, "asistente.config_habilitado_invalido")
         elif "limite_diario" in campos:
             mensaje = i18n.tr(
                 request,
                 "asistente.config_limite_invalido",
                 maximo=_maximo_limite_texto(request),
             )
-        elif "habilitado" in campos:
-            mensaje = i18n.tr(request, "asistente.config_habilitado_invalido")
         else:
             mensaje = i18n.tr(request, "asistente.config_no_disponible")
         return _error_asistente(
