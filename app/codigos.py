@@ -48,7 +48,13 @@ def formato_efectivo(usuario: User | Conjunto) -> str:
     usuario sin conjunto (superadministración o huérfano) usa `FORMATO_DEFECTO`;
     la elección es del conjunto y aplica a todos sus roles.
     """
-    conjunto = usuario if isinstance(usuario, Conjunto) else getattr(usuario, "conjunto", None)
+    if isinstance(usuario, Conjunto):
+        conjunto = usuario
+    elif hasattr(usuario, "conjunto"):
+        conjunto = usuario.conjunto
+    else:
+        log.warning("formato_efectivo_sin_conjunto tipo=%s", type(usuario).__name__)
+        conjunto = None
     formato = str(getattr(conjunto, "formato_codigo", None) or FORMATO_DEFECTO).strip().lower()
     if not formato_codigo_valido(formato):
         log.warning("formato_codigo desconocido %r; se usa %s", formato, FORMATO_DEFECTO)
