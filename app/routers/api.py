@@ -78,9 +78,13 @@ from app.paquetes_csv import (
 from app.paises import (
     PAIS_DEFECTO,
     PaisInvalido,
+    ZonaHorariaInvalida,
     perfil_seguro,
     perfil_traducido_seguro,
     validar_codigo_pais,
+    validar_zona_horaria,
+    zona_horaria_efectiva,
+    zona_horaria_de,
 )
 from app.models import (
     DIAS_AUTOCONFIRMACION,
@@ -2053,6 +2057,8 @@ class ConfiguracionConjuntoIn(BaseModel):
     usa_torre: bool
     etiqueta_torre: str
     etiqueta_apartamento: str
+    # Ausente = conservar el override actual; "" o null = limpiar (heredar país).
+    zona_horaria: str | None = None
 
 
 @router.patch("/admin/configuracion")
@@ -2061,7 +2067,7 @@ def actualizar_configuracion_conjunto(
     admin: User = Depends(require_api("admin")),
     db: Session = Depends(get_db),
 ):
-    """Guarda si el conjunto usa torre y las etiquetas de torre y apartamento.
+    """Guarda torre, etiquetas y zona horaria del conjunto.
 
     `require_api("admin")` acepta solo al rol admin del conjunto: rechaza a la
     superadministración (que no tiene conjunto) y a los demás roles. La
@@ -2075,6 +2081,13 @@ def actualizar_configuracion_conjunto(
         etiqueta_apartamento = validar_etiqueta_ubicacion(data.etiqueta_apartamento)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
+    zona_horaria_actual = (conjunto.zona_horaria or "").strip() or None
+    zona_horaria_nueva = zona_horaria_actual
+    if "zona_horaria" in data.model_fields_set:
+        try:
+            zona_horaria_nueva = validar_zona_horaria(conjunto.pais, data.zona_horaria)
+        except ZonaHorariaInvalida as exc:
+            raise HTTPException(400, str(exc))
     cambios = []
     if bool(conjunto.usa_torre) != bool(data.usa_torre):
         cambios.append(f"uso de torre: {conjunto.usa_torre} → {bool(data.usa_torre)}")
@@ -2084,15 +2097,22 @@ def actualizar_configuracion_conjunto(
         cambios.append(
             f"etiqueta de apartamento: '{conjunto.etiqueta_apartamento}' → '{etiqueta_apartamento}'"
         )
+    if zona_horaria_actual != zona_horaria_nueva:
+        zona_pais = zona_horaria_de(perfil_seguro(conjunto.pais)).key
+        anterior = zona_horaria_actual or f"según el país ({zona_pais})"
+        nueva = zona_horaria_nueva or f"según el país ({zona_pais})"
+        cambios.append(f"zona horaria: {anterior} → {nueva}")
     conjunto.usa_torre = bool(data.usa_torre)
     conjunto.etiqueta_torre = etiqueta_torre
     conjunto.etiqueta_apartamento = etiqueta_apartamento
+    conjunto.zona_horaria = zona_horaria_nueva
     _registrar_edicion(db, "conjunto", str(conjunto.id), admin, cambios)
     db.commit()
     log.info(
-        "configuracion_conjunto_guardada conjunto=%s usa_torre=%s por=%s",
+        "configuracion_conjunto_guardada conjunto=%s usa_torre=%s zona_horaria=%s por=%s",
         conjunto.id,
         conjunto.usa_torre,
+        zona_horaria_efectiva(conjunto).key,
         admin.username,
     )
     return {
@@ -2100,6 +2120,8 @@ def actualizar_configuracion_conjunto(
         "usa_torre": bool(conjunto.usa_torre),
         "etiqueta_torre": conjunto.etiqueta_torre,
         "etiqueta_apartamento": conjunto.etiqueta_apartamento,
+        "zona_horaria": conjunto.zona_horaria,
+        "zona_horaria_efectiva": zona_horaria_efectiva(conjunto).key,
     }
 
 

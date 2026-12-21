@@ -58,7 +58,7 @@ In **Admin → History → Pool**, administration sees all rows with date, text,
 | Type | Adult, Child, or Guest. |
 | Relationship | "con {acompañante}" or "invitado de {padrino}". |
 | Destination | Tower and apartment. |
-| Entry / Exit | Local time (Bogotá). |
+| Entry / Exit | Local time of the building (its effective time zone). |
 | Duration | Calculated once exited. |
 
 Export to Excel adds a **Piscina** sheet with the same columns and "Registró" (who recorded the entry). The administration dashboard shows the counter of people currently at the pool.

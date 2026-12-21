@@ -58,7 +58,7 @@ En **Admin → Historial → Piscina** administración ve todas las filas con fi
 | Tipo | Adulto, Niño o Invitado. |
 | Vínculo | «con {acompañante}» o «invitado de {padrino}». |
 | Destino | Torre y apartamento. |
-| Entrada / Salida | Hora local (Bogotá). |
+| Entrada / Salida | Hora local del conjunto (su zona horaria efectiva). |
 | Duración | Calculada cuando ya salió. |
 
 La exportación a Excel agrega una hoja **Piscina** con las mismas columnas y «Registró» (quién registró la entrada). El dashboard de administración muestra el contador de personas actualmente en piscina.

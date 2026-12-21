@@ -418,6 +418,40 @@ def _error_columna_existente(error, columna: str) -> bool:
     )
 
 
+def _agregar_zona_horaria_conjunto() -> None:
+    """Agrega `conjuntos.zona_horaria` (IANA opcional) a una base existente.
+
+    Los conjuntos existentes quedan en NULL y heredan la zona del perfil de su
+    país (`Conjunto.pais`); no hay backfill. En una base nueva la columna nace
+    desde el modelo. Idempotente para SQLite y PostgreSQL y va antes de leer el
+    ORM del arranque."""
+    columnas = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
+    if "zona_horaria" in columnas:
+        return
+    try:
+        with engine.begin() as conn:
+            existe = "IF NOT EXISTS " if engine.dialect.name == "postgresql" else ""
+            conn.exec_driver_sql(
+                f"ALTER TABLE conjuntos ADD COLUMN {existe}zona_horaria VARCHAR(64)"
+            )
+    except SQLAlchemyError as exc:
+        actuales = {c["name"] for c in inspect(engine).get_columns("conjuntos")}
+        if "zona_horaria" not in actuales:
+            _vie_log.warning(
+                "agregar_zona_horaria_conjunto_fallo tipo=%s detalle=%s",
+                type(exc).__name__,
+                exc,
+            )
+            raise RuntimeError(
+                "No se pudo agregar la columna zona_horaria a conjuntos"
+            ) from exc
+        _vie_log.warning(
+            "agregar_zona_horaria_conjunto_carrera tipo=%s detalle=%s",
+            type(exc).__name__,
+            exc,
+        )
+
+
 def _agregar_configuracion_ubicacion() -> None:
     """Agrega por conjunto el uso de torre y sus etiquetas (#227).
 
@@ -1136,6 +1170,7 @@ def _ensure_schema():
     _agregar_api_key_asistente()  # #253: clave del proveedor cifrada
     _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
     _agregar_pais_conjunto()  # #226: columna y default CO antes de leer Conjunto
+    _agregar_zona_horaria_conjunto()  # #258: override IANA opcional (NULL = país)
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido
     _agregar_configuracion_ubicacion()  # base anterior a #227: torre con etiquetas por defecto

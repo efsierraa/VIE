@@ -295,6 +295,25 @@ function configurarToggleCanal(input, url, nombre) {
 configurarToggleCanal(document.getElementById("whatsapp-toggle"), "/api/admin/whatsapp", "WhatsApp");
 configurarToggleCanal(document.getElementById("email-toggle"), "/api/admin/email", window.t("js.admin.correo_canal"));
 
+// Zona horaria efectiva del conjunto: el hint cambia al elegir otra zona.
+function actualizarZonaEfectiva() {
+  const select = document.getElementById("config-zona-horaria");
+  const salida = document.getElementById("config-zona-efectiva");
+  if (!select || !salida) return;
+  const zonaPais = select.dataset.zonaPais || salida.dataset.zonaPais || "";
+  const personalizada = Boolean(select.value);
+  const zona = personalizada ? select.value : zonaPais;
+  salida.textContent = window.t(
+    personalizada ? "admin.config_zona_efectiva_personalizada" : "admin.config_zona_efectiva_pais",
+    {zona}
+  );
+}
+const zonaHorariaSelect = document.getElementById("config-zona-horaria");
+if (zonaHorariaSelect) {
+  zonaHorariaSelect.addEventListener("change", actualizarZonaEfectiva);
+  actualizarZonaEfectiva();
+}
+
 // Configuración de torre y etiquetas del conjunto (dashboard de administración).
 const configuracionForm = document.getElementById("configuracion-form");
 if (configuracionForm) {
@@ -342,6 +361,7 @@ if (configuracionForm) {
           usa_torre: usaTorre,
           etiqueta_torre: etiquetaTorre,
           etiqueta_apartamento: etiquetaApartamento,
+          zona_horaria: zonaHorariaSelect ? zonaHorariaSelect.value : "",
         }),
       });
       const j = await leerJson(r);

@@ -25,7 +25,7 @@ preparación”.
 | WhatsApp | 10 a 15 dígitos; se descartan fijos con `57` sin `3`, ambiguos y 7–9 dígitos; internacionales explícitos de 11–15 se conservan | 10 a 15 dígitos; el nacional de 10 recibe `52`; internacionales explícitos de 11–15 se conservan | 10 a 15 dígitos; el nacional de 10 recibe `1`; internacionales explícitos de 11–15 se conservan | 12 a 15 dígitos; el nacional de 11 recibe `55`; internacionales explícitos de 12–15 se conservan |
 | Documentos | `CC` (cédula de ciudadanía), `CE` (cédula de extranjería), `PAS` | `INE` (credencial para votar), `CURP`, `PAS` | `DL` (licencia de conducir), `ID` (identificación estatal), `PAS` | `CPF` (predeterminado), `RG` (Registro Geral), `CNH` (Carteira Nacional de Habilitação), `PAS` |
 | Tipo por defecto | `CC` | `INE` | `DL` | `CPF` |
-| Zona horaria | `America/Bogota` | `America/Mexico_City` | `America/New_York` | `America/Sao_Paulo` |
+| Zona horaria del perfil | `America/Bogota` | `America/Mexico_City` | `America/New_York` | `America/Sao_Paulo` |
 | Placeholder de celular | `Ej: 300 123 4567` | `Ej: 55 1234 5678` | `Ej: 212 555 1234` | `Ej: 11 91234 5678` |
 
 En Brasil, un número con prefijo `55` solo sirve para WhatsApp si la parte nacional tiene
@@ -38,11 +38,42 @@ específico: la interfaz oculta el escaneo, pide el número manual y una foto de
 globales y estables: un registro guardado con un tipo que el país actual ya no ofrece
 conserva su etiqueta y su validación histórica.
 
-**Límite de zona horaria:** cada perfil usa una sola zona IANA para todo el país. México
-se representa con `America/Mexico_City`, Estados Unidos con `America/New_York` y Brasil
-con `America/Sao_Paulo`; no se distingue por estado, región o ciudad. Si en el futuro se
-necesita esa precisión, debe agregarse al perfil o al conjunto antes de prometerla. Las
-fechas, «hoy», la clave diaria de avisos y las exportaciones usan esa zona única.
+**Zona horaria del perfil:** cada perfil usa una sola zona IANA por defecto para todo el
+país. México se representa con `America/Mexico_City`, Estados Unidos con
+`America/New_York` y Brasil con `America/Sao_Paulo`. El conjunto puede elegir otra zona
+curada de su país (ver abajo).
+
+## Zona horaria por conjunto
+
+Cada conjunto guarda una zona horaria IANA opcional en `Conjunto.zona_horaria`
+(`VARCHAR(64)`, `NULL` por defecto). Un valor `NULL` hereda la zona por defecto del perfil
+del país (`Conjunto.pais`): `America/Bogota` en Colombia, `America/Mexico_City` en México,
+`America/New_York` en Estados Unidos y `America/Sao_Paulo` en Brasil. La administración del
+conjunto puede elegir otra zona curada de su país para operar en territorios con varias
+zonas (por ejemplo `America/Cancun` o `America/Monterrey` en México, `America/Los_Angeles`
+en Estados Unidos, o `America/Manaus`, `America/Cuiaba`, `America/Rio_Branco` y
+`America/Noronha` en Brasil).
+
+La lista curada vive en `ZONAS_POR_PAIS` (`app/paises.py`) por país habilitado. Al guardar
+se valida que la zona pertenezca al catálogo del país del conjunto y que exista en
+`zoneinfo`; no se aceptan cadenas arbitrarias. Para leer, `zona_horaria_efectiva(conjunto)`
+usa la zona guardada si es un identificador IANA válido, aunque sea histórica y ya no esté
+en la lista curada; si es `NULL` o inválida cae a la zona del perfil del país y, por
+último, a Colombia. Las instancias de `ZoneInfo` se cachean por nombre. El origen efectivo
+es «según el país» cuando se hereda o «personalizada» cuando hay override válido.
+
+Todo lo que depende de la hora local usa la zona efectiva del conjunto: fechas y horas
+mostradas (`fmt_dt`/`fmt_date`), «hoy» de las pantallas, límites de día para historial,
+métricas y exportaciones, `fecha_hoy`, recordatorios de paquetes y su clave diaria, y la
+validación, vista previa y formato de fechas del CSV de contingencia. Los datos que recibe
+el navegador (`data-perfil-pais`, `perfil_ui` y `perfil_json`) llevan la zona efectiva del
+conjunto. Las marcas guardadas siguen en UTC y cambiar la zona no modifica los instantes
+existentes; los vencimientos, códigos QR y tokens de seguridad no se reinterpretan en hora
+local.
+
+**Límite diario del asistente (#212):** el límite de solicitudes del asistente de soporte
+sigue siendo global para toda la plataforma y se reinicia a medianoche UTC; no se reinicia
+ni se corta por la zona horaria del conjunto (decisión explícita de #258).
 
 ## Migración y registros existentes
 

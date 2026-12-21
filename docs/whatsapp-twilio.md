@@ -191,8 +191,8 @@ Para invitaciones, el resultado del intento se devuelve al panel al crear o reen
 **No hay reintentos con backoff para avisos de paquete.** Un `error` no se reintenta de
 inmediato. `seco` y `error` no cuentan como aviso entregado, así que un barrido de otro día
 puede volver a intentarlo; la clave única por paquete, canal y fecha local del conjunto
-(`America/Bogota` para Colombia, según el perfil del país) impide un segundo intento el
-mismo día (el intento omitido deja `recordatorio_omitido`). Solo las filas `enviado`
-cuentan para la ventana de tres días entre recordatorios. Las invitaciones no se
-reintentan automáticamente: el administrador debe pulsar **Reenviar invitación** o **Nueva
-invitación**.
+(su zona horaria efectiva: override IANA o, si falta, la del perfil del país) impide un
+segundo intento el mismo día (el intento omitido deja `recordatorio_omitido`). Solo las
+filas `enviado` cuentan para la ventana de tres días entre recordatorios. Las invitaciones
+no se reintentan automáticamente: el administrador debe pulsar **Reenviar invitación** o
+**Nueva invitación**.

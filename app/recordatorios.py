@@ -24,7 +24,6 @@ import logging
 import smtplib
 import ssl
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfoNotFoundError
 from email.message import EmailMessage
 from typing import Protocol
 from urllib.error import HTTPError, URLError
@@ -39,7 +38,7 @@ from app import integraciones
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_email
 from app.database import SessionLocal
 from app.models import Conjunto, NotificationLog, Package, User
-from app.paises import PerfilPais, perfil_seguro, zona_horaria_de
+from app.paises import PerfilPais, perfil_seguro, zona_horaria_efectiva
 from app.utils import BOGOTA, utcnow
 
 log = logging.getLogger("vie")
@@ -309,16 +308,17 @@ def adaptadores_actuales() -> dict[str, Adaptador]:
 
 
 def fecha_en_zona(ahora: datetime, zona) -> str:
-    """Fecha local del edificio según la zona horaria de su país."""
+    """Fecha local del conjunto en una zona horaria dada."""
     momento = ahora if ahora.tzinfo else ahora.replace(tzinfo=timezone.utc)
     return momento.astimezone(zona).date().isoformat()
 
 
 def fecha_bogota(ahora: datetime) -> str:
-    """Fecha local del edificio (Colombia) a partir de una hora UTC naive.
+    """Fecha local de Colombia a partir de una hora UTC naive.
 
-    Se conserva por compatibilidad; el envío real usa la zona del perfil del
-    conjunto (`fecha_en_zona`). Para CO el resultado es idéntico.
+    Se conserva por compatibilidad con pruebas y datos históricos de conjuntos
+    en CO; el envío real usa la zona horaria efectiva del conjunto
+    (`zona_horaria_efectiva` + `fecha_en_zona`).
     """
     return fecha_en_zona(ahora, BOGOTA)
 
@@ -604,10 +604,7 @@ async def enviar_a_residente(
     conjunto = _conjunto_de_residente(residente, db)
     perfil = perfil_seguro(conjunto.pais if conjunto is not None else None)
     destinos = _destinatarios(residente, perfil)
-    try:
-        zona = zona_horaria_de(perfil)
-    except (ZoneInfoNotFoundError, KeyError, ValueError):
-        zona = BOGOTA
+    zona = zona_horaria_efectiva(conjunto)
     fecha = fecha_en_zona(momento, zona)
     corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)
     enviados = 0

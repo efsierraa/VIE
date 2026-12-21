@@ -58,7 +58,7 @@ Em **Admin → Histórico → Piscina** a administração vê todas as linhas co
 | Tipo | Adulto, Criança ou Convidado. |
 | Vínculo | «com {acompanhante}» ou «convidado de {padrinho}». |
 | Destino | Torre e apartamento. |
-| Entrada / Saída | Hora local (Bogotá). |
+| Entrada / Saída | Hora local do condomínio (seu fuso horário efetivo). |
 | Duração | Calculada quando já saiu. |
 
 A exportação para Excel adiciona uma planilha **Piscina** com as mesmas colunas e «Registrou» (quem registrou a entrada). O dashboard da administração mostra o contador de pessoas atualmente na piscina.

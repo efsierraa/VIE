@@ -563,6 +563,21 @@ button.small.danger:hover { background: none; color: #a91e1e; }
     gap: 0.8rem;
   }
 }
+/* Selector de zona horaria (#258): ancho completo fuera de la rejilla de
+   etiquetas, objetivo táctil de 44 px y texto de 16 px en todos los anchos. */
+.campo-zona-horaria {
+  margin: 0.2rem 0 0.9rem;
+}
+.campo-zona-horaria label {
+  margin-bottom: 0;
+}
+.campo-zona-horaria select {
+  min-height: 44px;
+  font-size: 16px;
+}
+.campo-zona-horaria .hint {
+  margin: 0.35rem 0 0;
+}
 /* Botones que continúan un formulario: separados para que no se toquen */
 .row.acciones-bajo-formulario { margin-top: 0.6rem; }
 

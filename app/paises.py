@@ -40,6 +40,10 @@ class PaisInvalido(ValueError):
     """Código de país ausente o no habilitado en el catálogo."""
 
 
+class ZonaHorariaInvalida(ValueError):
+    """Zona IANA ausente del catálogo curado para el país del conjunto."""
+
+
 @dataclass(frozen=True)
 class TipoDocumento:
     codigo: str
@@ -474,6 +478,52 @@ PERFILES: dict[str, PerfilPais] = {
 # Orden en que se muestran en el selector de /plataforma.
 PAISES_HABILITADOS: tuple[str, ...] = ("CO", "MX", "US", "BR")
 
+# Zonas IANA curadas por país (#258). La primera es la zona por defecto del
+# perfil del país; un conjunto sin `zona_horaria` hereda esa.
+ZONAS_POR_PAIS: dict[str, tuple[str, ...]] = {
+    "CO": ("America/Bogota",),
+    "MX": (
+        "America/Mexico_City",
+        "America/Cancun",
+        "America/Merida",
+        "America/Monterrey",
+        "America/Chihuahua",
+        "America/Ciudad_Juarez",
+        "America/Hermosillo",
+        "America/Mazatlan",
+        "America/Bahia_Banderas",
+        "America/Tijuana",
+    ),
+    "US": (
+        "America/New_York",
+        "America/Chicago",
+        "America/Denver",
+        "America/Phoenix",
+        "America/Los_Angeles",
+        "America/Anchorage",
+        "Pacific/Honolulu",
+        "America/Adak",
+        "America/Puerto_Rico",
+    ),
+    "BR": (
+        "America/Sao_Paulo",
+        "America/Manaus",
+        "America/Cuiaba",
+        "America/Rio_Branco",
+        "America/Noronha",
+        "America/Fortaleza",
+        "America/Recife",
+        "America/Bahia",
+        "America/Belem",
+        "America/Maceio",
+        "America/Araguaina",
+        "America/Porto_Velho",
+        "America/Boa_Vista",
+        "America/Campo_Grande",
+        "America/Eirunepe",
+    ),
+}
+
 
 _CLAVES_TIPO_UI = {
     "CC": {
@@ -650,6 +700,26 @@ def _validar_catalogo() -> None:
             raise RuntimeError(
                 f"El perfil {codigo} usa una zona horaria no válida: {perfil.zona_horaria!r}"
             ) from exc
+        zonas = ZONAS_POR_PAIS.get(codigo)
+        if not zonas:
+            raise RuntimeError(f"El país habilitado {codigo} no tiene zonas en ZONAS_POR_PAIS")
+        if perfil.zona_horaria not in zonas:
+            raise RuntimeError(
+                f"La zona por defecto del perfil {codigo} ({perfil.zona_horaria!r}) "
+                "no está en ZONAS_POR_PAIS"
+            )
+        for zona in zonas:
+            try:
+                ZoneInfo(zona)
+            except ZoneInfoNotFoundError as exc:
+                raise RuntimeError(
+                    f"ZONAS_POR_PAIS[{codigo!r}] usa una zona no válida: {zona!r}"
+                ) from exc
+    zonas_sobrantes = sorted(set(ZONAS_POR_PAIS) - set(PAISES_HABILITADOS))
+    if zonas_sobrantes:
+        raise RuntimeError(
+            "ZONAS_POR_PAIS tiene países no habilitados: " + ", ".join(zonas_sobrantes)
+        )
     faltan_ui = sorted(set(REGISTRO_DOCUMENTOS) - set(_CLAVES_TIPO_UI))
     if faltan_ui:
         raise RuntimeError(
@@ -812,7 +882,111 @@ def _zoneinfo(nombre: str) -> ZoneInfo:
 
 
 def zona_horaria_de(codigo: str | PerfilPais | None = None) -> ZoneInfo:
+    """Zona por defecto del perfil del país (sin override del conjunto)."""
     return _zoneinfo(obtener_perfil(codigo).zona_horaria)
+
+
+def _conjunto_objetivo(obj):
+    """Acepta un `Conjunto`, un usuario con `conjunto` o None."""
+    if obj is None or isinstance(obj, (str, PerfilPais)):
+        return None
+    if hasattr(obj, "pais") or hasattr(obj, "zona_horaria"):
+        return obj
+    return getattr(obj, "conjunto", None)
+
+
+def _zona_guardada(obj) -> ZoneInfo | None:
+    """Instancia de la zona guardada en el conjunto si es IANA válida."""
+    nombre = getattr(obj, "zona_horaria", None) if obj is not None else None
+    if not isinstance(nombre, str):
+        return None
+    nombre = nombre.strip()
+    if not nombre:
+        return None
+    try:
+        return _zoneinfo(nombre)
+    except (ZoneInfoNotFoundError, ValueError):
+        return None
+
+
+def zona_horaria_efectiva(conjunto) -> ZoneInfo:
+    """Zona horaria operativa del conjunto.
+
+    Orden: override IANA válido del conjunto → zona del perfil del país →
+    Colombia. Un valor histórico inválido o NULL cae a la siguiente opción.
+    """
+    obj = _conjunto_objetivo(conjunto)
+    guardada = _zona_guardada(obj)
+    if guardada is not None:
+        return guardada
+    pais = getattr(obj, "pais", None) if obj is not None else None
+    perfil = perfil_seguro(pais if isinstance(pais, str) else None)
+    try:
+        return _zoneinfo(perfil.zona_horaria)
+    except (ZoneInfoNotFoundError, ValueError):
+        return _zoneinfo(PERFILES[PAIS_DEFECTO].zona_horaria)
+
+
+def origen_zona_horaria(conjunto) -> str:
+    """`personalizada` si el conjunto tiene una zona IANA válida guardada."""
+    return "personalizada" if _zona_guardada(_conjunto_objetivo(conjunto)) else "pais"
+
+
+def validar_zona_horaria(codigo_pais, valor: str | None) -> str | None:
+    """Valida al guardar contra `ZONAS_POR_PAIS` del país del conjunto.
+
+    `None` o cadena vacía limpian el override. Un valor fuera de la lista
+    curada (aunque sea un identificador IANA existente) se rechaza.
+    """
+    if valor is None:
+        return None
+    texto = str(valor).strip()
+    if not texto:
+        return None
+    codigo = (
+        codigo_pais.codigo
+        if isinstance(codigo_pais, PerfilPais)
+        else codigo_pais
+    )
+    perfil = perfil_seguro(codigo if isinstance(codigo, str) else None)
+    zonas = ZONAS_POR_PAIS.get(perfil.codigo, ())
+    if texto not in zonas:
+        raise ZonaHorariaInvalida(
+            _texto_i18n(
+                "error.zona_horaria.invalida",
+                f"Zona horaria no válida para este país: {texto}",
+                zona=texto,
+            )
+        )
+    try:
+        _zoneinfo(texto)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ZonaHorariaInvalida(
+            _texto_i18n(
+                "error.zona_horaria.invalida",
+                f"Zona horaria no válida para este país: {texto}",
+                zona=texto,
+            )
+        ) from exc
+    return texto
+
+
+def opciones_zona_horaria(codigo_pais=None) -> list[dict[str, str]]:
+    """Opciones curadas para el selector: `valor` IANA y `etiqueta` localizada."""
+    codigo = (
+        codigo_pais.codigo
+        if isinstance(codigo_pais, PerfilPais)
+        else codigo_pais
+    )
+    perfil = perfil_seguro(codigo if isinstance(codigo, str) else None)
+    zonas = ZONAS_POR_PAIS.get(perfil.codigo, ZONAS_POR_PAIS[PAIS_DEFECTO])
+    return [
+        {
+            "valor": zona,
+            "etiqueta": f"{_texto_i18n(f'zona.lugar.{zona}', zona)} ({zona})",
+        }
+        for zona in zonas
+    ]
 
 
 def _texto_tipo_ui(tipo: TipoDocumento, campo: str) -> str:
@@ -821,9 +995,20 @@ def _texto_tipo_ui(tipo: TipoDocumento, campo: str) -> str:
     return _texto_i18n(clave, valor) if clave else valor
 
 
-def perfil_ui(perfil: str | PerfilPais | None = None) -> dict:
-    """Configuración serializable para plantillas y para identificacion.js."""
+def perfil_ui(
+    perfil: str | PerfilPais | None = None, *, zona_horaria: str | None = None
+) -> dict:
+    """Configuración serializable para plantillas y para identificacion.js.
+
+    `zona_horaria` permite pasar la zona efectiva del conjunto (#258); sin
+    ella se usa la zona por defecto del perfil del país.
+    """
     actual = perfil_traducido_seguro(perfil)
+    if zona_horaria:
+        try:
+            actual = dataclasses.replace(actual, zona_horaria=_zoneinfo(zona_horaria).key)
+        except (ZoneInfoNotFoundError, ValueError):
+            pass
     return {
         "codigo": actual.codigo,
         "nombre": actual.nombre,
@@ -870,14 +1055,20 @@ def perfil_ui(perfil: str | PerfilPais | None = None) -> dict:
     }
 
 
-def perfil_json(codigo: str | PerfilPais | None = None) -> str:
+def perfil_json(
+    codigo: str | PerfilPais | None = None, *, zona_horaria: str | None = None
+) -> str:
     """JSON compacto para `data-perfil-pais`.
 
     Es un dato de presentación: un código histórico o deshabilitado degrada
     explícitamente a Colombia en lugar de romper el render de toda la página.
     """
     try:
-        return json.dumps(perfil_ui(codigo), ensure_ascii=False, separators=(",", ":"))
+        return json.dumps(
+            perfil_ui(codigo, zona_horaria=zona_horaria),
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
     except (TypeError, ValueError):
         try:
             return json.dumps(
