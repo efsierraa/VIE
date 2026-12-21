@@ -106,6 +106,19 @@ def test_pdf417_rechaza_texto_ajeno():
     assert parse_pdf417("PubDSK_1 sin estructura") is None
 
 
+def test_analizar_codigo_prioriza_tipo_derivado_del_codigo():
+    pdf = analizar_codigo("CE", _pdf417_texto())
+    assert pdf["tipo"] == "CC"
+    assert pdf["formato"] == "pdf417"
+    mrz = analizar_codigo("CE", _td3())
+    assert mrz["tipo"] == "PAS"
+    assert mrz["formato"] == "mrz"
+    with pytest.raises(DocumentoInvalido):
+        analizar_codigo("ZZ", _pdf417_texto())
+    with pytest.raises(DocumentoInvalido):
+        analizar_codigo("ZZ", _td3())
+
+
 def test_analizar_codigo_pdf417_devuelve_firma_estable():
     primero = analizar_codigo("CC", _pdf417_texto())
     segundo = analizar_codigo("CC", _pdf417_texto())
@@ -844,6 +857,11 @@ def _entregar_pdf(client, uuid, *, numero="1150940755", contenido=None):
             "contenido_documento": _pdf417_texto() if contenido is None else contenido,
         },
     )
+
+
+def test_mrz_td1_sin_tipo_explicito_se_rechaza():
+    with pytest.raises(DocumentoInvalido):
+        analizar_codigo(None, _td1())
 
 
 def test_analizar_codigo_mrz_firma_canonica_ignora_ruido():

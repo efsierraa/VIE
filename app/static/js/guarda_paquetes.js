@@ -67,7 +67,19 @@ const MAX_GUIA = pkgGuia.hasAttribute("maxlength") && pkgGuia.maxLength > 0 ? pk
 const ACCION_REGISTRAR = "registrar";
 const ACCION_ENTREGAR = "entregar";
 const MSG_ESCANER_INVALIDA = window.tSeguro("js.porteria.respuesta_invalida");
-const TEXTO_RECLAMO_DOCUMENTO = window.tSeguro("js.paquetes.reclamo_documento");
+const CLAVE_RECLAMO_DOCUMENTO = "js.paquetes.reclamo_documento";
+function textoPerfilSeguro(campo) {
+  if (typeof window.textoPerfilDePagina !== "function") return "";
+  const valor = window.textoPerfilDePagina(campo);
+  return typeof valor === "string" ? valor : "";
+}
+// Respaldo si app.js no está disponible; el perfil del país manda cuando existe.
+function textoReclamoDocumento() {
+  return textoPerfilSeguro("texto_reclamo_documento")
+    || (typeof window.t === "function"
+      ? window.t(CLAVE_RECLAMO_DOCUMENTO)
+      : window.tSeguro(CLAVE_RECLAMO_DOCUMENTO));
+}
 let debounceId = null;
 let turnoConsultaEntrega = 0;  // invalida consultas de entrega de un estado anterior
 let consultandoEntrega = false;  // un doble clic no repite POST /api/packages/scan
@@ -580,12 +592,17 @@ document.getElementById("pkg-form").addEventListener("submit", async e => {
     const j = await leerJson(r);
     if (r.ok && j.ok) {
       const destino = textoDestino(j.package.tower, j.package.apartment, {conEtiquetas: true});
-      okBox.innerHTML = '<p class="alert ok">' + esc(window.t("js.paquetes.registrado_para")) + ' <strong>' + esc(j.package.nombre_tercero) + '</strong>' + (destino ? ' · ' + esc(destino) : '') + '. ' + esc(window.t("js.paquetes.registrado_tercero_resto")) + '</p>';
+      // textoPerfilSeguro devuelve "" si app.js no se cargó; la clave cubre ese caso.
+      const textoCotejo = textoPerfilSeguro("texto_cotejo_nombre_apellidos")
+        || (typeof window.t === "function"
+          ? window.t("js.paquetes.registrado_tercero_cotejo")
+          : window.tSeguro("js.paquetes.registrado_tercero_cotejo"));
+      okBox.innerHTML = '<p class="alert ok">' + esc(window.t("js.paquetes.registrado_para")) + ' <strong>' + esc(j.package.nombre_tercero) + '</strong>' + (destino ? ' · ' + esc(destino) : '') + '. ' + esc(textoCotejo) + ' ' + esc(window.t("js.paquetes.registrado_admin_alerta")) + '</p>';
       const texto = window.t("js.historial.paquete_texto_titulo") +
         window.t("js.historial.paquete_texto_destinatario") + j.package.nombre_tercero + "\n" +
         (destino ? destino + "\n" : "") +
         window.t("js.historial.paquete_texto_codigo") + j.package.short_code + "\n" +
-        TEXTO_RECLAMO_DOCUMENTO;
+        textoReclamoDocumento();
       const btnWa = '<button type="button" class="button" id="btn-wa-tercero">' + esc(window.t("comun.enviar_whatsapp")) + '</button>';
       const claseFormato = j.formato_codigo === "barras" ? ' class="formato-barras"' : "";
       okBox.innerHTML += '<div class="qr-box"><img src="' + j.qr_data_uri + '" alt="' + esc(window.t("comun.codigo_paquete")) + '"' + claseFormato + '></div><div class="row">' + btnWa + '<a class="button" download="paquete-vie-' + esc(j.package.short_code) + '.png" href="' + j.qr_data_uri + '">' + esc(window.t("comun.descargar_codigo")) + '</a></div>';
@@ -1117,7 +1134,7 @@ if (pkgPaseCard) {
     const texto = window.t("js.historial.paquete_texto_titulo") +
       window.t("js.historial.paquete_texto_destinatario") + btn.dataset.nombre + "\n" +
       window.t("js.historial.paquete_texto_codigo") + p.short_code + "\n" +
-      TEXTO_RECLAMO_DOCUMENTO;
+      textoReclamoDocumento();
     const pkgPaseImg = document.getElementById("pkg-pase-img");
     pkgPaseImg.src = j.qr_data_uri;
     aplicarFormatoCodigoImg(pkgPaseImg, j.formato_codigo);

@@ -7,6 +7,24 @@ function idValido(valor) {
   return Number.isInteger(numero) && numero > 0 ? numero : null;
 }
 
+function paisOpcionNormalizada(select, valor) {
+  const normalizado = String(valor || "").trim().toUpperCase();
+  const opcion = normalizado && select
+    ? Array.from(select.options).find((item) => item.value.trim().toUpperCase() === normalizado)
+    : null;
+  return { normalizado, opcion };
+}
+
+function paisEsValido(form, valor, permitirLegado = "") {
+  const select = form && form.querySelector ? form.querySelector("select[name=pais]") : null;
+  if (!select) return true;
+  const { normalizado, opcion } = paisOpcionNormalizada(select, valor);
+  if (!opcion) return false;
+  const legado = String(permitirLegado || "").trim().toUpperCase();
+  if (opcion.dataset.habilitado === "1") return true;
+  return opcion.dataset.legado === "1" && normalizado === legado;
+}
+
 function idObligatorio(valor) {
   const id = idValido(valor);
   if (!id) alert(window.t("js.plataforma.id_invalido"));
@@ -202,6 +220,42 @@ if (entradaBusqueda) {
   });
 }
 
+// Solo se envía la clave si la persona la escribió: un autocompletado del
+// navegador no debe reemplazar la clave guardada al cambiar otro campo.
+function campoAutocompletado(campo) {
+  try {
+    return campo.matches(":-webkit-autofill") || campo.matches(":autofill");
+  } catch (error) {
+    return false;
+  }
+}
+
+function marcarApiKeyModificada(evento) {
+  const campo = evento.target instanceof HTMLInputElement ? evento.target : null;
+  if (!campo || campo.name !== "api_key") return;
+  if (evento.type === "beforeinput") {
+    if (
+      evento.inputType &&
+      !evento.inputType.startsWith("history") &&
+      evento.inputType !== "insertReplacementText"
+    ) {
+      campo.dataset.modificado = "1";
+    }
+    return;
+  }
+  if (!campo.value.trim()) {
+    campo.dataset.modificado = "0";
+    return;
+  }
+  if (!campoAutocompletado(campo)) campo.dataset.modificado = "1";
+}
+
+const formAsistenteApi = document.querySelector('#asistente-config form[data-accion="asistente"]');
+if (formAsistenteApi) {
+  formAsistenteApi.addEventListener("beforeinput", marcarApiKeyModificada);
+  formAsistenteApi.addEventListener("input", marcarApiKeyModificada);
+}
+
 document.addEventListener("submit", async evento => {
   const form = evento.target instanceof Element ? evento.target : null;
   if (!form || !form.matches("form[data-accion]")) return;
@@ -240,11 +294,19 @@ document.addEventListener("submit", async evento => {
         alert(window.t("js.plataforma.nombre_codigo_conjunto_requerido"));
         return;
       }
-      await guardar("/api/plataforma/conjuntos", "POST", {
+      if (!paisEsValido(form, datos.pais)) {
+        alert(window.t("pais.seleccion_requerida"));
+        return;
+      }
+      const paisEnvio = String(datos.pais || "").trim().toUpperCase();
+      const cuerpoAlta = {
         organization_id: orgId,
         nombre: datos.nombre,
-        codigo: datos.codigo
-      }, respuesta => respuesta.conjunto ? ".conjunto" + selectorAtributo("data-conjunto", respuesta.conjunto.id) : null);
+        codigo: datos.codigo,
+      };
+      if (paisEnvio) cuerpoAlta.pais = paisEnvio;
+      await guardar("/api/plataforma/conjuntos", "POST", cuerpoAlta,
+        respuesta => respuesta.conjunto ? ".conjunto" + selectorAtributo("data-conjunto", respuesta.conjunto.id) : null);
       return;
     }
 
@@ -252,20 +314,57 @@ document.addEventListener("submit", async evento => {
       const conjuntoId = idObligatorio(form.dataset.id);
       if (!conjuntoId) return;
       const estabaActivo = form.dataset.activoActual === "1";
+      const paisActual = String(form.dataset.paisActual || "").trim();
+      const paisSeleccionado = String(datos.pais || "").trim();
+      const selectPais = form.querySelector("select[name=pais]");
+      const paisInicial = selectPais ? selectPais.value : "";
+      const paisInicialIndex = selectPais ? selectPais.selectedIndex : -1;
       const casilla = form.querySelector("input[name=activo]");
+      const restaurar = () => {
+        if (casilla) casilla.checked = estabaActivo;
+        if (!selectPais) return;
+        if (Array.from(selectPais.options).some((opcion) => opcion.value === paisInicial)) {
+          selectPais.value = paisInicial;
+        } else if (paisInicialIndex >= 0 && selectPais.options[paisInicialIndex]) {
+          selectPais.selectedIndex = paisInicialIndex;
+        }
+      };
       if (!datos.nombre || !datos.codigo) {
         alert(window.t("js.plataforma.nombre_codigo_conjunto_requerido"));
-        if (casilla) casilla.checked = estabaActivo;
+        restaurar();
+        return;
+      }
+      if (!paisEsValido(form, paisSeleccionado, paisActual)) {
+        alert(window.t("pais.seleccion_requerida"));
+        restaurar();
         return;
       }
       const quedaActivo = "activo" in datos;
       if (estabaActivo && !quedaActivo &&
           !confirm(window.t("js.plataforma.confirmar_desmarcar_activo"))) {
-        if (casilla) casilla.checked = estabaActivo;  // la vista vuelve al estado real
+        restaurar();
         return;
       }
-      // El estado solo viaja si cambió: editar el nombre no desactiva nada.
+      // Un conjunto sin país conserva el vacío si no se elige uno; si se elige
+      // un país habilitado, sí es un cambio y se confirma como tal.
+      const paisActualNorm = paisActual.toUpperCase();
+      const paisSeleccionadoNorm = paisSeleccionado.toUpperCase();
+      const { opcion: opcionPais } = paisOpcionNormalizada(selectPais, paisSeleccionado);
+      const paisLegadoActual = Boolean(
+        opcionPais && opcionPais.dataset.legado === "1"
+        && paisSeleccionadoNorm === paisActualNorm
+      );
+      const paisCambio = Boolean(selectPais)
+        && !paisLegadoActual
+        && paisSeleccionadoNorm !== paisActualNorm;
+      if (paisCambio && !confirm(window.t("pais.ayuda_cambio"))) {
+        restaurar();
+        return;
+      }
+      // El estado y el país solo viajan si cambiaron: editar el nombre no
+      // desactiva nada ni reenvía un país legado que el backend no habilitaría.
       const cuerpo = {nombre: datos.nombre, codigo: datos.codigo};
+      if (paisCambio) cuerpo.pais = paisSeleccionadoNorm;
       if (estabaActivo !== quedaActivo) cuerpo.activo = quedaActivo;
       await guardar(`/api/plataforma/conjuntos/${conjuntoId}`, "PATCH", cuerpo,
         ".conjunto" + selectorAtributo("data-conjunto", conjuntoId));
@@ -323,10 +422,23 @@ document.addEventListener("submit", async evento => {
       }
       // 0 es el centinela de «sin límite» que entiende PATCH /api/plataforma/asistente;
       // el servidor revalida el rango y el máximo.
-      await guardar("/api/plataforma/asistente", "PATCH", {
+      const cuerpo = {
         habilitado: Boolean(interruptor.checked),
         limite_diario: limiteCrudo === "" ? 0 : Number(limiteCrudo),
-      }, "#asistente-config");
+      };
+      const campoApi = form.querySelector("input[name=api_key]");
+      const valorApi = campoApi ? campoApi.value.trim() : "";
+      if (campoApi && valorApi && campoApi.dataset.modificado !== "1") {
+        alert(window.t("js.plataforma.confirmar_api_key"));
+        return;
+      }
+      const apiKey = campoApi && campoApi.dataset.modificado === "1" ? valorApi : "";
+      if (apiKey) cuerpo.api_key = apiKey;
+      const respuesta = await guardar("/api/plataforma/asistente", "PATCH", cuerpo, "#asistente-config");
+      if (respuesta && campoApi) {
+        campoApi.value = "";
+        campoApi.dataset.modificado = "0";
+      }
       return;
     }
 
@@ -400,6 +512,31 @@ document.addEventListener("click", async evento => {
       if (!activar && !confirm(window.t("js.plataforma.confirmar_desactivar_admin"))) return;
       await guardar(`/api/plataforma/admins/${adminId}/estado`, "PATCH", {activo: activar},
         "tr" + selectorAtributo("data-admin-id", adminId));
+      return;
+    }
+
+    if (boton.dataset.accion === "asistente-eliminar-key") {
+      const tarjeta = boton.closest("#asistente-config");
+      const formAsistente = tarjeta ? tarjeta.querySelector('form[data-accion="asistente"]') : null;
+      const interruptor = formAsistente ? formAsistente.querySelector("input[name=habilitado]") : null;
+      const campoLimite = formAsistente ? formAsistente.querySelector("input[name=limite_diario]") : null;
+      const campoApi = formAsistente ? formAsistente.querySelector("input[name=api_key]") : null;
+      if (
+        !formAsistente || !interruptor || !campoLimite ||
+        interruptor.disabled || campoLimite.disabled
+      ) {
+        alert(window.t("plataforma.asistente_estado_no_disponible"));
+        return;
+      }
+      const cambiosPendientes =
+        interruptor.checked !== interruptor.defaultChecked ||
+        campoLimite.value !== campoLimite.defaultValue ||
+        Boolean(campoApi && campoApi.dataset.modificado === "1");
+      const claveConfirmacion = cambiosPendientes
+        ? "js.plataforma.confirmar_eliminar_api_key_cambios"
+        : "js.plataforma.confirmar_eliminar_api_key";
+      if (!confirm(window.t(claveConfirmacion))) return;
+      await guardar("/api/plataforma/asistente", "PATCH", {api_key: null}, "#asistente-config");
       return;
     }
 

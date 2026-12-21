@@ -13,6 +13,7 @@ import openpyxl
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+from jinja2 import pass_context
 from sqlalchemy import and_, false, func, or_
 from sqlalchemy.orm import Session, joinedload
 
@@ -49,7 +50,19 @@ from app.documentos import (
     etiqueta_tipo,
     nombre_tipo,
 )
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from app.limitador import ip_cliente, ip_socket, registrar_intento, verificar_limite
+from app.paises import (
+    PAIS_DEFECTO,
+    PaisInvalido,
+    PerfilPais,
+    opciones_pais,
+    perfil_json,
+    perfil_seguro,
+    perfil_traducido_seguro,
+    zona_horaria_de,
+)
 from app.models import (
     CODIGO_PLATAFORMA,
     MINUTOS_GRACIA_EDICION,
@@ -83,7 +96,20 @@ from app.security import sign_package
 from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
 from app.utils import BOGOTA, format_duration, patron_like, utcnow
 
+
+def _perfil_de_usuario(user) -> PerfilPais:
+    """Perfil del conjunto del usuario para plantillas y filtros de fecha.
+
+    Sin usuario, sin conjunto o con un país histórico deshabilitado degrada
+    explícitamente a Colombia (`perfil_seguro`). Siempre devuelve un
+    `PerfilPais` completo, por lo que las plantillas pueden leer sus atributos
+    sin guardas adicionales.
+    """
+    conjunto = getattr(user, "conjunto", None) if user is not None else None
+    return perfil_traducido_seguro(getattr(conjunto, "pais", None))
+
 log = logging.getLogger("vie")
+_aviso_perfil_contexto = False
 router = APIRouter()
 templates = Jinja2Templates(
     directory="app/templates",
@@ -139,7 +165,6 @@ templates.env.globals["visitor_role_options"] = lambda: [
 templates.env.globals["rol_visitante_label"] = etiqueta_rol_visitante
 templates.env.globals["etiqueta_documento"] = etiqueta_documento
 templates.env.globals["etiqueta_tipo"] = etiqueta_tipo
-templates.env.globals["etiqueta_metodo"] = etiqueta_metodo
 templates.env.globals["estado_label"] = etiqueta_estado
 def etiqueta_rol(valor: str | None) -> str:
     if not valor:
@@ -149,10 +174,15 @@ def etiqueta_rol(valor: str | None) -> str:
 
 
 templates.env.globals["rol_label"] = etiqueta_rol
+templates.env.globals["perfil_de_usuario"] = _perfil_de_usuario
+templates.env.globals["perfil_json"] = perfil_json
+templates.env.globals["perfil_seguro"] = perfil_seguro
+templates.env.globals["paises_opciones"] = opciones_pais
 templates.env.globals["configuracion_ubicacion"] = configuracion_ubicacion
 templates.env.globals["texto_destino"] = texto_destino
 templates.env.globals["WIKI_URL_BASE"] = asistente_soporte.WIKI_URL_BASE
 templates.env.globals["MAX_FOTOS_ASISTENTE"] = asistente_soporte.MAX_FOTOS
+templates.env.globals["MAX_API_KEY_ASISTENTE"] = asistente_soporte.MAX_API_KEY
 
 _hash_estaticos: dict[str, tuple[float, str]] = {}
 
@@ -206,17 +236,65 @@ def nav_de(role: str, activa: str | None = None) -> list[dict]:
     ]
 
 
-def fmt_dt(dt) -> str:
-    """Hora UTC guardada → hora local de Bogotá para mostrar."""
-    if not dt:
-        return "—"
-    return dt.replace(tzinfo=timezone.utc).astimezone(BOGOTA).strftime("%d/%m %H:%M")
+def _perfil_de_contexto(context) -> PerfilPais:
+    """Perfil para filtros de fecha: `perfil` explícito, `user` o `conjunto`.
+
+    Cubre parciales y plantillas que reciben el conjunto sin usuario (por
+    ejemplo invitación); si ninguno está disponible, degrada a Colombia de
+    forma documentada.
+    """
+    perfil = context.get("perfil")
+    if isinstance(perfil, PerfilPais):
+        return perfil
+    user = context.get("user")
+    if user is not None:
+        return _perfil_de_usuario(user)
+    conjunto = context.get("conjunto")
+    if conjunto is not None and hasattr(conjunto, "pais"):
+        return perfil_seguro(conjunto.pais)
+    global _aviso_perfil_contexto
+    if not _aviso_perfil_contexto:
+        _aviso_perfil_contexto = True
+        log.warning("filtro_fecha_sin_perfil_contexto; se usa %s", PAIS_DEFECTO)
+    return perfil_seguro(None)
 
 
-def fmt_date(dt) -> str:
+def _zona_de_usuario(user) -> ZoneInfo:
+    try:
+        return zona_horaria_de(_perfil_de_usuario(user))
+    except (ZoneInfoNotFoundError, PaisInvalido, KeyError, ValueError):
+        log.warning("zona_usuario_invalida; se usa %s", PAIS_DEFECTO)
+        return zona_horaria_de(perfil_seguro(None))
+
+
+def _zona_de_contexto(context):
+    try:
+        return zona_horaria_de(_perfil_de_contexto(context))
+    except (ZoneInfoNotFoundError, PaisInvalido, KeyError, ValueError):
+        log.warning("filtro_fecha_zona_invalida; se usa %s", PAIS_DEFECTO)
+        return zona_horaria_de(perfil_seguro(None))
+
+
+@pass_context
+def fmt_dt(context, dt) -> str:
+    """Hora UTC guardada → hora local del conjunto para mostrar.
+
+    Usa el `perfil`/`user`/`conjunto` real del contexto; sin ellos degrada a
+    Colombia de forma documentada (`_perfil_de_contexto`).
+    """
     if not dt:
         return "—"
-    return dt.replace(tzinfo=timezone.utc).astimezone(BOGOTA).strftime("%d/%m/%Y")
+    zona = _zona_de_contexto(context)
+    return dt.replace(tzinfo=timezone.utc).astimezone(zona).strftime("%d/%m %H:%M")
+
+
+@pass_context
+def fmt_date(context, dt) -> str:
+    """Fecha local del conjunto; mismo fallback explícito que `fmt_dt`."""
+    if not dt:
+        return "—"
+    zona = _zona_de_contexto(context)
+    return dt.replace(tzinfo=timezone.utc).astimezone(zona).strftime("%d/%m/%Y")
 
 
 templates.env.filters["dt"] = fmt_dt
@@ -495,9 +573,16 @@ def paquetes_con_nombres(
     return out
 
 
-def day_window_utc(day) -> tuple[datetime, datetime]:
-    start = datetime.combine(day, time.min, tzinfo=BOGOTA).astimezone(timezone.utc).replace(tzinfo=None)
-    end = datetime.combine(day, time.max, tzinfo=BOGOTA).astimezone(timezone.utc).replace(tzinfo=None)
+def day_window_utc(day, zona) -> tuple[datetime, datetime]:
+    """Ventana UTC del día local en la zona obligatoria del perfil del conjunto.
+
+    No hay fallback a Colombia: cada llamador debe pasar la zona derivada del
+    perfil de su conjunto para que un olvido no desplace los filtros.
+    """
+    if zona is None:
+        raise ValueError("day_window_utc necesita zona")
+    start = datetime.combine(day, time.min, tzinfo=zona).astimezone(timezone.utc).replace(tzinfo=None)
+    end = datetime.combine(day, time.max, tzinfo=zona).astimezone(timezone.utc).replace(tzinfo=None)
     return start, end
 
 
@@ -553,10 +638,16 @@ def login_page(
     codigo = normalizar_codigo(conjunto)
     if not CODIGO_RE.fullmatch(codigo):
         codigo = leer_conjunto(request)
+    conjunto_actual = conjunto_por_codigo(db, codigo) if CODIGO_RE.fullmatch(codigo) else None
     response = templates.TemplateResponse(
         request,
         "login.html",
-        {"user": None, "conjunto": codigo, "username": usuario},
+        {
+            "user": None,
+            "conjunto": codigo,
+            "username": usuario,
+            "perfil": perfil_traducido_seguro(conjunto_actual.pais if conjunto_actual else None),
+        },
     )
     if request.cookies.get(SESSION_COOKIE):
         # Sesión inválida (conjunto desactivado, usuario inactivo, token viejo):
@@ -578,7 +669,7 @@ def _usuario_de_login(db: Session, codigo: str, username: str) -> User | None:
     Cualquier fallo —código inexistente, conjunto inactivo, usuario de otro
     conjunto— devuelve el mismo None: el login no revela qué conjuntos existen."""
     nombre = username.strip().lower()
-    if not nombre or not codigo:
+    if not nombre or not codigo or not CODIGO_RE.fullmatch(codigo):
         return None
     if codigo == CODIGO_PLATAFORMA:
         user = (
@@ -615,6 +706,9 @@ def login(
     user = _usuario_de_login(db, codigo, username)
     if user is None or not verify_password(password, user.password_hash):
         registrar_intento(request, "login")
+        conjunto_actual = (
+            conjunto_por_codigo(db, codigo) if CODIGO_RE.fullmatch(codigo) else None
+        )
         ip = ip_cliente(request)
         log.warning(
             "login_fallido ip=%s conjunto=%s usuario=%s",
@@ -636,6 +730,9 @@ def login(
                 "error": i18n.tr(request, "login.error_credenciales"),
                 "conjunto": codigo,
                 "username": username,
+                "perfil": perfil_traducido_seguro(
+                    conjunto_actual.pais if conjunto_actual else None
+                ),
             },
         )
     # 2FA activo se exige a cualquier rol. El flag solo permite desactivarlo
@@ -686,7 +783,11 @@ def login_2fa_page(request: Request, db: Session = Depends(get_db)):
     user = _pre2fa_user(request, db)
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    return templates.TemplateResponse(request, "login_2fa.html", {"user": None})
+    return templates.TemplateResponse(
+        request,
+        "login_2fa.html",
+        {"user": None, "perfil": _perfil_de_usuario(user)},
+    )
 
 
 @router.post("/login/2fa")
@@ -724,7 +825,13 @@ def login_2fa(
         registrar_intento(request, "login-2fa")
         log.warning("login_2fa_fallido usuario=%s", user.username)
         return templates.TemplateResponse(
-            request, "login_2fa.html", {"user": None, "error": i18n.tr(request, "login2fa.error_codigo")}
+            request,
+            "login_2fa.html",
+            {
+                "user": None,
+                "error": i18n.tr(request, "login2fa.error_codigo"),
+                "perfil": _perfil_de_usuario(user),
+            },
         )
     log.info("login_2fa_ok usuario=%s", user.username)
     response = RedirectResponse(HOME.get(user.role, "/acerca"), status_code=303)
@@ -750,7 +857,12 @@ def login_2fa_setup_page(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(
         request,
         "login_2fa_setup.html",
-        {"user": None, "qr": qr_data_uri(uri), "secreto": user.totp_secret},
+        {
+            "user": None,
+            "qr": qr_data_uri(uri),
+            "secreto": user.totp_secret,
+            "perfil": _perfil_de_usuario(user),
+        },
     )
 
 
@@ -775,7 +887,13 @@ def login_2fa_setup(
         return templates.TemplateResponse(
             request,
             "login_2fa_setup.html",
-            {"user": None, "qr": qr_data_uri(uri), "secreto": user.totp_secret, "error": i18n.tr(request, "setup2fa.error_codigo")},
+            {
+                "user": None,
+                "qr": qr_data_uri(uri),
+                "secreto": user.totp_secret,
+                "error": i18n.tr(request, "setup2fa.error_codigo"),
+                "perfil": _perfil_de_usuario(user),
+            },
         )
     user.totp_enabled = True
     respaldo = _totp.generar_respaldo()
@@ -872,8 +990,9 @@ def plataforma_page(
                     ),
                 }
             )
+        perfil_conjunto = perfil_traducido_seguro(fila_conjunto.pais)
         conjuntos_por_org.setdefault(fila_conjunto.organization_id, []).append(
-            {"c": fila_conjunto, "admins": pendientes}
+            {"c": fila_conjunto, "admins": pendientes, "perfil": perfil_conjunto}
         )
     vista = []
     totales = {"organizaciones": 0, "conjuntos": 0, "pendientes": 0}
@@ -890,6 +1009,8 @@ def plataforma_page(
             fila_conjunto["buscar"] = _texto_busqueda(
                 fila_conjunto["c"].name,
                 fila_conjunto["c"].code,
+                fila_conjunto["perfil"].nombre,
+                fila_conjunto["perfil"].codigo,
                 *(fila_admin["u"].username for fila_admin in fila_conjunto["admins"]),
             )
             admins_org += fila_conjunto["n_admins"]
@@ -952,6 +1073,7 @@ def plataforma_page(
             "org_recomendada_id": org_recomendada,
             "conjunto_recomendado_id": conjunto_recomendado,
             "totales": totales,
+            "pais_defecto": PAIS_DEFECTO,
             "integracion": integraciones.contexto_ui(
                 db, base_peticion=str(request.base_url)
             ),
@@ -1219,8 +1341,9 @@ def guarda_page(
     q_activas: str = "",
     db: Session = Depends(get_db),
 ):
-    today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
-    start_utc, _ = day_window_utc(today_local)
+    zona = _zona_de_usuario(user)
+    today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(zona).date()
+    start_utc, _ = day_window_utc(today_local, zona)
     ingresos, h_ant, h_sig = paginar(
         db.query(Visit)
         .filter(
@@ -1281,8 +1404,9 @@ def guarda_paquetes_page(
     db: Session = Depends(get_db),
 ):
     guia_q = q.strip()[:40]
-    today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
-    start_utc, _ = day_window_utc(today_local)
+    zona = _zona_de_usuario(user)
+    today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(zona).date()
+    start_utc, _ = day_window_utc(today_local, zona)
     pend_query = db.query(Package).filter(
         Package.conjunto_id == user.conjunto_id, Package.status == "en_porteria"
     )
@@ -1415,8 +1539,9 @@ def piscina_page(
             abiertos = abiertos.filter(false())  # número sin su par (torre o apto solo): sin resultados
     activos, a_ant, a_sig = paginar(abiertos.order_by(PoolAccess.entry_at.desc()), _pagina(pagina_a), 25)
 
-    today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
-    start_utc, _ = day_window_utc(today_local)
+    zona = _zona_de_usuario(user)
+    today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(zona).date()
+    start_utc, _ = day_window_utc(today_local, zona)
     hoy, h_ant, h_sig = paginar(
         db.query(PoolAccess)
         .filter(PoolAccess.conjunto_id == user.conjunto_id, PoolAccess.entry_at >= start_utc)
@@ -1451,8 +1576,9 @@ def admin_page(
     user: User = Depends(require_page("admin")),
     db: Session = Depends(get_db),
 ):
-    today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
-    start_utc, _ = day_window_utc(today_local)
+    zona = _zona_de_usuario(user)
+    today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(zona).date()
+    start_utc, _ = day_window_utc(today_local, zona)
     cid = user.conjunto_id
     stats = {
         "hoy": db.query(Visit)
@@ -1603,7 +1729,12 @@ def admin_cuentas_page(
     db: Session = Depends(get_db),
 ):
     cfg = configuracion_ubicacion(user)
-    query = db.query(User).filter(User.conjunto_id == user.conjunto_id).order_by(User.role, User.username)
+    query = (
+        db.query(User)
+        .options(joinedload(User.conjunto))
+        .filter(User.conjunto_id == user.conjunto_id)
+        .order_by(User.role, User.username)
+    )
     if q.strip():
         for token in q.strip()[:60].split()[:10]:
             like = patron_like(token)
@@ -1670,6 +1801,7 @@ def admin_historial_page(
     pagina_s: str = "1",
     db: Session = Depends(get_db),
 ):
+    zona = _zona_de_usuario(user)
     if tipo not in ("ingresos", "paquetes", "ambos", "piscina"):
         tipo = "ambos"
     cfg = configuracion_ubicacion(user)
@@ -1703,7 +1835,7 @@ def admin_historial_page(
     if ver_ingresos:
         query = db.query(Visit).filter(Visit.conjunto_id == user.conjunto_id).order_by(Visit.id.desc())
         if fecha_dia:
-            start_utc, end_utc = day_window_utc(fecha_dia)
+            start_utc, end_utc = day_window_utc(fecha_dia, zona)
             query = query.filter(Visit.entry_at.isnot(None), Visit.entry_at >= start_utc, Visit.entry_at <= end_utc)
         if estado and estado in VISIT_STATUS:
             query = query.filter(Visit.status == estado)
@@ -1731,7 +1863,7 @@ def admin_historial_page(
     if ver_paquetes:
         query = db.query(Package).filter(Package.conjunto_id == user.conjunto_id).order_by(Package.id.desc())
         if fecha_dia:
-            start_utc, end_utc = day_window_utc(fecha_dia)
+            start_utc, end_utc = day_window_utc(fecha_dia, zona)
             query = query.filter(Package.created_at >= start_utc, Package.created_at <= end_utc)
         if estado and estado in PACKAGE_STATUS:
             query = query.filter(Package.status == estado)
@@ -1771,7 +1903,7 @@ def admin_historial_page(
     if ver_piscina:
         query = db.query(PoolAccess).filter(PoolAccess.conjunto_id == user.conjunto_id).order_by(PoolAccess.id.desc())
         if fecha_dia:
-            start_utc, end_utc = day_window_utc(fecha_dia)
+            start_utc, end_utc = day_window_utc(fecha_dia, zona)
             query = query.filter(PoolAccess.entry_at >= start_utc, PoolAccess.entry_at <= end_utc)
         if cfg["usa_torre"] and torre.strip():
             query = query.filter(PoolAccess.tower == torre.strip().upper())
@@ -1957,7 +2089,8 @@ def exportar_visitas(
     if not (quiere_ingresos or quiere_paquetes or quiere_piscina):
         raise HTTPException(400, i18n.t("error.elige_opcion_exportar"))
 
-    hoy = utcnow().replace(tzinfo=timezone.utc).astimezone(BOGOTA).date()
+    zona = _zona_de_usuario(user)
+    hoy = utcnow().replace(tzinfo=timezone.utc).astimezone(zona).date()
     try:
         d1 = datetime.strptime(desde, "%Y-%m-%d").date() if desde else hoy - timedelta(days=30)
     except ValueError:
@@ -1968,7 +2101,7 @@ def exportar_visitas(
         d2 = hoy
     if d1 > d2:
         d1, d2 = d2, d1
-    start_utc, end_utc = day_window_utc(d1)[0], day_window_utc(d2)[1]
+    start_utc, end_utc = day_window_utc(d1, zona)[0], day_window_utc(d2, zona)[1]
 
     cfg = configuracion_ubicacion(user)
     wb = openpyxl.Workbook()
@@ -2003,8 +2136,8 @@ def exportar_visitas(
             ]
         )
         for v in visits:
-            entrada = v.entry_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA)
-            salida = v.exit_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if v.exit_at else None
+            entrada = v.entry_at.replace(tzinfo=timezone.utc).astimezone(zona)
+            salida = v.exit_at.replace(tzinfo=timezone.utc).astimezone(zona) if v.exit_at else None
             dur = format_duration(v.exit_at - v.entry_at) if v.exit_at and v.entry_at else ""
             _append_fila(
                 hoja_base,
@@ -2048,7 +2181,14 @@ def exportar_visitas(
             else {}
         )
         _hoja_paquetes(
-            wb, pkgs, usuarios_pkg, db=db, conjunto_id=user.conjunto_id, config=cfg
+            wb,
+            pkgs,
+            usuarios_pkg,
+            db=db,
+            conjunto_id=user.conjunto_id,
+            zona=zona,
+            config=cfg,
+            documento=_perfil_de_usuario(user).documento_principal,
         )
 
     if quiere_piscina:
@@ -2081,8 +2221,8 @@ def exportar_visitas(
             ]
         )
         for f in filas:
-            entrada = f.entry_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if f.entry_at else None
-            salida = f.exit_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if f.exit_at else None
+            entrada = f.entry_at.replace(tzinfo=timezone.utc).astimezone(zona) if f.entry_at else None
+            salida = f.exit_at.replace(tzinfo=timezone.utc).astimezone(zona) if f.exit_at else None
             _append_fila(
                 ws,
                 [
@@ -2116,14 +2256,16 @@ def _append_fila(ws, valores) -> None:
             celda.data_type = "s"
 
 
-def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None, config=None):
-    """Hoja Paquetes con las etiquetas del conjunto.
+def _hoja_paquetes(
+    wb, pkgs, usuarios, db=None, conjunto_id=None, zona=None, config=None, documento=None
+):
+    """Hoja Paquetes con las etiquetas del conjunto y la zona de su perfil.
 
     `config` debe venir de la configuración efectiva del conjunto, o `db` y
     `conjunto_id` juntos para resolverla e incluir los cotejos de documentos.
-    Si se recibe `config`, prevalece sobre `db`/`conjunto_id` para las etiquetas;
-    `db`/`conjunto_id` únicamente aportan la verificación de documentos.
+    `zona` es la zona horaria del perfil; si falta, se usa la de Colombia.
     """
+    zona = zona or BOGOTA
     if (db is None) != (conjunto_id is None):
         raise ValueError("_hoja_paquetes necesita db y conjunto_id juntos")
     if config is None:
@@ -2134,11 +2276,16 @@ def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None, config=None):
             raise ValueError("_hoja_paquetes no encontró el conjunto de la exportación")
         config = configuracion_ubicacion(conjunto)
     cfg = config
+    encabezado_documento = i18n.t("export.cedula")
+    if documento:
+        texto_documento = str(documento).strip()
+        if texto_documento:
+            encabezado_documento = texto_documento[:1].upper() + texto_documento[1:]
     ws = wb.create_sheet(i18n.t("export.hoja_paquetes"))
     ws.append(
         [
             i18n.t("export.fecha_registro"), i18n.t("export.destinatario"),
-            i18n.t("export.cedula"), i18n.t("export.celular"), cfg["etiqueta_torre"],
+            encabezado_documento, i18n.t("export.celular"), cfg["etiqueta_torre"],
             cfg["etiqueta_apartamento"], i18n.t("export.numero_guia"),
             i18n.t("export.descripcion"), i18n.t("export.estado"),
             i18n.t("export.entregado"), i18n.t("export.confirmado"),
@@ -2167,9 +2314,9 @@ def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None, config=None):
             }
     for p in pkgs:
         ultima = verificaciones.get(p.id)
-        creado = p.created_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if p.created_at else None
-        entregado = p.delivered_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if p.delivered_at else None
-        confirmado = p.confirmed_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA) if p.confirmed_at else None
+        creado = p.created_at.replace(tzinfo=timezone.utc).astimezone(zona) if p.created_at else None
+        entregado = p.delivered_at.replace(tzinfo=timezone.utc).astimezone(zona) if p.delivered_at else None
+        confirmado = p.confirmed_at.replace(tzinfo=timezone.utc).astimezone(zona) if p.confirmed_at else None
         if p.tercero:
             destinatario = (p.nombre_tercero or "") + " " + i18n.t("export.no_registrado")
             celular = p.tercero_celular or ""
@@ -2214,7 +2361,7 @@ def _hoja_paquetes(wb, pkgs, usuarios, db=None, conjunto_id=None, config=None):
                 etiqueta_metodo(p.metodo_doc_tercero),
                 (i18n.t("export.coincide") if ultima.coincide else i18n.t("export.no_coincide")) if ultima else "",
                 (
-                    ultima.created_at.replace(tzinfo=timezone.utc).astimezone(BOGOTA).strftime("%d/%m/%Y %H:%M")
+                    ultima.created_at.replace(tzinfo=timezone.utc).astimezone(zona).strftime("%d/%m/%Y %H:%M")
                 ) if ultima else "",
                 (
                     usuarios_hoja[ultima.verifier_id].nombre_completo

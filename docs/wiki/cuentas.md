@@ -57,11 +57,13 @@ Administración → **Importar usuarios desde CSV** crea cuentas **activas** con
 - `clave`: mínimo 8 caracteres.
 - `rol`: `residente`, `guarda`, `piscina` o `admin`.
 - `torre` y `apartamento`: para residentes, apartamento obligatorio y torre obligatoria solo si el conjunto usa torre; vacíos para los demás roles. Con torre desactivada, la columna `torre` debe existir pero puede ir vacía y su valor se ignora.
-- `celular`: 7 a 15 dígitos; los 10 colombianos que empiezan por 3 reciben el prefijo 57. `email` se guarda en minúsculas.
+- `celular`: 7 a 15 dígitos; el perfil del país decide el prefijo y las reglas (Colombia: 10 dígitos que empiezan por 3 reciben 57; México: 10 nacionales reciben 52; Estados Unidos: 10 nacionales reciben 1). `email` se guarda en minúsculas.
 - Si una fila falla, el resto se importa igual y al final se listan los errores con su número de línea.
 - Archivo UTF-8 (o CSV clásico de Windows); el importador espera comas. Hay un ejemplo en `/static/ejemplo_usuarios.csv` y el formato completo en el [README](https://github.com/efsierraa/VIE#importar-usuarios-por-csv).
 
 ## Contactos y perfil
+
+La administración del conjunto ve el país en modo lectura en `/admin/cuentas`, y cada persona lo ve en **Mi perfil** (`/cuenta`) cuando su cuenta tiene conjunto. Solo la superadministración cambia el país desde `/plataforma`. Detalle en [`docs/paises.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises.md).
 
 Cada persona actualiza sus datos en **Mi perfil** (`/cuenta`):
 

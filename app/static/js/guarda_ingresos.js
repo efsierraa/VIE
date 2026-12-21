@@ -344,15 +344,33 @@ if (editCard && editForm) {
     document.getElementById("edit-v-nombres").value = btn.dataset.nombres || "";
     document.getElementById("edit-v-apellidos").value = btn.dataset.apellidos || "";
     document.getElementById("edit-v-asunto").value = btn.dataset.asunto || "";
+    const tipoGuardado = String(btn.dataset.idtipo || "").trim().toUpperCase();
+    const tipoOriginal = tipoGuardado
+      || (typeof window.tipoPorDefectoDocumento === "function" ? window.tipoPorDefectoDocumento() : "")
+      || "CC";
+    editForm.dataset.tipoOriginal = tipoOriginal;
     if (window.Identificacion) {
       Identificacion.establecer(editForm, {
-        tipo: btn.dataset.idtipo || "CC",
+        tipo: tipoOriginal,
         numero: btn.dataset.idnum || "",
         evidenciaPrevia: btn.dataset.idmetodo || "",
         fotoUrl: btn.dataset.fotoUrl || "",
       });
     } else {
-      document.getElementById("edit-v-id").value = btn.dataset.idnum || "";
+      const idInput = typeof window.campoNumeroEdicion === "function"
+        ? window.campoNumeroEdicion(editForm)
+        : editForm.querySelector("[data-id-numero], input[name=id_number], #edit-v-id");
+      if (!idInput) {
+        alert(window.tSeguro("js.comun.error_leer_id"));
+        return;
+      }
+      idInput.value = btn.dataset.idnum || "";
+      if (typeof window.aplicarTipoEdicion === "function") {
+        window.aplicarTipoEdicion(editForm, tipoOriginal);
+      } else {
+        const tipoSel = editForm.querySelector("[data-id-tipo], select[name=id_tipo]");
+        if (tipoSel && tipoOriginal) tipoSel.value = tipoOriginal;
+      }
     }
     const editCel = document.getElementById("edit-v-cel");
     editCel.value = btn.dataset.cel || "";
@@ -370,12 +388,20 @@ if (editCard && editForm) {
   editForm.addEventListener("submit", async e => {
     e.preventDefault();
     let docEdit = null;
+    let errorLectura = false;
     try {
-      docEdit = window.Identificacion
-        ? Identificacion.leer(editForm)
-        : {numero: document.getElementById("edit-v-id").value, tipo: "CC", metodo: "", firma: ""};
+      if (typeof window.documentoEdicionVisita === "function") {
+        docEdit = window.documentoEdicionVisita(editForm);
+      } else if (window.Identificacion && typeof window.Identificacion.leer === "function") {
+        docEdit = window.Identificacion.leer(editForm);
+      }
     } catch (err) {
       console.error("leer identificación:", err);
+      errorLectura = true;
+    }
+    if (errorLectura) {
+      alert(window.tSeguro("js.comun.error_leer_id"));
+      return;
     }
     if (!docEdit) {
       alert(window.tSeguro("js.comun.error_leer_id"));
@@ -388,9 +414,9 @@ if (editCard && editForm) {
         visitor_nombres: document.getElementById("edit-v-nombres").value.trim(),
         visitor_apellidos: document.getElementById("edit-v-apellidos").value.trim(),
         subject: document.getElementById("edit-v-asunto").value,
-        ...(typeof datosDocumentoVisita === "function"
+        ...(docEdit.sinDocumento ? {} : (typeof datosDocumentoVisita === "function"
           ? datosDocumentoVisita(docEdit)
-          : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma}),
+          : {id_number: docEdit.numero, id_tipo: docEdit.tipo, id_metodo: docEdit.metodo, id_firma: docEdit.firma})),
         visitor_celular: document.getElementById("edit-v-cel").value,
         visitor_role: document.getElementById("edit-v-rol").value,
         visitor_role_otro: document.getElementById("edit-v-rol-otro").value,

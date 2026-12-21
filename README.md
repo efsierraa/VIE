@@ -46,7 +46,7 @@ suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea 
 | Módulo | Qué resuelve |
 |---|---|
 | **Guarda · Ingresos** | Escanear entrada y salida, registrar ingresos manuales, consultar ingresos del día y visitas activas, y editar sus propios ingresos mientras sigan pendientes o dentro, durante 1 hora |
-| **Guarda · Paquetes** | Registrar paquetes con foto, escanear guías y entregar con QR, código o documento (cédula de ciudadanía, cédula de extranjería o pasaporte); pendientes y entregados del día |
+| **Guarda · Paquetes** | Registrar paquetes con foto, escanear guías y entregar con QR, código o documento de identidad (los tipos dependen del país del conjunto); pendientes y entregados del día |
 | **Admin · Inicio** | Métricas del día, la configuración de torre y etiquetas del conjunto, los interruptores de correo y WhatsApp y el acceso a la importación CSV de paquetes recibidos durante una caída |
 | **Admin · Cuentas** | Crear cuentas con invitación por correo/WhatsApp o por CSV, reenviar invitaciones, asignar claves y activar o desactivar |
 | **Admin · Historial** | Filtrar ingresos, paquetes y piscina por tipo, fecha, estado, texto o destino; exportar a Excel; asignar paquetes incluso después de entregados; controlar ediciones (qué cambió, quién y cuándo); y reemitir el QR de visitas `pendiente` o `dentro` y de paquetes `en_porteria`, con envío por WhatsApp y descarga desde una sola tarjeta |
@@ -89,7 +89,7 @@ los pasos para agregar textos o idiomas están en [docs/idiomas.md](docs/idiomas
 ### Visitas
 
 1. **Residente**: crea una visita con nombres y apellidos separados, asunto, identificación
-   opcional (cédula de ciudadanía, cédula de extranjería o pasaporte),
+   opcional (documento de identidad del país del conjunto),
    **celular del visitante obligatorio — móvil con WhatsApp** y rol. El rol se
    elige entre Visitante, Amigo o familiar, Domiciliario o mensajero, Trabajador o
    técnico, Servicio doméstico, Proveedor, Salud o cuidador, Paseador de mascotas u
@@ -141,9 +141,15 @@ y la página muestra el aviso. Si la cámara guardada desaparece, la app usa la 
 lo avisa.
 Detalle en [docs/configuracion-camara.md](docs/configuracion-camara.md).
 
-**Documentos de identidad**: los campos de identificación aceptan **cédula de ciudadanía**
-(por defecto), **cédula de extranjería** y **pasaporte**. Para las cédulas, la opción
-recomendada y predeterminada es **recibir el documento por su código**:
+**Documentos de identidad**: los campos de identificación aceptan los tipos del país del
+conjunto. La lista inicial habilita Colombia (`CO`: cédula de ciudadanía, cédula de
+extranjería y pasaporte), México (`MX`: credencial INE, CURP y pasaporte) y Estados Unidos
+(`US`: licencia de conducir, identificación estatal y pasaporte). El país se guarda en
+cada conjunto y define reglas, etiquetas, zona horaria y textos; ver
+[docs/paises.md](docs/paises.md). Los tipos sin lector (INE, CURP, licencia/ID estatal y
+pasaporte) piden número manual y foto de soporte y ocultan el escaneo. Para las cédulas
+colombianas, la opción recomendada y predeterminada es **recibir el documento por su
+código**:
 
 - **Cédula amarilla con hologramas**: VIE lee el **PDF417** del reverso con la cámara o un
   lector 2D, extrae número, nombres y apellidos y los coteja con la etiqueta del paquete o
@@ -408,10 +414,12 @@ datos privados de residentes, visitas, paquetes ni cuentas, y no ejecuta accione
 
 Incluye **Dictar pregunta** (Web Speech API cuando el navegador lo permite; el texto queda editable, no se envía ni guarda audio), hasta **3 fotos JPEG/PNG/WebP de 2 MB cada una** (6 MB en total) con vista previa y quitar, y el enlace **Continuar en Soporte** que abre `/soporte` con un borrador en `sessionStorage` de la pregunta, última respuesta o aviso, referencias, fotos si caben e idioma. Nada se publica automáticamente: el formulario exige consentimiento y el borrador se limpia al enviar. Las fotos solo se envían al modelo con `VIE_AGENTE_VISION=1`; si el modelo no tiene visión, se avisa y se conservan para el handoff.
 
-Usa OpenCode Go (`deepseek-v4.1-flash` por defecto) mediante `VIE_AGENTE_API_KEY`; sin
-la clave responde no disponible y el panel de plataforma lo indica. La superadministración
-lo enciende o apaga y fija un límite diario **global** de solicitudes (fecha UTC; `0` o
-vacío = sin límite) desde `/plataforma → Asistente de soporte`. El contador es persistente
+Usa OpenCode Go (`deepseek-v4.1-flash` por defecto). La superadministración configura la
+clave API desde `/plataforma → Asistente de soporte`; se guarda cifrada con
+`VIE_CREDENTIALS_KEY` y nunca se muestra. Si no hay clave guardada, la app usa
+`VIE_AGENTE_API_KEY` como respaldo; sin ninguna de las dos responde no disponible y el
+panel lo indica. La misma tarjeta enciende o apaga el asistente y fija un límite diario
+**global** de solicitudes (fecha UTC; `0` o vacío = sin límite). El contador es persistente
 y, al agotarse, la app responde 429 sin llamar al modelo. La arquitectura, las variables,
 la fuente de la wiki y cómo evaluar respuestas están en
 [docs/asistente-soporte.md](docs/asistente-soporte.md). La página de usuario está en la
@@ -456,9 +464,12 @@ Twilio y usa el respaldo. El sandbox permite texto libre solo a números unidos 
 Twilio exige además consentimiento del destinatario.
 
 Los intentos de paquete quedan en `notification_logs` con estado `enviado`, `error` o
-`seco`, y una clave única por paquete, canal y fecha de Bogotá evita avisos repetidos el
-mismo día. El correo se guarda en minúsculas; para WhatsApp, los 10 dígitos colombianos que
-empiezan por 3 reciben el prefijo 57, y los fijos o números sin indicativo se omiten.
+`seco`, y una clave única por paquete, canal y fecha local del conjunto evita avisos
+repetidos el mismo día. El correo se guarda en minúsculas; para WhatsApp se aplica el
+perfil del país del conjunto: en Colombia (`CO`) los 10 dígitos que empiezan por 3
+reciben 57; en México (`MX`) los 10 nacionales reciben 52; en Estados Unidos (`US`) los
+10 nacionales reciben 1. Los fijos o números sin indicativo se omiten cuando el perfil
+no los acepta como WhatsApp.
 
 La guía paso a paso —URL pública, SMTP, Twilio, variables de plantilla, activación por
 conjunto, credenciales heredadas y diagnóstico— está en
@@ -512,8 +523,16 @@ una entidad ni un rol; es solo un ejemplo de quién puede operar una organizaci�
 - **Superadministración**: código reservado `plataforma`. Crea organizaciones, conjuntos y
   administradores, y no ve visitas, paquetes, residentes ni piscina.
 - **Varias organizaciones**: una instalación sirve a varias organizaciones —una empresa de
-   seguridad, una inmobiliaria o una administración— y el superadministrador las crea y
-   renombra desde `/plataforma`; cada una conserva sus conjuntos y sus datos.
+  seguridad, una inmobiliaria o una administración— y el superadministrador las crea y
+  renombra desde `/plataforma`; cada una conserva sus conjuntos y sus datos.
+- **País del conjunto**: cada conjunto guarda un código ISO 3166-1 alfa-2 en `pais`
+  (por defecto `CO`). El país define el formato de celular y WhatsApp, los tipos y reglas
+  de documentos, la zona horaria y los textos de ayuda. La lista inicial habilita
+  Colombia (`CO`), México (`MX`) y Estados Unidos (`US`); solo la superadministración
+  cambia el país desde `/plataforma`, la administración del conjunto lo ve en modo lectura
+  en `/admin/cuentas` y `/cuenta`, y las páginas operativas no llevan selector. Los datos
+  existentes se conservan y las ediciones posteriores solo validan los campos modificados.
+  Detalle, decisión UI/UX y pasos para agregar un país en [docs/paises.md](docs/paises.md).
 
 ### Configuración de torre y etiquetas
 
@@ -560,9 +579,11 @@ El CSV de administración sigue creando cuentas activas con su columna `clave`.
 
 Los datos que ya existían se migran solos al arrancar a “Organización principal / Conjunto
 principal”, con código `principal`. Los nombres y el código se ajustan con las variables
-`VIE_DEFAULT_*`. El arranque también exige que los códigos de conjunto sean únicos sin
-distinguir mayúsculas: si una base vieja guarda `Norte` y `norte`, la aplicación no arranca
-y el error nombra los códigos que hay que corregir.
+`VIE_DEFAULT_*`. Los conjuntos anteriores a #226 quedan en Colombia (`CO`); la migración
+agrega `pais` sin revalidar sus visitas, paquetes, cuentas ni documentos. El arranque
+también exige que los códigos de conjunto sean únicos sin distinguir mayúsculas: si una
+base vieja guarda `Norte` y `norte`, la aplicación no arranca y el error nombra los códigos
+que hay que corregir.
 
 ## Stack
 
@@ -602,7 +623,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_DATABASE_URL` | URL SQLAlchemy; obligatoria en producción (Render o `VIE_ENV=production`) | `sqlite:///./vie.db` solo en local |
 | `VIE_ENV` | `production` marca el entorno como producción aunque no exista `RENDER` | vacío |
 | `VIE_SECRET` | Secreto para firmar QR y sesiones | `dev-secret-change-me` (¡cámbialo!) |
-| `VIE_CREDENTIALS_KEY` | Clave para cifrar las credenciales SMTP/Twilio guardadas desde el panel | vacío |
+| `VIE_CREDENTIALS_KEY` | Clave para cifrar las credenciales SMTP/Twilio y la clave API del asistente guardadas desde el panel | vacío |
 | `VIE_COOKIE_SECURE` | `1` para cookies solo por HTTPS (producción) | `0` |
 | `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas y paquetes terminales | `12` |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP a admin y superadmin; `0` solo tests | `1` |
@@ -621,7 +642,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_GITHUB_TOKEN` | Token para publicar los reportes de soporte; sin él quedan pendientes | vacío |
 | `VIE_GITHUB_REPO` | Repositorio donde se crean los issues de soporte | `efsierraa/VIE` |
 | `VIE_FEEDBACK_DIR` | Carpeta local de adjuntos, fuera de `app/static` | `data/feedback` |
-| `VIE_AGENTE_API_KEY` | Clave del modelo del asistente de soporte; sin ella responde no disponible | vacío |
+| `VIE_AGENTE_API_KEY` | Clave del modelo del asistente como respaldo si no hay una guardada en el panel; sin ninguna de las dos responde no disponible | vacío |
 | `VIE_AGENTE_MODELO` | Modelo del asistente | `deepseek-v4.1-flash` |
 | `VIE_AGENTE_URL` | Base compatible OpenAI del proveedor | `https://opencode.ai/inference/go/openai/v1` |
 | `VIE_AGENTE_VISION` | `1` solo si el modelo configurado admite imágenes; las fotos se envían al modelo con visión y, si no, quedan para el borrador de Soporte | `0` |
@@ -783,7 +804,7 @@ La primera fila debe ser exactamente el encabezado, en este orden:
 | `rol` | Sí | `residente`, `guarda`, `piscina` o `admin` |
 | `torre` | Solo residentes | Cadena alfanumérica de la torre, por ejemplo `B`, `A1` o `PH` (vacía para guarda, piscina y admin). Si el conjunto no usa torre, la columna debe existir pero su valor se ignora |
 | `apartamento` | Solo residentes | Cadena alfanumérica, por ejemplo `502`, `A1` o `101-A` (vacío para guarda, piscina y admin) |
-| `celular` | No | WhatsApp de los avisos de paquetes: 7 a 15 dígitos; los 10 colombianos que empiezan por 3 reciben el prefijo 57 |
+| `celular` | No | WhatsApp de los avisos de paquetes: 7 a 15 dígitos; el perfil del país decide el prefijo y las reglas (Colombia: 10 dígitos que empiezan por 3 reciben 57; México: 10 nacionales reciben 52; Estados Unidos: 10 nacionales reciben 1) |
 | `email` | No | Correo de los avisos de paquetes. Solo si antes viene `celular`. Se guarda en minúsculas |
 
 Ejemplo de 8 columnas, sin correo:

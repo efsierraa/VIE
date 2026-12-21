@@ -40,7 +40,7 @@ The app covers two main flows — **people** (QR visits and pool) and **packages
 | Module | What it solves |
 |---|---|
 | **Guard · Entries** | Scan entry and exit, register manual entries, view the day's entries and active visits, and edit your own entries while they remain pending or inside, for 1 hour |
-| **Guard · Packages** | Register packages with photo, scan tracking numbers, and deliver with QR, code, or document (national ID card, foreigner ID card, or passport); pending and delivered for the day |
+| **Guard · Packages** | Register packages with photo, scan tracking numbers, and deliver with QR, code, or identity document (types depend on the building country); pending and delivered for the day |
 | **Admin · Home** | Daily metrics, the building's tower/label configuration, the community's email and WhatsApp switches, and access to CSV import for packages received during an outage |
 | **Admin · Accounts** | Create accounts with email/WhatsApp invitations or CSV, resend invitations, assign passwords, and activate or deactivate |
 | **Admin · History** | Filter entries, packages, and pool by type, date, status, text, or tower; export to Excel; assign packages even after delivery; control edits (what changed, who, and when); and reissue the QR for `pendiente` or `dentro` visits and `en_porteria` packages, with WhatsApp delivery and download from a single card |
@@ -64,7 +64,7 @@ Every interface change updates both catalogs in the same PR; `tests/test_idiomas
 
 ### Visits
 
-1. **Resident**: creates a visit with first and last names separately, subject, optional identification (national ID card, foreigner ID card, or passport), **required visitor mobile phone — WhatsApp-enabled** and role. The role is chosen from Visitor, Friend or family, Courier or messenger, Worker or technician, Domestic service, Supplier, Health or caregiver, Pet walker, or **Other** (with an editable text field); details in [docs/roles-visitante-en.md](docs/roles-visitante-en.md). They receive a **single-use QR** to share by WhatsApp — image and text — along with a **6-character short code**. Validity ranges from 1 to 24 hours; for visiting family or renovations there are **extended visits** from 2 to 30 days.
+1. **Resident**: creates a visit with first and last names separately, subject, optional identification (document type from the building country), **required visitor mobile phone — WhatsApp-enabled** and role. The role is chosen from Visitor, Friend or family, Courier or messenger, Worker or technician, Domestic service, Supplier, Health or caregiver, Pet walker, or **Other** (with an editable text field); details in [docs/roles-visitante-en.md](docs/roles-visitante-en.md). They receive a **single-use QR** to share by WhatsApp — image and text — along with a **6-character short code**. Validity ranges from 1 to 24 hours; for visiting family or renovations there are **extended visits** from 2 to 30 days.
 2. **Guard**: scans the pass with the **USB reader** (default) or the camera, or types the short code, and records the **entry**. The reader reads both the pass barcode when administration chose that format and the QR via camera. An optional second scan marks the **exit** and calculates the duration. If no one marks the exit, the app **marks it automatically when the QR expires** and adds the note "salida automática".
 3. **Active visits**: the guard can check at any time which visits are **inside the community and valid**, with name search and pagination.
 4. **Administration**: supervises everything from history with full traceability.
@@ -75,7 +75,7 @@ When a valid QR is read, the camera closes and the result stays visible. If the 
 
 **Camera settings**: in `/guarda` and `/guarda/paquetes`, the floating menu includes **Camera settings** to choose which video camera the three scanners use on this device and to enable or disable **experimental AI restoration**. Both preferences are stored in the browser. Restoration is disabled by default; when enabled, the reader downloads and runs the models when the capture is still blurry. While disabled, it reads only with the Code128 reader and image processing, and the page shows the notice. If the saved camera disappears, the app uses the automatic camera and warns about it. Details in [docs/configuracion-camara-en.md](docs/configuracion-camara-en.md).
 
-**Identity documents**: identification fields accept **national ID card** (default), **foreigner ID card**, and **passport**. For ID cards, the recommended and default option is **receive the document by its code**:
+**Identity documents**: identification fields accept the document types of the building's country. The initial list enables Colombia (`CO`: national ID card, foreigner ID card, and passport), Mexico (`MX`: INE voter ID, CURP, and passport), and the United States (`US`: driver's license, state ID, and passport). The country is stored on each building and defines rules, labels, time zone, and texts; see [docs/paises-en.md](docs/paises-en.md). Types without a reader (INE, CURP, driver's license/state ID, and passport) ask for a manual number and supporting photo and hide scanning. For Colombian ID cards, the recommended and default option is **receive the document by its code**:
 
 - **Yellow ID card with holograms**: VIE reads the **PDF417** on the back with the camera or a 2D reader, extracts number, first and last names, and matches them with the package label or form names. If the name fields are empty, it fills them. The identification camera uses the same high-resolution, continuous-focus, and native or digital zoom (`1×` to `10×`) scanner as the QR and barcode readers; if the browser offers `BarcodeDetector`, it decodes QR and PDF417 with it; otherwise it analyzes the full frame with the included decoder (ZXing), applying the zoom crop. The parser tolerates present, collapsed, or missing NULs (in the latter case it recovers only the number). The field layout comes from open technical documentation (reverse engineering, not an official specification), and camera reading of a real PDF417 remains to be validated with physical documents.
 - **Digital ID card (polycarbonate) and foreigner ID card**: the QR is an encrypted code that VIE does not decrypt or validate against the Registraduría or Migración Colombia. It is captured and an **HMAC-SHA-256** is stored as a signature (evidence) without storing the raw content; then the number shown on the document is typed. The TD1/TD3 **MRZ area** is validated if it arrives as text (check digits), not by camera OCR.
@@ -154,7 +154,7 @@ The floating button includes **Assistant**, a dialog that answers usage question
 
 It includes **Dictate question** (Web Speech API when the browser allows it; text stays editable and no audio is sent or stored), up to **3 JPEG/PNG/WebP photos of 2 MB each** (6 MB total) with preview and remove, and the **Continue in Support** link that opens `/soporte` with a `sessionStorage` draft of the question, last answer or notice, references, photos if they fit, and language. Nothing is published automatically: the form requires consent and the draft is cleared on submit. Photos are sent to the model only with `VIE_AGENTE_VISION=1`; otherwise a notice is shown and they are kept for the handoff.
 
-It uses OpenCode Go (`deepseek-v4.1-flash` by default) through `VIE_AGENTE_API_KEY`; without that key it responds unavailable and the platform panel shows it. Superadministration enables or disables it and sets a **global** daily request limit (UTC date; `0` or empty = no limit) from `/plataforma → Support assistant`. The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte.md](docs/asistente-soporte.md). The user page is in the wiki: [Support assistant](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-en).
+It uses OpenCode Go (`deepseek-v4.1-flash` by default). Platform superadministration configures the API key from `/plataforma → Support assistant`; it is stored encrypted with `VIE_CREDENTIALS_KEY` and is never shown. If no key is stored, the app uses `VIE_AGENTE_API_KEY` as a fallback; without either one it responds unavailable and the panel shows it. The same card enables or disables the assistant and sets a **global** daily request limit (UTC date; `0` or empty = no limit). The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte.md](docs/asistente-soporte.md). The user page is in the wiki: [Support assistant](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-en).
 
 ### Invitations and automatic reminders
 
@@ -168,7 +168,7 @@ An `en_porteria` package notifies a resident with an account immediately and rem
 
 Each WhatsApp message is charged to the Twilio account and Meta may charge per conversation or template. In production the app always sends Meta-approved templates for invitations and package notices; if the template is missing, it does not open a connection to Twilio and uses the fallback. The sandbox allows free text only to numbers joined to the sandbox. Twilio also requires recipient consent.
 
-Package attempts are recorded in `notification_logs` with status `enviado`, `error`, or `seco`, and a unique key per package, channel, and Bogotá date prevents repeated notices the same day. Email is stored in lowercase; for WhatsApp, 10-digit Colombian numbers starting with 3 receive the `57` prefix, and landlines or numbers without a country code are skipped.
+Package attempts are recorded in `notification_logs` with status `enviado`, `error`, or `seco`, and a unique key per package, channel, and local date of the building prevents repeated notices the same day. Email is stored in lowercase; for WhatsApp the building country's profile applies: with Colombia (`CO`), 10-digit numbers starting with 3 receive the `57` prefix, and landlines or numbers without a country code are skipped.
 
 The step-by-step guide — public URL, SMTP, Twilio, template variables, per-community activation, legacy credentials, and diagnostics — is in [docs/integraciones.md](docs/integraciones.md). Twilio costs, sandbox, production, and verification are in [docs/whatsapp-twilio.md](docs/whatsapp-twilio.md).
 
@@ -206,6 +206,7 @@ An organization does not have to be a security company: it can also be a real es
 - **Inactive community**: blocks login and open sessions for its users; data remains intact.
 - **Superadministration**: reserved code `plataforma`. It creates organizations, communities, and administrators, and does not see visits, packages, residents, or pool data.
 - **Multiple organizations**: an installation serves several organizations — a security company, a real estate company, or an administration — and the superadministrator creates and renames them from `/plataforma`; each keeps its communities and data.
+- **Building country**: each building stores an ISO 3166-1 alpha-2 code in `pais` (default `CO`). The country defines the mobile and WhatsApp format, document types and rules, time zone, and help texts. The initial list enables Colombia (`CO`), Mexico (`MX`), and the United States (`US`); only platform superadministration changes the country from `/plataforma`, building administration sees it read-only in `/admin/cuentas` and `/cuenta`, and operational pages have no selector. Existing data is preserved and later edits only validate modified fields. Details, UI/UX decision, and steps to add a country in [docs/paises-en.md](docs/paises-en.md).
 
 ### Tower and label configuration
 
@@ -231,7 +232,7 @@ Community administration creates the remaining accounts from **Accounts** with t
 
 The administration CSV still creates active accounts with its `clave` column.
 
-Existing data migrates automatically on startup to "Main organization / Main community", with code `principal`. Names and code are adjusted with the `VIE_DEFAULT_*` variables. Startup also requires community codes to be unique regardless of case: if an old database stores `Norte` and `norte`, the application does not start and the error names the codes that need to be corrected.
+Existing data migrates automatically on startup to "Main organization / Main community", with code `principal`. Names and code are adjusted with the `VIE_DEFAULT_*` variables. Buildings from before #226 stay on Colombia (`CO`); the migration adds `pais` without revalidating their visits, packages, accounts, or documents. Startup also requires community codes to be unique regardless of case: if an old database stores `Norte` and `norte`, the application does not start and the error names the codes that need to be corrected.
 
 ## Stack
 
@@ -270,7 +271,7 @@ Open `http://127.0.0.1:8000`.
 | `VIE_DATABASE_URL` | SQLAlchemy URL; required in production (Render or `VIE_ENV=production`) | `sqlite:///./vie.db` only locally |
 | `VIE_ENV` | `production` marks the environment as production even without `RENDER` | empty |
 | `VIE_SECRET` | Secret for signing QR codes and sessions | `dev-secret-change-me` (change it!) |
-| `VIE_CREDENTIALS_KEY` | Key for encrypting SMTP/Twilio credentials saved from the panel | empty |
+| `VIE_CREDENTIALS_KEY` | Key for encrypting SMTP/Twilio credentials and the assistant API key saved from the panel | empty |
 | `VIE_COOKIE_SECURE` | `1` for HTTPS-only cookies (production) | `0` |
 | `VIE_RETENTION_MONTHS` | Months before purging terminal visits and packages | `12` |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` requires TOTP for admin and superadmin; `0` only for tests | `1` |
@@ -289,7 +290,7 @@ Open `http://127.0.0.1:8000`.
 | `VIE_GITHUB_TOKEN` | Token for publishing support reports; without it they stay pending | empty |
 | `VIE_GITHUB_REPO` | Repository where support issues are created | `efsierraa/VIE` |
 | `VIE_FEEDBACK_DIR` | Local attachments folder, outside `app/static` | `data/feedback` |
-| `VIE_AGENTE_API_KEY` | Model API key for the support assistant; without it the assistant responds unavailable | empty |
+| `VIE_AGENTE_API_KEY` | Support assistant model key as a fallback when none is saved in the panel; without either one the assistant responds unavailable | empty |
 | `VIE_AGENTE_MODELO` | Assistant model | `deepseek-v4.1-flash` |
 | `VIE_AGENTE_URL` | OpenAI-compatible provider base URL | `https://opencode.ai/inference/go/openai/v1` |
 | `VIE_AGENTE_VISION` | `1` only if the configured model accepts images; photos go to a vision model and otherwise stay for the Support draft | `0` |
@@ -408,7 +409,7 @@ The first row must be exactly the header, in this order:
 | `rol` | Yes | `residente`, `guarda`, `piscina`, or `admin` |
 | `torre` | Residents only | Alphanumeric tower value such as `B`, `A1`, or `PH` (empty for guard, pool, and admin). If the building disables towers, the column must exist but its value is ignored |
 | `apartamento` | Residents only | Alphanumeric apartment value such as `502`, `A1`, or `101-A` (empty for guard, pool, and admin) |
-| `celular` | No | WhatsApp for package notices: 7 to 15 digits; 10-digit Colombian numbers starting with 3 receive the `57` prefix |
+| `celular` | No | WhatsApp for package notices: 7 to 15 digits; the country profile decides the prefix and rules (Colombia: 10-digit numbers starting with 3 receive `57`; Mexico: 10-digit national numbers receive `52`; United States: 10-digit national numbers receive `1`) |
 | `email` | No | Email for package notices. Only if `celular` comes before it. Stored in lowercase |
 
 Example with 8 columns, no email:

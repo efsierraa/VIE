@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ t('plataforma.titulo_pagina') }}{% endblock %}
 {% block content %}
+{% set opciones_pais = paises_opciones() %}
+{% set codigos_pais = opciones_pais | map(attribute='codigo') | map('upper') | list %}
 <h1>{{ t('plataforma.titulo') }}</h1>
 <p class="hint">{{ t('plataforma.ayuda') }}</p>
 
@@ -35,6 +37,13 @@
     </label>
     <label>{{ t('plataforma.conjunto') }} <input name="nombre" required minlength="2" maxlength="120" placeholder="{{ t('plataforma.ej_conjunto') }}"></label>
     <label>{{ t('comun.codigo') }} <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('plataforma.codigo_title') }}" autocapitalize="none" spellcheck="false" placeholder="{{ t('plataforma.ej_codigo') }}"></label>
+    <label>{{ t('pais.etiqueta') }}
+      <select name="pais" required>
+        {% for opcion in opciones_pais %}
+        <option value="{{ opcion.codigo }}" data-habilitado="1"{% if opcion.codigo == pais_defecto %} selected{% endif %}>{{ opcion.etiqueta }}</option>
+        {% endfor %}
+      </select>
+    </label>
     <button type="submit">{{ t('plataforma.crear_conjunto') }}</button>
   </form>
   {% else %}
@@ -159,6 +168,30 @@
 {% if asistente %}
 {% set max_limite = "{:,}".format(asistente.max_limite_diario or 0) %}
 {% if idioma == "es" %}{% set max_limite = max_limite.replace(",", ".") %}{% endif %}
+{% set api_key_guardada = asistente.api_key_guardada | default(false) %}
+{% set api_key_almacenada = asistente.api_key_almacenada | default(false) %}
+{% set api_key_ilegible = asistente.api_key_guardada_ilegible | default(false) %}
+{% set api_key_eliminable = api_key_almacenada or api_key_guardada %}
+{% if asistente.cifrado_configurado is defined and asistente.cifrado_configurado is not none %}
+{% set cifrado_ok = asistente.cifrado_configurado %}
+{% else %}
+{% set cifrado_ok = false %}
+{% endif %}
+{% if not cifrado_ok %}
+{% set api_key_placeholder = t('plataforma.asistente_api_key_placeholder_sin_cifrado') %}
+{% elif api_key_guardada %}
+{% set api_key_placeholder = t('plataforma.dejar_vacio_conservar') %}
+{% else %}
+{% set api_key_placeholder = t('plataforma.asistente_api_key_placeholder') %}
+{% endif %}
+{% set api_key_deshabilitado = (not cifrado_ok) or (asistente.habilitado is none) %}
+{% if asistente.habilitado is none %}
+{% set api_key_titulo = t('plataforma.asistente_estado_no_disponible') %}
+{% elif not cifrado_ok %}
+{% set api_key_titulo = t('plataforma.asistente_api_key_placeholder_sin_cifrado') %}
+{% else %}
+{% set api_key_titulo = none %}
+{% endif %}
 <details class="card" id="asistente-config">
   <summary>
     <span class="integracion-linea">
@@ -170,15 +203,27 @@
         <span class="chip {{ 'estado-activo' if asistente.habilitado else 'estado-inactivo' }}">{{ t('plataforma.asistente_activo_chip') if asistente.habilitado else t('plataforma.asistente_desactivado_chip') }}</span>
         {% endif %}
         <span class="chip">{% if asistente.limite_diario is none %}{{ t('plataforma.asistente_estado_no_disponible') }}{% elif not asistente.limite_diario %}{{ t('plataforma.asistente_sin_limite') }}{% else %}{{ t('plataforma.asistente_por_dia', limite=asistente.limite_diario) }}{% endif %}</span>
-        {% if not asistente.modelo_configurado %}
+        {% if asistente.modelo_configurado is none %}
+        <span class="chip pendiente">{{ t('plataforma.asistente_estado_no_disponible') }}</span>
+        {% elif asistente.modelo_configurado %}
+        <span class="chip estado-activo">{{ t('plataforma.asistente_api_key_entorno_chip') if (asistente.api_key_entorno | default(false)) else t('plataforma.asistente_api_key_configurada') }}</span>
+        {% else %}
         <span class="chip pendiente">{{ t('plataforma.asistente_sin_api_key') }}</span>
         {% endif %}
       </span>
     </span>
   </summary>
   <p class="hint">{{ t('plataforma.asistente_ayuda', maximo=max_limite)|html_catalogo }}</p>
-  {% if not asistente.modelo_configurado %}
+  {% if asistente.modelo_configurado is not none and not asistente.modelo_configurado %}
   <p class="alert alerta" role="status">{{ t('plataforma.asistente_falta_key')|html_catalogo }}</p>
+  {% endif %}
+  {% if not cifrado_ok and asistente.cifrado_configurado is not none %}
+  <p class="alert alerta" role="status">{{ t('plataforma.asistente_falta_credentials_key')|html_catalogo }}</p>
+  {% endif %}
+  {% if api_key_almacenada and not cifrado_ok %}
+  <p class="alert alerta" role="status">{{ t('plataforma.asistente_api_key_ilegible_sin_cifrado')|html_catalogo }}</p>
+  {% elif api_key_ilegible %}
+  <p class="alert alerta" role="status">{{ t('plataforma.asistente_api_key_ilegible')|html_catalogo }}</p>
   {% endif %}
   {% if asistente.usado is none or asistente.fecha_utc is none %}
   <p class="hint">{{ t('plataforma.asistente_estado_no_disponible') }}</p>
@@ -199,8 +244,18 @@
       <input name="limite_diario" type="number" min="0"{% if (asistente.max_limite_diario or 0) > 0 %} max="{{ asistente.max_limite_diario|e }}"{% endif %} step="1" inputmode="numeric" value="{{ (asistente.limite_diario if asistente.limite_diario is not none else '')|e }}" placeholder="0" aria-describedby="asistente-limite-ayuda"{% if asistente.habilitado is none %} disabled{% endif %}>
     </label>
     <p id="asistente-limite-ayuda" class="hint">{{ t('plataforma.asistente_limite_ayuda', maximo=max_limite) }}</p>
+    <label>{{ t('plataforma.asistente_api_key_label') }}
+      <input name="api_key" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" data-modificado="0" maxlength="{{ MAX_API_KEY_ASISTENTE }}" placeholder="{{ api_key_placeholder|e }}" aria-describedby="asistente-api-key-ayuda"{% if api_key_deshabilitado %} disabled{% if api_key_titulo is not none %} title="{{ api_key_titulo|e }}"{% endif %}{% endif %}>
+    </label>
+    <p id="asistente-api-key-ayuda" class="hint">{{ t('plataforma.asistente_api_key_ayuda')|html_catalogo }}</p>
+    {% if asistente.api_key_entorno | default(false) %}
+    <p class="hint">{{ t('plataforma.asistente_api_key_entorno')|html_catalogo }}</p>
+    {% endif %}
     <button type="submit"{% if asistente.habilitado is none %} disabled{% endif %}>{{ t('plataforma.asistente_guardar') }}</button>
   </form>
+  {% if api_key_eliminable and asistente.habilitado is not none %}
+  <button type="button" class="small danger" data-accion="asistente-eliminar-key">{{ t('plataforma.asistente_api_key_eliminar') }}</button>
+  {% endif %}
 </details>
 {% endif %}
 
@@ -228,15 +283,33 @@
   {% endif %}
 
   {% for fila in item.conjuntos %}
+  {% set pais_guardado = (fila.c.pais or '')|string|trim|upper %}
+  {% set pais_no_habilitado = pais_guardado and pais_guardado not in codigos_pais %}
+  {% set perfil_fila = fila.perfil if fila.perfil is defined else none %}
+  {% set pais_mostrado = t('pais.no_habilitado', codigo=fila.c.pais) if pais_no_habilitado else ((perfil_fila.nombre if perfil_fila else fila.c.pais) if fila.c.pais else t('pais.sin_pais')) %}
   <div class="card conjunto" data-conjunto="{{ fila.c.id }}" data-buscar="{{ fila.buscar }}" data-pendientes="{{ fila.n_pendientes }}"{% if fila.c.id == conjunto_recomendado_id %} data-recomendado="1"{% endif %}>
-    <h3>{{ fila.c.name }} <span class="chip {{ 'estado-activo' if fila.c.active else 'estado-inactivo' }}">{{ t('estado.activo') if fila.c.active else t('estado.inactivo') }}</span>{% if fila.c.id == conjunto_recomendado_id %} <span class="chip recomendada">{{ t('plataforma.recomendado') }}</span>{% endif %}</h3>
+    <h3>{{ fila.c.name }} <span class="chip {{ 'estado-activo' if fila.c.active else 'estado-inactivo' }}">{{ t('estado.activo') if fila.c.active else t('estado.inactivo') }}</span> <span class="chip">{{ pais_mostrado }}</span>{% if fila.c.id == conjunto_recomendado_id %} <span class="chip recomendada">{{ t('plataforma.recomendado') }}</span>{% endif %}</h3>
     <p class="hint">{{ t('plataforma.codigo_acceso') }} <code>{{ fila.c.code }}</code></p>
-    <form class="form inline" data-accion="editar-conjunto" data-id="{{ fila.c.id }}" data-activo-actual="{{ '1' if fila.c.active else '0' }}">
+    <form class="form inline form-conjunto" data-accion="editar-conjunto" data-id="{{ fila.c.id }}" data-activo-actual="{{ '1' if fila.c.active else '0' }}" data-pais-actual="{{ fila.c.pais or '' }}">
       <label>{{ t('comun.nombre') }} <input name="nombre" required minlength="2" maxlength="120" value="{{ fila.c.name }}"></label>
       <label>{{ t('comun.codigo') }} <input name="codigo" required minlength="3" maxlength="40" pattern="{{ CODIGO_PATTERN }}" title="{{ t('plataforma.codigo_title') }}" autocapitalize="none" spellcheck="false" value="{{ fila.c.code }}"></label>
+      <label>{{ t('pais.etiqueta') }}
+        <select name="pais"{% if pais_guardado %} required{% endif %}>
+          {% if not pais_guardado %}
+          <option value="" data-legado="1" selected>{{ t('pais.sin_pais') }}</option>
+          {% endif %}
+          {% for opcion in opciones_pais %}
+          <option value="{{ opcion.codigo }}" data-habilitado="1"{% if not pais_no_habilitado and opcion.codigo == pais_guardado %} selected{% endif %}>{{ opcion.etiqueta }}</option>
+          {% endfor %}
+          {% if pais_no_habilitado %}
+          <option value="{{ fila.c.pais }}" data-legado="1" selected>{{ t('pais.no_habilitado', codigo=fila.c.pais) }}</option>
+          {% endif %}
+        </select>
+      </label>
       <label>{{ t('estado.activo') }} <input type="checkbox" name="activo" {% if fila.c.active %}checked{% endif %}></label>
       <button type="submit">{{ t('comun.guardar') }}</button>
     </form>
+    <p class="hint">{{ t('plataforma.ayuda_pais') }}</p>
     <p>
       <button type="button" class="small {{ 'danger' if fila.c.active else '' }}" data-accion="estado-conjunto" data-id="{{ fila.c.id }}" data-activo-destino="{{ '0' if fila.c.active else '1' }}">
         {{ t('plataforma.desactivar_conjunto') if fila.c.active else t('plataforma.activar_conjunto') }}
@@ -279,11 +352,11 @@
       <label>{{ t('comun.nombres') }} <input name="nombres" required minlength="2" maxlength="120"></label>
       <label>{{ t('comun.apellidos') }} <input name="apellidos" required minlength="2" maxlength="120"></label>
       <label>{{ t('comun.usuario') }} <input name="username" required minlength="3" maxlength="50" pattern="{{ USUARIO_PATTERN }}" title="{{ t('plataforma.admin_usuario_title') }}" autocapitalize="none" spellcheck="false" placeholder="{{ t('plataforma.ej_admin_usuario') }}"></label>
-      <label>{{ t('comun.celular_whatsapp') }} <input name="celular" inputmode="tel" placeholder="{{ t('plataforma.ej_celular') }}"></label>
+      <label>{{ t('comun.celular_whatsapp') }} <input name="celular" inputmode="tel" placeholder="{{ perfil_fila.placeholder_celular if perfil_fila else '' }}"></label>
       <label>{{ t('comun.correo') }} <input name="email" type="email" autocomplete="email" placeholder="{{ t('plataforma.ej_correo') }}"></label>
       <button type="submit">{{ t('plataforma.crear_admin') }}</button>
     </form>
-    <p class="hint">{{ t('plataforma.ayuda_crear_admin') }}</p>
+    <p class="hint">{{ t('plataforma.ayuda_crear_admin', movil=(perfil_fila.texto_movil_whatsapp if perfil_fila else '')) }}</p>
     {% else %}
     <p class="hint">{{ t('plataforma.activar_conjunto_admin') }}</p>
     {% endif %}

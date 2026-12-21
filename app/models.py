@@ -4,8 +4,9 @@ from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, I
 from sqlalchemy.orm import relationship
 
 from app import i18n
-from app.contactos import MENSAJE_CELULAR_INVALIDO, MENSAJE_EMAIL_INVALIDO
+from app.contactos import MENSAJE_EMAIL_INVALIDO
 from app.database import Base
+from app.paises import PAIS_DEFECTO
 from app.utils import utcnow
 
 ROLES = ("admin", "guarda", "residente", "piscina")
@@ -29,7 +30,6 @@ MENSAJES_ERROR_USUARIO = {
     "username_longitud": "error.usuario.username_longitud",
     "username_formato": "error.usuario.username_formato",
     "username_duplicado": "error.usuario.username_duplicado",
-    "celular_invalido": MENSAJE_CELULAR_INVALIDO,
     "email_invalido": MENSAJE_EMAIL_INVALIDO,
 }
 
@@ -37,11 +37,18 @@ MENSAJES_ERROR_USUARIO = {
 class UsuarioInvalido(ValueError):
     """Error de validación con un código estable para traducirlo en la API."""
 
-    def __init__(self, codigo: str):
-        clave = MENSAJES_ERROR_USUARIO.get(codigo, "error.usuario.generico")
+    def __init__(
+        self,
+        codigo: str,
+        *,
+        clave: str | None = None,
+        parametros: dict | None = None,
+    ):
+        clave = clave or MENSAJES_ERROR_USUARIO.get(codigo, "error.usuario.generico")
         super().__init__(clave)
         self.codigo = codigo
         self.clave = clave
+        self.parametros = parametros or {}
 
 
 def validar_usuario(valor: str) -> str:
@@ -113,6 +120,17 @@ class Conjunto(Base):
     organization_id = Column(Integer, ForeignKey("organizations.id"), nullable=False, index=True)
     name = Column(String(120), nullable=False)
     code = Column(String(40), nullable=False)
+    # Código ISO 3166-1 alfa-2 del país donde opera el conjunto. Las reglas
+    # dependientes del territorio (celular, documentos, zona horaria) se leen
+    # de app/paises.py con este código; los conjuntos existentes quedan en CO.
+    # Sin CHECK/validador en el modelo a propósito: la API valida al escribir y
+    # un código histórico o deshabilitado debe poder leerse degradando a CO.
+    pais = Column(
+        String(2),
+        nullable=False,
+        default=PAIS_DEFECTO,
+        server_default=text(f"'{PAIS_DEFECTO}'"),
+    )
     active = Column(Boolean, default=True, nullable=False)
     # Interruptores por conjunto: WhatsApp nace apagado (tiene costo) y correo
     # nace encendido (sin costo por mensaje); los maestros globales viven en
@@ -535,7 +553,8 @@ class AsistenteConfig(Base):
 
     `habilitado` enciende o apaga el asistente para toda la plataforma.
     `limite_diario` es el máximo global de solicitudes al modelo por día UTC;
-    0 significa sin límite.
+    0 significa sin límite. `api_key_cifrada` guarda la clave del proveedor con
+    Fernet (`VIE_CREDENTIALS_KEY`), igual que SMTP y Twilio; nunca se expone.
     """
 
     __tablename__ = "asistente_config"
@@ -543,6 +562,7 @@ class AsistenteConfig(Base):
     id = Column(Integer, primary_key=True)
     habilitado = Column(Boolean, default=True, nullable=False)
     limite_diario = Column(Integer, default=0, nullable=False)
+    api_key_cifrada = Column(Text)
     actualizado_por = Column(String(50))
     actualizado_at = Column(
         DateTime,

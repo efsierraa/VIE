@@ -57,11 +57,13 @@ Administration → **Import users from CSV** creates **active** accounts with th
 - `clave`: minimum 8 characters.
 - `rol`: `residente`, `guarda`, `piscina`, or `admin`.
 - `torre` and `apartamento`: for residents, apartment is required and tower is required only if the building uses towers; empty for other roles. With towers disabled, the `torre` column must exist but may be empty and its value is ignored.
-- `celular`: 7 to 15 digits; 10-digit Colombian numbers starting with 3 receive the `57` prefix. `email` is stored in lowercase.
+- `celular`: 7 to 15 digits; the country profile decides the prefix and rules (Colombia: 10-digit numbers starting with 3 receive `57`; Mexico: 10-digit national numbers receive `52`; United States: 10-digit national numbers receive `1`). `email` is stored in lowercase.
 - If a row fails, the rest are imported anyway and errors are listed at the end with their line number.
 - UTF-8 file (or classic Windows CSV); the importer expects commas. There is an example at `/static/ejemplo_usuarios.csv` and the full format in the [README](https://github.com/efsierraa/VIE/blob/main/README.en.md#import-users-from-csv).
 
 ## Contacts and profile
+
+Building administration sees the country read-only in `/admin/cuentas`, and each person sees it in **My profile** (`/cuenta`) when their account has a building. Only superadministration changes the country from `/plataforma`. Details in [`docs/paises-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/paises-en.md).
 
 Each person updates their details in **My profile** (`/cuenta`):
 

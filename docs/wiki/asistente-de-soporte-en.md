@@ -23,7 +23,7 @@ The **Support** link remains visible inside the dialog. The assistant only guide
 
 - **Disabled:** if platform superadministration turned the assistant off, the dialog shows a persistent notice and hides the question field.
 - **No quota:** the daily limit is **global across the whole platform** and resets at midnight UTC. When exhausted, the dialog warns that the daily quota is used up, keeps the typed text for copying, and offers `/soporte`. The question is not sent to the model.
-- **Not configured:** if the model provider key is missing, the assistant responds unavailable and points to `/soporte`.
+- **Not configured:** if there is no API key saved in the panel and no `VIE_AGENTE_API_KEY` in the environment, the assistant responds unavailable and points to `/soporte`.
 - **Wiki unavailable:** if the wiki cannot be read and there is no cached copy, the app shows a controlled error with a `/soporte` link instead of inventing an answer.
 
 The state is checked when the dialog opens, so a configuration change or quota reset shows up when reopening it. The request counter is stored in the database and survives restarts and sign-outs.
@@ -43,6 +43,7 @@ The assistant selects the English wiki pages (`*-en.md`) when the active interfa
 Platform superadministration controls the assistant from `/plataforma → Support assistant`:
 
 - **Assistant enabled:** switch to enable or disable it across the whole platform.
-- **Daily request limit:** integer between 0 and 1,000,000. `0` or empty means no limit. The panel shows how many requests have been made on the current UTC day and warns when the provider key is missing.
+- **OpenCode Go API key:** password field to save or replace the provider key. It is stored encrypted with `VIE_CREDENTIALS_KEY`, never shown, and takes priority over `VIE_AGENTE_API_KEY`. If a key is already saved, leaving the field empty keeps it; **Remove saved key** deletes it after confirmation. If `VIE_CREDENTIALS_KEY` is missing or the saved key cannot be decrypted, the panel warns and asks to save it again or remove it; the environment fallback keeps working.
+- **Daily request limit:** integer between 0 and 1,000,000. `0` or empty means no limit. The panel shows how many requests have been made on the current UTC day and the **Configured**, **Configured (environment)** or **No API key** chips as appropriate.
 
 Changes are recorded in the application log with the author and previous/new values. The technical guide, environment variables, and evaluation procedure are in [`docs/asistente-soporte.md`](https://github.com/efsierraa/VIE/blob/main/docs/asistente-soporte.md).

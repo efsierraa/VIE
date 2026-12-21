@@ -59,6 +59,11 @@ def cifrar(datos: dict) -> str:
     return llave.encrypt(contenido).decode("ascii")
 
 
+def cifrado_configurado() -> bool:
+    """Indica si `VIE_CREDENTIALS_KEY` permite cifrar y descifrar credenciales."""
+    return _clave_fernet() is not None
+
+
 def descifrar(token: str | None) -> dict | None:
     if not token:
         return None
