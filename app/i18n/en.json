@@ -1843,7 +1843,7 @@
   "js.paquetes_csv.archivo_grande": "The file exceeds the maximum of {max} MB.",
   "js.paquetes_csv.config_invalida": "The page is missing part of the import configuration; reload the page.",
   "js.paquetes_csv.error_http": "{mensaje} (HTTP {status})",
-  "js.paquetes_csv.reintento_seguro": "If you retry with the same file, rows already imported are not duplicated.",
+  "js.paquetes_csv.reintento_seguro": "Retrying with the same file does not duplicate already imported rows; review the CSV again before confirming.",
   "js.paquetes_csv.error_respuesta": "The server response is missing the import summary; review the preview again.",
   "js.paquetes_csv.error_respuesta_invalida": "The server returned an invalid response; reload the page and try again.",
   "js.paquetes_csv.error_columnas": "The preview table is missing expected columns; reload the page.",

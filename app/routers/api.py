@@ -1746,7 +1746,10 @@ async def preview_paquetes_csv(
     verificar_limite(request, "paquetes-csv", 30, 600)
     registrar_intento(request, "paquetes-csv")
     exigir_conjunto(admin)
-    raw, nombre = await _leer_csv_paquetes(file)
+    try:
+        raw, nombre = await _leer_csv_paquetes(file)
+    finally:
+        await file.close()
     return await run_in_threadpool(
         _ejecutar_csv_paquetes, previsualizar_paquetes_csv, admin.id, raw, nombre
     )
@@ -1762,7 +1765,10 @@ async def import_paquetes_csv(
     verificar_limite(request, "paquetes-csv", 30, 600)
     registrar_intento(request, "paquetes-csv")
     exigir_conjunto(admin)
-    raw, nombre = await _leer_csv_paquetes(file)
+    try:
+        raw, nombre = await _leer_csv_paquetes(file)
+    finally:
+        await file.close()
     return await run_in_threadpool(
         _ejecutar_csv_paquetes, importar_paquetes_csv, admin.id, raw, nombre
     )

@@ -331,6 +331,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     const urlPreviewNormalizada = normalizarUrlCsv(urlPreview);
     if (!urlPreviewNormalizada) {
       limpiarVistaCsv();
+      inputCsv.value = "";
       return;
     }
     const archivo = archivoParaEnviarCsv();
@@ -419,6 +420,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     const urlImportarNormalizada = normalizarUrlCsv(urlImportar);
     if (!urlImportarNormalizada) {
       limpiarVistaCsv();
+      inputCsv.value = "";
       return;
     }
     const archivo = archivoParaEnviarCsv();
