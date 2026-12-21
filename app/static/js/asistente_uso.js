@@ -1583,7 +1583,7 @@ function actualizarPreviaLimitesUso() {
   const delayCrudo = (document.getElementById("asistente-uso-limites-delay")?.value || "").trim();
   const penalValor = document.getElementById("asistente-uso-limites-penalizacion")?.value || "";
   if (/^\d+$/.test(delayCrudo) && Number(delayCrudo) > 0) {
-    mensajes.push(window.t("asistente.demorado", {
+    mensajes.push(window.t("asistente.demora", {
       segundos: formatearEnteroUso(Number(delayCrudo)),
     }));
   }
