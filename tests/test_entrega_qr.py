@@ -20,7 +20,9 @@ def _limpiar_huellas():
     with SessionLocal() as db:
         db.query(EditLog).filter(EditLog.entity_uuid.like("pkg-qr-%")).delete(synchronize_session=False)
         db.query(Package).filter(Package.uuid.like("pkg-qr-%")).delete(synchronize_session=False)
-        db.query(User).filter(User.username.like("qrres%")).delete(synchronize_session=False)
+        ids_qr = [u.id for u in db.query(User).all() if (u.username or "").startswith("qrres")]
+        if ids_qr:
+            db.query(User).filter(User.id.in_(ids_qr)).delete(synchronize_session=False)
         db.commit()
 
 

@@ -27,6 +27,12 @@ El archivo es un gzip real, no un ZIP: se descomprime con `gunzip`/`zcat`, no co
 3. Levanta la app apuntando a la restaurada y verifica: login con el código de un conjunto, historial, una foto de paquete y una foto de soporte de documento (cifrada, visible solo a guarda/admin). Si es una base migrada, confirma que cada conjunto conserva sus datos.
 4. Anota en `docs/respaldos-evidencia.md`: fecha, quién, tamaño, resultado, hallazgos.
 
+## Cifrado de PII y claves (#263)
+
+Los respaldos de la base heredan el cifrado de columna descrito en [`docs/pii.md`](pii.md): el volcado contiene tokens `enc:v1:` y HMAC ciegos, no PII reversible en claro. Aun así, el archivo `.sql.gz` puede contener seudónimos, UUID, conteos y estructura; si sale del servidor, cífralo antes de salir (por ejemplo con `age` o `gpg`) y guarda la clave de cifrado aparte del respaldo.
+
+Para restaurar y levantar la app necesitas la misma `VIE_PII_KEY` (o la anterior en `VIE_PII_KEY_PREVIA` si estás en medio de una rotación). Guarda la clave en el gestor de secretos del operador, nunca junto al respaldo ni en Git. Si falta la clave o es incorrecta, el arranque falla de forma explícita en vez de devolver datos incorrectos. Tras una rotación, verifica login y un registro con PII antes de retirar `VIE_PII_KEY_PREVIA`; el procedimiento está en [`docs/pii.md`](pii.md) y el script es `scripts/rotar_clave_pii.py`.
+
 ## Qué cubre
 
 - Caída lógica (borrado accidental, migración mala): respaldo lógico + PITR de Neon.

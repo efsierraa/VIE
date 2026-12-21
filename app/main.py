@@ -5,6 +5,7 @@ import logging
 import os
 import posixpath
 import re
+import sys
 import threading
 import time
 import traceback
@@ -16,7 +17,7 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import inspect, text
+from sqlalchemy import String, inspect, text
 from sqlalchemy.exc import (
     DBAPIError,
     IntegrityError,
@@ -26,7 +27,7 @@ from sqlalchemy.exc import (
     TimeoutError as SQLAlchemyTimeoutError,
 )
 
-from app import i18n, integraciones, limitador, recordatorios
+from app import i18n, integraciones, limitador, pii, recordatorios
 from app.contactos import ContactoInvalido
 from app.database import Base, SessionLocal, engine
 from app.models import ROLE_SUPERADMIN, User
@@ -40,21 +41,58 @@ class _JsonFormatter(logging.Formatter):
     """Logs JSON a stdout: Render los recoge; retención 7 días en plan gratis."""
 
     def format(self, record: logging.LogRecord) -> str:
+        mensaje = record.getMessage()
+        if not getattr(record, "_vie_pii_redactado", False):
+            mensaje = pii.redactar_pii(mensaje)
         return json.dumps(
             {
                 "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(record.created)),
                 "level": record.levelname.lower(),
                 "logger": record.name,
-                "msg": record.getMessage(),
+                "msg": mensaje,
             },
             ensure_ascii=False,
         )
 
 
+class _RedactarPiiFilter(logging.Filter):
+    """Quita PII de los registros antes de cualquier handler o captura de pruebas."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if getattr(record, "_vie_pii_redactado", False):
+            return True
+        try:
+            record.msg = pii.redactar_pii(record.getMessage())
+            record.args = ()
+            record._vie_pii_redactado = True
+        except Exception as exc:
+            # Nunca emitir el mensaje original si falla la redacción; se
+            # conserva el formato JSON de los logs de Render.
+            sys.stderr.write(
+                json.dumps(
+                    {
+                        "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                        "level": "error",
+                        "logger": record.name,
+                        "msg": "vie_log_redaccion_fallida",
+                        "tipo": type(exc).__name__,
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
+            record.msg = "vie_log_redaccion_fallida"
+            record.args = ()
+            record._vie_pii_redactado = True
+        return True
+
+
 _handler = logging.StreamHandler()
 _handler.setFormatter(_JsonFormatter())
+_handler.addFilter(_RedactarPiiFilter())
 _vie_log = logging.getLogger("vie")
 _vie_log.handlers = [_handler]
+_vie_log.addFilter(_RedactarPiiFilter())
 _vie_log.setLevel(logging.INFO)
 _vie_log.propagate = False
 
@@ -110,6 +148,37 @@ def _hay_indice_pool(conn) -> bool:
         ).first()
         is not None
     )
+
+
+def _indice_pool_es_hash(conn) -> bool:
+    """True si el índice de piscina ya apunta a la columna HMAC ciega."""
+    if engine.dialect.name == "postgresql":
+        fila = conn.exec_driver_sql(
+            "SELECT i.indisunique, i.indpred IS NOT NULL, "
+            "pg_get_indexdef(i.indexrelid) "
+            "FROM pg_index i "
+            "JOIN pg_class c ON c.oid = i.indexrelid "
+            "WHERE c.relname = 'uq_pool_nino_abierto'"
+        ).first()
+        if fila is None:
+            return False
+        definicion = str(fila[2]).lower()
+        return bool(
+            fila[0]
+            and fila[1]
+            and "menor_nombre_hash" in definicion
+            and "acompanante_acceso_id" in definicion
+        )
+    indices = conn.exec_driver_sql("PRAGMA index_list('pool_access')").all()
+    if not any(len(fila) > 1 and fila[1] == "uq_pool_nino_abierto" for fila in indices):
+        return False
+    filas = conn.exec_driver_sql(
+        "PRAGMA index_info('uq_pool_nino_abierto')"
+    ).all()
+    return [str(fila[2]).lower() for fila in filas if len(fila) > 2] == [
+        "acompanante_acceso_id",
+        "menor_nombre_hash",
+    ]
 
 
 def _hay_indice(conn, nombre: str) -> bool:
@@ -888,22 +957,25 @@ def _migrar_multiconjunto() -> None:
                     "producción en SQLite) y vuelve a arrancar."
                 )
     ya_compuesto = any(
-        indice.get("unique") and list(indice.get("column_names") or []) == ["conjunto_id", "username"]
+        indice.get("unique")
+        and list(indice.get("column_names") or []) == ["conjunto_id", "username_hash"]
         for indice in indices
     )
     if not ya_compuesto:
         # Un duplicado dentro del mismo conjunto impediría crear el índice y
-        # abortaría el arranque con un error del driver: se avisa con nombres.
+        # abortaría el arranque con un error del driver: se avisa con hashes.
         with engine.begin() as conn:
             duplicados = conn.execute(
                 text(
-                    "SELECT conjunto_id, username, COUNT(*) FROM users "
+                    "SELECT conjunto_id, username_hash, COUNT(*) FROM users "
                     "WHERE conjunto_id IS NOT NULL "
-                    "GROUP BY conjunto_id, username HAVING COUNT(*) > 1"
+                    "GROUP BY conjunto_id, username_hash HAVING COUNT(*) > 1"
                 )
             ).all()
         if duplicados:
-            detalle = ", ".join(f"{usuario} (conjunto {cid})" for cid, usuario, _ in duplicados[:5])
+            detalle = ", ".join(
+                f"hash {str(h)[:12]} (conjunto {cid})" for cid, h, _ in duplicados[:5]
+            )
             raise RuntimeError(
                 "Hay usuarios repetidos dentro de un mismo conjunto y no se puede crear el "
                 f"índice único: {detalle}. Corrige o elimina los duplicados y vuelve a arrancar."
@@ -921,16 +993,18 @@ def _migrar_multiconjunto() -> None:
                 continue
             conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{indice["name"]}"')
         conn.exec_driver_sql(
-            "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_conjunto_username ON users (conjunto_id, username)"
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_conjunto_username_hash "
+            "ON users (conjunto_id, username_hash)"
         )
 
     compuesto = any(
-        indice.get("unique") and list(indice.get("column_names") or []) == ["conjunto_id", "username"]
+        indice.get("unique")
+        and list(indice.get("column_names") or []) == ["conjunto_id", "username_hash"]
         for indice in inspect(engine).get_indexes("users")
     )
     if not compuesto:
         raise RuntimeError(
-            "No se pudo crear el índice único (conjunto_id, username); la base quedó sin la "
+            "No se pudo crear el índice único (conjunto_id, username_hash); la base quedó sin la "
             "unicidad por conjunto. Revisa permisos y vuelve a arrancar."
         )
 
@@ -938,19 +1012,19 @@ def _migrar_multiconjunto() -> None:
     with engine.begin() as conn:
         repetidos = conn.execute(
             text(
-                "SELECT username FROM users WHERE conjunto_id IS NULL "
-                "GROUP BY username HAVING COUNT(*) > 1"
+                "SELECT username_hash FROM users WHERE conjunto_id IS NULL "
+                "GROUP BY username_hash HAVING COUNT(*) > 1"
             )
         ).all()
         if repetidos:
-            detalle = ", ".join(fila[0] for fila in repetidos[:5])
+            detalle = ", ".join(str(fila[0])[:12] for fila in repetidos[:5])
             raise RuntimeError(
-                f"Hay superadministradores con el mismo usuario: {detalle}. Corrige los "
+                f"Hay superadministradores con el mismo usuario (hash): {detalle}. Corrige los "
                 "duplicados y vuelve a arrancar."
             )
         conn.exec_driver_sql(
-            "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_superadmin_username "
-            "ON users (username) WHERE conjunto_id IS NULL"
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_superadmin_username_hash "
+            "ON users (username_hash) WHERE conjunto_id IS NULL"
         )
 
     # `pendientes` se recalcula en cada arranque: un INSERT manual con conjunto
@@ -978,6 +1052,388 @@ def _migrar_multiconjunto() -> None:
                 for tabla, permite_nulos in nullable.items():
                     if permite_nulos:
                         conn.exec_driver_sql(f"ALTER TABLE {tabla} ALTER COLUMN conjunto_id SET NOT NULL")
+
+
+_PII_TABLAS = {
+    "users": {
+        "texto": (
+            "username",
+            "nombres",
+            "apellidos",
+            "celular",
+            "email",
+            "tower",
+            "apartment",
+            "full_name",
+            "totp_secret",
+        ),
+        "hashes": (
+            ("username_hash", "username", "username"),
+            ("nombres_hash", "nombres", "nombre"),
+            ("apellidos_hash", "apellidos", "apellidos"),
+            ("celular_hash", "celular", "celular"),
+            ("email_hash", "email", "email"),
+        ),
+    },
+    "visits": {
+        "texto": (
+            "visitor_name",
+            "visitor_nombres",
+            "visitor_apellidos",
+            "visitor_celular",
+            "subject",
+            "id_number",
+            "visitor_role_otro",
+            "tower",
+            "apartment",
+        ),
+        "hashes": (
+            ("visitor_name_hash", "visitor_name", "nombre"),
+            ("visitor_celular_hash", "visitor_celular", "celular"),
+            ("id_number_hash", "id_number", "documento"),
+        ),
+    },
+    "packages": {
+        "texto": (
+            "description",
+            "tower",
+            "apartment",
+            "nombre_tercero",
+            "tercero_nombres",
+            "tercero_apellidos",
+            "tercero_celular",
+            "cedula_tercero",
+            "recibido_por",
+        ),
+        "binary": ("photo",),
+        "hashes": (
+            ("description_hash", "description", "description"),
+            ("nombre_tercero_hash", "nombre_tercero", "nombre"),
+            ("tercero_celular_hash", "tercero_celular", "celular"),
+            ("cedula_tercero_hash", "cedula_tercero", "documento"),
+        ),
+    },
+    "pool_access": {
+        "texto": ("menor_nombre", "invitado_nombre", "tower", "apartment"),
+        "hashes": (
+            ("menor_nombre_hash", "menor_nombre", "nombre"),
+            ("invitado_nombre_hash", "invitado_nombre", "nombre"),
+        ),
+    },
+    "notification_logs": {"texto": ("destinatario", "error")},
+    "edit_logs": {"texto": ("cambios",)},
+    "feedback": {"texto": ("username", "title", "description", "page_url", "error")},
+    "feedback_attachments": {"texto": ("filename",)},
+    "asistente_config": {"texto": ("actualizado_por",)},
+    "asistente_precio": {"texto": ("actualizado_por",)},
+    "asistente_usuario_politica": {
+        "texto": ("username", "actualizado_por"),
+        "hashes": (("username_hash", "username", "username"),),
+    },
+    "asistente_uso_evento": {
+        "texto": ("username",),
+        "hashes": (("username_hash", "username", "username"),),
+    },
+    "asistente_auditoria": {
+        "texto": ("actor", "entidad", "detalle"),
+        "hashes": (("actor_hash", "actor", "username"),),
+    },
+    "integration_settings": {"texto": ("actualizado_por",)},
+}
+
+
+def _migrar_pii() -> None:
+    """Cifra PII legada en sitio, calcula HMAC ciegos y crea índices auxiliares.
+
+    Idempotente en SQLite y PostgreSQL: un valor con prefijo ``enc:v1:`` que ya
+    abre con la clave actual se conserva byte a byte; un valor en claro se
+    cifra; un token de ``VIE_PII_KEY_PREVIA`` se re-cifra con la clave actual;
+    una clave incorrecta aborta el arranque con un error explícito. Los hashes
+    se recalculan siempre desde el valor descifrado, lo que también completa la
+    rotación de la clave HMAC.
+    """
+    insp = inspect(engine)
+    tablas = set(insp.get_table_names())
+    postgres = engine.dialect.name == "postgresql"
+
+    for tabla, spec in _PII_TABLAS.items():
+        if tabla not in tablas:
+            continue
+        presentes = {c["name"] for c in inspect(engine).get_columns(tabla)}
+        for hash_col, _src, _campo in spec.get("hashes", ()):
+            if hash_col in presentes:
+                continue
+            sentencia = (
+                f"ALTER TABLE {tabla} ADD COLUMN IF NOT EXISTS {hash_col} VARCHAR(64)"
+                if postgres
+                else f"ALTER TABLE {tabla} ADD COLUMN {hash_col} VARCHAR(64)"
+            )
+            try:
+                with engine.begin() as conn:
+                    conn.exec_driver_sql(sentencia)
+            except SQLAlchemyError as error:
+                actuales = {c["name"] for c in inspect(engine).get_columns(tabla)}
+                if hash_col not in actuales:
+                    raise RuntimeError(
+                        f"No se pudo agregar la columna {hash_col} a {tabla}"
+                    ) from error
+
+    if postgres:
+        for tabla, spec in _PII_TABLAS.items():
+            if tabla not in tablas:
+                continue
+            info = {c["name"]: c for c in inspect(engine).get_columns(tabla)}
+            with engine.begin() as conn:
+                for columna in spec.get("texto", ()):
+                    col = info.get(columna)
+                    if col is None:
+                        continue
+                    tipo = col["type"]
+                    if isinstance(tipo, String) and getattr(tipo, "length", None) is not None:
+                        conn.exec_driver_sql(
+                            f"ALTER TABLE {tabla} ALTER COLUMN {columna} TYPE TEXT"
+                        )
+        for tabla, columna in (
+            ("invitations", "token_hash"),
+            ("asistente_config", "export_token_hash"),
+        ):
+            if tabla not in tablas:
+                continue
+            info = {c["name"]: c for c in inspect(engine).get_columns(tabla)}
+            if columna not in info:
+                continue
+            tipo = info[columna]["type"]
+            largo = getattr(tipo, "length", None) or 0
+            if isinstance(tipo, String) and largo < 128:
+                with engine.begin() as conn:
+                    conn.exec_driver_sql(
+                        f"ALTER TABLE {tabla} ALTER COLUMN {columna} TYPE VARCHAR(128)"
+                    )
+
+    resumen = {"cifrados": 0, "hashes": 0, "fotos": 0}
+    for tabla, spec in _PII_TABLAS.items():
+        if tabla not in tablas:
+            continue
+        presentes = {c["name"] for c in inspect(engine).get_columns(tabla)}
+        texto_cols = [c for c in spec.get("texto", ()) if c in presentes]
+        hashes = []
+        for h in spec.get("hashes", ()):
+            if h[1] not in presentes:
+                raise RuntimeError(
+                    f"Falta la columna origen {tabla}.{h[1]} para calcular "
+                    f"{h[0]}; completa el esquema antes de arrancar"
+                )
+            if h[0] in presentes:
+                hashes.append(h)
+        if not texto_cols and not hashes:
+            continue
+        pk_cols = (
+            inspect(engine).get_pk_constraint(tabla).get("constrained_columns") or ["id"]
+        )
+        if len(pk_cols) != 1:
+            raise RuntimeError(
+                f"La migración PII necesita una PK simple en {tabla}; "
+                f"encontrada: {pk_cols}"
+            )
+        clave_tabla = pk_cols[0]
+        seleccion = f"{clave_tabla}, " + ", ".join(texto_cols + [h[0] for h in hashes])
+        idx_texto = {c: 1 + i for i, c in enumerate(texto_cols)}
+        idx_hash = {h[0]: 1 + len(texto_cols) + i for i, h in enumerate(hashes)}
+        ultimo = None
+        while True:
+            with engine.begin() as conn:
+                if ultimo is None:
+                    filas = conn.exec_driver_sql(
+                        f"SELECT {seleccion} FROM {tabla} "
+                        f"ORDER BY {clave_tabla} LIMIT 500"
+                    ).all()
+                else:
+                    filas = conn.execute(
+                        text(
+                            f"SELECT {seleccion} FROM {tabla} "
+                            f"WHERE {clave_tabla} > :ultimo "
+                            f"ORDER BY {clave_tabla} LIMIT 500"
+                        ),
+                        {"ultimo": ultimo},
+                    ).all()
+                if not filas:
+                    break
+                for fila in filas:
+                    plano: dict[str, str | None] = {}
+                    originales: dict[str, object] = {}
+                    updates: dict[str, object] = {}
+                    cambios_cifrado = 0
+                    cambios_hash = 0
+                    for columna in texto_cols:
+                        valor = fila[idx_texto[columna]]
+                        originales[columna] = valor
+                        try:
+                            nuevo, plano_valor = pii.preparar_migracion_texto(valor)
+                        except pii.PiiDescifradoError as error:
+                            raise RuntimeError(
+                                f"No se pudo descifrar PII en {tabla}.{columna} "
+                                f"id={fila[0]}; revisa VIE_PII_KEY y "
+                                "VIE_PII_KEY_PREVIA antes de arrancar"
+                            ) from error
+                        if nuevo != valor:
+                            updates[columna] = nuevo
+                            cambios_cifrado += 1
+                        plano[columna] = plano_valor
+                    for hash_col, origen, campo in hashes:
+                        esperado = pii.hmac_campo(campo, plano.get(origen))
+                        originales[hash_col] = fila[idx_hash[hash_col]]
+                        if originales[hash_col] != esperado:
+                            updates[hash_col] = esperado
+                            cambios_hash += 1
+                    if updates:
+                        asignaciones = ", ".join(f"{c} = :{c}" for c in updates)
+                        parametros = dict(updates)
+                        parametros["_pii_id"] = fila[0]
+                        condiciones = []
+                        for columna in updates:
+                            valor_original = originales[columna]
+                            if valor_original is None:
+                                condiciones.append(f"{columna} IS NULL")
+                            else:
+                                parametros[f"_pii_orig_{columna}"] = valor_original
+                                condiciones.append(
+                                    f"{columna} = :_pii_orig_{columna}"
+                                )
+                        # Actualización optimista: si otra instancia ya
+                        # migró la fila, no se pisa su resultado.
+                        resultado = conn.execute(
+                            text(
+                                f"UPDATE {tabla} SET {asignaciones} "
+                                f"WHERE {clave_tabla} = :_pii_id "
+                                f"AND {' AND '.join(condiciones)}"
+                            ),
+                            parametros,
+                        )
+                        if resultado.rowcount:
+                            resumen["cifrados"] += cambios_cifrado
+                            resumen["hashes"] += cambios_hash
+                ultimo = filas[-1][0]
+
+        if "photo" in spec.get("binary", ()) and tabla in tablas and "photo" in presentes:
+            ultimo_id = None
+            while True:
+                with engine.begin() as conn:
+                    if ultimo_id is None:
+                        fotos = conn.exec_driver_sql(
+                            f"SELECT {clave_tabla}, photo FROM packages "
+                            f"WHERE photo IS NOT NULL ORDER BY {clave_tabla} LIMIT 50"
+                        ).all()
+                    else:
+                        fotos = conn.execute(
+                            text(
+                                f"SELECT {clave_tabla}, photo FROM packages "
+                                f"WHERE photo IS NOT NULL AND {clave_tabla} > :ultimo "
+                                f"ORDER BY {clave_tabla} LIMIT 50"
+                            ),
+                            {"ultimo": ultimo_id},
+                        ).all()
+                    if not fotos:
+                        break
+                    for fila in fotos:
+                        valor = fila[1]
+                        try:
+                            nuevo = pii.recifrar_bytes(valor)
+                        except pii.PiiDescifradoError as error:
+                            raise RuntimeError(
+                                f"No se pudo descifrar packages.photo id={fila[0]}; "
+                                "revisa VIE_PII_KEY y VIE_PII_KEY_PREVIA antes de "
+                                "arrancar"
+                            ) from error
+                        if bytes(nuevo or b"") != bytes(valor or b""):
+                            resultado = conn.execute(
+                                text(
+                                    "UPDATE packages SET photo = :photo "
+                                    "WHERE id = :id AND photo = :original"
+                                ),
+                                {"photo": nuevo, "id": fila[0], "original": valor},
+                            )
+                            if resultado.rowcount:
+                                resumen["fotos"] += 1
+                            else:
+                                _vie_log.warning(
+                                    "pii_foto_migracion_sin_cambio id=%s", fila[0]
+                                )
+                    ultimo_id = fotos[-1][0]
+
+        for hash_col, _origen, _campo in hashes:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    f"CREATE INDEX IF NOT EXISTS ix_{tabla}_{hash_col} "
+                    f"ON {tabla} ({hash_col})"
+                )
+
+    if "asistente_usuario_politica" in tablas:
+        with engine.begin() as conn:
+            duplicados = conn.exec_driver_sql(
+                "SELECT username_hash, COUNT(*) FROM asistente_usuario_politica "
+                "WHERE username_hash IS NOT NULL "
+                "GROUP BY username_hash HAVING COUNT(*) > 1"
+            ).all()
+        if duplicados:
+            detalle = ", ".join(str(fila[0])[:12] for fila in duplicados[:5])
+            raise RuntimeError(
+                "Hay políticas de usuario repetidas en asistente_usuario_politica "
+                f"y no se puede crear el índice único: {detalle}. Corrige los "
+                "duplicados y vuelve a arrancar."
+            )
+        insp_pol = inspect(engine)
+        restricciones = insp_pol.get_unique_constraints("asistente_usuario_politica")
+        indices = insp_pol.get_indexes("asistente_usuario_politica")
+        with engine.begin() as conn:
+            for restriccion in restricciones:
+                if list(restriccion.get("column_names") or []) == ["username"]:
+                    conn.exec_driver_sql(
+                        'ALTER TABLE asistente_usuario_politica DROP CONSTRAINT '
+                        f'"{restriccion["name"]}"'
+                    )
+            for indice in indices:
+                if not indice.get("unique"):
+                    continue
+                if list(indice.get("column_names") or []) != ["username"]:
+                    continue
+                if indice.get("duplicates_constraint"):
+                    continue
+                conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{indice["name"]}"')
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS "
+                "uq_asistente_usuario_politica_username_hash "
+                "ON asistente_usuario_politica (username_hash)"
+            )
+    if "asistente_uso_evento" in tablas:
+        with engine.begin() as conn:
+            for nombre in (
+                "ix_asistente_uso_evento_fecha_username",
+                "ix_asistente_uso_evento_username",
+            ):
+                if _hay_indice(conn, nombre):
+                    conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
+            if not _hay_indice(conn, "ix_asistente_uso_evento_fecha_username_hash"):
+                conn.exec_driver_sql(
+                    "CREATE INDEX IF NOT EXISTS "
+                    "ix_asistente_uso_evento_fecha_username_hash "
+                    "ON asistente_uso_evento (fecha_utc, username_hash)"
+                )
+    if "packages" in tablas:
+        cols_paquetes = {c["name"] for c in inspect(engine).get_columns("packages")}
+        if {"conjunto_id", "tercero", "status"} <= cols_paquetes:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    "CREATE INDEX IF NOT EXISTS ix_packages_conjunto_tercero_estado "
+                    "ON packages (conjunto_id, tercero, status)"
+                )
+
+    if any(resumen.values()):
+        _vie_log.info(
+            "pii_migracion cifrados=%s hashes=%s fotos=%s",
+            resumen["cifrados"],
+            resumen["hashes"],
+            resumen["fotos"],
+        )
 
 
 def _agregar_columnas_contingencia_paquetes() -> None:
@@ -1368,28 +1824,67 @@ def _ensure_schema():
                         f"ALTER TABLE {tabla} ADD COLUMN {nombre} {columnas[nombre]}"
                     )
 
+    _migrar_pii()  # #263: cifra PII legada, HMAC ciego e índices auxiliares
     # Piscina: un niño abierto no puede estar duplicado con el mismo acompañante
     # (reintentos/doble toque crearon filas gemelas y contaban doble en las salidas).
     # En cada arranque se cierran los gemelos históricos (queda el más viejo) y se
-    # asegura el índice único parcial, que bloquea duplicados a nivel de BD aunque
-    # dos peticiones compitan. La verificación del índice va por SQL crudo porque el
-    # reflejo del inspector no lo ve de forma fiable en todos los dialectos.
-    with engine.begin() as conn:
-        limpiados = conn.exec_driver_sql(
-            "DELETE FROM pool_access WHERE persona_tipo = 'nino' AND exit_at IS NULL AND id NOT IN ("
-            "SELECT MIN(id) FROM pool_access WHERE persona_tipo = 'nino' AND exit_at IS NULL "
-            "GROUP BY acompanante_acceso_id, lower(menor_nombre))"
-        ).rowcount
-        conn.exec_driver_sql(
-            "CREATE UNIQUE INDEX IF NOT EXISTS uq_pool_nino_abierto ON pool_access "
-            "(acompanante_acceso_id, lower(menor_nombre)) "
-            "WHERE persona_tipo = 'nino' AND exit_at IS NULL"
+    # asegura el índice único parcial sobre el HMAC ciego, que bloquea duplicados
+    # a nivel de BD aunque dos peticiones compitan. La verificación del índice va
+    # por SQL crudo porque el reflejo del inspector no lo ve de forma fiable en
+    # todos los dialectos.
+    columnas_pool = {c["name"] for c in inspect(engine).get_columns("pool_access")}
+    if "menor_nombre_hash" not in columnas_pool:
+        raise RuntimeError(
+            "Falta pool_access.menor_nombre_hash: la migración PII no completó "
+            "la columna antes de asegurar el índice de piscina"
         )
+    with engine.begin() as conn:
+        if not _indice_pool_es_hash(conn):
+            conn.exec_driver_sql("DROP INDEX IF EXISTS uq_pool_nino_abierto")
+    with engine.begin() as conn:
+        nulos = conn.exec_driver_sql(
+            "SELECT COUNT(*) FROM pool_access WHERE persona_tipo = 'nino' "
+            "AND exit_at IS NULL AND menor_nombre IS NOT NULL "
+            "AND menor_nombre_hash IS NULL"
+        ).scalar()
+    if nulos:
+        raise RuntimeError(
+            "Hay niños abiertos sin menor_nombre_hash; vuelve a ejecutar la "
+            "migración PII antes de arrancar"
+        )
+    try:
+        with engine.begin() as conn:
+            limpiados = conn.exec_driver_sql(
+                "DELETE FROM pool_access WHERE persona_tipo = 'nino' AND exit_at IS NULL AND id NOT IN ("
+                "SELECT MIN(id) FROM pool_access WHERE persona_tipo = 'nino' AND exit_at IS NULL "
+                "GROUP BY acompanante_acceso_id, menor_nombre_hash)"
+            ).rowcount
+    except DBAPIError as error:
+        raise RuntimeError(
+            "No se pudieron deduplicar los niños abiertos de pool_access; "
+            "revisa la base y vuelve a arrancar."
+        ) from error
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_pool_nino_abierto ON pool_access "
+                "(acompanante_acceso_id, menor_nombre_hash) "
+                "WHERE persona_tipo = 'nino' AND exit_at IS NULL"
+            )
+    except DBAPIError as error:
+        with engine.begin() as conn:
+            if not _indice_pool_es_hash(conn):
+                raise RuntimeError(
+                    "No se pudo crear el índice único uq_pool_nino_abierto sobre "
+                    "pool_access(acompanante_acceso_id, menor_nombre_hash); "
+                    "revisa duplicados de niños abiertos y vuelve a arrancar."
+                ) from error
+    with engine.begin() as conn:
         _vie_log.info(
-            "pool_dedup dialeto=%s gemelos_cerrados=%s indice_nino=%s",
+            "pool_dedup dialecto=%s gemelos_cerrados=%s indice_nino=%s",
             engine.dialect.name,
             limpiados,
-            _hay_indice_pool(conn),
+            _indice_pool_es_hash(conn),
         )
     # `create_all` no toca una tabla existente: si `notification_logs` nació sin
     # la unicidad, este índice la reafirma y frena a dos instancias. Los
@@ -1449,6 +1944,11 @@ def preparar_esquema() -> None:
     `_ensure_schema` es el nombre interno que usa el arranque; los scripts no
     dependen de un símbolo privado."""
     _ensure_schema()
+
+
+def migrar_pii() -> None:
+    """Punto de entrada público para rotar la clave PII sin levantar la app."""
+    _migrar_pii()
 
 
 def _verificar_secreto() -> None:

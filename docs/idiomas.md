@@ -158,6 +158,7 @@ debe conservar la paridad cuando cambie un procedimiento de soporte.
 | Soporte | `docs/soporte.md` | `docs/soporte-en.md` | `docs/soporte-pt.md` | `docs/soporte-fr.md` |
 | Contingencia de paquetes por CSV | `docs/contingencia-paquetes-csv.md` | `docs/contingencia-paquetes-csv-en.md` | `docs/contingencia-paquetes-csv-pt.md` | `docs/contingencia-paquetes-csv-fr.md` |
 | Asistente de soporte (wiki) | `docs/wiki/asistente-de-soporte.md` | `docs/wiki/asistente-de-soporte-en.md` | `docs/wiki/asistente-de-soporte-pt.md` | `docs/wiki/asistente-de-soporte-fr.md` |
+| Política de PII | `docs/pii.md` | `docs/pii-en.md` | `docs/pii-pt.md` | `docs/pii-fr.md` |
 
 Las páginas de usuario de la wiki llevan un enlace de idioma en la primera línea y enlazan
 las cuatro versiones: la página base en español, `<pagina>-en`, `<pagina>-pt` y

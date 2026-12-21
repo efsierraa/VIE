@@ -8,3 +8,5 @@
 | OpenCode Go | Modelo del asistente de soporte | Transferencia a un tercero y costo por solicitud | Solo se activa con la clave API guardada cifrada en el panel (`VIE_CREDENTIALS_KEY`) o, como respaldo, con `VIE_AGENTE_API_KEY`; envía la pregunta escrita, extractos públicos de la wiki y, solo con `VIE_AGENTE_VISION=1`, las fotos que la persona adjunta (sin datos de residentes, visitas, paquetes ni cuentas). La superadministración puede guardar o eliminar la clave, desactivarlo y fijar un límite diario global. |
 
 Revisión anual: confirma planes, regiones y contactos. Si pasas a más conjuntos o datos sensibles extra, reevalúa planes pagos.
+
+Los respaldos de Neon heredan el cifrado de columna de la PII; si un respaldo lógico se exporta fuera del servidor, se cifra antes de salir y su clave se guarda separada (ver [`docs/runbook-respaldos.md`](../runbook-respaldos.md)). La clave `VIE_PII_KEY` se gestiona como secreto de entorno en Render y no se incluye en respaldos de base.

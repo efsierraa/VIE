@@ -1,7 +1,6 @@
 """Presupuesto, límites dinámicos, exportación y auditoría del asistente (#265)."""
 
 import csv
-import hashlib
 import io
 import json
 import logging
@@ -18,7 +17,7 @@ from fastapi.testclient import TestClient
 from conftest import conjunto_test_id, crear_cuenta_activa, login
 from app import asistente_presupuesto as presupuesto
 from app import asistente_soporte as asistente
-from app import i18n, limitador
+from app import i18n, limitador, pii
 from app.auth import hash_password
 from app.database import SessionLocal
 from app.main import app
@@ -1221,7 +1220,7 @@ def test_export_token_hash_uso_bearer_revocacion_y_auditoria(client, superadmin,
     assert datos["creado_at"]
     assert isinstance(datos["token"], str) and len(datos["token"]) >= 32
     token = datos["token"]
-    esperado_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    esperado_hash = pii.hmac_token(token)
     with SessionLocal() as db:
         config = db.get(AsistenteConfig, 1)
         assert config.export_token_hash == esperado_hash

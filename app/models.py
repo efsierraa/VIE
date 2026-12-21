@@ -1,9 +1,9 @@
 import re
 
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, func, text
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, event, func, inspect as sa_inspect, text
 from sqlalchemy.orm import relationship
 
-from app import i18n
+from app import i18n, pii
 from app.contactos import MENSAJE_EMAIL_INVALIDO
 from app.database import Base
 from app.paises import PAIS_DEFECTO
@@ -181,12 +181,12 @@ class User(Base):
     # usuario único por conjunto: el mismo nombre puede existir en dos conjuntos.
     # La unicidad se define aquí para que una base nueva la cree con create_all.
     __table_args__ = (
-        Index("uq_users_conjunto_username", "conjunto_id", "username", unique=True),
+        Index("uq_users_conjunto_username_hash", "conjunto_id", "username_hash", unique=True),
         # Los NULL no colisionan en el índice compuesto: el superadministrador
         # (sin conjunto) necesita su propia unicidad de usuario.
         Index(
-            "uq_users_superadmin_username",
-            "username",
+            "uq_users_superadmin_username_hash",
+            "username_hash",
             unique=True,
             sqlite_where=text("conjunto_id IS NULL"),
             postgresql_where=text("conjunto_id IS NULL"),
@@ -194,22 +194,27 @@ class User(Base):
     )
 
     id = Column(Integer, primary_key=True)
-    username = Column(String(50), nullable=False)
+    username = Column(pii.PiiUsername, nullable=False)
+    username_hash = Column(String(64), nullable=False)
     password_hash = Column(String(255), nullable=False)
-    nombres = Column(String(120), nullable=False, default="")
-    apellidos = Column(String(120), nullable=False, default="")
+    nombres = Column(pii.PiiNombres, nullable=False, default="")
+    nombres_hash = Column(String(64), index=True)
+    apellidos = Column(pii.PiiApellidos, nullable=False, default="")
+    apellidos_hash = Column(String(64), index=True)
     role = Column(String(20), nullable=False)  # admin | guarda | residente | piscina | superadmin
     # Frontera de datos. NULL solo en el superadministrador de plataforma, que no
     # tiene conjunto y por eso no ve visitas, paquetes, residentes ni piscina.
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), index=True)
-    celular = Column(String(20))  # opcional, con WhatsApp
-    email = Column(String(120))  # opcional, avisos de paquetes por correo
-    tower = Column(String(10))
-    apartment = Column(String(10))
+    celular = Column(pii.PiiCelular)  # opcional, con WhatsApp
+    celular_hash = Column(String(64), index=True)
+    email = Column(pii.PiiEmail)  # opcional, avisos de paquetes por correo
+    email_hash = Column(String(64), index=True)
+    tower = Column(pii.PiiText)
+    apartment = Column(pii.PiiText)
     active = Column(Boolean, default=True, nullable=False)
-    full_name = Column(String(120))  # legado: solo se usa para migrar datos viejos
+    full_name = Column(pii.PiiText)  # legado: solo se usa para migrar datos viejos
     # 2FA TOTP (SOC2 CC6.1): obligatorio para admin, opcional para el resto
-    totp_secret = Column(String(64))  # secreto base32; None = sin 2FA
+    totp_secret = Column(pii.PiiText)  # secreto base32 cifrado; None = sin 2FA
     totp_enabled = Column(Boolean, default=False, nullable=False)
     totp_backup_hashes = Column(Text)  # JSON con sha256 de códigos de respaldo de un solo uso
 
@@ -235,7 +240,7 @@ class Invitation(Base):
 
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=False, index=True)
-    token_hash = Column(String(64), unique=True, nullable=False, index=True)
+    token_hash = Column(String(128), unique=True, nullable=False, index=True)
     created_at = Column(DateTime, default=utcnow, nullable=False)
     expires_at = Column(DateTime, nullable=False)
     used_at = Column(DateTime)
@@ -251,12 +256,15 @@ class Visit(Base):
     uuid = Column(String(36), unique=True, nullable=False, index=True)
     short_code = Column(String(8), unique=True, index=True)  # código corto para digitar en portería
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
-    visitor_name = Column(String(120), nullable=False)  # "Nombres Apellidos" para mostrar y buscar
-    visitor_nombres = Column(String(80))  # dos campos claros: nombres y apellidos por separado
-    visitor_apellidos = Column(String(80))
-    visitor_celular = Column(String(20))  # obligatorio para crear/editar visitas activas; nullable por las históricas
-    subject = Column(String(200), nullable=False)
-    id_number = Column(String(30))
+    visitor_name = Column(pii.PiiVisitanteNombre, nullable=False)  # "Nombres Apellidos" para mostrar y buscar
+    visitor_name_hash = Column(String(64), index=True)
+    visitor_nombres = Column(pii.PiiText)  # dos campos claros: nombres y apellidos por separado
+    visitor_apellidos = Column(pii.PiiText)
+    visitor_celular = Column(pii.PiiVisitanteCelular)  # obligatorio para crear/editar visitas activas; nullable por las históricas
+    visitor_celular_hash = Column(String(64), index=True)
+    subject = Column(pii.PiiText, nullable=False)
+    id_number = Column(pii.PiiDocumento)
+    id_number_hash = Column(String(64), index=True)
     # Documento de identidad: tipo (CC, CE, PAS), método de recepción
     # (manual, pdf417, qr, mrz) y firma HMAC del código escaneado. NULL en
     # registros anteriores equivale a cédula de ciudadanía digitada a mano.
@@ -264,11 +272,11 @@ class Visit(Base):
     id_metodo = Column(String(16))
     id_firma = Column(String(64))
     visitor_role = Column(String(20), nullable=False)  # uno de VISITOR_ROLES
-    visitor_role_otro = Column(String(60))  # detalle editable cuando visitor_role == "otro"
+    visitor_role_otro = Column(pii.PiiText)  # detalle editable cuando visitor_role == "otro"
 
     resident_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    tower = Column(String(10), nullable=False)
-    apartment = Column(String(10), nullable=False)
+    tower = Column(pii.PiiText, nullable=False)
+    apartment = Column(pii.PiiText, nullable=False)
 
     status = Column(String(20), default="pendiente", nullable=False)
     manual = Column(Boolean, default=False, nullable=False)
@@ -293,6 +301,7 @@ class Package(Base):
         ),
         # uq_packages_contingencia_guia_porteria debe espejar la condición
         # declarada en _agregar_columnas_contingencia_paquetes (app/main.py).
+        Index("ix_packages_conjunto_tercero_estado", "conjunto_id", "tercero", "status"),
         Index(
             "uq_packages_contingencia_guia_porteria",
             "conjunto_id",
@@ -312,9 +321,10 @@ class Package(Base):
     short_code = Column(String(8), unique=True, index=True)
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
     resident_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    description = Column(String(200))
+    description = Column(pii.PiiDescripcion)
+    description_hash = Column(String(64), index=True)
     numero_guia = Column(String(40), index=True)  # opcional: código de barras de la etiqueta
-    photo = Column(LargeBinary)
+    photo = Column(pii.PiiBinary)
     photo_mime = Column(String(40))
     status = Column(String(20), default="en_porteria", nullable=False)
     created_at = Column(DateTime, default=utcnow, nullable=False)
@@ -332,13 +342,16 @@ class Package(Base):
     # (viene en la etiqueta). Al reclamar, se coteja el nombre con la cédula física
     # y se guarda el número de cédula de quien reclamó como evidencia.
     tercero = Column(Boolean, default=False, nullable=False)
-    nombre_tercero = Column(String(120))  # "Nombres Apellidos" del destinatario de la etiqueta
-    tercero_nombres = Column(String(80))
-    tercero_apellidos = Column(String(80))
+    nombre_tercero = Column(pii.PiiNombreTercero)  # "Nombres Apellidos" del destinatario de la etiqueta
+    nombre_tercero_hash = Column(String(64), index=True)
+    tercero_nombres = Column(pii.PiiText)
+    tercero_apellidos = Column(pii.PiiText)
     # móvil con WhatsApp del destinatario: obligatorio al registrar o editar un
     # tercero en portería; nullable para los paquetes históricos sin número.
-    tercero_celular = Column(String(20))
-    cedula_tercero = Column(String(30), index=True)  # cédula de quien reclamó, al entregar
+    tercero_celular = Column(pii.PiiTerceroCelular)
+    tercero_celular_hash = Column(String(64), index=True)
+    cedula_tercero = Column(pii.PiiCedulaTercero)  # cédula de quien reclamó, al entregar
+    cedula_tercero_hash = Column(String(64), index=True)
     # Tipo, método y firma del documento de quien reclamó (misma semántica que Visit).
     tipo_doc_tercero = Column(String(8))
     metodo_doc_tercero = Column(String(16))
@@ -346,8 +359,8 @@ class Package(Base):
 
     # Todo paquete nace con destino asociado: se copia del perfil del residente
     # o se digita de la etiqueta (terceros). Se actualiza al asignar un residente.
-    tower = Column(String(10))
-    apartment = Column(String(10))
+    tower = Column(pii.PiiText)
+    apartment = Column(pii.PiiText)
 
     # Resolución de disputa a dos partes: portería (guarda o admin) y residente.
     # El paquete pasa a confirmado solo cuando ambas aceptan.
@@ -360,7 +373,7 @@ class Package(Base):
     # `clave_contingencia` es exclusiva de la importación CSV (marca única o
     # hash determinista) y su índice único es sobre toda la tabla;
     # `importado_contingencia` excluye los recordatorios.
-    recibido_por = Column(String(120))
+    recibido_por = Column(pii.PiiText)
     importado_contingencia = Column(
         Boolean, default=False, server_default=text("false"), nullable=False
     )
@@ -445,10 +458,10 @@ class NotificationLog(Base):
     id = Column(Integer, primary_key=True)
     package_id = Column(Integer, ForeignKey("packages.id", ondelete="CASCADE"), nullable=False, index=True)
     canal = Column(String(20), nullable=False)  # email | whatsapp
-    destinatario = Column(String(120), nullable=False)
+    destinatario = Column(pii.PiiText, nullable=False)
     enviado_at = Column(DateTime, default=utcnow, nullable=False)
     estado = Column(String(20), nullable=False)  # enviado | error | seco
-    error = Column(Text)  # detalle del fallo o del intento en curso
+    error = Column(pii.PiiText)  # detalle del fallo o del intento en curso
     clave_unica = Column(String(80), nullable=False)  # package_id:canal:YYYY-MM-DD (Bogotá)
 
 
@@ -467,11 +480,13 @@ class PoolAccess(Base):
     conjunto_id = Column(Integer, ForeignKey("conjuntos.id"), nullable=False, index=True)
     resident_id = Column(Integer, ForeignKey("users.id"))  # adulto: él; niño: acompañante; invitado: padrino
     acompanante_acceso_id = Column(Integer, ForeignKey("pool_access.id"))
-    menor_nombre = Column(String(80))
+    menor_nombre = Column(pii.PiiMenorNombre)
+    menor_nombre_hash = Column(String(64), index=True)
     menor_edad = Column(Integer)
-    invitado_nombre = Column(String(80))
-    tower = Column(String(10))  # foto del destino al entrar
-    apartment = Column(String(10))
+    invitado_nombre = Column(pii.PiiInvitadoNombre)
+    invitado_nombre_hash = Column(String(64), index=True)
+    tower = Column(pii.PiiText)  # foto del destino al entrar
+    apartment = Column(pii.PiiText)
     entry_at = Column(DateTime, default=utcnow, nullable=False)
     exit_at = Column(DateTime)
     entry_guard_id = Column(Integer, ForeignKey("users.id"))
@@ -490,7 +505,7 @@ class EditLog(Base):
     entity_uuid = Column(String(80), nullable=False, index=True)
     editor_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     creado_at = Column(DateTime, default=utcnow, nullable=False)
-    cambios = Column(Text, nullable=False)  # resumen legible: "asunto: 'x' → 'y'"
+    cambios = Column(pii.PiiText, nullable=False)  # resumen legible: "asunto: 'x' → 'y'"
 
     editor = relationship("User")
 
@@ -511,18 +526,18 @@ class Feedback(Base):
         Integer, ForeignKey("conjuntos.id", ondelete="SET NULL"), index=True
     )
     user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
-    username = Column(String(50), nullable=False)
+    username = Column(pii.PiiText, nullable=False)
     role = Column(String(20), nullable=False)
     kind = Column(String(20), nullable=False)  # error | sugerencia | otro
-    title = Column(String(160), nullable=False)
-    description = Column(Text, nullable=False)
-    page_url = Column(String(500), nullable=False, default="")
+    title = Column(pii.PiiText, nullable=False)
+    description = Column(pii.PiiText, nullable=False)
+    page_url = Column(pii.PiiText, nullable=False, default="")
     user_agent = Column(String(300), nullable=False, default="")
     app_version = Column(String(80), nullable=False, default="dev")
     status = Column(String(20), default="pendiente", nullable=False)  # pendiente | enviado | error
     issue_number = Column(Integer)
     issue_url = Column(String(300))
-    error = Column(Text)  # último fallo de GitHub, truncado y sin token
+    error = Column(pii.PiiText)  # último fallo de GitHub, truncado y sin token
     created_at = Column(DateTime, default=utcnow, nullable=False)
     updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
@@ -550,7 +565,7 @@ class FeedbackAttachment(Base):
         nullable=False,
         index=True,
     )
-    filename = Column(String(200), nullable=False)
+    filename = Column(pii.PiiText, nullable=False)
     mime = Column(String(80), nullable=False)
     size = Column(Integer, nullable=False)
     storage_key = Column(String(200), nullable=False)
@@ -572,7 +587,8 @@ class AsistenteConfig(Base):
     `presupuesto_mensual_usd` valen 0 cuando no hay tope; los precios por
     modelo viven en `asistente_precio`. `delay_umbral_solicitudes` y
     `delay_segundos` aplican el umbral suave sin bloquear el worker. El token
-    de exportación se guarda solo como hash SHA-256 (`export_token_hash`).
+    de exportación se guarda solo como HMAC-SHA-256 (`hmac:v1:`), con
+    verificación legada de SHA-256.
     """
 
     __tablename__ = "asistente_config"
@@ -588,10 +604,10 @@ class AsistenteConfig(Base):
     delay_umbral_solicitudes = Column(Integer, default=0, nullable=False)
     delay_segundos = Column(Integer, default=0, nullable=False)
     presupuesto_duro = Column(Boolean, default=False, nullable=False)
-    export_token_hash = Column(String(64))
+    export_token_hash = Column(String(128))
     export_token_creado_at = Column(DateTime)
     export_token_ultimo_uso_at = Column(DateTime)
-    actualizado_por = Column(String(50))
+    actualizado_por = Column(pii.PiiText)
     actualizado_at = Column(
         DateTime,
         default=utcnow,
@@ -599,6 +615,73 @@ class AsistenteConfig(Base):
         server_default=func.current_timestamp(),
         nullable=False,
     )
+
+
+_HASH_PII = {
+    User: (
+        ("username", "username_hash", "username"),
+        ("nombres", "nombres_hash", "nombre"),
+        ("apellidos", "apellidos_hash", "apellidos"),
+        ("celular", "celular_hash", "celular"),
+        ("email", "email_hash", "email"),
+    ),
+    Visit: (
+        ("visitor_name", "visitor_name_hash", "nombre"),
+        ("visitor_celular", "visitor_celular_hash", "celular"),
+        ("id_number", "id_number_hash", "documento"),
+    ),
+    Package: (
+        ("description", "description_hash", "description"),
+        ("nombre_tercero", "nombre_tercero_hash", "nombre"),
+        ("tercero_celular", "tercero_celular_hash", "celular"),
+        ("cedula_tercero", "cedula_tercero_hash", "documento"),
+    ),
+    PoolAccess: (
+        ("menor_nombre", "menor_nombre_hash", "nombre"),
+        ("invitado_nombre", "invitado_nombre_hash", "nombre"),
+    ),
+}
+
+
+def _sincronizar_hash_pii(modelo, pares):
+    if getattr(modelo, "_pii_hash_registrado", False):
+        return
+
+    def _antes(mapper, connection, target, insertar):
+        estado = None if insertar else sa_inspect(target, raiseerr=False)
+        for atributo, columna, campo in pares:
+            if estado is not None:
+                try:
+                    historial = estado.attrs[atributo].history
+                except (KeyError, AttributeError):
+                    historial = None
+                if historial is not None and not historial.has_changes():
+                    continue
+            valor = getattr(target, atributo, None)
+            # El atributo suele ser texto plano; si alguien asigna un token
+            # enc:v1: se descifra para que el HMAC coincida con la migración.
+            valor = pii.descifrar_texto(valor)
+            setattr(target, columna, pii.hmac_campo(campo, valor))
+
+    event.listen(
+        modelo,
+        "before_insert",
+        lambda mapper, connection, target: _antes(
+            mapper, connection, target, True
+        ),
+    )
+    event.listen(
+        modelo,
+        "before_update",
+        lambda mapper, connection, target: _antes(
+            mapper, connection, target, False
+        ),
+    )
+    modelo._pii_hash_registrado = True
+
+
+for _modelo, _pares in _HASH_PII.items():
+    _sincronizar_hash_pii(_modelo, _pares)
 
 
 class AsistenteUsoDiario(Base):
@@ -625,7 +708,7 @@ class AsistentePrecio(Base):
     modelo = Column(String(120), primary_key=True)
     entrada_usd_millon = Column(Numeric(12, 6), default=0, nullable=False)
     salida_usd_millon = Column(Numeric(12, 6), default=0, nullable=False)
-    actualizado_por = Column(String(50))
+    actualizado_por = Column(pii.PiiText)
     actualizado_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
 
@@ -639,14 +722,22 @@ class AsistenteUsuarioPolitica(Base):
     """
 
     __tablename__ = "asistente_usuario_politica"
+    __table_args__ = (
+        Index(
+            "uq_asistente_usuario_politica_username_hash",
+            "username_hash",
+            unique=True,
+        ),
+    )
 
     id = Column(Integer, primary_key=True)
-    username = Column(String(50), unique=True, nullable=False, index=True)
+    username = Column(pii.PiiUsername, nullable=False)
+    username_hash = Column(String(64), nullable=False)
     user_id = Column(Integer)
     allowance_diaria = Column(Integer)
     delay_segundos = Column(Integer, default=0, nullable=False)
     penalizacion_hasta = Column(DateTime)
-    actualizado_por = Column(String(50))
+    actualizado_por = Column(pii.PiiText)
     actualizado_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
 
@@ -660,13 +751,18 @@ class AsistenteUsoEvento(Base):
     __tablename__ = "asistente_uso_evento"
     __table_args__ = (
         Index("ix_asistente_uso_evento_fecha_rol", "fecha_utc", "rol"),
-        Index("ix_asistente_uso_evento_fecha_username", "fecha_utc", "username"),
+        Index(
+            "ix_asistente_uso_evento_fecha_username_hash",
+            "fecha_utc",
+            "username_hash",
+        ),
     )
 
     id = Column(Integer, primary_key=True)
     created_at = Column(DateTime, default=utcnow, nullable=False, index=True)
     fecha_utc = Column(String(10), nullable=False, index=True)
-    username = Column(String(50), nullable=False, index=True)
+    username = Column(pii.PiiUsername, nullable=False)
+    username_hash = Column(String(64), nullable=False)
     user_id = Column(Integer)
     rol = Column(String(20), nullable=False, default="")
     conjunto_id = Column(Integer)
@@ -697,11 +793,29 @@ class AsistenteAuditoria(Base):
 
     id = Column(Integer, primary_key=True)
     created_at = Column(DateTime, default=utcnow, nullable=False, index=True)
-    actor = Column(String(50), nullable=False)
+    actor = Column(pii.PiiActor, nullable=False)
+    actor_hash = Column(String(64), nullable=False)
     actor_id = Column(Integer)
     accion = Column(String(60), nullable=False)
-    entidad = Column(String(120), nullable=False)
-    detalle = Column(Text, nullable=False, default="")
+    entidad = Column(pii.PiiText, nullable=False)
+    detalle = Column(pii.PiiText, nullable=False, default="")
+
+
+_HASH_PII_ASISTENTE = {
+    AsistenteUsuarioPolitica: (
+        ("username", "username_hash", "username"),
+    ),
+    AsistenteUsoEvento: (
+        ("username", "username_hash", "username"),
+    ),
+    AsistenteAuditoria: (
+        ("actor", "actor_hash", "username"),
+    ),
+}
+
+
+for _modelo, _pares in _HASH_PII_ASISTENTE.items():
+    _sincronizar_hash_pii(_modelo, _pares)
 
 
 class IntegrationSetting(Base):
@@ -725,6 +839,6 @@ class IntegrationSetting(Base):
     whatsapp_modo = Column(String(20), default="sandbox", nullable=False)
     plantilla_invitacion_sid = Column(String(100), default="", nullable=False)
     plantilla_paquete_sid = Column(String(100), default="", nullable=False)
-    actualizado_por = Column(String(50))
+    actualizado_por = Column(pii.PiiText)
     actualizado_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 

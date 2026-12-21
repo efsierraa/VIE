@@ -53,7 +53,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, InvalidRequestError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app import i18n
+from app import i18n, pii
 from app.configuracion_conjunto import (
     configuracion_ubicacion,
     falta_ubicacion,
@@ -472,11 +472,20 @@ def _validar_fila(
         resident_id = None
 
     marca_unica = valores["marca_unica"]
-    if marca_unica:
+    normalizado_marca = _normalizar_texto(marca_unica)
+    if marca_unica and not normalizado_marca:
+        marca_unica = ""
+    digest_marca = (
+        pii.hmac_campo("contingencia", normalizado_marca)
+        if normalizado_marca
+        else None
+    )
+    if marca_unica and digest_marca:
         # Se compara sin mayúsculas, tildes ni espacios repetidos para evitar
-        # duplicados por diferencias de captura; el texto original se conserva
-        # en la vista previa y el registro.
-        clave_contingencia = f"marca:{_normalizar_texto(marca_unica)}"
+        # duplicados por diferencias de captura; la marca es PII de búsqueda y
+        # se guarda como HMAC ciego, no como texto ni hash plano.
+        clave_contingencia = f"marca:{digest_marca}"
+        clave_legado = f"marca:{normalizado_marca}"
     else:
         base = {
             "fecha": fecha_utc.isoformat(),
@@ -491,10 +500,14 @@ def _validar_fila(
             "recibido_por": _normalizar_texto(recibido_por),
             "celular": celular or "",
         }
-        digest = hashlib.sha256(
-            json.dumps(base, sort_keys=True, ensure_ascii=False).encode("utf-8")
-        ).hexdigest()
+        serializado = json.dumps(base, sort_keys=True, ensure_ascii=False)
+        digest = pii.hmac_campo("contingencia", serializado)
         clave_contingencia = f"auto:{digest}"
+        # Compatibilidad con filas importadas antes de #263: su marca era el
+        # SHA-256 sin clave del mismo contenido normalizado.
+        clave_legado = (
+            "auto:" + hashlib.sha256(serializado.encode("utf-8")).hexdigest()
+        )
 
     fecha_local = (
         fecha_utc.replace(tzinfo=timezone.utc).astimezone(zona).strftime("%Y-%m-%d %H:%M")
@@ -517,6 +530,7 @@ def _validar_fila(
             "created_at": fecha_utc,
             "recibido_por": recibido_por,
             "clave_contingencia": clave_contingencia,
+            "clave_legado": clave_legado,
         },
         "preview": {
             "fecha_hora": fecha_local,
@@ -583,11 +597,16 @@ def _marcar_duplicados(
         datos = fila["datos"]
         guia = datos["numero_guia"]
         clave = datos["clave_contingencia"]
+        clave_legado = datos.get("clave_legado")
         guia_repetida = bool(guia and guia in vistos_guias)
-        clave_repetida = clave in vistos_claves
-        # Ambas claves se reservan siempre, aunque el motivo reportado sea uno
-        # solo, para que las filas siguientes sean idempotentes por las dos vías.
+        clave_repetida = clave in vistos_claves or (
+            bool(clave_legado) and clave_legado in vistos_claves
+        )
+        # Se reservan la clave nueva y la legada para que las filas siguientes
+        # detecten duplicados por cualquiera de las dos vías.
         vistos_claves.add(clave)
+        if clave_legado:
+            vistos_claves.add(clave_legado)
         if guia:
             vistos_guias.add(guia)
         if guia_repetida:
@@ -655,11 +674,14 @@ def _estado_duplicado_existente(
     db: Session, cid: int, datos: dict, tipo: str | None = None
 ) -> tuple[str, str] | None:
     if tipo in (None, "clave"):
+        claves_buscar = [datos["clave_contingencia"]]
+        if datos.get("clave_legado"):
+            claves_buscar.append(datos["clave_legado"])
         existe = (
             db.query(Package.id)
             .filter(
                 Package.conjunto_id == cid,
-                Package.clave_contingencia == datos["clave_contingencia"],
+                Package.clave_contingencia.in_(claves_buscar),
             )
             .first()
         )
@@ -884,11 +906,14 @@ def _procesar(
         fila["linea"] = linea
         filas.append(fila)
 
-    claves = {
-        fila["datos"]["clave_contingencia"]
-        for fila in filas
-        if fila["estado"] == "crear"
-    }
+    claves: set[str] = set()
+    for fila in filas:
+        if fila["estado"] != "crear":
+            continue
+        datos = fila["datos"]
+        claves.add(datos["clave_contingencia"])
+        if datos.get("clave_legado"):
+            claves.add(datos["clave_legado"])
     guias = {
         fila["datos"]["numero_guia"]
         for fila in filas

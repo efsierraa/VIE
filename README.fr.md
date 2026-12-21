@@ -618,6 +618,8 @@ Ouvrez `http://127.0.0.1:8000`.
 | `VIE_ENV` | `production` marque l’environnement comme production même sans `RENDER` | vide |
 | `VIE_SECRET` | Secret de signature des QR et des sessions | `dev-secret-change-me` (à changer!) |
 | `VIE_CREDENTIALS_KEY` | Clé de chiffrement des identifiants SMTP/Twilio et de la clé API de l’assistant enregistrés dans le panneau | vide |
+| `VIE_PII_KEY` | Clé dédiée pour chiffrer la PII au repos ([politique](docs/pii-fr.md)) ; si elle manque, elle est dérivée de `VIE_SECRET` avec avertissement | vide |
+| `VIE_PII_KEY_PREVIA` | Clé précédente uniquement pendant une rotation de `VIE_PII_KEY` ; à retirer une fois terminée | vide |
 | `VIE_COOKIE_SECURE` | `1` pour des cookies HTTPS seulement (production) | `0` |
 | `VIE_RETENTION_MONTHS` | Mois avant purge des visites et colis terminaux | `12` |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP pour l’admin et le superadmin; `0` seulement pour les tests | `1` |
@@ -756,7 +758,10 @@ tourne sur **Neon** (Postgres gratuit permanent).
    confirmer une URL ou utiliser un domaine personnalisé, enregistrez-la dans
    `/plataforma → Intégrations de messagerie`; l’URL enregistrée a priorité sur celle de
    Render. `render.yaml` génère aussi `VIE_CREDENTIALS_KEY` pour chiffrer les identifiants
-   que vous enregistrez depuis le panneau.
+   que vous enregistrez depuis le panneau et demande `VIE_PII_KEY` (comme
+   `VIE_DATABASE_URL`) : générez une clé aléatoire, collez-la dans Render et conservez-la
+   hors de Render ; si votre service existant n’a pas `VIE_PII_KEY`, définissez-la dans
+   Render ou l’application la dérivera de `VIE_SECRET` avec un avertissement.
 
 Vous pouvez aussi utiliser le bouton :
 [![Déployer sur Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)
@@ -922,7 +927,8 @@ l’administration est dans
   résolue avec une politique de proxy sur Render (`CF-Connecting-IP` et uvicorn sans
   en-têtes proxy); voir [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
 - En-têtes de sécurité (CSP, HSTS…), photos validées sans EXIF.
-- Invitations à usage unique avec jeton haché et expiration de 72 heures.
+- Invitations à usage unique avec jeton HMAC et expiration de 72 heures ; les liens actifs antérieurs restent vérifiés jusqu’à régénération.
+- PII chiffrée au repos et HMAC keyé pour les recherches exactes, avec migration idempotente, rotation de clé et rédaction dans les journaux ([politique](docs/pii-fr.md)).
 - Journaux JSON, `/health`, rétention de 12 mois pour visites et colis, 30 jours pour les
   photos de colis et 12 mois pour les photos chiffrées des pièces d’identité, CI avec
   pytest + pip-audit et sauvegardes vérifiées.

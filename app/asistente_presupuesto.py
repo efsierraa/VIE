@@ -37,6 +37,7 @@ from sqlalchemy import case, func, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app import pii
 from app.database import SessionLocal
 from app.models import (
     AsistenteAuditoria,
@@ -47,7 +48,7 @@ from app.models import (
     Conjunto,
     User,
 )
-from app.utils import patron_like, utcnow
+from app.utils import utcnow
 
 log = logging.getLogger("vie")
 
@@ -668,7 +669,7 @@ def construir_contexto(
     costo_mes = cuantizar_usd(fila[1] or 0)
     fecha_hoy = momento.strftime("%Y-%m-%d")
     demanda = (
-        db.query(func.count(func.distinct(AsistenteUsoEvento.username)))
+        db.query(func.count(func.distinct(AsistenteUsoEvento.username_hash)))
         .filter(AsistenteUsoEvento.fecha_utc == fecha_hoy)
         .scalar()
         or 0
@@ -1288,11 +1289,19 @@ def _mapa_conjuntos(db: Session) -> dict[int, str]:
     return {fila.id: fila.name for fila in db.query(Conjunto).all()}
 
 
-def _agregados_por_username(
+def _agregados_uso(
     db: Session, inicio: date, fin: date, *, solo: set[str] | None = None
-) -> dict[str, tuple]:
+) -> list[tuple]:
+    """Agrega por username_hash y toma el username del evento más reciente.
+
+    No se usa MAX(username): sobre texto cifrado el orden lexicográfico no
+    representa al usuario y puede devolver un token distinto tras una
+    rotación. El id máximo del grupo identifica un evento concreto y su
+    username se descifra por el ORM.
+    """
     consulta = db.query(
-        AsistenteUsoEvento.username,
+        AsistenteUsoEvento.username_hash,
+        func.max(AsistenteUsoEvento.id),
         func.count(AsistenteUsoEvento.id),
         func.coalesce(func.sum(AsistenteUsoEvento.tokens_total), 0),
         func.coalesce(func.sum(AsistenteUsoEvento.costo_usd), 0),
@@ -1308,11 +1317,44 @@ def _agregados_por_username(
     )
     if solo is not None:
         if not solo:
-            return {}
+            return []
         consulta = consulta.filter(AsistenteUsoEvento.username.in_(solo))
+    filas = consulta.group_by(AsistenteUsoEvento.username_hash).all()
+    ids = [fila[1] for fila in filas]
+    if not ids:
+        return []
+    eventos = {}
+    # Se consulta por lotes para no superar el límite de parámetros ligados.
+    for inicio_lote in range(0, len(ids), 500):
+        lote = ids[inicio_lote : inicio_lote + 500]
+        for fila in (
+            db.query(AsistenteUsoEvento.id, AsistenteUsoEvento.username)
+            .filter(AsistenteUsoEvento.id.in_(lote))
+            .all()
+        ):
+            eventos[fila[0]] = fila[1]
+    resultado = []
+    for fila in filas:
+        username = eventos.get(fila[1])
+        if not username:
+            log.warning(
+                "asistente_uso_sin_username username_hash=%s", fila[0]
+            )
+        resultado.append(
+            (username or "", fila[2], fila[3], fila[4], fila[5], fila[6])
+        )
+    return resultado
+
+
+def _agregados_por_username(
+    db: Session, inicio: date, fin: date, *, solo: set[str] | None = None
+) -> dict[str, tuple]:
     return {
-        fila[0]: (fila[1], fila[2], fila[3], fila[4], fila[5])
-        for fila in consulta.group_by(AsistenteUsoEvento.username).all()
+        username: (solicitudes, tokens, costo, demoradas, rechazadas)
+        for username, solicitudes, tokens, costo, demoradas, rechazadas in _agregados_uso(
+            db, inicio, fin, solo=solo
+        )
+        if username
     }
 
 
@@ -1321,7 +1363,7 @@ def _ultimos_eventos(
 ) -> dict[str, AsistenteUsoEvento]:
     subconsulta = (
         db.query(
-            AsistenteUsoEvento.username.label("username"),
+            AsistenteUsoEvento.username_hash.label("username_hash"),
             func.max(AsistenteUsoEvento.id).label("ultimo_id"),
         )
         .filter(
@@ -1333,7 +1375,7 @@ def _ultimos_eventos(
         if not solo:
             return {}
         subconsulta = subconsulta.filter(AsistenteUsoEvento.username.in_(solo))
-    subconsulta = subconsulta.group_by(AsistenteUsoEvento.username).subquery()
+    subconsulta = subconsulta.group_by(AsistenteUsoEvento.username_hash).subquery()
     filas = (
         db.query(AsistenteUsoEvento)
         .join(subconsulta, AsistenteUsoEvento.id == subconsulta.c.ultimo_id)
@@ -1392,60 +1434,9 @@ def _entradas_usuarios(
     return entradas
 
 
-_REEMPLAZOS_SQL_ACENTOS = (
-    ("á", "a"),
-    ("à", "a"),
-    ("â", "a"),
-    ("ã", "a"),
-    ("ä", "a"),
-    ("é", "e"),
-    ("è", "e"),
-    ("ê", "e"),
-    ("ë", "e"),
-    ("í", "i"),
-    ("ì", "i"),
-    ("î", "i"),
-    ("ï", "i"),
-    ("ó", "o"),
-    ("ò", "o"),
-    ("ô", "o"),
-    ("õ", "o"),
-    ("ö", "o"),
-    ("ú", "u"),
-    ("ù", "u"),
-    ("û", "u"),
-    ("ü", "u"),
-    ("ç", "c"),
-    ("ñ", "n"),
-    ("Á", "a"),
-    ("À", "a"),
-    ("Â", "a"),
-    ("Ã", "a"),
-    ("Ä", "a"),
-    ("É", "e"),
-    ("È", "e"),
-    ("Ê", "e"),
-    ("Ë", "e"),
-    ("Í", "i"),
-    ("Ì", "i"),
-    ("Î", "i"),
-    ("Ï", "i"),
-    ("Ó", "o"),
-    ("Ò", "o"),
-    ("Ô", "o"),
-    ("Õ", "o"),
-    ("Ö", "o"),
-    ("Ú", "u"),
-    ("Ù", "u"),
-    ("Û", "u"),
-    ("Ü", "u"),
-    ("Ç", "c"),
-    ("Ñ", "n"),
-)
-
 _CTE_USUARIOS = """
 WITH agg AS (
-    SELECT username,
+    SELECT username_hash,
            COUNT(*) AS solicitudes,
            COALESCE(SUM(tokens_total), 0) AS tokens_total,
            COALESCE(SUM(costo_usd), 0) AS costo_total,
@@ -1454,47 +1445,55 @@ WITH agg AS (
            MAX(id) AS ultimo_id
     FROM asistente_uso_evento
     WHERE fecha_utc >= :inicio AND fecha_utc <= :fin
-    GROUP BY username
+    GROUP BY username_hash
 ),
 ultimos AS (
-    SELECT e.username, e.rol, e.conjunto
+    SELECT a.username_hash, e.username, e.rol, e.conjunto
     FROM asistente_uso_evento e
     JOIN agg a ON a.ultimo_id = e.id
 ),
 user_first AS (
-    SELECT u.id, u.username, u.nombres, u.apellidos, u.role, u.conjunto_id
+    SELECT u.id, u.username_hash, u.username, u.nombres, u.apellidos, u.role, u.conjunto_id
     FROM users u
     WHERE u.id = (
-        SELECT MIN(u2.id) FROM users u2 WHERE u2.username = u.username
+        SELECT MIN(u2.id) FROM users u2 WHERE u2.username_hash = u.username_hash
     )
 ),
 base AS (
-    SELECT f.username,
-           TRIM(COALESCE(f.nombres, '') || ' ' || COALESCE(f.apellidos, '')) AS nombre,
+    SELECT f.username_hash,
+           f.username,
+           COALESCE(f.nombres, '') AS nombres,
+           COALESCE(f.apellidos, '') AS apellidos,
            f.role AS rol_usuario,
            c.name AS conjunto_usuario
     FROM user_first f
     LEFT JOIN conjuntos c ON c.id = f.conjunto_id
     WHERE f.role <> 'superadmin'
     UNION ALL
-    SELECT f.username,
-           TRIM(COALESCE(f.nombres, '') || ' ' || COALESCE(f.apellidos, '')) AS nombre,
+    SELECT f.username_hash,
+           f.username,
+           COALESCE(f.nombres, '') AS nombres,
+           COALESCE(f.apellidos, '') AS apellidos,
            f.role AS rol_usuario,
            c.name AS conjunto_usuario
     FROM user_first f
     LEFT JOIN conjuntos c ON c.id = f.conjunto_id
-    JOIN agg a ON a.username = f.username
+    JOIN agg a ON a.username_hash = f.username_hash
     WHERE f.role = 'superadmin'
     UNION ALL
-    SELECT a.username, '' AS nombre, '' AS rol_usuario, '' AS conjunto_usuario
+    SELECT a.username_hash, ul.username, '' AS nombres, '' AS apellidos,
+           '' AS rol_usuario, '' AS conjunto_usuario
     FROM agg a
+    JOIN ultimos ul ON ul.username_hash = a.username_hash
     WHERE NOT EXISTS (
-        SELECT 1 FROM user_first f WHERE f.username = a.username
+        SELECT 1 FROM user_first f WHERE f.username_hash = a.username_hash
     )
 ),
 detalle AS (
-    SELECT b.username,
-           b.nombre,
+    SELECT b.username_hash,
+           b.username,
+           b.nombres,
+           b.apellidos,
            COALESCE(ul.rol, b.rol_usuario, '') AS rol,
            COALESCE(ul.conjunto, b.conjunto_usuario, '') AS conjunto,
            COALESCE(a.solicitudes, 0) AS solicitudes,
@@ -1503,18 +1502,10 @@ detalle AS (
            COALESCE(a.demoradas, 0) AS demoradas,
            COALESCE(a.rechazadas, 0) AS rechazadas
     FROM base b
-    LEFT JOIN agg a ON a.username = b.username
-    LEFT JOIN ultimos ul ON ul.username = b.username
+    LEFT JOIN agg a ON a.username_hash = b.username_hash
+    LEFT JOIN ultimos ul ON ul.username_hash = b.username_hash
 )
 """
-
-
-def _sql_texto_normalizado(expresion: str) -> str:
-    """Expresión SQL portable (SQLite/PostgreSQL) sin mayúsculas ni tildes."""
-    resultado = f"LOWER({expresion})"
-    for origen, destino in _REEMPLAZOS_SQL_ACENTOS:
-        resultado = f"REPLACE({resultado}, '{origen}', '{destino}')"
-    return resultado
 
 
 def listar_usuarios(
@@ -1527,7 +1518,12 @@ def listar_usuarios(
     por_pagina: Any = None,
     ahora: datetime | None = None,
 ) -> dict:
-    """Lista usuarios con filtro y paginación en SQL (sin cargar todo en memoria)."""
+    """Lista usuarios del asistente con filtro y paginación.
+
+    La agregación se hace por `username_hash`; como los nombres y usuarios se
+    guardan cifrados, el texto se descifra y se filtra/ordena en memoria sobre
+    la página completa del periodo (el panel es de plataforma y acotado).
+    """
     momento = ahora or utcnow()
     inicio, fin = resolver_periodo(desde, hasta, hoy=momento.date())
     numero_pagina, tamano_pagina = normalizar_paginacion(
@@ -1535,43 +1531,51 @@ def listar_usuarios(
     )
     termino = _normalizar_texto_busqueda(buscar)
     parametros = {"inicio": inicio.isoformat(), "fin": fin.isoformat()}
-    filtro_sql = ""
-    if termino:
-        campos = (
-            "d.username || ' ' || d.nombre || ' ' || d.rol || ' ' || d.conjunto"
-        )
-        filtro_sql = (
-            f"WHERE {_sql_texto_normalizado(campos)} LIKE :patron ESCAPE '!'"
-        )
-        parametros["patron"] = patron_like(termino)
-    total = int(
-        db.execute(
-            text(
-                _CTE_USUARIOS + f"SELECT COUNT(*) FROM detalle d {filtro_sql}"
-            ),
-            parametros,
-        ).scalar()
-        or 0
+    ejecucion = db.execute(
+        text(
+            _CTE_USUARIOS
+            + "SELECT d.username, d.nombres, d.apellidos, d.rol, d.conjunto, "
+            "d.solicitudes, d.tokens_total, d.costo_total, d.demoradas, "
+            "d.rechazadas FROM detalle d"
+        ),
+        parametros,
     )
-    inicio_pagina = (numero_pagina - 1) * tamano_pagina
-    filas: list[dict] = []
-    if inicio_pagina < total:
-        ejecucion = db.execute(
-            text(
-                _CTE_USUARIOS
-                + "SELECT d.username, d.nombre, d.rol, d.conjunto, d.solicitudes, "
-                "d.tokens_total, d.costo_total, d.demoradas, d.rechazadas "
-                f"FROM detalle d {filtro_sql} "
-                "ORDER BY d.solicitudes DESC, d.tokens_total DESC, d.username ASC "
-                "LIMIT :limite OFFSET :desplazamiento"
-            ),
+    filas = []
+    for fila in ejecucion.all():
+        datos = dict(fila._mapping)
+        username = pii.descifrar_texto(datos.get("username")) or ""
+        nombres = pii.descifrar_texto(datos.get("nombres")) or ""
+        apellidos = pii.descifrar_texto(datos.get("apellidos")) or ""
+        nombre = f"{nombres} {apellidos}".strip()
+        rol = datos.get("rol") or ""
+        conjunto = datos.get("conjunto") or ""
+        if termino and termino not in _normalizar_texto_busqueda(
+            f"{username} {nombre} {rol} {conjunto}"
+        ):
+            continue
+        filas.append(
             {
-                **parametros,
-                "limite": tamano_pagina,
-                "desplazamiento": inicio_pagina,
-            },
+                "username": username,
+                "nombre": nombre,
+                "rol": rol,
+                "conjunto": conjunto,
+                "solicitudes": int(datos.get("solicitudes") or 0),
+                "tokens_total": int(datos.get("tokens_total") or 0),
+                "costo_total": datos.get("costo_total") or 0,
+                "demoradas": int(datos.get("demoradas") or 0),
+                "rechazadas": int(datos.get("rechazadas") or 0),
+            }
         )
-        filas = [dict(fila._mapping) for fila in ejecucion.all()]
+    filas.sort(
+        key=lambda fila: (
+            -fila["solicitudes"],
+            -fila["tokens_total"],
+            fila["username"],
+        )
+    )
+    total = len(filas)
+    inicio_pagina = (numero_pagina - 1) * tamano_pagina
+    filas = filas[inicio_pagina : inicio_pagina + tamano_pagina]
     if not filas:
         return {
             "ok": True,
@@ -1767,25 +1771,15 @@ def _resumen_top_usuarios(
     config: AsistenteConfig | None,
     contexto: ContextoPresupuesto,
 ) -> list[dict]:
-    filas = (
-        db.query(
-            AsistenteUsoEvento.username,
-            func.count(AsistenteUsoEvento.id),
-            func.coalesce(func.sum(AsistenteUsoEvento.tokens_total), 0),
-            func.coalesce(func.sum(AsistenteUsoEvento.costo_usd), 0),
-            func.coalesce(
-                func.sum(case((AsistenteUsoEvento.estado == "demorada", 1), else_=0)),
-                0,
-            ),
+    filas = [
+        (username, solicitudes, tokens, costo, demoradas)
+        for username, solicitudes, tokens, costo, demoradas, _rechazadas in _agregados_uso(
+            db, inicio, fin
         )
-        .filter(
-            AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
-            AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
-        )
-        .group_by(AsistenteUsoEvento.username)
-        .all()
+    ]
+    filas.sort(
+        key=lambda fila: (-int(fila[2] or 0), -int(fila[1] or 0), fila[0] or "")
     )
-    filas.sort(key=lambda fila: (-int(fila[2] or 0), -int(fila[1] or 0), fila[0]))
     seleccion = filas[:TOP_USUARIOS_LIMITE]
     if not seleccion:
         return []
@@ -1880,7 +1874,7 @@ def actualizar_politica_usuario(
     momento = ahora or utcnow()
     username = (username_entrada or "").strip().lower()
     usuario = (
-        db.query(User).filter(func.lower(User.username) == username).order_by(User.id).first()
+        db.query(User).filter(User.username == username).order_by(User.id).first()
         if username
         else None
     )
@@ -1970,7 +1964,8 @@ def actualizar_politica_usuario(
 
 
 def hash_token_exportacion(token: str) -> str:
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+    """HMAC con clave del servidor; los tokens anteriores usan SHA-256 legado."""
+    return pii.hmac_token(token)
 
 
 def estado_token_exportacion(db: Session) -> dict:
@@ -2071,8 +2066,24 @@ def validar_token_exportacion(db: Session, token: str) -> bool:
     if config is None or not config.export_token_hash:
         return False
     esperado = str(config.export_token_hash).lower()
-    calculado = hash_token_exportacion(token)
-    return hmac.compare_digest(esperado, calculado)
+    hmac_actual = hash_token_exportacion(token).lower()
+    if hmac.compare_digest(esperado, hmac_actual):
+        return True
+    legado = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    if not hmac.compare_digest(esperado, legado):
+        return False
+    # Un token legado válido se migra en cuanto se usa para cerrar la ventana
+    # de aceptación del SHA-256 sin clave.
+    try:
+        config.export_token_hash = hmac_actual
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        log.warning(
+            "asistente_export_token_migracion_no_guardada tipo=%s",
+            type(exc).__name__,
+        )
+    return True
 
 
 def marcar_uso_token_exportacion(
