@@ -2868,11 +2868,12 @@ def buscar_residentes(
         destino = parse_destino(cfg, q)
         if destino:
             torre, apto = destino
-            buscado = pii.normalizar_busqueda(apto)
+            buscado = pii.normalizar_para_hmac("apartment", apto)
             users = [
                 u
-                for u, _username, _nombres, _apellidos, apartment in preparados
-                if (u.tower or "").strip().upper() == torre and apartment == buscado
+                for u in candidatos
+                if (u.tower or "").strip().upper() == torre
+                and pii.normalizar_para_hmac("apartment", u.apartment) == buscado
             ]
             users.sort(
                 key=lambda u: (

@@ -255,16 +255,20 @@ def normalizar_para_hmac(campo: str, valor) -> str | None:
 
 
 def hmac_campo(campo: str, valor) -> str | None:
+    if valor is None:
+        return None
     normalizado = normalizar_para_hmac(campo, valor)
-    if normalizado is None or normalizado == "":
+    if normalizado is None:
         return None
     mensaje = f"{campo}\x00{normalizado}".encode("utf-8")
     return hmac.new(_clave_hmac_actual(), mensaje, hashlib.sha256).hexdigest()
 
 
 def _digests_hmac(campo: str, valor) -> list[str]:
+    if valor is None:
+        return []
     normalizado = normalizar_para_hmac(campo, valor)
-    if normalizado is None or normalizado == "":
+    if normalizado is None:
         return []
     mensaje = f"{campo}\x00{normalizado}".encode("utf-8")
     digests = []
@@ -312,7 +316,7 @@ def redactar_pii(texto: str | None) -> str:
     # El valor sin comillas puede contener espacios (nombres); se acota para
     # no recorrer líneas largas y se corta en la siguiente etiqueta clave=.
     salida = re.sub(
-        rf"(?i)\b({claves})=(\"[^\"]*\"|'[^']*'|[^\n]{{0,500}}?)(?=\s+[a-zA-Z_][a-zA-Z0-9_]*=|$)",
+        rf"(?mi)\b({claves})=(\"[^\"]*\"|'[^']*'|[^\n]{{0,500}}?)(?=\s+[a-zA-Z_][a-zA-Z0-9_]*=|$)",
         _seudonimo,
         salida,
     )

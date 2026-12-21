@@ -1349,6 +1349,10 @@ def _migrar_pii() -> None:
                             )
                             if resultado.rowcount:
                                 resumen["fotos"] += 1
+                            else:
+                                _vie_log.warning(
+                                    "pii_foto_migracion_sin_cambio id=%s", fila[0]
+                                )
                     ultimo_id = fotos[-1][0]
 
         for hash_col, _origen, _campo in hashes:
@@ -1872,7 +1876,7 @@ def _ensure_schema():
                 ) from error
     with engine.begin() as conn:
         _vie_log.info(
-            "pool_dedup dialeto=%s gemelos_cerrados=%s indice_nino=%s",
+            "pool_dedup dialecto=%s gemelos_cerrados=%s indice_nino=%s",
             engine.dialect.name,
             limpiados,
             _indice_pool_es_hash(conn),

@@ -124,7 +124,8 @@ def test_cifrado_hmac_ida_vuelta_y_formato(monkeypatch):
     assert pii.hmac_campo("username", "ana") != pii.hmac_campo("username", "otro")
     assert pii.hmac_campo("username", "ana") != hashlib.sha256(b"ana").hexdigest()
     assert pii.hmac_campo("username", None) is None
-    assert pii.hmac_campo("username", "   ") is None
+    assert pii.hmac_campo("username", "   ") == pii.hmac_campo("username", "")
+    assert pii.hmac_campo("celular", "---") == pii.hmac_campo("celular", "")
 
     redactado = pii.redactar_pii(
         "usuario=ana correo=ana@example.com celular=3001234567 cambios: nombre: 'Ana'"

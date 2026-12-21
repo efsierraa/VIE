@@ -1563,7 +1563,8 @@ def piscina_page(
 
                 def _destino(f):
                     return (f.tower or "").strip().upper() == torre and (
-                        pii.normalizar_busqueda(f.apartment) == buscado
+                        pii.normalizar_para_hmac("apartment", f.apartment)
+                        == pii.normalizar_para_hmac("apartment", apto)
                     )
 
                 condiciones.append(_destino)
