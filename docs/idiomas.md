@@ -23,8 +23,8 @@ flowchart LR
   expone `t` a las plantillas.
 - El selector de idioma vive en la cabecera de `app/templates/base.html` como un grupo
   segmentado de cuatro botones (`ES`, `EN`, `PT` y `FR`) con banderas locales de
-  `app/static/` (`bandera-co.svg`, bandera de Colombia como referencia visual del español
-  neutral LATAM, no la de España; `bandera-us.svg` para inglés de Estados Unidos;
+  `app/static/` (`bandera-es.svg`, bandera híbrida en diagonal de Colombia y México para el
+  español neutral LATAM, no la de España; `bandera-us.svg` para inglés de Estados Unidos;
   `bandera-br.svg` para portugués de Brasil; y `bandera-ca.svg` para francés de Canadá) y el
   nombre accesible localizado con el nombre completo del idioma (por ejemplo «Español
   (Latinoamérica)», «Inglés (Estados Unidos)», «English (United States)», «Português
@@ -34,6 +34,8 @@ flowchart LR
   `aria-current="true"` y es el único con ese estado; los botones no usan `aria-pressed`
   porque envían el formulario y recargan la página, ni un `radiogroup` porque exige
   flechas. El botón activo sigue habilitado para conservar el foco y el anuncio del estado.
+  El español usa `bandera-es.svg`; `bandera-co.svg` se conserva para Colombia como país en
+  el pie de página y en `/acerca`, y las banderas de los demás idiomas no cambian.
 - `/idioma` guarda la cookie `vie_idioma` durante un año (`path=/`, `SameSite=Lax`,
   `Secure` cuando `VIE_COOKIE_SECURE=1`) y redirige a la ruta de retorno. Solo acepta
   valores de `IDIOMAS`; cualquier otro valor cae al idioma por defecto.
@@ -99,9 +101,10 @@ Los macros importados que llaman `t()` necesitan `with context` en el
    miles en `SEPARADORES_MILES`; la sigla visible del botón se forma con el código en
    mayúsculas, así que el código debe ser de dos letras. Si la variante es neutral o
    compartida por varios países, documenta la referencia visual elegida (para `es` es la
-   bandera de Colombia, nunca la de España). Si la variante corresponde a un país, usa su
-   bandera (para `en` es la de Estados Unidos y para `fr` la de Canadá) y declara su locale
-   en `LANG_HTML` (`en-US`, `fr-CA`).
+   bandera híbrida de Colombia y México, `bandera-es.svg`, nunca la de España;
+   `bandera-co.svg` queda para Colombia como país en el pie y en `/acerca`). Si la variante
+   corresponde a un país, usa su bandera (para `en` es la de Estados Unidos y para `fr` la
+   de Canadá) y declara su locale en `LANG_HTML` (`en-US`, `fr-CA`).
 2. Crea `app/i18n/<codigo>.json` con todas las claves de `es.json` y sus marcadores
    correspondientes.
 3. Agrega el locale BCP-47 en `LOCALES` de `app/static/js/i18n_base.js` y revisa
@@ -216,7 +219,10 @@ idioma. El cuerpo de la PR debe decir qué documento quedó fuera y por qué.
 - el español es el idioma por defecto cuando no hay cookie o el valor no es válido;
 - la bandera `/static/bandera-ca.svg` se sirve y `fr` está en `IDIOMAS`, `LANG_HTML` y
   `SEPARADORES_MILES`, y la bandera `/static/bandera-us.svg` se sirve para inglés con
-  `en-US`.
+  `en-US`;
+- la bandera híbrida `/static/bandera-es.svg` se sirve para español sin texto ni recursos
+  externos, y `bandera-co.svg` sigue en el pie de página y en `/acerca` como bandera de
+  Colombia.
 
 `tests/test_wiki.py` comprueba además la paridad de las páginas de usuario de la wiki en
 español, inglés, portugués y francés y sus enlaces de idioma, la presencia de

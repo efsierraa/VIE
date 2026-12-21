@@ -34,7 +34,7 @@ Para instalar, desenvolver, implantar, fazer backup ou auditar segurança, consu
 
 ## Idioma da interface
 
-O cabeçalho inclui um seletor com bandeiras (Colômbia para espanhol, Estados Unidos para inglês, Brasil para português e Canadá para francês) e as siglas **ES**, **EN**, **PT** e **FR**. A interface está disponível em espanhol neutro da América Latina (LATAM), inglês dos Estados Unidos, português do Brasil e francês do Canadá. O espanhol é neutro da América Latina (LATAM), não da Espanha. Ao escolher uma opção, a tela recarrega no idioma escolhido sem mudar de rota e a preferência fica salva neste navegador por um ano; o espanhol é o idioma padrão. O seletor funciona com teclado e leitor de tela, e o idioma ativo fica destacado.
+O cabeçalho inclui um seletor com bandeiras (uma bandeira híbrida da Colômbia e do México para espanhol, Estados Unidos para inglês, Brasil para português e Canadá para francês) e as siglas **ES**, **EN**, **PT** e **FR**. A interface está disponível em espanhol neutro da América Latina (LATAM), inglês dos Estados Unidos, português do Brasil e francês do Canadá. O espanhol é neutro da América Latina (LATAM), não da Espanha. Ao escolher uma opção, a tela recarrega no idioma escolhido sem mudar de rota e a preferência fica salva neste navegador por um ano; o espanhol é o idioma padrão. O seletor funciona com teclado e leitor de tela, e o idioma ativo fica destacado.
 
 ## O que se publica aqui
 
