@@ -35,8 +35,8 @@ Todas las capturas de las seis vistas existen a 390, 610 y 1100 px en `before/` 
 | `/admin/historial`, paquete `TRC248` | `before/historial-paquete-{390,610,1100}.png` | `after/historial-paquete-{390,610,1100}.png` |
 | Cambio real a barras desde la UI | — | `after/cuenta-admin-barras-390.png`, `after/residente-paquete-barras-390.png` |
 
-Los valores crudos de cada captura están en [`resultados.json`](resultados.json)
-(claves `antes`, `despues` y `cambio_a_barras_ui`).
+El resumen versionado de las medidas principales está en [`resultados.json`](resultados.json)
+(claves `antes`, `despues`, `responsivo` y `cambio_a_barras_ui`).
 
 ## Qué cambió en pantalla
 
@@ -90,7 +90,7 @@ administradores, el `400` para un formato inválido y la persistencia del cambio
 
 ## Verificación
 
-- `python -m pytest -q`: `727 passed`, `3 warnings` (SQLite local).
+- `python -m pytest -q`: `728 passed`, `3 warnings` (SQLite local).
 - `node --check`: verde en `app/static/app.js`, `app/static/sw.js` y los 20 archivos de
   `app/static/js`.
 - Capturas y métricas generadas con el script local no versionado

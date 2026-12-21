@@ -651,6 +651,32 @@ def test_perfil_invalido_no_muta_contactos_y_nonadmin_no_cambia_formato(client):
             db.commit()
 
 
+def test_formato_invalido_no_muta_contactos_en_admin(client):
+    with SessionLocal() as db:
+        admin = db.query(User).filter(User.username == "admin1").first()
+        original = (admin.celular, admin.email)
+    login(client, "admin1")
+    try:
+        r = client.patch(
+            "/api/perfil",
+            json={
+                "formato_codigo": "invalido",
+                "celular": "300 123 4567",
+                "email": "cambio@example.com",
+            },
+        )
+        assert r.status_code == 400
+        with SessionLocal() as db:
+            admin = db.query(User).filter(User.username == "admin1").first()
+            assert (admin.celular, admin.email) == original
+        assert _formato_conjunto() == "barras"
+    finally:
+        with SessionLocal() as db:
+            admin = db.query(User).filter(User.username == "admin1").first()
+            admin.celular, admin.email = original
+            db.commit()
+
+
 def test_migracion_formato_conjunto_conserva_eleccion_de_admin(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'vie-formato.db'}")
     with engine.begin() as conn:

@@ -749,20 +749,27 @@ def visit_pass(
         raise HTTPException(400, "Este pase ya fue usado o cancelado")
     if visit.status == "pendiente" and visit.expires_at <= utcnow():
         raise HTTPException(400, "error.api.qr_expirado")
-    asegurar_codigo_visita(db, visit)
-    token = sign_visit(visit.uuid)
-    lineas = [f"Código: {visit.short_code}"]
-    destino = texto_destino(user, visit.tower, visit.apartment, mostrar_torre=True)
-    if destino:
-        lineas.append(destino)
-    codigo_uri, formato = imagen_codigo_pase(user, token, visit.short_code, lineas)
-    return {
-        "ok": True,
-        "token": token,
-        "formato_codigo": formato,
-        "qr_data_uri": codigo_uri,
-        "visit": visit_dict(visit),
-    }
+    asignado = asegurar_codigo_visita(db, visit)
+    try:
+        token = sign_visit(visit.uuid)
+        lineas = [f"Código: {visit.short_code}"]
+        destino = texto_destino(user, visit.tower, visit.apartment, mostrar_torre=True)
+        if destino:
+            lineas.append(destino)
+        codigo_uri, formato = imagen_codigo_pase(user, token, visit.short_code, lineas)
+        respuesta = {
+            "ok": True,
+            "token": token,
+            "formato_codigo": formato,
+            "qr_data_uri": codigo_uri,
+            "visit": visit_dict(visit),
+        }
+        if asignado:
+            db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return respuesta
 
 
 # --- Guarda ---------------------------------------------------------------
@@ -2106,6 +2113,7 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
     lote = max(1, int(lote))
     total = 0
     for modelo in (Package, Visit):
+        reintentos = 0
         while True:
             filas = (
                 db.query(modelo)
@@ -2121,6 +2129,12 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
                     fila.short_code = _codigo_unico(db, modelo)
                     db.flush()
                 db.commit()
+            except IntegrityError:
+                db.rollback()
+                reintentos += 1
+                if reintentos > 3:
+                    raise
+                continue
             except Exception:
                 db.rollback()
                 raise
@@ -2134,36 +2148,38 @@ def asegurar_codigo_paquete(db: Session, pkg: Package) -> bool:
     """Completa el código corto de un paquete legado antes de emitir su pase.
 
     En formato `barras` el generador no puede caer a QR; si el registro es
-    anterior al backfill de arranque, aquí recibe su código y se confirma de
-    inmediato antes de generar la imagen. Devuelve si asignó un código.
+    anterior al backfill de arranque, aquí recibe su código con `flush()` y el
+    llamador confirma una vez al terminar de generar la respuesta. Devuelve si
+    asignó un código.
     """
     if pkg.short_code:
         return False
     pkg.short_code = _codigo_unico(db, Package)
-    db.commit()
-    db.refresh(pkg)
+    db.flush()
     log.info("codigo_paquete_asignado uuid=%s", pkg.uuid)
     return True
 
 
-def asegurar_codigos_paquetes(db: Session, pkgs: list[Package]) -> None:
-    """Completa códigos de paquetes legados en portería, confirmando cada uno.
+def asegurar_codigos_paquetes(db: Session, pkgs: list[Package]) -> bool:
+    """Completa códigos de paquetes legados en portería con `flush()`.
 
-    Si no falta ningún código, el recorrido es solo en memoria y no consulta ni
+    Devuelve si asignó alguno para que el llamador confirme una sola vez. Si no
+    falta ningún código, el recorrido es solo en memoria y no consulta ni
     escribe en la base.
     """
+    asignados = False
     for p in pkgs:
         if p.status == "en_porteria" and not p.short_code:
-            asegurar_codigo_paquete(db, p)
+            asignados = asegurar_codigo_paquete(db, p) or asignados
+    return asignados
 
 
 def asegurar_codigo_visita(db: Session, visit: Visit) -> bool:
-    """Completa el código corto de una visita legada y lo confirma de inmediato."""
+    """Completa el código corto de una visita legada con `flush()`."""
     if visit.short_code:
         return False
     visit.short_code = _codigo_unico(db, Visit)
-    db.commit()
-    db.refresh(visit)
+    db.flush()
     log.info("codigo_visita_asignado uuid=%s", visit.uuid)
     return True
 
@@ -3538,28 +3554,35 @@ def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = D
         .limit(20)
         .all()
     )
-    asegurar_codigos_paquetes(db, pkgs)
+    asignados = asegurar_codigos_paquetes(db, pkgs)
     out = []
-    for p in pkgs:
-        d = package_dict(p, para_residente=True)
-        if p.status == "en_porteria":
-            if p.photo:
-                d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
-            lineas = [f"Código: {p.short_code}"] if p.short_code else []
-            destino = texto_destino(user, user.tower, user.apartment)
-            if destino:
-                lineas.append(destino)
-            try:
-                codigo_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
-            except HTTPException as exc:
-                if exc.status_code != 409:
-                    raise
-                log.warning("paquete_sin_codigo_en_lista uuid=%s", p.uuid)
-                codigo_uri, formato = None, None
-            d["qr_data_uri"] = codigo_uri
-            d["formato_codigo"] = formato
-        out.append(d)
-    pendientes = sum(1 for p in pkgs if p.status == "en_porteria")
+    pendientes = 0
+    try:
+        for p in pkgs:
+            d = package_dict(p, para_residente=True)
+            if p.status == "en_porteria":
+                pendientes += 1
+                if p.photo:
+                    d["photo_data_uri"] = f"data:{p.photo_mime};base64," + base64.b64encode(p.photo).decode()
+                lineas = [f"Código: {p.short_code}"] if p.short_code else []
+                destino = texto_destino(user, user.tower, user.apartment)
+                if destino:
+                    lineas.append(destino)
+                try:
+                    codigo_uri, formato = imagen_codigo_pase(user, sign_package(p.uuid), p.short_code, lineas)
+                except HTTPException as exc:
+                    if exc.status_code != 409:
+                        raise
+                    log.warning("paquete_sin_codigo_en_lista uuid=%s", p.uuid)
+                    codigo_uri, formato = None, None
+                d["qr_data_uri"] = codigo_uri
+                d["formato_codigo"] = formato
+            out.append(d)
+        if asignados:
+            db.commit()
+    except Exception:
+        db.rollback()
+        raise
     return {"ok": True, "pendientes": pendientes, "packages": out}
 
 
@@ -3583,22 +3606,29 @@ def paquete_pass(
         raise HTTPException(403, "error.api.qr_solo_residente_admin")
     if pkg.status != "en_porteria":
         raise HTTPException(400, "Este paquete ya fue entregado o cancelado")
-    asegurar_codigo_paquete(db, pkg)
-    token = sign_package(pkg.uuid)
-    lineas = []
-    if pkg.short_code:
-        lineas.append(f"Código: {pkg.short_code}")
-    destino = texto_destino(user, pkg.tower, pkg.apartment, mostrar_torre=True)
-    if destino:
-        lineas.append(destino)
-    codigo_uri, formato = imagen_codigo_pase(user, token, pkg.short_code, lineas)
-    return {
-        "ok": True,
-        "token": token,
-        "formato_codigo": formato,
-        "qr_data_uri": codigo_uri,
-        "package": package_dict(pkg, include_photo=True, para_residente=user.role == "residente"),
-    }
+    asignado = asegurar_codigo_paquete(db, pkg)
+    try:
+        token = sign_package(pkg.uuid)
+        lineas = []
+        if pkg.short_code:
+            lineas.append(f"Código: {pkg.short_code}")
+        destino = texto_destino(user, pkg.tower, pkg.apartment, mostrar_torre=True)
+        if destino:
+            lineas.append(destino)
+        codigo_uri, formato = imagen_codigo_pase(user, token, pkg.short_code, lineas)
+        respuesta = {
+            "ok": True,
+            "token": token,
+            "formato_codigo": formato,
+            "qr_data_uri": codigo_uri,
+            "package": package_dict(pkg, include_photo=True, para_residente=user.role == "residente"),
+        }
+        if asignado:
+            db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return respuesta
 
 
 @router.post("/packages/{package_uuid}/confirmar")

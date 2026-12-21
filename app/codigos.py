@@ -16,6 +16,8 @@ from functools import lru_cache
 import qrcode
 from PIL import Image, ImageDraw, ImageFont
 
+from app.models import Conjunto, User
+
 FORMATOS_CODIGO = ("qr", "barras")
 FORMATO_DEFECTO = "barras"
 _MARGEN_TIMESTAMP_MS = 300_000
@@ -39,15 +41,13 @@ def formato_codigo_valido(valor) -> bool:
     return valor in FORMATOS_CODIGO
 
 
-def formato_efectivo(usuario) -> str:
+def formato_efectivo(usuario: User | Conjunto) -> str:
     """Formato con el que se generan los códigos del conjunto de `usuario`.
 
     Acepta un `User` (lee `usuario.conjunto`) o directamente un `Conjunto`. Un
     usuario sin conjunto (superadministración o huérfano) usa `FORMATO_DEFECTO`;
     la elección es del conjunto y aplica a todos sus roles.
     """
-    from app.models import Conjunto
-
     conjunto = usuario if isinstance(usuario, Conjunto) else getattr(usuario, "conjunto", None)
     formato = str(getattr(conjunto, "formato_codigo", None) or FORMATO_DEFECTO).strip().lower()
     if not formato_codigo_valido(formato):
