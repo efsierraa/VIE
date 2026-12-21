@@ -53,7 +53,7 @@ delimited)”. A file in `cp1252` or `ISO-8859-1` is rejected as non-UTF-8.
 
 | Column | Required | Rule |
 |---|---|---|
-| `fecha_hora` | Yes | Reception date and time in Bogotá time (UTC-5), format `YYYY-MM-DD HH:MM`. Seconds and ISO 8601 values with an explicit offset (`YYYY-MM-DDTHH:MM:SS-05:00` or `Z`) are accepted; a `T` value without an offset is rejected. Stored as the package creation date in UTC. |
+| `fecha_hora` | Yes | Reception date and time in Bogotá time (UTC-5), format `YYYY-MM-DD HH:MM`. Seconds and ISO 8601 values with an explicit offset (`YYYY-MM-DDTHH:MM:SS-05:00` or `Z`) are accepted; a `T` value without an offset is rejected. It cannot be in the future (a 5-minute margin is allowed). Stored as the package creation date in UTC. |
 | `destinatario` | Yes | `residente` or `tercero`. |
 | `usuario` | Depends | For a resident: their active username in the community. If provided, `torre` and `apartamento` must match the resident's. |
 | `nombres` | Depends | Required for a `tercero` and for a resident identified without `usuario`. First names; up to 80 characters. |

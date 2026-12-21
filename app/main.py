@@ -662,10 +662,14 @@ def _agregar_columnas_contingencia_paquetes() -> None:
                 columna,
                 error,
             )
-    with engine.begin() as conn:
-        conn.exec_driver_sql(
-            "CREATE INDEX IF NOT EXISTS ix_packages_numero_guia ON packages (numero_guia)"
-        )
+    # `create_all` ya crea ix_packages_numero_guia por `index=True` en bases
+    # nuevas; en bases previas se crea una sola vez si falta.
+    indices_packages = {i.get("name") for i in inspect(engine).get_indexes("packages")}
+    if "ix_packages_numero_guia" not in indices_packages:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "CREATE INDEX IF NOT EXISTS ix_packages_numero_guia ON packages (numero_guia)"
+            )
 
     def clave_legible(valor) -> str:
         # La clave puede venir de marca_unica (texto libre del CSV): se redacta

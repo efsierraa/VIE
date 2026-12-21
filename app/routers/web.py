@@ -1505,7 +1505,7 @@ def admin_paquetes_csv_page(
 ):
     """Importación de paquetes recibidos en un CSV durante una caída (#244)."""
     cfg = configuracion_ubicacion(user)
-    idioma = i18n.idioma_de_request(request)
+    idioma = (i18n.idioma_de_request(request) or "es").split("-")[0].lower()
     return templates.TemplateResponse(
         request,
         "admin_paquetes_csv.html",
@@ -1533,7 +1533,9 @@ def descargar_plantilla_paquetes_csv(
         content=("\ufeff" + PLANTILLA_ENCABEZADO + "\n").encode("utf-8"),
         media_type="text/csv; charset=utf-8",
         headers={
-            "Content-Disposition": 'attachment; filename="plantilla_paquetes_contingencia.csv"'
+            "Content-Disposition": 'attachment; filename="plantilla_paquetes_contingencia.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
         },
     )
 

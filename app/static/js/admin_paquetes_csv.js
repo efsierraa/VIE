@@ -46,6 +46,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   };
   let enviando = false;
   let confirmarHabilitado = false;
+  let generacionCsv = 0;
 
   function texto(clave, parametros) {
     return window.tSeguro(clave, parametros);
@@ -86,7 +87,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     if (resumenCsv) resumenCsv.textContent = "";
     confirmarHabilitado = false;
     btnConfirm.disabled = true;
-    btnConfirm.hidden = false;
+    btnConfirm.hidden = true;
     if (ayudaConfirmar) {
       ayudaConfirmar.hidden = true;
       ayudaConfirmar.textContent = "";
@@ -169,12 +170,16 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     filasCsv.replaceChildren();
     (Array.isArray(filas) ? filas : []).forEach(fila => {
       const tr = document.createElement("tr");
-      tr.dataset.estado = fila.estado || "";
+      const estado = typeof fila.estado === "string"
+        && Object.prototype.hasOwnProperty.call(ETIQUETAS_ESTADO_CSV, fila.estado)
+        ? fila.estado
+        : "error";
+      tr.dataset.estado = estado;
       columnasCsv.forEach(columna => {
         if (columna.clave === "linea") {
           tr.appendChild(crearCeldaCsv(columna, fila.linea));
         } else if (columna.clave === "estado") {
-          tr.appendChild(crearCeldaEstadoCsv(columna, fila.estado || ""));
+          tr.appendChild(crearCeldaEstadoCsv(columna, estado));
         } else if (columna.clave === "paquete") {
           tr.appendChild(crearCeldaPaqueteCsv(columna, fila));
         } else if (columna.clave === "motivo") {
@@ -241,6 +246,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       return;
     }
     enviando = true;
+    const generacion = ++generacionCsv;
     limpiarVistaCsv();
     bloquearCsv(btnPreview, true);
     bloquearCsv(btnConfirm, true);
@@ -248,6 +254,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     try {
       const r = await enviarArchivoCsv(urlPreview, archivo);
       const j = await leerJsonCsv(r);
+      if (generacion !== generacionCsv) return;
       if (!r.ok || !j.ok) {
         limpiarVistaCsv();
         mostrarErrorCsv(mensajeErrorCsv(r, j, "js.paquetes_csv.error_archivo"));
@@ -277,6 +284,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       vistaCsv.classList.remove("hidden");
       irAlResultado(vistaCsv);
     } catch (error) {
+      if (generacion !== generacionCsv) return;
       limpiarVistaCsv();
       mostrarErrorCsv(texto("js.paquetes_csv.error_red"));
     } finally {
@@ -284,6 +292,11 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       establecerEstadoCsv("");
       bloquearCsv(btnPreview, false);
       btnConfirm.removeAttribute("aria-busy");
+      if (generacion !== generacionCsv) {
+        btnConfirm.hidden = true;
+        btnConfirm.disabled = true;
+        return;
+      }
       btnConfirm.disabled = !confirmarHabilitado;
     }
   });
@@ -301,6 +314,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       return;
     }
     enviando = true;
+    const generacion = generacionCsv;
     bloquearCsv(btnPreview, true);
     bloquearCsv(btnConfirm, true);
     establecerEstadoCsv(texto("js.paquetes_csv.importando"));
@@ -308,8 +322,9 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     try {
       const r = await enviarArchivoCsv(urlImportar, archivo);
       const j = await leerJsonCsv(r);
+      if (generacion !== generacionCsv) return;
       if (!r.ok || !j.ok) {
-        if (r.status === 400 || r.status === 413) limpiarVistaCsv();
+        if (r.status >= 400 && r.status < 500) limpiarVistaCsv();
         mostrarErrorCsv(mensajeErrorCsv(r, j, "js.paquetes_csv.error_importar"));
         return;
       }
@@ -332,13 +347,14 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       }
       irAlResultado(vistaCsv);
     } catch (error) {
+      if (generacion !== generacionCsv) return;
       mostrarErrorCsv(texto("js.paquetes_csv.error_red"));
     } finally {
       enviando = false;
       establecerEstadoCsv("");
       bloquearCsv(btnPreview, false);
       btnConfirm.removeAttribute("aria-busy");
-      if (exito || !confirmarHabilitado) {
+      if (generacion !== generacionCsv || exito || !confirmarHabilitado) {
         btnConfirm.hidden = true;
         btnConfirm.disabled = true;
       } else {
@@ -351,6 +367,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   });
 
   inputCsv.addEventListener("change", () => {
+    generacionCsv += 1;
     ocultarErrorCsv();
     establecerEstadoCsv("");
     limpiarVistaCsv();

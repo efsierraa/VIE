@@ -44,7 +44,7 @@ import logging
 import re
 import unicodedata
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -251,6 +251,9 @@ def _parsear_fecha_hora(valor: str) -> datetime:
     # para no rechazar 2000-01-01 00:30 ni 2100-12-31 23:30 por el cambio de día.
     if local.year < 2000 or local.year > 2100:
         raise ErrorFila(invalida)
+    # Margen de 5 minutos para relojes desfasados entre dispositivos.
+    if local > datetime.now(BOGOTA) + timedelta(minutes=5):
+        raise ErrorFila(i18n.t("error.api.paquetes_csv_fecha_futura"))
     return local.astimezone(timezone.utc).replace(tzinfo=None)
 
 

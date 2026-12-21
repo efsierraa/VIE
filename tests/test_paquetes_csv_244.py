@@ -181,6 +181,30 @@ def test_plantilla_y_pagina_admin_bilingue(client):
     assert open("docs/plantilla-paquetes-contingencia.csv", encoding="utf-8").read() == CABECERA + "\n"
 
 
+def test_fecha_futura_y_archivo_no_csv_se_rechazan(client):
+    login(client, "admin1")
+    contenido = _csv([_fila(fecha="2099-01-01 10:00", descripcion="CSV244 futura")])
+    r = _preview(client, contenido)
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["resumen"]["rechazados"] == 1
+    assert j["filas"][0]["estado"] == "error"
+    assert "futuro" in j["filas"][0]["motivo"]
+    with SessionLocal() as db:
+        assert db.query(Package).filter(Package.description == "CSV244 futura").count() == 0
+
+    r = _importar(client, contenido)
+    assert r.status_code == 200, r.text
+    assert r.json()["creados"] == 0
+
+    r = client.post(
+        "/api/admin/paquetes/csv/preview",
+        files={"file": ("paquetes.txt", io.BytesIO(contenido), "text/plain")},
+    )
+    assert r.status_code == 400
+    assert "CSV" in r.json()["detail"]
+
+
 def test_preview_valida_sin_crear_y_errores_por_fila(client):
     login(client, "admin1")
     contenido = _csv(
@@ -593,13 +617,19 @@ def test_fecha_limite_local_no_se_rechaza_por_el_cambio_a_utc(client):
             ),
         ]
     )
+    r = _preview(client, contenido, "paquetes244_fechas.csv")
+    assert r.status_code == 200, r.text
+    filas = r.json()["filas"]
+    assert filas[0]["estado"] == "crear"
+    assert filas[1]["estado"] == "error"
+    assert "futuro" in filas[1]["motivo"]
+    assert "Fecha y hora inválida" not in filas[1]["motivo"]
     r = _importar(client, contenido, "paquetes244_fechas.csv")
-    assert r.status_code == 200 and r.json()["creados"] == 2, r.text
+    assert r.status_code == 200 and r.json()["creados"] == 1, r.text
     with SessionLocal() as db:
         p1 = db.query(Package).filter(Package.description == "CSV244 fecha limite inicio").one()
-        p2 = db.query(Package).filter(Package.description == "CSV244 fecha limite fin").one()
         assert p1.created_at == datetime(2000, 1, 1, 5, 30)
-        assert p2.created_at == datetime(2101, 1, 1, 4, 30)
+        assert db.query(Package).filter(Package.description == "CSV244 fecha limite fin").count() == 0
 
 
 def test_fecha_iso_con_zona_y_sin_zona(client):

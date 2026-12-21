@@ -1613,8 +1613,10 @@ def _ejecutar_csv_paquetes(funcion, admin_id: int, raw: bytes, nombre: str) -> d
     """Abre sesión propia dentro del hilo del threadpool y ejecuta la importación."""
     with SessionLocal() as db:
         admin = db.get(User, admin_id)
-        if admin is None:
+        if admin is None or not admin.active:
             raise HTTPException(401, i18n.t("error.api.no_autenticado"))
+        if admin.role != "admin":
+            raise HTTPException(403, i18n.t("error.no_autorizado"))
         exigir_conjunto(admin)
         return funcion(raw, admin, db, nombre)
 
