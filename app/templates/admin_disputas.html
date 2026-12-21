@@ -13,6 +13,7 @@
 </header>
 
 <p class="solo-lector" id="disputas-anuncio" role="status" aria-live="polite"></p>
+{% if caso_inicial %}<div id="disputas-caso-inicial" data-caso-inicial="{{ caso_inicial }}" hidden></div>{% endif %}
 
 <nav class="resumen-disputas" aria-label="{{ t('disputas.resumen_aria') }}">
   <a class="resumen-kpi" data-tono="disputa" data-kpi="abiertas" href="{{ urls_estado.abierta }}"{% if f_estado == "abierta" %} aria-current="true"{% endif %}>
@@ -104,7 +105,7 @@
 {% endif %}
 
 {% if disputas_items %}
-<section class="disputas-lista" id="disputas-lista" data-estado-filtro="{{ f_estado }}"{% if caso_inicial %} data-caso-inicial="{{ caso_inicial }}"{% endif %} aria-label="{{ t('disputas.lista_aria') }}">
+<section class="disputas-lista" id="disputas-lista" data-estado-filtro="{{ f_estado }}" aria-label="{{ t('disputas.lista_aria') }}">
   {% for item in disputas_items %}
   {% set p = item.p %}
   {% set ref = p.short_code or p.nombre_tercero or t('disputas.sin_codigo') %}
@@ -148,7 +149,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>{{ t('disputas.pendiente') }}
             {% endif %}
           </span>
-          <span class="disputa-parte-nota">{% if p.resuelta_porteria %}{{ t('disputas.parte_porteria_confirmada_nota') }}{% else %}{{ t('disputas.parte_porteria_pendiente_nota') }}{% endif %}</span>
+          <span class="disputa-parte-nota">{% if p.resuelta_porteria %}{{ t('disputas.parte_confirmada_nota') }}{% else %}{{ t('disputas.parte_porteria_pendiente_nota') }}{% endif %}</span>
         </div>
         <div class="disputa-conector" data-completo="{{ 'true' if p.resuelta_porteria and p.resuelta_residente else 'false' }}" aria-hidden="true"></div>
         <div class="disputa-parte" data-lado="residente" data-confirmada="{{ 'true' if p.resuelta_residente else 'false' }}">
@@ -236,10 +237,10 @@
 
   <div class="drawer-disputa-cuerpo" id="drawer-cuerpo" aria-busy="false">
     <div class="disputa-esqueleto" id="drawer-esqueleto" hidden aria-hidden="true">
-      <div class="esqueleto-linea"></div>
-      <div class="esqueleto-bloque"></div>
-      <div class="esqueleto-bloque"></div>
-      <div class="esqueleto-bloque"></div>
+      <div class="esqueleto-disputa-linea"></div>
+      <div class="esqueleto-disputa-bloque"></div>
+      <div class="esqueleto-disputa-bloque"></div>
+      <div class="esqueleto-disputa-bloque"></div>
     </div>
     <p class="solo-lector" id="drawer-cargando" role="status" aria-live="polite" hidden>{{ t('disputas.cargando_caso') }}</p>
     <div class="disputa-error" id="drawer-error" role="alert" hidden>
@@ -247,7 +248,7 @@
       <button type="button" class="button secundario" id="drawer-reintentar">{{ t('disputas.reintentar') }}</button>
     </div>
     <p class="alert error" id="drawer-accion-error" role="alert" hidden></p>
-    <p class="aviso-inline" id="drawer-aviso" role="status" aria-live="polite" hidden></p>
+    <p class="aviso-disputa-inline" id="drawer-aviso" role="status" aria-live="polite" hidden></p>
     <div id="drawer-contenido" hidden></div>
   </div>
 

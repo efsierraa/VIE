@@ -168,7 +168,7 @@
       "focoInicial": "drawer-titulo",
       "confirmarVisible": true,
       "cotejo": [
-        "Cotejo del 20/12 17:33: NO coincide · código PDF417 · María Gómez"
+        "Cotejo del 20/12 17:43: NO coincide · código PDF417 · María Gómez"
       ],
       "tieneDocumento": true,
       "tieneFotoPaquete": true,
@@ -212,7 +212,7 @@
       "focoInicial": "drawer-titulo",
       "confirmarVisible": true,
       "cotejo": [
-        "Cotejo del 20/12 17:33: NO coincide · código PDF417 · María Gómez"
+        "Cotejo del 20/12 17:43: NO coincide · código PDF417 · María Gómez"
       ],
       "tieneDocumento": true,
       "tieneFotoPaquete": true,
@@ -253,7 +253,7 @@
       "etiqueta": "escape-cierra-drawer",
       "focoAntes": "drawer-titulo",
       "abierto": false,
-      "foco": "d7bbd032-b22f-445f-96d5-13641332d7a2"
+      "foco": "56f01dd8-eb1e-494e-83b7-9034190d5ea2"
     },
     {
       "etiqueta": "confirmar-porteria-y-resolver",
@@ -280,7 +280,7 @@
         "residente": "1",
         "resueltas": "6",
         "anuncio": "Disputa resuelta: el paquete quedó confirmado.",
-        "foco": "e3280a8f-0f15-4785-a374-3f26dfbc9804"
+        "foco": "0a1ea4e0-14a7-4d46-b48c-2ea8989b4f94"
       }
     },
     {

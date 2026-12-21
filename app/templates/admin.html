@@ -36,6 +36,8 @@
         <span class="chip urgencia-media">{{ t('disputas.estado_falta_residente') }}</span>
         {% elif item.estado_caso == "falta_porteria" %}
         <span class="chip urgencia-alta">{{ t('disputas.estado_falta_porteria') }}</span>
+        {% elif item.estado_caso == "falta_cierre" %}
+        <span class="chip urgencia-alta">{{ t('disputas.estado_falta_cierre') }}</span>
         {% else %}
         <span class="chip urgencia-alta">{{ t('disputas.estado_faltan_ambas') }}</span>
         {% endif %}

@@ -116,7 +116,7 @@
     if (!caso.resuelta_porteria && !caso.resuelta_residente) return "faltan_ambas";
     if (!caso.resuelta_porteria) return "falta_porteria";
     if (!caso.resuelta_residente) return "falta_residente";
-    return "resuelta";
+    return "falta_cierre";
   }
 
   const CHIP_METODO_ENTREGA = {
@@ -167,6 +167,7 @@
         faltan_ambas: "disputas.estado_faltan_ambas",
         falta_porteria: "disputas.estado_falta_porteria",
         falta_residente: "disputas.estado_falta_residente",
+        falta_cierre: "disputas.estado_falta_cierre",
       }[estado] || "disputas.estado_faltan_ambas";
       etiqueta = texto("disputas.estado_abierta") + " · " + texto(claveEstado);
     }
@@ -462,6 +463,8 @@
       pieNota.textContent = texto("disputas.resuelta_el", {
         fecha: caso.resuelta_at_label || "—",
       });
+    } else if (estado === "falta_cierre") {
+      pieNota.textContent = texto("disputas.estado_falta_cierre");
     } else if (caso.resuelta_porteria && !caso.resuelta_residente) {
       pieNota.textContent = texto("disputas.porteria_ya_confirmo");
     }
@@ -499,6 +502,7 @@
   const cache = new Map();
 
   const seccionListaInicial = document.getElementById("disputas-lista");
+  const casoInicialEl = document.getElementById("disputas-caso-inicial");
   const filtroEstado = seccionListaInicial
     ? seccionListaInicial.dataset.estadoFiltro || "abierta"
     : "abierta";
@@ -709,6 +713,9 @@
     if (boton) {
       if (tituloRef) tituloRef.textContent = boton.dataset.casoRef || "";
       if (tituloDestino) tituloDestino.textContent = boton.dataset.casoDestino || "—";
+    } else {
+      if (tituloRef) tituloRef.textContent = "";
+      if (tituloDestino) tituloDestino.textContent = "—";
     }
     if (!drawer.open) drawer.showModal();
     enfocarTitulo();
@@ -767,7 +774,7 @@
         );
       }
       const nota = parte.querySelector(".disputa-parte-nota");
-      if (nota) nota.textContent = texto("disputas.parte_porteria_confirmada_nota");
+      if (nota) nota.textContent = texto("disputas.parte_confirmada_nota");
     }
     const residente = tarjeta.querySelector('.disputa-parte[data-lado="residente"]');
     const conector = tarjeta.querySelector(".disputa-conector");
@@ -928,8 +935,10 @@
     const notaExonera = datos.exonera ? " " + texto("disputas.exonera_si") : "";
     if (datos.resuelta) {
       const mensaje = texto("disputas.disputa_resuelta_anuncio") + notaExonera;
-      actualizarContadores({abierta: -1, porteria: -1, resuelta: 1});
-      if (tarjeta) actualizarTarjetaConfirmada(tarjeta);
+      if (tarjeta) {
+        actualizarContadores({abierta: -1, porteria: -1, resuelta: 1});
+        actualizarTarjetaConfirmada(tarjeta);
+      }
       anunciarPagina(mensaje);
       cerrarDrawer();
       if (tarjeta) quitarTarjeta(tarjeta, true);
@@ -937,9 +946,11 @@
       return;
     }
     const mensaje = texto("disputas.lado_confirmado") + notaExonera;
-    actualizarContadores({porteria: -1, residente: 1});
-    if (tarjeta) actualizarTarjetaConfirmada(tarjeta);
-    if (tarjeta && filtroEstado === "porteria") quitarTarjeta(tarjeta, false);
+    if (tarjeta) {
+      actualizarContadores({porteria: -1, residente: 1});
+      actualizarTarjetaConfirmada(tarjeta);
+      if (filtroEstado === "porteria") quitarTarjeta(tarjeta, false);
+    }
     renderDetalle(actualizado);
     if (aviso) {
       aviso.textContent = mensaje;
@@ -1035,13 +1046,11 @@
     });
   });
 
-  if (seccionListaInicial && seccionListaInicial.dataset.casoInicial) {
-    const inicial = seccionListaInicial.dataset.casoInicial;
+  if (casoInicialEl && casoInicialEl.dataset.casoInicial) {
+    const inicial = casoInicialEl.dataset.casoInicial;
     const boton = Array.from(document.querySelectorAll("[data-abrir-caso]")).find(
       (nodo) => nodo.dataset.abrirCaso === inicial
-    );
-    if (boton) {
-      window.setTimeout(() => abrirCaso(inicial, boton), 0);
-    }
+    ) || null;
+    window.setTimeout(() => abrirCaso(inicial, boton), 0);
   }
 })();

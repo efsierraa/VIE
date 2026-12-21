@@ -2524,7 +2524,7 @@ dialog.dialogo-entrega button:focus-visible {
   outline: 2px solid var(--verde);
   outline-offset: 2px;
 }
-.menu-panel a {
+.menu-panel a:has(.menu-contador) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2788,6 +2788,15 @@ dialog.dialogo-entrega button:focus-visible {
 }
 .disputas-pills { flex-wrap: wrap; margin: 0.8rem 0 0.2rem; }
 .disputas-pills a.small { min-height: 44px; }
+.disputas-pills a.small[aria-current="true"] {
+  background: var(--verde);
+  color: #fff;
+  font-weight: 700;
+}
+.disputas-pills a.small[aria-current="true"]:hover {
+  background: var(--verde-oscuro);
+  color: #fff;
+}
 .disputas-mas-filtros { margin-top: 0.6rem; }
 .disputas-mas-filtros summary {
   display: inline-flex;
@@ -3129,7 +3138,7 @@ dialog.dialogo-entrega button:focus-visible {
 }
 .disputa-error p { margin: 0; }
 .disputa-error .button { align-self: flex-start; }
-.aviso-inline {
+.aviso-disputa-inline {
   display: flex;
   gap: 0.5rem;
   align-items: flex-start;
@@ -3141,16 +3150,16 @@ dialog.dialogo-entrega button:focus-visible {
   font-weight: 500;
   margin-bottom: 0.7rem;
 }
-.esqueleto-linea,
-.esqueleto-bloque {
+.esqueleto-disputa-linea,
+.esqueleto-disputa-bloque {
   border-radius: 8px;
   background: var(--gris-suave);
   background-image: linear-gradient(90deg, #eceff1 25%, #f5f7f8 50%, #eceff1 75%);
   background-size: 200% 100%;
   animation: disputa-esqueleto 1.2s linear infinite;
 }
-.esqueleto-linea { height: 1rem; width: 45%; margin-bottom: 0.8rem; }
-.esqueleto-bloque { height: 4.5rem; margin-bottom: 0.6rem; }
+.esqueleto-disputa-linea { height: 1rem; width: 45%; margin-bottom: 0.8rem; }
+.esqueleto-disputa-bloque { height: 4.5rem; margin-bottom: 0.6rem; }
 @keyframes disputa-esqueleto {
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }
@@ -3484,8 +3493,8 @@ dialog.drawer-disputa::backdrop { background: rgba(0, 0, 0, 0.45); }
     transition: none !important;
     animation: none !important;
   }
-  .esqueleto-linea,
-  .esqueleto-bloque {
+  .esqueleto-disputa-linea,
+  .esqueleto-disputa-bloque {
     animation: none !important;
     background-image: none;
   }

@@ -71,7 +71,8 @@ def estado_caso(pkg: Package) -> str:
         return "falta_porteria"
     if not pkg.resuelta_residente:
         return "falta_residente"
-    return "resuelta"
+    # Ambas marcas sin `resuelta_at` no es una disputa cerrada: falta el cierre.
+    return "falta_cierre"
 
 
 def exonera(pkg: Package) -> bool:
@@ -109,7 +110,9 @@ def _iso_utc(valor: datetime | None) -> str | None:
 def _fecha_local(valor: datetime | None, zona) -> str:
     if valor is None:
         return ""
-    return valor.replace(tzinfo=timezone.utc).astimezone(zona).strftime("%d/%m %H:%M")
+    if valor.tzinfo is None:
+        valor = valor.replace(tzinfo=timezone.utc)
+    return valor.astimezone(zona).strftime("%d/%m %H:%M")
 
 
 def datos_caso_api(

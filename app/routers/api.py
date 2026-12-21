@@ -4137,6 +4137,7 @@ def detalle_disputa_admin(
             EditLog.entity_uuid == pkg.uuid,
         )
         .order_by(EditLog.id.desc())
+        .limit(200)
         .all()
     )
     zona = zona_horaria_efectiva(admin.conjunto)

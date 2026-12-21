@@ -373,10 +373,34 @@ def test_centro_filtros_estados_y_orden(client, esc):
     # caso inicial solo si está en la página listada
     page_caso = client.get("/admin/disputas", params={"caso": p_ambas["uuid"]}).text
     assert f'data-caso-inicial="{p_ambas["uuid"]}"' in page_caso
+    # un caso válido fuera del filtro activo se conserva para abrir su detalle
+    page_fuera = client.get(
+        "/admin/disputas", params={"q": "zeta", "caso": p_por_pend["uuid"]}
+    ).text
+    assert f'data-caso-inicial="{p_por_pend["uuid"]}"' in page_fuera
+    assert p_por_pend["short_code"] not in page_fuera
     page_ajeno = client.get(
         "/admin/disputas", params={"caso": "00000000-0000-0000-0000-000000000000"}
     ).text
     assert "data-caso-inicial=" not in page_ajeno
+
+
+def test_estado_caso_no_marca_resuelta_sin_fecha_de_cierre(client, esc):
+    pkg = _crear_disputa(client, esc, descripcion="cierre pendiente")
+    _fijar_paquete(
+        pkg["uuid"],
+        resuelta_porteria=True,
+        resuelta_residente=True,
+        resuelta_at=None,
+    )
+    login(client, esc["admin_a"], conjunto=esc["code_a"])
+    datos = client.get(f"/api/admin/disputas/{pkg['uuid']}").json()["caso"]
+    assert datos["estado_caso"] == "falta_cierre"
+    assert datos["resuelta_at"] is None
+    page = client.get("/admin/disputas").text
+    assert pkg["short_code"] in page
+    assert "Disputa abierta" in page
+    assert client.get("/admin/disputas?estado=resuelta").text.count(pkg["short_code"]) == 0
 
 
 def test_sin_torre_oculta_y_ignora_el_filtro(client, esc):
