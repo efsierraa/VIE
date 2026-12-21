@@ -77,6 +77,17 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     }
   }
 
+  function limpiarControlesCsv() {
+    enviando = false;
+    controladorCsv = null;
+    inputCsv.disabled = false;
+    establecerEstadoCsv("");
+    if (columnasCompletas) bloquearCsv(btnPreview, false);
+    btnConfirm.removeAttribute("aria-busy");
+    btnConfirm.disabled = true;
+    btnConfirm.hidden = true;
+  }
+
   function mostrarErrorCsv(mensaje) {
     if (!errorCsv) return;
     errorCsv.textContent = mensaje;
@@ -257,6 +268,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
 
   function mensajeErrorCsv(r, j, claveBase) {
     if (j && typeof j.detail === "string" && j.detail.trim()) return j.detail.trim();
+    if (r && r.ok) return texto("js.paquetes_csv.error_respuesta_invalida");
     const base = texto(claveBase);
     return r ? texto("js.paquetes_csv.error_http", {mensaje: base, status: r.status}) : base;
   }
@@ -432,18 +444,11 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       );
     } finally {
       if (generacion === generacionCsv) {
-        enviando = false;
-        controladorCsv = null;
-        inputCsv.disabled = false;
-        establecerEstadoCsv("");
-        if (columnasCompletas) bloquearCsv(btnPreview, false);
-        btnConfirm.removeAttribute("aria-busy");
         // Cualquier intento de importación termina ocultando el confirmar:
         // éxito, error de servidor o fallo de red. Tras un error se revisa de
         // nuevo el archivo antes de reintentar.
         confirmarHabilitado = false;
-        btnConfirm.hidden = true;
-        btnConfirm.disabled = true;
+        limpiarControlesCsv();
       }
     }
   });
@@ -459,20 +464,11 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   // Cambiar el archivo invalida la petición anterior: este listener deja el
   // estado listo para revisar el archivo nuevo y los finally obsoletos salen.
   inputCsv.addEventListener("change", () => {
-    if (enviando && controladorCsv) {
-      controladorCsv.abort();
-      enviando = false;
-    }
+    if (enviando && controladorCsv) controladorCsv.abort();
     generacionCsv += 1;
-    inputCsv.disabled = false;
     ocultarErrorCsv();
-    establecerEstadoCsv("");
     limpiarVistaCsv();
-    if (columnasCompletas) {
-      bloquearCsv(btnPreview, false);
-      bloquearCsv(btnConfirm, false);
-      btnConfirm.hidden = true;
-    }
+    limpiarControlesCsv();
   });
 
   if (ayudaConfirmar) ayudaConfirmar.hidden = true;
