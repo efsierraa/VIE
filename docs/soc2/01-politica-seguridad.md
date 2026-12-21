@@ -3,7 +3,7 @@
 Operador: la administración del conjunto. VIE es la herramienta.
 
 1. Solo `main` en producción. Cambios por PR con CI verde y checks requeridos (pytest en SQLite y PostgreSQL + pip-audit bloqueante).
-2. Secretos solo en variables de entorno (`VIE_SECRET`, `VIE_DATABASE_URL`). Nunca en el repo ni en respaldos subidos a Git.
+2. Secretos solo en variables de entorno (`VIE_SECRET`, `VIE_DATABASE_URL`, `VIE_PII_KEY`, `VIE_CREDENTIALS_KEY`). Nunca en el repo ni en respaldos subidos a Git. La PII se cifra en reposo y se busca con HMAC ciego según [`docs/pii.md`](../pii.md); la clave PII se respalda aparte de la base y se rota con `scripts/rotar_clave_pii.py`.
 3. Acceso mínimo por rol: residente ve lo suyo, guarda opera portería, admin gestiona. Sin IDOR.
 4. Admin exige 2FA TOTP. Sin excepciones en producción.
 5. HTTPS siempre (Render). Cookies Secure + HttpOnly + SameSite=Lax. Sesión 12 h.

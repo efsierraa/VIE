@@ -22,7 +22,9 @@ def _limpiar_huellas():
         db.query(Package).filter(
             Package.short_code.like("AUT%") | Package.short_code.like("WKL%") | Package.short_code.like("INS%")
         ).delete(synchronize_session=False)
-        db.query(User).filter(User.username.like("wklres%")).delete(synchronize_session=False)
+        ids_wkl = [u.id for u in db.query(User).all() if (u.username or "").startswith("wklres")]
+        if ids_wkl:
+            db.query(User).filter(User.id.in_(ids_wkl)).delete(synchronize_session=False)
         db.commit()
 
 

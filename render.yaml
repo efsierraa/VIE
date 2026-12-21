@@ -12,6 +12,8 @@ services:
         generateValue: true
       - key: VIE_CREDENTIALS_KEY
         generateValue: true
+      - key: VIE_PII_KEY
+        generateValue: true
       - key: VIE_COOKIE_SECURE
         value: "1"
       # Render recibe el trafico a traves de Cloudflare; CF-Connecting-IP no lo

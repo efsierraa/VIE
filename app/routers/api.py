@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
-from app import asistente_soporte, i18n, integraciones, invitaciones, recordatorios
+from app import asistente_soporte, i18n, integraciones, invitaciones, pii, recordatorios
 from app.auth import etiqueta_totp, hash_password, require_api, verify_password
 from app.configuracion_conjunto import (
     configuracion_ubicacion,
@@ -1126,7 +1126,7 @@ def ingreso_piscina_invitado(
             PoolAccess.conjunto_id == guard.conjunto_id,
             PoolAccess.persona_tipo == "invitado",
             PoolAccess.exit_at.is_(None),
-            func.lower(PoolAccess.invitado_nombre) == nombre.lower(),
+            PoolAccess.invitado_nombre == nombre,
         )
         .first()
     )
@@ -2830,43 +2830,62 @@ def buscar_residentes(
     db: Session = Depends(get_db),
 ):
     cfg = configuracion_ubicacion(user)
-    query = db.query(User).filter(
-        User.conjunto_id == exigir_conjunto(user),
-        User.role == "residente",
-        User.active.is_(True),
-    )
     q = q.strip()
     if len(q) > MAX_LARGO_BUSQUEDA:
         raise HTTPException(400, "La búsqueda es demasiado larga")
     users = []
     if q:
+        # Los campos PII viven cifrados: se filtra y ordena en memoria sobre los
+        # residentes activos del conjunto (acotado al tenant) para conservar la
+        # misma búsqueda parcial y el mismo orden que la interfaz.
+        candidatos = (
+            db.query(User)
+            .filter(
+                User.conjunto_id == exigir_conjunto(user),
+                User.role == "residente",
+                User.active.is_(True),
+            )
+            .all()
+        )
         destino = parse_destino(cfg, q)
         if destino:
-            # destino exacto: torre Y apartamento, nunca uno solo
             torre, apto = destino
-            query = query.filter(
-                func.upper(User.tower) == torre,
-                User.apartment.ilike(apto, escape="!"),
+            buscado = pii.normalizar_busqueda(apto)
+            users = [
+                u
+                for u in candidatos
+                if (u.tower or "").upper() == torre
+                and pii.normalizar_busqueda(u.apartment) == buscado
+            ]
+            users.sort(
+                key=lambda u: (
+                    pii.normalizar_busqueda(u.apartment),
+                    pii.normalizar_busqueda(u.username),
+                )
             )
-            users = query.order_by(User.apartment, User.username).limit(10).all()
         else:
-            # Cada palabra debe aparecer en algún campo de búsqueda. Con torre,
-            # los números solos no buscan (apto o torre sin su par darían demasiados
-            # resultados). Sin torre, el apartamento es un destino válido y se
-            # busca también en cada palabra.
             if cfg["usa_torre"]:
                 tokens = [t for t in q.split() if not t.isdigit()][:10]
-                campos = (User.username, User.nombres, User.apellidos)
+                campos = ("username", "nombres", "apellidos")
             else:
                 tokens = q.split()[:10]
-                campos = (User.apartment, User.username, User.nombres, User.apellidos)
+                campos = ("apartment", "username", "nombres", "apellidos")
             if tokens:
-                for token in tokens:
-                    like = patron_like(token)
-                    query = query.filter(
-                        or_(*(campo.ilike(like, escape="!") for campo in campos))
+                users = [
+                    u
+                    for u in candidatos
+                    if pii.coincide_tokens(
+                        [getattr(u, campo) for campo in campos], tokens
                     )
-                users = query.order_by(User.tower, User.apartment, User.username).limit(10).all()
+                ]
+                users.sort(
+                    key=lambda u: (
+                        pii.normalizar_busqueda(u.tower),
+                        pii.normalizar_busqueda(u.apartment),
+                        pii.normalizar_busqueda(u.username),
+                    )
+                )
+        users = users[:10]
     return {
         "ok": True,
         "residentes": [
@@ -3438,63 +3457,77 @@ def buscar_paquetes_terceros(
     if len(q) > MAX_LARGO_BUSQUEDA_PAQUETES:
         raise HTTPException(400, "La búsqueda es demasiado larga")
     cfg = configuracion_ubicacion(guard)
+    q_upper = q.upper()
     if q:
-        campos_lista = [
-            Package.short_code,
-            Package.numero_guia,
-            Package.nombre_tercero,
-            Package.tercero_nombres,
-            Package.tercero_apellidos,
-            Package.tercero_celular,
-            Package.description,
-            Package.apartment,
-        ]
-        if cfg["usa_torre"]:
-            etiqueta = cfg["etiqueta_torre"].strip()
-            campos_lista.extend(
-                [
-                    func.upper(
-                        literal(f"{etiqueta} ")
-                        + func.coalesce(Package.tower, "")
-                        + literal(" ")
-                        + func.coalesce(Package.apartment, "")
-                    ),
-                    func.upper(
-                        literal("T")
-                        + func.coalesce(Package.tower, "")
-                        + literal(" ")
-                        + func.coalesce(Package.apartment, "")
-                    ),
-                ]
-            )
-        campos = tuple(campos_lista)
+        candidatos = query.all()
         destino = parse_destino(cfg, q)
+        etiqueta = (cfg["etiqueta_torre"] or "").strip()
+
+        def _campos(p: Package) -> list[str | None]:
+            valores: list[str | None] = [
+                p.short_code,
+                p.numero_guia,
+                p.nombre_tercero,
+                p.tercero_nombres,
+                p.tercero_apellidos,
+                p.tercero_celular,
+                p.description,
+                p.apartment,
+            ]
+            if cfg["usa_torre"]:
+                valores.extend(
+                    [
+                        f"{etiqueta} {p.tower or ''} {p.apartment or ''}",
+                        f"T{p.tower or ''} {p.apartment or ''}",
+                    ]
+                )
+            return valores
+
         if destino:
             torre, apto = destino
-            exacto = and_(
-                func.upper(Package.tower) == torre,
-                func.upper(Package.apartment) == apto.upper(),
-            )
-            patron = patron_like(q)
-            otros = or_(*(campo.ilike(patron, escape="!") for campo in campos))
-            query = query.filter(or_(exacto, otros))
-        else:
-            for termino in q.split()[:10]:
-                patron = patron_like(termino)
-                query = query.filter(
-                    or_(*(campo.ilike(patron, escape="!") for campo in campos))
+            encontrados = [
+                p
+                for p in candidatos
+                if (
+                    (p.tower or "").upper() == torre
+                    and (p.apartment or "").upper() == apto.upper()
                 )
-    q_upper = q.upper()
-    orden = case(
-        (func.upper(func.coalesce(Package.short_code, "")) == q_upper, 0),
-        (func.upper(func.coalesce(Package.numero_guia, "")) == q_upper, 1),
-        else_=2,
-    ) if q else literal(0)
-    encontrados = (
-        query.order_by(orden, Package.created_at.desc(), Package.id.desc())
-        .limit(11)
-        .all()
-    )
+                or any(
+                    pii.normalizar_busqueda(q) in pii.normalizar_busqueda(v)
+                    for v in _campos(p)
+                )
+            ]
+        else:
+            terminos = q.split()[:10]
+            encontrados = [
+                p
+                for p in candidatos
+                if all(
+                    any(
+                        pii.normalizar_busqueda(t) in pii.normalizar_busqueda(v)
+                        for v in _campos(p)
+                    )
+                    for t in terminos
+                )
+            ]
+        encontrados.sort(
+            key=lambda p: (
+                0
+                if q_upper and (p.short_code or "").upper() == q_upper
+                else 1
+                if q_upper and (p.numero_guia or "").upper() == q_upper
+                else 2,
+                -(p.created_at.timestamp() if p.created_at else 0),
+                -p.id,
+            )
+        )
+        encontrados = encontrados[:11]
+    else:
+        encontrados = (
+            query.order_by(Package.created_at.desc(), Package.id.desc())
+            .limit(11)
+            .all()
+        )
     hay_mas = len(encontrados) > 10
     pkgs = encontrados[:10]
     return {
@@ -3577,7 +3610,7 @@ def asignar_paquete(
         pkg.short_code = _codigo_unico(db, Package)
     db.commit()
     log.info(
-        "paquete_asignado a=%s estado=%s por=%s",
+        "paquete_asignado usuario=%s estado=%s por=%s",
         residente.username,
         pkg.status,
         admin.username,
@@ -3684,7 +3717,7 @@ def entregar_paquete(
     pkg.metodo_entrega = metodo
     pkg.photo_delete_after = utcnow() + timedelta(days=DIAS_FOTO_ENTREGADA)
     db.commit()
-    log.info("paquete_entregado codigo=%s por=%s metodo=%s", pkg.short_code or pkg.nombre_tercero, guard.username, metodo)
+    log.info("paquete_entregado codigo=%s por=%s metodo=%s", pkg.short_code or "sin_codigo", guard.username, metodo)
     return {"ok": True, "package": package_dict(pkg)}
 
 

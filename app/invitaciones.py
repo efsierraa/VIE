@@ -1,20 +1,21 @@
 """Invitaciones de un solo uso: enlace para definir la clave de una cuenta nueva.
 
 El token crudo solo se devuelve al administrador que acaba de crearlo; en la
-base se guarda su SHA-256. La invitación vence a las 72 horas, se reclama una
-sola vez y reenviarla invalida la anterior.
+base se guarda un HMAC-SHA-256 con clave (`hmac:v1:`). Los enlaces activos
+anteriores a #263 conservan su SHA-256 legado y se siguen verificando hasta que
+se regeneren. La invitación vence a las 72 horas, se reclama una sola vez y
+reenviarla invalida la anterior.
 """
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import secrets
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
-from app import i18n, integraciones, recordatorios
+from app import i18n, integraciones, pii, recordatorios
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_email
 from app.models import HORAS_INVITACION, Conjunto, Invitation, User
 from app.paises import perfil_seguro
@@ -37,7 +38,7 @@ def nueva_invitacion(db: Session, user: User) -> str:
         raise ValueError(i18n.t("error.invitacion.cuenta_no_conjunto"))
     token = secrets.token_urlsafe(32)
     ahora = utcnow()
-    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    token_hash = pii.hmac_token(token)
     inv = db.query(Invitation).filter(Invitation.user_id == user.id).first()
     if inv is None:
         db.add(

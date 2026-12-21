@@ -638,6 +638,8 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_ENV` | `production` marca el entorno como producción aunque no exista `RENDER` | vacío |
 | `VIE_SECRET` | Secreto para firmar QR y sesiones | `dev-secret-change-me` (¡cámbialo!) |
 | `VIE_CREDENTIALS_KEY` | Clave para cifrar las credenciales SMTP/Twilio y la clave API del asistente guardadas desde el panel | vacío |
+| `VIE_PII_KEY` | Clave dedicada para cifrar en reposo la PII ([política](docs/pii.md)); si falta se deriva de `VIE_SECRET` con aviso | vacío |
+| `VIE_PII_KEY_PREVIA` | Clave anterior solo durante una rotación de `VIE_PII_KEY`; se retira al terminar | vacío |
 | `VIE_COOKIE_SECURE` | `1` para cookies solo por HTTPS (producción) | `0` |
 | `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas y paquetes terminales | `12` |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP a admin y superadmin; `0` solo tests | `1` |
@@ -768,7 +770,9 @@ La base de datos va en **Neon** (Postgres gratuito permanente).
    invitación aunque no guardes una URL. Si quieres confirmar una URL o usar un dominio
    propio, guárdala en `/plataforma → Integraciones de mensajes`; la URL guardada tiene
    prioridad sobre la de Render. `render.yaml` también genera `VIE_CREDENTIALS_KEY` para
-   cifrar las credenciales que guardes desde el panel.
+   cifrar las credenciales que guardes desde el panel y `VIE_PII_KEY` para cifrar la PII;
+   si tu servicio existente no tiene `VIE_PII_KEY`, defínela en Render o la app derivará
+   la clave de `VIE_SECRET` con aviso.
 
 También puedes usar el botón:
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)
@@ -931,7 +935,10 @@ inglés en
   política de proxy en Render (`CF-Connecting-IP` y uvicorn sin proxy headers); ver
   [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
 - Cabeceras de seguridad (CSP, HSTS...), fotos validadas y sin EXIF.
-- Invitaciones de un solo uso con token hasheado y vencimiento a 72 horas.
+- Invitaciones de un solo uso con token HMAC y vencimiento a 72 horas; los enlaces
+  activos anteriores se siguen verificando hasta regenerarse.
+- PII cifrada en reposo y con HMAC ciego para búsquedas exactas, con migración
+  idempotente, rotación de clave y redacción en logs ([política](docs/pii.md)).
 - Logs JSON, `/health`, retención de 12 meses para visitas y paquetes, 30 días para
   fotos de paquetes y 12 meses para fotos de soporte de documento (cifradas), CI con
   pytest + pip-audit y respaldos verificados.

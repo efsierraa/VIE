@@ -81,6 +81,14 @@ def _importar(client, contenido, nombre="paquetes244.csv"):
     return _enviar(client, "/api/admin/paquetes/csv/importar", contenido, nombre)
 
 
+def _paquetes_prefijo(db, prefijo):
+    """Paquetes cuya descripción empieza por el prefijo (columna cifrada)."""
+    return [
+        p for p in db.query(Package).all()
+        if (p.description or "").startswith(prefijo)
+    ]
+
+
 @pytest.fixture(autouse=True)
 def _limpiar_y_restaurar():
     with SessionLocal() as db:
@@ -92,14 +100,11 @@ def _limpiar_y_restaurar():
         db.commit()
     yield
     with SessionLocal() as db:
-        paquetes = (
-            db.query(Package)
-            .filter(
-                (Package.recibido_por.like("CSV244%"))
-                | (Package.description.like("CSV244%"))
-            )
-            .all()
-        )
+        paquetes = [
+            p for p in db.query(Package).all()
+            if (p.recibido_por or "").startswith("CSV244")
+            or (p.description or "").startswith("CSV244")
+        ]
         ids = [p.id for p in paquetes]
         if ids:
             db.query(NotificationLog).filter(NotificationLog.package_id.in_(ids)).delete(
@@ -112,9 +117,12 @@ def _limpiar_y_restaurar():
         db.query(EditLog).filter(
             EditLog.entity_type == "csv", EditLog.entity_uuid.like("paquetes244%")
         ).delete(synchronize_session=False)
-        db.query(User).filter(User.username.like(f"{PREFIJO_USUARIO}%")).delete(
-            synchronize_session=False
-        )
+        usuarios = [
+            u.id for u in db.query(User).all()
+            if (u.username or "").startswith(PREFIJO_USUARIO)
+        ]
+        if usuarios:
+            db.query(User).filter(User.id.in_(usuarios)).delete(synchronize_session=False)
         db.commit()
         conjunto = db.get(Conjunto, conjunto_test_id())
         conjunto.usa_torre, conjunto.etiqueta_torre, conjunto.etiqueta_apartamento = original
@@ -236,7 +244,7 @@ def test_preview_valida_sin_crear_y_errores_por_fila(client):
     assert j["filas"][0]["estado"] == "crear"
     assert j["filas"][1]["estado"] == "error"
     with SessionLocal() as db:
-        assert db.query(Package).filter(Package.description.like("CSV244%")).count() == 0
+        assert len(_paquetes_prefijo(db, "CSV244")) == 0
 
     r = _importar(client, contenido)
     assert r.status_code == 200, r.text
@@ -246,7 +254,7 @@ def test_preview_valida_sin_crear_y_errores_por_fila(client):
     assert j["resumen"]["creados"] == 1
     assert j["filas"][0]["estado"] == "creado"
     with SessionLocal() as db:
-        paquetes = db.query(Package).filter(Package.description.like("CSV244%")).all()
+        paquetes = _paquetes_prefijo(db, "CSV244")
         assert len(paquetes) == 1
         p = paquetes[0]
         assert p.status == "en_porteria"
@@ -348,7 +356,9 @@ def test_tercero_con_datos_disponibles_y_sin_notificaciones(client):
         assert p.numero_guia == "ABC-123"
         assert p.resident_id == _residente_id("admin1")
         assert p.importado_contingencia is True
-        assert p.clave_contingencia == "marca:c-002"
+        assert p.clave_contingencia.startswith("marca:")
+        assert "c-002" not in p.clave_contingencia
+        assert len(p.clave_contingencia.split(":", 1)[1]) == 64
         p2 = db.query(Package).filter(Package.description == "CSV244 tercero sin cel").one()
         assert p2.tercero_celular is None
         assert db.query(NotificationLog).filter(NotificationLog.package_id.in_([p.id, p2.id])).count() == 0
@@ -507,14 +517,14 @@ def test_idempotencia_archivo_guia_y_marca(client):
     r = _importar(client, contenido, "paquetes244_idem.csv")
     assert r.status_code == 200 and r.json()["creados"] == 2, r.text
     with SessionLocal() as db:
-        assert db.query(Package).filter(Package.description.like("CSV244 idem%")).count() == 2
+        assert len(_paquetes_prefijo(db, "CSV244 idem")) == 2
 
     r = _importar(client, contenido, "paquetes244_idem.csv")
     assert r.status_code == 200 and r.json()["creados"] == 0, r.text
     assert r.json()["duplicados"] == 2
     assert len(r.json()["errores"]) == 0
     with SessionLocal() as db:
-        assert db.query(Package).filter(Package.description.like("CSV244 idem%")).count() == 2
+        assert len(_paquetes_prefijo(db, "CSV244 idem")) == 2
 
     # La misma marca única con otro contenido tampoco duplica.
     r = _importar(
@@ -608,7 +618,7 @@ def test_idempotencia_archivo_guia_y_marca(client):
     assert r.json()["creados"] == 0 and r.json()["duplicados"] == 1
     assert "GUID-ONLINE" in r.json()["filas"][0]["motivo"]
     with SessionLocal() as db:
-        assert db.query(Package).filter(Package.description.like("CSV244%")).count() == 6
+        assert len(_paquetes_prefijo(db, "CSV244")) == 6
 
 
 def test_fecha_limite_local_no_se_rechaza_por_el_cambio_a_utc(client):
@@ -717,10 +727,7 @@ def test_fallo_al_registrar_edicion_revierte_el_lote(client, monkeypatch):
     with pytest.raises(RuntimeError):
         _importar(client, contenido, "paquetes244_rollback.csv")
     with SessionLocal() as db:
-        assert (
-            db.query(Package).filter(Package.description.like("CSV244 rollback%")).count()
-            == 0
-        )
+        assert len(_paquetes_prefijo(db, "CSV244 rollback")) == 0
 
 
 def test_colision_de_codigo_corto_no_aborta_la_importacion(client, monkeypatch):
@@ -757,7 +764,7 @@ def test_colision_de_codigo_corto_no_aborta_la_importacion(client, monkeypatch):
     assert j["creados"] == 0 and j["rechazados"] == 2
     assert all("conflicto de datos" in fila["motivo"] for fila in j["filas"])
     with SessionLocal() as db:
-        assert db.query(Package).filter(Package.description.like("CSV244 colision%")).count() == 0
+        assert len(_paquetes_prefijo(db, "CSV244 colision")) == 0
         log = (
             db.query(EditLog)
             .filter(EditLog.entity_type == "csv", EditLog.entity_uuid.like("paquetes244_colision%"))
@@ -784,14 +791,10 @@ def test_estado_entregado_devuelto_o_cancelado_se_rechaza(client):
     assert j["rechazados"] == 3
     assert all("Estado no importable" in fila["motivo"] for fila in j["filas"][:3])
     with SessionLocal() as db:
-        descripciones = {
-            p.description for p in db.query(Package).filter(Package.description.like("CSV244 estado%")).all()
-        }
+        paquetes_estado = _paquetes_prefijo(db, "CSV244 estado")
+        descripciones = {p.description for p in paquetes_estado}
         assert descripciones == {"CSV244 estado porteria", "CSV244 estado vacio"}
-        assert all(
-            p.status == "en_porteria"
-            for p in db.query(Package).filter(Package.description.like("CSV244 estado%")).all()
-        )
+        assert all(p.status == "en_porteria" for p in paquetes_estado)
 
 
 def test_limites_archivo_vacio_enorme_filas_y_encabezado(client):
@@ -832,7 +835,7 @@ def test_limites_archivo_vacio_enorme_filas_y_encabezado(client):
     assert r.status_code == 200 and r.json()["resumen"]["total"] == 1000
 
     with SessionLocal() as db:
-        assert db.query(Package).filter(Package.description.like("CSV244%")).count() == 0
+        assert len(_paquetes_prefijo(db, "CSV244")) == 0
 
 
 def test_control_ediciones_referencia_sin_contenido_sensible(client):

@@ -35,7 +35,9 @@ def _limpiar_huellas():
     with SessionLocal() as db:
         db.query(Visit).filter(Visit.uuid.like(f"{PREFIJO}%")).delete(synchronize_session=False)
         db.query(Package).filter(Package.uuid.like(f"{PREFIJO}%")).delete(synchronize_session=False)
-        db.query(User).filter(User.username.like("qrseg%")).delete(synchronize_session=False)
+        ids_qrseg = [u.id for u in db.query(User).all() if (u.username or "").startswith("qrseg")]
+        if ids_qrseg:
+            db.query(User).filter(User.id.in_(ids_qrseg)).delete(synchronize_session=False)
         db.query(Conjunto).filter(Conjunto.code.like("qrseg%")).delete(synchronize_session=False)
         db.commit()
 

@@ -53,7 +53,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, InvalidRequestError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app import i18n
+from app import i18n, pii
 from app.configuracion_conjunto import (
     configuracion_ubicacion,
     falta_ubicacion,
@@ -473,9 +473,9 @@ def _validar_fila(
     marca_unica = valores["marca_unica"]
     if marca_unica:
         # Se compara sin mayúsculas, tildes ni espacios repetidos para evitar
-        # duplicados por diferencias de captura; el texto original se conserva
-        # en la vista previa y el registro.
-        clave_contingencia = f"marca:{_normalizar_texto(marca_unica)}"
+        # duplicados por diferencias de captura; la marca es PII de búsqueda y
+        # se guarda como HMAC ciego, no como texto ni hash plano.
+        clave_contingencia = f"marca:{pii.hmac_campo('contingencia', _normalizar_texto(marca_unica))}"
     else:
         base = {
             "fecha": fecha_utc.isoformat(),
@@ -490,9 +490,10 @@ def _validar_fila(
             "recibido_por": _normalizar_texto(recibido_por),
             "celular": celular or "",
         }
-        digest = hashlib.sha256(
-            json.dumps(base, sort_keys=True, ensure_ascii=False).encode("utf-8")
-        ).hexdigest()
+        digest = pii.hmac_campo(
+            "contingencia",
+            json.dumps(base, sort_keys=True, ensure_ascii=False),
+        )
         clave_contingencia = f"auto:{digest}"
 
     fecha_local = (

@@ -283,6 +283,8 @@ Open `http://127.0.0.1:8000`.
 | `VIE_ENV` | `production` marks the environment as production even without `RENDER` | empty |
 | `VIE_SECRET` | Secret for signing QR codes and sessions | `dev-secret-change-me` (change it!) |
 | `VIE_CREDENTIALS_KEY` | Key for encrypting SMTP/Twilio credentials and the assistant API key saved from the panel | empty |
+| `VIE_PII_KEY` | Dedicated key for encrypting PII at rest ([policy](docs/pii-en.md)); if missing it is derived from `VIE_SECRET` with a warning | empty |
+| `VIE_PII_KEY_PREVIA` | Previous key only during a `VIE_PII_KEY` rotation; remove it when done | empty |
 | `VIE_COOKIE_SECURE` | `1` for HTTPS-only cookies (production) | `0` |
 | `VIE_RETENTION_MONTHS` | Months before purging terminal visits and packages | `12` |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` requires TOTP for admin and superadmin; `0` only for tests | `1` |
@@ -380,7 +382,7 @@ The database runs on **Neon** (permanent free Postgres).
 1. Go to [dashboard.render.com](https://dashboard.render.com) with your GitHub account.
 2. **New + → Blueprint** → select the `efsierraa/VIE` repo.
 3. Render reads `render.yaml` and asks for `VIE_DATABASE_URL` → paste the Neon URL.
-4. **Apply** → first build (~2 min). HTTPS is included, so the guard's camera works. Render assigns a URL like `https://vie.onrender.com` and exposes `RENDER_EXTERNAL_URL`: the app uses it automatically as a fallback for invitation links even if you do not save a URL. If you want to confirm a URL or use a custom domain, save it in `/plataforma → Message integrations`; the saved URL has priority over Render's. `render.yaml` also generates `VIE_CREDENTIALS_KEY` to encrypt credentials you save from the panel.
+4. **Apply** → first build (~2 min). HTTPS is included, so the guard's camera works. Render assigns a URL like `https://vie.onrender.com` and exposes `RENDER_EXTERNAL_URL`: the app uses it automatically as a fallback for invitation links even if you do not save a URL. If you want to confirm a URL or use a custom domain, save it in `/plataforma → Message integrations`; the saved URL has priority over Render's. `render.yaml` also generates `VIE_CREDENTIALS_KEY` to encrypt credentials you save from the panel and `VIE_PII_KEY` to encrypt PII; if your existing service has no `VIE_PII_KEY`, set it in Render or the app will derive it from `VIE_SECRET` with a warning.
 
 You can also use the button:
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/efsierraa/VIE)
@@ -502,7 +504,8 @@ Spanish version in
 - Mandatory TOTP 2FA for administration and platform ([guide](docs/2fa-admin-en.md)); QR codes signed with HMAC (separate salt) and single-use.
 - Global per-IP limit (configurable token bucket, `429` with `Retry-After`), per-route limits for login, 2FA, invitations, scans, password changes, and integrations, and a maximum request size (`413`) with bounded memory. The client IP is resolved with a proxy policy on Render (`CF-Connecting-IP` and uvicorn without proxy headers); see [docs/seguridad-ddos.md](docs/seguridad-ddos.md).
 - Security headers (CSP, HSTS...), validated photos without EXIF.
-- Single-use invitations with hashed token and 72-hour expiration.
+- Single-use invitations with HMAC token and 72-hour expiration; active links created before this change are still verified until regenerated.
+- PII encrypted at rest and keyed HMAC for exact searches, with idempotent migration, key rotation, and log redaction ([policy](docs/pii-en.md)).
 - JSON logs, `/health`, 12-month retention for visits and packages, 30 days for package photos, and 12 months for encrypted document support photos, CI with pytest + pip-audit, and verified backups.
 
 **Static analysis.** CodeQL reviews `main` with [Code Scanning](https://github.com/efsierraa/VIE/security/code-scanning). After each merge, open alerts are reviewed: they are fixed or dismissed with the technical justification recorded in the alert. `codeql[...]` comments in code do not silence analysis.

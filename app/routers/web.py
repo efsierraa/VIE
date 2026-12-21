@@ -18,7 +18,7 @@ from jinja2 import pass_context
 from sqlalchemy import and_, false, func, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app import asistente_soporte, i18n, integraciones
+from app import asistente_soporte, i18n, integraciones, pii
 from app.auth import (
     PLATAFORMA_CONJUNTO_COOKIE,
     PLATAFORMA_ORG_COOKIE,
@@ -628,6 +628,12 @@ def paginar(query, pagina: int, por: int):
     return items[:por], pagina > 1, len(items) > por
 
 
+def paginar_lista(items: list, pagina: int, por: int):
+    """Paginación en memoria con la misma semántica que `paginar`."""
+    inicio = (pagina - 1) * por
+    return items[inicio : inicio + por], pagina > 1, len(items) > inicio + por
+
+
 def pager(pagina: int, anterior: bool, siguiente: bool, ruta: str, filtros: dict, clave: str) -> dict:
     """Contexto del paginador; los enlaces conservan todos los filtros."""
     limpios = {k: v for k, v in filtros.items() if v}
@@ -984,9 +990,9 @@ def plataforma_page(
     cuentas_admin = (
         db.query(User)
         .filter(User.role == "admin", User.conjunto_id.isnot(None))
-        .order_by(User.username)
         .all()
     )
+    cuentas_admin.sort(key=lambda u: pii.normalizar_busqueda(u.username))
     admins_por_conjunto: dict[int, list[User]] = {}
     for cuenta in cuentas_admin:
         admins_por_conjunto.setdefault(cuenta.conjunto_id, []).append(cuenta)
@@ -1130,9 +1136,12 @@ def _invitacion_valida(db: Session, token: str) -> Invitation | None:
     """Invitación usable ahora: sin usar, vigente, de un admin en un conjunto activo."""
     if not token:
         return None
+    # Los tokens nuevos usan HMAC con clave; los enlaces activos anteriores a
+    # #263 siguen verificándose con su SHA-256 legado hasta que se regeneren.
+    candidatos = [pii.hmac_token(token), hashlib.sha256(token.encode()).hexdigest()]
     inv = (
         db.query(Invitation)
-        .filter(Invitation.token_hash == hashlib.sha256(token.encode()).hexdigest())
+        .filter(Invitation.token_hash.in_(candidatos))
         .first()
     )
     if inv is None or inv.used_at is not None or inv.revoked_at is not None:
@@ -1391,8 +1400,13 @@ def guarda_page(
     )
     q_a = q_activas.strip()
     if q_a:
-        activas_q = activas_q.filter(Visit.visitor_name.ilike(f"%{q_a}%"))
-    activas, a_ant, a_sig = paginar(activas_q.order_by(Visit.entry_at.desc()), _pagina(pagina_a), 25)
+        candidatas = activas_q.order_by(Visit.entry_at.desc()).all()
+        filtradas = [v for v in candidatas if pii.contiene_token(v.visitor_name, q_a)]
+        activas, a_ant, a_sig = paginar_lista(filtradas, _pagina(pagina_a), 25)
+    else:
+        activas, a_ant, a_sig = paginar(
+            activas_q.order_by(Visit.entry_at.desc()), _pagina(pagina_a), 25
+        )
 
     visitas_pagina = list(ingresos) + list(activas)
     fotos_documento = fotos_documento_presentes(
@@ -1518,53 +1532,66 @@ def piscina_page(
     )
     if q.strip():
         texto = q.strip()[:60]
+        candidatos = abiertos.order_by(PoolAccess.entry_at.desc()).all()
+        ids_res = {f.resident_id for f in candidatos if f.resident_id}
+        residentes = (
+            {
+                u.id: u
+                for u in db.query(User)
+                .filter(
+                    User.conjunto_id == user.conjunto_id,
+                    User.role == "residente",
+                    User.id.in_(ids_res),
+                )
+                .all()
+            }
+            if ids_res
+            else {}
+        )
         condiciones = []
         if cfg["usa_torre"]:
             destino = parse_destino(cfg, texto)
             if destino:
                 torre, apto = destino
-                condiciones.append(
-                    and_(
-                        PoolAccess.tower == torre,
-                        PoolAccess.apartment.ilike(apto, escape="!"),
+                buscado = pii.normalizar_busqueda(apto)
+
+                def _destino(f):
+                    return (f.tower or "") == torre and (
+                        pii.normalizar_busqueda(f.apartment) == buscado
                     )
-                )
+
+                condiciones.append(_destino)
             tokens = [t for t in texto.split() if not t.isdigit()][:10]
         else:
             tokens = texto.split()[:10]
-        for token in tokens:
-            like = patron_like(token)
-            por_nombre = or_(
-                PoolAccess.menor_nombre.ilike(like, escape="!"),
-                PoolAccess.invitado_nombre.ilike(like, escape="!"),
-            )
-            rids = [
-                u.id
-                for u in db.query(User.id)
-                .filter(
-                    User.conjunto_id == user.conjunto_id,
-                    User.role == "residente",
-                    or_(
-                        User.nombres.ilike(like, escape="!"),
-                        User.apellidos.ilike(like, escape="!"),
-                        User.username.ilike(like, escape="!"),
-                    ),
-                )
-                .all()
-            ]
-            if not cfg["usa_torre"]:
-                por_nombre = or_(
-                    PoolAccess.apartment.ilike(like, escape="!"),
-                    por_nombre,
-                )
-            condiciones.append(or_(por_nombre, PoolAccess.resident_id.in_(rids)) if rids else por_nombre)
+
+        def _por_token(token):
+            def _coincide(f):
+                residente = residentes.get(f.resident_id)
+                valores = [f.menor_nombre, f.invitado_nombre]
+                if not cfg["usa_torre"]:
+                    valores.append(f.apartment)
+                if residente is not None:
+                    valores.extend(
+                        [residente.nombres, residente.apellidos, residente.username]
+                    )
+                return any(pii.contiene_token(v, token) for v in valores)
+
+            return _coincide
+
+        condiciones.extend(_por_token(token) for token in tokens)
         if condiciones:
-            abiertos = abiertos.filter(
-                or_(*condiciones) if cfg["usa_torre"] else and_(*condiciones)
-            )
+            if cfg["usa_torre"]:
+                filtrados = [f for f in candidatos if any(c(f) for c in condiciones)]
+            else:
+                filtrados = [f for f in candidatos if all(c(f) for c in condiciones)]
         else:
-            abiertos = abiertos.filter(false())  # número sin su par (torre o apto solo): sin resultados
-    activos, a_ant, a_sig = paginar(abiertos.order_by(PoolAccess.entry_at.desc()), _pagina(pagina_a), 25)
+            filtrados = []
+        activos, a_ant, a_sig = paginar_lista(filtrados, _pagina(pagina_a), 25)
+    else:
+        activos, a_ant, a_sig = paginar(
+            abiertos.order_by(PoolAccess.entry_at.desc()), _pagina(pagina_a), 25
+        )
 
     zona = _zona_de_usuario(user)
     today_local = utcnow().replace(tzinfo=timezone.utc).astimezone(zona).date()
@@ -1796,30 +1823,29 @@ def admin_cuentas_page(
         db.query(User)
         .options(joinedload(User.conjunto))
         .filter(User.conjunto_id == user.conjunto_id)
-        .order_by(User.role, User.username)
     )
-    if q.strip():
-        for token in q.strip()[:60].split()[:10]:
-            like = patron_like(token)
-            campos_busqueda = [
-                User.username.ilike(like, escape="!"),
-                User.nombres.ilike(like, escape="!"),
-                User.apellidos.ilike(like, escape="!"),
-                User.celular.ilike(like, escape="!"),
-                User.email.ilike(like, escape="!"),
-                User.apartment.ilike(like, escape="!"),
-            ]
-            if cfg["usa_torre"]:
-                campos_busqueda.append(User.tower.ilike(like, escape="!"))
-            query = query.filter(or_(*campos_busqueda))
     if rol in ROLES:
         query = query.filter(User.role == rol)
     if estado == "activa":
         query = query.filter(User.active.is_(True))
     elif estado == "inactiva":
         query = query.filter(User.active.is_(False))
-    total = query.count()
-    users, u_ant, u_sig = paginar(query, _pagina(pagina), 50)
+    todos = query.all()
+    tokens = q.strip()[:60].split()[:10]
+    if tokens:
+        campos = ["username", "nombres", "apellidos", "celular", "email", "apartment"]
+        if cfg["usa_torre"]:
+            campos.append("tower")
+        todos = [
+            u
+            for u in todos
+            if pii.coincide_tokens([getattr(u, campo) for campo in campos], tokens)
+        ]
+    todos.sort(
+        key=lambda u: (u.role or "", pii.normalizar_busqueda(u.username))
+    )
+    total = len(todos)
+    users, u_ant, u_sig = paginar_lista(todos, _pagina(pagina), 50)
     ids = [u.id for u in users]
     invitaciones = (
         {i.user_id: i for i in db.query(Invitation).filter(Invitation.user_id.in_(ids)).all()}
@@ -1902,20 +1928,31 @@ def admin_historial_page(
             query = query.filter(Visit.entry_at.isnot(None), Visit.entry_at >= start_utc, Visit.entry_at <= end_utc)
         if estado and estado in VISIT_STATUS:
             query = query.filter(Visit.status == estado)
-        if q:
-            for token in q.split()[:10]:
-                like = patron_like(token)
-                query = query.filter(
-                    or_(
-                        Visit.visitor_name.ilike(like, escape="!"),
-                        Visit.subject.ilike(like, escape="!"),
-                    )
-                )
-        if cfg["usa_torre"] and torre.strip():
-            query = query.filter(Visit.tower == torre.strip().upper())
-        if apto:
-            query = query.filter(func.upper(Visit.apartment) == apto.upper())
-        visits, v_ant, v_sig = paginar(query, _pagina(pagina_v), 50)
+        filtrar = bool(q or (cfg["usa_torre"] and torre.strip()) or apto)
+        if filtrar:
+            candidatas = query.all()
+            if q:
+                tokens = q.split()[:10]
+                candidatas = [
+                    v
+                    for v in candidatas
+                    if pii.coincide_tokens([v.visitor_name, v.subject], tokens)
+                ]
+            if cfg["usa_torre"] and torre.strip():
+                candidatas = [
+                    v for v in candidatas if (v.tower or "") == torre.strip().upper()
+                ]
+            if apto:
+                candidatas = [
+                    v
+                    for v in candidatas
+                    if (v.apartment or "").upper() == apto.upper()
+                ]
+            visits, v_ant, v_sig = paginar_lista(
+                candidatas, _pagina(pagina_v), 50
+            )
+        else:
+            visits, v_ant, v_sig = paginar(query, _pagina(pagina_v), 50)
         params_ingresos = {"tipo": tipo, "fecha": fecha, "estado": estado, "q": q, "apto": apto}
         if cfg["usa_torre"]:
             params_ingresos["torre"] = torre
@@ -1932,22 +1969,39 @@ def admin_historial_page(
             query = query.filter(Package.status == estado)
         if tercero == "1":
             query = query.filter(Package.tercero.is_(True))
-        if q:
-            for token in q.split()[:10]:
-                like = patron_like(token)
-                query = query.filter(
-                    or_(
-                        Package.nombre_tercero.ilike(like, escape="!"),
-                        Package.description.ilike(like, escape="!"),
-                        Package.short_code.ilike(like, escape="!"),
-                        Package.numero_guia.ilike(like, escape="!"),
+        filtrar = bool(q or (cfg["usa_torre"] and torre.strip()) or apto)
+        if filtrar:
+            candidatos = query.all()
+            if q:
+                tokens = q.split()[:10]
+                candidatos = [
+                    p
+                    for p in candidatos
+                    if pii.coincide_tokens(
+                        [
+                            p.nombre_tercero,
+                            p.description,
+                            p.short_code,
+                            p.numero_guia,
+                        ],
+                        tokens,
                     )
-                )
-        if cfg["usa_torre"] and torre.strip():
-            query = query.filter(Package.tower == torre.strip().upper())
-        if apto:
-            query = query.filter(func.upper(Package.apartment) == apto.upper())
-        pkgs, p_ant, p_sig = paginar(query, _pagina(pagina_p), 50)
+                ]
+            if cfg["usa_torre"] and torre.strip():
+                candidatos = [
+                    p for p in candidatos if (p.tower or "") == torre.strip().upper()
+                ]
+            if apto:
+                candidatos = [
+                    p
+                    for p in candidatos
+                    if (p.apartment or "").upper() == apto.upper()
+                ]
+            pkgs, p_ant, p_sig = paginar_lista(
+                candidatos, _pagina(pagina_p), 50
+            )
+        else:
+            pkgs, p_ant, p_sig = paginar(query, _pagina(pagina_p), 50)
         params_paquetes = {"tipo": tipo, "fecha": fecha, "estado": estado, "tercero": tercero, "q": q, "apto": apto}
         if cfg["usa_torre"]:
             params_paquetes["torre"] = torre
@@ -1968,35 +2022,62 @@ def admin_historial_page(
         if fecha_dia:
             start_utc, end_utc = day_window_utc(fecha_dia, zona)
             query = query.filter(PoolAccess.entry_at >= start_utc, PoolAccess.entry_at <= end_utc)
-        if cfg["usa_torre"] and torre.strip():
-            query = query.filter(PoolAccess.tower == torre.strip().upper())
-        if apto:
-            query = query.filter(func.upper(PoolAccess.apartment) == apto.upper())
-        if q:
-            for token in q.split()[:10]:
-                like = patron_like(token)
-                rids = [
-                    u.id
+        filtrar = bool(q or (cfg["usa_torre"] and torre.strip()) or apto)
+        if filtrar:
+            candidatas = query.all()
+            ids_res = {f.resident_id for f in candidatas if f.resident_id}
+            residentes = (
+                {
+                    u.id: u
                     for u in db.query(User)
                     .filter(
                         User.conjunto_id == user.conjunto_id,
                         User.role == "residente",
-                        or_(
-                            User.nombres.ilike(like, escape="!"),
-                            User.apellidos.ilike(like, escape="!"),
-                            User.username.ilike(like, escape="!"),
-                        ),
+                        User.id.in_(ids_res),
                     )
                     .all()
+                }
+                if ids_res
+                else {}
+            )
+            if cfg["usa_torre"] and torre.strip():
+                candidatas = [
+                    f for f in candidatas if (f.tower or "") == torre.strip().upper()
                 ]
-                conds = [
-                    PoolAccess.menor_nombre.ilike(like, escape="!"),
-                    PoolAccess.invitado_nombre.ilike(like, escape="!"),
+            if apto:
+                candidatas = [
+                    f
+                    for f in candidatas
+                    if (f.apartment or "").upper() == apto.upper()
                 ]
-                if rids:
-                    conds.append(PoolAccess.resident_id.in_(rids))
-                query = query.filter(or_(*conds))
-        filas_piscina, s_ant, s_sig = paginar(query, _pagina(pagina_s), 50)
+            if q:
+                tokens = q.split()[:10]
+
+                def _fila_coincide(f, token):
+                    residente = residentes.get(f.resident_id)
+                    valores = [f.menor_nombre, f.invitado_nombre]
+                    if residente is not None:
+                        valores.extend(
+                            [
+                                residente.nombres,
+                                residente.apellidos,
+                                residente.username,
+                            ]
+                        )
+                    return any(pii.contiene_token(v, token) for v in valores)
+
+                candidatas = [
+                    f
+                    for f in candidatas
+                    if all(_fila_coincide(f, token) for token in tokens)
+                ]
+            filas_piscina, s_ant, s_sig = paginar_lista(
+                candidatas, _pagina(pagina_s), 50
+            )
+        else:
+            filas_piscina, s_ant, s_sig = paginar(
+                query, _pagina(pagina_s), 50
+            )
         params_piscina = {"tipo": tipo, "fecha": fecha, "estado": estado, "q": q, "apto": apto}
         if cfg["usa_torre"]:
             params_piscina["torre"] = torre
