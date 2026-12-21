@@ -67,7 +67,9 @@ A regra de o que é publicado na wiki e como é atualizado está em
 [docs/wiki-publicacion.md](docs/wiki-publicacion.md). As versões deste README estão em
 [README.en.md](README.en.md), [README.pt.md](README.pt.md) e [README.fr.md](README.fr.md).
 O desenvolvimento, a implantação, os backups, a segurança e as bitácoras técnicas continuam
-neste README e em [`docs/`](docs/).
+neste README e em [`docs/`](docs/). O percurso da primeira versão estável está em
+[docs/mvp.html](docs/mvp.html): um relatório visual autocontido, em espanhol, com os
+commits, pull requests e issues do MVP.
 
 ## Idiomas
 
