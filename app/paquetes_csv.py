@@ -150,8 +150,15 @@ def _error_archivo(clave: str, **parametros) -> HTTPException:
 
 def _mapear_cabecera(cabecera: list[str], cfg: dict) -> dict[int, str]:
     alias = {columna: columna for columna in COLUMNAS}
-    alias[_clave_columna(cfg["etiqueta_torre"])] = "torre"
-    alias[_clave_columna(cfg["etiqueta_apartamento"])] = "apartamento"
+    for etiqueta, destino in (
+        (cfg["etiqueta_torre"], "torre"),
+        (cfg["etiqueta_apartamento"], "apartamento"),
+    ):
+        clave = _clave_columna(etiqueta)
+        # Una etiqueta no puede robar el nombre de una columna reservada ni
+        # sobrescribir otra etiqueta ya registrada.
+        if clave and clave not in alias:
+            alias[clave] = destino
     mapa: dict[int, str] = {}
     vistos: set[str] = set()
     for indice, celda in enumerate(cabecera):
@@ -654,6 +661,10 @@ def _insertar_paquete(
                 db.flush()
             return "creado", None
         except IntegrityError as error:
+            # El with db.begin_nested() ya revirtió el savepoint; la transacción
+            # externa sigue usable para consultar duplicados. Se expulsa el
+            # objeto pendiente por si el rollback del savepoint lo dejó en la
+            # sesión antes de reintentar con un paquete nuevo.
             if pkg in db:
                 db.expunge(pkg)
             original = getattr(error, "orig", error)
@@ -745,8 +756,9 @@ def _procesar(
                         ),
                         "destino": texto_destino(
                             admin,
-                            valores["torre"],
-                            valores["apartamento"],
+                            *normalizar_ubicacion(
+                                admin, valores["torre"], valores["apartamento"]
+                            ),
                         ),
                         "descripcion": valores["descripcion"],
                         "guia": valores["guia"],

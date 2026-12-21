@@ -31,7 +31,11 @@ español e inglés, a 390 × 844, 610 × 900 y 1100 × 900 px.
 - `mediciones_tarjeta_admin`: lista de tres mediciones solo con los campos aplicables a la
   tarjeta de `/admin` (`tarjeta_atajo`, `boton_abrir`, `boton_plantilla`), sin mezclar
   valores no aplicables con listas vacías.
-- `entorno`: datos de la ejecución (navegador, servidor, base aislada y variables).
+- En `filas`, la vista previa usa `crear` para las filas que se crearían; el resultado
+  usa `creado` para las ya creadas. Duplicados y errores conservan `duplicado` y `error` en
+  ambas fases, tal como responde la API.
+- `entorno`: datos de la ejecución (navegador, servidor, base aislada, variables y canales
+  de notificación vacíos).
 
 ## Capturas
 

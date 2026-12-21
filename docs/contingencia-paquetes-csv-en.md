@@ -49,7 +49,7 @@ fecha_hora,destinatario,usuario,nombres,apellidos,torre,apartamento,descripcion,
 
 One row per received package. File **UTF-8**, separated by **commas** (`,`), with a header
 as the first row. Empty lines are ignored. From Excel: “Save as → CSV UTF-8 (comma
-delimited)”.
+delimited)”. A file in `cp1252` or `ISO-8859-1` is rejected as non-UTF-8.
 
 | Column | Required | Rule |
 |---|---|---|

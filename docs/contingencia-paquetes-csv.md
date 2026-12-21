@@ -49,7 +49,8 @@ fecha_hora,destinatario,usuario,nombres,apellidos,torre,apartamento,descripcion,
 
 Una fila por paquete recibido. Archivo **UTF-8**, separado por **comas** (`,`), con la
 primera fila de encabezado. Se ignoran las líneas vacías. Desde Excel: «Guardar como →
-CSV UTF-8 (delimitado por comas)».
+CSV UTF-8 (delimitado por comas)». Un archivo en `cp1252` o `ISO-8859-1` se rechaza como
+no UTF-8.
 
 | Columna | Obligatoria | Regla |
 |---|---|---|

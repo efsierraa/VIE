@@ -215,6 +215,11 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     establecerEstadoCsv(texto("js.paquetes_csv.revisando"));
     try {
       const r = await enviarArchivoCsv(urlPreview);
+      if (!r) {
+        limpiarVistaCsv();
+        mostrarErrorCsv(texto("js.paquetes_csv.elige_archivo"));
+        return;
+      }
       const j = await leerJsonCsv(r);
       if (!r.ok || !j.ok) {
         limpiarVistaCsv();
@@ -274,6 +279,10 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     let exito = false;
     try {
       const r = await enviarArchivoCsv(urlImportar);
+      if (!r) {
+        mostrarErrorCsv(texto("js.paquetes_csv.elige_archivo"));
+        return;
+      }
       const j = await leerJsonCsv(r);
       if (!r.ok || !j.ok) {
         if (r.status === 400 || r.status === 413) limpiarVistaCsv();

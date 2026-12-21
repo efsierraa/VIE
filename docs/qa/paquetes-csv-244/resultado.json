@@ -14,7 +14,8 @@
       "VIE_COOKIE_SECURE": "0",
       "VIE_RATE_LIMIT": "0"
     },
-    "formato_csv": "1 MB, 1000 filas, UTF-8, comas"
+    "notificaciones": "canales SMTP/WhatsApp vacíos",
+    "formato": "1 MB, 1000 filas, UTF-8, comas"
   },
   "mediciones_pagina": [
     {
@@ -22,7 +23,7 @@
       "viewport_alto": 844,
       "scroll_width": 390,
       "client_width": 390,
-      "scroll_height": 2005,
+      "scroll_height": 2023,
       "overflow_x": false,
       "active_element": "BODY",
       "h1": {
@@ -31,7 +32,7 @@
       },
       "tarjeta_ayuda": {
         "width": 358,
-        "height": 1297.36
+        "height": 1315.36
       },
       "tarjeta_importar": {
         "width": 358,
@@ -63,12 +64,6 @@
       "confirmar_oculto": false,
       "confirmar_deshabilitado": true,
       "filas": [],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
-        }
-      ],
       "idioma": "es"
     },
     {
@@ -117,12 +112,6 @@
       "confirmar_oculto": false,
       "confirmar_deshabilitado": true,
       "filas": [],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
-        }
-      ],
       "idioma": "es"
     },
     {
@@ -130,7 +119,7 @@
       "viewport_alto": 900,
       "scroll_width": 1100,
       "client_width": 1100,
-      "scroll_height": 1360,
+      "scroll_height": 1378,
       "overflow_x": false,
       "active_element": "BODY",
       "h1": {
@@ -139,7 +128,7 @@
       },
       "tarjeta_ayuda": {
         "width": 728,
-        "height": 792.55
+        "height": 810.55
       },
       "tarjeta_importar": {
         "width": 728,
@@ -171,12 +160,6 @@
       "confirmar_oculto": false,
       "confirmar_deshabilitado": true,
       "filas": [],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
-        }
-      ],
       "idioma": "es"
     },
     {
@@ -225,12 +208,6 @@
       "confirmar_oculto": false,
       "confirmar_deshabilitado": true,
       "filas": [],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
-        }
-      ],
       "idioma": "en"
     },
     {
@@ -279,12 +256,6 @@
       "confirmar_oculto": false,
       "confirmar_deshabilitado": true,
       "filas": [],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
-        }
-      ],
       "idioma": "en"
     },
     {
@@ -333,12 +304,6 @@
       "confirmar_oculto": false,
       "confirmar_deshabilitado": true,
       "filas": [],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
-        }
-      ],
       "idioma": "en"
     }
   ],
@@ -348,7 +313,7 @@
       "viewport_alto": 844,
       "scroll_width": 390,
       "client_width": 390,
-      "scroll_height": 3617,
+      "scroll_height": 3635,
       "overflow_x": false,
       "active_element": "paquetes-csv-vista",
       "h1": {
@@ -357,7 +322,7 @@
       },
       "tarjeta_ayuda": {
         "width": 358,
-        "height": 1297.36
+        "height": 1315.36
       },
       "tarjeta_importar": {
         "width": 358,
@@ -408,12 +373,6 @@
         {
           "estado": "error",
           "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
-        }
-      ],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
         }
       ],
       "idioma": "es"
@@ -485,12 +444,6 @@
           "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
         }
       ],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
-        }
-      ],
       "idioma": "es"
     },
     {
@@ -498,7 +451,7 @@
       "viewport_alto": 900,
       "scroll_width": 1100,
       "client_width": 1100,
-      "scroll_height": 2076,
+      "scroll_height": 2094,
       "overflow_x": false,
       "active_element": "paquetes-csv-vista",
       "h1": {
@@ -507,7 +460,7 @@
       },
       "tarjeta_ayuda": {
         "width": 728,
-        "height": 792.55
+        "height": 810.55
       },
       "tarjeta_importar": {
         "width": 728,
@@ -558,12 +511,6 @@
         {
           "estado": "error",
           "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
-        }
-      ],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
         }
       ],
       "idioma": "es"
@@ -635,12 +582,6 @@
           "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
         }
       ],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
-        }
-      ],
       "idioma": "en"
     },
     {
@@ -708,12 +649,6 @@
         {
           "estado": "error",
           "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
-        }
-      ],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
         }
       ],
       "idioma": "en"
@@ -785,12 +720,6 @@
           "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
         }
       ],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
-        }
-      ],
       "idioma": "en"
     }
   ],
@@ -800,7 +729,7 @@
       "viewport_alto": 844,
       "scroll_width": 390,
       "client_width": 390,
-      "scroll_height": 3492,
+      "scroll_height": 3510,
       "overflow_x": false,
       "active_element": "paquetes-csv-vista",
       "h1": {
@@ -809,7 +738,7 @@
       },
       "tarjeta_ayuda": {
         "width": 358,
-        "height": 1297.36
+        "height": 1315.36
       },
       "tarjeta_importar": {
         "width": 358,
@@ -860,12 +789,6 @@
         {
           "estado": "error",
           "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
-        }
-      ],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
         }
       ],
       "idioma": "es"
@@ -937,12 +860,6 @@
           "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
         }
       ],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
-        }
-      ],
       "idioma": "es"
     },
     {
@@ -950,7 +867,7 @@
       "viewport_alto": 900,
       "scroll_width": 1100,
       "client_width": 1100,
-      "scroll_height": 1994,
+      "scroll_height": 2012,
       "overflow_x": false,
       "active_element": "paquetes-csv-vista",
       "h1": {
@@ -959,7 +876,7 @@
       },
       "tarjeta_ayuda": {
         "width": 728,
-        "height": 792.55
+        "height": 810.55
       },
       "tarjeta_importar": {
         "width": 728,
@@ -1010,12 +927,6 @@
         {
           "estado": "error",
           "texto": "6Error2026-12-19 10:00Residente · Residente QAT1 · 101 · Paquete ya entregadoRecibió: Guarda QAEstado no importable: «entregado». El CSV solo importa recepciones (estado vacío o en_porteria); un paquete ya entregado o de"
-        }
-      ],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
         }
       ],
       "idioma": "es"
@@ -1087,12 +998,6 @@
           "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
         }
       ],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
-        }
-      ],
       "idioma": "en"
     },
     {
@@ -1162,12 +1067,6 @@
           "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
         }
       ],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
-        }
-      ],
       "idioma": "en"
     },
     {
@@ -1235,12 +1134,6 @@
         {
           "estado": "error",
           "texto": "6Error2026-12-19 10:00Resident · Residente QAT1 · 101 · Paquete ya entregadoReceived by: Guarda QANon-importable status: “entregado”. The CSV only imports receptions (empty status or en_porteria); a package already deliv"
-        }
-      ],
-      "errores": [
-        {
-          "hidden": true,
-          "texto": ""
         }
       ],
       "idioma": "en"

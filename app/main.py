@@ -668,6 +668,8 @@ def _agregar_columnas_contingencia_paquetes() -> None:
         )
 
     def clave_legible(valor) -> str:
+        # La clave puede venir de marca_unica (texto libre del CSV): se redacta
+        # con el mismo filtro de credenciales y se recorta antes del log.
         texto = _sin_credenciales(str(valor))
         texto = "".join(c if c.isprintable() else "?" for c in texto)[:60]
         return texto
@@ -721,12 +723,15 @@ def _agregar_columnas_contingencia_paquetes() -> None:
             )
         if not indice_valido(nombre, columnas):
             raise RuntimeError(mensaje_error)
+    # La comprobación de duplicados y el CREATE van en transacciones separadas:
+    # si otro proceso inserta un duplicado entre ambas, CREATE falla y el
+    # arranque se detiene con mensaje_error (nunca queda un índice inválido).
 
     asegurar_indice(
         "uq_packages_conjunto_clave_contingencia",
         ["conjunto_id", "clave_contingencia"],
         "SELECT conjunto_id, clave_contingencia, COUNT(*) FROM packages "
-        "WHERE clave_contingencia IS NOT NULL "
+        "WHERE conjunto_id IS NOT NULL AND clave_contingencia IS NOT NULL "
         "GROUP BY conjunto_id, clave_contingencia HAVING COUNT(*) > 1",
         "CREATE UNIQUE INDEX IF NOT EXISTS uq_packages_conjunto_clave_contingencia "
         "ON packages (conjunto_id, clave_contingencia)",
@@ -739,8 +744,8 @@ def _agregar_columnas_contingencia_paquetes() -> None:
         "uq_packages_contingencia_guia_porteria",
         ["conjunto_id", "numero_guia"],
         "SELECT conjunto_id, numero_guia, COUNT(*) FROM packages "
-        "WHERE importado_contingencia AND status = 'en_porteria' "
-        "AND numero_guia IS NOT NULL "
+        "WHERE conjunto_id IS NOT NULL AND importado_contingencia "
+        "AND status = 'en_porteria' AND numero_guia IS NOT NULL "
         "GROUP BY conjunto_id, numero_guia HAVING COUNT(*) > 1",
         "CREATE UNIQUE INDEX IF NOT EXISTS uq_packages_contingencia_guia_porteria "
         "ON packages (conjunto_id, numero_guia) "
