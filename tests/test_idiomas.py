@@ -69,7 +69,7 @@ def test_contexto_plantilla_usa_el_idioma_del_contexto():
     try:
         contexto = i18n.contexto_plantilla(None)
         assert contexto["idioma"] == "en"
-        assert contexto["lang_html"] == "en"
+        assert contexto["lang_html"] == "en-US"
         assert contexto["t"]("login.titulo") == "Sign in"
     finally:
         i18n.restaurar_idioma_contexto(token, anterior)
@@ -149,7 +149,7 @@ def test_espanol_es_el_idioma_por_defecto(client):
     assert 'action="/idioma"' in selector
     assert 'role="group" aria-label="Idioma"' in selector
     assert 'aria-label="Español (Latinoamérica)" aria-current="true"' in selector
-    assert 'aria-label="English"' in selector
+    assert 'aria-label="Inglés (Estados Unidos)"' in selector
     assert 'aria-label="Portugués (Brasil)"' in selector
     assert re.findall(r'name="idioma" value="([^"]+)"', selector) == ["es", "en", "pt"]
     assert selector.count('aria-current="true"') == 1
@@ -172,12 +172,12 @@ def test_selector_guarda_cookie_y_cambia_pagina(client):
 
     r = client.get("/login")
     assert r.status_code == 200
-    assert '<html lang="en" dir="ltr">' in r.text
+    assert '<html lang="en-US" dir="ltr">' in r.text
     assert "Sign in" in r.text
     selector = _selector_idioma(r.text)
     assert 'role="group" aria-label="Language"' in selector
     assert 'aria-label="Spanish (Latin America)"' in selector
-    assert 'aria-label="English" aria-current="true"' in selector
+    assert 'aria-label="English (United States)" aria-current="true"' in selector
     assert 'aria-label="Portuguese (Brazil)"' in selector
     assert selector.count('aria-current="true"') == 1
     assert "aria-pressed" not in selector
@@ -199,7 +199,7 @@ def test_selector_guarda_cookie_pt_y_declara_html_lang_pt_br(client):
     assert 'role="group" aria-label="Idioma"' in selector
     assert 'aria-label="Português (Brasil)" aria-current="true"' in selector
     assert 'aria-label="Espanhol (América Latina)"' in selector
-    assert 'aria-label="English"' in selector
+    assert 'aria-label="Inglês (Estados Unidos)"' in selector
     assert selector.count('aria-current="true"') == 1
     assert "aria-pressed" not in selector
     assert "/i18n/pt.js" in r.text
@@ -248,17 +248,17 @@ def _selector_idioma(pagina: str) -> str:
     [
         ("es", "Idioma", {
             "es": "Español (Latinoamérica)",
-            "en": "English",
+            "en": "Inglés (Estados Unidos)",
             "pt": "Portugués (Brasil)",
         }),
         ("en", "Language", {
             "es": "Spanish (Latin America)",
-            "en": "English",
+            "en": "English (United States)",
             "pt": "Portuguese (Brazil)",
         }),
         ("pt", "Idioma", {
             "es": "Espanhol (América Latina)",
-            "en": "English",
+            "en": "Inglês (Estados Unidos)",
             "pt": "Português (Brasil)",
         }),
     ],
@@ -276,7 +276,7 @@ def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, i
     assert re.findall(r'name="idioma" value="([^"]+)"', selector) == ["es", "en", "pt"]
     opciones = (
         ("es", "ES", nombres["es"], "/static/bandera-co.svg"),
-        ("en", "EN", nombres["en"], "/static/bandera-gb.svg"),
+        ("en", "EN", nombres["en"], "/static/bandera-us.svg"),
         ("pt", "PT", nombres["pt"], "/static/bandera-br.svg"),
     )
     for codigo, sigla, nombre, bandera in opciones:
@@ -293,7 +293,7 @@ def test_selector_de_idioma_muestra_banderas_siglas_y_nombre_accesible(client, i
     client.cookies.clear()
 
 
-@pytest.mark.parametrize("bandera", ["bandera-co.svg", "bandera-gb.svg", "bandera-br.svg"])
+@pytest.mark.parametrize("bandera", ["bandera-co.svg", "bandera-us.svg", "bandera-br.svg"])
 def test_banderas_del_selector_son_assets_locales(client, bandera):
     r = client.get(f"/static/{bandera}")
     assert r.status_code == 200
@@ -305,6 +305,43 @@ def test_banderas_cubren_todos_los_idiomas():
     assert set(i18n.BANDERAS_IDIOMA) == set(i18n.IDIOMAS)
     for ruta in i18n.BANDERAS_IDIOMA.values():
         assert (RAIZ / "app" / ruta.lstrip("/")).is_file()
+
+
+def test_ingles_declara_variante_de_estados_unidos_y_conserva_codigo_en():
+    assert i18n.LANG_HTML == {"es": "es", "en": "en-US", "pt": "pt-BR"}
+    assert i18n.BANDERAS_IDIOMA == {
+        "es": "/static/bandera-co.svg",
+        "en": "/static/bandera-us.svg",
+        "pt": "/static/bandera-br.svg",
+    }
+    assert (RAIZ / "app" / "static" / "bandera-us.svg").is_file()
+    assert not (RAIZ / "app" / "static" / "bandera-gb.svg").exists()
+
+
+def test_ingles_sirve_bandera_us_y_conserva_cookie_y_catalogo_js(client):
+    client.cookies.clear()
+    r = client.post(
+        "/idioma",
+        data={"idioma": "en", "siguiente": "/login"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    assert "vie_idioma=en" in r.headers["set-cookie"]
+
+    r = client.get("/login")
+    assert r.status_code == 200
+    assert '<html lang="en-US" dir="ltr">' in r.text
+    selector = _selector_idioma(r.text)
+    assert 'name="idioma" value="en"' in selector
+    assert 'src="/static/bandera-us.svg"' in selector
+    assert 'aria-label="English (United States)" aria-current="true"' in selector
+    assert "/i18n/en.js" in r.text
+
+    bandera = client.get("/static/bandera-us.svg")
+    assert bandera.status_code == 200
+    assert bandera.headers["content-type"].startswith("image/svg+xml")
+    assert "<svg" in bandera.text
+    client.cookies.clear()
 
 
 def test_catalogo_no_conserva_claves_del_selector_anterior():
@@ -319,8 +356,9 @@ def test_idioma_es_declara_variante_neutral_latinoamericana():
     datos = _catalogos()
     assert datos["es"]["idioma.nombre.es"] == "Español (Latinoamérica)"
     assert datos["en"]["idioma.nombre.es"] == "Spanish (Latin America)"
-    assert datos["es"]["idioma.nombre.en"] == "English"
-    assert datos["en"]["idioma.nombre.en"] == "English"
+    assert datos["es"]["idioma.nombre.en"] == "Inglés (Estados Unidos)"
+    assert datos["en"]["idioma.nombre.en"] == "English (United States)"
+    assert datos["pt"]["idioma.nombre.en"] == "Inglês (Estados Unidos)"
     assert datos["es"]["idioma.nombre.pt"] == "Portugués (Brasil)"
     assert datos["en"]["idioma.nombre.pt"] == "Portuguese (Brazil)"
     assert datos["pt"]["idioma.nombre.pt"] == "Português (Brasil)"
@@ -334,9 +372,14 @@ def test_idioma_es_declara_variante_neutral_latinoamericana():
     assert "español neutral de Latinoamérica (LATAM)" in (RAIZ / "docs" / "idiomas.md").read_text(encoding="utf-8")
     assert "español neutral de Latinoamérica (LATAM)" in (RAIZ / "README.md").read_text(encoding="utf-8")
     assert "neutral Latin American Spanish (LATAM)" in (RAIZ / "README.en.md").read_text(encoding="utf-8")
-    for pagina in ("Home.md", "Home-en.md"):
+    for pagina, variante in (
+        ("Home.md", "Estados Unidos"),
+        ("Home-en.md", "United States"),
+        ("Home-pt.md", "Estados Unidos"),
+    ):
         wiki = (RAIZ / "docs" / "wiki" / pagina).read_text(encoding="utf-8")
         assert "LATAM" in wiki and "ES" in wiki and "EN" in wiki
+        assert variante in wiki
 
 
 def test_catalogo_js_del_idioma_activo(client):
@@ -458,7 +501,7 @@ def test_pagina_residente_en_ingles(client):
     client.cookies.set("vie_idioma", "en")
     r = client.get("/residente")
     assert r.status_code == 200
-    assert '<html lang="en" dir="ltr">' in r.text
+    assert '<html lang="en-US" dir="ltr">' in r.text
     assert "My residence" in r.text
     assert "New visit" in r.text
     client.cookies.clear()

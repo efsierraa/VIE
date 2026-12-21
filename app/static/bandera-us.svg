@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40">
+  <defs>
+    <path id="e" fill="#fff" d="M0-.9L.202-.278L.856-.278L.327.106L.529.728L0.344L-.529.728L-.327.106L-.856-.278L-.202-.278Z"/>
+  </defs>
+  <rect width="60" height="40" fill="#fff"/>
+  <g fill="#B22234">
+    <rect width="60" height="3.0769"/>
+    <rect y="6.1538" width="60" height="3.0769"/>
+    <rect y="12.3077" width="60" height="3.0769"/>
+    <rect y="18.4615" width="60" height="3.0769"/>
+    <rect y="24.6154" width="60" height="3.0769"/>
+    <rect y="30.7692" width="60" height="3.0769"/>
+    <rect y="36.9231" width="60" height="3.0769"/>
+  </g>
+  <rect width="24" height="21.5385" fill="#3C3B6E"/>
+  <g>
+    <use href="#e" x="2" y="2.1538"/><use href="#e" x="6" y="2.1538"/><use href="#e" x="10" y="2.1538"/><use href="#e" x="14" y="2.1538"/><use href="#e" x="18" y="2.1538"/><use href="#e" x="22" y="2.1538"/>
+    <use href="#e" x="4" y="4.3077"/><use href="#e" x="8" y="4.3077"/><use href="#e" x="12" y="4.3077"/><use href="#e" x="16" y="4.3077"/><use href="#e" x="20" y="4.3077"/>
+    <use href="#e" x="2" y="6.4615"/><use href="#e" x="6" y="6.4615"/><use href="#e" x="10" y="6.4615"/><use href="#e" x="14" y="6.4615"/><use href="#e" x="18" y="6.4615"/><use href="#e" x="22" y="6.4615"/>
+    <use href="#e" x="4" y="8.6154"/><use href="#e" x="8" y="8.6154"/><use href="#e" x="12" y="8.6154"/><use href="#e" x="16" y="8.6154"/><use href="#e" x="20" y="8.6154"/>
+    <use href="#e" x="2" y="10.7692"/><use href="#e" x="6" y="10.7692"/><use href="#e" x="10" y="10.7692"/><use href="#e" x="14" y="10.7692"/><use href="#e" x="18" y="10.7692"/><use href="#e" x="22" y="10.7692"/>
+    <use href="#e" x="4" y="12.9231"/><use href="#e" x="8" y="12.9231"/><use href="#e" x="12" y="12.9231"/><use href="#e" x="16" y="12.9231"/><use href="#e" x="20" y="12.9231"/>
+    <use href="#e" x="2" y="15.0769"/><use href="#e" x="6" y="15.0769"/><use href="#e" x="10" y="15.0769"/><use href="#e" x="14" y="15.0769"/><use href="#e" x="18" y="15.0769"/><use href="#e" x="22" y="15.0769"/>
+    <use href="#e" x="4" y="17.2308"/><use href="#e" x="8" y="17.2308"/><use href="#e" x="12" y="17.2308"/><use href="#e" x="16" y="17.2308"/><use href="#e" x="20" y="17.2308"/>
+    <use href="#e" x="2" y="19.3846"/><use href="#e" x="6" y="19.3846"/><use href="#e" x="10" y="19.3846"/><use href="#e" x="14" y="19.3846"/><use href="#e" x="18" y="19.3846"/><use href="#e" x="22" y="19.3846"/>
+  </g>
+</svg>

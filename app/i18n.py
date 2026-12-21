@@ -29,10 +29,10 @@ IDIOMA_POR_DEFECTO = "es"
 COOKIE_IDIOMA = "vie_idioma"
 BANDERAS_IDIOMA = {
     "es": "/static/bandera-co.svg",
-    "en": "/static/bandera-gb.svg",
+    "en": "/static/bandera-us.svg",
     "pt": "/static/bandera-br.svg",
 }
-LANG_HTML = {"es": "es", "en": "en", "pt": "pt-BR"}
+LANG_HTML = {"es": "es", "en": "en-US", "pt": "pt-BR"}
 SEPARADORES_MILES = {"es": ".", "en": ",", "pt": "."}
 if (
     set(BANDERAS_IDIOMA) != set(IDIOMAS)

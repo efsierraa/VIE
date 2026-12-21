@@ -69,11 +69,11 @@ segurança e as bitácoras técnicas continuam neste README e em [`docs/`](docs/
 
 ## Idiomas
 
-A interface está disponível em espanhol neutro da América Latina (LATAM) e em inglês. O
-cabeçalho mostra um seletor com bandeiras (a da Colômbia para espanhol, não a da Espanha,
-e a do Reino Unido para inglês) e as siglas ES e EN que mudam o idioma sem sair da tela
-atual e funcionam sem JavaScript; a preferência fica salva no cookie
-`vie_idioma` por um ano e o espanhol continua como idioma padrão. O app declara o
+A interface está disponível em espanhol neutro da América Latina (LATAM) e em inglês dos
+Estados Unidos. O cabeçalho mostra um seletor com bandeiras (a da Colômbia para espanhol,
+não a da Espanha, e a dos Estados Unidos para inglês) e as siglas ES e EN que mudam o
+idioma sem sair da tela atual e funcionam sem JavaScript; a preferência fica salva no
+cookie `vie_idioma` por um ano e o espanhol continua como idioma padrão. O app declara o
 idioma ativo em `<html lang="...">`, traduz templates, mensagens de JavaScript, erros
 visíveis da API e rótulos de exportação, e lê os textos de `app/i18n/es.json` e
 `app/i18n/en.json`.

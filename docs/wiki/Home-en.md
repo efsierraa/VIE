@@ -34,7 +34,7 @@ To install, develop, deploy, back up, or audit security, see the [repository REA
 
 ## Interface language
 
-The header includes a selector with flags (Colombia for Spanish, United Kingdom for English) and the **ES** and **EN** codes. Spanish is neutral Latin American Spanish (LATAM), not from Spain. Choosing an option reloads the screen in that language without changing the route, and the preference is stored in this browser for one year; Spanish is the default. The selector works with a keyboard and screen reader, and the active language is highlighted.
+The header includes a selector with flags (Colombia for Spanish, United States for English) and the **ES** and **EN** codes. Spanish is neutral Latin American Spanish (LATAM), not from Spain. Choosing an option reloads the screen in that language without changing the route, and the preference is stored in this browser for one year; Spanish is the default. The selector works with a keyboard and screen reader, and the active language is highlighted.
 
 ## What is published here
 

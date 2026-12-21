@@ -28,7 +28,7 @@
     const traducido = typeof traducir === "function" ? traducir(clave) : "";
     if (typeof traducido === "string" && traducido && traducido !== clave) return traducido;
     if (idioma === "pt") return "Português (Brasil)";
-    if (idioma === "en") return "English";
+    if (idioma === "en") return "English (United States)";
     return "Español (Latinoamérica)";
   }
 
