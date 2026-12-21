@@ -1,0 +1,2254 @@
+"""Presupuesto, precios, límites dinámicos y telemetría del asistente (#265).
+
+Este módulo concentra las reglas puras y las consultas de la parte backend del
+asistente de soporte:
+
+- Calcula el costo estimado de una llamada al modelo con los precios
+  configurables por millón de tokens (un modelo sin precio cuesta 0).
+- Registra un evento por solicitud al modelo o por rechazo/demora, con
+  snapshots de identidad y métricas; nunca guarda la pregunta ni la respuesta.
+- Calcula el consumo mensual UTC, la proyección al cierre del mes y la
+  allowance diaria efectiva por usuario (override del superadmin y dinámica
+  según presupuesto restante, proyección y demanda activa).
+- Implementa la auditoría de cambios de plataforma y la exportación JSON/CSV.
+
+Las fórmulas y los casos borde están documentados en `docs/asistente-soporte.md`.
+"""
+
+from __future__ import annotations
+
+import calendar
+import csv
+import hashlib
+import hmac
+import io
+import json
+import logging
+import math
+import re
+import secrets
+import unicodedata
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from typing import Any
+
+from sqlalchemy import case, func, text
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app.database import SessionLocal
+from app.models import (
+    AsistenteAuditoria,
+    AsistenteConfig,
+    AsistentePrecio,
+    AsistenteUsoEvento,
+    AsistenteUsuarioPolitica,
+    Conjunto,
+    User,
+)
+from app.utils import patron_like, utcnow
+
+log = logging.getLogger("vie")
+
+ID_CONFIG = 1
+MAX_PRESUPUESTO_TOKENS = 1_000_000_000
+MAX_PRESUPUESTO_USD = Decimal("1000000")
+MAX_PRECIO_USD_MILLON = Decimal("100000")
+MAX_MARGEN_PCT = 100
+MAX_DELAY_SEGUNDOS = 3600
+MAX_DELAY_UMBRAL = 1_000_000
+MAX_ALLOWANCE_DIARIA = 1_000_000
+MAX_PENALIZACION_DIAS = 366
+MAX_TOKENS_PROVEEDOR = 1_000_000_000
+MAX_USUARIOS_POR_PAGINA = 100
+MAX_EXPORT_POR_PAGINA = 1000
+# Tope absoluto de página: evita OFFSET arbitrariamente grandes; además se
+# omite la consulta paginada cuando el desplazamiento supera el total.
+MAX_PAGINA = 10_000
+MAX_RANGO_DIAS = 366
+DIAS_POR_DEFECTO = 30
+TOP_USUARIOS_LIMITE = 10
+EXPORT_TOKEN_BYTES = 32
+ESTADOS_EVENTO = ("ok", "rechazada", "demorada", "error")
+
+SEIS_DECIMALES = Decimal("0.000001")
+UN_MILLON = Decimal("1_000_000")
+
+CAMPOS_PRESUPUESTO = {
+    "presupuesto_mensual_tokens",
+    "presupuesto_mensual_usd",
+    "precios",
+    "allowance_dinamica",
+    "margen_dinamico_pct",
+    "delay_umbral_solicitudes",
+    "delay_segundos",
+    "presupuesto_duro",
+}
+CAMPOS_POLITICA = {"allowance_diaria", "delay_segundos", "penalizacion_hasta"}
+
+CAMPOS_EXPORTACION = (
+    "fecha_utc",
+    "hora_utc",
+    "username",
+    "rol",
+    "conjunto_id",
+    "conjunto",
+    "modelo",
+    "tokens_entrada",
+    "tokens_salida",
+    "tokens_total",
+    "costo_usd",
+    "estado",
+    "latencia_ms",
+    "demorada",
+    "allowance_efectiva",
+)
+
+
+class DatoAsistenteInvalido(ValueError):
+    """Dato inválido para la API de presupuesto, límites o exportación."""
+
+    def __init__(
+        self,
+        motivo: str,
+        clave: str,
+        *,
+        parametros: dict | None = None,
+        status_code: int = 400,
+    ):
+        self.motivo = motivo
+        self.clave = clave
+        self.parametros = parametros or {}
+        self.status_code = status_code
+        super().__init__(clave)
+
+
+# --- Formato y normalización de valores ---
+
+
+def _decimal(valor: Any) -> Decimal:
+    if valor is None:
+        return Decimal("0")
+    if isinstance(valor, Decimal):
+        return valor
+    if isinstance(valor, bool):
+        raise InvalidOperation("booleano no es decimal")
+    return Decimal(str(valor))
+
+
+def cuantizar_usd(valor: Any) -> Decimal:
+    resultado = _decimal(valor).quantize(SEIS_DECIMALES, rounding=ROUND_HALF_UP)
+    if resultado == 0:
+        return Decimal("0").quantize(SEIS_DECIMALES)
+    return resultado
+
+
+def formatear_usd(valor: Any) -> str:
+    return format(cuantizar_usd(valor), "f")
+
+
+def formatear_iso_utc(momento: datetime | None) -> str | None:
+    if momento is None:
+        return None
+    return momento.replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _normalizar_texto_busqueda(valor: str | None) -> str:
+    texto = unicodedata.normalize("NFKD", valor or "")
+    return "".join(ch for ch in texto if not unicodedata.combining(ch)).lower().strip()
+
+
+def normalizar_entero(
+    valor: Any,
+    *,
+    maximo: int,
+    motivo: str,
+    clave: str,
+    parametros: dict | None = None,
+    permitir_vacio: bool = True,
+) -> int:
+    """Entero 0..maximo; acepta dígitos en texto y vacío como 0 si se permite."""
+    params = {"maximo": maximo, **(parametros or {})}
+    if isinstance(valor, bool):
+        raise DatoAsistenteInvalido(motivo, clave, parametros=params)
+    if isinstance(valor, int):
+        numero = valor
+    elif isinstance(valor, str):
+        texto = valor.strip()
+        if texto == "":
+            if permitir_vacio:
+                return 0
+            raise DatoAsistenteInvalido(motivo, clave, parametros=params)
+        if not texto.isascii() or not texto.isdigit():
+            raise DatoAsistenteInvalido(motivo, clave, parametros=params)
+        numero = int(texto)
+    else:
+        raise DatoAsistenteInvalido(motivo, clave, parametros=params)
+    if numero < 0 or numero > maximo:
+        raise DatoAsistenteInvalido(motivo, clave, parametros=params)
+    return numero
+
+
+def normalizar_decimal(
+    valor: Any,
+    *,
+    maximo: Decimal,
+    motivo: str,
+    clave: str,
+) -> Decimal:
+    """Decimal no negativo con 6 decimales (ROUND_HALF_UP); vacío = 0."""
+    params = {"maximo": format(maximo, "f")}
+    if isinstance(valor, bool):
+        raise DatoAsistenteInvalido(motivo, clave, parametros=params)
+    if isinstance(valor, str):
+        texto = valor.strip()
+        if texto == "":
+            return Decimal("0").quantize(SEIS_DECIMALES)
+        if not re.fullmatch(r"\d+(?:\.\d+)?", texto):
+            raise DatoAsistenteInvalido(motivo, clave, parametros=params)
+        try:
+            numero = Decimal(texto)
+        except InvalidOperation as exc:
+            raise DatoAsistenteInvalido(motivo, clave, parametros=params) from exc
+    elif isinstance(valor, (int, float, Decimal)):
+        if isinstance(valor, float) and not math.isfinite(valor):
+            raise DatoAsistenteInvalido(motivo, clave, parametros=params)
+        try:
+            numero = Decimal(str(valor))
+        except InvalidOperation as exc:
+            raise DatoAsistenteInvalido(motivo, clave, parametros=params) from exc
+    else:
+        raise DatoAsistenteInvalido(motivo, clave, parametros=params)
+    if not numero.is_finite() or numero < 0 or numero > maximo:
+        raise DatoAsistenteInvalido(motivo, clave, parametros=params)
+    return numero.quantize(SEIS_DECIMALES, rounding=ROUND_HALF_UP)
+
+
+def normalizar_booleano(valor: Any, *, motivo: str, clave: str) -> bool:
+    if not isinstance(valor, bool):
+        raise DatoAsistenteInvalido(motivo, clave)
+    return valor
+
+
+def normalizar_modelo(valor: Any) -> str:
+    if not isinstance(valor, str):
+        raise DatoAsistenteInvalido(
+            "precio_invalido", "asistente.precio_invalido", parametros={"maximo": format(MAX_PRECIO_USD_MILLON, "f")}
+        )
+    modelo = valor.strip()
+    if (
+        not modelo
+        or len(modelo) > 120
+        or any(ord(c) < 32 or ord(c) == 127 or c.isspace() for c in modelo)
+    ):
+        raise DatoAsistenteInvalido(
+            "precio_invalido", "asistente.precio_invalido", parametros={"maximo": format(MAX_PRECIO_USD_MILLON, "f")}
+        )
+    return modelo
+
+
+def normalizar_precios(valor: Any) -> list[dict]:
+    if not isinstance(valor, list):
+        raise DatoAsistenteInvalido(
+            "precio_invalido", "asistente.precio_invalido", parametros={"maximo": format(MAX_PRECIO_USD_MILLON, "f")}
+        )
+    resultado = []
+    vistos = set()
+    for item in valor:
+        if not isinstance(item, dict):
+            raise DatoAsistenteInvalido(
+                "precio_invalido",
+                "asistente.precio_invalido",
+                parametros={"maximo": format(MAX_PRECIO_USD_MILLON, "f")},
+            )
+        if set(item.keys()) != {"modelo", "entrada_usd_millon", "salida_usd_millon"}:
+            raise DatoAsistenteInvalido(
+                "precio_invalido",
+                "asistente.precio_invalido",
+                parametros={"maximo": format(MAX_PRECIO_USD_MILLON, "f")},
+            )
+        modelo = normalizar_modelo(item["modelo"])
+        if modelo in vistos:
+            raise DatoAsistenteInvalido(
+                "precio_invalido",
+                "asistente.precio_invalido",
+                parametros={"maximo": format(MAX_PRECIO_USD_MILLON, "f")},
+            )
+        vistos.add(modelo)
+        entrada = normalizar_decimal(
+            item["entrada_usd_millon"],
+            maximo=MAX_PRECIO_USD_MILLON,
+            motivo="precio_invalido",
+            clave="asistente.precio_invalido",
+        )
+        salida = normalizar_decimal(
+            item["salida_usd_millon"],
+            maximo=MAX_PRECIO_USD_MILLON,
+            motivo="precio_invalido",
+            clave="asistente.precio_invalido",
+        )
+        resultado.append(
+            {
+                "modelo": modelo,
+                "entrada_usd_millon": entrada,
+                "salida_usd_millon": salida,
+            }
+        )
+    return sorted(resultado, key=lambda fila: fila["modelo"])
+
+
+def normalizar_presupuesto_patch(datos: Any) -> dict:
+    if not isinstance(datos, dict) or not datos:
+        raise DatoAsistenteInvalido(
+            "presupuesto_invalido", "asistente.presupuesto_campos_invalidos"
+        )
+    desconocidos = set(datos) - CAMPOS_PRESUPUESTO
+    if desconocidos:
+        raise DatoAsistenteInvalido(
+            "presupuesto_invalido", "asistente.presupuesto_campos_invalidos"
+        )
+    normalizado: dict[str, Any] = {}
+    if "presupuesto_mensual_tokens" in datos:
+        normalizado["presupuesto_mensual_tokens"] = normalizar_entero(
+            datos["presupuesto_mensual_tokens"],
+            maximo=MAX_PRESUPUESTO_TOKENS,
+            motivo="presupuesto_invalido",
+            clave="asistente.presupuesto_invalido",
+        )
+    if "presupuesto_mensual_usd" in datos:
+        normalizado["presupuesto_mensual_usd"] = normalizar_decimal(
+            datos["presupuesto_mensual_usd"],
+            maximo=MAX_PRESUPUESTO_USD,
+            motivo="presupuesto_invalido",
+            clave="asistente.presupuesto_invalido",
+        )
+    if "precios" in datos:
+        normalizado["precios"] = normalizar_precios(datos["precios"])
+    if "allowance_dinamica" in datos:
+        normalizado["allowance_dinamica"] = normalizar_booleano(
+            datos["allowance_dinamica"],
+            motivo="presupuesto_invalido",
+            clave="asistente.presupuesto_invalido",
+        )
+    if "presupuesto_duro" in datos:
+        normalizado["presupuesto_duro"] = normalizar_booleano(
+            datos["presupuesto_duro"],
+            motivo="presupuesto_invalido",
+            clave="asistente.presupuesto_invalido",
+        )
+    if "margen_dinamico_pct" in datos:
+        normalizado["margen_dinamico_pct"] = normalizar_entero(
+            datos["margen_dinamico_pct"],
+            maximo=MAX_MARGEN_PCT,
+            motivo="presupuesto_invalido",
+            clave="asistente.margen_invalido",
+        )
+    if "delay_segundos" in datos:
+        normalizado["delay_segundos"] = normalizar_entero(
+            datos["delay_segundos"],
+            maximo=MAX_DELAY_SEGUNDOS,
+            motivo="presupuesto_invalido",
+            clave="asistente.delay_invalido",
+        )
+    if "delay_umbral_solicitudes" in datos:
+        normalizado["delay_umbral_solicitudes"] = normalizar_entero(
+            datos["delay_umbral_solicitudes"],
+            maximo=MAX_DELAY_UMBRAL,
+            motivo="presupuesto_invalido",
+            clave="asistente.umbral_invalido",
+        )
+    return normalizado
+
+
+def normalizar_penalizacion(valor: Any, *, ahora: datetime) -> datetime | None:
+    if valor is None or (isinstance(valor, str) and not valor.strip()):
+        return None
+    if not isinstance(valor, str):
+        raise DatoAsistenteInvalido("politica_invalida", "asistente.penalizacion_invalida")
+    texto = valor.strip()
+    try:
+        momento = datetime.fromisoformat(texto.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise DatoAsistenteInvalido(
+            "politica_invalida", "asistente.penalizacion_invalida"
+        ) from exc
+    if momento.tzinfo is not None:
+        momento = momento.astimezone(timezone.utc).replace(tzinfo=None)
+    momento = momento.replace(microsecond=0)
+    if momento > ahora + timedelta(days=MAX_PENALIZACION_DIAS):
+        raise DatoAsistenteInvalido("politica_invalida", "asistente.penalizacion_invalida")
+    return momento
+
+
+def normalizar_politica_patch(datos: Any, *, ahora: datetime) -> dict:
+    if not isinstance(datos, dict) or not datos:
+        raise DatoAsistenteInvalido("politica_invalida", "asistente.politica_campos_invalidos")
+    if set(datos) - CAMPOS_POLITICA:
+        raise DatoAsistenteInvalido("politica_invalida", "asistente.politica_campos_invalidos")
+    normalizado: dict[str, Any] = {}
+    if "allowance_diaria" in datos:
+        valor = datos["allowance_diaria"]
+        if valor is None:
+            normalizado["allowance_diaria"] = None
+        else:
+            normalizado["allowance_diaria"] = normalizar_entero(
+                valor,
+                maximo=MAX_ALLOWANCE_DIARIA,
+                motivo="politica_invalida",
+                clave="asistente.allowance_invalida",
+                permitir_vacio=False,
+            )
+    if "delay_segundos" in datos:
+        normalizado["delay_segundos"] = normalizar_entero(
+            datos["delay_segundos"],
+            maximo=MAX_DELAY_SEGUNDOS,
+            motivo="politica_invalida",
+            clave="asistente.delay_invalido",
+        )
+    if "penalizacion_hasta" in datos:
+        normalizado["penalizacion_hasta"] = normalizar_penalizacion(
+            datos["penalizacion_hasta"], ahora=ahora
+        )
+    return normalizado
+
+
+def normalizar_formato(valor: Any) -> str:
+    if valor is None or (isinstance(valor, str) and not valor.strip()):
+        return "json"
+    if not isinstance(valor, str):
+        raise DatoAsistenteInvalido("formato_invalido", "asistente.formato_invalido")
+    formato = valor.strip().lower()
+    if formato not in {"json", "csv"}:
+        raise DatoAsistenteInvalido("formato_invalido", "asistente.formato_invalido")
+    return formato
+
+
+def _normalizar_pagina(valor: Any, *, defecto: int, maximo: int | None, clave: str) -> int:
+    if valor is None or (isinstance(valor, str) and not valor.strip()):
+        return defecto
+    if isinstance(valor, bool):
+        raise DatoAsistenteInvalido("paginacion_invalida", clave)
+    if isinstance(valor, int):
+        numero = valor
+    elif isinstance(valor, str):
+        texto = valor.strip()
+        if not texto.isascii() or not texto.isdigit():
+            raise DatoAsistenteInvalido("paginacion_invalida", clave)
+        numero = int(texto)
+    else:
+        raise DatoAsistenteInvalido("paginacion_invalida", clave)
+    if numero < 1:
+        raise DatoAsistenteInvalido("paginacion_invalida", clave)
+    if maximo is not None and numero > maximo:
+        raise DatoAsistenteInvalido("paginacion_invalida", clave)
+    return numero
+
+
+def normalizar_paginacion(
+    pagina: Any, por_pagina: Any, *, max_por_pagina: int
+) -> tuple[int, int]:
+    numero_pagina = _normalizar_pagina(
+        pagina, defecto=1, maximo=None, clave="asistente.paginacion_invalida"
+    )
+    if numero_pagina > MAX_PAGINA:
+        raise DatoAsistenteInvalido(
+            "paginacion_invalida", "asistente.paginacion_invalida"
+        )
+    tamano_pagina = _normalizar_pagina(
+        por_pagina,
+        defecto=25 if max_por_pagina == MAX_USUARIOS_POR_PAGINA else 100,
+        maximo=max_por_pagina,
+        clave="asistente.paginacion_invalida",
+    )
+    return numero_pagina, tamano_pagina
+
+
+def normalizar_conjunto_id(valor: Any) -> int | None:
+    if valor is None or (isinstance(valor, str) and not valor.strip()):
+        return None
+    if isinstance(valor, bool):
+        raise DatoAsistenteInvalido("filtro_invalido", "asistente.filtro_invalido")
+    if isinstance(valor, int):
+        numero = valor
+    elif isinstance(valor, str):
+        texto = valor.strip()
+        if not texto.isascii() or not texto.isdigit():
+            raise DatoAsistenteInvalido("filtro_invalido", "asistente.filtro_invalido")
+        numero = int(texto)
+    else:
+        raise DatoAsistenteInvalido("filtro_invalido", "asistente.filtro_invalido")
+    if numero < 1:
+        raise DatoAsistenteInvalido("filtro_invalido", "asistente.filtro_invalido")
+    return numero
+
+
+def resolver_periodo(
+    desde: str | None, hasta: str | None, *, hoy: date | None = None
+) -> tuple[date, date]:
+    referencia = hoy or utcnow().date()
+    fin = _parsear_fecha(hasta, defecto=referencia)
+    inicio = _parsear_fecha(desde, defecto=fin - timedelta(days=DIAS_POR_DEFECTO - 1))
+    if inicio > fin:
+        raise DatoAsistenteInvalido("periodo_invalido", "asistente.periodo_invalido")
+    if (fin - inicio).days + 1 > MAX_RANGO_DIAS:
+        raise DatoAsistenteInvalido(
+            "periodo_invalido",
+            "asistente.periodo_rango_invalido",
+            parametros={"maximo": MAX_RANGO_DIAS},
+        )
+    return inicio, fin
+
+
+def _parsear_fecha(valor: str | None, *, defecto: date) -> date:
+    if valor is None or (isinstance(valor, str) and not valor.strip()):
+        return defecto
+    if not isinstance(valor, str):
+        raise DatoAsistenteInvalido("periodo_invalido", "asistente.periodo_invalido")
+    texto = valor.strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", texto):
+        raise DatoAsistenteInvalido("periodo_invalido", "asistente.periodo_invalido")
+    try:
+        return date.fromisoformat(texto)
+    except ValueError as exc:
+        raise DatoAsistenteInvalido("periodo_invalido", "asistente.periodo_invalido") from exc
+
+
+# --- Uso del proveedor, costo y proyección ---
+
+
+def extraer_uso_respuesta(datos: Any) -> dict:
+    """Extrae tokens de `usage` con nombres OpenAI (o alias input/output).
+
+    Si `usage` falta o un campo no es un entero no negativo, el valor queda en
+    0; nunca se estiman tokens a partir del texto. `tokens_total` usa el total
+    informado por el proveedor y, si falta, la suma de entrada y salida.
+    """
+    vacio = {
+        "tokens_entrada": 0,
+        "tokens_salida": 0,
+        "tokens_total": 0,
+        "presente": False,
+    }
+    if not isinstance(datos, dict):
+        return vacio
+    usage = datos.get("usage")
+    if not isinstance(usage, dict):
+        return vacio
+
+    def token(*nombres: str) -> int:
+        for nombre in nombres:
+            valor = usage.get(nombre)
+            if isinstance(valor, int) and not isinstance(valor, bool) and valor >= 0:
+                return min(valor, MAX_TOKENS_PROVEEDOR)
+        return 0
+
+    entrada = token("prompt_tokens", "input_tokens")
+    salida = token("completion_tokens", "output_tokens")
+    total = token("total_tokens")
+    if total == 0 and (entrada or salida):
+        total = min(entrada + salida, MAX_TOKENS_PROVEEDOR)
+    return {
+        "tokens_entrada": entrada,
+        "tokens_salida": salida,
+        "tokens_total": total,
+        "presente": True,
+    }
+
+
+def calcular_costo_usd(
+    tokens_entrada: int,
+    tokens_salida: int,
+    entrada_usd_millon: Any,
+    salida_usd_millon: Any,
+) -> Decimal:
+    """Costo estimado en USD: (tokens_entrada × precio_entrada +
+    tokens_salida × precio_salida) / 1.000.000, redondeado a 6 decimales."""
+    entrada = max(int(tokens_entrada or 0), 0)
+    salida = max(int(tokens_salida or 0), 0)
+    precio_entrada = max(_decimal(entrada_usd_millon or 0), Decimal("0"))
+    precio_salida = max(_decimal(salida_usd_millon or 0), Decimal("0"))
+    bruto = (
+        Decimal(entrada) * precio_entrada + Decimal(salida) * precio_salida
+    ) / UN_MILLON
+    return cuantizar_usd(bruto)
+
+
+def calcular_costo_modelo(
+    modelo: str | None, uso: dict, precios: dict[str, dict[str, Decimal]] | None
+) -> Decimal:
+    precio = (precios or {}).get(modelo or "")
+    if not precio:
+        return cuantizar_usd(0)
+    return calcular_costo_usd(
+        uso.get("tokens_entrada", 0),
+        uso.get("tokens_salida", 0),
+        precio.get("entrada_usd_millon", 0),
+        precio.get("salida_usd_millon", 0),
+    )
+
+
+def precios_por_modelo(db: Session) -> dict[str, dict[str, Decimal]]:
+    return {
+        fila.modelo: {
+            "entrada_usd_millon": cuantizar_usd(fila.entrada_usd_millon),
+            "salida_usd_millon": cuantizar_usd(fila.salida_usd_millon),
+        }
+        for fila in db.query(AsistentePrecio).all()
+    }
+
+
+def proyectar_mes(valor: Any, ahora: datetime) -> Decimal:
+    """Proyección lineal al cierre del mes UTC: valor_mes × días_mes / día_actual."""
+    dias_mes = calendar.monthrange(ahora.year, ahora.month)[1]
+    dia = max(ahora.day, 1)
+    return _decimal(valor) * Decimal(dias_mes) / Decimal(dia)
+
+
+def proyectar_tokens(valor: int, ahora: datetime) -> int:
+    proyeccion = proyectar_mes(valor, ahora)
+    return max(0, int(proyeccion.quantize(Decimal("1"), rounding=ROUND_HALF_UP)))
+
+
+def proyectar_costo(valor: Any, ahora: datetime) -> Decimal:
+    return cuantizar_usd(proyectar_mes(valor, ahora))
+
+
+@dataclass(frozen=True)
+class ContextoPresupuesto:
+    ahora: datetime
+    fecha_utc: str
+    tokens_mes: int
+    costo_mes: Decimal
+    solicitudes_mes: int
+    proyeccion_tokens: int
+    proyeccion_costo_usd: Decimal
+    dias_restantes_mes: int
+    demanda_activa: int
+
+
+def _inicio_mes(ahora: datetime) -> str:
+    return ahora.replace(day=1).strftime("%Y-%m-%d")
+
+
+def _inicio_mes_siguiente(ahora: datetime) -> str:
+    if ahora.month == 12:
+        return f"{ahora.year + 1:04d}-01-01"
+    return f"{ahora.year:04d}-{ahora.month + 1:02d}-01"
+
+
+def construir_contexto(
+    db: Session, *, config: AsistenteConfig | None = None, ahora: datetime | None = None
+) -> ContextoPresupuesto:
+    momento = ahora or utcnow()
+    inicio = _inicio_mes(momento)
+    siguiente = _inicio_mes_siguiente(momento)
+    solicitudes_mes = (
+        db.query(func.count(AsistenteUsoEvento.id))
+        .filter(
+            AsistenteUsoEvento.fecha_utc >= inicio,
+            AsistenteUsoEvento.fecha_utc < siguiente,
+            AsistenteUsoEvento.estado == "ok",
+        )
+        .scalar()
+        or 0
+    )
+    fila = (
+        db.query(
+            func.coalesce(func.sum(AsistenteUsoEvento.tokens_total), 0),
+            func.coalesce(func.sum(AsistenteUsoEvento.costo_usd), 0),
+        )
+        .filter(
+            AsistenteUsoEvento.fecha_utc >= inicio,
+            AsistenteUsoEvento.fecha_utc < siguiente,
+        )
+        .one()
+    )
+    tokens_mes = int(fila[0] or 0)
+    costo_mes = cuantizar_usd(fila[1] or 0)
+    fecha_hoy = momento.strftime("%Y-%m-%d")
+    demanda = (
+        db.query(func.count(func.distinct(AsistenteUsoEvento.username)))
+        .filter(AsistenteUsoEvento.fecha_utc == fecha_hoy)
+        .scalar()
+        or 0
+    )
+    dias_mes = calendar.monthrange(momento.year, momento.month)[1]
+    return ContextoPresupuesto(
+        ahora=momento,
+        fecha_utc=fecha_hoy,
+        tokens_mes=tokens_mes,
+        costo_mes=costo_mes,
+        solicitudes_mes=int(solicitudes_mes),
+        proyeccion_tokens=proyectar_tokens(tokens_mes, momento),
+        proyeccion_costo_usd=proyectar_costo(costo_mes, momento),
+        dias_restantes_mes=max(1, dias_mes - momento.day + 1),
+        demanda_activa=max(1, int(demanda)),
+    )
+
+
+def motivos_presupuesto_agotado(
+    config: AsistenteConfig | None, contexto: ContextoPresupuesto
+) -> list[str]:
+    if config is None:
+        return []
+    motivos = []
+    tope_tokens = int(config.presupuesto_mensual_tokens or 0)
+    tope_usd = cuantizar_usd(config.presupuesto_mensual_usd or 0)
+    if tope_tokens > 0 and contexto.tokens_mes >= tope_tokens:
+        motivos.append("tokens")
+    if tope_usd > 0 and contexto.costo_mes >= tope_usd:
+        motivos.append("usd")
+    return motivos
+
+
+# --- Allowance dinámica y límites por usuario ---
+
+
+def calcular_allowance_dinamica(
+    *,
+    presupuesto_tokens: int,
+    presupuesto_usd: Any,
+    tokens_mes: int,
+    costo_mes: Any,
+    solicitudes_mes: int,
+    proyeccion_tokens: int,
+    proyeccion_costo_usd: Any,
+    dias_restantes_mes: int,
+    demanda_activa: int,
+    margen_dinamico_pct: int,
+) -> int | None:
+    """Allowance diaria derivada del presupuesto mensual restante.
+
+    Para cada tope configurado (tokens > 0 y/o USD > 0) con uso promedio
+    positivo se calcula:
+
+      promedio = uso_mes / solicitudes_ok_mes
+      solicitudes_restantes = restante_mes / promedio
+      factor_proyeccion = min(1, tope_mes / proyeccion_mes)
+      cupo_diario = solicitudes_restantes × factor_proyeccion
+                    / días_restantes_mes / demanda_activa
+
+    Se toma el mínimo entre los topes candidatos, se aplica el margen
+    `(100 - margen_dinamico_pct) / 100` y se trunca hacia abajo. Sin historial
+    (`solicitudes_mes == 0`), sin tope o con promedio cero devuelve None: no se
+    inventan solicitudes por llamada.
+    """
+    if solicitudes_mes <= 0 or dias_restantes_mes <= 0:
+        return None
+    demanda = max(int(demanda_activa or 0), 1)
+    candidatos: list[Decimal] = []
+    tope_tokens = int(presupuesto_tokens or 0)
+    if tope_tokens > 0 and tokens_mes > 0:
+        promedio_tokens = Decimal(tokens_mes) / Decimal(solicitudes_mes)
+        if promedio_tokens > 0:
+            restante = max(Decimal(tope_tokens) - Decimal(tokens_mes), Decimal("0"))
+            solicitudes_restantes = restante / promedio_tokens
+            factor = Decimal("1")
+            if proyeccion_tokens > tope_tokens:
+                factor = Decimal(tope_tokens) / Decimal(proyeccion_tokens)
+            candidatos.append(
+                solicitudes_restantes
+                * factor
+                / Decimal(dias_restantes_mes)
+                / Decimal(demanda)
+            )
+    tope_usd = cuantizar_usd(presupuesto_usd or 0)
+    costo_mes_dec = cuantizar_usd(costo_mes or 0)
+    proyeccion_costo = cuantizar_usd(proyeccion_costo_usd or 0)
+    if tope_usd > 0 and costo_mes_dec > 0:
+        promedio_costo = costo_mes_dec / Decimal(solicitudes_mes)
+        if promedio_costo > 0:
+            restante = max(tope_usd - costo_mes_dec, Decimal("0"))
+            solicitudes_restantes = restante / promedio_costo
+            factor = Decimal("1")
+            if proyeccion_costo > tope_usd:
+                factor = tope_usd / proyeccion_costo
+            candidatos.append(
+                solicitudes_restantes
+                * factor
+                / Decimal(dias_restantes_mes)
+                / Decimal(demanda)
+            )
+    if not candidatos:
+        return None
+    base = min(candidatos)
+    margen = max(0, min(int(margen_dinamico_pct or 0), MAX_MARGEN_PCT))
+    con_margen = base * Decimal(100 - margen) / Decimal(100)
+    return max(0, int(con_margen))
+
+
+def calcular_allowance_efectiva(
+    config: AsistenteConfig | None,
+    contexto: ContextoPresupuesto,
+    allowance_override: int | None,
+) -> int | None:
+    """Allowance diaria del usuario: override y dinámica combinadas con mínimo.
+
+    - Sin override ni dinámica: None (sin límite por usuario).
+    - Solo override: el override (0 bloquea, NULL no limita).
+    - Solo dinámica: la dinámica (puede ser None sin historial/presupuesto).
+    - Ambos: min(override, dinámica); el override más bajo siempre manda.
+    """
+    dinamica = None
+    if config is not None and bool(config.allowance_dinamica):
+        dinamica = calcular_allowance_dinamica(
+            presupuesto_tokens=int(config.presupuesto_mensual_tokens or 0),
+            presupuesto_usd=config.presupuesto_mensual_usd or 0,
+            tokens_mes=contexto.tokens_mes,
+            costo_mes=contexto.costo_mes,
+            solicitudes_mes=contexto.solicitudes_mes,
+            proyeccion_tokens=contexto.proyeccion_tokens,
+            proyeccion_costo_usd=contexto.proyeccion_costo_usd,
+            dias_restantes_mes=contexto.dias_restantes_mes,
+            demanda_activa=contexto.demanda_activa,
+            margen_dinamico_pct=int(config.margen_dinamico_pct or 0),
+        )
+    if allowance_override is None:
+        return dinamica
+    if dinamica is None:
+        return allowance_override
+    return min(allowance_override, dinamica)
+
+
+def segundos_hasta_medianoche(ahora: datetime) -> int:
+    siguiente = (ahora + timedelta(days=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    return max(1, int(math.ceil((siguiente - ahora).total_seconds())))
+
+
+def segundos_hasta_inicio_mes(ahora: datetime) -> int:
+    if ahora.month == 12:
+        primero = datetime(ahora.year + 1, 1, 1)
+    else:
+        primero = datetime(ahora.year, ahora.month + 1, 1)
+    return max(1, int(math.ceil((primero - ahora).total_seconds())))
+
+
+@dataclass(frozen=True)
+class DecisionLimite:
+    permitido: bool
+    estado_evento: str = ""
+    motivo: str = ""
+    retry_after: int | None = None
+    clave_mensaje: str = ""
+    parametros: dict = field(default_factory=dict)
+
+
+def evaluar_limites(
+    *,
+    ahora: datetime,
+    allowance_efectiva: int | None,
+    penalizacion_hasta: datetime | None,
+    delay_segundos_usuario: int,
+    solicitudes_ok_hoy: int,
+    intentos_hoy: int,
+    delay_umbral_solicitudes: int,
+    delay_segundos_global: int,
+    presupuesto_duro: bool,
+    presupuesto_agotado: bool,
+) -> DecisionLimite:
+    """Decide si una solicitud pasa, o con qué 429 y evento debe rechazarse.
+
+    Orden: penalización vigente → delay del usuario → presupuesto duro agotado
+    → umbral suave diario → allowance diaria agotada. Nunca duerme al worker:
+    cada bloqueo devuelve `Retry-After` en segundos y el evento correspondiente.
+    """
+    if penalizacion_hasta is not None and penalizacion_hasta > ahora:
+        retry = max(1, int(math.ceil((penalizacion_hasta - ahora).total_seconds())))
+        return DecisionLimite(
+            False,
+            "demorada",
+            "penalizacion",
+            retry,
+            "asistente.penalizado",
+            {"segundos": retry},
+        )
+    if int(delay_segundos_usuario or 0) > 0:
+        retry = int(delay_segundos_usuario)
+        return DecisionLimite(
+            False,
+            "demorada",
+            "demora",
+            retry,
+            "asistente.demora",
+            {"segundos": retry},
+        )
+    if presupuesto_duro and presupuesto_agotado:
+        retry = segundos_hasta_inicio_mes(ahora)
+        return DecisionLimite(
+            False,
+            "rechazada",
+            "presupuesto_agotado",
+            retry,
+            "asistente.presupuesto_agotado",
+            {},
+        )
+    umbral = int(delay_umbral_solicitudes or 0)
+    if umbral > 0 and int(intentos_hoy or 0) >= umbral:
+        retry = int(delay_segundos_global or 0) or segundos_hasta_medianoche(ahora)
+        return DecisionLimite(
+            False,
+            "demorada",
+            "umbral",
+            retry,
+            "asistente.umbral_alcanzado",
+            {"segundos": retry},
+        )
+    if allowance_efectiva is not None and int(solicitudes_ok_hoy or 0) >= allowance_efectiva:
+        retry = segundos_hasta_medianoche(ahora)
+        return DecisionLimite(
+            False,
+            "rechazada",
+            "allowance_agotada",
+            retry,
+            "asistente.allowance_agotada",
+            {},
+        )
+    return DecisionLimite(True)
+
+
+def contar_eventos_usuario(
+    db: Session, username: str, fecha_utc: str, *, estados: tuple[str, ...]
+) -> int:
+    if not username or not estados:
+        return 0
+    return int(
+        db.query(func.count(AsistenteUsoEvento.id))
+        .filter(
+            AsistenteUsoEvento.username == username,
+            AsistenteUsoEvento.fecha_utc == fecha_utc,
+            AsistenteUsoEvento.estado.in_(estados),
+        )
+        .scalar()
+        or 0
+    )
+
+
+def obtener_politica(db: Session, username: str) -> AsistenteUsuarioPolitica | None:
+    if not username:
+        return None
+    return (
+        db.query(AsistenteUsuarioPolitica)
+        .filter(AsistenteUsuarioPolitica.username == username)
+        .first()
+    )
+
+
+# --- Registro de eventos y auditoría ---
+
+
+def _entero_no_negativo(valor: Any) -> int:
+    try:
+        return max(int(valor or 0), 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def registrar_evento_uso(
+    *,
+    username: str,
+    rol: str = "",
+    user_id: int | None = None,
+    conjunto_id: int | None = None,
+    conjunto: str | None = None,
+    modelo: str | None = None,
+    tokens_entrada: int = 0,
+    tokens_salida: int = 0,
+    tokens_total: int | None = None,
+    costo_usd: Any = 0,
+    estado: str = "ok",
+    latencia_ms: int = 0,
+    demorada: bool = False,
+    allowance_efectiva: int | None = None,
+    retry_after: int | None = None,
+    motivo: str = "",
+    fecha_utc: str | None = None,
+    ahora: datetime | None = None,
+) -> bool:
+    """Guarda un evento de uso en una sesión corta propia.
+
+    La firma no admite pregunta, respuesta, fotos ni otro contenido privado.
+    Nunca lanza por un fallo de almacenamiento: registra una advertencia y
+    devuelve False para no enmascarar la respuesta original del asistente.
+    """
+    momento = ahora or utcnow()
+    fecha = fecha_utc or momento.strftime("%Y-%m-%d")
+    entrada = _entero_no_negativo(tokens_entrada)
+    salida = _entero_no_negativo(tokens_salida)
+    total = entrada + salida if tokens_total is None else _entero_no_negativo(tokens_total)
+    if estado not in ESTADOS_EVENTO:
+        estado = "error"
+    evento = AsistenteUsoEvento(
+        created_at=momento,
+        fecha_utc=fecha,
+        username=(username or "").strip()[:50],
+        user_id=user_id,
+        rol=(rol or "").strip()[:20],
+        conjunto_id=conjunto_id,
+        conjunto=(conjunto or "").strip()[:120] or None,
+        modelo=(modelo or "").strip()[:120] or None,
+        tokens_entrada=entrada,
+        tokens_salida=salida,
+        tokens_total=total,
+        costo_usd=cuantizar_usd(costo_usd or 0),
+        estado=estado,
+        latencia_ms=_entero_no_negativo(latencia_ms),
+        demorada=bool(demorada or estado == "demorada"),
+        allowance_efectiva=(
+            int(allowance_efectiva) if allowance_efectiva is not None else None
+        ),
+        retry_after=int(retry_after) if retry_after is not None else None,
+        motivo=(motivo or "").strip()[:40],
+    )
+    try:
+        with SessionLocal() as db_evento:
+            db_evento.add(evento)
+            db_evento.commit()
+        return True
+    except SQLAlchemyError as exc:
+        log.warning("asistente_evento_no_guardado tipo=%s", type(exc).__name__)
+        return False
+
+
+def _agregar_auditoria(
+    db: Session,
+    *,
+    actor: User | str | None,
+    accion: str,
+    entidad: str,
+    detalle: Any,
+    ahora: datetime | None = None,
+) -> tuple[str, str]:
+    username = getattr(actor, "username", None) or str(actor or "") or "sistema"
+    actor_id = getattr(actor, "id", None)
+    texto = (
+        detalle
+        if isinstance(detalle, str)
+        else json.dumps(detalle, ensure_ascii=False, sort_keys=True, default=str)
+    )
+    db.add(
+        AsistenteAuditoria(
+            created_at=ahora or utcnow(),
+            actor=username[:50],
+            actor_id=actor_id,
+            accion=accion[:60],
+            entidad=entidad[:120],
+            detalle=texto or "",
+        )
+    )
+    return username[:50], texto
+
+
+# --- Presupuesto y políticas: lectura, serialización y cambios ---
+
+
+def _config_actual(db: Session) -> AsistenteConfig | None:
+    return db.get(AsistenteConfig, ID_CONFIG)
+
+
+def serializar_presupuesto(
+    db: Session,
+    config: AsistenteConfig | None = None,
+    *,
+    contexto: ContextoPresupuesto | None = None,
+    ahora: datetime | None = None,
+) -> dict:
+    momento = ahora or utcnow()
+    contexto_actual = contexto or construir_contexto(db, config=config, ahora=momento)
+    tope_tokens = int(getattr(config, "presupuesto_mensual_tokens", 0) or 0)
+    tope_usd = cuantizar_usd(getattr(config, "presupuesto_mensual_usd", 0) or 0)
+    restante_tokens = (
+        None if tope_tokens == 0 else max(tope_tokens - contexto_actual.tokens_mes, 0)
+    )
+    restante_usd = (
+        None
+        if tope_usd == 0
+        else formatear_usd(max(tope_usd - contexto_actual.costo_mes, Decimal("0")))
+    )
+    precios = [
+        {
+            "modelo": fila.modelo,
+            "entrada_usd_millon": formatear_usd(fila.entrada_usd_millon),
+            "salida_usd_millon": formatear_usd(fila.salida_usd_millon),
+        }
+        for fila in db.query(AsistentePrecio).order_by(AsistentePrecio.modelo).all()
+    ]
+    return {
+        "mensual_tokens": tope_tokens,
+        "mensual_costo_usd": formatear_usd(tope_usd),
+        "tokens_mes": contexto_actual.tokens_mes,
+        "costo_usd_mes": formatear_usd(contexto_actual.costo_mes),
+        "restante_tokens": restante_tokens,
+        "restante_costo_usd": restante_usd,
+        "proyeccion_tokens": contexto_actual.proyeccion_tokens,
+        "proyeccion_costo_usd": formatear_usd(contexto_actual.proyeccion_costo_usd),
+        "allowance_dinamica": bool(getattr(config, "allowance_dinamica", False)),
+        "margen_dinamico_pct": int(getattr(config, "margen_dinamico_pct", 0) or 0),
+        "presupuesto_duro": bool(getattr(config, "presupuesto_duro", False)),
+        "delay_umbral_solicitudes": int(
+            getattr(config, "delay_umbral_solicitudes", 0) or 0
+        ),
+        "delay_segundos": int(getattr(config, "delay_segundos", 0) or 0),
+        "precios": precios,
+    }
+
+
+def _precios_como_lista(db: Session) -> list[dict]:
+    return [
+        {
+            "modelo": fila.modelo,
+            "entrada_usd_millon": formatear_usd(fila.entrada_usd_millon),
+            "salida_usd_millon": formatear_usd(fila.salida_usd_millon),
+        }
+        for fila in db.query(AsistentePrecio).order_by(AsistentePrecio.modelo).all()
+    ]
+
+
+def actualizar_presupuesto(
+    db: Session,
+    datos: Any,
+    *,
+    actor: User | str,
+    ahora: datetime | None = None,
+) -> dict:
+    """Valida, aplica y audita un PATCH de presupuesto/precios/límites globales."""
+    momento = ahora or utcnow()
+    normalizado = normalizar_presupuesto_patch(datos)
+    config = _config_actual(db)
+    config_nueva = config is None
+    if config is None:
+        config = AsistenteConfig(id=ID_CONFIG)
+    cambios: dict[str, dict] = {}
+    for campo in (
+        "presupuesto_mensual_tokens",
+        "presupuesto_mensual_usd",
+        "allowance_dinamica",
+        "margen_dinamico_pct",
+        "delay_umbral_solicitudes",
+        "delay_segundos",
+        "presupuesto_duro",
+    ):
+        if campo not in normalizado:
+            continue
+        nuevo = normalizado[campo]
+        anterior = getattr(config, campo)
+        if campo == "presupuesto_mensual_usd":
+            anterior_cmp = cuantizar_usd(anterior or 0)
+            nuevo_cmp = cuantizar_usd(nuevo)
+            distinto = anterior_cmp != nuevo_cmp
+            anterior_valor = formatear_usd(anterior_cmp)
+            nuevo_valor = formatear_usd(nuevo_cmp)
+        elif isinstance(nuevo, bool):
+            distinto = bool(anterior) != nuevo
+            anterior_valor = bool(anterior)
+            nuevo_valor = nuevo
+        else:
+            anterior_valor = int(anterior or 0)
+            nuevo_valor = int(nuevo)
+            distinto = anterior_valor != nuevo_valor
+        if distinto:
+            cambios[campo] = {"anterior": anterior_valor, "nuevo": nuevo_valor}
+            setattr(config, campo, nuevo)
+    if "precios" in normalizado:
+        anteriores = _precios_como_lista(db)
+        nuevos = [
+            {
+                "modelo": fila["modelo"],
+                "entrada_usd_millon": formatear_usd(fila["entrada_usd_millon"]),
+                "salida_usd_millon": formatear_usd(fila["salida_usd_millon"]),
+            }
+            for fila in normalizado["precios"]
+        ]
+        if anteriores != nuevos:
+            cambios["precios"] = {"anterior": anteriores, "nuevo": nuevos}
+            autor = (getattr(actor, "username", None) or str(actor or ""))[:50]
+            existentes = {
+                fila.modelo: fila for fila in db.query(AsistentePrecio).all()
+            }
+            modelos_nuevos = {
+                fila["modelo"]: fila for fila in normalizado["precios"]
+            }
+            for modelo, fila_existente in existentes.items():
+                if modelo not in modelos_nuevos:
+                    db.delete(fila_existente)
+            for modelo, fila in modelos_nuevos.items():
+                actual = existentes.get(modelo)
+                if actual is None:
+                    db.add(
+                        AsistentePrecio(
+                            modelo=modelo,
+                            entrada_usd_millon=fila["entrada_usd_millon"],
+                            salida_usd_millon=fila["salida_usd_millon"],
+                            actualizado_por=autor,
+                            actualizado_at=momento,
+                        )
+                    )
+                else:
+                    actual.entrada_usd_millon = fila["entrada_usd_millon"]
+                    actual.salida_usd_millon = fila["salida_usd_millon"]
+                    actual.actualizado_por = autor
+                    actual.actualizado_at = momento
+            # Upsert/borrado incremental dentro de la misma transacción: los
+            # lectores concurrentes ven el estado anterior o el definitivo,
+            # nunca una tabla vacía a medio reemplazo.
+            db.flush()
+    if cambios:
+        if config_nueva:
+            db.add(config)
+        config.actualizado_por = (getattr(actor, "username", None) or str(actor or ""))[:50]
+        config.actualizado_at = momento
+        username, texto = _agregar_auditoria(
+            db,
+            actor=actor,
+            accion="presupuesto_actualizado",
+            entidad="asistente_config",
+            detalle={"cambios": cambios},
+            ahora=momento,
+        )
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            raise DatoAsistenteInvalido(
+                "configuracion_invalida", "asistente.config_conflicto", status_code=409
+            ) from exc
+        except SQLAlchemyError:
+            db.rollback()
+            raise
+        log.info(
+            "asistente_presupuesto_actualizado por=%s campos=%s",
+            username,
+            ",".join(sorted(cambios)),
+        )
+        log.info("asistente_auditoria accion=presupuesto_actualizado por=%s detalle=%s", username, texto)
+    return serializar_presupuesto(db, config, ahora=momento)
+
+
+def _serializar_penalizacion(valor: datetime | None) -> str | None:
+    return formatear_iso_utc(valor) if valor is not None else None
+
+
+def _entrada_usuario(
+    *,
+    username: str,
+    user: User | None,
+    conjunto_nombre: str,
+    agregado: tuple,
+    ultimo_evento: AsistenteUsoEvento | None,
+    politica: AsistenteUsuarioPolitica | None,
+    config: AsistenteConfig | None,
+    contexto: ContextoPresupuesto,
+) -> dict:
+    solicitudes, tokens_total, costo, demoradas, rechazadas = agregado
+    override = (
+        int(politica.allowance_diaria)
+        if politica is not None and politica.allowance_diaria is not None
+        else None
+    )
+    rol = (ultimo_evento.rol if ultimo_evento is not None else "") or (
+        user.role if user is not None else ""
+    )
+    conjunto = (
+        (ultimo_evento.conjunto if ultimo_evento is not None else None)
+        or conjunto_nombre
+        or ""
+    )
+    nombre = ""
+    if user is not None:
+        nombre = f"{user.nombres or ''} {user.apellidos or ''}".strip()
+    return {
+        "username": username,
+        "nombre": nombre,
+        "rol": rol,
+        "conjunto": conjunto,
+        "solicitudes": int(solicitudes or 0),
+        "tokens_total": int(tokens_total or 0),
+        "costo_usd": formatear_usd(costo or 0),
+        "allowance_diaria": override,
+        "allowance_efectiva": calcular_allowance_efectiva(config, contexto, override),
+        "delay_segundos": int(politica.delay_segundos or 0) if politica is not None else 0,
+        "penalizacion_hasta": _serializar_penalizacion(
+            politica.penalizacion_hasta if politica is not None else None
+        ),
+        "demoradas": int(demoradas or 0),
+        "rechazadas": int(rechazadas or 0),
+    }
+
+
+def _mapa_usuarios(db: Session) -> dict[str, User]:
+    usuarios: dict[str, User] = {}
+    for usuario in db.query(User).order_by(User.id).all():
+        usuarios.setdefault(usuario.username, usuario)
+    return usuarios
+
+
+def _mapa_conjuntos(db: Session) -> dict[int, str]:
+    return {fila.id: fila.name for fila in db.query(Conjunto).all()}
+
+
+def _agregados_por_username(
+    db: Session, inicio: date, fin: date, *, solo: set[str] | None = None
+) -> dict[str, tuple]:
+    consulta = db.query(
+        AsistenteUsoEvento.username,
+        func.count(AsistenteUsoEvento.id),
+        func.coalesce(func.sum(AsistenteUsoEvento.tokens_total), 0),
+        func.coalesce(func.sum(AsistenteUsoEvento.costo_usd), 0),
+        func.coalesce(
+            func.sum(case((AsistenteUsoEvento.estado == "demorada", 1), else_=0)), 0
+        ),
+        func.coalesce(
+            func.sum(case((AsistenteUsoEvento.estado == "rechazada", 1), else_=0)), 0
+        ),
+    ).filter(
+        AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
+        AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
+    )
+    if solo is not None:
+        if not solo:
+            return {}
+        consulta = consulta.filter(AsistenteUsoEvento.username.in_(solo))
+    return {
+        fila[0]: (fila[1], fila[2], fila[3], fila[4], fila[5])
+        for fila in consulta.group_by(AsistenteUsoEvento.username).all()
+    }
+
+
+def _ultimos_eventos(
+    db: Session, inicio: date, fin: date, *, solo: set[str] | None = None
+) -> dict[str, AsistenteUsoEvento]:
+    subconsulta = (
+        db.query(
+            AsistenteUsoEvento.username.label("username"),
+            func.max(AsistenteUsoEvento.id).label("ultimo_id"),
+        )
+        .filter(
+            AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
+            AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
+        )
+    )
+    if solo is not None:
+        if not solo:
+            return {}
+        subconsulta = subconsulta.filter(AsistenteUsoEvento.username.in_(solo))
+    subconsulta = subconsulta.group_by(AsistenteUsoEvento.username).subquery()
+    filas = (
+        db.query(AsistenteUsoEvento)
+        .join(subconsulta, AsistenteUsoEvento.id == subconsulta.c.ultimo_id)
+        .all()
+    )
+    return {evento.username: evento for evento in filas}
+
+
+def _entradas_usuarios(
+    db: Session,
+    inicio: date,
+    fin: date,
+    *,
+    ahora: datetime | None = None,
+    solo: set[str] | None = None,
+) -> list[dict]:
+    momento = ahora or utcnow()
+    config = _config_actual(db)
+    contexto = construir_contexto(db, config=config, ahora=momento)
+    usuarios = _mapa_usuarios(db)
+    conjuntos = _mapa_conjuntos(db)
+    agregados = _agregados_por_username(db, inicio, fin, solo=solo)
+    ultimos = _ultimos_eventos(db, inicio, fin, solo=solo)
+    if solo is None:
+        candidatos = {
+            username
+            for username, usuario in usuarios.items()
+            if usuario.role != "superadmin"
+        } | set(agregados)
+    else:
+        candidatos = set(solo)
+    politicas = {
+        fila.username: fila
+        for fila in db.query(AsistenteUsuarioPolitica)
+        .filter(AsistenteUsuarioPolitica.username.in_(candidatos or {""}))
+        .all()
+    }
+    entradas = []
+    for username in candidatos:
+        usuario = usuarios.get(username)
+        conjunto_nombre = ""
+        if usuario is not None and usuario.conjunto_id is not None:
+            conjunto_nombre = conjuntos.get(usuario.conjunto_id, "")
+        entradas.append(
+            _entrada_usuario(
+                username=username,
+                user=usuario,
+                conjunto_nombre=conjunto_nombre,
+                agregado=agregados.get(username, (0, 0, 0, 0, 0)),
+                ultimo_evento=ultimos.get(username),
+                politica=politicas.get(username),
+                config=config,
+                contexto=contexto,
+            )
+        )
+    return entradas
+
+
+_REEMPLAZOS_SQL_ACENTOS = (
+    ("á", "a"),
+    ("à", "a"),
+    ("â", "a"),
+    ("ã", "a"),
+    ("ä", "a"),
+    ("é", "e"),
+    ("è", "e"),
+    ("ê", "e"),
+    ("ë", "e"),
+    ("í", "i"),
+    ("ì", "i"),
+    ("î", "i"),
+    ("ï", "i"),
+    ("ó", "o"),
+    ("ò", "o"),
+    ("ô", "o"),
+    ("õ", "o"),
+    ("ö", "o"),
+    ("ú", "u"),
+    ("ù", "u"),
+    ("û", "u"),
+    ("ü", "u"),
+    ("ç", "c"),
+    ("ñ", "n"),
+    ("Á", "a"),
+    ("À", "a"),
+    ("Â", "a"),
+    ("Ã", "a"),
+    ("Ä", "a"),
+    ("É", "e"),
+    ("È", "e"),
+    ("Ê", "e"),
+    ("Ë", "e"),
+    ("Í", "i"),
+    ("Ì", "i"),
+    ("Î", "i"),
+    ("Ï", "i"),
+    ("Ó", "o"),
+    ("Ò", "o"),
+    ("Ô", "o"),
+    ("Õ", "o"),
+    ("Ö", "o"),
+    ("Ú", "u"),
+    ("Ù", "u"),
+    ("Û", "u"),
+    ("Ü", "u"),
+    ("Ç", "c"),
+    ("Ñ", "n"),
+)
+
+_CTE_USUARIOS = """
+WITH agg AS (
+    SELECT username,
+           COUNT(*) AS solicitudes,
+           COALESCE(SUM(tokens_total), 0) AS tokens_total,
+           COALESCE(SUM(costo_usd), 0) AS costo_total,
+           COALESCE(SUM(CASE WHEN estado = 'demorada' THEN 1 ELSE 0 END), 0) AS demoradas,
+           COALESCE(SUM(CASE WHEN estado = 'rechazada' THEN 1 ELSE 0 END), 0) AS rechazadas,
+           MAX(id) AS ultimo_id
+    FROM asistente_uso_evento
+    WHERE fecha_utc >= :inicio AND fecha_utc <= :fin
+    GROUP BY username
+),
+ultimos AS (
+    SELECT e.username, e.rol, e.conjunto
+    FROM asistente_uso_evento e
+    JOIN agg a ON a.ultimo_id = e.id
+),
+user_first AS (
+    SELECT u.id, u.username, u.nombres, u.apellidos, u.role, u.conjunto_id
+    FROM users u
+    WHERE u.id = (
+        SELECT MIN(u2.id) FROM users u2 WHERE u2.username = u.username
+    )
+),
+base AS (
+    SELECT f.username,
+           TRIM(COALESCE(f.nombres, '') || ' ' || COALESCE(f.apellidos, '')) AS nombre,
+           f.role AS rol_usuario,
+           c.name AS conjunto_usuario
+    FROM user_first f
+    LEFT JOIN conjuntos c ON c.id = f.conjunto_id
+    WHERE f.role <> 'superadmin'
+    UNION ALL
+    SELECT f.username,
+           TRIM(COALESCE(f.nombres, '') || ' ' || COALESCE(f.apellidos, '')) AS nombre,
+           f.role AS rol_usuario,
+           c.name AS conjunto_usuario
+    FROM user_first f
+    LEFT JOIN conjuntos c ON c.id = f.conjunto_id
+    JOIN agg a ON a.username = f.username
+    WHERE f.role = 'superadmin'
+    UNION ALL
+    SELECT a.username, '' AS nombre, '' AS rol_usuario, '' AS conjunto_usuario
+    FROM agg a
+    WHERE NOT EXISTS (
+        SELECT 1 FROM user_first f WHERE f.username = a.username
+    )
+),
+detalle AS (
+    SELECT b.username,
+           b.nombre,
+           COALESCE(ul.rol, b.rol_usuario, '') AS rol,
+           COALESCE(ul.conjunto, b.conjunto_usuario, '') AS conjunto,
+           COALESCE(a.solicitudes, 0) AS solicitudes,
+           COALESCE(a.tokens_total, 0) AS tokens_total,
+           COALESCE(a.costo_total, 0) AS costo_total,
+           COALESCE(a.demoradas, 0) AS demoradas,
+           COALESCE(a.rechazadas, 0) AS rechazadas
+    FROM base b
+    LEFT JOIN agg a ON a.username = b.username
+    LEFT JOIN ultimos ul ON ul.username = b.username
+)
+"""
+
+
+def _sql_texto_normalizado(expresion: str) -> str:
+    """Expresión SQL portable (SQLite/PostgreSQL) sin mayúsculas ni tildes."""
+    resultado = f"LOWER({expresion})"
+    for origen, destino in _REEMPLAZOS_SQL_ACENTOS:
+        resultado = f"REPLACE({resultado}, '{origen}', '{destino}')"
+    return resultado
+
+
+def listar_usuarios(
+    db: Session,
+    *,
+    desde: str | None,
+    hasta: str | None,
+    buscar: str | None = None,
+    pagina: Any = None,
+    por_pagina: Any = None,
+    ahora: datetime | None = None,
+) -> dict:
+    """Lista usuarios con filtro y paginación en SQL (sin cargar todo en memoria)."""
+    momento = ahora or utcnow()
+    inicio, fin = resolver_periodo(desde, hasta, hoy=momento.date())
+    numero_pagina, tamano_pagina = normalizar_paginacion(
+        pagina, por_pagina, max_por_pagina=MAX_USUARIOS_POR_PAGINA
+    )
+    termino = _normalizar_texto_busqueda(buscar)
+    parametros = {"inicio": inicio.isoformat(), "fin": fin.isoformat()}
+    filtro_sql = ""
+    if termino:
+        campos = (
+            "d.username || ' ' || d.nombre || ' ' || d.rol || ' ' || d.conjunto"
+        )
+        filtro_sql = (
+            f"WHERE {_sql_texto_normalizado(campos)} LIKE :patron ESCAPE '!'"
+        )
+        parametros["patron"] = patron_like(termino)
+    total = int(
+        db.execute(
+            text(
+                _CTE_USUARIOS + f"SELECT COUNT(*) FROM detalle d {filtro_sql}"
+            ),
+            parametros,
+        ).scalar()
+        or 0
+    )
+    inicio_pagina = (numero_pagina - 1) * tamano_pagina
+    filas: list[dict] = []
+    if inicio_pagina < total:
+        ejecucion = db.execute(
+            text(
+                _CTE_USUARIOS
+                + "SELECT d.username, d.nombre, d.rol, d.conjunto, d.solicitudes, "
+                "d.tokens_total, d.costo_total, d.demoradas, d.rechazadas "
+                f"FROM detalle d {filtro_sql} "
+                "ORDER BY d.solicitudes DESC, d.tokens_total DESC, d.username ASC "
+                "LIMIT :limite OFFSET :desplazamiento"
+            ),
+            {
+                **parametros,
+                "limite": tamano_pagina,
+                "desplazamiento": inicio_pagina,
+            },
+        )
+        filas = [dict(fila._mapping) for fila in ejecucion.all()]
+    if not filas:
+        return {
+            "ok": True,
+            "total": total,
+            "pagina": numero_pagina,
+            "por_pagina": tamano_pagina,
+            "usuarios": [],
+        }
+    config = _config_actual(db)
+    contexto = construir_contexto(db, config=config, ahora=momento)
+    usernames = [fila["username"] for fila in filas]
+    politicas = {
+        politica.username: politica
+        for politica in db.query(AsistenteUsuarioPolitica)
+        .filter(AsistenteUsuarioPolitica.username.in_(usernames))
+        .all()
+    }
+    usuarios = []
+    for fila in filas:
+        username = fila["username"]
+        politica = politicas.get(username)
+        override = (
+            int(politica.allowance_diaria)
+            if politica is not None and politica.allowance_diaria is not None
+            else None
+        )
+        usuarios.append(
+            {
+                "username": username,
+                "nombre": fila["nombre"] or "",
+                "rol": fila["rol"] or "",
+                "conjunto": fila["conjunto"] or "",
+                "solicitudes": int(fila["solicitudes"] or 0),
+                "tokens_total": int(fila["tokens_total"] or 0),
+                "costo_usd": formatear_usd(fila["costo_total"] or 0),
+                "allowance_diaria": override,
+                "allowance_efectiva": calcular_allowance_efectiva(
+                    config, contexto, override
+                ),
+                "delay_segundos": (
+                    int(politica.delay_segundos or 0)
+                    if politica is not None
+                    else 0
+                ),
+                "penalizacion_hasta": _serializar_penalizacion(
+                    politica.penalizacion_hasta if politica is not None else None
+                ),
+                "demoradas": int(fila["demoradas"] or 0),
+                "rechazadas": int(fila["rechazadas"] or 0),
+            }
+        )
+    return {
+        "ok": True,
+        "total": total,
+        "pagina": numero_pagina,
+        "por_pagina": tamano_pagina,
+        "usuarios": usuarios,
+    }
+
+
+def _resumen_totales(db: Session, inicio: date, fin: date) -> dict:
+    consulta = db.query(
+        func.count(AsistenteUsoEvento.id),
+        func.coalesce(func.sum(AsistenteUsoEvento.tokens_entrada), 0),
+        func.coalesce(func.sum(AsistenteUsoEvento.tokens_salida), 0),
+        func.coalesce(func.sum(AsistenteUsoEvento.tokens_total), 0),
+        func.coalesce(func.sum(AsistenteUsoEvento.costo_usd), 0),
+        func.coalesce(
+            func.sum(case((AsistenteUsoEvento.estado == "rechazada", 1), else_=0)), 0
+        ),
+        func.coalesce(
+            func.sum(case((AsistenteUsoEvento.estado == "demorada", 1), else_=0)), 0
+        ),
+        func.coalesce(
+            func.sum(case((AsistenteUsoEvento.estado == "error", 1), else_=0)), 0
+        ),
+    ).filter(
+        AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
+        AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
+    )
+    fila = consulta.one()
+    solicitudes = int(fila[0] or 0)
+    tokens_entrada = int(fila[1] or 0)
+    tokens_salida = int(fila[2] or 0)
+    tokens_total = int(fila[3] or 0)
+    costo = cuantizar_usd(fila[4] or 0)
+    promedio_tokens = tokens_total // solicitudes if solicitudes else 0
+    promedio_costo = (
+        formatear_usd(costo / Decimal(solicitudes)) if solicitudes else "0.000000"
+    )
+    return {
+        "solicitudes": solicitudes,
+        "tokens_entrada": tokens_entrada,
+        "tokens_salida": tokens_salida,
+        "tokens_total": tokens_total,
+        "costo_usd": formatear_usd(costo),
+        "promedio_tokens": promedio_tokens,
+        "promedio_costo_usd": promedio_costo,
+        "rechazadas": int(fila[5] or 0),
+        "demoradas": int(fila[6] or 0),
+        "errores": int(fila[7] or 0),
+    }
+
+
+def _resumen_serie(db: Session, inicio: date, fin: date) -> list[dict]:
+    filas = (
+        db.query(
+            AsistenteUsoEvento.fecha_utc,
+            func.count(AsistenteUsoEvento.id),
+            func.coalesce(func.sum(AsistenteUsoEvento.tokens_total), 0),
+            func.coalesce(func.sum(AsistenteUsoEvento.costo_usd), 0),
+            func.coalesce(
+                func.sum(case((AsistenteUsoEvento.estado == "rechazada", 1), else_=0)),
+                0,
+            ),
+            func.coalesce(
+                func.sum(case((AsistenteUsoEvento.estado == "demorada", 1), else_=0)),
+                0,
+            ),
+        )
+        .filter(
+            AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
+            AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
+        )
+        .group_by(AsistenteUsoEvento.fecha_utc)
+        .all()
+    )
+    por_fecha = {
+        fila[0]: {
+            "solicitudes": int(fila[1] or 0),
+            "tokens_total": int(fila[2] or 0),
+            "costo_usd": formatear_usd(fila[3] or 0),
+            "rechazadas": int(fila[4] or 0),
+            "demoradas": int(fila[5] or 0),
+        }
+        for fila in filas
+    }
+    serie = []
+    dia = inicio
+    while dia <= fin:
+        clave = dia.isoformat()
+        datos = por_fecha.get(clave, {})
+        serie.append(
+            {
+                "fecha": clave,
+                "solicitudes": datos.get("solicitudes", 0),
+                "tokens_total": datos.get("tokens_total", 0),
+                "costo_usd": datos.get("costo_usd", "0.000000"),
+                "rechazadas": datos.get("rechazadas", 0),
+                "demoradas": datos.get("demoradas", 0),
+            }
+        )
+        dia += timedelta(days=1)
+    return serie
+
+
+def _resumen_por_rol(db: Session, inicio: date, fin: date) -> list[dict]:
+    filas = (
+        db.query(
+            AsistenteUsoEvento.rol,
+            func.count(AsistenteUsoEvento.id),
+            func.coalesce(func.sum(AsistenteUsoEvento.tokens_total), 0),
+            func.coalesce(func.sum(AsistenteUsoEvento.costo_usd), 0),
+        )
+        .filter(
+            AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
+            AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
+        )
+        .group_by(AsistenteUsoEvento.rol)
+        .all()
+    )
+    resultado = [
+        {
+            "rol": fila[0] or "",
+            "solicitudes": int(fila[1] or 0),
+            "tokens_total": int(fila[2] or 0),
+            "costo_usd": formatear_usd(fila[3] or 0),
+        }
+        for fila in filas
+    ]
+    resultado.sort(
+        key=lambda item: (-item["tokens_total"], -item["solicitudes"], item["rol"])
+    )
+    return resultado
+
+
+def _resumen_top_usuarios(
+    db: Session,
+    inicio: date,
+    fin: date,
+    *,
+    ahora: datetime,
+    config: AsistenteConfig | None,
+    contexto: ContextoPresupuesto,
+) -> list[dict]:
+    filas = (
+        db.query(
+            AsistenteUsoEvento.username,
+            func.count(AsistenteUsoEvento.id),
+            func.coalesce(func.sum(AsistenteUsoEvento.tokens_total), 0),
+            func.coalesce(func.sum(AsistenteUsoEvento.costo_usd), 0),
+            func.coalesce(
+                func.sum(case((AsistenteUsoEvento.estado == "demorada", 1), else_=0)),
+                0,
+            ),
+        )
+        .filter(
+            AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
+            AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
+        )
+        .group_by(AsistenteUsoEvento.username)
+        .all()
+    )
+    filas.sort(key=lambda fila: (-int(fila[2] or 0), -int(fila[1] or 0), fila[0]))
+    seleccion = filas[:TOP_USUARIOS_LIMITE]
+    if not seleccion:
+        return []
+    usernames = {fila[0] for fila in seleccion}
+    usuarios = _mapa_usuarios(db)
+    conjuntos = _mapa_conjuntos(db)
+    ultimos = _ultimos_eventos(db, inicio, fin, solo=usernames)
+    politicas = {
+        fila.username: fila
+        for fila in db.query(AsistenteUsuarioPolitica)
+        .filter(AsistenteUsuarioPolitica.username.in_(usernames))
+        .all()
+    }
+    resultado = []
+    for username, solicitudes, tokens, costo, demoradas in seleccion:
+        usuario = usuarios.get(username)
+        conjunto_nombre = ""
+        if usuario is not None and usuario.conjunto_id is not None:
+            conjunto_nombre = conjuntos.get(usuario.conjunto_id, "")
+        evento = ultimos.get(username)
+        politica = politicas.get(username)
+        override = (
+            int(politica.allowance_diaria)
+            if politica is not None and politica.allowance_diaria is not None
+            else None
+        )
+        nombre = ""
+        if usuario is not None:
+            nombre = f"{usuario.nombres or ''} {usuario.apellidos or ''}".strip()
+        resultado.append(
+            {
+                "username": username,
+                "nombre": nombre,
+                "rol": (evento.rol if evento is not None else "")
+                or (usuario.role if usuario is not None else ""),
+                "conjunto": (evento.conjunto if evento is not None else None)
+                or conjunto_nombre
+                or "",
+                "solicitudes": int(solicitudes or 0),
+                "tokens_total": int(tokens or 0),
+                "costo_usd": formatear_usd(costo or 0),
+                "allowance_diaria": override,
+                "allowance_efectiva": calcular_allowance_efectiva(
+                    config, contexto, override
+                ),
+                "demoradas": int(demoradas or 0),
+            }
+        )
+    return resultado
+
+
+def resumen(
+    db: Session,
+    *,
+    desde: str | None,
+    hasta: str | None,
+    ahora: datetime | None = None,
+) -> dict:
+    """Resumen para la dashboard: totales, serie, rol, top y presupuesto."""
+    momento = ahora or utcnow()
+    inicio, fin = resolver_periodo(desde, hasta, hoy=momento.date())
+    config = _config_actual(db)
+    contexto = construir_contexto(db, config=config, ahora=momento)
+    return {
+        "ok": True,
+        "periodo": {
+            "desde": inicio.isoformat(),
+            "hasta": fin.isoformat(),
+            "zona_horaria": "UTC",
+        },
+        "presupuesto": serializar_presupuesto(
+            db, config, contexto=contexto, ahora=momento
+        ),
+        "totales": _resumen_totales(db, inicio, fin),
+        "serie_diaria": _resumen_serie(db, inicio, fin),
+        "por_rol": _resumen_por_rol(db, inicio, fin),
+        "top_usuarios": _resumen_top_usuarios(
+            db, inicio, fin, ahora=momento, config=config, contexto=contexto
+        ),
+    }
+
+
+def actualizar_politica_usuario(
+    db: Session,
+    username_entrada: str,
+    datos: Any,
+    *,
+    actor: User | str,
+    ahora: datetime | None = None,
+) -> dict:
+    """Valida, aplica y audita un PATCH de política individual."""
+    momento = ahora or utcnow()
+    username = (username_entrada or "").strip().lower()
+    usuario = (
+        db.query(User).filter(func.lower(User.username) == username).order_by(User.id).first()
+        if username
+        else None
+    )
+    if usuario is None:
+        raise DatoAsistenteInvalido(
+            "usuario_no_encontrado", "asistente.usuario_no_encontrado", status_code=404
+        )
+    normalizado = normalizar_politica_patch(datos, ahora=momento)
+    politica = obtener_politica(db, username)
+    if politica is None:
+        politica = AsistenteUsuarioPolitica(username=username, user_id=usuario.id)
+        db.add(politica)
+    cambios: dict[str, dict] = {}
+    if "allowance_diaria" in normalizado:
+        nuevo = normalizado["allowance_diaria"]
+        anterior = (
+            int(politica.allowance_diaria) if politica.allowance_diaria is not None else None
+        )
+        if nuevo != anterior:
+            cambios["allowance_diaria"] = {"anterior": anterior, "nuevo": nuevo}
+            politica.allowance_diaria = nuevo
+    if "delay_segundos" in normalizado:
+        nuevo = int(normalizado["delay_segundos"])
+        anterior = int(politica.delay_segundos or 0)
+        if nuevo != anterior:
+            cambios["delay_segundos"] = {"anterior": anterior, "nuevo": nuevo}
+            politica.delay_segundos = nuevo
+    if "penalizacion_hasta" in normalizado:
+        nuevo = normalizado["penalizacion_hasta"]
+        anterior = politica.penalizacion_hasta
+        if nuevo != anterior:
+            cambios["penalizacion_hasta"] = {
+                "anterior": formatear_iso_utc(anterior),
+                "nuevo": formatear_iso_utc(nuevo),
+            }
+            politica.penalizacion_hasta = nuevo
+    if cambios:
+        politica.user_id = usuario.id
+        politica.actualizado_por = (
+            getattr(actor, "username", None) or str(actor or "")
+        )[:50]
+        politica.actualizado_at = momento
+        username_actor, texto = _agregar_auditoria(
+            db,
+            actor=actor,
+            accion="usuario_politica_actualizada",
+            entidad=f"asistente_usuario_politica:{username}",
+            detalle={"username": username, "cambios": cambios},
+            ahora=momento,
+        )
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            raise DatoAsistenteInvalido(
+                "configuracion_invalida", "asistente.config_conflicto", status_code=409
+            ) from exc
+        except SQLAlchemyError:
+            db.rollback()
+            raise
+        log.info(
+            "asistente_usuario_politica_actualizada usuario=%s por=%s campos=%s",
+            username,
+            username_actor,
+            ",".join(sorted(cambios)),
+        )
+        log.info(
+            "asistente_auditoria accion=usuario_politica_actualizada por=%s entidad=%s detalle=%s",
+            username_actor,
+            f"asistente_usuario_politica:{username}",
+            texto,
+        )
+    else:
+        db.rollback()
+    inicio = momento.date() - timedelta(days=DIAS_POR_DEFECTO - 1)
+    entradas = _entradas_usuarios(
+        db, inicio, momento.date(), ahora=momento, solo={username}
+    )
+    if not entradas:
+        raise DatoAsistenteInvalido(
+            "usuario_no_encontrado", "asistente.usuario_no_encontrado", status_code=404
+        )
+    return entradas[0]
+
+
+# --- Token de exportación de solo lectura ---
+
+
+def hash_token_exportacion(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def estado_token_exportacion(db: Session) -> dict:
+    config = _config_actual(db)
+    activo = bool(config is not None and config.export_token_hash)
+    return {
+        "activo": activo,
+        "creado_at": formatear_iso_utc(config.export_token_creado_at)
+        if config is not None and activo
+        else None,
+        "ultimo_uso_at": formatear_iso_utc(config.export_token_ultimo_uso_at)
+        if config is not None and activo
+        else None,
+    }
+
+
+def generar_token_exportacion(
+    db: Session, *, actor: User | str, ahora: datetime | None = None
+) -> dict:
+    """Genera un token nuevo; devuelve el valor una vez y guarda solo su hash."""
+    momento = ahora or utcnow()
+    token = secrets.token_urlsafe(EXPORT_TOKEN_BYTES)
+    config = _config_actual(db)
+    if config is None:
+        config = AsistenteConfig(id=ID_CONFIG)
+        db.add(config)
+    config.export_token_hash = hash_token_exportacion(token)
+    config.export_token_creado_at = momento
+    config.export_token_ultimo_uso_at = None
+    config.actualizado_por = (
+        getattr(actor, "username", None) or str(actor or "")
+    )[:50]
+    config.actualizado_at = momento
+    username, texto = _agregar_auditoria(
+        db,
+        actor=actor,
+        accion="export_token_generado",
+        entidad="asistente_config",
+        detalle={"activo": True, "creado_at": formatear_iso_utc(momento)},
+        ahora=momento,
+    )
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise DatoAsistenteInvalido(
+            "configuracion_invalida", "asistente.config_conflicto", status_code=409
+        ) from exc
+    except SQLAlchemyError:
+        db.rollback()
+        raise
+    log.info("asistente_export_token_generado por=%s", username)
+    log.info("asistente_auditoria accion=export_token_generado por=%s detalle=%s", username, texto)
+    return {"token": token, **estado_token_exportacion(db)}
+
+
+def revocar_token_exportacion(
+    db: Session, *, actor: User | str, ahora: datetime | None = None
+) -> dict:
+    momento = ahora or utcnow()
+    config = _config_actual(db)
+    if config is None or not config.export_token_hash:
+        return estado_token_exportacion(db)
+    config.export_token_hash = None
+    config.export_token_creado_at = None
+    config.export_token_ultimo_uso_at = None
+    config.actualizado_por = (
+        getattr(actor, "username", None) or str(actor or "")
+    )[:50]
+    config.actualizado_at = momento
+    username, texto = _agregar_auditoria(
+        db,
+        actor=actor,
+        accion="export_token_revocado",
+        entidad="asistente_config",
+        detalle={"activo": False},
+        ahora=momento,
+    )
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise DatoAsistenteInvalido(
+            "configuracion_invalida", "asistente.config_conflicto", status_code=409
+        ) from exc
+    except SQLAlchemyError:
+        db.rollback()
+        raise
+    log.info("asistente_export_token_revocado por=%s", username)
+    log.info("asistente_auditoria accion=export_token_revocado por=%s detalle=%s", username, texto)
+    return estado_token_exportacion(db)
+
+
+def validar_token_exportacion(db: Session, token: str) -> bool:
+    if not isinstance(token, str) or not token or len(token) > 500:
+        return False
+    config = _config_actual(db)
+    if config is None or not config.export_token_hash:
+        return False
+    esperado = str(config.export_token_hash).lower()
+    calculado = hash_token_exportacion(token)
+    return hmac.compare_digest(esperado, calculado)
+
+
+def marcar_uso_token_exportacion(
+    db: Session, *, ahora: datetime | None = None
+) -> bool:
+    config = _config_actual(db)
+    if config is None or not config.export_token_hash:
+        return False
+    try:
+        config.export_token_ultimo_uso_at = ahora or utcnow()
+        db.commit()
+        return True
+    except SQLAlchemyError as exc:
+        db.rollback()
+        log.warning("asistente_export_token_uso_no_guardado tipo=%s", type(exc).__name__)
+        return False
+
+
+# --- Exportación JSON/CSV ---
+
+
+def serializar_evento_exportacion(evento: AsistenteUsoEvento) -> dict:
+    creado = evento.created_at
+    return {
+        "fecha_utc": evento.fecha_utc,
+        "hora_utc": creado.strftime("%H:%M:%S") if creado is not None else "",
+        "username": evento.username,
+        "rol": evento.rol or "",
+        "conjunto_id": evento.conjunto_id,
+        "conjunto": evento.conjunto or "",
+        "modelo": evento.modelo or "",
+        "tokens_entrada": int(evento.tokens_entrada or 0),
+        "tokens_salida": int(evento.tokens_salida or 0),
+        "tokens_total": int(evento.tokens_total or 0),
+        "costo_usd": formatear_usd(evento.costo_usd or 0),
+        "estado": evento.estado,
+        "latencia_ms": int(evento.latencia_ms or 0),
+        "demorada": bool(evento.demorada),
+        "allowance_efectiva": (
+            int(evento.allowance_efectiva)
+            if evento.allowance_efectiva is not None
+            else None
+        ),
+    }
+
+
+def _primer_caracter_significativo(texto: str) -> str:
+    """Primer carácter visible: omite controles, formatos e invisibles Unicode."""
+    for caracter in texto:
+        if unicodedata.category(caracter) in {
+            "Cc",
+            "Cf",
+            "Cs",
+            "Co",
+            "Cn",
+            "Zl",
+            "Zp",
+            "Zs",
+        }:
+            continue
+        return caracter
+    return ""
+
+
+def celda_csv_segura(valor: Any) -> str:
+    """Convierte a texto y neutraliza fórmulas de hoja de cálculo.
+
+    Además de `=`, `+`, `-`, `@`, tabulador y saltos de línea, mira el primer
+    carácter significativo saltando controles, espacios y formatos invisibles
+    (`\\u200b`, `\\ufeff`, `\\u00a0`, etc.): si es de fórmula, antepone `'`.
+    """
+    if valor is None:
+        return ""
+    if isinstance(valor, bool):
+        return "true" if valor else "false"
+    if isinstance(valor, Decimal):
+        texto = formatear_usd(valor)
+    else:
+        texto = str(valor)
+    if not texto:
+        return texto
+    peligro_inicial = ("=", "+", "-", "@", "\t", "\r", "\n")
+    if texto[0] in peligro_inicial or _primer_caracter_significativo(texto) in (
+        "=",
+        "+",
+        "-",
+        "@",
+    ):
+        return "'" + texto
+    return texto
+
+
+def _csv_exportacion(filas: list[dict]) -> str:
+    salida = io.StringIO()
+    escritor = csv.writer(salida, lineterminator="\r\n")
+    escritor.writerow(CAMPOS_EXPORTACION)
+    for fila in filas:
+        escritor.writerow(
+            [celda_csv_segura(fila.get(campo)) for campo in CAMPOS_EXPORTACION]
+        )
+    return salida.getvalue()
+
+
+def exportar(
+    db: Session,
+    *,
+    desde: str | None = None,
+    hasta: str | None = None,
+    formato: Any = None,
+    username: str | None = None,
+    rol: str | None = None,
+    conjunto_id: Any = None,
+    pagina: Any = None,
+    por_pagina: Any = None,
+    ahora: datetime | None = None,
+) -> dict:
+    """Consulta eventos filtrados y devuelve el payload JSON o el CSV."""
+    momento = ahora or utcnow()
+    formato_normalizado = normalizar_formato(formato)
+    inicio, fin = resolver_periodo(desde, hasta, hoy=momento.date())
+    numero_pagina, tamano_pagina = normalizar_paginacion(
+        pagina,
+        por_pagina,
+        max_por_pagina=MAX_EXPORT_POR_PAGINA,
+    )
+    conjunto = normalizar_conjunto_id(conjunto_id)
+    filtro_username = (username or "").strip().lower() or None
+    filtro_rol = (rol or "").strip() or None
+    consulta = db.query(AsistenteUsoEvento).filter(
+        AsistenteUsoEvento.fecha_utc >= inicio.isoformat(),
+        AsistenteUsoEvento.fecha_utc <= fin.isoformat(),
+    )
+    if filtro_username:
+        consulta = consulta.filter(AsistenteUsoEvento.username == filtro_username)
+    if filtro_rol:
+        consulta = consulta.filter(AsistenteUsoEvento.rol == filtro_rol)
+    if conjunto is not None:
+        consulta = consulta.filter(AsistenteUsoEvento.conjunto_id == conjunto)
+    total = consulta.count()
+    inicio_pagina = (numero_pagina - 1) * tamano_pagina
+    if inicio_pagina >= total:
+        eventos = []
+    else:
+        eventos = (
+            consulta.order_by(
+                AsistenteUsoEvento.created_at.asc(), AsistenteUsoEvento.id.asc()
+            )
+            .offset(inicio_pagina)
+            .limit(tamano_pagina)
+            .all()
+        )
+    filas = [serializar_evento_exportacion(evento) for evento in eventos]
+    periodo = {
+        "desde": inicio.isoformat(),
+        "hasta": fin.isoformat(),
+        "zona_horaria": "UTC",
+    }
+    if formato_normalizado == "csv":
+        return {
+            "formato": "csv",
+            "contenido": _csv_exportacion(filas),
+            "total": total,
+            "pagina": numero_pagina,
+            "por_pagina": tamano_pagina,
+            "filas": len(filas),
+            "nombre_archivo": f"asistente-uso-{inicio.isoformat()}-{fin.isoformat()}.csv",
+        }
+    return {
+        "formato": "json",
+        "payload": {
+            "ok": True,
+            "generado_at": formatear_iso_utc(momento),
+            "periodo": periodo,
+            "total": total,
+            "pagina": numero_pagina,
+            "por_pagina": tamano_pagina,
+            "filas": filas,
+        },
+    }

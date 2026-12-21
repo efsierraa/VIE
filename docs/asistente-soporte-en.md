@@ -29,6 +29,8 @@ The logic lives in `app/asistente_soporte.py`. Endpoints are in `app/routers/api
 | `POST /api/asistente/pregunta` | Any signed-in account | Body `{"pregunta": "...", "fotos": [{"data_url": "data:image/...;base64,...", "nombre": "..."}]}`; `fotos` is optional (up to 3). Returns `texto`, `referencias`, `sin_cobertura`, `fotos` (metadata `nombre`, `mime`, `enviada_al_modelo` without `data_url`) and, when vision is unavailable, `aviso_fotos`; applies quota and reference validation. |
 | `PATCH /api/plataforma/asistente` | `ROLE_SUPERADMIN` only | Body with `habilitado: bool`, `limite_diario: int|str|None`, and/or `api_key: str|null`. `api_key` stores or replaces the encrypted key; `""` or spaces keep the current one; `null` removes it. Validates fields and saves the configuration. |
 
+The budget, users, summary, and export endpoints from #265 are described in [Budget, costs, and per-user limits](#budget-costs-and-per-user-limits-265).
+
 Structured errors from `POST /api/asistente/pregunta` (always with `ok: false`, `detail`, `mensaje`, `motivo`, `soporte: "/soporte"`, and the updated `estado`):
 
 | HTTP | `motivo` | When |
@@ -36,8 +38,10 @@ Structured errors from `POST /api/asistente/pregunta` (always with `ok: false`, 
 | 400 | `pregunta_invalida` | Empty question or longer than 500 characters. |
 | 400 | `foto_invalida` | More than 3 photos, a photo over 2 MB (6 MB total), malformed data URL, disallowed type, or content Pillow cannot recognize. Does not consume quota or call the model. |
 | 429 | `demasiados_intentos` | More than 20 requests per IP in 60 s; does not process or call the model. |
-| 429 | `cupo_agotado` | The UTC day counter reached the global limit. Does not call the model. |
-| 502 | `modelo_error` | The provider returned an error or invalid JSON; the reserved quota is returned. |
+| 429 | `cupo_agotado` | The UTC day counter reached the global limit. Does not call the model. Includes `Retry-After` until UTC midnight. |
+| 429 | `demora`, `penalizacion`, `umbral` | Soft per-user limit or daily threshold (#265): responds with `Retry-After`, `retry_after`, `demorada: true`, and records a `demorada` event without calling the model or spending quota. |
+| 429 | `allowance_agotada`, `presupuesto_agotado` | Per-user daily allowance or hard monthly budget exhausted (#265): responds with `Retry-After`, `retry_after`, `demorada: false`, and records a `rechazada` event without calling the model or spending quota. |
+| 502 | `modelo_error` | The provider returned an error or invalid JSON; the reserved quota is returned and an `error` event is recorded. |
 | 503 | `desactivado` | Superadministration turned the assistant off. |
 | 503 | `sin_api_key` | Neither a saved API key in the panel nor `VIE_AGENTE_API_KEY` in the environment. |
 | 503 | `fuente_no_disponible` | The wiki could not be read and no cached copy exists. |
@@ -113,6 +117,70 @@ The key is never returned in responses, never logged, and never included in erro
 - Questions that find no wiki pages do not call the model and do not consume quota. If the model is invoked and returns valid JSON without references (`sin_cobertura: true`), that call consumes quota even if the server discards its slugs. Model call failures (network, HTTP, timeout, or invalid JSON) and any exception after reservation release the slot in a `finally` block without masking the original error; `liberar_solicitud` performs an atomic decrement with up to two attempts and logs `asistente_cupo_liberacion_perdida` if both fail. The per-IP limiter (20/60 s) records valid questions that pass the endpoint, even if they later fail due to quota, wiki, or model, to prevent abuse; 400 validation responses do not count.
 - The quota resets when the UTC date changes; it does not reset when reopening the dialog, signing out, or restarting the app because the counter is persistent.
 - Configuration changes are made only by `ROLE_SUPERADMIN` through `PATCH /api/plataforma/asistente` and the panel `/plataforma → Support assistant`. They are recorded in the structured log (`asistente_config_actualizada`) with the author and previous/new values. `edit_logs` is not used because the table requires `conjunto_id` and superadministration belongs to no community.
+
+## Budget, costs, and per-user limits (#265)
+
+Issue #265 adds per-request telemetry, a monthly budget, per-model prices, individual limits, and an export API. Pure logic and queries live in `app/asistente_presupuesto.py`; `app/asistente_soporte.py` records events and applies limits before reserving quota or calling the model.
+
+### Data model
+
+- `asistente_uso_evento`: one row per request that reaches the model or per rejection, delay, or error. It stores `created_at`, `fecha_utc`, `username`, `rol`, `conjunto_id`, `conjunto` (snapshot), `user_id` (optional snapshot), `modelo`, `tokens_entrada`, `tokens_salida`, `tokens_total`, `costo_usd` (`NUMERIC(12,6)`), `estado` (`ok`, `rechazada`, `demorada`, `error`), `latencia_ms`, `demorada`, `allowance_efectiva`, `retry_after`, and `motivo`. It never stores the question, answer, photos, or other private data.
+- `asistente_precio`: price per model in USD per million tokens (`modelo` primary key, `entrada_usd_millon`, `salida_usd_millon`). A model without a row costs `0.000000`.
+- `asistente_usuario_politica`: unique `username` key (the same one used by the endpoint and events); nullable `allowance_diaria` (`NULL` = no override, `0` blocks), `delay_segundos`, `penalizacion_hasta` in UTC, `actualizado_por`, and `actualizado_at`.
+- `asistente_auditoria`: platform changes with `actor`, `actor_id`, `accion`, `entidad`, `detalle` JSON, and `created_at`. It does not use `edit_logs` because that table requires `conjunto_id` and the superadministrator belongs to no community; it adds to the structured log (`asistente_presupuesto_actualizado`, `asistente_usuario_politica_actualizada`, `asistente_export_token_generado`, `asistente_export_token_revocado`). It never stores the token or its hash.
+- `asistente_config` gains `presupuesto_mensual_tokens` (0 = no cap), `presupuesto_mensual_usd` (`NUMERIC(12,6)`, 0 = no cap), `allowance_dinamica`, `margen_dinamico_pct` (0–100), `delay_umbral_solicitudes`, `delay_segundos`, `presupuesto_duro`, `export_token_hash` (SHA-256), `export_token_creado_at`, and `export_token_ultimo_uso_at`. `_agregar_presupuesto_asistente()` adds the columns idempotently on SQLite and PostgreSQL; new tables are created by `Base.metadata.create_all`. Neutral defaults preserve `limite_diario=0` and behavior without a configured budget.
+
+### Token and cost capture
+
+- `llamar_modelo()` reads `usage` from the provider response using OpenAI names (`prompt_tokens`, `completion_tokens`, `total_tokens`) or the `input_tokens`/`output_tokens` aliases; if `total_tokens` is missing, the sum of input and output is used. A missing, negative, or non-integer field becomes `0`; tokens are never estimated from text.
+- Cost: `(tokens_entrada × entrada_usd_millon + tokens_salida × salida_usd_millon) / 1.000.000`, rounded to 6 decimals (`ROUND_HALF_UP`). If the model has no price or the provider returns no `usage`, the cost is `0.000000`.
+- Every call records `ok` or `error` (with `motivo` `modelo_error` or `error_interno` and the tokens/cost obtained if the provider already answered). Rejections for quota, budget, allowance, or threshold and delays for penalty, delay, or threshold record an event with `tokens=0` and `costo=0`; latency is measured in milliseconds. Questions without coverage do not call the model and do not generate an event.
+
+### Monthly budget, projection, and dynamic allowance
+
+- The month is UTC and spans from `YYYY-MM-01` to the start of the next month. `tokens_mes` and `costo_usd_mes` sum all events in the month; `solicitudes_mes` counts only `ok` events (average denominator).
+- Linear projection to month end: `valor_mes × días_del_mes / día_utc_actual`, rounded to an integer for tokens and to 6 decimals for USD.
+- The budget is exhausted when `presupuesto_mensual_tokens > 0` and `tokens_mes >= cap`, or `presupuesto_mensual_usd > 0` and `costo_usd_mes >= cap`. With `presupuesto_duro=true` the request responds 429 `presupuesto_agotado` with `Retry-After` until the start of the next UTC month; with `presupuesto_duro=false` the warning `asistente_presupuesto_suave_excedido` is logged and the dynamic allowance (if enabled) is applied, without blocking by itself.
+- Dynamic allowance (only when `allowance_dinamica=true`): for each configured cap with positive average usage, `promedio = uso_mes / solicitudes_mes`, `solicitudes_restantes = max(tope - uso_mes, 0) / promedio`, `factor_proyeccion = min(1, tope / proyeccion_mes)` (1 when the projection does not exceed the cap), and `cupo_diario = solicitudes_restantes × factor_proyeccion / días_restantes_mes / demanda_activa`, where `días_restantes_mes = días_del_mes - día_actual + 1` and `demanda_activa` is the number of distinct `username` values with at least one event today UTC (minimum 1). The minimum across candidate caps is taken, `(100 - margen_dinamico_pct) / 100` is applied, and the result is truncated down. With no configured cap, no `ok` event in the month, or a `0` average, it returns `null` (no derived limit; requests are not invented).
+- Effective allowance is `min(override, dynamic)` when both exist; if only one exists, that one; if neither exists, `null` (no per-user limit). An override of `0` blocks and can never be exceeded by the dynamic value.
+
+### Limit evaluation order and 429 responses
+
+Before reserving the daily quota or querying the wiki, the app evaluates, in order: (1) active `penalizacion_hasta` → 429 `penalizacion`; (2) user `delay_segundos` greater than 0 → 429 `demora`; (3) hard budget exhausted → 429 `presupuesto_agotado`; (4) `delay_umbral_solicitudes > 0` and the user reached that many calls today UTC (`ok` and `error`) → 429 `umbral`; (5) non-null `allowance_efectiva` and today's `ok` requests greater than or equal to the allowance → 429 `allowance_agotada`. All respond with `Retry-After` and a body containing `ok: false`, `motivo`, `retry_after`, `demorada`, `allowance_efectiva`, `detail`/`mensaje`, `soporte`, and `estado`, without sleeping the worker or calling the model. For `umbral`, `Retry-After` is the global `delay_segundos` if greater than 0 or the seconds until the next UTC midnight; for `penalizacion`/`demora` it is the remaining penalty time or the user delay; for `allowance_agotada` and `presupuesto_agotado` it is the seconds until midnight or the start of the next UTC month. The global daily quota (`limite_diario`) remains unchanged and also responds with `Retry-After` until UTC midnight. `demorada` events are the `penalizacion`, `demora`, and `umbral` motivos; `rechazada` events are `cupo_agotado`, `presupuesto_agotado`, and `allowance_agotada`.
+
+### Superadministration endpoints
+
+All use a `ROLE_SUPERADMIN` session (`require_api(ROLE_SUPERADMIN)`) except bearer export, return errors `{ok: false, motivo, detail, mensaje}`, and accept `desde`/`hasta` as `YYYY-MM-DD` (default last 30 UTC days; maximum 366 days; `desde <= hasta`).
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/plataforma/asistente/resumen?desde&hasta` | `periodo`, `presupuesto`, `totales`, `serie_diaria` (fills days without events with zeros), `por_rol`, and `top_usuarios` (top 10 by tokens). The `presupuesto` block always reflects the current UTC month: `mensual_tokens`, `mensual_costo_usd`, `tokens_mes`, `costo_usd_mes`, `restante_tokens`, `restante_costo_usd`, `proyeccion_tokens`, `proyeccion_costo_usd`, `allowance_dinamica`, `margen_dinamico_pct`, `presupuesto_duro`, plus `delay_umbral_solicitudes`, `delay_segundos`, and `precios`. |
+| `GET /api/plataforma/asistente/usuarios?desde&hasta&buscar&pagina=1&por_pagina=25` | SQL-paginated list (`por_pagina` maximum 100; `pagina` maximum 10,000) with `username`, `nombre`, `rol`, `conjunto`, `solicitudes`, `tokens_total`, `costo_usd`, `allowance_diaria`, `allowance_efectiva`, `delay_segundos`, `penalizacion_hasta`, `demoradas`, and `rechazadas`. `buscar` filters in SQL case- and accent-insensitively by username, name, role, and community. It includes accounts without events and users with events whose account no longer exists. |
+| `PATCH /api/plataforma/asistente/presupuesto` | Accepts a subset of `presupuesto_mensual_tokens` (integer 0..1,000,000,000), `presupuesto_mensual_usd` (0..1,000,000, 6 decimals), `precios` (list replacing the whole table: `modelo`, `entrada_usd_millon`, `salida_usd_millon`; maximum 100,000 USD per million), `allowance_dinamica`, `margen_dinamico_pct` (0..100), `delay_umbral_solicitudes` (0..1,000,000), `delay_segundos` (0..3600), and `presupuesto_duro`. Normalizes numeric strings, validates ranges, and audits; returns `{ok, presupuesto}`. |
+| `PATCH /api/plataforma/asistente/usuarios/{username}` | Accepts only the present fields of `allowance_diaria` (integer 0..1,000,000 or `null`), `delay_segundos` (0..3600), and `penalizacion_hasta` (ISO 8601 UTC or `null`, at most 366 days ahead). Audits and returns `{ok, usuario}` with the updated row. Unknown user → 404. |
+| `GET /api/plataforma/asistente/export-token/estado` | `{ok, activo, creado_at, ultimo_uso_at}`; never returns the token or hash. |
+| `POST /api/plataforma/asistente/export-token` | Generates a random token (`secrets.token_urlsafe(32)`), stores only its SHA-256, and returns it once in `token`; audited. |
+| `DELETE /api/plataforma/asistente/export-token` | Revokes the current token (hash and dates to `null`); audited. |
+| `GET /api/plataforma/asistente/exportar` | Superadmin session **or** read-only `Authorization: Bearer <token>` (no CSRF, rate limit 60 requests per IP every 60 s; authentication is checked before the rate limit). Filters `desde`, `hasta`, `formato=json|csv`, `username`, `rol`, `conjunto_id`, `pagina` (1..10,000), `por_pagina` (1..1000, default 100). Stable order by `created_at` and `id`; `total` counts all filtered rows. Does not include question content. |
+
+Example export with a read-only token:
+
+```bash
+TOKEN="<token-generated-once>"
+curl -sS -H "Authorization: Bearer $TOKEN" \
+  "https://<host>/api/plataforma/asistente/exportar?desde=2026-04-01&hasta=2026-04-30&formato=json&por_pagina=100"
+curl -sS -H "Authorization: Bearer $TOKEN" \
+  -o asistente-usage.csv \
+  "https://<host>/api/plataforma/asistente/exportar?desde=2026-04-01&hasta=2026-04-30&formato=csv"
+```
+
+The JSON returns `ok`, `generado_at`, `periodo`, `total`, `pagina`, `por_pagina`, and `filas` with `fecha_utc`, `hora_utc`, `username`, `rol`, `conjunto_id`, `conjunto`, `modelo`, `tokens_entrada`, `tokens_salida`, `tokens_total`, `costo_usd`, `estado`, `latencia_ms`, `demorada`, and `allowance_efectiva`; amounts are 6-decimal strings. The CSV uses that same header, `Content-Disposition: attachment`, and neutralizes dangerous formulas by prefixing `'` when the first character or the first significant character (skipping controls, whitespace, and invisible Unicode such as `U+200B`, `U+FEFF`, or `U+00A0`) is `=`, `+`, `-`, `@`, tab, or newline. Pages whose offset exceeds the total return empty without executing the `OFFSET`. Rotation: generating a new token replaces the previous hash and invalidates the old one; `DELETE` revokes without rotating. The token is read-only and does not work for session endpoints.
+
+### Retention and auditing
+
+- `asistente_uso_evento` and `asistente_auditoria` have no automatic purge: they retain usage history and platform changes. Growth is one row per request, rejection, delay, or error and one per administrative change; they do not contain question text, answers, or photos. To apply a different retention, delete rows by `fecha_utc` (events) or `created_at` (audit).
+- Budget, price, policy, and token changes are stored in `asistente_auditoria` (actor, actor_id, action, entity, JSON detail, and date) and in the structured log; they never include the API key, the export token, or its hash.
+- There are no new environment variables for #265: budget, prices, policies, and token live in the database and are managed through the superadministration API. `VIE_AGENTE_MODELO` still defines the model name whose prices are applied.
 
 ## Interface
 

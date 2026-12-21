@@ -156,6 +156,13 @@ It includes a single composer with a microphone (**Dictate question**, Web Speec
 
 It uses OpenCode Go (`deepseek-v4.1-flash` by default). Platform superadministration configures the API key from `/plataforma → Support assistant`; it is stored encrypted with `VIE_CREDENTIALS_KEY` and is never shown. If no key is stored, the app uses `VIE_AGENTE_API_KEY` as a fallback; without either one it responds unavailable and the panel shows it. The same card enables or disables the assistant and sets a **global** daily request limit (UTC date; `0` or empty = no limit). The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte.md](docs/asistente-soporte.md). The user page is in the wiki: [Support assistant](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-en).
 
+Since #265 the assistant records per-request telemetry (user, role, community, model, tokens,
+estimated cost, latency, and state; never the question text), applies a monthly budget in
+tokens or USD with per-model prices and per-user limits (allowance, delay, penalty, and dynamic
+allowance), and exposes to superadministration the summary, user table, and JSON/CSV export
+with a revocable read-only token. The formulas, endpoints, and `curl` example are in
+[docs/asistente-soporte-en.md](docs/asistente-soporte-en.md#budget-costs-and-per-user-limits-265).
+
 ### Invitations and automatic reminders
 
 Individual sign-ups — any role from `/admin/cuentas` and administrators from `/plataforma` — create an **inactive** account with at least one contact (email or WhatsApp-enabled mobile phone) and send an invitation to set the password. The invitation lasts **72 hours**, works only once, and is regenerated from the same account; while it is pending, a password cannot be assigned and the account cannot be activated manually. The administration CSV keeps its `clave` column and creates active accounts.

@@ -428,6 +428,14 @@ a fonte da wiki e como avaliar respostas estão em
 [docs/asistente-soporte.md](docs/asistente-soporte.md). A página de usuário está na
 wiki: [Assistente de suporte](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte).
 
+Desde #265 o assistente registra telemetria por solicitação (usuário, papel, conjunto, modelo,
+tokens, custo estimado, latência e estado; nunca o texto da pergunta), aplica orçamento mensal
+em tokens ou USD com preços por modelo e limites por usuário (allowance, delay, penalização e
+allowance dinâmica), e expõe à superadministração o resumo, a tabela de usuários e a exportação
+JSON/CSV com um token de somente leitura revogável. As fórmulas, endpoints e o exemplo de
+`curl` estão em
+[docs/asistente-soporte.md](docs/asistente-soporte.md#presupuesto-costos-y-límites-por-usuario-265).
+
 ### Convites e lembretes automáticos
 
 Os cadastros individuais —qualquer papel a partir de `/admin/cuentas` e administradores a partir de
