@@ -11,6 +11,7 @@ import threading
 from datetime import timedelta
 from typing import Any
 from uuid import uuid4
+from zoneinfo import ZoneInfoNotFoundError
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
@@ -2101,7 +2102,10 @@ def actualizar_configuracion_conjunto(
             f"etiqueta de apartamento: '{conjunto.etiqueta_apartamento}' → '{etiqueta_apartamento}'"
         )
     if zona_horaria_actual != zona_horaria_nueva:
-        zona_pais = zona_horaria_de(perfil_seguro(conjunto.pais)).key
+        try:
+            zona_pais = zona_horaria_de(perfil_seguro(conjunto.pais)).key
+        except (ZoneInfoNotFoundError, ValueError):
+            zona_pais = zona_horaria_efectiva(None).key
         anterior = zona_horaria_actual or f"según el país ({zona_pais})"
         nueva = zona_horaria_nueva or f"según el país ({zona_pais})"
         cambios.append(f"zona horaria: {anterior} → {nueva}")
