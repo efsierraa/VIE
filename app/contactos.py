@@ -91,12 +91,16 @@ def celular_para_whatsapp(
         return None
     if digitos.startswith(perfil.prefijo):
         nacional = digitos[len(perfil.prefijo):]
-        if perfil.movil_nacional_patron and len(digitos) <= largo_nacional:
-            if not re.fullmatch(perfil.movil_nacional_patron, nacional):
+        if perfil.movil_nacional_patron:
+            # El patrón solo aplica al número brasileño con prefijo y largo
+            # nacional (o fijo de un dígito menos); un internacional más largo
+            # (14-15) se conserva como explícito.
+            if len(digitos) <= largo_nacional and not re.fullmatch(
+                perfil.movil_nacional_patron, nacional
+            ):
                 return None
-        elif len(digitos) == largo_nacional:
-            if movil and not nacional.startswith(movil):
-                return None
+        elif len(digitos) == largo_nacional and movil and not nacional.startswith(movil):
+            return None
     return digitos
 
 
