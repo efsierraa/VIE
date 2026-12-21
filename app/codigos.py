@@ -16,7 +16,7 @@ from functools import lru_cache
 import qrcode
 from PIL import Image, ImageDraw, ImageFont
 
-from app.models import Conjunto, User
+from app.models import ROLE_SUPERADMIN, Conjunto, User
 
 FORMATOS_CODIGO = ("qr", "barras")
 FORMATO_DEFECTO = "barras"
@@ -52,6 +52,11 @@ def formato_efectivo(usuario: User | Conjunto) -> str:
         conjunto = usuario
     elif hasattr(usuario, "conjunto"):
         conjunto = usuario.conjunto
+        if conjunto is None and getattr(usuario, "role", None) != ROLE_SUPERADMIN:
+            log.warning(
+                "formato_efectivo_usuario_sin_conjunto tipo=%s",
+                type(usuario).__name__,
+            )
     else:
         log.warning("formato_efectivo_sin_conjunto tipo=%s", type(usuario).__name__)
         conjunto = None

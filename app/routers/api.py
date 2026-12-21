@@ -126,9 +126,6 @@ CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
 
 def _codigo_unico(db: Session, modelo) -> str:
-    # La sesión usa autoflush=False: hacer flush antes de consultar asegura ver
-    # también los códigos ya asignados en esta misma transacción.
-    db.flush()
     while True:
         code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
         usado = db.query(modelo).filter(modelo.short_code == code).first() is not None
@@ -149,6 +146,7 @@ def new_short_code(db: Session) -> str:
 def _asignar_codigo_con_reintento(db: Session, modelo, obj, intentos: int = 4) -> None:
     """Asigna y hace flush de un código corto, reintentando si choca el índice."""
     for intento in range(intentos):
+        candidato = None
         try:
             with db.begin_nested():
                 candidato = _codigo_unico(db, modelo)
@@ -158,9 +156,10 @@ def _asignar_codigo_con_reintento(db: Session, modelo, obj, intentos: int = 4) -
         except IntegrityError:
             obj.short_code = None
             log.warning(
-                "codigo_corto_colision modelo=%s intento=%s",
+                "codigo_corto_colision modelo=%s intento=%s candidato=%s",
                 modelo.__name__,
                 intento + 1,
+                candidato,
             )
     raise RuntimeError("No se pudo asignar un código corto único")
 
@@ -2177,7 +2176,11 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
                         fila.id,
                     )
                     omitidos.add(fila.id)
-            db.commit()
+            try:
+                db.commit()
+            except SQLAlchemyError:
+                db.rollback()
+                raise
             total += asignados_lote
     if total:
         log.info("codigos_asignados=%s", total)
@@ -3588,6 +3591,11 @@ def cancelar_paquete(
 
 @router.get("/packages/mine")
 def mis_paquetes(user: User = Depends(require_api("residente")), db: Session = Depends(get_db)):
+    """Lista los últimos paquetes del residente.
+
+    `qr_data_uri` y `formato_codigo` pueden ser `null` si falta un código corto
+    legado; en ese caso `codigo_error` trae la clave de catálogo del motivo.
+    """
     pkgs = (
         db.query(Package)
         .filter(Package.resident_id == user.id)

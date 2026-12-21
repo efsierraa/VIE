@@ -1500,7 +1500,11 @@ def cuenta_page(
     request: Request,
     user: User = Depends(require_page("admin", "guarda", "residente", ROLE_SUPERADMIN)),
 ):
-    """Mi cuenta: celular propio y cambio de clave, para todos los roles."""
+    """Mi cuenta: celular propio y cambio de clave, para todos los roles.
+
+    Pasa a la plantilla `formato_codigo_efectivo`, `formato_codigo_legible` y
+    `formato_editable` para que el render no duplique la lógica de formato.
+    """
     formato = formato_efectivo(user)
     return templates.TemplateResponse(
         request,
