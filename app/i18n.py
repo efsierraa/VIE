@@ -33,6 +33,7 @@ BANDERAS_IDIOMA = {
     "pt": "/static/bandera-br.svg",
 }
 LANG_HTML = {"es": "es", "en": "en", "pt": "pt-BR"}
+SEPARADORES_MILES = {"es": ".", "en": ",", "pt": "."}
 if set(BANDERAS_IDIOMA) != set(IDIOMAS) or set(LANG_HTML) != set(IDIOMAS):
     raise ValueError("BANDERAS_IDIOMA y LANG_HTML deben cubrir exactamente IDIOMAS")
 MAX_EDAD_COOKIE_IDIOMA = 60 * 60 * 24 * 365
@@ -158,6 +159,12 @@ def idioma_de_scope(scope: dict) -> str:
     except (CookieError, ValueError):
         return IDIOMA_POR_DEFECTO
     return normalizar_idioma(cookie.get(COOKIE_IDIOMA).value if COOKIE_IDIOMA in cookie else None)
+
+
+def formatear_entero(valor: int | float, idioma: str | None = None) -> str:
+    """Entero con separador de miles según el idioma activo o indicado."""
+    codigo = normalizar_idioma(idioma) if idioma is not None else idioma_contexto()
+    return f"{int(valor):,}".replace(",", SEPARADORES_MILES[codigo])
 
 
 def idioma_contexto() -> str:
