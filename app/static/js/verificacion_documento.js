@@ -101,7 +101,10 @@
       const etiqueta = window.Identificacion.etiquetaTipo(tipo, dialogo);
       if (etiqueta) return etiqueta;
     }
-    if (typeof window.etiquetaTipoDePagina === "function") return window.etiquetaTipoDePagina(tipo);
+    if (typeof window.etiquetaTipoDePagina === "function") {
+      const etiqueta = window.etiquetaTipoDePagina(tipo);
+      if (etiqueta) return etiqueta;
+    }
     return generico;
   }
 

@@ -214,7 +214,13 @@ function aplicarTipoEdicion(form, tipoOriginal) {
   ).toUpperCase();
   if (select && tipo) {
     Array.from(select.options).forEach((opcion) => {
-      if (opcion.dataset.historicoEdicion === "1" && opcion.value !== tipo) opcion.remove();
+      if (opcion.dataset.historicoEdicion !== "1") return;
+      if (opcion.value !== tipo) {
+        opcion.remove();
+        return;
+      }
+      delete opcion.dataset.historicoEdicion;
+      delete opcion.dataset.historico;
     });
     const existe = Array.from(select.options).some((opcion) => opcion.value === tipo);
     if (existe) {
@@ -280,9 +286,15 @@ function documentoEdicionVisita(form) {
     ? form.querySelector("[data-identificacion]")
     : null;
   const oculto = Boolean(
-    contenedor && (contenedor.hidden || (contenedor.closest && contenedor.closest("[hidden]")))
+    contenedor && (
+      contenedor.hidden
+      || (contenedor.classList && contenedor.classList.contains("hidden"))
+      || (contenedor.closest && contenedor.closest("[hidden]"))
+    )
   );
-  const hayNumero = Boolean(input && input.type !== "hidden");
+  const hayNumero = Boolean(
+    input && input.type !== "hidden" && !input.disabled && !input.readOnly
+  );
   if (!contenedor || oculto || !hayNumero) {
     // Sin el campo visible del número no hay documento editable que leer;
     // editar otros datos no debe pisar la evidencia guardada con vacíos.

@@ -365,7 +365,6 @@
   "cuentas.buscar_placeholder": "Name, username, email, mobile or destination",
   "cuentas.todos": "All",
   "cuentas.todas": "All",
-  "cuentas.resumen_conjunto": "Accounts in this building (<code>{codigo}</code>): {total} {cuentas}{filtrado} · Country: {pais}{pais_guardado} · page {pagina} · for destination write tower and apartment together: T4 1005, 4-1005",
   "cuentas.cuenta_singular": "account",
   "cuentas.cuenta_plural": "accounts",
   "cuentas.filtrado": " (filtered)",

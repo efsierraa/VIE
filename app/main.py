@@ -173,7 +173,7 @@ def _agregar_pais_conjunto() -> None:
                     f"ALTER TABLE conjuntos ADD COLUMN {existe}pais VARCHAR(2) "
                     f"NOT NULL DEFAULT '{pais_sql}'"
                 )
-        except SQLAlchemyError as exc:
+        except (SQLAlchemyError, RuntimeError) as exc:
             # Otro worker pudo agregar la columna entre la inspección y el ALTER.
             # La existencia real de la columna decide si fue una carrera, sin
             # depender del texto del error del driver.

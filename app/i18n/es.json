@@ -365,7 +365,6 @@
   "cuentas.buscar_placeholder": "Nombre, usuario, correo, celular o destino",
   "cuentas.todos": "Todos",
   "cuentas.todas": "Todas",
-  "cuentas.resumen_conjunto": "Cuentas de este conjunto (<code>{codigo}</code>): {total} {cuentas}{filtrado} · País: {pais}{pais_guardado} · página {pagina} · destino escribe torre y apto juntos: T4 1005, 4-1005",
   "cuentas.cuenta_singular": "cuenta",
   "cuentas.cuenta_plural": "cuentas",
   "cuentas.filtrado": " (filtrado)",
