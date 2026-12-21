@@ -46,6 +46,22 @@
       </label>
     </div>
     <p class="hint">{{ t('admin.config_ayuda_etiquetas') }}</p>
+    <div class="campo-zona-horaria">
+      <label for="config-zona-horaria">{{ t('admin.config_zona_horaria') }}</label>
+      <select id="config-zona-horaria" name="zona_horaria" aria-describedby="config-zona-efectiva" data-zona-pais="{{ zona_horaria_pais }}">
+          <option value=""{% if not zona_horaria_seleccionada %} selected{% endif %}>{{ t('admin.config_zona_automatica', zona=zona_horaria_pais) }}</option>
+          <optgroup label="{{ zona_pais_nombre }}">
+            {% for opcion in zona_horaria_opciones %}
+            <option value="{{ opcion.valor }}"{% if opcion.valor == zona_horaria_seleccionada %} selected{% endif %}>{{ opcion.etiqueta }}</option>
+            {% endfor %}
+          </optgroup>
+          {% if zona_horaria_historica %}
+          <option value="{{ zona_horaria_historica }}" data-historica="1" selected>{{ t('admin.config_zona_historica', zona=zona_horaria_historica) }}</option>
+          {% endif %}
+        </select>
+      <p id="config-zona-efectiva" class="hint" role="status" aria-live="polite">{% if zona_horaria_origen == 'historica' %}{{ t('admin.config_zona_efectiva_historica', zona=zona_horaria_efectiva) }}{% elif zona_horaria_origen == 'personalizada' %}{{ t('admin.config_zona_efectiva_personalizada', zona=zona_horaria_efectiva) }}{% else %}{{ t('admin.config_zona_efectiva_pais', zona=zona_horaria_efectiva) }}{% endif %}</p>
+      <p class="hint">{{ t('admin.config_zona_ayuda') }}</p>
+    </div>
     <button type="submit">{{ t('admin.config_guardar') }}</button>
   </form>
   <p id="configuracion-aviso" class="alert ok" role="status" aria-live="polite" aria-atomic="true" hidden></p>

@@ -554,6 +554,17 @@ ignorado). Torre e apartamento são strings e aceitam valores alfanuméricos com
 Detalhes, migração e valores padrão em
 [docs/configuracion-conjunto.md](docs/configuracion-conjunto.md).
 
+### Fuso horário do condomínio
+
+Cada condomínio pode escolher um fuso horário IANA em **Administração → Configuração do
+condomínio** (`/admin`). Sem override, herda o fuso do perfil do país (`America/Bogota`,
+`America/Mexico_City`, `America/New_York` ou `America/Sao_Paulo`); as opções curadas incluem
+vários fusos do México, dos Estados Unidos e do Brasil. O fuso efetivo é usado nas datas e
+horas visíveis, no «hoje», nos filtros por dia, nas métricas diárias, nas exportações, nos
+lembretes e nas datas do CSV de contingência. As marcas salvas continuam em UTC e
+vencimentos, códigos QR e tokens não mudam. O limite diário do assistente continua global
+em UTC e não é reiniciado pelo fuso do condomínio. Detalhes em [docs/paises-pt.md](docs/paises-pt.md).
+
 O primeiro superadministrador é criado por console; todo o resto é feito em `/plataforma`:
 
 ```powershell
@@ -885,9 +896,10 @@ inglês em
 - **Formato:** CSV UTF-8 separado por vírgulas, máximo 1 MB e 1000 linhas de dados. O
   cabeçalho é
   `fecha_hora,destinatario,usuario,nombres,apellidos,torre,apartamento,descripcion,guia,recibido_por,estado,celular,marca_unica`.
-  A data e a hora são escritas no horário de Bogotá (`AAAA-MM-DD HH:MM`). Se o condomínio não usa
-  torre, `torre` pode ir vazia ou ser omitida; aceitam-se os rótulos configurados de torre
-  e apartamento e valores alfanuméricos como `A1`, `PH` ou `101-A`.
+  A data e a hora são escritas no fuso horário efetivo do condomínio (`AAAA-MM-DD HH:MM`).
+  Se o condomínio não usa torre, `torre` pode ir vazia ou ser omitida; aceitam-se os
+  rótulos configurados de torre e apartamento e valores alfanuméricos como `A1`, `PH` ou
+  `101-A`.
 - **Moradores e terceiros:** o morador é identificado por `usuario` ou por correspondência
   exata de nomes, sobrenomes e localização; se não existir ou for ambíguo, a linha é rejeitada.
   Os terceiros são criados com `tercero=True` e os dados disponíveis.
