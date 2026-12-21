@@ -1193,21 +1193,22 @@ def _migrar_pii() -> None:
                         conn.exec_driver_sql(
                             f"ALTER TABLE {tabla} ALTER COLUMN {columna} TYPE TEXT"
                         )
-                if tabla == "invitations" and "token_hash" in info:
-                    tipo = info["token_hash"]["type"]
-                    largo = getattr(tipo, "length", None) or 0
-                    if isinstance(tipo, String) and largo < 128:
-                        conn.exec_driver_sql(
-                            "ALTER TABLE invitations ALTER COLUMN token_hash TYPE VARCHAR(128)"
-                        )
-                if tabla == "asistente_config" and "export_token_hash" in info:
-                    tipo = info["export_token_hash"]["type"]
-                    largo = getattr(tipo, "length", None) or 0
-                    if isinstance(tipo, String) and largo < 128:
-                        conn.exec_driver_sql(
-                            "ALTER TABLE asistente_config "
-                            "ALTER COLUMN export_token_hash TYPE VARCHAR(128)"
-                        )
+        for tabla, columna in (
+            ("invitations", "token_hash"),
+            ("asistente_config", "export_token_hash"),
+        ):
+            if tabla not in tablas:
+                continue
+            info = {c["name"]: c for c in inspect(engine).get_columns(tabla)}
+            if columna not in info:
+                continue
+            tipo = info[columna]["type"]
+            largo = getattr(tipo, "length", None) or 0
+            if isinstance(tipo, String) and largo < 128:
+                with engine.begin() as conn:
+                    conn.exec_driver_sql(
+                        f"ALTER TABLE {tabla} ALTER COLUMN {columna} TYPE VARCHAR(128)"
+                    )
 
     resumen = {"cifrados": 0, "hashes": 0, "fotos": 0}
     for tabla, spec in _PII_TABLAS.items():

@@ -640,6 +640,25 @@ def paginar_lista(items: list, pagina: int, por: int):
     return items[inicio : inicio + por], pagina > 1, len(items) > inicio + por
 
 
+def _usuarios_por_ids(db, ids, conjunto_id: int) -> dict:
+    """Carga usuarios por id en lotes para no superar el límite de parámetros."""
+    lista = list(ids)
+    resultado = {}
+    for inicio in range(0, len(lista), 500):
+        lote = lista[inicio : inicio + 500]
+        for usuario in (
+            db.query(User)
+            .filter(
+                User.id.in_(lote),
+                User.conjunto_id == conjunto_id,
+                User.role == "residente",
+            )
+            .all()
+        ):
+            resultado[usuario.id] = usuario
+    return resultado
+
+
 def pager(pagina: int, anterior: bool, siguiente: bool, ruta: str, filtros: dict, clave: str) -> dict:
     """Contexto del paginador; los enlaces conservan todos los filtros."""
     limpios = {k: v for k, v in filtros.items() if v}
@@ -1540,31 +1559,18 @@ def piscina_page(
         texto = q.strip()[:60]
         candidatos = abiertos.order_by(PoolAccess.entry_at.desc()).all()
         ids_res = {f.resident_id for f in candidatos if f.resident_id}
-        residentes = (
-            {
-                u.id: u
-                for u in db.query(User)
-                .filter(
-                    User.conjunto_id == user.conjunto_id,
-                    User.role == "residente",
-                    User.id.in_(ids_res),
-                )
-                .all()
-            }
-            if ids_res
-            else {}
-        )
+        residentes = _usuarios_por_ids(db, ids_res, user.conjunto_id) if ids_res else {}
         condiciones = []
         if cfg["usa_torre"]:
             destino = parse_destino(cfg, texto)
             if destino:
                 torre, apto = destino
-                buscado = pii.normalizar_busqueda(apto)
+                apto_norm = pii.normalizar_para_hmac("apartment", apto)
 
                 def _destino(f):
                     return (f.tower or "").strip().upper() == torre and (
                         pii.normalizar_para_hmac("apartment", f.apartment)
-                        == pii.normalizar_para_hmac("apartment", apto)
+                        == apto_norm
                     )
 
                 condiciones.append(_destino)
@@ -2033,20 +2039,7 @@ def admin_historial_page(
         if filtrar:
             candidatas = query.all()
             ids_res = {f.resident_id for f in candidatas if f.resident_id}
-            residentes = (
-                {
-                    u.id: u
-                    for u in db.query(User)
-                    .filter(
-                        User.conjunto_id == user.conjunto_id,
-                        User.role == "residente",
-                        User.id.in_(ids_res),
-                    )
-                    .all()
-                }
-                if ids_res
-                else {}
-            )
+            residentes = _usuarios_por_ids(db, ids_res, user.conjunto_id) if ids_res else {}
             if cfg["usa_torre"] and torre.strip():
                 candidatas = [
                     f for f in candidatas if (f.tower or "").strip().upper() == torre.strip().upper()

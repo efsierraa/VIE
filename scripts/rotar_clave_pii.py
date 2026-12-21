@@ -29,12 +29,17 @@ def main() -> int:
     if not (os.environ.get("VIE_PII_KEY") or "").strip():
         print("Falta VIE_PII_KEY: define la clave nueva antes de rotar.", file=sys.stderr)
         return 2
-    engine = None
     try:
         from app.database import engine as _engine
         from app.main import migrar_pii
-
-        engine = _engine
+    except Exception as exc:
+        print(
+            f"No se pudo cargar la aplicación para rotar PII: {type(exc).__name__}",
+            file=sys.stderr,
+        )
+        return 1
+    engine = _engine
+    try:
         migrar_pii()
     except Exception as exc:  # mensaje explícito, sin PII ni clave
         try:

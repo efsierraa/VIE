@@ -3520,7 +3520,8 @@ def buscar_paquetes_terceros(
                 for p in candidatos
                 if (
                     (p.tower or "").strip().upper() == torre
-                    and (p.apartment or "").strip().upper() == apto.upper()
+                    and pii.normalizar_para_hmac("apartment", p.apartment)
+                    == pii.normalizar_para_hmac("apartment", apto)
                 )
                 or any(buscado in pii.normalizar_busqueda(v) for v in _campos(p))
             ]

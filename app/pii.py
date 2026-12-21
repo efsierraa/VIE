@@ -311,7 +311,7 @@ def redactar_pii(texto: str | None) -> str:
         if valor.startswith("pii:"):
             return match.group(0)
         digest = hmac_campo("log", valor) or ""
-        return f"{match.group(1)}=pii:{digest[:12]}"
+        return f"{match.group(1)}=pii:{digest[:20]}"
 
     # El valor sin comillas puede contener espacios (nombres); se acota para
     # no recorrer líneas largas y se corta en la siguiente etiqueta clave=.
@@ -323,7 +323,7 @@ def redactar_pii(texto: str | None) -> str:
     # Cualquier etiqueta conocida que no haya cerrado por longitud o formato
     # redacta el resto de la línea en lugar de dejar el valor en claro.
     salida = re.sub(rf"(?i)\b({claves})=(?!pii:)[^\n]*", r"\1=***", salida)
-    salida = re.sub(r"(?i)\bcambios=.*$", "cambios=***", salida)
+    salida = re.sub(r"(?mi)\bcambios=.*$", "cambios=***", salida)
     return salida
 
 
@@ -350,8 +350,6 @@ class _HashComparator(TypeDecorator.Comparator):
             return self.expr.is_(None)
         if isinstance(other, str):
             digests = _digests_hmac(self.campo, other)
-            if not digests:
-                return self.expr == other
             return or_(*(self._columna() == digest for digest in digests))
         raise TypeError(
             "Comparar un campo PII requiere un valor str o None; "
@@ -366,8 +364,6 @@ class _HashComparator(TypeDecorator.Comparator):
             return self.expr.isnot(None)
         if isinstance(other, str):
             digests = _digests_hmac(self.campo, other)
-            if not digests:
-                return self.expr != other
             return and_(*(self._columna() != digest for digest in digests))
         raise TypeError(
             "Comparar un campo PII requiere un valor str o None; "
@@ -380,25 +376,20 @@ class _HashComparator(TypeDecorator.Comparator):
         except TypeError:
             return self.expr.in_(other)
         hashes: list[str] = []
-        vacios: list[str] = []
-        otros: list[object] = []
+        nulos = False
         for valor in valores:
-            if not isinstance(valor, str):
-                otros.append(valor)
+            if valor is None:
+                nulos = True
                 continue
-            digests = _digests_hmac(self.campo, valor)
-            if not digests:
-                vacios.append(valor)
+            digests = _digests_hmac(self.campo, str(valor))
             for digest in digests:
                 if digest not in hashes:
                     hashes.append(digest)
         expresiones = []
+        if nulos:
+            expresiones.append(self.expr.is_(None))
         if hashes:
             expresiones.append(self._columna().in_(hashes))
-        if vacios:
-            expresiones.append(self.expr.in_(vacios))
-        if otros:
-            expresiones.append(self.expr.in_(otros))
         if not expresiones:
             return false()
         return or_(*expresiones) if len(expresiones) > 1 else expresiones[0]
