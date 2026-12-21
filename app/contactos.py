@@ -69,7 +69,9 @@ def celular_para_whatsapp(
     de `longitud_nacional` reciben el prefijo del país; en Colombia (`CO`), los
     10 dígitos que empiezan por 3 reciben 57 y los fijos o ambiguos se
     descartan. En México (`MX`) y Estados Unidos (`US`) el nacional de 10
-    dígitos recibe 52 o 1 y se acepta como WhatsApp. Los números
+    dígitos recibe 52 o 1 y se acepta como WhatsApp. En Brasil (`BR`) el número
+    con prefijo 55 debe cumplir `DDD + 9 + 8 dígitos` (móvil) según
+    `movil_nacional_patron`; los fijos con 55 se descartan. Los números
     internacionales explícitos de 11–15 dígitos se conservan. No es un error
     de guardado: el perfil conserva el contacto, pero el recordatorio no lo usa.
     """

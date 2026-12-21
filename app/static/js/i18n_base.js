@@ -20,12 +20,12 @@
   // `lang` del documento (`pt-BR`); toma los dos primeros caracteres y cae a
   // `es-CO` si no está en la tabla.
   window.localeDeIdioma = function (codigo) {
-    const elegido = typeof codigo === "string" && codigo.trim() ? codigo.trim() : "";
-    const fuente = elegido
-      || (typeof window.VIE_IDIOMA === "string" && window.VIE_IDIOMA)
-      || (document.documentElement && typeof document.documentElement.lang === "string"
-        ? document.documentElement.lang
-        : "es");
+    const fuente = (typeof codigo === "string" && codigo.trim())
+      ? codigo.trim()
+      : ((typeof window.VIE_IDIOMA === "string" && window.VIE_IDIOMA)
+        || (document.documentElement && typeof document.documentElement.lang === "string"
+          ? document.documentElement.lang
+          : "es"));
     const idioma = String(fuente).toLowerCase().slice(0, 2);
     return LOCALES[idioma] || "es-CO";
   };
