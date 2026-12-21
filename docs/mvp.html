@@ -259,6 +259,7 @@ footer p { margin: 4px 0; }
       <p class="sub">1 sep–21 dic 2026 · 112 días · el nivel más alto está en diciembre</p>
       <div class="heatmap-wrap" tabindex="0" role="region" aria-label="Mapa de calor de actividad diaria; desplazable horizontalmente">
         <div class="heatmap-inner">
+          <!-- Los anchos de mes corresponden a las 17 columnas semanales del corte fijo sep–dic 2026. -->
           <div class="hm-months"><span style="grid-column:1 / span 4">sep</span><span style="grid-column:5 / span 4">oct</span><span style="grid-column:9 / span 5">nov</span><span style="grid-column:14 / span 4">dic</span></div>
           <div class="hm-row">
             <div class="weekdays"><span>lun</span><span>mar</span><span>mié</span><span>jue</span><span>vie</span><span>sáb</span><span>dom</span></div>
@@ -266,7 +267,7 @@ footer p { margin: 4px 0; }
           </div>
         </div>
       </div>
-      <div class="legend"><span>Menor</span><span class="hm-cell lvl-0"></span><span class="hm-cell lvl-1"></span><span class="hm-cell lvl-2"></span><span class="hm-cell lvl-3"></span><span class="hm-cell lvl-4"></span><span class="hm-cell lvl-5"></span><span>Mayor</span><span class="small-muted">· 24 días con commits</span></div>
+      <div class="legend"><span>Menor</span><span class="hm-cell lvl-0" role="img" aria-label="Nivel 0: sin actividad"></span><span class="hm-cell lvl-1" role="img" aria-label="Nivel 1: actividad muy baja"></span><span class="hm-cell lvl-2" role="img" aria-label="Nivel 2: actividad baja"></span><span class="hm-cell lvl-3" role="img" aria-label="Nivel 3: actividad media"></span><span class="hm-cell lvl-4" role="img" aria-label="Nivel 4: actividad alta"></span><span class="hm-cell lvl-5" role="img" aria-label="Nivel 5: actividad máxima"></span><span>Mayor</span><span class="small-muted">· 24 días con commits</span></div>
     </article>
     <article class="card">
       <h3>Volumen por mes</h3>
@@ -426,29 +427,32 @@ footer p { margin: 4px 0; }
     var count = document.getElementById(config.count);
     if (!table || !q || !count || !table.tBodies.length) return;
     var rows = Array.prototype.slice.call(table.tBodies[0].rows).map(function (row) {
-      return { row: row, text: norm(row.textContent) };
+      var search = (row.dataset.search || '') + ' ' + row.textContent;
+      return { row: row, text: norm(search) };
     });
     var selects = config.selects.map(function (id) { return document.getElementById(id); }).filter(Boolean);
     function apply() {
       var text = norm(q.value).trim();
+      var active = selects.filter(function (sel) {
+        return sel.value !== 'all' && sel.dataset.key;
+      }).map(function (sel) {
+        return { key: sel.dataset.key, value: sel.value };
+      });
       var shown = 0;
       rows.forEach(function (item) {
         var row = item.row;
         var ok = !text || item.text.indexOf(text) !== -1;
-        selects.forEach(function (sel) {
-          if (sel.value === 'all') return;
-          var key = sel.dataset.key;
-          if (!key) return;
-          var value = row.dataset[key] || '';
-          if (key === 'label') {
+        active.forEach(function (filtro) {
+          var value = row.dataset[filtro.key] || '';
+          if (filtro.key === 'label') {
             var tokens = value.split(/\s+/).filter(Boolean);
-            if (sel.value === 'none') {
+            if (filtro.value === 'none') {
               ok = ok && (tokens.length === 0 || (tokens.length === 1 && tokens[0] === 'none'));
             } else {
-              ok = ok && tokens.indexOf(sel.value) !== -1;
+              ok = ok && tokens.indexOf(filtro.value) !== -1;
             }
           } else {
-            ok = ok && value === sel.value;
+            ok = ok && value === filtro.value;
           }
         });
         row.hidden = !ok;
@@ -456,7 +460,9 @@ footer p { margin: 4px 0; }
       });
       count.textContent = 'Mostrando ' + shown + ' de ' + rows.length;
     }
-    q.addEventListener('input', apply);
+    var timer;
+    function schedule() { clearTimeout(timer); timer = setTimeout(apply, 120); }
+    q.addEventListener('input', schedule);
     selects.forEach(function (sel) { sel.addEventListener('change', apply); });
     apply();
   }
