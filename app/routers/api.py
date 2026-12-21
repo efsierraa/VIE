@@ -4355,6 +4355,14 @@ class PreguntaAsistenteIn(BaseModel):
 class AsistenteConfigIn(BaseModel):
     habilitado: Any = None
     limite_diario: Any = None
+    api_key: Any = None  # str guarda/reemplaza; "" conserva; null elimina
+
+
+def _maximo_limite_texto(request: Request) -> str:
+    maximo = f"{asistente_soporte.MAX_LIMITE_DIARIO:,}"
+    if i18n.idioma_de_request(request) == "es":
+        maximo = maximo.replace(",", ".")
+    return maximo
 
 
 def _estado_asistente_seguro(db: Session) -> dict:
@@ -4523,9 +4531,10 @@ def actualizar_asistente(
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Enciende/apaga el asistente y fija el límite diario global (UTC)."""
+    """Enciende/apaga el asistente, fija el límite diario global (UTC) y
+    guarda, reemplaza o elimina la clave API cifrada del proveedor."""
     campos = set(data.model_fields_set)
-    if not campos & {"habilitado", "limite_diario"}:
+    if not campos & {"habilitado", "limite_diario", "api_key"}:
         return _error_asistente(
             400,
             "configuracion_invalida",
@@ -4546,31 +4555,103 @@ def actualizar_asistente(
             i18n.tr(request, "asistente.config_limite_null"),
             estado=_estado_asistente_seguro(db),
         )
-    try:
-        asistente_soporte.guardar_config(
-            db,
-            habilitado=(
-                data.habilitado
-                if "habilitado" in campos
-                else asistente_soporte.SIN_CAMBIOS
-            ),
-            limite_diario=(
-                data.limite_diario
-                if "limite_diario" in campos
-                else asistente_soporte.SIN_CAMBIOS
-            ),
-            por=admin.username,
-        )
-    except asistente_soporte.AsistenteInvalido:
-        if "limite_diario" in campos:
-            maximo = f"{asistente_soporte.MAX_LIMITE_DIARIO:,}"
-            if i18n.idioma_de_request(request) == "es":
-                maximo = maximo.replace(",", ".")
-            mensaje = i18n.tr(
-                request, "asistente.config_limite_invalido", maximo=maximo
+    if "limite_diario" in campos:
+        try:
+            asistente_soporte.normalizar_limite(data.limite_diario)
+        except asistente_soporte.AsistenteInvalido:
+            return _error_asistente(
+                400,
+                "configuracion_invalida",
+                i18n.tr(
+                    request,
+                    "asistente.config_limite_invalido",
+                    maximo=_maximo_limite_texto(request),
+                ),
+                estado=_estado_asistente_seguro(db),
             )
+    requiere_cifrado = False
+    if "api_key" in campos and data.api_key is not None:
+        try:
+            clave = asistente_soporte.normalizar_api_key(data.api_key)
+        except asistente_soporte.AsistenteInvalido:
+            return _error_asistente(
+                400,
+                "configuracion_invalida",
+                i18n.tr(request, "asistente.config_api_key_invalida"),
+                estado=_estado_asistente_seguro(db),
+            )
+        requiere_cifrado = bool(clave)
+        if requiere_cifrado and not integraciones.cifrado_configurado():
+            return _error_asistente(
+                400,
+                "configuracion_invalida",
+                i18n.tr(request, "asistente.config_falta_clave_cifrado"),
+                estado=_estado_asistente_seguro(db),
+            )
+    campos_registrados = set(campos)
+    habilitado_arg = (
+        data.habilitado
+        if "habilitado" in campos
+        else asistente_soporte.SIN_CAMBIOS
+    )
+    limite_arg = (
+        data.limite_diario
+        if "limite_diario" in campos
+        else asistente_soporte.SIN_CAMBIOS
+    )
+    hay_config = bool(campos & {"habilitado", "limite_diario"})
+    hay_api_key = "api_key" in campos
+    fase = "config"
+    try:
+        if hay_config and hay_api_key:
+            asistente_soporte.guardar_config(
+                db,
+                habilitado=habilitado_arg,
+                limite_diario=limite_arg,
+                por=admin.username,
+                commit=False,
+            )
+            fase = "api_key"
+            if not asistente_soporte.guardar_api_key(
+                db, data.api_key, por=admin.username, commit=False
+            ):
+                campos_registrados.discard("api_key")
+            db.commit()
+        elif hay_api_key:
+            fase = "api_key"
+            if not asistente_soporte.guardar_api_key(
+                db, data.api_key, por=admin.username
+            ):
+                campos_registrados.discard("api_key")
+        else:
+            asistente_soporte.guardar_config(
+                db,
+                habilitado=habilitado_arg,
+                limite_diario=limite_arg,
+                por=admin.username,
+            )
+    except asistente_soporte.AsistenteInvalido:
+        try:
+            db.rollback()
+        except SQLAlchemyError:
+            pass
+        if fase == "api_key":
+            if requiere_cifrado and not integraciones.cifrado_configurado():
+                mensaje = i18n.tr(
+                    request, "asistente.config_falta_clave_cifrado"
+                )
+            else:
+                mensaje = i18n.tr(
+                    request, "asistente.config_api_key_no_guardada"
+                )
         elif "habilitado" in campos:
             mensaje = i18n.tr(request, "asistente.config_habilitado_invalido")
+        elif "limite_diario" in campos:
+            mensaje = i18n.tr(
+                request,
+                "asistente.config_limite_invalido",
+                maximo=_maximo_limite_texto(request),
+            )
         else:
             mensaje = i18n.tr(request, "asistente.config_no_disponible")
         return _error_asistente(
@@ -4603,11 +4684,12 @@ def actualizar_asistente(
             i18n.tr(request, "asistente.config_almacenamiento_no_disponible"),
             estado=_estado_asistente_seguro(db),
         )
-    log.info(
-        "asistente_config_actualizada por=%s campos=%s",
-        admin.username,
-        ",".join(sorted(campos)),
-    )
+    if campos_registrados:
+        log.info(
+            "asistente_config_actualizada por=%s campos=%s",
+            admin.username,
+            ",".join(sorted(campos_registrados)),
+        )
     return {"ok": True, "asistente": asistente_soporte.estado_publico(db)}
 
 

@@ -25,11 +25,11 @@ flowchart LR
   I --> J
 ```
 
-La configuración no se guarda en variables de entorno una vez importada: vive en la base de datos. Las credenciales se cifran con `VIE_CREDENTIALS_KEY` y nunca se devuelven completas al navegador.
+La configuración no se guarda en variables de entorno una vez importada: vive en la base de datos. Las credenciales se cifran con `VIE_CREDENTIALS_KEY` y nunca se devuelven completas al navegador. La misma clave de cifrado protege la clave API del asistente que se guarda desde `/plataforma → Asistente de soporte`; ver [`docs/asistente-soporte.md`](asistente-soporte.md).
 
 ## Antes de empezar
 
-1. **Clave de cifrado.** Define `VIE_CREDENTIALS_KEY` en el entorno de la app (en Render, como variable generada por `render.yaml`; en local, en `.env`). Es una clave estable: si se pierde o cambia, las credenciales guardadas no se pueden descifrar y el panel pide reingresarlas.
+1. **Clave de cifrado.** Define `VIE_CREDENTIALS_KEY` en el entorno de la app (en Render, como variable generada por `render.yaml`; en local, en `.env`). Es una clave estable: si se pierde o cambia, las credenciales guardadas y la clave API del asistente no se pueden descifrar y el panel pide reingresarlas.
 2. **URL pública HTTPS.** La base de los enlaces puede venir de tres fuentes, en este orden de prioridad: la URL guardada en el panel, `RENDER_EXTERNAL_URL` si Render la inyecta (por ejemplo, `https://vie.onrender.com`) y el origen HTTPS de la petición actual. La URL debe ser `https://`, sin ruta, query ni parámetros. Un subdominio de Render no tiene costo; un dominio propio se configura en Render y se paga al registrador.
 3. **Acceso de superadministrador.** Entra con el código de plataforma `plataforma` y abre `/plataforma`. Si todavía no existe el superadministrador, créalo con `seed_platform.py` como explica el [README](../README.md#despliegue-gratuito).
 

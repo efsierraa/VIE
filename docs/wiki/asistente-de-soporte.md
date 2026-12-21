@@ -23,7 +23,7 @@ El enlace a **Soporte** permanece visible dentro del diálogo. El asistente solo
 
 - **Desactivado:** si la superadministración de plataforma apagó el asistente, el diálogo muestra un aviso persistente y oculta el campo de pregunta.
 - **Sin cupo:** el límite diario es **global para toda la plataforma** y se reinicia a medianoche UTC. Al agotarse, el diálogo avisa que se agotó el cupo del día, conserva el texto escrito para copiarlo y ofrece `/soporte`. La pregunta no se envía al modelo.
-- **Sin configurar:** si falta la clave del proveedor del modelo, el asistente responde no disponible y remite a `/soporte`.
+- **Sin configurar:** si no hay clave API guardada en el panel ni `VIE_AGENTE_API_KEY` en el entorno, el asistente responde no disponible y remite a `/soporte`.
 - **Wiki no disponible:** si no se puede leer la wiki ni hay copia en caché, la app muestra un error controlado con enlace a `/soporte` en lugar de inventar una respuesta.
 
 El estado se consulta al abrir el diálogo, de modo que un cambio de configuración o el reinicio del cupo se reflejan al reabrirlo. El contador de solicitudes se guarda en la base de datos y sobrevive reinicios y cierres de sesión.
@@ -43,6 +43,7 @@ El asistente usa las páginas en inglés (`*-en.md`) cuando el idioma activo de 
 La superadministración de plataforma controla el asistente desde `/plataforma → Asistente de soporte`:
 
 - **Asistente activo:** interruptor para habilitarlo o deshabilitarlo en toda la plataforma.
-- **Límite diario de solicitudes:** entero entre 0 y 1.000.000. `0` o vacío significa sin límite. El panel muestra cuántas solicitudes van en el día UTC actual y avisa si falta la clave del proveedor.
+- **Clave API de OpenCode Go:** campo de contraseña para guardar o reemplazar la clave del proveedor. Se guarda cifrada con `VIE_CREDENTIALS_KEY`, nunca se muestra y tiene prioridad sobre `VIE_AGENTE_API_KEY`. Si ya hay una clave guardada, dejar el campo vacío conserva la actual; **Eliminar clave guardada** la borra tras confirmar. Si falta `VIE_CREDENTIALS_KEY` o la clave guardada no se puede descifrar, el panel avisa y pide reingresarla o eliminarla; el respaldo de entorno sigue funcionando.
+- **Límite diario de solicitudes:** entero entre 0 y 1.000.000. `0` o vacío significa sin límite. El panel muestra cuántas solicitudes van en el día UTC actual y los chips **Configurado**, **Configurado (entorno)** o **Sin API key** según corresponda.
 
 El cambio queda registrado en el log de la aplicación con autor y valores anterior/nuevo. La guía técnica, las variables de entorno y el procedimiento de evaluación están en [`docs/asistente-soporte.md`](https://github.com/efsierraa/VIE/blob/main/docs/asistente-soporte.md).

@@ -153,7 +153,7 @@ The floating button includes **Assistant**, a dialog that answers usage question
 
 It includes **Dictate question** (Web Speech API when the browser allows it; text stays editable and no audio is sent or stored), up to **3 JPEG/PNG/WebP photos of 2 MB each** (6 MB total) with preview and remove, and the **Continue in Support** link that opens `/soporte` with a `sessionStorage` draft of the question, last answer or notice, references, photos if they fit, and language. Nothing is published automatically: the form requires consent and the draft is cleared on submit. Photos are sent to the model only with `VIE_AGENTE_VISION=1`; otherwise a notice is shown and they are kept for the handoff.
 
-It uses OpenCode Go (`deepseek-v4.1-flash` by default) through `VIE_AGENTE_API_KEY`; without that key it responds unavailable and the platform panel shows it. Superadministration enables or disables it and sets a **global** daily request limit (UTC date; `0` or empty = no limit) from `/plataforma → Support assistant`. The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte.md](docs/asistente-soporte.md). The user page is in the wiki: [Support assistant](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-en).
+It uses OpenCode Go (`deepseek-v4.1-flash` by default). Platform superadministration configures the API key from `/plataforma → Support assistant`; it is stored encrypted with `VIE_CREDENTIALS_KEY` and is never shown. If no key is stored, the app uses `VIE_AGENTE_API_KEY` as a fallback; without either one it responds unavailable and the panel shows it. The same card enables or disables the assistant and sets a **global** daily request limit (UTC date; `0` or empty = no limit). The counter is persistent, and when exhausted the app responds 429 without calling the model. Architecture, variables, the wiki source, and how to evaluate answers are in [docs/asistente-soporte.md](docs/asistente-soporte.md). The user page is in the wiki: [Support assistant](https://github.com/efsierraa/VIE/wiki/asistente-de-soporte-en).
 
 ### Invitations and automatic reminders
 
@@ -269,7 +269,7 @@ Open `http://127.0.0.1:8000`.
 | `VIE_DATABASE_URL` | SQLAlchemy URL; required in production (Render or `VIE_ENV=production`) | `sqlite:///./vie.db` only locally |
 | `VIE_ENV` | `production` marks the environment as production even without `RENDER` | empty |
 | `VIE_SECRET` | Secret for signing QR codes and sessions | `dev-secret-change-me` (change it!) |
-| `VIE_CREDENTIALS_KEY` | Key for encrypting SMTP/Twilio credentials saved from the panel | empty |
+| `VIE_CREDENTIALS_KEY` | Key for encrypting SMTP/Twilio credentials and the assistant API key saved from the panel | empty |
 | `VIE_COOKIE_SECURE` | `1` for HTTPS-only cookies (production) | `0` |
 | `VIE_RETENTION_MONTHS` | Months before purging terminal visits and packages | `12` |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` requires TOTP for admin and superadmin; `0` only for tests | `1` |
@@ -288,7 +288,7 @@ Open `http://127.0.0.1:8000`.
 | `VIE_GITHUB_TOKEN` | Token for publishing support reports; without it they stay pending | empty |
 | `VIE_GITHUB_REPO` | Repository where support issues are created | `efsierraa/VIE` |
 | `VIE_FEEDBACK_DIR` | Local attachments folder, outside `app/static` | `data/feedback` |
-| `VIE_AGENTE_API_KEY` | Model API key for the support assistant; without it the assistant responds unavailable | empty |
+| `VIE_AGENTE_API_KEY` | Support assistant model key as a fallback when none is saved in the panel; without either one the assistant responds unavailable | empty |
 | `VIE_AGENTE_MODELO` | Assistant model | `deepseek-v4.1-flash` |
 | `VIE_AGENTE_URL` | OpenAI-compatible provider base URL | `https://opencode.ai/inference/go/openai/v1` |
 | `VIE_AGENTE_VISION` | `1` only if the configured model accepts images; photos go to a vision model and otherwise stay for the Support draft | `0` |
