@@ -187,7 +187,8 @@ function tipoPorDefectoDocumento() {
     if (tipo) return tipo;
   }
   if (window.Identificacion && typeof window.Identificacion.tipoPorDefecto === "function") {
-    return window.Identificacion.tipoPorDefecto();
+    const tipo = window.Identificacion.tipoPorDefecto();
+    if (tipo) return tipo;
   }
   return "";
 }

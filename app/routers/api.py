@@ -164,13 +164,13 @@ def _conservar_si_igual(valor: str | None, original: str | None) -> tuple[bool, 
     no obligue a revalidar un dato histórico que la persona no cambió. El
     valor original se conserva tal cual estaba guardado, incluido vacío/None.
     """
-    if valor == original:
-        return True, original
     if any(
         ord(ch) < 32 or ord(ch) == 127
         for ch in (valor or "") + (original or "")
     ):
         return False, None
+    if valor == original:
+        return True, original
     if not original:
         return (not (valor or "").strip(), original)
     if valor is not None and valor.strip() == original.strip():
@@ -461,7 +461,7 @@ def _celular_visitante(
     # guardado, aunque no sea móvil, para permitir editar otros campos; si se
     # cambia, se valida con el país actual del conjunto.
     coincide, conservado = _conservar_si_igual(celular, original)
-    if coincide and (conservado or es_edicion):
+    if coincide and (conservado or (es_edicion and (celular or "") == (original or ""))):
         return conservado
     normalizado = normalizar_celular(celular, pais)
     if obligatorio and celular_para_whatsapp(normalizado, pais) is None:

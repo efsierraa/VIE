@@ -1886,7 +1886,7 @@ function etiquetaTipoDocumento(tipo) {
   const generico = tSeguro("doc.documento_generico");
   return typeof generico === "string" && generico && generico !== "doc.documento_generico"
     ? generico
-    : (codigo || "");
+    : "";
 }
 
 function textoMetodoDocumento(metodo) {
@@ -1966,7 +1966,7 @@ function renderTercero(p, box, token) {
     try {
       doc = window.Identificacion
         ? Identificacion.leer(box)
-        : {tipo: tipoDocumentoPorDefecto(), numero: (box.querySelector("#tercero-cedula") || {}).value || "", metodo: "manual", firma: "", contenido: ""};
+        : {tipo: tipoDocumentoPorDefecto() || "CC", numero: (box.querySelector("#tercero-cedula") || {}).value || "", metodo: "manual", firma: "", contenido: ""};
     } catch (err) {
       console.error("leer identificación:", err);
     }

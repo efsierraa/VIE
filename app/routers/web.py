@@ -255,7 +255,7 @@ def _perfil_de_contexto(context) -> PerfilPais:
 def _zona_de_usuario(user) -> ZoneInfo:
     try:
         return zona_horaria_de(_perfil_de_usuario(user))
-    except (ZoneInfoNotFoundError, PaisInvalido):
+    except (ZoneInfoNotFoundError, PaisInvalido, KeyError, ValueError):
         log.warning("zona_usuario_invalida; se usa %s", PAIS_DEFECTO)
         return zona_horaria_de(perfil_seguro(None))
 
@@ -263,7 +263,7 @@ def _zona_de_usuario(user) -> ZoneInfo:
 def _zona_de_contexto(context):
     try:
         return zona_horaria_de(_perfil_de_contexto(context))
-    except (ZoneInfoNotFoundError, PaisInvalido):
+    except (ZoneInfoNotFoundError, PaisInvalido, KeyError, ValueError):
         log.warning("filtro_fecha_zona_invalida; se usa %s", PAIS_DEFECTO)
         return zona_horaria_de(perfil_seguro(None))
 

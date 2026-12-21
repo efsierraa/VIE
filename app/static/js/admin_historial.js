@@ -25,7 +25,7 @@ function leerDocumentoLegado(form) {
   }
   return {
     numero,
-    tipo: String((form.dataset && form.dataset.tipoOriginal) || (select && select.value) || "").toUpperCase(),
+    tipo: String((select && select.value) || (form.dataset && form.dataset.tipoOriginal) || "").toUpperCase(),
     metodo,
     firma,
     sinDocumento: false,
