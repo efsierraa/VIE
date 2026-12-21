@@ -503,12 +503,20 @@ def _agregar_formato_codigo_conjunto() -> None:
                     ],
                 )
     except SQLAlchemyError as error:
-        if not _error_columna_existente(error, "formato_codigo"):
-            _vie_log.exception("formato_codigo_conjunto_migracion_fallo original=%s", error)
-            raise RuntimeError(
-                "No se pudo agregar la columna formato_codigo a conjuntos"
-            ) from error
-        _vie_log.warning("formato_codigo_conjunto_columna_ya_existente error=%s", error)
+        if _error_columna_existente(error, "formato_codigo"):
+            try:
+                presente = "formato_codigo" in {
+                    c["name"] for c in inspect(engine).get_columns("conjuntos")
+                }
+            except SQLAlchemyError:
+                presente = False
+            if presente:
+                _vie_log.warning("formato_codigo_conjunto_columna_ya_existente error=%s", error)
+                return
+        _vie_log.exception("formato_codigo_conjunto_migracion_fallo original=%s", error)
+        raise RuntimeError(
+            "No se pudo agregar la columna formato_codigo a conjuntos"
+        ) from error
 
 
 def _sembrar_conjunto_legado() -> int | None:

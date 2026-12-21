@@ -36,7 +36,7 @@ Todas las capturas de las seis vistas existen a 390, 610 y 1100 px en `before/` 
 | Cambio real a barras desde la UI | — | `after/cuenta-admin-barras-390.png`, `after/residente-paquete-barras-390.png` |
 
 El resumen versionado de las medidas principales está en [`resultados.json`](resultados.json)
-(claves `antes`, `despues`, `responsivo` y `cambio_a_barras_ui`).
+(claves `antes`, `despues`, `responsivo` y `cambio_a_barras_interfaz`).
 
 ## Qué cambió en pantalla
 

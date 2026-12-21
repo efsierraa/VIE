@@ -6,7 +6,7 @@
     "navegador": "Chrome 159.0.0.0 en Windows",
     "base_datos": "SQLite aislada de QA (ruta local no versionada)",
     "conjunto": "conjunto de QA",
-    "puntos_de_corte": [
+    "anchos_px": [
       390,
       610,
       1100
@@ -248,22 +248,22 @@
     "botones_accion_alto": [
       {
         "viewport_px": 390,
-        "min": 44,
-        "max": 44
+        "alto_min": 44,
+        "alto_max": 44
       },
       {
         "viewport_px": 610,
-        "min": 44,
-        "max": 44
+        "alto_min": 44,
+        "alto_max": 44
       },
       {
         "viewport_px": 1100,
-        "min": 33.2,
-        "max": 40.2
+        "alto_min": 33.2,
+        "alto_max": 40.2
       }
     ]
   },
-  "cambio_a_barras_ui": {
+  "cambio_a_barras_interfaz": {
     "tipo": "interaccion",
     "aviso": "Formato del conjunto guardado: código de barras.",
     "radios": [
