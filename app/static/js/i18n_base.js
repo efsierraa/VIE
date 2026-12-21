@@ -13,6 +13,7 @@
     return clave;
   };
 
+  // Sincronizar con `IDIOMAS` y `LANG_HTML` de `app/i18n.py` al agregar idiomas.
   const LOCALES = {es: "es-CO", en: "en-US", pt: "pt-BR"};
 
   // Acepta un código de catálogo (`es`, `en`, `pt`) o un locale BCP-47 como el

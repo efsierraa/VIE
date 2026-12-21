@@ -166,7 +166,7 @@
 </details>
 
 {% if asistente %}
-{% set max_limite = formatear_entero(asistente.max_limite_diario or 0) %}
+{% set max_limite = formatear_entero((asistente.max_limite_diario or 0)|int, idioma) %}
 {% set api_key_guardada = asistente.api_key_guardada | default(false) %}
 {% set api_key_almacenada = asistente.api_key_almacenada | default(false) %}
 {% set api_key_ilegible = asistente.api_key_guardada_ilegible | default(false) %}
