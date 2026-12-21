@@ -4435,6 +4435,13 @@ def actualizar_asistente(
     except asistente_soporte.AsistenteInvalido:
         if requiere_cifrado and not integraciones.cifrado_configurado():
             mensaje = i18n.tr(request, "asistente.config_falta_clave_cifrado")
+        elif "limite_diario" in campos:
+            maximo = f"{asistente_soporte.MAX_LIMITE_DIARIO:,}"
+            if i18n.idioma_de_request(request) == "es":
+                maximo = maximo.replace(",", ".")
+            mensaje = i18n.tr(request, "asistente.config_limite_invalido", maximo=maximo)
+        elif "habilitado" in campos:
+            mensaje = i18n.tr(request, "asistente.config_habilitado_invalido")
         else:
             mensaje = i18n.tr(request, "asistente.config_no_disponible")
         return _error_asistente(

@@ -224,7 +224,7 @@
     {% endif %}
     <button type="submit"{% if asistente.habilitado is none %} disabled{% endif %}>{{ t('plataforma.asistente_guardar') }}</button>
   </form>
-  {% if api_key_guardada and cifrado_ok and asistente.habilitado is not none %}
+  {% if api_key_guardada and cifrado_ok and asistente.habilitado is not none and asistente.api_key_guardada is not none %}
   <button type="button" class="small danger" data-accion="asistente-eliminar-key">{{ t('plataforma.asistente_api_key_eliminar') }}</button>
   {% endif %}
 </details>
