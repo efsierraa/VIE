@@ -22,8 +22,8 @@
   --alerta-texto: #8d6e00;
   --disputa: #ad1457;
   --disputa-suave: #fce4ec;
-  --disputa-borde: #f48fb1;
   --superficie: #fff;
+  --texto: #263238;
   --gris-suave: #eceff1;
   --gris-hover: #cfd8dc;
   --radio: 10px;
@@ -2610,7 +2610,7 @@ dialog.dialogo-entrega button:focus-visible {
   margin: 0;
   padding: 0 0.75rem 0 1.25rem;
   list-style: none;
-  border-top: 1px solid #eef1f0;
+  border-top: 1px solid var(--gris-borde);
 }
 .panel-disputas-fila {
   display: flex;
@@ -2619,7 +2619,7 @@ dialog.dialogo-entrega button:focus-visible {
   gap: 0.35rem 0.85rem;
   min-height: 44px;
   padding: 0.7rem 0;
-  border-bottom: 1px solid #eef1f0;
+  border-bottom: 1px solid var(--gris-borde);
   color: inherit;
   text-decoration: none;
 }
@@ -2636,7 +2636,7 @@ dialog.dialogo-entrega button:focus-visible {
 }
 .panel-disputas-destino {
   font-size: 0.88rem;
-  color: #263238;
+  color: var(--texto);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -2659,7 +2659,7 @@ dialog.dialogo-entrega button:focus-visible {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.chip.urgencia-baja { background: var(--gris-suave); color: #546e7a; }
+.chip.urgencia-baja { background: var(--gris-suave); color: var(--gris-texto); }
 .chip.urgencia-media { background: var(--alerta-suave); color: var(--alerta-texto); }
 .chip.urgencia-alta { background: var(--disputa-suave); color: var(--disputa); }
 .panel-disputas-vacio {
@@ -2668,7 +2668,7 @@ dialog.dialogo-entrega button:focus-visible {
   align-items: center;
   gap: 0.8rem 1rem;
   padding: 0.85rem 1rem 1rem 1.25rem;
-  border-top: 1px solid #eef1f0;
+  border-top: 1px solid var(--gris-borde);
 }
 .panel-disputas-vacio-ico {
   flex: none;
@@ -2720,7 +2720,7 @@ dialog.dialogo-entrega button:focus-visible {
   border-left: 4px solid var(--gris-hover);
   border-radius: var(--radio);
   text-decoration: none;
-  color: #263238;
+  color: var(--texto);
   min-width: 0;
 }
 .resumen-kpi:hover { border-color: var(--gris-texto); }
@@ -2733,7 +2733,7 @@ dialog.dialogo-entrega button:focus-visible {
   font-size: 1.6rem;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
-  color: #263238;
+  color: var(--texto);
 }
 .resumen-kpi span {
   font-size: 0.74rem;
@@ -2746,7 +2746,7 @@ dialog.dialogo-entrega button:focus-visible {
 .resumen-kpi[data-tono="disputa"] strong { color: var(--disputa); }
 .resumen-kpi[data-tono="alerta"] { border-left-color: var(--alerta); }
 .resumen-kpi[data-tono="alerta"] strong { color: var(--alerta-texto); }
-.resumen-kpi[data-tono="info"] { border-left-color: #42a5f5; }
+.resumen-kpi[data-tono="info"] { border-left-color: var(--info-texto); }
 .resumen-kpi[data-tono="info"] strong { color: var(--info-texto); }
 .resumen-kpi[data-tono="ok"] { border-left-color: var(--verde-marco); }
 .resumen-kpi[data-tono="ok"] strong { color: var(--verde-oscuro); }
@@ -2781,10 +2781,10 @@ dialog.dialogo-entrega button:focus-visible {
   padding: 0.55rem 0.65rem;
   font: inherit;
   font-size: 16px;
-  color: #263238;
+  color: var(--texto);
   border: 1px solid var(--gris-borde);
   border-radius: 8px;
-  background: #fff;
+  background: var(--superficie);
 }
 .disputas-pills { flex-wrap: wrap; margin: 0.8rem 0 0.2rem; }
 .disputas-pills a.small { min-height: 44px; }
@@ -2824,7 +2824,7 @@ dialog.dialogo-entrega button:focus-visible {
   gap: 0.6rem 0.75rem;
   margin-top: 0.35rem;
   padding-top: 0.75rem;
-  border-top: 1px solid #eef1f0;
+  border-top: 1px solid var(--gris-borde);
 }
 .disputas-filtros-avanzados label {
   display: block;
@@ -2841,10 +2841,10 @@ dialog.dialogo-entrega button:focus-visible {
   padding: 0.45rem 0.5rem;
   font: inherit;
   font-size: 16px;
-  color: #263238;
+  color: var(--texto);
   border: 1px solid var(--gris-borde);
   border-radius: 8px;
-  background: #fff;
+  background: var(--superficie);
 }
 .disputas-filtros-pie {
   display: flex;
@@ -2885,7 +2885,7 @@ dialog.dialogo-entrega button:focus-visible {
 }
 @media (hover: hover) {
   .disputa-caso:hover {
-    border-color: #b0bec5;
+    border-color: var(--gris-hover);
     box-shadow: 0 2px 10px rgba(38, 50, 56, 0.08);
   }
 }
@@ -2925,7 +2925,7 @@ dialog.dialogo-entrega button:focus-visible {
 .disputa-caso-destino {
   font-size: 0.92rem;
   font-weight: 600;
-  color: #263238;
+  color: var(--texto);
   overflow-wrap: anywhere;
 }
 .disputa-caso-meta {
@@ -2934,7 +2934,7 @@ dialog.dialogo-entrega button:focus-visible {
   color: var(--gris-texto);
   overflow-wrap: anywhere;
 }
-.disputa-caso-meta strong { color: #263238; font-weight: 600; }
+.disputa-caso-meta strong { color: var(--texto); font-weight: 600; }
 .disputa-caso-edad { flex: 0 1 12rem; min-width: min(11rem, 100%); }
 .disputa-caso-edad-texto {
   display: flex;
@@ -2942,7 +2942,7 @@ dialog.dialogo-entrega button:focus-visible {
   gap: 0.35rem;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #263238;
+  color: var(--texto);
   margin-bottom: 0.3rem;
 }
 .disputa-caso-edad-texto svg {
@@ -2996,14 +2996,14 @@ dialog.dialogo-entrega button:focus-visible {
   background: var(--verde-suave);
 }
 .disputa-parte[data-confirmada="true"][data-lado="porteria"][data-accionable="true"] {
-  border-color: #f0c36d;
+  border-color: var(--alerta);
   background: var(--alerta-suave);
 }
 @keyframes disputa-confirmar {
   0% { box-shadow: 0 0 0 0 rgba(67, 160, 71, 0.55); }
   100% { box-shadow: 0 0 0 10px rgba(67, 160, 71, 0); }
 }
-.disputa-parte[data-confirmada="true"] { animation: disputa-confirmar 0.22s ease-out; }
+.disputa-parte.recien-confirmada { animation: disputa-confirmar 0.22s ease-out; }
 .disputa-parte-nombre {
   display: flex;
   align-items: center;
@@ -3020,7 +3020,7 @@ dialog.dialogo-entrega button:focus-visible {
   gap: 0.3rem;
   font-size: 0.86rem;
   font-weight: 600;
-  color: #263238;
+  color: var(--texto);
   overflow-wrap: anywhere;
 }
 .disputa-parte[data-confirmada="true"] .disputa-parte-estado { color: var(--verde-oscuro); }
@@ -3070,7 +3070,7 @@ dialog.dialogo-entrega button:focus-visible {
   gap: 0.5rem 0.8rem;
   margin-top: 0.7rem;
   padding-top: 0.7rem;
-  border-top: 1px solid #eef1f0;
+  border-top: 1px solid var(--gris-borde);
 }
 .disputa-caso-pie .hint { margin: 0; }
 .disputa-caso-pie-acciones {
@@ -3154,7 +3154,7 @@ dialog.dialogo-entrega button:focus-visible {
 .esqueleto-disputa-bloque {
   border-radius: 8px;
   background: var(--gris-suave);
-  background-image: linear-gradient(90deg, #eceff1 25%, #f5f7f8 50%, #eceff1 75%);
+  background-image: linear-gradient(90deg, var(--gris-suave) 25%, #f5f7f8 50%, var(--gris-suave) 75%);
   background-size: 200% 100%;
   animation: disputa-esqueleto 1.2s linear infinite;
 }
@@ -3167,7 +3167,7 @@ dialog.dialogo-entrega button:focus-visible {
 
 .disputa-esqueleto { padding-bottom: 0.2rem; }
 
-/* Drawer de detalle */
+/* Drawer de detalle: siempre se abre con showModal() desde admin_disputas.js. */
 dialog.drawer-disputa {
   position: fixed;
   inset: 0;
@@ -3182,7 +3182,7 @@ dialog.drawer-disputa {
   border-left: 1px solid var(--gris-borde);
   border-radius: 16px 0 0 16px;
   background: var(--superficie);
-  color: #263238;
+  color: var(--texto);
   box-shadow: -12px 0 32px rgba(0, 0, 0, 0.28);
   overflow: hidden;
 }
@@ -3286,7 +3286,7 @@ dialog.drawer-disputa::backdrop { background: rgba(0, 0, 0, 0.45); }
   gap: 0.35rem;
   font-size: 0.78rem;
   font-weight: 700;
-  color: #263238;
+  color: var(--texto);
 }
 .parte-detalle-nombre svg { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
 .parte-detalle-estado {
@@ -3306,7 +3306,7 @@ dialog.drawer-disputa::backdrop { background: rgba(0, 0, 0, 0.45); }
   border-radius: 8px;
   background: var(--gris-suave);
   font-size: 0.8rem;
-  color: #37474f;
+  color: var(--texto);
 }
 .datos-caso {
   display: grid;
@@ -3398,7 +3398,7 @@ dialog.drawer-disputa::backdrop { background: rgba(0, 0, 0, 0.45); }
   position: relative;
   padding: 0.45rem 0 0.45rem 1rem;
   font-size: 0.82rem;
-  border-left: 2px solid #eef1f0;
+  border-left: 2px solid var(--gris-borde);
   margin-left: 0.3rem;
   overflow-wrap: anywhere;
 }

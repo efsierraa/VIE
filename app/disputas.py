@@ -50,7 +50,7 @@ def tramo_urgencia(pkg: Package, horas: float) -> str:
 def texto_edad(horas: float) -> str:
     """«Entregado hace …» con unidad localizada, calculado siempre desde UTC."""
     if horas < 1:
-        cantidad = max(int(round(horas * 60)), 1)
+        cantidad = max(int(horas * 60), 1)
         unidad = i18n.t("disputas.unidad_min")
     elif horas < 24:
         cantidad = max(int(horas), 1)

@@ -498,6 +498,8 @@
   let tokenDetalle = 0;
   let peticionDetalle = null;
   let guardando = false;
+  let devolverFocoAlCerrar = true;
+  let focoRespaldo = null;
   const cache = new Map();
 
   const seccionListaInicial = document.getElementById("disputas-lista");
@@ -596,17 +598,25 @@
     }, 30);
   }
 
-  function enfocarSiguienteCaso() {
-    const botones = Array.from(document.querySelectorAll("[data-abrir-caso]"));
-    if (botones.length) {
-      botones[0].focus({preventScroll: true});
-      return;
-    }
+  function enfocarTituloPagina() {
     const titulo = document.querySelector(".cabecera-disputas h1");
     if (titulo) {
       titulo.tabIndex = -1;
       titulo.focus({preventScroll: true});
     }
+  }
+
+  function enfocarTrasCerrar() {
+    if (ultimoAbridor && ultimoAbridor.isConnected) {
+      ultimoAbridor.focus({preventScroll: true});
+      return;
+    }
+    if (focoRespaldo && focoRespaldo.isConnected) {
+      focoRespaldo.focus({preventScroll: true});
+      focoRespaldo = null;
+      return;
+    }
+    enfocarTituloPagina();
   }
 
   function enfocarTitulo() {
@@ -705,6 +715,8 @@
     ultimoAbridor = boton || null;
     uuidActual = uuid;
     casoActual = cache.get(uuid) || null;
+    devolverFocoAlCerrar = true;
+    focoRespaldo = null;
     if (accionError) {
       accionError.hidden = true;
       accionError.textContent = "";
@@ -730,21 +742,26 @@
     }
   }
 
-  function cerrarDrawer() {
-    if (drawer.open) drawer.close();
+  function cerrarDrawer({devolverFoco = true} = {}) {
+    devolverFocoAlCerrar = devolverFoco;
+    if (drawer.open) {
+      drawer.close();
+    } else {
+      devolverFocoAlCerrar = true;
+    }
   }
 
   drawer.addEventListener("click", (evento) => {
     if (evento.target === drawer) cerrarDrawer();
   });
-  if (cerrarArriba) cerrarArriba.addEventListener("click", cerrarDrawer);
-  if (cerrarAbajo) cerrarAbajo.addEventListener("click", cerrarDrawer);
+  if (cerrarArriba) cerrarArriba.addEventListener("click", () => cerrarDrawer());
+  if (cerrarAbajo) cerrarAbajo.addEventListener("click", () => cerrarDrawer());
   drawer.addEventListener("close", () => {
-    if (ultimoAbridor && ultimoAbridor.isConnected) {
-      ultimoAbridor.focus({preventScroll: true});
+    if (!devolverFocoAlCerrar) {
+      devolverFocoAlCerrar = true;
       return;
     }
-    enfocarSiguienteCaso();
+    enfocarTrasCerrar();
   });
 
   if (reintentar) {
@@ -765,8 +782,15 @@
     if (!tarjeta) return;
     const parte = tarjeta.querySelector('.disputa-parte[data-lado="porteria"]');
     if (parte) {
+      const yaConfirmada = parte.dataset.confirmada === "true";
       parte.dataset.confirmada = "true";
       parte.removeAttribute("data-accionable");
+      if (!yaConfirmada) {
+        parte.classList.add("recien-confirmada");
+        const limpiarAnimacion = () => parte.classList.remove("recien-confirmada");
+        parte.addEventListener("animationend", limpiarAnimacion, {once: true});
+        window.setTimeout(limpiarAnimacion, 400);
+      }
       const estado = parte.querySelector(".disputa-parte-estado");
       if (estado) {
         estado.textContent = "";
@@ -850,9 +874,13 @@
       tarjeta.remove();
       actualizarTotal(-1);
       mostrarVacioSiHaceFalta();
-      if (!enfocar) return;
+      if (!enfocar) {
+        focoRespaldo = siguiente && siguiente.isConnected ? siguiente : null;
+        return;
+      }
+      focoRespaldo = null;
       if (siguiente && siguiente.isConnected) siguiente.focus({preventScroll: true});
-      else enfocarSiguienteCaso();
+      else enfocarTituloPagina();
     };
     const reducido =
       typeof window.matchMedia === "function" &&
@@ -939,18 +967,26 @@
     if (datos.resuelta) {
       const mensaje = texto("disputas.disputa_resuelta_anuncio") + notaExonera;
       if (tarjeta) {
-        actualizarContadores({abierta: -1, porteria: -1, resuelta: 1});
+        const deltas = {abierta: -1, resuelta: 1};
+        if (!previo.resuelta_porteria) deltas.porteria = -1;
+        if (previo.resuelta_porteria && !previo.resuelta_residente) {
+          deltas.residente = -1;
+        }
+        actualizarContadores(deltas);
         actualizarTarjetaConfirmada(tarjeta);
       }
       anunciarPagina(mensaje);
-      cerrarDrawer();
+      cerrarDrawer({devolverFoco: false});
       if (tarjeta) quitarTarjeta(tarjeta, true);
-      else enfocarSiguienteCaso();
+      else enfocarTituloPagina();
       return;
     }
     const mensaje = texto("disputas.lado_confirmado") + notaExonera;
     if (tarjeta) {
-      actualizarContadores({porteria: -1, residente: 1});
+      const deltas = {};
+      if (!previo.resuelta_porteria) deltas.porteria = -1;
+      if (!previo.resuelta_residente) deltas.residente = 1;
+      actualizarContadores(deltas);
       actualizarTarjetaConfirmada(tarjeta);
       if (filtroEstado === "porteria") quitarTarjeta(tarjeta, false);
     }

@@ -168,7 +168,7 @@
       "focoInicial": "drawer-titulo",
       "confirmarVisible": true,
       "cotejo": [
-        "Cotejo del 20/12 17:48: NO coincide · código PDF417 · María Gómez"
+        "Cotejo del 20/12 17:54: NO coincide · código PDF417 · María Gómez"
       ],
       "tieneDocumento": true,
       "tieneFotoPaquete": true,
@@ -211,7 +211,7 @@
       "focoInicial": "drawer-titulo",
       "confirmarVisible": true,
       "cotejo": [
-        "Cotejo del 20/12 17:48: NO coincide · código PDF417 · María Gómez"
+        "Cotejo del 20/12 17:54: NO coincide · código PDF417 · María Gómez"
       ],
       "tieneDocumento": true,
       "tieneFotoPaquete": true,
@@ -251,7 +251,8 @@
       "etiqueta": "escape-cierra-drawer",
       "focoAntes": "drawer-titulo",
       "abierto": false,
-      "foco": "5d75d3ce-2bd4-4026-b206-b5c920def460"
+      "focoCaso": "54d390de-ecbb-46b2-b9ed-c570dbee6b6d",
+      "focoElemento": "BUTTON[data-abrir-caso]"
     },
     {
       "etiqueta": "confirmar-porteria-y-resolver",
@@ -278,22 +279,38 @@
         "residente": "1",
         "resueltas": "6",
         "anuncio": "Disputa resuelta: el paquete quedó confirmado.",
-        "foco": "f4623c27-b2ea-406b-91a9-77352c337e75"
+        "focoCaso": "ab73bc16-035e-4b62-a2ff-cb53d459326a",
+        "focoElemento": "BUTTON[data-abrir-caso]"
       }
     },
     {
       "etiqueta": "confirmar-parcial",
-      "drawer": true,
-      "aviso": "Tu lado quedó confirmado. Falta que el residente confirme.",
-      "confirmarVisible": false,
-      "pieNota": "Portería ya confirmó; falta el residente.",
-      "partePorteria": true,
-      "error": "",
-      "total": "4 casos abiertos",
-      "abiertas": "4",
-      "porteria": "2",
-      "residente": "2",
-      "resueltas": "6"
+      "antes": {
+        "drawer": true,
+        "aviso": "",
+        "confirmarVisible": true,
+        "pieNota": "",
+        "partePorteria": false,
+        "error": "",
+        "total": "4 casos abiertos",
+        "abiertas": "4",
+        "porteria": "3",
+        "residente": "1",
+        "resueltas": "6"
+      },
+      "despues": {
+        "drawer": true,
+        "aviso": "Tu lado quedó confirmado. Falta que el residente confirme.",
+        "confirmarVisible": false,
+        "pieNota": "Portería ya confirmó; falta el residente.",
+        "partePorteria": true,
+        "error": "",
+        "total": "4 casos abiertos",
+        "abiertas": "4",
+        "porteria": "2",
+        "residente": "2",
+        "resueltas": "6"
+      }
     },
     {
       "etiqueta": "qr-exonera",

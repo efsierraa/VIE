@@ -748,26 +748,74 @@ def _condicion_estado_disputa(estado: str, corte_resueltas):
 
 
 def _conteos_disputas_sql(db: Session, base, corte_resueltas) -> dict:
-    """Conteos de los cuatro buckets sin cargar filas en memoria."""
-    abiertas = base.filter(Package.status == "disputa")
+    """Conteos de los cuatro buckets en una sola consulta agregada."""
+    fila = base.with_entities(
+        func.coalesce(
+            func.sum(case((Package.status == "disputa", 1), else_=0)), 0
+        ),
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        and_(
+                            Package.status == "disputa",
+                            Package.resuelta_porteria.is_(False),
+                        ),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ),
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        and_(
+                            Package.status == "disputa",
+                            Package.resuelta_porteria.is_(True),
+                            Package.resuelta_residente.is_(False),
+                        ),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ),
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        and_(
+                            Package.resuelta_at.isnot(None),
+                            Package.resuelta_at >= corte_resueltas,
+                        ),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ),
+    ).one()
     return {
-        "abierta": abiertas.count(),
-        "porteria": abiertas.filter(Package.resuelta_porteria.is_(False)).count(),
-        "residente": abiertas.filter(
-            Package.resuelta_porteria.is_(True),
-            Package.resuelta_residente.is_(False),
-        ).count(),
-        "resuelta": base.filter(
-            Package.resuelta_at.isnot(None),
-            Package.resuelta_at >= corte_resueltas,
-        ).count(),
+        "abierta": int(fila[0]),
+        "porteria": int(fila[1]),
+        "residente": int(fila[2]),
+        "resuelta": int(fila[3]),
     }
 
 
 def _ordenar_query_disputas(query, estado: str, orden: str):
     """Orden SQL compatible con SQLite y PostgreSQL (NULL al final)."""
     if estado == "resuelta" and orden == "reciente":
-        return query.order_by(Package.resuelta_at.desc(), Package.id.desc())
+        return query.order_by(
+            case((Package.resuelta_at.is_(None), 1), else_=0),
+            Package.resuelta_at.desc(),
+            Package.id.desc(),
+        )
     if orden == "reciente":
         return query.order_by(
             case((Package.delivered_at.is_(None), 1), else_=0),
@@ -784,7 +832,7 @@ def _ordenar_query_disputas(query, estado: str, orden: str):
 def _fecha_naive(valor):
     """Normaliza a UTC naive solo para ordenar/comparar fechas del modelo."""
     if valor is not None and getattr(valor, "tzinfo", None) is not None:
-        return valor.replace(tzinfo=None)
+        return valor.astimezone(timezone.utc).replace(tzinfo=None)
     return valor
 
 
@@ -880,6 +928,7 @@ def _disputas_candidatos(
 
 def _ordenar_disputas(items: list[Package], estado: str, orden: str) -> list[Package]:
     if estado == "resuelta" and orden == "reciente":
+        # Con reverse=True, True (fecha presente) va antes que False (None).
         return sorted(
             items,
             key=lambda p: (
@@ -2090,12 +2139,14 @@ def admin_disputas_page(
             db, user, desde=f_desde, hasta=f_hasta, zona=zona
         )
         conteos = _conteos_disputas_sql(db, base, corte_resueltas)
+        # f_estado está validado a las cuatro claves de conteos.
         total = conteos[f_estado]
         consulta = _ordenar_query_disputas(
             base.filter(_condicion_estado_disputa(f_estado, corte_resueltas)),
             f_estado,
             f_orden,
         )
+        # El paginador usa el total ya contado; el flag de paginar() no se usa.
         pagina_pkgs, _, _ = paginar(consulta, pagina_num, por_pagina)
     contexto = (
         _contexto_paquetes(db, pagina_pkgs, user.conjunto_id) if pagina_pkgs else None
@@ -2189,11 +2240,17 @@ def admin_disputas_page(
         )
         if existe_caso is not None:
             caso_inicial = caso_limpio
-    abiertas_global = (
-        db.query(Package)
-        .filter(Package.conjunto_id == user.conjunto_id, Package.status == "disputa")
-        .count()
-    )
+    if not filtros_pii and not f_desde and not f_hasta:
+        abiertas_global = conteos["abierta"]
+    else:
+        abiertas_global = (
+            db.query(Package)
+            .filter(
+                Package.conjunto_id == user.conjunto_id,
+                Package.status == "disputa",
+            )
+            .count()
+        )
     return templates.TemplateResponse(
         request,
         "admin_disputas.html",
