@@ -441,6 +441,44 @@ def test_estado_caso_no_marca_resuelta_sin_fecha_de_cierre(client, esc):
     assert "Disputa abierta" in page
     assert client.get("/admin/disputas?estado=resuelta").text.count(pkg["short_code"]) == 0
 
+    # ambas partes ya habían aceptado sin sello de cierre: cualquier parte
+    # autorizada completa la transición de forma idempotente
+    r = client.post(f"/api/packages/{pkg['uuid']}/resolver")
+    assert r.status_code == 200
+    cuerpo = r.json()
+    assert cuerpo["resuelta"] is True
+    assert cuerpo["estado_caso"] == "resuelta"
+    assert cuerpo["resuelta_at_label"]
+    assert cuerpo["package"]["status"] == "confirmado"
+    assert cuerpo["package"]["resuelta_at"] is not None
+    assert client.get(f"/api/admin/disputas/{pkg['uuid']}").json()["caso"]["estado_caso"] == "resuelta"
+    assert pkg["short_code"] not in client.get("/admin/disputas").text
+    assert pkg["short_code"] in client.get("/admin/disputas?estado=resuelta").text
+
+
+def test_resuelta_con_fecha_no_se_cuenta_como_abierta_en_sql_ni_en_filtro_pii(client, esc):
+    pkg = _crear_disputa(client, esc, descripcion="cierre legado unico")
+    _fijar_paquete(
+        pkg["uuid"],
+        status="disputa",
+        resuelta_porteria=True,
+        resuelta_residente=True,
+        resuelta_at=utcnow() - timedelta(days=1),
+    )
+    login(client, esc["admin_a"], conjunto=esc["code_a"])
+    page = client.get("/admin/disputas").text
+    assert 'data-pill-estado="abierta" data-conteo="0"' in page
+    assert 'data-pill-estado="resuelta" data-conteo="1"' in page
+    assert pkg["short_code"] not in page
+    filtrado = client.get("/admin/disputas", params={"q": "cierre legado"}).text
+    assert 'data-pill-estado="abierta" data-conteo="0"' in filtrado
+    assert 'data-pill-estado="resuelta" data-conteo="1"' in filtrado
+    assert pkg["short_code"] not in filtrado
+    resueltas = client.get(
+        "/admin/disputas", params={"estado": "resuelta", "q": "cierre legado"}
+    ).text
+    assert pkg["short_code"] in resueltas
+
 
 def test_sin_torre_oculta_y_ignora_el_filtro(client, esc):
     pkg = _crear_disputa(client, esc, descripcion="sin torre")
@@ -577,6 +615,8 @@ def test_render_centro_estaticos_e_inline_prohibido(client, esc):
     assert 'aria-label="Filtrar disputas"' in page
     assert 'role="search"' in page
     assert pkg["short_code"] in page
+    assert 'data-url-historial="/admin/historial?tipo=paquetes"' in page
+    assert "historial?tipo=paquetes&estado=disputa" not in page
     # estatico versionado sirve el JS nuevo
     r = client.get("/static/js/admin_disputas.js")
     assert r.status_code == 200
@@ -589,7 +629,30 @@ def test_render_centro_estaticos_e_inline_prohibido(client, esc):
     assert "Apply filters" in page_en
     assert "Confirm gate side" in page_en
     assert "Open case" in page_en
+    detalle_en = client.get(f"/api/admin/disputas/{pkg['uuid']}").json()["caso"]
+    assert detalle_en["edad_texto"].startswith("Delivered")
     client.cookies.clear()
+
+
+def test_insignia_disputas_en_todas_las_paginas_de_admin(client, esc):
+    _crear_disputa(client, esc, descripcion="insignia global")
+    login(client, esc["admin_a"], conjunto=esc["code_a"])
+    # /soporte y /admin/soporte omiten el menú flotante por diseño de base.html;
+    # el contexto de ambos ya recibe el contador mediante _nav_con_disputas.
+    rutas = (
+        "/admin",
+        "/admin/disputas",
+        "/admin/cuentas",
+        "/admin/historial",
+        "/admin/paquetes/csv",
+        "/cuenta",
+        "/acerca",
+    )
+    for ruta in rutas:
+        page = client.get(ruta).text
+        assert 'href="/admin/disputas"' in page, ruta
+        assert 'class="menu-contador" aria-hidden="true">1</span>' in page, ruta
+        assert 'aria-label="Disputas: 1 abiertas"' in page, ruta
 
 
 def test_sintaxis_js_del_centro():

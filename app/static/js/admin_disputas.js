@@ -579,6 +579,34 @@
     totalEl.textContent = textoTotal(totalActual, filtroEstado);
   }
 
+  function actualizarBadgeGlobal(delta) {
+    if (!delta) return;
+    const enlaceMenu = document.querySelector('.menu-panel a[href="/admin/disputas"]');
+    if (!enlaceMenu) return;
+    if (abiertasGlobal === null) {
+      const actual = enlaceMenu.querySelector(".menu-contador");
+      abiertasGlobal = actual ? parseInt(actual.textContent, 10) || 0 : 0;
+    }
+    abiertasGlobal = Math.max(abiertasGlobal + delta, 0);
+    let insignia = enlaceMenu.querySelector(".menu-contador");
+    if (abiertasGlobal > 0) {
+      if (!insignia) {
+        insignia = document.createElement("span");
+        insignia.className = "menu-contador";
+        insignia.setAttribute("aria-hidden", "true");
+        enlaceMenu.appendChild(insignia);
+      }
+      insignia.textContent = String(abiertasGlobal);
+      enlaceMenu.setAttribute(
+        "aria-label",
+        texto("nav.disputas") + ": " + texto("nav.disputas_abiertas", {n: abiertasGlobal})
+      );
+    } else {
+      if (insignia) insignia.remove();
+      enlaceMenu.removeAttribute("aria-label");
+    }
+  }
+
   function actualizarContadores(deltas) {
     Object.keys(deltas).forEach((clave) => {
       if (typeof conteos[clave] === "number") {
@@ -609,31 +637,6 @@
       );
       if (fuerte) fuerte.textContent = String(conteos[clave]);
     });
-    if (!Object.prototype.hasOwnProperty.call(deltas, "abierta")) return;
-    const enlaceMenu = document.querySelector('.menu-panel a[href="/admin/disputas"]');
-    if (!enlaceMenu) return;
-    if (abiertasGlobal === null) {
-      const actual = enlaceMenu.querySelector(".menu-contador");
-      abiertasGlobal = actual ? parseInt(actual.textContent, 10) || 0 : 0;
-    }
-    abiertasGlobal = Math.max(abiertasGlobal + deltas.abierta, 0);
-    let insignia = enlaceMenu.querySelector(".menu-contador");
-    if (abiertasGlobal > 0) {
-      if (!insignia) {
-        insignia = document.createElement("span");
-        insignia.className = "menu-contador";
-        insignia.setAttribute("aria-hidden", "true");
-        enlaceMenu.appendChild(insignia);
-      }
-      insignia.textContent = String(abiertasGlobal);
-      enlaceMenu.setAttribute(
-        "aria-label",
-        texto("nav.disputas") + ": " + texto("nav.disputas_abiertas", {n: abiertasGlobal})
-      );
-    } else {
-      if (insignia) insignia.remove();
-      enlaceMenu.removeAttribute("aria-label");
-    }
   }
 
   function anunciarPagina(mensaje) {
@@ -968,6 +971,32 @@
     accionError.hidden = false;
   }
 
+  function tieneFiltrosDeLista() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return ["q", "torre", "apto", "desde", "hasta"].some((clave) =>
+        Boolean((params.get(clave) || "").trim())
+      );
+    } catch (error) {
+      return true;
+    }
+  }
+
+  function perteneceEstado(caso, estado) {
+    const abierta = caso.status === "disputa" && !caso.resuelta_at;
+    if (estado === "abierta") return abierta;
+    if (estado === "porteria") return abierta && !caso.resuelta_porteria;
+    if (estado === "residente") {
+      return (
+        abierta &&
+        Boolean(caso.resuelta_porteria) &&
+        !caso.resuelta_residente
+      );
+    }
+    if (estado === "resuelta") return Boolean(caso.resuelta_at);
+    return false;
+  }
+
   function manejarConfirmacionExitosa(uuid, datos) {
     const paquete = datos.package || {};
     const previo = casoActual || cache.get(uuid) || {};
@@ -975,26 +1004,40 @@
       resuelta_porteria: Boolean(paquete.resuelta_porteria),
       resuelta_residente: Boolean(paquete.resuelta_residente),
       status: paquete.status || previo.status || "disputa",
-      resuelta_at: paquete.resuelta_at || null,
-      resuelta_at_label: previo.resuelta_at_label || "",
+      resuelta_at: paquete.resuelta_at || datos.resuelta_at || null,
+      resuelta_at_label:
+        datos.resuelta_at_label || previo.resuelta_at_label || "",
       metodo_entrega: paquete.metodo_entrega || previo.metodo_entrega || null,
     });
-    actualizado.estado_caso = estadoCasoDe(actualizado);
+    actualizado.estado_caso = datos.estado_caso || estadoCasoDe(actualizado);
     cache.delete(uuid);
     casoActual = actualizado;
     const tarjeta = buscarTarjeta(uuid);
+    const actualizarResumen = Boolean(tarjeta) || !tieneFiltrosDeLista();
+    const aplicarDeltas = (deltas) => {
+      if (Object.prototype.hasOwnProperty.call(deltas, "abierta")) {
+        actualizarBadgeGlobal(deltas.abierta);
+      }
+      if (actualizarResumen) actualizarContadores(deltas);
+    };
+    const deltaTotalSinTarjeta = () => {
+      if (tarjeta || !actualizarResumen) return 0;
+      const antes = perteneceEstado(previo, filtroEstado) ? 1 : 0;
+      const despues = perteneceEstado(actualizado, filtroEstado) ? 1 : 0;
+      return despues - antes;
+    };
     const notaExonera = datos.exonera ? " " + texto("disputas.exonera_si") : "";
     if (datos.resuelta) {
       const mensaje = texto("disputas.disputa_resuelta_anuncio") + notaExonera;
-      if (tarjeta) {
-        const deltas = {abierta: -1, resuelta: 1};
-        if (!previo.resuelta_porteria) deltas.porteria = -1;
-        if (previo.resuelta_porteria && !previo.resuelta_residente) {
-          deltas.residente = -1;
-        }
-        actualizarContadores(deltas);
-        actualizarTarjetaConfirmada(tarjeta);
+      const deltas = {abierta: -1, resuelta: 1};
+      if (!previo.resuelta_porteria) deltas.porteria = -1;
+      if (previo.resuelta_porteria && !previo.resuelta_residente) {
+        deltas.residente = -1;
       }
+      aplicarDeltas(deltas);
+      if (tarjeta) actualizarTarjetaConfirmada(tarjeta);
+      const deltaTotal = deltaTotalSinTarjeta();
+      if (deltaTotal) actualizarTotal(deltaTotal);
       anunciarPagina(mensaje);
       cerrarDrawer({devolverFoco: false});
       if (tarjeta) quitarTarjeta(tarjeta, true);
@@ -1002,14 +1045,14 @@
       return;
     }
     const mensaje = texto("disputas.lado_confirmado") + notaExonera;
-    if (tarjeta) {
-      const deltas = {};
-      if (!previo.resuelta_porteria) deltas.porteria = -1;
-      if (!previo.resuelta_residente) deltas.residente = 1;
-      actualizarContadores(deltas);
-      actualizarTarjetaConfirmada(tarjeta);
-      if (filtroEstado === "porteria") quitarTarjeta(tarjeta, false);
-    }
+    const deltas = {};
+    if (!previo.resuelta_porteria) deltas.porteria = -1;
+    if (!previo.resuelta_residente) deltas.residente = 1;
+    aplicarDeltas(deltas);
+    if (tarjeta) actualizarTarjetaConfirmada(tarjeta);
+    const deltaTotal = deltaTotalSinTarjeta();
+    if (deltaTotal) actualizarTotal(deltaTotal);
+    if (tarjeta && filtroEstado === "porteria") quitarTarjeta(tarjeta, false);
     renderDetalle(actualizado);
     if (aviso) {
       aviso.textContent = mensaje;

@@ -44,7 +44,8 @@ from app.configuracion_conjunto import (
 )
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular, normalizar_email
 from app.database import SessionLocal, get_db
-from app.disputas import datos_caso_api
+from app.disputas import datos_caso_api, estado_caso, etiqueta_fecha_local
+from app.paquetes_presentacion import fotos_documento_presentes, paquetes_con_nombres
 from app.documentos import (
     LARGO_MAXIMO_CONTENIDO,
     METODOS_CODIGO,
@@ -412,24 +413,6 @@ def _eliminar_foto_documento(
         DocumentEvidencePhoto.entity_type == entity_type,
         DocumentEvidencePhoto.entity_uuid == entity_uuid,
     ).delete(synchronize_session=False)
-
-
-def fotos_documento_presentes(
-    db: Session, entity_type: str, uuids: list[str], conjunto_id: int
-) -> set[str]:
-    """UUIDs con foto de soporte, sin cargar ni descifrar las imágenes."""
-    if not uuids:
-        return set()
-    filas = (
-        db.query(DocumentEvidencePhoto.entity_uuid)
-        .filter(
-            DocumentEvidencePhoto.conjunto_id == conjunto_id,
-            DocumentEvidencePhoto.entity_type == entity_type,
-            DocumentEvidencePhoto.entity_uuid.in_(uuids),
-        )
-        .all()
-    )
-    return {fila[0] for fila in filas}
 
 
 def _documento_de_visita(
@@ -4075,37 +4058,64 @@ def resolver_disputa(
         raise HTTPException(404, "Paquete no encontrado")
     if pkg.status != "disputa":
         raise HTTPException(400, "Solo un paquete en disputa se puede resolver")
-
-    if user.role == "residente":
-        if pkg.resident_id != user.id:
-            raise HTTPException(403, "Solo el residente del paquete puede resolver su disputa")
-        if pkg.resuelta_residente:
-            raise HTTPException(400, "Ya confirmaste la resolución; falta la otra parte")
-        pkg.resuelta_residente = True
-        lado = "residente"
-    else:
-        if pkg.resuelta_porteria:
-            raise HTTPException(400, "Portería ya confirmó la resolución; falta el residente")
-        pkg.resuelta_porteria = True
-        lado = "portería"
+    if user.role == "residente" and pkg.resident_id != user.id:
+        raise HTTPException(403, "Solo el residente del paquete puede resolver su disputa")
 
     exonera = pkg.metodo_entrega == "qr" and not pkg.tercero
-    cambios = [f"disputa: aceptada por {lado} ({user.username})"]
-    if exonera:
-        # solo el QR del residente registrado exonera al celador
-        cambios.append("entrega verificada por QR (responsabilidad del residente)")
-    _registrar_edicion(db, "paquete", pkg.uuid, user, cambios)
     ambos = pkg.resuelta_porteria and pkg.resuelta_residente
     if ambos:
+        # Estado legado o de carrera: ambas partes ya aceptaron pero faltaba
+        # sellar el cierre. Cualquier parte autorizada completa la transición.
         pkg.status = "confirmado"
-        pkg.confirmed_at = utcnow()
-        pkg.resuelta_at = utcnow()
-        log.info("disputa_resuelta uuid=%s por=%s metodo=%s", pkg.uuid, user.username, pkg.metodo_entrega)
+        if pkg.confirmed_at is None:
+            pkg.confirmed_at = utcnow()
+        if pkg.resuelta_at is None:
+            pkg.resuelta_at = utcnow()
+        cambios = ["disputa: cierre completado (ambas partes ya habían aceptado)"]
+        if exonera:
+            cambios.append("entrega verificada por QR (responsabilidad del residente)")
+        _registrar_edicion(db, "paquete", pkg.uuid, user, cambios)
+        log.info(
+            "disputa_resuelta uuid=%s por=%s metodo=%s",
+            pkg.uuid,
+            user.username,
+            pkg.metodo_entrega,
+        )
+    else:
+        if user.role == "residente":
+            if pkg.resuelta_residente:
+                raise HTTPException(400, "Ya confirmaste la resolución; falta la otra parte")
+            pkg.resuelta_residente = True
+            lado = "residente"
+        else:
+            if pkg.resuelta_porteria:
+                raise HTTPException(400, "Portería ya confirmó la resolución; falta el residente")
+            pkg.resuelta_porteria = True
+            lado = "portería"
+        cambios = [f"disputa: aceptada por {lado} ({user.username})"]
+        if exonera:
+            # solo el QR del residente registrado exonera al celador
+            cambios.append("entrega verificada por QR (responsabilidad del residente)")
+        _registrar_edicion(db, "paquete", pkg.uuid, user, cambios)
+        ambos = pkg.resuelta_porteria and pkg.resuelta_residente
+        if ambos:
+            pkg.status = "confirmado"
+            pkg.confirmed_at = utcnow()
+            pkg.resuelta_at = utcnow()
+            log.info(
+                "disputa_resuelta uuid=%s por=%s metodo=%s",
+                pkg.uuid,
+                user.username,
+                pkg.metodo_entrega,
+            )
     db.commit()
+    zona = zona_horaria_efectiva(user.conjunto)
     return {
         "ok": True,
         "resuelta": ambos,
         "exonera": exonera,
+        "estado_caso": estado_caso(pkg),
+        "resuelta_at_label": etiqueta_fecha_local(pkg.resuelta_at, zona),
         "package": package_dict(pkg, para_residente=user.role == "residente"),
     }
 
@@ -4125,10 +4135,6 @@ def detalle_disputa_admin(
     pkg = objeto_conjunto(db, Package, admin, uuid=package_uuid)
     if pkg is None or (pkg.status != "disputa" and pkg.resuelta_at is None):
         raise HTTPException(404, "Paquete no encontrado")
-    # Import local a propósito: web importa rutas de api al cargar el módulo y
-    # este endpoint reutiliza el formateo de paquetes con nombres de web.
-    from app.routers.web import paquetes_con_nombres
-
     item = paquetes_con_nombres(db, [pkg], admin.conjunto_id)[0]
     logs = (
         db.query(EditLog)

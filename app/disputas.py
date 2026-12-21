@@ -121,7 +121,7 @@ def _iso_utc(valor: datetime | None) -> str | None:
     return valor.replace(microsecond=0, tzinfo=None).isoformat() + "Z"
 
 
-def _fecha_local(valor: datetime | None, zona) -> str:
+def etiqueta_fecha_local(valor: datetime | None, zona) -> str:
     if valor is None:
         return ""
     if valor.tzinfo is None:
@@ -152,7 +152,7 @@ def datos_caso_api(
         "doc_verificable": bool(datos["doc_verificable"]),
         "foto_documento": bool(datos["foto_documento"]),
         "doc_verificado_at": _iso_utc(datos["doc_verificado_at"]),
-        "doc_verificado_at_label": _fecha_local(datos["doc_verificado_at"], zona),
+        "doc_verificado_at_label": etiqueta_fecha_local(datos["doc_verificado_at"], zona),
         "doc_verificado_coincide": datos["doc_verificado_coincide"],
         "doc_verificado_por": datos["doc_verificado_por"] or "",
         "doc_verificado_formato": datos["doc_verificado_formato"] or "",
@@ -160,7 +160,7 @@ def datos_caso_api(
         "celular": datos["celular"] or "",
         "destino": datos["destino"] or "",
         "entregado_el": _iso_utc(pkg.delivered_at),
-        "entregado_el_label": _fecha_local(pkg.delivered_at, zona),
+        "entregado_el_label": etiqueta_fecha_local(pkg.delivered_at, zona),
         "entrego": datos["entrego"] or "",
         "metodo_entrega": pkg.metodo_entrega or "",
         "exonera": datos["exonera"],
@@ -170,7 +170,7 @@ def datos_caso_api(
         "resuelta_porteria": bool(pkg.resuelta_porteria),
         "resuelta_residente": bool(pkg.resuelta_residente),
         "resuelta_at": _iso_utc(pkg.resuelta_at),
-        "resuelta_at_label": _fecha_local(pkg.resuelta_at, zona),
+        "resuelta_at_label": etiqueta_fecha_local(pkg.resuelta_at, zona),
         "edad_horas": round(datos["edad_horas"], 1),
         "edad_texto": datos["edad_texto"],
         "urgencia": datos["urgencia"],
@@ -178,7 +178,7 @@ def datos_caso_api(
         "logs": [
             {
                 "creado_at": _iso_utc(log.creado_at),
-                "fecha_label": _fecha_local(log.creado_at, zona),
+                "fecha_label": etiqueta_fecha_local(log.creado_at, zona),
                 "editor": log.editor.username if log.editor is not None else "",
                 "cambios": log.cambios,
             }
