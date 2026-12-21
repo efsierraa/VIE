@@ -195,7 +195,7 @@ class User(Base):
 
     id = Column(Integer, primary_key=True)
     username = Column(pii.PiiUsername, nullable=False)
-    username_hash = Column(String(64))
+    username_hash = Column(String(64), nullable=False)
     password_hash = Column(String(255), nullable=False)
     nombres = Column(pii.PiiNombres, nullable=False, default="")
     nombres_hash = Column(String(64))
@@ -644,6 +644,9 @@ _HASH_PII = {
 
 
 def _sincronizar_hash_pii(modelo, pares):
+    if getattr(modelo, "_pii_hash_registrado", False):
+        return
+
     def _antes(mapper, connection, target):
         for atributo, columna, campo in pares:
             valor = getattr(target, atributo, None)
@@ -654,6 +657,7 @@ def _sincronizar_hash_pii(modelo, pares):
 
     event.listen(modelo, "before_insert", _antes)
     event.listen(modelo, "before_update", _antes)
+    modelo._pii_hash_registrado = True
 
 
 for _modelo, _pares in _HASH_PII.items():
@@ -708,7 +712,7 @@ class AsistenteUsuarioPolitica(Base):
 
     id = Column(Integer, primary_key=True)
     username = Column(pii.PiiUsername, nullable=False)
-    username_hash = Column(String(64))
+    username_hash = Column(String(64), nullable=False)
     user_id = Column(Integer)
     allowance_diaria = Column(Integer)
     delay_segundos = Column(Integer, default=0, nullable=False)
@@ -728,7 +732,7 @@ class AsistenteUsoEvento(Base):
     __table_args__ = (
         Index("ix_asistente_uso_evento_fecha_rol", "fecha_utc", "rol"),
         Index(
-            "ix_asistente_uso_evento_fecha_username",
+            "ix_asistente_uso_evento_fecha_username_hash",
             "fecha_utc",
             "username_hash",
         ),
@@ -738,7 +742,7 @@ class AsistenteUsoEvento(Base):
     created_at = Column(DateTime, default=utcnow, nullable=False, index=True)
     fecha_utc = Column(String(10), nullable=False, index=True)
     username = Column(pii.PiiUsername, nullable=False)
-    username_hash = Column(String(64))
+    username_hash = Column(String(64), nullable=False)
     user_id = Column(Integer)
     rol = Column(String(20), nullable=False, default="")
     conjunto_id = Column(Integer)
@@ -770,7 +774,7 @@ class AsistenteAuditoria(Base):
     id = Column(Integer, primary_key=True)
     created_at = Column(DateTime, default=utcnow, nullable=False, index=True)
     actor = Column(pii.PiiActor, nullable=False)
-    actor_hash = Column(String(64))
+    actor_hash = Column(String(64), nullable=False)
     actor_id = Column(Integer)
     accion = Column(String(60), nullable=False)
     entidad = Column(pii.PiiText, nullable=False)

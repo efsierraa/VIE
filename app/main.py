@@ -66,9 +66,20 @@ class _RedactarPiiFilter(logging.Filter):
             record.args = ()
             record._vie_pii_redactado = True
         except Exception as exc:
-            # Nunca emitir el mensaje original si falla la redacción.
+            # Nunca emitir el mensaje original si falla la redacción; se
+            # conserva el formato JSON de los logs de Render.
             sys.stderr.write(
-                f"vie_log_redaccion_fallida tipo={type(exc).__name__}\n"
+                json.dumps(
+                    {
+                        "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                        "level": "error",
+                        "logger": "vie",
+                        "msg": "vie_log_redaccion_fallida",
+                        "tipo": type(exc).__name__,
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
             )
             record.msg = "vie_log_redaccion_fallida"
             record.args = ()
@@ -142,15 +153,20 @@ def _hay_indice_pool(conn) -> bool:
 def _indice_pool_es_hash(conn) -> bool:
     """True si el índice de piscina ya apunta a la columna HMAC ciega."""
     if engine.dialect.name == "postgresql":
-        fila = conn.exec_driver_sql(
-            "SELECT indexdef FROM pg_indexes WHERE indexname = 'uq_pool_nino_abierto'"
-        ).first()
-    else:
-        fila = conn.exec_driver_sql(
-            "SELECT sql FROM sqlite_master WHERE type = 'index' "
-            "AND name = 'uq_pool_nino_abierto'"
-        ).first()
-    return bool(fila and fila[0] and "menor_nombre_hash" in str(fila[0]))
+        filas = conn.exec_driver_sql(
+            "SELECT a.attname FROM pg_index i "
+            "JOIN pg_class c ON c.oid = i.indexrelid "
+            "JOIN pg_attribute a ON a.attrelid = i.indrelid "
+            "AND a.attnum = ANY(i.indkey) "
+            "WHERE c.relname = 'uq_pool_nino_abierto'"
+        ).all()
+        return [str(fila[0]).lower() for fila in filas] == ["menor_nombre_hash"]
+    filas = conn.exec_driver_sql(
+        "PRAGMA index_info('uq_pool_nino_abierto')"
+    ).all()
+    return [str(fila[2]).lower() for fila in filas if len(fila) > 2] == [
+        "menor_nombre_hash"
+    ]
 
 
 def _hay_indice(conn, nombre: str) -> bool:
@@ -1197,6 +1213,11 @@ def _migrar_pii() -> None:
         pk_cols = (
             inspect(engine).get_pk_constraint(tabla).get("constrained_columns") or ["id"]
         )
+        if len(pk_cols) != 1:
+            raise RuntimeError(
+                f"La migración PII necesita una PK simple en {tabla}; "
+                f"encontrada: {pk_cols}"
+            )
         clave_tabla = pk_cols[0]
         seleccion = f"{clave_tabla}, " + ", ".join(texto_cols + [h[0] for h in hashes])
         idx_texto = {c: 1 + i for i, c in enumerate(texto_cols)}
@@ -1297,6 +1318,19 @@ def _migrar_pii() -> None:
                 )
 
     if "asistente_usuario_politica" in tablas:
+        with engine.begin() as conn:
+            duplicados = conn.exec_driver_sql(
+                "SELECT username_hash, COUNT(*) FROM asistente_usuario_politica "
+                "WHERE username_hash IS NOT NULL "
+                "GROUP BY username_hash HAVING COUNT(*) > 1"
+            ).all()
+        if duplicados:
+            detalle = ", ".join(str(fila[0])[:12] for fila in duplicados[:5])
+            raise RuntimeError(
+                "Hay políticas de usuario repetidas en asistente_usuario_politica "
+                f"y no se puede crear el índice único: {detalle}. Corrige los "
+                "duplicados y vuelve a arrancar."
+            )
         insp_pol = inspect(engine)
         restricciones = insp_pol.get_unique_constraints("asistente_usuario_politica")
         indices = insp_pol.get_indexes("asistente_usuario_politica")
@@ -1326,10 +1360,14 @@ def _migrar_pii() -> None:
                 "DROP INDEX IF EXISTS ix_asistente_uso_evento_fecha_username"
             )
             conn.exec_driver_sql(
+                "DROP INDEX IF EXISTS ix_asistente_uso_evento_fecha_username_hash"
+            )
+            conn.exec_driver_sql(
                 "DROP INDEX IF EXISTS ix_asistente_uso_evento_username"
             )
             conn.exec_driver_sql(
-                "CREATE INDEX IF NOT EXISTS ix_asistente_uso_evento_fecha_username "
+                "CREATE INDEX IF NOT EXISTS "
+                "ix_asistente_uso_evento_fecha_username_hash "
                 "ON asistente_uso_evento (fecha_utc, username_hash)"
             )
     if "packages" in tablas:
@@ -1746,28 +1784,59 @@ def _ensure_schema():
     # a nivel de BD aunque dos peticiones compitan. La verificación del índice va
     # por SQL crudo porque el reflejo del inspector no lo ve de forma fiable en
     # todos los dialectos.
+    columnas_pool = {c["name"] for c in inspect(engine).get_columns("pool_access")}
+    if "menor_nombre_hash" not in columnas_pool:
+        raise RuntimeError(
+            "Falta pool_access.menor_nombre_hash: la migración PII no completó "
+            "la columna antes de asegurar el índice de piscina"
+        )
     with engine.begin() as conn:
         if not _indice_pool_es_hash(conn):
             conn.exec_driver_sql("DROP INDEX IF EXISTS uq_pool_nino_abierto")
-        limpiados = conn.exec_driver_sql(
-            "DELETE FROM pool_access WHERE persona_tipo = 'nino' AND exit_at IS NULL AND id NOT IN ("
-            "SELECT MIN(id) FROM pool_access WHERE persona_tipo = 'nino' AND exit_at IS NULL "
-            "GROUP BY acompanante_acceso_id, menor_nombre_hash)"
-        ).rowcount
-        try:
+    with engine.begin() as conn:
+        nulos = conn.exec_driver_sql(
+            "SELECT COUNT(*) FROM pool_access WHERE persona_tipo = 'nino' "
+            "AND exit_at IS NULL AND menor_nombre IS NOT NULL "
+            "AND menor_nombre_hash IS NULL"
+        ).scalar()
+    if nulos:
+        raise RuntimeError(
+            "Hay niños abiertos sin menor_nombre_hash; vuelve a ejecutar la "
+            "migración PII antes de arrancar"
+        )
+    try:
+        with engine.begin() as conn:
+            limpiados = conn.exec_driver_sql(
+                "DELETE FROM pool_access WHERE persona_tipo = 'nino' AND exit_at IS NULL AND id NOT IN ("
+                "SELECT MIN(id) FROM pool_access WHERE persona_tipo = 'nino' AND exit_at IS NULL "
+                "GROUP BY acompanante_acceso_id, menor_nombre_hash)"
+            ).rowcount
+    except DBAPIError as error:
+        raise RuntimeError(
+            "No se pudieron deduplicar los niños abiertos de pool_access; "
+            "revisa la base y vuelve a arrancar."
+        ) from error
+    try:
+        with engine.begin() as conn:
             conn.exec_driver_sql(
                 "CREATE UNIQUE INDEX IF NOT EXISTS uq_pool_nino_abierto ON pool_access "
                 "(acompanante_acceso_id, menor_nombre_hash) "
                 "WHERE persona_tipo = 'nino' AND exit_at IS NULL"
             )
-        except OperationalError:
+    except DBAPIError as error:
+        with engine.begin() as conn:
             if not _indice_pool_es_hash(conn):
-                raise
+                raise RuntimeError(
+                    "No se pudo crear el índice único uq_pool_nino_abierto sobre "
+                    "pool_access(acompanante_acceso_id, menor_nombre_hash); "
+                    "revisa duplicados de niños abiertos y vuelve a arrancar."
+                ) from error
+    with engine.begin() as conn:
         _vie_log.info(
             "pool_dedup dialeto=%s gemelos_cerrados=%s indice_nino=%s",
             engine.dialect.name,
             limpiados,
-            _hay_indice_pool(conn),
+            _indice_pool_es_hash(conn),
         )
     # `create_all` no toca una tabla existente: si `notification_logs` nació sin
     # la unicidad, este índice la reafirma y frena a dos instancias. Los

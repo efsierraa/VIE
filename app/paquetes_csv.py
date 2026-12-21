@@ -596,11 +596,9 @@ def _marcar_duplicados(
         clave_repetida = clave in vistos_claves or (
             bool(clave_legado) and clave_legado in vistos_claves
         )
-        # Ambas claves se reservan siempre, aunque el motivo reportado sea uno
-        # solo, para que las filas siguientes sean idempotentes por las dos vías.
+        # La clave nueva se reserva siempre; las legadas ya están en el
+        # conjunto existente y se consultan como candidato de compatibilidad.
         vistos_claves.add(clave)
-        if clave_legado:
-            vistos_claves.add(clave_legado)
         if guia:
             vistos_guias.add(guia)
         if guia_repetida:
@@ -896,15 +894,14 @@ def _procesar(
         fila["linea"] = linea
         filas.append(fila)
 
-    claves = {
-        fila["datos"]["clave_contingencia"]
-        for fila in filas
-        if fila["estado"] == "crear"
-    } | {
-        fila["datos"]["clave_legado"]
-        for fila in filas
-        if fila["estado"] == "crear" and fila["datos"].get("clave_legado")
-    }
+    claves: set[str] = set()
+    for fila in filas:
+        if fila["estado"] != "crear":
+            continue
+        datos = fila["datos"]
+        claves.add(datos["clave_contingencia"])
+        if datos.get("clave_legado"):
+            claves.add(datos["clave_legado"])
     guias = {
         fila["datos"]["numero_guia"]
         for fila in filas

@@ -2855,15 +2855,24 @@ def buscar_residentes(
             )
             .all()
         )
+        preparados = [
+            (
+                u,
+                pii.normalizar_busqueda(u.username),
+                pii.normalizar_busqueda(u.nombres),
+                pii.normalizar_busqueda(u.apellidos),
+                pii.normalizar_busqueda(u.apartment),
+            )
+            for u in candidatos
+        ]
         destino = parse_destino(cfg, q)
         if destino:
             torre, apto = destino
             buscado = pii.normalizar_busqueda(apto)
             users = [
                 u
-                for u in candidatos
-                if (u.tower or "").upper() == torre
-                and pii.normalizar_busqueda(u.apartment) == buscado
+                for u, _username, _nombres, _apellidos, apartment in preparados
+                if (u.tower or "").upper() == torre and apartment == buscado
             ]
             users.sort(
                 key=lambda u: (
@@ -2874,16 +2883,23 @@ def buscar_residentes(
         else:
             if cfg["usa_torre"]:
                 tokens = [t for t in q.split() if not t.isdigit()][:10]
-                campos = ("username", "nombres", "apellidos")
+                indices = (1, 2, 3)
             else:
                 tokens = q.split()[:10]
-                campos = ("apartment", "username", "nombres", "apellidos")
+                indices = (4, 1, 2, 3)
             if tokens:
+                buscados = [pii.normalizar_busqueda(t) for t in tokens]
                 users = [
                     u
-                    for u in candidatos
-                    if pii.coincide_tokens(
-                        [getattr(u, campo) for campo in campos], tokens
+                    for u, *campos in preparados
+                    if all(
+                        any(
+                            buscado in campos[indice - 1]
+                            for indice in indices
+                            if campos[indice - 1]
+                        )
+                        for buscado in buscados
+                        if buscado
                     )
                 ]
                 users.sort(
