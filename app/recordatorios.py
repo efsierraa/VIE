@@ -606,7 +606,7 @@ async def enviar_a_residente(
     destinos = _destinatarios(residente, perfil)
     try:
         zona = zona_horaria_efectiva(conjunto)
-    except (ZoneInfoNotFoundError, KeyError, ValueError):
+    except (KeyError, ValueError):
         zona = BOGOTA
     fecha = fecha_en_zona(momento, zona)
     corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)

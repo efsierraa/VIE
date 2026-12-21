@@ -720,6 +720,19 @@ def _validar_catalogo() -> None:
         raise RuntimeError(
             "ZONAS_POR_PAIS tiene países no habilitados: " + ", ".join(zonas_sobrantes)
         )
+    from app import i18n as _i18n
+
+    catalogos = _i18n.catalogos()
+    zonas_catalogo = {zona for zonas in ZONAS_POR_PAIS.values() for zona in zonas}
+    for idioma, catalogo in catalogos.items():
+        faltan_zonas = sorted(
+            zona for zona in zonas_catalogo if f"zona.lugar.{zona}" not in catalogo
+        )
+        if faltan_zonas:
+            raise RuntimeError(
+                f"El catálogo {idioma} no tiene etiquetas zona.lugar.* para: "
+                + ", ".join(faltan_zonas)
+            )
     faltan_ui = sorted(set(REGISTRO_DOCUMENTOS) - set(_CLAVES_TIPO_UI))
     if faltan_ui:
         raise RuntimeError(
@@ -951,7 +964,7 @@ def validar_zona_horaria(
         if isinstance(codigo_pais, PerfilPais)
         else codigo_pais
     )
-    zonas = ZONAS_POR_PAIS.get(codigo, ()) if isinstance(codigo, str) and codigo in PAISES_HABILITADOS else ()
+    zonas = ZONAS_POR_PAIS.get(codigo, ()) if isinstance(codigo, str) else ()
     if texto not in zonas:
         conservado = actual is not None and texto == str(actual).strip()
         if not conservado:

@@ -2327,9 +2327,10 @@ def _hoja_paquetes(
 
     `config` debe venir de la configuración efectiva del conjunto, o `db` y
     `conjunto_id` juntos para resolverla e incluir los cotejos de documentos.
-    `zona` es la zona horaria efectiva del conjunto; si no se pasa y hay
-    `db`/`conjunto_id`, se resuelve desde el conjunto; sin contexto, se usa
-    la de Colombia.
+    `zona` es la zona horaria efectiva del conjunto; una zona explícita tiene
+    prioridad, si no se pasa y hay `db`/`conjunto_id` se resuelve desde el
+    conjunto y, sin contexto, se usa la de Colombia.
+    `config` puede venir explícito; si falta se resuelve con el conjunto.
     """
     if (db is None) != (conjunto_id is None):
         raise ValueError("_hoja_paquetes necesita db y conjunto_id juntos")

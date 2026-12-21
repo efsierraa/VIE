@@ -363,7 +363,7 @@ if (configuracionForm) {
           usa_torre: usaTorre,
           etiqueta_torre: etiquetaTorre,
           etiqueta_apartamento: etiquetaApartamento,
-          zona_horaria: zonaHorariaSelect ? zonaHorariaSelect.value : "",
+          ...(zonaHorariaSelect ? {zona_horaria: zonaHorariaSelect.value} : {}),
         }),
       });
       const j = await leerJson(r);
