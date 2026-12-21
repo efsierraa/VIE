@@ -2421,11 +2421,17 @@ small.nota-manual { color: var(--gris-texto); }
 #asistente-uso .uso-serie-svg { display: block; width: 100%; height: auto; }
 .uso-serie-barra { fill: var(--verde); }
 .uso-eje-fecha { font-size: 7.5px; fill: var(--gris-texto); }
-#asistente-uso .uso-columnas { display: grid; grid-template-columns: 1fr; gap: 0.8rem; margin-top: 0.8rem; }
+#asistente-uso .uso-columnas {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.8rem;
+  margin-top: 0.8rem;
+  align-items: start;
+}
 #asistente-uso .uso-tabla { min-width: 0; }
 .uso-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.25rem; }
 .uso-barra { display: block; min-width: 52px; }
-.uso-barra-fondo { fill: var(--gris-suave); }
+.uso-barra-fondo { fill: var(--gris-hover); }
 .uso-barra-valor { fill: var(--verde); }
 #asistente-uso .uso-detalle { margin-top: 0.9rem; border-top: 1px solid #eef1f0; padding-top: 0.6rem; }
 #asistente-uso .uso-detalle > summary {
@@ -2479,7 +2485,10 @@ dialog.dialogo-uso::backdrop { background: rgba(0, 0, 0, 0.45); }
 .dialogo-uso-cabecera h2 { margin: 0; font-size: 1.05rem; }
 .dialogo-uso .cerrar-tarjeta { position: static; flex: none; width: 44px; height: 44px; min-height: 44px; }
 @media (min-width: 701px) {
-  #asistente-uso .uso-columnas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #asistente-uso .uso-columnas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
 }
 @media (max-width: 700px) {
   #asistente-uso .uso-eje-escritorio { display: none; }

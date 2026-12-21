@@ -1,6 +1,6 @@
 # Dashboard de uso del asistente: interfaz web (#265)
 
-Referencia de la parte de interfaz de la tarjeta **Uso y presupuesto del asistente** que se muestra en `/plataforma` para la superadministración. La guía funcional y la documentación de la API viven en la PR backend apilada de #265 (`docs/asistente-soporte.md` y `docs/wiki/asistente-de-soporte.md`).
+Referencia de la parte de interfaz de la tarjeta **Uso y presupuesto del asistente** que se muestra en `/plataforma` para la superadministración. Esta rama se apila sobre la PR backend de #265 (`efsierraa/presupuesto-asistente-265-api`); la guía funcional y de API vive en `docs/asistente-soporte.md` y en la wiki.
 
 ## Archivos de esta parte
 
@@ -9,7 +9,7 @@ Referencia de la parte de interfaz de la tarjeta **Uso y presupuesto del asisten
 | `app/templates/plataforma.html` | Tarjeta plegable `#asistente-uso`, filtros, paneles vacíos, `<details>` de configuración y exportación, y `<dialog>` de límites por usuario. |
 | `app/static/js/asistente_uso.js` | Carga y pintado de datos, filtros, serie SVG, tabla de usuarios, diálogo, formulario de presupuesto, exportación y token. |
 | `app/static/style.css` | Layout responsive, SVG, barras horizontales y diálogo. Sin estilos inline. |
-| `app/i18n/{es,en,pt}.json` | Claves `plataforma.uso_*` en los tres idiomas. |
+| `app/i18n/{es,en,pt}.json` | Claves `plataforma.uso_*` en los tres idiomas; la vista previa del diálogo reutiliza los mensajes `asistente.demorado`, `asistente.allowance_agotada` y `asistente.penalizado` del backend. |
 | `tests/test_plataforma_uso_ui.py` | Plantilla, CSP, IDs, paridad de claves, seguridad del JS y sintaxis. |
 
 La tarjeta se coloca después de `#asistente-config` y antes de la lista de organizaciones. Arranca cerrada, se abre al pulsarla o con `#asistente-uso`, y no altera el resto de la página. La CSP se mantiene: los estilos están en `style.css`, el script es externo y se carga con `estatico()`, y el JS no usa `innerHTML` ni `style=`.
@@ -30,46 +30,44 @@ flowchart TD
   J --> K["Descargar CSV/JSON<br/>GET /exportar con sesión"]
 ```
 
-Cada petición usa la sesión del superadministrador. El estado del periodo vive en la URL (`uso_periodo`, `uso_desde`, `uso_hasta`) y en atributos `data-*` de `#asistente-uso`; la página se actualiza con `history.replaceState` sin mover el foco del filtro. El token de exportación nunca se guarda en el DOM persistente: se crea desde `POST /export-token`, se pinta una vez dentro de `<code class="token">` y se borra al cerrar la tarjeta o la sección de exportación, al navegar o al recargar. El comando `curl` de ejemplo usa el literal `<tu-token>`.
+Cada petición usa la sesión del superadministrador. El estado del periodo vive en la URL (`uso_periodo`, `uso_desde`, `uso_hasta`) y en atributos `data-*` de `#asistente-uso`; la página se actualiza con `history.replaceState` sin mover el foco del filtro ni crear entradas de historial. El token de exportación nunca se guarda en el DOM persistente: se crea desde `POST /export-token`, se pinta una vez dentro de `<code class="token">` y se borra con el botón **Ocultar token**, al cerrar la tarjeta o la sección de exportación, al navegar o al recargar. El comando `curl` de ejemplo usa el literal `<tu-token>` y reproduce los filtros de formato, usuario, rol y conjunto de la exportación.
 
 ## Contrato de API que consume la UI
 
 Base: `/api/plataforma/asistente`.
 
-- `GET /resumen?desde=YYYY-MM-DD&hasta=YYYY-MM-DD` → resumen del periodo, presupuesto, totales, serie diaria, desglose por rol y top de usuarios.
-- `GET /usuarios?desde&hasta&buscar&rol&conjunto_id&pagina&por_pagina` → tabla paginada (20 por página).
+- `GET /resumen?desde=YYYY-MM-DD&hasta=YYYY-MM-DD` → resumen del periodo, presupuesto (incluye `precios`, `margen_dinamico_pct`, `delay_umbral_solicitudes`, `delay_segundos` y `presupuesto_duro`), totales, serie diaria, desglose por rol y top de usuarios.
+- `GET /usuarios?desde&hasta&buscar&pagina&por_pagina` → tabla paginada (20 por página). `buscar` filtra sin tildes ni mayúsculas por usuario, nombre, rol y conjunto; por eso la tabla usa un único campo de búsqueda con esas opciones en el texto de ayuda.
 - `PATCH /presupuesto` → configuración de presupuesto, precios por modelo y allowance dinámica.
-- `PATCH /usuarios/<username>` → allowance manual, delay y penalización.
+- `PATCH /usuarios/<username>` → allowance diaria, delay y penalización.
 - `GET /export-token/estado`, `POST /export-token`, `DELETE /export-token` → metadatos del token o token en claro una sola vez.
 - `GET /exportar?desde&hasta&formato=json|csv&username&rol&conjunto_id` → descarga con el blob del navegador; el token de solo lectura se usa desde agentes externos con `Authorization: Bearer`, nunca en la URL del panel.
 
-### Supuestos y campos opcionales
+### Decisiones de integración
 
-La UI tolera campos adicionales que la API puede devolver y no depende de ellos:
-
-- `GET /usuarios` recibe `rol` y `conjunto_id` como filtros opcionales aunque el contrato base solo menciona `buscar`, `pagina` y `por_pagina`. Las opciones de conjunto salen de las organizaciones que la propia página `/plataforma` ya renderiza.
-- `resumen.presupuesto` puede incluir `precios`, `delay_umbral_solicitudes`, `delay_segundos`, `actualizado_at` y `actualizado_por`. Si no vienen, la UI conserva lo escrito en la fila de precios, deja esos campos sin enviar en el `PATCH` y oculta la línea «Última actualización».
-- `totales.usuarios_activos` es opcional: si falta y la tabla de usuarios no tiene filtros, la estadística usa `total` de `/usuarios`.
-- El día de la proyección sale de `presupuesto.dia_actual` o `periodo.dia_actual`; si tampoco hay, se usa el día del mes de `hasta` cuando el periodo empieza el día 1.
-- El estado del token acepta `ultimo_uso_at` o `ultimo_uso`; si no llega, muestra «nunca».
-- La unidad de allowance mostrada en el diálogo sigue a la del presupuesto activo: USD si está configurado el presupuesto en dólares; tokens en caso contrario. El valor que viaja en `allowance_diaria` es siempre un entero.
+- **Allowance diaria:** `allowance_diaria` es un entero de solicitudes por día UTC (`0` bloquea; vacío usa la allowance dinámica o global). El diálogo lo muestra con esa unidad y la vista previa usa los mismos mensajes que el backend envía al usuario limitado.
+- **Proyección:** el backend proyecta el mes UTC en curso según el día actual; la UI muestra el día UTC actual y oculta la proyección cuando el mes no tiene consumo todavía.
+- **Usuarios:** el total de la estadística «Usuarios» sale de `/usuarios` sin filtros; la búsqueda de la tabla no reduce la estadística.
+- **Presupuesto:** los valores numéricos se envían como números JSON y `precios` se incluye cuando hay filas con modelo. El formulario conserva cambios pendientes si llega una recarga de resumen desde otra acción y solo los reemplaza tras guardar.
+- **Auditoría:** la API no expone un `actualizado_at`/`actualizado_por` del presupuesto; la línea «Última actualización» solo se muestra si el backend llegara a enviarlos.
+- **Exportación:** la UI valida el `Content-Type` (`text/csv` o `application/json`) antes de descargar el blob y usa el nombre de `Content-Disposition` si viene.
 
 ## Estados y accesibilidad
 
-- **Cargando:** `aria-busy="true"` en la tarjeta y texto en `role="status"`; los paneles anteriores siguen visibles mientras llega la respuesta.
+- **Cargando:** `aria-busy="true"` en la tarjeta y texto en `role="status"`; los paneles anteriores siguen visibles mientras llega la respuesta. Las respuestas obsoletas se descartan por versión para que una recarga lenta no pise otra más reciente.
 - **Vacío:** sin consumo en el periodo (`No hay consumo del asistente en este periodo.`), sin usuarios (`Todavía no hay usuarios con consumo en este periodo.`) y sin proyección (`Sin datos suficientes para proyectar.`).
-- **Error:** `.alert.error` con `role="alert"`, `detail` del servidor o mensaje genérico, y botón **Reintentar**. Si una recarga falla, se conservan los últimos datos pintados.
+- **Error:** `.alert.error` con `role="alert"`, `detail` del servidor (solo si es texto) o mensaje genérico, y botón **Reintentar**. Si una recarga falla, se conservan los últimos datos pintados.
 - **Serie diaria:** SVG con `role="img"`, `<title>` y `<desc>`, un `<title>` por barra y tabla plegada `Ver datos diarios` como alternativa. Si el periodo supera 60 días, las barras se agrupan por semana y el subtítulo lo avisa; la tabla conserva el detalle diario.
 - **Tabla de usuarios:** `tabla-cartas` para móvil, `scope="col"` en cabeceras, 20 filas por página y botón **Ajustar límites** por fila. En móvil los controles mantienen objetivos táctiles de 44 px e inputs de 16 px.
-- **Diálogo de límites:** `<dialog>` nativo con foco inicial en la allowance y retorno al botón que lo abrió; vista previa de los mensajes que ve la persona limitada. `Guardar` pide confirmación solo al bajar la allowance o aplicar una penalización; `Quitar ajustes` no pide confirmación y devuelve al usuario a la allowance dinámica o global.
+- **Diálogo de límites:** `<dialog>` nativo con foco inicial en la allowance, `aria-describedby` con la identidad del usuario y retorno al botón que lo abrió o a la fila actualizada. `Guardar` pide confirmación solo al bajar la allowance o aplicar una penalización; `Quitar ajustes` no pide confirmación y devuelve al usuario a la allowance dinámica o global.
 - **Presupuesto y exportación:** ambos viven en `<details>` plegados. Los errores `detail` del servidor se muestran en la línea de error de cada formulario. La descarga usa `fetch` con la sesión y descarga un blob con el nombre que indique `Content-Disposition`.
 
 ## Verificación
 
 ```sh
 node --check app/static/js/asistente_uso.js
-python -m pytest tests/test_plataforma_uso_ui.py tests/test_sintaxis_js.py tests/test_idiomas.py -q
-python -m pytest tests/test_asistente_soporte.py -q -k "panel or ui_render"
+python -m pytest tests/test_plataforma_uso_ui.py tests/test_sintaxis_js.py tests/test_idiomas.py tests/test_estaticos.py -q
+python -m pytest tests/test_asistente_presupuesto_265.py -q
 ```
 
 La prueba de plantilla comprueba que todos los `id` referenciados por `asistente_uso.js` existen en `/plataforma`, que no hay `style=` ni scripts inline, que las claves `plataforma.uso_*` están completas en español, inglés y portugués con los mismos marcadores, y que el JS no usa `innerHTML`, almacenamiento del navegador ni cabeceras `Authorization`.

@@ -382,26 +382,6 @@
     <label>{{ t('comun.buscar') }}
       <input type="search" name="buscar" id="asistente-uso-usuarios-buscar" autocomplete="off" spellcheck="false" placeholder="{{ t('plataforma.uso_usuarios_buscar') }}">
     </label>
-    <label>{{ t('comun.rol') }}
-      <select name="rol" id="asistente-uso-usuarios-rol">
-        <option value="">{{ t('plataforma.uso_filtro_todos') }}</option>
-        <option value="admin">{{ t('rol.admin') }}</option>
-        <option value="guarda">{{ t('rol.guarda') }}</option>
-        <option value="residente">{{ t('rol.residente') }}</option>
-        <option value="piscina">{{ t('rol.piscina') }}</option>
-        <option value="superadmin">{{ t('rol.superadmin') }}</option>
-      </select>
-    </label>
-    <label>{{ t('plataforma.conjunto') }}
-      <select name="conjunto_id" id="asistente-uso-usuarios-conjunto">
-        <option value="">{{ t('plataforma.uso_filtro_todos') }}</option>
-        {% for item in organizaciones %}
-        {% for fila in item.conjuntos %}
-        <option value="{{ fila.c.id }}">{{ fila.c.name }}</option>
-        {% endfor %}
-        {% endfor %}
-      </select>
-    </label>
     <button type="submit">{{ t('plataforma.uso_filtrar') }}</button>
   </form>
   <p id="asistente-uso-usuarios-vacio" class="hint" hidden>{{ t('plataforma.uso_sin_usuarios') }}</p>
@@ -455,13 +435,13 @@
           <input name="delay_segundos" type="number" min="0" step="1" inputmode="numeric">
         </label>
       </div>
-      <label class="switch" for="asistente-uso-allowance-dinamica">
+      <label class="switch">
         <input type="checkbox" id="asistente-uso-allowance-dinamica" name="allowance_dinamica" role="switch">
         <span class="switch-pista" aria-hidden="true"></span>
         <span>{{ t('plataforma.uso_allowance_dinamica_label') }}</span>
       </label>
       <p class="hint">{{ t('plataforma.uso_allowance_dinamica_ayuda') }}</p>
-      <label class="switch" for="asistente-uso-presupuesto-duro">
+      <label class="switch">
         <input type="checkbox" id="asistente-uso-presupuesto-duro" name="presupuesto_duro" role="switch">
         <span class="switch-pista" aria-hidden="true"></span>
         <span>{{ t('plataforma.uso_presupuesto_duro_label') }}</span>
@@ -517,9 +497,10 @@
       <button type="button" class="secundario" id="asistente-uso-token-revocar" hidden>{{ t('plataforma.uso_token_revocar') }}</button>
     </div>
     <div id="asistente-uso-token-nuevo" hidden>
-      <code class="token" id="asistente-uso-token-valor"></code>
+      <code class="token" id="asistente-uso-token-valor" autocomplete="off" spellcheck="false"></code>
       <div class="row">
         <button type="button" class="small" id="asistente-uso-token-copiar">{{ t('plataforma.uso_token_copiar') }}</button>
+        <button type="button" class="small" id="asistente-uso-token-ocultar">{{ t('plataforma.uso_token_ocultar') }}</button>
       </div>
       <p class="hint">{{ t('plataforma.uso_token_aviso') }}</p>
     </div>
@@ -529,7 +510,7 @@
   </details>
 </details>
 
-<dialog id="asistente-uso-limites-dialogo" class="dialogo-uso" aria-labelledby="asistente-uso-limites-titulo">
+<dialog id="asistente-uso-limites-dialogo" class="dialogo-uso" aria-labelledby="asistente-uso-limites-titulo" aria-describedby="asistente-uso-limites-usuario">
   <div class="dialogo-uso-cabecera">
     <h2 id="asistente-uso-limites-titulo">{{ t('plataforma.uso_dialogo_titulo') }}</h2>
     <button type="button" class="cerrar-tarjeta" id="asistente-uso-limites-cerrar-x" aria-label="{{ t('comun.cerrar') }}">✕</button>
