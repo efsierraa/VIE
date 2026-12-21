@@ -855,33 +855,35 @@ def _agregar_asistente_conjunto() -> None:
             if engine.dialect.name == "postgresql"
             else "ADD COLUMN "
         )
-        try:
-            with engine.begin() as conn:
-                for tabla, nombre, definicion in pendientes:
+        for tabla, nombre, definicion in pendientes:
+            try:
+                with engine.begin() as conn:
                     conn.exec_driver_sql(
                         f"ALTER TABLE {tabla} {agregar}{nombre} {definicion}"
                     )
-        except SQLAlchemyError as error:
-            faltan = []
-            for tabla, nombre, _definicion in pendientes:
+            except SQLAlchemyError as error:
+                if _error_de_conexion(error):
+                    raise
                 actuales = {
                     c["name"] for c in inspect(engine).get_columns(tabla)
                 }
                 if nombre not in actuales:
-                    faltan.append(f"{tabla}.{nombre}")
-            if faltan:
-                _vie_log.exception(
-                    "asistente_conjunto_migracion_fallo faltan=%s original=%s",
-                    ",".join(faltan),
+                    _vie_log.exception(
+                        "asistente_conjunto_migracion_fallo columna=%s.%s original=%s",
+                        tabla,
+                        nombre,
+                        error,
+                    )
+                    raise RuntimeError(
+                        "No se pudo agregar la columna por conjunto del asistente: "
+                        f"{tabla}.{nombre}"
+                    ) from error
+                _vie_log.warning(
+                    "asistente_conjunto_columna_ya_existente columna=%s.%s error=%s",
+                    tabla,
+                    nombre,
                     error,
                 )
-                raise RuntimeError(
-                    "No se pudieron agregar las columnas por conjunto del asistente: "
-                    + ", ".join(faltan)
-                ) from error
-            _vie_log.warning(
-                "asistente_conjunto_columnas_ya_existentes error=%s", error
-            )
     if "asistente_auditoria" in tablas:
         try:
             with engine.begin() as conn:
@@ -891,11 +893,20 @@ def _agregar_asistente_conjunto() -> None:
                     "ON asistente_auditoria (conjunto_id)"
                 )
         except SQLAlchemyError as error:
-            if not _error_columna_existente(error, "conjunto_id"):
-                _vie_log.warning(
-                    "asistente_auditoria_indice_conjunto_no_creado error=%s",
+            if _error_de_conexion(error):
+                raise
+            existe = any(
+                indice.get("name") == "ix_asistente_auditoria_conjunto_id"
+                for indice in inspect(engine).get_indexes("asistente_auditoria")
+            )
+            if not existe:
+                _vie_log.exception(
+                    "asistente_auditoria_indice_conjunto_no_creado original=%s",
                     error,
                 )
+                raise RuntimeError(
+                    "No se pudo crear el índice de conjunto en asistente_auditoria"
+                ) from error
 
 
 def _sembrar_conjunto_legado() -> int | None:

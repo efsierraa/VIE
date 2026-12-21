@@ -478,8 +478,17 @@ def test_falta_credentials_key_no_guarda_clave_propia(client, monkeypatch):
 def test_clave_propia_ilegible_no_cae_a_plataforma(client, monkeypatch):
     login(client, "admin1")
     assert client.post("/api/admin/asistente/clave", json={"api_key": CLAVE_PROPIA}).status_code == 200
+    token = client.post("/api/admin/asistente/export-token").json()["token"]
     monkeypatch.setenv("VIE_CREDENTIALS_KEY", "otra-clave-de-cifrado")
     monkeypatch.setenv("VIE_AGENTE_API_KEY", CLAVE_PLATAFORMA)
+
+    anonimo = TestClient(app)
+    r = anonimo.get(
+        "/api/admin/asistente/exportar",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert r.status_code == 401
+    assert CLAVE_PROPIA not in r.text
 
     estado = client.get("/api/admin/asistente/estado").json()["estado"]
     assert estado["origen_efectivo"] == "ilegible"

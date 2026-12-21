@@ -2248,7 +2248,7 @@
   "zona.lugar.America/Rankin_Inlet": "Rankin Inlet",
   "nav.asistente": "Assistente",
   "asistente_conjunto.requiere_clave_propia": "Salve uma chave de API própria do conjunto para ver o resumo e configurar o orçamento.",
-  "plataforma.uso_nota_claves_propias": "Este painel global mede apenas o uso com a chave da plataforma. O consumo com chave própria de cada conjunto aparece no centro de custos /admin/asistente e não consome o orçamento global.",
+  "plataforma.uso_nota_claves_propias": "Este painel global mede apenas o uso com a chave da plataforma. O consumo com chave própria de cada conjunto aparece no centro de custos <code>/admin/asistente</code> e não consome o orçamento global.",
   "admin.asistente.titulo_pagina": "Assistente de suporte — Administração — VIE",
   "admin.asistente.titulo": "Assistente de suporte",
   "admin.asistente.subtitulo": "Chave de API, orçamento e custos do assistente do seu conjunto.",

@@ -1552,6 +1552,7 @@ def _estado_desde_resolucion(
                 AsistenteUsoEvento.fecha_utc == fecha,
                 AsistenteUsoEvento.conjunto_id == resolucion.conjunto_id,
                 AsistenteUsoEvento.clave_origen == "propia",
+                AsistenteUsoEvento.estado == "ok",
             )
             .count()
             or 0
@@ -2039,6 +2040,9 @@ def responder_pregunta(
 
     usa_cupo_plataforma = not resolucion.es_propia
     fecha_reserva = fecha_utc()
+    # Desde aquí solo se usan valores planos ya cargados (config_modelo,
+    # modelo_actual, precios, snapshot y scope) más una sesión nueva para los
+    # eventos; no se tocan atributos ORM de la sesión cerrada.
     db.close()
     reservado = True
     if usa_cupo_plataforma:

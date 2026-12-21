@@ -2248,7 +2248,7 @@
   "zona.lugar.America/Rankin_Inlet": "Rankin Inlet",
   "nav.asistente": "Assistant",
   "asistente_conjunto.requiere_clave_propia": "Save an API key owned by this building to see its summary and configure its budget.",
-  "plataforma.uso_nota_claves_propias": "This global panel measures only usage with the platform key. Usage paid with each building's own key is shown in its /admin/asistente cost center and does not consume the global budget.",
+  "plataforma.uso_nota_claves_propias": "This global panel measures only usage with the platform key. Usage paid with each building's own key is shown in its <code>/admin/asistente</code> cost center and does not consume the global budget.",
   "admin.asistente.titulo_pagina": "Support assistant — Administration — VIE",
   "admin.asistente.titulo": "Support assistant",
   "admin.asistente.subtitulo": "API key, budget, and costs for your building's assistant.",

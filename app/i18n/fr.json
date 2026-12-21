@@ -2248,7 +2248,7 @@
   "zona.lugar.America/Rankin_Inlet": "Rankin Inlet",
   "nav.asistente": "Assistant",
   "asistente_conjunto.requiere_clave_propia": "Enregistrez une clé API propre à la copropriété pour voir son résumé et configurer son budget.",
-  "plataforma.uso_nota_claves_propias": "Ce panneau global mesure uniquement l'utilisation avec la clé de plateforme. La consommation avec la clé propre de chaque copropriété se voit dans son centre de coûts /admin/asistente et ne consomme pas le budget global.",
+  "plataforma.uso_nota_claves_propias": "Ce panneau global mesure uniquement l'utilisation avec la clé de plateforme. La consommation avec la clé propre de chaque copropriété se voit dans son centre de coûts <code>/admin/asistente</code> et ne consomme pas le budget global.",
   "admin.asistente.titulo_pagina": "Assistant de soutien — Administration — VIE",
   "admin.asistente.titulo": "Assistant de soutien",
   "admin.asistente.subtitulo": "Clé API, budget et coûts de l'assistant de votre copropriété.",

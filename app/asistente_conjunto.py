@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from app import asistente_presupuesto as presupuesto
 from app import integraciones
+from app.database import SessionLocal
 from app.models import (
     AsistenteConfig,
     AsistenteConfigConjunto,
@@ -176,6 +177,10 @@ def resolver_por_conjunto(
         )
     clave, almacenada, ilegible = clave_propia_de_registro(reg_c)
 
+    # El cupo diario global (`limite_diario` + `AsistenteUsoDiario`) es de la
+    # clave de plataforma. Con clave propia no se consume ni se muestra: el
+    # control es el presupuesto mensual, la allowance dinámica y los delays
+    # propios; por eso `limite_diario=0` (sin cupo diario global) aquí.
     if conjunto_id is not None and almacenada and not ilegible and clave:
         return ResolucionAsistente(
             conjunto_id=conjunto_id,
@@ -371,19 +376,17 @@ def estado_admin(db: Session, conjunto_id: int) -> dict:
     return estado
 
 
-def estado_admin_seguro(db: Session, conjunto_id: int) -> dict:
+def estado_admin_seguro(conjunto_id: int) -> dict:
+    """Lee el estado con una sesión propia para no revertir la del llamador."""
     try:
-        return estado_admin(db, conjunto_id)
+        with SessionLocal() as db_propia:
+            return estado_admin(db_propia, conjunto_id)
     except Exception as exc:
         log.warning(
             "asistente_conjunto_estado_error conjunto=%s tipo=%s",
             conjunto_id,
             type(exc).__name__,
         )
-        try:
-            db.rollback()
-        except Exception:
-            pass
     return {
         "conjunto_id": conjunto_id,
         "conjunto": "",
@@ -841,13 +844,23 @@ def validar_token_exportacion_conjunto(
     esperado = presupuesto.hash_token_exportacion(token).lower()
     filas = (
         db.query(AsistenteConfigConjunto)
-        .filter(AsistenteConfigConjunto.export_token_hash.isnot(None))
+        .filter(AsistenteConfigConjunto.export_token_hash == esperado)
         .all()
     )
     for reg in filas:
         actual = str(reg.export_token_hash or "").lower()
-        if actual and hmac.compare_digest(actual, esperado):
-            return reg
+        if not actual or not hmac.compare_digest(actual, esperado):
+            continue
+        if reg.conjunto_id is None:
+            continue
+        conjunto = db.get(Conjunto, int(reg.conjunto_id))
+        if conjunto is None or not conjunto.active:
+            continue
+        # El token de exportación solo vale mientras la clave propia del
+        # conjunto siga siendo legible; borrarla o quedar ilegible lo invalida.
+        if resolver_por_conjunto(db, int(reg.conjunto_id)).origen_efectivo != "propia":
+            continue
+        return reg
     return None
 
 

@@ -5431,7 +5431,7 @@ def _validar_conjunto_cliente(request: Request, conjunto_id: int) -> None:
 
 def _exigir_clave_propia_conjunto(
     request: Request, db: Session, conjunto_id: int
-) -> bool:
+) -> bool | JSONResponse:
     resolucion = asistente_conjunto.resolver_por_conjunto(db, conjunto_id)
     if resolucion.origen_efectivo == "propia":
         return True
@@ -5456,7 +5456,7 @@ def estado_asistente_conjunto(
     """Estado efectivo del asistente del conjunto; nunca devuelve la clave."""
     conjunto_id = _conjunto_admin(admin)
     _validar_conjunto_cliente(request, conjunto_id)
-    estado = asistente_conjunto.estado_admin_seguro(db, conjunto_id)
+    estado = asistente_conjunto.estado_admin_seguro(conjunto_id)
     return {"ok": True, "estado": estado}
 
 
@@ -5704,7 +5704,7 @@ def _autorizar_exportacion_asistente_conjunto(
         reg = asistente_conjunto.validar_token_exportacion_conjunto(
             db, partes[1].strip()
         )
-        if reg is None:
+        if reg is None or reg.conjunto_id is None:
             raise HTTPException(
                 401, i18n.tr(request, "asistente.export_token_invalido")
             )

@@ -724,7 +724,7 @@ class AsistenteConfigConjunto(Base):
     delay_umbral_solicitudes = Column(Integer, default=0, nullable=False)
     delay_segundos = Column(Integer, default=0, nullable=False)
     presupuesto_duro = Column(Boolean, default=False, nullable=False)
-    export_token_hash = Column(String(128))
+    export_token_hash = Column(String(128), index=True)
     export_token_creado_at = Column(DateTime)
     export_token_ultimo_uso_at = Column(DateTime)
     actualizado_por = Column(pii.PiiText)
@@ -851,6 +851,9 @@ class AsistenteAuditoria(Base):
     conjunto; por eso los cambios de presupuesto, precios, políticas y token
     de exportación se guardan aquí con actor y fecha, además del log
     estructurado. Nunca guarda secretos ni hashes de token.
+
+    `conjunto_id` no lleva FK a propósito, igual que `AsistenteUsoEvento`:
+    la auditoría y el historial de uso se conservan si el conjunto se elimina.
     """
 
     __tablename__ = "asistente_auditoria"

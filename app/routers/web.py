@@ -107,7 +107,12 @@ from app.routers.api import (
 from app.codigos import formato_efectivo
 from app.configuracion_conjunto import configuracion_ubicacion, texto_destino
 from app.paquetes_csv import CSV_MAX_BYTES, CSV_MAX_FILAS, CSV_MAX_MB, PLANTILLA_ENCABEZADO
-from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
+from app.tenancy import (
+    CODIGO_RE,
+    conjunto_por_codigo,
+    exigir_conjunto,
+    normalizar_codigo,
+)
 from app.utils import BOGOTA, format_duration, patron_like, utcnow
 
 
@@ -1671,7 +1676,7 @@ def admin_page(
     }
     canales = integraciones.estado_admin(db)
     conjunto = user.conjunto
-    asistente_estado = asistente_conjunto.estado_admin_seguro(db, cid)
+    asistente_estado = asistente_conjunto.estado_admin_seguro(cid)
     zona_opciones = opciones_zona_horaria(conjunto.pais if conjunto is not None else None)
     zona_efectiva = zona_horaria_efectiva(conjunto).key
     zona_pais = zona_pais_de(conjunto).key
@@ -1788,10 +1793,8 @@ def admin_asistente_page(
     db: Session = Depends(get_db),
 ):
     """Centro de costos y configuración propia del asistente (#282)."""
-    cid = user.conjunto_id
-    if cid is None:
-        raise HTTPException(403, i18n.tr(request, "error.no_autorizado"))
-    estado = asistente_conjunto.estado_admin_seguro(db, cid)
+    cid = exigir_conjunto(user)
+    estado = asistente_conjunto.estado_admin_seguro(cid)
     hoy = utcnow().date()
     desde_defecto = hoy.replace(day=1).isoformat()
     hasta_defecto = hoy.isoformat()
@@ -1866,8 +1869,12 @@ def admin_asistente_page(
                     desde_defecto, hasta_defecto, hoy=hoy
                 )
                 periodo = {"desde": inicio.isoformat(), "hasta": fin.isoformat()}
-            except Exception:
-                pass
+            except Exception as fallback_exc:
+                log.warning(
+                    "admin_asistente_periodo_fallback usuario=%s tipo=%s",
+                    user.username,
+                    type(fallback_exc).__name__,
+                )
         except Exception as exc:  # la página no debe caerse por un fallo de BD
             log.warning(
                 "admin_asistente_carga_error usuario=%s tipo=%s",
