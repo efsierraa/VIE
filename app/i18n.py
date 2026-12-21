@@ -167,10 +167,10 @@ def idioma_de_scope(scope: dict) -> str:
     return normalizar_idioma(cookie.get(COOKIE_IDIOMA).value if COOKIE_IDIOMA in cookie else None)
 
 
-def formatear_entero(valor: int | float, idioma: str | None = None) -> str:
+def formatear_entero(valor: int, idioma: str | None = None) -> str:
     """Entero con separador de miles según el idioma activo o indicado."""
     codigo = normalizar_idioma(idioma) if idioma is not None else idioma_contexto()
-    return f"{int(valor):,}".replace(",", SEPARADORES_MILES[codigo])
+    return f"{valor:,}".replace(",", SEPARADORES_MILES[codigo])
 
 
 def idioma_contexto() -> str:
