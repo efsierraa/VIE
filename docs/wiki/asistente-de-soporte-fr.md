@@ -40,6 +40,14 @@ La seule source permise est la wiki GitHub de VIE (`https://github.com/efsierraa
 
 L’assistant utilise les pages en français (`*-fr.md`) lorsque la langue active de l’interface est le français, les pages en anglais (`*-en.md`) lorsqu’elle est l’anglais et les pages en espagnol lorsqu’elle est l’espagnol; si la langue active n’a pas de pages correspondantes, il recourt à celles disponibles comme solution de rechange. Le modèle reçoit l’instruction de répondre dans la langue active. Les références qu’il retourne sont validées sur le serveur contre les pages réelles de la wiki; toute page inexistante est écartée et, si la réponse ne reste appuyée par aucune page réelle, l’avis d’absence de couverture avec lien vers `/soporte` est affiché.
 
+## Clé propre de la copropriété (administration)
+
+L’administration de chaque copropriété peut ouvrir `/admin/asistente` depuis le menu d’administration ou la carte **Assistant de soutien** de `/admin`. Tant qu’elle n’enregistre pas de clé propre, la copropriété hérite de la clé, du budget et des limites de la plateforme, et la page affiche l’état d’héritage.
+
+Lorsqu’une **clé API OpenCode Go** est enregistrée ou remplacée, elle est chiffrée avec `VIE_CREDENTIALS_KEY`, n’est jamais affichée ni remplie automatiquement, et les questions de la copropriété utilisent cette clé et son propre budget mensuel (jetons et USD), les prix par modèle avec repli sur les prix globaux, l’allocation dynamique, les délais/seuil et le budget strict. Le centre affiche uniquement l’utilisation de cette copropriété : dépense, restant, projection, série quotidienne, utilisation par utilisateur, événements récents et exportation JSON/CSV avec un jeton révocable limité à la copropriété.
+
+L’interrupteur global de la plateforme reste maître : si la superadministration désactive l’assistant, la clé propre ne le réactive pas. Si la clé propre ne peut pas être déchiffrée, l’assistant de la copropriété devient indisponible et la clé de la plateforme n’est pas utilisée à sa place; il faut la remplacer ou la supprimer. Supprimer la clé renvoie la copropriété à l’héritage de la plateforme et révoque son jeton d’exportation. La limite journalière par personne et les ajustements individuels restent une politique globale du superadministrateur et ne sont pas modifiés sur cette page. Le guide technique est dans [`docs/asistente-soporte-en.md`](https://github.com/efsierraa/VIE/blob/main/docs/asistente-soporte-en.md).
+
 ## Configuration de la plateforme
 
 La superadministration de la plateforme contrôle l’assistant depuis `/plataforma → Assistant d’assistance` :

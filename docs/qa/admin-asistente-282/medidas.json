@@ -1,0 +1,68 @@
+{
+  "navegador": "Chrome headless (CDP)",
+  "medidas": [
+    {
+      "nombre": "activo-escritorio-1280",
+      "viewport": "1280x1000",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "scrollHeight": 3450,
+      "bodyScrollWidth": 1280,
+      "overflow": false
+    },
+    {
+      "nombre": "configuracion-escritorio-1280",
+      "viewport": "1280x1000",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "scrollHeight": 3450,
+      "bodyScrollWidth": 1280,
+      "overflow": false
+    },
+    {
+      "nombre": "activo-movil-390",
+      "viewport": "390x1200",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "scrollHeight": 11897,
+      "bodyScrollWidth": 390,
+      "overflow": false
+    },
+    {
+      "nombre": "configuracion-movil-390",
+      "viewport": "390x1200",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "scrollHeight": 11897,
+      "bodyScrollWidth": 390,
+      "overflow": false
+    },
+    {
+      "nombre": "heredada-escritorio-1280",
+      "viewport": "1280x1000",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "scrollHeight": 1000,
+      "bodyScrollWidth": 1280,
+      "overflow": false
+    },
+    {
+      "nombre": "heredada-movil-390",
+      "viewport": "390x1200",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "scrollHeight": 1333,
+      "bodyScrollWidth": 390,
+      "overflow": false
+    },
+    {
+      "nombre": "admin-tarjeta-movil-390",
+      "viewport": "390x1000",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "scrollHeight": 2634,
+      "bodyScrollWidth": 390,
+      "overflow": false
+    }
+  ]
+}
