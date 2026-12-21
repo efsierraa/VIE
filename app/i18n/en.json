@@ -1824,6 +1824,7 @@
   "js.paquetes_csv.confirmar_ayuda": "Only valid rows will be created. Rows with errors or duplicates are skipped and listed with their reason.",
   "js.paquetes_csv.guia_preview": "Tracking number: {guia}",
   "js.paquetes_csv.recibido_preview": "Received by: {nombre}",
+  "js.paquetes_csv.archivo_grande": "The file exceeds the maximum of {max} MB.",
   "error.api.paquetes_csv_vacio": "The CSV is empty or has no data rows",
   "error.api.paquetes_csv_grande": "The CSV cannot exceed {max} MB",
   "error.api.paquetes_csv_utf8": "The CSV must be UTF-8 encoded",

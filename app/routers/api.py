@@ -1587,8 +1587,17 @@ async def import_users_csv(
 
 
 async def _leer_csv_paquetes(file: UploadFile) -> tuple[bytes, str]:
-    """Lee el CSV con tope de tamaño para no cargar archivos enormes en memoria."""
-    raw = await file.read(CSV_PAQUETES_MAX_BYTES + 1)
+    """Lee el CSV con tope de bytes, en bucle, sin cargar archivos enormes."""
+    partes: list[bytes] = []
+    total = 0
+    maximo = CSV_PAQUETES_MAX_BYTES + 1
+    while total < maximo:
+        trozo = await file.read(maximo - total)
+        if not trozo:
+            break
+        partes.append(trozo)
+        total += len(trozo)
+    raw = b"".join(partes)
     if len(raw) > CSV_PAQUETES_MAX_BYTES:
         raise HTTPException(
             400,

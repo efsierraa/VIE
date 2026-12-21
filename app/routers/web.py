@@ -78,7 +78,7 @@ from app.routers.api import (
 )
 from app.codigos import codigo_pase_data_uri, formato_efectivo
 from app.configuracion_conjunto import configuracion_ubicacion, texto_destino
-from app.paquetes_csv import CSV_MAX_FILAS, CSV_MAX_MB, PLANTILLA_ENCABEZADO
+from app.paquetes_csv import CSV_MAX_BYTES, CSV_MAX_FILAS, CSV_MAX_MB, PLANTILLA_ENCABEZADO
 from app.security import sign_package
 from app.tenancy import CODIGO_RE, conjunto_por_codigo, normalizar_codigo
 from app.utils import BOGOTA, format_duration, patron_like, utcnow
@@ -1510,6 +1510,7 @@ def admin_paquetes_csv_page(
         {
             "user": user,
             "cfg": cfg,
+            "max_bytes": CSV_MAX_BYTES,
             "max_filas": CSV_MAX_FILAS,
             "max_mb": CSV_MAX_MB,
             "wiki_paquetes_slug": WIKI_PAGINA_PAQUETES.get(idioma, "paquetes"),

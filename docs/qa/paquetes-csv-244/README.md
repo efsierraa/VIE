@@ -22,6 +22,17 @@ español e inglés, a 390 × 844, 610 × 900 y 1100 × 900 px.
 - Las cifras crudas están en `resultado.json`; el script que las generó quedó en
   `ignored/qa244/run_qa.py` y no se versiona.
 
+## Esquema de `resultado.json`
+
+- `mediciones_pagina`, `mediciones_vista_previa` y `mediciones_resultado`: listas de seis
+  mediciones (español/inglés × 390/610/1100 px). El ancho está en `viewport_ancho` y el
+  idioma en `idioma`; las claves de medidas usan `snake_case` (`scroll_width`,
+  `overflow_x`, `active_element`, `tarjeta_vista`, `vista_visible`, etc.).
+- `mediciones_tarjeta_admin`: lista de tres mediciones solo con los campos aplicables a la
+  tarjeta de `/admin` (`tarjeta_atajo`, `boton_abrir`, `boton_plantilla`), sin mezclar
+  valores no aplicables con listas vacías.
+- `entorno`: datos de la ejecución (navegador, servidor, base aislada y variables).
+
 ## Capturas
 
 | Pantalla | Español | English |
@@ -36,7 +47,7 @@ español e inglés, a 390 × 844, 610 × 900 y 1100 × 900 px.
 ### Desbordamiento horizontal
 
 `document.documentElement.scrollWidth` fue igual a `clientWidth` en las 21 vistas
-(6 de página, 6 de vista previa, 6 de resultado y 3 de dashboard), en ambos idiomas y en
+(6 de página, 6 de vista previa, 6 de resultado y 3 de la tarjeta de admin), en ambos idiomas y en
 los tres anchos. `overflowX` fue `false` en todas.
 
 ### Controles principales

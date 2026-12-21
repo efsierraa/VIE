@@ -1824,6 +1824,7 @@
   "js.paquetes_csv.confirmar_ayuda": "Solo se crearán las filas válidas. Las filas con error o duplicadas no se importan y quedan listadas con su motivo.",
   "js.paquetes_csv.guia_preview": "Guía: {guia}",
   "js.paquetes_csv.recibido_preview": "Recibió: {nombre}",
+  "js.paquetes_csv.archivo_grande": "El archivo supera el máximo de {max} MB.",
   "error.api.paquetes_csv_vacio": "El CSV está vacío o no tiene filas de datos",
   "error.api.paquetes_csv_grande": "El CSV no puede superar {max} MB",
   "error.api.paquetes_csv_utf8": "El CSV debe estar en UTF-8",

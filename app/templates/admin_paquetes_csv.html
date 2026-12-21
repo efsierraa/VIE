@@ -60,7 +60,7 @@
 <section class="card" id="paquetes-csv-importar">
   <h2>{{ t('paquetes_csv.subir_titulo') }}</h2>
   <p class="hint">{{ t('paquetes_csv.subir_ayuda') }}</p>
-  <form id="paquetes-csv-form" class="form" data-preview-url="/api/admin/paquetes/csv/preview" data-import-url="/api/admin/paquetes/csv/importar">
+  <form id="paquetes-csv-form" class="form" data-preview-url="/api/admin/paquetes/csv/preview" data-import-url="/api/admin/paquetes/csv/importar" data-max-bytes="{{ max_bytes }}" data-max-mb="{{ max_mb }}">
     <label>{{ t('paquetes_csv.archivo_label') }}
       <input type="file" id="paquetes-csv-file" name="file" accept=".csv,text/csv" required>
     </label>

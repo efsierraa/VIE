@@ -264,6 +264,18 @@ class Package(Base):
             "clave_contingencia",
             unique=True,
         ),
+        Index(
+            "uq_packages_contingencia_guia_porteria",
+            "conjunto_id",
+            "numero_guia",
+            unique=True,
+            sqlite_where=text(
+                "importado_contingencia AND status = 'en_porteria' AND numero_guia IS NOT NULL"
+            ),
+            postgresql_where=text(
+                "importado_contingencia AND status = 'en_porteria' AND numero_guia IS NOT NULL"
+            ),
+        ),
     )
 
     id = Column(Integer, primary_key=True)

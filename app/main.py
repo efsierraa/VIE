@@ -628,13 +628,19 @@ def _agregar_columnas_contingencia_paquetes() -> None:
     falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
     agregar = "ADD COLUMN IF NOT EXISTS" if engine.dialect.name == "postgresql" else "ADD COLUMN"
     sentencias = {
+        "numero_guia": f"ALTER TABLE packages {agregar} numero_guia VARCHAR(40)",
         "recibido_por": f"ALTER TABLE packages {agregar} recibido_por VARCHAR(120)",
         "importado_contingencia": (
             f"ALTER TABLE packages {agregar} importado_contingencia BOOLEAN DEFAULT {falso} NOT NULL"
         ),
         "clave_contingencia": f"ALTER TABLE packages {agregar} clave_contingencia VARCHAR(160)",
     }
-    for columna in ("recibido_por", "importado_contingencia", "clave_contingencia"):
+    for columna in (
+        "numero_guia",
+        "recibido_por",
+        "importado_contingencia",
+        "clave_contingencia",
+    ):
         if columna in cols:
             continue
         try:
@@ -656,69 +662,95 @@ def _agregar_columnas_contingencia_paquetes() -> None:
                 columna,
                 error,
             )
-
-    indice = "uq_packages_conjunto_clave_contingencia"
-    indices = {i.get("name"): i for i in inspect(engine).get_indexes("packages")}
-    indice_actual = indices.get(indice)
-    if indice_actual is not None:
-        if not indice_actual.get("unique") or list(
-            indice_actual.get("column_names") or []
-        ) != ["conjunto_id", "clave_contingencia"]:
-            raise RuntimeError(
-                f"El índice {indice} existe pero no es único sobre "
-                "(conjunto_id, clave_contingencia); corrígelo y vuelve a arrancar."
-            )
-        return
     with engine.begin() as conn:
-        duplicados = conn.exec_driver_sql(
-            "SELECT conjunto_id, clave_contingencia, COUNT(*) FROM packages "
-            "WHERE clave_contingencia IS NOT NULL "
-            "GROUP BY conjunto_id, clave_contingencia HAVING COUNT(*) > 1"
-        ).all()
-    if duplicados:
-        def clave_legible(valor) -> str:
-            texto = _sin_credenciales(str(valor))
-            texto = "".join(c if c.isprintable() else "?" for c in texto)[:60]
-            return texto
+        conn.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_packages_numero_guia ON packages (numero_guia)"
+        )
 
-        detalle = ", ".join(
-            f"{clave_legible(clave)} (conjunto {cid})" for cid, clave, _ in duplicados[:5]
-        )
-        raise RuntimeError(
-            "Hay paquetes con la misma clave de contingencia dentro de un conjunto y no "
-            f"se puede crear el índice único: {detalle}. Corrige los duplicados y vuelve a arrancar."
-        )
-    try:
-        with engine.begin() as conn:
-            conn.exec_driver_sql(
-                f"CREATE UNIQUE INDEX IF NOT EXISTS {indice} "
-                "ON packages (conjunto_id, clave_contingencia)"
+    def clave_legible(valor) -> str:
+        texto = _sin_credenciales(str(valor))
+        texto = "".join(c if c.isprintable() else "?" for c in texto)[:60]
+        return texto
+
+    def indice_valido(nombre: str, columnas: list[str]) -> bool:
+        indices = {i.get("name"): i for i in inspect(engine).get_indexes("packages")}
+        actual = indices.get(nombre)
+        if actual is None:
+            return False
+        if not actual.get("unique") or list(actual.get("column_names") or []) != columnas:
+            raise RuntimeError(
+                f"El índice {nombre} existe pero no es único sobre "
+                f"({', '.join(columnas)}); corrígelo y vuelve a arrancar."
             )
-    except SQLAlchemyError as error:
+        return True
+
+    def asegurar_indice(
+        nombre: str,
+        columnas: list[str],
+        consulta_duplicados: str,
+        sentencia: str,
+        mensaje_duplicados: str,
+        mensaje_error: str,
+    ) -> None:
+        if indice_valido(nombre, columnas):
+            return
         with engine.begin() as conn:
-            if not _hay_indice(conn, indice):
-                _vie_log.exception(
-                    "contingencia_paquetes_indice_fallo error=%s", error
-                )
-                raise RuntimeError(
-                    "No se pudo crear el índice único de las claves de contingencia; "
-                    "revisa la base y vuelve a arrancar."
-                ) from error
-        _vie_log.warning(
-            "contingencia_paquetes_indice_ya_existente error=%s", error
-        )
-    indices = {i.get("name"): i for i in inspect(engine).get_indexes("packages")}
-    indice_actual = indices.get(indice)
-    if (
-        indice_actual is None
-        or not indice_actual.get("unique")
-        or list(indice_actual.get("column_names") or [])
-        != ["conjunto_id", "clave_contingencia"]
-    ):
-        raise RuntimeError(
-            f"No se pudo verificar el índice único {indice} sobre "
-            "(conjunto_id, clave_contingencia); revisa la base y vuelve a arrancar."
-        )
+            duplicados = conn.exec_driver_sql(consulta_duplicados).all()
+        if duplicados:
+            detalle = ", ".join(
+                f"{clave_legible(fila[1])} (conjunto {fila[0]})"
+                for fila in duplicados[:5]
+            )
+            raise RuntimeError(mensaje_duplicados.format(detalle=detalle))
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(sentencia)
+        except SQLAlchemyError as error:
+            with engine.begin() as conn:
+                if not _hay_indice(conn, nombre):
+                    _vie_log.exception(
+                        "contingencia_paquetes_indice_fallo indice=%s error=%s",
+                        nombre,
+                        error,
+                    )
+                    raise RuntimeError(mensaje_error) from error
+            _vie_log.warning(
+                "contingencia_paquetes_indice_ya_existente indice=%s error=%s",
+                nombre,
+                error,
+            )
+        if not indice_valido(nombre, columnas):
+            raise RuntimeError(mensaje_error)
+
+    asegurar_indice(
+        "uq_packages_conjunto_clave_contingencia",
+        ["conjunto_id", "clave_contingencia"],
+        "SELECT conjunto_id, clave_contingencia, COUNT(*) FROM packages "
+        "WHERE clave_contingencia IS NOT NULL "
+        "GROUP BY conjunto_id, clave_contingencia HAVING COUNT(*) > 1",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_packages_conjunto_clave_contingencia "
+        "ON packages (conjunto_id, clave_contingencia)",
+        "Hay paquetes con la misma clave de contingencia dentro de un conjunto y no se "
+        "puede crear el índice único: {detalle}. Corrige los duplicados y vuelve a arrancar.",
+        "No se pudo verificar el índice único de las claves de contingencia; revisa la base "
+        "y vuelve a arrancar.",
+    )
+    asegurar_indice(
+        "uq_packages_contingencia_guia_porteria",
+        ["conjunto_id", "numero_guia"],
+        "SELECT conjunto_id, numero_guia, COUNT(*) FROM packages "
+        "WHERE importado_contingencia AND status = 'en_porteria' "
+        "AND numero_guia IS NOT NULL "
+        "GROUP BY conjunto_id, numero_guia HAVING COUNT(*) > 1",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_packages_contingencia_guia_porteria "
+        "ON packages (conjunto_id, numero_guia) "
+        "WHERE importado_contingencia AND status = 'en_porteria' "
+        "AND numero_guia IS NOT NULL",
+        "Hay paquetes importados en portería con la misma guía dentro de un conjunto y no "
+        "se puede crear el índice único: {detalle}. Corrige los duplicados y vuelve a arrancar.",
+        "No se pudo verificar el índice único de guías en portería de la contingencia; "
+        "revisa la base y vuelve a arrancar.",
+    )
 
 
 def _ensure_schema():
@@ -730,7 +762,6 @@ def _ensure_schema():
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido
     _agregar_configuracion_ubicacion()  # base anterior a #227: torre con etiquetas por defecto
-    _agregar_columnas_contingencia_paquetes()  # #244: CSV de contingencia
     _unificar_codigos_conjunto()  # #116: unicidad de code sin distinguir mayúsculas
     insp = inspect(engine)
     cols = {c["name"] for c in insp.get_columns("users")}
@@ -966,6 +997,7 @@ def _ensure_schema():
             with engine.begin() as conn:
                 if not _hay_indice(conn, "ix_notification_logs_paquete_canal_estado"):
                     raise
+    _agregar_columnas_contingencia_paquetes()  # #244: CSV de contingencia
     _migrar_multiconjunto()
 
 

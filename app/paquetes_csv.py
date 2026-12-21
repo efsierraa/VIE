@@ -25,6 +25,13 @@ Reglas de la importación:
   local de Bogotá.
 - Toda importación confirmada se registra en el control de ediciones con el
   usuario, el conteo de filas y una referencia al archivo (nombre y sha256).
+- La importación es por fila para los errores de datos (se informa el motivo y
+  el resto sigue) y una sola transacción al final: un fallo no recuperable de
+  la base revierte el lote completo sin dejar una importación parcial sin
+  registro en el control de ediciones.
+- La unicidad de `clave_contingencia` y un índice único parcial de guías para
+  paquetes importados en `en_porteria` respaldan la idempotencia también frente
+  a importaciones concurrentes.
 """
 
 from __future__ import annotations
@@ -141,7 +148,7 @@ def _error_archivo(clave: str, **parametros) -> HTTPException:
     return HTTPException(status_code=400, detail=i18n.t(clave, **parametros))
 
 
-def _mapear_cabecera(cabecera: list[str], cfg: dict) -> tuple[dict[int, str], set[str]]:
+def _mapear_cabecera(cabecera: list[str], cfg: dict) -> dict[int, str]:
     alias = {columna: columna for columna in COLUMNAS}
     alias[_clave_columna(cfg["etiqueta_torre"])] = "torre"
     alias[_clave_columna(cfg["etiqueta_apartamento"])] = "apartamento"
@@ -166,7 +173,7 @@ def _mapear_cabecera(cabecera: list[str], cfg: dict) -> tuple[dict[int, str], se
         raise _error_archivo(
             "error.api.paquetes_csv_faltan_columnas", columnas=", ".join(faltan)
         )
-    return mapa, vistos
+    return mapa
 
 
 def _parsear_filas(raw: bytes) -> tuple[list[tuple[int, list[str]]], list[str]]:
@@ -595,12 +602,22 @@ def _referencia_archivo(nombre: str | None, digest: str) -> str:
     return f"{base} [{digest[:12]}]"[:80]
 
 
+def _violacion_unica(error: IntegrityError) -> bool:
+    original = getattr(error, "orig", error)
+    codigo = getattr(original, "pgcode", None) or getattr(original, "sqlstate", None)
+    if codigo == "23505":  # PostgreSQL unique_violation
+        return True
+    texto = str(original).lower()
+    return "unique" in texto or "duplicate key" in texto
+
+
 def _insertar_paquete(
     db: Session,
     api_mod,
     cid: int,
     admin: User,
     datos: dict,
+    linea: int,
 ) -> tuple[str, str | None]:
     """Inserta una fila con reintentos de código corto y errores por fila.
 
@@ -636,9 +653,19 @@ def _insertar_paquete(
                 db.add(pkg)
                 db.flush()
             return "creado", None
-        except IntegrityError:
+        except IntegrityError as error:
             if pkg in db:
                 db.expunge(pkg)
+            original = getattr(error, "orig", error)
+            log.warning(
+                "paquetes_csv_insert_integridad linea=%s tipo=%s codigo=%s restriccion=%s",
+                linea,
+                type(error).__name__,
+                getattr(original, "pgcode", None)
+                or getattr(original, "sqlstate", None)
+                or "",
+                getattr(getattr(original, "diag", None), "constraint_name", None) or "",
+            )
             existe = (
                 db.query(Package.id)
                 .filter(
@@ -649,6 +676,23 @@ def _insertar_paquete(
             )
             if existe is not None:
                 return "duplicado", _motivo_duplicado_clave(datos["clave_contingencia"])
+            guia = datos["numero_guia"]
+            if guia:
+                guia_existe = (
+                    db.query(Package.id)
+                    .filter(
+                        Package.conjunto_id == cid,
+                        Package.numero_guia == guia,
+                        Package.status == "en_porteria",
+                    )
+                    .first()
+                )
+                if guia_existe is not None:
+                    return "duplicado", i18n.t(
+                        "error.api.paquetes_csv_duplicado_guia", guia=guia
+                    )
+            if not _violacion_unica(error):
+                return "error", i18n.t("error.api.paquetes_csv_error_guardar")
     return "error", i18n.t("error.api.paquetes_csv_error_guardar")
 
 
@@ -662,7 +706,7 @@ def _procesar(
 ) -> dict:
     filas_crudas, cabecera = _parsear_filas(raw)
     cfg = configuracion_ubicacion(admin)
-    mapa, _vistos = _mapear_cabecera(cabecera, cfg)
+    mapa = _mapear_cabecera(cabecera, cfg)
     cid = admin.conjunto_id
     por_usuario, por_nombre_ubicacion = _indice_residentes(db, admin, cid, cfg)
 
@@ -740,7 +784,9 @@ def _procesar(
             for fila in filas:
                 if fila["estado"] != "crear":
                     continue
-                estado, motivo = _insertar_paquete(db, api_mod, cid, admin, fila["datos"])
+                estado, motivo = _insertar_paquete(
+                    db, api_mod, cid, admin, fila["datos"], fila["linea"]
+                )
                 fila["estado"] = estado
                 fila["motivo"] = motivo
 

@@ -926,6 +926,7 @@ def test_migracion_columnas_e_indice_idempotente(tmp_path, monkeypatch):
         assert {"recibido_por", "clave_contingencia", "importado_contingencia"} <= columnas
         indices = {i["name"] for i in inspect(engine).get_indexes("packages")}
         assert "uq_packages_conjunto_clave_contingencia" in indices
+        assert "uq_packages_contingencia_guia_porteria" in indices
         with engine.begin() as conn:
             fila = conn.execute(
                 text(
