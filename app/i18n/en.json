@@ -1796,7 +1796,7 @@
   "paquetes_csv.obligatoria_no": "No",
   "paquetes_csv.obligatoria_condicional": "Depends",
   "paquetes_csv.regla_fecha_hora": "Reception date and time in Bogotá time (UTC-5), format YYYY-MM-DD HH:MM (seconds and ISO 8601 with an explicit offset are accepted; a T form without an offset is rejected). It cannot be later than the current time (5-minute margin). Stored as the package creation date.",
-  "paquetes_csv.regla_destinatario": "residente or tercero.",
+  "paquetes_csv.regla_destinatario": "Required: residente or tercero; indicates how the recipient is identified.",
   "paquetes_csv.regla_usuario": "For a resident: their active username in the community. If provided, torre and apartamento must match the resident's. If omitted, an exact match by first names, last names, and location is used; a missing or ambiguous match rejects the row.",
   "paquetes_csv.regla_nombres": "Required for tercero and for residents identified without usuario. First names; up to 80 characters.",
   "paquetes_csv.regla_apellidos": "Required for tercero and for residents identified without usuario. Last names; up to 80 characters.",

@@ -751,8 +751,17 @@ def _insertar_paquete(
                 duplicado = _estado_duplicado_existente(db, cid, datos, tipo_duplicado)
                 if duplicado is not None:
                     return duplicado
+                if tipo_duplicado == "clave":
+                    return "duplicado", _motivo_duplicado_clave(
+                        datos["clave_contingencia"]
+                    )
+                return "duplicado", i18n.t(
+                    "error.api.paquetes_csv_duplicado_guia", guia=datos["numero_guia"]
+                )
             if not _violacion_unica(error):
                 return "error", i18n.t("error.api.paquetes_csv_error_guardar")
+            # Colisión de short_code o uuid: se reintenta con un Package nuevo.
+            continue
         except SQLAlchemyError:
             # Error no recuperable de base (conexión, restricción ajena): se
             # expulsa el objeto pendiente y el lote completo se revierte arriba.

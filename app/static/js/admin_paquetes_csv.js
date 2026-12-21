@@ -262,6 +262,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       return null;
     }
     const resumen = j.resumen;
+    // Contrato de /preview y /importar: los cinco contadores siempre son números.
     const numeros = ["total", "creados", "por_crear", "duplicados", "rechazados"];
     if (!numeros.every(campo => Number.isFinite(resumen[campo]))) return null;
     return {
@@ -341,15 +342,11 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       limpiarVistaCsv();
       mostrarErrorCsv(texto("js.paquetes_csv.error_red"));
     } finally {
+      if (generacion !== generacionCsv) return;
       enviando = false;
       establecerEstadoCsv("");
       if (columnasCompletas) bloquearCsv(btnPreview, false);
       btnConfirm.removeAttribute("aria-busy");
-      if (generacion !== generacionCsv) {
-        btnConfirm.hidden = true;
-        btnConfirm.disabled = true;
-        return;
-      }
       btnConfirm.disabled = !confirmarHabilitado;
     }
   });
@@ -415,6 +412,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
         texto("js.paquetes_csv.error_red") + " " + texto("js.paquetes_csv.reintento_seguro")
       );
     } finally {
+      if (generacion !== generacionCsv) return;
       enviando = false;
       establecerEstadoCsv("");
       if (columnasCompletas) bloquearCsv(btnPreview, false);
@@ -437,9 +435,15 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
 
   inputCsv.addEventListener("change", () => {
     generacionCsv += 1;
+    enviando = false;
     ocultarErrorCsv();
     establecerEstadoCsv("");
     limpiarVistaCsv();
+    if (columnasCompletas) {
+      bloquearCsv(btnPreview, false);
+      bloquearCsv(btnConfirm, false);
+      btnConfirm.hidden = true;
+    }
   });
 
   if (ayudaConfirmar) ayudaConfirmar.hidden = true;

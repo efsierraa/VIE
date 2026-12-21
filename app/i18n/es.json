@@ -1796,7 +1796,7 @@
   "paquetes_csv.obligatoria_no": "No",
   "paquetes_csv.obligatoria_condicional": "Según el caso",
   "paquetes_csv.regla_fecha_hora": "Fecha y hora de recepción en hora de Bogotá (UTC-5), formato AAAA-MM-DD HH:MM (admite segundos e ISO 8601 con zona; no se acepta una forma con T sin zona). No puede ser posterior a la hora actual (margen de 5 minutos). Se guarda como la fecha de creación del paquete.",
-  "paquetes_csv.regla_destinatario": "residente o tercero.",
+  "paquetes_csv.regla_destinatario": "Obligatorio: residente o tercero; indica cómo se identifica al destinatario.",
   "paquetes_csv.regla_usuario": "Para un residente: su usuario activo en el conjunto. Si se escribe, torre y apartamento deben coincidir con los del residente. Si no se escribe, se busca por nombres, apellidos y ubicación exactos; una coincidencia ausente o ambigua rechaza la fila.",
   "paquetes_csv.regla_nombres": "Obligatorio para tercero y para residentes identificados sin usuario. Nombres de pila; máximo 80 caracteres.",
   "paquetes_csv.regla_apellidos": "Obligatorio para tercero y para residentes identificados sin usuario. Apellidos; máximo 80 caracteres.",
