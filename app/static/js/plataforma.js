@@ -443,8 +443,8 @@ document.addEventListener("click", async evento => {
       const campoLimite = formAsistente ? formAsistente.querySelector("input[name=limite_diario]") : null;
       const campoApi = formAsistente ? formAsistente.querySelector("input[name=api_key]") : null;
       if (
-        !formAsistente || !interruptor || !campoLimite || !campoApi ||
-        interruptor.disabled || campoLimite.disabled || campoApi.disabled
+        !formAsistente || !interruptor || !campoLimite ||
+        interruptor.disabled || campoLimite.disabled
       ) {
         alert(window.tSeguro("plataforma.asistente_estado_no_disponible"));
         return;
@@ -452,8 +452,12 @@ document.addEventListener("click", async evento => {
       const cambiosPendientes =
         interruptor.checked !== interruptor.defaultChecked ||
         campoLimite.value !== campoLimite.defaultValue ||
-        campoApi.dataset.modificado === "1" ||
-        campoApi.value.trim() !== campoApi.defaultValue.trim();
+        Boolean(
+          campoApi && (
+            campoApi.dataset.modificado === "1" ||
+            campoApi.value.trim() !== campoApi.defaultValue.trim()
+          )
+        );
       const claveConfirmacion = cambiosPendientes
         ? "js.plataforma.confirmar_eliminar_api_key_cambios"
         : "js.plataforma.confirmar_eliminar_api_key";

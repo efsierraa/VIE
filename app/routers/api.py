@@ -4448,7 +4448,6 @@ def actualizar_asistente(
                 db, data.api_key, por=admin.username, commit=False
             ):
                 campos_registrados.discard("api_key")
-            fase = "commit"
             db.commit()
         elif hay_api_key:
             fase = "api_key"

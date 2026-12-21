@@ -984,7 +984,10 @@ def _clave_guardada(reg: AsistenteConfig | None) -> str:
         return ""
     if not isinstance(datos, dict):
         return ""
-    return str(datos.get("api_key") or "").strip()
+    valor = datos.get("api_key")
+    if not isinstance(valor, str):
+        return ""
+    return valor.strip()
 
 
 def _configuracion_con_reg(reg: AsistenteConfig | None) -> dict:
@@ -1265,9 +1268,8 @@ def normalizar_api_key(valor, *, idioma: str | None = None) -> str:
     clave = valor.strip()
     if not clave:
         return ""
-    if len(clave) > MAX_API_KEY or any(
-        caracter.isspace() or ord(caracter) < 32 or ord(caracter) == 127
-        for caracter in clave
+    if len(clave) > MAX_API_KEY or not clave.isascii() or any(
+        caracter.isspace() or not caracter.isprintable() for caracter in clave
     ):
         raise AsistenteInvalido(
             i18n.traducir(idioma_actual, "asistente.config_api_key_invalida")
@@ -1372,7 +1374,8 @@ def guardar_api_key(
             raise AsistenteInvalido(
                 i18n.traducir(idioma_actual, "asistente.config_falta_clave_cifrado")
             ) from exc
-    reg.actualizado_por = (por or "").strip()[:50] or None
+    autor = (por or "").strip()[:50] or None
+    reg.actualizado_por = autor
     reg.actualizado_at = utcnow()
     try:
         if commit:
@@ -1383,6 +1386,8 @@ def guardar_api_key(
     except IntegrityError:
         db.rollback()
         raise
+    if commit:
+        log.info("asistente_api_key_actualizada por=%s", autor or "?")
     return True
 
 
@@ -1413,8 +1418,8 @@ def estado_publico_seguro(db: Session) -> dict:
         "modelo_configurado": None,
         "api_key_guardada": None,
         "api_key_guardada_ilegible": None,
-        "api_key_entorno": bool(_clave_entorno()),
-        "cifrado_configurado": integraciones.cifrado_configurado(),
+        "api_key_entorno": None,
+        "cifrado_configurado": None,
         "limite_diario": None,
         "usado": None,
         "restante": None,

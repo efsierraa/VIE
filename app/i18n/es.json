@@ -1730,7 +1730,7 @@
   "plataforma.asistente_api_key_entorno": "Se está usando la clave de la variable de entorno <code>VIE_AGENTE_API_KEY</code>. Guarda una clave aquí para reemplazarla.",
   "plataforma.asistente_falta_credentials_key": "Falta la variable <code>VIE_CREDENTIALS_KEY</code>: no se puede guardar la clave del asistente cifrada. La clave de entorno <code>VIE_AGENTE_API_KEY</code>, si existe, sigue funcionando como respaldo.",
   "plataforma.asistente_api_key_ilegible": "La clave guardada del asistente no se puede descifrar con la <code>VIE_CREDENTIALS_KEY</code> actual. Vuelve a guardarla o elimínala; mientras tanto se usa <code>VIE_AGENTE_API_KEY</code> si está definida.",
-  "plataforma.asistente_api_key_ilegible_sin_cifrado": "Hay una clave guardada que no se puede descifrar porque falta <code>VIE_CREDENTIALS_KEY</code>. Define la misma clave de cifrado para recuperarla o vuelve a guardarla.",
+  "plataforma.asistente_api_key_ilegible_sin_cifrado": "Hay una clave guardada que no se puede descifrar porque falta <code>VIE_CREDENTIALS_KEY</code>. Define la misma clave de cifrado para recuperarla, vuelve a guardarla o elimínala.",
   "plataforma.asistente_api_key_eliminar": "Eliminar clave guardada",
   "asistente.voz_activar": "Dictar pregunta",
   "asistente.voz_detener": "Detener dictado",

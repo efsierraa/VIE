@@ -162,7 +162,11 @@
 {% set api_key_guardada = asistente.api_key_guardada | default(false) %}
 {% set api_key_ilegible = asistente.api_key_guardada_ilegible | default(false) %}
 {% set api_key_eliminable = api_key_guardada or api_key_ilegible %}
-{% set cifrado_ok = asistente.cifrado_configurado | default(true) %}
+{% if asistente.cifrado_configurado is defined and asistente.cifrado_configurado is not none %}
+{% set cifrado_ok = asistente.cifrado_configurado %}
+{% else %}
+{% set cifrado_ok = true %}
+{% endif %}
 {% if not cifrado_ok %}
 {% set api_key_placeholder = t('plataforma.asistente_api_key_placeholder_sin_cifrado') %}
 {% elif api_key_guardada %}
@@ -229,7 +233,7 @@
     {% endif %}
     <button type="submit"{% if asistente.habilitado is none %} disabled{% endif %}>{{ t('plataforma.asistente_guardar') }}</button>
   </form>
-  {% if api_key_eliminable and cifrado_ok and asistente.habilitado is not none %}
+  {% if api_key_eliminable and asistente.habilitado is not none %}
   <button type="button" class="small danger" data-accion="asistente-eliminar-key">{{ t('plataforma.asistente_api_key_eliminar') }}</button>
   {% endif %}
 </details>
