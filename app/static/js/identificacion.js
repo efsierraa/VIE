@@ -102,8 +102,6 @@
   let promesaJsQR = null;
   let ultimoEnfocado = null;
   const perfilesCache = new WeakMap();
-  let perfilCacheSinRaiz = null;
-  let perfilCacheSinRaizCrudo = null;
   const instancias = new Map();
 
   // El servidor sirve la configuración del país del conjunto en
@@ -238,18 +236,13 @@
       ? contenedor.closest("[data-perfil-pais]")
       : null;
     if (!raiz) raiz = document.querySelector("[data-perfil-pais]");
-    const crudo = (raiz && raiz.dataset && raiz.dataset.perfilPais) || "";
-    if (raiz) {
-      const guardado = perfilesCache.get(raiz);
-      if (guardado && guardado.crudo === crudo) return guardado.perfil;
-      const perfil = parsearPerfilCrudo(crudo);
-      perfilesCache.set(raiz, {crudo, perfil});
-      return perfil;
-    }
-    if (perfilCacheSinRaiz && perfilCacheSinRaizCrudo === crudo) return perfilCacheSinRaiz;
-    perfilCacheSinRaiz = parsearPerfilCrudo(crudo);
-    perfilCacheSinRaizCrudo = crudo;
-    return perfilCacheSinRaiz;
+    if (!raiz) return perfilEfectivo(null);
+    const crudo = (raiz.dataset && raiz.dataset.perfilPais) || "";
+    const guardado = perfilesCache.get(raiz);
+    if (guardado && guardado.crudo === crudo) return guardado.perfil;
+    const perfil = parsearPerfilCrudo(crudo);
+    perfilesCache.set(raiz, {crudo, perfil});
+    return perfil;
   }
 
   function tiposDePerfil(perfil) {

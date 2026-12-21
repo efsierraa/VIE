@@ -38,48 +38,43 @@
   let avisadoSinZona = false;
   let avisadoZonaInvalida = false;
 
-  function formatoFecha() {
-    const zona = typeof window.zonaHorariaDePagina === "function"
-      ? window.zonaHorariaDePagina()
-      : "";
-    let efectiva = zona || ZONA_RESPALDO;
-    const claveCache = efectiva;
-    if (!zona && !avisadoSinZona) {
-      avisadoSinZona = true;
-      console.warn("zona horaria de página no disponible; se usa " + efectiva);
-    }
-    if (formatoFechaCache && zonaSolicitadaCache === claveCache) return formatoFechaCache;
+  function crearFormato(zona) {
     try {
-      formatoFechaCache = new Intl.DateTimeFormat(LOCALE, {
+      return new Intl.DateTimeFormat(LOCALE, {
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
         hour: "2-digit",
         minute: "2-digit",
         hour12: false,
-        timeZone: efectiva,
+        timeZone: zona,
       });
     } catch (err) {
+      return null;
+    }
+  }
+
+  function formatoFecha() {
+    const zona = typeof window.zonaHorariaDePagina === "function"
+      ? window.zonaHorariaDePagina()
+      : "";
+    let efectiva = zona || ZONA_RESPALDO;
+    if (!zona && !avisadoSinZona) {
+      avisadoSinZona = true;
+      console.warn("zona horaria de página no disponible; se usa " + efectiva);
+    }
+    if (formatoFechaCache && zonaSolicitadaCache === efectiva) return formatoFechaCache;
+    let formato = crearFormato(efectiva);
+    if (!formato) {
       if (!avisadoZonaInvalida) {
         avisadoZonaInvalida = true;
         console.warn("zona horaria no válida en soporte; se usa " + ZONA_RESPALDO);
       }
       efectiva = ZONA_RESPALDO;
-      try {
-        formatoFechaCache = new Intl.DateTimeFormat(LOCALE, {
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false,
-          timeZone: efectiva,
-        });
-      } catch (err2) {
-        formatoFechaCache = null;
-      }
+      formato = crearFormato(efectiva);
     }
-    zonaSolicitadaCache = claveCache;
+    formatoFechaCache = formato;
+    zonaSolicitadaCache = efectiva;
     return formatoFechaCache;
   }
 

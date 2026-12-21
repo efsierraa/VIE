@@ -345,8 +345,9 @@ if (editCard && editForm) {
     document.getElementById("edit-v-apellidos").value = btn.dataset.apellidos || "";
     document.getElementById("edit-v-asunto").value = btn.dataset.asunto || "";
     const tipoGuardado = btn.dataset.idtipo || "";
-    const tipoOriginal = tipoGuardado
-      || (typeof window.tipoPorDefectoDocumento === "function" ? window.tipoPorDefectoDocumento() : "");
+  const tipoOriginal = tipoGuardado
+    || (typeof window.tipoPorDefectoDocumento === "function" ? window.tipoPorDefectoDocumento() : "")
+    || "CC";
     editForm.dataset.tipoOriginal = tipoOriginal;
     if (window.Identificacion) {
       Identificacion.establecer(editForm, {

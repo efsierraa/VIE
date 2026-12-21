@@ -22,6 +22,7 @@ import logging
 import smtplib
 import ssl
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfoNotFoundError
 from email.message import EmailMessage
 from typing import Protocol
 from urllib.error import HTTPError, URLError
@@ -381,19 +382,20 @@ def _conjunto_de_residente(residente: User, db: Session | None = None):
         if db is not None and getattr(residente, "conjunto_id", None) is not None:
             log.warning(
                 "recordatorio_conjunto_reintento residente=%s tipo=%s",
-                residente.username,
+                getattr(residente, "username", "?"),
                 type(exc).__name__,
             )
             try:
                 return db.get(Conjunto, residente.conjunto_id)
             except SQLAlchemyError:
                 log.exception(
-                    "recordatorio_conjunto_falló residente=%s", residente.username
+                    "recordatorio_conjunto_fallo residente=%s",
+                    getattr(residente, "username", "?"),
                 )
                 return None
         log.warning(
-            "recordatorio_conjunto_falló residente=%s tipo=%s; se usa correo por defecto",
-            residente.username,
+            "recordatorio_conjunto_fallo residente=%s tipo=%s; se usa correo por defecto",
+            getattr(residente, "username", "?"),
             type(exc).__name__,
         )
         return None
@@ -599,7 +601,11 @@ async def enviar_a_residente(
     conjunto = _conjunto_de_residente(residente, db)
     perfil = perfil_seguro(conjunto.pais if conjunto is not None else None)
     destinos = _destinatarios(residente, perfil)
-    fecha = fecha_en_zona(momento, zona_horaria_de(perfil))
+    try:
+        zona = zona_horaria_de(perfil)
+    except (ZoneInfoNotFoundError, KeyError, ValueError):
+        zona = BOGOTA
+    fecha = fecha_en_zona(momento, zona)
     corte = momento - timedelta(days=DIAS_ENTRE_RECORDATORIOS)
     enviados = 0
     for canal in CANALES:
