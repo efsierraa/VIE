@@ -51,6 +51,7 @@ confirmación, QR y movimiento reducido.
 | Escape | Cierra el panel y devuelve el foco al botón «Abrir caso» que lo abrió. |
 | Diálogo de confirmación | Abre con foco en **Cancelar**; al cancelar vuelve el foco a **Confirmar lado portería**; el botón de confirmación queda deshabilitado con **Guardando…** mientras dura el POST. |
 | Confirmación parcial | El panel sigue abierto, muestra el aviso «Tu lado quedó confirmado. Falta que el residente confirme.», oculta la acción de confirmar, muestra «Portería ya confirmó; falta el residente.» y actualiza contadores de portería (−1) y residente (+1). |
+| Confirmación parcial por `?caso=` | El caso se abre fuera de la lista visible de resueltas; al confirmar portería se actualizan portería (2 → 1) y residente (2 → 3), mientras abiertas, resueltas, total e insignia global permanecen iguales. |
 | Confirmación que resuelve | El panel se cierra, la tarjeta se retira con animación, el total pasa de 5 a 4 casos abiertos, **Abiertas** de 5 a 4, **Portería pendiente** de 4 a 3 y **Resueltas** de 5 a 6; el anuncio visible para lector de pantalla es «Disputa resuelta: el paquete quedó confirmado.» y el foco pasa al siguiente caso. |
 | QR exonerante | El bloque de evidencia dice «Entrega con QR firmado del residente: exonera al celador.» y el diálogo repite la nota de exoneración. |
 | Documento y cotejo | El detalle del caso de tercero muestra el documento, la foto del documento, el cotejo «NO coincide · código PDF417 · María Gómez» y las acciones de foto y cotejo. |

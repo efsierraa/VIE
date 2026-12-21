@@ -4,8 +4,9 @@
 
 A **central de disputas** é a tela de trabalho da administração do condomínio para os
 pacotes entregues que um morador marcou como «Não recebi». Entre pelo painel **Disputas
-abertas** de `/admin` ou pelo link **Disputas** do menu flutuante, que mostra um contador
-acessível com as disputas abertas quando existe ao menos uma.
+abertas** de `/admin` ou pelo link **Disputas** do menu flutuante, que mostra em todas as
+telas de administração com menu um contador acessível com as disputas abertas quando
+existe ao menos uma.
 
 Somente a conta com papel `admin` do condomínio pode abrir `/admin/disputas` e consultar o
 detalhe de um caso. A administração de outro condomínio não vê casos alheios e recebe
@@ -64,8 +65,9 @@ Cada cartão apresenta a referência do pacote (`short_code`, o nome do destinat
 cadastrado ou **Sem código**), o destino com os rótulos configurados, o destinatário, quem
 entregou, a guia quando existe e a antiguidade. A antiguidade é calculada a partir da data
 de entrega (`delivered_at`) e é rotulada **Entregue…**: o modelo não guarda uma data de
-abertura da disputa. Um trilho lateral e uma barra de 7 dias são sinais visuais de
-prioridade; o texto da idade é a fonte de verdade.
+abertura da disputa. Se um pacote não tem data de entrega registrada, mostra **Sem data de
+entrega** e não recebe urgência baixa. Um trilho lateral e uma barra de 7 dias são sinais
+visuais de prioridade; o texto da idade é a fonte de verdade.
 
 O estado das duas partes é mostrado separadamente: portaria e morador, cada um como
 **Pendente** ou **Confirmou**, com sua nota. Os cartões abertos indicam se falta portaria,
@@ -93,18 +95,22 @@ detalhe é carregado sob demanda e mostra, nesta ordem:
 4. **Histórico de alterações:** os registros de edição do pacote, do mais recente ao mais
    antigo. Toda edição e confirmação de disputa fica no controle de edições.
 
-O rodapé mostra um link ao histórico filtrado por pacotes em disputa e as ações. A única
-ação de resolução é **Confirmar lado portaria**, visível só quando o pacote segue em
-`disputa` e a portaria não confirmou. Se a portaria já confirmou e falta o morador, informa
-**A portaria já confirmou; falta o morador.** e não há botão para resolver pelo morador.
+O rodapé mostra um link ao histórico de pacotes do condomínio, sem filtro de estado, para
+que o link também funcione em um caso já resolvido, e as ações. A única ação de resolução é
+**Confirmar lado portaria**, visível só quando o pacote segue em `disputa` e a portaria não
+confirmou. Se a portaria já confirmou e falta o morador, informa **A portaria já confirmou;
+falta o morador.** e não há botão para resolver pelo morador.
 
 Ao confirmar, pede-se confirmação em um diálogo que avisa que a outra parte também deve
 confirmar. A requisição usa a API de resolução existente, que registra o aceite no controle
 de edições. Se o morador já havia confirmado, o pacote fica confirmado e a disputa
 resolvida; o cartão sai das visões abertas, os contadores são atualizados e o foco passa ao
-caso seguinte. Se falta o morador, o painel informa que o lado da portaria ficou confirmado
-e o cartão continua aberto nas visões correspondentes. Um erro de rede ou do servidor é
-mostrado dentro do painel sem fechá-lo.
+caso seguinte. Se o caso foi aberto por um link direto fora da página visível, a insígnia
+global e os contadores da visão são atualizados quando corresponde. Se faltava o
+fechamento com ambas as partes já confirmadas, a próxima tentativa autorizada o conclui
+sem duplicar o aceite. Se falta o morador, o painel informa que o lado da portaria ficou
+confirmado e o cartão continua aberto nas visões correspondentes. Um erro de rede ou do
+servidor é mostrado dentro do painel sem fechá-lo.
 
 ## Estados da interface
 

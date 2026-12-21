@@ -641,6 +641,14 @@ def _query_base_disputas(
     return query
 
 
+def _condicion_resuelta_reciente(corte_resueltas):
+    """Predicado SQL compartido para resueltas dentro de la ventana de días."""
+    return and_(
+        Package.resuelta_at.isnot(None),
+        Package.resuelta_at >= corte_resueltas,
+    )
+
+
 def _condicion_estado_disputa(estado: str, corte_resueltas):
     """Predicado SQL de cada bucket; los abiertos exigen `status == disputa` sin cierre."""
     if estado == "abierta":
@@ -661,10 +669,7 @@ def _condicion_estado_disputa(estado: str, corte_resueltas):
             Package.resuelta_porteria.is_(True),
             Package.resuelta_residente.is_(False),
         )
-    return and_(
-        Package.resuelta_at.isnot(None),
-        Package.resuelta_at >= corte_resueltas,
-    )
+    return _condicion_resuelta_reciente(corte_resueltas)
 
 
 def _conteos_disputas_sql(db: Session, base, corte_resueltas) -> dict:
@@ -748,10 +753,7 @@ def _disputas_candidatos(
                 Package.status == "disputa",
                 Package.resuelta_at.is_(None),
             ),
-            and_(
-                Package.resuelta_at.isnot(None),
-                Package.resuelta_at >= corte_resueltas,
-            ),
+            _condicion_resuelta_reciente(corte_resueltas),
         ),
     )
     candidatos = (

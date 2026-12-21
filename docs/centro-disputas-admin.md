@@ -5,7 +5,8 @@
 El **centro de disputas** es la pantalla de trabajo de la administración del conjunto para
 los paquetes entregados que un residente marcó como «No lo recibí». Se entra desde el
 panel **Disputas abiertas** de `/admin` o desde el enlace **Disputas** del menú flotante,
-que muestra un contador accesible con las disputas abiertas cuando hay al menos una.
+que muestra en todas las pantallas de administración con menú un contador accesible con
+las disputas abiertas cuando hay al menos una.
 
 Solo la cuenta con rol `admin` del conjunto puede abrir `/admin/disputas` y consultar el
 detalle de un caso. Otra administración no ve los casos ajenos y recibe `404` si intenta
@@ -66,8 +67,10 @@ Cada tarjeta presenta la referencia del paquete (`short_code`, el nombre del des
 de un no registrado o **Sin código**), el destino con las etiquetas configuradas, el
 destinatario, quién entregó, la guía si existe y la antigüedad. La antigüedad se calcula
 desde la fecha de entrega (`delivered_at`) y se rotula **Entregado hace…**: el modelo no
-guarda una fecha de apertura de la disputa. Un riel lateral y una barra de 7 días son
-señales visuales de prioridad; el texto de la edad es la fuente de verdad.
+guarda una fecha de apertura de la disputa. Si un paquete no tiene fecha de entrega
+registrada, se muestra **Sin fecha de entrega** y no se le asigna urgencia baja. Un riel
+lateral y una barra de 7 días son señales visuales de prioridad; el texto de la edad es la
+fuente de verdad.
 
 El estado de las dos partes se muestra por separado: portería y residente, cada una como
 **Pendiente** o **Confirmó**, con su nota. Las tarjetas abiertas indican si falta portería,
@@ -95,19 +98,23 @@ se carga bajo demanda y muestra, en este orden:
 4. **Historial de cambios:** los registros de edición del paquete, del más reciente al más
    antiguo. Toda edición y confirmación de disputa queda en el control de ediciones.
 
-El pie muestra un enlace al historial filtrado por paquetes en disputa y las acciones. La
-única acción de resolución es **Confirmar lado portería**, visible solo cuando el paquete
-sigue en `disputa` y portería no ha confirmado. Si portería ya confirmó y falta el
-residente, se informa **Portería ya confirmó; falta el residente.** y no hay botón para
-resolver por el residente.
+El pie muestra un enlace al historial de paquetes del conjunto, sin filtro de estado, para
+que el enlace sirva también cuando el caso ya está resuelto, y las acciones. La única
+acción de resolución es **Confirmar lado portería**, visible solo cuando el paquete sigue
+en `disputa` y portería no ha confirmado. Si portería ya confirmó y falta el residente, se
+informa **Portería ya confirmó; falta el residente.** y no hay botón para resolver por el
+residente.
 
 Al confirmar se pide confirmación en un diálogo que advierte que la otra parte también
 debe confirmar. La petición usa la API de resolución existente, que registra el acepto en
 el control de ediciones. Si el residente ya había confirmado, el paquete queda confirmado
 y la disputa resuelta; la tarjeta sale de las vistas abiertas, se actualizan los contadores
-y el foco pasa al siguiente caso. Si falta el residente, el panel informa que el lado de
-portería quedó confirmado y la tarjeta sigue abierta en las vistas que correspondan. Un
-error de red o del servidor se muestra dentro del panel sin cerrarlo.
+y el foco pasa al siguiente caso. Si el caso se abrió desde un enlace directo fuera de la
+página visible, se actualiza la insignia global y los contadores de la vista cuando
+corresponden. Si faltaba el cierre con ambas partes ya confirmadas, el siguiente intento
+autorizado lo completa sin duplicar la aceptación. Si falta el residente, el panel informa
+que el lado de portería quedó confirmado y la tarjeta sigue abierta en las vistas que
+correspondan. Un error de red o del servidor se muestra dentro del panel sin cerrarlo.
 
 ## Estados de la interfaz
 

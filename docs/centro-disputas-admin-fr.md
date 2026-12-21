@@ -5,7 +5,8 @@
 Le **centre des litiges** est l’écran de travail de l’administration de l’immeuble pour
 les colis livrés qu’un résident a marqués « Je ne l’ai pas reçu ». On y accède depuis le
 panneau **Litiges ouverts** de `/admin` ou depuis le lien **Litiges** du menu flottant, qui
-affiche un compteur accessible des litiges ouverts lorsqu’il y en a au moins un.
+affiche sur tous les écrans d’administration dotés du menu un compteur accessible des
+litiges ouverts lorsqu’il y en a au moins un.
 
 Seul un compte avec le rôle `admin` de l’immeuble peut ouvrir `/admin/disputas` et
 consulter le détail d’un cas. L’administration d’un autre immeuble ne voit pas les cas
@@ -66,8 +67,9 @@ Chaque carte présente la référence du colis (`short_code`, le nom du destinat
 enregistré ou **Sans code**), la destination avec les libellés configurés, le destinataire,
 qui a livré, le numéro de suivi s’il existe et l’ancienneté. L’ancienneté est calculée
 depuis la date de livraison (`delivered_at`) et libellée **Livré…** : le modèle ne conserve
-pas de date d’ouverture du litige. Un rail latéral et une barre de 7 jours sont des repères
-visuels de priorité ; le texte de l’âge fait foi.
+pas de date d’ouverture du litige. Si un colis n’a pas de date de livraison enregistrée, il
+affiche **Sans date de livraison** et ne reçoit pas d’urgence faible. Un rail latéral et
+une barre de 7 jours sont des repères visuels de priorité ; le texte de l’âge fait foi.
 
 Le statut des deux parties est affiché séparément : guérite et résident, chacun **En
 attente** ou **Confirmé**, avec sa note. Les cartes ouvertes indiquent s’il manque la
@@ -96,19 +98,24 @@ mobile. Le détail est chargé à la demande et affiche, dans cet ordre :
    plus ancien. Chaque modification et confirmation de litige est consignée dans le
    contrôle des modifications.
 
-Le pied affiche un lien vers l’historique filtré sur les colis en litige et les actions. La
-seule action de résolution est **Confirmer le côté guérite**, visible uniquement pendant que
-le colis est encore en `disputa` et que la guérite n’a pas confirmé. Si la guérite a déjà
-confirmé et que le résident manque, il indique **La guérite a déjà confirmé; le résident
-manque.** et n’offre aucun bouton pour résoudre à la place du résident.
+Le pied affiche un lien vers l’historique des colis de l’immeuble sans filtre de statut,
+afin que le lien fonctionne aussi pour un cas résolu, et les actions. La seule action de
+résolution est **Confirmer le côté guérite**, visible uniquement pendant que le colis est
+encore en `disputa` et que la guérite n’a pas confirmé. Si la guérite a déjà confirmé et
+que le résident manque, il indique **La guérite a déjà confirmé; le résident manque.** et
+n’offre aucun bouton pour résoudre à la place du résident.
 
 La confirmation demande un accord dans un dialogue qui avertit que l’autre partie doit
 aussi confirmer. La requête utilise l’API de résolution existante, qui consigne
 l’acceptation dans le contrôle des modifications. Si le résident avait déjà confirmé, le
 colis devient confirmé et le litige résolu ; la carte quitte les vues ouvertes, les
-compteurs se mettent à jour et le focus passe au cas suivant. S’il manque le résident, le
-panneau indique que le côté guérite est confirmé et la carte reste ouverte dans les vues
-correspondantes. Une erreur réseau ou serveur s’affiche dans le panneau sans le fermer.
+compteurs se mettent à jour et le focus passe au cas suivant. Si le cas a été ouvert par un
+lien direct hors de la page visible, l’insigne globale et les compteurs de la vue se
+mettent à jour lorsqu’ils s’appliquent. S’il manquait la clôture alors que les deux parties
+avaient déjà confirmé, la tentative autorisée suivante la complète sans enregistrer
+d’acceptation en double. S’il manque le résident, le panneau indique que le côté guérite
+est confirmé et la carte reste ouverte dans les vues correspondantes. Une erreur réseau ou
+serveur s’affiche dans le panneau sans le fermer.
 
 ## États de l’interface
 

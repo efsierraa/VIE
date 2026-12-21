@@ -5,7 +5,8 @@
 The **dispute center** is the building administration's work screen for delivered packages
 a resident marked as "I did not receive it". Open it from the **Open disputes** panel on
 `/admin` or from the **Disputes** link in the floating menu, which shows an accessible
-counter with open disputes when there is at least one.
+counter with open disputes on every administration screen that renders the menu when there
+is at least one.
 
 Only an account with the building `admin` role can open `/admin/disputas` and read a case
 detail. Administration of another building does not see foreign cases and receives `404`
@@ -63,8 +64,10 @@ Pagination keeps every filter in its links.
 Each card shows the package reference (`short_code`, the unregistered recipient's name, or
 **No code**), destination with configured labels, recipient, who delivered it, the tracking
 number when present, and age. Age is calculated from the delivery date (`delivered_at`)
-and labeled **Delivered…**: the model does not store when the dispute was opened. A side
-rail and a 7-day bar are visual priority cues; the age text is the source of truth.
+and labeled **Delivered…**: the model does not store when the dispute was opened. If a
+package has no recorded delivery date, it shows **No delivery date** and is not assigned
+low urgency. A side rail and a 7-day bar are visual priority cues; the age text is the
+source of truth.
 
 The two parties' status is shown separately: gate and resident, each **Pending** or
 **Confirmed**, with its note. Open cards state whether the gate, the resident, or both
@@ -92,19 +95,23 @@ demand and shows, in this order:
 4. **Change history:** the package's edit records, newest first. Every edit and dispute
    confirmation is recorded in edit control.
 
-The footer shows a link to history filtered by disputed packages and the actions. The only
-resolution action is **Confirm gate side**, visible only while the package is still in
-`disputa` and the gate has not confirmed. If the gate already confirmed and the resident
-is pending, it states **The gate already confirmed; the resident is still pending.** and
-offers no button to resolve on the resident's behalf.
+The footer shows a link to the building's package history without a status filter, so the
+link also works for a resolved case, and the actions. The only resolution action is
+**Confirm gate side**, visible only while the package is still in `disputa` and the gate
+has not confirmed. If the gate already confirmed and the resident is pending, it states
+**The gate already confirmed; the resident is still pending.** and offers no button to
+resolve on the resident's behalf.
 
 Confirming asks for confirmation in a dialog warning that the other party must also
 confirm. The request uses the existing resolution API, which records the acceptance in
 edit control. If the resident had already confirmed, the package becomes confirmed and
 the dispute resolved; the card leaves open views, counters update, and focus moves to the
-next case. If the resident is still pending, the panel states that the gate side is
-confirmed and the card stays open in the views where it belongs. A network or server error
-is shown inside the panel without closing it.
+next case. If the case was opened from a direct link outside the visible page, the global
+badge and the view counters update when they apply. If closure was missing while both
+parties had already confirmed, the next authorized attempt completes it without recording
+a duplicate acceptance. If the resident is still pending, the panel states that the gate
+side is confirmed and the card stays open in the views where it belongs. A network or
+server error is shown inside the panel without closing it.
 
 ## Interface states
 

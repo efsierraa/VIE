@@ -1,8 +1,8 @@
 {
   "metadata": {
-    "fecha": "2026-12-21T23:09:04.388Z",
+    "fecha": "2026-12-21T23:21:40.733Z",
     "rama": "efsierraa/disputas-admin-281",
-    "commit": "8981f864",
+    "commit": "8e0086ac",
     "pagina": "GET /admin y /admin/disputas",
     "servidor": "uvicorn local con SQLite aislada ignored/qa-281/vie.db",
     "navegador": "Chrome/159.0.8154.113",
@@ -234,7 +234,7 @@
       "seccionesDrawer": 4,
       "confirmarVisible": true,
       "cotejo": [
-        "Cotejo del 20/12 18:08: NO coincide · código PDF417 · María Gómez"
+        "Cotejo del 20/12 18:21: NO coincide · código PDF417 · María Gómez"
       ],
       "tieneDocumento": true,
       "tieneFotoPaquete": true,
@@ -279,7 +279,7 @@
       "seccionesDrawer": 4,
       "confirmarVisible": true,
       "cotejo": [
-        "Cotejo del 20/12 18:08: NO coincide · código PDF417 · María Gómez"
+        "Cotejo del 20/12 18:21: NO coincide · código PDF417 · María Gómez"
       ],
       "tieneDocumento": true,
       "tieneFotoPaquete": true,
@@ -298,7 +298,7 @@
       "despues": {
         "abierto": false,
         "foco": {
-          "caso": "fe89b715-ef24-477e-a1ea-f50bc977b6c4",
+          "caso": "76d7f787-6545-45b8-9f1e-8c774f48822a",
           "elemento": "BUTTON[data-abrir-caso]"
         }
       }
@@ -335,7 +335,7 @@
         "resueltas": "6",
         "anuncio": "Disputa resuelta: el paquete quedó confirmado.",
         "foco": {
-          "caso": "67ee4f41-acca-49bc-b847-caa503a77874",
+          "caso": "641a754f-7026-4da5-aae3-d5db3bc225fd",
           "elemento": "BUTTON[data-abrir-caso]"
         }
       }
@@ -374,6 +374,29 @@
       "exoneraTexto": "Entrega con QR firmado del residente: exonera al celador. | Guardada al recibir. Se borra sola 30 días después de la entrega.",
       "dialogoExoneraVisible": true,
       "dialogoExoneraTexto": "Entrega con QR firmado del residente: exonera al celador."
+    },
+    {
+      "etiqueta": "confirmar-parcial-deep-link",
+      "antes": {
+        "drawer": true,
+        "tarjetaEnLista": false,
+        "abiertas": "4",
+        "porteria": "2",
+        "residente": "2",
+        "resueltas": "6",
+        "total": "6 casos resueltos",
+        "badge": "4"
+      },
+      "despues": {
+        "drawer": true,
+        "aviso": "Tu lado quedó confirmado. Falta que el residente confirme.",
+        "abiertas": "4",
+        "porteria": "1",
+        "residente": "3",
+        "resueltas": "6",
+        "total": "6 casos resueltos",
+        "badge": "4"
+      }
     },
     {
       "etiqueta": "reduced-motion",
