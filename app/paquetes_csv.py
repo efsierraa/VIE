@@ -239,7 +239,7 @@ def _parsear_fecha_hora(valor: str) -> datetime:
             momento = None
     elif ISO_CON_ZONA_RE.fullmatch(texto):
         try:
-            texto_iso = texto[:-1] + "+00:00" if texto.endswith(("Z", "z")) else texto
+            texto_iso = texto[:-1] + "+00:00" if texto.endswith("Z") else texto
             momento = datetime.fromisoformat(texto_iso)
         except ValueError:
             momento = None

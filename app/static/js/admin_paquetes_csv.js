@@ -18,7 +18,9 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   const urlImportar = formCsv.dataset.importUrl || "";
   const maxBytesCsv = Number(formCsv.dataset.maxBytes) || 0;
   const maxMbCsv = formCsv.dataset.maxMb || "";
-  if (maxBytesCsv <= 0) console.warn("paquetes_csv_max_bytes_ausente");
+  const configValida = maxBytesCsv > 0;
+  const PREFIJO_API_CSV = "/api/admin/paquetes/csv/";
+  if (!configValida) console.warn("paquetes_csv_max_bytes_ausente");
   const irAlResultadoCsv = typeof irAlResultado === "function"
     ? irAlResultado
     : destino => {
@@ -91,7 +93,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
 
   function mostrarErrorCsv(mensaje) {
     if (!errorCsv) return;
-    errorCsv.textContent = mensaje;
+    errorCsv.textContent = String(mensaje || "").slice(0, 300);
     errorCsv.hidden = false;
   }
 
@@ -272,7 +274,11 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     } catch {
       destino = null;
     }
-    if (!destino || destino.origin !== window.location.origin) {
+    if (
+      !destino
+      || destino.origin !== window.location.origin
+      || !destino.pathname.startsWith(PREFIJO_API_CSV)
+    ) {
       mostrarErrorCsv(texto("js.paquetes_csv.config_invalida"));
       return null;
     }
@@ -320,7 +326,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
 
   formCsv.addEventListener("submit", async e => {
     e.preventDefault();
-    if (enviando || !columnasCompletas) return;
+    if (enviando || !columnasCompletas || !configValida) return;
     ocultarErrorCsv();
     const urlPreviewNormalizada = normalizarUrlCsv(urlPreview);
     if (!urlPreviewNormalizada) {
@@ -397,7 +403,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   });
 
   btnConfirm.addEventListener("click", async () => {
-    if (enviando || !columnasCompletas) return;
+    if (enviando || !columnasCompletas || !configValida) return;
     ocultarErrorCsv();
     const urlImportarNormalizada = normalizarUrlCsv(urlImportar);
     if (!urlImportarNormalizada) {
@@ -450,6 +456,8 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
         });
       }
       if (tituloVistaCsv) tituloVistaCsv.textContent = texto("paquetes_csv.resultado_titulo");
+      archivoPrevisualizado = null;
+      confirmarHabilitado = false;
       btnConfirm.hidden = true;
       btnConfirm.disabled = true;
       if (ayudaConfirmar) {
@@ -474,7 +482,12 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     }
   });
 
-  if (!columnasCompletas) {
+  if (!configValida) {
+    mostrarErrorCsv(texto("js.paquetes_csv.config_invalida"));
+    btnPreview.disabled = true;
+    btnConfirm.disabled = true;
+    btnConfirm.hidden = true;
+  } else if (!columnasCompletas) {
     console.warn("paquetes_csv_columnas_incompletas");
     mostrarErrorCsv(texto("js.paquetes_csv.error_columnas"));
     btnPreview.disabled = true;
@@ -485,6 +498,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   // Cambiar el archivo invalida la petición anterior: este listener deja el
   // estado listo para revisar el archivo nuevo y los finally obsoletos salen.
   inputCsv.addEventListener("change", () => {
+    if (!configValida) return;
     if (enviando && controladorCsv) controladorCsv.abort();
     generacionCsv += 1;
     ocultarErrorCsv();
