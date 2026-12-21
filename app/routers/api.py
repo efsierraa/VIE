@@ -2181,8 +2181,8 @@ def asegurar_codigo_paquete(db: Session, pkg: Package) -> bool:
 
     En formato `barras` el generador no puede caer a QR; si el registro es
     anterior al backfill de arranque, aquí recibe su código con `flush()` y el
-    llamador confirma una vez al terminar de generar la respuesta. Devuelve si
-    asignó un código.
+    llamador lo confirma de inmediato antes de generar la imagen, para que un
+    fallo posterior no descarte la asignación. Devuelve si asignó un código.
     """
     if pkg.short_code:
         return False
@@ -2206,7 +2206,10 @@ def asegurar_codigos_paquetes(db: Session, pkgs: list[Package]) -> bool:
 
 
 def asegurar_codigo_visita(db: Session, visit: Visit) -> bool:
-    """Completa el código corto de una visita legada con `flush()`."""
+    """Completa el código corto de una visita legada con `flush()`.
+
+    El llamador lo confirma de inmediato antes de generar la imagen.
+    """
     if visit.short_code:
         return False
     _asignar_codigo_con_reintento(db, Visit, visit)

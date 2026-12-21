@@ -1,118 +1,131 @@
 {
+  "issue": 248,
+  "nota_migracion_formato": "El formato de códigos pasa de users.formato_codigo a conjuntos.formato_codigo.",
   "entorno": {
     "direccion": null,
     "navegador": "Chrome 159.0.0.0 en Windows",
     "base_datos": "SQLite aislada de QA (ruta local no versionada)",
     "conjunto": "conjunto de QA",
-    "admin_antes": {
-      "tabla": "users",
-      "formato_codigo": "qr"
-    },
-    "admin_despues": {
-      "tabla": "conjuntos",
-      "formato_codigo": "qr"
-    },
-    "nota_migracion_formato": "El formato de códigos pasa de users.formato_codigo a conjuntos.formato_codigo.",
     "puntos_de_corte": [
       390,
       610,
       1100
     ],
     "alto_pantalla": 900,
-    "densidad_pixeles": 1
+    "densidad_px": 1
   },
   "antes": {
     "cuenta_admin": {
       "titulo": "Formato de mis códigos",
       "boton_guardar": "Guardar formato"
     },
-    "residente_DBKTH7": {
+    "cuenta_residente": {
+      "formato_visible": null,
+      "controles_formato_visibles": false
+    },
+    "residente": {
+      "codigo": "DBKTH7",
       "imagen_natural": {
         "ancho": 448,
         "alto": 208,
         "clase": "pkg-qr formato-barras",
         "formato": "code128"
       },
-      "render": {
-        "390": {
+      "render": [
+        {
+          "ancho_px": 390,
           "ancho": 309,
           "alto": 143.5
         },
-        "610": {
+        {
+          "ancho_px": 610,
           "ancho": 340,
           "alto": 157.8
         },
-        "1100": {
+        {
+          "ancho_px": 1100,
           "ancho": 340,
           "alto": 157.8
         }
-      }
+      ]
     },
-    "guarda_VIS248": {
+    "guarda": {
+      "codigo": "VIS248",
       "imagen_natural": {
         "ancho": 448,
         "alto": 208,
         "clase": "formato-barras",
         "formato": "code128"
       },
-      "render": {
-        "390": {
+      "render": [
+        {
+          "ancho_px": 390,
           "ancho": 309,
           "alto": 144.5
         },
-        "610": {
+        {
+          "ancho_px": 610,
           "ancho": 340,
           "alto": 158.9
         },
-        "1100": {
+        {
+          "ancho_px": 1100,
           "ancho": 340,
           "alto": 158.9
         }
-      }
+      ]
     },
-    "paquetes_TRC248": {
+    "paquetes": {
+      "codigo": "TRC248",
       "imagen_natural": {
         "ancho": 448,
         "alto": 208,
         "clase": "formato-barras",
         "formato": "code128"
       },
-      "render": {
-        "390": {
+      "render": [
+        {
+          "ancho_px": 390,
           "ancho": 309,
           "alto": 144.5
         },
-        "610": {
+        {
+          "ancho_px": 610,
           "ancho": 340,
           "alto": 158.9
         },
-        "1100": {
+        {
+          "ancho_px": 1100,
           "ancho": 340,
           "alto": 158.9
         }
-      }
+      ]
     },
-    "historial_TRC248": {
+    "historial": {
+      "codigo": "TRC248",
       "imagen_natural": {
         "ancho": 222,
         "alto": 306,
         "clase": null,
         "formato": "qr"
       },
-      "render": {
-        "390": {
+      "render": [
+        {
+          "ancho_px": 390,
           "ancho": 220,
           "alto": 302.5
         },
-        "610": {
+        {
+          "ancho_px": 610,
           "ancho": 220,
           "alto": 302.5
         },
-        "1100": {
+        {
+          "ancho_px": 1100,
           "ancho": 220,
           "alto": 302.5
         }
-      }
+      ]
     }
   },
   "despues": {
@@ -124,112 +137,131 @@
       "formato_visible": "Formato actual: QR",
       "controles_formato_visibles": false
     },
-    "residente_DBKTH7": {
+    "residente": {
+      "codigo": "DBKTH7",
       "imagen_natural": {
         "ancho": 222,
         "alto": 306,
         "clase": "pkg-qr",
         "formato": "qr"
       },
-      "render": {
-        "390": {
+      "render": [
+        {
+          "ancho_px": 390,
           "ancho": 200,
           "alto": 275.7
         },
-        "610": {
+        {
+          "ancho_px": 610,
           "ancho": 200,
           "alto": 275.7
         },
-        "1100": {
+        {
+          "ancho_px": 1100,
           "ancho": 200,
           "alto": 275.7
         }
-      }
+      ]
     },
-    "guarda_VIS248": {
+    "guarda": {
+      "codigo": "VIS248",
       "imagen_natural": {
         "ancho": 222,
         "alto": 306,
         "clase": null,
         "formato": "qr"
       },
-      "render": {
-        "390": {
+      "render": [
+        {
+          "ancho_px": 390,
           "ancho": 220,
           "alto": 302.5
         },
-        "610": {
+        {
+          "ancho_px": 610,
           "ancho": 220,
           "alto": 302.5
         },
-        "1100": {
+        {
+          "ancho_px": 1100,
           "ancho": 220,
           "alto": 302.5
         }
-      }
+      ]
     },
-    "paquetes_TRC248": {
+    "paquetes": {
+      "codigo": "TRC248",
       "imagen_natural": {
         "ancho": 222,
         "alto": 306,
         "clase": null,
         "formato": "qr"
       },
-      "render": {
-        "390": {
+      "render": [
+        {
+          "ancho_px": 390,
           "ancho": 220,
           "alto": 302.5
         },
-        "610": {
+        {
+          "ancho_px": 610,
           "ancho": 220,
           "alto": 302.5
         },
-        "1100": {
+        {
+          "ancho_px": 1100,
           "ancho": 220,
           "alto": 302.5
         }
-      }
+      ]
     },
-    "historial_TRC248": {
+    "historial": {
+      "codigo": "TRC248",
       "imagen_natural": {
         "ancho": 222,
         "alto": 306,
         "clase": null,
         "formato": "qr"
       },
-      "render": {
-        "390": {
+      "render": [
+        {
+          "ancho_px": 390,
           "ancho": 220,
           "alto": 302.5
         },
-        "610": {
+        {
+          "ancho_px": 610,
           "ancho": 220,
           "alto": 302.5
         },
-        "1100": {
+        {
+          "ancho_px": 1100,
           "ancho": 220,
           "alto": 302.5
         }
-      }
+      ]
     }
   },
   "responsivo": {
     "vistas_medidas": 36,
     "desborde_pagina": false,
-    "botones_accion_alto": {
-      "390": {
+    "botones_accion_alto": [
+      {
+        "ancho_px": 390,
         "min": 44,
         "max": 44
       },
-      "610": {
+      {
+        "ancho_px": 610,
         "min": 44,
         "max": 44
       },
-      "1100": {
+      {
+        "ancho_px": 1100,
         "min": 33.2,
         "max": 40.2
       }
-    }
+    ]
   },
   "cambio_a_barras_ui": {
     "tipo": "interaccion",

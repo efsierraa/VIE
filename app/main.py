@@ -388,16 +388,19 @@ def _agregar_configuracion_ubicacion() -> None:
 def _transaccion_migracion_formato():
     """Transacción de la migración con lock de escritura inicial en SQLite."""
     if engine.dialect.name == "sqlite":
-        conn = engine.connect()
+        conn = None
         try:
+            conn = engine.connect()
             conn.exec_driver_sql("BEGIN IMMEDIATE")
             yield conn
             conn.commit()
         except Exception:
-            conn.rollback()
+            if conn is not None:
+                conn.rollback()
             raise
         finally:
-            conn.close()
+            if conn is not None:
+                conn.close()
         return
     with engine.begin() as conn:
         yield conn
