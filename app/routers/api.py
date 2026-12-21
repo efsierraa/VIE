@@ -143,8 +143,15 @@ def new_short_code(db: Session) -> str:
     return _codigo_unico(db, Visit)
 
 
+def _colision_codigo_corto(error: IntegrityError) -> bool:
+    """True solo si el IntegrityError corresponde al índice de short_code."""
+    texto = str(getattr(error, "orig", error)).lower()
+    return "short_code" in texto
+
+
 def _asignar_codigo_con_reintento(db: Session, modelo, obj, intentos: int = 4) -> None:
     """Asigna y hace flush de un código corto, reintentando si choca el índice."""
+    ultimo_error = None
     for intento in range(intentos):
         candidato = None
         try:
@@ -153,7 +160,10 @@ def _asignar_codigo_con_reintento(db: Session, modelo, obj, intentos: int = 4) -
                 obj.short_code = candidato
                 db.flush()
             return
-        except IntegrityError:
+        except IntegrityError as error:
+            if not _colision_codigo_corto(error):
+                raise
+            ultimo_error = error
             obj.short_code = None
             log.warning(
                 "codigo_corto_colision modelo=%s intento=%s candidato=%s",
@@ -161,7 +171,7 @@ def _asignar_codigo_con_reintento(db: Session, modelo, obj, intentos: int = 4) -
                 intento + 1,
                 candidato,
             )
-    raise RuntimeError("No se pudo asignar un código corto único")
+    raise RuntimeError("No se pudo asignar un código corto único") from ultimo_error
 
 
 def imagen_codigo_pase(usuario, token: str, short_code: str | None, lineas: list[str]):
@@ -2170,7 +2180,7 @@ def asignar_codigos_faltantes(db: Session, lote: int = 500) -> int:
                     _asignar_codigo_con_reintento(db, modelo, fila)
                     asignados_lote += 1
                 except RuntimeError:
-                    log.warning(
+                    log.exception(
                         "codigos_backfill_fila_omitida modelo=%s id=%s",
                         modelo.__name__,
                         fila.id,
@@ -2212,7 +2222,14 @@ def asegurar_codigos_paquetes(db: Session, pkgs: list[Package]) -> bool:
     asignados = False
     for p in pkgs:
         if p.status == "en_porteria" and not p.short_code:
-            asignados = asegurar_codigo_paquete(db, p) or asignados
+            try:
+                asignados = asegurar_codigo_paquete(db, p) or asignados
+            except RuntimeError as error:
+                log.warning(
+                    "paquete_codigo_no_asignado uuid=%s error=%s",
+                    p.uuid,
+                    error,
+                )
     return asignados
 
 

@@ -135,6 +135,8 @@ class Conjunto(Base):
     )
     # Formato de los pases de visita y reclamos de paquete del conjunto (#248).
     # La administración lo elige en /cuenta; aplica a todos los roles.
+    # Los valores válidos ('qr'/'barras') se validan en la API y en formato_efectivo;
+    # no hay CHECK de base para mantener paridad entre SQLite y PostgreSQL.
     formato_codigo = Column(
         String(10), default="barras", server_default="barras", nullable=False
     )

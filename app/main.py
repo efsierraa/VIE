@@ -391,6 +391,8 @@ def _transaccion_migracion_formato():
         conn = None
         try:
             conn = engine.connect()
+            if conn.in_transaction():
+                conn.rollback()
             conn.exec_driver_sql("BEGIN IMMEDIATE")
             yield conn
             conn.commit()

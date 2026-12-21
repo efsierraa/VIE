@@ -12,7 +12,7 @@
       1100
     ],
     "alto_pantalla": 900,
-    "densidad_px": 1
+    "device_scale_factor": 1
   },
   "antes": {
     "cuenta_admin": {
@@ -274,10 +274,15 @@
     ],
     "imagen": {
       "clase": "pkg-qr formato-barras",
-      "ancho_natural": 448,
-      "alto_natural": 208,
-      "ancho_render_390": 309,
-      "alto_render_390": 143.5
+      "ancho_natural_px": 448,
+      "alto_natural_px": 208,
+      "render": [
+        {
+          "viewport_px": 390,
+          "ancho_px": 309,
+          "alto_px": 143.5
+        }
+      ]
     },
     "formato_restaurado": "qr"
   }

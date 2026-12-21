@@ -44,16 +44,18 @@ def formato_codigo_valido(valor) -> bool:
 def formato_efectivo(usuario: User | Conjunto) -> str:
     """Formato con el que se generan los códigos del conjunto de `usuario`.
 
-    Acepta un `User` (lee `usuario.conjunto`) o directamente un `Conjunto`. Un
-    usuario sin conjunto (superadministración o huérfano) usa `FORMATO_DEFECTO`;
-    la elección es del conjunto y aplica a todos sus roles.
+    Acepta un `User` ligado a la sesión (lee `usuario.conjunto`) o directamente
+    un `Conjunto`. Un User desconectado propaga `DetachedInstanceError` al leer
+    la relación, en lugar de asumir un formato. Un usuario sin conjunto
+    (superadministración o huérfano) usa `FORMATO_DEFECTO`; la elección es del
+    conjunto y aplica a todos sus roles.
     """
     if isinstance(usuario, Conjunto):
         conjunto = usuario
     elif hasattr(usuario, "conjunto"):
         conjunto = usuario.conjunto
         if conjunto is None and getattr(usuario, "role", None) != ROLE_SUPERADMIN:
-            log.warning(
+            log.debug(
                 "formato_efectivo_usuario_sin_conjunto tipo=%s",
                 type(usuario).__name__,
             )
