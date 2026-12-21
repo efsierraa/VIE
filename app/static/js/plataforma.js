@@ -202,6 +202,42 @@ if (entradaBusqueda) {
   });
 }
 
+// Solo se envía la clave si la persona la escribió: un autocompletado del
+// navegador no debe reemplazar la clave guardada al cambiar otro campo.
+function campoAutocompletado(campo) {
+  try {
+    return campo.matches(":-webkit-autofill") || campo.matches(":autofill");
+  } catch (error) {
+    return false;
+  }
+}
+
+function marcarApiKeyModificada(evento) {
+  const campo = evento.target instanceof HTMLInputElement ? evento.target : null;
+  if (!campo || campo.name !== "api_key") return;
+  if (evento.type === "beforeinput") {
+    if (
+      evento.inputType &&
+      !evento.inputType.startsWith("history") &&
+      evento.inputType !== "insertReplacementText"
+    ) {
+      campo.dataset.modificado = "1";
+    }
+    return;
+  }
+  if (!campo.value.trim()) {
+    campo.dataset.modificado = "0";
+    return;
+  }
+  if (!campoAutocompletado(campo)) campo.dataset.modificado = "1";
+}
+
+const formAsistenteApi = document.querySelector('#asistente-config form[data-accion="asistente"]');
+if (formAsistenteApi) {
+  formAsistenteApi.addEventListener("beforeinput", marcarApiKeyModificada);
+  formAsistenteApi.addEventListener("input", marcarApiKeyModificada);
+}
+
 document.addEventListener("submit", async evento => {
   const form = evento.target instanceof Element ? evento.target : null;
   if (!form || !form.matches("form[data-accion]")) return;
@@ -323,10 +359,23 @@ document.addEventListener("submit", async evento => {
       }
       // 0 es el centinela de «sin límite» que entiende PATCH /api/plataforma/asistente;
       // el servidor revalida el rango y el máximo.
-      await guardar("/api/plataforma/asistente", "PATCH", {
+      const cuerpo = {
         habilitado: Boolean(interruptor.checked),
         limite_diario: limiteCrudo === "" ? 0 : Number(limiteCrudo),
-      }, "#asistente-config");
+      };
+      const campoApi = form.querySelector("input[name=api_key]");
+      const valorApi = campoApi ? campoApi.value.trim() : "";
+      if (campoApi && valorApi && campoApi.dataset.modificado !== "1") {
+        alert(window.t("js.plataforma.confirmar_api_key"));
+        return;
+      }
+      const apiKey = campoApi && campoApi.dataset.modificado === "1" ? valorApi : "";
+      if (apiKey) cuerpo.api_key = apiKey;
+      const respuesta = await guardar("/api/plataforma/asistente", "PATCH", cuerpo, "#asistente-config");
+      if (respuesta && campoApi) {
+        campoApi.value = "";
+        campoApi.dataset.modificado = "0";
+      }
       return;
     }
 
@@ -400,6 +449,31 @@ document.addEventListener("click", async evento => {
       if (!activar && !confirm(window.t("js.plataforma.confirmar_desactivar_admin"))) return;
       await guardar(`/api/plataforma/admins/${adminId}/estado`, "PATCH", {activo: activar},
         "tr" + selectorAtributo("data-admin-id", adminId));
+      return;
+    }
+
+    if (boton.dataset.accion === "asistente-eliminar-key") {
+      const tarjeta = boton.closest("#asistente-config");
+      const formAsistente = tarjeta ? tarjeta.querySelector('form[data-accion="asistente"]') : null;
+      const interruptor = formAsistente ? formAsistente.querySelector("input[name=habilitado]") : null;
+      const campoLimite = formAsistente ? formAsistente.querySelector("input[name=limite_diario]") : null;
+      const campoApi = formAsistente ? formAsistente.querySelector("input[name=api_key]") : null;
+      if (
+        !formAsistente || !interruptor || !campoLimite ||
+        interruptor.disabled || campoLimite.disabled
+      ) {
+        alert(window.t("plataforma.asistente_estado_no_disponible"));
+        return;
+      }
+      const cambiosPendientes =
+        interruptor.checked !== interruptor.defaultChecked ||
+        campoLimite.value !== campoLimite.defaultValue ||
+        Boolean(campoApi && campoApi.dataset.modificado === "1");
+      const claveConfirmacion = cambiosPendientes
+        ? "js.plataforma.confirmar_eliminar_api_key_cambios"
+        : "js.plataforma.confirmar_eliminar_api_key";
+      if (!confirm(window.t(claveConfirmacion))) return;
+      await guardar("/api/plataforma/asistente", "PATCH", {api_key: null}, "#asistente-config");
       return;
     }
 

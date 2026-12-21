@@ -407,10 +407,12 @@ datos privados de residentes, visitas, paquetes ni cuentas, y no ejecuta accione
 
 Incluye **Dictar pregunta** (Web Speech API cuando el navegador lo permite; el texto queda editable, no se envía ni guarda audio), hasta **3 fotos JPEG/PNG/WebP de 2 MB cada una** (6 MB en total) con vista previa y quitar, y el enlace **Continuar en Soporte** que abre `/soporte` con un borrador en `sessionStorage` de la pregunta, última respuesta o aviso, referencias, fotos si caben e idioma. Nada se publica automáticamente: el formulario exige consentimiento y el borrador se limpia al enviar. Las fotos solo se envían al modelo con `VIE_AGENTE_VISION=1`; si el modelo no tiene visión, se avisa y se conservan para el handoff.
 
-Usa OpenCode Go (`deepseek-v4.1-flash` por defecto) mediante `VIE_AGENTE_API_KEY`; sin
-la clave responde no disponible y el panel de plataforma lo indica. La superadministración
-lo enciende o apaga y fija un límite diario **global** de solicitudes (fecha UTC; `0` o
-vacío = sin límite) desde `/plataforma → Asistente de soporte`. El contador es persistente
+Usa OpenCode Go (`deepseek-v4.1-flash` por defecto). La superadministración configura la
+clave API desde `/plataforma → Asistente de soporte`; se guarda cifrada con
+`VIE_CREDENTIALS_KEY` y nunca se muestra. Si no hay clave guardada, la app usa
+`VIE_AGENTE_API_KEY` como respaldo; sin ninguna de las dos responde no disponible y el
+panel lo indica. La misma tarjeta enciende o apaga el asistente y fija un límite diario
+**global** de solicitudes (fecha UTC; `0` o vacío = sin límite). El contador es persistente
 y, al agotarse, la app responde 429 sin llamar al modelo. La arquitectura, las variables,
 la fuente de la wiki y cómo evaluar respuestas están en
 [docs/asistente-soporte.md](docs/asistente-soporte.md). La página de usuario está en la
@@ -601,7 +603,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_DATABASE_URL` | URL SQLAlchemy; obligatoria en producción (Render o `VIE_ENV=production`) | `sqlite:///./vie.db` solo en local |
 | `VIE_ENV` | `production` marca el entorno como producción aunque no exista `RENDER` | vacío |
 | `VIE_SECRET` | Secreto para firmar QR y sesiones | `dev-secret-change-me` (¡cámbialo!) |
-| `VIE_CREDENTIALS_KEY` | Clave para cifrar las credenciales SMTP/Twilio guardadas desde el panel | vacío |
+| `VIE_CREDENTIALS_KEY` | Clave para cifrar las credenciales SMTP/Twilio y la clave API del asistente guardadas desde el panel | vacío |
 | `VIE_COOKIE_SECURE` | `1` para cookies solo por HTTPS (producción) | `0` |
 | `VIE_RETENTION_MONTHS` | Meses antes de purgar visitas y paquetes terminales | `12` |
 | `VIE_ENFORCE_ADMIN_2FA` | `1` exige TOTP a admin y superadmin; `0` solo tests | `1` |
@@ -620,7 +622,7 @@ Abre `http://127.0.0.1:8000`.
 | `VIE_GITHUB_TOKEN` | Token para publicar los reportes de soporte; sin él quedan pendientes | vacío |
 | `VIE_GITHUB_REPO` | Repositorio donde se crean los issues de soporte | `efsierraa/VIE` |
 | `VIE_FEEDBACK_DIR` | Carpeta local de adjuntos, fuera de `app/static` | `data/feedback` |
-| `VIE_AGENTE_API_KEY` | Clave del modelo del asistente de soporte; sin ella responde no disponible | vacío |
+| `VIE_AGENTE_API_KEY` | Clave del modelo del asistente como respaldo si no hay una guardada en el panel; sin ninguna de las dos responde no disponible | vacío |
 | `VIE_AGENTE_MODELO` | Modelo del asistente | `deepseek-v4.1-flash` |
 | `VIE_AGENTE_URL` | Base compatible OpenAI del proveedor | `https://opencode.ai/inference/go/openai/v1` |
 | `VIE_AGENTE_VISION` | `1` solo si el modelo configurado admite imágenes; las fotos se envían al modelo con visión y, si no, quedan para el borrador de Soporte | `0` |

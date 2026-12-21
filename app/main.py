@@ -384,6 +384,45 @@ def _agregar_configuracion_ubicacion() -> None:
             )
 
 
+def _agregar_api_key_asistente() -> None:
+    """Agrega la clave cifrada del asistente a una base anterior a #253.
+
+    `create_all` no toca una tabla existente. La columna nace nullable y sin
+    valor: las filas previas siguen usando `VIE_AGENTE_API_KEY` como respaldo.
+    La migración es idempotente en SQLite y PostgreSQL.
+    """
+    if "asistente_config" not in set(inspect(engine).get_table_names()):
+        return
+    if "api_key_cifrada" in {
+        columna["name"] for columna in inspect(engine).get_columns("asistente_config")
+    }:
+        return
+    sentencia = (
+        "ALTER TABLE asistente_config ADD COLUMN IF NOT EXISTS api_key_cifrada TEXT"
+        if engine.dialect.name == "postgresql"
+        else "ALTER TABLE asistente_config ADD COLUMN api_key_cifrada TEXT"
+    )
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(sentencia)
+    except SQLAlchemyError as error:
+        presentes = {
+            columna["name"] for columna in inspect(engine).get_columns("asistente_config")
+        }
+        if not _error_columna_existente(error, "api_key_cifrada") or (
+            "api_key_cifrada" not in presentes
+        ):
+            _vie_log.exception(
+                "asistente_api_key_migracion_fallo original=%s", error
+            )
+            raise RuntimeError(
+                "No se pudo agregar la columna api_key_cifrada a asistente_config"
+            ) from error
+        _vie_log.warning(
+            "asistente_api_key_columna_ya_existente error=%s", error
+        )
+
+
 def _sembrar_conjunto_legado() -> int | None:
     """Conjunto por defecto para los datos viejos: el de menor id, sembrado si no hay.
 
@@ -616,6 +655,7 @@ def _ensure_schema():
     Base.metadata.create_all(engine)
     # Tablas nuevas del asistente de soporte (#212): `create_all` las crea en
     # SQLite y PostgreSQL si faltan; no alteran tablas existentes ni datos.
+    _agregar_api_key_asistente()  # #253: clave del proveedor cifrada
     _agregar_columnas_conjunto_id()  # antes de cualquier SELECT del ORM
     _agregar_whatsapp_habilitado()  # base anterior a #47: nace apagado
     _agregar_email_habilitado()  # base anterior: correo nace encendido

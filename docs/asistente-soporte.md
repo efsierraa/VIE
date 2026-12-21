@@ -1,6 +1,8 @@
 # Asistente de soporte
 
-El asistente de soporte responde dudas de uso de VIE dentro de la app con base en la wiki de GitHub del proyecto. El issue de referencia es #212 y se integra sobre `main` con la wiki publicada por #211 y la interfaz bilingüe de #225.
+**Idioma / Language:** Español | [English](asistente-soporte-en.md)
+
+El asistente de soporte responde dudas de uso de VIE dentro de la app con base en la wiki de GitHub del proyecto. El issue de referencia es #212 y se integra sobre `main` con la wiki publicada por #211 y la interfaz bilingüe de #225. La clave del proveedor se configura desde `/plataforma` desde #253.
 
 ## Arquitectura
 
@@ -23,9 +25,9 @@ La lógica vive en `app/asistente_soporte.py`. Los endpoints están en `app/rout
 
 | Endpoint | Permiso | Uso |
 |---|---|---|
-| `GET /api/asistente/estado` | Cualquier cuenta con sesión (`admin`, `guarda`, `residente`, `piscina`, `superadmin`) | `habilitado`, `modelo_configurado`, `limite_diario`, `usado`, `restante`, `cupo_agotado`, `disponible`, `motivo`, `fecha_utc`, `max_pregunta`, `max_limite_diario`, `max_fotos`, `max_bytes_foto`, `max_bytes_fotos`, `vision_disponible`, `wiki_url_base`. Nunca devuelve la API key ni el prompt. No toca la wiki ni la red. |
+| `GET /api/asistente/estado` | Cualquier cuenta con sesión (`admin`, `guarda`, `residente`, `piscina`, `superadmin`) | `habilitado`, `modelo_configurado`, `api_key_guardada`, `api_key_almacenada`, `api_key_guardada_ilegible`, `api_key_entorno`, `cifrado_configurado`, `limite_diario`, `usado`, `restante`, `cupo_agotado`, `disponible`, `motivo`, `fecha_utc`, `max_pregunta`, `max_limite_diario`, `max_fotos`, `max_bytes_foto`, `max_bytes_fotos`, `vision_disponible`, `wiki_url_base`. Nunca devuelve la API key ni el prompt. No toca la wiki ni la red. |
 | `POST /api/asistente/pregunta` | Cualquier cuenta con sesión | Body `{"pregunta": "...", "fotos": [{"data_url": "data:image/...;base64,...", "nombre": "..."}]}`; `fotos` es opcional (máximo 3). Responde `texto`, `referencias`, `sin_cobertura`, `fotos` (metadatos `nombre`, `mime`, `enviada_al_modelo` sin `data_url`) y, si no hay visión, `aviso_fotos`; aplica cupo y validación de referencias. |
-| `PATCH /api/plataforma/asistente` | Solo `ROLE_SUPERADMIN` | Body con `habilitado: bool` y/o `limite_diario: int|str|None`. Valida el límite y guarda la configuración. |
+| `PATCH /api/plataforma/asistente` | Solo `ROLE_SUPERADMIN` | Body con `habilitado: bool`, `limite_diario: int|str|None` y/o `api_key: str|null`. `api_key` guarda o reemplaza la clave cifrada; `""` o espacios conservan la guardada; `null` la elimina. Valida los campos y guarda la configuración. |
 
 Errores estructurados de `POST /api/asistente/pregunta` (siempre con `ok: false`, `detail`, `mensaje`, `motivo`, `soporte: "/soporte"` y el `estado` actualizado):
 
@@ -37,7 +39,7 @@ Errores estructurados de `POST /api/asistente/pregunta` (siempre con `ok: false`
 | 429 | `cupo_agotado` | El contador UTC del día alcanzó el límite global. No se llama al modelo. |
 | 502 | `modelo_error` | El proveedor respondió con error o JSON inválido; el cupo reservado se devuelve. |
 | 503 | `desactivado` | El superadministrador apagó el asistente. |
-| 503 | `sin_api_key` | Falta `VIE_AGENTE_API_KEY`. |
+| 503 | `sin_api_key` | No hay clave API guardada en el panel ni `VIE_AGENTE_API_KEY` en el entorno. |
 | 503 | `fuente_no_disponible` | No se pudo leer la wiki y no hay copia en caché. |
 
 `PATCH /api/plataforma/asistente` responde con la misma forma de error (`ok: false`, `motivo`, `detail`, `mensaje`, `soporte` y `estado`) para entradas inválidas (400) o conflictos al guardar (409).
@@ -64,9 +66,12 @@ La fuente en producción es el repositorio Git de la wiki, no `docs/wiki/`:
 
 Proveedor por defecto: OpenCode Go con endpoint compatible con OpenAI Chat Completions (`/chat/completions`), modelo `deepseek-v4.1-flash`. La llamada usa `httpx`, `Authorization: Bearer <clave>`, el header `x-opencode-session` (que OpenCode Go exige por conversación) y timeout de 60 segundos.
 
+**Prioridad de la clave:** la clave guardada cifrada en `/plataforma → Asistente de soporte` tiene prioridad. Si no hay clave guardada utilizable, la app usa `VIE_AGENTE_API_KEY` como respaldo. Si falta `VIE_CREDENTIALS_KEY`, la clave guardada no se puede descifrar y tampoco se puede guardar una nueva; el panel lo avisa y el respaldo de entorno sigue funcionando. Sin ninguna de las dos claves, el asistente responde `sin_api_key`.
+
 | Variable | Obligatoria | Por defecto | Uso |
 |---|---|---|---|
-| `VIE_AGENTE_API_KEY` | Sí | vacío | Clave del proveedor. Sin ella el asistente responde `sin_api_key` y el panel lo indica. |
+| `VIE_AGENTE_API_KEY` | No (respaldo) | vacío | Clave del proveedor cuando no hay clave guardada en el panel. Sin ninguna clave el asistente responde `sin_api_key` y el panel lo indica. |
+| `VIE_CREDENTIALS_KEY` | Sí para guardar la clave en el panel | vacío | Clave estable para cifrar la clave API del asistente con Fernet, la misma que usan SMTP y Twilio. Si falta, el panel no guarda la clave y muestra un aviso. |
 | `VIE_AGENTE_MODELO` | No | `deepseek-v4.1-flash` | Nombre del modelo. |
 | `VIE_AGENTE_URL` | No | `https://opencode.ai/inference/go/openai/v1` | Base compatible OpenAI; se añade `/chat/completions` si falta. |
 | `VIE_AGENTE_VISION` | No | `0` | `1` solo si el modelo configurado acepta imágenes. Con `0`, las fotos se validan y se devuelven como metadatos para el borrador de Soporte, pero no se envían al modelo y se muestra `aviso_fotos`. |
@@ -77,6 +82,14 @@ Proveedor por defecto: OpenCode Go con endpoint compatible con OpenAI Chat Compl
 | `VIE_WIKI_BRANCH` | No | `master` | Rama de la wiki que se clona/actualiza. |
 
 La clave nunca se devuelve en respuestas, no se registra en logs y no se incluye en mensajes de error. En pruebas, `llamar_modelo` se parchea y la wiki se inyecta con `VIE_WIKI_DIR`; ninguna prueba abre red.
+
+### Clave API guardada en el panel
+
+- La clave se guarda en `asistente_config.api_key_cifrada` como JSON cifrado con Fernet (`{"api_key": "..."}`) mediante `integraciones.cifrar()` y `VIE_CREDENTIALS_KEY`, igual que SMTP y Twilio. La columna es nullable y la agrega `_agregar_api_key_asistente()` en `_ensure_schema()` de forma idempotente en SQLite y PostgreSQL, sin tocar filas existentes.
+- `PATCH /api/plataforma/asistente` acepta `api_key` como cadena no vacía para guardar o reemplazar, cadena vacía o de espacios para conservar la actual, y `null` para eliminarla. El límite es de 500 caracteres; se rechazan valores que no sean texto, con espacios internos o caracteres de control. El endpoint es solo de `ROLE_SUPERADMIN`.
+- `api_key_guardada` es `true` cuando hay una clave guardada descifrable; `api_key_almacenada` indica que existe texto cifrado guardado aunque no se pueda descifrar; `api_key_guardada_ilegible` es `true` cuando hay texto cifrado guardado y `VIE_CREDENTIALS_KEY` está definida pero el descifrado falla; `api_key_entorno` indica si la clave efectiva viene de `VIE_AGENTE_API_KEY`; `modelo_configurado` es `true` si hay clave guardada o de entorno; `cifrado_configurado` indica si `VIE_CREDENTIALS_KEY` está definida. Son booleanos públicos; el valor de la clave nunca sale en HTML, JSON ni logs.
+- Cada cambio queda en el log estructurado `asistente_config_actualizada` con autor y campos cambiados (`api_key` sin su valor); cuando se guardan solo habilitado o límite, el resumen incluye los valores anterior/nuevo. No se usa `edit_logs` porque el superadministrador no pertenece a un conjunto y `edit_logs.conjunto_id` es obligatorio.
+- Eliminar la clave guardada no requiere `VIE_CREDENTIALS_KEY`; al hacerlo, si `VIE_AGENTE_API_KEY` está definida, el asistente vuelve a usar ese respaldo.
 
 ## Prompt, privacidad y validación
 
@@ -91,7 +104,7 @@ La clave nunca se devuelve en respuestas, no se registra en logs y no se incluye
 
 ## Límite diario global
 
-- La configuración vive en la tabla `asistente_config` (registro único `id=1`): `habilitado` (por defecto `true`) y `limite_diario` (por defecto `0`).
+- La configuración vive en la tabla `asistente_config` (registro único `id=1`): `habilitado` (por defecto `true`), `limite_diario` (por defecto `0`) y la clave cifrada en `api_key_cifrada` (nullable).
 - El contador vive en `asistente_uso_diario`, una fila por fecha **UTC** (`YYYY-MM-DD`, `fecha_utc`) con `solicitudes`. Ambas tablas las crea `_ensure_schema()` con `Base.metadata.create_all` tanto en SQLite como en PostgreSQL. La tabla conserva una fila por día UTC y no tiene purga automática; el crecimiento es de una fila diaria.
 - `limite_diario` es global para toda la plataforma, no por usuario ni por conjunto. `0`, vacío o la ausencia del campo significa ilimitado; el máximo permitido es `1.000.000`. Un `null` explícito responde 400 para no desactivar el tope por accidente; negativos, decimales (incluidos `10.0`), booleanos, valores mayores al máximo y texto no numérico también responden 400.
 - `evaluar_respuesta()` construye el regex de enlaces de wiki a partir de `WIKI_URL_BASE`, no de un repositorio fijado aparte.
@@ -115,9 +128,9 @@ La clave nunca se devuelve en respuestas, no se registra en logs y no se incluye
 
 ## Panel de configuración
 
-En `/plataforma` se añadió `<details class="card" id="asistente-config">` junto a `#integraciones` (se omite si el contexto no trae `asistente`), con chips de resumen (**Activo/Desactivado**, **Sin límite/N por día**, **Sin API key** si falta la clave), interruptor `label.switch`, campo numérico **Límite diario de solicitudes** (`min="0"`, `max` y ayuda con el máximo desde `max_limite_diario`, `step="1" inputmode="numeric"`, no obligatorio) y ayuda visible `0 o vacío = sin límite (máximo 1.000.000)`. Usa el patrón de `plataforma.js` (`data-accion="asistente"`, `guardar`, recarga con `recordarDestino("#asistente-config")`); el cliente valida entero no negativo y el máximo leyendo `input.max`, y el servidor revalida el rango como fuente de verdad.
+En `/plataforma` se añadió `<details class="card" id="asistente-config">` junto a `#integraciones` (se omite si el contexto no trae `asistente`), con chips de resumen (**Activo/Desactivado**, **Sin límite/N por día**, y **Configurado**, **Configurado (entorno)** o **Sin API key** según la disponibilidad real), interruptor `label.switch`, campo numérico **Límite diario de solicitudes** (`min="0"`, `max` y ayuda con el máximo desde `max_limite_diario`, `step="1" inputmode="numeric"`, no obligatorio), campo de contraseña **Clave API de OpenCode Go** (`type="password"`, `autocomplete="new-password"`, `maxlength="500"`, ayuda visible y placeholder **Dejar vacío para conservar** si hay clave guardada) y botón **Eliminar clave guardada** con confirmación cuando existe una clave guardada. Si `VIE_CREDENTIALS_KEY` no está definida, la tarjeta muestra un aviso y deshabilita el campo de clave; si se usa el respaldo de entorno, una ayuda indica que `VIE_AGENTE_API_KEY` está en uso; si hay una clave guardada ilegible, un aviso pide reingresarla o eliminarla. Usa el patrón de `plataforma.js` (`data-accion="asistente"`, `guardar`, recarga con `recordarDestino("#asistente-config")`); el cliente envía `api_key` si la persona modificó el campo o si contiene texto, limpia el campo solo tras un guardado exitoso y el botón de eliminar envía `api_key: null` tras confirmar (avisando si hay cambios pendientes de la tarjeta). El cliente valida entero no negativo y el máximo leyendo `input.max`, y el servidor revalida todos los campos como fuente de verdad.
 
-Guardar **Asistente activo** sin `VIE_AGENTE_API_KEY` se permite a propósito: `habilitado` expresa la decisión del operador y `disponible`/`motivo: "sin_api_key"` reflejan la disponibilidad real. El panel mantiene visibles el chip **Sin API key** y el aviso; el diálogo muestra no disponible y remite a `/soporte` hasta que se configure la clave.
+Guardar **Asistente activo** sin clave se permite a propósito: `habilitado` expresa la decisión del operador y `disponible`/`motivo: "sin_api_key"` reflejan la disponibilidad real. El panel mantiene visibles el chip **Sin API key** y el aviso; el diálogo muestra no disponible y remite a `/soporte` hasta que se guarde una clave o se defina `VIE_AGENTE_API_KEY`.
 
 ## Evaluación
 
@@ -134,5 +147,6 @@ Para añadir una pregunta: agrega una entrada en `docs/qa/asistente-soporte/preg
 ## Desactivar y activar
 
 - **Apagar:** en `/plataforma → Asistente de soporte`, desmarca **Asistente activo** y guarda. El diálogo lo avisa al abrirse y no muestra compositor ni llama al modelo.
-- **Encender:** marca **Asistente activo** y guarda. Si falta `VIE_AGENTE_API_KEY`, el panel mantiene el aviso de **Sin API key** y el asistente responde no disponible.
+- **Encender:** marca **Asistente activo** y guarda. Si no hay clave guardada ni `VIE_AGENTE_API_KEY`, el panel mantiene el aviso de **Sin API key** y el asistente responde no disponible.
+- **Clave API:** escribe la clave de OpenCode Go y guarda; queda cifrada y reemplaza a la anterior. Deja el campo vacío para conservar la clave guardada. Pulsa **Eliminar clave guardada** para borrarla; si existe `VIE_AGENTE_API_KEY`, se usa como respaldo.
 - **Límite:** escribe un entero entre 0 y 1.000.000; `0` o vacío equivale a ilimitado.

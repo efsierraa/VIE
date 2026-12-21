@@ -50,7 +50,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app import i18n
+from app import i18n, integraciones
 from app.database import SessionLocal
 from app.models import AsistenteConfig, AsistenteUsoDiario
 from app.utils import utcnow
@@ -70,6 +70,7 @@ MAX_CHARS_EXTRACTO = 1800
 MAX_CHARS_RESPUESTA = 4000
 MAX_SLUGS = 8
 MAX_LIMITE_DIARIO = 1_000_000
+MAX_API_KEY = 500
 MAX_FOTOS = 3
 MAX_BYTES_FOTO = 2 * 1024 * 1024
 MAX_BYTES_FOTOS = 6 * 1024 * 1024
@@ -283,7 +284,7 @@ class AsistenteDesactivado(RuntimeError):
 
 
 class ModeloNoConfigurado(RuntimeError):
-    """Falta VIE_AGENTE_API_KEY."""
+    """Falta la clave API del agente (guardada en el panel o en el entorno)."""
 
 
 class CupoAgotado(RuntimeError):
@@ -964,20 +965,79 @@ def construir_mensajes(
 # --- Modelo OpenCode Go / compatible OpenAI ---
 
 
-def configuracion_modelo() -> dict:
-    api_key = (os.environ.get("VIE_AGENTE_API_KEY") or "").strip()
-    modelo = (os.environ.get("VIE_AGENTE_MODELO") or "").strip() or AGENTE_MODELO_DEFECTO
-    url = (os.environ.get("VIE_AGENTE_URL") or "").strip().rstrip("/") or AGENTE_URL_DEFECTO
+def _clave_entorno() -> str:
+    return (os.environ.get("VIE_AGENTE_API_KEY") or "").strip()
+
+
+def _clave_guardada(reg: AsistenteConfig | None) -> str:
+    """Descifra la clave guardada; nunca devuelve ni registra su valor en logs."""
+    if reg is None or not reg.api_key_cifrada:
+        return ""
+    if not integraciones.cifrado_configurado():
+        return ""
+    try:
+        datos = integraciones.descifrar(reg.api_key_cifrada)
+    except Exception as exc:
+        log.warning(
+            "asistente_api_key_descifrado_inesperado tipo=%s", type(exc).__name__
+        )
+        return ""
+    if not isinstance(datos, dict):
+        log.warning("asistente_api_key_formato_invalido")
+        return ""
+    valor = datos.get("api_key")
+    if not isinstance(valor, str):
+        log.warning("asistente_api_key_formato_invalido")
+        return ""
+    return valor.strip()
+
+
+def _configuracion_con_reg(reg: AsistenteConfig | None) -> dict:
+    clave_guardada = _clave_guardada(reg)
+    api_key = clave_guardada or _clave_entorno()
     return {
         "api_key": api_key,
-        "modelo": modelo,
-        "url": url,
         "configurado": bool(api_key),
+        "origen": "guardada" if clave_guardada else ("entorno" if api_key else ""),
+        "almacenada": bool(reg is not None and reg.api_key_cifrada),
+        "guardada_ilegible": bool(
+            reg is not None
+            and reg.api_key_cifrada
+            and integraciones.cifrado_configurado()
+            and not clave_guardada
+        ),
     }
 
 
-def modelo_configurado() -> bool:
-    return bool((os.environ.get("VIE_AGENTE_API_KEY") or "").strip())
+def configuracion_modelo(
+    db: Session | None = None, *, config: AsistenteConfig | None = None
+) -> dict:
+    """Prioridad: clave guardada cifrada en el panel > VIE_AGENTE_API_KEY."""
+    reg = config
+    if reg is None:
+        try:
+            if db is not None:
+                reg = obtener_config(db, crear=False)
+            else:
+                with SessionLocal() as propia:
+                    reg = obtener_config(propia, crear=False)
+        except SQLAlchemyError:
+            log.warning("asistente_config_lectura_fallida")
+            reg = None
+    datos = _configuracion_con_reg(reg)
+    modelo = (os.environ.get("VIE_AGENTE_MODELO") or "").strip() or AGENTE_MODELO_DEFECTO
+    url = (os.environ.get("VIE_AGENTE_URL") or "").strip().rstrip("/") or AGENTE_URL_DEFECTO
+    return {
+        **datos,
+        "modelo": modelo,
+        "url": url,
+    }
+
+
+def modelo_configurado(
+    db: Session | None = None, *, config: AsistenteConfig | None = None
+) -> bool:
+    return bool(configuracion_modelo(db, config=config)["api_key"])
 
 
 def modelo_soporta_vision() -> bool:
@@ -1204,12 +1264,32 @@ def normalizar_limite(valor, *, idioma: str | None = None) -> int:
     raise AsistenteInvalido(mensaje)
 
 
+def normalizar_api_key(valor, *, idioma: str | None = None) -> str:
+    """Valida la clave del proveedor; vacío significa conservar la actual."""
+    idioma_actual = _idioma(idioma)
+    if not isinstance(valor, str):
+        raise AsistenteInvalido(
+            i18n.traducir(idioma_actual, "asistente.config_api_key_invalida")
+        )
+    clave = valor.strip()
+    if not clave:
+        return ""
+    if len(clave) > MAX_API_KEY or not clave.isascii() or any(
+        caracter.isspace() or not caracter.isprintable() for caracter in clave
+    ):
+        raise AsistenteInvalido(
+            i18n.traducir(idioma_actual, "asistente.config_api_key_invalida")
+        )
+    return clave
+
+
 def guardar_config(
     db: Session,
     *,
     habilitado=SIN_CAMBIOS,
     limite_diario=SIN_CAMBIOS,
     por: str,
+    commit: bool = True,
 ) -> AsistenteConfig:
     """Actualiza la configuración global y registra el cambio en el log.
 
@@ -1225,7 +1305,7 @@ def guardar_config(
     nuevo_limite = SIN_CAMBIOS
     if limite_diario is not SIN_CAMBIOS:
         nuevo_limite = normalizar_limite(limite_diario, idioma=idioma_actual)
-    reg = obtener_config(db, crear=True)
+    reg = obtener_config(db, crear=True, commit=commit)
     if reg is None:
         raise AsistenteInvalido(
             i18n.traducir(idioma_actual, "asistente.config_no_disponible")
@@ -1245,17 +1325,79 @@ def guardar_config(
         reg.actualizado_por = (por or "").strip()[:50] or None
         reg.actualizado_at = utcnow()
         try:
-            db.commit()
-            db.refresh(reg)
+            if commit:
+                db.commit()
+                db.refresh(reg)
+            else:
+                db.flush()
         except IntegrityError:
             db.rollback()
             raise
-        log.info(
-            "asistente_config_actualizada por=%s cambios=%s",
-            reg.actualizado_por or "?",
-            "; ".join(cambios),
-        )
+        if commit:
+            log.info(
+                "asistente_config_actualizada por=%s cambios=%s",
+                reg.actualizado_por or "?",
+                "; ".join(cambios),
+            )
     return reg
+
+
+def guardar_api_key(
+    db: Session,
+    api_key,
+    *,
+    por: str,
+    idioma: str | None = None,
+    commit: bool = True,
+) -> bool:
+    """Guarda, reemplaza o elimina la clave API cifrada.
+
+    Devuelve False si la cadena llega vacía (conservar). No registra la clave
+    en logs; el endpoint registra el nombre del campo modificado.
+    """
+    idioma_actual = _idioma(idioma)
+    if api_key is None:
+        clave = None
+    else:
+        clave = normalizar_api_key(api_key, idioma=idioma_actual)
+        if not clave:
+            return False
+        if not integraciones.cifrado_configurado():
+            raise AsistenteInvalido(
+                i18n.traducir(idioma_actual, "asistente.config_falta_clave_cifrado")
+            )
+    reg = obtener_config(db, crear=True, commit=commit)
+    if reg is None:
+        raise AsistenteInvalido(
+            i18n.traducir(idioma_actual, "asistente.config_no_disponible")
+        )
+    if clave is None:
+        reg.api_key_cifrada = None
+    else:
+        try:
+            reg.api_key_cifrada = integraciones.cifrar({"api_key": clave})
+        except integraciones.IntegracionInvalida as exc:
+            raise AsistenteInvalido(
+                i18n.traducir(idioma_actual, "asistente.config_falta_clave_cifrado")
+            ) from exc
+    autor = (por or "").strip()[:50] or None
+    reg.actualizado_por = autor
+    reg.actualizado_at = utcnow()
+    try:
+        if commit:
+            db.commit()
+            db.refresh(reg)
+        else:
+            db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise
+    if commit:
+        if clave is None:
+            log.info("asistente_api_key_eliminada por=%s", autor or "?")
+        else:
+            log.info("asistente_api_key_guardada por=%s", autor or "?")
+    return True
 
 
 def _fila_uso(db: Session, fecha: str) -> AsistenteUsoDiario | None:
@@ -1282,7 +1424,12 @@ def estado_publico_seguro(db: Session) -> dict:
     return {
         "fecha_utc": fecha_utc(),
         "habilitado": None,
-        "modelo_configurado": modelo_configurado(),
+        "modelo_configurado": None,
+        "api_key_guardada": None,
+        "api_key_almacenada": None,
+        "api_key_guardada_ilegible": None,
+        "api_key_entorno": None,
+        "cifrado_configurado": None,
         "limite_diario": None,
         "usado": None,
         "restante": None,
@@ -1307,7 +1454,8 @@ def estado_publico(db: Session, config: AsistenteConfig | None = None) -> dict:
     fecha = fecha_utc()
     fila = _fila_uso(db, fecha)
     usado = int(fila.solicitudes) if fila is not None else 0
-    configurado = modelo_configurado()
+    config_modelo = _configuracion_con_reg(reg)
+    configurado = config_modelo["configurado"]
     cupo_agotado = limite > 0 and usado >= limite
     if not habilitado:
         motivo = "desactivado"
@@ -1321,6 +1469,11 @@ def estado_publico(db: Session, config: AsistenteConfig | None = None) -> dict:
         "fecha_utc": fecha,
         "habilitado": habilitado,
         "modelo_configurado": configurado,
+        "api_key_guardada": config_modelo["origen"] == "guardada",
+        "api_key_almacenada": config_modelo["almacenada"],
+        "api_key_guardada_ilegible": config_modelo["guardada_ilegible"],
+        "api_key_entorno": config_modelo["origen"] == "entorno",
+        "cifrado_configurado": integraciones.cifrado_configurado(),
         "limite_diario": limite,
         "usado": usado,
         "restante": None if limite == 0 else max(limite - usado, 0),
@@ -1391,7 +1544,7 @@ def reservar_solicitud(
         raise AsistenteDesactivado(
             i18n.traducir(idioma_actual, "asistente.desactivado")
         )
-    if not modelo_configurado():
+    if not modelo_configurado(config=reg):
         raise ModeloNoConfigurado(texto_sin_disponibilidad(idioma_actual))
     limite_diario = int(reg.limite_diario or 0) if reg is not None else 0
     fecha_reserva = fecha or fecha_utc()
@@ -1533,6 +1686,7 @@ def responder_pregunta(
             "estado": estado_publico(db),
         }
 
+    config_modelo = configuracion_modelo(config=reg)
     db.close()
     fecha_reserva = fecha_utc()
     with SessionLocal() as cupo_db:
@@ -1554,7 +1708,6 @@ def responder_pregunta(
             fotos=fotos_actuales,
             usar_vision=vision,
         )
-        config_modelo = configuracion_modelo()
         contenido = llamar_modelo(
             mensajes,
             url=config_modelo["url"],

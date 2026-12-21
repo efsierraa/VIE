@@ -57,5 +57,5 @@ States and rules for each module are in [Visits](visitas-en), [Packages](paquete
 ## Support and profile
 
 - In `/admin/soporte` you see your community's reports and can retry those left `pendiente` or `error`.
-- The floating button includes **Assistant**, which answers usage questions from the VIE wiki and points to `/soporte` when the question is not covered. See [Support assistant](asistente-de-soporte-en).
+- The floating button includes **Assistant**, which answers usage questions from the VIE wiki and points to `/soporte` when the question is not covered. The provider key is configured only from `/plataforma`, stored encrypted, and never shown. See [Support assistant](asistente-de-soporte-en).
 - In `/cuenta` (**My profile**) you update your details and contacts, change your password, manage your 2FA, and, only as administration, choose the format of generated codes: **barcode** (default) or **QR**. The format affects the passes and claims you generate, reissue, share, or download; other roles always use barcode. See [Visits](visitas-en) and [Packages](paquetes-en).

@@ -30,7 +30,7 @@ La **superadministración de plataforma** entra por `/login` con el código rese
 - Crea y renombra organizaciones, crea conjuntos y crea el primer administrador de cada conjunto con al menos un contacto (correo o celular móvil con WhatsApp). La cuenta nace pendiente y la app intenta enviar la invitación automáticamente; también muestra el enlace manual una sola vez.
 - Configura **Integraciones de mensajes**: URL pública HTTPS, correo SMTP y WhatsApp/Twilio. Las credenciales se guardan cifradas con `VIE_CREDENTIALS_KEY` y nunca se devuelven completas; puede probar cada conexión.
 - Activa los interruptores maestros de correo y WhatsApp para toda la plataforma.
-- Configura el **Asistente de soporte**: lo enciende o apaga para toda la plataforma y fija su límite diario global de solicitudes (`0` o vacío = sin límite). El panel muestra si falta la clave del proveedor y cuántas solicitudes van en el día UTC. Ver [Asistente de soporte](asistente-de-soporte).
+- Configura el **Asistente de soporte**: lo enciende o apaga para toda la plataforma, guarda o elimina la clave API del proveedor (se guarda cifrada con `VIE_CREDENTIALS_KEY` y nunca se muestra; si falta una clave guardada se usa `VIE_AGENTE_API_KEY`) y fija su límite diario global de solicitudes (`0` o vacío = sin límite). El panel muestra si hay clave configurada y cuántas solicitudes van en el día UTC. Ver [Asistente de soporte](asistente-de-soporte).
 - No ve visitas, paquetes, residentes ni piscina de los conjuntos.
 
 El primer superadministrador se crea por consola con `seed_platform.py`. Si pierde el teléfono y los códigos de respaldo, la recuperación también es por consola (`seed_platform.py --reset-2fa`). Los pasos de despliegue están en el [README](https://github.com/efsierraa/VIE#readme).
