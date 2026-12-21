@@ -3,7 +3,7 @@
     separadores finales; los « · » se concatenan en esta macro. -#}
 {% macro chip_metodo_entrega(metodo, perfil=none) -%}
 {%- set perfil = perfil or (perfil_de_usuario(user if user is defined else None) if perfil_de_usuario is defined else none) -%}
-{%- set documento = perfil.documento_principal if perfil else t('doc.documento_generico') -%}
+{%- set documento = (perfil.documento_principal if perfil and perfil.documento_principal else t('doc.documento_generico')) -%}
 {%- if metodo == "qr" -%}
 <span class="chip metodo-qr" title="{{ t('chip.entrega_qr_title') }}">{{ t('chip.entrega_qr') }}</span>
 {%- elif metodo == "codigo" -%}
@@ -21,7 +21,7 @@
 {#- Los métodos deben corresponder con METODOS_DOCUMENTO/METODOS_CODIGO de app/documentos.py. -#}
 {% macro chip_metodo_documento(metodo, perfil=none) -%}
 {%- set perfil = perfil or (perfil_de_usuario(user if user is defined else None) if perfil_de_usuario is defined else none) -%}
-{%- set documento = perfil.documento_principal if perfil else t('doc.documento_generico') -%}
+{%- set documento = (perfil.documento_principal if perfil and perfil.documento_principal else t('doc.documento_generico')) -%}
 {%- if metodo == "pdf417" -%}
 <span class="chip doc-codigo" title="{{ t('chip.doc_codigo_title', documento=documento) }}">{{ t('chip.doc_codigo') }}</span>
 {%- elif metodo == "qr" -%}

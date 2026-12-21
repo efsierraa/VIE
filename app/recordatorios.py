@@ -379,6 +379,11 @@ def _conjunto_de_residente(residente: User, db: Session | None = None):
         return residente.conjunto
     except (SQLAlchemyError, DetachedInstanceError) as exc:
         if db is not None and getattr(residente, "conjunto_id", None) is not None:
+            log.warning(
+                "recordatorio_conjunto_reintento residente=%s tipo=%s",
+                residente.username,
+                type(exc).__name__,
+            )
             try:
                 return db.get(Conjunto, residente.conjunto_id)
             except SQLAlchemyError:

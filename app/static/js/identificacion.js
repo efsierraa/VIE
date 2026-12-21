@@ -1569,7 +1569,11 @@
     if (!valoresTipo.includes(tipoDefecto)) tipoDefecto = valoresTipo[0] || "";
     const tiposPorValor = Object.create(null);
     tipos.forEach((tipo) => {
-      tiposPorValor[String(tipo.valor || "").toUpperCase()] = tipo;
+      const claveTipo = String(tipo.valor || "").toUpperCase();
+      if (claveTipo === "__PROTO__" || claveTipo === "CONSTRUCTOR" || claveTipo === "PROTOTYPE") {
+        return;
+      }
+      tiposPorValor[claveTipo] = tipo;
     });
     const estado = {
       tipo: tipoDefecto,
