@@ -64,13 +64,13 @@ def celular_para_whatsapp(
 ) -> str | None:
     """Número listo para WhatsApp (sin +) o None si el canal no sirve.
 
-    Las reglas salen del perfil del conjunto destino. En Colombia (`CO`):
-    los 10 dígitos nacionales que empiezan por 3 reciben 57 y se conservan;
-    los 7–9 sin indicativo, los 10 que ya empiezan por 57 (ambiguos) y los
-    fijos colombianos (12 dígitos con 57 y área distinta de 3) se descartan;
-    los demás números de 11–15 dígitos se conservan como internacionales
-    explícitos. No es un error de guardado: el perfil conserva el contacto,
-    pero el recordatorio no lo usa.
+    Las reglas salen del perfil del conjunto destino. Los números nacionales
+    de `longitud_nacional` reciben el prefijo del país; en Colombia (`CO`), los
+    10 dígitos que empiezan por 3 reciben 57 y los fijos o ambiguos se
+    descartan. En México (`MX`) y Estados Unidos (`US`) el nacional de 10
+    dígitos recibe 52 o 1 y se acepta como WhatsApp. Los números
+    internacionales explícitos de 11–15 dígitos se conservan. No es un error
+    de guardado: el perfil conserva el contacto, pero el recordatorio no lo usa.
     """
     perfil = obtener_perfil(pais)
     digitos = normalizar_celular(cel, perfil)
@@ -81,13 +81,13 @@ def celular_para_whatsapp(
     largo_nacional = len(perfil.prefijo) + perfil.longitud_nacional
     movil = perfil.movil_nacional_empieza
     if (
-        len(digitos) == perfil.longitud_nacional
-        and len(perfil.prefijo) == 2
+        perfil.ambiguo_nacional
+        and len(digitos) == perfil.longitud_nacional
         and digitos.startswith(perfil.prefijo)
     ):
         return None
     if len(digitos) == largo_nacional and digitos.startswith(perfil.prefijo):
-        if not movil or not digitos[len(perfil.prefijo):].startswith(movil):
+        if movil and not digitos[len(perfil.prefijo):].startswith(movil):
             return None
     return digitos
 
@@ -97,10 +97,11 @@ def normalizar_celular(
 ) -> str | None:
     """Celular opcional: solo dígitos; un nacional del largo del perfil lleva prefijo.
 
-    Valida el formato de contacto del perfil (en Colombia, 7–15 dígitos), no
-    que el número pueda recibir WhatsApp: un fijo o un número sin indicativo se
-    guardan, pero `celular_para_whatsapp` los descarta para el canal. Un valor
-    del largo nacional que ya empieza por el prefijo se conserva sin volver a
+    Valida el formato de contacto del perfil (7–15 dígitos en los perfiles
+    iniciales), no que el número pueda recibir WhatsApp: un fijo o un número
+    sin indicativo se guardan, pero `celular_para_whatsapp` los descarta para
+    el canal. Un nacional de `longitud_nacional` recibe el prefijo del país. En
+    Colombia, un nacional que ya empieza por 57 se conserva sin volver a
     prefijarlo y se considera ambiguo para WhatsApp. Vacío → None. Inválido →
     ContactoInvalido.
     """
@@ -109,12 +110,12 @@ def normalizar_celular(
     if not digitos:
         return None
     # Un nacional del largo del perfil recibe el indicativo; un número que ya
-    # lo trae tiene el largo internacional y no vuelve a prefijarse. La
-    # ambigüedad de un nacional que empieza por el prefijo solo se aplica a
-    # prefijos de dos dígitos, como el de Colombia.
+    # lo trae tiene el largo internacional y no vuelve a prefijarse. Solo los
+    # perfiles que declaran ambigüedad (Colombia con 57) conservan el nacional
+    # que ya empieza por el prefijo.
     ambiguo = (
-        len(digitos) == perfil.longitud_nacional
-        and len(perfil.prefijo) == 2
+        perfil.ambiguo_nacional
+        and len(digitos) == perfil.longitud_nacional
         and digitos.startswith(perfil.prefijo)
     )
     if len(digitos) == perfil.longitud_nacional and not ambiguo:

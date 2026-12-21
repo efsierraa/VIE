@@ -2137,6 +2137,7 @@ def exportar_visitas(
             conjunto_id=user.conjunto_id,
             zona=zona,
             config=cfg,
+            documento=_perfil_de_usuario(user).documento_principal,
         )
 
     if quiere_piscina:
@@ -2205,7 +2206,7 @@ def _append_fila(ws, valores) -> None:
 
 
 def _hoja_paquetes(
-    wb, pkgs, usuarios, db=None, conjunto_id=None, zona=None, config=None
+    wb, pkgs, usuarios, db=None, conjunto_id=None, zona=None, config=None, documento=None
 ):
     """Hoja Paquetes con las etiquetas del conjunto y la zona de su perfil.
 
@@ -2224,11 +2225,16 @@ def _hoja_paquetes(
             raise ValueError("_hoja_paquetes no encontró el conjunto de la exportación")
         config = configuracion_ubicacion(conjunto)
     cfg = config
+    encabezado_documento = i18n.t("export.cedula")
+    if documento:
+        texto_documento = str(documento).strip()
+        if texto_documento:
+            encabezado_documento = texto_documento[:1].upper() + texto_documento[1:]
     ws = wb.create_sheet(i18n.t("export.hoja_paquetes"))
     ws.append(
         [
             i18n.t("export.fecha_registro"), i18n.t("export.destinatario"),
-            i18n.t("export.cedula"), i18n.t("export.celular"), cfg["etiqueta_torre"],
+            encabezado_documento, i18n.t("export.celular"), cfg["etiqueta_torre"],
             cfg["etiqueta_apartamento"], i18n.t("export.numero_guia"),
             i18n.t("export.descripcion"), i18n.t("export.estado"),
             i18n.t("export.entregado"), i18n.t("export.confirmado"),

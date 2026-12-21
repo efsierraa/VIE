@@ -6,8 +6,9 @@ documento, etiquetas, métodos, zona horaria y textos de ayuda— se resuelve co
 el perfil del conjunto destino. El servidor es la autoridad: el cliente recibe
 la configuración derivada de este catálogo y no mantiene listas propias.
 
-Lista inicial: solo Colombia (`CO`). Un país no se muestra ni se acepta en la
-API hasta que tenga un perfil completo aquí. Para agregar uno nuevo:
+Lista inicial: Colombia (`CO`), México (`MX`) y Estados Unidos (`US`). Un país
+no se muestra ni se acepta en la API hasta que tenga un perfil completo aquí.
+Para agregar uno nuevo:
 
 1. Añade sus tipos de documento a `REGISTRO_DOCUMENTOS` (si no existen) con su
    nombre, etiqueta, regla de número, métodos y textos de la interfaz.
@@ -91,6 +92,9 @@ class PerfilPais:
     texto_cotejo_nombre_apellidos: str
     tipos_documento: tuple[str, ...]
     tipo_documento_defecto: str
+    # Solo aplica a países donde un nacional de longitud_nacional que empieza
+    # por el indicativo se considera ambiguo (Colombia: 10 dígitos con 57).
+    ambiguo_nacional: bool = True
 
     @property
     def etiqueta(self) -> str:
@@ -187,6 +191,98 @@ REGISTRO_DOCUMENTOS: dict[str, TipoDocumento] = {
             "el navegador."
         ),
     ),
+    "INE": TipoDocumento(
+        codigo="INE",
+        nombre="Credencial para votar (INE)",
+        etiqueta="INE",
+        patron=re.compile(r"^[A-Z0-9]{10,20}$"),
+        mayusculas=True,
+        metodos_codigo=(),
+        lectores=(),
+        input_mode="text",
+        solo_manual=True,
+        pista_numero="Ej: LMGDJN80010101M100",
+        escanear="",
+        ayuda_codigo="",
+        ayuda_manual=(
+            "Escribe la clave de elector o el número que aparece en tu credencial INE. "
+            "Toma una foto de soporte de la credencial: el número solo no basta."
+        ),
+        foto_boton="Tomar foto de la INE",
+        foto_ayuda_sin_codigo=(
+            "Toma una foto de tu credencial INE. Se guarda cifrada 12 meses y solo la ven "
+            "guarda y administración."
+        ),
+    ),
+    "CURP": TipoDocumento(
+        codigo="CURP",
+        nombre="CURP",
+        etiqueta="CURP",
+        patron=re.compile(r"^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$"),
+        mayusculas=True,
+        metodos_codigo=(),
+        lectores=(),
+        input_mode="text",
+        solo_manual=True,
+        pista_numero="Ej: GODE561231HDFRRN09",
+        escanear="",
+        ayuda_codigo="",
+        ayuda_manual=(
+            "Escribe la CURP de 18 caracteres tal como aparece en tu documento. Toma una "
+            "foto de soporte: el número solo no basta."
+        ),
+        foto_boton="Tomar foto del documento",
+        foto_ayuda_sin_codigo=(
+            "Toma una foto del documento donde aparece tu CURP. Se guarda cifrada 12 meses "
+            "y solo la ven guarda y administración."
+        ),
+    ),
+    "DL": TipoDocumento(
+        codigo="DL",
+        nombre="Licencia de conducir",
+        etiqueta="Licencia",
+        patron=re.compile(r"^[A-Z0-9]{4,20}$"),
+        mayusculas=True,
+        metodos_codigo=(),
+        lectores=(),
+        input_mode="text",
+        solo_manual=True,
+        pista_numero="Ej: A1234567",
+        escanear="",
+        ayuda_codigo="",
+        ayuda_manual=(
+            "Escribe el número de tu licencia de conducir o ID estatal tal como aparece "
+            "en el documento. Toma una foto de soporte: el número solo no basta."
+        ),
+        foto_boton="Tomar foto de la licencia o ID",
+        foto_ayuda_sin_codigo=(
+            "Toma una foto de tu licencia de conducir o ID estatal. Se guarda cifrada 12 "
+            "meses y solo la ven guarda y administración."
+        ),
+    ),
+    "ID": TipoDocumento(
+        codigo="ID",
+        nombre="Identificación estatal",
+        etiqueta="ID estatal",
+        patron=re.compile(r"^[A-Z0-9]{4,20}$"),
+        mayusculas=True,
+        metodos_codigo=(),
+        lectores=(),
+        input_mode="text",
+        solo_manual=True,
+        pista_numero="Ej: 123456789",
+        escanear="",
+        ayuda_codigo="",
+        ayuda_manual=(
+            "Escribe el número de tu identificación estatal tal como aparece en el "
+            "documento. Toma una foto de soporte: el número solo no basta."
+        ),
+        foto_boton="Tomar foto de la identificación estatal",
+        foto_ayuda_sin_codigo=(
+            "Toma una foto de tu identificación estatal. Se guarda cifrada 12 meses y "
+            "solo la ven guarda y administración."
+        ),
+    ),
 }
 
 
@@ -215,10 +311,68 @@ PERFILES: dict[str, PerfilPais] = {
         tipos_documento=("CC", "CE", "PAS"),
         tipo_documento_defecto="CC",
     ),
+    "MX": PerfilPais(
+        codigo="MX",
+        nombre="México",
+        prefijo="52",
+        longitud_nacional=10,
+        movil_nacional_empieza="",
+        min_digitos_contacto=7,
+        max_digitos_contacto=15,
+        min_digitos_whatsapp=10,
+        max_digitos_whatsapp=15,
+        zona_horaria="America/Mexico_City",
+        placeholder_celular="Ej: 55 1234 5678",
+        ayuda_whatsapp="debe ser un número de 10 dígitos con WhatsApp",
+        texto_movil_whatsapp="número de 10 dígitos con WhatsApp",
+        documento_principal="credencial INE",
+        autoridad_documento="autoridad emisora",
+        texto_reclamo_documento=(
+            "Presenta este código y tu credencial INE o documento para reclamarlo."
+        ),
+        texto_cotejo_nombre="Al reclamar se coteja el nombre con la credencial INE.",
+        texto_cotejo_nombre_apellidos=(
+            "Al reclamar se cotejan nombres y apellidos con la credencial INE o documento."
+        ),
+        tipos_documento=("INE", "CURP", "PAS"),
+        tipo_documento_defecto="INE",
+        ambiguo_nacional=False,
+    ),
+    "US": PerfilPais(
+        codigo="US",
+        nombre="Estados Unidos",
+        prefijo="1",
+        longitud_nacional=10,
+        movil_nacional_empieza="",
+        min_digitos_contacto=7,
+        max_digitos_contacto=15,
+        min_digitos_whatsapp=10,
+        max_digitos_whatsapp=15,
+        zona_horaria="America/New_York",
+        placeholder_celular="Ej: 212 555 1234",
+        ayuda_whatsapp="debe ser un número de 10 dígitos con WhatsApp",
+        texto_movil_whatsapp="número de 10 dígitos con WhatsApp",
+        documento_principal="licencia o ID estatal",
+        autoridad_documento="autoridad estatal",
+        texto_reclamo_documento=(
+            "Presenta este código y tu licencia de conducir, ID estatal o pasaporte "
+            "para reclamarlo."
+        ),
+        texto_cotejo_nombre=(
+            "Al reclamar se coteja el nombre con la licencia o ID estatal."
+        ),
+        texto_cotejo_nombre_apellidos=(
+            "Al reclamar se cotejan nombres y apellidos con la licencia o ID estatal o "
+            "documento."
+        ),
+        tipos_documento=("DL", "ID", "PAS"),
+        tipo_documento_defecto="DL",
+        ambiguo_nacional=False,
+    ),
 }
 
 # Orden en que se muestran en el selector de /plataforma.
-PAISES_HABILITADOS: tuple[str, ...] = ("CO",)
+PAISES_HABILITADOS: tuple[str, ...] = ("CO", "MX", "US")
 
 
 _CLAVES_TIPO_UI = {
@@ -249,6 +403,38 @@ _CLAVES_TIPO_UI = {
         "ayuda_manual": "js.id.ayuda_manual_pas",
         "foto_boton": "js.id.tomar_foto_pas",
         "foto_ayuda_sin_codigo": "js.id.foto_pasaporte",
+    },
+    "INE": {
+        "etiqueta": "doc.tipo.INE",
+        "etiqueta_corta": "doc.etiqueta.INE",
+        "pista_numero": "js.id.pista_ine",
+        "ayuda_manual": "js.id.ayuda_manual_ine",
+        "foto_boton": "js.id.foto_ine",
+        "foto_ayuda_sin_codigo": "js.id.foto_ine_ayuda",
+    },
+    "CURP": {
+        "etiqueta": "doc.tipo.CURP",
+        "etiqueta_corta": "doc.etiqueta.CURP",
+        "pista_numero": "js.id.pista_curp",
+        "ayuda_manual": "js.id.ayuda_manual_curp",
+        "foto_boton": "js.id.foto_curp",
+        "foto_ayuda_sin_codigo": "js.id.foto_curp_ayuda",
+    },
+    "DL": {
+        "etiqueta": "doc.tipo.DL",
+        "etiqueta_corta": "doc.etiqueta.DL",
+        "pista_numero": "js.id.pista_dl",
+        "ayuda_manual": "js.id.ayuda_manual_dl",
+        "foto_boton": "js.id.foto_dl",
+        "foto_ayuda_sin_codigo": "js.id.foto_dl_ayuda",
+    },
+    "ID": {
+        "etiqueta": "doc.tipo.ID",
+        "etiqueta_corta": "doc.etiqueta.ID",
+        "pista_numero": "js.id.pista_id",
+        "ayuda_manual": "js.id.ayuda_manual_id",
+        "foto_boton": "js.id.foto_id",
+        "foto_ayuda_sin_codigo": "js.id.foto_id_ayuda",
     },
 }
 
@@ -288,20 +474,19 @@ def _validar_catalogo() -> None:
             )
         if not perfil.prefijo.isdigit():
             raise RuntimeError(f"El prefijo del perfil {codigo} debe ser numérico")
-        if len(perfil.prefijo) != 2:
+        if not 1 <= len(perfil.prefijo) <= 3:
             raise RuntimeError(
-                f"El perfil {codigo} debe usar un prefijo de dos dígitos"
+                f"El perfil {codigo} debe usar un prefijo de uno a tres dígitos"
             )
         if perfil.longitud_nacional <= len(perfil.prefijo):
             raise RuntimeError(
                 f"El perfil {codigo} necesita longitud_nacional mayor que su prefijo"
             )
-        if (
-            not isinstance(perfil.movil_nacional_empieza, str)
-            or not perfil.movil_nacional_empieza.isdigit()
+        if not isinstance(perfil.movil_nacional_empieza, str) or (
+            perfil.movil_nacional_empieza and not perfil.movil_nacional_empieza.isdigit()
         ):
             raise RuntimeError(
-                f"El perfil {codigo} necesita movil_nacional_empieza con dígitos no vacíos"
+                f"El perfil {codigo} necesita movil_nacional_empieza con dígitos o vacío"
             )
         if len(perfil.movil_nacional_empieza) > perfil.longitud_nacional:
             raise RuntimeError(

@@ -45,7 +45,7 @@ suma soporte y administración multi-conjunto. Cada pantalla resuelve una tarea 
 | Módulo | Qué resuelve |
 |---|---|
 | **Guarda · Ingresos** | Escanear entrada y salida, registrar ingresos manuales, consultar ingresos del día y visitas activas, y editar sus propios ingresos mientras sigan pendientes o dentro, durante 1 hora |
-| **Guarda · Paquetes** | Registrar paquetes con foto, escanear guías y entregar con QR, código o documento (cédula de ciudadanía, cédula de extranjería o pasaporte); pendientes y entregados del día |
+| **Guarda · Paquetes** | Registrar paquetes con foto, escanear guías y entregar con QR, código o documento de identidad (los tipos dependen del país del conjunto); pendientes y entregados del día |
 | **Admin · Inicio** | Métricas del día, la configuración de torre y etiquetas del conjunto, y los interruptores de correo y WhatsApp |
 | **Admin · Cuentas** | Crear cuentas con invitación por correo/WhatsApp o por CSV, reenviar invitaciones, asignar claves y activar o desactivar |
 | **Admin · Historial** | Filtrar ingresos, paquetes y piscina por tipo, fecha, estado, texto o destino; exportar a Excel; asignar paquetes incluso después de entregados; controlar ediciones (qué cambió, quién y cuándo); y reemitir el QR de visitas `pendiente` o `dentro` y de paquetes `en_porteria`, con envío por WhatsApp y descarga desde una sola tarjeta |
@@ -88,7 +88,7 @@ los pasos para agregar textos o idiomas están en [docs/idiomas.md](docs/idiomas
 ### Visitas
 
 1. **Residente**: crea una visita con nombres y apellidos separados, asunto, identificación
-   opcional (cédula de ciudadanía, cédula de extranjería o pasaporte),
+   opcional (documento de identidad del país del conjunto),
    **celular del visitante obligatorio — móvil con WhatsApp** y rol. El rol se
    elige entre Visitante, Amigo o familiar, Domiciliario o mensajero, Trabajador o
    técnico, Servicio doméstico, Proveedor, Salud o cuidador, Paseador de mascotas u
@@ -141,11 +141,14 @@ lo avisa.
 Detalle en [docs/configuracion-camara.md](docs/configuracion-camara.md).
 
 **Documentos de identidad**: los campos de identificación aceptan los tipos del país del
-conjunto; con Colombia (`CO`), el único país habilitado por ahora, son **cédula de
-ciudadanía** (por defecto), **cédula de extranjería** y **pasaporte**. El país se guarda en
+conjunto. La lista inicial habilita Colombia (`CO`: cédula de ciudadanía, cédula de
+extranjería y pasaporte), México (`MX`: credencial INE, CURP y pasaporte) y Estados Unidos
+(`US`: licencia de conducir, identificación estatal y pasaporte). El país se guarda en
 cada conjunto y define reglas, etiquetas, zona horaria y textos; ver
-[docs/paises.md](docs/paises.md). Para las cédulas, la opción
-recomendada y predeterminada es **recibir el documento por su código**:
+[docs/paises.md](docs/paises.md). Los tipos sin lector (INE, CURP, licencia/ID estatal y
+pasaporte) piden número manual y foto de soporte y ocultan el escaneo. Para las cédulas
+colombianas, la opción recomendada y predeterminada es **recibir el documento por su
+código**:
 
 - **Cédula amarilla con hologramas**: VIE lee el **PDF417** del reverso con la cámara o un
   lector 2D, extrae número, nombres y apellidos y los coteja con la etiqueta del paquete o
@@ -460,8 +463,10 @@ Twilio exige además consentimiento del destinatario.
 Los intentos de paquete quedan en `notification_logs` con estado `enviado`, `error` o
 `seco`, y una clave única por paquete, canal y fecha local del conjunto evita avisos
 repetidos el mismo día. El correo se guarda en minúsculas; para WhatsApp se aplica el
-perfil del país del conjunto: con Colombia (`CO`), los 10 dígitos que empiezan por 3
-reciben el prefijo 57, y los fijos o números sin indicativo se omiten.
+perfil del país del conjunto: en Colombia (`CO`) los 10 dígitos que empiezan por 3
+reciben 57; en México (`MX`) los 10 nacionales reciben 52; en Estados Unidos (`US`) los
+10 nacionales reciben 1. Los fijos o números sin indicativo se omiten cuando el perfil
+no los acepta como WhatsApp.
 
 La guía paso a paso —URL pública, SMTP, Twilio, variables de plantilla, activación por
 conjunto, credenciales heredadas y diagnóstico— está en
@@ -519,12 +524,12 @@ una entidad ni un rol; es solo un ejemplo de quién puede operar una organizaci�
   renombra desde `/plataforma`; cada una conserva sus conjuntos y sus datos.
 - **País del conjunto**: cada conjunto guarda un código ISO 3166-1 alfa-2 en `pais`
   (por defecto `CO`). El país define el formato de celular y WhatsApp, los tipos y reglas
-  de documentos, la zona horaria y los textos de ayuda. La lista inicial solo habilita
-  Colombia (`CO`); solo la superadministración cambia el país desde `/plataforma`, la
-  administración del conjunto lo ve en modo lectura en `/admin/cuentas` y `/cuenta`, y
-  las páginas operativas no llevan selector. Los datos existentes se conservan y las
-  ediciones posteriores solo validan los campos modificados. Detalle, decisión UI/UX y
-  pasos para agregar un país en [docs/paises.md](docs/paises.md).
+  de documentos, la zona horaria y los textos de ayuda. La lista inicial habilita
+  Colombia (`CO`), México (`MX`) y Estados Unidos (`US`); solo la superadministración
+  cambia el país desde `/plataforma`, la administración del conjunto lo ve en modo lectura
+  en `/admin/cuentas` y `/cuenta`, y las páginas operativas no llevan selector. Los datos
+  existentes se conservan y las ediciones posteriores solo validan los campos modificados.
+  Detalle, decisión UI/UX y pasos para agregar un país en [docs/paises.md](docs/paises.md).
 
 ### Configuración de torre y etiquetas
 
@@ -796,7 +801,7 @@ La primera fila debe ser exactamente el encabezado, en este orden:
 | `rol` | Sí | `residente`, `guarda`, `piscina` o `admin` |
 | `torre` | Solo residentes | Cadena alfanumérica de la torre, por ejemplo `B`, `A1` o `PH` (vacía para guarda, piscina y admin). Si el conjunto no usa torre, la columna debe existir pero su valor se ignora |
 | `apartamento` | Solo residentes | Cadena alfanumérica, por ejemplo `502`, `A1` o `101-A` (vacío para guarda, piscina y admin) |
-| `celular` | No | WhatsApp de los avisos de paquetes: 7 a 15 dígitos; el perfil del país decide el prefijo y las reglas (con Colombia, 10 dígitos que empiezan por 3 reciben el prefijo 57) |
+| `celular` | No | WhatsApp de los avisos de paquetes: 7 a 15 dígitos; el perfil del país decide el prefijo y las reglas (Colombia: 10 dígitos que empiezan por 3 reciben 57; México: 10 nacionales reciben 52; Estados Unidos: 10 nacionales reciben 1) |
 | `email` | No | Correo de los avisos de paquetes. Solo si antes viene `celular`. Se guarda en minúsculas |
 
 Ejemplo de 8 columnas, sin correo:

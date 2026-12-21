@@ -10,39 +10,35 @@ administrando.
 
 ## Alcance actual
 
-La lista inicial de países habilitados tiene **solo Colombia (`CO`)**. Un código fuera
-del catálogo se rechaza con `400` en la API y no aparece en los selectores. No hay
-perfiles parciales ni países “en preparación”.
+La lista inicial de países habilitados incluye **Colombia (`CO`)**, **México (`MX`)** y
+**Estados Unidos (`US`)**. Un código fuera del catálogo se rechaza con `400` en la API y
+no aparece en los selectores. No hay perfiles parciales ni países “en preparación”.
 
-| Regla | Colombia (`CO`) |
-|---|---|
-| Código ISO | `CO` |
-| Nombre visible | Colombia |
-| Prefijo de celular | `57` |
-| Celular nacional | 10 dígitos; para WhatsApp debe empezar por `3` |
-| Contacto guardado | 7 a 15 dígitos; los 10 nacionales reciben `57` |
-| WhatsApp | 10 a 15 dígitos; se descartan los fijos con `57` sin `3` y los de 7 a 9 dígitos; los internacionales explícitos de 11 a 15 se conservan |
-| Documentos | `CC` (cédula de ciudadanía), `CE` (cédula de extranjería) y `PAS` (pasaporte) |
-| Tipo por defecto | `CC` |
-| Zona horaria | `America/Bogota` |
-| Placeholder de celular | `Ej: 300 123 4567` |
-| Textos de ayuda | Los que ya usaba la app antes de #226, ahora en los catálogos de español e inglés |
+| Regla | Colombia (`CO`) | México (`MX`) | Estados Unidos (`US`) |
+|---|---|---|---|
+| Código ISO | `CO` | `MX` | `US` |
+| Nombre visible | Colombia | México | Estados Unidos |
+| Prefijo de celular | `57` | `52` | `1` |
+| Celular nacional | 10 dígitos; para WhatsApp debe empezar por `3` | 10 dígitos | 10 dígitos |
+| Contacto guardado | 7 a 15 dígitos; los 10 nacionales reciben `57` | 7 a 15 dígitos; los 10 nacionales reciben `52` | 7 a 15 dígitos; los 10 nacionales reciben `1` |
+| WhatsApp | 10 a 15 dígitos; se descartan fijos con `57` sin `3`, ambiguos y 7–9 dígitos; internacionales explícitos de 11–15 se conservan | 10 a 15 dígitos; el nacional de 10 recibe `52`; internacionales explícitos de 11–15 se conservan | 10 a 15 dígitos; el nacional de 10 recibe `1`; internacionales explícitos de 11–15 se conservan |
+| Documentos | `CC` (cédula de ciudadanía), `CE` (cédula de extranjería), `PAS` | `INE` (credencial para votar), `CURP`, `PAS` | `DL` (licencia de conducir), `ID` (identificación estatal), `PAS` |
+| Tipo por defecto | `CC` | `INE` | `DL` |
+| Zona horaria | `America/Bogota` | `America/Mexico_City` | `America/New_York` |
+| Placeholder de celular | `Ej: 300 123 4567` | `Ej: 55 1234 5678` | `Ej: 212 555 1234` |
 
-El catálogo y los perfiles viven en [`app/paises.py`](../app/paises.py). El servidor es
-la autoridad: valida con el perfil del conjunto destino y sirve al navegador la
-configuración del perfil en el atributo `data-perfil-pais` de la página. Los archivos
-`identificacion.js`, `porteria.js` y `verificacion_documento.js` no mantienen listas
-propias de países ni de tipos.
+Los tipos nuevos `INE`, `CURP`, `DL` e `ID` no tienen lector de código específico: la
+interfaz oculta el escaneo, pide el número manual y una foto de soporte. `PAS` tampoco
+ofrece lector en la interfaz; su chip NFC no se lee desde el navegador. `CC` y `CE`
+conservan los lectores PDF417/QR/MRZ de Colombia. Los códigos de documento son globales y
+estables: un registro guardado con un tipo que el país actual ya no ofrece conserva su
+etiqueta y su validación histórica.
 
-```mermaid
-flowchart TD
-  C[Conjunto.pais] --> P[PerfilPais en app/paises.py]
-  P --> T[Zona horaria: fechas, hoy y clave diaria de avisos]
-  P --> M[Validación de celular y WhatsApp]
-  P --> D[Tipos y reglas de documentos]
-  P --> U[Selectores, placeholders, etiquetas y ayudas]
-  D --> R[Registro global de códigos para etiquetas históricas]
-```
+**Límite de zona horaria:** cada perfil usa una sola zona IANA para todo el país. México
+se representa con `America/Mexico_City` y Estados Unidos con `America/New_York`; no se
+distingue por estado, región o ciudad. Si en el futuro se necesita esa precisión, debe
+agregarse al perfil o al conjunto antes de prometerla. Las fechas, «hoy», la clave diaria
+de avisos y las exportaciones usan esa zona única.
 
 ## Migración y registros existentes
 
@@ -93,7 +89,8 @@ adoptó como decisión final:
 - **Edición:** solo la superadministración lo cambia en `/plataforma`, con un selector
   `<select name="pais" required>` en «Nuevo conjunto» y en la edición del conjunto. Las
   opciones salen del catálogo del servidor y muestran país e indicativo (`Colombia
-  (+57)`). El alta preselecciona `CO`; la interfaz siempre envía el país explícito.
+  (+57)`, `México (+52)`, `Estados Unidos (+1)`). El alta preselecciona `CO`; la interfaz
+  siempre envía el país explícito.
 - **Cambio:** al cambiar el país de un conjunto existente se pide confirmación explícita
   y se avisa que los datos ya guardados no se modifican. El cambio queda en el control de
   ediciones y la página recarga llevando la vista al conjunto.
@@ -135,8 +132,11 @@ ejecutó en este entorno: no hay capturas nuevas en `docs/qa/`.
    `TipoDocumento` en `REGISTRO_DOCUMENTOS` de `app/paises.py` con nombre, etiqueta corta,
    expresión regular del número, mensaje de error, métodos de código admitidos, lectores,
    modo de teclado, pistas y ayudas. No quites los tipos históricos del registro.
-2. **Perfil:** crea su `PerfilPais` en `PERFILES` con prefijo, longitudes de celular,
-   caracteres de móvil nacional, zona horaria, placeholder y textos de ayuda.
+2. **Perfil:** crea su `PerfilPais` en `PERFILES` con prefijo (uno a tres dígitos),
+   longitudes de celular, `movil_nacional_empieza` (vacío si el país no separa un prefijo
+   móvil), `ambiguo_nacional` (verdadero solo si un nacional que empieza por el indicativo
+   debe conservarse como ambiguo), zona horaria, placeholder y textos de ayuda en ambos
+   catálogos de idioma.
 3. **Catálogo:** agrega el código a `PAISES_HABILITADOS` en el orden en que debe aparecer
    en el selector.
 4. **Lector:** si el país necesita un formato de código que VIE todavía no lee, agrega el
@@ -152,8 +152,9 @@ no muestra países incompletos.
 
 ## Pruebas
 
-- `tests/test_paises.py`: catálogo inicial, perfil CO, configuración JS, celular nacional e
-  internacional, documentos y etiquetas globales, migración de una base existente,
+- `tests/test_paises.py`: catálogo inicial CO/MX/US, perfiles y configuración JS de los
+  tres países, celular nacional e internacional, documentos y etiquetas globales,
+  migración de una base existente,
   compatibilidad histórica, permisos de API, creación/edición con auditoría, render de
   `/plataforma`, `/admin/cuentas`, `/cuenta` y páginas operativas, fallback seguro ante
   país histórico inválido, validación de celular al editar cuentas, fallback JS sin

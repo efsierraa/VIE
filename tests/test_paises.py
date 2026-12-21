@@ -1,9 +1,10 @@
 """País por conjunto (#226): catálogo, validación, migración, permisos y render.
 
-La lista inicial solo tiene Colombia (CO). Estas pruebas comprueban que el
-perfil del país gobierna celular, documentos, zona horaria y textos, que los
-registros históricos no se revalidan al editar otros campos, que solo el
-superadministrador cambia el país y que la interfaz lo muestra donde acordó.
+La lista inicial habilita Colombia (CO), México (MX) y Estados Unidos (US).
+Estas pruebas comprueban que el perfil del país gobierna celular, documentos,
+zona horaria y textos, que los registros históricos no se revalidan al editar
+otros campos, que solo el superadministrador cambia el país y que la interfaz
+lo muestra donde acordó.
 """
 from __future__ import annotations
 
@@ -23,12 +24,13 @@ from sqlalchemy import create_engine, inspect
 
 from conftest import conjunto_test_id, crear_cuenta_activa, login
 from app import main as main_mod
-from app import paises, recordatorios
+from app import i18n, paises, recordatorios
 from app.auth import hash_password
 from app.contactos import ContactoInvalido, celular_para_whatsapp, normalizar_celular
 from app.database import SessionLocal
 from app.documentos import (
     DocumentoInvalido,
+    analizar_codigo,
     etiqueta_tipo,
     nombre_tipo,
     normalizar_documento,
@@ -103,11 +105,11 @@ def test_perfil_json_degrada_codigo_historico_a_colombia():
     assert cfg["tipos"][0]["valor"] == "CC"
 
 
-def test_catalogo_inicial_solo_colombia_y_rechazo_de_codigo_desconocido():
+def test_catalogo_inicial_incluye_co_mx_us_y_rechaza_codigo_desconocido():
     assert paises.PAIS_DEFECTO == "CO"
     with pytest.raises(paises.PaisInvalido):
         paises.normalizar_codigo_pais("", defecto="XX")
-    assert [p.codigo for p in paises.paises_habilitados()] == ["CO"]
+    assert [p.codigo for p in paises.paises_habilitados()] == ["CO", "MX", "US"]
     perfil = paises.obtener_perfil()
     assert perfil.codigo == "CO"
     assert perfil.nombre == "Colombia"
@@ -118,8 +120,12 @@ def test_catalogo_inicial_solo_colombia_y_rechazo_de_codigo_desconocido():
     assert perfil.tipo_documento_defecto == "CC"
     assert perfil.etiqueta == "Colombia (+57)"
     assert paises.normalizar_codigo_pais(" co ") == "CO"
+    assert paises.normalizar_codigo_pais(" mx ") == "MX"
+    assert paises.normalizar_codigo_pais("us") == "US"
     assert paises.opciones_pais() == [
-        {"codigo": "CO", "nombre": "Colombia", "prefijo": "57", "etiqueta": "Colombia (+57)"}
+        {"codigo": "CO", "nombre": "Colombia", "prefijo": "57", "etiqueta": "Colombia (+57)"},
+        {"codigo": "MX", "nombre": "México", "prefijo": "52", "etiqueta": "México (+52)"},
+        {"codigo": "US", "nombre": "Estados Unidos", "prefijo": "1", "etiqueta": "Estados Unidos (+1)"},
     ]
     with pytest.raises(paises.PaisInvalido):
         paises.validar_codigo_pais("XX")
@@ -131,7 +137,15 @@ def test_configuracion_js_reproduce_textos_y_tipos_de_colombia():
     cfg = paises.perfil_ui("CO")
     assert json.loads(paises.perfil_json("CO")) == cfg
     assert cfg["codigo"] == "CO"
-    assert cfg["etiquetas_tipo"] == {"CC": "C.C.", "CE": "C.E.", "PAS": "Pasaporte"}
+    assert cfg["etiquetas_tipo"] == {
+        "CC": "C.C.",
+        "CE": "C.E.",
+        "PAS": "Pasaporte",
+        "INE": "INE",
+        "CURP": "CURP",
+        "DL": "Licencia",
+        "ID": "ID estatal",
+    }
     tipos = {t["valor"]: t for t in cfg["tipos"]}
     assert list(tipos) == ["CC", "CE", "PAS"]
     assert tipos["CC"]["con_lector"] is True
@@ -180,6 +194,83 @@ def test_celular_colombiano_e_internacional_segun_perfil():
     assert celular_para_whatsapp("61234567", perfil) is None
     assert normalizar_celular("99123456", perfil) == "99123456"
     assert celular_para_whatsapp("99123456", perfil) is None
+
+
+def test_celular_mexicano_y_estadounidense_segun_perfil():
+    assert normalizar_celular("55 1234 5678", "MX") == "525512345678"
+    assert celular_para_whatsapp("55 1234 5678", "MX") == "525512345678"
+    assert normalizar_celular("+52 55 1234 5678", "MX") == "525512345678"
+    assert normalizar_celular("5212345678", "MX") == "525212345678"
+    assert celular_para_whatsapp("525512345678", "MX") == "525512345678"
+    assert celular_para_whatsapp("12345678901", "MX") == "12345678901"
+    assert celular_para_whatsapp("123456789012345", "MX") == "123456789012345"
+    with pytest.raises(ContactoInvalido):
+        normalizar_celular("12", "MX")
+
+    assert normalizar_celular("212 555 1234", "US") == "12125551234"
+    assert celular_para_whatsapp("212 555 1234", "US") == "12125551234"
+    assert normalizar_celular("+1 (212) 555-1234", "US") == "12125551234"
+    assert normalizar_celular("12125551234", "US") == "12125551234"
+    assert celular_para_whatsapp("12125551234", "US") == "12125551234"
+    assert celular_para_whatsapp("12345678901", "US") == "12345678901"
+    assert celular_para_whatsapp("123456789012345", "US") == "123456789012345"
+
+
+def test_documentos_mexico_y_estados_unidos():
+    assert paises.obtener_perfil("MX").tipos_documento == ("INE", "CURP", "PAS")
+    assert paises.obtener_perfil("MX").tipo_documento_defecto == "INE"
+    assert paises.obtener_perfil("US").tipos_documento == ("DL", "ID", "PAS")
+    assert paises.obtener_perfil("US").tipo_documento_defecto == "DL"
+    assert normalizar_tipo(None, pais="MX") == "INE"
+    assert normalizar_tipo(None, pais="US") == "DL"
+    assert normalizar_documento(tipo="INE", numero="lmgdjn80010101m100", pais="MX") == (
+        "INE", "LMGDJN80010101M100", "manual", None,
+    )
+    assert normalizar_documento(tipo="CURP", numero="gode561231hdfrrn09", pais="MX") == (
+        "CURP", "GODE561231HDFRRN09", "manual", None,
+    )
+    assert normalizar_documento(tipo="DL", numero="a1234567", pais="US") == (
+        "DL", "A1234567", "manual", None,
+    )
+    assert normalizar_documento(tipo="ID", numero="123456789", pais="US") == (
+        "ID", "123456789", "manual", None,
+    )
+    with pytest.raises(DocumentoInvalido):
+        normalizar_documento(tipo="CURP", numero="GODE561231HDFRRN0", pais="MX")
+    with pytest.raises(DocumentoInvalido):
+        normalizar_documento(tipo="DL", numero="AB", pais="US")
+    for pais in ("MX", "US"):
+        cfg = paises.perfil_ui(pais)
+        for tipo in cfg["tipos"]:
+            assert tipo["con_lector"] is False
+            assert tipo["solo_manual"] is True
+            assert tipo["escanear"] == ""
+            if tipo["valor"] != "PAS":
+                assert tipo["metodos_codigo"] == []
+    with pytest.raises(DocumentoInvalido):
+        analizar_codigo("INE", "https://example.invalid/qr-" + "x" * 30, pais="MX")
+    assert normalizar_tipo("CC", pais="MX", tipo_guardado="CC") == "CC"
+    assert etiqueta_tipo("INE") == "INE"
+
+
+def test_perfiles_mx_us_traducidos_en_espanol_e_ingles():
+    assert paises.perfil_traducido("MX").nombre == "México"
+    assert paises.perfil_traducido("US").nombre == "Estados Unidos"
+    anterior = i18n.idioma_contexto_bruto()
+    token = i18n.establecer_idioma_contexto("en")
+    try:
+        mx = paises.perfil_traducido("MX")
+        us = paises.perfil_traducido("US")
+        assert mx.nombre == "Mexico"
+        assert us.nombre == "United States"
+        assert mx.documento_principal == "INE card"
+        assert us.documento_principal == "driver's license or state ID"
+        assert [opcion["etiqueta"] for opcion in paises.opciones_pais()] == [
+            "Colombia (+57)", "Mexico (+52)", "United States (+1)",
+        ]
+        assert mx.tipo("INE").etiqueta == "INE"
+    finally:
+        i18n.restaurar_idioma_contexto(token, anterior)
 
 
 def test_normalizar_numero_rechaza_tipo_desconocido_aunque_coincida_con_original():
@@ -715,6 +806,66 @@ def test_js_de_identificacion_no_duplica_tipos_ni_paises():
     assert "etiquetas_tipo" in identificacion
     assert "Identificacion.etiquetaTipo" in porteria
     assert "Identificacion.etiquetaTipo" in verificacion
+
+
+def test_render_muestra_pais_mx_y_oculta_selector(client):
+    with SessionLocal() as db:
+        cid = conjunto_test_id()
+        conjunto = db.get(Conjunto, cid)
+        original = conjunto.pais
+        conjunto.pais = "MX"
+        db.commit()
+    try:
+        login(client, "guarda1")
+        guarda = client.get("/guarda").text
+        assert "Ej: 55 1234 5678" in guarda
+        assert "número de 10 dígitos con WhatsApp" in guarda
+        assert 'name="pais"' not in guarda
+        match = re.search(r'data-perfil-pais="([^"]+)"', guarda)
+        assert match
+        perfil = json.loads(html.unescape(match.group(1)))
+        assert perfil["codigo"] == "MX"
+        assert perfil["tipo_defecto"] == "INE"
+        assert "INE" in perfil["etiquetas_tipo"]
+        login(client, "admin1")
+        cuentas = client.get("/admin/cuentas").text
+        assert "País: México" in cuentas
+        assert 'name="pais"' not in cuentas
+    finally:
+        with SessionLocal() as db:
+            conjunto = db.get(Conjunto, cid)
+            conjunto.pais = original
+            db.commit()
+
+
+def test_plataforma_selector_lista_co_mx_us_y_cambia_pais():
+    ctx = _crear_escenario_plataforma()
+    org_id = ctx["org_id"]
+    conjunto_id = None
+    try:
+        plataforma = TestClient(app)
+        login(plataforma, ctx["super_usuario"], password="claveSuper1", conjunto=CODIGO_PLATAFORMA)
+        page = plataforma.get("/plataforma").text
+        for etiqueta in ("Colombia (+57)", "México (+52)", "Estados Unidos (+1)"):
+            assert etiqueta in page
+        r = plataforma.post("/api/plataforma/conjuntos", json={
+            "organization_id": org_id,
+            "nombre": f"Conjunto MX {ctx['sufijo']}",
+            "codigo": f"mx{ctx['sufijo']}",
+            "pais": "MX",
+        })
+        assert r.status_code == 200, r.text
+        assert r.json()["conjunto"]["pais"] == "MX"
+        conjunto_id = r.json()["conjunto"]["id"]
+        r = plataforma.patch(f"/api/plataforma/conjuntos/{conjunto_id}", json={"pais": "US"})
+        assert r.status_code == 200, r.text
+        assert r.json()["conjunto"]["pais"] == "US"
+        with SessionLocal() as db:
+            assert db.get(Conjunto, conjunto_id).pais == "US"
+        r = plataforma.patch(f"/api/plataforma/conjuntos/{conjunto_id}", json={"pais": "ZZ"})
+        assert r.status_code == 400
+    finally:
+        _limpiar_organizacion(org_id, ctx["super_id"])
 
 
 def test_zona_horaria_del_perfil_gobierna_la_fecha(monkeypatch):

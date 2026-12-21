@@ -1860,7 +1860,7 @@ function tipoDocumentoPorDefecto() {
   if (window.Identificacion && typeof window.Identificacion.tipoPorDefecto === "function") {
     return window.Identificacion.tipoPorDefecto();
   }
-  return "CC";
+  return "";
 }
 
 function etiquetaTipoDocumento(tipo) {

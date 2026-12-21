@@ -173,7 +173,7 @@
         {% endif %}
         <label>{{ cfg.etiqueta_apartamento }} <input id="pkg-tercero-apto" maxlength="10" placeholder="{{ t('paquetes.apto_placeholder') }}" disabled></label>
       </div>
-      <p class="hint">{% if cfg.usa_torre %}{{ t('paquetes.destino_ayuda_con_torre', torre=torre_lower, apartamento=apartamento_lower) }}{% else %}{{ t('paquetes.destino_ayuda_sin_torre', apartamento=apartamento_lower) }}{% endif %} {{ t('paquetes.torre_apto_ayuda', documento=perfil.documento_principal) }}</p>
+      <p class="hint">{% if cfg.usa_torre %}{{ t('paquetes.destino_ayuda_con_torre', torre=torre_lower, apartamento=apartamento_lower, documento=perfil.documento_principal) }}{% else %}{{ t('paquetes.destino_ayuda_sin_torre', apartamento=apartamento_lower, documento=perfil.documento_principal) }}{% endif %} {{ t('paquetes.torre_apto_ayuda', documento=perfil.documento_principal) }}</p>
     </div>
     <label>{{ t('paquetes.descripcion_opcional') }}
       <input id="pkg-desc" maxlength="200" placeholder="{{ t('paquetes.descripcion_placeholder') }}">
@@ -197,7 +197,7 @@
   {% set campos_ayuda = t('ubicacion.campos_con_torre', torre=torre_lower, apartamento=apartamento_lower) if cfg.usa_torre else apartamento_lower %}
   {% set ejemplo_busqueda = (cfg.etiqueta_torre ~ " 4 1005") if cfg.usa_torre else "101 o 101-A" %}
   <h2>{{ t('paquetes.entregar_paquete') }}</h2>
-  <p class="hint">{{ t('paquetes.entregar_ayuda_campos', campos=campos_ayuda) }} {{ t('paquetes.entregar_ayuda', documento=perfil.documento_principal) }}</p>
+  <p class="hint">{{ t('paquetes.entregar_ayuda_campos', campos=campos_ayuda, documento=perfil.documento_principal) }} {{ t('paquetes.entregar_ayuda', documento=perfil.documento_principal) }}</p>
 
   <h3>{{ t('paquetes.no_registrado_titulo') }}</h3>
   <p class="hint" id="tercero-ayuda">{{ t('paquetes.tercero_ayuda_destino', destino=ejemplo_busqueda) }}</p>

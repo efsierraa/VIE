@@ -9,39 +9,36 @@ when platform superadministration acts, with the building being created or manag
 
 ## Current scope
 
-The initial list of enabled countries has **only Colombia (`CO`)**. A code outside the
-catalog is rejected with `400` by the API and does not appear in selectors. There are no
-partial profiles or countries “in preparation”.
+The initial list of enabled countries includes **Colombia (`CO`)**, **Mexico (`MX`)**, and
+the **United States (`US`)**. A code outside the catalog is rejected with `400` by the API
+and does not appear in selectors. There are no partial profiles or countries “in
+preparation”.
 
-| Rule | Colombia (`CO`) |
-|---|---|
-| ISO code | `CO` |
-| Visible name | Colombia |
-| Mobile prefix | `57` |
-| National mobile | 10 digits; must start with `3` for WhatsApp |
-| Stored contact | 7 to 15 digits; 10-digit national numbers receive `57` |
-| WhatsApp | 10 to 15 digits; landlines with `57` not starting with `3` and 7- to 9-digit numbers are skipped; explicit international numbers of 11 to 15 digits are kept |
-| Documents | `CC` (national ID card), `CE` (foreigner ID card), and `PAS` (passport) |
-| Default type | `CC` |
-| Time zone | `America/Bogota` |
-| Mobile placeholder | `e.g. 300 123 4567` |
-| Help texts | Those the app already used before #226, now in the Spanish and English catalogs |
+| Rule | Colombia (`CO`) | Mexico (`MX`) | United States (`US`) |
+|---|---|---|---|
+| ISO code | `CO` | `MX` | `US` |
+| Visible name | Colombia | Mexico | United States |
+| Mobile prefix | `57` | `52` | `1` |
+| National mobile | 10 digits; must start with `3` for WhatsApp | 10 digits | 10 digits |
+| Stored contact | 7 to 15 digits; 10-digit national numbers receive `57` | 7 to 15 digits; 10-digit national numbers receive `52` | 7 to 15 digits; 10-digit national numbers receive `1` |
+| WhatsApp | 10 to 15 digits; landlines with `57` not starting with `3`, ambiguous numbers, and 7–9 digit numbers are skipped; explicit international numbers of 11–15 digits are kept | 10 to 15 digits; 10-digit national numbers receive `52`; explicit international numbers of 11–15 digits are kept | 10 to 15 digits; 10-digit national numbers receive `1`; explicit international numbers of 11–15 digits are kept |
+| Documents | `CC` (national ID card), `CE` (foreigner ID card), `PAS` | `INE` (voter ID), `CURP`, `PAS` | `DL` (driver's license), `ID` (state ID), `PAS` |
+| Default type | `CC` | `INE` | `DL` |
+| Time zone | `America/Bogota` | `America/Mexico_City` | `America/New_York` |
+| Mobile placeholder | `e.g. 300 123 4567` | `e.g. 55 1234 5678` | `e.g. 212 555 1234` |
 
-The catalog and profiles live in [`app/paises.py`](../app/paises.py). The server is the
-authority: it validates with the destination building's profile and serves the profile
-configuration to the browser in the page's `data-perfil-pais` attribute. The files
-`identificacion.js`, `porteria.js`, and `verificacion_documento.js` do not keep their own
-lists of countries or types.
+The new `INE`, `CURP`, `DL`, and `ID` types have no country-specific code reader: the
+interface hides scanning, asks for the number manually, and requests a supporting photo.
+`PAS` also offers no reader in the interface; its NFC chip is not read from a browser.
+`CC` and `CE` keep Colombia's PDF417/QR/MRZ readers. Document codes are global and stable:
+a record saved with a type the current country no longer offers keeps its label and
+historical validation.
 
-```mermaid
-flowchart TD
-  C[Conjunto.pais] --> P[PerfilPais in app/paises.py]
-  P --> T[Time zone: dates, today and daily notice key]
-  P --> M[Mobile and WhatsApp validation]
-  P --> D[Document types and rules]
-  P --> U[Selectors, placeholders, labels and help]
-  D --> R[Global code registry for historical labels]
-```
+**Time-zone limitation:** each profile uses one IANA zone for the whole country. Mexico is
+represented by `America/Mexico_City` and the United States by `America/New_York`; states,
+regions, or cities are not distinguished. If that precision is needed later, it must be
+added to the profile or building before promising it. Dates, “today”, the daily notice
+key, and exports use that single zone.
 
 ## Migration and existing records
 
@@ -89,7 +86,8 @@ adopted it as the final decision:
 - **Editing:** only superadministration changes it in `/plataforma`, with a
   `<select name="pais" required>` selector in “New building” and in building editing.
   Options come from the server catalog and show country and calling code (`Colombia
-  (+57)`). Creation preselects `CO`; the interface always sends the explicit country.
+  (+57)`, `Mexico (+52)`, `United States (+1)`). Creation preselects `CO`; the interface
+  always sends the explicit country.
 - **Change:** changing the country of an existing building asks for explicit confirmation
   and warns that already stored data is not modified. The change is recorded in the edit
   log, and the page reloads focusing the building.
@@ -131,8 +129,11 @@ environment: there are no new screenshots in `docs/qa/`.
    `TipoDocumento` in `REGISTRO_DOCUMENTOS` in `app/paises.py` with name, short label,
    number regular expression, error message, accepted code methods, readers, keyboard
    mode, hints, and help. Do not remove historical types from the registry.
-2. **Profile:** create its `PerfilPais` in `PERFILES` with prefix, mobile lengths,
-   national mobile leading digits, time zone, placeholder, and help texts.
+2. **Profile:** create its `PerfilPais` in `PERFILES` with prefix (one to three digits),
+   mobile lengths, `movil_nacional_empieza` (empty if the country does not separate a
+   mobile prefix), `ambiguo_nacional` (true only if a national number starting with the
+   calling code must be kept as ambiguous), time zone, placeholder, and help texts in
+   both language catalogs.
 3. **Catalog:** add the code to `PAISES_HABILITADOS` in the order it should appear in the
    selector.
 4. **Reader:** if the country needs a code format VIE does not read yet, add the method in
@@ -148,9 +149,9 @@ documentation: the app does not show incomplete countries.
 
 ## Tests
 
-- `tests/test_paises.py`: initial catalog, CO profile, JS configuration, national and
-  international mobile numbers, documents and global labels, migration of an existing
-  database, historical compatibility, API permissions, creation/editing with audit,
+- `tests/test_paises.py`: initial CO/MX/US catalog, profiles and JS configuration for
+  all three countries, national and international mobile numbers, documents and global
+  labels, migration of an existing database, historical compatibility, API permissions, creation/editing with audit,
   rendering of `/plataforma`, `/admin/cuentas`, `/cuenta`, and operational pages, safe
   fallback for an invalid historical country, mobile validation when editing accounts,
   JS fallback without a profile, and time zone.

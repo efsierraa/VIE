@@ -68,7 +68,13 @@ from app.github_issues import (
 )
 from app.integraciones import IntegracionInvalida
 from app.limitador import ip_cliente, ip_socket, registrar_intento, verificar_limite
-from app.paises import PAIS_DEFECTO, PaisInvalido, perfil_seguro, validar_codigo_pais
+from app.paises import (
+    PAIS_DEFECTO,
+    PaisInvalido,
+    perfil_seguro,
+    perfil_traducido_seguro,
+    validar_codigo_pais,
+)
 from app.models import (
     DIAS_AUTOCONFIRMACION,
     DIAS_FOTO_DOCUMENTO,
@@ -3321,6 +3327,7 @@ def entregar_paquete(
         # El documento de quien reclama queda como evidencia; se coteja el nombre con la etiqueta.
         contenido_doc = (data.contenido_documento if data else None) or ""
         pais = _pais_de_conjunto_id(db, pkg.conjunto_id)
+        perfil_documento = perfil_traducido_seguro(pais)
         try:
             foto_doc = _procesar_foto_documento(
                 data.foto_documento_b64 if data else None
@@ -3353,11 +3360,20 @@ def entregar_paquete(
                     in METODOS_EVIDENCIA
                 ):
                     raise DocumentoInvalido("error.doc.falta_contenido_o_foto")
-                raise DocumentoInvalido("error.api.documento_reclamante_escanear")
+                raise DocumentoInvalido(
+                    "error.api.documento_reclamante_escanear",
+                    documento=perfil_documento.documento_principal,
+                )
         except DocumentoInvalido as exc:
             raise HTTPException(400, _detalle_documento(exc)) from exc
         if not numero_doc:
-            raise HTTPException(400, i18n.t("error.api.documento_reclamante_requerido"))
+            raise HTTPException(
+                400,
+                i18n.t(
+                    "error.api.documento_reclamante_requerido",
+                    documento=perfil_documento.documento_principal,
+                ),
+            )
         pkg.cedula_tercero = numero_doc
         pkg.tipo_doc_tercero = tipo_doc
         pkg.metodo_doc_tercero = metodo_doc

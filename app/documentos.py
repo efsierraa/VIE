@@ -762,6 +762,8 @@ def analizar_codigo(
         raise DocumentoInvalido("error.doc.tipo_no_habilitado", tipo=_nombre_tipo_i18n(tipo))
     if tipo == "PAS":
         raise DocumentoInvalido("error.doc.pas_sin_codigo")
+    if "qr" not in REGISTRO_DOCUMENTOS[tipo].metodos_codigo:
+        raise DocumentoInvalido("error.doc.metodo_no_aplica")
     if len(raw) < 16:
         raise DocumentoInvalido("error.doc.codigo_corto")
     firma = firma_codigo(f"qr\n{raw}")

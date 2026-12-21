@@ -4,16 +4,17 @@
 
 Los campos que piden identificación —ingreso manual y edición de visitas en `/guarda`,
 nueva visita en `/residente`, edición en `/admin/historial` y reclamo de un paquete de no
-registrado en `/guarda/paquetes`— aceptan **tres tipos de documento** y, para las cédulas,
-ofrecen como método recomendado **recibir el documento por su código**.
+registrado en `/guarda/paquetes`— aceptan los tipos de documento del país del conjunto. En
+Colombia las cédulas ofrecen como método recomendado **recibir el documento por su código**;
+en México y Estados Unidos los tipos iniciales son manuales con foto de soporte.
 
 La investigación de soporte (formatos de documento, códigos legibles y límites del
 navegador) está en
 [`outputs/identificacion-documentos-co.md`](../outputs/identificacion-documentos-co.md).
 
 El país del conjunto (`Conjunto.pais`, ver [`docs/paises.md`](paises.md)) decide qué tipos
-de documento se ofrecen para registros nuevos y con qué reglas. La lista inicial solo
-tiene Colombia (`CO`), por lo que esta tabla describe el comportamiento vigente. Las
+de documento se ofrecen para registros nuevos y con qué reglas. La lista inicial habilita
+Colombia (`CO`), México (`MX`) y Estados Unidos (`US`). Las
 etiquetas de tipos históricos se resuelven por el registro global de códigos de
 `app/paises.py`, no por la lista del país actual; al editar un registro sin cambiar su
 documento se conserva el valor guardado sin revalidarlo.
@@ -31,8 +32,13 @@ Un PDF417 o un pasaporte no habilitado en el país se rechaza con un mensaje esp
 | Cédula de extranjería | `CE` | 3 a 15 letras o dígitos | Recibe por el QR de la cédula de extranjería (se guarda como evidencia) y pide el número; si no hay código, foto de soporte |
 | Pasaporte | `PAS` | 4 a 20 letras o dígitos | El número se digita y se toma una foto de la página de datos como soporte; el chip NFC no se lee desde el navegador |
 
-Sin tipo explícito, la API toma `CC`: los registros históricos con `id_number` o
-`cedula_tercero` se leen como cédula de ciudadanía.
+México (`MX`) ofrece `INE` (predeterminada, 10 a 20 letras o dígitos), `CURP` (18 caracteres)
+y `PAS`; Estados Unidos (`US`) ofrece `DL` (predeterminada, 4 a 20 letras o dígitos), `ID`
+(4 a 20 letras o dígitos) y `PAS`. Esos tipos no tienen lector de código en la interfaz:
+piden número manual y foto de soporte.
+
+Sin tipo explícito, la API toma el tipo por defecto del país (`CC` en Colombia, `INE` en
+México, `DL` en Estados Unidos). Los registros históricos conservan su tipo y su etiqueta.
 
 ## Cómo se recibe la cédula
 
