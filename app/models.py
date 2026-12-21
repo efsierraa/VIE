@@ -782,10 +782,22 @@ class AsistenteUsuarioPolitica(Base):
 
     __tablename__ = "asistente_usuario_politica"
     __table_args__ = (
+        # Una política por cuenta; los homónimos de conjuntos distintos pueden
+        # tener policies independientes. Las filas legadas sin cuenta conservan
+        # unicidad por username_hash para el fallback por username.
         Index(
-            "uq_asistente_usuario_politica_username_hash",
+            "uq_asistente_usuario_politica_user_id",
+            "user_id",
+            unique=True,
+            sqlite_where=text("user_id IS NOT NULL"),
+            postgresql_where=text("user_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_asistente_usuario_politica_legacy_username_hash",
             "username_hash",
             unique=True,
+            sqlite_where=text("user_id IS NULL"),
+            postgresql_where=text("user_id IS NULL"),
         ),
     )
 

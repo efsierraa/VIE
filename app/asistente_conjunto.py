@@ -64,12 +64,23 @@ def _config_global(db: Session) -> AsistenteConfig | None:
 
 
 def _obtener_config_conjunto(
-    db: Session, conjunto_id: int, *, crear: bool = False
+    db: Session,
+    conjunto_id: int,
+    *,
+    crear: bool = False,
+    bloquear: bool = False,
 ) -> AsistenteConfigConjunto | None:
     consulta = db.query(AsistenteConfigConjunto).filter(
         AsistenteConfigConjunto.conjunto_id == conjunto_id
     )
-    reg = consulta.with_for_update().first() if crear else consulta.first()
+    if crear or bloquear:
+        reg = (
+            consulta.with_for_update()
+            .execution_options(populate_existing=True)
+            .first()
+        )
+    else:
+        reg = consulta.first()
     if reg is not None or not crear:
         return reg
     reg = AsistenteConfigConjunto(conjunto_id=conjunto_id)
@@ -452,6 +463,12 @@ def guardar_clave_propia(
             "asistente.config_falta_clave_cifrado", "configuracion_invalida"
         ) from exc
     reg.api_key_cifrada = cifrada
+    if not anterior:
+        # Al pasar de sin-clave a con-clave no debe sobrevivir un token de una
+        # clave eliminada por una carrera previa; el token solo nace al pedirlo.
+        reg.export_token_hash = None
+        reg.export_token_creado_at = None
+        reg.export_token_ultimo_uso_at = None
     autor = _username_actor(actor)
     reg.actualizado_por = autor
     reg.actualizado_at = momento
@@ -502,22 +519,57 @@ def eliminar_clave_propia(
 ) -> dict:
     """Elimina la clave propia y su token de exportación; conserva el presupuesto."""
     momento = ahora or utcnow()
-    reg = _obtener_config_conjunto(db, conjunto_id, crear=False)
-    if reg is None or not reg.api_key_cifrada:
+    reg = _obtener_config_conjunto(
+        db, conjunto_id, crear=False, bloquear=True
+    )
+    if reg is None:
         return estado_admin(db, conjunto_id)
+    habia_clave = bool(reg.api_key_cifrada)
     token_revocado = bool(reg.export_token_hash)
-    reg.api_key_cifrada = None
-    reg.export_token_hash = None
-    reg.export_token_creado_at = None
-    reg.export_token_ultimo_uso_at = None
+    if not habia_clave and not token_revocado:
+        return estado_admin(db, conjunto_id)
+    clave_anterior = reg.api_key_cifrada
+    actualizados = (
+        db.query(AsistenteConfigConjunto)
+        .filter(
+            AsistenteConfigConjunto.id == reg.id,
+            AsistenteConfigConjunto.api_key_cifrada == clave_anterior,
+        )
+        .update(
+            {
+                AsistenteConfigConjunto.api_key_cifrada: None,
+                AsistenteConfigConjunto.export_token_hash: None,
+                AsistenteConfigConjunto.export_token_creado_at: None,
+                AsistenteConfigConjunto.export_token_ultimo_uso_at: None,
+            },
+            synchronize_session=False,
+        )
+    )
+    if actualizados != 1:
+        db.rollback()
+        raise _error_dato(
+            "asistente.config_conflicto",
+            "conflicto_configuracion",
+            status_code=409,
+        )
+    accion = (
+        "clave_propia_eliminada"
+        if habia_clave
+        else "export_token_conjunto_revocado"
+    )
+    detalle = (
+        {"token_revocado": token_revocado}
+        if habia_clave
+        else {"activo": False}
+    )
     reg.actualizado_por = _username_actor(actor)
     reg.actualizado_at = momento
     username, texto = presupuesto._agregar_auditoria(
         db,
         actor=actor,
-        accion="clave_propia_eliminada",
+        accion=accion,
         entidad=f"asistente_config_conjunto:{conjunto_id}",
-        detalle={"token_revocado": token_revocado},
+        detalle=detalle,
         ahora=momento,
         conjunto_id=conjunto_id,
     )
@@ -540,7 +592,8 @@ def eliminar_clave_propia(
         token_revocado,
     )
     log.info(
-        "asistente_auditoria accion=clave_propia_eliminada por=%s entidad=asistente_config_conjunto:%s detalle=%s",
+        "asistente_auditoria accion=%s por=%s entidad=asistente_config_conjunto:%s detalle=%s",
+        accion,
         username,
         conjunto_id,
         texto,
@@ -730,22 +783,48 @@ def generar_token_exportacion_conjunto(
     ahora: datetime | None = None,
 ) -> dict:
     momento = ahora or utcnow()
-    resolucion = resolver_por_conjunto(db, conjunto_id)
-    if resolucion.origen_efectivo != "propia":
-        raise _error_dato(
-            "asistente_conjunto.requiere_clave_propia",
-            "sin_clave_propia",
-            status_code=409,
-        )
-    reg = _obtener_config_conjunto(db, conjunto_id, crear=False)
+    reg = _obtener_config_conjunto(
+        db, conjunto_id, crear=False, bloquear=True
+    )
     if reg is None:
         raise _error_dato(
             "asistente_conjunto.requiere_clave_propia",
             "sin_clave_propia",
             status_code=409,
         )
+    clave_actual, almacenada, ilegible = clave_propia_de_registro(reg)
+    if not almacenada or ilegible or not clave_actual:
+        db.rollback()
+        raise _error_dato(
+            "asistente_conjunto.requiere_clave_propia",
+            "sin_clave_propia",
+            status_code=409,
+        )
     token = secrets.token_urlsafe(presupuesto.EXPORT_TOKEN_BYTES)
-    reg.export_token_hash = presupuesto.hash_token_exportacion(token)
+    hash_token = presupuesto.hash_token_exportacion(token)
+    actualizados = (
+        db.query(AsistenteConfigConjunto)
+        .filter(
+            AsistenteConfigConjunto.id == reg.id,
+            AsistenteConfigConjunto.api_key_cifrada == reg.api_key_cifrada,
+        )
+        .update(
+            {
+                AsistenteConfigConjunto.export_token_hash: hash_token,
+                AsistenteConfigConjunto.export_token_creado_at: momento,
+                AsistenteConfigConjunto.export_token_ultimo_uso_at: None,
+            },
+            synchronize_session=False,
+        )
+    )
+    if actualizados != 1:
+        db.rollback()
+        raise _error_dato(
+            "asistente.config_conflicto",
+            "conflicto_configuracion",
+            status_code=409,
+        )
+    reg.export_token_hash = hash_token
     reg.export_token_creado_at = momento
     reg.export_token_ultimo_uso_at = None
     reg.actualizado_por = _username_actor(actor)
@@ -782,7 +861,12 @@ def generar_token_exportacion_conjunto(
         conjunto_id,
         texto,
     )
-    return {"token": token, **_estado_token_reg(reg)}
+    return {
+        "token": token,
+        "activo": True,
+        "creado_at": presupuesto.formatear_iso_utc(momento),
+        "ultimo_uso_at": None,
+    }
 
 
 def revocar_token_exportacion_conjunto(
@@ -793,9 +877,29 @@ def revocar_token_exportacion_conjunto(
     ahora: datetime | None = None,
 ) -> dict:
     momento = ahora or utcnow()
-    reg = _obtener_config_conjunto(db, conjunto_id, crear=False)
+    reg = _obtener_config_conjunto(
+        db, conjunto_id, crear=False, bloquear=True
+    )
     if reg is None or not reg.export_token_hash:
         return _estado_token_reg(reg)
+    actualizados = (
+        db.query(AsistenteConfigConjunto)
+        .filter(
+            AsistenteConfigConjunto.id == reg.id,
+            AsistenteConfigConjunto.export_token_hash == reg.export_token_hash,
+        )
+        .update(
+            {
+                AsistenteConfigConjunto.export_token_hash: None,
+                AsistenteConfigConjunto.export_token_creado_at: None,
+                AsistenteConfigConjunto.export_token_ultimo_uso_at: None,
+            },
+            synchronize_session=False,
+        )
+    )
+    if actualizados != 1:
+        db.rollback()
+        return _estado_token_reg(None)
     reg.export_token_hash = None
     reg.export_token_creado_at = None
     reg.export_token_ultimo_uso_at = None

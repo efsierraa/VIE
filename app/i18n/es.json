@@ -2018,6 +2018,7 @@
   "asistente.filtro_invalido": "El filtro conjunto_id debe ser un entero positivo.",
   "asistente.formato_invalido": "El formato debe ser json o csv.",
   "asistente.usuario_no_encontrado": "El usuario no existe.",
+  "asistente.usuario_ambiguo": "Hay más de una cuenta con ese usuario; indica user_id o conjunto_id.",
   "asistente.export_token_invalido": "El token de exportación no es válido o fue revocado.",
   "error.zona_horaria.invalida": "Zona horaria no válida para este país: «{zona}»",
   "admin.config_zona_horaria": "Zona horaria",

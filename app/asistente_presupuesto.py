@@ -976,7 +976,7 @@ def contar_eventos_usuario(
 def obtener_politica(
     db: Session, username: str, *, user_id: int | None = None
 ) -> AsistenteUsuarioPolitica | None:
-    if not username:
+    if not username and user_id is None:
         return None
     if user_id is not None:
         fila = (
@@ -986,7 +986,9 @@ def obtener_politica(
         )
         if fila is not None:
             return fila
-        # Políticas legadas sin user_id: solo se aceptan si la cuenta coincide.
+        if not username:
+            return None
+        # Políticas legadas sin user_id: solo se aceptan si el username coincide.
         return (
             db.query(AsistenteUsuarioPolitica)
             .filter(
@@ -995,11 +997,24 @@ def obtener_politica(
             )
             .first()
         )
-    return (
+    # Sin cuenta asociada: preferir la fila legada y no elegir un homónimo al azar.
+    legada = (
         db.query(AsistenteUsuarioPolitica)
-        .filter(AsistenteUsuarioPolitica.username == username)
+        .filter(
+            AsistenteUsuarioPolitica.username == username,
+            AsistenteUsuarioPolitica.user_id.is_(None),
+        )
         .first()
     )
+    if legada is not None:
+        return legada
+    filas = (
+        db.query(AsistenteUsuarioPolitica)
+        .filter(AsistenteUsuarioPolitica.username == username)
+        .limit(2)
+        .all()
+    )
+    return filas[0] if len(filas) == 1 else None
 
 
 # --- Registro de eventos y auditoría ---
@@ -1409,15 +1424,163 @@ def _entrada_usuario(
     return entrada
 
 
-def _mapa_usuarios(db: Session) -> dict[str, User]:
-    usuarios: dict[str, User] = {}
-    for usuario in db.query(User).order_by(User.id).all():
-        usuarios.setdefault(usuario.username, usuario)
-    return usuarios
+def _usuarios_para_eventos(
+    db: Session,
+    eventos: dict[str, AsistenteUsoEvento | None],
+    *,
+    conjunto_id: int | None = None,
+    user_id: int | None = None,
+) -> dict[str, User | None]:
+    """Resuelve la cuenta de cada evento por user_id y conjunto_id.
+
+    Nunca elige el primer User global por username: en un alcance por conjunto
+    solo acepta cuentas de ese conjunto y, sin alcance, solo una coincidencia
+    única cuando el evento no trae cuenta ni conjunto.
+    """
+    resultado: dict[str, User | None] = {}
+    if user_id is not None:
+        cuenta = db.get(User, int(user_id))
+        if cuenta is not None and (
+            conjunto_id is None or cuenta.conjunto_id == conjunto_id
+        ):
+            for username in eventos:
+                if cuenta.username == username:
+                    resultado[username] = cuenta
+                    break
+    ids = {
+        int(evento.user_id)
+        for evento in eventos.values()
+        if evento is not None and evento.user_id is not None
+    }
+    por_id: dict[int, User] = {}
+    if ids:
+        for cuenta in db.query(User).filter(User.id.in_(ids)).all():
+            if conjunto_id is not None and cuenta.conjunto_id != conjunto_id:
+                continue
+            por_id[cuenta.id] = cuenta
+    pendientes: dict[str, AsistenteUsoEvento | None] = {}
+    for username, evento in eventos.items():
+        if username in resultado:
+            continue
+        if evento is not None and evento.user_id is not None:
+            cuenta = por_id.get(int(evento.user_id))
+            if cuenta is not None and (
+                evento.conjunto_id is None
+                or cuenta.conjunto_id == evento.conjunto_id
+            ):
+                resultado[username] = cuenta
+                continue
+        pendientes[username] = evento
+    if pendientes:
+        objetivo_conjunto = (
+            int(conjunto_id) if conjunto_id is not None else None
+        )
+        por_conjunto_username: dict[tuple[int, str], User] = {}
+        usernames_pendientes = set(pendientes)
+        if objetivo_conjunto is not None:
+            conjuntos_objetivo = {objetivo_conjunto}
+        else:
+            conjuntos_objetivo = {
+                int(evento.conjunto_id)
+                for evento in pendientes.values()
+                if evento is not None and evento.conjunto_id is not None
+            }
+        if conjuntos_objetivo:
+            for cuenta in (
+                db.query(User)
+                .filter(
+                    User.username.in_(usernames_pendientes),
+                    User.conjunto_id.in_(conjuntos_objetivo),
+                )
+                .order_by(User.id)
+                .all()
+            ):
+                por_conjunto_username.setdefault(
+                    (cuenta.conjunto_id, cuenta.username), cuenta
+                )
+        por_username: dict[str, list[User]] = {}
+        sin_conjunto = {
+            username
+            for username, evento in pendientes.items()
+            if objetivo_conjunto is None
+            and (evento is None or evento.conjunto_id is None)
+        }
+        if sin_conjunto:
+            for cuenta in (
+                db.query(User)
+                .filter(User.username.in_(sin_conjunto))
+                .order_by(User.id)
+                .all()
+            ):
+                por_username.setdefault(cuenta.username, []).append(cuenta)
+        for username, evento in pendientes.items():
+            objetivo = objetivo_conjunto
+            if (
+                objetivo is None
+                and evento is not None
+                and evento.conjunto_id is not None
+            ):
+                objetivo = int(evento.conjunto_id)
+            if objetivo is not None:
+                cuenta = por_conjunto_username.get((objetivo, username))
+            else:
+                candidatas = por_username.get(username, [])
+                cuenta = candidatas[0] if len(candidatas) == 1 else None
+            resultado[username] = cuenta
+    for username in eventos:
+        resultado.setdefault(username, None)
+    return resultado
 
 
-def _mapa_conjuntos(db: Session) -> dict[int, str]:
-    return {fila.id: fila.name for fila in db.query(Conjunto).all()}
+def _politicas_para_usuarios(
+    db: Session,
+    usuarios: dict[str, User | None],
+) -> dict[str, AsistenteUsuarioPolitica | None]:
+    """Asocia la política exacta por user_id y el fallback legado por username."""
+    ids = {cuenta.id for cuenta in usuarios.values() if cuenta is not None}
+    por_user_id: dict[int, AsistenteUsuarioPolitica] = {}
+    if ids:
+        for fila in (
+            db.query(AsistenteUsuarioPolitica)
+            .filter(AsistenteUsuarioPolitica.user_id.in_(ids))
+            .all()
+        ):
+            por_user_id[fila.user_id] = fila
+    legacy: dict[str, AsistenteUsuarioPolitica] = {}
+    usernames = {username for username in usuarios if username}
+    if usernames:
+        for fila in (
+            db.query(AsistenteUsuarioPolitica)
+            .filter(
+                AsistenteUsuarioPolitica.username.in_(usernames),
+                AsistenteUsuarioPolitica.user_id.is_(None),
+            )
+            .all()
+        ):
+            legacy[fila.username] = fila
+    resultado: dict[str, AsistenteUsuarioPolitica | None] = {}
+    for username, cuenta in usuarios.items():
+        fila = por_user_id.get(cuenta.id) if cuenta is not None else None
+        if fila is None:
+            fila = legacy.get(username)
+        resultado[username] = fila
+    return resultado
+
+
+def _nombres_conjuntos_usuarios(
+    db: Session, usuarios: dict[str, User | None]
+) -> dict[int, str]:
+    ids = {
+        cuenta.conjunto_id
+        for cuenta in usuarios.values()
+        if cuenta is not None and cuenta.conjunto_id is not None
+    }
+    if not ids:
+        return {}
+    return {
+        fila.id: fila.name or ""
+        for fila in db.query(Conjunto).filter(Conjunto.id.in_(ids)).all()
+    }
 
 
 def _agregados_uso(
@@ -1563,6 +1726,8 @@ def _entradas_usuarios(
     solo: set[str] | None = None,
     conjunto_id: int | None = None,
     clave_origen: str = "plataforma",
+    user_id: int | None = None,
+    exponer_politicas: bool | None = None,
 ) -> list[dict]:
     momento = ahora or utcnow()
     config = _config_para_alcance(db, conjunto_id)
@@ -1573,8 +1738,6 @@ def _entradas_usuarios(
         conjunto_id=conjunto_id,
         clave_origen=clave_origen,
     )
-    usuarios = _mapa_usuarios(db)
-    conjuntos = _mapa_conjuntos(db)
     agregados = _agregados_por_username(
         db,
         inicio,
@@ -1592,24 +1755,36 @@ def _entradas_usuarios(
         clave_origen=clave_origen,
     )
     if solo is None:
-        candidatos = {
-            username
-            for username, usuario in usuarios.items()
-            if usuario.role != "superadmin"
-            and (conjunto_id is None or usuario.conjunto_id == conjunto_id)
-        } | set(agregados)
+        consulta_usuarios = db.query(User.username).filter(
+            User.role != "superadmin"
+        )
+        if user_id is not None:
+            consulta_usuarios = consulta_usuarios.filter(User.id == int(user_id))
+        if conjunto_id is not None:
+            consulta_usuarios = consulta_usuarios.filter(
+                User.conjunto_id == conjunto_id
+            )
+        candidatos = {fila[0] for fila in consulta_usuarios.all()} | set(
+            agregados
+        )
     else:
         candidatos = set(solo)
+    eventos = {username: ultimos.get(username) for username in candidatos}
+    usuarios = _usuarios_para_eventos(
+        db,
+        eventos,
+        conjunto_id=conjunto_id,
+        user_id=user_id,
+    )
     politicas = (
-        {
-            fila.username: fila
-            for fila in db.query(AsistenteUsuarioPolitica)
-            .filter(AsistenteUsuarioPolitica.username.in_(candidatos or {""}))
-            .all()
-        }
-        if conjunto_id is None
+        _politicas_para_usuarios(db, usuarios)
+        if (conjunto_id is None and exponer_politicas is not False)
+        or exponer_politicas is True
         else {}
     )
+    conjuntos = _nombres_conjuntos_usuarios(db, usuarios)
+    if exponer_politicas is None:
+        exponer_politicas = conjunto_id is None
     entradas = []
     for username in candidatos:
         usuario = usuarios.get(username)
@@ -1622,11 +1797,11 @@ def _entradas_usuarios(
                 user=usuario,
                 conjunto_nombre=conjunto_nombre,
                 agregado=agregados.get(username, (0, 0, 0, 0, 0)),
-                ultimo_evento=ultimos.get(username),
+                ultimo_evento=eventos.get(username),
                 politica=politicas.get(username),
                 config=config,
                 contexto=contexto,
-                exponer_politicas=conjunto_id is None,
+                exponer_politicas=exponer_politicas,
             )
         )
     return entradas
@@ -2086,8 +2261,6 @@ def _resumen_top_usuarios(
     if not seleccion:
         return []
     usernames = {fila[0] for fila in seleccion}
-    usuarios = _mapa_usuarios(db)
-    conjuntos = _mapa_conjuntos(db)
     ultimos = _ultimos_eventos(
         db,
         inicio,
@@ -2096,23 +2269,23 @@ def _resumen_top_usuarios(
         conjunto_id=conjunto_id,
         clave_origen=clave_origen,
     )
+    eventos = {username: ultimos.get(username) for username in usernames}
+    usuarios = _usuarios_para_eventos(
+        db, eventos, conjunto_id=conjunto_id
+    )
     politicas = (
-        {
-            fila.username: fila
-            for fila in db.query(AsistenteUsuarioPolitica)
-            .filter(AsistenteUsuarioPolitica.username.in_(usernames))
-            .all()
-        }
+        _politicas_para_usuarios(db, usuarios)
         if conjunto_id is None
         else {}
     )
+    conjuntos = _nombres_conjuntos_usuarios(db, usuarios)
     resultado = []
     for username, solicitudes, tokens, costo, demoradas in seleccion:
         usuario = usuarios.get(username)
         conjunto_nombre = ""
         if usuario is not None and usuario.conjunto_id is not None:
             conjunto_nombre = conjuntos.get(usuario.conjunto_id, "")
-        evento = ultimos.get(username)
+        evento = eventos.get(username)
         politica = politicas.get(username)
         nombre = ""
         if usuario is not None:
@@ -2216,22 +2389,45 @@ def actualizar_politica_usuario(
     datos: Any,
     *,
     actor: User | str,
+    user_id: int | None = None,
+    conjunto_id: int | None = None,
     ahora: datetime | None = None,
 ) -> dict:
-    """Valida, aplica y audita un PATCH de política individual."""
+    """Valida, aplica y audita un PATCH de política individual.
+
+    El conflicto entre homónimos de conjuntos distintos se evita filtrando por
+    `user_id` o `conjunto_id` cuando se indican; sin selector y con más de una
+    cuenta coincidente responde 409 en lugar de elegir la primera.
+    """
     momento = ahora or utcnow()
     username = (username_entrada or "").strip().lower()
-    usuario = (
-        db.query(User).filter(User.username == username).order_by(User.id).first()
-        if username
-        else None
+    consulta = db.query(User)
+    if username:
+        consulta = consulta.filter(User.username == username)
+    if user_id is not None:
+        consulta = consulta.filter(User.id == int(user_id))
+    if conjunto_id is not None:
+        consulta = consulta.filter(User.conjunto_id == int(conjunto_id))
+    usuarios = (
+        consulta.order_by(User.id).limit(2).all()
+        if username or user_id is not None
+        else []
     )
-    if usuario is None:
+    if not usuarios:
         raise DatoAsistenteInvalido(
             "usuario_no_encontrado", "asistente.usuario_no_encontrado", status_code=404
         )
+    if len(usuarios) > 1:
+        raise DatoAsistenteInvalido(
+            "usuario_ambiguo", "asistente.usuario_ambiguo", status_code=409
+        )
+    usuario = usuarios[0]
+    if not username:
+        username = (usuario.username or "").strip().lower()
+    usuario_id = int(usuario.id)
+    usuario_conjunto_id = usuario.conjunto_id
     normalizado = normalizar_politica_patch(datos, ahora=momento)
-    politica = obtener_politica(db, username)
+    politica = obtener_politica(db, username, user_id=usuario_id)
     if politica is None:
         politica = AsistenteUsuarioPolitica(username=username, user_id=usuario.id)
         db.add(politica)
@@ -2299,7 +2495,14 @@ def actualizar_politica_usuario(
         db.rollback()
     inicio = momento.date() - timedelta(days=DIAS_POR_DEFECTO - 1)
     entradas = _entradas_usuarios(
-        db, inicio, momento.date(), ahora=momento, solo={username}
+        db,
+        inicio,
+        momento.date(),
+        ahora=momento,
+        solo={username},
+        conjunto_id=usuario_conjunto_id,
+        user_id=usuario_id,
+        exponer_politicas=True,
     )
     if not entradas:
         raise DatoAsistenteInvalido(

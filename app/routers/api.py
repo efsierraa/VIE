@@ -5254,10 +5254,16 @@ def actualizar_usuario_asistente(
     username: str,
     request: Request,
     data: Any = Body(...),
+    user_id: int | None = None,
+    conjunto_id: int | None = None,
     admin: User = Depends(require_api(ROLE_SUPERADMIN)),
     db: Session = Depends(get_db),
 ):
-    """Fija allowance diaria, delay o penalización de un usuario."""
+    """Fija allowance diaria, delay o penalización de un usuario.
+
+    Con homónimos entre conjuntos, `user_id` o `conjunto_id` de query fijan la
+    cuenta exacta; sin selector una coincidencia múltiple responde 409.
+    """
     if not isinstance(data, dict):
         return _error_plataforma_asistente_texto(
             request,
@@ -5267,7 +5273,12 @@ def actualizar_usuario_asistente(
         )
     try:
         usuario = asistente_presupuesto.actualizar_politica_usuario(
-            db, username, data, actor=admin
+            db,
+            username,
+            data,
+            actor=admin,
+            user_id=user_id,
+            conjunto_id=conjunto_id,
         )
     except asistente_presupuesto.DatoAsistenteInvalido as exc:
         return _error_plataforma_asistente(request, exc)

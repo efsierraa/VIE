@@ -1456,19 +1456,6 @@ def _migrar_pii() -> None:
                 )
 
     if "asistente_usuario_politica" in tablas:
-        with engine.begin() as conn:
-            duplicados = conn.exec_driver_sql(
-                "SELECT username_hash, COUNT(*) FROM asistente_usuario_politica "
-                "WHERE username_hash IS NOT NULL "
-                "GROUP BY username_hash HAVING COUNT(*) > 1"
-            ).all()
-        if duplicados:
-            detalle = ", ".join(str(fila[0])[:12] for fila in duplicados[:5])
-            raise RuntimeError(
-                "Hay políticas de usuario repetidas en asistente_usuario_politica "
-                f"y no se puede crear el índice único: {detalle}. Corrige los "
-                "duplicados y vuelve a arrancar."
-            )
         insp_pol = inspect(engine)
         restricciones = insp_pol.get_unique_constraints("asistente_usuario_politica")
         indices = insp_pol.get_indexes("asistente_usuario_politica")
@@ -1482,15 +1469,45 @@ def _migrar_pii() -> None:
             for indice in indices:
                 if not indice.get("unique"):
                     continue
-                if list(indice.get("column_names") or []) != ["username"]:
-                    continue
-                if indice.get("duplicates_constraint"):
-                    continue
-                conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{indice["name"]}"')
+                columnas = list(indice.get("column_names") or [])
+                nombre = indice.get("name") or ""
+                if columnas == ["username"]:
+                    if indice.get("duplicates_constraint"):
+                        continue
+                    conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
+                elif nombre == "uq_asistente_usuario_politica_username_hash":
+                    conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{nombre}"')
+        with engine.begin() as conn:
+            duplicados_cuenta = conn.exec_driver_sql(
+                "SELECT user_id, COUNT(*) FROM asistente_usuario_politica "
+                "WHERE user_id IS NOT NULL GROUP BY user_id HAVING COUNT(*) > 1"
+            ).all()
+            duplicados_legado = conn.exec_driver_sql(
+                "SELECT username_hash, COUNT(*) FROM asistente_usuario_politica "
+                "WHERE user_id IS NULL AND username_hash IS NOT NULL "
+                "GROUP BY username_hash HAVING COUNT(*) > 1"
+            ).all()
+        if duplicados_cuenta or duplicados_legado:
+            detalle = ", ".join(
+                str(fila[0])[:12] for fila in (duplicados_cuenta + duplicados_legado)[:5]
+            )
+            raise RuntimeError(
+                "Hay políticas de usuario repetidas por cuenta o legado sin user_id "
+                f"en asistente_usuario_politica y no se puede crear el índice único: {detalle}. "
+                "Corrige los duplicados y vuelve a arrancar."
+            )
+        with engine.begin() as conn:
             conn.exec_driver_sql(
                 "CREATE UNIQUE INDEX IF NOT EXISTS "
-                "uq_asistente_usuario_politica_username_hash "
-                "ON asistente_usuario_politica (username_hash)"
+                "uq_asistente_usuario_politica_user_id "
+                "ON asistente_usuario_politica (user_id) "
+                "WHERE user_id IS NOT NULL"
+            )
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS "
+                "uq_asistente_usuario_politica_legacy_username_hash "
+                "ON asistente_usuario_politica (username_hash) "
+                "WHERE user_id IS NULL"
             )
     if "asistente_uso_evento" in tablas:
         with engine.begin() as conn:

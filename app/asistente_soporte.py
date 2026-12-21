@@ -1797,6 +1797,13 @@ def _fotos_de_respuesta(
     return datos
 
 
+def _plataforma_habilitada_ahora() -> bool:
+    """Lee el interruptor maestro en una sesión fresca justo antes del modelo."""
+    with SessionLocal() as fresca:
+        reg = fresca.get(AsistenteConfig, 1)
+        return True if reg is None else bool(reg.habilitado)
+
+
 def _snapshot_usuario(usuario) -> dict:
     """Snapshot estable para eventos y políticas; nunca incluye datos privados."""
     if usuario is None:
@@ -2078,6 +2085,10 @@ def responder_pregunta(
             usar_vision=vision,
         )
         _uso_ultima_llamada.set(None)
+        if not _plataforma_habilitada_ahora():
+            raise AsistenteDesactivado(
+                i18n.traducir(idioma_actual, "asistente.desactivado")
+            )
         contenido = llamar_modelo(
             mensajes,
             url=config_modelo["url"],
@@ -2094,6 +2105,8 @@ def responder_pregunta(
         )
         respuesta.update(_fotos_de_respuesta(fotos_actuales, vision, idioma_actual))
         exito = True
+    except AsistenteDesactivado:
+        raise
     except ModeloError:
         capturado = consumir_uso_llamada()
         if capturado:

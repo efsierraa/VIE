@@ -2061,6 +2061,7 @@
   "asistente.filtro_invalido": "Le filtre conjunto_id doit être un entier positif.",
   "asistente.formato_invalido": "Le format doit être json ou csv.",
   "asistente.usuario_no_encontrado": "L’utilisateur n’existe pas.",
+  "asistente.usuario_ambiguo": "Plusieurs comptes portent ce nom d’utilisateur ; indiquez user_id ou conjunto_id.",
   "asistente.export_token_invalido": "Le jeton d’exportation est invalide ou a été révoqué.",
   "plataforma.uso_titulo": "Utilisation et budget de l’assistant",
   "plataforma.uso_reintentar": "Réessayer",

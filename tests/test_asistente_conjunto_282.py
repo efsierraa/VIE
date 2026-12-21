@@ -565,6 +565,38 @@ def test_interruptor_global_manda_sobre_clave_propia(client, monkeypatch):
         assert db.query(AsistenteUsoDiario).count() == 0
 
 
+def test_revalida_interruptor_global_justo_antes_de_llamar_con_clave_propia(
+    client, monkeypatch
+):
+    login(client, "admin1")
+    assert client.post("/api/admin/asistente/clave", json={"api_key": CLAVE_PROPIA}).status_code == 200
+    assert (
+        client.patch(
+            "/api/admin/asistente/presupuesto",
+            json={"presupuesto_mensual_tokens": 1000},
+        ).status_code
+        == 200
+    )
+    llamadas = _mock_modelo(monkeypatch)
+    original = asistente_soporte.construir_mensajes
+    apagado = {"hecho": False}
+
+    def construir_y_apagar(*args, **kwargs):
+        if not apagado["hecho"]:
+            apagado["hecho"] = True
+            _config_global(habilitado=False)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(asistente_soporte, "construir_mensajes", construir_y_apagar)
+    login(client, "guarda1")
+    r = client.post("/api/asistente/pregunta", json={"pregunta": PREGUNTA})
+    assert r.status_code == 503, r.text
+    assert r.json()["motivo"] == "desactivado"
+    assert llamadas == []
+    with SessionLocal() as db:
+        assert db.query(AsistenteUsoEvento).count() == 0
+
+
 # --- Resolución, presupuestos y precios -------------------------------------
 
 
@@ -975,6 +1007,154 @@ def test_resumen_usuarios_eventos_dashboard_solo_del_conjunto(client, monkeypatc
     assert global_datos["presupuesto"]["mensual_tokens"] == 0
 
 
+def test_resumen_top_usuarios_homonimos_no_mezcla_datos_de_otro_conjunto(client):
+    cid_b, _ = _crear_conjunto("Conjunto B Homónimos 282", "b282")
+    casos = []
+    for etiqueta, nombres, apellidos in (
+        ("a", "PropiaA", "CorrectaA"),
+        ("b", "PropiaB", "CorrectaB"),
+    ):
+        username = f"hom282{etiqueta}{uuid4().hex[:6]}"
+        id_b = crear_cuenta_activa(
+            username,
+            role="residente",
+            nombres="Intruso",
+            apellidos="Ajeno",
+            conjunto_id=cid_b,
+        )
+        # La cuenta de A se crea después para que la antigua búsqueda global
+        # por username eligiera la de B (id menor) y provocara la fuga.
+        id_a = crear_cuenta_activa(
+            username,
+            role="guarda",
+            nombres=nombres,
+            apellidos=apellidos,
+            conjunto_id=conjunto_test_id(),
+        )
+        _USUARIOS_CREADOS.extend([id_b, id_a])
+        casos.append((username, id_a, id_b))
+    login(client, "admin1")
+    assert client.post("/api/admin/asistente/clave", json={"api_key": CLAVE_PROPIA}).status_code == 200
+    periodo = _periodo_actual()
+    username_a, id_a_1, _ = casos[0]
+    username_b, id_b_2, _ = casos[1]
+    _evento(
+        username=username_a,
+        rol="",
+        user_id=id_a_1,
+        conjunto="",
+        conjunto_id=conjunto_test_id(),
+        tokens_total=200,
+        costo_usd=Decimal("0.002000"),
+        clave_origen="propia",
+    )
+    # Evento legado sin user_id: debe resolver la cuenta de A por conjunto_id.
+    _evento(
+        username=username_b,
+        rol="",
+        user_id=None,
+        conjunto="",
+        conjunto_id=conjunto_test_id(),
+        tokens_total=100,
+        costo_usd=Decimal("0.001000"),
+        clave_origen="propia",
+    )
+    r = client.get(
+        f"/api/admin/asistente/resumen?desde={periodo['desde']}&hasta={periodo['hasta']}"
+    )
+    assert r.status_code == 200, r.text
+    top = {fila["username"]: fila for fila in r.json()["top_usuarios"]}
+    for username, nombres, apellidos in (
+        (username_a, "PropiaA", "CorrectaA"),
+        (username_b, "PropiaB", "CorrectaB"),
+    ):
+        fila = top[username]
+        assert fila["nombre"] == f"{nombres} {apellidos}"
+        assert fila["rol"] == "guarda"
+        assert fila["conjunto"] == "Conjunto Test"
+    assert "Intruso" not in r.text
+    assert "Ajeno" not in r.text
+
+
+def test_politica_usuario_homonimos_usa_user_id_y_conjunto_sin_mezclar():
+    superadmin, _ = _crear_superadmin()
+    cid_b, _ = _crear_conjunto("Conjunto B Políticas 282", "b282")
+    username = f"pol282{uuid4().hex[:6]}"
+    id_b = crear_cuenta_activa(
+        username,
+        role="residente",
+        nombres="HomonimoB",
+        apellidos="Ajeno",
+        conjunto_id=cid_b,
+    )
+    id_a = crear_cuenta_activa(
+        username,
+        role="guarda",
+        nombres="HomonimoA",
+        apellidos="Propio",
+        conjunto_id=conjunto_test_id(),
+    )
+    _USUARIOS_CREADOS.extend([id_b, id_a])
+
+    r = superadmin.patch(
+        f"/api/plataforma/asistente/usuarios/{username}",
+        json={"allowance_diaria": 9},
+    )
+    assert r.status_code == 409, r.text
+    assert r.json()["motivo"] == "usuario_ambiguo"
+
+    r = superadmin.patch(
+        f"/api/plataforma/asistente/usuarios/{username}?user_id={id_a}",
+        json={"allowance_diaria": 2, "delay_segundos": 15},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["usuario"]["allowance_diaria"] == 2
+    assert r.json()["usuario"]["delay_segundos"] == 15
+    r = superadmin.patch(
+        f"/api/plataforma/asistente/usuarios/{username}?conjunto_id={cid_b}",
+        json={"allowance_diaria": 4},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["usuario"]["allowance_diaria"] == 4
+
+    with SessionLocal() as db:
+        filas = (
+            db.query(AsistenteUsuarioPolitica)
+            .filter(AsistenteUsuarioPolitica.username == username)
+            .all()
+        )
+        por_user = {fila.user_id: fila for fila in filas}
+        assert set(por_user) == {id_a, id_b}
+        assert por_user[id_a].allowance_diaria == 2
+        assert por_user[id_a].delay_segundos == 15
+        assert por_user[id_b].allowance_diaria == 4
+        assert por_user[id_b].delay_segundos == 0
+        assert asistente_presupuesto.obtener_politica(
+            db, username, user_id=id_a
+        ).user_id == id_a
+        assert asistente_presupuesto.obtener_politica(
+            db, username, user_id=id_b
+        ).user_id == id_b
+
+        db.delete(por_user[id_b])
+        db.commit()
+        assert asistente_presupuesto.obtener_politica(
+            db, username, user_id=id_b
+        ) is None
+        db.add(
+            AsistenteUsuarioPolitica(
+                username=username, user_id=None, allowance_diaria=1
+            )
+        )
+        db.commit()
+        legado = asistente_presupuesto.obtener_politica(
+            db, username, user_id=id_b
+        )
+        assert legado is not None
+        assert legado.user_id is None
+        assert legado.allowance_diaria == 1
+
+
 def test_token_exportacion_conjunto_revocable_y_aislado(client):
     admin_b = TestClient(app)
     cid_b, codigo_b, usuario_b = _preparar_dos_conjuntos(client, admin_b)
@@ -1088,6 +1268,73 @@ def test_eliminar_clave_revoca_token_exportacion(client):
 
 
 # --- Permisos, aislamiento y secretos ---------------------------------------
+
+
+def test_carrera_eliminar_clave_y_generar_token_no_reactiva(client):
+    login(client, "admin1")
+    assert client.post("/api/admin/asistente/clave", json={"api_key": CLAVE_PROPIA}).status_code == 200
+    token_viejo = client.post("/api/admin/asistente/export-token").json()["token"]
+
+    # La sesión con la fila ya cargada simula la comprobación obsoleta del
+    # generador: tras eliminar la clave en otra transacción debe releer y fallar.
+    with SessionLocal() as db_vieja:
+        db_vieja.query(AsistenteConfigConjunto).filter_by(
+            conjunto_id=conjunto_test_id()
+        ).first()
+        with SessionLocal() as db_elimina:
+            asistente_conjunto.eliminar_clave_propia(
+                db_elimina, conjunto_test_id(), actor="admin1"
+            )
+        with pytest.raises(asistente_presupuesto.DatoAsistenteInvalido) as exc:
+            asistente_conjunto.generar_token_exportacion_conjunto(
+                db_vieja, conjunto_test_id(), actor="admin1"
+            )
+        assert exc.value.motivo == "sin_clave_propia"
+        db_vieja.rollback()
+
+    with SessionLocal() as db:
+        reg = (
+            db.query(AsistenteConfigConjunto)
+            .filter_by(conjunto_id=conjunto_test_id())
+            .one()
+        )
+        assert reg.api_key_cifrada is None
+        assert reg.export_token_hash is None
+    anonimo = TestClient(app)
+    r = anonimo.get(
+        "/api/admin/asistente/exportar",
+        headers={"Authorization": f"Bearer {token_viejo}"},
+    )
+    assert r.status_code == 401
+
+    # Un hash huérfano de una carrera previa no debe reactivarse al guardar
+    # una clave nueva.
+    with SessionLocal() as db:
+        reg = (
+            db.query(AsistenteConfigConjunto)
+            .filter_by(conjunto_id=conjunto_test_id())
+            .one()
+        )
+        reg.export_token_hash = asistente_presupuesto.hash_token_exportacion(
+            token_viejo
+        )
+        reg.export_token_creado_at = utcnow()
+        db.commit()
+    login(client, "admin1")
+    assert client.post("/api/admin/asistente/clave", json={"api_key": CLAVE_PROPIA_2}).status_code == 200
+    with SessionLocal() as db:
+        reg = (
+            db.query(AsistenteConfigConjunto)
+            .filter_by(conjunto_id=conjunto_test_id())
+            .one()
+        )
+        assert reg.api_key_cifrada is not None
+        assert reg.export_token_hash is None
+    r = anonimo.get(
+        "/api/admin/asistente/exportar",
+        headers={"Authorization": f"Bearer {token_viejo}"},
+    )
+    assert r.status_code == 401
 
 
 def test_permisos_de_endpoints_admin_asistente(client):

@@ -2018,6 +2018,7 @@
   "asistente.filtro_invalido": "The conjunto_id filter must be a positive integer.",
   "asistente.formato_invalido": "Format must be json or csv.",
   "asistente.usuario_no_encontrado": "The user does not exist.",
+  "asistente.usuario_ambiguo": "More than one account has that username; provide user_id or conjunto_id.",
   "asistente.export_token_invalido": "The export token is invalid or has been revoked.",
   "error.zona_horaria.invalida": "Time zone not valid for this country: “{zona}”",
   "admin.config_zona_horaria": "Time zone",
