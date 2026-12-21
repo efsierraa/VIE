@@ -348,6 +348,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       if (columnasCompletas) bloquearCsv(btnPreview, false);
       btnConfirm.removeAttribute("aria-busy");
       btnConfirm.disabled = !confirmarHabilitado;
+      if (!confirmarHabilitado) btnConfirm.hidden = true;
     }
   });
 
@@ -420,6 +421,7 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       // Cualquier intento de importación termina ocultando el confirmar:
       // éxito, error de servidor o fallo de red. Tras un error se revisa de
       // nuevo el archivo antes de reintentar.
+      confirmarHabilitado = false;
       btnConfirm.hidden = true;
       btnConfirm.disabled = true;
     }
@@ -433,6 +435,8 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     btnConfirm.hidden = true;
   }
 
+  // Cambiar el archivo invalida la petición anterior: este listener deja el
+  // estado listo para revisar el archivo nuevo y los finally obsoletos salen.
   inputCsv.addEventListener("change", () => {
     generacionCsv += 1;
     enviando = false;

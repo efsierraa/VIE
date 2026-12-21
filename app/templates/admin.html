@@ -14,6 +14,7 @@
   <a class="stat" href="/admin/cuentas?estado=activa"><strong>{{ stats.activos }}</strong><span>{{ t('admin.cuentas_activas') }}</span></a>
 </div>
 
+{% if user.role == 'admin' %}
 <section class="card" id="paquetes-csv-atajo">
   <h2>{{ t('admin.paquetes_csv_titulo') }}</h2>
   <p class="hint">{{ t('admin.paquetes_csv_intro') }}</p>
@@ -22,6 +23,7 @@
     <a class="button secundario" href="/admin/paquetes/plantilla.csv" download>{{ t('paquetes_csv.descargar_plantilla') }}</a>
   </div>
 </section>
+{% endif %}
 
 {% set torre_lower = cfg.etiqueta_torre|lower %}
 {% set apartamento_lower = cfg.etiqueta_apartamento|lower %}

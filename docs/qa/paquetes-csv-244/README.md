@@ -11,6 +11,9 @@ español e inglés, a 390 × 844, 610 × 900 y 1100 × 900 px.
   canales SMTP/WhatsApp vacíos.
 - Cuentas de QA: `admin_qa` (rol `admin`, conjunto `qa244`) y `residente_qa`
   (residente, torre `1`, apartamento `101`).
+- Los valores `0` de `VIE_ENFORCE_ADMIN_2FA`, `VIE_COOKIE_SECURE` y
+  `VIE_RATE_LIMIT` son solo de este entorno local de QA; no deben copiarse a
+  producción.
 - Navegador: Chrome headless controlado por CDP, DPR 1.
 - El archivo de muestra es `muestra.csv`: 5 filas con 2 recepciones válidas, 1 duplicada
   por `marca_unica` y 2 rechazadas (fecha inválida y estado `entregado`). Se subió por el
