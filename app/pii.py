@@ -347,9 +347,12 @@ class _HashComparator(TypeDecorator.Comparator):
         if isinstance(other, str):
             digests = _digests_hmac(self.campo, other)
             if not digests:
-                return self._columna().is_(None)
+                return self.expr == other
             return or_(*(self._columna() == digest for digest in digests))
-        return self.expr == other
+        raise TypeError(
+            "Comparar un campo PII requiere un valor str o None; "
+            "las columnas cifradas no admiten comparación directa"
+        )
 
     def __eq__(self, other):
         return self._coincide(other)
@@ -360,9 +363,12 @@ class _HashComparator(TypeDecorator.Comparator):
         if isinstance(other, str):
             digests = _digests_hmac(self.campo, other)
             if not digests:
-                return self._columna().isnot(None)
+                return self.expr != other
             return and_(*(self._columna() != digest for digest in digests))
-        return self.expr != other
+        raise TypeError(
+            "Comparar un campo PII requiere un valor str o None; "
+            "las columnas cifradas no admiten comparación directa"
+        )
 
     def in_(self, other):
         try:
@@ -386,7 +392,7 @@ class _HashComparator(TypeDecorator.Comparator):
         if hashes:
             expresiones.append(self._columna().in_(hashes))
         if vacios:
-            expresiones.append(self._columna().is_(None))
+            expresiones.append(self.expr.in_(vacios))
         if otros:
             expresiones.append(self.expr.in_(otros))
         if not expresiones:

@@ -3451,7 +3451,11 @@ def registrar_paquete_tercero(
     db.add(pkg)
     db.commit()
     db.refresh(pkg)
-    log.info("paquete_tercero_registrado nombre=%s por=%s", nombre, guard.username)
+    log.info(
+        "paquete_tercero_registrado nombre=%s por=%s",
+        pii.hmac_campo("nombre", nombre),
+        pii.hmac_campo("username", guard.username),
+    )
     token = sign_package(pkg.uuid)
     lineas = [f"Código: {pkg.short_code}"]
     destino = texto_destino(guard, tower, apartment)
@@ -3740,7 +3744,12 @@ def entregar_paquete(
     pkg.metodo_entrega = metodo
     pkg.photo_delete_after = utcnow() + timedelta(days=DIAS_FOTO_ENTREGADA)
     db.commit()
-    log.info("paquete_entregado codigo=%s por=%s metodo=%s", pkg.short_code or "sin_codigo", guard.username, metodo)
+    log.info(
+        "paquete_entregado codigo=%s por=%s metodo=%s",
+        pkg.short_code or "sin_codigo",
+        pii.hmac_campo("username", guard.username),
+        metodo,
+    )
     return {"ok": True, "package": package_dict(pkg)}
 
 

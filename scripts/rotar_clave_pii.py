@@ -31,9 +31,10 @@ def main() -> int:
         return 2
     engine = None
     try:
-        from app.database import engine
+        from app.database import engine as _engine
         from app.main import migrar_pii
 
+        engine = _engine
         migrar_pii()
     except Exception as exc:  # mensaje explícito, sin PII ni clave
         try:

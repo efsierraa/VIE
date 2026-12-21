@@ -472,6 +472,8 @@ def _validar_fila(
 
     marca_unica = valores["marca_unica"]
     normalizado_marca = _normalizar_texto(marca_unica)
+    if marca_unica and not normalizado_marca:
+        marca_unica = ""
     digest_marca = (
         pii.hmac_campo("contingencia", normalizado_marca)
         if normalizado_marca

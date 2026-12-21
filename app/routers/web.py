@@ -635,6 +635,7 @@ def paginar(query, pagina: int, por: int):
 
 def paginar_lista(items: list, pagina: int, por: int):
     """Paginación en memoria con la misma semántica que `paginar`."""
+    pagina = max(pagina, 1)
     inicio = (pagina - 1) * por
     return items[inicio : inicio + por], pagina > 1, len(items) > inicio + por
 
