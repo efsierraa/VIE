@@ -1738,10 +1738,13 @@ def _ejecutar_csv_paquetes(funcion, admin_id: int, raw: bytes, nombre: str) -> d
 
 @router.post("/admin/paquetes/csv/preview")
 async def preview_paquetes_csv(
+    request: Request,
     file: UploadFile = File(...),
     admin: User = Depends(require_api("admin")),
 ):
     """Valida el CSV de contingencia fila por fila sin crear paquetes."""
+    verificar_limite(request, "paquetes-csv", 30, 600)
+    registrar_intento(request, "paquetes-csv")
     exigir_conjunto(admin)
     raw, nombre = await _leer_csv_paquetes(file)
     return await run_in_threadpool(
@@ -1751,10 +1754,13 @@ async def preview_paquetes_csv(
 
 @router.post("/admin/paquetes/csv/importar")
 async def import_paquetes_csv(
+    request: Request,
     file: UploadFile = File(...),
     admin: User = Depends(require_api("admin")),
 ):
     """Importa las filas válidas en `en_porteria`, sin duplicar ni notificar."""
+    verificar_limite(request, "paquetes-csv", 30, 600)
+    registrar_intento(request, "paquetes-csv")
     exigir_conjunto(admin)
     raw, nombre = await _leer_csv_paquetes(file)
     return await run_in_threadpool(

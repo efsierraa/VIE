@@ -776,7 +776,7 @@ def _agregar_columnas_contingencia_paquetes() -> None:
                 conn.exec_driver_sql(sentencias[columna])
         except SQLAlchemyError as error:
             presentes = {c["name"] for c in inspect(engine).get_columns("packages")}
-            if not _error_columna_existente(error, columna) or columna not in presentes:
+            if columna not in presentes:
                 _vie_log.exception(
                     "contingencia_paquetes_migracion_fallo columna=%s original=%s",
                     columna,

@@ -2204,8 +2204,11 @@ small.nota-manual { color: var(--gris-texto); }
 .chip.estado-csv-duplicado { background: var(--alerta-suave); color: #8d6e00; }
 .chip.estado-csv-error { background: var(--error-suave); color: var(--error); }
 .paquetes-csv-dato + .paquetes-csv-dato { margin-top: 0.15rem; }
-.table-wrap table#paquetes-csv-tabla { min-width: 0; }
+.table-wrap #paquetes-csv-tabla { min-width: 0; }
 @media (min-width: 701px) {
   #paquetes-csv-tabla [data-columna="linea"] { width: 4rem; min-width: 4rem; white-space: nowrap; }
   #paquetes-csv-tabla [data-columna="paquete"] { min-width: 12rem; }
+}
+@media (max-width: 700px) {
+  #paquetes-csv-tabla td { overflow-wrap: anywhere; }
 }

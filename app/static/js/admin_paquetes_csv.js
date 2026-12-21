@@ -134,8 +134,9 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     const td = document.createElement("td");
     td.dataset.etiqueta = columna.etiqueta || "";
     td.dataset.columna = columna.clave || "";
-    const vacio = contenido === null || contenido === undefined;
-    td.textContent = vacio ? "" : String(contenido);
+    if (contenido !== null && contenido !== undefined) {
+      td.textContent = String(contenido);
+    }
     return td;
   }
 
