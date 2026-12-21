@@ -829,11 +829,7 @@ def _agregar_columnas_contingencia_paquetes() -> None:
         if actual is None:
             return False
         columnas_actuales = list(actual.get("column_names") or [])
-        if (
-            not actual.get("unique")
-            or len(columnas_actuales) != len(columnas)
-            or set(columnas_actuales) != set(columnas)
-        ):
+        if not actual.get("unique") or columnas_actuales != list(columnas):
             raise RuntimeError(
                 f"El índice {nombre} existe pero no es único sobre "
                 f"({', '.join(columnas)}); corrígelo y vuelve a arrancar."

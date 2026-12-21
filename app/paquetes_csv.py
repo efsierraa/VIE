@@ -294,7 +294,7 @@ def _indice_residentes(
             "tower": fila[4],
             "apartment": fila[5],
         }
-        por_usuario[residente["username"].strip().lower()].append(residente)
+        por_usuario[_normalizar_texto(residente["username"])].append(residente)
         torre, apto = normalizar_ubicacion(admin, residente["tower"], residente["apartment"])
         clave = (
             _normalizar_texto(residente["nombres"]),
@@ -379,7 +379,7 @@ def _validar_fila(
 
     if destinatario == "residente":
         if usuario:
-            candidatos = por_usuario.get(usuario.strip().lower(), [])
+            candidatos = por_usuario.get(_normalizar_texto(usuario), [])
             if not candidatos:
                 raise ErrorFila(
                     i18n.t("error.api.paquetes_csv_usuario_no_existe", usuario=usuario)

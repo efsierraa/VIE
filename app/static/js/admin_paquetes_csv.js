@@ -191,6 +191,10 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     if (!filasCsv) return;
     filasCsv.replaceChildren();
     (Array.isArray(filas) ? filas : []).forEach(fila => {
+      if (!fila || typeof fila !== "object" || Array.isArray(fila)) {
+        console.warn("paquetes_csv_fila_invalida", fila);
+        return;
+      }
       const tr = document.createElement("tr");
       const estadoConocido = typeof fila.estado === "string"
         && Object.prototype.hasOwnProperty.call(ETIQUETAS_ESTADO_CSV, fila.estado);
@@ -254,14 +258,18 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   }
 
   function datosDeRespuesta(j) {
-    if (!j || !j.resumen || typeof j.resumen !== "object") return null;
+    if (!j || !j.resumen || typeof j.resumen !== "object" || Array.isArray(j.resumen)) {
+      return null;
+    }
     const resumen = j.resumen;
+    const numeros = ["total", "creados", "por_crear", "duplicados", "rechazados"];
+    if (!numeros.every(campo => Number.isFinite(resumen[campo]))) return null;
     return {
-      total: Number(resumen.total) || 0,
-      creados: Number(resumen.creados) || 0,
-      porCrear: Number(resumen.por_crear) || 0,
-      duplicados: Number(resumen.duplicados) || 0,
-      rechazados: Number(resumen.rechazados) || 0,
+      total: resumen.total,
+      creados: resumen.creados,
+      porCrear: resumen.por_crear,
+      duplicados: resumen.duplicados,
+      rechazados: resumen.rechazados,
     };
   }
 
