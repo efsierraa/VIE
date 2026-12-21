@@ -344,15 +344,15 @@ document.addEventListener("submit", async evento => {
         limite_diario: limiteCrudo === "" ? 0 : Number(limiteCrudo),
       };
       const campoApi = form.querySelector("input[name=api_key]");
-      const apiKey = campoApi && campoApi.dataset.modificado === "1"
+      const apiKey = campoApi && (campoApi.dataset.modificado === "1" || campoApi.value.trim() !== "")
         ? campoApi.value.trim()
         : "";
       if (apiKey) cuerpo.api_key = apiKey;
-      if (campoApi) {
+      const respuesta = await guardar("/api/plataforma/asistente", "PATCH", cuerpo, "#asistente-config");
+      if (respuesta && campoApi) {
         campoApi.value = "";
         campoApi.dataset.modificado = "0";
       }
-      await guardar("/api/plataforma/asistente", "PATCH", cuerpo, "#asistente-config");
       return;
     }
 

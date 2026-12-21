@@ -1728,6 +1728,8 @@
   "plataforma.asistente_api_key_ayuda": "The key is stored encrypted with <code>VIE_CREDENTIALS_KEY</code> and is never shown. A saved key takes priority over <code>VIE_AGENTE_API_KEY</code>. Leave the field empty to keep the current key.",
   "plataforma.asistente_api_key_entorno": "The <code>VIE_AGENTE_API_KEY</code> environment variable key is in use. Save a key here to replace it.",
   "plataforma.asistente_falta_credentials_key": "The <code>VIE_CREDENTIALS_KEY</code> variable is missing: the assistant key cannot be stored encrypted. The <code>VIE_AGENTE_API_KEY</code> environment key, if set, still works as a fallback.",
+  "plataforma.asistente_api_key_ilegible": "The saved assistant key cannot be decrypted with the current <code>VIE_CREDENTIALS_KEY</code>. Save it again or remove it; in the meantime <code>VIE_AGENTE_API_KEY</code> is used if set.",
+  "plataforma.asistente_api_key_ilegible_sin_cifrado": "A saved key cannot be decrypted because <code>VIE_CREDENTIALS_KEY</code> is missing. Set the same encryption key to recover it or save it again.",
   "plataforma.asistente_api_key_eliminar": "Remove saved key",
   "asistente.voz_activar": "Dictate question",
   "asistente.voz_detener": "Stop dictation",

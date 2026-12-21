@@ -4187,7 +4187,14 @@ class PreguntaAsistenteIn(BaseModel):
 class AsistenteConfigIn(BaseModel):
     habilitado: Any = None
     limite_diario: Any = None
-    api_key: Any = None
+    api_key: Any = None  # str guarda/reemplaza; "" conserva; null elimina
+
+
+def _maximo_limite_texto(request: Request) -> str:
+    maximo = f"{asistente_soporte.MAX_LIMITE_DIARIO:,}"
+    if i18n.idioma_de_request(request) == "es":
+        maximo = maximo.replace(",", ".")
+    return maximo
 
 
 def _estado_asistente_seguro(db: Session) -> dict:
@@ -4384,13 +4391,14 @@ def actualizar_asistente(
         try:
             asistente_soporte.normalizar_limite(data.limite_diario)
         except asistente_soporte.AsistenteInvalido:
-            maximo = f"{asistente_soporte.MAX_LIMITE_DIARIO:,}"
-            if i18n.idioma_de_request(request) == "es":
-                maximo = maximo.replace(",", ".")
             return _error_asistente(
                 400,
                 "configuracion_invalida",
-                i18n.tr(request, "asistente.config_limite_invalido", maximo=maximo),
+                i18n.tr(
+                    request,
+                    "asistente.config_limite_invalido",
+                    maximo=_maximo_limite_texto(request),
+                ),
                 estado=_estado_asistente_seguro(db),
             )
     requiere_cifrado = False
@@ -4436,10 +4444,11 @@ def actualizar_asistente(
         if requiere_cifrado and not integraciones.cifrado_configurado():
             mensaje = i18n.tr(request, "asistente.config_falta_clave_cifrado")
         elif "limite_diario" in campos:
-            maximo = f"{asistente_soporte.MAX_LIMITE_DIARIO:,}"
-            if i18n.idioma_de_request(request) == "es":
-                maximo = maximo.replace(",", ".")
-            mensaje = i18n.tr(request, "asistente.config_limite_invalido", maximo=maximo)
+            mensaje = i18n.tr(
+                request,
+                "asistente.config_limite_invalido",
+                maximo=_maximo_limite_texto(request),
+            )
         elif "habilitado" in campos:
             mensaje = i18n.tr(request, "asistente.config_habilitado_invalido")
         else:

@@ -986,8 +986,9 @@ def configuracion_modelo(
 ) -> dict:
     """Prioridad: clave guardada cifrada en el panel > VIE_AGENTE_API_KEY."""
     clave_guardada = ""
-    if config is not None:
-        clave_guardada = _clave_guardada(config)
+    reg = config
+    if reg is not None:
+        clave_guardada = _clave_guardada(reg)
     else:
         try:
             if db is not None:
@@ -998,6 +999,7 @@ def configuracion_modelo(
             clave_guardada = _clave_guardada(reg)
         except SQLAlchemyError:
             log.warning("asistente_config_lectura_fallida")
+            reg = None
     api_key = clave_guardada or _clave_entorno()
     modelo = (os.environ.get("VIE_AGENTE_MODELO") or "").strip() or AGENTE_MODELO_DEFECTO
     url = (os.environ.get("VIE_AGENTE_URL") or "").strip().rstrip("/") or AGENTE_URL_DEFECTO
@@ -1007,6 +1009,9 @@ def configuracion_modelo(
         "url": url,
         "configurado": bool(api_key),
         "origen": "guardada" if clave_guardada else ("entorno" if api_key else ""),
+        "guardada_ilegible": bool(
+            reg is not None and reg.api_key_cifrada and not clave_guardada
+        ),
     }
 
 
@@ -1380,6 +1385,7 @@ def estado_publico_seguro(db: Session) -> dict:
         "habilitado": None,
         "modelo_configurado": None,
         "api_key_guardada": None,
+        "api_key_guardada_ilegible": None,
         "api_key_entorno": bool(_clave_entorno()),
         "cifrado_configurado": integraciones.cifrado_configurado(),
         "limite_diario": None,
@@ -1422,6 +1428,7 @@ def estado_publico(db: Session, config: AsistenteConfig | None = None) -> dict:
         "habilitado": habilitado,
         "modelo_configurado": configurado,
         "api_key_guardada": config_modelo["origen"] == "guardada",
+        "api_key_guardada_ilegible": config_modelo["guardada_ilegible"],
         "api_key_entorno": config_modelo["origen"] == "entorno",
         "cifrado_configurado": integraciones.cifrado_configurado(),
         "limite_diario": limite,

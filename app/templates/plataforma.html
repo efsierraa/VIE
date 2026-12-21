@@ -160,6 +160,8 @@
 {% set max_limite = "{:,}".format(asistente.max_limite_diario or 0) %}
 {% if idioma == "es" %}{% set max_limite = max_limite.replace(",", ".") %}{% endif %}
 {% set api_key_guardada = asistente.api_key_guardada | default(false) %}
+{% set api_key_ilegible = asistente.api_key_guardada_ilegible | default(false) %}
+{% set api_key_eliminable = api_key_guardada or api_key_ilegible %}
 {% set cifrado_ok = asistente.cifrado_configurado | default(true) %}
 {% if not cifrado_ok %}
 {% set api_key_placeholder = t('plataforma.asistente_api_key_placeholder_sin_cifrado') %}
@@ -196,6 +198,9 @@
   {% if not cifrado_ok %}
   <p class="alert alerta" role="status">{{ t('plataforma.asistente_falta_credentials_key')|html_catalogo }}</p>
   {% endif %}
+  {% if api_key_ilegible %}
+  <p class="alert alerta" role="status">{{ t('plataforma.asistente_api_key_ilegible')|html_catalogo if cifrado_ok else t('plataforma.asistente_api_key_ilegible_sin_cifrado')|html_catalogo }}</p>
+  {% endif %}
   {% if asistente.usado is none or asistente.fecha_utc is none %}
   <p class="hint">{{ t('plataforma.asistente_estado_no_disponible') }}</p>
   {% elif asistente.limite_diario %}
@@ -224,7 +229,7 @@
     {% endif %}
     <button type="submit"{% if asistente.habilitado is none %} disabled{% endif %}>{{ t('plataforma.asistente_guardar') }}</button>
   </form>
-  {% if api_key_guardada and cifrado_ok and asistente.habilitado is not none and asistente.api_key_guardada is not none %}
+  {% if api_key_eliminable and cifrado_ok and asistente.habilitado is not none %}
   <button type="button" class="small danger" data-accion="asistente-eliminar-key">{{ t('plataforma.asistente_api_key_eliminar') }}</button>
   {% endif %}
 </details>

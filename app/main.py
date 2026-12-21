@@ -391,6 +391,8 @@ def _agregar_api_key_asistente() -> None:
     valor: las filas previas siguen usando `VIE_AGENTE_API_KEY` como respaldo.
     La migración es idempotente en SQLite y PostgreSQL.
     """
+    if "asistente_config" not in set(inspect(engine).get_table_names()):
+        return
     if "api_key_cifrada" in {
         columna["name"] for columna in inspect(engine).get_columns("asistente_config")
     }:

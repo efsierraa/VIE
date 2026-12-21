@@ -43,7 +43,7 @@ The assistant selects the English wiki pages (`*-en.md`) when the active interfa
 Platform superadministration controls the assistant from `/plataforma → Support assistant`:
 
 - **Assistant enabled:** switch to enable or disable it across the whole platform.
-- **OpenCode Go API key:** password field to save or replace the provider key. It is stored encrypted with `VIE_CREDENTIALS_KEY`, never shown, and takes priority over `VIE_AGENTE_API_KEY`. If a key is already saved, leaving the field empty keeps it; **Remove saved key** deletes it after confirmation. If `VIE_CREDENTIALS_KEY` is missing, the panel warns and refuses to save the encrypted key; the environment fallback keeps working.
+- **OpenCode Go API key:** password field to save or replace the provider key. It is stored encrypted with `VIE_CREDENTIALS_KEY`, never shown, and takes priority over `VIE_AGENTE_API_KEY`. If a key is already saved, leaving the field empty keeps it; **Remove saved key** deletes it after confirmation. If `VIE_CREDENTIALS_KEY` is missing or the saved key cannot be decrypted, the panel warns and asks to save it again or remove it; the environment fallback keeps working.
 - **Daily request limit:** integer between 0 and 1,000,000. `0` or empty means no limit. The panel shows how many requests have been made on the current UTC day and the **Configured**, **Configured (environment)** or **No API key** chips as appropriate.
 
 Changes are recorded in the application log with the author and previous/new values. The technical guide, environment variables, and evaluation procedure are in [`docs/asistente-soporte.md`](https://github.com/efsierraa/VIE/blob/main/docs/asistente-soporte.md).
