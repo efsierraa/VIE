@@ -37,6 +37,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -95,10 +96,6 @@ PLANTILLA_ENCABEZADO = ",".join(COLUMNAS)
 ESTADOS_IMPORTABLES = {"", "en porteria"}
 
 
-class CsvContingenciaError(ValueError):
-    """Error del archivo completo (encabezado, tamaño, filas): responde 400."""
-
-
 class ErrorFila(ValueError):
     """Error de una fila: se informa por número de línea y el resto sigue."""
 
@@ -133,8 +130,9 @@ def _clave_columna(valor: str | None) -> str:
     return _normalizar_texto(valor).replace(" ", "_")
 
 
-def _error_archivo(clave: str, **parametros) -> CsvContingenciaError:
-    return CsvContingenciaError(i18n.t(clave, **parametros))
+def _error_archivo(clave: str, **parametros) -> HTTPException:
+    """Error del archivo completo (encabezado, tamaño, filas): responde 400."""
+    return HTTPException(status_code=400, detail=i18n.t(clave, **parametros))
 
 
 def _mapear_cabecera(cabecera: list[str], cfg: dict) -> tuple[dict[int, str], set[str]]:
@@ -172,8 +170,8 @@ def _parsear_filas(raw: bytes) -> tuple[list[tuple[int, list[str]]], list[str]]:
         raise _error_archivo("error.api.paquetes_csv_grande", max=CSV_MAX_MB)
     try:
         texto = raw.decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
-        raise _error_archivo("error.api.paquetes_csv_utf8") from exc
+    except UnicodeDecodeError:
+        raise _error_archivo("error.api.paquetes_csv_utf8") from None
     cabecera: list[str] | None = None
     filas: list[tuple[int, list[str]]] = []
     try:
@@ -187,8 +185,8 @@ def _parsear_filas(raw: bytes) -> tuple[list[tuple[int, list[str]]], list[str]]:
             filas.append((lector.line_num, fila))
             if len(filas) > CSV_MAX_FILAS:
                 raise _error_archivo("error.api.paquetes_csv_demasiadas_filas", max=CSV_MAX_FILAS)
-    except csv.Error as exc:
-        raise _error_archivo("error.api.paquetes_csv_malformado") from exc
+    except csv.Error:
+        raise _error_archivo("error.api.paquetes_csv_malformado") from None
     if cabecera is None:
         raise _error_archivo("error.api.paquetes_csv_vacio")
     if not filas:

@@ -617,24 +617,81 @@ def _agregar_columnas_contingencia_paquetes() -> None:
     Idempotente: en una base existente agrega solo lo que falta y reafirma el
     índice único por conjunto y clave de fila. En SQLite y PostgreSQL los
     índices únicos permiten varios NULL (paquetes registrados en línea).
+    Tolera que otro worker haya agregado una columna o creado el índice entre
+    la inspección y la sentencia; un índice que falla por duplicados responde
+    con un mensaje accionable en lugar de dejar el arranque a medias.
     """
     insp = inspect(engine)
     if "packages" not in insp.get_table_names():
         return
     cols = {c["name"] for c in insp.get_columns("packages")}
-    with engine.begin() as conn:
-        if "recibido_por" not in cols:
-            conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN recibido_por VARCHAR(120)")
-        if "importado_contingencia" not in cols:
-            falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
-            conn.exec_driver_sql(
-                f"ALTER TABLE packages ADD COLUMN importado_contingencia BOOLEAN DEFAULT {falso} NOT NULL"
+    falso = "FALSE" if engine.dialect.name == "postgresql" else "0"
+    agregar = "ADD COLUMN IF NOT EXISTS" if engine.dialect.name == "postgresql" else "ADD COLUMN"
+    sentencias = {
+        "recibido_por": f"ALTER TABLE packages {agregar} recibido_por VARCHAR(120)",
+        "importado_contingencia": (
+            f"ALTER TABLE packages {agregar} importado_contingencia BOOLEAN DEFAULT {falso} NOT NULL"
+        ),
+        "clave_contingencia": f"ALTER TABLE packages {agregar} clave_contingencia VARCHAR(160)",
+    }
+    for columna in ("recibido_por", "importado_contingencia", "clave_contingencia"):
+        if columna in cols:
+            continue
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(sentencias[columna])
+        except SQLAlchemyError as error:
+            presentes = {c["name"] for c in inspect(engine).get_columns("packages")}
+            if not _error_columna_existente(error, columna) or columna not in presentes:
+                _vie_log.exception(
+                    "contingencia_paquetes_migracion_fallo columna=%s original=%s",
+                    columna,
+                    error,
+                )
+                raise RuntimeError(
+                    f"No se pudo agregar la columna {columna} a packages"
+                ) from error
+            _vie_log.warning(
+                "contingencia_paquetes_columna_ya_existente columna=%s error=%s",
+                columna,
+                error,
             )
-        if "clave_contingencia" not in cols:
-            conn.exec_driver_sql("ALTER TABLE packages ADD COLUMN clave_contingencia VARCHAR(160)")
-        conn.exec_driver_sql(
-            "CREATE UNIQUE INDEX IF NOT EXISTS uq_packages_conjunto_clave_contingencia "
-            "ON packages (conjunto_id, clave_contingencia)"
+
+    indice = "uq_packages_conjunto_clave_contingencia"
+    with engine.begin() as conn:
+        if _hay_indice(conn, indice):
+            return
+        duplicados = conn.exec_driver_sql(
+            "SELECT conjunto_id, clave_contingencia, COUNT(*) FROM packages "
+            "WHERE clave_contingencia IS NOT NULL "
+            "GROUP BY conjunto_id, clave_contingencia HAVING COUNT(*) > 1"
+        ).all()
+    if duplicados:
+        detalle = ", ".join(
+            f"{clave} (conjunto {cid})" for cid, clave, _ in duplicados[:5]
+        )
+        raise RuntimeError(
+            "Hay paquetes con la misma clave de contingencia dentro de un conjunto y no "
+            f"se puede crear el índice único: {detalle}. Corrige los duplicados y vuelve a arrancar."
+        )
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                f"CREATE UNIQUE INDEX IF NOT EXISTS {indice} "
+                "ON packages (conjunto_id, clave_contingencia)"
+            )
+    except SQLAlchemyError as error:
+        with engine.begin() as conn:
+            if not _hay_indice(conn, indice):
+                _vie_log.exception(
+                    "contingencia_paquetes_indice_fallo error=%s", error
+                )
+                raise RuntimeError(
+                    "No se pudo crear el índice único de las claves de contingencia; "
+                    "revisa la base y vuelve a arrancar."
+                ) from error
+        _vie_log.warning(
+            "contingencia_paquetes_indice_ya_existente error=%s", error
         )
 
 

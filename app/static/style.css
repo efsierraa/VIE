@@ -2195,10 +2195,10 @@ small.nota-manual { color: var(--gris-texto); }
 #paquetes-csv-tabla { font-size: 0.85rem; }
 #paquetes-csv-tabla th,
 #paquetes-csv-tabla td { padding: 0.4rem 0.35rem; overflow-wrap: anywhere; }
-#paquetes-csv-tabla th:nth-child(1),
-#paquetes-csv-tabla td:nth-child(1) { width: 4rem; min-width: 4rem; white-space: nowrap; }
-#paquetes-csv-tabla td:nth-child(3) { min-width: 12rem; }
 .paquetes-csv-dato + .paquetes-csv-dato { margin-top: 0.15rem; }
 @media (min-width: 701px) {
   .table-wrap table#paquetes-csv-tabla { min-width: 0; }
+  #paquetes-csv-tabla th:nth-child(1),
+  #paquetes-csv-tabla td:nth-child(1) { width: 4rem; min-width: 4rem; white-space: nowrap; }
+  #paquetes-csv-tabla td:nth-child(3) { min-width: 12rem; }
 }

@@ -70,9 +70,6 @@ from app.limitador import ip_cliente, ip_socket, registrar_intento, verificar_li
 from app.paquetes_csv import (
     CSV_MAX_BYTES as CSV_PAQUETES_MAX_BYTES,
     CSV_MAX_MB as CSV_PAQUETES_MAX_MB,
-    CsvContingenciaError,
-    GUIA_MAX,
-    GUIA_RE,
     importar_paquetes_csv,
     normalizar_guia,
     previsualizar_paquetes_csv,
@@ -1609,10 +1606,7 @@ async def preview_paquetes_csv(
     """Valida el CSV de contingencia fila por fila sin crear paquetes."""
     exigir_conjunto(admin)
     raw, nombre = await _leer_csv_paquetes(file)
-    try:
-        return previsualizar_paquetes_csv(raw, admin, db, nombre)
-    except CsvContingenciaError as exc:
-        raise HTTPException(400, str(exc)) from exc
+    return await run_in_threadpool(previsualizar_paquetes_csv, raw, admin, db, nombre)
 
 
 @router.post("/admin/paquetes/csv/importar")
@@ -1624,10 +1618,7 @@ async def import_paquetes_csv(
     """Importa las filas válidas en `en_porteria`, sin duplicar ni notificar."""
     exigir_conjunto(admin)
     raw, nombre = await _leer_csv_paquetes(file)
-    try:
-        return importar_paquetes_csv(raw, admin, db, nombre)
-    except CsvContingenciaError as exc:
-        raise HTTPException(400, str(exc)) from exc
+    return await run_in_threadpool(importar_paquetes_csv, raw, admin, db, nombre)
 
 
 @router.post("/users/{user_id}/invitacion")
