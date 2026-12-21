@@ -74,7 +74,7 @@
       formato = crearFormato(efectiva);
     }
     formatoFechaCache = formato;
-    zonaSolicitadaCache = efectiva;
+    zonaSolicitadaCache = zona || efectiva;
     return formatoFechaCache;
   }
 

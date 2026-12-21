@@ -43,7 +43,7 @@ function llenarVisita(btn) {
   document.getElementById("edit-v-nombres").value = btn.dataset.nombres || "";
   document.getElementById("edit-v-apellidos").value = btn.dataset.apellidos || "";
   document.getElementById("edit-v-asunto").value = btn.dataset.asunto || "";
-  const tipoGuardado = btn.dataset.idtipo || "";
+  const tipoGuardado = String(btn.dataset.idtipo || "").trim().toUpperCase();
   const tipoOriginal = tipoGuardado
     || (typeof window.tipoPorDefectoDocumento === "function" ? window.tipoPorDefectoDocumento() : "");
   form.dataset.tipoOriginal = tipoOriginal;
