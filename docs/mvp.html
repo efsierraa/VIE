@@ -344,7 +344,7 @@ footer p { margin: 4px 0; }
         <option value="2026-11">nov 2026</option>
         <option value="2026-12">dic 2026</option>
       </select>
-      <span class="count" id="prs-count">Mostrando 155 de 155</span>
+      <span class="count" id="prs-count" role="status" aria-live="polite">Mostrando 155 de 155</span>
     </div>
     <div class="scroll-table">
       <table id="tabla-prs">
@@ -388,7 +388,7 @@ footer p { margin: 4px 0; }
         <option value="2026-11">nov 2026</option>
         <option value="2026-12">dic 2026</option>
       </select>
-      <span class="count" id="issues-count">Mostrando 118 de 118</span>
+      <span class="count" id="issues-count" role="status" aria-live="polite">Mostrando 118 de 118</span>
     </div>
     <div class="scroll-table">
       <table id="tabla-issues">
@@ -420,6 +420,10 @@ footer p { margin: 4px 0; }
 </footer>
 <script>
 (function () {
+  document.querySelectorAll('.heatmap-grid .hm-cell[aria-label]').forEach(function (celda) {
+    celda.setAttribute('role', 'img');
+  });
+  var clavesPermitidas = { status: true, type: true, month: true, label: true };
   function norm(s) { return (s || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   function wireTable(config) {
     var table = document.getElementById(config.table);
@@ -434,7 +438,7 @@ footer p { margin: 4px 0; }
     function apply() {
       var text = norm(q.value).trim();
       var active = selects.filter(function (sel) {
-        return sel.value !== 'all' && sel.dataset.key;
+        return sel.value !== 'all' && clavesPermitidas[sel.dataset.key];
       }).map(function (sel) {
         return { key: sel.dataset.key, value: sel.value };
       });
