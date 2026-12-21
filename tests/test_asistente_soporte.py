@@ -1286,6 +1286,23 @@ def test_interfaz_acerca_y_panel_en_ingles(
         cliente_superadmin.cookies.clear()
 
 
+def test_estado_publico_seguro_no_afirma_estado_sin_bd(monkeypatch):
+    monkeypatch.setenv("VIE_AGENTE_API_KEY", "")
+
+    def falla(db):
+        raise RuntimeError("bd caida")
+
+    monkeypatch.setattr(asistente, "estado_publico", falla)
+    with SessionLocal() as db:
+        estado = asistente.estado_publico_seguro(db)
+    assert estado["habilitado"] is None
+    assert estado["modelo_configurado"] is None
+    assert estado["api_key_guardada"] is None
+    assert estado["api_key_entorno"] is False
+    assert estado["disponible"] is False
+    assert estado["motivo"] == "estado_no_disponible"
+
+
 def test_panel_asistente_tolera_estado_no_disponible(cliente_superadmin, monkeypatch):
     monkeypatch.setattr(
         asistente,

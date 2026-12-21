@@ -19,6 +19,8 @@ El panel `/plataforma → Asistente de soporte` se probó con la suite automáti
 
 No hay desbordamiento horizontal en ninguno de los tres anchos: `scrollWidth` coincide con el ancho de la ventana y de la tarjeta. El campo de contraseña es `type="password"`, `autocomplete="new-password"`, `maxlength="500"`, con placeholder **Dejar vacío para conservar**, ayuda visible y `aria-describedby="asistente-api-key-ayuda"`. El secreto de prueba no aparece en el HTML de la tarjeta en ninguno de los anchos. El aviso de `VIE_CREDENTIALS_KEY` no se muestra en este escenario porque la variable estaba definida; su render con la variable ausente se cubre en `tests/test_asistente_soporte.py`.
 
+`medidas.json` usa nombres en español snake_case sin sufijo de unidad y agrupa los atributos DOM como texto en `campo_clave.atributos` (`maxlength` como `"500"`). A 1100 px los controles bajan de 44 px porque los estilos de punteros finos aplican los objetivos táctiles de 44 px solo a viewport táctil, el mismo patrón documentado en `docs/qa/campos-configuracion-245/medidas.json`.
+
 ## Capturas
 
 - [`panel-390.png`](panel-390.png)

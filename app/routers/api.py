@@ -4393,6 +4393,7 @@ def actualizar_asistente(
                 i18n.tr(request, "asistente.config_limite_invalido", maximo=maximo),
                 estado=_estado_asistente_seguro(db),
             )
+    requiere_cifrado = False
     if "api_key" in campos and data.api_key is not None:
         try:
             clave = asistente_soporte.normalizar_api_key(data.api_key)
@@ -4403,7 +4404,8 @@ def actualizar_asistente(
                 i18n.tr(request, "asistente.config_api_key_invalida"),
                 estado=_estado_asistente_seguro(db),
             )
-        if clave and not integraciones.cifrado_configurado():
+        requiere_cifrado = bool(clave)
+        if requiere_cifrado and not integraciones.cifrado_configurado():
             return _error_asistente(
                 400,
                 "configuracion_invalida",
@@ -4431,12 +4433,7 @@ def actualizar_asistente(
             por=admin.username,
         )
     except asistente_soporte.AsistenteInvalido:
-        if (
-            "api_key" in campos
-            and isinstance(data.api_key, str)
-            and data.api_key.strip()
-            and not integraciones.cifrado_configurado()
-        ):
+        if requiere_cifrado and not integraciones.cifrado_configurado():
             mensaje = i18n.tr(request, "asistente.config_falta_clave_cifrado")
         else:
             mensaje = i18n.tr(request, "asistente.config_no_disponible")

@@ -1721,6 +1721,7 @@
   "plataforma.asistente_limite_ayuda": "0 or empty = no limit (maximum {maximo}).",
   "plataforma.asistente_guardar": "Save assistant",
   "plataforma.asistente_api_key_configurada": "Configured",
+  "plataforma.asistente_api_key_entorno_chip": "Configured (environment)",
   "plataforma.asistente_api_key_label": "OpenCode Go API key",
   "plataforma.asistente_api_key_placeholder": "Paste the OpenCode Go key",
   "plataforma.asistente_api_key_placeholder_sin_cifrado": "Unavailable without VIE_CREDENTIALS_KEY",

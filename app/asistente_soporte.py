@@ -1365,8 +1365,8 @@ def estado_publico_seguro(db: Session) -> dict:
     return {
         "fecha_utc": fecha_utc(),
         "habilitado": None,
-        "modelo_configurado": bool(_clave_entorno()),
-        "api_key_guardada": False,
+        "modelo_configurado": None,
+        "api_key_guardada": None,
         "api_key_entorno": bool(_clave_entorno()),
         "cifrado_configurado": integraciones.cifrado_configurado(),
         "limite_diario": None,
