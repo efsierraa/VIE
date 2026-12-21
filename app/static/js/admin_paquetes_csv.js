@@ -53,9 +53,11 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     duplicado: "chip estado-csv-duplicado",
     error: "chip estado-csv-error",
   };
+  const SEPARADOR_CSV = " · ";
   let enviando = false;
   let confirmarHabilitado = false;
   let generacionCsv = 0;
+  let controladorCsv = null;
 
   function texto(clave, parametros) {
     if (typeof window.tSeguro === "function") return window.tSeguro(clave, parametros);
@@ -151,7 +153,9 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       destinatario = texto("paquetes_csv.destinatario_tercero");
     }
     const nombre = valorScalarCsv(fila.nombre);
-    if (nombre) destinatario = destinatario ? destinatario + " · " + nombre : nombre;
+    if (nombre) {
+      destinatario = destinatario ? destinatario + SEPARADOR_CSV + nombre : nombre;
+    }
     const guia = valorScalarCsv(fila.guia);
     const recibidoPor = valorScalarCsv(fila.recibido_por);
     return [
@@ -159,13 +163,13 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
       destinatario,
       [valorScalarCsv(fila.destino), valorScalarCsv(fila.descripcion)]
         .filter(Boolean)
-        .join(" · "),
+        .join(SEPARADOR_CSV),
       [
         guia ? texto("js.paquetes_csv.guia_preview", {guia}) : "",
         recibidoPor
           ? texto("js.paquetes_csv.recibido_preview", {nombre: recibidoPor})
           : "",
-      ].filter(Boolean).join(" · "),
+      ].filter(Boolean).join(SEPARADOR_CSV),
     ].filter(Boolean);
   }
 
@@ -275,9 +279,16 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   }
 
   function enviarArchivoCsv(url, archivo) {
+    const controlador = new AbortController();
+    controladorCsv = controlador;
     const fd = new FormData();
     fd.append("file", archivo, archivo.name);
-    return fetch(url, {method: "POST", body: fd, credentials: "same-origin"});
+    return fetch(url, {
+      method: "POST",
+      body: fd,
+      credentials: "same-origin",
+      signal: controlador.signal,
+    });
   }
 
   formCsv.addEventListener("submit", async e => {
@@ -291,10 +302,12 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     }
     const archivo = archivoParaEnviarCsv();
     if (!archivo) {
+      establecerEstadoCsv("");
       limpiarVistaCsv();
       return;
     }
     enviando = true;
+    inputCsv.disabled = true;
     const generacion = ++generacionCsv;
     limpiarVistaCsv();
     bloquearCsv(btnPreview, true);
@@ -344,6 +357,8 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     } finally {
       if (generacion === generacionCsv) {
         enviando = false;
+        controladorCsv = null;
+        inputCsv.disabled = false;
         establecerEstadoCsv("");
         if (columnasCompletas) bloquearCsv(btnPreview, false);
         btnConfirm.removeAttribute("aria-busy");
@@ -363,10 +378,12 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     }
     const archivo = archivoParaEnviarCsv();
     if (!archivo) {
+      establecerEstadoCsv("");
       limpiarVistaCsv();
       return;
     }
     enviando = true;
+    inputCsv.disabled = true;
     const generacion = generacionCsv;
     bloquearCsv(btnPreview, true);
     bloquearCsv(btnConfirm, true);
@@ -416,6 +433,8 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
     } finally {
       if (generacion === generacionCsv) {
         enviando = false;
+        controladorCsv = null;
+        inputCsv.disabled = false;
         establecerEstadoCsv("");
         if (columnasCompletas) bloquearCsv(btnPreview, false);
         btnConfirm.removeAttribute("aria-busy");
@@ -440,8 +459,12 @@ if (formCsv && inputCsv && btnPreview && btnConfirm && vistaCsv) {
   // Cambiar el archivo invalida la petición anterior: este listener deja el
   // estado listo para revisar el archivo nuevo y los finally obsoletos salen.
   inputCsv.addEventListener("change", () => {
+    if (enviando && controladorCsv) {
+      controladorCsv.abort();
+      enviando = false;
+    }
     generacionCsv += 1;
-    enviando = false;
+    inputCsv.disabled = false;
     ocultarErrorCsv();
     establecerEstadoCsv("");
     limpiarVistaCsv();

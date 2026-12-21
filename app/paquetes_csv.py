@@ -239,7 +239,8 @@ def _parsear_fecha_hora(valor: str) -> datetime:
             momento = None
     elif ISO_CON_ZONA_RE.fullmatch(texto):
         try:
-            momento = datetime.fromisoformat(texto)
+            texto_iso = texto[:-1] + "+00:00" if texto.endswith(("Z", "z")) else texto
+            momento = datetime.fromisoformat(texto_iso)
         except ValueError:
             momento = None
     if momento is None:
@@ -767,6 +768,9 @@ def _insertar_paquete(
                 )
             if not _violacion_unica(error):
                 return "error", i18n.t("error.api.paquetes_csv_error_guardar")
+            duplicado = _estado_duplicado_existente(db, cid, datos)
+            if duplicado is not None:
+                return duplicado
             # Colisión de short_code o uuid: se reintenta con un Package nuevo.
             continue
         except SQLAlchemyError:
